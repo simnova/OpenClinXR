@@ -29,10 +29,15 @@ const requiredFiles = [
   "docs/openclinxr/doc-authority-registry-2026-05-27.json",
   "docs/openclinxr/generated-artifact-registry-2026-05-27.md",
   "docs/openclinxr/generated-artifact-registry-2026-05-27.json",
+  "docs/openclinxr/openclaw-runbook-2026-05-27.md",
+  "docs/openclinxr/openclaw-tool-adapters-2026-05-27.md",
   "docs/openclinxr/evidence-index-2026-05-27.md",
   "docs/openclinxr/evidence-index-2026-05-27.json",
   "docs/openclinxr/worktree-cleanup-handoff-2026-05-27.md",
   "docs/openclinxr/worktree-cleanup-handoff-2026-05-27.json",
+  "agents/adversarial/openclaw-drift-police/charter.md",
+  "agents/adversarial/openclaw-drift-police/memory.md",
+  "agents/adversarial/openclaw-drift-police/index.json",
   "docs/agent-factory/README.md",
   "iterations/iteration-0009/07-final-synthesis.md",
 ] as const;
@@ -45,6 +50,11 @@ const requiredMarkers: Record<string, string[]> = {
     "blueprint-factory-drift-guardrails-2026-05-27.md",
     "doc-authority-registry-2026-05-27.md",
     "generated-artifact-registry-2026-05-27.md",
+    "openclaw-runbook-2026-05-27.md",
+    "openclaw-tool-adapters-2026-05-27.md",
+    "agents/adversarial/openclaw-drift-police/charter.md",
+    "docs:drift-check",
+    "Required Per-Slice Record",
     "Conversation tooling is first-class",
   ],
   "PROJECT_COORDINATION_INDEX.md": [
@@ -57,6 +67,11 @@ const requiredMarkers: Record<string, string[]> = {
     "blueprint-factory-drift-guardrails-2026-05-27.md",
     "doc-authority-registry-2026-05-27.md",
     "generated-artifact-registry-2026-05-27.md",
+    "openclaw-runbook-2026-05-27.md",
+    "openclaw-tool-adapters-2026-05-27.md",
+    "docs:drift-check",
+    "Required Per-Slice Record",
+    "OpenClaw Drift Police",
   ],
   "AUTONOMOUS_WORK_PLAN.md": [
     "PROJECT_COORDINATION_INDEX.md",
@@ -67,12 +82,16 @@ const requiredMarkers: Record<string, string[]> = {
     "blueprint-factory-drift-guardrails-2026-05-27.md",
     "doc-authority-registry-2026-05-27.md",
     "generated-artifact-registry-2026-05-27.md",
+    "openclaw-runbook-2026-05-27.md",
+    "docs:drift-check",
   ],
   "docs/openclinxr/worker-backlog-and-validation-matrix.md": [
     "PROJECT_COORDINATION_INDEX.md",
     "Active Product Advancement Order",
     "Worker 7 plus Worker 8 completed-station faculty review path",
     "Do not toil on evidence refreshes.",
+    "openclaw-runbook-2026-05-27.md",
+    "docs:drift-check",
   ],
   "docs/openclinxr/blueprint-factory-drift-guardrails-2026-05-27.md": [
     "Protected Status",
@@ -105,6 +124,45 @@ const requiredMarkers: Record<string, string[]> = {
     "\"protectedRule\"",
     "\"usageRule\"",
     "\"keep-current\"",
+  ],
+  "docs/openclinxr/openclaw-runbook-2026-05-27.md": [
+    "protected OpenClaw control surface",
+    "OpenClaw Start Sequence",
+    "Required Per-Slice Record",
+    "Canonical Automation Prompt",
+    "pnpm docs:drift-check",
+    "case-definition-driven WebXR encounter factory",
+    "agents/adversarial/openclaw-drift-police/",
+    "openclaw-tool-adapters-2026-05-27.md",
+  ],
+  "docs/openclinxr/openclaw-tool-adapters-2026-05-27.md": [
+    "protected OpenClaw control surface",
+    "OpenClaw is repo-native, not Codex-native",
+    "Capability Fallback Matrix",
+    "Universal OpenClaw Prompt",
+    "Codex Adapter",
+    "Claude Adapter",
+    "Grok Adapter",
+    "Cursor Adapter",
+    "Drift Police Rule For All Hosts",
+  ],
+  "agents/adversarial/openclaw-drift-police/charter.md": [
+    "OpenClaw Drift Police",
+    "Detect, challenge, and correct drift",
+    "Do not implement product code.",
+    "pnpm docs:drift-check",
+    "case-definition-driven encounter factory",
+  ],
+  "agents/adversarial/openclaw-drift-police/memory.md": [
+    "OpenClaw Drift Police Memory",
+    "drift should be caught by `pnpm docs:drift-check`",
+    "one-off screenshot loops",
+    "pivot to a product-building slice",
+  ],
+  "agents/adversarial/openclaw-drift-police/index.json": [
+    "\"agent_id\": \"openclaw-drift-police\"",
+    "\"team\": \"adversarial\"",
+    "\"drift-hardening\"",
   ],
   "docs/openclinxr/evidence-index-2026-05-27.md": [
     "Evidence Index",
@@ -191,6 +249,12 @@ export function buildCoordinationAlignmentReport(input: CoordinationAlignmentInp
     failures.push({
       file: "package.json",
       message: "docs:artifacts script must regenerate the generated artifact registry",
+    });
+  }
+  if (scripts["docs:drift-check"] !== "tsx tools/agent-factory/check-openclaw-drift.ts") {
+    failures.push({
+      file: "package.json",
+      message: "docs:drift-check script must run the OpenClaw drift checker",
     });
   }
   if (scripts["docs:evidence-index"] !== "tsx tools/agent-factory/build-evidence-index.ts") {
