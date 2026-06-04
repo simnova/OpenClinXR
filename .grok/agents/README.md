@@ -1,19 +1,18 @@
-# Repo-defined agents pointers (for Grok subagent discovery, gap2)
+# Repo-defined agent role pointers
 
-These are safe pointers (no full content duplication of charters/memories) to the canonical repo agents/** (9 core roles).
+Canonical role definitions live under root `agents/**` with `charter.md`, `memory.md`, and `index.json`.
 
-Grok can discover via .grok/agents/ for subagent/persona use.
-
-For full defs: read the root agents/<group>/<role>/charter.md + memory.md (targeted, limit).
-
-See agents/rules/agent-consult.md and subagent-protocol.md for mapping and "repo-agent consultation".
+These files are safe harness-local pointers only. They do not duplicate role memory or replace the source-of-truth order in `AGENTS.md`.
 
 Roles:
-- chief-coordinator (orchestration, first in coordinator/orchestration rule)
-- openclaw-drift-police (adversarial)
-- implementation-planning-lead, implementation-plan-gap-attacker
-- xr-systems-architect, asset-pipeline-lead
+- asset-pipeline-lead
+- chief-coordinator
+- clinical-safety-critic
+- implementation-plan-gap-attacker
+- implementation-planning-lead
+- openclaw-drift-police
+- pediatrics-physician
 - vp-engineering-delivery
-- pediatrics-physician, clinical-safety-critic
+- xr-systems-architect
 
-Example pointer file: chief-coordinator.md (load on spawn as role).
+Use `agents/rules/agent-consult.md` and `agents/rules/subagent-protocol.md` before mapping a live subagent or local role consultation.
