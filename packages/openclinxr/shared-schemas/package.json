@@ -20,7 +20,8 @@
     "@sinclair/typebox": "catalog:",
     "ajv": "catalog:",
     "ajv-formats": "3.0.1",
-    "@cellix/provider-contracts": "workspace:*"
+    "@cellix/provider-contracts": "workspace:*",
+    "@openclinxr/factory-stations": "workspace:*"
   },
   "devDependencies": {
     "typescript": "catalog:",
