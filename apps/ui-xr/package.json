@@ -17,6 +17,7 @@
     "@openclinxr/exam-assembly": "workspace:*",
     "@openclinxr/scenario-fixtures": "workspace:*",
     "@openclinxr/shared-schemas": "workspace:*",
+    "@openclinxr/xr-station": "workspace:*",
     "three": "catalog:"
   },
   "devDependencies": {
