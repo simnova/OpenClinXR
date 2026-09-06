@@ -126,17 +126,17 @@ export type AdminControlPlaneClient = {
   listAuthoredScenarios(): Promise<unknown>;
   getAuthoredScenario(scenarioId: string): Promise<unknown>;
   previewFacultyEncounterBundlePromotion(
-    input: import("./encounter-bundle-promotion/faculty-encounter-bundle-promotion.js").FacultyEncounterBundlePromotionSelection,
+    input: import("@openclinxr/ui-route-admin/encounter-bundle-promotion").FacultyEncounterBundlePromotionSelection,
   ): Promise<{
     canPromote: boolean;
     blockers: string[];
     attestations: string[];
   }>;
   promoteFacultyEncounterBundle(
-    input: import("./encounter-bundle-promotion/faculty-encounter-bundle-promotion.js").FacultyEncounterBundlePromotionSelection,
+    input: import("@openclinxr/ui-route-admin/encounter-bundle-promotion").FacultyEncounterBundlePromotionSelection,
   ): Promise<{
     promoted: boolean;
-    learnerLaunchIdentity: import("./encounter-bundle-promotion/faculty-encounter-bundle-promotion.js").FacultyLearnerLaunchIdentity | null;
+    learnerLaunchIdentity: import("@openclinxr/ui-route-admin/encounter-bundle-promotion").FacultyLearnerLaunchIdentity | null;
     blockers?: string[];
   }>;
 };
@@ -1310,4 +1310,4 @@ export type AdminScenarioReviewDecision = ScenarioReviewDecisionsQuery["scenario
 export type AdminScenarioReviewResult = SubmitScenarioReviewMutation["submitScenarioReview"];
 export type AdminReviewPacket = SaveFacultyScoreDraftMutation["saveFacultyScoreDraft"];
 export type AdminStationRunQueueSnapshot = StationRunQueueSnapshotsQuery["stationRunQueueSnapshots"][number];
-export type { AuthoredDialogueSeedDraft, DialogueSeedPublicationGate, FrozenActorTurnPlanPreview } from "./dialogue-seed-authoring-panel.js";
+export type { AuthoredDialogueSeedDraft, DialogueSeedPublicationGate, FrozenActorTurnPlanPreview } from "@openclinxr/ui-route-admin";
