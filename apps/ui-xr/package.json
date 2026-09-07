@@ -29,6 +29,7 @@
     "@openclinxr/xr-scene-cues": "workspace:*",
     "@openclinxr/xr-station": "workspace:*",
     "@openclinxr/xr-station-room": "workspace:*",
+    "@openclinxr/xr-station-fixtures": "workspace:*",
     "@openclinxr/xr-trace-readiness": "workspace:*",
     "three": "catalog:"
   },
