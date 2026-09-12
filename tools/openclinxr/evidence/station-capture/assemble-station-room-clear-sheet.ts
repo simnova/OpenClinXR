@@ -123,10 +123,15 @@ export function rowFromMetrics(
     largestStandingTouchLeft: largest?.touchLeft ?? false,
     largestStandingTouchRight: metrics.largestStandingTouchRight,
     largestStandingTouchBottom: metrics.largestStandingTouchBottom,
+    largestStandingTouchTop: metrics.largestStandingTouchTop,
     anyStandingTouchRight: metrics.anyStandingTouchRight,
     anyStandingTouchBottom: metrics.anyStandingTouchBottom,
+    anyStandingTouchTop: metrics.anyStandingTouchTop,
+    anyStandingTouchLeft: metrics.anyStandingTouchLeft,
     largestStandingContained: metrics.largestStandingContained,
+    fourEdgeContained: metrics.fourEdgeContained,
     framesClear: metrics.framesClear,
+    framesWhole: metrics.framesWhole,
   };
 }
 
