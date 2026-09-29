@@ -29,73 +29,73 @@
       "name": "key",
       "type": "area",
       "position": [
-        -0.0583,
-        0.0765,
+        -0.0165,
+        -0.063,
         2.15
       ],
       "energy": 153.4359,
       "size": 1.755,
-      "colorTemperatureK": 4000
+      "colorTemperatureK": 5000
     },
     {
       "name": "fill",
       "type": "point",
       "position": [
-        0.0124,
-        0.0013,
+        -0.0096,
+        -0.0053,
         1.2
       ],
-      "energy": 177.2308,
+      "energy": 248.1231,
       "size": 0,
-      "colorTemperatureK": 4200
+      "colorTemperatureK": 3000
     },
     {
       "name": "wash_px",
       "type": "area",
       "position": [
         1.95,
-        -0.0471,
+        0.0645,
         1.2
       ],
       "energy": 83.6923,
       "size": 1.32,
-      "colorTemperatureK": 4200
+      "colorTemperatureK": 6500
     },
     {
       "name": "wash_nx",
       "type": "area",
       "position": [
         -1.95,
-        -0.0258,
+        -0.0355,
         1.2
       ],
       "energy": 83.6923,
       "size": 1.32,
-      "colorTemperatureK": 4200
+      "colorTemperatureK": 6500
     },
     {
       "name": "wash_py",
       "type": "area",
       "position": [
-        0.014,
+        0.031,
         1.75,
         1.2
       ],
       "energy": 83.6923,
       "size": 1.32,
-      "colorTemperatureK": 4200
+      "colorTemperatureK": 6500
     },
     {
       "name": "wash_ny",
       "type": "area",
       "position": [
-        0.0771,
+        0.0382,
         -1.75,
         1.2
       ],
       "energy": 83.6923,
       "size": 1.32,
-      "colorTemperatureK": 4200
+      "colorTemperatureK": 6500
     },
     {
       "name": "spill",
@@ -112,7 +112,7 @@
       ],
       "energy": 34.8718,
       "size": 0,
-      "colorTemperatureK": 4000
+      "colorTemperatureK": 5000
     }
   ],
   "bakePathLlm": false
