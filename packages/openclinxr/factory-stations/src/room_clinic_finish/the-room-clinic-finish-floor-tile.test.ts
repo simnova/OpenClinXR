@@ -23,8 +23,6 @@ const SRC = dirname(fileURLToPath(import.meta.url));
  * the live cases via beforeAll; the rest pin the mechanism statically.
  */
 
-const SHELL = { minX: -2.15, maxX: 2.15, minY: -1.95, maxY: 1.95, minZ: 0, maxZ: 2.4 };
-
 function boxPositions(min: [number, number, number], max: [number, number, number]): Float32Array<ArrayBuffer> {
   const [x0, y0, z0] = min;
   const [x1, y1, z1] = max;
@@ -43,8 +41,14 @@ async function writeFixtureGlb(outputPath: string): Promise<void> {
     const mesh = doc.createMesh(name).addPrimitive(prim);
     doc.createNode(name).setMesh(mesh);
   };
-  addBox("TestShell", [SHELL.minX, SHELL.minY, SHELL.minZ], [SHELL.maxX, SHELL.maxY, SHELL.maxZ]);
-  addBox("TestRoom_0.door_leaf", [0.0, 0.0, 3.7], [0.95, 2.1, 3.75]);
+  // Four wall slabs (authored Y-UP: height along Y; Blender maps it to
+  // Z on import). One box yields only one slab orientation, and the cove
+  // placement fails closed without all four inner-face planes.
+  addBox("TestRoom_0.wall_south", [-2.15, 0, 1.73], [2.15, 2.4, 1.95]);
+  addBox("TestRoom_0.wall_north", [-2.15, 0, -1.95], [2.15, 2.4, -1.73]);
+  addBox("TestRoom_0.wall_west", [-2.15, 0, -1.95], [-1.93, 2.4, 1.95]);
+  addBox("TestRoom_0.wall_east", [1.93, 0, -1.95], [2.15, 2.4, 1.95]);
+  addBox("TestRoom_0.door_leaf", [0.0, 0, -1.8], [0.95, 2.1, -1.7]);
   await new NodeIO().write(outputPath, doc);
 }
 
