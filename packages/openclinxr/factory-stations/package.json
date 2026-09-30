@@ -21,7 +21,9 @@
     "clean": "rm -rf dist *.tsbuildinfo"
   },
   "dependencies": {
+    "@openclinxr/compute-services-spec": "workspace:*",
     "@openclinxr/compute-slots": "workspace:*",
+    "@openclinxr/service-local-compute": "workspace:*",
     "@gltf-transform/core": "^4.3.0",
     "@gltf-transform/extensions": "^4.3.0",
     "@gltf-transform/functions": "^4.3.0",
