@@ -16,5 +16,10 @@
     "**/*.test.tsx",
     "**/*.spec.ts",
     "dist"
+  ],
+  "references": [
+    {
+      "path": "../compute-slots"
+    }
   ]
 }
