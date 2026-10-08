@@ -1,0 +1,38 @@
+[
+  {
+    "provider": "@openclinxr/agent-loop",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "AgentMemoryEntry",
+        "kind": "type",
+        "via": "path-reach"
+      },
+      {
+        "name": "createAgentDispatchPackets",
+        "kind": "runtime",
+        "via": "path-reach"
+      },
+      {
+        "name": "createAgentLoopPlan",
+        "kind": "runtime",
+        "via": "path-reach"
+      },
+      {
+        "name": "normalizeLegacyScorecard",
+        "kind": "runtime",
+        "via": "path-reach"
+      },
+      {
+        "name": "recommendBackgroundAgentModel",
+        "kind": "runtime",
+        "via": "path-reach"
+      },
+      {
+        "name": "serializeAgentLoopPlan",
+        "kind": "runtime",
+        "via": "path-reach"
+      }
+    ]
+  }
+]

@@ -8,5 +8,41 @@
         "kind": "runtime"
       }
     ]
+  },
+  {
+    "provider": "@openclinxr/agent-loop",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "AgentMemoryEntry",
+        "kind": "type",
+        "via": "own-test"
+      },
+      {
+        "name": "createAgentDispatchPackets",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "createAgentLoopPlan",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "normalizeLegacyScorecard",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "recommendBackgroundAgentModel",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "serializeAgentLoopPlan",
+        "kind": "runtime",
+        "via": "own-test"
+      }
+    ]
   }
 ]
