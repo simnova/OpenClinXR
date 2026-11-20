@@ -223,7 +223,10 @@ describe("compiler-resolved surface meter", () => {
     // sidecar @openclinxr/world-model-ui-evidence adds one root that publishes
     // nothing (89 -> 90).
     // 2026-11-18 render-parity station (@openclinxr/station-render-parity) adds one root (90 -> 91) and one entrypoint (198 -> 199); operator-approved 2026-11-18 (super-ceo-cap41 relay).
-    expect(report.totals.roots).toBe(91);
+    // 2026-11-20 minimax-skin station (@openclinxr/station-minimax-skin) adds one root that
+    // publishes nothing (91 -> 92, entrypoints 199 -> 200); operator direction 2026-11-19
+    // ("you'll create a new station").
+    expect(report.totals.roots).toBe(92);
     // 137 before PSR-06; 114 after it un-published 23 ui-route-admin subpaths whose every name the
     // approval removes. Re-derived independently by counting `exports` keys in the 47 scoped
     // package.json files (137 on origin/main 91429f54, 114 on the PSR-06 tree).
@@ -383,7 +386,8 @@ describe("compiler-resolved surface meter", () => {
     // (xr-sync-mn2-replay-v1 admission) for the MN2 replay recompute, root
     // export delta 0 (197 -> 198).
     // 2026-11-18 render-parity: see the note at the totals.roots pin.
-    expect(report.totals.entrypoints).toBe(199);
+    // 2026-11-20 minimax-skin: no package.json#exports still declares the implicit "." (199 -> 200).
+    expect(report.totals.entrypoints).toBe(200);
   });
 
   it("(2) rest, ui-route-admin, and xr-sync-server match compiler exports", () => {
@@ -451,7 +455,7 @@ describe("compiler-resolved surface meter", () => {
     // 2026-10-31 png-measure split adds one root (88 -> 89), operator-approved 2026-10-31.
     // 2026-11-02 root batch worldmodel sidecar adds one root (89 -> 90), operator-approved 2026-11-02.
     // 2026-11-18 render-parity: see the note at the totals.roots pin.
-    expect(report.packages.length).toBe(91);
+    expect(report.packages.length).toBe(92);
   });
 
   it("(4) COUNTERWEIGHT: a nested package outside the ceiling fails inventory", () => {

@@ -1,0 +1,17 @@
+{
+  "tone": {
+    "warm_light": "light skin with warm undertones",
+    "warm_medium": "medium skin with warm olive-golden undertones",
+    "medium_warm": "medium-tan skin with warm undertones",
+    "deep_warm": "deep brown skin with warm undertones",
+    "default": "medium skin"
+  },
+  "sex": {"female": "woman", "male": "man"},
+  "unit": {
+    "face": "face (the layout is rotated: the top of the head points left, the chin points right)",
+    "forearm_hand_L": "left forearm and hand",
+    "forearm_hand_R": "right forearm and hand"
+  },
+  "flush": [[0.2, "a light natural flush on the cheeks"], [0.0, "an even complexion"]],
+  "age_wrinkle": [[0.4, "visible age-appropriate wrinkles"], [0.15, "fine age-appropriate lines"], [0.0, "smooth skin"]]
+}
