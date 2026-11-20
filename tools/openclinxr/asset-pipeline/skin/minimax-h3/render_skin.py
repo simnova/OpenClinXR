@@ -118,6 +118,76 @@ def deform(basemesh, rig, mode: str) -> str:
     return f"deform: {mode}"
 
 
+def subdivide(basemesh, levels: int) -> str:
+    """MPFB's own render subdivision (as its character builder adds it). The hm08 basemesh is
+    coarse (~15 mm edges, ~30 deg dihedrals over the trapezius), so a grazing sun draws Cycles
+    shadow-terminator flaps on it; one render level removes them."""
+    if levels:
+        MS = base_body._mpfb("mpfb.services.modifierservice", "ModifierService")
+        MS.create_subsurf_modifier(basemesh, "Subdivision", levels=0, render_levels=levels)
+    return f"subdiv: {levels}"
+
+
+def lip_shader(basemesh, skin_dir: Path, gain: float) -> str:
+    """Resolution-independent lip relief in MPFB's Human.lips material. The atlas gives the lips
+    ~4 texels/mm (2.5 render px per texel at a 2560 face close-up), so baked lines render soft.
+    UV x runs across the lip on the hm08 face island: vertical lines = noise stretched along x.
+    Height = lines (depth-modulated) + micro relief, masked by lip-fields.png R (vermilion) when
+    the skin has one; drives a bump after MPFB's normal map and a roughness offset."""
+    mat = next((m for m in basemesh.data.materials if m and m.name.endswith(".lips")), None)
+    if mat is None or gain <= 0:
+        return "lip shader: off"
+    nt = mat.node_tree
+    N, Lk = nt.nodes, nt.links
+    uv = N.new("ShaderNodeTexCoord")
+
+    def noise(sx, sy, detail, rough, distort, offset):
+        mp = N.new("ShaderNodeMapping")
+        mp.inputs["Scale"].default_value = (sx, sy, 1.0)
+        mp.inputs["Location"].default_value = (offset, offset * 0.37, 0.0)
+        Lk.new(uv.outputs["UV"], mp.inputs["Vector"])
+        nz = N.new("ShaderNodeTexNoise")
+        nz.inputs["Scale"].default_value = 1.0
+        nz.inputs["Detail"].default_value = detail
+        nz.inputs["Roughness"].default_value = rough
+        nz.inputs["Distortion"].default_value = distort
+        Lk.new(mp.outputs["Vector"], nz.inputs["Vector"])
+        return nz.outputs["Fac"]
+
+    def math(op, a, b):
+        m = N.new("ShaderNodeMath")
+        m.operation = op
+        for i, x in enumerate((a, b)):
+            if isinstance(x, (int, float)):
+                m.inputs[i].default_value = x
+            else:
+                Lk.new(x, m.inputs[i])
+        return m.outputs[0]
+
+    lines = math("SUBTRACT", noise(200.0, 1000.0, 2.0, 0.5, 0.4, 3.1), 0.5)       # ~1 mm spacing
+    depth = noise(260.0, 260.0, 1.0, 0.5, 0.0, 7.7)                              # groove depth varies
+    micro = math("SUBTRACT", noise(2600.0, 2600.0, 2.0, 0.5, 0.0, 1.3), 0.5)     # fine relief
+    h = math("ADD", math("MULTIPLY", lines, math("MULTIPLY", depth, 2.0)), math("MULTIPLY", micro, 0.2))
+    fields = skin_dir / "lip-fields.png"
+    if fields.exists():
+        img = N.new("ShaderNodeTexImage")
+        img.image = bpy.data.images.load(str(fields))
+        img.image.colorspace_settings.name = "Non-Color"
+        sep = N.new("ShaderNodeSeparateColor")
+        Lk.new(img.outputs["Color"], sep.inputs["Color"])
+        h = math("MULTIPLY", h, sep.outputs["Red"])
+    bump = N.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = min(1.0, gain)
+    bump.inputs["Distance"].default_value = 0.0004 * gain
+    Lk.new(h, bump.inputs["Height"])
+    Lk.new(N["bumpmap"].outputs["Normal"], bump.inputs["Normal"])
+    bsdf = N["Principled BSDF"]
+    Lk.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    r = math("ADD", N["roughnessmapTexture"].outputs["Color"], math("MULTIPLY", h, -0.12 * gain))
+    Lk.new(r, bsdf.inputs["Roughness"])
+    return f"lip shader: gain {gain}, mask {'lip-fields' if fields.exists() else 'material'}"
+
+
 def tpose(rig) -> list[str]:
     """Rotate upperarm01 then lowerarm01 on each side so the bone points straight out along X."""
     notes = []
@@ -387,6 +457,11 @@ def main(argv: list[str]) -> None:
     ap.add_argument("--light", choices=["white", "lit", "both"], default="white")
     ap.add_argument("--deform", choices=["lbs", "smooth"], default="lbs",
                     help="smooth: corrective smooth bound at rest; removes the T-pose trapezius fold")
+    ap.add_argument("--subdiv", type=int, default=1,
+                    help="render subdivision levels; 1 (default, operator-accepted 2026-11-20) removes the "
+                         "shoulder shadow-terminator flap; 0 for renders comparable with pre-2026-11-20 ones")
+    ap.add_argument("--lip-detail", type=float, default=0.0,
+                    help="gain of the procedural lip relief in the Human.lips shader (0 = off)")
     a = ap.parse_args(argv)
     global VIEW
     VIEW = a.view
@@ -402,6 +477,7 @@ def main(argv: list[str]) -> None:
     if a.turnaround:
         notes += tpose(rig)
         notes.append(deform(basemesh, rig, a.deform))
+        notes.append(subdivide(basemesh, a.subdiv))
         turnaround_scene()
         cams = turnaround_cameras(basemesh)
         if a.closeup:
@@ -437,9 +513,10 @@ def main(argv: list[str]) -> None:
         # Every skin dir names its maps albedo/normal/roughness.png; Blender reuses an image block
         # by name, so without this every later skin renders the first one's maps.
         for img in [i for i in bpy.data.images
-                    if Path(bpy.path.abspath(i.filepath)).name in ("albedo.png", "normal.png", "roughness.png")]:
+                    if Path(bpy.path.abspath(i.filepath)).name in ("albedo.png", "normal.png", "roughness.png", "lip-fields.png")]:
             bpy.data.images.remove(img)
         HS.set_character_skin(str(mhmats[0]), basemesh, skin_type=skin_type)
+        notes.append(f"{label}: " + lip_shader(basemesh, skin_dir, a.lip_detail))
         stray = sorted({bpy.path.abspath(n.image.filepath) for m in basemesh.data.materials if m and m.use_nodes
                         for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image and n.image.filepath
                         and Path(bpy.path.abspath(n.image.filepath)).parent.resolve() != skin_dir.resolve()})

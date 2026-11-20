@@ -5,7 +5,8 @@
 chain.json: {"from": "<skin dir relative to run>", "steps": [{"op": ..., ...}, ...]}. Each step
 reads the previous step's skin dir and writes <out>/<i>-<op>. Ops: seam_fade, hand_project,
 mirror (optional "weight": "prev"), bake (view, sha, srcdir, sigma_px, gain, fine_gain,
-normal_share), cover_units (units), band_scale (units, lo, hi, scale), tzone (delta).
+normal_share), cover_units (units), band_scale (units, lo, hi, scale), tzone (delta),
+lip_detail (seed, lines), full_skin_maps (scalp_gain, scalp_blur, scalp_albedo_fine).
 """
 from __future__ import annotations
 
@@ -69,6 +70,13 @@ def main() -> None:
             py(*args)
         elif op == "tzone":
             py("tzone.py", "--run", run, "--src", cur, "--dst", dst, "--delta", st.get("delta", 0.08))
+        elif op == "lip_detail":
+            py("lip_detail.py", "--run", run, "--src", cur, "--dst", dst,
+               "--seed", st.get("seed", 7), "--lines", st.get("lines", 1.0))
+        elif op == "full_skin_maps":
+            py("full_skin_maps.py", "--run", run, "--src", cur, "--dst", dst,
+               "--scalp-gain", st.get("scalp_gain", 1.0), "--scalp-blur", st.get("scalp_blur", 0.0),
+               "--scalp-albedo-fine", st.get("scalp_albedo_fine", 1.0))
         elif op == "cover_units":
             copy_skin(cur, dst)
             cov = L.read_gray(cur / "coverage.png") if (cur / "coverage.png").exists() else 0.0
