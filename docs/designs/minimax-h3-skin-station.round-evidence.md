@@ -543,6 +543,107 @@ Final skin chain: `target-fit/fit` (tone) -> `fit-seam` (wrist fade) -> `fit-han
 (three-quarter) -> `n3` (neck) -> `p1` (palm) -> `p1-lr` (mirror) -> `u1` (upper arm) ->
 `u1-lr` -> `l1` (legs) -> `l2` (forearm mottling x0.7) -> `t2` (T-zone roughness -0.08); `t3` = the same chain after the garment-pixel exclusion.
 
+## Shoulder flap and lip detail (run6, 2026-11-20, $0)
+
+Operator 2026-11-20: "fix the shoulder sliver in the rest mesh, aslo look to increase lip realism".
+
+*   Shoulder: the flap left after `--deform smooth` is a Cycles shadow-terminator artifact on the
+    coarse hm08 basemesh. Evaluated mesh near the hit (face 7796, world 0.075, -0.017, 1.321) and
+    its mirror, at rest and in the T-pose: identical dihedral top 28.6 / 31.1 deg, 0 flipped faces,
+    closest vertex pair 5.9 mm; geometry is mirror-exact, and only the asymmetric lit rig differs.
+    Probes at 1024 px: shadow-terminator geometry offset 0.5 halves the flap, 1.0 leaves a short one,
+    shading offset 0.3 changes 2-8 % of every view. MPFB's own render subdivision
+    (`ModifierService.create_subsurf_modifier`, render level 1, as its character builder adds it)
+    removes it: `render_skin.py --subdiv 1`. 1:1 `redit/crop1x-shoulder-sub0-sub1.png` (left) and
+    `crop1x-shoulderR-sub0-sub1.png` (right), 2560 px, 128 samples, lit.
+*   Side effect of `--subdiv 1` (skin `t3`, % of pixels with a channel change > 30, all / outside a
+    7 px silhouette band): face 0.871 / 0.238, hand `closeup_L` 0.459 / 0.070, legs 0.308 / 0.027.
+    The silhouette shrinks ~1 px; inside the face the changes are the lip slit (dark run at 5
+    columns 9,7,5,12,15 -> 11,9,8,13,19 px) and terminator wedges on the scalp and chin, which go.
+    Above the 0.1 % bar set for this fix. Operator accepted it 2026-11-20; default is now
+    `--subdiv 1` (pass `--subdiv 0` to compare with earlier renders).
+*   Lips: `lip_detail.py` (seeded, seed 7) on `t3` -> skin `redit/skins/t6`. In `t3` the lip zone
+    had a flat normal map and roughness 0.45 over the whole zone, perioral skin included (ring
+    outside: 0.569). Fields in UV: vermilion from albedo a* 22..28 in the zone, inner-lip distance
+    from the mouth-opening seam, vertical lines as anisotropic noise (sigma 7 across-lip, 0.9
+    along-lip texels) with depth varied by a second noise and faded at the border and seam.
+    Writes normal slope 0.10, albedo L* +-1.5 per line std, a pale 3-texel roll outside the border
+    (L* +3, ridge in the normal), inner lip L* -5 / a* +3, roughness: perioral skin 0.569, vermilion
+    0.40 easing to 0.32 at the seam, grooves +0.08. 11,329 vermilion texels.
+*   Lip measure, `closeup_face_lit` 2560 px 128 samples, both with `--subdiv 1`, lip pixels located
+    by the t3/t6 difference (24,502 px): horizontal high-pass std (vertical-line energy) 1.05 -> 1.45.
+    MY GRADE (1:1 `redit/crop1x-lips-t3-t6.png`, top `t3` without subdiv, bottom `t6` with):
+    irregular vertical lines on both lips, a defined vermilion border with the philtrum notch, a
+    wetter highlight on the inner lower lip; the chin wedge under the lower lip is gone. A first
+    pass (`t5`, uniform depth, L* 2.5) read as combed stripes.
+
+*   Shoulder texture (operator: "the texture is off in the sholder - it's smooth"):
+    `composite.derive_maps` writes normal tilt and roughness variation only inside
+    `regions/body-mask.png`, the union of the H3 regions; that mask covers 1.6 M of the 10.5 M
+    skin texels. Torso, shoulders, upper arms and legs had a flat normal (n.x std 0.0000 on the
+    shoulder top and chest) and roughness 0.55 everywhere. In the lit neck view 56 % of the
+    shoulder-top strip pixels clip (rim sun 4.0, Standard view); at rim 1.0 nothing clips and the
+    strip still reads smooth. `full_skin_maps.py` runs the same derivation (same strength, from the
+    CC0 base) on every skin face and keeps the source maps inside the old mask across its edge
+    ramp: `t6` -> `redit/skins/t7`. Shoulder top n.x std 0.0085 (cheek 0.009, forearm 0.0154).
+    The albedo there is unchanged and weaker than the arms (fine L* std 0.39 vs forearm 1.62).
+    MY GRADE (1:1 `redit/crop1x-shoulder-t6-t7.png`, `crop1x-uarm-t6-t7.png`, 2560 px, 64
+    samples, lit): the shoulder-top strip shows skin relief continuous with the neck patch; the
+    upper arm gains faint relief.
+
+*   Lips from the paid face edit (operator: "Use paid face edit", $0): `rebuild-t4/16-tzone` is
+    `t3` plus the `bf636e06` face edit reaching the lips (`--keep-lips`; 34,909 albedo texels
+    differ, all in the lip bbox). `lip_detail.py --lines <g>` (border roll, inner lip, roughness;
+    procedural lines at gain g) then `full_skin_maps.py`: skins `t8-l0` and `t8-l0.5`.
+    `closeup_face_lit`, 2560 px, 128 samples, `--subdiv 1`, lip pixels located by the variant
+    difference (58,025 px), horizontal high-pass std (vertical-line energy): t7 1.14, t4 1.15,
+    t8-l0 0.93, t8-l0.5 1.03. At face framing the edit's lip lines are below the procedural
+    ones; it contributes colour (darker upper lip, firmer border). MY GRADE (1:1
+    `redit/crop1x-lips-t7-t4-t8l0-t8l05.png`, order t7, t4 / t8-l0, t8-l0.5): `t8-l0.5` has the
+    edit's colour with visible, irregular lines; `t8-l0` reads smooth; `t7` lines read drawn on.
+
+*   Shader lip relief (operator: "lips need a lot more work", then "Shader lip detail"):
+    the atlas gives the lips ~4 texels/mm, 2.5 render px per texel at the 2560 face close-up,
+    so baked lines render soft. `render_skin.py --lip-detail <gain>` adds procedural relief in
+    MPFB's own `Human.lips` material: UV noise stretched across the lip (~1 mm line spacing),
+    depth-modulated, plus micro relief, masked by `lip-fields.png` R, into a bump after MPFB's
+    normal map and a roughness offset (-0.12 x gain x height). Gain 1 and 2 read as dry,
+    cracked lips and lose the lower-lip gloss; 0.4 is faint; 0.7 chosen. Skin `t8-l0`
+    (face-edit lips, no baked lines) + `--lip-detail 0.7`, `closeup_face_lit` 2560 px 128
+    samples, 22,242 lip px: vertical-line std 0.86 -> 3.59 (`t8-l0.5` baked: 1.11). Pixels
+    changing by more than 30 over the whole face frame: 0.001 %. MY GRADE (1:1
+    `redit/crop1x-lips-t8l05-shader07.png`, top `t8-l0.5`, bottom shader): sharp irregular
+    vertical lines through the lower-lip highlight; upper lip lines fainter. The black slit and
+    lip shape are unchanged.
+*   Side effect of `full_skin_maps.py` seen in the three-quarter view: the bald scalp, flat
+    before, now shows a coarse bumpy relief from its stubble albedo (1:1
+    `redit/crop1x-scalp-t3-t8.png`, left `t3`, right `t8-l0`).
+
+*   Scalp relief softened (operator: "keep scalp relif but smoot it out somewhat"):
+    `full_skin_maps.py --scalp-gain G --scalp-blur B` scales and blurs the derived tilt above
+    browCutZ + 30 mm (mask smoothed over the mesh, `tzone.vertex_field`). Skins from
+    `t8-l0-lip`: `t9-s0.5-b1.5`, `t9-s0.35-b2.5`. Three-quarter lit, 2560 px, 64 samples,
+    `--lip-detail 0.7`, scalp high-pass std (sigma 3 px; albedo stubble included): gain 1 5.60,
+    0.5/1.5 5.12, 0.35/2.5 5.03. MY GRADE (1:1 `redit/crop1x-scalp-t8-t9a-t9b.png`): both keep
+    the relief; 0.35/2.5 reads softest; the remaining speckle is the stubble albedo.
+
+*   Scalp, a little smoother (operator: "a little more smoothly"): lowering gain alone did not
+    change the render (gain 0.25 / blur 3.5, scalp n.x std 0.083 -> 0.030, high-pass std
+    5.03 -> 5.01) because the mask (above browCutZ + 30 mm) missed the hair-bearing skin behind
+    the ears and the temples, which kept full relief. The mask now adds head-weighted skin behind
+    the head's median y and the temples (|x| > 55 mm, above browCutZ - 20 mm); it is applied after
+    the merge, so the temple patch from the face34L bake is smoothed too; the roughness deviation
+    from 0.55 scales with the gain; `--scalp-albedo-fine` scales the stubble speckle. Skin
+    `redit/skins/t9h` (0.25 / 3.5 / albedo fine 0.6), three-quarter lit 2560 px: scalp
+    high-pass std 5.03 (t9b) -> 2.05 (`t3`: 2.66). MY GRADE (1:1
+    `redit/crop1x-scalp-t9b-t9h.png`): smooth scalp with a fine speckle; the temple patch is gone.
+*   Final skin (operator 2026-11-20): `redit/skins/t9h`. `redit_chain.py` ops `lip_detail` and
+    `full_skin_maps` rebuild it from `redit/rebuild-t4/16-tzone` with `redit/chain-t9h.json`;
+    all 8 files byte-identical to `skins/t9h`. Test
+    `test_lip_and_full_maps_deterministic.py` runs each op twice and compares with `t8-l0-lip`
+    and `t9h` (skipped without the run6 store). Render: `--deform smooth --lip-detail 0.7`
+    (subdiv 1 is the default); final sheet `redit/final-t9h/`, 2560 px, 128 samples, white and lit.
+
 ## Round 3 evidence
 
 Evidence this round is planned from (run3 = round 1 A/B with the fixed
