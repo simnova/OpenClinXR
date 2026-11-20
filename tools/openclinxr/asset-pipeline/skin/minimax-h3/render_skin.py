@@ -94,6 +94,30 @@ def frames(rig) -> dict:
     return out
 
 
+def deform(basemesh, rig, mode: str) -> str:
+    """lbs: MPFB's linear-blend armature as built.
+    smooth: a corrective smooth after the armature, relaxing posed edge lengths toward rest."""
+    arm = next(m for m in basemesh.modifiers if m.type == "ARMATURE")
+    if mode == "smooth":
+        # Bound at the rest pose, so it relaxes only what posing changed; unposed areas (face,
+        # hands) come back exactly as built.
+        cs = basemesh.modifiers.new("PoseCorrect", "CORRECTIVE_SMOOTH")
+        cs.rest_source = "BIND"
+        cs.smooth_type = "LENGTH_WEIGHTED"
+        cs.iterations = 40
+        cs.use_pin_boundary = True
+        with bpy.context.temp_override(object=basemesh):
+            bpy.ops.object.modifier_move_to_index(modifier=cs.name,
+                                                  index=list(basemesh.modifiers).index(arm) + 1)
+        rig.data.pose_position = "REST"
+        bpy.context.view_layer.update()
+        with bpy.context.temp_override(object=basemesh, active_object=basemesh):
+            bpy.ops.object.correctivesmooth_bind(modifier=cs.name)
+        rig.data.pose_position = "POSE"
+    bpy.context.view_layer.update()
+    return f"deform: {mode}"
+
+
 def tpose(rig) -> list[str]:
     """Rotate upperarm01 then lowerarm01 on each side so the bone points straight out along X."""
     notes = []
@@ -244,7 +268,7 @@ def face_camera(rig):
 def dump_screen(basemesh, cam, path: Path) -> None:
     import numpy as np
     from bpy_extras.object_utils import world_to_camera_view  # type: ignore
-    off = [m for m in basemesh.modifiers if m.type != "ARMATURE" and m.show_viewport]
+    off = [m for m in basemesh.modifiers if m.type not in ("ARMATURE", "CORRECTIVE_SMOOTH") and m.show_viewport]
     for m in off:   # keep helper vertices so indices match mesh.npz
         m.show_viewport = False
     bpy.context.view_layer.update()
@@ -361,6 +385,8 @@ def main(argv: list[str]) -> None:
     ap.add_argument("--dump-closeup", help="npz: posed vertex screen xy (0..1, y up) and world normals, closeup camera")
     ap.add_argument("--dump-dir", help="dir: <camera>.npz per close-up camera (xy, normal, visible)")
     ap.add_argument("--light", choices=["white", "lit", "both"], default="white")
+    ap.add_argument("--deform", choices=["lbs", "smooth"], default="lbs",
+                    help="smooth: corrective smooth bound at rest; removes the T-pose trapezius fold")
     a = ap.parse_args(argv)
     global VIEW
     VIEW = a.view
@@ -375,6 +401,7 @@ def main(argv: list[str]) -> None:
     cams = None
     if a.turnaround:
         notes += tpose(rig)
+        notes.append(deform(basemesh, rig, a.deform))
         turnaround_scene()
         cams = turnaround_cameras(basemesh)
         if a.closeup:
