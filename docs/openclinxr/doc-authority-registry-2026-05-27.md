@@ -13,9 +13,9 @@ Protected-policy files are off-limits to routine agents: do not delete, weaken, 
 - agent-memory: 34
 - agent-methodology: 118
 - archive-candidate: 157
-- current-reference: 202
-- decision-record: 50
-- evidence: 229
+- current-reference: 203
+- decision-record: 53
+- evidence: 255
 - generated-evidence: 11
 - historical-synthesis: 18
 - protected-policy: 10
@@ -174,6 +174,7 @@ Protected-policy files are off-limits to routine agents: do not delete, weaken, 
 - `docs/agent-ops/capability-requests/TEMPLATE.md` - current-reference; Agent capability request queue/template (warm); not a dated freeze candidate.
 - `docs/agent-ops/delegation-scorecard.md` - current-reference; Living agent-ops documentation under docs/agent-ops/; subordinate to protected guardrails.
 - `docs/agent-ops/temporal-review-queue.md` - current-reference; Living agent-ops documentation under docs/agent-ops/; subordinate to protected guardrails.
+- `docs/designs/minimax-h3-skin-station.md` - current-reference; Current product reference, subordinate to protected guardrails and active queue.
 - `docs/openclinxr/README.md` - current-reference; Current product reference, subordinate to protected guardrails and active queue.
 - `docs/openclinxr/admin-ux-and-testing-brief.md` - current-reference; Current product reference, subordinate to protected guardrails and active queue.
 - `docs/openclinxr/arena-physics-clinical-touch-realbind-2026-08-02.md` - current-reference; Current product reference, subordinate to protected guardrails and active queue.

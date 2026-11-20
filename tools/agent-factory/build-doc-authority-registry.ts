@@ -168,6 +168,7 @@ const currentReferences = new Set([
   "docs/openclinxr/technology-approach-brief.md",
   "docs/openclinxr/arena-physics-clinical-touch-realbind-2026-08-02.md",
   "docs/openclinxr/physics-realbind-pre-production-readiness-checklist-2026-08-02.md",
+  "docs/designs/minimax-h3-skin-station.md",
   "templates/decision-record.md",
   "templates/risk-record.md",
   "templates/source-record.md",
