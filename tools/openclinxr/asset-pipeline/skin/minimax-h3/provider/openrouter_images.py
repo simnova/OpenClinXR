@@ -27,7 +27,7 @@ ENDPOINT = "https://openrouter.ai/api/v1/images"
 MODEL = "minimax/minimax-h3-image"
 ASPECTS = ("1:1", "1:2", "1:3", "2:1", "2:3", "3:1", "2.35:1", "3:2", "3:4", "4:3", "4:5", "5:2",
            "5:4", "5:7", "7:5", "9:16", "16:9", "9:19.5", "19.5:9", "9:20", "20:9", "9:21", "21:9")
-REFUSAL_RE = re.compile(r"moderat|policy|safety|sensitive|inappropriate|1026|1027", re.I)
+REFUSAL_RE = re.compile(r"moderat|policy|safety|sensitive|inappropriate|1026|1027", re.IGNORECASE)
 RETRY_STATUS = (429, 502)
 RETRY_WAIT_S = 5.0
 USD_PER_OUTPUT_TOKEN = 3.80e-6
@@ -138,7 +138,7 @@ def classify(status: int, payload, n: int) -> str:
     if status == 200 and isinstance(payload, dict):
         got = sum(1 for d in payload.get("data", []) if d.get("b64_json"))
         return "ok" if got >= n else ("partial" if got > 0 else ("refused" if REFUSAL_RE.search(text) else "error"))
-    if status in (400, 403, 422) and REFUSAL_RE.search(text):
+    if status in {400, 403, 422} and REFUSAL_RE.search(text):
         return "refused"
     return "error"
 
@@ -178,7 +178,7 @@ def generate(body: dict, transport, out_dir: Path, *, call_id: str, route: str, 
         record = {"callId": call_id if attempt == 1 else f"{call_id}.retry", "route": route, "unit": unit,
                   "request": redact(body), "requestSha": request_sha(body), "status": status,
                   "httpStatus": resp.status, "attempt": attempt,
-                  "errorBody": None if status in ("ok", "partial") else payload,
+                  "errorBody": None if status in {"ok", "partial"} else payload,
                   "usage": payload.get("usage") if isinstance(payload, dict) else None,
                   "images": images,
                   "revisedPrompts": [d.get("revised_prompt") for d in payload.get("data", [])]

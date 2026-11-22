@@ -1,7 +1,6 @@
 """Wardrobe and attached assets: underwear bands, eyes, eyelashes, teeth, tongue, garments."""
 from __future__ import annotations
 
-import math
 from pathlib import Path
 
 from blender import base_body

@@ -290,7 +290,7 @@ def main() -> None:
     run, base, out = Path(a.run).resolve(), Path(a.base).resolve(), Path(a.out).resolve()
     rng = np.random.default_rng(a.seed)
     out.mkdir(parents=True, exist_ok=True)
-    log = open(out / "log.jsonl", "a")
+    log = (out / "log.jsonl").open("a", encoding="utf-8")  # noqa: SIM115 - append log open for the whole run
 
     # fixed ROIs: flat-colour mask skin (canthus --debug, lips orange), white light; baseline render lit
     mk = out / "mask"
@@ -330,7 +330,7 @@ def main() -> None:
                 kids.append(mutate(child, p1["score"]["failed"], rng))
         gd = out / f"gen{gen:02d}"
         with ThreadPoolExecutor(max_workers=min(a.lam, os.cpu_count() or 4)) as ex:
-            skins = list(ex.map(lambda i: build(run, base, gd / f"c{i}", kids[i]), range(len(kids))))
+            skins = list(ex.map(lambda i: build(run, base, gd / f"c{i}", kids[i]), range(len(kids))))  # noqa: B023 - map is consumed inside this iteration
         render(run, gd / "r", {f"c{i}": s for i, s in enumerate(skins)}, a.samples, ["--canthus"], light="both" if white else "lit")
         for i, g in enumerate(kids):
             lit_png = gd / "r" / f"c{i}-{CAM}_lit.png"

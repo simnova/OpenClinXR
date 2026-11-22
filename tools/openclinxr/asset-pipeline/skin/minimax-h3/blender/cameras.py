@@ -31,7 +31,7 @@ def turnaround_cameras(basemesh) -> dict:
     return out
 
 
-def closeup_camera(rig, res: int, side: str = "L", palm: bool = False):
+def closeup_camera(rig, side: str = "L", palm: bool = False):
     wrist = rig.matrix_world @ rig.pose.bones[f"wrist.{side}"].head      # posed (T-pose), not rest
     tip = rig.matrix_world @ rig.pose.bones[f"finger3-3.{side}"].tail
     name = f"closeup_{'palm' if palm else ''}{side}"
@@ -78,7 +78,7 @@ def face_camera(rig):
 def dump_screen(basemesh, cam, path: Path) -> None:
     import numpy as np
     from bpy_extras.object_utils import world_to_camera_view  # type: ignore
-    off = [m for m in basemesh.modifiers if m.type not in ("ARMATURE", "CORRECTIVE_SMOOTH") and m.show_viewport]
+    off = [m for m in basemesh.modifiers if m.type not in {"ARMATURE", "CORRECTIVE_SMOOTH"} and m.show_viewport]
     for m in off:   # keep helper vertices so indices match mesh.npz
         m.show_viewport = False
     bpy.context.view_layer.update()

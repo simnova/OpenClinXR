@@ -24,7 +24,7 @@ from lib import skinlib as L
 def vertex_field(mesh: dict, val: np.ndarray, size: int = 1024, iters: int = 40) -> np.ndarray:
     start, count, lv = mesh["poly_start"], mesh["poly_count"], mesh["loop_vert"]
     rows, cols = [], []
-    for s0, c in zip(start.tolist(), count.tolist()):
+    for s0, c in zip(start.tolist(), count.tolist(), strict=True):
         idx = lv[s0:s0 + c]
         rows += idx.tolist()
         cols += np.roll(idx, 1).tolist()
@@ -34,7 +34,7 @@ def vertex_field(mesh: dict, val: np.ndarray, size: int = 1024, iters: int = 40)
     A = sp.diags(1.0 / np.maximum(A.sum(1).A1, 1)) @ A
     for _ in range(iters):
         val = 0.5 * val + 0.5 * (A @ val)
-    fv = np.array([[val[lv[s0:s0 + c]].mean()] for s0, c in zip(start.tolist(), count.tolist())])
+    fv = np.array([[val[lv[s0:s0 + c]].mean()] for s0, c in zip(start.tolist(), count.tolist(), strict=True)])
     f = L.raster_faces(L.face_uv_polys(mesh, size), range(len(start)), size, fv)[..., 0].astype(np.float32)
     return L.resize(f, (L.ATLAS, L.ATLAS), cv2.INTER_LINEAR)
 

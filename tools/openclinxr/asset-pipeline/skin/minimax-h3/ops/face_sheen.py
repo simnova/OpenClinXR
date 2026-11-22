@@ -47,9 +47,9 @@ def main() -> None:
     polys = L.face_uv_polys(mesh)
     shift_v = np.zeros(len(mesh["vertices"]))
     report = {}
-    for k, target in TARGET.items():
-        target = target + a.offset
-        faces = [i for i, (s, c) in enumerate(zip(st.tolist(), ct.tolist())) if reg[k][lv[s:s + c]].all()]
+    for k, base_target in TARGET.items():
+        target = base_target + a.offset
+        faces = [i for i, (s, c) in enumerate(zip(st.tolist(), ct.tolist(), strict=True)) if reg[k][lv[s:s + c]].all()]
         m = L.raster_faces(polys, faces)
         m = (m if m.ndim == 2 else m[..., 0]) > 0.5
         med = float(np.median(rough[m]))

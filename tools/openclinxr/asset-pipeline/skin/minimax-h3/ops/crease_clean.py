@@ -92,7 +92,7 @@ def main() -> None:
     ap.add_argument("--params")
     ap.add_argument("--albedo-only", action="store_true")
     a = ap.parse_args()
-    p = dict(GENES, **(json.loads(Path(a.params).read_text()) if a.params else {}))
+    p = dict(GENES, **(json.loads(Path(a.params).read_text(encoding="utf-8")) if a.params else {}))
     run, src, dst = Path(a.run), Path(a.src), Path(a.dst)
     mesh = L.load_mesh(run / "base" / "mesh.npz")
     alb, nrm = L.read_rgb(src / "albedo.png"), L.read_rgb(src / "normal.png")

@@ -116,7 +116,7 @@ def main() -> None:
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     plan = json.loads((Path(a.run) / "plan.json").read_text())
-    Path(a.out).write_text(json.dumps(chain(plan, a.src, a.source), indent=1))
+    Path(a.out).write_text(json.dumps(chain(plan, a.src, a.source), indent=1), encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -24,7 +24,7 @@ def replay(e: dict) -> dict:
     t = time.time()
     with tempfile.TemporaryDirectory() as out:
         r = subprocess.run([sys.executable, "-m", "optimise.redit_chain", "--run", str(run), "--chain", str(run / e["chain"]),
-                            "--out", out, "--check", str(run / e["check"])], cwd=HERE, capture_output=True, text=True)
+                            "--out", out, "--check", str(run / e["check"])], cwd=HERE, capture_output=True, text=True, check=False)
     last = (r.stdout.strip().splitlines() or [r.stderr[-400:]])[-1]
     return {"run": e["run"], "chain": e["chain"], "ok": r.returncode == 0, "s": round(time.time() - t, 1),
             "differs": json.loads(last).get("differs") if last.startswith("{") else last}

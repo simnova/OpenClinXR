@@ -854,6 +854,8 @@ Layer folders; run a module as `python3 -m <layer>.<module>` from
 `minimax-h3/` (run-case.ts sets PYTHONPATH to the station root). Blender
 scripts run through `python3 lib/blender_run.py`. `tests/test_architecture.py`
 enforces the folder rules A1-A7 (A6 layer direction, A7 no top-level modules).
+`ruff.toml` holds the station lint rules (ruff 0.17.6, pinned in `mise.toml`); the
+station package's turbo `lint` task runs it with the station `.py` files as inputs.
 
 *   `lib/`: `skinlib.py` (shared helpers), `blender_run.py`.
 *   `provider/`: `openrouter_images.py` (`generate(request: dict, transport) -> CallRecord`;

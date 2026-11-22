@@ -57,7 +57,7 @@ def shading_proxies(run: Path) -> np.ndarray:
     body = mesh["weights"][:, names.index("body")] > 0.5
     faces, vals = [], []
     kd = key_dir()
-    for f, (s, c) in enumerate(zip(start.tolist(), count.tolist())):
+    for f, (s, c) in enumerate(zip(start.tolist(), count.tolist(), strict=True)):
         idx = lv[s:s + c]
         if not body[idx].all():
             continue
@@ -283,7 +283,7 @@ def pick(rows: list[dict], bounds: dict) -> str | None:
     def norm(r):
         return sum(r[g] / max(1e-9, abs(bounds[g]["bound"])) for g in applied(bounds))
 
-    return sorted(ok, key=lambda r: (round(norm(r), 9), r["sha"]))[0]["sha"]
+    return min(ok, key=lambda r: (round(norm(r), 9), r["sha"]))["sha"]
 
 
 def load_units(run: Path) -> list[Unit]:

@@ -29,7 +29,7 @@ def fade_map(run: Path, unit: str, other: str, cm: float) -> tuple[np.ndarray, d
     start, count, lv, v = mesh["poly_start"], mesh["poly_count"], mesh["loop_vert"], mesh["vertices"]
     if other == "*":
         bw = mesh["weights"][:, [str(n) for n in mesh["weight_names"]].index("body")]
-        skin = [(bw[lv[s:s + c]] > 0.5).all() for s, c in zip(start.tolist(), count.tolist())]
+        skin = [(bw[lv[s:s + c]] > 0.5).all() for s, c in zip(start.tolist(), count.tolist(), strict=True)]
     else:
         mo = L.read_gray(run / "regions" / f"{other}-mask.png") > 0.5
     fu, fo = [], []
@@ -47,7 +47,7 @@ def fade_map(run: Path, unit: str, other: str, cm: float) -> tuple[np.ndarray, d
     vidx = np.array(sorted(vu))
     d = np.min(np.linalg.norm(v[vidx, None, :] - v[None, seam, :], axis=-1), axis=1)
     t = np.clip(d / (cm / 100.0), 0, 1)
-    wv = dict(zip(vidx.tolist(), (t * t * (3 - 2 * t)).tolist()))
+    wv = dict(zip(vidx.tolist(), (t * t * (3 - 2 * t)).tolist(), strict=True))
     vals = [[np.mean([wv[int(i)] for i in lv[start[f]:start[f] + count[f]]])] for f in fu]
     w = L.raster_faces(polys, fu, L.ATLAS, vals)[..., 0]
     w = np.where(mu, L.gauss(w, 2.0), 1.0)
@@ -83,7 +83,7 @@ def main() -> None:
         rough = np.where(act, rough, L.read_gray(src / "roughness.png"))
     dst.mkdir(parents=True, exist_ok=True)
     for p in (src.iterdir() if local else src.glob("*.mhmat")):
-        if p.name not in ("albedo.png", "normal.png", "roughness.png", "fade.png"):
+        if p.name not in {"albedo.png", "normal.png", "roughness.png", "fade.png"}:
             shutil.copy2(p, dst / p.name)
     L.write_png(dst / "albedo.png", albedo)
     L.write_png(dst / "normal.png", normal)

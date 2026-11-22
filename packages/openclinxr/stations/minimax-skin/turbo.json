@@ -1,4 +1,21 @@
 {
-  "extends": ["//"],
-  "tags": ["internal"]
+  "extends": [
+    "//"
+  ],
+  "tags": [
+    "internal"
+  ],
+  "tasks": {
+    "lint": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "package.json",
+        "$TURBO_ROOT$/biome.json",
+        "$TURBO_ROOT$/mise.toml",
+        "$TURBO_ROOT$/tools/openclinxr/asset-pipeline/skin/minimax-h3/**/*.py",
+        "$TURBO_ROOT$/tools/openclinxr/asset-pipeline/skin/minimax-h3/ruff.toml"
+      ],
+      "outputs": []
+    }
+  }
 }

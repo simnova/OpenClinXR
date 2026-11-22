@@ -44,7 +44,7 @@ def snap(Vw: np.ndarray, T: np.ndarray, mesh: dict, rounds: int = 4, iters: int 
     """Non-rigid refinement: per round, offset each warped vertex toward its nearest hm08 surface point,
     Laplacian-smooth the offset field over the Vitruvian mesh, apply."""
     V, st, ct, lv = mesh["vertices"], mesh["poly_start"], mesh["poly_count"], mesh["loop_vert"]
-    bvh = BVHTree.FromPolygons([Vector(p) for p in V], [lv[s:s + c].tolist() for s, c in zip(st.tolist(), ct.tolist())])
+    bvh = BVHTree.FromPolygons([Vector(p) for p in V], [lv[s:s + c].tolist() for s, c in zip(st.tolist(), ct.tolist(), strict=True)])
     e = np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]])
     e = np.concatenate([e, e[:, ::-1]])
     deg = np.bincount(e[:, 0], minlength=len(Vw)).astype(np.float64)[:, None]
@@ -60,7 +60,7 @@ def snap(Vw: np.ndarray, T: np.ndarray, mesh: dict, rounds: int = 4, iters: int 
 
 def read_obj(path: Path):
     v, vt, tris, tuv, tmat, mats, cur = [], [], [], [], [], [], None
-    for ln in path.open():
+    for ln in path.open(encoding="utf-8"):
         if ln.startswith("v "):
             x, y, z = map(float, ln.split()[1:4])
             v.append((x, -z, y))                       # OBJ Y-up -> Blender Z-up
@@ -148,7 +148,7 @@ def raster(mesh: dict, size: int, extra: list | None = None):
     nrm = np.zeros((size, size, 3), np.float32)
     cov = np.zeros((size, size), bool)
     ex = [np.zeros((size, size, 3), np.float32) for _ in (extra or [])]
-    for s, c in zip(st.tolist(), ct.tolist()):
+    for s, c in zip(st.tolist(), ct.tolist(), strict=True):
         for k in range(1, c - 1):
             ids = (s, s + k, s + k + 1)
             t = uv[list(ids)] * [size, size]
@@ -173,7 +173,7 @@ def raster(mesh: dict, size: int, extra: list | None = None):
             pos[Y, X] = w @ V[vi]
             nrm[Y, X] = w @ N[vi]
             cov[Y, X] = True
-            for e, src in zip(ex, extra or []):
+            for e, src in zip(ex, extra or [], strict=False):
                 e[Y, X] = w @ src[list(ids)]
     return (pos, nrm, cov, *ex)
 
@@ -202,7 +202,7 @@ def hm08_loop_frames(mesh: dict):
     key = np.round(uv * 1e6).astype(np.int64)
     _, kid = np.unique(np.stack([lv, key[:, 0], key[:, 1]], 1), axis=0, return_inverse=True)
     kid = kid.ravel()
-    tris = [(s, s + k, s + k + 1) for s, c in zip(st.tolist(), ct.tolist()) for k in range(1, c - 1)]
+    tris = [(s, s + k, s + k + 1) for s, c in zip(st.tolist(), ct.tolist(), strict=True) for k in range(1, c - 1)]
     L = np.array(tris)
     kuv = np.zeros((kid.max() + 1, 2))
     kuv[kid] = uv
@@ -365,7 +365,7 @@ def main(argv: list[str]) -> None:
                     continue
                 fn = maps.get(m) or MAPS["light"].get(m) or MAPS["light"]["Torso"]
                 col = bilinear(tex(fn, pack / "download"), huv[sel])
-                if variant != "light" and m not in maps and m in ("Legs",):
+                if variant != "light" and m not in maps and m == "Legs":
                     # no African legs map: scale the light legs by the African/light torso mean ratio
                     lt, at = tex(MAPS["light"]["Torso"], pack / "download"), tex(maps["Torso"], pack / "download")
                     col = col * (at.reshape(-1, 3).mean(0) / np.maximum(lt.reshape(-1, 3).mean(0), 1e-6))

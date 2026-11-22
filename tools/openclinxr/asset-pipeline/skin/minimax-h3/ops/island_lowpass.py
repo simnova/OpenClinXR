@@ -22,6 +22,7 @@ import numpy as np
 
 from pipeline import composite as C
 from lib import skinlib as L
+import operator
 
 
 def along(img: np.ndarray, d: np.ndarray, sigma: float) -> np.ndarray:
@@ -31,7 +32,7 @@ def along(img: np.ndarray, d: np.ndarray, sigma: float) -> np.ndarray:
     ts = np.arange(-k, k + 1, dtype=np.float32)
     ws = np.exp(-0.5 * (ts / sigma) ** 2)
     out = np.zeros_like(img)
-    for t, wt in zip(ts, ws / ws.sum()):
+    for t, wt in zip(ts, ws / ws.sum(), strict=True):
         out += wt * cv2.remap(img, xx + t * d[..., 0], yy + t * d[..., 1], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
     return out
 
@@ -55,7 +56,7 @@ def oriented(lab: np.ndarray, w: np.ndarray, sigma: float, s_band: float, s_tens
 def masked_band(img: np.ndarray, m: np.ndarray, lo: float, hi: float) -> np.ndarray:
     """gauss(lo) - gauss(hi) with normalised convolution inside m: no bleed from texels across the UV border."""
     mf = m.astype(np.float32)
-    ex = (lambda x: x[..., None]) if img.ndim == 3 else (lambda x: x)
+    ex = operator.itemgetter((..., None)) if img.ndim == 3 else (lambda x: x)
     g = lambda s: L.gauss(img * ex(mf), s) / ex(np.maximum(L.gauss(mf, s), 1e-4))
     return g(lo) - g(hi)
 
@@ -67,8 +68,8 @@ def palm_mask(run: Path) -> np.ndarray:
     names = [str(n) for n in m["weight_names"]]
     W, V, N = m["weights"], m["vertices"], m["vertex_normals"]
     ps, pc, lv, uv = m["poly_start"], m["poly_count"], m["loop_vert"], m["loop_uv"]
-    fn = np.array([N[lv[s:s + c]].mean(0) for s, c in zip(ps, pc)])
-    fu = np.array([uv[s:s + c].mean(0) for s, c in zip(ps, pc)]).astype(np.float32)
+    fn = np.array([N[lv[s:s + c]].mean(0) for s, c in zip(ps, pc, strict=True)])
+    fu = np.array([uv[s:s + c].mean(0) for s, c in zip(ps, pc, strict=True)]).astype(np.float32)
     polys, out, ax_l = L.face_uv_polys(m), None, None
     for side in "LR":
         hb = [i for i, n in enumerate(names) if n.endswith("." + side) and n.startswith(("finger", "metacarpal", "wrist"))]
@@ -78,7 +79,7 @@ def palm_mask(run: Path) -> np.ndarray:
         ax = np.linalg.eigh(p.T @ p)[1][:, 0]
         ax_l = ax if side == "L" else ax_l
         ax = ax if side == "L" else ax * np.sign(ax @ (ax_l * [-1, 1, 1]))
-        fh = np.where(np.array([hv[lv[s:s + c]].all() for s, c in zip(ps, pc)]) & (fu[:, 1] < 0.5))[0]
+        fh = np.where(np.array([hv[lv[s:s + c]].all() for s, c in zip(ps, pc, strict=True)]) & (fu[:, 1] < 0.5))[0]
         cv2.setRNGSeed(0)
         _, lab, _ = cv2.kmeans(fu[fh], 2, None, (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 100, 1e-6), 10,
                                cv2.KMEANS_PP_CENTERS)
@@ -141,7 +142,7 @@ def main() -> None:
     act = w > 1e-3
     dst.mkdir(parents=True, exist_ok=True)
     for p in src.iterdir():
-        if p.name not in ("albedo.png", "normal.png", "roughness.png"):
+        if p.name not in {"albedo.png", "normal.png", "roughness.png"}:
             shutil.copy2(p, dst / p.name)
     L.write_png(dst / "albedo.png", albedo)
     L.write_png(dst / "normal.png", np.where(act[..., None], normal, L.read_rgb(src / "normal.png")))

@@ -146,7 +146,7 @@ def main() -> None:
 
     dst.mkdir(parents=True, exist_ok=True)
     for p in src.iterdir():
-        if p.name not in ("albedo.png", "normal.png", "roughness.png"):
+        if p.name not in {"albedo.png", "normal.png", "roughness.png"}:
             shutil.copy2(p, dst / p.name)
     L.write_png(dst / "albedo.png", alb)
     L.write_png(dst / "normal.png", nrm)

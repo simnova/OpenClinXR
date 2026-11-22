@@ -30,7 +30,7 @@ class BlenderFailed(RuntimeError):
 
 
 def cpu_seconds(pid: int) -> float | None:
-    r = subprocess.run(["ps", "-o", "time=", "-p", str(pid)], capture_output=True, text=True)
+    r = subprocess.run(["ps", "-o", "time=", "-p", str(pid)], capture_output=True, text=True, check=False)
     t = r.stdout.strip()
     if not t:
         return None
@@ -46,7 +46,7 @@ def run(args: list[str], log: Path, stall: float = 90.0, budget: float = 0.0, cw
     cmd = [BLENDER, "--background", "--factory-startup", "--python", str(script), "--", *args]
     t0 = time.monotonic()
     verdict = None
-    with open(log, "w") as fh:
+    with Path(log).open("w", encoding="utf-8") as fh:
         p = subprocess.Popen(cmd, cwd=cwd, stdout=fh, stderr=subprocess.STDOUT)
         mark_t, mark_cpu = t0, 0.0
         while p.poll() is None:
@@ -64,13 +64,13 @@ def run(args: list[str], log: Path, stall: float = 90.0, budget: float = 0.0, cw
                 p.kill()
                 p.wait()
                 break
-    text = log.read_text(errors="replace")
+    text = log.read_text(encoding="utf-8", errors="replace")
     verdict = verdict or ("script_error" if "Traceback" in text or "Blender: error:" in text else "exit_nonzero" if p.returncode else "ok")
     rec = {"verdict": verdict, "elapsed_s": round(time.monotonic() - t0, 1), "returncode": p.returncode,
            "saved": text.count("| Saved:"), "log": str(log), "args": args, "stall_s": stall, "budget_s": budget,
            "at": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
     if ledger:
-        with open(ledger, "a") as fh:
+        with Path(ledger).open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(rec) + "\n")
     if check and verdict != "ok":
         raise BlenderFailed(rec)
@@ -88,7 +88,7 @@ def main() -> None:
     ap.add_argument("--script", default=str(RENDER_SKIN))
     a = ap.parse_args(argv[:cut])
     rec = run(argv[cut + 1:], Path(a.log), a.stall, a.budget, Path.cwd(), Path(a.script),
-              Path(a.ledger) if a.ledger else None, check=False)
+              Path(a.ledger) if a.ledger else None)
     print(json.dumps({k: rec[k] for k in ("verdict", "elapsed_s", "saved", "log")}))
     sys.exit(EXIT[rec["verdict"]])
 

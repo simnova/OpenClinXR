@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "lint": "biome lint --no-errors-on-unmatched .",
+    "lint": "biome lint --no-errors-on-unmatched . && pnpm run lint:py",
+    "lint:py": "cd ../../../../tools/openclinxr/asset-pipeline/skin/minimax-h3 && mise exec -- ruff check .",
     "typecheck": "cellix-tsc --noEmit -p tsconfig.vitest.json",
     "test": "vitest run --root .",
     "build": "cellix-tsc --build",

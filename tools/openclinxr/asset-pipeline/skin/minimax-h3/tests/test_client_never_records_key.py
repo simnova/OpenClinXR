@@ -27,9 +27,9 @@ class TheClientNeverRecordsTheKey(unittest.TestCase):
             self.assertNotIn("base64", str(rec["request"]))
 
     def test_the_live_transport_refuses_during_replay(self):
-        with mock.patch.dict(os.environ, {"MINIMAX_SKIN_REPLAY": "1", "OPENROUTER_API_KEY": SENTINEL}):
-            with self.assertRaises(OR.ReplayForbidsNetwork):
-                OR.LiveTransport().post({"model": OR.MODEL})
+        with mock.patch.dict(os.environ, {"MINIMAX_SKIN_REPLAY": "1", "OPENROUTER_API_KEY": SENTINEL}), \
+                self.assertRaises(OR.ReplayForbidsNetwork):
+            OR.LiveTransport().post({"model": OR.MODEL})
 
 
 if __name__ == "__main__":

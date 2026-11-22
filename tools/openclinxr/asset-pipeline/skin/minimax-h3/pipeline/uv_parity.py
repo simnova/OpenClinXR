@@ -21,7 +21,7 @@ from lib import skinlib as L
 def read_obj_uv(path: Path) -> tuple[np.ndarray, list[tuple[int, ...]]]:
     vt: list[tuple[float, float]] = []
     faces: list[tuple[int, ...]] = []
-    with path.open() as fh:
+    with path.open(encoding="utf-8") as fh:
         for line in fh:
             if line.startswith("vt "):
                 u, v = line.split()[1:3]
@@ -46,7 +46,7 @@ def run(a: Path, b: Path) -> dict:
     same_vt = ia["vt"].shape == ib["vt"].shape and bool(np.array_equal(ia["vt"], ib["vt"]))
     same_faces = ia["faces"] == ib["faces"]
     max_dv = float(np.abs(ia["vt"] - ib["vt"]).max()) if ia["vt"].shape == ib["vt"].shape else None
-    strip = lambda i: {k: v for k, v in i.items() if k not in ("vt", "faces")} | {  # noqa: E731
+    strip = lambda i: {k: v for k, v in i.items() if k not in {"vt", "faces"}} | {  # noqa: E731
         "uvCount": len(i["vt"]), "faceCount": len(i["faces"])}
     return {"stage": "uv_parity", "parity": same_vt and same_faces, "uvArraysEqual": same_vt,
             "faceUvLoopsEqual": same_faces, "maxUvDelta": max_dv,
