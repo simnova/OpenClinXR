@@ -19,9 +19,9 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+import blender_run
 import skinlib as L
 
-BLENDER = "/Applications/Blender-5.3.app/Contents/MacOS/Blender"
 HERE = Path(__file__).resolve().parent
 REGIONS = ("face", "upper_arm", "forearm", "hand", "torso", "thigh")
 
@@ -123,15 +123,12 @@ def shifted_skin(run: Path, src: Path, dst: Path, shift: np.ndarray) -> None:
 
 
 def render(run: Path, skins: dict, out: Path, res: int, samples: int, extra: list | None = None) -> None:
-    args = [BLENDER, "--background", "--factory-startup", "--python", str(HERE / "render_skin.py"), "--",
-            "--phenotype", str(run / "base" / "phenotype.json"), "--out", str(out), "--turnaround",
+    args = ["--phenotype", str(run / "base" / "phenotype.json"), "--out", str(out), "--turnaround",
             "--wear", "underwear", "--res", str(res), "--samples", str(samples), "--view", "Standard"]
     args += extra or []
     for k, d in skins.items():
         args += ["--skin", f"{k}={d}"]
-    r = subprocess.run(args, capture_output=True, text=True)
-    if r.returncode != 0:
-        raise SystemExit(r.stdout[-2000:] + r.stderr[-2000:])
+    blender_run.run(args, out / "blender.log")
 
 
 def render_stats(out: Path, label: str) -> dict:

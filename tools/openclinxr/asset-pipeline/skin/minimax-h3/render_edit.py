@@ -43,6 +43,10 @@ def spent(run: Path) -> float:
 
 FINE_GAIN = None
 KEEP_LIPS = False
+BROW_DARK = None   # dL threshold: mask only brow-box pixels the edit darkened (6 px blur) by more than this; None = whole box
+SCALP_MM = 30.0    # face views ramp out above browCutZ + this
+BROW_DILATE = 15   # px, dilation of the --brow-dark mask
+FACING = (0.3, 0.6)   # normal . view ramp
 SRC = "src"   # render dir the candidates were made from; verts dir is SRC with src -> verts
 
 
@@ -99,12 +103,12 @@ def bake(run: Path, view: str, sha: str, src: Path, dst: Path, gain: float = 1.0
     toward = vd["toward"] if "toward" in vd else {"face": np.array([0.0, -1.0, 0.0]), "hand": np.array([0.0, 0.0, 1.0])}[view]
     res = 1024
     xy = np.stack([vd["xy"][:, 0] * res, (1 - vd["xy"][:, 1]) * res], 1)
-    facing = np.clip((vd["normal"] @ toward - 0.3) / 0.3, 0, 1) * vd["visible"]
+    facing = np.clip((vd["normal"] @ toward - FACING[0]) / (FACING[1] - FACING[0]), 0, 1) * vd["visible"]
     names = [str(n) for n in mesh["weight_names"]]
     z = mesh["vertices"][:, 2]
     if view.startswith("face"):   # scalp: H3 draws stubble or hair there; ramp out above the forehead
         brow = json.loads((run / "regions" / "regions.json").read_text())["browCutZ"]
-        facing = facing * np.clip((brow + 0.03 - z) / 0.02, 0, 1)
+        facing = facing * np.clip((brow + SCALP_MM / 1000 - z) / 0.02, 0, 1)
     if view == "neck":            # the face belongs to the face views
         fcols = [i for i, n in enumerate(names) if n.startswith(F_FACE)]
         facing = facing * (mesh["weights"][:, fcols].sum(1) < 0.5)
@@ -127,7 +131,13 @@ def bake(run: Path, view: str, sha: str, src: Path, dst: Path, gain: float = 1.0
             w, h = ex.max() - ex.min(), ey.max() - ey.min()
             x0, x1 = int(ex.min() - 0.25 * w), int(ex.max() + 0.25 * w)
             y0, y1 = int(ey.min() - 1.6 * h), int(ey.min() - 0.1 * h)
-            inside[max(y0, 0):max(y1, 0), max(x0, 0):max(x1, 0)] = 0
+            sl = (slice(max(y0, 0), max(y1, 0)), slice(max(x0, 0), max(x1, 0)))
+            if BROW_DARK is None:
+                inside[sl] = 0
+            else:   # age edits: keep forehead lines, drop only the drawn brow
+                dl = cv2.GaussianBlur(F.lab_of(al)[..., 0] - F.lab_of(rn)[..., 0], (0, 0), 6)
+                drawn = cv2.dilate((dl < -BROW_DARK).astype(np.uint8), np.ones((BROW_DILATE, BROW_DILATE), np.uint8)) > 0
+                inside[sl][drawn[sl]] = 0
     # the turnaround underwear is a grey band in the skin shader: its pixels (and the H3 garment edge)
     # must not reach the skin texture
     lr_ = F.lab_of(rn)
@@ -205,7 +215,7 @@ def bake(run: Path, view: str, sha: str, src: Path, dst: Path, gain: float = 1.0
     L.write_png(dst / "redit-weight.png", np.clip(acc[..., 3], 0, 1))
     L.write_png(dst / "coverage.png", np.maximum(cov, np.clip(acc[..., 3], 0, 1)))
     rec = {"view": view, "sha": sha, "ecc": round(cc, 4), "affine": W.round(4).tolist(), "texelPerPx": round(tpp, 3),
-           "sigmaPx": round(sig, 2), "gain": gain, "normalShare": normal_share, "fineGain": FINE_GAIN, "srcDir": SRC, "dst": str(dst), "texelsWeighted": int((acc[..., 3] > 0.01).sum())}
+           "sigmaPx": round(sig, 2), "gain": gain, "normalShare": normal_share, "fineGain": FINE_GAIN, "browDark": BROW_DARK, "scalpMm": SCALP_MM, "browDilate": BROW_DILATE, "facing": list(FACING), "srcDir": SRC, "dst": str(dst), "texelsWeighted": int((acc[..., 3] > 0.01).sum())}
     L.write_json(d / "bake.json", rec)
     return rec
 
@@ -272,12 +282,19 @@ def main() -> None:
     ap.add_argument("--gain", type=float, default=1.0)
     ap.add_argument("--fine-gain", type=float)
     ap.add_argument("--keep-lips", action="store_true")
+    ap.add_argument("--brow-dark", type=float, help="brow box masks only pixels darkened by more than this dL (age edits)")
+    ap.add_argument("--scalp-mm", type=float, default=30.0)
+    ap.add_argument("--brow-dilate", type=int, default=15)
+    ap.add_argument("--facing", type=float, nargs=2, default=[0.3, 0.6])
     ap.add_argument("--normal-share", type=float, default=1.0)
     ap.add_argument("--srcdir", default="src")
     ap.add_argument("--sigma-px", type=float, default=0.0, help="detail band sigma in image px (default: 12 texels)")
     a = ap.parse_args()
     run = Path(a.run)
-    global SRC, FINE_GAIN, KEEP_LIPS
+    global SRC, FINE_GAIN, KEEP_LIPS, BROW_DARK, SCALP_MM
+    BROW_DARK, SCALP_MM = a.brow_dark, a.scalp_mm
+    global BROW_DILATE, FACING
+    BROW_DILATE, FACING = a.brow_dilate, tuple(a.facing)
     SRC = a.srcdir
     FINE_GAIN = a.fine_gain
     KEEP_LIPS = a.keep_lips

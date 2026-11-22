@@ -3,10 +3,11 @@
   redit_chain.py --run <run> --chain <chain.json> --out <dir>
 
 chain.json: {"from": "<skin dir relative to run>", "steps": [{"op": ..., ...}, ...]}. Each step
-reads the previous step's skin dir and writes <out>/<i>-<op>. Ops: seam_fade, hand_project,
+reads the previous step's skin dir and writes <out>/<i>-<op>. Ops: seam_fade (optional unit, other, cm), hand_project,
 mirror (optional "weight": "prev"), bake (view, sha, srcdir, sigma_px, gain, fine_gain,
-normal_share), cover_units (units), band_scale (units, lo, hi, scale), tzone (delta),
-lip_detail (seed, lines), full_skin_maps (scalp_gain, scalp_blur, scalp_albedo_fine).
+normal_share, brow_dark, brow_dilate, scalp_mm, facing), cover_units (units), band_scale (units, lo, hi, scale), tzone (delta),
+lip_detail (seed, lines, vermilion), full_skin_maps (scalp_gain, scalp_blur, scalp_albedo_fine); SCRIPT_OPS take
+their CLI flags as keys (dict values go to a JSON file, canthus "sclera" is written as sclera.json).
 """
 from __future__ import annotations
 
@@ -18,11 +19,32 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from PIL import Image
 
 import composite as C
 import skinlib as L
 
 HERE = Path(__file__).resolve().parent
+SCRIPT_OPS = {"eyelid_clean", "pore_map", "face_sheen", "canthus", "crease_clean", "normal_lowband", "island_lowpass", "normal_base", "highlight_clean", "normal_delta", "side_lowband"}
+
+
+def script_op(op: str, st: dict, run: Path, cur: Path, dst: Path) -> None:
+    args = []
+    for k, v in st.items():
+        if k in ("op", "sclera"):
+            continue
+        if isinstance(v, dict):
+            f = dst.parent / f"{dst.name}-{k}.json"
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(json.dumps(v))
+            v = f
+        if isinstance(v, bool):
+            args += [f"--{k.replace('_', '-')}"] if v else []
+            continue
+        args += [f"--{k.replace('_', '-')}", *(v if isinstance(v, list) else [v])]
+    py(f"{op}.py", "--run", run, "--src", cur, "--dst", dst, *args)
+    if "sclera" in st:
+        (dst / "sclera.json").write_text(json.dumps(st["sclera"]))
 
 
 def py(*args) -> None:
@@ -42,6 +64,7 @@ def main() -> None:
     ap.add_argument("--run", required=True)
     ap.add_argument("--chain", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--check", help="skin dir the chain must reproduce; exits 1 on any map difference")
     a = ap.parse_args()
     run, out = Path(a.run).resolve(), Path(a.out).resolve()
     chain = json.loads(Path(a.chain).read_text())
@@ -49,8 +72,12 @@ def main() -> None:
     for i, st in enumerate(chain["steps"]):
         dst = out / f"{i:02d}-{st['op']}"
         op = st["op"]
-        if op == "seam_fade":
-            py("seam_fade.py", "--run", run, "--src", cur, "--dst", dst)
+        if op in SCRIPT_OPS:
+            script_op(op, st, run, cur, dst)
+        elif op == "seam_fade":
+            py("seam_fade.py", "--run", run, "--src", cur, "--dst", dst,
+               *[x for k in ("unit", "other", "cm") if k in st for x in (f"--{k}", st[k])],
+               *(["--local"] if st.get("local") else []))
         elif op == "hand_project":
             py("hand_project.py", "--run", run, "--src", cur, "--dst", dst)
         elif op == "mirror":
@@ -67,12 +94,17 @@ def main() -> None:
                 args += ["--keep-lips"]
             if st.get("fine_gain") is not None:
                 args += ["--fine-gain", st["fine_gain"]]
+            for k in ("brow_dark", "brow_dilate", "scalp_mm"):
+                if st.get(k) is not None:
+                    args += [f"--{k.replace('_', '-')}", st[k]]
+            if st.get("facing") is not None:
+                args += ["--facing", *st["facing"]]
             py(*args)
         elif op == "tzone":
             py("tzone.py", "--run", run, "--src", cur, "--dst", dst, "--delta", st.get("delta", 0.08))
         elif op == "lip_detail":
             py("lip_detail.py", "--run", run, "--src", cur, "--dst", dst,
-               "--seed", st.get("seed", 7), "--lines", st.get("lines", 1.0))
+               "--seed", st.get("seed", 7), "--lines", st.get("lines", 1.0), "--vermilion", st.get("vermilion", "auto"))
         elif op == "full_skin_maps":
             py("full_skin_maps.py", "--run", run, "--src", cur, "--dst", dst,
                "--scalp-gain", st.get("scalp_gain", 1.0), "--scalp-blur", st.get("scalp_blur", 0.0),
@@ -102,6 +134,20 @@ def main() -> None:
             raise SystemExit(f"redit_chain: unknown op {op}")
         print(json.dumps({"step": i, "op": op, "dst": str(dst)}), flush=True)
         cur = dst
+    if a.check:
+        ref = Path(a.check).resolve()
+        diff = {}
+        for p in sorted(ref.glob("*.png")):
+            q = cur / p.name
+            if not q.exists():
+                diff[p.name] = "missing"
+                continue
+            x, y = np.asarray(Image.open(p), np.int16), np.asarray(Image.open(q), np.int16)
+            d = np.abs(x - y) if x.shape == y.shape else None
+            if d is None or d.max():
+                diff[p.name] = "shape" if d is None else {"max": int(d.max()), "texels": int((d.reshape(d.shape[0], d.shape[1], -1).max(2) > 0).sum())}
+        L.emit({"final": str(cur), "check": str(ref), "differs": diff})
+        raise SystemExit(1 if diff else 0)
     L.emit({"final": str(cur)})
 
 
