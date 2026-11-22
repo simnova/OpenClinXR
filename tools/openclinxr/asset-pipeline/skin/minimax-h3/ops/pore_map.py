@@ -43,7 +43,7 @@ def regions(mesh: dict, brow: float, temple: bool = False, temple_x: float = 0.0
     v, vn, w = mesh["vertices"], mesh["vertex_normals"], mesh["weights"]
     names = [str(n) for n in mesh["weight_names"]]
     g = lambda *ns: w[:, [names.index(n) for n in ns]].max(1)
-    facial = [i for i, n in enumerate(names) if n in ("head", "jaw") or n.startswith(
+    facial = [i for i, n in enumerate(names) if n in {"head", "jaw"} or n.startswith(
         ("levator", "oculi", "orbicularis", "oris", "risorius", "special"))]
     head = w[:, facial].sum(1) > 0.5          # face weight is split across these groups
     eyelid = g("orbicularis03.L", "orbicularis03.R", "orbicularis04.L", "orbicularis04.R") >= 0.3

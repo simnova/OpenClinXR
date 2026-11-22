@@ -1,0 +1,22 @@
+# Ruff for the MiniMax H3 skin station. Run from this folder:
+#   mise exec pipx:ruff -- ruff check .
+target-version = "py313"
+line-length = 130
+
+[lint]
+preview = true
+select = ["F", "E", "W", "UP", "PERF", "FURB", "PL", "B", "SIM", "NPY", "ARG", "PTH"]
+ignore = [
+  "PLR2004", # magic numbers: thresholds and texel sizes are the numeric content of this code
+  "PLR0912", "PLR0913", "PLR0914", "PLR0915", "PLR0917", "PLW0717", # size/complexity counts
+  "PLR6104", # `a = a * x` -> `a *= x` changes numpy aliasing and dtype casting
+  "PLC0415", # lazy imports: Blender-only modules, heavy deps, test isolation
+  "PLW0603", # CLI flags override module constants (canthus, render_edit)
+  "E501",    # long lines; no formatter is adopted for the station
+  "E702",    # compact node-graph statements in blender/
+  "E731",    # one-line local lambdas
+]
+
+[lint.per-file-ignores]
+"blender/*" = ["B023"] # node-graph helper closures are called inside the loop iteration that defines them
+"tests/*" = ["PLC2701"] # tests/_fixtures.py is a test-local helper module

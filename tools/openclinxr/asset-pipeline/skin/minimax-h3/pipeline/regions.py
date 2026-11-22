@@ -17,9 +17,7 @@ Feature zones (red in the guide): faces whose vertices mostly carry orbicularis0
 from __future__ import annotations
 
 import argparse
-import glob
 import json
-import os
 import re
 from pathlib import Path
 
@@ -40,7 +38,7 @@ MIN_ISLAND = 0.002 * L.ATLAS * L.ATLAS
 CROP_LONG = 2048
 PAD = 32
 FEATHER = 16
-EXCLUDE_RE = re.compile(r"makeup|genital|sexy|tattoo|suit|eyeliner|emo_eyes|toon|superseded", re.I)
+EXCLUDE_RE = re.compile(r"makeup|genital|sexy|tattoo|suit|eyeliner|emo_eyes|toon|superseded", re.IGNORECASE)
 BASE_SKINS = L.DATA / "base-skins.json"
 GREY, RED, BLUE = (128, 128, 128), (255, 0, 0), (0, 0, 255)
 
@@ -72,7 +70,7 @@ def classify_faces(mesh: dict) -> dict:
     start, count, lv = mesh["poly_start"], mesh["poly_count"], mesh["loop_vert"]
     out = {r: [] for r in REGIONS}
     zones = {"eyes": [], "lips": []}
-    for f, (s, c) in enumerate(zip(start.tolist(), count.tolist())):
+    for f, (s, c) in enumerate(zip(start.tolist(), count.tolist(), strict=True)):
         idx = lv[s:s + c]
         if not body[idx].all():
             continue
@@ -164,9 +162,9 @@ def staged_skins(skins_dir: str) -> list[dict]:
     for f in sorted(Path(skins_dir, "packs").glob("*.json")):
         pack.update(json.loads(f.read_text()))
     rows = []
-    for mhmat in sorted(glob.glob(os.path.join(skins_dir, "skins", "*", "*.mhmat"))):
+    for mhmat in sorted(Path(skins_dir, "skins").glob("*/*.mhmat"), key=str):
         sid = Path(mhmat).parent.name
-        text = Path(mhmat).read_text(errors="replace")
+        text = Path(mhmat).read_text(encoding="utf-8", errors="replace")
         tags = [ln.split(None, 1)[1].strip().lower() for ln in text.splitlines()
                 if ln.startswith("tag ") and len(ln.split(None, 1)) > 1]
         diff = [ln.split(None, 1)[1].strip() for ln in text.splitlines() if ln.startswith("diffuseTexture")]
@@ -256,7 +254,7 @@ def rank_bases(table: dict, skins_dir: str, sex: str, tone_lab, age=None) -> lis
         med = float(np.median(asym))
         cut = med + 6 * float(np.median(np.abs(asym - med)))
         live = [r for r in live if r.get("faceAsym", 0) <= cut]
-    same =[r for r in live if r["sex"] == sex]
+    same = [r for r in live if r["sex"] == sex]
     pool = same or live
     band = age_band(age)
     # a skin with no age word is age-unknown, not a mismatch: it stays in the band pool
@@ -265,8 +263,8 @@ def rank_bases(table: dict, skins_dir: str, sex: str, tone_lab, age=None) -> lis
     t = np.asarray(tone_lab)
     pool = sorted(pool, key=lambda r: (round(float(np.linalg.norm(np.asarray(r["faceLab"]) - t)), 6), r["id"]))
     out = []
-    for r in pool:
-        r = dict(r)
+    for row in pool:
+        r = dict(row)
         r["sexMatched"] = bool(same)
         r["ageBand"] = band if aged else None
         r["dE"] = round(float(np.linalg.norm(np.asarray(r["faceLab"]) - t)), 3)

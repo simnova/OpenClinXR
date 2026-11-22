@@ -26,12 +26,12 @@ MODS = {f"{p.parent.name}.{p.stem}": p for d in LAYERS for p in (PKG / d).glob("
 
 
 def layer(mod: str) -> str:
-    return mod.split(".")[0]
+    return mod.split(".", maxsplit=1)[0]
 
 
 def imports(path: Path) -> set[str]:
     out = set()
-    for n in ast.walk(ast.parse(path.read_text())):
+    for n in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
         if isinstance(n, ast.Import):
             out |= {a.name for a in n.names}
         elif isinstance(n, ast.ImportFrom) and n.module and n.level == 0:
@@ -40,7 +40,7 @@ def imports(path: Path) -> set[str]:
     return out
 
 
-GRAPH = {m: imports(p) & set(MODS) | {i for i in imports(p) if i.split(".")[0] in ("bpy",)} for m, p in MODS.items()}
+GRAPH = {m: imports(p) & set(MODS) | {i for i in imports(p) if i.split(".")[0] == "bpy"} for m, p in MODS.items()}
 
 
 def reach(mod: str) -> set[str]:
@@ -54,12 +54,12 @@ def reach(mod: str) -> set[str]:
 
 
 def consts(path: Path) -> set[str]:
-    return {n.value for n in ast.walk(ast.parse(path.read_text())) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+    return {n.value for n in ast.walk(ast.parse(path.read_text(encoding="utf-8"))) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
 
 
 class SkinStationArchitecture(unittest.TestCase):
     def test_a1_zero_cost_path_never_reaches_a_paid_provider(self):
-        for m in sorted(m for m in MODS if layer(m) in ("ops", "optimise")):
+        for m in sorted(m for m in MODS if layer(m) in {"ops", "optimise"}):
             self.assertEqual({d for d in reach(m) if layer(d) == "provider"}, set(), f"{m} reaches a paid provider")
 
     def test_a2_only_blender_modules_import_bpy_and_nobody_imports_them(self):

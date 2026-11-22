@@ -16,6 +16,8 @@ python = "3.13"
 # provisions it; the gate never downloads at run time (exit 2 when absent).
 # pipx backend: the `uv:` form is captured by a broken local vfox plugin.
 "pipx:vulture" = "2.14"
+# Python lint for station tool folders (ruff.toml per station); run through each station's turbo lint task.
+"pipx:ruff" = "0.17.6"
 
 [settings]
 experimental = true

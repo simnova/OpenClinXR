@@ -142,7 +142,7 @@ def main(argv: list[str]) -> None:
     a = ap.parse_args(argv)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    phenotype = json.loads(Path(a.phenotype).read_text())
+    phenotype = json.loads(Path(a.phenotype).read_text(encoding="utf-8"))
     mpfb_version = enable_mpfb()
     basemesh, _rig, macro, derivation = build_human(phenotype)
     stats = export_mesh(basemesh, out)

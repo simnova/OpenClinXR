@@ -63,7 +63,7 @@ def texel_size(mesh: dict, size: int = L.ATLAS) -> np.ndarray:
     polys = L.face_uv_polys(mesh, size)
     v, lv = mesh["vertices"], mesh["loop_vert"]
     sizes = np.zeros(len(polys))
-    for i, (st, ct) in enumerate(zip(mesh["poly_start"].tolist(), mesh["poly_count"].tolist())):
+    for i, (st, ct) in enumerate(zip(mesh["poly_start"].tolist(), mesh["poly_count"].tolist(), strict=True)):
         p = v[lv[st:st + ct]]
         a3 = 0.5 * np.linalg.norm(sum(np.cross(p[k] - p[0], p[k + 1] - p[0]) for k in range(1, ct - 1)))
         x, y = polys[i][:, 0], polys[i][:, 1]

@@ -47,7 +47,7 @@ def eye_hulls(mesh: dict) -> list[tuple[np.ndarray, np.ndarray]]:
     from scipy.sparse.csgraph import connected_components
     v, st, ct, lv = mesh["vertices"], mesh["poly_start"], mesh["poly_count"], mesh["loop_vert"]
     r, c = [], []
-    for s0, n in zip(st.tolist(), ct.tolist()):
+    for s0, n in zip(st.tolist(), ct.tolist(), strict=True):
         f = lv[s0:s0 + n]
         r += f.tolist()
         c += np.roll(f, 1).tolist()
@@ -68,7 +68,7 @@ def bake_positions(mesh: dict, cen: np.ndarray, reach: float = 0.03):
     polys = L.face_uv_polys(mesh)
     pos = np.zeros((L.ATLAS, L.ATLAS, 3), np.float32)
     cov = np.zeros((L.ATLAS, L.ATLAS), bool)
-    for f, (s0, n) in enumerate(zip(st.tolist(), ct.tolist())):
+    for f, (s0, n) in enumerate(zip(st.tolist(), ct.tolist(), strict=True)):
         ids = lv[s0:s0 + n]
         if ids.max() >= BODY_VERTS or (np.abs(v[ids] - cen) > reach).any():
             continue
@@ -193,7 +193,7 @@ def main() -> None:
     a.mottle, a.feather = 3.7, 1.65
     if a.params:
         global CARUNCLE, PLICA, CARUNCLE_SMAX
-        g = json.loads(Path(a.params).read_text())
+        g = json.loads(Path(a.params).read_text(encoding="utf-8"))
         CARUNCLE = tuple(g.get("caruncle", CARUNCLE))
         PLICA = tuple(g.get("plica", PLICA))
         CARUNCLE_SMAX = float(g.get("caruncle_smax", CARUNCLE_SMAX))
@@ -223,7 +223,7 @@ def main() -> None:
         lob = L.gauss(rng.standard_normal(rough.shape), 1.2)
         lob = lob / (lob.std() + 1e-9)
         for k in ("margin", "caruncle", "plica", "papilla", "pit"):
-            m = np.clip(L.gauss(z[k].astype(np.float32), a.feather) if k in ("margin", "caruncle", "plica") else z[k], 0, 1)
+            m = np.clip(L.gauss(z[k].astype(np.float32), a.feather) if k in {"margin", "caruncle", "plica"} else z[k], 0, 1)
             if a.debug:
                 alb = np.where(m[..., None] > 0.5, np.array(DEBUG[k]), alb)
                 continue
@@ -255,7 +255,7 @@ def main() -> None:
         nrm = np.where(act[..., None], (n + 1) / 2, nrm)
     dst.mkdir(parents=True, exist_ok=True)
     for p in src.iterdir():
-        if p.name not in ("albedo.png", "normal.png", "roughness.png"):
+        if p.name not in {"albedo.png", "normal.png", "roughness.png"}:
             shutil.copy2(p, dst / p.name)
     L.write_png(dst / "albedo.png", alb)
     L.write_png(dst / "normal.png", nrm)

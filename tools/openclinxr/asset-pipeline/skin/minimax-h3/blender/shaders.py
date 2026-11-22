@@ -1,7 +1,6 @@
 """Skin shaders on Human.body: lip detail and procedural pores (cells, furrows, lines)."""
 from __future__ import annotations
 
-import math
 from pathlib import Path
 
 import bpy  # type: ignore
@@ -209,9 +208,9 @@ def pore_shader(basemesh, skin_dir: Path, gain: float, spacing_mm: float, body_m
             bimg.image.colorspace_settings.name = "Non-Color"
             sparse = pits(body_mm, PORE_RADIUS * spacing_mm / body_mm)
             if furrow_mm > 0:
-                for cell, half_w, depth, seed in ((furrow_mm, *FURROW_PRIMARY, 3.7),
+                for cell, half_w, f_depth, seed in ((furrow_mm, *FURROW_PRIMARY, 3.7),
                                                   (0.5 * furrow_mm, *FURROW_SECONDARY, 8.1)):
-                    sparse = math("MINIMUM", sparse, furrows(cell, half_w, depth, seed))
+                    sparse = math("MINIMUM", sparse, furrows(cell, half_w, f_depth, seed))
             if lines_mm > 0:
                 for k, (d, scale) in enumerate(LINE_SETS):
                     sparse = math("MINIMUM", sparse, lines(lines_mm, FURROW_PRIMARY[0], FURROW_PRIMARY[1] * scale, d, 5.3 + 7 * k))

@@ -41,7 +41,7 @@ def main() -> None:
     mesh = L.load_mesh(run / "base" / "mesh.npz")
     w = mesh["weights"][:, [str(n) for n in mesh["weight_names"]].index("body")]
     start, count, lv = mesh["poly_start"], mesh["poly_count"], mesh["loop_vert"]
-    faces = [i for i, (s, c) in enumerate(zip(start.tolist(), count.tolist())) if (w[lv[s:s + c]] > 0.5).all()]
+    faces = [i for i, (s, c) in enumerate(zip(start.tolist(), count.tolist(), strict=True)) if (w[lv[s:s + c]] > 0.5).all()]
     skin = L.raster_faces(L.face_uv_polys(mesh), faces)
     skin = skin if skin.ndim == 2 else skin[..., 0]
     old = L.read_gray(run / "regions" / "body-mask.png")
@@ -69,7 +69,7 @@ def main() -> None:
             albedo = np.clip(L.to_rgb(lab), 0, 1)
     dst.mkdir(parents=True, exist_ok=True)
     for p in src.iterdir():
-        if p.name not in ("normal.png", "roughness.png", "albedo.png"):
+        if p.name not in {"normal.png", "roughness.png", "albedo.png"}:
             shutil.copy2(p, dst / p.name)
     L.write_png(dst / "albedo.png", albedo)
     L.write_png(dst / "normal.png", n_out)

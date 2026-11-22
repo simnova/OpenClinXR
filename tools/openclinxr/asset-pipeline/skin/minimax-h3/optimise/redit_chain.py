@@ -30,13 +30,14 @@ SCRIPT_OPS = {"eyelid_clean", "pore_map", "face_sheen", "canthus", "crease_clean
 
 def script_op(op: str, st: dict, run: Path, cur: Path, dst: Path) -> None:
     args = []
-    for k, v in st.items():
-        if k in ("op", "sclera"):
+    for k, raw in st.items():
+        if k in {"op", "sclera"}:
             continue
-        if isinstance(v, dict):
+        v = raw
+        if isinstance(raw, dict):
             f = dst.parent / f"{dst.name}-{k}.json"
             f.parent.mkdir(parents=True, exist_ok=True)
-            f.write_text(json.dumps(v))
+            f.write_text(json.dumps(raw))
             v = f
         if isinstance(v, bool):
             args += [f"--{k.replace('_', '-')}"] if v else []
@@ -48,7 +49,7 @@ def script_op(op: str, st: dict, run: Path, cur: Path, dst: Path) -> None:
 
 
 def py(*args) -> None:
-    r = subprocess.run([sys.executable, "-m", *map(str, args)], cwd=HERE, capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "-m", *map(str, args)], cwd=HERE, capture_output=True, text=True, check=False)
     if r.returncode:
         raise SystemExit(r.stdout[-2000:] + r.stderr[-2000:])
 
@@ -67,7 +68,7 @@ def main() -> None:
     ap.add_argument("--check", help="skin dir the chain must reproduce; exits 1 on any map difference")
     a = ap.parse_args()
     run, out = Path(a.run).resolve(), Path(a.out).resolve()
-    chain = json.loads(Path(a.chain).read_text())
+    chain = json.loads(Path(a.chain).read_text(encoding="utf-8"))
     cur = run / chain["from"]
     for i, st in enumerate(chain["steps"]):
         dst = out / f"{i:02d}-{st['op']}"

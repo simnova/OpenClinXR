@@ -35,7 +35,7 @@ def main() -> None:
     v, start, count, lv = mesh["vertices"], mesh["poly_start"], mesh["poly_count"], mesh["loop_vert"]
     polys = L.face_uv_polys(mesh)
     dist, mirror = cKDTree(v).query(v * np.array([-1.0, 1.0, 1.0]))
-    by_set = {frozenset(lv[s:s + c].tolist()): f for f, (s, c) in enumerate(zip(start.tolist(), count.tolist()))}
+    by_set = {frozenset(lv[s:s + c].tolist()): f for f, (s, c) in enumerate(zip(start.tolist(), count.tolist(), strict=True))}
     lab = L.to_lab(L.read_rgb(src / "albedo.png"))
     base = L.to_lab(L.read_rgb(run / "base" / "base-atlas.png"))
     det = (C._lab_detail(lab, C.DETAIL_SIGMA) - C._lab_detail(base, C.DETAIL_SIGMA)).astype(np.float32)
@@ -48,7 +48,7 @@ def main() -> None:
         ml = wl > 0.01
         cent = np.array([np.clip(p.mean(0).astype(int), 0, L.ATLAS - 1) for p in polys])
         on_l = ml[cent[:, 1], cent[:, 0]]
-        vx = np.array([v[lv[s0:s0 + c], 0].mean() for s0, c in zip(start.tolist(), count.tolist())])
+        vx = np.array([v[lv[s0:s0 + c], 0].mean() for s0, c in zip(start.tolist(), count.tolist(), strict=True)])
         mr = np.zeros_like(ml)
         rfaces = [f for f in range(len(polys)) if vx[f] < 0 and on_l[by_set.get(frozenset(mirror[lv[start[f]:start[f] + count[f]]].tolist()), f)]]
         mr_faces = set(rfaces)
@@ -57,7 +57,7 @@ def main() -> None:
         mr_faces = None
         pairs = [(u, u.replace("_L-", "_R-"), L.read_gray(run / "regions" / f"{u}-mask.png") > 0.5,
                   L.read_gray(run / "regions" / f"{u.replace('_L-', '_R-')}-mask.png") > 0.5) for u in a.units.split(",")]
-    for unit, runit, ml, mr in pairs:
+    for _unit, runit, ml, mr in pairs:
         n_ok = n_miss = 0
         for f, p in enumerate(polys):
             cx, cy = np.clip(p.mean(0).astype(int), 0, L.ATLAS - 1)

@@ -69,6 +69,7 @@ def main() -> None:
             t = [0, k, k + 1]
             tris.append((p[t].astype(np.float32), xy[idx[t]].astype(np.float32), float(facing[idx[t]].mean())))
     # texel per image px over the facing triangles -> image-space sigma for the detail band
+
     def area(t):
         (ax, ay), (bx, by) = t[1] - t[0], t[2] - t[0]
         return abs(ax * by - ay * bx)

@@ -14,7 +14,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 from PIL import Image
-from skimage.color import lab2rgb, rgb2lab
+from skimage.color import rgb2lab
 
 ATLAS = 4096
 TOOL_DIR = Path(__file__).resolve().parents[1]
@@ -32,7 +32,7 @@ def repo_root() -> Path:
 
 def sha256_file(path: str | os.PathLike) -> str:
     h = hashlib.sha256()
-    with open(path, "rb") as f:
+    with Path(path).open("rb") as f:
         for chunk in iter(lambda: f.read(1 << 20), b""):
             h.update(chunk)
     return h.hexdigest()
@@ -149,7 +149,7 @@ def face_uv_polys(mesh: dict, size: int = ATLAS) -> list[np.ndarray]:
     start = mesh["poly_start"]
     count = mesh["poly_count"]
     polys = []
-    for s, c in zip(start.tolist(), count.tolist()):
+    for s, c in zip(start.tolist(), count.tolist(), strict=True):
         p = uv[s:s + c]
         px = np.stack([p[:, 0] * size, (1.0 - p[:, 1]) * size], axis=1)
         polys.append(px)
@@ -166,7 +166,7 @@ def raster_faces(polys: list[np.ndarray], faces, size: int = ATLAS, values=None)
     values = np.asarray(values, dtype=np.float32)
     ch = values.shape[1]
     out = np.zeros((size, size, ch), np.float32)
-    for f, v in zip(faces, values):
+    for f, v in zip(faces, values, strict=True):
         cv2.fillPoly(out, [np.round(polys[f] * 4).astype(np.int32)], v.tolist(), lineType=cv2.LINE_8, shift=2)
     return out.astype(np.float64)
 

@@ -13,7 +13,6 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
-import subprocess
 from pathlib import Path
 
 import cv2
@@ -63,8 +62,8 @@ def regions(bgr: np.ndarray) -> tuple[dict, np.ndarray]:
     m["face"] = (yy > y0 + 0.04 * H) & (yy < y0 + 0.10 * H) & (np.abs(xx - cx) < 0.035 * H)
     m["torso"] = (yy > y0 + 0.36 * H) & (yy < y0 + 0.46 * H) & near
     m["thigh"] = (yy > y0 + 0.56 * H) & (yy < y0 + 0.66 * H) & (np.abs(xx - cx) < 0.12 * H)
-    for k in m:
-        m[k] = cv2.erode((m[k] & skin).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+    for k, v in m.items():
+        m[k] = cv2.erode((v & skin).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
     del legs
     return m, lab
 
@@ -89,7 +88,7 @@ def de(a: list, b: list) -> float:
 
 def compare(render: dict, target: dict) -> dict:
     rows = {k: {"dE": round(de(render[k]["lab"], target[k]["lab"]), 2),
-                "dLab": [round(r - t, 2) for r, t in zip(render[k]["lab"], target[k]["lab"])]}
+                "dLab": [round(r - t, 2) for r, t in zip(render[k]["lab"], target[k]["lab"], strict=True)]}
             for k in REGIONS if render.get(k) and target.get(k)}
     rows["meanDE"] = round(float(np.mean([r["dE"] for r in rows.values()])), 2)
     return rows
@@ -110,7 +109,7 @@ def sheet(bgr: np.ndarray, out: Path) -> None:
     cv2.imwrite(str(out), vis)
 
 
-def shifted_skin(run: Path, src: Path, dst: Path, shift: np.ndarray) -> None:
+def shifted_skin(src: Path, dst: Path, shift: np.ndarray) -> None:
     """Copy a skin dir with a Lab offset added to the whole albedo (regions/body-mask.png covers only
     the five units, so it would leave torso, upper arms and legs unshifted)."""
     dst.mkdir(parents=True, exist_ok=True)
@@ -140,7 +139,7 @@ def fit(run: Path, target: Path, res: int, samples: int, src: Path) -> dict:
     d.mkdir(exist_ok=True)
     tgt = stats(half(cv2.imread(str(target)), "left"))
     probe = np.array([-6.0, 8.0, 8.0])
-    shifted_skin(run, src, d / "probe", probe)
+    shifted_skin(src, d / "probe", probe)
     render(run, {"base": src, "probe": d / "probe"}, d / "r0", res, samples)
     s0, s1 = render_stats(d / "r0", "base"), render_stats(d / "r0", "probe")
     ks = [k for k in REGIONS if s0.get(k) and tgt.get(k)]
@@ -151,7 +150,7 @@ def fit(run: Path, target: Path, res: int, samples: int, src: Path) -> dict:
     gain = (r1 - r0).mean(0) / probe            # rendered median Lab per unit albedo offset
     need = (t - r0).mean(0)
     shift = need / gain
-    shifted_skin(run, src, d / "fit", shift)
+    shifted_skin(src, d / "fit", shift)
     render(run, {"fit": d / "fit"}, d / "r1", res, samples)
     s2 = render_stats(d / "r1", "fit")
     rec = {"target": str(target), "targetStats": tgt, "probe": probe.tolist(), "gainLab": gain.round(3).tolist(),
@@ -192,7 +191,7 @@ def offset_atlas(mesh: dict, per_region: np.ndarray, size: int = 1024, iters: in
     start, count, lv = mesh["poly_start"], mesh["poly_count"], mesh["loop_vert"]
     import scipy.sparse as sp
     rows, cols = [], []
-    for s0, c in zip(start.tolist(), count.tolist()):
+    for s0, c in zip(start.tolist(), count.tolist(), strict=True):
         idx = lv[s0:s0 + c]
         rows += idx.tolist()
         cols += np.roll(idx, 1).tolist()
@@ -202,7 +201,7 @@ def offset_atlas(mesh: dict, per_region: np.ndarray, size: int = 1024, iters: in
     for _ in range(iters):
         val = 0.5 * val + 0.5 * (A @ val)
     faces = list(range(len(start)))
-    fv = np.array([val[lv[s0:s0 + c]].mean(0) for s0, c in zip(start.tolist(), count.tolist())])
+    fv = np.array([val[lv[s0:s0 + c]].mean(0) for s0, c in zip(start.tolist(), count.tolist(), strict=True)])
     field = L.raster_faces(L.face_uv_polys(mesh, size), faces, size, fv).astype(np.float32)
     m = (L.raster_faces(L.face_uv_polys(mesh, size), faces, size) > 0.5).astype(np.float32)
     fill = cv2.GaussianBlur(field * m[..., None], (0, 0), 4) / np.maximum(cv2.GaussianBlur(m, (0, 0), 4), 1e-6)[..., None]

@@ -13,7 +13,6 @@ eyelid/lip zones (face), and warp it per triangle into UV, replacing the source'
 from __future__ import annotations
 
 import argparse
-import glob
 import json
 import shutil
 from pathlib import Path
@@ -36,8 +35,8 @@ RAMP = 24.0
 
 def spent(run: Path) -> float:
     t = 0.0
-    for f in glob.glob(str(run / "**" / "calls" / "*.json"), recursive=True):
-        t += float((json.loads(Path(f).read_text()).get("usage") or {}).get("cost") or 0.0)
+    for f in run.glob("**/calls/*.json"):
+        t += float((json.loads(Path(f).read_text(encoding="utf-8")).get("usage") or {}).get("cost") or 0.0)
     return t
 
 
@@ -150,7 +149,6 @@ def bake(run: Path, view: str, sha: str, src: Path, dst: Path, gain: float = 1.0
 
     polys = L.face_uv_polys(mesh)
     start, count, lv = mesh["poly_start"], mesh["poly_count"], mesh["loop_vert"]
-    body = L.read_gray(run / "regions" / "body-mask.png") > 0.5 if view == "hand" else None
     tris = []
     for f, p in enumerate(polys):
         idx = lv[start[f]:start[f] + count[f]]

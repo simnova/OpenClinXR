@@ -1,7 +1,6 @@
 """Body fur: CC0 Hair editor curve fur per region, midline taper, flatten, thinning, cuts."""
 from __future__ import annotations
 
-import math
 from pathlib import Path
 
 import bpy  # type: ignore

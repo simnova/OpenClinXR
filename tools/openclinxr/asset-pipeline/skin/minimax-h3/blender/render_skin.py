@@ -113,8 +113,8 @@ def main(argv: list[str]) -> None:
     out.mkdir(parents=True, exist_ok=True)
     root = base_body._repo_root()
     base_body.enable_mpfb()
-    basemesh, rig, _m, _d = base_body.build_human(json.loads(Path(a.phenotype).read_text()))
-    phenotype = json.loads(Path(a.phenotype).read_text())
+    basemesh, rig, _m, _d = base_body.build_human(json.loads(Path(a.phenotype).read_text(encoding="utf-8")))
+    phenotype = json.loads(Path(a.phenotype).read_text(encoding="utf-8"))
     notes = dress(basemesh, root, garments=not a.turnaround, eye_color=phenotype.get("eye_color"),
                   lashes=a.eyelashes, hair_color=phenotype.get("hair_color"), canthus=a.canthus, mouth=a.mouth)
     setup_scene(a.samples, a.res)
@@ -130,9 +130,9 @@ def main(argv: list[str]) -> None:
         turnaround_scene()
         cams = turnaround_cameras(basemesh)
         if a.closeup:
-            cams["closeup_L"] = closeup_camera(rig, a.res)
-            cams["closeup_R"] = closeup_camera(rig, a.res, "R")
-            cams["closeup_palmL"] = closeup_camera(rig, a.res, "L", palm=True)
+            cams["closeup_L"] = closeup_camera(rig)
+            cams["closeup_R"] = closeup_camera(rig, "R")
+            cams["closeup_palmL"] = closeup_camera(rig, "L", palm=True)
             cams["closeup_face"] = face_camera(rig)
             head = bone_world(rig, "head", 0.35) + Vector((0.0, 0.0, -0.01))
             cams["closeup_face34L"] = view_camera("closeup_face34L", head, 55.0, 0.24)
@@ -179,7 +179,7 @@ def main(argv: list[str]) -> None:
         # Every skin dir names its maps albedo/normal/roughness.png; Blender reuses an image block
         # by name, so without this every later skin renders the first one's maps.
         for img in [i for i in bpy.data.images
-                    if Path(bpy.path.abspath(i.filepath)).name in ("albedo.png", "normal.png", "roughness.png", "lip-fields.png", "pore-map.png", "pore-body.png")]:
+                    if Path(bpy.path.abspath(i.filepath)).name in {"albedo.png", "normal.png", "roughness.png", "lip-fields.png", "pore-map.png", "pore-body.png"}]:
             bpy.data.images.remove(img)
         HS.set_character_skin(str(mhmats[0]), basemesh, skin_type=skin_type)
         if a.sss_weight:
@@ -240,7 +240,7 @@ def main(argv: list[str]) -> None:
         notes.append(f"{label}: {skin_type}, unbound texture nodes {unbound}")
         notes.append(f"{label}: images " + str(sorted({bpy.path.abspath(n.image.filepath) for m in basemesh.data.materials
                      if m and m.use_nodes for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image})))
-    rec ={"stage": "render", "renders": written, "notes": notes}
+    rec = {"stage": "render", "renders": written, "notes": notes}
     (out / "render.json").write_text(json.dumps(rec, indent=2) + "\n")
     print(json.dumps(rec))
 
