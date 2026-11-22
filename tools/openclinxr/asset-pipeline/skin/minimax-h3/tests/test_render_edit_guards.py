@@ -8,7 +8,7 @@ from unittest import mock
 import cv2
 import numpy as np
 
-import render_edit as E
+from provider import render_edit as E
 
 
 def blob_image(seed: int = 0) -> np.ndarray:

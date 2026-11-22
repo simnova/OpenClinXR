@@ -5,10 +5,10 @@ from pathlib import Path
 
 from _fixtures import refusal_response, synthetic_run
 
-import composite
-import generate
-import openrouter_images as OR
-import skinlib as L
+from pipeline import composite
+from provider import generate
+from provider import openrouter_images as OR
+from lib import skinlib as L
 
 
 class ARefusalKeepsTheCC0Region(unittest.TestCase):

@@ -17,7 +17,7 @@ MAPS = ("albedo.png", "normal.png", "roughness.png")
 
 
 def run(script, src, dst, *args):
-    subprocess.run([sys.executable, script, "--run", RUN6, "--src", src, "--dst", dst, *map(str, args)],
+    subprocess.run([sys.executable, "-m", script, "--run", RUN6, "--src", src, "--dst", dst, *map(str, args)],
                    cwd=TOOL, check=True, capture_output=True)
 
 
@@ -34,11 +34,11 @@ class RecordedSkinsRebuild(unittest.TestCase):
                 self.assertEqual(a, (want / name).read_bytes(), f"{script} {name}: differs from {want.name}")
 
     def test_lip_detail_rebuilds_t8_l0_lip(self):
-        self.check("lip_detail.py", RUN6 / "redit/rebuild-t4/16-tzone", RUN6 / "redit/skins/t8-l0-lip",
+        self.check("ops.lip_detail", RUN6 / "redit/rebuild-t4/16-tzone", RUN6 / "redit/skins/t8-l0-lip",
                    "--seed", 7, "--lines", 0.0)
 
     def test_full_skin_maps_rebuilds_t9h(self):
-        self.check("full_skin_maps.py", RUN6 / "redit/skins/t8-l0-lip", RUN6 / "redit/skins/t9h",
+        self.check("ops.full_skin_maps", RUN6 / "redit/skins/t8-l0-lip", RUN6 / "redit/skins/t9h",
                    "--scalp-gain", 0.25, "--scalp-blur", 3.5, "--scalp-albedo-fine", 0.6)
 
 

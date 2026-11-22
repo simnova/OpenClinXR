@@ -1,6 +1,6 @@
 import unittest
 
-import write_mhmat
+from pipeline import write_mhmat
 
 EXPECTED = """name minimax_skin_x_A
 tag minimax_h3

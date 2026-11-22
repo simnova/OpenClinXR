@@ -534,7 +534,7 @@ export interface PyImportResolution {
 }
 
 function cleanImportedName(token: string): string | undefined {
-  const t = token.trim().replace(/^[()\\s]+|[()\\s,]+$/g, "");
+  const t = token.trim().replace(/^[()\s]+|[()\s,]+$/g, "");
   const m = /^([A-Za-z_][A-Za-z0-9_]*)/.exec(t);
   return m?.[1];
 }
@@ -1044,10 +1044,17 @@ function referencedByClass(ref: string): string {
   return "other";
 }
 
+/** `a/b/pkg/mod.py` -> `pkg.mod`: the `python -m` name from the package's parent dir. */
+export function pyPackageModuleName(path: string): string {
+  const parts = path.replace(/\.py$/, "").split("/");
+  return parts.slice(-2).join(".");
+}
+
 /**
  * Validate manifest entries. A referencedBy must be a tracked EXECUTING
  * REFERRER (not excluded) whose text contains the entry path or, for .py,
- * its basename. Returns error strings (each naming the entry path).
+ * its basename or its `pkg.mod` module name. Returns error strings (each
+ * naming the entry path).
  */
 export function validateManifestEntries(
   manifest: readonly ManifestEntry[],
@@ -1074,7 +1081,10 @@ export function validateManifestEntries(
       errors.push(`manifest entry for ${entry.path} rejected: referencedBy ${ref} is unreadable`);
       continue;
     }
-    const ok = text.includes(entry.path) || (entry.path.endsWith(".py") && text.includes(basenameOf(entry.path)));
+    const ok =
+      text.includes(entry.path) ||
+      (entry.path.endsWith(".py") &&
+        (text.includes(basenameOf(entry.path)) || text.includes(pyPackageModuleName(entry.path))));
     if (!ok) {
       errors.push(`manifest entry for ${entry.path} rejected: referencedBy ${ref} does not contain its path or basename`);
     }

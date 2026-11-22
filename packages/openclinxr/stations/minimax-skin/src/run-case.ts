@@ -111,11 +111,12 @@ function childEnv(withKey: boolean, replay = false): Record<string, string | und
   };
 }
 
-function runPython(root: string, script: string, args: string[], withKey: boolean, replay = false) {
+/** Runs a station module (`<layer>.<module>`, e.g. "pipeline.regions") with the station root on PYTHONPATH. */
+function runPython(root: string, module: string, args: string[], withKey: boolean, replay = false) {
   return new Promise<{ code: number; stdout: string; stderr: string }>((resolve, reject) => {
-    const child = spawn("mise", ["exec", "-C", root, "--", "python3", path.join(root, TOOL_REL, script), ...args], {
+    const child = spawn("mise", ["exec", "-C", root, "--", "python3", "-m", module, ...args], {
       cwd: root,
-      env: { ...process.env, ...childEnv(withKey, replay) },
+      env: { ...process.env, ...childEnv(withKey, replay), PYTHONPATH: path.join(root, TOOL_REL) },
       stdio: ["ignore", "pipe", "pipe"],
     });
     let stdout = "";
@@ -155,20 +156,20 @@ export function stagesFor(plan: MinimaxSkinPlan, run: string, root: string, cont
       timeoutMs: STAGE_TIMEOUT_MS,
     }),
   });
-  const py = (name: string, script: string, args: string[], withKey = false): Stage => ({
+  const py = (name: string, module: string, args: string[], withKey = false): Stage => ({
     name,
-    run: () => runPython(root, script, args, withKey),
+    run: () => runPython(root, module, args, withKey),
   });
   const phenotype = path.join(run, "base", "phenotype.json");
   const routes = controlOnly ? [] : plan.routes;
   const columns = [...routes.map((r) => `${r}=${path.join(run, `route-${r}`)}`), `control=${path.join(run, "control")}`];
   return [
-    blenderStage("base_body", "base_body.py", ["--phenotype", phenotype, "--out", path.join(run, "base")]),
-    py("regions", "regions.py", ["--run", run]),
-    py("gates_columns", "gates.py", ["--run", run, "--columns"]),
-    py("composite_control", "composite.py", ["--run", run, "--route", "control"]),
+    blenderStage("base_body", "blender/base_body.py", ["--phenotype", phenotype, "--out", path.join(run, "base")]),
+    py("regions", "pipeline.regions", ["--run", run]),
+    py("gates_columns", "pipeline.gates", ["--run", run, "--columns"]),
+    py("composite_control", "pipeline.composite", ["--run", run, "--route", "control"]),
     ...(routes.includes("D")
-      ? [blenderStage("turnaround", "render_skin.py", [
+      ? [blenderStage("turnaround", "blender/render_skin.py", [
           "--phenotype", phenotype, "--out", path.join(run, "turnaround"), "--skin", `control=${path.join(run, "control")}`,
           "--turnaround", "--res", "1024", "--wear", plan.turnaroundWear ?? "underwear",
         ])]
@@ -176,17 +177,17 @@ export function stagesFor(plan: MinimaxSkinPlan, run: string, root: string, cont
     ...routes.flatMap((r) => [
       ...(r === "D"
         ? [
-            py("generate_D_turnaround", "generate.py", ["--run", run, "--route", "D", "--step", "turnaround"], true),
-            py("generate_D", "generate.py", ["--run", run, "--route", "D", "--step", "edits"], true),
+            py("generate_D_turnaround", "provider.generate", ["--run", run, "--route", "D", "--step", "turnaround"], true),
+            py("generate_D", "provider.generate", ["--run", run, "--route", "D", "--step", "edits"], true),
           ]
-        : [py(`generate_${r}`, "generate.py", ["--run", run, "--route", r], true)]),
-      py(`gates_${r}`, "gates.py", ["--run", run, "--route", r]),
-      py(`composite_${r}`, "composite.py", ["--run", run, "--route", r]),
+        : [py(`generate_${r}`, "provider.generate", ["--run", run, "--route", r], true)]),
+      py(`gates_${r}`, "pipeline.gates", ["--run", run, "--route", r]),
+      py(`composite_${r}`, "pipeline.composite", ["--run", run, "--route", r]),
     ]),
-    blenderStage("render", "render_skin.py", [
+    blenderStage("render", "blender/render_skin.py", [
       "--phenotype", phenotype, "--out", path.join(run, "renders"), ...columns.flatMap((c) => ["--skin", c]),
     ]),
-    py("contact_sheet", "contact_sheet.py", [
+    py("contact_sheet", "pipeline.contact_sheet", [
       "--renders", path.join(run, "renders"), "--columns", [...routes, "control"].join(","),
       "--out", path.join(run, "contact-sheet.png"),
     ]),
@@ -241,7 +242,7 @@ export async function replayRun(run: string, owner: { caseId: string; actorId: s
   for (const col of columns) {
     const route = col === "control" ? "control" : col.slice("route-".length);
     const t0 = Date.now();
-    const r = await runPython(root, "composite.py", ["--run", out, "--route", route], false, true);
+    const r = await runPython(root, "pipeline.composite", ["--run", out, "--route", route], false, true);
     const rec: StageRecord = { name: `composite_${route}`, ok: r.code === 0, seconds: Math.round((Date.now() - t0) / 100) / 10 };
     if (r.code !== 0) rec.stderrTail = r.stderr.slice(-4000);
     stages.push(rec);

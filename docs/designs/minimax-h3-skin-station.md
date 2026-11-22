@@ -850,21 +850,39 @@ reworded (CUJ 3).
 
 #### `tools/openclinxr/asset-pipeline/skin/minimax-h3/` (Create)
 
-*   `openrouter_images.py`: `generate(request: dict, transport) -> CallRecord`;
+Layer folders; run a module as `python3 -m <layer>.<module>` from
+`minimax-h3/` (run-case.ts sets PYTHONPATH to the station root). Blender
+scripts run through `python3 lib/blender_run.py`. `tests/test_architecture.py`
+enforces the folder rules A1-A7 (A6 layer direction, A7 no top-level modules).
+
+*   `lib/`: `skinlib.py` (shared helpers), `blender_run.py`.
+*   `provider/`: `openrouter_images.py` (`generate(request: dict, transport) -> CallRecord`;
     transport is `urllib` live or a fixture replayer; `MINIMAX_SKIN_REPLAY=1`
-    makes the live transport raise.
-*   `prompts.py`, `descriptors.json`: phenotype → prompt text.
-*   `base_body.py` (Blender), `regions.py`, `gates.py`, `composite.py`,
-    `write_mhmat.py`, `render_skin.py` (Blender), `base-skins.json`.
+    makes the live transport raise), `prompts.py` (phenotype -> prompt text),
+    `generate.py`, `render_edit.py`.
+*   `pipeline/`: `regions.py`, `gates.py`, `composite.py`, `write_mhmat.py`,
+    `contact_sheet.py`, `target_fit.py`, `micro_height.py`, `vermilion_prior.py`,
+    `uv_parity.py`.
 *   `uv_parity.py --a <mpfb-ext> --b <mpfb-ext> --out <json>`: parses both
     installs' `data/3dobjs/base.obj` `vt` arrays and face UV loops. Written
     to `<store>/uv-parity.json` 2026-11-20: Blender 5.2 / MPFB 2.0.15 and 5.3
     / 2.0.18 equal element for element (21334 UVs, 18486 face loops, max
     delta 0.0, file sha256 8e761e66... equal).
+*   `ops/`: the 16 texture ops (`canthus`, `crease_clean`, `eyelid_clean`,
+    `face_sheen`, `full_skin_maps`, `hand_project`, `highlight_clean`,
+    `island_lowpass`, `lip_detail`, `mirror_lr`, `normal_base`, `normal_delta`,
+    `normal_lowband`, `pore_map`, `seam_fade`, `side_lowband`, `tzone`).
+*   `blender/` (Blender only): `render_skin.py` (entry) over `assets.py`,
+    `scene.py`, `cameras.py`, `body.py`, `shaders.py`, `eyes.py`, `fur.py`,
+    `wardrobe.py`; `base_body.py`; `vitruvian_xfer.py` (run by hand).
+*   `optimise/`: `evolve.py`, `recipe.py`, `redit_chain.py`, `replay.py`.
+*   `data/`: `base-skins.json`, `descriptors.json`, `replays.json`,
+    `vermilion-prior.{json,png}`.
 *   `tests/test_client_never_records_key.py`,
     `tests/test_refusal_keeps_cc0_region.py`, `tests/test_gates_columns.py`
     (known-good passes, each known-bad fails its own gate),
-    `tests/test_replay_zero_calls.py`, `tests/test_mhmat_literal.py`.
+    `tests/test_replay_zero_calls.py`, `tests/test_mhmat_literal.py`,
+    `tests/test_uv_parity.py`, `tests/test_architecture.py`.
 
 #### Repo registration (Modify)
 

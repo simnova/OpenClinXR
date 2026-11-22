@@ -6,10 +6,10 @@ from unittest import mock
 
 from _fixtures import ok_response, png_bytes, skin_texture, synthetic_run
 
-import composite
-import generate
-import openrouter_images as OR
-import skinlib as L
+from pipeline import composite
+from provider import generate
+from provider import openrouter_images as OR
+from lib import skinlib as L
 
 
 class ReplayMakesZeroCalls(unittest.TestCase):
