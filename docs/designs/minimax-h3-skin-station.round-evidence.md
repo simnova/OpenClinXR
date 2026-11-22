@@ -643,6 +643,396 @@ Operator 2026-11-20: "fix the shoulder sliver in the rest mesh, aslo look to inc
     `test_lip_and_full_maps_deterministic.py` runs each op twice and compares with `t8-l0-lip`
     and `t9h` (skipped without the run6 store). Render: `--deform smooth --lip-detail 0.7`
     (subdiv 1 is the default); final sheet `redit/final-t9h/`, 2560 px, 128 samples, white and lit.
+*   Skin transitions (operator: "make sure the transition of skin textures around the body is
+    gradual"), skin `t9h`, UV medians of |fine L*| (sigma 2 band) by signed distance to the unit
+    mask border, 4-texel bins (0.54 mm/texel on the arm):
+    | edge | t9h | t10 |
+    |---|---|---|
+    | elbow, `forearm_hand_L-1` border, bins 0..8 tx | 0.23 -> 0.74 -> 0.95 | 0.20 -> 0.29 -> 0.31 |
+    | elbow, same border, 52..56 tx inside | 1.05 | 0.60 (1.0 at 6 cm) |
+    | body-mask border, tilt std step across 0 | x1.33 | unchanged |
+    | scalp mask ramp width on the mesh, p10 / median | 19 / 40 mm | unchanged |
+    | wrist, `seam_fade` 4 cm (rest-pose distance) | already a ramp | unchanged |
+    The elbow was a hard step: H3 detail on `forearm_hand_*-1` starts within 4 texels (2 mm).
+    `seam_fade.py --other '*'` fades the unit's H3 detail band to the base over 6 cm of rest-pose
+    distance from the unit's whole border and rewrites normal and roughness only where the fade
+    acts. Skin `redit/skins/t10` = `redit/chain-t10.json` (t9h chain plus that fade on both
+    forearm units). t10 vs t9h maps: face 0 %, hands `-0` 0 %, elsewhere 0 % texels changed;
+    forearm units only. A wider body-mask ramp (40 texels) left the x1.33 tilt step at x1.36 and
+    rewrote face specular inside the face; dropped. MY GRADE (1:1 `redit/crop1x-elbow-t9h-t10.png`,
+    `closeup_uarmL` lit 2560 px, top t9h, bottom t10): t9h has a vertical line where the speckle
+    starts; t10 has no line, the texture fades in over ~400 px. Renders `redit/final-t10/` (lit).
+*   Face pores and eyelids (operator: "pores of face skin are different that other areas, and area
+    around eyelids is complicated"), skin `t10`, std of the L* band 0.15-0.6 mm (pore) and 0.6-3 mm
+    (crease), sigmas in mm through each region's median texel size:
+    | region | mm/texel | pore L* | crease L* |
+    |---|---|---|---|
+    | forehead | 0.155 | 1.47 | 1.62 |
+    | eyelids (orbicularis03/04) | 0.164 | 0.86 | 1.88 |
+    | cheek (risorius03) | 0.214 | 0.37 | 0.55 |
+    | chest | 0.321 | 0.30 | 0.54 |
+    | upper arm | 0.442 | 0.23 | 0.55 |
+    | thigh | 0.477 | 0.14 | 0.29 |
+    The body atlas cannot hold pores (0.32-0.54 mm/texel). The eyelid texels carry a painted
+    photographic eye (dark slit, iris, catchlight, blue sclera) around both eye holes (enclosed
+    unused UV, 359 texels) and lid wrinkles at 3.4x the cheek's crease contrast.
+*   `eyelid_clean.py` (defaults reach 35, crease 0.4, zone 100 texels): inpaints 9,427 painted
+    texels (darker than ring L* 59.3 - 8 or bluer than ring b* 27.1 - 6), scales the crease band
+    by 0.4 within 100 texels of the eye holes, re-derives normal/roughness there only. Skin
+    `redit/skins/t11e` = t10 + eyelid_clean.
+*   `render_skin.py --pores <gain> --pore-spacing 0.5`: object-space Voronoi F1 pits (radius 0.5 of
+    the cell, smootherstep) as a bump after MPFB's normal map on every skin material but lips, so
+    pore size is the same in mm everywhere. Gain 0.6: max render change 4 grey levels (face p99),
+    not visible. Gain 3 and 8 (radius 0.35 then): dark specks. Gain 1 (radius 0.5): soft pits.
+    MY GRADE (1:1 `redit/crop1x-face-t10-t11e-t11p.png` rows eye t10|t11e; `redit/crop1x-pores-g0-s1-s2.png`
+    cheek and upper arm, t11e | gain 1 | gain 2, lit 2560 px): t11e removes the painted-eye
+    remnants and most under-eye lines; no lash line or lashes (no eyelash asset in the local cache).
+    Gain 1 gives cheek and upper arm the same fine pitting; gain 2 reads dotted on the cheek. The
+    H3 cheek crease network is unchanged by both.
+*   Pore tuning (operator: "Tune more first"). `pore_map.py` writes `pore-map.png` per skin (R pit
+    depth / 1.5, G coarse-lattice share; vertex groups and rest-pose position, mesh-smoothed, then
+    blurred 10 texels in UV): nose and cheeks 1.3 / 1.0 (736 vertices), rest of face and scalp
+    1.0 / 0.5 (2,653), eyelids 0.15 / 0 (594), body 0.8 / 0 (15,435). The shader now runs two
+    lattices (0.5 mm and 0.75 mm) and varies each pit's radius 0.6..1.4x by its cell's random
+    colour. Skin `redit/skins/t12p` = t11e + pore map. MY GRADE (1:1
+    `redit/crop1x-pores-s1-m1-m15.png`, rows cheek, eye, upper arm; columns uniform gain 1 |
+    map gain 1 | map gain 1.5): map gain 1 gives larger, uneven cheek pores, clean upper and
+    lower lids, finer arm pores; map gain 1.5 reads as dotted clusters on the cheek.
+*   Lash line: `eyelid_clean.py --lash-line 12 | 20` (L* drop within 6 texels of the eye hole).
+    1:1 `redit/crop1x-lash-0-12-20.png`: 12 not visible, 20 a faint lower-lid line. Most margin
+    texels sit behind the eyeball; lashes need eyelash geometry.
+*   Eyelashes (operator: "Yes, get eyelashes"): no download needed; the CC0 Mindfront pack
+    (ledger row `makehuman-eyelashes01`, header `# license CC0`, `basemesh hm08`) was staged in
+    the hair-groom-2 worktree cache and copied to this worktree's `provider-cache/facial/sources/`.
+    `render_skin.py --eyelashes 01..05` fits it with MPFB `add_mhclo_asset(asset_type="Eyelashes")`,
+    plain material from the phenotype `hair_color` (dark_brown 0.030/0.020/0.014, roughness 0.75),
+    shadow casting off. MY GRADE (1:1 `redit/crop1x-lashmesh-none-01-03.png`): style 01 lower
+    lashes long and splayed; style 03 finer, kept. With shadows on, the upper lashes stripe the
+    sclera (`redit/crop1x-lash-shadow-on-off.png`, left); off, the stripes are gone (right).
+*   Facial pore zones (operator: "the pores on nose, cheeks, mouth area, chin, forehead all should
+    differ slightly"). `pore_map.py` zones (depth / coarse share / pit radius): nose 1.30/1.00/1.20
+    (562 vertices), cheek 1.15/0.80/1.00 (228), chin 1.10/0.60/1.05 (101), forehead 1.00/0.40/0.90
+    (201), mouth area 0.70/0.10/0.80 (291), rest of face 0.90/0.30/0.90 (2,812), eyelids
+    0.15/0/0.60 (594), body 0.80/0/0.80 (14,381). Facial vertices are those whose summed weight
+    on head, jaw, levator, oculi, orbicularis, oris, risorius and special groups exceeds 0.5 (head
+    or jaw alone left the mouth zone at 1 vertex). B channel scales the pit radius in the shader.
+    Skin `redit/skins/t13` = t11e + this map. MY GRADE (1:1 `redit/crop1x-zones-m1-t13.png`,
+    columns forehead, nose, cheek, lips, chin; top t12p map, bottom t13): nose pits largest,
+    forehead finest, cheek and chin between; the zones differ slightly with no visible border.
+*   Facial reflectivity (operator: "skin reflectivity should not be consistent for all areas of
+    the face"). t13 roughness medians per zone: 0.549 (eyelid) to 0.576 (mouth), body 0.569.
+    `face_sheen.py` shifts each zone toward a target (shift mesh-smoothed, then blurred 30 texels
+    in UV; lip-zone texels kept). Skin `redit/skins/t14c` = t11e + pore map (nose 1.15/1.00/1.05)
+    + face_sheen. Measured t14c medians: nose 0.478, forehead 0.502, eyelid 0.514, chin 0.537,
+    cheek 0.576, mouth 0.576, rest of face 0.576, body 0.569. The mouth zone stays at 0.576
+    because its texels sit inside `regions/lips.png`, which face_sheen keeps.
+    `render_skin.py` pore pits now add roughness (PORE_ROUGH 0.08 at a pit centre).
+    MY GRADE (1:1 `redit/crop1x-sheen-t13-t14a-t14b.png` forehead, `redit/crop1x-nosecheek-t13-t14b-t14c.png`
+    nose side): the first targets (nose 0.38, forehead 0.43, blur 10) read oily, with a patch edge
+    on the forehead and sparkling pores; PORE_ROUGH 0.2 turned the shiny nose's pores into matte
+    orange spots. t14c: soft forehead and nose sheen, matte cheeks, nose pores visible without spotting.
+*   Pore size by zone, sourced (operator: "pores on nose are typically smaller - double check").
+    No found study gives mm diameters by facial zone; cheek-only data: 0.03-0.22 mm2 (Flament 2015,
+    2,585 women), 0.048-0.277 mm2 rising with age (Lee 2022, 101). Regional: enlarged pores nose =
+    forehead > cheek (PubMed 29393550, 434 images); AI pore area nose 8.96, forehead 8.82, malar
+    8.00, buccal 7.87 px2 (Kim 2026, PMC13282088, n 30). One AI severity study of 1M Chinese ranks
+    cheek > forehead > nose (scale differs). Proximal nasal skin has fewer, smaller sebaceous glands,
+    distal (tip, alae) more and larger (Michelson 1996); pore size tracks sebum output (Roh 2006,
+    PubMed 17034515). Change: nose split at 2 cm above the most forward nose vertex into bridge
+    0.80/0.20/0.85 (282 vertices) and tip-plus-alae 1.15/1.00/1.05 (280); forehead 1.00/0.40/0.90 to
+    1.10/0.70/1.00; cheek 1.15/0.80/1.00 to 1.05/0.70/0.95; face_sheen bridge target 0.50.
+    Skins `redit/skins/t15b` (pore_map on t11e), `t15c` (face_sheen on t15b); renders
+    `redit/sheen-t15c` (closeup_face, closeup_face34R, lit, 2560, 128 spp). 400 px windows,
+    high-pass L std t14c -> t15c: bridge 3.25 -> 2.66, tip 3.58 -> 3.50, cheek 2.64 -> 2.44,
+    forehead 2.62 -> 2.67, nose 3/4R 4.54 -> 4.26, cheek 3/4R 2.40 -> 2.22.
+    MY GRADE (1:1 `redit/crop1x-nose-t14c-t15c.png` rows bridge, tip, cheek;
+    `redit/crop1x-forehead-nose34R-cheek34R-t14c-t15c.png`; left t14c, right t15c): bridge pits
+    finer and fainter, no edge at the split; the large orange dots on the 3/4R nose side wall are
+    smaller; tip and alae unchanged; cheek slightly finer; forehead pits slightly more visible.
+*   Inner canthus (operator: "the skin just wraps around the eyelid and the different parts of the
+    eye are not differentiated (e.g. caruncle, punctum, plica semilunaris)"). The hm08 lid skin
+    wraps into a closed socket; the rendered eye is the hm08 eye helper (72 vertices, 15.1 mm
+    sphere). `canthus.py` bakes rest positions per texel, takes the signed distance s to the
+    helper's convex hull and an orthographic front depth buffer (skin + eye) to find the visible
+    aperture; its medial end sits at u0 -10.25 mm from the eye centre. Painted on the skin:
+    caruncle ellipse (centre 1.6 mm medial of u0, 2.0 x 1.5 mm, Lab L-8 a26 b17, roughness 0.22,
+    0.35 mm mound with lobules; 135 texels per eye), lid margin (s -0.6..0.9 mm, L-4 a20 b14,
+    roughness 0.32; 372), skin plica band (66), puncta 0.17 mm pit on a 0.6 mm papilla at
+    u0 + 2.5 mm on each margin (2 pit texels per eye). Gray's: caruncle "small, reddish, conical";
+    punctum 0.2-0.3 mm (OCT 0.41 mm, Int J Med Sci 2021); plica a semilunar fold lateral to the
+    caruncle. `render_skin.py --canthus` mixes EyeWhiteColor toward pink (0.80, 0.42, 0.40) from
+    world |x| 18 mm (0.55) to 22.5 mm (0), laterally 40.8 mm (0.30) to 37 mm, and a plica
+    crescent (0.86, 0.60, 0.56) at |x| 18.9 mm, falloff 0.2-1.3 mm. Skins `redit/skins/t16a..t16d`
+    (canthus.py on t15c); renders `redit/canthus-t16a..t16d`. MY GRADE (1:1
+    `redit/crop1x-canthus-t15c-t16d.png`, 3x nearest viewed; `redit/crop1x-eyes-t15c-t16d.png`):
+    both medial corners now show a glossy pink caruncle mound, the sclera reddens toward the
+    corner with a plica crescent; t16a read violet (a30 b14), fixed in t16b. Open: a white specular
+    streak on the subject-right lower medial margin survives roughness 0.32; the plica reads as two
+    parallel lines through the cornea layer; puncta are 2-3 px at 2560 px and not visible.
+*   Canthus evolution (run6, 2026-11-21, $0). `evolve.py`: 20-gene genome (canthus.py +
+    sclera), fitness = summed violations of hypotheses scored on a 64 spp closeup_face against
+    fixed screen-space ROIs from a flat-colour mask render. Run `redit/evolve-canthus-1`
+    (8 gens x 6, base t15c) ended at 0.852 with H1 and H2 failing every generation. Test audit:
+    *   H1 reference. `regions/lips.png` is the lip zone, vermilion plus perioral skin: the lips
+        ROI filled 94% of its box, chroma 25.9 against skin 25.0, a 1-unit chroma band. Now
+        vermilion only (`lip-fields.png` R > 0.5): 69,357 px, hue 42.9, chroma 29.2.
+    *   H2 glint (caruncle p99 - median L* >= lips'). A controlled pair (rough 0.45, wet_core 0
+        vs 0.15, 0.8) moved caruncle p99 L* by 1.1 (L) and 0.7 (R); H2R passed in 0 of 48
+        children; corr(R glint, rough_car) -0.10. The test measured light placement. Now
+        texel-domain: caruncle median roughness <= vermilion median 0.424; clipping kept.
+    *   Counterweight H7. Plain skin passes H1 (skin hue 53.6, within 12 deg of 42.9). The
+        unpainted base shows caruncle - skin a* 1.6 (L) / 2.9 (R) from shading alone; H7
+        requires the child's value >= base + 3 per side.
+    Rescore of all 48 stored renders under H1-H7 (`redit/evolve-canthus-1-rescore/rescore3.jsonl`):
+    one passes all, gen07/c0 (car Lab offset 0/34/11.1, 2.64 x 1.01 mm, roughness 0.254,
+    wet_core 0.72, relief 0.38); caruncle - skin a* +3.8 (L) / +4.5 (R) over base. The old best
+    gen07/c4 fails H1. Built as `redit/skins/t17a`; renders `redit/canthus-t17a` (t15c, t16g,
+    t17a; front, 34L, 34R; 128 spp). MY GRADE (1:1 crops, medial corners): t17a removes t16g's
+    white pearl glint on the subject-left caruncle and the pale streak on the subject-right lower
+    medial margin; caruncle reads pink and redder than skin in all three views. The caruncle
+    looks matte (no tear-film highlight under this rig), and the subject-right tip reads slightly
+    magenta at the commissure. car_L and car_a sat on their upper bounds; bounds widened to
+    6 and 42. t17a is now the canthus.py / render_skin sclera default.
+    Reproduction `redit/evolve-canthus-2` (2 gens x 4, mask rebuilt by evolve.main with t17a
+    defaults): t17a scores 0; 5 of 7 mutants fail only H5L (sclera banding).
+    H8 no magenta tip: per side, p5 hue of painted pixels (caruncle dilated 12 px, off sclera,
+    a* > skin + 4) >= 37.9 (vermilion p5 hue 38.9 minus its 0.9 left-half/right-half spread).
+    t17a fails (33.9 L / 31.9 R), t16g passes (39.3 / 38.8). H5 rewritten: the old rule failed the
+    unpainted base (2 slope sign changes from end bins of 14-52 px); bins under 50 px are dropped
+    and the allowance is max(1, base count). `redit/evolve-canthus-3` (6 gens x 6 from t17a),
+    rescored under the new H5: no child passes all; best gen02/c2 0.300 fails H1R (caruncle chroma
+    30.6 > vermilion 29.2) and H6 by 0.012. The key light makes the right corner brighter
+    (caruncle L* 52 vs 33), so paint that gives the shadowed left corner +3 a* over base
+    over-saturates the right; H1 and H7 are coupled through the lighting. gen02/c2 built as
+    `redit/skins/t17b` (car Lab offset -7.8/31.2/16.6, 2.64 x 0.96 mm), render `redit/canthus-t17b`.
+    MY GRADE (1:1 and 2x nearest, medial corners, front and 34L/34R, vs t16g and t17a): t17b's
+    caruncle is pink-brown with no magenta; subject-left reads slightly flatter than t17a; a thin pink
+    line along the upper rim at the subject-right tip remains in t17a and t17b. t17b is now the
+    default.
+*   Cheek scratch line (run6, 2026-11-21, $0). The subject-right cheek rendered two long diagonal
+    dark lines; the subject-left cheek has none. Probes (`redit/probe-cheek`, 32 spp): flat albedo +
+    flat normal removes them (texture, not geometry); flat normal alone keeps them (albedo); flat
+    albedo alone shows wrinkle texture with a fainter line. The line is already in the pre-redit
+    source render `redit/src/p1lr-closeup_face.png`, so it comes from the base albedo. Mapped
+    through `redit/verts/closeup_face.npz`: UV ~(3611,2193) -> (3705,2264), a 2-3 texel pigment
+    line from the ala toward the mouth corner with no fold in the geometry. `crease_clean.py`: in
+    the nasolabial zone (|x| 12..55 mm, mouth top + 30 mm .. mouth bottom - 10 mm, minus the lip
+    zone dilated 10 texels), depth = closing(L*, 9-texel ellipse) - L*, line = depth > 1.5 and
+    Hessian anisotropy > 0.5, components with minAreaRect long side >= 25 texels; L* raised to the
+    closing, normal Telea-inpainted, feather 1.5. On t17b: 2 components (69.4 and 30.4 texels long,
+    354 texels), both on the subject-right side, none on the mirror side. Skin `redit/skins/t18a`,
+    render `redit/crease-t18a` (128 spp). MY GRADE (1:1, cheek x 750..1150, y 1500..2000): the long
+    line is gone, pores intact; a faint short tail remains at the lower end.
+    Lowering the threshold to depth > 1.0 found 11 components, 4 of them on the clean mirror side
+    (v 1934..1996), so the single threshold stays at 1.5 and a hysteresis pass grows the kept lines
+    into connected texels with depth > 1.0 (`dlo`): 516 texels, still none on the mirror side. Zone
+    lower bound moved to mouth bottom - 25 mm. Skin `redit/skins/t18b`, render `redit/crease-t18b`
+    (front, 34L, 34R; 128 spp). MY GRADE: t18b matches t18a with the lower tail fainter; 34L nose
+    and cheek crop unchanged (no halo). t18b is the current skin (t17b + crease_clean).
+*   Limbal ring (2026-11-21, $0). Every brown iris rendered with a navy outline: `render_skin.py`
+    set IrisMajorColor and IrisMinorColor but left MPFB's IrisSection4Color (the ring, iris radius
+    0.85..1.0) at its default dark blue (0.056, 0.056, 0.117). It is now the minor iris colour at half
+    value. Render `redit/limbal-t18b` (front, 34L; 128 spp). MY GRADE (2x nearest, subject-right
+    iris): the navy ring is gone, the limbus reads as a dark brown band continuous with the iris; a
+    faint lavender tint remains at the top-left corneal edge. A second faint cheek line noted in the
+    t17b grade is not distinct in t18b at 3x nearest (render x 740..940, y 1560..1720); dropped.
+*   Mouth slit (2026-11-21, $0). The t18b front render showed the lips parted by a uniform black
+    slit, 6..12 px tall (~1 mm), RGB 0 across 88.5% of its 4,383 px. The scene had no teeth or
+    tongue. `render_skin.py --mouth` fits the CC0 MakeHuman `teeth_base` (3,560 faces) and `tongue01`
+    (224 faces) with MPFB `add_mhclo_asset`: RGB-0 share 0.885 -> 0.298, slit median L* 0 -> 1.2,
+    still black to the eye (render `redit/mouth-t18b`). A uniform white-light render
+    (`redit/mouth-t18b-white`) shows the teeth fill the slit at RGB ~34, occluded by the cavity.
+    The MakeHuman rest mouth is parted. `render_skin.py --jaw-close <deg>` rotates the `jaw` bone
+    about world X. Sweep at 32 spp (`redit/jaw-sweep/d0..d3`, black px per column at x 1050..1500):
+
+    | jaw | tail dz | black px per column | MY GRADE |
+    |---|---|---|---|
+    | 0 deg | 0 | 6..12 | black slit |
+    | 1 deg | +0.79 mm | 0 centre, 6..8 corners | thin dark line, black corners |
+    | 2 deg | +1.60 mm | 0 except 2..4 at the corners | soft contact crease |
+    | 3 deg | +2.43 mm | 0 | centre line lost, lower lip rides into the upper |
+
+    2 deg at 128 spp, `redit/mouth-t18b-j2` (front, 34L, 34R). MY GRADE (1:1 front mouth and 34R
+    x 1840..2440, y 1760..2160): continuous contact line, darker commissures, no interpenetration in
+    profile. `evolve.render` now passes `--mouth --jaw-close 2`.
+*   Helix rim line (2026-11-21, $0). Survey of `redit/mouth-t18b-j2` at 1:1: the 34R helix rim
+    carries a 1-2 px grey-white line, (169,144,136) against helix skin (153,94,68). Under
+    `--light white` (`redit/helix-probe`) the line is absent and the helix albedo is clean, so it
+    is specular from the Rim sun (az 160, el 20, 4.0). Human.body and Human.ears both render with
+    Subsurface Weight 0 (MAKESKIN), so the thin ear transmits no backlight. Probes at 64 spp
+    (`redit/sss-probe`), line mask = 521 px with saturation < 0.3 and max > 140 in the w0 34R ear
+    box, ring = 1,157 px around it; front ear box x 420..500 vs head x 600..680, y 1500..1650:
+
+    | probe | line sat | line max / ring max | cheek box mean RGB | front ear R - head R |
+    |---|---|---|---|---|
+    | none | 0.132 | 185 / 136 | 173.5 135.4 115.8 | -11.3 |
+    | `--sss-weight 1` (all skin) | 0.168 | 200 / 161 | 173.3 128.7 107.4 | not rendered |
+    | `--ear-sss 0.5` | 0.157 | 194 / 155 | 173.5 135.4 115.8 | +0.8 |
+    | `--ear-sss 1` | 0.169 | 200 / 164 | 173.5 135.4 115.8 | +9.0 |
+
+    MY GRADE: all-skin SSS warms the whole face and erases pores and the nasolabial detail;
+    rejected. Ear-only 0.5: the ear glows warm-red in the concha and along the helix, the rim
+    line still shows but against a brighter helix, no edge at the ear root, ear pores softened.
+    Ear-only 1.0 reads orange against the head. `evolve.render` now passes `--ear-sss 0.5`.
+    The specular line itself is unchanged (line saturation 0.13..0.17 in every probe).
+    Ear roughness (t18b roughness.png, 44,548 texels rasterised from the 600 Human.ears faces):
+    median 0.569, p10 0.561, p90 0.596; face-mask minus ears 0.557 / 0.475 / 0.584. The ear is not
+    glossier than the face, so no ear roughness zone. The line is the Rim sun's grazing specular
+    on the thin helix edge and stays as a staging property of the lit rig.
+*   Trapezius worms (2026-11-21, $0). Neck view `redit/head-t18b-v2`: the subject-left
+    neck-to-trapezius slope under the Rim sun is a near-neutral band, mean RGB (170.6, 167.6, 166.4)
+    vs front neck (156.8, 112.6, 87.1), with worm-like lumps. Under white light (`redit/neck-probe`)
+    it is smooth skin (183.2, 159.6, 148.1). Texture ruled out by region (t18b maps, texel density
+    from UV vs 3D area): normal 2..8 mm RMS trapezius 0.0061, chest 0.0074, neck front 0.0083;
+    albedo chroma 31.9 vs neck front 33.0. Render relief in the band (50,525 px, Gaussian 1.5 - 5
+    px, 11.6 px/mm), 32 spp, `redit/neck-pores`:
+
+    | render | band relief | neck-front fine RMS |
+    |---|---|---|
+    | t18b, pores 0, normal map off | 1.62 | 0.44 |
+    | t18b, pores 0 | 4.96 | not measured |
+    | t18b, pores 1 | 4.53 | 1.58 |
+    | t19a (normal 4..16 texel band x 0.25) | 4.26 | 1.58 |
+    | t19b / t19c (normal 0..6 texel band x 0.25) | 2.26 | 1.57 |
+
+    The worms are texel-scale noise in the H3 normal map (0.25..1.3 mm at ~2 texels/mm), visible
+    only at grazing light. `normal_lowband.py` scales that band by 0.25 in a zone of body vertices
+    z 1.15..1.48 m with every head/face bone weight < 0.05, smoothed over mesh edges. t19b's zone
+    (head/jaw < 0.3 only) reached 341,565 face-mask texels; t19c's reaches 0, and the face rows of
+    the neck render differ from t18b by 0.01 (chest rows 0.38). MY GRADE (1:1 band crop): lumps
+    gone, pore specks and the broad shoulder form kept. The neutral sheen itself is the Rim sun.
+    t19c is the current skin (t18b + normal_lowband).
+*   Elbow grain ramp (2026-11-21, $0). `redit/limbs-t19c` `closeup_uarmL` (lit, 32 spp): render
+    band RMS (Gaussian 1.5 - 8 px, y 1150..1450) per 60 px column from x 1300, upper arm to
+    forearm; ~6.4 px/mm:
+
+    | skin / probe | upper arm | elbow columns | forearm end |
+    |---|---|---|---|
+    | t19c lit | 0.68..0.85 | 0.99 -> 1.51 (x 1900..1960) | 2.42 |
+    | t19c white light (`redit/elbow-probe/white`) | 0.40..0.56 | 0.69 -> 1.12 | 2.20 |
+    | t19c normal off (`redit/elbow-probe/n0`) | 0.61..0.73 | 0.84 -> 1.31 | 2.27 |
+    | t20a lit (fade 12 cm) | 0.63..0.84 | 0.64 -> 0.75 -> 0.86 -> 1.26 | 2.11 |
+
+    The step lives in the albedo (white light and normal-off keep it): the t10 fade
+    (`seam_fade --other '*' --cm 6`) ramps a 2.5x grain ratio over 6 cm. t20a = t19c +
+    `seam_fade --other '*' --cm 12` on `forearm_hand_L-1` and `forearm_hand_R-1` (153,715 /
+    153,714 texels). Counterweight: `closeup_L` (hand and distal forearm) centre band RMS 2.60 ->
+    2.59. MY GRADE (1:1 x 1500..2300, y 1000..1600): t19c shows the speckle starting at mid-crop;
+    t20a fades it in over the full crop with no line. t20a is the current skin.
+*   Body pore density (2026-11-21, $0). `redit/final-t20a` (8 views, lit, 128 spp) surveyed at 1:1.
+    The wrist line in `closeup_palmL` is a 1-3 L step wandering x 1076..1117: a wrist crease, left.
+    The grazing-lit forearm rim shows pits as clustered crater rings. Body pores used the facial
+    0.5 mm lattice (~400 per cm2); the highest measured follicle density is the forehead at 292
+    per cm2, the calf the lowest (Otberg 2004, J Invest Dermatol 122:14; full table not reached,
+    two copies returned 403). New opt-in: `pore_map.py` writes `pore-body.png` (body weight,
+    0 on the face); `render_skin --pore-body-spacing <mm>` blends a sparse lattice there with the
+    pit size in mm kept. Skin `redit/skins/t21a` = t20a + pore-body.png (pore-map.png identical).
+    Probes `redit/bodypore-probe/bs{0,1.0,2.0}` (64 spp; pits = high-pass minima below -2):
+
+    | window | bs 0 | bs 1.0 | bs 2.0 |
+    |---|---|---|---|
+    | palmL forearm rim x 0..700, y 1420..1570: pits / tile CV | 1908 / 0.26 | 734 / 0.26 | 510 / 0.33 |
+    | closeup_L dorsum x 900..1120: pits / hp RMS | 825 / 1.06 | 147 / 0.60 | 28 / 0.48 |
+    | closeup_L H3 island x 1200..1450: pits / hp RMS | 867 / 2.21 | 503 / 2.09 | 426 / 2.07 |
+    | legs knee x 1500..2100, y 700..1300: pits | 381 | 339 | 326 |
+
+    MY GRADE (1:1 `redit/bodypore-probe/c-bodypore-forearm.png`, `c-bp-L3.png`; metric `pitstats.py` there): sparser pits remove the crater
+    clusters on the forearm rim, but the dorsum goes waxy and the edge of the H3 island (streaky
+    albedo) becomes a visible texture step; the dense lattice was the only fine texture off the
+    islands. Not adopted; default stays 0. Next: a body microrelief (furrow network) in the pore
+    shader so the follicle lattice can thin without losing fine texture.
+*   Body microrelief, Voronoi furrows (2026-11-21, $0). Sources: adult volar forearm ~1.0 closed
+    polygon per mm2, children 3.1 (Trojahn 2015, Skin Res Technol, DOI 10.1111/srt.12158); primary
+    lines 30-100 um deep, secondary 5-40 um (PMC9838641). `render_skin --furrow <mm>` adds two
+    4D Voronoi edge lattices (primary cell, secondary at half) to the body branch, MIN with the
+    sparse pits; constants FURROW_PRIMARY / FURROW_SECONDARY (half-width mm, depth in 60 um units).
+    Probes in `redit/bodypore-probe/` (64 spp, skin t21a); hp RMS dorsum / island (closeup_L):
+
+    | probe | furrow (half-width, depth) | dorsum | island | ratio |
+    |---|---|---|---|---|
+    | bs0 | off | 1.06 | 2.21 | 0.48 |
+    | bs1.0-f1 | 0.04 / 0.8, 0.025 / 0.3 | 1.74 | 2.57 | 0.68 |
+    | bs2.0-f1 | same | 1.73 | 2.57 | 0.67 |
+    | bs2.0-f1w | 0.08 / 0.6, 0.05 / 0.25 | 1.18 | 2.25 | 0.52 |
+
+    The pit counter counts furrow intersections, so the rim pit numbers do not apply with furrows on.
+    closeup_face bs2.0-f1w vs final-t20a (64 vs 128 spp): mean |diff| 0.52, p99 4.
+    MY GRADE (1:1 `c-furrow-L3.png`, `c-furrow-L3w.png`, `c-furrow-forearm.png`,
+    `c-furrow-forearm-w.png`): narrow furrows read as a dark crackle net on the dorsum and on the
+    grazing rim; wide furrows go faint frontally and still tile the grazing rim like leather. Closed
+    isotropic cells with uniform walls do not read as skin. Not adopted; --furrow defaults 0.
+    Real primary lines are long, near-straight, in two or three dominant directions forming
+    rhomboids; the next form is oriented line sets, not Voronoi cells.
+*   Replayable recipe, second humanoid (2026-11-21, $0). `redit_chain.py` gains the six procedural
+    ops (eyelid_clean, pore_map, face_sheen, canthus, crease_clean, normal_lowband; flags as keys,
+    canthus params and sclera inline) and `--check <skin>` (exit 1 on any map difference).
+    `redit/chain-t20a.json` (t10 -> t20a, 8 steps) rebuilds `skins/t20a` with 0 differing maps.
+    `replay.py` replays every entry in `replays.json` and diffs it; architecture rule A4 fails when
+    a texture op has no chain op (planted: dropping normal_lowband fails A4).
+    Second humanoid: Robert (`reference_cast/robert_reference/run1`; phenotype from
+    `robert_reference.anny_manifest.json`: male, 52, BMI 26, warm_medium; toneLab = reference-set
+    warm_medium token). Base library was 0 male of 23 skins; now 58 skins from skins01 + skins02 +
+    MakeHuman system assets (CC0 packs already cached), 20 male live. `rank_bases` prefers the age
+    band (young < 30, middleage < 60, old) after sex, and drops skins with face mirror asymmetry
+    (p99 mirror-vertex dE) above median + 6 MAD of the library: `mindfront_aksel_skin` 52.1 (painted
+    bruise, scars; the first pick), next live 12.8, median 6.6. Plans may pin `basePick`; Tara's
+    run3/run6 now pin `onlytheghosts_middle_aged_eurasian_female`. Robert's pick:
+    `middleage_caucasian_male` (dE 13.3). Recipe = full_skin_maps + lip_detail (t10 params) + the
+    t20a chain, from his control skin; texels changed per step: eyelid_clean 89,391 albedo,
+    face_sheen 1,897,660 roughness, canthus 3,481 albedo, crease_clean 0 (no pigment line),
+    normal_lowband 2,294,192 normal, seam_fade normal/roughness only (no H3 detail).
+    Render `robert_reference/run1/renders/recipe-v2` (control | recipe, 64 spp). Under-eye band RMS
+    (2 - 8 px): R 1.53 -> 1.07, L 1.94 -> 1.43; forehead 0.96 -> 1.02. MY GRADE (1:1
+    `c1x-eyes.png`): painted dark upper-lid line removed, canthi pink, no artefact; lower-lid lines
+    softened, which reads younger than 52: eyelid_clean's crease 0.4 was set for a 34-year-old.
+    A lid/cheek crease-band ratio does not separate the two faces (Tara t10 1.076, Robert 1.056), and
+    `coverage.png` covers 24% of Tara's lid zone, so neither can gate the crease cut. `recipe.py` now
+    writes an actor's chain from plan + source: h3 keeps crease 0.4 (output equals the recorded
+    t20a chain), cc0 uses crease 1.0 (paint cleanup only). Robert `renders/recipe-v3` under-eye RMS
+    R/L: control 1.53/1.94, crease 0.4 1.07/1.43, crease 1.0 1.23/1.62. MY GRADE (1:1
+    `c1x-eyes-3.png`): painted upper-lid line still removed, lower-lid lines kept partly; the rest
+    of the loss is the inpaint and re-derived normal. replays.json: Tara t20a and Robert `skins/recipe`
+    both replay with 0 differing maps (~60 s each).
+
+### Phenotype-driven recipe parameters (Robert run1, 2026-11-21, $0)
+
+recipe.py derives face_sheen and pore_map parameters from plan sex and phenotype age; Tara
+(female, 34) maps to the identity, so her chain is unchanged.
+
+| function | source | Robert (male, 52) |
+|---|---|---|
+| sebum: male 84/49 of female, flat with age; female 1.0 to 45, 0.6 at 65 | Luebberding 2013 (n=300); post-menopause decline (Pochi 1979, reviews); female curve shape inferred | 1.71 |
+| face_sheen --offset = -0.04 x log2(sebum) on every zone target | scale inferred | -0.031 |
+| pore_map --coarse = 1 + 0.3 x ramp(age 35..45) | Lee 2018 (n=434): enlarged-pore count rises 30s to 40s, no sex difference; magnitude inferred | 1.3 |
+| pore_map --radius male 1.05 | Roh 2006 (n=60): size tracks sebum and sex | 1.05 |
+
+First pass scaled depth and radius together by 1.155: forehead high-pass relief 2.87 -> 3.71, MY
+GRADE pebbled at 1:1, rejected. Split version (`renders/phenotype-v2`, closeup_face lit, 128 spp):
+high-pass relief forehead 2.87 -> 3.46, nose 2.47 -> 2.55, cheek 3.89 -> 3.98; p99 L forehead
+157.3 -> 161.3, nose 147.7 -> 150.0; region means unchanged (within 0.3). MY GRADE (1:1
+`crop1x-*.png`): nose and cheek slightly sheenier with near-equal pores; forehead coarse pits read as
+raised discs under the key light, present in the recipe skin and amplified by coarse x1.3.
+`chain-phenotype.json` -> `skins/phenotype` registered in replays.json; all three replays 0 diffs.
+
+### Pore cavity term (2026-11-21, $0)
+
+The raised-disc read on Robert's forehead is not an inverted pit. The mean high-pass profile around
+1194 forehead pit minima (`renders/phenotype-v2`) has a dark core on the key-light side and a bright
+crescent opposite, which is correct for a bowl. The crescent is 0.56 of the core: the bump has no
+self-occlusion, and real pores image as dark openings. New render_skin `--pore-cavity c`: albedo x
+(1 + c x h), h = -1 at a pit centre.
+
+| skin, region | c | core | crest | crest/core |
+|---|---|---|---|---|
+| Robert forehead | 0 / 0.15 / 0.30 | -8.8 / -11.0 / -14.2 | 4.9 / 4.5 / 4.4 | 0.56 / 0.41 / 0.31 |
+| Robert nose | 0 / 0.15 / 0.30 | -7.6 / -8.6 / -10.1 | 1.7 / 1.2 / 1.1 | 0.23 / 0.14 / 0.11 |
+| Tara t20a forehead | 0 / 0.15 | -6.9 / -8.2 | 2.9 / 2.4 | 0.42 / 0.29 |
+| Tara t20a nose | 0 / 0.15 | -7.2 / -8.6 | 2.0 / 1.3 | 0.28 / 0.15 |
+
+Region means drop 0.4 to 1.0. MY GRADE (1:1 crops in `renders/cavity-probe`,
+`redit/cavity-probe-t20a`): 0.30 reads as recessed pits on the forehead but speckles the nose
+sidewall; 0.15 weakens the bubble read on Robert and gives Tara's nose clearer openings with no
+speckle. Adopted 0.15 in evolve.render. render_skin default stays 0, so earlier renders reproduce.
 
 ## Round 3 evidence
 
@@ -678,3 +1068,635 @@ normal, run4 = route D; columns from `gates.json`):
     float32 reimplementations in `skinlib.py`.
 *   An `(H,W,1) - (H,W)` broadcast in the composite built a 4096³ array and
     was killed (exit 137); masks are single-channel and broadcast explicitly.
+
+## Body hair from the MPFB fur templates
+
+Source: MakeHuman "Hair editor" asset pack (CC0 functional pack, Tomas Klecer), `fur.blend`, staged at `.openclinxr-local/provider-cache/haireditor/` (SOURCE.json). 14 region objects of geometry-node curves on the hm08 UV; the template density socket (Set Hair Curve Profile `Socket_0`) runs 0.2-0.3. Blender 5.3 reads modifier inputs as `mod.properties.inputs.<identifier>.value`.
+
+render_skin `--fur auto|region=density,...` and `--fur-length` load the regions, set `curves.surface` to the basemesh (rest position on), colour from phenotype `hair_color`, and cut curve points inside the underwear bands (`fur_cut`, same bands as `underwear()`). recipe.fur(sex, age): male forearms 0.3, hands 0.06, arms 0.2, lower_legs 0.3, thighs 0.2, chest 0.3, belly 0.2, back 0.15 x clamp((age-40)/20); female forearms 0.1. Tara renders are unchanged (evolve.render passes no --fur).
+
+Harness: on Metal, closeup_uarmL with fur hung at 0% CPU in `ShaderCache::load_kernel` (killed at 19 min). Reproduced alone (killed at 300 s). Same view without fur: 24 s. kernel_optimization_level OFF: still hung at 300 s. CPU: 30 s. render_skin now forces CPU whenever --fur.
+
+Robert probe, 32 spp lit (renders/fur-probe, fur-probe2). MY GRADE: legs read as adult male leg hair at quarter scale; briefs clean after fur_cut; upper arm sparse, acceptable. Hand at hands 0.15: dense curly arcs shingle the dorsum at 1:1, fingers covered to the tips. At 0.06 the dorsum is lighter; distal finger hair remains (real terminal hair stops at the proximal phalanx). Not yet run: 128 spp, face/chest views, a female actor.
+
+## Render watchdog
+
+blender_run.py is the only launcher (architecture rule A5; a planted module naming the binary fails it). It kills a render that gains < 1 s CPU in 90 s (`stall`, exit 3), and also reports `budget` 4, `script_error` 5 (traceback, Blender exits 0) and `exit_nonzero` 6. `--ledger` appends one JSONL record per run. evolve.render and target_fit.render call it. Fixtures (stall 15 s): sleep script killed at 15.1 s as stall; 25 s CPU loop ok at 30.1 s; planted raise gives script_error at 5.0 s. Real GPU render, Robert 128 spp, 3 views: ok in 65.4 s with no false kill.
+
+## Body hair, round 2 (finger cut, densities, female style)
+
+Finger cut: `finger_mask` builds an edge mesh along the posed finger*-2 and finger*-3 bones; `fur_cut` deletes points within 12 mm of it (Geometry Proximity, edges). MY GRADE `fur-probe3`: fingers bare past the proximal phalanx; a few loose strands beside the ring finger.
+Robert 128 spp (`renders/fur-v1`, 5 views, CPU 263.8 s): face clean, legs and arms read adult male; chest 0.3 / belly 0.2 cover the torso in uniform dark clumps. `fur-v2` at chest 0.15 / belly 0.12: lighter, adopted; distribution is still uniform with no sternal/midline concentration (open).
+Tara (`run6/redit/fur-female`): face with vs without fur, both CPU 32 spp: mean |diff| 0.005, p99 0. Forearms 0.1 with the male strand read coarse and dark. recipe.fur_style(sex): female length x0.5, radius 50 um, colour 50% toward 0.45 grey. MY GRADE `fur2`: fine, short, light; adopted.
+
+## Oriented-line microrelief (item 16, first form)
+
+`render_skin --furrow-lines <mm>`: three line sets in object space (LINE_SETS: two at +-30 deg to world X, one circumferential at half depth), noise-wobbled and depth-varied, MIN with the sparse body pits. Tara t21a, bs 1.0, 64 spp, closeup_L windows x 900..1120 / 1200..1450, y 1100..1400 (reproduce bs0 1.06 / 2.21):
+
+| probe | dorsum hp RMS | island hp RMS | ratio |
+|---|---|---|---|
+| bs1.0-l1.0 | 1.67 | 2.48 | 0.67 |
+| bs1.0-l0.7 | 1.67 | 2.52 | 0.66 |
+
+MY GRADE (1:1 dorsum crops): a regular diamond net at both spacings. Fails the bar (ratio >= 0.85, no tile). Second relief form failed after the Voronoi furrows; --furrow-lines defaults 0. The island's high-pass energy is its blotchy H3 albedo, so the bar may be asking the dorsum to copy an albedo defect.
+
+## Trunk hair midline concentration
+
+`fur_midline` (GN, curve domain) keeps each chest/belly curve with probability floor + (1 - floor) exp(-(x/sigma)^2), x = curve mean x; MIDLINE chest (0.07 m, 0.2), belly (0.035 m, 0.1). Template density deletes guide curves upstream (Set Hair Curve Profile: random > Density, curve domain), so the template places few strands at the sternum: chest curves by |x| bin (0-3, 3-6, 6-10, 10-15, >15 cm) 208 / 272 / 522 / 904 / 1214. With the group at chest 0.15: 203 / 200 / 240 / 243 / 294, which renders nearly bare (fur-v3). Recipe raised to chest 0.4 / belly 0.3 with the group thinning the sides. MY GRADE `fur-v4` (64 spp front): sternal band to the navel, upper chest across, flanks thin; adopted.
+
+## Hand island albedo low-pass (item 16b, premise test)
+
+The closeup_L "island" window (x 1200..1450) is the hand dorsum, island `forearm_hand_{L,R}-0` (projected H3 close-up, 542,883 texels). At 1:1 it carries texel-scale reddish streaks and a hard edge at the wrist. Probe skins from t21a, Lab albedo band gauss(0) - gauss(s_hi) texels scaled by keep inside the island mask (3-texel feather), normal/roughness re-derived there. `redit/island-probe/closeup` (closeup_L, lit, 64 spp; `pitstats.py` windows y 1100..1400):
+
+| skin | band, keep | wrist x 900..1120 hp RMS | dorsum x 1200..1450 hp RMS | ratio |
+|---|---|---|---|---|
+| t21a | none | 1.31 | 2.34 | 0.56 |
+| t22p-fine | 0..3 texels, 0.25 | 1.28 | 1.33 | 0.96 |
+| t22p-full | sigma-12 detail band swapped for the base's | 1.28 | 1.23 | 1.04 |
+
+t21a reproduces 1.06 / 2.21 from bs0 only roughly (pore cavity 0.15 added since). MY GRADE (`c-island-L.png` 1:1, `c-island-hand.png` half scale): t22p-fine removes the streaks and the wrist edge and keeps the veins, knuckle creases and the thenar mark; t22p-full goes waxy, with the veins and knuckle wrinkles gone. The microrelief bar was measuring the island's albedo noise. New op `island_lowpass.py` (keep 0.25, s_hi 3) appended to `redit/chain-t22a.json` (t20a chain + island_lowpass); `skins/t22a` built by the chain equals t22p-fine bit-exact; replays.json 4 ok; architecture 6 OK. `recipe.chain` adds it for `source == "h3"` only.
+
+### Body-pore sparsity on t22a (item 16c)
+
+`redit/bodypore-t22a` (64 spp, lit). palmL rim window x 0..700, y 1420..1570; closeup_L wrist x 900..1120 / dorsum x 1200..1450, y 1100..1400:
+
+| skin, body spacing | rim pits / CV | wrist hp RMS | dorsum hp RMS | ratio |
+|---|---|---|---|---|
+| t22a, 0 | 1961 / 0.25 | 1.28 | 1.33 | 0.96 |
+| t22a, 1.0 | 744 / 0.26 | 0.62 | 0.81 | 0.77 |
+| t22a, 2.0 | 516 / 0.33 | 0.41 | 0.69 | 0.59 |
+| island 0..6 texels x 0.5, 1.0 (`s6b`) | | 0.63 | 1.15 | 0.55 |
+| island 0..6 texels x 0.25, 1.0 (`s6b`) | | 0.62 | 0.73 | 0.85 |
+
+MY GRADE (`c-rim.png`, `s6b/c-L.png`, `s6b/c-hand.png`): at 1.0 mm the rim crater clusters become scattered single pits. On closeup_L the dense lattice was masking coarser island blotches, which show at 1.0 along with a faint wrist edge. Island 0..6 x 0.25 removes the blotches and the edge but fades the dorsal veins and knuckle creases toward the waxy t22p-full. 0..6 x 0.5 brings the streaks back. Not adopted: island_lowpass stays 0..3 x 0.25 and body spacing stays 0. The residual island streaks run along one direction (wrist-to-knuckle in the render), the veins do not. Next form: an oriented filter that attenuates that direction only.
+
+Fix: `render_skin` reused the first skin's `pore-body.png` for every later skin in a multi-skin run (Blender image reuse by name); the stray-image guard stopped the run. `pore-body.png` joined the per-skin purge list; `s6b` rendered both skins in one run, and s6k0.25 matches its solo render (0.62 / 0.73).
+
+### Oriented island filter (item 16d)
+
+In UV, the forearm_hand_L-0 dorsum has no single streak direction: the 3..12 texel band has structure-tensor coherence 0.20. The 0..12 band image shows fine concentric ripples (period ~5 texels) running across the tendons, which fan out from the wrist. `island_lowpass.py --orient S` computes the local vein direction from the 4..16 band (tensor sigma 10, mean coherence 0.48 L / 0.50 R) and smooths the 0..4 band along it with a Gaussian of S texels.
+
+UV, eroded L dorsum (L* RMS):
+
+| skin | 0..4 band | 4..16 band |
+|---|---|---|
+| t22a | 0.594 | 1.208 |
+| o2 | 0.533 | 1.205 |
+| o4 | 0.493 | 1.198 |
+
+`redit/bodypore-t22a/orient` (64 spp, lit, body spacing 1.0; same windows as item 16c):
+
+| skin | wrist hp RMS | dorsum hp RMS | ratio | palmL rim pits / CV |
+|---|---|---|---|---|
+| t22a | 0.62 | 0.81 | 0.77 | 744 / 0.26 |
+| o2 | 0.62 | 0.65 | 0.95 | 740 / 0.26 |
+| o4 | 0.62 | 0.61 | 1.02 | 741 / 0.26 |
+
+MY GRADE (`orient/c-hand-half.png`, `orient/c-L-1x.png`): o2 and o4 remove the fine crosswise striations near the wrist. Veins and knuckle creases stay at half scale; o4 is slightly softer. Adopted o2: `redit/chain-t22b.json` = t22a + `island_lowpass --keep 1.0 --orient 2` -> `skins/t22b`, and `evolve.render` now passes `--pore-body-spacing 1.0`. Replays: 5 ok; architecture: 6 OK. A coarser pink mottling (4..16 band) remains on the dorsum in all three skins.
+
+### Final views of t22b (item 16e)
+
+`redit/final-t22b`: 8 close views, lit, 128 spp, evolve flags (adds `--pore-cavity 0.15` and `--pore-body-spacing 1.0` over `final-t20a`). 0 Tracebacks. Per-view mean |diff| vs `final-t20a` (8-bit): face 0.31, 34L 0.32, 34R 0.34, neck 0.64, closeup_L 0.32, palmL 0.26, uarmL 0.18, legs 0.07.
+
+MY GRADE, 1:1:
+- Face: pores slightly deeper on cheek and nose; this is the pore-cavity term (item 18c), absent from `final-t20a`. No other change.
+- Neck/trapezius (crop x 1800..2400, y 1000..1600): the dense white pit lattice under the Rim sun is gone. The worm-like lumps are now the dominant read.
+- Hand dorsum: island mottling softer; the coarse pink 4..16 band and a faint vertical island edge remain.
+- 34L, 34R, palm, upper arm, legs at quarter scale: no new defect.
+
+Neck band L* RMS on a common mask (54,972 px):
+
+| render | 0.7..1.5 px | 1.5..8 px | 8..30 px |
+|---|---|---|---|
+| t20a | 1.49 | 1.12 | 2.98 |
+| t22b | 0.50 | 0.85 | 3.05 |
+
+The low band does not change, so the lumps were already present and the pits had been masking them.
+
+### Trapezius lumps: 8-bit terracing of the smoothed normal band (item 16f)
+
+`redit/p16f-*`, closeup_neck, lit, 64 spp, $0. L* band RMS on crop x 1800..2400, y 1000..1600; "skin" = all non-background pixels (151k px), "rim" = skin with chroma < 20 (the near-neutral band under the Rim sun, ~40k px).
+
+| render | skin 1.5..8 px | rim 0.7..1.5 px | rim 1.5..8 px | rim 8..30 px |
+|---|---|---|---|---|
+| t22b, normal map strength 0 | 0.70 | 0.43 | 0.42 | 1.54 |
+| t22b, normal map 0.8 (as shipped) | 0.83 | 0.46 | 0.68 | 1.61 |
+| t22b + lowband keep 0, 8-bit | 0.74 | 0.43 | 0.56 | 1.72 |
+| same, plus zone-weighted 6..16 texel band x 0.25 or x 0 | 0.74 | 0.43 | 0.56 | 1.72 |
+| t22b + lowband keep 0, 16-bit normal.png | 0.70 | 0.43 | 0.45 | 1.58 |
+| t22c-k25 (lowband last, keep 0.25, 16-bit) | 0.89 | 0.47 | 0.78 | 1.63 |
+| t22c (lowband last, keep 0, gain 4, 16-bit) | 0.71 | 0.43 | 0.49 | 1.61 |
+
+- The lumps are normal-map relief: they vanish at strength 0 and do not show under white light (rim 1.5..8 px 0.23 at both strengths). They sit in the 1.5..8 px band; the 8..30 px figure in item 16e was the rim-to-shadow gradient.
+- All 23 visible body vertices in the crop are inside the lowband zone (field 0.7..1.0 at their UVs). Above 6 texels the zone's normal map is empty (6..16 band edits change no texel by more than 1/255).
+- The residual after keep 0 is 8-bit rounding: the smoothed map steps in 1/255 increments, which terrace under grazing light. A 16-bit normal.png removes it.
+- `normal_lowband.py` gains `--gain`, `--weighted` (zone-only blur) and `--bits16`; `redit_chain.py` passes boolean keys as bare flags. `island_lowpass` rewrites normal.png at 8 bit, so the step moves to the end of the chain: `redit/chain-t22c.json` = t22b's steps with `normal_lowband {keep 0, gain 4, bits16}` last, built as `skins/t22c`. Albedo and roughness are identical to t22b; outside the zone normal.png differs by at most 0.0022 (z recomputed). `recipe.py` emits the same last step for H3 sources.
+- Face counterweight, closeup_face 64 spp t22b vs t22c: mean |diff| 0.008, 3 px > 8 (bottom rows, neck). Neck-front pores kept (rim 0.7..1.5 px 0.43 vs 0.46).
+- MY GRADE (1:1, `p16f-6`): t22c's trapezius reads as smooth skin with shader pores, like strength 0; t22b and t22c-k25 show the worms. Replays: 6 ok (t22c added). Architecture: 6 OK.
+
+### Hand dorsum pink mottling: chroma band cut (item 16g)
+
+`redit/p16g/*`, closeup_L (and closeup_palmL for candidates), 64 spp, $0. Render windows as item 16c: wrist x 900..1120, dorsum x 1200..1450, y 1100..1400; L*/a* RMS of the 4..16 px band (Gaussian 4 minus 16).
+
+| render | wrist L | dorsum L | wrist a* | dorsum a* |
+|---|---|---|---|---|
+| t22c lit | 0.26 | 0.44 | 0.21 | 0.36 |
+| t22c white, Standard view | 0.28 | 0.56 | 0.24 | 0.38 |
+| t22c lit, normal strength 0 | 0.25 | 0.42 | 0.21 | 0.35 |
+| c48 lit | 0.26 | 0.45 | 0.21 | 0.32 |
+
+- The mottling is albedo: white light keeps it and normal off removes 0.02.
+- UV, eroded L dorsum vs forearm_hand_L-1 (L* / a* / b*, 4..16 texel band): hand 1.21 / 0.68 / 0.71, forearm 0.43 / 0.30 / 0.20. In the UV crop (`p16g/uv-hand-t22c-c48.png`) the a* part is a red reticular network over the extensor tendons; dorsal veins in real skin read blue-green, not red.
+- The vertical edge at render x ~1120 is a texture-character change: column means step by 1.3 L* and 0.8 b* over 160 px (`edge.py`, scratchpad).
+- `island_lowpass.py --chroma LO HI K` scales the a*/b* band gauss(LO) - gauss(HI) by K inside the -0 masks. c16 = 4 16 0.4, c48 = 4 48 0.4 (UV hand a* 4..16 0.68 -> 0.36, 16..48 0.66 -> 0.41).
+- MY GRADE (`p16g/c-t22c-vs-c48.png`, 1:1): c48 removes the red network; tendon and vein streaks stay as L* relief; the island edge is softer but present. Palm counterweight (`p16g/c-palm-t22b-c48-half.png`): no visible change, rim pits 741 / CV 0.26 (t22b 748 / 0.27), skin mean Lab within 0.3.
+- Adopted: `redit/chain-t22d.json` = t22c's steps with `island_lowpass {keep 1, chroma [4, 48, 0.4]}` before `normal_lowband` -> `skins/t22d` (466,251 albedo texels changed; identical to probe c48). `redit_chain.py` passes list values as multiple arguments. `recipe.py` H3 tail now emits the orient and chroma island steps; the Tara recipe's step list equals chain-t22d. Replays 7 ok; architecture 6 OK.
+- `blender_run.py` classes an argparse failure inside Blender ("Blender: error:") as script_error; it had returned ok with 0 images saved.
+
+## Hand island wrist edge (item 16h)
+
+`seam_fade --unit forearm_hand_{L,R}-0 --other forearm_hand_{L,R}-1 --local` on t22d's step 09, then t22d's `normal_lowband`. 20 seam vertices per side. UV, eroded L hand, L* 4..16 band nearest the seam: t22d 0.77, 3 cm 0.48, 6 cm 0.44 (forearm 0.41, unfaded hand 0.90).
+
+closeup_L lit, 64 spp, rows 1110..1380, L* gauss(2) - gauss(8) RMS by render column:
+
+| x | 1110 | 1140 | 1170 | 1200 | 1260 | 1320 | 1380 | 1470 |
+|---|---|---|---|---|---|---|---|---|
+| t22d | 0.19 | 0.18 | 0.23 | 0.25 | 0.26 | 0.21 | 0.19 | 0.26 |
+| 3 cm | 0.15 | 0.11 | 0.12 | 0.13 | 0.17 | 0.18 | 0.19 | 0.26 |
+| 6 cm | 0.15 | 0.12 | 0.12 | 0.14 | 0.13 | 0.13 | 0.15 | 0.20 |
+
+- 3 cm undershoots the forearm just past the seam; 6 cm ramps without a step.
+- MY GRADE (`p16h/c-wrist-t22d-c3-c6.png`, `p16h/c-dorsum-t22d-c6.png`, 1:1): 6 cm removes the vertical edge at x ~1140 and the pink blotches beside it; tendon and vein relief from mid-dorsum to the knuckles unchanged. closeup_palmL mean |dLab| vs t22d 0.010; rim pits not recounted.
+- `seam_fade.py --local` rewrites normal/roughness only where the fade acts and keeps the source's other files (as `--other '*'` does); `redit_chain.py` passes `"local": true`.
+- Adopted: `redit/chain-t22e.json` = t22d's steps with the two wrist fades before `normal_lowband` -> `skins/t22e` (identical to probe c6). `recipe.py` H3 tail emits them.
+- Not checked: right hand at render (fade applied, no closeup_R view rendered).
+
+## Final views of t22e, hand dorsum network (item 16i)
+
+`redit/final-t22e` (9 close views incl. closeup_R, 128 spp, 0 Tracebacks). Mean |dBGR| vs final-t20a: face 0.32, 34L 0.33, 34R 0.35, neck 0.69, uarmL 0.19, legs 0.07, L 0.37, palmL 0.28.
+Right wrist: column 4..16 L RMS (closeup_R mirrored into closeup_L frame) ramps 0.15 -> 0.33 from x 1160 to 2360 with no step, same shape as the left. MY GRADE (`final-t22e` closeup_R crop 1250..2050 x 1000..1500, 1:1): no edge.
+
+Remaining defect: a pink reticular network over the metacarpals on both hands. Render window knuckle x 1460..1810, y 1150..1450 (closeup_R mirrored), forearm x 400..700, y 1150..1350; 16..48 px band RMS L* / a* / b*. Probes `redit/p16i`, 64 spp:
+
+| probe | step (hand -0 islands) | knuckle L | knuckle R | forearm |
+|---|---|---|---|---|
+| t22e | - | 0.67 / 0.45 / 0.46 | 0.67 / 0.47 / 0.46 | 0.26 / 0.16 / 0.16 |
+| a | chroma 4..48 x0.2 (replaces t22d step) | 0.67 / 0.40 / 0.45 | 0.66 / 0.42 / 0.45 | |
+| c | chroma 4..96 x0.2 | 0.67 / 0.40 / 0.45 | 0.66 / 0.41 / 0.45 | |
+| g | L 16..96 x0.45 + chroma 4..96 x0.5 | 0.67 / 0.39 / 0.44 | 0.66 / 0.39 / 0.44 | |
+| e | L 4..96 x0.45 + chroma 4..96 x0.5 | 0.50 / 0.31 / 0.34 | 0.48 / 0.33 / 0.33 | |
+| f | L and chroma 4..96 flat | 0.39 / 0.21 / 0.26 | 0.36 / 0.21 / 0.24 | |
+
+- The network lives in albedo L* at 4..16 texels (UV hand 1.21 vs forearm 0.43); chroma alone moves the render a* by 0.05. f shows the tendon fan comes from the normal map and mesh.
+- e cut the palmar flexion creases too (UV palm 4..16 L* 1.19 -> 0.63; MY GRADE half scale palmL: creases gone). The hand is one UV island with two lobes; `island_lowpass.palm_mask` splits hand faces (finger/metacarpal/wrist weight > 0.5, v < 0.5) by k-means on UV centroid and takes as palm the lobe with fewer normals along the metacarpal block's thin axis (R axis mirrored from L). Graded on the t22e UV overlay: palm lobe carries the creases, dorsum lobe the tendon fan and red network; 102,434 texels per side.
+- With the palm spared, the 4..96 band bled background texels across the dorsum lobe's UV border, which meets the palm in 3D: a light curve on palmL (+0.95 L* step at x ~1306). Normalised convolution inside the -0 masks: +0.60. Plus a 24-texel inward ramp from the island border: +0.25 (t22e at the same place -0.37). MY GRADE (`p16i/c-palm-t22e-i7-i8-1x-gain1.8.png`, 1:1, x1.8 gain): no line in i8.
+- MY GRADE (`p16i/c-dorsum-t22e-i8-1x.png`, closeup_R 1:1): i8 removes most of the pink network over the metacarpals; tendon fan and knuckle relief kept. Knuckle 0.50 / 0.31 / 0.34 (L), 0.49 / 0.33 / 0.34 (R). UV palm 4..16 L* 1.20 (t22e 1.19).
+- `island_lowpass.py --lum LO HI K --spare-palm --albedo-only`. Adopted: `redit/chain-t22f.json` = t22e's steps + `island_lowpass {keep 1, chroma [4, 96, 0.5], lum [4, 96, 0.45], spare_palm, albedo_only}` last -> `skins/t22f`; `recipe.py` H3 tail emits it; replays.json lists t22f.
+
+## Perioral normal-map ridges (item 16j)
+
+Survey of `redit/final-t22e` at 1:1: knees (closeup_legs) show darker knee pigmentation with patellar creases, read as anatomy and left. Neck keeps the known rim-sun trapezius highlight. Defect: a fan of crumpled ridges lateral to both mouth corners, strongest on the subject-left cheek in closeup_face and on the subject-right in closeup_face34L.
+
+Probes `redit/p16j` (closeup_face, 64 spp, skin t22f): lit shows the ridges; `--normal-strength 0` removes them; `--light white` keeps faint brown diagonal lines (albedo, weaker). UV: the H3 normal map carries radial oriented ridges from the mouth corner on both cheek islands (`p16j/nrmx6-L+.png`, `nrmx6-R-.png`, x6 contrast); normal_lowband's body zone excludes face bones, so the face map was raw.
+
+`normal_lowband.py --zone perioral`: crease_clean's cheek vertices (`crease_clean.zone_vertices`, now split from `zone`), vertex field 4 iterations x gain 2, gauss 8 texels, lips dilated 10 texels excluded. Normal band RMS inside field > 0.9 (UV boxes 3488,1780 and 3488,2158, 430 x 302):
+
+| skin | L 1.5..8 | L 8..30 | R 1.5..8 | R 8..30 |
+|---|---|---|---|---|
+| t22f | 0.0120 | 0.0025 | 0.0131 | 0.0025 |
+| t22g (band 0..16, keep 0) | 0.0012 | 0.0015 | 0.0013 | 0.0016 |
+
+301,485 texels changed, 134 outside the field. keep 0.4 (probe d) left the ridges visible.
+MY GRADE (`p16j/r2`, closeup_face and 34L, 1:1 and half scale): ridges gone on both sides, no field edge, pores (shader) and nasolabial fold shading unchanged. Faint brown diagonal albedo lines remain.
+Adopted: `redit/chain-t22g.json` = t22f + `normal_lowband {zone perioral, s_hi 16, keep 0, gain 2, bits16, weighted}` last -> `skins/t22g`; reproduces probe c bit-exact; `recipe.py` H3 tail emits it; replays.json lists t22g.
+
+## Cheek pigment lines (item 16k)
+
+`p16j/white` (t22f, white light) shows brown diagonal albedo lines lateral to both mouth corners. crease_clean defaults (dmin 1.5, lmin 25) find 0 components on t22g; the earlier pass already removed the one line they catch.
+Sweep on t22g albedo, lmin 25: dmin 1.0 -> 9 components (4 one cheek, 5 the other), 1476 texels; dmin 0.75 -> 10, 1805 texels. lmin 15 or 10 adds short components in the pore field. Overlay (`p16k/overlay.py`): both settings land on the visible arcs.
+Probes `p16k/white` (closeup_face, 64 spp, white light). Render L* of changed pixels minus a 3..9 px ring around them:
+
+| skin | subject-right line | subject-left line | face high-pass std R / L |
+|---|---|---|---|
+| t22g | -0.67 | -1.51 | 0.683 / 0.715 |
+| k100 (dmin 1.0, dlo 0.67) | 0.01 | -0.65 | 0.682 / 0.714 |
+| k075 (dmin 0.75, dlo 0.5) | 0.25 | -0.75 | 0.682 / 0.714 |
+
+k075 overshoots on the right line (light halo). MY GRADE 1:1: k100 leaves a trace of both lines; pores unchanged.
+crease_clean rewrote normal.png at 8 bits, which would undo the 16-bit normal from t22c. New flag `--albedo-only` copies normal.png unchanged.
+Adopted: `redit/chain-t22h.json` = t22g + `crease_clean {dmin 1.0, lmin 25, dlo 0.67, albedo_only}` -> `skins/t22h`; normal.png byte-identical to t22g (16-bit), albedo identical to probe k100; `recipe.py` H3 tail emits it; replays.json lists t22h.
+Replays 11/11 ok, architecture 6 OK. `redit/final-t22h` (128 spp, lit, closeup_face/34L/34R) MY GRADE 1:1: the residual line (-0.65) still reads as a faint pink diagonal lateral to the mouth corner in 34R (crop x 1500..2000, y 1750..2250). Forehead highlight (closeup_face x 700..1300, y 500..1000): pores read as pits with bright rims (same symptom as item 18c on Robert). Temple at grazing angle (x 1650..2050, y 700..1200): pores line up in vertical rows of short dashes.
+
+## Temple pore rows at grazing angle (item 16l)
+
+Probes `p16l/{w-p1,w-p0,w-n0,l-p0,l-n0}` (t22h, closeup_face, 64 spp). Windows in render px: graze x 1920..2040 y 700..1200, temple x 1660..1880 y 700..1200, forehead x 1100..1400 y 600..850, cheek x 700..950 y 1520..1760. Metrics on L* DoG (0.8..3 px): RMS, gx²/gy², pit count (5x5 local minima below -0.6); `p16l/measure.py`.
+
+| probe | graze RMS | temple RMS | temple gx²/gy² | forehead gx²/gy² | forehead pits |
+|---|---|---|---|---|---|
+| lit, pores 1 | 1.288 | 0.796 | 2.51 | 2.05 | 1015 |
+| lit, pores 0 | 0.380 | 0.147 | 1.95 | 0.89 | 0 |
+| lit, normal map 0 | 1.268 | 0.792 | 2.52 | 2.09 | 1026 |
+| white, pores 1 | 0.345 | 0.277 | 1.53 | 0.89 | 498 |
+
+The rows come from the pore shader; the H3 normal map contributes nothing at the temple. The vertical elongation is lighting and foreshortening: the forehead shows it too under the side key (2.05) and not under white light (0.89). The temple sat in the generic `face` pore zone (depth 0.9, coarse 0.3, radius 0.9).
+Source: follicle density and sebum output fall centre-to-lateral on the face (cyanoacrylate follicular biopsy, 12 women, forehead/cheek/chin/nose; https://pubmed.ncbi.nlm.nih.gov/7857840). A 1998 Korean study with the same method found the lowest follicle count on the lateral forehead (https://search.bvsalud.org/gim/resource/en/wpr-162757). No temple-specific measurement found; values graded.
+New `pore_map.py --temple`: head texels above the lower lid line, |x| >= 5 cm, y < -3 cm (452 vertices), not already in another zone. Opt-in so older chains replay unchanged.
+
+| skin (lit-t, 64 spp) | graze RMS | graze pits | temple RMS | forehead RMS / pits | cheek RMS / pits |
+|---|---|---|---|---|---|
+| t22h | 1.291 | 1582 | 0.796 | 0.671 / 1024 | 0.566 / 829 |
+| temple 0.70/0.10/0.80 | 1.125 | 1548 | 0.766 | 0.671 / 1024 | 0.562 / 836 |
+| temple 0.50/0.00/0.70 | 0.969 | 1442 | 0.738 | 0.671 / 1023 | 0.558 / 838 |
+
+MY GRADE (`p16l/zoom3-graze.png`, 3x): 0.50/0.00/0.70 removes most of the pebbling in the grazing band; bright specks on the pit rims remain, and faint vertical albedo streaks (present with pores off) show through. The temple window is mostly lateral forehead, which keeps its zone.
+Adopted: temple zone 0.50/0.00/0.70; `redit/chain-t22i.json` = t22h + `pore_map {temple}` -> `skins/t22i`; `recipe.py` emits `pore_map {temple}` for new actors; replays.json lists t22i.
+Replays 12/12 ok, architecture 6 OK, docs:drift-check passed.
+
+## Pit-rim specks, lateral forehead, second cheek pass (item 16m)
+
+Probes `p16m/{base,r0,d05,s08,s15,lf45}` (closeup_face, lit, 64 spp); windows as 16l plus fhspeck x 700..1300 y 500..1000. Specks: 5x5 DoG local maxima above +2.5 L*; pits: minima below -0.6; `p16m/specks.py`.
+
+| probe (t22i) | graze specks | fhspeck specks | forehead specks | forehead pits | forehead p99.9 |
+|---|---|---|---|---|---|
+| base | 431 | 77 | 46 | 1023 | 2.53 |
+| `--pore-rough 0` | 409 | 159 | 85 | 1035 | 3.03 |
+| `--pore-depth 0.5` | 56 | 0 | 0 | 741 | 1.50 |
+| `--pore-spec-occl 0.8` | 383 | 20 | 8 | 1023 | 2.19 |
+| `--pore-spec-occl 1.5` | 338 | 28 | 5 | 1022 | 2.07 |
+
+PORE_ROUGH acts at the pit centre (h = -1) and is zero on the wall, so it is not the cause; removing it adds specks. Halving the bump depth removes the specks and 28% of the forehead pits. The specks are specular on the lit pit wall: Blender's bump has no self-shadowing. New `render_skin.py --pore-spec-occl k` scales Specular IOR Level by max(0, 1 + h k) inside a pit; `--pore-rough` and `--pore-depth` are probe knobs at their old defaults.
+MY GRADE (`p16m/crop-spec.png`, 1:1): 0.8 shows forehead pits as recesses with no bright rim; 1.5 reads spotty. Adopted 0.8 as the evolve render default. Graze specks fall 11%; the silhouette band stays bright.
+
+Lateral forehead: new `pore_map.py --temple-x 0.045` moves forehead texels beyond |x| 4.5 cm into the temple zone (temple 452 -> 502 vertices). Temple RMS 0.738 -> 0.643, graze 0.969 -> 0.804, forehead window 0.671 / 1023 -> 0.665 / 1030. MY GRADE (`p16m/crop-lf45.png`): no zone edge, fewer glints along the grazing temple.
+
+Subject-left cheek line: `crease_clean` at dmin 1.0 on the cleaned albedo finds 0 lines; dmin 0.75 finds 1 (88 texels), a subject-right line low on the cheek (render x 861..893, y 2274..2309), line-minus-ring L* -0.61 -> -0.05, no halo. Subject-left mask from 16k: -0.66 before and after. MY GRADE (`p16m/crop-subjL.png`, white): diffuse nasolabial fold shading, no discrete line; left as anatomy.
+Adopted: `redit/chain-t22j.json` = t22i with `crease_clean {dmin 0.75, lmin 25, dlo 0.67, albedo_only}` and `pore_map {temple, temple_x 0.045}` last -> `skins/t22j` (maps equal to the probe skin); `recipe.py` emits both; replays.json lists t22j.
+Replays 13/13 ok (serial 1271 s; `replay.py --jobs 6` 338 s), architecture 6 OK.
+
+## Temple silhouette glints, glabella, render region (item 16n)
+
+Probes `p16n/*` on t22j (closeup_face, 64 spp, `--pore-spec-occl 0.8`). `p16n/specks.py` masks out the background and a 10 px silhouette band; "big" = 5x5 DoG maxima above +2.5 L*. Windows: tglint x 1900..2050 y 0..700, forehead x 1100..1400 y 600..850, fhspeck x 700..1300 y 500..1000.
+
+| probe (t22j, lit) | tglint big | tglint pits | forehead big | forehead pits | fhspeck pits |
+|---|---|---|---|---|---|
+| base | 236 | 645 | 8 | 1031 | 4132 |
+| `--pore-spec-occl 1.5` | 217 | 630 | 5 | 1032 | |
+| `--pores 0` | 0 | 48 | 0 | 0 | |
+| `--normal-strength 0` | 233 | 652 | 11 | 1025 | |
+| `--pore-graze 0.5` | 100 | 503 | 8 | 1031 | 4124 |
+| `--pore-graze 0.7` | 16 | 421 | 8 | 1031 | 4031 |
+
+The temple glints come from the pore bump; the H3 normal map and pit specular are not the source. Blender's bump has no masking, so a pit seen at grazing view still shows its lit far wall. New `render_skin.py --pore-graze k` multiplies the bump strength by clamp(N.V / k, 0, 1). MY GRADE (`p16n/crop-tglint-f07.png`, 1:1): thinner speck band along the temple, a few specks remain low in the window. Adopted 0.7 as the evolve default.
+
+Glabella (b): 12x high-pass crops `p16n/crop-glab-hp-{wp0,p0,base}.png` (x 1000..1400, y 550..900) show no vertical streaks under white or lit light; not reproduced in t22j.
+
+Render region: new `render_skin.py --region X0 Y0 X1 Y1` sets the Cycles border, image kept full size. 250x1250 px region: render 2.6 s vs 19 s full frame, probe wall time 5 s vs 25 s; inside the tglint window max difference 2/255 against the full render. `evolve.py` now renders only its score boxes plus 32 px (624x1044 px, 10% of the frame).
+Final `p16n/final` (128 spp, closeup_face/34L/34R, render 22.0/23.1/20.6 s) against `final-t22j`: tglint big 230 -> 22, graze big 288 -> 18, forehead 8 / 1032 pits unchanged, fhspeck pits 4149 -> 4048. MY GRADE (`p16n/cmp-34L-small.png`, 1/4 scale only): 34L reads the same; scalp grain near the top silhouette slightly softer.
+
+## Temple silhouette facets: render subdivision 2 (item 16o)
+
+Probes `p16o/*` on t22j (closeup_face, lit, 64 spp, evolve flags). `p16o/outline3.py` traces the right silhouette (x 1850..2100, y 200..750) and, per row, takes the slope after minus the slope before (20-row fits), minus its 61-row running mean; a facet corner is a spike in that excess.
+
+| probe | slope-jump excess max | p95 | std | render s (full frame) |
+|---|---|---|---|---|
+| `--subdiv 1` region | 0.137 | 0.090 | 0.043 | |
+| `--subdiv 2` region | 0.065 | 0.053 | 0.032 | |
+| `--subdiv 1` full | 0.135 | 0.093 | 0.043 | 16.2 |
+| `--subdiv 2` full | 0.071 | 0.053 | 0.031 | 16.8 |
+
+Full-frame difference subdiv 1 vs 2: mean 0.41/255, p99 5.0; changed pixels lie on the scalp/ear silhouettes and the scalp highlight band, face interior unchanged. MY GRADE (`p16o/cmp-s1-s2.png` 2x, `p16o/cmp-scalp-ear.png` 1:1): subdiv 1 shows three straight segments with corners along the temple, subdiv 2 a continuous curve with a faint corner left near y 420; the helix top loses its notch. Robert fur front (`robert_reference/run1/renders/p16o-fur-s{1,2}`, `--fur auto`): strands attach the same, mean diff 0.22, render 24.7 vs 25.3 s. `render_skin.py --subdiv` default 1 -> 2.
+
+## Mouth-corner ripple fan: vermilion-only lip exclusion (item 16s)
+
+Survey of final-t22j-s2 at 1:1 (`redit/p16r/`) found a crumpled ripple fan below and lateral to both mouth corners. 64 spp `--region` probes on closeup_face 1440..1860 x 1840..2210 (`redit/p16s/probe.sh`, `measure.py`: DoG 1.5..6 px L std; LOW box 1565..1650 x 2020..2140 excludes the commissure, CTL box is cheek):
+
+| render | LOW | CTL |
+|---|---|---|
+| lit, pores 0 (t22j) | 1.58 | 0.44 |
+| lit, pores 0, normal map 0 | 0.82 | 0.44 |
+| lit, pores 0, lip-detail 0 | 1.58 (fan 2.14) | 0.44 |
+| t22j + perioral pass, lip margin 1 texel | 1.36 | 0.44 |
+| normal flattened inside the perioral field | 1.31 | 0.44 |
+| t22j + perioral pass, `--vermilion` (t22k) | 0.82 | 0.44 |
+
+Cause: normal_lowband `--zone perioral` excluded `regions/lips.png` dilated 21 texels, and lips.png is 87% perioral skin (vermilion = lip-fields.png R > 0.5 holds 11,272 of its 86,024 texels). The commissure-adjacent skin texels (UV ~3780..3890 x 1860..2000) carry lips = 255, R = 0, so the H3 normal ripple there was never low-banded. Raising s_hi to 32 or 64 changed nothing (1.95, 1.96). New flag `normal_lowband --vermilion` excludes only R > 0.5; lip margin stays 21.
+
+With pores, lit: LOW 1.84 -> 1.34. Mouth window 900..2200 x 1500..2400 mean |diff| 0.233/255, lip centre 0.165. MY GRADE (`p16s/mouth-ab.png` 1:1): fan gone at both corners, vermilion wrinkles and the commissure crease unchanged, upper-lip skin crumple above the subject-left upper lip also smoother. Chain `redit/chain-t22k.json` -> `skins/t22k` (map-identical to the probe skin), replay ok; recipe.py appends the step.
+
+## Inner canthus: detached caruncle blob on the upper fold (item 16t)
+
+Survey of final-t22k: forehead pits are 2.6 chroma above their ring at 3.4 L darker (`redit/p16t/pits.py`, 1599 pits in 1000..1400 x 650..1000), the same with `--pore-cavity 0` (+2.9), so no change there. The open canthus hypothesis "upper-rim pink line at the subject-right tip" was measured with `--region` probes on closeup_face 960..1240 x 1200..1410 (`p16t/probe_canthus.sh`, `cstat.py`: streak box vs skin box, Lab):
+
+| skin | light | streak a* minus skin a* |
+|---|---|---|
+| t15c (before canthus.py) | white | +1.7 |
+| t16a (first canthus) | white | +4.3 |
+| t22k | white | +4.2 |
+| t22k | lit | +3.7 |
+| t22l (`caruncle_smax` 3.6) | white | +2.7 |
+| t22l | lit | +2.4 |
+
+`canthus.py --debug` shows the streak is the caruncle zone: per eye the zone splits into components, and one of them (25 and 29 texels) lies at hull distance s 3.95..5.30 mm, u -13.3 mm, about 3 mm medial of the aperture end on the upper-fold skin. The kept components reach s 3.38 at most. The zone allowed s < 6.0. New gene `caruncle_smax` (default 6.0, unchanged for old chains); recipe CANTHUS sets 3.6. MY GRADE (`p16t/canthus-strip.png`, 3x): the pink arc medial of the subject-right canthus is gone; the caruncle itself is unchanged. The subject-left blob existed too but sat in shadow. Chain `redit/chain-t22l.json` -> `skins/t22l`.
+
+Replays after the canthus.py change: 15/15 ok (462 s, `--jobs 6`). final-t22l (128 spp, 97.5 s) differs from final-t22k by 0.001..0.002/255 mean on face, 34L, 34R.
+
+The lower-rim pale sliver under the subject-right caruncle is specular only (`p16t/sliver.py`, peak-row L excess: lit +4.6, white +0.4, normal map 0 +5.1): wet margin / tear-meniscus highlight, left as anatomy.
+
+## Lateral canthal painted shadow (item 16w)
+
+closeup_face34L showed a dark red diagonal lateral to the subject-left lateral canthus. `--region` probes 740..960 x 1220..1390 (`redit/p16w/probe.sh`, `line.py`: line box 845..890 x 1300..1322 vs skin box 1262..1282, Lab):
+
+| skin | light | dL | da |
+|---|---|---|---|
+| t10 (before eyelid_clean) | white | -12.6 | +5.9 |
+| t11e / t15c / t22l | white | -7.6 | +4.9 |
+| t22l | lit | -6.2 | +1.1 |
+| t22l, normal map 0 / pores 0 | lit | -5.8 / -6.3 | +1.1 |
+| second eyelid_clean pass, crease 1.0, band 6 mm, chroma 0.4 | white | -7.7 | +3.7 |
+| crease 0.6, band 6 mm, chroma 0.4 | white | -5.0 | +2.9 |
+| crease 0.5, band 6 mm, chroma 0.3 (t22m) | white | -4.5 | +2.5 |
+| t22m | lit | -3.7 | +0.3 |
+
+The mark is painted albedo; eyelid_clean's first pass only scaled the 0.6..3 mm L* band, leaving the chroma and the wider part. New eyelid_clean flags: `--band-hi` (mm, default 3), `--crease-chroma` (a*/b* band scale, default 1 = off), `--albedo-only` (keep src normal/roughness for a late pass); with `--reach 0` the lid-margin inpaint is skipped so canthus paint is kept. Frontal eye window 750..1800 x 1100..1430: mean |diff| 1.0/255, 5 px over 10/255, caruncle a* 17.8 -> 17.4 (R), 16.2 -> 16.0 (L). MY GRADE (`p16w/strip-c.png` 2x, `p16w/eyes-ab.png` 1:1): the lateral line is lighter and less red, the supratarsal crease and caruncle unchanged. Chain `redit/chain-t22m.json` -> `skins/t22m` (map-identical to the probe skin); recipe appends the step.
+
+## Subject-right cheek line, third crease_clean pass (item 16y)
+
+final-t22m closeup_neck at 0.3x still showed a short diagonal line above-lateral of the subject-right mouth corner. `--region` probes 620..1060 x 1820..2280 (`redit/p16y/probe.sh`, `lines.py`: DoG 1.5..8 px L, 2nd percentile in a line box vs a cheek control box):
+
+| skin | light | upper line | lower line | control | control std |
+|---|---|---|---|---|---|
+| t22m | white | -5.61 | -2.94 | -2.74 | 1.13 |
+| t22m, pores 0 | white | -4.22 | -1.99 | -2.25 | 0.89 |
+| + crease_clean dmin 0.75 lmin 12 dlo 0.5 (t22n) | white | -3.06 | -2.92 | -2.67 | 1.09 |
+| + crease_clean dmin 0.6 lmin 12 dlo 0.45 | white | -3.09 | -2.91 | -2.64 | 1.08 |
+| t22m | lit | -5.87 | -3.33 | -3.03 | 1.28 |
+| t22n | lit | -3.54 | -3.33 | -2.92 | 1.23 |
+
+The line is albedo, shorter than the 25-texel lmin of the two earlier passes. The lower (marionette) box is already at control level. Window mean |diff| lit 0.045/255. MY GRADE (`p16y/ab.png` 1:1): the upper line is gone lit and white; pores unchanged. Chain `redit/chain-t22n.json` -> `skins/t22n` (map-identical), replay ok; recipe appends the pass.
+
+## Body microrelief from a CC-BY tile (item 16z)
+
+Source: "Human Materials 1 (CC0)" by britdawgmasterfunk, Sketchfab (downloaded 2026-11-22 on operator approval). The Sketchfab licence field and the archive's license.txt say CC-BY-4.0, while the title and description say CC0; CC-BY is recorded, with credit in `.openclinxr-local/provider-cache/skin-micro/sketchfab-human-materials-1/PROVENANCE.json`. The glTF export holds 4 materials (2k colour, roughness, normal; no displacement). The plain-skin "Material" normal is used.
+
+`micro_height.py` integrates the normal tile to a seamless height (Frankot-Chellappa FFT; seam row difference 0.039 vs 0.046 typical), std 0.125 about 0.5, `--lowcut` removing broad swell. `render_skin --micro <png> --micro-mm <tile mm> --micro-amp <std, pit units>` box-projects it in object space and adds it to the bump height only, masked to the body by pore-body.png (closeup_face mean |diff| 0.008/255).
+
+Upper-arm window (closeup_uarmL 1100..1400, 64 spp, lit; hp = DoG 1..6 px L std):
+
+| probe | hp | mean L |
+|---|---|---|
+| base (t22n) | 0.99 | 135.5 |
+| lc0.08, 40 mm, amp 0.3 (also driving cavity/roughness/spec) | 3.01 | 115.5* |
+| lc0.08, 40 mm, amp 0.3, bump only | 2.03 | 129.2 |
+| lc0.20, 25 mm, amp 0.5, bump only | 3.36 | 115.5 |
+| lc0.08, 100 mm, amp 0.08 | 1.03 | 135.4 |
+| lc0.08, 100 mm, amp 0.15 | 1.14 | 135.0 |
+
+*different window (1050..1500). At 25..40 mm per tile the relief wavelengths fall under a render pixel and read as dark camouflage blotches (mean L -6 to -20). At 100 mm, amp 0.15 adds fine crinkled grain with no mean shift; amp 0.25 adds specks along the rim highlight. Full views at amp 0.15: mean |diff| uarmL 0.228, closeup_L 0.250, neck 0.729, face 0.008 /255; no tile repeat visible at 0.35x on the arm. The neck rim highlight (staging) turns crusty at 0.15; 0.10 keeps the grain in shaded skin with less crust. MY GRADE (`p16z/hand-ab.png`, `p16z/neck-amp.png` 1:1): forearm and neck skin read as skin with microrelief instead of smooth plastic with sparse pits. Default chosen: lc0.08, 100 mm, amp 0.10 (evolve.py MICRO_FLAGS; used when the tile exists).
+
+## Body fur standing off the skin (item 17b)
+
+Robert `--fur auto` closeup_uarmL showed a tuft of arcing strands ~14 mm above the upper-arm silhouette. Region isolation (`p17a/t-arms=0.2`, `t-forearms=0.3`): all from `fur_arms`. The fur.blend template guides stand off its own Human surface: root gap p50 6.3 mm, max point height p50 12.1 / p95 25.4 / max 43 mm (`p17a/furlift.py`, 856 curves). MPFB's apply_fur sets the surface and parents only, so the lift reaches the render.
+
+`render_skin.fur_flatten` (GN, after the template stack): per point, height h above the nearest posed face along its normal becomes floor + (1 - k)(h - floor), floor 0.3 mm. `--fur-flatten k`; `recipe.FUR_FLATTEN` 0.75 via `fur_style` for `--fur auto`.
+
+Silhouette halo above the arm (`p17a/halo.py`, uarmL x 700..1900 y 600..1300, 32 spp, ~6 px/mm):
+
+| k | halo px | standoff p95 px | max px |
+|---|---|---|---|
+| 0 | 3394 | 82 | 154 |
+| 0.6 | 2178 | 33 | 63 |
+| 0.75 | 1615 | 23 | 40 |
+| 0.85 | 1379 | 15 | 24 |
+
+0.75 gives ~4 mm, the standoff of 10-15 mm hairs at 15-20 deg to the skin. MY GRADE `p17a/front-v4-v17b.png` (fur-v4 lit vs v17b white, 0.27x): arm, shoulder and outer-leg fuzz gone; chest and belly hair pattern kept. The tuft keeps its density (template guide clustering) but lies on the skin. Body microrelief under fur: micro vs no micro mean |diff| closeup_L 0.107, uarmL 0.100 /255 (`p17a/{micro,ctl}`).
+
+## Fur guide hot spots (item 17c)
+
+After flattening, the upper-arm tuft stayed dark: `fur_arms` guide roots have p50 3 / p95 11 / max 19 neighbours within 10 mm (`p17a/furclust.py`), the max at template (0.288, -0.022, 1.247), and Duplicate Hair Curves adds 5 children within 10 mm of each. `render_skin.thin_guides` (Python, before the template modifiers): a guide with n neighbours is kept with probability min(1, n_q / n), seeded per region; `--fur-thin-q` (default 75, 100 = off).
+
+Dark-pixel fraction (L < 110), uarmL 64 spp, tuft window x 1220..1420 y 960..1060 vs silhouette control x 1620..1820:
+
+| q | tuft | control | arm guides removed |
+|---|---|---|---|
+| 100 (off) | 0.1373 | 0.0118 | 0 / 856 |
+| 90 | 0.1090 | 0.0120 | 14 |
+| 75 | 0.0595 | 0.0112 | 71 |
+
+MY GRADE `p17a/chest-v17b-v17c2.png` (front, 0.5x): chest sternal band and belly line unchanged in pattern; chest lost 39 guides.
+
+## crease_clean as a scored loop (item 17e, not adopted)
+
+Render-free score in the crease_clean zone (`redit/p17e/crease_score.py`): E = summed closing depth over texels a fixed reference detector keeps (k 9, dmin 0.5, amin 0.5, lmin 12, dlo 0.4); pore = std of DoG(1, 3) L* outside the reference mask; fitness = E/E_src + 10 max(0, 0.98 - pore/pore_src). `p17e/crease_loop.py`: (mu+lambda) over k, dmin, amin, lmin, dlo of one albedo-only pass on t22m.
+
+| pass on t22m | e_ratio | pore_ratio | fitness |
+|---|---|---|---|
+| crease_clean.GENES | 1.000 | 1.000 | 1.000 |
+| hand pass 16y (= t22n) | 0.375 | 0.988 | 0.375 |
+| loop best, 25 gens x 8, seeded with 16y | 0.039 | 0.982 | 0.039 |
+
+The best candidate sets dmin = dlo = 0.506, just above the scorer's own 0.5: candidate and scorer are one detector, so the score rewards erasing whatever that detector sees. White-light render, closeup_face region 620..1060 x 1820..2280, 64 spp: t22n vs loop skin mean |diff| 0.018 /255, p99 0.67; p16y line windows upper p2 -3.06 / -3.07, lower -2.91 / -2.91, control std 1.09 / 1.08 (`p17e/ab-t22n-loopb.png`). The residual E below the 16y pass does not render. A loop needs a render-coupled fitness (the white-probe DoG windows) to select anything visible.
+
+crease_clean.line_mask now restricts each component's `np.where` to its stats bounding box: one zone pass 141 s -> 2.2 s, same output (scores bit-identical).
+
+## Vitruvian Project skins on the hm08 UV (item 17g)
+
+Sources (operator approved both downloads 2026-11-22): WithinAmnesia/Vitruvian-Project c036e537 4K BaseColor EXRs (light Face/Mouth/Arms/Torso/Legs, African Face/Arms/Torso) and the author's Drive mirror zip, from which `VitruvianProject142.blend` gives object `Vitruvian` (37436 verts, UV `VitruvianUV`). CC0 throughout; sha256 in `.openclinxr-local/provider-cache/skin-base/vitruvian/PROVENANCE.json`. The CC0 Antonia 1.2 OBJ's UV mapping A does not match the maps (`probe/face-uv.png`); `VitruvianUV` does (`probe/face-uv-vit.png`).
+
+`vitruvian_xfer.py` (Blender-side, A2 allowlist): 186 landmarks = heads/tails of the Rigify metarig bones both rigs share (Vitruvian `metarig`, MPFB `rigify.human` on the default human); 3D thin-plate spline (phi = r, residual 0.004 mm max); 4 rounds of nearest-surface snapping with a Laplacian-smoothed offset field; each hm08 texel ray-casts ±30 mm along its normal into the warped Vitruvian skin (eye materials excluded), nearest point on a miss, samples the hit triangle's map at its barycentric VitruvianUV. African legs = light legs x African/light torso mean RGB (no African legs map upstream).
+
+| run | texels | ray hits | texel->hit mm p50 / p95 / p99 |
+|---|---|---|---|
+| TPS only, 1024 | 668976 | 598120 | 5.51 / 33.77 / 49.92 |
+| TPS + snap, eyes excluded, 1024 | 668976 | 639413 | 2.53 / 15.00 / 29.93 |
+| TPS + snap, 4096 | 10703232 | 10230846 | 2.53 / 14.99 / 29.92 |
+
+The p95 tail sits on the flanks (`xfer/s1024b/abc.png`), where the albedo is near uniform. MY GRADE Robert renders (`robert_reference/run1/renders/p17g/cmp-closeup_face.png`, 64 spp): eyes, brows, nose, lips and ears of both maps land on the hm08 features; no seam visible at 0.3x. The dark speckle on the African face is the pore shader: `--pores 0` renders the same map smooth (`p17g/nose-pores.png`).
+
+Staged as `vitruvian_light` / `vitruvian_african` (4096 PNG, `packs/vitruvian.json`, sex unknown); `regions.py --measure-skins` adds two rows, the other 58 unchanged. faceLab light (63.69, 16.44, 18.16), faceAsym 5.02; African (22.63, 12.82, 12.91), faceAsym 2.97. Picks unchanged: `rank_bases` keeps a sex-matched pool, so unknown-sex skins do not enter Robert's or Tara's. Unfiltered dE to Robert's tone 8.33 (light) vs 11.63 for the nearest male skin; to Tara's 6.77 vs 4.87 for her pick.
+
+## Vitruvian normal and roughness on the hm08 UV (item 17i)
+
+Source: Vitruvian Project 4K Normal/Roughness (CC0, Drive zip already on disk), Torso Roughness from the 8K set (no 4K file).
+`vitruvian_xfer.py --pbr` reuses the 17g hit table (`hits.npz`, cached on first cast) and writes `normal.png` and
+`roughness.png` to `xfer/s4096p`. The source tangent frame is projected onto the hm08 tangent plane, so only surface
+detail carries over; body-shape differences between the two meshes would otherwise tilt the normal (first version:
+encoded z p1 -0.59; projected: 0.90). 3213 texels with a degenerate projected tangent fall back to the hm08 tangent.
+
+| map | p5 | p50 | p95 |
+|---|---|---|---|
+| roughness, transferred | 0.244 | 0.343 | 0.467 |
+| roughness on lip texels, transferred / control | 0.176 / 0.341 | 0.333 / 0.388 | 0.424 / 0.471 |
+
+The control skin (`render-light`) has a flat `normal.png`. Robert, 64 spp, `p17g/{light-ctl,light-pbr,african-pbr}`,
+crops `p17g/p17i/*.png` (`ab.py`). Mean |diff| /255: closeup_face34R 0.735, nose window 1.105, mouth window 1.372,
+closeup_L 0.209.
+
+MY GRADE at 1:1: lower-eyelid and infraorbital fine lines and nasal-sidewall lines appear; vertical vermilion grooves
+appear on both lips, no glassy lips; hand dorsum gains slightly finer texture, nothing visible at 0.25x. Pores are
+unchanged (procedural pore shader).
+
+## Vitruvian detail normal under Tara (item 17j)
+
+Tara t22n `normal.png` is near flat after the lowband edits (channel std 0.26/1.2/1.39 per 255; Vitruvian transfer
+2.3/11.7/10.3). `normal_base.py` layers the 17i Vitruvian normal under the skin's normal by reoriented normal mapping
+(16-bit, `--mix` scales the base). Chain `redit/chain-t22o.json` (from skins/t22n), skin `redit/skins/t22o`, replay
+entry added.
+
+Probes `redit/p17j/{ctl,vn}` (64 spp; vn = t22n with the Vitruvian normal replacing its own), crops `p17j/*-1x.png`.
+Mean |diff| /255: closeup_face34R 0.326, eye window 0.741, mouth window 0.612. 16s corner-fan DoG std (p16s/measure.py)
+ctl fan 1.03 / low 1.01 / control 0.71, vn 1.04 / 1.02 / 0.70.
+
+MY GRADE at 1:1: fine infraorbital lines below the lower lid and fine creases along the upper vermilion border appear;
+cheek and mouth corner unchanged; no fan.
+
+## Vitruvian roughness high-pass under Tara (item 17k, not adopted)
+
+Probe op `redit/p17k/roughness_base.py`: skin roughness + (base - coverage-weighted gauss(base, 24 texels)). A plain
+blur raised the high-pass at UV island edges (std 0.078 vs interior 0.051; weighted 0.0525, `p17k/edge.py`).
+Tara t22o vs t22o + high-pass (std 0.0415), 64 spp `redit/p17j/{t22o,r}`: closeup_face nose window
+(1030..1530 x 1000..1700) mean L 144.68 / 144.68, p99 163 / 163, DoG 1.5-8 px std 2.277 / 2.267; closeup_face34R
+mean |diff| 0.165 /255. No visible change at 1:1 under the studio rig, so the op was removed from the package.
+
+## normal_base in the recipe; Robert (item 17l)
+
+`recipe.py` now ends every chain (h3 and cc0) with `{"op": "normal_base"}`. Robert's recipe skin normal was also near flat
+(channel std 0.26/1.49/1.64 per 255). `reference_cast/robert_reference/run1/chain-vn.json` (current recipe; differs from the
+stored chain-phenotype.json by the later temple pores and caruncle_smax steps) builds `skins/recipe-vn`; replay entry
+added (19 entries; this chain ok, 54 s). Probe `renders/p17g/{rvn-ctl,rvn}` (64 spp; ctl = the step before normal_base):
+closeup_face34R mean |diff| 0.745 /255. MY GRADE at 1:1 (`p17g/p17i/rvn-eye.png`): infraorbital fine lines appear, as on Tara.
+
+final-t22o (Tara, 128 spp, face/34L/34R/neck + micro, 90.5 s, 0 Tracebacks): vs final-t22n-micro mean |diff| face 0.371,
+neck 0.540. The coarse scalp texture in 34L is the same in t22n (`redit/p17k/scalp-ab.png`, stubble albedo), not the normal.
+
+## Inner canthus under white-light scoring (item 17n)
+
+The lit rig is L/R asymmetric at the canthi: unpainted caruncle L* 33.1 (L) / 48.2 (R), shading-only caruncle-skin a*
+1.8 / 3.11. Under the white rig it is 50.3 / 50.4 and -0.02 / -0.33 (`redit/p17n/lr.py`). `evolve.py --score-light white`
+(default) scores colour hypotheses on a white render and H2 clipping and H3 streak on the lit render. Base for the runs:
+chain-t22n without canthus plus normal_base (`redit/p17n/chain-nocan.json`).
+
+| run | gens x lam | best | fitness | failing |
+|---|---|---|---|---|
+| unpainted base (destructive) | - | - | 5.12 | H2, H7 1.0 / 1.0 |
+| evolve-canthus-5w | 6 x 6 | gen03/c0 | 0.821 | H1 chroma 0.44 / 0.30, H7L 0.08 |
+| evolve-canthus-6w (H1 ceiling = lips p90) | 6 x 6 | gen03/c3 | 0.0 | none |
+
+5w stalled because H1's chroma ceiling was the lips' median chroma (26.2, white), below the unpainted base caruncle
+(29.9 L / 28.2 R; lips p10..p90 22.5..39.4, `redit/p17n/chroma.py`), so H1 and H7 (+3 a* over the base) had no joint
+solution. The ceiling is now the lips' p90 chroma. Rescored under it, the base is 4.04 (H7 1.0 / 1.0) and 5w gen03/c0 0.077.
+
+Chain position: with canthus at its recipe slot (step 3), the later albedo cleaners cut caruncle-skin a* from 6.04 / 6.38
+to 4.22 / 4.67 (H7 fails; t22o measures 4.42 / 4.48). chain-t22p puts canthus last; its build is byte-identical to the
+evolved child. 128 spp score 0.011 (H7L 5.81 vs floor 5.84). recipe.py now uses the evolved CANTHUS/SCLERA and places
+canthus after normal_base.
+
+MY GRADE, 3x crops of 128 spp lit renders (`redit/p17n/ab-{R,L}-lit-3x.png`, t22o | t22p): subject-right caruncle reads
+as a distinct pink patch at the medial corner (t22o: faint smear); subject-left slightly redder and fuller. No magenta,
+rim streak or double line. Mean |diff| 0.356 (R) / 0.304 (L) /255.
+
+## Age lines for older phenotypes (item 17p, not adopted)
+
+Source search (D5): no numeric wrinkle depth-by-decade table. Direction only: severity rises with age at all facial
+sites, men earlier and more severe, women periorbital first, glabellar not before ~40 (PubMed 24267416); coarse
+parameters rise with age, fine ones peak in middle age (J Soc Cosmet Chem Japan 29(4):394). Target: Robert (male, 52),
+the only older phenotype in the cast. Probes in `reference_cast/robert_reference/run1/renders/p17p` and `p17g/p17p-*`
+(64 spp, closeup_face + closeup_face34R).
+
+| attempt | result (MY GRADE 1:1) |
+|---|---|
+| normal_base Vitruvian mix 1.5 / 2.0 | infraorbital fine lines stronger; no crow's feet or forehead lines (none in the scan) |
+| MakeHuman CC0 aged-minus-young albedo -> groove normal, ridges 1-3 px, gain 0.5 (old) | thin dark cracks along glabella, brows, lower lids |
+| same, ridges 3-8 px, height blur 3 px, gain 0.25 | no visible change (tilt p99 0.107) |
+| same, gain 0.75 | soft smudges at medial brow, nasal sidewall, tear trough; still no crow's feet or forehead lines |
+
+The MakeHuman skins paint age lines as shading for their own face shape; high-passed and differenced they carry
+blotch and pore differences plus brow strokes (masked via the young skin's p1 high-pass), and the remaining lines do
+not land as folds on Robert. Op moved to `renders/p17p/age_lines.py`. Open: an age-line source with geometry (a scan
+of an older subject with a normal map, CC0/CC-BY) would be needed.
+
+## Baked nose highlight in CC0 albedo (item 17r)
+
+Robert (recipe-vp, 128 spp front, 0.5x) shows a pale square on the nose tip. Albedo crop (`robert run1/renders/p17p/nose-albedo.png`)
+holds a painted white bar between and above the nostrils: the MakeHuman CC0 skin bakes specular into the albedo.
+New op `highlight_clean.py` (cc0 recipe, after lip_detail): inside the face mask, L* high-pass above its face p99.5 and
+chroma high-pass < 0, components >= 100 texels, replaced by the masked low-pass (sigma 12 px), feathered. Robert: 2645
+texels in 9 components (nose tip, tragus/canal). White-rig region probe (`p17g/p17r-{white,hc}`, 64 spp, 0 Tracebacks):
+
+| | tip L* | tip C | side L* | side C |
+|---|---|---|---|---|
+| recipe-vp | 62.4 | 11.2 | 55.3 | 17.2 |
+| highlight_clean | 56.1 | 16.6 | 55.3 | 17.2 |
+
+MY GRADE 1.5x (`p17p/hc-nose.png`): pale square gone, pores and freckles continuous, no seam. chain-vh.json -> skins/recipe-vh,
+replay entry 22. Robert's earlier chain-vp (canthus last, evolved canthus) graded at 2x: slightly pinker caruncle, no magenta.
+
+## Age lines for Robert from Grok Imagine render-space edits (item 17s, 2026-11-22)
+
+H3 was approved for this item but OpenRouter returned 404: "the Minimax endpoint is BYOK-only" (call `RE-face`, $0). Fallback: Grok Imagine `image_edit` (grok CLI, driver `grok-4.5`; Imagine cost not reported) on flat white-world renders of Robert (`run2/redit/src`, recipe-vh), prompt `prompts.render_edit_prompt` with `age_wrinkle` 0.5 ("visible age-appropriate wrinkles").
+
+| view | edits | pick | ECC | rejected |
+|---|---|---|---|---|
+| face | 4 | `c19553e4` | 0.966 | none; all 4 drew brows |
+| face34L | 2 | `8861ed49` | 0.991 | `ecfd52ee` changed the head shape |
+| face34R | 2 | `027cb712` | 0.963 | none |
+
+The run6 face masks removed the lines: the brow box covered the lower forehead and upper lids, the scalp ramp cut above browCutZ + 30 mm. New `render_edit.py` options (defaults unchanged): `--brow-dark T` masks only brow-box pixels the edit darkened by more than T (6 px blur, `--brow-dilate` px), `--scalp-mm`, `--facing lo hi`. Normal: recipe normal plus the derived-normal delta of the new albedo (`run2/redit/p17s/compose.py`), so normal_base relief is kept.
+
+| build | gains (face / 34) | 1:1 grade (lit, 64 spp) |
+|---|---|---|
+| default masks | 1.0 / - | no lines visible |
+| a3 | 2.5 / 2.5 | lines visible; scratch crow's feet, temple streaks (34L), brow-shaped patch |
+| a4 | 1.5 / 1.5, brow-dark 4 dilate 31, 34 facing 0.5-0.8 | patch and streaks gone; forehead lines faint |
+| a5 | 2.0 / 1.5 | forehead lines, crow's feet, nasolabial visible at 1:1 and 0.3x |
+
+Adopted a5, then a6. a5 at 128 spp showed lumpy relief at the temple and sideburn in the 34L view (Imagine stubble at full normal gain). a6 = a5 with `normal_delta --scalp-gain 0.25 --scalp-blur 3.5` on `tzone.scalp_field`, the recipe's own stubble softening; lumps gone, crow's feet kept. Chains `run2/redit/chain-a5.json`, `chain-a6.json` (replays.json). Cheek render mean Lab moved <= 0.26.
+
+Neck (not adopted): one flat neck render, 2 Imagine edits; `08019a4f` added white specks on the chest, `5581383f` baked (ECC 0.987, gain 1.5, chain-a7). At 128/64 spp no neck lines read and neck pores were slightly smoothed. a6 stays.
+
+## Third actor: ED chest-pain spouse, deep skin (item 17v, 2026-11-22, $0)
+
+`ed_chest_pain/ed_chest_pain_spouse_adult/run1`: female, 48, `deep_warm`, age_wrinkle 0.2 (manifest input_params). toneLab 20.22 / 12.01 / 12.66 = Vitruvian African forehead Lab, the deep_warm anchor in `skin/families/tone-report.json` (the reference set has no deep_warm token). Base pick `middleage_african_female` (dE 11.0). Recipe from `recipe.py --source cc0`, replays.json entry 25.
+
+`lip_detail` blacked the lip bounding box in albedo and normal (`renders/r1/ov.jpg`): no texel reached the vermilion a* ramp 22..28 (lip zone a* p90 14.7, ring skin 12.0; Tara 30.9 / 19.6, Robert 22.6 / 9.3), so the line normalisation divided by the std of an empty set (NaN). Guard: empty vermilion means no lines; Tara and Robert replay unchanged. MY GRADE `renders/r2/mouth-1x.png`: mouth clean; pores read as relief where the control shows dark speckle; the upper-lip border is weaker than control because the zone roughness falls back to the skin value. Open: vermilion detection on deep skin.
+
+Pore contrast on deep skin (item 17h closed, no shader change): two Grok Imagine macro references (`spouse run1/reference/`, AI-generated), halved to the close-up scale (~0.094 mm/px). `pitc.py` cheek crops: reference Weber p5 -0.501 / -0.502 with 432 / 591 pit components; spouse render control -0.207 (1,847), recipe -0.259 (1,197). The reference pits are stronger and fewer/larger, so the pit specular occlusion stays.
+
+## Vitruvian base for the spouse (items 18b-18e, 2026-11-22, $0)
+
+Base pick rule (`regions.rank_bases`): the Vitruvian skins carry `tag female` (Vitruvian is built on the Antonia Polygon 1.2 female base mesh; inferred from the mesh name, not stated upstream), and a skin with no age word stays in the age-band pool. Picks: Tara `middleage_caucasian_female` dE 6.566 and Robert `middleage_caucasian_male` 13.334, both unchanged; spouse `vitruvian_african_mc` 2.597, previously `middleage_african_female` 11.01. The spouse toneLab is itself the Vitruvian African forehead Lab, so part of that dE gain is circular.
+
+Lip-corner patches: hm08 texels at the commissures ray-hit the Vitruvian Mouth material, which samples the light mouth map. `vitruvian_xfer.py` labels hm08 UV islands (389). A Mouth hit in an island that is under 50% Mouth is refilled from its skin neighbours: 10827 texels refilled, 224212 kept (the hm08 mouth interior). Out `xfer/s4096m`, staged as `vitruvian_african_mc` / `vitruvian_light_mc`. The old ids carry `tag superseded` (EXCLUDE_RE). The hidden X-shaped inner-lip islands lose painted gums and teeth, matching the flat fill the MakeHuman skins use there. `--pbr` gets the same refill (`xfer/s4096mp`), which changes 449 normal texels in the lip box. It is not adopted: `normal_base` keeps `s4096p`.
+
+Vermilion on a lip with no colour contrast: Vitruvian African lip a* is 8.7 against a ring of 8.8. `relative_vermilion` then keys on darkness and covers 13418 texels, about 60 texels toward the nose, and gives perioral skin lip roughness: perioral L p99 55.3 against run1's 37.1. `vermilion_prior.py` takes 40 CC0 MakeHuman skins, splits each one's a* in the face-island lip zone with Otsu, and records the fraction of skins covering each texel (`vermilion-prior.png/.json`, 12218 texels >= 0.5). `lip_detail --vermilion prior` (chain key `vermilion`, default `auto`) gives perioral L p99 32.3 on run2. Inside the prior, Vitruvian lips sit at Δa* +1.19 over the ring (African-tagged MakeHuman skins: -2.5..+2.3), so they are redder than perioral skin as the L'Oreal survey has it; no a* lift was added. Spouse run2 (`run2/skins/recipe-vp`, replays 26-27) is a candidate; `run1/skins/recipe` stays pinned until a deep-skin lip reference grades them. Full replay 27/27 ok.
+
+Pores on the Vitruvian base (pitc.py cheek window, reference 432-591 pits, p5 -0.50):
+
+| variant | pits | p5 |
+|---|---|---|
+| run1 recipe | 1197 | -0.259 |
+| run2 recipe-vp | 1246 | -0.290 |
+| normal_base mix 0.5 | 1158 | -0.237 |
+| normal_base mix 0.0 | 1042 | -0.217 |
+| mix 0 + spacing 1.0 depth 1 | 265 | -0.134 |
+| mix 0 + spacing 1.0 depth 2 | 426 | -0.210 |
+
+At 1:1 the count-matched variant reads as round, uniform craters. Not adopted.
+
+Ears (Robert 128 spp survey): ear chroma 38.8 against cheek 15.3. `--ear-sss 0.5` uses Blender's default 0.05 m subsurface scale. `--ear-sss-mfp 3.67 1.37 0.68` (Jensen 2001 skin1 mean free path, mm) gives 33.9; no ear SSS gives 17.2. The remaining orange is the rim sun (az 160, strength 4) transmitted through the ear, and the 3/4 view reads pink. Not adopted as the default.
+
+## Pale side-of-head strip (item 17u, 2026-11-22, $0)
+
+A pale vertical line ran from the brow to the cheek just inside the silhouette in every front closeup, on Robert and Tara, from the control skin on. It is the MakeHuman CC0 albedo. By surface normal azimuth (0 front, 90 side), 60 to 100 mm below browCutZ:
+
+| skin | front az 30-54 | side az 60-78 | stubble az 84+ |
+|---|---|---|---|
+| Robert vh-a6 | 55-58 | 58-62 | 45-50 |
+| Tara t22p | 58-62 | 62-66 | 44-53 |
+
+The head side has no UV seam there. The front camera sees the side band foreshortened into a few millimetres.
+
+`side_lowband.py` lowers lowband L* (Gaussian 12 texels) on head skin at azimuth 56-84 and 0-110 mm below browCutZ to the 30 mm-window median of front skin at the same height (eyelids and lips excluded). It only darkens. a*, b*, normal and roughness are kept. Mean change -3.1 L* on Robert (min -10.6), -1.4 on Tara (min -6.8).
+
+Robert front at 128 spp (lit L*, 150-row bands across the temple): the 53-54 plateau before the face becomes 46-48 rising monotonically into the face. 34L mean |diff| 3.0/255. Tara front at 64 spp: the strip is gone at 1:1; 34L unchanged at third scale.
+
+Adopted: Robert run2 `redit/chain-a8.json` -> `skins2/vh-a8`, Tara run6 `redit/chain-t22q.json` -> `redit/skins/t22q`; both rebuild bit-exact.

@@ -6,6 +6,9 @@ The seam vertices are those shared by faces of --unit and faces of --other (the 
 Per vertex weight = smoothstep(rest-pose distance to the seam / cm); inside the unit the albedo's
 detail band (sigma 12) becomes base + weight * (src - base). Normal and roughness are re-derived
 with composite.derive_maps.
+--other '*' fades toward every other skin face (the unit's whole border, e.g. the elbow edge of an
+H3 forearm unit), rewrites normal and roughness only where the fade acts, and keeps the source's
+other files (coverage, lip fields).
 """
 from __future__ import annotations
 
@@ -23,14 +26,18 @@ def fade_map(run: Path, unit: str, other: str, cm: float) -> tuple[np.ndarray, d
     mesh = L.load_mesh(run / "base" / "mesh.npz")
     polys = L.face_uv_polys(mesh)
     mu = L.read_gray(run / "regions" / f"{unit}-mask.png") > 0.5
-    mo = L.read_gray(run / "regions" / f"{other}-mask.png") > 0.5
     start, count, lv, v = mesh["poly_start"], mesh["poly_count"], mesh["loop_vert"], mesh["vertices"]
+    if other == "*":
+        bw = mesh["weights"][:, [str(n) for n in mesh["weight_names"]].index("body")]
+        skin = [(bw[lv[s:s + c]] > 0.5).all() for s, c in zip(start.tolist(), count.tolist())]
+    else:
+        mo = L.read_gray(run / "regions" / f"{other}-mask.png") > 0.5
     fu, fo = [], []
     for f, p in enumerate(polys):
         cx, cy = np.clip(p.mean(0).astype(int), 0, L.ATLAS - 1)
         if mu[cy, cx]:
             fu.append(f)
-        elif mo[cy, cx]:
+        elif skin[f] if other == "*" else mo[cy, cx]:
             fo.append(f)
     vu = {int(i) for f in fu for i in lv[start[f]:start[f] + count[f]]}
     vo = {int(i) for f in fo for i in lv[start[f]:start[f] + count[f]]}
@@ -55,7 +62,9 @@ def main() -> None:
     ap.add_argument("--unit", default="forearm_hand_L-1")
     ap.add_argument("--other", default="forearm_hand_L-0")
     ap.add_argument("--cm", type=float, default=4.0)
+    ap.add_argument("--local", action="store_true", help="as with --other '*': rewrite maps only where the fade acts, keep other files")
     a = ap.parse_args()
+    local = a.other == "*" or a.local
     run, src, dst = Path(a.run), Path(a.src), Path(a.dst)
     w, info = fade_map(run, a.unit, a.other, a.cm)
     base_lab = L.to_lab(L.read_rgb(run / "base" / "base-atlas.png"))
@@ -68,9 +77,14 @@ def main() -> None:
     tex = C.texel_size(L.load_mesh(run / "base" / "mesh.npz"), body.shape[0])
     s = C.normal_scale(L.read_rgb(run / "base" / "base-atlas.png"), body, tex)
     normal, rough = C.derive_maps(albedo, body, lips, s, tex)
+    if local:       # rewrite maps only where the fade acts; keep the rest of the skin as it was
+        act = (w < 0.999)
+        normal = np.where(act[..., None], normal, L.read_rgb(src / "normal.png"))
+        rough = np.where(act, rough, L.read_gray(src / "roughness.png"))
     dst.mkdir(parents=True, exist_ok=True)
-    for p in src.glob("*.mhmat"):
-        shutil.copy2(p, dst / p.name)
+    for p in (src.iterdir() if local else src.glob("*.mhmat")):
+        if p.name not in ("albedo.png", "normal.png", "roughness.png", "fade.png"):
+            shutil.copy2(p, dst / p.name)
     L.write_png(dst / "albedo.png", albedo)
     L.write_png(dst / "normal.png", normal)
     L.write_png(dst / "roughness.png", rough)

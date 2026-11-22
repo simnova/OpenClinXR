@@ -55,12 +55,7 @@ def main() -> None:
     albedo = L.read_rgb(src / "albedo.png")
     if a.scalp_gain != 1.0 or a.scalp_blur > 0 or a.scalp_albedo_fine != 1.0:
         brow = json.loads((run / "regions" / "regions.json").read_text())["browCutZ"]
-        v = mesh["vertices"]
-        head = mesh["weights"][:, [str(n) for n in mesh["weight_names"]].index("head")] > 0.5
-        behind = head & (v[:, 1] > np.median(v[head, 1]))            # hair-bearing skin behind the ear line
-        temple = head & (np.abs(v[:, 0]) > 0.055) & (v[:, 2] > brow - 0.02)
-        scalp = tzone.vertex_field(mesh, ((v[:, 2] > brow + 0.03) | behind | temple).astype(np.float64))
-        scalp = np.clip(scalp * 1.6, 0, 1)[..., None]
+        scalp = tzone.scalp_field(mesh, brow)[..., None]
         xy = (n_out * 2.0 - 1.0)[..., :2] * a.scalp_gain
         if a.scalp_blur > 0:
             xy = cv2.GaussianBlur(xy.astype(np.float32), (0, 0), a.scalp_blur)

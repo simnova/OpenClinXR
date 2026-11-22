@@ -70,3 +70,14 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+def scalp_field(mesh, brow: float):
+    """Hair-bearing head skin as a texel field in [0, 1]: above browCutZ + 30 mm, head skin behind the
+    head's median y, and the temples (|x| > 55 mm, above browCutZ - 20 mm); x1.6 then clipped."""
+    v = mesh["vertices"]
+    head = mesh["weights"][:, [str(n) for n in mesh["weight_names"]].index("head")] > 0.5
+    behind = head & (v[:, 1] > np.median(v[head, 1]))
+    temple = head & (np.abs(v[:, 0]) > 0.055) & (v[:, 2] > brow - 0.02)
+    f = vertex_field(mesh, ((v[:, 2] > brow + 0.03) | behind | temple).astype(np.float64))
+    return np.clip(f * 1.6, 0, 1)

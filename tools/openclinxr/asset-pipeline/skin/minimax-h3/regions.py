@@ -25,6 +25,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+from scipy.spatial import cKDTree
 
 import skinlib as L
 
@@ -39,7 +40,7 @@ MIN_ISLAND = 0.002 * L.ATLAS * L.ATLAS
 CROP_LONG = 2048
 PAD = 32
 FEATHER = 16
-EXCLUDE_RE = re.compile(r"makeup|genital|sexy", re.I)
+EXCLUDE_RE = re.compile(r"makeup|genital|sexy|tattoo|suit|eyeliner|emo_eyes|toon|superseded", re.I)
 BASE_SKINS = L.TOOL_DIR / "base-skins.json"
 GREY, RED, BLUE = (128, 128, 128), (255, 0, 0), (0, 0, 255)
 
@@ -159,7 +160,9 @@ def draw_guide(mask4k: np.ndarray, zone4k: np.ndarray, box, size_wh) -> np.ndarr
 # --- CC0 base skins ------------------------------------------------------------------
 
 def staged_skins(skins_dir: str) -> list[dict]:
-    pack = json.loads(Path(skins_dir, "packs", "skins01.json").read_text())
+    pack = {}
+    for f in sorted(Path(skins_dir, "packs").glob("*.json")):
+        pack.update(json.loads(f.read_text()))
     rows = []
     for mhmat in sorted(glob.glob(os.path.join(skins_dir, "skins", "*", "*.mhmat"))):
         sid = Path(mhmat).parent.name
@@ -171,8 +174,8 @@ def staged_skins(skins_dir: str) -> list[dict]:
             continue
         png = Path(mhmat).parent / Path(diff[0]).name
         meta = pack.get(sid, {})
-        sex = "male" if "male" in tags and "female" not in tags else (
-            "female" if "female" in tags or "female" in sid else "unknown")
+        words = set(tags) | set(sid.lower().split("_"))
+        sex = "female" if "female" in words else ("male" if "male" in words else "unknown")
         rows.append({"id": sid, "png": str(png.relative_to(skins_dir)), "sha256": L.sha256_file(png),
                      "tags": tags, "sex": sex, "license": meta.get("license", "UNKNOWN"),
                      "excluded": bool(EXCLUDE_RE.search(sid + " " + " ".join(tags)))})
@@ -185,12 +188,38 @@ def face_mean_lab(rgb: np.ndarray, face_mask: np.ndarray) -> list[float]:
     return [round(float(x), 3) for x in lab[small].mean(0)]
 
 
-def measure_skins(skins_dir: str, face_mask: np.ndarray) -> dict:
+def mirror_uv_pairs(mesh: dict, faces) -> tuple[np.ndarray, np.ndarray]:
+    v, lv, luv, st, ct = mesh["vertices"], mesh["loop_vert"], mesh["loop_uv"], mesh["poly_start"], mesh["poly_count"]
+    vuv = {}
+    for f in faces:
+        for k in range(st[f], st[f] + ct[f]):
+            vuv.setdefault(int(lv[k]), luv[k])
+    fv = np.array(sorted(vuv))
+    side = v[fv, 0] > 0.004
+    d, j = cKDTree(v[fv] * [-1, 1, 1]).query(v[fv[side]])
+    ok = d < 0.002
+    return np.array([vuv[i] for i in fv[side][ok]]), np.array([vuv[i] for i in fv[j[ok]]])
+
+
+def face_asym(rgb: np.ndarray, pairs) -> float:
+    # p99 dE between mirrored face vertices: painted bruises, scars and one-sided marks
+    lab = L.to_lab(np.clip(L.resize(rgb, (1024, 1024)), 0, 1)).astype(np.float32)
+    lab = cv2.GaussianBlur(lab, (0, 0), 2)
+    samp = lambda uv: cv2.remap(lab, (uv[:, 0] * 1023).astype(np.float32)[None],
+                                ((1 - uv[:, 1]) * 1023).astype(np.float32)[None], cv2.INTER_LINEAR)[0]
+    return round(float(np.percentile(np.linalg.norm(samp(pairs[0]) - samp(pairs[1]), axis=1), 99)), 2)
+
+
+def measure_skins(skins_dir: str, face_mask: np.ndarray, pairs) -> dict:
+    prior = {r["sha256"]: r for r in json.loads(BASE_SKINS.read_text())["skins"]} if BASE_SKINS.exists() else {}
     rows = staged_skins(skins_dir)
     for r in rows:
-        r["faceLab"] = face_mean_lab(L.read_rgb(Path(skins_dir, r["png"])), face_mask)
-    table = {"source": "makehuman skins01 (CC0), staged at .openclinxr-local/provider-cache/skins/sources/makehuman-skins01/extracted",
-             "measure": "face-region mean CIELAB D65 (sRGB decode) on the minimax_skin face mask",
+        rgb = L.read_rgb(Path(skins_dir, r["png"]))
+        r["faceLab"] = prior[r["sha256"]]["faceLab"] if r["sha256"] in prior else face_mean_lab(rgb, face_mask)
+        r["faceAsym"] = face_asym(rgb, pairs)
+    table = {"source": "makehuman skins01 + skins02 + system assets + Vitruvian Project light/African (CC0), staged at .openclinxr-local/provider-cache/skins/sources/makehuman-skins01/extracted",
+             "measure": "face-region mean CIELAB D65 (sRGB decode) on the minimax_skin face mask, kept from the first "
+                        "measurement per sha; faceAsym = p99 mirror-vertex dE, ranking drops > median + 6 MAD",
              "exclusion": EXCLUDE_RE.pattern, "skins": rows}
     L.write_json(BASE_SKINS, table)
     return table
@@ -200,7 +229,18 @@ def pick_base(table: dict, skins_dir: str, sex: str, tone_lab) -> dict:
     return rank_bases(table, skins_dir, sex, tone_lab)[0]
 
 
-def rank_bases(table: dict, skins_dir: str, sex: str, tone_lab) -> list[dict]:
+AGE_WORDS = {"young", "middleage", "old"}
+
+
+def age_band(age) -> str | None:
+    return None if age is None else ("young" if age < 30 else "middleage" if age < 60 else "old")
+
+
+def words(r: dict) -> set[str]:
+    return set(r["tags"]) | set(r["id"].lower().replace("middle_aged", "middleage").split("_"))
+
+
+def rank_bases(table: dict, skins_dir: str, sex: str, tone_lab, age=None) -> list[dict]:
     """Live CC0 skins nearest the tone target first; [0] is the base, [1] the gates'
     known-good alternate."""
     live = []
@@ -211,14 +251,24 @@ def rank_bases(table: dict, skins_dir: str, sex: str, tone_lab) -> list[dict]:
         if not png.exists() or L.sha256_file(png) != r["sha256"]:
             raise SystemExit(f"regions: staged skin {r['id']} missing or sha differs from base-skins.json")
         live.append(r)
-    same = [r for r in live if r["sex"] == sex]
+    asym = np.array([r["faceAsym"] for r in live if "faceAsym" in r])
+    if len(asym):
+        med = float(np.median(asym))
+        cut = med + 6 * float(np.median(np.abs(asym - med)))
+        live = [r for r in live if r.get("faceAsym", 0) <= cut]
+    same =[r for r in live if r["sex"] == sex]
     pool = same or live
+    band = age_band(age)
+    # a skin with no age word is age-unknown, not a mismatch: it stays in the band pool
+    aged = [r for r in pool if band and (band in words(r) or not words(r) & AGE_WORDS)]
+    pool = aged or pool
     t = np.asarray(tone_lab)
     pool = sorted(pool, key=lambda r: (round(float(np.linalg.norm(np.asarray(r["faceLab"]) - t)), 6), r["id"]))
     out = []
     for r in pool:
         r = dict(r)
         r["sexMatched"] = bool(same)
+        r["ageBand"] = band if aged else None
         r["dE"] = round(float(np.linalg.norm(np.asarray(r["faceLab"]) - t)), 3)
         out.append(r)
     return out
@@ -247,7 +297,9 @@ def run(run_dir: Path) -> dict:
 
     skins_dir = str(L.repo_root() / plan["skinsDir"])
     table = json.loads(BASE_SKINS.read_text())
-    ranked = rank_bases(table, skins_dir, plan["sex"], plan["toneLab"])
+    ranked = rank_bases(table, skins_dir, plan["sex"], plan["toneLab"], plan.get("phenotype", {}).get("age"))
+    if plan.get("basePick"):
+        ranked = sorted(ranked, key=lambda r: r["id"] != plan["basePick"])
     pick, alt_row = ranked[0], (ranked[1] if len(ranked) > 1 else None)
 
     def load(row):
@@ -303,7 +355,7 @@ def main() -> None:
         mesh = L.load_mesh(a.mesh)
         cls = classify_faces(mesh)
         face = L.raster_faces(L.face_uv_polys(mesh), cls["regions"]["face"])
-        t = measure_skins(a.measure_skins, face)
+        t = measure_skins(a.measure_skins, face, mirror_uv_pairs(mesh, cls["regions"]["face"]))
         L.emit({"stage": "measure-skins", "skins": len(t["skins"])})
         return
     L.emit({"stage": "regions", **run(Path(a.run))})
