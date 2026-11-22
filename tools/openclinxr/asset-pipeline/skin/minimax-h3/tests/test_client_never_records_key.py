@@ -6,7 +6,7 @@ from unittest import mock
 
 from _fixtures import ok_response, png_bytes, skin_texture
 
-import openrouter_images as OR
+from provider import openrouter_images as OR
 
 SENTINEL = "sk-or-test-SENTINEL-0123456789"
 

@@ -29,6 +29,7 @@ import {
   CruftExit,
   computeReachability,
   loadManifest,
+  pyImportsInFile,
   runVultureOnce,
 } from "./tools-cruft-gate.js";
 import { gitEnvWithoutInheritedRepoVars } from "./worktree-roots.js";
@@ -455,6 +456,35 @@ describe("tools-cruft-gate py chains and negatives", () => {
     const reach = computeReachability(dir, []);
     expect(reach.reachablePy).toContain("tools/t/lib/m4.py");
   }, 60_000);
+
+  it("T12 an imported name starting or ending in 's' keeps that letter", () => {
+    const parsed = pyImportsInFile("from lib import skinlib as L\nfrom pkg import parts, s\n");
+    expect(parsed.map((p) => p.names)).toEqual([["skinlib"], ["parts", "s"]]);
+  });
+
+  it("T13 a manifest .py entry may be named by its pkg.mod module name; an unrelated referrer still fails", () => {
+    const files = {
+      "package.json": MINIMAL_PKG,
+      "tools/st/pipeline/sheet.py": "VALUE = 1\n",
+      "packages/st/run.ts": 'export const args = ["python3", "-m", "pipeline.sheet"];\n',
+      "packages/st/other.ts": 'export const args = ["python3", "-m", "pipeline.other"];\n',
+    };
+    for (const [ref, rc] of [["packages/st/run.ts", 0], ["packages/st/other.ts", 1]] as const) {
+      const dir = initRepo(files);
+      writeFiles(dir, {
+        "tools/openclinxr/openclaw/tools-entrypoints.json": `${JSON.stringify(
+          [{ path: "tools/st/pipeline/sheet.py", reason: "run by -m", referencedBy: ref }],
+          null,
+          2,
+        )}\n`,
+      });
+      writeFiles(dir, { "tools/openclinxr/openclaw/tools-cruft-baseline.json": baselineJson(dir) });
+      commitAll(dir, "baseline");
+      const out = runGate(dir, ["check"], { OPENCLINXR_CRUFT_BASE: headSha(dir) });
+      expect(out.rc, out.out).toBe(rc);
+      expect(out.out.includes("manifest entry for tools/st/pipeline/sheet.py rejected")).toBe(rc === 1);
+    }
+  }, 120_000);
 
   it("T9 NEGATIVE MENTION: .py named only in a non-runbook .md and a .json config is unreachable", () => {
     const dir = initRepo({

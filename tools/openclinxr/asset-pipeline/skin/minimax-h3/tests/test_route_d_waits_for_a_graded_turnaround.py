@@ -5,9 +5,9 @@ from pathlib import Path
 
 from _fixtures import ok_response, png_bytes, skin_texture, synthetic_run
 
-import generate
-import openrouter_images as OR
-import skinlib as L
+from provider import generate
+from provider import openrouter_images as OR
+from lib import skinlib as L
 
 
 def _exemplar(run: Path) -> None:

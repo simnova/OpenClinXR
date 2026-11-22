@@ -4,8 +4,8 @@ import numpy as np
 
 from _fixtures import skin_texture
 
-import gates as G
-import skinlib as L
+from pipeline import gates as G
+from lib import skinlib as L
 
 
 def synthetic_unit(size=384, tpp=1.0):

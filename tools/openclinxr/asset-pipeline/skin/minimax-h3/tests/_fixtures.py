@@ -14,7 +14,7 @@ TOOL = Path(__file__).resolve().parents[1]
 if str(TOOL) not in sys.path:
     sys.path.insert(0, str(TOOL))
 
-import skinlib as L  # noqa: E402
+from lib import skinlib as L  # noqa: E402
 
 
 def skin_texture(w: int, h: int, seed: int = 0) -> np.ndarray:
@@ -39,14 +39,14 @@ def png_bytes(arr: np.ndarray) -> bytes:
 
 
 def ok_response(images: list[bytes], cost: float = 0.01):
-    import openrouter_images as OR
+    from provider import openrouter_images as OR
     body = {"created": 0, "data": [{"b64_json": base64.b64encode(b).decode(), "media_type": "image/png"} for b in images],
             "usage": {"cost": cost}}
     return OR.Response(200, json.dumps(body).encode())
 
 
 def refusal_response():
-    import openrouter_images as OR
+    from provider import openrouter_images as OR
     body = {"error": {"code": 422, "message": "Input image flagged by content moderation (1026)"}}
     return OR.Response(422, json.dumps(body).encode())
 

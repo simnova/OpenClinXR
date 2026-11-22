@@ -1,82 +1,96 @@
 """Architecture rules for the minimax-h3 skin station (ArchUnit-style: import graph only).
 
-A1 $0 path: nothing the unattended optimiser (evolve.py) or the procedural texture ops reach,
-   transitively, may import a paid-provider module.
-A2 Blender layer: only Blender-side modules import bpy; nothing else imports them (Blender runs
-   as a subprocess).
-A3 The renderer imports no procedural texture op (ops write maps; render_skin only reads them).
-A4 Every procedural texture op has a redit_chain op, so any skin built from ops replays.
-A5 Only blender_run names the Blender binary, so every render gets the stall watchdog.
+Layers are folders. lib: pixel helpers and the Blender launcher. pipeline: case build stages and
+shared inputs (regions, composite, gates, priors). provider: paid image calls. ops: $0 texture ops,
+one per file. blender: modules that run inside Blender. optimise: chains, replay, evolution.
+
+A1 $0 path: nothing in ops/ or optimise/ reaches, transitively, a provider/ module.
+A2 Blender layer: only blender/ imports bpy; nothing outside blender/ imports it (Blender runs as a
+   subprocess).
+A3 The renderer reaches no texture op (ops write maps; blender/ only reads them).
+A4 Every ops/ module has a redit_chain op, so any skin built from ops replays.
+A5 Only lib/blender_run names the Blender binary, so every render gets the stall watchdog.
+A6 Layer direction: each folder imports only the folders listed in ALLOWED.
+A7 Every module lives in a layer folder.
 """
 import ast
 import unittest
 from pathlib import Path
 
 PKG = Path(__file__).resolve().parents[1]
-PAID = {"openrouter_images", "generate", "render_edit", "round3"}
-BLENDER = {"render_skin", "base_body", "bake_layered", "vitruvian_xfer"}
-OPS = {"highlight_clean", "canthus", "pore_map", "face_sheen", "eyelid_clean", "seam_fade", "lip_detail", "full_skin_maps",
-       "tzone", "mirror_lr", "normal_lowband", "island_lowpass", "normal_base", "normal_delta", "side_lowband"}
-OPTIMISERS = {"evolve", "redit_chain", "recipe", "replay"}
+LAYERS = ("lib", "pipeline", "provider", "ops", "blender", "optimise")
+ALLOWED = {"lib": {"lib"}, "pipeline": {"lib", "pipeline"}, "provider": {"lib", "pipeline", "provider"},
+           "ops": {"lib", "pipeline", "ops"}, "optimise": {"lib", "pipeline", "optimise"},
+           "blender": {"blender", "optimise"}}
+MODS = {f"{p.parent.name}.{p.stem}": p for d in LAYERS for p in (PKG / d).glob("*.py") if p.stem != "__init__"}
 
 
-def imports(mod: str) -> set[str]:
-    tree = ast.parse((PKG / f"{mod}.py").read_text())
+def layer(mod: str) -> str:
+    return mod.split(".")[0]
+
+
+def imports(path: Path) -> set[str]:
     out = set()
-    for n in ast.walk(tree):
+    for n in ast.walk(ast.parse(path.read_text())):
         if isinstance(n, ast.Import):
-            out |= {a.name.split(".")[0] for a in n.names}
+            out |= {a.name for a in n.names}
         elif isinstance(n, ast.ImportFrom) and n.module and n.level == 0:
-            out.add(n.module.split(".")[0])
+            out.add(n.module)
+            out |= {f"{n.module}.{a.name}" for a in n.names}
     return out
 
 
-LOCAL = {p.stem for p in PKG.glob("*.py")}
-GRAPH = {m: imports(m) for m in LOCAL}
+GRAPH = {m: imports(p) & set(MODS) | {i for i in imports(p) if i.split(".")[0] in ("bpy",)} for m, p in MODS.items()}
 
 
 def reach(mod: str) -> set[str]:
     seen, todo = set(), [mod]
     while todo:
-        m = todo.pop()
-        for d in GRAPH.get(m, set()) & LOCAL:
+        for d in GRAPH.get(todo.pop(), set()) & set(MODS):
             if d not in seen:
                 seen.add(d)
                 todo.append(d)
     return seen
 
 
+def consts(path: Path) -> set[str]:
+    return {n.value for n in ast.walk(ast.parse(path.read_text())) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+
+
 class SkinStationArchitecture(unittest.TestCase):
     def test_a1_zero_cost_path_never_reaches_a_paid_provider(self):
-        for m in sorted((OPS | OPTIMISERS) & LOCAL):
-            self.assertEqual(reach(m) & PAID, set(), f"{m} reaches a paid provider")
+        for m in sorted(m for m in MODS if layer(m) in ("ops", "optimise")):
+            self.assertEqual({d for d in reach(m) if layer(d) == "provider"}, set(), f"{m} reaches a paid provider")
 
     def test_a2_only_blender_modules_import_bpy_and_nobody_imports_them(self):
-        for m in sorted(LOCAL - BLENDER):
+        for m in sorted(m for m in MODS if layer(m) != "blender"):
             self.assertNotIn("bpy", GRAPH[m], f"{m} imports bpy")
-            self.assertEqual(GRAPH[m] & BLENDER, set(), f"{m} imports a Blender-side module")
+            self.assertEqual({d for d in GRAPH[m] if layer(d) == "blender"}, set(), f"{m} imports a Blender-side module")
 
-    def test_a3_renderer_imports_no_texture_op(self):
-        for m in sorted(BLENDER):
-            self.assertEqual(reach(m) & OPS, set(), f"{m} reaches a texture op")
+    def test_a3_renderer_reaches_no_texture_op(self):
+        for m in sorted(m for m in MODS if layer(m) == "blender"):
+            self.assertEqual({d for d in reach(m) if layer(d) == "ops"}, set(), f"{m} reaches a texture op")
 
     def test_a4_every_texture_op_replays_in_redit_chain(self):
-        tree = ast.parse((PKG / "redit_chain.py").read_text())
-        names = {n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+        names = consts(MODS["optimise.redit_chain"])
         alias = {"mirror_lr": "mirror"}
-        for m in sorted(OPS):
-            self.assertIn(alias.get(m, m), names, f"{m} has no redit_chain op")
+        for m in sorted(m for m in MODS if layer(m) == "ops"):
+            op = m.split(".")[1]
+            self.assertTrue({alias.get(op, op), f"ops.{op}"} & names, f"{m} has no redit_chain op")
 
     def test_a5_only_blender_run_launches_blender(self):
-        for m in sorted(LOCAL - {"blender_run"}):
-            consts = {n.value for n in ast.walk(ast.parse((PKG / f"{m}.py").read_text()))
-                      if isinstance(n, ast.Constant) and isinstance(n.value, str)}
-            self.assertFalse([c for c in consts if "MacOS/Blender" in c], f"{m} launches Blender directly")
+        for m in sorted(set(MODS) - {"lib.blender_run"}):
+            self.assertFalse([c for c in consts(MODS[m]) if "MacOS/Blender" in c], f"{m} launches Blender directly")
 
-    def test_rules_name_real_modules(self):
-        # a renamed module must not silently empty a rule
-        for group in (PAID, BLENDER, OPS, OPTIMISERS, {"blender_run"}):
-            self.assertEqual(group - LOCAL, set())
+    def test_a6_layers_import_only_allowed_layers(self):
+        for m in sorted(MODS):
+            bad = {d for d in GRAPH[m] if d in MODS and layer(d) not in ALLOWED[layer(m)]}
+            self.assertEqual(bad, set(), f"{m} imports outside its allowed layers")
+
+    def test_a7_every_module_lives_in_a_layer_folder(self):
+        stray = [p.name for p in PKG.glob("*.py")]
+        self.assertEqual(stray, [], "modules outside a layer folder")
+        self.assertTrue({"lib.blender_run", "optimise.redit_chain", "blender.render_skin"} <= set(MODS))
 
 
 if __name__ == "__main__":

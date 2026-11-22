@@ -83,5 +83,15 @@
     "path": "tools/openclinxr/hair-groom-2/groom/standoff.py",
     "reason": "invoked from tools/openclinxr/hair-groom-2/groom/run_round.sh via split-literal or unquoted reference; pinned so the ratchet does not flag it",
     "referencedBy": "tools/openclinxr/hair-groom-2/groom/run_round.sh"
+  },
+  {
+    "path": "tools/openclinxr/asset-pipeline/skin/minimax-h3/pipeline/contact_sheet.py",
+    "reason": "run by run-case.ts as python3 -m pipeline.contact_sheet (module name passed as a string arg); pinned so the ratchet does not flag it",
+    "referencedBy": "packages/openclinxr/stations/minimax-skin/src/run-case.ts"
+  },
+  {
+    "path": "tools/openclinxr/asset-pipeline/skin/minimax-h3/blender/vitruvian_xfer.py",
+    "reason": "Blender script run by hand (blender -b -P) to build the Vitruvian base normal that ops/normal_base.py layers under a skin; pinned so the ratchet does not flag it",
+    "referencedBy": "tools/openclinxr/asset-pipeline/skin/minimax-h3/ops/normal_base.py"
   }
 ]
