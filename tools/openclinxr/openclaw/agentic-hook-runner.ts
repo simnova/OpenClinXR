@@ -271,6 +271,78 @@ export function buildBiomeStep(changedFiles: string[]): HookStep | null {
   };
 }
 
+/** A workspace package whose turbo `lint` task declares `$TURBO_ROOT$/...` globs outside its own folder. */
+export interface OutOfPackageLintOwner {
+  packageName: string;
+  globs: string[];
+}
+
+const TURBO_ROOT_PREFIX = "$TURBO_ROOT$/";
+
+/** Repo-relative glob (`*`, `**`) to an anchored RegExp. */
+export function repoGlobToRegExp(glob: string): RegExp {
+  let out = "";
+  for (let i = 0; i < glob.length; i += 1) {
+    const ch = glob[i] ?? "";
+    if (glob.startsWith("**/", i)) {
+      out += "(?:.*/)?";
+      i += 2;
+    } else if (glob.startsWith("**", i)) {
+      out += ".*";
+      i += 1;
+    } else if (ch === "*") {
+      out += "[^/]*";
+    } else {
+      out += ch.replace(/[.+?^${}()|[\]\\]/u, "\\$&");
+    }
+  }
+  return new RegExp(`^${out}$`, "u");
+}
+
+/**
+ * Packages whose turbo.json `lint` inputs name files outside the package folder. Turbo `--affected`
+ * maps a changed file to the package folder that contains it, so a change to those files alone
+ * selects no lint task; pre-commit uses this list to reach them.
+ */
+export function loadOutOfPackageLintOwners(cwd: string = process.cwd()): OutOfPackageLintOwner[] {
+  const listed = execFileSync("git", ["ls-files", "-z", "--", "*turbo.json"], {
+    cwd,
+    encoding: "utf8",
+    env: gitEnvWithoutInheritedRepoVars(),
+  });
+  const owners: OutOfPackageLintOwner[] = [];
+  for (const rel of listed.split("\0").filter((f) => f.endsWith("/turbo.json"))) {
+    const dir = rel.slice(0, -"/turbo.json".length);
+    const turbo = JSON.parse(readFileSync(join(cwd, rel), "utf8")) as { tasks?: { lint?: { inputs?: string[] } } };
+    const globs = (turbo.tasks?.lint?.inputs ?? [])
+      .filter((i) => i.startsWith(TURBO_ROOT_PREFIX) && !i.startsWith(`${TURBO_ROOT_PREFIX}${dir}/`))
+      .map((i) => i.slice(TURBO_ROOT_PREFIX.length))
+      .filter((g) => g.includes("/"));
+    if (globs.length === 0) continue;
+    const pkg = JSON.parse(readFileSync(join(cwd, dir, "package.json"), "utf8")) as { name: string };
+    owners.push({ packageName: pkg.name, globs });
+  }
+  return owners;
+}
+
+/** Turbo lint for packages that own a staged out-of-package file (see loadOutOfPackageLintOwners). */
+export function buildOutOfPackageLintStep(
+  changedFiles: string[],
+  owners: readonly OutOfPackageLintOwner[],
+): HookStep | null {
+  const hit = owners.filter((o) => {
+    const res = o.globs.map(repoGlobToRegExp);
+    return changedFiles.some((f) => res.some((re) => re.test(f)));
+  });
+  if (hit.length === 0) return null;
+  const names = hit.map((o) => o.packageName).sort();
+  return {
+    label: "Turbo lint (out-of-package inputs)",
+    command: ["pnpm", "exec", "turbo", "run", "lint", ...names.flatMap((n) => ["--filter", n])],
+    reason: `staged files are lint inputs of ${names.join(", ")} but sit outside the package folder, so turbo --affected does not select them`,
+  };
+}
+
 /**
  * Classify how pre-commit should invoke architecture for a staged file set.
  *
@@ -756,6 +828,11 @@ function buildPathAwareSteps(profile: HookProfile, changedFiles: string[], commi
   const biomeStep = buildBiomeStep(changedFiles);
   if (biomeStep) {
     steps.push(biomeStep);
+  }
+
+  const outOfPackageLintStep = buildOutOfPackageLintStep(changedFiles, loadOutOfPackageLintOwners());
+  if (outOfPackageLintStep) {
+    steps.push(outOfPackageLintStep);
   }
 
   const knipStep = buildKnipStep(changedFiles);

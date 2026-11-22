@@ -8,6 +8,7 @@ import {
   biomeStagedFiles,
   buildArchitectureStep,
   buildBiomeStep,
+  buildOutOfPackageLintStep,
   buildE18eStep,
   buildKnipStep,
   buildTestTouchedStep,
@@ -15,7 +16,9 @@ import {
   changedFilesForProfile,
   classifyArchitectureInvocation,
   commitScopedGitEnv,
+  loadOutOfPackageLintOwners,
   matchesAnyPath,
+  repoGlobToRegExp,
   stagedFilesForPreCommit,
   stepsForProfile,
   testTouchedScope,
@@ -154,6 +157,24 @@ describe("agentic-hook-runner path-scoped architecture", () => {
     ]);
     const steps = stepsForProfile("pre-commit", ["apps/api/src/server.ts"]);
     expect(steps.some((s) => s.label === "Biome check (staged)")).toBe(true);
+  });
+
+  it("a staged station .py reaches the turbo lint of the package that declares it as a lint input", () => {
+    // turbo --affected maps a change to its package folder; tools/.../minimax-h3 sits outside
+    // packages/openclinxr/stations/minimax-skin, so before this step a .py-only commit ran no ruff.
+    const station = "tools/openclinxr/asset-pipeline/skin/minimax-h3/ops/tzone.py";
+    const step = buildOutOfPackageLintStep([station], loadOutOfPackageLintOwners());
+    expect(step?.command).toEqual(["pnpm", "exec", "turbo", "run", "lint", "--filter", "@openclinxr/station-minimax-skin"]);
+    expect(stepsForProfile("pre-commit", [station]).some((s) => s.label === "Turbo lint (out-of-package inputs)")).toBe(true);
+    // counterweight: a tools .py no package lints, and an in-package file biome already covers, add no step
+    expect(buildOutOfPackageLintStep(["tools/openclinxr/evidence/hair-prof1/deform.py"], loadOutOfPackageLintOwners())).toBeNull();
+    expect(buildOutOfPackageLintStep(["packages/openclinxr/stations/minimax-skin/src/plan.ts"], loadOutOfPackageLintOwners())).toBeNull();
+  });
+
+  it("repoGlobToRegExp: ** spans zero or more folders, * stays inside one", () => {
+    const re = repoGlobToRegExp("tools/st/**/*.py");
+    expect(["tools/st/a.py", "tools/st/x/y/a.py"].map((f) => re.test(f))).toEqual([true, true]);
+    expect(["tools/st/a.pyc", "tools/stx/a.py", "tools/st/a_py"].map((f) => re.test(f))).toEqual([false, false, false]);
   });
 
   it("omits biome when staged files are not in biome.json includes", () => {
