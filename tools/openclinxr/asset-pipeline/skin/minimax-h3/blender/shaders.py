@@ -278,3 +278,28 @@ def pore_shader(basemesh, skin_dir: Path, gain: float, spacing_mm: float, body_m
     return (f"pore shader: gain {gain}, spacing {spacing_mm} mm, body spacing {body_mm} mm, furrow cell {furrow_mm} mm, lines {lines_mm} mm, "
             f"cavity {cavity}, map {'pore-map' if pmap.exists() else 'none'}, body map {(skin_dir / 'pore-body.png').exists()}, "
             f"materials {sorted(done)}")
+
+
+def skin_surface(basemesh, spec: float | None, rough_add: float) -> str:
+    """Probe knobs for how much light the skin reflects (operator 2026-11-23: absorb rather than reflect): Specular IOR
+    Level set to `spec` (scaled by spec / 0.5 where a map drives it) and `rough_add` added to the roughness, on every
+    skin material but the lips. Call before pore_shader, which wraps the sockets it finds linked."""
+    done = []
+    for mat in {m for m in basemesh.data.materials if m and m.use_nodes and not m.name.endswith(".lips")}:
+        N, Lk = mat.node_tree.nodes, mat.node_tree.links
+        bsdf = N.get("Principled BSDF")
+        if bsdf is None:
+            continue
+        for sock, val, op in ((bsdf.inputs["Specular IOR Level"], spec, "spec"), (bsdf.inputs["Roughness"], rough_add, "rough")):
+            if val is None or (op == "rough" and val == 0):
+                continue
+            if not sock.is_linked:
+                sock.default_value = val if op == "spec" else min(1.0, sock.default_value + val)
+                continue
+            m = N.new("ShaderNodeMath")
+            m.operation, m.use_clamp = ("MULTIPLY", False) if op == "spec" else ("ADD", True)
+            Lk.new(sock.links[0].from_socket, m.inputs[0])
+            m.inputs[1].default_value = val / 0.5 if op == "spec" else val
+            Lk.new(m.outputs[0], sock)
+        done.append(mat.name)
+    return f"skin surface: specular {spec}, roughness +{rough_add}, materials {sorted(done)}"

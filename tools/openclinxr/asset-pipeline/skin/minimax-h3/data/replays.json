@@ -145,6 +145,11 @@
   "check": "redit/skins/t22q"
  },
  {
+  "run": "peds_asthma_parent_anxiety_v1/parent_tara_johnson_v1/run6",
+  "chain": "redit/chain-t22r.json",
+  "check": "redit/skins/t22r"
+ },
+ {
   "run": "reference_cast/robert_reference/run2",
   "chain": "redit/chain-a15.json",
   "check": "redit/chainbuild-a15/16-side_lowband"
