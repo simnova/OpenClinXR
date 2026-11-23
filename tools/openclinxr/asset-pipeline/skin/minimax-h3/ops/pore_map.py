@@ -139,6 +139,7 @@ def main() -> None:
     ap.add_argument("--src", required=True)
     ap.add_argument("--dst", required=True)
     ap.add_argument("--radius", type=float, default=1.0, help="facial pit radius x this (recipe: sex)")
+    ap.add_argument("--depth", type=float, default=1.0, help="facial pit depth x this (verdicts8: 'pores a little less deep on face')")
     ap.add_argument("--coarse", type=float, default=1.0, help="facial coarse-lattice share x this, max 1 (recipe: age)")
     ap.add_argument("--temple", action="store_true", help="separate temple zone (off: temple is generic face)")
     ap.add_argument("--temple-x", type=float, default=0.0, help="with --temple: forehead beyond |x| > this (m) joins the temple")
@@ -151,6 +152,9 @@ def main() -> None:
     ap.add_argument("--forearm-xl", type=float, default=0.0,
                     help="with --furrow-regions: forearm strength (FURROW_REGIONS 1.0) and write "
                          "furrow-xl.png (forearm share of the render_skin --furrow-lines-xl net); 0 = off")
+    ap.add_argument("--glabrous-mesh", action="store_true",
+                    help="with --glabrous and --furrow-regions --palm-mesh: furrow-weight.png = pore-body x (1 - mesh palm field), "
+                         "continuous across the palm UV seam (the UV feather ends at the seam: thumb line, item 18z20)")
     ap.add_argument("--palm-mesh", type=int, default=0,
                     help="with --furrow-regions: palm weight smoothed over the mesh this many neighbour iterations (continuous "
                          "across the palm/dorsal and hand/forearm UV seams) instead of the 24-texel UV feather; 0 = UV feather")
@@ -159,7 +163,7 @@ def main() -> None:
     mesh = L.load_mesh(run / "base" / "mesh.npz")
     brow = json.loads((run / "regions" / "regions.json").read_text())["browCutZ"]
     reg = regions(mesh, brow, a.temple, a.temple_x)
-    zones = {k: z if k == "body" else (z[0], min(z[1] * a.coarse, 1.0), z[2] * a.radius) for k, z in ZONES.items()}
+    zones = {k: z if k == "body" else (z[0] * a.depth, min(z[1] * a.coarse, 1.0), z[2] * a.radius) for k, z in ZONES.items()}
     used = tzone.vertex_field(mesh, np.ones(len(mesh["vertices"])), iters=0) > 0.5
     smooth = lambda f: np.where(used, L.gauss(f * used, 10.0) / np.maximum(L.gauss(used.astype(np.float32), 10.0), 1e-3), 0)
     chans = []
@@ -192,6 +196,8 @@ def main() -> None:
         if a.forearm_xl > 0:
             L.write_png(dst / "furrow-xl.png", np.clip(smooth(tzone.vertex_field(mesh, breg["forearm"].astype(np.float64), iters=12)), 0, 1))
         L.write_png(dst / "ridge-weight.png", body * palm)
+        if a.glabrous and a.glabrous_mesh and a.palm_mesh > 0:
+            L.write_png(dst / "furrow-weight.png", body * (1 - palm))
         counts.update({f"furrow_{k}": int(m.sum()) for k, m in breg.items()})
     L.emit(counts)
 
