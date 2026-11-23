@@ -67,7 +67,9 @@ MICRO = local_store() / "provider-cache/skin-micro/sketchfab-human-materials-1/d
 MICRO_FLAGS = ["--micro", str(MICRO), "--micro-mm", "100", "--micro-amp", "0.1"] if MICRO.exists() else []
 # Round-8 skin optics (P7, operator verdicts8): random-walk skin SSS, Weyrich 2006 radii, pit-modulated weight, F0 0.028
 SSS_FLAGS = ["--sss-weight", "0.3", "--sss-method", "RANDOM_WALK_SKIN", "--sss-mfp", "1.82", "1.02", "0.65",
-             "--sss-ior", "1.4", "--sss-cavity", "1.0", "--skin-ior", "1.4"]
+             "--sss-ior", "1.4", "--sss-cavity", "1.0", "--skin-ior", "1.4",
+             # round-9 velvet (V3, operator verdicts9): sheen layer, slightly rougher, weaker specular; Robert read plasticky
+             "--skin-sheen", "0.3", "--skin-rough-add", "0.05", "--skin-spec", "0.4"]
 BOXES = {"R": (1000, 1180, 1290, 1460), "L": (1270, 1180, 1560, 1460)}   # medial corners, 2560 px frame
 LIPS_BOX = (1000, 1880, 1560, 2160)
 _U = [*BOXES.values(), LIPS_BOX]   # every score reads only these boxes: render their union (+32 px for the denoiser edge)
