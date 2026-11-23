@@ -116,6 +116,12 @@ def main(argv: list[str]) -> None:
     ap.add_argument("--lip-detail", type=float, default=0.0,
                     help="gain of the procedural lip relief in the Human.lips shader (0 = off)")
     ap.add_argument("--furrow-lines", type=float, default=0.0, help="oriented primary line spacing, mm (0 = off)")
+    ap.add_argument("--furrow-lines-small", type=float, default=0.0,
+                    help="with --furrow-lines and a skin furrow-map.png (pore_map --furrow-regions): small-net spacing, mm; "
+                         "--furrow-lines is then the large net; 0 = off")
+    ap.add_argument("--ridges", type=float, default=0.0,
+                    help="glabrous ridge period, mm, where the skin has ridge-weight.png (pore_map --furrow-regions); 0 = off")
+    ap.add_argument("--ridge-depth", type=float, default=0.35, help="--ridges depth in pit units")
     ap.add_argument("--micro", default="", help="body microrelief height tile (micro_height.py), box-projected")
     ap.add_argument("--micro-mm", type=float, default=50.0, help="physical size of one --micro tile, mm")
     ap.add_argument("--micro-amp", type=float, default=0.0, help="--micro height std in pit units (bump Distance 60 um = 1)")
@@ -223,7 +229,8 @@ def main(argv: list[str]) -> None:
         # Every skin dir names its maps albedo/normal/roughness.png; Blender reuses an image block
         # by name, so without this every later skin renders the first one's maps.
         for img in [i for i in bpy.data.images
-                    if Path(bpy.path.abspath(i.filepath)).name in {"albedo.png", "normal.png", "roughness.png", "lip-fields.png", "pore-map.png", "pore-body.png", "furrow-weight.png"}]:
+                    if Path(bpy.path.abspath(i.filepath)).name in {"albedo.png", "normal.png", "roughness.png", "lip-fields.png", "pore-map.png", "pore-body.png", "furrow-weight.png",
+                                                                "furrow-map.png", "ridge-weight.png"}]:
             bpy.data.images.remove(img)
         HS.set_character_skin(str(mhmats[0]), basemesh, skin_type=skin_type)
         if a.sss_weight:
@@ -257,7 +264,8 @@ def main(argv: list[str]) -> None:
         notes.append(f"{label}: " + lip_shader(basemesh, skin_dir, a.lip_detail))
         notes.append(f"{label}: " + pore_shader(basemesh, skin_dir, a.pores, a.pore_spacing, a.pore_body_spacing, a.furrow, a.pore_cavity, a.furrow_lines,
                                                           a.pore_rough, a.pore_depth, a.pore_spec_occl, a.pore_graze,
-                                                          a.micro, a.micro_mm, a.micro_amp))
+                                                          a.micro, a.micro_mm, a.micro_amp,
+                                                          a.furrow_lines_small, a.ridges, a.ridge_depth))
         stray = sorted({bpy.path.abspath(n.image.filepath) for m in basemesh.data.materials if m and m.use_nodes
                         for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image and n.image.filepath
                         and Path(bpy.path.abspath(n.image.filepath)).parent.resolve() != skin_dir.resolve()

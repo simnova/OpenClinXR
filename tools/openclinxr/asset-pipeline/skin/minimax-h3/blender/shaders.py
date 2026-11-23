@@ -1,6 +1,7 @@
 """Skin shaders on Human.body: lip detail and procedural pores (cells, furrows, lines)."""
 from __future__ import annotations
 
+from math import pi as PI
 from pathlib import Path
 
 import bpy  # type: ignore
@@ -81,11 +82,18 @@ FURROW_SECONDARY = (0.05, 0.25)
 # to the limb axis (world X in T-pose) and a weaker circumferential set, forming rhomboids. (dir, depth scale)
 LINE_SETS = (((0.5, 0.612, 0.612), 1.0), ((-0.5, 0.612, 0.612), 1.0), ((1.0, 0.0, 0.0), 0.5))
 
+# glabrous ridges (--ridges): fingerpad ridge period 0.458 mm (Cornuault 2015), height ~100 um; kept subtle (operator:
+# blend the palm with the handprint). Depth in pit units; ridges run across the hand axis (world X in T-pose), the
+# phase warped by low-frequency noise so they flow and loop like dermatoglyphic fields.
+RIDGE_DEPTH = 0.35
+RIDGE_WARP = (14.0, 6.0)    # (cycles of phase warp, noise feature size mm)
+
 
 def pore_shader(basemesh, skin_dir: Path, gain: float, spacing_mm: float, body_mm: float = 0.0,
                 furrow_mm: float = 0.0, cavity: float = 0.0, lines_mm: float = 0.0,
                 rough: float = PORE_ROUGH, depth: float = 1.0, spec_occl: float = 0.0, graze: float = 0.0,
-                micro: str = "", micro_mm: float = 50.0, micro_amp: float = 0.0) -> str:
+                micro: str = "", micro_mm: float = 50.0, micro_amp: float = 0.0,
+                lines_small_mm: float = 0.0, ridge_mm: float = 0.0, ridge_depth: float = RIDGE_DEPTH) -> str:
     """Pores at one physical scale on every skin material (lips excluded). The atlas resolves
     0.15-0.6 mm detail only on the face (0.16-0.24 mm/texel); arms, torso and legs sit at
     0.32-0.54 mm/texel, so their pores cannot live in the maps. Two object-space Voronoi (F1)
@@ -212,7 +220,31 @@ def pore_shader(basemesh, skin_dir: Path, gain: float, spacing_mm: float, body_m
                 for cell, half_w, f_depth, seed in ((furrow_mm, *FURROW_PRIMARY, 3.7),
                                                   (0.5 * furrow_mm, *FURROW_SECONDARY, 8.1)):
                     sparse = math("MINIMUM", sparse, furrows(cell, half_w, f_depth, seed))
-            if lines_mm > 0:
+            fmap = skin_dir / "furrow-map.png"
+            regional = lines_mm > 0 and lines_small_mm > 0 and body_mm <= 0 and fmap.exists()
+            if regional:
+                # pore_map --furrow-regions: R strength / 1.5, G large-net share, B circumferential-set depth.
+                # Two nets at fixed spacings, blended by G (a spatially varying spacing would chirp the line phase).
+                rimg = N.new("ShaderNodeTexImage")
+                rimg.image = bpy.data.images.get(fmap.name) or bpy.data.images.load(str(fmap))
+                rimg.image.colorspace_settings.name = "Non-Color"
+                fsep = N.new("ShaderNodeSeparateColor")
+                Lk.new(rimg.outputs["Color"], fsep.inputs["Color"])
+                nets = []
+                for mm, base in ((lines_small_mm, 5.3), (lines_mm, 41.9)):
+                    net = 0.0
+                    for k, (d, scale) in enumerate(LINE_SETS):
+                        dep = (math("MULTIPLY", fsep.outputs["Blue"], FURROW_PRIMARY[1]) if d == (1.0, 0.0, 0.0)
+                               else FURROW_PRIMARY[1] * scale)
+                        net = math("MINIMUM", net, lines(mm, FURROW_PRIMARY[0], dep, d, base + 7 * k))
+                    nets.append(net)
+                nmix = N.new("ShaderNodeMix")
+                nmix.data_type = "FLOAT"
+                Lk.new(fsep.outputs["Green"], nmix.inputs["Factor"])
+                Lk.new(nets[0], nmix.inputs["A"])
+                Lk.new(nets[1], nmix.inputs["B"])
+                sparse = math("MULTIPLY", nmix.outputs["Result"], math("MULTIPLY", fsep.outputs["Red"], 1.5))
+            elif lines_mm > 0:
                 for k, (d, scale) in enumerate(LINE_SETS):
                     sparse = math("MINIMUM", sparse, lines(lines_mm, FURROW_PRIMARY[0], FURROW_PRIMARY[1] * scale, d, 5.3 + 7 * k))
             micro_h = None
@@ -231,12 +263,34 @@ def pore_shader(basemesh, skin_dir: Path, gain: float, spacing_mm: float, body_m
                 micro_h = math("MULTIPLY", math("SUBTRACT", mimg.outputs["Color"], 0.5), 8.0 * micro_amp)
             if pm is not None:
                 sparse = math("MULTIPLY", sparse, math("MULTIPLY", pm.outputs["Red"], 1.5))
-            fmap = skin_dir / "furrow-weight.png"
-            if body_mm <= 0 and fmap.exists():     # pore_map --glabrous: no furrow net on the palms
+            wmap = skin_dir / "furrow-weight.png"
+            if body_mm <= 0 and wmap.exists() and not regional:     # pore_map --glabrous: no furrow net on the palms
                 fimg = N.new("ShaderNodeTexImage")
-                fimg.image = bpy.data.images.get(fmap.name) or bpy.data.images.load(str(fmap))
+                fimg.image = bpy.data.images.get(wmap.name) or bpy.data.images.load(str(wmap))
                 fimg.image.colorspace_settings.name = "Non-Color"
                 sparse = math("MULTIPLY", sparse, fimg.outputs["Color"])
+            gmap = skin_dir / "ridge-weight.png"
+            if body_mm <= 0 and ridge_mm > 0 and gmap.exists():
+                # pore_map --furrow-regions: palm and finger pads get ridges in place of the net; follicle pits halved
+                # there (glabrous skin has no hair follicles, only sweat pores on the ridge crests)
+                gimg = N.new("ShaderNodeTexImage")
+                gimg.image = bpy.data.images.get(gmap.name) or bpy.data.images.load(str(gmap))
+                gimg.image.colorspace_settings.name = "Non-Color"
+                gw = gimg.outputs["Color"]
+                h = math("MULTIPLY", h, math("SUBTRACT", 1.0, math("MULTIPLY", gw, 0.5)))
+                dot = N.new("ShaderNodeVectorMath")
+                dot.operation = "DOT_PRODUCT"
+                Lk.new(tc.outputs["Object"], dot.inputs[0])
+                dot.inputs[1].default_value = (1.0, 0.0, 0.0)
+                wob = N.new("ShaderNodeTexNoise")
+                wob.noise_dimensions = "4D"
+                wob.inputs["Scale"].default_value = 1000.0 / RIDGE_WARP[1]
+                wob.inputs["W"].default_value = 71.3
+                Lk.new(tc.outputs["Object"], wob.inputs["Vector"])
+                ph = math("ADD", math("MULTIPLY", dot.outputs["Value"], 2000.0 * PI / ridge_mm),
+                          math("MULTIPLY", wob.outputs["Fac"], 2 * PI * RIDGE_WARP[0]))
+                ridge = math("MULTIPLY", math("SUBTRACT", math("MULTIPLY", math("COSINE", ph, 0.0), 0.5), 0.5), ridge_depth)
+                sparse = math("MINIMUM", sparse, math("MULTIPLY", ridge, gw))
             if body_mm <= 0:
                 sparse = math("MINIMUM", h, sparse)
             bmix = N.new("ShaderNodeMix")
@@ -285,6 +339,7 @@ def pore_shader(basemesh, skin_dir: Path, gain: float, spacing_mm: float, body_m
             Lk.new(math("MULTIPLY", src, math("MAXIMUM", math("ADD", math("MULTIPLY", h, spec_occl), 1.0), 0.0)), sock)
         done.append(mat.name)
     return (f"pore shader: gain {gain}, spacing {spacing_mm} mm, body spacing {body_mm} mm, furrow cell {furrow_mm} mm, lines {lines_mm} mm, "
+            f"{f'lines small {lines_small_mm} mm (furrow-map), ' if lines_small_mm > 0 else ''}{f'ridges {ridge_mm} mm x {ridge_depth}, ' if ridge_mm > 0 else ''}"
             f"cavity {cavity}, map {'pore-map' if pmap.exists() else 'none'}, body map {(skin_dir / 'pore-body.png').exists()}, "
             f"materials {sorted(done)}")
 
