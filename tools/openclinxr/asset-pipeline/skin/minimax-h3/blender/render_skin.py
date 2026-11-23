@@ -38,10 +38,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from blender import base_body  # noqa: E402
 from blender.body import bone_world, deform, frames, jaw_close, subdivide, tpose  # noqa: E402
 from blender.cameras import closeup_camera, dump_screen, face_camera, place_camera, turnaround_cameras, view_camera  # noqa: E402
-from blender.eyes import EYE_LOOKS, SCLERA, SCLERA_NODES, assert_same_geometry, eye_geometry_hash, eye_look, eye_pixel_map, eye_registration, find_eyes, set_sclera  # noqa: E402
+from blender.eyes import EYE_LOOKS, SCLERA, SCLERA_NODES, assert_same_geometry, eye_cornea, eye_geometry_hash, eye_look, eye_pixel_map, eye_registration, find_eyes, set_sclera  # noqa: E402
 from blender.fur import body_fur, finger_mask  # noqa: E402
 from blender import scene  # noqa: E402
-from blender.scene import set_region, setup_scene, turnaround_scene  # noqa: E402
+from blender.scene import eye_catchlight, set_region, setup_scene, turnaround_scene  # noqa: E402
 from blender.shaders import PORE_ROUGH, lip_shader, pore_shader  # noqa: E402
 from blender.wardrobe import dress, underwear, underwear_bands  # noqa: E402
 
@@ -72,6 +72,9 @@ def main(argv: list[str]) -> None:
     ap.add_argument("--eye-look", choices=EYE_LOOKS, default="procedural",
                     help="iris: Vitruvian CC0 photo iris on the iris disc only (eye plan step 1); vitruvian: iris plus the specular split "
                          "(matte stroma, tear-film coat, iris-only bump; step 2); procedural: MPFB EnhancedEye as is")
+    ap.add_argument("--eye-catchlight", action="store_true",
+                    help="eye plan step 3 (opt-in, not graded): corneal-sphere coat normal plus one glossy-only area light "
+                         "linked to the eyes, placed per camera; skin and the scene's other lights unchanged")
     ap.add_argument("--eye-ref", help="json with the expected eye geometry hashes (verts, eval_verts, matrix_world, dimensions); "
                                       "a render whose eyeball differs exits non-zero")
     ap.add_argument("--eye-dump", action="store_true",
@@ -183,6 +186,10 @@ def main(argv: list[str]) -> None:
             assert_same_geometry({**ref, "verts": ref["eval_verts"]}, eye_geo["render_eval"], "vs --eye-ref evaluated")
         notes.append("eye geometry: " + json.dumps({k: v["verts"] for k, v in eye_geo.items()}) + f" matrix_world {eye_geo['after_look']['matrix_world']}"
                      f" dimensions {eye_geo['after_look']['dimensions']}")
+        if a.eye_catchlight:
+            notes.append(eye_cornea(eyes))
+            eye_geo["after_cornea"] = eye_geometry_hash(eyes)
+            assert_same_geometry(eye_geo["after_dress"], eye_geo["after_cornea"], "eye cornea")
         rec_geo = {"hashes": eye_geo}
         if a.eye_dump:
             import numpy as np
@@ -252,6 +259,8 @@ def main(argv: list[str]) -> None:
                 for name, cam in cams.items():
                     turnaround_scene(lit, back=name.endswith("back"))
                     bpy.context.scene.camera = cam
+                    if a.eye_catchlight and eyes and name.startswith("closeup_face"):
+                        notes.append(eye_catchlight(eyes, cam))
                     path = out / f"{label}-{name}{'_lit' if lit else ''}.png"
                     bpy.context.scene.render.filepath = str(path)
                     t0 = time.perf_counter()

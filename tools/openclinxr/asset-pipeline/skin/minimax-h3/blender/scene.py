@@ -89,3 +89,47 @@ def setup_scene(samples: int, res: int) -> None:
     bg.inputs["Strength"].default_value = 1.0
     add_sun("Key", direction(KEY_AZ, KEY_EL), 3.0)
     add_sun("Fill", direction(KEY_AZ + 180.0, KEY_EL), 0.6)
+
+
+def eye_catchlight(eyes, cam) -> str:
+    """One area light (SOFTBOX), glossy rays only, light-linked to the eye object, invisible to the
+    camera. Placed per camera so the mirror reflection of its centre off the corneal sphere of the
+    actor's right eye lands at PositionWithinIris target_d in the screen direction target_screen
+    (right, up), the same side in both eyes as a single window. Call after eye_cornea and after the
+    scene's lights."""
+    import numpy as np
+
+    from blender.eyes import _CORNEA, EYEBALL_UV, IRIS_REL, SOFTBOX, UV_CENTRES, _uv_to_world, _uv_tris
+    sc = bpy.context.scene
+    coll = bpy.data.collections.get("EyeCatchlightReceivers")
+    if coll is None:
+        coll = bpy.data.collections.new("EyeCatchlightReceivers")
+        coll.objects.link(eyes)
+    ev = eyes.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    me = ev.to_mesh()
+    P, U = _uv_tris(me, ev.matrix_world)
+    ev.to_mesh_clear()
+    rot = cam.matrix_world.to_3x3()
+    w = np.array(tuple(rot @ Vector((SOFTBOX["target_screen"][0], SOFTBOX["target_screen"][1], 0.0)).normalized()))
+    r = SOFTBOX["target_d"] * IRIS_REL * EYEBALL_UV
+    cu = UV_CENTRES[0]
+    apex = _uv_to_world(P, U, cu)
+    ring = [_uv_to_world(P, U, (cu[0] + r * np.cos(t), cu[1] + r * np.sin(t))) for t in np.linspace(0, 2 * np.pi, 72, endpoint=False)]
+    pt = max((q for q in ring if q is not None), key=lambda q: float((q - apex) @ w))
+    side = "L" if pt[0] > 0 else "R"
+    n = pt - _CORNEA[side]["C"]
+    n /= np.linalg.norm(n)
+    v = -np.array(tuple(cam.matrix_world.to_3x3() @ Vector((0.0, 0.0, -1.0))))
+    ldir = 2 * (n @ v) * n - v
+    data = bpy.data.lights.new("EyeSoftbox", "AREA")
+    data.shape = "RECTANGLE"
+    data.size, data.size_y = SOFTBOX["size"]
+    data.energy = SOFTBOX["power"]
+    obj = bpy.data.objects.new("EyeSoftbox", data)
+    sc.collection.objects.link(obj)
+    obj.location = Vector(tuple(pt + ldir * SOFTBOX["distance"]))
+    obj.rotation_euler = Vector(tuple(-ldir)).to_track_quat("-Z", "Y").to_euler()
+    obj.visible_camera = obj.visible_diffuse = obj.visible_transmission = obj.visible_volume_scatter = False
+    obj.light_linking.receiver_collection = coll
+    return (f"eye catchlight {cam.name}: area {SOFTBOX['size']} m, {SOFTBOX['power']} W, glossy only, linked to {eyes.name}; "
+            f"target {side} eye d {SOFTBOX['target_d']} toward screen {SOFTBOX['target_screen']}, light dir {np.round(ldir, 3).tolist()}")
