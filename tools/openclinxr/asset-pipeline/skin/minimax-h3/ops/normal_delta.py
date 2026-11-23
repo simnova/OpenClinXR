@@ -4,6 +4,9 @@
 
 dst = base skin files, src albedo, normal = normalize(base normal + gain * (derived(src albedo) - derived(base albedo))).
 Used after render_edit bakes, whose own normal is derived from albedo alone and would drop normal_base relief.
+--zones <pore_map zone>... --zone-gain g (default 1.0 = off): inside those zones (mesh-smoothed edge) both the normal
+delta and the albedo edit (src - base, Lab) are scaled by g, e.g. the nose bridge where an edit's fine band reads as
+speckled sheen while the age lines it carries elsewhere are kept.
 """
 from __future__ import annotations
 
@@ -31,6 +34,8 @@ def main() -> None:
     ap.add_argument("--gain", type=float, default=1.0)
     ap.add_argument("--scalp-gain", type=float, default=1.0, help="delta scale on the scalp field (tzone.scalp_field)")
     ap.add_argument("--scalp-blur", type=float, default=0.0, help="delta blur (texels) on the scalp field")
+    ap.add_argument("--zones", nargs="*", default=[], help="pore_map zones (e.g. bridge nose) for --zone-gain")
+    ap.add_argument("--zone-gain", type=float, default=1.0)
     a = ap.parse_args()
     run, src, dst = Path(a.run), Path(a.src), Path(a.dst)
     base = run / a.base
@@ -49,15 +54,26 @@ def main() -> None:
         if a.scalp_blur > 0:
             soft = cv2.GaussianBlur(soft.astype(np.float32), (0, 0), a.scalp_blur)
         d = sc * soft + (1 - sc) * d
+    zf = None
+    if a.zones and a.zone_gain != 1.0:
+        from ops import pore_map
+        reg = pore_map.regions(mesh, json.loads((run / "regions" / "regions.json").read_text())["browCutZ"])
+        zone = np.any([reg[z] for z in a.zones], axis=0).astype(np.float64)
+        zf = (1 - np.clip(tzone.vertex_field(mesh, zone, iters=4), 0, 1) * (1 - a.zone_gain))[..., None]
+        d = d * zf
     v = L.read_rgb(base / "normal.png") * 2 - 1 + d
     v /= np.linalg.norm(v, axis=-1, keepdims=True) + 1e-9
     dst.mkdir(parents=True, exist_ok=True)
     for p in base.iterdir():
         if p.is_file():
             shutil.copy2(p, dst / p.name)
-    shutil.copy2(src / "albedo.png", dst / "albedo.png")
+    if zf is None:
+        shutil.copy2(src / "albedo.png", dst / "albedo.png")
+    else:
+        l0, l1 = L.to_lab(a0), L.to_lab(a1)
+        L.write_png(dst / "albedo.png", np.clip(L.to_rgb(l0 + zf * (l1 - l0)), 0, 1))
     L.write_png(dst / "normal.png", v * 0.5 + 0.5)
-    L.emit({"stage": "normal_delta", "dst": str(dst), "gain": a.gain, "scalpGain": a.scalp_gain, "scalpBlur": a.scalp_blur})
+    L.emit({"stage": "normal_delta", "dst": str(dst), "gain": a.gain, "scalpGain": a.scalp_gain, "scalpBlur": a.scalp_blur, **({"zones": a.zones, "zoneGain": a.zone_gain} if zf is not None else {})})
 
 
 if __name__ == "__main__":

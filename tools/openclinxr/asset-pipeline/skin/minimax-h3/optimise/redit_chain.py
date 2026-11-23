@@ -7,7 +7,8 @@ reads the previous step's skin dir and writes <out>/<i>-<op>. Ops: seam_fade (op
 mirror (optional "weight": "prev"), bake (view, sha, srcdir, sigma_px, gain, fine_gain,
 normal_share, brow_dark, brow_dilate, scalp_mm, facing), cover_units (units), band_scale (units, lo, hi, scale), tzone (delta),
 lip_detail (seed, lines, vermilion), full_skin_maps (scalp_gain, scalp_blur, scalp_albedo_fine); SCRIPT_OPS take
-their CLI flags as keys (dict values go to a JSON file, canthus "sclera" is written as sclera.json).
+their CLI flags as keys (dict values go to a JSON file, canthus "sclera" is written as sclera.json; a string "@<i>"
+is the absolute path of this build's step-<i> output, e.g. normal_delta "base": "@11").
 """
 from __future__ import annotations
 
@@ -35,6 +36,8 @@ def script_op(op: str, st: dict, run: Path, cur: Path, dst: Path) -> None:
         if k in {"op", "sclera"}:
             continue
         v = raw
+        if isinstance(raw, str) and raw[:1] == "@" and raw[1:].isdigit():   # "@11": this build's step-11 output
+            v = next(q for q in dst.parent.glob(f"{int(raw[1:]):02d}-*") if q.is_dir())
         if isinstance(raw, dict):
             f = dst.parent / f"{dst.name}-{k}.json"
             f.parent.mkdir(parents=True, exist_ok=True)
