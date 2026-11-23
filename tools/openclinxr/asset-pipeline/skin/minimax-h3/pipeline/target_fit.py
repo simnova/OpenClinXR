@@ -20,8 +20,9 @@ import numpy as np
 
 from lib import blender_run
 from lib import skinlib as L
+from lib.paths import STATION
 
-HERE = Path(__file__).resolve().parents[1]
+HERE = STATION
 REGIONS = ("face", "upper_arm", "forearm", "hand", "torso", "thigh")
 
 

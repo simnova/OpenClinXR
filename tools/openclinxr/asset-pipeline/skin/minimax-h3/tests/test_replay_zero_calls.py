@@ -1,3 +1,4 @@
+"""Replay makes zero provider calls and rebuilds the route composite byte-identical from recorded picks."""
 import os
 import tempfile
 import unittest

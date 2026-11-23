@@ -23,8 +23,9 @@ from PIL import Image
 
 from pipeline import composite as C
 from lib import skinlib as L
+from lib.paths import STATION
 
-HERE = Path(__file__).resolve().parents[1]
+HERE = STATION
 SCRIPT_OPS = {"eyelid_clean", "pore_map", "face_sheen", "canthus", "crease_clean", "normal_lowband", "island_lowpass", "normal_base", "highlight_clean", "normal_delta", "side_lowband"}
 
 

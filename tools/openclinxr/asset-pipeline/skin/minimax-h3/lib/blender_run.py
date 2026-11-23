@@ -15,9 +15,11 @@ import sys
 import time
 from pathlib import Path
 
+from lib.paths import STATION, repo_root
+
 BLENDER = "/Applications/Blender-5.3.app/Contents/MacOS/Blender"
-RENDER_SKIN = Path(__file__).resolve().parents[1] / "blender" / "render_skin.py"
-ROOT = Path(__file__).resolve().parents[6]
+RENDER_SKIN = STATION / "blender" / "render_skin.py"
+ROOT = repo_root()
 STALL_CPU_S = 1.0
 POLL_S = 5.0
 EXIT = {"ok": 0, "stall": 3, "budget": 4, "script_error": 5, "exit_nonzero": 6}

@@ -95,7 +95,7 @@ def normal_scale(base_rgb: np.ndarray, body: np.ndarray, tex: np.ndarray) -> flo
     return NORMAL_TILT_P99 / p99 if p99 > 0 else 0.0
 
 
-def derive_maps(albedo: np.ndarray, body: np.ndarray, lips: np.ndarray, s: float, tex: np.ndarray):
+def derive_maps(albedo: np.ndarray, body: np.ndarray, lips: np.ndarray, s: float, tex: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     sx, sy = _slope(albedo, tex, body)
     w = s * edge_weight(body)
     # OpenGL +Y: green points to +v, and image rows grow toward -v.

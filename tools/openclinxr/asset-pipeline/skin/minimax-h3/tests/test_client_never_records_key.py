@@ -1,3 +1,4 @@
+"""The OpenRouter client writes no byte holding the API key, hashes references, and refuses live calls under replay."""
 import os
 import tempfile
 import unittest

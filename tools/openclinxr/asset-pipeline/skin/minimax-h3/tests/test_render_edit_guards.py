@@ -1,3 +1,4 @@
+"""render_edit guards: spend sums every calls dir, the cap refuses before any network, align undoes a shift."""
 import json
 import os
 import tempfile

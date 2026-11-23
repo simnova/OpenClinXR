@@ -9,25 +9,21 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 import cv2
 import numpy as np
+import numpy.typing as npt
 from PIL import Image
 from skimage.color import rgb2lab
 
+from lib.paths import DATA, repo_root
+from lib.paths import STATION as TOOL_DIR
+
+__all__ = ["DATA", "TOOL_DIR", "repo_root"]  # re-exported for callers of L.DATA / L.repo_root()
+
 ATLAS = 4096
-TOOL_DIR = Path(__file__).resolve().parents[1]
-DATA = TOOL_DIR / "data"
-
-
-def repo_root() -> Path:
-    p = TOOL_DIR
-    for _ in range(8):
-        if (p / "pnpm-workspace.yaml").exists():
-            return p
-        p = p.parent
-    raise RuntimeError("repo root (pnpm-workspace.yaml) not found above " + str(TOOL_DIR))
 
 
 def sha256_file(path: str | os.PathLike) -> str:
@@ -63,7 +59,7 @@ def write_png(path: str | os.PathLike, arr: np.ndarray) -> str:
     return sha256_file(path)
 
 
-def write_json(path: str | os.PathLike, obj) -> str:
+def write_json(path: str | os.PathLike, obj: object) -> str:
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     data = (json.dumps(obj, indent=2, sort_keys=True) + "\n").encode()
     Path(path).write_bytes(data)
@@ -100,7 +96,7 @@ def to_rgb(lab: np.ndarray) -> np.ndarray:
     return np.clip(c, 0.0, 1.0).astype(np.float32)
 
 
-def token_lab(rgb_token) -> np.ndarray:
+def token_lab(rgb_token: Sequence[float]) -> np.ndarray:
     """Tone token (encoded sRGB triple, reference_constants.json) to CIELAB D65."""
     return rgb2lab(np.array([[rgb_token]], dtype=np.float64))[0, 0]
 
@@ -121,7 +117,7 @@ def mid_band(img: np.ndarray, s_lo: float, s_hi: float) -> np.ndarray:
     return gauss(img, s_lo) - gauss(img, s_hi)
 
 
-def resize(img: np.ndarray, size_wh: tuple[int, int], interp=cv2.INTER_LANCZOS4) -> np.ndarray:
+def resize(img: np.ndarray, size_wh: tuple[int, int], interp: int = cv2.INTER_LANCZOS4) -> np.ndarray:
     w, h = int(size_wh[0]), int(size_wh[1])
     return cv2.resize(np.asarray(img, dtype=np.float32), (w, h), interpolation=interp)
 
@@ -156,7 +152,7 @@ def face_uv_polys(mesh: dict, size: int = ATLAS) -> list[np.ndarray]:
     return polys
 
 
-def raster_faces(polys: list[np.ndarray], faces, size: int = ATLAS, values=None) -> np.ndarray:
+def raster_faces(polys: list[np.ndarray], faces: Iterable[int], size: int = ATLAS, values: npt.ArrayLike | None = None) -> np.ndarray:
     """Fill the listed polygons. values: None -> 1.0 mask; else per-face vectors (len(faces) x C)."""
     if values is None:
         out = np.zeros((size, size), np.uint8)
@@ -190,6 +186,6 @@ def dilate(mask: np.ndarray, texels: int) -> np.ndarray:
     return (dist <= texels).astype(np.float64)
 
 
-def emit(obj) -> None:
+def emit(obj: object) -> None:
     """Every stage script ends by printing one JSON line."""
     print(json.dumps(obj, sort_keys=True))

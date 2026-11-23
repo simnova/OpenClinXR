@@ -62,7 +62,7 @@ def eye_hulls(mesh: dict) -> list[tuple[np.ndarray, np.ndarray]]:
     return sorted(out, key=lambda e: e[0][0])
 
 
-def bake_positions(mesh: dict, cen: np.ndarray, reach: float = 0.03):
+def bake_positions(mesh: dict, cen: np.ndarray, reach: float = 0.03) -> tuple[np.ndarray, np.ndarray]:
     """Per-texel rest position for body faces within reach of cen."""
     v, st, ct, lv = mesh["vertices"], mesh["poly_start"], mesh["poly_count"], mesh["loop_vert"]
     polys = L.face_uv_polys(mesh)

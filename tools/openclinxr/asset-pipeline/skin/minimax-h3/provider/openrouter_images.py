@@ -133,7 +133,7 @@ class FixtureTransport:
         return self.responses.pop(0)
 
 
-def classify(status: int, payload, n: int) -> str:
+def classify(status: int, payload: object, n: int) -> str:
     text = json.dumps(payload) if not isinstance(payload, str) else payload
     if status == 200 and isinstance(payload, dict):
         got = sum(1 for d in payload.get("data", []) if d.get("b64_json"))
