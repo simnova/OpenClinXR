@@ -8,7 +8,9 @@ finger webs and the wrist. Per vertex, the low-band Lab (masked gauss --sigma te
 is averaged over all its UV loops, which makes it continuous across the seam, then smoothed --iters
 neighbour steps over the mesh. Each texel within --cm (rest-pose distance to the nearest seam vertex)
 moves its low band toward that field by gain x (1 - smoothstep(d / cm)); detail above the low band is kept.
-Normal and roughness are kept. Writes palm-blend.png (the weight).
+Roughness is kept. --normal-fade k scales the normal map's tilt by (1 - k x weight) (0 = normal kept): the H3
+crease detail on each side ends at the seam and shows as a faint line under grazing light (item 18z17).
+Writes palm-blend.png (the weight).
 """
 from __future__ import annotations
 
@@ -122,6 +124,7 @@ def main() -> None:
     ap.add_argument("--sigma", type=float, default=8.0, help="low-band gauss, texels, inside each lobe")
     ap.add_argument("--iters", type=int, default=6, help="mesh neighbour smoothing steps of the seam colour field")
     ap.add_argument("--gain", type=float, default=1.0)
+    ap.add_argument("--normal-fade", type=float, default=0.0, help="normal tilt x (1 - this x weight); 0 = normal kept")
     a = ap.parse_args()
     run, src, dst = Path(a.run), Path(a.src), Path(a.dst)
     lab, w, info = blend(run, L.to_lab(L.read_rgb(src / "albedo.png")), a.cm, a.sigma, a.iters, a.gain)
@@ -130,9 +133,14 @@ def main() -> None:
         for p in src.iterdir():
             if p.is_file() and p.name not in {"albedo.png", "palm-blend.png"}:
                 shutil.copy2(p, dst / p.name)
+    if a.normal_fade > 0:
+        nrm = L.read_rgb(src / "normal.png")
+        flat = np.array([0.5, 0.5, 1.0], np.float32)
+        k = (1 - a.normal_fade * np.clip(w, 0, 1))[..., None]
+        L.write_png(dst / "normal.png", np.clip(flat + (nrm - flat) * k, 0, 1))
     L.write_png(dst / "albedo.png", np.clip(L.to_rgb(lab), 0, 1))
     L.write_png(dst / "palm-blend.png", np.clip(w, 0, 1))
-    L.emit(info | {"cm": a.cm, "sigma": a.sigma, "iters": a.iters, "gain": a.gain})
+    L.emit(info | {"cm": a.cm, "sigma": a.sigma, "iters": a.iters, "gain": a.gain, "normalFade": a.normal_fade})
 
 
 if __name__ == "__main__":

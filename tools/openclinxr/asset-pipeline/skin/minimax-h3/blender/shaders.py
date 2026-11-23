@@ -94,7 +94,7 @@ def pore_shader(basemesh, skin_dir: Path, gain: float, spacing_mm: float, body_m
                 rough: float = PORE_ROUGH, depth: float = 1.0, spec_occl: float = 0.0, graze: float = 0.0,
                 micro: str = "", micro_mm: float = 50.0, micro_amp: float = 0.0,
                 lines_small_mm: float = 0.0, ridge_mm: float = 0.0, ridge_depth: float = RIDGE_DEPTH,
-                lines_xl_mm: float = 0.0, bare_nails: bool = False) -> str:
+                lines_xl_mm: float = 0.0, bare_nails: bool = False, sss_cavity: float = 0.0) -> str:
     """Pores at one physical scale on every skin material (lips excluded). The atlas resolves
     0.15-0.6 mm detail only on the face (0.16-0.24 mm/texel); arms, torso and legs sit at
     0.32-0.54 mm/texel, so their pores cannot live in the maps. Two object-space Voronoi (F1)
@@ -102,7 +102,8 @@ def pore_shader(basemesh, skin_dir: Path, gain: float, spacing_mm: float, body_m
     colour (0.6..1.4 x PORE_RADIUS). With pore-map.png in the skin (pore_map.py), R x 1.5 scales
     the pit depth, G picks the coarse lattice and B x 2 scales the pit radius; without it, depth 1
     on the fine lattice. bare_nails: the finger- and toenail materials get no pore shader (operator 2026-11-23:
-    "no mesh should be on fingernails")."""
+    "no mesh should be on fingernails"). sss_cavity k: a nonzero unlinked Subsurface Weight w becomes w x max(0, 1 + h x k),
+    so a pit (h -1 at its centre) scatters less and keeps its diffuse shading (skin-optics plan P3)."""
     if gain <= 0:
         return "pore shader: off"
     pmap = skin_dir / "pore-map.png"
@@ -351,6 +352,9 @@ def pore_shader(basemesh, skin_dir: Path, gain: float, spacing_mm: float, body_m
                 Lk.new(c, comb.inputs[ch])
             Lk.new(comb.outputs["Color"], mixc.inputs["B"])
             Lk.new(mixc.outputs["Result"], bsdf.inputs["Base Color"])
+        sw = bsdf.inputs["Subsurface Weight"]
+        if sss_cavity > 0 and not sw.is_linked and sw.default_value > 0:   # pits scatter less: keep their diffuse shading
+            Lk.new(math("MULTIPLY", sw.default_value, math("MAXIMUM", math("ADD", math("MULTIPLY", h, sss_cavity), 1.0), 0.0)), sw)
         if bsdf.inputs["Roughness"].is_linked:      # pits hold sebum and shade: rougher, no sparkle
             r_src = bsdf.inputs["Roughness"].links[0].from_socket
             Lk.new(math("SUBTRACT", r_src, math("MULTIPLY", h, rough)), bsdf.inputs["Roughness"])
@@ -362,7 +366,7 @@ def pore_shader(basemesh, skin_dir: Path, gain: float, spacing_mm: float, body_m
     return (f"pore shader: gain {gain}, spacing {spacing_mm} mm, body spacing {body_mm} mm, furrow cell {furrow_mm} mm, lines {lines_mm} mm, "
             f"{f'lines small {lines_small_mm} mm (furrow-map), ' if lines_small_mm > 0 else ''}{f'lines xl {lines_xl_mm} mm, ' if lines_xl_mm > 0 else ''}"
             f"{'bare nails, ' if bare_nails else ''}{f'ridges {ridge_mm} mm x {ridge_depth}, ' if ridge_mm > 0 else ''}"
-            f"cavity {cavity}, map {'pore-map' if pmap.exists() else 'none'}, body map {(skin_dir / 'pore-body.png').exists()}, "
+            f"{f'sss cavity {sss_cavity}, ' if sss_cavity > 0 else ''}cavity {cavity}, map {'pore-map' if pmap.exists() else 'none'}, body map {(skin_dir / 'pore-body.png').exists()}, "
             f"materials {sorted(done)}")
 
 

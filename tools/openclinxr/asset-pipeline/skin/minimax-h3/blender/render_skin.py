@@ -89,6 +89,8 @@ def main(argv: list[str]) -> None:
                          "diffusion length (Weyrich 2006 face mean 1.82 1.02 0.65)")
     ap.add_argument("--sss-method", choices=["RANDOM_WALK", "RANDOM_WALK_SKIN", "BURLEY"],
                     help="with --sss-weight: Principled subsurface method (unset keeps the node default RANDOM_WALK)")
+    ap.add_argument("--sss-cavity", type=float, default=0.0,
+                    help="with --sss-weight and --pores: Subsurface Weight x max(0, 1 + pit height x this) (0 = off)")
     ap.add_argument("--sss-ior", type=float, help="with --sss-weight: Subsurface IOR (node default 1.4)")
     ap.add_argument("--sss-aniso", type=float, help="with --sss-weight: Subsurface Anisotropy (node default 0; skin ~0.8)")
     ap.add_argument("--skin-ior", type=float, help="base IOR on every skin material but the lips (MAKESKIN 1.45; skin 1.4, F0 0.028)")
@@ -298,7 +300,8 @@ def main(argv: list[str]) -> None:
         notes.append(f"{label}: " + pore_shader(basemesh, skin_dir, a.pores, a.pore_spacing, a.pore_body_spacing, a.furrow, a.pore_cavity, a.furrow_lines,
                                                           a.pore_rough, a.pore_depth, a.pore_spec_occl, a.pore_graze,
                                                           a.micro, a.micro_mm, a.micro_amp,
-                                                          a.furrow_lines_small, a.ridges, a.ridge_depth, a.furrow_lines_xl, a.bare_nails))
+                                                          a.furrow_lines_small, a.ridges, a.ridge_depth, a.furrow_lines_xl, a.bare_nails,
+                                                          a.sss_cavity))
         stray = sorted({bpy.path.abspath(n.image.filepath) for m in basemesh.data.materials if m and m.use_nodes
                         for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image and n.image.filepath
                         and Path(bpy.path.abspath(n.image.filepath)).parent.resolve() != skin_dir.resolve()
