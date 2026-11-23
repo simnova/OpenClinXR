@@ -335,7 +335,7 @@ def eye_specular(eyes) -> str:
     g.links.new(pupil.outputs[0], rough.inputs["Factor"]); g.links.new(zone.outputs["Result"], rough.inputs["A"])
     rough.inputs["B"].default_value = 1.0
     g.links.new(rough.outputs["Result"], bsdf.inputs["Roughness"])
-    spec = N("ShaderNodeMapRange"); spec.interpolation_type = "SMOOTHSTEP"
+    spec = N("ShaderNodeMapRange"); spec.interpolation_type = "SMOOTHSTEP"; spec.name = "IrisSpecZone"
     spec.inputs["From Min"].default_value, spec.inputs["From Max"].default_value = 0.98, 1.02
     spec.inputs["To Min"].default_value, spec.inputs["To Max"].default_value = SPEC["iris_spec"], 0.5
     g.links.new(pos, spec.inputs["Value"])
@@ -384,3 +384,71 @@ def eye_look(eyes, look: str, eye_color: str | None, root) -> list[str]:
     if look == "vitruvian" and eye_color not in VIT_PROCEDURAL:
         notes.append(eye_specular(eyes))
     return notes
+
+
+# Step 3 (opt-in --eye-catchlight): corneal curvature in the coat normal plus one eye-only softbox.
+CORNEA = {"radius": 0.0078, "blend_mm": 0.5, "iris_spec": 0.0}
+SOFTBOX = {"size": (0.05, 0.05), "distance": 0.45, "power": 2.0, "target_d": 0.45, "target_screen": (-1.0, 0.6)}
+_CORNEA: dict = {}
+
+
+def eye_cornea(eyes) -> str:
+    """Coat Normal = normalize(P - C) over the iris disc, blended to the geometry normal across
+    CORNEA blend_mm outside it. C = apex - radius x axis per eye; apex = the evaluated surface point at
+    the UV iris centre, axis = apex minus the least-squares sphere centre of that eye's vertices.
+    Shading only: the vertices are read, never written. Call after the mesh is posed."""
+    import bpy  # type: ignore
+    import numpy as np
+    reg = eye_registration(eyes)
+    ev = eyes.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    me = ev.to_mesh()
+    V = np.array([tuple(ev.matrix_world @ v.co) for v in me.vertices])
+    ev.to_mesh_clear()
+    nt, grp, g = _eye_group(eyes)
+    out = {}
+    for side, rec in reg["eyes"].items():
+        apex = np.array(rec["apex"])
+        pts = V[np.sign(V[:, 0]) == np.sign(apex[0])]
+        A = np.c_[2 * pts, np.ones(len(pts))]
+        sol = np.linalg.lstsq(A, (pts ** 2).sum(1), rcond=None)[0]
+        ctr, rad = sol[:3], float(np.sqrt(sol[3] + sol[:3] @ sol[:3]))
+        axis = (apex - ctr) / np.linalg.norm(apex - ctr)
+        out[side] = {"apex": apex, "axis": axis, "C": apex - CORNEA["radius"] * axis, "ball_radius_mm": rad * 1000,
+                     "r_iris_mm": rec["iris_diameter_mm_proc"] / 2}
+    _CORNEA.clear()
+    _CORNEA.update(out)
+    # material: per-eye C picked by the sign of world x
+    T = nt.nodes.new
+    geo = T("ShaderNodeNewGeometry")
+    sep = T("ShaderNodeSeparateXYZ"); nt.links.new(geo.outputs["Position"], sep.inputs[0])
+    left = T("ShaderNodeMath"); left.operation = "GREATER_THAN"; left.inputs[1].default_value = 0.0
+    nt.links.new(sep.outputs["X"], left.inputs[0])
+    pick = T("ShaderNodeMix"); pick.data_type = "VECTOR"
+    pick.inputs[4].default_value, pick.inputs[5].default_value = tuple(out["R"]["C"]), tuple(out["L"]["C"])
+    nt.links.new(left.outputs[0], pick.inputs["Factor"])
+    sub = T("ShaderNodeVectorMath"); sub.operation = "SUBTRACT"
+    nt.links.new(geo.outputs["Position"], sub.inputs[0]); nt.links.new(pick.outputs[1], sub.inputs[1])
+    nrm = T("ShaderNodeVectorMath"); nrm.operation = "NORMALIZE"; nt.links.new(sub.outputs[0], nrm.inputs[0])
+    g.interface.new_socket("CorneaNormal", in_out="INPUT", socket_type="NodeSocketVector")
+    nt.links.new(nrm.outputs[0], grp.inputs["CorneaNormal"])
+    # group: blend by PositionWithinIris (1.0 = iris edge) to the shading normal
+    N = g.nodes.new
+    gi = next(n for n in g.nodes if n.type == "GROUP_INPUT")
+    gg = N("ShaderNodeNewGeometry")
+    edge = 1.0 + CORNEA["blend_mm"] / out["L"]["r_iris_mm"]
+    f = N("ShaderNodeMapRange"); f.interpolation_type = "SMOOTHSTEP"
+    f.inputs["From Min"].default_value, f.inputs["From Max"].default_value = 1.0, edge
+    f.inputs["To Min"].default_value, f.inputs["To Max"].default_value = 1.0, 0.0
+    g.links.new(g.nodes["EyeCoordinateInfo"].outputs["PositionWithinIris"], f.inputs["Value"])
+    mix = N("ShaderNodeMix"); mix.data_type = "VECTOR"
+    g.links.new(f.outputs["Result"], mix.inputs["Factor"])
+    g.links.new(gg.outputs["Normal"], mix.inputs[4]); g.links.new(gi.outputs["CorneaNormal"], mix.inputs[5])
+    n2 = N("ShaderNodeVectorMath"); n2.operation = "NORMALIZE"; g.links.new(mix.outputs[1], n2.inputs[0])
+    g.links.new(n2.outputs[0], g.nodes["Principled BSDF"].inputs["Coat Normal"])
+    # the stroma sits under the aqueous (index-matched): only the coat reflects the softbox. A base
+    # specular lobe on the bumped iris rendered a white glitter veil at 34 deg (MY GRADE, 34L far eye).
+    zone = g.nodes.get("IrisSpecZone")
+    if zone is not None:
+        zone.inputs["To Min"].default_value = CORNEA["iris_spec"]
+    return "eye cornea: " + "; ".join(f"{s} ball r {v['ball_radius_mm']:.2f} mm, axis {np.round(v['axis'], 3).tolist()}, cornea r {CORNEA['radius'] * 1000} mm"
+                                      for s, v in out.items()) + f", blend to PositionWithinIris {edge:.3f}"
