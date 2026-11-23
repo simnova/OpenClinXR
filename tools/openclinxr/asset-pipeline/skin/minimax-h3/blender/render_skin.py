@@ -38,7 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from blender import base_body  # noqa: E402
 from blender.body import bone_world, deform, frames, jaw_close, subdivide, tpose  # noqa: E402
 from blender.cameras import closeup_camera, dump_screen, face_camera, place_camera, turnaround_cameras, view_camera  # noqa: E402
-from blender.eyes import SCLERA, SCLERA_NODES, assert_same_geometry, eye_geometry_hash, eye_pixel_map, eye_registration, find_eyes, set_sclera  # noqa: E402
+from blender.eyes import EYE_LOOKS, SCLERA, SCLERA_NODES, assert_same_geometry, eye_geometry_hash, eye_look, eye_pixel_map, eye_registration, find_eyes, set_sclera  # noqa: E402
 from blender.fur import body_fur, finger_mask  # noqa: E402
 from blender import scene  # noqa: E402
 from blender.scene import set_region, setup_scene, turnaround_scene  # noqa: E402
@@ -69,6 +69,8 @@ def main(argv: list[str]) -> None:
                          "time; 1 for renders comparable with 2026-11-20..22 ones, 0 with older ones")
     ap.add_argument("--eyelashes", choices=["01", "02", "03", "04", "05"], help="fit CC0 Mindfront mesh eyelashes")
     ap.add_argument("--canthus", action="store_true", help="pink conjunctiva toward the canthi and a plica on the sclera")
+    ap.add_argument("--eye-look", choices=EYE_LOOKS, default="procedural",
+                    help="iris: Vitruvian CC0 photo iris on the iris disc only (eye plan step 1); procedural: MPFB EnhancedEye as is")
     ap.add_argument("--eye-ref", help="json with the expected eye geometry hashes (verts, eval_verts, matrix_world, dimensions); "
                                       "a render whose eyeball differs exits non-zero")
     ap.add_argument("--eye-dump", action="store_true",
@@ -125,6 +127,7 @@ def main(argv: list[str]) -> None:
     eyes = find_eyes()
     eye_geo = {"after_dress": eye_geometry_hash(eyes)} if eyes else {}
     if eyes:
+        notes += eye_look(eyes, a.eye_look, phenotype.get("eye_color"), root)
         eye_geo["after_look"] = eye_geometry_hash(eyes)
         assert_same_geometry(eye_geo["after_dress"], eye_geo["after_look"], "eye look")
     setup_scene(a.samples, a.res)

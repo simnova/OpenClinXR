@@ -41,12 +41,11 @@ def _components(mask: np.ndarray) -> list[dict]:
     for k in range(1, n):
         ys, xs = np.nonzero(lab == k)
         area = int(stats[k, cv2.CC_STAT_AREA])
-        if area >= 3:
-            ev = np.sort(np.linalg.eigvalsh(np.cov(np.stack([xs, ys]).astype(float)))) if area > 2 else np.array([1.0, 1.0])
-            rnd = float(np.sqrt(max(ev[1], 1e-6) / max(ev[0], 1e-6)))
-        else:
-            rnd = 1.0
-        out.append({"area": area, "roundness": round(rnd, 2), "cx": round(float(xs.mean()), 1), "cy": round(float(ys.mean()), 1)})
+        rnd = None   # major/minor axis ratio; undefined below 5 px (a 3-4 px line gives a 0 minor axis)
+        if area >= 5:
+            ev = np.sort(np.linalg.eigvalsh(np.cov(np.stack([xs, ys]).astype(float))))
+            rnd = round(float(np.sqrt(max(ev[1], 1e-6) / max(ev[0], 0.0833))), 2)
+        out.append({"area": area, "roundness": rnd, "cx": round(float(xs.mean()), 1), "cy": round(float(ys.mean()), 1)})
     return sorted(out, key=lambda c: -c["area"])
 
 
