@@ -52,12 +52,13 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Install vulture with mise
+      - name: Install vulture and ruff with mise
         uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
         with:
           # mise binary pin: the local mise version that ran the cruft gate, measured 2026-11-16 (`mise --version`).
           version: 2026.7.3
-          install_args: python@3.13 pipx:vulture
+          # pipx:ruff: the station-minimax-skin lint task runs `mise exec -- ruff check .` (mise.toml pin).
+          install_args: python@3.13 pipx:vulture pipx:ruff
           add_shims_to_path: false
           env: false
           export_path: false
@@ -159,3 +160,8 @@ jobs:
         run: |
           command -v python3
           pnpm packages:test --continue --log-order=stream
+
+      # 104/104 lint tasks passed locally, 0 cached, 2026-11-22 (`pnpm packages:lint --force`).
+      - name: Lint packages
+        if: ${{ !cancelled() && steps.test-tools.outcome != 'skipped' }}
+        run: pnpm packages:lint --continue
