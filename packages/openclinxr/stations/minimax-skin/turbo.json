@@ -16,6 +16,22 @@
         "$TURBO_ROOT$/tools/openclinxr/asset-pipeline/skin/minimax-h3/ruff.toml"
       ],
       "outputs": []
+    },
+    "test": {
+      "dependsOn": [
+        "build",
+        "^build"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "**/*.test.ts",
+        "vitest.config.ts",
+        "package.json",
+        "$TURBO_ROOT$/mise.toml",
+        "$TURBO_ROOT$/tools/openclinxr/asset-pipeline/skin/minimax-h3/**/*.py",
+        "$TURBO_ROOT$/tools/openclinxr/asset-pipeline/skin/minimax-h3/data/**"
+      ],
+      "outputs": []
     }
   }
 }

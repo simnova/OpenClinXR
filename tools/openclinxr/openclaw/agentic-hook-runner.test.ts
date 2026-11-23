@@ -9,6 +9,7 @@ import {
   buildArchitectureStep,
   buildBiomeStep,
   buildOutOfPackageLintStep,
+  buildOutOfPackagePyTestStep,
   buildE18eStep,
   buildKnipStep,
   buildTestTouchedStep,
@@ -17,6 +18,7 @@ import {
   classifyArchitectureInvocation,
   commitScopedGitEnv,
   loadOutOfPackageLintOwners,
+  loadOutOfPackageOwners,
   matchesAnyPath,
   repoGlobToRegExp,
   stagedFilesForPreCommit,
@@ -169,6 +171,20 @@ describe("agentic-hook-runner path-scoped architecture", () => {
     // counterweight: a tools .py no package lints, and an in-package file biome already covers, add no step
     expect(buildOutOfPackageLintStep(["tools/openclinxr/evidence/hair-prof1/deform.py"], loadOutOfPackageLintOwners())).toBeNull();
     expect(buildOutOfPackageLintStep(["packages/openclinxr/stations/minimax-skin/src/plan.ts"], loadOutOfPackageLintOwners())).toBeNull();
+  });
+
+  it("a staged station .py runs the turbo test of the package that declares the station **/*.py as a test input", () => {
+    const station = "tools/openclinxr/asset-pipeline/skin/minimax-h3/tests/test_architecture.py";
+    const owners = loadOutOfPackageOwners("test");
+    expect(buildOutOfPackagePyTestStep([station], owners)?.command).toEqual([
+      "pnpm", "exec", "turbo", "run", "test", "--filter", "@openclinxr/station-minimax-skin",
+    ]);
+    expect(stepsForProfile("pre-commit", [station]).some((s) => s.label === "Turbo test (out-of-package Python)")).toBe(true);
+    // counterweights: a .py owned only by a broad evidence glob (tools/openclinxr/evidence/**), station
+    // data files, and an app source that evidence packages list as test inputs add no pre-commit test step
+    expect(buildOutOfPackagePyTestStep(["tools/openclinxr/evidence/hair-prof1/deform.py"], owners)).toBeNull();
+    expect(buildOutOfPackagePyTestStep(["tools/openclinxr/asset-pipeline/skin/minimax-h3/data/replays.json"], owners)).toBeNull();
+    expect(buildOutOfPackagePyTestStep(["apps/ui-xr/src/main.ts"], owners)).toBeNull();
   });
 
   it("repoGlobToRegExp: ** spans zero or more folders, * stays inside one", () => {
