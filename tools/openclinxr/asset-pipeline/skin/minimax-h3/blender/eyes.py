@@ -312,12 +312,75 @@ def vitruvian_iris(eyes, eye_color: str | None, root) -> str:
     return f"eye look iris: {png.name}, hue offset {VIT_HUE}, UV scale {s:.4f}, fade PositionWithinIris {IRIS_MASK[0]}..{IRIS_MASK[1]}"
 
 
-EYE_LOOKS = ("procedural", "iris")
+# Step 2 specular split (plan values): matte stroma under a glossy tear-film coat
+SPEC = {"rough_iris": 0.45, "rough_sclera": 0.30, "coat": 0.6, "coat_rough": 0.03, "coat_ior": 1.376, "iris_spec": 0.4, "iris_bump": 0.05}
+
+
+def eye_specular(eyes) -> str:
+    """Step 2: base roughness and specular level by zone (iris rough_iris / iris_spec, sclera rough_sclera,
+    pupil kept rough), coat = the tear film (weight, roughness, IOR), and the bump height = IrisTex
+    luminance on the iris annulus (pupil and sclera keep MPFB's height), feeding the base Normal; Coat
+    Normal stays the geometry normal. Needs vitruvian_iris (IrisTex) first."""
+    nt, grp, g = _eye_group(eyes)
+    N = g.nodes.new
+    pos = g.nodes["EyeCoordinateInfo"].outputs["PositionWithinIris"]
+    bsdf = g.nodes["Principled BSDF"]
+    zone = N("ShaderNodeMapRange"); zone.interpolation_type = "SMOOTHSTEP"
+    zone.inputs["From Min"].default_value, zone.inputs["From Max"].default_value = 0.98, 1.02
+    zone.inputs["To Min"].default_value, zone.inputs["To Max"].default_value = SPEC["rough_iris"], SPEC["rough_sclera"]
+    g.links.new(pos, zone.inputs["Value"])
+    pupil = N("ShaderNodeMath"); pupil.operation = "LESS_THAN"
+    g.links.new(pos, pupil.inputs[0]); g.links.new(next(n for n in g.nodes if n.type == "GROUP_INPUT").outputs["PupilSize"], pupil.inputs[1])
+    rough = N("ShaderNodeMix"); rough.data_type = "FLOAT"
+    g.links.new(pupil.outputs[0], rough.inputs["Factor"]); g.links.new(zone.outputs["Result"], rough.inputs["A"])
+    rough.inputs["B"].default_value = 1.0
+    g.links.new(rough.outputs["Result"], bsdf.inputs["Roughness"])
+    spec = N("ShaderNodeMapRange"); spec.interpolation_type = "SMOOTHSTEP"
+    spec.inputs["From Min"].default_value, spec.inputs["From Max"].default_value = 0.98, 1.02
+    spec.inputs["To Min"].default_value, spec.inputs["To Max"].default_value = SPEC["iris_spec"], 0.5
+    g.links.new(pos, spec.inputs["Value"])
+    g.links.new(spec.outputs["Result"], bsdf.inputs["Specular IOR Level"])
+    bsdf.inputs["Coat IOR"].default_value = SPEC["coat_ior"]
+    grp.inputs["Clearcoat"].default_value = SPEC["coat"]
+    grp.inputs["Clearcoat Roughness"].default_value = SPEC["coat_rough"]
+    lum = N("ShaderNodeRGBToBW")
+    g.links.new(g.nodes["IrisTexMix"].inputs["B"].links[0].from_socket, lum.inputs["Color"])
+    inner = N("ShaderNodeMapRange"); inner.interpolation_type = "SMOOTHSTEP"
+    inner.inputs["From Min"].default_value, inner.inputs["From Max"].default_value = 0.32, 0.36
+    outer = N("ShaderNodeMapRange"); outer.interpolation_type = "SMOOTHSTEP"
+    outer.inputs["From Min"].default_value, outer.inputs["From Max"].default_value = 0.92, 0.97
+    outer.inputs["To Min"].default_value, outer.inputs["To Max"].default_value = 1.0, 0.0
+    for r in (inner, outer):
+        g.links.new(pos, r.inputs["Value"])
+    m1 = N("ShaderNodeMath"); m1.operation = "MULTIPLY"
+    g.links.new(inner.outputs["Result"], m1.inputs[0]); g.links.new(outer.outputs["Result"], m1.inputs[1])
+    # iris annulus: photo luminance; pupil and sclera keep MPFB's height (a sclera change is Step 5's)
+    h = N("ShaderNodeMix"); h.data_type = "FLOAT"
+    g.links.new(m1.outputs[0], h.inputs["Factor"])
+    g.links.new(g.nodes["Bump"].inputs["Height"].links[0].from_socket, h.inputs["A"])
+    # Bump strength stays MPFB's IrisBumpStrength (it also shapes the sclera, whose L* it sets: strength
+    # 0.1 there brightened the white +6 L* and lit lashes and lid margin up to 11/255); the photo height
+    # is scaled so the iris gets iris_bump.
+    k = N("ShaderNodeMath"); k.operation = "MULTIPLY"
+    k.inputs[1].default_value = SPEC["iris_bump"] / max(grp.inputs["IrisBumpStrength"].default_value, 1e-6)
+    g.links.new(lum.outputs["Val"], k.inputs[0])
+    g.links.new(k.outputs[0], h.inputs["B"])
+    g.links.new(h.outputs["Result"], g.nodes["Bump"].inputs["Height"])
+    return "eye look specular: " + json_compact(SPEC)
+
+
+def json_compact(d: dict) -> str:
+    return ", ".join(f"{k} {v}" for k, v in d.items())
+
+
+EYE_LOOKS = ("procedural", "iris", "vitruvian")
 
 
 def eye_look(eyes, look: str, eye_color: str | None, root) -> list[str]:
     """Apply an eye look on top of the MPFB EnhancedEye material; procedural changes nothing."""
     notes = []
-    if look == "iris":
+    if look in {"iris", "vitruvian"}:
         notes.append(vitruvian_iris(eyes, eye_color, root))
+    if look == "vitruvian" and eye_color not in VIT_PROCEDURAL:
+        notes.append(eye_specular(eyes))
     return notes
