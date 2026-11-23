@@ -82,6 +82,9 @@ def main() -> None:
     ap.add_argument("--coarse", type=float, default=1.0, help="facial coarse-lattice share x this, max 1 (recipe: age)")
     ap.add_argument("--temple", action="store_true", help="separate temple zone (off: temple is generic face)")
     ap.add_argument("--temple-x", type=float, default=0.0, help="with --temple: forehead beyond |x| > this (m) joins the temple")
+    ap.add_argument("--glabrous", action="store_true",
+                    help="also write furrow-weight.png: pore-body minus the palms (render_skin --furrow-lines/--furrow weight); "
+                         "palms are glabrous, ridged skin without the rhomboid furrow net")
     a = ap.parse_args()
     run, src, dst = Path(a.run), Path(a.src), Path(a.dst)
     mesh = L.load_mesh(run / "base" / "mesh.npz")
@@ -100,7 +103,11 @@ def main() -> None:
             shutil.copy2(p, dst / p.name)
     L.write_png(dst / "pore-map.png", np.dstack(chans))
     # body weight for render_skin --pore-body-spacing (follicle-spaced lattice off the face)
-    L.write_png(dst / "pore-body.png", np.clip(smooth(tzone.vertex_field(mesh, reg["body"].astype(np.float64), iters=12)), 0, 1))
+    body = np.clip(smooth(tzone.vertex_field(mesh, reg["body"].astype(np.float64), iters=12)), 0, 1)
+    L.write_png(dst / "pore-body.png", body)
+    if a.glabrous:
+        from ops.island_lowpass import palm_mask
+        L.write_png(dst / "furrow-weight.png", body * (1 - L.feather(palm_mask(run).astype(np.float32), 24.0)))
     L.emit({k: int(m.sum()) for k, m in reg.items()})
 
 

@@ -201,12 +201,13 @@ def pore_shader(basemesh, skin_dir: Path, gain: float, spacing_mm: float, body_m
             h = fine
         bmap = skin_dir / "pore-body.png"
         hb = None
-        if body_mm > 0 and bmap.exists():
-            # follicle-spaced lattice off the face: same pit size in mm as the fine lattice, lower density
+        if (body_mm > 0 or furrow_mm > 0 or lines_mm > 0) and bmap.exists():
+            # follicle-spaced lattice off the face: same pit size in mm as the fine lattice, lower density;
+            # body_mm 0 keeps the face lattices there and the relief below is added on top (pore-regression r4)
             bimg = N.new("ShaderNodeTexImage")
             bimg.image = bpy.data.images.get(bmap.name) or bpy.data.images.load(str(bmap))
             bimg.image.colorspace_settings.name = "Non-Color"
-            sparse = pits(body_mm, PORE_RADIUS * spacing_mm / body_mm)
+            sparse = pits(body_mm, PORE_RADIUS * spacing_mm / body_mm) if body_mm > 0 else 0.0
             if furrow_mm > 0:
                 for cell, half_w, f_depth, seed in ((furrow_mm, *FURROW_PRIMARY, 3.7),
                                                   (0.5 * furrow_mm, *FURROW_SECONDARY, 8.1)):
@@ -230,6 +231,14 @@ def pore_shader(basemesh, skin_dir: Path, gain: float, spacing_mm: float, body_m
                 micro_h = math("MULTIPLY", math("SUBTRACT", mimg.outputs["Color"], 0.5), 8.0 * micro_amp)
             if pm is not None:
                 sparse = math("MULTIPLY", sparse, math("MULTIPLY", pm.outputs["Red"], 1.5))
+            fmap = skin_dir / "furrow-weight.png"
+            if body_mm <= 0 and fmap.exists():     # pore_map --glabrous: no furrow net on the palms
+                fimg = N.new("ShaderNodeTexImage")
+                fimg.image = bpy.data.images.get(fmap.name) or bpy.data.images.load(str(fmap))
+                fimg.image.colorspace_settings.name = "Non-Color"
+                sparse = math("MULTIPLY", sparse, fimg.outputs["Color"])
+            if body_mm <= 0:
+                sparse = math("MINIMUM", h, sparse)
             bmix = N.new("ShaderNodeMix")
             bmix.data_type = "FLOAT"
             Lk.new(bimg.outputs["Color"], bmix.inputs["Factor"])
