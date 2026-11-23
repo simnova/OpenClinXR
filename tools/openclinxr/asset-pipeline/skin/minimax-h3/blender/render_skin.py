@@ -70,7 +70,8 @@ def main(argv: list[str]) -> None:
     ap.add_argument("--eyelashes", choices=["01", "02", "03", "04", "05"], help="fit CC0 Mindfront mesh eyelashes")
     ap.add_argument("--canthus", action="store_true", help="pink conjunctiva toward the canthi and a plica on the sclera")
     ap.add_argument("--eye-look", choices=EYE_LOOKS, default="procedural",
-                    help="iris: Vitruvian CC0 photo iris on the iris disc only (eye plan step 1); procedural: MPFB EnhancedEye as is")
+                    help="iris: Vitruvian CC0 photo iris on the iris disc only (eye plan step 1); vitruvian: iris plus the specular split "
+                         "(matte stroma, tear-film coat, iris-only bump; step 2); procedural: MPFB EnhancedEye as is")
     ap.add_argument("--eye-ref", help="json with the expected eye geometry hashes (verts, eval_verts, matrix_world, dimensions); "
                                       "a render whose eyeball differs exits non-zero")
     ap.add_argument("--eye-dump", action="store_true",
