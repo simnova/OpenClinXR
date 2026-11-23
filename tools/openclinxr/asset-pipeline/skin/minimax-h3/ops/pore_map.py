@@ -140,6 +140,8 @@ def main() -> None:
     ap.add_argument("--dst", required=True)
     ap.add_argument("--radius", type=float, default=1.0, help="facial pit radius x this (recipe: sex)")
     ap.add_argument("--depth", type=float, default=1.0, help="facial pit depth x this (verdicts8: 'pores a little less deep on face')")
+    ap.add_argument("--zone-depth", help="JSON file {zone: x}: per-zone pit depth on top of --depth (verdicts9: forehead, cheek "
+                                          "and chin read rougher than around the eyes, nose and mouth)")
     ap.add_argument("--coarse", type=float, default=1.0, help="facial coarse-lattice share x this, max 1 (recipe: age)")
     ap.add_argument("--temple", action="store_true", help="separate temple zone (off: temple is generic face)")
     ap.add_argument("--temple-x", type=float, default=0.0, help="with --temple: forehead beyond |x| > this (m) joins the temple")
@@ -163,7 +165,9 @@ def main() -> None:
     mesh = L.load_mesh(run / "base" / "mesh.npz")
     brow = json.loads((run / "regions" / "regions.json").read_text())["browCutZ"]
     reg = regions(mesh, brow, a.temple, a.temple_x)
-    zones = {k: z if k == "body" else (z[0] * a.depth, min(z[1] * a.coarse, 1.0), z[2] * a.radius) for k, z in ZONES.items()}
+    zd = json.loads(Path(a.zone_depth).read_text(encoding="utf-8")) if a.zone_depth else {}
+    zones = {k: z if k == "body" else (z[0] * a.depth * zd.get(k, 1.0), min(z[1] * a.coarse, 1.0), z[2] * a.radius)
+             for k, z in ZONES.items()}
     used = tzone.vertex_field(mesh, np.ones(len(mesh["vertices"])), iters=0) > 0.5
     smooth = lambda f: np.where(used, L.gauss(f * used, 10.0) / np.maximum(L.gauss(used.astype(np.float32), 10.0), 1e-3), 0)
     chans = []
