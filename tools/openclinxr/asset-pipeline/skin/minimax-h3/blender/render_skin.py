@@ -96,6 +96,9 @@ def main(argv: list[str]) -> None:
     ap.add_argument("--skin-coat", type=float, default=0.0,
                     help="T-zone sebum coat weight from tzone.png (skin-optics P6; 0 = off)")
     ap.add_argument("--skin-ior", type=float, help="base IOR on every skin material but the lips (MAKESKIN 1.45; skin 1.4, F0 0.028)")
+    ap.add_argument("--skin-sheen", type=float, default=0.0,
+                    help="Sheen Weight on every skin material but the lips (vellus-hair velvet, verdicts8 'toward velvety'; 0 = off)")
+    ap.add_argument("--skin-sheen-rough", type=float, default=0.5, help="with --skin-sheen: Sheen Roughness")
     ap.add_argument("--skin-spec", type=float, default=None,
                     help="Specular IOR Level on every skin material but the lips (MAKESKIN 0.5; lower absorbs more, probe)")
     ap.add_argument("--skin-rough-add", type=float, default=0.0,
@@ -277,6 +280,12 @@ def main(argv: list[str]) -> None:
                 for n in [n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"]:
                     n.inputs["IOR"].default_value = a.skin_ior
             notes.append(f"{label}: base IOR {a.skin_ior} on all skin materials but the lips")
+        if a.skin_sheen:
+            for m in [m for m in basemesh.data.materials if m and m.node_tree and not m.name.endswith(".lips")]:
+                for n in [n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"]:
+                    n.inputs["Sheen Weight"].default_value = a.skin_sheen
+                    n.inputs["Sheen Roughness"].default_value = a.skin_sheen_rough
+            notes.append(f"{label}: sheen {a.skin_sheen}, roughness {a.skin_sheen_rough} on all skin materials but the lips")
         if a.skin_spec is not None or a.skin_rough_add:
             notes.append(f"{label}: " + skin_surface(basemesh, a.skin_spec, a.skin_rough_add))
         if a.skin_coat:
