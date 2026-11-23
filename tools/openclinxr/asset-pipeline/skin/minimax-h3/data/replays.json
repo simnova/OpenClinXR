@@ -233,5 +233,10 @@
   "run": "reference_cast/robert_reference/run2",
   "chain": "redit/chain-a25.json",
   "check": "redit/chainbuild-a25/22-uv_pad"
+ },
+ {
+  "run": "reference_cast/robert_reference/run2",
+  "chain": "redit/chain-a29.json",
+  "check": "redit/chainbuild-a29/22-uv_pad"
  }
 ]

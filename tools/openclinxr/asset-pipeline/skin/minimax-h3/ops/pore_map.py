@@ -140,6 +140,8 @@ def main() -> None:
     ap.add_argument("--dst", required=True)
     ap.add_argument("--radius", type=float, default=1.0, help="facial pit radius x this (recipe: sex)")
     ap.add_argument("--depth", type=float, default=1.0, help="facial pit depth x this (verdicts8: 'pores a little less deep on face')")
+    ap.add_argument("--zone-iters", type=int, default=12, help="mesh-smoothing iterations of the face-zone pore map (wider = softer edge)")
+    ap.add_argument("--zone-blur", type=float, default=10.0, help="UV blur (texels) of the face-zone pore map after the mesh smoothing")
     ap.add_argument("--zone-depth", help="JSON file {zone: x}: per-zone pit depth on top of --depth (verdicts9: forehead, cheek "
                                           "and chin read rougher than around the eyes, nose and mouth)")
     ap.add_argument("--coarse", type=float, default=1.0, help="facial coarse-lattice share x this, max 1 (recipe: age)")
@@ -169,11 +171,11 @@ def main() -> None:
     zones = {k: z if k == "body" else (z[0] * a.depth * zd.get(k, 1.0), min(z[1] * a.coarse, 1.0), z[2] * a.radius)
              for k, z in ZONES.items()}
     used = tzone.vertex_field(mesh, np.ones(len(mesh["vertices"])), iters=0) > 0.5
-    smooth = lambda f: np.where(used, L.gauss(f * used, 10.0) / np.maximum(L.gauss(used.astype(np.float32), 10.0), 1e-3), 0)
+    smooth = lambda f, s=10.0: np.where(used, L.gauss(f * used, s) / np.maximum(L.gauss(used.astype(np.float32), s), 1e-3), 0)
     chans = []
     for c, scale in ((0, 1.5), (1, 1.0), (2, 2.0)):
         val = sum(zones[k][c] * m.astype(np.float64) for k, m in reg.items())
-        chans.append(np.clip(smooth(tzone.vertex_field(mesh, val, iters=12)) / scale, 0, 1))
+        chans.append(np.clip(smooth(tzone.vertex_field(mesh, val, iters=a.zone_iters), a.zone_blur) / scale, 0, 1))
     if src.resolve() != dst.resolve():
         dst.mkdir(parents=True, exist_ok=True)
         for p in src.iterdir():
