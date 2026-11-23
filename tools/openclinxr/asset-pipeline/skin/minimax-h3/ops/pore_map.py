@@ -38,6 +38,26 @@ ZONES = {"nose":     (1.15, 1.00, 1.05),
          "temple":   (0.50, 0.00, 0.70),
          "body":     (0.80, 0.00, 0.80)}
 
+# --furrow-regions: square-net relief per body region (pore-regression/regional-microrelief.md).
+#   strength: relative furrow depth; gel-tactile depth ranks knuckle 35.9 > finger 28.5 > dorsal hand 21.1 >
+#             wrist 16.7 > upper arm 11.1 um (Padmanabha 2025); abdomen has wide plateaus (J Soc Cosmet Chem 1980s);
+#             forearm and lower leg kept at the operator's round-4 level (1.0); thigh and trunk INFERRED.
+#   large:    share of the large-cell net (render_skin --furrow-lines) vs the small one (--furrow-lines-small):
+#             volar forearm ~1 closed polygon per mm2 (Trojahn 2015) on the big limb areas; hand, fingers,
+#             wrist and foot get the small net (operator 2026-11-23: smaller in small areas like the wrist).
+#   transverse: depth of the circumferential line set (default 0.5): knuckle, finger and wrist creases run
+#             across the limb axis (Mapana 2024; Maiti 2020), dorsal hand lines INFERRED transverse.
+#               strength large transverse
+FURROW_REGIONS = {"finger":    (1.2, 0.0, 1.0),
+                  "hand":      (1.0, 0.0, 1.0),
+                  "forearm":   (1.0, 1.0, 0.5),
+                  "upper_arm": (0.6, 1.0, 0.5),
+                  "lower_leg": (1.0, 1.0, 0.5),
+                  "thigh":     (0.6, 1.0, 0.5),
+                  "foot":      (0.8, 0.0, 0.5),
+                  "trunk":     (0.4, 1.0, 0.5)}
+FURROW_STRENGTH_MAX = 1.5      # furrow-map R = strength / this
+
 
 def regions(mesh: dict, brow: float, temple: bool = False, temple_x: float = 0.0) -> dict[str, np.ndarray]:
     v, vn, w = mesh["vertices"], mesh["vertex_normals"], mesh["weights"]
@@ -73,6 +93,42 @@ def regions(mesh: dict, brow: float, temple: bool = False, temple_x: float = 0.0
     return {**out, "face": head & ~taken, "eyelid": eyelid, "body": ~head & ~eyelid}
 
 
+def body_regions(mesh: dict) -> dict[str, np.ndarray]:
+    """Vertex masks for FURROW_REGIONS on the rest (A-pose) mesh: hand and forearm from the arm bone weights; upper arm
+    = within 65 mm of the elbow-to-shoulder segment (forearm axis extended 0.186 H proximally); legs by height
+    (knee 0.285 H, crotch 0.47 H, ankle 0.045 H; Drillis and Contini 1966). The rest is trunk."""
+    v, w = mesh["vertices"], mesh["weights"]
+    names = [str(n) for n in mesh["weight_names"]]
+    cols = lambda *pre: [i for i, n in enumerate(names) if n.startswith(pre)]
+    finger = w[:, cols("finger")].sum(1) > 0.5
+    hand = (w[:, cols("metacarpal", "wrist")].sum(1) > 0.5) & ~finger
+    forearm = (w[:, cols("lowerarm")].sum(1) > 0.5) & ~finger & ~hand
+    z, h = v[:, 2], float(v[:, 2].max() - v[:, 2].min())
+    z = z - float(v[:, 2].min())
+    upper = np.zeros(len(v), bool)
+    for sgn in (1.0, -1.0):
+        fa = forearm & (v[:, 0] * sgn > 0)
+        p = v[fa] - v[fa].mean(0)
+        ax = np.linalg.eigh(p.T @ p)[1][:, -1]
+        ax = ax if ax[2] < 0 else -ax                       # points distally (down in A-pose)
+        t = (v[fa] - v[fa].mean(0)) @ ax
+        elbow = v[fa].mean(0) + ax * float(t.min())
+        shoulder = elbow - ax * 0.186 * h
+        seg = shoulder - elbow
+        s_ = np.clip(((v - elbow) @ seg) / float(seg @ seg), 0, 1)
+        d = np.linalg.norm(v - (elbow + s_[:, None] * seg), axis=1)
+        upper |= (d < 0.065) & (v[:, 0] * sgn > 0.14)
+    arm = finger | hand | forearm
+    upper &= ~arm
+    leg = ~arm & ~upper & (z < 0.47 * h)
+    foot = leg & (z < 0.045 * h)
+    lower = leg & ~foot & (z < 0.285 * h)
+    thigh = leg & ~foot & ~lower
+    trunk = ~arm & ~upper & ~leg
+    return {"finger": finger, "hand": hand, "forearm": forearm, "upper_arm": upper, "lower_leg": lower,
+            "thigh": thigh, "foot": foot, "trunk": trunk}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", required=True)
@@ -85,6 +141,9 @@ def main() -> None:
     ap.add_argument("--glabrous", action="store_true",
                     help="also write furrow-weight.png: pore-body minus the palms (render_skin --furrow-lines/--furrow weight); "
                          "palms are glabrous, ridged skin without the rhomboid furrow net")
+    ap.add_argument("--furrow-regions", action="store_true",
+                    help="also write furrow-map.png (R strength / 1.5, G large-net share, B transverse-set depth; FURROW_REGIONS, "
+                         "x pore-body, 0 on the palms) and ridge-weight.png (feathered palm: render_skin --ridges)")
     a = ap.parse_args()
     run, src, dst = Path(a.run), Path(a.src), Path(a.dst)
     mesh = L.load_mesh(run / "base" / "mesh.npz")
@@ -106,9 +165,25 @@ def main() -> None:
     body = np.clip(smooth(tzone.vertex_field(mesh, reg["body"].astype(np.float64), iters=12)), 0, 1)
     L.write_png(dst / "pore-body.png", body)
     if a.glabrous:
-        from ops.island_lowpass import palm_mask
-        L.write_png(dst / "furrow-weight.png", body * (1 - L.feather(palm_mask(run).astype(np.float32), 24.0)))
-    L.emit({k: int(m.sum()) for k, m in reg.items()})
+        L.write_png(dst / "furrow-weight.png", body * (1 - L.feather(palm_mask_of(run).astype(np.float32), 24.0)))
+    counts = {k: int(m.sum()) for k, m in reg.items()}
+    if a.furrow_regions:
+        palm = L.feather(palm_mask_of(run).astype(np.float32), 24.0)
+        breg = body_regions(mesh)
+        fmap = []
+        for c, scale in ((0, FURROW_STRENGTH_MAX), (1, 1.0), (2, 1.0)):
+            val = sum(FURROW_REGIONS[k][c] * m.astype(np.float64) for k, m in breg.items())
+            fmap.append(np.clip(smooth(tzone.vertex_field(mesh, val, iters=12)) / scale, 0, 1))
+        fmap[0] = fmap[0] * body * (1 - palm)
+        L.write_png(dst / "furrow-map.png", np.dstack(fmap))
+        L.write_png(dst / "ridge-weight.png", body * palm)
+        counts.update({f"furrow_{k}": int(m.sum()) for k, m in breg.items()})
+    L.emit(counts)
+
+
+def palm_mask_of(run: Path) -> np.ndarray:
+    from ops.island_lowpass import palm_mask
+    return palm_mask(run)
 
 
 if __name__ == "__main__":
