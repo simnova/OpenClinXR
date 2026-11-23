@@ -203,5 +203,15 @@
   "run": "reference_cast/robert_reference/run2",
   "chain": "redit/chain-a22.json",
   "check": "redit/chainbuild-a22/21-body_tone"
+ },
+ {
+  "run": "peds_asthma_parent_anxiety_v1/parent_tara_johnson_v1/run6",
+  "chain": "redit/chain-t22w.json",
+  "check": "redit/chainbuild-t22w/23-palm_blend"
+ },
+ {
+  "run": "reference_cast/robert_reference/run2",
+  "chain": "redit/chain-a23.json",
+  "check": "redit/chainbuild-a23/21-body_tone"
  }
 ]
