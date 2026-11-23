@@ -1,6 +1,6 @@
 """Lift thin dark pigment lines from the nasolabial zone of the albedo ($0). Exploratory.
 
-  python3 -m ops.crease_clean --run <run> --src <skin dir> --dst <skin dir> [--params JSON]
+  python3 -m ops.crease_clean --run <run> --src <skin dir> --dst <skin dir> [--params JSON] [--zone nasolabial|abdomen]
 
 The base albedo carries a 2-3 texel dark line from the subject-right ala toward the mouth corner
 (UV ~3611,2193 -> 3705,2264). It has no fold in the geometry and no partner on the other side, so
@@ -13,6 +13,9 @@ the lip zone dilated 10 texels):
   albedo  L* += mask * depth (raise to the closing; a and b untouched)
   normal  = mix(normal, Telea inpaint, mask); --albedo-only leaves normal.png byte-identical (a late pass
             after a 16-bit normal step must not round it to 8 bits)
+--zone abdomen (default nasolabial) runs the same detector on front-facing torso skin, |x| < 120 mm, height
+0.58..0.68 of the body: the CC0 middle-aged male base paints a thin dark line across the belly just above the
+navel (robert-body diagnosis).
 """
 from __future__ import annotations
 
@@ -30,8 +33,17 @@ from ops import tzone
 GENES = {"k": 9, "dmin": 1.5, "amin": 0.5, "lmin": 25.0, "dlo": 1.0}
 
 
-def zone(mesh: dict) -> np.ndarray:
-    return tzone.vertex_field(mesh, zone_vertices(mesh).astype(np.float64), iters=0) > 0.5
+def zone(mesh: dict, which: str = "nasolabial") -> np.ndarray:
+    zv = zone_vertices(mesh) if which == "nasolabial" else abdomen_vertices(mesh)
+    return tzone.vertex_field(mesh, zv.astype(np.float64), iters=0) > 0.5
+
+
+def abdomen_vertices(mesh: dict) -> np.ndarray:
+    v, vn, w = mesh["vertices"], mesh["vertex_normals"], mesh["weights"]
+    names = [str(n) for n in mesh["weight_names"]]
+    h = float(v[:, 2].max())
+    front = (vn @ np.array([0.0, -1.0, 0.0])) > 0.5
+    return front & (w[:, names.index("body")] > 0.5) & (np.abs(v[:, 0]) < 0.12) & (v[:, 2] > 0.58 * h) & (v[:, 2] < 0.68 * h)
 
 
 def zone_vertices(mesh: dict) -> np.ndarray:
@@ -45,10 +57,10 @@ def zone_vertices(mesh: dict) -> np.ndarray:
     return front & (ax > 0.012) & (ax < 0.055) & (z > mouth_low - 0.025) & (z < mouth_top + 0.03)
 
 
-def zone_minus_lips(mesh: dict, run: Path) -> np.ndarray:
+def zone_minus_lips(mesh: dict, run: Path, which: str = "nasolabial") -> np.ndarray:
     """The mouth-corner crease is anatomy: lip zone dilated 10 texels is excluded."""
     lips = L.read_gray(run / "regions" / "lips.png") > 0.5
-    return zone(mesh) & ~cv2.dilate(lips.astype(np.uint8), np.ones((21, 21), np.uint8)).astype(bool)
+    return zone(mesh, which) & ~cv2.dilate(lips.astype(np.uint8), np.ones((21, 21), np.uint8)).astype(bool)
 
 
 def anisotropy(img: np.ndarray, sig: float = 2.0) -> np.ndarray:
@@ -91,6 +103,7 @@ def main() -> None:
     ap.add_argument("--dst", required=True)
     ap.add_argument("--params")
     ap.add_argument("--albedo-only", action="store_true")
+    ap.add_argument("--zone", choices=["nasolabial", "abdomen"], default="nasolabial")
     a = ap.parse_args()
     p = dict(GENES, **(json.loads(Path(a.params).read_text(encoding="utf-8")) if a.params else {}))
     run, src, dst = Path(a.run), Path(a.src), Path(a.dst)
@@ -98,7 +111,7 @@ def main() -> None:
     alb, nrm = L.read_rgb(src / "albedo.png"), L.read_rgb(src / "normal.png")
     lab = L.to_lab(alb)
     Lc = lab[..., 0].astype(np.float32)
-    keep, depth, comps = line_mask(Lc, zone_minus_lips(mesh, run), p)
+    keep, depth, comps = line_mask(Lc, zone_minus_lips(mesh, run, a.zone), p)
     m = L.gauss(cv2.dilate(keep.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(np.float32), 1.5)
     m = np.clip(m / max(float(m.max()), 1e-6), 0, 1) if keep.any() else m
     lab[..., 0] = Lc + m * np.maximum(depth, 0)

@@ -10,6 +10,9 @@ hit triangle's material map at its VitruvianUV. Writes <variant>/albedo.png (sRG
 hits.npz (texel -> hit triangle + barycentrics + warped Vitruvian vertices; reused when present, skipping the
 ray cast). --pbr also writes normal.png (Vitruvian tangent-space normal re-expressed in the hm08 tangent frame,
 both frames per-uv-vertex accumulated and Gram-Schmidt'd as MikkTSpace approximates) and roughness.png (linear).
+--mip samples the PBR maps trilinearly from a 2x2 box mip chain at each texel's source footprint (texel-to-texel
+hit distance in source texels, log2) instead of one bilinear tap: hm08 body texels cover 2-3 source texels per
+side, so a single tap aliases the scan's pore band into texel-scale noise (robert-body diagnosis). Default off.
 """
 from __future__ import annotations
 
@@ -250,6 +253,41 @@ def bilinear(img: np.ndarray, uv: np.ndarray) -> np.ndarray:
             + img[y0 + 1, x0] * (1 - fx) * fy + img[y0 + 1, x0 + 1] * fx * fy)
 
 
+def mips(img: np.ndarray, n: int = 5) -> list[np.ndarray]:
+    out = [img]
+    for _ in range(n - 1):
+        h, w = out[-1].shape[:2]
+        out.append(out[-1][:h // 2 * 2, :w // 2 * 2].reshape(h // 2, 2, w // 2, 2, -1).mean((1, 3)))
+    return out
+
+
+def trilinear(levels: list[np.ndarray], uv: np.ndarray, lod: np.ndarray) -> np.ndarray:
+    lod = np.clip(lod, 0, len(levels) - 1)
+    l0 = np.floor(lod).astype(int)
+    f = (lod - l0)[:, None]
+    out = np.zeros((len(uv), levels[0].shape[2]))
+    for k, lev in enumerate(levels):
+        for sel, wt in ((l0 == k, 1 - f), (l0 + 1 == k, f)):
+            if sel.any():
+                out[sel] += bilinear(lev, uv[sel]) * wt[sel]
+    return out
+
+
+def footprint(Y: np.ndarray, X: np.ndarray, huv: np.ndarray, hm: np.ndarray, size: int, jump: float = 0.004) -> np.ndarray:
+    """Per texel: max uv distance to its +x / +y neighbour hitting the same material; steps over `jump` (uv) are
+    source-UV seams and are skipped."""
+    g = np.zeros((size, size, 2), np.float32)
+    g[Y, X] = huv
+    mi = np.full((size, size), -1, np.int32)
+    mi[Y, X] = hm
+    fp = np.zeros(len(Y))
+    for dy, dx in ((0, 1), (1, 0), (0, -1), (-1, 0)):
+        Y2, X2 = np.clip(Y + dy, 0, size - 1), np.clip(X + dx, 0, size - 1)
+        d = np.linalg.norm(g[Y2, X2] - huv, axis=1)
+        fp = np.maximum(fp, np.where((mi[Y2, X2] == hm) & (d < jump), d, 0))
+    return fp
+
+
 def to_srgb(x: np.ndarray) -> np.ndarray:
     x = np.clip(x, 0, 1)
     return np.where(x <= 0.0031308, 12.92 * x, 1.055 * x ** (1 / 2.4) - 0.055)
@@ -303,6 +341,7 @@ def main(argv: list[str]) -> None:
     ap.add_argument("--snap-rounds", type=int, default=4)
     ap.add_argument("--pbr", action="store_true", help="also write normal.png and roughness.png")
     ap.add_argument("--no-albedo", action="store_true", help="skip the albedo variants")
+    ap.add_argument("--mip", action="store_true", help="--pbr: trilinear mip sampling at each texel's source footprint")
     a = ap.parse_args(argv)
     pack, out = Path(a.pack), Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -387,14 +426,26 @@ def main(argv: list[str]) -> None:
         dT, dB, dN = tbn(gT[Y, X].astype(np.float64), gB[Y, X].astype(np.float64), hN[Y, X].astype(np.float64))
         ts = np.zeros((len(Y), 3))
         rough = np.zeros(len(Y))
+        fp = footprint(Y, X, huv, hm, a.size) if a.mip else None
         for i, m in enumerate(mats):
             sel = hm == i
             if not sel.any():
                 continue
             fn = PBR["normal"].get(m, PBR["normal"]["Torso"])
-            ts[sel] = bilinear(tex(fn, pack / TEX), huv[sel]) * 2 - 1
             fr = PBR["roughness"].get(m, PBR["roughness"]["Torso"])
-            rough[sel] = bilinear(tex(fr, pack / TEX), huv[sel])[:, 0]
+            if fp is None:
+                ts[sel] = bilinear(tex(fn, pack / TEX), huv[sel]) * 2 - 1
+                rough[sel] = bilinear(tex(fr, pack / TEX), huv[sel])[:, 0]
+                continue
+            for rel, dst in ((fn, "n"), (fr, "r")):
+                img = tex(rel, pack / TEX)
+                lod = np.log2(np.maximum(fp[sel] * img.shape[1], 1.0))
+                val = trilinear(mips(img), huv[sel], lod)
+                if dst == "n":
+                    ts[sel] = val * 2 - 1
+                else:
+                    rough[sel] = val[:, 0]
+            stats.setdefault("mip_lod_p50_p95", {})[m] = [round(float(np.percentile(lod, q)), 2) for q in (50, 95)]
         # carry the detail only: the source tangent frame is projected onto the hm08 tangent plane (shape
         # differences between the two bodies would otherwise imprint as normal tilt)
         pT = sT - dN * (sT * dN).sum(1, keepdims=True)
