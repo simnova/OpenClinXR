@@ -112,7 +112,7 @@ def main(argv: list[str]) -> None:
     ap.add_argument("--pore-body-spacing", type=float, default=0.0,
                     help="follicle lattice cell size off the face, mm, where the skin has pore-body.png (0 = off)")
     ap.add_argument("--furrow", type=float, default=0.0,
-                    help="microrelief primary polygon size off the face, mm (needs --pore-body-spacing; 0 = off)")
+                    help="microrelief primary polygon size off the face, mm (where the skin has pore-body.png; 0 = off)")
     ap.add_argument("--lip-detail", type=float, default=0.0,
                     help="gain of the procedural lip relief in the Human.lips shader (0 = off)")
     ap.add_argument("--furrow-lines", type=float, default=0.0, help="oriented primary line spacing, mm (0 = off)")
@@ -223,7 +223,7 @@ def main(argv: list[str]) -> None:
         # Every skin dir names its maps albedo/normal/roughness.png; Blender reuses an image block
         # by name, so without this every later skin renders the first one's maps.
         for img in [i for i in bpy.data.images
-                    if Path(bpy.path.abspath(i.filepath)).name in {"albedo.png", "normal.png", "roughness.png", "lip-fields.png", "pore-map.png", "pore-body.png"}]:
+                    if Path(bpy.path.abspath(i.filepath)).name in {"albedo.png", "normal.png", "roughness.png", "lip-fields.png", "pore-map.png", "pore-body.png", "furrow-weight.png"}]:
             bpy.data.images.remove(img)
         HS.set_character_skin(str(mhmats[0]), basemesh, skin_type=skin_type)
         if a.sss_weight:
