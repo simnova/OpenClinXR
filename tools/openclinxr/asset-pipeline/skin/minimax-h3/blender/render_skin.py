@@ -99,6 +99,8 @@ def main(argv: list[str]) -> None:
     ap.add_argument("--jaw-close", type=float, default=0.0, help="raise the jaw this many degrees (closes parted lips)")
     ap.add_argument("--mouth", action="store_true", help="fit CC0 MakeHuman teeth_base and tongue01")
     ap.add_argument("--only", help="comma-separated camera names to render (probes)")
+    ap.add_argument("--nape", action="store_true",
+                    help="with --closeup: add closeup_neck_back, the back of the neck and skull base (0.22 m frame)")
     ap.add_argument("--region", type=int, nargs=4, metavar=("X0", "Y0", "X1", "Y1"),
                     help="Cycles render region in full-frame px, top-left origin; the image stays full size "
                          "(outside the region is black) so window coordinates are unchanged")
@@ -122,6 +124,9 @@ def main(argv: list[str]) -> None:
     ap.add_argument("--ridges", type=float, default=0.0,
                     help="glabrous ridge period, mm, where the skin has ridge-weight.png (pore_map --furrow-regions); 0 = off")
     ap.add_argument("--ridge-depth", type=float, default=0.35, help="--ridges depth in pit units")
+    ap.add_argument("--furrow-lines-xl", type=float, default=0.0,
+                    help="with --furrow-lines-small: forearm net spacing, mm, where the skin has furrow-xl.png (pore_map --forearm-xl); 0 = off")
+    ap.add_argument("--bare-nails", action="store_true", help="no pore shader (pits, net, ridges) on the finger- and toenail materials")
     ap.add_argument("--micro", default="", help="body microrelief height tile (micro_height.py), box-projected")
     ap.add_argument("--micro-mm", type=float, default=50.0, help="physical size of one --micro tile, mm")
     ap.add_argument("--micro-amp", type=float, default=0.0, help="--micro height std in pit units (bump Distance 60 um = 1)")
@@ -173,6 +178,9 @@ def main(argv: list[str]) -> None:
             knees = rig.matrix_world @ ((pb["lowerleg01.L"].head + pb["lowerleg01.R"].head) / 2)
             cams["closeup_legs"] = view_camera("closeup_legs", knees + Vector((0.0, 0.0, -0.05)), 0.0, 0.95)
             cams["closeup_neck"] = view_camera("closeup_neck", bone_world(rig, "neck01", 0.5) + Vector((0.0, 0.0, -0.02)), 0.0, 0.22)
+            if a.nape:
+                cams["closeup_neck_back"] = view_camera("closeup_neck_back", bone_world(rig, "neck01", 1.0) + Vector((0.0, 0.0, 0.03)),
+                                                         180.0, 0.22)
         if a.only:
             cams = {k: c for k, c in cams.items() if k in a.only.split(",")}
             if a.dump_dir:
@@ -230,7 +238,7 @@ def main(argv: list[str]) -> None:
         # by name, so without this every later skin renders the first one's maps.
         for img in [i for i in bpy.data.images
                     if Path(bpy.path.abspath(i.filepath)).name in {"albedo.png", "normal.png", "roughness.png", "lip-fields.png", "pore-map.png", "pore-body.png", "furrow-weight.png",
-                                                                "furrow-map.png", "ridge-weight.png"}]:
+                                                                "furrow-map.png", "ridge-weight.png", "furrow-xl.png"}]:
             bpy.data.images.remove(img)
         HS.set_character_skin(str(mhmats[0]), basemesh, skin_type=skin_type)
         if a.sss_weight:
@@ -265,7 +273,7 @@ def main(argv: list[str]) -> None:
         notes.append(f"{label}: " + pore_shader(basemesh, skin_dir, a.pores, a.pore_spacing, a.pore_body_spacing, a.furrow, a.pore_cavity, a.furrow_lines,
                                                           a.pore_rough, a.pore_depth, a.pore_spec_occl, a.pore_graze,
                                                           a.micro, a.micro_mm, a.micro_amp,
-                                                          a.furrow_lines_small, a.ridges, a.ridge_depth))
+                                                          a.furrow_lines_small, a.ridges, a.ridge_depth, a.furrow_lines_xl, a.bare_nails))
         stray = sorted({bpy.path.abspath(n.image.filepath) for m in basemesh.data.materials if m and m.use_nodes
                         for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image and n.image.filepath
                         and Path(bpy.path.abspath(n.image.filepath)).parent.resolve() != skin_dir.resolve()
