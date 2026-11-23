@@ -42,7 +42,7 @@ from blender.eyes import EYE_LOOKS, SCLERA, SCLERA_NODES, assert_same_geometry, 
 from blender.fur import body_fur, finger_mask  # noqa: E402
 from blender import scene  # noqa: E402
 from blender.scene import eye_catchlight, set_region, setup_scene, turnaround_scene  # noqa: E402
-from blender.shaders import PORE_ROUGH, lip_shader, pore_shader, skin_surface  # noqa: E402
+from blender.shaders import PORE_ROUGH, lip_shader, pore_shader, skin_coat, skin_surface  # noqa: E402
 from blender.wardrobe import dress, underwear, underwear_bands  # noqa: E402
 
 
@@ -93,6 +93,8 @@ def main(argv: list[str]) -> None:
                     help="with --sss-weight and --pores: Subsurface Weight x max(0, 1 + pit height x this) (0 = off)")
     ap.add_argument("--sss-ior", type=float, help="with --sss-weight: Subsurface IOR (node default 1.4)")
     ap.add_argument("--sss-aniso", type=float, help="with --sss-weight: Subsurface Anisotropy (node default 0; skin ~0.8)")
+    ap.add_argument("--skin-coat", type=float, default=0.0,
+                    help="T-zone sebum coat weight from tzone.png (skin-optics P6; 0 = off)")
     ap.add_argument("--skin-ior", type=float, help="base IOR on every skin material but the lips (MAKESKIN 1.45; skin 1.4, F0 0.028)")
     ap.add_argument("--skin-spec", type=float, default=None,
                     help="Specular IOR Level on every skin material but the lips (MAKESKIN 0.5; lower absorbs more, probe)")
@@ -251,7 +253,7 @@ def main(argv: list[str]) -> None:
         # by name, so without this every later skin renders the first one's maps.
         for img in [i for i in bpy.data.images
                     if Path(bpy.path.abspath(i.filepath)).name in {"albedo.png", "normal.png", "roughness.png", "lip-fields.png", "pore-map.png", "pore-body.png", "furrow-weight.png",
-                                                                "furrow-map.png", "ridge-weight.png", "furrow-xl.png"}]:
+                                                                "furrow-map.png", "ridge-weight.png", "furrow-xl.png", "tzone.png"}]:
             bpy.data.images.remove(img)
         HS.set_character_skin(str(mhmats[0]), basemesh, skin_type=skin_type)
         if a.sss_weight:
@@ -277,6 +279,8 @@ def main(argv: list[str]) -> None:
             notes.append(f"{label}: base IOR {a.skin_ior} on all skin materials but the lips")
         if a.skin_spec is not None or a.skin_rough_add:
             notes.append(f"{label}: " + skin_surface(basemesh, a.skin_spec, a.skin_rough_add))
+        if a.skin_coat:
+            notes.append(f"{label}: " + skin_coat(basemesh, skin_dir, a.skin_coat))
         if a.normal_strength is not None:
             k = 0
             for m in [m for m in basemesh.data.materials if m and m.node_tree]:

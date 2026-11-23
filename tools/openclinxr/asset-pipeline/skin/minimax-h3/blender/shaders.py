@@ -370,6 +370,50 @@ def pore_shader(basemesh, skin_dir: Path, gain: float, spacing_mm: float, body_m
             f"materials {sorted(done)}")
 
 
+def skin_coat(basemesh, skin_dir: Path, weight: float, ior: float = 1.4, rough_scale: float = 0.75,
+              spec_scale: float = 0.5, rough_up: float = 1.15) -> str:
+    """Two-lobe T-zone specular (skin-optics plan P6): a sharp sebum coat over a broader matte base, masked by
+    tzone.png (ops/tzone.py). Inside the mask m: Coat Weight = weight x m, Coat IOR ior, Coat Roughness = base
+    roughness x rough_scale; base Specular IOR Level x (1 - (1 - spec_scale) m) and base Roughness x
+    (1 + (rough_up - 1) m), clamped, so total normal-incidence reflectance stays about constant. Lips excluded.
+    Call before pore_shader, which wraps the sockets it finds linked."""
+    mpath = skin_dir / "tzone.png"
+    if weight <= 0 or not mpath.exists():
+        return f"skin coat: off ({'no tzone.png' if weight > 0 else 'weight 0'})"
+    done = []
+    for mat in {m for m in basemesh.data.materials if m and m.use_nodes and not m.name.endswith(".lips")}:
+        N, Lk = mat.node_tree.nodes, mat.node_tree.links
+        bsdf = N.get("Principled BSDF")
+        if bsdf is None:
+            continue
+
+        def math(op, x, y, clamp=False):
+            m = N.new("ShaderNodeMath")
+            m.operation, m.use_clamp = op, clamp
+            for k, val in enumerate((x, y)):
+                if isinstance(val, (int, float)):
+                    m.inputs[k].default_value = val
+                else:
+                    Lk.new(val, m.inputs[k])
+            return m.outputs[0]
+
+        img = N.new("ShaderNodeTexImage")
+        img.image = bpy.data.images.get(mpath.name) or bpy.data.images.load(str(mpath))
+        img.image.colorspace_settings.name = "Non-Color"
+        msk = img.outputs["Color"]
+        r_in, s_in = bsdf.inputs["Roughness"], bsdf.inputs["Specular IOR Level"]
+        r_src = r_in.links[0].from_socket if r_in.is_linked else r_in.default_value
+        s_src = s_in.links[0].from_socket if s_in.is_linked else s_in.default_value
+        Lk.new(math("MULTIPLY", msk, weight, True), bsdf.inputs["Coat Weight"])
+        bsdf.inputs["Coat IOR"].default_value = ior
+        Lk.new(math("MULTIPLY", r_src, rough_scale, True), bsdf.inputs["Coat Roughness"])
+        Lk.new(math("MULTIPLY", s_src, math("ADD", math("MULTIPLY", msk, spec_scale - 1.0), 1.0)), s_in)
+        Lk.new(math("MULTIPLY", r_src, math("ADD", math("MULTIPLY", msk, rough_up - 1.0), 1.0), True), r_in)
+        done.append(mat.name)
+    return (f"skin coat: weight {weight}, ior {ior}, coat rough x{rough_scale}, base spec x{spec_scale} and rough x{rough_up} "
+            f"inside tzone.png, materials {sorted(done)}")
+
+
 def skin_surface(basemesh, spec: float | None, rough_add: float) -> str:
     """Probe knobs for how much light the skin reflects (operator 2026-11-23: absorb rather than reflect): Specular IOR
     Level set to `spec` (scaled by spec / 0.5 where a map drives it) and `rough_add` added to the roughness, on every
