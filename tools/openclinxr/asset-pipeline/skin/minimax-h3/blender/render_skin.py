@@ -38,7 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from blender import base_body  # noqa: E402
 from blender.body import bone_world, deform, frames, jaw_close, subdivide, tpose  # noqa: E402
 from blender.cameras import closeup_camera, dump_screen, face_camera, place_camera, turnaround_cameras, view_camera  # noqa: E402
-from blender.eyes import SCLERA, SCLERA_NODES, set_sclera  # noqa: E402
+from blender.eyes import SCLERA, SCLERA_NODES, assert_same_geometry, eye_geometry_hash, eye_pixel_map, eye_registration, find_eyes, set_sclera  # noqa: E402
 from blender.fur import body_fur, finger_mask  # noqa: E402
 from blender import scene  # noqa: E402
 from blender.scene import set_region, setup_scene, turnaround_scene  # noqa: E402
@@ -69,6 +69,11 @@ def main(argv: list[str]) -> None:
                          "time; 1 for renders comparable with 2026-11-20..22 ones, 0 with older ones")
     ap.add_argument("--eyelashes", choices=["01", "02", "03", "04", "05"], help="fit CC0 Mindfront mesh eyelashes")
     ap.add_argument("--canthus", action="store_true", help="pink conjunctiva toward the canthi and a plica on the sclera")
+    ap.add_argument("--eye-ref", help="json with the expected eye geometry hashes (verts, eval_verts, matrix_world, dimensions); "
+                                      "a render whose eyeball differs exits non-zero")
+    ap.add_argument("--eye-dump", action="store_true",
+                    help="eye-geometry.json: iris registration (mm), IsInRange coverage; eye-map-<camera>.npz per close-up camera "
+                         "(ray-cast visible-eye side, iris distance d, world |x| and z per pixel) for optimise.eye_metrics")
     ap.add_argument("--sss-weight", type=float, default=0.0,
                     help="Principled Subsurface Weight on every skin material (MAKESKIN leaves it 0; probe)")
     ap.add_argument("--normal-strength", type=float, default=None,
@@ -117,6 +122,11 @@ def main(argv: list[str]) -> None:
     phenotype = json.loads(Path(a.phenotype).read_text(encoding="utf-8"))
     notes = dress(basemesh, root, garments=not a.turnaround, eye_color=phenotype.get("eye_color"),
                   lashes=a.eyelashes, hair_color=phenotype.get("hair_color"), canthus=a.canthus, mouth=a.mouth)
+    eyes = find_eyes()
+    eye_geo = {"after_dress": eye_geometry_hash(eyes)} if eyes else {}
+    if eyes:
+        eye_geo["after_look"] = eye_geometry_hash(eyes)
+        assert_same_geometry(eye_geo["after_dress"], eye_geo["after_look"], "eye look")
     setup_scene(a.samples, a.res)
     if a.region:
         set_region(a.region, a.res)
@@ -161,6 +171,22 @@ def main(argv: list[str]) -> None:
             style = recipe.fur_style(sex) if a.fur == "auto" else {"length": 1.0, "radius": None, "lighten": 0.0, "flatten": 0.0}
             notes.append(body_fur(basemesh, root, regions, a.fur_length * style["length"], phenotype.get("hair_color"),
                                   bands, finger_mask(rig) if a.turnaround else None, style["radius"], style["lighten"], style["flatten"] if a.fur_flatten is None else a.fur_flatten, a.fur_thin_q))
+    if eyes:
+        eye_geo["render_eval"] = eye_geometry_hash(eyes, evaluated=True)
+        if a.eye_ref:
+            ref = json.loads(Path(a.eye_ref).read_text(encoding="utf-8"))
+            assert_same_geometry({**ref, "verts": ref["verts"]}, eye_geo["after_look"], "vs --eye-ref raw")
+            assert_same_geometry({**ref, "verts": ref["eval_verts"]}, eye_geo["render_eval"], "vs --eye-ref evaluated")
+        notes.append("eye geometry: " + json.dumps({k: v["verts"] for k, v in eye_geo.items()}) + f" matrix_world {eye_geo['after_look']['matrix_world']}"
+                     f" dimensions {eye_geo['after_look']['dimensions']}")
+        rec_geo = {"hashes": eye_geo}
+        if a.eye_dump:
+            import numpy as np
+            rec_geo["registration"] = eye_registration(eyes)
+            for k in [k for k in (cams or {}) if k.startswith("closeup_face")]:
+                m = eye_pixel_map(eyes, cams[k], a.res, a.region)
+                np.savez_compressed(out / f"eye-map-{k}.npz", **m)
+        (out / "eye-geometry.json").write_text(json.dumps(rec_geo, indent=1) + "\n", encoding="utf-8")
     HS = base_body._mpfb("mpfb.services.humanservice", "HumanService")
     fr = {k: v for k, v in frames(rig).items() if not k.startswith("_")}
     written = []
