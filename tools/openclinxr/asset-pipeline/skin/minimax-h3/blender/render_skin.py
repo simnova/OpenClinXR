@@ -42,7 +42,7 @@ from blender.eyes import EYE_LOOKS, SCLERA, SCLERA_NODES, assert_same_geometry, 
 from blender.fur import body_fur, finger_mask  # noqa: E402
 from blender import scene  # noqa: E402
 from blender.scene import eye_catchlight, set_region, setup_scene, turnaround_scene  # noqa: E402
-from blender.shaders import PORE_ROUGH, lip_shader, pore_shader  # noqa: E402
+from blender.shaders import PORE_ROUGH, lip_shader, pore_shader, skin_surface  # noqa: E402
 from blender.wardrobe import dress, underwear, underwear_bands  # noqa: E402
 
 
@@ -82,6 +82,13 @@ def main(argv: list[str]) -> None:
                          "(ray-cast visible-eye side, iris distance d, world |x| and z per pixel) for optimise.eye_metrics")
     ap.add_argument("--sss-weight", type=float, default=0.0,
                     help="Principled Subsurface Weight on every skin material (MAKESKIN leaves it 0; probe)")
+    ap.add_argument("--sss-mfp", type=float, nargs=3, metavar=("R", "G", "B"),
+                    help="with --sss-weight: Subsurface Radius in mm on every skin material (scale 0.001); unset keeps "
+                         "Blender's 0.05 m scale x (1, 0.2, 0.1), which washed the face out (item 17f). Jensen 2001 skin1: 3.67 1.37 0.68")
+    ap.add_argument("--skin-spec", type=float, default=None,
+                    help="Specular IOR Level on every skin material but the lips (MAKESKIN 0.5; lower absorbs more, probe)")
+    ap.add_argument("--skin-rough-add", type=float, default=0.0,
+                    help="added to the roughness map on every skin material but the lips (0 = off)")
     ap.add_argument("--normal-strength", type=float, default=None,
                     help="override the Normal Map node strength on every skin material (probe)")
     ap.add_argument("--ear-sss", type=float, default=0.0,
@@ -223,7 +230,13 @@ def main(argv: list[str]) -> None:
             for m in [m for m in basemesh.data.materials if m and m.node_tree]:
                 for n in [n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"]:
                     n.inputs["Subsurface Weight"].default_value = a.sss_weight
-            notes.append(f"{label}: subsurface weight {a.sss_weight} on all skin materials")
+                    if a.sss_mfp:
+                        n.inputs["Subsurface Scale"].default_value = 0.001
+                        n.inputs["Subsurface Radius"].default_value = a.sss_mfp
+            notes.append(f"{label}: subsurface weight {a.sss_weight} on all skin materials"
+                         + (f", radius {a.sss_mfp} mm" if a.sss_mfp else ""))
+        if a.skin_spec is not None or a.skin_rough_add:
+            notes.append(f"{label}: " + skin_surface(basemesh, a.skin_spec, a.skin_rough_add))
         if a.normal_strength is not None:
             k = 0
             for m in [m for m in basemesh.data.materials if m and m.node_tree]:
