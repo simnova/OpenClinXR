@@ -232,3 +232,92 @@ def eye_pixel_map(eyes, cam, res: int, region=None) -> dict:
                 absx[j, i], z[j, i] = abs(q[0]) * 1000, q[2] * 1000
                 break
     return {"box": [x0, y0, x1, y1], "side": side, "d": d, "absx": absx, "z": z}
+
+
+# Vitruvian CC0 iris textures resampled to the MakeHuman low-poly eye UV (eyes/vitruvian/manifest.json):
+# iris radius 133.5 px of 1024, per-eye centres in image px (x right, y down). dark_brown has no texture
+# yet (plan Step 7): it keeps the procedural iris, stated in the render notes.
+VIT_DIR = "tools/openclinxr/asset-pipeline/eyes/vitruvian"
+VIT_TEX = {"brown": "vitruvian-iris-brown.png", "hazel": "vitruvian-iris-hazel.png",
+           "green": "vitruvian-iris-green.png", "blue": "vitruvian-iris-blue.png"}
+VIT_PROCEDURAL = {"dark_brown"}
+VIT_CENTRES_PX = ((296.9, 723.9), (722.7, 302.5))   # same order as UV_CENTRES
+VIT_RADIUS_PX = 133.5
+IRIS_MASK = (0.97, 1.00)   # photo -> procedural iris border across this band of PositionWithinIris (1.0 = iris edge)
+VIT_HUE = 0.007   # Hue/Saturation hue offset on the photo (linear RGB, 1.0 = a full turn)
+
+
+def _eye_group(eyes):
+    """The material's EnhancedEye node and a private copy of its group (EnhancedEyeLook) to extend."""
+    m = eyes.data.materials[0]
+    grp = next(n for n in m.node_tree.nodes if n.type == "GROUP" and n.node_tree and n.node_tree.name.startswith("EnhancedEye"))
+    if grp.node_tree.name != "EnhancedEyeLook":
+        g = grp.node_tree.copy()
+        g.name = "EnhancedEyeLook"
+        grp.node_tree = g
+    return m.node_tree, grp, grp.node_tree
+
+
+def vitruvian_iris(eyes, eye_color: str | None, root) -> str:
+    """Step 1: the Vitruvian photo iris replaces IrisMain.Color at PupilIrisColorSwitch only (iris disc),
+    faded to the procedural border across IRIS_MASK, so MPFB's pupil, sclera (EyeWhiteColor and the
+    canthus mix) and bump are untouched. The texture is sampled at c_tex + (uv - c_proc) x s with
+    s = (VIT_RADIUS_PX / 1024) / (IRIS_REL x EYEBALL_UV), so its limbus lands on the procedural edge."""
+    import bpy  # type: ignore
+    if eye_color in VIT_PROCEDURAL:
+        return f"eye look iris: {eye_color} has no Vitruvian texture, procedural iris kept"
+    if eye_color not in VIT_TEX:
+        raise SystemExit(f"render_skin: --eye-look needs a phenotype eye_color in {sorted(VIT_TEX) + sorted(VIT_PROCEDURAL)}, got {eye_color!r}")
+    png = root / VIT_DIR / VIT_TEX[eye_color]
+    nt, grp, g = _eye_group(eyes)
+    g.interface.new_socket("IrisTex", in_out="INPUT", socket_type="NodeSocketColor")
+    gi = next(n for n in g.nodes if n.type == "GROUP_INPUT")
+    N = g.nodes.new
+    fade = N("ShaderNodeMapRange"); fade.interpolation_type = "SMOOTHSTEP"
+    fade.inputs["From Min"].default_value, fade.inputs["From Max"].default_value = IRIS_MASK
+    fade.inputs["To Min"].default_value, fade.inputs["To Max"].default_value = 1.0, 0.0
+    g.links.new(g.nodes["EyeCoordinateInfo"].outputs["PositionWithinIris"], fade.inputs["Value"])
+    mix = N("ShaderNodeMix"); mix.data_type = "RGBA"; mix.name = "IrisTexMix"
+    g.links.new(fade.outputs["Result"], mix.inputs["Factor"])
+    g.links.new(g.nodes["IrisMain"].outputs["Color"], mix.inputs["A"])
+    g.links.new(gi.outputs["IrisTex"], mix.inputs["B"])
+    g.links.new(mix.outputs["Result"], g.nodes["PupilIrisColorSwitch"].inputs["Color2"])
+    # texture lookup in the material tree
+    T = nt.nodes.new
+    tex = T("ShaderNodeTexImage"); tex.image = bpy.data.images.load(str(png), check_existing=True)
+    tex.image.colorspace_settings.name = "sRGB"; tex.interpolation = "Cubic"; tex.extension = "EXTEND"
+    uvn = T("ShaderNodeUVMap"); uvn.uv_map = eyes.data.uv_layers.active.name
+    sep = T("ShaderNodeSeparateXYZ"); nt.links.new(uvn.outputs["UV"], sep.inputs[0])
+    right = T("ShaderNodeMath"); right.operation = "GREATER_THAN"; right.inputs[1].default_value = 0.5
+    nt.links.new(sep.outputs["X"], right.inputs[0])
+
+    def pick(a, b):
+        mx = T("ShaderNodeMix"); mx.data_type = "VECTOR"
+        mx.inputs[4].default_value, mx.inputs[5].default_value = a, b
+        nt.links.new(right.outputs[0], mx.inputs["Factor"])
+        return mx.outputs[1]
+    c_tex = [(x / 1024, 1 - y / 1024, 0.0) for x, y in VIT_CENTRES_PX]
+    cp, ct = pick((*UV_CENTRES[0], 0.0), (*UV_CENTRES[1], 0.0)), pick(*c_tex)
+    s = (VIT_RADIUS_PX / 1024) / (IRIS_REL * EYEBALL_UV)
+    sub = T("ShaderNodeVectorMath"); sub.operation = "SUBTRACT"
+    nt.links.new(uvn.outputs["UV"], sub.inputs[0]); nt.links.new(cp, sub.inputs[1])
+    sc = T("ShaderNodeVectorMath"); sc.operation = "SCALE"; sc.inputs["Scale"].default_value = s
+    nt.links.new(sub.outputs[0], sc.inputs[0])
+    add = T("ShaderNodeVectorMath"); add.operation = "ADD"
+    nt.links.new(sc.outputs[0], add.inputs[0]); nt.links.new(ct, add.inputs[1])
+    nt.links.new(add.outputs[0], tex.inputs["Vector"])
+    hs = T("ShaderNodeHueSaturation"); hs.inputs["Hue"].default_value = 0.5 + VIT_HUE
+    nt.links.new(tex.outputs["Color"], hs.inputs["Color"])
+    nt.links.new(hs.outputs["Color"], grp.inputs["IrisTex"])
+    return f"eye look iris: {png.name}, hue offset {VIT_HUE}, UV scale {s:.4f}, fade PositionWithinIris {IRIS_MASK[0]}..{IRIS_MASK[1]}"
+
+
+EYE_LOOKS = ("procedural", "iris")
+
+
+def eye_look(eyes, look: str, eye_color: str | None, root) -> list[str]:
+    """Apply an eye look on top of the MPFB EnhancedEye material; procedural changes nothing."""
+    notes = []
+    if look == "iris":
+        notes.append(vitruvian_iris(eyes, eye_color, root))
+    return notes
