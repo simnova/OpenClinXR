@@ -7,10 +7,19 @@ is applied on top of the base detail, so both survive. --mix scales the base tow
 --level <rms> (default 0 = off) scales the base's xy by clip(level / local rms, 0, --level-max) first, local rms =
 sqrt(gauss(|xy|^2, --level-sigma texels)): the Vitruvian map's detail is ~0.19 on the face and ~0.08 on the side
 of the head with a sharp edge across the temple (robert-fix diagnosis); levelling evens it out.
+--body-base <variant> (default off) takes the base from <xfer>/<variant>/normal.png (e.g. s4096pm, vitruvian_xfer
+--mip) on body skin off the head, blended over mesh edges: the default base is point-sampled, so on the body, where
+one hm08 texel spans 2-3 scan texels and renders 3-5 px wide, its pore band aliases into texel noise that reads
+as orange peel (robert-body diagnosis). --body-scalp also gives it the scalp (head skin above browCutZ + 30 mm).
+--scalp-detail K (default 1 = off) scales the base's detail band (xy - gauss 8 texels) by K inside tzone.scalp_field,
+minus the forehead (rest normal azimuth < 50 deg from the front and not facing up): on the bald scalp and the side of
+the head the scan relief renders as lumpy orange peel under the rim light. --hand-detail K does the same on hand
+skin (wrist, metacarpal and finger weights): the scan's dorsal hand relief renders as pebbles at 5 px per texel.
 """
 from __future__ import annotations
 
 import argparse
+import json
 import shutil
 from pathlib import Path
 
@@ -19,7 +28,9 @@ import numpy as np
 
 from lib import skinlib as L
 from lib.paths import local_store
+from ops.tzone import scalp_field, vertex_field
 
+HEAD_GROUPS = ("head", "jaw", "levator", "oculi", "orbicularis", "oris", "risorius", "special", "eye")   # face skin weights
 BASE = local_store() / "provider-cache/skin-base/vitruvian/xfer/s4096p/normal.png"
 
 
@@ -37,6 +48,10 @@ def main() -> None:
     ap.add_argument("--level", type=float, default=0.0, help="target local rms of the base xy (0: off)")
     ap.add_argument("--level-sigma", type=float, default=25.0, help="local rms window, texels")
     ap.add_argument("--level-max", type=float, default=1.0, help="max gain (1: only damp; >1 also lifts weak areas)")
+    ap.add_argument("--body-base", default="", help="xfer variant dir whose normal.png is used off the head (e.g. s4096pm)")
+    ap.add_argument("--body-scalp", action="store_true", help="--body-base also on the scalp")
+    ap.add_argument("--scalp-detail", type=float, default=1.0, help="gain on the base detail band in the scalp field")
+    ap.add_argument("--hand-detail", type=float, default=1.0, help="gain on the base detail band on hand skin")
     a = ap.parse_args()
     src, dst = Path(a.src), Path(a.dst)
     dst.mkdir(parents=True, exist_ok=True)
@@ -47,6 +62,34 @@ def main() -> None:
     b = L.read_rgb(Path(a.base)).astype(np.float32) * 2 - 1
     if b.shape != d.shape:
         b = cv2.resize(b, d.shape[1::-1], interpolation=cv2.INTER_AREA)
+    if a.body_base:
+        run = Path(a.run)
+        mesh = L.load_mesh(run / "base" / "mesh.npz")
+        v, w = mesh["vertices"], mesh["weights"]
+        names = [str(n) for n in mesh["weight_names"]]
+        face = [i for i, n in enumerate(names) if n.startswith(HEAD_GROUPS)]
+        far = w[:, face].sum(1) < 0.5
+        if a.body_scalp:
+            brow = json.loads((run / "regions" / "regions.json").read_text())["browCutZ"]
+            far |= v[:, 2] > brow + 0.03
+        k = np.clip(vertex_field(mesh, far.astype(np.float64), iters=8), 0, 1)[..., None].astype(np.float32)
+        bb = L.read_rgb(Path(a.base).parents[1] / a.body_base / "normal.png").astype(np.float32) * 2 - 1
+        b = b * (1 - k) + bb * k
+    if a.scalp_detail != 1.0 or a.hand_detail != 1.0:
+        run = Path(a.run)
+        mesh = L.load_mesh(run / "base" / "mesh.npz")
+        vn, w = mesh["vertex_normals"], mesh["weights"]
+        names = [str(n) for n in mesh["weight_names"]]
+        away = (np.degrees(np.arctan2(np.abs(vn[:, 0]), -vn[:, 1])) > 50) | (vn[:, 2] > 0.7)
+        f = scalp_field(mesh, json.loads((run / "regions" / "regions.json").read_text())["browCutZ"])
+        f *= np.clip(vertex_field(mesh, away.astype(np.float64), iters=8), 0, 1)
+        hand = w[:, [i for i, n in enumerate(names) if n.startswith(("wrist", "metacarpal", "finger"))]].sum(1) >= 0.5
+        fh = np.clip(vertex_field(mesh, hand.astype(np.float64), iters=8), 0, 1)
+        damp = ((1 - a.scalp_detail) * f + (1 - a.hand_detail) * fh)[..., None]
+        xy = b[..., :2]
+        lo = np.stack([cv2.GaussianBlur(xy[..., i], (0, 0), 8.0) for i in range(2)], -1)
+        xy = xy - damp * (xy - lo)
+        b = np.concatenate([xy, np.sqrt(np.clip(1 - (xy ** 2).sum(-1, keepdims=True), 0, 1))], -1).astype(np.float32)
     if a.level > 0:
         rms = np.sqrt(cv2.GaussianBlur((b[..., 0] ** 2 + b[..., 1] ** 2).astype(np.float32), (0, 0), a.level_sigma))
         g = np.clip(a.level / np.maximum(rms, 1e-6), 0, a.level_max)[..., None]

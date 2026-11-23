@@ -148,5 +148,10 @@
   "run": "reference_cast/robert_reference/run2",
   "chain": "redit/chain-a15.json",
   "check": "redit/chainbuild-a15/16-side_lowband"
+ },
+ {
+  "run": "reference_cast/robert_reference/run2",
+  "chain": "redit/chain-a16.json",
+  "check": "redit/chainbuild-a16/19-island_lowpass"
  }
 ]
