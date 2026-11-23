@@ -1,3 +1,4 @@
+"""uv_parity compares parsed UV arrays, not file bytes."""
 import tempfile
 import unittest
 from pathlib import Path

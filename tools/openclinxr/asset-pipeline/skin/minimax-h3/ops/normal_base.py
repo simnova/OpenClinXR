@@ -15,8 +15,9 @@ import cv2
 import numpy as np
 
 from lib import skinlib as L
+from lib.paths import local_store
 
-BASE = (Path(__file__).resolve().parents[6] / ".openclinxr-local/provider-cache/skin-base/vitruvian/xfer/s4096p/normal.png")
+BASE = local_store() / "provider-cache/skin-base/vitruvian/xfer/s4096p/normal.png"
 
 
 def unit(x: np.ndarray) -> np.ndarray:

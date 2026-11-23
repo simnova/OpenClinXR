@@ -1,3 +1,4 @@
+"""A refused unit keeps the CC0 base region in the albedo, and the spend cap stops calls."""
 import json
 import tempfile
 import unittest

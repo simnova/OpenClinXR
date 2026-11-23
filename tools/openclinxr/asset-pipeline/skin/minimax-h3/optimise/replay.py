@@ -13,10 +13,11 @@ import sys
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
-HERE = Path(__file__).resolve().parents[1]
-STORE = HERE.parents[4] / ".openclinxr-local" / "minimax-skin-store" / "minimax-skin-cases"
+from lib.paths import STATION, local_store
+
+HERE = STATION
+STORE = local_store() / "minimax-skin-store" / "minimax-skin-cases"
 
 
 def replay(e: dict) -> dict:

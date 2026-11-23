@@ -56,13 +56,14 @@ import numpy as np
 
 from lib import blender_run
 from lib import skinlib as L
+from lib.paths import STATION, local_store, repo_root
 
-HERE = Path(__file__).resolve().parents[1]
-ROOT = HERE.parents[3]
+HERE = STATION
+ROOT = repo_root()  # was HERE.parents[3], the repo's tools/ folder: Blender ran with the wrong cwd
 CAM = "closeup_face"
 # body microrelief tile (item 16z): micro_height.py --lowcut 0.08 on "Human Materials 1 (CC0)" Material_normal,
 # britdawgmasterfunk, Sketchfab, CC-BY-4.0; 100 mm per tile, std 0.1 pit units (6 um). Face unaffected.
-MICRO = HERE.parents[4] / ".openclinxr-local/provider-cache/skin-micro/sketchfab-human-materials-1/derived/material-height-lc08.png"
+MICRO = local_store() / "provider-cache/skin-micro/sketchfab-human-materials-1/derived/material-height-lc08.png"
 MICRO_FLAGS = ["--micro", str(MICRO), "--micro-mm", "100", "--micro-amp", "0.1"] if MICRO.exists() else []
 BOXES = {"R": (1000, 1180, 1290, 1460), "L": (1270, 1180, 1560, 1460)}   # medial corners, 2560 px frame
 LIPS_BOX = (1000, 1880, 1560, 2160)

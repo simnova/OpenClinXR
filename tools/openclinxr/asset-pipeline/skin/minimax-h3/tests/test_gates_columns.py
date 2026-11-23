@@ -1,3 +1,4 @@
+"""Gate columns: the known-good passes, each known-bad fails its own gate, a non-separating gate is skipped."""
 import unittest
 
 import numpy as np

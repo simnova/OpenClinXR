@@ -105,7 +105,7 @@ def islands(mask: np.ndarray, region: str) -> list[np.ndarray]:
     return [(lab == i).astype(np.float64) for i in comps]
 
 
-def clamp_box(x0, y0, x1, y1, size=L.ATLAS):
+def clamp_box(x0: float, y0: float, x1: float, y1: float, size: int = L.ATLAS) -> tuple[int, int, int, int]:
     x0, y0, x1, y1 = x0 - PAD, y0 - PAD, x1 + PAD, y1 + PAD
     w, h = x1 - x0, y1 - y0
     if w > 3 * h:
@@ -230,7 +230,7 @@ def pick_base(table: dict, skins_dir: str, sex: str, tone_lab) -> dict:
 AGE_WORDS = {"young", "middleage", "old"}
 
 
-def age_band(age) -> str | None:
+def age_band(age: float | None) -> str | None:
     return None if age is None else ("young" if age < 30 else "middleage" if age < 60 else "old")
 
 

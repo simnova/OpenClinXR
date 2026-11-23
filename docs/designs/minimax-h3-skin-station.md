@@ -856,8 +856,12 @@ scripts run through `python3 lib/blender_run.py`. `tests/test_architecture.py`
 enforces the folder rules A1-A7 (A6 layer direction, A7 no top-level modules).
 `ruff.toml` holds the station lint rules (ruff 0.17.6, pinned in `mise.toml`); the
 station package's turbo `lint` task runs it with the station `.py` files as inputs.
+`pyproject.toml` (PEP 621) declares Python >= 3.13 and the third-party dependencies
+(numpy, Pillow, opencv-python-headless, scipy, scikit-image) with lower bounds from the
+mise Python; `deptry .` checks declared against imported.
 
-*   `lib/`: `skinlib.py` (shared helpers), `blender_run.py`.
+*   `lib/`: `skinlib.py` (shared helpers), `paths.py` (station and repo root by
+    search), `blender_run.py`.
 *   `provider/`: `openrouter_images.py` (`generate(request: dict, transport) -> CallRecord`;
     transport is `urllib` live or a fixture replayer; `MINIMAX_SKIN_REPLAY=1`
     makes the live transport raise), `prompts.py` (phenotype -> prompt text),

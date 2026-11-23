@@ -69,7 +69,7 @@ def send(run: Path, view: str, n: int, young: bool = False, tag: str = "") -> di
             "revisedPrompts": rec.get("revisedPrompts")}
 
 
-def align(render: np.ndarray, cand: np.ndarray, mask: np.ndarray):
+def align(render: np.ndarray, cand: np.ndarray, mask: np.ndarray) -> tuple[np.ndarray, np.ndarray, float]:
     """Coarse-to-fine ECC: translation, then affine, on grey blurred at 8 then 3 px; -1 if it fails."""
     W = np.eye(2, 3, dtype=np.float32)
     cc = -1.0

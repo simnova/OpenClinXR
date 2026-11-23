@@ -1,3 +1,4 @@
+"""Route D edits refuse until a graded turnaround pick is recorded, and refuse a sha that is not a candidate."""
 import json
 import tempfile
 import unittest

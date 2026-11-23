@@ -72,7 +72,7 @@ if __name__ == "__main__":
     main()
 
 
-def scalp_field(mesh, brow: float):
+def scalp_field(mesh: dict, brow: float) -> np.ndarray:
     """Hair-bearing head skin as a texel field in [0, 1]: above browCutZ + 30 mm, head skin behind the
     head's median y, and the temples (|x| > 55 mm, above browCutZ - 20 mm); x1.6 then clipped."""
     v = mesh["vertices"]
