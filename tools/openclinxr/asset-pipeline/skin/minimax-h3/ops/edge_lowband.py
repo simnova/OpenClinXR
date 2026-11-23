@@ -22,7 +22,12 @@ import numpy as np
 from lib import skinlib as L
 from ops.tzone import vertex_field
 
-ZONES = {"spine": lambda v, n, w: (np.abs(v[:, 0]) < 0.04) & (v[:, 1] > 0.02) & (w[:, n.index("head")] < 0.5)}
+_SPINE = lambda v, n, w: (np.abs(v[:, 0]) < 0.04) & (v[:, 1] > 0.02) & (w[:, n.index("head")] < 0.5)
+# spine_trunk: spine without the neck (neck01-03 weight > 0.5). The torso island's midline edge runs up the neck into the
+# hairline (z 1.48-1.56 m on Robert); the strip there takes its target from the scalp-to-skin gradient and its top is cut
+# by the zone's face boundary, a chevron at the skull base (pore-regression r6, fix d).
+ZONES = {"spine": _SPINE,
+         "spine_trunk": lambda v, n, w: _SPINE(v, n, w) & (w[:, [i for i, x in enumerate(n) if x.startswith("neck")]].sum(1) < 0.5)}
 
 
 def main() -> None:

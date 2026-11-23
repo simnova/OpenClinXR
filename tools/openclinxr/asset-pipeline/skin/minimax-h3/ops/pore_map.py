@@ -58,6 +58,10 @@ FURROW_REGIONS = {"finger":    (1.2, 0.0, 1.0),
                   "trunk":     (0.4, 1.0, 0.5)}
 FURROW_STRENGTH_MAX = 1.5      # furrow-map R = strength / this
 
+# --forearm-xl S: forearm net on its own larger cell (render_skin --furrow-lines-xl, e.g. 1.3 mm) at strength S.
+#   Dorsal forearm cell INFERRED 1.0-1.5 mm (volar ~1 mm coarsened by photoexposure; regional-microrelief.md);
+#   operator 2026-11-23: "can scale larger on forearm and make slightly less noticeable on forearm too".
+
 
 def regions(mesh: dict, brow: float, temple: bool = False, temple_x: float = 0.0) -> dict[str, np.ndarray]:
     v, vn, w = mesh["vertices"], mesh["vertex_normals"], mesh["weights"]
@@ -144,6 +148,12 @@ def main() -> None:
     ap.add_argument("--furrow-regions", action="store_true",
                     help="also write furrow-map.png (R strength / 1.5, G large-net share, B transverse-set depth; FURROW_REGIONS, "
                          "x pore-body, 0 on the palms) and ridge-weight.png (feathered palm: render_skin --ridges)")
+    ap.add_argument("--forearm-xl", type=float, default=0.0,
+                    help="with --furrow-regions: forearm strength (FURROW_REGIONS 1.0) and write "
+                         "furrow-xl.png (forearm share of the render_skin --furrow-lines-xl net); 0 = off")
+    ap.add_argument("--palm-mesh", type=int, default=0,
+                    help="with --furrow-regions: palm weight smoothed over the mesh this many neighbour iterations (continuous "
+                         "across the palm/dorsal and hand/forearm UV seams) instead of the 24-texel UV feather; 0 = UV feather")
     a = ap.parse_args()
     run, src, dst = Path(a.run), Path(a.src), Path(a.dst)
     mesh = L.load_mesh(run / "base" / "mesh.npz")
@@ -168,17 +178,34 @@ def main() -> None:
         L.write_png(dst / "furrow-weight.png", body * (1 - L.feather(palm_mask_of(run).astype(np.float32), 24.0)))
     counts = {k: int(m.sum()) for k, m in reg.items()}
     if a.furrow_regions:
-        palm = L.feather(palm_mask_of(run).astype(np.float32), 24.0)
+        pmask = palm_mask_of(run)
+        palm = (np.clip(smooth(tzone.vertex_field(mesh, palm_vertices(mesh, pmask), iters=a.palm_mesh)), 0, 1) if a.palm_mesh > 0
+                else L.feather(pmask.astype(np.float32), 24.0))
         breg = body_regions(mesh)
+        table = {**FURROW_REGIONS, "forearm": (a.forearm_xl, *FURROW_REGIONS["forearm"][1:])} if a.forearm_xl > 0 else FURROW_REGIONS
         fmap = []
         for c, scale in ((0, FURROW_STRENGTH_MAX), (1, 1.0), (2, 1.0)):
-            val = sum(FURROW_REGIONS[k][c] * m.astype(np.float64) for k, m in breg.items())
+            val = sum(table[k][c] * m.astype(np.float64) for k, m in breg.items())
             fmap.append(np.clip(smooth(tzone.vertex_field(mesh, val, iters=12)) / scale, 0, 1))
         fmap[0] = fmap[0] * body * (1 - palm)
         L.write_png(dst / "furrow-map.png", np.dstack(fmap))
+        if a.forearm_xl > 0:
+            L.write_png(dst / "furrow-xl.png", np.clip(smooth(tzone.vertex_field(mesh, breg["forearm"].astype(np.float64), iters=12)), 0, 1))
         L.write_png(dst / "ridge-weight.png", body * palm)
         counts.update({f"furrow_{k}": int(m.sum()) for k, m in breg.items()})
     L.emit(counts)
+
+
+def palm_vertices(mesh: dict, pmask: np.ndarray) -> np.ndarray:
+    """Per-vertex palm share: mean over its faces of the palm mask at the face's UV centroid."""
+    ps, pc, lv, uv = mesh["poly_start"], mesh["poly_count"], mesh["loop_vert"], mesh["loop_uv"]
+    n = pmask.shape[0]
+    cen = np.array([uv[s:s + c].mean(0) for s, c in zip(ps, pc, strict=True)])
+    fp = pmask[np.clip(((1 - cen[:, 1]) * n).astype(int), 0, n - 1), np.clip((cen[:, 0] * n).astype(int), 0, n - 1)] > 0.5
+    face = np.repeat(np.arange(len(ps)), pc)
+    num = np.bincount(lv, weights=fp[face].astype(np.float64), minlength=len(mesh["vertices"]))
+    den = np.bincount(lv, minlength=len(mesh["vertices"]))
+    return num / np.maximum(den, 1)
 
 
 def palm_mask_of(run: Path) -> np.ndarray:

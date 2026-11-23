@@ -93,19 +93,22 @@ def pore_shader(basemesh, skin_dir: Path, gain: float, spacing_mm: float, body_m
                 furrow_mm: float = 0.0, cavity: float = 0.0, lines_mm: float = 0.0,
                 rough: float = PORE_ROUGH, depth: float = 1.0, spec_occl: float = 0.0, graze: float = 0.0,
                 micro: str = "", micro_mm: float = 50.0, micro_amp: float = 0.0,
-                lines_small_mm: float = 0.0, ridge_mm: float = 0.0, ridge_depth: float = RIDGE_DEPTH) -> str:
+                lines_small_mm: float = 0.0, ridge_mm: float = 0.0, ridge_depth: float = RIDGE_DEPTH,
+                lines_xl_mm: float = 0.0, bare_nails: bool = False) -> str:
     """Pores at one physical scale on every skin material (lips excluded). The atlas resolves
     0.15-0.6 mm detail only on the face (0.16-0.24 mm/texel); arms, torso and legs sit at
     0.32-0.54 mm/texel, so their pores cannot live in the maps. Two object-space Voronoi (F1)
     lattices, --pore-spacing mm and 1.5x that; each cell's pit radius varies with its random
     colour (0.6..1.4 x PORE_RADIUS). With pore-map.png in the skin (pore_map.py), R x 1.5 scales
     the pit depth, G picks the coarse lattice and B x 2 scales the pit radius; without it, depth 1
-    on the fine lattice."""
+    on the fine lattice. bare_nails: the finger- and toenail materials get no pore shader (operator 2026-11-23:
+    "no mesh should be on fingernails")."""
     if gain <= 0:
         return "pore shader: off"
     pmap = skin_dir / "pore-map.png"
     done = []
-    for mat in {m for m in basemesh.data.materials if m and m.use_nodes and not m.name.endswith(".lips")}:
+    skip = (".lips", ".fingernails", ".toenails") if bare_nails else (".lips",)
+    for mat in {m for m in basemesh.data.materials if m and m.use_nodes and not m.name.endswith(skip)}:
         nt = mat.node_tree
         N, Lk = nt.nodes, nt.links
         if "bumpmap" not in N or "Principled BSDF" not in N:
@@ -243,7 +246,25 @@ def pore_shader(basemesh, skin_dir: Path, gain: float, spacing_mm: float, body_m
                 Lk.new(fsep.outputs["Green"], nmix.inputs["Factor"])
                 Lk.new(nets[0], nmix.inputs["A"])
                 Lk.new(nets[1], nmix.inputs["B"])
-                sparse = math("MULTIPLY", nmix.outputs["Result"], math("MULTIPLY", fsep.outputs["Red"], 1.5))
+                net = nmix.outputs["Result"]
+                xmap = skin_dir / "furrow-xl.png"
+                if lines_xl_mm > 0 and xmap.exists():
+                    # pore_map --forearm-xl: the forearm's own larger net, blended in by furrow-xl.png
+                    ximg = N.new("ShaderNodeTexImage")
+                    ximg.image = bpy.data.images.get(xmap.name) or bpy.data.images.load(str(xmap))
+                    ximg.image.colorspace_settings.name = "Non-Color"
+                    xl = 0.0
+                    for k, (d, scale) in enumerate(LINE_SETS):
+                        dep = (math("MULTIPLY", fsep.outputs["Blue"], FURROW_PRIMARY[1]) if d == (1.0, 0.0, 0.0)
+                               else FURROW_PRIMARY[1] * scale)
+                        xl = math("MINIMUM", xl, lines(lines_xl_mm, FURROW_PRIMARY[0], dep, d, 77.7 + 7 * k))
+                    xmix = N.new("ShaderNodeMix")
+                    xmix.data_type = "FLOAT"
+                    Lk.new(ximg.outputs["Color"], xmix.inputs["Factor"])
+                    Lk.new(net, xmix.inputs["A"])
+                    Lk.new(xl, xmix.inputs["B"])
+                    net = xmix.outputs["Result"]
+                sparse = math("MULTIPLY", net, math("MULTIPLY", fsep.outputs["Red"], 1.5))
             elif lines_mm > 0:
                 for k, (d, scale) in enumerate(LINE_SETS):
                     sparse = math("MINIMUM", sparse, lines(lines_mm, FURROW_PRIMARY[0], FURROW_PRIMARY[1] * scale, d, 5.3 + 7 * k))
@@ -339,7 +360,8 @@ def pore_shader(basemesh, skin_dir: Path, gain: float, spacing_mm: float, body_m
             Lk.new(math("MULTIPLY", src, math("MAXIMUM", math("ADD", math("MULTIPLY", h, spec_occl), 1.0), 0.0)), sock)
         done.append(mat.name)
     return (f"pore shader: gain {gain}, spacing {spacing_mm} mm, body spacing {body_mm} mm, furrow cell {furrow_mm} mm, lines {lines_mm} mm, "
-            f"{f'lines small {lines_small_mm} mm (furrow-map), ' if lines_small_mm > 0 else ''}{f'ridges {ridge_mm} mm x {ridge_depth}, ' if ridge_mm > 0 else ''}"
+            f"{f'lines small {lines_small_mm} mm (furrow-map), ' if lines_small_mm > 0 else ''}{f'lines xl {lines_xl_mm} mm, ' if lines_xl_mm > 0 else ''}"
+            f"{'bare nails, ' if bare_nails else ''}{f'ridges {ridge_mm} mm x {ridge_depth}, ' if ridge_mm > 0 else ''}"
             f"cavity {cavity}, map {'pore-map' if pmap.exists() else 'none'}, body map {(skin_dir / 'pore-body.png').exists()}, "
             f"materials {sorted(done)}")
 

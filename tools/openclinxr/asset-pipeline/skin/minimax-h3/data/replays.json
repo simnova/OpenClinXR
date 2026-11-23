@@ -178,5 +178,15 @@
   "run": "reference_cast/robert_reference/run2",
   "chain": "redit/chain-a19.json",
   "check": "redit/chainbuild-a19/19-island_lowpass"
+ },
+ {
+  "run": "peds_asthma_parent_anxiety_v1/parent_tara_johnson_v1/run6",
+  "chain": "redit/chain-t22u.json",
+  "check": "redit/chainbuild-t22u/22-side_lowband"
+ },
+ {
+  "run": "reference_cast/robert_reference/run2",
+  "chain": "redit/chain-a20.json",
+  "check": "redit/chainbuild-a20/19-island_lowpass"
  }
 ]
