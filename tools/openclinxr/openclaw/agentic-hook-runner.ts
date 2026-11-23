@@ -300,11 +300,11 @@ export function repoGlobToRegExp(glob: string): RegExp {
 }
 
 /**
- * Packages whose turbo.json `lint` inputs name files outside the package folder. Turbo `--affected`
+ * Packages whose turbo.json `<task>` inputs name files outside the package folder. Turbo `--affected`
  * maps a changed file to the package folder that contains it, so a change to those files alone
- * selects no lint task; pre-commit uses this list to reach them.
+ * selects no task; pre-commit uses this list to reach them.
  */
-export function loadOutOfPackageLintOwners(cwd: string = process.cwd()): OutOfPackageLintOwner[] {
+export function loadOutOfPackageOwners(task: "lint" | "test", cwd: string = process.cwd()): OutOfPackageLintOwner[] {
   const listed = execFileSync("git", ["ls-files", "-z", "--", "*turbo.json"], {
     cwd,
     encoding: "utf8",
@@ -313,8 +313,8 @@ export function loadOutOfPackageLintOwners(cwd: string = process.cwd()): OutOfPa
   const owners: OutOfPackageLintOwner[] = [];
   for (const rel of listed.split("\0").filter((f) => f.endsWith("/turbo.json"))) {
     const dir = rel.slice(0, -"/turbo.json".length);
-    const turbo = JSON.parse(readFileSync(join(cwd, rel), "utf8")) as { tasks?: { lint?: { inputs?: string[] } } };
-    const globs = (turbo.tasks?.lint?.inputs ?? [])
+    const turbo = JSON.parse(readFileSync(join(cwd, rel), "utf8")) as { tasks?: Record<string, { inputs?: string[] }> };
+    const globs = (turbo.tasks?.[task]?.inputs ?? [])
       .filter((i) => i.startsWith(TURBO_ROOT_PREFIX) && !i.startsWith(`${TURBO_ROOT_PREFIX}${dir}/`))
       .map((i) => i.slice(TURBO_ROOT_PREFIX.length))
       .filter((g) => g.includes("/"));
@@ -323,6 +323,33 @@ export function loadOutOfPackageLintOwners(cwd: string = process.cwd()): OutOfPa
     owners.push({ packageName: pkg.name, globs });
   }
   return owners;
+}
+
+export function loadOutOfPackageLintOwners(cwd: string = process.cwd()): OutOfPackageLintOwner[] {
+  return loadOutOfPackageOwners("lint", cwd);
+}
+
+/**
+ * Turbo test for Python stations: packages whose `test` inputs name a recursive `.py` glob outside the
+ * package, when a staged .py matches it. Python has no `test:touched`; other out-of-package test
+ * inputs (GLBs, app sources) stay with pre-push `Affected package tests`.
+ */
+export function buildOutOfPackagePyTestStep(
+  changedFiles: string[],
+  owners: readonly OutOfPackageLintOwner[],
+): HookStep | null {
+  const py = changedFiles.filter((f) => f.endsWith(".py"));
+  const hit = owners.filter((o) => {
+    const res = o.globs.filter((g) => g.endsWith("/**/*.py")).map(repoGlobToRegExp);
+    return py.some((f) => res.some((re) => re.test(f)));
+  });
+  if (hit.length === 0) return null;
+  const names = hit.map((o) => o.packageName).sort();
+  return {
+    label: "Turbo test (out-of-package Python)",
+    command: ["pnpm", "exec", "turbo", "run", "test", ...names.flatMap((n) => ["--filter", n])],
+    reason: `staged .py files are test inputs of ${names.join(", ")} but sit outside the package folder, so turbo --affected does not select them`,
+  };
 }
 
 /** Turbo lint for packages that own a staged out-of-package file (see loadOutOfPackageLintOwners). */
@@ -833,6 +860,13 @@ function buildPathAwareSteps(profile: HookProfile, changedFiles: string[], commi
   const outOfPackageLintStep = buildOutOfPackageLintStep(changedFiles, loadOutOfPackageLintOwners());
   if (outOfPackageLintStep) {
     steps.push(outOfPackageLintStep);
+  }
+
+  if (profile === "pre-commit") {
+    const pyTestStep = buildOutOfPackagePyTestStep(changedFiles, loadOutOfPackageOwners("test"));
+    if (pyTestStep) {
+      steps.push(pyTestStep);
+    }
   }
 
   const knipStep = buildKnipStep(changedFiles);
