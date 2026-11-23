@@ -65,6 +65,9 @@ CAM = "closeup_face"
 # britdawgmasterfunk, Sketchfab, CC-BY-4.0; 100 mm per tile, std 0.1 pit units (6 um). Face unaffected.
 MICRO = local_store() / "provider-cache/skin-micro/sketchfab-human-materials-1/derived/material-height-lc08.png"
 MICRO_FLAGS = ["--micro", str(MICRO), "--micro-mm", "100", "--micro-amp", "0.1"] if MICRO.exists() else []
+# Round-8 skin optics (P7, operator verdicts8): random-walk skin SSS, Weyrich 2006 radii, pit-modulated weight, F0 0.028
+SSS_FLAGS = ["--sss-weight", "0.3", "--sss-method", "RANDOM_WALK_SKIN", "--sss-mfp", "1.82", "1.02", "0.65",
+             "--sss-ior", "1.4", "--sss-cavity", "1.0", "--skin-ior", "1.4"]
 BOXES = {"R": (1000, 1180, 1290, 1460), "L": (1270, 1180, 1560, 1460)}   # medial corners, 2560 px frame
 LIPS_BOX = (1000, 1880, 1560, 2160)
 _U = [*BOXES.values(), LIPS_BOX]   # every score reads only these boxes: render their union (+32 px for the denoiser edge)
@@ -115,7 +118,7 @@ def render(run: Path, out: Path, skins: dict[str, Path], samples: int, extra: li
     cmd = ["--phenotype", str(run / "base" / "phenotype.json"), "--out", str(out), "--res", "2560",
            "--samples", str(samples), "--light", light, "--turnaround", "--closeup", "--deform", "smooth",
            "--lip-detail", "0.7", "--pores", "1", "--pore-cavity", "0.15", "--pore-spec-occl", "0.8", "--pore-graze", "0.7", "--eyelashes", "03", "--mouth", "--jaw-close", "2", "--ear-sss", "0.5", "--pore-body-spacing", "1.0",
-           *MICRO_FLAGS, "--only", CAM, "--region", *REGION, *extra]
+           *MICRO_FLAGS, *SSS_FLAGS, "--only", CAM, "--region", *REGION, *extra]
     for k, v in skins.items():
         cmd += ["--skin", f"{k}={v}"]
     blender_run.run(cmd, out / "blender.log", cwd=ROOT)
