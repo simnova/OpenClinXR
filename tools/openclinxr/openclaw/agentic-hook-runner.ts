@@ -330,25 +330,26 @@ export function loadOutOfPackageLintOwners(cwd: string = process.cwd()): OutOfPa
 }
 
 /**
- * Turbo test for Python stations: packages whose `test` inputs name a recursive `.py` glob outside the
- * package, when a staged .py matches it. Python has no `test:touched`; other out-of-package test
- * inputs (GLBs, app sources) stay with pre-push `Affected package tests`.
+ * Turbo test for Python stations: a package is a station owner when its out-of-package `test` inputs
+ * include a recursive `/**\/*.py` glob; a staged file matching any of that owner's out-of-package test
+ * globs (station .py, data, pyproject.toml) selects it. Python has no `test:touched`; out-of-package
+ * test inputs of other packages (GLBs, app sources) stay with pre-push `Affected package tests`.
  */
 export function buildOutOfPackagePyTestStep(
   changedFiles: string[],
   owners: readonly OutOfPackageLintOwner[],
 ): HookStep | null {
-  const py = changedFiles.filter((f) => f.endsWith(".py"));
   const hit = owners.filter((o) => {
-    const res = o.globs.filter((g) => g.endsWith("/**/*.py")).map(repoGlobToRegExp);
-    return py.some((f) => res.some((re) => re.test(f)));
+    if (!o.globs.some((g) => g.endsWith("/**/*.py"))) return false;
+    const res = o.globs.map(repoGlobToRegExp);
+    return changedFiles.some((f) => res.some((re) => re.test(f)));
   });
   if (hit.length === 0) return null;
   const names = hit.map((o) => o.packageName).sort();
   return {
     label: "Turbo test (out-of-package Python)",
     command: ["pnpm", "exec", "turbo", "run", "test", ...names.flatMap((n) => ["--filter", n])],
-    reason: `staged .py files are test inputs of ${names.join(", ")} but sit outside the package folder, so turbo --affected does not select them`,
+    reason: `staged files are test inputs of ${names.join(", ")} but sit outside the package folder, so turbo --affected does not select them`,
   };
 }
 
