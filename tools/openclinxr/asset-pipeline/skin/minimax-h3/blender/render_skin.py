@@ -84,7 +84,14 @@ def main(argv: list[str]) -> None:
                     help="Principled Subsurface Weight on every skin material (MAKESKIN leaves it 0; probe)")
     ap.add_argument("--sss-mfp", type=float, nargs=3, metavar=("R", "G", "B"),
                     help="with --sss-weight: Subsurface Radius in mm on every skin material (scale 0.001); unset keeps "
-                         "Blender's 0.05 m scale x (1, 0.2, 0.1), which washed the face out (item 17f). Jensen 2001 skin1: 3.67 1.37 0.68")
+                         "Blender's 0.05 m scale x (1, 0.2, 0.1), which washed the face out (item 17f). Under RANDOM_WALK it is the "
+                         "volume mfp (Jensen 2001 skin1 3.67 1.37 0.68 became an 8.7 mm red bleed); under RANDOM_WALK_SKIN the "
+                         "diffusion length (Weyrich 2006 face mean 1.82 1.02 0.65)")
+    ap.add_argument("--sss-method", choices=["RANDOM_WALK", "RANDOM_WALK_SKIN", "BURLEY"],
+                    help="with --sss-weight: Principled subsurface method (unset keeps the node default RANDOM_WALK)")
+    ap.add_argument("--sss-ior", type=float, help="with --sss-weight: Subsurface IOR (node default 1.4)")
+    ap.add_argument("--sss-aniso", type=float, help="with --sss-weight: Subsurface Anisotropy (node default 0; skin ~0.8)")
+    ap.add_argument("--skin-ior", type=float, help="base IOR on every skin material but the lips (MAKESKIN 1.45; skin 1.4, F0 0.028)")
     ap.add_argument("--skin-spec", type=float, default=None,
                     help="Specular IOR Level on every skin material but the lips (MAKESKIN 0.5; lower absorbs more, probe)")
     ap.add_argument("--skin-rough-add", type=float, default=0.0,
@@ -99,6 +106,8 @@ def main(argv: list[str]) -> None:
     ap.add_argument("--jaw-close", type=float, default=0.0, help="raise the jaw this many degrees (closes parted lips)")
     ap.add_argument("--mouth", action="store_true", help="fit CC0 MakeHuman teeth_base and tongue01")
     ap.add_argument("--only", help="comma-separated camera names to render (probes)")
+    ap.add_argument("--palm-below", action="store_true",
+                    help="--closeup adds closeup_palmbL: the palm camera with the lit suns mirrored below the horizon")
     ap.add_argument("--nape", action="store_true",
                     help="with --closeup: add closeup_neck_back, the back of the neck and skull base (0.22 m frame)")
     ap.add_argument("--region", type=int, nargs=4, metavar=("X0", "Y0", "X1", "Y1"),
@@ -168,6 +177,8 @@ def main(argv: list[str]) -> None:
             cams["closeup_L"] = closeup_camera(rig)
             cams["closeup_R"] = closeup_camera(rig, "R")
             cams["closeup_palmL"] = closeup_camera(rig, "L", palm=True)
+            if a.palm_below:
+                cams["closeup_palmbL"] = closeup_camera(rig, "L", palm=True)
             cams["closeup_face"] = face_camera(rig)
             head = bone_world(rig, "head", 0.35) + Vector((0.0, 0.0, -0.01))
             cams["closeup_face34L"] = view_camera("closeup_face34L", head, 55.0, 0.24)
@@ -242,14 +253,26 @@ def main(argv: list[str]) -> None:
             bpy.data.images.remove(img)
         HS.set_character_skin(str(mhmats[0]), basemesh, skin_type=skin_type)
         if a.sss_weight:
-            for m in [m for m in basemesh.data.materials if m and m.node_tree]:
+            for m in [m for m in basemesh.data.materials if m and m.node_tree and not m.name.endswith(".lips")]:
                 for n in [n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"]:
                     n.inputs["Subsurface Weight"].default_value = a.sss_weight
                     if a.sss_mfp:
                         n.inputs["Subsurface Scale"].default_value = 0.001
                         n.inputs["Subsurface Radius"].default_value = a.sss_mfp
-            notes.append(f"{label}: subsurface weight {a.sss_weight} on all skin materials"
-                         + (f", radius {a.sss_mfp} mm" if a.sss_mfp else ""))
+                    if a.sss_method:
+                        n.subsurface_method = a.sss_method
+                    if a.sss_ior is not None:
+                        n.inputs["Subsurface IOR"].default_value = a.sss_ior
+                    if a.sss_aniso is not None:
+                        n.inputs["Subsurface Anisotropy"].default_value = a.sss_aniso
+            notes.append(f"{label}: subsurface weight {a.sss_weight} on all skin materials but the lips"
+                         + (f", radius {a.sss_mfp} mm" if a.sss_mfp else "")
+                         + f", method {a.sss_method or 'default'}, ior {a.sss_ior}, aniso {a.sss_aniso}")
+        if a.skin_ior is not None:
+            for m in [m for m in basemesh.data.materials if m and m.node_tree and not m.name.endswith(".lips")]:
+                for n in [n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"]:
+                    n.inputs["IOR"].default_value = a.skin_ior
+            notes.append(f"{label}: base IOR {a.skin_ior} on all skin materials but the lips")
         if a.skin_spec is not None or a.skin_rough_add:
             notes.append(f"{label}: " + skin_surface(basemesh, a.skin_spec, a.skin_rough_add))
         if a.normal_strength is not None:
@@ -263,6 +286,8 @@ def main(argv: list[str]) -> None:
             for m in [m for m in basemesh.data.materials if m and m.node_tree and m.name.endswith(".ears")]:
                 for n in [n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"]:
                     n.inputs["Subsurface Weight"].default_value = a.ear_sss
+                    if a.sss_weight and a.sss_method:
+                        n.subsurface_method = a.sss_method
                     if a.ear_sss_mfp:
                         n.inputs["Subsurface Scale"].default_value = 0.001
                         n.inputs["Subsurface Radius"].default_value = a.ear_sss_mfp
@@ -286,7 +311,7 @@ def main(argv: list[str]) -> None:
             notes.append(underwear(basemesh, rig, str(phenotype.get("gender_presentation", "")).startswith("adult_female")))
             for lit in {"white": (False,), "lit": (True,), "both": (False, True)}[a.light]:
                 for name, cam in cams.items():
-                    turnaround_scene(lit, back=name.endswith("back"))
+                    turnaround_scene(lit, back=name.endswith("back"), below=name == "closeup_palmbL")
                     bpy.context.scene.camera = cam
                     if a.eye_catchlight and eyes and name.startswith("closeup_face"):
                         notes.append(eye_catchlight(eyes, cam))

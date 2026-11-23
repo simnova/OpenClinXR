@@ -40,8 +40,9 @@ def plain_material(name: str, rgb, rough=0.8):
 LIT = (("Key", -40.0, 30.0, 2.5), ("Fill", 60.0, 10.0, 0.5), ("Rim", 160.0, 20.0, 4.0))
 
 
-def turnaround_scene(lit: bool = False, back: bool = False) -> None:
-    """lit=False: uniform white world, no lights. lit=True: LIT suns, azimuths relative to the camera."""
+def turnaround_scene(lit: bool = False, back: bool = False, below: bool = False) -> None:
+    """lit=False: uniform white world, no lights. lit=True: LIT suns, azimuths relative to the camera.
+    below=True mirrors the sun elevations under the horizon (an upward-facing palm camera)."""
     sc = bpy.context.scene
     for o in [o for o in sc.objects if o.type == "LIGHT"]:
         bpy.data.objects.remove(o, do_unlink=True)
@@ -49,7 +50,7 @@ def turnaround_scene(lit: bool = False, back: bool = False) -> None:
     bg.inputs["Color"].default_value = (0.15, 0.15, 0.15, 1.0) if lit else (1.0, 1.0, 1.0, 1.0)
     if lit:
         for name, az, el, strength in LIT:
-            add_sun(name, direction(az + (180.0 if back else 0.0), el), strength)
+            add_sun(name, direction(az + (180.0 if back else 0.0), -el if below else el), strength)
 
 
 def set_region(box: list[int], res: int) -> None:
