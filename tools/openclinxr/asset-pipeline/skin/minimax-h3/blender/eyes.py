@@ -58,3 +58,177 @@ def set_sclera(p: dict) -> None:
         rng(n["band"], p["plica_from"], p["plica_to"], p["plica_gain"], 0.0)
         n["mix"].inputs["B"].default_value = (*p["tint"], 1.0)
         n["mix2"].inputs["B"].default_value = (*p["plica"], 1.0)
+
+
+# MPFB CenterCoordinates / EyeCoordinateInfo constants (procedural_eyes.json): UV centre of each
+# iris, EyeballSize (MaxSize: IsInRange = UV distance < this), iris edge = IrisToEyeWhiteRelation x EyeballSize.
+UV_CENTRES = ((0.295, 0.300), (0.705, 0.700))
+EYEBALL_UV = 0.285
+IRIS_REL = 0.39
+VIT_IRIS_UV = 133.5 / 1024   # Vitruvian / shipped-GLB iris radius (eyes/vitruvian/manifest.json)
+
+
+def find_eyes():
+    """The object wearing the MPFB EnhancedEye material (MakeHuman low-poly eyes)."""
+    import bpy  # type: ignore
+    for o in bpy.data.objects:
+        if o.type == "MESH" and any(m and m.node_tree and any(n.type == "GROUP" and n.node_tree and n.node_tree.name.startswith("EnhancedEye")
+                                                              for n in m.node_tree.nodes) for m in o.data.materials):
+            return o
+    return None
+
+
+def eye_geometry_hash(eyes, evaluated: bool = False) -> dict:
+    """sha256[:16] of the eye vertex coordinates (raw or evaluated), matrix_world and dimensions.
+    Every eye look step is shading only; this is the guard that it never moved the eyeball."""
+    import hashlib
+
+    import bpy  # type: ignore
+    import numpy as np
+    h = lambda b: hashlib.sha256(b).hexdigest()[:16]
+    if evaluated:
+        bpy.context.view_layer.update()
+        ev = eyes.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        me = ev.to_mesh()
+    else:
+        me = eyes.data
+    co = np.empty(len(me.vertices) * 3, np.float32)
+    me.vertices.foreach_get("co", co)
+    n = len(me.vertices)
+    if evaluated:
+        ev.to_mesh_clear()
+    mw = np.array(eyes.matrix_world, np.float64).ravel()
+    dims = np.array(eyes.dimensions, np.float64)
+    return {"n_verts": n, "verts": h(co.tobytes()), "matrix_world": h(mw.tobytes()), "dimensions": h(dims.tobytes()),
+            "dims_m": [round(float(x), 6) for x in dims]}
+
+
+GEOMETRY_KEYS = ("n_verts", "verts", "matrix_world", "dimensions")
+
+
+def assert_same_geometry(a: dict, b: dict, what: str) -> None:
+    bad = [k for k in GEOMETRY_KEYS if a.get(k) != b.get(k)]
+    if bad:
+        raise SystemExit(f"render_skin: eye geometry changed ({what}): {bad} {a} vs {b}")
+
+
+def _uv_tris(me, mw):
+    """World-space position and UV per loop-triangle corner, as numpy arrays (T, 3, 3) and (T, 3, 2)."""
+    import numpy as np
+    me.calc_loop_triangles()
+    uv = me.uv_layers.active.data
+    P = np.array([[tuple(mw @ me.vertices[me.loops[li].vertex_index].co) for li in t.loops] for t in me.loop_triangles])
+    U = np.array([[tuple(uv[li].uv) for li in t.loops] for t in me.loop_triangles])
+    return P, U
+
+
+def _uv_to_world(P, U, q):
+    """World point at UV q (barycentric inside the UV triangle that holds it), or None."""
+    import numpy as np
+    a, b, c = U[:, 0], U[:, 1], U[:, 2]
+    v0, v1, v2 = b - a, c - a, np.asarray(q) - a
+    den = v0[:, 0] * v1[:, 1] - v1[:, 0] * v0[:, 1]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        s = (v2[:, 0] * v1[:, 1] - v1[:, 0] * v2[:, 1]) / den
+        t = (v0[:, 0] * v2[:, 1] - v2[:, 0] * v0[:, 1]) / den
+    ok = (s >= -1e-9) & (t >= -1e-9) & (s + t <= 1 + 1e-9) & (np.abs(den) > 1e-12)
+    if not ok.any():
+        return None
+    i = int(np.flatnonzero(ok)[0])
+    return P[i, 0] + s[i] * (P[i, 1] - P[i, 0]) + t[i] * (P[i, 2] - P[i, 0])
+
+
+def eye_registration(eyes) -> dict:
+    """Per eye (evaluated mesh, world space): iris centre, eyeball centre, optical axis, and the iris
+    diameter in mm at the procedural edge (IRIS_REL x EYEBALL_UV) and at the Vitruvian/GLB edge
+    (VIT_IRIS_UV). Also where MPFB's IsInRange (outer transmissive layer) is false on the surface."""
+    import bpy  # type: ignore
+    import numpy as np
+    bpy.context.view_layer.update()
+    ev = eyes.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    me = ev.to_mesh()
+    P, U = _uv_tris(me, ev.matrix_world)
+    V = np.array([tuple(ev.matrix_world @ v.co) for v in me.vertices])
+    ev.to_mesh_clear()
+    out = {"uv_iris_edge": IRIS_REL * EYEBALL_UV, "uv_vit_edge": VIT_IRIS_UV, "eyes": {}}
+    for cu in UV_CENTRES:
+        apex = _uv_to_world(P, U, cu)
+        side = "L" if apex[0] > 0 else "R"   # actor's left is +x (image right in the front view)
+        ball = V[np.sign(V[:, 0]) == np.sign(apex[0])].mean(axis=0)
+        axis = (apex - ball) / np.linalg.norm(apex - ball)
+        rec = {"uv_centre": cu, "apex": apex.round(6).tolist(), "ball_centre": ball.round(6).tolist(), "axis": axis.round(5).tolist()}
+        for key, r in (("proc", IRIS_REL * EYEBALL_UV), ("vit", VIT_IRIS_UV)):
+            ring = [_uv_to_world(P, U, (cu[0] + r * np.cos(a), cu[1] + r * np.sin(a))) for a in np.linspace(0, 2 * np.pi, 64, endpoint=False)]
+            ring = np.array(ring)
+            rec[f"iris_diameter_mm_{key}"] = round(float(np.linalg.norm(ring[:32] - ring[32:], axis=1).mean() * 1000), 3)
+        out["eyes"][side] = rec
+    # IsInRange: barycentric samples over every triangle
+    w = np.array([(i / 6, j / 6) for i in range(7) for j in range(7 - i)])
+    uvs = U[:, None, 0] + w[None, :, 0, None] * (U[:, None, 1] - U[:, None, 0]) + w[None, :, 1, None] * (U[:, None, 2] - U[:, None, 0])
+    pos = P[:, None, 0] + w[None, :, 0, None] * (P[:, None, 1] - P[:, None, 0]) + w[None, :, 1, None] * (P[:, None, 2] - P[:, None, 0])
+    dmin = np.min([np.linalg.norm(uvs - np.array(c), axis=-1) for c in UV_CENTRES], axis=0)
+    outside = dmin >= EYEBALL_UV
+    front = np.zeros_like(outside)
+    for rec in out["eyes"].values():
+        side = np.sign(pos[..., 0]) == np.sign(rec["apex"][0])
+        front |= side & (((pos - np.array(rec["ball_centre"])) @ np.array(rec["axis"])) > 0)
+    out["is_in_range_false_fraction"] = round(float(outside.mean()), 4)
+    out["is_in_range_false_front_fraction"] = round(float((outside & front).sum() / max(front.sum(), 1)), 4)
+    return out
+
+
+def eye_pixel_map(eyes, cam, res: int, region=None) -> dict:
+    """Ray-cast every pixel of the eyes' screen box from an orthographic camera. Returns arrays
+    side (0 none, 1 L, 2 R), d (UV distance from the iris centre / procedural iris radius), absx and
+    z (world mm). Pixels whose first hit is a lid, lash or skin are 0, so masks are the visible eye."""
+    import bpy  # type: ignore
+    import numpy as np
+    from bpy_extras.object_utils import world_to_camera_view  # type: ignore
+    from mathutils import Vector  # type: ignore
+    sc = bpy.context.scene
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = eyes.evaluated_get(dg)
+    me = ev.to_mesh()
+    P, U = _uv_tris(me, ev.matrix_world)
+    tri_of_poly: dict[int, list[int]] = {}
+    for i, t in enumerate(me.loop_triangles):
+        tri_of_poly.setdefault(t.polygon_index, []).append(i)
+    xy = np.array([tuple(world_to_camera_view(sc, cam, ev.matrix_world @ v.co))[:2] for v in me.vertices])
+    ev.to_mesh_clear()
+    x0, x1 = int(xy[:, 0].min() * res) - 4, int(xy[:, 0].max() * res) + 5
+    y0, y1 = int((1 - xy[:, 1].max()) * res) - 4, int((1 - xy[:, 1].min()) * res) + 5
+    if region:
+        x0, y0, x1, y1 = max(x0, region[0]), max(y0, region[1]), min(x1, region[2]), min(y1, region[3])
+    rot = cam.matrix_world.to_3x3()
+    right, up, fwd = rot @ Vector((1, 0, 0)), rot @ Vector((0, 1, 0)), rot @ Vector((0, 0, -1))
+    s = cam.data.ortho_scale
+    H, W = y1 - y0, x1 - x0
+    side = np.zeros((H, W), np.uint8)
+    d = np.full((H, W), np.nan, np.float32)
+    absx = np.full((H, W), np.nan, np.float32)
+    z = np.full((H, W), np.nan, np.float32)
+    r_iris = IRIS_REL * EYEBALL_UV
+    for j in range(H):
+        for i in range(W):
+            o = cam.matrix_world.translation + right * (((x0 + i + 0.5) / res - 0.5) * s) + up * ((0.5 - (y0 + j + 0.5) / res) * s)
+            hit, loc, _n, fi, obj, _m = sc.ray_cast(dg, o, fwd)
+            if not hit or obj is None or obj.name != eyes.name:
+                continue
+            q = np.array(tuple(loc))
+            for ti in tri_of_poly.get(fi, ()):
+                a, b, c = P[ti]
+                v0, v1, v2 = b - a, c - a, q - a
+                d00, d01, d11, d20, d21 = v0 @ v0, v0 @ v1, v1 @ v1, v2 @ v0, v2 @ v1
+                den = d00 * d11 - d01 * d01
+                if den == 0:
+                    continue
+                bv, bw = (d11 * d20 - d01 * d21) / den, (d00 * d21 - d01 * d20) / den
+                if bv < -1e-4 or bw < -1e-4 or bv + bw > 1 + 1e-4:
+                    continue
+                uv = U[ti, 0] + bv * (U[ti, 1] - U[ti, 0]) + bw * (U[ti, 2] - U[ti, 0])
+                k = int(np.argmin([np.hypot(*(uv - np.array(cc))) for cc in UV_CENTRES]))
+                side[j, i] = 1 if (q[0] > 0) else 2
+                d[j, i] = np.hypot(*(uv - np.array(UV_CENTRES[k]))) / r_iris
+                absx[j, i], z[j, i] = abs(q[0]) * 1000, q[2] * 1000
+                break
+    return {"box": [x0, y0, x1, y1], "side": side, "d": d, "absx": absx, "z": z}

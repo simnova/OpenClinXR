@@ -12,6 +12,8 @@ A4 Every ops/ module has a redit_chain op, so any skin built from ops replays.
 A5 Only lib/blender_run names the Blender binary, so every render gets the stall watchdog.
 A6 Layer direction: each folder imports only the folders listed in ALLOWED.
 A7 Every module lives in a layer folder.
+A8 blender/eyes.py is shading only: it never assigns an object transform or vertex coordinate and
+   never calls foreach_set, so no eye look step can move the eyeball (render_skin hashes it at runtime).
 """
 import ast
 import unittest
@@ -91,6 +93,18 @@ class SkinStationArchitecture(unittest.TestCase):
         stray = [p.name for p in PKG.glob("*.py")]
         self.assertEqual(stray, [], "modules outside a layer folder")
         self.assertTrue({"lib.blender_run", "optimise.redit_chain", "blender.render_skin"} <= set(MODS))
+
+    def test_a8_eye_module_never_writes_eye_geometry(self):
+        tree = ast.parse(MODS["blender.eyes"].read_text(encoding="utf-8"))
+        geo = {"matrix_world", "location", "rotation_euler", "rotation_quaternion", "scale", "dimensions", "co"}
+        bad = []
+        for n in ast.walk(tree):
+            targets = n.targets if isinstance(n, ast.Assign) else [n.target] if isinstance(n, (ast.AugAssign, ast.AnnAssign)) else []
+            for t in targets:
+                bad.extend(f"line {n.lineno}: assigns .{e.attr}" for e in ast.walk(t) if isinstance(e, ast.Attribute) and e.attr in geo)
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in {"foreach_set", "transform", "translate"}:
+                bad.append(f"line {n.lineno}: calls .{n.func.attr}")
+        self.assertEqual(bad, [], "blender/eyes.py writes eye geometry")
 
 
 if __name__ == "__main__":
