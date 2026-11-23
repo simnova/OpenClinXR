@@ -39,6 +39,7 @@ def main() -> None:
     ap.add_argument("--zones", nargs="*", default=[], help="pore_map zones (e.g. bridge nose) for --zone-gain")
     ap.add_argument("--zone-gain", type=float, default=1.0)
     ap.add_argument("--zone-gains", help="JSON file {pore_map zone: gain}")
+    ap.add_argument("--zone-iters", type=int, default=4, help="mesh-smoothing iterations of each zone edge (wider = softer)")
     a = ap.parse_args()
     run, src, dst = Path(a.run), Path(a.src), Path(a.dst)
     base = run / a.base
@@ -67,7 +68,7 @@ def main() -> None:
         zf = np.ones(bm.shape + (1,))
         for zs, g in groups:
             zone = np.any([reg[z] for z in zs], axis=0).astype(np.float64)
-            zf = zf * (1 - np.clip(tzone.vertex_field(mesh, zone, iters=4), 0, 1) * (1 - g))[..., None]
+            zf = zf * (1 - np.clip(tzone.vertex_field(mesh, zone, iters=a.zone_iters), 0, 1) * (1 - g))[..., None]
         d = d * zf
     v = L.read_rgb(base / "normal.png") * 2 - 1 + d
     v /= np.linalg.norm(v, axis=-1, keepdims=True) + 1e-9
@@ -81,7 +82,7 @@ def main() -> None:
         l0, l1 = L.to_lab(a0), L.to_lab(a1)
         L.write_png(dst / "albedo.png", np.clip(L.to_rgb(l0 + zf * (l1 - l0)), 0, 1))
     L.write_png(dst / "normal.png", v * 0.5 + 0.5)
-    L.emit({"stage": "normal_delta", "dst": str(dst), "gain": a.gain, "scalpGain": a.scalp_gain, "scalpBlur": a.scalp_blur, **({"zones": a.zones, "zoneGain": a.zone_gain, "zoneGains": extra} if zf is not None else {})})
+    L.emit({"stage": "normal_delta", "dst": str(dst), "gain": a.gain, "scalpGain": a.scalp_gain, "scalpBlur": a.scalp_blur, **({"zones": a.zones, "zoneGain": a.zone_gain, "zoneGains": extra, "zoneIters": a.zone_iters} if zf is not None else {})})
 
 
 if __name__ == "__main__":
