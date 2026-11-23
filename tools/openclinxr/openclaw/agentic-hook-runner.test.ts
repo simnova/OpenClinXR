@@ -180,11 +180,23 @@ describe("agentic-hook-runner path-scoped architecture", () => {
       "pnpm", "exec", "turbo", "run", "test", "--filter", "@openclinxr/station-minimax-skin",
     ]);
     expect(stepsForProfile("pre-commit", [station]).some((s) => s.label === "Turbo test (out-of-package Python)")).toBe(true);
-    // counterweights: a .py owned only by a broad evidence glob (tools/openclinxr/evidence/**), station
-    // data files, and an app source that evidence packages list as test inputs add no pre-commit test step
+    // counterweights: a .py owned only by a broad evidence glob (tools/openclinxr/evidence/**), an app
+    // source, and a GLB that non-station packages list as test inputs add no pre-commit test step
     expect(buildOutOfPackagePyTestStep(["tools/openclinxr/evidence/hair-prof1/deform.py"], owners)).toBeNull();
-    expect(buildOutOfPackagePyTestStep(["tools/openclinxr/asset-pipeline/skin/minimax-h3/data/replays.json"], owners)).toBeNull();
     expect(buildOutOfPackagePyTestStep(["apps/ui-xr/src/main.ts"], owners)).toBeNull();
+    expect(buildOutOfPackagePyTestStep(["apps/ui-xr/public/generated-humanoids/mpfb-peds-parent-aisha.glb"], owners)).toBeNull();
+  });
+
+  it("a staged station data file or pyproject.toml runs the station turbo test (non-.py station test inputs)", () => {
+    const owners = loadOutOfPackageOwners("test");
+    for (const f of [
+      "tools/openclinxr/asset-pipeline/skin/minimax-h3/data/replays.json",
+      "tools/openclinxr/asset-pipeline/skin/minimax-h3/pyproject.toml",
+    ]) {
+      expect(buildOutOfPackagePyTestStep([f], owners)?.command).toEqual([
+        "pnpm", "exec", "turbo", "run", "test", "--filter", "@openclinxr/station-minimax-skin",
+      ]);
+    }
   });
 
   it("repoGlobToRegExp: ** spans zero or more folders, * stays inside one", () => {
