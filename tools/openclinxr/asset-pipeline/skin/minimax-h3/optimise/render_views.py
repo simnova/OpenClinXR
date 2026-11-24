@@ -14,7 +14,7 @@ from pathlib import Path
 from lib import blender_run
 from lib.paths import DATA, local_store
 from optimise.evolve import MICRO_FLAGS, SSS_FLAGS
-from optimise.recipe import shine
+from optimise.recipe import EYE_LOOK, shine
 
 STORE = local_store() / "minimax-skin-store" / "minimax-skin-cases"
 _EP = "reference_cast/robert_reference/run2/renders/eye-plan"
@@ -39,7 +39,7 @@ def command(chain: str, out: Path, skin: str | None = None, name: str | None = N
     run = STORE / e["run"]
     name = name or Path(e["chain"]).stem.removeprefix("chain-")
     cmd = ["--phenotype", str(run / "base" / "phenotype.json"), "--out", str(out), *FLAGS, *MICRO_FLAGS, *SSS_FLAGS,
-           *shine(json.loads((run / "plan.json").read_text()))]
+           *shine(json.loads((run / "plan.json").read_text())), *EYE_LOOK]
     if e["run"] in EYE_REF:
         cmd += ["--eye-ref", str(STORE / EYE_REF[e["run"]])]
     return [*cmd, *extra, "--skin", f"{name}={skin or run / e['check']}"]
