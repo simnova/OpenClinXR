@@ -293,5 +293,10 @@
   "run": "peds_asthma_parent_anxiety_v1/nurse_kevin_lee_v1/run1",
   "chain": "chain-kevin2.json",
   "check": "chainbuild-recipe2/19-uv_pad"
+ },
+ {
+  "run": "peds_asthma_parent_anxiety_v1/nurse_kevin_lee_v1/run1",
+  "chain": "chain-kevin3.json",
+  "check": "chainbuild-recipe3/19-uv_pad"
  }
 ]
