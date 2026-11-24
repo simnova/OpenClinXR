@@ -1793,3 +1793,9 @@ Recipe: `scalp_detail 0.4` for every actor; `level 0.12` stays bald-only. chain-
 After 18z37 (highlight_clean grow_q 98) and 18z38 (scalp_detail for every actor) the resident and spouse run3 skins were rebuilt with `recipe --source cc0` (chain-resident-r2, chain-sp3-r2, chainbuild-r2; replays ok, 94 s each) and compared at closeup_face/face34L lit against their previous recipe renders (regdiff.py: regions with low-pass |dL*| > 0.6 or fine-band change > 0.15).
 
 Resident (hair_density 0.6, so newly scalp_detail): nose tip -2.3 L* (pale tip patch gone), head and upper-face fine band -0.42 (front) / -0.24 (face34L), ear rim -2.1 L*. MY GRADE 1:1: tip improved, grain slightly softer, no new artifact. Spouse run3 (no hair_density in the case, so already bald-path): no region above threshold. Both r2 chains are the skins of record.
+
+## Robert and Tara rebuilt from the current recipe (item 18z40, 2026-11-24, $0, adopted)
+
+Robert run2 (chain-a36, `recipe --from control --source cc0`) gains only grow_q 98 (he already had scalp_detail); Tara run6 (chain-t24, `--from redit/skins/t10 --source h3`) gains only scalp_detail 0.4 (hair_density 0.72). Compared at closeup_face/face34L lit against chain-a35 / chain-t23 (renders/rr40/{old,new}, regdiff.py).
+
+Robert: nose tip -2.1 L* (front) / -1.8 (face34L), brow-ridge highlight -1.6, ear -1.0 to -1.4, fine band unchanged. Tara: head and upper-face fine band -0.37 (front) / -0.17 (face34L), low-pass L* unchanged. MY GRADE 1:1: Robert's nose-tip halo smaller, no new artifact; Tara's grain softer with pores kept, no new artifact. a36 and t24 are the skins of record.
