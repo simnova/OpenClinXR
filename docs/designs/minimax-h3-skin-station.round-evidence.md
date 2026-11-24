@@ -1833,3 +1833,16 @@ The skin stage ends with full replay 64/64 ok. closeup_face lit, 128 spp, per ac
 | photo, -0.12 | 126.9 / 126.0 | 14.4 |
 
 MY GRADE 1:1 (`eyes16/chain-sp3-r2/p43`): -0.10 reads green; -0.12 drifts olive. Adopted `VIT_HUE_BY = {"green": -0.10}`; other colours keep 0.007.
+
+## Upper-lid shade on the eyeball (item 18z44, 2026-11-24, $0, adopted as opt-in)
+
+Eye plan step 6. `render_skin --eye-lid-shade` multiplies the eye Base Color by `1 - (1 - dark) x s`, with s = 1 at the posed upper-lid margin falling by smoothstep to 0 over `band_mm` below it, the iris at half weight (`eyes.LID`, `--eye-lid-params` JSON override). The margin is a quadratic per eye through the lowest front skin vertex per 1 mm column within -0.5..1.5 mm of the fitted eyeball sphere. Fitted columns: Robert 4 (margin 0.99 mm above eye centre), Tara 15 (3.35 mm). closeup_face lit, 64 spp, `--eye-look vitruvian --eye-catchlight`, eye_metrics map; upper = top third of sclera by z, mid = middle third, glints (L* > 90) excluded. Renders `minimax-skin-store/eyes16/<chain>/p44/{base,lid,lid3}`.
+
+| actor eye | upper-mid dL* base / 2 mm 0.82 / 3 mm 0.65 | upper L* | iris L* | iris hue |
+|---|---|---|---|---|
+| Robert L | -14.0 / -15.2 / -15.8 | 30.1 / 28.7 / 26.4 | 15.1 / 15.1 / 14.9 | 59.5 / 59.3 / 59.3 |
+| Robert R | -26.0 / -27.5 / -30.0 | 31.3 / 29.8 / 27.3 | 16.2 / 16.2 / 16.1 | 59.2 / 59.3 / 59.2 |
+| Tara L | -5.8 / -6.7 / -8.5 | 29.3 / 28.3 / 26.5 | 17.4 / 17.4 / 17.2 | 60.0 / 60.0 / 60.0 |
+| Tara R | -8.4 / -9.6 / -11.3 | 31.5 / 30.3 / 28.6 | 18.1 / 18.1 / 18.0 | 59.2 / 59.2 / 59.2 |
+
+MY GRADE 1:1: 2 mm / 0.82 is not visible without a diff; 3 mm / 0.65 reads as a soft shadow under the upper lid on the lateral sclera, with no band edge and no ptosis look. The x8 diff follows the lid margin on both actors. Adopted `LID = band 3.0, dark 0.65`; the flag stays opt-in like `--eye-catchlight`. Robert's fit rests on 4 columns, the minimum the code accepts. The eye plan's Step 6 range was dark 0.80-0.90 and band under 3 mm; 0.82 measured invisible, so the adopted values sit outside it, and the 1:1 grade shows no ptosis look. The lash shadow-ray mix stays off because the band does not grade flat.
