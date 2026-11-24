@@ -1754,3 +1754,9 @@ The pale band on the upper vermilion border is the white-roll ridge catching the
 | recipe, control roughness | 29.8 | +3.1 | 48.3 | 16.1 | 15.6 |
 
 The recipe keeps the band's contrast and removes its glint (p95 -8.1; owned by the lip_detail/eyelid_clean roughness, steps 01-03; face_sheen's mouth shift changes nothing measurable). The chroma rise is face-wide albedo tone, not a band.
+
+## Fifth actor from the case: peds nurse Kevin Lee (item 18z36, 2026-11-24, $0)
+
+`plan_from_case --case peds_asthma_parent_anxiety_v1 --actor nurse_kevin_lee_v1` (male, 29, medium_warm, brown eyes). The fixture spells the tone `medium_warm`; tone-report.json anchors `warm_medium` and its falsifier counts the two words as one tone ("warm_medium(medium_warm)"), so plan_from_case maps the alias (TONE_ALIASES) and records `toneAnchor`. Base pick `young_caucasian_male2` (alternate `young_asian_male`). Recipe unchanged; derived sheen_offset -0.031, pore_radius 1.05, pore_coarse 1.0. Replay ok (94 s).
+
+MY GRADE 1:1, control vs recipe (`run1/renders/r1/c1x-*.png`): the recipe removes the dark dot field on nose, forehead, cheek and perioral skin and the lumpy relief on the side of the scalp. Open: a smaller pale patch remains on the nose tip; the scalp side carries a bright granular band where the lumps were; the upper-lip white roll reads as a pale band, as on the resident (item 18z35).
