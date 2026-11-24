@@ -18,6 +18,9 @@ from lib.paths import repo_root
 FIXTURE = "packages/openclinxr/scenario-fixtures/generated/actor-phenotype.v1.json"
 TONES = "tools/openclinxr/asset-pipeline/skin/families/tone-report.json"
 SKINS = ".openclinxr-local/provider-cache/skins/sources/makehuman-skins01/extracted"
+# Case spellings of one anchored tone. tone-report.json falsifier.detail: "warm_medium(medium_warm)"
+# (the case fixtures use both words; the report counts them as one tone).
+TONE_ALIASES = {"medium_warm": "warm_medium"}
 
 
 def sex(gender_presentation: object) -> str:
@@ -38,10 +41,11 @@ def plan(case: str, actor: str) -> dict:
     ph = entries[case][actor]["phenotype"]
     tone = ph["skin_tone"]
     anchors = json.loads((root / TONES).read_text())["tone_anchors_Lab"]
-    if tone not in anchors:
+    anchor = TONE_ALIASES.get(tone, tone)
+    if anchor not in anchors:
         raise SystemExit(f"plan_from_case: no tone anchor for {tone!r} in {TONES}")
     return {"actorId": actor, "caseId": case, "phenotype": ph, "sex": sex(ph.get("gender_presentation")),
-            "skinsDir": SKINS, "toneLab": anchors[tone], "toneToken": tone, "maxUsd": 0,
+            "skinsDir": SKINS, "toneLab": anchors[anchor], "toneToken": tone, "toneAnchor": anchor, "maxUsd": 0,
             "phenotypeSource": f"{FIXTURE} entries.{case}.{actor}"}
 
 
