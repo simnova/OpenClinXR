@@ -86,7 +86,7 @@
     {
       "label": "control",
       "glb": "apps/ui-xr/public/generated-humanoids/mpfb-ob-patient-aisha.glb",
-      "sha256": "367841b7f5195f56a65154528f98131a44ff137d394437956be40fd4d650a593",
+      "sha256": "eaa0ee9e7a83511379969084802a0b0945e57ebe125314f5d3ece24f5d2c1d36",
       "verdict": "control_clean",
       "visemes": [
         "viseme_aa",

@@ -70,8 +70,8 @@
  "claimScope": "mpfb2_materializer_makes_distinct_people_from_anny_references_not_readiness",
  "promotionGates": false,
  "generatedAt": "2026-09-12T16:29:00Z",
- "outputSha256": "5714203c7bbfe38addf05ccb73e20e9a0d3b3b88634847b32a4ef131390479a7",
- "outputBytes": 31758420,
+ "outputSha256": "a9bb82d3d50baf49a449c0a7f6875832d0a91ce8a9c71ff68a5d443b13c837f3",
+ "outputBytes": 31768444,
  "byteLineage": {
   "correctedAt": "2026-11-19T01:13:29.000Z",
   "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/apply_hair_material_maps.py (MAPS-TOIGO tsk_d26e6e1b855a15bb)",
@@ -179,6 +179,14 @@
   "textureSha256": "8e0547f175bfc35878e38ce618a0288293b5345794e8e8b6c2cdd548b6468844",
   "previousEyeSha12": "78bb2088113d",
   "note": "eye plan Step 11 (item 18z57): limbal ring (18z54 limbus dark 0.35) baked into the -r114 iris (eyes/vitruvian_limbus_r114l.py); only the eye image moves."
+ },
+ "vitruvianEyeSwapR126L": {
+  "tool": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py",
+  "colour": "green",
+  "texture": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green-r126l.png",
+  "textureSha256": "172a94277988f3d4956cd42ef463466abc7b3aec37710da03ed162491aed88d3",
+  "previousEyeSha12": "8e0547f175bf",
+  "note": "eye plan Step 11 (item 18z61): iris edge 126 px (14.2 mm; r114 12.8 mm showed sclera under the iris), limbal ring kept (eyes/vitruvian_limbus_r114l.py --radius 126); only the eye image moves."
  },
  "vitruvianDarkRemap": {
   "stage": "vitruvian_dark_cielab_remap_v2",
