@@ -1799,3 +1799,19 @@ Resident (hair_density 0.6, so newly scalp_detail): nose tip -2.3 L* (pale tip p
 Robert run2 (chain-a36, `recipe --from control --source cc0`) gains only grow_q 98 (he already had scalp_detail); Tara run6 (chain-t24, `--from redit/skins/t10 --source h3`) gains only scalp_detail 0.4 (hair_density 0.72). Compared at closeup_face/face34L lit against chain-a35 / chain-t23 (renders/rr40/{old,new}, regdiff.py).
 
 Robert: nose tip -2.1 L* (front) / -1.8 (face34L), brow-ridge highlight -1.6, ear -1.0 to -1.4, fine band unchanged. Tara: head and upper-face fine band -0.37 (front) / -0.17 (face34L), low-pass L* unchanged. MY GRADE 1:1: Robert's nose-tip halo smaller, no new artifact; Tara's grain softer with pores kept, no new artifact. a36 and t24 are the skins of record.
+
+## Robert knee creases by donor transfer (item 18z41, 2026-11-24, $0, not adopted)
+
+Operator round 2: Robert's knees need creases, Tara has some. MY GRADE 1:1 closeup_legs lit (a36, t24): Tara shows curved suprapatellar creases; Robert only diffuse darkening. Tara's creases survive `--normal-strength 0` and show as arcs in her albedo mid band (UV x 970-1069 / 2057-2190, y 2842-2935); Robert's CC0 knee band is hair-scale noise (zone L* 44.8 vs 49.6, 1-8 texel std 0.80 vs 0.76).
+
+New op `ops/knee_crease.py` carries the donor's knee detail on the shared hm08 UV (leg zone 0.285 H +- 0.05 H). Probes on a36, 64 spp region renders `renders/rr41/*`:
+
+| probe | transfer | MY GRADE 1:1 |
+|---|---|---|
+| k1-k3 | full 1-12 texel band, gain 1 / 2.5 / 4 | Tara's blotchy knee pigment moves over, arcs faint |
+| l1-l3 | line mask only (crease_clean.line_mask, lmin 25), gain 1 / 1.5 / 2.5 | arcs faint (l3 delta mean -1.05 L*, p5 -2.9) |
+| l4-l5 | same, gain 4 / 6 | arcs read at l5; two short components land as dark smudges mid and lower knee |
+| l6 | gain 5, lmin 45 | lower smudge gone, mid smudge stays, arcs weaker |
+| l7 | gain 6, lines above 0.285 H only | both smudges stay, fainter |
+
+Not adopted: a donor's painted lines read as marks on another actor. A crease is a skin fold; the next attempt, if the operator asks again, belongs in relief (normal map or the pore shader's furrow lines) on the knee flexion axis. The op stays as exploratory tooling.
