@@ -75,10 +75,11 @@ const GREEN = "b9864ac4f4fa";
 const BLUE = "572ddc93ab3e";
 // Vitruvian producer outputs (tools/openclinxr/asset-pipeline/eyes/vitruvian/manifest.json):
 // st-viteye r2 brown 4066911e4dfb / green 6435efc25382, re-derived in eye plan Step 11
-// (items 18z50-18z51) as the -r114 set (iris edge 113.8 px, manifest iris_radius_r114).
+// (items 18z50-18z51) as the -r114 set (iris edge 113.8 px, manifest iris_radius_r114), then
+// (item 18z57) the -r114l set with the limbal ring (manifest limbus_r114l).
 // Moved actors pin these; unmoved actors keep the pack pins above.
-const VITR_BROWN_R114 = "573275f6a79d";
-const VITR_GREEN_R114 = "78bb2088113d";
+const VITR_BROWN_R114L = "af49d3808f70";
+const VITR_GREEN_R114L = "8e0547f175bf";
 
 async function iris(actor: string): Promise<{ name: string; sha: string }> {
   const doc = await new NodeIO().read(join(GENERATED, `${actor}.glb`));
@@ -109,7 +110,7 @@ describe("the peds cast's iris matches its authored eye colour", () => {
     // st-viteye r2: case brown carried by the Vitruvian resample (same slot
     // the materializer feeds), not the pack bytes. Still brown, still the
     // case's — the pin follows the producer output (manifest sha).
-    expect(got.sha, `case authors brown; shipped is ${got.name}`).toBe(VITR_BROWN_R114);
+    expect(got.sha, `case authors brown; shipped is ${got.name}`).toBe(VITR_BROWN_R114L);
   });
 
   it("(3) NET: actors authoring NO eye colour keep their role default", async () => {
@@ -118,8 +119,8 @@ describe("the peds cast's iris matches its authored eye colour", () => {
     // st-viteye r2: the family/patient fallbacks are carried by the Vitruvian
     // resamples (role default green/brown through the same slot). Unmoved
     // fallback actors (clinical-nurse, street-male) keep pack pins.
-    expect((await iris("mpfb-family-partner-adult")).sha, "family fallback stays green").toBe(VITR_GREEN_R114);
-    expect((await iris("mpfb-ob-patient-aisha")).sha, "patient fallback stays brown").toBe(VITR_BROWN_R114);
+    expect((await iris("mpfb-family-partner-adult")).sha, "family fallback stays green").toBe(VITR_GREEN_R114L);
+    expect((await iris("mpfb-ob-patient-aisha")).sha, "patient fallback stays brown").toBe(VITR_BROWN_R114L);
     expect((await iris("mpfb-street-adult-male")).sha, "patient fallback stays brown").toBe(BROWN);
   });
 
@@ -194,15 +195,21 @@ describe("the peds cast's iris matches its authored eye colour", () => {
  *
  * ## RE-PINNED (eye plan Step 11, item 18z50) — appended
  *
- * Clause (2) kevin moves to VITR_BROWN_R114 573275f6a79d: vitruvian-iris-brown-r114.png
+ * Clause (2) kevin moves to the -r114 brown 573275f6a79d: vitruvian-iris-brown-r114.png
  * (eyes/vitruvian_derive_iris_radius.py), iris edge 113.8 px on the MPFB procedural edge instead
  * of 133.5 px (15.3 mm iris on the posed eye). Same palette slot, same swap tool, image[3] only.
  * ob-patient-aisha and family-partner are not yet swapped and keep the r2 pins.
  *
  * ## RE-PINNED (eye plan Step 11, item 18z51) — appended
  *
- * Clause (3) family-partner moves to VITR_GREEN_R114 78bb2088113d (vitruvian-iris-green-r114.png,
- * image[4]) and ob-patient-aisha to VITR_BROWN_R114 573275f6a79d (image[4]). clinical-physician
+ * Clause (3) family-partner moves to the -r114 green 78bb2088113d (vitruvian-iris-green-r114.png,
+ * image[4]) and ob-patient-aisha to the -r114 brown 573275f6a79d (image[4]). clinical-physician
  * (not pinned here) carries the same -r114 brown. The r2 constants left the file with their last pin.
+ *
+ * ## RE-PINNED (eye plan Step 11, item 18z57) — appended
+ *
+ * The palette moves to the -r114l set (eyes/vitruvian_limbus_r114l.py: the 18z54 limbal ring, dark
+ * 0.35, baked into the -r114 texture). Kevin, aisha and the physician carry brown af49d3808f70, the
+ * partner green 8e0547f175bf; the -r114 constants became VITR_BROWN_R114L / VITR_GREEN_R114L.
  * ════════════════════════════════════════════════════════════════════════════════════════════════
  */

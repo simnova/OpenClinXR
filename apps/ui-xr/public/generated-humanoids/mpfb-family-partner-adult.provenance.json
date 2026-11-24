@@ -70,8 +70,8 @@
  "claimScope": "mpfb2_materializer_makes_distinct_people_from_anny_references_not_readiness",
  "promotionGates": false,
  "generatedAt": "2026-09-12T16:29:00Z",
- "outputSha256": "c2598f040962af5913cf5d9e5757ea0bc6a069bf59638d3929f8e8eae758e09d",
- "outputBytes": 31754392,
+ "outputSha256": "77994686444a19225b5d35c6c854e9242cb0eece76b7872cfdbe4af9d6dda7b6",
+ "outputBytes": 31758424,
  "byteLineage": {
   "correctedAt": "2026-11-19T01:13:29.000Z",
   "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/apply_hair_material_maps.py (MAPS-TOIGO tsk_d26e6e1b855a15bb)",
@@ -171,6 +171,14 @@
   "textureSha256": "78bb2088113db3105d040e803bcf1dfd534d97ca79111590fa6fe9e0bfc8621a",
   "previousEyeSha12": "6435efc25382",
   "note": "eye plan Step 11 (item 18z51): -r114 iris, edge 113.8 px = MPFB procedural edge (was 133.5 px, 15.3 mm iris)"
+ },
+ "vitruvianEyeSwapR114L": {
+  "tool": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py",
+  "colour": "green",
+  "texture": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green-r114l.png",
+  "textureSha256": "8e0547f175bfc35878e38ce618a0288293b5345794e8e8b6c2cdd548b6468844",
+  "previousEyeSha12": "78bb2088113d",
+  "note": "eye plan Step 11 (item 18z57): limbal ring (18z54 limbus dark 0.35) baked into the -r114 iris (eyes/vitruvian_limbus_r114l.py); only the eye image moves."
  },
  "vitruvianDarkRemap": {
   "stage": "vitruvian_dark_cielab_remap_v2",
