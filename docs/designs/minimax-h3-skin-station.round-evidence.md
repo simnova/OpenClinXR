@@ -1987,3 +1987,18 @@ Tara t24 and Robert a36, closeup_face lit, 64 spp, `--eye-look vitruvian --eye-c
 The plan's dark range 0.75-0.85 moves the ring by under 2 L*: at iris albedo the tear-film coat reflection sets a floor near L* 15. At 0.35 two of four eyes land in the 4-6 band; Tara R is 6.7 and Robert R 3.4. The arcus flag is false on every render, ring hue sits inside the iris range, and ring chroma is below the iris p10, as it already was in base (3.5-6.4). Iris median L*, hue and chroma move by at most 0.1; Robert's lateral sclera Lab is unchanged (Tara's lateral zone is outside the render region).
 
 MY GRADE 1:1 (`eyes16/<chain>/p54/crop-base-k60-k35.png`, `eye1x-base-k60-k35.png`): base shows a thin grey edge with a light fringe; 0.35 reads as a narrow dark limbal ring on both actors, the fringe gone, no grey halo, no golden or white annulus. Adopted `LIMBUS dark 0.35`, opt-in like the other eye flags; a render with the default params matches the 0.35 render within 1/255. NOT TESTED: white light, the 55-degree views, green/blue/hazel irises, `--eye-parallax` together with `--eye-limbus`.
+
+## Sclera base and subsurface (item 18z55, 2026-11-24, $0, not adopted)
+
+Eye plan Step 5. D5 source: none reachable. Web search is denied in headless runs, the Vitruvian sclera base-colour EXR is absent (provider cache holds only its height, roughness and normal), and the only local sclera number is the resample's grade target sRGB 169/170/165 (L* 69.3, `eyes/vitruvian/manifest.json` sclera_target). The probe used the plan's start point: a reverted `--eye-sclera` flag set the canthus mix base (`EyeWhiteColor` when unlinked) to luminance Y 0.76 with b* +3 (L* 89.9, linear 0.784/0.756/0.716) and Subsurface Weight 0.15 on the sclera only (smoothstep over PositionWithinIris 0.98-1.02, radius 1.0/0.6/0.4 mm).
+
+Tara t24 and Robert a36, closeup_face white and lit, 64 spp, `--eye-look vitruvian --eye-catchlight --eye-limbus`; sclera = eye-map d > 1.15, medial |x| 18-23 mm, central = |x| above its 70th percentile. H4 and H5 recomputed on these eye-map zones: evolve's mask-render ROIs belong to the evolve-canthus camera. Renders `minimax-skin-store/eyes16/<chain>/p55/{base,s76,sss,col}`, scripts `eyes16/p55_measure.py`, `p55_ab.py`.
+
+| actor eye, white | all L* base / s76 | p95 L* base / s76 | all b* base / s76 | central b* base / s76 | H4 medial-central da base / s76 | H5 changes base / s76 |
+|---|---|---|---|---|---|---|
+| Tara L | 53.5 / 48.4 | 71.7 / 66.6 | 6.8 / 8.2 | 4.0 / 6.1 | +3.78 / +3.77 | 0 / 0 |
+| Tara R | 51.4 / 46.5 | 62.5 / 57.6 | 7.1 / 8.3 | 5.0 / 7.1 | +2.92 / +2.72 | 0 / 1 |
+| Robert L | 61.5 / 56.0 | 71.2 / 66.5 | 2.5 / 4.2 | 4.1 / 6.0 | -0.86 / -0.88 | 1 / 1 |
+| Robert R | 62.1 / 56.7 | 71.7 / 67.3 | 2.5 / 4.2 | 4.3 / 6.0 | -0.75 / -0.83 | 1 / 1 |
+
+The plan's premise does not hold here: with `EyeWhiteColor` 1.0 the sclera renders at p95 L* 62-72 in white light, at or below the Vitruvian target 69.3, so it is not paper-white. The start point lowers it 5 L* on every eye and puts Tara's white-light sclera at b* 8.2-8.3, over the icterus cap of 8. Split on Tara: subsurface alone (`sss`, Y 1.0, b* 0) moves L* and b* by at most 0.5; colour alone (`col`) matches s76 within 0.5. MY GRADE 1:1 (`eyes16/p55_ab-<chain>.png`, base | s76, white over lit): s76 reads duller and greyer, the base already grey-pink under the lid. Not adopted; code reverted; the GLB bake base colour stays MPFB's 1.0 white under the canthus mix. NOT TESTED: a cited spectral sclera albedo, the 55-degree views, sclera-only coat noise.
