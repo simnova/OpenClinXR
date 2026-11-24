@@ -67,6 +67,9 @@ def main(argv: list[str]) -> None:
                     help="render subdivision levels; 1 removes the shoulder shadow-terminator flap, 2 (default "
                          "2026-11-22) also rounds the faceted scalp/temple and helix silhouette at +4%% render "
                          "time; 1 for renders comparable with 2026-11-20..22 ones, 0 with older ones")
+    ap.add_argument("--uv-smooth", choices=["NONE", "PRESERVE_CORNERS", "PRESERVE_CORNERS_AND_JUNCTIONS",
+                                            "PRESERVE_CORNERS_JUNCTIONS_AND_CONCAVE", "PRESERVE_BOUNDARIES", "SMOOTH_ALL"],
+                    help="Subdivision modifier UV smoothing (unset keeps Blender's default); probe for UV-seam lines")
     ap.add_argument("--eyelashes", choices=["01", "02", "03", "04", "05"], help="fit CC0 Mindfront mesh eyelashes")
     ap.add_argument("--canthus", action="store_true", help="pink conjunctiva toward the canthi and a plica on the sclera")
     ap.add_argument("--eye-look", choices=EYE_LOOKS, default="procedural",
@@ -177,7 +180,7 @@ def main(argv: list[str]) -> None:
         if a.jaw_close:
             notes.append(jaw_close(rig, a.jaw_close))
         notes.append(deform(basemesh, rig, a.deform))
-        notes.append(subdivide(basemesh, a.subdiv))
+        notes.append(subdivide(basemesh, a.subdiv, a.uv_smooth))
         turnaround_scene()
         cams = turnaround_cameras(basemesh)
         if a.closeup:
