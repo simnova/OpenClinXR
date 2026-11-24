@@ -1879,3 +1879,15 @@ Tara (t24), closeup_face and the two 55-degree views (`closeup_face34L/R`), lit 
 All four side-view ratios are within 15% (largest gap 9.4%), and the signs flip between eyes and views as the optics require. The plan's 4.205 mm G5 value is a rigid 25-degree globe yaw with no refraction, so it is not this quantity. A centre-point prediction (3.06-3.12 mm) overstated the side-view shift by 15-19%, because the refracted pupil's area centroid lags its centre. Front pupil area 1537 -> 1907 px (L), a 1.11x diameter magnification. Pixels outside the eye box change by at most 4/255. Inside the box, changes stop at the iris edge; the few changed pixels the eye map labels d 1.00-1.06 are the iris rim, because the map is ray-cast on the raw 96-vertex eye mesh.
 
 MY GRADE 1:1: in the 55-degree views, the pupil moves from the nasal side of the iris (painted on the dome) to the centre of the visible iris ellipse, with no sclera inside the iris and the limbus unchanged. In the front view, the pupil and stroma are slightly magnified.
+
+## Lower-lid tear line on the skin (item 18z47, 2026-11-24, $0, not adopted)
+
+Eye plan Step 9, skin half. Two probe-only changes, both reverted: `canthus --params rough_margin_lower` (lower half of the margin zone) and `--eye-catchlight-skin` (the Step 3 softbox also lights the body, glossy only). Tara t24: canthus rerun from `chainbuild-t24/19-normal_base` with the step-20 params reproduces step 20's roughness exactly (max diff 0.0). Lower-margin roughness 0.20 / 0.35 changes 163 / 160 texels; the roughness delta was spliced into the final skin. closeup_face lit 64 spp, vitc. Renders `eyes16/chain-t24/p47/r-{base,link,0.20,0.35}`.
+
+| change | box pixels changed > 10/255 (non-eye) | max |
+|---|---|---|
+| softbox reaches skin (link vs base) | 11516 | 23 |
+| + lower margin 0.20 | 40 | 20 |
+| + lower margin 0.35 | 0 | 9 |
+
+MY GRADE 1:1: the linked softbox puts a broad sheen on the nose bridge and under-eye skin, which is a face-wide change and not a tear line. Roughness 0.20 brightens broken segments on the outer lower-lid skin about 10 px below the eye/lid junction, visible only in an x8 difference image. The margin zone (s -0.6..0.9 mm from the rest-pose eye hull) sits on the lid's outer edge in the posed render, so a lid-skin roughness change cannot make the meniscus line at the junction. Still to try: the eyeball side, a band along the lower lid margin on the eye material.
