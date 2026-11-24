@@ -363,5 +363,48 @@
       "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-dark_brown.png",
       "sha256": "a89b4baeeff59f2690a5b4c6077a24848ba1858d56090a671f90650f505050f8"
     }
+  },
+  "iris_radius_r114": {
+    "generator": "tools/openclinxr/asset-pipeline/eyes/vitruvian_derive_iris_radius.py",
+    "iris_radius": 113.8176,
+    "scale": 0.852566,
+    "mapping": "r <= 139.39: r / 0.852566; 139.39 < r < 255.0: linear to identity; r >= 255.0: unchanged",
+    "outputs": {
+      "brown": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown-r114.png",
+        "sha256": "573275f6a79dfe92613db7be3cb6584e8e76ee616a225056f90f549274b911a3",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown.png",
+        "from_sha256": "4066911e4dfb2430c37ccb15c050238c5576a431b43a8b415a1e723457c44922",
+        "changed_px": 396158
+      },
+      "green": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green-r114.png",
+        "sha256": "78bb2088113db3105d040e803bcf1dfd534d97ca79111590fa6fe9e0bfc8621a",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green.png",
+        "from_sha256": "6435efc253824fb09a8ec0ad11ee7136a40f0596c8b3050e61117a533acdcbce",
+        "changed_px": 396160
+      },
+      "blue": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-blue-r114.png",
+        "sha256": "501f73216fec2371b13881dcb6ef6ee64623ec1b4e8b6064407109f70b90cb93",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-blue.png",
+        "from_sha256": "1e8bfa7333b8a50b14ef2a03157e9a551d2675bec2ef8d3cd1b23a124c66a6f2",
+        "changed_px": 396094
+      },
+      "hazel": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-hazel-r114.png",
+        "sha256": "a21b10e65ca75c1915a2ed077918794df85755f4f0bea127727be1a6886bdf46",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-hazel.png",
+        "from_sha256": "e96a1d5e3db4d77e60621a9ab0dfdc64c3a02a120a9f9d19d4836f1f2b77f8b9",
+        "changed_px": 396160
+      },
+      "dark_brown": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-dark_brown-r114.png",
+        "sha256": "721455922db9e6606c1a21c9c2776ef8f83f1b42f7d53a1abfb6c1aa2fbd7dfd",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-dark_brown.png",
+        "from_sha256": "a89b4baeeff59f2690a5b4c6077a24848ba1858d56090a671f90650f505050f8",
+        "changed_px": 396135
+      }
+    }
   }
 }

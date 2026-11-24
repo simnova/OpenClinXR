@@ -67,7 +67,7 @@ def set_sclera(p: dict) -> None:
 UV_CENTRES = ((0.295, 0.300), (0.705, 0.700))
 EYEBALL_UV = 0.285
 IRIS_REL = 0.39
-VIT_IRIS_UV = 133.5 / 1024   # Vitruvian / shipped-GLB iris radius (eyes/vitruvian/manifest.json)
+VIT_IRIS_UV = IRIS_REL * EYEBALL_UV   # Vitruvian -r114 / shipped-GLB iris radius (manifest.json iris_radius_r114); 133.5 px before 18z50
 
 
 def find_eyes():
@@ -237,15 +237,13 @@ def eye_pixel_map(eyes, cam, res: int, region=None) -> dict:
 
 
 # Vitruvian CC0 iris textures resampled to the MakeHuman low-poly eye UV (eyes/vitruvian/manifest.json):
-# iris radius 133.5 px of 1024, per-eye centres in image px (x right, y down). dark_brown has no texture
-# yet (plan Step 7): it keeps the procedural iris, stated in the render notes.
+# the -r114 set (eyes/vitruvian_derive_iris_radius.py, 18z50) puts the iris edge on the procedural edge
+# (113.8 px of 1024), the same textures the shipped GLBs carry; per-eye centres in image px (x right, y down).
 VIT_DIR = "tools/openclinxr/asset-pipeline/eyes/vitruvian"
-VIT_TEX = {"brown": "vitruvian-iris-brown.png", "hazel": "vitruvian-iris-hazel.png",
-           "green": "vitruvian-iris-green.png", "blue": "vitruvian-iris-blue.png",
-           "dark_brown": "vitruvian-iris-dark_brown.png"}   # dark_brown: eyes/vitruvian_derive_dark_brown.py (18z45)
+VIT_TEX = {c: f"vitruvian-iris-{c}-r114.png" for c in ("brown", "hazel", "green", "blue", "dark_brown")}
 VIT_PROCEDURAL: set[str] = set()
 VIT_CENTRES_PX = ((296.9, 723.9), (722.7, 302.5))   # same order as UV_CENTRES
-VIT_RADIUS_PX = 133.5
+VIT_RADIUS_PX = VIT_IRIS_UV * 1024   # UV scale s = 1.0 (1.173 with the 133.5 px textures)
 IRIS_MASK = (0.97, 1.00)   # photo -> procedural iris border across this band of PositionWithinIris (1.0 = iris edge)
 VIT_HUE = 0.007   # Hue/Saturation hue offset on the photo (linear RGB, 1.0 = a full turn)
 # per-colour override of VIT_HUE (18z43): the resample put green at OKLCH hue 150, which renders teal

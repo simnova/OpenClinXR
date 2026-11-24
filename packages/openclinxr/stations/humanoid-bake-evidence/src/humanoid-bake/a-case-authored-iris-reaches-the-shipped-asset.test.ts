@@ -119,11 +119,11 @@ describe("a case-authored iris reaches the shipped asset", () => {
   it("(3) GUARD (was a RED, premise withdrawn): the nurse ships brown because kevin's case authors brown", () => {
     // st-viteye r2: the case brown is carried by the Vitruvian resample
     // (producer output 4066911e4dfb), not the pack bytes. Same case, same
-    // colour, new carrier.
+    // colour, new carrier. Item 18z50: the -r114 brown (iris edge 113.8 px), 573275f6a79d.
     expect(
       irisOf(NURSE)!.sha,
       "the nurse's case authors brown; a flip to blue would be the role cast overriding the case",
-    ).toBe("4066911e4dfb");
+    ).toBe("573275f6a79d");
   });
 
   it("(4) COUNTERWEIGHT: the iris stays a real staged texture, not a recolour", () => {
