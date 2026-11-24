@@ -50,7 +50,7 @@ export const POST_EXPORT_STAGE_REGISTRY: Readonly<Record<string, PostExportStage
     preserves: ["vertex-attributes", "morph-targets"],
   },
   "tools/openclinxr/evidence/skin-footprint-inpaint/scripts/kevin-collar-s9-chain.py": {
-    mutates: ["body-primitive-indices", "skin-image"],
+    mutates: ["body-primitive-indices", "skin-image", "eye-image"],
     preserves: ["vertex-attributes", "morph-targets"],
   },
   "tools/openclinxr/evidence/skin-footprint-inpaint/scripts/nurse-vneck-chain.py": {

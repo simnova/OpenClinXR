@@ -4,7 +4,9 @@
 Stage 1 runs the openings-spec unhide with the S9 visibility selection
 (--select-tris) on the pre-image into a temp file under the run's out dir;
 stage 2 fills the hide-mask footprint of the skin baseColor from its own
-texels (nurse hide-footprint tool, unchanged) into the final output. The only
+texels (nurse hide-footprint tool, unchanged) into the final output. With
+--eye-colour, stage 3 (manifest stage 24, item 18z52) swaps the eye image in
+the output for the palette's Vitruvian iris of that colour. The only
 external input is --pre (the 8108f27c0 revision bytes, written to a run-owned
 file by the sidecar corrector); the openings spec and the footprint mask are
 tracked inputs resolved from the repo.
@@ -23,7 +25,7 @@ selected tri's UVs.
 
 Run:
   python3 tools/.../scripts/kevin-collar-s9-chain.py \\
-    --pre <glb> --out <glb> [--report <json>]
+    --pre <glb> --out <glb> [--report <json>] [--eye-colour <colour>]
 
 Exit nonzero (STOP) when either stage refuses.
 """
@@ -61,6 +63,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--pre", dest="input", required=True)
     ap.add_argument("--out", dest="output", required=True)
     ap.add_argument("--report", dest="report", default=None)
+    ap.add_argument("--eye-colour", dest="eye_colour", default=None)
     a = ap.parse_args(argv)
     assert SELECTED_TOTAL == 126, SELECTED_TOTAL
 
@@ -68,6 +71,7 @@ def main(argv: list[str] | None = None) -> int:
     repo = here.parent.parent.parent.parent.parent
     unhide_tool = repo / "tools/openclinxr/asset-pipeline/makeclothes/unhide-neckline-opening.py"
     inpaint_tool = here.parent / "inpaint_hide_footprint.py"
+    eye_tool = repo / "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py"
     spec = repo / "tools/openclinxr/asset-pipeline/makeclothes/openings/neckline-sleeves.json"
     mask = here.parent / "fixtures/kevin-openings-footprint-mask.png"
     out_path = Path(a.output)
@@ -91,13 +95,20 @@ def main(argv: list[str] | None = None) -> int:
              "--footprint-mask", str(mask), "--report", stage2_report],
             "stage23-inpaint",
         )
+        if a.eye_colour is not None:
+            run_stage(
+                sys.executable, eye_tool,
+                ["--glb", a.output, "--colour", a.eye_colour, "--block-key", "vitruvianEyeSwapR114"],
+                "stage24-eye-swap",
+            )
     finally:
         for tmp in (stage1_path, stage1_report):
             try:
                 tmp.unlink()
             except OSError:
                 pass
-    print(json.dumps({"chain": "unhide-select+inpaint", "selectedTotal": SELECTED_TOTAL,
+    chain = "unhide-select+inpaint" + ("+eye-swap" if a.eye_colour is not None else "")
+    print(json.dumps({"chain": chain, "selectedTotal": SELECTED_TOTAL,
                       "output": a.output}))
     return 0
 

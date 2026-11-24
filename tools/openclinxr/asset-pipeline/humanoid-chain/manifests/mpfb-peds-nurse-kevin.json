@@ -292,6 +292,21 @@
         }
       ],
       "note": "Shipped post-export stage (kevin-collar S5 2026-11-18): fills the hide-mask footprint of the skin baseColor from its own texels on the stage-22 output (Telea per-island inpaint, radius 3). Reuses the nurse hide-footprint tool unchanged (no new inpaint algorithm); the mask is the hide-mask raster (derive-fixture from pre 40492951, 220972 texels, 7 hidden prims / 2278 tris), which covers the moved set (M subset H, 36019 texels). M-only fill leaves 47% of M black (sources black H\\M padding); H fill clears M to min maxc 172. Python3 -I safe; mask hash-pinned to {outdir}/.inputs (proven by the stage-23 execution test in run-chain.test.ts)."
+    },
+    {
+      "id": "24",
+      "name": "vitruvian_eye_swap_r114_v1",
+      "tool": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py",
+      "kind": "python",
+      "argv": [
+        "--glb",
+        "{out}",
+        "--colour",
+        "brown",
+        "--block-key",
+        "vitruvianEyeSwapR114"
+      ],
+      "note": "Shipped post-export stage (eye plan Step 11, items 18z50/18z52 2026-11-24): replaces the eye baseColorTexture with the palette's Vitruvian iris for the case colour (iris_palette.iris_diffuse_override('brown') = vitruvian-iris-brown-r114.png, sha 573275f6a79d, iris edge 113.8 px); the tool asserts every other image byte-identical. In-place tool: runChain copies {in} to {out}. Replayed from 40492951 through stages 22-24 it reproduces the shipped 622851f737f8 bytes (stage 22+23 execution test in run-chain.test.ts)."
     }
   ],
   "excluded": [
