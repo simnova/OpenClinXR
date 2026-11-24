@@ -1716,3 +1716,9 @@ Spouse run3 from `ed_chest_pain_priority_v2/spouse_anna_hayes_v1`: base pick `vi
 ## Spouse under-eye light patch (item 18z32, 2026-11-24, $0, not adopted)
 
 The light patch under the spouse's subject-left eye (+2.6 L* over the cheek below, closeup_face x1580-1750 y1450-1560) is albedo from the Vitruvian base atlas: a flat albedo removes it (0.3), a flat normal keeps it (2.6), and a green UV locator paint (`run3/redit/patch/r-locate`) lands on it. In UV it is a 930-texel component at (3450, 1939). Against `highlight_clean`'s rule it is weak: sigma-30 L* high-pass +4.4 at the face's 98.2nd percentile, chroma high-pass -1.3 (a baked glint drops about 6). A broad second pass at sigma 30 / q 99 caught only the lower-lid light bands; lowering q to reach the patch catches 11 components on Robert's graded skin. Read as natural tone variation in the base; no op added.
+
+## Fourth actor from the case: ward senior resident (item 18z33, 2026-11-24, $0)
+
+`plan_from_case --case ward_delirium_med_rec_v1 --actor senior_resident_ward_v1` (male, 34, deep_warm, brown eyes). `gender_presentation` values carry a role suffix (`adult_male_physician`, `adult_female_parent`), so the plan's sex uses body_param's word rule (female checked before male). Base pick `middleage_african_male` (the Vitruvian skins are tagged female). Recipe unchanged; derived sheen_offset -0.031, pore_radius 1.05, pore_coarse 1.0. Replay ok (94 s).
+
+MY GRADE 1:1, control vs recipe (`run1/renders/r1`): the recipe removes the dense dark dot field over the nose, cheeks and upper lip and the lumpy relief on the side of the scalp. Open: a pale smear beside the nose near the inner eye (closeup_face x1000-1150 y1400-1570, L* 23.4 vs control 21.7) and a pale sheen band along the upper lip border (upper lip chroma 15.8 vs control 13.0). Verdict round 14.

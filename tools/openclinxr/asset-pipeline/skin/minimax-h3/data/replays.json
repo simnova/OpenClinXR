@@ -278,5 +278,10 @@
   "run": "ed_chest_pain/ed_chest_pain_spouse_adult/run3",
   "chain": "chain-case.json",
   "check": "chainbuild-recipe/19-uv_pad"
+ },
+ {
+  "run": "ward_delirium_med_rec_v1/senior_resident_ward_v1/run1",
+  "chain": "chain-resident.json",
+  "check": "chainbuild-recipe/19-uv_pad"
  }
 ]

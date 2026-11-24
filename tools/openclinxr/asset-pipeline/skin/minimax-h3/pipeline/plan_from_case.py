@@ -18,7 +18,16 @@ from lib.paths import repo_root
 FIXTURE = "packages/openclinxr/scenario-fixtures/generated/actor-phenotype.v1.json"
 TONES = "tools/openclinxr/asset-pipeline/skin/families/tone-report.json"
 SKINS = ".openclinxr-local/provider-cache/skins/sources/makehuman-skins01/extracted"
-SEX = {"adult_female": "female", "adult_male": "male"}
+
+
+def sex(gender_presentation: object) -> str:
+    """Same word rule as body_param._gender_presentation_to_macro: 'female' before 'male'."""
+    text = str(gender_presentation).lower()
+    if "female" in text:
+        return "female"
+    if "male" in text:
+        return "male"
+    raise SystemExit(f"plan_from_case: gender_presentation {gender_presentation!r} has no sex signal")
 
 
 def plan(case: str, actor: str) -> dict:
@@ -31,9 +40,7 @@ def plan(case: str, actor: str) -> dict:
     anchors = json.loads((root / TONES).read_text())["tone_anchors_Lab"]
     if tone not in anchors:
         raise SystemExit(f"plan_from_case: no tone anchor for {tone!r} in {TONES}")
-    if ph.get("gender_presentation") not in SEX:
-        raise SystemExit(f"plan_from_case: gender_presentation {ph.get('gender_presentation')!r} has no sex mapping")
-    return {"actorId": actor, "caseId": case, "phenotype": ph, "sex": SEX[ph["gender_presentation"]],
+    return {"actorId": actor, "caseId": case, "phenotype": ph, "sex": sex(ph.get("gender_presentation")),
             "skinsDir": SKINS, "toneLab": anchors[tone], "toneToken": tone, "maxUsd": 0,
             "phenotypeSource": f"{FIXTURE} entries.{case}.{actor}"}
 
