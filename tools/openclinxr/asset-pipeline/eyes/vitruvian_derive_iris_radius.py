@@ -83,29 +83,36 @@ def resample(src8, r_new=R_NEW):
     return out
 
 
-def derive(src_path, out_path):
+def derive(src_path, out_path, r_new=R_NEW):
     src8 = np.array(Image.open(src_path).convert("RGB"))
-    out = resample(src8)
+    out = resample(src8, r_new)
     Image.fromarray(out).save(out_path)
     return int((out != src8).any(-1).sum())
 
 
 def main():
+    """No argument: -r114 (item 18z50). --radius R (item 18z62): -r<R>, the unringed set the skin station draws
+    (its --eye-limbus rings at render time)."""
+    os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../.."))
+    r_new = float(sys.argv[sys.argv.index("--radius") + 1]) if "--radius" in sys.argv else R_NEW
+    tag = "r114" if r_new == R_NEW else f"r{r_new:g}"
+    k, a = r_new / IRIS_R, r_new / IRIS_R * (IRIS_R + LIMBUS_W)
     mp = os.path.join(DIR, "manifest.json")
     with open(mp) as f:
         m = json.load(f)
-    entry = {"generator": "tools/openclinxr/asset-pipeline/eyes/vitruvian_derive_iris_radius.py",
-             "iris_radius": round(R_NEW, 4), "scale": round(K, 6),
-             "mapping": f"r <= {A:.2f}: r / {K:.6f}; {A:.2f} < r < {R_ID}: linear to identity; r >= {R_ID}: unchanged",
+    entry = {"generator": "tools/openclinxr/asset-pipeline/eyes/vitruvian_derive_iris_radius.py"
+             + ("" if r_new == R_NEW else f" --radius {r_new:g}"),
+             "iris_radius": round(r_new, 4), "scale": round(k, 6),
+             "mapping": f"r <= {a:.2f}: r / {k:.6f}; {a:.2f} < r < {R_ID}: linear to identity; r >= {R_ID}: unchanged",
              "outputs": {}}
     for c in COLOURS:
         src = os.path.join(DIR, f"vitruvian-iris-{c}.png")
-        out = os.path.join(DIR, f"vitruvian-iris-{c}-r114.png")
-        changed = derive(src, out)
+        out = os.path.join(DIR, f"vitruvian-iris-{c}-{tag}.png")
+        changed = derive(src, out, r_new)
         entry["outputs"][c] = {"path": out, "sha256": sha256(out), "from": src, "from_sha256": sha256(src),
                                "changed_px": changed}
         print(json.dumps({"colour": c, **entry["outputs"][c]}))
-    m["iris_radius_r114"] = entry
+    m[f"iris_radius_{tag}"] = entry
     with open(mp, "w") as f:
         json.dump(m, f, indent=2)
         f.write("\n")
