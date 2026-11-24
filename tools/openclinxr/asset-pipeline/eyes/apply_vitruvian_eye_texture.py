@@ -175,8 +175,7 @@ def main() -> None:
           f"({old_len} -> {len(new_bytes)} B, delta {delta:+d})")
 
     # sidecar: re-record bytes + append the swap block, touch nothing else
-    glb_rel = str(glb_path.relative_to(REPO_ROOT)) if glb_path.is_absolute() or \
-        str(glb_path).startswith(str(REPO_ROOT)) else args.glb
+    # a GLB outside the repo (a chain stage's {out}) has no tracked sidecar
     try:
         glb_rel = str(glb_path.resolve().relative_to(REPO_ROOT.resolve()))
     except ValueError:

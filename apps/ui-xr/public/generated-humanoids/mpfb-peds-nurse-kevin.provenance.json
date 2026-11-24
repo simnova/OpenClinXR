@@ -201,10 +201,12 @@
    "--out",
    "{out}",
    "--report",
-   "{report}"
+   "{report}",
+   "--eye-colour",
+   "brown"
   ],
   "reproduction": "byte-identical to the shipped file",
-  "why": "kevin-collar S9 2026-11-18: post-export chain collar_sleeve_opening_unhide_v1 (visibility selection) + collar_sleeve_skin_footprint_inpaint_v1 on the shipped GLB bytes (post-stage-21 input 40492951). Stage 22 moves SELECTED 126 hide-mask tris (S7 T_open 132 minus the 6 open L tris 1:460/1:537/1:572/4:17/7:14/7:15, S7 v-select-65 'selected' verbatim) back to skin index-only (S8 recess branch deleted; no vertex attribute changes); stage 23 fills the hide-mask footprint of the skin baseColor from its own texels (nurse hide-footprint tool unchanged, Telea per-island radius 3; H 220972 texels). The legacy default path is frozen and reproduces 2faef74a->8c3ab05c byte-identical. Re-running the chain on the pre-image reproduces the shipped file byte for byte."
+  "why": "Item 18z52 2026-11-24: --eye-colour brown adds stage 24 (apply_vitruvian_eye_texture.py --block-key vitruvianEyeSwapR114, eye image 4066911e4dfb -> 573275f6a79d, the -r114 iris of item 18z50); the replay from 40492951 reproduces the shipped 622851f737f8 bytes. kevin-collar S9 2026-11-18: post-export chain collar_sleeve_opening_unhide_v1 (visibility selection) + collar_sleeve_skin_footprint_inpaint_v1 on the shipped GLB bytes (post-stage-21 input 40492951). Stage 22 moves SELECTED 126 hide-mask tris (S7 T_open 132 minus the 6 open L tris 1:460/1:537/1:572/4:17/7:14/7:15, S7 v-select-65 'selected' verbatim) back to skin index-only (S8 recess branch deleted; no vertex attribute changes); stage 23 fills the hide-mask footprint of the skin baseColor from its own texels (nurse hide-footprint tool unchanged, Telea per-island radius 3; H 220972 texels). The legacy default path is frozen and reproduces 2faef74a->8c3ab05c byte-identical. Re-running the chain on the pre-image reproduces the shipped file byte for byte."
  },
  "garmentRestoreD1": {
   "stage": "post_export_glb",

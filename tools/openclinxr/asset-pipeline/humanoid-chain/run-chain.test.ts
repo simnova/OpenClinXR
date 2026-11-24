@@ -212,17 +212,17 @@ describe("family-partner post-export chain", () => {
 });
 
 describe("shipped kevin manifest (read-only validation, no stage runs)", () => {
-  it("passes schema with 15 kept and 12 excluded stages", () => {
+  it("passes schema with 16 kept and 12 excluded stages", () => {
     const root = process.cwd();
     const raw = JSON.parse(
       readFileSync(join(root, "tools/openclinxr/asset-pipeline/humanoid-chain/manifests/mpfb-peds-nurse-kevin.json"), "utf8"),
     );
     const manifest = validateManifest(raw);
-    expect(manifest.stages).toHaveLength(15);
+    expect(manifest.stages).toHaveLength(16);
     expect(manifest.excluded).toHaveLength(12);
     expect(manifest.stages.map((s) => s.id)).toEqual([
       "01", "03a", "04", "05", "08a", "08b",
-      "10a", "10b", "10c", "12", "13", "17", "21", "22", "23",
+      "10a", "10b", "10c", "12", "13", "17", "21", "22", "23", "24",
     ]);
     for (const s of manifest.stages) {
       expect(existsSync(resolve(root, s.tool.split("#")[0] as string))).toBe(true);
@@ -255,6 +255,9 @@ describe("shipped kevin manifest (read-only validation, no stage runs)", () => {
     expect(twentyOne?.tool).toBe("tools/openclinxr/asset-pipeline/makeclothes/apply_actor_hair_colour.py");
     expect(twentyOne?.argv.join(" ")).toContain("{in}");
     expect(twentyOne?.argv.join(" ")).toContain("{out}");
+    const twentyFour = manifest.stages.find((s) => s.id === "24");
+    expect(twentyFour?.tool).toBe("tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py");
+    expect(twentyFour?.argv).toEqual(["--glb", "{out}", "--colour", "brown", "--block-key", "vitruvianEyeSwapR114"]);
   });
 
   it("both shipped manifests validate (with10 + no-stage10)", () => {
@@ -264,7 +267,7 @@ describe("shipped kevin manifest (read-only validation, no stage runs)", () => {
       "tools/openclinxr/asset-pipeline/humanoid-chain/manifests/mpfb-peds-nurse-kevin.no-stage10.json",
     ];
     const manifests = files.map((f) => validateManifest(JSON.parse(readFileSync(join(root, f), "utf8"))));
-    expect(manifests[0].stages).toHaveLength(15);
+    expect(manifests[0].stages).toHaveLength(16);
     expect(manifests[0].excluded).toHaveLength(12);
     expect(manifests[1].stages).toHaveLength(12);
     expect(manifests[1].excluded).toHaveLength(15);
@@ -728,7 +731,7 @@ describe("shipped kevin stages 22+23 replay on the real pre-fix input (kevin-col
     return out;
   }
 
-  it("replays stages 22+23 on the real pre-fix input: moves 126 tris and reproduces the tracked GLB", { timeout: 900_000 }, () => {
+  it("replays stages 22+23 and the later shipped stages on the real pre-fix input: moves 126 tris and reproduces the tracked GLB", { timeout: 900_000 }, () => {
     const root = process.cwd();
     const preBytes = gitBytes(KEVIN_PRE_REF);
     expect(createHash("sha256").update(preBytes).digest("hex"), "pre-fix pin is 40492951").toBe(KEVIN_PRE_SHA);
@@ -736,7 +739,6 @@ describe("shipped kevin stages 22+23 replay on the real pre-fix input (kevin-col
     const preGlb = join(dir, "pre.glb");
     writeFileSync(preGlb, preBytes);
     const s22 = shippedStage("22");
-    const s23 = shippedStage("23");
     // The manifest pins BOTH writers (kevin.json + no-stage10.json carry
     // the identical stage-22 argv/inputs); assert the no-stage10 writer too.
     const altRaw = JSON.parse(
@@ -747,21 +749,23 @@ describe("shipped kevin stages 22+23 replay on the real pre-fix input (kevin-col
     expect(alt22, "no-stage10 manifest carries stage 22").toBeDefined();
     expect(alt22!.argv).toEqual(s22.argv);
     expect(alt22!.inputs).toEqual(s22.inputs);
-    const manifest = [
-      { id: s22.id, name: s22.name, tool: s22.tool, kind: s22.kind, argv: s22.argv, inputs: s22.inputs },
-      { id: s23.id, name: s23.name, tool: s23.tool, kind: s23.kind, argv: s23.argv, inputs: s23.inputs },
-    ];
+    // Stages after 23 (24: the -r114 eye swap) are part of the shipped bytes.
+    const shippedAll = validateManifest(JSON.parse(readFileSync(join(root, SHIPPED_MANIFEST), "utf8"))).stages;
+    const tail = shippedAll.slice(shippedAll.findIndex((s) => s.id === "22"));
+    expect(tail.slice(0, 2).map((s) => s.id)).toEqual(["22", "23"]);
+    const manifest = tail.map((s) => ({ id: s.id, name: s.name, tool: s.tool, kind: s.kind, argv: s.argv, inputs: s.inputs }));
     const manifestPath = writeManifest(dir, manifest);
     const out = join(dir, "out");
     const report = runChain({ manifestPath, input: preGlb, out, root });
     expect(report.status).toBe("complete");
-    expect(report.stages).toHaveLength(2);
+    expect(report.stages).toHaveLength(tail.length);
     const toolReport = JSON.parse(readFileSync(join(out, "22-collar-sleeve-opening-unhide.json"), "utf8")) as {
       movedTrisTotal: number;
       selectKeptTrisTotal?: number;
     };
     expect(toolReport.movedTrisTotal, "SELECTED-126 moves exactly 126 tris").toBe(126);
-    const finalGlb = join(out, `23-${s23.name}.glb`);
+    const last = tail[tail.length - 1] as ChainStage;
+    const finalGlb = join(out, `${last.id}-${last.name}.glb`);
     const finalSha = createHash("sha256").update(readFileSync(finalGlb)).digest("hex");
     const trackedSha = createHash("sha256").update(readFileSync(join(root, KEVIN_SHIPPED))).digest("hex");
     expect(finalSha, "chain replay reproduces the tracked Kevin GLB bytes").toBe(trackedSha);
