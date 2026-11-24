@@ -1787,3 +1787,9 @@ The bright granular band on the side of Kevin's head is the Vitruvian scan relie
 | scalp_detail 0.4 + level 0.12 | 0.91 | 0.53 |
 
 Recipe: `scalp_detail 0.4` for every actor; `level 0.12` stays bald-only. chain-kevin3 (renders/r3): MY GRADE 1:1, scalp side softer, the cheek in front of the ear slightly softer with pores kept, no new artifact. Replay ok.
+
+## Resident and spouse rebuilt from the current recipe (item 18z39, 2026-11-24, $0, adopted)
+
+After 18z37 (highlight_clean grow_q 98) and 18z38 (scalp_detail for every actor) the resident and spouse run3 skins were rebuilt with `recipe --source cc0` (chain-resident-r2, chain-sp3-r2, chainbuild-r2; replays ok, 94 s each) and compared at closeup_face/face34L lit against their previous recipe renders (regdiff.py: regions with low-pass |dL*| > 0.6 or fine-band change > 0.15).
+
+Resident (hair_density 0.6, so newly scalp_detail): nose tip -2.3 L* (pale tip patch gone), head and upper-face fine band -0.42 (front) / -0.24 (face34L), ear rim -2.1 L*. MY GRADE 1:1: tip improved, grain slightly softer, no new artifact. Spouse run3 (no hair_density in the case, so already bald-path): no region above threshold. Both r2 chains are the skins of record.
