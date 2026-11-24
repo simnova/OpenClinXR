@@ -76,15 +76,15 @@ LIPS_BOX = (1000, 1880, 1560, 2160)
 _U = [*BOXES.values(), LIPS_BOX]   # every score reads only these boxes: render their union (+32 px for the denoiser edge)
 REGION = [str(v) for v in (min(b[0] for b in _U) - 32, min(b[1] for b in _U) - 32, max(b[2] for b in _U) + 32, max(b[3] for b in _U) + 32)]
 
-# gene: (lo, hi, default, hypotheses it serves); defaults = t17b (evolve-canthus-3 gen02/c2)
+# gene: (lo, hi, default, hypotheses it serves); defaults = t17c (evolve-canthus-7e gen02/c2, scored under EYE_LOOK, item 18z66)
 GENES = {
-    "car_u": (0.8, 2.6, 1.7773, "H1 H2 H3 H6"), "car_hw": (1.2, 3.0, 2.6359, "H1 H2 H3 H6"), "car_hh": (0.9, 2.2, 0.9589, "H1 H2 H3 H6"),
-    "car_L": (-16.0, 6.0, -7.8369, "H1 H7 H8"), "car_a": (12.0, 42.0, 31.2081, "H1 H4 H7 H8"), "car_b": (6.0, 24.0, 16.5936, "H1 H8"),
-    "rough_car": (0.15, 0.45, 0.2537, "H2 H3"), "wet_core": (0.0, 0.8, 0.7206, "H2 H3"), "relief": (0.0, 1.5, 0.3827, "H3"),
+    "car_u": (0.8, 2.6, 1.7773, "H1 H2 H3 H6"), "car_hw": (1.2, 3.0, 2.8199, "H1 H2 H3 H6"), "car_hh": (0.9, 2.2, 0.9589, "H1 H2 H3 H6"),
+    "car_L": (-16.0, 6.0, -16.0, "H1 H7 H8"), "car_a": (12.0, 42.0, 29.981, "H1 H4 H7 H8"), "car_b": (6.0, 24.0, 19.5325, "H1 H8"),
+    "rough_car": (0.15, 0.45, 0.2537, "H2 H3"), "wet_core": (0.0, 0.8, 0.7345, "H2 H3"), "relief": (0.0, 1.5, 0.3297, "H3"),
     "mottle": (0.0, 5.0, 3.699, "H1"), "feather": (0.8, 3.0, 1.6487, "H3"),
-    "mar_L": (-8.0, 2.0, -4.0, "H3"), "mar_a": (8.0, 26.0, 21.764, "H3"), "rough_mar": (0.3, 0.6, 0.4748, "H3"),
-    "med_gain": (0.0, 0.8, 0.5796, "H4 H5"), "med_to": (0.019, 0.026, 0.023, "H4 H5"),
-    "tint_g": (0.30, 0.65, 0.4774, "H4"), "tint_b": (0.30, 0.60, 0.4, "H4"),
+    "mar_L": (-8.0, 2.0, -3.9646, "H3"), "mar_a": (8.0, 26.0, 21.764, "H3"), "rough_mar": (0.3, 0.6, 0.4636, "H3"),
+    "med_gain": (0.0, 0.8, 0.6985, "H4 H5"), "med_to": (0.019, 0.026, 0.0235, "H4 H5"),
+    "tint_g": (0.30, 0.65, 0.5065, "H4"), "tint_b": (0.30, 0.60, 0.4142, "H4"),
     "plica_gain": (0.0, 0.7, 0.45, "H5"), "plica_to": (0.0190, 0.0215, 0.0198, "H5"),
 }
 
