@@ -147,8 +147,8 @@ const SHIPPED_UNTOUCHED: Record<string, string> = {
   // was 33626da946fc….
   // eye plan Step 11 (item 18z51) re-pinned: apply_vitruvian_eye_texture.py swaps the eye image only
   // (vitruvian-iris-brown-r114); 22206396 B; was 37e905ea9fa0…. Item 18z57: -r114l eye image, 22209268 B
-  // live; was e0ff9b13a8dc….
-  "mpfb-ob-patient-aisha": "367841b7f5195f56a65154528f98131a44ff137d394437956be40fd4d650a593",
+  // live; was e0ff9b13a8dc…. Item 18z61: -r126l eye image, 22220192 B live; was 367841b7f519….
+  "mpfb-ob-patient-aisha": "eaa0ee9e7a83511379969084802a0b0945e57ebe125314f5d3ece24f5d2c1d36",
   // #598 re-pinned 2026-08-23: same shoe swap; was 2182b8c6e6186071f45f273d69022bca31291c0cdcb7200f719eae946e5964b6.
   // #568 re-recorded 2026-08-26: #588 rebaked the parent's garments without re-pinning this
   // table (drift at HEAD, pre-existing); was d13e6ebcb2d63a613533fc156b69b7bcff468166e22800332c66c46420d154e1.
@@ -243,7 +243,8 @@ const SHIPPED_UNTOUCHED: Record<string, string> = {
   // 12618432 B live (was 12596836 B pre-neck).
   // eye plan Step 11 (item 18z51) re-pinned: eye image only (vitruvian-iris-brown-r114); 12555088 B;
   // was 8c3ab05cf2da…. Item 18z57: -r114l eye image, 12557956 B live; was d03c76e6ade2….
-  "mpfb-clinical-physician-adult": "d275cc6e6d9ac086196467898bdfb17ea99f252703d2616a841a8f7ca4f4ce87",
+  // Item 18z61: -r126l eye image, 12568880 B live; was d275cc6e6d9a….
+  "mpfb-clinical-physician-adult": "949030e914414f68d8606ed74ded5c404f04ff2381b79edb05c25dd5e5df0ab6",
 }
 
 type Prov = {

@@ -102,11 +102,12 @@ PLAN = {
     # (texture refold); face/hand/joints hold. Asserted live.
 
     "mpfb-clinical-physician-adult.glb": {
-        "bytesAfter": 12557956,
+        "bytesAfter": 12568880,
         "triangleCountAfter": 46183,
         "faceAfter": 14595,
         "handBodyMeshAfter": 12890,
-        "note": ("Re-measured 2026-11-24 (eye plan Step 11, item 18z57): apply_vitruvian_eye_texture.py swaps the eye image to vitruvian-iris-brown-r114l.png (the 18z54 limbal ring baked into the -r114 texture), every other image byte-identical (asserted by the tool), bytes-only drift, geometry counts hold (asserted by main()), 12555088 -> 12557956 B. Prior re-measure preserved below. "
+        "note": ("Re-measured 2026-11-24 (eye plan Step 11, item 18z61): apply_vitruvian_eye_texture.py swaps the eye image to vitruvian-iris-brown-r126l.png (iris edge 126 px, the same limbal ring), every other image byte-identical (asserted by the tool), bytes-only drift, geometry counts hold (asserted by main()), 12557956 -> 12568880 B. Prior re-measure preserved below. "
+                 "Re-measured 2026-11-24 (eye plan Step 11, item 18z57): apply_vitruvian_eye_texture.py swaps the eye image to vitruvian-iris-brown-r114l.png (the 18z54 limbal ring baked into the -r114 texture), every other image byte-identical (asserted by the tool), bytes-only drift, geometry counts hold (asserted by main()), 12555088 -> 12557956 B. Prior re-measure preserved below. "
                  "Re-measured 2026-11-24 (eye plan Step 11, items 18z50-18z51): apply_vitruvian_eye_texture.py swaps the eye image to the vitruvian-iris-brown-r114.png (iris edge 113.8 px), every other image byte-identical (asserted by the tool), bytes-only drift, geometry counts hold (asserted by main()), 12618432 -> 12555088 B. Prior re-measure preserved below. "
                  "Re-measured 2026-11-12 (physician neckline unhide, tsk_d2791236a570a434): unhide-neckline-opening.py re-maps body indices to open the neckline (8 bufferViews appended, +8 index accessors, 4 orphaned old indices); positions/normals/UVs/joints/weights byte-equal, skin images identical, tris/face/hand/joints hold (asserted by main()), 12596836 -> 12618432 B. Prior re-measure preserved below. "
                  "Re-measured 2026-11-11 (physician teeth swap, tsk_2a74bbdb3f03cb3e, superseding commit 66ae52771): fitted CC0 teeth/tongue replace the hm08 mouth through retreat 6.1 mm / couple / decimate_teeth.mts 0.65, error 0.005 (teeth 7120 -> 4627); tris and face grow by 4465 (41718 -> 46183, 10130 -> 14595), hand/joints hold (asserted by main()), 9497600 -> 12596836 B. Prior re-measure preserved below. "
@@ -126,13 +127,14 @@ PLAN = {
     },
     # --- HB-03 rows (partner includes the deliberate r5b brow-only geometry change) ---
     "mpfb-family-partner-adult.glb": {
-        "bytesAfter": 31758420,
+        "bytesAfter": 31768444,
         "triangleCountAfter": 42912,
         # faceBefore is the historical rung input (cap10 2026-11-10); a02b66f3e had raised it to live.
         "faceBefore": 13429,
         "faceAfter": 17883,
         "handBodyMeshAfter": 13357,
-        "note": ("Re-measured 2026-11-24 (eye plan Step 11, item 18z57): apply_vitruvian_eye_texture.py swaps the eye image to vitruvian-iris-green-r114l.png (the 18z54 limbal ring baked into the -r114 texture), every other image byte-identical (asserted by the tool), bytes-only drift, geometry counts hold (asserted by main()), 31754392 -> 31758420 B. Prior re-measure preserved below. "
+        "note": ("Re-measured 2026-11-24 (eye plan Step 11, item 18z61): apply_vitruvian_eye_texture.py swaps the eye image to vitruvian-iris-green-r126l.png (iris edge 126 px, the same limbal ring), every other image byte-identical (asserted by the tool), bytes-only drift, geometry counts hold (asserted by main()), 31758420 -> 31768444 B. Prior re-measure preserved below. "
+                 "Re-measured 2026-11-24 (eye plan Step 11, item 18z57): apply_vitruvian_eye_texture.py swaps the eye image to vitruvian-iris-green-r114l.png (the 18z54 limbal ring baked into the -r114 texture), every other image byte-identical (asserted by the tool), bytes-only drift, geometry counts hold (asserted by main()), 31754392 -> 31758420 B. Prior re-measure preserved below. "
                  "Re-measured 2026-11-24 (eye plan Step 11, items 18z50-18z51): apply_vitruvian_eye_texture.py swaps the eye image to the vitruvian-iris-green-r114.png (iris edge 113.8 px), every other image byte-identical (asserted by the tool), bytes-only drift, geometry counts hold (asserted by main()), 31816816 -> 31754392 B. Prior re-measure preserved below. "
                  "Re-measured 2026-11-18 (MAPS-TOIGO hair-material-maps stage, tsk_d26e6e1b855a15bb, MADR 0066): apply_hair_material_maps.py wires the authored hair maps post-export, bytes-only drift, geometry counts hold (asserted by main()), 13327592 -> 31816816 B. "
                  "Re-measured 2026-11-10 (teeth decimation, tsk_27e0cec12cab410d): decimate_teeth.mts ratio 0.65, error 0.005 rewrites the fitted teeth indices in place, teeth 7120 -> 4628 tris; tris and face drop by 2492 (45404 -> 42912, 20375 -> 17883), bytes/hand/joints hold (asserted by main()). Prior re-measure preserved below. Re-measured 2026-11-10 (teeth F3, tsk_27e0cec12cab410d): the aa upper-shell lateral mean goes -5.79 mm -> 0 (HEAD_MEAN x); 9256 B inside one teeth morph accessor and one accessor min change, tris/face/hand/joints hold (asserted by main()), 13327612 -> 13327592 B. Prior re-measure preserved below. "
@@ -201,10 +203,11 @@ PLAN = {
     # (replace-garment-primitive.ts restores pre-HB-05 full-res prims + proven 60-deg
     # post-export smooth).
     "mpfb-ob-patient-aisha.glb": {
-        "bytesAfter": 22209268,
+        "bytesAfter": 22220192,
         "triangleCountAfter": 77828,
         "faceAfter": 57214,
-        "note": ("Re-measured 2026-11-24 (eye plan Step 11, item 18z57): apply_vitruvian_eye_texture.py swaps the eye image to vitruvian-iris-brown-r114l.png (the 18z54 limbal ring baked into the -r114 texture), every other image byte-identical (asserted by the tool), bytes-only drift, geometry counts hold (asserted by main()), 22206396 -> 22209268 B. Prior re-measure preserved below. "
+        "note": ("Re-measured 2026-11-24 (eye plan Step 11, item 18z61): apply_vitruvian_eye_texture.py swaps the eye image to vitruvian-iris-brown-r126l.png (iris edge 126 px, the same limbal ring), every other image byte-identical (asserted by the tool), bytes-only drift, geometry counts hold (asserted by main()), 22209268 -> 22220192 B. Prior re-measure preserved below. "
+                 "Re-measured 2026-11-24 (eye plan Step 11, item 18z57): apply_vitruvian_eye_texture.py swaps the eye image to vitruvian-iris-brown-r114l.png (the 18z54 limbal ring baked into the -r114 texture), every other image byte-identical (asserted by the tool), bytes-only drift, geometry counts hold (asserted by main()), 22206396 -> 22209268 B. Prior re-measure preserved below. "
                  "Re-measured 2026-11-24 (eye plan Step 11, items 18z50-18z51): apply_vitruvian_eye_texture.py swaps the eye image to the vitruvian-iris-brown-r114.png (iris edge 113.8 px), every other image byte-identical (asserted by the tool), bytes-only drift, geometry counts hold (asserted by main()), 22269564 -> 22206396 B. Prior re-measure preserved below. "
                  "Re-measured 2026-11-10 (teeth decimation, tsk_27e0cec12cab410d): decimate_teeth.mts ratio 0.65, error 0.005 rewrites the fitted teeth indices in place, teeth 7120 -> 4628 tris; tris and face drop by 2492 (80320 -> 77828, 59706 -> 57214), bytes/hand/joints hold (asserted by main()). Prior re-measure preserved below. Re-measured 2026-11-10 (teeth swap, tsk_27e0cec12cab410d): fitted CC0 teeth/tongue replace the hm08 mouth through the byte-preserving retreat/couple chain; tris and face (FACE_RE matches teeth|tongue) grow by the fitted mouth meshes, hand/joints hold (asserted by main()), 19549552 -> 22269564 B. Prior re-measure preserved below. "
                  "Re-measured 2026-11-09 (lash-follow r8, tsk_381fda384bdda8dc): repack adds the upper-lash closure morph targets, bytes-only drift, geometry counts hold (asserted by main()), 19149460 -> 19549552 B. Pre-repack bytes are those of 7fd92dd87 (last origin/main commit touching this GLB). Prior re-measure preserved below. "
@@ -233,10 +236,11 @@ PLAN = {
                  "1225b8f95) preserved in git history."),
     },
     "mpfb-peds-nurse-kevin.glb": {
-        "bytesAfter": 20119232,
+        "bytesAfter": 20130156,
         "triangleCountAfter": 102537,
         "faceAfter": 50595,
-        "note": ("Re-measured 2026-11-24 (eye plan Step 11, item 18z57): apply_vitruvian_eye_texture.py swaps the eye image to vitruvian-iris-brown-r114l.png (the 18z54 limbal ring baked into the -r114 texture), every other image byte-identical (asserted by the tool), bytes-only drift, geometry counts hold (asserted by main()), 20116344 -> 20119232 B. Prior re-measure preserved below. "
+        "note": ("Re-measured 2026-11-24 (eye plan Step 11, item 18z61): apply_vitruvian_eye_texture.py swaps the eye image to vitruvian-iris-brown-r126l.png (iris edge 126 px, the same limbal ring), every other image byte-identical (asserted by the tool), bytes-only drift, geometry counts hold (asserted by main()), 20119232 -> 20130156 B. Prior re-measure preserved below. "
+                 "Re-measured 2026-11-24 (eye plan Step 11, item 18z57): apply_vitruvian_eye_texture.py swaps the eye image to vitruvian-iris-brown-r114l.png (the 18z54 limbal ring baked into the -r114 texture), every other image byte-identical (asserted by the tool), bytes-only drift, geometry counts hold (asserted by main()), 20116344 -> 20119232 B. Prior re-measure preserved below. "
                  "Re-measured 2026-11-24 (eye plan Step 11, items 18z50-18z51): apply_vitruvian_eye_texture.py swaps the eye image to the vitruvian-iris-brown-r114.png (iris edge 113.8 px), every other image byte-identical (asserted by the tool), bytes-only drift, geometry counts hold (asserted by main()), 20179696 -> 20116344 B. Prior re-measure preserved below. "
                  "Re-measured 2026-11-18 (kevin-collar S9): post-export chain collar_sleeve_opening_unhide_v1 plus collar_sleeve_skin_footprint_inpaint_v1 on the shipped bytes; geometry and rig untouched, tris and face and joints hold (asserted by main()), 20026180 -> 20179696 B. Prior re-measure preserved below. Re-measured 2026-11-18 (kevin-colour): post-export stage actor_hair_colour_post_export_v1 resolves the case-authored hair_color black to linear [0.035, 0.028, 0.022] on the fitted scalp + style-08 brow baseColorFactor only; BIN chunk byte-identical, geometry/rig/animation untouched, tris/face/hand/joints hold (asserted by main()), 20026072 -> 20026180 B. Prior re-measure preserved below. Re-measured 2026-11-10 (teeth decimation, tsk_27e0cec12cab410d): decimate_teeth.mts ratio 0.65, error 0.005 rewrites the fitted teeth indices in place, teeth 7120 -> 4627 tris; tris and face drop by 2493 (105030 -> 102537, 53088 -> 50595), bytes/hand/joints hold (asserted by main()). Prior re-measure preserved below. Re-measured 2026-11-10 (teeth F3, tsk_27e0cec12cab410d): the aa upper-shell lateral mean goes -5.79 mm -> 0 (HEAD_MEAN x); 9256 B inside one teeth morph accessor and one accessor min change, tris/face/hand/joints hold (asserted by main()), 20026092 -> 20026072 B. Prior re-measure preserved below. "
                  "Re-measured 2026-11-10 (teeth swap, tsk_27e0cec12cab410d): fitted CC0 teeth/tongue replace the hm08 mouth through the byte-preserving retreat/couple chain; tris and face (FACE_RE matches teeth|tongue) grow by the fitted mouth meshes, hand/joints hold (asserted by main()), 16926856 -> 20026092 B. Prior re-measure preserved below. "
@@ -417,7 +421,7 @@ HB05_POST_RUNG = {
             "faceDelta": 4436,
             "note": ("fitted CC0 teeth/tongue swap, then decimate_teeth.mts ratio 0.65, error 0.005 (teeth 7120 -> 4628); delta = fitted mouth tris 5076 - preImageMouthTris 640"),
             "source": "apps/ui-xr/public/generated-humanoids/mpfb-ob-patient-aisha.provenance.json#teethSwapB1",
-            "sourceSha256": "9efc033947ed78dad8424e62058c61ce137c1a6d802fa2b13e0eb0a41445bc38",
+            "sourceSha256": "ab54982ebaf7a9a9553e47400a78526d88be8c5f209a0d30a47bcc5a29222ba4",
         }],
     },
     "mpfb-peds-nurse-kevin.glb": {
@@ -430,7 +434,7 @@ HB05_POST_RUNG = {
             "faceDelta": 4435,
             "note": ("fitted CC0 teeth/tongue swap, then decimate_teeth.mts ratio 0.65, error 0.005 (teeth 7120 -> 4627); delta = fitted mouth tris 5075 - preImageMouthTris 640"),
             "source": "apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.provenance.json#teethSwapB1",
-            "sourceSha256": "6d7443e7767940b32e84f2f9c7849a82f9e06902dc907e2ab613a0710c823921",
+            "sourceSha256": "ac1f8069fb9e60ec1a8dd8c003b3917b5ec699492c15e8ac5548115fa8cfd209",
         }],
     },
     "mpfb-viseme-inspect.glb": {

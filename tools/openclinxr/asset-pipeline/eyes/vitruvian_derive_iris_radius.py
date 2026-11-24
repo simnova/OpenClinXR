@@ -47,9 +47,11 @@ def sha256(path):
         return hashlib.sha256(f.read()).hexdigest()
 
 
-def src_radius(r):
+def src_radius(r, r_new=R_NEW):
+    k = r_new / IRIS_R
+    a = k * (IRIS_R + LIMBUS_W)
     s_out = IRIS_R + LIMBUS_W
-    return np.where(r <= A, r / K, np.where(r < R_ID, s_out + (r - A) * (R_ID - s_out) / (R_ID - A), r))
+    return np.where(r <= a, r / k, np.where(r < R_ID, s_out + (r - a) * (R_ID - s_out) / (R_ID - a), r))
 
 
 def bilinear(img, x, y):
@@ -62,8 +64,8 @@ def bilinear(img, x, y):
             + img[y0 + 1, x0] * (1 - fx) * fy + img[y0 + 1, x0 + 1] * fx * fy)
 
 
-def derive(src_path, out_path):
-    src8 = np.array(Image.open(src_path).convert("RGB"))
+def resample(src8, r_new=R_NEW):
+    """The resampled uint8 RGB array (the PNG derive() writes)."""
     lin = srgb_to_linear(src8.astype(np.float64) / 255.0)
     H, W, _ = src8.shape
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float64)
@@ -74,10 +76,16 @@ def derive(src_path, out_path):
         r = np.hypot(dx, dy)
         m = r < R_ID
         inside |= m
-        f = np.where(r > 0, src_radius(r) / np.maximum(r, 1e-9), 1 / K)
+        f = np.where(r > 0, src_radius(r, r_new) / np.maximum(r, 1e-9), IRIS_R / r_new)
         smp = bilinear(lin, cx + dx[m] * f[m], cy + dy[m] * f[m])
         out[m] = np.clip(np.round(linear_to_srgb(np.clip(smp, 0, 1)) * 255), 0, 255).astype(np.uint8)
     assert not (out != src8).any(-1)[~inside].any(), "pixels outside the resampled discs changed"
+    return out
+
+
+def derive(src_path, out_path):
+    src8 = np.array(Image.open(src_path).convert("RGB"))
+    out = resample(src8)
     Image.fromarray(out).save(out_path)
     return int((out != src8).any(-1).sum())
 

@@ -25,7 +25,7 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from vitruvian_derive_iris_radius import R_NEW, bilinear  # noqa: E402
+from vitruvian_derive_iris_radius import R_NEW, bilinear, resample  # noqa: E402
 from vitruvian_eye_resample import DST_CENTRES, linear_to_srgb, srgb_to_linear  # noqa: E402
 
 DIR = "tools/openclinxr/asset-pipeline/eyes/vitruvian"
@@ -44,7 +44,7 @@ def smoothstep(lo, hi, x):
     return t * t * (3 - 2 * t)
 
 
-def ring(src8, P=LIMBUS):
+def ring(src8, P=LIMBUS, r_new=R_NEW):
     lin = srgb_to_linear(src8.astype(np.float64) / 255.0)
     H, W, _ = src8.shape
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float64)
@@ -52,13 +52,13 @@ def ring(src8, P=LIMBUS):
     band = np.zeros((H, W), bool)
     for cx, cy in DST_CENTRES:
         dx, dy = xx - cx, yy - cy
-        d = np.hypot(dx, dy) / R_NEW
+        d = np.hypot(dx, dy) / r_new
         m = (d >= P["inner"]) & (d < P["outer"])
         band |= m
         dm = d[m][:, None]
-        ux, uy = dx[m] / (d[m] * R_NEW), dy[m] / (d[m] * R_NEW)
-        rc = bilinear(lin, cx + ux * RING_D * R_NEW, cy + uy * RING_D * R_NEW)
-        sc = bilinear(lin, cx + ux * SCLERA_D * R_NEW, cy + uy * SCLERA_D * R_NEW)
+        ux, uy = dx[m] / (d[m] * r_new), dy[m] / (d[m] * r_new)
+        rc = bilinear(lin, cx + ux * RING_D * r_new, cy + uy * RING_D * r_new)
+        sc = bilinear(lin, cx + ux * SCLERA_D * r_new, cy + uy * SCLERA_D * r_new)
         c = lin[m]
         k = P["dark"]
         inside = (c + (rc - c) * smoothstep(P["edge"], 1.0, dm)) * (1 + (k - 1) * smoothstep(P["inner"], 1.0, dm))
@@ -70,23 +70,29 @@ def ring(src8, P=LIMBUS):
 
 
 def main():
+    """No argument: -r114 PNG -> -r114l (item 18z56). --radius R (item 18z61): the 133.5 px original resampled to
+    R in memory (vitruvian_derive_iris_radius.resample), ringed at R, written as -r<R>l only."""
     os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../.."))
-    mp =os.path.join(DIR, "manifest.json")
+    r_new = float(sys.argv[sys.argv.index("--radius") + 1]) if "--radius" in sys.argv else R_NEW
+    tag = "r114" if r_new == R_NEW else f"r{r_new:g}"
+    mp = os.path.join(DIR, "manifest.json")
     with open(mp) as f:
         m = json.load(f)
-    entry = {"generator": "tools/openclinxr/asset-pipeline/eyes/vitruvian_limbus_r114l.py",
-             "iris_radius": round(R_NEW, 4), "limbus": LIMBUS, "ring_d": RING_D, "sclera_d": SCLERA_D,
+    entry = {"generator": "tools/openclinxr/asset-pipeline/eyes/vitruvian_limbus_r114l.py"
+             + ("" if r_new == R_NEW else f" --radius {r_new:g}"),
+             "iris_radius": round(r_new, 4), "limbus": LIMBUS, "ring_d": RING_D, "sclera_d": SCLERA_D,
              "outputs": {}}
     for c in COLOURS:
-        src = os.path.join(DIR, f"vitruvian-iris-{c}-r114.png")
-        out = os.path.join(DIR, f"vitruvian-iris-{c}-r114l.png")
+        src = os.path.join(DIR, f"vitruvian-iris-{c}-r114.png" if r_new == R_NEW else f"vitruvian-iris-{c}.png")
+        out = os.path.join(DIR, f"vitruvian-iris-{c}-{tag}l.png")
         src8 = np.array(Image.open(src).convert("RGB"))
-        res = ring(src8)
+        base = src8 if r_new == R_NEW else resample(src8, r_new)
+        res = ring(base, r_new=r_new)
         Image.fromarray(res).save(out)
         entry["outputs"][c] = {"path": out, "sha256": sha256(out), "from": src, "from_sha256": sha256(src),
                                "changed_px": int((res != src8).any(-1).sum())}
         print(json.dumps({"colour": c, **entry["outputs"][c]}))
-    m["limbus_r114l"] = entry
+    m[f"limbus_{tag}l"] = entry
     with open(mp, "w") as f:
         json.dump(m, f, indent=2)
         f.write("\n")

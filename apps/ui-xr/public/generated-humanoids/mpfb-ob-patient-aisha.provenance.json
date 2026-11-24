@@ -88,8 +88,8 @@
  ],
  "claimScope": "first_mpfb2_humanoid_promoted_to_a_station_cast_not_readiness",
  "promotionGates": false,
- "outputSha256": "367841b7f5195f56a65154528f98131a44ff137d394437956be40fd4d650a593",
- "outputBytes": 22209268,
+ "outputSha256": "eaa0ee9e7a83511379969084802a0b0945e57ebe125314f5d3ece24f5d2c1d36",
+ "outputBytes": 22220192,
  "fitTimeLower": {
   "garment": "punkduck_female_tight_jeans",
   "sourceObjFaces": 2108,
@@ -357,6 +357,14 @@
   "textureSha256": "af49d3808f7026712e4acbb3cf21da4dbf326d959de4a731432ddf4554a7ac32",
   "previousEyeSha12": "573275f6a79d",
   "note": "eye plan Step 11 (item 18z57): limbal ring (18z54 limbus dark 0.35) baked into the -r114 iris (eyes/vitruvian_limbus_r114l.py); only the eye image moves."
+ },
+ "vitruvianEyeSwapR126L": {
+  "tool": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py",
+  "colour": "brown",
+  "texture": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown-r126l.png",
+  "textureSha256": "e32ea411822a59cbebe0f996101cada4b0958cb2f6b3a47bf36f3c774cab8db2",
+  "previousEyeSha12": "af49d3808f70",
+  "note": "eye plan Step 11 (item 18z61): iris edge 126 px (14.2 mm; r114 12.8 mm showed sclera under the iris), limbal ring kept (eyes/vitruvian_limbus_r114l.py --radius 126); only the eye image moves."
  },
  "familyAlbedoEmbedR1": {
   "tool": "tools/openclinxr/asset-pipeline/skin/mpfb_skin_sheet.py",

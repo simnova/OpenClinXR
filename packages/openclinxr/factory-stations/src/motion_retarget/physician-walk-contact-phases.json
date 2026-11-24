@@ -3,7 +3,7 @@
   "provenance": {
     "glb": "apps/ui-xr/public/generated-humanoids/mpfb-clinical-physician-adult.glb",
     "clip": "openclinxr_retarget_walk_source",
-    "sha256": "d275cc6e6d9ac086196467898bdfb17ea99f252703d2616a841a8f7ca4f4ce87",
+    "sha256": "949030e914414f68d8606ed74ded5c404f04ff2381b79edb05c25dd5e5df0ab6",
     "frames": 41,
     "clipSpanS": 1.666666705161333
   },
