@@ -57,6 +57,7 @@ import numpy as np
 from lib import blender_run
 from lib import skinlib as L
 from lib.paths import STATION, local_store, repo_root
+from optimise.recipe import EYE_LOOK
 
 HERE = STATION
 ROOT = repo_root()  # was HERE.parents[3], the repo's tools/ folder: Blender ran with the wrong cwd
@@ -120,7 +121,7 @@ def render(run: Path, out: Path, skins: dict[str, Path], samples: int, extra: li
     cmd = ["--phenotype", str(run / "base" / "phenotype.json"), "--out", str(out), "--res", "2560",
            "--samples", str(samples), "--light", light, "--turnaround", "--closeup", "--deform", "smooth",
            "--lip-detail", "0.7", "--pores", "1", "--pore-cavity", "0.15", "--pore-spec-occl", "0.8", "--pore-graze", "0.7", "--eyelashes", "03", "--mouth", "--jaw-close", "2", "--ear-sss", "0.5", "--pore-body-spacing", "1.0",
-           *MICRO_FLAGS, *SSS_FLAGS, "--only", CAM, "--region", *REGION, *extra]
+           *MICRO_FLAGS, *SSS_FLAGS, *EYE_LOOK, "--only", CAM, "--region", *REGION, *extra]
     for k, v in skins.items():
         cmd += ["--skin", f"{k}={v}"]
     blender_run.run(cmd, out / "blender.log", cwd=ROOT)

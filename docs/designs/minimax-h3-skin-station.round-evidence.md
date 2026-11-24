@@ -2192,3 +2192,18 @@ MY GRADE 1:1 (`eyes16/p64_ab-chain-resident-r2.png`, `p64_ab-chain-a36.png`, `p6
 Decision: no VIT_HUE_BY entry. Hazel renders at the same L* as brown (16.9 vs 16.9); its difference from brown is hue alone.
 
 NOT TESTED: blue on a phenotype that carries it (no replays.json run has blue or hazel eyes), evolve.py renders with EYE_LOOK.
+
+## evolve.py renders with the default eye look (item 18z65, 2026-11-24, $0, adopted)
+
+`optimise/evolve.py` `render()` appends `recipe.EYE_LOOK`, so every evolve render (mask, lit base, children) uses the same eye as render_views. The mask render takes it too: its white-light base render is where the sclera ROI comes from, and that ROI must match the iris size of the scored renders. Its render.json notes now list `vitruvian-iris-brown-r126.png, IrisToEyeWhiteRelation 0.4317`, limbus and catchlight.
+
+Smoke: Tara run6, base skins/t15c, `--gens 1 --lam 2`, seed 20261120, stores `redit/evolve-18z65-before` (HEAD e2977af91) and `-after`.
+
+| | caruncle px L/R | sc_med px L/R | c0 fitness | c0 failed | c0 sclera_da L/R | c0 car_da L/R |
+|---|---|---|---|---|---|---|
+| before (procedural iris) | 260 / 277 | 640 / 618 | 0.420 | H7L 0.059, H8R 0.361 | 4.55 / 4.56 | 17.08 / 17.89 |
+| after (EYE_LOOK) | 259 / 277 | 349 / 331 | 0.405 | H7L 0.091, H8R 0.314 | 3.26 / 3.32 | 15.22 / 16.04 |
+
+The green caruncle mask resolves with the photo iris present (1 px change). The 126 px iris covers about 45% of the old sclera ROI. c1 went 0.388 -> 0.570 (H8R 0.352 -> 0.474); the failed set is H7 and H8 on both runs. Architecture tests 8 OK.
+
+NOT TESTED: a full multi-generation evolve run under EYE_LOOK; whether the canthus genome defaults (t17b) still pass H4 with the smaller sclera ROI past gen 0.
