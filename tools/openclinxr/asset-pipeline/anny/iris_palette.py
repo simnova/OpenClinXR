@@ -71,15 +71,35 @@ _VITRUVIAN_IRIS_TEXTURE_BY_COLOUR = {
     "brown": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown.png",
     "green": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green.png",
     "blue": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-blue.png",
+    "dark_brown": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-dark_brown.png",
 }
+
+# Eye plan Step 11: a declared colour that is a darker shade of a pack id. eye_iris_colour
+# selects the pack id by substring ("dark_brown" -> brown.mhmat); this swaps the diffuse for the
+# shade's own Vitruvian texture (vitruvian_derive_dark_brown.py, item 18z45) so the shipped GLB
+# matches the skin station instead of rendering the lighter brown.
+_IRIS_SHADE_OVERRIDE_BY_DECLARED = {
+    "dark_brown": _VITRUVIAN_IRIS_TEXTURE_BY_COLOUR["dark_brown"],
+}
+
+
+def declared_iris_override(declared: str) -> str | None:
+    """Diffuse texture for a declared shade colour, taking precedence over iris_diffuse_override.
+
+    Pure f(declared eye_color) -> repo-relative texture path or None. Spaces and hyphens fold to
+    underscores ("dark brown", "dark-brown"). eye_iris_colour return values are unchanged.
+    """
+    key = "_".join((declared or "").strip().lower().replace("-", " ").split())
+    return _IRIS_SHADE_OVERRIDE_BY_DECLARED.get(key)
 
 
 def vitruvian_iris_texture(colour: str) -> str | None:
     """Repo-relative path of the st-viteye CC0 Vitruvian resample for a colour.
 
     Pure f(colour) -> path or None. Hazel is the source as-is; brown, green
-    and blue are the OKLCH remap (see vitruvian/manifest.json for fitted
-    geometry, OKLCH parameters and output shas). Returns None for colours
+    and blue are the OKLCH remap; dark_brown is derived from brown (see
+    vitruvian/manifest.json for fitted geometry, OKLCH parameters, the
+    derivation and output shas). Returns None for colours
     with no resample. Does NOT change eye_iris_colour return values.
     """
     return _VITRUVIAN_IRIS_TEXTURE_BY_COLOUR.get((colour or "").strip().lower())

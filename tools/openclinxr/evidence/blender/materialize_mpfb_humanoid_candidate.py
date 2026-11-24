@@ -7617,7 +7617,7 @@ def main():
     if str(_anny_dir_eye) not in _sys_eye.path:
         _sys_eye.path.insert(0, str(_anny_dir_eye))
     from automate_blender import eye_iris_colour  # noqa: E402
-    from iris_palette import iris_diffuse_override  # noqa: E402
+    from iris_palette import iris_diffuse_override, declared_iris_override  # noqa: E402
 
     _iris_key = None
     try:
@@ -7644,7 +7644,11 @@ def main():
     if getattr(args, "eye_texture", None):
         print(f"EYE_TEXTURE_RESOLVED {_iris_key} {args.eye_texture}")
     else:
-        _iris_override_rel = iris_diffuse_override(_iris_key)
+        # Eye plan Step 11: a declared shade (dark_brown) keeps its pack .mhmat but takes its
+        # own Vitruvian diffuse.
+        _iris_override_rel = declared_iris_override(
+            phenotype_eye_colour(args.eye_colour_reference or args.reference)
+        ) or iris_diffuse_override(_iris_key)
         if _iris_override_rel is not None:
             TEXTURE_OVERRIDES["mat_makeclothes_library_eyes"] = str(
                 (REPO_ROOT / _iris_override_rel).resolve()
