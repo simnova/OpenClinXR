@@ -1700,3 +1700,9 @@ The head side has no UV seam there. The front camera sees the side band foreshor
 Robert front at 128 spp (lit L*, 150-row bands across the temple): the 53-54 plateau before the face becomes 46-48 rising monotonically into the face. 34L mean |diff| 3.0/255. Tara front at 64 spp: the strip is gone at 1:1; 34L unchanged at third scale.
 
 Adopted: Robert run2 `redit/chain-a8.json` -> `skins2/vh-a8`, Tara run6 `redit/chain-t22q.json` -> `redit/skins/t22q`; both rebuild bit-exact.
+
+## Round-12 recipe on the untuned spouse (items 18z27-18z28, 2026-11-23, $0)
+
+`chain-recipe12.json` (20 steps, no hand edits) built the ed_chest_pain spouse run2 skin; `replay.py --chain chain-recipe12` reproduces it (ok, 96 s, no differing maps). Round-13 operator verdict (verdicts13, 2026-11-24T03:15Z): new recipe better on all three views (face, face three-quarter, palm lit from below). The recipe generalises to an actor it was not tuned on.
+
+Spouse eye colour: run1/run2 `plan.json` and `base/phenotype.json` were copied from the Anny manifest phenotype, which has no `eye_color`, so `wardrobe.dress` kept the MPFB default blue iris. The case fixture (`actor-phenotype.v1.json`, `spouse_anna_hayes_v1`) records green; both store files now carry `eye_color: green` (originals `*.pre-eye`). A 1:1 crop of a 32 spp closeup_face shows green irises with a dark-green limbal ring. Open: the same manifest gives age 48 and hair dark_brown where the fixture gives 34 and black.
