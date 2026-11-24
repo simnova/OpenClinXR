@@ -390,6 +390,66 @@ def eye_look(eyes, look: str, eye_color: str | None, root, hue: float | None = N
     return notes
 
 
+# Step 4 (opt-in --eye-limbus): a narrow dark limbal ring at the iris edge, d = 1.0. dark 0.35 from item 18z54:
+# the plan's 0.75-0.85 moved the rendered ring L* by under 2 (the tear-film coat sets a floor near L* 15)
+LIMBUS = {"dark": 0.35, "inner": 0.92, "edge": 0.96, "outer": 1.04}
+
+
+def eye_limbus(eyes, params: dict | None = None) -> str:
+    """Replaces MPFB's hard iris/sclera switch at d 1.0, d = NormalizedDistance / IrisToEyeWhiteRelation
+    (MPFB's PositionWithinIris clamps at 1.0). Inside: the iris colour hands over to IrisSection4Color (iris
+    minor colour at half value, wardrobe.py) by smoothstep over d edge..1.0, the whole times 1 -> dark by
+    smoothstep over d inner..1.0. Past 1.0: IrisSection4Color x dark mixed to EyeWhiteColor (canthus tint
+    included) by smoothstep over d 1.0..outer. The hand-over keeps the photo iris's own limbus, which ramps
+    to its sclera within ~0.02 of d 1.0, from showing as a bright annulus inside the ring."""
+    unknown = set(params or {}) - set(LIMBUS)
+    if unknown:
+        raise SystemExit(f"eye_limbus: unknown params {sorted(unknown)}")
+    P = {**LIMBUS, **(params or {})}
+    _nt, _grp, g = _eye_group(eyes)
+    N = g.nodes.new
+    gi = next(n for n in g.nodes if n.type == "GROUP_INPUT")
+    sw = g.nodes["IrisEyeWhiteColorSwitch"]
+    d = N("ShaderNodeMath"); d.operation = "DIVIDE"
+    g.links.new(g.nodes["EyeCoordinateInfo"].outputs["NormalizedDistance"], d.inputs[0])
+    g.links.new(gi.outputs["IrisToEyeWhiteRelation"], d.inputs[1])
+
+    def ramp(lo, hi, a=0.0, b=1.0):
+        r = N("ShaderNodeMapRange"); r.interpolation_type = "SMOOTHSTEP"
+        r.inputs["From Min"].default_value, r.inputs["From Max"].default_value = lo, hi
+        r.inputs["To Min"].default_value, r.inputs["To Max"].default_value = a, b
+        g.links.new(d.outputs[0], r.inputs["Value"])
+        return r.outputs["Result"]
+
+    def mix(fac, a, b, blend="MIX"):
+        x = N("ShaderNodeMix"); x.data_type = "RGBA"; x.blend_type = blend
+        if isinstance(fac, float):
+            x.inputs["Factor"].default_value = fac
+        else:
+            g.links.new(fac, x.inputs["Factor"])
+        for sock, v in ((x.inputs[6], a), (x.inputs[7], b)):
+            if isinstance(v, tuple):
+                sock.default_value = v
+            else:
+                g.links.new(v, sock)
+        return x.outputs[2]
+    k = P["dark"]
+    ring = mix(1.0, gi.outputs["IrisSection4Color"], (k, k, k, 1.0), "MULTIPLY")
+    m = N("ShaderNodeCombineXYZ")
+    fall = ramp(P["inner"], 1.0, 1.0, k)
+    for c in ("X", "Y", "Z"):
+        g.links.new(fall, m.inputs[c])
+    inner = mix(1.0, mix(ramp(P["edge"], 1.0), sw.inputs["Color1"].links[0].from_socket, gi.outputs["IrisSection4Color"]),
+                m.outputs[0], "MULTIPLY")
+    outer = mix(ramp(1.0, P["outer"]), ring, gi.outputs["EyeWhiteColor"])
+    past = N("ShaderNodeMath"); past.operation = "GREATER_THAN"; past.inputs[1].default_value = 1.0
+    g.links.new(d.outputs[0], past.inputs[0])
+    out = mix(past.outputs[0], inner, outer)
+    for lk in list(sw.outputs["Color"].links):
+        g.links.new(out, lk.to_socket)
+    return "eye limbus: " + json_compact(P)
+
+
 # Step 3 (opt-in --eye-catchlight): corneal curvature in the coat normal plus one eye-only softbox.
 CORNEA = {"radius": 0.0078, "blend_mm": 0.5, "iris_spec": 0.0}
 SOFTBOX = {"size": (0.05, 0.05), "distance": 0.45, "power": 2.0, "target_d": 0.45, "target_screen": (-1.0, 0.6)}

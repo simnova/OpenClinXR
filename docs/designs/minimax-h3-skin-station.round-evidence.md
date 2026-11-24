@@ -1970,3 +1970,20 @@ Eye plan Step 11 remainder. Steps 4 (limbus) and 5 (sclera base) were never run 
 | roughness + clearcoat | 630 | -1.79 | 24 | 418 |
 
 MY GRADE at 1:1 (`redit/p18z53/ab-front_lit-1x.png`, `ab-three_quarter_lit-1x.png`; rows: shipped, roughness, coat): the three rows look the same. On the 4x nearest copy the coat row's sclera is slightly greyer. Neither probe produces a catchlight under the grade rig. The shipped GLBs are unchanged. The capture logs `Missing optional extension, "KHR_materials_clearcoat"` once for the coat GLB; the coat row still differs from the roughness row, so at least the grade pass reads it. NOT TESTED: the runtime ES catchlight module on either probe, Aisha and the partner.
+
+## Limbus (item 18z54, 2026-11-24, $0, adopted as opt-in)
+
+Eye plan Step 4. `render_skin --eye-limbus` replaces MPFB's hard iris/sclera switch at d 1.0 (`eyes.eye_limbus`, `eyes.LIMBUS`, `--eye-limbus-params` JSON override). Inside d 1.0 the iris colour hands over to `IrisSection4Color` (iris minor colour at half value) by smoothstep over d 0.96-1.00, and the whole is multiplied by 1 -> `dark` over d 0.92-1.00. Past d 1.0, `IrisSection4Color` x `dark` mixes to `EyeWhiteColor` (canthus tint included) over d 1.00-1.04. d is NormalizedDistance / IrisToEyeWhiteRelation: MPFB's PositionWithinIris clamps at 1.0, and the first build on it painted the whole sclera with the ring colour (sclera L* 58 -> 7). Without the hand-over, the photo iris's own limbus, which ramps to its sclera within ~0.02 of d 1.0, showed as a bright annulus inside the ring (profile 0.98: 19, 1.00: 49-52, 1.02: 25-44).
+
+Tara t24 and Robert a36, closeup_face lit, 64 spp, `--eye-look vitruvian --eye-catchlight`, eye_metrics map; ring minimum over d 0.94-1.02 against the iris median (d 0.40-0.90); monotonic = from the ring minimum to d 1.06 no bin drops more than 0.5 L*. Renders `minimax-skin-store/eyes16/<chain>/p54/{base,k80,k60,k35,default}`, scripts `eyes16/p54_measure.py`, `p54_crop.py`.
+
+| actor eye | ring-min dL* base / 0.80 / 0.60 / 0.35 | monotonic at 0.35 | 10-90 px base / 0.35 | ring hue, C at 0.35 | iris hue p10-p90, C p10-p90 |
+|---|---|---|---|---|---|
+| Tara L | -1.6 / -1.9 / -2.8 / -5.3 | yes | 2.6 / 2.8 | 50.9, 4.9 | 46.3-64.7, 8.6-28.2 |
+| Tara R | -1.5 / -2.0 / -3.5 / -6.7 | yes | 1.9 / 2.3 | 48.4, 6.6 | 45.1-63.3, 9.1-27.4 |
+| Robert L | -1.6 / -2.0 / -2.9 / -4.7 | yes | 2.6 / 2.9 | 51.0, 4.3 | 47.1-65.0, 6.9-26.3 |
+| Robert R | +0.8 / +0.1 / -1.0 / -3.4 | yes | 2.9 / 2.9 | 51.4, 4.7 | 46.9-63.8, 7.6-25.0 |
+
+The plan's dark range 0.75-0.85 moves the ring by under 2 L*: at iris albedo the tear-film coat reflection sets a floor near L* 15. At 0.35 two of four eyes land in the 4-6 band; Tara R is 6.7 and Robert R 3.4. The arcus flag is false on every render, ring hue sits inside the iris range, and ring chroma is below the iris p10, as it already was in base (3.5-6.4). Iris median L*, hue and chroma move by at most 0.1; Robert's lateral sclera Lab is unchanged (Tara's lateral zone is outside the render region).
+
+MY GRADE 1:1 (`eyes16/<chain>/p54/crop-base-k60-k35.png`, `eye1x-base-k60-k35.png`): base shows a thin grey edge with a light fringe; 0.35 reads as a narrow dark limbal ring on both actors, the fringe gone, no grey halo, no golden or white annulus. Adopted `LIMBUS dark 0.35`, opt-in like the other eye flags; a render with the default params matches the 0.35 render within 1/255. NOT TESTED: white light, the 55-degree views, green/blue/hazel irises, `--eye-parallax` together with `--eye-limbus`.
