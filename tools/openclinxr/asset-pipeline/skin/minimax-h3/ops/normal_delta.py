@@ -9,6 +9,9 @@ delta and the albedo edit (src - base, Lab) are scaled by g, e.g. the nose bridg
 speckled sheen while the age lines it carries elsewhere are kept.
 --zone-gains <json file> {zone: gain}: the same per zone, several gains at once (combined with --zones by product),
 e.g. cheek and chin, where a bake's high and low band reads deeper than around the eyes, nose and mouth (verdicts8).
+--keep-zones <zone>... --keep-cm c --far-gain g: a soft layer mask (verdicts10 "blend the two layers"): full delta inside
+the keep zones, fading over c cm (rest-pose distance, smoothstep) to g away from them; per-vertex weights rasterised
+barycentrically so the mask has no per-face steps. Combined with the zone gains by product.
 """
 from __future__ import annotations
 
@@ -27,6 +30,23 @@ from lib import skinlib as L
 from ops import tzone
 
 
+def keep_field(run: Path, mesh: dict, zones: list[str], cm: float, far: float, size: int) -> np.ndarray:
+    from scipy.spatial import cKDTree
+    from ops import pore_map
+    from ops.palm_blend import raster_loops
+    reg = pore_map.regions(mesh, json.loads((run / "regions" / "regions.json").read_text())["browCutZ"])
+    keep = np.any([np.asarray(reg[z], bool) for z in zones], axis=0)
+    v = mesh["vertices"]
+    d, _ = cKDTree(v[keep]).query(v)
+    t = np.clip(d / (cm / 100.0), 0, 1)
+    wv = far + (1 - far) * (1 - t * t * (3 - 2 * t))
+    lv = mesh["loop_vert"]
+    face = np.repeat(np.arange(len(mesh["poly_start"])), mesh["poly_count"])
+    act = np.unique(face[wv[lv] > far + 1e-6])
+    vals, cov = raster_loops(mesh, act, wv[:, None], size)
+    return np.where(cov, vals[..., 0], far).astype(np.float32)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", required=True)
@@ -40,6 +60,9 @@ def main() -> None:
     ap.add_argument("--zone-gain", type=float, default=1.0)
     ap.add_argument("--zone-gains", help="JSON file {pore_map zone: gain}")
     ap.add_argument("--zone-iters", type=int, default=4, help="mesh-smoothing iterations of each zone edge (wider = softer)")
+    ap.add_argument("--keep-zones", nargs="*", default=[], help="pore_map zones that keep the full delta")
+    ap.add_argument("--keep-cm", type=float, default=3.0, help="fade distance from the keep zones, cm")
+    ap.add_argument("--far-gain", type=float, default=1.0, help="delta scale beyond --keep-cm (1 = off)")
     a = ap.parse_args()
     run, src, dst = Path(a.run), Path(a.src), Path(a.dst)
     base = run / a.base
@@ -70,6 +93,10 @@ def main() -> None:
             zone = np.any([reg[z] for z in zs], axis=0).astype(np.float64)
             zf = zf * (1 - np.clip(tzone.vertex_field(mesh, zone, iters=a.zone_iters), 0, 1) * (1 - g))[..., None]
         d = d * zf
+    if a.keep_zones and a.far_gain != 1.0:
+        kf = keep_field(run, mesh, a.keep_zones, a.keep_cm, a.far_gain, bm.shape[0])[..., None]
+        zf = kf if zf is None else zf * kf
+        d = d * kf
     v = L.read_rgb(base / "normal.png") * 2 - 1 + d
     v /= np.linalg.norm(v, axis=-1, keepdims=True) + 1e-9
     dst.mkdir(parents=True, exist_ok=True)

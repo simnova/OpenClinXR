@@ -46,6 +46,19 @@ from blender.shaders import PORE_ROUGH, lip_shader, pore_shader, skin_coat, skin
 from blender.wardrobe import dress, underwear, underwear_bands  # noqa: E402
 
 
+def sheen_tint_from_base(nt, bsdf, k: float) -> None:
+    """Sheen Tint = mix(white, Base Color input, k); an unlinked Base Color uses its value."""
+    mix = nt.nodes.new("ShaderNodeMix"); mix.data_type = "RGBA"
+    mix.inputs["Factor"].default_value = k
+    mix.inputs["A"].default_value = (1.0, 1.0, 1.0, 1.0)
+    base = bsdf.inputs["Base Color"]
+    if base.is_linked:
+        nt.links.new(base.links[0].from_socket, mix.inputs["B"])
+    else:
+        mix.inputs["B"].default_value = base.default_value
+    nt.links.new(mix.outputs["Result"], bsdf.inputs["Sheen Tint"])
+
+
 def main(argv: list[str]) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--phenotype", required=True)
@@ -102,6 +115,9 @@ def main(argv: list[str]) -> None:
     ap.add_argument("--skin-sheen", type=float, default=0.0,
                     help="Sheen Weight on every skin material but the lips (vellus-hair velvet, verdicts8 'toward velvety'; 0 = off)")
     ap.add_argument("--skin-sheen-rough", type=float, default=0.5, help="with --skin-sheen: Sheen Roughness")
+    ap.add_argument("--skin-sheen-tint", type=float, default=0.0,
+                    help="with --skin-sheen: 0 = white Sheen Tint (Blender default), 1 = the Base Color input; between mixes "
+                         "(verdicts10: the white sheen read paler / less warm)")
     ap.add_argument("--skin-spec", type=float, default=None,
                     help="Specular IOR Level on every skin material but the lips (MAKESKIN 0.5; lower absorbs more, probe)")
     ap.add_argument("--skin-rough-add", type=float, default=0.0,
@@ -288,7 +304,10 @@ def main(argv: list[str]) -> None:
                 for n in [n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"]:
                     n.inputs["Sheen Weight"].default_value = a.skin_sheen
                     n.inputs["Sheen Roughness"].default_value = a.skin_sheen_rough
-            notes.append(f"{label}: sheen {a.skin_sheen}, roughness {a.skin_sheen_rough} on all skin materials but the lips")
+                    if a.skin_sheen_tint:
+                        sheen_tint_from_base(m.node_tree, n, a.skin_sheen_tint)
+            notes.append(f"{label}: sheen {a.skin_sheen}, roughness {a.skin_sheen_rough}, tint-from-base "
+                         f"{a.skin_sheen_tint} on all skin materials but the lips")
         if a.skin_spec is not None or a.skin_rough_add:
             notes.append(f"{label}: " + skin_surface(basemesh, a.skin_spec, a.skin_rough_add))
         if a.skin_coat:
