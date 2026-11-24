@@ -38,7 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from blender import base_body  # noqa: E402
 from blender.body import bone_world, deform, frames, jaw_close, subdivide, tpose  # noqa: E402
 from blender.cameras import closeup_camera, dump_screen, face_camera, place_camera, turnaround_cameras, view_camera  # noqa: E402
-from blender.eyes import EYE_LOOKS, SCLERA, SCLERA_NODES, assert_same_geometry, eye_cornea, eye_geometry_hash, eye_lid_shade, eye_look, eye_pixel_map, eye_registration, find_eyes, set_sclera  # noqa: E402
+from blender.eyes import EYE_LOOKS, SCLERA, SCLERA_NODES, assert_same_geometry, eye_cornea, eye_geometry_hash, eye_lid_shade, eye_look, eye_parallax, eye_pixel_map, eye_registration, find_eyes, set_sclera  # noqa: E402
 from blender.fur import body_fur, finger_mask  # noqa: E402
 from blender import scene  # noqa: E402
 from blender.scene import eye_catchlight, set_region, setup_scene, turnaround_scene  # noqa: E402
@@ -93,6 +93,9 @@ def main(argv: list[str]) -> None:
     ap.add_argument("--eye-lid-shade", action="store_true", help="eye plan step 6 (opt-in): soft upper-lid shade on the eyeball, "
                                                                  "attached to the posed lid margin (eyes.LID)")
     ap.add_argument("--eye-lid-params", help="JSON object overriding eyes.LID keys for --eye-lid-shade")
+    ap.add_argument("--eye-parallax", action="store_true", help="eye plan step 8 (opt-in, needs --eye-catchlight): iris on a plane at "
+                                                                "chamber depth under the corneal sphere, refracted view ray (eyes.PARALLAX)")
+    ap.add_argument("--eye-parallax-params", help="JSON object overriding eyes.PARALLAX keys")
     ap.add_argument("--eye-catchlight", action="store_true",
                     help="eye plan step 3 (opt-in, not graded): corneal-sphere coat normal plus one glossy-only area light "
                          "linked to the eyes, placed per camera; skin and the scene's other lights unchanged")
@@ -257,12 +260,16 @@ def main(argv: list[str]) -> None:
             notes.append(eye_cornea(eyes))
             eye_geo["after_cornea"] = eye_geometry_hash(eyes)
             assert_same_geometry(eye_geo["after_dress"], eye_geo["after_cornea"], "eye cornea")
+        if a.eye_parallax:
+            notes.append(eye_parallax(eyes, json.loads(a.eye_parallax_params) if a.eye_parallax_params else None))
+            assert_same_geometry(eye_geo["after_dress"], eye_geometry_hash(eyes), "eye parallax")
         rec_geo = {"hashes": eye_geo}
         if a.eye_dump:
             import numpy as np
             rec_geo["registration"] = eye_registration(eyes)
             for k in [k for k in (cams or {}) if k.startswith("closeup_face")]:
                 m = eye_pixel_map(eyes, cams[k], a.res, a.region)
+                m["fwd"] = np.array(tuple(cams[k].matrix_world.to_3x3() @ Vector((0.0, 0.0, -1.0))))
                 np.savez_compressed(out / f"eye-map-{k}.npz", **m)
         (out / "eye-geometry.json").write_text(json.dumps(rec_geo, indent=1) + "\n", encoding="utf-8")
     HS = base_body._mpfb("mpfb.services.humanservice", "HumanService")
