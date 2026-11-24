@@ -78,8 +78,8 @@ export const CASE_FROZEN_SCENE_PLANS: Readonly<Record<string, DurableAcceptedSce
           "kind": "actor",
           "contentId": "senior_resident_ward_v1",
           "assetPath": "apps/ui-xr/public/generated-humanoids/mpfb-clinical-physician-adult.glb",
-          "assetSha256": "8c3ab05cf2da84c5af223bc16219bc6ac14c2701acc3e50eb674b9a4e26c878f",
-          "byteCount": 12618432
+          "assetSha256": "d03c76e6ade274386ef3c741a324f9d46b1c290068ad88f7834e97dd84cf43b7",
+          "byteCount": 12555088
         },
         {
           "instanceId": "scene_closure_supine_bedside_station_v1:ward_nurse_patel_v1",
@@ -94,8 +94,8 @@ export const CASE_FROZEN_SCENE_PLANS: Readonly<Record<string, DurableAcceptedSce
           "kind": "actor",
           "contentId": "daughter_lena_ellis_v1",
           "assetPath": "apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb",
-          "assetSha256": "1fd58873ddba9519d442396635bd2d91a08c8b4b63606b186ecc56a9c0f5cb8b",
-          "byteCount": 13327592
+          "assetSha256": "c2598f040962af5913cf5d9e5757ea0bc6a069bf59638d3929f8e8eae758e09d",
+          "byteCount": 31754392
         }
       ],
       "revisions": {

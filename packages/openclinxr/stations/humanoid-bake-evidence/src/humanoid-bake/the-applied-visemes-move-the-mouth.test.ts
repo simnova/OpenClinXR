@@ -145,7 +145,9 @@ const SHIPPED_UNTOUCHED: Record<string, string> = {
   // teeth swap re-pinned 2026-11-10 (tsk_27e0cec12cab410d): fitted CC0 teeth/tongue replace hm08,
   // byte-preserving post-swap retreat/couple; body and every non-mouth mesh value-equal; 22269564 B live;
   // was 33626da946fc….
-  "mpfb-ob-patient-aisha": "37e905ea9fa0d4f3664d95a1c34ab45219a77ed63a46b4976b0bb1a063443ce9",
+  // eye plan Step 11 (item 18z51) re-pinned: apply_vitruvian_eye_texture.py swaps the eye image only
+  // (vitruvian-iris-brown-r114); 22206396 B live; was 37e905ea9fa0….
+  "mpfb-ob-patient-aisha": "e0ff9b13a8dcabc190e1a75eb38fca96623fb28374b15680011075ae1143a6b8",
   // #598 re-pinned 2026-08-23: same shoe swap; was 2182b8c6e6186071f45f273d69022bca31291c0cdcb7200f719eae946e5964b6.
   // #568 re-recorded 2026-08-26: #588 rebaked the parent's garments without re-pinning this
   // table (drift at HEAD, pre-existing); was d13e6ebcb2d63a613533fc156b69b7bcff468166e22800332c66c46420d154e1.
@@ -238,7 +240,9 @@ const SHIPPED_UNTOUCHED: Record<string, string> = {
   // tsk_d2791236a570a434 re-pinned 2026-11-12: unhidden neckline opening
   // (unhide-neckline-opening.py, body index-only re-map, no position/skin/morph change):
   // 12618432 B live (was 12596836 B pre-neck).
-  "mpfb-clinical-physician-adult": "8c3ab05cf2da84c5af223bc16219bc6ac14c2701acc3e50eb674b9a4e26c878f",
+  // eye plan Step 11 (item 18z51) re-pinned: eye image only (vitruvian-iris-brown-r114); 12555088 B live;
+  // was 8c3ab05cf2da….
+  "mpfb-clinical-physician-adult": "d03c76e6ade274386ef3c741a324f9d46b1c290068ad88f7834e97dd84cf43b7",
 }
 
 type Prov = {

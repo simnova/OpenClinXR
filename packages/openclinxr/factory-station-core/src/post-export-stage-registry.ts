@@ -5,6 +5,10 @@ export interface PostExportStage {
 }
 
 export const POST_EXPORT_STAGE_REGISTRY: Readonly<Record<string, PostExportStage | undefined>> = {
+  "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py": {
+    mutates: ["eye-image"],
+    preserves: ["geometry", "rig", "animations", "materials", "procedural-gown-lineage", "teeth-swap-evidence"],
+  },
   "tools/openclinxr/asset-pipeline/makeclothes/apply_actor_hair_colour.py": {
     mutates: ["materials"],
     preserves: ["geometry", "rig", "animations", "images", "procedural-gown-lineage", "teeth-swap-evidence"],

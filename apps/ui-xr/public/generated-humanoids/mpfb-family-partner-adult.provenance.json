@@ -70,8 +70,8 @@
  "claimScope": "mpfb2_materializer_makes_distinct_people_from_anny_references_not_readiness",
  "promotionGates": false,
  "generatedAt": "2026-09-12T16:29:00Z",
- "outputSha256": "9f7e3c13abe278e35f9b7f53a1dc9069a36db8a3cca1a5d34ad4048e3de52be0",
- "outputBytes": 31816816,
+ "outputSha256": "c2598f040962af5913cf5d9e5757ea0bc6a069bf59638d3929f8e8eae758e09d",
+ "outputBytes": 31754392,
  "byteLineage": {
   "correctedAt": "2026-11-19T01:13:29.000Z",
   "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/apply_hair_material_maps.py (MAPS-TOIGO tsk_d26e6e1b855a15bb)",
@@ -163,6 +163,14 @@
   "textureSha256": "6435efc253824fb09a8ec0ad11ee7136a40f0596c8b3050e61117a533acdcbce",
   "previousEyeSha12": "b9864ac4f4fa",
   "note": "st-viteye-r2-H2-green"
+ },
+ "vitruvianEyeSwapR114": {
+  "tool": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py",
+  "colour": "green",
+  "texture": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green-r114.png",
+  "textureSha256": "78bb2088113db3105d040e803bcf1dfd534d97ca79111590fa6fe9e0bfc8621a",
+  "previousEyeSha12": "6435efc25382",
+  "note": "eye plan Step 11 (item 18z51): -r114 iris, edge 113.8 px = MPFB procedural edge (was 133.5 px, 15.3 mm iris)"
  },
  "vitruvianDarkRemap": {
   "stage": "vitruvian_dark_cielab_remap_v2",
