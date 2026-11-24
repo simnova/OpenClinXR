@@ -238,5 +238,15 @@
   "run": "reference_cast/robert_reference/run2",
   "chain": "redit/chain-a29.json",
   "check": "redit/chainbuild-a29/22-uv_pad"
+ },
+ {
+  "run": "reference_cast/robert_reference/run2",
+  "chain": "redit/chain-a30.json",
+  "check": "redit/chainbuild-a30/23-uv_pad"
+ },
+ {
+  "run": "peds_asthma_parent_anxiety_v1/parent_tara_johnson_v1/run6",
+  "chain": "redit/chain-t22z.json",
+  "check": "redit/chainbuild-t22z/25-uv_pad"
  }
 ]

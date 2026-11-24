@@ -56,13 +56,17 @@ def deform(basemesh, rig, mode: str) -> str:
     return f"deform: {mode}"
 
 
-def subdivide(basemesh, levels: int) -> str:
+def subdivide(basemesh, levels: int, uv_smooth: str | None = None) -> str:
     """MPFB's own render subdivision (as its character builder adds it). The hm08 basemesh is
     coarse (~15 mm edges, ~30 deg dihedrals over the trapezius), so a grazing sun draws Cycles
     shadow-terminator flaps on it; one render level removes them."""
     if levels:
         MS = base_body._mpfb("mpfb.services.modifierservice", "ModifierService")
-        MS.create_subsurf_modifier(basemesh, "Subdivision", levels=0, render_levels=levels)
+        mod = MS.create_subsurf_modifier(basemesh, "Subdivision", levels=0, render_levels=levels)
+        mod = mod or basemesh.modifiers["Subdivision"]
+        if uv_smooth:
+            mod.uv_smooth = uv_smooth
+        return f"subdiv: {levels} uv_smooth {mod.uv_smooth} boundary {mod.boundary_smooth}"
     return f"subdiv: {levels}"
 
 
