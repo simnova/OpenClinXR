@@ -298,5 +298,15 @@
   "run": "peds_asthma_parent_anxiety_v1/nurse_kevin_lee_v1/run1",
   "chain": "chain-kevin3.json",
   "check": "chainbuild-recipe3/19-uv_pad"
+ },
+ {
+  "run": "ward_delirium_med_rec_v1/senior_resident_ward_v1/run1",
+  "chain": "chain-resident-r2.json",
+  "check": "chainbuild-r2/19-uv_pad"
+ },
+ {
+  "run": "ed_chest_pain/ed_chest_pain_spouse_adult/run3",
+  "chain": "chain-sp3-r2.json",
+  "check": "chainbuild-r2/19-uv_pad"
  }
 ]
