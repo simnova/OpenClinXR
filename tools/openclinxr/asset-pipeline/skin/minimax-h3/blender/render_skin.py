@@ -38,7 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from blender import base_body  # noqa: E402
 from blender.body import bone_world, deform, frames, jaw_close, subdivide, tpose  # noqa: E402
 from blender.cameras import closeup_camera, dump_screen, face_camera, place_camera, turnaround_cameras, view_camera  # noqa: E402
-from blender.eyes import EYE_LOOKS, SCLERA, SCLERA_NODES, assert_same_geometry, eye_cornea, eye_geometry_hash, eye_look, eye_pixel_map, eye_registration, find_eyes, set_sclera  # noqa: E402
+from blender.eyes import EYE_LOOKS, SCLERA, SCLERA_NODES, assert_same_geometry, eye_cornea, eye_geometry_hash, eye_lid_shade, eye_look, eye_pixel_map, eye_registration, find_eyes, set_sclera  # noqa: E402
 from blender.fur import body_fur, finger_mask  # noqa: E402
 from blender import scene  # noqa: E402
 from blender.scene import eye_catchlight, set_region, setup_scene, turnaround_scene  # noqa: E402
@@ -89,6 +89,9 @@ def main(argv: list[str]) -> None:
                     help="iris: Vitruvian CC0 photo iris on the iris disc only (eye plan step 1); vitruvian: iris plus the specular split "
                          "(matte stroma, tear-film coat, iris-only bump; step 2); procedural: MPFB EnhancedEye as is")
     ap.add_argument("--eye-iris-hue", type=float, help="photo iris Hue/Saturation offset (turns), overrides eyes.VIT_HUE / VIT_HUE_BY")
+    ap.add_argument("--eye-lid-shade", action="store_true", help="eye plan step 6 (opt-in): soft upper-lid shade on the eyeball, "
+                                                                 "attached to the posed lid margin (eyes.LID)")
+    ap.add_argument("--eye-lid-params", help="JSON object overriding eyes.LID keys for --eye-lid-shade")
     ap.add_argument("--eye-catchlight", action="store_true",
                     help="eye plan step 3 (opt-in, not graded): corneal-sphere coat normal plus one glossy-only area light "
                          "linked to the eyes, placed per camera; skin and the scene's other lights unchanged")
@@ -245,6 +248,8 @@ def main(argv: list[str]) -> None:
             assert_same_geometry({**ref, "verts": ref["eval_verts"]}, eye_geo["render_eval"], "vs --eye-ref evaluated")
         notes.append("eye geometry: " + json.dumps({k: v["verts"] for k, v in eye_geo.items()}) + f" matrix_world {eye_geo['after_look']['matrix_world']}"
                      f" dimensions {eye_geo['after_look']['dimensions']}")
+        if a.eye_lid_shade:
+            notes.append(eye_lid_shade(eyes, basemesh, json.loads(a.eye_lid_params) if a.eye_lid_params else None))
         if a.eye_catchlight:
             notes.append(eye_cornea(eyes))
             eye_geo["after_cornea"] = eye_geometry_hash(eyes)

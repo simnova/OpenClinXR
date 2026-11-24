@@ -1,6 +1,8 @@
 """Eyes: inner-canthus sclera shading on the MPFB eye material."""
 from __future__ import annotations
 
+import json
+
 # med_to, med_gain, tint: evolve t17b
 SCLERA = {"med_from": 0.0180, "med_to": 0.0230, "med_gain": 0.58, "lat_from": 0.0408, "lat_to": 0.0370,
           "lat_gain": 0.30, "tint": [0.80, 0.477, 0.40], "plica_from": 0.0186, "plica_to": 0.0198,
@@ -393,6 +395,103 @@ def eye_look(eyes, look: str, eye_color: str | None, root, hue: float | None = N
 CORNEA = {"radius": 0.0078, "blend_mm": 0.5, "iris_spec": 0.0}
 SOFTBOX = {"size": (0.05, 0.05), "distance": 0.45, "power": 2.0, "target_d": 0.45, "target_screen": (-1.0, 0.6)}
 _CORNEA: dict = {}
+
+
+# Step 6 (opt-in --eye-lid-shade): soft lid shade on the upper eyeball, attached to the posed lid margin; band 3.0 / dark 0.65 from item 18z44
+LID = {"band_mm": 3.0, "dark": 0.65, "iris_w": 0.5, "shell_mm": (-0.5, 1.5), "bin_mm": 1.0}
+
+
+def eye_lid_shade(eyes, body, params: dict | None = None) -> str:
+    """Base Color x (1 - (1 - dark) x s) with s = 1 at the upper lid margin falling to 0 over band_mm below it
+    (smoothstep on world z), the iris at iris_w of the sclera weight. Margin z(x) per eye: a quadratic through
+    the lowest front-facing skin vertex per bin_mm column among skin vertices within shell_mm of the eyeball
+    sphere and above its centre (evaluated, posed mesh). Analytic and lid-attached (plan rows 14-19: baked and
+    AO shades failed). Shading only; nothing is written to either mesh."""
+    import bpy  # type: ignore
+    import numpy as np
+    unknown = set(params or {}) - set(LID)
+    if unknown:
+        raise SystemExit(f"eye_lid_shade: unknown params {sorted(unknown)}")
+    P = {**LID, **(params or {})}
+    dg = bpy.context.evaluated_depsgraph_get()
+
+    def world(ob):
+        ev = ob.evaluated_get(dg)
+        me = ev.to_mesh()
+        V = np.array([tuple(ev.matrix_world @ v.co) for v in me.vertices])
+        ev.to_mesh_clear()
+        return V
+    E, B = world(eyes), world(body)
+    fits, out = {}, {}
+    for side, sgn in (("L", 1.0), ("R", -1.0)):
+        pts = E[np.sign(E[:, 0]) == sgn]
+        A = np.c_[2 * pts, np.ones(len(pts))]
+        sol = np.linalg.lstsq(A, (pts ** 2).sum(1), rcond=None)[0]
+        ctr, rad = sol[:3], float(np.sqrt(sol[3] + sol[:3] @ sol[:3]))
+        d = np.linalg.norm(B - ctr, axis=1) - rad
+        lo, hi = (s / 1000 for s in P["shell_mm"])
+        m = (d > lo) & (d < hi) & (B[:, 2] > ctr[2]) & (B[:, 1] < ctr[1]) & (np.abs(B[:, 0] - ctr[0]) < rad)
+        S = B[m]
+        bins = np.floor((S[:, 0] - ctr[0]) / (P["bin_mm"] / 1000)).astype(int)
+        xs, zs = [], []
+        for b in np.unique(bins):
+            k = bins == b
+            i = np.argmin(S[k, 2])
+            xs.append(S[k][i, 0]); zs.append(S[k][i, 2])
+        if len(xs) < 4:
+            raise SystemExit(f"eye_lid_shade: {side} eye found {len(xs)} lid-margin columns")
+        c = np.polyfit(np.array(xs) - ctr[0], zs, 2)
+        fits[side] = (c, ctr[0])
+        out[side] = {"columns": len(xs), "margin_z_at_centre_mm": round(float(np.polyval(c, 0.0)) * 1000, 2),
+                     "above_centre_mm": round((float(np.polyval(c, 0.0)) - ctr[2]) * 1000, 2)}
+    nt, grp, g = _eye_group(eyes)
+    T = nt.nodes.new
+    geo = T("ShaderNodeNewGeometry")
+    sep = T("ShaderNodeSeparateXYZ"); nt.links.new(geo.outputs["Position"], sep.inputs[0])
+    left = T("ShaderNodeMath"); left.operation = "GREATER_THAN"; left.inputs[1].default_value = 0.0
+    nt.links.new(sep.outputs["X"], left.inputs[0])
+
+    def poly(c, x0):   # z_margin(x) = c0 u^2 + c1 u + c2, u = x - x0
+        u = T("ShaderNodeMath"); u.operation = "SUBTRACT"; u.inputs[1].default_value = x0
+        nt.links.new(sep.outputs["X"], u.inputs[0])
+        q = T("ShaderNodeMath"); q.operation = "MULTIPLY_ADD"
+        q.inputs[1].default_value, q.inputs[2].default_value = float(c[0]), float(c[1])
+        nt.links.new(u.outputs[0], q.inputs[0])
+        r = T("ShaderNodeMath"); r.operation = "MULTIPLY_ADD"; r.inputs[2].default_value = float(c[2])
+        nt.links.new(q.outputs[0], r.inputs[0]); nt.links.new(u.outputs[0], r.inputs[1])
+        return r.outputs[0]
+    pick = T("ShaderNodeMix"); pick.data_type = "FLOAT"
+    nt.links.new(left.outputs[0], pick.inputs["Factor"])
+    nt.links.new(poly(*fits["R"]), pick.inputs["A"]); nt.links.new(poly(*fits["L"]), pick.inputs["B"])
+    below = T("ShaderNodeMath"); below.operation = "SUBTRACT"
+    nt.links.new(pick.outputs["Result"], below.inputs[0]); nt.links.new(sep.outputs["Z"], below.inputs[1])
+    s = T("ShaderNodeMapRange"); s.interpolation_type = "SMOOTHSTEP"
+    s.inputs["From Min"].default_value, s.inputs["From Max"].default_value = 0.0, P["band_mm"] / 1000
+    s.inputs["To Min"].default_value, s.inputs["To Max"].default_value = 1.0, 0.0
+    nt.links.new(below.outputs[0], s.inputs["Value"])
+    g.interface.new_socket("LidShade", in_out="INPUT", socket_type="NodeSocketFloat")
+    nt.links.new(s.outputs["Result"], grp.inputs["LidShade"])
+    gi = next(n for n in g.nodes if n.type == "GROUP_INPUT")
+    N = g.nodes.new
+    w = N("ShaderNodeMapRange"); w.interpolation_type = "SMOOTHSTEP"
+    w.inputs["From Min"].default_value, w.inputs["From Max"].default_value = 0.98, 1.02
+    w.inputs["To Min"].default_value, w.inputs["To Max"].default_value = P["iris_w"], 1.0
+    g.links.new(g.nodes["EyeCoordinateInfo"].outputs["PositionWithinIris"], w.inputs["Value"])
+    amt = N("ShaderNodeMath"); amt.operation = "MULTIPLY"
+    g.links.new(gi.outputs["LidShade"], amt.inputs[0]); g.links.new(w.outputs["Result"], amt.inputs[1])
+    fac = N("ShaderNodeMath"); fac.operation = "MULTIPLY_ADD"
+    fac.inputs[1].default_value, fac.inputs[2].default_value = -(1.0 - P["dark"]), 1.0
+    g.links.new(amt.outputs[0], fac.inputs[0])
+    bsdf = g.nodes["Principled BSDF"]
+    src = bsdf.inputs["Base Color"].links[0].from_socket
+    mul = N("ShaderNodeMix"); mul.data_type = "RGBA"; mul.blend_type = "MULTIPLY"; mul.inputs["Factor"].default_value = 1.0
+    g.links.new(src, mul.inputs[6])
+    comb = N("ShaderNodeCombineXYZ")
+    for k in ("X", "Y", "Z"):
+        g.links.new(fac.outputs[0], comb.inputs[k])
+    g.links.new(comb.outputs[0], mul.inputs[7])
+    g.links.new(mul.outputs[2], bsdf.inputs["Base Color"])
+    return "eye lid shade: " + json_compact(P) + "; " + json.dumps(out)
 
 
 def eye_cornea(eyes) -> str:
