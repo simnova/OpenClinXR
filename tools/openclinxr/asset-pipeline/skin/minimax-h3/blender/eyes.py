@@ -451,45 +451,98 @@ def eye_limbus(eyes, params: dict | None = None) -> str:
 
 
 # Step 10 (opt-in --eye-vessels): faint conjunctival vessels on the exposed sclera. Default off: injection and
-# haemorrhage are clinical signs, so a case authors redness and its seed (D13), never the generator. Values from
-# item 18z58 (v4): vessels read at 1:1 in white light, zone a* rise <= 1.1, but at x4 the Voronoi edges form a
-# closed polygon net (x-stretched cells did not break it), so no case enables this yet.
-VESSELS = {"seed": 0, "cell_mm": 1.5, "width": 0.07, "distort": 0.5, "sparse": (0.30, 0.45),
-           "d_from": 1.05, "d_to": 1.4, "tint": [0.86, 0.60, 0.58]}
+# haemorrhage are clinical signs, so a case authors redness and its seed (D13), never the generator. 18z58's
+# Voronoi edges read as a closed polygon net at x4; 18z60 grows seeded branching trees from the canthi instead
+# (v2 values: read at 1:1 in white light, open forks at x4, zone a* rise <= 1.45).
+VESSELS = {"seed": 0, "trunks": 6, "spread_deg": 25.0, "d_start": 1.75, "d_end": (1.03, 1.25), "step_mm": 0.15,
+           "jitter_deg": 18.0, "pull": 0.2, "branch": 0.2, "branch_deg": (25.0, 50.0), "max_depth": 3,
+           "width_mm": 0.15, "taper": 0.985, "min_mm": 0.035, "res": 2048,
+           "d_from": 1.0, "d_to": 1.2, "tint": [0.80, 0.50, 0.48]}
+
+
+def _vessel_mask(eyes, P: dict):
+    """Float (res, res) mask over the eye UV (row 0 = v 0). Per eye, `trunks` trees start at d_start (d = UV
+    distance from the iris centre / iris radius) around the medial and the lateral direction (+-spread_deg; the
+    directions are the min and max world |x| on a UV ring) and walk inward step_mm per step with jitter_deg
+    heading noise and `pull` toward the centre. Each step may fork (branch, +-branch_deg, width x 0.75, up to
+    max_depth); width tapers by `taper` per step from width_mm, and a branch stops at its own d in d_end or below
+    min_mm. Strength = width / width_mm, so the tips fade. Returns the mask and the segment count per eye."""
+    import math
+    import random
+
+    import numpy as np
+    rnd = random.Random(P["seed"])
+    Pw, U = _uv_tris(eyes.data, eyes.matrix_world)
+    r_iris = IRIS_REL * EYEBALL_UV
+    res = int(P["res"])
+    M = np.zeros((res, res), np.float32)
+    counts = []
+    for cu in UV_CENTRES:
+        ang = np.radians(np.arange(0, 360, 5))
+        ring = [_uv_to_world(Pw, U, (cu[0] + 1.6 * r_iris * math.cos(t), cu[1] + 1.6 * r_iris * math.sin(t))) for t in ang]
+        ax = np.array([abs(w[0]) if w is not None else np.nan for w in ring])
+        c0, c1 = _uv_to_world(Pw, U, cu), _uv_to_world(Pw, U, (cu[0] + r_iris, cu[1]))
+        uv_per_mm = r_iris / (float(np.linalg.norm(c1 - c0)) * 1000.0)
+        heads = []
+        for canth in (float(ang[np.nanargmin(ax)]), float(ang[np.nanargmax(ax)])):
+            for _ in range(int(P["trunks"])):
+                t0 = canth + math.radians(rnd.gauss(0.0, P["spread_deg"]))
+                p = (cu[0] + P["d_start"] * r_iris * math.cos(t0), cu[1] + P["d_start"] * r_iris * math.sin(t0))
+                heads.append((p, t0 + math.pi + math.radians(rnd.gauss(0.0, 8.0)), P["width_mm"], 0, rnd.uniform(*P["d_end"])))
+        segs = []
+        while heads:
+            p, h, w, depth, d_end = heads.pop()
+            while w >= P["min_mm"]:
+                inward = math.atan2(cu[1] - p[1], cu[0] - p[0])
+                h += math.radians(rnd.gauss(0.0, P["jitter_deg"]))
+                h += P["pull"] * math.atan2(math.sin(inward - h), math.cos(inward - h))
+                q = (p[0] + P["step_mm"] * uv_per_mm * math.cos(h), p[1] + P["step_mm"] * uv_per_mm * math.sin(h))
+                segs.append((p, q, w))
+                p, w = q, w * P["taper"]
+                if math.hypot(p[0] - cu[0], p[1] - cu[1]) / r_iris < d_end:
+                    break
+                if depth < P["max_depth"] and rnd.random() < P["branch"]:
+                    fork = h + rnd.choice((-1.0, 1.0)) * math.radians(rnd.uniform(*P["branch_deg"]))
+                    heads.append((p, fork, w * 0.75, depth + 1, rnd.uniform(*P["d_end"])))
+        counts.append(len(segs))
+        for (x0, y0), (x1, y1), w in segs:
+            hw = max(0.5 * w * uv_per_mm * res, 0.5)   # half width in px
+            a, b = np.array((x0, y0)) * res, np.array((x1, y1)) * res
+            lo = np.floor(np.minimum(a, b) - 2 * hw - 1).astype(int).clip(0, res - 1)
+            hi = np.ceil(np.maximum(a, b) + 2 * hw + 1).astype(int).clip(0, res - 1)
+            yy, xx = np.mgrid[lo[1]:hi[1] + 1, lo[0]:hi[0] + 1] + 0.5
+            ab = b - a
+            t = np.clip(((xx - a[0]) * ab[0] + (yy - a[1]) * ab[1]) / max(float(ab @ ab), 1e-9), 0.0, 1.0)
+            dist = np.hypot(xx - a[0] - t * ab[0], yy - a[1] - t * ab[1])
+            sl = M[lo[1]:hi[1] + 1, lo[0]:hi[0] + 1]
+            np.maximum(sl, (w / P["width_mm"]) * np.exp(-(dist / hw) ** 2), out=sl)
+    return M, counts
 
 
 def eye_vessels(eyes, params: dict | None = None) -> str:
-    """EyeWhiteColor x mix(1, tint, line x keep x zone) after the canthus mix (material tree); the sclera bump
-    height keeps the vessel-free white through a new EyeWhiteHeight group input. line = 1 at a
-    Voronoi cell edge (world position, cell_mm cells, noise-distorted by distort cells) falling to 0 at width;
-    keep = smoothstep(sparse) of a 4-cell noise so the net breaks into separate vessels; zone = smoothstep over
-    d_from..d_to of d = UV distance from the iris centre / iris radius, so vessels run medial and lateral and
-    stop short of the limbus. seed offsets the coordinates (random.Random(seed))."""
-    import random
+    """EyeWhiteColor x mix(1, tint, tree x zone) after the canthus mix (material tree); the sclera bump height keeps
+    the vessel-free white through a new EyeWhiteHeight group input. tree = _vessel_mask as a float image on the
+    eye UV; zone = smoothstep over d_from..d_to of d, so the vessels fade before the limbus."""
+    import bpy  # type: ignore
+    import numpy as np
     unknown = set(params or {}) - set(VESSELS)
     if unknown:
         raise SystemExit(f"eye_vessels: unknown params {sorted(unknown)}")
     P = {**VESSELS, **(params or {})}
-    rnd = random.Random(P["seed"])
-    off = tuple(rnd.uniform(-500.0, 500.0) for _ in range(3))
+    M, counts = _vessel_mask(eyes, P)
+    res = int(P["res"])
+    rgba = np.ones((res * res, 4), np.float32)
+    rgba[:, :3] = M.reshape(-1, 1)
+    img = bpy.data.images.new("EyeVesselMask", res, res, alpha=False, float_buffer=True)
+    img.colorspace_settings.name = "Non-Color"
+    img.pixels[:] = rgba.ravel()   # not foreach_set: A8 bans it in this module (eye geometry guard)
+    img.pack()
     for m in eyes.data.materials:
         nt = m.node_tree
         grp = next((n for n in nt.nodes if n.type == "GROUP" and n.node_tree and n.node_tree.name.startswith("EnhancedEye")), None)
         if grp is None:
             continue
         T = nt.nodes.new
-        geo = T("ShaderNodeNewGeometry")
-        co = T("ShaderNodeVectorMath"); co.operation = "MULTIPLY_ADD"
-        co.inputs[1].default_value = (1000.0 / P["cell_mm"],) * 3
-        co.inputs[2].default_value = off
-        nt.links.new(geo.outputs["Position"], co.inputs[0])
-        noise = T("ShaderNodeTexNoise"); noise.inputs["Scale"].default_value = 1.0; noise.inputs["Detail"].default_value = 3.0
-        nt.links.new(co.outputs[0], noise.inputs["Vector"])
-        dv = T("ShaderNodeVectorMath"); dv.operation = "MULTIPLY_ADD"
-        dv.inputs[1].default_value = (P["distort"],) * 3
-        nt.links.new(noise.outputs["Color"], dv.inputs[0]); nt.links.new(co.outputs[0], dv.inputs[2])
-        vor = T("ShaderNodeTexVoronoi"); vor.feature = "DISTANCE_TO_EDGE"; vor.inputs["Scale"].default_value = 1.0
-        nt.links.new(dv.outputs[0], vor.inputs["Vector"])
 
         def ramp(src, lo, hi, a=0.0, b=1.0):
             r = T("ShaderNodeMapRange"); r.interpolation_type = "SMOOTHSTEP"
@@ -497,12 +550,10 @@ def eye_vessels(eyes, params: dict | None = None) -> str:
             r.inputs["To Min"].default_value, r.inputs["To Max"].default_value = a, b
             nt.links.new(src, r.inputs["Value"])
             return r.outputs["Result"]
-        line = ramp(vor.outputs["Distance"], 0.0, P["width"], 1.0, 0.0)
-        big = T("ShaderNodeTexNoise"); big.inputs["Scale"].default_value = 0.25; big.inputs["Detail"].default_value = 1.0
-        nt.links.new(co.outputs[0], big.inputs["Vector"])
-        keep = ramp(big.outputs["Fac"], *P["sparse"])
-        # d from the eye UV (same centres and radius as vitruvian_iris)
         uvn = T("ShaderNodeUVMap"); uvn.uv_map = eyes.data.uv_layers.active.name
+        tex = T("ShaderNodeTexImage"); tex.image = img; tex.interpolation = "Linear"; tex.extension = "CLIP"
+        nt.links.new(uvn.outputs["UV"], tex.inputs["Vector"])
+        # d from the eye UV (same centres and radius as vitruvian_iris)
         sep = T("ShaderNodeSeparateXYZ"); nt.links.new(uvn.outputs["UV"], sep.inputs[0])
         right = T("ShaderNodeMath"); right.operation = "GREATER_THAN"; right.inputs[1].default_value = 0.5
         nt.links.new(sep.outputs["X"], right.inputs[0])
@@ -514,10 +565,8 @@ def eye_vessels(eyes, params: dict | None = None) -> str:
         d = T("ShaderNodeMath"); d.operation = "DIVIDE"; d.inputs[1].default_value = IRIS_REL * EYEBALL_UV
         nt.links.new(dist.outputs["Value"], d.inputs[0])
         zone = ramp(d.outputs[0], P["d_from"], P["d_to"])
-        f1 = T("ShaderNodeMath"); f1.operation = "MULTIPLY"
-        nt.links.new(line, f1.inputs[0]); nt.links.new(keep, f1.inputs[1])
-        f2 = T("ShaderNodeMath"); f2.operation = "MULTIPLY"
-        nt.links.new(f1.outputs[0], f2.inputs[0]); nt.links.new(zone, f2.inputs[1])
+        f2 = T("ShaderNodeMath"); f2.operation = "MULTIPLY"; f2.use_clamp = True
+        nt.links.new(tex.outputs["Color"], f2.inputs[0]); nt.links.new(zone, f2.inputs[1])
         # RGBA Mix sockets by index (6 A, 7 B, out 2), as eye_limbus
         tint = T("ShaderNodeMix"); tint.data_type = "RGBA"; tint.name = "EyeVessels"
         tint.inputs[6].default_value = (1.0, 1.0, 1.0, 1.0)
@@ -542,7 +591,7 @@ def eye_vessels(eyes, params: dict | None = None) -> str:
         grp.inputs["EyeWhiteHeight"].default_value = tuple(dst.default_value)
         if src is not None:
             nt.links.new(src, grp.inputs["EyeWhiteHeight"])
-    return "eye vessels: " + json_compact(P)
+    return f"eye vessels: segments per eye {counts}, " + json_compact(P)
 
 
 # Step 3 (opt-in --eye-catchlight): corneal curvature in the coat normal plus one eye-only softbox.
