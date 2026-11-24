@@ -2058,3 +2058,22 @@ Tests after rebuilding factory-station-core and asset-registry dist: 1072 passed
 | physician | three_quarter_lit | 186 | -1.50 | -6.91 | 40 | 6 (max +13.0) |
 
 MY GRADE (`redit/p18z57/ab/<actor>-<view>-1x.png`, rows HEAD / shipped, checked on the x4 nearest copies): on all four actors the iris border is darker and continuous on both eyes, the light band between iris and sclera is gone, iris colour is unchanged, and there is no grey halo or arcus. The change is small at 1:1. The physician's brighter pixels are isolated at the iris edge and do not form a ring on the x4 copy. The skin station's `eyes.VIT_TEX` stays on -r114: its `--eye-limbus` flag draws the same ring at render time, and the -r114l texture under that flag would apply it twice. NOT TESTED: any Cycles render of the shipped GLBs, the runtime ES catchlight module, blue/hazel/dark_brown -r114l in a GLB (no case actor carries them).
+
+## Sclera vessels (item 18z58, 2026-11-24, $0, opt-in flag kept, no case enables it)
+
+Eye plan Step 10. `render_skin --eye-vessels` (`eyes.eye_vessels`, `eyes.VESSELS`, `--eye-vessels-params` JSON override) multiplies `EyeWhiteColor` by mix(1, tint, line x keep x zone) in the material tree. line is a Voronoi distance-to-edge band (world position, `cell_mm` cells, noise-distorted); keep is a smoothstep of a 4-cell noise, so the net breaks into separate segments; zone is a smoothstep over d (UV distance from the iris centre / iris radius). `seed` offsets the coordinates through `random.Random(seed)`; per D13 a case that authors redness records it.
+
+The first build multiplied ahead of the canthus mix. Every vessel rendered as a white line, 10-18 L* brighter than base, and a 0.3 grey tint gave the same result (probe `dbg-grey`). MPFB's `EyewhiteHeight` node turns `EyeWhiteColor` into sclera bump height, so each darkened vessel became a groove that caught the coat highlight. The multiply now sits after the canthus mix, on the colour path only. A new `EyeWhiteHeight` group input feeds `EyewhiteHeight` the vessel-free white. With the fix, outside-eye max |diff| fell from 4 to 1-3.
+
+Renders: Tara t24 and Robert a36, closeup_face white and lit, 64 spp, `--eye-look vitruvian --eye-catchlight --eye-limbus`, against a base render with the same flags. Sclera = eye-map d > 1.15. Directories `minimax-skin-store/eyes16/<chain>/p58/{base,v0..v5,def,dbg-grey}`, script `eyes16/p58_measure.py`.
+
+| variant | tint, width, cell mm, sparse, d zone | Tara white: zone a* rise L/R, max vessel da | vessel px (white, L) |
+|---|---|---|---|
+| v1 | 0.92/0.72/0.70, 0.05, 2.5, 0.45-0.60, 1.15-1.8 | +0.03/+0.06, +1.8 | 6/1850 |
+| v2 | 0.82/0.52/0.50, 0.07, 2.5, 0.45-0.60, 1.15-1.8 | +0.06/+0.09, +5.0 | 63/1850 |
+| v3 | 0.82/0.52/0.50, 0.07, 1.5, 0.30-0.45, 1.05-1.4 | +0.65/+0.59, +7.4 | 347/1850 |
+| v4 (defaults) | 0.86/0.60/0.58, 0.07, 1.5, 0.30-0.45, 1.05-1.4 | +0.56/+0.49, +5.6 | 302/1850 |
+
+Robert at v4: zone a* rise +0.57/+0.56 in white and +1.06/+0.45 in lit, p99 vessel da +3.7 to +5.4, max +7.1 (lit L). The worst zone rise is 1.06, inside the plan's limit of 2. A render with the new defaults matches v4 apart from 56 (white) and 20 (lit) scattered pixels, max 7/255. Some of those pixels are at x 900, far from the eyes.
+
+MY GRADE (`eyes16/p58_ab-<chain>-<v>.png` rows white over lit, base | variant, 1:1 for Tara, shown at 0.96 for Robert; `p58_x4R-<chain>-<v>.png` nearest x4 of the R eye, lit): v1 and v2 show no visible vessel. At v4, thin red lines read at 1:1 on the medial and lateral sclera in white light, faint in lit, on both actors, with no red cast over the sclera. On the x4 copy the lines form a closed polygon net (Voronoi cell edges), not branching vessels. Cells stretched 3x along x (v5, Robert) only enlarge the polygons. The vessels read at 1:1 without a cast, which meets the item gate. The shape at x4 is not anatomical, so the flag stays opt-in with the v4 values as defaults, and no case or replay turns it on. The next shape to try is a branching source (a tree or flow-line mask from the canthi toward the limbus) in place of Voronoi edges. NOT TESTED: the 55-degree views, the spouse deep_warm sclera, seeds other than 0, `--eye-lid-shade` with `--eye-vessels`.
