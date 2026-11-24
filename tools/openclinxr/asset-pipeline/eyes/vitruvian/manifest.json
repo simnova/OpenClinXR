@@ -330,6 +330,16 @@
           }
         }
       ]
+    },
+    "dark_brown": {
+      "derived": {
+        "generator": "tools/openclinxr/asset-pipeline/eyes/vitruvian_derive_dark_brown.py",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown.png",
+        "from_sha256": "4066911e4dfb2430c37ccb15c050238c5576a431b43a8b415a1e723457c44922",
+        "Lscale": 0.72,
+        "Cscale": 0.85,
+        "weight": "1 for 38.0 < r <= 133.5, smoothstep to 0 at 148.5"
+      }
     }
   },
   "outputs": {
@@ -348,6 +358,10 @@
     "blue": {
       "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-blue.png",
       "sha256": "1e8bfa7333b8a50b14ef2a03157e9a551d2675bec2ef8d3cd1b23a124c66a6f2"
+    },
+    "dark_brown": {
+      "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-dark_brown.png",
+      "sha256": "a89b4baeeff59f2690a5b4c6077a24848ba1858d56090a671f90650f505050f8"
     }
   }
 }

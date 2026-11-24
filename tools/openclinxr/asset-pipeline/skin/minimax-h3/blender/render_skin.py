@@ -88,6 +88,7 @@ def main(argv: list[str]) -> None:
     ap.add_argument("--eye-look", choices=EYE_LOOKS, default="procedural",
                     help="iris: Vitruvian CC0 photo iris on the iris disc only (eye plan step 1); vitruvian: iris plus the specular split "
                          "(matte stroma, tear-film coat, iris-only bump; step 2); procedural: MPFB EnhancedEye as is")
+    ap.add_argument("--eye-color", help="override the phenotype eye_color (probes)")
     ap.add_argument("--eye-iris-hue", type=float, help="photo iris Hue/Saturation offset (turns), overrides eyes.VIT_HUE / VIT_HUE_BY")
     ap.add_argument("--eye-lid-shade", action="store_true", help="eye plan step 6 (opt-in): soft upper-lid shade on the eyeball, "
                                                                  "attached to the posed lid margin (eyes.LID)")
@@ -183,6 +184,8 @@ def main(argv: list[str]) -> None:
     base_body.enable_mpfb()
     basemesh, rig, _m, _d = base_body.build_human(json.loads(Path(a.phenotype).read_text(encoding="utf-8")))
     phenotype = json.loads(Path(a.phenotype).read_text(encoding="utf-8"))
+    if a.eye_color:
+        phenotype["eye_color"] = a.eye_color
     notes = dress(basemesh, root, garments=not a.turnaround, eye_color=phenotype.get("eye_color"),
                   lashes=a.eyelashes, hair_color=phenotype.get("hair_color"), canthus=a.canthus, mouth=a.mouth)
     eyes = find_eyes()
