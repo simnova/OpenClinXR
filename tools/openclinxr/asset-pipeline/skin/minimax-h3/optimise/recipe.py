@@ -133,10 +133,11 @@ def chain(plan: dict, src: str, source: str, bake: dict | None = None) -> dict:
                   # third cheek pass: short lines (lmin 12) the 25-texel passes skip (t22n)
                   {"op": "crease_clean", "params": {"dmin": 0.75, "lmin": 12.0, "dlo": 0.5}, "albedo_only": True}]
     # both sources end near-flat in normal.png (std ~1.5/255); layer the Vitruvian scan detail under it (t22o).
-    # Body variant off the head (orange peel), hand relief damped (pebbles); bald: level the temple edge and damp the
-    # scalp relief; the scan relief beside the nose renders as a line (verdicts12, Robert a34: fade within 1.5 cm).
+    # Body variant off the head (orange peel), hand relief damped (pebbles); scalp relief damped for every actor
+    # (Kevin, hair_density 0.58: side-of-head grain DoG1-4 std 1.33 -> 0.91, 18z38; a groom that dense shows scalp);
+    # bald: also level the temple edge; the scan relief beside the nose renders as a line (verdicts12, Robert a34).
     steps += [{"op": "normal_base", **({"level": 0.12} if bald(plan) else {}), "body_base": "s4096pm",
-               **({"scalp_detail": 0.4} if bald(plan) else {}), "hand_detail": 0.5, "mix": 0.5,
+               "scalp_detail": 0.4, "hand_detail": 0.5, "mix": 0.5,
                "fade_zones": ["nose", "bridge"], "fade_cm": 1.5, "fade_gain": 0.0}]
     # canthus last among the albedo cleaners: at its old slot they cut caruncle-skin a* 6.0/6.4 -> 4.2/4.7 (H7, t22p)
     steps += [{"op": "canthus", "params": CANTHUS, "sclera": SCLERA}]

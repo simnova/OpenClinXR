@@ -1774,3 +1774,16 @@ New `highlight_clean --grow-q Q` (default off; replays unchanged): each kept cor
 | recipe2 (chain-kevin2, grow_q 98) | 42.6/21.7 | 40.7/22.8 |
 
 MY GRADE 1:1 (`run1/renders/r2/tip-3way.png`, `other-areas.png`): the tip patch is gone with a few pale specks left; the other grown cores are ear and lower-lid highlights (-1 to -2 L*), no new defect. On the other cc0 actors Q 98 grows existing cores only: resident nose tip 28.7 -> 25.4 L* (788 texels), Robert 6 areas -1.2 to -2.7 L* (nose tip 54.7 -> 52.0), spouse 2 areas under 1 L*. Their skins of record are unchanged until rebuilt with the recipe.
+
+## Kevin Lee scalp-side grain: scalp_detail for every actor (item 18z38, 2026-11-24, $0, adopted)
+
+The bright granular band on the side of Kevin's head is the Vitruvian scan relief from normal_base (step 11): with the step-10 normal the band is smooth, and swapping in control albedo or roughness leaves it. The recipe gated `scalp_detail` (and `level`) to bald actors (hair_density < 0.2); Kevin's is 0.58, and a groom that sparse shows scalp. Fine-band amplitude, DoG 1-4 px L* std, scalp-side window closeup_face x1940-2060 y760-1150:
+
+| normal_base | band | front window x1820-1920 |
+|---|---|---|
+| control skin | 2.26 | 0.68 |
+| recipe (no scalp_detail) | 1.33 | 0.68 |
+| scalp_detail 0.4 | 0.91 | 0.59 |
+| scalp_detail 0.4 + level 0.12 | 0.91 | 0.53 |
+
+Recipe: `scalp_detail 0.4` for every actor; `level 0.12` stays bald-only. chain-kevin3 (renders/r3): MY GRADE 1:1, scalp side softer, the cheek in front of the ear slightly softer with pores kept, no new artifact. Replay ok.
