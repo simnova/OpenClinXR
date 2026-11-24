@@ -1742,3 +1742,15 @@ The pale diagonal line below the resident's inner canthus is key-light specular 
 | bridge cut at the per-slice depth valley / by normal (\|x\|>8 mm, \|nx\|<0.5) | 2.99 / 2.71 |
 
 Swapping in the normal.png of every chain step (control, 00, 06, 07, 10, 11, 19) changes the smear box by under 0.1 L*. A zone paint puts the line in the face zone between the eyelid and bridge zones. On this base face_sheen shifts roughness by nose -0.16, bridge -0.11, eyelid -0.07, face and cheek -0.02. The only measured removal drops the T-zone sheen graded in rounds 5-12; no op change.
+
+## Resident upper-lip border band (item 18z35, 2026-11-24, $0, no change)
+
+The pale band on the upper vermilion border is the white-roll ridge catching the key light; control has it too. Boxes in closeup_face (x1150-1440): band y2045-2080, skin above y2000-2030.
+
+| skin | band L* | band - skin above | band L* p95 | band C* | skin above C* |
+|---|---|---|---|---|---|
+| control | 29.5 | +3.2 | 46.9 | 13.3 | 13.1 |
+| recipe | 28.9 | +3.3 | 38.8 | 16.4 | 16.2 |
+| recipe, control roughness | 29.8 | +3.1 | 48.3 | 16.1 | 15.6 |
+
+The recipe keeps the band's contrast and removes its glint (p95 -8.1; owned by the lip_detail/eyelid_clean roughness, steps 01-03; face_sheen's mouth shift changes nothing measurable). The chroma rise is face-wide albedo tone, not a band.
