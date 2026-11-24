@@ -2002,3 +2002,25 @@ Tara t24 and Robert a36, closeup_face white and lit, 64 spp, `--eye-look vitruvi
 | Robert R | 62.1 / 56.7 | 71.7 / 67.3 | 2.5 / 4.2 | 4.3 / 6.0 | -0.75 / -0.83 | 1 / 1 |
 
 The plan's premise does not hold here: with `EyeWhiteColor` 1.0 the sclera renders at p95 L* 62-72 in white light, at or below the Vitruvian target 69.3, so it is not paper-white. The start point lowers it 5 L* on every eye and puts Tara's white-light sclera at b* 8.2-8.3, over the icterus cap of 8. Split on Tara: subsurface alone (`sss`, Y 1.0, b* 0) moves L* and b* by at most 0.5; colour alone (`col`) matches s76 within 0.5. MY GRADE 1:1 (`eyes16/p55_ab-<chain>.png`, base | s76, white over lit): s76 reads duller and greyer, the base already grey-pink under the lid. Not adopted; code reverted; the GLB bake base colour stays MPFB's 1.0 white under the canthus mix. NOT TESTED: a cited spectral sclera albedo, the 55-degree views, sclera-only coat noise.
+
+## Limbal ring in the GLB eye texture (item 18z56, 2026-11-24, $0, adopted as a texture set; not yet shipped)
+
+Eye plan Step 11 remainder. `eyes/vitruvian_limbus_r114l.py` applies the 18z54 limbus (dark 0.35, inner 0.92, edge 0.96, outer 1.04) in numpy to the five `vitruvian-iris-<c>-r114.png`, in linear light, d = distance / 113.8 px. Inside d 1.0 the pixel hands over to the iris's own edge colour (sampled at d 0.94 on the same ray) and is darkened toward 0.35; past 1.0 the darkened edge colour mixes to the sclera sampled at d 1.08. Pixels outside d 0.92-1.04 are asserted unchanged, so pupil and sclera bytes are kept. Output `vitruvian-iris-<c>-r114l.png`, about 18,000 px changed each, shas in `manifest.json` `limbus_r114l` (brown af49d3808f70, green 8e0547f175bf, blue 762c7aa9b5db, hazel 86898572fe4a, dark_brown 5f16cf2a94b5).
+
+Brown texture, median L* by d band (eye 0):
+
+| d | 0.86 | 0.92 | 0.94 | 0.96 | 0.98 | 1.00 | 1.02 | 1.04+ |
+|---|---|---|---|---|---|---|---|---|
+| r114 | 26.5 | 25.4 | 25.3 | 26.1 | 38.9 | 59.6 | 68.2 | 68.6 |
+| r114l | 26.5 | 24.9 | 22.0 | 18.4 | 15.8 | 33.0 | 64.3 | 68.6 |
+
+The r114 texture has a grey band at d 0.98-1.02 (L* 39-60) between iris and sclera; r114l replaces it with a ring 10.7 L* below mid-iris, monotonic to the sclera (`redit/p18z56/tex-ab.png`).
+
+Scratch Kevin (`redit/p18z56/probe.py glb`: shipped GLB with the brown r114l spliced into eye image 3; census: only image 3 moved). `pnpm asset:model-vetting:glb-grade` on shipped and scratch, 4096 px, self-check agrees on both. Eye box only:
+
+| view | px changed | mean dL* | min dL* | px darker > 3 L* | px brighter > 1 L* |
+|---|---|---|---|---|---|
+| front_lit | 185 | -2.33 | -7.92 | 69 | 4 (iris edge, isolated, max +10.1) |
+| three_quarter_lit | 177 | -1.66 | -6.73 | n/a | 0 |
+
+MY GRADE (`redit/p18z56/ab-front-eyes-1x.png`, `ab-front_lit-1x.png`, `ab-three_quarter_lit-1x.png`; rows shipped / r114l; checked on the x4 nearest copies): the iris is about 19 px wide, so the ring is about 1 px. At 1:1 the iris border is darker and the iris separates more cleanly from the sclera on both eyes in both views; on x4 the r114l row shows a continuous dark rim. The change is small at 1:1. No grey halo, no arcus. The four brighter pixels sit on the iris edge and form no ring. Adopted as the texture set. The shipped GLBs, `anny/iris_palette.py` and the consumer sha pins still carry -r114; the switch is item 18z57. NOT TESTED: the r114l textures in a Cycles station render, the green/blue/hazel/dark_brown sets in any GLB, the runtime ES catchlight module.
