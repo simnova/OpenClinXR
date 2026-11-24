@@ -70,8 +70,8 @@
  "claimScope": "physician_adult_staff_kit_via_clothesservice_scrub_shirt_scrub_pants_plus_cc0_lab_coat_over_scrubs",
  "promotionGates": false,
  "generatedAt": "2026-08-14T17:56:00Z",
- "outputSha256": "11864b6c4959ff23ecdab33634792bc6ea9d0c28b86c32a33e82f62cca9c9225",
- "outputBytes": 12557960,
+ "outputSha256": "d275cc6e6d9ac086196467898bdfb17ea99f252703d2616a841a8f7ca4f4ce87",
+ "outputBytes": 12557956,
  "motionClips": [
   {
    "clipName": "openclinxr_retarget_walk_source",

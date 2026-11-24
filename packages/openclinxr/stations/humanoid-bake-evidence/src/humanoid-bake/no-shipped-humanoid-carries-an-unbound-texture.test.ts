@@ -106,7 +106,8 @@ const PINNED = {
   // Eye plan Step 11 (item 18z51): apply_vitruvian_eye_texture.py swaps image[4] to vitruvian-iris-brown-r114
   // (718537 -> 655184 B); fileBytes 22269564 -> 22206396, boundBytes 16120505 -> 16057152 (-63353 B, that image only).
   // Item 18z57: -r114l (655184 -> 658054 B); fileBytes 22206396 -> 22209272, boundBytes 16057152 -> 16060022.
-  "mpfb-ob-patient-aisha.glb":  { fileBytes: 22209272, textures: 9, boundTextures: 9, boundBytes: 16060022, meshes: 10, materials: 19, tris: 77828, joints: 137, animations: 3 },
+  // Item 18z59: eye swap repacks bufferViews 4-byte aligned; fileBytes 22209272 -> 22209268, view contents verbatim.
+  "mpfb-ob-patient-aisha.glb":  { fileBytes: 22209268, textures: 9, boundTextures: 9, boundBytes: 16060022, meshes: 10, materials: 19, tris: 77828, joints: 137, animations: 3 },
   // ci-w11 re-pin 2026-10-30, measured pre-prune (post-afe8abced full-res hair + D2 grade).
   // Old #598: fileBytes 11456228, textures 5, boundTextures 5, boundBytes 4598965, tris 74732.
   // st-palette 2026-11-04: 3969ae031 re-encoded the toigo t-shirt texture (sRGB palette renorm,
