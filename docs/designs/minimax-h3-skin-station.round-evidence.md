@@ -1957,3 +1957,16 @@ The 18z50 swap moved Kevin's GLB ad61615d1108 -> 622851f737f8 without a chain re
 - `apply_vitruvian_eye_texture.py` raised on a GLB outside the repo (an unguarded `relative_to`); that line is removed, and the existing fallback reports the sidecar missing.
 
 Replay from 40492951 through the driver with `--eye-colour brown`: 622851f737f8, byte-identical to the shipped file (`redit/p18z52/replay.py`). run-chain.test.ts 27/28; the failure is family-partner P1, whose stage-24 hair input sits in the absent provider cache. Lineage suites (shipped-humanoids hash, shipped teeth texture, correct-sidecar-byte-lineage, ship-superset, run-chain-materialize, factory-station-core) 134 passed, 1 skipped. The nurse hide-footprint suite fails one clause on the local cv2 licence metadata ('unknown', wants 'Apache'), which does not read Kevin. NOT TESTED: a runChain replay of Kevin from stage 01 (needs the asset store and Blender).
+
+## Step 2 eye roughness baked into the GLB (item 18z53, 2026-11-24, $0, not adopted)
+
+Eye plan Step 11 remainder. Steps 4 (limbus) and 5 (sclera base) were never run in the station, so `eyes.py` holds no adopted values for them and there is no base colour to bake. Step 2 is analytic on the eye UV, so `redit/p18z53/bake_rough.py` computes it in numpy without Blender: a 1024 px glTF metallicRoughness PNG (G = roughness: pupil 1.0 inside 34 px, iris 0.45, smoothstep 0.98-1.02 of the 113.8 px iris radius to sclera 0.30; B = metallic 0), sha 0f4ea5cbcfbb, attached to the eye material of a scratch copy of Kevin's GLB with roughnessFactor 0.5 -> 1.0. A second copy adds `KHR_materials_clearcoat` with Step 2's tear film (0.6, roughness 0.03). The census asserts no existing image moved (9 -> 10 images).
+
+`pnpm asset:model-vetting:glb-grade` on shipped Kevin and both probes, 4096 px, self-check agrees on all three. Pixels changed below the header label, all in the eye box x 1983-2112, y 1066-1079:
+
+| probe | front_lit px changed | mean signed dL (0-255) | max | three_quarter_lit px changed |
+|---|---|---|---|---|
+| roughness | 444 | -0.77 | 13 | 323 |
+| roughness + clearcoat | 630 | -1.79 | 24 | 418 |
+
+MY GRADE at 1:1 (`redit/p18z53/ab-front_lit-1x.png`, `ab-three_quarter_lit-1x.png`; rows: shipped, roughness, coat): the three rows look the same. On the 4x nearest copy the coat row's sclera is slightly greyer. Neither probe produces a catchlight under the grade rig. The shipped GLBs are unchanged. The capture logs `Missing optional extension, "KHR_materials_clearcoat"` once for the coat GLB; the coat row still differs from the roughness row, so at least the grade pass reads it. NOT TESTED: the runtime ES catchlight module on either probe, Aisha and the partner.
