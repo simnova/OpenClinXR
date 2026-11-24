@@ -1,0 +1,56 @@
+"""Case blueprint -> <run>/plan.json and <run>/base/phenotype.json. The case is the phenotype source.
+
+  python3 -m pipeline.plan_from_case --case <caseId> --actor <actorId> --run <run dir>
+
+Order (operator, 2026-11-24): case description -> Anny body -> MakeHuman matched to Anny -> this skin
+station. Every stage reads the case, so the plan copies the case phenotype verbatim (eye_color, hair_color,
+age, ...) from the scenario-fixtures export; nothing is copied from an Anny manifest. toneLab is the
+`tone_anchors_Lab` entry for the case skin_tone in skin/families/tone-report.json.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+from lib.paths import repo_root
+
+FIXTURE = "packages/openclinxr/scenario-fixtures/generated/actor-phenotype.v1.json"
+TONES = "tools/openclinxr/asset-pipeline/skin/families/tone-report.json"
+SKINS = ".openclinxr-local/provider-cache/skins/sources/makehuman-skins01/extracted"
+SEX = {"adult_female": "female", "adult_male": "male"}
+
+
+def plan(case: str, actor: str) -> dict:
+    root = repo_root()
+    entries = json.loads((root / FIXTURE).read_text())["entries"]
+    if case not in entries or actor not in entries[case]:
+        raise SystemExit(f"plan_from_case: {case}/{actor} not in {FIXTURE}")
+    ph = entries[case][actor]["phenotype"]
+    tone = ph["skin_tone"]
+    anchors = json.loads((root / TONES).read_text())["tone_anchors_Lab"]
+    if tone not in anchors:
+        raise SystemExit(f"plan_from_case: no tone anchor for {tone!r} in {TONES}")
+    if ph.get("gender_presentation") not in SEX:
+        raise SystemExit(f"plan_from_case: gender_presentation {ph.get('gender_presentation')!r} has no sex mapping")
+    return {"actorId": actor, "caseId": case, "phenotype": ph, "sex": SEX[ph["gender_presentation"]],
+            "skinsDir": SKINS, "toneLab": anchors[tone], "toneToken": tone, "maxUsd": 0,
+            "phenotypeSource": f"{FIXTURE} entries.{case}.{actor}"}
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--case", required=True)
+    ap.add_argument("--actor", required=True)
+    ap.add_argument("--run", required=True)
+    a = ap.parse_args()
+    p = plan(a.case, a.actor)
+    run = Path(a.run)
+    (run / "base").mkdir(parents=True, exist_ok=True)
+    (run / "plan.json").write_text(json.dumps(p, indent=1) + "\n")
+    (run / "base" / "phenotype.json").write_text(json.dumps(p["phenotype"], indent=1) + "\n")
+    print(json.dumps({"run": str(run), "phenotype": p["phenotype"], "toneLab": p["toneLab"]}))
+
+
+if __name__ == "__main__":
+    main()

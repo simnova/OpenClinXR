@@ -273,5 +273,10 @@
   "run": "ed_chest_pain/ed_chest_pain_spouse_adult/run2",
   "chain": "chain-recipe12.json",
   "check": "chainbuild-recipe12/19-uv_pad"
+ },
+ {
+  "run": "ed_chest_pain/ed_chest_pain_spouse_adult/run3",
+  "chain": "chain-case.json",
+  "check": "chainbuild-recipe/19-uv_pad"
  }
 ]
