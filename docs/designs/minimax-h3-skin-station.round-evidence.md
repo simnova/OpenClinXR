@@ -2207,3 +2207,23 @@ Smoke: Tara run6, base skins/t15c, `--gens 1 --lam 2`, seed 20261120, stores `re
 The green caruncle mask resolves with the photo iris present (1 px change). The 126 px iris covers about 45% of the old sclera ROI. c1 went 0.388 -> 0.570 (H8R 0.352 -> 0.474); the failed set is H7 and H8 on both runs. Architecture tests 8 OK.
 
 NOT TESTED: a full multi-generation evolve run under EYE_LOOK; whether the canthus genome defaults (t17b) still pass H4 with the smaller sclera ROI past gen 0.
+
+## Canthus evolution under the shipped eye look (item 18z66, 2026-11-24, $0, evolve defaults moved)
+
+`python3 -m optimise.evolve` on Tara run6, base skins/t15c, `--gens 6 --lam 5 --mu 3`, seed 20261120, store `redit/evolve-canthus-7e`. ROIs: caruncle 259/276 px, sc_med 350/331 px L/R.
+
+| gen | best | fitness | failed |
+|---|---|---|---|
+| 0 | c2 | 0.3555 | H7 H8 |
+| 1 | c0 | 0.221 | H7 |
+| 2-5 | gen02/c2 | 0.0 | none |
+
+The gen-0 defaults child c0 (t17b) scored 0.4215 (H7L 0.074, H8R 0.347). H4 holds on t17b with the smaller sclera ROI (sclera_da 3.24/3.32). Gens 3-5 produced seven more children at 0.0.
+
+gen02/c2 against t17b: car_L -7.84 -> -16.0 (at the gene's lower bound), car_a 31.21 -> 29.98, car_b 16.59 -> 19.53, car_hw 2.636 -> 2.820, relief 0.383 -> 0.330, med_gain 0.580 -> 0.699, tint 0.477/0.400 -> 0.507/0.414. Measured: painted hue p5 L/R 39.4/37.9 -> 41.3/40.4, car_skin_da 5.92/7.02 -> 6.17/7.04, caruncle hue 42.6/40.2 -> 44.5/42.5 (lips 42.4).
+
+MY GRADE, closeup_face lit, render_views defaults on chain-t24 with `--skin` override, 128 spp, region 968 1148 1592 2192 (`ab/ab-eyes.png` 1:1, `ab/ab-canthusL-x3.png`, `-R-x3.png`): the evolved caruncle is a muted salmon pink and its pink blush onto the medial skin is smaller than t17b's. Neither has a magenta commissure or a lid-rim streak. The mouth box is unchanged (0 px > 6). Holds, so `evolve.GENES` defaults move to gen02/c2 (t17c, skin `redit/evolve-canthus-7e/gen02/c2/skin`). Architecture tests 8 OK.
+
+`recipe.CANTHUS`/`SCLERA` (evolve-canthus-6w gen03/c3), which every actor chain ships, are unchanged.
+
+NOT TESTED: recipe.CANTHUS/SCLERA scored under EYE_LOOK; the gen02/c2 genome on Robert or any other actor.
