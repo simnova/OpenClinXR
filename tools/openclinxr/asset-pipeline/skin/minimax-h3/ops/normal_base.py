@@ -15,6 +15,9 @@ as orange peel (robert-body diagnosis). --body-scalp also gives it the scalp (he
 minus the forehead (rest normal azimuth < 50 deg from the front and not facing up): on the bald scalp and the side of
 the head the scan relief renders as lumpy orange peel under the rim light. --hand-detail K does the same on hand
 skin (wrist, metacarpal and finger weights): the scan's dorsal hand relief renders as pebbles at 5 px per texel.
+--fade-zones <pore_map zone>... --fade-cm c --fade-gain g scales the base xy to g at those zones, back to 1 at c cm
+(rest-pose distance, smoothstep, barycentric raster): the scan relief beside the nose renders as a line (verdicts10
+robert-face; removing it within 2.5 cm took the nose-side DoG band 0.40 -> 0.34, pre-base 0.31).
 """
 from __future__ import annotations
 
@@ -38,6 +41,22 @@ def unit(x: np.ndarray) -> np.ndarray:
     return x / np.maximum(np.linalg.norm(x, axis=-1, keepdims=True), 1e-9)
 
 
+def fade_field(run: Path, zones: list[str], cm: float, gain: float, size: int) -> np.ndarray:
+    from scipy.spatial import cKDTree
+    from ops import pore_map
+    from ops.palm_blend import raster_loops
+    mesh = L.load_mesh(run / "base" / "mesh.npz")
+    reg = pore_map.regions(mesh, json.loads((run / "regions" / "regions.json").read_text())["browCutZ"])
+    v = mesh["vertices"]
+    d, _ = cKDTree(v[np.any([np.asarray(reg[z], bool) for z in zones], axis=0)]).query(v)
+    t = np.clip(d / (cm / 100.0), 0, 1)
+    wv = gain + (1 - gain) * t * t * (3 - 2 * t)
+    face = np.repeat(np.arange(len(mesh["poly_start"])), mesh["poly_count"])
+    act = np.unique(face[wv[mesh["loop_vert"]] < 1 - 1e-6])
+    vals, cov = raster_loops(mesh, act, wv[:, None], size)
+    return np.where(cov, vals[..., 0], 1.0).astype(np.float32)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", required=True)
@@ -51,6 +70,9 @@ def main() -> None:
     ap.add_argument("--body-base", default="", help="xfer variant dir whose normal.png is used off the head (e.g. s4096pm)")
     ap.add_argument("--body-scalp", action="store_true", help="--body-base also on the scalp")
     ap.add_argument("--scalp-detail", type=float, default=1.0, help="gain on the base detail band in the scalp field")
+    ap.add_argument("--fade-zones", nargs="*", default=[], help="pore_map zones where the base is faded to --fade-gain")
+    ap.add_argument("--fade-cm", type=float, default=2.0, help="distance from the fade zones back to full base, cm")
+    ap.add_argument("--fade-gain", type=float, default=0.0, help="base xy gain at the fade zones")
     ap.add_argument("--hand-detail", type=float, default=1.0, help="gain on the base detail band on hand skin")
     a = ap.parse_args()
     src, dst = Path(a.src), Path(a.dst)
@@ -90,6 +112,9 @@ def main() -> None:
         lo = np.stack([cv2.GaussianBlur(xy[..., i], (0, 0), 8.0) for i in range(2)], -1)
         xy = xy - damp * (xy - lo)
         b = np.concatenate([xy, np.sqrt(np.clip(1 - (xy ** 2).sum(-1, keepdims=True), 0, 1))], -1).astype(np.float32)
+    if a.fade_zones:
+        b = np.concatenate([b[..., :2] * fade_field(Path(a.run), a.fade_zones, a.fade_cm, a.fade_gain, b.shape[0])[..., None],
+                            b[..., 2:]], -1)
     if a.level > 0:
         rms = np.sqrt(cv2.GaussianBlur((b[..., 0] ** 2 + b[..., 1] ** 2).astype(np.float32), (0, 0), a.level_sigma))
         g = np.clip(a.level / np.maximum(rms, 1e-6), 0, a.level_max)[..., None]
@@ -99,7 +124,7 @@ def main() -> None:
     u = unit(d) * [-1, -1, 1]
     r = unit(t * (t * u).sum(-1, keepdims=True) / np.maximum(t[..., 2:3], 1e-6) - u)
     cv2.imwrite(str(dst / "normal.png"), np.round(np.clip((r + 1) / 2, 0, 1)[..., ::-1] * 65535).astype(np.uint16))
-    print(f"normal_base: mix {a.mix}, level {a.level}, base {a.base}")
+    print(f"normal_base: mix {a.mix}, level {a.level}, fade {a.fade_zones} {a.fade_cm} cm gain {a.fade_gain}, base {a.base}")
 
 
 if __name__ == "__main__":
