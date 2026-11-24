@@ -1722,3 +1722,23 @@ The light patch under the spouse's subject-left eye (+2.6 L* over the cheek belo
 `plan_from_case --case ward_delirium_med_rec_v1 --actor senior_resident_ward_v1` (male, 34, deep_warm, brown eyes). `gender_presentation` values carry a role suffix (`adult_male_physician`, `adult_female_parent`), so the plan's sex uses body_param's word rule (female checked before male). Base pick `middleage_african_male` (the Vitruvian skins are tagged female). Recipe unchanged; derived sheen_offset -0.031, pore_radius 1.05, pore_coarse 1.0. Replay ok (94 s).
 
 MY GRADE 1:1, control vs recipe (`run1/renders/r1`): the recipe removes the dense dark dot field over the nose, cheeks and upper lip and the lumpy relief on the side of the scalp. Open: a pale smear beside the nose near the inner eye (closeup_face x1000-1150 y1400-1570, L* 23.4 vs control 21.7) and a pale sheen band along the upper lip border (upper lip chroma 15.8 vs control 13.0). Verdict round 14.
+
+## Resident nasojugal line (item 18z34, 2026-11-24, $0, not adopted)
+
+Verdict round 14: face, face34L and nose/mouth all 'after' ("your analysis is spot on (recipe is better)").
+
+The pale diagonal line below the resident's inner canthus is key-light specular on an infraorbital crest of the `middleage_african_male` mesh. Metric: line minus ring L* over a ridge mask taken from a `--pores 0` render (`run1/redit/smear/linec.py`).
+
+| variant | line dL* |
+|---|---|
+| control | 1.33 |
+| recipe | 3.11 |
+| recipe, white light | 0.21 |
+| recipe, pores off | 3.12 |
+| recipe, control or step-00 roughness | 1.29 |
+| face_sheen nose+bridge shift 0 | 1.53 |
+| bridge shift 0 / nose shift 0 / eyelid shift 0 | 2.14 / 2.32 / 2.85 |
+| face_sheen blur 10-60, vertex_field iters 0-96 | 2.98-3.19 |
+| bridge cut at the per-slice depth valley / by normal (\|x\|>8 mm, \|nx\|<0.5) | 2.99 / 2.71 |
+
+Swapping in the normal.png of every chain step (control, 00, 06, 07, 10, 11, 19) changes the smear box by under 0.1 L*. A zone paint puts the line in the face zone between the eyelid and bridge zones. On this base face_sheen shifts roughness by nose -0.16, bridge -0.11, eyelid -0.07, face and cheek -0.02. The only measured removal drops the T-zone sheen graded in rounds 5-12; no op change.
