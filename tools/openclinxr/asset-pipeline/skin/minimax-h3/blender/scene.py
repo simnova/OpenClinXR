@@ -100,7 +100,7 @@ def eye_catchlight(eyes, cam) -> str:
     scene's lights."""
     import numpy as np
 
-    from blender.eyes import _CORNEA, EYEBALL_UV, IRIS_REL, SOFTBOX, UV_CENTRES, _uv_to_world, _uv_tris
+    from blender.eyes import _CORNEA, SOFTBOX, UV_CENTRES, _uv_to_world, _uv_tris, iris_uv
     sc = bpy.context.scene
     coll = bpy.data.collections.get("EyeCatchlightReceivers")
     if coll is None:
@@ -112,7 +112,7 @@ def eye_catchlight(eyes, cam) -> str:
     ev.to_mesh_clear()
     rot = cam.matrix_world.to_3x3()
     w = np.array(tuple(rot @ Vector((SOFTBOX["target_screen"][0], SOFTBOX["target_screen"][1], 0.0)).normalized()))
-    r = SOFTBOX["target_d"] * IRIS_REL * EYEBALL_UV
+    r = SOFTBOX["target_d"] * iris_uv(eyes)
     cu = UV_CENTRES[0]
     apex = _uv_to_world(P, U, cu)
     ring = [_uv_to_world(P, U, (cu[0] + r * np.cos(t), cu[1] + r * np.sin(t))) for t in np.linspace(0, 2 * np.pi, 72, endpoint=False)]

@@ -66,8 +66,16 @@ def set_sclera(p: dict) -> None:
 # iris, EyeballSize (MaxSize: IsInRange = UV distance < this), iris edge = IrisToEyeWhiteRelation x EyeballSize.
 UV_CENTRES = ((0.295, 0.300), (0.705, 0.700))
 EYEBALL_UV = 0.285
-IRIS_REL = 0.39
-VIT_IRIS_UV = IRIS_REL * EYEBALL_UV   # Vitruvian -r114 / shipped-GLB iris radius (manifest.json iris_radius_r114); 133.5 px before 18z50
+IRIS_REL = 0.39   # MPFB default; the procedural look keeps it
+VIT_IRIS_UV = 126 / 1024   # Vitruvian -r126 / shipped-GLB iris radius (item 18z61; manifest.json iris_radius_r126); 113.8 px 18z50-18z60
+VIT_IRIS_REL = VIT_IRIS_UV / EYEBALL_UV   # 0.4317: vitruvian_iris moves the procedural edge onto the photo's
+
+
+def iris_uv(eyes) -> float:
+    """The live procedural iris radius in eye UV: the material's IrisToEyeWhiteRelation x EYEBALL_UV."""
+    m = eyes.data.materials[0]
+    grp = next(n for n in m.node_tree.nodes if n.type == "GROUP" and n.node_tree and n.node_tree.name.startswith("EnhancedEye"))
+    return grp.inputs["IrisToEyeWhiteRelation"].default_value * EYEBALL_UV
 
 
 def find_eyes():
@@ -142,7 +150,7 @@ def _uv_to_world(P, U, q):
 
 def eye_registration(eyes) -> dict:
     """Per eye (evaluated mesh, world space): iris centre, eyeball centre, optical axis, and the iris
-    diameter in mm at the procedural edge (IRIS_REL x EYEBALL_UV) and at the Vitruvian/GLB edge
+    diameter in mm at the procedural edge (iris_uv) and at the Vitruvian/GLB edge
     (VIT_IRIS_UV). Also where MPFB's IsInRange (outer transmissive layer) is false on the surface."""
     import bpy  # type: ignore
     import numpy as np
@@ -152,14 +160,15 @@ def eye_registration(eyes) -> dict:
     P, U = _uv_tris(me, ev.matrix_world)
     V = np.array([tuple(ev.matrix_world @ v.co) for v in me.vertices])
     ev.to_mesh_clear()
-    out = {"uv_iris_edge": IRIS_REL * EYEBALL_UV, "uv_vit_edge": VIT_IRIS_UV, "eyes": {}}
+    r_proc = iris_uv(eyes)
+    out = {"uv_iris_edge": r_proc, "uv_vit_edge": VIT_IRIS_UV, "eyes": {}}
     for cu in UV_CENTRES:
         apex = _uv_to_world(P, U, cu)
         side = "L" if apex[0] > 0 else "R"   # actor's left is +x (image right in the front view)
         ball = V[np.sign(V[:, 0]) == np.sign(apex[0])].mean(axis=0)
         axis = (apex - ball) / np.linalg.norm(apex - ball)
         rec = {"uv_centre": cu, "apex": apex.round(6).tolist(), "ball_centre": ball.round(6).tolist(), "axis": axis.round(5).tolist()}
-        for key, r in (("proc", IRIS_REL * EYEBALL_UV), ("vit", VIT_IRIS_UV)):
+        for key, r in (("proc", r_proc), ("vit", VIT_IRIS_UV)):
             ring = [_uv_to_world(P, U, (cu[0] + r * np.cos(a), cu[1] + r * np.sin(a))) for a in np.linspace(0, 2 * np.pi, 64, endpoint=False)]
             ring = np.array(ring)
             rec[f"iris_diameter_mm_{key}"] = round(float(np.linalg.norm(ring[:32] - ring[32:], axis=1).mean() * 1000), 3)
@@ -209,7 +218,7 @@ def eye_pixel_map(eyes, cam, res: int, region=None) -> dict:
     d = np.full((H, W), np.nan, np.float32)
     absx = np.full((H, W), np.nan, np.float32)
     z = np.full((H, W), np.nan, np.float32)
-    r_iris = IRIS_REL * EYEBALL_UV
+    r_iris = iris_uv(eyes)
     for j in range(H):
         for i in range(W):
             o = cam.matrix_world.translation + right * (((x0 + i + 0.5) / res - 0.5) * s) + up * ((0.5 - (y0 + j + 0.5) / res) * s)
@@ -237,13 +246,14 @@ def eye_pixel_map(eyes, cam, res: int, region=None) -> dict:
 
 
 # Vitruvian CC0 iris textures resampled to the MakeHuman low-poly eye UV (eyes/vitruvian/manifest.json):
-# the -r114 set (eyes/vitruvian_derive_iris_radius.py, 18z50) puts the iris edge on the procedural edge
-# (113.8 px of 1024), the same textures the shipped GLBs carry; per-eye centres in image px (x right, y down).
+# the -r126 set (eyes/vitruvian_derive_iris_radius.py --radius 126, 18z62) is the shipped -r126l without the
+# baked limbal ring (--eye-limbus draws it at render time); vitruvian_iris sets the procedural edge to 126 px
+# of 1024 (VIT_IRIS_REL); per-eye centres in image px (x right, y down).
 VIT_DIR = "tools/openclinxr/asset-pipeline/eyes/vitruvian"
-VIT_TEX = {c: f"vitruvian-iris-{c}-r114.png" for c in ("brown", "hazel", "green", "blue", "dark_brown")}
+VIT_TEX = {c: f"vitruvian-iris-{c}-r126.png" for c in ("brown", "hazel", "green", "blue", "dark_brown")}
 VIT_PROCEDURAL: set[str] = set()
 VIT_CENTRES_PX = ((296.9, 723.9), (722.7, 302.5))   # same order as UV_CENTRES
-VIT_RADIUS_PX = VIT_IRIS_UV * 1024   # UV scale s = 1.0 (1.173 with the 133.5 px textures)
+VIT_RADIUS_PX = VIT_IRIS_UV * 1024   # UV scale s = 1.0 at the VIT_IRIS_REL edge
 IRIS_MASK = (0.97, 1.00)   # photo -> procedural iris border across this band of PositionWithinIris (1.0 = iris edge)
 VIT_HUE = 0.007   # Hue/Saturation hue offset on the photo (linear RGB, 1.0 = a full turn)
 # per-colour override of VIT_HUE (18z43): the resample put green at OKLCH hue 150, which renders teal
@@ -264,8 +274,9 @@ def _eye_group(eyes):
 def vitruvian_iris(eyes, eye_color: str | None, root, hue: float | None = None) -> str:
     """Step 1: the Vitruvian photo iris replaces IrisMain.Color at PupilIrisColorSwitch only (iris disc),
     faded to the procedural border across IRIS_MASK, so MPFB's pupil, sclera (EyeWhiteColor and the
-    canthus mix) and bump are untouched. The texture is sampled at c_tex + (uv - c_proc) x s with
-    s = (VIT_RADIUS_PX / 1024) / (IRIS_REL x EYEBALL_UV), so its limbus lands on the procedural edge."""
+    canthus mix) and bump are untouched. IrisToEyeWhiteRelation is set to VIT_IRIS_REL, so the procedural
+    edge (and every reader of iris_uv) sits on the photo's 126 px edge. The texture is sampled at
+    c_tex + (uv - c_proc) x s with s = (VIT_RADIUS_PX / 1024) / iris_uv = 1.0."""
     import bpy  # type: ignore
     if eye_color in VIT_PROCEDURAL:
         return f"eye look iris: {eye_color} has no Vitruvian texture, procedural iris kept"
@@ -274,6 +285,9 @@ def vitruvian_iris(eyes, eye_color: str | None, root, hue: float | None = None) 
     png = root / VIT_DIR / VIT_TEX[eye_color]
     hue = VIT_HUE_BY.get(eye_color, VIT_HUE) if hue is None else hue
     nt, grp, g = _eye_group(eyes)
+    if grp.inputs["IrisToEyeWhiteRelation"].is_linked:
+        raise SystemExit("vitruvian_iris: IrisToEyeWhiteRelation is linked; the relation must be a default value")
+    grp.inputs["IrisToEyeWhiteRelation"].default_value = VIT_IRIS_REL
     g.interface.new_socket("IrisTex", in_out="INPUT", socket_type="NodeSocketColor")
     gi = next(n for n in g.nodes if n.type == "GROUP_INPUT")
     N = g.nodes.new
@@ -302,7 +316,7 @@ def vitruvian_iris(eyes, eye_color: str | None, root, hue: float | None = None) 
         return mx.outputs[1]
     c_tex = [(x / 1024, 1 - y / 1024, 0.0) for x, y in VIT_CENTRES_PX]
     cp, ct = pick((*UV_CENTRES[0], 0.0), (*UV_CENTRES[1], 0.0)), pick(*c_tex)
-    s = (VIT_RADIUS_PX / 1024) / (IRIS_REL * EYEBALL_UV)
+    s = (VIT_RADIUS_PX / 1024) / iris_uv(eyes)
     sub = T("ShaderNodeVectorMath"); sub.operation = "SUBTRACT"; sub.name = "IrisTexSub"   # eye_parallax relinks input 0
     nt.links.new(uvn.outputs["UV"], sub.inputs[0]); nt.links.new(cp, sub.inputs[1])
     sc = T("ShaderNodeVectorMath"); sc.operation = "SCALE"; sc.inputs["Scale"].default_value = s
@@ -313,7 +327,8 @@ def vitruvian_iris(eyes, eye_color: str | None, root, hue: float | None = None) 
     hs = T("ShaderNodeHueSaturation"); hs.inputs["Hue"].default_value = 0.5 + hue
     nt.links.new(tex.outputs["Color"], hs.inputs["Color"])
     nt.links.new(hs.outputs["Color"], grp.inputs["IrisTex"])
-    return f"eye look iris: {png.name}, hue offset {hue}, UV scale {s:.4f}, fade PositionWithinIris {IRIS_MASK[0]}..{IRIS_MASK[1]}"
+    return (f"eye look iris: {png.name}, IrisToEyeWhiteRelation {VIT_IRIS_REL:.4f}, hue offset {hue}, UV scale {s:.4f}, "
+            f"fade PositionWithinIris {IRIS_MASK[0]}..{IRIS_MASK[1]}")
 
 
 # Step 2 specular split (plan values): matte stroma under a glossy tear-film coat
@@ -473,7 +488,7 @@ def _vessel_mask(eyes, P: dict):
     import numpy as np
     rnd = random.Random(P["seed"])
     Pw, U = _uv_tris(eyes.data, eyes.matrix_world)
-    r_iris = IRIS_REL * EYEBALL_UV
+    r_iris = iris_uv(eyes)
     res = int(P["res"])
     M = np.zeros((res, res), np.float32)
     counts = []
@@ -562,7 +577,7 @@ def eye_vessels(eyes, params: dict | None = None) -> str:
         nt.links.new(right.outputs[0], cp.inputs["Factor"])
         dist = T("ShaderNodeVectorMath"); dist.operation = "DISTANCE"
         nt.links.new(uvn.outputs["UV"], dist.inputs[0]); nt.links.new(cp.outputs[1], dist.inputs[1])
-        d = T("ShaderNodeMath"); d.operation = "DIVIDE"; d.inputs[1].default_value = IRIS_REL * EYEBALL_UV
+        d = T("ShaderNodeMath"); d.operation = "DIVIDE"; d.inputs[1].default_value = iris_uv(eyes)
         nt.links.new(dist.outputs["Value"], d.inputs[0])
         zone = ramp(d.outputs[0], P["d_from"], P["d_to"])
         f2 = T("ShaderNodeMath"); f2.operation = "MULTIPLY"; f2.use_clamp = True
@@ -793,7 +808,7 @@ def eye_parallax(eyes, params: dict | None = None) -> str:
     TP, TU = _uv_tris(me, ev.matrix_world)
     ev.to_mesh_clear()
     TP, TU = TP.reshape(-1, 3), TU.reshape(-1, 2)
-    r_uv = IRIS_REL * EYEBALL_UV
+    r_uv = iris_uv(eyes)
     per, out = {}, {}
     reg = eye_registration(eyes)["eyes"]
     for side, cor in _CORNEA.items():
