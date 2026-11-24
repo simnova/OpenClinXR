@@ -96,8 +96,10 @@ def chain(plan: dict, src: str, source: str, bake: dict | None = None) -> dict:
     if source == "cc0":
         steps += [{"op": "full_skin_maps", "scalp_gain": 0.25, "scalp_blur": 3.5, "scalp_albedo_fine": 0.6},
                   {"op": "lip_detail", "seed": 7, "lines": 0.0},
-                  # MakeHuman CC0 skins bake specular into the albedo: Robert nose tip L* 62.4 -> 56.1 (side 55.3) (t17r)
-                  {"op": "highlight_clean"}]
+                  # MakeHuman CC0 skins bake specular into the albedo: Robert nose tip L* 62.4 -> 56.1 (side 55.3) (t17r);
+                  # grow_q 98: young_caucasian_male2's tip highlight has a pale halo under q, core-only left it at
+                  # L* 55.6 vs 43 around; grown 44.2 (18z37)
+                  {"op": "highlight_clean", "grow_q": 98}]
     # H3 lid wrinkles ran at 3.4x the cheek's crease contrast; a CC0 base's lid lines are its painted age
     steps += [{"op": "eyelid_clean", "crease": 0.4 if source == "h3" else 1.0},
               {"op": "pore_map", "temple": True, "temple_x": 0.045,

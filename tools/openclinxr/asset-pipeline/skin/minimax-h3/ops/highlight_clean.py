@@ -26,6 +26,7 @@ def main() -> None:
     ap.add_argument("--q", type=float, default=99.5)
     ap.add_argument("--sigma", type=float, default=12.0)
     ap.add_argument("--min-px", type=int, default=100)
+    ap.add_argument("--grow-q", type=float, default=None, help="hysteresis: grow kept cores into texels above this face quantile")
     a = ap.parse_args()
     src, dst = Path(a.src), Path(a.dst)
     dst.mkdir(parents=True, exist_ok=True)
@@ -41,12 +42,18 @@ def main() -> None:
     raw = face & (hl > np.percentile(hl[face], a.q)) & (hc < 0)
     n, lbl, st, _ = cv2.connectedComponentsWithStats(raw.astype(np.uint8))
     keep = np.isin(lbl, [i for i in range(1, n) if st[i, 4] >= a.min_px])
+    if a.grow_q is not None:
+        # hysteresis: a kept core takes the connected texels above the lower quantile (a broad baked
+        # highlight whose halo sits under q); no component without a kept core is added
+        low = face & (hl > np.percentile(hl[face], a.grow_q)) & (hc < 0)
+        _, gl = cv2.connectedComponents((low | keep).astype(np.uint8))
+        keep = np.isin(gl, np.unique(gl[keep])) & (low | keep)
     m = cv2.dilate(keep.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(np.float32)
     w = np.clip(cv2.GaussianBlur(m, (0, 0), 3) * 1.5, 0, 1)[..., None]
     f = bgr.astype(np.float32)
     lo = cv2.GaussianBlur(f * (1 - m)[..., None], (0, 0), a.sigma) / np.maximum(cv2.GaussianBlur(1 - m, (0, 0), a.sigma), 1e-3)[..., None]
     cv2.imwrite(str(dst / "albedo.png"), np.clip(f * (1 - w) + lo * w, 0, 255).round().astype(np.uint8))
-    print(f"highlight_clean: {int(keep.sum())} texels in {sum(st[i, 4] >= a.min_px for i in range(1, n))} components")
+    print(f"highlight_clean: {int(keep.sum())} texels in {sum(st[i, 4] >= a.min_px for i in range(1, n))} cores")
 
 
 if __name__ == "__main__":

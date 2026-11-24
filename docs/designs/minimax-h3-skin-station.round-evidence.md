@@ -1760,3 +1760,17 @@ The recipe keeps the band's contrast and removes its glint (p95 -8.1; owned by t
 `plan_from_case --case peds_asthma_parent_anxiety_v1 --actor nurse_kevin_lee_v1` (male, 29, medium_warm, brown eyes). The fixture spells the tone `medium_warm`; tone-report.json anchors `warm_medium` and its falsifier counts the two words as one tone ("warm_medium(medium_warm)"), so plan_from_case maps the alias (TONE_ALIASES) and records `toneAnchor`. Base pick `young_caucasian_male2` (alternate `young_asian_male`). Recipe unchanged; derived sheen_offset -0.031, pore_radius 1.05, pore_coarse 1.0. Replay ok (94 s).
 
 MY GRADE 1:1, control vs recipe (`run1/renders/r1/c1x-*.png`): the recipe removes the dark dot field on nose, forehead, cheek and perioral skin and the lumpy relief on the side of the scalp. Open: a smaller pale patch remains on the nose tip; the scalp side carries a bright granular band where the lumps were; the upper-lip white roll reads as a pale band, as on the resident (item 18z35).
+
+## Kevin Lee nose-tip patch: highlight_clean hysteresis (item 18z37, 2026-11-24, $0, adopted)
+
+The pale patch on Kevin's nose tip (base `young_caucasian_male2`) is a baked CC0 highlight that highlight_clean only half removed. Its q99.5 core (high-pass L* above 6.48, chroma high-pass below 0) was found and filled, but the core sits in a pale halo (high-pass L* 4-6), so the low-pass fill came from the halo: albedo at the spot L*/C* 55.6/18.2 after the op against 55.7/18.1 before and about 43/25 around.
+
+New `highlight_clean --grow-q Q` (default off; replays unchanged): each kept core takes the connected texels above the face quantile Q with chroma high-pass below 0. No component without a core is added. Spot albedo at Q 98: 44.2/25.1 (97: 44.1/25.2, 95: 43.8/25.2, wider). Recipe cc0 step: `{"op": "highlight_clean", "grow_q": 98}`.
+
+| render, closeup_face lit | tip L*/C* | nose side L*/C* |
+|---|---|---|
+| control | 51.6/15.2 | 40.6/22.4 |
+| recipe (chain-kevin) | 49.6/16.8 | 40.7/22.8 |
+| recipe2 (chain-kevin2, grow_q 98) | 42.6/21.7 | 40.7/22.8 |
+
+MY GRADE 1:1 (`run1/renders/r2/tip-3way.png`, `other-areas.png`): the tip patch is gone with a few pale specks left; the other grown cores are ear and lower-lid highlights (-1 to -2 L*), no new defect. On the other cc0 actors Q 98 grows existing cores only: resident nose tip 28.7 -> 25.4 L* (788 texels), Robert 6 areas -1.2 to -2.7 L* (nose tip 54.7 -> 52.0), spouse 2 areas under 1 L*. Their skins of record are unchanged until rebuilt with the recipe.
