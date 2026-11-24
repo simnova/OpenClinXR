@@ -1815,3 +1815,21 @@ New op `ops/knee_crease.py` carries the donor's knee detail on the shared hm08 U
 | l7 | gain 6, lines above 0.285 H only | both smudges stay, fainter |
 
 Not adopted: a donor's painted lines read as marks on another actor. A crease is a skin fold; the next attempt, if the operator asks again, belongs in relief (normal map or the pore shader's furrow lines) on the knee flexion axis. The op stays as exploratory tooling.
+
+## Eyes on the five skins of record (item 18z42, 2026-11-24, $0)
+
+The skin stage ends with full replay 64/64 ok. closeup_face lit, 128 spp, per actor in three looks: procedural (default), `--eye-look vitruvian` (eye plan steps 1-2), `--eye-look vitruvian --eye-catchlight` (step 3). Renders `minimax-skin-store/eyes16/<chain>/{proc,vit,vitc}`. MY GRADE 1:1: vitc best on all five (photo stroma, one window dot per eye); vit reads dry. Defects in vitc: fill-sun second glint at the lateral iris edge (Tara L, Kevin R, spouse both), square dot, the spouse's green photo iris renders teal, sclera bright white on the two deep-skinned actors. Verdict round 16 carries these and the four open eye-plan questions.
+
+## Green photo iris renders teal (item 18z43, 2026-11-24, $0, adopted)
+
+`eyes/vitruvian_eye_resample.py:60` remaps green to OKLCH hue 150; the texture's Lab hue is 155.4 (brown 56.0, hazel 70.6), and on the spouse (run3, case eye_color green) it renders teal. No sourced CIELAB value for green irides was reachable (Edwards et al. 2015 page fails on a certificate error; Wollstein et al. 2017 describes intermediate eyes as blue stroma scatter plus yellow pheomelanin, without numbers), so the target is the procedural green the station already renders. The EXR source is not on this machine, so the fix is a per-colour render-time hue offset (`eyes.VIT_HUE_BY`, flag `--eye-iris-hue` for probes). Rendered iris Lab hue, spouse closeup_face lit 64 spp, eye_metrics, L/R eye:
+
+| look | hue | chroma |
+|---|---|---|
+| procedural green | 125.7 / 125.6 | 16.5 |
+| photo, offset 0.007 (was) | 159.6 / 158.1 | 11.3 |
+| photo, -0.07 | 137.7 / 137.2 | 15.5 |
+| photo, -0.10 | 131.3 / 130.5 | 14.8 |
+| photo, -0.12 | 126.9 / 126.0 | 14.4 |
+
+MY GRADE 1:1 (`eyes16/chain-sp3-r2/p43`): -0.10 reads green; -0.12 drifts olive. Adopted `VIT_HUE_BY = {"green": -0.10}`; other colours keep 0.007.
