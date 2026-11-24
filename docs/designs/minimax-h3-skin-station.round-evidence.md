@@ -1863,3 +1863,19 @@ closeup_face lit, 64 spp, `--eye-catchlight`, eye_metrics; fibre = p90-p10 L* ov
 | resident | procedural dark_brown | 9.8 / 10.5 | 55.3 / 55.8 | 8.7 / 9.5 | 15.3 / 15.9 |
 
 The plan's 15-21 deg hue gate came from rows 3 and 22, which use a different hue measure; on eye_metrics' Lab hue the gate applied is "below brown in L*, fibres visible". MY GRADE 1:1: photo dark_brown reads as a dark brown iris with stroma fibres and crypts visible on both actors, and the pupil edge holds (pupil L* 0.8 against iris 5.8-8.4). eye_metrics' pupil diameter reads 4-9 px larger on dark_brown because iris pixels fall under its L* 15 pupil threshold; the pupil stamp is unchanged.
+
+## Iris depth by corneal refraction (item 18z46, 2026-11-24, $0, adopted as opt-in)
+
+Eye plan Step 8. `render_skin --eye-parallax` (needs `--eye-catchlight`) refracts the view ray at the Step 3 corneal normal (n 1.376) and intersects an iris plane 3.0 mm below the apex (`eyes.PARALLAX`, `--eye-parallax-params`). The hit point becomes a UV through a per-eye least-squares map from tangential world offset to UV, fitted over the 90 iris-disc triangle corners per eye (max residual 0.0018 UV; determinant sign -1 R, +1 L, so the orientation is measured, not assumed). That UV feeds the photo-iris lookup and private copies of MPFB's EyeCoordinateInfo / DistanceFromCenter, so the procedural pupil moves with it. The offset fades to 0 over PositionWithinIris 0.85-1.0 and the UV is clamped to 0.98 of the iris radius.
+
+Tara (t24), closeup_face and the two 55-degree views (`closeup_face34L/R`), lit 64 spp, `--eye-look vitruvian --eye-catchlight`, off vs on (`minimax-skin-store/eyes16/chain-t24/p46/{base,px}`, `parallax-check.json`). `python3 -m optimise.eye_parallax_check` measures the pupil as the largest L* < 8 component and predicts its screen-area centroid by tracing a 1.9 mm pupil (radius measured on the off front render) through the same optics:
+
+| view | eye | measured shift mm | predicted mm | ratio |
+|---|---|---|---|---|
+| front | L / R | -0.023 / +0.003 | -0.017 / +0.001 | |
+| 34L | L / R | +2.598 / -2.630 | +2.737 / -2.760 | 0.949 / 0.953 |
+| 34R | L / R | -2.649 / +2.502 | -2.788 / +2.763 | 0.950 / 0.906 |
+
+All four side-view ratios are within 15% (largest gap 9.4%), and the signs flip between eyes and views as the optics require. The plan's 4.205 mm G5 value is a rigid 25-degree globe yaw with no refraction, so it is not this quantity. A centre-point prediction (3.06-3.12 mm) overstated the side-view shift by 15-19%, because the refracted pupil's area centroid lags its centre. Front pupil area 1537 -> 1907 px (L), a 1.11x diameter magnification. Pixels outside the eye box change by at most 4/255. Inside the box, changes stop at the iris edge; the few changed pixels the eye map labels d 1.00-1.06 are the iris rim, because the map is ray-cast on the raw 96-vertex eye mesh.
+
+MY GRADE 1:1: in the 55-degree views, the pupil moves from the nasal side of the iris (painted on the dome) to the centre of the visible iris ellipse, with no sclera inside the iris and the limbus unchanged. In the front view, the pupil and stroma are slightly magnified.

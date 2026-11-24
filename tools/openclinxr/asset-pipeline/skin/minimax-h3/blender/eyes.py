@@ -305,7 +305,7 @@ def vitruvian_iris(eyes, eye_color: str | None, root, hue: float | None = None) 
     c_tex = [(x / 1024, 1 - y / 1024, 0.0) for x, y in VIT_CENTRES_PX]
     cp, ct = pick((*UV_CENTRES[0], 0.0), (*UV_CENTRES[1], 0.0)), pick(*c_tex)
     s = (VIT_RADIUS_PX / 1024) / (IRIS_REL * EYEBALL_UV)
-    sub = T("ShaderNodeVectorMath"); sub.operation = "SUBTRACT"
+    sub = T("ShaderNodeVectorMath"); sub.operation = "SUBTRACT"; sub.name = "IrisTexSub"   # eye_parallax relinks input 0
     nt.links.new(uvn.outputs["UV"], sub.inputs[0]); nt.links.new(cp, sub.inputs[1])
     sc = T("ShaderNodeVectorMath"); sc.operation = "SCALE"; sc.inputs["Scale"].default_value = s
     nt.links.new(sub.outputs[0], sc.inputs[0])
@@ -516,7 +516,7 @@ def eye_cornea(eyes) -> str:
         sol = np.linalg.lstsq(A, (pts ** 2).sum(1), rcond=None)[0]
         ctr, rad = sol[:3], float(np.sqrt(sol[3] + sol[:3] @ sol[:3]))
         axis = (apex - ctr) / np.linalg.norm(apex - ctr)
-        out[side] = {"apex": apex, "axis": axis, "C": apex - CORNEA["radius"] * axis, "ball_radius_mm": rad * 1000,
+        out[side] = {"apex": apex, "axis": axis, "C": apex - CORNEA["radius"] * axis, "ball_radius_mm": rad * 1000, "ball_ctr": ctr,
                      "r_iris_mm": rec["iris_diameter_mm_proc"] / 2}
     _CORNEA.clear()
     _CORNEA.update(out)
@@ -555,3 +555,152 @@ def eye_cornea(eyes) -> str:
         zone.inputs["To Min"].default_value = CORNEA["iris_spec"]
     return "eye cornea: " + "; ".join(f"{s} ball r {v['ball_radius_mm']:.2f} mm, axis {np.round(v['axis'], 3).tolist()}, cornea r {CORNEA['radius'] * 1000} mm"
                                       for s, v in out.items()) + f", blend to PositionWithinIris {edge:.3f}"
+
+
+# Step 8 (opt-in --eye-parallax, needs --eye-catchlight): the iris sits on a plane at chamber depth
+# under the Step 3 corneal sphere. Gullstrand cornea n 1.376; ACD 3.0 mm (ES/eye-parallax.ts).
+PARALLAX = {"ior": 1.376, "depth_mm": 3.0, "fade": (0.85, 1.0), "clamp": 0.98}
+
+
+def _private_tree(node, name):
+    if node.node_tree.name != name:
+        t = node.node_tree.copy()
+        t.name = name
+        node.node_tree = t
+    return node.node_tree
+
+
+def eye_parallax(eyes, params: dict | None = None) -> str:
+    """UV of the refracted view ray's hit on the iris plane, used by the photo iris and by MPFB's
+    eye coordinates (pupil, procedural iris). Per eye: T = refract(-Incoming, normalize(P - C), 1/ior);
+    plane through apex - depth x axis with normal axis; UV' = UV + A (H - P)_tangential, A the
+    least-squares map from tangential world offset to UV over the iris-disc triangle corners
+    (mesh-derived, so UV orientation is measured, never assumed). The offset fades to 0 across
+    PositionWithinIris fade (sclera and limbus untouched) and UV' is clamped to clamp x the iris
+    radius (no sclera samples inside the iris). Shading only; nothing is written to the mesh."""
+    import bpy  # type: ignore
+    import numpy as np
+    if not _CORNEA:
+        raise SystemExit("eye_parallax: needs eye_cornea first (--eye-catchlight)")
+    unknown = set(params or {}) - set(PARALLAX)
+    if unknown:
+        raise SystemExit(f"eye_parallax: unknown params {sorted(unknown)}")
+    P_ = {**PARALLAX, **(params or {})}
+    ev = eyes.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    me = ev.to_mesh()
+    TP, TU = _uv_tris(me, ev.matrix_world)
+    ev.to_mesh_clear()
+    TP, TU = TP.reshape(-1, 3), TU.reshape(-1, 2)
+    r_uv = IRIS_REL * EYEBALL_UV
+    per, out = {}, {}
+    reg = eye_registration(eyes)["eyes"]
+    for side, cor in _CORNEA.items():
+        cu = reg[side]["uv_centre"]
+        apex, axis = np.asarray(cor["apex"]), np.asarray(cor["axis"])
+        k = np.linalg.norm(TU - np.array(cu), axis=1) < r_uv
+        e1 = np.cross([0.0, 0.0, 1.0], axis); e1 /= np.linalg.norm(e1)
+        e2 = np.cross(axis, e1)
+        X = np.c_[(TP[k] - apex) @ e1, (TP[k] - apex) @ e2, np.ones(k.sum())]
+        sol, res, *_ = np.linalg.lstsq(X, TU[k], rcond=None)
+        a_u, a_v = sol[0, 0] * e1 + sol[1, 0] * e2, sol[0, 1] * e1 + sol[1, 1] * e2
+        fit = np.abs(X @ sol - TU[k]).max()
+        per[side] = {"C": cor["C"], "axis": axis, "Q": apex - P_["depth_mm"] / 1000 * axis, "a_u": a_u, "a_v": a_v, "c": cu}
+        out[side] = {"apex": apex.round(6).tolist(), "axis": axis.round(6).tolist(), "C": np.asarray(cor["C"]).round(6).tolist(),
+                     "ball_ctr": np.asarray(cor["ball_ctr"]).round(6).tolist(), "ball_r": round(cor["ball_radius_mm"] / 1000, 6),
+                     "corners": int(k.sum()), "uv_per_mm": round(float(np.linalg.norm(sol[:2]) / 1000 / np.sqrt(2)), 5),
+                     "fit_max_uv": round(float(fit), 5), "det_sign": int(np.sign(np.linalg.det(sol[:2])))}
+    nt, grp, g = _eye_group(eyes)
+    T = nt.nodes.new
+
+    def vm(op, a=None, b=None, scale=None):
+        n = T("ShaderNodeVectorMath"); n.operation = op
+        for i, x in enumerate((a, b)):
+            if x is None:
+                continue
+            if isinstance(x, tuple):
+                n.inputs[i].default_value = x
+            else:
+                nt.links.new(x, n.inputs[i])
+        if scale is not None:
+            n.inputs["Scale"].default_value = scale
+        return n.outputs["Value" if op in {"DOT_PRODUCT", "LENGTH", "DISTANCE"} else "Vector"]
+
+    def mm(op, a, b):
+        n = T("ShaderNodeMath"); n.operation = op
+        for i, x in enumerate((a, b)):
+            if isinstance(x, float):
+                n.inputs[i].default_value = x
+            else:
+                nt.links.new(x, n.inputs[i])
+        return n.outputs[0]
+    geo = T("ShaderNodeNewGeometry")
+    sep = T("ShaderNodeSeparateXYZ"); nt.links.new(geo.outputs["Position"], sep.inputs[0])
+    left = mm("GREATER_THAN", sep.outputs["X"], 0.0)
+
+    def pick(key):
+        n = T("ShaderNodeMix"); n.data_type = "VECTOR"
+        r, l_ = per["R"][key], per["L"][key]
+        n.inputs[4].default_value = (*r, 0.0) if len(r) == 2 else tuple(float(v) for v in r)
+        n.inputs[5].default_value = (*l_, 0.0) if len(l_) == 2 else tuple(float(v) for v in l_)
+        nt.links.new(left, n.inputs["Factor"])
+        return n.outputs[1]
+    P = geo.outputs["Position"]
+    C, ax, Q, au, av, c = (pick(k) for k in ("C", "axis", "Q", "a_u", "a_v", "c"))
+    Nc = vm("NORMALIZE", vm("SUBTRACT", P, C))
+    D = vm("SCALE", geo.outputs["Incoming"], scale=-1.0)
+    rf = T("ShaderNodeVectorMath"); rf.operation = "REFRACT"
+    nt.links.new(D, rf.inputs[0]); nt.links.new(Nc, rf.inputs[1]); rf.inputs["Scale"].default_value = 1.0 / P_["ior"]
+    Tv = rf.outputs["Vector"]
+    t = mm("DIVIDE", vm("DOT_PRODUCT", vm("SUBTRACT", Q, P), ax), vm("DOT_PRODUCT", Tv, ax))
+    delta = vm("SCALE", Tv, None)
+    nt.links.new(t, delta.node.inputs["Scale"])
+    tang = vm("SUBTRACT", delta, None)
+    pa = vm("SCALE", ax, None); nt.links.new(vm("DOT_PRODUCT", delta, ax), pa.node.inputs["Scale"])
+    nt.links.new(pa, tang.node.inputs[1])
+    du, dv = vm("DOT_PRODUCT", tang, au), vm("DOT_PRODUCT", tang, av)
+    uvn = T("ShaderNodeUVMap"); uvn.uv_map = eyes.data.uv_layers.active.name
+    UV = uvn.outputs["UV"]
+    rel = vm("SUBTRACT", UV, c)
+    pos = mm("DIVIDE", vm("LENGTH", rel), r_uv)
+    fade = T("ShaderNodeMapRange"); fade.interpolation_type = "SMOOTHSTEP"
+    fade.inputs["From Min"].default_value, fade.inputs["From Max"].default_value = P_["fade"]
+    fade.inputs["To Min"].default_value, fade.inputs["To Max"].default_value = 1.0, 0.0
+    nt.links.new(pos, fade.inputs["Value"])
+    off = T("ShaderNodeCombineXYZ")
+    nt.links.new(mm("MULTIPLY", du, fade.outputs["Result"]), off.inputs["X"])
+    nt.links.new(mm("MULTIPLY", dv, fade.outputs["Result"]), off.inputs["Y"])
+    rel2 = vm("ADD", rel, off.outputs[0])
+    # clamp |rel2| to clamp x r_uv, only where the unrefracted point is inside the iris
+    lim = P_["clamp"] * r_uv
+    shrink = mm("MINIMUM", mm("DIVIDE", lim, mm("MAXIMUM", vm("LENGTH", rel2), 1e-9)), 1.0)
+    inside = mm("LESS_THAN", pos, 1.0)
+    k_ = mm("ADD", mm("MULTIPLY", inside, mm("SUBTRACT", shrink, 1.0)), 1.0)
+    rel3 = vm("SCALE", rel2, None); nt.links.new(k_, rel3.node.inputs["Scale"])
+    UVr = vm("ADD", rel3, c)
+    # photo iris lookup
+    sub = nt.nodes.get("IrisTexSub")
+    if sub is not None:
+        nt.links.new(UVr, sub.inputs[0])
+    # MPFB eye coordinates: private copies, Texture Coordinate UV replaced by the refracted UV
+    g.interface.new_socket("RefrUV", in_out="INPUT", socket_type="NodeSocketVector")
+    nt.links.new(UVr, grp.inputs["RefrUV"])
+    eci_node = g.nodes["EyeCoordinateInfo"]
+    eci = _private_tree(eci_node, "EyeCoordinateInfoLook")
+    if "UV" not in eci.interface.items_tree:
+        eci.interface.new_socket("UV", in_out="INPUT", socket_type="NodeSocketVector")
+    dfc_node = next(n for n in eci.nodes if n.type == "GROUP" and n.node_tree.name.startswith("DistanceFromCenter"))
+    dfc = _private_tree(dfc_node, "DistanceFromCenterLook")
+    if "UV" not in dfc.interface.items_tree:
+        dfc.interface.new_socket("UV", in_out="INPUT", socket_type="NodeSocketVector")
+    dgi = next(n for n in dfc.nodes if n.type == "GROUP_INPUT")
+    relinked = 0
+    for tc in [n for n in dfc.nodes if n.type == "TEX_COORD"]:
+        for lk in list(tc.outputs["UV"].links):
+            dfc.links.new(dgi.outputs["UV"], lk.to_socket); relinked += 1
+    if relinked == 0:
+        raise SystemExit("eye_parallax: DistanceFromCenter has no Texture Coordinate UV links")
+    egi = next(n for n in eci.nodes if n.type == "GROUP_INPUT")
+    eci.links.new(egi.outputs["UV"], dfc_node.inputs["UV"])
+    gi = next(n for n in g.nodes if n.type == "GROUP_INPUT")
+    g.links.new(gi.outputs["RefrUV"], eci_node.inputs["UV"])
+    return f"eye parallax: {json_compact(P_)}; UV links relinked {relinked}; " + json.dumps(out)
