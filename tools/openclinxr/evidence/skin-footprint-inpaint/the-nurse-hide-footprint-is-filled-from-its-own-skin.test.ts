@@ -137,11 +137,13 @@ function kevinExpectedSha(): string {
   }
   return prov.outputSha256;
 }
+// Eye plan Step 11 (item 18z51): physician and family-partner moved by the -r114 eye-image swap only
+// (apply_vitruvian_eye_texture.py; was 8c3ab05cf2da… and 9f7e3c13abe2…).
 const GLB_SHAS: Record<string, string> = {
   "mpfb-clinical-physician-adult.glb":
-    "8c3ab05cf2da84c5af223bc16219bc6ac14c2701acc3e50eb674b9a4e26c878f",
+    "d03c76e6ade274386ef3c741a324f9d46b1c290068ad88f7834e97dd84cf43b7",
   "mpfb-family-partner-adult.glb":
-    "9f7e3c13abe278e35f9b7f53a1dc9069a36db8a3cca1a5d34ad4048e3de52be0",
+    "c2598f040962af5913cf5d9e5757ea0bc6a069bf59638d3929f8e8eae758e09d",
   "mpfb-gown-adult-patient.glb":
     "107d7ec951744032298b5e4fafd1d14b33f4860538fe1480968db02678014864",
   "mpfb-gown-ed-robert-hayes.glb":

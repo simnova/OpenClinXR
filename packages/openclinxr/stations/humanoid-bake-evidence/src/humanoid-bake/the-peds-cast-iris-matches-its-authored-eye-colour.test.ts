@@ -73,13 +73,12 @@ const GENERATED = join(repoRoot(), "apps/ui-xr/public/generated-humanoids");
 const BROWN = "4659691c7295";
 const GREEN = "b9864ac4f4fa";
 const BLUE = "572ddc93ab3e";
-// st-viteye r2 producer outputs (tools/openclinxr/asset-pipeline/eyes/
-// vitruvian/manifest.json): CC0 Vitruvian polar resample with F's limbal
-// edge. Moved actors pin these; unmoved actors keep the pack pins above.
-const VITR_BROWN = "4066911e4dfb";
-const VITR_GREEN = "6435efc25382";
-// Eye plan Step 11 (item 18z50): the -r114 set (iris edge 113.8 px, manifest iris_radius_r114).
+// Vitruvian producer outputs (tools/openclinxr/asset-pipeline/eyes/vitruvian/manifest.json):
+// st-viteye r2 brown 4066911e4dfb / green 6435efc25382, re-derived in eye plan Step 11
+// (items 18z50-18z51) as the -r114 set (iris edge 113.8 px, manifest iris_radius_r114).
+// Moved actors pin these; unmoved actors keep the pack pins above.
 const VITR_BROWN_R114 = "573275f6a79d";
+const VITR_GREEN_R114 = "78bb2088113d";
 
 async function iris(actor: string): Promise<{ name: string; sha: string }> {
   const doc = await new NodeIO().read(join(GENERATED, `${actor}.glb`));
@@ -119,8 +118,8 @@ describe("the peds cast's iris matches its authored eye colour", () => {
     // st-viteye r2: the family/patient fallbacks are carried by the Vitruvian
     // resamples (role default green/brown through the same slot). Unmoved
     // fallback actors (clinical-nurse, street-male) keep pack pins.
-    expect((await iris("mpfb-family-partner-adult")).sha, "family fallback stays green").toBe(VITR_GREEN);
-    expect((await iris("mpfb-ob-patient-aisha")).sha, "patient fallback stays brown").toBe(VITR_BROWN);
+    expect((await iris("mpfb-family-partner-adult")).sha, "family fallback stays green").toBe(VITR_GREEN_R114);
+    expect((await iris("mpfb-ob-patient-aisha")).sha, "patient fallback stays brown").toBe(VITR_BROWN_R114);
     expect((await iris("mpfb-street-adult-male")).sha, "patient fallback stays brown").toBe(BROWN);
   });
 
@@ -199,5 +198,11 @@ describe("the peds cast's iris matches its authored eye colour", () => {
  * (eyes/vitruvian_derive_iris_radius.py), iris edge 113.8 px on the MPFB procedural edge instead
  * of 133.5 px (15.3 mm iris on the posed eye). Same palette slot, same swap tool, image[3] only.
  * ob-patient-aisha and family-partner are not yet swapped and keep the r2 pins.
+ *
+ * ## RE-PINNED (eye plan Step 11, item 18z51) — appended
+ *
+ * Clause (3) family-partner moves to VITR_GREEN_R114 78bb2088113d (vitruvian-iris-green-r114.png,
+ * image[4]) and ob-patient-aisha to VITR_BROWN_R114 573275f6a79d (image[4]). clinical-physician
+ * (not pinned here) carries the same -r114 brown. The r2 constants left the file with their last pin.
  * ════════════════════════════════════════════════════════════════════════════════════════════════
  */

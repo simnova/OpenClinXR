@@ -70,8 +70,8 @@
  "claimScope": "physician_adult_staff_kit_via_clothesservice_scrub_shirt_scrub_pants_plus_cc0_lab_coat_over_scrubs",
  "promotionGates": false,
  "generatedAt": "2026-08-14T17:56:00Z",
- "outputSha256": "8c3ab05cf2da84c5af223bc16219bc6ac14c2701acc3e50eb674b9a4e26c878f",
- "outputBytes": 12618432,
+ "outputSha256": "d03c76e6ade274386ef3c741a324f9d46b1c290068ad88f7834e97dd84cf43b7",
+ "outputBytes": 12555088,
  "motionClips": [
   {
    "clipName": "openclinxr_retarget_walk_source",
@@ -331,6 +331,14 @@
   "textureSha256": "4066911e4dfb2430c37ccb15c050238c5576a431b43a8b415a1e723457c44922",
   "previousEyeSha12": "4659691c7295",
   "note": ""
+ },
+ "vitruvianEyeSwapR114": {
+  "tool": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py",
+  "colour": "brown",
+  "texture": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown-r114.png",
+  "textureSha256": "573275f6a79dfe92613db7be3cb6584e8e76ee616a225056f90f549274b911a3",
+  "previousEyeSha12": "4066911e4dfb",
+  "note": "eye plan Step 11 (item 18z51): -r114 iris, edge 113.8 px = MPFB procedural edge (was 133.5 px, 15.3 mm iris)"
  },
  "lashFollowR8": {
   "tool": "tools/openclinxr/asset-pipeline/makeclothes/eye-lash/repack_lash_follow.py",

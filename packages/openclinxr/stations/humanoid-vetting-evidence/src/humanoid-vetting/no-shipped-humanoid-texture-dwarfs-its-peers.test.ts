@@ -75,7 +75,10 @@ const EXCEPTION_MAP: Record<string, { measuredRatio: number; image: string; note
   // the gate: max image / peer median), never invented.
   "mpfb-peds-patient-child.glb": { measuredRatio: 9.609639842604945, image: "hair-diffuse-light_brown.png", note: "MAPS-TOIGO FU6: wired toigo_curled_under_bob_with_bangs authored diffuse+normal; retires HAIR-MAPS-SIZE tsk_e9c8ba77470fb8e4 for this GLB" },
   "mpfb-gown-ed-robert-hayes.glb": { measuredRatio: 7.714982732446534, image: "hair-normal-toigo_blunt_bob_with_bangs.png", note: "MAPS-TOIGO FU6: wired toigo_blunt_bob_with_bangs authored diffuse+normal; retires HAIR-MAPS-SIZE tsk_e9c8ba77470fb8e4 for this GLB" },
-  "mpfb-family-partner-adult.glb": { measuredRatio: 9.618161604590973, image: "hair-normal-toigo_curled_under_bob.png", note: "MAPS-TOIGO FU6: wired toigo_curled_under_bob authored diffuse+normal; retires HAIR-MAPS-SIZE tsk_e9c8ba77470fb8e4 for this GLB" },
+  // Eye plan Step 11 (item 18z51): 9.618161604590973 -> 9.90807899773459. The hair normal is byte-identical
+  // (swap tool census); the eye image, one of the two middle peers the median averages, shrank
+  // 714921 -> 652491 B (vitruvian-iris-green-r114).
+  "mpfb-family-partner-adult.glb": { measuredRatio: 9.90807899773459, image: "hair-normal-toigo_curled_under_bob.png", note: "MAPS-TOIGO FU6: wired toigo_curled_under_bob authored diffuse+normal; retires HAIR-MAPS-SIZE tsk_e9c8ba77470fb8e4 for this GLB" },
 };
 
 interface ImageInfo {

@@ -65,7 +65,7 @@
     },
     {
       "label": "control",
-      "sha256": "37e905ea9fa0d4f3664d95a1c34ab45219a77ed63a46b4976b0bb1a063443ce9",
+      "sha256": "e0ff9b13a8dcabc190e1a75eb38fca96623fb28374b15680011075ae1143a6b8",
       "eyeMeshes": [
         "makeclothes_library_eyes_low_poly_mpfb_ob_patient_aisha_v1_mesh",
         "openclinxr_fitted_eyebrow_mindfront_eyebrows_05_mpfb_ob_patient_aisha_v1_mesh",
@@ -105,7 +105,7 @@
         "eye-right-slit",
         "eye-right-opened-up"
       ],
-      "irisTextureBytes": 718537,
+      "irisTextureBytes": 655184,
       "trisEye": 52138,
       "morphMeshCount": 2
     }
