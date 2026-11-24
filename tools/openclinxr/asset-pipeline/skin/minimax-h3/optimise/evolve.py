@@ -70,6 +70,10 @@ SSS_FLAGS = ["--sss-weight", "0.3", "--sss-method", "RANDOM_WALK_SKIN", "--sss-m
              "--sss-ior", "1.4", "--sss-cavity", "1.0", "--skin-ior", "1.4",
              # round-9 velvet (V3, operator verdicts9): sheen layer, slightly rougher, weaker specular; Robert read plasticky
              "--skin-sheen", "0.3", "--skin-rough-add", "0.05", "--skin-spec", "0.4"]
+# Per-run shine after SSS_FLAGS (render_skin keeps the last value). Tara W2 (operator verdicts11): half velvet, sheen
+# tinted by Base Color; V3's white sheen read paler / less warm on her (verdicts10).
+RUN_SHINE = {"peds_asthma_parent_anxiety_v1/parent_tara_johnson_v1/run6":
+             ["--skin-sheen", "0.15", "--skin-rough-add", "0.025", "--skin-spec", "0.45", "--skin-sheen-tint", "1.0"]}
 BOXES = {"R": (1000, 1180, 1290, 1460), "L": (1270, 1180, 1560, 1460)}   # medial corners, 2560 px frame
 LIPS_BOX = (1000, 1880, 1560, 2160)
 _U = [*BOXES.values(), LIPS_BOX]   # every score reads only these boxes: render their union (+32 px for the denoiser edge)
