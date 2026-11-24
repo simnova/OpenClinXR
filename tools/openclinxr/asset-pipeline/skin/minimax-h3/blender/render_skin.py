@@ -88,6 +88,7 @@ def main(argv: list[str]) -> None:
     ap.add_argument("--eye-look", choices=EYE_LOOKS, default="procedural",
                     help="iris: Vitruvian CC0 photo iris on the iris disc only (eye plan step 1); vitruvian: iris plus the specular split "
                          "(matte stroma, tear-film coat, iris-only bump; step 2); procedural: MPFB EnhancedEye as is")
+    ap.add_argument("--eye-iris-hue", type=float, help="photo iris Hue/Saturation offset (turns), overrides eyes.VIT_HUE / VIT_HUE_BY")
     ap.add_argument("--eye-catchlight", action="store_true",
                     help="eye plan step 3 (opt-in, not graded): corneal-sphere coat normal plus one glossy-only area light "
                          "linked to the eyes, placed per camera; skin and the scene's other lights unchanged")
@@ -184,7 +185,7 @@ def main(argv: list[str]) -> None:
     eyes = find_eyes()
     eye_geo = {"after_dress": eye_geometry_hash(eyes)} if eyes else {}
     if eyes:
-        notes += eye_look(eyes, a.eye_look, phenotype.get("eye_color"), root)
+        notes += eye_look(eyes, a.eye_look, phenotype.get("eye_color"), root, a.eye_iris_hue)
         eye_geo["after_look"] = eye_geometry_hash(eyes)
         assert_same_geometry(eye_geo["after_dress"], eye_geo["after_look"], "eye look")
     setup_scene(a.samples, a.res)

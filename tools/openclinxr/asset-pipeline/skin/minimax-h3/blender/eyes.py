@@ -245,6 +245,8 @@ VIT_CENTRES_PX = ((296.9, 723.9), (722.7, 302.5))   # same order as UV_CENTRES
 VIT_RADIUS_PX = 133.5
 IRIS_MASK = (0.97, 1.00)   # photo -> procedural iris border across this band of PositionWithinIris (1.0 = iris edge)
 VIT_HUE = 0.007   # Hue/Saturation hue offset on the photo (linear RGB, 1.0 = a full turn)
+# per-colour override of VIT_HUE (18z43): the resample put green at OKLCH hue 150, which renders teal
+VIT_HUE_BY: dict[str, float] = {"green": -0.10}   # rendered Lab hue 159 -> 131 (procedural green 126), spouse run3
 
 
 def _eye_group(eyes):
@@ -258,7 +260,7 @@ def _eye_group(eyes):
     return m.node_tree, grp, grp.node_tree
 
 
-def vitruvian_iris(eyes, eye_color: str | None, root) -> str:
+def vitruvian_iris(eyes, eye_color: str | None, root, hue: float | None = None) -> str:
     """Step 1: the Vitruvian photo iris replaces IrisMain.Color at PupilIrisColorSwitch only (iris disc),
     faded to the procedural border across IRIS_MASK, so MPFB's pupil, sclera (EyeWhiteColor and the
     canthus mix) and bump are untouched. The texture is sampled at c_tex + (uv - c_proc) x s with
@@ -269,6 +271,7 @@ def vitruvian_iris(eyes, eye_color: str | None, root) -> str:
     if eye_color not in VIT_TEX:
         raise SystemExit(f"render_skin: --eye-look needs a phenotype eye_color in {sorted(VIT_TEX) + sorted(VIT_PROCEDURAL)}, got {eye_color!r}")
     png = root / VIT_DIR / VIT_TEX[eye_color]
+    hue = VIT_HUE_BY.get(eye_color, VIT_HUE) if hue is None else hue
     nt, grp, g = _eye_group(eyes)
     g.interface.new_socket("IrisTex", in_out="INPUT", socket_type="NodeSocketColor")
     gi = next(n for n in g.nodes if n.type == "GROUP_INPUT")
@@ -306,10 +309,10 @@ def vitruvian_iris(eyes, eye_color: str | None, root) -> str:
     add = T("ShaderNodeVectorMath"); add.operation = "ADD"
     nt.links.new(sc.outputs[0], add.inputs[0]); nt.links.new(ct, add.inputs[1])
     nt.links.new(add.outputs[0], tex.inputs["Vector"])
-    hs = T("ShaderNodeHueSaturation"); hs.inputs["Hue"].default_value = 0.5 + VIT_HUE
+    hs = T("ShaderNodeHueSaturation"); hs.inputs["Hue"].default_value = 0.5 + hue
     nt.links.new(tex.outputs["Color"], hs.inputs["Color"])
     nt.links.new(hs.outputs["Color"], grp.inputs["IrisTex"])
-    return f"eye look iris: {png.name}, hue offset {VIT_HUE}, UV scale {s:.4f}, fade PositionWithinIris {IRIS_MASK[0]}..{IRIS_MASK[1]}"
+    return f"eye look iris: {png.name}, hue offset {hue}, UV scale {s:.4f}, fade PositionWithinIris {IRIS_MASK[0]}..{IRIS_MASK[1]}"
 
 
 # Step 2 specular split (plan values): matte stroma under a glossy tear-film coat
@@ -376,11 +379,11 @@ def json_compact(d: dict) -> str:
 EYE_LOOKS = ("procedural", "iris", "vitruvian")
 
 
-def eye_look(eyes, look: str, eye_color: str | None, root) -> list[str]:
+def eye_look(eyes, look: str, eye_color: str | None, root, hue: float | None = None) -> list[str]:
     """Apply an eye look on top of the MPFB EnhancedEye material; procedural changes nothing."""
     notes = []
     if look in {"iris", "vitruvian"}:
-        notes.append(vitruvian_iris(eyes, eye_color, root))
+        notes.append(vitruvian_iris(eyes, eye_color, root, hue))
     if look == "vitruvian" and eye_color not in VIT_PROCEDURAL:
         notes.append(eye_specular(eyes))
     return notes
