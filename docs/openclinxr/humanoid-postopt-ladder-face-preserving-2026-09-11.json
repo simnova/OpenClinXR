@@ -185,7 +185,7 @@
      "faceDelta": 4435,
      "note": "fitted CC0 teeth/tongue swap, then decimate_teeth.mts ratio 0.65, error 0.005 (teeth 7120 -> 4627); delta = fitted mouth tris 5075 - preImageMouthTris 640",
      "source": "apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.provenance.json#teethSwapB1",
-     "sourceSha256": "29bf855f0c16fe3e80c4dc0447224a2074617cb266a7e5b43eeb63dbb1b93e00"
+     "sourceSha256": "c592105934971052ace12efbd7665f5085ec3b80a08244c9e627935b09a038aa"
     }
    ]
   },

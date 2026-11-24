@@ -78,6 +78,8 @@ const BLUE = "572ddc93ab3e";
 // edge. Moved actors pin these; unmoved actors keep the pack pins above.
 const VITR_BROWN = "4066911e4dfb";
 const VITR_GREEN = "6435efc25382";
+// Eye plan Step 11 (item 18z50): the -r114 set (iris edge 113.8 px, manifest iris_radius_r114).
+const VITR_BROWN_R114 = "573275f6a79d";
 
 async function iris(actor: string): Promise<{ name: string; sha: string }> {
   const doc = await new NodeIO().read(join(GENERATED, `${actor}.glb`));
@@ -108,7 +110,7 @@ describe("the peds cast's iris matches its authored eye colour", () => {
     // st-viteye r2: case brown carried by the Vitruvian resample (same slot
     // the materializer feeds), not the pack bytes. Still brown, still the
     // case's — the pin follows the producer output (manifest sha).
-    expect(got.sha, `case authors brown; shipped is ${got.name}`).toBe(VITR_BROWN);
+    expect(got.sha, `case authors brown; shipped is ${got.name}`).toBe(VITR_BROWN_R114);
   });
 
   it("(3) NET: actors authoring NO eye colour keep their role default", async () => {
@@ -190,5 +192,12 @@ describe("the peds cast's iris matches its authored eye colour", () => {
  * read the nurse role default; the case wins. Recorded, not widened: the
  * refusal on unbuildable names, the hardcode defence in the sibling guard,
  * and clause (4)'s byte-identity on Maya are untouched.
+ *
+ * ## RE-PINNED (eye plan Step 11, item 18z50) — appended
+ *
+ * Clause (2) kevin moves to VITR_BROWN_R114 573275f6a79d: vitruvian-iris-brown-r114.png
+ * (eyes/vitruvian_derive_iris_radius.py), iris edge 113.8 px on the MPFB procedural edge instead
+ * of 133.5 px (15.3 mm iris on the posed eye). Same palette slot, same swap tool, image[3] only.
+ * ob-patient-aisha and family-partner are not yet swapped and keep the r2 pins.
  * ════════════════════════════════════════════════════════════════════════════════════════════════
  */

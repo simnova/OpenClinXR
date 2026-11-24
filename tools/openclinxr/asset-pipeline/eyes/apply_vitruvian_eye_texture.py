@@ -107,6 +107,8 @@ def main() -> None:
                     help="pack id resolved through iris_diffuse_override")
     ap.add_argument("--sidecar-note", default="",
                     help="extra note recorded in the provenance block")
+    ap.add_argument("--block-key", default="vitruvianEyeSwapR2",
+                    help="sidecar key for the swap block; a new key keeps earlier swaps (18z50: vitruvianEyeSwapR114)")
     args = ap.parse_args()
 
     tex_rel = iris_diffuse_override(args.colour)
@@ -186,7 +188,7 @@ def main() -> None:
         raw = glb_path.read_bytes()
         sc["outputSha256"] = hashlib.sha256(raw).hexdigest()
         sc["outputBytes"] = len(raw)
-        sc["vitruvianEyeSwapR2"] = {
+        sc[args.block_key] = {
             "tool": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py",
             "colour": args.colour,
             "texture": tex_rel,

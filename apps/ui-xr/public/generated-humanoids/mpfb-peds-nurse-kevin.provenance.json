@@ -75,8 +75,8 @@
  "claimScope": "kevin_staff_kit_via_clothesservice_scrub_shirt_scrub_pants_mhair02_kept",
  "promotionGates": false,
  "generatedAt": "2026-11-02T19:13:49.000Z",
- "outputSha256": "ad61615d110853cf9b959ca6801afc8d079fce77203dc091d4fde07460075d7a",
- "outputBytes": 20179696,
+ "outputSha256": "622851f737f8e41085a2a71f3d9c75abfc6f306f7d70be49278f52f868f59c76",
+ "outputBytes": 20116344,
  "licenceNoticeWrittenAt": "2026-09-10T17:27:31.899Z",
  "licenceNoticeNote": "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the components actually present in this file. Geometry, materials and animations are unchanged; only the glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here.",
  "albedoBakeWrittenAt": "2026-09-11T05:16:52.423Z",
@@ -254,6 +254,14 @@
   "textureSha256": "4066911e4dfb2430c37ccb15c050238c5576a431b43a8b415a1e723457c44922",
   "previousEyeSha12": "4659691c7295",
   "note": "st-viteye-r2-H2-brown-case"
+ },
+ "vitruvianEyeSwapR114": {
+  "tool": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py",
+  "colour": "brown",
+  "texture": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown-r114.png",
+  "textureSha256": "573275f6a79dfe92613db7be3cb6584e8e76ee616a225056f90f549274b911a3",
+  "previousEyeSha12": "4066911e4dfb",
+  "note": "eye plan Step 11 (item 18z50): -r114 iris, edge 113.8 px = MPFB procedural edge (was 133.5 px, 15.3 mm iris)"
  },
  "stages": [
   {

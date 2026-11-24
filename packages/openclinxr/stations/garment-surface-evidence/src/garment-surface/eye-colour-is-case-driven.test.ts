@@ -128,7 +128,7 @@ const EYE_IRIS_PACK = new Set([
  * actors, vitruvian bytes for moved ones. A colour with no shipped producer output has no entry.
  */
 const IRIS_SHA_BY_COLOUR: Record<string, string[]> = {
-  brown: ["4659691c7295", "4066911e4dfb"],
+  brown: ["4659691c7295", "4066911e4dfb", "573275f6a79d"],   // 573275f6a79d: -r114 brown on kevin (18z50)
   green: ["b9864ac4f4fa", "6435efc25382"],
   blue: ["572ddc93ab3e"],
 };
