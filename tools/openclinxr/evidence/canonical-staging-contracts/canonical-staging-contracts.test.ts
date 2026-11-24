@@ -182,16 +182,16 @@ describe("canonical staging contracts (fake/static units, no browser)", () => {
     // (index-only re-map, no position/skin/morph change): 12596836 -> 12618432 B.
     // eye plan Step 11 (item 18z51) re-pinned: -r114 eye image only (apply_vitruvian_eye_texture.py):
     // 12618432 -> 12555088 B; was 8c3ab05cf2da….
-    // Item 18z57: -r114l limbal-ring eye image, 12555088 -> 12557960 B; was d03c76e6ade2….
+    // Item 18z57: -r114l limbal-ring eye image, 12555088 -> 12557956 B; was d03c76e6ade2….
     expect(physician?.assetSha256).toBe(
-      "11864b6c4959ff23ecdab33634792bc6ea9d0c28b86c32a33e82f62cca9c9225",
+      "d275cc6e6d9ac086196467898bdfb17ea99f252703d2616a841a8f7ca4f4ce87",
     );
-    expect(physician?.byteCount).toBe(12557960);
+    expect(physician?.byteCount).toBe(12557956);
     expect(expected.expectedClipRevision).toBe("openclinxr_retarget_walk_source");
     expect(expected.expectedAssetSha256).toBe(
-      "11864b6c4959ff23ecdab33634792bc6ea9d0c28b86c32a33e82f62cca9c9225",
+      "d275cc6e6d9ac086196467898bdfb17ea99f252703d2616a841a8f7ca4f4ce87",
     );
-    expect(expected.expectedBytes).toBe(12557960);
+    expect(expected.expectedBytes).toBe(12557956);
     // Independent provenance lineage agrees; retired formal_cc0 preserved.
     const provenance = JSON.parse(
       readFileSync(

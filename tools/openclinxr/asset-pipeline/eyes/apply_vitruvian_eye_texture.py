@@ -19,8 +19,8 @@ byte-identical after the rewrite (H3). The sidecar
 outputSha256/outputBytes; nothing else in the sidecar is touched.
 
 Deterministic: JSON re-encoded with compact separators and stable key order,
-BIN rebuilt with 4-byte padding, all downstream bufferView byteOffsets
-shifted by the exact segment delta.
+BIN rebuilt with every bufferView at a 4-byte-aligned offset in its original
+order (item 18z59).
 """
 
 import argparse
@@ -146,18 +146,26 @@ def main() -> None:
             s, ln = v.get("byteOffset", 0), v["byteLength"]
             before[i] = bytes(bindata[s:s + ln])
 
-    # splice + shift downstream views by the exact delta
+    # repack: every bufferView in byteOffset order at a 4-byte-aligned offset, the eye view carrying the new bytes.
+    # Shifting later views by the raw PNG delta left accessor views off 4-byte alignment (Kevin 43 of 48, item
+    # 18z59); repacking also realigns views an earlier stage misaligned, and a re-swap equals a one-swap replay.
     delta = len(new_bytes) - old_len
-    new_bin = bindata[:start] + new_bytes + bindata[start + old_len:]
-    for j, v in enumerate(doc["bufferViews"]):
-        if j == bv_idx:
-            v["byteLength"] = len(new_bytes)
-            continue
-        if v.get("byteOffset", 0) > start:
-            v["byteOffset"] = v.get("byteOffset", 0) + delta
-    # the end of the last bufferView, not len(new_bin): the BIN chunk carries up to 3 padding bytes, and
-    # counting them made a re-swap differ from a one-swap chain replay by 1-3 B (item 18z57)
-    doc["buffers"][0]["byteLength"] = max(v.get("byteOffset", 0) + v["byteLength"] for v in doc["bufferViews"])
+    order = sorted(range(len(doc["bufferViews"])), key=lambda j: doc["bufferViews"][j].get("byteOffset", 0))
+    new_bin = bytearray()
+    prev_end = 0
+    for j in order:
+        v = doc["bufferViews"][j]
+        s = v.get("byteOffset", 0)
+        assert s >= prev_end, f"bufferView {j} overlaps the previous view"
+        prev_end = s + v["byteLength"]
+        seg = new_bytes if j == bv_idx else bytes(bindata[s:s + v["byteLength"]])
+        new_bin += b"\x00" * (-len(new_bin) % 4)
+        v["byteOffset"] = len(new_bin)
+        v["byteLength"] = len(seg)
+        new_bin += seg
+    new_bin = bytes(new_bin)
+    # the end of the last bufferView, not the padded BIN chunk length (item 18z57)
+    doc["buffers"][0]["byteLength"] = len(new_bin)
     img["name"] = Path(tex_rel).stem
     img["mimeType"] = "image/png"
 
@@ -171,8 +179,8 @@ def main() -> None:
         after[i] = None if v is None else bytes(bin2[v.get("byteOffset", 0):v.get("byteOffset", 0) + v["byteLength"]])
     assert after[img_idx] == new_bytes, "eye bytes not in place after rewrite"
     changed = [i for i in before if before[i] != after.get(i)]
-    print(f"CHANGED image indexes: {changed} (expected [{img_idx}] only)")
-    assert changed == [img_idx], f"non-eye images moved: {changed}"
+    print(f"CHANGED image indexes: {changed} (expected [{img_idx}] only, [] on a same-texture re-swap)")
+    assert changed in ([img_idx], []), f"non-eye images moved: {changed}"
     print(f"WROTE {glb_path} eye {sha12(old_bytes)} -> {sha12(new_bytes)} "
           f"({old_len} -> {len(new_bytes)} B, delta {delta:+d})")
 

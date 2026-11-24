@@ -2077,3 +2077,20 @@ Renders: Tara t24 and Robert a36, closeup_face white and lit, 64 spp, `--eye-loo
 Robert at v4: zone a* rise +0.57/+0.56 in white and +1.06/+0.45 in lit, p99 vessel da +3.7 to +5.4, max +7.1 (lit L). The worst zone rise is 1.06, inside the plan's limit of 2. A render with the new defaults matches v4 apart from 56 (white) and 20 (lit) scattered pixels, max 7/255. Some of those pixels are at x 900, far from the eyes.
 
 MY GRADE (`eyes16/p58_ab-<chain>-<v>.png` rows white over lit, base | variant, 1:1 for Tara, shown at 0.96 for Robert; `p58_x4R-<chain>-<v>.png` nearest x4 of the R eye, lit): v1 and v2 show no visible vessel. At v4, thin red lines read at 1:1 on the medial and lateral sclera in white light, faint in lit, on both actors, with no red cast over the sclera. On the x4 copy the lines form a closed polygon net (Voronoi cell edges), not branching vessels. Cells stretched 3x along x (v5, Robert) only enlarge the polygons. The vessels read at 1:1 without a cast, which meets the item gate. The shape at x4 is not anatomical, so the flag stays opt-in with the v4 values as defaults, and no case or replay turns it on. The next shape to try is a branching source (a tree or flow-line mask from the canthi toward the limbus) in place of Voronoi edges. NOT TESTED: the 55-degree views, the spouse deep_warm sclera, seeds other than 0, `--eye-lid-shade` with `--eye-vessels`.
+
+## Eye swap keeps bufferViews 4-byte aligned (item 18z59, 2026-11-24, $0, adopted)
+
+`apply_vitruvian_eye_texture.py` now rebuilds the BIN chunk with every bufferView, in original byteOffset order, at a 4-byte-aligned offset; the eye view carries the new PNG. It used to shift later views by the raw PNG size delta. A same-texture re-swap is allowed (no image changes). Misalignment history (`redit/p18z59/align.py`, accessor views off 4 bytes): Kevin 0/42 at 8108f27c0, 39/48 after the S9 collar stage (881b3c781), 20 after 18z50, 43 after 18z57; Aisha 0 -> 15 at 18z51; partner 0 -> 47 of 47 and physician 0 -> 51 of 51 at 18z51.
+
+Rebuilt (`redit/p18z59/rebuild.py`): Kevin by the S9 driver `--eye-colour brown` from 8108f27c0 (his sidecar's top byteLineage), Aisha by her top byteLineage level from 48f258ec8, partner and physician by one swap from their pre-18z51 GLBs (c613e86e8, 399ae1f8f). Each re-swap of HEAD's GLB gives the same bytes as the replay. `redit/p18z57/level_check.py` on Aisha matches the shipped file.
+
+| GLB | HEAD sha, bytes | shipped sha, bytes | misaligned accessor views |
+|---|---|---|---|
+| kevin | 8001db53fc76, 20119220 | 86038c534838, 20119232 | 43/48 -> 0/48 |
+| aisha | cf35db426d13, 22209272 | 367841b7f519, 22209268 | 15/35 -> 0/35 |
+| partner | 77994686444a, 31758424 | 5714203c7bbf, 31758420 | 47/47 -> 0/47 |
+| physician | 11864b6c4959, 12557960 | d275cc6e6d9a, 12557956 | 51/51 -> 0/51 |
+
+Every bufferView's bytes and the glTF JSON apart from byteOffset and buffer byteLength equal HEAD's on all four. `redit/p18z59/ship.py` moved the sidecar outputSha256/outputBytes and every tracked pin of the old GLB and sidecar shas (14 files, this evidence file and p18z5x scratch excluded); the Aisha fileBytes pin in the unbound-texture test and both trellis ladders (`repin-decimation-rows.py`, "per-row live assertions held") followed.
+
+glb-grade, HEAD vs shipped, 4096 px, self-check agrees on all eight (`redit/p18z59/grade/2026-11-24T22-01-41Z`, untracked): Aisha and partner 0 px changed; Kevin 8/3 px and physician 11/6 px (front/three-quarter), all in the eye box. A control of two byte-identical HEAD copies (`redit/p18z59/ctl`) changes Kevin 8/3 px and physician 0/6 px, so these pixels are the renderer's run-to-run noise in the eye box. The physician's 11 brighter pixels (max +33.2) in the 18z57 table are the same noise. Tests after rebuilding factory-station-core and asset-registry dist: the touched suites pass except run-chain family-partner P1 (provider-cache hair) and the nurse hide-footprint cv2 licence metadata; the three evidence station packages fail only tearline (asset store), hm08-mouth (Blender) and sclera-shade faceless refusal, none of which read these GLBs. NOT TESTED: a strict glTF validator run.

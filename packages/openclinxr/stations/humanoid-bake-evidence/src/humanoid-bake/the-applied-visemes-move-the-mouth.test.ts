@@ -146,9 +146,9 @@ const SHIPPED_UNTOUCHED: Record<string, string> = {
   // byte-preserving post-swap retreat/couple; body and every non-mouth mesh value-equal; 22269564 B live;
   // was 33626da946fc….
   // eye plan Step 11 (item 18z51) re-pinned: apply_vitruvian_eye_texture.py swaps the eye image only
-  // (vitruvian-iris-brown-r114); 22206396 B; was 37e905ea9fa0…. Item 18z57: -r114l eye image, 22209272 B
+  // (vitruvian-iris-brown-r114); 22206396 B; was 37e905ea9fa0…. Item 18z57: -r114l eye image, 22209268 B
   // live; was e0ff9b13a8dc….
-  "mpfb-ob-patient-aisha": "cf35db426d1396b09b0b98d607e7e9ece7665a13f365c7295479b89db5cdbc20",
+  "mpfb-ob-patient-aisha": "367841b7f5195f56a65154528f98131a44ff137d394437956be40fd4d650a593",
   // #598 re-pinned 2026-08-23: same shoe swap; was 2182b8c6e6186071f45f273d69022bca31291c0cdcb7200f719eae946e5964b6.
   // #568 re-recorded 2026-08-26: #588 rebaked the parent's garments without re-pinning this
   // table (drift at HEAD, pre-existing); was d13e6ebcb2d63a613533fc156b69b7bcff468166e22800332c66c46420d154e1.
@@ -242,8 +242,8 @@ const SHIPPED_UNTOUCHED: Record<string, string> = {
   // (unhide-neckline-opening.py, body index-only re-map, no position/skin/morph change):
   // 12618432 B live (was 12596836 B pre-neck).
   // eye plan Step 11 (item 18z51) re-pinned: eye image only (vitruvian-iris-brown-r114); 12555088 B;
-  // was 8c3ab05cf2da…. Item 18z57: -r114l eye image, 12557960 B live; was d03c76e6ade2….
-  "mpfb-clinical-physician-adult": "11864b6c4959ff23ecdab33634792bc6ea9d0c28b86c32a33e82f62cca9c9225",
+  // was 8c3ab05cf2da…. Item 18z57: -r114l eye image, 12557956 B live; was d03c76e6ade2….
+  "mpfb-clinical-physician-adult": "d275cc6e6d9ac086196467898bdfb17ea99f252703d2616a841a8f7ca4f4ce87",
 }
 
 type Prov = {
