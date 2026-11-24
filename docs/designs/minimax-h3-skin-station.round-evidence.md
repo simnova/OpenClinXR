@@ -2153,3 +2153,22 @@ Probe `eyes16/p62.sh` flags (64 spp, closeup_face, `--eye-look vitruvian --eye-c
 | Robert a36 | 12.77/12.76 -> 14.33/14.32 | 10720/10634 -> 11853/11760 | 3862/3947 -> 2744/2828 | 14.9/16.5 -> 14.9/16.5 | 14419 / 0 |
 
 MY GRADE (1:1 lit sheets against `redit/p18z61/ab-<actor>.png`): the iris meets the lower lid on Robert's eyes and stays under the upper lid, as on the shipped GLBs; the dark ring sits at the new edge with no bright annulus inside it; sclera shows both sides. Tara's crop box clips her outer canthi; her iris reads larger with the same ring. Tara with `--eye-parallax --eye-vessels` added (`p62/r126-pv`, sheet `p62/pv_ab.png`) renders without a Traceback; the pupil shifts with the refracted lookup and no sclera shows inside the iris. NOT TESTED: blue/hazel/green -r126 in the station (Tara and Robert are brown), the parallax-check ratio and vessel zone a* at the new relation, the other three chains.
+
+## Eye plan gate 4: the adopted eye look is the render default (item 18z63, 2026-11-24, $0, adopted)
+
+Renders lit 64 spp, `--eye-look vitruvian --eye-catchlight --eye-limbus --eye-dump` (`eyes16/p63.sh` lists the commands), numbers and sheets from `eyes16/p63_ab.py`.
+
+| check | result | gate |
+|---|---|---|
+| spouse chain-sp3-r2 (green -r126, hue -0.10) iris Lab hue L/R, d 0.40-0.90 | 130.4 / 129.6, chroma 16.3 / 16.2 | ~131, no teal |
+| Kevin chain-kevin3 (brown) iris Lab hue L/R | 59.0 / 59.2, L* 14.3 / 16.5 | brown |
+| Tara t24 parallax ratio, 34L L/R, 34R L/R (`chain-t24/p63/{off,px}`) | 1.000 / 0.977, 0.953 / 0.897 | within 15% |
+| Tara vessels at r126 (`p62/r126` vs `r126-pv`), sclera zone d > 1.15 a* rise L/R | white +1.68 / +1.41, lit +0.76 / +1.00 | <= 2 |
+
+Front view parallax: measured -0.25 / -0.15 mm against a predicted ~0 (ratio not computed below 0.2 mm). The checker's largest dark component grows 1879 -> 4120 px on the front view because the refracted lookup joins dark crypts to the pupil; all L* < 8 px inside the iris grow 4032 -> 4548 (L), a 1.06x diameter, close to 18z46's 1.11x.
+
+MY GRADE 1:1 (`eyes16/p63_ab-chain-sp3-r2.png`, `p63_ab-chain-kevin3.png` against `redit/p18z61/ab-mpfb-family-partner-adult.png`, `ab-mpfb-peds-nurse-kevin.png`): on both actors the iris meets the lower lid, stays under the upper lid, and the dark ring sits at the edge, as on the shipped GLBs. The spouse's green reads yellow-green where the GLB (no hue offset) reads blue-green. The station pupil is larger and darker than the GLB's grey pupil on both. In the 55-degree views (`p63_px-closeup_face34L.png`) the pupil moves to the centre of the visible iris with no sclera inside it.
+
+Decision: `optimise/recipe.py` `EYE_LOOK = ["--eye-look", "vitruvian", "--eye-catchlight", "--eye-limbus"]` (one flag list, no numbers; the numbers stay in `blender/eyes.py`), appended by `optimise.render_views` after the shine flags. Every replays.json run has a phenotype eye_color with a Vitruvian texture (green: spouse runs 1-3; brown: the other five). Kevin rendered with the default alone vs the explicit flags: render.json notes identical, pixel residual mean 1.0/255 spread over the whole region, max 5 (render noise). `--eye-parallax` and `--eye-vessels` stay opt-in. Architecture tests 8 OK. `python3 -m optimise.replay --jobs 6`: 64 of 64 ok, 1276 s.
+
+NOT TESTED: blue/hazel/dark_brown -r126 renders, the resident and Robert run1 chains with the default, evolve.py renders (they build their own flag list and do not take EYE_LOOK).
