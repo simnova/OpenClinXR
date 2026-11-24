@@ -1891,3 +1891,19 @@ Eye plan Step 9, skin half. Two probe-only changes, both reverted: `canthus --pa
 | + lower margin 0.35 | 0 | 9 |
 
 MY GRADE 1:1: the linked softbox puts a broad sheen on the nose bridge and under-eye skin, which is a face-wide change and not a tear line. Roughness 0.20 brightens broken segments on the outer lower-lid skin about 10 px below the eye/lid junction, visible only in an x8 difference image. The margin zone (s -0.6..0.9 mm from the rest-pose eye hull) sits on the lid's outer edge in the posed render, so a lid-skin roughness change cannot make the meniscus line at the junction. Still to try: the eyeball side, a band along the lower lid margin on the eye material.
+
+## Tear band on the eyeball (item 18z48, 2026-11-24, $0, not adopted)
+
+Eye plan Step 9, eyeball half. Probe-only `--eye-tear-band`, reverted: coat weight 1.0 and coat roughness 0.01 on a band from the lower-lid margin to 0.3 mm above it (smoothstep feather 0.15 mm), optional upward coat-normal tilt for a concave meniscus. The margin reused eye_lid_shade's fit with the highest skin vertex per 1 mm column below the eye centre. That fit placed the margin 6.6 mm below the eye centre, about 2 mm under the visible junction (eye-map lowest visible eye pixel, 4.8 mm below centre), so the band sat under the lid. Cause: sparse columns whose only in-shell vertex is lid skin below the margin (-13.7 mm at dx -1.2 mm). A one-sided 1 mm trim with refit kept 15 of 25 columns and put the margin at -5.2 mm.
+
+Tara t24, closeup_face lit 64 spp, vitc, region render, against a base render of the same flags (`eyes16/chain-t24/p48/{base,tb,tb2,t10,t25,w8}`, `tear.py`, `junction.py`). Junction dL* = per eye-map column, max L* change over the bottom 6 eye pixels.
+
+| variant | eye px > 10/255 | max | junction dL* p90 L / R | columns dL* > 3 L / R |
+|---|---|---|---|---|
+| 0.3 mm, untrimmed fit | 0 | 5 | 0.0 / 0.0 | 0.00 / 0.00 |
+| 0.3 mm, trimmed fit | 0 | 7 | 0.9 / 0.8 | 0.00 / 0.00 |
+| + tilt 1.0 | 15 | 169 | 0.7 / 0.9 | 0.00 / 0.04 |
+| + tilt 2.5, coat rough 0.05 | 26 | 94 | 1.6 / 0.8 | 0.04 / 0.04 |
+| 0.8 mm, feather 0.3, tilt 1.0 | 86 | 203 | 1.5 / 0.8 | 0.07 / 0.00 |
+
+Skin outside the eye mask (3 px dilated) changed by at most 10/255 in every variant. MY GRADE 1:1 (`ab-L.png`, `ab-R.png`): untilted bands are invisible. Tilted bands show isolated sparkle dots along the lower junction, and 0.8 mm pools into a bright spot below the left iris. No variant gives one continuous line. At this camera the eye spans about 8 px/mm and the lower sclera faces away from the camera, so a 0.3 mm band projects to under 1 px. A lower-lid tear line at closeup_face scale would need meniscus geometry (a thin strip mesh along the margin), outside Step 9's shading scope.
