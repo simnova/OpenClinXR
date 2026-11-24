@@ -38,7 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from blender import base_body  # noqa: E402
 from blender.body import bone_world, deform, frames, jaw_close, subdivide, tpose  # noqa: E402
 from blender.cameras import closeup_camera, dump_screen, face_camera, place_camera, turnaround_cameras, view_camera  # noqa: E402
-from blender.eyes import EYE_LOOKS, SCLERA, SCLERA_NODES, assert_same_geometry, eye_cornea, eye_geometry_hash, eye_lid_shade, eye_look, eye_parallax, eye_pixel_map, eye_registration, find_eyes, set_sclera  # noqa: E402
+from blender.eyes import EYE_LOOKS, SCLERA, SCLERA_NODES, assert_same_geometry, eye_cornea, eye_geometry_hash, eye_lid_shade, eye_limbus, eye_look, eye_parallax, eye_pixel_map, eye_registration, find_eyes, set_sclera  # noqa: E402
 from blender.fur import body_fur, finger_mask  # noqa: E402
 from blender import scene  # noqa: E402
 from blender.scene import eye_catchlight, set_region, setup_scene, turnaround_scene  # noqa: E402
@@ -93,6 +93,9 @@ def main(argv: list[str]) -> None:
     ap.add_argument("--eye-lid-shade", action="store_true", help="eye plan step 6 (opt-in): soft upper-lid shade on the eyeball, "
                                                                  "attached to the posed lid margin (eyes.LID)")
     ap.add_argument("--eye-lid-params", help="JSON object overriding eyes.LID keys for --eye-lid-shade")
+    ap.add_argument("--eye-limbus", action="store_true", help="eye plan step 4 (opt-in): narrow dark limbal ring fading to the "
+                                                              "sclera (eyes.LIMBUS)")
+    ap.add_argument("--eye-limbus-params", help="JSON object overriding eyes.LIMBUS keys for --eye-limbus")
     ap.add_argument("--eye-parallax", action="store_true", help="eye plan step 8 (opt-in, needs --eye-catchlight): iris on a plane at "
                                                                 "chamber depth under the corneal sphere, refracted view ray (eyes.PARALLAX)")
     ap.add_argument("--eye-parallax-params", help="JSON object overriding eyes.PARALLAX keys")
@@ -254,6 +257,8 @@ def main(argv: list[str]) -> None:
             assert_same_geometry({**ref, "verts": ref["eval_verts"]}, eye_geo["render_eval"], "vs --eye-ref evaluated")
         notes.append("eye geometry: " + json.dumps({k: v["verts"] for k, v in eye_geo.items()}) + f" matrix_world {eye_geo['after_look']['matrix_world']}"
                      f" dimensions {eye_geo['after_look']['dimensions']}")
+        if a.eye_limbus:
+            notes.append(eye_limbus(eyes, json.loads(a.eye_limbus_params) if a.eye_limbus_params else None))
         if a.eye_lid_shade:
             notes.append(eye_lid_shade(eyes, basemesh, json.loads(a.eye_lid_params) if a.eye_lid_params else None))
         if a.eye_catchlight:
