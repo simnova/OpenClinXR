@@ -450,6 +450,101 @@ def eye_limbus(eyes, params: dict | None = None) -> str:
     return "eye limbus: " + json_compact(P)
 
 
+# Step 10 (opt-in --eye-vessels): faint conjunctival vessels on the exposed sclera. Default off: injection and
+# haemorrhage are clinical signs, so a case authors redness and its seed (D13), never the generator. Values from
+# item 18z58 (v4): vessels read at 1:1 in white light, zone a* rise <= 1.1, but at x4 the Voronoi edges form a
+# closed polygon net (x-stretched cells did not break it), so no case enables this yet.
+VESSELS = {"seed": 0, "cell_mm": 1.5, "width": 0.07, "distort": 0.5, "sparse": (0.30, 0.45),
+           "d_from": 1.05, "d_to": 1.4, "tint": [0.86, 0.60, 0.58]}
+
+
+def eye_vessels(eyes, params: dict | None = None) -> str:
+    """EyeWhiteColor x mix(1, tint, line x keep x zone) after the canthus mix (material tree); the sclera bump
+    height keeps the vessel-free white through a new EyeWhiteHeight group input. line = 1 at a
+    Voronoi cell edge (world position, cell_mm cells, noise-distorted by distort cells) falling to 0 at width;
+    keep = smoothstep(sparse) of a 4-cell noise so the net breaks into separate vessels; zone = smoothstep over
+    d_from..d_to of d = UV distance from the iris centre / iris radius, so vessels run medial and lateral and
+    stop short of the limbus. seed offsets the coordinates (random.Random(seed))."""
+    import random
+    unknown = set(params or {}) - set(VESSELS)
+    if unknown:
+        raise SystemExit(f"eye_vessels: unknown params {sorted(unknown)}")
+    P = {**VESSELS, **(params or {})}
+    rnd = random.Random(P["seed"])
+    off = tuple(rnd.uniform(-500.0, 500.0) for _ in range(3))
+    for m in eyes.data.materials:
+        nt = m.node_tree
+        grp = next((n for n in nt.nodes if n.type == "GROUP" and n.node_tree and n.node_tree.name.startswith("EnhancedEye")), None)
+        if grp is None:
+            continue
+        T = nt.nodes.new
+        geo = T("ShaderNodeNewGeometry")
+        co = T("ShaderNodeVectorMath"); co.operation = "MULTIPLY_ADD"
+        co.inputs[1].default_value = (1000.0 / P["cell_mm"],) * 3
+        co.inputs[2].default_value = off
+        nt.links.new(geo.outputs["Position"], co.inputs[0])
+        noise = T("ShaderNodeTexNoise"); noise.inputs["Scale"].default_value = 1.0; noise.inputs["Detail"].default_value = 3.0
+        nt.links.new(co.outputs[0], noise.inputs["Vector"])
+        dv = T("ShaderNodeVectorMath"); dv.operation = "MULTIPLY_ADD"
+        dv.inputs[1].default_value = (P["distort"],) * 3
+        nt.links.new(noise.outputs["Color"], dv.inputs[0]); nt.links.new(co.outputs[0], dv.inputs[2])
+        vor = T("ShaderNodeTexVoronoi"); vor.feature = "DISTANCE_TO_EDGE"; vor.inputs["Scale"].default_value = 1.0
+        nt.links.new(dv.outputs[0], vor.inputs["Vector"])
+
+        def ramp(src, lo, hi, a=0.0, b=1.0):
+            r = T("ShaderNodeMapRange"); r.interpolation_type = "SMOOTHSTEP"
+            r.inputs["From Min"].default_value, r.inputs["From Max"].default_value = lo, hi
+            r.inputs["To Min"].default_value, r.inputs["To Max"].default_value = a, b
+            nt.links.new(src, r.inputs["Value"])
+            return r.outputs["Result"]
+        line = ramp(vor.outputs["Distance"], 0.0, P["width"], 1.0, 0.0)
+        big = T("ShaderNodeTexNoise"); big.inputs["Scale"].default_value = 0.25; big.inputs["Detail"].default_value = 1.0
+        nt.links.new(co.outputs[0], big.inputs["Vector"])
+        keep = ramp(big.outputs["Fac"], *P["sparse"])
+        # d from the eye UV (same centres and radius as vitruvian_iris)
+        uvn = T("ShaderNodeUVMap"); uvn.uv_map = eyes.data.uv_layers.active.name
+        sep = T("ShaderNodeSeparateXYZ"); nt.links.new(uvn.outputs["UV"], sep.inputs[0])
+        right = T("ShaderNodeMath"); right.operation = "GREATER_THAN"; right.inputs[1].default_value = 0.5
+        nt.links.new(sep.outputs["X"], right.inputs[0])
+        cp = T("ShaderNodeMix"); cp.data_type = "VECTOR"
+        cp.inputs[4].default_value, cp.inputs[5].default_value = (*UV_CENTRES[0], 0.0), (*UV_CENTRES[1], 0.0)
+        nt.links.new(right.outputs[0], cp.inputs["Factor"])
+        dist = T("ShaderNodeVectorMath"); dist.operation = "DISTANCE"
+        nt.links.new(uvn.outputs["UV"], dist.inputs[0]); nt.links.new(cp.outputs[1], dist.inputs[1])
+        d = T("ShaderNodeMath"); d.operation = "DIVIDE"; d.inputs[1].default_value = IRIS_REL * EYEBALL_UV
+        nt.links.new(dist.outputs["Value"], d.inputs[0])
+        zone = ramp(d.outputs[0], P["d_from"], P["d_to"])
+        f1 = T("ShaderNodeMath"); f1.operation = "MULTIPLY"
+        nt.links.new(line, f1.inputs[0]); nt.links.new(keep, f1.inputs[1])
+        f2 = T("ShaderNodeMath"); f2.operation = "MULTIPLY"
+        nt.links.new(f1.outputs[0], f2.inputs[0]); nt.links.new(zone, f2.inputs[1])
+        # RGBA Mix sockets by index (6 A, 7 B, out 2), as eye_limbus
+        tint = T("ShaderNodeMix"); tint.data_type = "RGBA"; tint.name = "EyeVessels"
+        tint.inputs[6].default_value = (1.0, 1.0, 1.0, 1.0)
+        tint.inputs[7].default_value = (*P["tint"], 1.0)
+        nt.links.new(f2.outputs[0], tint.inputs["Factor"])
+        # after the canthus mix, colour only: MPFB's EyewhiteHeight turns EyeWhiteColor into sclera bump height,
+        # and a vessel there became a groove whose coat highlight read as a white line at any tint (probe dbg-grey)
+        dst = grp.inputs["EyeWhiteColor"]
+        src = dst.links[0].from_socket if dst.is_linked else None
+        mul = T("ShaderNodeMix"); mul.data_type = "RGBA"; mul.blend_type = "MULTIPLY"
+        mul.inputs["Factor"].default_value = 1.0
+        mul.inputs[6].default_value = tuple(dst.default_value)
+        if src is not None:
+            nt.links.new(src, mul.inputs[6])
+        nt.links.new(tint.outputs[2], mul.inputs[7])
+        nt.links.new(mul.outputs[2], dst)
+        g = grp.node_tree
+        if "EyeWhiteHeight" not in grp.inputs:
+            g.interface.new_socket("EyeWhiteHeight", in_out="INPUT", socket_type="NodeSocketColor")
+            gi = next(n for n in g.nodes if n.type == "GROUP_INPUT")
+            g.links.new(gi.outputs["EyeWhiteHeight"], g.nodes["EyewhiteHeight"].inputs["Color"])
+        grp.inputs["EyeWhiteHeight"].default_value = tuple(dst.default_value)
+        if src is not None:
+            nt.links.new(src, grp.inputs["EyeWhiteHeight"])
+    return "eye vessels: " + json_compact(P)
+
+
 # Step 3 (opt-in --eye-catchlight): corneal curvature in the coat normal plus one eye-only softbox.
 CORNEA = {"radius": 0.0078, "blend_mm": 0.5, "iris_spec": 0.0}
 SOFTBOX = {"size": (0.05, 0.05), "distance": 0.45, "power": 2.0, "target_d": 0.45, "target_screen": (-1.0, 0.6)}
