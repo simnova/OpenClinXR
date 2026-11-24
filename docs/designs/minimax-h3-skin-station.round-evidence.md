@@ -2172,3 +2172,23 @@ MY GRADE 1:1 (`eyes16/p63_ab-chain-sp3-r2.png`, `p63_ab-chain-kevin3.png` agains
 Decision: `optimise/recipe.py` `EYE_LOOK = ["--eye-look", "vitruvian", "--eye-catchlight", "--eye-limbus"]` (one flag list, no numbers; the numbers stay in `blender/eyes.py`), appended by `optimise.render_views` after the shine flags. Every replays.json run has a phenotype eye_color with a Vitruvian texture (green: spouse runs 1-3; brown: the other five). Kevin rendered with the default alone vs the explicit flags: render.json notes identical, pixel residual mean 1.0/255 spread over the whole region, max 5 (render noise). `--eye-parallax` and `--eye-vessels` stay opt-in. Architecture tests 8 OK. `python3 -m optimise.replay --jobs 6`: 64 of 64 ok, 1276 s.
 
 NOT TESTED: blue/hazel/dark_brown -r126 renders, the resident and Robert run1 chains with the default, evolve.py renders (they build their own flag list and do not take EYE_LOOK).
+
+## The default eye look on the untested chains and colours (item 18z64, 2026-11-24, $0, no change)
+
+Renders closeup_face lit 64 spp, render_views defaults plus `--eye-dump`, region 700 1150 1850 1500 (resident, Robert) and 700 1100 1850 1500 (Tara), placed from gridded 0.25x thumbnails of 16 spp full frames (`eyes16/<chain>/p64/grid.png`). Tara's colours use the `--eye-color` probe override. Numbers and sheets from `eyes16/p64_ab.py`; iris = eye-map d 0.40-0.90. Reference hue = the procedural `IRIS` major colour in Lab (no procedural blue exists).
+
+| render | iris Lab hue L/R | L* L/R | chroma L/R | reference hue |
+|---|---|---|---|---|
+| resident chain-resident-r2 (brown) | 59.0 / 59.3 | 13.6 / 15.4 | 15.8 / 17.6 | 63.8 |
+| Robert run2 chain-a36 (brown) | 59.1 / 59.0 | 14.9 / 16.3 | 16.6 / 18.2 | 63.8 |
+| Robert run1 chain-vh (brown) | 59.3 / 59.2 | 14.9 / 16.2 | 16.5 / 18.1 | 63.8 |
+| Tara t24, own brown (`p63/off`) | 59.4 / 58.6 | 16.9 / 17.7 | 18.8 / 20.1 | 63.8 |
+| Tara t24 `--eye-color blue` | 285.5 / 287.9 | 32.7 / 33.6 | 6.1 / 5.9 | none |
+| Tara t24 `--eye-color hazel` | 70.6 / 70.1 | 16.9 / 17.6 | 19.7 / 20.8 | 80.9 (minor 100.0) |
+| Tara t24 `--eye-color dark_brown` | 50.1 / 50.1 | 7.5 / 8.2 | 11.4 / 12.6 | 63.9 |
+
+MY GRADE 1:1 (`eyes16/p64_ab-chain-resident-r2.png`, `p64_ab-chain-a36.png`, `p64_ab-chain-vh.png`, `p64_colours.png` rows own/blue/hazel/dark_brown): on all three brown chains the photo iris fills the aperture to both lids with no sclera under it, the dark ring sits at the edge and the catchlight is one small highlight in the upper iris. Blue reads grey-blue with a faint lavender cast, hazel reads olive-gold and is distinct from brown, dark_brown reads dark red-brown. Each colour reads as its name. The offsets from reference are 10 deg (hazel) and 14 deg (dark_brown); green before 18z43 was 28 deg off and read teal.
+
+Decision: no VIT_HUE_BY entry. Hazel renders at the same L* as brown (16.9 vs 16.9); its difference from brown is hue alone.
+
+NOT TESTED: blue on a phenotype that carries it (no replays.json run has blue or hazel eyes), evolve.py renders with EYE_LOOK.
