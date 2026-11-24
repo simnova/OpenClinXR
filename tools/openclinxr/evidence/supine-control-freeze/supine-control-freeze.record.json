@@ -6,10 +6,10 @@
     "apps/ui-xr/public/xr-assets/environment/infinigen-stepdown.glb": "c7def44bda87d5d115d53c794f546ec6bf1b5ae655865f00df4262cdf538e6ab",
     "apps/ui-xr/public/xr-assets/environment/infinigen-surgical-ward.glb": "e8896ed8905266c54ec87191a50c48e73e755f9b887a527190b0ed7fba5bca27",
     "apps/ui-xr/public/generated-humanoids/mpfb-gown-adult-patient.glb": "107d7ec951744032298b5e4fafd1d14b33f4860538fe1480968db02678014864",
-    "apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb": "c2598f040962af5913cf5d9e5757ea0bc6a069bf59638d3929f8e8eae758e09d",
+    "apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb": "77994686444a19225b5d35c6c854e9242cb0eece76b7872cfdbe4af9d6dda7b6",
     "apps/ui-xr/public/generated-humanoids/mpfb-clinical-nurse-adult.glb": "ce10321833f92ccc5930fafbadfc8544c9b5ec715a33e71c96ebf5b4e5d6056e",
-    "apps/ui-xr/public/generated-humanoids/mpfb-clinical-physician-adult.glb": "d03c76e6ade274386ef3c741a324f9d46b1c290068ad88f7834e97dd84cf43b7",
-    "apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb": "622851f737f8e41085a2a71f3d9c75abfc6f306f7d70be49278f52f868f59c76"
+    "apps/ui-xr/public/generated-humanoids/mpfb-clinical-physician-adult.glb": "11864b6c4959ff23ecdab33634792bc6ea9d0c28b86c32a33e82f62cca9c9225",
+    "apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb": "8001db53fc763ab6ce90412cced720eb787c4b216eadd566c408c12bcd2863d1"
   },
   "staged": {
     "posture": "supine",
@@ -25,10 +25,10 @@
       "apps/ui-xr/public/xr-assets/environment/infinigen-stepdown.glb": 9308164,
       "apps/ui-xr/public/xr-assets/environment/infinigen-surgical-ward.glb": 9000208,
       "apps/ui-xr/public/generated-humanoids/mpfb-gown-adult-patient.glb": 10316520,
-      "apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb": 31754392,
+      "apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb": 31758424,
       "apps/ui-xr/public/generated-humanoids/mpfb-clinical-nurse-adult.glb": 12477104,
-      "apps/ui-xr/public/generated-humanoids/mpfb-clinical-physician-adult.glb": 12555088,
-      "apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb": 20116344
+      "apps/ui-xr/public/generated-humanoids/mpfb-clinical-physician-adult.glb": 12557960,
+      "apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb": 20119220
     }
   }
 }

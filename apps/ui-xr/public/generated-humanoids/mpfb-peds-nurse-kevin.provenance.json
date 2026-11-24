@@ -75,8 +75,8 @@
  "claimScope": "kevin_staff_kit_via_clothesservice_scrub_shirt_scrub_pants_mhair02_kept",
  "promotionGates": false,
  "generatedAt": "2026-11-02T19:13:49.000Z",
- "outputSha256": "622851f737f8e41085a2a71f3d9c75abfc6f306f7d70be49278f52f868f59c76",
- "outputBytes": 20116344,
+ "outputSha256": "8001db53fc763ab6ce90412cced720eb787c4b216eadd566c408c12bcd2863d1",
+ "outputBytes": 20119220,
  "licenceNoticeWrittenAt": "2026-09-10T17:27:31.899Z",
  "licenceNoticeNote": "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the components actually present in this file. Geometry, materials and animations are unchanged; only the glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here.",
  "albedoBakeWrittenAt": "2026-09-11T05:16:52.423Z",
@@ -264,6 +264,14 @@
   "textureSha256": "573275f6a79dfe92613db7be3cb6584e8e76ee616a225056f90f549274b911a3",
   "previousEyeSha12": "4066911e4dfb",
   "note": "eye plan Step 11 (item 18z50): -r114 iris, edge 113.8 px = MPFB procedural edge (was 133.5 px, 15.3 mm iris)"
+ },
+ "vitruvianEyeSwapR114L": {
+  "tool": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py",
+  "colour": "brown",
+  "texture": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown-r114l.png",
+  "textureSha256": "af49d3808f7026712e4acbb3cf21da4dbf326d959de4a731432ddf4554a7ac32",
+  "previousEyeSha12": "573275f6a79d",
+  "note": "eye plan Step 11 (item 18z57): limbal ring (18z54 limbus dark 0.35) baked into the -r114 iris (eyes/vitruvian_limbus_r114l.py); only the eye image moves."
  },
  "stages": [
   {

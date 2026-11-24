@@ -155,7 +155,9 @@ def main() -> None:
             continue
         if v.get("byteOffset", 0) > start:
             v["byteOffset"] = v.get("byteOffset", 0) + delta
-    doc["buffers"][0]["byteLength"] = len(new_bin)
+    # the end of the last bufferView, not len(new_bin): the BIN chunk carries up to 3 padding bytes, and
+    # counting them made a re-swap differ from a one-swap chain replay by 1-3 B (item 18z57)
+    doc["buffers"][0]["byteLength"] = max(v.get("byteOffset", 0) + v["byteLength"] for v in doc["bufferViews"])
     img["name"] = Path(tex_rel).stem
     img["mimeType"] = "image/png"
 

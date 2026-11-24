@@ -2003,7 +2003,7 @@ Tara t24 and Robert a36, closeup_face white and lit, 64 spp, `--eye-look vitruvi
 
 The plan's premise does not hold here: with `EyeWhiteColor` 1.0 the sclera renders at p95 L* 62-72 in white light, at or below the Vitruvian target 69.3, so it is not paper-white. The start point lowers it 5 L* on every eye and puts Tara's white-light sclera at b* 8.2-8.3, over the icterus cap of 8. Split on Tara: subsurface alone (`sss`, Y 1.0, b* 0) moves L* and b* by at most 0.5; colour alone (`col`) matches s76 within 0.5. MY GRADE 1:1 (`eyes16/p55_ab-<chain>.png`, base | s76, white over lit): s76 reads duller and greyer, the base already grey-pink under the lid. Not adopted; code reverted; the GLB bake base colour stays MPFB's 1.0 white under the canthus mix. NOT TESTED: a cited spectral sclera albedo, the 55-degree views, sclera-only coat noise.
 
-## Limbal ring in the GLB eye texture (item 18z56, 2026-11-24, $0, adopted as a texture set; not yet shipped)
+## Limbal ring in the GLB eye texture (item 18z56, 2026-11-24, $0, adopted as a texture set; shipped in 18z57)
 
 Eye plan Step 11 remainder. `eyes/vitruvian_limbus_r114l.py` applies the 18z54 limbus (dark 0.35, inner 0.92, edge 0.96, outer 1.04) in numpy to the five `vitruvian-iris-<c>-r114.png`, in linear light, d = distance / 113.8 px. Inside d 1.0 the pixel hands over to the iris's own edge colour (sampled at d 0.94 on the same ray) and is darkened toward 0.35; past 1.0 the darkened edge colour mixes to the sclera sampled at d 1.08. Pixels outside d 0.92-1.04 are asserted unchanged, so pupil and sclera bytes are kept. Output `vitruvian-iris-<c>-r114l.png`, about 18,000 px changed each, shas in `manifest.json` `limbus_r114l` (brown af49d3808f70, green 8e0547f175bf, blue 762c7aa9b5db, hazel 86898572fe4a, dark_brown 5f16cf2a94b5).
 
@@ -2024,3 +2024,37 @@ Scratch Kevin (`redit/p18z56/probe.py glb`: shipped GLB with the brown r114l spl
 | three_quarter_lit | 177 | -1.66 | -6.73 | n/a | 0 |
 
 MY GRADE (`redit/p18z56/ab-front-eyes-1x.png`, `ab-front_lit-1x.png`, `ab-three_quarter_lit-1x.png`; rows shipped / r114l; checked on the x4 nearest copies): the iris is about 19 px wide, so the ring is about 1 px. At 1:1 the iris border is darker and the iris separates more cleanly from the sclera on both eyes in both views; on x4 the r114l row shows a continuous dark rim. The change is small at 1:1. No grey halo, no arcus. The four brighter pixels sit on the iris edge and form no ring. Adopted as the texture set. The shipped GLBs, `anny/iris_palette.py` and the consumer sha pins still carry -r114; the switch is item 18z57. NOT TESTED: the r114l textures in a Cycles station render, the green/blue/hazel/dark_brown sets in any GLB, the runtime ES catchlight module.
+
+## The -r114l limbal ring in the shipped GLBs (item 18z57, 2026-11-24, $0, adopted)
+
+`anny/iris_palette.py` points every Vitruvian entry (both maps, five colours) at `vitruvian-iris-<c>-r114l.png`. `redit/p18z57/swap.py` runs `apply_vitruvian_eye_texture.py --block-key vitruvianEyeSwapR114L` on the four carriers from HEAD's bytes and splices each sidecar change onto HEAD's text (the two output lines plus the new block after `vitruvianEyeSwapR114`); the tool's census asserts only the eye image moved.
+
+| GLB | colour | image | eye sha12 | GLB sha12 | bytes |
+|---|---|---|---|---|---|
+| mpfb-peds-nurse-kevin | brown | [3] | 573275f6a79d -> af49d3808f70 | 622851f737f8 -> 8001db53fc76 | 20,116,344 -> 20,119,220 |
+| mpfb-ob-patient-aisha | brown | [4] | 573275f6a79d -> af49d3808f70 | e0ff9b13a8dc -> cf35db426d13 | 22,206,396 -> 22,209,272 |
+| mpfb-family-partner-adult | green | [4] | 78bb2088113d -> 8e0547f175bf | c2598f040962 -> 77994686444a | 31,754,392 -> 31,758,424 |
+| mpfb-clinical-physician-adult | brown | [3] | 573275f6a79d -> af49d3808f70 | d03c76e6ade2 -> 11864b6c4959 | 12,555,088 -> 12,557,960 |
+
+The first swap did not reproduce through Kevin's chain: the replay from 40492951 (`redit/p18z57/replay.py`) and the re-swapped shipped file had identical BIN chunks and bufferViews and differed only in `buffers[0].byteLength` (19588764 vs 19588765). The tool set it to `len(new_bin)`, which counts the BIN chunk's padding, so each swap on an already-swapped GLB carried 1-3 padding bytes into the declared length; HEAD's four GLBs declare 1-3 B past their last bufferView. The tool now sets `byteLength` to the end of the last bufferView, which depends only on the layout. After the fix: Kevin's replay through the S9 driver (`--eye-colour brown`) and run-chain.test.ts stage 22-24 replay both give 8001db53fc76, the shipped bytes; Aisha's byteLineage level (cp + swap from the 48f258ec8 pre-image, `redit/p18z57/level_check.py`) gives cf35db426d13, the shipped bytes. The level and the manifest stage 24 argv are unchanged: both resolve the texture through the palette.
+
+The swap tool shifts later bufferViews by the PNG size delta without padding it to 4, so it can leave accessor bufferViews off 4-byte alignment: Kevin had 20 of 48 misaligned at HEAD, 43 after this swap (`redit/p18z57/cmp.py`). three.js slices each bufferView into its own ArrayBuffer and loads them; a strict glTF validator would flag them. Not fixed in this item.
+
+Re-pinned (`redit/p18z57/repin.py`, `repin_interim.py`, `repin_rows.py`): the peds-cast constants (renamed VITR_BROWN_R114L / VITR_GREEN_R114L), eye-colour-is-case-driven brown/green lists, case-authored-iris Kevin pin, a-brown-iris-renders-brown-not-red palette paths, unbound-texture Aisha bytes (boundBytes +2870), applied-visemes Aisha and physician, teeth-seat measure json, canonical staging and the frozen supine scene plan (physician, partner), supine control freeze record, nurse-footprint untouched list, physician walk contact phases, eyes census (`irisTextureBytes` 655184 -> 658054) and mouth census/compat rows (Aisha), sternal-T classify, the trellis plan rows plus both ladders through `trellis/repin-decimation-rows.py` (Kevin's teethSwapB1 sourceSha256 was still at its pre-18z52 sidecar and now binds the live one), the Kevin manifest stage 24 note. The texture-dwarf partner ratio fell below its 9.908 pin (the green eye image grew 4031 B) and still passes.
+
+Tests after rebuilding factory-station-core and asset-registry dist: 1072 passed across the touched suites. Failing for absent inputs: run-chain family-partner P1 (provider-cache hair), tearline (asset store), the hair .mhmat and hm08-mouth bakes (Blender), the shipped-lower fit (garment .obj sources), the mesh2motion library clip, the nurse hide-footprint cv2 licence metadata, and sclera-shade's faceless-image refusal (does not read a shipped GLB).
+
+`pnpm asset:model-vetting:glb-grade` on the four HEAD GLBs (`redit/p18z57/<actor>-before.glb`, untracked) and the four shipped, 4096 px, self-check agrees on all eight (run `redit/p18z57/grade/2026-11-24T19-47-27Z`, untracked). Changed pixels below the header label, eye boxes only:
+
+| GLB | view | px changed | mean dL* | min dL* | px darker > 3 L* | px brighter > 1 L* |
+|---|---|---|---|---|---|---|
+| kevin | front_lit | 185 | -2.40 | -10.10 | 70 | 3 (max +4.1) |
+| kevin | three_quarter_lit | 179 | -1.63 | -6.73 | 32 | 2 (max +3.8) |
+| aisha | front_lit | 247 | -2.19 | -9.01 | 70 | 0 |
+| aisha | three_quarter_lit | 204 | -1.87 | -6.51 | 46 | 0 |
+| partner | front_lit | 260 | -2.46 | -8.75 | 89 | 0 |
+| partner | three_quarter_lit | 247 | -1.85 | -7.70 | 54 | 0 |
+| physician | front_lit | 205 | -1.63 | -6.91 | 72 | 11 (max +33.2) |
+| physician | three_quarter_lit | 186 | -1.50 | -6.91 | 40 | 6 (max +13.0) |
+
+MY GRADE (`redit/p18z57/ab/<actor>-<view>-1x.png`, rows HEAD / shipped, checked on the x4 nearest copies): on all four actors the iris border is darker and continuous on both eyes, the light band between iris and sclera is gone, iris colour is unchanged, and there is no grey halo or arcus. The change is small at 1:1. The physician's brighter pixels are isolated at the iris edge and do not form a ring on the x4 copy. The skin station's `eyes.VIT_TEX` stays on -r114: its `--eye-limbus` flag draws the same ring at render time, and the -r114l texture under that flag would apply it twice. NOT TESTED: any Cycles render of the shipped GLBs, the runtime ES catchlight module, blue/hazel/dark_brown -r114l in a GLB (no case actor carries them).

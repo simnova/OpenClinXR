@@ -120,10 +120,11 @@ describe("a case-authored iris reaches the shipped asset", () => {
     // st-viteye r2: the case brown is carried by the Vitruvian resample
     // (producer output 4066911e4dfb), not the pack bytes. Same case, same
     // colour, new carrier. Item 18z50: the -r114 brown (iris edge 113.8 px), 573275f6a79d.
+    // Item 18z57: the -r114l brown (limbal ring baked in), af49d3808f70.
     expect(
       irisOf(NURSE)!.sha,
       "the nurse's case authors brown; a flip to blue would be the role cast overriding the case",
-    ).toBe("573275f6a79d");
+    ).toBe("af49d3808f70");
   });
 
   it("(4) COUNTERWEIGHT: the iris stays a real staged texture, not a recolour", () => {
