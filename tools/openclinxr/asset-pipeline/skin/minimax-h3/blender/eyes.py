@@ -241,8 +241,9 @@ def eye_pixel_map(eyes, cam, res: int, region=None) -> dict:
 # yet (plan Step 7): it keeps the procedural iris, stated in the render notes.
 VIT_DIR = "tools/openclinxr/asset-pipeline/eyes/vitruvian"
 VIT_TEX = {"brown": "vitruvian-iris-brown.png", "hazel": "vitruvian-iris-hazel.png",
-           "green": "vitruvian-iris-green.png", "blue": "vitruvian-iris-blue.png"}
-VIT_PROCEDURAL = {"dark_brown"}
+           "green": "vitruvian-iris-green.png", "blue": "vitruvian-iris-blue.png",
+           "dark_brown": "vitruvian-iris-dark_brown.png"}   # dark_brown: eyes/vitruvian_derive_dark_brown.py (18z45)
+VIT_PROCEDURAL: set[str] = set()
 VIT_CENTRES_PX = ((296.9, 723.9), (722.7, 302.5))   # same order as UV_CENTRES
 VIT_RADIUS_PX = 133.5
 IRIS_MASK = (0.97, 1.00)   # photo -> procedural iris border across this band of PositionWithinIris (1.0 = iris edge)

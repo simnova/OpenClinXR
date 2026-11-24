@@ -1846,3 +1846,20 @@ Eye plan step 6. `render_skin --eye-lid-shade` multiplies the eye Base Color by 
 | Tara R | -8.4 / -9.6 / -11.3 | 31.5 / 30.3 / 28.6 | 18.1 / 18.1 / 18.0 | 59.2 / 59.2 / 59.2 |
 
 MY GRADE 1:1: 2 mm / 0.82 is not visible without a diff; 3 mm / 0.65 reads as a soft shadow under the upper lid on the lateral sclera, with no band edge and no ptosis look. The x8 diff follows the lid margin on both actors. Adopted `LID = band 3.0, dark 0.65`; the flag stays opt-in like `--eye-catchlight`. Robert's fit rests on 4 columns, the minimum the code accepts. The eye plan's Step 6 range was dark 0.80-0.90 and band under 3 mm; 0.82 measured invisible, so the adopted values sit outside it, and the 1:1 grade shows no ptosis look. The lash shadow-ray mix stays off because the band does not grade flat.
+
+## dark_brown photo iris (item 18z45, 2026-11-24, $0, adopted)
+
+Eye plan Step 7. `--eye-look` sent dark_brown to the procedural iris (`eyes.VIT_PROCEDURAL`), because the resample made no dark_brown and its EXR sources are not on this machine. `eyes/vitruvian_derive_dark_brown.py` derives `vitruvian-iris-dark_brown.png` from the committed brown texture: OKLab L x 0.72 and chroma x 0.85 inside each iris disc, hue kept, weight fading to 0 across the outer half of the limbus band. The pupil stamp and every pixel outside the discs are byte-identical to brown (asserted), so the centre and limbus-radius gate of the brown texture carries over. Output sha a89b4bae, recorded in `eyes/vitruvian/manifest.json` with the source sha; reruns reproduce it. `eyes.VIT_TEX` maps dark_brown to it, `VIT_PROCEDURAL` is empty, and an unknown colour still exits. `render_skin --eye-color` overrides the phenotype colour for probes (no case authors dark_brown yet).
+
+closeup_face lit, 64 spp, `--eye-catchlight`, eye_metrics; fibre = p90-p10 L* over the iris annulus. Renders `minimax-skin-store/eyes16/<chain>/p45/{br,db,dbp}`.
+
+| actor | look | iris L* L/R | Lab hue | chroma | fibre L* |
+|---|---|---|---|---|---|
+| Tara | photo brown | 17.4 / 18.1 | 60.0 / 59.3 | 19.5 / 20.5 | 22.0 / 21.3 |
+| Tara | photo dark_brown | 7.8 / 8.4 | 50.7 / 50.9 | 11.9 / 12.9 | 12.3 / 11.8 |
+| Tara | procedural dark_brown | 11.9 / 11.9 | 56.2 / 56.1 | 10.8 / 11.2 | 16.3 / 16.8 |
+| resident | photo brown | 14.2 / 15.6 | 59.1 / 59.4 | 16.2 / 17.7 | 21.3 / 21.2 |
+| resident | photo dark_brown | 5.8 / 6.5 | 49.1 / 48.9 | 8.5 / 9.9 | 11.4 / 11.2 |
+| resident | procedural dark_brown | 9.8 / 10.5 | 55.3 / 55.8 | 8.7 / 9.5 | 15.3 / 15.9 |
+
+The plan's 15-21 deg hue gate came from rows 3 and 22, which use a different hue measure; on eye_metrics' Lab hue the gate applied is "below brown in L*, fibres visible". MY GRADE 1:1: photo dark_brown reads as a dark brown iris with stroma fibres and crypts visible on both actors, and the pupil edge holds (pupil L* 0.8 against iris 5.8-8.4). eye_metrics' pupil diameter reads 4-9 px larger on dark_brown because iris pixels fall under its L* 15 pupil threshold; the pupil stamp is unchanged.
