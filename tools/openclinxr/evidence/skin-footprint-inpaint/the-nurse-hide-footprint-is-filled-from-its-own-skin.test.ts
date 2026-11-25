@@ -141,9 +141,9 @@ function kevinExpectedSha(): string {
 // (apply_vitruvian_eye_texture.py; was 8c3ab05cf2da… and 9f7e3c13abe2…).
 const GLB_SHAS: Record<string, string> = {
   "mpfb-clinical-physician-adult.glb":
-    "4fefde74b0162b372c119e0b2bd02693265d1ed8826377cca5222db62637216b",
+    "1ba048bc9d54b891b6707df7cdd7ebd20c1cae002d466379a0a8fd046b04c264",
   "mpfb-family-partner-adult.glb":
-    "6faafe8e1b957cff053fd9038a753f05329ac823224b52aeeb2b0a1e397876fa",
+    "f570806a2c7201022b8e52e2de1a2894cf46a5ce33c5946d7abbfd98400a3470",
   "mpfb-gown-adult-patient.glb":
     "107d7ec951744032298b5e4fafd1d14b33f4860538fe1480968db02678014864",
   "mpfb-gown-ed-robert-hayes.glb":

@@ -75,7 +75,7 @@
  "claimScope": "kevin_staff_kit_via_clothesservice_scrub_shirt_scrub_pants_mhair02_kept",
  "promotionGates": false,
  "generatedAt": "2026-11-02T19:13:49.000Z",
- "outputSha256": "4d67d94c3e150e6128f90dcc5defaa16d064109a7490923ab964b74f3c9fd3c3",
+ "outputSha256": "55cfab1ce3f02d54bb679b50e48162eda6b9d78875f67670958845acb7c10352",
  "outputBytes": 20130804,
  "licenceNoticeWrittenAt": "2026-09-10T17:27:31.899Z",
  "licenceNoticeNote": "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the components actually present in this file. Geometry, materials and animations are unchanged; only the glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here.",
@@ -288,6 +288,15 @@
   "textureSha256": "440649964da7a06555209bf8d85a7fd5405d3b6b580357eaf2d9f12cd809910c",
   "previousEyeSha12": "e32ea411822a",
   "note": "eye plan Step 11 (item 18z74): limbal ring as a darkening mask on the iris's own colour (eyes/vitruvian_limbus_r114l.py --radius 126 --mode multiply; the -r126l ring read grey on green); only the eye image moves."
+ },
+ "vitruvianEyeRoughness010": {
+  "tool": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py",
+  "colour": "brown",
+  "texture": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown-r126m.png",
+  "textureSha256": "440649964da7a06555209bf8d85a7fd5405d3b6b580357eaf2d9f12cd809910c",
+  "previousEyeSha12": "440649964da7",
+  "eyeRoughnessFactor": 0.1,
+  "note": "item 18z77: eye material roughnessFactor 0.5 -> 0.1 (apply_vitruvian_eye_texture.EYE_ROUGHNESS); the env specular lobe at 0.5 veiled the pupil (runtime portrait rig pupil 17-36 -> 1-5 sRGB); eye image unchanged."
  },
  "stages": [
   {
