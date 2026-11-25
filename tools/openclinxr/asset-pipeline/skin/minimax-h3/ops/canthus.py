@@ -32,6 +32,7 @@ MARGIN = (-0.6, 0.9)        # mm, s band of the wet lid margin (low-poly facet s
 CARUNCLE = (1.78, 2.64, 0.96)  # mm: centre medial of the aperture end, half-width u, half-height w (evolve t17b)
 CARUNCLE_SMAX = 6.0         # mm hull distance; 3.6 drops the medial upper-fold skin blob at s 3.95..5.3 (item 16t)
 PLICA = (0.0, 1.6)          # mm lateral of the aperture end, along the margin
+CARUNCLE_REF_L = 0.0        # >0: caruncle L offset scales by skin_l / this (darker skin, smaller drop); 0 = fixed offset
 PUNCTUM_U = 2.5             # mm lateral of the aperture end (~6 mm from the commissure)
 PUNCTUM_R = (0.17, 0.6)     # mm: opening radius, papilla radius
 # Lab targets (L, a, b); L relative to local skin where noted
@@ -188,15 +189,16 @@ def main() -> None:
     ap.add_argument("--dry", default="", help="comma-separated zones whose roughness is kept")
     ap.add_argument("--wet-core", type=float, default=0.72,
                     help="roughness mask = clip((mask - core) / (1 - core)): shrinks the wet area inside each zone")
-    ap.add_argument("--params", help="JSON overriding caruncle/caruncle_smax/plica/target_<zone>/rough_<zone>/relief/wet_core/mottle/feather")
+    ap.add_argument("--params", help="JSON overriding caruncle/caruncle_smax/caruncle_ref_L/plica/target_<zone>/rough_<zone>/relief/wet_core/mottle/feather")
     a = ap.parse_args()
     a.mottle, a.feather = 3.7, 1.65
     if a.params:
-        global CARUNCLE, PLICA, CARUNCLE_SMAX
+        global CARUNCLE, PLICA, CARUNCLE_SMAX, CARUNCLE_REF_L
         g = json.loads(Path(a.params).read_text(encoding="utf-8"))
         CARUNCLE = tuple(g.get("caruncle", CARUNCLE))
         PLICA = tuple(g.get("plica", PLICA))
         CARUNCLE_SMAX = float(g.get("caruncle_smax", CARUNCLE_SMAX))
+        CARUNCLE_REF_L = float(g.get("caruncle_ref_L", CARUNCLE_REF_L))
         for k in list(TARGET):
             TARGET[k] = tuple(g.get(f"target_{k}", TARGET[k]))
         for k in list(ROUGH):
@@ -228,6 +230,8 @@ def main() -> None:
                 alb = np.where(m[..., None] > 0.5, np.array(DEBUG[k]), alb)
                 continue
             t = np.array(TARGET[k], np.float64)
+            if k == "caruncle" and CARUNCLE_REF_L > 0:
+                t[0] *= skin_l / CARUNCLE_REF_L
             if k != "pit":
                 t[0] += skin_l
             lab = lab * (1 - m[..., None]) + t * m[..., None]
