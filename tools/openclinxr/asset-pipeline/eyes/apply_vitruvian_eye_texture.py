@@ -37,9 +37,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(REPO_ROOT / "tools/openclinxr/asset-pipeline/anny"))
-from iris_palette import iris_diffuse_override  # noqa: E402
-
-EYE_ROUGHNESS = 0.1  # item 18z77: 0.2 still hazes the partner's pupil under an env map
+from iris_palette import EYE_ROUGHNESS, iris_diffuse_override  # noqa: E402,F401
 
 
 def sha12(b: bytes) -> str:
