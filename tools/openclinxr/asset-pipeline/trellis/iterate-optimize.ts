@@ -25,10 +25,10 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync, statSync, copyFileSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { NodeIO } from "@gltf-transform/core";
+import { NodeIO, type Document, type Mesh, type Node, type Primitive, type Skin } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { withComputeSlot } from "@openclinxr/compute-slots/slots";
-import { simplify, simplifyPrimitive, weld, weldPrimitive, quantize } from "@gltf-transform/functions";
+import { compactPrimitive, simplify, simplifyPrimitive, weld, weldPrimitive, quantize } from "@gltf-transform/functions";
 import { MeshoptSimplifier } from "meshoptimizer";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -150,6 +150,7 @@ export function parseIterateOptimizeArgv(argv: string[]) {
   let facePreserving = false;
   let facePreservingRatio = 0;
   const facePreservingKeep: string[] = [];
+  const faceLock: string[] = [];
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--input") input = argv[++i] ?? "";
     else if (argv[i] === "--out") out = argv[++i] ?? "";
@@ -166,6 +167,13 @@ export function parseIterateOptimizeArgv(argv: string[]) {
         throw new Error("--face-preserving-keep requires a non-empty value that does not start with --");
       }
       facePreservingKeep.push(nxt);
+      i += 1;
+    } else if (argv[i] === "--face-lock") {
+      const nxt = argv[i + 1];
+      if (nxt === undefined || nxt.length === 0 || nxt.startsWith("--")) {
+        throw new Error("--face-lock requires a non-empty value that does not start with --");
+      }
+      faceLock.push(nxt);
       i += 1;
     }
   }
@@ -195,10 +203,21 @@ export function parseIterateOptimizeArgv(argv: string[]) {
       throw new Error(`invalid --face-preserving-keep regex: ${String(e)}`);
     }
   }
+  let faceLockRes: RegExp[] = [];
+  if (faceLock.length > 0) {
+    if (!facePreserving) {
+      throw new Error("--face-lock requires --face-preserving");
+    }
+    try {
+      faceLockRes = faceLock.map((s) => new RegExp(s));
+    } catch (e) {
+      throw new Error(`invalid --face-lock regex: ${String(e)}`);
+    }
+  }
   if (facePreserving && target) {
     throw new Error("--face-preserving cannot combine with --target (bake/render stage-only mode)");
   }
-  return { input: resolveInput(input), out: resolveOut(out), bake, render, target: target ? resolveInput(target) : "", bakeRes, renderOut, facePreserving, facePreservingRatio, facePreservingKeep, facePreservingKeepRes };
+  return { input: resolveInput(input), out: resolveOut(out), bake, render, target: target ? resolveInput(target) : "", bakeRes, renderOut, facePreserving, facePreservingRatio, facePreservingKeep, facePreservingKeepRes, faceLock, faceLockRes };
 }
 
 function parseArgs(argv: string[]) {
@@ -295,31 +314,95 @@ export async function countFaceTris(glbPath: string): Promise<{ tris: number; fa
   return { tris: Math.round(tris), face: Math.round(face) };
 }
 
+/** Skin joints at or below `head` (MPFB: head, jaw, eye.*, orbicularis*, levator*, ...). */
+function headJointIndices(skin: Skin): Set<number> {
+  const joints = skin.listJoints();
+  const head = joints.find((j) => j.getName() === "head");
+  const out = new Set<number>();
+  if (!head) return out;
+  const under = new Set<Node>([head]);
+  const walk = (n: Node) => n.listChildren().forEach((c) => { under.add(c); walk(c); });
+  walk(head);
+  joints.forEach((j, i) => { if (under.has(j)) out.add(i); });
+  return out;
+}
+
+/** 1 for vertices whose dominant JOINTS_0 joint is in `heads`. */
+function headVertexLock(prim: Primitive, heads: Set<number>): Uint8Array | null {
+  const joints = prim.getAttribute("JOINTS_0");
+  const weights = prim.getAttribute("WEIGHTS_0");
+  if (!joints || !weights || heads.size === 0) return null;
+  const lock = new Uint8Array(joints.getCount());
+  const j: number[] = [];
+  const w: number[] = [];
+  for (let v = 0; v < lock.length; v++) {
+    joints.getElement(v, j);
+    weights.getElement(v, w);
+    let best = 0;
+    for (let k = 1; k < w.length; k++) if (w[k]! > w[best]!) best = k;
+    if (w[best]! > 0 && heads.has(j[best]!)) lock[v] = 1;
+  }
+  return lock;
+}
+
+/** simplifyPrimitive with meshopt vertex_lock (gltf-transform 4.3 has no lock option). */
+function simplifyPrimitiveLocked(doc: Document, prim: Primitive, ratio: number, lock: Uint8Array): number {
+  const position = prim.getAttribute("POSITION")!;
+  const srcIndices = prim.getIndices()!;
+  const positions = new Float32Array(position.getArray()!);
+  const indices = new Uint32Array(srcIndices.getArray()!);
+  const target = Math.floor((ratio * indices.length) / 3) * 3;
+  const [dst] = MeshoptSimplifier.simplifyWithAttributes(
+    indices, positions, 3, new Float32Array(0), 0, [], lock, target, FACE_PRESERVING_ERROR,
+  );
+  prim.setIndices(doc.createAccessor().setType("SCALAR").setBuffer(srcIndices.getBuffer()).setArray(new Uint32Array(dst)));
+  if (srcIndices.listParents().length === 1) srcIndices.dispose();
+  compactPrimitive(prim);
+  if (position.getCount() <= 65534) prim.getIndices()!.setArray(new Uint16Array(prim.getIndices()!.getArray()!));
+  return lock.reduce((a, b) => a + b, 0);
+}
+
 /** HB-05 face-preserving rung: weld then simplifyPrimitive on non-face primitives only.
  * Meshes whose name matches any of keepRes are skipped exactly like FACE_RE
- * meshes (values live in the manifest argv, not in code). */
+ * meshes (values live in the manifest argv, not in code).
+ * Meshes matching any of lockRes (18z85 chain-facelock) keep every vertex whose
+ * dominant JOINTS_0 joint is `head` or below it: the eyelid and canthus skin lives
+ * in the body mesh, and decimating it faceted the inner corners (Kevin canthus
+ * edges p50 2.5 mm undecimated -> 7.0 mm at fp-r0.3). */
 export async function writeFacePreservingRung(
   input: string,
   output: string,
   ratio: number,
   keepRes: RegExp[] = [],
-): Promise<{ tris: number; face: number }> {
+  lockRes: RegExp[] = [],
+): Promise<{ tris: number; face: number; locked: number }> {
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
   const doc = await io.read(input);
+  const meshSkin = new Map<Mesh, Skin>();
+  for (const n of doc.getRoot().listNodes()) {
+    const m = n.getMesh();
+    const s = n.getSkin();
+    if (m && s) meshSkin.set(m, s);
+  }
+  let locked = 0;
   for (const mesh of doc.getRoot().listMeshes()) {
     if (FACE_RE.test(mesh.getName()) || mesh.getName() === GOWN_MARKER) continue;
     if (keepRes.some((re) => re.test(mesh.getName()))) continue;
+    const skin = meshSkin.get(mesh);
+    const heads = skin && lockRes.some((re) => re.test(mesh.getName())) ? headJointIndices(skin) : null;
     for (const prim of mesh.listPrimitives()) {
       try {
         weldPrimitive(prim);
       } catch {
         // A primitive that cannot weld still simplifies from its raw indices.
       }
-      simplifyPrimitive(prim, { simplifier: MeshoptSimplifier, ratio, error: FACE_PRESERVING_ERROR });
+      const lock = heads && prim.getIndices() ? headVertexLock(prim, heads) : null;
+      if (lock && lock.some((x) => x)) locked += simplifyPrimitiveLocked(doc, prim, ratio, lock);
+      else simplifyPrimitive(prim, { simplifier: MeshoptSimplifier, ratio, error: FACE_PRESERVING_ERROR });
     }
   }
   await io.write(output, doc);
-  return countFaceTris(output);
+  return { ...(await countFaceTris(output)), locked };
 }
 
 async function measureRung(
@@ -525,7 +608,7 @@ async function runBakeRenderStages(opts: {
 }
 
 async function main() {
-  const { input, out, bake, render, target, bakeRes, renderOut, facePreserving, facePreservingRatio, facePreservingKeep, facePreservingKeepRes } = parseArgs(process.argv.slice(2));
+  const { input, out, bake, render, target, bakeRes, renderOut, facePreserving, facePreservingRatio, facePreservingKeep, facePreservingKeepRes, faceLock, faceLockRes } = parseArgs(process.argv.slice(2));
   if (!existsSync(input)) {
     console.error("missing input", input);
     process.exit(2);
@@ -541,24 +624,26 @@ async function main() {
     const base = path.basename(input).replace(/\.glb$/i, "");
     const rungs = [];
     const includeKeep = facePreservingKeep.length > 0;
+    const includeLock = faceLock.length > 0;
     for (const ratio of ratios) {
       const dest = path.join(out, `${base}-fp-r${ratio}.glb`);
-      const counts = await writeFacePreservingRung(input, dest, ratio, facePreservingKeepRes);
+      const counts = await writeFacePreservingRung(input, dest, ratio, facePreservingKeepRes, faceLockRes);
       rungs.push({
         label: `fp-r${ratio}`,
         ratio,
         error: FACE_PRESERVING_ERROR,
         ...(includeKeep ? { keep: facePreservingKeep } : {}),
+        ...(includeLock ? { lockedVertices: counts.locked } : {}),
         triangleCount: counts.tris,
         faceTriangles: counts.face,
         path: dest,
         bytes: statSync(dest).size,
       });
-      console.log(`  fp-r${ratio} → ${counts.tris} tris (face ${counts.face})`);
+      console.log(`  fp-r${ratio} → ${counts.tris} tris (face ${counts.face}${includeLock ? `, locked ${counts.locked}` : ""})`);
     }
     writeFileSync(
       path.join(out, "face-preserving-rungs.json"),
-      JSON.stringify({ input, mode: "face-preserving", error: FACE_PRESERVING_ERROR, ...(includeKeep ? { keep: facePreservingKeep } : {}), rungs }, null, 2) + "\n",
+      JSON.stringify({ input, mode: "face-preserving", error: FACE_PRESERVING_ERROR, ...(includeKeep ? { keep: facePreservingKeep } : {}), ...(includeLock ? { faceLock } : {}), rungs }, null, 2) + "\n",
     );
     return;
   }

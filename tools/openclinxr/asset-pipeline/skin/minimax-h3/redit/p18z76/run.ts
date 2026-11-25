@@ -3,6 +3,7 @@
 //   pnpm exec tsx tools/openclinxr/asset-pipeline/skin/minimax-h3/redit/p18z76/run.ts   (from the repo root)
 // Optional (18z77): run.ts <glb-dir> <tag,tag,...> <out-dir> [rig,rig,...] loads <glb-dir>/<actor>-<tag>.glb and
 // writes <out-dir>/<actor>-<tag>-<rig>.png; the mask pass is per actor (texel classes do not depend on roughness).
+// 18z85: a fifth arg <actor,actor,...> replaces the two default actors.
 import { createServer } from "node:http";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -11,9 +12,9 @@ import { chromium } from "../../../../../evidence/lib/slotted-playwright.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../../../../../..");
-const [GLB_DIR, TAGS, OUT_ARG, RIG_ARG] = process.argv.slice(2);
+const [GLB_DIR, TAGS, OUT_ARG, RIG_ARG, ACTOR_ARG] = process.argv.slice(2);
 const OUT = OUT_ARG ? path.resolve(OUT_ARG) : path.join(HERE, "r");
-const ACTORS = ["mpfb-peds-nurse-kevin", "mpfb-family-partner-adult"];
+const ACTORS = ACTOR_ARG ? ACTOR_ARG.split(",") : ["mpfb-peds-nurse-kevin", "mpfb-family-partner-adult"];
 const VARIANTS = TAGS ? TAGS.split(",").map((t) => `-${t}`) : [""];
 const RIGS: Array<[string, number | null]> = RIG_ARG ? RIG_ARG.split(",").map((r) => [r, null]) : [
   ["studio-capture", null], ["portrait", null], ["portrait-noenv", null], ["portrait-notone", null],
