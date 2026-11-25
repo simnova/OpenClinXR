@@ -2370,3 +2370,45 @@ The response is a step between 0.05 and 0.15. With Distance 1.0 any height step 
 A plica fold on the sclera needs a curved edge (|x| varying with height) and a bump distance in mm in place of MPFB's 1.0: two numbers plus a group-level Distance change.
 
 NOT TESTED: spouse, face34 views, Bump Distance below 1.0.
+
+## Limbal ring as a darkening mask (item 18z74, 2026-11-25, $0, shipped)
+
+Operator round-18 verdict: "can you blend the ring around the iris, in the green eyes it's very apprent it's grey -but if it blended it would be better - (darkening mask would be ideal)".
+
+Cause: the Vitruvian photo carries its own grey limbus band. OKLab median over theta on the green original resampled to 126 px (`redit/p18z74/profile.py --resample`): C 5.3 at mid-iris (d 0.6-0.8, hue 159.7), 4.9 at d 0.90, 1.0-1.3 at d 0.96-1.00. Brown, blue and hazel drop at the same d (OKLCH remaps of one photo). The -r126l ring samples its colour at RING_D 0.94, inside that band, and multiplies it by 0.35, so the ring is a darkened grey: green -r126l C 1.1-1.2 at d 0.96-1.00, hue 127-134.
+
+`eyes/vitruvian_limbus_r114l.py --mode multiply` (manifest `limbus_r126m`; dark 0.6, feather 0.12, outer 1.04; feather is the one new number): from d 0.88 to 1.0 the texel mixes toward the iris shifted outward by the feather (the texture at d - 0.12 on the same ray, so fibres continue) and is multiplied by mix(1, dark, smoothstep(0.88, 1.0, d)); past 1.0 it mixes to the sclera as before. A first probe with one sample per ray at d 0.88 drew radial streaks over the outer iris at 1:1 and was replaced. `--scratch DIR [--dark K]` writes probes without touching the manifest.
+
+Texture profile, ring = d 0.94-1.00:
+
+| texture | mid-iris L / C / hue | ring min L (vs mid) | ring C | ring hue |
+|---|---|---|---|---|
+| green -r126l | 42.3 / 5.3 / 159.7 | 30.0 (-12.3) | 1.1-1.2 | 127-134 |
+| green -r126m dark 0.8 (per-ray probe) | | 37.4 (-4.9) | 4.4-5.0 | 156-157 |
+| green -r126m dark 0.6 | | 34.3 (-8.0) | 4.0-4.8 | 156-159 |
+| brown -r126m dark 0.8 (per-ray probe) | 39.3 / 6.3 / 53.8 | 34.7 (-4.6) | 5.3-6.0 | 51 |
+
+dark 0.8 sat inside the 4-6 L target but its render did not read darker than the iris rim; 0.6 matches the -r126l render darkness (below) with the hue kept.
+
+Grade: scratch GLBs (`redit/p18z74/swap.py`: the shipped GLB with the scratch PNG as its eye image, palette lookup redirected), `p18z61/eye_cam.py --mode beauty` at 3000 x 1200 px, Cycles 128 spp, shipped -r126l against the probe, `redit/p18z74/ab.py` (1:1 sheets 720 x 320 per eye, rendered OKLab radial profile), native crops `redit/p18z74/k06-<actor>-e0.png`. Rendered ring, r 118 / 124 px:
+
+| actor, eye | -r126l L, C, hue | -r126m L, C, hue | iris r 82 L, hue |
+|---|---|---|---|
+| partner e0 | 37.7/36.8, 2.1/1.4, 125/96 | 37.6/37.1, 2.8/2.2, 142/133 | 45.7, 159 |
+| partner e1 | 39.3/37.9, 2.0/1.1, 126/100 | 38.6/37.5, 3.0/2.7, 148/145 | 45.6, 161 |
+| Kevin e1 (r 112 / 118) | 37.9/35.9, 3.9/2.9, 45/42 | 38.2/36.5, 4.3/4.3, 45/46 | 38.9, 48 |
+
+MY GRADE (1:1): partner -r126l shows a distinct grey band round the green iris; -r126m has no grey band, the fibres run to the edge and the rim darkens to a deeper green that blends into iris and sclera. Kevin's rim reads darker brown, no grey. The rendered partner ring hue sits 12-26 deg off mid-iris (lid shadow and sclera inside the 2 px median); the texture ring is within 2 deg.
+
+Shipped (18z61 pattern): `anny/iris_palette.py` -> -r126m; `redit/p18z74/rebuild.py` replays the four GLBs through their chains; `redit/p18z74/ship.py` re-swaps HEAD's GLBs with `--block-key vitruvianEyeSwapR126M`, asserts each equals its replay, splices the sidecars and moves the pins; `redit/p18z74/notes.py` restores the 18z61 history text and regenerates both ladders ("per-row live assertions held").
+
+| GLB | eye image | GLB sha, bytes | misaligned accessor views |
+|---|---|---|---|
+| kevin | e32ea411822a -> 440649964da7 | 940a6ad7036b -> 4d67d94c3e15, 20130156 -> 20130804 | 0/48 |
+| aisha | e32ea411822a -> 440649964da7 | eaa0ee9e7a83 -> 876fe435360c, 22220192 -> 22220840 | 0/35 |
+| partner | 172a94277988 -> 24f980ccf73f | a9bb82d3d50b -> 6faafe8e1b95, 31768444 -> 31768820 | 0/47 |
+| physician | e32ea411822a -> 440649964da7 | 949030e91441 -> 4fefde74b016, 12568880 -> 12569528 | 0/51 |
+
+Re-pinned: VITR_BROWN_R126M / VITR_GREEN_R126M, eye-colour-is-case-driven, case-authored-iris, brown-iris palette paths, unbound-texture Aisha (boundBytes 16070948 -> 16071593), applied-visemes, teeth-seat measure, canonical staging, frozen scene plans, supine control freeze, nurse footprint, physician walk contact phases, eyes census (irisTextureBytes 668980 -> 669625), mouth census and compat, sternal-T classify, Kevin manifest stage 24 note, trellis rows and both ladders. Tests after rebuilding factory-station-core and asset-registry dist: the eight pin-carrying files 57 of 58 (nurse footprint cv2 licence metadata); run-chain, supine freeze, humanoid-bake-evidence, realism-head-evidence and trellis 406 passed, 9 failed, all absent-input failures 18z59 recorded (run-chain family-partner P1, tearline, sclera-shade faceless refusal, hm08 mouth).
+
+NOT TESTED: blue, hazel and dark_brown -r126m in a GLB (no case actor carries them); Aisha and the physician rendered (same brown image as Kevin); the skin station's render-time ring (`--eye-limbus`) is unchanged; glb-grade full-figure capture.

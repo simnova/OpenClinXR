@@ -75,8 +75,8 @@
  "claimScope": "kevin_staff_kit_via_clothesservice_scrub_shirt_scrub_pants_mhair02_kept",
  "promotionGates": false,
  "generatedAt": "2026-11-02T19:13:49.000Z",
- "outputSha256": "940a6ad7036b412b1ef9be638a94c03da2f2ff664ca34e3dce3f645c89668e05",
- "outputBytes": 20130156,
+ "outputSha256": "4d67d94c3e150e6128f90dcc5defaa16d064109a7490923ab964b74f3c9fd3c3",
+ "outputBytes": 20130804,
  "licenceNoticeWrittenAt": "2026-09-10T17:27:31.899Z",
  "licenceNoticeNote": "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the components actually present in this file. Geometry, materials and animations are unchanged; only the glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here.",
  "albedoBakeWrittenAt": "2026-09-11T05:16:52.423Z",
@@ -280,6 +280,14 @@
   "textureSha256": "e32ea411822a59cbebe0f996101cada4b0958cb2f6b3a47bf36f3c774cab8db2",
   "previousEyeSha12": "af49d3808f70",
   "note": "eye plan Step 11 (item 18z61): iris edge 126 px (14.2 mm; r114 12.8 mm showed sclera under the iris), limbal ring kept (eyes/vitruvian_limbus_r114l.py --radius 126); only the eye image moves."
+ },
+ "vitruvianEyeSwapR126M": {
+  "tool": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py",
+  "colour": "brown",
+  "texture": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown-r126m.png",
+  "textureSha256": "440649964da7a06555209bf8d85a7fd5405d3b6b580357eaf2d9f12cd809910c",
+  "previousEyeSha12": "e32ea411822a",
+  "note": "eye plan Step 11 (item 18z74): limbal ring as a darkening mask on the iris's own colour (eyes/vitruvian_limbus_r114l.py --radius 126 --mode multiply; the -r126l ring read grey on green); only the eye image moves."
  },
  "stages": [
   {

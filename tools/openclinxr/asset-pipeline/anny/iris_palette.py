@@ -55,14 +55,14 @@ _FAMILY_ROLE_TOKENS = ("family", "parent", "spouse", "guardian")
 # its Vitruvian texture through the SAME TEXTURE_OVERRIDES slot --eye-texture
 # uses; an explicit --eye-texture keeps precedence. eye_iris_colour unchanged.
 _IRIS_DIFFUSE_OVERRIDE_BY_PACK_ID = {
-    "brown": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown-r126l.png",
-    "green": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green-r126l.png",
-    "blue": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-blue-r126l.png",
+    "brown": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown-r126m.png",
+    "green": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green-r126m.png",
+    "blue": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-blue-r126m.png",
     # st-viteye: hazel is not a pack id (eye_iris_colour still refuses it —
     # no staged pack .mhmat), but it IS buildable: the CC0 Vitruvian polar
     # resample. The materializer catches the selector refusal for hazel only
     # and feeds this texture through the same TEXTURE_OVERRIDES slot.
-    "hazel": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-hazel-r126l.png",
+    "hazel": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-hazel-r126m.png",
 }
 
 
@@ -72,12 +72,14 @@ _IRIS_DIFFUSE_OVERRIDE_BY_PACK_ID = {
 # (eyes/vitruvian_limbus_r114l.py, dark 0.35). Item 18z61: the -r126l files (same tool, --radius 126) put the
 # edge at 126 px (14.2 mm), the smallest radius with no sclera above or below the iris on the shipped cast's
 # front view at rest (the r114 iris showed sclera under it on Kevin, the partner and the physician).
+# Item 18z74: the -r126m files (same tool, --mode multiply) replace the grey ring with the iris's own colour
+# darkened (dark 0.6, feather 0.12); the operator read the -r126l ring on the green iris as grey.
 _VITRUVIAN_IRIS_TEXTURE_BY_COLOUR = {
-    "hazel": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-hazel-r126l.png",
-    "brown": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown-r126l.png",
-    "green": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green-r126l.png",
-    "blue": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-blue-r126l.png",
-    "dark_brown": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-dark_brown-r126l.png",
+    "hazel": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-hazel-r126m.png",
+    "brown": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown-r126m.png",
+    "green": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green-r126m.png",
+    "blue": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-blue-r126m.png",
+    "dark_brown": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-dark_brown-r126m.png",
 }
 
 # Eye plan Step 11: a declared colour that is a darker shade of a pack id. eye_iris_colour

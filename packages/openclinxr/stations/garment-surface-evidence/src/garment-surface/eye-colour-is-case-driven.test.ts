@@ -129,8 +129,8 @@ const EYE_IRIS_PACK = new Set([
  */
 const IRIS_SHA_BY_COLOUR: Record<string, string[]> = {
   // -r114l Vitruvian (18z57; -r114 573275f6a79d/78bb2088113d in 18z50-18z51); the r2 4066911e4dfb/6435efc25382 no longer ship.
-  brown: ["4659691c7295", "e32ea411822a"],
-  green: ["b9864ac4f4fa", "172a94277988"],
+  brown: ["4659691c7295", "440649964da7"],
+  green: ["b9864ac4f4fa", "24f980ccf73f"],
   blue: ["572ddc93ab3e"],
 };
 
