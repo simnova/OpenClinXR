@@ -2566,3 +2566,29 @@ Normals are smooth (one normal per weld, none equal to its face normal); the fac
 Runtime (`redit/p18z76/run.ts`, three 0.184, studio-capture and portrait rigs, `redit/p18z83/rt`): Kevin shows the same angular wedges at both inner corners and planes on the nose bridge; the partner shows a straight crease from the R inner corner and a polygonal lower-lid line. Pupils 1-4 (unchanged from 18z77).
 
 A render-time subdiv is not a fix: it shrinks the lid margin off the 96-vert globe and away from the lashes. NOT TESTED: a GLB baked through the materializer's subdivided-body path (lids, lashes and globe fitted after the subdiv), and whether Kevin's decimation rung keeps the pre-decimation canthus density.
+
+## Canthus facets come from decimation of the body mesh (item 18z84, 2026-11-25, $0, no GLB change)
+
+No committed generated-humanoids GLB went through the subdivided-body path. `redit/p18z84/scan.py` counts mpfb_skin_ verts/tris per GLB and per committed revision (`--history`); the densest shipped body is the child at 11,075 / 19,802, and the materializer's subdiv default (2026-09-18, 26,756 -> 107,024 body tris) never reached the folder. Body density history:
+
+| actor | last undecimated revision | verts / tris | reducing commit | after |
+|---|---|---|---|---|
+| Kevin | 435d85314 (2026-09-11) | 10,865 / 19,242 | f6b335392 HB-05 face-preserving rung, ratio 0.3 | 3,651 / 5,771 |
+| partner | f8db140dc (2026-08-26) | 11,519 / 20,236 | 0f1d0b9c6 #695 meshopt in the humanoid pipeline | 4,997 / 8,094, now 4,715 / 7,461 |
+
+`iterate-optimize.ts` excludes meshes by name (`FACE_RE = /eye|brow|lash|teeth|tongue/i`); the eyelid and canthus skin is in the body mesh (`mpfb_<actor>_body`), so the face-preserving rung simplified it. The partner's sidecar says `unoptimized_post_blender_glb` and its body was reduced anyway.
+
+`redit/p18z83/normals.py`, 15 mm around each canthus:
+
+| GLB | welds | edge mm p50 / max |
+|---|---|---|
+| Kevin 435d85314 (undecimated) | 190 / 190 | 2.5 / 5.9 |
+| Kevin shipped | 16 / 24 | 7.0 / 13.0 |
+| partner f8db140dc (undecimated) | 163 / 163 | 2.5 / 6.7 |
+| partner shipped | 45 / 43 | 4.8 / 10.3 |
+| physician shipped | | 5.6 / 12.9 |
+| OB Aisha shipped | | 5.1 / 10.8 |
+
+MY GRADE 1:1, eye_cam beauty 3000 px (`redit/p18z84/ab-kevin.png`, `ab-partner.png`, shipped row from `redit/p18z83/r`): undecimated Kevin has a smooth inner corner with a small caruncle fold, lower lid on the globe, no wedge; undecimated partner has a smooth corner (that revision carries the August slab lashes and pale skin, so only the corner geometry compares). Runtime, three 0.184 portrait rig (`redit/p18z84/rt/*-predec-portrait.png` against `redit/p18z83/rt`): both undecimated heads show almond lids with no inner-corner wedge; the shipped ones show the wedges and the polygonal lid line. Pupils undecimated Kevin portrait p50 10-11.
+
+The fix is a face-locked decimation, not a subdivided rebake. meshoptimizer 1.0.1 (installed) exposes `simplifyWithAttributes(..., vertex_lock)`. Rebake chain `chain-facelock`, not started: (1) `iterate-optimize.ts --face-preserving` locks body-primitive vertices whose dominant JOINTS_0 joint is the head or a face joint, so the face skin keeps the 2.5 mm MPFB topology and the rest of the body takes the ratio; (2) per decimated cast actor, run it on the last undecimated pre-image (Kevin 435d85314; the partner needs the #695 pipeline step locked the same way and a re-bake, because f8db140dc predates its 2026-09-12 re-bakes) and replay every later byteLineage level in its sidecar on top, each level's chain replay equal to its own output as in 18z79; (3) re-grade with `redit/p18z84/run.py` + `ab.py` and the runtime rig; (4) re-pin consumers. NOT TESTED: which post-decimation levels address body vertices by index (they would need a re-run, not a byte replay), and the tri budget after the lock.
