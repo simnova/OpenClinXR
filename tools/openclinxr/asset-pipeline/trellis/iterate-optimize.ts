@@ -345,13 +345,20 @@ function headVertexLock(prim: Primitive, heads: Set<number>): Uint8Array | null 
   return lock;
 }
 
-/** simplifyPrimitive with meshopt vertex_lock (gltf-transform 4.3 has no lock option). */
+/** simplifyPrimitive with meshopt vertex_lock (gltf-transform 4.3 has no lock option).
+ * The ratio applies to triangles with no locked corner; the rest are counted at full. A target of
+ * ratio x all triangles is unreachable once the head is locked, and meshopt then collapsed the
+ * unlocked body to its error limit (18z86: Kevin's hands 1676 -> 55 tris, torso/arms 2462 -> 157). */
 function simplifyPrimitiveLocked(doc: Document, prim: Primitive, ratio: number, lock: Uint8Array): number {
   const position = prim.getAttribute("POSITION")!;
   const srcIndices = prim.getIndices()!;
   const positions = new Float32Array(position.getArray()!);
   const indices = new Uint32Array(srcIndices.getArray()!);
-  const target = Math.floor((ratio * indices.length) / 3) * 3;
+  let lockedTris = 0;
+  for (let t = 0; t < indices.length; t += 3) {
+    if (lock[indices[t]!] || lock[indices[t + 1]!] || lock[indices[t + 2]!]) lockedTris++;
+  }
+  const target = (lockedTris + Math.floor(ratio * (indices.length / 3 - lockedTris))) * 3;
   const [dst] = MeshoptSimplifier.simplifyWithAttributes(
     indices, positions, 3, new Float32Array(0), 0, [], lock, target, FACE_PRESERVING_ERROR,
   );
