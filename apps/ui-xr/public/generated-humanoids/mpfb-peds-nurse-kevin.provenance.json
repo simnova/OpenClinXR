@@ -75,8 +75,8 @@
  "claimScope": "kevin_staff_kit_via_clothesservice_scrub_shirt_scrub_pants_mhair02_kept",
  "promotionGates": false,
  "generatedAt": "2026-11-02T19:13:49.000Z",
- "outputSha256": "55cfab1ce3f02d54bb679b50e48162eda6b9d78875f67670958845acb7c10352",
- "outputBytes": 20130804,
+ "outputSha256": "ea2661ddfc576d953ab224b2111faae2736b14ddcab5dee6de441f825bb69aba",
+ "outputBytes": 20125156,
  "licenceNoticeWrittenAt": "2026-09-10T17:27:31.899Z",
  "licenceNoticeNote": "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the components actually present in this file. Geometry, materials and animations are unchanged; only the glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here.",
  "albedoBakeWrittenAt": "2026-09-11T05:16:52.423Z",
@@ -297,6 +297,15 @@
   "previousEyeSha12": "440649964da7",
   "eyeRoughnessFactor": 0.1,
   "note": "item 18z77: eye material roughnessFactor 0.5 -> 0.1 (apply_vitruvian_eye_texture.EYE_ROUGHNESS); the env specular lobe at 0.5 veiled the pupil (runtime portrait rig pupil 17-36 -> 1-5 sRGB); eye image unchanged."
+ },
+ "vitruvianEyeSwapR120M": {
+  "tool": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py",
+  "colour": "brown",
+  "texture": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown-r120m.png",
+  "textureSha256": "d838dfc65ddbd541e3885596be3c0853e6b38e945dfc1246e274e64f3b9896e2",
+  "previousEyeSha12": "440649964da7",
+  "eyeRoughnessFactor": 0.1,
+  "note": "eye plan Step 11 (item 18z79): iris edge 126 -> 120 px (13.5 mm), operator verdict round 19 (eyes/vitruvian_limbus_r114l.py --radius 120 --mode multiply); only the eye image moves."
  },
  "stages": [
   {

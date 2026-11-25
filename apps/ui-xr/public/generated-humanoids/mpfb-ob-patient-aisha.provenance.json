@@ -88,8 +88,8 @@
  ],
  "claimScope": "first_mpfb2_humanoid_promoted_to_a_station_cast_not_readiness",
  "promotionGates": false,
- "outputSha256": "e6c5d4aeafabf3a2c2574098e8daaac0135b5e321a776c2b3fce23237978a98a",
- "outputBytes": 22220840,
+ "outputSha256": "fb93cee590722522fcafccaa4f97b508fb507069b367b38ebbc919a942818307",
+ "outputBytes": 22215192,
  "fitTimeLower": {
   "garment": "punkduck_female_tight_jeans",
   "sourceObjFaces": 2108,
@@ -382,6 +382,15 @@
   "previousEyeSha12": "440649964da7",
   "eyeRoughnessFactor": 0.1,
   "note": "item 18z77: eye material roughnessFactor 0.5 -> 0.1 (apply_vitruvian_eye_texture.EYE_ROUGHNESS); the env specular lobe at 0.5 veiled the pupil (runtime portrait rig pupil 17-36 -> 1-5 sRGB); eye image unchanged."
+ },
+ "vitruvianEyeSwapR120M": {
+  "tool": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py",
+  "colour": "brown",
+  "texture": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown-r120m.png",
+  "textureSha256": "d838dfc65ddbd541e3885596be3c0853e6b38e945dfc1246e274e64f3b9896e2",
+  "previousEyeSha12": "440649964da7",
+  "eyeRoughnessFactor": 0.1,
+  "note": "eye plan Step 11 (item 18z79): iris edge 126 -> 120 px (13.5 mm), operator verdict round 19 (eyes/vitruvian_limbus_r114l.py --radius 120 --mode multiply); only the eye image moves."
  },
  "familyAlbedoEmbedR1": {
   "tool": "tools/openclinxr/asset-pipeline/skin/mpfb_skin_sheet.py",

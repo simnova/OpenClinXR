@@ -67,8 +67,8 @@ def set_sclera(p: dict) -> None:
 UV_CENTRES = ((0.295, 0.300), (0.705, 0.700))
 EYEBALL_UV = 0.285
 IRIS_REL = 0.39   # MPFB default; the procedural look keeps it
-VIT_IRIS_UV = 126 / 1024   # Vitruvian -r126 / shipped-GLB iris radius (item 18z61; manifest.json iris_radius_r126); 113.8 px 18z50-18z60
-VIT_IRIS_REL = VIT_IRIS_UV / EYEBALL_UV   # 0.4317: vitruvian_iris moves the procedural edge onto the photo's
+VIT_IRIS_UV = 120 / 1024   # Vitruvian -r120 / shipped-GLB iris radius (item 18z79; manifest.json iris_radius_r120); 126 px 18z61-18z78, 113.8 px 18z50-18z60
+VIT_IRIS_REL = VIT_IRIS_UV / EYEBALL_UV   # 0.4112: vitruvian_iris moves the procedural edge onto the photo's
 
 
 def iris_uv(eyes) -> float:
@@ -246,11 +246,11 @@ def eye_pixel_map(eyes, cam, res: int, region=None) -> dict:
 
 
 # Vitruvian CC0 iris textures resampled to the MakeHuman low-poly eye UV (eyes/vitruvian/manifest.json):
-# the -r126 set (eyes/vitruvian_derive_iris_radius.py --radius 126, 18z62) is the shipped -r126l without the
-# baked limbal ring (--eye-limbus draws it at render time); vitruvian_iris sets the procedural edge to 126 px
-# of 1024 (VIT_IRIS_REL); per-eye centres in image px (x right, y down).
+# the -r120 set (eyes/vitruvian_derive_iris_radius.py --radius 120, 18z79; -r126 18z62-18z78) is the shipped
+# -r120m without the baked limbal ring (--eye-limbus draws it at render time); vitruvian_iris sets the procedural
+# edge to 120 px of 1024 (VIT_IRIS_REL); per-eye centres in image px (x right, y down).
 VIT_DIR = "tools/openclinxr/asset-pipeline/eyes/vitruvian"
-VIT_TEX = {c: f"vitruvian-iris-{c}-r126.png" for c in ("brown", "hazel", "green", "blue", "dark_brown")}
+VIT_TEX = {c: f"vitruvian-iris-{c}-r120.png" for c in ("brown", "hazel", "green", "blue", "dark_brown")}
 VIT_PROCEDURAL: set[str] = set()
 VIT_CENTRES_PX = ((296.9, 723.9), (722.7, 302.5))   # same order as UV_CENTRES
 VIT_RADIUS_PX = VIT_IRIS_UV * 1024   # UV scale s = 1.0 at the VIT_IRIS_REL edge
@@ -275,7 +275,7 @@ def vitruvian_iris(eyes, eye_color: str | None, root, hue: float | None = None) 
     """Step 1: the Vitruvian photo iris replaces IrisMain.Color at PupilIrisColorSwitch only (iris disc),
     faded to the procedural border across IRIS_MASK, so MPFB's pupil, sclera (EyeWhiteColor and the
     canthus mix) and bump are untouched. IrisToEyeWhiteRelation is set to VIT_IRIS_REL, so the procedural
-    edge (and every reader of iris_uv) sits on the photo's 126 px edge. The texture is sampled at
+    edge (and every reader of iris_uv) sits on the photo's 120 px edge. The texture is sampled at
     c_tex + (uv - c_proc) x s with s = (VIT_RADIUS_PX / 1024) / iris_uv = 1.0."""
     import bpy  # type: ignore
     if eye_color in VIT_PROCEDURAL:

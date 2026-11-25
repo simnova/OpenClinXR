@@ -78,7 +78,7 @@ def shine(plan: dict) -> list[str]:
     return SHINE_MALE if plan.get("sex") == "male" else SHINE_FEMALE
 
 
-# Eye look, render_skin flags for every actor (eye plan gate 4, 18z63): Vitruvian photo iris at the 126 px edge,
+# Eye look, render_skin flags for every actor (eye plan gate 4, 18z63): Vitruvian photo iris at the 120 px edge (18z79),
 # corneal catchlight, limbal ring; hue/edge/ring numbers live in blender/eyes.py. Parallax and vessels stay opt-in.
 EYE_LOOK = ["--eye-look", "vitruvian", "--eye-catchlight", "--eye-limbus"]
 

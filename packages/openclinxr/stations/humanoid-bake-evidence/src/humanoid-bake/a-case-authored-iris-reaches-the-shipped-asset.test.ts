@@ -124,7 +124,7 @@ describe("a case-authored iris reaches the shipped asset", () => {
     expect(
       irisOf(NURSE)!.sha,
       "the nurse's case authors brown; a flip to blue would be the role cast overriding the case",
-    ).toBe("440649964da7");
+    ).toBe("d838dfc65ddb");
   });
 
   it("(4) COUNTERWEIGHT: the iris stays a real staged texture, not a recolour", () => {
