@@ -129,10 +129,14 @@ class FrontView:
         return out
 
     def aperture(self) -> tuple[np.ndarray, np.ndarray]:
-        """(u, w) mm of cells where the eye is the front surface."""
+        """(u, w) mm of cells where the eye is the front surface, largest connected region only:
+        skin-texel holes at the disc edge and above the lid also show the eye (item 18z70)."""
         vis = np.isfinite(self.eye) & (self.eye < self.skin)
+        _, lab, st, _ = cv2.connectedComponentsWithStats(vis.astype(np.uint8), connectivity=8)
+        main = (lab == 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA])))[vis]
         side = 1.0 if self.cen[0] > 0 else -1.0
-        return (self.X[vis] - self.cen[0]) * side * 1000, (self.Z[vis] - self.cen[2]) * 1000
+        u = (self.X[vis] - self.cen[0]) * side * 1000
+        return np.where(main, u, np.inf), (self.Z[vis] - self.cen[2]) * 1000   # inf keeps the sort order of other cells
 
 
 def smooth01(x: np.ndarray, a: float, b: float) -> np.ndarray:
