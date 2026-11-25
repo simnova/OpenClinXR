@@ -2459,3 +2459,21 @@ The grey is the environment's specular lobe on the roughness-0.5 eye: with no en
 MY GRADE (1:1 sheets `redit/p18z76/r/<actor>-sheet.png`, rows in table order): studio-capture pupil black. Portrait: pupil dark with a soft grey haze over its upper half that spills onto the upper iris, Kevin less than the partner. Env 1.0: the pupil reads mid-grey on the partner, a milky veil over pupil and upper iris on both. Roughness 0.1: pupil black on both, the veil collapses into one sharp catchlight (the partner's is a large square, the RoomEnvironment light box), iris fibres clearer.
 
 Material input: `pbrMetallicRoughness.roughnessFactor` 0.5 on the eye material, applied to a single surface that stands in for both cornea and iris. Proposed probe (one number): eye roughnessFactor 0.5 -> 0.1 on a scratch Kevin and partner GLB, re-measured with this probe at env 0.3 and 1.0 and with eye_cam beauty at 3000 px; adopt only if the sclera does not read glassy at 1:1. NOT TESTED: the ui-xr station scene (raised_hemisphere_ground plus rig overlay, no env map per the room-generate test), the Aisha and physician GLBs, the skin-shade plugin on the face skin (stock loader here).
+
+## Eye roughness 0.5 -> 0.1 (item 18z77, 2026-11-25, $0, shipped)
+
+`redit/p18z77/patch.py` writes scratch Kevin and partner GLBs with the eye material's roughnessFactor at 0.1 and 0.2 (JSON chunk only; "0.5" and "0.1" are the same length, so GLB byte counts do not move). `redit/p18z76/run.ts` gained optional args `<glb-dir> <tags> <out-dir> [rigs]` and re-measured them; `redit/p18z77/run.py` renders p18z61/eye_cam.py beauty at 3000 px; `redit/p18z77/ab.py` writes 1:1 sheets and the pupil-core luma (disc r 20 px about the eye centre).
+
+Runtime pupil mean sRGB (screen L / R), three 0.184:
+
+| rig | Kevin 0.5 | Kevin 0.1 | Kevin 0.2 | partner 0.5 | partner 0.1 | partner 0.2 |
+|---|---|---|---|---|---|---|
+| studio-capture (no env) | 11 / 19 | 1 / 2 | 2 / 3 | 16 / 22 | 1 / 1 | 2 / 3 |
+| portrait (ACES, env 0.3) | 17 / 18 | 2 / 1 | 2 / 2 | 33 / 36 | 3 / 5 | 9 / 13 |
+| portrait-env1 | 48 / 51 | 12 / 10 | 13 / 12 | 81 / 87 | 15 / 19 | 30 / 36 |
+
+Sclera means move by at most 2, iris medians by at most 10 (the veil leaving it). Cycles eye_cam pupil-core luma p50, eye 0 / eye 1: Kevin 48 / 62 -> 21 / 22 at 0.1 (24 / 32 at 0.2); partner 65 / 73 -> 23 / 25 (35 / 50 at 0.2); Aisha 69 / 77 -> 24 / 30; physician 50 / 65 -> 22 / 22. Pixels changed outside a 160 px disc: 1-228 per eye, all catchlight spill on the iris edge or the lid line.
+
+MY GRADE 1:1 (`redit/p18z77/rt/<actor>-sheet.png` runtime rows studio / portrait / env1 x columns 0.5 / 0.1 / 0.2; `redit/p18z77/ab-<actor>.png` Cycles): at 0.1 the pupil is black on all four actors in both renderers; the grey veil collapses into one sharp catchlight (partner and Aisha a hard-edged softbox rectangle on the upper iris, partly over the pupil; Kevin and physician a strip under the upper lid); the sclera looks the same as at 0.5, not glassy; iris fibres read clearer. At 0.2 the partner keeps a soft haze over the pupil (runtime p90 22-36, Cycles p50 35-50), so 0.1 ships.
+
+Shipped: `eyes/apply_vitruvian_eye_texture.py` sets `EYE_ROUGHNESS = 0.1` on the eye material it already rewrites and records `eyeRoughnessFactor` in its sidecar block; all four cast GLBs reach the shipped bytes through this tool, so `redit/p18z77/rebuild.py` (chain replays) and `redit/p18z77/ship.py` (block key `vitruvianEyeRoughness010`, re-swap of HEAD asserted equal to the replay) agree. GLB shas: Kevin 4d67d94c3e15 -> 55cfab1ce3f0, Aisha 876fe435360c -> e6c5d4aeafab, partner 6faafe8e1b95 -> f570806a2c72, physician 4fefde74b016 -> 1ba048bc9d54; bytes unchanged. Pins moved in 14 consumers (GLB and sidecar shas); `trellis/repin-decimation-rows.py` re-pinned OK. Tests: the re-pinned vitest suites pass after an asset-registry dist rebuild except absent store inputs (tearline, hair .mhclo), the cv2 licence string and two tool-usage checks, none touching the eye material. NOT TESTED: the ui-xr station scene in a live app, the MPFB materializer's own eye roughness (the 0.5 is set upstream of this byte stage; a full rebake would re-emit it until the materializer carries the same value).

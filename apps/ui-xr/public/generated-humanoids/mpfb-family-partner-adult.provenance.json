@@ -70,7 +70,7 @@
  "claimScope": "mpfb2_materializer_makes_distinct_people_from_anny_references_not_readiness",
  "promotionGates": false,
  "generatedAt": "2026-09-12T16:29:00Z",
- "outputSha256": "6faafe8e1b957cff053fd9038a753f05329ac823224b52aeeb2b0a1e397876fa",
+ "outputSha256": "f570806a2c7201022b8e52e2de1a2894cf46a5ce33c5946d7abbfd98400a3470",
  "outputBytes": 31768820,
  "byteLineage": {
   "correctedAt": "2026-11-19T01:13:29.000Z",
@@ -195,6 +195,15 @@
   "textureSha256": "24f980ccf73faabfbf853e7bb079b5586a89ea1a908f280a3a4eb57b917b1f61",
   "previousEyeSha12": "172a94277988",
   "note": "eye plan Step 11 (item 18z74): limbal ring as a darkening mask on the iris's own colour (eyes/vitruvian_limbus_r114l.py --radius 126 --mode multiply; the -r126l ring read grey on green); only the eye image moves."
+ },
+ "vitruvianEyeRoughness010": {
+  "tool": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py",
+  "colour": "green",
+  "texture": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green-r126m.png",
+  "textureSha256": "24f980ccf73faabfbf853e7bb079b5586a89ea1a908f280a3a4eb57b917b1f61",
+  "previousEyeSha12": "24f980ccf73f",
+  "eyeRoughnessFactor": 0.1,
+  "note": "item 18z77: eye material roughnessFactor 0.5 -> 0.1 (apply_vitruvian_eye_texture.EYE_ROUGHNESS); the env specular lobe at 0.5 veiled the pupil (runtime portrait rig pupil 17-36 -> 1-5 sRGB); eye image unchanged."
  },
  "vitruvianDarkRemap": {
   "stage": "vitruvian_dark_cielab_remap_v2",

@@ -136,7 +136,7 @@
      "faceDelta": 4436,
      "note": "fitted CC0 teeth/tongue swap, then decimate_teeth.mts ratio 0.65, error 0.005 (teeth 7120 -> 4628); delta = fitted mouth tris 5076 - preImageMouthTris 640",
      "source": "apps/ui-xr/public/generated-humanoids/mpfb-ob-patient-aisha.provenance.json#teethSwapB1",
-     "sourceSha256": "15f44903c41a4b015ccc4c95f9ac1ceb48b3aacd1b5e0846f979578ef12c0cd8"
+     "sourceSha256": "a86a0a5849fa5f593c512b934dbbc9ac761307e5159470f157af1b9c24d65d1c"
     }
    ]
   },
@@ -185,7 +185,7 @@
      "faceDelta": 4435,
      "note": "fitted CC0 teeth/tongue swap, then decimate_teeth.mts ratio 0.65, error 0.005 (teeth 7120 -> 4627); delta = fitted mouth tris 5075 - preImageMouthTris 640",
      "source": "apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.provenance.json#teethSwapB1",
-     "sourceSha256": "8bc2f6fff406a7d832659b33f3b2815d6775f1b13a92477bbd5f0535f7338d7f"
+     "sourceSha256": "2d9cfccce8bf24d6a22b7ff79baccd819a288fe2229c9ea5f1567e4b42ff8d29"
     }
    ]
   },

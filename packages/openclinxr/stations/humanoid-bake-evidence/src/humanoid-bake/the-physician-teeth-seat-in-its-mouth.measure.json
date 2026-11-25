@@ -23,7 +23,7 @@
     },
     {
       "actor": "mpfb-family-partner-adult.glb",
-      "glbSha256": "6faafe8e1b957cff053fd9038a753f05329ac823224b52aeeb2b0a1e397876fa",
+      "glbSha256": "f570806a2c7201022b8e52e2de1a2894cf46a5ce33c5946d7abbfd98400a3470",
       "m1SignedSide": 3110,
       "m1f": 12,
       "teethVertexCount": 3110,
@@ -91,7 +91,7 @@
     },
     {
       "actor": "mpfb-ob-patient-aisha.glb",
-      "glbSha256": "876fe435360ca7594bba221d3df571c9e8ad4a0b2e5548fffeaf2f7666596863",
+      "glbSha256": "e6c5d4aeafabf3a2c2574098e8daaac0135b5e321a776c2b3fce23237978a98a",
       "m1SignedSide": 3109,
       "m1f": 78,
       "teethVertexCount": 3115,
@@ -108,7 +108,7 @@
     },
     {
       "actor": "mpfb-peds-nurse-kevin.glb",
-      "glbSha256": "4d67d94c3e150e6128f90dcc5defaa16d064109a7490923ab964b74f3c9fd3c3",
+      "glbSha256": "55cfab1ce3f02d54bb679b50e48162eda6b9d78875f67670958845acb7c10352",
       "m1SignedSide": 3110,
       "m1f": 17,
       "teethVertexCount": 3114,

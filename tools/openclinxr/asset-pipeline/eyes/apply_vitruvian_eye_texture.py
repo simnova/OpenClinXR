@@ -18,6 +18,10 @@ byte-identical after the rewrite (H3). The sidecar
 <stem>.provenance.json gains a vitruvianEyeSwapR2 block and re-recorded
 outputSha256/outputBytes; nothing else in the sidecar is touched.
 
+The eye material's roughnessFactor is set to EYE_ROUGHNESS (item 18z77): the
+MPFB export's 0.5 on the one surface standing in for cornea and iris spread
+the environment's specular lobe over the pupil (runtime pupil 17-87/255).
+
 Deterministic: JSON re-encoded with compact separators and stable key order,
 BIN rebuilt with every bufferView at a 4-byte-aligned offset in its original
 order (item 18z59).
@@ -34,6 +38,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(REPO_ROOT / "tools/openclinxr/asset-pipeline/anny"))
 from iris_palette import iris_diffuse_override  # noqa: E402
+
+EYE_ROUGHNESS = 0.1  # item 18z77: 0.2 still hazes the partner's pupil under an env map
 
 
 def sha12(b: bytes) -> str:
@@ -168,6 +174,8 @@ def main() -> None:
     doc["buffers"][0]["byteLength"] = len(new_bin)
     img["name"] = Path(tex_rel).stem
     img["mimeType"] = "image/png"
+    eye_mat = next(m for m in doc["materials"] if m.get("name") == mat_name)
+    eye_mat["pbrMetallicRoughness"]["roughnessFactor"] = EYE_ROUGHNESS
 
     write_glb(glb_path, doc, new_bin)
 
@@ -203,6 +211,7 @@ def main() -> None:
             "texture": tex_rel,
             "textureSha256": hashlib.sha256(new_bytes).hexdigest(),
             "previousEyeSha12": sha12(old_bytes),
+            "eyeRoughnessFactor": EYE_ROUGHNESS,
             "note": args.sidecar_note,
         }
         # preserve the file's own formatting: detect indent + keep non-ascii

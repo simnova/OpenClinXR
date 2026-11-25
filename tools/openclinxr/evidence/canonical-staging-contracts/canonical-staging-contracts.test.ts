@@ -186,12 +186,12 @@ describe("canonical staging contracts (fake/static units, no browser)", () => {
     // Item 18z61: -r126l eye image (iris edge 126 px), 12557956 -> 12568880 B; was d275cc6e6d9a….
     // Item 18z74: -r126m eye image (ring as a darkening mask), 12568880 -> 12569528 B; was 949030e91441….
     expect(physician?.assetSha256).toBe(
-      "4fefde74b0162b372c119e0b2bd02693265d1ed8826377cca5222db62637216b",
+      "1ba048bc9d54b891b6707df7cdd7ebd20c1cae002d466379a0a8fd046b04c264",
     );
     expect(physician?.byteCount).toBe(12569528);
     expect(expected.expectedClipRevision).toBe("openclinxr_retarget_walk_source");
     expect(expected.expectedAssetSha256).toBe(
-      "4fefde74b0162b372c119e0b2bd02693265d1ed8826377cca5222db62637216b",
+      "1ba048bc9d54b891b6707df7cdd7ebd20c1cae002d466379a0a8fd046b04c264",
     );
     expect(expected.expectedBytes).toBe(12569528);
     // Independent provenance lineage agrees; retired formal_cc0 preserved.
