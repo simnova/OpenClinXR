@@ -2436,3 +2436,26 @@ Trade-off renders: `eyes/vitruvian_limbus_r114l.py --radius 120 --mode multiply 
 MY GRADE (1:1): at 120 the iris reads smaller on all eight eyes and the ring recipe holds. On Kevin R and the physician R a thin white strip opens under the iris at the centre of the lower lid; at 126 the iris meets the lid. Aisha and the partner show no strip at 120. Both renders show a pale band of sclera beside the iris at the lateral and medial sides, unchanged by the radius.
 
 Not shipped; the GLBs, palette and pins stay on -r126m. The choice is the operator's: 120 (13.5 mm) with the strip on two eyes, 126 with no strip, or a per-actor radius (Aisha and the partner hold at 120; Kevin and the physician need 126). NOT TESTED: 122 and 124 renders (gap 3 and 1 px by measure); blink and gaze poses.
+
+## Runtime pupil check (item 18z76, 2026-11-25, $0, no GLB change)
+
+Round-18 verdict: check the grey pupil (eye_cam Cycles 49-78/255, texture 2/255) in the runtime before any GLB change.
+
+The shipped eye is one `MeshStandardMaterial` (`mat_makeclothes_library_eyes_*`): roughnessFactor 0.5, metallic 0, default F0 0.04, envMapIntensity 1, sRGB base texture, no cornea mesh, no clearcoat or transmission. `redit/p18z76/run.ts` loads the shipped Kevin and partner GLBs with three 0.184 (the runtime version; stock GLTFLoader, the eye material carries no skin-shade extension) in headless Chromium, frames both eyes at 1600 x 700, and renders each rig; a mask pass classes every eye pixel by its own texel (pupil linear L < 0.0037, sclera > 0.30, iris between) so the rendered means are per texture class. Rigs: `studio-capture` (model-vetting-studio candidate-capture: ambient 1.5 + two directionals, no tone map, no env), `portrait` (isolated-subject studio override at the vitruvian-compare values: ACES, RoomEnvironment PMREM at environmentIntensity 0.3), and ablations of `portrait`.
+
+Pupil mean sRGB (screen L / R), 1263-1343 pupil px per eye:
+
+| rig | Kevin pupil | partner pupil | partner iris G | partner sclera R |
+|---|---|---|---|---|
+| studio-capture | 11 / 19 | 16 / 22 | 78 / 81 | 150 / 142 |
+| portrait (ACES, env 0.3) | 17 / 18 | 33 / 36 | 84 / 85 | 167 / 165 |
+| portrait-noenv | 1 / 1 | 2 / 3 | 40 / 42 | 107 / 101 |
+| portrait-notone (env 0.3, no ACES) | 34 / 36 | 49 / 52 | 88 / 88 | 154 / 152 |
+| portrait-env1 (env 1.0) | 48 / 51 | 81 / 87 | 141 / 141 | 214 / 214 |
+| portrait-env1, eye roughness 0.1 | 12 / 10 | 15 / 19 | 134 / 134 | 213 / 213 |
+
+The grey is the environment's specular lobe on the roughness-0.5 eye: with no env the pupil renders at its texture value (1-3), at env 1.0 it reaches 48-87 (the eye_cam range under Blender's world), and roughness 0.1 at the same env takes it back to 10-19 while the iris and sclera move by at most 7. ACES lowers the pupil (34-52 without it), so the tone map is not the cause. In the glb-grade capture path there is no env map and the pupil is near-black.
+
+MY GRADE (1:1 sheets `redit/p18z76/r/<actor>-sheet.png`, rows in table order): studio-capture pupil black. Portrait: pupil dark with a soft grey haze over its upper half that spills onto the upper iris, Kevin less than the partner. Env 1.0: the pupil reads mid-grey on the partner, a milky veil over pupil and upper iris on both. Roughness 0.1: pupil black on both, the veil collapses into one sharp catchlight (the partner's is a large square, the RoomEnvironment light box), iris fibres clearer.
+
+Material input: `pbrMetallicRoughness.roughnessFactor` 0.5 on the eye material, applied to a single surface that stands in for both cornea and iris. Proposed probe (one number): eye roughnessFactor 0.5 -> 0.1 on a scratch Kevin and partner GLB, re-measured with this probe at env 0.3 and 1.0 and with eye_cam beauty at 3000 px; adopt only if the sclera does not read glassy at 1:1. NOT TESTED: the ui-xr station scene (raised_hemisphere_ground plus rig overlay, no env map per the room-generate test), the Aisha and physician GLBs, the skin-shade plugin on the face skin (stock loader here).
