@@ -2592,3 +2592,29 @@ No committed generated-humanoids GLB went through the subdivided-body path. `red
 MY GRADE 1:1, eye_cam beauty 3000 px (`redit/p18z84/ab-kevin.png`, `ab-partner.png`, shipped row from `redit/p18z83/r`): undecimated Kevin has a smooth inner corner with a small caruncle fold, lower lid on the globe, no wedge; undecimated partner has a smooth corner (that revision carries the August slab lashes and pale skin, so only the corner geometry compares). Runtime, three 0.184 portrait rig (`redit/p18z84/rt/*-predec-portrait.png` against `redit/p18z83/rt`): both undecimated heads show almond lids with no inner-corner wedge; the shipped ones show the wedges and the polygonal lid line. Pupils undecimated Kevin portrait p50 10-11.
 
 The fix is a face-locked decimation, not a subdivided rebake. meshoptimizer 1.0.1 (installed) exposes `simplifyWithAttributes(..., vertex_lock)`. Rebake chain `chain-facelock`, not started: (1) `iterate-optimize.ts --face-preserving` locks body-primitive vertices whose dominant JOINTS_0 joint is the head or a face joint, so the face skin keeps the 2.5 mm MPFB topology and the rest of the body takes the ratio; (2) per decimated cast actor, run it on the last undecimated pre-image (Kevin 435d85314; the partner needs the #695 pipeline step locked the same way and a re-bake, because f8db140dc predates its 2026-09-12 re-bakes) and replay every later byteLineage level in its sidecar on top, each level's chain replay equal to its own output as in 18z79; (3) re-grade with `redit/p18z84/run.py` + `ab.py` and the runtime rig; (4) re-pin consumers. NOT TESTED: which post-decimation levels address body vertices by index (they would need a re-run, not a byte replay), and the tri budget after the lock.
+
+## Face-locked decimation rung (item 18z85, 2026-11-25, $0, not shipped)
+
+`iterate-optimize.ts --face-preserving --face-lock <mesh-regex>`: on matching meshes, a vertex whose dominant JOINTS_0 joint is `head` or a skin joint under it (MPFB: jaw, eye.*, orbicularis*, levator*, oris*, ...; joints 77-136 of Kevin's 137) is passed to meshoptimizer `simplifyWithAttributes` as `vertex_lock`; other primitives keep `simplifyPrimitive`. Run on Kevin's undecimated pre-image `redit/p18z84/glb/kevin-435d85314.glb`, ratio 0.3, `--face-lock '_body$'`; control is the same run without the flag. Output bytes repeat (sha 484c2b4fe16d on two runs).
+
+| rung | total tris | body skin verts | locked verts | canthus welds (15 mm) | edge mm p50 / max |
+|---|---|---|---|---|---|
+| undecimated 435d85314 | 119,232 | 10,865 | | 190 / 190 | 2.5 / 5.9 |
+| control (no lock) | 68,100 | 3,651 | | 16 / 24 | 7.0 / 13.0 |
+| face-locked | 70,873 (+4.1%) | 4,606 | 4,269 | 190 / 190 | 2.5 / 5.9 |
+
+The control equals the shipped f6b335392 body on every accessor (`redit/p18z85/prims.py`). In the locked rung the seven hidden-mask primitives are accessor-identical to f6b335392; only primitive 0 (skin) changes.
+
+MY GRADE 1:1, eye_cam beauty 3000 px (`redit/p18z85/ab-kevin.png`, rows undecimated / locked / control): the locked inner corners match the undecimated ones (smooth corner, caruncle fold, lower lid on the globe); the control shows the wedge and the eye white cut by straight edges. Runtime three 0.184 portrait (`redit/p18z85/rt/mpfb-peds-nurse-kevin-{lock,nolock}-portrait.png`): locked has almond lids with no inner-corner wedge and no faceted brow or nose planes; the control has both. A straight vertical sclera edge at each lateral corner shows in both (globe geometry, untouched by the lock).
+
+Kevin's levels after f6b335392 (`redit/p18z85/levels.py` hashes every body accessor per committed revision):
+
+| level | body bytes | depends on body by | over a re-decimated body |
+|---|---|---|---|
+| 881b3c781 S9 collar/sleeve unhide (stage 22) | rewritten | triangle ids on hidden primitives 1, 4, 7 (`SELECTED`, 126 tris) | ids hold: those primitives are accessor-identical in the locked rung |
+| 59980e7f6 lash follow r8 | unchanged | seat triangles and lid morph deltas of the body | re-run; the lid has more triangles |
+| 0459e4ae2 teeth swap + viseme coupler, b042f849c teeth decimate, 9f2934536 teeth retreat | unchanged | body viseme targets near the lips (ray hits, 6 mm lead window) | re-run; lip vertices are locked, triangles differ |
+| d5496bf5b, 0ed4fcfc7, 1c5027169 skin normal / albedo bakes, S9 stage 23 inpaint | unchanged | UV-space textures baked from the body | re-run or reuse; UVs of locked vertices are unchanged |
+| 1225b8f95, 4716d0bfd garment smooth / weld; 3969ae031 palette; 8108f27c0 hair colour; 48f258ec8..83fc5095a eye swaps; 32e58c3ff, 91aa4b5d3, 7d71273e3, c743aab61 extras, walk, breast keys | unchanged | none (garments, materials, eyes, animation channels) | byte replay |
+
+No level stores a body vertex index into primitive 0. NOT TESTED: the chain replay itself (step 2 of chain-facelock), the partner (#695 step), skinned deformation of the locked face under the walk and viseme clips.
