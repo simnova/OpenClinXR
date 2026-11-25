@@ -9,9 +9,10 @@ import json
 import math
 from pathlib import Path
 
-# evolve-canthus-6w gen03/c3: all of H1-H8 hold under white-light colour scoring (item 17n)
-CANTHUS = {"caruncle": [1.7773, 2.8199, 0.9], "target_caruncle": [-7.6035, 30.6855, 20.5859], "target_margin": [-3.9646, 21.2707, 14.0], "rough_caruncle": 0.2581, "rough_margin": 0.4636, "rough_plica": 0.4636, "wet_core": 0.7292, "relief": 0.2292, "mottle": 3.699, "feather": 1.6487, "caruncle_smax": 3.6}
-SCLERA = {"med_gain": 0.5796, "med_to": 0.023, "tint": [0.8, 0.4774, 0.4], "plica_gain": 0.45, "plica_to": 0.0198}
+# t17c = evolve-canthus-7e gen02/c2: all of H1-H8 hold under EYE_LOOK (item 18z66); the previous 6w gen03/c3 values
+# failed H7L there (fitness 0.0799, item 18z67)
+CANTHUS = {"caruncle": [1.7773, 2.8199, 0.9589], "target_caruncle": [-16.0, 29.981, 19.5325], "target_margin": [-3.9646, 21.764, 14.0], "rough_caruncle": 0.2537, "rough_margin": 0.4636, "rough_plica": 0.4636, "wet_core": 0.7345, "relief": 0.3297, "mottle": 3.699, "feather": 1.6487, "caruncle_smax": 3.6}
+SCLERA = {"med_gain": 0.6985, "med_to": 0.0235, "tint": [0.8, 0.5065, 0.4142], "plica_gain": 0.45, "plica_to": 0.0198}
 
 
 # Tara (female, 34) is the graded reference: both functions return the identity for her.

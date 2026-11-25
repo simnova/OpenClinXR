@@ -2227,3 +2227,23 @@ MY GRADE, closeup_face lit, render_views defaults on chain-t24 with `--skin` ove
 `recipe.CANTHUS`/`SCLERA` (evolve-canthus-6w gen03/c3), which every actor chain ships, are unchanged.
 
 NOT TESTED: recipe.CANTHUS/SCLERA scored under EYE_LOOK; the gen02/c2 genome on Robert or any other actor.
+
+## The shipped canthus under the eye look (item 18z67, 2026-11-24, $0, recipe moved to t17c)
+
+`evolve.py --genome recipe|<genome.json>` scores one genome on the run's cached ROIs and exits (`recipe_genome()` inverts `express`). On Tara run6, base t15c, store `redit/evolve-canthus-7e/genome-recipe`: recipe.CANTHUS/SCLERA (evolve-canthus-6w gen03/c3) scores 0.0799 and fails H7L (car_skin_da L 5.91, needs base + 3; R 6.77 passes). t17c scored 0.0 on the same ROIs (18z66): car_skin_da 6.17/7.04.
+
+Robert run2: both genomes built on chainbuild-a36/11-normal_base (`redit/p18z67/build.py`), rendered with render_views chain-a36 defaults, closeup_face lit, 128 spp, region 700 1100 1850 1560 (`run2/redit/p18z67/r`, `redit/p18z67/ab.py`). Canthus boxes 160x160 px: R 289 px differ by more than 2 levels (max 4), L 91 px (max 6). MY GRADE 1:1 and x3 (`ab-eyes.png`, `ab-canthus{L,R}-x3.png`): the two read the same; neither has a magenta commissure or a lid-rim streak.
+
+recipe.CANTHUS/SCLERA move to t17c (4 dp). Five actors rebuilt from the recipe; each new chain differs from its predecessor only in the canthus step (`redit/p18z67/chaindiff.py`):
+
+| actor | old | new (skin of record) | replay |
+|---|---|---|---|
+| Tara run6 | chain-t24 | chain-t25 | ok 126 s |
+| Robert run2 | chain-a36 | chain-a37 | ok 144 s |
+| Kevin run1 | chain-kevin3 | chain-kevin4 | ok 93 s |
+| resident run1 | chain-resident-r2 | chain-resident-r3 | ok 97 s |
+| spouse run3 | chain-sp3-r2 | chain-sp3-r3 | ok 95 s |
+
+replays.json 69 entries; the 64 earlier chains embed their own canthus values and were not re-run. Station suite 31 tests OK.
+
+NOT TESTED: H1-H8 scored on any actor but Tara (the ROI boxes are Tara's closeup_face pixels); renders of the rebuilt t25/kevin4/resident-r3/sp3-r3 skins.
