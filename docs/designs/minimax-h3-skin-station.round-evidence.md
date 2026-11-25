@@ -2263,3 +2263,28 @@ Hot values moved by at most 1.5 L / 1.5 C between old and new. The L canthus is 
 MY GRADE 1:1 and x3: no magenta commissure and no lid-rim streak on any actor. Kevin and the resident: the R caruncle reads muted salmon / brown-pink, slightly less blush than old. Spouse R: the caruncle reads as a small dark red spot (L 11.5 below her skin 14.4, chroma 2.3x skin), in old and new; a pale strip on the medial lower-lid margin under it is in both. Not grey on any darker tone, so no tone-dependent target is added. The spouse's dark-red caruncle is the open defect; car_L sits at its lower bound -16 in t17c; whether it causes the darkness is untested.
 
 NOT TESTED: Tara chain-t25 render; face34 views; H1-H8 on these actors.
+
+## The spouse's dark-red caruncle (item 18z69, 2026-11-25, $0, no change)
+
+canthus.py already sets caruncle L relative to the actor: target L = ring skin L (hull distance 4-8 mm, median) + car_L (-16). a and b are absolute (29.98, 19.53; C 35.8). Albedo ring skin and caruncle core (mask > 0.8) at each actor's canthus step (`redit/p18z69/skinl.py`):
+
+| actor | ring skin L R / L | skin C R | caruncle core L, C R |
+|---|---|---|---|
+| Tara chain-t25 | 60.6 / 58.5 | 32.2 | 48.6, 34.9 |
+| Robert chain-a37 | 54.9 / 54.9 | 21.6 | no texels |
+| Kevin chain-kevin4 | 48.7 / 49.3 | 21.0 | no texels |
+| resident chain-resident-r3 | 20.5 / 19.5 | 17.9 | no texels |
+| spouse chain-sp3-r3 | 18.9 / 19.1 | 15.5 | 13.8, 23.1 |
+
+The spouse's target L is 18.9 - 16 = 2.9. Probe: opt-in param `caruncle_ref_L` (one number) scales the offset by skin L / ref; ref 60 moves Tara's offset by at most 0.4 L and gives the spouse -5.0 (target 13.9). Built on chainbuild-r3/11-normal_base (`redit/p18z69/build.py`), closeup_face lit 128 spp, region 700 1100 1850 1560, old = chainbuild-r3/12-canthus (`<run3>/redit/p18z69/r`):
+
+| spouse R | hot L | hot C | hot h | box skin L, C |
+|---|---|---|---|---|
+| old | 11.2 | 21.6 | 33.4 | 14.3, 9.5 |
+| ref60 | 13.5 | 24.1 | 35.1 | 14.4, 9.5 |
+
+MY GRADE 1:1 and x3: the ref60 caruncle reads as a slightly lighter red-orange patch, still red, not brown-pink. Raising L at fixed absolute a/b raises the rendered chroma. Not adopted; `caruncle_ref_L` stays in canthus.py, default 0 (off).
+
+Kevin and the resident get no caruncle paint: the ref60 build reports 0 caruncle, plica and papilla texels and no puncta on both, with the aperture medial end u0 = -14.82 mm (spouse -10.25). Robert's caruncle core is empty too. What 18z68 graded as the Kevin and resident brown-pink caruncle is unpainted skin plus the sclera tint.
+
+NOT TESTED: a skin-relative chroma target; why the aperture fails on the Robert, Kevin and resident meshes.
