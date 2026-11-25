@@ -57,7 +57,7 @@ import numpy as np
 from lib import blender_run
 from lib import skinlib as L
 from lib.paths import STATION, local_store, repo_root
-from optimise.recipe import EYE_LOOK
+from optimise.recipe import CANTHUS, EYE_LOOK, SCLERA
 
 HERE = STATION
 ROOT = repo_root()  # was HERE.parents[3], the repo's tools/ folder: Blender ran with the wrong cwd
@@ -100,6 +100,17 @@ def express(g: dict) -> tuple[dict, dict]:
     sc = {"med_gain": g["med_gain"], "med_to": g["med_to"], "tint": [0.80, g["tint_g"], g["tint_b"]],
           "plica_gain": g["plica_gain"], "plica_to": g["plica_to"]}
     return cp, sc
+
+
+def recipe_genome() -> dict:
+    """recipe.CANTHUS/SCLERA as a genome (inverse of express)."""
+    c, s = CANTHUS, SCLERA
+    return {"car_u": c["caruncle"][0], "car_hw": c["caruncle"][1], "car_hh": c["caruncle"][2],
+            "car_L": c["target_caruncle"][0], "car_a": c["target_caruncle"][1], "car_b": c["target_caruncle"][2],
+            "rough_car": c["rough_caruncle"], "wet_core": c["wet_core"], "relief": c["relief"], "mottle": c["mottle"],
+            "feather": c["feather"], "mar_L": c["target_margin"][0], "mar_a": c["target_margin"][1],
+            "rough_mar": c["rough_margin"], "med_gain": s["med_gain"], "med_to": s["med_to"], "tint_g": s["tint"][1],
+            "tint_b": s["tint"][2], "plica_gain": s["plica_gain"], "plica_to": s["plica_to"]}
 
 
 def lip_ref(skin: Path, run: Path) -> np.ndarray:
@@ -293,6 +304,7 @@ def main() -> None:
     ap.add_argument("--samples", type=int, default=64)
     ap.add_argument("--seed", type=int, default=20261120)
     ap.add_argument("--score-light", choices=["white", "lit"], default="white")
+    ap.add_argument("--genome", help="score one genome and exit: 'recipe' (recipe.CANTHUS/SCLERA) or a genome JSON")
     a = ap.parse_args()
     run, base, out = Path(a.run).resolve(), Path(a.base).resolve(), Path(a.out).resolve()
     rng = np.random.default_rng(a.seed)
@@ -326,6 +338,17 @@ def main() -> None:
 
     pop: list[dict] = []
     start = {k: v[2] for k, v in GENES.items()}
+    if a.genome:
+        g = recipe_genome() if a.genome == "recipe" else {**start, **json.loads(Path(a.genome).read_text())}
+        gd = out / f"genome-{Path(a.genome).stem}"
+        skin = build(run, base, gd / "c0", g)
+        render(run, gd / "r", {"c0": skin}, a.samples, ["--canthus"], light="both" if white else "lit")
+        lit_png = gd / "r" / f"c0-{CAM}_lit.png"
+        sc = score(gd / "r" / f"c0-{CAM}.png", R, base_ring, skin, lit_png) if white else score(lit_png, R, base_ring, skin)
+        (gd / "c0" / "score.json").write_text(json.dumps(sc, indent=1))
+        log.write(json.dumps({"event": "genome", "id": gd.name, "genome": g, "score": sc}) + "\n")
+        L.emit({"genome": gd.name, "fitness": sc["fitness"], "failed": sc["failed"], "violations": sc["violations"]})
+        return
     for gen in range(a.gens):
         if gen == 0:
             kids = [start] + [mutate(start, [], rng) for _ in range(a.lam - 1)]
