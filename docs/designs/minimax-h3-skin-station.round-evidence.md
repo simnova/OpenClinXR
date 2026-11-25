@@ -2511,3 +2511,16 @@ MY GRADE 1:1 (key size / height in m):
 | Kevin | sliver under the lid (R) | none | none | none (L), strip (R) | small patch (L), patch (R) |
 
 The upper lid hides the reflection on Kevin and the physician at 0.35 m height; a 0.1-0.2 m key brings it out from under the lid and puts it on the pupil edge of the partner and Aisha. No single height gives every actor a catchlight clear of the pupil. Adopted: eye_cam default key size 0.6 -> 0.3 m, height unchanged. 0.15 m reads as a point and sharpens lower-lash shadows. NOT TESTED: the runtime rigs (their catchlight comes from RoomEnvironment and scene lights, not this key); a per-actor key height.
+
+## Kevin's inner-corner streak (item 18z81, 2026-11-25, $0, no change)
+
+The round-18 streak (operator: "fix both") is the empty canthus wedge on chain-kevin4: 18z69 measured 0 caruncle texels on Kevin (aperture u0 -14.82 mm), so the wedge from the right inner corner up onto the lid kept pale lid skin. `redit/p18z81/crop.py` crops x 960-1200, y 1200-1460 of closeup_face lit (kevin4 = `<run>/redit/p18z70/r/old`, kevin6 = `<run>/redit/p18z72/r/new`), sheets `redit/p18z81/r/k6-{1x,x3}.png`:
+
+| chain | wedge L / a / b / C | lid skin L / a / b / C |
+|---|---|---|
+| kevin4 | 35.2 / 10.2 / 11.7 / 15.5 | 28.2 / 11.3 / 13.9 / 17.9 |
+| kevin6 | 32.7 / 11.8 / 11.7 / 16.6 | 28.2 / 11.3 / 13.9 / 17.9 |
+
+MY GRADE 1:1 and x3 (cubic): kevin4 shows a pale grey diagonal wedge; kevin6 shows a pink caruncle mound with a darker fold edge above it and no grey streak. The 18z70 aperture fix closed it; no change in this item.
+
+Shipped GLB (`redit/p18z80/r/*-k0.3.png`, inner corners 1:1 via `redit/p18z81/glbcrop.py`, sheets `redit/p18z81/r/glb-inner{,-partner}.png`): the GLBs do not carry the minimax chain skin. Their inner corners show faceted triangles with hard shading edges (a dark diagonal along the upper fold on Kevin R, flat planes on Kevin L), and the partner shows the same facets, so it is the shared MPFB canthus geometry, not a Kevin texture defect. NOT TESTED: whether the facets come from flat normals, a missing subdivision, or the eye_cam light; the runtime view of the same corner.
