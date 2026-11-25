@@ -43,6 +43,12 @@ _EYE_IRIS_BY_ROLE = {
 # default. #518: "physician" matched none of nurse|clinician|staff, so it fell through to
 # patient-brown by substring accident.
 _CLINICIAN_ROLE_TOKENS = ("nurse", "clinician", "staff", "physician", "doctor")
+
+# Item 18z77: the eye material's roughnessFactor. The MPFB export's Principled default 0.5 on the
+# one surface standing in for cornea and iris spread the environment's specular lobe over the pupil
+# (runtime pupil 17-87/255); 0.2 still hazed the partner's pupil. Item 18z78: the materializer and
+# eyes/apply_vitruvian_eye_texture.py both read this value.
+EYE_ROUGHNESS = 0.1
 _FAMILY_ROLE_TOKENS = ("family", "parent", "spouse", "guardian")
 
 

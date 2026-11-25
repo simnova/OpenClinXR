@@ -1401,6 +1401,23 @@ def make_material_from_mhmat(mhmat_path, name):
     return material
 
 
+def make_eye_material(mhmat_path, name):
+    """make_material_from_mhmat with the eye roughness (item 18z78).
+
+    The glTF exporter writes Principled Roughness as roughnessFactor; the default 0.5 greyed the
+    pupil under an environment map (18z76). iris_palette.EYE_ROUGHNESS is the value the post-export
+    swap tool (eyes/apply_vitruvian_eye_texture.py) also sets.
+    """
+    anny_dir = str(REPO_ROOT / "tools/openclinxr/asset-pipeline/anny")
+    if anny_dir not in sys.path:
+        sys.path.insert(0, anny_dir)
+    from iris_palette import EYE_ROUGHNESS  # noqa: E402
+
+    material = make_material_from_mhmat(mhmat_path, name)
+    material.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = EYE_ROUGHNESS
+    return material
+
+
 # #360: material name -> [r,g,b,a] written into the exported GLB as baseColorFactor. The glTF
 # exporter OMITS baseColorFactor whenever a texture is connected to Base Color (measured on this
 # issue: a textured Principled material with a non-white socket value exports baseColorTexture
@@ -7676,7 +7693,7 @@ def main():
             f"#356: iris asset {_iris_key} missing in provider cache: {_eye_mat_dir} "
             f"(staged from makehuman_system_assets_cc0.zip, CC0)"
         )
-    eye_mat = make_material_from_mhmat(
+    eye_mat = make_eye_material(
         eye_mhmat,
         f"mat_makeclothes_library_eyes_{subject_id}",
     )
