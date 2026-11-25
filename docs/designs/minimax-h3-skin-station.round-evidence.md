@@ -2328,3 +2328,25 @@ MY GRADE 1:1 and x3: the spouse's bright red spot becomes a dim brown-red mound 
 Adopted: recipe.CANTHUS caruncle_chroma_k 1.5. New chains a39, kevin6 (chainbuild-recipe6), resident-r5 (chainbuild-r5) and sp3-r4 (chainbuild-r4) differ from a38, kevin5, resident-r4 and sp3-r3 only in the canthus params. Each replays ok (93-150 s); replays.json has 76 entries. Tara keeps chain-t25. Older chains carry no caruncle_chroma_k and replay unchanged.
 
 NOT TESTED: H1-H8 fitness with the cap; the spouse L canthus (in shadow); face34 views.
+
+## Plica and puncta at x4 (item 18z72, 2026-11-25, $0, no change)
+
+Skins of record (Tara chain-t25, Robert chain-a39, Kevin chain-kevin6, resident chain-resident-r5, spouse chain-sp3-r4), closeup_face lit, 128 spp, region 700 1100 1850 1560, `<run>/redit/p18z72/r/new-closeup_face_lit.png`. Crops from `redit/p18z72/crop.py`: 120 px canthus boxes x4, sheets `redit/p18z72/sheet-{R,L}-x4.png`. Zone locations come from canthus.py `--debug` flat-colour builds on each pre-canthus step, rendered the same way (`dbg-*`). These debug builds use module defaults, not recipe.CANTHUS; puncta and plica placement depend only on u0/w0 and are the same. Rendered zone pixels and Lab against a 9x9 surrounding ring in the shipped render (`redit/p18z72/zonepx.py`; masks = debug hue where the debug and shipped renders differ by > 40 levels):
+
+| actor | plica px R / L | plica dL | papilla px R / L | pit px R / L |
+|---|---|---|---|---|
+| Tara | 3 / 17 | +3.3 / +7.9 | 15 / 0 | 1 / 0 |
+| Robert | 0 / 8 | - / +1.0 | 1 / 0 | 0 / 0 |
+| Kevin | 0 / 0 | - | 4 / 0 | 0 / 0 |
+| resident | 13 / 11 | +2.0 / +1.4 | 12 / 0 | 0 / 0 |
+| spouse | 35 / 28 | 0.0 / +1.4 | 5 / 4 | 1 / 0 |
+
+Both zones lie in the lid-margin band (hull distance s -0.6..0.9 mm). On these meshes that band faces the eye. From the front it shows as a 1-2 px rim at the medial edge of the aperture (debug cyan) and a 1-2 px yellow/magenta dot on the lower margin. The upper punctum is not seen. Papilla and pit texels per eye: 6-14 and 2.
+
+MY GRADE x4: no plica fold on any actor; the medial sclera carries the sclera.json pink tint with no edge. No punctum on any actor: no pale papilla, no dark pit, no black dot on the dark skins. No double line. The pale strip on the spouse's medial lower-lid margin (18z68) is also in her debug render, so it is base skin, not a canthus zone.
+
+Probe (D8, one number): opt-in canthus.py param `punctum_s` (default 0.3, the old fixed value; Tara albedo byte-identical at default). The punctum candidate reach extends to s + 0.5 mm. At 1.2 on Tara (`redit/p18z72/build.py 1.2 [--debug] tara`, renders `s12`, `s12dbg`), the puncta move to s 1.05-1.31 mm. The lower papilla becomes a visible 6x2 px debug streak on the front of the lower margin. In the shipped-style render it does not read at x4: papilla target L skin + 2, C 19.8 against Tara's skin C 32.2, and the pit is 1-2 px. Not adopted.
+
+Open: the pit target L is absolute 28.0, so on the spouse (ring skin L 18.9) and the resident (20.5) the pit paints lighter than skin. It renders 0-1 px, so it does not show today. A visible plica needs the fold on the eye surface (sclera shader), not on margin skin texels.
+
+NOT TESTED: face34 views, where the margin faces the camera more; papilla radius or contrast probes.

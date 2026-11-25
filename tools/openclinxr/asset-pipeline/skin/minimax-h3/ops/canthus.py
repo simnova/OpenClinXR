@@ -36,6 +36,7 @@ CARUNCLE_REF_L = 0.0        # >0: caruncle L offset scales by skin_l / this (dar
 CARUNCLE_CHROMA_K = 0.0     # >0: caruncle target chroma capped at ring skin chroma x this, target hue kept; 0 = no cap
 PUNCTUM_U = 2.5             # mm lateral of the aperture end (~6 mm from the commissure)
 PUNCTUM_R = (0.17, 0.6)     # mm: opening radius, papilla radius
+PUNCTUM_S = 0.3             # mm hull distance of the punctum centre (0.3 sits on the eye-facing margin, unseen from front)
 # Lab targets (L, a, b); L relative to local skin where noted
 TARGET = {"margin": (-4.0, 21.8, 14.0), "caruncle": (-7.8, 31.2, 16.6), "plica": (2.0, 14.0, 12.0),
           "papilla": (2.0, 14.0, 14.0), "pit": (28.0, 12.0, 8.0)}
@@ -170,10 +171,11 @@ def zones(pos: np.ndarray, cov: np.ndarray, cen: np.ndarray, eq: np.ndarray) -> 
     pit = np.zeros(cov.shape, np.float32)
     centres = []
     for up in (True, False):
-        cand = band & (np.abs(u - (u0 + PUNCTUM_U)) < 0.6) & ((w > w0) if up else (w < w0))
+        reach = front & (s > MARGIN[0]) & (s < max(MARGIN[1], PUNCTUM_S + 0.5))
+        cand = reach & (np.abs(u - (u0 + PUNCTUM_U)) < 0.6) & ((w > w0) if up else (w < w0))
         if not cand.any():
             continue
-        k = np.argmin(np.where(cand, np.abs(s - 0.3), 1e9))
+        k = np.argmin(np.where(cand, np.abs(s - PUNCTUM_S), 1e9))
         q = pos.reshape(-1, 3)[k]
         d = np.linalg.norm(pos - q, axis=2) * 1000
         papilla = np.maximum(papilla, front * (1 - smooth01(d, rq * 0.6, rq)))
@@ -194,13 +196,14 @@ def main() -> None:
     ap.add_argument("--dry", default="", help="comma-separated zones whose roughness is kept")
     ap.add_argument("--wet-core", type=float, default=0.72,
                     help="roughness mask = clip((mask - core) / (1 - core)): shrinks the wet area inside each zone")
-    ap.add_argument("--params", help="JSON overriding caruncle/caruncle_smax/caruncle_ref_L/caruncle_chroma_k/plica/"
+    ap.add_argument("--params", help="JSON overriding caruncle/caruncle_smax/caruncle_ref_L/caruncle_chroma_k/plica/punctum_s/"
                     "target_<zone>/rough_<zone>/relief/wet_core/mottle/feather")
     a = ap.parse_args()
     a.mottle, a.feather = 3.7, 1.65
     if a.params:
-        global CARUNCLE, PLICA, CARUNCLE_SMAX, CARUNCLE_REF_L, CARUNCLE_CHROMA_K
+        global CARUNCLE, PLICA, CARUNCLE_SMAX, CARUNCLE_REF_L, CARUNCLE_CHROMA_K, PUNCTUM_S
         g = json.loads(Path(a.params).read_text(encoding="utf-8"))
+        PUNCTUM_S = float(g.get("punctum_s", PUNCTUM_S))
         CARUNCLE = tuple(g.get("caruncle", CARUNCLE))
         PLICA = tuple(g.get("plica", PLICA))
         CARUNCLE_SMAX = float(g.get("caruncle_smax", CARUNCLE_SMAX))
