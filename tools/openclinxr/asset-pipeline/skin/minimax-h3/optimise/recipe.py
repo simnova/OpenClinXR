@@ -11,7 +11,7 @@ from pathlib import Path
 
 # t17c = evolve-canthus-7e gen02/c2: all of H1-H8 hold under EYE_LOOK (item 18z66); the previous 6w gen03/c3 values
 # failed H7L there (fitness 0.0799, item 18z67)
-CANTHUS = {"caruncle": [1.7773, 2.8199, 0.9589], "target_caruncle": [-16.0, 29.981, 19.5325], "target_margin": [-3.9646, 21.764, 14.0], "rough_caruncle": 0.2537, "rough_margin": 0.4636, "rough_plica": 0.4636, "wet_core": 0.7345, "relief": 0.3297, "mottle": 3.699, "feather": 1.6487, "caruncle_smax": 3.6}
+CANTHUS = {"caruncle": [1.7773, 2.8199, 0.9589], "target_caruncle": [-16.0, 29.981, 19.5325], "target_margin": [-3.9646, 21.764, 14.0], "rough_caruncle": 0.2537, "rough_margin": 0.4636, "rough_plica": 0.4636, "wet_core": 0.7345, "relief": 0.3297, "mottle": 3.699, "feather": 1.6487, "caruncle_smax": 3.6, "caruncle_chroma_k": 1.5}
 SCLERA = {"med_gain": 0.6985, "med_to": 0.0235, "tint": [0.8, 0.5065, 0.4142], "plica_gain": 0.45, "plica_to": 0.0198}
 
 
