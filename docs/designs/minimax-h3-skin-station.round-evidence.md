@@ -2412,3 +2412,27 @@ Shipped (18z61 pattern): `anny/iris_palette.py` -> -r126m; `redit/p18z74/rebuild
 Re-pinned: VITR_BROWN_R126M / VITR_GREEN_R126M, eye-colour-is-case-driven, case-authored-iris, brown-iris palette paths, unbound-texture Aisha (boundBytes 16070948 -> 16071593), applied-visemes, teeth-seat measure, canonical staging, frozen scene plans, supine control freeze, nurse footprint, physician walk contact phases, eyes census (irisTextureBytes 668980 -> 669625), mouth census and compat, sternal-T classify, Kevin manifest stage 24 note, trellis rows and both ladders. Tests after rebuilding factory-station-core and asset-registry dist: the eight pin-carrying files 57 of 58 (nurse footprint cv2 licence metadata); run-chain, supine freeze, humanoid-bake-evidence, realism-head-evidence and trellis 406 passed, 9 failed, all absent-input failures 18z59 recorded (run-chain family-partner P1, tearline, sclera-shade faceless refusal, hm08 mouth).
 
 NOT TESTED: blue, hazel and dark_brown -r126m in a GLB (no case actor carries them); Aisha and the physician rendered (same brown image as Kevin); the skin station's render-time ring (`--eye-limbus`) is unchanged; glb-grade full-figure capture.
+
+## Iris radius below 126 px (item 18z75, 2026-11-25, $0, not shipped, trade-off staged for the operator)
+
+Operator round-18 verdict: iris SMALLER than 14.2 mm (126 px), toward 12.8 mm (114 px). Gate: ship only a radius with no inferior scleral show on any eye.
+
+The `eye_cam.py --mode measure` code image is UV distance only, so the show at any radius comes from one measure per GLB, independent of the iris texture. Re-measured on the four shipped -r126m GLBs (`redit/p18z75/run.py <actor> measure`): every sector value equals the 18z61 table. `redit/p18z75/show.py` reads the measure EXR and counts, per eye and radius R, the visible eye pixels with d > R straight down the pupil column (vertical gap, rendered px at 3000 x 1200) and within +-30 deg of straight down (sector px):
+
+| GLB, eye | straight-down max d | vertical gap px at R 114 / 118 / 120 / 122 / 124 / 126 | +-30 deg sector px at R 114 / 120 / 124 / 126 |
+|---|---|---|---|
+| kevin L | 116.5 | 3 / 0 / 0 / 0 / 0 / 0 | 925 / 306 / 99 / 54 |
+| kevin R | 125.0 | 12 / 7 / 5 / 3 / 1 / 0 | 2025 / 1306 / 808 / 564 |
+| aisha L, R | 86.3, 97.6 | 0 at every R | 0 at every R |
+| partner L | 106.3 | 0 at every R | 73 / 0 / 0 / 0 |
+| partner R | 113.7 | 0 at every R | 672 / 211 / 51 / 13 |
+| physician L | 109.3 | 0 at every R | 306 / 94 / 32 / 15 |
+| physician R | 124.9 | 11 / 6 / 4 / 2 / 0 / 0 | 1867 / 1131 / 625 / 377 |
+
+No radius below 126 clears the gate: Kevin R's lower lid sits at d 125.0 below the pupil, so 124 leaves a 1 px strip and 120 leaves 5 px (physician R 4 px). The sector counts at 126 are the lower-lid corners away from the vertical, present in the shipped GLBs.
+
+Trade-off renders: `eyes/vitruvian_limbus_r114l.py --radius 120 --mode multiply --scratch redit/p18z75` (-r120m, the 18z74 ring recipe), `redit/p18z75/swap.py <actor> <colour> r120m` (scratch GLB, palette redirected), `redit/p18z75/run.py <actor> beauty r120m` (eye_cam beauty, Cycles 128 spp, 3000 x 1200 px, shipped -r126m vs -r120m), `redit/p18z75/ab.py` sheets `redit/p18z75/ab-<actor>-r120m.png` (1:1, 720 x 320 per eye, 126 | 120) and `redit/p18z75/inferior-R.png` (1:1 strip under Kevin R and physician R). Changed px: Kevin 35206, physician 39615, partner 42957, Aisha 41975.
+
+MY GRADE (1:1): at 120 the iris reads smaller on all eight eyes and the ring recipe holds. On Kevin R and the physician R a thin white strip opens under the iris at the centre of the lower lid; at 126 the iris meets the lid. Aisha and the partner show no strip at 120. Both renders show a pale band of sclera beside the iris at the lateral and medial sides, unchanged by the radius.
+
+Not shipped; the GLBs, palette and pins stay on -r126m. The choice is the operator's: 120 (13.5 mm) with the strip on two eyes, 126 with no strip, or a per-actor radius (Aisha and the partner hold at 120; Kevin and the physician need 126). NOT TESTED: 122 and 124 renders (gap 3 and 1 px by measure); blink and gaze poses.
