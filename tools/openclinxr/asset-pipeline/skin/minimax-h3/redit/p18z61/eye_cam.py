@@ -145,10 +145,11 @@ else:
     w.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.35
     sc.world = w
     ld = bpy.data.lights.new("key", "AREA")
-    ld.energy, ld.size = 12.0, 0.6
+    # key 0.3 m (was 0.6, item 18z80): the 0.6 box drew a pale square over the upper iris; --key-size/--key-z probe
+    ld.energy, ld.size = 12.0, float(opt.get("--key-size", 0.3))
     key = bpy.data.objects.new("key", ld)
     sc.collection.objects.link(key)
-    key.location = (mid[0] + 0.25, mid[1] + front * 0.9, mid[2] + 0.35)
+    key.location = (mid[0] + 0.25, mid[1] + front * 0.9, mid[2] + float(opt.get("--key-z", 0.35)))
     key.rotation_euler = (Vector(mid) - key.location).to_track_quat("-Z", "Y").to_euler()
     sc.cycles.samples = 128
     sc.cycles.use_denoising = False

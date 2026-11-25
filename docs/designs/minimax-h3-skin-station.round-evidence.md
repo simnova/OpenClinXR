@@ -2496,3 +2496,18 @@ Brown eye image 669625 -> 663979 B (Aisha boundBytes 16071593 -> 16065947); misa
 Skin station: `blender/eyes.py` VIT_IRIS_UV 126/1024 -> 120/1024 (VIT_IRIS_REL 0.4317 -> 0.4112) and VIT_TEX -> the unringed -r120 set (`eyes/vitruvian_derive_iris_radius.py --radius 120`, manifest `iris_radius_r120`).
 
 Tests (humanoid-bake, realism-head, humanoid-chain, garment eye-colour, canonical staging, nurse footprint, supine freeze): 464 passed; failures are the known absent inputs only (run-chain partner P1 provider-cache hair, hm08 mouth bake, sclera faceless-image refusal, tearline store inputs, nurse cv2 licence string). The 18z75 measure stands: a 4-5 px sclera strip under Kevin R and physician R at rest. NOT TESTED: a render of the shipped GLBs (the image was graded at 3000 px in 18z75 at roughness 0.5, the roughness in 18z77 at r126m); skin station renders and chain replays at 120 px; the eight unswapped generated-humanoids GLBs from 18z78.
+
+## Catchlight size in the eye_cam rig (item 18z80, 2026-11-25, $0, grading rig only)
+
+The hard rectangle on the upper iris is the eye_cam beauty key: one AREA light, 12 W, size 0.6 m, 1.0 m from the eye centre at (+0.25, front 0.9, +0.35) m. No GLB changes. `redit/p18z61/eye_cam.py` gains `--key-size` and `--key-z`; `redit/p18z80/run.py <actor> <size>[z<height>]` renders the shipped -r120m GLBs (roughness 0.1, the first render of that combination) at 3000 px, and `redit/p18z80/ab.py` writes the 1:1 sheets `redit/p18z80/ab-<actor>.png`.
+
+MY GRADE 1:1 (key size / height in m):
+
+| actor | 0.6 / 0.35 (old) | 0.3 / 0.35 | 0.15 / 0.35 | 0.3 / 0.2 | 0.3 / 0.1 |
+|---|---|---|---|---|---|
+| partner | pale square over the upper iris, reaches the pupil edge | compact bright patch, clear of the pupil | small spot | patch touches the pupil (R) | square touching the pupil |
+| Aisha | pale square, reaches the pupil | compact patch, clear | small spot | patch touches the pupil (R) | square on the pupil edge |
+| physician | dim band under the lid (L), pale square (R) | none (L), thin strip under the lid (R) | as 0.3 | strip (L), patch (R) | patch beside the pupil, both eyes |
+| Kevin | sliver under the lid (R) | none | none | none (L), strip (R) | small patch (L), patch (R) |
+
+The upper lid hides the reflection on Kevin and the physician at 0.35 m height; a 0.1-0.2 m key brings it out from under the lid and puts it on the pupil edge of the partner and Aisha. No single height gives every actor a catchlight clear of the pupil. Adopted: eye_cam default key size 0.6 -> 0.3 m, height unchanged. 0.15 m reads as a point and sharpens lower-lash shadows. NOT TESTED: the runtime rigs (their catchlight comes from RoomEnvironment and scene lights, not this key); a per-actor key height.
