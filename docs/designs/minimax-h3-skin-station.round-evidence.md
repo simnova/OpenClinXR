@@ -2618,3 +2618,41 @@ Kevin's levels after f6b335392 (`redit/p18z85/levels.py` hashes every body acces
 | 1225b8f95, 4716d0bfd garment smooth / weld; 3969ae031 palette; 8108f27c0 hair colour; 48f258ec8..83fc5095a eye swaps; 32e58c3ff, 91aa4b5d3, 7d71273e3, c743aab61 extras, walk, breast keys | unchanged | none (garments, materials, eyes, animation channels) | byte replay |
 
 No level stores a body vertex index into primitive 0. NOT TESTED: the chain replay itself (step 2 of chain-facelock), the partner (#695 step), skinned deformation of the locked face under the walk and viseme clips.
+
+Correction (item 18z86): the 70,873-tri rung collapsed the unlocked body. Its ratio target counted the locked head, so meshopt took the unlocked part down to its error limit: body primitive 0 hands (|x| > 0.4 m) 1,676 -> 55 tris, torso/arms 2,462 -> 157, 9 nonmanifold edges in hands and elbows. The 18z85 grade looked at the face only. The rung is replaced in 18z86.
+
+## Face-locked Kevin built through his levels (item 18z86, 2026-11-25, $0, not shipped)
+
+`simplifyPrimitiveLocked` (iterate-optimize.ts) now applies the ratio to triangles with no locked corner and keeps the rest at full count. Rebuilt from `redit/p18z84/glb/kevin-435d85314.glb`, ratio 0.3, `--face-lock '_body$'`: 73,874 tris, body primitive 0 6,583 verts, 4,269 locked, rung in `redit/p18z86/glb`. f6b335392's rung input is 435d85314 (f362ca449d82), and the control rung equals f6b335392 byte for byte (fc5f285c79a1).
+
+Body primitive 0 by band (`redit/p18z86/budget.py`):
+
+| body prim 0 | verts | tris | head > 1.50 m | torso/arms | hips/legs | hands |x| > 0.4 | nonmanifold skin edges |
+|---|---|---|---|---|---|---|---|
+| shipped ea2661ddfc57 | 3,651 | 5,771 | 1,802 | 2,462 | 898 | 1,676 | 0 |
+| 18z85 rung | 4,606 | 8,544 | 8,219 | 157 | 84 | 55 | 9 |
+| 18z86 rung | 6,583 | 11,545 | 8,298 | 1,954 | 750 | 1,302 | 0 |
+| undecimated 435d85314 | 10,865 | 19,242 | 8,436 | 8,460 | 1,390 | 7,026 | 0 |
+
+Build (`redit/p18z86/{graft,lash,couple,s9}.py`). Every level after f6b335392 leaves body primitive 0 unchanged (`p18z85/levels.py`), so the locked primitive 0 is grafted into a later revision and only the body-reading levels are re-run:
+
+| level | action | control on unmodified bytes |
+|---|---|---|
+| body-blind levels f6b335392..8108f27c0 | carried by grafting primitive 0 into 8108f27c0 | graft with the control rung equals 8108f27c0 on every accessor and image |
+| 59980e7f6 lash follow r8 | `repack_lash_follow.py` on the graft with the 59980e7f6^ lash restored | reproduces the shipped lash accessors exactly |
+| teeth coupler (0459e4ae2) | `couple-fitted-teeth-to-lip-viseme.ts` in place | fixed point on 8108f27c0 (0 accessor diffs); on the locked body the teeth targets also come out unchanged |
+| teeth swap / rest clearance / tongue / decimate | not re-run; the swap scratch bake (`~/.grok/worktrees/station-teeth/.../swap1/scratch`) no longer exists | |
+| d5496bf5b, 0ed4fcfc7 skin normal bakes | not re-run: `rebake_actor_skin_normal.py` builds a fresh undecimated MPFB body and reads the GLB only for its sha and material name | |
+| 881b3c781 S9 chain | unchanged argv reproduces HEAD ea2661ddfc57 from 8108f27c0; on the locked graft stage 22 refuses ("prim 1 face 196 outside the rule moved set"): its rule ray-tests against primitive 0 as occluder | S9 output on primitives 1-10, the inpainted skin and the eye image do not read primitive 0, so the final graft is HEAD + locked primitive 0 + re-run lash |
+
+Result `redit/p18z86/work2/kevin-facelock.glb` (65265a0e7fd1, 22,001,964 B, 108,311 tris vs shipped 102,537, +5.6%). Against shipped HEAD it differs in body primitive 0 and the lash POSITION/closure targets only; images (Vitruvian -r120m brown iris, eye roughness 0.1, inpainted skin) are byte-equal.
+
+| gate | shipped | 18z86 build |
+|---|---|---|
+| canthus edges p50 / max mm (`p18z83/normals.py`, 15 mm) | 7.0 / 13.0, 7.1 / 13.7 | 2.5 / 5.9 both eyes, welds 190 / 190 |
+| runtime portrait visible sclera px L / R | 5,840 / 6,927 | 6,789 / 7,388 |
+| visible skin open edges / nonmanifold (`seam.py`) | 891 / 0 | 855 / 0 |
+
+MY GRADE 1:1. Eye_cam beauty 3000 px (`redit/p18z86/ab-kevin.png`, shipped over locked): shipped inner corners are flat triangular wedges with a straight upper-lid edge; locked corners are rounded, the lid sits on the globe, and the upper lashes follow the curved margin. Runtime three 0.184 portrait (`rt/mpfb-peds-nurse-kevin-{ship,lock2}-portrait.png`): shipped has angular upper-lid folds and glabella facets; the build has an almond aperture and a smooth fold. Skinned frames in three (`pose/mpfb-peds-nurse-kevin-lock2-*.png`, `p18z86/pose.ts`): walk clip at 0.3 and 0.8 s (head and full body), viseme_aa 1, viseme_O 1, both eye closures 0.6. No face tearing, the teeth sit inside the opened lips, and the lashes follow the closing lids. Hands and forearms match the shipped silhouette. The 18z85 rung's walk frame showed stub hands and a dark triangle under the chin; neither appears here.
+
+NOT TESTED: the app's runtime viseme driver (jaw bone plus morph, here morph only), the room capture, the partner (#695), and re-pinning the sidecar and byte pins (not shipped).
