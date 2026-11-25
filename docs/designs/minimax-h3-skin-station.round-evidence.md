@@ -2247,3 +2247,19 @@ recipe.CANTHUS/SCLERA move to t17c (4 dp). Five actors rebuilt from the recipe; 
 replays.json 69 entries; the 64 earlier chains embed their own canthus values and were not re-run. Station suite 31 tests OK.
 
 NOT TESTED: H1-H8 scored on any actor but Tara (the ROI boxes are Tara's closeup_face pixels); renders of the rebuilt t25/kevin4/resident-r3/sp3-r3 skins.
+
+## The t17c canthus on Kevin, the resident and the spouse (item 18z68, 2026-11-25, $0, no change)
+
+Old chain (pre-t17c) vs new chain, render_views defaults, closeup_face lit, 128 spp, region 700 1100 1850 1560 (`<run>/redit/p18z68/r`, sheets `ab-eyes.png`, `ab-canthus{L,R}-x3.png` from `redit/p18z68/ab.py`). Canthus boxes 160x160 px; spouse boxes shifted (R 300, L 690, y 140 in band coords) because her eyes sit 50 px higher. Hot = mean Lab of the 40 highest-chroma pixels with hue < 50 or > 330 in the box (`redit/p18z68/hot.py`), new chain:
+
+| actor | px > 2 levels R / L (max) | hot R L, C, h | box skin L, C |
+|---|---|---|---|
+| Kevin (medium_warm) | 215 (14) / 46 (4) | 41.6, 23.1, 48.6 | 40.4, 17.3 |
+| resident | 120 (13) / 58 (13) | 26.1, 19.9, 38.9 | 17.3, 10.0 |
+| spouse | 815 (16) / 968 (9) | 11.5, 23.6, 32.3 | 14.4, 10.3 |
+
+Hot values moved by at most 1.5 L / 1.5 C between old and new. The L canthus is in shadow on all three; hot L there is lid skin.
+
+MY GRADE 1:1 and x3: no magenta commissure and no lid-rim streak on any actor. Kevin and the resident: the R caruncle reads muted salmon / brown-pink, slightly less blush than old. Spouse R: the caruncle reads as a small dark red spot (L 11.5 below her skin 14.4, chroma 2.3x skin), in old and new; a pale strip on the medial lower-lid margin under it is in both. Not grey on any darker tone, so no tone-dependent target is added. The spouse's dark-red caruncle is the open defect; car_L sits at its lower bound -16 in t17c; whether it causes the darkness is untested.
+
+NOT TESTED: Tara chain-t25 render; face34 views; H1-H8 on these actors.
