@@ -68,7 +68,6 @@ describe("the shipped MPFB lashes follow the lid", () => {
         const expectedF4 = actor.actor === "mpfb-clinical-physician-adult" ? (side === "left" ? 30 : 24) : ({
           "mpfb-gown-adult-patient:right": 2,
           "mpfb-gown-ed-robert-hayes:right": 2,
-          "mpfb-peds-nurse-kevin:right": 1,
         } as Record<string, number>)[`${actor.actor}:${side}`] ?? 0;
         if (r.flaggedOver4_55mmCount !== expectedF4) failures.push(`${actor.actor} ${side}: F4 expected ${expectedF4} zero-delta/unreviewed cards, got=${r.flaggedOver4_55mmCardIds.join(",")}`);
         const cropDecided = CROP_DECIDED_G1[`${actor.actor}:${side}`];

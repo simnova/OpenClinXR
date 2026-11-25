@@ -181,6 +181,16 @@ function pair(over: { main?: Partial<GltfRoot>; cand?: Partial<GltfRoot> }): { m
   return { main, cand };
 }
 
+/** Kevin as the S9 chain shipped him (881b3c781, ad61615d1108): the gate's known-good candidate. The live GLB
+ * moved on at item 18z87 (face-locked body primitive 0, a rise this triangle-multiset gate counts as loss). */
+function s9KevinPath(): string {
+  const path = join(mkdtempSync(join(tmpdir(), "superset-s9-")), "kevin-s9.glb");
+  writeFileSync(path, execFileSync("git", ["show", "881b3c781:apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb"], {
+    maxBuffer: 512 * 1024 * 1024,
+  }));
+  return path;
+}
+
 function runCli(
   main: GltfRoot,
   cand: GltfRoot,
@@ -798,7 +808,7 @@ describe("ship-superset triangle multiset (R5)", () => {
     const dir = mkdtempSync(join(tmpdir(), "superset-r5c-"));
     const mainPath = join(dir, "main.glb");
     writeFileSync(mainPath, mainBytes as Buffer);
-    const candPath = join(root, "apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb");
+    const candPath = s9KevinPath();
     const out = execFileSync("pnpm", ["exec", "tsx", TOOL, "--main", mainPath, "--candidate", candPath], {
       encoding: "utf8",
       cwd: root,
@@ -948,11 +958,11 @@ describe("ship-superset hidden->skin tightening (S10h2/B2)", () => {
     );
     const mainSha = createHash("sha256").update(mainBytes).digest("hex").slice(0, 16);
     // eslint-disable-next-line no-console
-    console.log(`B2 plant (iii) known-good: before main=${mainSha} after candidate=apps/mpfb-peds-nurse-kevin.glb`);
+    console.log(`B2 plant (iii) known-good: before main=${mainSha} after candidate=881b3c781 mpfb-peds-nurse-kevin.glb`);
     const dir = mkdtempSync(join(tmpdir(), "superset-b2iii-"));
     const mainPath = join(dir, "main.glb");
     writeFileSync(mainPath, mainBytes as Buffer);
-    const candPath = join(root, "apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb");
+    const candPath = s9KevinPath();
     const out = execFileSync("pnpm", ["exec", "tsx", TOOL, "--main", mainPath, "--candidate", candPath], {
       encoding: "utf8",
       cwd: root,
@@ -1044,13 +1054,14 @@ describe("ship-superset rehomed-primitive structure (S10h2/B3)", () => {
 });
 
 describe("Kevin shipping gate review plants", () => {
-  const shippedPath = "apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb";
+  const kevinRel = "apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb";
+  const shippedPath = s9KevinPath();
   const bodyName = "mpfb_peds_nurse_kevin_body";
 
   function kevinPair() {
     const dir = mkdtempSync(join(tmpdir(), "superset-kevin-review-"));
     const mainPath = join(dir, "main.glb");
-    writeFileSync(mainPath, execFileSync("git", ["show", `85fd7a6b5:${shippedPath}`], {
+    writeFileSync(mainPath, execFileSync("git", ["show", `85fd7a6b5:${kevinRel}`], {
       maxBuffer: 64 * 1024 * 1024,
     }));
     const main = readGlb(mainPath);

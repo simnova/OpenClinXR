@@ -75,8 +75,8 @@
  "claimScope": "kevin_staff_kit_via_clothesservice_scrub_shirt_scrub_pants_mhair02_kept",
  "promotionGates": false,
  "generatedAt": "2026-11-02T19:13:49.000Z",
- "outputSha256": "ea2661ddfc576d953ab224b2111faae2736b14ddcab5dee6de441f825bb69aba",
- "outputBytes": 20125156,
+ "outputSha256": "67eb003beac14e26b2de6b669103852c57e8cdf8b74ce6ca53b653d3664f5b2f",
+ "outputBytes": 22723964,
  "licenceNoticeWrittenAt": "2026-09-10T17:27:31.899Z",
  "licenceNoticeNote": "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the components actually present in this file. Geometry, materials and animations are unchanged; only the glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here.",
  "albedoBakeWrittenAt": "2026-09-11T05:16:52.423Z",
@@ -203,10 +203,11 @@
    "--report",
    "{report}",
    "--eye-colour",
-   "brown"
+   "brown",
+   "--face-lock"
   ],
   "reproduction": "byte-identical to the shipped file",
-  "why": "Item 18z52 2026-11-24: --eye-colour brown adds stage 24 (apply_vitruvian_eye_texture.py --block-key vitruvianEyeSwapR114, eye image 4066911e4dfb -> 573275f6a79d, the -r114 iris of item 18z50); the replay from 40492951 reproduces the shipped 622851f737f8 bytes. kevin-collar S9 2026-11-18: post-export chain collar_sleeve_opening_unhide_v1 (visibility selection) + collar_sleeve_skin_footprint_inpaint_v1 on the shipped GLB bytes (post-stage-21 input 40492951). Stage 22 moves SELECTED 126 hide-mask tris (S7 T_open 132 minus the 6 open L tris 1:460/1:537/1:572/4:17/7:14/7:15, S7 v-select-65 'selected' verbatim) back to skin index-only (S8 recess branch deleted; no vertex attribute changes); stage 23 fills the hide-mask footprint of the skin baseColor from its own texels (nurse hide-footprint tool unchanged, Telea per-island radius 3; H 220972 texels). The legacy default path is frozen and reproduces 2faef74a->8c3ab05c byte-identical. Re-running the chain on the pre-image reproduces the shipped file byte for byte."
+  "why": "Item 18z87 2026-11-25: --face-lock adds stage 25 (tools/openclinxr/asset-pipeline/humanoid-chain/facelock-graft-chain.py): body primitive 0 becomes the face-locked decimation rung of the 435d85314 body (iterate-optimize.ts --face-preserving --face-preserving-ratio 0.3 --face-lock '_body$': vertices whose dominant joint is the head or under it are locked, the ratio applies to the rest), and the eyelash is re-fitted to it by repack_lash_follow.py on the 8108f27c0 graft; accessor indices kept, images byte-equal; tris 102537 -> 108311 (body 8049 -> 13823), canthus edges p50 7.0 -> 2.5 mm; teethSwapB1 protected rows of body primitive 0 (100) and the eyelash (3) re-hashed on these bytes, the other 741 hold. Item 18z52 2026-11-24: --eye-colour brown adds stage 24 (apply_vitruvian_eye_texture.py --block-key vitruvianEyeSwapR114, eye image 4066911e4dfb -> 573275f6a79d, the -r114 iris of item 18z50); the replay from 40492951 reproduces the shipped 622851f737f8 bytes. kevin-collar S9 2026-11-18: post-export chain collar_sleeve_opening_unhide_v1 (visibility selection) + collar_sleeve_skin_footprint_inpaint_v1 on the shipped GLB bytes (post-stage-21 input 40492951). Stage 22 moves SELECTED 126 hide-mask tris (S7 T_open 132 minus the 6 open L tris 1:460/1:537/1:572/4:17/7:14/7:15, S7 v-select-65 'selected' verbatim) back to skin index-only (S8 recess branch deleted; no vertex attribute changes); stage 23 fills the hide-mask footprint of the skin baseColor from its own texels (nurse hide-footprint tool unchanged, Telea per-island radius 3; H 220972 texels). The legacy default path is frozen and reproduces 2faef74a->8c3ab05c byte-identical. Re-running the chain on the pre-image reproduces the shipped file byte for byte."
  },
  "garmentRestoreD1": {
   "stage": "post_export_glb",
@@ -1065,700 +1066,700 @@
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].indices",
     "accessorIndex": 6,
-    "sha256": "1836f52c3c851f771f7850dae857c684e8f70d6eb5f93afa9e8c792c1e514388"
+    "sha256": "d8702d5ee65396ce01c27fafb030049241d9a0f11a847e01c13cf7db6d2228c7"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].attributes.JOINTS_0",
     "accessorIndex": 2061,
-    "sha256": "58f22e54fb8f5939757060d10e01421656ae3a804223e3dc49c0e338a333e780"
+    "sha256": "4e10b6773f008546ee7c330d5734209b4c11b85273f94df734863c5b862d7f4e"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].attributes.NORMAL",
     "accessorIndex": 2059,
-    "sha256": "a98e73b8504b97721ee0b5303fa4b4a6c0a78a19e98e04f4c5991cceaf929a17"
+    "sha256": "42027aff474e1401b29285e6f0224361e4cbdf0961e439a954453e750614e31a"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].attributes.POSITION",
     "accessorIndex": 2058,
-    "sha256": "8d4bf964dcbb48a60dd31d5509ecc17d2a2ee6829475075ba3d5437491fd8633"
+    "sha256": "f8484f425de360569e7e72a3a1dc1a60f373cacd5f9ed424a0ec0c53ff2ae199"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].attributes.TEXCOORD_0",
     "accessorIndex": 2060,
-    "sha256": "86d1ec5883be135b92304867155673d9a593b97b6236e1e797a23cab6eaff4c3"
+    "sha256": "1dabcdab6dd7f326d7e2729deed868b1568c6b461bc95374bc505c1fa070b1d3"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].attributes.WEIGHTS_0",
     "accessorIndex": 2062,
-    "sha256": "e847f826f748d98b22dc1c85b2355b2485b2f9949906cf2de55828840764e380"
+    "sha256": "4df7b473271a9e26bb15468b34e2e459e13b8273ff198ab9f5ef71c988dcf779"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[0].NORMAL",
     "accessorIndex": 2064,
-    "sha256": "6387cade9ccd7322afcf68af5a061bfe50de340e5a8e5c272b1987ec91f45192"
+    "sha256": "1c1daaee68142c2931ec8439be020f3f7f2dc91e37e66bad3b3c454f489f2cdf"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[0].POSITION",
     "accessorIndex": 2063,
-    "sha256": "4a2457feedf0675d28455697657732814ea07c3076ab3eafa17ea8e052f32bc0"
+    "sha256": "e394a2143db12dd6e3460daa432c26d51acd591ba2170c6cc9ee8d8936f204e7"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[1].NORMAL",
     "accessorIndex": 2066,
-    "sha256": "2f321f14cffeb22558f985e61dfe69f03088818417dc45af9ee3627e840fd878"
+    "sha256": "645cce61c1e3d696ad351dfb6237722ffefc017cbe3238429fcc45852299ba43"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[1].POSITION",
     "accessorIndex": 2065,
-    "sha256": "7d4e017c76f9c455dfae130e8a35de02301d171c4e125c0e61a3c93892849951"
+    "sha256": "c0206c3a7015bca59980fe37e70ea5cae0042b4e4514d0dc0f002b313f43aabf"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[2].NORMAL",
     "accessorIndex": 2068,
-    "sha256": "a61a2c97005f427c561a3b7c2b1b90030a094243d511fa31757d7ed554b03479"
+    "sha256": "72a0cae42055881257369bc1768f1537a8871e363713965d53466382a5e7eae9"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[2].POSITION",
     "accessorIndex": 2067,
-    "sha256": "b90f0af7e30d833df10e1fb2eec33e40ae26f688804f4f35607d14d26ff6ffc0"
+    "sha256": "4f6d9ee9ccb631cee7b557c57cffbcbb965ecffa2be2fb908ecaef4bd7a92c41"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[3].NORMAL",
     "accessorIndex": 2070,
-    "sha256": "0a5145ff0074befa0fd52be221141190f503fc996c0d862638c916b546fa5772"
+    "sha256": "359be196b563e654b9808a1444bf082fd806e2a62fd3af0f0d437bc30623f1cf"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[3].POSITION",
     "accessorIndex": 2069,
-    "sha256": "6d86b4c46be64a862d3db277e6956f55502b97dbf1418f27fc66a33999324d13"
+    "sha256": "a39d3cc67e7b1e757635778744c8548d2698c6974aba4125390a385c8a423e8c"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[4].NORMAL",
     "accessorIndex": 2072,
-    "sha256": "507b6d23254241964d374beb7048a2e36454cfeeb394ba36bac39c5975e652a8"
+    "sha256": "e28a21cb8465c8549113980b856d92525881561d877637a68566567b18ae671d"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[4].POSITION",
     "accessorIndex": 2071,
-    "sha256": "f0f1191c23187f06145ada894cf5f34915208a84ad4ec96c168ec27c5b6c4221"
+    "sha256": "ce3e8f51a540abd8b149e13317813671f9e5d36204abd030e958b66e5112331d"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[5].NORMAL",
     "accessorIndex": 2074,
-    "sha256": "993fb10aa525e1cbd2fe68bf7b248e82f9c497cff08191922a2866059d5f5765"
+    "sha256": "018167ad9558c1ca202b3f54a768b4c8d2182f0ad3424b122c874b92251c4ac7"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[5].POSITION",
     "accessorIndex": 2073,
-    "sha256": "4a0865f27db36c57653ac76c4f0dff1f2e8db0c0a2eb610057733e564356ee17"
+    "sha256": "cffaff60c8ded5ca962cce25ee90035bba0734c2d41a6023a8c702fb750887c6"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[6].NORMAL",
     "accessorIndex": 2076,
-    "sha256": "dd9def20d52ca88ba3bf8da72a09b5159385cbccfa8e7a145f9280a2150f7688"
+    "sha256": "77f043c4e8c987a93c946a520fcdfa23ec9a2c4d48d6482c6e1c86f945f113a7"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[6].POSITION",
     "accessorIndex": 2075,
-    "sha256": "2dd7fb901a5aac543752b79c936e1edcef49393fd63f27e74b7fa156f06e62b6"
+    "sha256": "26426fd6d297edf0b74ab9277f6b1c22c108bcd0712c531e754a40e6c7cd11a7"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[7].NORMAL",
     "accessorIndex": 2078,
-    "sha256": "45dc7695297f56f47b31fa0f23eb5f26b87d3bc0c1505747b1db63efc6959be8"
+    "sha256": "90f0692f3fb75c070680818d16c0d32e032b93a333299c3441560c1e2030f814"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[7].POSITION",
     "accessorIndex": 2077,
-    "sha256": "7086d8d79d729f3d47b572d22068797d4c13e10b8260789ae15191ef65183a8f"
+    "sha256": "c72318e74224418cb94816e3957ea240744d6452a96d2b61923d58740e3da7ac"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[8].NORMAL",
     "accessorIndex": 2080,
-    "sha256": "41c61a642c94ea626b88a62678f7681e6a296acbf67048b46e9f184d3e54f7cc"
+    "sha256": "9a397d4f1c2074ec9dd31df651dadb1e8d0e5e37321247ba7167bde981f5361d"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[8].POSITION",
     "accessorIndex": 2079,
-    "sha256": "ed2816cc23b90b321a9b9dec0c0fcf5e206bd1126ba6380e1f7211751acc5b3f"
+    "sha256": "7afb6e09b5d2b789cadb412852a5b4ca4e2b00aa3cc719702cd74efeeac76a6a"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[9].NORMAL",
     "accessorIndex": 2082,
-    "sha256": "1094d058124a55c29da2607ac154aa079d29bba329fe4bdfdf1cfd42ac4717b4"
+    "sha256": "f335477ebe68738d25f16e364f06b908990e58adfa5efbaf934e09628523dc7e"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[9].POSITION",
     "accessorIndex": 2081,
-    "sha256": "fd0d7dcdf5ba3bcceac876d83f7a45d164a8f13639bfe6b81ba6c25dbd63016e"
+    "sha256": "ffd97c2828d24bf4d0667838d0036d63d76fc5f210454c0ef87fa24ac1ab7935"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[10].NORMAL",
     "accessorIndex": 2084,
-    "sha256": "6a52cf52eff92ce62c629ca00aecea55088e203780fad91d49d32200099398f6"
+    "sha256": "eaf40bcacfedf93c2c273ca1f62dac78a598d708a0612f033de6313a95fa1d14"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[10].POSITION",
     "accessorIndex": 2083,
-    "sha256": "707f97f5a9e300302921d50962f37ddd8f62096813b41a67e13191f1ef93106c"
+    "sha256": "74a8e1ca40f9f6374ab5fa212bc8ca85b827668dee43a3f243616a54b6782d6e"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[11].NORMAL",
     "accessorIndex": 2086,
-    "sha256": "f122fa41f703916bc026c563b69c5e73a3b35d14c9c6e54a2851ff5969566366"
+    "sha256": "e444e01e501fac2c183550271be16d2cab0ca110c5c8ed276f190526405c935b"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[11].POSITION",
     "accessorIndex": 2085,
-    "sha256": "7a2fbdd7638dde412d450c1f63b69d49dbc3202394d42e1f50fe9137c0f52369"
+    "sha256": "5eb2dcfd6ce504cef5c59b9617b8b26fe2ac19e1f4be83c89a88161f5caa3b94"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[12].NORMAL",
     "accessorIndex": 2088,
-    "sha256": "d3c418229ab0d038d4a1cb093b8e61bdcf52728684466552b5c9bc240f4024d6"
+    "sha256": "707dda127c2ea5f5d1cc937226c30e58d7fb00b994f70fbc48ec9d6a3ae80b61"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[12].POSITION",
     "accessorIndex": 2087,
-    "sha256": "7b821f9bf56b42713ce86c5c05293ce6dff900fa40633b41e7f1036483e14091"
+    "sha256": "3a56cf626e0cef6f758dbf4daa849661061d041909fcadd8b5c87db442323711"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[13].NORMAL",
     "accessorIndex": 2090,
-    "sha256": "6743efff0e18b62ac39123fc4c41a2d1a666674b9d6194fdb034b0421bfe91d6"
+    "sha256": "b7d0357a37f136c12aa84f2ea42106a11118f2135613cfcb17002ae2e056b2f4"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[13].POSITION",
     "accessorIndex": 2089,
-    "sha256": "a53980248c7785d6c96b1569cf7cfcbbdda661c1c9130f332c1a69f3a728c20a"
+    "sha256": "7ad83b30503db97b5f42388e641ef15b8d5afe1b369abe31302d87c0a6082c49"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[14].NORMAL",
     "accessorIndex": 2092,
-    "sha256": "03179dbfde8b6fe88a34b3b14c10e9a145bd5c192cb5c064b41b987ba4cfac2d"
+    "sha256": "9d8056c1c9d750e1233acf8dd67a6e254fc5656513ebd77c4c7275c72e7688c6"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[14].POSITION",
     "accessorIndex": 2091,
-    "sha256": "281dd125d36d13106198e35bf872ada34527ced4ab332054cb2b5971bc49318d"
+    "sha256": "2b211868ece29a4b18517c4f31fadf9799ca2ba2b5bfa0df82e7d0b396694173"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[15].NORMAL",
     "accessorIndex": 2094,
-    "sha256": "2485a524453efcd28a952ed9ea0d1429c2cce00455ed955fd94d4278139ff3d9"
+    "sha256": "268ccf9b1a9ce1e04385cc87356a303bab28aeebeab5f1f0c724ff3013e1a013"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[15].POSITION",
     "accessorIndex": 2093,
-    "sha256": "9822a99120b3513fbd3e4a9f0b799e9cced1a356a704b118a60dc4f027cea05e"
+    "sha256": "77e1a687491d9eb19a2c437ba82b9de470c06c81cbfebfb6c334cf101d58b150"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[16].NORMAL",
     "accessorIndex": 2096,
-    "sha256": "2d6aca7c22db8e97a52d5bb286e9e781fc29f8ea6e52c371af05eeec1b2f4fa3"
+    "sha256": "b3c2ec275e91e48af405a1110cc9c5d8903a1f225a8511a60b32dc0364d053ae"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[16].POSITION",
     "accessorIndex": 2095,
-    "sha256": "f23422cf422cf8700b003233137fcdc2397b3d801f086f9b10de604009983c35"
+    "sha256": "6de229811833f8e6c5127cdabc2f8e8dba04dc7b78343152fa077fd68aceaeac"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[17].NORMAL",
     "accessorIndex": 2098,
-    "sha256": "2d6aca7c22db8e97a52d5bb286e9e781fc29f8ea6e52c371af05eeec1b2f4fa3"
+    "sha256": "b3c2ec275e91e48af405a1110cc9c5d8903a1f225a8511a60b32dc0364d053ae"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[17].POSITION",
     "accessorIndex": 2097,
-    "sha256": "f23422cf422cf8700b003233137fcdc2397b3d801f086f9b10de604009983c35"
+    "sha256": "6de229811833f8e6c5127cdabc2f8e8dba04dc7b78343152fa077fd68aceaeac"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[18].NORMAL",
     "accessorIndex": 2100,
-    "sha256": "7f789bbf7c6da8eb2616dd026a143bd5a12e57a57a968b5cd45ab74bd6f931b3"
+    "sha256": "02c0d34ab250312dc7cdbc6b61c584ff5490ff5ee5fbd9d8f7336f15f9fc3796"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[18].POSITION",
     "accessorIndex": 2099,
-    "sha256": "c04612fbcabadb3d9a3ff9be6e856af939f563e536df30bb3c6c39390c77de8f"
+    "sha256": "3fd6c9a21181cbee22bcd1e3cc08b84aa7095807625a94edbdc9ca9cd90b1829"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[19].NORMAL",
     "accessorIndex": 2102,
-    "sha256": "5408390a7fca8ef6ba7bba796c4f409c9affb2eca2f3ac9ee62d1787d465d144"
+    "sha256": "b5c332033103025ea1593e3a03d3a351bc015fd82f3a0f5c88c807598bddab98"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[19].POSITION",
     "accessorIndex": 2101,
-    "sha256": "d4d13340eb14058aec37a83a34072fa01d97f1148ba48b5ddab239ed839383e7"
+    "sha256": "f433a6edb154a5452c31c61d58b3585676f5db4064b9fb865a00d951c5695efb"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[20].NORMAL",
     "accessorIndex": 2104,
-    "sha256": "d14888f4b07c9e6e92ae4ef540ef30129bd37346e245b2ccd213742c0135ff90"
+    "sha256": "14fbe743420b0f293f1416c27f9125321b0cbf19a580f2cab1cd95681c599808"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[20].POSITION",
     "accessorIndex": 2103,
-    "sha256": "1341ed489072c1063025d466ece116d8bb03e7e8b11b162941ea7e6c88df1c34"
+    "sha256": "ee6e01b87aa5f060503d716332a2b3e3dfa190609ae09c5195230aa762532b95"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[21].NORMAL",
     "accessorIndex": 2106,
-    "sha256": "72baaa1c7e18ef1346acf6758d6fac32cde2f40c846ace08c1240739ceee037f"
+    "sha256": "e638f56ee7258778828d217f74fc7bb2da932d9d11f9ef63495063ac1d39e195"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[21].POSITION",
     "accessorIndex": 2105,
-    "sha256": "c4da4915214ef7e16029bd9178bcee06c2126475555dc25e41ea6c03c5deceae"
+    "sha256": "148b5a0085db2fe5534028f43f51b09bd5bc258463daf6a7533da0622284b219"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[22].NORMAL",
     "accessorIndex": 2108,
-    "sha256": "7a31ac4a04e764d8ddc0430539970938e741bc7003053bf78084997498093a6a"
+    "sha256": "9f6322761c35e362b835225c5fb07d99d832fc9a902c17147a8807cba3f79f4c"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[22].POSITION",
     "accessorIndex": 2107,
-    "sha256": "31bab471b4ba5c2c5c3653016fc4778dd9f103a20706be8ec12b76450ee6f14f"
+    "sha256": "f356f96cfb2856ff020b4617008bd810cc11ff5af0e4dca839067e6e75f78f88"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[23].NORMAL",
     "accessorIndex": 2110,
-    "sha256": "3d70527e7d52bbcbe5440813b6678d89257ef87b3a92bab83f734f18a3c91012"
+    "sha256": "6c9ffd97d76a1a47724cd30822ebfdfe6f78ff64c65a0c04a16dbdfd06d2d64e"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[23].POSITION",
     "accessorIndex": 2109,
-    "sha256": "b95469f5afe4fda840f7ab3de3234fbf0bf89aacd4035d54e9e56e590d4e8f3e"
+    "sha256": "4bd1e808ee66aa57ac3d596adfdc5e328f9758e3754d7f346b8373ab26916d04"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[24].NORMAL",
     "accessorIndex": 2112,
-    "sha256": "f36baf27aba1828a8e68a4e6d81bd1589939113243958310969f51d148f72d1d"
+    "sha256": "2db70e06b56e8578a8a4d6874c546dc1f340f115b39bf743cf89cde172329010"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[24].POSITION",
     "accessorIndex": 2111,
-    "sha256": "64fc621774eefa96c24a5600074282904e5ffecff39f7dd6bf7d931f6d9043c6"
+    "sha256": "fb73571ccf9f1ccfbd9f73e889b9f4d935616cdf1a6406041f158952721e1b24"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[25].NORMAL",
     "accessorIndex": 2114,
-    "sha256": "6a71c6beca9963e571bcf2b4cccbedb347d63ac18731febf086cbe1c688f3554"
+    "sha256": "5355ccd67da10b0e63ceeaa9ca769240729a1e5f2f6b3edd46d85508e453c792"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[25].POSITION",
     "accessorIndex": 2113,
-    "sha256": "d76225ba7576c35268fba4bf47a96f8e2511a8221ae9b0353a840350eed963f9"
+    "sha256": "88cae17fe396a4835044bd023818d8d22b0d5ced000943bf9688c5b94dc0e464"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[26].NORMAL",
     "accessorIndex": 2116,
-    "sha256": "0c916714a529a2e9a90f4324e14de97800678f524a5cc0dfe895c97ed845c9a4"
+    "sha256": "f18cb6f59b63c62eea8788eadfef02f766a61fc772a3a9c69ad5c24c551e64ac"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[26].POSITION",
     "accessorIndex": 2115,
-    "sha256": "25b79e479b48ccb2e7220e085e3dab9746b1456b1cdcf1bedcbce34f66df70b4"
+    "sha256": "58e901633bf95842df76a4639a0e972a876d2defd35c76f98380863b19392701"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[27].NORMAL",
     "accessorIndex": 2118,
-    "sha256": "a8465aaeb158d8723aa743c9388890c2c6a408c910e97196139282a24a093f4a"
+    "sha256": "f7ea747d79dafc4712ff2c00fb86dd70447e7799243e17d231faf637f730d31f"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[27].POSITION",
     "accessorIndex": 2117,
-    "sha256": "274435b9e9b332bbb1be6212b183529671304a19442f2a7d96df26c6134c6f30"
+    "sha256": "8533d3251c03c4195d8bc83dda442faced7c22837660ce09d3d83ae83ace4ee9"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[28].NORMAL",
     "accessorIndex": 2120,
-    "sha256": "2421b6bcd66e281ac33078559224d52eb881d36559632e5e1505be30cd032d4d"
+    "sha256": "ec6c2ac1c84f57b487bc9c9b00e74310ad9fb84166e927bfd049d4c63a72d3d2"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[28].POSITION",
     "accessorIndex": 2119,
-    "sha256": "0a0e9cffc446ce6b3f61c47d7e2057d832b2ad0db5830f88c83cd3c9cb7721c1"
+    "sha256": "083267f4a65ccedd5233d2cc3466c021370531d590a8e450a61cb66015e51672"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[29].NORMAL",
     "accessorIndex": 2122,
-    "sha256": "cc5286190aef86abf4304d71debd24ab133e5f45b60a96125713a2077fba4ecc"
+    "sha256": "89cc8aa322456b9e3298022626046f33651dbbbd4e786e119f4e71aca3ce5e09"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[29].POSITION",
     "accessorIndex": 2121,
-    "sha256": "0b222bd297b689ff7ab093de76119ef4a102d909c52a3ecd8c4558f2e91bc7f7"
+    "sha256": "1a04aafc0fb4405411bc27abe651e59db817e3acbbfbcc2c1216ff5ddcf300b2"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[30].NORMAL",
     "accessorIndex": 2124,
-    "sha256": "282b7e91eaa3147c13529ca1ffd58a7b980f9278296dee773b5c26c9c4ee6484"
+    "sha256": "3c2c1d5df0a85f7a9197c5ca5f49e251d803bcafb3b72576ff487dbee827ceb9"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[30].POSITION",
     "accessorIndex": 2123,
-    "sha256": "5b0a269c3c0852739140fe7a9a0887ead4a57e119c60d7d9ebdafdad7f638155"
+    "sha256": "a5cce5223e906a791e4a49d9d5162329cc59db7d36f91283e179e3b94c35264c"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[31].NORMAL",
     "accessorIndex": 2126,
-    "sha256": "85ba0e0f0ffc35d47dc2b2c8f2b97d4730518b55c9a529e2e1d61744b2dae00f"
+    "sha256": "f1736917167dbfe2fae00117e7ea19da543e56ca5035b1434449dafa3c3653f8"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[31].POSITION",
     "accessorIndex": 2125,
-    "sha256": "ef01f205b447a77382d4f09c6c6d892aa5059aea802160906e6670b7e68634c3"
+    "sha256": "144189804ccae832eb8848f848d26a197fca731cf97828741ebfad6086cbad02"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[32].NORMAL",
     "accessorIndex": 2128,
-    "sha256": "1493b2563e3c58b93b2b32ded812f698e2fe5e92a39a922dc0bb87864d81e5b3"
+    "sha256": "7140d57cbf36a1b739820b906330224a58ca7f3e84ff6ae1681f5a8c33a7cce2"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[32].POSITION",
     "accessorIndex": 2127,
-    "sha256": "5582d334944522f80031a10a52e57665791616ae1bdddd5def1d04ce25388fdf"
+    "sha256": "8e39bb8bf6de656a13f817940affe9a5b1317dfcb9d0c53546f45abd845d650e"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[33].NORMAL",
     "accessorIndex": 2130,
-    "sha256": "e6b40b7a3619f3893f5fc0638bdcac79b4c45d0dd32bea1a9bcafff70f439b83"
+    "sha256": "fef3bf2c790b79f68345b7672acfd60f5067b60278f9c26301fc91c188506a4d"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[33].POSITION",
     "accessorIndex": 2129,
-    "sha256": "b8baf1da037a8751e8b09faa69f0169f13f8fe151a9ab2e9ac0855fb7498fd33"
+    "sha256": "c35a008a625dba478ff516795ab2d33929c3d985626ef530a483723285c5fff1"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[34].NORMAL",
     "accessorIndex": 2132,
-    "sha256": "ee153f6ad3e81f848fcf89a4ea8f887d816aff170160bb4c6144633465420916"
+    "sha256": "27d423c13dc6bc09a5a6c1bedefed4c3e4b947719a6aad66dd358394e6bee726"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[34].POSITION",
     "accessorIndex": 2131,
-    "sha256": "c3a671a69340a67ac6def2249bbf6d667292d2f1d42efe8b20370a2ae208bc6a"
+    "sha256": "27606fb7c9ab5aa7c82dec8bbfd3fb4dd286dd5eb3519b53a2b1eecf4bec3398"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[35].NORMAL",
     "accessorIndex": 2134,
-    "sha256": "64824cb49d859c81fb94cbcf0f722c878a79d1e8057bec565d7b12051c293096"
+    "sha256": "3d33d8e7908e12b6ccbca8a50696a40eaf5714626ad8c3e1f72c92896fac0bff"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[35].POSITION",
     "accessorIndex": 2133,
-    "sha256": "1502b5ae55b9437dcb8d8b1574c38d3bb3eafefcc35e919a9d281e0d2a0e658a"
+    "sha256": "b1b58fdf5357b9790b179ea84edf3868c9873935d22a59958ed1bdfe0eeb2b5e"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[36].NORMAL",
     "accessorIndex": 2136,
-    "sha256": "d72e54cd9a0ef1d2645c159ed59b3e319643b0a5c7ea4034f09d103b2c1ed7ae"
+    "sha256": "b56bd17da0c727b5fe965d858062dc5767329ed202a871b89daf5d4130b28449"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[36].POSITION",
     "accessorIndex": 2135,
-    "sha256": "b62bb26dbc14a6116481fb4886ffba5af849dbc3fad03946a42f006f67a15989"
+    "sha256": "cfcd42ac35d1069d0fd88e0353b07a90ca1e0c5203976996fcdbcc83f17a0166"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[37].NORMAL",
     "accessorIndex": 2138,
-    "sha256": "ae9aa6be8d8d608c44e0eab97947fe1f4d33421c48053ab9528867b6312809dd"
+    "sha256": "0d4aa7be6adfd88a0c68b96c7aa6774163a5801a36fa1f678237ae730fa7979c"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[37].POSITION",
     "accessorIndex": 2137,
-    "sha256": "e45507c893ddd998892c05b1b36f1995391e8dec186d288207f2c1bc34e89409"
+    "sha256": "17cb8c0e75346fc5daf759ff66a204683e8c7a9ac1dbbe813a95174f60dd94cd"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[38].NORMAL",
     "accessorIndex": 2140,
-    "sha256": "0065e194b409e68a4bc71f36e0b1435c4b9b698738523c9f85fedbadf3cffea0"
+    "sha256": "13b822cc0801f7c64570f34ead1c5afe682b6335e4ca687890937ae14395681f"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[38].POSITION",
     "accessorIndex": 2139,
-    "sha256": "3e6cf88e5b9605c5f69a0b04660caba1b6b376d5de2fd46eab89c154f7297844"
+    "sha256": "5155ebe3e410623da014b5e2b6c5da9f629ed928f98e8a5e331e84c482480d8d"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[39].NORMAL",
     "accessorIndex": 2142,
-    "sha256": "8e9439e3984f1163f94f563a3a5aa62b667a8075218971bf87cfa4b553c0483c"
+    "sha256": "5741463932fa0d0237ed68f742ac63177d5f1d69ce7e637eb26ed83a243a830e"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[39].POSITION",
     "accessorIndex": 2141,
-    "sha256": "d786184b4a55606afb45d7f4addd0c50c05dacbd8b8fafe73c2f378e772acd4f"
+    "sha256": "b849ddc0d062a2751571fdca84ed9d22ec22f837e8965f6f9a86ac131cc47d94"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[40].NORMAL",
     "accessorIndex": 2144,
-    "sha256": "33093db084627a3216dd11c59c355dc69c865d91cd410a06f685e9c3dfcedb89"
+    "sha256": "a95507dd6f5419e30c814f6cbed72f999c8f51afde250879845c7da14336cf77"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[40].POSITION",
     "accessorIndex": 2143,
-    "sha256": "28755c786c86c4cfec193e64fbe3e5b96d0bce251dcd8d495bd7d00fb688f757"
+    "sha256": "3f72d08defb9fcb04369e7f5cb13c71b20004a2890e10ec9d0ba621d83d8d977"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[41].NORMAL",
     "accessorIndex": 2146,
-    "sha256": "8b777803e7b880b68d62dc8c031315d3b0bdb25e925783b5c18ea511dd9806c4"
+    "sha256": "f8cb22e27a8d1e676bf3db54d432038522bbbda38255c4ede2394f6a258859d2"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[41].POSITION",
     "accessorIndex": 2145,
-    "sha256": "ffa8b7ecff9e5e9af641269ba73ff7185efc11103f9b520ea720dffd3b05b7dc"
+    "sha256": "79fbcc3c41d333bbbd69bb055d32928000524430dab3b8664e8aab5479ac8e43"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[42].NORMAL",
     "accessorIndex": 2148,
-    "sha256": "6ef9ceb98520896985eccf014c44f4fb46bd68d97b17dee82c0338309f87a390"
+    "sha256": "973c3fcf2d590ce4d534c34e60422e5082d57384e7c3857a4645ae8b0f6c938e"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[42].POSITION",
     "accessorIndex": 2147,
-    "sha256": "bb720a4794b0378c0cf9365b4c6c6af27913169d92d172d43ec784698e75645a"
+    "sha256": "f8fae3cc87eb8a502d75d608a99c714f7ad6b2a6bef070fb802af73f0e3b2612"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[43].NORMAL",
     "accessorIndex": 2150,
-    "sha256": "1add162a70d54f41e2f2d0a8caebc70cb9fb19c6b2643bc2d06a796fded1f53e"
+    "sha256": "42c2493381761cc791c4c3c8687d48e1c71bd06227ea351496feee772c7e88d1"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[43].POSITION",
     "accessorIndex": 2149,
-    "sha256": "9e7df6e8650b534f67779abcf0d2fb5a743cc6c725b7fc1f2869ca0cebf2f31c"
+    "sha256": "6494166e1c4074332d4a78ca0109f095e74b10a9802434b23079c554bf9215ef"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[44].NORMAL",
     "accessorIndex": 2152,
-    "sha256": "53f16d0b1e9f06b6f74731914eaadbed45a6ed7dd98d7902bb24a4136ba1454c"
+    "sha256": "4faa73761ed981ca69fbf2c9e0cb610e3f19d7cf82f79d7ffe67f736188f607f"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[44].POSITION",
     "accessorIndex": 2151,
-    "sha256": "6b48ba25e6ad39741d525fbf1ea73b4812550105a7d61652d3bf5767c98d8623"
+    "sha256": "e956c1cb98abcfb833d5bdf88bdd69161c41ed82bf7db332a2f266930f8588e7"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[45].NORMAL",
     "accessorIndex": 2154,
-    "sha256": "53ed042a807f3c9cbc146a426edaa923c9ea99c3ca201a05251d44b24d778ae6"
+    "sha256": "45742ae41ed36a1104325aec239d6debce64bb3927baba7711794c32bf6d8638"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[45].POSITION",
     "accessorIndex": 2153,
-    "sha256": "3b459e1e833eca72052ca86aaa34cac7f7329207301125e62bf46cfec1096a0e"
+    "sha256": "4bf1877381161af0977d669bd25597ccd0b5f1dbc823af350da2fde698d2df94"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[46].NORMAL",
     "accessorIndex": 2156,
-    "sha256": "cb064ca03e57094e4f0bd8e73a8d99ade94dbaf2a18428f0331b86fe4f3caf1b"
+    "sha256": "5b573b8b64aa291de8ebab88dd1c0a4a401c2c6ae7613eeba1f98b7918bb71f3"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_peds_nurse_kevin_body",
     "slot": "primitive[0].targets[46].POSITION",
     "accessorIndex": 2155,
-    "sha256": "32b1ad6fb8962140b65072bb99a8f5c60f69100faec1cd2f45ad9e2884e53748"
+    "sha256": "fa630927f420a86f6ea4aced21828ad0d6eb8e3a6e694e4eeeb2ec92f99e3ddd"
    },
    {
     "meshIndex": 4,
@@ -6770,7 +6771,7 @@
     "meshName": "openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_peds_nurse_kevin_mesh",
     "slot": "primitive[0].attributes.POSITION",
     "accessorIndex": 2865,
-    "sha256": "db275903334e5767e97c459046445ad34ba426524ba2802200b1f6de9a1b9347"
+    "sha256": "0e84909f1dea0a8104b591e310481f276af796bf522070ca2fe7e80d33c7b11e"
    },
    {
     "meshIndex": 7,
@@ -6791,14 +6792,14 @@
     "meshName": "openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_peds_nurse_kevin_mesh",
     "slot": "primitive[0].targets[0].POSITION",
     "accessorIndex": 2866,
-    "sha256": "ec41aea95272fc67a1c5b97de44a86eeda37a55888ca86c9e8bb416f8ddc71b5"
+    "sha256": "803ed0d2d73581b627174894f6c38ce668950231d97880ce4689b7039e1e561b"
    },
    {
     "meshIndex": 7,
     "meshName": "openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_peds_nurse_kevin_mesh",
     "slot": "primitive[0].targets[1].POSITION",
     "accessorIndex": 2867,
-    "sha256": "18468adcbfaf81baf523d0906ead16fd091dfa0d020d40279b7b1cbf00f04f18"
+    "sha256": "c2c18d3ea98d85030bc90dd02af9f250c77d011d61e55bfc90db6933820869cf"
    }
   ],
   "claimScope": "fitted teeth/tongue mesh, skin, material and embedded CC0 texture transplant only",

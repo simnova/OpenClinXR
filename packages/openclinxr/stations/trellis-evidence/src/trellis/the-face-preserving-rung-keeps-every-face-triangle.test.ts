@@ -306,7 +306,7 @@ describe("the face-preserving rung keeps every face triangle", () => {
 
   it("mouth-swap pin is lineage-aware: ancestor GREEN, no-path and broken-link RED (counterweight)", async () => {
     const row = report.bodies.find((candidate) => candidate.body === "mpfb-peds-nurse-kevin.glb")!;
-    expect(row.postRungStages?.length, "kevin carries the mouth-swap stage").toBe(1);
+    expect(row.postRungStages?.map(({ stage }) => stage), "kevin carries the mouth-swap stage, then the face-locked body (item 18z87)").toEqual(["mouth-swap", "face-locked-body"]);
     const live = await liveStats(row.body);
     const sidecar = JSON.parse(
       readFileSync(path.join(HUMANOIDS, row.body.replace(/\.glb$/, ".provenance.json")), "utf8"),

@@ -93,7 +93,7 @@ const RECORDED_BODY_TRIS: Record<string, number> = {
   "mpfb-family-partner-adult.glb": 13_357,
   "mpfb-clinical-physician-adult.glb": 12_890,
   "mpfb-gown-ed-robert-hayes.glb": 14_928,
-  "mpfb-peds-nurse-kevin.glb": 8_049,
+  "mpfb-peds-nurse-kevin.glb": 13_823, // item 18z87 face-locked rung; was 8,049 (HB-05 f6b335392)
   "mpfb-ob-patient-aisha.glb": 10_705,
   "mpfb-gown-inspect.glb": 10_705, // st-gowninsp rebake a7c4d0294 (GLB bf53d7be), same rung as ob-patient-aisha
   "mpfb-viseme-inspect.glb": 10_705,

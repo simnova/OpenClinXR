@@ -47,7 +47,7 @@ export const PRESERVED_F4: Record<string, Partial<Record<Side, readonly number[]
   },
   "mpfb-gown-adult-patient.glb": { right: [3, 4] },
   "mpfb-gown-ed-robert-hayes.glb": { right: [3, 4] },
-  "mpfb-peds-nurse-kevin.glb": { right: [710] },
+  // Kevin right [710] retired in item 18z87: on the face-locked body the card seats at 3.66 mm max snap.
 };
 export type V3 = [number, number, number];
 export type Side = keyof typeof CLOSURE;

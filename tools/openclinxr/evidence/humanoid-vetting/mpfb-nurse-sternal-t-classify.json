@@ -113,9 +113,9 @@
    }
   },
   "pedsKevin": {
-   "bytes": 20125156,
+   "bytes": 22723964,
    "file": "apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb",
-   "sha256": "ea2661ddfc576d953ab224b2111faae2736b14ddcab5dee6de441f825bb69aba",
+   "sha256": "67eb003beac14e26b2de6b669103852c57e8cdf8b74ce6ca53b653d3664f5b2f",
    "skinPrim": {
     "mat": 4,
     "name": "mpfb_skin_peds_nurse_kevin",

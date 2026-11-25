@@ -2656,3 +2656,32 @@ Result `redit/p18z86/work2/kevin-facelock.glb` (65265a0e7fd1, 22,001,964 B, 108,
 MY GRADE 1:1. Eye_cam beauty 3000 px (`redit/p18z86/ab-kevin.png`, shipped over locked): shipped inner corners are flat triangular wedges with a straight upper-lid edge; locked corners are rounded, the lid sits on the globe, and the upper lashes follow the curved margin. Runtime three 0.184 portrait (`rt/mpfb-peds-nurse-kevin-{ship,lock2}-portrait.png`): shipped has angular upper-lid folds and glabella facets; the build has an almond aperture and a smooth fold. Skinned frames in three (`pose/mpfb-peds-nurse-kevin-lock2-*.png`, `p18z86/pose.ts`): walk clip at 0.3 and 0.8 s (head and full body), viseme_aa 1, viseme_O 1, both eye closures 0.6. No face tearing, the teeth sit inside the opened lips, and the lashes follow the closing lids. Hands and forearms match the shipped silhouette. The 18z85 rung's walk frame showed stub hands and a dark triangle under the chin; neither appears here.
 
 NOT TESTED: the app's runtime viseme driver (jaw bone plus morph, here morph only), the room capture, the partner (#695), and re-pinning the sidecar and byte pins (not shipped).
+
+## Face-locked Kevin shipped (item 18z87, 2026-11-25, $0, shipped)
+
+`tools/openclinxr/asset-pipeline/humanoid-chain/facelock-graft-chain.py` replays the 18z86 build from git revisions: rung (iterate-optimize.ts on 435d85314) 3bbf86f4d706, graft into 8108f27c0 0e1a99152cb7, repack_lash_follow.py 37ab40f59e2a, all equal to the 18z86 intermediates. The final graft writes the new accessors into the slots body primitive 0 and the eyelash already occupy, so every accessor index of HEAD holds; teethSwapB1.protectedAccessorHashes addresses accessors by index. `kevin-collar-s9-chain.py --face-lock` runs it as stage 4 (manifest stage 25), so Kevin's lineage depth stays 4 (the T3 tests pin it). The sidecar top level gains `--face-lock`, and its replay from 8108f27c0 is the shipped file (run-chain.test.ts (lin) GREEN).
+
+| | 18z86 build | shipped 18z87 |
+|---|---|---|
+| sha / bytes | 65265a0e7fd1 / 22,001,964 | 67eb003beac1 / 22,723,964 |
+| accessors | 2,025 (pruned) | 2,893 (HEAD's, 868 unreferenced kept) |
+
+The two files have equal accessor data, images and mesh JSON. They differ in three ways: 18z86 re-packed the teeth from the coupler output (HEAD keeps a 42,720 B teeth index view for 27,762 B of indices), 18z86 wrote lash min/max as `0` where Python writes `0.0`, and 18z86 pruned the unreferenced accessors.
+
+Pins moved: sidecar (outputSha256/Bytes, argv, why, 103 protected rows: body primitive 0 100, eyelash 3, re-hashed with swap_teeth._accessor_hash; the other 741 hold), registry (facelock-graft-chain.py; S9 driver mutates body-skin-geometry, eyelash-geometry), ladder rows through repin-decimation-rows.py (Kevin 102,537 -> 108,311 tris, postRungStages face-locked-body +5,774; the nurse and gown-adult-patient byte rows that 18z82 left stale), seat measure json through its producer (Kevin skin tris 5,771 -> 11,545, m1f 17 -> 6), sha/byte substitution in the sternal-T classify and supine freeze records.
+
+Lash re-fit on the locked body: snap max L 4.54 -> 3.56 mm, R 5.56 -> 3.66 mm; card 710 (R, the one over 4.55 mm) now seats, so its F4 allowance retired (shipped-lash-follow-types.ts, test expectedF4). The shipped `lashFollowR8` block is unchanged because the lineage-ancestor test binds its inputSha256 to git history.
+
+Contract edits, each with its measurement:
+
+| test | change | reason |
+|---|---|---|
+| ship-superset.test.ts | known-good candidate read from 881b3c781 (ad61615d) | the triangle-multiset gate counts the denser body as loss; the S9 pair is its fixture |
+| collar no-skin-notch held-out | one-pixel allowance `E-front-low-30@843,184`, stale-checked | HEAD ray passes the neck and hits the back collar at 1.683 m; the locked neck covers it with front-facing skin at 1.658 m (occlusion, not skin through the shirt) |
+| orphan-sliver CW2 | Kevin ankle pair 9 -> 8 verts | same pair, 11.71 mm, primitive 0 |
+| eyebrow cost, fitted lashes, brows/lashes/teeth | Kevin body 8,049 -> 13,823 | the locked head keeps 8,298 face tris |
+| run-chain manifest, face-preserving rung | 17 stages; Kevin postRungStages [mouth-swap, face-locked-body] | stage 25 |
+
+Tests: 90 files naming Kevin, 11 fail, each failing identically with HEAD's versions of every changed file restored (`redit/p18z87/baseline.py`): family-partner P1 missing toigo input, chest anchors (the (0) clause times out at 5 s walking every untracked redit GLB), orphan slivers, garment interpenetration, skin normal map, waistband/cuff population (19 vs 20 GLBs), nurse hide-footprint cv2 licence 'unknown', and the nurse fallback iris (18z82).
+
+NOT TESTED: the sternal-T classify record's Kevin skinPrim tris/throat fields (5,771, throatTris 66) predate the lock; no producer is in tree. The partner.

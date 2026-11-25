@@ -121,6 +121,7 @@ describe("an actor wears fitted eyelashes, not helper stubs (#683)", () => {
   //       ob-patient-aisha    26,756 -> 10,705  HB-02 rebake 42c42140a (+normal-off 10768617f)
   //       robert-hayes        NEW 14,928        case-bound recast 69f2c7075
   //       inspect sidecars    recorded too (gown-inspect 4,149; viseme-inspect 10,705)
+  //       peds-nurse-kevin    8,049 -> 13,823   item 18z87 face-locked rung (head-joint vertices kept)
   //     Unlisted future actors still default to 26,756 — a NEW body that is not helper-stripped
   //     full-resolution fails. Within-1% tolerance is the pre-existing #683 rule, unchanged.
   it("(3) COUNTERWEIGHT: the body stays 26,756 tris (helper-stripped actors) or at its recorded decimated count (ED cast)", async () => {
@@ -131,7 +132,7 @@ describe("an actor wears fitted eyelashes, not helper stubs (#683)", () => {
       "mpfb-family-partner-adult.glb": 13_357,
       "mpfb-clinical-physician-adult.glb": 12_890,
       "mpfb-gown-ed-robert-hayes.glb": 14_928,
-      "mpfb-peds-nurse-kevin.glb": 8_049,
+      "mpfb-peds-nurse-kevin.glb": 13_823,
       "mpfb-ob-patient-aisha.glb": 10_705,
       "mpfb-gown-inspect.glb": 10_705, // st-gowninsp rebake a7c4d0294 (GLB bf53d7be), same rung as ob-patient-aisha
       "mpfb-viseme-inspect.glb": 10_705,

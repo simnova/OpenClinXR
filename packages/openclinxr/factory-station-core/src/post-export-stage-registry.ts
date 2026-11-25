@@ -49,9 +49,14 @@ export const POST_EXPORT_STAGE_REGISTRY: Readonly<Record<string, PostExportStage
     mutates: ["body-primitive-indices", "neckline-opening-indices"],
     preserves: ["vertex-attributes", "morph-targets"],
   },
+  "tools/openclinxr/asset-pipeline/humanoid-chain/facelock-graft-chain.py": {
+    mutates: ["body-skin-geometry", "eyelash-geometry"],
+    preserves: ["images", "materials", "rig", "animations", "accessor-indices"],
+  },
+  // --face-lock (stage 25) runs facelock-graft-chain.py on the stage-24 output.
   "tools/openclinxr/evidence/skin-footprint-inpaint/scripts/kevin-collar-s9-chain.py": {
-    mutates: ["body-primitive-indices", "skin-image", "eye-image"],
-    preserves: ["vertex-attributes", "morph-targets"],
+    mutates: ["body-primitive-indices", "skin-image", "eye-image", "body-skin-geometry", "eyelash-geometry"],
+    preserves: ["accessor-indices"],
   },
   "tools/openclinxr/evidence/skin-footprint-inpaint/scripts/nurse-vneck-chain.py": {
     mutates: ["body-primitive-indices", "nurse-neckline-indices", "skin-image", "eye-image"],
