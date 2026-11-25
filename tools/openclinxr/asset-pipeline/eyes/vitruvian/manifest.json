@@ -547,5 +547,52 @@
         "changed_px": 380012
       }
     }
+  },
+  "limbus_r126m": {
+    "generator": "tools/openclinxr/asset-pipeline/eyes/vitruvian_limbus_r114l.py --radius 126 --mode multiply",
+    "iris_radius": 126.0,
+    "sclera_d": 1.08,
+    "outputs": {
+      "brown": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown-r126m.png",
+        "sha256": "440649964da7a06555209bf8d85a7fd5405d3b6b580357eaf2d9f12cd809910c",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown.png",
+        "from_sha256": "4066911e4dfb2430c37ccb15c050238c5576a431b43a8b415a1e723457c44922",
+        "changed_px": 380007
+      },
+      "green": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green-r126m.png",
+        "sha256": "24f980ccf73faabfbf853e7bb079b5586a89ea1a908f280a3a4eb57b917b1f61",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green.png",
+        "from_sha256": "6435efc253824fb09a8ec0ad11ee7136a40f0596c8b3050e61117a533acdcbce",
+        "changed_px": 380078
+      },
+      "blue": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-blue-r126m.png",
+        "sha256": "2b2fab92d741386e9bf6c8c0ae4380948c8533fac0dc64f3f11f9a1458ac202e",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-blue.png",
+        "from_sha256": "1e8bfa7333b8a50b14ef2a03157e9a551d2675bec2ef8d3cd1b23a124c66a6f2",
+        "changed_px": 379867
+      },
+      "hazel": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-hazel-r126m.png",
+        "sha256": "e24bdb6faa0699ace5edddc693ecd2c07e62d0bd9e8eddcc90078ca26e98f68d",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-hazel.png",
+        "from_sha256": "e96a1d5e3db4d77e60621a9ab0dfdc64c3a02a120a9f9d19d4836f1f2b77f8b9",
+        "changed_px": 380006
+      },
+      "dark_brown": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-dark_brown-r126m.png",
+        "sha256": "8233734bd4b6fde39c9e0a0cf1f01a70a07076771cf66f96f6287a388717076f",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-dark_brown.png",
+        "from_sha256": "a89b4baeeff59f2690a5b4c6077a24848ba1858d56090a671f90650f505050f8",
+        "changed_px": 380001
+      }
+    },
+    "limbus_multiply": {
+      "dark": 0.6,
+      "feather": 0.12,
+      "outer": 1.04
+    }
   }
 }

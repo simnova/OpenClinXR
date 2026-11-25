@@ -70,8 +70,8 @@
  "claimScope": "physician_adult_staff_kit_via_clothesservice_scrub_shirt_scrub_pants_plus_cc0_lab_coat_over_scrubs",
  "promotionGates": false,
  "generatedAt": "2026-08-14T17:56:00Z",
- "outputSha256": "949030e914414f68d8606ed74ded5c404f04ff2381b79edb05c25dd5e5df0ab6",
- "outputBytes": 12568880,
+ "outputSha256": "4fefde74b0162b372c119e0b2bd02693265d1ed8826377cca5222db62637216b",
+ "outputBytes": 12569528,
  "motionClips": [
   {
    "clipName": "openclinxr_retarget_walk_source",
@@ -355,6 +355,14 @@
   "textureSha256": "e32ea411822a59cbebe0f996101cada4b0958cb2f6b3a47bf36f3c774cab8db2",
   "previousEyeSha12": "af49d3808f70",
   "note": "eye plan Step 11 (item 18z61): iris edge 126 px (14.2 mm; r114 12.8 mm showed sclera under the iris), limbal ring kept (eyes/vitruvian_limbus_r114l.py --radius 126); only the eye image moves."
+ },
+ "vitruvianEyeSwapR126M": {
+  "tool": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py",
+  "colour": "brown",
+  "texture": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown-r126m.png",
+  "textureSha256": "440649964da7a06555209bf8d85a7fd5405d3b6b580357eaf2d9f12cd809910c",
+  "previousEyeSha12": "e32ea411822a",
+  "note": "eye plan Step 11 (item 18z74): limbal ring as a darkening mask on the iris's own colour (eyes/vitruvian_limbus_r114l.py --radius 126 --mode multiply; the -r126l ring read grey on green); only the eye image moves."
  },
  "lashFollowR8": {
   "tool": "tools/openclinxr/asset-pipeline/makeclothes/eye-lash/repack_lash_follow.py",

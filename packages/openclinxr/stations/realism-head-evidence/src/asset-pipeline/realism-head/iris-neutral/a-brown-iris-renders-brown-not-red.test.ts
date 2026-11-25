@@ -96,16 +96,16 @@ print(json.dumps({
       roleUnchanged: string;
     };
     expect(got.brown, "brown must resolve to the vitruvian brown resample").toBe(
-      "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown-r126l.png",
+      "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown-r126m.png",
     );
     expect(got.green, "green must resolve to the vitruvian green resample").toBe(
-      "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green-r126l.png",
+      "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green-r126m.png",
     );
     expect(got.blue, "blue must resolve to the vitruvian blue resample").toBe(
-      "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-blue-r126l.png",
+      "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-blue-r126m.png",
     );
     expect(got.hazel, "hazel must resolve to the vitruvian hazel resample").toBe(
-      "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-hazel-r126l.png",
+      "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-hazel-r126m.png",
     );
     expect(
       Object.values(got.others).every((v) => v === null),
