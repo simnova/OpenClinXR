@@ -70,8 +70,8 @@
  "claimScope": "nurse_adult_staff_kit_via_clothesservice_scrub_shirt_scrub_pants_toigo_blunt_bob_kept",
  "promotionGates": false,
  "generatedAt": "2026-09-12T09:29:57.027Z",
- "outputSha256": "ce10321833f92ccc5930fafbadfc8544c9b5ec715a33e71c96ebf5b4e5d6056e",
- "outputBytes": 12477104,
+ "outputSha256": "e8d75a68ba4c020ad766be141387b1fd451a7d50067110546c0855acc6463184",
+ "outputBytes": 12469880,
  "byteLineage": {
   "correctedBy": "tools/openclinxr/evidence/licence/correct-sidecar-byte-lineage.ts (SC-04)",
   "correctedAt": "2026-11-16T22:44:28.845Z",
@@ -163,10 +163,12 @@
    "--faces-from",
    "tools/openclinxr/evidence/skin-footprint-inpaint/fixtures/nurse-vneck-6tri.json",
    "--report",
-   "{report}"
+   "{report}",
+   "--eye-colour",
+   "blue"
   ],
   "reproduction": "byte-identical to the shipped file",
-  "why": "P2e-C tracked factory chain (single run, no archived mid): stage 1 fills the hide-mask footprint of the skin baseColor from the shipped skin (P2e-A inpaint) into a temp file under the run's out dir, then stage 2 un-hides exactly prim7 tris {2,3,4,5,6,53} (position-keyed 6-tri set) from that temp output so the scrub V-neck shows skin instead of the E9 T patch, with no other tri moved. Re-running the chain on the c1da76fb4 pre-image reproduces the shipped file byte for byte; the digest below is therefore a derivation, not a reading taken off disk."
+  "why": "P2e-C tracked factory chain (single run, no archived mid): stage 1 fills the hide-mask footprint of the skin baseColor from the shipped skin (P2e-A inpaint) into a temp file under the run's out dir, then stage 2 un-hides exactly prim7 tris {2,3,4,5,6,53} (position-keyed 6-tri set) from that temp output so the scrub V-neck shows skin instead of the E9 T patch, with no other tri moved. Stage 3 (--eye-colour blue, item 18z82) swaps the eye image for the palette's Vitruvian blue iris and sets eye roughness 0.1 (apply_vitruvian_eye_texture.py). Re-running the chain on the c1da76fb4 pre-image reproduces the shipped file byte for byte; the digest below is therefore a derivation, not a reading taken off disk."
  },
  "licenceNoticeWrittenAt": "2026-09-12T09:29:57.027Z",
  "licenceNoticeNote": "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the components actually present in this file. Geometry, materials and animations are unchanged; only the glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here.",
@@ -6689,5 +6691,14 @@
    "clinical validity",
    "in-app T4 still quality"
   ]
+ },
+ "vitruvianEyeSwapR120M": {
+  "tool": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py",
+  "colour": "blue",
+  "texture": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-blue-r120m.png",
+  "textureSha256": "4034a51aa504de8eb5953736a936ee59cc64d2af2257562092d5df1880abab5f",
+  "previousEyeSha12": "572ddc93ab3e",
+  "eyeRoughnessFactor": 0.1,
+  "note": "item 18z82: first Vitruvian swap on a live-cast GLB the 18z61-18z79 ships skipped (18z78 scan); colour = the pack id of its MPFB eye image; -r120m iris and eye roughness 0.1 as the four cast GLBs."
  }
 }

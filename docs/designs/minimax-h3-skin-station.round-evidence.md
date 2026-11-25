@@ -2524,3 +2524,21 @@ The round-18 streak (operator: "fix both") is the empty canthus wedge on chain-k
 MY GRADE 1:1 and x3 (cubic): kevin4 shows a pale grey diagonal wedge; kevin6 shows a pink caruncle mound with a darker fold edge above it and no grey streak. The 18z70 aperture fix closed it; no change in this item.
 
 Shipped GLB (`redit/p18z80/r/*-k0.3.png`, inner corners 1:1 via `redit/p18z81/glbcrop.py`, sheets `redit/p18z81/r/glb-inner{,-partner}.png`): the GLBs do not carry the minimax chain skin. Their inner corners show faceted triangles with hard shading edges (a dark diagonal along the upper fold on Kevin R, flat planes on Kevin L), and the partner shows the same facets, so it is the shared MPFB canthus geometry, not a Kevin texture defect. NOT TESTED: whether the facets come from flat normals, a missing subdivision, or the eye_cam light; the runtime view of the same corner.
+
+## Vitruvian eyes on the unswapped live cast (item 18z82, 2026-11-25, $0, three shipped)
+
+Of the eight 18z78 GLBs at eye roughness 0.5 with the MPFB pack iris, `xr-scene/humanoid-runtime-asset-url.ts` loads five: clinical-nurse-adult (ED and OB nurse), gown-adult-patient (inpatient-gown pool), gown-ed-robert-hayes (ED patient), peds-patient-child (peds patient), street-adult-male (street-casual pool). gown-inspect and viseme-inspect are inspection assets; the peds parent loads `candidates/mpfb-peds-parent-aisha.motion-bind.glb`, not `mpfb-peds-parent-aisha.glb`. Colour = the pack id of each GLB's MPFB eye image (`redit/p18z82/scan.py`): nurse blue, the other four brown or green.
+
+`redit/p18z82/run.py`: eye_cam beauty 3000 px, HEAD GLB vs a swapped copy (`apply_vitruvian_eye_texture.py --colour <pack id>`), sheets `redit/p18z82/ab-<actor>.png`. MY GRADE 1:1 on all five: the pupil goes from grey to black, the brown iris from red-brown to brown, the blue and green from flat procedural fibres to the photo iris with one catchlight; the sclera matches the four cast GLBs (18z80 partner sheet).
+
+| actor | GLB before -> after | shipped |
+|---|---|---|
+| clinical-nurse-adult | ce10321833f9 12477104 -> e8d75a68ba4c 12469880 | yes, as stage 3 of its chain |
+| gown-adult-patient | 107d7ec95174 10316520 -> ed7ed1003e67 10369932 | yes, new byteLineage level |
+| street-adult-male | 5acd5f16fc90 20738460 -> 32d9c6edf7be 20791828 | yes, new byteLineage level |
+| gown-ed-robert-hayes | d0c15d7166cd | no |
+| peds-patient-child | 82bd15663737 | no |
+
+The nurse's top byteLineage level is `nurse-vneck-chain.py`; it takes `--eye-colour` (stage 3, as Kevin's S9 chain) and its derivationArgv gains `--eye-colour blue`; the registry lists eye-image under its mutations. gown-adult-patient and street-adult-male get a level from `redit/p18z82/lineage_level.py` (p18z51 pattern, pre-image 62e06196b). Robert and the child carry an `apply_hair_material_maps.py` level on top; an eye-swap level above it is a second stacked post-export level, which the teeth T3 peel ("peel at most once") and the garment peel-depth contract ("robert reaches the bake in 2 peels") refuse. `redit/p18z82/unship.py` restored both to HEAD. Pins moved by `redit/p18z82/ship.py`; nurse test pins (eye image sha, JSON shape hash, stage-2 sha) edited by hand.
+
+Tests: 12 files, 149 passed, 1 failed: the nurse footprint measure's cv2 licence reads 'unknown' (environment, no GLB input). NOT TESTED: the runtime view of the three; Robert and the child need either a combined maps+eye level or a contract that peels two registered image-only levels.

@@ -214,7 +214,7 @@ describe("the nurse sternal T is classified from the GLB", () => {
       // (non-mouth meshes value-equal, st-teeth counterweight); values from stat/shasum of the shipped GLB; was 9254712 B, sha fef34e2ad855….
       // teeth F3 re-pinned 2026-11-10 (tsk_27e0cec12cab410d): aa upper-shell lateral mean -> 0; skin prim untouched;
       // values from stat/shasum of the shipped GLB; was 12353944 B, sha 058d25134da2….
-      [ADULT_GLB, "adult", 12477104, "ce10321833f92ccc5930fafbadfc8544c9b5ec715a33e71c96ebf5b4e5d6056e"],
+      [ADULT_GLB, "adult", 12469880, "e8d75a68ba4c020ad766be141387b1fd451a7d50067110546c0855acc6463184"],
     ] as const) {
       const glb = readGlb(path);
       expect(glb.bytes.length, `${key}: GLB length pinned`).toBe(bytes);

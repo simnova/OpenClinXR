@@ -90,8 +90,8 @@ export function sortedIndexArray(p: Primitive): number[] {
 // assignments through the predicate — no caller-side role check; P2e-C
 // kept/new roles resolve by baseline-material identity (ambiguous refuse).
 // P2e-C split pins. Every literal below is measured from the live P2e-C GLB
-// (sha ce10321833f92ccc5930fafbadfc8544c9b5ec715a33e71c96ebf5b4e5d6056e,
-// 12477104 B) against the lash-input baseline (a1944f7c2, sha 6c908f97...):
+// (sha e8d75a68ba4c020ad766be141387b1fd451a7d50067110546c0855acc6463184,
+// 12469880 B) against the lash-input baseline (a1944f7c2, sha 6c908f97...):
 // baseline prim7 (282 idx, hide orphan mat) splits into kept prim7' (264 idx,
 // same hide orphan mat) + new prim9 (18 idx, body skin mat); sorted union
 // equals the baseline exactly (282 == 264 + 18); both halves share the

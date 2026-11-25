@@ -7,11 +7,13 @@ stage 2 un-hides exactly prim7 tris {2,3,4,5,6,53} (position-keyed 6-tri
 set) from that temp output, never from a machine-local archive path.
 The only external input is --pre (the c1da76fb4 git revision bytes,
 written to a run-owned file by the sidecar corrector); the mask and the
-faces-from fixture are tracked inputs.
+faces-from fixture are tracked inputs. With --eye-colour, stage 3 (item
+18z82) swaps the eye image in the output for the palette's Vitruvian iris of
+that colour.
 
 Run:
   python3 tools/openclinxr/evidence/skin-footprint-inpaint/scripts/nurse-vneck-chain.py \
-    --pre <glb> --out <glb> --footprint-mask <png> --faces-from <json> [--report <json>]
+    --pre <glb> --out <glb> --footprint-mask <png> --faces-from <json> [--report <json>] [--eye-colour <colour>]
 
 Exit nonzero (STOP) when either stage refuses.
 """
@@ -42,11 +44,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--footprint-mask", dest="footprint_mask", required=True)
     ap.add_argument("--faces-from", dest="faces_from", required=True)
     ap.add_argument("--report", dest="report", default=None)
+    ap.add_argument("--eye-colour", dest="eye_colour", default=None)
     args = ap.parse_args(argv)
 
     here = Path(__file__).resolve().parent
     inpaint_tool = here.parent / "inpaint_hide_footprint.py"
     unhide_tool = here / "nurse-vneck-6tri-unhide.py"
+    eye_tool = here.parents[2] / "asset-pipeline/eyes/apply_vitruvian_eye_texture.py"
     out_path = Path(args.output)
     stage1_path = out_path.parent / f"{out_path.stem}.stage1-{os.getpid()}.glb"
     stage1_report = out_path.parent / f"{out_path.stem}.stage1-{os.getpid()}.json"
@@ -63,13 +67,20 @@ def main(argv: list[str] | None = None) -> int:
              "--faces-from", args.faces_from, "--report", args.report or str(out_path.parent / f"{out_path.stem}.stage2.json")],
             "stage2-unhide",
         )
+        if args.eye_colour is not None:
+            run_stage(
+                sys.executable, eye_tool,
+                ["--glb", args.output, "--colour", args.eye_colour],
+                "stage3-eye-swap",
+            )
     finally:
         for tmp in (stage1_path, stage1_report):
             try:
                 tmp.unlink()
             except OSError:
                 pass
-    print(json.dumps({"chain": "inpaint+unhide", "output": args.output}))
+    chain = "inpaint+unhide" + ("+eye-swap" if args.eye_colour is not None else "")
+    print(json.dumps({"chain": chain, "output": args.output}))
     return 0
 
 
