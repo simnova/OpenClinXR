@@ -151,6 +151,16 @@ else:
     sc.collection.objects.link(key)
     key.location = (mid[0] + 0.25, mid[1] + front * 0.9, mid[2] + float(opt.get("--key-z", 0.35)))
     key.rotation_euler = (Vector(mid) - key.location).to_track_quat("-Z", "Y").to_euler()
+    # item 18z83 probes on the mpfb_skin_ body: --body-subdiv N (Catmull-Clark at render), --terminator X
+    # (Cycles shadow terminator geometry offset)
+    for o in sc.objects:
+        if o.type == "MESH" and any(s.material and s.material.name.lower().startswith("mpfb_skin_")
+                                    for s in o.material_slots):
+            if int(opt.get("--body-subdiv", 0)):
+                mod = o.modifiers.new("probe_subdiv", "SUBSURF")
+                mod.levels = mod.render_levels = int(opt["--body-subdiv"])
+            if "--terminator" in opt:
+                o.shadow_terminator_geometry_offset = float(opt["--terminator"])
     sc.cycles.samples = 128
     sc.cycles.use_denoising = False
     sc.render.image_settings.file_format = "PNG"

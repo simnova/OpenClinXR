@@ -2542,3 +2542,27 @@ Of the eight 18z78 GLBs at eye roughness 0.5 with the MPFB pack iris, `xr-scene/
 The nurse's top byteLineage level is `nurse-vneck-chain.py`; it takes `--eye-colour` (stage 3, as Kevin's S9 chain) and its derivationArgv gains `--eye-colour blue`; the registry lists eye-image under its mutations. gown-adult-patient and street-adult-male get a level from `redit/p18z82/lineage_level.py` (p18z51 pattern, pre-image 62e06196b). Robert and the child carry an `apply_hair_material_maps.py` level on top; an eye-swap level above it is a second stacked post-export level, which the teeth T3 peel ("peel at most once") and the garment peel-depth contract ("robert reaches the bake in 2 peels") refuse. `redit/p18z82/unship.py` restored both to HEAD. Pins moved by `redit/p18z82/ship.py`; nurse test pins (eye image sha, JSON shape hash, stage-2 sha) edited by hand.
 
 Tests: 12 files, 149 passed, 1 failed: the nurse footprint measure's cv2 licence reads 'unknown' (environment, no GLB input). NOT TESTED: the runtime view of the three; Robert and the child need either a combined maps+eye level or a contract that peels two registered image-only levels.
+
+## Faceted inner corners on the shipped GLBs (item 18z83, 2026-11-25, $0, no GLB change)
+
+The 18z81 facets are coarse geometry. `redit/p18z83/normals.py` reads the mpfb_skin_ NORMAL accessors within 15 mm of each globe's medial-most vertex, welded by position:
+
+| GLB | body prim verts / tris | welds | edge mm p50 / max | split welds | flat welds | incident-face spread p50 / max deg | welds >= 60 deg |
+|---|---|---|---|---|---|---|---|
+| Kevin (face_preserving_selective_decimated) | 3651 / 5771 | 16 / 24 | 7.0 / 13.0, 7.1 / 13.7 | 0 | 0 | 49.8 / 150.2, 48.6 / 132.7 | 5 / 8 |
+| partner (unoptimized_post_blender_glb) | 4715 / 7461 | 45 / 43 | 4.8 / 10.3, 5.0 / 9.4 | 0 | 0 | 34.2 / 139.5, 37.1 / 117.3 | 14 / 9 |
+
+Normals are smooth (one normal per weld, none equal to its face normal); the faces meeting at the canthus are 5-7 mm triangles at 34-50 deg median dihedral, so interpolated shading changes across each triangle and the planes read as facets. Neither body is the materializer's Catmull-Clark subdivided body.
+
+`redit/p18z61/eye_cam.py` gains `--body-subdiv N` and `--terminator X` (mpfb_skin_ objects only); `redit/p18z83/run.py` and `ab.py` write 1:1 inner-corner sheets `redit/p18z83/ab-<actor>.png`. MY GRADE 1:1:
+
+| variant | Kevin | partner |
+|---|---|---|
+| base | knife-edge lid wedge past the globe, flat planes | dark triangular flap (R), flat planes (L) |
+| shadow terminator offset 0.5 | same as base | not rendered |
+| subdiv 1 at render | not rendered | facets gone, corner rounded; lower lid pulls off the globe and shows a stepped sclera edge |
+| subdiv 2 at render | facets gone; lid pulls back, lashes float off the margin | as subdiv 1, smoother |
+
+Runtime (`redit/p18z76/run.ts`, three 0.184, studio-capture and portrait rigs, `redit/p18z83/rt`): Kevin shows the same angular wedges at both inner corners and planes on the nose bridge; the partner shows a straight crease from the R inner corner and a polygonal lower-lid line. Pupils 1-4 (unchanged from 18z77).
+
+A render-time subdiv is not a fix: it shrinks the lid margin off the 96-vert globe and away from the lashes. NOT TESTED: a GLB baked through the materializer's subdivided-body path (lids, lashes and globe fitted after the subdiv), and whether Kevin's decimation rung keeps the pre-decimation canthus density.
