@@ -2306,3 +2306,25 @@ closeup_face lit 128 spp, region 700 1100 1850 1560, old = previous chain (`<run
 MY GRADE 1:1 and x3: a pink mound now fills the medial corner on all three, clearer on R than L; no magenta, no rim streak. The resident's caruncle reads red on his dark skin, the same absolute-chroma cause as the spouse (18z69).
 
 NOT TESTED: a skin-relative caruncle chroma target; the plica and puncta at x4.
+
+## Skin-relative caruncle chroma (item 18z71, 2026-11-25, $0)
+
+canthus.py param `caruncle_chroma_k` (default 0, off) caps the caruncle target chroma at ring skin chroma (hull distance 4-8 mm, median a/b) x k and keeps the target hue. The first probe was a plain multiplier (C = skin C x k) at k 1.1. Dark actors' core C fell to skin C (ratio 1.00), and Robert/Kevin lost their pink (core C 29 -> 23). One multiplier cannot hold Tara (core/skin 1.05) and Robert/Kevin (1.4) together. The cap leaves the lighter actors at the absolute target.
+
+Caruncle core C / ring skin C, R eye. Measured with `redit/p18z71/skinl.py [k]` on builds from `redit/p18z71/build.py <k>`, each on the actor's pre-canthus step:
+
+| actor | ring skin C | no cap | k 1.75 | k 1.5 |
+|---|---|---|---|---|
+| Tara t25 | 32.2 | 1.08 | 1.08 | byte-identical albedo |
+| Robert a38 | 21.6 | 1.33 | 1.33 | 1.26 |
+| Kevin kevin5 | 21.0 | 1.40 | 1.40 | 1.29 |
+| resident r4 | 17.9 | 1.52 | 1.40 | 1.26 |
+| spouse sp3-r3 | 15.5 | 1.49 | 1.22 | 1.12 |
+
+Renders: closeup_face lit, 128 spp, region 700 1100 1850 1560. Old is the chain's canthus step (for the spouse, the final chain). Sheets from `redit/p18z68/ab.py`; renders in `<run>/redit/p18z71/r` (k 1.75) and `r15` (k 1.5). Canthus box px > 2 levels R / L at k 1.5: spouse 914 / 384 (max 14), resident 241 / 14 (max 8), Kevin 180 / 103 (max 4), Robert 15 / 30 (max 4).
+
+MY GRADE 1:1 and x3: the spouse's bright red spot becomes a dim brown-red mound at both k, still distinct from skin. The resident at k 1.75 is unchanged (31 px) and still pink-red; at k 1.5 brown-pink and distinct. Kevin and Robert at k 1.5 keep the same pink mound. No magenta, no rim streak.
+
+Adopted: recipe.CANTHUS caruncle_chroma_k 1.5. New chains a39, kevin6 (chainbuild-recipe6), resident-r5 (chainbuild-r5) and sp3-r4 (chainbuild-r4) differ from a38, kevin5, resident-r4 and sp3-r3 only in the canthus params. Each replays ok (93-150 s); replays.json has 76 entries. Tara keeps chain-t25. Older chains carry no caruncle_chroma_k and replay unchanged.
+
+NOT TESTED: H1-H8 fitness with the cap; the spouse L canthus (in shadow); face34 views.

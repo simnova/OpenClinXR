@@ -33,6 +33,7 @@ CARUNCLE = (1.78, 2.64, 0.96)  # mm: centre medial of the aperture end, half-wid
 CARUNCLE_SMAX = 6.0         # mm hull distance; 3.6 drops the medial upper-fold skin blob at s 3.95..5.3 (item 16t)
 PLICA = (0.0, 1.6)          # mm lateral of the aperture end, along the margin
 CARUNCLE_REF_L = 0.0        # >0: caruncle L offset scales by skin_l / this (darker skin, smaller drop); 0 = fixed offset
+CARUNCLE_CHROMA_K = 0.0     # >0: caruncle target chroma capped at ring skin chroma x this, target hue kept; 0 = no cap
 PUNCTUM_U = 2.5             # mm lateral of the aperture end (~6 mm from the commissure)
 PUNCTUM_R = (0.17, 0.6)     # mm: opening radius, papilla radius
 # Lab targets (L, a, b); L relative to local skin where noted
@@ -193,16 +194,18 @@ def main() -> None:
     ap.add_argument("--dry", default="", help="comma-separated zones whose roughness is kept")
     ap.add_argument("--wet-core", type=float, default=0.72,
                     help="roughness mask = clip((mask - core) / (1 - core)): shrinks the wet area inside each zone")
-    ap.add_argument("--params", help="JSON overriding caruncle/caruncle_smax/caruncle_ref_L/plica/target_<zone>/rough_<zone>/relief/wet_core/mottle/feather")
+    ap.add_argument("--params", help="JSON overriding caruncle/caruncle_smax/caruncle_ref_L/caruncle_chroma_k/plica/"
+                    "target_<zone>/rough_<zone>/relief/wet_core/mottle/feather")
     a = ap.parse_args()
     a.mottle, a.feather = 3.7, 1.65
     if a.params:
-        global CARUNCLE, PLICA, CARUNCLE_SMAX, CARUNCLE_REF_L
+        global CARUNCLE, PLICA, CARUNCLE_SMAX, CARUNCLE_REF_L, CARUNCLE_CHROMA_K
         g = json.loads(Path(a.params).read_text(encoding="utf-8"))
         CARUNCLE = tuple(g.get("caruncle", CARUNCLE))
         PLICA = tuple(g.get("plica", PLICA))
         CARUNCLE_SMAX = float(g.get("caruncle_smax", CARUNCLE_SMAX))
         CARUNCLE_REF_L = float(g.get("caruncle_ref_L", CARUNCLE_REF_L))
+        CARUNCLE_CHROMA_K = float(g.get("caruncle_chroma_k", CARUNCLE_CHROMA_K))
         for k in list(TARGET):
             TARGET[k] = tuple(g.get(f"target_{k}", TARGET[k]))
         for k in list(ROUGH):
@@ -225,6 +228,7 @@ def main() -> None:
         z = zones(pos, cov, cen, eq)
         ring = cov & (z["_s"] > 4) & (z["_s"] < 8) & (pos[..., 1] < cen[1])
         skin_l = float(np.median(lab[ring][:, 0]))
+        skin_c = float(np.hypot(*np.median(lab[ring][:, 1:], axis=0)))
         rng = np.random.default_rng(7 if cen[0] > 0 else 11)
         lob = L.gauss(rng.standard_normal(rough.shape), 1.2)
         lob = lob / (lob.std() + 1e-9)
@@ -236,6 +240,8 @@ def main() -> None:
             t = np.array(TARGET[k], np.float64)
             if k == "caruncle" and CARUNCLE_REF_L > 0:
                 t[0] *= skin_l / CARUNCLE_REF_L
+            if k == "caruncle" and CARUNCLE_CHROMA_K > 0:
+                t[1:] *= min(1.0, skin_c * CARUNCLE_CHROMA_K / np.hypot(*t[1:]))
             if k != "pit":
                 t[0] += skin_l
             lab = lab * (1 - m[..., None]) + t * m[..., None]
