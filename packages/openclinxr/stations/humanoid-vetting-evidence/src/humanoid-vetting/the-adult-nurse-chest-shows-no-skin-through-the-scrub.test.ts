@@ -529,8 +529,10 @@ print(json.dumps({"moved": moved, "safeFile": safe_file}))
     // chain top and its associated recorded output is the chain correction's
     // recordedBefore pin: the chain reproduced the shipped bytes identically
     // (output-preserving correction), hence equal to the current pin.
-    expect(e9!.outSha, "E9 level recorded output == current pin (chain correction changed no bytes)").toBe(
-      prov.outputSha256,
+    // Item 18z82: the chain top gained stage 3 (eye swap), so the E9 level's recorded output is the chain's
+    // stage-2 output, the installed sha until 18z82.
+    expect(e9!.outSha, "E9 level recorded output == chain stage-2 output (chain correction changed no bytes)").toBe(
+      "ce10321833f92ccc5930fafbadfc8544c9b5ec715a33e71c96ebf5b4e5d6056e",
     );
     expect(prov.outputSha256, "sidecar recorded output sha == sha256(GLB under test)").toBe(sha256File(GLB));
     expect(e9!.preSha === e9!.outSha, "RED on the pre-image by design").toBe(false);
@@ -745,8 +747,13 @@ print(json.dumps({"pre_bin_len": len(pre_bin), "live_bin_len": len(live_bin), "m
     const skinName = out.pre_skin[0]!;
     // The P2e-A inpaint rewrote the skin image, so byte-equality holds for
     // every image EXCEPT the skin (identified BY NAME, never by position).
-    expect(out.missing, `no pre image missing from live (pre ${JSON.stringify(out.pre_names)})`).toEqual([]);
-    expect(out.extra, `no extra live image (live ${JSON.stringify(out.live_names)})`).toEqual([]);
+    // Item 18z82: chain stage 3 (--eye-colour blue) replaces the eye image, so its name moves with its bytes.
+    expect(out.missing, `only the eye image is missing from live (pre ${JSON.stringify(out.pre_names)})`).toEqual([
+      "blue_eye",
+    ]);
+    expect(out.extra, `only the swapped eye image is new in live (live ${JSON.stringify(out.live_names)})`).toEqual([
+      "vitruvian-iris-blue-r120m",
+    ]);
     expect(
       out.common_diff.filter((n) => n !== skinName),
       `non-skin image payload bytes + mime unchanged (diffs ${JSON.stringify(out.common_diff)})`,

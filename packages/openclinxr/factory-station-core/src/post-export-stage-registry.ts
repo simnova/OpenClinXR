@@ -54,7 +54,7 @@ export const POST_EXPORT_STAGE_REGISTRY: Readonly<Record<string, PostExportStage
     preserves: ["vertex-attributes", "morph-targets"],
   },
   "tools/openclinxr/evidence/skin-footprint-inpaint/scripts/nurse-vneck-chain.py": {
-    mutates: ["body-primitive-indices", "nurse-neckline-indices", "skin-image"],
+    mutates: ["body-primitive-indices", "nurse-neckline-indices", "skin-image", "eye-image"],
     preserves: ["vertex-attributes", "morph-targets"],
   },
   "tools/openclinxr/evidence/skin-footprint-inpaint/scripts/nurse-vneck-6tri-unhide.py": {

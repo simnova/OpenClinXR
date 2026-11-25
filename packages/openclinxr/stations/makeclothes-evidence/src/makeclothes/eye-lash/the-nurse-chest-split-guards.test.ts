@@ -29,7 +29,7 @@ import {
 
 const NURSE = "mpfb-clinical-nurse-adult.glb";
 const EMITTED = "6c908f97c3048adad699edde7f67c7465e33402895cfa2e53cbe92d08af0f20b";
-const SHIPPED_SPLIT = "ce10321833f92ccc5930fafbadfc8544c9b5ec715a33e71c96ebf5b4e5d6056e";
+const SHIPPED_SPLIT = "e8d75a68ba4c020ad766be141387b1fd451a7d50067110546c0855acc6463184";
 
 function sha256(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");

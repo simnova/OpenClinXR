@@ -13,7 +13,7 @@
  * (installed by ceo/e9-install), carried forward by the P2e-C chain
  * (skin-footprint inpaint 8957543d -> 9d05524d, 6-tri V-neck un-hide
  * prim7 {2,3,4,5,6,53} -> appended skin prim9, 9d05524d -> ce10321833f92c,
- * 12477104 B shipped): prim0/prim8 indices byte-identical across the chain
+ * 12469880 B shipped): prim0/prim8 indices byte-identical across the chain
  * (kept f424cfc4 24690 idx, hidden 554f04f8 276 idx), so this pin holds on
  * the shipped GLB; the tool moves the
  * 92 posed-converged SAFE'' body-skin tris poking through the scrub shirt back under

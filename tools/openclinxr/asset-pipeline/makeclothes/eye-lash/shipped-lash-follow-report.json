@@ -107,7 +107,7 @@
   "actors": [
     {
       "actor": "mpfb-clinical-nurse-adult",
-      "inputSha256": "ce10321833f92ccc5930fafbadfc8544c9b5ec715a33e71c96ebf5b4e5d6056e",
+      "inputSha256": "e8d75a68ba4c020ad766be141387b1fd451a7d50067110546c0855acc6463184",
       "lashStageInputSha256": "6c908f97c3048adad699edde7f67c7465e33402895cfa2e53cbe92d08af0f20b",
       "lashMesh": "openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_ed_chest_pain_nurse_adult_mesh",
       "bodyMesh": "mpfb_ed_chest_pain_nurse_adult_body",
@@ -23591,7 +23591,7 @@
     },
     {
       "actor": "mpfb-gown-adult-patient",
-      "inputSha256": "107d7ec951744032298b5e4fafd1d14b33f4860538fe1480968db02678014864",
+      "inputSha256": "ed7ed1003e677548ab90ae20db8941e2de8c5d31e06ecded70c693e1ac5751a9",
       "lashStageInputSha256": "f5c60292cca74033a120172a4473794be9e253a709b8a38c3a929cd7472bffc5",
       "lashMesh": "openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_robert_reference_mesh",
       "bodyMesh": "mpfb_robert_reference_body",
@@ -103835,7 +103835,7 @@
     },
     {
       "actor": "mpfb-street-adult-male",
-      "inputSha256": "5acd5f16fc90f0116d8878587511a45e858e35ff549be60fe8d6eb3983b6abb8",
+      "inputSha256": "32d9c6edf7be867daa7fbbeda32c398a88b84d672a0dfd6e2a0b7d657eae123d",
       "lashStageInputSha256": "5b194cb4c6198d22200078a471222a9d01bc29510788dec3796307ecaa964ab6",
       "lashMesh": "openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_adult_male_street_casual_mesh",
       "bodyMesh": "mpfb_adult_male_street_casual_body",

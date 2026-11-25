@@ -6,7 +6,7 @@
   "rows": [
     {
       "actor": "mpfb-clinical-nurse-adult.glb",
-      "glbSha256": "ce10321833f92ccc5930fafbadfc8544c9b5ec715a33e71c96ebf5b4e5d6056e",
+      "glbSha256": "e8d75a68ba4c020ad766be141387b1fd451a7d50067110546c0855acc6463184",
       "m1SignedSide": 3114,
       "m1f": 30,
       "teethVertexCount": 3114,
@@ -40,7 +40,7 @@
     },
     {
       "actor": "mpfb-gown-adult-patient.glb",
-      "glbSha256": "107d7ec951744032298b5e4fafd1d14b33f4860538fe1480968db02678014864",
+      "glbSha256": "ed7ed1003e677548ab90ae20db8941e2de8c5d31e06ecded70c693e1ac5751a9",
       "m1SignedSide": 3112,
       "m1f": 6,
       "teethVertexCount": 3113,
@@ -142,7 +142,7 @@
     },
     {
       "actor": "mpfb-street-adult-male.glb",
-      "glbSha256": "5acd5f16fc90f0116d8878587511a45e858e35ff549be60fe8d6eb3983b6abb8",
+      "glbSha256": "32d9c6edf7be867daa7fbbeda32c398a88b84d672a0dfd6e2a0b7d657eae123d",
       "m1SignedSide": 3107,
       "m1f": 6,
       "teethVertexCount": 3109,

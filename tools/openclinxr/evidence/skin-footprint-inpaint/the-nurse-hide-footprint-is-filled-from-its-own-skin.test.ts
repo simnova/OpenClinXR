@@ -111,7 +111,8 @@ const SKIN = { W: 1024, H: 1024, mime: "image/png", sampler: 0, texIdx: 1, imgId
 const IMAGE_SHAS: Record<number, string> = {
   0: "fa20149c846d9cb9d4837363f82dac87892efed7a152bbf966566f623062da4b",
   1: "ce591124e61168847d4235ce59c23fc3b7618190eb90559b492633e0b4c64c1a",
-  3: "572ddc93ab3e177100619ec7c00b2574540cfb382805afc2e450788117f6140c",
+  // item 18z82: chain stage 3 swaps the eye image for vitruvian-iris-blue-r120m.png (was 572ddc93ab3e…)
+  3: "4034a51aa504de8eb5953736a936ee59cc64d2af2257562092d5df1880abab5f",
   4: "ee4e93829033f9393c441171738fa0d119d3ad58ffaeb5a708ffd7f134e2bf40",
   5: "0d7f18ff1c6d8129b1f919e9ee0832fcf15e2d7b2a77df803e67c449d99faa5d",
   6: "d0afb57869c6fbb56b98f5efc4aec629ee7593e70d8dd2bfb9de923acfb65f43",
@@ -122,7 +123,12 @@ const IMAGE_SHAS: Record<number, string> = {
 // the tool measure subcommand on the installed GLB). Supersedes the 77-face
 // 63e79aa3 pins (afb88b28/a9d361b2, prims 9,10,11 appended).
 const ACCESSOR_HASH = "ef2c9cbcc7b473700bde085042543f3fe2bd97aa931fc189591bb5fe72b4a3cd"; // index accessors: hidden prim7 trimmed + 1 appended skin prim9 (moved==6).
-const JSONSHAPE_HASH = "80fd1eff251ba0ec77f9330e13b12a421d005a1506f623fe3b7e75116dc778cd"; // JSON shape changed by the trimmed prim7 + appended prim9 accessors/bufferViews.
+// JSON shape changed by the trimmed prim7 + appended prim9 accessors/bufferViews; item 18z82: eye image name and
+// eye roughnessFactor 0.1 from the stage-3 eye swap (was 80fd1eff251b…).
+const JSONSHAPE_HASH = "7dad38899fbdee9bfbab583a5ba0ad173e3500e501cf5531970683a222ef7fb0";
+// item 18z82: the stage-2 un-hide output, before the stage-3 eye swap (the installed sha until 18z82).
+const PRE_EYE_SWAP_SHA = "ce10321833f92ccc5930fafbadfc8544c9b5ec715a33e71c96ebf5b4e5d6056e";
+const EYE_TOOL = join(REPO_ROOT, "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py");
 // (d) baselines: the 7 other STALE GLBs at c1da76fb4 (WT files, unmodified).
 // mpfb-peds-nurse-kevin.glb is NOT pinned here: kevin-collar S3 reads its
 // expected sha structurally from its sidecar (kevinExpectedSha, outputSha256
@@ -145,7 +151,7 @@ const GLB_SHAS: Record<string, string> = {
   "mpfb-family-partner-adult.glb":
     "6d2cd4b2dad6c686d8ae911e469ce77ad0b25f2c98c3933755ce0a6c1202b180",
   "mpfb-gown-adult-patient.glb":
-    "107d7ec951744032298b5e4fafd1d14b33f4860538fe1480968db02678014864",
+    "ed7ed1003e677548ab90ae20db8941e2de8c5d31e06ecded70c693e1ac5751a9",
   "mpfb-gown-ed-robert-hayes.glb":
     "d0c15d7166cda923d209f74bf2f488e6b5907ee6c6f70d3411f1742f30b8861b",
   "mpfb-gown-inspect.glb":
@@ -476,8 +482,13 @@ print(json.dumps({"faces": _res, "n": len(_res)}))`,
     });
     const rep = JSON.parse(readFileSync(repPath, "utf8")) as { movedCount: number; outputSha256: string };
     expect(rep.movedCount, "reverted un-hide moves exactly 6").toBe(6);
-    expect(rep.outputSha256, "reverted un-hide reproduces installed sha").toBe(prov.outputSha256);
-    expect(shaFile(outGlb), "reverted un-hide output == installed GLB").toBe(shaFile(NURSE_GLB));
+    expect(rep.outputSha256, "reverted un-hide reproduces the stage-2 sha").toBe(PRE_EYE_SWAP_SHA);
+    execFileSync("mise", ["exec", "--", "python3", "-I", EYE_TOOL, "--glb", outGlb, "--colour", "blue"], {
+      cwd: REPO_ROOT,
+      stdio: "pipe",
+    });
+    expect(shaFile(outGlb), "reverted un-hide + eye swap reproduces installed sha").toBe(prov.outputSha256);
+    expect(shaFile(outGlb), "reverted un-hide + eye swap == installed GLB").toBe(shaFile(NURSE_GLB));
     console.log(`probe green: moved==6 sha=${rep.outputSha256.slice(0, 12)} == installed`);
   }, 300_000);
 
