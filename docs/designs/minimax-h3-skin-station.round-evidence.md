@@ -2477,3 +2477,22 @@ Sclera means move by at most 2, iris medians by at most 10 (the veil leaving it)
 MY GRADE 1:1 (`redit/p18z77/rt/<actor>-sheet.png` runtime rows studio / portrait / env1 x columns 0.5 / 0.1 / 0.2; `redit/p18z77/ab-<actor>.png` Cycles): at 0.1 the pupil is black on all four actors in both renderers; the grey veil collapses into one sharp catchlight (partner and Aisha a hard-edged softbox rectangle on the upper iris, partly over the pupil; Kevin and physician a strip under the upper lid); the sclera looks the same as at 0.5, not glassy; iris fibres read clearer. At 0.2 the partner keeps a soft haze over the pupil (runtime p90 22-36, Cycles p50 35-50), so 0.1 ships.
 
 Shipped: `eyes/apply_vitruvian_eye_texture.py` sets `EYE_ROUGHNESS = 0.1` on the eye material it already rewrites and records `eyeRoughnessFactor` in its sidecar block; all four cast GLBs reach the shipped bytes through this tool, so `redit/p18z77/rebuild.py` (chain replays) and `redit/p18z77/ship.py` (block key `vitruvianEyeRoughness010`, re-swap of HEAD asserted equal to the replay) agree. GLB shas: Kevin 4d67d94c3e15 -> 55cfab1ce3f0, Aisha 876fe435360c -> e6c5d4aeafab, partner 6faafe8e1b95 -> f570806a2c72, physician 4fefde74b016 -> 1ba048bc9d54; bytes unchanged. Pins moved in 14 consumers (GLB and sidecar shas); `trellis/repin-decimation-rows.py` re-pinned OK. Tests: the re-pinned vitest suites pass after an asset-registry dist rebuild except absent store inputs (tearline, hair .mhclo), the cv2 licence string and two tool-usage checks, none touching the eye material. NOT TESTED: the ui-xr station scene in a live app, the MPFB materializer's own eye roughness (the 0.5 is set upstream of this byte stage; a full rebake would re-emit it until the materializer carries the same value).
+
+## Iris edge 126 -> 120 px shipped (item 18z79, 2026-11-25, $0, shipped)
+
+Operator verdict round 19: ship the 13.5 mm iris. `eyes/vitruvian_limbus_r114l.py --radius 120 --mode multiply` writes the five -r120m PNGs and manifest `limbus_r120m`; brown d838dfc65ddb and green e30d239a4418 equal the 18z75 scratch files byte for byte. `iris_palette` paths move -r126m -> -r120m; the 18z74 darkening mask (dark 0.6, feather 0.12) and EYE_ROUGHNESS 0.1 are unchanged.
+
+`redit/p18z79/rebuild.py` replays the four chains (Kevin S9 driver, Aisha byteLineage argv, partner and physician one swap on the pre-18z51 GLB); `redit/p18z79/ship.py` re-swaps HEAD with block key `vitruvianEyeSwapR120M` and asserts each GLB equals its replay; `redit/p18z79/notes.py` restores the 18z74 history text and regenerates the ladders.
+
+| actor | GLB sha | bytes |
+|---|---|---|
+| Kevin | 55cfab1ce3f0 -> ea2661ddfc57 | 20130804 -> 20125156 |
+| Aisha | e6c5d4aeafab -> fb93cee59072 | 22220840 -> 22215192 |
+| partner | f570806a2c72 -> 6d2cd4b2dad6 | 31768820 -> 31763432 |
+| physician | 1ba048bc9d54 -> a77ae5df4995 | 12569528 -> 12563880 |
+
+Brown eye image 669625 -> 663979 B (Aisha boundBytes 16071593 -> 16065947); misaligned accessor views 0 on all four. Pins moved in the 18z74 consumer set (peds-cast constants now VITR_BROWN_R120M / VITR_GREEN_R120M, brown-iris palette paths, unbound-texture, visemes, canonical staging, nurse footprint, supine freeze, census, ladders, Kevin manifest stage 24 note); asset-registry dist rebuilt.
+
+Skin station: `blender/eyes.py` VIT_IRIS_UV 126/1024 -> 120/1024 (VIT_IRIS_REL 0.4317 -> 0.4112) and VIT_TEX -> the unringed -r120 set (`eyes/vitruvian_derive_iris_radius.py --radius 120`, manifest `iris_radius_r120`).
+
+Tests (humanoid-bake, realism-head, humanoid-chain, garment eye-colour, canonical staging, nurse footprint, supine freeze): 464 passed; failures are the known absent inputs only (run-chain partner P1 provider-cache hair, hm08 mouth bake, sclera faceless-image refusal, tearline store inputs, nurse cv2 licence string). The 18z75 measure stands: a 4-5 px sclera strip under Kevin R and physician R at rest. NOT TESTED: a render of the shipped GLBs (the image was graded at 3000 px in 18z75 at roughness 0.5, the roughness in 18z77 at r126m); skin station renders and chain replays at 120 px; the eight unswapped generated-humanoids GLBs from 18z78.

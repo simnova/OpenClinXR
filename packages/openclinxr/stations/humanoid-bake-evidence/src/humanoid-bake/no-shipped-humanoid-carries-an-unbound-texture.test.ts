@@ -109,7 +109,8 @@ const PINNED = {
   // Item 18z59: eye swap repacks bufferViews 4-byte aligned; fileBytes 22209272 -> 22209268, view contents verbatim.
   // Item 18z61: -r126l (658054 -> 668980 B); fileBytes 22209268 -> 22220192, boundBytes 16060022 -> 16070948.
   // Item 18z74: -r126m (668980 -> 669625 B); fileBytes 22220192 -> 22220840, boundBytes 16070948 -> 16071593.
-  "mpfb-ob-patient-aisha.glb":  { fileBytes: 22220840, textures: 9, boundTextures: 9, boundBytes: 16071593, meshes: 10, materials: 19, tris: 77828, joints: 137, animations: 3 },
+  // Item 18z79: -r120m (669625 -> 663979 B); fileBytes 22220840 -> 22215192, boundBytes 16071593 -> 16065947.
+  "mpfb-ob-patient-aisha.glb":  { fileBytes: 22215192, textures: 9, boundTextures: 9, boundBytes: 16065947, meshes: 10, materials: 19, tris: 77828, joints: 137, animations: 3 },
   // ci-w11 re-pin 2026-10-30, measured pre-prune (post-afe8abced full-res hair + D2 grade).
   // Old #598: fileBytes 11456228, textures 5, boundTextures 5, boundBytes 4598965, tris 74732.
   // st-palette 2026-11-04: 3969ae031 re-encoded the toigo t-shirt texture (sRGB palette renorm,

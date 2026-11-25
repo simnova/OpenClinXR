@@ -70,8 +70,8 @@
  "claimScope": "mpfb2_materializer_makes_distinct_people_from_anny_references_not_readiness",
  "promotionGates": false,
  "generatedAt": "2026-09-12T16:29:00Z",
- "outputSha256": "f570806a2c7201022b8e52e2de1a2894cf46a5ce33c5946d7abbfd98400a3470",
- "outputBytes": 31768820,
+ "outputSha256": "6d2cd4b2dad6c686d8ae911e469ce77ad0b25f2c98c3933755ce0a6c1202b180",
+ "outputBytes": 31763432,
  "byteLineage": {
   "correctedAt": "2026-11-19T01:13:29.000Z",
   "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/apply_hair_material_maps.py (MAPS-TOIGO tsk_d26e6e1b855a15bb)",
@@ -204,6 +204,15 @@
   "previousEyeSha12": "24f980ccf73f",
   "eyeRoughnessFactor": 0.1,
   "note": "item 18z77: eye material roughnessFactor 0.5 -> 0.1 (apply_vitruvian_eye_texture.EYE_ROUGHNESS); the env specular lobe at 0.5 veiled the pupil (runtime portrait rig pupil 17-36 -> 1-5 sRGB); eye image unchanged."
+ },
+ "vitruvianEyeSwapR120M": {
+  "tool": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py",
+  "colour": "green",
+  "texture": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green-r120m.png",
+  "textureSha256": "e30d239a4418867945789beeaf0625c1d4988fbcdb89793572513e85ccc890e3",
+  "previousEyeSha12": "24f980ccf73f",
+  "eyeRoughnessFactor": 0.1,
+  "note": "eye plan Step 11 (item 18z79): iris edge 126 -> 120 px (13.5 mm), operator verdict round 19 (eyes/vitruvian_limbus_r114l.py --radius 120 --mode multiply); only the eye image moves."
  },
  "vitruvianDarkRemap": {
   "stage": "vitruvian_dark_cielab_remap_v2",

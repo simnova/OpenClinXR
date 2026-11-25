@@ -185,15 +185,16 @@ describe("canonical staging contracts (fake/static units, no browser)", () => {
     // Item 18z57: -r114l limbal-ring eye image, 12555088 -> 12557956 B; was d03c76e6ade2….
     // Item 18z61: -r126l eye image (iris edge 126 px), 12557956 -> 12568880 B; was d275cc6e6d9a….
     // Item 18z74: -r126m eye image (ring as a darkening mask), 12568880 -> 12569528 B; was 949030e91441….
+    // Item 18z79: -r120m eye image (iris edge 120 px), 12569528 -> 12563880 B; was 1ba048bc9d54….
     expect(physician?.assetSha256).toBe(
-      "1ba048bc9d54b891b6707df7cdd7ebd20c1cae002d466379a0a8fd046b04c264",
+      "a77ae5df49959c3cd8037083b2e53d41f625ae32b228f5efd9894bd2a81f2d07",
     );
-    expect(physician?.byteCount).toBe(12569528);
+    expect(physician?.byteCount).toBe(12563880);
     expect(expected.expectedClipRevision).toBe("openclinxr_retarget_walk_source");
     expect(expected.expectedAssetSha256).toBe(
-      "1ba048bc9d54b891b6707df7cdd7ebd20c1cae002d466379a0a8fd046b04c264",
+      "a77ae5df49959c3cd8037083b2e53d41f625ae32b228f5efd9894bd2a81f2d07",
     );
-    expect(expected.expectedBytes).toBe(12569528);
+    expect(expected.expectedBytes).toBe(12563880);
     // Independent provenance lineage agrees; retired formal_cc0 preserved.
     const provenance = JSON.parse(
       readFileSync(

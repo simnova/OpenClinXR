@@ -148,8 +148,9 @@ const SHIPPED_UNTOUCHED: Record<string, string> = {
   // eye plan Step 11 (item 18z51) re-pinned: apply_vitruvian_eye_texture.py swaps the eye image only
   // (vitruvian-iris-brown-r114); 22206396 B; was 37e905ea9fa0…. Item 18z57: -r114l eye image, 22209268 B
   // live; was e0ff9b13a8dc…. Item 18z61: -r126l eye image, 22220192 B; was 367841b7f519….
-  // Item 18z74: -r126m eye image, 22220840 B live; was eaa0ee9e7a83….
-  "mpfb-ob-patient-aisha": "e6c5d4aeafabf3a2c2574098e8daaac0135b5e321a776c2b3fce23237978a98a",
+  // Item 18z74: -r126m eye image, 22220840 B; was eaa0ee9e7a83….
+  // Item 18z79: -r120m eye image, 22215192 B live; was e6c5d4aeafab….
+  "mpfb-ob-patient-aisha": "fb93cee590722522fcafccaa4f97b508fb507069b367b38ebbc919a942818307",
   // #598 re-pinned 2026-08-23: same shoe swap; was 2182b8c6e6186071f45f273d69022bca31291c0cdcb7200f719eae946e5964b6.
   // #568 re-recorded 2026-08-26: #588 rebaked the parent's garments without re-pinning this
   // table (drift at HEAD, pre-existing); was d13e6ebcb2d63a613533fc156b69b7bcff468166e22800332c66c46420d154e1.
@@ -245,8 +246,9 @@ const SHIPPED_UNTOUCHED: Record<string, string> = {
   // eye plan Step 11 (item 18z51) re-pinned: eye image only (vitruvian-iris-brown-r114); 12555088 B;
   // was 8c3ab05cf2da…. Item 18z57: -r114l eye image, 12557956 B live; was d03c76e6ade2….
   // Item 18z61: -r126l eye image, 12568880 B; was d275cc6e6d9a….
-  // Item 18z74: -r126m eye image, 12569528 B live; was 949030e91441….
-  "mpfb-clinical-physician-adult": "1ba048bc9d54b891b6707df7cdd7ebd20c1cae002d466379a0a8fd046b04c264",
+  // Item 18z74: -r126m eye image, 12569528 B; was 949030e91441….
+  // Item 18z79: -r120m eye image, 12563880 B live; was 1ba048bc9d54….
+  "mpfb-clinical-physician-adult": "a77ae5df49959c3cd8037083b2e53d41f625ae32b228f5efd9894bd2a81f2d07",
 }
 
 type Prov = {
