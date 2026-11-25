@@ -2288,3 +2288,21 @@ MY GRADE 1:1 and x3: the ref60 caruncle reads as a slightly lighter red-orange p
 Kevin and the resident get no caruncle paint: the ref60 build reports 0 caruncle, plica and papilla texels and no puncta on both, with the aperture medial end u0 = -14.82 mm (spouse -10.25). Robert's caruncle core is empty too. What 18z68 graded as the Kevin and resident brown-pink caruncle is unpainted skin plus the sclera tint.
 
 NOT TESTED: a skin-relative chroma target; why the aperture fails on the Robert, Kevin and resident meshes.
+
+## The canthus aperture on the male meshes (item 18z70, 2026-11-25, $0)
+
+canthus.py's FrontView marks a cell as aperture where the eye sphere is in front of the skin depth buffer. Every aperture cell on all five actors is a cell with no skin texel. On the Robert, Kevin and resident meshes (eye radius 15.0 mm) those holes form several components (`redit/p18z70/comps.py`, Kevin R): the eye opening (2048 cells, u -8.88..12.62 mm), a hole above the upper lid (413 cells, w 7.4..14.9), and a strip at the medial disc edge (59 cells, u -14.88..-14.12). `aperture()` took the 20 most medial cells over all of them, so u0 landed on the disc edge (-14.82) and the caruncle ellipse fell outside the skin. Tara and the spouse share one mesh (eye radius 14.4 mm, centre identical) whose holes sit lateral or high, so their u0 was right.
+
+Fix: `aperture()` keeps only the largest component; other cells return u = inf so the tie order of the sort, and Tara's w0, stay unchanged. Chains t25 and sp3-r3 replay byte-identical under the new code. New chains (copies of the shipped params): Robert chain-a38, Kevin chain-kevin5 (chainbuild-recipe5), resident chain-resident-r4 (chainbuild-r4); each replays ok (153, 99, 98 s). Earlier male-mesh chains with a canthus step no longer reproduce at HEAD (chain-kevin4: albedo differs on 1123 texels, max 58).
+
+| actor R / L | u0 mm | w0 mm | caruncle texels | plica | puncta |
+|---|---|---|---|---|---|
+| Robert a38 | -8.79 / -8.85 | -3.62 / -3.62 | 76 / 88 | 41 / 43 | 2 / 2 |
+| Kevin kevin5 | -8.59 / -8.60 | -3.62 / -3.50 | 84 / 83 | 40 / 34 | 2 / 2 |
+| resident r4 | -8.70 / -8.71 | -3.62 / -3.50 | 106 / 106 | 44 / 40 | 2 / 2 |
+
+closeup_face lit 128 spp, region 700 1100 1850 1560, old = previous chain (`<run>/redit/p18z70/r`, `redit/p18z68/ab.py`): canthus box px changed > 2 levels R / L Robert 1395 / 1233, Kevin 1503 / 1389, resident 1382 / 1027.
+
+MY GRADE 1:1 and x3: a pink mound now fills the medial corner on all three, clearer on R than L; no magenta, no rim streak. The resident's caruncle reads red on his dark skin, the same absolute-chroma cause as the spouse (18z69).
+
+NOT TESTED: a skin-relative caruncle chroma target; the plica and puncta at x4.
