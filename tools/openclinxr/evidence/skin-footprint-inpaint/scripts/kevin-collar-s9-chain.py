@@ -6,7 +6,10 @@ Stage 1 runs the openings-spec unhide with the S9 visibility selection
 stage 2 fills the hide-mask footprint of the skin baseColor from its own
 texels (nurse hide-footprint tool, unchanged) into the final output. With
 --eye-colour, stage 3 (manifest stage 24, item 18z52) swaps the eye image in
-the output for the palette's Vitruvian iris of that colour. The only
+the output for the palette's Vitruvian iris of that colour. With --face-lock,
+stage 4 (manifest stage 25, item 18z87) replaces body primitive 0 with the
+face-locked decimation rung and re-fits the eyelash to it
+(humanoid-chain/facelock-graft-chain.py; accessor indices kept). The only
 external input is --pre (the 8108f27c0 revision bytes, written to a run-owned
 file by the sidecar corrector); the openings spec and the footprint mask are
 tracked inputs resolved from the repo.
@@ -25,9 +28,9 @@ selected tri's UVs.
 
 Run:
   python3 tools/.../scripts/kevin-collar-s9-chain.py \\
-    --pre <glb> --out <glb> [--report <json>] [--eye-colour <colour>]
+    --pre <glb> --out <glb> [--report <json>] [--eye-colour <colour>] [--face-lock]
 
-Exit nonzero (STOP) when either stage refuses.
+Exit nonzero (STOP) when any stage refuses.
 """
 
 from __future__ import annotations
@@ -64,6 +67,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", dest="output", required=True)
     ap.add_argument("--report", dest="report", default=None)
     ap.add_argument("--eye-colour", dest="eye_colour", default=None)
+    ap.add_argument("--face-lock", dest="face_lock", action="store_true")
     a = ap.parse_args(argv)
     assert SELECTED_TOTAL == 126, SELECTED_TOTAL
 
@@ -72,6 +76,7 @@ def main(argv: list[str] | None = None) -> int:
     unhide_tool = repo / "tools/openclinxr/asset-pipeline/makeclothes/unhide-neckline-opening.py"
     inpaint_tool = here.parent / "inpaint_hide_footprint.py"
     eye_tool = repo / "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py"
+    facelock_tool = repo / "tools/openclinxr/asset-pipeline/humanoid-chain/facelock-graft-chain.py"
     spec = repo / "tools/openclinxr/asset-pipeline/makeclothes/openings/neckline-sleeves.json"
     mask = here.parent / "fixtures/kevin-openings-footprint-mask.png"
     out_path = Path(a.output)
@@ -101,13 +106,20 @@ def main(argv: list[str] | None = None) -> int:
                 ["--glb", a.output, "--colour", a.eye_colour, "--block-key", "vitruvianEyeSwapR114"],
                 "stage24-eye-swap",
             )
+        if a.face_lock:
+            run_stage(
+                sys.executable, facelock_tool,
+                ["--pre", a.output, "--out", a.output, "--actor", "mpfb-peds-nurse-kevin"],
+                "stage25-face-lock",
+            )
     finally:
         for tmp in (stage1_path, stage1_report):
             try:
                 tmp.unlink()
             except OSError:
                 pass
-    chain = "unhide-select+inpaint" + ("+eye-swap" if a.eye_colour is not None else "")
+    chain = ("unhide-select+inpaint" + ("+eye-swap" if a.eye_colour is not None else "")
+             + ("+face-lock" if a.face_lock else ""))
     print(json.dumps({"chain": chain, "selectedTotal": SELECTED_TOTAL,
                       "output": a.output}))
     return 0

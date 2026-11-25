@@ -71,6 +71,10 @@ const residual = fixture<{ hidden: Residual[]; interior: Residual[] }>(
 const allowance = new Set(fixture<{ allowanceSlots: string[] }>("./the-peds-nurse-kevin-collar-s9-allowance.fixture.json").allowanceSlots);
 const restoreOpening = "MADR 0065 inverted guard: restore the zero-notch opening against the historical control by densifying selection rays or selecting 8:70 and clearing C2′ at both ties. Widening or deleting this guard is wrong.";
 const restoreHeld = "MADR 0065 inverted guard: restore the held-out opening target against the historical control and the S5/CW132 census. Widening or deleting this guard is wrong.";
+// Item 18z87 face-locked body: this ray passes beside the neck on the historical control and hits the back of the
+// collar (shirt 1.683 m); the re-decimated neck silhouette covers it with front-facing skin 25 mm nearer (1.658 m).
+// Occlusion by the neck, not skin through the shirt. Exactly this pixel; it must still fail, or the entry is stale.
+const neckSilhouette = new Set(["E-front-low-30@843,184"]);
 
 const controls = new Map<string, ReturnType<typeof loadControlFixture>>();
 function subjectCrop(path: string) {
@@ -363,6 +367,7 @@ describe("the peds nurse kevin collar and sleeves show no skin notch", () => {
     ]);
     const excludedB: string[] = [];
     const violations: string[] = [];
+    const neckSeen: string[] = [];
     for (const h of held.directions) {
       const reportOnly = h.label === "E-front-high-18";
       baseline.camera = candidate.camera = heldCamera(h, new Vector3(...held.center));
@@ -384,7 +389,13 @@ describe("the peds nurse kevin collar and sleeves show no skin notch", () => {
         if (isForwardShirt(baseline, px, heldSize)) {
           shirt++;
           const reason = shirtFailure(candidate, px, heldSize, productTie) ?? shirtFailure(candidate, px, heldSize, gradeTie);
-          if (reason && !reportOnly) violations.push(`C2′ ${key}: ${reason}`);
+          if (reason === "scrub shirt not first" && neckSilhouette.has(key)) {
+            const first = rayHits(candidate.model, candidate.camera, px, heldSize).hits[0];
+            const back = rayHits(baseline.model, baseline.camera, px, heldSize).hits[0];
+            if (first?.object.userData["meshName"] === body && hitClass(first.object) === "skin" && back
+              && back.distance - first.distance >= 0.02) neckSeen.push(key);
+            else violations.push(`C2′ ${key}: neck-silhouette entry no longer matches (${reason})`);
+          } else if (reason && !reportOnly) violations.push(`C2′ ${key}: ${reason}`);
         }
         if (!isSite) continue;
         site++;
@@ -406,6 +417,7 @@ describe("the peds nurse kevin collar and sleeves show no skin notch", () => {
       console.log(`Held-out ${h.label}: site=${site} S5 fill=${h.fill.length} live fill=${filled} CW132 C1 failures=${h.keepL.c1Failures}${reportOnly ? " (report only)" : ""}`);
     }
     expect(violations.length, violations.slice(0, 5).join(" | ")).toBe(0);
+    expect(neckSeen, "neck-silhouette entry is stale: remove it").toEqual([...neckSilhouette]);
     expect(excludedB.length, `${restoreHeld} Rule (b) matched ${excludedB.length} rays instead of two.`).toBe(2);
     expect(excludedB.sort(), restoreHeld).toEqual(parity.parityB.map(({ dir, x, y, s5tri }) => `${siteKey(dir, [x, y])}=${s5tri}`).sort());
     expect(held.directions.slice(0, 4).filter(({ keepL: cw }) => cw.c1Failures || cw.gradeFailures)).toHaveLength(3);

@@ -1,7 +1,7 @@
 {
   "schema": "openclinxr.teeth-seat-measure.v1",
   "card": "tsk_2a74bbdb3f03cb3e",
-  "measuredAt": "2026-11-19T08:42:01.396Z",
+  "measuredAt": "2026-11-25T11:59:52.808Z",
   "tool": "packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/teeth-seat-measure.ts",
   "rows": [
     {
@@ -108,15 +108,15 @@
     },
     {
       "actor": "mpfb-peds-nurse-kevin.glb",
-      "glbSha256": "ea2661ddfc576d953ab224b2111faae2736b14ddcab5dee6de441f825bb69aba",
+      "glbSha256": "67eb003beac14e26b2de6b669103852c57e8cdf8b74ce6ca53b653d3664f5b2f",
       "m1SignedSide": 3110,
-      "m1f": 17,
+      "m1f": 6,
       "teethVertexCount": 3114,
       "orphanCount": 1380,
-      "skinTriangleCount": 5771,
+      "skinTriangleCount": 11545,
       "m2ClearanceMm": 13.298886,
       "m2sMm": 12.55091,
-      "m2SkinVertexId": 112,
+      "m2SkinVertexId": 662,
       "m2SkinVertex": [
         0,
         1.6091382503509521,

@@ -212,17 +212,17 @@ describe("family-partner post-export chain", () => {
 });
 
 describe("shipped kevin manifest (read-only validation, no stage runs)", () => {
-  it("passes schema with 16 kept and 12 excluded stages", () => {
+  it("passes schema with 17 kept and 12 excluded stages", () => {
     const root = process.cwd();
     const raw = JSON.parse(
       readFileSync(join(root, "tools/openclinxr/asset-pipeline/humanoid-chain/manifests/mpfb-peds-nurse-kevin.json"), "utf8"),
     );
     const manifest = validateManifest(raw);
-    expect(manifest.stages).toHaveLength(16);
+    expect(manifest.stages).toHaveLength(17);
     expect(manifest.excluded).toHaveLength(12);
     expect(manifest.stages.map((s) => s.id)).toEqual([
       "01", "03a", "04", "05", "08a", "08b",
-      "10a", "10b", "10c", "12", "13", "17", "21", "22", "23", "24",
+      "10a", "10b", "10c", "12", "13", "17", "21", "22", "23", "24", "25",
     ]);
     for (const s of manifest.stages) {
       expect(existsSync(resolve(root, s.tool.split("#")[0] as string))).toBe(true);
@@ -258,6 +258,9 @@ describe("shipped kevin manifest (read-only validation, no stage runs)", () => {
     const twentyFour = manifest.stages.find((s) => s.id === "24");
     expect(twentyFour?.tool).toBe("tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py");
     expect(twentyFour?.argv).toEqual(["--glb", "{out}", "--colour", "brown", "--block-key", "vitruvianEyeSwapR114"]);
+    const twentyFive = manifest.stages.find((s) => s.id === "25");
+    expect(twentyFive?.tool).toBe("tools/openclinxr/asset-pipeline/humanoid-chain/facelock-graft-chain.py");
+    expect(twentyFive?.argv).toEqual(["--pre", "{in}", "--out", "{out}", "--actor", "mpfb-peds-nurse-kevin"]);
   });
 
   it("both shipped manifests validate (with10 + no-stage10)", () => {
@@ -267,7 +270,7 @@ describe("shipped kevin manifest (read-only validation, no stage runs)", () => {
       "tools/openclinxr/asset-pipeline/humanoid-chain/manifests/mpfb-peds-nurse-kevin.no-stage10.json",
     ];
     const manifests = files.map((f) => validateManifest(JSON.parse(readFileSync(join(root, f), "utf8"))));
-    expect(manifests[0].stages).toHaveLength(16);
+    expect(manifests[0].stages).toHaveLength(17);
     expect(manifests[0].excluded).toHaveLength(12);
     expect(manifests[1].stages).toHaveLength(12);
     expect(manifests[1].excluded).toHaveLength(15);

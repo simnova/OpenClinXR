@@ -9,7 +9,7 @@
     "apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb": "6d2cd4b2dad6c686d8ae911e469ce77ad0b25f2c98c3933755ce0a6c1202b180",
     "apps/ui-xr/public/generated-humanoids/mpfb-clinical-nurse-adult.glb": "e8d75a68ba4c020ad766be141387b1fd451a7d50067110546c0855acc6463184",
     "apps/ui-xr/public/generated-humanoids/mpfb-clinical-physician-adult.glb": "a77ae5df49959c3cd8037083b2e53d41f625ae32b228f5efd9894bd2a81f2d07",
-    "apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb": "ea2661ddfc576d953ab224b2111faae2736b14ddcab5dee6de441f825bb69aba"
+    "apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb": "67eb003beac14e26b2de6b669103852c57e8cdf8b74ce6ca53b653d3664f5b2f"
   },
   "staged": {
     "posture": "supine",
@@ -28,7 +28,7 @@
       "apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb": 31763432,
       "apps/ui-xr/public/generated-humanoids/mpfb-clinical-nurse-adult.glb": 12469880,
       "apps/ui-xr/public/generated-humanoids/mpfb-clinical-physician-adult.glb": 12563880,
-      "apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb": 20125156
+      "apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb": 22723964
     }
   }
 }

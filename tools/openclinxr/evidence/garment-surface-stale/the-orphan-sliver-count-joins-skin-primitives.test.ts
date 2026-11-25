@@ -28,7 +28,8 @@ import { classifyGarmentMeshName } from "../lib/garment-mesh-class.js";
  * per-prim and merged paths return the same count AND the same per-sliver
  * faces/verts/extent/centroid (both paths run here; single-prim pooling is
  * the identity, so any divergence is a mode bug, not geometry).
- * CW2 (keepers): the kevin ankle pair (2 x 9 verts, 11.71 mm, prim 0) and the
+ * CW2 (keepers): the kevin ankle pair (2 x 8 verts since the item 18z87 face-locked rung re-decimated the
+ * body, 9 before; 11.71 mm, prim 0) and the
  * physician ankle pair (2 x 12 verts, 47.07 mm, prim 0) survive merged mode
  * with extent within 0.01 mm
  * (merge-b74790d66-{kevin,physician}.json residuals).
@@ -145,11 +146,11 @@ describe("the orphan sliver count joins skin primitives", () => {
     }
   });
 
-  it("CW2: keepers survive merged (kevin 2x9v/11.71mm, physician 2x12v/47.07mm, prim 0)", () => {
+  it("CW2: keepers survive merged (kevin 2x8v/11.71mm, physician 2x12v/47.07mm, prim 0)", () => {
     const kevin = rows.find((r) => r.file === "mpfb-peds-nurse-kevin.glb")!;
     const physician = rows.find((r) => r.file === "mpfb-clinical-physician-adult.glb")!;
     const kevinKeepers = kevin.sliverDetail.filter(
-      (s) => s.verts === 9 && Math.abs(s.extentMm - 11.71) <= 0.01 && s.prims.join(",") === "0",
+      (s) => s.verts === 8 && Math.abs(s.extentMm - 11.71) <= 0.01 && s.prims.join(",") === "0",
     );
     expect(kevinKeepers.length, `kevin keepers under merged: ${JSON.stringify(kevin.sliverDetail)}`).toBe(2);
     const physKeepers = physician.sliverDetail.filter(
