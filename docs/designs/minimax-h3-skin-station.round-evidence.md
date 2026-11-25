@@ -2350,3 +2350,23 @@ Probe (D8, one number): opt-in canthus.py param `punctum_s` (default 0.3, the ol
 Open: the pit target L is absolute 28.0, so on the spouse (ring skin L 18.9) and the resident (20.5) the pit paints lighter than skin. It renders 0-1 px, so it does not show today. A visible plica needs the fold on the eye surface (sclera shader), not on margin skin texels.
 
 NOT TESTED: face34 views, where the margin faces the camera more; papilla radius or contrast probes.
+
+## Plica relief on the eye white (item 18z73, 2026-11-25, $0, not adopted, probe reverted)
+
+MPFB EnhancedEye takes sclera bump height from the luminance of EyeWhiteColor (node EyewhiteHeight, ShaderNodeRGBToBW, into one Bump node with Distance 1.0, Strength = IrisBumpStrength). The plica band in blender/eyes.py therefore already lowers the height by its tint. Probe: opt-in sclera param `plica_bump` added a height plateau over the plica band (same smoothstep, |x| plica_from 0.0186 -> plica_to 0.0198 m) through an EyeWhiteHeight group input (the eye_vessels socket). Tara chain-t25 skin copies with the value in sclera.json (`redit/p18z73/skins.py`), closeup_face lit 128 spp, region 700 1100 1850 1560, `<run6>/redit/p18z72/r/b<v>-closeup_face_lit.png`; eye-band diff against the 18z72 render (`redit/p18z73/diff.py`):
+
+| plica_bump | px > 2 | max |
+|---|---|---|
+| 0 | 14 | 6 |
+| -0.05 | 20 | 6 |
+| 0.02 | 13 | 6 |
+| 0.05 | 14 | 5 |
+| 0.15 | 1281 | 52 |
+| 0.4 | 1458 | 62 |
+| 1.0 | 1521 | 63 |
+
+The response is a step between 0.05 and 0.15. With Distance 1.0 any height step over 1.2 mm saturates the normal, so only the sign of the net slope (bump minus the tint drop) matters. MY GRADE x4 (`redit/p18z72/b<v>-sheet-R-x4.png`): at 0.15-1.0 a straight vertical bright line with a darker strip medial of it, a double line with no crescent (the edge is a constant world |x|); at <= 0.05 no change. Fails the gate on Tara; spouse not rendered; eyes.py reverted.
+
+A plica fold on the sclera needs a curved edge (|x| varying with height) and a bump distance in mm in place of MPFB's 1.0: two numbers plus a group-level Distance change.
+
+NOT TESTED: spouse, face34 views, Bump Distance below 1.0.
