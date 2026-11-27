@@ -2789,3 +2789,24 @@ Lash at the right lateral corner (`redit/p18z92/lashdiff.py`): equal index buffe
 Against HEAD's versions of the eight changed files (`redit/p18z92/baseline.py`), the ship adds 14 failing tests in 12 files: the station budget; partner body 13,357 -> 18,307 (eyebrow cost, fitted lashes, brows/lashes/teeth); partner total < 44,611 (fitted-lower standoff counterweight); the lash-ancestor walk (the-shipped-lashes-follow-the-lid: 6d2cd4b2dad6 resolves to 83fc5095a whose previous state is not the emitted lash); four T3 tests in the-shipped-teeth-carry-their-texture (`L0: unregistered post-export level`; the recorded argv began with `python3`, Kevin's with `mise exec -- python3 -I`); the toigo maps parity digest; the spouse roughness `--check`; skin-detail R4 (the partner defect's vertex joints moved, levator06.L for oris07.L); orphan-sliver R1 merged counts. The other 18 failures are identical on HEAD (absent provider-cache inputs, chest anchors, waistband population, nurse iris and licence).
 
 NOT TESTED: a spatially bounded lock and its triangle count.
+
+## Eye-bounded face lock for the partner (item 18z93, 2026-11-27, $0, not shipped)
+
+`optimize_glb_meshopt.mjs --face-lock-radius <mm>` (new) keeps the `--face-lock` rule and adds one condition: the vertex lies within the radius of an `eye.*` joint's bind position (the translation of the inverse of its inverse bind matrix; the partner's eye.L/eye.R sit at x ±29.2, y 1552.8, z 123.4 mm). Without the flag, the whole-head lock still gives rung a11f350370a9 (equal to 18z91). `facelock-graft-chain.py` ACTORS partner carries `lock_radius_mm` 22.
+
+Sweep on the reconstructed undecimated body (`redit/p18z93/sweep.py`). Total = HEAD partner 42,912 + prim 0 tris - 7,461. The canthus columns are from `p18z83/normals.py` at 8 mm, both eyes.
+
+| lock | rung | locked verts | prim 0 tris | total tris | canthus edge p50 / max |
+|---|---|---|---|---|---|
+| whole head (18z91) | a11f350370a9 | 4,269 | 12,411 | 47,862 | 3.5 / 5.9 mm |
+| 14 mm | f0bb72694f84 | 312 | 7,846 | 43,297 | 4.3-4.4 / 7.0-8.8 mm |
+| 18 mm | 5fd7b4d58a63 | 938 | 8,598 | 44,049 | 3.5 / 5.9 mm |
+| 22 mm (chosen) | 23f6b55ba6d1 | 1,212 | 8,885 | 44,336 | 3.5 / 5.9 mm |
+| 26 mm | 519a059ecd20 | 1,290 | 8,981 | 44,432 | 3.5 / 5.9 mm |
+| 30 mm | f804fdd78e87 | 1,362 | 9,065 | 44,516 | 3.5 / 5.9 mm |
+
+22 mm holds the whole-head canthus metric with 4 mm past the smallest passing radius, for the lateral corner. Build `redit/p18z93/build.py`: rung 23f6b55ba6d1, graft 0811804f76b0, lash 29224541a2fa, out `work/partner-facelock.glb` 7590beb93dd2, 33,145,212 B, prim 0 5,442 verts / 8,885 tris, total 44,336 (+1,424 over HEAD). The ED four-actor station becomes 177,248 + 1,424 = 178,672 against 180,000. The partner total stays under the 44,611 fitted-lower standoff counterweight.
+
+MY GRADE 1:1, eye_cam beauty 3000 px (`redit/p18z93/r/abc-{inner,outer}-{r,l}.png`; shipped, whole-head lock and 22 mm, top to bottom): at all four corners the 22 mm build matches the whole-head lock. The shipped hard wedges at both inner corners become smooth tapered corners with the lid on the globe. The lateral upper lashes match the whole-head lock.
+
+NOT TESTED: runtime three.js frames (walk, visemes, blink) of the 22 mm build; the mouth (outside 22 mm, decimated as shipped); the station test on the shipped GLB; architecture tests (the permission mode refused `python3 -m unittest` this run).

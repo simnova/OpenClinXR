@@ -33,11 +33,14 @@ RECON_TOOL = "tools/openclinxr/asset-pipeline/humanoid-chain/body_recon.py"
 # recon (item 18z91): the undecimated body was never committed; body_recon.py rebuilds it and the rung is the
 # #695 step (optimize_glb_meshopt.mjs ratio/error --simplify-only) with --face-lock, whose unlocked run equals
 # the shipped body.
+# lock_radius_mm (item 18z93): lock only head vertices within this radius of an eye joint; the whole-head lock put
+# the ED station over its 180,000-triangle budget.
 ACTORS = {"mpfb-peds-nurse-kevin": {"undecimated": "435d85314", "ratio": "0.3", "lash_pre": "8108f27c0",
                                     "lash_src": "59980e7f6^"},
           "mpfb-family-partner-adult": {"recon": "tools/openclinxr/asset-pipeline/humanoid-chain/"
                                                  "partner-body-recon-0f460d098.json",
-                                        "ratio": "0.4", "error": "0.001", "lash_pre": "83fc5095a",
+                                        "ratio": "0.4", "error": "0.001", "lock_radius_mm": "22",
+                                        "lash_pre": "83fc5095a",
                                         "lash_src": "59980e7f6^"}}
 CS = {5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4}
 NC = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
@@ -260,7 +263,8 @@ def rung(actor, cfg, d):
                        cwd=ROOT, env=ENV, check=True, capture_output=True)
         subprocess.run(["node", MESHOPT_TOOL, "--input", str(src), "--output", str(out), "--report",
                         str(d / "rung-report.json"), "--simplify-ratio", cfg["ratio"], "--simplify-error",
-                        cfg["error"], "--simplify-only", "--face-lock", "_body$"],
+                        cfg["error"], "--simplify-only", "--face-lock", "_body$",
+                        *(["--face-lock-radius", cfg["lock_radius_mm"]] if "lock_radius_mm" in cfg else [])],
                        cwd=ROOT, env=ENV, check=True, capture_output=True)
         return out.read_bytes()
     src = d / f"{actor}-{cfg['undecimated']}.glb"
