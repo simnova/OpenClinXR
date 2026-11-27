@@ -2743,6 +2743,32 @@ MY GRADE 1:1 (`redit/p18z89/chain-<actor>-abase-alat_to=0.030-<box>.png`, `chain
 
 NOT TESTED: Robert a39 at the new default; the evolve canthus H4 sclera fitness under the new default; the three.js runtime (shipped GLB eyes do not use this shader).
 
+## Robert a39 and evolve canthus H4 at lat_to 0.030 (item 18z95, 2026-11-27, $0, no change)
+
+Robert a39: `redit/p18z90/run.py chain-a39 base` (55.6 s), crops `redit/p18z89/chain-a39-a0.2-abase-<box>.png` (top lat_to 0.037, bottom 0.030). Region pixels changed by more than 10/255: 523, all on the lateral scleras. Column profile (`redit/p18z95/band.py`, rows 520-580, lateral strips):
+
+| Robert a39 | L_lat col-hp std | L_lat max | R_lat col-hp std | R_lat max |
+|---|---|---|---|---|
+| lat_to 0.037 | 0.18 | 0.69 | 0.06 | 0.26 |
+| lat_to 0.030 | 0.13 | 0.58 | 0.16 | 1.00 at x 2023 |
+
+Robert's 0.037 bands were fainter than Tara's (her column std 0.37). The R_lat rise sits 8 px from the limbus, where the longer ramp now starts.
+
+MY GRADE 1:1: on both eyes the lateral sclera darkens smoothly toward the lateral canthus with no vertical edge; at 0.037 the right eye showed a soft band at the canthus. Matches Tara t25 at 0.030 (`chain-t25-anolat-alat_to=0.030-*.png`). Iris, catchlight, lids unchanged.
+
+Evolve canthus H4: `redit/p18z95/h4.py <mode> <genome>` runs `optimise.evolve --genome` on Tara run6, base t15c, with every Blender call through `p18z90/wrap.py` (render.json notes confirm the patch); fresh mask and base renders per mode, store `redit/evolve-18z95-<mode>`. sclera_da = medial - central sclera a*; H4 needs 1 < sclera_da < car_da.
+
+| genome | lat_to | sclera_da L / R | car_da L / R | H4 | fitness |
+|---|---|---|---|---|---|
+| recipe (CANTHUS/SCLERA) | 0.030 | 3.75 / 3.72 | 15.84 / 16.30 | pass | 0.0 |
+| recipe | 0.037 | 3.75 / 3.71 | 15.84 / 16.27 | pass | 0.0 |
+| evolve-canthus-1 best (gen07/c4, t17a) | 0.030 | 3.84 / 3.77 | 14.80 / 14.83 | pass | 4.80 (H2 H3 H7 H8) |
+| evolve-canthus-1 best | 0.037 | 3.84 / 3.77 | 14.80 / 14.84 | pass | 4.83 |
+
+H4 margin moves by at most 0.01 a*: the lateral ramp does not reach the medial-corner ROIs. The evolve-canthus-1 genome's H2/H3/H7/H8 failures come from the later hypotheses and the EYE_LOOK camera, as in 18z66. Architecture tests 8 OK (`python3 tests/test_architecture.py`).
+
+NOT TESTED: Kevin, the resident and the spouse in the evolve scorer; the three.js runtime.
+
 ## Face-locked partner built from a reconstructed undecimated body (item 18z91, 2026-11-27, $0, not shipped)
 
 Her 0f460d098 undecimated body is rebuilt from the 0f1d0b9c6^ body rows (`redit/p18z91`). Every 0f1d0b9c6^ body triangle maps through TEXCOORD_0 to one MPFB `base.obj` body polygon (13,378 polygons, two triangles each), and every primitive's triangles run in polygon order (`polymap.py`). Rows in every primitive sort numerically by (blender vertex index, NORMAL, TEXCOORD_0) (`recon.py order`). The 0f460d098 hide split labels each polygon by the decimated 0f460d098 primitive whose UV triangles contain its UV centroid, with 11 uncovered or doubly covered polygons keeping their 0f1d0b9c6^ label (`split.py`, `labels-0f460d098.json`): 1,162 polygons move, 853 of them skin -> hidden_lower. The pool must read -0.0 as 0.0: each hidden primitive's first morph row stores -0.0, and without the fix the pool held two records for one vertex.
