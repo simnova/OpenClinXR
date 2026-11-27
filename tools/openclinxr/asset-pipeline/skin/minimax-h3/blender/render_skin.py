@@ -41,7 +41,7 @@ from blender.cameras import closeup_camera, dump_screen, face_camera, place_came
 from blender.eyes import EYE_LOOKS, SCLERA, SCLERA_NODES, assert_same_geometry, eye_cornea, eye_geometry_hash, eye_lid_shade, eye_limbus, eye_look, eye_parallax, eye_pixel_map, eye_registration, eye_vessels, find_eyes, set_sclera  # noqa: E402
 from blender.fur import body_fur, finger_mask  # noqa: E402
 from blender import scene  # noqa: E402
-from blender.scene import eye_catchlight, set_region, setup_scene, turnaround_scene  # noqa: E402
+from blender.scene import eye_catchlight, eye_key, set_region, setup_scene, turnaround_scene  # noqa: E402
 from blender.shaders import PORE_ROUGH, lip_shader, pore_shader, skin_coat, skin_surface  # noqa: E402
 from blender.wardrobe import dress, underwear, underwear_bands  # noqa: E402
 
@@ -105,6 +105,9 @@ def main(argv: list[str]) -> None:
     ap.add_argument("--eye-catchlight", action="store_true",
                     help="eye plan step 3 (opt-in, not graded): corneal-sphere coat normal plus one glossy-only area light "
                          "linked to the eyes, placed per camera; skin and the scene's other lights unchanged")
+    ap.add_argument("--eye-key-angle", type=float, default=0.0,
+                    help="lit renders (opt-in, 0 = off): the eyes take the Key from an eye-only copy with this sun angle (rad), "
+                         "softening the hard upper-lid shadow on the sclera; skin keeps the Key (item 18z89)")
     ap.add_argument("--eye-ref", help="json with the expected eye geometry hashes (verts, eval_verts, matrix_world, dimensions); "
                                       "a render whose eyeball differs exits non-zero")
     ap.add_argument("--eye-dump", action="store_true",
@@ -377,6 +380,8 @@ def main(argv: list[str]) -> None:
                 for name, cam in cams.items():
                     turnaround_scene(lit, back=name.endswith("back"), below=name == "closeup_palmbL")
                     bpy.context.scene.camera = cam
+                    if lit and a.eye_key_angle and eyes:
+                        notes.append(eye_key(eyes, a.eye_key_angle))
                     if a.eye_catchlight and eyes and name.startswith("closeup_face"):
                         notes.append(eye_catchlight(eyes, cam))
                     path = out / f"{label}-{name}{'_lit' if lit else ''}.png"

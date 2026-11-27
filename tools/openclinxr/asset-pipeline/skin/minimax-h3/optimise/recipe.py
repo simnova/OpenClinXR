@@ -80,7 +80,8 @@ def shine(plan: dict) -> list[str]:
 
 # Eye look, render_skin flags for every actor (eye plan gate 4, 18z63): Vitruvian photo iris at the 120 px edge (18z79),
 # corneal catchlight, limbal ring; hue/edge/ring numbers live in blender/eyes.py. Parallax and vessels stay opt-in.
-EYE_LOOK = ["--eye-look", "vitruvian", "--eye-catchlight", "--eye-limbus"]
+# --eye-key-angle 0.2: soft lid shadow on the sclera from an eye-only Key copy (item 18z89, operator choice 2026-11-27)
+EYE_LOOK = ["--eye-look", "vitruvian", "--eye-catchlight", "--eye-limbus", "--eye-key-angle", "0.2"]
 
 
 def bald(plan: dict) -> bool:
