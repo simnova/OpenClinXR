@@ -1195,10 +1195,22 @@ describe("the shipped teeth carry their own CC0 texture", () => {
     );
   });
 
+  /** The partner while the maps level was her top level (83fc5095a). Item 18z94 stacked the face-locked body
+   * level on it, which preserves no teeth-swap evidence, so the live partner no longer reaches the maps peel. */
+  function partnerAtMapsTop(): { glb: Glb; sidecar: Record<string, unknown> } {
+    const show = (file: string) =>
+      execFileSync("git", ["show", `83fc5095a:${DIR}/${file}`], { maxBuffer: 256 * 1024 * 1024 });
+    return {
+      glb: parseGlbBytes(show("mpfb-family-partner-adult.glb"), "83fc5095a partner"),
+      sidecar: JSON.parse(show("mpfb-family-partner-adult.provenance.json").toString("utf8")) as Record<string, unknown>,
+    };
+  }
+
   it("T3 MAPS-TOIGO P4: stacked maps levels RED (peel at most once)", () => {
     const actor = "mpfb-family-partner-adult.glb";
-    const glb = parseGlb(join(DIR, actor));
-    const planted = JSON.parse(JSON.stringify(sidecarFor(actor))) as Record<string, unknown>;
+    const { glb, sidecar } = partnerAtMapsTop();
+    validateT3(actor, glb, sidecar);
+    const planted = JSON.parse(JSON.stringify(sidecar)) as Record<string, unknown>;
     const inner = (planted as NeckChainSidecar).byteLineage!;
     const stacked = JSON.parse(JSON.stringify(inner)) as ByteLineageLevel;
     (planted as NeckChainSidecar).byteLineage = stacked;
@@ -1217,9 +1229,9 @@ describe("the shipped teeth carry their own CC0 texture", () => {
 
   it("T3 MAPS-TOIGO P5: maps level whose output != live REDs", () => {
     const actor = "mpfb-family-partner-adult.glb";
-    const glb = parseGlb(join(DIR, actor));
+    const { glb, sidecar } = partnerAtMapsTop();
     const live = sha256(glb.raw);
-    const planted = JSON.parse(JSON.stringify(sidecarFor(actor))) as Record<string, unknown>;
+    const planted = JSON.parse(JSON.stringify(sidecar)) as Record<string, unknown>;
     const before = (planted as NeckChainSidecar).outputSha256;
     expect(before, "setup: sidecar top pins live").toBe(live);
     (planted as NeckChainSidecar).outputSha256 = "f".repeat(64);

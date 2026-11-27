@@ -130,13 +130,14 @@ PLAN = {
     },
     # --- HB-03 rows (partner includes the deliberate r5b brow-only geometry change) ---
     "mpfb-family-partner-adult.glb": {
-        "bytesAfter": 31763432,
-        "triangleCountAfter": 42912,
+        "bytesAfter": 33145212,
+        "triangleCountAfter": 44336,
         # faceBefore is the historical rung input (cap10 2026-11-10); a02b66f3e had raised it to live.
         "faceBefore": 13429,
         "faceAfter": 17883,
-        "handBodyMeshAfter": 13357,
-        "note": ("Re-measured 2026-11-25 (eye plan Step 11, item 18z79): apply_vitruvian_eye_texture.py swaps the eye image to vitruvian-iris-green-r120m.png (iris edge 120 px, 13.5 mm, same darkening-mask ring), every other image byte-identical (asserted by the tool), bytes-only drift, geometry counts hold (asserted by main()), 31768820 -> 31763432 B. Prior re-measure preserved below. "
+        "handBodyMeshAfter": 14781,
+        "note": ("Re-measured 2026-11-27 (eye-bounded face lock, item 18z94): facelock-graft-chain.py --actor mpfb-family-partner-adult replaces body primitive 0 with the #695 rung of the reconstructed undecimated 0f460d098 body, head-subtree vertices within 22 mm of an eye joint locked (--face-lock-radius 22), and re-fits the eyelash; body mesh 13357 -> 14781 tris, tris 42912 -> 44336, face (FACE_RE over mesh names) and joints hold (asserted by main()), 31763432 -> 33145212 B. Prior re-measure preserved below. "
+                 "Re-measured 2026-11-25 (eye plan Step 11, item 18z79): apply_vitruvian_eye_texture.py swaps the eye image to vitruvian-iris-green-r120m.png (iris edge 120 px, 13.5 mm, same darkening-mask ring), every other image byte-identical (asserted by the tool), bytes-only drift, geometry counts hold (asserted by main()), 31768820 -> 31763432 B. Prior re-measure preserved below. "
                  "Re-measured 2026-11-25 (eye plan Step 11, item 18z74): apply_vitruvian_eye_texture.py swaps the eye image to vitruvian-iris-green-r126m.png (iris edge 126 px, limbal ring as a darkening mask on the iris colour), every other image byte-identical (asserted by the tool), bytes-only drift, geometry counts hold (asserted by main()), 31768444 -> 31768820 B. Prior re-measure preserved below. "
                  "Re-measured 2026-11-24 (eye plan Step 11, item 18z61): apply_vitruvian_eye_texture.py swaps the eye image to vitruvian-iris-green-r126l.png (iris edge 126 px, the same limbal ring), every other image byte-identical (asserted by the tool), bytes-only drift, geometry counts hold (asserted by main()), 31758420 -> 31768444 B. Prior re-measure preserved below. "
                  "Re-measured 2026-11-24 (eye plan Step 11, item 18z57): apply_vitruvian_eye_texture.py swaps the eye image to vitruvian-iris-green-r114l.png (the 18z54 limbal ring baked into the -r114 texture), every other image byte-identical (asserted by the tool), bytes-only drift, geometry counts hold (asserted by main()), 31754392 -> 31758420 B. Prior re-measure preserved below. "

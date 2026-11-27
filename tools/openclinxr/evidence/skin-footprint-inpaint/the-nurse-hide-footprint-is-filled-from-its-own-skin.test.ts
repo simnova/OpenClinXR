@@ -149,7 +149,7 @@ const GLB_SHAS: Record<string, string> = {
   "mpfb-clinical-physician-adult.glb":
     "a77ae5df49959c3cd8037083b2e53d41f625ae32b228f5efd9894bd2a81f2d07",
   "mpfb-family-partner-adult.glb":
-    "6d2cd4b2dad6c686d8ae911e469ce77ad0b25f2c98c3933755ce0a6c1202b180",
+    "7590beb93dd235767cc1dc16a46b3e5f7cb995219546826929ef83856533b8a2",
   "mpfb-gown-adult-patient.glb":
     "ed7ed1003e677548ab90ae20db8941e2de8c5d31e06ecded70c693e1ac5751a9",
   "mpfb-gown-ed-robert-hayes.glb":

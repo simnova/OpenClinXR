@@ -152,12 +152,13 @@ const SIBLING_FACIAL_SUM = Object.values(SIBLING_FACIAL_TRIS_ON_EVERY_ACTOR).red
  * gown-inspect body 4149 -> 10705: st-gowninsp rebake a7c4d0294 (GLB bf53d7be) ships the
  * aisha body at the same rung as ob-patient-aisha and viseme-inspect.
  * kevin body 8049 -> 13823: item 18z87 face-locked rung (head-joint vertices kept at full density).
+ * partner body 13357 -> 14781: item 18z94 eye-bounded face-locked rung (head-subtree vertices within 22 mm of an eye joint).
  * Clause (1) still uses the 1,180 reference and stays RED; clause (3) untouched.
  */
 const BODY_TRIS_BY_ACTOR: Record<string, number> = {
   "mpfb-clinical-nurse-adult.glb": 12833,
   "mpfb-clinical-physician-adult.glb": 12890,
-  "mpfb-family-partner-adult.glb": 13357,
+  "mpfb-family-partner-adult.glb": 14781,
   "mpfb-gown-adult-patient.glb": 14928,
   "mpfb-gown-ed-robert-hayes.glb": 14928,
   "mpfb-gown-inspect.glb": 10705,

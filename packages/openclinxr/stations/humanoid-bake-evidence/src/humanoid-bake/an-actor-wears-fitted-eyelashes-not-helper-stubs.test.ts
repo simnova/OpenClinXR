@@ -122,6 +122,7 @@ describe("an actor wears fitted eyelashes, not helper stubs (#683)", () => {
   //       robert-hayes        NEW 14,928        case-bound recast 69f2c7075
   //       inspect sidecars    recorded too (gown-inspect 4,149; viseme-inspect 10,705)
   //       peds-nurse-kevin    8,049 -> 13,823   item 18z87 face-locked rung (head-joint vertices kept)
+  //       spouse/family       13,357 -> 14,781  item 18z94 eye-bounded face-locked rung (22 mm of an eye joint)
   //     Unlisted future actors still default to 26,756 — a NEW body that is not helper-stripped
   //     full-resolution fails. Within-1% tolerance is the pre-existing #683 rule, unchanged.
   it("(3) COUNTERWEIGHT: the body stays 26,756 tris (helper-stripped actors) or at its recorded decimated count (ED cast)", async () => {
@@ -129,7 +130,7 @@ describe("an actor wears fitted eyelashes, not helper stubs (#683)", () => {
     const DECIMATED: Record<string, number> = {
       "mpfb-gown-adult-patient.glb": 14_928,
       "mpfb-clinical-nurse-adult.glb": 12_833,
-      "mpfb-family-partner-adult.glb": 13_357,
+      "mpfb-family-partner-adult.glb": 14_781,
       "mpfb-clinical-physician-adult.glb": 12_890,
       "mpfb-gown-ed-robert-hayes.glb": 14_928,
       "mpfb-peds-nurse-kevin.glb": 13_823,

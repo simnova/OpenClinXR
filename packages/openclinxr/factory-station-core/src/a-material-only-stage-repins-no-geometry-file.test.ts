@@ -32,6 +32,9 @@ const GLBS = [
   "apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb",
 ] as const;
 const FAMILY_PARTNER = "apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb";
+/** Post-maps side when the live file has since changed geometry on purpose: item 18z94 face-locked the
+ * partner's body, so her post-maps bytes are the last ones before it (83fc5095a, eye images only after maps). */
+const POST_MAPS_REF: Partial<Record<string, string>> = { [FAMILY_PARTNER]: "83fc5095a" };
 
 type TestAccessor = {
   bufferView?: number;
@@ -103,10 +106,10 @@ function requireGit(): void {
   }
 }
 
-function gitShow(rel: string): Uint8Array {
+function gitShow(rel: string, ref = PRE_MAPS_REF): Uint8Array {
   try {
     return toU8(
-      execFileSync("git", ["show", `${PRE_MAPS_REF}:${rel}`], {
+      execFileSync("git", ["show", `${ref}:${rel}`], {
         cwd: REPO,
         maxBuffer: 256 * 1024 * 1024,
       }),
@@ -121,7 +124,8 @@ describe("a material-only stage repins no geometry file", () => {
     requireGit();
     for (const rel of GLBS) {
       const pre = gitShow(rel);
-      const post = toU8(readFileSync(join(REPO, rel)));
+      const postRef = POST_MAPS_REF[rel];
+      const post = postRef ? gitShow(rel, postRef) : toU8(readFileSync(join(REPO, rel)));
       expect(
         sha256Hex(pre),
         `${rel}: the parity pair must differ in whole-file sha or equality proves nothing`,
