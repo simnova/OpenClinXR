@@ -2858,3 +2858,20 @@ The ED station test passes (178,672 <= 180,000), and so do the fitted-lower stan
 MY GRADE 1:1, runtime three.js frames (`redit/p18z94/rt/partner-{head,facelock}-*.png`, p18z86/pose.ts): rest, walk@0.5, viseme_aa, both lids closed, full-body walk. No face tearing, lids close fully, teeth seated in the open mouth, hands and arms intact; the inner eye corners read smoother than HEAD at this distance.
 
 NOT TESTED: architecture tests (the permission mode refused `python3 -m unittest` again); a planted RED for the new level step in the lash-ancestor walk; Robert a39 at the 18z90 lat_to; evolve canthus H4 re-score.
+
+## Planted RED for the lash-ancestor level step (item 18z96, 2026-11-27, $0)
+
+`the-lash-walk-steps-through-older-lineage-levels.test.ts` (makeclothes-evidence eye-lash) runs `validateLashAncestorChain` on synthetic sidecars with an injected empty, non-shallow history:
+
+| fixture | expected | level step removed | block-step gate removed | HEAD |
+|---|---|---|---|---|
+| two levels, emitted input = older level's pre-image, no commit records the newest pre-image | path live -> a -> emitted; an unrecorded emission throws fetch-depth | RED (fetch-depth: no commit records a) | pass | pass |
+| teethSwapB1 a -> b, then an older level b -> emitted | throws fetch-depth (no level step after a block step) | pass | RED (did not throw) | pass |
+
+The file sits outside the lash-follow test so it runs without that file's 600 s actor-measurement `beforeAll`. Source restored to HEAD after both removals.
+
+Partner test set against HEAD, 68 files in four chunks (`redit/p18z96/chunk.py`): 17 failing tests in 11 files. Sixteen are the 18z94 shipped set; the seventeenth is chest-anchors (0) VACUITY GUARD timing out at 5,005 ms against vitest's 5,000 ms, which also failed in `redit/p18z94/head.log`. The test scans every GLB under apps, packages and tools, untracked redit GLBs included.
+
+`pnpm docs:drift-check`: 3 findings, all September handoff.md files from other lanes (humanoid-motion-delegation-2026-09-14, humanoid-motion-reassessment-2026-09-13, psr-admission-overlay-2026-09-15); not changed.
+
+NOT TESTED: the bridgeReaches gate (where the one-hop bridge already reaches the emitted input, the level step and the bridge give the same path). Architecture tests 8 OK.
