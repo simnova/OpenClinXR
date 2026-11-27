@@ -1,0 +1,1233 @@
+
+ RUN  v4.1.5 /Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station
+
+ ❯ tools/openclinxr/evidence/rig-fit/the-waistband-is-as-smooth-as-the-hem.test.ts (4 tests | 4 failed) 6ms
+     × (1) RED: waistband high-frequency residual is within 4x the same body's shirt hem 4ms
+     × (2) COUNTERWEIGHT: the waistband ring is not smoothed by decimation 0ms
+     × (3) COUNTERWEIGHT: the trousers are not remeshed and the waistband is not flattened 0ms
+     × (4) COUNTERWEIGHT: the shirt hem — clause (1)'s denominator — is not degraded 0ms
+▶ the coherent normal binds and replays byte-exact
+  ✔ python binder guards pass (35 retained + 17 tangent guards) (1627.033167ms)
+  ✔ procedural receipt passes through the actual binder (187.340958ms)
+  ✖ current repo actors bind normalTexture scale>=1 on the skin material (5.433208ms)
+✖ the coherent normal binds and replays byte-exact (1820.346208ms)
+ ❯ tools/openclinxr/asset-pipeline/skin/coherent-normal/the-coherent-normal-binds-and-replays.test.mjs (0 test)
+ℹ tests 3
+ℹ suites 1
+ℹ pass 2
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1824.4945
+ ❯ tools/openclinxr/evidence/model-vetting-snapshots/model-vetting-capture-manifest.test.ts (5 tests | 4 failed) 7ms
+     × records the studio overview separately from missing fixed-camera and video slot artifacts 1ms
+     × validates disk-compatible manifest JSON without allowing scene placement promotion 1ms
+     × fills a capture slot only when an explicit local artifact exists 2ms
+     × rejects explicit slot artifacts that do not exist 0ms
+
+ Test Files  3 failed | 19 passed (22)
+      Tests  8 failed | 122 passed | 2 expected fail (132)
+   Start at  14:39:46
+   Duration  11.82s (transform 1.49s, setup 0ms, import 7.01s, tests 3.15s, environment 1ms)
+
+stderr | tools/openclinxr/evidence/rig-fit/the-waistband-is-as-smooth-as-the-hem.test.ts
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/rig-fit/the-waistband-is-as-smooth-as-the-hem.test.ts
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/rig-fit/the-waistband-is-as-smooth-as-the-hem.test.ts
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/rig-fit/the-waistband-is-as-smooth-as-the-hem.test.ts
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/rig-fit/the-waistband-is-as-smooth-as-the-hem.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/rig-fit/the-waistband-is-as-smooth-as-the-hem.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/rig-fit/the-waistband-is-as-smooth-as-the-hem.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/rig-fit/the-waistband-is-as-smooth-as-the-hem.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/rig-fit/the-waistband-is-as-smooth-as-the-hem.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/rig-fit/the-waistband-is-as-smooth-as-the-hem.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/rig-fit/the-waistband-is-as-smooth-as-the-hem.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/rig-fit/the-waistband-is-as-smooth-as-the-hem.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/rig-fit/the-waistband-is-as-smooth-as-the-hem.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/rig-fit/the-waistband-is-as-smooth-as-the-hem.test.ts
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/rig-fit/the-waistband-is-as-smooth-as-the-hem.test.ts
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/rig-fit/the-waistband-is-as-smooth-as-the-hem.test.ts
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/rig-fit/the-waistband-is-as-smooth-as-the-hem.test.ts
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestdp08lm_1/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestdp08lm_1/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestdp08lm_1/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestdp08lm_1/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestdp08lm_1/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestdp08lm_1/append-in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:435: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestdp08lm_1/append-bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": srcsha, "bakeInputGlbFullSha": srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:447: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestdp08lm_1/append-prov.json' mode='w' encoding='UTF-8'>
+  json.dump({"stages": []}, open(prov, "w"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:460: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestdp08lm_1/append-in.glb'>
+  d = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:460: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestdp08lm_1/append-out.glb'>
+  d = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:489: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestdp08lm_1/append-out.glb.prov.json' mode='r' encoding='UTF-8'>
+  st = json.load(open(o + ".prov.json"))["stages"][-1]
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest_fp9oq4m/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest_fp9oq4m/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest_fp9oq4m/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest_fp9oq4m/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest_fp9oq4m/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest_fp9oq4m/append-in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:435: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest_fp9oq4m/append-bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": srcsha, "bakeInputGlbFullSha": srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:447: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest_fp9oq4m/append-prov.json' mode='w' encoding='UTF-8'>
+  json.dump({"stages": []}, open(prov, "w"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:507: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest_fp9oq4m/append-once.glb'>
+  sha2 = hashlib.sha256(open(o, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:509: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest_fp9oq4m/append-bake.json' mode='r' encoding='UTF-8'>
+  d = json.load(open(rep))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:511: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest_fp9oq4m/append-bake2.json' mode='w' encoding='UTF-8'>
+  json.dump(d, open(rep2, "w"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestfsfu02ao/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestfsfu02ao/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestfsfu02ao/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestfsfu02ao/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestfsfu02ao/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:283: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestfsfu02ao/flat.png'>
+  open(fp, "wb").write(flat)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:285: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestfsfu02ao/flat-bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestoeyov5j4/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestoeyov5j4/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestoeyov5j4/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestoeyov5j4/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestoeyov5j4/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:359: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestoeyov5j4/gray.png'>
+  open(gp, "wb").write(g)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:348: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestoeyov5j4/gray-bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestrkjbvf86/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestrkjbvf86/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestrkjbvf86/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestrkjbvf86/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestrkjbvf86/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:460: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestrkjbvf86/out.glb'>
+  d = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:201: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestrkjbvf86/out.glb'>
+  self.assertEqual(hashlib.sha256(open(o, "rb").read()).hexdigest(),
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:202: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestrkjbvf86/out2.glb'>
+  hashlib.sha256(open(o2, "rb").read()).hexdigest())
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest4o2jcdlz/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest4o2jcdlz/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest4o2jcdlz/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest4o2jcdlz/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest4o2jcdlz/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:305: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest4o2jcdlz/noise.png'>
+  open(np_, "wb").write(nz)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:307: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest4o2jcdlz/noise-bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestcv7upu5l/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestcv7upu5l/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestcv7upu5l/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestcv7upu5l/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestcv7upu5l/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:460: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestcv7upu5l/coh-out.glb'>
+  d = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest3g_kukqv/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest3g_kukqv/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest3g_kukqv/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest3g_kukqv/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest3g_kukqv/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:373: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest3g_kukqv/inter.png'>
+  open(ip, "wb").write(iz)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:348: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest3g_kukqv/inter-bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestrzxehik8/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestrzxehik8/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestrzxehik8/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestrzxehik8/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestrzxehik8/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestfaya3qex/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestfaya3qex/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestfaya3qex/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestfaya3qex/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestfaya3qex/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestfaya3qex/nomat.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:243: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestfaya3qex/nomat-bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": s, "bakeInputGlbFullSha": s,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestp51cs73n/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestp51cs73n/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestp51cs73n/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestp51cs73n/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestp51cs73n/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:233: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestp51cs73n/out.glb'>
+  open(o, "wb").write(b"x")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:235: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestp51cs73n/out.glb.prov.json' mode='w' encoding='UTF-8'>
+  open(po, "w").write('{"keep": true}')
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:237: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestp51cs73n/out.glb.prov.json' mode='r' encoding='UTF-8'>
+  self.assertEqual(open(po).read(), '{"keep": true}')
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestkod5bs58/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestkod5bs58/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestkod5bs58/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestkod5bs58/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestkod5bs58/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:332: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestkod5bs58/flatO.png'>
+  open(fp, "wb").write(flat)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:334: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestkod5bs58/flatO-bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestnu7zz7y8/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestnu7zz7y8/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestnu7zz7y8/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestnu7zz7y8/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestnu7zz7y8/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:277: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestnu7zz7y8/o-clobber.glb'>
+  open(o2, "wb").write(b"x")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest2v_bm4nm/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest2v_bm4nm/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest2v_bm4nm/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest2v_bm4nm/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest2v_bm4nm/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:416: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest2v_bm4nm/p.json' mode='r' encoding='UTF-8'>
+  before = json.load(open(self.prov))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:419: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest2v_bm4nm/meta-out.glb.prov.json' mode='r' encoding='UTF-8'>
+  after = json.load(open(o + ".prov.json"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:420: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest2v_bm4nm/meta-out.glb'>
+  glb = open(o, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestw4dtbhqh/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestw4dtbhqh/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestw4dtbhqh/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestw4dtbhqh/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestw4dtbhqh/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest9kxvzz6y/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest9kxvzz6y/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest9kxvzz6y/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest9kxvzz6y/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest9kxvzz6y/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest9kxvzz6y/other.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestke3f0ngj/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestke3f0ngj/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestke3f0ngj/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestke3f0ngj/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestke3f0ngj/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:216: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestke3f0ngj/bake.json' mode='r' encoding='UTF-8'>
+  d = json.load(open(self.rep))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:218: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestke3f0ngj/badreport.json' mode='w' encoding='UTF-8'>
+  json.dump(d, open(bad, "w"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest3e871s4w/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest3e871s4w/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest3e871s4w/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest3e871s4w/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest3e871s4w/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:545: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest3e871s4w/reuse-clob-in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:561: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest3e871s4w/reuse-clob-bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": srcsha, "bakeInputGlbFullSha": srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:573: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest3e871s4w/reuse-clob-bake.prov.json' mode='w' encoding='UTF-8'>
+  json.dump({"stages": []}, open(pv, "w"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:684: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest3e871s4w/reuse-clob-out.glb'>
+  open(o, "wb").write(b"x")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:686: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest3e871s4w/reuse-clob-out.glb.prov.json' mode='w' encoding='UTF-8'>
+  open(po, "w").write('{"keep": true}')
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:689: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest3e871s4w/reuse-clob-out.glb'>
+  self.assertEqual(open(o, "rb").read(), b"x")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:690: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest3e871s4w/reuse-clob-out.glb.prov.json' mode='r' encoding='UTF-8'>
+  self.assertEqual(open(po).read(), '{"keep": true}')
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestr_d4abwn/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestr_d4abwn/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestr_d4abwn/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestr_d4abwn/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestr_d4abwn/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:545: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestr_d4abwn/reuse-in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:561: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestr_d4abwn/reuse-bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": srcsha, "bakeInputGlbFullSha": srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:573: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestr_d4abwn/reuse-bake.prov.json' mode='w' encoding='UTF-8'>
+  json.dump({"stages": []}, open(pv, "w"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:577: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestr_d4abwn/reuse-in.glb'>
+  d = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:577: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestr_d4abwn/reuse-out.glb'>
+  d = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:608: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestr_d4abwn/reuse-out.glb.prov.json' mode='r' encoding='UTF-8'>
+  st = json.load(open(o + ".prov.json"))["stages"][-1]
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:460: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestr_d4abwn/reuse-out.glb'>
+  d = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestuqjsx28h/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestuqjsx28h/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestuqjsx28h/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestuqjsx28h/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestuqjsx28h/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:545: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestuqjsx28h/reuse-acc-in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:460: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestuqjsx28h/reuse-acc-in.glb'>
+  d = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:708: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestuqjsx28h/reuse-acc-in.glb'>
+  d = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:716: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestuqjsx28h/reuse-acc-in.glb'>
+  open(path, "wb").write(struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(doc) + 8 + len(binary)) + struct.pack("<II", len(doc), 0x4E4F534A) + doc + struct.pack("<II", len(binary), 0x004E4942) + binary)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:738: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestuqjsx28h/reuse-acc-in.glb'>
+  s = hashlib.sha256(open(g, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:561: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestuqjsx28h/reuse-acc-bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": srcsha, "bakeInputGlbFullSha": srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:573: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestuqjsx28h/reuse-acc-bake.prov.json' mode='w' encoding='UTF-8'>
+  json.dump({"stages": []}, open(pv, "w"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestoozl3tnp/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestoozl3tnp/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestoozl3tnp/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestoozl3tnp/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestoozl3tnp/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:545: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestoozl3tnp/reuse-khr-in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:561: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestoozl3tnp/reuse-khr-bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": srcsha, "bakeInputGlbFullSha": srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:573: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestoozl3tnp/reuse-khr-bake.prov.json' mode='w' encoding='UTF-8'>
+  json.dump({"stages": []}, open(pv, "w"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesto_088rga/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesto_088rga/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesto_088rga/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesto_088rga/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesto_088rga/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:545: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesto_088rga/reuse-multi-in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:561: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesto_088rga/reuse-multi-bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": srcsha, "bakeInputGlbFullSha": srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:573: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesto_088rga/reuse-multi-bake.prov.json' mode='w' encoding='UTF-8'>
+  json.dump({"stages": []}, open(pv, "w"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest4_166lm7/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest4_166lm7/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest4_166lm7/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest4_166lm7/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest4_166lm7/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:545: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest4_166lm7/reuse-badmime-in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:460: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest4_166lm7/reuse-badmime-in.glb'>
+  d = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:708: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest4_166lm7/reuse-badmime-in.glb'>
+  d = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:716: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest4_166lm7/reuse-badmime-in.glb'>
+  open(path, "wb").write(struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(doc) + 8 + len(binary)) + struct.pack("<II", len(doc), 0x4E4F534A) + doc + struct.pack("<II", len(binary), 0x004E4942) + binary)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:759: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest4_166lm7/reuse-badmime-in.glb'>
+  s = hashlib.sha256(open(g, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:561: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest4_166lm7/reuse-badmime-bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": srcsha, "bakeInputGlbFullSha": srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:573: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest4_166lm7/reuse-badmime-bake.prov.json' mode='w' encoding='UTF-8'>
+  json.dump({"stages": []}, open(pv, "w"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest_3ipkpm9/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest_3ipkpm9/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest_3ipkpm9/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest_3ipkpm9/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest_3ipkpm9/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:545: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest_3ipkpm9/reuse-occ-in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:460: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest_3ipkpm9/reuse-occ-in.glb'>
+  d = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:708: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest_3ipkpm9/reuse-occ-in.glb'>
+  d = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:716: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest_3ipkpm9/reuse-occ-in.glb'>
+  open(path, "wb").write(struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(doc) + 8 + len(binary)) + struct.pack("<II", len(doc), 0x4E4F534A) + doc + struct.pack("<II", len(binary), 0x004E4942) + binary)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:699: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest_3ipkpm9/reuse-occ-in.glb'>
+  s = hashlib.sha256(open(g, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:561: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest_3ipkpm9/reuse-occ-bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": srcsha, "bakeInputGlbFullSha": srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:573: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest_3ipkpm9/reuse-occ-bake.prov.json' mode='w' encoding='UTF-8'>
+  json.dump({"stages": []}, open(pv, "w"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtests5q21hun/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtests5q21hun/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtests5q21hun/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtests5q21hun/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtests5q21hun/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:545: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtests5q21hun/reuse-opaque-in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:561: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtests5q21hun/reuse-opaque-bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": srcsha, "bakeInputGlbFullSha": srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:573: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtests5q21hun/reuse-opaque-bake.prov.json' mode='w' encoding='UTF-8'>
+  json.dump({"stages": []}, open(pv, "w"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtests_fvfyay/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtests_fvfyay/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtests_fvfyay/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtests_fvfyay/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtests_fvfyay/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:545: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtests_fvfyay/reuse-root-in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:460: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtests_fvfyay/reuse-root-in.glb'>
+  d = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:708: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtests_fvfyay/reuse-root-in.glb'>
+  d = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:716: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtests_fvfyay/reuse-root-in.glb'>
+  open(path, "wb").write(struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(doc) + 8 + len(binary)) + struct.pack("<II", len(doc), 0x4E4F534A) + doc + struct.pack("<II", len(binary), 0x004E4942) + binary)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:724: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtests_fvfyay/reuse-root-in.glb'>
+  s = hashlib.sha256(open(g, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:561: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtests_fvfyay/reuse-root-bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": srcsha, "bakeInputGlbFullSha": srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:573: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtests_fvfyay/reuse-root-bake.prov.json' mode='w' encoding='UTF-8'>
+  json.dump({"stages": []}, open(pv, "w"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesttk5022kf/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesttk5022kf/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesttk5022kf/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesttk5022kf/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesttk5022kf/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:545: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesttk5022kf/reuse-mat-in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:460: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesttk5022kf/reuse-mat-in.glb'>
+  d = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:637: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesttk5022kf/reuse-mat-in.glb'>
+  d = open(g, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:645: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesttk5022kf/reuse-mat-in.glb'>
+  open(g, "wb").write(struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(doc) + 8 + len(binary))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:648: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesttk5022kf/reuse-mat-in.glb'>
+  s = hashlib.sha256(open(g, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:561: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesttk5022kf/reuse-mat-bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": srcsha, "bakeInputGlbFullSha": srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:573: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesttk5022kf/reuse-mat-bake.prov.json' mode='w' encoding='UTF-8'>
+  json.dump({"stages": []}, open(pv, "w"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestp2d7wg4a/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestp2d7wg4a/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestp2d7wg4a/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestp2d7wg4a/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestp2d7wg4a/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:545: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestp2d7wg4a/reuse-shared-in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:561: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestp2d7wg4a/reuse-shared-bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": srcsha, "bakeInputGlbFullSha": srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:573: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestp2d7wg4a/reuse-shared-bake.prov.json' mode='w' encoding='UTF-8'>
+  json.dump({"stages": []}, open(pv, "w"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestlf97nud6/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestlf97nud6/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestlf97nud6/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestlf97nud6/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestlf97nud6/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:545: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestlf97nud6/reuse-trust-in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:561: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestlf97nud6/reuse-trust-bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": srcsha, "bakeInputGlbFullSha": srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:573: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestlf97nud6/reuse-trust-bake.prov.json' mode='w' encoding='UTF-8'>
+  json.dump({"stages": []}, open(pv, "w"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindteste_bb2kok/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindteste_bb2kok/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindteste_bb2kok/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindteste_bb2kok/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindteste_bb2kok/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:545: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindteste_bb2kok/reuse-wronghash-in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:561: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindteste_bb2kok/reuse-wronghash-bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": srcsha, "bakeInputGlbFullSha": srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:573: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindteste_bb2kok/reuse-wronghash-bake.prov.json' mode='w' encoding='UTF-8'>
+  json.dump({"stages": []}, open(pv, "w"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestl3alzkhz/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestl3alzkhz/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestl3alzkhz/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestl3alzkhz/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestl3alzkhz/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestl3alzkhz/nouv.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:258: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestl3alzkhz/nouv-bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": s, "bakeInputGlbFullSha": s,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestxhfj9kbg/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestxhfj9kbg/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestxhfj9kbg/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestxhfj9kbg/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestxhfj9kbg/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:385: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestxhfj9kbg/facts-bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:403: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestxhfj9kbg/facts-out.glb.prov.json' mode='r' encoding='UTF-8'>
+  st = json.load(open(o + ".prov.json"))["stages"][-1]
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest7qv15khz/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest7qv15khz/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest7qv15khz/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest7qv15khz/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtest7qv15khz/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesttb01lw1y/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesttb01lw1y/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesttb01lw1y/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesttb01lw1y/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesttb01lw1y/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_procedural_truthfulness.py:29: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesttb01lw1y/bake.json' mode='r' encoding='UTF-8'>
+  rep = json.load(open(t.rep))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_procedural_truthfulness.py:41: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesttb01lw1y/bake.json' mode='w' encoding='UTF-8'>
+  json.dump(rep, open(t.rep, "w"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_procedural_truthfulness.py:75: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesttb01lw1y/p.json' mode='r' encoding='UTF-8'>
+  before = json.load(open(t.prov))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_procedural_truthfulness.py:80: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesttb01lw1y/proc-hist.glb.prov.json' mode='r' encoding='UTF-8'>
+  new = json.load(open(o + ".prov.json"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_procedural_truthfulness.py:86: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesttb01lw1y/proc-hist.glb'>
+  glb = open(o, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestf056bkgx/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestf056bkgx/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestf056bkgx/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestf056bkgx/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestf056bkgx/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_procedural_truthfulness.py:29: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestf056bkgx/bake.json' mode='r' encoding='UTF-8'>
+  rep = json.load(open(t.rep))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_procedural_truthfulness.py:41: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestf056bkgx/bake.json' mode='w' encoding='UTF-8'>
+  json.dump(rep, open(t.rep, "w"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_procedural_truthfulness.py:59: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestf056bkgx/proc-out.glb.prov.json' mode='r' encoding='UTF-8'>
+  st = json.load(open(o + ".prov.json"))["stages"][-1]
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_procedural_truthfulness.py:70: ResourceWarning: unclosed file <_io.BufferedReader name='/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/../bind_skin_normal.py'>
+  hashlib.sha256(open(os.path.join(DIR, "..", "bind_skin_normal.py"), "rb").read()).hexdigest())
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+../Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/skin_tangents.py:276: ResourceWarning: unclosed file <_io.BufferedReader name='/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/skin_tangents.py'>
+  "helperSha": _hl.sha256(open(_os.path.abspath(__file__), "rb").read()).hexdigest()}
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+......../Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_skin_tangents.py:263: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/tancli29h9w1mnb/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_skin_tangents.py:339: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/tancli29h9w1mnb/n.png'>
+  open(np_, "wb").write(new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_skin_tangents.py:270: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/tancli29h9w1mnb/bake2.json' mode='w' encoding='UTF-8'>
+  _j.dump({"inputGlbFullSha": srcsha, "bakeInputGlbFullSha": srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_skin_tangents.py:282: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/tancli29h9w1mnb/bake2.prov.json' mode='w' encoding='UTF-8'>
+  _j.dump({"stages": []}, open(pv, "w"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_skin_tangents.py:352: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/tancli29h9w1mnb/out.glb.prov.json' mode='r' encoding='UTF-8'>
+  st = json.load(open(o + ".prov.json"))["stages"][-1]
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_skin_tangents.py:263: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/tancli29h9w1mnb/bad.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_skin_tangents.py:270: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/tancli29h9w1mnb/bake3.json' mode='w' encoding='UTF-8'>
+  _j.dump({"inputGlbFullSha": srcsha, "bakeInputGlbFullSha": srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_skin_tangents.py:282: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/tancli29h9w1mnb/bake3.prov.json' mode='w' encoding='UTF-8'>
+  _j.dump({"stages": []}, open(pv, "w"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_skin_tangents.py:263: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/tanclivsxnd0rk/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_skin_tangents.py:298: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/tanclivsxnd0rk/n.png'>
+  open(np_, "wb").write(new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_skin_tangents.py:270: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/tanclivsxnd0rk/bake.json' mode='w' encoding='UTF-8'>
+  _j.dump({"inputGlbFullSha": srcsha, "bakeInputGlbFullSha": srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_skin_tangents.py:282: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/tanclivsxnd0rk/bake.prov.json' mode='w' encoding='UTF-8'>
+  _j.dump({"stages": []}, open(pv, "w"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_skin_tangents.py:312: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/tanclivsxnd0rk/out.glb'>
+  d = open(o, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_skin_tangents.py:318: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/tanclivsxnd0rk/out.glb.prov.json' mode='r' encoding='UTF-8'>
+  st = json.load(open(o + ".prov.json"))["stages"][-1]
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+.......
+----------------------------------------------------------------------
+Ran 52 tests in 1.573s
+
+OK
+test_history_append_only (__main__.TestProceduralReceipt.test_history_append_only) ... /Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesteg_wum39/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesteg_wum39/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesteg_wum39/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesteg_wum39/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesteg_wum39/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_procedural_truthfulness.py:29: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesteg_wum39/bake.json' mode='r' encoding='UTF-8'>
+  rep = json.load(open(t.rep))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_procedural_truthfulness.py:41: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesteg_wum39/bake.json' mode='w' encoding='UTF-8'>
+  json.dump(rep, open(t.rep, "w"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_procedural_truthfulness.py:75: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesteg_wum39/p.json' mode='r' encoding='UTF-8'>
+  before = json.load(open(t.prov))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_procedural_truthfulness.py:80: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesteg_wum39/proc-hist.glb.prov.json' mode='r' encoding='UTF-8'>
+  new = json.load(open(o + ".prov.json"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_procedural_truthfulness.py:86: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtesteg_wum39/proc-hist.glb'>
+  glb = open(o, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_stage_copies_actual_report_receipt (__main__.TestProceduralReceipt.test_stage_copies_actual_report_receipt) ... /Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:133: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestgnb_u6xq/in.glb'>
+  open(path, "wb").write(glb)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:153: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestgnb_u6xq/old.skin-normal.png'>
+  open(self.sidecar, "wb").write(self.old)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:155: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestgnb_u6xq/p.json' mode='w' encoding='UTF-8'>
+  json.dump({"schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:162: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestgnb_u6xq/n.png'>
+  open(self.npng, "wb").write(self.new)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_bind_unittest.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestgnb_u6xq/bake.json' mode='w' encoding='UTF-8'>
+  json.dump({"inputGlbFullSha": self.srcsha, "bakeInputGlbFullSha": self.srcsha,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_procedural_truthfulness.py:29: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestgnb_u6xq/bake.json' mode='r' encoding='UTF-8'>
+  rep = json.load(open(t.rep))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_procedural_truthfulness.py:41: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestgnb_u6xq/bake.json' mode='w' encoding='UTF-8'>
+  json.dump(rep, open(t.rep, "w"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_procedural_truthfulness.py:59: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/bindtestgnb_u6xq/proc-out.glb.prov.json' mode='r' encoding='UTF-8'>
+  st = json.load(open(o + ".prov.json"))["stages"][-1]
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/test_procedural_truthfulness.py:70: ResourceWarning: unclosed file <_io.BufferedReader name='/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/tests/../bind_skin_normal.py'>
+  hashlib.sha256(open(os.path.join(DIR, "..", "bind_skin_normal.py"), "rb").read()).hexdigest())
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.150s
+
+OK
+[factory:case] unknown scenario: not_a_shipped_scenario_v0
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/openclinxr/asset-pipeline/skin/coherent-normal/the-coherent-normal-binds-and-replays.test.mjs [ tools/openclinxr/asset-pipeline/skin/coherent-normal/the-coherent-normal-binds-and-replays.test.mjs ]
+Error: No test suite found in file /Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/coherent-normal/the-coherent-normal-binds-and-replays.test.mjs
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/9]⎯
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/openclinxr/evidence/model-vetting-snapshots/model-vetting-capture-manifest.test.ts > model-vetting capture manifest > records the studio overview separately from missing fixed-camera and video slot artifacts
+Error: ENOENT: no such file or directory, open 'docs/openclinxr/model-vetting-report-peds-asthma-parent-anxiety-2026-06-05.json'
+ ❯ tools/openclinxr/evidence/model-vetting-snapshots/model-vetting-capture-manifest.test.ts:24:37
+     22|
+     23|   it("records the studio overview separately from missing fixed-camera…
+     24|     const sourceReport = JSON.parse(await readFile(sourceReportPath, "…
+       |                                     ^
+     25|     const manifest = await buildModelVettingCaptureManifest({
+     26|       generatedAt: "2026-06-05T18:30:00.000Z",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/9]⎯
+
+ FAIL  tools/openclinxr/evidence/model-vetting-snapshots/model-vetting-capture-manifest.test.ts > model-vetting capture manifest > validates disk-compatible manifest JSON without allowing scene placement promotion
+Error: ENOENT: no such file or directory, open 'docs/openclinxr/model-vetting-report-peds-asthma-parent-anxiety-2026-06-05.json'
+ ❯ tools/openclinxr/evidence/model-vetting-snapshots/model-vetting-capture-manifest.test.ts:76:34
+     74|       const manifest = await buildModelVettingCaptureManifest({
+     75|         sourceReportPath,
+     76|         sourceReport: JSON.parse(await readFile(sourceReportPath, "utf…
+       |                                  ^
+     77|       });
+     78|       await writeFile(manifestPath, `${JSON.stringify(manifest, null, …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/9]⎯
+
+ FAIL  tools/openclinxr/evidence/model-vetting-snapshots/model-vetting-capture-manifest.test.ts > model-vetting capture manifest > fills a capture slot only when an explicit local artifact exists
+Error: ENOENT: no such file or directory, open 'docs/openclinxr/model-vetting-report-peds-asthma-parent-anxiety-2026-06-05.json'
+ ❯ tools/openclinxr/evidence/model-vetting-snapshots/model-vetting-capture-manifest.test.ts:90:39
+     88|     try {
+     89|       await writeFile(artifactPath, "fixture image bytes", "utf8");
+     90|       const sourceReport = JSON.parse(await readFile(sourceReportPath,…
+       |                                       ^
+     91|       const manifest = await buildModelVettingCaptureManifest({
+     92|         sourceReportPath,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/9]⎯
+
+ FAIL  tools/openclinxr/evidence/model-vetting-snapshots/model-vetting-capture-manifest.test.ts > model-vetting capture manifest > rejects explicit slot artifacts that do not exist
+Error: ENOENT: no such file or directory, open 'docs/openclinxr/model-vetting-report-peds-asthma-parent-anxiety-2026-06-05.json'
+ ❯ tools/openclinxr/evidence/model-vetting-snapshots/model-vetting-capture-manifest.test.ts:128:37
+    126|
+    127|   it("rejects explicit slot artifacts that do not exist", async () => {
+    128|     const sourceReport = JSON.parse(await readFile(sourceReportPath, "…
+       |                                     ^
+    129|     await expect(buildModelVettingCaptureManifest({
+    130|       sourceReportPath,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/9]⎯
+
+ FAIL  tools/openclinxr/evidence/rig-fit/the-waistband-is-as-smooth-as-the-hem.test.ts > the cargo-pants waistband is as smooth as the hem on the same body > (1) RED: waistband high-frequency residual is within 4x the same body's shirt hem
+AssertionError: actors with both a waistband ring and a hem ring: mpfb-clinical-nurse-adult waist=y hem=y; mpfb-clinical-physician-adult waist=y hem=y; mpfb-family-partner-adult waist=y hem=y; mpfb-ob-patient-aisha waist=y hem=y; mpfb-peds-nurse-kevin waist=y hem=y; mpfb-peds-parent-aisha waist=y hem=y; mpfb-peds-patient-child waist=y hem=n; mpfb-street-adult-male waist=y hem=y; mpfb-viseme-inspect waist=y hem=y: expected 8 to be 9 // Object.is equality
+
+- Expected
++ Received
+
+- 9
++ 8
+
+ ❯ requireMeasured tools/openclinxr/evidence/rig-fit/the-waistband-is-as-smooth-as-the-hem.test.ts:274:5
+    272|       .map((r) => `${r.actor} waist=${r.waist ? "y" : "n"} hem=${r.hem…
+    273|       .join("; ")}`,
+    274|   ).toBe(ACTORS.length);
+       |     ^
+    275| }
+    276|
+ ❯ tools/openclinxr/evidence/rig-fit/the-waistband-is-as-smooth-as-the-hem.test.ts:281:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/9]⎯
+
+ FAIL  tools/openclinxr/evidence/rig-fit/the-waistband-is-as-smooth-as-the-hem.test.ts > the cargo-pants waistband is as smooth as the hem on the same body > (2) COUNTERWEIGHT: the waistband ring is not smoothed by decimation
+AssertionError: actors with both a waistband ring and a hem ring: mpfb-clinical-nurse-adult waist=y hem=y; mpfb-clinical-physician-adult waist=y hem=y; mpfb-family-partner-adult waist=y hem=y; mpfb-ob-patient-aisha waist=y hem=y; mpfb-peds-nurse-kevin waist=y hem=y; mpfb-peds-parent-aisha waist=y hem=y; mpfb-peds-patient-child waist=y hem=n; mpfb-street-adult-male waist=y hem=y; mpfb-viseme-inspect waist=y hem=y: expected 8 to be 9 // Object.is equality
+
+- Expected
++ Received
+
+- 9
++ 8
+
+ ❯ requireMeasured tools/openclinxr/evidence/rig-fit/the-waistband-is-as-smooth-as-the-hem.test.ts:274:5
+    272|       .map((r) => `${r.actor} waist=${r.waist ? "y" : "n"} hem=${r.hem…
+    273|       .join("; ")}`,
+    274|   ).toBe(ACTORS.length);
+       |     ^
+    275| }
+    276|
+ ❯ tools/openclinxr/evidence/rig-fit/the-waistband-is-as-smooth-as-the-hem.test.ts:297:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/9]⎯
+
+ FAIL  tools/openclinxr/evidence/rig-fit/the-waistband-is-as-smooth-as-the-hem.test.ts > the cargo-pants waistband is as smooth as the hem on the same body > (3) COUNTERWEIGHT: the trousers are not remeshed and the waistband is not flattened
+AssertionError: actors with both a waistband ring and a hem ring: mpfb-clinical-nurse-adult waist=y hem=y; mpfb-clinical-physician-adult waist=y hem=y; mpfb-family-partner-adult waist=y hem=y; mpfb-ob-patient-aisha waist=y hem=y; mpfb-peds-nurse-kevin waist=y hem=y; mpfb-peds-parent-aisha waist=y hem=y; mpfb-peds-patient-child waist=y hem=n; mpfb-street-adult-male waist=y hem=y; mpfb-viseme-inspect waist=y hem=y: expected 8 to be 9 // Object.is equality
+
+- Expected
++ Received
+
+- 9
++ 8
+
+ ❯ requireMeasured tools/openclinxr/evidence/rig-fit/the-waistband-is-as-smooth-as-the-hem.test.ts:274:5
+    272|       .map((r) => `${r.actor} waist=${r.waist ? "y" : "n"} hem=${r.hem…
+    273|       .join("; ")}`,
+    274|   ).toBe(ACTORS.length);
+       |     ^
+    275| }
+    276|
+ ❯ tools/openclinxr/evidence/rig-fit/the-waistband-is-as-smooth-as-the-hem.test.ts:307:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/9]⎯
+
+ FAIL  tools/openclinxr/evidence/rig-fit/the-waistband-is-as-smooth-as-the-hem.test.ts > the cargo-pants waistband is as smooth as the hem on the same body > (4) COUNTERWEIGHT: the shirt hem — clause (1)'s denominator — is not degraded
+AssertionError: actors with both a waistband ring and a hem ring: mpfb-clinical-nurse-adult waist=y hem=y; mpfb-clinical-physician-adult waist=y hem=y; mpfb-family-partner-adult waist=y hem=y; mpfb-ob-patient-aisha waist=y hem=y; mpfb-peds-nurse-kevin waist=y hem=y; mpfb-peds-parent-aisha waist=y hem=y; mpfb-peds-patient-child waist=y hem=n; mpfb-street-adult-male waist=y hem=y; mpfb-viseme-inspect waist=y hem=y: expected 8 to be 9 // Object.is equality
+
+- Expected
++ Received
+
+- 9
++ 8
+
+ ❯ requireMeasured tools/openclinxr/evidence/rig-fit/the-waistband-is-as-smooth-as-the-hem.test.ts:274:5
+    272|       .map((r) => `${r.actor} waist=${r.waist ? "y" : "n"} hem=${r.hem…
+    273|       .join("; ")}`,
+    274|   ).toBe(ACTORS.length);
+       |     ^
+    275| }
+    276|
+ ❯ tools/openclinxr/evidence/rig-fit/the-waistband-is-as-smooth-as-the-hem.test.ts:326:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/9]⎯
+

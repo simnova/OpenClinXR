@@ -1,0 +1,9 @@
+
+ RUN  v4.1.5 /Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station
+
+
+ Test Files  2 passed (2)
+      Tests  52 passed | 1 skipped (53)
+   Start at  14:17:33
+   Duration  2.55s (transform 101ms, setup 0ms, import 202ms, tests 2.20s, environment 0ms)
+

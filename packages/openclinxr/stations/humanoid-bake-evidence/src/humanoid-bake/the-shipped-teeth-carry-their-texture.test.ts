@@ -20,6 +20,7 @@ import {
 import type {
   ByteLineageLevel,
   NeckChainSidecar,
+  PostExportStage,
   TeethSwapBlock,
 } from "@openclinxr/factory-station-core/runner";
 import {
@@ -528,7 +529,13 @@ function sidecarFor(actor: string): Record<string, unknown> {
   >;
 }
 
-function validateT3(actor: string, glb: Glb, sidecar: Record<string, unknown>, liveOverride?: string): void {
+function validateT3(
+  actor: string,
+  glb: Glb,
+  sidecar: Record<string, unknown>,
+  liveOverride?: string,
+  peeledStages: ReadonlySet<PostExportStage> = new Set(),
+): void {
   const block = (sidecar as NeckChainSidecar)["teethSwapB1"];
   if (!block) {
     if (actor !== BAKE_NATIVE_KNOWN_GOOD) {
@@ -538,7 +545,8 @@ function validateT3(actor: string, glb: Glb, sidecar: Record<string, unknown>, l
   }
   const live = liveOverride ?? sha256(glb.raw);
   // A registered stage that preserves teeth-swap evidence can move the byte pin. Revalidate the SHA junction before
-  // peeling exactly one level and checking the original swap evidence.
+  // peeling the level and checking the original swap evidence. Each registered stage peels at most once: item 18z97
+  // stacks the eye swap on Robert's maps level (two different stages); a repeated stage refuses.
   const [topLevel, priorLevel] = lineageLevels(sidecar);
   if (topLevel && postExportLevelPreserves(topLevel.derivationArgv, "teeth-swap-evidence")) {
     const recorded = topLevel.recordedBefore;
@@ -558,8 +566,14 @@ function validateT3(actor: string, glb: Glb, sidecar: Record<string, unknown>, l
         `T3 post-export peel ${actor}: top level preImageSha256 ${topLevel.preImageSha256} != recordedBefore.outputSha256 ${recorded?.outputSha256}`,
       );
     }
-    if (postExportLevelPreserves(priorLevel?.derivationArgv, "teeth-swap-evidence")) {
-      throw new Error(`T3 post-export peel ${actor}: stacked levels, peel at most once`);
+    const topStages = postExportLevelStages(topLevel.derivationArgv)!;
+    const priorStages = postExportLevelStages(priorLevel?.derivationArgv) ?? [];
+    const peeled = new Set([...peeledStages, ...topStages]);
+    if (
+      postExportLevelPreserves(priorLevel?.derivationArgv, "teeth-swap-evidence") &&
+      priorStages.some((stage) => peeled.has(stage))
+    ) {
+      throw new Error(`T3 post-export peel ${actor}: stacked levels of one stage, peel at most once`);
     }
     const inner = lineageLevels(recorded as unknown as Record<string, unknown>);
     if (inner.length === 0) {
@@ -567,13 +581,13 @@ function validateT3(actor: string, glb: Glb, sidecar: Record<string, unknown>, l
         `T3 post-export peel ${actor}: recordedBefore carries no nested byteLineage to peel onto`,
       );
     }
-    const peeled = {
+    const peeledSidecar = {
       ...(sidecar as Record<string, unknown>),
       outputSha256: recorded.outputSha256,
       outputBytes: recorded.outputBytes,
       byteLineage: recorded.byteLineage,
     };
-    validateT3(actor, glb, peeled, livePrime);
+    validateT3(actor, glb, peeledSidecar, livePrime, peeled);
     return;
   }
   if (block.output?.sha256 !== live) {
@@ -715,7 +729,7 @@ describe("the shipped teeth carry their own CC0 texture", () => {
     const glb = parseGlb(join(DIR, actor));
     const planted = sidecarFor(actor);
     validateT3(actor, glb, planted);
-    const genesis = lineageLevels(planted)[2]!.derivationArgv!;
+    const genesis = lineageLevels(planted)[3]!.derivationArgv!;
     genesis.splice(genesis.indexOf("--"), 0, "--python", "tools/unregistered.py");
     expect(() => validateT3(actor, glb, planted)).toThrow(/T3/);
   });
@@ -1031,15 +1045,15 @@ describe("the shipped teeth carry their own CC0 texture", () => {
   it("M3 legacy bypass and combined-shape pins fail closed on sha or depth change", () => {
     const flipLastHex = (sha: string): string =>
       sha.slice(0, -1) + (sha.endsWith("0") ? "1" : "0");
-    // Robert-hayes blender-bake genesis bypass (depth 3 with the maps top level;
-    // the bypass itself runs on the peeled chain, where the depth is still 2).
+    // Robert-hayes blender-bake genesis bypass (depth 4 with the eye-swap top level over
+    // the maps level, item 18z97; the bypass itself runs on the twice-peeled chain, depth 2).
     const rhActor = "mpfb-gown-ed-robert-hayes.glb";
     const rhGlb = parseGlb(join(DIR, rhActor));
     const rhSidecar = sidecarFor(rhActor);
-    expect(lineageLevels(rhSidecar).length, "setup: robert-hayes chain depth").toBe(3);
+    expect(lineageLevels(rhSidecar).length, "setup: robert-hayes chain depth").toBe(4);
     validateT3(rhActor, rhGlb, rhSidecar);
     const rhShaPlant = JSON.parse(JSON.stringify(rhSidecar)) as Record<string, unknown>;
-    const rhOldest = lineageLevels(rhShaPlant)[2]!;
+    const rhOldest = lineageLevels(rhShaPlant)[3]!;
     expect(rhOldest.inputSha256, "setup: genesis input sha pinned").toBe(
       "27cbf4e5ed5a007ad497a3bafe2763ac72746583374ad1718d51573ba649aa66",
     );
@@ -1048,19 +1062,19 @@ describe("the shipped teeth carry their own CC0 texture", () => {
       /preImageSha256 .* != recordedBefore\.outputSha256/,
     );
     const rhPlus = JSON.parse(JSON.stringify(rhSidecar)) as Record<string, unknown>;
-    // +1 at the oldest level (genesis [2] under the maps top [0], was [1] at depth 2).
-    lineageLevels(rhPlus)[2]!.recordedBefore = {
+    // +1 at the oldest level (genesis [3] under the eye [0] and maps [1] levels).
+    lineageLevels(rhPlus)[3]!.recordedBefore = {
       outputSha256: "a".repeat(64),
       outputBytes: 1,
       byteLineage: { derivationArgv: ["extra"], preImageSha256: "b".repeat(64) },
     };
-    expect(lineageLevels(rhPlus).length, "setup: robert-hayes depth +1").toBe(4);
+    expect(lineageLevels(rhPlus).length, "setup: robert-hayes depth +1").toBe(5);
     expect(() => validateT3(rhActor, rhGlb, rhPlus)).toThrow(
       /preImageSha256 .* != recordedBefore\.outputSha256/,
     );
     const rhMinus = JSON.parse(JSON.stringify(rhSidecar)) as Record<string, unknown>;
-    delete (lineageLevels(rhMinus)[1]!.recordedBefore as Record<string, unknown>)["byteLineage"];
-    expect(lineageLevels(rhMinus).length, "setup: robert-hayes depth -1").toBe(2);
+    delete (lineageLevels(rhMinus)[2]!.recordedBefore as Record<string, unknown>)["byteLineage"];
+    expect(lineageLevels(rhMinus).length, "setup: robert-hayes depth -1").toBe(3);
     expect(() => validateT3(rhActor, rhGlb, rhMinus)).toThrow(/no nested #741 record/);
     // FU8 peel refusal (separate assertion): a copy with the maps level's own
     // nested chain deleted refuses at the peel, since there is nothing to peel onto.
@@ -1123,9 +1137,10 @@ describe("the shipped teeth carry their own CC0 texture", () => {
     const actor = "mpfb-gown-ed-robert-hayes.glb";
     const glb = parseGlb(join(DIR, actor));
     const planted = JSON.parse(JSON.stringify(sidecarFor(actor))) as Record<string, unknown>;
-    const top = lineageLevels(planted)[0]!;
+    // item 18z97: the maps level is [1], under the eye-swap level
+    const top = lineageLevels(planted)[1]!;
     const before = (top.derivationArgv ?? []).join(" ");
-    expect(before, "setup: robert top level names the maps stage").toContain(
+    expect(before, "setup: robert level 1 names the maps stage").toContain(
       "tools/openclinxr/asset-pipeline/makeclothes/apply_hair_material_maps.py",
     );
     top.derivationArgv = top.derivationArgv!.map((a) =>
@@ -1148,7 +1163,7 @@ describe("the shipped teeth carry their own CC0 texture", () => {
       (sidecarFor(actor) as NeckChainSidecar).outputSha256,
     );
     const planted = JSON.parse(JSON.stringify(sidecarFor(actor))) as Record<string, unknown>;
-    const top = lineageLevels(planted)[0]!;
+    const top = lineageLevels(planted)[1]!;
     const before = (top.derivationArgv ?? []).join(" ");
     top.derivationArgv = top.derivationArgv!.map((a) =>
       a === MAPS_TOOL ? `${a}-FORGED` : a,
@@ -1168,7 +1183,7 @@ describe("the shipped teeth carry their own CC0 texture", () => {
     const glb = parseGlb(join(DIR, actor));
     const planted = structuredClone(sidecarFor(actor));
     validateT3(actor, glb, planted);
-    const top = lineageLevels(planted)[0]!;
+    const top = lineageLevels(planted)[1]!;
     const argv = top.derivationArgv!;
     const toolIndex = argv.indexOf(MAPS_TOOL);
     expect(toolIndex).toBeGreaterThanOrEqual(0);
@@ -1224,6 +1239,21 @@ describe("the shipped teeth carry their own CC0 texture", () => {
     const depth = lineageLevels(planted).length;
     console.info(`PLANT P4 stacked maps levels on ${actor}: depth ${depth - 1} -> ${depth}, nested top names maps tool`);
     expect(depth, "setup: stacked plant adds exactly one level").toBeGreaterThan(1);
+    expect(() => validateT3(actor, glb, planted)).toThrow(/peel at most once/);
+  });
+
+  // Item 18z97: Robert's eye swap peels over his maps level (two stages); the same eye stage stacked twice refuses.
+  it("T3 P4b: a repeated eye-swap level REDs; the eye-over-maps stack validates", () => {
+    const actor = "mpfb-gown-ed-robert-hayes.glb";
+    const glb = parseGlb(join(DIR, actor));
+    const sidecar = sidecarFor(actor);
+    validateT3(actor, glb, sidecar);
+    const planted = JSON.parse(JSON.stringify(sidecar)) as Record<string, unknown>;
+    const inner = (planted as NeckChainSidecar).byteLineage!;
+    const stacked = JSON.parse(JSON.stringify(inner)) as ByteLineageLevel;
+    stacked.recordedBefore = { outputSha256: inner.preImageSha256!, outputBytes: 0, byteLineage: inner };
+    (planted as NeckChainSidecar).byteLineage = stacked;
+    expect(lineageLevels(planted).length, "setup: one eye level added").toBe(lineageLevels(sidecar).length + 1);
     expect(() => validateT3(actor, glb, planted)).toThrow(/peel at most once/);
   });
 

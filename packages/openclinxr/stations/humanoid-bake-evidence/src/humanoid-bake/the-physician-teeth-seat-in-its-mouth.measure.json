@@ -57,7 +57,7 @@
     },
     {
       "actor": "mpfb-gown-ed-robert-hayes.glb",
-      "glbSha256": "d0c15d7166cda923d209f74bf2f488e6b5907ee6c6f70d3411f1742f30b8861b",
+      "glbSha256": "afe3a701746ff89bce3d4b41a3ae7c4886d80e1398743bba2a87db9e6429a076",
       "m1SignedSide": 3112,
       "m1f": 7,
       "teethVertexCount": 3113,
@@ -125,7 +125,7 @@
     },
     {
       "actor": "mpfb-peds-patient-child.glb",
-      "glbSha256": "82bd15663737ea871e62df917db5c36e16ff447bd88ad3b973e0b15d548e12ce",
+      "glbSha256": "e48e298e5294e4868a8046cc9acca7f9b0c3c7ba18d2bcdbd5517c7acb195ac6",
       "m1SignedSide": 3109,
       "m1f": 18,
       "teethVertexCount": 3109,

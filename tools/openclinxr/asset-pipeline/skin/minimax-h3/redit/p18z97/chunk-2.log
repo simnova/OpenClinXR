@@ -1,0 +1,152 @@
+
+ RUN  v4.1.5 /Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station
+
+ ❯ tools/openclinxr/evidence/rig-fit/every-shipped-trouser-waistband-is-measured.test.ts (4 tests | 2 failed) 40ms
+     × (1) RED: the population is enumerated from the shipped directory, not from a literal list 5ms
+     × (4) KNOWN-GOOD: every recorded row is reproduced by the same instrument on the shipped bytes 34ms
+ ❯ packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts (5 tests | 1 failed) 745ms
+     × recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard) 399ms
+
+ Test Files  2 failed | 9 passed (11)
+      Tests  3 failed | 126 passed (129)
+   Start at  14:19:38
+   Duration  25.53s (transform 1.45s, setup 0ms, import 4.54s, tests 20.18s, environment 0ms)
+
+stderr | tools/openclinxr/evidence/rig-fit/every-shipped-trouser-waistband-is-measured.test.ts > every shipped MPFB trouser waistband is in the measured population > (4) KNOWN-GOOD: every recorded row is reproduced by the same instrument on the shipped bytes
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/openclinxr/evidence/rig-fit/every-shipped-trouser-waistband-is-measured.test.ts > every shipped MPFB trouser waistband is in the measured population > (1) RED: the population is enumerated from the shipped directory, not from a literal list
+AssertionError: GLB files scanned must match what ships today: expected 19 to be 20 // Object.is equality
+
+- Expected
++ Received
+
+- 20
++ 19
+
+ ❯ tools/openclinxr/evidence/rig-fit/every-shipped-trouser-waistband-is-measured.test.ts:166:80
+    164|     const m = membership();
+    165|     expect(m.enumeratedFrom, "the artifact must name the directory it …
+    166|     expect(m.glbFilesScanned, "GLB files scanned must match what ships…
+       |                                                                                ^
+    167|     expect(m.rows.length, "MPFB actors carrying a trouser mesh").toBeG…
+    168|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  tools/openclinxr/evidence/rig-fit/every-shipped-trouser-waistband-is-measured.test.ts > every shipped MPFB trouser waistband is in the measured population > (4) KNOWN-GOOD: every recorded row is reproduced by the same instrument on the shipped bytes
+AssertionError: mpfb-clinical-nurse-adult: artifact 3.341 vs same-instrument 3.627 on the shipped bytes: expected 0.07876722135167297 to be less than or equal to 0.02
+ ❯ tools/openclinxr/evidence/rig-fit/every-shipped-trouser-waistband-is-measured.test.ts:205:9
+    203|         drift,
+    204|         `${row.actor}: artifact ${row.ratio} vs same-instrument ${fres…
+    205|       ).toBeLessThanOrEqual(RATIO_REPRODUCTION_TOLERANCE);
+       |         ^
+    206|     }
+    207|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+AssertionError: signature table went stale — regenerate .openclinxr/evidence/issue-276/pre-fix.json and update the diagnosis:
+mpfb-family-partner-adult.glb: triangles 13357 != live 14781
+mpfb-family-partner-adult.glb: vertices 8869 != live 9596
+mpfb-family-partner-adult.glb: body-class key 8869|13357|1.66 != live 9596|14781|1.66
+mpfb-peds-nurse-kevin.glb: triangles 8049 != live 13823
+mpfb-peds-nurse-kevin.glb: vertices 5539 != live 8471
+mpfb-peds-nurse-kevin.glb: body-class key 5539|8049|1.76 != live 8471|13823|1.76: expected [ …(6) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "mpfb-family-partner-adult.glb: triangles 13357 != live 14781",
++   "mpfb-family-partner-adult.glb: vertices 8869 != live 9596",
++   "mpfb-family-partner-adult.glb: body-class key 8869|13357|1.66 != live 9596|14781|1.66",
++   "mpfb-peds-nurse-kevin.glb: triangles 8049 != live 13823",
++   "mpfb-peds-nurse-kevin.glb: vertices 5539 != live 8471",
++   "mpfb-peds-nurse-kevin.glb: body-class key 5539|8049|1.76 != live 8471|13823|1.76",
++ ]
+
+ ❯ packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts:136:7
+    134|       mismatches,
+    135|       `signature table went stale — regenerate .openclinxr/evidence/is…
+    136|     ).toEqual([]);
+       |       ^
+    137|   }, 180_000);
+    138|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+

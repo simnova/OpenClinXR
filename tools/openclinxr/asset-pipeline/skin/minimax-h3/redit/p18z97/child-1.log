@@ -1,0 +1,104 @@
+
+ RUN  v4.1.5 /Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station
+
+ ❯ tools/openclinxr/evidence/skin-footprint-inpaint/the-nurse-hide-footprint-is-filled-from-its-own-skin.test.ts (21 tests | 1 failed) 8574ms
+     × measures the installed GLB with the tool 591ms
+ ❯ apps/arena/ui-xr-iwsdk-spike/src/sidecar-state.test.ts (0 test)
+ ❯ packages/openclinxr/stations/humanoid-vetting-evidence/src/humanoid-vetting/the-vetted-humanoid-glb-is-the-subject-alone.test.ts (3 tests | 1 failed) 1123ms
+     × HB-04-required-behavior 1093ms
+ ❯ packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/a-case-authored-iris-reaches-the-shipped-asset.test.ts (5 tests | 1 failed) 79ms
+     × (1) KNOWN-GOOD COLUMN: the child patient ships the green iris her case now declares 17ms
+ ❯ packages/openclinxr/stations/face-realism-evidence/src/the-child-case-has-station-inputs.test.ts (6 tests | 1 failed) 104ms
+     × G4 face_realism pins are re-derived and aisha final albedo is unchanged 4ms
+
+ Test Files  5 failed | 17 passed | 1 skipped (23)
+      Tests  4 failed | 133 passed | 11 skipped (148)
+   Start at  14:21:24
+   Duration  59.91s (transform 690ms, setup 0ms, import 1.99s, tests 56.41s, environment 1ms)
+
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  apps/arena/ui-xr-iwsdk-spike/src/sidecar-state.test.ts [ apps/arena/ui-xr-iwsdk-spike/src/sidecar-state.test.ts ]
+Error: Failed to resolve entry for package "@openclinxr/iwsdk-spike". The package may have incorrect main/module/exports specified in its package.json.
+ ❯ apps/arena/ui-xr-iwsdk-spike/src/sidecar-state.test.ts:2:1
+      1| import { readFileSync } from "node:fs";
+      2| import { buildIwsdkUiXrStationParityContract } from "@openclinxr/iwsdk…
+       | ^
+      3| import { describe, expect, it } from "vitest";
+      4| import {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/openclinxr/evidence/skin-footprint-inpaint/the-nurse-hide-footprint-is-filled-from-its-own-skin.test.ts > the nurse hide-mask footprint is filled from its own skin > measures the installed GLB with the tool
+AssertionError: expected 'unknown' to contain 'Apache'
+
+Expected: "Apache"
+Received: "unknown"
+
+ ❯ tools/openclinxr/evidence/skin-footprint-inpaint/the-nurse-hide-footprint-is-filled-from-its-own-skin.test.ts:264:27
+    262|     expect(M.islandCount).toBe(ISLAND_COUNT);
+    263|     expect(M.cv2.version).toBe("5.0.0");
+    264|     expect(M.cv2.licence).toContain("Apache");
+       |                           ^
+    265|     console.log(`blackfrac=${M.footprintBlackFrac} texels=${M.footprin…
+    266|   }, 300_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  packages/openclinxr/stations/face-realism-evidence/src/the-child-case-has-station-inputs.test.ts > the child case has station inputs > G4 face_realism pins are re-derived and aisha final albedo is unchanged
+AssertionError: station-manifest pin == chain file sha: expected 'bde16c765f262f9eddf59f046de39ce10f21e…' to be 'f5aff564677d8e9b573be231ad10bbb49b186…' // Object.is equality
+
+Expected: "f5aff564677d8e9b573be231ad10bbb49b18648117fdf44eecffe31843bbe273"
+Received: "bde16c765f262f9eddf59f046de39ce10f21e6684c6ea9939e5118ae7ec549f0"
+
+ ❯ packages/openclinxr/stations/face-realism-evidence/src/the-child-case-has-station-inputs.test.ts:103:80
+    101|       readFileSync(join(root, "packages/openclinxr/stations/face-reali…
+    102|     ) as { chainManifestSha?: unknown };
+    103|     expect(station.chainManifestSha, "station-manifest pin == chain fi…
+       |                                                                                ^
+    104|     const report = JSON.parse(
+    105|       readFileSync(join(root, "packages/openclinxr/stations/face-reali…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/a-case-authored-iris-reaches-the-shipped-asset.test.ts > a case-authored iris reaches the shipped asset > (1) KNOWN-GOOD COLUMN: the child patient ships the green iris her case now declares
+AssertionError: child/patient -> green, the case's resolved iris (D13, #681): expected 'e30d239a4418' to be 'b9864ac4f4fa' // Object.is equality
+
+Expected: "b9864ac4f4fa"
+Received: "e30d239a4418"
+
+ ❯ packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/a-case-authored-iris-reaches-the-shipped-asset.test.ts:106:86
+    104|     // member (sha256[0:12] b9864ac4f4fa, 662,241 B, hue 49° per the #…
+    105|     const iris = irisOf(CHILD)!;
+    106|     expect(iris.sha, "child/patient -> green, the case's resolved iris…
+       |                                                                                      ^
+    107|   });
+    108|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  packages/openclinxr/stations/humanoid-vetting-evidence/src/humanoid-vetting/the-vetted-humanoid-glb-is-the-subject-alone.test.ts > the vetted humanoid GLB is the subject alone > HB-04-required-behavior
+AssertionError: mpfb-peds-patient-child.glb: live bytes equal the ladder raw rung: expected 35332016 to be 35332712 // Object.is equality
+
+- Expected
++ Received
+
+- 35332712
++ 35332016
+
+ ❯ packages/openclinxr/stations/humanoid-vetting-evidence/src/humanoid-vetting/the-vetted-humanoid-glb-is-the-subject-alone.test.ts:190:79
+    188|         expect(rung !== undefined, `${file} is named in the HB-03 ladd…
+    189|         expect(triangleCount(json), `${file}: live triangles equal the…
+    190|         expect(bytes.length, `${file}: live bytes equal the ladder raw…
+       |                                                                               ^
+    191|         expect(rung!.promoted, `${file}: ladder promoted the raw rung …
+    192|       }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+

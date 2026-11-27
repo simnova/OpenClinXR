@@ -1,0 +1,46 @@
+
+ RUN  v4.1.5 /Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station
+
+ ❯ packages/openclinxr/stations/makeclothes-evidence/src/makeclothes/every-humanoid-basecolorfactor-is-resolved.test.ts (10 tests | 1 failed) 153ms
+     × COUNTERWEIGHT: every row origin cites a numeric literal in the tree, or honestly declares no literal on a refusal-exempt row 77ms
+
+ Test Files  1 failed | 11 passed (12)
+      Tests  1 failed | 82 passed | 1 expected fail (84)
+   Start at  14:19:19
+   Duration  14.80s (transform 996ms, setup 0ms, import 11.00s, tests 2.97s, environment 0ms)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/openclinxr/stations/makeclothes-evidence/src/makeclothes/every-humanoid-basecolorfactor-is-resolved.test.ts > every humanoid baseColorFactor is resolved (HB-00) > COUNTERWEIGHT: every row origin cites a numeric literal in the tree, or honestly declares no literal on a refusal-exempt row
+AssertionError: expected [ …(12) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "mpfb-clinical-nurse-adult.glb::openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_ed_chest_pain_nurse_adult_mat -> tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py:8073",
++   "mpfb-clinical-physician-adult.glb::openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_ward_delirium_senior_resident_adult_mat -> tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py:8073",
++   "mpfb-family-partner-adult.glb::openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_ed_chest_pain_spouse_adult_mat -> tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py:8073",
++   "mpfb-gown-adult-patient.glb::openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_robert_reference_mat -> tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py:8073",
++   "mpfb-gown-ed-robert-hayes.glb::openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_robert_reference_mat -> tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py:8073",
++   "mpfb-gown-inspect.glb::openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_ob_patient_aisha_mat -> tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py:8073",
++   "mpfb-ob-patient-aisha.glb::openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_ob_patient_aisha_v1_mat -> tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py:8073",
++   "mpfb-peds-nurse-kevin.glb::openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_peds_nurse_kevin_mat -> tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py:8073",
++   "mpfb-peds-parent-aisha.glb::openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_peds_anxious_parent_mat -> tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py:8073",
++   "mpfb-peds-patient-child.glb::openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_peds_patient_child_mat -> tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py:8073",
++   "mpfb-street-adult-male.glb::openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_adult_male_street_casual_mat -> tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py:8073",
++   "mpfb-viseme-inspect.glb::openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_ob_patient_aisha_mat -> tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py:8073",
++ ]
+
+ ❯ packages/openclinxr/stations/makeclothes-evidence/src/makeclothes/every-humanoid-basecolorfactor-is-resolved.test.ts:393:17
+    391|       bad.push(`${r.body}::${r.material} -> ${r.origin.file}:${r.origi…
+    392|     }
+    393|     expect(bad).toEqual([]);
+       |                 ^
+    394|   });
+    395|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

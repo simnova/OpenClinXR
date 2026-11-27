@@ -153,11 +153,11 @@ const GLB_SHAS: Record<string, string> = {
   "mpfb-gown-adult-patient.glb":
     "ed7ed1003e677548ab90ae20db8941e2de8c5d31e06ecded70c693e1ac5751a9",
   "mpfb-gown-ed-robert-hayes.glb":
-    "d0c15d7166cda923d209f74bf2f488e6b5907ee6c6f70d3411f1742f30b8861b",
+    "afe3a701746ff89bce3d4b41a3ae7c4886d80e1398743bba2a87db9e6429a076",
   "mpfb-gown-inspect.glb":
     "ba8f7ad538510baa9fdd328f1afbbda9eb243ba224c72fca324dd7c771451d91",
   "mpfb-peds-patient-child.glb":
-    "82bd15663737ea871e62df917db5c36e16ff447bd88ad3b973e0b15d548e12ce",
+    "e48e298e5294e4868a8046cc9acca7f9b0c3c7ba18d2bcdbd5517c7acb195ac6",
   "mpfb-viseme-inspect.glb":
     "b517b416dca5f0921d4be8224560ed07bdab9e7cc2e4009d9b0b654e3007ece0",
 };

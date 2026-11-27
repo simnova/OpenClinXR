@@ -1,0 +1,40 @@
+
+ RUN  v4.1.5 /Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station
+
+ ❯ packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-peds-cast-iris-matches-its-authored-eye-colour.test.ts (4 tests | 1 failed) 102ms
+     × (3) NET: actors authoring NO eye colour keep their role default 22ms
+
+ Test Files  1 failed | 4 passed (5)
+      Tests  1 failed | 52 passed | 1 skipped (54)
+   Start at  14:40:08
+   Duration  5.83s (transform 97ms, setup 0ms, import 276ms, tests 5.24s, environment 0ms)
+
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+stderr | packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-peds-cast-iris-matches-its-authored-eye-colour.test.ts > the peds cast's iris matches its authored eye colour > (3) NET: actors authoring NO eye colour keep their role default
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-peds-cast-iris-matches-its-authored-eye-colour.test.ts > the peds cast's iris matches its authored eye colour > (3) NET: actors authoring NO eye colour keep their role default
+AssertionError: nurse fallback stays blue: expected '4034a51aa504' to be '572ddc93ab3e' // Object.is equality
+
+Expected: "572ddc93ab3e"
+Received: "4034a51aa504"
+
+ ❯ packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-peds-cast-iris-matches-its-authored-eye-colour.test.ts:121:88
+    119|   it("(3) NET: actors authoring NO eye colour keep their role default"…
+    120|     // Refuses (c). Repainting the role table brown would satisfy (1) …
+    121|     expect((await iris("mpfb-clinical-nurse-adult")).sha, "nurse fallb…
+       |                                                                                        ^
+    122|     // st-viteye r2: the family/patient fallbacks are carried by the V…
+    123|     // resamples (role default green/brown through the same slot). Unm…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

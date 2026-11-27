@@ -188,11 +188,12 @@ PLAN = {
                  "rebake, 1814a43c1 byte-lineage) preserved in git history."),
     },
     "mpfb-peds-patient-child.glb": {
-        "bytesAfter": 35332712,
+        "bytesAfter": 35332016,
         "triangleCountAfter": 81858,
         "faceAfter": 43696,
         "handBodyMeshAfter": 26756,
-        "note": ("Re-measured 2026-11-18 (MAPS-TOIGO hair-material-maps stage, tsk_d26e6e1b855a15bb, MADR 0066): apply_hair_material_maps.py wires the authored hair maps post-export, bytes-only drift, geometry counts hold (asserted by main()), 14341940 -> 35332712 B. "
+        "note": ("Re-measured 2026-11-27 (eye plan, item 18z97): apply_vitruvian_eye_texture.py swaps the eye image to vitruvian-iris-green-r120m.png (the case's green, iris edge 120 px), every other image byte-identical (asserted by the tool), bytes-only drift, geometry counts hold (asserted by main()), 35332712 -> 35332016 B. Prior re-measure preserved below. "
+                 "Re-measured 2026-11-18 (MAPS-TOIGO hair-material-maps stage, tsk_d26e6e1b855a15bb, MADR 0066): apply_hair_material_maps.py wires the authored hair maps post-export, bytes-only drift, geometry counts hold (asserted by main()), 14341940 -> 35332712 B. "
                  "Re-measured 2026-11-10 (teeth decimation, tsk_27e0cec12cab410d): decimate_teeth.mts ratio 0.65, error 0.005 rewrites the fitted teeth indices in place, teeth 7120 -> 4628 tris; tris and face drop by 2492 (84350 -> 81858, 46188 -> 43696), bytes/hand/joints hold (asserted by main()). Prior re-measure preserved below. Re-measured 2026-11-10 (teeth F3, tsk_27e0cec12cab410d): the aa upper-shell lateral mean goes -5.79 mm -> 0 (HEAD_MEAN x); 9256 B inside one teeth morph accessor and one accessor min change, tris/face/hand/joints hold (asserted by main()), 14341960 -> 14341940 B. Prior re-measure preserved below. "
                  "Re-measured 2026-11-10 (teeth swap, tsk_27e0cec12cab410d): fitted CC0 teeth/tongue replace the hm08 mouth through the byte-preserving retreat/couple chain; tris and face (FACE_RE matches teeth|tongue) grow by the fitted mouth meshes, hand/joints hold (asserted by main()), 11242708 -> 14341960 B. Prior re-measure preserved below. "
                  "Re-measured 2026-11-09 (lash-follow r8, tsk_381fda384bdda8dc): repack adds the upper-lash closure morph targets, bytes-only drift, geometry counts hold (asserted by main()), 10842652 -> 11242708 B. Pre-repack bytes are those of 1c5027169 (last origin/main commit touching this GLB). Prior re-measure preserved below. "

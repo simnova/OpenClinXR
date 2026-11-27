@@ -71,8 +71,6 @@ process.chdir(repoRoot());
 const GENERATED = join(repoRoot(), "apps/ui-xr/public/generated-humanoids");
 
 const BROWN = "4659691c7295";
-const GREEN = "b9864ac4f4fa";
-const BLUE = "572ddc93ab3e";
 // Vitruvian producer outputs (tools/openclinxr/asset-pipeline/eyes/vitruvian/manifest.json):
 // st-viteye r2 brown 4066911e4dfb / green 6435efc25382, re-derived in eye plan Step 11
 // (items 18z50-18z51) as the -r114 set (iris edge 113.8 px, manifest iris_radius_r114), then
@@ -83,6 +81,7 @@ const BLUE = "572ddc93ab3e";
 // Moved actors pin these; unmoved actors keep the pack pins above.
 const VITR_BROWN_R120M = "d838dfc65ddb";
 const VITR_GREEN_R120M = "e30d239a4418";
+const VITR_BLUE_R120M = "4034a51aa504";
 
 async function iris(actor: string): Promise<{ name: string; sha: string }> {
   const doc = await new NodeIO().read(join(GENERATED, `${actor}.glb`));
@@ -118,13 +117,15 @@ describe("the peds cast's iris matches its authored eye colour", () => {
 
   it("(3) NET: actors authoring NO eye colour keep their role default", async () => {
     // Refuses (c). Repainting the role table brown would satisfy (1) and (2) and destroy this.
-    expect((await iris("mpfb-clinical-nurse-adult")).sha, "nurse fallback stays blue").toBe(BLUE);
+    // Item 18z82 moved the clinical nurse and street male to the Vitruvian -r120m set (pins missed then, fixed in
+    // 18z97).
+    expect((await iris("mpfb-clinical-nurse-adult")).sha, "nurse fallback stays blue").toBe(VITR_BLUE_R120M);
     // st-viteye r2: the family/patient fallbacks are carried by the Vitruvian
     // resamples (role default green/brown through the same slot). Unmoved
     // fallback actors (clinical-nurse, street-male) keep pack pins.
     expect((await iris("mpfb-family-partner-adult")).sha, "family fallback stays green").toBe(VITR_GREEN_R120M);
     expect((await iris("mpfb-ob-patient-aisha")).sha, "patient fallback stays brown").toBe(VITR_BROWN_R120M);
-    expect((await iris("mpfb-street-adult-male")).sha, "patient fallback stays brown").toBe(BROWN);
+    expect((await iris("mpfb-street-adult-male")).sha, "patient fallback stays brown").toBe(VITR_BROWN_R120M);
   });
 
   it("(4) NET: Maya ships her RECORDED case colour, and the refusal still fires on hazel", async () => {
@@ -133,9 +134,10 @@ describe("the peds cast's iris matches its authored eye colour", () => {
     // ("sits with the operator, or with an authoring surface that offers the nine buildable
     // colours"): hazel resolved to green IN THE CASE (pediatric-asthma.ts:122, rationale in a
     // comment), the manifest updated, the GLB re-baked. Not silent: recorded, seeded, frozen.
+    // Item 18z97: Maya's pack green_eye moves to the Vitruvian -r120m green (same case colour).
     const got = await iris("mpfb-peds-patient-child");
-    expect(got.sha, "mpfb-peds-patient-child ships her resolved case colour (green, #681)").toBe(GREEN);
-    expect(got.name, "and the declared texture is the pack's green_eye").toBe("green_eye");
+    expect(got.sha, "mpfb-peds-patient-child ships her resolved case colour (green, #681)").toBe(VITR_GREEN_R120M);
+    expect(got.name, "and the declared texture is the Vitruvian green").toBe("vitruvian-iris-green-r120m");
   });
 });
 

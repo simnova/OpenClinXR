@@ -1,0 +1,46 @@
+
+ RUN  v4.1.5 /Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station
+
+ ❯ packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-peds-cast-iris-matches-its-authored-eye-colour.test.ts (4 tests | 1 failed) 159ms
+     × (3) NET: actors authoring NO eye colour keep their role default 79ms
+
+ Test Files  1 failed | 4 passed (5)
+      Tests  1 failed | 21 passed (22)
+   Start at  14:41:15
+   Duration  2.56s (transform 104ms, setup 0ms, import 631ms, tests 1.60s, environment 0ms)
+
+stderr | packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-peds-cast-iris-matches-its-authored-eye-colour.test.ts > the peds cast's iris matches its authored eye colour > (3) NET: actors authoring NO eye colour keep their role default
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-peds-cast-iris-matches-its-authored-eye-colour.test.ts > the peds cast's iris matches its authored eye colour > (3) NET: actors authoring NO eye colour keep their role default
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-peds-cast-iris-matches-its-authored-eye-colour.test.ts > the peds cast's iris matches its authored eye colour > (3) NET: actors authoring NO eye colour keep their role default
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-peds-cast-iris-matches-its-authored-eye-colour.test.ts > the peds cast's iris matches its authored eye colour > (3) NET: actors authoring NO eye colour keep their role default
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-peds-cast-iris-matches-its-authored-eye-colour.test.ts > the peds cast's iris matches its authored eye colour > (3) NET: actors authoring NO eye colour keep their role default
+AssertionError: patient fallback stays brown: expected 'd838dfc65ddb' to be '4659691c7295' // Object.is equality
+
+Expected: "4659691c7295"
+Received: "d838dfc65ddb"
+
+ ❯ packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-peds-cast-iris-matches-its-authored-eye-colour.test.ts:127:88
+    125|     expect((await iris("mpfb-family-partner-adult")).sha, "family fall…
+    126|     expect((await iris("mpfb-ob-patient-aisha")).sha, "patient fallbac…
+    127|     expect((await iris("mpfb-street-adult-male")).sha, "patient fallba…
+       |                                                                                        ^
+    128|   });
+    129|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

@@ -1,0 +1,1693 @@
+
+ RUN  v4.1.5 /Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station
+
+ ❯ tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts (3 tests | 2 failed) 13013ms
+     × (1) FIXED: no shipped rig collapses its two chest anchors onto the midline 4134ms
+     × (2) FIXED: no animation channel returns a chest anchor to the midline 4065ms
+ ❯ packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts (5 tests | 1 failed) 728ms
+     × recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard) 391ms
+ ❯ tools/openclinxr/evidence/garment-surface-stale/the-skin-normal-map-carries-surface-detail.test.ts (7 tests | 3 failed) 36ms
+     × (2) RED: the map encodes at least five degrees of surface slope 3ms
+     × (3) RED: the map is spatially coherent, not dither 0ms
+     × (5) COUNTERWEIGHT: shading was not baked into the albedo instead 0ms
+ ❯ tools/openclinxr/evidence/rig-fit/the-ankle-cuff-is-as-smooth-as-the-waistband.test.ts (4 tests | 4 failed) 7ms
+     × (1) INVERTED GUARD: every trouser actor outside the #517 exemption is within 3x, and the three exempt scrub-pants cuffs still exceed it 5ms
+     × (2) COUNTERWEIGHT: the cuff ring is not smoothed by decimation 1ms
+     × (3) COUNTERWEIGHT: the trousers are not remeshed and the cuff is not shortened out of the problem 0ms
+     × (4) COUNTERWEIGHT: #373's waistband — clause (1)'s denominator — is not degraded 0ms
+plan nurse [["viseme_aa","head",0,0],["viseme_aa","jaw",0,0],["viseme_E","head",0,0],["viseme_E","jaw",0,0],["viseme_I","head",0,0],["viseme_I","jaw",0,0],["viseme_O","head",0,0],["viseme_O","jaw",0,0],["viseme_U","head",0,0],["viseme_U","jaw",0,0],["viseme_FF","head",0,0],["viseme_FF","jaw",0,0],["viseme_PP","head",0,0],["viseme_PP","jaw",0,0]]
+shipped [["viseme_aa","head",0,0],["viseme_aa","jaw",0,0],["viseme_E","head",0,0],["viseme_E","jaw",0,0],["viseme_I","head",0,0],["viseme_I","jaw",0,0],["viseme_O","head",0,0],["viseme_O","jaw",0,0],["viseme_U","head",0,0],["viseme_U","jaw",0,0],["viseme_aa","head",0,0],["viseme_aa","jaw",0,0],["viseme_E","head",0,0],["viseme_E","jaw",0,0],["viseme_I","head",0,0],["viseme_I","jaw",0,0],["viseme_O","head",0,0],["viseme_O","jaw",0,0],["viseme_U","head",0,0],["viseme_U","jaw",0,0],["viseme_aa","head",0,0],["viseme_aa","jaw",0,0],["viseme_E","head",0,0],["viseme_E","jaw",0,0],["viseme_I","head",0,0],["viseme_I","jaw",0,0],["viseme_O","head",0,0],["viseme_O","jaw",0,0],["viseme_U","head",0,0],["viseme_U","jaw",0,0],["viseme_aa","head",0,0],["viseme_aa","jaw",0,0],["viseme_E","head",0,0],["viseme_E","jaw",0,0],["viseme_I","head",0,0],["viseme_I","jaw",0,0],["viseme_O","head",0,0],["viseme_O","jaw",0,0],["viseme_U","head",0,0],["viseme_U","jaw",0,0],["viseme_aa","head",0,0],["viseme_aa","jaw",0,0],["viseme_E","head",0,0],["viseme_E","jaw",0,0],["viseme_I","head",0,0],["viseme_I","jaw",0,0],["viseme_O","head",0,0],["viseme_O","jaw",0,0],["viseme_U","head",0,0],["viseme_U","jaw",0,0],["viseme_aa","head",0,0],["viseme_aa","jaw",0,0],["viseme_E","head",0,0],["viseme_E","jaw",0,0],["viseme_I","head",0,0],["viseme_I","jaw",0,0],["viseme_O","head",0,0],["viseme_O","jaw",0,0],["viseme_U","head",0,0],["viseme_U","jaw",0,0],["viseme_aa","head",0,0],["viseme_aa","jaw",0,0],["viseme_E","head",0,0],["viseme_E","jaw",0,0],["viseme_I","head",0,0],["viseme_I","jaw",0,0],["viseme_O","head",0,0],["viseme_O","jaw",0,0],["viseme_U","head",0,0],["viseme_U","jaw",0,0]]
+
+ Test Files  4 failed | 17 passed | 1 skipped (22)
+      Tests  10 failed | 72 passed | 1 expected fail | 4 skipped (87)
+   Start at  14:39:11
+   Duration  31.28s (transform 926ms, setup 0ms, import 4.32s, tests 25.50s, environment 1ms)
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+Missing optional extension, "KHR_materials_clearcoat".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+Missing optional extension, "KHR_materials_clearcoat".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+Missing optional extension, "KHR_materials_clearcoat".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+Missing optional extension, "KHR_materials_clearcoat".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/the-skin-normal-map-carries-surface-detail.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/the-skin-normal-map-carries-surface-detail.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/the-skin-normal-map-carries-surface-detail.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/rig-fit/the-ankle-cuff-is-as-smooth-as-the-waistband.test.ts
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/rig-fit/the-ankle-cuff-is-as-smooth-as-the-waistband.test.ts
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/rig-fit/the-ankle-cuff-is-as-smooth-as-the-waistband.test.ts
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/rig-fit/the-ankle-cuff-is-as-smooth-as-the-waistband.test.ts
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/rig-fit/the-ankle-cuff-is-as-smooth-as-the-waistband.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/rig-fit/the-ankle-cuff-is-as-smooth-as-the-waistband.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/rig-fit/the-ankle-cuff-is-as-smooth-as-the-waistband.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/rig-fit/the-ankle-cuff-is-as-smooth-as-the-waistband.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/rig-fit/the-ankle-cuff-is-as-smooth-as-the-waistband.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/rig-fit/the-ankle-cuff-is-as-smooth-as-the-waistband.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/rig-fit/the-ankle-cuff-is-as-smooth-as-the-waistband.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/rig-fit/the-ankle-cuff-is-as-smooth-as-the-waistband.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/rig-fit/the-ankle-cuff-is-as-smooth-as-the-waistband.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/rig-fit/the-ankle-cuff-is-as-smooth-as-the-waistband.test.ts
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/rig-fit/the-ankle-cuff-is-as-smooth-as-the-waistband.test.ts
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/rig-fit/the-ankle-cuff-is-as-smooth-as-the-waistband.test.ts
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/rig-fit/the-ankle-cuff-is-as-smooth-as-the-waistband.test.ts
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+Traceback (most recent call last):
+  File "<string>", line 5, in <module>
+    r = derive.load_subject(Path("/var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/child-decimated-5DdnDd/subject.glb"))
+  File "/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/face-replay/derive.py", line 275, in load_subject
+    raise NoBodySkinMeshError(
+    ...<7 lines>...
+           SKIN_FACE_DENSITY_MIN))
+derive.NoBodySkinMeshError: NO_BODY_SKIN_MESH: chosen skin mesh fixture_body_childlike in /var/folders/0v/rwtdjfhn1d1gnzzc1t423jb80000gn/T/child-decimated-5DdnDd/subject.glb has face-region mesh density 20644 faces/m2 over 38 faces / 0.0018 m2 (min 400000 faces/m2 for 4096px derivation; child-inputs-report.json: runtime LOD 36,419, decimated child input 211,799, Aisha 590,146, body2 618,663, dense child 867,489); decimated meshes are not derive subjects
+Traceback (most recent call last):
+  File "<string>", line 5, in <module>
+    r = derive.load_subject(Path("/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/apps/ui-xr/public/generated-humanoids/mpfb-ob-patient-aisha.glb"))
+  File "/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/skin/face-replay/derive.py", line 275, in load_subject
+    raise NoBodySkinMeshError(
+    ...<7 lines>...
+           SKIN_FACE_DENSITY_MIN))
+derive.NoBodySkinMeshError: NO_BODY_SKIN_MESH: chosen skin mesh mpfb_ob_patient_aisha_v1_body in /Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/apps/ui-xr/public/generated-humanoids/mpfb-ob-patient-aisha.glb has face-region mesh density 36419 faces/m2 over 908 faces / 0.0249 m2 (min 400000 faces/m2 for 4096px derivation; child-inputs-report.json: runtime LOD 36,419, decimated child input 211,799, Aisha 590,146, body2 618,663, dense child 867,489); decimated meshes are not derive subjects
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (1) FIXED: no shipped rig collapses its two chest anchors onto the midline
+AssertionError: 16 of 191 rigs put both chest anchors at one midline point: expected [ …(16) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "tools/openclinxr/asset-pipeline/skin/minimax-h3/redit/p18z84/glb/mpfb-family-partner-adult-predec.glb",
++   "tools/openclinxr/asset-pipeline/skin/minimax-h3/redit/p18z84/glb/partner-f8db140dc.glb",
++   "tools/openclinxr/asset-pipeline/skin/minimax-h3/redit/p18z88/glb/partner-ctl695.glb",
++   "tools/openclinxr/asset-pipeline/skin/minimax-h3/redit/p18z88/glb/partner-pre695.glb",
++   "tools/openclinxr/asset-pipeline/skin/minimax-h3/redit/p18z91/glb/partner-chainrecon-ctl.glb",
++   "tools/openclinxr/asset-pipeline/skin/minimax-h3/redit/p18z91/glb/partner-chainrecon.glb",
++   "tools/openclinxr/asset-pipeline/skin/minimax-h3/redit/p18z91/glb/partner-lock.glb",
++   "tools/openclinxr/asset-pipeline/skin/minimax-h3/redit/p18z91/glb/partner-nolock.glb",
++   "tools/openclinxr/asset-pipeline/skin/minimax-h3/redit/p18z91/glb/partner-recon-ctl.glb",
++   "tools/openclinxr/asset-pipeline/skin/minimax-h3/redit/p18z91/glb/partner-recon.glb",
++   "tools/openclinxr/asset-pipeline/skin/minimax-h3/redit/p18z93/glb/rung-r14.glb",
++   "tools/openclinxr/asset-pipeline/skin/minimax-h3/redit/p18z93/glb/rung-r18.glb",
++   "tools/openclinxr/asset-pipeline/skin/minimax-h3/redit/p18z93/glb/rung-r22.glb",
++   "tools/openclinxr/asset-pipeline/skin/minimax-h3/redit/p18z93/glb/rung-r26.glb",
++   "tools/openclinxr/asset-pipeline/skin/minimax-h3/redit/p18z93/glb/rung-r30.glb",
++   "tools/openclinxr/asset-pipeline/skin/minimax-h3/redit/p18z93/glb/rung-whole.glb",
++ ]
+
+ ❯ tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts:140:8
+    138|     const collapsed = all.filter((r) => r.chest < 1e-9).map((r) => r.f…
+    139|     expect(collapsed, `${collapsed.length} of ${all.length} rigs put b…
+    140|       .toEqual([]);
+       |        ^
+    141|
+    142|     // COUNTERWEIGHT 1 — lateral is not enough. The anchors must sit o…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/10]⎯
+
+ FAIL  tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts > every shipped rig has two chest anchors > (2) FIXED: no animation channel returns a chest anchor to the midline
+AssertionError: 16 rigs carry breast translation keyframes on the midline: expected [ …(16) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "tools/openclinxr/asset-pipeline/skin/minimax-h3/redit/p18z84/glb/mpfb-family-partner-adult-predec.glb",
++   "tools/openclinxr/asset-pipeline/skin/minimax-h3/redit/p18z84/glb/partner-f8db140dc.glb",
++   "tools/openclinxr/asset-pipeline/skin/minimax-h3/redit/p18z88/glb/partner-ctl695.glb",
++   "tools/openclinxr/asset-pipeline/skin/minimax-h3/redit/p18z88/glb/partner-pre695.glb",
++   "tools/openclinxr/asset-pipeline/skin/minimax-h3/redit/p18z91/glb/partner-chainrecon-ctl.glb",
++   "tools/openclinxr/asset-pipeline/skin/minimax-h3/redit/p18z91/glb/partner-chainrecon.glb",
++   "tools/openclinxr/asset-pipeline/skin/minimax-h3/redit/p18z91/glb/partner-lock.glb",
++   "tools/openclinxr/asset-pipeline/skin/minimax-h3/redit/p18z91/glb/partner-nolock.glb",
++   "tools/openclinxr/asset-pipeline/skin/minimax-h3/redit/p18z91/glb/partner-recon-ctl.glb",
++   "tools/openclinxr/asset-pipeline/skin/minimax-h3/redit/p18z91/glb/partner-recon.glb",
++   "tools/openclinxr/asset-pipeline/skin/minimax-h3/redit/p18z93/glb/rung-r14.glb",
++   "tools/openclinxr/asset-pipeline/skin/minimax-h3/redit/p18z93/glb/rung-r18.glb",
++   "tools/openclinxr/asset-pipeline/skin/minimax-h3/redit/p18z93/glb/rung-r22.glb",
++   "tools/openclinxr/asset-pipeline/skin/minimax-h3/redit/p18z93/glb/rung-r26.glb",
++   "tools/openclinxr/asset-pipeline/skin/minimax-h3/redit/p18z93/glb/rung-r30.glb",
++   "tools/openclinxr/asset-pipeline/skin/minimax-h3/redit/p18z93/glb/rung-whole.glb",
++ ]
+
+ ❯ tools/openclinxr/evidence/chest-anchors/every-shipped-rig-has-two-chest-anchors.test.ts:161:95
+    159|     const all = await rigs();
+    160|     const pinned = all.filter((r) => r.animOnMidline).map((r) => r.fil…
+    161|     expect(pinned, `${pinned.length} rigs carry breast translation key…
+       |                                                                                               ^
+    162|   });
+    163| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/10]⎯
+
+ FAIL  tools/openclinxr/evidence/garment-surface-stale/the-skin-normal-map-carries-surface-detail.test.ts > the skin normal map carries surface detail > (2) RED: the map encodes at least five degrees of surface slope
+AssertionError: skin normal maps describing a mirror: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "mpfb-peds-nurse-kevin: sd(R)=4.49 ≈ 2.9° of slope (need sd >= 8, i.e. >= 5°)",
++ ]
+
+ ❯ tools/openclinxr/evidence/garment-surface-stale/the-skin-normal-map-carries-surface-detail.test.ts:247:58
+    245|           `${r.actor}: sd(R)=${r.sd.toFixed(2)} ≈ ${((Math.asin((r.sd …
+    246|       );
+    247|     expect(flat, "skin normal maps describing a mirror").toEqual([]);
+       |                                                          ^
+    248|   });
+    249|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/10]⎯
+
+ FAIL  tools/openclinxr/evidence/garment-surface-stale/the-skin-normal-map-carries-surface-detail.test.ts > the skin normal map carries surface detail > (3) RED: the map is spatially coherent, not dither
+AssertionError: skin normal maps that are noise rather than surface: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "mpfb-peds-nurse-kevin: adjacent-MAD/sd = 1.01 (limit 0.6; white noise ≈ 1.13) — neighbouring texels are uncorrelated",
++ ]
+
+ ❯ tools/openclinxr/evidence/garment-surface-stale/the-skin-normal-map-carries-surface-detail.test.ts:259:74
+    257|           `${r.actor}: adjacent-MAD/sd = ${r.incoherence.toFixed(2)} (…
+    258|       );
+    259|     expect(noisy, "skin normal maps that are noise rather than surface…
+       |                                                                          ^
+    260|   });
+    261|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/10]⎯
+
+ FAIL  tools/openclinxr/evidence/garment-surface-stale/the-skin-normal-map-carries-surface-detail.test.ts > the skin normal map carries surface detail > (5) COUNTERWEIGHT: shading was not baked into the albedo instead
+AssertionError: actors whose albedo gained baked-in shading: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "mpfb-ob-patient-aisha: albedo luminance sd 26.92 vs baseline 12.62 (limit ×1.25) — detail was painted into base colour",
++ ]
+
+ ❯ tools/openclinxr/evidence/garment-surface-stale/the-skin-normal-map-carries-surface-detail.test.ts:280:68
+    278|           `${r.actor}: albedo luminance sd ${r.albedoSd.toFixed(2)} vs…
+    279|       );
+    280|     expect(painted, "actors whose albedo gained baked-in shading").toE…
+       |                                                                    ^
+    281|   });
+    282|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/10]⎯
+
+ FAIL  tools/openclinxr/evidence/rig-fit/the-ankle-cuff-is-as-smooth-as-the-waistband.test.ts > the ankle cuff is as smooth as the waistband on the same cover shell > (1) INVERTED GUARD: every trouser actor outside the #517 exemption is within 3x, and the three exempt scrub-pants cuffs still exceed it
+AssertionError: cuff rims rougher than the same shell's regularized waistband: expected [ …(2) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "mpfb-family-partner-adult: cuff HF p95 11.83mm vs waistband 3.58mm = 3.3x (bound 3x)",
++   "mpfb-street-adult-male: cuff HF p95 13.70mm vs waistband 2.89mm = 4.7x (bound 3x)",
++ ]
+
+ ❯ tools/openclinxr/evidence/rig-fit/the-ankle-cuff-is-as-smooth-as-the-waistband.test.ts:283:89
+    281|             )}mm = ${(r.cuff!.hfP95 / Math.max(r.waist!.hfP95, 0.01)).…
+    282|         );
+    283|       expect(shredded, "cuff rims rougher than the same shell's regula…
+       |                                                                                         ^
+    284|
+    285|       // The three #517-known scrub-pants actors must still be present…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/10]⎯
+
+ FAIL  tools/openclinxr/evidence/rig-fit/the-ankle-cuff-is-as-smooth-as-the-waistband.test.ts > the ankle cuff is as smooth as the waistband on the same cover shell > (2) COUNTERWEIGHT: the cuff ring is not smoothed by decimation
+AssertionError: cuff rings decimated rather than regularized: expected [ …(2) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "mpfb-ob-patient-aisha: cuff ring 436 verts < floor 558",
++   "mpfb-peds-nurse-kevin: cuff ring 286 verts < floor 316",
++ ]
+
+ ❯ tools/openclinxr/evidence/rig-fit/the-ankle-cuff-is-as-smooth-as-the-waistband.test.ts:308:69
+    306|       .filter((r) => r.cuff && r.cuff.verts < (BASELINE[r.actor]?.cuff…
+    307|       .map((r) => `${r.actor}: cuff ring ${r.cuff!.verts} verts < floo…
+    308|     expect(thinned, "cuff rings decimated rather than regularized").to…
+       |                                                                     ^
+    309|   });
+    310|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/10]⎯
+
+ FAIL  tools/openclinxr/evidence/rig-fit/the-ankle-cuff-is-as-smooth-as-the-waistband.test.ts > the ankle cuff is as smooth as the waistband on the same cover shell > (3) COUNTERWEIGHT: the trousers are not remeshed and the cuff is not shortened out of the problem
+AssertionError: trouser geometry changed rather than the rim's smoothness: expected [ …(2) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "mpfb-ob-patient-aisha: pants tris 4216 (was 2692), cuff span 27.1mm (was 21.3mm)",
++   "mpfb-peds-patient-child: pants tris 2726 (was 2628), cuff span 2.6mm (was 2.6mm)",
++ ]
+
+ ❯ tools/openclinxr/evidence/rig-fit/the-ankle-cuff-is-as-smooth-as-the-waistband.test.ts:327:82
+    325|           : `${r.actor}: not in the measured baseline`;
+    326|       });
+    327|     expect(changed, "trouser geometry changed rather than the rim's sm…
+       |                                                                                  ^
+    328|   });
+    329|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/10]⎯
+
+ FAIL  tools/openclinxr/evidence/rig-fit/the-ankle-cuff-is-as-smooth-as-the-waistband.test.ts > the ankle cuff is as smooth as the waistband on the same cover shell > (4) COUNTERWEIGHT: #373's waistband — clause (1)'s denominator — is not degraded
+AssertionError: #373's waistband regressed to inflate clause (1)'s denominator: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "mpfb-ob-patient-aisha: waistband HF p95 14.64mm exceeds 1.5x #373's 4.11mm — the ratio was satisfied from its denominator, and #373 has regressed",
++ ]
+
+ ❯ tools/openclinxr/evidence/rig-fit/the-ankle-cuff-is-as-smooth-as-the-waistband.test.ts:340:88
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/10]⎯
+
+ FAIL  packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+AssertionError: signature table went stale — regenerate .openclinxr/evidence/issue-276/pre-fix.json and update the diagnosis:
+mpfb-family-partner-adult.glb: triangles 13357 != live 14781
+mpfb-family-partner-adult.glb: vertices 8869 != live 9596
+mpfb-family-partner-adult.glb: body-class key 8869|13357|1.66 != live 9596|14781|1.66
+mpfb-peds-nurse-kevin.glb: triangles 8049 != live 13823
+mpfb-peds-nurse-kevin.glb: vertices 5539 != live 8471
+mpfb-peds-nurse-kevin.glb: body-class key 5539|8049|1.76 != live 8471|13823|1.76: expected [ …(6) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "mpfb-family-partner-adult.glb: triangles 13357 != live 14781",
++   "mpfb-family-partner-adult.glb: vertices 8869 != live 9596",
++   "mpfb-family-partner-adult.glb: body-class key 8869|13357|1.66 != live 9596|14781|1.66",
++   "mpfb-peds-nurse-kevin.glb: triangles 8049 != live 13823",
++   "mpfb-peds-nurse-kevin.glb: vertices 5539 != live 8471",
++   "mpfb-peds-nurse-kevin.glb: body-class key 5539|8049|1.76 != live 8471|13823|1.76",
++ ]
+
+ ❯ packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts:136:7
+    134|       mismatches,
+    135|       `signature table went stale — regenerate .openclinxr/evidence/is…
+    136|     ).toEqual([]);
+       |       ^
+    137|   }, 180_000);
+    138|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/10]⎯
+

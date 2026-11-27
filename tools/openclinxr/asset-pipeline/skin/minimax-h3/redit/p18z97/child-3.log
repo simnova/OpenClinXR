@@ -1,0 +1,133 @@
+
+ RUN  v4.1.5 /Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station
+
+ ❯ tools/openclinxr/evidence/rig-fit/every-shipped-trouser-waistband-is-measured.test.ts (4 tests | 2 failed) 37ms
+     × (1) RED: the population is enumerated from the shipped directory, not from a literal list 3ms
+     × (4) KNOWN-GOOD: every recorded row is reproduced by the same instrument on the shipped bytes 33ms
+cast-load-truth: goto peds_asthma_parent_anxiety_v1 cast=[patient_maya_johnson_v1,parent_tara_johnson_v1,nurse_kevin_lee_v1]
+cast-load-truth: goto peds_asthma_parent_anxiety_v1 cast=[patient_maya_johnson_v1,parent_tara_johnson_v1,nurse_kevin_lee_v1]
+ ❯ packages/openclinxr/stations/staging-evidence/src/staging/the-loaded-mesh-matches-the-cast.test.ts (3 tests | 2 failed) 363187ms
+     × (1) RED: every slotted cast actor loads the GLB its cast chose 181831ms
+     × (3) VACUITY GUARD: at least three peds slots are staged with a real loaded mesh 181354ms
+
+ Test Files  2 failed | 20 passed (22)
+      Tests  4 failed | 108 passed (112)
+   Start at  14:32:33
+   Duration  394.78s (transform 1.55s, setup 0ms, import 9.58s, tests 383.75s, environment 1ms)
+
+stderr | tools/openclinxr/evidence/rig-fit/every-shipped-trouser-waistband-is-measured.test.ts > every shipped MPFB trouser waistband is in the measured population > (4) KNOWN-GOOD: every recorded row is reproduced by the same instrument on the shipped bytes
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+Traceback (most recent call last):
+  File "<string>", line 4, in <module>
+    print(eye_iris_colour("patient", json.loads("{\"eye_color\":\"hazel\"}")))
+          ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/anny/iris_palette.py", line 161, in eye_iris_colour
+    raise ValueError(
+    ...<2 lines>...
+    )
+ValueError: unbuildable iris colour 'hazel': not in the staged CC0 makehuman-system-assets pack (blue, bluegreen, brown, brownlight, deepblue, green, grey, ice, lightblue)
+Traceback (most recent call last):
+  File "<string>", line 4, in <module>
+    print(eye_iris_colour("patient", json.loads("{\"eye_color\":\"hazel\"}")))
+          ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/anny/iris_palette.py", line 161, in eye_iris_colour
+    raise ValueError(
+    ...<2 lines>...
+    )
+ValueError: unbuildable iris colour 'hazel': not in the staged CC0 makehuman-system-assets pack (blue, bluegreen, brown, brownlight, deepblue, green, grey, ice, lightblue)
+[compute-slots] acquired pool=browser-capture slot=0 label=playwright:chromium waitedMs=6
+[compute-slots] acquired pool=browser-capture slot=0 label=playwright:chromium waitedMs=18
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/openclinxr/evidence/rig-fit/every-shipped-trouser-waistband-is-measured.test.ts > every shipped MPFB trouser waistband is in the measured population > (1) RED: the population is enumerated from the shipped directory, not from a literal list
+AssertionError: GLB files scanned must match what ships today: expected 19 to be 20 // Object.is equality
+
+- Expected
++ Received
+
+- 20
++ 19
+
+ ❯ tools/openclinxr/evidence/rig-fit/every-shipped-trouser-waistband-is-measured.test.ts:166:80
+    164|     const m = membership();
+    165|     expect(m.enumeratedFrom, "the artifact must name the directory it …
+    166|     expect(m.glbFilesScanned, "GLB files scanned must match what ships…
+       |                                                                                ^
+    167|     expect(m.rows.length, "MPFB actors carrying a trouser mesh").toBeG…
+    168|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  tools/openclinxr/evidence/rig-fit/every-shipped-trouser-waistband-is-measured.test.ts > every shipped MPFB trouser waistband is in the measured population > (4) KNOWN-GOOD: every recorded row is reproduced by the same instrument on the shipped bytes
+AssertionError: mpfb-clinical-nurse-adult: artifact 3.341 vs same-instrument 3.627 on the shipped bytes: expected 0.07876722135167297 to be less than or equal to 0.02
+ ❯ tools/openclinxr/evidence/rig-fit/every-shipped-trouser-waistband-is-measured.test.ts:205:9
+    203|         drift,
+    204|         `${row.actor}: artifact ${row.ratio} vs same-instrument ${fres…
+    205|       ).toBeLessThanOrEqual(RATIO_REPRODUCTION_TOLERANCE);
+       |         ^
+    206|     }
+    207|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  packages/openclinxr/stations/staging-evidence/src/staging/the-loaded-mesh-matches-the-cast.test.ts > the loaded humanoid mesh belongs to the cast path (#366) > (1) RED: every slotted cast actor loads the GLB its cast chose
+Error: station shell wait timed out: page.waitForFunction: Timeout 180000ms exceeded.
+pageDiagnostics classification: server error
+pageErrors: Failed to fetch dynamically imported module: http://127.0.0.1:63285/src/main.ts
+console: error Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+failedRequests: http://127.0.0.1:63285/src/main.ts (net::ERR_ABORTED)
+serverErrors: HTTP 500 http://127.0.0.1:63285/src/main.ts (script)
+ ❯ rethrowNamedWaitTimeout tools/openclinxr/evidence/ui-xr-environment-room-capture.ts:1313:11
+    1311| ): never {
+    1312|   if (err instanceof Error && err.message.includes("Timeout")) {
+    1313|     throw new Error(
+       |           ^
+    1314|       `${waitName} wait timed out: ${err.message}${formatStationCaptur…
+    1315|       { cause: err },
+ ❯ waitForStationShell tools/openclinxr/evidence/ui-xr-environment-room-capture.ts:1438:9
+ ❯ measureLiveCastLoad tools/openclinxr/evidence/the-loaded-mesh-matches-the-cast.ts:231:11
+ ❯ tools/openclinxr/evidence/the-loaded-mesh-matches-the-cast.ts:150:20
+ ❯ inspectLoadedMeshMatchesCast tools/openclinxr/evidence/the-loaded-mesh-matches-the-cast.ts:164:12
+ ❯ packages/openclinxr/stations/staging-evidence/src/staging/the-loaded-mesh-matches-the-cast.test.ts:68:20
+
+Caused by: Error: page.waitForFunction: Timeout 180000ms exceeded.
+ ❯ waitForStationShell tools/openclinxr/evidence/ui-xr-environment-room-capture.ts:1439:11
+ ❯ measureLiveCastLoad tools/openclinxr/evidence/the-loaded-mesh-matches-the-cast.ts:231:11
+ ❯ tools/openclinxr/evidence/the-loaded-mesh-matches-the-cast.ts:150:20
+ ❯ inspectLoadedMeshMatchesCast tools/openclinxr/evidence/the-loaded-mesh-matches-the-cast.ts:164:12
+ ❯ packages/openclinxr/stations/staging-evidence/src/staging/the-loaded-mesh-matches-the-cast.test.ts:68:20
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  packages/openclinxr/stations/staging-evidence/src/staging/the-loaded-mesh-matches-the-cast.test.ts > the loaded humanoid mesh belongs to the cast path (#366) > (3) VACUITY GUARD: at least three peds slots are staged with a real loaded mesh
+Error: station shell wait timed out: page.waitForFunction: Timeout 180000ms exceeded.
+pageDiagnostics classification: server error
+pageErrors: Failed to fetch dynamically imported module: http://127.0.0.1:63332/src/main.ts
+console: error Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+failedRequests: http://127.0.0.1:63332/src/main.ts (net::ERR_ABORTED)
+serverErrors: HTTP 500 http://127.0.0.1:63332/src/main.ts (script)
+ ❯ rethrowNamedWaitTimeout tools/openclinxr/evidence/ui-xr-environment-room-capture.ts:1313:11
+    1311| ): never {
+    1312|   if (err instanceof Error && err.message.includes("Timeout")) {
+    1313|     throw new Error(
+       |           ^
+    1314|       `${waitName} wait timed out: ${err.message}${formatStationCaptur…
+    1315|       { cause: err },
+ ❯ waitForStationShell tools/openclinxr/evidence/ui-xr-environment-room-capture.ts:1438:9
+ ❯ measureLiveCastLoad tools/openclinxr/evidence/the-loaded-mesh-matches-the-cast.ts:231:11
+ ❯ tools/openclinxr/evidence/the-loaded-mesh-matches-the-cast.ts:150:20
+ ❯ inspectLoadedMeshMatchesCast tools/openclinxr/evidence/the-loaded-mesh-matches-the-cast.ts:164:12
+ ❯ packages/openclinxr/stations/staging-evidence/src/staging/the-loaded-mesh-matches-the-cast.test.ts:118:20
+
+Caused by: Error: page.waitForFunction: Timeout 180000ms exceeded.
+ ❯ waitForStationShell tools/openclinxr/evidence/ui-xr-environment-room-capture.ts:1439:11
+ ❯ measureLiveCastLoad tools/openclinxr/evidence/the-loaded-mesh-matches-the-cast.ts:231:11
+ ❯ tools/openclinxr/evidence/the-loaded-mesh-matches-the-cast.ts:150:20
+ ❯ inspectLoadedMeshMatchesCast tools/openclinxr/evidence/the-loaded-mesh-matches-the-cast.ts:164:12
+ ❯ packages/openclinxr/stations/staging-evidence/src/staging/the-loaded-mesh-matches-the-cast.test.ts:118:20
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
