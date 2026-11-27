@@ -2768,3 +2768,24 @@ Her 0f460d098 undecimated body is rebuilt from the 0f1d0b9c6^ body rows (`redit/
 The build differs from HEAD in the body and eyelash meshes only. MY GRADE 1:1, Cycles eye_cam 3000 px (`r/ab-inner-r.png`, `ab-inner-l.png`, `ab-outer-r.png`, shipped over locked): the shipped hard-edged wedge at both inner corners becomes a smooth tapered corner with the lid on the globe. The upper lashes at the right lateral corner read sparser than shipped. Runtime three.js frames (`rt/partner-facelock-*.png`, `p18z86/pose.ts`) for rest, walk@0.5, viseme_aa, both lids closed and full-body walk: no face tearing, lids close fully, teeth seated, hands and arms intact.
 
 NOT TESTED: the lash density difference at the lateral corner (cause unknown); sparse lash target values in `lashctl.py` (compared by count only); the shipped-pin moves and test set for shipping.
+
+## Face-locked partner over the ED station budget (item 18z92, 2026-11-27, $0, not shipped)
+
+`redit/p18z91/build.py` reproduces 534ce8cb00b6, 34,127,720 B. The ship ran (`redit/p18z92/ship.py`: GLB, byteLineage level with derivationArgv `facelock-graft-chain.py --actor mpfb-family-partner-adult --pre {pre} --out {out}` on the 83fc5095a bytes, 103 teethSwapB1 rows re-hashed with `protect.py`, the other 757 hold, sha substitution in case-frozen-scene-plans.ts, the nurse hide-footprint test and the supine freeze record, ladder row through repin-decimation-rows.py, seat measure through its producer) and was reverted after the 68 partner test files ran (`redit/p18z92/tests.py`).
+
+`the-station-fits-its-budget-and-still-looks-like-people.test.ts` (1) fails: the ED four-actor station is 182,198 triangles against the 180,000 authored at asset-generation-pipeline.md:87. HEAD's station is 177,248, so the partner may add 2,752; the lock adds 4,950.
+
+Body primitive 0 triangles whose three vertices sit under the head joint (`redit/p18z92/jointtris.py`, by dominant joint):
+
+| | prim 0 tris | under head | dominant joint `head` | `jaw` | face sub-joints |
+|---|---|---|---|---|---|
+| shipped | 7,461 | 2,676 | 1,990 | 220 | 466 |
+| face-locked build | 12,411 | 8,160 | 5,480 | 444 | 2,236 |
+
+The `head` joint itself (scalp, skull, back of the head, mostly under hair) carries 3,490 of the 4,950 added triangles. A lock on the head's child joints only would not hold the lids: of the build's 328 body vertices within 3 mm of an eyelash vertex, 136 are dominated by `head`, 187 by orbicularis03/04 and 5 by oculi01. A lock that fits the headroom needs a spatial term: head-joint vertices near the eyes (and the mouth) plus the child joints.
+
+Lash at the right lateral corner (`redit/p18z92/lashdiff.py`): equal index buffers (3,239 tris, 4,178 verts), right upper lash rows move p50 0.13-0.52 mm, max 0.75 mm. No card is lost; the sparser look in `p18z91/r/ab-outer-r.png` comes from the lid surface over the lash roots.
+
+Against HEAD's versions of the eight changed files (`redit/p18z92/baseline.py`), the ship adds 14 failing tests in 12 files: the station budget; partner body 13,357 -> 18,307 (eyebrow cost, fitted lashes, brows/lashes/teeth); partner total < 44,611 (fitted-lower standoff counterweight); the lash-ancestor walk (the-shipped-lashes-follow-the-lid: 6d2cd4b2dad6 resolves to 83fc5095a whose previous state is not the emitted lash); four T3 tests in the-shipped-teeth-carry-their-texture (`L0: unregistered post-export level`; the recorded argv began with `python3`, Kevin's with `mise exec -- python3 -I`); the toigo maps parity digest; the spouse roughness `--check`; skin-detail R4 (the partner defect's vertex joints moved, levator06.L for oris07.L); orphan-sliver R1 merged counts. The other 18 failures are identical on HEAD (absent provider-cache inputs, chest anchors, waistband population, nurse iris and licence).
+
+NOT TESTED: a spatially bounded lock and its triangle count.
