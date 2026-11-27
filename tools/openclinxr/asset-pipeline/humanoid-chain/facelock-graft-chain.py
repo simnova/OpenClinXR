@@ -26,10 +26,19 @@ from pathlib import Path
 GH = "apps/ui-xr/public/generated-humanoids"
 LASH_TOOL = "tools/openclinxr/asset-pipeline/makeclothes/eye-lash/repack_lash_follow.py"
 OPT_TOOL = "tools/openclinxr/asset-pipeline/trellis/iterate-optimize.ts"
+MESHOPT_TOOL = "tools/openclinxr/asset-pipeline/anny/optimize_glb_meshopt.mjs"
+RECON_TOOL = "tools/openclinxr/asset-pipeline/humanoid-chain/body_recon.py"
 # undecimated: last revision before the decimation rung; lash_pre: pre-image of the lash-follow level;
-# lash_src: revision whose eyelash mesh is the lash tool's input (no targets)
+# lash_src: revision whose eyelash mesh is the lash tool's input (no targets).
+# recon (item 18z91): the undecimated body was never committed; body_recon.py rebuilds it and the rung is the
+# #695 step (optimize_glb_meshopt.mjs ratio/error --simplify-only) with --face-lock, whose unlocked run equals
+# the shipped body.
 ACTORS = {"mpfb-peds-nurse-kevin": {"undecimated": "435d85314", "ratio": "0.3", "lash_pre": "8108f27c0",
-                                    "lash_src": "59980e7f6^"}}
+                                    "lash_src": "59980e7f6^"},
+          "mpfb-family-partner-adult": {"recon": "tools/openclinxr/asset-pipeline/humanoid-chain/"
+                                                 "partner-body-recon-0f460d098.json",
+                                        "ratio": "0.4", "error": "0.001", "lash_pre": "83fc5095a",
+                                        "lash_src": "59980e7f6^"}}
 CS = {5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4}
 NC = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 ROOT = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True,
@@ -245,6 +254,15 @@ def graft(pre_raw, rung_raw, lash_raw, in_place=False):
 
 
 def rung(actor, cfg, d):
+    if "recon" in cfg:
+        src, out = d / f"{actor}-recon.glb", d / f"{actor}-rung.glb"
+        subprocess.run([sys.executable, "-I", RECON_TOOL, "--map", cfg["recon"], "--out", str(src)],
+                       cwd=ROOT, env=ENV, check=True, capture_output=True)
+        subprocess.run(["node", MESHOPT_TOOL, "--input", str(src), "--output", str(out), "--report",
+                        str(d / "rung-report.json"), "--simplify-ratio", cfg["ratio"], "--simplify-error",
+                        cfg["error"], "--simplify-only", "--face-lock", "_body$"],
+                       cwd=ROOT, env=ENV, check=True, capture_output=True)
+        return out.read_bytes()
     src = d / f"{actor}-{cfg['undecimated']}.glb"
     src.write_bytes(git_bytes(cfg["undecimated"], f"{GH}/{actor}.glb"))
     subprocess.run(["pnpm", "exec", "tsx", OPT_TOOL, "--input", str(src), "--out", str(d / "rung"),
