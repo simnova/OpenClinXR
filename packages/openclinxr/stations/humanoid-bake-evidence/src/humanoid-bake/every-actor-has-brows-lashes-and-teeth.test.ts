@@ -90,7 +90,7 @@ const STRIPPED_BODY_TRIS = 26756;
 const RECORDED_BODY_TRIS: Record<string, number> = {
   "mpfb-gown-adult-patient.glb": 14_928,
   "mpfb-clinical-nurse-adult.glb": 12_833,
-  "mpfb-family-partner-adult.glb": 13_357,
+  "mpfb-family-partner-adult.glb": 14_781, // item 18z94 eye-bounded face-locked rung; was 13,357 (HB-02 42c42140a)
   "mpfb-clinical-physician-adult.glb": 12_890,
   "mpfb-gown-ed-robert-hayes.glb": 14_928,
   "mpfb-peds-nurse-kevin.glb": 13_823, // item 18z87 face-locked rung; was 8,049 (HB-05 f6b335392)

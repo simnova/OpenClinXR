@@ -124,14 +124,36 @@ export function validateLashAncestorChain(
       name: "actorHairColourPostExport",
     });
   }
+  // Older byteLineage levels are recorded derivations too (item 18z94 stacked one on the partner): level i
+  // outputs the pin it superseded at level i-1, and continuity (asserted above) makes that level i-1's pre-image.
+  // A level step is taken only before any sidecar block step and where the one-hop git bridge would not reach
+  // the emitted input, so walks that stepped or bridged before keep their path.
+  const levelSteps: Array<{ out: string; input: string; name: string }> = [];
+  for (const [index, level] of levels.entries()) {
+    const out = levels[index - 1]?.recordedBefore?.outputSha256;
+    if (index > 0 && typeof out === "string" && typeof level.preImageSha256 === "string") {
+      levelSteps.push({ out, input: level.preImageSha256, name: `byteLineage L${index}` });
+    }
+  }
+  const bridgeReaches = (sha: string): boolean => {
+    const gitHistory = history ?? realLashGitHistory();
+    if (gitHistory.isShallow()) return false;
+    const states = gitHistory.glbStates(actorFile);
+    const at = states.findIndex((s) => s.sha256 === sha);
+    return at >= 0 && states[at + 1]?.sha256 === emittedInputSha256;
+  };
   // The newest level's own output is the top pin (verified above): the S9-style newest step.
   const path = [liveSha256, newestPre];
   const seen = new Set(path);
   let cur = newestPre;
   let gitBridged = false;
+  let blockStepped = false;
   for (let iter = 0; iter < 64; iter++) {
     if (cur === emittedInputSha256) return path;
-    const step = blockSteps.find((s) => s.out === cur);
+    const block = blockSteps.find((s) => s.out === cur);
+    blockStepped ||= block !== undefined;
+    const level = blockStepped || gitBridged ? undefined : levelSteps.find((s) => s.out === cur);
+    const step = block ?? (level !== undefined && !bridgeReaches(cur) ? level : undefined);
     if (step !== undefined) {
       if (seen.has(step.input)) {
         throw new Error(`${actorFile}: lash-ancestor no-path: recorded step ${step.name} cycles at ${step.input}`);

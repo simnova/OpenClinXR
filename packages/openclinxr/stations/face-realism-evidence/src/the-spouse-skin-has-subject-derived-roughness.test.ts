@@ -138,8 +138,35 @@ function inspect(glb: string = TARGET): Report {
   ) as Report;
 }
 
+/** sha256 of the image the shipped GLB binds as the skin metallicRoughnessTexture, plus that material's factors. */
+function shippedSkinRoughnessMap(): { mapSha256: string; roughnessFactor: unknown; metallicFactor: unknown } {
+  const raw = readFileSync(TARGET);
+  const jsonLength = raw.readUInt32LE(12);
+  const doc = JSON.parse(raw.subarray(20, 20 + jsonLength).toString("utf8"));
+  const bin = raw.subarray(28 + jsonLength);
+  const record = doc.asset.extras.openClinXrSubjectRoughnessBreakup;
+  const pbr = doc.materials[record.skinMaterialIndex].pbrMetallicRoughness;
+  const view = doc.bufferViews[doc.images[doc.textures[pbr.metallicRoughnessTexture.index].source].bufferView];
+  const bytes = bin.subarray(view.byteOffset ?? 0, (view.byteOffset ?? 0) + view.byteLength);
+  return {
+    mapSha256: createHash("sha256").update(bytes).digest("hex"),
+    roughnessFactor: pbr.roughnessFactor,
+    metallicFactor: pbr.metallicFactor,
+  };
+}
+
 describe("the spouse skin has subject-derived roughness", () => {
-  const report = inspect();
+  // Item 18z94's face-locked graft rewrote the shipped partner's buffer views, so the append-only input
+  // reconstruction holds on the stage's own output; the shipped GLB must still bind that same map.
+  const report = inspect(stageOutputGlb());
+
+  it("the shipped partner binds the stage's roughness map to her skin", () => {
+    expect(shippedSkinRoughnessMap()).toEqual({
+      mapSha256: report.mapSha256,
+      roughnessFactor: report.packing.roughnessFactor,
+      metallicFactor: report.packing.metallicFactor,
+    });
+  });
 
   it("makes the T-zone smoother than the cheek and pins the lip roughness", () => {
     expect(report.target.tZoneMean).toBeLessThan(report.target.cheekMean);

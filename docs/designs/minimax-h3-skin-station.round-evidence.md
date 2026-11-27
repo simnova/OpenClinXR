@@ -2810,3 +2810,25 @@ Sweep on the reconstructed undecimated body (`redit/p18z93/sweep.py`). Total = H
 MY GRADE 1:1, eye_cam beauty 3000 px (`redit/p18z93/r/abc-{inner,outer}-{r,l}.png`; shipped, whole-head lock and 22 mm, top to bottom): at all four corners the 22 mm build matches the whole-head lock. The shipped hard wedges at both inner corners become smooth tapered corners with the lid on the globe. The lateral upper lashes match the whole-head lock.
 
 NOT TESTED: runtime three.js frames (walk, visemes, blink) of the 22 mm build; the mouth (outside 22 mm, decimated as shipped); the station test on the shipped GLB; architecture tests (the permission mode refused `python3 -m unittest` this run).
+
+## Eye-bounded face-locked partner shipped (item 18z94, 2026-11-27, $0)
+
+`redit/p18z93/build.py` reproduces 7590beb93dd2, 33,145,212 B. `redit/p18z94/ship.py` writes it to `mpfb-family-partner-adult.glb` with a byteLineage level on the 83fc5095a bytes (derivationArgv `mise exec -- python3 -I facelock-graft-chain.py --actor mpfb-family-partner-adult --pre {pre} --out {out}`), re-hashes 103 teethSwapB1 rows (body primitive 0 100, eyelash 3; 757 hold) and moves the sha/bytes pins in case-frozen-scene-plans.ts, the nurse hide-footprint test and the supine freeze record. The HB-03 ladder row moves through repin-decimation-rows.py (bytes 33,145,212, tris 44,336, body 14,781, face 17,883 holds), the teeth-seat measure through its producer (skin tris 7,461 -> 8,885).
+
+Contract edits, each with its measurement:
+
+| test | failure on the shipped GLB | edit |
+|---|---|---|
+| eyebrow cost, fitted lashes, brows/lashes/teeth | partner body 13,357 recorded, 14,781 live | 14,781 with the item cited |
+| the-shipped-lashes-follow-the-lid | lash-ancestor walk: the new level's pre-image 6d2cd4b2dad6 bridges to a parent that is not the emitted input | `shipped-lash-ancestor.ts` steps through older byteLineage levels, only before any sidecar block step and only where the one-hop bridge would not reach the emitted input; Kevin's real, decoy and shallow plants keep their results |
+| the-shipped-teeth-carry-their-texture T3 | `L0: unregistered post-export level` | stale `factory-station-core/dist` (built before facelock-graft-chain.py was registered at 18z87); rebuilt. The 18z92 note blaming the bare `python3` argv was wrong: both forms parse to the same stage |
+| T3 MAPS-TOIGO P4/P5 | plants assume the maps level is the partner's top level; it is L1 now | plants run on the 83fc5095a partner sidecar and bytes |
+| a-material-only-stage-repins-no-geometry-file (a) | post-maps digest is read from the live file | partner post-maps side is 83fc5095a (only eye images changed after maps) |
+| the-spouse-skin-has-subject-derived-roughness | `--check` input reconstruction is append-only; the graft rewrote buffer views | report from the recorded stage output blob; new clause: the shipped skin material binds the same map sha and factors |
+| skin-detail R4 | triangle 6626 is a different triangle; no build triangle has the defect's three positions, nearest centroid 4.0 mm (`redit/p18z94/r4.py`) | defect read from the 83fc5095a partner |
+
+The ED station test passes (178,672 <= 180,000), and so do the fitted-lower standoff (total < 44,611) and orphan-sliver R1. Partner test set, 68 files, `redit/p18z94/tests.py` (vitest excludes `redit/**`, so `p18z92/mine/` is not picked up): HEAD 17 failing tests in 11 files; shipped, in four chunks (`chunk.py`, the single run stalled twice under machine load), 16 failing tests, every one also failing on HEAD (provider cache, chest anchors, waistband population, nurse iris and licence, ward_delirium pair, garment overlap, baseColorFactor origins, staging shell timeout, coherent-normal no suite).
+
+MY GRADE 1:1, runtime three.js frames (`redit/p18z94/rt/partner-{head,facelock}-*.png`, p18z86/pose.ts): rest, walk@0.5, viseme_aa, both lids closed, full-body walk. No face tearing, lids close fully, teeth seated in the open mouth, hands and arms intact; the inner eye corners read smoother than HEAD at this distance.
+
+NOT TESTED: architecture tests (the permission mode refused `python3 -m unittest` again); a planted RED for the new level step in the lash-ancestor walk; Robert a39 at the 18z90 lat_to; evolve canthus H4 re-score.

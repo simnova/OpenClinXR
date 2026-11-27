@@ -4,8 +4,10 @@
  * guard below rejects its return and names the triplanar replacement.
  */
 
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { NodeIO, type Primitive } from "@gltf-transform/core";
 import {
@@ -28,10 +30,16 @@ import { measureTriplanarFrequency } from "./measure-triplanar-frequency.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "../../../../..");
-const partnerGlb = resolve(
-  repoRoot,
-  "apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb",
-);
+/** The partner as she shipped before item 18z94 (83fc5095a): R4's defect fixture. The 18z94 face-locked rung
+ * re-decimated her body and no build triangle has the defect's three positions (redit/p18z94/r4.py). */
+function partnerDefectGlb(): string {
+  const path = join(mkdtempSync(join(tmpdir(), "skin-detail-r4-")), "partner-83fc5095a.glb");
+  writeFileSync(path, execFileSync("git", ["show", "83fc5095a:apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb"], {
+    cwd: repoRoot,
+    maxBuffer: 256 * 1024 * 1024,
+  }));
+  return path;
+}
 const streetGlb = resolve(
   repoRoot,
   "apps/ui-xr/public/generated-humanoids/mpfb-street-adult-male.glb",
@@ -302,7 +310,7 @@ describe("skin detail follows the bind-pose surface instead of stretched UVs", (
   });
 
   it("R4: the partner defect and a known-good street jaw stay below the cutoff", async () => {
-    const partner = await triangleAt(partnerGlb, 6626);
+    const partner = await triangleAt(partnerDefectGlb(), 6626);
     expect(partner.dominantJoints).toEqual(["oris07.L", "oris07.L", "jaw"]);
     expect(coordinateAnisotropy(partner.positions, partner.uvs)).toBeCloseTo(17.7646, 3);
     expect(coordinateAnisotropy(partner.positions, dominantPlaneCoordinates(partner))).toBeLessThanOrEqual(4.0);

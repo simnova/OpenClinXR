@@ -70,60 +70,87 @@
  "claimScope": "mpfb2_materializer_makes_distinct_people_from_anny_references_not_readiness",
  "promotionGates": false,
  "generatedAt": "2026-09-12T16:29:00Z",
- "outputSha256": "6d2cd4b2dad6c686d8ae911e469ce77ad0b25f2c98c3933755ce0a6c1202b180",
- "outputBytes": 31763432,
+ "outputSha256": "7590beb93dd235767cc1dc16a46b3e5f7cb995219546826929ef83856533b8a2",
+ "outputBytes": 33145212,
  "byteLineage": {
-  "correctedAt": "2026-11-19T01:13:29.000Z",
-  "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/apply_hair_material_maps.py (MAPS-TOIGO tsk_d26e6e1b855a15bb)",
-  "derivationArgv": ["mise", "exec", "--", "python3", "tools/openclinxr/asset-pipeline/makeclothes/apply_hair_material_maps.py", "--glb", "/Volumes/files/src/openclinxr/.openclinxr/slices/website-reimagine/jobs/hair-material-maps-toigo/out-fu4/.inputs/family-in.glb", "--output", "/Volumes/files/src/openclinxr/.openclinxr/slices/website-reimagine/jobs/hair-material-maps-toigo/out-fu5-fp/mpfb-family-partner-adult.glb", "--provenance", "apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.provenance.json"],
-  "preImageBytes": 13327592,
-  "preImageRevision": "30083bee8",
-  "preImageSha256": "1fd58873ddba9519d442396635bd2d91a08c8b4b63606b186ecc56a9c0f5cb8b",
-  "recordedBefore": {"outputSha256": "1fd58873ddba9519d442396635bd2d91a08c8b4b63606b186ecc56a9c0f5cb8b", "outputBytes": 13327592, "byteLineage": {
-  "correctedBy": "tools/openclinxr/evidence/licence/correct-sidecar-byte-lineage.ts (SC-04)",
-  "correctedAt": "2026-11-11T02:15:47.113Z",
+  "correctedBy": "tools/openclinxr/asset-pipeline/humanoid-chain/facelock-graft-chain.py (item 18z94)",
+  "correctedAt": "2026-11-27T18:28:21.000Z",
   "recordedBefore": {
-   "outputSha256": "f4e9094ebb965e6296867906193df5cc1249dc3b3a55d395ca114e76b6884d67",
-   "outputBytes": 10228348,
+   "outputSha256": "6d2cd4b2dad6c686d8ae911e469ce77ad0b25f2c98c3933755ce0a6c1202b180",
+   "outputBytes": 31763432,
    "byteLineage": {
+    "correctedAt": "2026-11-19T01:13:29.000Z",
+    "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/apply_hair_material_maps.py (MAPS-TOIGO tsk_d26e6e1b855a15bb)",
+    "derivationArgv": ["mise", "exec", "--", "python3", "tools/openclinxr/asset-pipeline/makeclothes/apply_hair_material_maps.py", "--glb", "/Volumes/files/src/openclinxr/.openclinxr/slices/website-reimagine/jobs/hair-material-maps-toigo/out-fu4/.inputs/family-in.glb", "--output", "/Volumes/files/src/openclinxr/.openclinxr/slices/website-reimagine/jobs/hair-material-maps-toigo/out-fu5-fp/mpfb-family-partner-adult.glb", "--provenance", "apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.provenance.json"],
+    "preImageBytes": 13327592,
+    "preImageRevision": "30083bee8",
+    "preImageSha256": "1fd58873ddba9519d442396635bd2d91a08c8b4b63606b186ecc56a9c0f5cb8b",
+    "recordedBefore": {"outputSha256": "1fd58873ddba9519d442396635bd2d91a08c8b4b63606b186ecc56a9c0f5cb8b", "outputBytes": 13327592, "byteLineage": {
     "correctedBy": "tools/openclinxr/evidence/licence/correct-sidecar-byte-lineage.ts (SC-04)",
-    "correctedAt": "2026-09-28T04:06:17.490Z",
+    "correctedAt": "2026-11-11T02:15:47.113Z",
     "recordedBefore": {
-     "outputSha256": "dc5dec43210748c25a586dfc0c803923004160a8467787022045301cf3462b49",
-     "outputBytes": 10529168
+     "outputSha256": "f4e9094ebb965e6296867906193df5cc1249dc3b3a55d395ca114e76b6884d67",
+     "outputBytes": 10228348,
+     "byteLineage": {
+      "correctedBy": "tools/openclinxr/evidence/licence/correct-sidecar-byte-lineage.ts (SC-04)",
+      "correctedAt": "2026-09-28T04:06:17.490Z",
+      "recordedBefore": {
+       "outputSha256": "dc5dec43210748c25a586dfc0c803923004160a8467787022045301cf3462b49",
+       "outputBytes": 10529168
+      },
+      "preImageRevision": "HEAD:apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb",
+      "preImageSha256": "dc5dec43210748c25a586dfc0c803923004160a8467787022045301cf3462b49",
+      "preImageBytes": 10529168,
+      "derivationArgv": [
+       "sh",
+       "-c",
+       "cp \"$1\" \"$2\" && pnpm exec tsx tools/openclinxr/asset-pipeline/makeclothes/teeth-rest-clearance.ts \"$2\" --delta 0.0082 && pnpm exec tsx tools/openclinxr/asset-pipeline/makeclothes/tongue-forward-place.ts \"$2\" --delta -0.004",
+       "x",
+       "{pre}",
+       "{out}"
+      ],
+      "reproduction": "byte-identical to the shipped file",
+      "why": "fix(#741): re-applied #739 teeth retreat (teeth-rest-clearance.ts --delta) plus tongue-back (tongue-forward-place.ts) where headroom required; deterministic stations, no hand edits."
+     }
     },
-    "preImageRevision": "HEAD:apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb",
-    "preImageSha256": "dc5dec43210748c25a586dfc0c803923004160a8467787022045301cf3462b49",
-    "preImageBytes": 10529168,
+    "preImageRevision": "ebe98e0a5:apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb",
+    "preImageSha256": "f4e9094ebb965e6296867906193df5cc1249dc3b3a55d395ca114e76b6884d67",
+    "preImageBytes": 10228348,
     "derivationArgv": [
      "sh",
      "-c",
-     "cp \"$1\" \"$2\" && pnpm exec tsx tools/openclinxr/asset-pipeline/makeclothes/teeth-rest-clearance.ts \"$2\" --delta 0.0082 && pnpm exec tsx tools/openclinxr/asset-pipeline/makeclothes/tongue-forward-place.ts \"$2\" --delta -0.004",
+     "mise exec -- python3 'tools/openclinxr/asset-pipeline/makeclothes/teeth-swap/swap_teeth.py' --input \"$1\" --scratch '/Users/patrick/.grok/worktrees/station-teeth/.openclinxr/openclaw/ceo/st-teeth/swap1/scratch/mpfb-family-partner-adult.glb' --output \"$2\" --report \"$3\" && pnpm exec tsx 'tools/openclinxr/asset-pipeline/makeclothes/teeth-rest-clearance.ts' \"$2\" '--delta' '0.0061' '--in-place-bytes' && pnpm exec tsx 'tools/openclinxr/asset-pipeline/makeclothes/couple-fitted-teeth-to-lip-viseme.ts' \"$2\" && pnpm exec tsx 'tools/openclinxr/asset-pipeline/makeclothes/teeth-swap/decimate_teeth.mts' \"$2\" '--in-place' '--ratio' '0.65' '--error' '0.005'",
      "x",
      "{pre}",
-     "{out}"
+     "{out}",
+     "{report}"
     ],
     "reproduction": "byte-identical to the shipped file",
-    "why": "fix(#741): re-applied #739 teeth retreat (teeth-rest-clearance.ts --delta) plus tongue-back (tongue-forward-place.ts) where headroom required; deterministic stations, no hand edits."
+    "why": "The fitted CC0 teeth/tongue post-step was re-run from the named Git pre-image with the same scratch bake and reproduced the output byte-for-byte before this sidecar pin moved. Post-swap steps in the chain: teeth-rest-clearance.ts, couple-fitted-teeth-to-lip-viseme.ts, decimate_teeth.mts."
+    }},
+    "reproduction": "re-run derivationArgv with --output pointed at a scratch dir from the pre-image bytes reproduces the recorded outputSha256.",
+    "why": "MAPS-TOIGO tsk_d26e6e1b855a15bb post-export hair-material-maps stage (tools/openclinxr/asset-pipeline/makeclothes/apply_hair_material_maps.py) added the fitted hair's authored maps + roughness 0.98039 to the shipped bytes; pre-image is the 30083bee8 shipped GLB; meshes byte-equal per FU7 A1 accessor equality; decisions recorded in docs/madr/0066-post-export-hair-material-maps-stage.md."
    }
   },
-  "preImageRevision": "ebe98e0a5:apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb",
-  "preImageSha256": "f4e9094ebb965e6296867906193df5cc1249dc3b3a55d395ca114e76b6884d67",
-  "preImageBytes": 10228348,
+  "preImageRevision": "83fc5095a:apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb",
+  "preImageSha256": "6d2cd4b2dad6c686d8ae911e469ce77ad0b25f2c98c3933755ce0a6c1202b180",
+  "preImageBytes": 31763432,
   "derivationArgv": [
-   "sh",
-   "-c",
-   "mise exec -- python3 'tools/openclinxr/asset-pipeline/makeclothes/teeth-swap/swap_teeth.py' --input \"$1\" --scratch '/Users/patrick/.grok/worktrees/station-teeth/.openclinxr/openclaw/ceo/st-teeth/swap1/scratch/mpfb-family-partner-adult.glb' --output \"$2\" --report \"$3\" && pnpm exec tsx 'tools/openclinxr/asset-pipeline/makeclothes/teeth-rest-clearance.ts' \"$2\" '--delta' '0.0061' '--in-place-bytes' && pnpm exec tsx 'tools/openclinxr/asset-pipeline/makeclothes/couple-fitted-teeth-to-lip-viseme.ts' \"$2\" && pnpm exec tsx 'tools/openclinxr/asset-pipeline/makeclothes/teeth-swap/decimate_teeth.mts' \"$2\" '--in-place' '--ratio' '0.65' '--error' '0.005'",
-   "x",
+   "mise",
+   "exec",
+   "--",
+   "python3",
+   "-I",
+   "tools/openclinxr/asset-pipeline/humanoid-chain/facelock-graft-chain.py",
+   "--actor",
+   "mpfb-family-partner-adult",
+   "--pre",
    "{pre}",
-   "{out}",
-   "{report}"
+   "--out",
+   "{out}"
   ],
   "reproduction": "byte-identical to the shipped file",
-  "why": "The fitted CC0 teeth/tongue post-step was re-run from the named Git pre-image with the same scratch bake and reproduced the output byte-for-byte before this sidecar pin moved. Post-swap steps in the chain: teeth-rest-clearance.ts, couple-fitted-teeth-to-lip-viseme.ts, decimate_teeth.mts."
-  }},
-  "reproduction": "re-run derivationArgv with --output pointed at a scratch dir from the pre-image bytes reproduces the recorded outputSha256.",
-  "why": "MAPS-TOIGO tsk_d26e6e1b855a15bb post-export hair-material-maps stage (tools/openclinxr/asset-pipeline/makeclothes/apply_hair_material_maps.py) added the fitted hair's authored maps + roughness 0.98039 to the shipped bytes; pre-image is the 30083bee8 shipped GLB; meshes byte-equal per FU7 A1 accessor equality; decisions recorded in docs/madr/0066-post-export-hair-material-maps-stage.md."
+  "why": "Item 18z94 2026-11-27: facelock-graft-chain.py --actor mpfb-family-partner-adult: body primitive 0 becomes the eye-bounded face-locked #695 rung (body_recon.py rebuilds the undecimated 0f460d098 body from partner-body-recon-0f460d098.json; optimize_glb_meshopt.mjs --simplify-ratio 0.4 --simplify-error 0.001 --simplify-only --face-lock '_body$' --face-lock-radius 22, which locks head-subtree vertices within 22 mm of an eye joint; its unlocked run equals the shipped body on 800/800 accessors), and the eyelash is re-fitted to it by repack_lash_follow.py on the 83fc5095a graft; accessor indices kept, images byte-equal; tris 42912 -> 44336 (body primitive 0 7461 -> 8885), canthus edges p50 4.6-5.3 -> 3.5 mm; teethSwapB1 protected rows of body primitive 0 and the eyelash re-hashed on these bytes."
  },
  "albedoBakeWrittenAt": "2026-09-14T22:26:38.349Z",
  "albedoBakeNote": "HB-02 CRC fix: node:zlib crc32 replaces the hand-rolled table; all ten bodies re-baked from origin/main pre-bake bytes. Geometry, rig and animations unchanged. outputSha256/outputBytes re-recorded in the same change that moved the bytes. 2026-09-14 tsk_2cdb306c4e7069af: targeted rebake through the producer-path station (bakeProducedHumanoidAlbedo on the shipped bytes, no re-fit): toigo t-shirt factor folded into its 2048x2048 texture and reset to white. Geometry, rig and animations unchanged; outputSha256/outputBytes re-recorded in the same change that moved the bytes.",
@@ -1718,700 +1745,700 @@
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].indices",
     "accessorIndex": 1165,
-    "sha256": "52e72a3edb5db1442108a2a8bde37389245c981c2a570b5950a8423e02545a43"
+    "sha256": "a040eff59a7314fd4251abdb940507d88e21df343ffa0abbcdad185a157a0244"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].attributes.JOINTS_0",
     "accessorIndex": 1201,
-    "sha256": "8fe5e8d87b196e1d3f66b81b946cf72078f97efbd9ddfdb3aa972210200d9fc8"
+    "sha256": "800e04cd2a05b6e0c56f0e1e2c057eb7c8ca5570677deb85b7ef15fc88520bc1"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].attributes.NORMAL",
     "accessorIndex": 1199,
-    "sha256": "2e4febb6aed3a9a7068e381cc01ac69a65d2754f2e41e8ba7e0e8a079eac8c17"
+    "sha256": "b743458522ea2f0946b66fa4cbf15d32f63f43a086333ffa895346ac2d0a6337"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].attributes.POSITION",
     "accessorIndex": 1198,
-    "sha256": "9f293ad7ba959908ca2bc89e7b393a3ff3df589cc85a4e1a92be392d009aa288"
+    "sha256": "274b2c1b4a5b3cba5577e3d8f09b5387d67405e3c8645e14c81eb55b9b940cfa"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].attributes.TEXCOORD_0",
     "accessorIndex": 1200,
-    "sha256": "7043d7e76df0e931ccfe9fe4f22d045dd04f220fdbf05376bc5623929423d537"
+    "sha256": "d2e9d0c92cc0628fcd5c552d60ce277c956557cbc15d1431e2ec5cc087cda658"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].attributes.WEIGHTS_0",
     "accessorIndex": 1202,
-    "sha256": "a512d714cb1a6ab5d0e810740decb303cd0da9bbe25dcf2ccc433534b3e1cf8a"
+    "sha256": "18797952312a674a304dd66754cbfb5a4651c5af0b303d1e271939f43f6c88bf"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[0].NORMAL",
     "accessorIndex": 1204,
-    "sha256": "d990c1c57554e0fe0186ead69aac6c107397dc7c6c0ed0fd0ff17493fe817325"
+    "sha256": "d39ff892b940412ab4b256d4ccd778fd0e2768e2da5766e6db78bdeba430cea6"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[0].POSITION",
     "accessorIndex": 1203,
-    "sha256": "1a3405afa2c1499c976367773f69a5c46f14c0fb0a7025e0174c2b1b69cac593"
+    "sha256": "3f3e776353b2c99604ca1a097e9595a2bb10a3c46523b380c51999ec067fcd42"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[1].NORMAL",
     "accessorIndex": 1206,
-    "sha256": "1b02ccdcb4183b2ea23d579c08b3ab3a389b884aea5f084a03fb9cac455649b4"
+    "sha256": "923309379a89fd34a50286b455c690ca818a89a67e4aaa51ce5002ec9f2b0c49"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[1].POSITION",
     "accessorIndex": 1205,
-    "sha256": "2b503250ec5a34bd4cbcec96a9033f711d6e31cd51f75a641c17081175200d28"
+    "sha256": "fb07c5f792eb9a0d6fa119b4c77fa1f98c030364459f197f4e09e1a4609f0098"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[2].NORMAL",
     "accessorIndex": 1208,
-    "sha256": "ec86b9a645d0568edf49cf79487ea254fa489f875ac37a94cfdff90fd4696f82"
+    "sha256": "94a16e987aedfa69a0dbca7737c8c71d453d58349366c696a4848011ac15a745"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[2].POSITION",
     "accessorIndex": 1207,
-    "sha256": "a35616f6dc54ded7b73cdc1090f97ab955c540d54d8a267e0ef3681b67fa16a9"
+    "sha256": "4bbf771f277cf055e07c7cb47d50f8adb54bcb4bf7d12d877bb5ca65f4377256"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[3].NORMAL",
     "accessorIndex": 1210,
-    "sha256": "4fa9aea22e3e7454f8a7a97dbd3254e5438ecee519962dd08d6b50add8f8109b"
+    "sha256": "cdcc11d0e1277ec1ce3a4bdd1ade38ac95f79c9d1505b3ceac38bb7422522200"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[3].POSITION",
     "accessorIndex": 1209,
-    "sha256": "2e46b4384e712871b57ca527ee5523c9c42e1b67e010de743afa6f9b32272e83"
+    "sha256": "852b8ac9c6a30898d4f13236d462fd7633716e1795ddef5d4f17f91d36ed049f"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[4].NORMAL",
     "accessorIndex": 1212,
-    "sha256": "a5667636e990b1dca9d83cef5b884d4d172bf5afa28bb13d9f9606abe19c31c6"
+    "sha256": "713c5af086959045ede27a343a4e0774573097aa6cba31cf326cccd7a85a1836"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[4].POSITION",
     "accessorIndex": 1211,
-    "sha256": "97b93356948a8e2cae8bd8ca42c4d250cb3eefc757faa7ab3544f915e6bdcced"
+    "sha256": "0f1ff2484393474095dd05ac86c66926a14b9e03d89ea71522e1aa3ceb2e57ab"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[5].NORMAL",
     "accessorIndex": 1214,
-    "sha256": "c7ff89f40cef4d2caebad972e0479bf6ee7c4c9470ac89cb08d783d82df76e45"
+    "sha256": "9218a7b5eaff8017a1023984dad26eb792c85db636b5bdcd292eddc0cf5e5797"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[5].POSITION",
     "accessorIndex": 1213,
-    "sha256": "2906202fd81aa820def713dca6312aad69fd86d50444331b6b86a5ae9cb5fdd9"
+    "sha256": "84d4ac71edbaee168742a8d15d3bf5fa6b796a933d4cbcc072eb181178e8b000"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[6].NORMAL",
     "accessorIndex": 1216,
-    "sha256": "584fe2b0fe420d195618dff88f3ca2e755c73a9b16f5be374e69b19b73ee90ec"
+    "sha256": "d4115d2fa3fe1d67cbda6ece9c4f2b1387c59899f7179dc8ea09f38754d00715"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[6].POSITION",
     "accessorIndex": 1215,
-    "sha256": "1c535093e68d07852ff51836660430f79beb1b6db1b9226c624ec26b1aecfe60"
+    "sha256": "8e7d0cb0c858957797c64e7c44fdc1e7019e6fc931e154cfde618c3148e4fd64"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[7].NORMAL",
     "accessorIndex": 1218,
-    "sha256": "cbd705c7937538b528c167a6d7597343c02129f0451085065c49949b59edfc81"
+    "sha256": "96cbe94f7f639c046e4e39cf22018057aa3260a217cb154ec6df8ece6bd71bcd"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[7].POSITION",
     "accessorIndex": 1217,
-    "sha256": "ca6662cd3cda684fd2f15be109046a28ca070d4b86ff52e9f9dd1de7b3347b52"
+    "sha256": "3f902be7340557e86309db40e02437cbbf1bbbb932effdc85c3ae683b5b2cee2"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[8].NORMAL",
     "accessorIndex": 1220,
-    "sha256": "a268b8a7cf0245c95e80d73b4ca5b7c7e19732772b44f8b21d420899abf6199d"
+    "sha256": "2c6af1760173e1cd777bdc78f57b8628ceea43c12d2e36d5cf8a0b0f975d73fc"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[8].POSITION",
     "accessorIndex": 1219,
-    "sha256": "b71332cfd61c505fc5b3465c48fb9cacabf7f73d9e0ee86461ea123313a3fbff"
+    "sha256": "b1614a5338d59705a6f696938b3a7af3a53c430bab74fe4888e7713a36a1931d"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[9].NORMAL",
     "accessorIndex": 1222,
-    "sha256": "261542078072eeb1da94aad587ac4162f1a1950b75cd337b7fbd8af5498b7430"
+    "sha256": "dbf8cd9fcd2ea6a7b044c6c1302894cccc39fc3ce20afcfe79885c6f699ab8ea"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[9].POSITION",
     "accessorIndex": 1221,
-    "sha256": "569416bedbed2fe640e67d63aeebc2ab1a7aa9b24cc099c25cc402ea47eddcdd"
+    "sha256": "a75fb0c413b88fe476cc94cb2beecd2d523408577ebc6b9db66d0653473d222d"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[10].NORMAL",
     "accessorIndex": 1224,
-    "sha256": "065b9210331ca0d4ef33aee53ead259d10f7238e58a0cf452b27ed07d80bbbf2"
+    "sha256": "cbc61fe2410cf57cd5383dcddb85ef7f63556678d927ae0c4093adc9442cde1e"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[10].POSITION",
     "accessorIndex": 1223,
-    "sha256": "67812c849d2d95774adb7f3969e54a52d45df14dc130930ba3d70ba6dc0d8cd5"
+    "sha256": "0fff8bae4e67ed30d1fad66c705649a961d1eb48848a1d48f49cd3ac2066cfea"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[11].NORMAL",
     "accessorIndex": 1226,
-    "sha256": "6c38ca2ab20b164352f90bbd90a1b3e38556ed4c3b6673da393d003ef2e77af6"
+    "sha256": "5f68cba838ce0ea66794234653bc696a52f3dde4ea3a7d5b239a3bc15604b9f9"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[11].POSITION",
     "accessorIndex": 1225,
-    "sha256": "c78e4551d7fbb6446bef0624a6f3207644f837fc4ee34971918d45f7be24ca9c"
+    "sha256": "b7d2b1dc32801de3c2135c1f44ad5ede6f5a6e7a3eb538e929ab37880964ac34"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[12].NORMAL",
     "accessorIndex": 1228,
-    "sha256": "a161014993c5f438d300af060e8d096a200e400165eecca8a2be2a62bc44be28"
+    "sha256": "cac7a248845c781c77e723b47c7dc0dd6adba95322b69e8c962a308fa5c86fdd"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[12].POSITION",
     "accessorIndex": 1227,
-    "sha256": "6265210d869e3dfe14b1fc6ef8290decf39fa9e4d5cd6b2198d75901c2a8a901"
+    "sha256": "39ddf7a8d56f606c7491306849b1ecb4dab52061beb0df144335b9020990e95e"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[13].NORMAL",
     "accessorIndex": 1230,
-    "sha256": "45c274e127e2b8cd0f76eac89adda0393d0b46af0da801b0c9533230f3ae6f82"
+    "sha256": "ebf03f0a520ddbb737bf52f71e70b12eca77d1da57d349fd6bc8a7da619e8fc1"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[13].POSITION",
     "accessorIndex": 1229,
-    "sha256": "7eab982018975bdc75fc6275e3cebeb6fa4645ba09d80a96004252154ff0bd59"
+    "sha256": "54b670e1409243e883971ab25e349818cda7ebdf97d146f9bae088191eba98fa"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[14].NORMAL",
     "accessorIndex": 1232,
-    "sha256": "b53b3120b581c9ed3bfb8bec2ed3002725a5a6baaf1235aa6acf5642d2b48729"
+    "sha256": "24b0a94c54b196f627e06668a860dedb41b2808499e6210fb88b935fcbb30747"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[14].POSITION",
     "accessorIndex": 1231,
-    "sha256": "0c93e47c80b4ee9a7fdffc307cfb7bbe647037b9cda68ca36996c2beb28eb319"
+    "sha256": "d79fd17d0cd6f094e5d81c6d7000fb89bf52d804c7c59cda0a517abf212c122d"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[15].NORMAL",
     "accessorIndex": 1234,
-    "sha256": "2f1b1725eca79427be346f077f500dfc51ee3a1f4d92ebf8131923bdfee4c732"
+    "sha256": "2fd65b7a966f0ab5586942b246e1f4fc2f771934fcad8e7ef91b9b182fa442c3"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[15].POSITION",
     "accessorIndex": 1233,
-    "sha256": "5d30ab56d55b537936baed177865f4bff1eedc513c35e97164dd87c2bc60aafd"
+    "sha256": "4da981d34f73a82ea0937e1b25295ae7549cd785b840253dfca45c4a75d1117d"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[16].NORMAL",
     "accessorIndex": 1236,
-    "sha256": "ca58cb47a2ef35e8bbfbb6d59700a669074edca96f49b20642a7c0d8f4bc84fa"
+    "sha256": "73e79e660cbd89f702b20ea821089ea49db4b8dc9a8262ee5c7c56b9d0327519"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[16].POSITION",
     "accessorIndex": 1235,
-    "sha256": "88a1181c14b78b8b31b43cc235ea69d243a737dc4a856decf39287bc24468667"
+    "sha256": "93034061dd54e64e98505897b73a79564d9a4e65e4c0d7767e3157c30c16faae"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[17].NORMAL",
     "accessorIndex": 1238,
-    "sha256": "ca58cb47a2ef35e8bbfbb6d59700a669074edca96f49b20642a7c0d8f4bc84fa"
+    "sha256": "73e79e660cbd89f702b20ea821089ea49db4b8dc9a8262ee5c7c56b9d0327519"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[17].POSITION",
     "accessorIndex": 1237,
-    "sha256": "88a1181c14b78b8b31b43cc235ea69d243a737dc4a856decf39287bc24468667"
+    "sha256": "93034061dd54e64e98505897b73a79564d9a4e65e4c0d7767e3157c30c16faae"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[18].NORMAL",
     "accessorIndex": 1240,
-    "sha256": "c4f0ea11e299b36a30e2f56952e344692db230003b3360481e5b4572c5d8596f"
+    "sha256": "219fecc545e93699712fb5fd9ed3b3d82babf9705ebc8560b901eb87915ffa36"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[18].POSITION",
     "accessorIndex": 1239,
-    "sha256": "77d0dabf3c81aba958978cc513a48817f8098b0be6f509166a41fa8c6d41556b"
+    "sha256": "ae94784fdd995aa9da92f81b75801020d156b33a2002010799b4071e19fe91f6"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[19].NORMAL",
     "accessorIndex": 1242,
-    "sha256": "061278d976b8cd2f8c77d8d015e6ea2f678133ca80c417b9ad931a1d78e87b9f"
+    "sha256": "87f9b3307c12f7d568a212f062c9af6e6163efd14a6eaad893c73904f038cb93"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[19].POSITION",
     "accessorIndex": 1241,
-    "sha256": "c1d5a732e5caaf4daa09619a00441ff8b426d65055720879531d990fab68baf3"
+    "sha256": "a04b6907b1b0a288344e27e1c10e987d7bee259a42c21b12de8f7e24690e5068"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[20].NORMAL",
     "accessorIndex": 1244,
-    "sha256": "35ff0fbac94eae53fda95d5f6ef517d43f0692139659f1568e84de33e6adb332"
+    "sha256": "772145b6c1791449a6f8d49d3776d5e389e4a988721f4e32eff1a30d508a57e5"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[20].POSITION",
     "accessorIndex": 1243,
-    "sha256": "840be931e517fdb41534e589c437cacac1f1d2b346b4477da57f488e0c86a348"
+    "sha256": "846e6b9a33e93c32b91a68fa560d7f78c68edb14b15a1b220ec37397d5701ad9"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[21].NORMAL",
     "accessorIndex": 1246,
-    "sha256": "72d1344dc53455ae92f9205a87ec6f59ba9c9f9c6164222e902e91f1a42c9641"
+    "sha256": "11c67fd20304512f5d10a5eafe12a63c456a8dedc4138fc39729168176558e62"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[21].POSITION",
     "accessorIndex": 1245,
-    "sha256": "91e74e651775660f39f4d2c7df7f8a9cd9f169b7ad8d9c4bb6ad433c85a3ef6d"
+    "sha256": "5ea4d544a39823bc44a1647ac961fdd4de0e475ac53b700fba4c452adf512d1b"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[22].NORMAL",
     "accessorIndex": 1248,
-    "sha256": "47a68755a3e6e92c9f76863d4eef4a7950dbbaf9984b1bb9de162d6111f9b771"
+    "sha256": "e8def840796e53ddc254fb5097bda983b50d5e09fdf5dc1cd502405d42fa73cb"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[22].POSITION",
     "accessorIndex": 1247,
-    "sha256": "533edd53e646e77ea5114b1b3d6b145f306ed4283274ea0e580a5bc3a2694bfc"
+    "sha256": "76a2c965dbbf6838f68e7c259b939cb2742685c88a054ed6c111368a75f98400"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[23].NORMAL",
     "accessorIndex": 1250,
-    "sha256": "bd19c4aa7b2f38735407904e31b79a6ccfe67ffaa77008a13c134f01565b55f9"
+    "sha256": "0e8b86aa2e61b4aec04a097573f333ad7432ac07f007d73be48b8a858d33c6a1"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[23].POSITION",
     "accessorIndex": 1249,
-    "sha256": "83ba791b1cb2b1dd7fa2e899b884dcae46a6f5377f30533d2705d2f1ace9e7de"
+    "sha256": "7980e305f535a7ea544ec8fcf5e99645f7284f3ba3cc0d6152690c9653279ccc"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[24].NORMAL",
     "accessorIndex": 1252,
-    "sha256": "e34955dc671de6b6bc277a7745e3a4cb1fec6384bb5a6339b0425acb60bf96c2"
+    "sha256": "521c82349d42ba15289fa20960cef66d17cfb4bfc24991e3e68a906a63be8f14"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[24].POSITION",
     "accessorIndex": 1251,
-    "sha256": "b6f38570ba258049b8170bb2d83edac0990773ee3ded00645e0e67ee61b93df1"
+    "sha256": "e50509d4045a4403105ee69f2c129019691281d9713b362d827d07bb2934bb33"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[25].NORMAL",
     "accessorIndex": 1254,
-    "sha256": "91b67afdb826e2ec1dcd5a68f48850d8616b92eafa722fffd4ede45cadd50d3f"
+    "sha256": "1d161c1ee651e68f366376ce91219c86e329aade3f8ea4b9e43f1c6476498ac8"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[25].POSITION",
     "accessorIndex": 1253,
-    "sha256": "9df44e05bc832647fdf36ae4d0f04f1f24fa634f16d1de7dabccfdf319577e2e"
+    "sha256": "7b706f32bd25db421fe425e53ec3dc3bc73761a3cfacee780086c57bdc6b0dfd"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[26].NORMAL",
     "accessorIndex": 1256,
-    "sha256": "50413e916f1f5574e0ccb786b591fa63cde231e6863f59ea4d11e62a53925835"
+    "sha256": "f7af8bb4cad9734a734088963dba94694b166c27460f1b6f625da3eb1be4ee0d"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[26].POSITION",
     "accessorIndex": 1255,
-    "sha256": "ff47d8ed79cd16d247999a71399306d9c2b9b54378043364cfcd65ff2edbe433"
+    "sha256": "41fcec2fe5fc6f6898db18c55b79f646bf2ebfeff1dbd31999685474f7f19ded"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[27].NORMAL",
     "accessorIndex": 1258,
-    "sha256": "6e36cd4f9c11e9616d0226cc65c78e9471ea07d91094371937aff243e544bc24"
+    "sha256": "ad10982beaf7f2c3d17dcf1a223bfd3c05a4b0ea303fc6c32100a0d4c98168bc"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[27].POSITION",
     "accessorIndex": 1257,
-    "sha256": "c8cc070efd49ba4b8f703fff6c6a707a2b79e59b2a809e2d9b50fdedf1d9a1ac"
+    "sha256": "6c5d1891acb556a70bad94243e25ef864aa8f6f670843ae7394a534ea84ddadc"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[28].NORMAL",
     "accessorIndex": 1260,
-    "sha256": "fa0a73c1544ceef967170096458be8174f71a6854e7d34d3e706d772b8a7888d"
+    "sha256": "2d56c015490ceccc619f47be74fe2e266a8905c77c723f6b2b2749b0e926bee6"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[28].POSITION",
     "accessorIndex": 1259,
-    "sha256": "3bfb9d46567038dfb756476454436f29f74cdef94ed6200a74f93de159acb477"
+    "sha256": "f6c2a8c31999816d2eeb3799af49b718bb1c5e10f5d9548ce16dfbd3ab1db0c9"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[29].NORMAL",
     "accessorIndex": 1262,
-    "sha256": "3db56da0ad21e68c886b30edb3397ffbda628c539c53dab3d23588d27968e934"
+    "sha256": "eb2ce4f6363fc2a23850365c8082afff1ef41388eeac7d1aa7e3e7870ff0772a"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[29].POSITION",
     "accessorIndex": 1261,
-    "sha256": "049834b108acefae1b345287d10962c98d81913564a9e1529b0219bd6196ec7d"
+    "sha256": "7c6ef1c4ad99a24e92773fbdbcb39d32c934cb8265062d746951afc803583494"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[30].NORMAL",
     "accessorIndex": 1264,
-    "sha256": "add007a80b6e06fa693163a64e8ac4e9695a314c25f9122ed290bc53695bb3fd"
+    "sha256": "61abd6e1e76fbec414a9744743227242a3f5de58c727e6cbedc71d040cb817a2"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[30].POSITION",
     "accessorIndex": 1263,
-    "sha256": "3b9efaaba0719109eaeef7365bb949bef7e4e7811e9f85591cb175dd30f11c59"
+    "sha256": "88e964a4e46cea37f664d49a212cf51fff542d218f0a18ac6cc2c133181961b3"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[31].NORMAL",
     "accessorIndex": 1266,
-    "sha256": "778a63642fe855e6766217935c06b5b27c8181dab124070f15bf95b572726e4d"
+    "sha256": "89c4948f8df4e7e68fd7edcd683a43d154adb34e62a88622601e58696097bedb"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[31].POSITION",
     "accessorIndex": 1265,
-    "sha256": "138ee4a324b12d20c51b57776b9136ec4b25e19062e9299aff46a4058d17d104"
+    "sha256": "bb67f4f0a3b758ce5e9e82ca0bdadcc305c9372fdad15465fe3761cec4a1ed2e"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[32].NORMAL",
     "accessorIndex": 1268,
-    "sha256": "c00de35cd9f66a4d77c76aeb7c9b662905fb7f525275c72d72000169ab0b1b9e"
+    "sha256": "b88b3261b3edbe81a2810dbe90ad8a92d1d01eb80a565622e57f409a52807b0f"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[32].POSITION",
     "accessorIndex": 1267,
-    "sha256": "80c027b596a6fff9c440e6d4e7fae47fd8d89dbf8f55255b07d79c5811538e01"
+    "sha256": "c82d0bd6b2f8cca3838d93c8f2500641f1bccca4459e77956a728b66a6db1411"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[33].NORMAL",
     "accessorIndex": 1270,
-    "sha256": "751240de08b9bbaf7ccbc47491ccbb66d03b47787519276ac583d629e7b64bfd"
+    "sha256": "6e974c50aae920c05296b45d36d084cb5b0c30f80125f5e9e41d67cb779f4e63"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[33].POSITION",
     "accessorIndex": 1269,
-    "sha256": "0cc3623ccf2de8343a9d526d04295885d8ce89619ece15ba36cbad74d946a75a"
+    "sha256": "7900a39ff33d186110f3dc698498d9b8fd82f6a973fd97649dc5fe9b7cb75f2e"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[34].NORMAL",
     "accessorIndex": 1272,
-    "sha256": "88af0ab61cbb1d1a71593ec1e3199bfe5497d840516e457648dcffafb389f7c0"
+    "sha256": "355a8fb3e81c081cd883d7ae4eb4584526d8eb5a05f02fde501f49d23f328fa5"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[34].POSITION",
     "accessorIndex": 1271,
-    "sha256": "f4dcc668cf8493edc72a7d2e59cd093d0edb5e951d1a774cc3dbcc86dd05127c"
+    "sha256": "5a76457a52b7d596a8efb3688a4e3c4579b537b53b17b14866a5c2abe90b87f6"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[35].NORMAL",
     "accessorIndex": 1274,
-    "sha256": "b4634fa64844171c9a765674d8462ed771e8b39f170719d2f06e56064de5c09a"
+    "sha256": "551ddc9dea4880369fdca5d4a12900c63a81df8f12078e5477c9318fd15f2a78"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[35].POSITION",
     "accessorIndex": 1273,
-    "sha256": "504803f7621686bbf147c3012365611d1d4d3c60d59180a9e3c5ea2bc16e9b72"
+    "sha256": "affad07fc65a47d357eb028607a85c3d1634861038c3f458031271ac02cb7ce3"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[36].NORMAL",
     "accessorIndex": 1276,
-    "sha256": "004def8ee08cc6e446ec1b4ad62d271bf14cbf2b5b6c773e4f42f475fc3a4e74"
+    "sha256": "154c97bc524c257aedb2138abe5d8b5715a9e8d445c2268bb55915564fed868d"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[36].POSITION",
     "accessorIndex": 1275,
-    "sha256": "3b5b80590e76dc5494e06f9ea41a6edf7c8240b8461a354c2a36221316613624"
+    "sha256": "fc49286a7c46c9d00f1d99a4feba156352fc8e3f2728ca918dca84f3975280e9"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[37].NORMAL",
     "accessorIndex": 1278,
-    "sha256": "2d1e978b4f6593f2743818148aa3addf7a62a5b1d9c2874e3b138b0ff846fc67"
+    "sha256": "eebf3a5b2478d71b8039674f06ad8846587f53452ef4d34f6437607544969ff6"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[37].POSITION",
     "accessorIndex": 1277,
-    "sha256": "3a7acdf015207c6cabdff633f285fbce940a940419263c6541ba643889049345"
+    "sha256": "1fae0582df140c931be19a3f92e7a1fc2bdcf65bcd00200b924fd3a3b0e5abee"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[38].NORMAL",
     "accessorIndex": 1280,
-    "sha256": "11725c8acbbb7d9daf7b9c58334fdec9325ea981ef234af480c7b4cb6fd1bc17"
+    "sha256": "2cb16a25419e6a7d5f63f029273abe31dc413e17215d646060568a94fe68d817"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[38].POSITION",
     "accessorIndex": 1279,
-    "sha256": "7a34329759d1de8f0b87afbe5124e32e547ebbc0f9c40360faaecf1b9197d649"
+    "sha256": "3a464676c9772fcb50699e5850cd9fc1423bfecf5698f3a8b8ac8d77d85d6936"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[39].NORMAL",
     "accessorIndex": 1282,
-    "sha256": "62338fa4102dbe40da9fc64d59d6d8a194eafca804146b7f6aa3db68cfca7e03"
+    "sha256": "d940b7f146c3f3b137c4955c6b99a5ff02d0fb9ef8ede4e6e61058d0f5678e72"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[39].POSITION",
     "accessorIndex": 1281,
-    "sha256": "d344fe7eb7932d1150069e0c876b78dc76910461abacce34215fe4844901c1e1"
+    "sha256": "7b58ba6f0e05394cd2c862c051dbf646e7b2c42c9623395e35d878f6bf2df586"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[40].NORMAL",
     "accessorIndex": 1284,
-    "sha256": "5941bd48540426f75888445a8d50ba7a0081b11b7409f2a175fcd3a217c59731"
+    "sha256": "52f7f56174cc5eacb9094bca4bbec2a7e9249621b2efcf08a1a93c1ebac3b11f"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[40].POSITION",
     "accessorIndex": 1283,
-    "sha256": "6250dcca8542b9546e95aeb2a858450d19dfa8fbb2c509a42e3a7daafa7d61ce"
+    "sha256": "c5df0fd3a2c4b3d62ce7ea3498485e33c97dabed6d301b2dd1823f3407b35039"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[41].NORMAL",
     "accessorIndex": 1286,
-    "sha256": "783207cfa09e3df1e26c229103ee4d9d89755e9b88982914819bbe1236e4b108"
+    "sha256": "a7095e59d058ede50c3325fc3f1d770dac7aae6c83040898f188ea0ca5175781"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[41].POSITION",
     "accessorIndex": 1285,
-    "sha256": "8f664ad194a8f842b7591bc313aed47b74362d29a5daf5e359d3fd3f4bf89d6b"
+    "sha256": "ab164a469ef8cc9cec54694554fbab323189f52bcb69b9322a4f1c3c59094fcb"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[42].NORMAL",
     "accessorIndex": 1288,
-    "sha256": "2e3d77d969352533b368a662a482342f594d134d928297e64855d79361e5eabd"
+    "sha256": "5ec7ee4a6c1c8e67c302cbad6d1953d47cb0fc0832ec3ee8ca5e905e54dbc1f7"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[42].POSITION",
     "accessorIndex": 1287,
-    "sha256": "402a48d2cab711094953263d9ff4de9f83e05d234d91cc60761c02d075f77cf4"
+    "sha256": "ff029c503d89a3ffc7578021f272cefa6f8e6c2f3d6a103479e21e9d93721a70"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[43].NORMAL",
     "accessorIndex": 1290,
-    "sha256": "75d5474771060e92c98c4cd079217c1bb7cd7906cf273b6ab2531511a31dfbcf"
+    "sha256": "9ca009c7f880b5348bfd38c688118c620da641a92f1a80d128806c6995d8bc3d"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[43].POSITION",
     "accessorIndex": 1289,
-    "sha256": "a607f3641036f409ad42bbdee04ee0cc23237637babc718750d37bb014075f10"
+    "sha256": "7bcf4e639a47ce0831684b14128c12750d499e723364ab5ddcd58f42fbfe9c87"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[44].NORMAL",
     "accessorIndex": 1292,
-    "sha256": "ca2e2f90ac9b1ed9898e2f8a104ec41082ac4973af537497a05ea6302d16e7cf"
+    "sha256": "8f5de84cccfb98ac161bedb5e018c4b055a486eaed3ce3ac14ddbdb4ac579987"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[44].POSITION",
     "accessorIndex": 1291,
-    "sha256": "6120a8115719150402783f0061b4c6bb67594a1762cb558b9dd7ab1061f9486d"
+    "sha256": "bf169dfa12066a9b88e7899a03b3595a3ada24cd02fa9bb81a9315ea20cc9923"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[45].NORMAL",
     "accessorIndex": 1294,
-    "sha256": "1a1308f239acde29cd8de5249aa572c8442b762104f136a1a5a1066e40784390"
+    "sha256": "96e3b8564f03307b8917b42b9e5c55f6cbab7445ab8283989fa2372e565a2a83"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[45].POSITION",
     "accessorIndex": 1293,
-    "sha256": "cdb78f2502f0a6ea3480e803a19d980d91c7d3219654c9697f6ab4d0e29eba12"
+    "sha256": "29eb6948f36f5a7921f5e04bb4ec4c3fd28ffe509e10ca36015bafb053938d7f"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[46].NORMAL",
     "accessorIndex": 1296,
-    "sha256": "0d06a5d30a1d89464f3aa7e81540d4fc26f7a60cce2830b9ff17578246de9e46"
+    "sha256": "31f4744a005fa2a9418eedbddfe6cd09875232c1dbb90cc1ed7e2c33bfea4c40"
    },
    {
     "meshIndex": 4,
     "meshName": "mpfb_ed_chest_pain_spouse_adult_body",
     "slot": "primitive[0].targets[46].POSITION",
     "accessorIndex": 1295,
-    "sha256": "927be2cbe8e9222ef15adaca9ff80167210f1c51d3814a5a2ed1eec95e162ae0"
+    "sha256": "74c4ec34aae94d2019e2771d14419734b1fddea6fc466af6047657cc69bff878"
    },
    {
     "meshIndex": 4,
@@ -7535,7 +7562,7 @@
     "meshName": "openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_ed_chest_pain_spouse_adult_mesh",
     "slot": "primitive[0].attributes.POSITION",
     "accessorIndex": 2031,
-    "sha256": "130ea76b4ae4687b076ff8821ab7cb4f808fed59636d1b567adfa5e0112536b8"
+    "sha256": "f1c4d0fdc8fe2fe0fc85737d8d2e3114b0502650a1a4c044c8b503b8d6e8e420"
    },
    {
     "meshIndex": 7,
@@ -7556,14 +7583,14 @@
     "meshName": "openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_ed_chest_pain_spouse_adult_mesh",
     "slot": "primitive[0].targets[0].POSITION",
     "accessorIndex": 2032,
-    "sha256": "e3299e6dbfca948514642258079785475a4d191b63833daa0d052193d5808b42"
+    "sha256": "bbc357ac591e31ae4f11c82ccec6e2b9d4b81465d540497d562c22b123e77ea3"
    },
    {
     "meshIndex": 7,
     "meshName": "openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_ed_chest_pain_spouse_adult_mesh",
     "slot": "primitive[0].targets[1].POSITION",
     "accessorIndex": 2033,
-    "sha256": "ccea7de73a4a3a4e06f90186d093e9340e7c334942b009182bdaddc05fe6ae50"
+    "sha256": "12427ea22ca33667345f41d311ba5d6bce6948c4c5ec813bd7006e3bdf637360"
    }
   ],
   "claimScope": "fitted teeth/tongue mesh, skin, material and embedded CC0 texture transplant only",
