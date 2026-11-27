@@ -2875,3 +2875,30 @@ Partner test set against HEAD, 68 files in four chunks (`redit/p18z96/chunk.py`)
 `pnpm docs:drift-check`: 3 findings, all September handoff.md files from other lanes (humanoid-motion-delegation-2026-09-14, humanoid-motion-reassessment-2026-09-13, psr-admission-overlay-2026-09-15); not changed.
 
 NOT TESTED: the bridgeReaches gate (where the one-hop bridge already reaches the emitted input, the level step and the bridge give the same path). Architecture tests 8 OK.
+
+## Vitruvian eyes on Robert and the child as a stacked level (item 18z97, 2026-11-27, $0, both shipped)
+
+`redit/p18z97/ship.py <actor> <colour>`: the 18z82 swap in place (`apply_vitruvian_eye_texture.py --block-key vitruvianEyeSwapR120M`), bytes asserted equal to `redit/p18z82/glb/<actor>-after.glb`, sidecar spliced in HEAD formatting, then `p18z82/lineage_level.py` adds the swap as the newest byteLineage level over the `apply_hair_material_maps.py` level; GLB sha and byte pins moved across tracked consumers.
+
+| actor | GLB before -> after | eye image |
+|---|---|---|
+| gown-ed-robert-hayes | d0c15d7166cd 30,184,040 -> afe3a701746f 30,237,200 | brown pack 4659691c7295 -> d838dfc65ddb |
+| peds-patient-child | 82bd15663737 35,332,712 -> e48e298e5294 35,332,016 | green pack b9864ac4f4fa -> e30d239a4418 |
+
+factory-station-core dist rebuilt first. Refusals on Robert, with the messages:
+
+| test | message | edit |
+|---|---|---|
+| teeth T3: R4, P2 regression guard | `T3 post-export peel mpfb-gown-ed-robert-hayes.glb: stacked levels, peel at most once` | `validateT3` peels each registered stage at most once: a prior preserving level refuses only when it shares a stage with a level already peeled. P4 (stacked maps) and new P4b (stacked eye swap on Robert) still refuse; with the check disabled both fail (`expected [Function] to throw`) |
+| teeth T3: M3 | `robert-hayes chain depth: expected 4 to be 3` | depth 4, genesis index 3, plus/minus plants one level deeper |
+| teeth T3: MAPS-TOIGO P1, P2 | top level is the eye swap, not maps | plants forge the maps level at index 1 |
+| garment provenance: P2 | maps tool not in the top argv | reads the maps level under the eye level |
+| garment provenance: (7) | `3 peels to --python` vs 2 | 3 peels (eye, maps, teeth swap, then the bake) |
+
+Child pins: peds iris (4) and a-case-authored-iris (1) move to the Vitruvian green e30d239a4418, texture name `vitruvian-iris-green-r120m`; the HB-04 ladder row moves through `repin-decimation-rows.py` (bytesAfter 35,332,016); face-replay `chain-manifest.json` child glb_sha256 follows the GLB, and the face_realism station-manifest and run-report chain sha move with it (`redit/p18z97/repin_chain.py`, bde16c765f26 -> f5aff564677d). Peds iris (3) had failed on HEAD since 18z82 (nurse and street male still pinned to pack bytes after their swap); moved to VITR blue 4034a51aa504 and VITR brown d838dfc65ddb.
+
+Test sets (`redit/p18z97/tests.py`, chunked): Robert 46 files, 11 failing tests in 9 files; child 134 files, failing tests in 18 files plus 2 station-shell browser files (180 s `waitForFunction` timeouts). `redit/p18z97/headrun.py` runs those files on HEAD bytes: every failure also fails on HEAD with identical offender lists (the mouth-capture stale list names robert, nurse maria and spouse anna on HEAD too). After the edits the two contract files pass 52 plus P4b, and the iris and pin files pass.
+
+MY GRADE 1:1, `redit/p18z82/ab-mpfb-gown-ed-robert-hayes.png` and `ab-mpfb-peds-patient-child.png` (the shipped bytes equal the `after` GLBs): Robert red-brown procedural iris and grey pupil -> brown photo iris, black pupil; child flat green fibres and grey pupil -> green photo iris with one catchlight, black pupil; lashes and lids unchanged.
+
+Architecture 8 OK; humanoid-bake-evidence tsc clean. NOT TESTED: the two station-shell browser files (seated-posture, loaded-mesh) on either side; the runtime three.js view of Robert and the child.

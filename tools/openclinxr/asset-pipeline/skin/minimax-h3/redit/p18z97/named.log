@@ -1,0 +1,163 @@
+
+ RUN  v4.1.5 /Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station
+
+stdout | packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-shipped-teeth-carry-their-texture.test.ts > the shipped teeth carry their own CC0 texture > T3 MAPS-TOIGO P2: tool path forged as a suffix word REDs
+PLANT P2 suffix-forged tool word on mpfb-gown-ed-robert-hayes.glb: before=[sh -c cp "$1" "$2" && python3 tools/openclinxr/asset-pipeline/eyes/apply_vitruvi...] after=[y_vitruvian_eye_texture.py --glb "$2" --colour brown --block-key vitruvianEyeSwapR120M x {pre} {out}...]
+
+ ❯ packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-shipped-teeth-carry-their-texture.test.ts (35 tests | 6 failed | 1 skipped) 1752ms
+     × T1-T3: all 12 actors carry a fitted textured pair, valid weights, and swap or bake-native lineage 537ms
+     × R4: T3 refuses a second Robert genesis producer 13ms
+     × M3 legacy bypass and combined-shape pins fail closed on sha or depth change 5ms
+     × T3 MAPS-TOIGO P1: tool path forged as a prefix word REDs 5ms
+     × T3 MAPS-TOIGO P2: tool path forged as a suffix word REDs 15ms
+     × P2 regression guard: T3 refuses Robert's unregistered post-export tool with intact SHA links 16ms
+stdout | packages/openclinxr/stations/makeclothes-evidence/src/makeclothes/the-shipped-mpfb-garments-record-source-mhclo.test.ts > the shipped MPFB garments record source-family provenance > (7) peel depth per shipped gown sidecar: robert reaches the bake in 2 peels
+peel depth per gown sidecar: {"mpfb-gown-adult-patient.glb":"no --python reachable (refuses)","mpfb-gown-ed-robert-hayes.glb":"3 peels to --python","mpfb-gown-inspect.glb":"no --python reachable (refuses)"}
+
+ ❯ packages/openclinxr/stations/makeclothes-evidence/src/makeclothes/the-shipped-mpfb-garments-record-source-mhclo.test.ts (17 tests | 2 failed) 298ms
+     × P2: refuses Robert's unregistered post-export tool with intact SHA links 31ms
+     × (7) peel depth per shipped gown sidecar: robert reaches the bake in 2 peels 3ms
+
+ Test Files  2 failed (2)
+      Tests  8 failed | 43 passed | 1 skipped (52)
+   Start at  14:15:52
+   Duration  2.43s (transform 123ms, setup 0ms, import 235ms, tests 2.05s, environment 0ms)
+
+stderr | packages/openclinxr/stations/makeclothes-evidence/src/makeclothes/the-shipped-mpfb-garments-record-source-mhclo.test.ts > the shipped MPFB garments record source-family provenance > P2: refuses Robert's unregistered post-export tool with intact SHA links
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-shipped-teeth-carry-their-texture.test.ts > the shipped teeth carry their own CC0 texture > T1-T3: all 12 actors carry a fitted textured pair, valid weights, and swap or bake-native lineage
+AssertionError: KNOWN_GOOD mpfb-peds-parent-aisha.glb T1/T2 PASS split={"teeth":{"jawLower":0.3309297882193865,"jaw":0.16724992224973514,"head":0.5966495042872809,"tongue":0},"tongue":{"jawLower":0,"jaw":0,"head":0.001447850197048397,"tongue":0.9985521498029516}}
+teeth/tongue swap failures (1/12):
+mpfb-gown-ed-robert-hayes.glb: T3 post-export peel mpfb-gown-ed-robert-hayes.glb: stacked levels, peel at most once: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "mpfb-gown-ed-robert-hayes.glb: T3 post-export peel mpfb-gown-ed-robert-hayes.glb: stacked levels, peel at most once",
++ ]
+
+ ❯ packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-shipped-teeth-carry-their-texture.test.ts:669:7
+    667|       problems,
+    668|       `${knownGood}\nteeth/tongue swap failures (${problems.length}/12…
+    669|     ).toEqual([]);
+       |       ^
+    670|   }, 1_800_000);
+    671|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯
+
+ FAIL  packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-shipped-teeth-carry-their-texture.test.ts > the shipped teeth carry their own CC0 texture > R4: T3 refuses a second Robert genesis producer
+Error: T3 post-export peel mpfb-gown-ed-robert-hayes.glb: stacked levels, peel at most once
+ ❯ validateT3 packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-shipped-teeth-carry-their-texture.test.ts:562:13
+    560|     }
+    561|     if (postExportLevelPreserves(priorLevel?.derivationArgv, "teeth-sw…
+    562|       throw new Error(`T3 post-export peel ${actor}: stacked levels, p…
+       |             ^
+    563|     }
+    564|     const inner = lineageLevels(recorded as unknown as Record<string, …
+ ❯ packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-shipped-teeth-carry-their-texture.test.ts:717:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯
+
+ FAIL  packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-shipped-teeth-carry-their-texture.test.ts > the shipped teeth carry their own CC0 texture > M3 legacy bypass and combined-shape pins fail closed on sha or depth change
+AssertionError: setup: robert-hayes chain depth: expected 4 to be 3 // Object.is equality
+
+- Expected
++ Received
+
+- 3
++ 4
+
+ ❯ packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-shipped-teeth-carry-their-texture.test.ts:1039:80
+    1037|     const rhGlb = parseGlb(join(DIR, rhActor));
+    1038|     const rhSidecar = sidecarFor(rhActor);
+    1039|     expect(lineageLevels(rhSidecar).length, "setup: robert-hayes chain…
+       |                                                                                ^
+    1040|     validateT3(rhActor, rhGlb, rhSidecar);
+    1041|     const rhShaPlant = JSON.parse(JSON.stringify(rhSidecar)) as Record…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯
+
+ FAIL  packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-shipped-teeth-carry-their-texture.test.ts > the shipped teeth carry their own CC0 texture > T3 MAPS-TOIGO P1: tool path forged as a prefix word REDs
+AssertionError: setup: robert top level names the maps stage: expected 'sh -c cp "$1" "$2" && python3 tools/o…' to contain 'tools/openclinxr/asset-pipeline/makec…'
+
+Expected: "tools/openclinxr/asset-pipeline/makeclothes/apply_hair_material_maps.py"
+Received: "sh -c cp "$1" "$2" && python3 tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py --glb "$2" --colour brown --block-key vitruvianEyeSwapR120M x {pre} {out}"
+
+ ❯ packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-shipped-teeth-carry-their-texture.test.ts:1128:68
+    1126|     const top = lineageLevels(planted)[0]!;
+    1127|     const before = (top.derivationArgv ?? []).join(" ");
+    1128|     expect(before, "setup: robert top level names the maps stage").toC…
+       |                                                                    ^
+    1129|       "tools/openclinxr/asset-pipeline/makeclothes/apply_hair_material…
+    1130|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯
+
+ FAIL  packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-shipped-teeth-carry-their-texture.test.ts > the shipped teeth carry their own CC0 texture > T3 MAPS-TOIGO P2: tool path forged as a suffix word REDs
+AssertionError: expected 'sh -c cp "$1" "$2" && python3 tools/o…' to match /-FORGED/
+
+- Expected:
+/-FORGED/
+
++ Received:
+"sh -c cp \"$1\" \"$2\" && python3 tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py --glb \"$2\" --colour brown --block-key vitruvianEyeSwapR120M x {pre} {out}"
+
+ ❯ packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-shipped-teeth-carry-their-texture.test.ts:1159:19
+    1157|     console.info(`PLANT P2 suffix-forged tool word on ${actor}: before…
+    1158|     expect(before).not.toMatch(/-FORGED/);
+    1159|     expect(after).toMatch(/-FORGED/);
+       |                   ^
+    1160|     expect(() => validateT3(actor, glb, planted)).toThrow(
+    1161|       /preImageSha256 undefined != recordedBefore\.outputSha256 undefi…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/8]⎯
+
+ FAIL  packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-shipped-teeth-carry-their-texture.test.ts > the shipped teeth carry their own CC0 texture > P2 regression guard: T3 refuses Robert's unregistered post-export tool with intact SHA links
+Error: T3 post-export peel mpfb-gown-ed-robert-hayes.glb: stacked levels, peel at most once
+ ❯ validateT3 packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-shipped-teeth-carry-their-texture.test.ts:562:13
+    560|     }
+    561|     if (postExportLevelPreserves(priorLevel?.derivationArgv, "teeth-sw…
+    562|       throw new Error(`T3 post-export peel ${actor}: stacked levels, p…
+       |             ^
+    563|     }
+    564|     const inner = lineageLevels(recorded as unknown as Record<string, …
+ ❯ packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-shipped-teeth-carry-their-texture.test.ts:1170:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/8]⎯
+
+ FAIL  packages/openclinxr/stations/makeclothes-evidence/src/makeclothes/the-shipped-mpfb-garments-record-source-mhclo.test.ts > the shipped MPFB garments record source-family provenance > P2: refuses Robert's unregistered post-export tool with intact SHA links
+AssertionError: expected -1 to be greater than or equal to 0
+ ❯ packages/openclinxr/stations/makeclothes-evidence/src/makeclothes/the-shipped-mpfb-garments-record-source-mhclo.test.ts:200:23
+    198|     const tool = "tools/openclinxr/asset-pipeline/makeclothes/apply_ha…
+    199|     const toolIndex = top.derivationArgv.indexOf(tool);
+    200|     expect(toolIndex).toBeGreaterThanOrEqual(0);
+       |                       ^
+    201|     expect(top.preImageSha256).toBe(top.recordedBefore.outputSha256);
+    202|     top.derivationArgv[toolIndex] = "tools/openclinxr/asset-pipeline/m…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/8]⎯
+
+ FAIL  packages/openclinxr/stations/makeclothes-evidence/src/makeclothes/the-shipped-mpfb-garments-record-source-mhclo.test.ts > the shipped MPFB garments record source-family provenance > (7) peel depth per shipped gown sidecar: robert reaches the bake in 2 peels
+AssertionError: expected '3 peels to --python' to be '2 peels to --python' // Object.is equality
+
+Expected: "2 peels to --python"
+Received: "3 peels to --python"
+
+ ❯ packages/openclinxr/stations/makeclothes-evidence/src/makeclothes/the-shipped-mpfb-garments-record-source-mhclo.test.ts:288:53
+    286|     // eslint-disable-next-line no-console
+    287|     console.log(`peel depth per gown sidecar: ${JSON.stringify(depths)…
+    288|     expect(depths["mpfb-gown-ed-robert-hayes.glb"]).toBe("2 peels to -…
+       |                                                     ^
+    289|     expect(edBakeLineage(
+    290|       (JSON.parse(readFileSync(join(DIR, "mpfb-gown-ed-robert-hayes.pr…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/8]⎯
+

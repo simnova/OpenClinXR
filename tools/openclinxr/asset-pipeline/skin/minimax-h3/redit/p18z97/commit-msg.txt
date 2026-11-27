@@ -1,0 +1,12 @@
+Eyes 18z97: Vitruvian eyes on Robert and the child as a level over the maps level
+
+Robert d0c15d7166cd -> afe3a701746f, child 82bd15663737 -> e48e298e5294: the 18z82
+swap (apply_vitruvian_eye_texture.py, -r120m brown/green, eye roughness 0.1) as the
+newest byteLineage level (redit/p18z97/ship.py). T3 peels each registered stage at
+most once (P4 and new P4b still refuse; both fail with the check disabled); M3, P1,
+P2, R4 and garment P2/(7) re-indexed for depth 4. Child iris pins, HB-04 ladder row
+via repin-decimation-rows.py, face_realism chain sha via redit/p18z97/repin_chain.py;
+peds iris (3) nurse/street pins stale since 18z82 fixed. Robert 46 and child 134 test
+files: every failure also fails on HEAD bytes (redit/p18z97/headrun.py).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

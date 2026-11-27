@@ -1,0 +1,212 @@
+
+ RUN  v4.1.5 /Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station
+
+ ❯ packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-peds-cast-iris-matches-its-authored-eye-colour.test.ts (4 tests | 2 failed) 105ms
+     × (3) NET: actors authoring NO eye colour keep their role default 25ms
+     × (4) NET: Maya ships her RECORDED case colour, and the refusal still fires on hazel 24ms
+1-ULP before=a39c95cb2ccae20755296dee0a30e4ac0bd55c7a0e32d03969f23508305171cc after=b225f430dbd0492799b6f2dbc07c06065b1396b61f70a05be284df7b6ddb3782
+material-only before=a39c95cb2ccae20755296dee0a30e4ac0bd55c7a0e32d03969f23508305171cc after=a39c95cb2ccae20755296dee0a30e4ac0bd55c7a0e32d03969f23508305171cc
+prepend-mesh before=a39c95cb2ccae20755296dee0a30e4ac0bd55c7a0e32d03969f23508305171cc after=40ff35c419e1b34fa20d6e35fd792be1c995b3ec1bb1caccb7364060ad1fdde9
+index-retype before=be22d348acf23690ae2c1d6704ffa167c7fcf969ac15d87edbce562450e03316 after=78d860f9eebc24a59522966ece290713876c009162768ff0080a9c2e29acb5bc
+sparse-override before=a39c95cb2ccae20755296dee0a30e4ac0bd55c7a0e32d03969f23508305171cc after=257e58fdf2a3da08ae38642fe7715d70102234b653cddff663582877c02c8a1e
+forged-role before=70da011c5e280dcdbf6f871467d2cf916d51734830fa7db954ff1876b85e87e9 after=eed0976d8924cbfacc5635a3d470551d17b6cd9db19d76bf588eb6193fea8c17
+ ❯ packages/openclinxr/stations/humanoid-vetting-evidence/src/humanoid-vetting/the-shipped-lower-is-fitted-asset-geometry-not-a-shell.test.ts (9 tests | 6 failed) 585ms
+     × source .obj files are present so the discriminator can run 3ms
+     × COUNTERWEIGHT: nurse scrub pants stay 1352 faces x 2 = 2704 tris 0ms
+     × COUNTERWEIGHT: street straight-leg jeans stay 2854 faces x 2 = 5708 tris 0ms
+     × family-partner lower tris equal the chosen bootcut .obj faces x 2 0ms
+     × FIT-TIME faces x 2: PANTS_FIT 4216 == tightjeans.obj 2108 x 2 0ms
+     × the remaining-cover-shell report exists and the materializer fail-closes female stems 2ms
+ ❯ tools/openclinxr/evidence/rig-fit/the-waistband-ratio-is-bounded-not-merely-recorded.test.ts (4 tests | 1 failed) 9ms
+     × (1) RED: the artifact covers every shipped MPFB GLB 6ms
+ ❯ tools/openclinxr/evidence/model-vetting-tools/external-tool-cagematch.test.ts (3 tests | 2 failed) 38ms
+     × the mesh2motion probe reports a real skeleton with a bone count and named joints 25ms
+     × the infinigen probe reports a triangle count and a generation wall-clock for a real room 9ms
+
+ Test Files  4 failed | 18 passed | 1 skipped (23)
+      Tests  11 failed | 85 passed | 1 expected fail | 4 skipped (101)
+   Start at  14:20:56
+   Duration  9.33s (transform 1.15s, setup 0ms, import 4.55s, tests 3.28s, environment 1ms)
+
+stderr | packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-peds-cast-iris-matches-its-authored-eye-colour.test.ts > the peds cast's iris matches its authored eye colour > (3) NET: actors authoring NO eye colour keep their role default
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-peds-cast-iris-matches-its-authored-eye-colour.test.ts > the peds cast's iris matches its authored eye colour > (4) NET: Maya ships her RECORDED case colour, and the refusal still fires on hazel
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 11 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/openclinxr/evidence/model-vetting-tools/external-tool-cagematch.test.ts > the candidate tools were actually run (#77) > the mesh2motion probe reports a real skeleton with a bone count and named joints
+AssertionError: mesh2motion blocked: Mesh2Motion not installed at /Users/patrick/.openclinxr-tools/mesh2motion-app. Install: git clone https://github.com/Mesh2Motion/mesh2motion-app.git && npm install. Remove with: rm -rf /Users/patrick/.openclinxr-tools/mesh2motion-app: expected 'blocked' to be 'ran' // Object.is equality
+
+Expected: "ran"
+Received: "blocked"
+
+ ❯ tools/openclinxr/evidence/model-vetting-tools/external-tool-cagematch.test.ts:147:77
+    145|       // one is about what a successful run must carry. Fail loudly so…
+    146|       // used to satisfy this contract by omission.
+    147|       expect(entry!.status, `mesh2motion blocked: ${entry!.blockedReas…
+       |                                                                             ^
+    148|     }
+    149|     expect(entry!.skeleton?.boneCount, "a rig with no bones is not a r…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/11]⎯
+
+ FAIL  tools/openclinxr/evidence/model-vetting-tools/external-tool-cagematch.test.ts > the candidate tools were actually run (#77) > the infinigen probe reports a triangle count and a generation wall-clock for a real room
+AssertionError: infinigen blocked: Infinigen not installed. Expected venv python at /Users/patrick/.openclinxr-tools/infinigen/venv/bin/python and source at /Users/patrick/.openclinxr-tools/infinigen/source. Install (Python 3.11): python3.11 -m venv /Users/patrick/.openclinxr-tools/infinigen/venv && source /Users/patrick/.openclinxr-tools/infinigen/venv/bin/activate && cd /Users/patrick/.openclinxr-tools/infinigen/source && INFINIGEN_MINIMAL_INSTALL=True pip install -e .  Remove with: rm -rf /Users/patrick/.openclinxr-tools/infinigen/venv /Users/patrick/.openclinxr-tools/infinigen/source: expected 'blocked' to be 'ran' // Object.is equality
+
+Expected: "ran"
+Received: "blocked"
+
+ ❯ tools/openclinxr/evidence/model-vetting-tools/external-tool-cagematch.test.ts:162:75
+    160|     expect(entry, "no infinigen entry in the report").toBeDefined();
+    161|     if (entry!.status === "blocked") {
+    162|       expect(entry!.status, `infinigen blocked: ${entry!.blockedReason…
+       |                                                                           ^
+    163|     }
+    164|     // The two numbers that decide whether this is usable at all: what…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/11]⎯
+
+ FAIL  tools/openclinxr/evidence/rig-fit/the-waistband-ratio-is-bounded-not-merely-recorded.test.ts > the waistband ratio is bounded, not merely recorded > (1) RED: the artifact covers every shipped MPFB GLB
+AssertionError: artifact scanned 19; 20 GLBs ship today: expected 19 to be 20 // Object.is equality
+
+- Expected
++ Received
+
+- 20
++ 19
+
+ ❯ tools/openclinxr/evidence/rig-fit/the-waistband-ratio-is-bounded-not-merely-recorded.test.ts:150:78
+    148|     const scanned = JSON.parse(readFileSync(ARTIFACT, "utf8")).glbFile…
+    149|     const total = readdirSync(GENERATED).filter((f) => f.endsWith(".gl…
+    150|     expect(scanned, `artifact scanned ${scanned}; ${total} GLBs ship t…
+       |                                                                              ^
+    151|     expect(shipped.length, "MPFB GLBs on disk").toBeGreaterThan(0);
+    152|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/11]⎯
+
+ FAIL  packages/openclinxr/stations/humanoid-vetting-evidence/src/humanoid-vetting/the-shipped-lower-is-fitted-asset-geometry-not-a-shell.test.ts > the shipped lower is fitted asset geometry, not a shell > source .obj files are present so the discriminator can run
+AssertionError: /Volumes/files/src/OpenClinXR/.openclinxr-local/provider-cache/garments/sources/makehuman-pants02/clothes/elvs_jeans_bootcut/mens_elv_jeans1f.obj: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ packages/openclinxr/stations/humanoid-vetting-evidence/src/humanoid-vetting/the-shipped-lower-is-fitted-asset-geometry-not-a-shell.test.ts:155:50
+    153| describe("the shipped lower is fitted asset geometry, not a shell", ()…
+    154|   it("source .obj files are present so the discriminator can run", () …
+    155|     expect(existsSync(BOOTCUT_OBJ), BOOTCUT_OBJ).toBe(true);
+       |                                                  ^
+    156|     expect(existsSync(CARGO_OBJ), CARGO_OBJ).toBe(true);
+    157|     expect(existsSync(FEMALE_JEANS_OBJ), FEMALE_JEANS_OBJ).toBe(true);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/11]⎯
+
+ FAIL  packages/openclinxr/stations/humanoid-vetting-evidence/src/humanoid-vetting/the-shipped-lower-is-fitted-asset-geometry-not-a-shell.test.ts > the shipped lower is fitted asset geometry, not a shell > COUNTERWEIGHT: nurse scrub pants stay 1352 faces x 2 = 2704 tris
+Error: missing artifact
+ ❯ packages/openclinxr/stations/humanoid-vetting-evidence/src/humanoid-vetting/the-shipped-lower-is-fitted-asset-geometry-not-a-shell.test.ts:163:61
+    161|
+    162|   it("COUNTERWEIGHT: nurse scrub pants stay 1352 faces x 2 = 2704 tris…
+    163|     if (!existsSync(SCRUB_OBJ) || !existsSync(NURSE)) throw new Error(…
+       |                                                             ^
+    164|     const faces = objFaceCount(SCRUB_OBJ);
+    165|     const tris = await lowerTriangleCount(NURSE, /scrub_pants/i);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/11]⎯
+
+ FAIL  packages/openclinxr/stations/humanoid-vetting-evidence/src/humanoid-vetting/the-shipped-lower-is-fitted-asset-geometry-not-a-shell.test.ts > the shipped lower is fitted asset geometry, not a shell > COUNTERWEIGHT: street straight-leg jeans stay 2854 faces x 2 = 5708 tris
+Error: missing artifact
+ ❯ packages/openclinxr/stations/humanoid-vetting-evidence/src/humanoid-vetting/the-shipped-lower-is-fitted-asset-geometry-not-a-shell.test.ts:171:63
+    169|
+    170|   it("COUNTERWEIGHT: street straight-leg jeans stay 2854 faces x 2 = 5…
+    171|     if (!existsSync(STREET_OBJ) || !existsSync(STREET)) throw new Erro…
+       |                                                               ^
+    172|     const faces = objFaceCount(STREET_OBJ);
+    173|     const tris = await lowerTriangleCount(STREET, /straight_leg_jeans_…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/11]⎯
+
+ FAIL  packages/openclinxr/stations/humanoid-vetting-evidence/src/humanoid-vetting/the-shipped-lower-is-fitted-asset-geometry-not-a-shell.test.ts > the shipped lower is fitted asset geometry, not a shell > family-partner lower tris equal the chosen bootcut .obj faces x 2
+Error: ENOENT: no such file or directory, open '/Volumes/files/src/OpenClinXR/.openclinxr-local/provider-cache/garments/sources/makehuman-pants02/clothes/elvs_jeans_bootcut/mens_elv_jeans1f.obj'
+ ❯ objFaceCount packages/openclinxr/stations/humanoid-vetting-evidence/src/humanoid-vetting/the-shipped-lower-is-fitted-asset-geometry-not-a-shell.test.ts:132:16
+    130|
+    131| function objFaceCount(path: string): number {
+    132|   const text = readFileSync(path, "utf8");
+       |                ^
+    133|   let n = 0;
+    134|   for (const line of text.split("\n")) {
+ ❯ packages/openclinxr/stations/humanoid-vetting-evidence/src/humanoid-vetting/the-shipped-lower-is-fitted-asset-geometry-not-a-shell.test.ts:179:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/11]⎯
+
+ FAIL  packages/openclinxr/stations/humanoid-vetting-evidence/src/humanoid-vetting/the-shipped-lower-is-fitted-asset-geometry-not-a-shell.test.ts > the shipped lower is fitted asset geometry, not a shell > FIT-TIME faces x 2: PANTS_FIT 4216 == tightjeans.obj 2108 x 2
+Error: ENOENT: no such file or directory, open '/Volumes/files/src/OpenClinXR/.openclinxr-local/provider-cache/garments/sources/makehuman-pants02/clothes/punkduck_female_tight_jeans/tightjeans.obj'
+ ❯ objFaceCount packages/openclinxr/stations/humanoid-vetting-evidence/src/humanoid-vetting/the-shipped-lower-is-fitted-asset-geometry-not-a-shell.test.ts:132:16
+    130|
+    131| function objFaceCount(path: string): number {
+    132|   const text = readFileSync(path, "utf8");
+       |                ^
+    133|   let n = 0;
+    134|   for (const line of text.split("\n")) {
+ ❯ packages/openclinxr/stations/humanoid-vetting-evidence/src/humanoid-vetting/the-shipped-lower-is-fitted-asset-geometry-not-a-shell.test.ts:186:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/11]⎯
+
+ FAIL  packages/openclinxr/stations/humanoid-vetting-evidence/src/humanoid-vetting/the-shipped-lower-is-fitted-asset-geometry-not-a-shell.test.ts > the shipped lower is fitted asset geometry, not a shell > the remaining-cover-shell report exists and the materializer fail-closes female stems
+AssertionError: /Volumes/files/src/OpenClinXR/.openclinxr-local/provider-cache/garments/sources/makehuman-pants02/clothes/punkduck_female_tight_jeans/tightjeans.obj: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ packages/openclinxr/stations/humanoid-vetting-evidence/src/humanoid-vetting/the-shipped-lower-is-fitted-asset-geometry-not-a-shell.test.ts:234:60
+    232|     expect(existsSync(ACQUISITION), ACQUISITION).toBe(true);
+    233|     expect(statSync(ACQUISITION).size, "acquisition report min-bytes 9…
+    234|     expect(existsSync(FEMALE_JEANS_OBJ), FEMALE_JEANS_OBJ).toBe(true);
+       |                                                            ^
+    235|     const src = readFileSync(MATERIALIZER, "utf8");
+    236|     expect(src.includes('MISSING_FEMALE_COVERING_LOWER = "missing_fema…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/11]⎯
+
+ FAIL  packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-peds-cast-iris-matches-its-authored-eye-colour.test.ts > the peds cast's iris matches its authored eye colour > (3) NET: actors authoring NO eye colour keep their role default
+AssertionError: nurse fallback stays blue: expected '4034a51aa504' to be '572ddc93ab3e' // Object.is equality
+
+Expected: "572ddc93ab3e"
+Received: "4034a51aa504"
+
+ ❯ packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-peds-cast-iris-matches-its-authored-eye-colour.test.ts:121:88
+    119|   it("(3) NET: actors authoring NO eye colour keep their role default"…
+    120|     // Refuses (c). Repainting the role table brown would satisfy (1) …
+    121|     expect((await iris("mpfb-clinical-nurse-adult")).sha, "nurse fallb…
+       |                                                                                        ^
+    122|     // st-viteye r2: the family/patient fallbacks are carried by the V…
+    123|     // resamples (role default green/brown through the same slot). Unm…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/11]⎯
+
+ FAIL  packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-peds-cast-iris-matches-its-authored-eye-colour.test.ts > the peds cast's iris matches its authored eye colour > (4) NET: Maya ships her RECORDED case colour, and the refusal still fires on hazel
+AssertionError: mpfb-peds-patient-child ships her resolved case colour (green, #681): expected 'e30d239a4418' to be 'b9864ac4f4fa' // Object.is equality
+
+Expected: "b9864ac4f4fa"
+Received: "e30d239a4418"
+
+ ❯ packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-peds-cast-iris-matches-its-authored-eye-colour.test.ts:137:93
+    135|     // comment), the manifest updated, the GLB re-baked. Not silent: r…
+    136|     const got = await iris("mpfb-peds-patient-child");
+    137|     expect(got.sha, "mpfb-peds-patient-child ships her resolved case c…
+       |                                                                                             ^
+    138|     expect(got.name, "and the declared texture is the pack's green_eye…
+    139|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/11]⎯
+

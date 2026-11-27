@@ -344,7 +344,7 @@
       }
     },
     "peds_patient_child": {
-      "glb_sha256": "82bd15663737ea871e62df917db5c36e16ff447bd88ad3b973e0b15d548e12ce",
+      "glb_sha256": "e48e298e5294e4868a8046cc9acca7f9b0c3c7ba18d2bcdbd5517c7acb195ac6",
       "skin_tone_rgb": [0.84, 0.70, 0.60],
       "overrides": {
         "lips": { "ratio": 1.0 },

@@ -1,0 +1,173 @@
+
+ RUN  v4.1.5 /Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station
+
+ ❯ apps/api/src/app.test.ts (90 tests | 1 failed) 1346ms
+     × accepts scaffold capture candidates only after reviewed metadata decisions without clearing gates 7ms
+ ❯ tools/openclinxr/evidence/skin-footprint-inpaint/the-nurse-hide-footprint-is-filled-from-its-own-skin.test.ts (21 tests | 1 failed) 8538ms
+     × measures the installed GLB with the tool 574ms
+ ❯ tools/openclinxr/evidence/garment-surface-stale/no-orphan-skin-slivers.test.ts (4 tests | 2 failed) 5ms
+     × (1) RED (FIXED #350): the skin carries no visible orphan slivers 4ms
+     × (3) NET known-good: the skin is not gutted to clear the slivers 1ms
+1-ULP before=a39c95cb2ccae20755296dee0a30e4ac0bd55c7a0e32d03969f23508305171cc after=b225f430dbd0492799b6f2dbc07c06065b1396b61f70a05be284df7b6ddb3782
+material-only before=a39c95cb2ccae20755296dee0a30e4ac0bd55c7a0e32d03969f23508305171cc after=a39c95cb2ccae20755296dee0a30e4ac0bd55c7a0e32d03969f23508305171cc
+prepend-mesh before=a39c95cb2ccae20755296dee0a30e4ac0bd55c7a0e32d03969f23508305171cc after=40ff35c419e1b34fa20d6e35fd792be1c995b3ec1bb1caccb7364060ad1fdde9
+index-retype before=be22d348acf23690ae2c1d6704ffa167c7fcf969ac15d87edbce562450e03316 after=78d860f9eebc24a59522966ece290713876c009162768ff0080a9c2e29acb5bc
+sparse-override before=a39c95cb2ccae20755296dee0a30e4ac0bd55c7a0e32d03969f23508305171cc after=257e58fdf2a3da08ae38642fe7715d70102234b653cddff663582877c02c8a1e
+forged-role before=70da011c5e280dcdbf6f871467d2cf916d51734830fa7db954ff1876b85e87e9 after=eed0976d8924cbfacc5635a3d470551d17b6cd9db19d76bf588eb6193fea8c17
+ ❯ tools/openclinxr/evidence/cast-readiness-stale/the-api-readiness-surface-weighs-shipped-geometry.test.ts (4 tests | 1 failed) 275ms
+     × (1) the ED station is not devReady, and names an honest measured-geometry reason 99ms
+
+ Test Files  4 failed | 8 passed (12)
+      Tests  5 failed | 306 passed (311)
+   Start at  14:17:58
+   Duration  63.83s (transform 2.07s, setup 0ms, import 6.33s, tests 56.67s, environment 0ms)
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/no-orphan-skin-slivers.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/no-orphan-skin-slivers.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/no-orphan-skin-slivers.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/no-orphan-skin-slivers.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/no-orphan-skin-slivers.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/no-orphan-skin-slivers.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/no-orphan-skin-slivers.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/no-orphan-skin-slivers.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/no-orphan-skin-slivers.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  apps/api/src/app.test.ts > OpenClinXR API shell > accepts scaffold capture candidates only after reviewed metadata decisions without clearing gates
+AssertionError: expected 'ed_chest_pain_priority_v1' to be 'peds_asthma_parent_anxiety_v1' // Object.is equality
+
+Expected: "peds_asthma_parent_anxiety_v1"
+Received: "ed_chest_pain_priority_v1"
+
+ ❯ apps/api/src/app.test.ts:2705:45
+    2703|     const scaffold = reviewPacket.runtimeEvidenceCaptureScaffold;
+    2704|
+    2705|     expect(reviewPacket.selectedScenarioId).toBe("peds_asthma_parent_a…
+       |                                             ^
+    2706|     expect(scaffold).toMatchObject({
+    2707|       runtimeEvidenceCandidateCount: 3,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  tools/openclinxr/evidence/cast-readiness-stale/the-api-readiness-surface-weighs-shipped-geometry.test.ts > the API readiness surface weighs shipped geometry (#705) > (1) the ED station is not devReady, and names an honest measured-geometry reason
+AssertionError: ED must weigh the measured artifact (129,910 over three shipped GLBs + 54,000 declared remainder = 183,910, teeth swap + decimation tsk_27e0cec12cab410d), not the 108,000 declarations-only sum: expected 158998 to be 183910 // Object.is equality
+
+- Expected
++ Received
+
+- 183910
++ 158998
+
+ ❯ tools/openclinxr/evidence/cast-readiness-stale/the-api-readiness-surface-weighs-shipped-geometry.test.ts:138:7
+    136|       "ED must weigh the measured artifact (129,910 over three shipped…
+    137|         + "remainder = 183,910, teeth swap + decimation tsk_27e0cec12c…
+    138|     ).toBe(183_910);
+       |       ^
+    139|     expect(
+    140|       row.stationBudget.blockers,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  tools/openclinxr/evidence/garment-surface-stale/no-orphan-skin-slivers.test.ts > no orphan skin slivers at the garment edges > (1) RED (FIXED #350): the skin carries no visible orphan slivers
+AssertionError: orphan skin components wider than 8 mm: expected [ …(9) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "mpfb-clinical-physician-adult.glb: 3 slivers over 8mm [47mm/12v, 47mm/12v, 80mm/8v]",
++   "mpfb-family-partner-adult.glb: 4 slivers over 8mm [112mm/12v, 27mm/12v, 46mm/8v, 27mm/12v]",
++   "mpfb-gown-adult-patient.glb: 3 slivers over 8mm [14mm/12v, 34mm/11v, 14mm/12v]",
++   "mpfb-gown-ed-robert-hayes.glb: 3 slivers over 8mm [14mm/12v, 34mm/11v, 14mm/12v]",
++   "mpfb-gown-inspect.glb: 3 slivers over 8mm [59mm/3v, 14mm/3v, 60mm/9v]",
++   "mpfb-ob-patient-aisha.glb: 6 slivers over 8mm [73mm/11v, 16mm/10v, 15mm/12v, 73mm/11v, 16mm/10v]",
++   "mpfb-peds-nurse-kevin.glb: 2 slivers over 8mm [12mm/8v, 12mm/8v]",
++   "mpfb-peds-parent-aisha.glb: 5 slivers over 8mm [76mm/12v, 67mm/9v, 76mm/12v, 45mm/8v, 54mm/6v]",
++   "mpfb-viseme-inspect.glb: 6 slivers over 8mm [73mm/11v, 16mm/10v, 15mm/12v, 73mm/11v, 16mm/10v]",
++ ]
+
+ ❯ tools/openclinxr/evidence/garment-surface-stale/no-orphan-skin-slivers.test.ts:166:7
+    164|         .map((r) => `${r.file}: ${r.orphanSlivers.length} slivers over…
+    165|       `orphan skin components wider than ${MAX_ORPHAN_EXTENT_MM} mm`,
+    166|     ).toEqual([]);
+       |       ^
+    167|   });
+    168|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  tools/openclinxr/evidence/garment-surface-stale/no-orphan-skin-slivers.test.ts > no orphan skin slivers at the garment edges > (3) NET known-good: the skin is not gutted to clear the slivers
+AssertionError: skin below 19000 triangles: expected [ …(10) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "mpfb-clinical-nurse-adult.glb: skinTris=8236",
++   "mpfb-clinical-physician-adult.glb: skinTris=8054",
++   "mpfb-family-partner-adult.glb: skinTris=8885",
++   "mpfb-gown-adult-patient.glb: skinTris=9810",
++   "mpfb-gown-ed-robert-hayes.glb: skinTris=9810",
++   "mpfb-gown-inspect.glb: skinTris=9808",
++   "mpfb-ob-patient-aisha.glb: skinTris=7060",
++   "mpfb-peds-nurse-kevin.glb: skinTris=11671",
++   "mpfb-peds-parent-aisha.glb: skinTris=18320",
++   "mpfb-viseme-inspect.glb: skinTris=7060",
++ ]
+
+ ❯ tools/openclinxr/evidence/garment-surface-stale/no-orphan-skin-slivers.test.ts:184:61
+    182|       .filter((r) => r.skinTris < MIN_SKIN_TRIS)
+    183|       .map((r) => `${r.file}: skinTris=${r.skinTris}`);
+    184|     expect(gutted, `skin below ${MIN_SKIN_TRIS} triangles`).toEqual([]…
+       |                                                             ^
+    185|   });
+    186|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  tools/openclinxr/evidence/skin-footprint-inpaint/the-nurse-hide-footprint-is-filled-from-its-own-skin.test.ts > the nurse hide-mask footprint is filled from its own skin > measures the installed GLB with the tool
+AssertionError: expected 'unknown' to contain 'Apache'
+
+Expected: "Apache"
+Received: "unknown"
+
+ ❯ tools/openclinxr/evidence/skin-footprint-inpaint/the-nurse-hide-footprint-is-filled-from-its-own-skin.test.ts:264:27
+    262|     expect(M.islandCount).toBe(ISLAND_COUNT);
+    263|     expect(M.cv2.version).toBe("5.0.0");
+    264|     expect(M.cv2.licence).toContain("Apache");
+       |                           ^
+    265|     console.log(`blackfrac=${M.footprintBlackFrac} texels=${M.footprin…
+    266|   }, 300_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+

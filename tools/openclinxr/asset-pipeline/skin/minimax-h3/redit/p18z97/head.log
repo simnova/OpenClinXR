@@ -1,0 +1,555 @@
+
+ RUN  v4.1.5 /Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station
+
+ ❯ tools/openclinxr/evidence/skin-footprint-inpaint/the-nurse-hide-footprint-is-filled-from-its-own-skin.test.ts (21 tests | 1 failed) 8383ms
+     × measures the installed GLB with the tool 500ms
+ ❯ apps/api/src/app.test.ts (90 tests | 1 failed) 1316ms
+     × accepts scaffold capture candidates only after reviewed metadata decisions without clearing gates 7ms
+ ❯ packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts (5 tests | 1 failed) 730ms
+     × recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard) 392ms
+ ❯ tools/openclinxr/evidence/cast-readiness-stale/the-api-readiness-surface-weighs-shipped-geometry.test.ts (4 tests | 1 failed) 273ms
+     × (1) the ED station is not devReady, and names an honest measured-geometry reason 100ms
+ ❯ packages/openclinxr/stations/makeclothes-evidence/src/makeclothes/every-humanoid-basecolorfactor-is-resolved.test.ts (10 tests | 1 failed) 132ms
+     × COUNTERWEIGHT: every row origin cites a numeric literal in the tree, or honestly declares no literal on a refusal-exempt row 67ms
+ ❯ tools/openclinxr/evidence/rig-fit/every-shipped-trouser-waistband-is-measured.test.ts (4 tests | 2 failed) 41ms
+     × (1) RED: the population is enumerated from the shipped directory, not from a literal list 4ms
+     × (4) KNOWN-GOOD: every recorded row is reproduced by the same instrument on the shipped bytes 35ms
+ ❯ tools/openclinxr/evidence/exam-pipeline/blueprint-voice-simulation-spike.test.ts (5 tests | 1 failed) 32ms
+     × runs a deterministic mock voice loop without claiming local model or Quest readiness 13ms
+ ❯ tools/openclinxr/evidence/rig-fit/the-waistband-ratio-is-bounded-not-merely-recorded.test.ts (4 tests | 1 failed) 5ms
+     × (1) RED: the artifact covers every shipped MPFB GLB 3ms
+ ❯ tools/openclinxr/evidence/garment-surface-stale/no-orphan-skin-slivers.test.ts (4 tests | 2 failed) 5ms
+     × (1) RED (FIXED #350): the skin carries no visible orphan slivers 4ms
+     × (3) NET known-good: the skin is not gutted to clear the slivers 0ms
+
+ Test Files  9 failed (9)
+      Tests  11 failed | 136 passed (147)
+   Start at  14:20:18
+   Duration  15.97s (transform 1.23s, setup 0ms, import 4.40s, tests 10.92s, environment 0ms)
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/rig-fit/every-shipped-trouser-waistband-is-measured.test.ts > every shipped MPFB trouser waistband is in the measured population > (4) KNOWN-GOOD: every recorded row is reproduced by the same instrument on the shipped bytes
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/no-orphan-skin-slivers.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/no-orphan-skin-slivers.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/no-orphan-skin-slivers.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/no-orphan-skin-slivers.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/no-orphan-skin-slivers.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/no-orphan-skin-slivers.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/no-orphan-skin-slivers.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/no-orphan-skin-slivers.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/no-orphan-skin-slivers.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 11 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  apps/api/src/app.test.ts > OpenClinXR API shell > accepts scaffold capture candidates only after reviewed metadata decisions without clearing gates
+AssertionError: expected 'ed_chest_pain_priority_v1' to be 'peds_asthma_parent_anxiety_v1' // Object.is equality
+
+Expected: "peds_asthma_parent_anxiety_v1"
+Received: "ed_chest_pain_priority_v1"
+
+ ❯ apps/api/src/app.test.ts:2705:45
+    2703|     const scaffold = reviewPacket.runtimeEvidenceCaptureScaffold;
+    2704|
+    2705|     expect(reviewPacket.selectedScenarioId).toBe("peds_asthma_parent_a…
+       |                                             ^
+    2706|     expect(scaffold).toMatchObject({
+    2707|       runtimeEvidenceCandidateCount: 3,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/11]⎯
+
+ FAIL  tools/openclinxr/evidence/cast-readiness-stale/the-api-readiness-surface-weighs-shipped-geometry.test.ts > the API readiness surface weighs shipped geometry (#705) > (1) the ED station is not devReady, and names an honest measured-geometry reason
+AssertionError: ED must weigh the measured artifact (129,910 over three shipped GLBs + 54,000 declared remainder = 183,910, teeth swap + decimation tsk_27e0cec12cab410d), not the 108,000 declarations-only sum: expected 158998 to be 183910 // Object.is equality
+
+- Expected
++ Received
+
+- 183910
++ 158998
+
+ ❯ tools/openclinxr/evidence/cast-readiness-stale/the-api-readiness-surface-weighs-shipped-geometry.test.ts:138:7
+    136|       "ED must weigh the measured artifact (129,910 over three shipped…
+    137|         + "remainder = 183,910, teeth swap + decimation tsk_27e0cec12c…
+    138|     ).toBe(183_910);
+       |       ^
+    139|     expect(
+    140|       row.stationBudget.blockers,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/11]⎯
+
+ FAIL  tools/openclinxr/evidence/exam-pipeline/blueprint-voice-simulation-spike.test.ts > blueprint-driven voice simulation spike > runs a deterministic mock voice loop without claiming local model or Quest readiness
+AssertionError: expected { exercised: true, …(7) } to deeply equal { exercised: true, …(7) }
+
+- Expected
++ Received
+
+@@ -5,18 +5,19 @@
+    "routingReason": "addressed_actor_name",
+    "selectedActorId": "nurse_maria_alvarez_v1",
+    "sourceKind": "voice_transcript",
+    "stationRunScoped": true,
+    "traceProjection": {
+-     "eventCount": 7,
++     "eventCount": 8,
+      "eventTypes": [
+        "station.started",
+        "consent.accepted",
+        "encounter.started",
+        "actor.interaction.routed",
+        "learner.utterance",
+        "conversation.history_coverage.updated",
++       "actor.turn.planned",
+        "actor.response.generated",
+      ],
+      "events": [
+        {
+          "eventType": "station.started",
+@@ -107,34 +108,149 @@
+            ],
+          },
+          "sequence": 5,
+          "source": "conversation-policy",
+          "tag": "history_coverage:ecg_request",
++       },
++       {
++         "actorId": "nurse_maria_alvarez_v1",
++         "eventType": "actor.turn.planned",
++         "payload": {
++           "actorTurnPlan": {
++             "actorId": "nurse_maria_alvarez_v1",
++             "ageBand": "adult",
++             "claimScope": "simulated_actor_behavior",
++             "dialogueEmotionFrom": "anxious",
++             "dialogueEmotionTo": "anxious",
++             "eventKind": "learner_unclassified",
++             "eventKindSource": "classifier",
++             "facePresetId": "face.anxious",
++             "gestureClipIds": [],
++             "intensityBucket": "mid",
++             "languageProvenance": {
++               "fallbackUsed": false,
++               "providerId": "mock-model",
++             },
++             "notEvidenceFor": [
++               "clinical_affect_inference",
++               "empathy_score",
++               "licensure",
++             ],
++             "performancePlanId": "perf.v1.anxious.mid.satir.rationalizer.adult.nurse",
++             "planId": "plan_turn_1_nurse_maria_alvarez_v1_135",
++             "planVersion": 1,
++             "posePresetId": "pose.anxious.mid",
++             "prosody": {
++               "droppedTags": [],
++               "inlineTags": [
++                 "[breath]",
++               ],
++               "speed": 0.95,
++               "wrapTags": [
++                 "<soft>",
++               ],
++             },
++             "respondingActorId": "nurse_maria_alvarez_v1",
++             "somaticEmotion": null,
++             "spokenText": "Maria Alvarez: Demeanor: focused, direct, escalating concern as vitals change",
++             "spokenTextForTts": "<soft>Maria Alvarez: Demeanor: focused, direct, escalating concern as vitals change [breath]</soft>",
++             "stationRunId": "run_ed_chest_pain_priority_v1_blueprint_voice_simulation_mock_learner",
++             "turnId": "turn_1_nurse_maria_alvarez_v1_135",
++             "turnIndex": 0,
++             "voiceId": "mock-maria-alvarez",
++           },
++         },
++         "sequence": 6,
++         "source": "conversation-policy",
++         "tag": "ecg_request",
+        },
+        {
+          "actorId": "nurse_maria_alvarez_v1",
+          "eventType": "actor.response.generated",
+          "payload": {
+-           "durableEventRef": "durable://station-runs/run_ed_chest_pain_priority_v1_blueprint_voice_simulation_mock_learner/events/6",
+-           "provenance": ObjectContaining {
++           "actorTurnPlan": {
++             "actorId": "nurse_maria_alvarez_v1",
++             "ageBand": "adult",
++             "claimScope": "simulated_actor_behavior",
++             "dialogueEmotionFrom": "anxious",
++             "dialogueEmotionTo": "anxious",
++             "eventKind": "learner_unclassified",
++             "eventKindSource": "classifier",
++             "facePresetId": "face.anxious",
++             "gestureClipIds": [],
++             "intensityBucket": "mid",
++             "languageProvenance": {
++               "fallbackUsed": false,
++               "providerId": "mock-model",
++             },
++             "notEvidenceFor": [
++               "clinical_affect_inference",
++               "empathy_score",
++               "licensure",
++             ],
++             "performancePlanId": "perf.v1.anxious.mid.satir.rationalizer.adult.nurse",
++             "planId": "plan_turn_1_nurse_maria_alvarez_v1_135",
++             "planVersion": 1,
++             "posePresetId": "pose.anxious.mid",
++             "prosody": {
++               "droppedTags": [],
++               "inlineTags": [
++                 "[breath]",
++               ],
++               "speed": 0.95,
++               "wrapTags": [
++                 "<soft>",
++               ],
++             },
++             "respondingActorId": "nurse_maria_alvarez_v1",
++             "somaticEmotion": null,
++             "spokenText": "Maria Alvarez: Demeanor: focused, direct, escalating concern as vitals change",
++             "spokenTextForTts": "<soft>Maria Alvarez: Demeanor: focused, direct, escalating concern as vitals change [breath]</soft>",
++             "stationRunId": "run_ed_chest_pain_priority_v1_blueprint_voice_simulation_mock_learner",
++             "turnId": "turn_1_nurse_maria_alvarez_v1_135",
++             "turnIndex": 0,
++             "voiceId": "mock-maria-alvarez",
++           },
++           "durableEventRef": "durable://station-runs/run_ed_chest_pain_priority_v1_blueprint_voice_simulation_mock_learner/events/7",
++           "provenance": {
++             "actorCardVersion": "fixture-v1",
+              "actorId": "nurse_maria_alvarez_v1",
++             "costEstimateUsd": 0,
+              "guardrail": {
+                "reason": "deterministic mock response",
+                "status": "pass",
+              },
++             "latencyMs": 0,
+              "modelId": "deterministic-mock",
++             "modelRuntimeName": "deterministic-mock-runtime",
++             "modelVersion": "1.0.0",
++             "promptTemplateId": "mock-actor-response-v1",
+              "providerId": "mock-model",
++             "requestId": "model:run_ed_chest_pain_priority_v1_blueprint_voice_simulation_mock_learner:nurse_maria_alvarez_v1:turn-1",
+              "requestPolicyId": "actor-dialogue-offline-v1",
++             "retrievedMemoryIds": [
++               "scenario:ed_chest_pain_priority_v1:v1",
++               "actor:nurse_maria_alvarez_v1",
++               "fact:nurse_maria_alvarez_v1:0",
++             ],
++             "safetyPolicyVersion": "clinical-simulation-safety-v1",
+              "safetyStatus": "pass",
++             "scenarioId": "ed_chest_pain_priority_v1",
++             "scenarioVersion": 1,
++             "tokenUsage": {
++               "completionTokens": 16,
++               "promptTokens": 22,
++               "totalTokens": 38,
++             },
+            },
+            "responseKind": "spoken_actor_response",
+            "textRedacted": true,
+            "traceTags": [
+              "ecg_request",
+            ],
+          },
+-         "sequence": 6,
++         "sequence": 7,
+          "source": "model-gateway",
+          "tag": "ecg_request",
+        },
+      ],
+      "rawRuntimeTraceStoredInReport": false,
+
+ ❯ tools/openclinxr/evidence/exam-pipeline/blueprint-voice-simulation-spike.test.ts:157:35
+    155|       },
+    156|     ]);
+    157|     expect(report.runtimeRouting).toEqual({
+       |                                   ^
+    158|       exercised: true,
+    159|       routeSource: "scenario_runtime",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/11]⎯
+
+ FAIL  tools/openclinxr/evidence/garment-surface-stale/no-orphan-skin-slivers.test.ts > no orphan skin slivers at the garment edges > (1) RED (FIXED #350): the skin carries no visible orphan slivers
+AssertionError: orphan skin components wider than 8 mm: expected [ …(9) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "mpfb-clinical-physician-adult.glb: 3 slivers over 8mm [47mm/12v, 47mm/12v, 80mm/8v]",
++   "mpfb-family-partner-adult.glb: 4 slivers over 8mm [112mm/12v, 27mm/12v, 46mm/8v, 27mm/12v]",
++   "mpfb-gown-adult-patient.glb: 3 slivers over 8mm [14mm/12v, 34mm/11v, 14mm/12v]",
++   "mpfb-gown-ed-robert-hayes.glb: 3 slivers over 8mm [14mm/12v, 34mm/11v, 14mm/12v]",
++   "mpfb-gown-inspect.glb: 3 slivers over 8mm [59mm/3v, 14mm/3v, 60mm/9v]",
++   "mpfb-ob-patient-aisha.glb: 6 slivers over 8mm [73mm/11v, 16mm/10v, 15mm/12v, 73mm/11v, 16mm/10v]",
++   "mpfb-peds-nurse-kevin.glb: 2 slivers over 8mm [12mm/8v, 12mm/8v]",
++   "mpfb-peds-parent-aisha.glb: 5 slivers over 8mm [76mm/12v, 67mm/9v, 76mm/12v, 45mm/8v, 54mm/6v]",
++   "mpfb-viseme-inspect.glb: 6 slivers over 8mm [73mm/11v, 16mm/10v, 15mm/12v, 73mm/11v, 16mm/10v]",
++ ]
+
+ ❯ tools/openclinxr/evidence/garment-surface-stale/no-orphan-skin-slivers.test.ts:166:7
+    164|         .map((r) => `${r.file}: ${r.orphanSlivers.length} slivers over…
+    165|       `orphan skin components wider than ${MAX_ORPHAN_EXTENT_MM} mm`,
+    166|     ).toEqual([]);
+       |       ^
+    167|   });
+    168|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/11]⎯
+
+ FAIL  tools/openclinxr/evidence/garment-surface-stale/no-orphan-skin-slivers.test.ts > no orphan skin slivers at the garment edges > (3) NET known-good: the skin is not gutted to clear the slivers
+AssertionError: skin below 19000 triangles: expected [ …(10) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "mpfb-clinical-nurse-adult.glb: skinTris=8236",
++   "mpfb-clinical-physician-adult.glb: skinTris=8054",
++   "mpfb-family-partner-adult.glb: skinTris=8885",
++   "mpfb-gown-adult-patient.glb: skinTris=9810",
++   "mpfb-gown-ed-robert-hayes.glb: skinTris=9810",
++   "mpfb-gown-inspect.glb: skinTris=9808",
++   "mpfb-ob-patient-aisha.glb: skinTris=7060",
++   "mpfb-peds-nurse-kevin.glb: skinTris=11671",
++   "mpfb-peds-parent-aisha.glb: skinTris=18320",
++   "mpfb-viseme-inspect.glb: skinTris=7060",
++ ]
+
+ ❯ tools/openclinxr/evidence/garment-surface-stale/no-orphan-skin-slivers.test.ts:184:61
+    182|       .filter((r) => r.skinTris < MIN_SKIN_TRIS)
+    183|       .map((r) => `${r.file}: skinTris=${r.skinTris}`);
+    184|     expect(gutted, `skin below ${MIN_SKIN_TRIS} triangles`).toEqual([]…
+       |                                                             ^
+    185|   });
+    186|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/11]⎯
+
+ FAIL  tools/openclinxr/evidence/rig-fit/every-shipped-trouser-waistband-is-measured.test.ts > every shipped MPFB trouser waistband is in the measured population > (1) RED: the population is enumerated from the shipped directory, not from a literal list
+AssertionError: GLB files scanned must match what ships today: expected 19 to be 20 // Object.is equality
+
+- Expected
++ Received
+
+- 20
++ 19
+
+ ❯ tools/openclinxr/evidence/rig-fit/every-shipped-trouser-waistband-is-measured.test.ts:166:80
+    164|     const m = membership();
+    165|     expect(m.enumeratedFrom, "the artifact must name the directory it …
+    166|     expect(m.glbFilesScanned, "GLB files scanned must match what ships…
+       |                                                                                ^
+    167|     expect(m.rows.length, "MPFB actors carrying a trouser mesh").toBeG…
+    168|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/11]⎯
+
+ FAIL  tools/openclinxr/evidence/rig-fit/every-shipped-trouser-waistband-is-measured.test.ts > every shipped MPFB trouser waistband is in the measured population > (4) KNOWN-GOOD: every recorded row is reproduced by the same instrument on the shipped bytes
+AssertionError: mpfb-clinical-nurse-adult: artifact 3.341 vs same-instrument 3.627 on the shipped bytes: expected 0.07876722135167297 to be less than or equal to 0.02
+ ❯ tools/openclinxr/evidence/rig-fit/every-shipped-trouser-waistband-is-measured.test.ts:205:9
+    203|         drift,
+    204|         `${row.actor}: artifact ${row.ratio} vs same-instrument ${fres…
+    205|       ).toBeLessThanOrEqual(RATIO_REPRODUCTION_TOLERANCE);
+       |         ^
+    206|     }
+    207|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/11]⎯
+
+ FAIL  tools/openclinxr/evidence/rig-fit/the-waistband-ratio-is-bounded-not-merely-recorded.test.ts > the waistband ratio is bounded, not merely recorded > (1) RED: the artifact covers every shipped MPFB GLB
+AssertionError: artifact scanned 19; 20 GLBs ship today: expected 19 to be 20 // Object.is equality
+
+- Expected
++ Received
+
+- 20
++ 19
+
+ ❯ tools/openclinxr/evidence/rig-fit/the-waistband-ratio-is-bounded-not-merely-recorded.test.ts:150:78
+    148|     const scanned = JSON.parse(readFileSync(ARTIFACT, "utf8")).glbFile…
+    149|     const total = readdirSync(GENERATED).filter((f) => f.endsWith(".gl…
+    150|     expect(scanned, `artifact scanned ${scanned}; ${total} GLBs ship t…
+       |                                                                              ^
+    151|     expect(shipped.length, "MPFB GLBs on disk").toBeGreaterThan(0);
+    152|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/11]⎯
+
+ FAIL  tools/openclinxr/evidence/skin-footprint-inpaint/the-nurse-hide-footprint-is-filled-from-its-own-skin.test.ts > the nurse hide-mask footprint is filled from its own skin > measures the installed GLB with the tool
+AssertionError: expected 'unknown' to contain 'Apache'
+
+Expected: "Apache"
+Received: "unknown"
+
+ ❯ tools/openclinxr/evidence/skin-footprint-inpaint/the-nurse-hide-footprint-is-filled-from-its-own-skin.test.ts:264:27
+    262|     expect(M.islandCount).toBe(ISLAND_COUNT);
+    263|     expect(M.cv2.version).toBe("5.0.0");
+    264|     expect(M.cv2.licence).toContain("Apache");
+       |                           ^
+    265|     console.log(`blackfrac=${M.footprintBlackFrac} texels=${M.footprin…
+    266|   }, 300_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/11]⎯
+
+ FAIL  packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts > humanoid body signature (#276) > recomputes every GLB signature live and the pre-fix.json artifact still matches (staleness guard)
+AssertionError: signature table went stale — regenerate .openclinxr/evidence/issue-276/pre-fix.json and update the diagnosis:
+mpfb-family-partner-adult.glb: triangles 13357 != live 14781
+mpfb-family-partner-adult.glb: vertices 8869 != live 9596
+mpfb-family-partner-adult.glb: body-class key 8869|13357|1.66 != live 9596|14781|1.66
+mpfb-peds-nurse-kevin.glb: triangles 8049 != live 13823
+mpfb-peds-nurse-kevin.glb: vertices 5539 != live 8471
+mpfb-peds-nurse-kevin.glb: body-class key 5539|8049|1.76 != live 8471|13823|1.76: expected [ …(6) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "mpfb-family-partner-adult.glb: triangles 13357 != live 14781",
++   "mpfb-family-partner-adult.glb: vertices 8869 != live 9596",
++   "mpfb-family-partner-adult.glb: body-class key 8869|13357|1.66 != live 9596|14781|1.66",
++   "mpfb-peds-nurse-kevin.glb: triangles 8049 != live 13823",
++   "mpfb-peds-nurse-kevin.glb: vertices 5539 != live 8471",
++   "mpfb-peds-nurse-kevin.glb: body-class key 5539|8049|1.76 != live 8471|13823|1.76",
++ ]
+
+ ❯ packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts:136:7
+    134|       mismatches,
+    135|       `signature table went stale — regenerate .openclinxr/evidence/is…
+    136|     ).toEqual([]);
+       |       ^
+    137|   }, 180_000);
+    138|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/11]⎯
+
+ FAIL  packages/openclinxr/stations/makeclothes-evidence/src/makeclothes/every-humanoid-basecolorfactor-is-resolved.test.ts > every humanoid baseColorFactor is resolved (HB-00) > COUNTERWEIGHT: every row origin cites a numeric literal in the tree, or honestly declares no literal on a refusal-exempt row
+AssertionError: expected [ …(12) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "mpfb-clinical-nurse-adult.glb::openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_ed_chest_pain_nurse_adult_mat -> tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py:8073",
++   "mpfb-clinical-physician-adult.glb::openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_ward_delirium_senior_resident_adult_mat -> tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py:8073",
++   "mpfb-family-partner-adult.glb::openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_ed_chest_pain_spouse_adult_mat -> tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py:8073",
++   "mpfb-gown-adult-patient.glb::openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_robert_reference_mat -> tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py:8073",
++   "mpfb-gown-ed-robert-hayes.glb::openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_robert_reference_mat -> tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py:8073",
++   "mpfb-gown-inspect.glb::openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_ob_patient_aisha_mat -> tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py:8073",
++   "mpfb-ob-patient-aisha.glb::openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_ob_patient_aisha_v1_mat -> tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py:8073",
++   "mpfb-peds-nurse-kevin.glb::openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_peds_nurse_kevin_mat -> tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py:8073",
++   "mpfb-peds-parent-aisha.glb::openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_peds_anxious_parent_mat -> tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py:8073",
++   "mpfb-peds-patient-child.glb::openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_peds_patient_child_mat -> tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py:8073",
++   "mpfb-street-adult-male.glb::openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_adult_male_street_casual_mat -> tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py:8073",
++   "mpfb-viseme-inspect.glb::openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_ob_patient_aisha_mat -> tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py:8073",
++ ]
+
+ ❯ packages/openclinxr/stations/makeclothes-evidence/src/makeclothes/every-humanoid-basecolorfactor-is-resolved.test.ts:393:17
+    391|       bad.push(`${r.body}::${r.material} -> ${r.origin.file}:${r.origi…
+    392|     }
+    393|     expect(bad).toEqual([]);
+       |                 ^
+    394|   });
+    395|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/11]⎯
+

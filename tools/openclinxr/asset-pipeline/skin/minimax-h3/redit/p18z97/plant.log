@@ -1,0 +1,56 @@
+
+ RUN  v4.1.5 /Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station
+
+stdout | packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-shipped-teeth-carry-their-texture.test.ts > the shipped teeth carry their own CC0 texture > T3 MAPS-TOIGO P4: stacked maps levels RED (peel at most once)
+PLANT P4 stacked maps levels on mpfb-family-partner-adult.glb: depth 3 -> 4, nested top names maps tool
+
+ ❯ packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-shipped-teeth-carry-their-texture.test.ts (36 tests | 2 failed | 1 skipped) 2021ms
+     × T3 MAPS-TOIGO P4: stacked maps levels RED (peel at most once) 116ms
+     × T3 P4b: a repeated eye-swap level REDs; the eye-over-maps stack validates 50ms
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 33 passed | 1 skipped (36)
+   Start at  14:17:44
+   Duration  2.22s (transform 64ms, setup 0ms, import 126ms, tests 2.02s, environment 0ms)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-shipped-teeth-carry-their-texture.test.ts > the shipped teeth carry their own CC0 texture > T3 MAPS-TOIGO P4: stacked maps levels RED (peel at most once)
+AssertionError: expected [Function] to throw an error
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-shipped-teeth-carry-their-texture.test.ts:1242:51
+    1240|     console.info(`PLANT P4 stacked maps levels on ${actor}: depth ${de…
+    1241|     expect(depth, "setup: stacked plant adds exactly one level").toBeG…
+    1242|     expect(() => validateT3(actor, glb, planted)).toThrow(/peel at mos…
+       |                                                   ^
+    1243|   });
+    1244|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-shipped-teeth-carry-their-texture.test.ts > the shipped teeth carry their own CC0 texture > T3 P4b: a repeated eye-swap level REDs; the eye-over-maps stack validates
+AssertionError: expected [Function] to throw an error
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-shipped-teeth-carry-their-texture.test.ts:1257:51
+    1255|     (planted as NeckChainSidecar).byteLineage = stacked;
+    1256|     expect(lineageLevels(planted).length, "setup: one eye level added"…
+    1257|     expect(() => validateT3(actor, glb, planted)).toThrow(/peel at mos…
+       |                                                   ^
+    1258|   });
+    1259|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+

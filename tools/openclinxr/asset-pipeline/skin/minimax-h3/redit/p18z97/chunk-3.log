@@ -1,0 +1,228 @@
+
+ RUN  v4.1.5 /Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station
+
+ ❯ tools/openclinxr/evidence/exam-pipeline/blueprint-voice-simulation-spike.test.ts (5 tests | 1 failed) 33ms
+     × runs a deterministic mock voice loop without claiming local model or Quest readiness 13ms
+ ❯ tools/openclinxr/evidence/rig-fit/the-waistband-ratio-is-bounded-not-merely-recorded.test.ts (4 tests | 1 failed) 6ms
+     × (1) RED: the artifact covers every shipped MPFB GLB 4ms
+plan nurse [["viseme_aa","head",0,0],["viseme_aa","jaw",0,0],["viseme_E","head",0,0],["viseme_E","jaw",0,0],["viseme_I","head",0,0],["viseme_I","jaw",0,0],["viseme_O","head",0,0],["viseme_O","jaw",0,0],["viseme_U","head",0,0],["viseme_U","jaw",0,0],["viseme_FF","head",0,0],["viseme_FF","jaw",0,0],["viseme_PP","head",0,0],["viseme_PP","jaw",0,0]]
+shipped [["viseme_aa","head",0,0],["viseme_aa","jaw",0,0],["viseme_E","head",0,0],["viseme_E","jaw",0,0],["viseme_I","head",0,0],["viseme_I","jaw",0,0],["viseme_O","head",0,0],["viseme_O","jaw",0,0],["viseme_U","head",0,0],["viseme_U","jaw",0,0],["viseme_aa","head",0,0],["viseme_aa","jaw",0,0],["viseme_E","head",0,0],["viseme_E","jaw",0,0],["viseme_I","head",0,0],["viseme_I","jaw",0,0],["viseme_O","head",0,0],["viseme_O","jaw",0,0],["viseme_U","head",0,0],["viseme_U","jaw",0,0],["viseme_aa","head",0,0],["viseme_aa","jaw",0,0],["viseme_E","head",0,0],["viseme_E","jaw",0,0],["viseme_I","head",0,0],["viseme_I","jaw",0,0],["viseme_O","head",0,0],["viseme_O","jaw",0,0],["viseme_U","head",0,0],["viseme_U","jaw",0,0],["viseme_aa","head",0,0],["viseme_aa","jaw",0,0],["viseme_E","head",0,0],["viseme_E","jaw",0,0],["viseme_I","head",0,0],["viseme_I","jaw",0,0],["viseme_O","head",0,0],["viseme_O","jaw",0,0],["viseme_U","head",0,0],["viseme_U","jaw",0,0],["viseme_aa","head",0,0],["viseme_aa","jaw",0,0],["viseme_E","head",0,0],["viseme_E","jaw",0,0],["viseme_I","head",0,0],["viseme_I","jaw",0,0],["viseme_O","head",0,0],["viseme_O","jaw",0,0],["viseme_U","head",0,0],["viseme_U","jaw",0,0],["viseme_aa","head",0,0],["viseme_aa","jaw",0,0],["viseme_E","head",0,0],["viseme_E","jaw",0,0],["viseme_I","head",0,0],["viseme_I","jaw",0,0],["viseme_O","head",0,0],["viseme_O","jaw",0,0],["viseme_U","head",0,0],["viseme_U","jaw",0,0],["viseme_aa","head",0,0],["viseme_aa","jaw",0,0],["viseme_E","head",0,0],["viseme_E","jaw",0,0],["viseme_I","head",0,0],["viseme_I","jaw",0,0],["viseme_O","head",0,0],["viseme_O","jaw",0,0],["viseme_U","head",0,0],["viseme_U","jaw",0,0]]
+
+ Test Files  2 failed | 9 passed (11)
+      Tests  2 failed | 164 passed | 1 skipped (167)
+   Start at  14:20:06
+   Duration  6.54s (transform 844ms, setup 0ms, import 3.01s, tests 2.74s, environment 0ms)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/openclinxr/evidence/exam-pipeline/blueprint-voice-simulation-spike.test.ts > blueprint-driven voice simulation spike > runs a deterministic mock voice loop without claiming local model or Quest readiness
+AssertionError: expected { exercised: true, …(7) } to deeply equal { exercised: true, …(7) }
+
+- Expected
++ Received
+
+@@ -5,18 +5,19 @@
+    "routingReason": "addressed_actor_name",
+    "selectedActorId": "nurse_maria_alvarez_v1",
+    "sourceKind": "voice_transcript",
+    "stationRunScoped": true,
+    "traceProjection": {
+-     "eventCount": 7,
++     "eventCount": 8,
+      "eventTypes": [
+        "station.started",
+        "consent.accepted",
+        "encounter.started",
+        "actor.interaction.routed",
+        "learner.utterance",
+        "conversation.history_coverage.updated",
++       "actor.turn.planned",
+        "actor.response.generated",
+      ],
+      "events": [
+        {
+          "eventType": "station.started",
+@@ -107,34 +108,149 @@
+            ],
+          },
+          "sequence": 5,
+          "source": "conversation-policy",
+          "tag": "history_coverage:ecg_request",
++       },
++       {
++         "actorId": "nurse_maria_alvarez_v1",
++         "eventType": "actor.turn.planned",
++         "payload": {
++           "actorTurnPlan": {
++             "actorId": "nurse_maria_alvarez_v1",
++             "ageBand": "adult",
++             "claimScope": "simulated_actor_behavior",
++             "dialogueEmotionFrom": "anxious",
++             "dialogueEmotionTo": "anxious",
++             "eventKind": "learner_unclassified",
++             "eventKindSource": "classifier",
++             "facePresetId": "face.anxious",
++             "gestureClipIds": [],
++             "intensityBucket": "mid",
++             "languageProvenance": {
++               "fallbackUsed": false,
++               "providerId": "mock-model",
++             },
++             "notEvidenceFor": [
++               "clinical_affect_inference",
++               "empathy_score",
++               "licensure",
++             ],
++             "performancePlanId": "perf.v1.anxious.mid.satir.rationalizer.adult.nurse",
++             "planId": "plan_turn_1_nurse_maria_alvarez_v1_135",
++             "planVersion": 1,
++             "posePresetId": "pose.anxious.mid",
++             "prosody": {
++               "droppedTags": [],
++               "inlineTags": [
++                 "[breath]",
++               ],
++               "speed": 0.95,
++               "wrapTags": [
++                 "<soft>",
++               ],
++             },
++             "respondingActorId": "nurse_maria_alvarez_v1",
++             "somaticEmotion": null,
++             "spokenText": "Maria Alvarez: Demeanor: focused, direct, escalating concern as vitals change",
++             "spokenTextForTts": "<soft>Maria Alvarez: Demeanor: focused, direct, escalating concern as vitals change [breath]</soft>",
++             "stationRunId": "run_ed_chest_pain_priority_v1_blueprint_voice_simulation_mock_learner",
++             "turnId": "turn_1_nurse_maria_alvarez_v1_135",
++             "turnIndex": 0,
++             "voiceId": "mock-maria-alvarez",
++           },
++         },
++         "sequence": 6,
++         "source": "conversation-policy",
++         "tag": "ecg_request",
+        },
+        {
+          "actorId": "nurse_maria_alvarez_v1",
+          "eventType": "actor.response.generated",
+          "payload": {
+-           "durableEventRef": "durable://station-runs/run_ed_chest_pain_priority_v1_blueprint_voice_simulation_mock_learner/events/6",
+-           "provenance": ObjectContaining {
++           "actorTurnPlan": {
++             "actorId": "nurse_maria_alvarez_v1",
++             "ageBand": "adult",
++             "claimScope": "simulated_actor_behavior",
++             "dialogueEmotionFrom": "anxious",
++             "dialogueEmotionTo": "anxious",
++             "eventKind": "learner_unclassified",
++             "eventKindSource": "classifier",
++             "facePresetId": "face.anxious",
++             "gestureClipIds": [],
++             "intensityBucket": "mid",
++             "languageProvenance": {
++               "fallbackUsed": false,
++               "providerId": "mock-model",
++             },
++             "notEvidenceFor": [
++               "clinical_affect_inference",
++               "empathy_score",
++               "licensure",
++             ],
++             "performancePlanId": "perf.v1.anxious.mid.satir.rationalizer.adult.nurse",
++             "planId": "plan_turn_1_nurse_maria_alvarez_v1_135",
++             "planVersion": 1,
++             "posePresetId": "pose.anxious.mid",
++             "prosody": {
++               "droppedTags": [],
++               "inlineTags": [
++                 "[breath]",
++               ],
++               "speed": 0.95,
++               "wrapTags": [
++                 "<soft>",
++               ],
++             },
++             "respondingActorId": "nurse_maria_alvarez_v1",
++             "somaticEmotion": null,
++             "spokenText": "Maria Alvarez: Demeanor: focused, direct, escalating concern as vitals change",
++             "spokenTextForTts": "<soft>Maria Alvarez: Demeanor: focused, direct, escalating concern as vitals change [breath]</soft>",
++             "stationRunId": "run_ed_chest_pain_priority_v1_blueprint_voice_simulation_mock_learner",
++             "turnId": "turn_1_nurse_maria_alvarez_v1_135",
++             "turnIndex": 0,
++             "voiceId": "mock-maria-alvarez",
++           },
++           "durableEventRef": "durable://station-runs/run_ed_chest_pain_priority_v1_blueprint_voice_simulation_mock_learner/events/7",
++           "provenance": {
++             "actorCardVersion": "fixture-v1",
+              "actorId": "nurse_maria_alvarez_v1",
++             "costEstimateUsd": 0,
+              "guardrail": {
+                "reason": "deterministic mock response",
+                "status": "pass",
+              },
++             "latencyMs": 0,
+              "modelId": "deterministic-mock",
++             "modelRuntimeName": "deterministic-mock-runtime",
++             "modelVersion": "1.0.0",
++             "promptTemplateId": "mock-actor-response-v1",
+              "providerId": "mock-model",
++             "requestId": "model:run_ed_chest_pain_priority_v1_blueprint_voice_simulation_mock_learner:nurse_maria_alvarez_v1:turn-1",
+              "requestPolicyId": "actor-dialogue-offline-v1",
++             "retrievedMemoryIds": [
++               "scenario:ed_chest_pain_priority_v1:v1",
++               "actor:nurse_maria_alvarez_v1",
++               "fact:nurse_maria_alvarez_v1:0",
++             ],
++             "safetyPolicyVersion": "clinical-simulation-safety-v1",
+              "safetyStatus": "pass",
++             "scenarioId": "ed_chest_pain_priority_v1",
++             "scenarioVersion": 1,
++             "tokenUsage": {
++               "completionTokens": 16,
++               "promptTokens": 22,
++               "totalTokens": 38,
++             },
+            },
+            "responseKind": "spoken_actor_response",
+            "textRedacted": true,
+            "traceTags": [
+              "ecg_request",
+            ],
+          },
+-         "sequence": 6,
++         "sequence": 7,
+          "source": "model-gateway",
+          "tag": "ecg_request",
+        },
+      ],
+      "rawRuntimeTraceStoredInReport": false,
+
+ ❯ tools/openclinxr/evidence/exam-pipeline/blueprint-voice-simulation-spike.test.ts:157:35
+    155|       },
+    156|     ]);
+    157|     expect(report.runtimeRouting).toEqual({
+       |                                   ^
+    158|       exercised: true,
+    159|       routeSource: "scenario_runtime",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tools/openclinxr/evidence/rig-fit/the-waistband-ratio-is-bounded-not-merely-recorded.test.ts > the waistband ratio is bounded, not merely recorded > (1) RED: the artifact covers every shipped MPFB GLB
+AssertionError: artifact scanned 19; 20 GLBs ship today: expected 19 to be 20 // Object.is equality
+
+- Expected
++ Received
+
+- 20
++ 19
+
+ ❯ tools/openclinxr/evidence/rig-fit/the-waistband-ratio-is-bounded-not-merely-recorded.test.ts:150:78
+    148|     const scanned = JSON.parse(readFileSync(ARTIFACT, "utf8")).glbFile…
+    149|     const total = readdirSync(GENERATED).filter((f) => f.endsWith(".gl…
+    150|     expect(scanned, `artifact scanned ${scanned}; ${total} GLBs ship t…
+       |                                                                              ^
+    151|     expect(shipped.length, "MPFB GLBs on disk").toBeGreaterThan(0);
+    152|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+

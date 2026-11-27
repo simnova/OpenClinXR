@@ -1,0 +1,400 @@
+
+ RUN  v4.1.5 /Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station
+
+ ❯ tools/openclinxr/evidence/garment-surface-stale/overlapping-garments-do-not-interpenetrate.test.ts (3 tests | 1 failed) 5ms
+     × (1) RED: where a trouser leg and footwear overlap, one is consistently outside 4ms
+ ❯ tools/openclinxr/evidence/body-param/the-mouth-capture-artifact-answers-for-the-current-tree.test.ts (12 tests | 1 failed) 34ms
+     × (4) KNOWN-GOOD: the same helper reports the shipped measured-geometry artifact as fresh 5ms
+posture-measure: goto telehealth_diabetes_health_literacy_v1 mode=scene-overview
+posture-measure: goto telehealth_diabetes_health_literacy_v1 mode=scene-overview
+posture-measure: goto telehealth_diabetes_health_literacy_v1 mode=scene-overview
+ ❯ tools/openclinxr/evidence/staging/seated-posture-survives-mixer.test.ts (3 tests | 3 failed) 545727ms
+     × a seated actor's skinned mesh is materially shorter than a standing one in the same scene 182984ms
+     × a seated actor is supported by the chair rather than hovering above it or sunk into the floor 181348ms
+     × standing actors are not folded (NOT A RED — green today, must stay green) 181394ms
+ ❯ tools/openclinxr/evidence/humanoid-probe/humanoid-upright-guard.test.ts (3 tests | 2 failed) 472ms
+     × every shipped humanoid has an identity armature root rotation 63ms
+     × head sits above hips above feet along the model's own up axis, whatever the root transform 42ms
+ ❯ packages/openclinxr/stations/anny-phenotype-evidence/src/anny-phenotype/reference-body-matches-phenotype.test.ts (3 tests | 3 failed) 256ms
+     × (1) RED: peds_anxious_parent's waist is within 2 cm of what her phenotype predicts 74ms
+     × (2) NET known-good: peds_nurse_kevin is already within 2 cm — a fix must not push him out 60ms
+     × (3) RED COUNTERWEIGHT: chest AND hip also match the phenotype — a uniform scale that lands the waist pushes hip out by 6.2 cm 121ms
+
+ Test Files  5 failed | 16 passed | 1 skipped (22)
+      Tests  10 failed | 150 passed | 1 expected fail | 6 skipped (167)
+   Start at  14:23:06
+   Duration  561.06s (transform 1.73s, setup 0ms, import 8.83s, tests 550.72s, environment 1ms)
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/overlapping-garments-do-not-interpenetrate.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/overlapping-garments-do-not-interpenetrate.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/overlapping-garments-do-not-interpenetrate.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/overlapping-garments-do-not-interpenetrate.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/overlapping-garments-do-not-interpenetrate.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/overlapping-garments-do-not-interpenetrate.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/overlapping-garments-do-not-interpenetrate.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/overlapping-garments-do-not-interpenetrate.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/overlapping-garments-do-not-interpenetrate.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/overlapping-garments-do-not-interpenetrate.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/overlapping-garments-do-not-interpenetrate.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/overlapping-garments-do-not-interpenetrate.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/overlapping-garments-do-not-interpenetrate.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/overlapping-garments-do-not-interpenetrate.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/overlapping-garments-do-not-interpenetrate.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+stderr | tools/openclinxr/evidence/garment-surface-stale/overlapping-garments-do-not-interpenetrate.test.ts
+Missing optional extension, "OPENCLINXR_skin_shade".
+Missing optional extension, "KHR_texture_transform".
+
+[compute-slots] acquired pool=browser-capture slot=0 label=playwright:chromium waitedMs=4
+[compute-slots] acquired pool=browser-capture slot=0 label=playwright:chromium waitedMs=7
+[compute-slots] acquired pool=browser-capture slot=0 label=playwright:chromium waitedMs=5
+stderr | tools/openclinxr/evidence/humanoid-probe/humanoid-upright-guard.test.ts > shipped humanoids stand up (#67) > every shipped humanoid has an identity armature root rotation
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/humanoid-probe/humanoid-upright-guard.test.ts > shipped humanoids stand up (#67) > every shipped humanoid has an identity armature root rotation
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/humanoid-probe/humanoid-upright-guard.test.ts > shipped humanoids stand up (#67) > every shipped humanoid has an identity armature root rotation
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/humanoid-probe/humanoid-upright-guard.test.ts > shipped humanoids stand up (#67) > head sits above hips above feet along the model's own up axis, whatever the root transform
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/humanoid-probe/humanoid-upright-guard.test.ts > shipped humanoids stand up (#67) > head sits above hips above feet along the model's own up axis, whatever the root transform
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+stderr | tools/openclinxr/evidence/humanoid-probe/humanoid-upright-guard.test.ts > shipped humanoids stand up (#67) > head sits above hips above feet along the model's own up axis, whatever the root transform
+Missing optional extension, "KHR_materials_specular".
+Missing optional extension, "KHR_materials_sheen".
+
+Traceback (most recent call last):
+  File "<string>", line 5, in <module>
+    import torch, anny
+ModuleNotFoundError: No module named 'torch'
+Traceback (most recent call last):
+  File "<string>", line 5, in <module>
+    import torch, anny
+ModuleNotFoundError: No module named 'torch'
+Traceback (most recent call last):
+  File "<string>", line 5, in <module>
+    import torch, anny
+ModuleNotFoundError: No module named 'torch'
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tools/openclinxr/evidence/body-param/the-mouth-capture-artifact-answers-for-the-current-tree.test.ts > the mouth capture artifact answers for the current tree (#726) > (4) KNOWN-GOOD: the same helper reports the shipped measured-geometry artifact as fresh
+AssertionError: if this reports stale, the instrument is broken and clause (1) proves nothing: expected [ …(3) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "patient_robert_hayes_character",
++   "nurse_maria_alvarez_character",
++   "spouse_anna_hayes_character",
++ ]
+
+ ❯ tools/openclinxr/evidence/body-param/the-mouth-capture-artifact-answers-for-the-current-tree.test.ts:326:7
+    324|       staleMeasuredSources(doc, REPO),
+    325|       "if this reports stale, the instrument is broken and clause (1) …
+    326|     ).toEqual([]);
+       |       ^
+    327|   });
+    328|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/10]⎯
+
+ FAIL  tools/openclinxr/evidence/garment-surface-stale/overlapping-garments-do-not-interpenetrate.test.ts > overlapping garments do not interpenetrate > (1) RED: where a trouser leg and footwear overlap, one is consistently outside
+AssertionError: garment pairs that interpenetrate rather than layering: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "mpfb-peds-nurse-kevin: 330.7mm overlap, 29 shared buckets — pants outside in 1, footwear outside in 28. The layer order flips around the leg.",
++ ]
+
+ ❯ tools/openclinxr/evidence/garment-surface-stale/overlapping-garments-do-not-interpenetrate.test.ts:323:77
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/10]⎯
+
+ FAIL  tools/openclinxr/evidence/humanoid-probe/humanoid-upright-guard.test.ts > shipped humanoids stand up (#67) > every shipped humanoid has an identity armature root rotation
+AssertionError: expected [ …(4) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "apps/ui-xr/public/cagematch/anny-real-garment/current/peds_patient_child_real_garment.glb: absent, cannot verify",
++   "apps/ui-xr/public/cagematch/anny-real-garment/current/ed_chest_pain_patient_real_garment.glb: absent, cannot verify",
++   "apps/ui-xr/public/cagematch/anny-school-age/current/peds_patient_child_mpfb2_eye.glb: absent, cannot verify",
++   "apps/ui-xr/public/cagematch/anny-garment-hint-v1/current/peds_patient_child_garment_hint_v1.glb: absent, cannot verify",
++ ]
+
+ ❯ tools/openclinxr/evidence/humanoid-probe/humanoid-upright-guard.test.ts:131:23
+    129|       if (!isIdentity) offenders.push(`${glbPath}: (${q.map((v) => v.t…
+    130|     }
+    131|     expect(offenders).toEqual([]);
+       |                       ^
+    132|   }, 180_000);
+    133|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/10]⎯
+
+ FAIL  tools/openclinxr/evidence/humanoid-probe/humanoid-upright-guard.test.ts > shipped humanoids stand up (#67) > head sits above hips above feet along the model's own up axis, whatever the root transform
+AssertionError: expected [ …(4) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "apps/ui-xr/public/cagematch/anny-real-garment/current/peds_patient_child_real_garment.glb: absent, cannot verify",
++   "apps/ui-xr/public/cagematch/anny-real-garment/current/ed_chest_pain_patient_real_garment.glb: absent, cannot verify",
++   "apps/ui-xr/public/cagematch/anny-school-age/current/peds_patient_child_mpfb2_eye.glb: absent, cannot verify",
++   "apps/ui-xr/public/cagematch/anny-garment-hint-v1/current/peds_patient_child_garment_hint_v1.glb: absent, cannot verify",
++ ]
+
+ ❯ tools/openclinxr/evidence/humanoid-probe/humanoid-upright-guard.test.ts:164:22
+    162|       if (!result.upright) failures.push(`${glbPath}: ${result.violati…
+    163|     }
+    164|     expect(failures).toEqual([]);
+       |                      ^
+    165|   }, 300_000);
+    166|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/10]⎯
+
+ FAIL  tools/openclinxr/evidence/staging/seated-posture-survives-mixer.test.ts > a figure declared seated is seated in the running scene (#83) > a seated actor's skinned mesh is materially shorter than a standing one in the same scene
+Error: station shell wait timed out: page.waitForFunction: Timeout 180000ms exceeded.
+pageDiagnostics classification: server error
+pageErrors: Failed to fetch dynamically imported module: http://127.0.0.1:63109/src/main.ts
+console: error Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+failedRequests: http://127.0.0.1:63109/src/main.ts (net::ERR_ABORTED)
+serverErrors: HTTP 500 http://127.0.0.1:63109/src/main.ts (script)
+ ❯ rethrowNamedWaitTimeout tools/openclinxr/evidence/ui-xr-environment-room-capture.ts:1313:11
+    1311| ): never {
+    1312|   if (err instanceof Error && err.message.includes("Timeout")) {
+    1313|     throw new Error(
+       |           ^
+    1314|       `${waitName} wait timed out: ${err.message}${formatStationCaptur…
+    1315|       { cause: err },
+ ❯ waitForStationShell tools/openclinxr/evidence/ui-xr-environment-room-capture.ts:1438:9
+ ❯ measureLivePostureGeometry tools/openclinxr/evidence/seated-posture-survives-mixer.ts:71:9
+ ❯ tools/openclinxr/evidence/staging/seated-posture-survives-mixer.test.ts:166:20
+
+Caused by: Error: page.waitForFunction: Timeout 180000ms exceeded.
+ ❯ waitForStationShell tools/openclinxr/evidence/ui-xr-environment-room-capture.ts:1439:11
+ ❯ measureLivePostureGeometry tools/openclinxr/evidence/seated-posture-survives-mixer.ts:71:9
+ ❯ tools/openclinxr/evidence/staging/seated-posture-survives-mixer.test.ts:166:20
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/10]⎯
+
+ FAIL  tools/openclinxr/evidence/staging/seated-posture-survives-mixer.test.ts > a figure declared seated is seated in the running scene (#83) > a seated actor is supported by the chair rather than hovering above it or sunk into the floor
+Error: station shell wait timed out: page.waitForFunction: Timeout 180000ms exceeded.
+pageDiagnostics classification: server error
+pageErrors: Failed to fetch dynamically imported module: http://127.0.0.1:63142/src/main.ts
+console: error Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+failedRequests: http://127.0.0.1:63142/src/main.ts (net::ERR_ABORTED)
+serverErrors: HTTP 500 http://127.0.0.1:63142/src/main.ts (script)
+ ❯ rethrowNamedWaitTimeout tools/openclinxr/evidence/ui-xr-environment-room-capture.ts:1313:11
+    1311| ): never {
+    1312|   if (err instanceof Error && err.message.includes("Timeout")) {
+    1313|     throw new Error(
+       |           ^
+    1314|       `${waitName} wait timed out: ${err.message}${formatStationCaptur…
+    1315|       { cause: err },
+ ❯ waitForStationShell tools/openclinxr/evidence/ui-xr-environment-room-capture.ts:1438:9
+ ❯ measureLivePostureGeometry tools/openclinxr/evidence/seated-posture-survives-mixer.ts:71:9
+ ❯ tools/openclinxr/evidence/staging/seated-posture-survives-mixer.test.ts:199:20
+
+Caused by: Error: page.waitForFunction: Timeout 180000ms exceeded.
+ ❯ waitForStationShell tools/openclinxr/evidence/ui-xr-environment-room-capture.ts:1439:11
+ ❯ measureLivePostureGeometry tools/openclinxr/evidence/seated-posture-survives-mixer.ts:71:9
+ ❯ tools/openclinxr/evidence/staging/seated-posture-survives-mixer.test.ts:199:20
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/10]⎯
+
+ FAIL  tools/openclinxr/evidence/staging/seated-posture-survives-mixer.test.ts > a figure declared seated is seated in the running scene (#83) > standing actors are not folded (NOT A RED — green today, must stay green)
+Error: station shell wait timed out: page.waitForFunction: Timeout 180000ms exceeded.
+pageDiagnostics classification: server error
+pageErrors: Failed to fetch dynamically imported module: http://127.0.0.1:63191/src/main.ts
+console: error Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+failedRequests: http://127.0.0.1:63191/src/main.ts (net::ERR_ABORTED)
+serverErrors: HTTP 500 http://127.0.0.1:63191/src/main.ts (script)
+ ❯ rethrowNamedWaitTimeout tools/openclinxr/evidence/ui-xr-environment-room-capture.ts:1313:11
+    1311| ): never {
+    1312|   if (err instanceof Error && err.message.includes("Timeout")) {
+    1313|     throw new Error(
+       |           ^
+    1314|       `${waitName} wait timed out: ${err.message}${formatStationCaptur…
+    1315|       { cause: err },
+ ❯ waitForStationShell tools/openclinxr/evidence/ui-xr-environment-room-capture.ts:1438:9
+ ❯ measureLivePostureGeometry tools/openclinxr/evidence/seated-posture-survives-mixer.ts:71:9
+ ❯ tools/openclinxr/evidence/staging/seated-posture-survives-mixer.test.ts:225:20
+
+Caused by: Error: page.waitForFunction: Timeout 180000ms exceeded.
+ ❯ waitForStationShell tools/openclinxr/evidence/ui-xr-environment-room-capture.ts:1439:11
+ ❯ measureLivePostureGeometry tools/openclinxr/evidence/seated-posture-survives-mixer.ts:71:9
+ ❯ tools/openclinxr/evidence/staging/seated-posture-survives-mixer.test.ts:225:20
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/10]⎯
+
+ FAIL  packages/openclinxr/stations/anny-phenotype-evidence/src/anny-phenotype/reference-body-matches-phenotype.test.ts > a tracked Anny reference matches its own actor's phenotype > (1) RED: peds_anxious_parent's waist is within 2 cm of what her phenotype predicts
+Error: Command failed: python3 -c 
+import sys, json, warnings
+warnings.filterwarnings("ignore")
+sys.path.insert(0, "/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/anny")
+import torch, anny
+from generate_mesh import normalized_anny_phenotype
+from orchestrate_character import CASE_ACTOR_PRESETS
+m = anny.create_fullbody_model(triangulate_faces=True, extrapolate_phenotypes=True)
+a = anny.Anthropometry(m); labels = list(m.phenotype_labels)
+for k, p in CASE_ACTOR_PRESETS.items():
+    if k.split(":")[-1] != "parent_tara_johnson_v1": continue
+    v = normalized_anny_phenotype(dict(p["params"]), labels, torch.float32, "cpu")
+    kw = {x: (float(y.item()) if hasattr(y, "item") else float(y)) for x, y in v.items()}
+    print("JSON" + json.dumps({"waist": float(a.waist_circumference(m.forward(phenotype_kwargs=kw)["rest_vertices"]))}))
+    break
+
+Traceback (most recent call last):
+  File "<string>", line 5, in <module>
+    import torch, anny
+ModuleNotFoundError: No module named 'torch'
+
+ ❯ predictedWaist packages/openclinxr/stations/anny-phenotype-evidence/src/anny-phenotype/reference-body-matches-phenotype.test.ts:121:15
+    119|     break
+    120| `;
+    121|   const out = execFileSync("python3", ["-c", script], { encoding: "utf…
+       |               ^
+    122|   const line = out.split("\n").find((l: string) => l.startsWith("JSON"…
+    123|   if (!line) throw new Error(`no prediction for ${actorId}:\n${out.sli…
+ ❯ packages/openclinxr/stations/anny-phenotype-evidence/src/anny-phenotype/reference-body-matches-phenotype.test.ts:159:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/10]⎯
+
+ FAIL  packages/openclinxr/stations/anny-phenotype-evidence/src/anny-phenotype/reference-body-matches-phenotype.test.ts > a tracked Anny reference matches its own actor's phenotype > (2) NET known-good: peds_nurse_kevin is already within 2 cm — a fix must not push him out
+Error: Command failed: python3 -c 
+import sys, json, warnings
+warnings.filterwarnings("ignore")
+sys.path.insert(0, "/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/anny")
+import torch, anny
+from generate_mesh import normalized_anny_phenotype
+from orchestrate_character import CASE_ACTOR_PRESETS
+m = anny.create_fullbody_model(triangulate_faces=True, extrapolate_phenotypes=True)
+a = anny.Anthropometry(m); labels = list(m.phenotype_labels)
+for k, p in CASE_ACTOR_PRESETS.items():
+    if k.split(":")[-1] != "nurse_kevin_lee_v1": continue
+    v = normalized_anny_phenotype(dict(p["params"]), labels, torch.float32, "cpu")
+    kw = {x: (float(y.item()) if hasattr(y, "item") else float(y)) for x, y in v.items()}
+    print("JSON" + json.dumps({"waist": float(a.waist_circumference(m.forward(phenotype_kwargs=kw)["rest_vertices"]))}))
+    break
+
+Traceback (most recent call last):
+  File "<string>", line 5, in <module>
+    import torch, anny
+ModuleNotFoundError: No module named 'torch'
+
+ ❯ predictedWaist packages/openclinxr/stations/anny-phenotype-evidence/src/anny-phenotype/reference-body-matches-phenotype.test.ts:121:15
+    119|     break
+    120| `;
+    121|   const out = execFileSync("python3", ["-c", script], { encoding: "utf…
+       |               ^
+    122|   const line = out.split("\n").find((l: string) => l.startsWith("JSON"…
+    123|   if (!line) throw new Error(`no prediction for ${actorId}:\n${out.sli…
+ ❯ packages/openclinxr/stations/anny-phenotype-evidence/src/anny-phenotype/reference-body-matches-phenotype.test.ts:166:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/10]⎯
+
+ FAIL  packages/openclinxr/stations/anny-phenotype-evidence/src/anny-phenotype/reference-body-matches-phenotype.test.ts > a tracked Anny reference matches its own actor's phenotype > (3) RED COUNTERWEIGHT: chest AND hip also match the phenotype — a uniform scale that lands the waist pushes hip out by 6.2 cm
+Error: Command failed: python3 -c 
+import sys, json, warnings, numpy as np
+warnings.filterwarnings("ignore")
+sys.path.insert(0, "/Volumes/files/src/OpenClinXR/.claude/worktrees/minimax-skin-station/tools/openclinxr/asset-pipeline/anny")
+import torch, anny
+from generate_mesh import normalized_anny_phenotype
+from orchestrate_character import CASE_ACTOR_PRESETS
+m = anny.create_fullbody_model(triangulate_faces=True, extrapolate_phenotypes=True)
+labels = list(m.phenotype_labels)
+for k, p in CASE_ACTOR_PRESETS.items():
+    if k.split(":")[-1] != "parent_tara_johnson_v1": continue
+    v = normalized_anny_phenotype(dict(p["params"]), labels, torch.float32, "cpu")
+    kw = {x: (float(y.item()) if hasattr(y, "item") else float(y)) for x, y in v.items()}
+    V = m.forward(phenotype_kwargs=kw)["rest_vertices"].detach().cpu().numpy().squeeze()
+    R = np.array([[1,0,0],[0,0,1],[0,-1,0]], float); Vy = V @ R.T; Vy[:,1] -= Vy[:,1].min()
+    F = m.faces.detach().cpu().numpy() if hasattr(m.faces, "detach") else np.asarray(m.faces)
+    with open("/tmp/_pred_torso.obj", "w") as f:
+        for a2,b2,c2 in Vy: f.write("v %.6f %.6f %.6f\n" % (a2,b2,c2))
+        for t in F: f.write("f %d %d %d\n" % (t[0]+1, t[1]+1, t[2]+1))
+    print("JSONOK")
+    break
+
+Traceback (most recent call last):
+  File "<string>", line 5, in <module>
+    import torch, anny
+ModuleNotFoundError: No module named 'torch'
+
+ ❯ predictedTorso packages/openclinxr/stations/anny-phenotype-evidence/src/anny-phenotype/reference-body-matches-phenotype.test.ts:151:3
+    149|     break
+    150| `;
+    151|   execFileSync("python3", ["-c", script], { encoding: "utf8", maxBuffe…
+       |   ^
+    152|   const L = extractLandmarks("pred", readFileSync("/tmp/_pred_torso.ob…
+    153|   return { chest: L["chestGirthMeters"]!, waist: L["waistGirthMeters"]…
+ ❯ packages/openclinxr/stations/anny-phenotype-evidence/src/anny-phenotype/reference-body-matches-phenotype.test.ts:174:20
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/10]⎯
+

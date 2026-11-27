@@ -102,8 +102,9 @@ describe("a case-authored iris reaches the shipped asset", () => {
     // colour to the hazel intent that the selector resolves to itself (the compound pack names
     // collapse to their component under the substring match). green_eye.png is the CC0 pack
     // member (sha256[0:12] b9864ac4f4fa, 662,241 B, hue 49° per the #356 measurement).
+    // Item 18z97: the pack green moves to the Vitruvian -r120m green (vitruvian/manifest.json limbus_r120m).
     const iris = irisOf(CHILD)!;
-    expect(iris.sha, "child/patient -> green, the case's resolved iris (D13, #681)").toBe("b9864ac4f4fa");
+    expect(iris.sha, "child/patient -> green, the case's resolved iris (D13, #681)").toBe("e30d239a4418");
   });
 
   it("(2) GUARD (was a RED, premise withdrawn): the parent ships brown because tara's case authors brown", () => {

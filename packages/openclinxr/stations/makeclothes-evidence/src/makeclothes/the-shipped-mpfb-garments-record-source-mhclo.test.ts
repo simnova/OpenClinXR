@@ -194,7 +194,8 @@ describe("the shipped MPFB garments record source-family provenance", () => {
       generatorFileExists: existsSync(join(REPO, GENERATOR_REL)),
     };
     expect(isLegacyRecordedProceduralGown(args).ok).toBe(true);
-    const top = sidecar.byteLineage;
+    // item 18z97: the maps level sits under the eye-swap level
+    const top = sidecar.byteLineage.recordedBefore.byteLineage;
     const tool = "tools/openclinxr/asset-pipeline/makeclothes/apply_hair_material_maps.py";
     const toolIndex = top.derivationArgv.indexOf(tool);
     expect(toolIndex).toBeGreaterThanOrEqual(0);
@@ -255,7 +256,7 @@ describe("the shipped MPFB garments record source-family provenance", () => {
     expect(edBakeLineage({ derivationArgv: ["sh", "-c", "lone post-step"] })).toBeUndefined();
   });
 
-  it("(7) peel depth per shipped gown sidecar: robert reaches the bake in 2 peels", () => {
+  it("(7) peel depth per shipped gown sidecar: robert reaches the bake in 3 peels", () => {
     const gowns = ["mpfb-gown-adult-patient.glb", "mpfb-gown-ed-robert-hayes.glb", "mpfb-gown-inspect.glb"];
     const depths: Record<string, string> = {};
     for (const f of gowns) {
@@ -285,7 +286,8 @@ describe("the shipped MPFB garments record source-family provenance", () => {
     }
     // eslint-disable-next-line no-console
     console.log(`peel depth per gown sidecar: ${JSON.stringify(depths)}`);
-    expect(depths["mpfb-gown-ed-robert-hayes.glb"]).toBe("2 peels to --python");
+    // eye swap (item 18z97) -> maps -> teeth swap -> bake
+    expect(depths["mpfb-gown-ed-robert-hayes.glb"]).toBe("3 peels to --python");
     expect(edBakeLineage(
       (JSON.parse(readFileSync(join(DIR, "mpfb-gown-ed-robert-hayes.provenance.json"), "utf8")) as Record<string, unknown>)["byteLineage"],
     )).toMatchObject({ derivationArgv: expect.arrayContaining(["--python"]) });
