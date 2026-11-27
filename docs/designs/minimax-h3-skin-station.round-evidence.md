@@ -2702,3 +2702,21 @@ The #695 control reproduces: `redit/p18z88/control695.py` runs the same meshopt 
 Every shipped primitive 0 vertex (POSITION + TEXCOORD_0, 4,715 of 4,715) is a row of the 0f1d0b9c6^ undecimated body (`redit/p18z88/subset.py`). The rebake kept the MPFB body geometry and changed only the hide split between primitive 0 and the hidden primitives. A reconstructed undecimated primitive 0 (0f1d0b9c6^ rows, 0f460d098 split) can be proven by the same control: meshopt 0.4 / 0.001 on it must equal the shipped primitive 0 accessor for accessor.
 
 NOT TESTED: NORMAL, JOINTS_0, WEIGHTS_0 and morph-target rows of the shared vertices; how the 0f460d098 split assigns the triangles that decimation removed.
+
+## Eye-only soft key on the sclera (item 18z89)
+
+Operator choice 2026-11-27: fix the hard upper-lid shadow on the sclera on the eye only; the skin keeps the 2-degree Key. `render_skin --eye-key-angle A` (`blender/scene.eye_key`) light-links the Key sun to exclude the eyes and adds two eye-only copies: EyeKey at sun angle A (diffuse and transmission rays) and EyeKeyGloss at the Key's own angle (glossy rays). A first version with one soft copy drew a second, blurred corneal glint above the catchlight. `recipe.EYE_LOOK` now carries `--eye-key-angle 0.2`, so render_views and the evolve canthus renders use it.
+
+Probe: closeup_face lit at 5120 px, region 2400x960 at (1400, 2200), 128 spp, `redit/p18z89/{run,crop,measure}.py`. Sclera x-high-pass is the std of L* minus its x-gaussian (sigma 4 px) in four sclera boxes on Tara t25.
+
+| Tara t25 | L lateral | L medial | R medial | R lateral | mean |
+|---|---|---|---|---|---|
+| Key as is | 2.76 | 1.74 | 3.55 | 2.14 | 2.55 |
+| eye key 0.2 | 1.65 | 1.74 | 1.81 | 2.13 | 1.83 |
+| eye key 0.35 | 1.29 | 1.74 | 1.48 | 2.13 | 1.66 |
+
+The mean ratio at 0.2 is 0.72; the operator's gate (1.50 toward 1.04-1.16 on the earlier eye_close camera) is a ratio of 0.69-0.77. Skin outside the eye boxes grown by 40 px: 163 of 2.3 M pixels change by more than 2/255, max 7, between the eyes at the right eye's medial side (light bounced off the brighter sclera). The eye geometry guard (`--eye-ref`) passed on every Tara render.
+
+MY GRADE 1:1 (`redit/p18z89/chain-t25-a0-a0.2-*.png`, `chain-a39-a0-a0.2-*.png`): on Tara and Robert a39 the straight-edged lid shadow across the upper sclera and iris becomes a soft shade that follows the lid; the catchlight and the small key glint are unchanged. Two straight vertical bands on Tara's right lateral sclera remain at every angle (that box reads 2.13-2.14); the Key does not make them.
+
+NOT TESTED: Kevin, the resident and the spouse; the source of the lateral vertical bands (Fill or Rim sun, or eye facets); the three.js runtime lighting.

@@ -92,6 +92,38 @@ def setup_scene(samples: int, res: int) -> None:
     add_sun("Fill", direction(KEY_AZ + 180.0, KEY_EL), 0.6)
 
 
+def eye_key(eyes, angle: float) -> str:
+    """Eye-only key: the scene's Key sun stops lighting the eyes (receiver link EXCLUDE) and a copy of it with
+    sun angle `angle` (rad) lights only the eyes, so the low-poly upper lid casts a soft, lid-following shadow on
+    the sclera instead of a hard straight edge. Skin keeps the Key as is. Call after the scene's lights."""
+    sc = bpy.context.scene
+    key = sc.objects.get("Key")
+    if key is None:
+        raise SystemExit("eye_key: the scene has no Key sun")
+    coll = bpy.data.collections.get("EyeKeyReceivers")
+    if coll is None:
+        coll = bpy.data.collections.new("EyeKeyReceivers")
+        coll.objects.link(eyes)
+    key.light_linking.receiver_collection = coll
+    coll.collection_objects[0].light_linking.link_state = "EXCLUDE"   # the one entry: eyes
+    only = bpy.data.collections.get("EyeKeyOnly")
+    if only is None:
+        only = bpy.data.collections.new("EyeKeyOnly")
+        only.objects.link(eyes)
+    # the soft sun's glint on the corneal coat is an 11-degree blur above the catchlight: diffuse from the soft
+    # copy, glossy from a copy at the Key's own angle
+    for name, ang, glossy in (("EyeKey", angle, False), ("EyeKeyGloss", key.data.angle, True)):
+        data = key.data.copy()
+        data.name, data.angle = name, ang
+        obj = bpy.data.objects.new(name, data)
+        sc.collection.objects.link(obj)
+        obj.rotation_euler = key.rotation_euler.copy()
+        obj.visible_glossy, obj.visible_diffuse, obj.visible_transmission = glossy, not glossy, not glossy
+        obj.light_linking.receiver_collection = only
+    return (f"eye key: Key excludes {eyes.name}; EyeKey {key.data.energy} W/m2 sun angle {angle} rad diffuse+transmission, "
+            f"EyeKeyGloss angle {key.data.angle:.4f} rad glossy, both on {eyes.name} only")
+
+
 def eye_catchlight(eyes, cam) -> str:
     """One area light (SOFTBOX), glossy rays only, light-linked to the eye object, invisible to the
     camera. Placed per camera so the mirror reflection of its centre off the corneal sphere of the
