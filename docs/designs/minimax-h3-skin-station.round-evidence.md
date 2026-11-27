@@ -2720,3 +2720,25 @@ The mean ratio at 0.2 is 0.72; the operator's gate (1.50 toward 1.04-1.16 on the
 MY GRADE 1:1 (`redit/p18z89/chain-t25-a0-a0.2-*.png`, `chain-a39-a0-a0.2-*.png`): on Tara and Robert a39 the straight-edged lid shadow across the upper sclera and iris becomes a soft shade that follows the lid; the catchlight and the small key glint are unchanged. Two straight vertical bands on Tara's right lateral sclera remain at every angle (that box reads 2.13-2.14); the Key does not make them.
 
 NOT TESTED: Kevin, the resident and the spouse; the source of the lateral vertical bands (Fill or Rim sun, or eye facets); the three.js runtime lighting.
+
+## Lateral sclera bands are the lateral tint ramp (item 18z90)
+
+The two vertical bands come from the lateral conjunctiva tint in `blender/eyes.canthus_sclera`: a smoothstep on world |x| from `lat_to` 37.0 mm to `lat_from` 40.8 mm, gain 0.30. World |x| is constant along vertical lines in the front camera, so the 3.8 mm ramp reads as two straight edges. `eyes.SCLERA` `lat_to` 0.0370 -> 0.0300 (one number) spreads it over 10.8 mm. It changes the eye white only; sclera.json files carry no lat keys, so every chain picks it up at render time with no rebuild.
+
+Probe: `redit/p18z90/wrap.py` runs render_skin with patches from env `P18Z90` (drop a LIT sun, zero a tint gain, override a SCLERA key, SMOOTHERSTEP on the lateral ramp, Subdivision 2 on the eyes after the geometry guard); `run.py` is the 18z89 closeup_face lit probe through it (eye key 0.2); `band.py` takes the column L* profile over region rows 380-440, x 1995-2065 (lateral of the iris edge), minus a 9-px running mean.
+
+| Tara t25 probe | R_lat x-high-pass | column band std | max band step | lateral L* |
+|---|---|---|---|---|
+| shipped (18z89 a0.2) | 2.13 | 0.37 | 1.13 at x 2022 | 53.1 |
+| no Fill sun | 1.58 | 0.73 | 2.86 at x 2022 | 39.6 |
+| no Rim sun | 1.50 | 0.33 | 1.33 at x 2022 | 47.9 |
+| eyes Subdivision 2 | 2.26 | 0.44 | 2.04 at x 2059 | 51.0 |
+| lateral tint gain 0 | 1.94 | 0.20 | 0.82 | 55.8 |
+| SMOOTHERSTEP ramp | not run | 0.27 | 0.86 | 53.3 |
+| lat_to 0.030 (new default) | 2.08 | 0.20 | 0.81 | 49.3 |
+
+Dropping Fill or Rim lowers the box x-high-pass only because the sclera gets darker (no Fill changes 1.2 M skin pixels); the column step at x 2022 stays or grows. In the 1:1 strip sheet (`redit/p18z90/band-chain-t25.png`) both bands stay with every sun and with the subdivided eye, and go with the tint at gain 0 or `lat_to` 0.030. SMOOTHERSTEP leaves one. The R_lat box x-high-pass includes the iris edge and does not isolate the bands; the column profile does. A render from the new default equals the `lat_to=0.030` probe pixel for pixel; skin off the eye: 0 pixels change by more than 2/255.
+
+MY GRADE 1:1 (`redit/p18z89/chain-<actor>-abase-alat_to=0.030-<box>.png`, `chain-t25-anolat-alat_to=0.030-*.png`): Tara R lateral sclera, no band, a soft warm shade toward the lateral canthus; the spouse sp3-r4 base shows the same two bands on both lateral scleras, gone at 0.030; Kevin kevin6 and the resident r5 base bands are faint, the new shade is smooth; iris, catchlight, lids unchanged on all four. Architecture tests 8 OK.
+
+NOT TESTED: Robert a39 at the new default; the evolve canthus H4 sclera fitness under the new default; the three.js runtime (shipped GLB eyes do not use this shader).

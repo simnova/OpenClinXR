@@ -3,8 +3,9 @@ from __future__ import annotations
 
 import json
 
-# med_to, med_gain, tint: evolve t17b
-SCLERA = {"med_from": 0.0180, "med_to": 0.0230, "med_gain": 0.58, "lat_from": 0.0408, "lat_to": 0.0370,
+# med_to, med_gain, tint: evolve t17b. lat_to 0.0370 -> 0.0300 (item 18z90): the 3.8 mm lateral ramp in world |x| drew
+# two straight vertical bands on the lateral sclera (Tara R, spouse both eyes); over 10.8 mm it reads as a soft shade
+SCLERA = {"med_from": 0.0180, "med_to": 0.0230, "med_gain": 0.58, "lat_from": 0.0408, "lat_to": 0.0300,
           "lat_gain": 0.30, "tint": [0.80, 0.477, 0.40], "plica_from": 0.0186, "plica_to": 0.0198,
           "plica_gain": 0.45, "plica": [0.86, 0.60, 0.56]}
 
