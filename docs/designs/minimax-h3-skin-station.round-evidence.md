@@ -2742,3 +2742,29 @@ Dropping Fill or Rim lowers the box x-high-pass only because the sclera gets dar
 MY GRADE 1:1 (`redit/p18z89/chain-<actor>-abase-alat_to=0.030-<box>.png`, `chain-t25-anolat-alat_to=0.030-*.png`): Tara R lateral sclera, no band, a soft warm shade toward the lateral canthus; the spouse sp3-r4 base shows the same two bands on both lateral scleras, gone at 0.030; Kevin kevin6 and the resident r5 base bands are faint, the new shade is smooth; iris, catchlight, lids unchanged on all four. Architecture tests 8 OK.
 
 NOT TESTED: Robert a39 at the new default; the evolve canthus H4 sclera fitness under the new default; the three.js runtime (shipped GLB eyes do not use this shader).
+
+## Face-locked partner built from a reconstructed undecimated body (item 18z91, 2026-11-27, $0, not shipped)
+
+Her 0f460d098 undecimated body is rebuilt from the 0f1d0b9c6^ body rows (`redit/p18z91`). Every 0f1d0b9c6^ body triangle maps through TEXCOORD_0 to one MPFB `base.obj` body polygon (13,378 polygons, two triangles each), and every primitive's triangles run in polygon order (`polymap.py`). Rows in every primitive sort numerically by (blender vertex index, NORMAL, TEXCOORD_0) (`recon.py order`). The 0f460d098 hide split labels each polygon by the decimated 0f460d098 primitive whose UV triangles contain its UV centroid, with 11 uncovered or doubly covered polygons keeping their 0f1d0b9c6^ label (`split.py`, `labels-0f460d098.json`): 1,162 polygons move, 853 of them skin -> hidden_lower. The pool must read -0.0 as 0.0: each hidden primitive's first morph row stores -0.0, and without the fix the pool held two records for one vertex.
+
+| check | result |
+|---|---|
+| 0f1d0b9c6^ rebuilt from the pool -> simplify replica (`simp.mjs`) vs 0f1d0b9c6 | 8/8 prims, all rows, indices equal |
+| reconstruction -> `optimize_glb_meshopt.mjs` 0.4 / 0.001 `--simplify-only` vs 0f460d098 (`prove.py`) | 800/800 body accessors; 8/8 prims row for row, indices equal |
+| `humanoid-chain/body_recon.py` + `partner-body-recon-0f460d098.json` (`chaincheck.py`) | 800/800; meshopt output byte-equal to `prove.py`'s |
+| `--face-lock` regex matching no mesh vs unflagged (`rung.py`) | byte-equal (442b4274d9d0) |
+| lash control: shipped prim 0 + 59980e7f6^ lash in 83fc5095a -> `repack_lash_follow.py` (`lashctl.py`) | 8/8 lash slots equal shipped |
+| teeth coupler on HEAD and on the build (`p18z86/couple.py`, `meshdiff.py`) | both unchanged; opening 11.21 -> 10.77 mm |
+
+`optimize_glb_meshopt.mjs --face-lock <mesh-regex>` (new) holds vertices whose dominant JOINTS_0 joint is `head` or below it, with the 18z86 rule (ratio on unlocked triangles). `facelock-graft-chain.py` ACTORS gains the partner with a `recon` entry: body_recon.py, then the #695 step with `--face-lock '_body$'`, lash_pre 83fc5095a, lash_src 59980e7f6^.
+
+| partner | prim 0 verts / tris | total tris | canthus edges p50 / max (8 mm) |
+|---|---|---|---|
+| undecimated reconstruction | 10,722 / 18,656 | - | 3.5 / 5.9 mm |
+| shipped (= unlocked rung) | 4,715 / 7,461 | 42,912 | 4.6-5.3 / 7.0-8.8 mm |
+| face-locked rung a11f350370a9 | 7,231 / 12,411 (4,269 locked) | - | 3.5 / 5.9 mm |
+| build `work/partner-facelock.glb` 534ce8cb00b6, 34,127,720 B | 7,231 / 12,411 | 47,862 (+11.5%) | - |
+
+The build differs from HEAD in the body and eyelash meshes only. MY GRADE 1:1, Cycles eye_cam 3000 px (`r/ab-inner-r.png`, `ab-inner-l.png`, `ab-outer-r.png`, shipped over locked): the shipped hard-edged wedge at both inner corners becomes a smooth tapered corner with the lid on the globe. The upper lashes at the right lateral corner read sparser than shipped. Runtime three.js frames (`rt/partner-facelock-*.png`, `p18z86/pose.ts`) for rest, walk@0.5, viseme_aa, both lids closed and full-body walk: no face tearing, lids close fully, teeth seated, hands and arms intact.
+
+NOT TESTED: the lash density difference at the lateral corner (cause unknown); sparse lash target values in `lashctl.py` (compared by count only); the shipped-pin moves and test set for shipping.
