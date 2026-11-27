@@ -2685,3 +2685,20 @@ Contract edits, each with its measurement:
 Tests: 90 files naming Kevin, 11 fail, each failing identically with HEAD's versions of every changed file restored (`redit/p18z87/baseline.py`): family-partner P1 missing toigo input, chest anchors (the (0) clause times out at 5 s walking every untracked redit GLB), orphan slivers, garment interpenetration, skin normal map, waistband/cuff population (19 vs 20 GLBs), nurse hide-footprint cv2 licence 'unknown', and the nurse fallback iris (18z82).
 
 NOT TESTED: the sternal-T classify record's Kevin skinPrim tris/throat fields (5,771, throatTris 66) predate the lock; no producer is in tree. The partner.
+
+## Face-lock for the partner: no control for her shipped body (item 18z88, 2026-11-27, $0, stopped)
+
+Her body-level history from 0f1d0b9c6 (`redit/p18z88/levels.py mpfb-family-partner-adult 0f1d0b9c6^`): two later levels rewrite body primitive 0, 13a949607 (pants02 bootcut fit) and 0f460d098 (bootcut standoff). Both are full Blender rebakes through `materialize_mpfb_humanoid_candidate.py`; 0f460d098 then ran `optimize_glb_meshopt.mjs --simplify-ratio 0.4 --simplify-error 0.001 --simplify-only` (91,492 -> 39,974 tris), chest-anchor 0.085 m and the CC-BY notice. No later level changes body bytes.
+
+| rev | primitive 0 verts / tris | total tris |
+|---|---|---|
+| 0f1d0b9c6^ (undecimated) | 11,519 / 20,236 | 72,331 |
+| 0f1d0b9c6 (#695) | 4,997 / 8,094 | 33,623 |
+| 13a949607 | 5,790 / 9,433 | 38,657 |
+| 0f460d098 = HEAD body | 4,715 / 7,461 | 39,974 (HEAD 42,912) |
+
+The #695 control reproduces: `redit/p18z88/control695.py` runs the same meshopt call on 0f1d0b9c6^ and matches 0f1d0b9c6 on 800 of 800 body accessors (8,391,984 B both). That control does not cover her shipped body. The input to the 0f460d098 decimation was never committed, and the rebake cannot re-run here: this machine's provider cache holds `eyes` and three garment packs, with no pants02 bootcut, `mpfb/extracted`, hair, eyelashes or visemes (`redit/p18z88/findcache.py`).
+
+Every shipped primitive 0 vertex (POSITION + TEXCOORD_0, 4,715 of 4,715) is a row of the 0f1d0b9c6^ undecimated body (`redit/p18z88/subset.py`). The rebake kept the MPFB body geometry and changed only the hide split between primitive 0 and the hidden primitives. A reconstructed undecimated primitive 0 (0f1d0b9c6^ rows, 0f460d098 split) can be proven by the same control: meshopt 0.4 / 0.001 on it must equal the shipped primitive 0 accessor for accessor.
+
+NOT TESTED: NORMAL, JOINTS_0, WEIGHTS_0 and morph-target rows of the shared vertices; how the 0f460d098 split assigns the triangles that decimation removed.
