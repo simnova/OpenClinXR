@@ -5,15 +5,15 @@
   "usageRule": "Agents must consult this registry before treating Markdown outside the canonical control surfaces as active instructions.",
   "counts": {
     "agent-methodology": 118,
-    "current-reference": 202,
+    "current-reference": 206,
     "archive-candidate": 157,
-    "evidence": 229,
+    "evidence": 232,
     "temporary": 54,
     "protected-policy": 10,
     "agent-memory": 34,
     "generated-evidence": 11,
     "historical-synthesis": 18,
-    "decision-record": 51
+    "decision-record": 53
   },
   "entries": [
     {
@@ -5470,6 +5470,41 @@
       "rationale": "Package/app-local README or provenance reference; local to its module."
     },
     {
+      "path": "packages/openclinxr/stations/humanoid-lod/README.md",
+      "authority": "current-reference",
+      "agentInstructionWeight": "low",
+      "action": "use-as-current",
+      "rationale": "Package/app-local README or provenance reference; local to its module."
+    },
+    {
+      "path": "packages/openclinxr/stations/humanoid-lod/asset/README.md",
+      "authority": "current-reference",
+      "agentInstructionWeight": "low",
+      "action": "use-as-current",
+      "rationale": "Package/app-local README or provenance reference; local to its module."
+    },
+    {
+      "path": "packages/openclinxr/stations/humanoid-lod/preview/README.md",
+      "authority": "evidence",
+      "agentInstructionWeight": "low",
+      "action": "treat-as-evidence",
+      "rationale": "Evidence or gate artifact; use only when it verifies touched behavior or unlocks a named implementation decision."
+    },
+    {
+      "path": "packages/openclinxr/stations/humanoid-lod/room/README.md",
+      "authority": "current-reference",
+      "agentInstructionWeight": "low",
+      "action": "use-as-current",
+      "rationale": "Package/app-local README or provenance reference; local to its module."
+    },
+    {
+      "path": "packages/openclinxr/stations/humanoid-lod/verification/README.md",
+      "authority": "current-reference",
+      "agentInstructionWeight": "low",
+      "action": "use-as-current",
+      "rationale": "Package/app-local README or provenance reference; local to its module."
+    },
+    {
       "path": "packages/openclinxr/xr-sync-server/LEARNINGS.md",
       "authority": "current-reference",
       "agentInstructionWeight": "low",
@@ -5758,6 +5793,20 @@
     },
     {
       "path": "tools/openclinxr/evidence/humanoid-vetting/waist-meet-one-contract-2026-09-12.md",
+      "authority": "evidence",
+      "agentInstructionWeight": "low",
+      "action": "treat-as-evidence",
+      "rationale": "Evidence or gate artifact; use only when it verifies touched behavior or unlocks a named implementation decision."
+    },
+    {
+      "path": "tools/openclinxr/evidence/makehuman-meshopt-study/STATION-REUSABLE-LOD-PLAN.md",
+      "authority": "evidence",
+      "agentInstructionWeight": "low",
+      "action": "treat-as-evidence",
+      "rationale": "Evidence or gate artifact; use only when it verifies touched behavior or unlocks a named implementation decision."
+    },
+    {
+      "path": "tools/openclinxr/evidence/makehuman-meshopt-study/STATION-REUSABLE-LOD-RESULTS.md",
       "authority": "evidence",
       "agentInstructionWeight": "low",
       "action": "treat-as-evidence",

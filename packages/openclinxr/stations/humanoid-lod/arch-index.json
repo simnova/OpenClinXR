@@ -1,0 +1,33 @@
+{
+  "package": "stations/humanoid-lod",
+  "name": "@openclinxr/station-humanoid-lod",
+  "entrypoint": "packages/openclinxr/stations/humanoid-lod/src/index.ts",
+  "purpose": "Build consumers resolve portable humanoid tiers and apply optional regional upgrades.",
+  "exports": [
+    "HumanoidLodCatalog",
+    "HumanoidLodTier",
+    "RegionalPreparation",
+    "applyRegionalUpgrade",
+    "loadHumanoidLodCatalog",
+    "parseHumanoidLodCatalog",
+    "resolveHumanoidLodSelection"
+  ],
+  "exportSummaries": {
+    "HumanoidLodCatalog": "Parsed asset catalog with relative GLB and regional payload records.",
+    "HumanoidLodTier": "A portable room, approach, or native GLB tier.",
+    "RegionalPreparation": "Upload inputs and a temporary material swap for renderer prewarming.",
+    "applyRegionalUpgrade": "Stream a regional texture bundle onto the room actor and return its release handle.",
+    "loadHumanoidLodCatalog": "Fetch and validate the manifest without requesting the actor or its regions.",
+    "parseHumanoidLodCatalog": "Validate a station catalog and its portable asset URLs before using it.",
+    "resolveHumanoidLodSelection": "Resolve only the requested tier and optional regional URL, with native fallback."
+  },
+  "workspaceDependencies": [],
+  "tests": [
+    "src/catalog.test.ts"
+  ],
+  "commands": {
+    "test": "pnpm --filter @openclinxr/station-humanoid-lod test",
+    "typecheck": "pnpm --filter @openclinxr/station-humanoid-lod typecheck",
+    "build": "pnpm --filter @openclinxr/station-humanoid-lod build"
+  }
+}

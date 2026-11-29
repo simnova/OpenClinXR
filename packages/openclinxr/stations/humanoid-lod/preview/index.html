@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Humanoid LOD preview</title>
+<style>
+:root{color-scheme:dark;font:15px/1.45 system-ui,sans-serif;background:#171c20;color:#edf1ef}
+body{margin:0;display:grid;grid-template-rows:auto minmax(18rem,1fr) auto;min-height:100dvh}
+header,footer{padding:1rem clamp(1rem,3vw,2rem);background:#20292d}
+header{display:flex;flex-wrap:wrap;gap:.8rem 1.7rem;align-items:center}
+h1{font-size:1.12rem;margin:0}
+fieldset{border:0;margin:0;padding:0;display:flex;gap:.32rem;flex-wrap:wrap}
+legend{font-size:.8rem;color:#adc2c4;padding:0 0 .2rem}
+button{background:#2e393f;border:1px solid #526873;border-radius:.45rem;color:inherit;padding:.45rem .62rem;cursor:pointer}
+button[aria-pressed=true]{background:#2b6059;border-color:#81c7b5}
+button:focus-visible{outline:2px solid #8fe0cc;outline-offset:2px}
+#viewport{position:relative;min-height:440px;overflow:hidden;background:#454a50}
+canvas{display:block;width:100%;height:100%;position:absolute;inset:0}
+#xr{position:relative;min-width:6rem;min-height:1.7rem}
+#xr button{position:static!important;margin:0!important;width:auto!important;background:#2e393f!important;border-color:#526873!important;padding:.4rem .6rem!important}
+#state{font-weight:650;margin:0}
+#requests{margin:.2rem 0 0;color:#adc2c4;font-variant-numeric:tabular-nums}
+#detail,#angle{white-space:nowrap}
+#vr-controls{color:#adc2c4;font-size:.86rem;margin:.5rem 0 0}
+</style>
+<header>
+  <h1>Humanoid LOD preview</h1>
+  <fieldset id="actors"><legend>Actor</legend><button data-actor="w2" aria-pressed="true">W2</button><button data-actor="tara" aria-pressed="false">Tara</button></fieldset>
+  <fieldset id="range"><legend>Distance</legend><button data-distance="3.048" aria-pressed="true">10 ft</button><button data-distance=".9144" aria-pressed="false">3 ft</button><button data-distance=".3048" aria-pressed="false">1 ft</button><button data-distance=".0762" aria-pressed="false">3 in</button></fieldset>
+  <fieldset id="detail"><legend>Detail</legend><button data-detail="auto" aria-pressed="true">Auto</button><button data-detail="face" aria-pressed="false">Face</button><button data-detail="full" aria-pressed="false">Full</button></fieldset>
+  <fieldset id="angle"><legend>View</legend><button data-yaw="0" aria-pressed="true">Front</button><button data-yaw="55" aria-pressed="false">55°</button></fieldset>
+  <div id="xr"></div>
+</header>
+<main id="viewport" aria-label="Animated humanoid"></main>
+<footer><p id="state" role="status">Loading W2 room tier…</p><p id="requests">Waiting for asset requests.</p><p id="vr-controls">VR controls · Left stick moves · Right stick turns · Point and pull the right trigger on Exit VR, or press B</p></footer>
+<script type="module" src="/preview.js"></script>
+</html>

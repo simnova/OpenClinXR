@@ -20,6 +20,7 @@ import {
   type ModelVettingCandidateCaptureEvidence,
   type ModelVettingDualCandidateCaptureEvidence,
 } from "./candidate-capture.js";
+import { renderHumanoidLodEvidence } from "./humanoid-lod-evidence.js";
 import { mountPipelineAdmin } from "./pipeline-admin/mount-admin.js";
 import "./styles.css";
 
@@ -43,7 +44,9 @@ const captureManifestUrlOverride = params.get("captureManifestUrl") || undefined
 const cagematchReportId = params.get("cagematchReport");
 const cagematchReportsIndex = params.get("cagematchReports") === "1";
 
-if (cagematchReportsIndex) {
+if (import.meta.env.DEV && params.get("humanoidLod") === "1") {
+  void renderHumanoidLodEvidence(app);
+} else if (cagematchReportsIndex) {
   void loadCagematchReportRegistry()
     .then((registry) => {
       app.innerHTML = renderCagematchReportIndex(registry);
