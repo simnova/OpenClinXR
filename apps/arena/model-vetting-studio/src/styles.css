@@ -823,3 +823,11 @@ dd {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.humanoid-lod-inspector {
+  display: block;
+  width: 100%;
+  min-height: 75vh;
+  border: 1px solid #555;
+  background: #191817;
+}

@@ -1,3 +1,4 @@
+import { humanoidLodStudioPath } from "../humanoid-lod-evidence.js";
 import type { PipelineCandidate, PipelineCandidateIndex } from "@openclinxr/model-vetting";
 import { Alert, Button, Descriptions, Modal, Progress, Segmented, Space, Spin, Statistic, Table, type TableColumnsType, Tag, Typography, message } from "antd";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -343,6 +344,7 @@ export function PipelineAdminApp(props: { indexOverrideUrl?: string | null }): R
             Browse generated humanoid GLB candidates with dual-frame (full + face) aesthetic vision scores and rigging metadata.
             Preview head-in-frame, compare side-by-side, and record a promotion. Aesthetic generation-quality only — never clinical validity.
           </Paragraph>
+          {import.meta.env.DEV && <a href={humanoidLodStudioPath}>Humanoid LOD evidence</a>}
         </div>
 
         <Space size="large" wrap>

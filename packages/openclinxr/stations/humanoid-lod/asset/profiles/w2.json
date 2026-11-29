@@ -1,0 +1,25 @@
+{
+  "regions": [
+    {
+      "name": "face",
+      "min": [-0.19, 1.22, -0.12],
+      "max": [0.19, 1.68, 0.24],
+      "feather": [0.06, 0.11, 0.025],
+      "materialNames": ["Human.body W2 portable"],
+      "fullMaterialNames": [
+        "Human.lips W2 portable", "Human.ears W2 portable", "Human.low-poly W2 portable",
+        "Eyelashes", "Human.teeth_base W2 portable", "Human.tongue01 W2 portable"
+      ]
+    }
+  ],
+  "tiers": {
+    "room": {
+      "textureMax": 256, "retainRatio": 0.5, "errorLimit": 0.001,
+      "decimateMaterialNames": ["Human.body W2 portable"]
+    },
+    "approach": {
+      "textureMax": 1024, "retainRatio": 0.87, "errorLimit": 0.00045,
+      "decimateMaterialNames": ["Human.body W2 portable"]
+    }
+  }
+}

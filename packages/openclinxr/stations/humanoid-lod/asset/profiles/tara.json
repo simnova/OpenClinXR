@@ -1,0 +1,32 @@
+{
+  "regions": [
+    {
+      "name": "face",
+      "min": [-0.18, 1.4, -0.18],
+      "max": [0.18, 1.9, 0.31],
+      "feather": [0.065, 0.08, 0.035],
+      "materialNames": ["mpfb_skin_peds_anxious_parent"],
+      "fullMaterialNames": [
+        "mat_makeclothes_library_eyes_peds_anxious_parent",
+        "mat_openclinxr_fitted_teeth_mpfb_peds_anxious_parent_mesh",
+        "mat_openclinxr_fitted_tongue_mpfb_peds_anxious_parent_mesh",
+        "openclinxr_fitted_eyebrow_mindfront_eyebrows_05_mpfb_peds_anxious_parent_mat",
+        "openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_peds_anxious_parent_mat"
+      ]
+    }
+  ],
+  "tiers": {
+    "room": {
+      "textureMax": 256, "textureMaxByImage": {"0": 512},
+      "retainRatio": 0.6, "errorLimit": 0.001,
+      "textureKeepImageIndices": [2, 3, 11, 12],
+      "decimateMaterialNames": ["mpfb_skin_peds_anxious_parent"]
+    },
+    "approach": {
+      "textureMax": 512, "textureMaxByImage": {"0": 1024},
+      "retainRatio": 0.87, "errorLimit": 0.00045,
+      "textureKeepImageIndices": [2, 3, 11, 12],
+      "decimateMaterialNames": ["mpfb_skin_peds_anxious_parent"]
+    }
+  }
+}

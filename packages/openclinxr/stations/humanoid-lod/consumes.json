@@ -1,0 +1,63 @@
+[
+  {
+    "provider": "@cellix/config-vitest",
+    "entrypoint": "./node",
+    "names": [
+      {
+        "name": "nodeConfig",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/xr-scene",
+    "entrypoint": "./skin-shade-loader",
+    "names": [
+      {
+        "name": "createSkinShadeGLTFLoader",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/station-humanoid-lod",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "HumanoidLodCatalog",
+        "kind": "type",
+        "via": "own-test"
+      },
+      {
+        "name": "HumanoidLodTier",
+        "kind": "type",
+        "via": "own-test"
+      },
+      {
+        "name": "RegionalPreparation",
+        "kind": "type",
+        "via": "own-test"
+      },
+      {
+        "name": "applyRegionalUpgrade",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "loadHumanoidLodCatalog",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "parseHumanoidLodCatalog",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "resolveHumanoidLodSelection",
+        "kind": "runtime",
+        "via": "own-test"
+      }
+    ]
+  }
+]

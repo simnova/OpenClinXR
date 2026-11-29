@@ -521,6 +521,19 @@
     "apps/ui-xr": {
       "ignoreDependencies": ["@openclinxr/xr-capacity"]
     },
+    "packages/openclinxr/stations/humanoid-lod": {
+      "entry": [
+        "build.mjs",
+        "asset/build.mjs",
+        "room/build.mjs",
+        "preview/browser.ts",
+        "preview/serve.mjs",
+        "preview/smoke.mjs",
+        "preview/xr-smoke.mjs",
+        "verification/browser.ts",
+        "verification/run.mjs"
+      ]
+    },
     "packages/openclinxr/stations/humanoid-vetting-evidence": {
       "entry": [
         "src/humanoid-vetting/extract-kevin-collar-control-fixture.ts",

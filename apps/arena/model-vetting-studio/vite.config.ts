@@ -1,12 +1,13 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
+import { humanoidLodEvidencePlugin } from "./src/humanoid-lod-evidence-plugin.js";
 import { modelVettingDevServerPlugin } from "./src/pipeline-admin/dev-server-plugin.js";
 
 export const modelVettingStudioPort = 5184;
 
 export default defineConfig({
   // modelVettingDevServerPlugin uses apply:"serve" — dev-only; never in production build.
-  plugins: [react(), modelVettingDevServerPlugin()],
+  plugins: [react(), modelVettingDevServerPlugin(), humanoidLodEvidencePlugin()],
   server: {
     port: modelVettingStudioPort,
     // Deploy writes GLBs under apps/ui-xr and promotion records under .openclinxr.
