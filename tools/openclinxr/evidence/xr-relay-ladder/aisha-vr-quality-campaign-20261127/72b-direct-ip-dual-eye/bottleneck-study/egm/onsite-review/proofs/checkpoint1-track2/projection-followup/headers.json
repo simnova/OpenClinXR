@@ -1,0 +1,21 @@
+{
+  "provisionalDiagnostic": true,
+  "transportQualification": "PENDING_DEDICATED_LINK",
+  "result": "ALL_CAPTURE_MATRICES_ZERO",
+  "eyes": {
+    "L": {
+      "fixture": "/Users/patrick/.codex/worktrees/xr-source-bridge-20261120-app/openclinxr/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/coordinator-build/fixtures/quest72b-1792x1792.L.q72f",
+      "sha256": "d8f17b2f59bf06638966ae719711eaa96351ab4abc3330c2bd663d64039e936f",
+      "records": 5400,
+      "zeroCameraToWorld": 5400,
+      "zeroProjection": 5400
+    },
+    "R": {
+      "fixture": "/Users/patrick/.codex/worktrees/xr-source-bridge-20261120-app/openclinxr/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/coordinator-build/fixtures/quest72b-1792x1792.R.q72f",
+      "sha256": "e824cc99bad38fd461259093ac5500f471701f04c5963621f7ce6c1bc010dc38",
+      "records": 5400,
+      "zeroCameraToWorld": 5400,
+      "zeroProjection": 5400
+    }
+  }
+}

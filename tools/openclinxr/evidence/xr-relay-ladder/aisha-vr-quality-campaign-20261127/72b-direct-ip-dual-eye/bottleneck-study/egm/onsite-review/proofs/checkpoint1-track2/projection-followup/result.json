@@ -1,0 +1,131 @@
+{
+  "taskId": "tsk_82929a8a9481cf5a",
+  "author": "Codex Lane 72B coordinator",
+  "utc": "2026-12-01T19:58:24.314810+00:00",
+  "verdict": "PASS_STEREO_APP_LAYER_DRAW",
+  "provisionalDiagnostic": true,
+  "transportQualification": "PENDING_DEDICATED_LINK",
+  "reason": "Both source views are sealed fixtures with all-zero capture matrices, and the exact manifest-checked fixture can be displayed to the corresponding left/right layer subimages in explicitly enabled static sampling mode.",
+  "headerScan": {
+    "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/projection-followup/headers.json",
+    "sha256": "c0f1955101bc76b47cdfe393d593d61e5d19485f989d9657118b3f44abc6b7f0"
+  },
+  "runtimePatch": {
+    "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/projection-followup/projection-integrated.patch",
+    "sha256": "58468343a2171cd85cebc963f2a520f671568e689d82626d055075e9f6e9bf0b"
+  },
+  "arms": [
+    {
+      "id": "q72-sameorigin-1796154922",
+      "path": {
+        "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/q72-sameorigin-1796154922/result.json",
+        "sha256": "5ed883b73e15993ae3d1dacde86e0c453e1fafa316998bbb0addae903cb6a664"
+      },
+      "scope": "physical Quest app-layer stereo diagnostic",
+      "provisionalDiagnostic": true,
+      "transportQualification": "PENDING_DEDICATED_LINK",
+      "settings": {
+        "origin": "http://127.0.0.1:60612",
+        "fixtureMode": false,
+        "frequencyMHz": 5220
+      },
+      "metrics": {
+        "xrCallbacks": 1150,
+        "xrCallbackHz": 89.85251519007991,
+        "callbackP95Ms": 11.5300000000002,
+        "decodedStereoPairs": 327,
+        "leftFreshDraws": 0,
+        "rightFreshDraws": 0,
+        "pairedFreshDraws": 0,
+        "freshHz": null,
+        "freshP95Ms": null,
+        "staleStereoRedraws": 0,
+        "coverageRejects": 259,
+        "glErrors": 0,
+        "colorAttachment": null,
+        "videoColorSpace": {
+          "primaries": "bt709",
+          "transfer": "bt709",
+          "matrix": "bt709",
+          "fullRange": false
+        },
+        "lastFreshEpoch": 0,
+        "lastFreshPoseSeq": 0
+      },
+      "endReason": "left-eye Write deadline at sequence 341; enough decoded pairs to evaluate coverage, insufficient for an A/B throughput claim"
+    },
+    {
+      "id": "q72-sameorigin-1796154937",
+      "path": {
+        "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/q72-sameorigin-1796154937/result.json",
+        "sha256": "d5b42e519ad0f88b00dcb304303f3aea5081583dac7d6d5d3267235091462d46"
+      },
+      "scope": "physical Quest app-layer stereo diagnostic",
+      "provisionalDiagnostic": true,
+      "transportQualification": "PENDING_DEDICATED_LINK",
+      "settings": {
+        "origin": "http://127.0.0.1:60612",
+        "fixtureMode": true,
+        "frequencyMHz": 5220
+      },
+      "metrics": {
+        "xrCallbacks": 1109,
+        "xrCallbackHz": 86.48279394373796,
+        "callbackP95Ms": 15.435999999999694,
+        "decodedStereoPairs": 1120,
+        "leftFreshDraws": 990,
+        "rightFreshDraws": 990,
+        "pairedFreshDraws": 990,
+        "freshHz": 78.23253017768302,
+        "freshP95Ms": 23.200000002980232,
+        "staleStereoRedraws": 105,
+        "coverageRejects": 0,
+        "glErrors": 0,
+        "colorAttachment": "srgb",
+        "videoColorSpace": {
+          "primaries": "bt709",
+          "transfer": "bt709",
+          "matrix": "bt709",
+          "fullRange": false
+        },
+        "lastFreshEpoch": 1,
+        "lastFreshPoseSeq": 1151
+      },
+      "endReason": "12s witness complete; sender disconnected following owned-tab teardown"
+    }
+  ],
+  "grokReview": {
+    "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/projection-followup/grok-measured.jsonl",
+    "sha256": "c856b5d19f916abf20be3881fce5c07daafb2d1533e600b57e21eb0346102150"
+  },
+  "limits": "The off-head draw proof does not measure compositor presentation, optical quality, worn comfort or real pose-bound reprojection. The control terminated at a sender Write cutoff while the fixture draw arm ran until intended tool teardown; no A/B throughput improvement is claimed.",
+  "geometryFollowup": {
+    "separateIssue": "Rotational homography used A*B in place of A-transpose*B, so tilted identical poses failed coverage even with valid projection matrices.",
+    "patch": {
+      "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/projection-followup/reprojection-math.patch",
+      "sha256": "6a67efd556c22a075a85ce2d7b2111c5c63fb08d2f7f15896634eded56348377"
+    },
+    "verification": {
+      "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/projection-followup/native-projection-corrected.json",
+      "sha256": "fe6c60b71c26f24aa857ff33e888bfdecbdb48e09dbff9b7d663a7380a2b4cac"
+    },
+    "overscanPrincipalPointScreen": {
+      "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/projection-followup/centered-overscan.json",
+      "sha256": "77736c2ea70e0b9a747bc09d328f9ac18628c82a48f37e1af801aacb79199ed1"
+    },
+    "reproducibleCheck": {
+      "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/projection-followup/check-reprojection.mjs",
+      "sha256": "17026aeaab369769b5158a6fe1279952ae8b8f3043701390ea9ba505f7911a94"
+    },
+    "actualSamePoseBefore": [
+      false,
+      false
+    ],
+    "actualSamePoseAfter": [
+      true,
+      true
+    ],
+    "existingOverscanPassesBothEyesAt4Deg": false,
+    "scope": "CPU geometry only, recorded physical matrices with synthetic local yaw."
+  }
+}

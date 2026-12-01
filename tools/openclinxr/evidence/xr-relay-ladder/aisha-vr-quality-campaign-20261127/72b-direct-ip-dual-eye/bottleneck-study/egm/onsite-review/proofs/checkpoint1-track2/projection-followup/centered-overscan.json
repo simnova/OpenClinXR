@@ -1,0 +1,91 @@
+{
+  "provisionalDiagnostic": true,
+  "transportQualification": "PENDING_DEDICATED_LINK",
+  "scope": "CPU geometry with real Quest projection, synthetic local yaw, corrected relative rotation",
+  "sx": 1.0666666666666667,
+  "sy": 1.018181818181818,
+  "arms": [
+    {
+      "centered": false,
+      "coverage": [
+        [
+          -4,
+          [
+            false,
+            false
+          ]
+        ],
+        [
+          -1,
+          [
+            true,
+            false
+          ]
+        ],
+        [
+          0,
+          [
+            true,
+            true
+          ]
+        ],
+        [
+          1,
+          [
+            false,
+            true
+          ]
+        ],
+        [
+          4,
+          [
+            false,
+            false
+          ]
+        ]
+      ],
+      "minUniform4Deg": 1.1627110848203301
+    },
+    {
+      "centered": true,
+      "coverage": [
+        [
+          -4,
+          [
+            false,
+            false
+          ]
+        ],
+        [
+          -1,
+          [
+            true,
+            false
+          ]
+        ],
+        [
+          0,
+          [
+            true,
+            true
+          ]
+        ],
+        [
+          1,
+          [
+            false,
+            true
+          ]
+        ],
+        [
+          4,
+          [
+            false,
+            false
+          ]
+        ]
+      ],
+      "minUniform4Deg": 1.2021705419756472
+    }
+  ]
+}

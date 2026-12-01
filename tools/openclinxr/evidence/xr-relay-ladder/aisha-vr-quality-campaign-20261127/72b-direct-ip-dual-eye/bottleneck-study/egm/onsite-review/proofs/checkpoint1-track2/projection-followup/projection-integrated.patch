@@ -1,0 +1,232 @@
+--- a/q72-viewer.mjs
++++ b/q72-viewer.mjs
+@@ -108,6 +108,65 @@
+     if (q.get('outputBt709') === '1') return true;
+   } catch { /* no page query */ }
+   return false;
++}
++
++// Default-off fixture-projection diagnostic: explicit page query
++// fixtureProjection=1 only, honored ONLY in xr mode on the exact
++// preflight-pinned sealed fixture (host verifies fixture SHAs out-of-band;
++// the viewer only presents this sealed profile). Default absent: zero
++// behavior change (default homography gate byte-identical).
++export function hasFixtureProjectionFlag(pageSearch) {
++  try {
++    const q = new URLSearchParams(pageSearch || '');
++    if (q.get('fixtureProjection') === '1') return true;
++  } catch { /* no page query */ }
++  return false;
++}
++
++// ---- Fixture-projection diagnostic helpers (viewer-only, bounded) ----
++// Sealed 1792x1792 fixtures carry all-zero capture c2w/proj (no pose, no
++// frustum): non-view-matched geometry, NOT a real overscanned view (finite
++// perspective frustum + per-eye offset). Classification only routes the
++// explicit ?fixtureProjection=1 static presentation; it never launders pose
++// metadata and never relaxes homographyCoversViewport on the default path.
++const PROJ_RECEIPT_CAP = 8; // small sample witnesses only, no timed readbacks
++function allFinite16(m) {
++  if (!m || m.length !== 16) return false;
++  for (let i = 0; i < 16; i++) if (!Number.isFinite(m[i])) return false;
++  return true;
++}
++function isAllZero16(m) {
++  if (!m || m.length !== 16) return false;
++  for (let i = 0; i < 16; i++) if (m[i] !== 0) return false;
++  return true;
++}
++function isIdentity16(m) {
++  if (!m || m.length !== 16) return false;
++  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
++    if (m[c * 4 + r] !== (r === c ? 1 : 0)) return false;
++  }
++  return true;
++}
++export function classifyCaptureGeometry(capC2W, capProj) {
++  if (isAllZero16(capC2W) && isAllZero16(capProj)) return 'sealed-zero';
++  if (isIdentity16(capC2W) && isIdentity16(capProj)) return 'sealed-identity';
++  if (!allFinite16(capC2W) || !allFinite16(capProj)) return 'non-finite';
++  return 'view-geometry';
++}
++function isSealedFixturePair(L, R) {
++  // Exact preflight-pinned sealed profile: same fresh epoch/poseSeq on both
++  // eyes AND non-view-matched capture geometry on BOTH eyes. Live/real views
++  // (finite perspective capture) never satisfy this; the normal homography
++  // path handles them unchanged.
++  if (!L || !R) return false;
++  if (L._poseSeq !== R._poseSeq || L._epoch !== R._epoch) return false;
++  const gl = classifyCaptureGeometry(L._capC2W, L._capProj);
++  const gr = classifyCaptureGeometry(R._capC2W, R._capProj);
++  return (gl === 'sealed-zero' || gl === 'sealed-identity') &&
++    (gr === 'sealed-zero' || gr === 'sealed-identity');
++}
++function fixtureIdentityMat3() {
++  return new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+ }
+ 
+ export function hasPairStreamFlag(pageSearch, serverUrl) {
+@@ -264,6 +323,20 @@
+     this.xrRefSpaceName = ''; // 'local-floor' | 'viewer' | ''
+     this.xrFrames = 0; // native XR RAF count (same-clock sample in onXRFrame)
+     this.lastVideoColorSpace = null; // safely observed VideoFrame.colorSpace copy
++    // Default-off fixture-projection diagnostic (?fixtureProjection=1, xr only).
++    // Default absent: zero behavior change (default homography gate untouched).
++    this.fixtureProjection = hasFixtureProjectionFlag(globalThis.location?.search) && this.mode === 'xr';
++    this.projectionMode = 'reproject-homography'; // or 'fixture-static-centered' once presented
++    this.fixtureStillSpace = 'sealed-fixture-still (static centered sampling; no head tracking)';
++    this.fixtureFreshDrawTimes = [];
++    this.fixtureDrawsL = 0; // independent per-eye draw proofs (after drawEye returns)
++    this.fixtureDrawsR = 0;
++    this.fixturePairedDraws = 0; // only after BOTH eye draws return, same fresh epoch/poseSeq
++    this.fixtureStaleRedraws = 0; // re-presentations of cached sealed identity, counted separately
++    this.fixtureFreshPoseSeq = 0;
++    this.fixtureFreshEpoch = 0;
++    this.fixtureCached = null; // {poseSeq, epoch} of presented sealed identity
++    this.projectionReceipts = []; // bounded small-sample witnesses (PROJ_RECEIPT_CAP)
+     // Opt-in no-XR Quest WebGL2 VideoFrame upload-only arm (exact URL: ?noxrGlUpload=1).
+     // Honored ONLY in noxr mode (retainPair no-XR branch). Default '0'/absent:
+     // zero behavior change (no GL context, no uploads, no extra metrics cost).
+@@ -936,6 +1009,14 @@
+       const fresh = this.latestPair;
+       const isFresh = fresh && (!this.cachedPair || fresh.poseSeq !== this.cachedPair.poseSeq);
+       if (isFresh) {
++        // Explicit fixture-projection diagnostic (?fixtureProjection=1): sealed
++        // non-view-matched data only. Identity sampling centered per-eye in
++        // the physical layers; no reprojection, no pose laundering, no
++        // homography relaxation.
++        if (this.fixtureProjection && isSealedFixturePair(fresh.L, fresh.R)) {
++          this.presentFixtureStaticPair(fresh, views);
++          return;
++        }
+         // Upload BOTH eyes before any success claim; close exactly once.
+         const Hs = [null, null];
+         for (let eye = 0; eye < 2; eye++) {
+@@ -944,6 +1025,7 @@
+           const H = computeReprojectHomography(cap._capC2W, cap._capProj, views[eye].transform.matrix, curProj);
+           if (!homographyCoversViewport(H)) {
+             this.outOfRange++;
++            this.recordProjectionReceipt(fresh, views, 'capture-non-view-matched', 'fresh-outOfRange');
+             fresh.L.close(); fresh.R.close();
+             this.latestPair = null;
+             return;
+@@ -974,6 +1056,13 @@
+         try { fresh.L.close(); } catch { /* noop */ }
+         try { fresh.R.close(); } catch { /* noop */ }
+         this.latestPair = null;
++      } else if (this.fixtureProjection && this.fixtureCached && this.glReady) {
++        // Static re-presentation of the cached sealed identity (textures
++        // persist in rtex): counted separately, never as a fresh paired draw,
++        // never a compositor/head-tracking claim.
++        const Hs = fixtureIdentityMat3();
++        for (let eye = 0; eye < 2; eye++) this.drawEye(eye, views[eye], Hs);
++        this.fixtureStaleRedraws++;
+       } else if (this.cachedPair && this.glReady) {
+         // Validate both eyes before touching either XR sub-image.
+         const Hs = views.map((view, eye) => computeReprojectHomography(
+@@ -1049,6 +1138,71 @@
+     gl.drawArrays(gl.TRIANGLES, 0, 3);
+     const err = gl.getError();
+     if (err !== gl.NO_ERROR) throw new Error(`GL error eye${eye}: ${err}`);
++  }
++
++  recordProjectionReceipt(fresh, views, cause, rejectedGroup) {
++    // Bounded small-sample witness: both eyes' exact captured + current
++    // projections/pose, finite bounds, cause, rejected group. Observe-only:
++    // enforcement on the default path is unchanged (gate still rejects).
++    try {
++      if (!fresh || this.projectionReceipts.length >= PROJ_RECEIPT_CAP) return;
++      const eyeRec = (eye) => {
++        const cap = eye === 0 ? fresh.L : fresh.R;
++        const view = views ? views[eye] : null;
++        const curC2W = (view && view.transform && view.transform.matrix) || null;
++        const curProj = (view && view.projectionMatrix) || null;
++        return {
++          eye, xrEye: view?.eye ?? null,
++          capC2W: cap && cap._capC2W ? Array.from(cap._capC2W) : null,
++          capProj: cap && cap._capProj ? Array.from(cap._capProj) : null,
++          curC2W: curC2W ? Array.from(curC2W) : null,
++          curProj: curProj ? Array.from(curProj) : null,
++          capFinite: !!cap && allFinite16(cap._capC2W) && allFinite16(cap._capProj),
++          curFinite: allFinite16(curC2W) && allFinite16(curProj),
++          capClass: cap ? classifyCaptureGeometry(cap._capC2W, cap._capProj) : 'missing',
++        };
++      };
++      this.projectionReceipts.push({
++        poseSeq: fresh.poseSeq, epoch: fresh.epoch,
++        cause, rejectedGroup, enforcementUnchanged: true,
++        eyes: [eyeRec(0), eyeRec(1)],
++      });
++    } catch { /* witness-only; never gates media */ }
++  }
++
++  presentFixtureStaticPair(fresh, views) {
++    if (views[0]?.eye !== 'left' || views[1]?.eye !== 'right') {
++      throw new Error('fixture diagnostic requires explicit left and right XR views');
++    }
++    // Viewer-only static replay for sealed non-view-matched fixtures:
++    // identity sampling centered per-eye source in the physical layers.
++    // projectionMode + fixtureStillSpace reported explicitly; no true
++    // reprojection, optical-parity, live, or head-tracking claim. Default
++    // path, sealed fixture bytes, and BT.709 option untouched.
++    const H = fixtureIdentityMat3();
++    // Upload BOTH eyes before any success claim; close exactly once.
++    for (let eye = 0; eye < 2; eye++) {
++      const cap = eye === 0 ? fresh.L : fresh.R;
++      this.uploadEyeTexture(eye, cap);
++    }
++    for (let eye = 0; eye < 2; eye++) {
++      this.drawEye(eye, views[eye], H); // throws on FBO/GL failure: return = proof
++      if (eye === 0) this.fixtureDrawsL++; else this.fixtureDrawsR++;
++    }
++    // Paired-draw counter only after BOTH draw methods return: one draw per
++    // eye from the same fresh epoch/poseSeq, successful framebuffer + no GL
++    // errors (drawEye throws otherwise).
++    this.fixturePairedDraws++;
++    this.fixtureFreshDrawTimes.push(performance.now());
++    if (this.fixtureFreshDrawTimes.length > SUBMIT_CAP) this.fixtureFreshDrawTimes.shift();
++    this.fixtureFreshPoseSeq = fresh.poseSeq;
++    this.fixtureFreshEpoch = fresh.epoch;
++    this.fixtureCached = { poseSeq: fresh.poseSeq, epoch: fresh.epoch };
++    this.projectionMode = 'fixture-static-centered';
++    this.recordProjectionReceipt(fresh, views, 'fixture-static-presented', 'none');
++    try { fresh.L.close(); } catch { /* noop */ }
++    try { fresh.R.close(); } catch { /* noop */ }
++    this.latestPair = null;
+   }
+ 
+   // ---- Paced no-XR mode: same wire + dual decode, 2D canvas present ----
+@@ -1234,6 +1388,16 @@
+       paired: this.pairedCount,
+       submitted: this.submittedPairs,
+       outOfRange: this.outOfRange,
++      projectionMode: this.projectionMode, // 'reproject-homography' default; 'fixture-static-centered' diagnostic only
++      fixtureStillSpace: this.fixtureStillSpace, // explicit: no head tracking from flag
++      fixtureProjection: !!this.fixtureProjection, // explicit query ?fixtureProjection=1; false = default untouched
++      fixtureDrawsL: this.fixtureDrawsL, // independent per-eye draw proofs
++      fixtureDrawsR: this.fixtureDrawsR,
++      fixturePairedDraws: this.fixturePairedDraws, // only after both eye draws return
++      fixtureStaleRedraws: this.fixtureStaleRedraws, // cached-identity re-presentations, counted separately
++      fixtureFreshPoseSeq: this.fixtureFreshPoseSeq,
++      fixtureFreshEpoch: this.fixtureFreshEpoch,
++      projectionReceipts: this.projectionReceipts, // bounded small-sample witnesses (<=8)
+       opticalP95: { claimed: false, value: null, note: 'synthetic optical p95 not claimed' },
+       loss: { unmeasured: true },
+       viewportSkips: { unmeasured: true },
+@@ -1284,6 +1448,16 @@
+       drawErrors: this.drawErrors,
+       drawErrorFirst: this.drawErrorFirst,
+       outOfRange: this.outOfRange,
++      projectionMode: this.projectionMode,
++      fixtureStillSpace: this.fixtureStillSpace,
++      fixtureProjection: !!this.fixtureProjection,
++      fixtureDrawsL: this.fixtureDrawsL,
++      fixtureDrawsR: this.fixtureDrawsR,
++      fixturePairedDraws: this.fixturePairedDraws,
++      fixtureStaleRedraws: this.fixtureStaleRedraws,
++      fixtureFreshPoseSeq: this.fixtureFreshPoseSeq,
++      fixtureFreshEpoch: this.fixtureFreshEpoch,
++      projectionReceiptN: this.projectionReceipts.length,
+       xrRafHz: this.xrRafHz(),   // exact-90 readback on device; 0 until XR RAF runs
+       outputBt709: !!this.outputBt709, // explicit query ?outputBt709=1; false = default untouched
+       bt709Active: !!this.bt709Active, // true only after XR 709 shader links
