@@ -1,0 +1,69 @@
+{
+  "taskId": "tsk_d022a0bec1290dd1",
+  "author": "Codex Lane 72B coordinator",
+  "utc": "2026-12-01T06:08:37.677989+00:00",
+  "verdict": "BLOCKED_UNKNOWN",
+  "scope": "observed stock Quest 3, read-only over existing USB ADB",
+  "elapsedSeconds": 1.6471,
+  "measurements": {
+    "usbFunctions": {
+      "command": [
+        "adb",
+        "shell",
+        "svc",
+        "usb",
+        "getFunctions"
+      ],
+      "status": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "usbConfiguration": {
+      "command": [
+        "adb",
+        "shell",
+        "getprop",
+        "sys.usb.config"
+      ],
+      "status": 0,
+      "stdout": "adb",
+      "stderr": ""
+    },
+    "androidRelease": {
+      "command": [
+        "adb",
+        "shell",
+        "getprop",
+        "ro.build.version.release"
+      ],
+      "status": 0,
+      "stdout": "14",
+      "stderr": ""
+    },
+    "buildIncremental": {
+      "command": [
+        "adb",
+        "shell",
+        "getprop",
+        "ro.build.version.incremental"
+      ],
+      "status": 0,
+      "stdout": "53145330026600520",
+      "stderr": ""
+    },
+    "interfaceNames": {
+      "command": [
+        "adb",
+        "shell",
+        "ip",
+        "-o",
+        "link",
+        "show"
+      ],
+      "status": 1,
+      "stdout": [],
+      "stderr": "request send failed: Permission denied"
+    }
+  },
+  "reason": "USB Ethernet was not active or advertised by the observed USB functions and network interfaces. The read-only probe cannot establish whether stock firmware can activate it."
+}
