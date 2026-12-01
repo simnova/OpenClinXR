@@ -151,6 +151,7 @@ type Stats struct {
 	SendPath        string
 	DirectImmediate uint64
 	DirectFallback  uint64
+	BorrowedPairs   uint64
 
 	RekeyRequired bool
 	Generation    uint64
@@ -245,6 +246,12 @@ type Server struct {
 	// (LockOSThread + verified USER_INTERACTIVE). Disabled path is silent.
 	schedArmed         bool
 	schedActivityToken uintptr
+
+	// Default-off pacer bundle (Q72_PACER_BUNDLE, Track 1). Resolved once
+	// at construction, never on the pair path. When armed, the release loop
+	// uses native mach_wait_until pacing and SendPairBorrowed zero-copy.
+	pacerArmed   bool
+	borrowedPairs atomic.Uint64
 }
 
 // checkLeafLifetime fails closed: the lane requires a short-lived ECDSA leaf
@@ -342,6 +349,27 @@ func NewServer(c Config) (*Server, error) {
 	if armed && mode != SendPathBaseline {
 		return nil, fmt.Errorf("wt72b: Q72_SCHED_BUNDLE=1 requires baseline two-stream path (Q72_DIAGNOSTIC_SEND_PATH unset/baseline), got %q", mode.String())
 	}
+	pacerOn, err := PacerBundleEnabled()
+	if err != nil {
+		return nil, err
+	}
+	if pacerOn {
+		if err := pacerBundleSupported(); err != nil {
+			return nil, err
+		}
+		if armed {
+			return nil, fmt.Errorf("wt72b: Q72_PACER_BUNDLE=1 requires Q72_SCHED_BUNDLE off (got on)")
+		}
+		if mode != SendPathBaseline {
+			return nil, fmt.Errorf("wt72b: Q72_PACER_BUNDLE=1 requires baseline two-stream path, got %q", mode.String())
+		}
+		if gcOn, gerr := GCDiagnosticEnabled(); gerr != nil {
+			return nil, gerr
+		} else if gcOn {
+			return nil, fmt.Errorf("wt72b: Q72_PACER_BUNDLE=1 forbids Q72_GC_DIAGNOSTIC=1 (observer-only, never with treatment)")
+		}
+	}
+	s.pacerArmed = pacerOn
 	return s, nil
 }
 
@@ -790,6 +818,17 @@ func (s *Server) SendPair(lrec, rrec []byte) error {
 // raster/keyness, single-eye bounds, rekey, stale, busy, open/write fences)
 // are identical to the legacy path.
 func (s *Server) SendPairGen(gen uint64, lrec, rrec []byte) error {
+	return s.sendPairGenInner(gen, lrec, rrec, false)
+}
+
+// sendPairGenInner is the shared pair admission + wire path. borrowed=false
+// (ordinary callers) defensively copies both records before touching the
+// wire; borrowed=true (SendPairBorrowed only, pacer bundle armed) passes the
+// immutable caller buffers straight into the synchronous QUIC Write calls,
+// which copy into pooled STREAM frames before returning (pinned quic-go
+// v0.66.0 send_stream.go getDataForWriting/newPooledStreamFrame). No mutable
+// pool or rekey helpers are exposed.
+func (s *Server) sendPairGenInner(gen uint64, lrec, rrec []byte, borrowed bool) error {
 	if gen == UnknownGen {
 		s.pairDrops.Add(1)
 		return ErrNoSession
@@ -914,8 +953,14 @@ func (s *Server) SendPairGen(gen uint64, lrec, rrec []byte) error {
 		return ErrNoSession
 	}
 
-	lcp := append([]byte(nil), lrec...)
-	rcp := append([]byte(nil), rrec...)
+	lcp := lrec
+	rcp := rrec
+	if !borrowed {
+		lcp = append([]byte(nil), lrec...)
+		rcp = append([]byte(nil), rrec...)
+	} else {
+		s.borrowedPairs.Add(1)
+	}
 	timeout := s.cfg.pairTimeout()
 	t0 := time.Now()
 	deadline := t0.Add(timeout)
@@ -1195,6 +1240,7 @@ func (s *Server) Stats() Stats {
 		SendPath:        s.sendPath.String(),
 		DirectImmediate: s.directImmediate.Load(),
 		DirectFallback:  s.directFallback.Load(),
+		BorrowedPairs:   s.borrowedPairs.Load(),
 	}
 	if len(durs) > 0 {
 		st.SendP50Ms = durs[len(durs)/2]

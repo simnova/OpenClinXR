@@ -76,6 +76,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -359,6 +360,19 @@ type summary struct {
 	DirectImmediateOpens uint64                  `json:"directImmediateOpens,omitempty"`
 	DirectFallbackOpens  uint64                  `json:"directFallbackOpens,omitempty"`
 	SendStages           []wt72b.SendStageSample `json:"sendStages,omitempty"`
+	// Pacer bundle (Track 1) counters. PacerBundle is "on" only when the
+	// native mach_wait_until + SendPairBorrowed path actually executed;
+	// PacerSends counts borrowed sends; PreWriteGapMaxMs/PreWriteGapOver20
+	// track the schedule pre-write interval (previous SendPair return ->
+	// next SendPair entry) max and >20ms count; HandoffTag labels the
+	// appHandoffNs proof arrays ("pacer-bundle" vs "baseline").
+	PacerBundle        string  `json:"pacerBundle,omitempty"`
+	PacerSends         int     `json:"pacerSends,omitempty"`
+	PacerBorrowedPairs uint64  `json:"pacerBorrowedPairs,omitempty"`
+	PreWriteGapMaxMs   float64 `json:"preWriteGapMaxMs,omitempty"`
+	PreWriteGapOver20  int     `json:"preWriteGapOver20,omitempty"`
+	HandoffTag         string  `json:"handoffTag,omitempty"`
+	GCDiagnostic       string  `json:"gcDiagnostic,omitempty"`
 }
 
 func splitCSV(s string) []string {
@@ -656,6 +670,18 @@ func run(o options) error {
 			}
 		}()
 	}
+	// Default-off pacer bundle (Track 1): native mach_wait_until pacing +
+	// SendPairBorrowed zero-copy on the exact baseline path. Fail closed on
+	// incompatible configs; baseline zero behavior unchanged when off.
+	pacerOn, gcDiagOn, err := resolvePacer(srv, o.diagnosticHandoffTrace, o.offerSpinGuardMs, o.diagnosticPairTimeoutMs, o.diagnosticRekeyAt, o.diagnosticResumeS)
+	if err != nil {
+		return err
+	}
+	if pacerOn {
+		runtime.LockOSThread()
+		defer runtime.UnlockOSThread()
+		fmt.Fprintf(os.Stderr, "q72-pacer bundle=on baseline send path native=mach_wait_until spinTail=%v\n", pacerSpinTail)
+	}
 	t0 := time.Now() // anchored at live start, never stale
 	base := seqs[0]
 	before := srv.Stats()
@@ -674,6 +700,11 @@ func run(o options) error {
 	var paceStats PaceStats
 	var spinTotalNs int64
 	offered := 0
+	pacerSends := 0
+	var preWriteMaxNs int64
+	preWriteOver20 := 0
+	var prevReturnNs int64 = -1
+	var gcSamples []gcSample
 	maxL, maxR := 0, 0
 	drill := o.diagnosticRekeyAt != 0
 	var skippedSeq, restartSeq, newEpoch uint32
@@ -728,7 +759,18 @@ func run(o options) error {
 	for idx := 0; idx < len(seqs); idx++ {
 		s := seqs[idx]
 		deadline := t0.Add(time.Duration(int64(s-base) * intervalNs))
-		if o.offerSpinGuardMs >= 0 {
+		if pacerOn {
+			spin, lateness, err := WaitUntilPacer(ctx, deadline)
+			if err != nil {
+				return failf("pacer replay ended at seq %d: %v", s, err)
+			}
+			paceStats.Add(spin, lateness)
+			spinTotalNs += spin
+			pacerSends++ // pacing action executed; borrowed send counted below
+			if lateness > int64(time.Millisecond) {
+				late++
+			}
+		} else if o.offerSpinGuardMs >= 0 {
 			spin, lateness, err := WaitUntilOffer(ctx, deadline, time.Duration(o.offerSpinGuardMs)*time.Millisecond)
 			if err != nil {
 				return failf("paced replay ended at seq %d: %v", s, err)
@@ -863,7 +905,41 @@ func run(o options) error {
 			maxR = len(rrec)
 		}
 		var err error
-		if o.diagnosticHandoffTrace {
+		// Schedule pre-write interval: previous SendPair return -> this
+		// SendPair entry (host monotonic). Tracks the >20ms stall signal
+		// from the disposition (priorReturnToNextEntryMs) on both arms.
+		entryNs := time.Since(t0).Nanoseconds()
+		if prevReturnNs >= 0 {
+			gap := entryNs - prevReturnNs
+			if gap > preWriteMaxNs {
+				preWriteMaxNs = gap
+			}
+			if gap > int64(20*time.Millisecond) {
+				preWriteOver20++
+				if gcDiagOn && len(gcSamples) < 32 {
+					var ms runtime.MemStats
+					runtime.ReadMemStats(&ms)
+					var lastNs uint64
+					if len(ms.PauseNs) > 0 {
+						// PauseNs is a ring of recent GC pauses; report the
+						// most recent slot as the nearby last-pause sample.
+						lastNs = ms.PauseNs[(ms.NumGC+uint32(len(ms.PauseNs))-1)%uint32(len(ms.PauseNs))]
+					}
+					gcSamples = append(gcSamples, gcSample{
+						seq: s, gapMs: float64(gap) / float64(time.Millisecond),
+						monoNs: entryNs, numGC: ms.NumGC,
+						pauseTotal: ms.PauseTotalNs, lastPauseNs: lastNs,
+					})
+				}
+			}
+		}
+		if pacerOn {
+			handoffNs := time.Since(t0).Nanoseconds()
+			err = srv.SendPairBorrowed(srv.Generation(), lrec, rrec)
+			if o.diagnosticHandoffTrace {
+				appHandoffs = append(appHandoffs, [3]int64{int64(s), handoffNs, time.Since(t0).Nanoseconds()})
+			}
+		} else if o.diagnosticHandoffTrace {
 			handoffNs := time.Since(t0).Nanoseconds()
 			err = srv.SendPair(lrec, rrec)
 			appHandoffs = append(appHandoffs, [3]int64{int64(s), handoffNs, time.Since(t0).Nanoseconds()})
@@ -921,6 +997,7 @@ func run(o options) error {
 		}
 		offered++
 		offeredBytes += int64(len(lrec)) + int64(len(rrec))
+		prevReturnNs = time.Since(t0).Nanoseconds()
 		if drill && fenceInjected && !recoveryMarked && s == restartSeq {
 			fmt.Fprintf(os.Stderr, "diagnostic: recovery drill fence skippedSeq=%d restartSeq=%d srcIDRSeq=%d oldEpoch=%d newEpoch=%d srcSlotBytes=%d restartBytes=%d\n",
 				skippedSeq, restartSeq, srcIDRSeq, v.epoch, newEpoch, srcSlotBytes, restartBytes)
@@ -1025,6 +1102,38 @@ func run(o options) error {
 		out.DirectFallbackOpens = st.DirectFallback
 		out.SendStages = srv.SendStageTrace()
 		out.DiagnosticNote = "app handoff trace valid only for complete exact 60s bench; independent host intervals, no clock join; sendStages=[seq, openNs, writeMaxNs, closeMaxNs] host monotonic ns (-1 = phase unreached), direct=both streams opened without credit wait"
+	}
+	// Pacer bundle proof counters: always emit the bundle label so ABBA
+	// arms are distinguishable in the same binary; counts prove the native
+	// wait + borrowed send path actually executed.
+	if pacerOn {
+		out.PacerBundle = "on"
+		out.PacerSends = pacerSends
+		out.PacerBorrowedPairs = st.BorrowedPairs - before.BorrowedPairs
+		out.PreWriteGapMaxMs = float64(preWriteMaxNs) / float64(time.Millisecond)
+		out.PreWriteGapOver20 = preWriteOver20
+		out.HandoffTag = "pacer-bundle"
+		if out.DiagnosticNote != "" {
+			out.DiagnosticNote += " | q72-pacer bundle=on (mach_wait_until + SendPairBorrowed, baseline path, Q72_SCHED_BUNDLE off)"
+		} else {
+			out.DiagnosticNote = "q72-pacer bundle=on (mach_wait_until + SendPairBorrowed, baseline path, Q72_SCHED_BUNDLE off); not a qualification pass; not a product default"
+		}
+	} else {
+		out.PacerBundle = "off"
+		out.PreWriteGapMaxMs = float64(preWriteMaxNs) / float64(time.Millisecond)
+		out.PreWriteGapOver20 = preWriteOver20
+		out.HandoffTag = "baseline"
+	}
+	if gcDiagOn {
+		out.GCDiagnostic = "on"
+		// Bounded stderr log: each >20ms pre-write gap with nearby
+		// monotonic timestamp + MemStats (NumGC, PauseTotalNs, last pause).
+		for i, gs := range gcSamples {
+			fmt.Fprintf(os.Stderr, "q72-gc sample %d/%d seq=%d gapMs=%.2f monoNs=%d numGC=%d pauseTotalNs=%d lastPauseNs=%d\n",
+				i+1, len(gcSamples), gs.seq, gs.gapMs, gs.monoNs, gs.numGC, gs.pauseTotal, gs.lastPauseNs)
+		}
+		fmt.Fprintf(os.Stderr, "q72-gc diagnostic samples=%d preWriteMaxMs=%.2f preWriteOver20=%d (observer-only, handoff-trace run)\n",
+			len(gcSamples), float64(preWriteMaxNs)/float64(time.Millisecond), preWriteOver20)
 	}
 	return json.NewEncoder(os.Stdout).Encode(out)
 }

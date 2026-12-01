@@ -7,7 +7,7 @@
     "agent-methodology": 118,
     "current-reference": 201,
     "archive-candidate": 136,
-    "evidence": 189,
+    "evidence": 190,
     "temporary": 54,
     "protected-policy": 10,
     "agent-memory": 34,
@@ -5723,6 +5723,13 @@
     },
     {
       "path": "tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/qos-setup/placement/README.md",
+      "authority": "evidence",
+      "agentInstructionWeight": "low",
+      "action": "treat-as-evidence",
+      "rationale": "Evidence or gate artifact; use only when it verifies touched behavior or unlocks a named implementation decision."
+    },
+    {
+      "path": "tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/review1/CHECKPOINT-1-DISPOSITION.md",
       "authority": "evidence",
       "agentInstructionWeight": "low",
       "action": "treat-as-evidence",

@@ -1,0 +1,448 @@
+{
+  "taskId": "tsk_c83aef76bfe800cc",
+  "author": "Codex Lane 72B coordinator",
+  "utc": "2026-12-01T15:56:17.565634+00:00",
+  "verdict": "TARGET_MISS",
+  "provisionalDiagnostic": true,
+  "transportQualification": "PENDING_DEDICATED_LINK",
+  "settings": {
+    "scope": "Mac-only loopback",
+    "fixtureResolutionPerEye": "1792x1792",
+    "nominalHz": 90,
+    "strictCutoffMs": 30,
+    "schedulingBundle": 0
+  },
+  "binary": {
+    "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track1/fixture-replay-pacer1",
+    "sha256": "0d656ba102aba27af1200a5964ba4ed8823d3b0c310477fe7850fd406e695ffe"
+  },
+  "order": [
+    "off",
+    "on",
+    "on",
+    "off"
+  ],
+  "gcDiagnostic": {
+    "window": {
+      "id": "cp1-gc1-1-off",
+      "index": 1,
+      "pacer_bundle": "off",
+      "Q72_SCHED_BUNDLE": "0",
+      "Q72_PACER_BUNDLE": "0",
+      "mode": "mac",
+      "wrapperCode": 0,
+      "failure": null,
+      "disposition": "DIAGNOSTIC_ONLY",
+      "senderPairs": 5400,
+      "senderFirstSeq": 1,
+      "senderLastSeq": 5400,
+      "senderCutoffs": 0,
+      "failedPair": null,
+      "failedSeq": null,
+      "stderrCompletedPairs": null,
+      "pairOpenHits": 0,
+      "pairWriteHits": 0,
+      "pairFailures": 0,
+      "receivedEyeRows": 10800,
+      "complete": true,
+      "route": {
+        "linkRoute": "loopback-127.0.0.1",
+        "mismatch": false
+      },
+      "metrics": {
+        "pairs": 5400,
+        "bytes": 376013932,
+        "receiptCadence": {
+          "meanMs": 11.110038896074204,
+          "p05Ms": 5.700000286102295,
+          "p95Ms": 16.09999990463257,
+          "maxMs": 36.299999713897705,
+          "over30": 3,
+          "shorterThanGrid": 2706
+        },
+        "browserEchoP95Ms": 3.3000001907348633,
+        "hostEntryCadence": {
+          "meanMs": 11.111177818484904,
+          "p05Ms": 8.735542,
+          "p95Ms": 13.425958,
+          "maxMs": 35.024459,
+          "over30": 1,
+          "shorterThanGrid": 2849
+        },
+        "hostReturnCadence": {
+          "meanMs": 11.110271392850528,
+          "p05Ms": 5.667334,
+          "p95Ms": 16.10225,
+          "maxMs": 36.292292,
+          "over30": 3,
+          "shorterThanGrid": 2630
+        },
+        "hostEntryAgainstNominalRelease": {
+          "meanMs": 0.8091326501851852,
+          "p05Ms": 0.097925,
+          "p95Ms": 2.897718,
+          "maxMs": 24.994269
+        },
+        "hostWriteService": {
+          "meanMs": 2.0778495068518517,
+          "p05Ms": 0.491958,
+          "p95Ms": 5.741708,
+          "maxMs": 26.651
+        },
+        "transportCadencePass": false
+      },
+      "extras": {
+        "priorReturnToNextEntryMs": {
+          "countOver20": 1,
+          "maxMs": 34.279
+        },
+        "receiptGapsOver30": {
+          "count": 3,
+          "maxMs": 36.3
+        },
+        "schedulePhaseRelMs": {
+          "basis": "relative-to-first-pair-arrival; no absolute schedule claim",
+          "p05Ms": -5.933,
+          "p50Ms": -4.089,
+          "p95Ms": 0.233,
+          "maxMs": 23.111
+        }
+      },
+      "comparatorReason": null,
+      "gcEvidence": {
+        "gctraceLines": 3,
+        "note": "gctrace present; correlate over20 gaps against runtime.ReadMemStats/GC pauses offline"
+      },
+      "binarySha256": "0d656ba102aba27af1200a5964ba4ed8823d3b0c310477fe7850fd406e695ffe",
+      "artifactsPresent": true,
+      "arms": "out-cp1-gc1-1-off",
+      "stopArtifact": "out-cp1-gc1-1-off/stop-1792x1792.json",
+      "senderArtifact": "out-cp1-gc1-1-off/replay-1792x1792.stdout.json"
+    },
+    "observedNativeGoGapSample": "q72-gc sample 1/1 seq=1919 gapMs=32.59 monoNs=21334420792 numGC=3 pauseTotalNs=220166 lastPauseNs=79791",
+    "traceLines": [
+      "gc 1 @0.000s 3%: 0.046+0.12+0.004 ms clock, 0.46+0/0.22/0.024+0.040 ms cpu, 180->180->179 MB, 180 MB goal, 0 MB stacks, 0 MB globals, 10 P",
+      "gc 2 @0.055s 0%: 0.073+0.66+0.017 ms clock, 0.73+0.027/0.80/0.10+0.17 ms cpu, 355->357->356 MB, 359 MB goal, 0 MB stacks, 0 MB globals, 10 P",
+      "gc 3 @0.114s 0%: 0.062+0.66+0.018 ms clock, 0.62+0.028/1.1/0.48+0.18 ms cpu, 709->710->530 MB, 713 MB goal, 0 MB stacks, 0 MB globals, 10 P"
+    ],
+    "raw": {
+      "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track1/gc1/out-cp1-gc1-1-off/replay-1792x1792.stderr.log",
+      "sha256": "8ad1542cb27404498c030d6e7ecf9e4403e83e1cf788b0fb5364f329ad76f768"
+    },
+    "attribution": "No GC or stop-the-world pause can account for this witnessed pre-send gap. Timer delivery vs thread deschedule remains unresolved."
+  },
+  "arms": [
+    {
+      "id": "cp1-pacer-a-1-off",
+      "index": 1,
+      "pacer_bundle": "off",
+      "Q72_SCHED_BUNDLE": "0",
+      "Q72_PACER_BUNDLE": "0",
+      "mode": "mac",
+      "wrapperCode": 0,
+      "failure": null,
+      "disposition": "FAIL",
+      "senderPairs": 5400,
+      "senderFirstSeq": 1,
+      "senderLastSeq": 5400,
+      "senderCutoffs": 0,
+      "failedPair": null,
+      "failedSeq": null,
+      "stderrCompletedPairs": null,
+      "pairOpenHits": 0,
+      "pairWriteHits": 0,
+      "pairFailures": 0,
+      "receivedEyeRows": 10800,
+      "complete": true,
+      "route": {
+        "linkRoute": "loopback-127.0.0.1",
+        "mismatch": false
+      },
+      "metrics": {
+        "pairs": 5400,
+        "bytes": 376013932,
+        "receiptCadence": {
+          "meanMs": 11.110668642341174,
+          "p05Ms": 5.599999904632568,
+          "p95Ms": 16.100000381469727,
+          "maxMs": 29.399999618530273,
+          "over30": 0,
+          "shorterThanGrid": 2707
+        },
+        "browserEchoP95Ms": 1.799999713897705,
+        "hostEntryCadence": {
+          "meanMs": 11.111163834228561,
+          "p05Ms": 8.946209,
+          "p95Ms": 13.3355,
+          "maxMs": 23.539208,
+          "over30": 0,
+          "shorterThanGrid": 2853
+        },
+        "hostReturnCadence": {
+          "meanMs": 11.11074617984812,
+          "p05Ms": 5.588167,
+          "p95Ms": 16.121708,
+          "maxMs": 29.182875,
+          "over30": 0,
+          "shorterThanGrid": 2637
+        },
+        "hostEntryAgainstNominalRelease": {
+          "meanMs": 0.7806308205555555,
+          "p05Ms": 0.102965,
+          "p95Ms": 2.770206,
+          "maxMs": 12.931541
+        },
+        "hostWriteService": {
+          "meanMs": 2.108048482962963,
+          "p05Ms": 0.489917,
+          "p95Ms": 5.803791,
+          "maxMs": 22.218708
+        },
+        "transportCadencePass": false
+      },
+      "extras": {
+        "priorReturnToNextEntryMs": {
+          "countOver20": 1,
+          "maxMs": 20.229
+        },
+        "receiptGapsOver30": {
+          "count": 0,
+          "maxMs": 29.4
+        },
+        "schedulePhaseRelMs": {
+          "basis": "relative-to-first-pair-arrival; no absolute schedule claim",
+          "p05Ms": -2.478,
+          "p50Ms": -0.656,
+          "p95Ms": 3.811,
+          "maxMs": 19.911
+        }
+      },
+      "comparatorReason": null,
+      "gcEvidence": null,
+      "binarySha256": "0d656ba102aba27af1200a5964ba4ed8823d3b0c310477fe7850fd406e695ffe",
+      "artifactsPresent": true,
+      "arms": "out-cp1-pacer-a-1-off",
+      "stopArtifact": "out-cp1-pacer-a-1-off/stop-1792x1792.json",
+      "senderArtifact": "out-cp1-pacer-a-1-off/replay-1792x1792.stdout.json",
+      "senderLog": {
+        "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track1/abba1/out-cp1-pacer-a-1-off/replay-1792x1792.stderr.log",
+        "sha256": "65df60a4cc9cb565cc22f5479faa9778aea35466be87a15684e4432ee0ced446"
+      },
+      "senderVerified": {
+        "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track1/abba1/out-cp1-pacer-a-1-off/replay-1792x1792.stdout.json",
+        "sha256": "515cbcb7b9b246ed0ade3d4edede056938bfa2dee8ea85a5df0542b4381462b9"
+      },
+      "receiverVerified": {
+        "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track1/abba1/out-cp1-pacer-a-1-off/stop-1792x1792.json",
+        "sha256": "4dda6444871918fdbc01aad62dd179cf682f3581089b65a9630056b245f89831"
+      },
+      "pacerSends": null,
+      "borrowedPairs": null
+    },
+    {
+      "id": "cp1-pacer-a-2-on",
+      "index": 2,
+      "pacer_bundle": "on",
+      "Q72_SCHED_BUNDLE": "0",
+      "Q72_PACER_BUNDLE": "1",
+      "mode": "mac",
+      "wrapperCode": 1,
+      "failure": "write",
+      "disposition": "INCONCLUSIVE",
+      "senderPairs": 352,
+      "senderFirstSeq": null,
+      "senderLastSeq": null,
+      "senderCutoffs": 1,
+      "failedPair": "diagnostic: pair failure seq=353 completed=352 replayElapsedMs=3943.4 failedPairBytes=61407 maxL=93448 maxR=90146 sentBytes=24833286 err=wt72b: pair write L: deadline exceeded (restart replay explicitly)",
+      "failedSeq": 353,
+      "stderrCompletedPairs": 352,
+      "pairOpenHits": 0,
+      "pairWriteHits": 1,
+      "pairFailures": 1,
+      "receivedEyeRows": 0,
+      "complete": false,
+      "route": {
+        "linkRoute": "loopback-127.0.0.1",
+        "mismatch": false
+      },
+      "metrics": null,
+      "extras": null,
+      "comparatorReason": null,
+      "gcEvidence": null,
+      "binarySha256": "0d656ba102aba27af1200a5964ba4ed8823d3b0c310477fe7850fd406e695ffe",
+      "artifactsPresent": false,
+      "arms": "out-cp1-pacer-a-2-on",
+      "stopArtifact": "out-cp1-pacer-a-2-on/stop-1792x1792.json",
+      "senderArtifact": "out-cp1-pacer-a-2-on/replay-1792x1792.stdout.json",
+      "senderLog": {
+        "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track1/abba1/out-cp1-pacer-a-2-on/replay-1792x1792.stderr.log",
+        "sha256": "e9d13f330170a2ce7e6c8aca83f4d7e6fb9325bbed90164f602f56033a21a6ff"
+      }
+    },
+    {
+      "id": "cp1-pacer-a-3-on",
+      "index": 3,
+      "pacer_bundle": "on",
+      "Q72_SCHED_BUNDLE": "0",
+      "Q72_PACER_BUNDLE": "1",
+      "mode": "mac",
+      "wrapperCode": 0,
+      "failure": null,
+      "disposition": "FAIL",
+      "senderPairs": 5400,
+      "senderFirstSeq": 1,
+      "senderLastSeq": 5400,
+      "senderCutoffs": 0,
+      "failedPair": null,
+      "failedSeq": null,
+      "stderrCompletedPairs": null,
+      "pairOpenHits": 0,
+      "pairWriteHits": 0,
+      "pairFailures": 0,
+      "receivedEyeRows": 10800,
+      "complete": true,
+      "route": {
+        "linkRoute": "loopback-127.0.0.1",
+        "mismatch": false
+      },
+      "metrics": {
+        "pairs": 5400,
+        "bytes": 376013932,
+        "receiptCadence": {
+          "meanMs": 11.11079829594541,
+          "p05Ms": 2.0999999046325684,
+          "p95Ms": 19.100000381469727,
+          "maxMs": 27.5,
+          "over30": 0,
+          "shorterThanGrid": 2725
+        },
+        "browserEchoP95Ms": 3.5,
+        "hostEntryCadence": {
+          "meanMs": 11.111395096314132,
+          "p05Ms": 6.734625,
+          "p95Ms": 15.79175,
+          "maxMs": 25.159458,
+          "over30": 0,
+          "shorterThanGrid": 2819
+        },
+        "hostReturnCadence": {
+          "meanMs": 11.110953864974995,
+          "p05Ms": 2.08175,
+          "p95Ms": 19.096792,
+          "maxMs": 27.395542,
+          "over30": 0,
+          "shorterThanGrid": 2696
+        },
+        "hostEntryAgainstNominalRelease": {
+          "meanMs": 2.467188614259259,
+          "p05Ms": 0.029492,
+          "p95Ms": 4.94492,
+          "maxMs": 15.14566
+        },
+        "hostWriteService": {
+          "meanMs": 1.9432932912962964,
+          "p05Ms": 0.467542,
+          "p95Ms": 5.829041,
+          "maxMs": 16.112
+        },
+        "transportCadencePass": false
+      },
+      "extras": {
+        "priorReturnToNextEntryMs": {
+          "countOver20": 3,
+          "maxMs": 22.134
+        },
+        "receiptGapsOver30": {
+          "count": 0,
+          "maxMs": 27.5
+        },
+        "schedulePhaseRelMs": {
+          "basis": "relative-to-first-pair-arrival; no absolute schedule claim",
+          "p05Ms": -2.967,
+          "p50Ms": 0.411,
+          "p95Ms": 6.144,
+          "maxMs": 15.156
+        }
+      },
+      "comparatorReason": null,
+      "gcEvidence": null,
+      "binarySha256": "0d656ba102aba27af1200a5964ba4ed8823d3b0c310477fe7850fd406e695ffe",
+      "artifactsPresent": true,
+      "arms": "out-cp1-pacer-a-3-on",
+      "stopArtifact": "out-cp1-pacer-a-3-on/stop-1792x1792.json",
+      "senderArtifact": "out-cp1-pacer-a-3-on/replay-1792x1792.stdout.json",
+      "senderLog": {
+        "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track1/abba1/out-cp1-pacer-a-3-on/replay-1792x1792.stderr.log",
+        "sha256": "90b5f6b2c45192875a1898da0630fe49d54abeec0bf4133649f188d76dfc830b"
+      },
+      "senderVerified": {
+        "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track1/abba1/out-cp1-pacer-a-3-on/replay-1792x1792.stdout.json",
+        "sha256": "c55745651d7be9297e26ad9f7bb9d51d89ffb13f5a4ff682ab53e117aa8d7a1b"
+      },
+      "receiverVerified": {
+        "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track1/abba1/out-cp1-pacer-a-3-on/stop-1792x1792.json",
+        "sha256": "21d951c3115dae2ad19357a4a92be2a2cbc8cdde35ac59b95df142976cbd34f2"
+      },
+      "pacerSends": 5400,
+      "borrowedPairs": 5400
+    },
+    {
+      "id": "cp1-pacer-a-4-off",
+      "index": 4,
+      "pacer_bundle": "off",
+      "Q72_SCHED_BUNDLE": "0",
+      "Q72_PACER_BUNDLE": "0",
+      "mode": "mac",
+      "wrapperCode": 1,
+      "failure": "write",
+      "disposition": "INCONCLUSIVE",
+      "senderPairs": 4021,
+      "senderFirstSeq": null,
+      "senderLastSeq": null,
+      "senderCutoffs": 1,
+      "failedPair": "diagnostic: pair failure seq=4022 completed=4021 replayElapsedMs=44710.7 failedPairBytes=70583 maxL=93448 maxR=90146 sentBytes=280362236 err=wt72b: pair write L: deadline exceeded (restart replay explicitly)",
+      "failedSeq": 4022,
+      "stderrCompletedPairs": 4021,
+      "pairOpenHits": 0,
+      "pairWriteHits": 1,
+      "pairFailures": 1,
+      "receivedEyeRows": 0,
+      "complete": false,
+      "route": {
+        "linkRoute": "loopback-127.0.0.1",
+        "mismatch": false
+      },
+      "metrics": null,
+      "extras": null,
+      "comparatorReason": null,
+      "gcEvidence": null,
+      "binarySha256": "0d656ba102aba27af1200a5964ba4ed8823d3b0c310477fe7850fd406e695ffe",
+      "artifactsPresent": false,
+      "arms": "out-cp1-pacer-a-4-off",
+      "stopArtifact": "out-cp1-pacer-a-4-off/stop-1792x1792.json",
+      "senderArtifact": "out-cp1-pacer-a-4-off/replay-1792x1792.stdout.json",
+      "senderLog": {
+        "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track1/abba1/out-cp1-pacer-a-4-off/replay-1792x1792.stderr.log",
+        "sha256": "80a4844cab11afea85bdacb0f51dade66b3d9204296f39c138fd81af013931f0"
+      }
+    }
+  ],
+  "gate": {
+    "treatmentCompleted": 1,
+    "treatmentCutoffs": 1,
+    "completeTreatmentHostOver20": 3,
+    "completeTreatmentReceiptOver30": 0,
+    "writeEchoNonRegression": "UNQUALIFIED",
+    "carryTreatment": false
+  },
+  "track2Sender": "SEALED_BASELINE",
+  "rawScore": {
+    "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track1/abba1/summary.json",
+    "sha256": "1461e9a3aff6dcd92b39b7ee16a132b961b89e5fe2bb5f9e057de946f5403352"
+  },
+  "knownRawScoreLimitation": "Historical scorer boolean treatmentCutoffFree checked completed subset; independent artifact verification found one treatment cutoff and corrected disposition is retained here.",
+  "grokReview": {
+    "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track1/grok-direct.jsonl",
+    "sha256": "22c1e1caef05aae46a02f2c9e798db017cac8cabc00a64bb37aba2052bccc258"
+  }
+}
