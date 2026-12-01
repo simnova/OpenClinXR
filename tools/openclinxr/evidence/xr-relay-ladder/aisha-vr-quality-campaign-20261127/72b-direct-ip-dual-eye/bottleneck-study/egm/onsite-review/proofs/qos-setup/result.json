@@ -1,0 +1,59 @@
+{
+  "taskId": "tsk_dac12e378075d6f3",
+  "verdict": "PASS",
+  "scope": "single 5-second observed loopback thread placement (setup only)",
+  "commandHardwareId": "onsite-placement-a1",
+  "selectedBinarySha256": "bdc1dcd23bf62c7266a877d78f9a0a4f90d626357eb19c2a173ebc5ff493f0ab",
+  "placement": {
+    "pacer": {
+      "tid": 402659095,
+      "effective": "USER_INTERACTIVE",
+      "pCoreRunningMs": 32.817866,
+      "totalRunningMs": 39.91975,
+      "pCoreRunningFraction": 0.8220959800599954
+    },
+    "send-queue": {
+      "tid": 402659093,
+      "effective": "USER_INTERACTIVE",
+      "pCoreRunningMs": 336.025643,
+      "totalRunningMs": 379.925028,
+      "pCoreRunningFraction": 0.8844525057191021
+    }
+  },
+  "placementTrace": "tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/qos-setup/placement/out-onsite-a1/placement.trace",
+  "evidence": {
+    "placement-result.json": {
+      "path": "tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/qos-setup/placement/out-onsite-a1/placement-result.json",
+      "sha256": "055ac2810b19d575858e494c30932a6a966c3dd2d43ee205074fe5845887ca9e"
+    },
+    "markers.json": {
+      "path": "tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/qos-setup/placement/out-onsite-a1/markers.json",
+      "sha256": "70847760d0bb83ce702e853d0b03e0914dcb0054d5d99a71faf4c5036ed18a99"
+    },
+    "binary.sha256": {
+      "path": "tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/qos-setup/placement/out-onsite-a1/binary.sha256",
+      "sha256": "f254c7ad6f451a25b5095203e30ae790163f6401176592a43ec600088ec3466c"
+    },
+    "command.txt": {
+      "path": "tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/qos-setup/placement/out-onsite-a1/command.txt",
+      "sha256": "0e7d093a4751acc96d06739c5c9c14549261608dacd4974e31970ee0cdf292cf"
+    },
+    "driver.spool.log": {
+      "path": "tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/qos-setup/placement/out-onsite-a1/driver.spool.log",
+      "sha256": "cf03f291b4e7bca15266584576ca4294f732273011b1b0a80b8a221178667e86"
+    },
+    "toc.xml": {
+      "path": "tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/qos-setup/placement/out-onsite-a1/toc.xml",
+      "sha256": "89a288215feeacc9103fd170488e9da898528c06a6421b1642721e36abfacf87"
+    },
+    "thread-state.xml": {
+      "path": "tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/qos-setup/placement/out-onsite-a1/thread-state.xml",
+      "sha256": "dc50adfb60b7af4295b70f3080e6727f6f4dad0a8a2be35d01061b3f28cd4a79"
+    }
+  },
+  "limitations": [
+    "Observing time on P cores does not establish affinity or uniform residency.",
+    "Placement replay hit right Write deadline after 1,743 complete sender offers; instrumentation-on run supplies no ABBA performance evidence."
+  ],
+  "next": "observer-off Mac Chrome loopback Off/On/On/Off under exact sender SHA, 5,400 sealed pairs and 30ms cutoff."
+}

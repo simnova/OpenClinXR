@@ -1,0 +1,35 @@
+# Exact coordinator invocation — one bounded command (coordinator only).
+# Worker performs no hardware runs; syntax checks only (bash -n, node --check,
+# py_compile). Coordinator verifies the root-built sibling binary, then runs
+# this one bounded run-hardware command (existing campaign GPU mutex).
+#
+# Step 0 (CPU-only, no mutex; root builder only — this harness builds nothing):
+#   verify the sibling binary already built by proofs/qos-setup/build.sh:
+#   /bin/bash tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/qos-setup/build.sh
+#   # writes proofs/qos-setup/fixture-replay-qos-bundle (+ build.sha256); refuses overwrite.
+#   # Do NOT build a placement-local alternate variant (no build-q72-sched-bundle.sh, no placement/bin/).
+#   # Confirm: (cd proofs/qos-setup && shasum -c build.sha256) covers fixture-replay-qos-bundle.
+#
+# Step 1 (ONE bounded coordinator command; run from the SOURCE campaign repo
+# root that owns run-hardware.py + .gpu.lock; <RUNID> unique, e.g.
+# placement-5s-a1; <NEWOUT> new/empty dir inside placement/ or job scratch):
+#
+python3 /Users/patrick/.codex/worktrees/xr-source-bridge-20261120-app/openclinxr/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/run-hardware.py --seconds 180 72b-direct-ip-dual-eye <RUNID> -- /bin/bash /Users/patrick/.codex/worktrees/72b-onsite-qos/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/qos-setup/placement/run-placement-5s.sh --replay-bin /Users/patrick/.codex/worktrees/72b-onsite-qos/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/qos-setup/fixture-replay-qos-bundle --source-lane /Users/patrick/.codex/worktrees/xr-source-bridge-20261120-app/openclinxr/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye --out <NEWOUT> --lock-owner <RUNID>
+#
+# Concrete example (RUNID=placement-5s-a1):
+#
+# python3 /Users/patrick/.codex/worktrees/xr-source-bridge-20261120-app/openclinxr/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/run-hardware.py --seconds 180 72b-direct-ip-dual-eye placement-5s-a1 -- /bin/bash /Users/patrick/.codex/worktrees/72b-onsite-qos/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/qos-setup/placement/run-placement-5s.sh --replay-bin /Users/patrick/.codex/worktrees/72b-onsite-qos/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/qos-setup/fixture-replay-qos-bundle --source-lane /Users/patrick/.codex/worktrees/xr-source-bridge-20261120-app/openclinxr/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye --out /Users/patrick/.codex/worktrees/72b-onsite-qos/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/qos-setup/placement/out-placement-5s-a1 --lock-owner placement-5s-a1
+#
+# Control expectations (coordinator verifies):
+# - run-hardware owns .gpu.lock + GO_GPU gate + <RUNID>.console.log; this
+#   harness never touches the campaign lock itself, only consumes GO_GPU.
+# - Loopback only (127.0.0.1, headed Chrome); no Wi-Fi/ADB/device.
+# - Env inside harness: Q72_SCHED_BUNDLE=1, Q72_DIAGNOSTIC_SEND_PATH=baseline.
+# - xctrace Thread Activity 5 s (instrument only, no template) attaches ONCE to
+#   the spool-marker-resolved treatment PID during steady release; spool +
+#   export awaited; empty export fails closed.
+# - Outputs in <NEWOUT>: command.txt, binary.sha256, driver.spool.log,
+#   xctrace.spool.log, placement.trace/, toc.xml, thread-state.xml,
+#   markers.json, placement-result.json. Bench termination after export is
+#   expected (proof only, no promotion). Cleanup kills only owned driver
+#   group + transient .placement-transient-<RUNID>-* copy.

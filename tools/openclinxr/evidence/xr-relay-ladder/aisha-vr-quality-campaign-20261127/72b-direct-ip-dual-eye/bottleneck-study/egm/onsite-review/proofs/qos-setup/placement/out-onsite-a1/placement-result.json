@@ -1,0 +1,114 @@
+{
+  "schema": "q72.placement-thread-state.v1",
+  "target_pid": 45710,
+  "target_name": "fixture-replay-qos-bundle",
+  "thread_state_rows": 193856,
+  "thread_state_dropped": 0,
+  "per_role": {
+    "pacer": {
+      "tid": 402659095,
+      "requested": "USER_INTERACTIVE",
+      "effective": "USER_INTERACTIVE",
+      "running_segments": 2762,
+      "running_total_ns": 39919750,
+      "running_by_core": {
+        "CPU 6 (P Core)": {
+          "segments": 192,
+          "duration_ns": 3345363
+        },
+        "CPU 8 (P Core)": {
+          "segments": 187,
+          "duration_ns": 2603961
+        },
+        "CPU 9 (P Core)": {
+          "segments": 118,
+          "duration_ns": 1618914
+        },
+        "CPU 7 (P Core)": {
+          "segments": 212,
+          "duration_ns": 3294791
+        },
+        "CPU 3 (P Core)": {
+          "segments": 445,
+          "duration_ns": 5884044
+        },
+        "CPU 4 (P Core)": {
+          "segments": 450,
+          "duration_ns": 5673198
+        },
+        "CPU 5 (P Core)": {
+          "segments": 496,
+          "duration_ns": 6351464
+        },
+        "CPU 2 (P Core)": {
+          "segments": 339,
+          "duration_ns": 4046131
+        },
+        "CPU 0 (E Core)": {
+          "segments": 157,
+          "duration_ns": 3212842
+        },
+        "CPU 1 (E Core)": {
+          "segments": 166,
+          "duration_ns": 3889042
+        }
+      },
+      "running_pcore_ns": 32817866,
+      "role_specificity": "tid 402659095 attributed strictly to marker role=pacer"
+    },
+    "send-queue": {
+      "tid": 402659093,
+      "requested": "USER_INTERACTIVE",
+      "effective": "USER_INTERACTIVE",
+      "running_segments": 9293,
+      "running_total_ns": 379925028,
+      "running_by_core": {
+        "CPU 8 (P Core)": {
+          "segments": 444,
+          "duration_ns": 40779918
+        },
+        "CPU 3 (P Core)": {
+          "segments": 1310,
+          "duration_ns": 38554514
+        },
+        "CPU 6 (P Core)": {
+          "segments": 541,
+          "duration_ns": 47857233
+        },
+        "CPU 5 (P Core)": {
+          "segments": 1179,
+          "duration_ns": 37388247
+        },
+        "CPU 7 (P Core)": {
+          "segments": 537,
+          "duration_ns": 53662579
+        },
+        "CPU 4 (P Core)": {
+          "segments": 1285,
+          "duration_ns": 42089283
+        },
+        "CPU 2 (P Core)": {
+          "segments": 1364,
+          "duration_ns": 47635124
+        },
+        "CPU 9 (P Core)": {
+          "segments": 302,
+          "duration_ns": 28058745
+        },
+        "CPU 1 (E Core)": {
+          "segments": 1196,
+          "duration_ns": 22830268
+        },
+        "CPU 0 (E Core)": {
+          "segments": 1135,
+          "duration_ns": 21069117
+        }
+      },
+      "running_pcore_ns": 336025643,
+      "role_specificity": "tid 402659093 attributed strictly to marker role=send-queue"
+    }
+  },
+  "verdict": "VERIFIED",
+  "reasons": [],
+  "assumptions": "none: priority and core index reported only as observed fmt/duration; no affinity claim"
+}

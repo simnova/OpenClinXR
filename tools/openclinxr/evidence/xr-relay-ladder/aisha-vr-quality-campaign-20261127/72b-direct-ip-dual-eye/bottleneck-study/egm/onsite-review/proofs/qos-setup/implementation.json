@@ -1,0 +1,61 @@
+{
+  "author": "muse-implementation",
+  "baseline": "two-stream concurrent OpenUniStreamSync (Q72_DIAGNOSTIC_SEND_PATH unset/baseline), 30ms PairTimeout unchanged",
+  "binary": "tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/qos-setup/fixture-replay-qos-bundle",
+  "binary_sha256": "bdc1dcd23bf62c7266a877d78f9a0a4f90d626357eb19c2a173ebc5ff493f0ab",
+  "board_local_id": "72b-onsite-qos-setup",
+  "bothyboard_root": "tsk_dac12e378075d6f3",
+  "build_command": "cd tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/qos-setup && rm -f fixture-replay-qos-bundle && ./build.sh",
+  "build_sha256_file": "tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/qos-setup/build.sha256",
+  "cleanup": "Builder uses mktemp -d ${TMPDIR:-/tmp}/q72-qos-bundle.XXXXXXXX with trap 'rm -rf scratch' EXIT; module cache never patched (pinned quic-go@v0.66.0 copied to scratch/dependency, chmod u+w, patched there only). Final binary lives in proofs/qos-setup/ (allowed root); remove it with rm -f fixture-replay-qos-bundle to rebuild (builder fails if binary exists, ensuring single reproducible artifact). Private smoke scratch was /private/var/folders/sy/ycs0d4hj4552t2dn87x96x780000gn/q72smoke and /tmp/q72-qos-verify.*, both removed except lane-owned proofs. No board mutation, no git commit, no hardware, no Instruments/ADB.",
+  "disabled_path": "Q72_SCHED_BUNDLE unset or 0: silent, zero per-packet cost (env resolved once at NewServer/arm, never on pair path). No NSProcessInfo, no LockOSThread, no pthread change, no markers.",
+  "disposition": "IMPLEMENTATION_ONLY",
+  "enabled_path": "Q72_SCHED_BUNDLE=1 (darwin+cgo only): one retained NSProcessInfo UserInitiated|LatencyCritical activity held for Server lifetime (begin in Start, end in Stop); LockOSThread + verified pthread USER_INTERACTIVE on actual 90Hz pacer thread (fixture-replay) and actual pinned quic-go@v0.66.0 sendQueue.Run worker (including recreated workers, patched in job-private dependency copy). Requested+effective verified via pthread_get_qos_class_np + qos_class_self; mismatch fails arm. Restore prior QoS before UnlockOSThread; restore failure retires thread (kept locked) with stderr warning. Unsupported/rejected setup fails arm explicitly (NewServer/Start/Run/pacer return error, no silent fallback).",
+  "fail_closed": [
+    "Q72_SCHED_BUNDLE other than ''|'0'|'1' fails NewServer/arm",
+    "Q72_SCHED_BUNDLE=1 with Q72_DIAGNOSTIC_SEND_PATH != baseline fails NewServer (preserves exact baseline two-stream path)",
+    "Q72_SCHED_BUNDLE=1 on non-darwin or !cgo fails arm (no OS change)",
+    "pthread set/verify failure fails arm (no silent fallback)",
+    "NSProcessInfo begin failure closes socket and fails Start"
+  ],
+  "files_owned": [
+    "tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/transport/sched_bundle.go",
+    "tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/transport/sched_bundle_darwin.go",
+    "tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/transport/sched_bundle_other.go",
+    "tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/transport/server.go (schedArmed/activity fields, NewServer env+baseline gate, Start activity begin, Stop activity end)",
+    "tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/fixture-replay/main.go (pacer ArmPacerThread for timed window, fail-closed, restore-warn)",
+    "tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/qos-setup/build.sh",
+    "tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/qos-setup/q72-sched-sendqueue.patch",
+    "tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/qos-setup/q72_sched_bundle.go",
+    "tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/qos-setup/q72_sched_darwin.go",
+    "tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/qos-setup/q72_sched_other.go"
+  ],
+  "markers": "stderr only: q72-sched role=<pacer|send-queue> tid=<actual Mach TID via pthread_threadid_np> requested=<QoS> effective=<QoS>. Activity lines: q72-sched bundle=on activity=begin/end (sendPath/pairTimeout context). Warnings: q72-sched warning: ... and restore-failed retire notices. Never calls thread_policy_set priority 47; never claims P-core affinity or guaranteed placement.",
+  "no_observers": "No queue/runtime observers, no Go trace, no Instruments, no qlog. Existing app-handoff JSON unchanged (pairs/offeredPerEye/sent/drops/receipt).",
+  "pass_fail": {
+    "lane_fixture_replay_go_test": "PASS (ok fixture-replay)",
+    "lane_fixture_replay_go_vet": "PASS",
+    "lane_transport_go_test": "PASS (ok lane72b 3.2s, loopback incl.)",
+    "lane_transport_go_vet": "PASS",
+    "negative_bogus_env": "PASS (exit 1, fail-closed wt72b: unexpected Q72_SCHED_BUNDLE=\"bogus\", no socket)",
+    "off_loopback_2pair": "PASS (same binary, no env: exit 0, 2/2 pairs, drops 0, silent no q72-sched)",
+    "off_validate_only": "PASS (exit 0, silent)",
+    "on_activity_no_viewer": "PASS (activity begin/end, baseline, 30ms, start-condition fail as expected, no pacer yet)",
+    "on_loopback_2pair": "PASS (same binary, Q72_SCHED_BUNDLE=1: exit 0, 2/2 pairs, drops 0, markers pacer+send-queue USER_INTERACTIVE/USER_INTERACTIVE, activity begin/end)",
+    "on_validate_only": "PASS (exit 0, validate-only does not arm)",
+    "scratch_patched_quic_build_and_test": "PASS (builder ran go vet/test in scratch transport+fixture-replay with patched quic, off path; plus manual Q72_SCHED_BUNDLE=1 scratch transport loopback PASS)"
+  },
+  "proof_limitation": "No physical placement evidence. Loopback-only functional verification (127.0.0.1, 2-pair bench + existing loopback tests). Markers prove requested/effective USER_INTERACTIVE + actual Mach TID per role, but do NOT prove P-core execution, priority 47, core affinity, timer-coalescing state, 60s/5400-pair ABBA, Quest/ap1 radio, echo/receipt p95, or 30ms-gap freedom. Separate coordinator-owned 5s placement check (different invocation) must record both roles + P/E placement; a default-QoS role or missing P-core witness leaves placement UNVERIFIED. result.json is intentionally absent; this file is implementation handback only.",
+  "result_json": "ABSENT (placement evidence required; coordinator owns hardware check)",
+  "same_binary_off": "./fixture-replay-qos-bundle --left L.q72f --right R.q72f --bind 127.0.0.1:PORT --cert leaf.pem --key leaf-key.pem --bench --wait-s 30 (Q72_SCHED_BUNDLE unset/0, silent)",
+  "same_binary_on": "Q72_SCHED_BUNDLE=1 ./fixture-replay-qos-bundle --left L.q72f --right R.q72f --bind 127.0.0.1:PORT --cert leaf.pem --key leaf-key.pem --bench --wait-s 30 (same SHA, markers to stderr)",
+  "smoke": "Synthetic 2-pair 1792x1792 fixtures (gen harness, /tmp/q72smoke L/R.q72f). Off validate-only exit 0 silent; on validate-only exit 0 (no arm pre-Server); bogus Q72_SCHED_BUNDLE=bogus fixture-mode exit 1 fail-closed; off fixture-mode wait-1s exit 1 start-condition (silent); on fixture-mode wait-1s exit 1 with activity begin/end; on 2-pair loopback bench with local viewer exit 0 with pacer+send-queue USER_INTERACTIVE markers; off 2-pair loopback exit 0 silent. No hardware, no long runs (max 1s waits + 13ms benches).",
+  "usage": "Off (default): ./fixture-replay-qos-bundle --left PREFIX.L.q72f --right PREFIX.R.q72f --bind 127.0.0.1:PORT --cert leaf.pem --key leaf-key.pem --allow-origin https://bootstrap --allow-cidr 192.168.1.0/24 --bench --wait-s 30 > replay.json (stderr diagnostics only). On: Q72_SCHED_BUNDLE=1 <same command> (same binary SHA; stderr adds q72-sched activity + role/tid/QoS markers for separate placement check). Exact 60s/5400 fixture, baseline path, 30ms cutoff preserved; no --diagnostic-handoff-trace, no Q72_DIAGNOSTIC_SEND_PATH, no Q72_QUEUE_TRACE_FILE.",
+  "binary_sha256_prior": "fe86fea89e04f7113ed7edda74846585e783a7306970a5980b6d3aaeae8b0597",
+  "teardown_fix_followup": {
+    "fix1": "Once pthread USER_INTERACTIVE armed, every abort restores with checked result before UnlockOSThread in both armSchedThread (transport/sched_bundle_darwin.go) and q72ArmThread (q72_sched_darwin.go). Added zero-TID guard before proof claim. Restore failure keeps thread locked (retire), emits stderr restore FAILED, returns explicit error. Preserved cleanup retire behavior and public API/markers.",
+    "fix2": "sendQueue.Run patch reordered: defer close(h.runStopped) stays first (registered before arming), QoS cleanup deferred after, so cleanup runs before runStopped signals. Arm-reject returns directly with single deferred close, no duplicate close. Dry-run OK pinned quic-go@v0.66.0.",
+    "prior_preserved": "Prior binary/hash/patch/sources copied to unique scratch (q72-teardown-fix.*) with nonoverwriting names; rebuilt same-path artifact via ./build.sh (go vet/test PASS lane72b+fixture-replay).",
+    "scope_respect": "placement/* untouched; no hardware/ADB/git/board; unique scratch paths only."
+  }
+}

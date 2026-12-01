@@ -1,0 +1,18 @@
+{
+  "schema": "q72.placement-markers.v1",
+  "roles": {
+    "pacer": {
+      "role": "pacer",
+      "tid": 402659095,
+      "requested": "USER_INTERACTIVE",
+      "effective": "USER_INTERACTIVE"
+    },
+    "send-queue": {
+      "role": "send-queue",
+      "tid": 402659093,
+      "requested": "USER_INTERACTIVE",
+      "effective": "USER_INTERACTIVE"
+    }
+  },
+  "role_specificity": "tid per role from explicit role regex; no cross-role inference"
+}

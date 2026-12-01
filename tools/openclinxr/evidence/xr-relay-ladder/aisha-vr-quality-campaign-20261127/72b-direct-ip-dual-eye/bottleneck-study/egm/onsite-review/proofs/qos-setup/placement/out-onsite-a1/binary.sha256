@@ -1,0 +1,2 @@
+bdc1dcd23bf62c7266a877d78f9a0a4f90d626357eb19c2a173ebc5ff493f0ab  fixture-replay-qos-bundle
+Q72_SCHED_BUNDLE=1 (runtime; binary serves off/on via env)

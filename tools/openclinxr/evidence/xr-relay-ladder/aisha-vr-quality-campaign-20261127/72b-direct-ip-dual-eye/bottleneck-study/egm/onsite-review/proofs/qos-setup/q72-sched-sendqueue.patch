@@ -1,0 +1,20 @@
+--- a/send_queue.go
++++ b/send_queue.go
+@@ -76,6 +76,17 @@
+ }
+ 
+ func (h *sendQueue) Run() error {
++	// Default-off Darwin scheduling bundle (Q72_SCHED_BUNDLE): when armed,
++	// elevate this actual UDP send worker (LockOSThread + verified
++	// USER_INTERACTIVE). Checked once per Run (including recreated workers),
++	// never per packet. Disabled path is silent. Invalid/unsupported setup
++	// fails Run explicitly. runStopped closes after QoS cleanup (defer close
++	// registered before arming so cleanup runs first).
+ 	defer close(h.runStopped)
++	if q72Cleanup, q72Err := q72SchedArmSendQueue(); q72Err != nil {
++		return q72Err
++	} else if q72Cleanup != nil {
++		defer q72Cleanup()
++	}
+ 	var shouldClose bool
+ 	for {
