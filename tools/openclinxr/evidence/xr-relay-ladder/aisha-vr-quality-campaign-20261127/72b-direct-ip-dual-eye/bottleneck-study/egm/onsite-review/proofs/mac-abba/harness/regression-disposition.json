@@ -1,0 +1,32 @@
+{
+  "fix": "quest_eligibility regression-before-missing-controls order only; thresholds unchanged",
+  "pairedRegression": {
+    "echoP95DeltaMs": -0.20000000298023224,
+    "longReceiptGapsDelta": 1,
+    "off": "onsite-quest-a-4-off",
+    "on": "onsite-quest-a-3-on",
+    "receiptP95DeltaMs": 0.09999999403953552,
+    "senderCutoffsDelta": 0
+  },
+  "rawSource": {
+    "armsJsonl": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/quest-abba/raw-onsite-quest-a/arms.jsonl",
+    "armsJsonlSha256": "ce53a032c3e92ab3aea59832dfe31608cc8687c12358e26f0ae5ebfd7509b01c",
+    "summarySha256": "089b576973fef4a8e38e89320a62e06d2f98575ba14baa5845931a886ffc136b"
+  },
+  "taskId": "tsk_3fa0479a92f63092",
+  "verification": {
+    "fullNonRegressive": "PASS",
+    "missingControlsOnly": "INCONCLUSIVE",
+    "questARecomputed": "FAIL",
+    "via": "import driver summarize_block on raw Quest-A records + inline cases"
+  },
+  "verdict": "PASS",
+  "coordinatorVerification": {
+    "archived": "FAIL",
+    "missingControl": "INCONCLUSIVE",
+    "complete": "PASS",
+    "knownRegressionWithMissingEcho": "FAIL",
+    "missingEchoWithNoKnownRegression": "INCONCLUSIVE"
+  },
+  "scorerSha256": "e31fae155ca1e687a4508b68588115630b84bfe7f87fe3dd71bca6b6cc94e56d"
+}

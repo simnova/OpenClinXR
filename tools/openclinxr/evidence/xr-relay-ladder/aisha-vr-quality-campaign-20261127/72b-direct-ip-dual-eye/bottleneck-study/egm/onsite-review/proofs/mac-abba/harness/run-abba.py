@@ -286,16 +286,19 @@ def quest_eligibility(records, comparisons):
                for r in ons):
             return "FAIL"
         return "INCONCLUSIVE"
+    for c in comparisons:
+        for f in ("receiptP95DeltaMs", "longReceiptGapsDelta",
+                  "echoP95DeltaMs", "senderCutoffsDelta"):
+            v = c.get(f)
+            if isinstance(v, (int, float)) and v > 0:
+                return "FAIL"  # measured regression on a matched control pair
     if len(comparisons) != 2:
         return "INCONCLUSIVE"  # missing control window(s)
     for c in comparisons:
-        if c.get("echoP95DeltaMs") is None or c.get("senderCutoffsDelta") is None:
-            return "INCONCLUSIVE"  # matched echo/cutoff data missing: cannot PASS
-    for c in comparisons:
-        if c["receiptP95DeltaMs"] > 0 or c["longReceiptGapsDelta"] > 0 \
-                or (c["echoP95DeltaMs"] is not None and c["echoP95DeltaMs"] > 0) \
-                or (c["senderCutoffsDelta"] is not None and c["senderCutoffsDelta"] > 0):
-            return "FAIL"  # measured regression on a matched control pair
+        for f in ("receiptP95DeltaMs", "longReceiptGapsDelta",
+                  "echoP95DeltaMs", "senderCutoffsDelta"):
+            if not isinstance(c.get(f), (int, float)):
+                return "INCONCLUSIVE"  # matched delta missing: cannot PASS
     return "PASS"
 
 
