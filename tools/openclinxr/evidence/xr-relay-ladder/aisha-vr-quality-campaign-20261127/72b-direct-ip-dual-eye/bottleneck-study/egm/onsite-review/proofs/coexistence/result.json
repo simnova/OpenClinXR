@@ -1,0 +1,49 @@
+{
+  "taskId": "tsk_d5bef9c9f6525b3b",
+  "author": "Codex Lane 72B coordinator",
+  "utc": "2026-12-01T06:09:32.922044+00:00",
+  "verdict": "SKIPPED",
+  "settings_disposition": "SKIPPED",
+  "predicateMet": false,
+  "settingsChanged": false,
+  "source": {
+    "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/quest-abba/result.json",
+    "sha256": "f12af7a83019eea03f622309da873001ab22f2b14f894bbe99983c40e435d5d6"
+  },
+  "matchedTreatmentGaps": [
+    {
+      "arm": "onsite-quest-a-2-on",
+      "previousSeq": 3914,
+      "sequence": 3915,
+      "questGapMs": 41.70000000298023,
+      "macHandoffStartSpacingMs": 41.725458,
+      "macHandoffReturnSpacingMs": 41.447958
+    },
+    {
+      "arm": "onsite-quest-a-3-on",
+      "previousSeq": 2232,
+      "sequence": 2233,
+      "questGapMs": 46.5,
+      "macHandoffStartSpacingMs": 43.343917,
+      "macHandoffReturnSpacingMs": 46.9515
+    },
+    {
+      "arm": "onsite-quest-a-3-on",
+      "previousSeq": 3750,
+      "sequence": 3751,
+      "questGapMs": 40.29999999701977,
+      "macHandoffStartSpacingMs": 38.530791,
+      "macHandoffReturnSpacingMs": 38.6325
+    },
+    {
+      "arm": "onsite-quest-a-3-on",
+      "previousSeq": 4946,
+      "sequence": 4947,
+      "questGapMs": 35.3999999910593,
+      "macHandoffStartSpacingMs": 30.37,
+      "macHandoffReturnSpacingMs": 36.339709
+    }
+  ],
+  "reason": "Each observed treatment Quest gap over 30 ms also had a Mac handoff start interval and return interval over 30 ms for the same adjacent pair IDs. No downstream-only candidate satisfied the settings screen entry rule. Hardware conditions were left alone.",
+  "boundary": "Matching pair identifiers on separate clocks does not establish causation or rule out radio coexistence."
+}

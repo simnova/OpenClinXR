@@ -1,0 +1,37 @@
+Lane 72B · Superagent checkpoint 1
+December 1, 2026
+
+Recommended decision — HOLD
+Same-Quest provisional eligibility is FAIL. Full transport qualification remains PENDING_DEDICATED_LINK. Phase 3 requires both same-Quest PASS and a recorded GO_PROVISIONAL. No checkpoint decision has been entered.
+
+Setup
+Muse implemented and verified the default-off Darwin scheduling bundle. Its NSProcessInfo activity and effective USER_INTERACTIVE QoS were verified on the actual pacer and quic-go send worker. A separate five-second Thread Activity capture observed both threads on performance and efficiency cores. The profiled run's later Write cutoff was excluded from qualification. Same binary and sealed fixture for all eight observer-off arms, 90 Hz, 1792×1792 per eye, 50.39 Mbps and a strict 30 ms send cutoff. No change to production or the sealed Quest reference.
+
+Mac loopback — TARGET_MISS
+All four arms completed 5,400/5,400 with zero sender cutoffs. Off/On/On/Off receipt gap p95 was 16.4/16.4/16.7/16.7 ms. Per-pair slower-eye Write p95 was 5.83/5.62/6.01/6.08 ms. Gaps over 30 ms were 0/2/0/0. Both treatment runs missed the 12.5 ms receipt and <2 ms Write targets.
+
+Quest 3 ap1 at 5220 MHz — FAIL
+Off1 hit a Left Write deadline at sequence 86 and delivered 85 complete stereo pairs. On2, On3 and Off4 delivered all 5,400 with zero sender cutoffs. Their receipt gap p95 was 14.9/14.9/14.8 ms. Gaps over 30 ms were 1/3/2. Echo p95 was 10.3/9.9/10.1 ms. Write p95 was 4.29/4.34/3.63 ms. The complete predeclared match (On3 versus Off4) regressed by 0.10 ms on receipt p95 and one long gap. The first pair has incomplete control data. The complete pair already fails non-regression. No fresh match was used to try to overturn the observed failure.
+
+Coexistence screen — SKIPPED
+The four treatment Quest receipt gaps were 35.4–46.5 ms. For those same adjacent pair IDs, both Mac handoff start and return intervals exceeded 30 ms. No settings-screen candidate met the entry predicate. No settings changed. Matching pairs across independent clocks does not assign causality.
+
+USB networking — BLOCKED_UNKNOWN
+The stock Quest reported adb as its USB configuration. Interface enumeration was denied. The read-only check did not establish USB Ethernet support. Media in the measured Quest arms traveled over Wi-Fi, with the USB ADB bootstrap redirect removed before media began.
+
+Grok 4.7 review
+The hour-one review independently confirmed FAIL, no confirmatory repeat after a matched regression, and the settings skip. It identified that the initial scorer returned INCONCLUSIVE before examining the measured complete pair. The original raw scorer output is preserved and the committed Quest receipt states the independent adjudication. Muse fixed the ordering and replayed the archived Quest block offline. The corrected scorer returns FAIL.
+
+Next diagnostic for Superagent consideration
+Use pair IDs and same-clock measurements to locate the first stage where a >30 ms gap appears. Compare host handoff, QUIC write completion, and browser receipt around an observed gap. Repeat only under an approved rung with its own control. A wiring or timing change should have a measured effect on the boundary that produces the gap.
+
+Evidence worktree
+/Users/patrick/.codex/worktrees/72b-onsite-benchmark
+Branch codex/72b-onsite-benchmark
+Setup                 /Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/qos-setup/result.json
+Mac ABBA              /Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/mac-abba/result.json
+Quest ABBA            /Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/quest-abba/result.json
+USB read-only         /Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/usb-probe/result.json
+Coexistence skip      /Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/coexistence/result.json
+Grok hour-one         /Users/patrick/.codex/worktrees/xr-source-bridge-20261120-app/openclinxr/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/ceo-hour1-review.jsonl
+Raw Quest arms        /Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/quest-abba/raw-onsite-quest-a/arms.jsonl
