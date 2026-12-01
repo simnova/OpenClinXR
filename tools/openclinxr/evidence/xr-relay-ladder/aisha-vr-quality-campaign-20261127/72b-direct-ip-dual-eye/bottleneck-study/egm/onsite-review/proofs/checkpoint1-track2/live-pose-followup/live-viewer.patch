@@ -1,0 +1,303 @@
+--- a/q72-viewer.mjs
++++ b/q72-viewer.mjs
+@@ -121,6 +121,68 @@
+     if (q.get('fixtureProjection') === '1') return true;
+   } catch { /* no page query */ }
+   return false;
++}
++
++// Default-off live pose-bound reprojection proof: explicit page query
++// livePoseProof=1 only, honored ONLY in xr mode, mutually exclusive with
++// ?fixtureProjection=1 (fixture wins; live stays disabled with an explicit
++// note). Default absent: zero behavior change (default homography gate
++// byte-identical). Covers a procedural live pose-bound source only: the
++// producer renders deliberate requested yaw per epoch/poseSeq and stamps the
++// actually-rendered capture P/C2W; the viewer never perturbs current
++// views/edges or pose metadata locally (no artificial offsets). Not a
++// Ward/compositor/worn claim.
++export function hasLivePoseProofFlag(pageSearch) {
++  try {
++    const q = new URLSearchParams(pageSearch || '');
++    if (q.get('livePoseProof') === '1') return true;
++  } catch { /* no page query */ }
++  return false;
++}
++
++// Signed yaw (deg) from an actual column-major 4x4 C2W: forward = -Z, so
++// yaw = atan2(m[8], m[10]). Difference is normalized to [-180, 180].
++function yawDegFromC2W(m) {
++  if (!m || m.length !== 16) return null;
++  for (let i = 0; i < 16; i++) if (!Number.isFinite(m[i])) return null;
++  return Math.atan2(m[8], m[10]) * 180 / Math.PI;
++}
++function normYaw180(d) {
++  if (!Number.isFinite(d)) return null;
++  let x = d % 360;
++  if (x > 180) x -= 360;
++  if (x < -180) x += 360;
++  // Normalize -0 to 0 for stable JSON.
++  return x === 0 ? 0 : x;
++}
++function liveYawOffsetDeg(capC2W, curC2W) {
++  const a = yawDegFromC2W(capC2W);
++  const b = yawDegFromC2W(curC2W);
++  if (a === null || b === null) return null;
++  return normYaw180(b - a);
++}
++// Projected NDC-corner coverage of a 3x3 homography: apply H to the four
++// NDC corners, record uv min/max. behind=true when any corner has w<=0.
++function homographyBounds(H) {
++  try {
++    if (!H || H.length !== 9) return null;
++    for (let i = 0; i < 9; i++) if (!Number.isFinite(H[i])) return null;
++    let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
++    let behind = false;
++    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
++    for (const [x, y] of corners) {
++      const w = H[6] * x + H[7] * y + H[8];
++      if (!(w > 0)) { behind = true; continue; }
++      const u = (H[0] * x + H[1] * y + H[2]) / w * 0.5 + 0.5;
++      const v = (H[3] * x + H[4] * y + H[5]) / w * 0.5 + 0.5;
++      if (u < minU) minU = u;
++      if (u > maxU) maxU = u;
++      if (v < minV) minV = v;
++      if (v > maxV) maxV = v;
++    }
++    if (!Number.isFinite(minU)) return { minU: null, maxU: null, minV: null, maxV: null, behind };
++    return { minU, maxU, minV, maxV, behind };
++  } catch { return null; }
+ }
+ 
+ // ---- Fixture-projection diagnostic helpers (viewer-only, bounded) ----
+@@ -337,6 +399,34 @@
+     this.fixtureFreshEpoch = 0;
+     this.fixtureCached = null; // {poseSeq, epoch} of presented sealed identity
+     this.projectionReceipts = []; // bounded small-sample witnesses (PROJ_RECEIPT_CAP)
++    // Live pose-bound proof (?livePoseProof=1, xr only, fixture-exclusive).
++    // Default absent: zero behavior change (default homography gate untouched,
++    // no timers changed, no view/pose perturbation). When enabled: fail closed
++    // on non-view capture metadata, strict normal homography on BOTH eyes
++    // before either XR sub-image is touched, native raster only via drawEye
++    // into the real per-eye XR sub-images, one verified draw per real GL eye
++    // per same fresh epoch/poseSeq. Frequent snapshots carry only lightweight
++    // counters; bounded per-pair detail lives in liveReceipts (LIVE_POSE_CAP)
++    // read once via the separate livePoseDetails() CDP hook.
++    this.livePoseProofRequested = hasLivePoseProofFlag(globalThis.location?.search);
++    this.livePoseProof = this.livePoseProofRequested && this.mode === 'xr' && !this.fixtureProjection;
++    this.livePoseExclusiveNote = !this.livePoseProofRequested ? 'off (default)'
++      : (this.mode !== 'xr' ? 'disabled: xr mode only'
++        : (this.fixtureProjection ? 'disabled: mutually exclusive with fixtureProjection (fixture wins)' : 'active'));
++    this.liveDrawsL = 0; // verified drawEye returns, left
++    this.liveDrawsR = 0; // verified drawEye returns, right
++    this.livePairedDraws = 0; // only after BOTH eye draws return, same fresh epoch/poseSeq
++    this.liveRejects = 0; // all live-gated fresh-pair rejects
++    this.liveRejectZero = 0; // fail-closed non-view/zero source metadata
++    this.liveRejectCoverage = 0; // strict homography coverage rejects
++    this.liveFreshPoseSeq = 0;
++    this.liveFreshEpoch = 0;
++    this.liveYawDegL = null; // signed capture-vs-current yaw (deg), last verified pair
++    this.liveYawDegR = null;
++    this.liveXrFrameLast = 0; // native XR RAF count at last verified pair
++    this.liveInitialCap = null; // exact capture P/C2W copies at first verified success
++    this.liveReceipts = []; // bounded per-pair telemetry (LIVE_POSE_CAP), CDP-once
++    this.liveReceiptCap = 1800;
+     // Opt-in no-XR Quest WebGL2 VideoFrame upload-only arm (exact URL: ?noxrGlUpload=1).
+     // Honored ONLY in noxr mode (retainPair no-XR branch). Default '0'/absent:
+     // zero behavior change (no GL context, no uploads, no extra metrics cost).
+@@ -1016,6 +1106,28 @@
+         if (this.fixtureProjection && isSealedFixturePair(fresh.L, fresh.R)) {
+           this.presentFixtureStaticPair(fresh, views);
+           return;
++        }
++        // Live pose-bound proof (?livePoseProof=1): fail closed on
++        // non-view/zero source metadata BEFORE any homography/raster work.
++        // Sealed fixtures and non-finite capture never draw here (the static
++        // fixture path above is untouched and mutually exclusive).
++        if (this.livePoseProof) {
++          const clLive = classifyCaptureGeometry(fresh.L._capC2W, fresh.L._capProj);
++          const crLive = classifyCaptureGeometry(fresh.R._capC2W, fresh.R._capProj);
++          if (clLive !== 'view-geometry' || crLive !== 'view-geometry') {
++            this.liveRejects++;
++            this.liveRejectZero++;
++            this.recordLivePoseReceipt({
++              seq: fresh.poseSeq, epoch: fresh.epoch, xrFrame: this.xrFrames,
++              outcome: 'reject-zero-metadata',
++              reason: `non-view source metadata L=${clLive} R=${crLive}`,
++              capClassL: clLive, capClassR: crLive,
++              yawL: null, yawR: null, boundsL: null, boundsR: null,
++            });
++            fresh.L.close(); fresh.R.close();
++            this.latestPair = null;
++            return;
++          }
+         }
+         // Upload BOTH eyes before any success claim; close exactly once.
+         const Hs = [null, null];
+@@ -1026,6 +1138,22 @@
+           if (!homographyCoversViewport(H)) {
+             this.outOfRange++;
+             this.recordProjectionReceipt(fresh, views, 'capture-non-view-matched', 'fresh-outOfRange');
++            if (this.livePoseProof) {
++              this.liveRejects++;
++              this.liveRejectCoverage++;
++              const bFail = homographyBounds(H);
++              this.recordLivePoseReceipt({
++                seq: fresh.poseSeq, epoch: fresh.epoch, xrFrame: this.xrFrames,
++                outcome: 'reject-coverage',
++                reason: `strict homography coverage reject at eye=${eye}`,
++                capClassL: classifyCaptureGeometry(fresh.L._capC2W, fresh.L._capProj),
++                capClassR: classifyCaptureGeometry(fresh.R._capC2W, fresh.R._capProj),
++                yawL: liveYawOffsetDeg(fresh.L._capC2W, views[0]?.transform?.matrix),
++                yawR: liveYawOffsetDeg(fresh.R._capC2W, views[1]?.transform?.matrix),
++                boundsL: eye === 0 ? bFail : null,
++                boundsR: eye === 1 ? bFail : null,
++              });
++            }
+             fresh.L.close(); fresh.R.close();
+             this.latestPair = null;
+             return;
+@@ -1040,6 +1168,40 @@
+         for (let eye = 0; eye < 2; eye++) {
+           this.drawEye(eye, views[eye], Hs[eye]);
+         }
++        if (this.livePoseProof) {
++          // Verified only AFTER both real-GL drawEye returns (throws = no
++          // claim): one successful draw per real left/right eye for the same
++          // fresh epoch/poseSeq, native raster only. Capture P/C2W recorded
++          // exact from the initial sample (no local perturbation); signed
++          // capture-vs-current yaw derived from the actual matrices so logs
++          // correlate by epoch+sequence with the producer's reported offset.
++          this.liveDrawsL++;
++          this.liveDrawsR++;
++          this.livePairedDraws++;
++          this.liveFreshPoseSeq = fresh.poseSeq;
++          this.liveFreshEpoch = fresh.epoch;
++          this.liveYawDegL = liveYawOffsetDeg(fresh.L._capC2W, views[0]?.transform?.matrix);
++          this.liveYawDegR = liveYawOffsetDeg(fresh.R._capC2W, views[1]?.transform?.matrix);
++          this.liveXrFrameLast = this.xrFrames;
++          if (!this.liveInitialCap) {
++            try {
++              this.liveInitialCap = {
++                poseSeq: fresh.poseSeq, epoch: fresh.epoch,
++                capC2W_L: Array.from(fresh.L._capC2W), capProj_L: Array.from(fresh.L._capProj),
++                capC2W_R: Array.from(fresh.R._capC2W), capProj_R: Array.from(fresh.R._capProj),
++              };
++            } catch { /* witness-only */ }
++          }
++          this.recordLivePoseReceipt({
++            seq: fresh.poseSeq, epoch: fresh.epoch, xrFrame: this.xrFrames,
++            outcome: 'drawn',
++            reason: 'both-eyes-drawn-same-fresh-epoch-poseSeq',
++            capClassL: classifyCaptureGeometry(fresh.L._capC2W, fresh.L._capProj),
++            capClassR: classifyCaptureGeometry(fresh.R._capC2W, fresh.R._capProj),
++            yawL: this.liveYawDegL, yawR: this.liveYawDegR,
++            boundsL: null, boundsR: null,
++          });
++        }
+         this.submittedPairs++;
+         this.freshUploads++;
+         this.reprojectDraws++;
+@@ -1168,8 +1330,51 @@
+         eyes: [eyeRec(0), eyeRec(1)],
+       });
+     } catch { /* witness-only; never gates media */ }
++  }
++
++  recordLivePoseReceipt(entry) {
++    // Bounded per-paired-frame live telemetry (LIVE_POSE_CAP=1800): one small
++    // row per fresh pair outcome (drawn | reject-zero-metadata |
++    // reject-coverage). Native XR callback identity (xrFrame from onXRFrame)
++    // paired with the render outcome; capture classes, signed
++    // capture-vs-current yaw per eye from the actual matrices, projected
++    // coverage bounds on rejects, reason. Witness-only: never gates media,
++    // never touches timers. Oldest rows evicted past the cap.
++    try {
++      if (!entry) return;
++      this.liveReceipts.push(entry);
++      while (this.liveReceipts.length > this.liveReceiptCap) this.liveReceipts.shift();
++    } catch { /* witness-only */ }
+   }
+ 
++  livePoseDetails() {
++    // Separate CDP-once hook (window.__q72livePose): full bounded live detail.
++    // Frequent diagSnapshot() carries only lightweight counters; call this
++    // once at the end (JSON stays small: 1800 small rows + one exact initial
++    // capture). No state mutation, no readbacks, no timer queries.
++    return {
++      proof: !!this.livePoseProof,
++      requested: !!this.livePoseProofRequested,
++      exclusiveNote: this.livePoseExclusiveNote,
++      xrMode: this.mode,
++      drawsL: this.liveDrawsL,
++      drawsR: this.liveDrawsR,
++      pairedDraws: this.livePairedDraws,
++      rejects: this.liveRejects,
++      rejectZero: this.liveRejectZero,
++      rejectCoverage: this.liveRejectCoverage,
++      freshPoseSeq: this.liveFreshPoseSeq,
++      freshEpoch: this.liveFreshEpoch,
++      yawDegL: this.liveYawDegL,
++      yawDegR: this.liveYawDegR,
++      xrFrameLast: this.liveXrFrameLast,
++      initialCap: this.liveInitialCap, // exact capture P/C2W at first verified success
++      receiptCap: this.liveReceiptCap,
++      receiptN: this.liveReceipts.length,
++      receipts: this.liveReceipts,
++    };
++  }
++
+   presentFixtureStaticPair(fresh, views) {
+     if (views[0]?.eye !== 'left' || views[1]?.eye !== 'right') {
+       throw new Error('fixture diagnostic requires explicit left and right XR views');
+@@ -1398,6 +1603,20 @@
+       fixtureFreshPoseSeq: this.fixtureFreshPoseSeq,
+       fixtureFreshEpoch: this.fixtureFreshEpoch,
+       projectionReceipts: this.projectionReceipts, // bounded small-sample witnesses (<=8)
++      livePoseProof: !!this.livePoseProof, // explicit query ?livePoseProof=1, xr-only, fixture-exclusive
++      livePoseExclusiveNote: this.livePoseExclusiveNote,
++      liveDrawsL: this.liveDrawsL, // verified per-eye draws, same fresh epoch/poseSeq
++      liveDrawsR: this.liveDrawsR,
++      livePairedDraws: this.livePairedDraws, // only after BOTH eye draws return
++      liveRejects: this.liveRejects,
++      liveRejectZero: this.liveRejectZero, // fail-closed non-view/zero source metadata
++      liveRejectCoverage: this.liveRejectCoverage, // strict homography coverage rejects
++      liveFreshPoseSeq: this.liveFreshPoseSeq,
++      liveFreshEpoch: this.liveFreshEpoch,
++      liveYawDegL: this.liveYawDegL, // signed capture-vs-current yaw, last verified pair
++      liveYawDegR: this.liveYawDegR,
++      liveXrFrameLast: this.liveXrFrameLast, // native XR RAF count at last verified pair
++      liveReceiptN: this.liveReceipts.length, // detail via window.__q72livePose (CDP-once)
+       opticalP95: { claimed: false, value: null, note: 'synthetic optical p95 not claimed' },
+       loss: { unmeasured: true },
+       viewportSkips: { unmeasured: true },
+@@ -1458,6 +1677,20 @@
+       fixtureFreshPoseSeq: this.fixtureFreshPoseSeq,
+       fixtureFreshEpoch: this.fixtureFreshEpoch,
+       projectionReceiptN: this.projectionReceipts.length,
++      livePoseProof: !!this.livePoseProof,
++      livePoseExclusiveNote: this.livePoseExclusiveNote,
++      liveDrawsL: this.liveDrawsL,
++      liveDrawsR: this.liveDrawsR,
++      livePairedDraws: this.livePairedDraws,
++      liveRejects: this.liveRejects,
++      liveRejectZero: this.liveRejectZero,
++      liveRejectCoverage: this.liveRejectCoverage,
++      liveFreshPoseSeq: this.liveFreshPoseSeq,
++      liveFreshEpoch: this.liveFreshEpoch,
++      liveYawDegL: this.liveYawDegL,
++      liveYawDegR: this.liveYawDegR,
++      liveXrFrameLast: this.liveXrFrameLast,
++      liveReceiptN: this.liveReceipts.length, // detail via livePoseDetails() (CDP-once)
+       xrRafHz: this.xrRafHz(),   // exact-90 readback on device; 0 until XR RAF runs
+       outputBt709: !!this.outputBt709, // explicit query ?outputBt709=1; false = default untouched
+       bt709Active: !!this.bt709Active, // true only after XR 709 shader links
+--- a/index.html
++++ b/index.html
+@@ -48,6 +48,7 @@
+     // Opt-in diagnostics handle for owned CDP only (no control change):
+     // window.__q72diag() resolves the limited viewer.diagSnapshot().
+     try { window.__q72 = v; window.__q72diag = () => (v ? v.diagSnapshot() : Promise.resolve(null)); } catch { /* noop */ }
++    try { window.__q72livePose = () => (v ? v.livePoseDetails() : null); } catch { /* noop */ }
+     try { await v.start(); log('started ' + v.mode); }
+     catch (e) { log('start FAILED: ' + e.message); $('start').disabled = false; $('stop').disabled = true; }
+   })();

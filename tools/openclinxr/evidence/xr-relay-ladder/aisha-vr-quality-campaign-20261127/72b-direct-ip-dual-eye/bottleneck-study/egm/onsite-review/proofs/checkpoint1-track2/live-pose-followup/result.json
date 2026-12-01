@@ -1,0 +1,187 @@
+{
+  "taskId": "tsk_97f124185f41686c",
+  "verdict": "PASS_LIVE_REPROJECTION_YAW_DIAGNOSTIC",
+  "provisionalDiagnostic": true,
+  "transportQualification": "PENDING_DEDICATED_LINK",
+  "settings": {
+    "rasterPerEye": [
+      1792,
+      1792
+    ],
+    "producerTargetHz": 20,
+    "configuredMbpsPerEye": 25,
+    "yawPhaseSeconds": 5,
+    "source": "live procedural Metal scene on M1 Max",
+    "transport": "hardware dual VideoToolbox HEVC via WebTransport",
+    "overscanPercentHV": {
+      "stock": [
+        6.67,
+        1.82
+      ],
+      "wide": [
+        17,
+        12
+      ]
+    }
+  },
+  "measuredProducerSha256": "da79ec639afe862d5bfb2078393c760168d85e882788b65c5393a827b2ef4a54",
+  "arms": [
+    {
+      "id": "q72-livepose-1796155707",
+      "arm": "stock",
+      "origin": "http://127.0.0.1:60612",
+      "route": {
+        "quest": "192.168.2.4",
+        "mac": "192.168.2.1",
+        "frequencyMHz": 5220
+      },
+      "pairedDraws": 133,
+      "coverageRejects": 517,
+      "matchedGpuCompletedFrames": 650,
+      "initialFloat32Match": {
+        "epoch": 7,
+        "poseSeq": 19,
+        "floats": 64
+      },
+      "coverage": [
+        {
+          "captureYawDeg": 0,
+          "drawn": 133,
+          "attempted": 133,
+          "medianViewerRelativeYawDeg": [
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "captureYawDeg": 1,
+          "drawn": 0,
+          "attempted": 175,
+          "medianViewerRelativeYawDeg": [
+            -1.032,
+            -1.032
+          ]
+        },
+        {
+          "captureYawDeg": -1,
+          "drawn": 0,
+          "attempted": 164,
+          "medianViewerRelativeYawDeg": [
+            1.032,
+            1.032
+          ]
+        },
+        {
+          "captureYawDeg": 4,
+          "drawn": 0,
+          "attempted": 90,
+          "medianViewerRelativeYawDeg": [
+            -4.128,
+            -4.128
+          ]
+        },
+        {
+          "captureYawDeg": -4,
+          "drawn": 0,
+          "attempted": 88,
+          "medianViewerRelativeYawDeg": [
+            4.13,
+            4.13
+          ]
+        }
+      ],
+      "proximityRestored": true,
+      "legacyMalformedStartupLines": 1,
+      "rawSha256": {
+        "producer.jsonl": "c1ccef4f5035e23ff21cac6955d58be1dc43908fcab5a6d830cea1969e838bcd",
+        "result.json": "0938f3f6bfe411ae750d38137a579b411e5216b68578bae2e5d719d880230848"
+      },
+      "rawTraceDirectory": "q72-livepose-1796155707"
+    },
+    {
+      "id": "q72-livepose-1796155762",
+      "arm": "wide",
+      "origin": "http://127.0.0.1:60612",
+      "route": {
+        "quest": "192.168.2.4",
+        "mac": "192.168.2.1",
+        "frequencyMHz": 5220
+      },
+      "pairedDraws": 623,
+      "coverageRejects": 0,
+      "matchedGpuCompletedFrames": 623,
+      "initialFloat32Match": {
+        "epoch": 6,
+        "poseSeq": 17,
+        "floats": 64
+      },
+      "coverage": [
+        {
+          "captureYawDeg": 0,
+          "drawn": 122,
+          "attempted": 122,
+          "medianViewerRelativeYawDeg": [
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "captureYawDeg": 1,
+          "drawn": 169,
+          "attempted": 169,
+          "medianViewerRelativeYawDeg": [
+            -1.032,
+            -1.032
+          ]
+        },
+        {
+          "captureYawDeg": -1,
+          "drawn": 162,
+          "attempted": 162,
+          "medianViewerRelativeYawDeg": [
+            1.032,
+            1.032
+          ]
+        },
+        {
+          "captureYawDeg": 4,
+          "drawn": 84,
+          "attempted": 84,
+          "medianViewerRelativeYawDeg": [
+            -4.129,
+            -4.129
+          ]
+        },
+        {
+          "captureYawDeg": -4,
+          "drawn": 86,
+          "attempted": 86,
+          "medianViewerRelativeYawDeg": [
+            4.13,
+            4.13
+          ]
+        }
+      ],
+      "proximityRestored": true,
+      "legacyMalformedStartupLines": 1,
+      "rawSha256": {
+        "producer.jsonl": "01bb5d6460c457ddf56773c17a1927bdce2205c7d8dbdc6ec64d06eeb0e05b9c",
+        "result.json": "7d423031efec6d4b2fc0179f219c17c436070c30e2ce8a88fa35947229f9cf81"
+      },
+      "rawTraceDirectory": "q72-livepose-1796155762"
+    }
+  ],
+  "measurement": "Fresh receiver receipts joined by codec epoch and pose sequence to successful completed-render records. Per-eye XR framebuffer draw submissions passed GL checks. Initial draw in each run additionally matched all 64 capture-pose matrix floats bit-for-bit across producer and receiver.",
+  "limits": [
+    "Camera-local scripted yaw on captured live Quest poses from a stationary off-head Quest.",
+    "App-layer draw and projective coverage evidence. No compositor, optical capture, moving-wearer, or Ward performance measurement.",
+    "Coverage fractions use fresh pairs observed at the reprojection gate, not all encoded pairs.",
+    "One malformed legacy startup line per run was skipped by the scorer. The startup only JSON correction was compiled after these matched runs."
+  ],
+  "grokReview": {
+    "model": "grok-4.7",
+    "disposition": "Concurred on provisional coverage, with no blocking mismatch",
+    "caveat": "All receipts joined by epoch and pose sequence. Exact matrix values were cross-checked for the initial draw in each arm. Receiver timestamp equality, per-eye post-draw pixels and compositor presentation were not measured.",
+    "transcriptionCorrection": "The trace-backed stock -4 degree denominator is 88. The review text transcribed it as 86."
+  }
+}
