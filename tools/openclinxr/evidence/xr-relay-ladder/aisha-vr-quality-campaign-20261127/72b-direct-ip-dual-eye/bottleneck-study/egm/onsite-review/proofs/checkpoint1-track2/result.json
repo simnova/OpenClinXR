@@ -1,0 +1,225 @@
+{
+  "taskId": "tsk_d9611ddc6d2116ca",
+  "author": "Codex Lane 72B coordinator",
+  "utc": "2026-12-01T16:07:30.202110+00:00",
+  "verdict": "BLOCKED_NATIVE_XR",
+  "provisionalDiagnostic": true,
+  "transportQualification": "PENDING_DEDICATED_LINK",
+  "checkpoint": "CHECKPOINT_2_HOLD",
+  "track1": {
+    "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track1/result.json",
+    "sha256": "ec5c6cbc95854dfbc211186ee511fa28fb1993ebb2567533a14ce56d4cd3ba55"
+  },
+  "sender": "SEALED_BASELINE",
+  "route": {
+    "interface": "wlan0",
+    "frequencyMHz": 5220,
+    "mac": "192.168.2.1",
+    "quest": "192.168.2.4",
+    "usb": "bootstrap only, reverse removed before WebTransport"
+  },
+  "track2a": {
+    "attempts": [
+      {
+        "tool": "run-track2a",
+        "marker": "q72-cp1x-a",
+        "macIp": "192.168.2.1",
+        "questIp": "192.168.2.4",
+        "wtPort": 4433,
+        "raster": "1792x1792",
+        "trustedOrigin": "http://127.0.0.1:60614",
+        "blockedStage": "layer-context",
+        "reason": "owned browser tab did not appear: no-owned-tab: no tab matches origin + diag marker (refusing implicit tab)",
+        "stages": {
+          "endpoint-route": {
+            "routeDev": "wlan0",
+            "routeSrc": "192.168.2.4",
+            "wifiFrequency": 5220,
+            "wlan0HasQuestIpBestEffort": true
+          }
+        },
+        "provisionalDiagnostic": true,
+        "transportQualification": "PENDING_DEDICATED_LINK",
+        "sealed": {
+          "binary": "/Users/patrick/.codex/worktrees/72b-onsite-qos/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/qos-setup/fixture-replay-qos-bundle",
+          "sha256": "bdc1dcd23bf62c7266a877d78f9a0a4f90d626357eb19c2a173ebc5ff493f0ab",
+          "fixtures": {
+            "L": "d8f17b2f59bf06638966ae719711eaa96351ab4abc3330c2bd663d64039e936f",
+            "R": "e824cc99bad38fd461259093ac5500f471701f04c5963621f7ce6c1bc010dc38"
+          }
+        },
+        "viewerPatchApplied": true,
+        "certPinPrefix": "09e28c9907360b87...",
+        "artifact": {
+          "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/raw-track2a-01/summary.json",
+          "sha256": "9a54102e6f1fbede75bdfec0205a5a7e6a9b2789a2bb43cfda7c40d04469da11"
+        },
+        "bootstrap": {
+          "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/raw-track2a-01/bootstrap.json",
+          "sha256": "512ae02bf68e794846a225e25cc2ac966e95a56d0405fa2bef920e3c40a1dd42"
+        },
+        "launch": {
+          "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/raw-track2a-01/launch.json",
+          "sha256": "c27785e5257f4665e8c3652a4f65bca11100e850e1c4b7a1451b7d41628bf860"
+        },
+        "ownedRoutesRemoved": true
+      },
+      {
+        "tool": "run-track2a",
+        "marker": "q72-cp1x-b",
+        "macIp": "192.168.2.1",
+        "questIp": "192.168.2.4",
+        "wtPort": 4433,
+        "raster": "1792x1792",
+        "trustedOrigin": "http://127.0.0.1:60614",
+        "blockedStage": "layer-context",
+        "reason": "boot page did not finish loading (#start missing)",
+        "stages": {
+          "endpoint-route": {
+            "routeDev": "wlan0",
+            "routeSrc": "192.168.2.4",
+            "wifiFrequency": 5220,
+            "wlan0HasQuestIpBestEffort": true
+          },
+          "layer-context": {
+            "secure": true,
+            "hidden": false,
+            "vis": "visible",
+            "ready": false,
+            "transport": "function",
+            "decode": "function",
+            "xr": "function"
+          }
+        },
+        "provisionalDiagnostic": true,
+        "transportQualification": "PENDING_DEDICATED_LINK",
+        "sealed": {
+          "binary": "/Users/patrick/.codex/worktrees/72b-onsite-qos/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/qos-setup/fixture-replay-qos-bundle",
+          "sha256": "bdc1dcd23bf62c7266a877d78f9a0a4f90d626357eb19c2a173ebc5ff493f0ab",
+          "fixtures": {
+            "L": "d8f17b2f59bf06638966ae719711eaa96351ab4abc3330c2bd663d64039e936f",
+            "R": "e824cc99bad38fd461259093ac5500f471701f04c5963621f7ce6c1bc010dc38"
+          }
+        },
+        "viewerPatchApplied": true,
+        "certPinPrefix": "62884d96b58ba50a...",
+        "artifact": {
+          "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/raw-track2a-02/summary.json",
+          "sha256": "5af9bba062986aa2b0f7c80fb159b2a29feb1a47a9dd2c3205220010c1ee02e8"
+        },
+        "bootstrap": {
+          "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/raw-track2a-02/bootstrap.json",
+          "sha256": "edf7f0dd4df07c78caf3a74096dd7f7444645a91196efb619d1b0acd3a8a43ae"
+        },
+        "launch": {
+          "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/raw-track2a-02/launch.json",
+          "sha256": "aff560a9d9b1128794e5822328df0637f7ca9e0b7dcd28fbfaba9d8e0662bc4c"
+        },
+        "ownedRoutesRemoved": true
+      },
+      {
+        "tool": "run-track2a",
+        "marker": "q72-cp1x-c",
+        "macIp": "192.168.2.1",
+        "questIp": "192.168.2.4",
+        "wtPort": 4433,
+        "raster": "1792x1792",
+        "trustedOrigin": "http://127.0.0.1:60614",
+        "blockedStage": "permission",
+        "reason": "witness window elapsed with XR viewer running but no native session; platform grant pending, coordinator observes headset",
+        "stages": {
+          "endpoint-route": {
+            "routeDev": "wlan0",
+            "routeSrc": "192.168.2.4",
+            "wifiFrequency": 5220,
+            "wlan0HasQuestIpBestEffort": true
+          },
+          "layer-context": {
+            "secure": true,
+            "hidden": false,
+            "vis": "visible",
+            "ready": true,
+            "transport": "function",
+            "decode": "function",
+            "xr": "function"
+          },
+          "witness": {
+            "polls": 32,
+            "witnessSecs": 35.0,
+            "serverUrl": "https://192.168.2.1:4433/72b",
+            "witnessReason": "witness window elapsed with XR viewer running but no native session; platform grant pending, coordinator observes headset"
+          }
+        },
+        "provisionalDiagnostic": true,
+        "transportQualification": "PENDING_DEDICATED_LINK",
+        "sealed": {
+          "binary": "/Users/patrick/.codex/worktrees/72b-onsite-qos/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/qos-setup/fixture-replay-qos-bundle",
+          "sha256": "bdc1dcd23bf62c7266a877d78f9a0a4f90d626357eb19c2a173ebc5ff493f0ab",
+          "fixtures": {
+            "L": "d8f17b2f59bf06638966ae719711eaa96351ab4abc3330c2bd663d64039e936f",
+            "R": "e824cc99bad38fd461259093ac5500f471701f04c5963621f7ce6c1bc010dc38"
+          }
+        },
+        "viewerPatchApplied": true,
+        "certPinPrefix": "8bfd2c2cdffc277e...",
+        "witnessReason": "witness window elapsed with XR viewer running but no native session; platform grant pending, coordinator observes headset",
+        "witnessComplete": false,
+        "artifact": {
+          "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/raw-track2a-03/summary.json",
+          "sha256": "ca5fe0a21f85ad900cafcb413f62df39339264017dea795f33434679a9246661"
+        },
+        "bootstrap": {
+          "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/raw-track2a-03/bootstrap.json",
+          "sha256": "98c1d3b4b8d699d903ecc065dadaad27effbc9c6f2cab5fde2dc88982c7d3c7d"
+        },
+        "launch": {
+          "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/raw-track2a-03/launch.json",
+          "sha256": "1ef9a382ef590212d8ce376c918d009141e8ea8cc3b548950cf7bcafc5bd72f2"
+        },
+        "ownedRoutesRemoved": true
+      }
+    ],
+    "currentWitness": {
+      "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/raw-track2a-03/witness.jsonl",
+      "sha256": "4fef07d38213b19706d4baea4334779ef204d61a97f8a407ec82158fac8ae45e"
+    },
+    "durationSeconds": 35.94,
+    "quantities": {
+      "nativeXrFrames": 0,
+      "nativeXrDraws": 0,
+      "pairs": 0,
+      "controlEchoes": 28,
+      "shaderOptIn": true,
+      "shaderActive": false
+    },
+    "disposition": "NATIVE_SESSION_DID_NOT_START",
+    "reason": "Secure visible owned page loaded, a trusted Start click initiated the viewer, and direct pinned WebTransport reached WT ready. The immersive request had not settled into a native session by the witness deadline. The headset permission UI was not directly observed.",
+    "colorParity": "UNMEASURED",
+    "overscanPlusMinusOneFourDegrees": "UNMEASURED"
+  },
+  "track2b": {
+    "disposition": "NOT_RUN",
+    "blockedBy": [
+      "Track 2A native XR witness",
+      "No authoritative poseSeq to IOSurface binding at Electron paint boundary"
+    ],
+    "producerPriorEvidence": {
+      "path": "/Users/patrick/.codex/worktrees/xr-source-bridge-20261120-app/openclinxr/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/mac-next/STATUS.md",
+      "sha256": "e86f7d94795c5695a2a5b61b939f7a728770e6bb3f31e3b860c1d6a7361e84dd"
+    },
+    "wornAssessment": "NOT_RUN"
+  },
+  "grok": {
+    "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track1/grok-track2.jsonl",
+    "sha256": "01f0a51ccc8df23905f56e79fe8dec0c919d86e48a22e34a39f9f77ef937350a"
+  },
+  "viewerPatch": {
+    "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/viewer.patch",
+    "sha256": "af52f6ad047249763027213a1f59c1db049c3a2ad8b379307cdb15548363c125"
+  },
+  "cleanup": "Verified no owned ADB routes remained; per-attempt disposable TLS private keys removed.",
+  "finalGrokReview": {
+    "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/grok-final.jsonl",
+    "sha256": "3c0656901475b01dad4444bf2b3ad3ee91cad458931b553c01e024da755537f5"
+  }
+}

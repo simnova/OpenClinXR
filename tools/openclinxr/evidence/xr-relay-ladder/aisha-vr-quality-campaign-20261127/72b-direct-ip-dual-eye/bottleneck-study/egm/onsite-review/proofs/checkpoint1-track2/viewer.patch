@@ -1,0 +1,233 @@
+--- a/index.html
++++ b/index.html
+@@ -45,6 +45,9 @@
+   (async () => {
+     v = new Q72Viewer({ url: $('url').value, certHashHex: $('hash').value,
+       overscan: parseFloat($('os').value), mode, onLog: log, xrSessionPromise: sessionPromise });
++    // Opt-in diagnostics handle for owned CDP only (no control change):
++    // window.__q72diag() resolves the limited viewer.diagSnapshot().
++    try { window.__q72 = v; window.__q72diag = () => (v ? v.diagSnapshot() : Promise.resolve(null)); } catch { /* noop */ }
+     try { await v.start(); log('started ' + v.mode); }
+     catch (e) { log('start FAILED: ' + e.message); $('start').disabled = false; $('stop').disabled = true; }
+   })();
+--- a/q72-viewer.mjs
++++ b/q72-viewer.mjs
+@@ -100,6 +100,16 @@
+ // honored ONLY in noxr mode. Default absent: zero behavior change. The flag
+ // may ride on the page URL (bootstrap ?diag= page query) or on the
+ // WebTransport server URL query; either satisfies the explicit harness gate.
++// Default-off BT.709 diagnostic: explicit page query outputBt709=1 only.
++// Zero behavior change when absent (default control unchanged).
++export function hasOutputBt709Flag(pageSearch) {
++  try {
++    const q = new URLSearchParams(pageSearch || '');
++    if (q.get('outputBt709') === '1') return true;
++  } catch { /* no page query */ }
++  return false;
++}
++
+ export function hasPairStreamFlag(pageSearch, serverUrl) {
+   try {
+     const q = new URLSearchParams(pageSearch || '');
+@@ -243,6 +253,17 @@
+     // honored ONLY in noxr mode (this.mode === 'noxr'). Default absent: zero
+     // behavior change (per-eye streams via readFrameStream/handleStream).
+     this.pairStream = hasPairStreamFlag(globalThis.location?.search, opts.url) && this.mode === 'noxr';
++    // Default-off BT.709 native-projection diagnostic (?outputBt709=1).
++    // Default absent: zero behavior change (candidate shader never built).
++    this.outputBt709 = hasOutputBt709Flag(globalThis.location?.search);
++    this.bt709Active = false; // true only after XR 709 shader links
++    this.attColorEncoding = null; // probed once: 'srgb'|'linear'|unknown
++    this.attEncodeProbed = false;
++    this.attEncodeErrFirst = null;
++    this.xrSessionStarted = false; // native XR session actually started
++    this.xrRefSpaceName = ''; // 'local-floor' | 'viewer' | ''
++    this.xrFrames = 0; // native XR RAF count (same-clock sample in onXRFrame)
++    this.lastVideoColorSpace = null; // safely observed VideoFrame.colorSpace copy
+     // Opt-in no-XR Quest WebGL2 VideoFrame upload-only arm (exact URL: ?noxrGlUpload=1).
+     // Honored ONLY in noxr mode (retainPair no-XR branch). Default '0'/absent:
+     // zero behavior change (no GL context, no uploads, no extra metrics cost).
+@@ -406,6 +427,19 @@
+       return; // never backlog unknown output
+     }
+     map.delete(ts);
++    try {
++      const cs = frame ? frame.colorSpace : null;
++      if (cs && typeof cs === 'object') {
++        this.lastVideoColorSpace = {
++          primaries: cs.primaries ?? null,
++          transfer: cs.transfer ?? null,
++          matrix: cs.matrix ?? null,
++          fullRange: cs.fullRange ?? null,
++        };
++      } else if (typeof cs === 'string') {
++        this.lastVideoColorSpace = cs;
++      }
++    } catch { /* safely observed only; never gates decode */ }
+     frame._poseSeq = h.poseSeq; frame._epoch = h.epoch; frame._recvMs = h._recvMs;
+     frame._sampleMs = h.sampleMs; frame._capC2W = h.c2w; frame._capProj = h.proj;
+     const dropped = this.asm.slots[eye].set(frame); // latest-frame-wins: closes superseded
+@@ -736,9 +770,12 @@
+     this.xrSession = session;
+     try {
+       this.xrRefSpace = await session.requestReferenceSpace('local-floor');
++      this.xrRefSpaceName = 'local-floor';
+     } catch {
+       this.xrRefSpace = await session.requestReferenceSpace('viewer');
++      this.xrRefSpaceName = 'viewer';
+     }
++    this.xrSessionStarted = true;
+     const canvas = document.getElementById('q72gl');
+     this.gl = canvas.getContext('webgl2', { xrCompatible: true, colorSpace: 'srgb' });
+     if (!this.gl) throw new Error('webgl2 unavailable');
+@@ -767,13 +804,30 @@
+     // once (UNPACK_COLORSPACE_CONVERSION) and the SRGB8_ALPHA8 framebuffer
+     // encodes once on write; no double conversion. No additional overscan
+     // scale: the header capture projection already carries the overscan.
+-    // Quest BT.709/color-parity probe still required on device (see README).
++    // Default-off BT.709 diagnostic (?outputBt709=1): texture SRGB8_ALPHA8
++    // samples linear, compositing attachment is SRGB8_ALPHA8, so the
++    // candidate shader emits inverse-sRGB(BT709-OETF(linear)) and the
++    // attachment sRGB encode stores the same 709 ARM code values as the
++    // verified offline transform. Default path is byte-identical to before.
+     const gl = this.gl;
+     const vs = `attribute vec2 p;varying vec2 v;void main(){v=p*0.5+0.5;gl_Position=vec4(p,0.,1.);}`;
+     const fs = `precision mediump float;varying vec2 v;uniform sampler2D t;uniform mat3 H;
+       void main(){vec3 c=H*vec3(v*2.-1.,1.);if(!(c.z>0.)){gl_FragColor=vec4(0.,0.,0.,1.);return;}
+       vec2 uv=c.xy/c.z*0.5+0.5;if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.){gl_FragColor=vec4(0.,0.,0.,1.);return;}
+       gl_FragColor=texture2D(t,uv);}`;
++    // Candidate 709 fragment: identical warp, only the sampled linear color
++    // is remapped through BT.709 OETF then inverse-sRGB (sRGB decode) so the
++    // SRGB8_ALPHA8 attachment encode yields BT.709 code values.
++    const fs709 = `precision mediump float;varying vec2 v;uniform sampler2D t;uniform mat3 H;
++      float bt709c(float L){if(L<0.018){return 4.5*L;}return 1.099*pow(L,0.45)-0.099;}
++      vec3 bt709(vec3 L){return vec3(bt709c(L.r),bt709c(L.g),bt709c(L.b));}
++      float sdec(float C){if(C<=0.04045){return C/12.92;}return pow((C+0.055)/1.055,2.4);}
++      vec3 sinv(vec3 C){return vec3(sdec(C.r),sdec(C.g),sdec(C.b));}
++      void main(){vec3 c=H*vec3(v*2.-1.,1.);if(!(c.z>0.)){gl_FragColor=vec4(0.,0.,0.,1.);return;}
++      vec2 uv=c.xy/c.z*0.5+0.5;if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.){gl_FragColor=vec4(0.,0.,0.,1.);return;}
++      vec4 lin=texture2D(t,uv);vec3 o709=bt709(clamp(lin.rgb,0.,1.));vec3 comp=sinv(clamp(o709,0.,1.));gl_FragColor=vec4(comp,lin.a);}`;
++    const use709 = !!this.outputBt709;
++    const fsSrc = use709 ? fs709 : fs;
+     const comp = (t, s) => {
+       const o = gl.createShader(t);
+       gl.shaderSource(o, s); gl.compileShader(o);
+@@ -786,12 +840,13 @@
+     };
+     const pr = gl.createProgram();
+     gl.attachShader(pr, comp(gl.VERTEX_SHADER, vs));
+-    gl.attachShader(pr, comp(gl.FRAGMENT_SHADER, fs));
++    gl.attachShader(pr, comp(gl.FRAGMENT_SHADER, fsSrc));
+     gl.linkProgram(pr);
+     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) {
+       throw new Error(`program link: ${gl.getProgramInfoLog(pr)}`);
+     }
+     gl.useProgram(pr);
++    this.bt709Active = use709;
+     this.rprog = pr;
+     this.rloc = {
+       t: gl.getUniformLocation(pr, 't'),
+@@ -819,6 +874,25 @@
+     try { gl.bindFramebuffer(gl.FRAMEBUFFER, null); } catch { /* noop */ }
+     try { gl.disable(gl.DEPTH_TEST); } catch { /* noop */ } // inactive depth
+     this.glReady = true;
++  }
++
++  probeAttachmentEncodingOnce() {
++    // Guard actual compositing attachment encoding exactly once (not in the
++    // timed loop): FRAMEBUFFER_ATTACHMENT_COLOR_ENCODING on our reusable FBO
++    // while the XR colorTexture is attached. Best-effort; never throws.
++    if (this.attEncodeProbed) return;
++    this.attEncodeProbed = true;
++    try {
++      const gl = this.gl;
++      if (!gl || !this.xrFBO) return;
++      const enc = gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.FRAMEBUFFER_ATTACHMENT_COLOR_ENCODING);
++      if (enc === gl.SRGB) this.attColorEncoding = 'srgb';
++      else if (enc === gl.LINEAR) this.attColorEncoding = 'linear';
++      else this.attColorEncoding = 'unknown:' + String(enc);
++    } catch (e) {
++      if (!this.attEncodeErrFirst) this.attEncodeErrFirst = String((e && e.message) || e);
++      this.attColorEncoding = 'unknown-error';
++    }
+   }
+ 
+   noteDrawError(e) {
+@@ -829,6 +903,7 @@
+   onXRFrame(t, frame) {
+     // Same-clock sample: performance.now() at the moment getViewerPose runs.
+     const sampleMs = performance.now();
++    this.xrFrames++;
+     this.rafTimes.push(t);
+     if (this.rafTimes.length > SUBMIT_CAP) this.rafTimes.splice(0, this.rafTimes.length - SUBMIT_CAP);
+     let views = null;
+@@ -957,6 +1032,7 @@
+     } catch (e) { throw new Error(`FBO attach eye${eye}: ${(e && e.message) || e}`); }
+     const fbStatus = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+     if (fbStatus !== gl.FRAMEBUFFER_COMPLETE) throw new Error(`FBO incomplete: ${fbStatus}`);
++    try { this.probeAttachmentEncodingOnce(); } catch { /* never gates draw */ }
+     const vp = sub.viewport;
+     gl.viewport(vp.x, vp.y, vp.width, vp.height);
+     try { gl.disable(gl.DEPTH_TEST); } catch { /* inactive depth */ }
+@@ -1130,6 +1206,40 @@
+     return (1000 * (this.rafTimes.length - 1)) / span;
+   }
+ 
++  // Opt-in diagnostics snapshot for owned CDP only (page JS evaluation).
++  // Limited async report: state/errors, actual XR session rate + reference
++  // space, current decoded VideoFrame colorSpace if safely observed, header
++  // projections + coverage counters where already available. No heavy work,
++  // no state mutation, no synthetic optical p95; loss/viewport skips stay
++  // explicit unmeasured. Pair shared browser state untouched.
++  async diagSnapshot() {
++    return {
++      running: !!this.running,
++      mode: this.mode,
++      outputBt709: !!this.outputBt709,
++      bt709Active: !!this.bt709Active,
++      attColorEncoding: this.attColorEncoding,
++      attEncodeProbed: !!this.attEncodeProbed,
++      attEncodeErrFirst: this.attEncodeErrFirst,
++      xrSessionStarted: !!this.xrSessionStarted,
++      xrRefSpace: this.xrRefSpaceName || null,
++      xrRafHz: this.xrRafHz(),
++      xrFrames: this.xrFrames || this.rafTimes.length,
++      xrDraws: this.reprojectDraws,
++      drawErrors: this.drawErrors,
++      drawErrorFirst: this.drawErrorFirst,
++      lastVideoColorSpace: this.lastVideoColorSpace,
++      capProjL: this.cachedPair && this.cachedPair.capProj_L ? Array.from(this.cachedPair.capProj_L) : null,
++      capProjR: this.cachedPair && this.cachedPair.capProj_R ? Array.from(this.cachedPair.capProj_R) : null,
++      paired: this.pairedCount,
++      submitted: this.submittedPairs,
++      outOfRange: this.outOfRange,
++      opticalP95: { claimed: false, value: null, note: 'synthetic optical p95 not claimed' },
++      loss: { unmeasured: true },
++      viewportSkips: { unmeasured: true },
++    };
++  }
++
+   metricsSummary() {
+     const q = (a, p) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
+     const drawHz = (() => {
+@@ -1175,6 +1285,20 @@
+       drawErrorFirst: this.drawErrorFirst,
+       outOfRange: this.outOfRange,
+       xrRafHz: this.xrRafHz(),   // exact-90 readback on device; 0 until XR RAF runs
++      outputBt709: !!this.outputBt709, // explicit query ?outputBt709=1; false = default untouched
++      bt709Active: !!this.bt709Active, // true only after XR 709 shader links
++      attColorEncoding: this.attColorEncoding, // once-probed FBO encoding; null until first XR draw
++      attEncodeProbed: !!this.attEncodeProbed,
++      attEncodeErrFirst: this.attEncodeErrFirst,
++      xrSessionStarted: !!this.xrSessionStarted, // native session actually started
++      xrRefSpace: this.xrRefSpaceName || null,
++      xrFrames: this.xrFrames || this.rafTimes.length, // native XR frame count
++      xrDraws: this.reprojectDraws, // native XR draw count
++      lastVideoColorSpace: this.lastVideoColorSpace, // safely observed; null if unavailable
++      opticalP95Claimed: false, // synthetic optical p95 never claimed
++      opticalP95Ms: null,
++      lossUnmeasured: true, // packet loss unmeasured in this viewer
++      viewportSkipsUnmeasured: true, // viewport skips unmeasured in this viewer
+       noxrHz: this.noxrHz,       // fixture scorer window only, never native timing
+       noxrGlUpload: this.noxrGlUpload, // exact opt-in flag (?noxrGlUpload=1); false = untouched default
+       glUploadPairs: this.glUploadPairs, // verified upload-only pairs (one getError each)
