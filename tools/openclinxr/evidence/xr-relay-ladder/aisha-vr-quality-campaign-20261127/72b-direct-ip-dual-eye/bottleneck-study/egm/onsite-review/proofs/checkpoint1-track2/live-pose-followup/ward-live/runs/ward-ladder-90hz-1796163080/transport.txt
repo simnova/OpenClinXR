@@ -1,0 +1,32 @@
+ward-vt eye=0 hard-window=0.04s bytes=190000 set=0 read=0 exact=1
+ward-vt eye=1 hard-window=0.04s bytes=190000 set=0 read=0 exact=1
+ward-transport offer=1 bytesL=36049 bytesR=36829 ms=7.941 err=<nil>
+ward-transport offer=2 bytesL=7535 bytesR=7667 ms=0.306 err=<nil>
+ward-transport offer=3 bytesL=33938 bytesR=34466 ms=1.715 err=<nil>
+ward-transport offer=4 bytesL=45895 bytesR=46254 ms=1.228 err=<nil>
+ward-transport offer=5 bytesL=76140 bytesR=78186 ms=8.913 err=<nil>
+ward-transport offer=6 bytesL=101754 bytesR=104870 ms=11.000 err=<nil>
+ward-transport offer=7 bytesL=147863 bytesR=150231 ms=8.684 err=<nil>
+ward-transport offer=8 bytesL=89019 bytesR=89584 ms=3.073 err=<nil>
+ward-transport offer=9 bytesL=58445 bytesR=55884 ms=3.548 err=<nil>
+ward-transport offer=10 bytesL=37323 bytesR=35942 ms=0.945 err=<nil>
+ward-transport offer=11 bytesL=28459 bytesR=31885 ms=0.986 err=<nil>
+ward-transport offer=12 bytesL=19584 bytesR=20945 ms=0.648 err=<nil>
+ward-transport offer=13 bytesL=27498 bytesR=29527 ms=0.722 err=<nil>
+ward-transport offer=14 bytesL=17995 bytesR=19803 ms=0.844 err=<nil>
+ward-transport offer=15 bytesL=16017 bytesR=17547 ms=1.274 err=<nil>
+ward-transport offer=16 bytesL=17335 bytesR=19002 ms=0.497 err=<nil>
+ward-transport offer=17 bytesL=19738 bytesR=21972 ms=0.571 err=<nil>
+ward-transport offer=18 bytesL=21668 bytesR=21487 ms=0.636 err=<nil>
+ward-transport offer=19 bytesL=23591 bytesR=26467 ms=2.571 err=<nil>
+ward-transport offer=20 bytesL=19517 bytesR=22730 ms=0.633 err=<nil>
+ward-transport offer=60 bytesL=36779 bytesR=38577 ms=0.948 err=<nil>
+ward-transport offer=120 bytesL=14399 bytesR=13072 ms=0.302 err=<nil>
+ward-transport offer=180 bytesL=32357 bytesR=34041 ms=1.008 err=<nil>
+ward-transport offer=240 bytesL=24272 bytesR=40681 ms=0.738 err=<nil>
+ward-transport offer=300 bytesL=18357 bytesR=14662 ms=0.373 err=<nil>
+ward-transport offer=360 bytesL=35231 bytesR=38687 ms=0.715 err=<nil>
+ward-transport offer=420 bytesL=22698 bytesR=23142 ms=0.531 err=<nil>
+ward-transport offer=480 bytesL=20903 bytesR=21656 ms=0.628 err=<nil>
+ward-transport offer=540 bytesL=36977 bytesR=24738 ms=0.741 err=<nil>
+ward-transport offer=600 bytesL=31553 bytesR=34378 ms=0.806 err=<nil>

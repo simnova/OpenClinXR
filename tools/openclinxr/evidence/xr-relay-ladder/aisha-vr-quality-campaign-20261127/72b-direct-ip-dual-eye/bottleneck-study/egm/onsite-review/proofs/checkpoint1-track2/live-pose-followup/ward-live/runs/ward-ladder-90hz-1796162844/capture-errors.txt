@@ -1,0 +1,10 @@
+ward-renderer: stage lane72b ward ready · flat SBS 3584x1792 · raster 1792x1792 · actor 772f6fcf8f1b… · shadow 2048/s2 · A2C bound 4x | readback seq 135: gl.readPixels glError 0x501 at seq 135
+ward-renderer: stage lane72b ward ready · flat SBS 3584x1792 · raster 1792x1792 · actor 772f6fcf8f1b… · shadow 2048/s2 · A2C bound 4x | readback seq 271: gl.readPixels glError 0x500 at seq 271
+ward-renderer: stage lane72b ward ready · flat SBS 3584x1792 · raster 1792x1792 · actor 772f6fcf8f1b… · shadow 2048/s2 · A2C bound 4x | readback seq 406: gl.readPixels glError 0x501 at seq 406
+ward-renderer: stage lane72b ward ready · flat SBS 3584x1792 · raster 1792x1792 · actor 772f6fcf8f1b… · shadow 2048/s2 · A2C bound 4x | readback seq 677: gl.readPixels glError 0x501 at seq 677
+ward-renderer: stage lane72b ward ready · flat SBS 3584x1792 · raster 1792x1792 · actor 772f6fcf8f1b… · shadow 2048/s2 · A2C bound 4x | readback seq 812: gl.readPixels glError 0x500 at seq 812
+ward-renderer: stage lane72b ward ready · flat SBS 3584x1792 · raster 1792x1792 · actor 772f6fcf8f1b… · shadow 2048/s2 · A2C bound 4x | readback seq 948: gl.readPixels glError 0x501 at seq 948
+ward-renderer: stage lane72b ward ready · flat SBS 3584x1792 · raster 1792x1792 · actor 772f6fcf8f1b… · shadow 2048/s2 · A2C bound 4x | readback seq 1219: gl.readPixels glError 0x501 at seq 1219
+ward-renderer: stage lane72b ward ready · flat SBS 3584x1792 · raster 1792x1792 · actor 772f6fcf8f1b… · shadow 2048/s2 · A2C bound 4x | readback seq 1355: gl.readPixels glError 0x500 at seq 1355
+ward-renderer: stage lane72b ward ready · flat SBS 3584x1792 · raster 1792x1792 · actor 772f6fcf8f1b… · shadow 2048/s2 · A2C bound 4x | readback seq 1490: gl.readPixels glError 0x501 at seq 1490
+ward-renderer: stage lane72b ward ready · flat SBS 3584x1792 · raster 1792x1792 · actor 772f6fcf8f1b… · shadow 2048/s2 · A2C bound 4x | readback seq 1761: gl.readPixels glError 0x501 at seq 1761

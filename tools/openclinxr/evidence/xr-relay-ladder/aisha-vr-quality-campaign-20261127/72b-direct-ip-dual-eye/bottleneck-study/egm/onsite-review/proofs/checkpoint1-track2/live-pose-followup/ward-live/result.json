@@ -1,0 +1,1079 @@
+{
+  "taskId": "tsk_7080228c7fe19a28",
+  "verdict": "WARD_POSE_COVERAGE_PASS_90_PACING_MISS",
+  "provisionalDiagnostic": true,
+  "transportQualification": "PENDING_DEDICATED_LINK",
+  "hardware": "Mac M1 Max and off-head physical Quest 3",
+  "origin": "http://127.0.0.1:60612",
+  "proximityRestored": true,
+  "pacingLedger": "pacing.jsonl",
+  "pacingLedgerSha256": "f074d38e4ed1c4a49258523645109386d986483ad3c90254558f5554774c38b8",
+  "captureSettings": {
+    "perEye": [
+      1792,
+      1792
+    ],
+    "boundMSAA": 4,
+    "overscanPercentHV": [
+      17,
+      12
+    ],
+    "source": "live animated sealed Aisha ward",
+    "codec": "dual hardware VideoToolbox HEVC",
+    "averageMbpsPerEye": 12,
+    "rateLimitBytesPerEye": 190000,
+    "rateLimitWindowSeconds": 0.04,
+    "pairDeadlineMs": 60,
+    "yawCycleDegrees": [
+      0,
+      1,
+      -1,
+      4,
+      -4
+    ],
+    "yawPhaseSeconds": 5,
+    "windowWarmupSeconds": 5
+  },
+  "experiments": [
+    {
+      "id": "ward-ladder-20hz-1796162595",
+      "targetHz": 20,
+      "capture": "canvas2d",
+      "paired": 551,
+      "coverageRejects": 3,
+      "sourceJoined": 554,
+      "signedYawDrawn": {
+        "0.0": 168,
+        "1.0": 122,
+        "-1.0": 90,
+        "4.0": 87,
+        "-4.0": 84
+      },
+      "signedYawAttempted": {
+        "0.0": 168,
+        "1.0": 122,
+        "-1.0": 90,
+        "4.0": 87,
+        "-4.0": 87
+      },
+      "observedEyesYawMedian": {
+        "0.0": [
+          -0.0,
+          -0.0
+        ],
+        "1.0": [
+          -1.03,
+          -1.03
+        ],
+        "-1.0": [
+          1.03,
+          1.03
+        ],
+        "4.0": [
+          -4.119,
+          -4.119
+        ],
+        "-4.0": [
+          4.119,
+          4.119
+        ]
+      },
+      "xrRaf": {
+        "n": 2416,
+        "spanMs": 26904.963,
+        "p50Ms": 11.123,
+        "p95Ms": 15.244,
+        "p99Ms": 27.068,
+        "maxMs": 27.747,
+        "maxGapMs": 27.747,
+        "gapsOver2xMedian": 60,
+        "hz": 89.76
+      },
+      "freshStereo": {
+        "n": 463,
+        "spanMs": 26444.0,
+        "p50Ms": 55.6,
+        "p95Ms": 68.1,
+        "p99Ms": 90.1,
+        "maxMs": 156.6,
+        "maxGapMs": 156.6,
+        "gapsOver2xMedian": 2,
+        "hz": 17.471
+      },
+      "freshWithinXrWindow": {
+        "hz": 17.468,
+        "n": 470,
+        "spanMs": 26906.527,
+        "maxGapMs": 156.6
+      },
+      "sourceAdmit": {
+        "n": 472,
+        "spanMs": 26769.099,
+        "p50Ms": 56.461,
+        "p95Ms": 62.84,
+        "p99Ms": 68.477,
+        "maxMs": 91.987,
+        "maxGapMs": 91.987,
+        "gapsOver2xMedian": 0,
+        "hz": 17.595
+      },
+      "renderIssue": {
+        "n": 558,
+        "p50Ms": 1.2,
+        "p95Ms": 1.5,
+        "maxMs": 114.1
+      },
+      "pageReadback": {
+        "n": 558,
+        "p50Ms": 14.2,
+        "p95Ms": 15.2,
+        "maxMs": 43.4
+      },
+      "poseToRawIpc": {
+        "n": 558,
+        "p50Ms": 51.163,
+        "p95Ms": 58.878,
+        "maxMs": 187.713
+      },
+      "nativeCopy": {
+        "n": 558,
+        "p50Ms": 4.732,
+        "p95Ms": 5.226,
+        "maxMs": 13.115
+      },
+      "native": {
+        "tool": "ward-producer",
+        "ev": "summary",
+        "pairs": 800,
+        "admitted": 558,
+        "submitted": 559,
+        "busy": 1,
+        "staleSubmit": 0,
+        "noPose": 488,
+        "staleSkip": 42,
+        "badPose": 0,
+        "ipcTimeout": 0,
+        "lateFrames": 0,
+        "badFrames": 0,
+        "idrReq": 0,
+        "fatal": 0,
+        "sentL": 556,
+        "sentR": 556,
+        "faults": 2,
+        "rekeys": 3,
+        "epoch": 4,
+        "lastPoseSeq": 2867,
+        "staleNow": 0,
+        "sig": 1
+      },
+      "trace": "runs/ward-ladder-20hz-1796162595"
+    },
+    {
+      "id": "ward-ladder-45hz-1796162662",
+      "targetHz": 45,
+      "capture": "canvas2d",
+      "paired": 537,
+      "coverageRejects": 0,
+      "sourceJoined": 537,
+      "signedYawDrawn": {
+        "0.0": 142,
+        "1.0": 125,
+        "-1.0": 92,
+        "4.0": 87,
+        "-4.0": 91
+      },
+      "signedYawAttempted": {
+        "0.0": 142,
+        "1.0": 125,
+        "-1.0": 92,
+        "4.0": 87,
+        "-4.0": 91
+      },
+      "observedEyesYawMedian": {
+        "0.0": [
+          -0.0,
+          -0.0
+        ],
+        "1.0": [
+          -1.03,
+          -1.03
+        ],
+        "-1.0": [
+          1.029,
+          1.029
+        ],
+        "4.0": [
+          -4.118,
+          -4.118
+        ],
+        "-4.0": [
+          4.119,
+          4.119
+        ]
+      },
+      "xrRaf": {
+        "n": 2437,
+        "spanMs": 27095.327,
+        "p50Ms": 11.02,
+        "p95Ms": 16.915,
+        "p99Ms": 27.333,
+        "maxMs": 28.535,
+        "maxGapMs": 28.535,
+        "gapsOver2xMedian": 101,
+        "hz": 89.905
+      },
+      "freshStereo": {
+        "n": 476,
+        "spanMs": 26628.2,
+        "p50Ms": 55.6,
+        "p95Ms": 70.3,
+        "p99Ms": 82.5,
+        "maxMs": 123.1,
+        "maxGapMs": 123.1,
+        "gapsOver2xMedian": 1,
+        "hz": 17.838
+      },
+      "freshWithinXrWindow": {
+        "hz": 17.824,
+        "n": 483,
+        "spanMs": 27097.724,
+        "maxGapMs": 123.1
+      },
+      "sourceAdmit": {
+        "n": 482,
+        "spanMs": 26987.469,
+        "p50Ms": 55.793,
+        "p95Ms": 61.543,
+        "p99Ms": 71.916,
+        "maxMs": 127.954,
+        "maxGapMs": 127.954,
+        "gapsOver2xMedian": 1,
+        "hz": 17.823
+      },
+      "renderIssue": {
+        "n": 544,
+        "p50Ms": 1.2,
+        "p95Ms": 1.5,
+        "maxMs": 109.8
+      },
+      "pageReadback": {
+        "n": 544,
+        "p50Ms": 14.3,
+        "p95Ms": 15.9,
+        "maxMs": 143.3
+      },
+      "poseToRawIpc": {
+        "n": 544,
+        "p50Ms": 50.938,
+        "p95Ms": 61.527,
+        "maxMs": 279.121
+      },
+      "nativeCopy": {
+        "n": 544,
+        "p50Ms": 4.734,
+        "p95Ms": 5.709,
+        "maxMs": 170.399
+      },
+      "native": {
+        "tool": "ward-producer",
+        "ev": "summary",
+        "pairs": 1800,
+        "admitted": 544,
+        "submitted": 546,
+        "busy": 2,
+        "staleSubmit": 0,
+        "noPose": 422,
+        "staleSkip": 29,
+        "badPose": 0,
+        "ipcTimeout": 0,
+        "lateFrames": 0,
+        "badFrames": 0,
+        "idrReq": 0,
+        "fatal": 0,
+        "sentL": 539,
+        "sentR": 539,
+        "faults": 5,
+        "rekeys": 6,
+        "epoch": 7,
+        "lastPoseSeq": 2889,
+        "staleNow": 0,
+        "sig": 1
+      },
+      "trace": "runs/ward-ladder-45hz-1796162662"
+    },
+    {
+      "id": "ward-ladder-60hz-1796162698",
+      "targetHz": 60,
+      "capture": "canvas2d",
+      "paired": 515,
+      "coverageRejects": 0,
+      "sourceJoined": 515,
+      "signedYawDrawn": {
+        "0.0": 157,
+        "1.0": 102,
+        "-1.0": 81,
+        "4.0": 85,
+        "-4.0": 90
+      },
+      "signedYawAttempted": {
+        "0.0": 157,
+        "1.0": 102,
+        "-1.0": 81,
+        "4.0": 85,
+        "-4.0": 90
+      },
+      "observedEyesYawMedian": {
+        "0.0": [
+          0.0,
+          0.0
+        ],
+        "1.0": [
+          -1.03,
+          -1.03
+        ],
+        "-1.0": [
+          1.03,
+          1.03
+        ],
+        "4.0": [
+          -4.119,
+          -4.119
+        ],
+        "-4.0": [
+          4.12,
+          4.12
+        ]
+      },
+      "xrRaf": {
+        "n": 2350,
+        "spanMs": 26174.588,
+        "p50Ms": 11.114,
+        "p95Ms": 15.226,
+        "p99Ms": 27.117,
+        "maxMs": 27.908,
+        "maxGapMs": 27.908,
+        "gapsOver2xMedian": 62,
+        "hz": 89.744
+      },
+      "freshStereo": {
+        "n": 440,
+        "spanMs": 25742.2,
+        "p50Ms": 55.8,
+        "p95Ms": 75.9,
+        "p99Ms": 89.3,
+        "maxMs": 122.7,
+        "maxGapMs": 122.7,
+        "gapsOver2xMedian": 1,
+        "hz": 17.054
+      },
+      "freshWithinXrWindow": {
+        "hz": 17.036,
+        "n": 446,
+        "spanMs": 26179.708,
+        "maxGapMs": 122.7
+      },
+      "sourceAdmit": {
+        "n": 446,
+        "spanMs": 26093.237,
+        "p50Ms": 57.458,
+        "p95Ms": 68.723,
+        "p99Ms": 78.889,
+        "maxMs": 114.407,
+        "maxGapMs": 114.407,
+        "gapsOver2xMedian": 0,
+        "hz": 17.054
+      },
+      "renderIssue": {
+        "n": 520,
+        "p50Ms": 1.2,
+        "p95Ms": 1.5,
+        "maxMs": 118.0
+      },
+      "pageReadback": {
+        "n": 520,
+        "p50Ms": 14.4,
+        "p95Ms": 15.7,
+        "maxMs": 41.5
+      },
+      "poseToRawIpc": {
+        "n": 520,
+        "p50Ms": 52.769,
+        "p95Ms": 66.316,
+        "maxMs": 203.859
+      },
+      "nativeCopy": {
+        "n": 520,
+        "p50Ms": 4.869,
+        "p95Ms": 6.621,
+        "maxMs": 14.907
+      },
+      "native": {
+        "tool": "ward-producer",
+        "ev": "summary",
+        "pairs": 2400,
+        "admitted": 520,
+        "submitted": 521,
+        "busy": 1,
+        "staleSubmit": 0,
+        "noPose": 853,
+        "staleSkip": 23,
+        "badPose": 0,
+        "ipcTimeout": 0,
+        "lateFrames": 0,
+        "badFrames": 0,
+        "idrReq": 0,
+        "fatal": 0,
+        "sentL": 518,
+        "sentR": 518,
+        "faults": 2,
+        "rekeys": 3,
+        "epoch": 4,
+        "lastPoseSeq": 2801,
+        "staleNow": 0,
+        "sig": 1
+      },
+      "trace": "runs/ward-ladder-60hz-1796162698"
+    },
+    {
+      "id": "ward-ladder-72hz-1796162735",
+      "targetHz": 72,
+      "capture": "canvas2d",
+      "paired": 507,
+      "coverageRejects": 0,
+      "sourceJoined": 507,
+      "signedYawDrawn": {
+        "0.0": 157,
+        "1.0": 85,
+        "-1.0": 86,
+        "4.0": 91,
+        "-4.0": 88
+      },
+      "signedYawAttempted": {
+        "0.0": 157,
+        "1.0": 85,
+        "-1.0": 86,
+        "4.0": 91,
+        "-4.0": 88
+      },
+      "observedEyesYawMedian": {
+        "0.0": [
+          -0.0,
+          -0.0
+        ],
+        "1.0": [
+          -1.03,
+          -1.03
+        ],
+        "-1.0": [
+          1.03,
+          1.03
+        ],
+        "4.0": [
+          -4.119,
+          -4.119
+        ],
+        "-4.0": [
+          4.12,
+          4.12
+        ]
+      },
+      "xrRaf": {
+        "n": 2285,
+        "spanMs": 25466.618,
+        "p50Ms": 11.089,
+        "p95Ms": 15.268,
+        "p99Ms": 27.441,
+        "maxMs": 28.956,
+        "maxGapMs": 28.956,
+        "gapsOver2xMedian": 71,
+        "hz": 89.686
+      },
+      "freshStereo": {
+        "n": 426,
+        "spanMs": 24977.9,
+        "p50Ms": 55.8,
+        "p95Ms": 78.1,
+        "p99Ms": 92.1,
+        "maxMs": 111.4,
+        "maxGapMs": 111.4,
+        "gapsOver2xMedian": 0,
+        "hz": 17.015
+      },
+      "freshWithinXrWindow": {
+        "hz": 17.001,
+        "n": 433,
+        "spanMs": 25469.101,
+        "maxGapMs": 111.4
+      },
+      "sourceAdmit": {
+        "n": 433,
+        "spanMs": 25412.86,
+        "p50Ms": 58.087,
+        "p95Ms": 69.69,
+        "p99Ms": 84.703,
+        "maxMs": 88.924,
+        "maxGapMs": 88.924,
+        "gapsOver2xMedian": 0,
+        "hz": 16.999
+      },
+      "renderIssue": {
+        "n": 513,
+        "p50Ms": 1.2,
+        "p95Ms": 1.6,
+        "maxMs": 121.3
+      },
+      "pageReadback": {
+        "n": 513,
+        "p50Ms": 14.4,
+        "p95Ms": 17.2,
+        "maxMs": 38.0
+      },
+      "poseToRawIpc": {
+        "n": 513,
+        "p50Ms": 52.987,
+        "p95Ms": 62.803,
+        "maxMs": 207.017
+      },
+      "nativeCopy": {
+        "n": 513,
+        "p50Ms": 4.922,
+        "p95Ms": 6.868,
+        "maxMs": 27.023
+      },
+      "native": {
+        "tool": "ward-producer",
+        "ev": "summary",
+        "pairs": 2880,
+        "admitted": 513,
+        "submitted": 514,
+        "busy": 1,
+        "staleSubmit": 0,
+        "noPose": 910,
+        "staleSkip": 15,
+        "badPose": 0,
+        "ipcTimeout": 0,
+        "lateFrames": 0,
+        "badFrames": 0,
+        "idrReq": 0,
+        "fatal": 0,
+        "sentL": 510,
+        "sentR": 510,
+        "faults": 3,
+        "rekeys": 4,
+        "epoch": 5,
+        "lastPoseSeq": 2735,
+        "staleNow": 0,
+        "sig": 1
+      },
+      "trace": "runs/ward-ladder-72hz-1796162735"
+    },
+    {
+      "id": "ward-ladder-90hz-1796162771",
+      "targetHz": 90,
+      "capture": "canvas2d",
+      "paired": 526,
+      "coverageRejects": 0,
+      "sourceJoined": 526,
+      "signedYawDrawn": {
+        "0.0": 167,
+        "1.0": 93,
+        "-1.0": 83,
+        "4.0": 91,
+        "-4.0": 92
+      },
+      "signedYawAttempted": {
+        "0.0": 167,
+        "1.0": 93,
+        "-1.0": 83,
+        "4.0": 91,
+        "-4.0": 92
+      },
+      "observedEyesYawMedian": {
+        "0.0": [
+          0.0,
+          0.0
+        ],
+        "1.0": [
+          -1.03,
+          -1.03
+        ],
+        "-1.0": [
+          1.03,
+          1.03
+        ],
+        "4.0": [
+          -4.12,
+          -4.12
+        ],
+        "-4.0": [
+          4.121,
+          4.121
+        ]
+      },
+      "xrRaf": {
+        "n": 2314,
+        "spanMs": 25704.025,
+        "p50Ms": 11.053,
+        "p95Ms": 15.381,
+        "p99Ms": 27.254,
+        "maxMs": 28.737,
+        "maxGapMs": 28.737,
+        "gapsOver2xMedian": 69,
+        "hz": 89.986
+      },
+      "freshStereo": {
+        "n": 449,
+        "spanMs": 25182.3,
+        "p50Ms": 55.7,
+        "p95Ms": 71.1,
+        "p99Ms": 79.2,
+        "maxMs": 111.9,
+        "maxGapMs": 111.9,
+        "gapsOver2xMedian": 1,
+        "hz": 17.79
+      },
+      "freshWithinXrWindow": {
+        "hz": 17.659,
+        "n": 454,
+        "spanMs": 25709.161,
+        "maxGapMs": 177.9
+      },
+      "sourceAdmit": {
+        "n": 454,
+        "spanMs": 25565.675,
+        "p50Ms": 55.441,
+        "p95Ms": 66.029,
+        "p99Ms": 75.823,
+        "maxMs": 160.524,
+        "maxGapMs": 160.524,
+        "gapsOver2xMedian": 1,
+        "hz": 17.719
+      },
+      "renderIssue": {
+        "n": 531,
+        "p50Ms": 1.2,
+        "p95Ms": 1.5,
+        "maxMs": 118.6
+      },
+      "pageReadback": {
+        "n": 531,
+        "p50Ms": 14.2,
+        "p95Ms": 15.2,
+        "maxMs": 67.7
+      },
+      "poseToRawIpc": {
+        "n": 531,
+        "p50Ms": 50.848,
+        "p95Ms": 62.297,
+        "maxMs": 204.708
+      },
+      "nativeCopy": {
+        "n": 531,
+        "p50Ms": 4.744,
+        "p95Ms": 5.736,
+        "maxMs": 18.252
+      },
+      "native": {
+        "tool": "ward-producer",
+        "ev": "summary",
+        "pairs": 3600,
+        "admitted": 531,
+        "submitted": 532,
+        "busy": 1,
+        "staleSubmit": 0,
+        "noPose": 770,
+        "staleSkip": 35,
+        "badPose": 0,
+        "ipcTimeout": 0,
+        "lateFrames": 0,
+        "badFrames": 0,
+        "idrReq": 0,
+        "fatal": 0,
+        "sentL": 529,
+        "sentR": 529,
+        "faults": 2,
+        "rekeys": 3,
+        "epoch": 4,
+        "lastPoseSeq": 2765,
+        "staleNow": 0,
+        "sig": 1
+      },
+      "trace": "runs/ward-ladder-90hz-1796162771"
+    },
+    {
+      "id": "ward-ladder-90hz-1796162880",
+      "targetHz": 90,
+      "capture": "sbs-atlas-gl-bottom-up-readpixels-v1",
+      "paired": 536,
+      "coverageRejects": 0,
+      "sourceJoined": 536,
+      "signedYawDrawn": {
+        "0.0": 170,
+        "1.0": 112,
+        "-1.0": 86,
+        "4.0": 82,
+        "-4.0": 86
+      },
+      "signedYawAttempted": {
+        "0.0": 170,
+        "1.0": 112,
+        "-1.0": 86,
+        "4.0": 82,
+        "-4.0": 86
+      },
+      "observedEyesYawMedian": {
+        "0.0": [
+          -0.0,
+          -0.0
+        ],
+        "1.0": [
+          -1.031,
+          -1.031
+        ],
+        "-1.0": [
+          1.03,
+          1.03
+        ],
+        "4.0": [
+          -4.122,
+          -4.122
+        ],
+        "-4.0": [
+          4.123,
+          4.123
+        ]
+      },
+      "xrRaf": {
+        "n": 2384,
+        "spanMs": 26512.684,
+        "p50Ms": 11.054,
+        "p95Ms": 15.511,
+        "p99Ms": 27.163,
+        "maxMs": 28.623,
+        "maxGapMs": 28.623,
+        "gapsOver2xMedian": 71,
+        "hz": 89.882
+      },
+      "freshStereo": {
+        "n": 446,
+        "spanMs": 26044.2,
+        "p50Ms": 55.8,
+        "p95Ms": 77.3,
+        "p99Ms": 88.8,
+        "maxMs": 157.6,
+        "maxGapMs": 157.6,
+        "gapsOver2xMedian": 1,
+        "hz": 17.086
+      },
+      "freshWithinXrWindow": {
+        "hz": 17.084,
+        "n": 453,
+        "spanMs": 26515.653,
+        "maxGapMs": 157.6
+      },
+      "sourceAdmit": {
+        "n": 452,
+        "spanMs": 26389.378,
+        "p50Ms": 57.829,
+        "p95Ms": 67.095,
+        "p99Ms": 75.304,
+        "maxMs": 156.877,
+        "maxGapMs": 156.877,
+        "gapsOver2xMedian": 1,
+        "hz": 17.09
+      },
+      "renderIssue": {
+        "n": 540,
+        "p50Ms": 1.1,
+        "p95Ms": 1.4,
+        "maxMs": 116.4
+      },
+      "pageReadback": {
+        "n": 540,
+        "p50Ms": 15.3,
+        "p95Ms": 16.0,
+        "maxMs": 30.5
+      },
+      "poseToRawIpc": {
+        "n": 540,
+        "p50Ms": 51.483,
+        "p95Ms": 60.142,
+        "maxMs": 191.343
+      },
+      "nativeCopy": {
+        "n": 540,
+        "p50Ms": 5.486,
+        "p95Ms": 6.018,
+        "maxMs": 23.986
+      },
+      "native": {
+        "tool": "ward-producer",
+        "ev": "summary",
+        "pairs": 3600,
+        "admitted": 540,
+        "submitted": 541,
+        "busy": 1,
+        "staleSubmit": 0,
+        "noPose": 677,
+        "staleSkip": 30,
+        "badPose": 0,
+        "ipcTimeout": 0,
+        "lateFrames": 0,
+        "badFrames": 0,
+        "idrReq": 0,
+        "fatal": 0,
+        "sentL": 538,
+        "sentR": 538,
+        "faults": 2,
+        "rekeys": 3,
+        "epoch": 4,
+        "lastPoseSeq": 2833,
+        "staleNow": 0,
+        "sig": 1
+      },
+      "trace": "runs/ward-ladder-90hz-1796162880"
+    }
+  ],
+  "ninetyHzFreshGoal": 85.5,
+  "observations": [
+    "The 25 Mbps per eye route entered a rekey loop. The 60 ms timeout-only diagnostic still recorded roughly 0.89 MB per eye on failed recovery pairs.",
+    "The 12 Mbps average plus the VideoToolbox data rate limit and the 60 ms deadline were used together. Both encoders confirmed the exact data rate limit on hardware.",
+    "Fresh draw rate tracks admitted source pairs. Chrome render-owned pixel readback and loopback transfer comprise the largest measured source stage before native encoding.",
+    "Changing from two Canvas 2D reads to one WebGL atlas read did not materially improve end-to-end pacing in the compared 90-target runs.",
+    "The instrumented probe measures browser pose pickup through POST headers, receipt of the raw body, and the later-eye encoder callback on the host clock. Both the 30 Hz probe and the 90 Hz repeat remain capped below 20 fresh stereo draws/s."
+  ],
+  "limits": [
+    "Signed yaw targets are applied to the live sampled camera pose. The physical headset remained stationary and off-head.",
+    "Result measures app-layer stereo draw submission and strict projected-corner coverage. Worn comfort, optics, and compositor scanout remain unmeasured.",
+    "Capture matrix digest was checked per observed pair. The first drawn pair per run also has an exact Float32 witness. This instrumentation has no image authentication marker.",
+    "Page render issue time is a JavaScript duration. Pose-to-IPC includes page render, readback, browser scheduling and byte transfer. Separate component p95 figures cannot be added or subtracted as elapsed quantiles."
+  ],
+  "grokReview": "grok-review.json",
+  "confirmation": {
+    "repeated90HzTarget": {
+      "id": "ward-ladder-90hz-1796163080",
+      "coverage": {
+        "pairedDraws": 624,
+        "coverageRejects": 0,
+        "matchedGpuCompletedFrames": 624,
+        "receiptN": 624,
+        "receiptCap": 8000
+      },
+      "yawDrawn": {
+        "0.0": 197,
+        "1.0": 132,
+        "-1.0": 100,
+        "4.0": 98,
+        "-4.0": 97
+      },
+      "timing": {
+        "xrRaf": {
+          "n": 2420,
+          "spanMs": 26883.032,
+          "p50Ms": 11.11,
+          "p95Ms": 14.895,
+          "p99Ms": 26.888,
+          "maxMs": 28.623,
+          "maxGapMs": 28.623,
+          "gapsOver2xMedian": 43,
+          "hz": 89.982
+        },
+        "freshStereo": {
+          "n": 521,
+          "spanMs": 26421.7,
+          "p50Ms": 54.8,
+          "p95Ms": 59.9,
+          "p99Ms": 77.6,
+          "maxMs": 99.7,
+          "maxGapMs": 99.7,
+          "gapsOver2xMedian": 0,
+          "hz": 19.681
+        },
+        "freshWithinXrWindow": {
+          "hz": 19.638,
+          "n": 528,
+          "spanMs": 26886.113,
+          "maxGapMs": 99.7
+        },
+        "receiptTms": {
+          "n": 521,
+          "spanMs": 26422.1,
+          "p50Ms": 54.5,
+          "p95Ms": 59.9,
+          "p99Ms": 77.8,
+          "maxMs": 100.3,
+          "maxGapMs": 100.3,
+          "gapsOver2xMedian": 0,
+          "hz": 19.68
+        },
+        "sourceAdmit": {
+          "n": 526,
+          "spanMs": 26681.674,
+          "p50Ms": 50.6,
+          "p95Ms": 55.477,
+          "p99Ms": 56.637,
+          "maxMs": 70.783,
+          "maxGapMs": 70.783,
+          "gapsOver2xMedian": 0,
+          "hz": 19.676
+        },
+        "page_render_ms": {
+          "n": 628,
+          "p50Ms": 1.2,
+          "p95Ms": 1.4,
+          "maxMs": 115.7
+        },
+        "page_readback_ms": {
+          "n": 628,
+          "p50Ms": 14.0,
+          "p95Ms": 15.0,
+          "maxMs": 37.3
+        },
+        "ipc_us": {
+          "n": 628,
+          "p50Ms": 45.332,
+          "p95Ms": 50.463,
+          "maxMs": 197.257
+        },
+        "copy_us": {
+          "n": 628,
+          "p50Ms": 4.528,
+          "p95Ms": 4.83,
+          "maxMs": 13.731
+        },
+        "submit_us": {
+          "n": 628,
+          "p50Ms": 0.029,
+          "p95Ms": 0.036,
+          "maxMs": 0.097
+        }
+      },
+      "trace": "runs/ward-ladder-90hz-1796163080"
+    },
+    "sourceAttribution30HzTarget": {
+      "id": "ward-ladder-30hz-1796163119",
+      "coverage": {
+        "pairedDraws": 601,
+        "coverageRejects": 0,
+        "matchedGpuCompletedFrames": 601,
+        "receiptN": 601,
+        "receiptCap": 8000
+      },
+      "yawDrawn": {
+        "0.0": 183,
+        "1.0": 133,
+        "-1.0": 94,
+        "4.0": 98,
+        "-4.0": 93
+      },
+      "timing": {
+        "xrRaf": {
+          "n": 2414,
+          "spanMs": 26827.741,
+          "p50Ms": 11.018,
+          "p95Ms": 15.655,
+          "p99Ms": 27.255,
+          "maxMs": 28.706,
+          "maxGapMs": 28.706,
+          "gapsOver2xMedian": 88,
+          "hz": 89.944
+        },
+        "freshStereo": {
+          "n": 508,
+          "spanMs": 26403.9,
+          "p50Ms": 55.2,
+          "p95Ms": 66.8,
+          "p99Ms": 78.7,
+          "maxMs": 99.8,
+          "maxGapMs": 99.8,
+          "gapsOver2xMedian": 0,
+          "hz": 19.202
+        },
+        "freshWithinXrWindow": {
+          "hz": 19.216,
+          "n": 516,
+          "spanMs": 26853.101,
+          "maxGapMs": 99.8
+        },
+        "receiptTms": {
+          "n": 508,
+          "spanMs": 26404.1,
+          "p50Ms": 54.9,
+          "p95Ms": 66.9,
+          "p99Ms": 78.4,
+          "maxMs": 100.0,
+          "maxGapMs": 100.0,
+          "gapsOver2xMedian": 0,
+          "hz": 19.202
+        },
+        "sourceAdmit": {
+          "n": 514,
+          "spanMs": 26688.488,
+          "p50Ms": 51.828,
+          "p95Ms": 57.479,
+          "p99Ms": 59.972,
+          "maxMs": 81.925,
+          "maxGapMs": 81.925,
+          "gapsOver2xMedian": 0,
+          "hz": 19.222
+        },
+        "page_render_ms": {
+          "n": 605,
+          "p50Ms": 1.2,
+          "p95Ms": 1.5,
+          "maxMs": 118.3
+        },
+        "page_readback_ms": {
+          "n": 605,
+          "p50Ms": 14.2,
+          "p95Ms": 15.4,
+          "maxMs": 21.9
+        },
+        "ipc_us": {
+          "n": 605,
+          "p50Ms": 46.995,
+          "p95Ms": 52.834,
+          "maxMs": 182.901
+        },
+        "copy_us": {
+          "n": 605,
+          "p50Ms": 4.573,
+          "p95Ms": 4.977,
+          "maxMs": 31.01
+        },
+        "submit_us": {
+          "n": 605,
+          "p50Ms": 0.031,
+          "p95Ms": 0.038,
+          "maxMs": 0.08
+        },
+        "pose_wait_us": {
+          "n": 605,
+          "p50Ms": 0.562,
+          "p95Ms": 1.682,
+          "maxMs": 3.462
+        },
+        "post_issue_us": {
+          "n": 605,
+          "p50Ms": 32.088,
+          "p95Ms": 34.597,
+          "maxMs": 156.109
+        },
+        "body_receive_us": {
+          "n": 605,
+          "p50Ms": 14.398,
+          "p95Ms": 18.424,
+          "maxMs": 42.021
+        },
+        "nativeLaterEyeEncode": {
+          "n": 605,
+          "p50Ms": 16.98,
+          "p95Ms": 17.846,
+          "p99Ms": 18.541,
+          "maxMs": 80.989
+        }
+      },
+      "trace": "runs/ward-ladder-30hz-1796163119"
+    }
+  }
+}

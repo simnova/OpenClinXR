@@ -1,0 +1,30 @@
+ward-vt eye=0 hard-window=0.04s bytes=190000 set=0 read=0 exact=1
+ward-vt eye=1 hard-window=0.04s bytes=190000 set=0 read=0 exact=1
+ward-transport offer=1 bytesL=35164 bytesR=35907 ms=8.712 err=<nil>
+ward-transport offer=2 bytesL=5610 bytesR=5355 ms=0.231 err=<nil>
+ward-transport offer=3 bytesL=33362 bytesR=34161 ms=3.499 err=<nil>
+ward-transport offer=4 bytesL=47735 bytesR=49448 ms=8.184 err=<nil>
+ward-transport offer=5 bytesL=77106 bytesR=78546 ms=15.825 err=<nil>
+ward-transport offer=6 bytesL=102946 bytesR=107203 ms=20.162 err=<nil>
+ward-transport offer=7 bytesL=157605 bytesR=156354 ms=35.684 err=<nil>
+ward-transport offer=8 bytesL=85796 bytesR=83663 ms=12.463 err=<nil>
+ward-transport offer=9 bytesL=77339 bytesR=80751 ms=19.624 err=<nil>
+ward-transport offer=10 bytesL=70979 bytesR=69533 ms=9.949 err=<nil>
+ward-transport offer=11 bytesL=40706 bytesR=42834 ms=7.559 err=<nil>
+ward-transport offer=12 bytesL=40264 bytesR=41034 ms=7.084 err=<nil>
+ward-transport offer=13 bytesL=27467 bytesR=27428 ms=1.568 err=<nil>
+ward-transport offer=14 bytesL=26339 bytesR=27933 ms=1.736 err=<nil>
+ward-transport offer=15 bytesL=24466 bytesR=22780 ms=0.731 err=<nil>
+ward-transport offer=16 bytesL=27936 bytesR=21035 ms=1.747 err=<nil>
+ward-transport offer=17 bytesL=23720 bytesR=25358 ms=1.156 err=<nil>
+ward-transport offer=18 bytesL=23582 bytesR=25676 ms=1.816 err=<nil>
+ward-transport offer=19 bytesL=22029 bytesR=24133 ms=1.666 err=<nil>
+ward-transport offer=20 bytesL=21278 bytesR=20779 ms=0.647 err=<nil>
+ward-transport offer=60 bytesL=21279 bytesR=25190 ms=0.589 err=<nil>
+ward-transport offer=120 bytesL=15599 bytesR=14485 ms=0.409 err=<nil>
+ward-transport offer=180 bytesL=24925 bytesR=24371 ms=0.910 err=<nil>
+ward-transport offer=240 bytesL=82669 bytesR=64517 ms=7.609 err=<nil>
+ward-transport offer=300 bytesL=31055 bytesR=31696 ms=1.971 err=<nil>
+ward-transport offer=360 bytesL=24659 bytesR=23046 ms=0.636 err=<nil>
+ward-transport offer=420 bytesL=50509 bytesR=50907 ms=3.185 err=<nil>
+ward-transport offer=480 bytesL=34429 bytesR=33879 ms=1.877 err=<nil>

@@ -1,0 +1,78 @@
+--- a/q72-viewer.mjs
++++ b/q72-viewer.mjs
+@@ -163,6 +163,32 @@
+ }
+ // Projected NDC-corner coverage of a 3x3 homography: apply H to the four
+ // NDC corners, record uv min/max. behind=true when any corner has w<=0.
++function liveCapDigest64(capMats) {
++  try {
++    if (!capMats || capMats.length !== 4) return null;
++    for (let k = 0; k < 4; k++) {
++      const a = capMats[k];
++      if (!a || a.length !== 16) return null;
++      for (let i = 0; i < 16; i++) if (!Number.isFinite(a[i])) return null;
++    }
++    let h = 0x811c9dc5;
++    const buf = new ArrayBuffer(4);
++    const dv = new DataView(buf);
++    for (let k = 0; k < 4; k++) {
++      const a = capMats[k];
++      for (let i = 0; i < 16; i++) {
++        dv.setFloat32(0, a[i], true);
++        const u = dv.getUint32(0, true);
++        h ^= u & 0xff; h = Math.imul(h, 0x01000193) >>> 0;
++        h ^= (u >>> 8) & 0xff; h = Math.imul(h, 0x01000193) >>> 0;
++        h ^= (u >>> 16) & 0xff; h = Math.imul(h, 0x01000193) >>> 0;
++        h ^= (u >>> 24) & 0xff; h = Math.imul(h, 0x01000193) >>> 0;
++      }
++    }
++    return ('0000000' + h.toString(16)).slice(-8);
++  } catch { return null; }
++}
++
+ function homographyBounds(H) {
+   try {
+     if (!H || H.length !== 9) return null;
+@@ -426,7 +452,7 @@
+     this.liveXrFrameLast = 0; // native XR RAF count at last verified pair
+     this.liveInitialCap = null; // exact capture P/C2W copies at first verified success
+     this.liveReceipts = []; // bounded per-pair telemetry (LIVE_POSE_CAP), CDP-once
+-    this.liveReceiptCap = 1800;
++    this.liveReceiptCap = 8000;
+     // Opt-in no-XR Quest WebGL2 VideoFrame upload-only arm (exact URL: ?noxrGlUpload=1).
+     // Honored ONLY in noxr mode (retainPair no-XR branch). Default '0'/absent:
+     // zero behavior change (no GL context, no uploads, no extra metrics cost).
+@@ -1118,6 +1144,7 @@
+             this.liveRejects++;
+             this.liveRejectZero++;
+             this.recordLivePoseReceipt({
++              capMats: [fresh.L._capC2W, fresh.L._capProj, fresh.R._capC2W, fresh.R._capProj],
+               seq: fresh.poseSeq, epoch: fresh.epoch, xrFrame: this.xrFrames,
+               outcome: 'reject-zero-metadata',
+               reason: `non-view source metadata L=${clLive} R=${crLive}`,
+@@ -1143,6 +1170,7 @@
+               this.liveRejectCoverage++;
+               const bFail = homographyBounds(H);
+               this.recordLivePoseReceipt({
++                capMats: [fresh.L._capC2W, fresh.L._capProj, fresh.R._capC2W, fresh.R._capProj],
+                 seq: fresh.poseSeq, epoch: fresh.epoch, xrFrame: this.xrFrames,
+                 outcome: 'reject-coverage',
+                 reason: `strict homography coverage reject at eye=${eye}`,
+@@ -1193,6 +1221,7 @@
+             } catch { /* witness-only */ }
+           }
+           this.recordLivePoseReceipt({
++            capMats: [fresh.L._capC2W, fresh.L._capProj, fresh.R._capC2W, fresh.R._capProj],
+             seq: fresh.poseSeq, epoch: fresh.epoch, xrFrame: this.xrFrames,
+             outcome: 'drawn',
+             reason: 'both-eyes-drawn-same-fresh-epoch-poseSeq',
+@@ -1342,6 +1371,9 @@
+     // never touches timers. Oldest rows evicted past the cap.
+     try {
+       if (!entry) return;
++      entry.tMs = performance.now();
++      entry.capDigest = liveCapDigest64(entry.capMats);
++      delete entry.capMats;
+       this.liveReceipts.push(entry);
+       while (this.liveReceipts.length > this.liveReceiptCap) this.liveReceipts.shift();
+     } catch { /* witness-only */ }

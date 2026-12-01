@@ -1,0 +1,26 @@
+ward-transport offer=1 bytesL=132157 bytesR=135196 ms=20.056 err=<nil>
+ward-transport offer=2 bytesL=132249 bytesR=15481 ms=1.534 err=<nil>
+ward-transport offer=3 bytesL=8593 bytesR=18682 ms=0.991 err=<nil>
+ward-transport offer=4 bytesL=11174 bytesR=11575 ms=0.438 err=<nil>
+ward-transport offer=5 bytesL=12768 bytesR=17784 ms=0.985 err=<nil>
+ward-transport offer=6 bytesL=16967 bytesR=23364 ms=1.173 err=<nil>
+ward-transport offer=7 bytesL=17195 bytesR=36247 ms=0.694 err=<nil>
+ward-transport offer=8 bytesL=32311 bytesR=46463 ms=1.026 err=<nil>
+ward-transport offer=9 bytesL=36581 bytesR=69380 ms=1.177 err=<nil>
+ward-transport offer=10 bytesL=69226 bytesR=74157 ms=1.250 err=<nil>
+ward-transport offer=11 bytesL=70122 bytesR=120575 ms=4.252 err=<nil>
+ward-transport offer=12 bytesL=128342 bytesR=75436 ms=4.409 err=<nil>
+ward-transport offer=13 bytesL=60003 bytesR=146447 ms=4.301 err=<nil>
+ward-transport offer=14 bytesL=158557 bytesR=85268 ms=6.137 err=<nil>
+ward-transport offer=15 bytesL=80807 bytesR=144704 ms=6.349 err=<nil>
+ward-transport offer=16 bytesL=132656 bytesR=123721 ms=11.701 err=<nil>
+ward-transport offer=17 bytesL=135424 bytesR=204751 ms=10.688 err=<nil>
+ward-transport offer=18 bytesL=217095 bytesR=170105 ms=17.803 err=<nil>
+ward-transport offer=19 bytesL=185503 bytesR=267444 ms=22.629 err=<nil>
+ward-transport offer=20 bytesL=277950 bytesR=281326 ms=22.654 err=<nil>
+ward-transport offer=60 bytesL=201203 bytesR=175043 ms=29.961 err=<nil>
+ward-transport offer=120 bytesL=264620 bytesR=261085 ms=21.800 err=<nil>
+ward-transport offer=180 bytesL=295754 bytesR=272433 ms=24.605 err=<nil>
+ward-transport offer=240 bytesL=191382 bytesR=177322 ms=14.379 err=<nil>
+ward-transport offer=300 bytesL=888731 bytesR=894407 ms=60.575 err=wt72b: pair write L: deadline exceeded
+ward-transport offer=360 bytesL=873957 bytesR=892049 ms=60.476 err=wt72b: pair write L: deadline exceeded

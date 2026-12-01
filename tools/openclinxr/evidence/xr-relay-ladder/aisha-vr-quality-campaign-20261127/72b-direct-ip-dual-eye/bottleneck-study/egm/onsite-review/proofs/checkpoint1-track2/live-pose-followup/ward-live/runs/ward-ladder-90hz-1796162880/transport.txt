@@ -1,0 +1,31 @@
+ward-vt eye=0 hard-window=0.04s bytes=190000 set=0 read=0 exact=1
+ward-vt eye=1 hard-window=0.04s bytes=190000 set=0 read=0 exact=1
+ward-transport offer=1 bytesL=35440 bytesR=36008 ms=8.271 err=<nil>
+ward-transport offer=2 bytesL=5249 bytesR=5507 ms=0.237 err=<nil>
+ward-transport offer=3 bytesL=33379 bytesR=34242 ms=6.414 err=<nil>
+ward-transport offer=4 bytesL=46286 bytesR=47233 ms=6.835 err=<nil>
+ward-transport offer=5 bytesL=74652 bytesR=75854 ms=8.352 err=<nil>
+ward-transport offer=6 bytesL=103786 bytesR=106000 ms=10.556 err=<nil>
+ward-transport offer=7 bytesL=154312 bytesR=158341 ms=11.273 err=<nil>
+ward-transport offer=8 bytesL=79777 bytesR=87631 ms=3.807 err=<nil>
+ward-transport offer=9 bytesL=63772 bytesR=63731 ms=2.557 err=<nil>
+ward-transport offer=10 bytesL=33190 bytesR=35027 ms=0.782 err=<nil>
+ward-transport offer=11 bytesL=37035 bytesR=38467 ms=0.761 err=<nil>
+ward-transport offer=12 bytesL=28346 bytesR=26361 ms=0.565 err=<nil>
+ward-transport offer=13 bytesL=26006 bytesR=26218 ms=0.953 err=<nil>
+ward-transport offer=14 bytesL=24963 bytesR=26815 ms=0.715 err=<nil>
+ward-transport offer=15 bytesL=21343 bytesR=20723 ms=0.638 err=<nil>
+ward-transport offer=16 bytesL=25009 bytesR=22549 ms=0.665 err=<nil>
+ward-transport offer=17 bytesL=22339 bytesR=22793 ms=0.566 err=<nil>
+ward-transport offer=18 bytesL=25504 bytesR=24693 ms=0.597 err=<nil>
+ward-transport offer=19 bytesL=21503 bytesR=20479 ms=0.514 err=<nil>
+ward-transport offer=20 bytesL=21875 bytesR=23092 ms=0.561 err=<nil>
+ward-transport offer=60 bytesL=35577 bytesR=36512 ms=0.828 err=<nil>
+ward-transport offer=120 bytesL=23347 bytesR=27184 ms=0.634 err=<nil>
+ward-transport offer=180 bytesL=35368 bytesR=34573 ms=0.676 err=<nil>
+ward-transport offer=240 bytesL=21896 bytesR=21348 ms=0.493 err=<nil>
+ward-transport offer=300 bytesL=32856 bytesR=25434 ms=0.824 err=<nil>
+ward-transport offer=360 bytesL=19646 bytesR=19350 ms=0.550 err=<nil>
+ward-transport offer=420 bytesL=21036 bytesR=20190 ms=0.422 err=<nil>
+ward-transport offer=480 bytesL=25959 bytesR=28879 ms=0.654 err=<nil>
+ward-transport offer=540 bytesL=251554 bytesR=258494 ms=0.002 err=wt72b: no live viewer session
