@@ -1,0 +1,62 @@
+run-abba.py invocation (bounded sequential observer-off ABBA harness)
+==============================================================================
+File:  proofs/mac-abba/harness/run-abba.py  (stdlib only, no new tests)
+Scope: harness only. Sequencing, board, runtime and receipts belong to others.
+Never touches historical harnesses; never commits; never calls the board.
+
+1) Syntax / help (no hardware, no browser, no ADB):
+   python3 run-abba.py --help
+   python3 -m py_compile run-abba.py
+
+2) Read-only plan, Mac loopback (prints 4 arm commands + env, creates nothing,
+   takes no lock, starts no server/browser):
+   python3 run-abba.py \
+     --lane <abs>/72b-direct-ip-dual-eye \
+     --binary <abs>/72b-direct-ip-dual-eye/coordinator-build/<bench-binary> \
+     --binary-sha <64-hex-or-.sha256-file> \
+     --fixture-manifest <abs>/.../onsite-review/fixture.sha256 \
+     --out <abs-new-empty>/abba-mac \
+     --mode mac --plan
+
+3) Read-only plan, physical Quest ap1 (same, plus Direct-IP endpoints):
+   python3 run-abba.py \
+     --lane <abs>/72b-direct-ip-dual-eye \
+     --binary <abs>/72b-direct-ip-dual-eye/coordinator-build/<bench-binary> \
+     --binary-sha <64-hex-or-.sha256-file> \
+     --fixture-manifest <abs>/.../onsite-review/fixture.sha256 \
+     --out <abs-new-empty>/abba-quest \
+     --mode quest --mac-ip 192.168.7.10 --quest-ip 192.168.7.20 --plan
+
+4) Real Mac block (coordinator-owned; headed Chrome via existing harness under
+   run-hardware.py GO_GPU lock, 180 s per arm; Off,On,On,Off):
+   python3 run-abba.py \
+     --lane <abs>/72b-direct-ip-dual-eye \
+     --binary <abs>/72b-direct-ip-dual-eye/coordinator-build/<bench-binary> \
+     --binary-sha <64-hex> \
+     --fixture-manifest <abs>/.../onsite-review/fixture.sha256 \
+     --out <abs-new-empty>/abba-mac \
+     --mode mac
+
+5) Real Quest block (same binary/fixture; route ap1/wlan0/5220 verified/arm):
+   python3 run-abba.py \
+     --lane <abs>/72b-direct-ip-dual-eye \
+     --binary <abs>/72b-direct-ip-dual-eye/coordinator-build/<bench-binary> \
+     --binary-sha <64-hex> \
+     --fixture-manifest <abs>/.../onsite-review/fixture.sha256 \
+     --out <abs-new-empty>/abba-quest \
+     --mode quest --mac-ip <mac-lan-ip> --quest-ip <quest-ip>
+
+Gates (fail closed before arm 1): sha256(binary)==--binary-sha AND every
+fixture.sha256 entry verified under <lane>/; re-hash binary before each arm.
+Child env per arm: scrubbed of all Q72_DIAGNOSTIC_*/Q72_*TRACE_FILE/
+Q72_SCHED_*/QLOGDIR, then OPENCLINXR_WORKER=1, SEND_PATH=baseline,
+HANDOFF_TRACE=1, RTT_READY=1, explicit Q72_SCHED_BUNDLE=0(off)|1(on).
+Mac uses one ephemeral same-dir wrapper of local-wire.mjs changing only
+REPLAY_BIN (removed in finally); Quest marker q72b-<block>-<i>-<arm> (<=44).
+Receipts: arms.jsonl appended per arm + summary.json (macScreen /
+sameQuestEligibility, adjacent Off,On / On,Off deltas only). Full-window p95
+only for complete sealed 5400/10800 ~60 s windows via compare_controls.py;
+partials keep counts, first failure (startup/open/write/receiver/route/proof),
+failed pair, observed cutoffs (unknown=null, never 0). Stop only on
+startup/route failure; otherwise all four arms are attempted.
+Exit: 0 all four attempted (validity in JSON), 2 stopped early/pre-verify fail.

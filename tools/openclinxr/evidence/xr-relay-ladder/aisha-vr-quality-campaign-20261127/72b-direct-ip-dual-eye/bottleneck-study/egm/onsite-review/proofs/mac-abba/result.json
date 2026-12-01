@@ -1,0 +1,428 @@
+{
+  "taskId": "tsk_a6d465192d3d089e",
+  "author": "Codex Lane 72B coordinator",
+  "utc": "2026-12-01T06:00:19.446206+00:00",
+  "scope": "headed Mac Chrome radio-free wire-only, zero heavy observers",
+  "verdict": "TARGET_MISS",
+  "mac_screen": "TARGET_MISS",
+  "harnessValid": true,
+  "questBlockAuthorizedByPlan": true,
+  "cutoffFreeBothOn": true,
+  "receiptSubgate": "FAIL",
+  "writeSubgate": "FAIL",
+  "thresholds": {
+    "receiptGapP95MaxMs": 12.5,
+    "longReceiptGapCountMax": 0,
+    "writeP95StrictMaxMs": 2
+  },
+  "route": "loopback-127.0.0.1",
+  "settings": {
+    "eyeRaster": "1792x1792",
+    "pairHz": 90,
+    "windowSeconds": 60,
+    "cutoffMs": 30,
+    "fixtureMbps": 50.39,
+    "sendPath": "baseline",
+    "observers": "off except existing lightweight per-pair handoff and summaries"
+  },
+  "binarySha256": "bdc1dcd23bf62c7266a877d78f9a0a4f90d626357eb19c2a173ebc5ff493f0ab",
+  "fixture": [
+    {
+      "sha256": "d8f17b2f59bf06638966ae719711eaa96351ab4abc3330c2bd663d64039e936f",
+      "path": "/Users/patrick/.codex/worktrees/xr-source-bridge-20261120-app/openclinxr/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/coordinator-build/fixtures/quest72b-1792x1792.L.q72f"
+    },
+    {
+      "sha256": "e824cc99bad38fd461259093ac5500f471701f04c5963621f7ce6c1bc010dc38",
+      "path": "/Users/patrick/.codex/worktrees/xr-source-bridge-20261120-app/openclinxr/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/coordinator-build/fixtures/quest72b-1792x1792.R.q72f"
+    }
+  ],
+  "sourceHead": "55e0f160dab900c4603e0c96944a5628b06272bf",
+  "harness": {
+    "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/mac-abba/harness/run-abba.py",
+    "sha256": "9dba4ea27d0b0fb768931d0ea24c9efaab2c71d310ab360fd8e2cd16bab2b36f"
+  },
+  "rawSummary": {
+    "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/mac-abba/raw-onsite-mac-a/summary.json",
+    "sha256": "f4429e6aee01a075d8a8a3d3d2dc0c10becf10af52c52949c998cb284ad651b4"
+  },
+  "rawArmLedger": {
+    "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/mac-abba/raw-onsite-mac-a/arms.jsonl",
+    "sha256": "b7aeef3d8959802d0950be14c656709b0856318fd497ccb00638ad70b16a5104"
+  },
+  "order": [
+    "off",
+    "on",
+    "on",
+    "off"
+  ],
+  "arms": [
+    {
+      "id": "onsite-mac-a-1-off",
+      "index": 1,
+      "sched_bundle": "off",
+      "Q72_SCHED_BUNDLE": "0",
+      "mode": "mac",
+      "wrapperCode": 0,
+      "failure": null,
+      "senderPairs": 5400,
+      "senderFirstSeq": 1,
+      "senderLastSeq": 5400,
+      "senderCutoffs": 0,
+      "failedPair": null,
+      "failedSeq": null,
+      "stderrCompletedPairs": null,
+      "pairOpenHits": 0,
+      "pairWriteHits": 0,
+      "pairFailures": 0,
+      "receivedEyeRows": 10800,
+      "complete": true,
+      "route": {
+        "linkRoute": "loopback-127.0.0.1",
+        "mismatch": false
+      },
+      "metrics": {
+        "pairs": 5400,
+        "bytes": 376013932,
+        "receiptCadence": {
+          "meanMs": 11.111298388608144,
+          "p05Ms": 4.800000190734863,
+          "p95Ms": 16.40000009536743,
+          "maxMs": 29.90000009536743,
+          "over30": 0,
+          "shorterThanGrid": 2741
+        },
+        "browserEchoP95Ms": 2.8000001907348633,
+        "hostEntryCadence": {
+          "meanMs": 11.11137314780515,
+          "p05Ms": 9.390917,
+          "p95Ms": 12.934542,
+          "maxMs": 29.91425,
+          "over30": 0,
+          "shorterThanGrid": 2826
+        },
+        "hostReturnCadence": {
+          "meanMs": 11.111387077792184,
+          "p05Ms": 4.865584,
+          "p95Ms": 16.300166,
+          "maxMs": 29.829042,
+          "over30": 0,
+          "shorterThanGrid": 2705
+        },
+        "hostEntryAgainstNominalRelease": {
+          "meanMs": 1.1459714,
+          "p05Ms": 0.154566,
+          "p95Ms": 2.377899,
+          "maxMs": 20.861792
+        },
+        "hostWriteService": {
+          "meanMs": 2.4260115975925927,
+          "p05Ms": 0.518917,
+          "p95Ms": 5.834334,
+          "maxMs": 13.741209
+        },
+        "transportCadencePass": false
+      },
+      "comparatorReason": null,
+      "binarySha256": "bdc1dcd23bf62c7266a877d78f9a0a4f90d626357eb19c2a173ebc5ff493f0ab",
+      "artifactsPresent": true,
+      "arms": "out-onsite-mac-a-1-off",
+      "stopArtifact": "out-onsite-mac-a-1-off/stop-1792x1792.json",
+      "senderArtifact": "out-onsite-mac-a-1-off/replay-1792x1792.stdout.json",
+      "offeredPairs": 5400,
+      "receivedPairs": 5400,
+      "senderEvidence": {
+        "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/mac-abba/raw-onsite-mac-a/out-onsite-mac-a-1-off/replay-1792x1792.stdout.json",
+        "sha256": "701f858022b1b4d0f751e2f4676b501fbd22c8ae6a56dbc62efe5f9ae96f403e"
+      },
+      "receiverEvidence": {
+        "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/mac-abba/raw-onsite-mac-a/out-onsite-mac-a-1-off/stop-1792x1792.json",
+        "sha256": "67abe633684872c32e941fc5e0b0ff2035946c0d0fe29953defe57dc83bcfc02"
+      },
+      "senderLog": {
+        "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/mac-abba/raw-onsite-mac-a/out-onsite-mac-a-1-off/replay-1792x1792.stderr.log",
+        "sha256": "eaf844d58f66cb4e48671eb7ceb14f7b43ffb00bdf6150ddd8e5dc5e6c730977"
+      }
+    },
+    {
+      "id": "onsite-mac-a-2-on",
+      "index": 2,
+      "sched_bundle": "on",
+      "Q72_SCHED_BUNDLE": "1",
+      "mode": "mac",
+      "wrapperCode": 0,
+      "failure": null,
+      "senderPairs": 5400,
+      "senderFirstSeq": 1,
+      "senderLastSeq": 5400,
+      "senderCutoffs": 0,
+      "failedPair": null,
+      "failedSeq": null,
+      "stderrCompletedPairs": null,
+      "pairOpenHits": 0,
+      "pairWriteHits": 0,
+      "pairFailures": 0,
+      "receivedEyeRows": 10800,
+      "complete": true,
+      "route": {
+        "linkRoute": "loopback-127.0.0.1",
+        "mismatch": false
+      },
+      "metrics": {
+        "pairs": 5400,
+        "bytes": 376013932,
+        "receiptCadence": {
+          "meanMs": 11.112483793330382,
+          "p05Ms": 5.299999713897705,
+          "p95Ms": 16.399999618530273,
+          "maxMs": 33.89999961853027,
+          "over30": 2,
+          "shorterThanGrid": 2826
+        },
+        "browserEchoP95Ms": 2.6999998092651367,
+        "hostEntryCadence": {
+          "meanMs": 11.111297354510095,
+          "p05Ms": 8.997583,
+          "p95Ms": 13.25775,
+          "maxMs": 27.514291,
+          "over30": 0,
+          "shorterThanGrid": 2776
+        },
+        "hostReturnCadence": {
+          "meanMs": 11.112406008890535,
+          "p05Ms": 5.259916,
+          "p95Ms": 16.327375,
+          "maxMs": 33.054708,
+          "over30": 2,
+          "shorterThanGrid": 2778
+        },
+        "hostEntryAgainstNominalRelease": {
+          "meanMs": 1.2024463766666666,
+          "p05Ms": 0.157061,
+          "p95Ms": 2.944223,
+          "maxMs": 17.821782
+        },
+        "hostWriteService": {
+          "meanMs": 2.274057386851852,
+          "p05Ms": 0.54375,
+          "p95Ms": 5.620833,
+          "maxMs": 22.622584
+        },
+        "transportCadencePass": false
+      },
+      "comparatorReason": null,
+      "binarySha256": "bdc1dcd23bf62c7266a877d78f9a0a4f90d626357eb19c2a173ebc5ff493f0ab",
+      "artifactsPresent": true,
+      "arms": "out-onsite-mac-a-2-on",
+      "stopArtifact": "out-onsite-mac-a-2-on/stop-1792x1792.json",
+      "senderArtifact": "out-onsite-mac-a-2-on/replay-1792x1792.stdout.json",
+      "offeredPairs": 5400,
+      "receivedPairs": 5400,
+      "senderEvidence": {
+        "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/mac-abba/raw-onsite-mac-a/out-onsite-mac-a-2-on/replay-1792x1792.stdout.json",
+        "sha256": "9ecdf9c8ba568e1d11658c8563389cd33fda959ae68e8019637b092bcda28d51"
+      },
+      "receiverEvidence": {
+        "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/mac-abba/raw-onsite-mac-a/out-onsite-mac-a-2-on/stop-1792x1792.json",
+        "sha256": "256c753ec4a0b24fd745be3adab190c180dd50bf46a8bbf740292242ae2d46f0"
+      },
+      "senderLog": {
+        "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/mac-abba/raw-onsite-mac-a/out-onsite-mac-a-2-on/replay-1792x1792.stderr.log",
+        "sha256": "7c768a577c4cee12c203deb667016c6a9c7b08e95821f6c7e1ff100570d0aa1b"
+      }
+    },
+    {
+      "id": "onsite-mac-a-3-on",
+      "index": 3,
+      "sched_bundle": "on",
+      "Q72_SCHED_BUNDLE": "1",
+      "mode": "mac",
+      "wrapperCode": 0,
+      "failure": null,
+      "senderPairs": 5400,
+      "senderFirstSeq": 1,
+      "senderLastSeq": 5400,
+      "senderCutoffs": 0,
+      "failedPair": null,
+      "failedSeq": null,
+      "stderrCompletedPairs": null,
+      "pairOpenHits": 0,
+      "pairWriteHits": 0,
+      "pairFailures": 0,
+      "receivedEyeRows": 10800,
+      "complete": true,
+      "route": {
+        "linkRoute": "loopback-127.0.0.1",
+        "mismatch": false
+      },
+      "metrics": {
+        "pairs": 5400,
+        "bytes": 376013932,
+        "receiptCadence": {
+          "meanMs": 11.110853861826264,
+          "p05Ms": 4.5,
+          "p95Ms": 16.699999809265137,
+          "maxMs": 26.40000009536743,
+          "over30": 0,
+          "shorterThanGrid": 2756
+        },
+        "browserEchoP95Ms": 2.1000003814697266,
+        "hostEntryCadence": {
+          "meanMs": 11.111154797184664,
+          "p05Ms": 9.290292,
+          "p95Ms": 13.000458,
+          "maxMs": 21.108334,
+          "over30": 0,
+          "shorterThanGrid": 2815
+        },
+        "hostReturnCadence": {
+          "meanMs": 11.110901941841082,
+          "p05Ms": 4.495625,
+          "p95Ms": 16.726458,
+          "maxMs": 26.560833,
+          "over30": 0,
+          "shorterThanGrid": 2700
+        },
+        "hostEntryAgainstNominalRelease": {
+          "meanMs": 1.1498106583333334,
+          "p05Ms": 0.153061,
+          "p95Ms": 2.499279,
+          "maxMs": 10.788097
+        },
+        "hostWriteService": {
+          "meanMs": 2.405076900925926,
+          "p05Ms": 0.497458,
+          "p95Ms": 6.006125,
+          "maxMs": 14.967833
+        },
+        "transportCadencePass": false
+      },
+      "comparatorReason": null,
+      "binarySha256": "bdc1dcd23bf62c7266a877d78f9a0a4f90d626357eb19c2a173ebc5ff493f0ab",
+      "artifactsPresent": true,
+      "arms": "out-onsite-mac-a-3-on",
+      "stopArtifact": "out-onsite-mac-a-3-on/stop-1792x1792.json",
+      "senderArtifact": "out-onsite-mac-a-3-on/replay-1792x1792.stdout.json",
+      "offeredPairs": 5400,
+      "receivedPairs": 5400,
+      "senderEvidence": {
+        "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/mac-abba/raw-onsite-mac-a/out-onsite-mac-a-3-on/replay-1792x1792.stdout.json",
+        "sha256": "f6c7eaeaeb584e834b0335d60b17ddf830fdad45e93cd72c58f667b871adef3a"
+      },
+      "receiverEvidence": {
+        "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/mac-abba/raw-onsite-mac-a/out-onsite-mac-a-3-on/stop-1792x1792.json",
+        "sha256": "71a4520b6b6fb839a7d2484d31af28f5982d85bc0be628e8d5d37c04bcd4611f"
+      },
+      "senderLog": {
+        "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/mac-abba/raw-onsite-mac-a/out-onsite-mac-a-3-on/replay-1792x1792.stderr.log",
+        "sha256": "db7b282a4fb532536cf9d2a576a2bb80cf6a846e5cb64087ff7af5f3542bfdf1"
+      }
+    },
+    {
+      "id": "onsite-mac-a-4-off",
+      "index": 4,
+      "sched_bundle": "off",
+      "Q72_SCHED_BUNDLE": "0",
+      "mode": "mac",
+      "wrapperCode": 0,
+      "failure": null,
+      "senderPairs": 5400,
+      "senderFirstSeq": 1,
+      "senderLastSeq": 5400,
+      "senderCutoffs": 0,
+      "failedPair": null,
+      "failedSeq": null,
+      "stderrCompletedPairs": null,
+      "pairOpenHits": 0,
+      "pairWriteHits": 0,
+      "pairFailures": 0,
+      "receivedEyeRows": 10800,
+      "complete": true,
+      "route": {
+        "linkRoute": "loopback-127.0.0.1",
+        "mismatch": false
+      },
+      "metrics": {
+        "pairs": 5400,
+        "bytes": 376013932,
+        "receiptCadence": {
+          "meanMs": 11.11146508607407,
+          "p05Ms": 4.5,
+          "p95Ms": 16.699999809265137,
+          "maxMs": 28.90000009536743,
+          "over30": 0,
+          "shorterThanGrid": 2787
+        },
+        "browserEchoP95Ms": 2.6999998092651367,
+        "hostEntryCadence": {
+          "meanMs": 11.111231609372107,
+          "p05Ms": 9.162958,
+          "p95Ms": 13.090875,
+          "maxMs": 28.797292,
+          "over30": 0,
+          "shorterThanGrid": 2852
+        },
+        "hostReturnCadence": {
+          "meanMs": 11.111551761066865,
+          "p05Ms": 4.569667,
+          "p95Ms": 16.612583,
+          "maxMs": 28.940417,
+          "over30": 0,
+          "shorterThanGrid": 2759
+        },
+        "hostEntryAgainstNominalRelease": {
+          "meanMs": 1.1652384887037037,
+          "p05Ms": 0.133421,
+          "p95Ms": 2.634114,
+          "maxMs": 19.313944
+        },
+        "hostWriteService": {
+          "meanMs": 2.4899340775925927,
+          "p05Ms": 0.5195,
+          "p95Ms": 6.079958,
+          "maxMs": 12.23175
+        },
+        "transportCadencePass": false
+      },
+      "comparatorReason": null,
+      "binarySha256": "bdc1dcd23bf62c7266a877d78f9a0a4f90d626357eb19c2a173ebc5ff493f0ab",
+      "artifactsPresent": true,
+      "arms": "out-onsite-mac-a-4-off",
+      "stopArtifact": "out-onsite-mac-a-4-off/stop-1792x1792.json",
+      "senderArtifact": "out-onsite-mac-a-4-off/replay-1792x1792.stdout.json",
+      "offeredPairs": 5400,
+      "receivedPairs": 5400,
+      "senderEvidence": {
+        "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/mac-abba/raw-onsite-mac-a/out-onsite-mac-a-4-off/replay-1792x1792.stdout.json",
+        "sha256": "f4af270945d7116a6550c30ed707e3634a9f7384a82fd9bfd76ad65db72db696"
+      },
+      "receiverEvidence": {
+        "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/mac-abba/raw-onsite-mac-a/out-onsite-mac-a-4-off/stop-1792x1792.json",
+        "sha256": "ca9119dbbe20fc4c2e0fa188aa1eef33a753a88477bee117676908b83581be18"
+      },
+      "senderLog": {
+        "path": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/mac-abba/raw-onsite-mac-a/out-onsite-mac-a-4-off/replay-1792x1792.stderr.log",
+        "sha256": "e2d9454ebf4689bb2fe8597d1b699b920d93e916c77286971fa992e7ecf9d41c"
+      }
+    }
+  ],
+  "pairedOnMinusOff": [
+    {
+      "off": "onsite-mac-a-1-off",
+      "on": "onsite-mac-a-2-on",
+      "receiptP95DeltaMs": -4.76837158203125e-07,
+      "writeP95DeltaMs": -0.21350099999999994,
+      "longReceiptGapsDelta": 2,
+      "echoP95DeltaMs": -0.10000038146972656,
+      "senderCutoffsDelta": 0
+    },
+    {
+      "off": "onsite-mac-a-4-off",
+      "on": "onsite-mac-a-3-on",
+      "receiptP95DeltaMs": 0.0,
+      "writeP95DeltaMs": -0.07383300000000048,
+      "longReceiptGapsDelta": 0,
+      "echoP95DeltaMs": -0.5999994277954102,
+      "senderCutoffsDelta": 0
+    }
+  ]
+}
