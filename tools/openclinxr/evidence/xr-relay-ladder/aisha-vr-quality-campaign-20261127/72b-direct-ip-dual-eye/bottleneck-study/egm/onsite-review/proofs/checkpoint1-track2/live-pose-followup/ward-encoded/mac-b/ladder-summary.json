@@ -1,0 +1,35 @@
+{
+ "scope": "mac-only",
+ "kind": "ward-encoded-ladder-dual-hevc",
+ "mocked": false,
+ "raster": "1792x1792",
+ "eye": [
+  1792,
+  1792
+ ],
+ "canvas": [
+  3584,
+  1792
+ ],
+ "codec": "hvc1.1.6.L153.B0",
+ "rates": [
+  30,
+  60,
+  90
+ ],
+ "mbpsPerEye": 12,
+ "yawDeg": 4,
+ "anchorZ": 1.4,
+ "eyeY": 1.55,
+ "frameBase": 2001,
+ "origWard": "/Users/patrick/.codex/worktrees/xr-source-bridge-20261120-app/openclinxr/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/ward",
+ "wardUrl": "http://127.0.0.1:55784/ward.html",
+ "rungs": {},
+ "ready": true,
+ "chromePath": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+ "elapsedMs": 1929,
+ "blocker": "page.evaluate: TypeError: Cannot freeze array buffer views with elements\n    at Object.freeze (<anonymous>)\n    at window.__wardLadderRung (<anonymous>:109:12)\n    at async <anonymous>:328:30",
+ "exploratory": true,
+ "qualifiesOriginalVTGo": false,
+ "qualifiesHeadset": false
+}

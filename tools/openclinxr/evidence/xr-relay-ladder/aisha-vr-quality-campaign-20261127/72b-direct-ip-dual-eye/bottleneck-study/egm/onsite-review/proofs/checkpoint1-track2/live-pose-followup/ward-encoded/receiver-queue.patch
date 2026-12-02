@@ -1,0 +1,98 @@
+--- a/q72-viewer.mjs
++++ b/q72-viewer.mjs
+@@ -507,6 +507,14 @@
+     this.xrRefSpace = null;
+     this.gl = null; this.xrBinding = null; this.projLayer = null;
+     this.xrFBO = null;         // private reusable FBO for texture-type layers
++    const rxQuery = new URLSearchParams(globalThis.location?.search || '');
++    this.rxQueueDepth = rxQuery.get('rxQueue3') === '1' ? 3 : rxQuery.get('rxQueue2') === '1' ? 2 : 1;
++    this.rxAgeLimit = rxQuery.get("rxAge24") === "1" ? 24 : 20;
++    this.rxBacklog = [];
++    this.rxReadyPairs = 0;
++    this.rxReplacePairs = 0;
++    this.rxAgeDrops = 0;
++    this.rxAgeAtDraw = [];
+     this.latestPair = null;   // retained source frames (closed on replacement), consumed ONLY in XR RAF
+     this.cachedPair = null;   // uploaded GPU textures: {poseSeq,epoch,capC2W_L,capProj_L,capC2W_R,capProj_R,sampleMs,recvMs,decodeMs}
+     this.poseMats = null;     // latest local pose matrices for uplink
+@@ -649,11 +657,25 @@
+     // closed exactly once (no leak, no double-close: caller-owned frames).
+     // GPU upload + close happens in the XR RAF (fresh once per identity);
+     // cached textures reproject on every RAF thereafter.
+-    if (this.latestPair) {
+-      try { this.latestPair.L.close(); } catch { /* noop */ }
+-      try { this.latestPair.R.close(); } catch { /* noop */ }
+-    }
+-    this.latestPair = pair;
++    pair._readyMs = now;
++    this.rxReadyPairs++;
++    if (!this.latestPair && this.rxBacklog.length) this.latestPair = this.rxBacklog.shift();
++    if (this.rxQueueDepth > 1 && this.mode === 'xr' && this.latestPair?.epoch === pair.epoch) {
++      if (this.rxBacklog.length >= this.rxQueueDepth - 1) {
++        this.releaseRxPair(this.latestPair);
++        this.rxReplacePairs++;
++        this.latestPair = this.rxBacklog.shift();
++      }
++      this.rxBacklog.push(pair);
++    } else {
++      if (this.latestPair) {
++        this.releaseRxPair(this.latestPair);
++        this.rxReplacePairs++;
++      }
++      for (const old of this.rxBacklog) this.releaseRxPair(old);
++      this.rxBacklog.length = 0;
++      this.latestPair = pair;
++    }
+     this.pairedCount++;
+     if (this.lastPairMs) {
+       this.laterEyeGaps.push(now - this.lastPairMs);
+@@ -1116,7 +1138,20 @@
+     }
+   }
+ 
++  releaseRxPair(pair) {
++    if (!pair) return;
++    try { pair.L.close(); } catch { /* noop */ }
++    try { pair.R.close(); } catch { /* noop */ }
++  }
++
+   drawTrackedPair(views) {
++    if (!this.latestPair && this.rxBacklog.length) this.latestPair = this.rxBacklog.shift();
++    const drawAt = performance.now();
++    while (this.rxBacklog.length && drawAt - this.latestPair._readyMs > this.rxAgeLimit) {
++      this.releaseRxPair(this.latestPair);
++      this.latestPair = this.rxBacklog.shift();
++      this.rxAgeDrops++;
++    }
+     // Fresh upload once per new pair identity; otherwise reproject cached
+     // GPU textures with the current views' homography. App draw/submit
+     // timestamps (drawTimes) are distinct from RAF cadence (rafTimes).
+@@ -1203,6 +1238,7 @@
+           // exact from the initial sample (no local perturbation); signed
+           // capture-vs-current yaw derived from the actual matrices so logs
+           // correlate by epoch+sequence with the producer's reported offset.
++          if (this.rxAgeAtDraw.length < 8000) this.rxAgeAtDraw.push(now - fresh._readyMs);
+           this.liveDrawsL++;
+           this.liveDrawsR++;
+           this.livePairedDraws++;
+@@ -1403,6 +1439,11 @@
+       initialCap: this.liveInitialCap, // exact capture P/C2W at first verified success
+       receiptCap: this.liveReceiptCap,
+       receiptN: this.liveReceipts.length,
++      receiverPacing: {
++        queueDepth: this.rxQueueDepth, ageLimitMs: this.rxAgeLimit, readyPairs: this.rxReadyPairs,
++        decodes: this.decodedCount.slice(), replacePairs: this.rxReplacePairs,
++        ageDrops: this.rxAgeDrops, ageAtDrawMs: this.rxAgeAtDraw.slice(),
++      },
+       receipts: this.liveReceipts,
+     };
+   }
+@@ -1785,6 +1826,8 @@
+     this.uniReader = this.dgReader = this.dgWriter = null;
+     for (const d of this.decoders) try { d?.close(); } catch { /* noop */ }
+     this.decoders = [null, null];
++    for (const old of this.rxBacklog) this.releaseRxPair(old);
++    this.rxBacklog.length = 0;
+     this.pendingDecode[0].clear(); this.pendingDecode[1].clear();
+     this.keyHvcc[0].clear(); this.keyHvcc[1].clear();
+     this.pingAt.clear();

@@ -1,0 +1,1619 @@
+{
+  "taskId": "tsk_0b6762ea165b6922",
+  "verdict": "MAC_90_GATE_PASS_QUEST_COVERAGE_PASS_FRESH_PACING_MISS",
+  "provisionalDiagnostic": true,
+  "transportQualification": "PENDING_DEDICATED_LINK",
+  "configuration": {
+    "mac": "Apple M1 Max",
+    "headset": "physical off-head Quest 3",
+    "origin": "http://127.0.0.1:60612",
+    "transport": "5 GHz direct WebTransport",
+    "perEyeRaster": [
+      1792,
+      1792
+    ],
+    "sourceMSAA": 4,
+    "targetMbpsPerEye": 12,
+    "sourceOverscanPercentHV": [
+      17,
+      12
+    ],
+    "sourceCaptureYawPhases": [
+      0,
+      1,
+      -1,
+      4,
+      -4
+    ],
+    "posePhaseSec": 5
+  },
+  "rawPixelBaselineFreshHz": 19.638,
+  "fresh90ObjectiveHz": 85.5,
+  "proximityRestored": true,
+  "macGate": [
+    {
+      "targetHz": 30,
+      "result": {
+        "scope": "mac-only",
+        "kind": "ward-encoded-ladder-dual-hevc",
+        "exploratory": true,
+        "qualifiesOriginalVTGo": false,
+        "qualifiesHeadset": false,
+        "rung": {
+          "rateHz": 30,
+          "warmupPoses": 150,
+          "measuredPoses": 360,
+          "warmupSec": 5,
+          "measureSec": 12,
+          "stepUs": 33333,
+          "frameBase": 2001,
+          "frameLast": 2510
+        },
+        "raster": {
+          "perEye": [
+            1792,
+            1792
+          ],
+          "canvas": [
+            3584,
+            1792
+          ],
+          "name": "1792x1792"
+        },
+        "codec": "hvc1.1.6.L153.B0",
+        "maxQueue": 2,
+        "bitrateMbpsPerEye": 12,
+        "yawDeg": 4,
+        "anchorZ": 1.4,
+        "eyeY": 1.55,
+        "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+        "hardwareConcurrency": 10,
+        "support": {
+          "supported": true,
+          "hardwareAcceleration": "prefer-hardware"
+        },
+        "config": {
+          "codec": "hvc1.1.6.L153.B0",
+          "width": 1792,
+          "height": 1792,
+          "bitrate": 12000000,
+          "framerate": 30,
+          "hardwareAcceleration": "prefer-hardware",
+          "latencyMode": "realtime",
+          "keyFramePolicy": "first-frame-only",
+          "packetForwarding": false,
+          "io": false
+        },
+        "failReason": null,
+        "ward": {
+          "raster": "1792x1792",
+          "canvas": [
+            3584,
+            1792
+          ],
+          "eye": [
+            1792,
+            1792
+          ],
+          "actorSha256": "772f6fcf8f1b9a06a5f1f160e867abf0dea8f671067269570b71a6d993fbd4b0",
+          "sourceAA": {
+            "requested": 4,
+            "actualSamples": 4,
+            "raster": [
+              3584,
+              1792
+            ]
+          }
+        },
+        "glRenderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)",
+        "valid": true,
+        "rectProof": {
+          "expectedLeft": {
+            "x": 0,
+            "y": 0,
+            "w": 1792,
+            "h": 1792
+          },
+          "expectedRight": {
+            "x": 1792,
+            "y": 0,
+            "w": 1792,
+            "h": 1792
+          },
+          "firstLeft": {
+            "visibleRect": {
+              "x": 0,
+              "y": 0,
+              "width": 1792,
+              "height": 1792
+            },
+            "displayWidth": 1792,
+            "displayHeight": 1792,
+            "codedWidth": 3584,
+            "codedHeight": 1792
+          },
+          "firstRight": {
+            "visibleRect": {
+              "x": 1792,
+              "y": 0,
+              "width": 1792,
+              "height": 1792
+            },
+            "displayWidth": 1792,
+            "displayHeight": 1792,
+            "codedWidth": 3584,
+            "codedHeight": 1792
+          }
+        },
+        "timestampProof": {
+          "note": "L+R VideoFrame.timestamp must both equal the offered timestampUs",
+          "sampled": 360,
+          "mismatched": 0
+        },
+        "poseProof": {
+          "note": "immutable exact Float32 {lcw,lp,rcw,rp} per offer; yaw alters C2W only",
+          "immutable": true,
+          "deepEqualMismatches": 0,
+          "firstMeasured": {
+            "poseSeq": 2151,
+            "timestampUs": 71699283,
+            "lcw": [
+              0.9977514743804932,
+              0,
+              -0.06702272593975067,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0.06702272593975067,
+              0,
+              0.9977514743804932,
+              0,
+              -0.03200000151991844,
+              1.5499999523162842,
+              1.399999976158142,
+              1
+            ],
+            "lp": [
+              1.2000000476837158,
+              0,
+              0,
+              0,
+              0,
+              1.2000000476837158,
+              0,
+              0,
+              0,
+              0,
+              -1.003999948501587,
+              -1,
+              0,
+              0,
+              -0.2003999948501587,
+              0
+            ],
+            "rcw": [
+              0.9977514743804932,
+              0,
+              -0.06702272593975067,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0.06702272593975067,
+              0,
+              0.9977514743804932,
+              0,
+              0.03200000151991844,
+              1.5499999523162842,
+              1.399999976158142,
+              1
+            ],
+            "rp": [
+              1.2000000476837158,
+              0,
+              0,
+              0,
+              0,
+              1.2000000476837158,
+              0,
+              0,
+              0,
+              0,
+              -1.003999948501587,
+              -1,
+              0,
+              0,
+              -0.2003999948501587,
+              0
+            ],
+            "frameTsL": 71699283,
+            "frameTsR": 71699283
+          }
+        },
+        "metadata": {
+          "valid": true,
+          "reason": null,
+          "decodeAttempted": false,
+          "note": "encoded-metadata validation only (timestamp invertibility, bytes>0, key|delta); no decode, no pixel staging"
+        },
+        "warmup": {
+          "offered": 150,
+          "paired": 82
+        },
+        "pacing": {
+          "ownerDriven": true,
+          "maxQueue": 2,
+          "lateOffers": 3,
+          "queue": {
+            "samples": 360,
+            "max": 0,
+            "avgMax": 0,
+            "head": [
+              {
+                "poseSeq": 2151,
+                "qL": 0,
+                "qR": 0
+              },
+              {
+                "poseSeq": 2152,
+                "qL": 0,
+                "qR": 0
+              },
+              {
+                "poseSeq": 2153,
+                "qL": 0,
+                "qR": 0
+              },
+              {
+                "poseSeq": 2154,
+                "qL": 0,
+                "qR": 0
+              },
+              {
+                "poseSeq": 2155,
+                "qL": 0,
+                "qR": 0
+              }
+            ]
+          }
+        },
+        "offeredPoses": 360,
+        "admittedPairs": 360,
+        "droppedPreAdmission": 0,
+        "offerWindowMs": 12000,
+        "outputs": {
+          "left": 360,
+          "right": 360,
+          "pairedInWindow": 360,
+          "drainedExtra": 0,
+          "backlog": 0
+        },
+        "sustainedPairsPerSec": 30,
+        "passThreshold": 28.5,
+        "pass": true,
+        "duplicates": {
+          "count": 0,
+          "sample": []
+        },
+        "backlogSample": [],
+        "drainedSample": [],
+        "firstCallback": {
+          "left": {
+            "ts": 66699333,
+            "dur": 33333,
+            "bytes": 121296,
+            "type": "key",
+            "perfMs": 3567.800000190735
+          },
+          "right": {
+            "ts": 66699333,
+            "dur": 33333,
+            "bytes": 122844,
+            "type": "key",
+            "perfMs": 3568.0999999046326
+          }
+        },
+        "lastCallback": {
+          "left": {
+            "ts": 83665830,
+            "dur": 33333,
+            "bytes": 48925,
+            "type": "delta",
+            "perfMs": 18096.900000095367
+          },
+          "right": {
+            "ts": 83665830,
+            "dur": 33333,
+            "bytes": 49083,
+            "type": "delta",
+            "perfMs": 18097
+          }
+        },
+        "unexpectedTimestampsSample": [],
+        "unexpectedCount": 0,
+        "reorderedDeliveries": {
+          "left": 0,
+          "right": 0
+        },
+        "pairedLatencyMs": {
+          "n": 360,
+          "p50": 21.59999990463257,
+          "p95": 25.5,
+          "max": 29.700000286102295
+        },
+        "renderToCallbackMs": {
+          "n": 360,
+          "p50": 22.799999713897705,
+          "p95": 28.300000190734863,
+          "max": 30.700000286102295
+        },
+        "keys": {
+          "left": [],
+          "leftCount": 0,
+          "right": [],
+          "rightCount": 0
+        },
+        "identityMap": {
+          "formula": "timestampUs = poseSeq * 33333 (poseSeq=2001..2510)",
+          "count": 360,
+          "head": [
+            {
+              "poseSeq": 2151,
+              "timestampUs": 71699283
+            },
+            {
+              "poseSeq": 2152,
+              "timestampUs": 71732616
+            },
+            {
+              "poseSeq": 2153,
+              "timestampUs": 71765949
+            },
+            {
+              "poseSeq": 2154,
+              "timestampUs": 71799282
+            },
+            {
+              "poseSeq": 2155,
+              "timestampUs": 71832615
+            }
+          ],
+          "tail": [
+            {
+              "poseSeq": 2506,
+              "timestampUs": 83532498
+            },
+            {
+              "poseSeq": 2507,
+              "timestampUs": 83565831
+            },
+            {
+              "poseSeq": 2508,
+              "timestampUs": 83599164
+            },
+            {
+              "poseSeq": 2509,
+              "timestampUs": 83632497
+            },
+            {
+              "poseSeq": 2510,
+              "timestampUs": 83665830
+            }
+          ]
+        },
+        "hardwareRouteClaim": "none: prefer-hardware is a request; isConfigSupported echo is an API hint only",
+        "copyClaim": "none: no inference about physical copies or a true hardware route from API hints",
+        "notes": "exploratory mac-only; live-drawing sealed Ward (wall-clock speech timeline); cannot qualify native VT/Go or live headset; no inline IO or packet forwarding"
+      }
+    },
+    {
+      "targetHz": 60,
+      "result": {
+        "scope": "mac-only",
+        "kind": "ward-encoded-ladder-dual-hevc",
+        "exploratory": true,
+        "qualifiesOriginalVTGo": false,
+        "qualifiesHeadset": false,
+        "rung": {
+          "rateHz": 60,
+          "warmupPoses": 300,
+          "measuredPoses": 720,
+          "warmupSec": 5,
+          "measureSec": 12,
+          "stepUs": 16667,
+          "frameBase": 2511,
+          "frameLast": 3530
+        },
+        "raster": {
+          "perEye": [
+            1792,
+            1792
+          ],
+          "canvas": [
+            3584,
+            1792
+          ],
+          "name": "1792x1792"
+        },
+        "codec": "hvc1.1.6.L153.B0",
+        "maxQueue": 2,
+        "bitrateMbpsPerEye": 12,
+        "yawDeg": 4,
+        "anchorZ": 1.4,
+        "eyeY": 1.55,
+        "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+        "hardwareConcurrency": 10,
+        "support": {
+          "supported": true,
+          "hardwareAcceleration": "prefer-hardware"
+        },
+        "config": {
+          "codec": "hvc1.1.6.L153.B0",
+          "width": 1792,
+          "height": 1792,
+          "bitrate": 12000000,
+          "framerate": 60,
+          "hardwareAcceleration": "prefer-hardware",
+          "latencyMode": "realtime",
+          "keyFramePolicy": "first-frame-only",
+          "packetForwarding": false,
+          "io": false
+        },
+        "failReason": null,
+        "ward": {
+          "raster": "1792x1792",
+          "canvas": [
+            3584,
+            1792
+          ],
+          "eye": [
+            1792,
+            1792
+          ],
+          "actorSha256": "772f6fcf8f1b9a06a5f1f160e867abf0dea8f671067269570b71a6d993fbd4b0",
+          "sourceAA": {
+            "requested": 4,
+            "actualSamples": 4,
+            "raster": [
+              3584,
+              1792
+            ]
+          }
+        },
+        "glRenderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)",
+        "valid": true,
+        "rectProof": {
+          "expectedLeft": {
+            "x": 0,
+            "y": 0,
+            "w": 1792,
+            "h": 1792
+          },
+          "expectedRight": {
+            "x": 1792,
+            "y": 0,
+            "w": 1792,
+            "h": 1792
+          },
+          "firstLeft": {
+            "visibleRect": {
+              "x": 0,
+              "y": 0,
+              "width": 1792,
+              "height": 1792
+            },
+            "displayWidth": 1792,
+            "displayHeight": 1792,
+            "codedWidth": 3584,
+            "codedHeight": 1792
+          },
+          "firstRight": {
+            "visibleRect": {
+              "x": 1792,
+              "y": 0,
+              "width": 1792,
+              "height": 1792
+            },
+            "displayWidth": 1792,
+            "displayHeight": 1792,
+            "codedWidth": 3584,
+            "codedHeight": 1792
+          }
+        },
+        "timestampProof": {
+          "note": "L+R VideoFrame.timestamp must both equal the offered timestampUs",
+          "sampled": 720,
+          "mismatched": 0
+        },
+        "poseProof": {
+          "note": "immutable exact Float32 {lcw,lp,rcw,rp} per offer; yaw alters C2W only",
+          "immutable": true,
+          "deepEqualMismatches": 0,
+          "firstMeasured": {
+            "poseSeq": 2811,
+            "timestampUs": 46850937,
+            "lcw": [
+              0.9977490901947021,
+              0,
+              -0.0670575499534607,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0.0670575499534607,
+              0,
+              0.9977490901947021,
+              0,
+              -0.03200000151991844,
+              1.5499999523162842,
+              1.399999976158142,
+              1
+            ],
+            "lp": [
+              1.2000000476837158,
+              0,
+              0,
+              0,
+              0,
+              1.2000000476837158,
+              0,
+              0,
+              0,
+              0,
+              -1.003999948501587,
+              -1,
+              0,
+              0,
+              -0.2003999948501587,
+              0
+            ],
+            "rcw": [
+              0.9977490901947021,
+              0,
+              -0.0670575499534607,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0.0670575499534607,
+              0,
+              0.9977490901947021,
+              0,
+              0.03200000151991844,
+              1.5499999523162842,
+              1.399999976158142,
+              1
+            ],
+            "rp": [
+              1.2000000476837158,
+              0,
+              0,
+              0,
+              0,
+              1.2000000476837158,
+              0,
+              0,
+              0,
+              0,
+              -1.003999948501587,
+              -1,
+              0,
+              0,
+              -0.2003999948501587,
+              0
+            ],
+            "frameTsL": 46850937,
+            "frameTsR": 46850937
+          }
+        },
+        "metadata": {
+          "valid": true,
+          "reason": null,
+          "decodeAttempted": false,
+          "note": "encoded-metadata validation only (timestamp invertibility, bytes>0, key|delta); no decode, no pixel staging"
+        },
+        "warmup": {
+          "offered": 300,
+          "paired": 300
+        },
+        "pacing": {
+          "ownerDriven": true,
+          "maxQueue": 2,
+          "lateOffers": 0,
+          "queue": {
+            "samples": 720,
+            "max": 1,
+            "avgMax": 0.04,
+            "head": [
+              {
+                "poseSeq": 2811,
+                "qL": 1,
+                "qR": 1
+              },
+              {
+                "poseSeq": 2812,
+                "qL": 0,
+                "qR": 0
+              },
+              {
+                "poseSeq": 2813,
+                "qL": 0,
+                "qR": 0
+              },
+              {
+                "poseSeq": 2814,
+                "qL": 0,
+                "qR": 0
+              },
+              {
+                "poseSeq": 2815,
+                "qL": 0,
+                "qR": 0
+              }
+            ]
+          }
+        },
+        "offeredPoses": 720,
+        "admittedPairs": 720,
+        "droppedPreAdmission": 0,
+        "offerWindowMs": 12000,
+        "outputs": {
+          "left": 720,
+          "right": 720,
+          "pairedInWindow": 719,
+          "drainedExtra": 1,
+          "backlog": 0
+        },
+        "sustainedPairsPerSec": 59.92,
+        "passThreshold": 57,
+        "pass": true,
+        "duplicates": {
+          "count": 0,
+          "sample": []
+        },
+        "backlogSample": [],
+        "drainedSample": [
+          58834510
+        ],
+        "firstCallback": {
+          "left": {
+            "ts": 41850837,
+            "dur": 16667,
+            "bytes": 38094,
+            "type": "key",
+            "perfMs": 18197.099999904633
+          },
+          "right": {
+            "ts": 41850837,
+            "dur": 16667,
+            "bytes": 38790,
+            "type": "key",
+            "perfMs": 18197.300000190735
+          }
+        },
+        "lastCallback": {
+          "left": {
+            "ts": 58834510,
+            "dur": 16667,
+            "bytes": 26424,
+            "type": "delta",
+            "perfMs": 35121.199999809265
+          },
+          "right": {
+            "ts": 58834510,
+            "dur": 16667,
+            "bytes": 17233,
+            "type": "delta",
+            "perfMs": 35121.199999809265
+          }
+        },
+        "unexpectedTimestampsSample": [],
+        "unexpectedCount": 0,
+        "reorderedDeliveries": {
+          "left": 0,
+          "right": 0
+        },
+        "pairedLatencyMs": {
+          "n": 719,
+          "p50": 21.5,
+          "p95": 24.300000190734863,
+          "max": 30
+        },
+        "renderToCallbackMs": {
+          "n": 719,
+          "p50": 22.800000190734863,
+          "p95": 27.399999618530273,
+          "max": 34.5
+        },
+        "keys": {
+          "left": [],
+          "leftCount": 0,
+          "right": [],
+          "rightCount": 0
+        },
+        "identityMap": {
+          "formula": "timestampUs = poseSeq * 16667 (poseSeq=2511..3530)",
+          "count": 720,
+          "head": [
+            {
+              "poseSeq": 2811,
+              "timestampUs": 46850937
+            },
+            {
+              "poseSeq": 2812,
+              "timestampUs": 46867604
+            },
+            {
+              "poseSeq": 2813,
+              "timestampUs": 46884271
+            },
+            {
+              "poseSeq": 2814,
+              "timestampUs": 46900938
+            },
+            {
+              "poseSeq": 2815,
+              "timestampUs": 46917605
+            }
+          ],
+          "tail": [
+            {
+              "poseSeq": 3526,
+              "timestampUs": 58767842
+            },
+            {
+              "poseSeq": 3527,
+              "timestampUs": 58784509
+            },
+            {
+              "poseSeq": 3528,
+              "timestampUs": 58801176
+            },
+            {
+              "poseSeq": 3529,
+              "timestampUs": 58817843
+            },
+            {
+              "poseSeq": 3530,
+              "timestampUs": 58834510
+            }
+          ]
+        },
+        "hardwareRouteClaim": "none: prefer-hardware is a request; isConfigSupported echo is an API hint only",
+        "copyClaim": "none: no inference about physical copies or a true hardware route from API hints",
+        "notes": "exploratory mac-only; live-drawing sealed Ward (wall-clock speech timeline); cannot qualify native VT/Go or live headset; no inline IO or packet forwarding"
+      }
+    },
+    {
+      "targetHz": 90,
+      "result": {
+        "scope": "mac-only",
+        "kind": "ward-encoded-ladder-dual-hevc",
+        "exploratory": true,
+        "qualifiesOriginalVTGo": false,
+        "qualifiesHeadset": false,
+        "rung": {
+          "rateHz": 90,
+          "warmupPoses": 450,
+          "measuredPoses": 1080,
+          "warmupSec": 5,
+          "measureSec": 12,
+          "stepUs": 11111,
+          "frameBase": 3531,
+          "frameLast": 5060
+        },
+        "raster": {
+          "perEye": [
+            1792,
+            1792
+          ],
+          "canvas": [
+            3584,
+            1792
+          ],
+          "name": "1792x1792"
+        },
+        "codec": "hvc1.1.6.L153.B0",
+        "maxQueue": 2,
+        "bitrateMbpsPerEye": 12,
+        "yawDeg": 4,
+        "anchorZ": 1.4,
+        "eyeY": 1.55,
+        "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+        "hardwareConcurrency": 10,
+        "support": {
+          "supported": true,
+          "hardwareAcceleration": "prefer-hardware"
+        },
+        "config": {
+          "codec": "hvc1.1.6.L153.B0",
+          "width": 1792,
+          "height": 1792,
+          "bitrate": 12000000,
+          "framerate": 90,
+          "hardwareAcceleration": "prefer-hardware",
+          "latencyMode": "realtime",
+          "keyFramePolicy": "first-frame-only",
+          "packetForwarding": false,
+          "io": false
+        },
+        "failReason": null,
+        "ward": {
+          "raster": "1792x1792",
+          "canvas": [
+            3584,
+            1792
+          ],
+          "eye": [
+            1792,
+            1792
+          ],
+          "actorSha256": "772f6fcf8f1b9a06a5f1f160e867abf0dea8f671067269570b71a6d993fbd4b0",
+          "sourceAA": {
+            "requested": 4,
+            "actualSamples": 4,
+            "raster": [
+              3584,
+              1792
+            ]
+          }
+        },
+        "glRenderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)",
+        "valid": true,
+        "rectProof": {
+          "expectedLeft": {
+            "x": 0,
+            "y": 0,
+            "w": 1792,
+            "h": 1792
+          },
+          "expectedRight": {
+            "x": 1792,
+            "y": 0,
+            "w": 1792,
+            "h": 1792
+          },
+          "firstLeft": {
+            "visibleRect": {
+              "x": 0,
+              "y": 0,
+              "width": 1792,
+              "height": 1792
+            },
+            "displayWidth": 1792,
+            "displayHeight": 1792,
+            "codedWidth": 3584,
+            "codedHeight": 1792
+          },
+          "firstRight": {
+            "visibleRect": {
+              "x": 1792,
+              "y": 0,
+              "width": 1792,
+              "height": 1792
+            },
+            "displayWidth": 1792,
+            "displayHeight": 1792,
+            "codedWidth": 3584,
+            "codedHeight": 1792
+          }
+        },
+        "timestampProof": {
+          "note": "L+R VideoFrame.timestamp must both equal the offered timestampUs",
+          "sampled": 1080,
+          "mismatched": 0
+        },
+        "poseProof": {
+          "note": "immutable exact Float32 {lcw,lp,rcw,rp} per offer; yaw alters C2W only",
+          "immutable": true,
+          "deepEqualMismatches": 0,
+          "firstMeasured": {
+            "poseSeq": 3981,
+            "timestampUs": 44232891,
+            "lcw": [
+              0.9977479577064514,
+              0,
+              -0.0670749619603157,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0.0670749619603157,
+              0,
+              0.9977479577064514,
+              0,
+              -0.03200000151991844,
+              1.5499999523162842,
+              1.399999976158142,
+              1
+            ],
+            "lp": [
+              1.2000000476837158,
+              0,
+              0,
+              0,
+              0,
+              1.2000000476837158,
+              0,
+              0,
+              0,
+              0,
+              -1.003999948501587,
+              -1,
+              0,
+              0,
+              -0.2003999948501587,
+              0
+            ],
+            "rcw": [
+              0.9977479577064514,
+              0,
+              -0.0670749619603157,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0.0670749619603157,
+              0,
+              0.9977479577064514,
+              0,
+              0.03200000151991844,
+              1.5499999523162842,
+              1.399999976158142,
+              1
+            ],
+            "rp": [
+              1.2000000476837158,
+              0,
+              0,
+              0,
+              0,
+              1.2000000476837158,
+              0,
+              0,
+              0,
+              0,
+              -1.003999948501587,
+              -1,
+              0,
+              0,
+              -0.2003999948501587,
+              0
+            ],
+            "frameTsL": 44232891,
+            "frameTsR": 44232891
+          }
+        },
+        "metadata": {
+          "valid": true,
+          "reason": null,
+          "decodeAttempted": false,
+          "note": "encoded-metadata validation only (timestamp invertibility, bytes>0, key|delta); no decode, no pixel staging"
+        },
+        "warmup": {
+          "offered": 450,
+          "paired": 449
+        },
+        "pacing": {
+          "ownerDriven": true,
+          "maxQueue": 2,
+          "lateOffers": 0,
+          "queue": {
+            "samples": 1080,
+            "max": 1,
+            "avgMax": 0.42,
+            "head": [
+              {
+                "poseSeq": 3981,
+                "qL": 1,
+                "qR": 1
+              },
+              {
+                "poseSeq": 3982,
+                "qL": 0,
+                "qR": 0
+              },
+              {
+                "poseSeq": 3983,
+                "qL": 0,
+                "qR": 0
+              },
+              {
+                "poseSeq": 3984,
+                "qL": 0,
+                "qR": 0
+              },
+              {
+                "poseSeq": 3985,
+                "qL": 0,
+                "qR": 0
+              }
+            ]
+          }
+        },
+        "offeredPoses": 1080,
+        "admittedPairs": 1080,
+        "droppedPreAdmission": 0,
+        "offerWindowMs": 12000,
+        "outputs": {
+          "left": 1080,
+          "right": 1080,
+          "pairedInWindow": 1079,
+          "drainedExtra": 1,
+          "backlog": 0
+        },
+        "sustainedPairsPerSec": 89.92,
+        "passThreshold": 85.5,
+        "pass": true,
+        "duplicates": {
+          "count": 0,
+          "sample": []
+        },
+        "backlogSample": [],
+        "drainedSample": [
+          56221660
+        ],
+        "firstCallback": {
+          "left": {
+            "ts": 39232941,
+            "dur": 11111,
+            "bytes": 17478,
+            "type": "key",
+            "perfMs": 35207.5
+          },
+          "right": {
+            "ts": 39232941,
+            "dur": 11111,
+            "bytes": 17608,
+            "type": "key",
+            "perfMs": 35208.300000190735
+          }
+        },
+        "lastCallback": {
+          "left": {
+            "ts": 56221660,
+            "dur": 11111,
+            "bytes": 11920,
+            "type": "delta",
+            "perfMs": 52142.59999990463
+          },
+          "right": {
+            "ts": 56221660,
+            "dur": 11111,
+            "bytes": 21592,
+            "type": "delta",
+            "perfMs": 52142.59999990463
+          }
+        },
+        "unexpectedTimestampsSample": [],
+        "unexpectedCount": 0,
+        "reorderedDeliveries": {
+          "left": 0,
+          "right": 0
+        },
+        "pairedLatencyMs": {
+          "n": 1079,
+          "p50": 21.40000009536743,
+          "p95": 24.09999990463257,
+          "max": 27.800000190734863
+        },
+        "renderToCallbackMs": {
+          "n": 1079,
+          "p50": 22.699999809265137,
+          "p95": 25.40000009536743,
+          "max": 28.90000009536743
+        },
+        "keys": {
+          "left": [],
+          "leftCount": 0,
+          "right": [],
+          "rightCount": 0
+        },
+        "identityMap": {
+          "formula": "timestampUs = poseSeq * 11111 (poseSeq=3531..5060)",
+          "count": 1080,
+          "head": [
+            {
+              "poseSeq": 3981,
+              "timestampUs": 44232891
+            },
+            {
+              "poseSeq": 3982,
+              "timestampUs": 44244002
+            },
+            {
+              "poseSeq": 3983,
+              "timestampUs": 44255113
+            },
+            {
+              "poseSeq": 3984,
+              "timestampUs": 44266224
+            },
+            {
+              "poseSeq": 3985,
+              "timestampUs": 44277335
+            }
+          ],
+          "tail": [
+            {
+              "poseSeq": 5056,
+              "timestampUs": 56177216
+            },
+            {
+              "poseSeq": 5057,
+              "timestampUs": 56188327
+            },
+            {
+              "poseSeq": 5058,
+              "timestampUs": 56199438
+            },
+            {
+              "poseSeq": 5059,
+              "timestampUs": 56210549
+            },
+            {
+              "poseSeq": 5060,
+              "timestampUs": 56221660
+            }
+          ]
+        },
+        "hardwareRouteClaim": "none: prefer-hardware is a request; isConfigSupported echo is an API hint only",
+        "copyClaim": "none: no inference about physical copies or a true hardware route from API hints",
+        "notes": "exploratory mac-only; live-drawing sealed Ward (wall-clock speech timeline); cannot qualify native VT/Go or live headset; no inline IO or packet forwarding"
+      }
+    }
+  ],
+  "physical": {
+    "best": {
+      "id": "ward-ladder-90hz-1796175735",
+      "treatment": "long-poll-three-slot-20ms",
+      "fresh": {
+        "hz": 84.808,
+        "n": 2296,
+        "spanMs": 27072.885,
+        "maxGapMs": 82.4
+      },
+      "source": {
+        "n": 2331,
+        "spanMs": 26704.793,
+        "p50Ms": 10.866,
+        "p95Ms": 16.601,
+        "p99Ms": 23.16,
+        "maxMs": 84.281,
+        "maxGapMs": 84.281,
+        "gapsOver2xMedian": 32,
+        "hz": 87.25
+      },
+      "xr": {
+        "n": 2391,
+        "spanMs": 27070.483,
+        "p50Ms": 11.111,
+        "p95Ms": 13.256,
+        "p99Ms": 19.031,
+        "maxMs": 68.433,
+        "maxGapMs": 68.433,
+        "gapsOver2xMedian": 3,
+        "hz": 88.288
+      },
+      "freshIntervals": {
+        "n": 2258,
+        "spanMs": 26615.7,
+        "p50Ms": 11.2,
+        "p95Ms": 17.6,
+        "p99Ms": 24.1,
+        "maxMs": 82.4,
+        "maxGapMs": 82.4,
+        "gapsOver2xMedian": 44,
+        "hz": 84.8
+      },
+      "phaseDrawn": {
+        "0.0": 825,
+        "1.0": 584,
+        "-1.0": 430,
+        "4.0": 432,
+        "-4.0": 420
+      },
+      "signedMeasuredYaw": {
+        "0.0": [
+          -0.0,
+          -0.0
+        ],
+        "1.0": [
+          -1.034,
+          -1.034
+        ],
+        "-1.0": [
+          1.034,
+          1.034
+        ],
+        "4.0": [
+          -4.134,
+          -4.134
+        ],
+        "-4.0": [
+          4.137,
+          4.137
+        ]
+      },
+      "coverage": {
+        "pairedDraws": 2691,
+        "coverageRejects": 0,
+        "matchedGpuCompletedFrames": 2691,
+        "receiptN": 2691,
+        "receiptCap": 8000
+      },
+      "stageCounters": {
+        "rendered": 2725,
+        "callbacksL": 2723,
+        "callbacksR": 2723,
+        "idleTicks": 0,
+        "backpressureSkips": 0,
+        "droppedPreAdmission": 23,
+        "droppedMismatch": 0,
+        "post409": 0,
+        "postErrors": 0,
+        "latestPoseSeq": 2781,
+        "pollErrors": 0,
+        "pairedAtReceiver": 2733,
+        "encQualifiedWard": {
+          "ev": "ward-ready",
+          "ready": true,
+          "receipt": {
+            "actorSha256": "772f6fcf8f1b9a06a5f1f160e867abf0dea8f671067269570b71a6d993fbd4b0",
+            "actualSamples": 4,
+            "bitrateMbpsPerEye": 12,
+            "canvas": [
+              3584,
+              1792
+            ],
+            "codec": "hvc1.1.6.L153.B0",
+            "eye": [
+              1792,
+              1792
+            ],
+            "pairPath": "frame",
+            "raster": "1792x1792",
+            "route": "lane72b-ward-flat-sbs-v1",
+            "t": "ready"
+          },
+          "tool": "ward-encoded-gateway"
+        },
+        "encodedOffers": 2780,
+        "transportAccepted": 2779,
+        "transportRefused": 1,
+        "laterEyeP95Ms": 25.8,
+        "sendP95Ms": 0.798,
+        "maxKeyBytesPerEye": 23384,
+        "receiver": {
+          "queueDepth": 3,
+          "readyPairs": 2734,
+          "decodes": [
+            2774,
+            2774
+          ],
+          "replacePairs": 1,
+          "ageDrops": 42,
+          "localAgeAtDrawMedianMs": 12.099999994039536,
+          "localAgeAtDrawP95Ms": 14.700000017881393
+        }
+      },
+      "trace": "runs/ward-ladder-90hz-1796175735"
+    },
+    "longerRepeat": {
+      "id": "ward-ladder-90hz-1796175854",
+      "treatment": "long-poll-three-slot-20ms-confirmation",
+      "fresh": {
+        "hz": 83.663,
+        "n": 3362,
+        "spanMs": 40184.828,
+        "maxGapMs": 115.0
+      },
+      "source": {
+        "n": 3444,
+        "spanMs": 39855.245,
+        "p50Ms": 10.989,
+        "p95Ms": 17.3,
+        "p99Ms": 24.859,
+        "maxMs": 110.687,
+        "maxGapMs": 110.687,
+        "gapsOver2xMedian": 71,
+        "hz": 86.388
+      },
+      "xr": {
+        "n": 3537,
+        "spanMs": 40183.853,
+        "p50Ms": 11.11,
+        "p95Ms": 13.964,
+        "p99Ms": 19.187,
+        "maxMs": 89.364,
+        "maxGapMs": 89.364,
+        "gapsOver2xMedian": 6,
+        "hz": 87.996
+      },
+      "freshIntervals": {
+        "n": 3327,
+        "spanMs": 39723.2,
+        "p50Ms": 11.1,
+        "p95Ms": 18.9,
+        "p99Ms": 26.5,
+        "maxMs": 115.0,
+        "maxGapMs": 115.0,
+        "gapsOver2xMedian": 93,
+        "hz": 83.729
+      },
+      "phaseDrawn": {
+        "0.0": 824,
+        "1.0": 839,
+        "-1.0": 834,
+        "4.0": 843,
+        "-4.0": 416
+      },
+      "signedMeasuredYaw": {
+        "0.0": [
+          0.0,
+          0.0
+        ],
+        "1.0": [
+          -1.034,
+          -1.034
+        ],
+        "-1.0": [
+          1.034,
+          1.034
+        ],
+        "4.0": [
+          -4.134,
+          -4.134
+        ],
+        "-4.0": [
+          4.136,
+          4.136
+        ]
+      },
+      "coverage": {
+        "pairedDraws": 3756,
+        "coverageRejects": 0,
+        "matchedGpuCompletedFrames": 3756,
+        "receiptN": 3756,
+        "receiptCap": 8000
+      },
+      "stageCounters": {
+        "rendered": 3841,
+        "callbacksL": 3839,
+        "callbacksR": 3839,
+        "idleTicks": 0,
+        "backpressureSkips": 24,
+        "droppedPreAdmission": 28,
+        "droppedMismatch": 0,
+        "post409": 0,
+        "postErrors": 0,
+        "latestPoseSeq": 3939,
+        "pollErrors": 0,
+        "pairedAtReceiver": 3830,
+        "encQualifiedWard": {
+          "ev": "ward-ready",
+          "ready": true,
+          "receipt": {
+            "actorSha256": "772f6fcf8f1b9a06a5f1f160e867abf0dea8f671067269570b71a6d993fbd4b0",
+            "actualSamples": 4,
+            "bitrateMbpsPerEye": 12,
+            "canvas": [
+              3584,
+              1792
+            ],
+            "codec": "hvc1.1.6.L153.B0",
+            "eye": [
+              1792,
+              1792
+            ],
+            "pairPath": "frame",
+            "raster": "1792x1792",
+            "route": "lane72b-ward-flat-sbs-v1",
+            "t": "ready"
+          },
+          "tool": "ward-encoded-gateway"
+        },
+        "encodedOffers": 3885,
+        "transportAccepted": 3884,
+        "transportRefused": 1,
+        "laterEyeP95Ms": 25.4,
+        "sendP95Ms": 2.191,
+        "maxKeyBytesPerEye": 23161,
+        "receiver": {
+          "queueDepth": 3,
+          "ageLimitMs": 20,
+          "readyPairs": 3830,
+          "decodes": [
+            3876,
+            3877
+          ],
+          "replacePairs": 4,
+          "ageDrops": 70,
+          "localAgeAtDrawMedianMs": 12.099999994039536,
+          "localAgeAtDrawP95Ms": 14.800000011920929
+        }
+      },
+      "trace": "runs/ward-ladder-90hz-1796175854"
+    },
+    "ladder": [
+      {
+        "id": "ward-ladder-90hz-1796175313",
+        "treatment": "fixed-host-timer",
+        "freshHz": 62.291,
+        "pairedDraws": 1934
+      },
+      {
+        "id": "ward-ladder-90hz-1796175373",
+        "treatment": "pose-arrival",
+        "freshHz": 72.809,
+        "pairedDraws": 2273
+      },
+      {
+        "id": "ward-ladder-90hz-1796175479",
+        "treatment": "receiver-two-slot-initial",
+        "freshHz": 77.875,
+        "pairedDraws": 2463
+      },
+      {
+        "id": "ward-ladder-90hz-1796175536",
+        "treatment": "receiver-two-slot-fixed",
+        "freshHz": 82.949,
+        "pairedDraws": 2634
+      },
+      {
+        "id": "ward-ladder-90hz-1796175600",
+        "treatment": "receiver-two-slot-encoder-depth3",
+        "freshHz": 82.26,
+        "pairedDraws": 2564
+      },
+      {
+        "id": "ward-ladder-90hz-1796175672",
+        "treatment": "three-slot-20ms",
+        "freshHz": 83.727,
+        "pairedDraws": 2594
+      },
+      {
+        "id": "ward-ladder-90hz-1796175735",
+        "treatment": "long-poll-three-slot-20ms",
+        "freshHz": 84.808,
+        "pairedDraws": 2691
+      },
+      {
+        "id": "ward-ladder-90hz-1796175796",
+        "treatment": "long-poll-three-slot-24ms",
+        "freshHz": 84.398,
+        "pairedDraws": 2655
+      },
+      {
+        "id": "ward-ladder-90hz-1796175854",
+        "treatment": "long-poll-three-slot-20ms-confirmation",
+        "freshHz": 83.663,
+        "pairedDraws": 3756
+      },
+      {
+        "id": "ward-ladder-90hz-1796176110",
+        "treatment": "committed-driver-smoke",
+        "freshHz": 82.626,
+        "pairedDraws": 2630
+      }
+    ],
+    "committedDriverSmoke": {
+      "id": "ward-ladder-90hz-1796176110",
+      "fresh": {
+        "hz": 82.626,
+        "n": 2234,
+        "spanMs": 27037.514,
+        "maxGapMs": 79.391
+      },
+      "source": {
+        "n": 2300,
+        "spanMs": 26732.856,
+        "p50Ms": 10.861,
+        "p95Ms": 18.059,
+        "p99Ms": 24.551,
+        "maxMs": 65.239,
+        "maxGapMs": 65.239,
+        "gapsOver2xMedian": 47,
+        "hz": 85.999
+      },
+      "xr": {
+        "n": 2365,
+        "spanMs": 27035.58,
+        "p50Ms": 11.147,
+        "p95Ms": 14.846,
+        "p99Ms": 19.45,
+        "maxMs": 62.634,
+        "maxGapMs": 62.634,
+        "gapsOver2xMedian": 2,
+        "hz": 87.44
+      },
+      "phaseDrawn": {
+        "0.0": 811,
+        "1.0": 576,
+        "-1.0": 417,
+        "4.0": 410,
+        "-4.0": 416
+      },
+      "coverage": {
+        "pairedDraws": 2630,
+        "coverageRejects": 0,
+        "matchedGpuCompletedFrames": 2630,
+        "receiptN": 2630,
+        "receiptCap": 8000
+      },
+      "stageCounters": {
+        "rendered": 2697,
+        "callbacksL": 2696,
+        "callbacksR": 2696,
+        "idleTicks": 0,
+        "backpressureSkips": 3,
+        "droppedPreAdmission": 26,
+        "droppedMismatch": 0,
+        "post409": 0,
+        "postErrors": 0,
+        "latestPoseSeq": 2764,
+        "pollErrors": 0,
+        "pairedAtReceiver": 2687,
+        "encQualifiedWard": {
+          "ev": "ward-ready",
+          "ready": true,
+          "receipt": {
+            "actorSha256": "772f6fcf8f1b9a06a5f1f160e867abf0dea8f671067269570b71a6d993fbd4b0",
+            "actualSamples": 4,
+            "bitrateMbpsPerEye": 12,
+            "canvas": [
+              3584,
+              1792
+            ],
+            "codec": "hvc1.1.6.L153.B0",
+            "eye": [
+              1792,
+              1792
+            ],
+            "pairPath": "frame",
+            "raster": "1792x1792",
+            "route": "lane72b-ward-flat-sbs-v1",
+            "t": "ready"
+          },
+          "tool": "ward-encoded-gateway"
+        },
+        "encodedOffers": 2743,
+        "transportAccepted": 2742,
+        "transportRefused": 1,
+        "laterEyeP95Ms": 26.6,
+        "sendP95Ms": 0.811,
+        "maxKeyBytesPerEye": 23364,
+        "receiver": {
+          "queueDepth": 3,
+          "ageLimitMs": 20,
+          "readyPairs": 2687,
+          "decodes": [
+            2736,
+            2736
+          ],
+          "replacePairs": 1,
+          "ageDrops": 56,
+          "localAgeAtDrawMedianMs": 11.700000017881393,
+          "localAgeAtDrawP95Ms": 14.900000005960464
+        }
+      },
+      "trace": "runs/ward-ladder-90hz-1796176110"
+    }
+  },
+  "pacingLedger": "pacing.jsonl",
+  "pacingLedgerSha256": "7f878e91eae1c7ddb66503862f5ca9be811a1c8a29a06824fc746e8868bb5161",
+  "grokReview": "grok-review.json",
+  "limits": [
+    "Encoder setup requested prefer-hardware. Physical encoder path and internal GPU copies are unverified.",
+    "No raw frames pass through application IPC. Browser shelves encoded per-eye output and sends it across local HTTP to the Go relay.",
+    "Receiver age uses a Quest-local clock from completed decode pair to draw. Network duration is a separate Mac-host clock. Neither measures end-to-end time-to-photons.",
+    "Off-head XR with commanded source yaw and a still headset. The renderer and encoder are live. Worn tracking, compositor/panel presentation, and optics are unmeasured."
+  ]
+}

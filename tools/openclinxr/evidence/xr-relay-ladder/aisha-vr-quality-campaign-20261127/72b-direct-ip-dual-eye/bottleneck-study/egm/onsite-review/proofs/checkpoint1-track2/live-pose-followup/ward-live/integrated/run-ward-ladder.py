@@ -47,7 +47,7 @@ HARNESS = Path(__file__).resolve().parent
 
 
 def parse_args(argv):
-    fu, lane = map(Path, argv[1:3])
+    fu, lane = (Path(v).resolve() for v in argv[1:3])
     opt = {
         "rates": [20, 45, 60, 72, 90],
         "dwell": 35.0,
@@ -89,9 +89,12 @@ CKPT_PATCHES = [
     HARNESS / "ward-live.patch",
 ]
 ROOT_PATCH = CKPT / "projection-followup" / "reprojection-math.patch"
+if os.environ.get("Q72_WARD_DIAGNOSTIC_PATCH"):
+    CKPT_PATCHES.append(Path(os.environ["Q72_WARD_DIAGNOSTIC_PATCH"]))
 VIEWER_FILES = ("index.html", "q72-viewer.mjs", "q72-wire.mjs",
                 "q72-reproject.mjs", "q72-wgpu-live-probe.mjs")
-LAUNCH = FU / "ward-live" / "producer" / "launch.sh"
+LAUNCH = Path(os.environ["Q72_WARD_DIAGNOSTIC_LAUNCH"]) if os.environ.get("Q72_WARD_DIAGNOSTIC_LAUNCH") else FU / "ward-live" / "producer" / "launch.sh"
+OUTPUT = Path(os.environ["Q72_WARD_DIAGNOSTIC_OUTPUT"]) if os.environ.get("Q72_WARD_DIAGNOSTIC_OUTPUT") else FU
 CDP = HARNESS / "ward-60612-cdp.mjs"
 
 YAW_CYCLE = "0,1,-1,4,-4"
@@ -259,6 +262,12 @@ def run_rung(rate, batch, marker, batch_t0):
             raise RuntimeError(f"device reverse/forward failed: {e}")
         boot = "http://127.0.0.1:60614/boot.html?diag=" + marker
         url = ORIGIN + "/index.html?diag=" + marker + "&outputBt709=1&livePoseProof=1"
+        if os.environ.get("Q72_WARD_RX_QUEUE2") == "1":
+            url += "&rxQueue2=1"
+        if os.environ.get("Q72_WARD_RX_QUEUE3") == "1":
+            url += "&rxQueue3=1"
+        if os.environ.get("Q72_WARD_RX_AGE24") == "1":
+            url += "&rxAge24=1"
         env = {a: b for a, b in os.environ.items()
                if a not in ("BOTHY_BOARD_PAT", "GODEBUG", "Q72_GC_DIAGNOSTIC",
                             "QLOGDIR") and not a.startswith("Q72_DIAGNOSTIC_")}
@@ -374,7 +383,7 @@ def run_rung(rate, batch, marker, batch_t0):
 
 def main():
     t0 = time.time()
-    batch = FU / ("ward-ladder-" + str(int(t0)))
+    batch = OUTPUT / ("ward-ladder-" + str(int(t0)))
     batch.mkdir(parents=True, exist_ok=False)
     lock = (LANE.parent / ".gpu.lock").open("a+")
     try:

@@ -1,0 +1,204 @@
+{
+ "scope": "mac-only",
+ "kind": "ward-encoded-ladder-dual-hevc",
+ "mocked": false,
+ "raster": "1792x1792",
+ "eye": [
+  1792,
+  1792
+ ],
+ "canvas": [
+  3584,
+  1792
+ ],
+ "codec": "hvc1.1.6.L153.B0",
+ "rates": [
+  30,
+  60,
+  90
+ ],
+ "mbpsPerEye": 12,
+ "yawDeg": 4,
+ "anchorZ": 1.4,
+ "eyeY": 1.55,
+ "frameBase": 2001,
+ "origWard": "/Users/patrick/.codex/worktrees/xr-source-bridge-20261120-app/openclinxr/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/ward",
+ "wardUrl": "http://127.0.0.1:55692/ward.html",
+ "rungs": {
+  "30": {
+   "scope": "mac-only",
+   "kind": "ward-encoded-ladder-dual-hevc",
+   "exploratory": true,
+   "qualifiesOriginalVTGo": false,
+   "qualifiesHeadset": false,
+   "rung": {
+    "rateHz": 30,
+    "warmupPoses": 150,
+    "measuredPoses": 360,
+    "warmupSec": 5,
+    "measureSec": 12,
+    "stepUs": 33333,
+    "frameBase": 2001,
+    "frameLast": 2510
+   },
+   "raster": {
+    "perEye": [
+     1792,
+     1792
+    ],
+    "canvas": [
+     3584,
+     1792
+    ],
+    "name": "1792x1792"
+   },
+   "codec": "hvc1.1.6.L153.B0",
+   "maxQueue": 2,
+   "bitrateMbpsPerEye": 12,
+   "yawDeg": 4,
+   "anchorZ": 1.4,
+   "eyeY": 1.55,
+   "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+   "hardwareConcurrency": 10,
+   "support": {
+    "supported": true,
+    "hardwareAcceleration": "prefer-hardware"
+   },
+   "config": {
+    "codec": "hvc1.1.6.L153.B0",
+    "width": 1792,
+    "height": 1792,
+    "bitrate": 12000000,
+    "framerate": 30,
+    "hardwareAcceleration": "prefer-hardware",
+    "latencyMode": "realtime",
+    "keyFramePolicy": "first-frame-only",
+    "packetForwarding": false,
+    "io": false
+   },
+   "failReason": "actor-sha-mismatch (got 772f6fcf8f1b9a06a5f1f160e867abf0dea8f671067269570b71a6d993fbd4b0)",
+   "valid": false
+  },
+  "60": {
+   "scope": "mac-only",
+   "kind": "ward-encoded-ladder-dual-hevc",
+   "exploratory": true,
+   "qualifiesOriginalVTGo": false,
+   "qualifiesHeadset": false,
+   "rung": {
+    "rateHz": 60,
+    "warmupPoses": 300,
+    "measuredPoses": 720,
+    "warmupSec": 5,
+    "measureSec": 12,
+    "stepUs": 16667,
+    "frameBase": 2511,
+    "frameLast": 3530
+   },
+   "raster": {
+    "perEye": [
+     1792,
+     1792
+    ],
+    "canvas": [
+     3584,
+     1792
+    ],
+    "name": "1792x1792"
+   },
+   "codec": "hvc1.1.6.L153.B0",
+   "maxQueue": 2,
+   "bitrateMbpsPerEye": 12,
+   "yawDeg": 4,
+   "anchorZ": 1.4,
+   "eyeY": 1.55,
+   "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+   "hardwareConcurrency": 10,
+   "support": {
+    "supported": true,
+    "hardwareAcceleration": "prefer-hardware"
+   },
+   "config": {
+    "codec": "hvc1.1.6.L153.B0",
+    "width": 1792,
+    "height": 1792,
+    "bitrate": 12000000,
+    "framerate": 60,
+    "hardwareAcceleration": "prefer-hardware",
+    "latencyMode": "realtime",
+    "keyFramePolicy": "first-frame-only",
+    "packetForwarding": false,
+    "io": false
+   },
+   "failReason": "actor-sha-mismatch (got 772f6fcf8f1b9a06a5f1f160e867abf0dea8f671067269570b71a6d993fbd4b0)",
+   "valid": false
+  },
+  "90": {
+   "scope": "mac-only",
+   "kind": "ward-encoded-ladder-dual-hevc",
+   "exploratory": true,
+   "qualifiesOriginalVTGo": false,
+   "qualifiesHeadset": false,
+   "rung": {
+    "rateHz": 90,
+    "warmupPoses": 450,
+    "measuredPoses": 1080,
+    "warmupSec": 5,
+    "measureSec": 12,
+    "stepUs": 11111,
+    "frameBase": 3531,
+    "frameLast": 5060
+   },
+   "raster": {
+    "perEye": [
+     1792,
+     1792
+    ],
+    "canvas": [
+     3584,
+     1792
+    ],
+    "name": "1792x1792"
+   },
+   "codec": "hvc1.1.6.L153.B0",
+   "maxQueue": 2,
+   "bitrateMbpsPerEye": 12,
+   "yawDeg": 4,
+   "anchorZ": 1.4,
+   "eyeY": 1.55,
+   "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+   "hardwareConcurrency": 10,
+   "support": {
+    "supported": true,
+    "hardwareAcceleration": "prefer-hardware"
+   },
+   "config": {
+    "codec": "hvc1.1.6.L153.B0",
+    "width": 1792,
+    "height": 1792,
+    "bitrate": 12000000,
+    "framerate": 90,
+    "hardwareAcceleration": "prefer-hardware",
+    "latencyMode": "realtime",
+    "keyFramePolicy": "first-frame-only",
+    "packetForwarding": false,
+    "io": false
+   },
+   "failReason": "actor-sha-mismatch (got 772f6fcf8f1b9a06a5f1f160e867abf0dea8f671067269570b71a6d993fbd4b0)",
+   "valid": false
+  }
+ },
+ "ready": true,
+ "chromePath": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+ "elapsedMs": 2116,
+ "blocker": null,
+ "exploratory": true,
+ "qualifiesOriginalVTGo": false,
+ "qualifiesHeadset": false,
+ "consoleTail": [
+  "error: Failed to load resource: the server responded with a status of 404 (Not Found)",
+  "warning: THREE.WebGLShadowMap: PCFSoftShadowMap has been deprecated. Using PCFShadowMap instead."
+ ],
+ "pageErrors": [],
+ "ladderPass": false
+}

@@ -1,0 +1,281 @@
+{
+ "scope": "mac-only",
+ "kind": "ward-owned-webcodecs-dual-hevc",
+ "mocked": false,
+ "raster": "1792x1792",
+ "eye": [
+  1792,
+  1792
+ ],
+ "canvas": [
+  3584,
+  1792
+ ],
+ "codec": "hvc1.1.6.L153.B0",
+ "poses": 1080,
+ "warmup": 450,
+ "mbpsPerEye": 12,
+ "yawDeg": 4,
+ "anchorZ": 1.4,
+ "eyeY": 1.55,
+ "frameBase": 2001,
+ "lockOwner": "ward-encoded-prior-pilot",
+ "wardUrl": "http://127.0.0.1:55458/ward.html",
+ "ready": true,
+ "report": {
+  "scope": "mac-only",
+  "kind": "ward-owned-webcodecs-dual-hevc",
+  "exploratory": true,
+  "qualifiesOriginalVTGo": false,
+  "qualifiesHeadset": false,
+  "raster": {
+   "perEye": [
+    1792,
+    1792
+   ],
+   "canvas": [
+    3584,
+    1792
+   ],
+   "name": "1792x1792"
+  },
+  "codec": "hvc1.1.6.L153.B0",
+  "sharedAtlas": true,
+  "bitrateMbpsPerEye": 12,
+  "timestampStepUs": 11111,
+  "targetHz": 90,
+  "maxQueue": 2,
+  "warmup": {
+   "offered": 450,
+   "paired": 22
+  },
+  "frameBase": 2001,
+  "yawDeg": 4,
+  "anchorZ": 1.4,
+  "eyeY": 1.55,
+  "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+  "hardwareConcurrency": 10,
+  "support": {
+   "supported": true,
+   "hardwareAcceleration": "prefer-hardware"
+  },
+  "config": {
+   "codec": "hvc1.1.6.L153.B0",
+   "width": 1792,
+   "height": 1792,
+   "bitrate": 12000000,
+   "framerate": 90,
+   "hardwareAcceleration": "prefer-hardware",
+   "latencyMode": "realtime",
+   "keyFramePolicy": "first-frame-only",
+   "packetForwarding": false,
+   "io": false
+  },
+  "failReason": null,
+  "ward": {
+   "raster": "1792x1792",
+   "canvas": [
+    3584,
+    1792
+   ],
+   "eye": [
+    1792,
+    1792
+   ],
+   "actorSha256": "772f6fcf8f1b9a06a5f1f160e867abf0dea8f671067269570b71a6d993fbd4b0",
+   "sourceAA": {
+    "requested": 4,
+    "actualSamples": 4,
+    "raster": [
+     3584,
+     1792
+    ]
+   }
+  },
+  "glRenderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)",
+  "valid": true,
+  "rectProof": {
+   "expectedLeft": {
+    "x": 0,
+    "y": 0,
+    "w": 1792,
+    "h": 1792
+   },
+   "expectedRight": {
+    "x": 1792,
+    "y": 0,
+    "w": 1792,
+    "h": 1792
+   },
+   "firstLeft": {
+    "visibleRect": {
+     "x": 0,
+     "y": 0,
+     "width": 1792,
+     "height": 1792
+    },
+    "displayWidth": 1792,
+    "displayHeight": 1792,
+    "codedWidth": 3584,
+    "codedHeight": 1792
+   },
+   "firstRight": {
+    "visibleRect": {
+     "x": 1792,
+     "y": 0,
+     "width": 1792,
+     "height": 1792
+    },
+    "displayWidth": 1792,
+    "displayHeight": 1792,
+    "codedWidth": 3584,
+    "codedHeight": 1792
+   }
+  },
+  "metadata": {
+   "valid": true,
+   "reason": null,
+   "decodeAttempted": false,
+   "note": "encoded-metadata validation only (timestamp invertibility, bytes>0, key|delta); no decode, no pixel readback"
+  },
+  "offeredPoses": 1080,
+  "admittedPairs": 1077,
+  "droppedPreAdmission": 3,
+  "offerWindowMs": 11991.2,
+  "outputs": {
+   "left": 1077,
+   "right": 1077,
+   "paired": 1077
+  },
+  "duplicates": {
+   "count": 0,
+   "sample": []
+  },
+  "missing": {
+   "count": 3,
+   "sample": [
+    31388575,
+    34588543,
+    35388535
+   ]
+  },
+  "firstCallback": {
+   "left": {
+    "ts": 22233111,
+    "dur": 11111,
+    "bytes": 17444,
+    "type": "key",
+    "perfMs": 9909.199999809265
+   },
+   "right": {
+    "ts": 22233111,
+    "dur": 11111,
+    "bytes": 17656,
+    "type": "key",
+    "perfMs": 9909.599999904633
+   }
+  },
+  "lastCallback": {
+   "left": {
+    "ts": 39221830,
+    "dur": 11111,
+    "bytes": 13449,
+    "type": "delta",
+    "perfMs": 22098.299999713898
+   },
+   "right": {
+    "ts": 39221830,
+    "dur": 11111,
+    "bytes": 13640,
+    "type": "delta",
+    "perfMs": 22098.299999713898
+   }
+  },
+  "unexpectedTimestampsSample": [],
+  "unexpectedCount": 0,
+  "reorderedDeliveries": {
+   "left": 0,
+   "right": 0
+  },
+  "pairedLatencyMs": {
+   "n": 1077,
+   "p50": 20.90000009536743,
+   "p95": 24.199999809265137,
+   "max": 32.30000019073486
+  },
+  "renderToCallbackMs": {
+   "n": 1077,
+   "p50": 22.199999809265137,
+   "p95": 25.40000009536743,
+   "max": 33.60000038146973
+  },
+  "keys": {
+   "left": [],
+   "leftCount": 0,
+   "right": [],
+   "rightCount": 0
+  },
+  "identityMap": {
+   "formula": "timestampUs = poseSeq * 11111 (poseSeq=2001..3530)",
+   "count": 1080,
+   "head": [
+    {
+     "poseSeq": 2451,
+     "timestampUs": 27233061
+    },
+    {
+     "poseSeq": 2452,
+     "timestampUs": 27244172
+    },
+    {
+     "poseSeq": 2453,
+     "timestampUs": 27255283
+    },
+    {
+     "poseSeq": 2454,
+     "timestampUs": 27266394
+    },
+    {
+     "poseSeq": 2455,
+     "timestampUs": 27277505
+    }
+   ],
+   "tail": [
+    {
+     "poseSeq": 3526,
+     "timestampUs": 39177386
+    },
+    {
+     "poseSeq": 3527,
+     "timestampUs": 39188497
+    },
+    {
+     "poseSeq": 3528,
+     "timestampUs": 39199608
+    },
+    {
+     "poseSeq": 3529,
+     "timestampUs": 39210719
+    },
+    {
+     "poseSeq": 3530,
+     "timestampUs": 39221830
+    }
+   ]
+  },
+  "hardwareRouteClaim": "none: prefer-hardware is a request; isConfigSupported echo is an API hint only",
+  "copyClaim": "none: no inference about physical copies or a true hardware route from API hints",
+  "notes": "exploratory only; live-drawing sealed Ward (wall-clock speech timeline); cannot qualify native VT/Go or live headset; no inline IO or packet forwarding"
+ },
+ "chromePath": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+ "elapsedMs": 23325,
+ "blocker": null,
+ "exploratory": true,
+ "qualifiesOriginalVTGo": false,
+ "qualifiesHeadset": false,
+ "consoleTail": [
+  "error: Failed to load resource: the server responded with a status of 404 (Not Found)",
+  "warning: THREE.WebGLShadowMap: PCFSoftShadowMap has been deprecated. Using PCFShadowMap instead."
+ ],
+ "pageErrors": []
+}
