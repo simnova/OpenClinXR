@@ -1,0 +1,12 @@
+{
+  "scope": "four-actor-cpu-probe",
+  "valid": true,
+  "failures": 0,
+  "actorCount": 4,
+  "minGapMetres": 1.1,
+  "casterActors": 4,
+  "casterMeshes": 4,
+  "spineSpread": 0.12,
+  "msPerStep": 0.014,
+  "msTotal": 7.6
+}

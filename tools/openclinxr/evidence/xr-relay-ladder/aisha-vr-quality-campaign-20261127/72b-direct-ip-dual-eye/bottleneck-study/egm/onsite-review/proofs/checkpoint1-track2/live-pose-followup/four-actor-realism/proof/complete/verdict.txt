@@ -1,0 +1,1 @@
+SS-FAIL (mac1 fresh 87.029 / xr 88.407 Hz -> SS-PASS; mac4 fresh 81.483 / xr 87.748 Hz -> SS-FAIL; mac4 fresh 81.719 / xr 87.464 Hz -> SS-FAIL; native1 89.971 fps -> SS-PASS; native4 51.778 fps -> SS-FAIL; native4 51.53 fps -> SS-FAIL); gated until >= 85.5 sustained; no production/worn claim

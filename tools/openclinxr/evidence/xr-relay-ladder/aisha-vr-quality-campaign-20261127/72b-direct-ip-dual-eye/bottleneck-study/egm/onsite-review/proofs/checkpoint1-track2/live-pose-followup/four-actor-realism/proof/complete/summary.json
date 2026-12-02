@@ -1,0 +1,109 @@
+{
+  "arms": [
+    {
+      "actorWitness": 1,
+      "arm": "mac-actors1-ward-ladder-1796184187/rung-090",
+      "freshHz": 87.029,
+      "gatewayWriteP95Ms": 0.835,
+      "rejects": 0,
+      "ssPass": true,
+      "xrRafHz": 88.407,
+      "yawDeg": {
+        "L": -1.0310374759959051,
+        "R": -1.0310374759959051,
+        "clock": "xr-window-counter"
+      }
+    },
+    {
+      "actorWitness": 4,
+      "arm": "mac-actors4-ward-ladder-1796184316/rung-090",
+      "freshHz": 81.483,
+      "gatewayWriteP95Ms": 0.877,
+      "rejects": 0,
+      "ssPass": false,
+      "xrRafHz": 87.748,
+      "yawDeg": {
+        "L": -1.0274429810103511,
+        "R": -1.0274429810103511,
+        "clock": "xr-window-counter"
+      }
+    },
+    {
+      "actorWitness": 4,
+      "arm": "mac-actors4-ward-ladder-1796184528/rung-090",
+      "freshHz": 81.719,
+      "gatewayWriteP95Ms": 0.842,
+      "rejects": 0,
+      "ssPass": false,
+      "xrRafHz": 87.464,
+      "yawDeg": {
+        "L": -1.0303795893392282,
+        "R": -1.0303795893392282,
+        "clock": "xr-window-counter"
+      }
+    },
+    {
+      "actorCount": 1,
+      "arm": "native-actors1-run-1796184432-1317",
+      "fps": 89.971,
+      "intervalP95Ms": 12.980999999999767,
+      "ssPass": true,
+      "verdict": "VALID_PACING"
+    },
+    {
+      "actorCount": 4,
+      "arm": "native-actors4-run-1796184387-1333",
+      "fps": 51.778,
+      "intervalP95Ms": 21.84100000000035,
+      "ssPass": false,
+      "verdict": "VALID_PACING"
+    },
+    {
+      "actorCount": 4,
+      "arm": "native-actors4-run-1796184484-2819",
+      "fps": 51.53,
+      "intervalP95Ms": 21.855999999999767,
+      "ssPass": false,
+      "verdict": "VALID_PACING"
+    }
+  ],
+  "inputDigests": {
+    "mac-actors1-ward-ladder-1796184187/batch.json": "09089e80f354a0787781d9e25d65173e8a51108df2759b30337504bc42fe16ff",
+    "mac-actors1-ward-ladder-1796184187/rung-090/browser-source.jsonl": "70d5066de475ee3a5e6897c10e6b3717e7d84bedde3010470ff78b13bc91ce4e",
+    "mac-actors1-ward-ladder-1796184187/rung-090/producer.jsonl": "c1274ea834e24d83450b5ba7253f0fd09f0f844d58e0fc44577abb9c8cd6552d",
+    "mac-actors1-ward-ladder-1796184187/rung-090/result.json": "2383dc284093b0419568735e26e75f6689a2bb2acd23967876f1ed6a23e71eb7",
+    "mac-actors4-ward-ladder-1796184316/batch.json": "7a08d3fbb7ded3e2358e23e600335928bf8466eeea92b017cabe8f73f377e1a5",
+    "mac-actors4-ward-ladder-1796184316/rung-090/browser-source.jsonl": "b7ec8c463e47958cf17522e937de20c9c635fd4c45d3c175e0f7903b150e79df",
+    "mac-actors4-ward-ladder-1796184316/rung-090/producer.jsonl": "90b83cbc3ac5a8be8381acd15a976be487c0d041038c8037636996b43f61c6b6",
+    "mac-actors4-ward-ladder-1796184316/rung-090/result.json": "11dd82b52dcaf5abe0a396b1afef154477c513332e8178eecda91ca4a6800eb2",
+    "mac-actors4-ward-ladder-1796184528/batch.json": "08746c3fdaaa3c699bb4e57c14f77a0d1cf9ae9031b586ceb3f4e8bb043fb61e",
+    "mac-actors4-ward-ladder-1796184528/rung-090/browser-source.jsonl": "34cb2d0f55da491a0798e0bf06d8d1d3b8d6a38d9d6d73df169afe13773ae3e2",
+    "mac-actors4-ward-ladder-1796184528/rung-090/producer.jsonl": "2b684757bd0a7e5e92d99691210a845186b037a61f4cb95c3f3f6394eae80d5b",
+    "mac-actors4-ward-ladder-1796184528/rung-090/result.json": "03c6b3bedd2679071288a9020850e90693c859144b103d86c03e29fe22476395",
+    "native-actors1-run-1796184432-1317/native-state-result.json": "c44262b703d5246bb38dba1757e399fd60563bcd4be546849f741c87cb0167b3",
+    "native-actors1-run-1796184432-1317/worker-result.json": "08b3b65dbeb1c337349739d2309a6d326220b66c3309c98e73ec0b1023d22275",
+    "native-actors4-run-1796184387-1333/native-state-result.json": "dce63e62443f816c0137754318e803f1ac0ee0a2538b9fb2a0eba4d0e6dd76ac",
+    "native-actors4-run-1796184387-1333/worker-result.json": "098a12fa6e7c956b60200e810d4ae1de531f910608639de5a658c71706efb24c",
+    "native-actors4-run-1796184484-2819/native-state-result.json": "a6bb15517651789a5d78defccb3a76d7786015249ed9b99c57aab32fbb5b3134",
+    "native-actors4-run-1796184484-2819/worker-result.json": "be3ec3746a484551fdb3471717577e4022a9fb7494c59c3acfcbd8261b31afea"
+  },
+  "notes": [
+    "metrics carry explicit clock domains; no cross-clock intervals computed",
+    "Quest profiler counters are native-only; no Mac headset GPU implied",
+    "sanitized: loopback URLs, tokens, key paths, html/stderr stripped",
+    "no source-resolution or refresh claim beyond proven fields",
+    "no production or worn-headset claim"
+  ],
+  "outputDigests": {
+    "mac-actors1-ward-ladder-1796184187.sanitized.jsonl.gz": "7cd502cbdf669a8035c9b95a4dba418b56f852b4d761ef58dd065e25341cc109",
+    "mac-actors4-ward-ladder-1796184316.sanitized.jsonl.gz": "362496ecafe0759d7a94b79a19fc1df55e645528188327a9c9549500e1ea41b8",
+    "mac-actors4-ward-ladder-1796184528.sanitized.jsonl.gz": "b3c6297b6cdb494914ac5eeef42c79948b4c79144b8f4086a9f3a135e6c815fc",
+    "native-actors1-run-1796184432-1317.sanitized.jsonl.gz": "4258ccad477c4d35c4f3541a3ab04aed2ff7dbba34a9803cc9e55d39b9e9bc64",
+    "native-actors4-run-1796184387-1333.sanitized.jsonl.gz": "4ee1c584f068b5affa784784168d587fc042d27b0ab77b160021a995f754a882",
+    "native-actors4-run-1796184484-2819.sanitized.jsonl.gz": "736b64af5e223b9f3b112dddd0737f7a1a551e41586a4d879876a7e3b211f1e5"
+  },
+  "overallSsPass": false,
+  "ssGate": 85.5,
+  "verdict": "SS-FAIL (mac1 fresh 87.029 / xr 88.407 Hz -> SS-PASS; mac4 fresh 81.483 / xr 87.748 Hz -> SS-FAIL; mac4 fresh 81.719 / xr 87.464 Hz -> SS-FAIL; native1 89.971 fps -> SS-PASS; native4 51.778 fps -> SS-FAIL; native4 51.53 fps -> SS-FAIL); gated until >= 85.5 sustained; no production/worn claim",
+  "warmupSec": 5.0
+}

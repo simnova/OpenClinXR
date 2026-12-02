@@ -1,0 +1,194 @@
+{
+  "taskId": "tsk_b7a0426f2e79c84f",
+  "verdict": "MAC_FOUR_ACTOR_ADVANTAGE_REPEATED_FIDELITY_GATE_NOT_MET",
+  "baseline": "One versus four rigged copies of the pinned Ward actor using the same clip with independent skinning and phased motion. 4x MSAA and live 2048x2048 shadows at stride 2 on both routes.",
+  "fourActorRunsRepeated": true,
+  "macFourFreshGateHz": 85.5,
+  "fidelityIncreaseExecuted": false,
+  "findings": [
+    "The Mac relay delivered 81.483 and 81.719 fresh stereo pairs/s at four actors, up from Quest standalone at 51.778 and 51.530. One actor delivered 87.029 on relay and 89.971 standalone.",
+    "The Mac-side drop followed lower source admission and longer capture-to-later-eye completion. Gateway successful-write p95 remained below 0.9 ms.",
+    "Both Mac four-actor trials drew all five yaw phases without coverage rejection, and both missed the 85.5 fresh-pair/s screen for supersampling."
+  ],
+  "limits": [
+    "Off-head application delivery measurements. Standalone used a stationary native pose at 1680x1760 per eye, while the 1792x1792 relay used signed yaw camera offsets.",
+    "No matched decoded image comparison, worn motion or relay-side headset power measurement.",
+    "Current events cannot separate render, 4x resolve, conversion, queued work and encoder service on the Mac. Four copies of one asset are a scaling fixture."
+  ],
+  "recoveredHarnessIssue": "Native preflight initially encountered an empty reverse-route listing; the parser now skips blank rows and cleanup runs on normal and error exits. No hardware measurement was attempted in that failed preflight.",
+  "evidence": [
+    "proof/complete/trace.jsonl",
+    "proof/complete/summary.json",
+    "grok-review.json"
+  ],
+  "runs": [
+    {
+      "id": "four-realism-mac-actors1-ward-ladder-1796184187",
+      "route": "mac-relay",
+      "actors": 1,
+      "validity": "physical-quest-off-head",
+      "dwellSec": 32,
+      "samples": 4,
+      "raster": [
+        1792,
+        1792
+      ],
+      "bitrateMbpsPerEye": 12,
+      "shadowMap": [
+        2048,
+        2048
+      ],
+      "shadowStride": 2,
+      "freshStereoHz": 87.029,
+      "xrRafHz": 88.407,
+      "maxFreshGapMs": 38.6,
+      "captureToLaterEyeP95Ms": 25.6,
+      "gatewayWriteP95Ms": 0.835,
+      "coverageRejects": 0,
+      "yawSubmit": {
+        "-4": 437,
+        "-1": 442,
+        "0": 853,
+        "1": 613,
+        "4": 439
+      },
+      "preAdmissionDrops": 16,
+      "postBackpressureSkips": 0,
+      "archive": "proof/complete/raw/mac-actors1-ward-ladder-1796184187.sanitized.jsonl.gz"
+    },
+    {
+      "id": "four-realism-mac-actors4-ward-ladder-1796184316",
+      "route": "mac-relay",
+      "actors": 4,
+      "validity": "physical-quest-off-head",
+      "dwellSec": 32,
+      "samples": 4,
+      "raster": [
+        1792,
+        1792
+      ],
+      "bitrateMbpsPerEye": 12,
+      "shadowMap": [
+        2048,
+        2048
+      ],
+      "shadowStride": 2,
+      "freshStereoHz": 81.483,
+      "xrRafHz": 87.748,
+      "maxFreshGapMs": 47.8,
+      "captureToLaterEyeP95Ms": 41.3,
+      "gatewayWriteP95Ms": 0.877,
+      "coverageRejects": 0,
+      "yawSubmit": {
+        "-4": 402,
+        "-1": 408,
+        "0": 799,
+        "1": 570,
+        "4": 412
+      },
+      "preAdmissionDrops": 139,
+      "postBackpressureSkips": 34,
+      "archive": "proof/complete/raw/mac-actors4-ward-ladder-1796184316.sanitized.jsonl.gz"
+    },
+    {
+      "id": "four-realism-mac-actors4-ward-ladder-1796184528",
+      "route": "mac-relay",
+      "actors": 4,
+      "validity": "physical-quest-off-head",
+      "dwellSec": 32,
+      "samples": 4,
+      "raster": [
+        1792,
+        1792
+      ],
+      "bitrateMbpsPerEye": 12,
+      "shadowMap": [
+        2048,
+        2048
+      ],
+      "shadowStride": 2,
+      "freshStereoHz": 81.719,
+      "xrRafHz": 87.464,
+      "maxFreshGapMs": 47.7,
+      "captureToLaterEyeP95Ms": 41.2,
+      "gatewayWriteP95Ms": 0.842,
+      "coverageRejects": 0,
+      "yawSubmit": {
+        "-4": 405,
+        "-1": 408,
+        "0": 808,
+        "1": 581,
+        "4": 413
+      },
+      "preAdmissionDrops": 118,
+      "postBackpressureSkips": 33,
+      "archive": "proof/complete/raw/mac-actors4-ward-ladder-1796184528.sanitized.jsonl.gz"
+    },
+    {
+      "id": "four-realism-native-actors1-run-1796184432-1317",
+      "route": "quest-standalone",
+      "actors": 1,
+      "validity": "physical-quest-off-head",
+      "dwellSec": 32,
+      "samples": 4,
+      "raster": [
+        1680,
+        1760
+      ],
+      "shadowMap": [
+        2048,
+        2048
+      ],
+      "shadowStride": 2,
+      "requestedHz": 90,
+      "freshStereoHz": 89.971,
+      "maxFreshGapMs": 18.18,
+      "liveActorSeconds": null,
+      "archive": "proof/complete/raw/native-actors1-run-1796184432-1317.sanitized.jsonl.gz"
+    },
+    {
+      "id": "four-realism-native-actors4-run-1796184387-1333",
+      "route": "quest-standalone",
+      "actors": 4,
+      "validity": "physical-quest-off-head",
+      "dwellSec": 32,
+      "samples": 4,
+      "raster": [
+        1680,
+        1760
+      ],
+      "shadowMap": [
+        2048,
+        2048
+      ],
+      "shadowStride": 2,
+      "requestedHz": 90,
+      "freshStereoHz": 51.778,
+      "maxFreshGapMs": 26.223,
+      "liveActorSeconds": 38.3075,
+      "archive": "proof/complete/raw/native-actors4-run-1796184387-1333.sanitized.jsonl.gz"
+    },
+    {
+      "id": "four-realism-native-actors4-run-1796184484-2819",
+      "route": "quest-standalone",
+      "actors": 4,
+      "validity": "physical-quest-off-head",
+      "dwellSec": 32,
+      "samples": 4,
+      "raster": [
+        1680,
+        1760
+      ],
+      "shadowMap": [
+        2048,
+        2048
+      ],
+      "shadowStride": 2,
+      "requestedHz": 90,
+      "freshStereoHz": 51.53,
+      "maxFreshGapMs": 26.33,
+      "liveActorSeconds": 38.285,
+      "archive": "proof/complete/raw/native-actors4-run-1796184484-2819.sanitized.jsonl.gz"
+    }
+  ]
+}
