@@ -1,0 +1,109 @@
+{
+  "taskId": "tsk_9a975979e9b2fd13",
+  "verdict": "REJECT_POLL_OVERLAP_NO_REPEATABLE_THROUGHPUT_GAIN",
+  "scope": "Physical Quest 3 off-head, 32s AB and BA matched fixture, exact30 receiver, shared four high-detail actors, 4x MSAA 1792\u00b2 per eye, 12 Mbps/eye and full live shadows.",
+  "outcomes": {
+    "forwardDeltaHz": 1.182,
+    "reversedDeltaHz": -0.042,
+    "encoderPreAdmissionSkipsForward": [
+      25,
+      46
+    ],
+    "encoderPreAdmissionSkipsReversed": [
+      38,
+      63
+    ]
+  },
+  "verified": "Single-flight pre-issue/reject/cleanup works, no pose/coverage rejects or poll errors in four arms.",
+  "limitations": [
+    "Diagnostic off-head only. Gate unmet in all arms.",
+    "Prototype field immediate was read after await and is excluded. Kicks, joined and pose-order counters remain directly useful."
+  ],
+  "next": "Keep stock pose-long scheduling. Prioritize validated receiver draw sync and separately repair the measured sender pending-overflow event.",
+  "trials": [
+    {
+      "batch": "ward-ladder-1796189531",
+      "arm": "overlap-stock",
+      "order": "run-20261202T053211Z-82802",
+      "dwellSec": 32,
+      "freshStereoHz": 84.116,
+      "xrRafHz": 86.628,
+      "sourceAdmitHz": 84.672,
+      "coverageRejects": 0,
+      "pollErrors": 0,
+      "skippedAtEncoder": 25,
+      "backpressureSkips": 4,
+      "pendingOverflows": 0,
+      "latestPoseSeq": 2746,
+      "encodeCalls": 2678,
+      "overlapObserved": null,
+      "archive": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/sender-poll-overlap/run-20261202T053211Z-82802/runs/overlap-stock/ward-ladder-1796189531"
+    },
+    {
+      "batch": "ward-ladder-1796189569",
+      "arm": "overlap-treatment",
+      "order": "run-20261202T053211Z-82802",
+      "dwellSec": 32,
+      "freshStereoHz": 85.298,
+      "xrRafHz": 86.889,
+      "sourceAdmitHz": 85.204,
+      "coverageRejects": 0,
+      "pollErrors": 0,
+      "skippedAtEncoder": 46,
+      "backpressureSkips": 0,
+      "pendingOverflows": 0,
+      "latestPoseSeq": 2750,
+      "encodeCalls": 2674,
+      "overlapObserved": {
+        "kicks": 2720,
+        "joined": 2719,
+        "gaps": 23,
+        "stale": 0,
+        "maxInflight": 1
+      },
+      "archive": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/sender-poll-overlap/run-20261202T053211Z-82802/runs/overlap-treatment/ward-ladder-1796189569"
+    },
+    {
+      "batch": "ward-ladder-1796189650",
+      "arm": "overlap-treatment",
+      "order": "run-20261202T053410Z-84484",
+      "dwellSec": 32,
+      "freshStereoHz": 84.31,
+      "xrRafHz": 85.911,
+      "sourceAdmitHz": 84.272,
+      "coverageRejects": 0,
+      "pollErrors": 0,
+      "skippedAtEncoder": 63,
+      "backpressureSkips": 2,
+      "pendingOverflows": 0,
+      "latestPoseSeq": 2744,
+      "encodeCalls": 2650,
+      "overlapObserved": {
+        "kicks": 2715,
+        "joined": 2714,
+        "gaps": 23,
+        "stale": 0,
+        "maxInflight": 1
+      },
+      "archive": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/sender-poll-overlap/run-20261202T053410Z-84484/runs/overlap-treatment/ward-ladder-1796189650"
+    },
+    {
+      "batch": "ward-ladder-1796189688",
+      "arm": "overlap-stock",
+      "order": "run-20261202T053410Z-84484",
+      "dwellSec": 32,
+      "freshStereoHz": 84.352,
+      "xrRafHz": 86.138,
+      "sourceAdmitHz": 84.52,
+      "coverageRejects": 0,
+      "pollErrors": 0,
+      "skippedAtEncoder": 38,
+      "backpressureSkips": 0,
+      "pendingOverflows": 0,
+      "latestPoseSeq": 2727,
+      "encodeCalls": 2661,
+      "overlapObserved": null,
+      "archive": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/sender-poll-overlap/run-20261202T053410Z-84484/runs/overlap-stock/ward-ladder-1796189688"
+    }
+  ]
+}
