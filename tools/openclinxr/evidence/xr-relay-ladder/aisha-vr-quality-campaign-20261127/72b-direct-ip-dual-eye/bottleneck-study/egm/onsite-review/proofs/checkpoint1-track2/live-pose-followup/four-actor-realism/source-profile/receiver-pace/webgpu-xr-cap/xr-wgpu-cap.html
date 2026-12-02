@@ -1,0 +1,222 @@
+<!doctype html>
+<!-- xr-wgpu-cap.html — plain Quest off-head XRGPUBinding capability proof, no media.
+  Independent of sibling webgpu-xr/ (owned by separate worker). No imports,
+  no WebTransport, no WebCodecs decode, no WebGL, no macro capture.
+  Pattern follows immersive-web/webxr-samples webgpu/vr-barebones.html:
+    adapter = requestAdapter({xrCompatible:true}) [pre-ready, before gesture]
+    gesture: requestSession('immersive-vr',{requiredFeatures:['webgpu']})
+    binding = new XRGPUBinding(session, device)
+    layer = binding.createProjectionLayer({colorFormat})
+    session.updateRenderState({layers:[layer]})
+    frame loop: binding.getViewSubImage(layer, view) per REAL XRView,
+      one encoder, distinct clear per eye, setViewport, one queue.submit.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XRGPUBinding cap (plain)</title>
+<style>body{font-family:monospace;background:#111;color:#eee}button{font-size:18px;padding:10px 18px}#log{white-space:pre-wrap;font-size:12px}</style>
+</head>
+<body>
+<h3>XRGPUBinding capability (plain, no media)</h3>
+<button id="enter" disabled>preparing…</button>
+<pre id="log">boot</pre>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const logEl = $('log'), btn = $('enter');
+const TARGET = 900; // real XR RAF callbacks to count
+const qs = new URLSearchParams(location.search);
+const WANT_SYNTH = qs.get('syntheticExt') === '1';
+
+const S = {
+  // availability
+  secure: window.isSecureContext, hasXR: !!navigator.xr, hasGPU: !!navigator.gpu,
+  hasBinding: ('XRGPUBinding' in window), hasVideoFrame: (typeof VideoFrame !== 'undefined'),
+  sessionSupported: null, sessionSupportedErr: null,
+  // adapter/device (prepared BEFORE ready / before gesture)
+  adapterRequested: 0, adapterNull: null, adapterInfo: '',
+  deviceRequested: 0, deviceNull: null, extTexType: null,
+  // session/binding/layer
+  colorFormat: null, layerCreated: false,
+  // loop
+  xrCallbacks: 0, trackedTwoView: 0, submitted: 0,
+  eyeOrder: [], viewportL: null, viewportR: null,
+  descL: null, descR: null, texW: null, texH: null,
+  firstPoseMs: null,
+  // synthetic isolated sample (NOT hardware decode)
+  synthExt: null,
+  // errors + nested request
+  syncErrors: 0, syncErrorFirst: null, asyncErrors: 0, asyncErrorFirst: null,
+  request: { status: 'idle', error: null },
+  supported: null, reason: null, done: false, ready: false,
+};
+window.__nativeRequest = S.request;
+function say(m) { logEl.textContent += '\n' + m; }
+function noteSync(e) { S.syncErrors++; if (!S.syncErrorFirst) S.syncErrorFirst = String((e && e.message) || e); }
+function noteAsync(e) { S.asyncErrors++; if (!S.asyncErrorFirst) S.asyncErrorFirst = String((e && e.message) || e); }
+window.__wcap = S;
+window.__wcapDiag = () => JSON.parse(JSON.stringify(S));
+
+let adapter = null, device = null, session = null, binding = null, layer = null, refSpace = null;
+
+async function prepare() {
+  try {
+    if (navigator.xr) {
+      try { S.sessionSupported = await navigator.xr.isSessionSupported('immersive-vr'); }
+      catch (e) { S.sessionSupportedErr = String((e && e.message) || e); }
+    }
+    if (navigator.gpu) {
+      try { S.adapterRequested++; adapter = await navigator.gpu.requestAdapter({ xrCompatible: true }); }
+      catch (e) { noteSync(e); }
+      S.adapterNull = (adapter == null);
+      if (adapter) {
+        try { const i = adapter.info || {}; S.adapterInfo = [i.vendor, i.architecture, i.device, i.description].filter(Boolean).join(' | '); }
+        catch { S.adapterInfo = 'adapter.info unreadable'; }
+        try { S.deviceRequested++; device = await adapter.requestDevice(); }
+        catch (e) { noteSync(e); }
+        S.deviceNull = (device == null);
+        if (device) {
+          S.extTexType = typeof device.importExternalTexture;
+          try { device.addEventListener('uncapturederror', (ev) => noteAsync(ev && ev.error)); } catch {}
+          try { device.lost.then((info) => noteAsync(new Error('device.lost:' + ((info && info.reason) || 'lost'))), () => {}); } catch {}
+        }
+      }
+    }
+  } catch (e) { noteSync(e); }
+  S.ready = !!(S.hasXR && S.hasGPU && S.hasBinding && adapter && device);
+  btn.disabled = false;
+  btn.textContent = S.ready ? 'Enter VR (cap ' + TARGET + ')' : 'Enter VR (probe anyway)';
+  say('ready=' + S.ready + ' xr=' + S.hasXR + ' gpu=' + S.hasGPU + ' bind=' + S.hasBinding +
+      ' supp=' + S.sessionSupported + ' adapterNull=' + S.adapterNull + ' extTex=' + S.extTexType);
+}
+btn.addEventListener('click', () => {
+  // FIRST statement in gesture: real session request (never bypass prompt).
+  let p = null;
+  S.request.status = 'pending'; S.request.error = null;
+  window.__nativeRequest = S.request;
+  try {
+    p = navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['webgpu'], optionalFeatures: ['local-floor'] });
+    p.then(() => { S.request.status = 'resolved'; }, (e) => { S.request.status = 'rejected'; S.request.error = [e && e.name, e && e.message].filter(Boolean).join(':'); });
+  } catch (e) {
+    S.request.status = 'threw'; S.request.error = String((e && e.message) || e);
+    S.supported = false; S.reason = 'requestSession threw: ' + S.request.error; S.done = true; return;
+  }
+  runCap(p);
+});
+
+async function runCap(sessionPromise) {
+  btn.disabled = true;
+  const t0 = performance.now();
+  try {
+    session = await sessionPromise;
+  } catch (e) { S.supported = false; S.reason = 'session rejected: ' + String((e && e.message) || e); S.done = true; say(S.reason); return; }
+  try { binding = new XRGPUBinding(session, device); }
+  catch (e) { noteSync(e); S.supported = false; S.reason = 'new XRGPUBinding threw: ' + String((e && e.message) || e); S.done = true; try { await session.end(); } catch {} return; }
+  try { S.colorFormat = binding.getPreferredColorFormat(); }
+  catch (e) { noteSync(e); S.supported = false; S.reason = 'getPreferredColorFormat threw'; S.done = true; try { await session.end(); } catch {} return; }
+  try { layer = binding.createProjectionLayer({ colorFormat: S.colorFormat }); S.layerCreated = true; }
+  catch (e) { noteSync(e); S.supported = false; S.reason = 'createProjectionLayer threw'; S.done = true; try { await session.end(); } catch {} return; }
+  try { refSpace = await session.requestReferenceSpace('local-floor'); }
+  catch { try { refSpace = await session.requestReferenceSpace('viewer'); } catch (e) { S.supported = false; S.reason = 'no refSpace'; S.done = true; try { await session.end(); } catch {} return; } }
+  try { session.updateRenderState({ layers: [layer] }); }
+  catch (e) { noteSync(e); S.supported = false; S.reason = 'updateRenderState threw'; S.done = true; try { await session.end(); } catch {} return; }
+  let rateAsked = false;
+  let rafStart = 0, rafEnd = 0, rafCount = 0;
+  say('session live, drawing ' + TARGET + ' (L=red R=green)…');
+  await new Promise((resolve) => {
+    const to = setTimeout(resolve, 20000);
+    const onFrame = (t, frame) => {
+      if (S.done) return;
+      S.xrCallbacks++;
+      if (S.xrCallbacks > 30) {
+        if (!rafCount) rafStart = t;
+        rafEnd = t;
+        rafCount++;
+      }
+      try {
+        const pose = frame.getViewerPose(refSpace);
+        const views = pose ? pose.views : null;
+        if (views && views.length >= 2) {
+          if (S.trackedTwoView === 0) {
+            S.eyeOrder = [views[0].eye, views[1].eye];
+            S.firstPoseMs = Math.round((performance.now() - t0) * 10) / 10;
+          }
+          let subs;
+          try { subs = [binding.getViewSubImage(layer, views[0]), binding.getViewSubImage(layer, views[1])]; }
+          catch (e) { noteSync(e); session.requestAnimationFrame(onFrame); return; }
+          // indexed descriptors: per-eye viewport + view-descriptor JSON
+          try {
+            const vpL = subs[0].viewport, vpR = subs[1].viewport;
+            if (S.trackedTwoView === 0) {
+              const viewportShape = v => ({ x: v.x, y: v.y, width: v.width, height: v.height });
+              S.viewportL = viewportShape(vpL); S.viewportR = viewportShape(vpR);
+              try { S.descL = JSON.parse(JSON.stringify(subs[0].getViewDescriptor())); } catch { S.descL = 'unreadable'; }
+              try { S.descR = JSON.parse(JSON.stringify(subs[1].getViewDescriptor())); } catch { S.descR = 'unreadable'; }
+              try { S.texW = subs[0].colorTexture.width || null; S.texH = subs[0].colorTexture.height || null; } catch { /* optional */ }
+            }
+            // distinct solid colors: L red, R green (eye order as presented)
+            const enc = device.createCommandEncoder();
+            const clears = [[1, 0, 0, 1], [0, 1, 0, 1]];
+            for (let eye = 0; eye < 2; eye++) {
+              const sub = subs[eye];
+              const view = sub.colorTexture.createView(sub.getViewDescriptor());
+              const pass = enc.beginRenderPass({ colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: clears[eye] }] });
+              const vp = sub.viewport;
+              try { pass.setViewport(vp.x, vp.y, vp.width, vp.height, 0, 1); } catch (e) { try { pass.end(); } catch {} noteSync(e); session.requestAnimationFrame(onFrame); return; }
+              pass.end();
+            }
+            device.queue.submit([enc.finish()]);
+            S.submitted++;
+          } catch (e) { noteSync(e); }
+          S.trackedTwoView++;
+        }
+      } catch (e) { noteSync(e); }
+      if (!rateAsked) {
+        rateAsked = true;
+        S.reportedFrameRateBefore = session.frameRate ?? null;
+        if (typeof session.updateTargetFrameRate === 'function') {
+          S.rateRequest90 = 'pending';
+          Promise.resolve(session.updateTargetFrameRate(90)).then(
+            () => { S.rateRequest90 = 'resolved'; S.reportedFrameRateAfter = session.frameRate ?? null; },
+            () => { S.rateRequest90 = 'rejected'; },
+          );
+        } else S.rateRequest90 = 'absent';
+      }
+      if (S.xrCallbacks >= TARGET) { clearTimeout(to); resolve(); return; }
+      session.requestAnimationFrame(onFrame);
+    };
+    session.requestAnimationFrame(onFrame);
+  });
+  S.measuredCallbackHz = rafCount > 1 && rafEnd > rafStart
+    ? 1000 * (rafCount - 1) / (rafEnd - rafStart) : null;
+  // optional strictly-isolated synthetic VideoFrame sample (NOT hardware decode)
+  if (WANT_SYNTH && typeof VideoFrame !== 'undefined' && device) {
+    try {
+      const c = document.createElement('canvas'); c.width = 2; c.height = 2;
+      const g = c.getContext('2d'); g.fillStyle = '#f00'; g.fillRect(0, 0, 2, 2);
+      const vf = new VideoFrame(c, { timestamp: 0 });
+      const out = {};
+      try { const t = device.importExternalTexture({ source: vf }); out.L = (!!t); if (t && t.destroy) { try { t.destroy(); } catch {} } } catch (e) { out.Lerr = String((e && e.message) || e); }
+      try { const t2 = device.importExternalTexture({ source: vf }); out.R = (!!t2); if (t2 && t2.destroy) { try { t2.destroy(); } catch {} } } catch (e) { out.Rerr = String((e && e.message) || e); }
+      out.synthetic = true; out.note = 'synthetic 2x2 canvas VideoFrame only; NOT hardware decoded import proof';
+      try { vf.close(); } catch {}
+      S.synthExt = out;
+    } catch (e) { S.synthExt = { synthetic: true, error: String((e && e.message) || e) }; }
+  }
+  const okEyes = (S.eyeOrder.includes('left') && S.eyeOrder.includes('right'));
+  const okVp = (S.viewportL && S.viewportR && S.viewportL.width > 0 && S.viewportR.width > 0 && S.viewportL.height > 0 && S.viewportR.height > 0);
+  if (S.xrCallbacks >= TARGET && S.trackedTwoView >= 1 && okEyes && okVp && S.submitted >= 1) {
+    S.supported = true;
+  } else {
+    S.supported = false;
+    S.reason = 'gate failed: callbacks=' + S.xrCallbacks + ' tracked=' + S.trackedTwoView + ' eyes=' + JSON.stringify(S.eyeOrder) + ' submitted=' + S.submitted;
+  }
+  S.done = true;
+  say((S.supported ? 'CAPABLE' : 'NOT-CAPABLE') + ' callbacks=' + S.xrCallbacks + ' tracked=' + S.trackedTwoView + ' submitted=' + S.submitted);
+  try { await session.end(); } catch (e) { noteSync(e); }
+}
+prepare();
+</script>
+</body>
+</html>

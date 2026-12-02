@@ -24,7 +24,7 @@
 #
 # Usage:
 #   sh run-receiver-pace.sh --cpu-preflight
-#   sh run-receiver-pace.sh pace-baseline|pace-instrument|texture-reuse|texture-instrument|upload-census|upload-census-tex|suite
+#   sh run-receiver-pace.sh pace-baseline|pace-instrument|texture-reuse|texture-instrument|upload-census|upload-census-tex|draw-census|frozen-control|frozen-upload|early-raf-control|early-raf|fbo-validation-control|fbo-validation|tex-bank-control|tex-bank-early|tex-bank-optical|wgpu-xr-control|wgpu-xr|wgpu-xr-parity|suite
 set -eu
 HARNESS=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 RECEIVER=$(CDPATH= cd -- "$HARNESS/.." && pwd)
@@ -55,7 +55,7 @@ trap cleanup_job EXIT INT TERM
 
 usage() {
   echo "usage: sh run-receiver-pace.sh --cpu-preflight" >&2
-  echo "       sh run-receiver-pace.sh pace-baseline|pace-instrument|texture-reuse|texture-instrument|upload-census|upload-census-tex|suite" >&2
+  echo "       sh run-receiver-pace.sh pace-baseline|pace-instrument|texture-reuse|texture-instrument|upload-census|upload-census-tex|draw-census|frozen-control|frozen-upload|early-raf-control|early-raf|fbo-validation-control|fbo-validation|tex-bank-control|tex-bank-early|tex-bank-optical|wgpu-xr-control|wgpu-xr|wgpu-xr-parity|suite" >&2
   exit 2
 }
 
@@ -204,16 +204,38 @@ guard_device() {
 run_arm() {
   # $1 = pace-baseline | pace-instrument | texture-reuse
   label=$1
-  guard_device "$label"
+  if [ "${Q72_RECEIVER_STAGE_ONLY:-0}" != 1 ]; then guard_device "$label"; fi
   HW=$FOUR_ACTOR/hardware
   INSTR=$SKEL/../instrument
   SEALED=$SEALED_CAMPAIGN
   [ -r "$HW/stage.sh" ] || { echo "stage.sh missing" >&2; exit 1; }
   stage_runner
+  dwell=${Q72_RECEIVER_DWELL_SEC:-32}
+  gwdir=$FOLLOWUP/ward-encoded/transport
+  pairs_max=4200
+  batch_cap=140
+  trace=1
+  dwell_patch=''
+  case "$dwell" in
+    32) ;;
+    120)
+      gwdir=${SUSTAINED_GWDIR:?120 second runs require the 12000-pair private gateway}
+      [ -x "$gwdir/launch.sh" ] || { echo "12000-pair private gateway launcher missing" >&2; exit 2; }
+      pairs_max=12000
+      batch_cap=300
+      trace=${Q72_RECEIVER_SUSTAINED_TRACE:-0}
+      dwell_patch=":$RECEIVER/../sustained/sustained-receipt-cap.patch"
+      (cd "$JOB_TMP" && patch --batch -s -p1 -i "$RECEIVER/sustained-adapter/receiver-sustained-cdp.patch")
+      node --check "$JOB_TMP/ward-60612-cdp.mjs" ;;
+    *) echo "receiver dwell must be 32 or 120 seconds" >&2; exit 2 ;;
+  esac
   # Per-arm receiver env (allowlisted only). Baseline: neither flag.
   Q72_RECEIVER_PACE=0
   Q72_RECEIVER_TEXREUSE=0
   Q72_RECEIVER_CENSUS=0
+  Q72_RECEIVER_EXTENSION=''
+  Q72_RECEIVER_EXTENSION_APPLIER=''
+  Q72_RECEIVER_ENABLE_EXTENSION=0
   Q72_RECEIVER_PACE_APPLIER=$PACE_APPLIER
   Q72_RECEIVER_TEX_APPLIER=$TEX_APPLIER
   case "$label" in
@@ -223,6 +245,48 @@ run_arm() {
     texture-instrument) Q72_RECEIVER_PACE=1; Q72_RECEIVER_TEXREUSE=1 ;;
     upload-census) Q72_RECEIVER_PACE=1; Q72_RECEIVER_CENSUS=1 ;;
     upload-census-tex) Q72_RECEIVER_PACE=1; Q72_RECEIVER_CENSUS=1; Q72_RECEIVER_TEXREUSE=1 ;;
+    draw-census)
+      Q72_RECEIVER_PACE=1; Q72_RECEIVER_CENSUS=1
+      Q72_RECEIVER_EXTENSION=draw-census
+      Q72_RECEIVER_EXTENSION_APPLIER=$RECEIVER/draw-census/apply-draw-census.mjs
+      Q72_RECEIVER_ENABLE_EXTENSION=1 ;;
+    frozen-control|frozen-upload)
+      Q72_RECEIVER_PACE=1; Q72_RECEIVER_CENSUS=1
+      Q72_RECEIVER_EXTENSION=freeze-upload
+      Q72_RECEIVER_EXTENSION_APPLIER=$RECEIVER/frozen-upload/apply-frozen-upload.mjs
+      if [ "$label" = "frozen-upload" ]; then Q72_RECEIVER_ENABLE_EXTENSION=1; fi ;;
+    wgpu-xr-parity)
+      [ "$dwell" = 32 ] || { echo "WebGPU parity witness requires the short optical run" >&2; exit 2; }
+      Q72_RECEIVER_EXTENSION=wgpu-xr-parity
+      Q72_RECEIVER_EXTENSION_APPLIER=$RECEIVER/webgpu-xr-optical/apply-parity-tap.mjs
+      Q72_RECEIVER_ENABLE_EXTENSION=1
+      node "$RECEIVER/webgpu-xr-optical/stage-parity-cdp.mjs" "$JOB_TMP/ward-60612-cdp.mjs" ;;
+    wgpu-xr-control|wgpu-xr)
+      Q72_RECEIVER_EXTENSION=wgpu-xr
+      Q72_RECEIVER_EXTENSION_APPLIER=$RECEIVER/webgpu-xr/apply-wgpu-xr-overlay.mjs
+      if [ "$label" = "wgpu-xr" ]; then Q72_RECEIVER_ENABLE_EXTENSION=1; fi ;;
+    tex-bank-optical)
+      [ "$dwell" = 32 ] || { echo "bank witness requires the short optical run" >&2; exit 2; }
+      Q72_RECEIVER_PACE=1; Q72_RECEIVER_CENSUS=1
+      Q72_RECEIVER_EXTENSION=tex-bank-optical
+      Q72_RECEIVER_EXTENSION_APPLIER=$RECEIVER/texture-bank-optical/apply-tex-bank-optical.mjs
+      Q72_RECEIVER_ENABLE_EXTENSION=1
+      node "$RECEIVER/texture-bank-optical/stage-optical-cdp.mjs" "$JOB_TMP/ward-60612-cdp.mjs" ;;
+    tex-bank-control|tex-bank-early)
+      Q72_RECEIVER_PACE=1; Q72_RECEIVER_CENSUS=1
+      Q72_RECEIVER_EXTENSION=tex-bank-early
+      Q72_RECEIVER_EXTENSION_APPLIER=$RECEIVER/texture-bank-early/apply-tex-bank-early.mjs
+      if [ "$label" = "tex-bank-early" ]; then Q72_RECEIVER_ENABLE_EXTENSION=1; fi ;;
+    fbo-validation-control|fbo-validation)
+      Q72_RECEIVER_PACE=1; Q72_RECEIVER_CENSUS=1
+      Q72_RECEIVER_EXTENSION=fbo-validation
+      Q72_RECEIVER_EXTENSION_APPLIER=$RECEIVER/fbo-validation/apply-fbo-draw-validation.mjs
+      if [ "$label" = "fbo-validation" ]; then Q72_RECEIVER_ENABLE_EXTENSION=1; fi ;;
+    early-raf-control|early-raf)
+      Q72_RECEIVER_PACE=1
+      Q72_RECEIVER_EXTENSION=early-raf
+      Q72_RECEIVER_EXTENSION_APPLIER=$RECEIVER/early-raf/apply-early-raf.mjs
+      if [ "$label" = "early-raf" ]; then Q72_RECEIVER_ENABLE_EXTENSION=1; fi ;;
     *) echo "unknown arm $label" >&2; exit 2 ;;
   esac
   echo "receiver arm=$label pace=$Q72_RECEIVER_PACE tex=$Q72_RECEIVER_TEXREUSE job_tmp=$JOB_TMP"
@@ -238,6 +302,10 @@ run_arm() {
   cp "$LIVE/ward-encoded-driver.js" "$JOB_TMP/timed/ward-encoded-driver.js.stock"
   node "$INSTR/apply-timing-overlay.mjs" --in "$LIVE/ward-encoded-driver.js" --out "$JOB_TMP/timed/ward-encoded-driver.js"
   node "$INSTR/apply-timing-overlay.mjs" --mjs-in "$LIVE/ward-encoded.mjs" --mjs-out "$JOB_TMP/timed/ward-encoded.mjs"
+  if [ "${Q72_RECEIVER_SENDER_QUEUE_GUARD:-0}" = 1 ]; then
+    node "$INSTR/../sender-overflow/apply-sender-overflow.mjs" --mode overflow       --in "$JOB_TMP/timed/ward-encoded-driver.js" --out "$JOB_TMP/timed/guarded-driver.js"
+    mv "$JOB_TMP/timed/guarded-driver.js" "$JOB_TMP/timed/ward-encoded-driver.js"
+  fi
   node --check "$JOB_TMP/timed/ward-encoded-driver.js"
   node --check "$JOB_TMP/timed/ward-encoded.mjs"
   node "$SKEL_HARNESS/apply-skeleton-overlay.mjs" --mode share --in "$MAC/ward/ward.mjs.4" --out "$JOB_TMP/ward.mjs.share"
@@ -257,16 +325,34 @@ PYEOF
   cp "$JOB_TMP/ward.mjs.share" "$MAC/ward/ward.mjs"
   node --check "$MAC/ward/ward.mjs"
   grep -q "withIntraActorSkeletonShare" "$MAC/ward/ward.mjs" || { echo "share treatment missing" >&2; exit 1; }
+  case "${Q72_RECEIVER_SOURCE_TREATMENT:-stock}" in
+    stock) ;;
+    shadow-2048-stride1|shadow-4096-stride1)
+      case "$Q72_RECEIVER_SOURCE_TREATMENT" in
+        shadow-2048-stride1) shadow_size=2048 ;;
+        shadow-4096-stride1) shadow_size=4096 ;;
+      esac
+      node "$INSTR/../realism-lighting/apply-lighting-overlay.mjs" --shadow --stride 1 \
+        --size "$shadow_size" --in "$MAC/ward/ward.mjs" --out "$JOB_TMP/ward.source-treatment.mjs"
+      mv "$JOB_TMP/ward.source-treatment.mjs" "$MAC/ward/ward.mjs" ;;
+    *) echo "unknown source treatment" >&2; exit 2 ;;
+  esac
+
+  node --check "$MAC/ward/ward.mjs"
+  if [ "${Q72_RECEIVER_STAGE_ONLY:-0}" = 1 ]; then
+    echo "RECEIVER_SOURCE_STAGE_OK arm=$label source=${Q72_RECEIVER_SOURCE_TREATMENT:-stock}"
+    return
+  fi
   EVIDENCE="$HARNESS/runs/$label-$(date -u +%Y%m%dT%H%M%SZ)-$$"
   mkdir -p "$EVIDENCE/runs" "$EVIDENCE/logs"
   echo "=== arm $label evidence=$EVIDENCE ==="
   ( export WARD_SEALED_CAMPAIGN="$SEALED"
     export Q72_WARD_DIAGNOSTIC_LAUNCH="$FOLLOWUP/timeout-recovery/launch-fault.sh"
-    export Q72_FAULT_GWDIR="$FOLLOWUP/ward-encoded/transport"
+    export Q72_FAULT_GWDIR="$gwdir"
     export Q72_FAULT_MJSDIR="$JOB_TMP/timed"
     export Q72_WARD_DIAGNOSTIC_OUTPUT="$EVIDENCE/runs"
-    export Q72_WARD_DIAGNOSTIC_PATCH="$FOLLOWUP/ward-encoded/receiver-queue.patch:$FOLLOWUP/quest-pairing/receiver/receiver-match.patch:$FOLLOWUP/quest-pairing/receiver-age.patch"
-    export Q72_WARD_TRACE_DECODE=1
+    export Q72_WARD_DIAGNOSTIC_PATCH="$FOLLOWUP/ward-encoded/receiver-queue.patch:$FOLLOWUP/quest-pairing/receiver/receiver-match.patch:$FOLLOWUP/quest-pairing/receiver-age.patch$dwell_patch"
+    export Q72_WARD_TRACE_DECODE="$trace"
     export Q72_WARD_LIVE_PACER=pose Q72_WARD_LIVE_POLL=long
     export Q72_WARD_PAIR_TIMEOUT_MS=60 Q72_WARD_RX_QUEUE3=1
     export Q72_WARD_RX_MATCH=1 Q72_WARD_RX_AGE30=1 Q72_WARD_RX_FAST_INDEX=1
@@ -274,8 +360,9 @@ PYEOF
     export Q72_RECEIVER_PACE Q72_RECEIVER_TEXREUSE
     export Q72_RECEIVER_PACE_APPLIER Q72_RECEIVER_TEX_APPLIER
     export Q72_RECEIVER_CENSUS Q72_RECEIVER_CENSUS_APPLIER="$CENSUS_APPLIER"
+    export Q72_RECEIVER_EXTENSION Q72_RECEIVER_EXTENSION_APPLIER Q72_RECEIVER_ENABLE_EXTENSION
     python3 "$JOB_TMP/run-ward-ladder.py" \
-      "$FOLLOWUP" "$MAC" --rates 90 --bitrate 12 --dwell 32 --batch-max-sec 140
+      "$FOLLOWUP" "$MAC" --rates 90 --bitrate 12 --dwell "$dwell" --pairs-max "$pairs_max" --batch-max-sec "$batch_cap"
   ) > "$EVIDENCE/logs/$label.log" 2>&1 && rc=0 || rc=$?
   echo "arm $label rc=$rc (log $EVIDENCE/logs/$label.log)"
   batch=$(ls -dt "$EVIDENCE"/runs/ward-ladder-* 2>/dev/null | head -n 1)
@@ -288,7 +375,7 @@ PYEOF
 
 case "${1:-}" in
   --cpu-preflight) cpu_preflight ;;
-  pace-baseline|pace-instrument|texture-reuse|texture-instrument|upload-census|upload-census-tex) run_arm "$1" ;;
+  pace-baseline|pace-instrument|texture-reuse|texture-instrument|upload-census|upload-census-tex|draw-census|frozen-control|frozen-upload|early-raf-control|early-raf|fbo-validation-control|fbo-validation|tex-bank-control|tex-bank-early|tex-bank-optical|wgpu-xr-control|wgpu-xr|wgpu-xr-parity) run_arm "$1" ;;
   suite)
     guard_device "suite"
     for a in pace-baseline pace-instrument texture-reuse; do run_arm "$a"; done

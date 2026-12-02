@@ -1,0 +1,409 @@
+{
+  "taskId": "tsk_2a21341e501b7890",
+  "verdict": "QUEUE_AGE_CONTAINS_TEST_BURST_KEEP_EXPERIMENTAL",
+  "scope": "Physical Quest off-head, shared four-actor Mac Ward source, 1792\u00b2 per eye, 4x, full shadows, 12 Mbps per eye, WebGL texture bank; exact 5 delayed right-eye callbacks, 138 ms trigger.",
+  "previousDisposition": "The 50 ms gate referenced capture age. Keyframe startup violated it immediately, triggering 283 rekeys and no drawn pairs. This arm was rejected.",
+  "currentDisposition": "Use wait time since the later eye completed. Preserve codec dependencies and the existing maximum queue. Forward candidate (preceding the reversed control) held all five signed coverage phases with no overflow or epoch increment. This contains a reproduced post-burst cascade; the delayed gap remains.",
+  "metrics": {
+    "invalid-six-stock-a": {
+      "archive": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/sender-overflow/runs/fault-prod-stock-20261202T070438Z-94403/score.json",
+      "rung": "fault-prod-stock-20261202T070438Z-94403",
+      "faultMode": "none",
+      "faultHit": false,
+      "gw": {
+        "offers": 0,
+        "returns": 0,
+        "seq": null,
+        "holdCfgMs": null,
+        "measuredMs": null
+      },
+      "prod": {
+        "fired": true,
+        "held": 5,
+        "released": 5,
+        "firstSeq": 1
+      },
+      "containment": {
+        "epochFirst": 1,
+        "epochLast": 2,
+        "epochChanges": 1,
+        "overflowFirst": 0,
+        "overflowLast": 1,
+        "overflowDelta": 1,
+        "deferredFinal": null,
+        "staleAgeDropsFinal": null,
+        "blockerRecurs": null,
+        "postFaultOverflowDelta": null,
+        "twoCleanFramesMs": null,
+        "note": "containment only; injected 138ms delay is not claimed to disappear"
+      },
+      "pins": {
+        "raster": 1,
+        "frustum": 2,
+        "yawCycle": "0,1,-1,4,-4",
+        "bitrateMbps": 12,
+        "rate": 90,
+        "pinsOk": true
+      },
+      "phases": {
+        "0": {
+          "attempted": 776,
+          "drawn": 776
+        },
+        "1": {
+          "attempted": 601,
+          "drawn": 601
+        },
+        "4": {
+          "attempted": 431,
+          "drawn": 431
+        },
+        "-1": {
+          "attempted": 408,
+          "drawn": 408
+        },
+        "-4": {
+          "attempted": 436,
+          "drawn": 436
+        }
+      },
+      "uncoveredPhases": [],
+      "failClosed": "FAULT_NOT_HIT"
+    },
+    "invalid-six-stock-b": {
+      "archive": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/sender-overflow/runs/fault-prod-stock-20261202T070602Z-95870/score.json",
+      "rung": "fault-prod-stock-20261202T070602Z-95870",
+      "faultMode": "none",
+      "faultHit": false,
+      "gw": {
+        "offers": 0,
+        "returns": 0,
+        "seq": null,
+        "holdCfgMs": null,
+        "measuredMs": null
+      },
+      "prod": {
+        "fired": true,
+        "held": 5,
+        "released": 5,
+        "firstSeq": 1
+      },
+      "containment": {
+        "epochFirst": 1,
+        "epochLast": 2,
+        "epochChanges": 1,
+        "overflowFirst": 0,
+        "overflowLast": 1,
+        "overflowDelta": 1,
+        "deferredFinal": null,
+        "staleAgeDropsFinal": null,
+        "blockerRecurs": null,
+        "postFaultOverflowDelta": null,
+        "twoCleanFramesMs": null,
+        "note": "containment only; injected 138ms delay is not claimed to disappear"
+      },
+      "pins": {
+        "raster": 1,
+        "frustum": 2,
+        "yawCycle": "0,1,-1,4,-4",
+        "bitrateMbps": 12,
+        "rate": 90,
+        "pinsOk": true
+      },
+      "phases": {
+        "0": {
+          "attempted": 829,
+          "drawn": 829
+        },
+        "1": {
+          "attempted": 600,
+          "drawn": 600
+        },
+        "4": {
+          "attempted": 441,
+          "drawn": 441
+        },
+        "-1": {
+          "attempted": 416,
+          "drawn": 416
+        },
+        "-4": {
+          "attempted": 445,
+          "drawn": 445
+        }
+      },
+      "uncoveredPhases": [],
+      "failClosed": "FAULT_NOT_HIT"
+    },
+    "stock-forward": {
+      "archive": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/sender-overflow/runs/fault-prod-stock-20261202T070713Z-97194/score.json",
+      "rung": "fault-prod-stock-20261202T070713Z-97194",
+      "faultMode": "prod",
+      "faultHit": true,
+      "gw": {
+        "offers": 0,
+        "returns": 0,
+        "seq": null,
+        "holdCfgMs": null,
+        "measuredMs": null
+      },
+      "prod": {
+        "fired": true,
+        "held": 5,
+        "released": 5,
+        "firstSeq": 1,
+        "expectedCallbacks": 5
+      },
+      "containment": {
+        "epochFirst": 1,
+        "epochLast": 5,
+        "epochChanges": 4,
+        "overflowFirst": 0,
+        "overflowLast": 3,
+        "overflowDelta": 3,
+        "deferredFinal": null,
+        "staleAgeDropsFinal": null,
+        "blockerRecurs": true,
+        "postFaultOverflowDelta": 3,
+        "twoCleanFramesMs": 17.359,
+        "note": "containment only; injected 138ms delay is not claimed to disappear"
+      },
+      "pins": {
+        "raster": 1,
+        "frustum": 2,
+        "yawCycle": "0,1,-1,4,-4",
+        "bitrateMbps": 12,
+        "rate": 90,
+        "pinsOk": true
+      },
+      "phases": {
+        "0": {
+          "attempted": 753,
+          "drawn": 753
+        },
+        "1": {
+          "attempted": 599,
+          "drawn": 599
+        },
+        "4": {
+          "attempted": 437,
+          "drawn": 437
+        },
+        "-1": {
+          "attempted": 420,
+          "drawn": 420
+        },
+        "-4": {
+          "attempted": 441,
+          "drawn": 441
+        }
+      },
+      "uncoveredPhases": [],
+      "failClosed": null
+    },
+    "rejected-capture-age": {
+      "archive": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/sender-overflow/runs/fault-prod-overflow-20261202T070753Z-97777/score.json",
+      "rung": "fault-prod-overflow-20261202T070753Z-97777",
+      "faultMode": "prod",
+      "faultHit": true,
+      "gw": {
+        "offers": 0,
+        "returns": 0,
+        "seq": null,
+        "holdCfgMs": null,
+        "measuredMs": null
+      },
+      "prod": {
+        "fired": true,
+        "held": 5,
+        "released": 5,
+        "firstSeq": 1,
+        "expectedCallbacks": 5
+      },
+      "containment": {
+        "epochFirst": 1,
+        "epochLast": 284,
+        "epochChanges": 283,
+        "overflowFirst": 0,
+        "overflowLast": 0,
+        "overflowDelta": 0,
+        "deferredFinal": 0,
+        "staleAgeDropsFinal": 283,
+        "blockerRecurs": false,
+        "postFaultOverflowDelta": 0,
+        "twoCleanFramesMs": null,
+        "note": "containment only; injected 138ms delay is not claimed to disappear"
+      },
+      "pins": {
+        "raster": 1,
+        "frustum": 2,
+        "yawCycle": "0,1,-1,4,-4",
+        "bitrateMbps": 12,
+        "rate": 90,
+        "pinsOk": true
+      },
+      "phases": {
+        "0": {
+          "attempted": 0,
+          "drawn": 0
+        },
+        "1": {
+          "attempted": 0,
+          "drawn": 0
+        },
+        "4": {
+          "attempted": 0,
+          "drawn": 0
+        },
+        "-1": {
+          "attempted": 0,
+          "drawn": 0
+        },
+        "-4": {
+          "attempted": 0,
+          "drawn": 0
+        }
+      },
+      "uncoveredPhases": [
+        "0",
+        "1",
+        "4",
+        "-1",
+        "-4"
+      ],
+      "failClosed": null
+    },
+    "queue-age-v2": {
+      "archive": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/sender-overflow/runs/fault-prod-overflow-20261202T071547Z-5351/score.json",
+      "rung": "fault-prod-overflow-20261202T071547Z-5351",
+      "faultMode": "prod",
+      "faultHit": true,
+      "gw": {
+        "offers": 0,
+        "returns": 0,
+        "seq": null,
+        "holdCfgMs": null,
+        "measuredMs": null
+      },
+      "prod": {
+        "fired": true,
+        "held": 5,
+        "released": 5,
+        "firstSeq": 1,
+        "expectedCallbacks": 5
+      },
+      "containment": {
+        "epochFirst": 1,
+        "epochLast": 1,
+        "epochChanges": 0,
+        "overflowFirst": 0,
+        "overflowLast": 0,
+        "overflowDelta": 0,
+        "deferredFinal": 3,
+        "staleAgeDropsFinal": 0,
+        "blockerRecurs": false,
+        "postFaultOverflowDelta": 0,
+        "twoCleanFramesMs": 23.175,
+        "note": "containment only; injected 138ms delay is not claimed to disappear"
+      },
+      "pins": {
+        "raster": 1,
+        "frustum": 2,
+        "yawCycle": "0,1,-1,4,-4",
+        "bitrateMbps": 12,
+        "rate": 90,
+        "pinsOk": true
+      },
+      "phases": {
+        "0": {
+          "attempted": 832,
+          "drawn": 832
+        },
+        "1": {
+          "attempted": 605,
+          "drawn": 605
+        },
+        "4": {
+          "attempted": 443,
+          "drawn": 443
+        },
+        "-1": {
+          "attempted": 429,
+          "drawn": 429
+        },
+        "-4": {
+          "attempted": 436,
+          "drawn": 436
+        }
+      },
+      "uncoveredPhases": [],
+      "failClosed": null
+    },
+    "stock-reverse": {
+      "archive": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/sender-overflow/runs/fault-prod-stock-20261202T071626Z-6097/score.json",
+      "rung": "fault-prod-stock-20261202T071626Z-6097",
+      "faultMode": "prod",
+      "faultHit": true,
+      "gw": {
+        "offers": 0,
+        "returns": 0,
+        "seq": null,
+        "holdCfgMs": null,
+        "measuredMs": null
+      },
+      "prod": {
+        "fired": true,
+        "held": 5,
+        "released": 5,
+        "firstSeq": 1,
+        "expectedCallbacks": 5
+      },
+      "containment": {
+        "epochFirst": 1,
+        "epochLast": 2,
+        "epochChanges": 1,
+        "overflowFirst": 0,
+        "overflowLast": 1,
+        "overflowDelta": 1,
+        "deferredFinal": null,
+        "staleAgeDropsFinal": null,
+        "blockerRecurs": false,
+        "postFaultOverflowDelta": 1,
+        "twoCleanFramesMs": 20.853,
+        "note": "containment only; injected 138ms delay is not claimed to disappear"
+      },
+      "pins": {
+        "raster": 1,
+        "frustum": 2,
+        "yawCycle": "0,1,-1,4,-4",
+        "bitrateMbps": 12,
+        "rate": 90,
+        "pinsOk": true
+      },
+      "phases": {
+        "0": {
+          "attempted": 794,
+          "drawn": 794
+        },
+        "1": {
+          "attempted": 593,
+          "drawn": 593
+        },
+        "4": {
+          "attempted": 436,
+          "drawn": 436
+        },
+        "-1": {
+          "attempted": 412,
+          "drawn": 412
+        },
+        "-4": {
+          "attempted": 437,
+          "drawn": 437
+        }
+      },
+      "uncoveredPhases": [],
+      "failClosed": null
+    }
+  }
+}

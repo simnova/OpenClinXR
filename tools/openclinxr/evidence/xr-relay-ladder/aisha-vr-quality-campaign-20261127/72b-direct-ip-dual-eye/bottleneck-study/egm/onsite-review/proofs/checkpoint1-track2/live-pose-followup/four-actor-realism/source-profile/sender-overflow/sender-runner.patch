@@ -1,0 +1,47 @@
+--- a/run-receiver-pace.sh
++++ b/run-receiver-pace.sh
+@@ -212,6 +212,12 @@
+   stage_runner
+   dwell=${Q72_RECEIVER_DWELL_SEC:-32}
+   gwdir=$FOLLOWUP/ward-encoded/transport
++  # SENDER-AB-V1 hook (dwell/GWDIR): sender mode + fault selection, defaults inert.
++  Q72_SENDER_MODE=${Q72_SENDER_MODE:-baseline}
++  Q72_SENDER_FAULT=${Q72_SENDER_FAULT:-none}
++  case "$Q72_SENDER_FAULT" in
++    gw) gwdir=${Q72_SENDER_FAULT_GWDIR:-$FOLLOWUP/timeout-recovery/gw-fault} ;;
++  esac
+   pairs_max=4200
+   batch_cap=140
+   trace=1
+@@ -298,6 +304,19 @@
+   node "$INSTR/apply-timing-overlay.mjs" --mjs-in "$LIVE/ward-encoded.mjs" --mjs-out "$JOB_TMP/timed/ward-encoded.mjs"
+   node --check "$JOB_TMP/timed/ward-encoded-driver.js"
+   node --check "$JOB_TMP/timed/ward-encoded.mjs"
++  : "${SENDER_OV:?SENDER-AB-V1 requires SENDER_OV (sender-overflow dir)}"
++  case "$Q72_SENDER_FAULT" in
++    prod) Q72_SENDER_FAULT_OFF=${Q72_SENDER_FAULT_OFF:-1000} Q72_SENDER_FAULT_SPAN=${Q72_SENDER_FAULT_SPAN:-6} Q72_SENDER_FAULT_HOLD_MS=${Q72_SENDER_FAULT_HOLD_MS:-138}
++      node "$SENDER_OV/apply-sender-fault.mjs" --mode fault --in "$JOB_TMP/timed/ward-encoded-driver.js" --out "$JOB_TMP/timed/ward-encoded-driver-fault-stage.js" ;;
++    *) node "$SENDER_OV/apply-sender-fault.mjs" --mode baseline --in "$JOB_TMP/timed/ward-encoded-driver.js" --out "$JOB_TMP/timed/ward-encoded-driver-fault-stage.js" ;;
++  esac
++  node --check "$JOB_TMP/timed/ward-encoded-driver-fault-stage.js"
++  case "$Q72_SENDER_MODE" in
++    overflow) node "$SENDER_OV/apply-sender-overflow.mjs" --mode overflow --in "$JOB_TMP/timed/ward-encoded-driver-fault-stage.js" --out "$JOB_TMP/timed/ward-encoded-driver.js" ;;
++    baseline) node "$SENDER_OV/apply-sender-overflow.mjs" --mode baseline --in "$JOB_TMP/timed/ward-encoded-driver-fault-stage.js" --out "$JOB_TMP/timed/ward-encoded-driver.js" ;;
++    *) echo "sender mode must be baseline|overflow (got $Q72_SENDER_MODE)" >&2; exit 2 ;;
++  esac
++  node --check "$JOB_TMP/timed/ward-encoded-driver.js"
+   node "$SKEL_HARNESS/apply-skeleton-overlay.mjs" --mode share --in "$MAC/ward/ward.mjs.4" --out "$JOB_TMP/ward.mjs.share"
+   cp "$JOB_TMP/ward.mjs.share" "$JOB_TMP/ward.mjs.share.check.mjs"
+   node --check "$JOB_TMP/ward.mjs.share.check.mjs"
+@@ -321,6 +340,11 @@
+   ( export WARD_SEALED_CAMPAIGN="$SEALED"
+     export Q72_WARD_DIAGNOSTIC_LAUNCH="$FOLLOWUP/timeout-recovery/launch-fault.sh"
+     export Q72_FAULT_GWDIR="$gwdir"
++    case "${Q72_SENDER_FAULT:-none}" in
++      gw) export Q72_FAULT_AFTER_ADMITTED="${Q72_FAULT_AFTER_ADMITTED:-1000}"
++        export Q72_FAULT_HOLD_MS="${Q72_FAULT_HOLD_MS:-138}" ;;
++      *) unset Q72_FAULT_AFTER_ADMITTED Q72_FAULT_HOLD_MS ;;
++    esac
+     export Q72_FAULT_MJSDIR="$JOB_TMP/timed"
+     export Q72_WARD_DIAGNOSTIC_OUTPUT="$EVIDENCE/runs"
+     export Q72_WARD_DIAGNOSTIC_PATCH="$FOLLOWUP/ward-encoded/receiver-queue.patch:$FOLLOWUP/quest-pairing/receiver/receiver-match.patch:$FOLLOWUP/quest-pairing/receiver-age.patch$dwell_patch"

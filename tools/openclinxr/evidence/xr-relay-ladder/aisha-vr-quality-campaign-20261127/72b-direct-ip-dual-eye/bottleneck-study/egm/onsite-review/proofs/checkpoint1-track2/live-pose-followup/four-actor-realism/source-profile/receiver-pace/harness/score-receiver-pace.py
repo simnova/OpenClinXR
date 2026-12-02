@@ -50,7 +50,7 @@ def score_rung(rung_dir):
     live = res.get("liveDetails") or {}
     fh = res.get("finalHook") or {}
     dt = res.get("decodeTrace") or {}
-    metrics = dt.get("metrics") or {}
+    metrics = dt.get("metrics") or res.get("receiverMetrics") or {}
 
     receipts = live.get("receipts") or []
     drawn = sum(1 for r in receipts if r.get("outcome") == "drawn")

@@ -1,9 +1,14 @@
 --- a/run-ward-ladder.py
 +++ b/run-ward-ladder.py
-@@ -192,7 +192,32 @@
+@@ -192,7 +192,68 @@
              for n in VIEWER_FILES:
                  shutil.copyfile(LANE / "viewer" / n, tmp / "viewer" / n)
-+            _recv = os.environ.get("Q72_RECEIVER_PACE") == "1" or os.environ.get("Q72_RECEIVER_TEXREUSE") == "1"
++            extension = os.environ.get("Q72_RECEIVER_EXTENSION", "")
++            correct_wgpu = extension == "wgpu-xr" and os.environ.get("Q72_RECEIVER_WGPU_CORRECTED") == "1"
++            freeze_stage = extension == "freeze-upload"
++            _recv = (os.environ.get("Q72_RECEIVER_PACE") == "1"
++                     or os.environ.get("Q72_RECEIVER_TEXREUSE") == "1"
++                     or freeze_stage)
              for p in CKPT_PATCHES:
 +                if _recv and p.name == "live-viewer.patch":
 +                    # Interleave point (verified CPU-only order: viewer, proj,
@@ -17,7 +22,7 @@
 +                        _pa = os.environ.get("Q72_RECEIVER_PACE_APPLIER", "")
 +                        assert _pa.endswith("apply-pace-attr.mjs"), "pace applier allowlist"
 +                        subprocess.run(["node", _pa, str(tmp / "viewer")], check=True, timeout=10)
-+                    if os.environ.get("Q72_RECEIVER_TEXREUSE") == "1":
++                    if os.environ.get("Q72_RECEIVER_TEXREUSE") == "1" or freeze_stage:
 +                        _ta = os.environ.get("Q72_RECEIVER_TEX_APPLIER", "")
 +                        assert _ta.endswith("apply-tex-reuse.mjs"), "tex applier allowlist"
 +                        subprocess.run(["node", _ta, str(tmp / "viewer")], check=True, timeout=10)
@@ -31,9 +36,60 @@
 +                subprocess.run(["node", census_path, str(tmp / "viewer")], check=True, timeout=10)
 +                subprocess.run(["node", "--check", str(tmp / "viewer" / "q72-viewer.mjs")],
 +                               check=True, timeout=10)
++            if extension:
++                appliers = {
++                    "draw-census": "apply-draw-census.mjs",
++                    "freeze-upload": "apply-frozen-upload.mjs",
++                    "early-raf": "apply-early-raf.mjs",
++                    "fbo-validation": "apply-fbo-draw-validation.mjs",
++                    "tex-bank-early": "apply-tex-bank-early.mjs",
++                    "tex-bank-optical": "apply-tex-bank-optical.mjs",
++                    "wgpu-xr": "apply-wgpu-xr-overlay.mjs",
++                    "wgpu-xr-parity": "apply-parity-tap.mjs",
++                }
++                applier_path = Path(os.environ["Q72_RECEIVER_EXTENSION_APPLIER"])
++                if not applier_path.is_absolute() or applier_path.name != appliers.get(extension):
++                    raise ValueError("receiver extension applier mismatch")
++                if extension == "tex-bank-optical":
++                    bank = applier_path.parent.parent / "texture-bank-early" / "apply-tex-bank-early.mjs"
++                    subprocess.run(["node", str(bank), str(tmp / "viewer")],
++                                   check=True, timeout=10)
++                if extension == "fbo-validation":
++                    draw_census = applier_path.parent.parent / "draw-census" / "apply-draw-census.mjs"
++                    subprocess.run(["node", str(draw_census), str(tmp / "viewer")],
++                                   check=True, timeout=10)
++                applier_args = (["--in-place", "--out", str(tmp / "viewer")]
++                                if extension in ("wgpu-xr", "wgpu-xr-parity") else [str(tmp / "viewer")])
++                subprocess.run(["node", str(applier_path), *applier_args],
++                               check=True, timeout=10)
++                if correct_wgpu:
++                    correction = applier_path.parent.parent / "webgpu-xr-colors" / "apply-wgpu-xr-colors.mjs"
++                    subprocess.run(["node", str(correction), *applier_args], check=True, timeout=10)
++                subprocess.run(["node", "--check", str(tmp / "viewer" / "q72-viewer.mjs")],
++                               check=True, timeout=10)
              subprocess.run(["patch", "--batch", "-s", "-p1", "-i", str(ROOT_PATCH)],
                             cwd=tmp, check=True, timeout=10)
-@@ -277,4 +302,14 @@
+@@ -215,4 +276,12 @@
+             timeout=10)).hexdigest()
+ 
++        served_assets = VIEWER_FILES
++        if os.environ.get("Q72_RECEIVER_EXTENSION") == "wgpu-xr":
++            served_assets += ("q72-wgpu-xr-math.mjs", "q72-wgpu-xr-live.mjs",
++                              "q72-wgpu-xr-probe.mjs", "q72-wgpu-xr-overlay.mjs")
++            if correct_wgpu:
++                served_assets += ("q72-wgpu-xr-colors.mjs",)
++        if os.environ.get("Q72_RECEIVER_EXTENSION") == "wgpu-xr-parity":
++            served_assets += ("q72-wgpu-xr-math.mjs", "q72-wgpu-xr-live.mjs", "q72-wgpu-xr-parity-tap.mjs")
+         class Boot(SimpleHTTPRequestHandler):
+             def log_message(self, *a):
+@@ -222,5 +291,5 @@
+                 if self.path != "/boot.html?diag=" + marker:
+                     asset = self.path.split("?", 1)[0].lstrip("/")
+-                    if asset not in VIEWER_FILES:
++                    if asset not in served_assets:
+                         self.send_error(404)
+                         return
+@@ -277,4 +346,31 @@
          if os.environ.get("Q72_WARD_RX_FAST_INDEX") == "1":
              url += "&fastSubmitIndex=1"
 +        # Receiver-pace scoped switch (allowlisted env only; default absent = byte-identical URL).
@@ -46,5 +102,22 @@
 +            url += "&texReuse=1"
 +        if os.environ.get("Q72_RECEIVER_CENSUS") == "1":
 +            url += "&uploadCensus=1"
++        if os.environ.get("Q72_RECEIVER_EXTENSION") == "fbo-validation":
++            url += "&drawCensus=1"
++        if os.environ.get("Q72_RECEIVER_ENABLE_EXTENSION") == "1":
++            query = {"draw-census": "drawCensus=1", "freeze-upload": "frozenUpload=1",
++                     "early-raf": "earlyRaf=1", "fbo-validation": "fboDrawValidation=1",
++                     "tex-bank-early": "texBankEarly=1", "wgpu-xr": "wgpuXr=1",
++                     "tex-bank-optical": "texBankEarly=1&texBankOptical=1", "wgpu-xr-parity": "parityTap=1"}
++            kind = os.environ["Q72_RECEIVER_EXTENSION"]
++            url += "&" + query[kind]
++            if correct_wgpu:
++                url += "&wgpuXrColors=1"
++            if kind == "wgpu-xr-parity" and os.environ.get("Q72_RECEIVER_PARITY_709") == "1":
++                url += "&parityTap709=1"
++            if kind == "wgpu-xr-parity" and os.environ.get("Q72_RECEIVER_PARITY_ORIENT") == "1":
++                url += "&parityTapOrient=1"
++            if kind == "wgpu-xr-parity" and os.environ.get("Q72_RECEIVER_PARITY_ENCODED_709") == "1":
++                url += "&parityTapEncoded709=1"
          env = {a: b for a, b in os.environ.items()
                 if a not in ("BOTHY_BOARD_PAT", "GODEBUG", "Q72_GC_DIAGNOSTIC",

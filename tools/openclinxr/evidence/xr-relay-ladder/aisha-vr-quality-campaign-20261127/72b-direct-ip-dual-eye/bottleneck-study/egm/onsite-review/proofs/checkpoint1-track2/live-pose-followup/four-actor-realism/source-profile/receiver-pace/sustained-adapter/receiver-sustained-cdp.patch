@@ -1,0 +1,35 @@
+--- a/ward-60612-cdp.mjs	2026-12-02 00:25:12
++++ b/ward-60612-cdp.mjs	2026-12-02 00:25:12
+@@ -112,18 +112,28 @@
+     if (['threw', 'rejected'].includes(s?.request?.status)) break;
+     await nap(1000);
+   }
+-  // Single heavy fetch at end only: full timing series + bounded live detail.
+-  // No per-frame remote eval during the run; one CDP-once readback here.
++  // Sustained-receiver fetch (120 s): ONE end-of-dwell snapshot only, no
++  // per-frame remote eval during the run. Default returns compact
++  // receiverMetrics (metricsSummary, carries pace/tex when opted in) plus
++  // liveDetails + timingSeries + collectionCutoff from the SAME snapshot.
++  // Raw decodeTrace frames/submits are omitted unless Q72_WARD_TRACE_DECODE
++  // is explicitly set (opt-in only; bounded check downstream). Stock
++  // effects preserved: no viewer change here, pace/tex keys appear only
++  // when the viewer appliers ran (short scorer reports STOCK_NO_* else).
+   result.finalHook = await ev('window.__q72diag?.().catch(()=>null) ?? null');
+   const collectTiming = '({rafTimes:v.rafTimes.slice(),drawTimes:v.drawTimes.slice()})';
++  const collectCutoff = `{receiptCap:(v.liveReceiptCap ?? null),receiptN:((v.liveReceipts||[]).length),rafN:((v.rafTimes||[]).length),drawN:((v.drawTimes||[]).length),pageDwellSec:${dwellSec}}`;
+   if (process.env.Q72_WARD_TRACE_DECODE === '1') {
+     const snapshot = await ev(`(()=>{const v=window.__q72;if(!v)return null;
+       return {liveDetails:window.__q72livePose?.() ?? null,timingSeries:${collectTiming},
++      receiverMetrics:(v.metricsSummary?.() ?? null),collectionCutoff:${collectCutoff},
+       decodeTrace:{frames:v.ring.export(),submits:v.submitRing.export(),metrics:v.metricsSummary?.()}}})()`);
+     if (snapshot) Object.assign(result,snapshot);
+   } else {
+-    result.liveDetails = await ev('window.__q72livePose?.() ?? null');
+-    result.timingSeries = await ev(`(()=>{const v=window.__q72;return v ? ${collectTiming} : null})()`);
++    const snapshot = await ev(`(()=>{const v=window.__q72;if(!v)return null;
++      return {liveDetails:window.__q72livePose?.() ?? null,timingSeries:${collectTiming},
++      receiverMetrics:(v.metricsSummary?.() ?? null),collectionCutoff:${collectCutoff}}})()`);
++    if (snapshot) Object.assign(result,snapshot);
+   }
+   result.requestStatus = result.attempts.length ? result.attempts[result.attempts.length - 1].requestStatus : null;
+ } catch (e) { result.error = e.message; } finally {

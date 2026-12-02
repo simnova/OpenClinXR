@@ -1,0 +1,428 @@
+{
+  "taskId": "tsk_d872e17732954fad",
+  "verdict": "KEEP_WEBGL_BANK_FOR_FOUR_ACTORS_AND_PARK_WEBGPU_RELEASE",
+  "scope": "Actual Quest 3 off-head, 1792\u00b2 per eye, 90 requested, 4x native source, 4 actors, full live shadows, dual hardware HEVC 12 Mbps per eye, signed coverage 0 \u00b11\u00b0 \u00b14\u00b0",
+  "performance": {
+    "stock120": {
+      "dwellSec": 120,
+      "fresh": {
+        "hz": 83.9,
+        "n": 9629,
+        "spanMs": 114766.971,
+        "maxGapMs": 109.7
+      },
+      "xr": {
+        "n": 9900,
+        "spanMs": 114759.023,
+        "p50Ms": 11.216,
+        "p95Ms": 15.969,
+        "p99Ms": 19.628,
+        "maxMs": 25.958,
+        "maxGapMs": 25.958,
+        "gapsOver2xMedian": 8,
+        "hz": 86.259
+      },
+      "coverageRejects": 0,
+      "wgpu": null,
+      "archive": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/receiver-pace/harness/runs/wgpu-xr-control-20261202T062001Z-42676/runs/ward-ladder-1796192401/rung-090/result.json"
+    },
+    "uncorrected120": {
+      "dwellSec": 120,
+      "fresh": {
+        "hz": 87.458,
+        "n": 10081,
+        "spanMs": 115266.989,
+        "maxGapMs": 68.8
+      },
+      "xr": {
+        "n": 10279,
+        "spanMs": 115265.058,
+        "p50Ms": 11.115,
+        "p95Ms": 12.16,
+        "p99Ms": 16.24,
+        "maxMs": 56.65,
+        "maxGapMs": 56.65,
+        "gapsOver2xMedian": 31,
+        "hz": 89.168
+      },
+      "coverageRejects": 0,
+      "wgpu": {
+        "adapterRequests": 1,
+        "bindingCreates": 1,
+        "perEyeTransforms": [
+          10689,
+          10689
+        ],
+        "submitted": 10689,
+        "twoEyeSubmits": 10689,
+        "lastTwoEyeAtMs": 121432.69999998808,
+        "freshSubmits": 10483,
+        "hybridHeld": 206,
+        "heldFrames": 2,
+        "lastPoseSeq": 10719,
+        "lastEpoch": 1,
+        "lastViewports": [
+          {},
+          {}
+        ],
+        "syncErrors": 0,
+        "asyncErrors": 0,
+        "asyncErrorFirst": null,
+        "outputColorFormat": "rgba8unorm",
+        "outputSrgb": false,
+        "holdReason": null
+      },
+      "archive": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/receiver-pace/harness/runs/wgpu-xr-20261202T062209Z-44520/runs/ward-ladder-1796192529/rung-090/result.json"
+    },
+    "bank120": {
+      "dwellSec": 120,
+      "fresh": {
+        "hz": 87.556,
+        "n": 10115,
+        "spanMs": 115526.116,
+        "maxGapMs": 77.4
+      },
+      "xr": {
+        "n": 10327,
+        "spanMs": 115523.807,
+        "p50Ms": 11.222,
+        "p95Ms": 13.534,
+        "p99Ms": 15.193,
+        "maxMs": 25.801,
+        "maxGapMs": 25.801,
+        "gapsOver2xMedian": 1,
+        "hz": 89.384
+      },
+      "coverageRejects": 0,
+      "wgpu": null,
+      "archive": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/receiver-pace/harness/runs/tex-bank-early-20261202T061552Z-38721/runs/ward-ladder-1796192152/rung-090/result.json"
+    },
+    "corrected32": {
+      "dwellSec": 32,
+      "fresh": {
+        "hz": 84.271,
+        "n": 2278,
+        "spanMs": 27031.991,
+        "maxGapMs": 111.5
+      },
+      "xr": {
+        "n": 2418,
+        "spanMs": 27031.432,
+        "p50Ms": 11.086,
+        "p95Ms": 12.286,
+        "p99Ms": 15.066,
+        "maxMs": 26.487,
+        "maxGapMs": 26.487,
+        "gapsOver2xMedian": 4,
+        "hz": 89.414
+      },
+      "coverageRejects": 0,
+      "wgpu": {
+        "adapterRequests": 1,
+        "bindingCreates": 1,
+        "perEyeTransforms": [
+          2805,
+          2805
+        ],
+        "submitted": 2805,
+        "twoEyeSubmits": 2805,
+        "lastTwoEyeAtMs": 33078.40000000596,
+        "freshSubmits": 2652,
+        "hybridHeld": 153,
+        "heldFrames": 2,
+        "lastPoseSeq": 2856,
+        "lastEpoch": 1,
+        "lastViewports": [
+          {},
+          {}
+        ],
+        "syncErrors": 0,
+        "asyncErrors": 0,
+        "asyncErrorFirst": null,
+        "outputColorFormat": "rgba8unorm",
+        "outputSrgb": false,
+        "holdReason": null,
+        "corrected": true,
+        "correctedOrientation": "stock-top",
+        "correctedTransfer": "encoded709-rgba8unorm"
+      },
+      "archive": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/receiver-pace/harness/runs/wgpu-xr-20261202T070842Z-98838/runs/ward-ladder-1796195322/rung-090/result.json"
+    }
+  },
+  "bankSameDecodedPair": {
+    "archive": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/receiver-pace/harness/runs/tex-bank-optical-20261202T063308Z-56837/runs/ward-ladder-1796193188/rung-090/result.json",
+    "receipt": {
+      "fired": true,
+      "ok": true,
+      "full": true,
+      "cropped": false,
+      "w": 1792,
+      "h": 1792,
+      "epoch": 2,
+      "poseSeq": 2851,
+      "capDigest": "b6baf5cc",
+      "eyes": [
+        {
+          "eye": 0,
+          "equal": true,
+          "actualDigest": "a0dbb042",
+          "refDigest": "a0dbb042",
+          "nonBlackActual": 3211248,
+          "nonBlackRef": 3211248,
+          "bytes": 12845056
+        },
+        {
+          "eye": 1,
+          "equal": true,
+          "actualDigest": "0adc2773",
+          "refDigest": "0adc2773",
+          "nonBlackActual": 3211258,
+          "nonBlackRef": 3211258,
+          "bytes": 12845056
+        }
+      ],
+      "error": null
+    }
+  },
+  "webgpuOpticalTests": [
+    {
+      "archive": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/receiver-pace/harness/runs/wgpu-xr-parity-20261202T064140Z-67245/runs/ward-ladder-1796193700/rung-090/result.json",
+      "witness": {
+        "seq": 2776,
+        "epoch": 1,
+        "xr": 2781,
+        "digest": "35405464",
+        "dims": {
+          "w": 1792,
+          "h": 1792
+        },
+        "mode": "wgsl-passthrough-vs-stock",
+        "stock": "fs709",
+        "glT": null,
+        "wgT": null,
+        "inT": null,
+        "issueMs": null,
+        "cond": [],
+        "glE": [],
+        "wgE": [],
+        "parity": false,
+        "reason": "WGPU arm: Failed to execute 'mapAsync' on 'GPUBuffer': [Invalid Buffer (unlabeled)] is invalid due to a previous error.",
+        "cdp": "window.__q72parity()"
+      }
+    },
+    {
+      "archive": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/receiver-pace/harness/runs/wgpu-xr-parity-20261202T064255Z-68433/runs/ward-ladder-1796193776/rung-090/result.json",
+      "witness": {
+        "seq": 2774,
+        "epoch": 1,
+        "xr": 2779,
+        "digest": "176dca86",
+        "dims": {
+          "w": 1792,
+          "h": 1792
+        },
+        "mode": "wgsl-passthrough-vs-stock",
+        "stock": "fs709",
+        "glT": "SRGB8_ALPHA8 (stock-exact ordinary FBO texture)",
+        "wgT": "rgba8unorm",
+        "inT": "unpackColorSpace=srgb texInt=SRGB8_ALPHA8 frame={\"fullRange\":null,\"matrix\":null,\"primaries\":null,\"transfer\":null}",
+        "issueMs": {
+          "gl": 18.5,
+          "wgpu": 2
+        },
+        "cond": [
+          {
+            "h": 1792,
+            "maeL": 62.68,
+            "p99L": 134,
+            "maeR": 63.627,
+            "p99R": 133.667,
+            "nb": 1,
+            "sw": 1,
+            "o": "flipped",
+            "p": 0
+          },
+          {
+            "h": 1792,
+            "maeL": 62.128,
+            "p99L": 139.333,
+            "maeR": 61.005,
+            "p99R": 130.333,
+            "nb": 1,
+            "sw": 1,
+            "o": "flipped",
+            "p": 0
+          }
+        ],
+        "glE": [],
+        "wgE": [],
+        "parity": false,
+        "reason": "1792: L(exceeds-tolerance mean=62.680 q99=134.000); R(exceeds-tolerance mean=63.627 q99=133.667); orientation=flipped (straight did not win) | 1792: L(exceeds-t",
+        "cdp": "window.__q72parity()"
+      }
+    },
+    {
+      "archive": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/receiver-pace/harness/runs/wgpu-xr-parity-20261202T064415Z-70001/runs/ward-ladder-1796193855/rung-090/result.json",
+      "witness": {
+        "seq": 2772,
+        "epoch": 1,
+        "xr": 2778,
+        "digest": "86d52b8d",
+        "dims": {
+          "w": 1792,
+          "h": 1792
+        },
+        "mode": "wgsl-passthrough-vs-stock",
+        "stock": "fs709",
+        "glT": "SRGB8_ALPHA8 (stock-exact ordinary FBO texture)",
+        "wgT": "rgba8unorm",
+        "inT": "unpackColorSpace=srgb texInt=SRGB8_ALPHA8 frame={\"fullRange\":null,\"matrix\":null,\"primaries\":null,\"transfer\":null}",
+        "issueMs": {
+          "gl": 18.9,
+          "wgpu": 1.7
+        },
+        "cond": [
+          {
+            "h": "identity",
+            "maeL": 11.179,
+            "p99L": 22,
+            "maeR": 11.269,
+            "p99R": 21.333,
+            "nb": 1,
+            "sw": 1,
+            "o": "straight",
+            "p": 0
+          },
+          {
+            "h": "matched",
+            "maeL": 11.176,
+            "p99L": 23.667,
+            "maeR": 11.29,
+            "p99R": 23.667,
+            "nb": 1,
+            "sw": 1,
+            "o": "straight",
+            "p": 0
+          }
+        ],
+        "glE": [],
+        "wgE": [],
+        "parity": false,
+        "reason": "1792: L(exceeds-tolerance mean=11.179 q99=22.000); R(exceeds-tolerance mean=11.269 q99=21.333) | 1792: L(exceeds-tolerance mean=11.176 q99=23.667); R(exceeds-to",
+        "cdp": "window.__q72parity()",
+        "orientationVariant": true
+      }
+    },
+    {
+      "archive": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/receiver-pace/harness/runs/wgpu-xr-parity-20261202T064533Z-71403/runs/ward-ladder-1796193933/rung-090/result.json",
+      "witness": {
+        "seq": 2800,
+        "epoch": 1,
+        "xr": 2805,
+        "digest": "402ea220",
+        "dims": {
+          "w": 1792,
+          "h": 1792
+        },
+        "mode": "wgsl709-vs-stock",
+        "stock": "fs709",
+        "glT": "SRGB8_ALPHA8 (stock-exact ordinary FBO texture)",
+        "wgT": "rgba8unorm",
+        "inT": "unpackColorSpace=srgb texInt=SRGB8_ALPHA8 frame={\"fullRange\":null,\"matrix\":null,\"primaries\":null,\"transfer\":null}",
+        "issueMs": {
+          "gl": 17.6,
+          "wgpu": 1.5
+        },
+        "cond": [
+          {
+            "h": "identity",
+            "maeL": 91.228,
+            "p99L": 141.333,
+            "maeR": 92.374,
+            "p99R": 140.667,
+            "nb": 1,
+            "sw": 1,
+            "o": "ambiguous",
+            "p": 0
+          },
+          {
+            "h": "matched",
+            "maeL": 90.876,
+            "p99L": 141.333,
+            "maeR": 92.072,
+            "p99R": 141.333,
+            "nb": 1,
+            "sw": 1,
+            "o": "ambiguous",
+            "p": 0
+          }
+        ],
+        "glE": [],
+        "wgE": [],
+        "parity": false,
+        "reason": "1792: L(exceeds-tolerance mean=91.228 q99=141.333); R(exceeds-tolerance mean=92.374 q99=140.667); orientation=ambiguous (straight did not win) | 1792: L(exceeds",
+        "cdp": "window.__q72parity()",
+        "orientationVariant": true
+      }
+    },
+    {
+      "archive": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/receiver-pace/harness/runs/wgpu-xr-parity-20261202T064640Z-72397/runs/ward-ladder-1796194000/rung-090/result.json",
+      "witness": {
+        "seq": 2799,
+        "epoch": 1,
+        "xr": 2804,
+        "digest": "4795b357",
+        "dims": {
+          "w": 1792,
+          "h": 1792
+        },
+        "mode": "wgsl709-vs-stock",
+        "stock": "fs709",
+        "glT": "SRGB8_ALPHA8 (stock-exact ordinary FBO texture)",
+        "wgT": "rgba8unorm",
+        "inT": "unpackColorSpace=srgb texInt=SRGB8_ALPHA8 frame={\"fullRange\":null,\"matrix\":null,\"primaries\":null,\"transfer\":null}",
+        "issueMs": {
+          "gl": 17.7,
+          "wgpu": 1.4
+        },
+        "cond": [
+          {
+            "h": "identity",
+            "maeL": 1.423,
+            "p99L": 15.333,
+            "maeR": 1.343,
+            "p99R": 14.333,
+            "nb": 1,
+            "sw": 1,
+            "o": "straight",
+            "p": 1
+          },
+          {
+            "h": "matched",
+            "maeL": 1.471,
+            "p99L": 17,
+            "maeR": 1.511,
+            "p99R": 16,
+            "nb": 1,
+            "sw": 1,
+            "o": "straight",
+            "p": 0
+          }
+        ],
+        "glE": [],
+        "wgE": [],
+        "parity": false,
+        "reason": "1792: L(exceeds-tolerance mean=1.471 q99=17.000)",
+        "cdp": "window.__q72parity()",
+        "orientationVariant": true,
+        "transferVariant": "encoded-709"
+      }
+    }
+  ],
+  "decision": [
+    "Stock bank optical witness byte-identical across both 1792\u00b2 decoded-eye uploads.",
+    "WebGPU first pass had actual vertical orientation mismatch. Orientation and transfer corrected source path reaches same-eye identity p99 below 16 on both eyes; projective attempt reaches p99 17 in one eye against the 16 gate.",
+    "Corrected live WebGPU issued real stereo with no coverage or rendering errors, with lower 32-second fresh cadence than WebGL bank.",
+    "Retain bank as off-head experimental reference. Release cadence, latency, matched WebGPU optical and worn comfort gates remain open."
+  ]
+}
