@@ -1,0 +1,87 @@
+{
+ "decision": "PROMOTE",
+ "class": "SELECT",
+ "delta": {
+  "dFresh": 0.8829999999999956,
+  "dAdmit": 0.8419999999999987,
+  "dXr": 0.22499999999999432,
+  "dropRateA": 0.010492040520984082,
+  "dropRateB": 0.010275229357798165
+ },
+ "reasons": [
+  "SELECT: screen passes; confirm reverse-order pair, then ABBA gate"
+ ],
+ "armA": {
+  "id": "ward-ladder-90hz-1796179279",
+  "treatment": "exact30-depth-2-screen-A",
+  "fresh": 86.262,
+  "admit": 86.416,
+  "xr": 88.149,
+  "admitted": 2764,
+  "drops": 29,
+  "dropRate": 0.010492040520984082,
+  "ageP95": 24.5,
+  "ageDrops": 9,
+  "readyPairs": 2746,
+  "decodes": [
+   2753,
+   2753
+  ],
+  "queueDepth": 3,
+  "ageLimitMs": 30,
+  "writeP95": 1.107,
+  "coverageRejects": 0,
+  "matcher": {
+   "active": true,
+   "assembled": 2746,
+   "evicted": 14,
+   "expired": 9,
+   "drawn": 2730,
+   "skewP95Ms": 2,
+   "residenceP95Ms": 24.700000017881393
+  }
+ },
+ "armB": {
+  "id": "ward-ladder-90hz-1796179386",
+  "treatment": "exact30-depth-3-screen-B",
+  "fresh": 87.145,
+  "admit": 87.258,
+  "xr": 88.374,
+  "admitted": 2725,
+  "drops": 28,
+  "dropRate": 0.010275229357798165,
+  "ageP95": 24.30000001192093,
+  "ageDrops": 8,
+  "readyPairs": 2768,
+  "decodes": [
+   2774,
+   2773
+  ],
+  "queueDepth": 3,
+  "ageLimitMs": 30,
+  "writeP95": 0.84,
+  "coverageRejects": 0,
+  "matcher": {
+   "active": true,
+   "assembled": 2768,
+   "evicted": 10,
+   "expired": 8,
+   "drawn": 2751,
+   "skewP95Ms": 1.5999999940395355,
+   "residenceP95Ms": 24.900000005960464
+  }
+ },
+ "steadyA": {
+  "drops": 4,
+  "bp": 6,
+  "spanMs": 16054
+ },
+ "steadyB": {
+  "drops": 0,
+  "bp": 0,
+  "spanMs": 16042
+ },
+ "laterP95A": 25.800000190734863,
+ "laterP95B": 26.199999809265137,
+ "screenOrder": "AB"
+}

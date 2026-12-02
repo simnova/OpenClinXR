@@ -1,0 +1,163 @@
+{
+  "taskId": "tsk_382d6b2af3252d04",
+  "verdict": "DIMINISHING_RETURNS_KEEP_DEPTH_2",
+  "transportQualification": "PENDING_DEDICATED_LINK",
+  "predeclaredFreshGainPerSecond": 0.5,
+  "meanFreshGain": 0.481,
+  "meanSourceAdmitGain": 0.606,
+  "periodGains": [
+    0.883,
+    0.079
+  ],
+  "scope": "Off-head real Quest, fixed Ward render/codec/quality, exact-match 30 ms receiver, clinical demo",
+  "interpretation": "Depth 3 cleared the 85.5 fresh-pair gate in both arms but did not produce a repeatable improvement greater than 0.5 pairs/s. Its observed worst gaps were lower in these short windows; this was secondary and the two windows cannot qualify rare tails. Select neither a new default nor a claimed hardware ceiling.",
+  "recoveredHarnessFailure": "First control completed on hardware. The runner mixed progress with the returned batch path, so the scorer initially failed to find it. Moved progress to stderr, recovered the valid original control, then ran depth 3 and the reverse-order pair with fresh hardware starts.",
+  "evidence": [
+    "depth-ab-confirm.jsonl",
+    "screen-decision.json",
+    "confirm-decision.json",
+    "grok-decision.json"
+  ],
+  "runs": [
+    {
+      "id": "quest-depth-ward-ladder-90hz-1796179279",
+      "treatment": "exact30-depth-2-screen-A",
+      "validity": "physical-quest",
+      "targetHz": 90,
+      "depth": 2,
+      "msaa": 4,
+      "eyeRaster": [
+        1792,
+        1792
+      ],
+      "bitrateMbpsPerEye": 12,
+      "yawCycle": [
+        0,
+        1,
+        -1,
+        4,
+        -4
+      ],
+      "readinessAgeMs": 30,
+      "dwellSec": 32.0,
+      "freshHz": 86.262,
+      "freshMaxGapMs": 81.0,
+      "sourceHz": 86.416,
+      "xrHz": 88.149,
+      "readyToDrawP95Ms": 24.5,
+      "phaseDrawn": {
+        "0.0": 813,
+        "1.0": 603,
+        "-1.0": 441,
+        "4.0": 435,
+        "-4.0": 438
+      },
+      "evidence": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/quest-pairing/runs/ward-ladder-90hz-1796179279"
+    },
+    {
+      "id": "quest-depth-ward-ladder-90hz-1796179386",
+      "treatment": "exact30-depth-3-screen-B",
+      "validity": "physical-quest",
+      "targetHz": 90,
+      "depth": 3,
+      "msaa": 4,
+      "eyeRaster": [
+        1792,
+        1792
+      ],
+      "bitrateMbpsPerEye": 12,
+      "yawCycle": [
+        0,
+        1,
+        -1,
+        4,
+        -4
+      ],
+      "readinessAgeMs": 30,
+      "dwellSec": 32.0,
+      "freshHz": 87.145,
+      "freshMaxGapMs": 37.0,
+      "sourceHz": 87.258,
+      "xrHz": 88.374,
+      "readyToDrawP95Ms": 24.3,
+      "phaseDrawn": {
+        "0.0": 832,
+        "1.0": 599,
+        "-1.0": 444,
+        "4.0": 435,
+        "-4.0": 441
+      },
+      "evidence": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/quest-pairing/runs/ward-ladder-90hz-1796179386"
+    },
+    {
+      "id": "quest-depth-ward-ladder-90hz-1796179430",
+      "treatment": "exact30-depth-3-confirm-B",
+      "validity": "physical-quest",
+      "targetHz": 90,
+      "depth": 3,
+      "msaa": 4,
+      "eyeRaster": [
+        1792,
+        1792
+      ],
+      "bitrateMbpsPerEye": 12,
+      "yawCycle": [
+        0,
+        1,
+        -1,
+        4,
+        -4
+      ],
+      "readinessAgeMs": 30,
+      "dwellSec": 32.0,
+      "freshHz": 86.656,
+      "freshMaxGapMs": 38.5,
+      "sourceHz": 86.799,
+      "xrHz": 87.552,
+      "readyToDrawP95Ms": 25.3,
+      "phaseDrawn": {
+        "0.0": 802,
+        "1.0": 598,
+        "-1.0": 428,
+        "4.0": 428,
+        "-4.0": 443
+      },
+      "evidence": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/quest-pairing/runs/ward-ladder-90hz-1796179430"
+    },
+    {
+      "id": "quest-depth-ward-ladder-90hz-1796179467",
+      "treatment": "exact30-depth-2-confirm-A",
+      "validity": "physical-quest",
+      "targetHz": 90,
+      "depth": 2,
+      "msaa": 4,
+      "eyeRaster": [
+        1792,
+        1792
+      ],
+      "bitrateMbpsPerEye": 12,
+      "yawCycle": [
+        0,
+        1,
+        -1,
+        4,
+        -4
+      ],
+      "readinessAgeMs": 30,
+      "dwellSec": 32.0,
+      "freshHz": 86.577,
+      "freshMaxGapMs": 48.3,
+      "sourceHz": 86.429,
+      "xrHz": 87.952,
+      "readyToDrawP95Ms": 22.7,
+      "phaseDrawn": {
+        "0.0": 804,
+        "1.0": 587,
+        "-1.0": 427,
+        "4.0": 437,
+        "-4.0": 428
+      },
+      "evidence": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/quest-pairing/runs/ward-ladder-90hz-1796179467"
+    }
+  ]
+}

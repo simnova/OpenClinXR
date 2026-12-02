@@ -92,6 +92,8 @@ def sender_trace(producer, browser):
 
 def score(batch, treatment, *, archive_root=ROOT/"runs", relative_base=ROOT):
     scored = subprocess.run([sys.executable,str(JOIN),str(batch)],capture_output=True,text=True)
+    if not scored.stdout.strip():
+        raise RuntimeError(f"Ward scorer failed for {batch}: {scored.stderr.strip()}")
     for rung in json.loads(scored.stdout)["rungs"]:
         directory = batch/rung["rung"]
         doc = json.loads((directory/"result.json").read_text())

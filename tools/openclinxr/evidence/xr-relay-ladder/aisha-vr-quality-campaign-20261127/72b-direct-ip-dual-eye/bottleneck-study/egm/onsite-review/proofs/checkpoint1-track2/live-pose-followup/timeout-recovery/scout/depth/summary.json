@@ -1,0 +1,152 @@
+{
+ "alternatives_considered": "captures-cap-only or PENDING_CAP/POST-flight change rejected: drops hit the encodeQueueSize>=depth guard (driver.js:402), not POST flight (post409=0, writeP95~1ms both old arms); changing other caps would confound the depth test",
+ "decision": "NOT-REFUTED: old depth comparison cannot kill a depth-only screen under exact30; paired A/B justified as the single remaining controlled experiment (screen 32s, confirm reverse-order pair only on PROMOTE; stop as plateau otherwise)",
+ "old_arms": {
+  "depth2": {
+   "admit_hz": 86.337,
+   "age_p50_p95_ms": [
+    11.9,
+    14.8
+   ],
+   "backpressure_skips": 2,
+   "callbacks_lr": [
+    2712,
+    2712
+   ],
+   "drop_trajectory": "41 drops accumulated through the run (final count reached at tMs 26048 of 35071): steady-state sender-guard firing",
+   "dropped_pre_admission": 41,
+   "elapsed_sec": 37.1,
+   "encode_depth_logged": null,
+   "encode_depth_note": "field absent from browser ticks = default MAX_QUEUE 2",
+   "encoded_offers": 2756,
+   "fresh_hz": 82.949,
+   "id": "ward-ladder-90hz-1796175536",
+   "later_eye_ms_p50_p95": [
+    21.4,
+    25.0
+   ],
+   "paired_at_receiver": 2707,
+   "post409_errors_recoveries": [
+    0,
+    0,
+    0
+   ],
+   "queue_lr_end": [
+    2,
+    2
+   ],
+   "receiver": {
+    "age_drops": 8,
+    "decodes_per_eye": 2749,
+    "queue2": true,
+    "ready_pairs": 2707,
+    "replace_pairs": 64
+   },
+   "rendered": 2714,
+   "send_p95_ms": 0.907,
+   "source_admit_n_span": [
+    2307,
+    26709.2
+   ],
+   "treatment": "receiver-two-slot-fixed",
+   "xr_hz": 87.312
+  },
+  "depth3": {
+   "admit_hz": 86.28,
+   "age_p50_p95_ms": [
+    11.3,
+    14.7
+   ],
+   "backpressure_skips": 5,
+   "callbacks_lr": [
+    2695,
+    2695
+   ],
+   "drop_trajectory": "all 339 drops by tMs 4784 of 34873 (first ~3.5s startup transient); ZERO further guard drops over ~30s steady state",
+   "dropped_pre_admission": 339,
+   "elapsed_sec": 36.5,
+   "encode_depth_logged": 3,
+   "encoded_offers": 2700,
+   "fresh_hz": 82.26,
+   "id": "ward-ladder-90hz-1796175600",
+   "later_eye_ms_p50_p95": [
+    21.5,
+    24.1
+   ],
+   "paired_at_receiver": 2621,
+   "post409_errors_recoveries": [
+    0,
+    0,
+    0
+   ],
+   "queue_lr_end": [
+    1,
+    1
+   ],
+   "receiver": {
+    "age_drops": 15,
+    "decodes_per_eye": 2694,
+    "queue2": true,
+    "ready_pairs": 2622,
+    "replace_pairs": 43
+   },
+   "rendered": 2697,
+   "send_p95_ms": 0.922,
+   "source_admit_n_span": [
+    2257,
+    26147.461
+   ],
+   "treatment": "receiver-two-slot-encoder-depth3",
+   "xr_hz": 87.536
+  }
+ },
+ "old_delta_b_minus_a": {
+  "admit_hz": -0.057,
+  "age_drops": 7,
+  "age_p95_ms": "same (14.7 vs 14.8)",
+  "decoded_per_eye": -55,
+  "fresh_hz": -0.689,
+  "later_eye_p95_ms": "same (24.1 vs 25.0)",
+  "offered_pairs": -56,
+  "offered_pairs_note": "0.6s shorter run (36.5 vs 37.1s) at ~86Hz admit explains ~52 of the -56",
+  "ready_pairs": -85,
+  "steady_state_sender_drops": "depth3 0 after warmup vs depth2 41 spread across run: depth3 fixed the guard, not worsened it",
+  "xr_hz": 0.224
+ },
+ "proof_path": [
+  "ward-encoded/pacing.jsonl ids ward-ladder-90hz-1796175536 (receiver-two-slot-fixed, fresh 82.949) and ward-ladder-90hz-1796175600 (receiver-two-slot-encoder-depth3, fresh 82.260)",
+  "ward-encoded/ward-ladder-1796175536|rung-090/browser-source.jsonl vs .../1796175600/...: tick series, encodeDepth absent(=2) vs 3, drop trajectories, encodedSeq/offerSeq, queueL/R",
+  "seam ward-encoded/live/ward-encoded-driver.js:402 guard (encodeQueueSize>=encodeDepth, captures>=encodeDepth+3) <- live/ward-encoded.mjs:242 Q72_WARD_ENCODE_DEPTH passthrough; default 2",
+  "receiver context quest-pairing/pacing.jsonl: exact30 = queue3+rxMatch+age30+fastSubmitIndex; exact-30-confirmation 1796177117 admit 86.679 fresh 86.48; old arms used queue2/no-match (different receiver)",
+  "runner/gate preflight: bash -n OK; py_compile OK; fixtures PROMOTE/HOLD/ADOPT/HOLD-on-age pass; fixtures removed; no hardware executed"
+ ],
+ "proposed_suite": {
+  "confirm": "reverse-order 32s pair (ABBA total); ADOPT iff mean dFresh>0.5 and mean dAdmit>=0 with both orders PROMOTE, else PLATEAU",
+  "files": [
+   "run-depth-ab.sh",
+   "gate.py"
+  ],
+  "frozen_exact30": "Q72_WARD_RX_QUEUE3=1 (run.sh) + Q72_WARD_RX_MATCH=1 + Q72_WARD_RX_AGE30=1 + Q72_WARD_RX_FAST_INDEX=1; pairTimeout 60, pose/long-poll (run.sh); 90Hz 1792^2 4xMSAA 12Mbps; no Q72_FAULT_*",
+  "gate_rule": "PROMOTE iff dFresh>+0.5 AND dAdmit>0 AND dropRateB<=dropRateA AND ageP95_B<=30ms AND writeP95_B<=5ms AND coverageRejects==0 both AND queueDepth==3+ageLimit==30+matcher on both",
+  "hardware_owner_runs": "sh run-depth-ab.sh ABSOLUTE_SOURCE_LANE screen [AB|BA]; only on PROMOTE: sh run-depth-ab.sh ABSOLUTE_SOURCE_LANE confirm",
+  "screen": "A=depth2 (env unset) then B=depth3 (Q72_WARD_ENCODE_DEPTH=3), 32s dwell each via quest-pairing/run.sh + score.py; counterbalanced order supported",
+  "varied_only": "Q72_WARD_ENCODE_DEPTH unset vs =3 (captures cap 5->6 rides with it per driver.js:402; no codec/bitrate/raster/age/GOP change)"
+ },
+ "separation": {
+  "freshness_effect": "-0.69Hz fully downstream of admission: receiver decoded -55/eye and assembled -85 ready pairs with identical age/latency; admit tied at -0.06Hz, so depth did not move the sender in the old context",
+  "receiver_treatment": "identical in both old arms (queue2, no match, no age-limit change); exact30 (queue3+match+age30+fastIndex) is a different receiver, so no exact30 conclusion can be drawn from these arms",
+  "sender_admission": "tied (86.280 vs 86.337Hz, -0.057): depth3 did not raise admit rate, but it eliminated steady-state guard drops (0 post-warmup vs 41); the 339 is a startup transient, not a depth cost"
+ },
+ "smallest_alternative_seam_if_depth_plateaus": "keep depth2; attack pose-supply micro-bursts feeding the guard (69 inter-offer gaps >22.2ms in 7117): pace pose offers or extend VideoFrame-crop/HEVC callback pipelining; do NOT raise age limit (moves loss to ageDrops) or add architecture",
+ "preflight": {
+  "bash_n_run_depth_ab_sh": "OK",
+  "gate_fixtures": {
+   "abba_consistent_gain": "ADOPT",
+   "age_inflation": "HOLD (TIMING ageP95=31.5>30)",
+   "clear_gain": "PROMOTE",
+   "no_gain": "HOLD (dFresh=+0.05)"
+  },
+  "py_compile_gate_py": "OK",
+  "summary_json_valid": "OK"
+ }
+}

@@ -1,0 +1,185 @@
+{
+ "decision": "PLATEAU",
+ "class": "NO_GAIN",
+ "meanDFresh": 0.48100000000000165,
+ "meanDAdmit": 0.6060000000000016,
+ "order1": {
+  "decision": "PROMOTE",
+  "class": "SELECT",
+  "delta": {
+   "dFresh": 0.8829999999999956,
+   "dAdmit": 0.8419999999999987,
+   "dXr": 0.22499999999999432,
+   "dropRateA": 0.010492040520984082,
+   "dropRateB": 0.010275229357798165
+  },
+  "reasons": [
+   "SELECT: screen passes; confirm reverse-order pair, then ABBA gate"
+  ],
+  "armA": {
+   "id": "ward-ladder-90hz-1796179279",
+   "treatment": "exact30-depth-2-screen-A",
+   "fresh": 86.262,
+   "admit": 86.416,
+   "xr": 88.149,
+   "admitted": 2764,
+   "drops": 29,
+   "dropRate": 0.010492040520984082,
+   "ageP95": 24.5,
+   "ageDrops": 9,
+   "readyPairs": 2746,
+   "decodes": [
+    2753,
+    2753
+   ],
+   "queueDepth": 3,
+   "ageLimitMs": 30,
+   "writeP95": 1.107,
+   "coverageRejects": 0,
+   "matcher": {
+    "active": true,
+    "assembled": 2746,
+    "evicted": 14,
+    "expired": 9,
+    "drawn": 2730,
+    "skewP95Ms": 2,
+    "residenceP95Ms": 24.700000017881393
+   }
+  },
+  "armB": {
+   "id": "ward-ladder-90hz-1796179386",
+   "treatment": "exact30-depth-3-screen-B",
+   "fresh": 87.145,
+   "admit": 87.258,
+   "xr": 88.374,
+   "admitted": 2725,
+   "drops": 28,
+   "dropRate": 0.010275229357798165,
+   "ageP95": 24.30000001192093,
+   "ageDrops": 8,
+   "readyPairs": 2768,
+   "decodes": [
+    2774,
+    2773
+   ],
+   "queueDepth": 3,
+   "ageLimitMs": 30,
+   "writeP95": 0.84,
+   "coverageRejects": 0,
+   "matcher": {
+    "active": true,
+    "assembled": 2768,
+    "evicted": 10,
+    "expired": 8,
+    "drawn": 2751,
+    "skewP95Ms": 1.5999999940395355,
+    "residenceP95Ms": 24.900000005960464
+   }
+  },
+  "steadyA": {
+   "drops": 4,
+   "bp": 6,
+   "spanMs": 16054
+  },
+  "steadyB": {
+   "drops": 0,
+   "bp": 0,
+   "spanMs": 16042
+  },
+  "laterP95A": 25.800000190734863,
+  "laterP95B": 26.199999809265137
+ },
+ "order2": {
+  "decision": "HOLD",
+  "class": "NO_GAIN",
+  "delta": {
+   "dFresh": 0.07900000000000773,
+   "dAdmit": 0.37000000000000455,
+   "dXr": -0.3999999999999915,
+   "dropRateA": 0.030044510385756677,
+   "dropRateB": 0.02165137614678899
+  },
+  "reasons": [
+   "NO-GAIN dFresh=0.079 (need >+0.5)",
+   "NO-GAIN: screen fails; stop as plateau, do not confirm"
+  ],
+  "armA": {
+   "id": "ward-ladder-90hz-1796179467",
+   "treatment": "exact30-depth-2-confirm-A",
+   "fresh": 86.577,
+   "admit": 86.429,
+   "xr": 87.952,
+   "admitted": 2696,
+   "drops": 81,
+   "dropRate": 0.030044510385756677,
+   "ageP95": 22.700000017881393,
+   "ageDrops": 3,
+   "readyPairs": 2690,
+   "decodes": [
+    2699,
+    2699
+   ],
+   "queueDepth": 3,
+   "ageLimitMs": 30,
+   "writeP95": 1.998,
+   "coverageRejects": 0,
+   "matcher": {
+    "active": true,
+    "assembled": 2690,
+    "evicted": 18,
+    "expired": 3,
+    "drawn": 2683,
+    "skewP95Ms": 1.0999999940395355,
+    "residenceP95Ms": 18.700000017881393
+   }
+  },
+  "armB": {
+   "id": "ward-ladder-90hz-1796179430",
+   "treatment": "exact30-depth-3-confirm-B",
+   "fresh": 86.656,
+   "admit": 86.799,
+   "xr": 87.552,
+   "admitted": 2725,
+   "drops": 59,
+   "dropRate": 0.02165137614678899,
+   "ageP95": 25.299999982118607,
+   "ageDrops": 7,
+   "readyPairs": 2715,
+   "decodes": [
+    2721,
+    2721
+   ],
+   "queueDepth": 3,
+   "ageLimitMs": 30,
+   "writeP95": 0.846,
+   "coverageRejects": 0,
+   "matcher": {
+    "active": true,
+    "assembled": 2715,
+    "evicted": 12,
+    "expired": 7,
+    "drawn": 2699,
+    "skewP95Ms": 0.29999998211860657,
+    "residenceP95Ms": 24.5
+   }
+  },
+  "steadyA": {
+   "drops": 3,
+   "bp": 4,
+   "spanMs": 16038
+  },
+  "steadyB": {
+   "drops": 0,
+   "bp": 0,
+   "spanMs": 16047
+  },
+  "laterP95A": 25.700000286102295,
+  "laterP95B": 26
+ },
+ "reasons": [
+  "order1 PROMOTE/SELECT: SELECT: screen passes; confirm reverse-order pair, then ABBA gate",
+  "order2 HOLD/NO_GAIN: NO-GAIN dFresh=0.079 (need >+0.5); NO-GAIN: screen fails; stop as plateau, do not confirm",
+  "mean dFresh=0.481 mean dAdmit=0.606",
+  "NO-GAIN: the throughput change did not clear +0.5 fresh pairs/s in both orders"
+ ]
+}
