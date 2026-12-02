@@ -90,12 +90,12 @@ def sender_trace(producer, browser):
     }
 
 
-def score(batch, treatment):
+def score(batch, treatment, *, archive_root=ROOT/"runs", relative_base=ROOT):
     scored = subprocess.run([sys.executable,str(JOIN),str(batch)],capture_output=True,text=True)
     for rung in json.loads(scored.stdout)["rungs"]:
         directory = batch/rung["rung"]
         doc = json.loads((directory/"result.json").read_text())
-        evidence = ROOT/"runs"/doc["id"]
+        evidence = archive_root/doc["id"]
         evidence.mkdir(parents=True,exist_ok=True)
         producer = read_jsonl(directory/"producer.jsonl")
         browser = read_jsonl(directory/"browser-source.jsonl")
@@ -128,7 +128,7 @@ def score(batch, treatment):
             "senderTrace":sender_trace(producer,browser),
             "matcher":match or live.get("receiverMatch") or live.get("rxMatch"),
             "proximityRestoreRc":(doc.get("restore") or {}).get("rc"),"tabClosed":doc.get("closed"),
-            "archive":str(evidence.relative_to(ROOT)),"archivePayloadSha256":hashes,
+            "archive":str(evidence.relative_to(relative_base)),"archivePayloadSha256":hashes,
         }
 
 

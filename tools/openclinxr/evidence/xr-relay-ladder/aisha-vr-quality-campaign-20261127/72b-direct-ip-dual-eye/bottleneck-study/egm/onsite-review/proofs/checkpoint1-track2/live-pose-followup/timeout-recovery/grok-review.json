@@ -1,0 +1,11 @@
+{
+  "reviewer": "grok-4.7",
+  "primaryReferences": [
+    "https://www.rfc-editor.org/rfc/rfc9000#section-4",
+    "https://www.rfc-editor.org/rfc/rfc9002#section-6.2",
+    "https://github.com/quic-go/quic-go/blob/v0.66.0/send_stream.go"
+  ],
+  "transportDisposition": "A slow return at the gateway does not identify QUIC flow-control, pacing, retransmission or the Go runtime. A natural event would need per-eye open/write/close and packet/loss/credit timing. This instrument isolates application recovery.",
+  "warmReview": "**False improvement:** scoring same-gateway return\u2192stereo-key-offer while one warm encoder force-keys a pre-409 queued frame. The later eye\u2019s offer stops the clock (~99ms), so you clear \u226530ms even though Quest still waits on the other eye\u2019s epoch/hvcC (238.5ms fresh gap).\n\n**Minimal validation:** one identical 132ms same-session 409 A/B. Count only a Quest-admitted pair: both eyes, same pose id, same new epoch, both real keys, complete decodes, pose after the 409. Pass only if that Quest gap is \u226530ms shorter than stock close/reconfigure, every yaw bin, nonfault \u226585.5, ready age not worse. Fail if either eye\u2019s first output pose predates the rejection or the epochs differ.\n\n**Corrections:** flush both queues before the forced key; stamp epoch at capture; reuse cached hvcC only when generation and config hash match, else hard-reset both eyes. Offer time is not fresh.",
+  "verificationDisposition": "The final verifier binds exact frame identity through the server pose, matched Quest draw and two submitted eye decode records. It ignores end-only no-viewer recovery counters when joined to a failed teardown pose. The warm path advances the codec epoch and discards old pending capture records."
+}

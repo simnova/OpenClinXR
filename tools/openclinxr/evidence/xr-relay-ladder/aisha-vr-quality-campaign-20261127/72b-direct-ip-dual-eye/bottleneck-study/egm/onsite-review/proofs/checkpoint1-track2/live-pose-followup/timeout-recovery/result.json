@@ -1,0 +1,563 @@
+{
+  "taskId": "tsk_cd7e2988ac00954e",
+  "verdict": "WARM_HEVC_RECOVERY_REPLICATED_WITHOUT_STEADY_RATE_QUALIFICATION",
+  "physicalQuest": true,
+  "provisionalDiagnostic": true,
+  "transportQualification": "PENDING_DEDICATED_LINK",
+  "fixedConfig": {
+    "ageLimitMs": 30,
+    "bitrateMbpsPerEye": 12,
+    "dwellSec": 45,
+    "eyeRaster": [
+      1792,
+      1792
+    ],
+    "indexedReceipts": true,
+    "msaa": 4,
+    "pairTimeoutMs": 60,
+    "poseDriven": true,
+    "rateHz": 90,
+    "receiver": "exact-match + indexed + 30 ms (queue3 + rxMatch + age30 + fastSubmitIndex)",
+    "yawCycle": [
+      0,
+      1,
+      -1,
+      4,
+      -4
+    ]
+  },
+  "findings": {
+    "gatewayFaultReturnToFirstAcceptedKeyPairMs": {
+      "stockClean": 99.849,
+      "warm": [
+        26.866,
+        31.73
+      ]
+    },
+    "questFreshDrawGapAtFaultMs": {
+      "stockClean": 239.3,
+      "warm": [
+        161.9,
+        160.2
+      ]
+    },
+    "warmStallExcludedFreshHz": [
+      85.32,
+      85.15
+    ],
+    "freshRateGateHz": 85.5,
+    "stockRepeat": "Stock repeated a browser reset during the hold. It had 126.4 ms return-to-key offer, but failed the single-reset control qualification.",
+    "warmFailedScreen": "Discarding the decoder configuration cache caused a full reset on a key output that did not include a fresh description. Retained with the fallback label.",
+    "nextTest": "Test depth 2 versus 3 with the same exact30 receiver, no injection, and fixed scene and encoder configuration."
+  },
+  "limits": [
+    "Artificial whole-pair gateway rejection with real rekey flags is a proxy for application recovery after the network failure. The original write stall and partial on-wire failure were not reproduced here.",
+    "Only one comparable clean stock recovery. Both independent warm episodes met the 30 ms improvement bar against that control.",
+    "No worn motion, end-to-end latency, or compositor presentation measurements."
+  ],
+  "evidence": [
+    "pacing.jsonl",
+    "verification/verify-results.jsonl",
+    "grok-review.json",
+    "bundle/receipt.txt"
+  ],
+  "runs": [
+    {
+      "id": "quest-recovery-ward-ladder-90hz-1796178069",
+      "treatment": "fault-injected-132ms",
+      "validity": "physical-quest",
+      "config": {
+        "ageLimitMs": 30,
+        "bitrateMbpsPerEye": 12,
+        "dwellSec": 45,
+        "eyeRaster": [
+          1792,
+          1792
+        ],
+        "indexedReceipts": true,
+        "msaa": 4,
+        "pairTimeoutMs": 60,
+        "poseDriven": true,
+        "rateHz": 90,
+        "receiver": "exact-match + indexed + 30 ms (queue3 + rxMatch + age30 + fastSubmitIndex)",
+        "yawCycle": [
+          0,
+          1,
+          -1,
+          4,
+          -4
+        ]
+      },
+      "archive": "arm-fault/evidence/ward-ladder-90hz-1796178069",
+      "freshHz": 85.241,
+      "freshMaxGapMs": 238.5,
+      "sourceHz": 85.409,
+      "xrHz": 87.882,
+      "readyP95Ms": 24.2,
+      "phases": {
+        "0.0": 818,
+        "1.0": 865,
+        "-1.0": 856,
+        "4.0": 860,
+        "-4.0": 405
+      },
+      "recovery": {
+        "arm": "arm-fault/ward-ladder-1796178069",
+        "verdict": "PASS",
+        "class": "stock-recovery",
+        "clocks": "gateway=mono_us producer; quest=receipt-tMs/decode-sample_ms (separate, never mixed)",
+        "code_identity": {
+          "stock": true,
+          "warm_keys": [],
+          "warmRekeys": 0,
+          "warmFallbacks": 0,
+          "browser_epoch_final": 2
+        },
+        "fault": {
+          "seq": 1878,
+          "epoch": 1,
+          "hold_ms": 132,
+          "return_ms": 132.175,
+          "teardown_409s_ignored": 0
+        },
+        "recovery": {
+          "seq": 1892,
+          "epoch": 2,
+          "gateway_return_to_offer_ms": 99.096,
+          "gateway_return_to_success_ms": 99.849,
+          "key_encode_later_ms": 94.6,
+          "skipped_poses": 14,
+          "surrogates_rejected": 0,
+          "pose_serve_after_return_ms": 3.244,
+          "quest_draw_tMs": 22730.20000001788,
+          "quest_bracket_gap_ms": 239.3,
+          "decode_sample_ms": 22600.20000001788,
+          "decode_submitted_ms": 22722.70000001788
+        },
+        "browser_final": {
+          "epoch": 2,
+          "post409": 1,
+          "recoveries": 1,
+          "pendingOverflows": 0
+        },
+        "quest_coverage": {
+          "phases_drawn": {
+            "0.0": 818,
+            "1.0": 865,
+            "-1.0": 856,
+            "4.0": 860,
+            "-4.0": 405
+          },
+          "rejects": 0,
+          "receiptN": 3804
+        }
+      }
+    },
+    {
+      "id": "quest-recovery-ward-ladder-90hz-1796178176",
+      "treatment": "unperturbed-control",
+      "validity": "physical-quest",
+      "config": {
+        "ageLimitMs": 30,
+        "bitrateMbpsPerEye": 12,
+        "dwellSec": 45,
+        "eyeRaster": [
+          1792,
+          1792
+        ],
+        "indexedReceipts": true,
+        "msaa": 4,
+        "pairTimeoutMs": 60,
+        "poseDriven": true,
+        "rateHz": 90,
+        "receiver": "exact-match + indexed + 30 ms (queue3 + rxMatch + age30 + fastSubmitIndex)",
+        "yawCycle": [
+          0,
+          1,
+          -1,
+          4,
+          -4
+        ]
+      },
+      "archive": "arm-control/evidence/ward-ladder-90hz-1796178176",
+      "freshHz": 86.253,
+      "freshMaxGapMs": 48.3,
+      "sourceHz": 86.322,
+      "xrHz": 87.902,
+      "readyP95Ms": 23.8,
+      "phases": {
+        "0.0": 805,
+        "1.0": 856,
+        "-1.0": 870,
+        "4.0": 865,
+        "-4.0": 438
+      },
+      "recovery": {
+        "arm": "arm-control/ward-ladder-1796178176",
+        "verdict": "PASS",
+        "class": "clean-control",
+        "clocks": "gateway=mono_us producer; quest=receipt-tMs/decode-sample_ms (separate, never mixed)",
+        "code_identity": {
+          "stock": true,
+          "warm_keys": []
+        },
+        "fault": null,
+        "browser_final": {
+          "epoch": 1,
+          "post409": 0,
+          "recoveries": 0,
+          "pendingOverflows": 0
+        },
+        "quest_coverage": {
+          "phases_drawn": {
+            "0.0": 805,
+            "1.0": 856,
+            "-1.0": 870,
+            "4.0": 865,
+            "-4.0": 438
+          },
+          "rejects": 0,
+          "receiptN": 3834
+        }
+      }
+    },
+    {
+      "id": "quest-recovery-ward-ladder-90hz-1796178632",
+      "treatment": "warm-rekey",
+      "validity": "physical-quest",
+      "config": {
+        "ageLimitMs": 30,
+        "bitrateMbpsPerEye": 12,
+        "dwellSec": 45,
+        "eyeRaster": [
+          1792,
+          1792
+        ],
+        "indexedReceipts": true,
+        "msaa": 4,
+        "pairTimeoutMs": 60,
+        "poseDriven": true,
+        "rateHz": 90,
+        "receiver": "exact-match + indexed + 30 ms (queue3 + rxMatch + age30 + fastSubmitIndex)",
+        "yawCycle": [
+          0,
+          1,
+          -1,
+          4,
+          -4
+        ]
+      },
+      "archive": "warm/arm-B2-warm/evidence/ward-ladder-90hz-1796178632",
+      "freshHz": 84.915,
+      "freshMaxGapMs": 161.7,
+      "sourceHz": 85.171,
+      "xrHz": 87.907,
+      "readyP95Ms": 24.6,
+      "phases": {
+        "0.0": 773,
+        "1.0": 843,
+        "-1.0": 866,
+        "4.0": 860,
+        "-4.0": 412
+      },
+      "recovery": {
+        "arm": "arm-B2-warm/ward-ladder-1796178632",
+        "verdict": "PASS",
+        "class": "warm-success",
+        "clocks": "gateway=mono_us producer; quest=receipt-tMs/decode-sample_ms (separate, never mixed)",
+        "code_identity": {
+          "stock": false,
+          "warm_keys": [
+            "warmFallbacks",
+            "warmHvccBytes",
+            "warmHvccCached",
+            "warmLateIgnored",
+            "warmPending",
+            "warmRekeys"
+          ],
+          "warmRekeys": 1,
+          "warmFallbacks": 0,
+          "browser_epoch_final": 2
+        },
+        "fault": {
+          "seq": 1906,
+          "epoch": 1,
+          "hold_ms": 132,
+          "return_ms": 132.107,
+          "teardown_409s_ignored": 0
+        },
+        "recovery": {
+          "seq": 1920,
+          "epoch": 2,
+          "gateway_return_to_offer_ms": 26.399,
+          "gateway_return_to_success_ms": 26.866,
+          "key_encode_later_ms": 20.3,
+          "skipped_poses": 14,
+          "surrogates_rejected": 0,
+          "pose_serve_after_return_ms": 4.567,
+          "quest_draw_tMs": 22312.79999998212,
+          "quest_bracket_gap_ms": 161.9,
+          "decode_sample_ms": 22260.09999999404,
+          "decode_submitted_ms": 22305.69999998808
+        },
+        "browser_final": {
+          "epoch": 2,
+          "post409": 1,
+          "recoveries": 1,
+          "pendingOverflows": 0
+        },
+        "quest_coverage": {
+          "phases_drawn": {
+            "0.0": 773,
+            "1.0": 843,
+            "-1.0": 866,
+            "4.0": 860,
+            "-4.0": 412
+          },
+          "rejects": 0,
+          "receiptN": 3754
+        }
+      }
+    },
+    {
+      "id": "quest-recovery-ward-ladder-90hz-1796178885",
+      "treatment": "warm-rekey-confirm",
+      "validity": "physical-quest",
+      "config": {
+        "ageLimitMs": 30,
+        "bitrateMbpsPerEye": 12,
+        "dwellSec": 45,
+        "eyeRaster": [
+          1792,
+          1792
+        ],
+        "indexedReceipts": true,
+        "msaa": 4,
+        "pairTimeoutMs": 60,
+        "poseDriven": true,
+        "rateHz": 90,
+        "receiver": "exact-match + indexed + 30 ms (queue3 + rxMatch + age30 + fastSubmitIndex)",
+        "yawCycle": [
+          0,
+          1,
+          -1,
+          4,
+          -4
+        ]
+      },
+      "archive": "warm/arm-B3-warm/evidence/ward-ladder-90hz-1796178885",
+      "freshHz": 84.63,
+      "freshMaxGapMs": 161.6,
+      "sourceHz": 84.782,
+      "xrHz": 87.252,
+      "readyP95Ms": 24.4,
+      "phases": {
+        "0.0": 806,
+        "1.0": 854,
+        "-1.0": 851,
+        "4.0": 851,
+        "-4.0": 411
+      },
+      "recovery": {
+        "arm": "arm-B3-warm/ward-ladder-1796178885",
+        "verdict": "PASS",
+        "class": "warm-success",
+        "clocks": "gateway=mono_us producer; quest=receipt-tMs/decode-sample_ms (separate, never mixed)",
+        "code_identity": {
+          "stock": false,
+          "warm_keys": [
+            "warmFallbacks",
+            "warmHvccBytes",
+            "warmHvccCached",
+            "warmLateIgnored",
+            "warmPending",
+            "warmRekeys"
+          ],
+          "warmRekeys": 1,
+          "warmFallbacks": 0,
+          "browser_epoch_final": 2
+        },
+        "fault": {
+          "seq": 1878,
+          "epoch": 1,
+          "hold_ms": 132,
+          "return_ms": 132.116,
+          "teardown_409s_ignored": 1
+        },
+        "recovery": {
+          "seq": 1892,
+          "epoch": 2,
+          "gateway_return_to_offer_ms": 30.969,
+          "gateway_return_to_success_ms": 31.73,
+          "key_encode_later_ms": 19,
+          "skipped_poses": 14,
+          "surrogates_rejected": 0,
+          "pose_serve_after_return_ms": 10.576,
+          "quest_draw_tMs": 22888.69999998808,
+          "quest_bracket_gap_ms": 160.2,
+          "decode_sample_ms": 22837.69999998808,
+          "decode_submitted_ms": 22882.40000000596
+        },
+        "browser_final": {
+          "epoch": 2,
+          "post409": 1,
+          "recoveries": 1,
+          "pendingOverflows": 0
+        },
+        "quest_coverage": {
+          "phases_drawn": {
+            "0.0": 806,
+            "1.0": 854,
+            "-1.0": 851,
+            "4.0": 851,
+            "-4.0": 411
+          },
+          "rejects": 0,
+          "receiptN": 3773
+        }
+      }
+    },
+    {
+      "id": "quest-recovery-ward-ladder-90hz-1796178710",
+      "treatment": "stock-fresh-control",
+      "validity": "physical-quest",
+      "config": {
+        "ageLimitMs": 30,
+        "bitrateMbpsPerEye": 12,
+        "dwellSec": 45,
+        "eyeRaster": [
+          1792,
+          1792
+        ],
+        "indexedReceipts": true,
+        "msaa": 4,
+        "pairTimeoutMs": 60,
+        "poseDriven": true,
+        "rateHz": 90,
+        "receiver": "exact-match + indexed + 30 ms (queue3 + rxMatch + age30 + fastSubmitIndex)",
+        "yawCycle": [
+          0,
+          1,
+          -1,
+          4,
+          -4
+        ]
+      },
+      "archive": "warm/arm-A2-stock/evidence/ward-ladder-90hz-1796178710",
+      "freshHz": 83.537,
+      "freshMaxGapMs": 262.6,
+      "sourceHz": 83.962,
+      "xrHz": 87.407,
+      "readyP95Ms": 24,
+      "phases": {
+        "0.0": 811,
+        "1.0": 833,
+        "-1.0": 851,
+        "4.0": 842,
+        "-4.0": 398
+      },
+      "recovery": {
+        "arm": "arm-A2-stock/ward-ladder-1796178710",
+        "verdict": "FAIL",
+        "failure": "stock-epoch-not-one-bump",
+        "detail": "fault_epoch=1 final=3 pendingOverflows=1 recoveries=1"
+      }
+    },
+    {
+      "id": "quest-recovery-ward-ladder-90hz-1796178509",
+      "treatment": "warm-no-description-fallback",
+      "validity": "physical-quest",
+      "config": {
+        "ageLimitMs": 30,
+        "bitrateMbpsPerEye": 12,
+        "dwellSec": 45,
+        "eyeRaster": [
+          1792,
+          1792
+        ],
+        "indexedReceipts": true,
+        "msaa": 4,
+        "pairTimeoutMs": 60,
+        "poseDriven": true,
+        "rateHz": 90,
+        "receiver": "exact-match + indexed + 30 ms (queue3 + rxMatch + age30 + fastSubmitIndex)",
+        "yawCycle": [
+          0,
+          1,
+          -1,
+          4,
+          -4
+        ]
+      },
+      "archive": "warm/arm-B-warm/evidence/ward-ladder-90hz-1796178509",
+      "freshHz": 84.959,
+      "freshMaxGapMs": 272.1,
+      "sourceHz": 85.071,
+      "xrHz": 87.756,
+      "readyP95Ms": 24.4,
+      "phases": {
+        "0.0": 792,
+        "1.0": 847,
+        "-1.0": 861,
+        "4.0": 859,
+        "-4.0": 407
+      },
+      "recovery": {
+        "arm": "arm-B-warm/ward-ladder-1796178509",
+        "verdict": "PASS",
+        "class": "warm-fallback",
+        "clocks": "gateway=mono_us producer; quest=receipt-tMs/decode-sample_ms (separate, never mixed)",
+        "code_identity": {
+          "stock": false,
+          "warm_keys": [
+            "warmFallbacks",
+            "warmLateIgnored",
+            "warmPending",
+            "warmRekeys"
+          ],
+          "warmRekeys": 1,
+          "warmFallbacks": 1,
+          "browser_epoch_final": 3
+        },
+        "fault": {
+          "seq": 1906,
+          "epoch": 1,
+          "hold_ms": 132,
+          "return_ms": 132.16,
+          "teardown_409s_ignored": 0
+        },
+        "recovery": {
+          "seq": 1922,
+          "epoch": 3,
+          "gateway_return_to_offer_ms": 136.943,
+          "gateway_return_to_success_ms": 137.456,
+          "key_encode_later_ms": 107,
+          "skipped_poses": 16,
+          "surrogates_rejected": 0,
+          "pose_serve_after_return_ms": 4.206,
+          "quest_draw_tMs": 22662,
+          "quest_bracket_gap_ms": 271.3,
+          "decode_sample_ms": 22522,
+          "decode_submitted_ms": 22655.59999999404
+        },
+        "browser_final": {
+          "epoch": 3,
+          "post409": 1,
+          "recoveries": 1,
+          "pendingOverflows": 0
+        },
+        "quest_coverage": {
+          "phases_drawn": {
+            "0.0": 792,
+            "1.0": 847,
+            "-1.0": 861,
+            "4.0": 859,
+            "-4.0": 407
+          },
+          "rejects": 0,
+          "receiptN": 3766
+        }
+      }
+    }
+  ]
+}

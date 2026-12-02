@@ -1,0 +1,26 @@
+# receipt — recover-instrument-pack (2026-12-02, offline)
+
+Instrument: 132ms whole-pair rejection proxy, /frame route only (Q72_FAULT_AFTER_ADMITTED + Q72_FAULT_HOLD_MS=132).
+
+Reconstruct: bash bundle/prepare.sh [--lane-transport PATH]
+Proof (this host, GOPROXY=off):
+- patch -p1 stock gateway.go -> cmp gw-fault/gateway.go: CMP_BYTE_IDENTICAL
+- go vet clean; go test 4/4 PASS (TestFaultInjectOnce, TestFaultDisabledLeavesStockPath, TestOfflineEndToEnd, TestOfflineRejects)
+- build.sh OK build/ward-encoded-gateway
+
+Shas:
+- stock gateway.go: 6279da02bcf4c90a9f7c9ecff2bf2c197fdcd3af
+- measured gw-fault/gateway.go: 2fd66293ca35aaf35326341355cb0b440bd5390b
+- scratch patched gateway.go: 2fd66293ca35aaf35326341355cb0b440bd5390b
+- bundle/gateway.patch (186 lines): b5f86628de7707e3e9aeaf6a6127b196ae3d32b0
+- bundle/fault_inject_test.go: 858e43052175762dd803b2d0faa376235f7d8ec5
+
+Outputs (trackable):
+- bundle/gateway.patch
+- bundle/fault_inject_test.go
+- bundle/prepare.sh
+- bundle/README.md
+- bundle/receipt.txt (this file)
+
+Hardware: Q72_FAULT_AFTER_ADMITTED=1800 Q72_FAULT_HOLD_MS=132 Q72_FAULT_GWDIR=<timeout-recovery>/.fault-gwbuild sh run-fault.sh <ABSOLUTE_SOURCE_LANE> --dwell 45 --batch-max-sec 300
+Unchanged: launch-fault.sh, run-fault.sh, gw-fault/*, ward-encoded/*.

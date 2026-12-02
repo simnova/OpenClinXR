@@ -1,0 +1,189 @@
+--- a/ward-encoded.mjs
++++ b/ward-encoded.mjs
+@@ -302,6 +302,13 @@
+       admittedRate: finalStatus.admittedPairs / Math.max(1, args.maxSec),
+       postOk: finalStatus.postOk, post409: finalStatus.post409,
+       postErrors: finalStatus.postErrors, recoveries: finalStatus.recoveries,
++      rekeyMode: finalStatus.rekeyMode || null,
++      warmRekeys: finalStatus.warmRekeys ?? 0,
++      warmFallbacks: finalStatus.warmFallbacks ?? 0,
++      warmLateIgnored: finalStatus.warmLateIgnored ?? 0,
++      warmPending: !!finalStatus.warmPending,
++      warmHvccCached: !!finalStatus.warmHvccCached,
++      warmHvccBytes: finalStatus.warmHvccBytes || [0, 0],
+       droppedPreAdmission: finalStatus.droppedPreAdmission,
+       droppedMismatch: finalStatus.droppedMismatch, hvcCMissing: finalStatus.hvcCMissing,
+       backpressureSkips: finalStatus.backpressureSkips,
+--- a/ward-encoded-driver.js
++++ b/ward-encoded-driver.js
+@@ -48,6 +48,9 @@
+     backpressureSkips: 0, pendingOverflows: 0,
+     offeredPairs: 0, admittedPairs: 0, postOk: 0, post409: 0, postErrors: 0,
+     recoveries: 0, queueL: 0, queueR: 0, lastError: null,
++    rekeyMode: 'warm-same-session',
++    warmRekeys: 0, warmFallbacks: 0, warmLateIgnored: 0, warmPending: false,
++    warmHvccCached: false, warmHvccBytes: [0, 0],
+     laterEyeMs: [], firstSeq: 0, firstMatrices: null, lastAdmittedSeq: 0,
+   };
+   let latestPose = null;      // single latest slot (bounded, overwrite wins)
+@@ -129,10 +132,46 @@
+     captures.clear();
+     state.epoch++;
+     state.needKey = true;
++    state.warmPending = false;
+     state.lastError = 'epoch ' + state.epoch + ' after ' + reason;
+     const cfg = encoderConfig();
+     encL = makeEncoder(0, cfg);
+     encR = makeEncoder(1, cfg);
++  }
++  // Warm same-session rekey (B condition): the ONLY intentional difference
++  // from stock resetBoth. Keeps both healthy VideoEncoder sessions open
++  // (same codec/config, so the cached hvcC still applies and is PRESERVED --
++  // Chrome only attaches a fresh decoder description to the first keyframe
++  // after configure, not to later keyFrame:true outputs on the same session;
++  // clearing it would force a spurious missing-hvcc fallback, observed in
++  // the first warm screening), advances the codec epoch, clears stale
++  // pending/captures, and forces the next captured pose to encode a complete
++  // IDR key pair. Fresh descriptions still overwrite the cache when present
++  // (onChunk), so a changed config would surface as fresh bytes. Late async
++  // outputs for dropped captures are ignored by onChunk (no captures entry)
++  // and counted in warmLateIgnored while warmPending; pumpPairs drops any
++  // stale-epoch capture, so no old-epoch AU bytes can be offered or admitted.
++  // Eligibility: first 409 after an admitted epoch with live sessions and no
++  // encoder failure; second consecutive 409 (failed rekey) or any
++  // encoder/browser failure falls back to full resetBoth. Rejection proxy
++  // only (the gateway fault models a whole-pair admission rejection with
++  // 409+recover, not a real packet/half-eye send fault). Generation guards
++  // and last-admitted sequences are preserved exactly as in stock.
++  function warmRekey(reason) {
++    pendL.clear(); pendR.clear(); pendingPairs.length = 0;
++    // NOTE: epochHvcC intentionally preserved (same sessions, same config).
++    captures.clear();
++    state.epoch++;
++    state.needKey = true;
++    state.warmPending = true;
++    state.warmRekeys++;
++    state.warmHvccCached = (epochHvcC[0]?.byteLength > 0 && epochHvcC[1]?.byteLength > 0);
++    state.warmHvccBytes = [epochHvcC[0]?.byteLength || 0, epochHvcC[1]?.byteLength || 0];
++    state.lastError = 'warm epoch ' + state.epoch + ' after ' + reason;
++  }
++  function fullResetFromWarm(reason) {
++    state.warmFallbacks++;
++    resetBoth(reason);
+   }
+   function encoderConfig() {
+     return {
+@@ -167,7 +206,10 @@
+     if (eye === 0) state.callbacksL++; else state.callbacksR++;
+     if (!Number.isInteger(ts)) return;
+     try {
+-      if (!captures.has(ts)) return;
++      if (!captures.has(ts)) {
++        if (state.warmPending) state.warmLateIgnored++;
++        return;
++      }
+       const c = copyChunk(chunk, md);
+       if (c.desc) epochHvcC[eye] = c.desc;
+       if (annexB(c.bytes) && !epochHvcC[eye]?.byteLength) {
+@@ -179,7 +221,8 @@
+         map.clear();
+         const other = eye === 0 ? pendR : pendL;
+         other.clear();
+-        resetBoth('pending-overflow');
++        if (state.warmPending) fullResetFromWarm('pending-overflow');
++        else resetBoth('pending-overflow');
+         state.pendingOverflows++;
+         return;
+       }
+@@ -205,19 +248,22 @@
+         captures.delete(ts);
+         if (L.isKey !== R.isKey) {
+           state.droppedMismatch++;
+-          resetBoth('keyness-mismatch ts=' + ts);
++          if (state.warmPending) fullResetFromWarm('keyness-mismatch ts=' + ts);
++          else resetBoth('keyness-mismatch ts=' + ts);
+           return;
+         }
+         if (L.isKey && (!epochHvcC[0]?.byteLength || !epochHvcC[1]?.byteLength)) {
+           state.hvcCMissing++;
+-          resetBoth('missing-hvcc ts=' + ts);
++          if (state.warmPending) fullResetFromWarm('missing-hvcc ts=' + ts);
++          else resetBoth('missing-hvcc ts=' + ts);
+           return;
+         }
+         cap.isKey = L.isKey;
+         if (cap.isKey) cap.prevL = cap.prevR = 0;
+         if (pendingPairs.length >= PENDING_CAP) {
+           state.pendingOverflows++;
+-          resetBoth('pending-overflow');
++          if (state.warmPending) fullResetFromWarm('pending-overflow');
++          else resetBoth('pending-overflow');
+           return;
+         }
+         state.offeredPairs++;
+@@ -240,7 +286,10 @@
+     if (cap.epoch !== state.epoch || (!cap.isKey &&
+         (cap.prevL !== state.lastAdmittedL || cap.prevR !== state.lastAdmittedR))) {
+       state.postInFlight = false;
+-      resetBoth('stale-dependency seq=' + cap.seq);
++      // Stale dependency after a warm attempt means the rekey did not take:
++      // fall back to a full reset (failed-rekey safety), else stock reset.
++      if (state.warmPending) fullResetFromWarm('stale-dependency seq=' + cap.seq);
++      else resetBoth('stale-dependency seq=' + cap.seq);
+       return;
+     }
+     const hvccL = cap.isKey ? new Uint8Array(p.hvcc[0]) : new Uint8Array(0);
+@@ -256,7 +305,8 @@
+     } catch (e) {
+       state.lastError = 'Q72F build seq ' + cap.seq + ': ' + (e && e.message || e);
+       state.postInFlight = false;
+-      resetBoth('q72f-build');
++      if (state.warmPending) fullResetFromWarm('q72f-build');
++      else resetBoth('q72f-build');
+       pumpPost();
+       return;
+     }
+@@ -285,18 +335,40 @@
+         state.laterEyeMs.push(laterMs);
+         if (state.laterEyeMs.length > RING) state.laterEyeMs.shift();
+         if (cap.isKey) state.needKey = false;
++        if (cap.isKey && state.warmPending) state.warmPending = false; // warm rekey cleared by fresh admitted key
+       } else if (r.status === 409) {
+         state.post409++;
+         state.recoveries++;
+-        resetBoth('gateway-409 seq=' + cap.seq);
++        // B condition, scoped to the verified same-generation 409 recovery
++        // (synthetic rejection proxy: gateway 409+recover on the live
++        // generation; transport generation itself never turns over here).
++        // First 409 with healthy live sessions -> warm same-session rekey.
++        // Second consecutive 409 (warmPending, failed rekey) or missing
++        // sessions -> full resetBoth fallback. Never weakens dependency
++        // recovery: epoch still advances, needKey set, stale cleared.
++        let recover = true;
++        try {
++          const jr = await r.clone().json();
++          if (jr && jr.recover === false) recover = false;
++        } catch (e) {}
++        const genOk = !latestPose || !cap.generation || cap.generation === latestPose.generation;
++        if (!state.warmPending && encL && encR && recover && genOk) {
++          warmRekey('gateway-409 seq=' + cap.seq);
++        } else {
++          fullResetFromWarm('gateway-409 seq=' + cap.seq);
++        }
+       } else {
+         state.postErrors++;
+-        resetBoth('post-http-' + r.status);
++        if (state.warmPending) fullResetFromWarm('post-http-' + r.status);
++        else resetBoth('post-http-' + r.status);
+       }
+     } catch (e) {
+       state.postErrors++;
+       state.lastError = 'POST pair seq ' + cap.seq + ': ' + (e && e.message || e);
+-      if (state.running) resetBoth('post-error');
++      if (state.running) {
++        if (state.warmPending) fullResetFromWarm('post-error');
++        else resetBoth('post-error');
++      }
+     } finally {
+       clearTimeout(tm);
+       state.postInFlight = false;

@@ -1,0 +1,186 @@
+--- a/gateway.go
++++ b/gateway.go
+@@ -58,6 +58,22 @@
+ 	rejected uint64
+ 	ready    uint64
+ 
++	// Evidence-only one-shot timeout-replay overlay (timeout-recovery).
++	// All zero unless Q72_FAULT_AFTER_ADMITTED is set. When set, the offer
++	// that arrives with exactly faultAfter prior admissions on the /frame
++	// (experiment) route only is held faultHold, then forced through the
++	// REAL SendPairGen admission gate with a stale generation so the
++	// production rekey/epoch/dependency-invalidation path fires (409 +
++	// recover), exactly as a timed-out wire write does. Whole-pair model:
++	// the natural one-eye (L) failure also dropped the whole pair
++	// (CancelWrite both sides, pairDrops, armRekey). Default-off: zero
++	// behavior change when the env is unset.
++	faultAfter int64
++	faultHold  time.Duration
++	fmu        sync.Mutex
++	faultFired bool
++	faultRetAt time.Time
++
+ 	jmu sync.Mutex
+ 	jl  *os.File
+ 
+@@ -79,6 +95,54 @@
+ 	_, _ = g.jl.Write(b)
+ }
+ 
++// claimFaultHold marks the one-shot fault fired and returns the hold
++// duration when this offer is the configured trigger (exactly faultAfter
++// prior admissions, experiment route only). Returns 0 otherwise, in which
++// case the admit path below runs byte-identical to stock.
++func (g *gateway) claimFaultHold(allowFrame bool) time.Duration {
++	if allowFrame && g.faultAfter >= 1 {
++		g.countMu.Lock()
++		n := g.admitted
++		g.countMu.Unlock()
++		if int64(n) == g.faultAfter {
++			g.fmu.Lock()
++			defer g.fmu.Unlock()
++			if !g.faultFired {
++				g.faultFired = true
++				return g.faultHold
++			}
++		}
++	}
++	return 0
++}
++
++func (g *gateway) markFaultReturn() {
++	g.fmu.Lock()
++	defer g.fmu.Unlock()
++	g.faultRetAt = time.Now()
++}
++
++// poseWindowLog gates the windowed pose-serve witness log (next-pose-intake
++// stage only): from 200 admissions before the trigger until 15 s after the
++// fault return. Off entirely when the fault overlay is disabled.
++func (g *gateway) poseWindowLog() bool {
++	if g.faultAfter < 1 {
++		return false
++	}
++	g.countMu.Lock()
++	n := g.admitted
++	g.countMu.Unlock()
++	if int64(n) < g.faultAfter-200 {
++		return false
++	}
++	g.fmu.Lock()
++	defer g.fmu.Unlock()
++	if !g.faultFired {
++		return true
++	}
++	return time.Since(g.faultRetAt) < 15*time.Second
++}
++
+ func writeJSON(w http.ResponseWriter, code int, v any) {
+ 	w.Header().Set("Content-Type", "application/json")
+ 	w.WriteHeader(code)
+@@ -218,6 +282,11 @@
+ 	g.storeGen(pose.Seq, gen)
+ 	genStr := strconv.FormatUint(gen, 10)
+ 	recover := pose.Flags&wt72b.PoseFlagsBitIDR != 0 || g.srv.NeedsRekey()
++	if g.poseWindowLog() {
++		g.logJSON(map[string]any{"tool": toolName, "ev": "pose-serve",
++			"pose_seq": pose.Seq, "mono_us": time.Since(g.startedAt).Microseconds(),
++			"recover": recover})
++	}
+ 	writeJSON(w, http.StatusOK, map[string]any{
+ 		"seq":        pose.Seq,
+ 		"sample_ms":  pose.SampleMs,
+@@ -245,7 +314,7 @@
+ 
+ // admit validates a binary pair body and offers it to the transport via
+ // SendPairGen. History/counters advance only on actual acceptance.
+-func (g *gateway) admit(w http.ResponseWriter, r *http.Request, body []byte) {
++func (g *gateway) admit(w http.ResponseWriter, r *http.Request, body []byte, allowFrame bool) {
+ 	yawStr := r.Header.Get("X-Capture-Yaw-Deg")
+ 	laterStr := r.Header.Get("X-Encode-Later-Eye-Ms")
+ 	var yawAny, laterAny any
+@@ -350,10 +419,34 @@
+ 	g.logJSON(map[string]any{"tool": toolName, "ev": "encoded-offer", "pose_seq": seq,
+ 		"epoch": lh.Epoch, "yaw_deg": yawAny, "later_ms": laterAny, "keyL": lh.IsKey(), "keyR": rh.IsKey(),
+ 		"bytesL": len(lrec), "bytesR": len(rrec), "mono_us": time.Since(g.startedAt).Microseconds()})
+-	err = g.srv.SendPairGen(got, lrec, rrec)
++	hold := g.claimFaultHold(allowFrame)
++	if hold > 0 {
++		// One-shot timeout replay: hold the shared fault duration, then
++		// force the REAL admission gate with a stale generation so the
++		// production recovery marking (pairDrops + armRekey, 409 + recover
++		// below) fires instead of bypassing dependency invalidation.
++		g.logJSON(map[string]any{"tool": toolName, "ev": "fault-offer",
++			"pose_seq": seq, "epoch": lh.Epoch, "hold_ms": float64(hold) / float64(time.Millisecond),
++			"mono_us": time.Since(g.startedAt).Microseconds()})
++		time.Sleep(hold)
++		stale := g.srv.Generation()
++		if stale > 0 {
++			stale--
++		}
++		err = g.srv.SendPairGen(stale, lrec, rrec)
++	} else {
++		err = g.srv.SendPairGen(got, lrec, rrec)
++	}
+ 	mediaMs := float64(time.Since(offeredAt).Microseconds()) / 1000
+ 	g.logJSON(map[string]any{"tool": toolName, "ev": "network-result", "pose_seq": seq,
+ 		"epoch": lh.Epoch, "ms": mediaMs, "ok": err == nil, "detail": fmt.Sprint(err)})
++	if hold > 0 {
++		g.markFaultReturn()
++		g.logJSON(map[string]any{"tool": toolName, "ev": "fault-return",
++			"pose_seq": seq, "epoch": lh.Epoch, "ms": mediaMs,
++			"detail": fmt.Sprint(err),
++			"mono_us": time.Since(g.startedAt).Microseconds()})
++	}
+ 
+ 	if err != nil {
+ 		reason := "rejected"
+@@ -431,7 +524,7 @@
+ 		g.handshake(w, r)
+ 		return
+ 	}
+-	g.admit(w, r, body)
++	g.admit(w, r, body, allowFrame)
+ }
+ 
+ func (g *gateway) handleStatus(w http.ResponseWriter, r *http.Request) {
+@@ -585,6 +678,22 @@
+ 		}
+ 		pairTimeout = time.Duration(ms) * time.Millisecond
+ 	}
++	faultAfter := int64(-1)
++	if raw := os.Getenv("Q72_FAULT_AFTER_ADMITTED"); raw != "" {
++		v, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
++		if err != nil || v < 1 || v > 4200 {
++			return failJSON(2, "fault ordinal out of range")
++		}
++		faultAfter = v
++	}
++	faultHold := 132 * time.Millisecond
++	if raw := os.Getenv("Q72_FAULT_HOLD_MS"); raw != "" {
++		ms, err := strconv.Atoi(strings.TrimSpace(raw))
++		if err != nil || ms < 20 || ms > 500 {
++			return failJSON(2, "fault hold out of range")
++		}
++		faultHold = time.Duration(ms) * time.Millisecond
++	}
+ 	srv, err := wt72b.NewServer(wt72b.Config{
+ 		Bind:           *bind,
+ 		CertFile:       *cert,
+@@ -624,12 +733,16 @@
+ 		jl:            jf,
+ 		pairsWant:     *pairs,
+ 		startedAt:     time.Now(),
++		faultAfter:    faultAfter,
++		faultHold:     faultHold,
+ 	}
+ 	g.logJSON(map[string]any{
+ 		"tool": toolName, "ev": "startup", "bind": *bind, "origin": *origin,
+ 		"raster": *raster, "bitrate": *bitrate, "yaw_cycle": *yawCycle,
+ 		"frustum": *frustum, "rate": *rate, "pairs": *pairs,
+ 		"max_sec": *maxSec, "lane_dir": *laneDir,
++		"fault_after_admitted": faultAfter,
++		"fault_hold_ms":        float64(faultHold) / float64(time.Millisecond),
+ 	})
+ 
+ 	ln, err := net.Listen("tcp", "127.0.0.1:0")
