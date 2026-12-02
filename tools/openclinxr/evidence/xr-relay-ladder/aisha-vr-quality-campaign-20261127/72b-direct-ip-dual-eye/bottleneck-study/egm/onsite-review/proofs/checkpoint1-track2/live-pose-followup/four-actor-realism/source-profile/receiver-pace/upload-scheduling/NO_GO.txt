@@ -1,0 +1,52 @@
+STAGING NO-GO: always-on pre-upload of the completed stereo pair (up to two
+in-memory banks, stock sRGB tuple before XR RAF) — mechanically grounded.
+
+Exact current flow (post full stock chain, verified in temp):
+  viewer q72-viewer.mjs drawTrackedPair: fresh identity = latestPair.poseSeq vs
+  cachedPair.poseSeq; both homographies computed from CURRENT views with
+  computeReprojectHomography + homographyCoversViewport gate BEFORE any raster
+  work; then stock order upload L, upload R (uploadEyeTexture: stock
+  texImage2D SRGB8_ALPHA8, or texReuse texSubImage2D on exact key), then draw L,
+  draw R (drawEye binds private xrFBO to the OPAQUE per-eye XR sub-image
+  colorTexture each frame); then submittedPairs/freshUploads, cachedPair
+  snapshot of cap matrices, close latestPair exactly once, latestPair=null.
+  Held path recomputes both Hs from cachedPair and draws without upload.
+  retainPair owns latest-frame-wins + exact close (never a decoded-frame queue).
+
+Why always-on staging is rejected (no code written for it):
+1. Same thread, no spare interval. Upload + draw run on the XR RAF thread.
+   Observed baseline: fresh upload+draw wall 8.1ms p95 vs held 2.3ms p95 at
+   90 request, XR rate 85.59 (below target), next-RAF fresh-vs-held means
+   nearly equal with held N49 strongly confounded. Moving the same synchronous
+   texImage2D issue to the inter-frame gap keeps the same main-thread block;
+   the next RAF still waits on it. No idle gap is demonstrated.
+2. Wasted work. retainPair supersedes decoded pairs before RAF
+   (latest-frame-wins, superseded closed). In-RAF upload touches ONLY the
+   surviving latestPair once per RAF. Always-on staging uploads EVERY decoded
+   pair, including pairs superseded before the next RAF, then discards them.
+   Net upload count strictly increases.
+3. Lifetime + fallback hazard. Staging outside RAF must either hold VideoFrames
+   longer (memory, exact-close-once risk across retain/replace/teardown) or
+   copy pixels early and still keep originals for the mismatch fallback. The
+   required guarantee (unauthorized staged pair never sampled; fallback to
+   original textures on poseSeq/epoch mismatch) adds a per-RAF key check plus
+   a staging->rtex GPU copy INSIDE the RAF critical path, so the RAF still
+   pays a copy + validation before draw. Critical path is not removed.
+4. GL-state + compositor risk. The XR context is makeXRCompatible; drawEye
+   re-establishes FBO/program/attribs per eye, but staging uploads outside RAF
+   still mutate TEXTURE_2D binding, active texture, and UNPACK_COLORSPACE
+   state on the same context, and any staging->rtex blit needs its own FBO
+   management. Timer-query fencing to prove async overlap is explicitly unsafe
+   in immersive (pace probe census-string only, deferred-immersive-unsafe).
+   Without it there is no proven CPU/GPU overlap for VideoFrame texImage2D.
+5. Cost vs rule. Two stereo banks = 4 x 1792x1792 RGBA sRGB (~51 MB) plus
+   create/delete on every context reset and stop teardown, for a blocking
+   section that stays on the same thread. The OBS constraint is explicit:
+   avoid quality compromises; a same-thread, always-on uploader with extra
+   copies and extra residency is cost without a proven RAF saving.
+
+Decision: NO-GO on staging. Implemented instead: ONE bounded per-operation
+timing census inside the existing fresh section (upload-census), which splits
+upload-L / upload-R / draw-L / draw-R CPU walls with the same order and calls.
+No new textures, no new queues, no delayed/skipped draws, no prediction, off
+by default. See RUN.txt for the exact command and readback.

@@ -1,0 +1,1558 @@
+{
+  "tool": "hitch-localize.py v1",
+  "classifyRules": "1:not-stable(steady-window-edge)->COLLECTION_UNCERTAIN;2:xr-gap-overlaps(raf-interval>gapMs-overlapping-gap)->XR_CALLBACK_GAP;3:gateway-missing-rows-or-consecutive-submit-gap>gapMs->INGRESS_GAP;4:else->UNEXPLAINED_HOLD",
+  "rung": "rung-090",
+  "params": {
+    "warmupSec": 5.0,
+    "teardownSec": 5.0,
+    "gapMs": 35.0
+  },
+  "clocks": {
+    "questRaf": "result.json timingSeries.rafTimes, ms, Quest page (window.__q72, single-page CDP collect)",
+    "questFresh": "result.json timingSeries.drawTimes, ms, Quest page (same collect as rafTimes)",
+    "questReceipt": "liveDetails.receipts[].tMs, ms, Quest page (__q72livePose; same page as timingSeries)",
+    "gatewaySubmit": "producer.jsonl submit.mono_us, us, gateway host (NOT equated to Quest clock)",
+    "poseSampleEcho": "producer.jsonl render-pose.sample_ms echoes the Quest pose sample; not used for gateway host clock alignment",
+    "senderTick": "browser-source.jsonl tick.tMs, ms, sender page (NOT equated to any other clock)"
+  },
+  "windows": {
+    "questRaw": {
+      "t0": 1038.155,
+      "t1": 121157.115
+    },
+    "questSteady": {
+      "t0": 6038.155,
+      "t1": 116157.115
+    }
+  },
+  "series": {
+    "xrRaf": {
+      "raw": {
+        "n": 10376,
+        "spanMs": 120118.96,
+        "p50Ms": 11.196,
+        "p95Ms": 15.354,
+        "p99Ms": 19.78,
+        "maxMs": 211.769,
+        "hz": 86.373,
+        "medianMs": 11.196
+      },
+      "steady": {
+        "n": 9514,
+        "spanMs": 110110.312,
+        "p50Ms": 11.197,
+        "p95Ms": 15.619,
+        "p99Ms": 19.803,
+        "maxMs": 29.247,
+        "hz": 86.395,
+        "medianMs": 11.197
+      }
+    },
+    "freshDraw": {
+      "raw": {
+        "n": 10108,
+        "spanMs": 119667.1,
+        "p50Ms": 11.2,
+        "p95Ms": 18.3,
+        "p99Ms": 23.0,
+        "maxMs": 220.8,
+        "hz": 84.459,
+        "medianMs": 11.2
+      },
+      "steady": {
+        "n": 9307,
+        "spanMs": 110110.5,
+        "p50Ms": 11.2,
+        "p95Ms": 18.3,
+        "p99Ms": 22.8,
+        "maxMs": 137.2,
+        "hz": 84.515,
+        "medianMs": 11.2
+      }
+    },
+    "receiptTms": {
+      "raw": {
+        "n": 10102,
+        "spanMs": 119350.7,
+        "p50Ms": 11.1,
+        "p95Ms": 18.7,
+        "p99Ms": 23.9,
+        "maxMs": 138.1,
+        "hz": 84.633,
+        "medianMs": 11.1
+      },
+      "steady": {
+        "n": 9307,
+        "spanMs": 110111.0,
+        "p50Ms": 11.1,
+        "p95Ms": 18.8,
+        "p99Ms": 23.9,
+        "maxMs": 138.1,
+        "hz": 84.515,
+        "medianMs": 11.1
+      }
+    }
+  },
+  "gatewayRows": {
+    "submit": 10177,
+    "render-pose": 10177,
+    "encoded-offer": 10178,
+    "network-result": 10178,
+    "admit": 10177
+  },
+  "gatewayMalformed": 0,
+  "gatewaySkipped": 1,
+  "senderTicks": 122,
+  "senderMalformed": 0,
+  "freshGapsOverThrMs": [
+    {
+      "questClock": "questFresh",
+      "startMs": 120848.5,
+      "endMs": 121069.3,
+      "durationMs": 220.8,
+      "stableWindow": false,
+      "prevReceipt": {
+        "seq": 10361,
+        "epoch": 2,
+        "xrFrame": 10366,
+        "tMs": 120854.5,
+        "outcome": "drawn"
+      },
+      "nextReceipt": null,
+      "heldXrFrames": null,
+      "xrCallbacksInGap": 2,
+      "xrMaxOverlapMs": 211.769,
+      "xrGapOverlaps": true,
+      "xrClock": "questRaf",
+      "gateway": {
+        "prevKey": null,
+        "nextKey": null,
+        "missingSubmitSeqs": [],
+        "missingSubmitCount": 0,
+        "maxConsecutiveSubmitGapMs": null,
+        "maxConsecutiveSubmitGapKeys": null,
+        "submitGapClock": "gatewaySubmit",
+        "laterMs": {},
+        "netMs": {},
+        "admitPresent": {}
+      },
+      "sender": {
+        "lo": null,
+        "hi": null,
+        "deltas": null,
+        "note": "matched by latestPoseSeq; intervals are aggregate ticks"
+      },
+      "classification": "COLLECTION_UNCERTAIN",
+      "unattestable": [
+        "gap at receipt-coverage edge; flanking receipts unavailable (collection-uncertain)",
+        "gap touches warmup/teardown edge; stop/collect effects cannot be separated from source/XR cause"
+      ]
+    },
+    {
+      "questClock": "questFresh",
+      "startMs": 16537.4,
+      "endMs": 16674.6,
+      "durationMs": 137.2,
+      "stableWindow": true,
+      "prevReceipt": {
+        "seq": 1354,
+        "epoch": 1,
+        "xrFrame": 1362,
+        "tMs": 16544.80000001192,
+        "outcome": "drawn"
+      },
+      "nextReceipt": {
+        "seq": 1358,
+        "epoch": 2,
+        "xrFrame": 1374,
+        "tMs": 16682.90000000596,
+        "outcome": "drawn"
+      },
+      "heldXrFrames": 11,
+      "xrCallbacksInGap": 12,
+      "xrMaxOverlapMs": 15.354,
+      "xrGapOverlaps": false,
+      "xrClock": "questRaf",
+      "gateway": {
+        "prevKey": [
+          1,
+          1354
+        ],
+        "nextKey": [
+          2,
+          1358
+        ],
+        "missingSubmitSeqs": [],
+        "missingSubmitCount": 0,
+        "maxConsecutiveSubmitGapMs": 141.692,
+        "maxConsecutiveSubmitGapKeys": [
+          [
+            1,
+            1354
+          ],
+          [
+            2,
+            1358
+          ]
+        ],
+        "submitGapClock": "gatewaySubmit",
+        "laterMs": {
+          "[1, 1354]": 25.6,
+          "[2, 1358]": 123
+        },
+        "netMs": {
+          "[1, 1354]": 28.101,
+          "[2, 1358]": 1.056
+        },
+        "admitPresent": {
+          "[1, 1354]": true,
+          "[2, 1358]": true
+        }
+      },
+      "sender": {
+        "lo": {
+          "tMs": 19498,
+          "epoch": 1,
+          "offerSeq": 1306,
+          "latestPoseSeq": 1351,
+          "encodedSeq": 1351,
+          "lastAdmittedL": 1349,
+          "lastAdmittedR": 1349,
+          "rendered": 1308,
+          "encodeCalls": 1308,
+          "callbacksL": 1306,
+          "callbacksR": 1306,
+          "polls": 1398,
+          "pollEmpty": 72,
+          "pollErrors": 0,
+          "idleTicks": 0,
+          "droppedPreAdmission": 18,
+          "droppedMismatch": 0,
+          "backpressureSkips": 0,
+          "pendingOverflows": 0,
+          "offeredPairs": 1306,
+          "admittedPairs": 1306,
+          "postOk": 1306,
+          "post409": 0,
+          "postErrors": 0,
+          "recoveries": 0,
+          "queueL": 2,
+          "queueR": 2,
+          "postInFlight": false,
+          "lastError": null
+        },
+        "hi": {
+          "tMs": 20504,
+          "epoch": 2,
+          "offerSeq": 1379,
+          "latestPoseSeq": 1438,
+          "encodedSeq": 1438,
+          "lastAdmittedL": 1434,
+          "lastAdmittedR": 1434,
+          "rendered": 1384,
+          "encodeCalls": 1384,
+          "callbacksL": 1382,
+          "callbacksR": 1382,
+          "polls": 1482,
+          "pollEmpty": 72,
+          "pollErrors": 0,
+          "idleTicks": 0,
+          "droppedPreAdmission": 26,
+          "droppedMismatch": 0,
+          "backpressureSkips": 0,
+          "pendingOverflows": 1,
+          "offeredPairs": 1381,
+          "admittedPairs": 1378,
+          "postOk": 1378,
+          "post409": 0,
+          "postErrors": 0,
+          "recoveries": 0,
+          "queueL": 1,
+          "queueR": 2,
+          "postInFlight": true,
+          "lastError": "epoch 2 after pending-overflow"
+        },
+        "deltas": {
+          "rendered": 76,
+          "encodeCalls": 76,
+          "polls": 84,
+          "pollEmpty": 0,
+          "droppedPreAdmission": 8,
+          "droppedMismatch": 0,
+          "backpressureSkips": 0,
+          "pendingOverflows": 1,
+          "offeredPairs": 75,
+          "admittedPairs": 72,
+          "postOk": 72,
+          "postErrors": 0,
+          "queueL": -1,
+          "queueR": 0,
+          "epochChange": [
+            1,
+            2
+          ],
+          "lastErrorHi": "epoch 2 after pending-overflow"
+        },
+        "note": "matched by latestPoseSeq; intervals are aggregate ticks"
+      },
+      "classification": "INGRESS_GAP",
+      "unattestable": [
+        "epoch change across gap; poses beyond observed gateway submit bounds are unattestable"
+      ]
+    },
+    {
+      "questClock": "questFresh",
+      "startMs": 63766.9,
+      "endMs": 63846.6,
+      "durationMs": 79.7,
+      "stableWindow": true,
+      "prevReceipt": {
+        "seq": 5439,
+        "epoch": 2,
+        "xrFrame": 5444,
+        "tMs": 63772.70000001788,
+        "outcome": "drawn"
+      },
+      "nextReceipt": {
+        "seq": 5440,
+        "epoch": 2,
+        "xrFrame": 5452,
+        "tMs": 63853.80000001192,
+        "outcome": "drawn"
+      },
+      "heldXrFrames": 7,
+      "xrCallbacksInGap": 8,
+      "xrMaxOverlapMs": 12.764,
+      "xrGapOverlaps": false,
+      "xrClock": "questRaf",
+      "gateway": {
+        "prevKey": [
+          2,
+          5439
+        ],
+        "nextKey": [
+          2,
+          5440
+        ],
+        "missingSubmitSeqs": [],
+        "missingSubmitCount": 0,
+        "maxConsecutiveSubmitGapMs": 95.555,
+        "maxConsecutiveSubmitGapKeys": [
+          [
+            2,
+            5439
+          ],
+          [
+            2,
+            5440
+          ]
+        ],
+        "submitGapClock": "gatewaySubmit",
+        "laterMs": {
+          "[2, 5439]": 23.4,
+          "[2, 5440]": 26.9
+        },
+        "netMs": {
+          "[2, 5439]": 0.309,
+          "[2, 5440]": 0.617
+        },
+        "admitPresent": {
+          "[2, 5439]": true,
+          "[2, 5440]": true
+        }
+      },
+      "sender": {
+        "lo": {
+          "tMs": 66691,
+          "epoch": 2,
+          "offerSeq": 5318,
+          "latestPoseSeq": 5429,
+          "encodedSeq": 5429,
+          "lastAdmittedL": 5427,
+          "lastAdmittedR": 5427,
+          "rendered": 5323,
+          "encodeCalls": 5323,
+          "callbacksL": 5321,
+          "callbacksR": 5321,
+          "polls": 5449,
+          "pollEmpty": 77,
+          "pollErrors": 0,
+          "idleTicks": 0,
+          "droppedPreAdmission": 44,
+          "droppedMismatch": 0,
+          "backpressureSkips": 5,
+          "pendingOverflows": 1,
+          "offeredPairs": 5320,
+          "admittedPairs": 5318,
+          "postOk": 5318,
+          "post409": 0,
+          "postErrors": 0,
+          "recoveries": 0,
+          "queueL": 1,
+          "queueR": 2,
+          "postInFlight": false,
+          "lastError": "epoch 2 after pending-overflow"
+        },
+        "hi": {
+          "tMs": 67693,
+          "epoch": 2,
+          "offerSeq": 5399,
+          "latestPoseSeq": 5519,
+          "encodedSeq": 5519,
+          "lastAdmittedL": 5517,
+          "lastAdmittedR": 5517,
+          "rendered": 5404,
+          "encodeCalls": 5404,
+          "callbacksL": 5402,
+          "callbacksR": 5402,
+          "polls": 5532,
+          "pollEmpty": 77,
+          "pollErrors": 0,
+          "idleTicks": 0,
+          "droppedPreAdmission": 44,
+          "droppedMismatch": 0,
+          "backpressureSkips": 7,
+          "pendingOverflows": 1,
+          "offeredPairs": 5401,
+          "admittedPairs": 5399,
+          "postOk": 5399,
+          "post409": 0,
+          "postErrors": 0,
+          "recoveries": 0,
+          "queueL": 1,
+          "queueR": 2,
+          "postInFlight": false,
+          "lastError": "epoch 2 after pending-overflow"
+        },
+        "deltas": {
+          "rendered": 81,
+          "encodeCalls": 81,
+          "polls": 83,
+          "pollEmpty": 0,
+          "droppedPreAdmission": 0,
+          "droppedMismatch": 0,
+          "backpressureSkips": 2,
+          "pendingOverflows": 0,
+          "offeredPairs": 81,
+          "admittedPairs": 81,
+          "postOk": 81,
+          "postErrors": 0,
+          "queueL": 0,
+          "queueR": 0,
+          "epochChange": [
+            2,
+            2
+          ],
+          "lastErrorHi": "epoch 2 after pending-overflow"
+        },
+        "note": "matched by latestPoseSeq; intervals are aggregate ticks"
+      },
+      "classification": "INGRESS_GAP",
+      "unattestable": []
+    },
+    {
+      "questClock": "questFresh",
+      "startMs": 59537.9,
+      "endMs": 59587.3,
+      "durationMs": 49.4,
+      "stableWindow": true,
+      "prevReceipt": {
+        "seq": 5077,
+        "epoch": 2,
+        "xrFrame": 5082,
+        "tMs": 59544.59999999404,
+        "outcome": "drawn"
+      },
+      "nextReceipt": {
+        "seq": 5078,
+        "epoch": 2,
+        "xrFrame": 5086,
+        "tMs": 59593.70000001788,
+        "outcome": "drawn"
+      },
+      "heldXrFrames": 3,
+      "xrCallbacksInGap": 4,
+      "xrMaxOverlapMs": 16.878,
+      "xrGapOverlaps": false,
+      "xrClock": "questRaf",
+      "gateway": {
+        "prevKey": [
+          2,
+          5077
+        ],
+        "nextKey": [
+          2,
+          5078
+        ],
+        "missingSubmitSeqs": [],
+        "missingSubmitCount": 0,
+        "maxConsecutiveSubmitGapMs": 52.052,
+        "maxConsecutiveSubmitGapKeys": [
+          [
+            2,
+            5077
+          ],
+          [
+            2,
+            5078
+          ]
+        ],
+        "submitGapClock": "gatewaySubmit",
+        "laterMs": {
+          "[2, 5077]": 26.5,
+          "[2, 5078]": 24.7
+        },
+        "netMs": {
+          "[2, 5077]": 0.361,
+          "[2, 5078]": 30.97
+        },
+        "admitPresent": {
+          "[2, 5077]": true,
+          "[2, 5078]": true
+        }
+      },
+      "sender": {
+        "lo": {
+          "tMs": 61636,
+          "epoch": 2,
+          "offerSeq": 4894,
+          "latestPoseSeq": 4993,
+          "encodedSeq": 4993,
+          "lastAdmittedL": 4991,
+          "lastAdmittedR": 4991,
+          "rendered": 4899,
+          "encodeCalls": 4899,
+          "callbacksL": 4897,
+          "callbacksR": 4897,
+          "polls": 5019,
+          "pollEmpty": 77,
+          "pollErrors": 0,
+          "idleTicks": 0,
+          "droppedPreAdmission": 41,
+          "droppedMismatch": 0,
+          "backpressureSkips": 2,
+          "pendingOverflows": 1,
+          "offeredPairs": 4896,
+          "admittedPairs": 4894,
+          "postOk": 4894,
+          "post409": 0,
+          "postErrors": 0,
+          "recoveries": 0,
+          "queueL": 2,
+          "queueR": 2,
+          "postInFlight": false,
+          "lastError": "epoch 2 after pending-overflow"
+        },
+        "hi": {
+          "tMs": 62680,
+          "epoch": 2,
+          "offerSeq": 4979,
+          "latestPoseSeq": 5083,
+          "encodedSeq": 5079,
+          "lastAdmittedL": 5077,
+          "lastAdmittedR": 5077,
+          "rendered": 4983,
+          "encodeCalls": 4983,
+          "callbacksL": 4983,
+          "callbacksR": 4983,
+          "polls": 5106,
+          "pollEmpty": 77,
+          "pollErrors": 0,
+          "idleTicks": 0,
+          "droppedPreAdmission": 41,
+          "droppedMismatch": 0,
+          "backpressureSkips": 5,
+          "pendingOverflows": 1,
+          "offeredPairs": 4982,
+          "admittedPairs": 4978,
+          "postOk": 4978,
+          "post409": 0,
+          "postErrors": 0,
+          "recoveries": 0,
+          "queueL": 2,
+          "queueR": 2,
+          "postInFlight": true,
+          "lastError": "epoch 2 after pending-overflow"
+        },
+        "deltas": {
+          "rendered": 84,
+          "encodeCalls": 84,
+          "polls": 87,
+          "pollEmpty": 0,
+          "droppedPreAdmission": 0,
+          "droppedMismatch": 0,
+          "backpressureSkips": 3,
+          "pendingOverflows": 0,
+          "offeredPairs": 86,
+          "admittedPairs": 84,
+          "postOk": 84,
+          "postErrors": 0,
+          "queueL": 0,
+          "queueR": 0,
+          "epochChange": [
+            2,
+            2
+          ],
+          "lastErrorHi": "epoch 2 after pending-overflow"
+        },
+        "note": "matched by latestPoseSeq; intervals are aggregate ticks"
+      },
+      "classification": "INGRESS_GAP",
+      "unattestable": []
+    },
+    {
+      "questClock": "questFresh",
+      "startMs": 121099.3,
+      "endMs": 121146.4,
+      "durationMs": 47.1,
+      "stableWindow": false,
+      "prevReceipt": null,
+      "nextReceipt": null,
+      "heldXrFrames": null,
+      "xrCallbacksInGap": 4,
+      "xrMaxOverlapMs": 13.984,
+      "xrGapOverlaps": false,
+      "xrClock": "questRaf",
+      "gateway": {
+        "prevKey": null,
+        "nextKey": null,
+        "missingSubmitSeqs": [],
+        "missingSubmitCount": 0,
+        "maxConsecutiveSubmitGapMs": null,
+        "maxConsecutiveSubmitGapKeys": null,
+        "submitGapClock": "gatewaySubmit",
+        "laterMs": {},
+        "netMs": {},
+        "admitPresent": {}
+      },
+      "sender": {
+        "lo": null,
+        "hi": null,
+        "deltas": null,
+        "note": "matched by latestPoseSeq; intervals are aggregate ticks"
+      },
+      "classification": "COLLECTION_UNCERTAIN",
+      "unattestable": [
+        "gap at receipt-coverage edge; flanking receipts unavailable (collection-uncertain)",
+        "gap touches warmup/teardown edge; stop/collect effects cannot be separated from source/XR cause"
+      ]
+    },
+    {
+      "questClock": "questFresh",
+      "startMs": 66104.6,
+      "endMs": 66142.5,
+      "durationMs": 37.9,
+      "stableWindow": true,
+      "prevReceipt": {
+        "seq": 5644,
+        "epoch": 2,
+        "xrFrame": 5649,
+        "tMs": 66111.70000001788,
+        "outcome": "drawn"
+      },
+      "nextReceipt": {
+        "seq": 5645,
+        "epoch": 2,
+        "xrFrame": 5652,
+        "tMs": 66149.70000001788,
+        "outcome": "drawn"
+      },
+      "heldXrFrames": 2,
+      "xrCallbacksInGap": 3,
+      "xrMaxOverlapMs": 14.536,
+      "xrGapOverlaps": false,
+      "xrClock": "questRaf",
+      "gateway": {
+        "prevKey": [
+          2,
+          5644
+        ],
+        "nextKey": [
+          2,
+          5645
+        ],
+        "missingSubmitSeqs": [],
+        "missingSubmitCount": 0,
+        "maxConsecutiveSubmitGapMs": 25.052,
+        "maxConsecutiveSubmitGapKeys": [
+          [
+            2,
+            5644
+          ],
+          [
+            2,
+            5645
+          ]
+        ],
+        "submitGapClock": "gatewaySubmit",
+        "laterMs": {
+          "[2, 5644]": 24.8,
+          "[2, 5645]": 28.1
+        },
+        "netMs": {
+          "[2, 5644]": 0.29,
+          "[2, 5645]": 11.657
+        },
+        "admitPresent": {
+          "[2, 5644]": true,
+          "[2, 5645]": true
+        }
+      },
+      "sender": {
+        "lo": {
+          "tMs": 68694,
+          "epoch": 2,
+          "offerSeq": 5484,
+          "latestPoseSeq": 5606,
+          "encodedSeq": 5606,
+          "lastAdmittedL": 5604,
+          "lastAdmittedR": 5604,
+          "rendered": 5489,
+          "encodeCalls": 5489,
+          "callbacksL": 5487,
+          "callbacksR": 5487,
+          "polls": 5618,
+          "pollEmpty": 77,
+          "pollErrors": 0,
+          "idleTicks": 0,
+          "droppedPreAdmission": 45,
+          "droppedMismatch": 0,
+          "backpressureSkips": 7,
+          "pendingOverflows": 1,
+          "offeredPairs": 5486,
+          "admittedPairs": 5484,
+          "postOk": 5484,
+          "post409": 0,
+          "postErrors": 0,
+          "recoveries": 0,
+          "queueL": 2,
+          "queueR": 2,
+          "postInFlight": false,
+          "lastError": "epoch 2 after pending-overflow"
+        },
+        "hi": {
+          "tMs": 69696,
+          "epoch": 2,
+          "offerSeq": 5568,
+          "latestPoseSeq": 5692,
+          "encodedSeq": 5692,
+          "lastAdmittedL": 5690,
+          "lastAdmittedR": 5690,
+          "rendered": 5573,
+          "encodeCalls": 5573,
+          "callbacksL": 5571,
+          "callbacksR": 5571,
+          "polls": 5703,
+          "pollEmpty": 77,
+          "pollErrors": 0,
+          "idleTicks": 0,
+          "droppedPreAdmission": 45,
+          "droppedMismatch": 0,
+          "backpressureSkips": 8,
+          "pendingOverflows": 1,
+          "offeredPairs": 5570,
+          "admittedPairs": 5568,
+          "postOk": 5568,
+          "post409": 0,
+          "postErrors": 0,
+          "recoveries": 0,
+          "queueL": 2,
+          "queueR": 2,
+          "postInFlight": false,
+          "lastError": "epoch 2 after pending-overflow"
+        },
+        "deltas": {
+          "rendered": 84,
+          "encodeCalls": 84,
+          "polls": 85,
+          "pollEmpty": 0,
+          "droppedPreAdmission": 0,
+          "droppedMismatch": 0,
+          "backpressureSkips": 1,
+          "pendingOverflows": 0,
+          "offeredPairs": 84,
+          "admittedPairs": 84,
+          "postOk": 84,
+          "postErrors": 0,
+          "queueL": 0,
+          "queueR": 0,
+          "epochChange": [
+            2,
+            2
+          ],
+          "lastErrorHi": "epoch 2 after pending-overflow"
+        },
+        "note": "matched by latestPoseSeq; intervals are aggregate ticks"
+      },
+      "classification": "UNEXPLAINED_HOLD",
+      "unattestable": [
+        "XR continuous and gateway rows present; hold cause unattestable from this evidence"
+      ]
+    },
+    {
+      "questClock": "questFresh",
+      "startMs": 96104.3,
+      "endMs": 96141.1,
+      "durationMs": 36.8,
+      "stableWindow": true,
+      "prevReceipt": {
+        "seq": 8238,
+        "epoch": 2,
+        "xrFrame": 8243,
+        "tMs": 96111.40000000596,
+        "outcome": "drawn"
+      },
+      "nextReceipt": {
+        "seq": 8239,
+        "epoch": 2,
+        "xrFrame": 8246,
+        "tMs": 96147.59999999404,
+        "outcome": "drawn"
+      },
+      "heldXrFrames": 2,
+      "xrCallbacksInGap": 3,
+      "xrMaxOverlapMs": 14.579,
+      "xrGapOverlaps": false,
+      "xrClock": "questRaf",
+      "gateway": {
+        "prevKey": [
+          2,
+          8238
+        ],
+        "nextKey": [
+          2,
+          8239
+        ],
+        "missingSubmitSeqs": [],
+        "missingSubmitCount": 0,
+        "maxConsecutiveSubmitGapMs": 36.899,
+        "maxConsecutiveSubmitGapKeys": [
+          [
+            2,
+            8238
+          ],
+          [
+            2,
+            8239
+          ]
+        ],
+        "submitGapClock": "gatewaySubmit",
+        "laterMs": {
+          "[2, 8238]": 23.9,
+          "[2, 8239]": 23.2
+        },
+        "netMs": {
+          "[2, 8238]": 3.585,
+          "[2, 8239]": 18.003
+        },
+        "admitPresent": {
+          "[2, 8238]": true,
+          "[2, 8239]": true
+        }
+      },
+      "sender": {
+        "lo": {
+          "tMs": 98776,
+          "epoch": 2,
+          "offerSeq": 8055,
+          "latestPoseSeq": 8207,
+          "encodedSeq": 8207,
+          "lastAdmittedL": 8206,
+          "lastAdmittedR": 8206,
+          "rendered": 8059,
+          "encodeCalls": 8059,
+          "callbacksL": 8058,
+          "callbacksR": 8058,
+          "polls": 8208,
+          "pollEmpty": 81,
+          "pollErrors": 0,
+          "idleTicks": 0,
+          "droppedPreAdmission": 59,
+          "droppedMismatch": 0,
+          "backpressureSkips": 9,
+          "pendingOverflows": 1,
+          "offeredPairs": 8057,
+          "admittedPairs": 8055,
+          "postOk": 8055,
+          "post409": 0,
+          "postErrors": 0,
+          "recoveries": 0,
+          "queueL": 2,
+          "queueR": 2,
+          "postInFlight": false,
+          "lastError": "epoch 2 after pending-overflow"
+        },
+        "hi": {
+          "tMs": 99780,
+          "epoch": 2,
+          "offerSeq": 8138,
+          "latestPoseSeq": 8295,
+          "encodedSeq": 8295,
+          "lastAdmittedL": 8293,
+          "lastAdmittedR": 8293,
+          "rendered": 8142,
+          "encodeCalls": 8142,
+          "callbacksL": 8141,
+          "callbacksR": 8141,
+          "polls": 8296,
+          "pollEmpty": 81,
+          "pollErrors": 0,
+          "idleTicks": 0,
+          "droppedPreAdmission": 60,
+          "droppedMismatch": 0,
+          "backpressureSkips": 13,
+          "pendingOverflows": 1,
+          "offeredPairs": 8140,
+          "admittedPairs": 8138,
+          "postOk": 8138,
+          "post409": 0,
+          "postErrors": 0,
+          "recoveries": 0,
+          "queueL": 2,
+          "queueR": 2,
+          "postInFlight": false,
+          "lastError": "epoch 2 after pending-overflow"
+        },
+        "deltas": {
+          "rendered": 83,
+          "encodeCalls": 83,
+          "polls": 88,
+          "pollEmpty": 0,
+          "droppedPreAdmission": 1,
+          "droppedMismatch": 0,
+          "backpressureSkips": 4,
+          "pendingOverflows": 0,
+          "offeredPairs": 83,
+          "admittedPairs": 83,
+          "postOk": 83,
+          "postErrors": 0,
+          "queueL": 0,
+          "queueR": 0,
+          "epochChange": [
+            2,
+            2
+          ],
+          "lastErrorHi": "epoch 2 after pending-overflow"
+        },
+        "note": "matched by latestPoseSeq; intervals are aggregate ticks"
+      },
+      "classification": "INGRESS_GAP",
+      "unattestable": []
+    },
+    {
+      "questClock": "questFresh",
+      "startMs": 106905.3,
+      "endMs": 106941,
+      "durationMs": 35.7,
+      "stableWindow": true,
+      "prevReceipt": {
+        "seq": 9158,
+        "epoch": 2,
+        "xrFrame": 9162,
+        "tMs": 106911.70000001788,
+        "outcome": "drawn"
+      },
+      "nextReceipt": {
+        "seq": 9159,
+        "epoch": 2,
+        "xrFrame": 9165,
+        "tMs": 106947.80000001192,
+        "outcome": "drawn"
+      },
+      "heldXrFrames": 2,
+      "xrCallbacksInGap": 3,
+      "xrMaxOverlapMs": 20.211,
+      "xrGapOverlaps": false,
+      "xrClock": "questRaf",
+      "gateway": {
+        "prevKey": [
+          2,
+          9158
+        ],
+        "nextKey": [
+          2,
+          9159
+        ],
+        "missingSubmitSeqs": [],
+        "missingSubmitCount": 0,
+        "maxConsecutiveSubmitGapMs": 16.596,
+        "maxConsecutiveSubmitGapKeys": [
+          [
+            2,
+            9158
+          ],
+          [
+            2,
+            9159
+          ]
+        ],
+        "submitGapClock": "gatewaySubmit",
+        "laterMs": {
+          "[2, 9158]": 21.2,
+          "[2, 9159]": 24.8
+        },
+        "netMs": {
+          "[2, 9158]": 0.497,
+          "[2, 9159]": 0.435
+        },
+        "admitPresent": {
+          "[2, 9158]": true,
+          "[2, 9159]": true
+        }
+      },
+      "sender": {
+        "lo": {
+          "tMs": 109811,
+          "epoch": 2,
+          "offerSeq": 8975,
+          "latestPoseSeq": 9146,
+          "encodedSeq": 9146,
+          "lastAdmittedL": 9144,
+          "lastAdmittedR": 9144,
+          "rendered": 8979,
+          "encodeCalls": 8979,
+          "callbacksL": 8978,
+          "callbacksR": 8978,
+          "polls": 9141,
+          "pollEmpty": 82,
+          "pollErrors": 0,
+          "idleTicks": 0,
+          "droppedPreAdmission": 67,
+          "droppedMismatch": 0,
+          "backpressureSkips": 13,
+          "pendingOverflows": 1,
+          "offeredPairs": 8977,
+          "admittedPairs": 8974,
+          "postOk": 8974,
+          "post409": 0,
+          "postErrors": 0,
+          "recoveries": 0,
+          "queueL": 1,
+          "queueR": 2,
+          "postInFlight": true,
+          "lastError": "epoch 2 after pending-overflow"
+        },
+        "hi": {
+          "tMs": 110815,
+          "epoch": 2,
+          "offerSeq": 9059,
+          "latestPoseSeq": 9232,
+          "encodedSeq": 9232,
+          "lastAdmittedL": 9230,
+          "lastAdmittedR": 9230,
+          "rendered": 9064,
+          "encodeCalls": 9064,
+          "callbacksL": 9062,
+          "callbacksR": 9062,
+          "polls": 9226,
+          "pollEmpty": 82,
+          "pollErrors": 0,
+          "idleTicks": 0,
+          "droppedPreAdmission": 67,
+          "droppedMismatch": 0,
+          "backpressureSkips": 13,
+          "pendingOverflows": 1,
+          "offeredPairs": 9061,
+          "admittedPairs": 9059,
+          "postOk": 9059,
+          "post409": 0,
+          "postErrors": 0,
+          "recoveries": 0,
+          "queueL": 1,
+          "queueR": 2,
+          "postInFlight": false,
+          "lastError": "epoch 2 after pending-overflow"
+        },
+        "deltas": {
+          "rendered": 85,
+          "encodeCalls": 85,
+          "polls": 85,
+          "pollEmpty": 0,
+          "droppedPreAdmission": 0,
+          "droppedMismatch": 0,
+          "backpressureSkips": 0,
+          "pendingOverflows": 0,
+          "offeredPairs": 84,
+          "admittedPairs": 85,
+          "postOk": 85,
+          "postErrors": 0,
+          "queueL": 0,
+          "queueR": 0,
+          "epochChange": [
+            2,
+            2
+          ],
+          "lastErrorHi": "epoch 2 after pending-overflow"
+        },
+        "note": "matched by latestPoseSeq; intervals are aggregate ticks"
+      },
+      "classification": "UNEXPLAINED_HOLD",
+      "unattestable": [
+        "XR continuous and gateway rows present; hold cause unattestable from this evidence"
+      ]
+    },
+    {
+      "questClock": "questFresh",
+      "startMs": 109945.8,
+      "endMs": 109981.4,
+      "durationMs": 35.6,
+      "stableWindow": true,
+      "prevReceipt": {
+        "seq": 9418,
+        "epoch": 2,
+        "xrFrame": 9422,
+        "tMs": 109951.30000001192,
+        "outcome": "drawn"
+      },
+      "nextReceipt": {
+        "seq": 9420,
+        "epoch": 2,
+        "xrFrame": 9425,
+        "tMs": 109989.59999999404,
+        "outcome": "drawn"
+      },
+      "heldXrFrames": 2,
+      "xrCallbacksInGap": 3,
+      "xrMaxOverlapMs": 16.188,
+      "xrGapOverlaps": false,
+      "xrClock": "questRaf",
+      "gateway": {
+        "prevKey": [
+          2,
+          9418
+        ],
+        "nextKey": [
+          2,
+          9420
+        ],
+        "missingSubmitSeqs": [
+          9419
+        ],
+        "missingSubmitCount": 1,
+        "maxConsecutiveSubmitGapMs": 25.671,
+        "maxConsecutiveSubmitGapKeys": [
+          [
+            2,
+            9418
+          ],
+          [
+            2,
+            9420
+          ]
+        ],
+        "submitGapClock": "gatewaySubmit",
+        "laterMs": {
+          "[2, 9418]": 22.6,
+          "[2, 9420]": 24.7
+        },
+        "netMs": {
+          "[2, 9418]": 0.417,
+          "[2, 9420]": 0.394
+        },
+        "admitPresent": {
+          "[2, 9418]": true,
+          "[2, 9420]": true
+        }
+      },
+      "sender": {
+        "lo": {
+          "tMs": 112822,
+          "epoch": 2,
+          "offerSeq": 9230,
+          "latestPoseSeq": 9406,
+          "encodedSeq": 9406,
+          "lastAdmittedL": 9403,
+          "lastAdmittedR": 9403,
+          "rendered": 9235,
+          "encodeCalls": 9235,
+          "callbacksL": 9233,
+          "callbacksR": 9233,
+          "polls": 9398,
+          "pollEmpty": 82,
+          "pollErrors": 0,
+          "idleTicks": 0,
+          "droppedPreAdmission": 68,
+          "droppedMismatch": 0,
+          "backpressureSkips": 13,
+          "pendingOverflows": 1,
+          "offeredPairs": 9232,
+          "admittedPairs": 9229,
+          "postOk": 9229,
+          "post409": 0,
+          "postErrors": 0,
+          "recoveries": 0,
+          "queueL": 1,
+          "queueR": 2,
+          "postInFlight": true,
+          "lastError": "epoch 2 after pending-overflow"
+        },
+        "hi": {
+          "tMs": 113825,
+          "epoch": 2,
+          "offerSeq": 9311,
+          "latestPoseSeq": 9490,
+          "encodedSeq": 9490,
+          "lastAdmittedL": 9488,
+          "lastAdmittedR": 9488,
+          "rendered": 9316,
+          "encodeCalls": 9316,
+          "callbacksL": 9314,
+          "callbacksR": 9314,
+          "polls": 9480,
+          "pollEmpty": 83,
+          "pollErrors": 0,
+          "idleTicks": 0,
+          "droppedPreAdmission": 68,
+          "droppedMismatch": 0,
+          "backpressureSkips": 13,
+          "pendingOverflows": 1,
+          "offeredPairs": 9313,
+          "admittedPairs": 9311,
+          "postOk": 9311,
+          "post409": 0,
+          "postErrors": 0,
+          "recoveries": 0,
+          "queueL": 1,
+          "queueR": 2,
+          "postInFlight": false,
+          "lastError": "epoch 2 after pending-overflow"
+        },
+        "deltas": {
+          "rendered": 81,
+          "encodeCalls": 81,
+          "polls": 82,
+          "pollEmpty": 1,
+          "droppedPreAdmission": 0,
+          "droppedMismatch": 0,
+          "backpressureSkips": 0,
+          "pendingOverflows": 0,
+          "offeredPairs": 81,
+          "admittedPairs": 82,
+          "postOk": 82,
+          "postErrors": 0,
+          "queueL": 0,
+          "queueR": 0,
+          "epochChange": [
+            2,
+            2
+          ],
+          "lastErrorHi": "epoch 2 after pending-overflow"
+        },
+        "note": "matched by latestPoseSeq; intervals are aggregate ticks"
+      },
+      "classification": "INGRESS_GAP",
+      "unattestable": []
+    },
+    {
+      "questClock": "questFresh",
+      "startMs": 110328,
+      "endMs": 110363.3,
+      "durationMs": 35.3,
+      "stableWindow": true,
+      "prevReceipt": {
+        "seq": 9450,
+        "epoch": 2,
+        "xrFrame": 9454,
+        "tMs": 110335.09999999404,
+        "outcome": "drawn"
+      },
+      "nextReceipt": {
+        "seq": 9451,
+        "epoch": 2,
+        "xrFrame": 9457,
+        "tMs": 110369.80000001192,
+        "outcome": "drawn"
+      },
+      "heldXrFrames": 2,
+      "xrCallbacksInGap": 3,
+      "xrMaxOverlapMs": 19.532,
+      "xrGapOverlaps": false,
+      "xrClock": "questRaf",
+      "gateway": {
+        "prevKey": [
+          2,
+          9450
+        ],
+        "nextKey": [
+          2,
+          9451
+        ],
+        "missingSubmitSeqs": [],
+        "missingSubmitCount": 0,
+        "maxConsecutiveSubmitGapMs": 13.393,
+        "maxConsecutiveSubmitGapKeys": [
+          [
+            2,
+            9450
+          ],
+          [
+            2,
+            9451
+          ]
+        ],
+        "submitGapClock": "gatewaySubmit",
+        "laterMs": {
+          "[2, 9450]": 23.5,
+          "[2, 9451]": 27
+        },
+        "netMs": {
+          "[2, 9450]": 0.477,
+          "[2, 9451]": 0.425
+        },
+        "admitPresent": {
+          "[2, 9450]": true,
+          "[2, 9451]": true
+        }
+      },
+      "sender": {
+        "lo": {
+          "tMs": 112822,
+          "epoch": 2,
+          "offerSeq": 9230,
+          "latestPoseSeq": 9406,
+          "encodedSeq": 9406,
+          "lastAdmittedL": 9403,
+          "lastAdmittedR": 9403,
+          "rendered": 9235,
+          "encodeCalls": 9235,
+          "callbacksL": 9233,
+          "callbacksR": 9233,
+          "polls": 9398,
+          "pollEmpty": 82,
+          "pollErrors": 0,
+          "idleTicks": 0,
+          "droppedPreAdmission": 68,
+          "droppedMismatch": 0,
+          "backpressureSkips": 13,
+          "pendingOverflows": 1,
+          "offeredPairs": 9232,
+          "admittedPairs": 9229,
+          "postOk": 9229,
+          "post409": 0,
+          "postErrors": 0,
+          "recoveries": 0,
+          "queueL": 1,
+          "queueR": 2,
+          "postInFlight": true,
+          "lastError": "epoch 2 after pending-overflow"
+        },
+        "hi": {
+          "tMs": 113825,
+          "epoch": 2,
+          "offerSeq": 9311,
+          "latestPoseSeq": 9490,
+          "encodedSeq": 9490,
+          "lastAdmittedL": 9488,
+          "lastAdmittedR": 9488,
+          "rendered": 9316,
+          "encodeCalls": 9316,
+          "callbacksL": 9314,
+          "callbacksR": 9314,
+          "polls": 9480,
+          "pollEmpty": 83,
+          "pollErrors": 0,
+          "idleTicks": 0,
+          "droppedPreAdmission": 68,
+          "droppedMismatch": 0,
+          "backpressureSkips": 13,
+          "pendingOverflows": 1,
+          "offeredPairs": 9313,
+          "admittedPairs": 9311,
+          "postOk": 9311,
+          "post409": 0,
+          "postErrors": 0,
+          "recoveries": 0,
+          "queueL": 1,
+          "queueR": 2,
+          "postInFlight": false,
+          "lastError": "epoch 2 after pending-overflow"
+        },
+        "deltas": {
+          "rendered": 81,
+          "encodeCalls": 81,
+          "polls": 82,
+          "pollEmpty": 1,
+          "droppedPreAdmission": 0,
+          "droppedMismatch": 0,
+          "backpressureSkips": 0,
+          "pendingOverflows": 0,
+          "offeredPairs": 81,
+          "admittedPairs": 82,
+          "postOk": 82,
+          "postErrors": 0,
+          "queueL": 0,
+          "queueR": 0,
+          "epochChange": [
+            2,
+            2
+          ],
+          "lastErrorHi": "epoch 2 after pending-overflow"
+        },
+        "note": "matched by latestPoseSeq; intervals are aggregate ticks"
+      },
+      "classification": "UNEXPLAINED_HOLD",
+      "unattestable": [
+        "XR continuous and gateway rows present; hold cause unattestable from this evidence"
+      ]
+    }
+  ],
+  "freshGapCount": 10,
+  "largestStableGap": {
+    "questClock": "questFresh",
+    "startMs": 16537.4,
+    "endMs": 16674.6,
+    "durationMs": 137.2,
+    "stableWindow": true,
+    "prevReceipt": {
+      "seq": 1354,
+      "epoch": 1,
+      "xrFrame": 1362,
+      "tMs": 16544.80000001192,
+      "outcome": "drawn"
+    },
+    "nextReceipt": {
+      "seq": 1358,
+      "epoch": 2,
+      "xrFrame": 1374,
+      "tMs": 16682.90000000596,
+      "outcome": "drawn"
+    },
+    "heldXrFrames": 11,
+    "xrCallbacksInGap": 12,
+    "xrMaxOverlapMs": 15.354,
+    "xrGapOverlaps": false,
+    "xrClock": "questRaf",
+    "gateway": {
+      "prevKey": [
+        1,
+        1354
+      ],
+      "nextKey": [
+        2,
+        1358
+      ],
+      "missingSubmitSeqs": [],
+      "missingSubmitCount": 0,
+      "maxConsecutiveSubmitGapMs": 141.692,
+      "maxConsecutiveSubmitGapKeys": [
+        [
+          1,
+          1354
+        ],
+        [
+          2,
+          1358
+        ]
+      ],
+      "submitGapClock": "gatewaySubmit",
+      "laterMs": {
+        "[1, 1354]": 25.6,
+        "[2, 1358]": 123
+      },
+      "netMs": {
+        "[1, 1354]": 28.101,
+        "[2, 1358]": 1.056
+      },
+      "admitPresent": {
+        "[1, 1354]": true,
+        "[2, 1358]": true
+      }
+    },
+    "sender": {
+      "lo": {
+        "tMs": 19498,
+        "epoch": 1,
+        "offerSeq": 1306,
+        "latestPoseSeq": 1351,
+        "encodedSeq": 1351,
+        "lastAdmittedL": 1349,
+        "lastAdmittedR": 1349,
+        "rendered": 1308,
+        "encodeCalls": 1308,
+        "callbacksL": 1306,
+        "callbacksR": 1306,
+        "polls": 1398,
+        "pollEmpty": 72,
+        "pollErrors": 0,
+        "idleTicks": 0,
+        "droppedPreAdmission": 18,
+        "droppedMismatch": 0,
+        "backpressureSkips": 0,
+        "pendingOverflows": 0,
+        "offeredPairs": 1306,
+        "admittedPairs": 1306,
+        "postOk": 1306,
+        "post409": 0,
+        "postErrors": 0,
+        "recoveries": 0,
+        "queueL": 2,
+        "queueR": 2,
+        "postInFlight": false,
+        "lastError": null
+      },
+      "hi": {
+        "tMs": 20504,
+        "epoch": 2,
+        "offerSeq": 1379,
+        "latestPoseSeq": 1438,
+        "encodedSeq": 1438,
+        "lastAdmittedL": 1434,
+        "lastAdmittedR": 1434,
+        "rendered": 1384,
+        "encodeCalls": 1384,
+        "callbacksL": 1382,
+        "callbacksR": 1382,
+        "polls": 1482,
+        "pollEmpty": 72,
+        "pollErrors": 0,
+        "idleTicks": 0,
+        "droppedPreAdmission": 26,
+        "droppedMismatch": 0,
+        "backpressureSkips": 0,
+        "pendingOverflows": 1,
+        "offeredPairs": 1381,
+        "admittedPairs": 1378,
+        "postOk": 1378,
+        "post409": 0,
+        "postErrors": 0,
+        "recoveries": 0,
+        "queueL": 1,
+        "queueR": 2,
+        "postInFlight": true,
+        "lastError": "epoch 2 after pending-overflow"
+      },
+      "deltas": {
+        "rendered": 76,
+        "encodeCalls": 76,
+        "polls": 84,
+        "pollEmpty": 0,
+        "droppedPreAdmission": 8,
+        "droppedMismatch": 0,
+        "backpressureSkips": 0,
+        "pendingOverflows": 1,
+        "offeredPairs": 75,
+        "admittedPairs": 72,
+        "postOk": 72,
+        "postErrors": 0,
+        "queueL": -1,
+        "queueR": 0,
+        "epochChange": [
+          1,
+          2
+        ],
+        "lastErrorHi": "epoch 2 after pending-overflow"
+      },
+      "note": "matched by latestPoseSeq; intervals are aggregate ticks"
+    },
+    "classification": "INGRESS_GAP",
+    "unattestable": [
+      "epoch change across gap; poses beyond observed gateway submit bounds are unattestable"
+    ]
+  },
+  "unattestableGlobal": [
+    "cross-clock ordering (Quest vs gateway vs sender) is unattested; only exact (epoch, poseSeq) joins are used",
+    "Quest CPU attribution is unattested: evidence contains no CPU time series on any host",
+    "receipt tMs/drawTimes/rafTimes treated as one Quest page clock per single-page CDP collect (ward-60612-cdp.mjs); if the page used mixed clocks, same-clock comparisons weaken accordingly",
+    "sender state is sampled once per second; the bracket cannot resolve events within its interval"
+  ]
+}

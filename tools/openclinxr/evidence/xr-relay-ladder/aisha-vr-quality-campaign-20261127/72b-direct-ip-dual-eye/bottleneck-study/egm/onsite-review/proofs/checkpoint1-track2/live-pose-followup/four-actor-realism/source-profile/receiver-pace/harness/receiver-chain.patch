@@ -1,0 +1,50 @@
+--- a/run-ward-ladder.py
++++ b/run-ward-ladder.py
+@@ -192,7 +192,32 @@
+             for n in VIEWER_FILES:
+                 shutil.copyfile(LANE / "viewer" / n, tmp / "viewer" / n)
++            _recv = os.environ.get("Q72_RECEIVER_PACE") == "1" or os.environ.get("Q72_RECEIVER_TEXREUSE") == "1"
+             for p in CKPT_PATCHES:
++                if _recv and p.name == "live-viewer.patch":
++                    # Interleave point (verified CPU-only order: viewer, proj,
++                    # pace-applier, tex-applier, live, ward). The pace/tex
++                    # anchors do not match AFTER live-viewer.patch (fresh-wall
++                    # anchor drift: live inserts recordLivePoseReceipt between
++                    # the draw loop and submittedPairs), and the tex .patch
++                    # file does not apply on the full live chain either;
++                    # the appliers do in this order. Default absent: skipped.
++                    if os.environ.get("Q72_RECEIVER_PACE") == "1":
++                        _pa = os.environ.get("Q72_RECEIVER_PACE_APPLIER", "")
++                        assert _pa.endswith("apply-pace-attr.mjs"), "pace applier allowlist"
++                        subprocess.run(["node", _pa, str(tmp / "viewer")], check=True, timeout=10)
++                    if os.environ.get("Q72_RECEIVER_TEXREUSE") == "1":
++                        _ta = os.environ.get("Q72_RECEIVER_TEX_APPLIER", "")
++                        assert _ta.endswith("apply-tex-reuse.mjs"), "tex applier allowlist"
++                        subprocess.run(["node", _ta, str(tmp / "viewer")], check=True, timeout=10)
++                    subprocess.run(["node", "--check", str(tmp / "viewer" / "q72-viewer.mjs")],
++                                   check=True, timeout=10)
+                 subprocess.run(["patch", "--batch", "-s", "-p1", "-i", str(p)],
+                                cwd=tmp / "viewer", check=True, timeout=10)
++            if os.environ.get("Q72_RECEIVER_CENSUS") == "1":
++                census_path = os.environ.get("Q72_RECEIVER_CENSUS_APPLIER", "")
++                assert census_path.endswith("apply-upload-census.mjs"), "upload census applier"
++                subprocess.run(["node", census_path, str(tmp / "viewer")], check=True, timeout=10)
++                subprocess.run(["node", "--check", str(tmp / "viewer" / "q72-viewer.mjs")],
++                               check=True, timeout=10)
+             subprocess.run(["patch", "--batch", "-s", "-p1", "-i", str(ROOT_PATCH)],
+                            cwd=tmp, check=True, timeout=10)
+@@ -277,4 +302,14 @@
+         if os.environ.get("Q72_WARD_RX_FAST_INDEX") == "1":
+             url += "&fastSubmitIndex=1"
++        # Receiver-pace scoped switch (allowlisted env only; default absent = byte-identical URL).
++        # Same backend origin 60612; no headset process change. Explicit opt-in only.
++        if os.environ.get("Q72_RECEIVER_PACE") == "1":
++            url += "&paceAttr=1"
++        if os.environ.get("Q72_RECEIVER_PACE_GPU") == "1" and os.environ.get("Q72_RECEIVER_PACE") == "1":
++            url += "&paceGpu=1"
++        if os.environ.get("Q72_RECEIVER_TEXREUSE") == "1":
++            url += "&texReuse=1"
++        if os.environ.get("Q72_RECEIVER_CENSUS") == "1":
++            url += "&uploadCensus=1"
+         env = {a: b for a, b in os.environ.items()
+                if a not in ("BOTHY_BOARD_PAT", "GODEBUG", "Q72_GC_DIAGNOSTIC",

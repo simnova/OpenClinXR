@@ -1,0 +1,223 @@
+{
+  "taskId": "tsk_ef11c5598555985d",
+  "verdict": "REJECT_TEXTURE_REUSE_CONTINUE_IDENTIFIED_DRAW_AND_SENDER_PATHS",
+  "fixture": {
+    "actors": 4,
+    "independentRigs": true,
+    "samples": 4,
+    "liveShadowMap": [
+      2048,
+      2048
+    ],
+    "shadowStride": 2,
+    "codedEye": [
+      1792,
+      1792
+    ],
+    "bitrateMbpsPerEye": 12,
+    "preserve": [
+      "pose identity",
+      "five-phase stereo coverage",
+      "cloth and face assets",
+      "luminance and color",
+      "full live lighting and shadows"
+    ]
+  },
+  "assay": "Physical Quest 3 off-head, direct-IP media and scoped 60612 bootstrap, 90 Hz requested. All five yaw phases present, no coverage rejects.",
+  "textureDecision": "Forward +0.471 and reverse +1.110 fresh pairs/s did not repeat in per-call comparison (-0.088). Stable wall benefit not established. Keep stock texImage2D diagnostic baseline.",
+  "receiverFinding": "First-eye draw wall p95 6.5\u20136.7 ms, each upload API call p95 ~0.5\u20130.6 ms. Earlier GPU work can block a later call.",
+  "senderFinding": {
+    "steadyFreshGapMs": 137.2,
+    "xrCallbacksDuringGap": 12,
+    "sameGatewayClockSubmitGapMs": 141.692,
+    "epochChange": [
+      1,
+      2
+    ],
+    "pendingOverflowIncrement": 1,
+    "sourceState": "epoch 2 after pending-overflow",
+    "serverSubmitFlankers": [
+      [
+        1,
+        1354
+      ],
+      [
+        2,
+        1358
+      ]
+    ],
+    "trace": "hitch-join/rung-090-hitch-proof.json"
+  },
+  "diagnosticLimits": [
+    "Gate unmet for full realism upgrade. No worn or thermal qualification or receiver uploaded parity claim.",
+    "GL API wall times do not measure GPU completion. Held frame count too small and selected to infer causality from average callback interval.",
+    "Steady hitch analysis excludes terminal CDP readback."
+  ],
+  "trials": [
+    {
+      "id": "pace-instrument-20261202T051136Z-62597",
+      "dwellSec": 32,
+      "freshStereoHz": 83.805,
+      "xrRafHz": 85.592,
+      "sourceAdmitHz": 83.848,
+      "coverageRejects": 0,
+      "drawErrors": 0,
+      "census": null,
+      "pace": {
+        "nFresh": 2638,
+        "nHeld": 49,
+        "freshWallP95Ms": 8.099999994039536,
+        "heldWallP95Ms": 2.300000011920929,
+        "xrDtP95Ms": 13.89600000000064,
+        "decodeLagP95Ms": 12.400000005960464,
+        "attributionDeltaMs": -0.07375829081645158
+      },
+      "texture": {},
+      "archive": "receiver-pace/harness/runs/pace-instrument-20261202T051136Z-62597/runs/ward-ladder-1796188296"
+    },
+    {
+      "id": "texture-instrument-20261202T051248Z-63660",
+      "dwellSec": 32,
+      "freshStereoHz": 84.276,
+      "xrRafHz": 85.738,
+      "sourceAdmitHz": 84.375,
+      "coverageRejects": 0,
+      "drawErrors": 0,
+      "census": null,
+      "pace": {
+        "nFresh": 2591,
+        "nHeld": 44,
+        "freshWallP95Ms": 8.199999988079071,
+        "heldWallP95Ms": 2.2000000178813934,
+        "xrDtP95Ms": 17.427999999999884,
+        "decodeLagP95Ms": 12.699999988079071,
+        "attributionDeltaMs": 0.1921665482955479
+      },
+      "texture": {
+        "texReuseAllocs": 2,
+        "texReuseSubImgs": 5180,
+        "texReuseFallbacks": 0
+      },
+      "archive": "receiver-pace/harness/runs/texture-instrument-20261202T051248Z-63660/runs/ward-ladder-1796188368"
+    },
+    {
+      "id": "texture-instrument-20261202T051417Z-64944",
+      "dwellSec": 32,
+      "freshStereoHz": 84.795,
+      "xrRafHz": 86.505,
+      "sourceAdmitHz": 84.998,
+      "coverageRejects": 0,
+      "drawErrors": 0,
+      "census": null,
+      "pace": {
+        "nFresh": 2642,
+        "nHeld": 53,
+        "freshWallP95Ms": 7.800000011920929,
+        "heldWallP95Ms": 2.199999988079071,
+        "xrDtP95Ms": 13.880000000001019,
+        "decodeLagP95Ms": 12.5,
+        "attributionDeltaMs": -0.3636229731720473
+      },
+      "texture": {
+        "texReuseAllocs": 2,
+        "texReuseSubImgs": 5282,
+        "texReuseFallbacks": 0
+      },
+      "archive": "receiver-pace/harness/runs/texture-instrument-20261202T051417Z-64944/runs/ward-ladder-1796188457"
+    },
+    {
+      "id": "pace-instrument-20261202T051455Z-65498",
+      "dwellSec": 32,
+      "freshStereoHz": 83.685,
+      "xrRafHz": 85.879,
+      "sourceAdmitHz": 83.854,
+      "coverageRejects": 0,
+      "drawErrors": 0,
+      "census": null,
+      "pace": {
+        "nFresh": 2603,
+        "nHeld": 63,
+        "freshWallP95Ms": 8.199999988079071,
+        "heldWallP95Ms": 2.5,
+        "xrDtP95Ms": 18.445999999999913,
+        "decodeLagP95Ms": 12.899999976158142,
+        "attributionDeltaMs": 0.2107983940973277
+      },
+      "texture": {},
+      "archive": "receiver-pace/harness/runs/pace-instrument-20261202T051455Z-65498/runs/ward-ladder-1796188495"
+    },
+    {
+      "id": "upload-census-20261202T052322Z-72701",
+      "dwellSec": 32,
+      "freshStereoHz": 84.136,
+      "xrRafHz": 86.145,
+      "sourceAdmitHz": 84.345,
+      "coverageRejects": 0,
+      "drawErrors": 0,
+      "census": {
+        "optIn": true,
+        "n": 2667,
+        "upLp50Ms": 0.3999999761581421,
+        "upLp95Ms": 0.6000000238418579,
+        "upRp50Ms": 0.29999998211860657,
+        "upRp95Ms": 0.5,
+        "drawLp50Ms": 5.800000011920929,
+        "drawLp95Ms": 6.700000017881393,
+        "drawRp50Ms": 0.5999999940395355,
+        "drawRp95Ms": 0.800000011920929,
+        "totalP50Ms": 7.0999999940395355,
+        "totalP95Ms": 8.099999994039536
+      },
+      "pace": {
+        "nFresh": 2667,
+        "nHeld": 58,
+        "freshWallP95Ms": 8.100000023841858,
+        "heldWallP95Ms": 2.5,
+        "xrDtP95Ms": 17.349999999998545,
+        "decodeLagP95Ms": 13.099999994039536,
+        "attributionDeltaMs": 0.24094881465544304
+      },
+      "texture": {},
+      "archive": "receiver-pace/harness/runs/upload-census-20261202T052322Z-72701/runs/ward-ladder-1796189002"
+    },
+    {
+      "id": "upload-census-tex-20261202T052402Z-73454",
+      "dwellSec": 32,
+      "freshStereoHz": 84.048,
+      "xrRafHz": 85.974,
+      "sourceAdmitHz": 84.27,
+      "coverageRejects": 0,
+      "drawErrors": 0,
+      "census": {
+        "optIn": true,
+        "n": 2613,
+        "upLp50Ms": 0.4000000059604645,
+        "upLp95Ms": 0.6000000238418579,
+        "upRp50Ms": 0.29999998211860657,
+        "upRp95Ms": 0.5,
+        "drawLp50Ms": 5.600000023841858,
+        "drawLp95Ms": 6.5,
+        "drawRp50Ms": 0.5999999940395355,
+        "drawRp95Ms": 0.800000011920929,
+        "totalP50Ms": 6.9000000059604645,
+        "totalP95Ms": 7.9000000059604645
+      },
+      "pace": {
+        "nFresh": 2613,
+        "nHeld": 55,
+        "freshWallP95Ms": 7.9000000059604645,
+        "heldWallP95Ms": 2.5,
+        "xrDtP95Ms": 14.183000000000902,
+        "decodeLagP95Ms": 13,
+        "attributionDeltaMs": 0.14120678267030407
+      },
+      "texture": {
+        "texReuseAllocs": 2,
+        "texReuseSubImgs": 5224,
+        "texReuseFallbacks": 0
+      },
+      "archive": "receiver-pace/harness/runs/upload-census-tex-20261202T052402Z-73454/runs/ward-ladder-1796189042"
+    }
+  ],
+  "review": "Grok 4.7 at 05:21 UTC suggested frozen-texture control for callback limits and an upstream focus for fresh cadence."
+}
