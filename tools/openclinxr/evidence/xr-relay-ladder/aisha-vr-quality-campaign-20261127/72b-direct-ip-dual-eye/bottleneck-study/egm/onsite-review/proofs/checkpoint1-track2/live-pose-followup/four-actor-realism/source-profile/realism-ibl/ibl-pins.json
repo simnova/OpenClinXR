@@ -1,0 +1,77 @@
+{
+  "scope": "realism-ibl-pins-v1",
+  "lane": "four-actor-realism/source-profile/realism-ibl",
+  "brief": "Mac-only IBL/ambient-bounce optical trial. One new lighting factor; authored RoomEnvironment PMREM recipe; no skin/clothing patches.",
+  "authoredRecipe": {
+    "source": "origin/claude/minimax-skin-station p18z76 portrait rig (commit 2ccc37328 page.js rig())",
+    "pmrem": "new THREE.PMREMGenerator(scene.renderer); scene.environment-equivalent texture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; pmrem.dispose()",
+    "pmremSigma": 0.04,
+    "environmentIntensity": 0.3,
+    "perMaterialEnvMapIntensity": 0.3,
+    "envMapRotation": [0, 0, 0],
+    "toneMapping": "sealed ACESFilmic (unchanged)",
+    "exposure": 1.05,
+    "sceneEnvironment": null,
+    "note": "Localized only: per-material envMap on pinned slots. scene.environment is NEVER set (no walls/room global wash)."
+  },
+  "renderParity": {
+    "branch": "origin/codex/humanoid-lod @ 89c34be9c441b18efe133ee1f2e996dda6b64dc1",
+    "commits": ["b3dbef3a1f", "ee20f4c6c5", "3da9acd3b"],
+    "binding": "material.envMap = environment texture; material.envMapRotation.copy(rotation); material.envMapIntensity = lever (eyes) / param (brows,lashes)",
+    "adaptation": "same slot binding, local PMREM texture instead of scene.environment (ward has no global env); single intensity 0.3; no MeshPhysicalMaterial upgrade"
+  },
+  "materialSlots": {
+    "eye": "mat_makeclothes_library_eyes_peds_anxious_parent",
+    "lash": "aisha_sourcebake_lash_mat",
+    "brow": "aisha_sourcebake_brow_mat",
+    "positive": [
+      "mat_makeclothes_library_eyes_peds_anxious_parent",
+      "aisha_sourcebake_lash_mat",
+      "aisha_sourcebake_brow_mat"
+    ],
+    "anatomy": "ONE eye mesh (makeclothes_library_eyes_low_poly_..._mesh), ONE opaque eye material (roughnessFactor shipped 0.5, iris baseColorTexture present, no emissive, no normal map); NO separate cornea node; NO W2 globe (treatment.ts incompatible, per realism-ocular verdict); brow/lash are MASK A2C sourcebake cards (alphaCutoff 0.5, roughness 0.9), NOT opaque Eyelashes fibers"
+  },
+  "untouchedRegistry": {
+    "rule": "every other material keeps envMap null and all prior values byte-identical (skin, clothing, ward room, chair, teeth, hair)",
+    "examples": ["skin", "t_shirt", "cargo", "aisha-ward", "aisha-chair"],
+    "wardLights": "Hemisphere 1.7 + Ambient 0.3 + key 3.2 + fill 1.0 + high-tier rim 0.55 (preserved; no new lights)",
+    "shadows": "configureShadows(2048, 2, false) live stride-2 (preserved)",
+    "msaa": "applySourceAA(4) + actualSamples 4 (preserved)",
+    "raster": "1792x1792 per eye via lane72b-ward-msaa-native-allowlist-v1 seam (preserved)",
+    "roughness": "eye roughness NOT rewritten (stock/high-tier value kept; stable PBR MeshStandardMaterial keeps darkDirectional eligibility)"
+  },
+  "exposureFacts": {
+    "three": "0.185.0",
+    "actorSha256": "772f6fcf8f1b9a06a5f1f160e867abf0dea8f671067269570b71a6d993fbd4b0",
+    "sceneSha256": "9fd9649f9fa165e76b2f21420206ffcdbbff4f9917c9444d855968e3e5c159cb",
+    "sealedToneMapping": "ACESFilmic exposure 1.05",
+    "wardBackground": "0x88959e (unchanged)"
+  },
+  "cameraInputs": {
+    "oblique": "visual-lab/review-local/face-near-oblique.json (explicit per-eye viewMatrix+projectionMatrix, both eyes per shot)",
+    "wideControl": "visual-lab/review-local/floor-live.json (wide floor-directed control: wall/floor wash check + shadow contact)",
+    "note": "quality-shot.mjs --views-json carries explicit matrices; yaw still applied on top (pose b yaw -4 stays comparable)"
+  },
+  "poses": {
+    "a": {"bodyTime": 1.9, "speechTime": 1.1, "yawDeg": 0, "frame": 1001, "views": "face-near-oblique.json"},
+    "b": {"bodyTime": 2.7, "speechTime": 2.4, "yawDeg": -4, "frame": 1002, "views": "face-near-oblique.json"},
+    "cWide": {"bodyTime": 1.9, "speechTime": 1.1, "yawDeg": 0, "frame": 1003, "views": "floor-live.json"}
+  },
+  "fixedSamplePoints": {
+    "note": "fractional full-canvas SBS rects for the coordinator pupil guard (stdlib probe only; no thresholds invented here)",
+    "pupilLeft": [0.30, 0.40, 0.38, 0.50],
+    "pupilRight": [0.80, 0.40, 0.88, 0.50],
+    "faceBand": [0.18, 0.30, 0.82, 0.62],
+    "clothFloor": [0.10, 0.62, 0.90, 0.95],
+    "guard": "report mean luma + clipped fractions (<=3 / >=252) per rect on base vs ibl; face-band/pupil rects = localized change, cloth-floor must sit at the repeat floor"
+  },
+  "budgets": {
+    "gpuP95": "8.5 ms (M1 Max renderMs p95 via cost-shot.mjs; coordinator-owned headed measurement)",
+    "acceptance": "visible localized eye/skin change on 1:1 contact sheet + cloth-floor at floor + p95 headroom + worn-headset gate (later lane)"
+  },
+  "minimalHook": {
+    "needs": ["scene.threeScene (traverse/materials)", "scene.renderer (PMREMGenerator source)"],
+    "provides": "ward-server.mjs already serves /three-addons/** from three 0.185.0 examples/jsm (RoomEnvironment import needs no new route, no sealed module copy)",
+    "fallback": "if scene.renderer is ever unreachable, the applier fail-closed faults naming the hook; worker proves bytes only (grep), never a runtime claim"
+  }
+}

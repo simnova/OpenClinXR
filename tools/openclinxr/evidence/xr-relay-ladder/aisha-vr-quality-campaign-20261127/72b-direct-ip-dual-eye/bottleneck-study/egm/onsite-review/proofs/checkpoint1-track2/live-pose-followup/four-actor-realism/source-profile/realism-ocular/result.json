@@ -1,0 +1,21 @@
+{
+  "taskId": "tsk_a33ec29b8e111f18",
+  "verdict": "localized_roughness_delta_held_as_candidate_no_promotion",
+  "fixture": "Four-actor live Mac ward, exact same close oblique matrices and animation time, 1792\u00b2 each eye and actual 4x MSAA",
+  "roughness": [
+    0.5,
+    0.1
+  ],
+  "observation": "Approximately 4,200 changed pixels around the eyes versus 230 changed pixels in the same-arm control. Existing opaque eye globe has no separately verified cornea.",
+  "run": "runs/ocular-20261202T065512Z-85249",
+  "ibl": {
+    "status": "park_no_perceptible_broad_gain",
+    "sourceP95Ms": [
+      8.859,
+      8.823
+    ],
+    "pupilMeanLumaDelta": 0,
+    "run": "../realism-ibl/runs/ibl-20261202T072428Z-13616"
+  },
+  "validity": "No worn or GPU parity claim for the isolated roughness change. Images were captured on the Mac in a fixed-pose witness."
+}

@@ -1,0 +1,34 @@
+{
+  "taskId": "tsk_7f305b8d850f95dd",
+  "verdict": "retain_2048_stride1_as_offhead_realism_candidate_reject_4096_for_pacing",
+  "fixture": "Mac source, four independent rigs, native 4x, live shadows at 1792\u00b2/eye",
+  "sourceGpuP95Ms": {
+    "stride2_2048": 7.7394,
+    "stride1_2048": 7.7726,
+    "stride1_4096": 8.0024
+  },
+  "matchedSustainedQuestSeconds": 120,
+  "freshPairsHz": {
+    "stride2_2048": 87.556,
+    "stride1_2048": 87.013,
+    "stride1_4096": 76.322
+  },
+  "xrHz": {
+    "stride2_2048": 89.384,
+    "stride1_2048": 89.48,
+    "stride1_4096": 89.573
+  },
+  "coverageRejects": 0,
+  "motion": {
+    "shadowChangePixels": 40917,
+    "aaChangePixels": 16,
+    "eligibleFloorSignal": "insufficient at preselected floor-only ROIs",
+    "trace": "realism-lighting/runs-dynamic/dynamic-s1-2048-20261202T072340Z-13626/gate.json"
+  },
+  "validity": "Early source cost runs pointed behind a wall and were superseded by verified interior poses. Synthetic signed coverage/physical decoder; default and wearer benefit unqualified.",
+  "source": "source-cost-proof.json",
+  "liveRuns": [
+    "tex-bank-early-20261202T071010Z-967",
+    "tex-bank-early-20261202T071219Z-2899"
+  ]
+}

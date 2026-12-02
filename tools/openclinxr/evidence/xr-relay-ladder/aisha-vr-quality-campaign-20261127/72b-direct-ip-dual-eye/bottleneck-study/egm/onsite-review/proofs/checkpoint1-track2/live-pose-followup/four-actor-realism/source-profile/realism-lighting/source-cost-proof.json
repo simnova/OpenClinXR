@@ -1,0 +1,55 @@
+{
+  "scope": "Mac source, four independent rigs, native 4x, live shadows at 1792\u00b2/eye",
+  "cases": [
+    {
+      "factor": "shadow stride",
+      "camera": "verified inside room, floor-focused",
+      "p95GpuMs": [
+        7.7394,
+        7.7726
+      ],
+      "budgetP95Ms": 8.5,
+      "baselineAndTrialQualifiedInSourceLab": true,
+      "controlMatches": [
+        [
+          "compare-base.a-vs-s1.a.json",
+          "MEASURED_DELTA"
+        ],
+        [
+          "compare-base.b-vs-s1.b.json",
+          "MEASURED_DELTA"
+        ],
+        [
+          "compare-stability.json",
+          "MEASURED_DELTA"
+        ]
+      ],
+      "evidence": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/realism-lighting/runs/lighting-s1-2048-20261202T070012Z-90672"
+    },
+    {
+      "factor": "shadow resolution",
+      "camera": "verified inside room, floor-focused",
+      "p95GpuMs": [
+        7.7851,
+        8.0024
+      ],
+      "budgetP95Ms": 8.5,
+      "baselineAndTrialQualifiedInSourceLab": true,
+      "controlMatches": [
+        [
+          "compare-base.a-vs-s1.a.json",
+          "MEASURED_DELTA"
+        ],
+        [
+          "compare-base.b-vs-s1.b.json",
+          "MEASURED_DELTA"
+        ],
+        [
+          "compare-stability.json",
+          "MEASURED_DELTA"
+        ]
+      ],
+      "evidence": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/realism-lighting/runs/lighting-s1-4096-20261202T070124Z-91899"
+    }
+  ]
+}
