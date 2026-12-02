@@ -1,0 +1,57 @@
+{
+  "taskId": "tsk_986e47f8914d2e70",
+  "verdict": "distinct_full_tier_actor_mac_source_budget_pass",
+  "scope": "Actual 4 rig scene, 3 independent Aishas + one hash-pinned Kevin (evidence-only license), 1792 square per eye, hardware 4x MSAA, 2048 live shadows",
+  "actorSkeletons": {
+    "before": [
+      1,
+      1,
+      1,
+      20
+    ],
+    "after": [
+      1,
+      1,
+      1,
+      1
+    ]
+  },
+  "sourceRenderP95Ms": {
+    "before": [
+      5.8,
+      5.8
+    ],
+    "after": [
+      3.0,
+      3.4
+    ]
+  },
+  "sourceGpuP95Ms": {
+    "after": [
+      7.605624,
+      7.734791
+    ],
+    "budget": 8.5
+  },
+  "sourceTimingProof": "run-20261202T080948Z-57936/runs/actors4-kevin/cost",
+  "frozenPoseOptical": {
+    "changedPixelsPerPose": [
+      76,
+      68
+    ],
+    "totalPixelsEach": 6422528,
+    "meanRgbErrorUnder8bitLsb": 1.5e-05,
+    "legend": [
+      "same actor and view",
+      "same GLB",
+      "only replacement rig skeleton sharing toggled",
+      "clone animation fixed to authored phase during optical",
+      "old cross-process optical compare confounded by free-running clone mixers"
+    ],
+    "proof": "run-20261202T081759Z-60845/runs/actors4-kevin"
+  },
+  "limits": [
+    "Qualified on the Mac source. No live headset cadence or distinct fourth actor beyond Kevin.",
+    "Asset provenance is evidence-only, with production license review outstanding."
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "taskId": "tsk_a600992b92b7f01b",
+  "verdict": "reject_29_taps_for_cost_park_fixed_five_temporal_gain_unqualified",
+  "fixedFixture": "4 rigs, four source MSAA samples, 1792\u00b2/eye, actual Ward 2048 stride2, 11 real off-head source images with same body frame and yaw \u00b10.04\u00b0",
+  "sourceGpuP95Ms": {
+    "29tapStock": 8.11,
+    "29tapTrial": 13.87,
+    "5tapStock": 7.94,
+    "5tapTrial": 7.728,
+    "budget": 8.5
+  },
+  "realPhaseWitness": {
+    "result": "INSUFFICIENT",
+    "validMaskPixels": 2708,
+    "priorMaskPixels": 1464436,
+    "unqualifiedRmsLSB": [
+      4.516159681313753,
+      4.213030939786584
+    ],
+    "qualifiedAARmsLSB": 0.0,
+    "limit": "valid receiver mask insufficient: px=2708 priorFrac=0.0018 medSig=2.59LSB (need >=5000, >=0.02, >=1.5) \u2014 zero stability claim",
+    "directory": "runs/real-phase-20261202T074529Z-31401"
+  },
+  "heldDefault": "Stock screen-space-rotated PCF and unchanged scene; no offloaded headset visual claim for five-tap."
+}

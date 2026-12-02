@@ -1,0 +1,289 @@
+{
+  "taskId": "tsk_f9b70bee60cb20b2",
+  "verdict": "native_local_ingress_pass_with_every_frame_shadows_live_quest_join_open",
+  "scope": "Mac M1 Max Ward with 4 articulated actors and 4x MSAA, 1792\u00b2 eye geometry, zero guard marks inside coded eyes, local hardware dual HEVC 25 Mbps/eye. No head-worn or direct-IP join claim.",
+  "thresholds": {
+    "secs": 120,
+    "freshPairsPerS": 88,
+    "nativeSubmitP95Ms": 12,
+    "maxGapMs": 50
+  },
+  "physical": [
+    {
+      "run": "runs/guard-immediate-durable-20261202T074207Z/result.json",
+      "markerBits": 12,
+      "batch": false,
+      "ticket": false,
+      "screen": {
+        "genuinePerSec": 89.21,
+        "genuineThreshold": 88,
+        "nativeSubmitToLaterP95Ms": 10.879458,
+        "nativeP95ThresholdMs": 12,
+        "callbackMaxGapMs": 48.57287499999802,
+        "callbackGapThresholdMs": 50,
+        "gapsOver50Ms": 0,
+        "guardedEye": [
+          1792,
+          1792
+        ],
+        "noLostDesync": true,
+        "pass": true
+      },
+      "latencyDispatchToCompleteP95Ms": 24.568082999999206,
+      "stale": 45,
+      "recovered": 0,
+      "proofSha256": "04c4960ffb560d4cc91d439717ef05ed21dd57cedbd4f65ca4131a049379e396"
+    },
+    {
+      "run": "runs/guard-full32-damage-20261202T075317Z/result.json",
+      "markerBits": 32,
+      "batch": false,
+      "ticket": false,
+      "screen": {
+        "genuinePerSec": 88.06,
+        "genuineThreshold": 88,
+        "nativeSubmitToLaterP95Ms": 11.451,
+        "nativeP95ThresholdMs": 12,
+        "callbackMaxGapMs": 38.29283400000713,
+        "callbackGapThresholdMs": 50,
+        "gapsOver50Ms": 0,
+        "guardedEye": [
+          1792,
+          1792
+        ],
+        "noLostDesync": true,
+        "pass": true
+      },
+      "latencyDispatchToCompleteP95Ms": 25.0434580000001,
+      "stale": 112,
+      "recovered": 0,
+      "proofSha256": "674a6fee36bd39a908af62a2a2d089839d107d2dd8088d771461b1543bac2bfb"
+    },
+    {
+      "run": "runs/guard-full32-scatter-20261202T075858Z/result.json",
+      "markerBits": 32,
+      "batch": false,
+      "ticket": false,
+      "screen": {
+        "genuinePerSec": 61.56,
+        "genuineThreshold": 88,
+        "nativeSubmitToLaterP95Ms": 17.460917,
+        "nativeP95ThresholdMs": 12,
+        "callbackMaxGapMs": 35754.745958,
+        "callbackGapThresholdMs": 50,
+        "gapsOver50Ms": 1,
+        "guardedEye": [
+          1792,
+          1792
+        ],
+        "noLostDesync": true,
+        "pass": false
+      },
+      "latencyDispatchToCompleteP95Ms": 30.12399999999616,
+      "stale": 3254,
+      "recovered": 0,
+      "proofSha256": "583432beb3c19f90b80c8329585e5b725d4a8b3e60808dd1cc4b42b7d490b80e"
+    },
+    {
+      "run": "runs/guard-full32-batch-20261202T075858Z/result.json",
+      "markerBits": 32,
+      "batch": true,
+      "ticket": false,
+      "screen": {
+        "genuinePerSec": 88.73,
+        "genuineThreshold": 88,
+        "nativeSubmitToLaterP95Ms": 10.935333,
+        "nativeP95ThresholdMs": 12,
+        "callbackMaxGapMs": 44.57208399999945,
+        "callbackGapThresholdMs": 50,
+        "gapsOver50Ms": 0,
+        "guardedEye": [
+          1792,
+          1792
+        ],
+        "noLostDesync": true,
+        "pass": true
+      },
+      "latencyDispatchToCompleteP95Ms": 24.653000000000247,
+      "stale": 73,
+      "recovered": 0,
+      "proofSha256": "112b7909e1fd8d6f31589f2c3cc79e7005a1afd1775961f0fb94f6348f3dcbe9"
+    },
+    {
+      "run": "runs/ticket-k2-batch-20261202T080712Z/result.json",
+      "markerBits": 32,
+      "batch": true,
+      "ticket": true,
+      "screen": {
+        "genuinePerSec": 89.27,
+        "genuineThreshold": 88,
+        "nativeSubmitToLaterP95Ms": 11.13025,
+        "nativeP95ThresholdMs": 12,
+        "callbackMaxGapMs": 59.830792000000656,
+        "callbackGapThresholdMs": 50,
+        "gapsOver50Ms": 3,
+        "guardedEye": [
+          1792,
+          1792
+        ],
+        "noLostDesync": true,
+        "pass": false
+      },
+      "latencyDispatchToCompleteP95Ms": 24.678708000006736,
+      "stale": 35,
+      "recovered": 0,
+      "proofSha256": "9662244c50cae3a2cd7a2e0d01d3b9b6b64a1ca1b0c601b58cf3592ccae9256f"
+    },
+    {
+      "run": "runs/guard-batch-recheck-20261202T081000Z/result.json",
+      "markerBits": 32,
+      "batch": true,
+      "ticket": false,
+      "screen": {
+        "genuinePerSec": 72.78,
+        "genuineThreshold": 88,
+        "nativeSubmitToLaterP95Ms": 10.928792,
+        "nativeP95ThresholdMs": 12,
+        "callbackMaxGapMs": 170.45783400000073,
+        "callbackGapThresholdMs": 50,
+        "gapsOver50Ms": 163,
+        "guardedEye": [
+          1792,
+          1792
+        ],
+        "noLostDesync": true,
+        "pass": false
+      },
+      "latencyDispatchToCompleteP95Ms": 25.966082999999344,
+      "stale": 1171,
+      "recovered": 0,
+      "exactOrderedPairTrace": true,
+      "pairCount": 8733,
+      "proofSha256": "fbcc11d43a8f1c00bd22d21876609f7638f2b9ab4bfbe4015a997bd3af2f4d1e"
+    },
+    {
+      "run": "runs/ticket-batch-recheck-20261202T081000Z/result.json",
+      "markerBits": 32,
+      "batch": true,
+      "ticket": true,
+      "screen": {
+        "genuinePerSec": 89.17,
+        "genuineThreshold": 88,
+        "nativeSubmitToLaterP95Ms": 10.99975,
+        "nativeP95ThresholdMs": 12,
+        "callbackMaxGapMs": 22.90945799999463,
+        "callbackGapThresholdMs": 50,
+        "gapsOver50Ms": 0,
+        "guardedEye": [
+          1792,
+          1792
+        ],
+        "noLostDesync": true,
+        "pass": true
+      },
+      "latencyDispatchToCompleteP95Ms": 24.951500000002852,
+      "stale": 0,
+      "recovered": 101,
+      "exactOrderedPairTrace": true,
+      "pairCount": 10701,
+      "proofSha256": "70e4846b11b5dbd65e8792f159977e0cba51690f7815a8106c229f80c8d3619a"
+    },
+    {
+      "run": "runs/ticket-batch-repeat-20261202T081437Z/result-first.json",
+      "markerBits": 32,
+      "batch": true,
+      "ticket": true,
+      "screen": {
+        "genuinePerSec": 89.34,
+        "genuineThreshold": 88,
+        "nativeSubmitToLaterP95Ms": 10.813458,
+        "nativeP95ThresholdMs": 12,
+        "callbackMaxGapMs": 25.409124999991036,
+        "callbackGapThresholdMs": 50,
+        "gapsOver50Ms": 0,
+        "guardedEye": [
+          1792,
+          1792
+        ],
+        "noLostDesync": true,
+        "pass": true
+      },
+      "latencyDispatchToCompleteP95Ms": 24.780083999999988,
+      "stale": 0,
+      "recovered": 74,
+      "exactOrderedPairTrace": true,
+      "pairCount": 10721,
+      "rawPairTraceCustody": "first full trace was inspected before a duplicate Electron invocation overwrote the artifact; original complete report retained in stdout. A producer reservation now prevents a duplicate process from opening the same result.",
+      "proofSha256": "d99eaa0f071202808c142c766b6c89884f99e0b1fc94d806df348be2352afd24"
+    },
+    {
+      "run": "runs/ticket-live-shadows-20261202T081903Z/result.json",
+      "markerBits": 32,
+      "batch": true,
+      "ticket": true,
+      "lighting": {
+        "arm": "lighting-s1-v1",
+        "size": 2048,
+        "stride": 1,
+        "setter": "configureShadows-v1"
+      },
+      "screen": {
+        "genuinePerSec": 89.1,
+        "genuineThreshold": 88,
+        "nativeSubmitToLaterP95Ms": 10.978667,
+        "nativeP95ThresholdMs": 12,
+        "callbackMaxGapMs": 44.98441699999967,
+        "callbackGapThresholdMs": 50,
+        "gapsOver50Ms": 0,
+        "guardedEye": [
+          1792,
+          1792
+        ],
+        "noLostDesync": true,
+        "pass": true
+      },
+      "latencyDispatchToCompleteP95Ms": 25.10633300000063,
+      "stale": 0,
+      "recovered": 100,
+      "exactOrderedPairTrace": true,
+      "pairCount": 10692,
+      "proofSha256": "584c9476ef63ce277c9bfc76911adf89f6226ef41ca345cca8d91a2866edbc33"
+    }
+  ],
+  "optics": {
+    "proof": "../native-encode-optics/runs/optics-exak-20261202T074921748Z/compare-report.json",
+    "verdict": "PASS_OPTICAL",
+    "lumaMae": {
+      "L": 1.6440583147321208,
+      "R": 1.6470984933035482
+    },
+    "guardWhiteCellCounts": {
+      "srcL": 0,
+      "srcR": 0,
+      "decL": 0,
+      "decR": 0
+    },
+    "decode": "FFmpeg host reference decode of both signed-by-pose VideoToolbox HEVC outputs"
+  },
+  "limits": [
+    "One pre-batch scatter repeat suffered a 35.75 second stair step of guard rejects and was invalid for release. Keep side-by-side rerun when publishing.",
+    "Natural phase rejection and callback hitches differ from sustained GPU throughput.",
+    "Preliminary K2 treated Metal mismatch status 1 as fatal even after previous-frame authentication. The two corrected arms above are the actual results.",
+    "Local 25 Mbps/eye native throughput and 12 Mbps/eye live WebCodecs headset results have separate codecs, clocks and evidence.",
+    "Latest 10s smoke confirms the actual 4x source, every-frame 2048 shadows, four roots and single-producer reservation; it is labeled separately from sustained runs."
+  ],
+  "mechanism": "The repeated control lost 1,171 exact previous paints. Corrected recovery accepted only the full-width signed prior marker from the retained same surface, bound timing to its original draw, and passed 120s twice with zero stale rejects.",
+  "receiptOwnerWitness": {
+    "proof": "native-encode-bridge/runs/receipt-owner-20261202T082153Z/result.json",
+    "seconds": 10,
+    "sourceSamples": 4,
+    "shadowStride": 1,
+    "actors": 4,
+    "genuineHz": 89.4,
+    "pass": true,
+    "singleProducerReservation": true,
+    "note": "Short runtime receipt/teardown witness only. Independent 120s pacing and warm stability are listed in the physical runs.",
+    "proofSha256": "63417140a66c62f0bd0c558608c4da7c1bb1b71a55f96988b3e6d79fb6df541e"
+  },
+  "proofKind": "local_native"
+}

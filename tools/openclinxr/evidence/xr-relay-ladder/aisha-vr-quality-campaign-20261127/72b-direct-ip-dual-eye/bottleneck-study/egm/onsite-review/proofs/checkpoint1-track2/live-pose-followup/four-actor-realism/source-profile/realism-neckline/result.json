@@ -1,0 +1,34 @@
+{
+  "taskId": "tsk_1a4cf870c2404ba4",
+  "verdict": "rule_out_hidden_body_as_primary_cause_preserve_original_until_aperture_fix",
+  "fixture": "Frozen Ward three poses, actual headed Mac four actors, 4x, 1792\u00b2/eye. Existing baseline garment has visible near-collar artifacts.",
+  "firstCandidate": {
+    "triangles": 18,
+    "verdict": "no primary effect",
+    "proof": "runs/neckline-20261202T072106Z-9940/neckline-gates.json"
+  },
+  "exactMaskCandidate": {
+    "triangles": 19,
+    "verdict": "no primary effect",
+    "proof": "runs/neckline-20261202T075543Z-47197/neckline-gates.json"
+  },
+  "depthPreservingWitness": {
+    "pass": true,
+    "sameArmChangedPx": 654,
+    "hiddenOffChangedPx": 877,
+    "stockAndHiddenOffArtifactCounts": [
+      {
+        "tight": 3578,
+        "right": 11512,
+        "clone": 14210
+      },
+      {
+        "tight": 3578,
+        "right": 11512,
+        "clone": 14210
+      }
+    ],
+    "proof": "runs/neckline-witness-20261202T080457Z-54182/witness-gates.json"
+  },
+  "interpretation": "The prior opaque debug overlay changed coverage. The native hidden materials alpha-discard and disabling them leaves the stock artifact counts unchanged. No geometry/material replacement was promoted."
+}

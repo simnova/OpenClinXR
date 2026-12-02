@@ -1,0 +1,169 @@
+{
+  "campaign": "Mac realism ladder, four animated actors, 2026-12-02",
+  "operatorConstraints": {
+    "primary": "Push fidelity while preserving XR pacing",
+    "windowUtc": [
+      "2026-12-02T04:21:09Z",
+      "2026-12-02T12:21:09Z"
+    ],
+    "minimumHours": 4
+  },
+  "branch": "codex/72b-onsite-benchmark",
+  "budget": {
+    "xrRequestedHz": 90,
+    "freshStereoMinimumHz": 88,
+    "sourceGpuP95CapMs": 8.5,
+    "testedSourceMSAA": 4,
+    "codedEyePixels": [
+      1792,
+      1792
+    ]
+  },
+  "control": {
+    "actors": "Four independently animated instances of the pinned Aisha asset",
+    "shadowRaster": 2048,
+    "fullLiveShadows": true,
+    "cadenceFrames": 2,
+    "codec": "WebCodecs HEVC 12 Mbps/eye on the Mac; Quest hardware WebCodecs receiver"
+  },
+  "offhead": {
+    "firstMatchedNativeQuestFreshHz": [
+      51.53,
+      51.78
+    ],
+    "firstMatchedMacOffloadFreshHz": [
+      81.48,
+      81.72
+    ],
+    "bestCurrentOffloadFreshHz": 87.556,
+    "bestCurrentOffloadXrHz": 89.384,
+    "bestOffloadDurationS": 120,
+    "bestMacHeadsetRenderer": "WebGL exact prepared texture bank",
+    "xrMaxGapMs": 25.8,
+    "freshTailMaxGapMs": 77.4,
+    "syntheticCoverageDegrees": [
+      -4,
+      -1,
+      0,
+      1,
+      4
+    ],
+    "coverageRejects": 0,
+    "decodedUploadParity": "Both 1792\u00b2 eyes checked byte-for-byte after dwell",
+    "bestCaptureIdentityWitness": "optical-ab/result.json",
+    "proofKind": "headset_unworn"
+  },
+  "source": {
+    "skeletonGroupsFromTo": [
+      58,
+      4
+    ],
+    "skeletonP95RenderMsFromTo": [
+      9.7,
+      2.7
+    ],
+    "skeletonFreshHzPairedGains": [
+      5.405,
+      3.61
+    ],
+    "parity": "2 complete RGBA stereo source poses exact, eye dimensions 1792\u00b2, actor animation distinct per root",
+    "light": "realism-lighting/result.json",
+    "ocular": "realism-ocular/result.json",
+    "shadowFilter": "realism-soft-shadows/result.json",
+    "distinctActor": "realism-actor-tier/result.json"
+  },
+  "native": {
+    "passingLow12GuardHz": 89.21,
+    "passingFull32GuardHz": 88.06,
+    "full32StaleAliasExpected": 6040,
+    "full32StaleAliasObserved": 1944,
+    "staleAliasRejected": true,
+    "passingFull32P95SubmitToLaterCbMs": 11.451,
+    "passingFull32P95PoseDispatchToBothMs": 25.043,
+    "passingFull32MaxGapMs": 38.293,
+    "opticalFixture": "host-decoded guard/crop/HEVC same held matched source pair; not the Quest path",
+    "meanLumaErrorPerEyeLSB": [
+      1.644,
+      1.647
+    ],
+    "receipt": "native-encode-bridge/result.json",
+    "publication": "native-quest-join/result.json",
+    "bestQualifiedTicketFreshHz": [
+      89.175,
+      89.342
+    ],
+    "qualifiedP95NativeMs": [
+      10.99975,
+      10.813458
+    ],
+    "maxCallbackGapsMs": [
+      22.90946,
+      25.40912
+    ],
+    "correlatedRecoveredPairs": [
+      101,
+      74
+    ],
+    "directRepeatFreshHz": 72.775,
+    "directRepeatPreviousPaints": 1171,
+    "correctedStaleRejects": [
+      0,
+      0
+    ],
+    "repeatTraceCustody": "A duplicate Electron launch overwrote one 2048 stride-2 repeat trace, whose complete first stdout receipt was preserved. Separate stride-2 and stride-1 runs have complete durable pair traces. New runner reserves a single producer per output.",
+    "everyFrameShadowsQualification": {
+      "run": "runs/ticket-live-shadows-20261202T081903Z/result.json",
+      "markerBits": 32,
+      "batch": true,
+      "ticket": true,
+      "lighting": {
+        "arm": "lighting-s1-v1",
+        "size": 2048,
+        "stride": 1,
+        "setter": "configureShadows-v1"
+      },
+      "screen": {
+        "genuinePerSec": 89.1,
+        "genuineThreshold": 88,
+        "nativeSubmitToLaterP95Ms": 10.978667,
+        "nativeP95ThresholdMs": 12,
+        "callbackMaxGapMs": 44.98441699999967,
+        "callbackGapThresholdMs": 50,
+        "gapsOver50Ms": 0,
+        "guardedEye": [
+          1792,
+          1792
+        ],
+        "noLostDesync": true,
+        "pass": true
+      },
+      "latencyDispatchToCompleteP95Ms": 25.10633300000063,
+      "stale": 0,
+      "recovered": 100,
+      "exactOrderedPairTrace": true,
+      "pairCount": 10692
+    },
+    "openBoundary": "Wire actual VideoToolbox callbacks and exact source-pose ticket into depth-two native Go WebTransport publication. Real Quest playback, worn tracking and default promotion remain separate.",
+    "proofKind": "local_native"
+  },
+  "controlsAndLimits": [
+    "Mac and Quest p95 span metrics use their own clocks. The native-only throughput test and the Quest playback test have different media paths and codec rates.",
+    "Early source timing captured the back of a wall; inside-Ward source timing replaced it.",
+    "Safari or Chrome-headless results are not the Quest results. Reported headset tests are on the attached physical Quest 3 off-head, with sampled synthetic poses.",
+    "Animated four-actor evidence initially used identical Aisha assets. The separately staged Kevin variant supplies evidence for one distinct actor and is evidence-only licensed.",
+    "Wearer comfort, fallback app interaction during transport reconnect, and the full native Mac-to-Quest join remain release gates."
+  ],
+  "runsJsonl": "/Users/patrick/.codex/worktrees/xr-source-bridge-20261120-app/openclinxr/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/runs.jsonl",
+  "review": {
+    "provider": "Grok 4.7",
+    "hoursReviewed": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "proofKindRule": "mock, local_native, headset_unworn, and worn are separate evidence classes. Real Quest trials must ingest the actual VT access units and join exact pose/capture/pair identity.",
+    "decision": "Accept Mac source cost, local native admission and local decode fidelity as measured. Keep the live native receiver and wearer gates open.",
+    "trace": "reviews/hour4-grok.jsonl"
+  }
+}

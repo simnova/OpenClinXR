@@ -1,0 +1,20 @@
+{
+  "taskId": "tsk_cf7b94eed72d47b8",
+  "verdict": "functional_depth_two_publication_adapter_cpu_qualified_physical_join_open",
+  "checks": {
+    "strictAdmissionOrder": 103,
+    "producerAccessUnitWireMock": 52,
+    "cachedGoArchiveLink": "worker linked real cached archive, bench fixture only",
+    "coordinatorShimSyntax": "Apple clang syntax checked",
+    "publisherConcurrencyRail": 31
+  },
+  "nativeAUs": "One encoder per eye retained, callback bytes copied in bounded two-slot ordered adapter under immutable pose generation fence",
+  "reciprocalEligibility": [
+    "Owed callback and exact current sample identity from actual guarded producer",
+    "Native frontend submit + actual transport connection once runner is linked",
+    "Sustained 120s Quest stereo cadence/coverage and matched-clock latency/quality"
+  ],
+  "provider": "Muse OpenCode Go, worktree-only",
+  "device": "No physical Quest assertion from this slice.",
+  "proofKind": "mock"
+}
