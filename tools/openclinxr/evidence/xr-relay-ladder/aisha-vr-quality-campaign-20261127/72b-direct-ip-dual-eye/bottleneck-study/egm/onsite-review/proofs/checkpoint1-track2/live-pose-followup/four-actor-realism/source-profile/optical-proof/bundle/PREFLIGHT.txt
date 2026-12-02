@@ -1,0 +1,7 @@
+run-optical-ladder.py sha256=db949c0ccfd25a2170090c72855ddc0c837e787037b93913f8cebef58fd96613 BYTE-EQUAL
+ward-60612-cdp-optical.mjs sha256=74713a6e4e546d4dbf2f8745ee5af67c798a26d368eb6f7d7a70a6952c1709f9 BYTE-EQUAL
+py_compile run-optical-ladder.py OK (compile only, not executed)
+node --check ward-60612-cdp-optical.mjs OK
+scope poseSeq=2798 epoch=1 xrFrame=2804 capDigest=2ab7b2b0
+packet DECODED_SOURCE route=VideoFrame.clone->createImageBitmap->OffscreenCanvas2d->png coded=1792x1792/eye bitmapDimsMatch=True
+png sha256=7dd857fa593cd305709d22e966f410b10e3fc9633405dc029da8f57a1787ea11 bytes=6967635 3584x1792 (full PNG stays at run/optical.png, not in git)

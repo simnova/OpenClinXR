@@ -1,0 +1,167 @@
+--- stock/run-ward-ladder.py
++++ run/run-optical-ladder.py
+@@ -43,7 +43,7 @@
+ import re
+ from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+
+-HARNESS = Path(__file__).resolve().parent
++HARNESS = Path(__file__).resolve().parent  # private dir (RUN_DIR); stock harness below
+
+
+ def parse_args(argv):
+@@ -81,21 +81,30 @@
+
+
+ FU, LANE, OPT = parse_args(sys.argv)
++STOCK_HARNESS = FU / "ward-live" / "integrated"  # stock patch path preserved (ward-live.patch lives here)
+ CKPT = FU.parent
+ CKPT_PATCHES = [
+     CKPT / "viewer.patch",
+     CKPT / "projection-followup" / "projection-integrated.patch",
+     FU / "live-viewer.patch",
+-    HARNESS / "ward-live.patch",
++    STOCK_HARNESS / "ward-live.patch",
+ ]
+ ROOT_PATCH = CKPT / "projection-followup" / "reprojection-math.patch"
+ if os.environ.get("Q72_WARD_DIAGNOSTIC_PATCH"):
+     CKPT_PATCHES.extend(Path(item) for item in os.environ["Q72_WARD_DIAGNOSTIC_PATCH"].split(os.pathsep) if item)
++# OPTICAL-PROOF (private runner only; stock path preserved above): append
++# optical-proof.patch LAST when Q72_WARD_OPTICAL=1. Stock receiver patches
++# stay in caller-provided order; optical never reorders them.
++if os.environ.get("Q72_WARD_OPTICAL") == "1":
++    _opt_default = FU / "four-actor-realism" / "source-profile" / "optical-proof" / "optical-proof.patch"
++    _opt = Path(os.environ.get("Q72_WARD_OPTICAL_PATCH", str(_opt_default)))
++    if _opt.name not in [p.name for p in CKPT_PATCHES]:
++        CKPT_PATCHES.append(_opt)
+ VIEWER_FILES = ("index.html", "q72-viewer.mjs", "q72-wire.mjs",
+                 "q72-reproject.mjs", "q72-wgpu-live-probe.mjs")
+ LAUNCH = Path(os.environ["Q72_WARD_DIAGNOSTIC_LAUNCH"]) if os.environ.get("Q72_WARD_DIAGNOSTIC_LAUNCH") else FU / "ward-live" / "producer" / "launch.sh"
+ OUTPUT = Path(os.environ["Q72_WARD_DIAGNOSTIC_OUTPUT"]) if os.environ.get("Q72_WARD_DIAGNOSTIC_OUTPUT") else FU
+-CDP = HARNESS / "ward-60612-cdp.mjs"
++CDP = Path(__file__).resolve().parent / "ward-60612-cdp-optical.mjs"  # private optical CDP (stock: HARNESS/ward-60612-cdp.mjs)
+
+ YAW_CYCLE = "0,1,-1,4,-4"
+ RASTER = 1
+@@ -127,6 +136,88 @@
+     return adb("shell", "am", "broadcast", "-a", "com.oculus.vrpowermanager." + a)
+
+
++def apply_pure_addition_patch(viewer_dir, patch_path):
++    # OPTICAL-PROOF private applier: pure-addition only (no `-` lines).
++    # BSD patch(1) fails on trailing-context-less pure-addition hunks even
++    # when anchors are unique; this parses the unified diff and splices
++    # old->new blocks by exact anchor match, preserving stock `patch` path
++    # for all prior patches. Verifies pure-addition, required/forbidden
++    # tokens, and exactly-once anchors.
++    import re
++    text = Path(patch_path).read_text().splitlines()
++    dels = [l for l in text if l.startswith("-") and not l.startswith("--- ")]
++    if dels:
++        raise RuntimeError(f"optical patch not pure-addition ({len(dels)} dels)")
++    for tok in ["hasOpticalCapFlag", "opticalCap", "__q72opticalArm", "__q72optical",
++                "maybeCaptureOptical", "opticalConvertTask", "opticalReadback",
++                "opticalAnnounce", "DECODED_SOURCE", ".clone()", "createImageBitmap",
++                "OffscreenCanvas", "rxAgeLimit", "exact-rxMatch", "slots-latest"]:
++        if tok not in "\n".join(text):
++            raise RuntimeError(f"optical patch missing token {tok}")
++    for bad in ["readPixels", "toDataURL", "captureScreenshot"]:
++        if bad in "\n".join(text):
++            raise RuntimeError(f"optical patch forbidden token {bad}")
++    cur_file = None
++    hunks = []
++    for i, l in enumerate(text):
++        if l.startswith("--- a/"):
++            cur_file = l[6:].strip()
++        elif l.startswith("@@"):
++            m = re.match(r"@@ -(\d+),?(\d*) \+(\d+),?(\d*) @@", l)
++            if not m:
++                raise RuntimeError(f"bad hunk header {l}")
++            body = []
++            j = i + 1
++            while j < len(text) and not text[j].startswith("@@") and not text[j].startswith("--- a/"):
++                body.append(text[j])
++                j += 1
++            old = [b[1:] for b in body if b.startswith(" ")]
++            new = [b[1:] for b in body if b.startswith(" ") or b.startswith("+")]
++            if not old:
++                raise RuntimeError(f"empty old block {l}")
++            hunks.append((cur_file, l, old, new))
++    for (f, h, old, new) in hunks:
++        target = Path(viewer_dir) / Path(f).name if "/" not in f else Path(viewer_dir) / f
++        # patch paths are a/q72-viewer.mjs and a/index.html (viewer-relative)
++        name = Path(f).name
++        target = Path(viewer_dir) / name
++        lines = target.read_text().splitlines()
++        # FIX (private runner only; original patch read-only): hunk4 in the
++        # offline patch anchors at the START of livePoseDetails() and would
++        # nest sibling methods inside it (node --check SyntaxError). The
++        # witness methods are siblings of livePoseDetails, so splice the same
++        # 142 pure-addition lines AFTER livePoseDetails closes instead.
++        # All tokens/route/attribution unchanged; original patch untouched.
++        is_hunk4 = (name == "q72-viewer.mjs" and len(old) == 3
++                    and old[0].strip() == "livePoseDetails() {"
++                    and (len(new) - len(old)) > 100)
++        if is_hunk4:
++            adds = new[len(old):]
++            # Find end of livePoseDetails: receipts -> }; -> } -> presentFixture
++            end_idx = None
++            for k in range(len(lines) - 3):
++                if (lines[k].strip() == "receipts: this.liveReceipts,"
++                        and lines[k + 1].strip() == "};"
++                        and lines[k + 2].strip() == "}"):
++                    # confirm next method is presentFixture (sibling anchor)
++                    rest = lines[k + 3:k + 5]
++                    if any("presentFixtureStaticPair" in r for r in rest):
++                        end_idx = k + 3  # insert after closing }
++                        break
++            if end_idx is None:
++                raise RuntimeError("optical hunk4 fix: livePoseDetails end not found")
++            lines[end_idx:end_idx] = adds
++            target.write_text("\n".join(lines) + "\n")
++            continue
++        n = len(old)
++        idxs = [k for k in range(len(lines) - n + 1) if lines[k:k + n] == old]
++        if len(idxs) != 1:
++            raise RuntimeError(f"optical anchor not unique {f} {h} found={len(idxs)}")
++        k = idxs[0]
++        lines[k:k + n] = new
++        target.write_text("\n".join(lines) + "\n")
++
++
+ def pairs_for(rate):
+     # Source must outlast dwell + startup/handshake margin; clamp to cap.
+     return min(OPT["pairs_max"], math.ceil(rate * (OPT["dwell"] + 8)))
+@@ -186,14 +277,20 @@
+             fail_stage = "arm"
+             raise RuntimeError(f"GO_GPU gate not acquired (repeated arm refused?): {e}")
+         # Viewer staging: lane files + proven patch chain + ward ladder tap.
++        # Stock patches via `patch` (preserving stock patch path); optical
++        # pure-addition via custom applier (BSD patch fails on
++        # trailing-context-less pure-addition hunks despite unique anchors).
+         try:
+             tmp = Path(tempfile.mkdtemp(prefix="ward-ladder-viewer-"))
+             (tmp / "viewer").mkdir()
+             for n in VIEWER_FILES:
+                 shutil.copyfile(LANE / "viewer" / n, tmp / "viewer" / n)
+             for p in CKPT_PATCHES:
+-                subprocess.run(["patch", "--batch", "-s", "-p1", "-i", str(p)],
+-                               cwd=tmp / "viewer", check=True, timeout=10)
++                if Path(p).name == "optical-proof.patch":
++                    apply_pure_addition_patch(tmp / "viewer", p)
++                else:
++                    subprocess.run(["patch", "--batch", "-s", "-p1", "-i", str(p)],
++                                   cwd=tmp / "viewer", check=True, timeout=10)
+             subprocess.run(["patch", "--batch", "-s", "-p1", "-i", str(ROOT_PATCH)],
+                            cwd=tmp, check=True, timeout=10)
+             subprocess.run(["node", "--check", str(tmp / "viewer" / "q72-viewer.mjs")],
+@@ -276,6 +373,10 @@
+             url += "&rxMatch=1"
+         if os.environ.get("Q72_WARD_RX_FAST_INDEX") == "1":
+             url += "&fastSubmitIndex=1"
++        # OPTICAL-PROOF (private runner only): opt-in witness flag appended
++        # AFTER stock receiver flags; default absent = stock URL byte-identical.
++        if os.environ.get("Q72_WARD_OPTICAL") == "1":
++            url += "&opticalCap=1"
+         env = {a: b for a, b in os.environ.items()
+                if a not in ("BOTHY_BOARD_PAT", "GODEBUG", "Q72_GC_DIAGNOSTIC",
+                             "QLOGDIR") and not a.startswith("Q72_DIAGNOSTIC_")}

@@ -1,0 +1,31 @@
+--- stock/ward-60612-cdp.mjs
++++ run/ward-60612-cdp-optical.mjs
+@@ -125,6 +125,28 @@
+     result.liveDetails = await ev('window.__q72livePose?.() ?? null');
+     result.timingSeries = await ev(`(()=>{const v=window.__q72;return v ? ${collectTiming} : null})()`);
+   }
++  // OPTICAL-PROOF separate arm (private CDP only): announce once AFTER normal
++  // timing window/collect, await decoded-source packet before owned cleanup.
++  // No timing conclusions from this arm; witness-only.
++  try {
++    result.opticalArm = { separate: true, noTimingConclusions: true };
++    const arm = await ev(`window.__q72opticalArm ? window.__q72opticalArm() : {armed:false,reason:'missing'}`);
++    result.opticalArm.arm = arm;
++    if (arm && arm.armed) {
++      let meta = null;
++      const t0o = Date.now();
++      while (Date.now() - t0o < 15000) {
++        await nap(500);
++        try { meta = await ev(`window.__q72optical ? window.__q72optical(0) : null`); } catch { meta = null; }
++        if (meta && meta.hasResult && meta.result && typeof meta.result.ok !== 'undefined') break;
++      }
++      result.opticalArm.metaPoll = meta;
++      try { result.optical = await ev(`window.__q72optical ? window.__q72optical(1) : null`); }
++      catch (e2) { result.opticalArm.readError = String((e2 && e2.message) || e2); }
++      try { result.opticalLiveDetails = await ev(`window.__q72livePose ? window.__q72livePose() : null`); }
++      catch (e3) { result.opticalArm.liveError = String((e3 && e3.message) || e3); }
++    }
++  } catch (eO) { result.opticalArm = { separate: true, noTimingConclusions: true, error: String((eO && eO.message) || eO) }; }
+   result.requestStatus = result.attempts.length ? result.attempts[result.attempts.length - 1].requestStatus : null;
+ } catch (e) { result.error = e.message; } finally {
+   ws.close();

@@ -1,0 +1,203 @@
+--- a/q72-viewer.mjs
++++ b/q72-viewer.mjs
+@@ -286,7 +286,21 @@
+ export function hasRxMatchFlag(pageSearch) {
+   try {
+     const q = new URLSearchParams(pageSearch || '');
+     if (q.get('rxMatch') === '1') return true;
+   } catch { /* no page query */ }
+   return false;
+ }
++
++// Default-off sparse decoded-source optical witness: explicit page query
++// opticalCap=1 only. Honored ONLY in xr mode AND with livePoseProof active
++// (capability gate); capture itself additionally requires an explicit
++// announced trigger (window.__q72opticalArm) consumed one-shot by the next
++// verified fresh matched draw. Default absent: zero behavior change (only
++// untaken guards on paths that already run).
++export function hasOpticalCapFlag(pageSearch) {
++  try {
++    const q = new URLSearchParams(pageSearch || '');
++    if (q.get('opticalCap') === '1') return true;
++  } catch { /* no page query */ }
++  return false;
++}
+@@ -545,3 +545,10 @@
+     this.rxMatchQ = [[], []]; // bounded per-eye decoded-frame queues (RX_MATCH_CAP each)
+     this.rxMatchFloor = null; // newest assembled {epoch, poseSeq}: older/equal decodes retire stale
+     this.rxMatchAssembled = 0; // exact-identity pairs formed (NOT per decoded callback)
++    this.opticalCapRequested = hasOpticalCapFlag(globalThis.location?.search);
++    this.opticalCap = this.opticalCapRequested && this.mode === 'xr' && this.livePoseProof;
++    this.opticalArm = null; // one-shot announced trigger {armed, armXrFrame, armTMs}
++    this.opticalBusy = false; // conversion in flight: new triggers refused until done
++    this.opticalDone = 0; // completed conversions (sparse: expect <=1 per announce)
++    this.opticalResult = null; // last packet (metadata; pngDataUrl only in full readback)
++    this.opticalErrorFirst = null;
+@@ -1235,3 +1249,4 @@
+           this.livePairedDraws++;
+           this.liveFreshPoseSeq = fresh.poseSeq;
+           this.liveFreshEpoch = fresh.epoch;
++          if (this.opticalCap) this.maybeCaptureOptical(fresh); // sparse DECODED_SOURCE witness; off = one untaken guard
+@@ -1385,3 +1415,145 @@
+   livePoseDetails() {
+     // Separate CDP-once hook (window.__q72livePose): full bounded live detail.
+     // Frequent diagSnapshot() carries only lightweight counters; call this
++  opticalAnnounce() {
++    // Announced trigger for the sparse capture (CDP Runtime.evaluate via
++    // window.__q72opticalArm). One-shot: consumed by the next verified fresh
++    // matched draw; repeats need a fresh announce. Refuses while converting
++    // or when the capability is off. Witness-only, never gates media.
++    try {
++      if (!this.opticalCap) return { armed: false, reason: 'off (needs ?opticalCap=1 in xr with ?livePoseProof=1)' };
++      if (this.opticalBusy) return { armed: false, reason: 'conversion-in-flight' };
++      this.opticalArm = { armed: true, armXrFrame: this.xrFrames || 0, armTMs: performance.now() };
++      return { armed: true, armXrFrame: this.opticalArm.armXrFrame, armTMs: this.opticalArm.armTMs };
++    } catch (e) { return { armed: false, reason: String((e && e.message) || e) }; }
++  }
++
++  maybeCaptureOptical(fresh) {
++    // Synchronous clone at the verified draw; bounded async convert after
++    // the pacing window. Runs only with capability + consumed announced
++    // trigger + idle converter. Never throws into the draw path; never
++    // touches pacing, timing, or media state.
++    try {
++      if (!this.opticalCap) return;
++      const arm = this.opticalArm;
++      if (!arm || !arm.armed || this.opticalBusy) return;
++      arm.armed = false; // one-shot consume: repeats need a fresh announce
++      if (typeof createImageBitmap !== 'function' || typeof OffscreenCanvas !== 'function') {
++        this.opticalResult = { ok: false, source: 'DECODED_SOURCE', error: 'bitmap-path-unavailable', poseSeq: fresh.poseSeq, epoch: fresh.epoch };
++        return;
++      }
++      let L = null, R = null;
++      try {
++        if (typeof fresh.L?.clone !== 'function' || typeof fresh.R?.clone !== 'function') throw new Error('videoframe-clone-unavailable');
++        L = fresh.L.clone();
++        R = fresh.R.clone();
++      } catch (e) {
++        try { if (L) L.close(); } catch {}
++        try { if (R) R.close(); } catch {}
++        this.opticalResult = { ok: false, source: 'DECODED_SOURCE', error: String((e && e.message) || e), poseSeq: fresh.poseSeq, epoch: fresh.epoch };
++        return;
++      }
++      // Verify units NOW (synchronous, cheap): integer ids, pixel dims, 4x4
++      // finite column-major capture matrices on both decoded eyes.
++      const matsOk = (f) => f && f._capC2W && f._capC2W.length === 16 && f._capProj && f._capProj.length === 16
++        && Array.from(f._capC2W).every(Number.isFinite) && Array.from(f._capProj).every(Number.isFinite);
++      const dims = [fresh.L.codedWidth, fresh.L.codedHeight, fresh.R.codedWidth, fresh.R.codedHeight];
++      const unitsOk = Number.isInteger(fresh.poseSeq) && Number.isInteger(fresh.epoch) && Number.isInteger(this.xrFrames)
++        && dims.every((v) => Number.isInteger(v) && v > 0) && matsOk(fresh.L) && matsOk(fresh.R);
++      if (!unitsOk) {
++        try { L.close(); } catch {}
++        try { R.close(); } catch {}
++        this.opticalResult = { ok: false, source: 'DECODED_SOURCE', error: 'unit-verify-failed', poseSeq: fresh.poseSeq, epoch: fresh.epoch };
++        return;
++      }
++      const job = {
++        L, R, poseSeq: fresh.poseSeq, epoch: fresh.epoch, xrFrame: this.xrFrames,
++        match: fresh._rxMatch ? 'exact-rxMatch' : 'slots-latest',
++        codedW_L: fresh.L.codedWidth, codedH_L: fresh.L.codedHeight,
++        codedW_R: fresh.R.codedWidth, codedH_R: fresh.R.codedHeight,
++        capC2W_L: Array.from(fresh.L._capC2W), capProj_L: Array.from(fresh.L._capProj),
++        capC2W_R: Array.from(fresh.R._capC2W), capProj_R: Array.from(fresh.R._capProj),
++        armXrFrame: arm.armXrFrame, armTMs: arm.armTMs,
++        cloneTMs: performance.now(), waitMs: (this.rxAgeLimit || 20) + 15,
++      };
++      this.opticalBusy = true;
++      // Dedicated optical arm: convert only after the ready/backlog pacing
++      // window ends, off the XR RAF, so timing arms see no observer tax.
++      setTimeout(() => { this.opticalConvertTask(job); }, job.waitMs);
++    } catch { /* witness-only: never gates the draw */ }
++  }
++
++  async opticalConvertTask(job) {
++    // Bounded async scope: exactly one convert per announced trigger; every
++    // handle closed in finally (repeat/cleanup safe). Reads ONLY the cloned
++    // Quest-decoded VideoFrames via createImageBitmap: this is DECODED_SOURCE,
++    // not a mirror screenshot (mirrors can miss immersive content) and not a
++    // WebGL readback (that would show rendered/resolved eyes instead).
++    let bL = null, bR = null;
++    try {
++      bL = await createImageBitmap(job.L);
++      bR = await createImageBitmap(job.R);
++      const dimsMatch = bL.width === job.codedW_L && bL.height === job.codedH_L
++        && bR.width === job.codedW_R && bR.height === job.codedH_R;
++      const cv = new OffscreenCanvas(bL.width + bR.width, Math.max(bL.height, bR.height));
++      const cx = cv.getContext('2d');
++      if (!cx) throw new Error('2d-context-unavailable');
++      cx.drawImage(bL, 0, 0);
++      cx.drawImage(bR, bL.width, 0);
++      const blob = await cv.convertToBlob({ type: 'image/png' });
++      const bytes = new Uint8Array(await blob.arrayBuffer());
++      let bin = '';
++      const CH = 32768;
++      for (let i = 0; i < bytes.length; i += CH) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
++      this.opticalResult = {
++        ok: true, source: 'DECODED_SOURCE',
++        route: 'VideoFrame.clone->createImageBitmap->OffscreenCanvas2d->png',
++        poseSeq: job.poseSeq, epoch: job.epoch, xrFrame: job.xrFrame, match: job.match,
++        codedW_L: job.codedW_L, codedH_L: job.codedH_L, codedW_R: job.codedW_R, codedH_R: job.codedH_R,
++        bitmapDimsMatch: dimsMatch,
++        capC2W_L: job.capC2W_L, capProj_L: job.capProj_L, capC2W_R: job.capC2W_R, capProj_R: job.capProj_R,
++        armXrFrame: job.armXrFrame, armTMs: job.armTMs, convertTMs: performance.now(),
++        pngBytes: bytes.length, pngDataUrl: 'data:image/png;base64,' + btoa(bin),
++      };
++    } catch (e) {
++      try { this.opticalResult = { ok: false, source: 'DECODED_SOURCE', error: String((e && e.message) || e), poseSeq: job.poseSeq, epoch: job.epoch, xrFrame: job.xrFrame, match: job.match }; } catch {}
++      try { if (!this.opticalErrorFirst) this.opticalErrorFirst = String((e && e.message) || e); } catch {}
++    } finally {
++      try { if (bL && bL.close) bL.close(); } catch {}
++      try { if (bR && bR.close) bR.close(); } catch {}
++      try { job.L.close(); } catch {}
++      try { job.R.close(); } catch {}
++      this.opticalBusy = false;
++      this.opticalDone++;
++    }
++  }
++
++  opticalStatus() {
++    // Lightweight counters for diagSnapshot/livePoseDetails (no bytes, no
++    // per-frame CDP). Full bytes only via window.__q72optical(1), CDP-once.
++    try {
++      const r = this.opticalResult;
++      return {
++        cap: !!this.opticalCap, armed: !!(this.opticalArm && this.opticalArm.armed),
++        busy: !!this.opticalBusy, done: this.opticalDone, hasResult: !!r,
++        ok: r ? !!r.ok : null, poseSeq: r ? r.poseSeq : null, epoch: r ? r.epoch : null,
++        error: this.opticalErrorFirst,
++      };
++    } catch { return { cap: !!this.opticalCap }; }
++  }
++
++  opticalReadback(full) {
++    // CDP-once full readback (window.__q72optical): metadata always; PNG
++    // bytes only when full is truthy. Correlate poseSeq/epoch/xrFrame and
++    // the exact capture matrices against the livePoseDetails 'drawn' row
++    // (capDigest recomputes over the same four matrices).
++    try {
++      const r = this.opticalResult;
++      if (!r) return { cap: !!this.opticalCap, hasResult: false };
++      if (full) return { cap: true, hasResult: true, result: r };
++      const { pngDataUrl, ...meta } = r;
++      void pngDataUrl;
++      return { cap: true, hasResult: true, result: meta, pngBytes: r.pngBytes || 0 };
++    } catch (e) { return { cap: !!this.opticalCap, hasResult: false, error: String((e && e.message) || e) }; }
++  }
++
+@@ -1455,4 +1600,5 @@
+           skewMs: this.rxMatchSkewMs.slice(), residenceMs: this.rxMatchResidenceMs.slice(),
+         },
+       },
++      optical: this.opticalStatus(), // sparse decoded-source capture status (bytes stay in __q72optical)
+       receipts: this.liveReceipts,
+@@ -1657,2 +1810,4 @@
+       liveReceiptN: this.liveReceipts.length, // detail via window.__q72livePose (CDP-once)
+       rxMatch: !!this.rxMatch, // explicit query ?rxMatch=1, xr-only; false = default untouched
++      opticalCap: !!this.opticalCap, // explicit ?opticalCap=1 (+livePoseProof), xr-only
++      opticalDone: this.opticalDone, // completed sparse conversions (bytes via __q72optical only)
+--- a/index.html
++++ b/index.html
+@@ -48,1 +48,3 @@
+     try { window.__q72livePose = () => (v ? v.livePoseDetails() : null); } catch { /* noop */ }
++    try { window.__q72optical = (full) => (v ? v.opticalReadback(full === 1 || full === true) : null); } catch { /* noop */ }
++    try { window.__q72opticalArm = () => (v ? v.opticalAnnounce() : null); } catch { /* noop */ }

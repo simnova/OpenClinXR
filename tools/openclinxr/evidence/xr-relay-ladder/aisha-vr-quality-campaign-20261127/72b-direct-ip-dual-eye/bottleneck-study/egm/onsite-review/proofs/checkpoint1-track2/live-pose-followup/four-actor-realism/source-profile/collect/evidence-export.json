@@ -1,0 +1,398 @@
+{
+ "scope": "four-actor-realism/source-profile",
+ "warmupSec": 5.0,
+ "rows": [
+  {
+   "label": "actors1-timed",
+   "scope": "rung-090",
+   "raw": {
+    "result": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/instrument/runs/actors1-timed/ward-ladder-1796185484/rung-090/result.json",
+    "producer": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/instrument/runs/actors1-timed/ward-ladder-1796185484/rung-090/producer.jsonl",
+    "browserSource": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/instrument/runs/actors1-timed/ward-ladder-1796185484/rung-090/browser-source.jsonl"
+   },
+   "hashes": {
+    "result": "0a53559f0448d42825c4299920ee92d7933cb74658db6481537b9fd50df6e989",
+    "producer": "ea49c6f2a9be1c24e5e5e2121d00777d731680978e76969a3e17258250e859d4",
+    "browserSource": "f689effbc85d01046264d7e8c8e783d3f5ad88b6c0449fbd0f335193cc493662"
+   }
+  },
+  {
+   "label": "actors4-timed",
+   "scope": "rung-090",
+   "raw": {
+    "result": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/instrument/runs/actors4-timed/ward-ladder-1796185522/rung-090/result.json",
+    "producer": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/instrument/runs/actors4-timed/ward-ladder-1796185522/rung-090/producer.jsonl",
+    "browserSource": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/instrument/runs/actors4-timed/ward-ladder-1796185522/rung-090/browser-source.jsonl"
+   },
+   "hashes": {
+    "result": "4caf76282582aec9377691d650fb51d1cb546e3067842dcc96121a09b04676ff",
+    "producer": "c61618ac8b93015301a8cfe4f2f175dfcc95e3d36379d295f8af6b87399c7fb1",
+    "browserSource": "e1080a378b3af27030dcd0792dfc4d9dcd5fa3dc9e1c5401cb7fc9ee90264fa3"
+   }
+  },
+  {
+   "label": "actors4-stock",
+   "scope": "rung-090",
+   "raw": {
+    "result": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/instrument/runs/actors4-stock/ward-ladder-1796185559/rung-090/result.json",
+    "producer": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/instrument/runs/actors4-stock/ward-ladder-1796185559/rung-090/producer.jsonl",
+    "browserSource": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/instrument/runs/actors4-stock/ward-ladder-1796185559/rung-090/browser-source.jsonl"
+   },
+   "hashes": {
+    "result": "b319193d7b1be3221978924a6454a4c2be04cdfc1437090a160df11f9f08e218",
+    "producer": "3965dfbe6cf4a80b95f79c35e76a86883ea2ef9ec771980d4280bbd74b4bf7b9",
+    "browserSource": "eb417025d8a1f50b3ba1b6d400122693bad0b1a1a4fd90e34419992b8f39d464"
+   }
+  },
+  {
+   "label": "actors1-split",
+   "scope": "rung-090",
+   "raw": {
+    "result": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/render-split/live-corrected/runs/actors1-split/ward-ladder-1796186663/rung-090/result.json",
+    "producer": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/render-split/live-corrected/runs/actors1-split/ward-ladder-1796186663/rung-090/producer.jsonl",
+    "browserSource": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/render-split/live-corrected/runs/actors1-split/ward-ladder-1796186663/rung-090/browser-source.jsonl"
+   },
+   "hashes": {
+    "result": "62c6a1bd85ee42d7d1f7119fa169d7daacbbc698ab839a4ae42f55d06b8fe8a7",
+    "producer": "c82c13a18840a26ca432122bec13a3f0ca3863a5390c00219ef3d1cc5b1da503",
+    "browserSource": "a188d46db7a9781d75deb3ef73288a33680d7d1210c7fecf9a5249ab4930e8c2"
+   }
+  },
+  {
+   "label": "actors4-split",
+   "scope": "rung-090",
+   "raw": {
+    "result": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/render-split/live-corrected/runs/actors4-split/ward-ladder-1796186700/rung-090/result.json",
+    "producer": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/render-split/live-corrected/runs/actors4-split/ward-ladder-1796186700/rung-090/producer.jsonl",
+    "browserSource": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/render-split/live-corrected/runs/actors4-split/ward-ladder-1796186700/rung-090/browser-source.jsonl"
+   },
+   "hashes": {
+    "result": "bf5641c82d2d4710b57997a58c673a7a5981e57690ebe41d742fadef758f305c",
+    "producer": "b2e1d84049463e7f2adaf30d0cb0a4574c4886b7183ef8c96daa074ddbe647ac",
+    "browserSource": "97d280882edd6ae2efc575114db6a4c321da6ec377f9190c14c2cddb07cabb6c"
+   }
+  },
+  {
+   "label": "actors4-share",
+   "scope": "rung-090",
+   "raw": {
+    "result": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/skeleton/harness/runs/actors4-share/ward-ladder-1796186792/rung-090/result.json",
+    "producer": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/skeleton/harness/runs/actors4-share/ward-ladder-1796186792/rung-090/producer.jsonl",
+    "browserSource": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/skeleton/harness/runs/actors4-share/ward-ladder-1796186792/rung-090/browser-source.jsonl"
+   },
+   "hashes": {
+    "result": "d93b5526b66c276a7a590df14483aff401652b9b86f91e131e56005c2c2ca9a7",
+    "producer": "52da984abcd6ddfda2879831851fe4ea4cbc64fcaa654cacf832f9f5eb41e803",
+    "browserSource": "9be3e110693c6788c9cc3170cb38efe3435b48db937b0652ed9d96b8aede05f8"
+   }
+  },
+  {
+   "label": "actors4-stock-fwd",
+   "scope": "rung-090",
+   "raw": {
+    "result": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/skeleton/harness/runs/actors4-stock/ward-ladder-1796186754/rung-090/result.json",
+    "producer": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/skeleton/harness/runs/actors4-stock/ward-ladder-1796186754/rung-090/producer.jsonl",
+    "browserSource": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/skeleton/harness/runs/actors4-stock/ward-ladder-1796186754/rung-090/browser-source.jsonl"
+   },
+   "hashes": {
+    "result": "12d9500a02107511436a17830e7445c8d074fbe100985ab8ad62ad7c7ace2cde",
+    "producer": "f10d252f602a1b2d8ac7c15d36a9e9958e88e3e79f70106895f173e0945a47cb",
+    "browserSource": "dcfea848440c976f434e22ecf5a9e6809fa2f73fdc0bf247758b172892fb9ccc"
+   }
+  },
+  {
+   "label": "actors4-share-rev",
+   "scope": "rung-090",
+   "raw": {
+    "result": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/skeleton/harness/run-20261202T045131Z-37412/runs/actors4-share/ward-ladder-1796187092/rung-090/result.json",
+    "producer": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/skeleton/harness/run-20261202T045131Z-37412/runs/actors4-share/ward-ladder-1796187092/rung-090/producer.jsonl",
+    "browserSource": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/skeleton/harness/run-20261202T045131Z-37412/runs/actors4-share/ward-ladder-1796187092/rung-090/browser-source.jsonl"
+   },
+   "hashes": {
+    "result": "d2b448ba961040132b96c8fa4d1f93dcd5a1b5cb7587e03351d529e9b60db1df",
+    "producer": "aa4e2ffc212115bc8062de13863ad4156b8bf8f59ea49ae203bd5b38a0ffe018",
+    "browserSource": "c31e4519e9bdd412afa29c45eb6ab5b7283a7dd7646ec62abf5963b28a4db0e8"
+   }
+  },
+  {
+   "label": "actors4-stock-rev",
+   "scope": "rung-090",
+   "raw": {
+    "result": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/skeleton/harness/run-20261202T045131Z-37412/runs/actors4-stock/ward-ladder-1796187129/rung-090/result.json",
+    "producer": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/skeleton/harness/run-20261202T045131Z-37412/runs/actors4-stock/ward-ladder-1796187129/rung-090/producer.jsonl",
+    "browserSource": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/skeleton/harness/run-20261202T045131Z-37412/runs/actors4-stock/ward-ladder-1796187129/rung-090/browser-source.jsonl"
+   },
+   "hashes": {
+    "result": "1b57f7922178c344bc0496316a4bab635e7109039e5cef3443d9b34b793f9f75",
+    "producer": "7c09f84335f8072c732456f171e81828be2940827784b291b90f5ec3c4e2713f",
+    "browserSource": "dafcf0e864565992fb7e2254568b179e35956c0e4fcfe5e6cd7ef3c84872f94c"
+   }
+  },
+  {
+   "label": "actors4-aa",
+   "scope": "rung-090",
+   "raw": {
+    "result": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/resolve/runs/actors4-aa/ward-ladder-1796186974/rung-090/result.json",
+    "producer": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/resolve/runs/actors4-aa/ward-ladder-1796186974/rung-090/producer.jsonl",
+    "browserSource": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/resolve/runs/actors4-aa/ward-ladder-1796186974/rung-090/browser-source.jsonl"
+   },
+   "hashes": {
+    "result": "5f0d8b06ddc8df110d284f3f5745c39b8a5b4bc4496ef8697cb43a74b2e0ca52",
+    "producer": "dfb6a4134941fb6dae44dd077f03099fbacfd42643b4be40b0c251ef8c14109b",
+    "browserSource": "a62e38f6b1db614174ccaba4517c102c6b88c2c334fdce3df81b0a452d78bdf4"
+   }
+  },
+  {
+   "label": "actors4-noaa",
+   "scope": "rung-090",
+   "raw": {
+    "result": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/resolve/runs/actors4-noaa/ward-ladder-1796187012/rung-090/result.json",
+    "producer": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/resolve/runs/actors4-noaa/ward-ladder-1796187012/rung-090/producer.jsonl",
+    "browserSource": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/resolve/runs/actors4-noaa/ward-ladder-1796187012/rung-090/browser-source.jsonl"
+   },
+   "hashes": {
+    "result": "5f3f32ed2f7f8d0e462c30d0ebe9afe36c35216f6a2d138cbad116caf4349fdc",
+    "producer": "60de95f04837a1af6ed60b5cd2ab10c6108cf07807ea3a65819e3fff03f2e4ff",
+    "browserSource": "9e744944b4d26a3b1592d190de10b3682cf81b6a476ff6b1246d299113e3723a"
+   }
+  },
+  {
+   "label": "optical-live",
+   "scope": "rung-090",
+   "raw": {
+    "result": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/optical-proof/run/ward-ladder-1796186302/rung-090/result.json",
+    "producer": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/optical-proof/run/ward-ladder-1796186302/rung-090/producer.jsonl",
+    "browserSource": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/optical-proof/run/ward-ladder-1796186302/rung-090/browser-source.jsonl"
+   },
+   "hashes": {
+    "result": "8b46ec1a2918f01896ba8964dd10fac1a593c59041a3576fb42e70c556e3913c",
+    "producer": "b07312cedf91952d4cccf7d93087bc0acbbdf2d20a8ed55205eae7e1f58b0bec",
+    "browserSource": "3d6b8e8df0ca0033817819a99013b50beacbcca862e6cb35eacee7cd0aa6f7ba"
+   }
+  },
+  {
+   "label": "optical-four-actor-exact30",
+   "scope": "optical-witness",
+   "raw": {
+    "resultOptical": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/optical-proof/run/result-optical.json"
+   },
+   "hashes": {},
+   "pngSha256": "7dd857fa593cd305709d22e966f410b10e3fc9633405dc029da8f57a1787ea11"
+  },
+  {
+   "label": "base-vs-resolve-noaa.a",
+   "scope": "static-compare",
+   "raw": {
+    "compare": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/visual-lab/runs/ab-20261202T044748Z/compare/base-vs-resolve-noaa.a.json"
+   },
+   "hashes": {}
+  },
+  {
+   "label": "base-vs-resolve-noaa.b",
+   "scope": "static-compare",
+   "raw": {
+    "compare": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/visual-lab/runs/ab-20261202T044748Z/compare/base-vs-resolve-noaa.b.json"
+   },
+   "hashes": {}
+  },
+  {
+   "label": "base-vs-skeleton.a",
+   "scope": "static-compare",
+   "raw": {
+    "compare": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/visual-lab/runs/ab-20261202T044748Z/compare/base-vs-skeleton.a.json"
+   },
+   "hashes": {}
+  },
+  {
+   "label": "base-vs-skeleton.b",
+   "scope": "static-compare",
+   "raw": {
+    "compare": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/visual-lab/runs/ab-20261202T044748Z/compare/base-vs-skeleton.b.json"
+   },
+   "hashes": {}
+  },
+  {
+   "label": "stability-base-a-vs-repeat",
+   "scope": "static-compare",
+   "raw": {
+    "compare": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/visual-lab/runs/ab-20261202T044748Z/compare/stability-base-a-vs-repeat.json"
+   },
+   "hashes": {}
+  }
+ ],
+ "checks": [
+  [
+   "actors1-timed-setup-clean",
+   true
+  ],
+  [
+   "actors1-timed-join-pass",
+   true
+  ],
+  [
+   "actors1-timed-fixture-exact",
+   true
+  ],
+  [
+   "actors4-timed-setup-clean",
+   true
+  ],
+  [
+   "actors4-timed-join-pass",
+   false
+  ],
+  [
+   "actors4-timed-fixture-exact",
+   true
+  ],
+  [
+   "actors4-stock-setup-clean",
+   true
+  ],
+  [
+   "actors4-stock-join-pass",
+   false
+  ],
+  [
+   "actors4-stock-fixture-exact",
+   true
+  ],
+  [
+   "actors1-split-setup-clean",
+   true
+  ],
+  [
+   "actors1-split-join-pass",
+   false
+  ],
+  [
+   "actors1-split-fixture-exact",
+   true
+  ],
+  [
+   "actors4-split-setup-clean",
+   true
+  ],
+  [
+   "actors4-split-join-pass",
+   false
+  ],
+  [
+   "actors4-split-fixture-exact",
+   true
+  ],
+  [
+   "actors4-share-setup-clean",
+   true
+  ],
+  [
+   "actors4-share-join-pass",
+   false
+  ],
+  [
+   "actors4-share-fixture-exact",
+   true
+  ],
+  [
+   "actors4-stock-fwd-setup-clean",
+   true
+  ],
+  [
+   "actors4-stock-fwd-join-pass",
+   false
+  ],
+  [
+   "actors4-stock-fwd-fixture-exact",
+   true
+  ],
+  [
+   "actors4-share-rev-setup-clean",
+   true
+  ],
+  [
+   "actors4-share-rev-join-pass",
+   false
+  ],
+  [
+   "actors4-share-rev-fixture-exact",
+   true
+  ],
+  [
+   "actors4-stock-rev-setup-clean",
+   true
+  ],
+  [
+   "actors4-stock-rev-join-pass",
+   false
+  ],
+  [
+   "actors4-stock-rev-fixture-exact",
+   true
+  ],
+  [
+   "actors4-aa-setup-clean",
+   true
+  ],
+  [
+   "actors4-aa-join-pass",
+   false
+  ],
+  [
+   "actors4-aa-fixture-exact",
+   true
+  ],
+  [
+   "actors4-noaa-setup-clean",
+   true
+  ],
+  [
+   "actors4-noaa-join-pass",
+   false
+  ],
+  [
+   "actors4-noaa-fixture-exact",
+   true
+  ],
+  [
+   "optical-live-setup-clean",
+   true
+  ],
+  [
+   "optical-live-join-pass",
+   false
+  ],
+  [
+   "optical-live-fixture-exact",
+   true
+  ],
+  [
+   "optical-checks-pass",
+   true
+  ],
+  [
+   "optical-digest-match",
+   true
+  ],
+  [
+   "base-vs-resolve-noaa.a-bit-exact",
+   true
+  ],
+  [
+   "base-vs-resolve-noaa.b-bit-exact",
+   true
+  ],
+  [
+   "base-vs-skeleton.a-bit-exact",
+   true
+  ],
+  [
+   "base-vs-skeleton.b-bit-exact",
+   true
+  ],
+  [
+   "stability-base-a-vs-repeat-bit-exact",
+   true
+  ]
+ ],
+ "secretScan": "clean"
+}

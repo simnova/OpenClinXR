@@ -1,0 +1,90 @@
+{
+  "scope": "four-actor-realism/source-profile/sustained",
+  "validity": "physical-quest-off-head diagnostic only; no promotion/worn/thermal conclusions",
+  "rung": "rung-090",
+  "batch": "ward-ladder-1796187694",
+  "dwellSec": 120.0,
+  "receiptN": 10102,
+  "receiptCap": 16384,
+  "drawnN": 10102,
+  "decodeTraceMode": "absent",
+  "timing": {
+    "xrRaf": {
+      "n": 10376,
+      "spanMs": 120119.0,
+      "hz": 86.373
+    },
+    "freshDraws": {
+      "n": 10108,
+      "spanMs": 119667.1,
+      "hz": 84.459
+    }
+  },
+  "freshSteady5sWarmup": {
+    "overallHz": 84.503,
+    "n": 9664,
+    "worstGapMs": 138.1,
+    "windows4": [
+      {
+        "window": 0,
+        "hz": 84.95,
+        "n": 2428,
+        "loMs": 6504.2,
+        "hiMs": 35091.8
+      },
+      {
+        "window": 1,
+        "hz": 84.36,
+        "n": 2412,
+        "loMs": 35091.8,
+        "hiMs": 63679.4
+      },
+      {
+        "window": 2,
+        "hz": 84.939,
+        "n": 2428,
+        "loMs": 63679.4,
+        "hiMs": 92266.9
+      },
+      {
+        "window": 3,
+        "hz": 83.785,
+        "n": 2396,
+        "loMs": 92266.9,
+        "hiMs": 120854.5
+      }
+    ]
+  },
+  "phaseDrawn": {
+    "0.0": 2099,
+    "1.0": 2123,
+    "-1.0": 2114,
+    "4.0": 2066,
+    "-4.0": 1700
+  },
+  "phaseAttempted": {
+    "0.0": 2099,
+    "1.0": 2123,
+    "-1.0": 2114,
+    "4.0": 2066,
+    "-4.0": 1700
+  },
+  "encoded": {
+    "submits": 10177,
+    "renderPoses": 10177,
+    "encodedPairs": 10178,
+    "bytesL": {
+      "n": 10178,
+      "p50": 16010,
+      "total": 170164171
+    },
+    "bytesR": {
+      "n": 10178,
+      "p50": 15944,
+      "total": 170120024
+    }
+  },
+  "attemptsN": 119,
+  "reasons": [],
+  "pass": true
+}

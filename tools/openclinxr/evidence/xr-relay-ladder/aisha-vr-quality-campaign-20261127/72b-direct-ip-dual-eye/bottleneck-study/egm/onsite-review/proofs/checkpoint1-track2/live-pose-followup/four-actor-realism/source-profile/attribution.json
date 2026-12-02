@@ -1,0 +1,68 @@
+{
+  "stage": "mac-source-attribution",
+  "basis": "physical off-head Quest with fixed four-actor Ward settings",
+  "mac": "Apple M1 Max",
+  "os": "27.0.1",
+  "chrome": "158.0.8127.107",
+  "trials": [
+    {
+      "label": "actors1-timed",
+      "valid": true,
+      "n": 2714,
+      "kickToSubmit_p95": 1.4000000953674316,
+      "render_p95": 1.299999713897705,
+      "encRes_p95": 24.800000190734863,
+      "gpu_p50": 4.218999,
+      "laterEye_p95": 25,
+      "receiverFreshHz": 87.11521464045958,
+      "rung": "rung-090"
+    },
+    {
+      "label": "actors4-timed",
+      "valid": true,
+      "n": 2465,
+      "kickToSubmit_p95": 9.600000381469727,
+      "render_p95": 9.5,
+      "encRes_p95": 33.30000019073486,
+      "gpu_p50": 6.594124,
+      "laterEye_p95": 42.10000038146973,
+      "receiverFreshHz": 81.1795406758581,
+      "rung": "rung-090"
+    },
+    {
+      "label": "actors4-stock",
+      "valid": true,
+      "n": null,
+      "kickToSubmit_p95": null,
+      "render_p95": null,
+      "encRes_p95": null,
+      "gpu_p50": null,
+      "laterEye_p95": 41.40000009536743,
+      "receiverFreshHz": 81.14339293052291,
+      "rung": "rung-090"
+    }
+  ],
+  "oneVsFour": {
+    "four_minus_one_ms": {
+      "kickToSubmitMs": 8.200000286102295,
+      "renderMs": 8.200000286102295,
+      "vfMs": 0.0,
+      "submitMs": -4.76837158203125e-07,
+      "encResMs": 8.5,
+      "matMs": 0.0
+    },
+    "gpu_ms_p50_d": 2.3751249999999997,
+    "gpu_ms_p95_d": 4.6677919999999995,
+    "laterEye_p95_d": 17.100000381469727,
+    "receiverFreshHz": {
+      "one": 87.11521464045958,
+      "four": 81.1795406758581
+    }
+  },
+  "gpuP95Ms": {
+    "oneTimed": 6.275875,
+    "fourTimed": 10.943667
+  },
+  "limitations": "Render wall duration includes CPU submission and any graphics backpressure. Query elapsed and callback residence overlap. The probe does not isolate hardware encode service.",
+  "observerCheck": "Four-actor relay fresh-pair rates were 81.18 profiled and 81.14 stock."
+}

@@ -1,0 +1,11 @@
+--- gateway.go
++++ gateway.go
+@@ -548 +548 @@
+-	pairs := fs.Int("pairs", 90, "admitted pairs before clean exit (1..4200)")
++	pairs := fs.Int("pairs", 90, "admitted pairs before clean exit (1..12000)")
+@@ -563 +563 @@
+-	if *pairs < 1 || *pairs > 4200 || (*raster != 0 && *raster != 1) ||
++	if *pairs < 1 || *pairs > 12000 || (*raster != 0 && *raster != 1) ||
+@@ -567 +567 @@
+-		return failJSON(2, "bad args (pairs 1..4200, raster 0|1, bitrate 8..30, frustum 0|1|2, rate 1..90, max-sec 0..600)")
++		return failJSON(2, "bad args (pairs 1..12000, raster 0|1, bitrate 8..30, frustum 0|1|2, rate 1..90, max-sec 0..600)")

@@ -1,0 +1,286 @@
+{
+  "scope": "four-actor-realism/source-profile/render-split/live",
+  "profile": {
+    "rates": [
+      90
+    ],
+    "rasterPerEye": "1792x1792",
+    "msaa": 4,
+    "shadows": "live 2048 stride2",
+    "bitrateMbpsPerEye": 12,
+    "rx": "queue3+rxMatch+age30+fastSubmitIndex",
+    "dwell": 32,
+    "sampling": "sparse every 8th frame, bounded ring cap 512"
+  },
+  "clock": "single performance.now clock in ward page; shadow flag from JS shadowMap.needsUpdate at first-eye entry; no cross-clock, no GPU readbacks",
+  "transport": "per-frame splitRecs do not transport (driver !running gate; ladder ticks while running). Summaries below are ward-computed dists from the same clock; no per-frame reconstruction claimed.",
+  "caveats": [
+    "matPreMs/matInMs accumulate per-call performance.now stamps over hundreds of updateMatrixWorld calls and OVERLAP the eye render times (prepResidualMs goes negative). Matrix stages are NOT additive with eye times; ordering/dominance signal only.",
+    "warm group is empty (shadowUpdate true on 100% of sampled frames under this exact30 path), so no shadow-vs-warm comparison is possible. First-call vs second-call (eyeL vs eyeR) asymmetry is a within-frame proxy: the first renderer.render call carries the shadow pass, but the probe cannot separate shadow-pass work from left-eye scene work."
+  ],
+  "trials": [
+    {
+      "label": "actors1-split",
+      "valid": true,
+      "note": "",
+      "splitEnabled": true,
+      "splitN": 297,
+      "dropped": 0,
+      "shadowN": 148,
+      "warmN": 149,
+      "stages": {
+        "totalMs": {
+          "n": 297,
+          "p50": 1.0999999046325684,
+          "p95": 1.3000001907348633,
+          "max": 1.5
+        },
+        "mixerSetMs": {
+          "n": 297,
+          "p50": 0,
+          "p95": 0.10000038146972656,
+          "max": 0.19999980926513672
+        },
+        "mixerUpdMs": {
+          "n": 297,
+          "p50": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "matPreMs": {
+          "n": 297,
+          "p50": 0.09999990463256836,
+          "p95": 0.19999980926513672,
+          "max": 0.2999997138977051
+        },
+        "matInMs": {
+          "n": 297,
+          "p50": 0.09999990463256836,
+          "p95": 0.19999980926513672,
+          "max": 0.20000076293945312
+        },
+        "eyeLMs": {
+          "n": 297,
+          "p50": 0.5999999046325684,
+          "p95": 0.8000001907348633,
+          "max": 1
+        },
+        "eyeRMs": {
+          "n": 297,
+          "p50": 0.20000028610229492,
+          "p95": 0.40000009536743164,
+          "max": 0.40000009536743164
+        },
+        "resolveMs": {
+          "n": 297,
+          "p50": 0,
+          "p95": 0.09999990463256836,
+          "max": 0.10000038146972656
+        },
+        "resetMs": {
+          "n": 297,
+          "p50": 0,
+          "p95": 0.09999990463256836,
+          "max": 0.10000038146972656
+        },
+        "prepResidualMs": {
+          "n": 297,
+          "p50": 0.09999990463256836,
+          "p95": 0.2999997138977051,
+          "max": 0.40000009536743164
+        }
+      },
+      "shadowTotalP95": 1.4000000953674316,
+      "warmTotalP95": 1.1999998092651367,
+      "shadowEyeSumP95": 1.1000003814697266,
+      "warmEyeSumP95": 0.9000000953674316,
+      "actorProof": {
+        "fourActor": null,
+        "raster": "1792x1792",
+        "rate": 90,
+        "codec": "hvc1.1.6.L153.B0",
+        "bitrateMbps": 12,
+        "pairPath": "frame"
+      },
+      "srcTimingN": 2681,
+      "usefulData": true,
+      "failStage": null,
+      "error": null,
+      "rungHz": 90,
+      "dwellSec": 32,
+      "glProof": {
+        "livePoseProof": true,
+        "xrMode": "xr",
+        "pairedDraws": 2654,
+        "rejects": 0
+      }
+    },
+    {
+      "label": "actors4-split",
+      "valid": true,
+      "note": "",
+      "splitEnabled": true,
+      "splitN": 286,
+      "dropped": 0,
+      "shadowN": 143,
+      "warmN": 143,
+      "stages": {
+        "totalMs": {
+          "n": 286,
+          "p50": 8.400000095367432,
+          "p95": 9.5,
+          "max": 10.299999713897705
+        },
+        "mixerSetMs": {
+          "n": 286,
+          "p50": 0,
+          "p95": 0.09999990463256836,
+          "max": 0.10000038146972656
+        },
+        "mixerUpdMs": {
+          "n": 286,
+          "p50": 0.09999990463256836,
+          "p95": 0.19999980926513672,
+          "max": 0.20000028610229492
+        },
+        "matPreMs": {
+          "n": 286,
+          "p50": 0.10000038146972656,
+          "p95": 0.3000001907348633,
+          "max": 0.40000009536743164
+        },
+        "matInMs": {
+          "n": 286,
+          "p50": 0.19999980926513672,
+          "p95": 0.3000001907348633,
+          "max": 0.39999961853027344
+        },
+        "eyeLMs": {
+          "n": 286,
+          "p50": 4.5,
+          "p95": 8.699999809265137,
+          "max": 9.099999904632568
+        },
+        "eyeRMs": {
+          "n": 286,
+          "p50": 0.6000003814697266,
+          "p95": 3.9000000953674316,
+          "max": 4.300000190734863
+        },
+        "resolveMs": {
+          "n": 286,
+          "p50": 0,
+          "p95": 0.10000038146972656,
+          "max": 0.20000028610229492
+        },
+        "resetMs": {
+          "n": 286,
+          "p50": 0,
+          "p95": 0.09999990463256836,
+          "max": 0.10000038146972656
+        },
+        "prepResidualMs": {
+          "n": 286,
+          "p50": 0.10000038146972656,
+          "p95": 0.3000001907348633,
+          "max": 0.40000009536743164
+        }
+      },
+      "shadowTotalP95": 9.600000381469727,
+      "warmTotalP95": 8.400000095367432,
+      "shadowEyeSumP95": 9.200000286102295,
+      "warmEyeSumP95": 8,
+      "actorProof": {
+        "fourActor": {
+          "count": 4,
+          "fixture": "four-actor-overlay-v1",
+          "actorCount": 4,
+          "clones": [
+            {
+              "name": "Aisha-B",
+              "offset": [
+                -1.15,
+                0,
+                0
+              ],
+              "position": [
+                -1.15,
+                3.3738943909069384e-07,
+                0.2
+              ],
+              "appliedPhaseSeconds": 0.4,
+              "casters": 19,
+              "meshes": 19
+            },
+            {
+              "name": "Aisha-C",
+              "offset": [
+                1.15,
+                0,
+                0
+              ],
+              "position": [
+                1.15,
+                3.3738943909069384e-07,
+                0.2
+              ],
+              "appliedPhaseSeconds": 0.8,
+              "casters": 19,
+              "meshes": 19
+            },
+            {
+              "name": "Aisha-D",
+              "offset": [
+                0,
+                0,
+                -1.1
+              ],
+              "position": [
+                0,
+                3.3738943909069384e-07,
+                -0.9000000000000001
+              ],
+              "appliedPhaseSeconds": 1.2,
+              "casters": 19,
+              "meshes": 19
+            }
+          ],
+          "witness": {
+            "how": "scene.traverse count of Group roots named Aisha/Aisha-B/C/D with distinct world positions + SkinnedMesh castShadow census (see cpu probe)",
+            "noDuplicateClaim": "any pairwise spacing < 0.8m or shared skeleton/bone fails closed; no count claim from a clone sharing a transform or skeleton"
+          },
+          "animatedSeconds": 0.11869999980926514
+        },
+        "raster": "1792x1792",
+        "rate": 90,
+        "codec": "hvc1.1.6.L153.B0",
+        "bitrateMbps": 12,
+        "pairPath": "frame"
+      },
+      "srcTimingN": 2576,
+      "usefulData": true,
+      "failStage": null,
+      "error": null,
+      "rungHz": 90,
+      "dwellSec": 32,
+      "glProof": {
+        "livePoseProof": true,
+        "xrMode": "xr",
+        "pairedDraws": 2572,
+        "rejects": 0
+      }
+    }
+  ],
+  "oneVsFourP95Delta": {
+    "totalMs": 8.199999809265137,
+    "mixerSetMs": -4.76837158203125e-07,
+    "mixerUpdMs": 0.19999980926513672,
+    "matPreMs": 0.10000038146972656,
+    "matInMs": 0.10000038146972656,
+    "eyeLMs": 7.899999618530273,
+    "eyeRMs": 3.5,
+    "resolveMs": 4.76837158203125e-07,
+    "resetMs": 0.0,
+    "prepResidualMs": 4.76837158203125e-07
+  }
+}

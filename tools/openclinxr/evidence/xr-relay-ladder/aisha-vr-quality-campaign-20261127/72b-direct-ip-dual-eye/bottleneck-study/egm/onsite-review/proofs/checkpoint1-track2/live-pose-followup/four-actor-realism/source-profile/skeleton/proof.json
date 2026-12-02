@@ -1,0 +1,53 @@
+{
+  "scope": "skeleton-intra-actor-share-proof",
+  "valid": true,
+  "failures": 0,
+  "pinnedThree": "0.185.0",
+  "gltfHeader": {
+    "skins": 1,
+    "joints": 137,
+    "skinnedNodes": 10,
+    "primTotal": 19,
+    "file": "aisha-coverage-cards.glb (read-only header)"
+  },
+  "liveFixture": {
+    "stockDistinctPerActor": [
+      2,
+      3,
+      3,
+      3
+    ],
+    "candidateDistinctPerActor": [
+      2,
+      2,
+      2,
+      2
+    ]
+  },
+  "candidateSharing": [
+    {
+      "applied": true,
+      "groups": 1,
+      "shared": 1,
+      "reason": "ok"
+    },
+    {
+      "applied": true,
+      "groups": 1,
+      "shared": 1,
+      "reason": "ok"
+    },
+    {
+      "applied": true,
+      "groups": 1,
+      "shared": 1,
+      "reason": "ok"
+    }
+  ],
+  "parity": {
+    "equal": true,
+    "maxAbsDiff": 0,
+    "why": ""
+  },
+  "limitation": "CPU-only headless parity (no GPU/bone-texture upload timing); hardware screen pending coordinator after instrument release. If live GLTF runtime already shares intra-actor Skeletons (fractional share), candidate reports nothing-shareable and stock behaviour stands."
+}

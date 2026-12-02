@@ -1,0 +1,117 @@
+{
+  "arm": "optical-four-actor-exact30",
+  "separate": true,
+  "noTimingConclusions": true,
+  "batch": "ward-ladder-1796186302",
+  "rungHz": 90,
+  "dwellSec": 32,
+  "usefulData": true,
+  "failStage": null,
+  "error": null,
+  "receiptN": 2489,
+  "xrMode": "xr",
+  "opticalArm": {
+    "separate": true,
+    "noTimingConclusions": true,
+    "armed": true,
+    "armXrFrame": 2802
+  },
+  "checks": [
+    {
+      "name": "ok",
+      "pass": true
+    },
+    {
+      "name": "named-source-DECODED_SOURCE",
+      "pass": true
+    },
+    {
+      "name": "route-decoded-only",
+      "pass": true
+    },
+    {
+      "name": "coded-dims-int-px",
+      "pass": true
+    },
+    {
+      "name": "ids-int",
+      "pass": true
+    },
+    {
+      "name": "bitmapDimsMatch",
+      "pass": true
+    },
+    {
+      "name": "png-ihdr-3584x1792-vs-3584x1792",
+      "pass": true
+    },
+    {
+      "name": "sanity-nonblack-nz7748181-uniq256",
+      "pass": true
+    },
+    {
+      "name": "correlate-drawn-receipt-xrFrame",
+      "pass": true
+    },
+    {
+      "name": "capDigest-2ab7b2b0-vs-receipt-2ab7b2b0",
+      "pass": true
+    },
+    {
+      "name": "liveFresh-poseSeq-epoch-annotated-3231-1",
+      "pass": true
+    }
+  ],
+  "poseSeq": 2798,
+  "epoch": 1,
+  "xrFrame": 2804,
+  "match": "exact-rxMatch",
+  "coded": {
+    "L": [
+      1792,
+      1792
+    ],
+    "R": [
+      1792,
+      1792
+    ]
+  },
+  "capDigest": "2ab7b2b0",
+  "receiptCapDigest": "2ab7b2b0",
+  "drawnReceipt": {
+    "seq": 2798,
+    "epoch": 1,
+    "xrFrame": 2804,
+    "outcome": "drawn",
+    "capDigest": "2ab7b2b0"
+  },
+  "freshAnnotated": {
+    "freshPoseSeq": 3231,
+    "freshEpoch": 1,
+    "equal": false
+  },
+  "ok": true,
+  "reason": "all-hard-pass",
+  "png": {
+    "file": "optical.png",
+    "bytes": 6967635,
+    "sha256": "7dd857fa593cd305709d22e966f410b10e3fc9633405dc029da8f57a1787ea11",
+    "w": 3584,
+    "h": 1792,
+    "nonzero": 7748181,
+    "uniq": 256
+  },
+  "rawFramePixelsAvailable": false,
+  "device": {
+    "reverse": "",
+    "forward": "",
+    "restored": true,
+    "note": "restored-at-run-completion (batch removeReverse/removeForward/restore rc0, no GO_GPU, first verification idle); current device busy with other work, not this arm"
+  },
+  "cleanup": {
+    "removeReverse": 0,
+    "removeForward": 0,
+    "restore": 0,
+    "usefulData": true
+  }
+}

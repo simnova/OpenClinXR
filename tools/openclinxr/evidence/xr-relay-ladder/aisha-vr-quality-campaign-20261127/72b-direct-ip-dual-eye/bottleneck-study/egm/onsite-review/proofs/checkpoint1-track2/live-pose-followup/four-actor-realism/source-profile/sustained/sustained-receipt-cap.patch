@@ -1,0 +1,10 @@
+--- a/q72-viewer.mjs
++++ b/q72-viewer.mjs
+@@ -455,6 +455,6 @@
+     this.liveInitialCap = null; // exact capture P/C2W copies at first verified success
+     this.liveReceipts = []; // bounded per-pair telemetry (LIVE_POSE_CAP), CDP-once
+-    this.liveReceiptCap = 8000;
++    this.liveReceiptCap = 16384; // sustained 120s @90Hz (~10800 rows + margin, still bounded)
+     // Opt-in no-XR Quest WebGL2 VideoFrame upload-only arm (exact URL: ?noxrGlUpload=1).
+     // Honored ONLY in noxr mode (retainPair no-XR branch). Default '0'/absent:
+     // zero behavior change (no GL context, no uploads, no extra metrics cost).

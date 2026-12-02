@@ -1,0 +1,23 @@
+{
+  "goalStartUtc": "2026-12-02T04:21:09Z",
+  "earliestFinishUtc": "2026-12-02T08:21:09Z",
+  "latestFinishUtc": "2026-12-02T12:21:09Z",
+  "firstBoardTask": "tsk_a881293911480dcb",
+  "fixtureCommit": "fce4c97db",
+  "fidelityFloor": {
+    "actors": 4,
+    "independentRigs": true,
+    "samples": 4,
+    "liveShadowMap": [2048, 2048],
+    "shadowStride": 2,
+    "codedEye": [1792, 1792],
+    "bitrateMbpsPerEye": 12,
+    "preserve": ["pose identity", "five-phase stereo coverage", "cloth and face assets", "luminance and color", "full live lighting and shadows"]
+  },
+  "gates": {
+    "diagnosticFreshPairsPerSecond": 85.5,
+    "comparison": "Same fixture and quality settings, matched independent repeats. Prove decoded fidelity with sparse capture before a promotion.",
+    "promotion": "Retain Mac realism plan stationary and worn validation, optical checks, and device pacing. Treat off-head proof as diagnostic."
+  },
+  "order": ["source attribution", "quality-preserving source treatment", "decoded optical witness", "fidelity ladder and sustained verification"]
+}
