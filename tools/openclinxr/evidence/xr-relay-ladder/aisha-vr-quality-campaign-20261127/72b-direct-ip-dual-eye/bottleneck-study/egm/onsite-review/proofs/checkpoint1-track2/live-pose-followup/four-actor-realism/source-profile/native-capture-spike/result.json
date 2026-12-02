@@ -1,0 +1,62 @@
+{
+  "taskId": "tsk_192c75205394ad66",
+  "verdict": "PASS_ASYNC_EXACT_CONTENTS_REQUIRES_COMPOSITED_CANVAS",
+  "scope": "Mac-only shared four-actor Electron native capture isolate",
+  "trials": [
+    {
+      "id": "mac-realism-20261202-native-capture-async-20261202T063450Z",
+      "valid": false,
+      "compose2D": false,
+      "actorCount": null,
+      "accepted": 0,
+      "nativeValidateP50Ms": null,
+      "nativeValidateP95NearestRankMs": null,
+      "nativeValidateValuesMs": [],
+      "maxAcceptedPaintToCallbackMs": null,
+      "domOnlyStaleRejected": false,
+      "reason": "ATLAS_W is not defined",
+      "archive": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/native-capture-spike/runs/async-20261202T063450Z/stdout.txt"
+    },
+    {
+      "id": "mac-realism-20261202-native-capture-async-20261202T063627Z",
+      "valid": false,
+      "compose2D": false,
+      "actorCount": null,
+      "accepted": 0,
+      "nativeValidateP50Ms": null,
+      "nativeValidateP95NearestRankMs": null,
+      "nativeValidateValuesMs": [],
+      "maxAcceptedPaintToCallbackMs": null,
+      "domOnlyStaleRejected": false,
+      "reason": "no verified held surface for 401",
+      "archive": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/native-capture-spike/runs/async-20261202T063627Z/stdout.txt"
+    },
+    {
+      "id": "mac-realism-20261202-native-capture-async-20261202T063826Z",
+      "valid": true,
+      "compose2D": true,
+      "actorCount": 4,
+      "accepted": 6,
+      "nativeValidateP50Ms": 0.9992,
+      "nativeValidateP95NearestRankMs": 1.3383,
+      "nativeValidateValuesMs": [
+        1.329041,
+        0.851375,
+        0.981167,
+        1.338333,
+        1.004,
+        0.994333
+      ],
+      "maxAcceptedPaintToCallbackMs": 1.4001659999998992,
+      "domOnlyStaleRejected": true,
+      "reason": null,
+      "archive": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/native-capture-spike/runs/async-20261202T063826Z/stdout.txt"
+    }
+  ],
+  "limits": [
+    "Six known paced-off captures, no sustained frame-rate inference.",
+    "Renderer 2D canvas copy diagnostic required by positive control. No CPU pixel readback in renderer. Native GPU reads only marker texels.",
+    "No VideoToolbox encode here. Stamps occupy diagnostic pixels. No compositor or Quest quality claim."
+  ],
+  "next": "Qualify actual pixel-buffer conversion, native encoder output, guard-band geometry, and exact camera PTS under independent proof."
+}
