@@ -1,0 +1,5 @@
+--- a/q72-viewer.mjs
++++ b/q72-viewer.mjs
+@@ -1,1 +1,1 @@
+-    this.rxAgeLimit = rxQuery.get("rxAge24") === "1" ? 24 : 20;
++    this.rxAgeLimit = rxQuery.get("rxAge40") === "1" ? 40 : rxQuery.get("rxAge30") === "1" ? 30 : rxQuery.get("rxAge24") === "1" ? 24 : 20;

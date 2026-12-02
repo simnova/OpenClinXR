@@ -1,0 +1,289 @@
+--- a/q72-viewer.mjs
++++ b/q72-viewer.mjs
+@@ -22,6 +22,13 @@
+ const PING_CAP = 64;         // bounded outstanding RTT pings
+ const VEC_CAP = 512;         // bounded telemetry vectors (rtts/gaps)
+ const SUBMIT_CAP = 16384;    // bounded paired-submit ring (120 s @90 Hz = 10800)
++// Bounded receiver match treatment (?rxMatch=1, viewer-only): per-eye decoded
++// queues (RX_MATCH_CAP each) with a 25 ms age horizon mirroring asm holdMs;
++// skew/residence witness hists bounded at RX_MATCH_HIST_CAP. Wire auth/rekey,
++// decoded(h) accounting and the 3-slot ready/backlog gate are untouched.
++const RX_MATCH_CAP = 3;
++const RX_MATCH_HOLD_MS = 25;
++const RX_MATCH_HIST_CAP = 512;
+ 
+ function hexToBytes(hex) {
+   const s = hex.replace(/[^0-9a-fA-F]/g, '');
+@@ -268,6 +275,17 @@
+       if (u.searchParams.get('pairStream') === '1') return true;
+     }
+   } catch { /* bad server URL: no flag */ }
++  return false;
++}
++
++// Default-off receiver match treatment: explicit page query rxMatch=1 only.
++// Honored ONLY in xr mode (viewer gates at construction). Default absent:
++// zero behavior change (slots latest-frame-wins + pairReady path untouched).
++export function hasRxMatchFlag(pageSearch) {
++  try {
++    const q = new URLSearchParams(pageSearch || '');
++    if (q.get('rxMatch') === '1') return true;
++  } catch { /* no page query */ }
+   return false;
+ }
+ 
+@@ -515,6 +533,15 @@
+     this.rxReplacePairs = 0;
+     this.rxAgeDrops = 0;
+     this.rxAgeAtDraw = [];
++    this.rxMatch = hasRxMatchFlag(globalThis.location?.search) && this.mode === 'xr';
++    this.rxMatchQ = [[], []]; // bounded per-eye decoded-frame queues (RX_MATCH_CAP each)
++    this.rxMatchFloor = null; // newest assembled {epoch, poseSeq}: older/equal decodes retire stale
++    this.rxMatchAssembled = 0; // exact-identity pairs formed (NOT per decoded callback)
++    this.rxMatchEvict = 0; // queued frames dropped unmatched (stale/dup/overflow/age-horizon)
++    this.rxMatchExpired = 0; // ready matched pairs age-dropped before draw (existing 20 ms gate)
++    this.rxMatchDrawn = 0; // matched pairs drawn fresh
++    this.rxMatchSkewMs = []; // same-clock |decodeL-decodeR| per assembly (RX_MATCH_HIST_CAP)
++    this.rxMatchResidenceMs = []; // ready-to-draw residence per matched draw (RX_MATCH_HIST_CAP)
+     this.latestPair = null;   // retained source frames (closed on replacement), consumed ONLY in XR RAF
+     this.cachedPair = null;   // uploaded GPU textures: {poseSeq,epoch,capC2W_L,capProj_L,capC2W_R,capProj_R,sampleMs,recvMs,decodeMs}
+     this.poseMats = null;     // latest local pose matrices for uplink
+@@ -607,6 +634,7 @@
+     // demand key. The decoder instance stays valid after error per WebCodecs
+     // (error callback != closed); reset clears queues deterministically.
+     this.pendingDecode[eye].clear();
++    if (this.rxMatch) { this.discardRxMatchEye(0); this.discardRxMatchEye(1); } // either-eye error strands partners: drop both queues (floor stays monotonic)
+     this.configured[eye] = false;
+     try { this.asm._setNeedKey(performance.now()); } catch { this.asm.needKey = true; }
+     try { this.decoders[eye].reset(); } catch { /* recreate lazily on next key */ }
+@@ -639,6 +667,32 @@
+     } catch { /* safely observed only; never gates decode */ }
+     frame._poseSeq = h.poseSeq; frame._epoch = h.epoch; frame._recvMs = h._recvMs;
+     frame._sampleMs = h.sampleMs; frame._capC2W = h.c2w; frame._capProj = h.proj;
++    frame._decodeMs = now; // same-clock decode stamp: skew witness only, never gates media
++    if (this.rxMatch) {
++      // Bounded exact-identity matcher replaces slots storage ONLY. Wire
++      // auth/rekey, asm.decoded(h) accounting (queued/assembled only), ring
++      // rows and the ready/backlog gate still run. A decoded callback alone
++      // never counts as a completed pair (pairedCount only in admitReadyPair).
++      const matched = this.ingestRxMatch(eye, frame, h, now); // pair | 'queued' | null
++      if (matched !== null) {
++        this.asm.decoded(h);
++        this.decodedCount[eye]++;
++        const rowIndex = this.ring.n;
++        if (this.ring.push([h.poseSeq, h.sampleMs, h._recvMs, now, 0, h.auLen, h.isKey ? 1 : 0, eye]) && this.fastSubmitIndex) {
++          frame._ringIdx = rowIndex;
++        }
++        if (matched !== 'queued') this.admitReadyPair(matched, now);
++      } else {
++        // Stale/duplicate refuse: frame already closed in ingest; count the
++        // decode and keep the ring row, admit nothing, complete no pair.
++        this.decodedCount[eye]++;
++        const rowIndex = this.ring.n;
++        if (this.ring.push([h.poseSeq, h.sampleMs, h._recvMs, now, 0, h.auLen, h.isKey ? 1 : 0, eye]) && this.fastSubmitIndex) {
++          frame._ringIdx = rowIndex;
++        }
++      }
++      return;
++    }
+     const dropped = this.asm.slots[eye].set(frame); // latest-frame-wins: closes superseded
+     if (dropped) this.log(`eye${eye} superseded close poseSeq=${h.poseSeq}`);
+     this.asm.decoded(h);
+@@ -653,6 +707,87 @@
+   retainPair(now) {
+     const pair = this.asm.pairReady(now);
+     if (!pair) return;
++    this.admitReadyPair(pair, now);
++  }
++
++  ingestRxMatch(eye, frame, h, now) {
++    // Bounded exact-identity matcher (?rxMatch=1): per-eye decoded queues,
++    // same epoch AND same poseSeq required, oldest-partner-first. Returns the
++    // assembled {L,R,poseSeq,epoch,_rxMatch:true}, 'queued' when buffered
++    // unmatched, or null when refused (frame closed exactly once inside).
++    // Evicted/refused frames count rxMatchEvict (missing-eye eviction: the
++    // exact partner never arrived or retired first). Never throws on media.
++    const other = eye ^ 1;
++    // Age-horizon sweep first: queued frames older than RX_MATCH_HOLD_MS
++    // (comparable to the existing holdMs=25) lose their partner window.
++    for (let e = 0; e < 2; e++) {
++      const q = this.rxMatchQ[e];
++      for (let i = q.length - 1; i >= 0; i--) {
++        if (now - q[i]._decodeMs > RX_MATCH_HOLD_MS) {
++          const old = q.splice(i, 1)[0];
++          try { old.close(); } catch { /* noop */ }
++          this.rxMatchEvict++;
++        }
++      }
++    }
++    // Stale/duplicate/mismatch refuse: monotonic floor (newest assembled) and
++    // no double-queue of the same identity on one eye.
++    const floor = this.rxMatchFloor;
++    if (floor && (h.epoch < floor.epoch || (h.epoch === floor.epoch && h.poseSeq <= floor.poseSeq))) {
++      try { frame.close(); } catch { /* noop */ }
++      this.rxMatchEvict++;
++      return null;
++    }
++    const qe = this.rxMatchQ[eye];
++    for (const f of qe) {
++      if (f._epoch === h.epoch && f._poseSeq === h.poseSeq) {
++        try { frame.close(); } catch { /* noop */ }
++        this.rxMatchEvict++;
++        return null;
++      }
++    }
++    // Bounded per eye (RX_MATCH_CAP): evict oldest first (its exact partner
++    // never arrived in the window).
++    if (qe.length >= RX_MATCH_CAP) {
++      const old = qe.shift();
++      try { old.close(); } catch { /* noop */ }
++      this.rxMatchEvict++;
++    }
++    qe.push(frame);
++    // Exact-identity match, oldest partner first.
++    const qo = this.rxMatchQ[other];
++    for (let i = 0; i < qo.length; i++) {
++      const o = qo[i];
++      if (o._epoch === h.epoch && o._poseSeq === h.poseSeq) {
++        qo.splice(i, 1);
++        qe.splice(qe.indexOf(frame), 1);
++        const L = eye === 0 ? frame : o, R = eye === 0 ? o : frame;
++        const skew = Math.abs(L._decodeMs - R._decodeMs); // same clock: performance.now at each onDecoded
++        this.rxMatchSkewMs.push(skew);
++        if (this.rxMatchSkewMs.length > RX_MATCH_HIST_CAP) this.rxMatchSkewMs.shift();
++        this.rxMatchAssembled++;
++        this.rxMatchFloor = { epoch: h.epoch, poseSeq: h.poseSeq };
++        return { L, R, poseSeq: h.poseSeq, epoch: h.epoch, _rxMatch: true };
++      }
++    }
++    return 'queued';
++  }
++
++  discardRxMatchEye(eye) {
++    // Close-once cleanup of one eye's unmatched queue (error/reconfigure/
++    // reset/stop). Floor is kept monotonic (stop() resets it explicitly).
++    const q = this.rxMatchQ[eye];
++    while (q.length) {
++      const f = q.shift();
++      try { f.close(); } catch { /* noop */ }
++      this.rxMatchEvict++;
++    }
++  }
++
++  admitReadyPair(pair, now) {
++    // Shared ready/backlog gate (three slots, 20 ms previous): latestPair +
++    // rxBacklog with identical semantics for the default slots path and the
++    // ?rxMatch=1 exact-identity matcher.
+     // Retain ONLY the latest source frames; a superseded retained pair is
+     // closed exactly once (no leak, no double-close: caller-owned frames).
+     // GPU upload + close happens in the XR RAF (fresh once per identity);
+@@ -807,9 +942,11 @@
+           this.decoders[h.eye].configure({ codec, description: hvcc, optimizeForLatency: true, hardwareAcceleration: 'prefer-hardware' });
+           this.configured[h.eye] = true; this.configCodec[h.eye] = codec;
+           this.reconfigs++;
++          if (this.rxMatch) this.discardRxMatchEye(h.eye); // reconfigure: this eye's unmatched queue cannot complete (partners age out)
+         }
+       } catch (e) {
+         this.pendingDecode[h.eye].clear();
++        if (this.rxMatch) this.discardRxMatchEye(h.eye); // configure failure: in-flight callbacks orphaned, partners strand
+         try { this.decoders[h.eye].reset(); } catch { try { this.makeDecoder(h.eye); } catch { /* noop */ } }
+         this.configured[h.eye] = false;
+         return true;
+@@ -1148,9 +1285,11 @@
+     if (!this.latestPair && this.rxBacklog.length) this.latestPair = this.rxBacklog.shift();
+     const drawAt = performance.now();
+     while (this.rxBacklog.length && drawAt - this.latestPair._readyMs > this.rxAgeLimit) {
+-      this.releaseRxPair(this.latestPair);
++      const aged = this.latestPair;
++      this.releaseRxPair(aged);
+       this.latestPair = this.rxBacklog.shift();
+       this.rxAgeDrops++;
++      if (aged && aged._rxMatch) this.rxMatchExpired++; // ready expiry, matched pairs only
+     }
+     // Fresh upload once per new pair identity; otherwise reproject cached
+     // GPU textures with the current views' homography. App draw/submit
+@@ -1270,6 +1409,11 @@
+         this.submittedPairs++;
+         this.freshUploads++;
+         this.reprojectDraws++;
++        if (fresh._rxMatch) {
++          this.rxMatchDrawn++;
++          this.rxMatchResidenceMs.push(now - fresh._readyMs);
++          if (this.rxMatchResidenceMs.length > RX_MATCH_HIST_CAP) this.rxMatchResidenceMs.shift();
++        }
+         this.ring.markSubmit(fresh.poseSeq, 0, now, fresh.L._ringIdx);
+         this.ring.markSubmit(fresh.poseSeq, 1, now, fresh.R._ringIdx);
+         this.submitRing.push([fresh.poseSeq, fresh.epoch, fresh.L._sampleMs, fresh.L._recvMs, now, now]);
+@@ -1443,6 +1587,11 @@
+         queueDepth: this.rxQueueDepth, ageLimitMs: this.rxAgeLimit, readyPairs: this.rxReadyPairs,
+         decodes: this.decodedCount.slice(), replacePairs: this.rxReplacePairs,
+         ageDrops: this.rxAgeDrops, ageAtDrawMs: this.rxAgeAtDraw.slice(),
++        match: {
++          active: !!this.rxMatch, assembled: this.rxMatchAssembled, evicted: this.rxMatchEvict,
++          expired: this.rxMatchExpired, drawn: this.rxMatchDrawn,
++          skewMs: this.rxMatchSkewMs.slice(), residenceMs: this.rxMatchResidenceMs.slice(),
++        },
+       },
+       receipts: this.liveReceipts,
+     };
+@@ -1471,6 +1620,11 @@
+     // eye from the same fresh epoch/poseSeq, successful framebuffer + no GL
+     // errors (drawEye throws otherwise).
+     this.fixturePairedDraws++;
++    if (fresh._rxMatch) {
++      this.rxMatchDrawn++;
++      this.rxMatchResidenceMs.push(performance.now() - fresh._readyMs);
++      if (this.rxMatchResidenceMs.length > RX_MATCH_HIST_CAP) this.rxMatchResidenceMs.shift();
++    }
+     this.fixtureFreshDrawTimes.push(performance.now());
+     if (this.fixtureFreshDrawTimes.length > SUBMIT_CAP) this.fixtureFreshDrawTimes.shift();
+     this.fixtureFreshPoseSeq = fresh.poseSeq;
+@@ -1645,6 +1799,7 @@
+   // no state mutation, no synthetic optical p95; loss/viewport skips stay
+   // explicit unmeasured. Pair shared browser state untouched.
+   async diagSnapshot() {
++    const p95 = (a) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(0.95 * s.length))]; };
+     return {
+       running: !!this.running,
+       mode: this.mode,
+@@ -1690,6 +1845,15 @@
+       liveYawDegR: this.liveYawDegR,
+       liveXrFrameLast: this.liveXrFrameLast, // native XR RAF count at last verified pair
+       liveReceiptN: this.liveReceipts.length, // detail via window.__q72livePose (CDP-once)
++      rxMatch: !!this.rxMatch, // explicit query ?rxMatch=1, xr-only; false = default untouched
++      rxMatchAssembled: this.rxMatchAssembled, // exact (epoch,poseSeq) pairs formed
++      rxMatchEvicted: this.rxMatchEvict, // decoded frames dropped unmatched (stale/dup/overflow/age)
++      rxMatchExpired: this.rxMatchExpired, // ready matched pairs age-dropped before draw
++      rxMatchDrawn: this.rxMatchDrawn, // matched pairs drawn fresh
++      rxMatchSkewN: this.rxMatchSkewMs.length, // same-clock per-eye decode skew samples
++      rxMatchSkewP95Ms: p95(this.rxMatchSkewMs),
++      rxMatchResidenceN: this.rxMatchResidenceMs.length, // matched ready-to-draw residence samples
++      rxMatchResidenceP95Ms: p95(this.rxMatchResidenceMs),
+       opticalP95: { claimed: false, value: null, note: 'synthetic optical p95 not claimed' },
+       loss: { unmeasured: true },
+       viewportSkips: { unmeasured: true },
+@@ -1764,6 +1928,15 @@
+       liveYawDegR: this.liveYawDegR,
+       liveXrFrameLast: this.liveXrFrameLast,
+       liveReceiptN: this.liveReceipts.length, // detail via livePoseDetails() (CDP-once)
++      rxMatch: !!this.rxMatch, // explicit query ?rxMatch=1, xr-only; false = default untouched
++      rxMatchAssembled: this.rxMatchAssembled,
++      rxMatchEvicted: this.rxMatchEvict,
++      rxMatchExpired: this.rxMatchExpired,
++      rxMatchDrawn: this.rxMatchDrawn,
++      rxMatchSkewN: this.rxMatchSkewMs.length,
++      rxMatchSkewP95Ms: q(this.rxMatchSkewMs, 0.95),
++      rxMatchResidenceN: this.rxMatchResidenceMs.length,
++      rxMatchResidenceP95Ms: q(this.rxMatchResidenceMs, 0.95),
+       xrRafHz: this.xrRafHz(),   // exact-90 readback on device; 0 until XR RAF runs
+       outputBt709: !!this.outputBt709, // explicit query ?outputBt709=1; false = default untouched
+       bt709Active: !!this.bt709Active, // true only after XR 709 shader links
+@@ -1828,6 +2001,8 @@
+     this.decoders = [null, null];
+     for (const old of this.rxBacklog) this.releaseRxPair(old);
+     this.rxBacklog.length = 0;
++    this.discardRxMatchEye(0); this.discardRxMatchEye(1); // connection/reset: close unmatched once
++    this.rxMatchFloor = null;
+     this.pendingDecode[0].clear(); this.pendingDecode[1].clear();
+     this.keyHvcc[0].clear(); this.keyHvcc[1].clear();
+     this.pingAt.clear();

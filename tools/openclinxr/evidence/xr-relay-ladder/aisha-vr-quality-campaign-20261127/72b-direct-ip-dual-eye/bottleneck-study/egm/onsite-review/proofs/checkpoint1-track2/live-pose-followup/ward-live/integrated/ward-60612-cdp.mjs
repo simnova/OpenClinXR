@@ -115,8 +115,16 @@ try {
   // Single heavy fetch at end only: full timing series + bounded live detail.
   // No per-frame remote eval during the run; one CDP-once readback here.
   result.finalHook = await ev('window.__q72diag?.().catch(()=>null) ?? null');
-  result.liveDetails = await ev('window.__q72livePose?.() ?? null');
-  result.timingSeries = await ev('(()=>{const v=window.__q72;if(!v)return null;return {rafTimes:(v.rafTimes||[]).slice(),drawTimes:(v.drawTimes||[]).slice()}})()');
+  const collectTiming = '({rafTimes:v.rafTimes.slice(),drawTimes:v.drawTimes.slice()})';
+  if (process.env.Q72_WARD_TRACE_DECODE === '1') {
+    const snapshot = await ev(`(()=>{const v=window.__q72;if(!v)return null;
+      return {liveDetails:window.__q72livePose?.() ?? null,timingSeries:${collectTiming},
+      decodeTrace:{frames:v.ring.export(),submits:v.submitRing.export(),metrics:v.metricsSummary?.()}}})()`);
+    if (snapshot) Object.assign(result,snapshot);
+  } else {
+    result.liveDetails = await ev('window.__q72livePose?.() ?? null');
+    result.timingSeries = await ev(`(()=>{const v=window.__q72;return v ? ${collectTiming} : null})()`);
+  }
   result.requestStatus = result.attempts.length ? result.attempts[result.attempts.length - 1].requestStatus : null;
 } catch (e) { result.error = e.message; } finally {
   ws.close();

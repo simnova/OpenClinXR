@@ -90,7 +90,7 @@ CKPT_PATCHES = [
 ]
 ROOT_PATCH = CKPT / "projection-followup" / "reprojection-math.patch"
 if os.environ.get("Q72_WARD_DIAGNOSTIC_PATCH"):
-    CKPT_PATCHES.append(Path(os.environ["Q72_WARD_DIAGNOSTIC_PATCH"]))
+    CKPT_PATCHES.extend(Path(item) for item in os.environ["Q72_WARD_DIAGNOSTIC_PATCH"].split(os.pathsep) if item)
 VIEWER_FILES = ("index.html", "q72-viewer.mjs", "q72-wire.mjs",
                 "q72-reproject.mjs", "q72-wgpu-live-probe.mjs")
 LAUNCH = Path(os.environ["Q72_WARD_DIAGNOSTIC_LAUNCH"]) if os.environ.get("Q72_WARD_DIAGNOSTIC_LAUNCH") else FU / "ward-live" / "producer" / "launch.sh"
@@ -268,6 +268,14 @@ def run_rung(rate, batch, marker, batch_t0):
             url += "&rxQueue3=1"
         if os.environ.get("Q72_WARD_RX_AGE24") == "1":
             url += "&rxAge24=1"
+        if os.environ.get("Q72_WARD_RX_AGE40") == "1":
+            url += "&rxAge40=1"
+        if os.environ.get("Q72_WARD_RX_AGE30") == "1":
+            url += "&rxAge30=1"
+        if os.environ.get("Q72_WARD_RX_MATCH") == "1":
+            url += "&rxMatch=1"
+        if os.environ.get("Q72_WARD_RX_FAST_INDEX") == "1":
+            url += "&fastSubmitIndex=1"
         env = {a: b for a, b in os.environ.items()
                if a not in ("BOTHY_BOARD_PAT", "GODEBUG", "Q72_GC_DIAGNOSTIC",
                             "QLOGDIR") and not a.startswith("Q72_DIAGNOSTIC_")}

@@ -1,0 +1,84 @@
+STATUS: receiver-match.patch (optional Quest XR receiver treatment ?rxMatch=1)
+Date: 2026-12-01. Worker scope: receiver dir only; no commits, no push.
+Existing files (brief.txt, muse.jsonl, muse.stderr) preserved; added only the
+two files named here.
+
+INTEGRATION PATH (viewer-only, applied last, served-root relative)
+  Base file : <viewer-root>/q72-viewer.mjs (same root the prior patches target)
+  Order     : viewer.patch (checkpoint1) -> projection-integrated.patch
+              -> live-viewer.patch -> ward-live.patch
+              -> ward-encoded/receiver-queue.patch -> receiver-match.patch (this)
+  Apply     : patch -p1 < receiver-match.patch   (a/ b/ viewer-relative names,
+              same convention as the prior patches; index.html untouched)
+  Enable    : page query ?rxMatch=1, honored ONLY in xr mode. Default absent:
+              matcher inert, slots latest-frame-wins + pairReady path run exactly
+              as before (only additions on the default path are one extra frame
+              timestamp `_decodeMs` and untaken `if (this.rxMatch)` guards).
+  Transport/source/headset: untouched. Wire authorization, rekey, paired-key
+              config, asm.decoded(h) accounting, ring rows, and the 3-slot
+              ready/backlog gate (rxQueueDepth 1/2/3, 20 ms previous) unchanged.
+
+WHAT IT DOES
+  Replaces ONLY the decoded-frame storage (per-eye slots) with bounded
+  exact-identity matching when enabled:
+  - onDecoded stamps frame._decodeMs (same clock) and calls ingestRxMatch()
+    instead of asm.slots[eye].set(). Oldest-partner-first exact match on
+    (epoch, poseSeq); mismatch across eyes/epochs never assembles.
+  - Refuse rules: monotonic floor (newest assembled identity; older/equal
+    retires stale), no double-queue per eye, per-eye cap RX_MATCH_CAP=3
+    (oldest evicted first), age horizon RX_MATCH_HOLD_MS=25 ms (mirrors
+    asm holdMs=25). All refused/evicted frames closed exactly once.
+  - Matched pairs tagged _rxMatch and admitted through the SHARED
+    admitReadyPair() gate (retainPair() now delegates to it; body verbatim,
+    so default-path semantics are identical).
+  - Monotonic retire: admitted identities strictly increase by construction
+    (floor enforced at enqueue, frames consumed on match); verified offline.
+  - Cleanup: decoder error on EITHER eye drops both queues (floor kept);
+    successful reconfigure / configure-failure drops that eye's queue;
+    stop() drops both queues and resets the floor. Queued frames are never in
+    asm.slots, so stop()'s slot drain cannot double-close.
+  - Decoded callbacks never complete pairs: pairedCount/rxMatchAssembled
+    increment only in admitReadyPair / on assembly. Refused decodes still
+    count decodedCount and keep ring rows (truthful decode accounting).
+
+COUNTERS / WITNESSES (all zero when flag absent; no per-frame CDP, no new default)
+  rxMatchAssembled  exact (epoch,poseSeq) pairs formed (assembly completion)
+  rxMatchEvict      decoded frames dropped unmatched (stale/dup/overflow/age)
+  rxMatchExpired    ready matched pairs age-dropped before draw (20 ms gate)
+  rxMatchDrawn      matched pairs drawn fresh
+  rxMatchSkewMs     same-clock |decodeL - decodeR| per assembly (cap 512)
+  rxMatchResidenceMs ready-to-draw residence per matched draw (cap 512)
+  Exposed: diagSnapshot().rxMatch* (counters + p95, lightweight);
+  livePoseDetails().receiverPacing.match (full bounded hists, existing CDP-once
+  hook window.__q72livePose -- no new hook, no index.html change);
+  metricsSummary() rxMatch* flats.
+
+VERIFICATION (scratch only; nothing written outside receiver dir)
+  - Rebuilt post-chain viewer in scratch, applied receiver-match.patch last:
+    full 6-patch chain applies with zero rejects; result byte-identical to the
+    built file; node --check passes.
+  - Existing harness (viewer/unit-test.mjs): 39/39 pass on base AND patched.
+  - Focused offline invariant test (11 checks, node, GL/views mocked):
+    flag gating (explicit opt-in, xr-only, default off); exact assembly;
+    decoded-callback-is-not-a-pair; out-of-order oldest-first match; stale /
+    duplicate / epoch-mismatch refuse; floor monotonic incl. epoch advance;
+    per-eye cap-3 + 25 ms horizon eviction; same-clock skew math; error clears
+    both queues / floor kept / stop resets; ready-expiry + draw + residence;
+    default path uses slots with match counters at zero; telemetry exposure.
+    11/11 pass. (Test script kept in scratch, not delivered, per OUT.)
+
+UNKNOWN / DECISIONS DOCUMENTED
+  1. noxr + ?rxMatch=1 is inert by design (xr-only XR diagnostic; noxr path
+     byte-path untouched).
+  2. Skew is measured at onDecoded entry (decoder-output latency), not wire
+     arrival; per-eye wire skew stays in laterEyeGaps.
+  3. Refused (stale/dup) frames skip asm.decoded(h) deliberately: a backward
+     lastEncoded could corrupt the legacy single-key epoch-adopt path.
+  4. Post-error same-epoch rewinds below the floor refuse as stale; encoder
+     moves forward in practice, and age-horizon clears the rest.
+  5. Per-eye cap 3 chosen to mirror the 3-slot downstream gate (brief allowed
+     <=3 or <=4); horizon 25 ms equals asm holdMs.
+  6. Fixture/static + livePoseProof branches are untouched; a tagged pair drawn
+     via the fixture fresh path still counts rxMatchDrawn (truthful).
+  7. Assumes one decode per (epoch,poseSeq,eye); a legitimate re-emit of an
+     assembled identity would refuse as stale (no retransmit on streams).

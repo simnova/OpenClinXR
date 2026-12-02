@@ -1,0 +1,443 @@
+{
+  "taskId": "tsk_1493752ea5d26ce8",
+  "verdict": "RECEIVER_TREATMENT_QUALIFIED_FOR_FURTHER_DIAGNOSTIC_USE",
+  "provisionalDiagnostic": true,
+  "transportQualification": "PENDING_DEDICATED_LINK",
+  "configuredTargetHz": 90,
+  "freshGateHz": 85.5,
+  "receiverCandidate": {
+    "indexedReceipts": true,
+    "exactEpochAndPoseMatch": true,
+    "readyAgeMs": 30,
+    "readySlots": 3
+  },
+  "exact30GatePasses": 2,
+  "exact30GateTrials": 3,
+  "findings": [
+    "The 30 ms age limit cleared the fixed-window fresh-rate gate in both indexed legacy trials. The exact matcher cleared it in two of three trials at that limit.",
+    "At 45 seconds with 30 ms hold, legacy assembled 3811 of 3851 both-decoded pairs. Exact matching assembled 3847 of 3851 in one replicate and 3844 of 3848 in the final confirmation.",
+    "At 20 ms the exact matcher measured 84.020 fresh pairs/s. At 24 ms it measured 84.568. Exact 30 ms recorded 23.7 to 24.8 ms p95 decoded-ready-to-draw on the Quest clock.",
+    "The slow exact 30 ms run logged 83.039 source admits/s, a 132.468 ms timed-out left-eye gateway write, two browser recoveries and a 390.1 ms fresh-pair gap. The cause of the write stall is not resolved.",
+    "All tested yaw phases drew with zero projection rejects on stationary off-head Quest. This is application submission evidence. Worn optics and end-to-end latency remain unmeasured."
+  ],
+  "runs": [
+    {
+      "pacing": "pacing.jsonl",
+      "id": "quest-pairing-ward-ladder-90hz-1796176366",
+      "stage": "quest-stereo-pairing",
+      "validity": "physical-quest",
+      "treatment": "legacy-scan-20",
+      "targetHz": 90,
+      "poseDriven": true,
+      "msaa": 4,
+      "eyeRaster": [
+        1792,
+        1792
+      ],
+      "bitrateMbpsPerEye": 12,
+      "dwellSec": 32.0,
+      "readyAgeLimitMs": 20,
+      "freshHz": 81.619,
+      "freshMaxGapMs": 76.7,
+      "xrHz": 87.06,
+      "sourceHz": 85.414,
+      "readyToDrawP95Ms": 14.9,
+      "bothDecoded": 2713,
+      "readyPairs": 2655,
+      "phaseDrawn": {
+        "0.0": 785,
+        "1.0": 563,
+        "-1.0": 420,
+        "4.0": 412,
+        "-4.0": 411
+      },
+      "counts": {
+        "pairedDraws": 2591,
+        "coverageRejects": 0,
+        "matchedGpuCompletedFrames": 2591,
+        "receiptN": 2591,
+        "receiptCap": 8000
+      }
+    },
+    {
+      "pacing": "pacing.jsonl",
+      "id": "quest-pairing-ward-ladder-90hz-1796176403",
+      "stage": "quest-stereo-pairing",
+      "validity": "physical-quest",
+      "treatment": "indexed-20",
+      "targetHz": 90,
+      "poseDriven": true,
+      "msaa": 4,
+      "eyeRaster": [
+        1792,
+        1792
+      ],
+      "bitrateMbpsPerEye": 12,
+      "dwellSec": 32.0,
+      "readyAgeLimitMs": 20,
+      "freshHz": 83.324,
+      "freshMaxGapMs": 59.0,
+      "xrHz": 87.862,
+      "sourceHz": 86.059,
+      "readyToDrawP95Ms": 15.2,
+      "bothDecoded": 2649,
+      "readyPairs": 2592,
+      "phaseDrawn": {
+        "0.0": 819,
+        "1.0": 476,
+        "-1.0": 415,
+        "4.0": 415,
+        "-4.0": 417
+      },
+      "counts": {
+        "pairedDraws": 2542,
+        "coverageRejects": 0,
+        "matchedGpuCompletedFrames": 2542,
+        "receiptN": 2542,
+        "receiptCap": 8000
+      }
+    },
+    {
+      "pacing": "pacing.jsonl",
+      "id": "quest-pairing-ward-ladder-90hz-1796176481",
+      "stage": "quest-stereo-pairing",
+      "validity": "physical-quest",
+      "treatment": "indexed-20-repeat",
+      "targetHz": 90,
+      "poseDriven": true,
+      "msaa": 4,
+      "eyeRaster": [
+        1792,
+        1792
+      ],
+      "bitrateMbpsPerEye": 12,
+      "dwellSec": 32.0,
+      "readyAgeLimitMs": 20,
+      "freshHz": 84.47,
+      "freshMaxGapMs": 65.3,
+      "xrHz": 87.913,
+      "sourceHz": 86.791,
+      "readyToDrawP95Ms": 14.9,
+      "bothDecoded": 2723,
+      "readyPairs": 2688,
+      "phaseDrawn": {
+        "0.0": 792,
+        "1.0": 573,
+        "-1.0": 422,
+        "4.0": 419,
+        "-4.0": 432
+      },
+      "counts": {
+        "pairedDraws": 2638,
+        "coverageRejects": 0,
+        "matchedGpuCompletedFrames": 2638,
+        "receiptN": 2638,
+        "receiptCap": 8000
+      }
+    },
+    {
+      "pacing": "pacing.jsonl",
+      "id": "quest-pairing-ward-ladder-90hz-1796176572",
+      "stage": "quest-stereo-pairing",
+      "validity": "physical-quest",
+      "treatment": "indexed-40",
+      "targetHz": 90,
+      "poseDriven": true,
+      "msaa": 4,
+      "eyeRaster": [
+        1792,
+        1792
+      ],
+      "bitrateMbpsPerEye": 12,
+      "dwellSec": 32.0,
+      "readyAgeLimitMs": 40,
+      "freshHz": 85.593,
+      "freshMaxGapMs": 47.5,
+      "xrHz": 88.112,
+      "sourceHz": 86.65,
+      "readyToDrawP95Ms": 24,
+      "bothDecoded": 2701,
+      "readyPairs": 2655,
+      "phaseDrawn": {
+        "0.0": 775,
+        "1.0": 596,
+        "-1.0": 425,
+        "4.0": 426,
+        "-4.0": 428
+      },
+      "counts": {
+        "pairedDraws": 2650,
+        "coverageRejects": 0,
+        "matchedGpuCompletedFrames": 2650,
+        "receiptN": 2650,
+        "receiptCap": 8000
+      }
+    },
+    {
+      "pacing": "pacing.jsonl",
+      "id": "quest-pairing-ward-ladder-90hz-1796176656",
+      "stage": "quest-stereo-pairing",
+      "validity": "physical-quest",
+      "treatment": "indexed-30",
+      "targetHz": 90,
+      "poseDriven": true,
+      "msaa": 4,
+      "eyeRaster": [
+        1792,
+        1792
+      ],
+      "bitrateMbpsPerEye": 12,
+      "dwellSec": 32.0,
+      "readyAgeLimitMs": 30,
+      "freshHz": 86.475,
+      "freshMaxGapMs": 59.6,
+      "xrHz": 88.592,
+      "sourceHz": 86.887,
+      "readyToDrawP95Ms": 24.8,
+      "bothDecoded": 2738,
+      "readyPairs": 2720,
+      "phaseDrawn": {
+        "0.0": 820,
+        "1.0": 599,
+        "-1.0": 438,
+        "4.0": 421,
+        "-4.0": 432
+      },
+      "counts": {
+        "pairedDraws": 2710,
+        "coverageRejects": 0,
+        "matchedGpuCompletedFrames": 2710,
+        "receiptN": 2710,
+        "receiptCap": 8000
+      }
+    },
+    {
+      "pacing": "pacing.jsonl",
+      "id": "quest-pairing-ward-ladder-90hz-1796176723",
+      "stage": "quest-stereo-pairing",
+      "validity": "physical-quest",
+      "treatment": "indexed-30-repeat",
+      "targetHz": 90,
+      "poseDriven": true,
+      "msaa": 4,
+      "eyeRaster": [
+        1792,
+        1792
+      ],
+      "bitrateMbpsPerEye": 12,
+      "dwellSec": 45.0,
+      "readyAgeLimitMs": 30,
+      "freshHz": 85.8,
+      "freshMaxGapMs": 47.7,
+      "xrHz": 88.074,
+      "sourceHz": 86.689,
+      "readyToDrawP95Ms": 24.2,
+      "bothDecoded": 3851,
+      "readyPairs": 3811,
+      "phaseDrawn": {
+        "0.0": 789,
+        "1.0": 850,
+        "-1.0": 856,
+        "4.0": 869,
+        "-4.0": 432
+      },
+      "counts": {
+        "pairedDraws": 3796,
+        "coverageRejects": 0,
+        "matchedGpuCompletedFrames": 3796,
+        "receiptN": 3796,
+        "receiptCap": 8000
+      }
+    },
+    {
+      "pacing": "pacing.jsonl",
+      "id": "quest-pairing-ward-ladder-90hz-1796176782",
+      "stage": "quest-stereo-pairing",
+      "validity": "physical-quest",
+      "treatment": "exact-20",
+      "targetHz": 90,
+      "poseDriven": true,
+      "msaa": 4,
+      "eyeRaster": [
+        1792,
+        1792
+      ],
+      "bitrateMbpsPerEye": 12,
+      "dwellSec": 32.0,
+      "readyAgeLimitMs": 20,
+      "freshHz": 84.02,
+      "freshMaxGapMs": 71.9,
+      "xrHz": 87.657,
+      "sourceHz": 85.765,
+      "readyToDrawP95Ms": 14.8,
+      "bothDecoded": 2733,
+      "readyPairs": 2731,
+      "phaseDrawn": {
+        "0.0": 836,
+        "1.0": 579,
+        "-1.0": 406,
+        "4.0": 414,
+        "-4.0": 433
+      },
+      "counts": {
+        "pairedDraws": 2668,
+        "coverageRejects": 0,
+        "matchedGpuCompletedFrames": 2668,
+        "receiptN": 2668,
+        "receiptCap": 8000
+      }
+    },
+    {
+      "pacing": "pacing.jsonl",
+      "id": "quest-pairing-ward-ladder-90hz-1796176831",
+      "stage": "quest-stereo-pairing",
+      "validity": "physical-quest",
+      "treatment": "exact-30",
+      "targetHz": 90,
+      "poseDriven": true,
+      "msaa": 4,
+      "eyeRaster": [
+        1792,
+        1792
+      ],
+      "bitrateMbpsPerEye": 12,
+      "dwellSec": 45.0,
+      "readyAgeLimitMs": 30,
+      "freshHz": 86.476,
+      "freshMaxGapMs": 61.6,
+      "xrHz": 88.199,
+      "sourceHz": 86.371,
+      "readyToDrawP95Ms": 24.8,
+      "bothDecoded": 3851,
+      "readyPairs": 3847,
+      "phaseDrawn": {
+        "0.0": 808,
+        "1.0": 872,
+        "-1.0": 869,
+        "4.0": 845,
+        "-4.0": 439
+      },
+      "counts": {
+        "pairedDraws": 3833,
+        "coverageRejects": 0,
+        "matchedGpuCompletedFrames": 3833,
+        "receiptN": 3833,
+        "receiptCap": 8000
+      }
+    },
+    {
+      "pacing": "pacing.jsonl",
+      "id": "quest-pairing-ward-ladder-90hz-1796176881",
+      "stage": "quest-stereo-pairing",
+      "validity": "physical-quest",
+      "treatment": "exact-24",
+      "targetHz": 90,
+      "poseDriven": true,
+      "msaa": 4,
+      "eyeRaster": [
+        1792,
+        1792
+      ],
+      "bitrateMbpsPerEye": 12,
+      "dwellSec": 32.0,
+      "readyAgeLimitMs": 24,
+      "freshHz": 84.568,
+      "freshMaxGapMs": 40.2,
+      "xrHz": 87.797,
+      "sourceHz": 85.922,
+      "readyToDrawP95Ms": 17.6,
+      "bothDecoded": 2675,
+      "readyPairs": 2670,
+      "phaseDrawn": {
+        "0.0": 818,
+        "1.0": 531,
+        "-1.0": 433,
+        "4.0": 411,
+        "-4.0": 424
+      },
+      "counts": {
+        "pairedDraws": 2617,
+        "coverageRejects": 0,
+        "matchedGpuCompletedFrames": 2617,
+        "receiptN": 2617,
+        "receiptCap": 8000
+      }
+    },
+    {
+      "pacing": "pacing.jsonl",
+      "id": "quest-pairing-ward-ladder-90hz-1796176934",
+      "stage": "quest-stereo-pairing",
+      "validity": "physical-quest",
+      "treatment": "exact-30-repeat",
+      "targetHz": 90,
+      "poseDriven": true,
+      "msaa": 4,
+      "eyeRaster": [
+        1792,
+        1792
+      ],
+      "bitrateMbpsPerEye": 12,
+      "dwellSec": 45.0,
+      "readyAgeLimitMs": 30,
+      "freshHz": 83.104,
+      "freshMaxGapMs": 390.1,
+      "xrHz": 87.761,
+      "sourceHz": 83.039,
+      "readyToDrawP95Ms": 23.7,
+      "bothDecoded": 3744,
+      "readyPairs": 3742,
+      "phaseDrawn": {
+        "0.0": 828,
+        "1.0": 855,
+        "-1.0": 777,
+        "4.0": 843,
+        "-4.0": 426
+      },
+      "counts": {
+        "pairedDraws": 3729,
+        "coverageRejects": 0,
+        "matchedGpuCompletedFrames": 3729,
+        "receiptN": 3729,
+        "receiptCap": 8000
+      }
+    },
+    {
+      "pacing": "pacing.jsonl",
+      "id": "quest-pairing-ward-ladder-90hz-1796177117",
+      "stage": "quest-stereo-pairing",
+      "validity": "physical-quest",
+      "treatment": "exact-30-confirmation",
+      "targetHz": 90,
+      "poseDriven": true,
+      "msaa": 4,
+      "eyeRaster": [
+        1792,
+        1792
+      ],
+      "bitrateMbpsPerEye": 12,
+      "dwellSec": 45.0,
+      "readyAgeLimitMs": 30,
+      "freshHz": 86.48,
+      "freshMaxGapMs": 59.3,
+      "xrHz": 88.355,
+      "sourceHz": 86.679,
+      "readyToDrawP95Ms": 24.4,
+      "bothDecoded": 3848,
+      "readyPairs": 3844,
+      "phaseDrawn": {
+        "0.0": 796,
+        "1.0": 864,
+        "-1.0": 869,
+        "4.0": 859,
+        "-4.0": 432
+      },
+      "counts": {
+        "pairedDraws": 3820,
+        "coverageRejects": 0,
+        "matchedGpuCompletedFrames": 3820,
+        "receiptN": 3820,
+        "receiptCap": 8000
+      }
+    }
+  ]
+}
