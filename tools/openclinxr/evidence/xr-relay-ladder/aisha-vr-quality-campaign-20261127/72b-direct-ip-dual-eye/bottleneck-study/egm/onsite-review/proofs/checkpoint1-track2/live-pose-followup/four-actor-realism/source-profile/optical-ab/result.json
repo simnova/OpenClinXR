@@ -1,0 +1,133 @@
+{
+  "taskId": "tsk_2701f185e7da5eae",
+  "verdict": "PASS_EXACT_SAME_FRAME_SOURCE_TO_QUEST_DECODE",
+  "scope": "Physical Quest 3 off-head; separate post-dwell optical arm. Shared four independent actors, full live shadows, 4x MSAA and dual HEVC 12 Mbps/eye.",
+  "matched": {
+    "seq": 2941,
+    "epoch": 4,
+    "xrFrame": 2946,
+    "outcome": "drawn",
+    "capDigest": "fd3dc7da"
+  },
+  "dimensions": [
+    3584,
+    1792
+  ],
+  "sha256": {
+    "source": "7a38c140fca3872024a74fd20a1167e6b68e00d2efa27780f012a41b01dfa470",
+    "decoded": "27bffaada4ba0f64903a236db974f926414c863265edbeeb8a575e7977004924"
+  },
+  "scores": {
+    "rgb": {
+      "L": {
+        "samples": 50176,
+        "maxAbsRGB": [
+          66,
+          95,
+          113
+        ],
+        "maeRGB": [
+          1.9109933035714286,
+          1.7124123086734695,
+          2.0575573979591835
+        ],
+        "meanSignedRGB": [
+          -0.031529017857142856,
+          -0.14058514030612246,
+          -0.2731983418367347
+        ]
+      },
+      "R": {
+        "samples": 50176,
+        "maxAbsRGB": [
+          93,
+          96,
+          108
+        ],
+        "maeRGB": [
+          1.9493383290816326,
+          1.7619977678571428,
+          2.1037747130102042
+        ],
+        "meanSignedRGB": [
+          0.05911192602040816,
+          -0.11395886479591837,
+          -0.2473094706632653
+        ]
+      }
+    },
+    "roi": {
+      "face-band": {
+        "rectFrac": [
+          0.18,
+          0.3,
+          0.82,
+          0.62
+        ],
+        "stride": 8,
+        "samples": 20664,
+        "ySsimLite": 0.9983894411200033,
+        "edgeMeanSrc": 56.35690344439979,
+        "edgeMeanDec": 55.160264664907885,
+        "edgeRatioDecSrc": 0.9787667755615339
+      },
+      "door-right": {
+        "rectFrac": [
+          0.55,
+          0.1,
+          0.95,
+          0.75
+        ],
+        "stride": 8,
+        "samples": 26280,
+        "ySsimLite": 0.9976290667085431,
+        "edgeMeanSrc": 53.49980343318693,
+        "edgeMeanDec": 52.132051408336544,
+        "edgeRatioDecSrc": 0.9744344476600086
+      },
+      "hair-top": {
+        "rectFrac": [
+          0.15,
+          0.18,
+          0.85,
+          0.42
+        ],
+        "stride": 8,
+        "samples": 16956,
+        "ySsimLite": 0.997060499663117,
+        "edgeMeanSrc": 47.55960491124604,
+        "edgeMeanDec": 45.91942700487688,
+        "edgeRatioDecSrc": 0.9655132142197144
+      },
+      "cloth-floor": {
+        "rectFrac": [
+          0.1,
+          0.62,
+          0.9,
+          0.95
+        ],
+        "stride": 8,
+        "samples": 26566,
+        "ySsimLite": 0.9978231746078979,
+        "edgeMeanSrc": 67.64620588566648,
+        "edgeMeanDec": 65.9185066559815,
+        "edgeRatioDecSrc": 0.9744597763161311
+      }
+    },
+    "stereoOrder": {
+      "maeStraightY": 1.6435717873086106,
+      "maeSwappedY": 46.31008193159942,
+      "stride": 8
+    }
+  },
+  "api": "Same offered pre-encode WebCodecs eye buffers and exact drawn Quest decoded input. Independently recomputed digests from both packet matrices and verified headset stereo draw.",
+  "rawProof": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/optical-ab/exact-arm/hardware/20261202T060848Z/join-exact-2941-e4.json",
+  "images": {
+    "source": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/optical-ab/exact-arm/hardware/20261202T060848Z/exact/source-atlas-2941-e4.png",
+    "decoded": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/optical-ab/exact-arm/hardware/20261202T060848Z/exact/decoded-2941-e4.png"
+  },
+  "limits": [
+    "No projector/compositor or worn optical claim. Sampled RGB and regional evidence from one frame.",
+    "No frame-pacing claim from optical arm. Binding the missing decoded packet digest used the exact stored stereo draw receipt."
+  ]
+}

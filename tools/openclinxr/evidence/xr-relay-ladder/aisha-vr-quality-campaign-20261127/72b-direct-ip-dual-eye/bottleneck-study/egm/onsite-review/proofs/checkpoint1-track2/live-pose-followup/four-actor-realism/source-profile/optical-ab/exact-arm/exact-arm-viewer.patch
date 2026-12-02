@@ -1,0 +1,54 @@
+--- a/q72-viewer.mjs
++++ b/q72-viewer.mjs
+@@ -1,1 +1,3 @@
+     this.opticalArm = null; // one-shot announced trigger {armed, armXrFrame, armTMs}
++    this.opticalTarget = null; // exact-arm strict {targetSeq,targetEpoch,window,attempt}
++    this.opticalMiss = null; // exact-arm last miss {reason,seq,epoch} for capped retry
+@@ -1,2 +1,21 @@
++  opticalAnnounceTarget(seq, epoch, window) {
++    // Exact-arm strict trigger (CDP via window.__q72opticalArmTarget).
++    // One-shot: consumed by the first verified fresh draw inside
++    // [targetSeq, targetSeq+window] with matching epoch; misses fail closed.
++    try {
++      if (!this.opticalCap) return { armed: false, reason: 'off (needs ?opticalCap=1 in xr with ?livePoseProof=1)' };
++      if (this.opticalBusy) return { armed: false, reason: 'conversion-in-flight' };
++      const ts = seq >>> 0;
++      const ep = epoch >>> 0;
++      let win = (window === undefined || window === null) ? 0 : window | 0;
++      if (!ts && !ep) { this.opticalTarget = this.opticalArm = this.opticalMiss = null; return { armed: false, reason: 'cleared' }; }
++      if (!ts || !ep || win < 0 || win > 2) return { armed: false, reason: 'refused-bad-target' };
++      this.opticalResult = null;
++      this.opticalTarget = { armed: true, targetSeq: ts, targetEpoch: ep, window: win, armXrFrame: this.xrFrames || 0, armTMs: performance.now() };
++      this.opticalMiss = null;
++      return { armed: true, targetSeq: ts, targetEpoch: ep, window: win, armXrFrame: this.opticalTarget.armXrFrame };
++    } catch (e) { return { armed: false, reason: String((e && e.message) || e) }; }
++  }
++
+   opticalAnnounce() {
+     // Announced trigger for the sparse capture (CDP Runtime.evaluate via
+@@ -1,4 +1,20 @@
+       if (!this.opticalCap) return;
++      if (this.opticalTarget && this.opticalTarget.armed) {
++        const tg = this.opticalTarget;
++        const inWin = Number.isInteger(fresh.poseSeq) && fresh.poseSeq >= tg.targetSeq && fresh.poseSeq <= tg.targetSeq + tg.window;
++        if (fresh.epoch !== tg.targetEpoch || !inWin) {
++          if (Number.isInteger(fresh.poseSeq) && fresh.poseSeq > tg.targetSeq + tg.window) {
++            this.opticalMiss = { reason: 'window-passed', seq: fresh.poseSeq, epoch: fresh.epoch };
++            tg.armed = false;
++          } else if (inWin) {
++            this.opticalMiss = { reason: 'epoch-changed', seq: fresh.poseSeq, epoch: fresh.epoch };
++            tg.armed = false;
++          }
++          return; // fail closed: never capture off-target frame
++        }
++        tg.armed = false; // consume one-shot on exact window hit
++        this.opticalArm = { armed: true, armXrFrame: this.xrFrames || 0, armTMs: performance.now() }; // reuse legacy verified clone/convert path unchanged
++      }
+       const arm = this.opticalArm;
+       if (!arm || !arm.armed || this.opticalBusy) return;
+       arm.armed = false; // one-shot consume: repeats need a fresh announce
+--- a/index.html
++++ b/index.html
+@@ -1,1 +1,2 @@
+     try { window.__q72opticalArm = () => (v ? v.opticalAnnounce() : null); } catch { /* noop */ }
++    try { window.__q72opticalArmTarget = (seq, epoch, window) => (v ? v.opticalAnnounceTarget(seq, epoch, window) : null); } catch { /* noop */ }

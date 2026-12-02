@@ -1,0 +1,69 @@
+{
+  "taskId": "tsk_5fd87e38de82c30f",
+  "verdict": "REJECT_ENCODER_LATENCY_MODE_NO_MATCHED_PROGRESS",
+  "scope": "Shared four-actor HEVC live payload, physical off-head Quest, matched 32 s AB and BA with only WebCodecs latencyMode varied. Same prefer-hardware config; no VT property readback.",
+  "result": "Quality mode delta -0.876 then +0.650 fresh pairs/s, p95 pose\u2192decode 56.0 and 55.8 vs 56.4 and 57.3. Encoder mode alone cannot close latency deficit. Use realtime for fixture continuity.",
+  "timingBasis": "Same Quest capture-pose echo and browser receipt/decode/submit clock. No optical/display latency claim.",
+  "missedBars": {
+    "receiptMs": 20,
+    "decodeMs": 32
+  },
+  "trials": [
+    {
+      "id": "ward-ladder-1796190347",
+      "mode": "realtime",
+      "codec": "hvc1.1.6.L153.B0",
+      "freshStereoHz": 84.874,
+      "xrRafHz": 86.956,
+      "coverageRejects": 0,
+      "laterEyeP95Ms": 26.9,
+      "receiptP95Ms": 45,
+      "decodeP95Ms": 56.4,
+      "submitP95Ms": 70.1,
+      "latencyPairs": 1873,
+      "archive": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/encoder-latency-mode/run-20261202T054547Z-95718/runs/latency-realtime/ward-ladder-1796190347"
+    },
+    {
+      "id": "ward-ladder-1796190385",
+      "mode": "quality",
+      "codec": "hvc1.1.6.L153.B0",
+      "freshStereoHz": 83.998,
+      "xrRafHz": 85.975,
+      "coverageRejects": 0,
+      "laterEyeP95Ms": 28.3,
+      "receiptP95Ms": 44.9,
+      "decodeP95Ms": 56.0,
+      "submitP95Ms": 67.7,
+      "latencyPairs": 1834,
+      "archive": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/encoder-latency-mode/run-20261202T054547Z-95718/runs/latency-quality/ward-ladder-1796190385"
+    },
+    {
+      "id": "ward-ladder-1796190736",
+      "mode": "quality",
+      "codec": "hvc1.1.6.L153.B0",
+      "freshStereoHz": 84.366,
+      "xrRafHz": 86.225,
+      "coverageRejects": 0,
+      "laterEyeP95Ms": 26.6,
+      "receiptP95Ms": 44.8,
+      "decodeP95Ms": 55.8,
+      "submitP95Ms": 67.2,
+      "latencyPairs": 1858,
+      "archive": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/encoder-latency-mode/run-20261202T055216Z-1056/runs/latency-quality/ward-ladder-1796190736"
+    },
+    {
+      "id": "ward-ladder-1796190774",
+      "mode": "realtime",
+      "codec": "hvc1.1.6.L153.B0",
+      "freshStereoHz": 83.716,
+      "xrRafHz": 85.935,
+      "coverageRejects": 0,
+      "laterEyeP95Ms": 27.3,
+      "receiptP95Ms": 46.0,
+      "decodeP95Ms": 57.3,
+      "submitP95Ms": 68.6,
+      "latencyPairs": 1805,
+      "archive": "/Users/patrick/.codex/worktrees/72b-onsite-benchmark/tools/openclinxr/evidence/xr-relay-ladder/aisha-vr-quality-campaign-20261127/72b-direct-ip-dual-eye/bottleneck-study/egm/onsite-review/proofs/checkpoint1-track2/live-pose-followup/four-actor-realism/source-profile/encoder-latency-mode/run-20261202T055216Z-1056/runs/latency-realtime/ward-ladder-1796190774"
+    }
+  ]
+}

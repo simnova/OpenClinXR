@@ -1,0 +1,68 @@
+OPTICAL-AB JOIN FORMAT (read-only post-capture, no live rewrite)
+============================================================
+
+Goal: join one raw Mac source-atlas anchor (pre-encode canvas SBS) with one
+Quest-decoded stereo capture (DECODED_SOURCE optical packet) for the EXACT
+same offered HEVC capture. Fail closed: any identity mismatch is FAIL, never
+a same-frame claim.
+
+1) Decoded side (already measured, read-only input)
+---------------------------------------------------
+File: optical-proof/run/optical-packet.json (sanitized) + run/optical.png
+  source     = "DECODED_SOURCE" (exact string; anything else = FAIL_ATTRIBUTION)
+  route      = "VideoFrame.clone->createImageBitmap->OffscreenCanvas2d->png"
+  poseSeq    : int (measured 2798)   epoch : int (measured 1)
+  xrFrame    : int (measured 2804; viewer XR frame, informational for join)
+  match      : "exact-rxMatch" | "slots-latest" (informational only)
+  codedW_L/H_L, codedW_R/H_R : int px per eye (measured 1792x1792 each)
+  capC2W_L, capProj_L, capC2W_R, capProj_R : 16 floats each (capture matrices)
+  armXrFrame : int (measured 2802)
+  capDigest  : 8-hex FNV-1a over float32-LE bytes of the 4 matrices in order
+               L-c2w, L-proj, R-c2w, R-proj (measured 2ab7b2b0 == drawn receipt)
+  drawnReceipt {seq, epoch, xrFrame, outcome:"drawn", capDigest}
+  pngW/pngH  : 3584x1792 SBS (codedW_L+codedW_R x max(H)); must equal PNG IHDR
+  pngSha256/pngBytes : full decoded PNG bytes (run/optical.png, not in git)
+
+2) Source side (new anchor this lane specifies; live lane to produce)
+---------------------------------------------------------------------
+File: source-anchor-<poseSeq>-e<epoch>.json + source-atlas-<poseSeq>-e<epoch>.png
+  source     = "SOURCE_ATLAS" (exact string; DECODED_SOURCE here = FAIL)
+  route      = "VideoFrame.clone->crop-visibleRect->createImageBitmap->OffscreenCanvas2d->png (source atlas, pre-encode)"
+  poseSeq    : int, must equal decoded poseSeq (gateway offered seq, ts = seq*stepUs)
+  epoch      : int, must equal decoded epoch (encoder epoch at offer time)
+  prevL/prevR: int (0 for key, else last admitted seq; informational)
+  isKey      : bool (informational)
+  codedW_L/H_L, codedW_R/H_R : int px per eye, allowlisted (1792,1792) or (1680,1760)
+  capC2W_L, capProj_L, capC2W_R, capProj_R : 16 floats each when available;
+               if present on both sides, recomputed digests must all agree
+  capDigest  : 8-hex, same FNV-1a law as decoded side, over the OFFERED matrices
+  pngW/pngH  : SBS dims, must equal PNG IHDR and decoded IHDR exactly
+  pngSha256  : sha256 of the source PNG bytes
+  NOTE: no xrFrame on the source side (Mac sender has no XR frame). The join
+  key is (poseSeq, epoch, capDigest). xrFrame is carried from the decoded side
+  for correlation to the drawn receipt, never invented on the source side.
+
+3) PNG bytes (both sides)
+-------------------------
+8-bit RGB non-interlaced PNG, SBS L|R, left eye x in [0,eyeW), right eye
+x in [eyeW,2*eyeW). Canvas backing store 2*eyeW x eyeH (3584x1792 nominal).
+Source PNG is the pre-encode canvas crop (no YUV round trip). Decoded PNG is
+the post-HEVC YUV->RGB conversion (chroma shift expected). Bit-exact equality
+is NOT required and NOT claimed. Structure (Y-SSIM-lite, Sobel edges) carries
+fidelity; per-eye RGB MAE/max/meanSigned are reported provenance-honestly.
+
+4) Scorer verdicts (score-fidelity.py)
+---------------------------------------
+PASS_IDENTITY        all hard gates pass (attribution, identity triple,
+                     raster nominal+equal, nonblack both, no swap). Fidelity
+                     numbers reported, no threshold invented.
+FAIL_IDENTITY_MISMATCH  poseSeq/epoch/capDigest or matrix digests disagree.
+FAIL_ATTRIBUTION     wrong source strings (prevents cross-label false join).
+FAIL_RASTER          IHDR vs coded mismatch, geometry unequal, eyes not allowlisted.
+FAIL_NONBLACK        blank/flat capture on either side.
+FAIL_SWAP            swapped-eye MAE < 0.9 * straight MAE (L/R block check).
+FAIL_PNG_DECODE      bytes do not parse.
+Exit 0 only on PASS_IDENTITY; exit 1 on any FAIL; exit 2 on usage error.
+A FAIL never carries a same-frame claim. Fresh-pose advancement (as in the
+measured optical packet freshPoseSeq=3231 vs poseSeq=2798) is annotated on the
+decoded side only and never fails or passes the join.

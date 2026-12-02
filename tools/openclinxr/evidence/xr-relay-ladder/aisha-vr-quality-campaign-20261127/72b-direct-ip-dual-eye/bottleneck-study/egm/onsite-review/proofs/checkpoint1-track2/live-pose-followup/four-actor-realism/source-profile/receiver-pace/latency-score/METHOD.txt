@@ -1,0 +1,50 @@
+METHOD: capture-to-receiver latency scorer (score-latency.py v1).
+CPU only, Python stdlib only. No GPU/ADB/browser/board/git. No per-frame
+observation; one fixed 32s result.json per arm, read only.
+
+INPUT (per rung, fixed 32s roots under harness/runs/<arm>/runs/*/rung-090):
+  decodeTrace.frames  FixedRing width 8, verified exact:
+                      [seq,sampleMs,recvMs,decodedMs,submitMs,auLen,key,eye]
+  decodeTrace.submits FixedSubmitRing width 6, verified exact:
+                      [poseSeq,epoch,sampleMs,recvMs,decodeMs,submitMs]
+  liveDetails.receipts parity join on exact (epoch,seq), outcome drawn.
+  timingSeries.rafTimes Quest page bounds for the steady window.
+  finalHook + decodeTrace.metrics for provenance / no-claim passthrough.
+
+COUNT RULE (a pair counts only if ALL hold):
+  1. exactly 2 frame rows for the seq, eyes {0,1} distinct;
+  2. same seq, exact same sampleMs (float64 verbatim echo);
+  3. per-row chronology sample<=recv<=decoded<=submit, submit!=0, both rows
+     share one paired submitMs; all finite; auLen>0; key in {0,1};
+  4. no duplicate rows (len!=2 drops the seq);
+  5. submit-ring entry present with same epoch, same sampleMs, same
+     submitMs (submit clock/epoch join);
+  6. receipt present with same (epoch,seq) and outcome drawn (parity);
+  7. paired submitMs inside steady window [raf0+5s, rafN-5s] (warmup +
+     teardown 5s each, same convention as sibling hitch-localize);
+  8. actual cap/provenance at arm level: dwellSec 32, delivery contains
+     actual, origin loopback 60612, initialCap present, receiptN<=receiptCap,
+     livePoseProof true, rafTimes present.
+  Deliberate no-trace mode (decodeTrace absent) -> attestable false,
+  reason NO_TRACE_MODE. Width/row-length mismatch -> SHAPE_MISMATCH.
+  Provenance failure -> PROVENANCE_FAIL. No latency is fabricated.
+
+REPORTED (per arm, steady-window counted pairs only):
+  n, drops (= attempted - n) with reason counts
+  (rowCount/eyeDup/sampleMismatch/chronology/unsubmitted/capField/
+   submitJoin/receiptJoin/steadyExclude/submitRingDup);
+  receiptMs = sample -> later-eye complete receipt;
+  decodeMs  = sample -> later-eye decode;
+  submitMs  = sample -> paired submit;
+  walls recv->decode, decode->submit, eye recv gap (context only);
+  each as n/p50/p95/p99/max, percentile index int(p*n) capped.
+  bars: decode p95 vs 32 ms plan bar; receipt p95 vs 20 ms plan bar.
+  rankBySubmitP95 + evidenceIndex (best submit p95 = 1.0) across the 6 arms.
+  optical: never claimed. rttP95Ms passed through as unrelated probe.
+
+PREVIOUS SCORER SAFE: harness/score-receiver-pace.py untouched; this tool
+is a new file in latency-score/ only.
+
+SELFTEST: score-latency.py --selftest builds tiny synthetic rings and
+checks good-pair count/value, sample-mismatch, chronology, dup-eye,
+missing-submit, width-mismatch, and no-trace handling. 8 lines, no bulk.

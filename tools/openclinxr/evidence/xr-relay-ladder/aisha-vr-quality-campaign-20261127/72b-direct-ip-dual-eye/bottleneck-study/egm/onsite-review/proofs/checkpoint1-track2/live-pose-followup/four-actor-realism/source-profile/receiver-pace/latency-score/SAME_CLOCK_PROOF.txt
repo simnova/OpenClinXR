@@ -1,0 +1,56 @@
+SAME-CLOCK PROOF: why echoed sample_ms is the same Quest-page clock,
+and why the network ping is not related.
+(scores latency-score/score-latency.py v1; code pins below)
+
+1. Sample origin (Quest page only).
+   q72-viewer.mjs onXRFrame (~line 830): sampleMs = performance.now() at the
+   moment getViewerPose runs, on the Quest page. The XR RAF uplink then calls
+   sampleAndSendPose(sampleMs, mats) (~line 616), which encodes with
+   q72-wire.mjs encodePose ({seq, sampleMs float64 LE, ...}) into a Q72P
+   datagram. Pose-loop fallback uses the same call with performance.now().
+   No other clock touches this value at creation.
+
+2. Verbatim echo through the sender/gateway (no clock substitution).
+   The gateway polls pose.sample_ms (ward-encoded-driver.js capture path,
+   pose.seq/sampleMs from the latest Q72P poll) and stamps it unchanged into
+   each Q72F frame header sampleMs float64 (driver frame-header build,
+   v.setFloat64(16, o.sampleMs); per-eye encode rows carry cap.sampleMs).
+   transport/gateway.go forwards the header bytes; it adds its own
+   gateway-side mono_us submit/render-pose rows in producer.jsonl, which are
+   NEVER read by this scorer. The header sampleMs bytes are opaque payload
+   to the network: HTTP/WebTransport loopback cannot alter a float64 it only
+   transports, and the receiver decodes it with decodePose/decodeFrameHeader
+   verbatim (q72-wire.mjs).
+
+3. Return to the same page, same clock.
+   Viewer handleStream/handlePairStream stamp h._recvMs = performance.now()
+   at complete-AU + clean FIN on the browser (viewer ~lines 497/529-530).
+   onDecoded stamps now = performance.now() and pushes the frames-ring row
+   [poseSeq, h.sampleMs, h._recvMs, now, 0, auLen, isKey, eye] (~line 416).
+   drawTrackedPair stamps now = performance.now() and markSubmit(pair...) +
+   submitRing.push([poseSeq, epoch, L._sampleMs, L._recvMs, now, now])
+   (~lines 889-891). Every difference the scorer reports
+   (laterRecv - sample, laterDecode - sample, submit - sample) is therefore
+   Quest-page performance.now() minus Quest-page performance.now(): one
+   clock, one timeOrigin (exportRing reports receiptBasis complete-au-fin
+   plus timeOriginMs). Subtracting two readings of the same monotonic clock
+   cancels absolute origin; drift within a ~32 s window is negligible next
+   to 40-70 ms latencies.
+
+4. Why the RTT ping is unrelated.
+   The Q72T ping is a separate 16-byte datagram (encodeRtt nonce + nowMs,
+   viewer rttLoop ~line 666; recvDatagrams matches exact nonce AND exact
+   echoed time, rttEchoValid, ~line 715: rtts.push(performance.now() -
+   rec.sendMs)). It measures Quest-page send-to-echo round trip on the
+   datagram channel. It never enters the pose path: no sampleMs, recvMs,
+   decodedMs, or submitMs value is derived from, corrected by, or compared
+   against any RTT value. metrics.rttP95Ms (~14 ms here) is reported in the
+   JSON only as a passthrough note, never differenced. A ping and a
+   stopwatch sharing a wrist do not share readings.
+
+5. Falsifier.
+   If any frame pair showed s0 != s1 for the same seq, or submit-ring
+   sampleMs != frames-ring sampleMs for the same seq, the same-clock claim
+   for that pair would be false; the scorer drops such pairs and counts
+   them (sampleMismatch / submitJoin). Observed: 0 sampleMismatch and 0
+   submitJoin drops across all 6 arms, i.e. the echo held exactly.

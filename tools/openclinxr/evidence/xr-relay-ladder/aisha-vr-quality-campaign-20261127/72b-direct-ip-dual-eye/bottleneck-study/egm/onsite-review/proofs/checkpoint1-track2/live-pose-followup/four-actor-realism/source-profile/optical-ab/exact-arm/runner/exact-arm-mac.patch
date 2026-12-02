@@ -1,0 +1,72 @@
+--- a/ward-encoded.mjs
++++ b/ward-encoded.mjs
+@@ -261,1 +261,7 @@
+   let last = null, finalStatus = null;
++  // EXACT-ARM (private opt-in): filesystem rendezvous, 1 Hz tick, atomic file.
++  const exactArmFile = process.env.Q72_EXACT_ARM_FILE || null;
++  const exactArmOut = process.env.Q72_EXACT_ARM_OUTDIR || null;
++  const exactArmEnabled = process.env.Q72_EXACT_ARM_ENABLE === '1' && !!exactArmFile && !!exactArmOut;
++  let exactArmArmed = null;
++  let exactArmDone = null;
+@@ -281,3 +281,56 @@
+     const { ownerToken: _drop, ...safe } = value.s;
+     void _drop;
+     emit({ ev: 'tick', tMs: Date.now() - t0, ...safe });
++    // EXACT-ARM opt-in watchdog: read ONE job-local file at the normal tick,
++    // arm once via __wardExactArmInstall, after ring filled serialize
++    // SOURCE_ATLAS metadata+PNG locally/atomically, strip raw from ticks.
++    if (exactArmEnabled && !exactArmDone) {
++      try {
++        const raw = fs.readFileSync(exactArmFile, 'utf8');
++        const t = JSON.parse(raw);
++        const okShape = t && t.protocol === 'exact-arm/v1' && Number.isInteger(t.targetSeq) && t.targetSeq > 0 && Number.isInteger(t.targetEpoch) && t.targetEpoch >= 1 && Number.isInteger(t.window) && t.window >= 0 && t.window <= 2 && Number.isInteger(t.attempt) && t.attempt >= 1 && t.attempt <= 3 && Number.isInteger(t.scheduledFromSeq) && t.targetSeq >= t.scheduledFromSeq + (t.minAdvance || 180);
++        if (okShape) {
++          const key = t.targetSeq + '/' + t.targetEpoch + '/' + t.window + '/' + t.attempt;
++          if (!exactArmArmed || exactArmArmed.key !== key) {
++            let arm = null;
++            try {
++              const rr = await cdpCall(ws, 6, 'Runtime.evaluate', { expression: `window.__wardExactArmInstall ? window.__wardExactArmInstall(${JSON.stringify({ targetSeq: t.targetSeq, targetEpoch: t.targetEpoch, window: t.window, attempt: t.attempt })}) : {armed:false,reason:'missing'}`, returnByValue: true });
++              arm = rr?.result?.value ?? rr;
++            } catch (eA) { arm = { armed: false, reason: String((eA && eA.message) || eA) }; }
++            if (arm && arm.armed) exactArmArmed = { key, target: t };
++          }
++          if (exactArmArmed) {
++            let st = null;
++            try {
++              const ss = await cdpCall(ws, 7, 'Runtime.evaluate', { expression: `window.__wardExactArmStatus ? window.__wardExactArmStatus() : null`, returnByValue: true });
++              st = ss?.result?.value ?? ss;
++            } catch {}
++            if (st && st.ring >= 1) {
++              let rd = null;
++              try {
++                const qq = await cdpCall(ws, 8, 'Runtime.evaluate', { expression: `window.__wardExactArmRead ? window.__wardExactArmRead(true) : null`, returnByValue: true, awaitPromise: true });
++                rd = qq?.result?.value ?? qq;
++              } catch (eR) { rd = null; }
++              const v = rd || null;
++              if (v && v.hasResult && v.result && v.result.ok) {
++                const pkt = v.result;
++                const seq = pkt.poseSeq, epoch = pkt.epoch;
++                const dataUrl = pkt.pngDataUrl || '';
++                let pngBuf = null;
++                if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image/png;base64,')) pngBuf = Buffer.from(dataUrl.split(',', 2)[1], 'base64');
++                const { pngDataUrl: _dropPng, ...meta } = pkt;
++                void _dropPng;
++                const jdst = path.join(exactArmOut, `source-anchor-${seq}-e${epoch}.json`);
++                const pdat = path.join(exactArmOut, `source-atlas-${seq}-e${epoch}.png`);
++                const jtmp = jdst + '.tmp-' + process.pid;
++                fs.writeFileSync(jtmp, JSON.stringify(meta, null, 2) + '\n');
++                fs.renameSync(jtmp, jdst);
++                if (pngBuf) { const ptmp = pdat + '.tmp-' + process.pid; fs.writeFileSync(ptmp, pngBuf); fs.renameSync(ptmp, pdat); }
++                emit({ ev: 'exact-arm-source', seq, epoch, capDigest: pkt.capDigest, targetSeq: t.targetSeq, targetEpoch: t.targetEpoch, attempt: t.attempt });
++                exactArmDone = { seq, epoch, capDigest: pkt.capDigest, targetSeq: t.targetSeq, targetEpoch: t.targetEpoch, attempt: t.attempt };
++              }
++            }
++          }
++        }
++      } catch {}
++    }
+@@ -318,3 +318,4 @@
+     captureProof: finalStatus && finalStatus.firstMatrices
+       ? { firstSeq: finalStatus.firstSeq, matrices: finalStatus.firstMatrices } : null,
++    exactArm: exactArmDone,
+   };

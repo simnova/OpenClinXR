@@ -1,0 +1,122 @@
+--- a/ward-encoded-driver.js
++++ b/ward-encoded-driver.js
+@@ -231,1 +231,108 @@
+   const captures = new Map(); // ts -> immutable capture (bounded by encoder queue)
++  // EXACT-ARM (private opt-in, default inert): one-shot same-frame source capture.
++  // Rendezvous via CDP from ONE private file; hot path costs one flag check.
++  // Clone ONLY after both encode() calls succeed (actual posted HEVC path).
++  // Misses (off-target seq, epoch-changed) fail closed: no clone, no stamped prev.
++  const EXACT_ARM_CAP = 2;
++  let exactArmWanted = null; // {targetSeq,targetEpoch,window,attempt} or null
++  let exactArmRing = []; // [{seq,epoch,capDigest,cL,cR,closed}] CAP<=2
++  function exactArmDigest64(mats) {
++    try {
++      if (!mats || mats.length !== 4) return null;
++      let h = 0x811c9dc5;
++      const buf = new ArrayBuffer(4);
++      const dv = new DataView(buf);
++      for (let k = 0; k < 4; k++) {
++        const a = mats[k];
++        if (!a || a.length !== 16) return null;
++        for (let i = 0; i < 16; i++) {
++          const v = a[i];
++          if (!Number.isFinite(v)) return null;
++          dv.setFloat32(0, v, true);
++          const u = dv.getUint32(0, true);
++          h ^= u & 0xff; h = Math.imul(h, 0x01000193) >>> 0;
++          h ^= (u >>> 8) & 0xff; h = Math.imul(h, 0x01000193) >>> 0;
++          h ^= (u >>> 16) & 0xff; h = Math.imul(h, 0x01000193) >>> 0;
++          h ^= (u >>> 24) & 0xff; h = Math.imul(h, 0x01000193) >>> 0;
++        }
++      }
++      return ('0000000' + h.toString(16)).slice(-8);
++    } catch (eD) { return null; }
++  }
++  function exactArmInstall(t) {
++    try {
++      if (!t || t.targetSeq === undefined || t.targetSeq === null) { exactArmWanted = null; try { if (window.__wardExactArm) window.__wardExactArm.armed = false; } catch (eC) {} return { armed: false, reason: 'cleared' }; }
++      const seq = t.targetSeq >>> 0;
++      const epoch = t.targetEpoch >>> 0;
++      let win = (t.window === undefined || t.window === null) ? 0 : t.window | 0;
++      if (!seq || !epoch || win < 0 || win > 2) return { armed: false, reason: 'refused-bad-target' };
++      exactArmWanted = { targetSeq: seq, targetEpoch: epoch, window: win, attempt: (t.attempt | 0) || 1 };
++      try { window.__wardExactArm = { armed: true, targetSeq: seq, targetEpoch: epoch, window: win, attempt: exactArmWanted.attempt }; } catch (eW) {}
++      return { armed: true, targetSeq: seq, targetEpoch: epoch, window: win };
++    } catch (eI) { return { armed: false, reason: String((eI && eI.message) || eI) }; }
++  }
++  function exactArmDisarm(reason) {
++    try { exactArmWanted = null; } catch (eN) {}
++    try { if (window.__wardExactArm) window.__wardExactArm.armed = false; } catch (eF) {}
++    try { for (const s of exactArmRing) { try { if (s && !s.closed) { try { s.cL.close(); } catch (eL) {} try { s.cR.close(); } catch (eR) {} s.closed = true; } } catch (eS) {} } } catch (eG) {}
++    try { exactArmRing.length = 0; } catch (eH) {}
++    return { armed: false, reason: reason || 'disarmed' };
++  }
++  function exactArmPush(fL, fR, cap) {
++    try {
++      const w = exactArmWanted;
++      if (!w) return { kept: false, reason: 'not-armed' };
++      if (!cap || !Number.isInteger(cap.seq) || !Number.isInteger(cap.epoch)) return { kept: false, reason: 'bad-cap' };
++      const inWindow = cap.seq >= w.targetSeq && cap.seq <= w.targetSeq + w.window;
++      if (!inWindow) { if (cap.seq > w.targetSeq + w.window) exactArmDisarm('window-passed'); return { kept: false, reason: 'off-target' }; }
++      if (cap.epoch !== w.targetEpoch) { exactArmDisarm('epoch-changed'); return { kept: false, reason: 'epoch-changed' }; }
++      if (exactArmRing.length >= EXACT_ARM_CAP) { exactArmDisarm('ring-full'); return { kept: false, reason: 'ring-full' }; }
++      let cL = null, cR = null;
++      try { cL = fL.clone(); cR = fR.clone(); } catch (eCL) { try { if (cL) cL.close(); } catch (eQ) {} try { if (cR) cR.close(); } catch (eQ2) {} return { kept: false, reason: 'clone-failed' }; }
++      const dg = exactArmDigest64([cap.lcw, cap.lp, cap.rcw, cap.rp]);
++      if (!dg) { try { cL.close(); } catch (eZ) {} try { cR.close(); } catch (eZ2) {} return { kept: false, reason: 'digest-failed' }; }
++      exactArmRing.push({ seq: cap.seq, epoch: cap.epoch, prevL: cap.prevL, prevR: cap.prevR, isKey: !!cap.isKey, capDigest: dg, c2wL: Array.from(cap.lcw), projL: Array.from(cap.lp), c2wR: Array.from(cap.rcw), projR: Array.from(cap.rp), codedW: state.eyeW, codedH: state.eyeH, cL: cL, cR: cR, closed: false, attempt: w.attempt, targetSeq: w.targetSeq, targetEpoch: w.targetEpoch, window: w.window });
++      exactArmWanted = null;
++      try { if (window.__wardExactArm) window.__wardExactArm.armed = false; } catch (eA) {}
++      if (exactArmRing.length >= EXACT_ARM_CAP) { try { if (window.__wardExactArm) window.__wardExactArm.armed = false; } catch (eA2) {} }
++      return { kept: true, seq: cap.seq, epoch: cap.epoch, capDigest: dg };
++    } catch (eP) { try { exactArmDisarm('push-threw'); } catch (eD2) {} return { kept: false, reason: 'push-threw' }; }
++  }
++  function exactArmStatus() {
++    try { return { armed: !!(window.__wardExactArm && window.__wardExactArm.armed), wanted: exactArmWanted, ring: exactArmRing.length, cap: EXACT_ARM_CAP }; } catch (eST) { return { armed: false }; }
++  }
++  async function exactArmRead(full) {
++    const slot = exactArmRing[0] || null;
++    if (!slot) return { cap: true, hasResult: false, status: exactArmStatus() };
++    let bL = null, bR = null;
++    try {
++      bL = await createImageBitmap(slot.cL);
++      bR = await createImageBitmap(slot.cR);
++      const cv = new OffscreenCanvas(bL.width + bR.width, Math.max(bL.height, bR.height));
++      const cx = cv.getContext('2d');
++      if (!cx) throw new Error('2d-context-unavailable');
++      cx.drawImage(bL, 0, 0);
++      cx.drawImage(bR, bL.width, 0);
++      const blob = await cv.convertToBlob({ type: 'image/png' });
++      const bytes = new Uint8Array(await blob.arrayBuffer());
++      let bin = '';
++      const CH = 32768;
++      for (let i = 0; i < bytes.length; i += CH) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
++      return { cap: true, hasResult: true, result: { ok: true, source: 'SOURCE_ATLAS', route: 'VideoFrame.clone->crop-visibleRect->createImageBitmap->OffscreenCanvas2d->png (source atlas, pre-encode)', poseSeq: slot.seq, epoch: slot.epoch, prevL: slot.prevL, prevR: slot.prevR, isKey: slot.isKey, codedW_L: slot.codedW, codedH_L: slot.codedH, codedW_R: slot.codedW, codedH_R: slot.codedH, capC2W_L: slot.c2wL, capProj_L: slot.projL, capC2W_R: slot.c2wR, capProj_R: slot.projR, capDigest: slot.capDigest, pngBytes: bytes.length, pngDataUrl: full ? ('data:image/png;base64,' + btoa(bin)) : undefined, exactArm: { targetSeq: slot.targetSeq, targetEpoch: slot.targetEpoch, window: slot.window, attempt: slot.attempt } } };
++    } catch (eRD) { return { cap: true, hasResult: false, error: String((eRD && eRD.message) || eRD) }; }
++    finally {
++      try { if (bL && bL.close) bL.close(); } catch (eB1) {}
++      try { if (bR && bR.close) bR.close(); } catch (eB2) {}
++      try { slot.cL.close(); } catch (eC1) {}
++      try { slot.cR.close(); } catch (eC2) {}
++      try { slot.closed = true; } catch (eC3) {}
++      try { exactArmRing.shift(); } catch (eSH) {}
++      try { if (window.__wardExactArm) window.__wardExactArm.armed = false; } catch (eA3) {}
++      try { exactArmWanted = null; } catch (eW2) {}
++    }
++  }
++  try { if (!window.__wardExactArm) window.__wardExactArm = { armed: false }; } catch (eX) {}
++  try { window.__wardExactArmPush = function (fL, fR, cap) { return exactArmPush(fL, fR, cap); }; } catch (eX2) {}
++  try { window.__wardExactArmInstall = function (t) { return exactArmInstall(t); }; } catch (eX3) {}
++  try { window.__wardExactArmRead = function (full) { return exactArmRead(full ? true : false); }; } catch (eX4) {}
++  try { window.__wardExactArmStatus = function () { return exactArmStatus(); }; } catch (eX5) {}
+@@ -474,4 +581,5 @@
+       state.encodedSeq = poseSeq;
+       state.rendered++;
++      try { if (window.__wardExactArm && window.__wardExactArm.armed) window.__wardExactArmPush(fL, fR, cap); } catch (e2) {}
+     } catch (e) {
+       captures.delete(ts);
+@@ -577,3 +685,4 @@
+     c.latestPoseSeq = latestPose ? latestPose.seq : 0;
+     c.synthFallbackUsed = false;
++    try { c.exactArm = exactArmStatus(); } catch (eEA) {}
+     return c;
