@@ -5052,7 +5052,7 @@ def apply_mesh_native_scalp_hair_material_region(mesh_obj: bpy.types.Object, phe
         "meshRegionMaterialMode": "bounds_based_mesh_native_scalp_hair_surface",
         "hairRegionRevision": "v3_local_y_up_no_face_band_hair_issue_73",
         "hairMaterialName": hair_mat.name,
-        "hairColor": hair_color,
+        "hairColor": phenotype.get("hair_color", "brown"),
         "scalpFaceCount": scalp_faces,
         "crownFaceCount": crown_faces,
         "skippedFaceFrontFaceCount": skipped_face_front_faces,

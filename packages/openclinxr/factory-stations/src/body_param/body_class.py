@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from constants import DRIVEN_BONE, DRIVEN_ROTATION_DEG
+from constants import DRIVEN_BONE, DRIVEN_ROTATION_DEG, MH_UNITS_TO_METRES, STAGE_ID
 from garment_ops import (
     _LIMB_BONE_RE,
     _bone_dominant_vertex_indices,
@@ -24,16 +24,26 @@ from mesh_io import (
     align_body_to_reference,
     apply_object_transforms,
     choose_grade_engine,
+    clear_scene,
     export_objects_glb,
     force_z_up_standing,
     import_obj,
     make_material,
     render_png,
+    setup_camera_front,
     stature_meters,
     torso_girth_proxy,
     world_bounds,
 )
-from mpfb_body import apply_macros, load_mpfb_face_shape_keys, strip_helper_geometry
+from mpfb_body import (
+    BODY_COLORS,
+    GARMENT_COLORS,
+    LOWER_GARMENT_COLORS,
+    apply_macros,
+    enable_mpfb,
+    load_mpfb_face_shape_keys,
+    strip_helper_geometry,
+)
 from paths import garment_coverage as _gc
 from phenotype_macros import derive_macro_dict_from_authored_phenotype
 from rig_bind import bind_meshes_to_canonical_armature, create_mpfb_mixamo_rig, measure_pose_deformation

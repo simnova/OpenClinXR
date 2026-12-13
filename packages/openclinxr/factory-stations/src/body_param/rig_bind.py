@@ -8,9 +8,11 @@ except ImportError:
     Vector = None
 import numpy as np
 
+import math
 import traceback
 
 from constants import DRIVEN_BONE, DRIVEN_ROTATION_DEG, MPFB_RIG_NAME
+from garment_ops import transfer_weights_body_to_garment
 from mesh_io import _load_hm08_rig_stage, apply_object_transforms, world_bounds
 
 

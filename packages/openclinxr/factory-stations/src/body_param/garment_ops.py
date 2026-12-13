@@ -8,11 +8,17 @@ except ImportError:
     Vector = None
 import numpy as np
 
+import math
 import re
+import sys
+import time
 import traceback
 from pathlib import Path
 
-from paths import garment_coverage as _gc
+from mesh_io import import_obj, make_material
+from paths import TOOLS_OPENCLINXR, garment_coverage as _gc
+
+_TOOLS_OPENCLINXR = TOOLS_OPENCLINXR
 
 
 def transfer_weights_body_to_garment(
