@@ -74,7 +74,7 @@ jobs:
         run: pnpm security:licenses
 
       - name: Install Playwright chromium (actor check drives a real browser)
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install chromium
 
       - name: Spine gate (build, typecheck, unit, exam-review, actor, replay, licences, site)
         run: pnpm spine
