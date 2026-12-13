@@ -1,8 +1,0 @@
-{
-  "schemaVersion": "openclinxr.world-compile.baker-invocation-node.v1",
-  "nodeId": "actor:parent_tara_johnson_v1:wardrobe",
-  "bakerId": "wardrobe_character",
-  "status": "invoked",
-  "presetId": "peds_asthma_parent_anxiety_v1:parent_tara_johnson_v1",
-  "outputGlb": "store:41754c7d7030d2ce4ca844e5a720e1b28119fa236466fe524b55ad1398c92b12/peds_anxious_parent.glb"
-}
