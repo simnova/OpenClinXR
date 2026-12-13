@@ -70,7 +70,6 @@ references: tools/openclinxr/evidence/audible-lip-sync-proof/capture.mjs names m
 references: tools/openclinxr/evidence/audible-lip-sync-proof/fixture-manifest.mjs names missing apps/ui-xr/src/prepared-actor-audio.ts
 references: tools/openclinxr/evidence/audible-lip-sync-proof/validate.mjs names missing apps/ui-xr/src/prepared-actor-audio.ts
 references: tools/openclinxr/evidence/environment-artifacts.ts names missing tools/openclinxr/environment-artifacts.ts
-references: tools/openclinxr/evidence/infinigen-indoors-cagematch-probe.ts names missing apps/ui-xr/src/station-environment.ts
 references: tools/openclinxr/evidence/iwsdk-evidence-contract-check.ts names missing apps/ui-xr/src/runtime-state.ts
 references: tools/openclinxr/evidence/medical-equipment-artifacts.ts names missing tools/openclinxr/medical-equipment-artifacts.ts
 references: tools/openclinxr/factory/actor-audio-integration/verify-factory.mjs names missing apps/ui-xr/src/prepared-actor-audio-data.ts

@@ -59,6 +59,9 @@ export const referencesCheck: Check = {
     }
     const removed = git("log", "--diff-filter=D", "--no-renames", "--format=", "--name-only", "--", "*.py");
     const history = new Set(removed.map((path) => path.slice(path.lastIndexOf("/") + 1, -3)));
+    // A deleted local file may share its name with a standard-library module.
+    const stdlib = execFileSync("python3", ["-c", "import sys; print(*sys.stdlib_module_names, sep='\\n')"], { encoding: "utf8" });
+    for (const name of stdlib.split("\n")) history.delete(name);
     const scripts = (JSON.parse(readFileSync(join(REPO, "package.json"), "utf8")) as { scripts: Record<string, string> }).scripts;
     const breaks = findBreaks(files, tracked, scripts, history);
     const prefix = "references: ";
