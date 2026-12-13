@@ -1,5 +1,14 @@
 # OpenClinXR XR Medical Equipment Fixture Provenance
 
+## 2026-12-13 — five Sketchfab CC-BY fixtures carry their credit in their bytes
+
+`exam-table`, `hospital-bed`, `privacy-curtain-monitor`, `stretcher` and `vitals-monitor`
+now carry `asset.copyright` (title, author, CC BY 4.0, pointer at `docs/attribution.html`),
+written by `tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts` from each
+file's own sidecar `licenseChain.attribution`. Geometry, materials and animations are
+unchanged; only the glTF `asset` block moved, so the five SHA-256 cells below and the five
+sidecar hashes are re-recorded. Credits also enumerated on `docs/attribution.html`.
+
 ## Artifacts present on disk
 
 These are the only medical-equipment GLBs shipped under this directory and the only
@@ -23,22 +32,22 @@ entries in `REAL_EQUIPMENT_GLTF_BY_ID` (`apps/ui-xr/src/station-equipment.ts`).
 - `hospital-bed-sketchfab-ccby.glb` (Sketchfab CC BY 4.0 — **Hospital Bed by Matt
   LeMoine**; measure-first normalize L=2.15 W=0.98 deck≈0.585; bedside stand
   meshes dropped; see `hospital-bed-sketchfab-ccby.provenance.json`)
-- SHA-256: `d429b23ec21148c527121386d94675ef66aaa2c8171743314fe2834143ad5903`
+- SHA-256: `10e75010d0271e688af2670318ed5dc96e480ebff14395876bd3f5ece9c9e0d6`
 - `stretcher-sketchfab-ccby.glb` (Sketchfab CC BY 4.0 — **Hospital Stretcher
   Trolley by UsmanAzhar2256**; L=2.0 W=0.72 deck≈0.725; see sidecar)
-- SHA-256: `6c7ce26cbee8ee38e8118abfddccbb7fc0f36626a85f1952eee9b9fff551221a`
+- SHA-256: `aa982745fd4ef54af764e73c40187fbcd923a8976205b6f39b583fdea8f90143`
 - `exam-table-sketchfab-ccby.glb` (Sketchfab CC BY 4.0 — **Exam Table by
   orphic_oasis8**; L=1.9 W=0.70 deck≈0.575; see sidecar)
-- SHA-256: `8f7feeff376cc87c0d0ef466085c63eff553d0408b649cdac895f4854d9569d6`
+- SHA-256: `4fd9279e8b27dc224803f9766cf4b2bcd15cdab6f084dd7feafaa2436857b352`
 - `privacy-curtain-monitor-sketchfab-ccby.glb` (Sketchfab CC BY 4.0 — **Bed
   Curtain and Vital Signs Monitor by Ethan Cragun**; curtain portion only after
   the ci-w14 split — 28 parts, one touch-connected component; see sidecar)
-- SHA-256: `25786367cc9c5fa8bfe20b13910a526e3afc84fec4e6d7f7988c56ecff8fccb8`
+- SHA-256: `25bd1f1ff80c19c11c773cc03a32422567c0f61e0ec10ac28405c4b2f08dcac6`
 - `vitals-monitor-sketchfab-ccby.glb` (Sketchfab CC BY 4.0 — **Bed Curtain and
   Vital Signs Monitor by Ethan Cragun**; vital-signs-monitor portion split out
   of the composite in ci-w14 — 2 parts, one touch-connected component, kept in
   the composite's GLB-local frame; see sidecar)
-- SHA-256: `8238578e92b20de7da01014cf6d862448e65cf89f3e4d3e22dd6af7840f389cb`
+- SHA-256: `319016e64ca29c8c9ef77149439b0c1630880f2a2e3dc9fcc4b4ce4cee9d7cd6`
 - `clinic-chair-kenney-cc0.glb` (issue #646 — **Kenney Furniture Kit**, CC0,
   seat-height normalized: detected seat surface 0.24 m → 0.45 m, uniform scale
   1.875 baked into vertices; 162 real tris after the finalize station removed 8

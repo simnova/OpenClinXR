@@ -76,12 +76,13 @@
     "Base apps/ui-xr/public/generated-humanoids/peds_nurse_kevin.anny_base.obj; garmentLayers=['casual_top', 'open_cardigan'].",
     "Not full orchestrate_character (would emit ~0.8 MB stubs without anny).",
     "Not B+ realism / production / clinical readiness.",
-    "Issue #142: licence/derivative chains are mode-tagged inherited_from_base_not_reverified \u2014 not an orchestrate licence fiction."
+    "Issue #142: licence/derivative chains are mode-tagged inherited_from_base_not_reverified \u2014 not an orchestrate licence fiction.",
+    "2026-12-13 sha correction: 8acada4018 rebaked this GLB (hem-band weld fix, 8438720 -> 9024220 bytes) without updating the sidecar, leaving outputSha256 pinned to the pre-rebake bytes 5eec2ce9...; disk bytes f485f4af... are the rebake output named by that commit, so the record is re-pinned to them. No geometry claim beyond the rebake commit message."
   ],
   "claimScope": "local_role_distinct_wardrobe_rebake_not_readiness",
   "promotionGates": false,
-  "outputSha256": "5eec2ce94755584a029520b7594104d5d55f644261435579895f79de976dc972",
-  "outputBytes": 8438720,
+  "outputSha256": "f485f4af9458d68680d0ee896a9c379af5e2426c32725f267d59f5efce355d38",
+  "outputBytes": 9024220,
   "generatedAt": "2026-08-24T16:38:52.496671+00:00",
   "method": "blender_stage_on_existing_real_anny_base_obj_role_wardrobe",
   "baseObj": "apps/ui-xr/public/generated-humanoids/peds_nurse_kevin.anny_base.obj",

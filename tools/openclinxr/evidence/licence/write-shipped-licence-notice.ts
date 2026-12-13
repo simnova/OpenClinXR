@@ -1,5 +1,6 @@
 /**
- * Write each shipped humanoid's derived `asset.copyright` into its own bytes.
+ * Write each shipped humanoid's — and each CC-BY medical-equipment fixture's — derived
+ * `asset.copyright` into its own bytes.
  *
  * The notice is DERIVED, never typed: `deriveCopyrightNotice` reads the mesh names actually present
  * in the file and returns the credits its CC-BY components oblige, or `undefined` when a body owes
@@ -20,10 +21,11 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { bodyIdFromAssetPath, deriveCopyrightNotice } from "./shipped-licence-notice.js";
+import { bodyIdFromAssetPath, deriveCopyrightNotice, NOTICES_BASE_URL } from "./shipped-licence-notice.js";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 const HUMANOIDS = path.join(REPO_ROOT, "apps/ui-xr/public/generated-humanoids");
+const EQUIPMENT = path.join(REPO_ROOT, "apps/ui-xr/public/xr-assets/medical-equipment");
 
 type Glb = { json: Record<string, unknown>; jsonStart: number; jsonLength: number; bytes: Buffer };
 
@@ -65,12 +67,40 @@ function rerecordProvenance(glbPath: string): void {
   const record = JSON.parse(readFileSync(sidecar, "utf8")) as Record<string, unknown>;
   record["outputSha256"] = createHash("sha256").update(bytes).digest("hex");
   record["outputBytes"] = bytes.byteLength;
+  // Equipment sidecars pin the same identity under legacy `sha256`/`bytes` keys; humanoid
+  // sidecars do not carry those keys, so only sync them when they already exist.
+  if (typeof record["sha256"] === "string") record["sha256"] = createHash("sha256").update(bytes).digest("hex");
+  if (typeof record["bytes"] === "number") record["bytes"] = bytes.byteLength;
   record["licenceNoticeWrittenAt"] = new Date().toISOString();
   record["licenceNoticeNote"] =
     "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the "
     + "components actually present in this file. Geometry, materials and animations are unchanged; only the "
     + "glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here.";
   writeFileSync(sidecar, `${JSON.stringify(record, null, 2)}\n`, "utf8");
+}
+
+/**
+ * The licence notice for a shipped medical-equipment GLB, DERIVED from its own sidecar rather
+ * than pasted: the `licenseChain.attribution` string the download-time record carries (title,
+ * author and licence verbatim from the repo's own record), plus a pointer at this page's anchor
+ * for the file. A sidecar that requires no attribution (CC0, first-party, generated) yields
+ * `undefined`, so a no-obligation fixture carries no notice rather than a decorative one.
+ * A GLB with no sidecar yields `undefined`: without a record there is nothing to derive from,
+ * and inventing a credit is worse than leaving the gap listed.
+ */
+function equipmentCopyrightFor(bodyId: string, sidecarPath: string): string | undefined {
+  if (!existsSync(sidecarPath)) return undefined;
+  let record: Record<string, unknown>;
+  try {
+    record = JSON.parse(readFileSync(sidecarPath, "utf8")) as Record<string, unknown>;
+  } catch {
+    return undefined;
+  }
+  const chain = record["licenseChain"] as Record<string, unknown> | undefined;
+  const attribution =
+    typeof chain?.["attribution"] === "string" ? (chain["attribution"] as string).trim() : "";
+  if (chain?.["attributionRequired"] !== true || attribution.length === 0) return undefined;
+  return `Contains ${attribution}. Notices: ${NOTICES_BASE_URL}#${bodyId}`;
 }
 
 function main(): void {
@@ -113,9 +143,51 @@ function main(): void {
     process.exitCode = 1;
     return;
   }
+
+  if (existsSync(EQUIPMENT)) {
+    for (const file of readdirSync(EQUIPMENT).filter((name) => name.endsWith(".glb")).sort()) {
+      const full = path.join(EQUIPMENT, file);
+      const bodyId = bodyIdFromAssetPath(file);
+      const glb = readGlb(full);
+      const expected = equipmentCopyrightFor(bodyId, full.replace(/\.glb$/u, ".provenance.json"));
+      const asset = { ...((glb.json["asset"] as Record<string, unknown> | undefined) ?? {}) };
+      const actual = asset["copyright"];
+
+      if (expected === undefined) {
+        // No sidecar or no attribution obligation: only a stale notice is a defect.
+        if (actual === undefined) {
+          owedNothing += 1;
+          continue;
+        }
+        if (check) {
+          wrong.push(`medical-equipment/${file}: owes no attribution but carries "${String(actual)}"`);
+          continue;
+        }
+        delete asset["copyright"];
+      } else {
+        if (actual === expected) continue;
+        if (check) {
+          wrong.push(`medical-equipment/${file}: expected "${expected}", found ${JSON.stringify(actual)}`);
+          continue;
+        }
+        asset["copyright"] = expected;
+      }
+      writeGlb(full, glb, { ...glb.json, asset });
+      rerecordProvenance(full);
+      written += 1;
+      process.stdout.write(`  wrote medical-equipment/${file}\n`);
+    }
+  }
+
+  if (check && wrong.length > 0) {
+    process.stdout.write(`shipped licence notice: ${wrong.length} file(s) wrong\n`);
+    for (const line of wrong) process.stdout.write(`  - ${line}\n`);
+    process.exitCode = 1;
+    return;
+  }
   process.stdout.write(
     check
-      ? "shipped licence notice: every shipped humanoid carries the notice its components oblige.\n"
+      ? "shipped licence notice: every shipped humanoid and equipment file carries the notice its components oblige.\n"
       : `shipped licence notice: ${written} written, ${owedNothing} owe nothing.\n`,
   );
 }

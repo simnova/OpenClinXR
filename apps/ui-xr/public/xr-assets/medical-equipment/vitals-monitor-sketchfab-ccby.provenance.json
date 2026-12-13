@@ -14,8 +14,8 @@
   "optimizationMode": "length_width_deck_unit_normalize_no_decimation",
   "realismGrade": null,
   "promotionStatus": "runtime_candidate_not_readiness_gate_pass",
-  "sha256": "8238578e92b20de7da01014cf6d862448e65cf89f3e4d3e22dd6af7840f389cb",
-  "bytes": 1299044,
+  "sha256": "319016e64ca29c8c9ef77149439b0c1630880f2a2e3dc9fcc4b4ce4cee9d7cd6",
+  "bytes": 1299240,
   "measuredNormalize": {
     "lengthM": 2.001667022705078,
     "widthM": 1.8111050128936768,
@@ -129,5 +129,9 @@
       "clinical_validity",
       "quest_readiness"
     ]
-  }
+  },
+  "outputSha256": "319016e64ca29c8c9ef77149439b0c1630880f2a2e3dc9fcc4b4ce4cee9d7cd6",
+  "outputBytes": 1299240,
+  "licenceNoticeWrittenAt": "2026-12-13T17:42:01.408Z",
+  "licenceNoticeNote": "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the components actually present in this file. Geometry, materials and animations are unchanged; only the glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here."
 }

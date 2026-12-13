@@ -14,8 +14,8 @@
   "optimizationMode": "length_width_deck_unit_normalize_no_decimation",
   "realismGrade": null,
   "promotionStatus": "runtime_candidate_not_readiness_gate_pass",
-  "sha256": "d429b23ec21148c527121386d94675ef66aaa2c8171743314fe2834143ad5903",
-  "bytes": 4726800,
+  "sha256": "10e75010d0271e688af2670318ed5dc96e480ebff14395876bd3f5ece9c9e0d6",
+  "bytes": 4726972,
   "measuredNormalize": {
     "lengthM": 2.1500000953674316,
     "widthM": 0.9800000190734863,
@@ -75,11 +75,21 @@
   "finalizeStation": {
     "tool": "tools/openclinxr/asset-pipeline/equipment/finalize-equipment-glb-cli.ts",
     "appliedAt": "2026-09-16T00:00:00.000Z",
-    "measuredBefore": { "sha256": "df70210a32b88537a3837cf62b46e3b6ba19c65d71495e8ff5d61fd52111bf27", "bytes": 4727052 },
-    "measuredAfter": { "sha256": "d429b23ec21148c527121386d94675ef66aaa2c8171743314fe2834143ad5903", "bytes": 4726800 },
+    "measuredBefore": {
+      "sha256": "df70210a32b88537a3837cf62b46e3b6ba19c65d71495e8ff5d61fd52111bf27",
+      "bytes": 4727052
+    },
+    "measuredAfter": {
+      "sha256": "d429b23ec21148c527121386d94675ef66aaa2c8171743314fe2834143ad5903",
+      "bytes": 4726800
+    },
     "bytesSavedPct": 0.005,
     "claimScope": "removed one already-empty leftover node; no geometry, texture, or material changed",
-    "notEvidenceFor": ["visual_realism_change", "clinical_validity", "quest_readiness"]
+    "notEvidenceFor": [
+      "visual_realism_change",
+      "clinical_validity",
+      "quest_readiness"
+    ]
   },
   "toolVersion": "openclinxr-equipment-bank-promote-v1",
   "promotedAt": "2026-08-12T14:01:20.603529+00:00",
@@ -91,5 +101,9 @@
     "clinical_validity",
     "scoring_validity",
     "scene_placement_readiness"
-  ]
+  ],
+  "outputSha256": "10e75010d0271e688af2670318ed5dc96e480ebff14395876bd3f5ece9c9e0d6",
+  "outputBytes": 4726972,
+  "licenceNoticeWrittenAt": "2026-12-13T17:42:01.371Z",
+  "licenceNoticeNote": "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the components actually present in this file. Geometry, materials and animations are unchanged; only the glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here."
 }
