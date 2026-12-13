@@ -1,7 +1,7 @@
 {
   "buckets": {
     "D": {
-      "ceilingBytes": 254831210,
+      "ceilingBytes": 254831211,
       "ceilingFiles": 393,
       "globs": [
         ".openclinxr/**",
@@ -12,7 +12,7 @@
       "kind": "evidence data"
     },
     "E": {
-      "ceilingBytes": 11705337,
+      "ceilingBytes": 11678815,
       "ceilingFiles": null,
       "globs": [
         "tools/openclinxr/evidence/**",
@@ -21,7 +21,7 @@
       "kind": "evidence code"
     },
     "G": {
-      "ceilingBytes": 26740818,
+      "ceilingBytes": 25824426,
       "ceilingFiles": null,
       "globs": [
         "AGENTS.md",

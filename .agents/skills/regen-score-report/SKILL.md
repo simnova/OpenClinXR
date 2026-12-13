@@ -39,6 +39,6 @@ OPENCLINXR_WORKER=1 grok -p "Follow .grok/skills/regen-score-report: regen X →
 
 ## Anti-patterns
 
-- Running `docs:hygiene` / registry rewrites in the loop
+- Running registry rewrites in the loop
 - Sharing one Model Vetting output dir across parallel jobs without unique subdirs
 - Calling frontier model for pure regen when deepseek-pro + scripts suffice

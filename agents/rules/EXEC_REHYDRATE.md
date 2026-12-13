@@ -30,8 +30,8 @@ History: `tail -50 PROJECT_STATUS.md | grep` — never full ledger reads.
 - Cheap guards: `pnpm agent:alignment` then `pnpm docs:drift-check`
 - Preflight: `pnpm openclaw:preflight` (alignment + drift + lease status)
 - Lease: `pnpm openclaw:lease -- acquire --owner <role> --slice <id> --ttl-minutes 60`
-- Post-slice: `pnpm openclaw:post-slice`
-- Scheduler: `pnpm openclaw:automation-prompt` for unattended loops
+- Post-slice: update PROJECT_STATUS.md checkpoint
+- Scheduler: dequeue next slice
 
 ## State discipline — two planes (AMENDED 2026-08-04; pilot-proven simnova/agentic-eval#1)
 - **COLD (durable / strategic / code-coupled) → files ONLY:** `PROJECT_STATUS.md` snapshot header + Strategic Grouping Plan, worker-backlog, registered artifacts, `agents/**` memory, and the code. Stable, offline-durable, the rehydration fast-path.

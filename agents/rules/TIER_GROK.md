@@ -7,7 +7,7 @@ the Grok code harness. Codex Desktop, Cursor Task defaults, and Moonbridge bridg
 governed by it and were paying for it anyway.
 
 Now only the skill's one-line description stays resident; the body loads when a turn is actually
-about Grok spawning, tier selection, or `pnpm grok:tier:*`.
+about Grok spawning or tier selection.
 
 Nothing was changed or deleted — the content is verbatim in the skill.
 

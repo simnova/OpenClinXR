@@ -33,7 +33,7 @@ If post-execution / post-capture evidence shows **no visible delta** (sub-pixel 
 
 ## Enforcement
 - Orchestration coordinator (Composer main thread embodying chief-coordinator role) owns selection + scope expansion decisions per the mandate in agentic-lexicon.md.
-- When spawning via `pnpm grok:agent:spawn-spec`, the baked Persona + "ORCHESTRATION COORDINATOR CHUNK VISIBILITY / NOTICEABILITY MANDATE" line in `buildRepoAgentSpawnPrompt` (grok-repo-agent-spawn.ts) carries the rule to all asset-pipeline-lead / xr-systems-architect / skeptic subs.
+- When spawning via the repo agent spawn prompt, the baked Persona + "ORCHESTRATION COORDINATOR CHUNK VISIBILITY / NOTICEABILITY MANDATE" line in `buildRepoAgentSpawnPrompt` (grok-repo-agent-spawn.ts) carries the rule to all asset-pipeline-lead / xr-systems-architect / skeptic subs.
 - In state updates (only the 3 MDs): every checkpoint must cite "Per visibility/noticeability rule..." when relevant and record whether visible delta was achieved or scope was expanded.
 - On heartbeat / post-slice / run-next: if last chunk left no visible evidence, the dequeue must prioritize an expansion or a new visible-impact slice.
 

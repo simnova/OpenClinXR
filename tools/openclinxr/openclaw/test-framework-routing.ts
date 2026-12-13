@@ -23,13 +23,13 @@
  *   self-bootstraps a local API + file sink, so `playwright test <paths>`
  *   from the repo root relies on defaults (no `-c` flag: config edits are
  *   out of scope) plus the spec's own bootstrap.
- * - `node --test` group keeps the run-tools-tests budgets exactly:
+ * - `node --test` group keeps the tools budgets exactly:
  *   `--import tsx --test --test-concurrency=2`, no `--test-force-exit`.
  *
  * Design (coverage-preserving, fail closed):
  * - Framework is decided per FILE by actual VALUE imports via the TypeScript
  *   AST (`typescript` is an existing root dep, same visitor discipline as
- *   run-tools-tests): bare `@playwright/test` (exact; subpaths such as
+ *   this router): bare `@playwright/test` (exact; subpaths such as
  *   `@playwright/test/reporter` are node-usable reporter utilities, not the
  *   test runner, so exact-match avoids misrouting) plus the canonical owned
  *   facade by PRECISE repo-relative path AND verified origin (the facade file
@@ -594,7 +594,7 @@ export function buildPlaywrightTestArgs(filesRel: readonly string[]): string[] {
 }
 
 /**
- * Node:test execution args. Budgets mirror run-tools-tests exactly:
+ * Node:test execution args. Budgets mirror the tools runner exactly:
  * `--import tsx --test --test-concurrency=2`, no `--test-force-exit`.
  */
 export function buildNodeTestArgs(filesAbs: readonly string[]): string[] {

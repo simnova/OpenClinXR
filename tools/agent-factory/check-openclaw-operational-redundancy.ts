@@ -1,20 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 export type OperationalRedundancyInput = {
   packageJson: { scripts?: Record<string, string> };
   files: Record<string, string>;
-  enforceSliceTokenLedger?: boolean;
-  /**
-   * Whether tools/openclinxr/openclaw/codex-bothy-event-monitor.ts exists.
-   *
-   * Injected at the CLI boundary rather than read here, because `files` is built by mapping
-   * readFileSync over requiredFiles - an absent entry THROWS rather than reporting, so an optional
-   * file cannot live in that map. Defaults to false, which keeps the strict pre-monitor behaviour
-   * for any caller that omits it: the Stop registration stays required unless a monitor is proven
-   * present. Fail-closed on omission is deliberate.
-   */
-  codexEventMonitorPresent?: boolean;
 };
 
 export type OperationalRedundancyFailure = {
@@ -43,56 +32,7 @@ const requiredScripts: Record<string, string> = {
   "openclaw:automation-prompt": "tsx tools/agent-factory/check-openclaw-operational-redundancy.ts --print-automation-prompt",
   "openclaw:run-next": "tsx tools/openclinxr/openclaw/openclaw-slice-runner.ts",
   "openclaw:watchdog": "tsx tools/openclinxr/openclaw/openclaw-slice-runner.ts --watchdog",
-  "openclaw:slice-token:start": "tsx tools/openclinxr/openclaw/grok-tier-cli.ts slice-start",
-  "openclaw:slice-token:finish": "tsx tools/openclinxr/openclaw/grok-tier-cli.ts post-slice",
-  "grok:tier:slice-start": "tsx tools/openclinxr/openclaw/grok-tier-cli.ts slice-start",
-  "grok:tier:post-slice": "tsx tools/openclinxr/openclaw/grok-tier-cli.ts post-slice",
 };
-
-export function extractRecentCheckpointLines(planText: string, maxLines = 3): string[] {
-  const perSliceIdx = planText.indexOf("## Per-Slice Checkpoints");
-  if (perSliceIdx >= 0) {
-    const section = planText.slice(perSliceIdx);
-    const blocks = section
-      .split(/\n### /u)
-      .slice(1, maxLines + 1)
-      .map((block) => block.trim());
-    if (blocks.length > 0) {
-      return blocks;
-    }
-  }
-  return planText
-    .split("\n")
-    .filter((line) => /^\d{4}-\d{2}-\d{2}/.test(line.trim()))
-    .slice(0, maxLines);
-}
-
-export function validateLatestSliceTokenLedger(planText: string): OperationalRedundancyFailure | null {
-  const perSliceIdx = planText.indexOf("## Per-Slice Checkpoints");
-  if (perSliceIdx >= 0) {
-    const section = planText.slice(perSliceIdx, perSliceIdx + 6000);
-    const firstBlock = section.split(/\n### /u)[1] ?? "";
-    if (firstBlock.includes("Token introspection:")) {
-      return null;
-    }
-  }
-
-  const checkpoints = extractRecentCheckpointLines(planText);
-  if (checkpoints.length === 0) {
-    return {
-      file: "PROJECT_STATUS.md",
-      message: "snapshot missing dated checkpoint lines for per-slice token ledger",
-    };
-  }
-  if (!checkpoints.some((block) => block.includes("Token introspection:"))) {
-    return {
-      file: "PROJECT_STATUS.md",
-      message:
-        "latest checkpoint missing Token introspection line; run pnpm openclaw:slice-token:start → slice work → pnpm openclaw:slice-token:finish and paste stateRecordLine before commit",
-    };
-  }
-  return null;
-}
 
 const requiredFiles = [
   "README.md",
@@ -228,12 +168,6 @@ export function buildOperationalRedundancyReport(input: OperationalRedundancyInp
   // contains "Stop" as a substring, so `codexHooks.includes("Stop")` was satisfied by the SubagentStop
   // registration and could never fail while that existed. The load-bearing assertion is, and always
   // was, the command string below. Verified against the live failure, which named only the command.
-  if (!codexHooks.includes("pnpm codex:hook -- stop") && input.codexEventMonitorPresent !== true) {
-    failures.push({
-      file: ".codex/hooks.json",
-      message: "missing Codex lifecycle hook marker: pnpm codex:hook -- stop",
-    });
-  }
 
   const autonomyPolicy = input.files["tools/openclinxr/openclaw/autonomy-policy-messages.ts"] ?? "";
   for (const marker of [
@@ -319,31 +253,19 @@ export function buildOperationalRedundancyReport(input: OperationalRedundancyInp
     failures.push({ file: "README.md", message: "top-level README must keep copy-paste kickoff prompts for tool switching" });
   }
 
-  if (input.enforceSliceTokenLedger) {
-    const tokenFailure = validateLatestSliceTokenLedger(input.files["PROJECT_STATUS.md"] ?? "");
-    if (tokenFailure) failures.push(tokenFailure);
-  }
-
   return { ok: failures.length === 0, failures, automationPrompt };
 }
-
-const CODEX_BOTHY_EVENT_MONITOR_PATH = "tools/openclinxr/openclaw/codex-bothy-event-monitor.ts";
 
 function loadInput(): OperationalRedundancyInput {
   const files = Object.fromEntries(requiredFiles.map((file) => [file, readFileSync(file, "utf8")]));
   return {
     files,
     packageJson: JSON.parse(readFileSync("package.json", "utf8")) as { scripts?: Record<string, string> },
-    codexEventMonitorPresent: existsSync(CODEX_BOTHY_EVENT_MONITOR_PATH),
   };
 }
 
 async function main(): Promise<void> {
-  const enforceSliceTokenLedger = process.argv.includes("--post-slice");
-  const report = buildOperationalRedundancyReport({
-    ...loadInput(),
-    enforceSliceTokenLedger,
-  });
+  const report = buildOperationalRedundancyReport(loadInput());
   if (process.argv.includes("--print-automation-prompt")) {
     if (report.automationPrompt) {
       console.log(report.automationPrompt);

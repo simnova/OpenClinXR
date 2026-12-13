@@ -126,7 +126,7 @@ describe("role-harness-policy", () => {
       expect(repoRoleHarnessPolicies.some((p) => p.roleId === "pmo")).toBe(true);
     });
 
-    it("pmo owns temporal cadence writeRoots and hygiene CLIs", () => {
+    it("pmo owns temporal cadence writeRoots and worktree CLI", () => {
       const policy = getRepoRoleHarnessPolicy("pmo");
       expect(policy).toBeDefined();
       expect(policy?.policyTier).toBe("standard_execution");
@@ -134,12 +134,11 @@ describe("role-harness-policy", () => {
       expect(policy?.pathScope.writeRoots).toEqual(
         expect.arrayContaining([
           "docs/agent-ops/DOC-HYGIENE-CADENCE.md",
-          ".openclinxr/docs-hygiene/**",
           "agents/coordinator/pmo/**",
         ]),
       );
       expect(policy?.pathScope.preferredCli).toEqual(
-        expect.arrayContaining(["pnpm docs:hygiene:run", "pnpm docs:hygiene:session-start"]),
+        expect.arrayContaining(["pnpm openclaw:worktree:list"]),
       );
       expect(policy?.pathScope.forbidden).toEqual(
         expect.arrayContaining(["apps/**", "packages/**", "docs/agent-ops/PATH-SCOPE.md"]),
@@ -165,7 +164,7 @@ describe("role-harness-policy", () => {
         expect.arrayContaining(["apps/**", "packages/**", "docs/agent-ops/PATH-SCOPE.md"]),
       );
       expect(policy?.pathScope.preferredCli).toEqual(
-        expect.arrayContaining(["pnpm docs:archive status", "rg"]),
+        expect.arrayContaining(["rg"]),
       );
       const tools = disallowedToolsForRole("archivist", policy!);
       expect(tools).toEqual(
@@ -816,7 +815,7 @@ describe("role-harness-policy", () => {
             "packages/openclinxr/factory-stations/src/lip_sync/run.ts",
             "packages/openclinxr/factory-stations/consumes.json",
             "tools/openclinxr/dark-factory/multi-case-runner.ts",
-            "packages/openclinxr/factory-stations/arch-index.json",
+            "packages/openclinxr/factory-stations/package.json",
           ],
           getRolePathScope("implementation-planning-lead"),
         ).ok,
@@ -825,7 +824,7 @@ describe("role-harness-policy", () => {
         assertTouchedWithinWriteRoots(
           [
             "packages/openclinxr/xr-capacity/src/index.ts",
-            "packages/openclinxr/xr-capacity/arch-index.json",
+            "packages/openclinxr/xr-capacity/package.json",
             "tools/openclinxr/evidence/quest-capacity/browser-check.ts",
             "tools/openclinxr/evidence/consumes.json",
             "apps/ui-xr/src/static-assets.test.ts",
@@ -853,7 +852,7 @@ describe("role-harness-policy", () => {
       ).toBe(true);
       expect(
         assertTouchedWithinWriteRoots(
-          ["agents/coordinator/pmo/score-history.json"],
+          ["agents/coordinator/pmo/memory.md"],
           getRolePathScope("pmo"),
         ).ok,
       ).toBe(true);
@@ -900,7 +899,7 @@ describe("role-harness-policy", () => {
           "docs/openclinxr/doc-authority-registry-2026-05-27.json",
           "tools/openclinxr/evidence/check-license-policy.ts",
           "agents/coordinator/hrbp/index.json",
-          "agents/coordinator/pmo/score-history.json",
+          "agents/coordinator/pmo/memory.md",
         ],
         scope,
       );

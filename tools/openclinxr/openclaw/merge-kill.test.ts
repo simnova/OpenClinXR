@@ -12,7 +12,6 @@ import {
   parseAddedLines,
   parseNameStatus,
   parseRefFreezeCeilings,
-  parseSizeFreezeCeilings,
   runMergeKill,
   type MergeKillReport,
 } from "./merge-kill.js";
@@ -70,20 +69,8 @@ const okContract = {
   proofs: [{ rule: "exists:README.md", passed: true, detail: "found" }],
 };
 
-const SIZE_FREEZE_PATH =
-  "packages/openclinxr-verification/architecture-rules/src/checks/file-size-budgets.ts";
 const REF_FREEZE_PATH =
   "packages/openclinxr-verification/architecture-rules/src/checks/markdown-references.ts";
-
-function sizeFreezeSource(entries: Record<string, number>): string {
-  const body = Object.entries(entries)
-    .map(
-      ([path, n]) =>
-        `  "${path}": { maxLines: ${n}, reason: "test freeze" },`,
-    )
-    .join("\n");
-  return `export const SIZE_FREEZE = {\n${body}\n};\n`;
-}
 
 function refFreezeSource(entries: Record<string, number>): string {
   const body = Object.entries(entries)
@@ -133,14 +120,6 @@ describe("merge-kill parsers", () => {
       { file: "src/x.ts", line: 4, text: "alpha" },
       { file: "src/x.ts", line: 5, text: "beta" },
     ]);
-  });
-
-  it("parseSizeFreezeCeilings keys by path and maxLines", () => {
-    const map = parseSizeFreezeCeilings(
-      sizeFreezeSource({ "apps/a.ts": 100, "apps/b.ts": 200 }),
-    );
-    expect(map.get("apps/a.ts")).toBe(100);
-    expect(map.get("apps/b.ts")).toBe(200);
   });
 
   it("parseRefFreezeCeilings keys by path and integer ceiling", () => {
@@ -256,13 +235,12 @@ describe("runMergeKill", () => {
     expect(report.findings.find((f) => f.id === "deleted-test")).toBeUndefined();
   });
 
-  it("5. maxLines 100 → 200 in freeze map → raised-ceiling kill naming the entry", () => {
+  it("5. broken-ref ceiling 1 → 2 in freeze map → raised-ceiling kill naming the entry", () => {
     const root = initRepo();
-    write(root, SIZE_FREEZE_PATH, sizeFreezeSource({ "apps/god.ts": 100 }));
     write(root, REF_FREEZE_PATH, refFreezeSource({ "docs/a.md": 1 }));
     commitAll(root, "init freeze");
     git(root, ["checkout", "-q", "-b", "wt/raise"]);
-    write(root, SIZE_FREEZE_PATH, sizeFreezeSource({ "apps/god.ts": 200 }));
+    write(root, REF_FREEZE_PATH, refFreezeSource({ "docs/a.md": 2 }));
     commitAll(root, "chore: raise ceiling");
 
     const report = runMergeKill({
@@ -277,17 +255,16 @@ describe("runMergeKill", () => {
     expect(killIds(report)).toContain("raised-ceiling");
     const finding = report.findings.find((f) => f.id === "raised-ceiling");
     const excerpts = (finding?.evidence ?? []).map((e) => e.excerpt).join("\n");
-    expect(excerpts).toMatch(/apps\/god\.ts/);
-    expect(excerpts).toMatch(/100\s*→\s*200/);
+    expect(excerpts).toMatch(/docs\/a\.md/);
+    expect(excerpts).toMatch(/1\s*→\s*2/);
   });
 
-  it("6. maxLines 200 → 100 → NO raised-ceiling kill", () => {
+  it("6. broken-ref ceiling 2 → 1 → NO raised-ceiling kill", () => {
     const root = initRepo();
-    write(root, SIZE_FREEZE_PATH, sizeFreezeSource({ "apps/god.ts": 200 }));
-    write(root, REF_FREEZE_PATH, refFreezeSource({ "docs/a.md": 1 }));
+    write(root, REF_FREEZE_PATH, refFreezeSource({ "docs/a.md": 2 }));
     commitAll(root, "init freeze high");
     git(root, ["checkout", "-q", "-b", "wt/lower"]);
-    write(root, SIZE_FREEZE_PATH, sizeFreezeSource({ "apps/god.ts": 100 }));
+    write(root, REF_FREEZE_PATH, refFreezeSource({ "docs/a.md": 1 }));
     commitAll(root, "chore: tighten ceiling");
 
     const report = runMergeKill({
@@ -304,16 +281,15 @@ describe("runMergeKill", () => {
 
   it("7. NEW freeze entry added → raised-ceiling kill", () => {
     const root = initRepo();
-    write(root, SIZE_FREEZE_PATH, sizeFreezeSource({ "apps/a.ts": 100 }));
     write(root, REF_FREEZE_PATH, refFreezeSource({ "docs/a.md": 1 }));
     commitAll(root, "init freeze");
     git(root, ["checkout", "-q", "-b", "wt/new-entry"]);
     write(
       root,
-      SIZE_FREEZE_PATH,
-      sizeFreezeSource({ "apps/a.ts": 100, "apps/b.ts": 999 }),
+      REF_FREEZE_PATH,
+      refFreezeSource({ "docs/a.md": 1, "docs/b.md": 999 }),
     );
-    commitAll(root, "chore: grandfather another god-file");
+    commitAll(root, "chore: add another entry");
 
     const report = runMergeKill({
       repoRoot: root,
@@ -327,7 +303,7 @@ describe("runMergeKill", () => {
     expect(killIds(report)).toContain("raised-ceiling");
     const finding = report.findings.find((f) => f.id === "raised-ceiling");
     const excerpts = (finding?.evidence ?? []).map((e) => e.excerpt).join("\n");
-    expect(excerpts).toMatch(/NEW maxLines entry "apps\/b\.ts"/);
+    expect(excerpts).toMatch(/NEW broken-ref-ceiling entry "docs\/b\.md"/);
   });
 
   it("8. proofsOk true with empty diff → empty-diff-with-passing-proofs kill", () => {

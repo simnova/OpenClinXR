@@ -1,7 +1,6 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { exportedSymbols } from "./export-surface-budgets.js";
 
 /**
  * Which test files import a symbol from their OWN package entrypoint that the entrypoint does not
@@ -44,6 +43,34 @@ export const REPO_ROOT = join(HERE, "..", "..", "..", "..", "..");
 const PACKAGE_ROOTS = ["packages/openclinxr", "packages/openclinxr-verification", "packages/cellix"];
 const SKIP_DIRS = new Set(["node_modules", "dist", ".git", ".turbo", "coverage"]);
 const NAMED_IMPORT = /import\s+\{([^}]*)\}\s+from\s+"([^"]+)"/gmu;
+const DECLARED_EXPORT =
+  /^export (?:declare )?(?:async )?(?:function|const|class|type|interface|enum|let|var)\s+(\w+)/gmu;
+const NAMED_EXPORT_BLOCK = /^export (?:type )?\{([^}]*)\}/gmu;
+const STAR_EXPORT = /^export \* from "([^"]+)"/gmu;
+
+function exportedSymbols(entry: string, seen: Set<string> = new Set()): Set<string> {
+  if (!existsSync(entry)) return new Set();
+  const real = realpathSync(entry);
+  if (seen.has(real)) return new Set();
+  seen.add(real);
+  const text = readFileSync(real, "utf8");
+  const out = new Set<string>();
+  for (const match of text.matchAll(DECLARED_EXPORT)) out.add(match[1] ?? "");
+  for (const match of text.matchAll(NAMED_EXPORT_BLOCK)) {
+    for (const part of (match[1] ?? "").split(",")) {
+      const name = part.trim().split(" as ").pop()?.replace(/^type\s+/u, "").trim();
+      if (name !== undefined && name !== "") out.add(name);
+    }
+  }
+  for (const match of text.matchAll(STAR_EXPORT)) {
+    const target = match[1] ?? "";
+    if (!target.startsWith(".")) continue;
+    const resolved = resolve(dirname(real), target.replace(/\.js$/u, ".ts"));
+    for (const symbol of exportedSymbols(resolved, seen)) out.add(symbol);
+  }
+  out.delete("");
+  return out;
+}
 
 export type UnresolvedEntrypointImport = {
   file: string;

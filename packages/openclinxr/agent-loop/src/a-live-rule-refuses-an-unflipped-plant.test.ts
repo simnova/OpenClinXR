@@ -25,7 +25,7 @@ import { DONE_WHEN_RULE_VOCABULARY, evaluateDoneWhenRule, isKnownDoneWhenRule } 
  *
  * FIXTURES ARE REAL FILES ON MAIN, not synthetic:
  *   the-shipped-room-matches-its-declared-shape.test.ts   1 expected fail  (#227, unlanded)
- *   a-recovered-session-is-not-a-death.test.ts            0 expected fail  (#567, landed green)
+ *   handoff.test.ts                                   0 expected fail  (landed green)
  *
  * claimScope: whether `done_when` can express "the planted REDs are flipped".
  * notEvidenceFor: whether any plant's assertions are correct, or `run:`'s own behaviour, which this
@@ -59,7 +59,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", 
 // column that caught it, which is why it exists. This fixture has exactly one it.fails clause
 // and its `run:` exits zero, which clause (4) needs.
 const UNFLIPPED = "packages/openclinxr/stations/cast-fleet-evidence/src/cast-fleet/every-cast-actor-has-a-phenotype.test.ts";
-const FLIPPED = "tools/openclinxr/openclaw/a-recovered-session-is-not-a-death.test.ts";
+const FLIPPED = "tools/openclinxr/openclaw/handoff.test.ts";
 const evaluate = (rule: string) => evaluateDoneWhenRule(ROOT, rule, "issue-570", {});
 
 describe("a live: rule refuses an unflipped plant", () => {

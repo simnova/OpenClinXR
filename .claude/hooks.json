@@ -22,16 +22,6 @@
         ]
       },
       {
-        "matcher": "Task|spawn_subagent|subagent",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "echo 'PreToolUse tier guard: spawn repo-defined agents only (agents/**). Use pnpm grok:agent:spawn-spec --role <id>, not generic Cursor Task.'; pnpm grok:agent:consult -- --consult orchestration 2>/dev/null | head -5 || true",
-            "timeout": 10
-          }
-        ]
-      },
-      {
         "matcher": "search_replace|write|Edit",
         "hooks": [
           {
@@ -67,7 +57,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if [ \"${OPENCLINXR_WORKER:-0}\" = \"1\" ] || [ \"${OPENCLINXR_WORKER:-}\" = \"true\" ] || [ -n \"${GROK_SUBAGENT:-}\" ]; then echo 'Stop autonomy: skipped (worker/subagent; parent owns continuation)'; exit 0; fi; pnpm grok:hook -- stop 2>/dev/null || pnpm codex:hook -- stop; pnpm grok:tier:post-slice 2>/dev/null | tail -5 || true",
+            "command": "if [ \"${OPENCLINXR_WORKER:-0}\" = \"1\" ] || [ \"${OPENCLINXR_WORKER:-}\" = \"true\" ] || [ -n \"${GROK_SUBAGENT:-}\" ]; then echo 'Stop autonomy: skipped (worker/subagent; parent owns continuation)'; exit 0; fi; pnpm grok:hook -- stop 2>/dev/null || pnpm codex:hook -- stop; true",
             "timeout": 60
           }
         ]
@@ -76,7 +66,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if [ \"${OPENCLINXR_WORKER:-0}\" = \"1\" ] || [ \"${OPENCLINXR_WORKER:-}\" = \"true\" ] || [ -n \"${GROK_SUBAGENT:-}\" ]; then echo 'Stop tier: skipped (worker/subagent; parent owns post-slice)'; exit 0; fi; pnpm grok:hook -- stop 2>/dev/null || pnpm codex:hook -- stop; echo 'Stop tier introspection:'; pnpm grok:tier:post-slice 2>/dev/null | tail -12 || echo 'Run: pnpm grok:tier:slice-start at slice begin; pnpm grok:tier:post-slice at end'",
+            "command": "if [ \"${OPENCLINXR_WORKER:-0}\" = \"1\" ] || [ \"${OPENCLINXR_WORKER:-}\" = \"true\" ] || [ -n \"${GROK_SUBAGENT:-}\" ]; then echo 'Stop tier: skipped (worker/subagent; parent owns post-slice)'; exit 0; fi; pnpm grok:hook -- stop 2>/dev/null || pnpm codex:hook -- stop; echo 'Stop tier introspection:'; true",
             "timeout": 60
           }
         ]
@@ -88,15 +78,6 @@
           {
             "type": "command",
             "command": "if [ \"${OPENCLINXR_WORKER:-0}\" = \"1\" ] || [ \"${OPENCLINXR_WORKER:-}\" = \"true\" ] || [ -n \"${GROK_SUBAGENT:-}\" ]; then exit 0; fi; pnpm grok:hook -- pre-compact 2>/dev/null || pnpm codex:hook -- pre-compact",
-            "timeout": 15
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "if [ \"${OPENCLINXR_WORKER:-0}\" = \"1\" ] || [ \"${OPENCLINXR_WORKER:-}\" = \"true\" ] || [ -n \"${GROK_SUBAGENT:-}\" ]; then exit 0; fi; echo 'PreCompact tier introspection: re-read snapshot blocks only; run pnpm grok:tier:brief; downgrade scouts to explore+flash after compaction.'; pnpm grok:tier:brief 2>/dev/null | head -12 || true",
             "timeout": 15
           }
         ]
@@ -125,15 +106,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if [ \"${OPENCLINXR_WORKER:-0}\" = \"1\" ] || [ \"${OPENCLINXR_WORKER:-}\" = \"true\" ] || [ -n \"${GROK_SUBAGENT:-}\" ]; then echo 'Tier introspect: skipped (worker/subagent)'; exit 0; fi; echo 'Grok tier routing (grok-harness-only): before delegating read-only work use spawn_subagent explore+deepseek-v4-flash, NOT Cursor Task. Run pnpm grok:tier:brief for introspection prompts.'; pnpm grok:tier:brief 2>/dev/null | head -20 || echo 'Run: pnpm grok:tier:introspect after install'",
-            "timeout": 20
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
             "command": "if [ \"${OPENCLINXR_WORKER:-0}\" = \"1\" ] || [ \"${OPENCLINXR_WORKER:-}\" = \"true\" ] || [ -n \"${GROK_SUBAGENT:-}\" ]; then echo 'SessionStart coord: skipped (worker/subagent)'; exit 0; fi; pnpm grok:hook -- session-start 2>/dev/null || true; pnpm openclaw:lease -- status 2>/dev/null || true",
             "timeout": 15
           }
@@ -143,25 +115,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if [ \"${OPENCLINXR_WORKER:-0}\" = \"1\" ] || [ \"${OPENCLINXR_WORKER:-}\" = \"true\" ] || [ -n \"${GROK_SUBAGENT:-}\" ] || { git_top=\"$(git rev-parse --show-toplevel 2>/dev/null)\" && case \"$git_top\" in *\".grok/worktrees\"*) true ;; *) false ;; esac; }; then echo 'DOC HYGIENE: skipped (worker/subagent session or managed worktree; OPENCLINXR_WORKER, GROK_SUBAGENT, or .grok/worktrees toplevel)'; exit 0; fi; pnpm docs:hygiene:session-start -- --auto-run 2>/dev/null || echo 'DOC HYGIENE: run pnpm docs:hygiene:session-start -- --auto-run (install/tsx if needed)'",
-            "timeout": 300
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "if [ \"${OPENCLINXR_WORKER:-0}\" = \"1\" ] || [ -n \"${GROK_SUBAGENT:-}\" ]; then exit 0; fi; S=.openclinxr/openclaw/factory-pulse-last.json; if [ -f \"$S\" ] && [ -n \"$(find \"$S\" -mmin +90 2>/dev/null)\" ]; then echo \"FACTORY PULSE STALE: last run $(date -r \"$S\" -u +%Y-%m-%dT%H:%M:%SZ)\"; fi; pnpm openclinxr:factory-pulse || true",
-            "timeout": 300
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "if [ \"${OPENCLINXR_WORKER:-0}\" = \"1\" ] || [ \"${OPENCLINXR_WORKER:-}\" = \"true\" ] || [ -n \"${GROK_SUBAGENT:-}\" ]; then echo 'SessionStart: worker/subagent — skip CEO rehydrate banner'; exit 0; fi; echo 'SessionStart: Composer = primary OpenClaw orchestrator (chief-coordinator). Rehydrate PROJECT_STATUS.md snapshot (~60 lines) + LEX_AGENTIC.md. Cheap consult: pnpm grok:tier:brief 2>/dev/null || true; pnpm openclaw:lease -- status 2>/dev/null || true'",
+            "command": "if [ \"${OPENCLINXR_WORKER:-0}\" = \"1\" ] || [ \"${OPENCLINXR_WORKER:-}\" = \"true\" ] || [ -n \"${GROK_SUBAGENT:-}\" ]; then echo 'SessionStart: worker/subagent \u2014 skip CEO rehydrate banner'; exit 0; fi; echo 'SessionStart: Composer = primary OpenClaw orchestrator (chief-coordinator). Rehydrate PROJECT_STATUS.md snapshot (~60 lines) + LEX_AGENTIC.md. pnpm openclaw:lease -- status 2>/dev/null || true'",
             "timeout": 10
           }
         ]

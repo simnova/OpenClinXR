@@ -70,9 +70,8 @@ export const PROTECTED_POLICY_PATHS: readonly string[] = [
   "docs/openclinxr/openclaw-tool-adapters-2026-05-27.md",
 ] as const;
 
-/** Ceiling-map files — SIZE_FREEZE / broken-reference maps live here. */
+/** Ceiling-map files — broken-reference maps live here. */
 const FREEZE_RATCHET_PATHS: readonly string[] = [
-  "packages/openclinxr-verification/architecture-rules/src/checks/file-size-budgets.ts",
   "packages/openclinxr-verification/architecture-rules/src/checks/markdown-references.ts",
 ] as const;
 

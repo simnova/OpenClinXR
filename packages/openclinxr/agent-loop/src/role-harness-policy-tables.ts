@@ -45,7 +45,7 @@ export function buildRoleHarnessPolicies(): RepoRoleHarnessPolicy[] {
       recommendedSkills: ["openclinxr-openclaw"],
       moonbridgeAssistOnCodex: true,
       writeScopeNote:
-        "Docs warehouse retrieval only: read docs/_archive + manifests + REVISION-INDEX/DOC-WAREHOUSE. Prefer zero writes; optional notes under .openclinxr/docs-archive/**. Never rewrite hot SSOT or product code. Manifests owned by pnpm docs:archive CLI.",
+        "Docs warehouse retrieval only: read docs/_archive + manifests + REVISION-INDEX/DOC-WAREHOUSE. Prefer zero writes; optional notes under .openclinxr/docs-archive/**. Never rewrite hot SSOT or product code. Manifests owned by the doc authority registry.",
       pathScope: getRolePathScope("archivist"),
     },
     {
@@ -56,7 +56,7 @@ export function buildRoleHarnessPolicies(): RepoRoleHarnessPolicy[] {
       recommendedSkills: ["openclinxr-openclaw"],
       moonbridgeAssistOnCodex: true,
       writeScopeNote:
-        "PMO temporal cadence: DOC-HYGIENE-CADENCE, TEMPORAL-DECISIONS catalog/queue, REVISION-INDEX, hygiene last-run, weekly script. Prefer CLIs (docs:hygiene:*, temporal:review, docs:archive). Never product IC; never agent roster (hrbp); never cold rewrite (archivist). Analysis of due items is analysisOwnerRole — PMO only catalogs/surfaces/queues.",
+        "PMO temporal cadence: DOC-HYGIENE-CADENCE, TEMPORAL-DECISIONS catalog/queue, REVISION-INDEX, hygiene last-run, weekly script. Never product IC; never agent roster (hrbp); never cold rewrite (archivist). Analysis of due items is analysisOwnerRole — PMO only catalogs/surfaces/queues.",
       pathScope: getRolePathScope("pmo"),
     },
     {

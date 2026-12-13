@@ -4,13 +4,6 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { resetCoordinationRootCache } from "./coordination-root.js";
 import {
-  debtDelta,
-  evaluateTripwire,
-  formatScorecard,
-  type Scorecard,
-  writeScorecardSnapshot,
-} from "./delegation-scorecard.js";
-import {
   assertLoopNotPaused,
   cliSignalsStillTrue,
   LOOP_PAUSE_HISTORY,
@@ -31,22 +24,6 @@ function tempCoordRoot(prefix: string): string {
   return root;
 }
 
-function cardWithDebt(
-  brokenReferenceCeilings: number,
-  sizeFreezeEntries: number,
-): Scorecard {
-  return {
-    totalDispatched: 0,
-    landed: 0,
-    reverted: 0,
-    landRate: 0,
-    durabilityRate: 0,
-    medianTurns: undefined,
-    byModel: {},
-    debt: { brokenReferenceCeilings, sizeFreezeEntries },
-    notes: [],
-  };
-}
 
 const debtRoseSignal = (refs: number, size: number): TripwireSignal => ({
   id: "debt-rose",
@@ -299,84 +276,6 @@ describe("loop-pause resumeLoop refusals and audit", () => {
   });
 });
 
-describe("debtDelta and evaluateTripwire", () => {
-  it("debtDelta with no snapshot -> rose: false and writes a baseline", () => {
-    const coord = tempCoordRoot("debt-delta-baseline-");
-    try {
-      const card = cardWithDebt(100, 50);
-      const delta = debtDelta(coord, card);
-      expect(delta.rose).toBe(false);
-      expect(delta.brokenReferenceCeilings).toBe(0);
-      expect(delta.sizeFreezeEntries).toBe(0);
-      // Baseline on disk under shared root.
-      const snap = readFileSync(
-        join(coord, ".openclinxr/openclaw/scorecard-snapshot.json"),
-        "utf8",
-      );
-      expect(snap).toContain('"brokenReferenceCeilings": 100');
-      expect(snap).toContain('"sizeFreezeEntries": 50');
-    } finally {
-      rmSync(coord, { recursive: true, force: true });
-    }
-  });
-
-  it("debtDelta after debt increases -> rose: true with the right per-figure deltas", () => {
-    const coord = tempCoordRoot("debt-delta-up-");
-    try {
-      writeScorecardSnapshot(coord, cardWithDebt(100, 50));
-      const delta = debtDelta(coord, cardWithDebt(103, 52));
-      expect(delta.rose).toBe(true);
-      expect(delta.brokenReferenceCeilings).toBe(3);
-      expect(delta.sizeFreezeEntries).toBe(2);
-    } finally {
-      rmSync(coord, { recursive: true, force: true });
-    }
-  });
-
-  it("debtDelta after debt decreases -> rose: false", () => {
-    const coord = tempCoordRoot("debt-delta-down-");
-    try {
-      writeScorecardSnapshot(coord, cardWithDebt(100, 50));
-      const delta = debtDelta(coord, cardWithDebt(90, 40));
-      expect(delta.rose).toBe(false);
-      expect(delta.brokenReferenceCeilings).toBe(-10);
-      expect(delta.sizeFreezeEntries).toBe(-10);
-    } finally {
-      rmSync(coord, { recursive: true, force: true });
-    }
-  });
-
-  it("evaluateTripwire emits exactly one debt-rose when debt rises and none when it falls", () => {
-    const coord = tempCoordRoot("eval-tripwire-");
-    try {
-      writeScorecardSnapshot(coord, cardWithDebt(10, 10));
-      const up = evaluateTripwire(coord, cardWithDebt(11, 10));
-      expect(up).toHaveLength(1);
-      expect(up[0]?.id).toBe("debt-rose");
-
-      // Fall: re-baseline then decrease so rose is false.
-      writeScorecardSnapshot(coord, cardWithDebt(11, 10));
-      const down = evaluateTripwire(coord, cardWithDebt(10, 10));
-      expect(down).toHaveLength(0);
-    } finally {
-      rmSync(coord, { recursive: true, force: true });
-    }
-  });
-
-  it("existing scorecard format still works without debtDelta opts", () => {
-    // Regression guard for formatScorecard(card) callers.
-    const formatted = formatScorecard(cardWithDebt(1, 1));
-    expect(formatted).toMatch(/ratchet debt/);
-    expect(formatted).not.toMatch(/debt delta/);
-
-    const withDelta = formatScorecard(cardWithDebt(1, 1), {
-      debtDelta: { brokenReferenceCeilings: 0, sizeFreezeEntries: 1, rose: true },
-    });
-    expect(withDelta).toMatch(/debt delta/);
-    expect(withDelta).toMatch(/rose=true/);
-  });
-});
-
 /**
  * REGRESSION (2026-08-06). The CLI's real signal detector was never exercised: every other test
  * INJECTS `signalsStillTrue`, so a broken detector could not fail a single assertion. It was
@@ -404,15 +303,14 @@ describe("cliSignalsStillTrue — the detector the CLI really calls", () => {
     observed: { sizeFreezeEntries: 1 },
   };
 
-  it("clears debt-rose when the scorecard says debt did NOT rise", () => {
-    // The deadlock case: this returned [sig] forever, so resume was impossible after a real fix.
+  it("holds debt-rose with a no-detector note (scorecard removed)", () => {
     const root = mkdtempSync(join(tmpdir(), "loop-pause-cli-"));
     process.env["OPENCLINXR_COORDINATION_ROOT"] = root;
     resetCoordinationRootCache();
     try {
-      // No freeze maps in a temp root -> debt reads as 0, and the first debtDelta writes the
-      // baseline, so nothing has risen.
-      expect(cliSignalsStillTrue(root, record([debtSignal]))).toEqual([]);
+      const still = cliSignalsStillTrue(root, record([debtSignal]));
+      expect(still).toHaveLength(1);
+      expect(still[0]?.detail).toMatch(/no CLI detector/);
     } finally {
       delete process.env["OPENCLINXR_COORDINATION_ROOT"];
       resetCoordinationRootCache();

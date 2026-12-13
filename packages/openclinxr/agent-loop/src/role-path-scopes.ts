@@ -54,7 +54,7 @@ export const rolePathScopes: Record<string, RolePathScope> = {
     preferredCli: ["pnpm agent:harness:sync", "pnpm agent:alignment"],
   },
   archivist: {
-    // Prefer zero agent writes; manifests owned by pnpm docs:archive CLI.
+    // Prefer zero agent writes; manifests owned by the doc authority registry.
     // Residual notes only under .openclinxr/docs-archive/** (+ own memory dir).
     writeRoots: [
       ".openclinxr/docs-archive/**",
@@ -82,10 +82,10 @@ export const rolePathScopes: Record<string, RolePathScope> = {
       "PROJECT_STATUS.md",
     ],
     outputRoots: [".openclinxr/slices/**/handoffs/archivist.json"],
-    preferredCli: ["pnpm docs:archive status", "rg"],
+    preferredCli: ["rg"],
   },
   pmo: {
-    // Temporal cadence owner — hygiene + temporal-decision catalog; CLIs do the heavy lifts.
+    // Temporal cadence owner — decision catalog and review queue.
     writeRoots: [
       "docs/agent-ops/DOC-HYGIENE-CADENCE.md",
       "docs/agent-ops/REVISION-INDEX.md",
@@ -93,11 +93,7 @@ export const rolePathScopes: Record<string, RolePathScope> = {
       "docs/agent-ops/TEMPORAL-DECISIONS.md",
       "docs/agent-ops/temporal-decisions-catalog.json",
       "docs/agent-ops/temporal-review-queue.md",
-      ".openclinxr/docs-hygiene/**",
-      ".openclinxr/temporal-review/**",
       "agents/coordinator/pmo/**",
-      "tooling/scripts/docs-hygiene-weekly.sh",
-      ".grok/hooks/session-start-docs-hygiene.json",
     ],
     readRoots: [
       "docs/agent-ops/**",
@@ -116,14 +112,6 @@ export const rolePathScopes: Record<string, RolePathScope> = {
     ],
     outputRoots: [".openclinxr/slices/**/handoffs/pmo.json"],
     preferredCli: [
-      "pnpm docs:hygiene:measure",
-      "pnpm docs:hygiene:run",
-      "pnpm docs:hygiene:session-start",
-      "pnpm temporal:review",
-      "pnpm temporal:due",
-      "pnpm temporal:queue",
-      "pnpm docs:archive status",
-      "pnpm openclaw:checkpoint:archive",
       "pnpm openclaw:worktree:list",
     ],
   },

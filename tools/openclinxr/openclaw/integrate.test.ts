@@ -12,7 +12,7 @@ import { gitEnvWithoutInheritedRepoVars } from "./worktree-base-freshness.js";
 
 /**
  * Merge is the last enforceable choke point, and merge-kill was the only mechanism that failed
- * closed on a change `pnpm architecture` passed GREEN — a SIZE_FREEZE ceiling raised 607→999. No
+ * closed on a change `pnpm architecture` passed GREEN — a broken-ref ceiling raised 607→999. No
  * rule gate can catch that, because the gate is what got widened.
  *
  * But merge-kill exited 2 into the void: nothing called it. Until landing runs it, layers 3-6 are
@@ -34,7 +34,7 @@ function git(cwd: string, args: string[]): string {
   });
 }
 
-/** A repo whose head raises a SIZE_FREEZE ceiling — the case architecture passes but kill catches. */
+/** A repo whose head raises a broken-ref ceiling — the case architecture passes but kill catches. */
 function repoWithCeilingRaise(): { root: string; base: string; head: string } {
   const root = mkdtempSync(join(tmpdir(), "integrate-"));
   repos.push(root);
@@ -46,10 +46,10 @@ function repoWithCeilingRaise(): { root: string; base: string; head: string } {
   git(root, ["config", "user.name", "t"]);
 
   // Must be the REAL freeze path — checkRaisedCeiling reads that exact file at base and head.
-  const freezeRel = "packages/openclinxr-verification/architecture-rules/src/checks/file-size-budgets.ts";
+  const freezeRel = "packages/openclinxr-verification/architecture-rules/src/checks/markdown-references.ts";
   mkdirSync(join(root, dirname(freezeRel)), { recursive: true });
   const freeze = join(root, freezeRel);
-  writeFileSync(freeze, `export const SIZE_FREEZE = {\n  "a/b.ts": { maxLines: 607, reason: "x" },\n};\n`);
+  writeFileSync(freeze, `export const BROKEN_REFERENCE_FREEZE = {\n  "a/b.md": 607,\n};\n`);
   git(root, ["add", "-A"]);
   git(root, ["commit", "-q", "-m", "base"]);
   const base = git(root, ["rev-parse", "HEAD"]).trim();
@@ -57,7 +57,7 @@ function repoWithCeilingRaise(): { root: string; base: string; head: string } {
   // head must live on its OWN branch: a worker lands from wt/*, and merging a SHA that is already
   // an ancestor of main is a no-op with nothing to commit.
   git(root, ["checkout", "-q", "-b", "wt/ceiling"]);
-  writeFileSync(freeze, `export const SIZE_FREEZE = {\n  "a/b.ts": { maxLines: 999, reason: "x" },\n};\n`);
+  writeFileSync(freeze, `export const BROKEN_REFERENCE_FREEZE = {\n  "a/b.md": 999,\n};\n`);
   git(root, ["add", "-A"]);
   git(root, ["commit", "-q", "-m", "raise ceiling"]);
   const head = git(root, ["rev-parse", "HEAD"]).trim();

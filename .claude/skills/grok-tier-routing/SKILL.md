@@ -1,6 +1,6 @@
 ---
 name: grok-tier-routing
-description: "Grok-harness-only model tier ladder, spawn surfaces, and per-slice token introspection. Load before spawning a Grok subagent, choosing explore/plan/general-purpose, running pnpm grok:tier:* commands, or debugging headless -p behaviour."
+description: "Grok-harness-only model tier ladder, spawn surfaces, and per-slice token introspection. Load before spawning a Grok subagent, choosing explore/plan/general-purpose, or debugging headless -p behaviour."
 ---
 
 ---
@@ -51,9 +51,9 @@ See: `agentic-eval/docs/CONFIDENCE.md`, `docs/findings/{personas,agent-defs,hook
 
 Cursor `Task` only exposes `composer-2.5-fast` subagents. For cheap DeepSeek scouts, use native Grok `spawn_subagent` with `subagent_type=explore`. Prefer structural `disallowedTools` for read-only tool surface; treat `capability_mode` as advisory only (not a sandbox). Child model for explore/plan/general-purpose is resolved from **USER** `~/.grok/config.toml` `[subagents.models]` (project config does not merge that section) unless spawn-time `model` overrides.
 
-**Orchestration coordinator rule (chief-coordinator role embodiment):** The orchestration coordinator (Composer main thread embodying chief-coordinator role) must itself be delegated via explore + deepseek-v4-flash when doing coordination/scout work. It must never directly spawn child agents as grok-build for routine slices. All spawns go through `pnpm grok:agent:spawn-spec --role <repo-role>` (enforces tier model per role-harness-policy + bakes terse-bluf tone + charter ## Persona + ESCALATION GUARD + visibility/noticeability mandate from agentic-lexicon.md + chunk-visibility-noticeability.md). Composer main thread only integrates + acquires/releases lease + updates PROJECT_STATUS.md. Headless `-p` workers: post-verify + task contract (Stop hooks do not fire).
+**Orchestration coordinator rule (chief-coordinator role embodiment):** The orchestration coordinator (Composer main thread embodying chief-coordinator role) must itself be delegated via explore + deepseek-v4-flash when doing coordination/scout work. It must never directly spawn child agents as grok-build for routine slices. All spawns go through the repo role harness policy (enforces tier model per role-harness-policy + bakes terse-bluf tone + charter ## Persona + ESCALATION GUARD + visibility/noticeability mandate from agentic-lexicon.md + chunk-visibility-noticeability.md). Composer main thread only integrates + acquires/releases lease + updates PROJECT_STATUS.md. Headless `-p` workers: post-verify + task contract (Stop hooks do not fire).
 
-**Self-escalation guard:** Every subagent prompt includes an ESCALATION GUARD (baked in grok-repo-agent-spawn.ts). If a subagent (at any tier) explicitly outputs a line beginning with "UNABLE:", the orchestration coordinator MUST treat it as a valid request and spawn a higher-tier helper for the sub-task via the correct `pnpm grok:agent:spawn-spec` (ladder: deepseek-v4-flash → deepseek-v4-pro → grok-build). Record the reason and escalation in PROJECT_STATUS.md. This is the supported mechanism for a low-tier agent to request a more capable helper when it hits its limit. See agentic-lexicon.md.
+**Self-escalation guard:** Every subagent prompt includes an ESCALATION GUARD (baked in grok-repo-agent-spawn.ts). If a subagent (at any tier) explicitly outputs a line beginning with "UNABLE:", the orchestration coordinator MUST treat it as a valid request and spawn a higher-tier helper for the sub-task per the ladder: deepseek-v4-flash → deepseek-v4-pro → grok-build). Record the reason and escalation in PROJECT_STATUS.md. This is the supported mechanism for a low-tier agent to request a more capable helper when it hits its limit. See agentic-lexicon.md.
 
 Composer owns orchestration: rehydrate snapshots, acquire lease, integrate subagent output, run post-slice guards, update canonical state files.
 
@@ -61,9 +61,9 @@ Composer owns orchestration: rehydrate snapshots, acquire lease, integrate subag
 
 Every Grok slice should capture token posture at start and evaluate drift at end:
 
-1. **Slice start:** `pnpm grok:tier:slice-start -- --slice-id <id> --current-tier tier1_deepseek_flash_scout`
+1. **Slice start:** `record the slice id and declared tier`
    - Snapshots ccusage daily totals (cross-harness Codex cost) and Grok `~/.grok/sessions/.../updates.jsonl` peaks.
-2. **Slice end:** `pnpm grok:tier:slice-introspect --from-baseline` (alias: `pnpm grok:tier:post-slice`)
+2. **Slice end:** `review token usage from baseline)
    - Compares deltas, detects violations (scout-tier Composer spikes, missing DeepSeek sessions, ccusage spikes).
    - Writes `.openclinxr/openclaw/grok-tier-slice-token-latest.json` and appends history JSONL.
 3. **Record in state files:** copy the `stateRecordLine` from the report into the per-slice ledger (`Token introspection: ...`).
@@ -82,10 +82,10 @@ Install ccusage once: `npm install -g ccusage` (CLI falls back to `pnpm dlx ccus
 Never spawn generic agents. Always map to a role in `agents/**` with charter + memory + `role-harness-policy` model tier.
 
 ```bash
-pnpm grok:agent:list                              # all roles + model/subagent mapping
-pnpm grok:agent:spawn-spec -- --role chief-coordinator --task "..."
-pnpm grok:agent:consult -- --consult drift       # recommended roles for consult kind
-pnpm grok:agent:validate                          # policy ↔ agents/** alignment
+role-harness-policy.ts                              # all roles + model/subagent mapping
+the repo agent spawn spec for chief-coordinator
+role-harness-policy.ts       # recommended roles for consult kind
+pnpm agent:alignment                          # policy ↔ agents/** alignment
 ```
 
 | Policy tier | Grok subagent | Model | Example roles |
@@ -95,17 +95,17 @@ pnpm grok:agent:validate                          # policy ↔ agents/** alignme
 | standard_execution write | general-purpose | muse-spark-1 | asset-pipeline-lead, xr-systems-architect |
 | frontier_thinking | Composer only | grok-build | vp-engineering-delivery |
 
-Work orders from `pnpm grok:tier:work-order` embed `repoAgentSpawns` with full `spawn_subagent` payloads.
+Work orders embed `repoAgentSpawns` with full `spawn_subagent` payloads.
 
 ## Operating flow
 
-1. **Before delegating:** run `pnpm grok:tier:introspect` (or `pnpm grok:tier:brief` for a one-liner).
-2. **At slice start:** run `pnpm grok:tier:slice-start` with slice id + declared tier.
-3. **Scout:** `pnpm grok:tier:work-order -- --slice-id <id> --slice-summary "<text>" --scout-question "<question>"` then spawn `explore` with the generated `scoutPrompt`.
+1. **Before delegating:** review the tier policy.
+2. **At slice start:** record the slice id + declared tier.
+3. **Scout:** spawn `explore` with a bounded scout prompt.
 3. **Evaluate upgrade:** if flash output lacks repo file paths or Q1/Q4/Q5 gate language, upgrade to tier 2 `plan` before any write scope.
 4. **Execute:** only after bounded plan; use tier 3 `general-purpose` for disjoint implementation slices.
 5. **Integrate:** Composer merges results, runs focused verify, records `tier: flash|pro|compose|frontier` in `PROJECT_STATUS.md`.
-6. **At slice end:** run `pnpm grok:tier:post-slice` and paste `stateRecordLine` into the slice record.
+6. **At slice end:** paste the token line into the slice record.
 7. **After compaction or multi-subagent waves:** re-run introspection and re-read snapshot blocks only.
 
 ## Upgrade triggers (automatic evaluation)
@@ -123,7 +123,7 @@ The module `packages/openclinxr/agent-loop/src/grok-tier-routing.ts` encodes tri
 Evaluate with:
 
 ```bash
-pnpm grok:tier:upgrade -- --current-tier tier1_deepseek_flash_scout --scout-output "<subagent text>"
+the tier upgrade policy
 ```
 
 Exit code `2` means upgrade recommended.
@@ -141,15 +141,15 @@ Exit code `2` means upgrade recommended.
 ## CLI commands
 
 ```bash
-pnpm grok:tier:introspect          # full posture report + JSON artifact
-pnpm grok:tier:brief               # hook-friendly one-screen brief
-pnpm grok:tier:check               # validate .grok/config.toml tier models
-pnpm grok:tier:work-order -- ...   # generate scout/plan/execute prompts
-pnpm grok:tier:advise -- --intent scout|plan|execute|integrate|frontier
-pnpm grok:tier:upgrade -- ...      # evaluate upgrade triggers
-pnpm grok:tier:slice-start -- --slice-id <id> --current-tier tier1_deepseek_flash_scout
-pnpm grok:tier:slice-introspect --from-baseline
-pnpm grok:tier:post-slice            # alias for slice-end token introspection
+role-harness-policy.ts          # tier policy
+role-harness-policy.ts               # tier policy
+role-harness-policy.ts               # tier policy
+role-harness-policy.ts   # tier policy
+role-harness-policy.ts
+role-harness-policy.ts      # tier policy
+record the slice id and declared tier
+review token usage from baseline
+review token usage at slice end
 ```
 
 Artifacts: `.openclinxr/openclaw/grok-tier-introspection-latest.json`, `grok-tier-work-order-latest.json`, `grok-tier-slice-baseline-latest.json`, `grok-tier-slice-token-latest.json`, `grok-tier-slice-token-history.jsonl`.
@@ -160,6 +160,6 @@ Artifacts: `.openclinxr/openclaw/grok-tier-introspection-latest.json`, `grok-tie
 2. Did flash output cite repo file paths? If no, upgrade to tier 2 pro plan.
 3. Does the slice touch promotion/readiness claims? If yes, Composer or grok-build only.
 4. After two evidence-only slices, coordinator consult then force a product slice.
-5. Run `pnpm grok:tier:introspect` after compaction or policy edits.
+5. Re-read the tier policy after compaction or policy edits.
 
 See also `agents/rules/grok-harness-usage.md` and `agents/rules/agent-consult.md`.

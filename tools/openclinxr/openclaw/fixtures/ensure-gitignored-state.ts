@@ -6,7 +6,6 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 
 const PAIRS: ReadonlyArray<readonly [string, string]> = [
   ["contract-verify-issue-181-merge.json", ".openclinxr/openclaw/contract-verify-issue-181-merge.json"],
-  ["supervisor-audit-latest.json", ".openclinxr/openclaw/supervisor-audit-latest.json"],
   ["superagent-loop-prompt.md", ".openclinxr/openclaw/superagent-loop-prompt.md"],
 ];
 

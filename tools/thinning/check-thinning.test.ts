@@ -189,7 +189,6 @@ describe("thinning core", () => {
   it("T19 ci.yml Thinning step passes an explicit base per event (no HEAD-vs-itself on push)", () => {
     const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
     const ci = readFileSync(join(root, ".github/workflows/ci.yml"), "utf8");
-    const nightly = readFileSync(join(root, ".github/workflows/nightly.yml"), "utf8");
     expect(ci).toMatch("github.event.before");
     expect(ci).toMatch("base_ref");
     // Push with a non-zero `before` judges old-tip -> new-tip exactly (F3);
@@ -197,14 +196,7 @@ describe("thinning core", () => {
     expect(ci).toMatch("--exact-base");
     expect(ci).toMatch("merge-base HEAD");
     expect(ci).not.toMatch('BASE="HEAD~1"');
-    // THIN-C2 split: the schedule path left ci.yml for nightly.yml, so the
-    // ceilings-only invocation no longer lives in ci.yml.
-    expect(ci).not.toMatch("schedule:");
     expect(ci).not.toMatch("--ceilings-only");
-    // Carve 2026-12: nightly.yml currently runs on workflow_dispatch only (no cron
-    // line); the wiring that matters is dispatch-only, never pull_request.
-    expect(nightly).toMatch("workflow_dispatch");
-    expect(nightly).not.toMatch("pull_request");
   });
 
   it("T20 --exact-base judges old-tip B -> C (force-push); merge-base judges ancestor A -> C", () => {

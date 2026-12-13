@@ -55,10 +55,7 @@ describe("diff-class-policy", () => {
     expect(classifyPath(notProtected)).toBe("docs");
   });
 
-  it("classifies file-size-budgets.ts as freeze-ratchet and ranks it above architecture-rule", () => {
-    expect(
-      classifyPath("packages/openclinxr-verification/architecture-rules/src/checks/file-size-budgets.ts"),
-    ).toBe("freeze-ratchet");
+  it("classifies markdown-references.ts as freeze-ratchet and ranks it above architecture-rule", () => {
     expect(
       classifyPath("packages/openclinxr-verification/architecture-rules/src/checks/markdown-references.ts"),
     ).toBe("freeze-ratchet");
@@ -76,7 +73,7 @@ describe("diff-class-policy", () => {
 
   it("classifyDiff returns most severe class and the union of required checks", () => {
     const c = classifyDiff([
-      "packages/openclinxr-verification/architecture-rules/src/checks/file-size-budgets.ts",
+      "packages/openclinxr-verification/architecture-rules/src/checks/markdown-references.ts",
       "apps/ui-xr/src/main.ts",
       "README.md",
     ]);
@@ -122,7 +119,7 @@ describe("diff-class-policy", () => {
     // Exercise classes that emit real runners
     const c = classifyDiff([
       "packages/openclinxr-verification/architecture-rules/src/index.ts",
-      "packages/openclinxr-verification/architecture-rules/src/checks/file-size-budgets.ts",
+      "packages/openclinxr-verification/architecture-rules/src/checks/markdown-references.ts",
       "apps/ui-xr/src/main.ts",
       "tools/openclinxr/openclaw/diff-class-policy.ts",
       "docs/openclinxr/guide.md",

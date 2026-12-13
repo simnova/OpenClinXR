@@ -2,9 +2,8 @@
 /**
  * Post-merge tripwire: the pause bit that can actually halt the unattended delegation loop.
  *
- * WHY THIS FILE EXISTS: the mechanical scorecard already measures land rate, durability, and
- * ratchet debt — but a metric that cannot stop the machine it measures is decoration. This module
- * is the halt. When tripwire signals fire (debt rose, etc.), the orchestrator writes a pause
+ * WHY THIS FILE EXISTS: a metric that cannot stop the machine it measures is decoration. This module
+ * is the halt. When tripwire signals fire, the orchestrator writes a pause
  * record; every subsequent dispatch must call `assertLoopNotPaused` and die if the bit is set.
  *
  * WHY THE PAUSE FILE LIVES IN THE SHARED COORDINATION ROOT (not worktree cwd, not PROJECT_STATUS):
@@ -32,7 +31,6 @@ import {
 import { dirname } from "node:path";
 import { resolveSharedCoordinationPath } from "./coordination-root.js";
 import { gitEnvWithoutInheritedRepoVars } from "./worktree-base-freshness.js";
-import { buildScorecard, debtDelta } from "./delegation-scorecard.js";
 import { integrationEvents } from "./integrate.js";
 
 
@@ -344,7 +342,7 @@ export function landsSincePause(repoRoot: string, sinceIso: string): MergeLand[]
 // ── CLI ──────────────────────────────────────────────────────────────────────
 
 /**
- * CLI-only signal re-check. debt-rose uses the scorecard; merge-without-proofs uses integration
+ * CLI-only signal re-check. merge-without-proofs uses integration
  * events + merge parents on HEAD since the pause. Other signal ids still have no detectors —
  * returning them as still-true refuses resume unless the operator uses --ack-unchecked-signals.
  */
@@ -352,32 +350,12 @@ export function cliSignalsStillTrue(repoRoot: string, record: LoopPauseRecord): 
   const still: TripwireSignal[] = [];
   for (const sig of record.signals) {
     if (sig.id === "debt-rose") {
-      try {
-        /**
-         * DEFECT FOUND BY PROBING (2026-08-06), not by the tests: this was a lazy
-         * `require("./delegation-scorecard.ts")` via createRequire. Measured end to end, the
-         * scorecard reported `rose: false` with debt back at baseline while the CLI kept refusing
-         * to resume — the require failed inside this module and the catch held the signal forever.
-         *
-         * Fail-closed was the right direction, but the effect was a DEADLOCK: the only way out was
-         * `--ack-unchecked-signals`, i.e. the flag that skips this very check. An operator hitting
-         * that twice learns to always pass it, and the strongest control in this layer decays into
-         * a no-op by habit. A control that can only be satisfied by bypassing it is not a control.
-         *
-         * The unit tests missed it because they inject `signalsStillTrue`, so nothing ever
-         * exercised the CLI's real detector. Static ESM imports resolve at load time (same as
-         * this module), so they cannot fail the way the require did. The reverse edge
-         * (scorecard -> loop-pause) is `import type` only, so there is no runtime cycle.
-         */
-        const card = buildScorecard(repoRoot);
-        const delta = debtDelta(repoRoot, card);
-        if (delta.rose) {
-          still.push(sig);
-        }
-      } catch {
-        // Scorecard genuinely unavailable → cannot prove clear → hold the signal.
-        still.push(sig);
-      }
+      still.push({
+        ...sig,
+        detail:
+          `${sig.detail} (no CLI detector for ${sig.id}; `
+          + `use programmatic signalsStillTrue or --ack-unchecked-signals)`,
+      });
     } else if (sig.id === "merge-without-proofs") {
       try {
         const lands = landsSincePause(repoRoot, record.setAt);

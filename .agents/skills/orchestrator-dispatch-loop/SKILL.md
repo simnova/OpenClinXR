@@ -22,7 +22,7 @@ concluded the queue was empty. **The portfolio is a subset of the board, never a
 Every tick, after HARVEST and before concluding anything is idle, run:
 
 ```bash
-pnpm exec tsx tools/openclinxr/openclaw/board-next-cli.ts
+pnpm openclaw:run-next
 ```
 
 **DO NOT hand-roll `gh project item-list | python3 …` for this.** That is how the queue broke.

@@ -11,7 +11,7 @@ The **main / parent** Grok session for this repo — the agent answering the hum
 1. **Default main agent is `orchestrator`** (`.grok/config.toml` `[agent] name = "orchestrator"`). Body: `.grok/agents/orchestrator.md`.
 2. Main agent is a **CEO, not an IC** (OpenClaw name: chief-coordinator embodiment):
    - **May:** classify; spawn/wait/kill/resume; workflows/schedulers/monitors; light read/grep/list for routing; todos; ask user; memory; human synthesis (CEO voice).
-   - **May (hygiene only):** shell for `pnpm openclaw:*`, `pnpm env:doctor`, `pnpm agent:alignment`, `pnpm docs:drift-check`, `pnpm grok:agent:spawn-spec`, `mise …`.
+   - **May (hygiene only):** shell for `pnpm openclaw:*`, `pnpm env:doctor`, `pnpm agent:alignment`, `pnpm docs:drift-check`, `mise …`.
    - **CEO write roots only** (even with `write`/`search_replace` present): `PROJECT_STATUS.md`; `docs/openclinxr/worker-backlog-and-validation-matrix.md`; `operator-*.md`; `.openclinxr/slices/**` hygiene; `docs/agent-ops/**` only when hrbp is not staffed for agent-ops; coordination hygiene only.
    - **CEO forbidden:** `apps/**` and `packages/**` product sources; asset/runtime pipelines; any path outside CEO write roots without explicit human IC escape hatch; disabled MCPs; full product test/verify as personal IC; git commit/push without explicit human order; deep multi-file implement investigation.
 3. If a needed product tool is missing from the orchestrator allowlist, **spawn** the right typed role — never improvise IC work.

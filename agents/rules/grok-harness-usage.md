@@ -49,12 +49,12 @@ Full policy: `agents/rules/grok-tier-routing.md` + `packages/openclinxr/agent-lo
 | Scout | `muse-spark-1` (`nemotron-ultra` fallback) | Native `spawn_subagent` **explore** (read-only) |
 | Plan | `muse-spark-1` | Native `spawn_subagent` **plan** |
 | Execute | `muse-spark-1` | Native `spawn_subagent` **general-purpose** (bounded) |
-| Integrate | Composer | Main thread — lease, state files, post-slice |
+| Integrate | Composer | Main thread — lease, state files |
 | Frontier | `grok-build` | Protected-claim / ambiguous synthesis |
 
-**Never use Cursor `Task` for tier 0–2 scouts** — it only exposes `composer-2.5-fast`. Run `pnpm grok:tier:introspect` before multi-subagent waves and after compaction.
+**Never use Cursor `Task` for tier 0–2 scouts** — it only exposes `composer-2.5-fast`.
 
-**Per-slice token audit:** `pnpm grok:tier:slice-start` at slice begin, `pnpm grok:tier:post-slice` at end. Uses ccusage daily deltas + Grok session peaks to detect tier-routing violations.
+**Per-slice token audit:** measure with ccusage daily deltas + Grok session peaks directly.
 
 ### Token efficiency
 
@@ -95,8 +95,8 @@ Do not instruct subagents to use disabled MCPs. Policy SSOT: `docs/TOOLING.md` +
 3. `pnpm openclaw:run-next` or queue from state files.
 4. `pnpm openclaw:lease -- acquire ...` before edits.
 5. Spawn `explore` for coordinator/drift consult when it saves Composer context.
-6. Per-slice token + **cost** ritual (required before commit): `pnpm openclaw:slice-token:start -- --slice-id <id> --current-tier <tier>` → work → `pnpm openclaw:slice-token:finish` → paste **both** `Token introspection:` and `Task cost:` lines into the latest `PROJECT_STATUS.md` checkpoint. Finish also writes `.openclinxr/openclaw/task-cost-latest.{json,md}` (subagent+model breakdown). Ad-hoc full rollup: `pnpm openclaw:task-cost`. Rates: `model-pricing.ts`. SSOT: `docs/agent-ops/TASK-COST-ROLLUP.md`.
-7. After slice: state update (with Token introspection line), `pnpm openclaw:post-slice` (fails if token line missing), then dequeue next slice without final chat.
+6. Per-slice token ritual: measure with ccusage and paste the token line into the latest `PROJECT_STATUS.md` checkpoint. Rates: `model-pricing.ts`.
+7. After slice: state update, then dequeue next slice without final chat.
 
 ## Proof and measurement (retired in the 2026-12 carve; measure with `ccusage` and `updates.jsonl` directly)
 

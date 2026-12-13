@@ -191,7 +191,7 @@ you `readyIds: []` while the project you care about has four ready cards.
 
 That empty array reads exactly like a board defect, and it is not one. Join `readyIds` against
 `tasks[]` filtered to your explicit `projectId`, which is what the Codex monitor already does
-(`codex-bothy-event-monitor.ts` — "sync only as a mixed-project hint").
+("sync only as a mixed-project hint").
 
 Related: `tasks.next` returning `{task: null, unchanged: true}` while `tasks.get` reports a card
 `ready` is **not** an inconsistency either — it is the in-flight cap reached, reported without a

@@ -46,8 +46,7 @@ export GROK_SUBAGENTS=1
 export OPENCLINXR_JOB_TMP="${TMPDIR:-/tmp}/openclinxr-job-$$"
 mkdir -p "$OPENCLINXR_JOB_TMP"
 
-# Prefer spawn-spec prompt for role bake:
-# pnpm grok:agent:spawn-spec -- --role asset-pipeline-lead --task "..."
+# Role bake comes from role-harness-policy.ts; do not invent ad-hoc prompts.
 # Shell prefix: formatWorkerHeadlessEnvPrefix (OPENCLINXR_WORKER=1 GROK_SUBAGENTS=1 …)
 # Flags: formatWorkerHeadlessDispatchFlags() — do not invent ad-hoc --yolo
 OPENCLINXR_WORKER=1 GROK_SUBAGENTS=1 grok -p "<pathScope-bounded task only>" \
