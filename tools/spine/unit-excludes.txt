@@ -45,6 +45,7 @@ packages/openclinxr/factory-stations/src/room_clinic_finish/the-room-clinic-fini
 packages/openclinxr/factory-stations/src/room_clinic_finish/the-room-clinic-finish-composes-a-deterministic-finish.test.ts blender
 packages/openclinxr/factory-stations/src/room_clinic_finish/the-room-clinic-finish-cove-base.test.ts blender
 packages/openclinxr/factory-stations/src/room_clinic_finish/the-room-clinic-finish-floor-tile.test.ts blender
+packages/openclinxr/factory-stations/src/room_clinic_finish/the-room-clinic-finish-imports-its-input-glb.test.ts blender
 packages/openclinxr/factory-stations/src/room_clinic_finish/the-room-clinic-finish-ward-door.test.ts blender
 packages/openclinxr/factory-stations/src/room_generate/the-infinigen-passes-hold-blender-slots.test.ts blender
 packages/openclinxr/factory-stations/src/room_generate/the-room-albedo-pass-bakes-a-shell-extract.test.ts blender
@@ -54,6 +55,8 @@ packages/openclinxr/factory-stations/src/room_generate/the-room-bake-preserves-t
 packages/openclinxr/factory-stations/src/room_generate/the-room-bake-skips-finish-flat-materials.test.ts blender
 packages/openclinxr/factory-stations/src/room_generate/the-room-bake-skips-shell-textured-materials.test.ts blender
 packages/openclinxr/factory-stations/src/room_generate/the-room-generate-generate-path-abort.test.ts blender
+packages/openclinxr/factory-stations/src/room_generate/the-room-generate-persists-blender-logs-on-failure.test.ts blender
+packages/openclinxr/factory-stations/src/room_generate/the-room-generate-resolves-workglb-against-repo-root.test.ts blender
 packages/openclinxr/factory-stations/src/room_generate/the-room-occlusion-bakes-with-cycles.test.ts blender
 packages/openclinxr/factory-stations/src/room_generate/the-room-occlusion-box-projects-its-ao-uv.test.ts blender
 packages/openclinxr/factory-stations/src/room_generate/the-room-occlusion-dilates-its-gutters.test.ts blender
