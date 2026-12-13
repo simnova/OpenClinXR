@@ -17,7 +17,7 @@ authority: agent-methodology
 - For scenario-bank, clinical, scoring, review, or safety language changes, consult the relevant physician/simulation, psychometric, clinical-safety, legal/compliance, and security/privacy agents.
 - When live subagent tools are available, spawn narrow non-overlapping agents for independent review or implementation only when they materially reduce drift, review cost, or implementation risk.
 - When live subagent tools are unavailable or more expensive than local work, perform a "repo-agent consultation" locally by reading the relevant role memory/charter and writing the role decision into `PROJECT_STATUS.md` or the worker backlog.
-- Do not run the full agent-factory loop for routine implementation. Run or dry-run `pnpm agent:loop` only when broad planning, leadership/adversarial synthesis, plateau recovery, or major direction changes are needed.
+- Do not run a separate agent-factory loop for routine implementation; the loop tooling was retired in the 2026-12 carve. Broad planning, leadership/adversarial synthesis, plateau recovery, or major direction changes happen on the board.
 
 ## Sub-Agent Work Order Template
 Target repo: /Volumes/files/src/openclinxr.

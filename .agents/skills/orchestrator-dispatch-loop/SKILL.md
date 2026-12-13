@@ -154,6 +154,8 @@ next slice:
 
 ## Planting a RED — clause hygiene the probe will otherwise teach you
 
+Default: prove a card with an existing check (`pnpm spine --only <name>` or an existing test) plus a link to evidence in /Volumes/files/openclinxr-assets/store. Add a test only for a product behaviour no check covers. Do not commit evidence files, dated reports or new gates.
+
 - **A vacuity guard cannot live inside the `it.fails` it guards.** An `it.fails` is satisfied by ANY failure including the guard's own throw. Put length/population guards in a plain `it`.
 - **A guard must not forbid the fix.** A clause asserting "the collision still exists" fails on every genuine repair.
 - **Substring checks are prefix-matchable.** `includes("function requireRows")` still matched after a rename to `requireRowsDISABLED`. Assert the declaration with a regex AND that it is invoked.

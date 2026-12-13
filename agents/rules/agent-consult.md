@@ -36,22 +36,16 @@ When task selection feels unfocused, after compaction, suspected drift, or befor
 SessionStart hooks + [memory] in .grok/config.toml provide initial context from index/role memory. Use `GROK_MEMORY=1` if needed for cross-session.
 
 ## Memory Write-Back
-When a slice yields a durable lesson for a consulted role, append it to role memory and rebuild the index:
-
-```bash
-pnpm agent:memory:append -- --role <role-id> --topic <topic> --lesson "<text>"
-```
-
-Prefer this over leaving lessons only in per-slice state records.
+When a slice yields a durable lesson for a consulted role, record it in the role's `memory.md` directly (the append/index tooling was retired in the 2026-12 carve).
 
 ## Grok Composer entrypoint
 
 The primary Grok session (Composer) is the orchestration entrypoint. Embody orchestration coordinator (chief-coordinator role) for slice selection, integration, lease, and state updates. Spawn `explore` subagents (mapped to chief-coordinator / openclaw-drift-police per agentic-lexicon.md) for read-only consults on `deepseek-v4-flash` instead of expanding Composer context. See `agents/rules/grok-harness-usage.md` and subagent-protocol.md.
 
 ## Harness Model Routing
-- Per-role tiers and Codex TOML generation: `packages/openclinxr/agent-loop/src/role-harness-policy.ts` + `pnpm agent:harness:sync`.
+- Per-role tiers live in `packages/openclinxr/agent-loop/src/role-harness-policy.ts` (Codex TOML generation retired in the 2026-12 carve).
 - **Grok tier ladder (harness-only):** `agents/rules/grok-tier-routing.md` + `pnpm grok:tier:introspect`. Scout via native `spawn_subagent explore` (flash), not Cursor Task.
-- **Grok repo agent spawn:** `pnpm grok:agent:spawn-spec -- --role <role-id>` maps `agents/**` + `role-harness-policy.ts` to subagent_type + model. Regenerate via `pnpm agent:harness:sync`.
+- **Grok repo agent spawn:** `pnpm grok:agent:spawn-spec -- --role <role-id>` maps `agents/**` + `role-harness-policy.ts` to subagent_type + model.
 - **Grok:** direct DeepSeek (`deepseek-v4-flash` / `deepseek-v4-pro`) and `grok-build` for frontier work. Do not use Moonbridge as primary Grok routing.
 - **Codex Desktop:** tier models from generated `.codex/agents/*.toml`. Moonbridge (`pnpm local:moonbridge:probe`) is **Codex-only optional first-pass assist** when DeepSeek cannot be selected in the model picker.
 - **Production pipeline:** swappable `ModelAssistProvider` bridges (Moonbridge today; approved online models later) may support bounded agentic evaluation/optimization behind gates. Procedural-only asset/scene pipelines remain the goal; online AI is permitted where gates allow.

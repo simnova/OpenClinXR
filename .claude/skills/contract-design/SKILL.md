@@ -10,7 +10,7 @@ Distilled from ~50 KB of measured incidents. Every rule here cost a slice.
 
 ## The four parts
 
-1. **The RED** - fails today, for the real defect.
+1. **The RED** - fails today, for the real defect. Default: prove a card with an existing check (`pnpm spine --only <name>` or an existing test) plus a link to evidence in /Volumes/files/openclinxr-assets/store. Add a test only for a product behaviour no check covers. Do not commit evidence files, dated reports or new gates.
 2. **The known-good column** - something in-tree that already has the property. Without it your
    threshold is invented. If nothing is known-good, SAY SO: that absence is itself a finding.
 3. **The counterweight** - refuses the cheapest way to make the RED pass.

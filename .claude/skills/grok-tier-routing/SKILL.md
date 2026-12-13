@@ -86,7 +86,6 @@ pnpm grok:agent:list                              # all roles + model/subagent m
 pnpm grok:agent:spawn-spec -- --role chief-coordinator --task "..."
 pnpm grok:agent:consult -- --consult drift       # recommended roles for consult kind
 pnpm grok:agent:validate                          # policy ↔ agents/** alignment
-pnpm agent:harness:sync                           # regenerate .grok/agents pointers after policy edits
 ```
 
 | Policy tier | Grok subagent | Model | Example roles |
@@ -136,7 +135,6 @@ Exit code `2` means upgrade recommended.
 - Do not skip to frontier for routine implementation.
 - Protected promotion gates stay false unless Patrick explicitly approves scope expansion.
 - Record tier per slice in state files for cost/introspection audit.
-- Run `pnpm agent:harness:prove` after policy changes.
 - Do not treat `capability_mode` as a write sandbox; pair with `disallowedTools` + `--cwd` + permission deny.
 - Do not rely on project/worktree Stop hooks in `-p` for verification gates.
 

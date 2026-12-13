@@ -61,7 +61,7 @@ Full policy: `agents/rules/grok-tier-routing.md` + `packages/openclinxr/agent-lo
 - Rehydrate using snapshot limits (~60–80 lines), not full coordination ledgers.
 - Delegate read-only coordinator/drift consults to `explore` + DeepSeek flash instead of expanding Composer context.
 - Prefer `grep` over broad `read_file`.
-- Measure sessions with `pnpm agent:harness:prove` (Grok `updates.jsonl` token peaks + `ccusage` for Codex cross-check).
+- Measure sessions with `ccusage` (Codex cross-check) and Grok `updates.jsonl` token peaks directly (the harness-prove script was retired in the 2026-12 carve).
 
 ## Key Components
 
@@ -86,7 +86,7 @@ Do not instruct subagents to use disabled MCPs. Policy SSOT: `docs/TOOLING.md` +
 
 ## Multi-Harness Sync
 
-`scripts/sync-harness-agent-files.sh` (or `pnpm agent:harness:sync` for Codex TOMLs only).
+`scripts/sync-harness-agent-files.sh` (retired with the harness-sync script in the 2026-12 carve; Codex TOMLs are hand-owned now).
 
 ## Usage in Workflows
 
@@ -98,16 +98,10 @@ Do not instruct subagents to use disabled MCPs. Policy SSOT: `docs/TOOLING.md` +
 6. Per-slice token + **cost** ritual (required before commit): `pnpm openclaw:slice-token:start -- --slice-id <id> --current-tier <tier>` → work → `pnpm openclaw:slice-token:finish` → paste **both** `Token introspection:` and `Task cost:` lines into the latest `PROJECT_STATUS.md` checkpoint. Finish also writes `.openclinxr/openclaw/task-cost-latest.{json,md}` (subagent+model breakdown). Ad-hoc full rollup: `pnpm openclaw:task-cost`. Rates: `model-pricing.ts`. SSOT: `docs/agent-ops/TASK-COST-ROLLUP.md`.
 7. After slice: state update (with Token introspection line), `pnpm openclaw:post-slice` (fails if token line missing), then dequeue next slice without final chat.
 
-## Proof and measurement
-
-```bash
-pnpm agent:harness:prove                 # full proof + Grok session peaks + ccusage
-pnpm agent:harness:prove -- --quick      # config/policy/tests only (no ccusage/Grok parse)
-pnpm agent:harness:prove -- --runs=5     # repeat suite 5x for stability proof
-```
+## Proof and measurement (retired in the 2026-12 carve; measure with `ccusage` and `updates.jsonl` directly)
 
 Report path: `.openclinxr/openclaw/grok-harness-proof-latest.json`
 
-ccusage (https://ccusage.com/): install globally once with `npm install -g ccusage` (recommended for harness prove and slice-cost review); `pnpm agent:harness:prove` prefers the global binary and falls back to `pnpm dlx ccusage`. Use `session --json` for Codex cross-check; `openclaw session --json` for OpenClaw. Grok/Composer peaks are parsed from `~/.grok/sessions/.../updates.jsonl` (`params._meta.totalTokens`).
+ccusage (https://ccusage.com/): install globally once with `npm install -g ccusage` (recommended for harness proof and slice-cost review). Use `session --json` for Codex cross-check; `openclaw session --json` for OpenClaw. Grok/Composer peaks are parsed from `~/.grok/sessions/.../updates.jsonl` (`params._meta.totalTokens`).
 
 Run `grok inspect` to verify loaded rules, skills, subagents, hooks.

@@ -203,16 +203,6 @@ const E18E_MANIFEST_PATH =
 /** Staged paths that indicate a manifest/lockfile drift check is needed. */
 export const LOCKFILE_DRIFT_RELEVANT_PATH = /^(?:pnpm-lock\.yaml|package\.json|apps\/.+\/package\.json|packages\/.+\/package\.json)$/u;
 
-/** Tools-cruft ratchet step: runs the gate, never knip. Pre-push only. */
-export function buildToolsCruftStep(): HookStep {
-  return {
-    label: "Tools cruft ratchet",
-    command: pnpm("hygiene:tools-cruft"),
-    reason:
-      "tools/ reachability ratchet (ts + py) only shrinks: new unreferenced tools files fail closed; the vulture count is reported, never gated",
-  };
-}
-
 /** Knip is whole-repo; skip coordination-only commits the way biome skips non-source paths. */
 export function buildKnipStep(changedFiles: string[]): HookStep | null {
   if (!changedFiles.some((file) => KNIP_RELEVANT_PATH.test(file) || KNIP_MANIFEST_PATH.test(file))) {
@@ -303,37 +293,6 @@ export function classifyArchitectureInvocation(
     return "full-turbo";
   }
   return "path-scoped-global";
-}
-
-/**
- * Typecheck error-count ratchet. `pnpm typecheck` is red; this step freezes the unique
- * diagnostic count so it can only go down. Skipped on coordination-only pre-commit
- * (same omit as architecture) so PROJECT_STATUS commits do not pay for tsgo.
- */
-export function buildTypecheckBaselineStep(profile: HookProfile, changedFiles: string[]): HookStep | null {
-  if (profile === "local-exam") {
-    return null;
-  }
-  if (profile === "pre-commit") {
-    const mode = classifyArchitectureInvocation(profile, changedFiles);
-    if (mode === "omit") {
-      return null;
-    }
-  }
-  return {
-    label: "Typecheck error-count ratchet",
-    command: [
-      "pnpm",
-      "--filter",
-      "@openclinxr/architecture-rules",
-      "exec",
-      "vitest",
-      "run",
-      "src/checks/the-typecheck-baseline-only-ratchets-down.test.ts",
-    ],
-    reason:
-      "strict + relaxed + station sidecars (uncached) stay at 0 TS errors; tools/** strict-flag count only goes down; no tsconfig relaxes a strict option",
-  };
 }
 
 /**
@@ -627,11 +586,6 @@ function buildBaseOpenClawSteps(profile: HookProfile, changedFiles: string[]): H
     steps.push(architectureStep);
   }
 
-  const typecheckBaselineStep = buildTypecheckBaselineStep(profile, changedFiles);
-  if (typecheckBaselineStep) {
-    steps.push(typecheckBaselineStep);
-  }
-
   const lockfileDriftStep = buildLockfileDriftStep(changedFiles);
   if (lockfileDriftStep) {
     steps.push(lockfileDriftStep);
@@ -744,7 +698,6 @@ function buildPathAwareSteps(profile: HookProfile, changedFiles: string[], commi
   }
 
   if (profile === "pre-push") {
-    steps.push(buildToolsCruftStep());
     const e18eStep = buildE18eStep(changedFiles);
     if (e18eStep) {
       steps.push(e18eStep);
@@ -834,18 +787,6 @@ function buildPathAwareSteps(profile: HookProfile, changedFiles: string[], commi
   }
 
   return steps;
-}
-
-/** Drops steps named in carve-pause.json (dated, operator-approved) and says so on every run. */
-export function withoutPausedSteps(steps: HookStep[]): HookStep[] {
-  const pause = JSON.parse(
-    readFileSync(join(import.meta.dirname, "../../../packages/openclinxr-verification/architecture-rules/carve-pause.json"), "utf8"),
-  ) as { reviewBy: string; pausedHookSteps: Record<string, string> };
-  return steps.filter((step) => {
-    const paused = step.label in pause.pausedHookSteps;
-    if (paused) console.log(`PAUSED until review on ${pause.reviewBy}: ${step.label} (carve-pause.json)`);
-    return !paused;
-  });
 }
 
 export function stepsForProfile(
@@ -1036,7 +977,7 @@ export async function runAgenticHookProfile(profile: HookProfile): Promise<numbe
   // commitScopedGitEnv inside stagedFilesForPreCommit, then passed explicitly
   // to the Touched step so test:touched never re-queries working git state.
   const commitFiles = profile === "pre-commit" ? stagedFilesForPreCommit() : undefined;
-  const steps = withoutPausedSteps(stepsForProfile(profile, changedFiles, commitFiles));
+  const steps = stepsForProfile(profile, changedFiles, commitFiles);
   const results: HookRunResult[] = [];
 
   console.log(`OpenClaw agentic hook runner: ${profile}`);
@@ -1046,7 +987,7 @@ export async function runAgenticHookProfile(profile: HookProfile): Promise<numbe
     console.log(`Architecture invocation: ${mode} (staged files: ${changedFiles.length})`);
   }
   if (profile !== "strict") {
-    console.log("Typecheck error-count ratchet runs on architecture-relevant pre-commit; OPENCLINXR_HOOK_TYPECHECK_AFFECTED=1 still opts into packages:typecheck:affected.");
+    console.log("OPENCLINXR_HOOK_TYPECHECK_AFFECTED=1 still opts into packages:typecheck:affected.");
   }
 
   for (const [index, step] of steps.entries()) {

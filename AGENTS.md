@@ -56,7 +56,7 @@ Legacy `PROJECT_COORDINATION_INDEX.md` / `AUTONOMOUS_WORK_PLAN.md` are audit-onl
 - **Orchestration**: chief-coordinator (Composer) + role-mapped subagents per `agents/rules/PROTO_SUBAGENT.md` and `agents/rules/LEX_AGENTIC.md`.
 - **Daily driver**: OpenClaw-style deterministic slices; lease; `pnpm openclaw:post-slice`; anti-toil per `GUARD_DRIFT.md`.
 - **Rehydration**: LOW_TOKEN per `agents/rules/EXEC_REHYDRATE.md` — snapshots + targeted grep only.
-- **Iteration loop** (`pnpm agent:loop`): synthesis/plateau recovery only — not routine slices.
+- **Iteration loop**: retired in the 2026-12 carve; synthesis/plateau recovery happens on the board, not via a loop script.
 - **North star**: blueprint-driven encounter factory (`tools/openclinxr/factory/` + `openclaw/`).
 
 After coordination edits: `pnpm agent:alignment && pnpm docs:drift-check`. Per-slice record + adapters: `docs/openclinxr/openclaw-runbook-2026-05-27.md`, `docs/openclinxr/openclaw-tool-adapters-2026-05-27.md` (Required Per-Slice Record).

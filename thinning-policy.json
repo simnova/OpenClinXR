@@ -1,23 +1,28 @@
 {
-  "schema": "openclinxr.thinning-policy.v1",
-  "comment": "Thinning rule: tracked non-product surface may only shrink. First match wins in `order`. Slash-less globs match the basename at any depth; globs with `/` match the full repo-relative path. P (product) is the untaxed fallback. D (evidence data) may never add files or bytes. G/E additions above target must remove >= offsetRatio x added bytes from the SAME bucket. pinBan forbids pinning binary SHAs or source line citations in added lines only. Exceptions exempt matching paths from the NAMED rule only; expired exceptions do not apply and are themselves a violation until removed.",
-  "order": ["D", "G", "E", "P"],
   "buckets": {
     "D": {
-      "kind": "evidence data",
+      "ceilingBytes": 254831210,
+      "ceilingFiles": 393,
       "globs": [
         ".openclinxr/**",
         "docs/openclinxr/**/*.{png,jpg,jpeg,glb,obj,mp4,webm,npz,npy,bin}",
         "**/*-captures/**",
         "tools/openclinxr/evidence/hair-*/**"
       ],
-      "ceilingBytes": 1521424740,
-      "ceilingFiles": 5280,
-      "targetBytes": null,
-      "targetFiles": 0
+      "kind": "evidence data"
+    },
+    "E": {
+      "ceilingBytes": 11705337,
+      "ceilingFiles": null,
+      "globs": [
+        "tools/openclinxr/evidence/**",
+        "packages/openclinxr/stations/*-evidence/**"
+      ],
+      "kind": "evidence code"
     },
     "G": {
-      "kind": "process",
+      "ceilingBytes": 26740818,
+      "ceilingFiles": null,
       "globs": [
         "AGENTS.md",
         "CLAUDE.md",
@@ -35,41 +40,41 @@
         "docs/openclinxr/*registry*",
         "docs/openclinxr/package-public-surface-reduction/**"
       ],
-      "ceilingBytes": 28063115,
-      "ceilingFiles": null,
-      "targetBytes": 1500000,
-      "targetFiles": null
-    },
-    "E": {
-      "kind": "evidence code",
-      "globs": [
-        "tools/openclinxr/evidence/**",
-        "packages/openclinxr/stations/*-evidence/**"
-      ],
-      "ceilingBytes": 152228338,
-      "ceilingFiles": null,
-      "targetBytes": 5000000,
-      "targetFiles": null
+      "kind": "process"
     },
     "P": {
-      "kind": "product",
-      "globs": [],
       "ceilingBytes": null,
       "ceilingFiles": null,
-      "targetBytes": null,
-      "targetFiles": null
+      "globs": [],
+      "kind": "product"
     }
   },
-  "rules": {
-    "offsetRatio": 2,
-    "ruleNames": ["ceiling", "offset", "d-growth", "pin", "exception"],
-    "dGrowth": "D may not add files or bytes at all (governed by rule d-growth, not by offset).",
-    "offset": "While a bucket with targetBytes is above its target, added bytes must be matched by >= offsetRatio x removed bytes from the SAME bucket.",
-    "pinBan": "Added lines (diff vs base) in pinBan paths must not contain a 64-hex sha256 next to a .glb/.png/.py/.npz path, nor a <file>.py:<line> / .ts:<line> citation."
-  },
+  "comment": "Thinning rule: tracked non-product surface may only shrink against plain ceilings. First match wins in `order`. Slash-less globs match the basename at any depth; globs with `/` match the full repo-relative path. P (product) is the untaxed fallback. D (evidence data) may never add files or bytes (rule d-growth). pinBan forbids pinning binary SHAs or source line citations in added lines only.",
+  "order": [
+    "D",
+    "G",
+    "E",
+    "P"
+  ],
   "pinBan": {
-    "pathGlobs": ["*.test.*", "*.json"],
-    "buckets": ["E", "G", "P"]
+    "buckets": [
+      "E",
+      "G",
+      "P"
+    ],
+    "pathGlobs": [
+      "*.test.*",
+      "*.json"
+    ]
   },
-  "exceptions": []
+  "rules": {
+    "dGrowth": "D may not add files or bytes at all.",
+    "pinBan": "Added lines (diff vs base) in pinBan paths must not contain a 64-hex sha256 next to a .glb/.png/.py/.npz path, nor a <file>.py:<line> / .ts:<line> citation.",
+    "ruleNames": [
+      "ceiling",
+      "d-growth",
+      "pin"
+    ]
+  },
+  "schema": "openclinxr.thinning-policy.v1"
 }

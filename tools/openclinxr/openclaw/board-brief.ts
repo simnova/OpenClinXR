@@ -580,7 +580,7 @@ export function packageIndexBriefSection(packages: readonly string[], treeRoot: 
   if (lines.length === 0) return [];
   const omitted = packages.length - shown.length;
   return [
-    `## The packages this slice names (generated; \`pnpm arch:index\` rebuilds them)`,
+    `## The packages this slice names (generated per package; gated by \`pnpm architecture\`)`,
     ``,
     `Read this before grepping for an export, a dependency, a test file or a command. It is`,
     `derived from the tree and gated: an archunit test fails when any of it drifts from the code.`,
@@ -831,9 +831,8 @@ export function briefFromIssue(issue: BoardIssue, treeRoot?: string): BriefResul
       ``,
       `LINT the paths you touched, and fix what it reports:`,
       `  pnpm exec biome lint --no-errors-on-unmatched -- <the src dirs you edited>`,
-      `If you CHANGE A PACKAGE'S EXPORTS, tests, dependencies or ceilings, run \`pnpm arch:index\``,
-      `and commit the regenerated arch-index.json. \`pnpm architecture\` fails on a stale one, and`,
-      `the block above is what the NEXT worker reads instead of grepping.`,
+      `If you CHANGE A PACKAGE'S EXPORTS, tests, or dependencies, run \`pnpm architecture\``,
+      `to confirm the interface rules still pass.`,
       ``,
       `SCOPE IT TO YOUR PATHS. Repo-wide \`pnpm hygiene:biome\` is red on 1,664 pre-existing`,
       `diagnostics (measured 2026-09-08) and is not yours to clear. noShadow and noExplicitAny are`,
@@ -855,10 +854,7 @@ export function briefFromIssue(issue: BoardIssue, treeRoot?: string): BriefResul
       `ceiling (split the file instead); @ts-ignore or suppressions to force green; flipping a`,
       `promotion gate.`,
       ``,
-      `RED planting convention: tools/openclinxr/evidence/ root is FROZEN at 560 .test.ts files.`,
-      `A new root-level test file fails the architecture gate. Plant REDs in a SUBDIRECTORY`,
-      `named for the subject (e.g. tools/openclinxr/evidence/<subject>/). The escape route is`,
-      `always open — subdirectory test files are never counted.`,
+      `Prove a card with an existing check (\`pnpm spine --only <name>\` or an existing test) plus a link to evidence in /Volumes/files/openclinxr-assets/store. Add a test only for a product behaviour no check covers. Do not commit evidence files, dated reports or new gates.`,
       ``,
       `A clean revert with a precise diagnosis is a SUCCESS. Do not force a green.`,
       `End your report with two lines: "CLAIM: <what you demonstrated>" and`,

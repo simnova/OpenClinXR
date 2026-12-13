@@ -51,11 +51,7 @@ See `docs/agent-factory/model-assignment-policy.md` and `packages/openclinxr/age
 
 ## Memory write-back
 
-When a slice yields a durable role lesson:
-
-```bash
-pnpm agent:memory:append -- --role <role-id> --topic <topic> --lesson "<text>"
-```
+Role-lesson write-back tooling was retired in the 2026-12 carve; record durable lessons in the role's `memory.md` directly.
 
 ## Verification
 

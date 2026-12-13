@@ -73,7 +73,6 @@ Repo-wide audit of `spawn`/`spawnSync`/`exec` of `grok` / `~/.grok/bin/grok` und
 | Caller | Kind | Uses worker flags? |
 |--------|------|--------------------|
 | `tools/openclinxr/evidence/humanoid-vision-score.ts` | **Single-turn scorer** (`--max-turns 1`, `--prompt-json`) | No — not a multi-turn worker; do not wrap with `WORKER_HEADLESS_DISPATCH_FLAGS` |
-| `tools/agent-factory/prove-grok-harness.ts` | `grok inspect --json` only | No — not a worker launch |
 
 **No programmatic multi-turn worker launcher exists today.** `formatWorkerHeadlessDispatchFlags()` + `formatWorkerHeadlessEnvPrefix()` remain the **reference helpers for manual/skill dispatch** (this skill + spawn-spec writer brief env). When a manager script is added that launches `grok -p` multi-turn workers, it **must** emit those flags (not blanket `--yolo`).
 

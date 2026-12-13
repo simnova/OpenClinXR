@@ -16,12 +16,11 @@ export interface BucketTotals {
 }
 export interface ThinningEvaluation { ok: boolean; violations: ThinningViolation[]; totals: BucketTotals[] }
 
-interface BucketPolicy { globs: string[]; ceilingBytes: number | null; ceilingFiles: number | null; targetBytes: number | null }
-interface PolicyException { id?: string; scope?: string[]; rule?: string; approvedBy?: string; quote?: string; date?: string; expires?: string; evidence?: string }
+interface BucketPolicy { globs: string[]; ceilingBytes: number | null; ceilingFiles: number | null }
 interface ThinningPolicy {
   order: string[]; buckets: Record<string, BucketPolicy>;
-  rules: { offsetRatio: number }; pinBan: { pathGlobs: string[]; buckets: string[] };
-  exceptions: PolicyException[];
+  rules: { ruleNames: string[]; dGrowth: string; pinBan: string };
+  pinBan: { pathGlobs: string[]; buckets: string[] };
 }
 
 export class NoBaseError extends Error {}
@@ -63,7 +62,6 @@ export function resolveBaseSha(explicit: string | undefined, run: GitRunner, opt
   throw new NoBaseError(`ref ${explicit} does not resolve`);
 }
 
-const DAY_MS = 86_400_000;
 const HEX64 = /[0-9a-f]{64}/i;
 const BINREF = /[\w\-./]*\.(glb|png|py|npz)\b/;
 const LINEREF = /[\w\-.]+(?:\.py:\d+|\.ts:\d+)/;
@@ -92,46 +90,18 @@ export function evaluateThinning(args: {
   policy: ThinningPolicy; base: FileRow[]; head: FileRow[]; addedLines: AddedLine[]; today?: string;
 }): ThinningEvaluation {
   const { policy, base, head, addedLines } = args;
-  const today = args.today ?? new Date().toISOString().slice(0, 10);
   const violations: ThinningViolation[] = [];
-  const ratio = policy.rules.offsetRatio;
   const matchers = new Map(policy.order.map((id) => [id, (policy.buckets[id]?.globs ?? []).map(globToRegExp)]));
   const bucketOf = (path: string): string => {
     for (const id of policy.order) if ((matchers.get(id) ?? []).some((re) => re.test(path))) return id;
     return policy.order[policy.order.length - 1] ?? "";
   };
-  // Validate exceptions; expired/invalid ones do not apply and are violations.
-  const active: Required<PolicyException>[] = [];
-  for (const e of policy.exceptions) {
-    const id = e.id ?? "(missing id)";
-    let bad = false;
-    for (const f of ["id", "scope", "rule", "approvedBy", "quote", "date", "expires", "evidence"] as const) {
-      const v = e[f];
-      if (v === undefined || v === null || (f === "scope" && (v as string[]).length === 0)) {
-        violations.push({ rule: "exception", message: `exception ${id} missing field ${f}` }); bad = true;
-      }
-    }
-    if (typeof e.quote === "string" && e.quote.length < 10) {
-      violations.push({ rule: "exception", message: `exception ${id} quote < 10 chars` }); bad = true;
-    }
-    const start = Date.parse(`${e.date}T00:00:00Z`);
-    const end = Date.parse(`${e.expires}T00:00:00Z`);
-    if (Number.isFinite(start) && Number.isFinite(end) && end > start + 30 * DAY_MS) {
-      violations.push({ rule: "exception", message: `exception ${id} expires > date+30d` }); bad = true;
-    }
-    if (typeof e.expires === "string" && today > e.expires) {
-      violations.push({ rule: "exception", message: `exception ${id} expired ${e.expires}` }); bad = true;
-    }
-    if (!bad) active.push(e as Required<PolicyException>);
-  }
-  const exempt = (path: string, rule: string): boolean =>
-    active.some((e) => e.rule === rule && e.scope.some((g) => globToRegExp(g).test(path)));
   // Single pass over the union of base/head paths.
-  interface Agg { bytes: number; files: number; effBytes: number; effFiles: number; added: number; removed: number }
+  interface Agg { bytes: number; files: number; added: number; removed: number }
   const agg = new Map<string, Agg>();
   const cell = (b: string): Agg => {
     let a = agg.get(b);
-    if (!a) { a = { bytes: 0, files: 0, effBytes: 0, effFiles: 0, added: 0, removed: 0 }; agg.set(b, a); }
+    if (!a) { a = { bytes: 0, files: 0, added: 0, removed: 0 }; agg.set(b, a); }
     return a;
   };
   const baseBy = new Map(base.map((r) => [r.path, r.bytes]));
@@ -141,36 +111,32 @@ export function evaluateThinning(args: {
     const after = headBy.get(p) ?? 0;
     const b = bucketOf(p);
     const a = cell(b);
-    if (headBy.has(p)) { a.bytes += after; a.files += 1; if (!exempt(p, "ceiling")) { a.effBytes += after; a.effFiles += 1; } }
+    if (headBy.has(p)) { a.bytes += after; a.files += 1; }
     const d = after - before;
-    if (d > 0 && !exempt(p, "offset")) a.added += d;
-    if (d < 0 && !exempt(p, "offset")) a.removed -= d;
+    if (d > 0) a.added += d;
+    if (d < 0) a.removed -= d;
     // A path present in head but absent in base is a D addition even at 0 bytes:
     // byte-delta alone would let an empty file through.
-    if (b === "D" && (d > 0 || !baseBy.has(p)) && headBy.has(p) && !exempt(p, "d-growth")) {
+    if (b === "D" && (d > 0 || !baseBy.has(p)) && headBy.has(p)) {
       violations.push({ rule: "d-growth", message: `D grew: ${p} (+${d} bytes)` });
     }
   }
   const totals: BucketTotals[] = policy.order.map((id) => {
     const bp = policy.buckets[id];
     if (bp === undefined) throw new Error(`thinning policy: order lists unknown bucket ${id}`);
-    const a = agg.get(id) ?? { bytes: 0, files: 0, effBytes: 0, effFiles: 0, added: 0, removed: 0 };
-    if (bp.ceilingBytes !== null && bp.ceilingBytes !== undefined && a.effBytes > bp.ceilingBytes) {
-      violations.push({ rule: "ceiling", message: `${id} bytes ${a.effBytes} > ceiling ${bp.ceilingBytes}` });
+    const a = agg.get(id) ?? { bytes: 0, files: 0, added: 0, removed: 0 };
+    if (bp.ceilingBytes !== null && bp.ceilingBytes !== undefined && a.bytes > bp.ceilingBytes) {
+      violations.push({ rule: "ceiling", message: `${id} bytes ${a.bytes} > ceiling ${bp.ceilingBytes}` });
     }
-    if (bp.ceilingFiles !== null && bp.ceilingFiles !== undefined && a.effFiles > bp.ceilingFiles) {
-      violations.push({ rule: "ceiling", message: `${id} files ${a.effFiles} > ceiling ${bp.ceilingFiles}` });
+    if (bp.ceilingFiles !== null && bp.ceilingFiles !== undefined && a.files > bp.ceilingFiles) {
+      violations.push({ rule: "ceiling", message: `${id} files ${a.files} > ceiling ${bp.ceilingFiles}` });
     }
-    if (bp.targetBytes !== null && bp.targetBytes !== undefined && a.bytes > bp.targetBytes && a.added > 0 && a.removed < ratio * a.added) {
-      violations.push({ rule: "offset", message: `${id} above target ${bp.targetBytes}: added ${a.added} but removed only ${a.removed} (< ${ratio}x)` });
-    }
-    return { bucket: id, bytes: a.bytes, files: a.files, ceiling: bp.ceilingBytes ?? null, target: bp.targetBytes ?? null, delta: a.bytes - [...baseBy].reduce((s, [p, n]) => s + (bucketOf(p) === id ? n : 0), 0), added: a.added, removed: a.removed };
+    return { bucket: id, bytes: a.bytes, files: a.files, ceiling: bp.ceilingBytes ?? null, target: null, delta: a.bytes - [...baseBy].reduce((s, [p, n]) => s + (bucketOf(p) === id ? n : 0), 0), added: a.added, removed: a.removed };
   });
   const pinPaths = policy.pinBan.pathGlobs.map(globToRegExp);
   for (const { path, line } of addedLines) {
     if (!policy.pinBan.buckets.includes(bucketOf(path))) continue;
     if (!pinPaths.some((re) => re.test(path))) continue;
-    if (exempt(path, "pin")) continue;
     if ((HEX64.test(line) && BINREF.test(line)) || LINEREF.test(line)) {
       violations.push({ rule: "pin", message: `pin added in ${path}: ${line.slice(0, 120)}` });
     }
@@ -193,7 +159,7 @@ function listTree(ref: string, run: GitRunner = defaultRun): FileRow[] {
 function diffAddedLines(base: string, run: GitRunner = defaultRun, exact = false): AddedLine[] {
   // Exact mode diffs old-tip..HEAD (two-dot): three-dot would re-resolve through
   // the merge-base and reintroduce the narrowing --exact-base removes.
-  const out = run(["diff", "-U0", exact ? `${base}..HEAD` : `${base}...HEAD`, "--"]);
+  const out = run(["diff", "-U0", "--no-renames", "--diff-filter=d", exact ? `${base}..HEAD` : `${base}...HEAD`, "--"]);
   const lines: AddedLine[] = [];
   let cur = "";
   for (const line of out.split("\n")) {
