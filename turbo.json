@@ -275,8 +275,6 @@
         "tools/agent-factory/build-maturity-report.ts",
         "tools/agent-factory/build-memory-index.test.ts",
         "tools/agent-factory/build-memory-index.ts",
-        "tools/agent-factory/check-benchmark-gate-evidence-ids.test.ts",
-        "tools/agent-factory/check-benchmark-gate-evidence-ids.ts",
         "tools/agent-factory/check-coordination-alignment.test.ts",
         "tools/agent-factory/check-coordination-alignment.ts",
         "tools/agent-factory/check-openclaw-drift.test.ts",
