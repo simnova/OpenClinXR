@@ -28,9 +28,7 @@ import { describe, expect, it } from "vitest";
 const HUMANOIDS_DIR = new URL("../public/generated-humanoids/", import.meta.url);
 
 /** Records whose outputSha256 did not match on 2026-09-09. This list may only SHRINK. */
-const PROVENANCE_HASH_MISMATCH_FREEZE = [
-  "adult_male_street_casual.provenance.json",
-] as const;
+const PROVENANCE_HASH_MISMATCH_FREEZE: readonly string[] = [];
 
 /**
  * PAID DOWN by SC-04 (tsk_a98feb5c7cc73250), 2026-09-09, and removed from the freeze above rather
@@ -101,7 +99,7 @@ describe("shipped humanoids hash to their provenance", () => {
   it("(1) every record OUTSIDE the freeze names the bytes at its own assetPath", () => {
     const offenders = provenanceRows()
       .filter((row) => !row.matches)
-      .filter((row) => !(PROVENANCE_HASH_MISMATCH_FREEZE as readonly string[]).includes(row.file));
+      .filter((row) => !PROVENANCE_HASH_MISMATCH_FREEZE.includes(row.file));
     expect(
       offenders.map((row) => `${row.file}: declares ${row.declaredSha256.slice(0, 12)} but ${row.assetPath} is ${row.actualSha256.slice(0, 12)}`),
       "a shipped humanoid's provenance no longer names its own bytes — re-run the generator or re-record the hash in the commit that changed them; do NOT add it to the freeze",
@@ -110,7 +108,7 @@ describe("shipped humanoids hash to their provenance", () => {
 
   it("(2) the freeze may only SHRINK — a record that now matches must be removed from it", () => {
     const rows = provenanceRows();
-    const repaired = (PROVENANCE_HASH_MISMATCH_FREEZE as readonly string[]).filter(
+    const repaired = PROVENANCE_HASH_MISMATCH_FREEZE.filter(
       (file) => rows.find((row) => row.file === file)?.matches === true,
     );
     expect(

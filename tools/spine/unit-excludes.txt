@@ -11,6 +11,7 @@ packages/openclinxr-verification/architecture-rules/src/archunit-tests/package-t
 packages/openclinxr-verification/architecture-rules/src/archunit-tests/packages-carry-a-derived-agent-index.test.ts ratchet
 packages/openclinxr-verification/architecture-rules/src/archunit-tests/packages-publish-a-reviewed-surface.test.ts ratchet
 packages/openclinxr-verification/architecture-rules/src/archunit-tests/public-surface/admission-overlays-do-not-launder-closed-removes.test.ts volumes
+packages/openclinxr-verification/architecture-rules/src/archunit-tests/public-surface/surface-meter.test.ts ratchet
 packages/openclinxr-verification/architecture-rules/src/archunit-tests/the-apps-are-composition-roots.test.ts volumes
 packages/openclinxr-verification/architecture-rules/src/archunit-tests/workspace-architecture.test.ts python
 packages/openclinxr-verification/architecture-rules/src/archunit-tests/xr-sync-server-has-no-import-cycles.test.ts ratchet
