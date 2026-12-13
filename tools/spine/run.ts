@@ -3,12 +3,18 @@ import { buildCheck } from "./checks/build.js";
 import { examReviewCheck } from "./checks/exam-review.js";
 import { factoryTableCheck } from "./checks/factory-table.js";
 import { licencesCheck } from "./checks/licences.js";
-import { macCheck } from "./checks/mac.js";
 import { replayCheck } from "./checks/replay.js";
 import { siteCheck } from "./checks/site.js";
 import { typecheckCheck } from "./checks/typecheck.js";
 import { unitCheck } from "./checks/unit.js";
 import type { Check } from "./lib.js";
+
+/** Loaded on demand: it imports built packages, which do not exist before the build check runs. */
+const macCheck: Check = {
+  name: "mac",
+  run: async () => (await import("./checks/mac.js")).macCheck.run(),
+  plant: async () => (await import("./checks/mac.js")).macCheck.plant(),
+};
 
 const ALL: Check[] = [
   buildCheck,
