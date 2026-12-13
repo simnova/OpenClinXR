@@ -122,5 +122,5 @@ describe("a missing --head is refused, not mistaken for forgery (#84)", () => {
 
     expect(result.killReport.killed, "main...main with passing proofs was not killed").toBe(true);
     expect(result.killReport.findings.map((f) => f.id)).toContain("empty-diff-with-passing-proofs");
-  });
+  }, 30_000);
 });

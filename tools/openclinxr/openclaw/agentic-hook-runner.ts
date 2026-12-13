@@ -865,6 +865,18 @@ function buildPathAwareSteps(profile: HookProfile, changedFiles: string[], commi
   return steps;
 }
 
+/** Drops steps named in carve-pause.json (dated, operator-approved) and says so on every run. */
+export function withoutPausedSteps(steps: HookStep[]): HookStep[] {
+  const pause = JSON.parse(
+    readFileSync(join(import.meta.dirname, "../../../packages/openclinxr-verification/architecture-rules/carve-pause.json"), "utf8"),
+  ) as { reviewBy: string; pausedHookSteps: Record<string, string> };
+  return steps.filter((step) => {
+    const paused = step.label in pause.pausedHookSteps;
+    if (paused) console.log(`PAUSED until review on ${pause.reviewBy}: ${step.label} (carve-pause.json)`);
+    return !paused;
+  });
+}
+
 export function stepsForProfile(
   profile: HookProfile,
   changedFiles?: string[],
@@ -1053,7 +1065,7 @@ export async function runAgenticHookProfile(profile: HookProfile): Promise<numbe
   // commitScopedGitEnv inside stagedFilesForPreCommit, then passed explicitly
   // to the Touched step so test:touched never re-queries working git state.
   const commitFiles = profile === "pre-commit" ? stagedFilesForPreCommit() : undefined;
-  const steps = stepsForProfile(profile, changedFiles, commitFiles);
+  const steps = withoutPausedSteps(stepsForProfile(profile, changedFiles, commitFiles));
   const results: HookRunResult[] = [];
 
   console.log(`OpenClaw agentic hook runner: ${profile}`);

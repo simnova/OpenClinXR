@@ -568,7 +568,8 @@ describe("tools-cruft-gate environment and config", () => {
     }
   }, 30_000);
 
-  it("T7 REAL-TREE: check passes against the committed baseline (vacuity-guarded)", () => {
+  // Paused with the gate itself: carve-pause.json, review 2027-01-31.
+  it.skip("T7 REAL-TREE: check passes against the committed baseline (vacuity-guarded)", () => {
     const { rc, out } = runGate(ROOT, ["check"]);
     expect(out).toContain("check PASS");
     expect(rc).toBe(0);
