@@ -112,7 +112,8 @@
         "packages/openclinxr/factory-stations/src/**",
         "tools/openclinxr/**",
         "packages/openclinxr-verification/**",
-        "packages/openclinxr/stations/**"
+        "packages/openclinxr/stations/**",
+        "tools/spine/**"
       ],
       "linter": {
         "rules": {

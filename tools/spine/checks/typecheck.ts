@@ -1,0 +1,51 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { type Check, fail, runCmd, tailOf, tmpDir } from "../lib.js";
+
+function nonEvidenceTypecheckFilters(): string[] {
+  const out = execFileSync("git", ["ls-files", "packages/*/package.json", "apps/*/package.json"], {
+    encoding: "utf8",
+  });
+  const filters: string[] = [];
+  for (const file of out.split("\n").filter(Boolean)) {
+    if (file.includes("-evidence")) continue;
+    try {
+      const pkg = JSON.parse(readFileSync(file, "utf8")) as { name?: unknown; scripts?: Record<string, string> };
+      if (typeof pkg.name === "string" && pkg.scripts?.["typecheck"]) filters.push(`--filter=${pkg.name}`);
+    } catch {
+      // unreadable manifest: the build check owns that failure
+    }
+  }
+  if (filters.length === 0) fail("no non-evidence packages with a typecheck script found");
+  return filters.sort();
+}
+
+export const typecheckCheck: Check = {
+  name: "typecheck",
+  run: async () => {
+    const result = await runCmd(
+      "pnpm",
+      ["exec", "turbo", "run", "typecheck", ...nonEvidenceTypecheckFilters()],
+      {
+        timeoutMs: 1_200_000,
+        env: {
+          TURBO_TELEMETRY_DISABLED: "1",
+          DO_NOT_TRACK: "1",
+          TURBO_CACHE_DIR: `${process.env["HOME"] ?? ""}/.cache/openclinxr/turbo`,
+        },
+      },
+    );
+    if (result.code !== 0) fail(`typecheck exited ${result.code}\n${tailOf(result.output)}`);
+  },
+  plant: async () => {
+    const dir = tmpDir("spine-typecheck-plant-");
+    const bad = join(dir, "bad-type.ts");
+    writeFileSync(bad, "export function planted(): string { return 42 as unknown as number; }\n");
+    const result = await runCmd("pnpm", ["exec", "tsc", "--noEmit", "--strict", bad], { timeoutMs: 120_000 });
+    if (result.code === 0) fail("typecheck gate accepted a file with a type error");
+    if (!/error TS\d+/.test(result.output)) {
+      fail(`typecheck gate failed for the wrong reason (expected a TS type error, got exit ${result.code})\n${tailOf(result.output, 20)}`);
+    }
+  },
+};

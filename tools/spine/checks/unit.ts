@@ -1,0 +1,70 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { availableParallelism } from "node:os";
+import { join } from "node:path";
+import { type Check, fail, runCmd, tailOf, tmpDir } from "../lib.js";
+
+const EXCLUDES_FILE = "tools/spine/unit-excludes.txt";
+
+function includedTestFiles(): string[] {
+  const out = execFileSync("git", ["ls-files"], { encoding: "utf8" });
+  const excluded = new Map<string, string>();
+  for (const line of readFileSync(EXCLUDES_FILE, "utf8").split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const [path, reason] = trimmed.split(/\s+/);
+    if (path && reason) excluded.set(path, reason);
+  }
+  return out
+    .split("\n")
+    .filter((file) => file.endsWith(".test.ts"))
+    .filter((file) => file.startsWith("packages/") || file.startsWith("apps/"))
+    .filter((file) => !file.includes("tools/openclinxr/evidence/"))
+    .filter((file) => !/stations\/[^/]*-evidence\//.test(file))
+    .filter((file) => !excluded.has(file));
+}
+
+/** Slow-runner-safe worker count: all local cores up to 8. */
+export function unitMaxWorkers(): number {
+  return Math.max(1, Math.min(8, availableParallelism()));
+}
+
+function failingTestNames(output: string): string[] {
+  return output
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.includes("FAIL") || line.includes("×") || line.includes("✗"))
+    .slice(0, 40);
+}
+
+export const unitCheck: Check = {
+  name: "unit",
+  run: async () => {
+    const files = includedTestFiles();
+    if (files.length < 100) fail(`suspiciously few test files listed: ${files.length}`);
+    const workers = unitMaxWorkers();
+    const result = await runCmd(
+      "pnpm",
+      ["exec", "vitest", "run", "--maxWorkers", String(workers), "--fileParallelism", ...files],
+      { timeoutMs: 900_000 },
+    );
+    if (result.code !== 0) {
+      const names = failingTestNames(result.output);
+      fail(
+        `vitest exited ${result.code} over ${files.length} files (maxWorkers=${workers})\n` +
+          `failing tests:\n${names.length > 0 ? names.join("\n") : "(no FAIL lines captured)"}\n` +
+          `last 60 lines:\n${tailOf(result.output, 60)}`,
+      );
+    }
+  },
+  plant: async () => {
+    const dir = tmpDir("spine-unit-plant-");
+    const bad = join(dir, "planted-failure.test.ts");
+    writeFileSync(bad, "import { expect, it } from 'vitest';\nit('planted wrong scoring result', () => {\n  expect(1 + 1).toBe(3);\n});\n");
+    const result = await runCmd("pnpm", ["exec", "vitest", "run", "--root", dir, bad], { timeoutMs: 120_000 });
+    if (result.code === 0) fail("vitest accepted a test with a wrong result");
+    if (!result.output.includes("planted wrong scoring result")) {
+      fail(`unit plant failed for the wrong reason (expected the planted test name in output)\n${tailOf(result.output, 20)}`);
+    }
+  },
+};

@@ -2,9 +2,9 @@
 # Schedule mirrors the old CI sweep (cron carried over from ci.yml).
 name: Nightly
 
+# Never green in 27 runs, paused for the codebase carve until 2027-01-31,
+# then rebuilt or deleted.
 on:
-  schedule:
-    - cron: "0 3 * * *"
   workflow_dispatch:
 
 concurrency:

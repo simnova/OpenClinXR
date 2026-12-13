@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { createOpenClinXrApiProxy, openClinXrAdminBuildOutput, openClinXrApiProxy } from "./vite.config.js";
 
@@ -36,7 +38,9 @@ describe("ui-admin Vite local API proxy", () => {
   });
 
   it("keeps the Portless dev script collision-safe (dynamic PORT:-0, no strictPort hard-fail)", () => {
-    const packageJson = JSON.parse(readFileSync("package.json", "utf8")) as {
+    // Read the package.json next to this test, not process.cwd(): the root
+    // spine runner starts at the repo root, package runners in apps/ui-admin.
+    const packageJson = JSON.parse(readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "package.json"), "utf8")) as {
       scripts?: Record<string, string>;
     };
     // PORT unset → 0 (ephemeral); strictPort=false so parallel worktrees never EADDRINUSE-crash.

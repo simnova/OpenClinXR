@@ -1,0 +1,152 @@
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { createServer, type Server } from "node:http";
+import { extname, join } from "node:path";
+import { chromium } from "playwright";
+import { type Check, fail, REPO } from "../lib.js";
+
+const DIST = join(REPO, "apps/ui-xr/dist");
+const SCENARIO = "ed_chest_pain_priority_v1";
+const BUNDLE = "ed_chest_pain_encounter_v1:learner-runtime-bundle:v1";
+const ACTOR_PATH = "/generated-humanoids/mpfb-gown-ed-robert-hayes.glb";
+const ACTOR_ID = "patient";
+
+const MIME: Record<string, string> = {
+  ".html": "text/html",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".json": "application/json",
+  ".glb": "model/gltf-binary",
+  ".png": "image/png",
+  ".svg": "image/svg+xml",
+  ".woff2": "font/woff2",
+};
+
+type Obs = {
+  bundleId: unknown;
+  match: { selectedScenarioId?: unknown; bundleScenarioId?: unknown; matches?: unknown } | null;
+  evidence: {
+    failedCount?: unknown;
+    fallbackActiveCount?: unknown;
+    pendingCount?: unknown;
+    loadedCount?: unknown;
+    assets?: Array<{ assetId?: unknown; assetPath?: unknown; status?: unknown; fallbackActive?: unknown }>;
+  } | null;
+  actorGlbStatus: number;
+  pageErrors: string[];
+};
+
+function serve(): Promise<{ server: Server; port: number }> {
+  return new Promise((resolve) => {
+    const server = createServer(async (req, res) => {
+      try {
+        let path = decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname);
+        if (path === "/") path = "/index.html";
+        const data = await readFile(join(DIST, path.slice(1)));
+        res.writeHead(200, { "content-type": MIME[extname(path)] ?? "application/octet-stream" });
+        res.end(data);
+      } catch {
+        res.writeHead(404);
+        res.end("no");
+      }
+    });
+    server.listen(0, "127.0.0.1", () => resolve({ server, port: (server.address() as { port: number }).port }));
+  });
+}
+
+async function driveActor(withholdGlb: boolean): Promise<Obs> {
+  if (!existsSync(join(DIST, "index.html"))) fail("ui-xr dist missing; build must run first");
+  const { server, port } = await serve();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const pageErrors: string[] = [];
+    page.on("pageerror", (error) => pageErrors.push(`pageerror: ${error.message}`));
+    page.on("console", (message) => {
+      if (message.type() === "error") pageErrors.push(`console: ${message.text()}`);
+    });
+    let actorGlbStatus = 0;
+    if (withholdGlb) {
+      await page.route(`**${ACTOR_PATH}`, (route) => void route.abort());
+    } else {
+      page.on("response", (response) => {
+        if (response.url().endsWith(ACTOR_PATH)) actorGlbStatus = response.status();
+      });
+    }
+    await page.goto(`http://127.0.0.1:${port}/?scenarioId=${SCENARIO}`, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(
+      () => {
+        const evidence = (window as unknown as Record<string, { pendingCount?: number; loadedCount?: number }>)[
+          "__openClinXrSceneAssetEvidence"
+        ];
+        return !!evidence && (evidence.pendingCount ?? 1) === 0 && (evidence.loadedCount ?? 0) > 0;
+      },
+      { timeout: 60_000 },
+    );
+    const bundleId = await page.evaluate(
+      () => (window as unknown as Record<string, unknown>).__openClinXrSelectedRuntimeAssetBundleId,
+    );
+    const match = (await page.evaluate(
+      () => (window as unknown as Record<string, unknown>).__openClinXrRuntimeBundleScenarioMatch,
+    )) as Obs["match"];
+    const evidence = (await page.evaluate(
+      () => (window as unknown as Record<string, unknown>).__openClinXrSceneAssetEvidence,
+    )) as Obs["evidence"];
+    return { bundleId, match, evidence, actorGlbStatus, pageErrors };
+  } finally {
+    await browser.close();
+    server.close();
+  }
+}
+
+function assertActor(obs: Obs): void {
+  if (obs.bundleId !== BUNDLE) fail(`bundle ${String(obs.bundleId)} != requested ${BUNDLE}`);
+  if (obs.match?.matches !== true) fail(`bundle/scenario mismatch ${JSON.stringify(obs.match)}`);
+  if (obs.match.selectedScenarioId !== SCENARIO || obs.match.bundleScenarioId !== SCENARIO) {
+    fail(`requested scenario ${SCENARIO} is not the one loaded`);
+  }
+  // Scene-evidence assertions come before the raw HTTP status: the evidence
+  // entry is the product contract (fallback vs loaded), the status is auxiliary.
+  const entry = obs.evidence?.assets?.find((asset) => asset.assetPath === ACTOR_PATH);
+  if (!entry) fail(`scene evidence has no entry for ${ACTOR_PATH}`);
+  if (entry.assetId !== ACTOR_ID) fail(`actor entry ${String(entry.assetId)} != requested ${ACTOR_ID}`);
+  if (entry.status !== "loaded") fail(`actor entry status ${String(entry.status)}`);
+  if (entry.fallbackActive !== false) fail("primitive fallback active for the expected actor");
+  if (obs.evidence?.failedCount !== 0 || obs.evidence?.fallbackActiveCount !== 0) {
+    fail(`scene failures present: failed=${String(obs.evidence?.failedCount)} fallback=${String(obs.evidence?.fallbackActiveCount)}`);
+  }
+  if (obs.actorGlbStatus !== 200) fail(`expected actor GLB ${ACTOR_PATH} status ${obs.actorGlbStatus}`);
+  if (obs.pageErrors.length > 0) fail(`page errors: ${obs.pageErrors[0]?.slice(0, 300)}`);
+}
+
+export const actorCheck: Check = {
+  name: "actor",
+  run: async () => {
+    assertActor(await driveActor(false));
+  },
+  plant: async () => {
+    // Planted break: withhold the actor GLB. The plant is only honest if the
+    // observation actually shows the fallback shape AND the thrown message is
+    // the fallback/status assertion, not the raw HTTP status line.
+    const obs = await driveActor(true);
+    const entry = obs.evidence?.assets?.find((asset) => asset.assetPath === ACTOR_PATH);
+    const failedCount = obs.evidence?.failedCount;
+    const fallbackCount = obs.evidence?.fallbackActiveCount;
+    const fallbackShown =
+      entry?.fallbackActive === true ||
+      (entry?.status !== undefined && entry.status !== "loaded") ||
+      (typeof failedCount === "number" && failedCount > 0) ||
+      (typeof fallbackCount === "number" && fallbackCount > 0);
+    if (!fallbackShown) fail("plant is inert: withholding the actor GLB produced no fallback observation");
+    try {
+      assertActor(obs);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (!/primitive fallback active|scene failures present|actor entry status/.test(message)) {
+        fail(`withheld actor GLB was caught for the wrong reason (expected the fallback/status assertion, got: ${message})`);
+      }
+      return;
+    }
+    fail("withheld actor GLB was NOT caught");
+  },
+};

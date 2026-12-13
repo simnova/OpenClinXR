@@ -403,6 +403,8 @@
     "agent:harness:manifest": "tsx tools/agent-factory/generate-harness-manifest.ts",
     "agent:harness:boundaries": "tsx tools/agent-factory/validate-harness-boundaries.ts",
     "test:integration": "pnpm --filter @openclinxr/data-mongodb test:integration",
+    "spine": "tsx tools/spine/run.ts",
+    "spine:mac": "tsx tools/spine/run.ts --only mac",
     "skill:slice:check": "node --experimental-strip-types .agents/skills/openclinxr-slice/evaluator/check-slice.ts",
     "test:skill:slice": "pnpm run test:skill:slice:unit && pnpm run test:skill:slice:integration",
     "test:skill:slice:unit": "vitest run --config .agents/skills/openclinxr-slice/evaluator/vitest.config.ts --reporter verbose",

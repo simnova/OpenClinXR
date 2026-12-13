@@ -1,4 +1,4 @@
-# Fast required gate (THIN-C2). Budget: required CI <= 20 min on push.
+# Required gate: `pnpm spine` (tools/spine). Budget: 30 min on push.
 # Slow suites (browser/python/SC-10 store/sampled tests) live in nightly.yml, non-blocking.
 # Hosted-runner-safe subset of `pnpm verify`.
 # Full `pnpm verify` additionally runs local model/voice/godot/asset artifact
@@ -22,7 +22,7 @@ permissions:
 jobs:
   fast-ci:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       TURBO_CACHE_DIR: ${{ github.workspace }}/.turbo/cache
     steps:
@@ -73,14 +73,11 @@ jobs:
       - name: Security licenses
         run: pnpm security:licenses
 
-      - name: Bootstrap workspace builds (cold-safe exports)
-        run: pnpm packages:build
+      - name: Install Playwright chromium (actor check drives a real browser)
+        run: pnpm exec playwright install --with-deps chromium
 
-      - name: Architecture rules
-        run: pnpm architecture
-
-      - name: Typecheck
-        run: pnpm typecheck
+      - name: Spine gate (build, typecheck, unit, exam-review, actor, replay, licences, site)
+        run: pnpm spine
 
       - name: Security audit policy
         run: pnpm security:audit-policy

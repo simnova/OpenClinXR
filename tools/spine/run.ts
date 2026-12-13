@@ -1,0 +1,77 @@
+import { actorCheck } from "./checks/actor.js";
+import { buildCheck } from "./checks/build.js";
+import { examReviewCheck } from "./checks/exam-review.js";
+import { factoryTableCheck } from "./checks/factory-table.js";
+import { licencesCheck } from "./checks/licences.js";
+import { macCheck } from "./checks/mac.js";
+import { replayCheck } from "./checks/replay.js";
+import { siteCheck } from "./checks/site.js";
+import { typecheckCheck } from "./checks/typecheck.js";
+import { unitCheck } from "./checks/unit.js";
+import type { Check } from "./lib.js";
+
+const ALL: Check[] = [
+  buildCheck,
+  typecheckCheck,
+  unitCheck,
+  examReviewCheck,
+  actorCheck,
+  replayCheck,
+  licencesCheck,
+  factoryTableCheck,
+  siteCheck,
+];
+
+function usage(): never {
+  console.error("usage: spine [--only <name>] [--plant <name>]");
+  console.error(`checks: ${[...ALL.map((c) => c.name), "mac"].join(", ")}`);
+  process.exit(2);
+}
+
+async function main(): Promise<void> {
+  const args = process.argv.slice(2);
+  const onlyIndex = args.indexOf("--only");
+  const plantIndex = args.indexOf("--plant");
+  if (onlyIndex >= 0 && plantIndex >= 0) usage();
+  if (plantIndex >= 0) {
+    const name = args[plantIndex + 1];
+    const check = [...ALL, macCheck].find((c) => c.name === name);
+    if (!name || !check) usage();
+    const start = Date.now();
+    try {
+      await check.plant();
+      console.log(`plant ${name} PASS (planted break was caught, ${((Date.now() - start) / 1000).toFixed(1)}s)`);
+    } catch (error) {
+      console.log(`plant ${name} FAIL (planted break was NOT caught, ${((Date.now() - start) / 1000).toFixed(1)}s) :: ${String(error)}`);
+      process.exit(1);
+    }
+    return;
+  }
+  let selected = ALL;
+  if (onlyIndex >= 0) {
+    const name = args[onlyIndex + 1];
+    if (name === "mac") {
+      selected = [macCheck];
+    } else {
+      const check = ALL.find((c) => c.name === name);
+      if (!name || !check) usage();
+      selected = [check];
+    }
+  } else if (args.length > 0) {
+    usage();
+  }
+  let failed = 0;
+  for (const check of selected) {
+    const start = Date.now();
+    try {
+      await check.run();
+      console.log(`${check.name} PASS ${((Date.now() - start) / 1000).toFixed(1)}s`);
+    } catch (error) {
+      failed += 1;
+      console.log(`${check.name} FAIL ${((Date.now() - start) / 1000).toFixed(1)}s :: ${String(error)}`);
+    }
+  }
+  if (failed > 0) process.exit(1);
+}
+
+await main();

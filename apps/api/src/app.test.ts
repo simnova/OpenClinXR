@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { PEDS_CHILD_GLB, PEDS_PARENT_GLB } from "@openclinxr/asset-registry/cast-asset-constants";
 import {
@@ -2668,8 +2669,15 @@ describe("OpenClinXR API shell", () => {
   });
 
   it("accepts scaffold capture candidates only after reviewed metadata decisions without clearing gates", async () => {
+    // The selection-review packet route reads repo-root-relative generated
+    // JSON via process.cwd(). Package runners start in apps/api (two levels
+    // down); the root spine runner starts at the repo root. Resolve the root
+    // by probing instead of assuming the starting directory.
     const previousCwd = process.cwd();
-    process.chdir(path.resolve(previousCwd, "../.."));
+    const probeRel = "docs/openclinxr/encounter-runtime-selection-review-packet-peds-asthma-parent-anxiety-2026-05-28.json";
+    const repoRoot =
+      [previousCwd, path.resolve(previousCwd, "../..")].find((dir) => existsSync(path.join(dir, probeRel))) ?? previousCwd;
+    process.chdir(repoRoot);
     try {
     const app = createApiApp();
     const reviewPacketResponse = await app.request("/runtime/selection-review-packet");
