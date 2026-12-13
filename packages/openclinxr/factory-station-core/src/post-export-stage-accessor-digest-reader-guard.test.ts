@@ -13,14 +13,10 @@ const FIX = join(import.meta.dirname, "accessor-digest-reader-guard-fixtures");
 const overlay = new Map([[join(FIX, "r2-py-reader.py"), readFileSync(join(FIX, "r2-py-reader.ts.txt"), "utf8")]]);
 const readText = (p: string): string | undefined => overlay.get(p) ?? nodeDiskFS.readText(p);
 const fs: ReaderTraceFS = { readText, resolveRelative: (f, s) => resolveDiskRelative(f, s, readText) };
-/** Data (.json) row -> reader .ts file(s). Every accessor-digest .json row must appear here. */
-const DATA_READERS: Record<string, string[]> = {
-  ".openclinxr/evidence/issue-276/pre-fix.json": ["packages/openclinxr/stations/cast-readiness-evidence/src/cast-readiness/humanoid-body-signature.test.ts"],
-  "docs/openclinxr/humanoid-vetting-captures/mpfb-peds-patient-child-defect-sites.json": ["packages/openclinxr/stations/humanoid-vetting-evidence/src/humanoid-vetting/the-child-defect-sites-are-attributed-from-the-glb.test.ts"],
-  "packages/openclinxr/asset-registry/src/measured-station-geometry.json": ["tools/openclinxr/evidence/cast-readiness-stale/the-measured-geometry-artifact-knows-when-it-is-stale.test.ts"],
-  "packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-physician-teeth-seat-in-its-mouth.measure.json": ["packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-physician-teeth-seat-in-its-mouth.test.ts"],
-  "tools/openclinxr/evidence/humanoid-vetting/mpfb-nurse-sternal-t-classify.json": ["packages/openclinxr/stations/humanoid-vetting-evidence/src/humanoid-vetting/the-nurse-sternal-t-is-classified-from-the-glb.test.ts"],
-};
+/** Data (.json) row -> reader .ts file(s). Every accessor-digest .json row must appear here.
+ * (2026-12-13 carve: all five rows pointed at deleted readers, so the map is empty;
+ * the guard still enforces every remaining accessor-digest row via its own file.) */
+const DATA_READERS: Record<string, string[]> = {};
 /** [fixture, row file, field, must be MISLABELLED, expected reason] */
 const CASES: Array<[string, string, string, boolean, string]> = [
   ["r1-separate-bytes-binding.ts.txt", "r1-gown-shard.ts", "glbSha256", true, REASON_PIN],

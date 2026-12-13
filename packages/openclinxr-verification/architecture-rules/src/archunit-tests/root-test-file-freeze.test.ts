@@ -7,13 +7,15 @@ import {
 } from "../checks/test-file-root-freeze.ts";
 
 /**
- * tools/openclinxr/evidence/ holds 14 .test.ts files in ONE flat directory, and the
+ * tools/openclinxr/evidence/ held 14 .test.ts files in ONE flat directory (zero after
+ * the 2026-12-13 carve), and the
  * repo's own delegation protocol tells every worker to plant a RED there. Seven of the
  * seventeen conflict-resolving merges in 1,500 commits were test files. Shared test files
  * are the largest serialization class in this repo at 33.1% of excess-writer events, ahead
  * of source modules at 23.9%.
  *
- * The rule freezes the root-level count at 14; it may only fall. A new root-level test
+ * The rule froze the root-level count at 14 through fourteen lowering batches; the
+ * 2026-12-13 carve deleted the last 14 with their evidence (freeze 14 -> 0).
  * file raises the count and fails the gate. The fix is to plant the RED in a subdirectory
  * named for its subject. A test file in a SUBDIRECTORY is never counted, so the escape
  * route is always open. The existing 31 files are NOT moved — the ratchet exists so the
@@ -115,7 +117,9 @@ describe("tools/openclinxr/evidence/ root test file freeze", () => {
 
   it("(3) COUNTERWEIGHT: the freeze is measured from the tree, not asserted against itself", () => {
     const measured = countRootTestFiles();
-    expect(measured).toBeGreaterThan(0);
+    // No >0 canary: the 2026-12-13 carve legitimately leaves zero root-level tests.
+    // toBe(FREEZE) still proves the count is measured — a broken scanner returning
+    // a constant would have to guess the freeze exactly.
     expect(measured).toBe(ROOT_TEST_FILE_FREEZE);
   });
 

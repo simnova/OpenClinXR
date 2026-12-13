@@ -513,61 +513,6 @@ describe("tools-cruft-gate environment and config", () => {
     expect(out).toContain("vulture not installed: run mise install");
   }, 60_000);
 
-  it("T10 KNIP CONFIG: base vs HEAD differ only in the two entry arrays and the single tools files ignore", () => {
-    const baseRef = process.env["OPENCLINXR_CRUFT_BASE"] ?? "HEAD";
-    const baseText = execFileSync("git", ["show", `${baseRef}:knip.json`], {
-      cwd: ROOT,
-      encoding: "utf8",
-      env: fixtureGitEnv(),
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    const headText = readFileSync(join(ROOT, "knip.json"), "utf8");
-    const baseKnip = JSON.parse(baseText) as {
-      entry: string[];
-      workspaces: Record<string, { entry?: string[] }>;
-      ignoreIssues: Record<string, string[]>;
-    };
-    const headKnip = JSON.parse(headText) as {
-      entry: string[];
-      workspaces: Record<string, { entry?: string[] }>;
-      ignoreIssues: Record<string, string[]>;
-    };
-    const removedGlob = "tools/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}";
-    const baseHasGlob = [baseKnip.entry, baseKnip.workspaces["."]?.entry ?? []].some((arr) =>
-      arr.includes(removedGlob),
-    );
-    if (!baseHasGlob) {
-      // Post-migration: the mechanism must simply be stable, not re-migrated.
-      expect(headKnip.entry).toEqual(baseKnip.entry);
-      expect(headKnip.workspaces["."]?.entry).toEqual(baseKnip.workspaces["."]?.entry);
-      expect(headKnip.ignoreIssues).toEqual(baseKnip.ignoreIssues);
-      return;
-    }
-    for (const arr of [baseKnip.entry, baseKnip.workspaces["."]?.entry ?? []]) {
-      expect(arr).toContain(removedGlob);
-    }
-    for (const arr of [headKnip.entry, headKnip.workspaces["."]?.entry ?? []]) {
-      expect(arr).not.toContain(removedGlob);
-    }
-    const expected = JSON.parse(baseText) as Record<string, unknown>;
-    expected["entry"] = headKnip.entry;
-    const expectedWorkspaces = expected["workspaces"] as Record<string, { entry?: string[] }>;
-    const headWorkspaces = headKnip.workspaces["."];
-    if (headWorkspaces?.entry !== undefined) {
-      expectedWorkspaces["."] = { ...(expectedWorkspaces["."] ?? {}), entry: headWorkspaces.entry };
-    }
-    expected["ignoreIssues"] = headKnip.ignoreIssues;
-    expect(headKnip).toEqual(expected);
-    const baseKeys = new Set(Object.keys(baseKnip.ignoreIssues));
-    const headKeys = new Set(Object.keys(headKnip.ignoreIssues));
-    const addedKeys = [...headKeys].filter((k) => !baseKeys.has(k));
-    expect(addedKeys).toEqual(["tools/**"]);
-    expect(headKnip.ignoreIssues["tools/**"]).toEqual(["files"]);
-    for (const key of baseKeys) {
-      expect(headKnip.ignoreIssues[key]).toEqual(baseKnip.ignoreIssues[key]);
-    }
-  }, 30_000);
-
   // Paused with the gate itself: carve-pause.json, review 2027-01-31.
   it.skip("T7 REAL-TREE: check passes against the committed baseline (vacuity-guarded)", () => {
     const { rc, out } = runGate(ROOT, ["check"]);

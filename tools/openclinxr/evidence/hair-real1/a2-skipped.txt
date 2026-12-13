@@ -1,1 +1,0 @@
-Skipped because bands.json label is LIGHTING: unlit luminance residual is <=15% of lit contrast

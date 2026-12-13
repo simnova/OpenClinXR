@@ -26,15 +26,19 @@ function freePort(): Promise<number> {
 }
 
 function driveFlow(): Promise<Rec> {
-  return new Promise((resolve, reject) => {
+  return new Promise<Rec>((resolve, reject) => {
+    // Declared up front: the timeout below fires before the child exists when the
+    // harness never starts, and TS 6 treats the later closure-only assignment as
+    // no assignment at the check.
+    let child: ReturnType<typeof spawn> | undefined;
     const failTimer = setTimeout(() => {
-      child.kill("SIGKILL");
+      child?.kill("SIGKILL");
       reject(new Error("harness client timed out after 600s"));
     }, 600_000);
     const evidenceDir = tmpDir("spine-exam-review-evidence-");
     const durableDir = join(evidenceDir, "durable");
     void freePort().then((apiPort) => {
-      const child = spawn(process.execPath, ["--import", "tsx", HELPER], {
+      const proc = (child = spawn(process.execPath, ["--import", "tsx", HELPER], {
         cwd: REPO,
         env: {
           ...process.env,
@@ -47,14 +51,14 @@ function driveFlow(): Promise<Rec> {
           OPENCLINXR_HARNESS_RUN_ID: `spine-${Date.now()}`,
         },
         stdio: ["ignore", "pipe", "pipe"],
-      });
+      }));
       let out = "";
       const onData = (chunk: Buffer) => {
         out += chunk.toString();
         if (out.length > 60_000) out = out.slice(-60_000);
         if (out.includes("OPENCLINXR_HARNESS_CLIENT_DONE")) {
           clearTimeout(failTimer);
-          child.kill("SIGTERM");
+          proc.kill("SIGTERM");
           try {
             resolve(JSON.parse(readFileSync(join(evidenceDir, "evidence.json"), "utf8")) as Rec);
           } catch (error) {
@@ -62,15 +66,15 @@ function driveFlow(): Promise<Rec> {
           }
         }
       };
-      child.stdout?.on("data", onData);
-      child.stderr?.on("data", onData);
-      child.once("exit", (code) => {
+      proc.stdout?.on("data", onData);
+      proc.stderr?.on("data", onData);
+      proc.once("exit", (code) => {
         if (!out.includes("OPENCLINXR_HARNESS_CLIENT_DONE")) {
           clearTimeout(failTimer);
           reject(new Error(`harness client exited ${String(code)} before DONE\n${out.slice(-2000)}`));
         }
       });
-      child.once("error", (error) => {
+      proc.once("error", (error) => {
         clearTimeout(failTimer);
         reject(error);
       });

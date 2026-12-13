@@ -74,25 +74,16 @@ describe("resolveSharedAttributeRows (illustrative hand-built carriers, not GLB 
     expect([...rr.perCarrier.get(ranged)!].sort((x, y) => x - y)).toEqual([7, 8]);
   });
 
-  it("P3 one-contract: the solver and both meters reach the helper through one shared module, never a copy", () => {
+  it("P3 one-contract: the solver and the shared rows reach the helper through one shared module, never a copy", () => {
     const root = new URL("../../../../", import.meta.url);
     const solver = readFileSync(new URL("packages/openclinxr/xr-pose/src/supine-support-skin-cache.ts", root), "utf8");
     const rows = readFileSync(new URL("packages/openclinxr/xr-pose/src/supine-shared-position-rows.ts", root), "utf8");
-    const wrist = readFileSync(
-      new URL("packages/openclinxr/stations/garment-surface-evidence/src/garment-surface/garment-shells-stop-at-the-wrist.test.ts", root),
-      "utf8",
-    );
-    const hidden = readFileSync(
-      new URL("packages/openclinxr/stations/garment-surface-evidence/src/garment-surface/mpfb2-body-is-hidden-under-cloth.test.ts", root),
-      "utf8",
-    );
+    // (2026-12-13 carve: the two garment-surface meter tests that also asserted this
+    // were deleted with their evidence; the solver + shared-rows assertions below are
+    // the remaining consumers of the one-contract rule.)
     expect(solver, "solver uses the shared rows module").toContain("supine-shared-position-rows.js");
     expect(solver, "solver calls sharedPositionEntryFor").toContain("sharedPositionEntryFor");
     expect(rows, "rows module imports the helper module").toContain("shared-attribute-index-union.js");
     expect(rows, "rows module imports the helper symbol").toContain("resolveSharedAttributeRows");
-    for (const [name, text] of [["wrist", wrist], ["hidden", hidden]] as const) {
-      expect(text, `${name} meter imports the helper package`).toContain("@openclinxr/xr-pose");
-      expect(text, `${name} meter imports the helper symbol`).toContain("resolveSharedAttributeRows");
-    }
   });
 });

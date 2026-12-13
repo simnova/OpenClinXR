@@ -5,7 +5,7 @@
  * and writes a stamped report.
  *
  * The room list is enumerated DYNAMICALLY from `INFINIGEN_ENVIRONMENT_ASSETS`
- * (`apps/ui-xr/src/infinigen-environment-assets.ts`) — a hardcoded list is the thing
+ * (`packages/openclinxr/xr-runtime-state/src/infinigen-environment-assets.ts`) — a hardcoded list is the thing
  * that goes stale. The hand-built `ed-exam-bay-shell.glb` is not in that map and is
  * never touched.
  *
@@ -48,7 +48,7 @@ export const ROOMS_BAKE_SCHEMA_VERSION = "openclinxr.rooms-bake.v1";
 export const ROOMS_BAKE_REPORT_DIR = ".openclinxr/evidence/issue-526";
 export const ROOMS_BAKE_REPORT = `${ROOMS_BAKE_REPORT_DIR}/rooms-bake-report.json`;
 export const ENV_DIR = "apps/ui-xr/public";
-export const ENV_ASSETS_MODULE = "apps/ui-xr/src/infinigen-environment-assets.ts";
+export const ENV_ASSETS_MODULE = "packages/openclinxr/xr-runtime-state/src/infinigen-environment-assets.ts";
 export const ALBEDO_SCRIPT = ROOM_ALBEDO_REL;
 export const OCCLUSION_SCRIPT = ROOM_OCCLUSION_REL;
 export const BLENDER_TIMEOUT_MS = 600_000;

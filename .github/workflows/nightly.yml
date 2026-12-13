@@ -122,12 +122,6 @@ jobs:
       - name: Bootstrap workspace builds (cold-safe exports)
         run: pnpm packages:build
 
-      - name: Prepare SC-10 metadata store
-        run: |
-          SC10_DIR="$(mktemp -d "${RUNNER_TEMP}/sc10-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}-XXXXXX")"
-          pnpm exec tsx packages/openclinxr/stations/scene-closure-evidence/src/scene-closure-research/prepare-sc10-metadata-store.ts --output-dir "$SC10_DIR"
-          echo "OPENCLINXR_SC_EVIDENCE_REGISTRY=$SC10_DIR/registry.json" >> "${GITHUB_ENV}"
-
       # Proof that the PATH fix worked: bare python3 must be mise's python with the
       # pinned imports available. PY_INSTALL_S is recorded by the install step.
       - name: Prove bare python3 resolves to mise python

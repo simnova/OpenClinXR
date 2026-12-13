@@ -13,13 +13,6 @@
       "reader": "no"
     },
     {
-      "file": ".openclinxr/evidence/issue-276/pre-fix.json",
-      "field": "bodySha256",
-      "proposed_pin": "accessor-digest",
-      "reader": "no",
-      "reason": "material-blind body POSITION signature: humanoid-body-signature.ts canonSig, compared in humanoid-body-signature.test.ts"
-    },
-    {
       "file": ".openclinxr/evidence/mpfb-bake-question/component-census.json",
       "field": "sha256",
       "proposed_pin": "keep-sha",
@@ -608,12 +601,6 @@
       "reader": "no"
     },
     {
-      "file": "docs/openclinxr/humanoid-vetting-captures/mpfb-peds-patient-child-defect-sites.json",
-      "field": "sha256",
-      "proposed_pin": "accessor-digest",
-      "reader": "no"
-    },
-    {
       "file": "docs/openclinxr/mouth-dynamics/teeth-gap/evaluator-step3.json",
       "field": "glbSha256",
       "proposed_pin": "keep-sha",
@@ -652,12 +639,6 @@
     {
       "file": "packages/openclinxr/asset-registry/src/measured-station-geometry-freshness-mod.ts",
       "field": "fp.bytes",
-      "proposed_pin": "accessor-digest",
-      "reader": "no"
-    },
-    {
-      "file": "packages/openclinxr/asset-registry/src/measured-station-geometry.json",
-      "field": "fingerprints",
       "proposed_pin": "accessor-digest",
       "reader": "no"
     },
@@ -772,31 +753,10 @@
       "reader": "no"
     },
     {
-      "file": "packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-applied-visemes-move-the-mouth.test.ts",
-      "field": "(file)",
-      "proposed_pin": "accessor-digest",
-      "reader": "yes",
-      "reason": "nurse live identity is geometry: glbGeometryDigest compared in clause (4); a material-only post-export stage keeps the digest while whole bytes churn"
-    },
-    {
       "file": "packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-flagged-bake-emits-the-hm08-mouth.reproduction.json",
       "field": "sha256",
       "proposed_pin": "keep-sha",
       "reader": "no"
-    },
-    {
-      "file": "packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-physician-teeth-seat-in-its-mouth.measure.json",
-      "field": "glbSha256",
-      "proposed_pin": "accessor-digest",
-      "reader": "no",
-      "reason": "seat identity is geometry: glbGeometryDigest compared in T1; a material-only post-export stage keeps the digest while whole bytes churn"
-    },
-    {
-      "file": "packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-physician-teeth-seat-in-its-mouth.test.ts",
-      "field": "glbSha256",
-      "proposed_pin": "accessor-digest",
-      "reader": "no",
-      "reason": "seat identity is geometry: glbGeometryDigest compared in T1; a material-only post-export stage keeps the digest while whole bytes churn"
     },
     {
       "file": "packages/openclinxr/stations/humanoid-bake-evidence/src/humanoid-bake/the-shipped-teeth-carry-their-texture.test.ts",
@@ -821,19 +781,6 @@
       "field": "liveIsP2e",
       "proposed_pin": "keep-sha",
       "reader": "yes"
-    },
-    {
-      "file": "packages/openclinxr/stations/humanoid-vetting-evidence/src/humanoid-vetting/the-child-defect-sites-are-attributed-from-the-glb.test.ts",
-      "field": "(file)",
-      "proposed_pin": "accessor-digest",
-      "reader": "no"
-    },
-    {
-      "file": "packages/openclinxr/stations/humanoid-vetting-evidence/src/humanoid-vetting/the-nurse-sternal-t-is-classified-from-the-glb.test.ts",
-      "field": "(file)",
-      "proposed_pin": "accessor-digest",
-      "reader": "no",
-      "reason": "sternal-T identity is geometry: glbGeometryDigest compared to the writer-pinned subjects geometrySha256; hide-mask/grey-factor/PNG-census asserts unchanged"
     },
     {
       "file": "packages/openclinxr/stations/humanoid-vetting-evidence/src/humanoid-vetting/the-peds-nurse-kevin-collar-and-sleeves-show-no-skin-notch.pre-fix.json",
@@ -910,19 +857,6 @@
       "file": "packages/openclinxr/stations/makeclothes-evidence/src/makeclothes/eye-lash/shipped-lash-follow-nurse-chest-split.ts",
       "field": "(file)",
       "proposed_pin": "keep-sha",
-      "reader": "no"
-    },
-    {
-      "file": "packages/openclinxr/stations/makeclothes-evidence/src/makeclothes/eye-lash/the-nurse-chest-split-guards.test.ts",
-      "field": "(file)",
-      "proposed_pin": "accessor-digest",
-      "reader": "yes",
-      "reason": "split-nurse shipped identity is geometry: glbGeometryDigest compared at every plant setup; G1 baseline/plant checks still use whole-file hashes"
-    },
-    {
-      "file": "packages/openclinxr/stations/makeclothes-evidence/src/makeclothes/eye-lash/the-shipped-lashes-follow-the-lid.test.ts",
-      "field": "inputSha256",
-      "proposed_pin": "accessor-digest",
       "reader": "no"
     },
     {
@@ -1274,21 +1208,9 @@
       "reader": "no"
     },
     {
-      "file": "tools/openclinxr/evidence/cast-readiness-stale/the-measured-geometry-artifact-knows-when-it-is-stale.test.ts",
-      "field": "fp.sha256",
-      "proposed_pin": "accessor-digest",
-      "reader": "no"
-    },
-    {
       "file": "tools/openclinxr/evidence/face-fit/child-inputs-report.json",
       "field": "glb_sha256",
       "proposed_pin": "keep-sha",
-      "reader": "no"
-    },
-    {
-      "file": "tools/openclinxr/evidence/face-morph-census.ts",
-      "field": "(file)",
-      "proposed_pin": "accessor-digest",
       "reader": "no"
     },
     {
@@ -1313,12 +1235,6 @@
       "file": "tools/openclinxr/evidence/gown-fold-clamp-measurement.json",
       "field": "glbSha256",
       "proposed_pin": "keep-sha",
-      "reader": "no"
-    },
-    {
-      "file": "tools/openclinxr/evidence/gown-fold-residual-diagnose.ts",
-      "field": "glbSha256",
-      "proposed_pin": "accessor-digest",
       "reader": "no"
     },
     {
@@ -1369,13 +1285,6 @@
       "field": "skinName",
       "proposed_pin": "other",
       "reader": "no"
-    },
-    {
-      "file": "tools/openclinxr/evidence/humanoid-vetting/mpfb-nurse-sternal-t-classify.json",
-      "field": "sha256",
-      "proposed_pin": "accessor-digest",
-      "reader": "no",
-      "reason": "reader (sternal-T test) compares glbGeometryDigest to subjects geometrySha256 written by pin-sternal-t-geometry.ts; old sha256/bytes kept as history"
     },
     {
       "file": "tools/openclinxr/evidence/isolated-foot-grounder/capture.ts",
@@ -1489,12 +1398,6 @@
       "file": "tools/openclinxr/evidence/mouth-open-cap.json",
       "field": "sourceGlbSha256",
       "proposed_pin": "keep-sha",
-      "reader": "no"
-    },
-    {
-      "file": "tools/openclinxr/evidence/mpfb-component-census.ts",
-      "field": "(file)",
-      "proposed_pin": "accessor-digest",
       "reader": "no"
     },
     {

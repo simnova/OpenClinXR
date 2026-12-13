@@ -1,6 +1,6 @@
 /**
  * Run every tools/ test under its authored framework.
- * Manifest: live `vitest list tools --filesOnly` minus the 7 manual, 3 root,
+ * Manifest: live `vitest list tools --filesOnly` minus the 1 manual, 3 root,
  * 2 shared worktree, and 2 project archive excludes. `node:test` files run
  * under `node --test`; the rest run under Vitest with exact node-file
  * excludes. Both groups always run; combined exit is nonzero if either
@@ -41,12 +41,6 @@ import {
 } from "./tools-test-areas.js";
 
 export const MANUAL_EXCLUDES: readonly string[] = [
-  "tools/openclinxr/evidence/exam-pipeline/blueprint-voice-simulation-spike.test.ts",
-  "tools/openclinxr/evidence/iwsdk/iwsdk-evidence-contract-check.test.ts",
-  "tools/openclinxr/evidence/exam-pipeline/model-vetting-actor-player-runtime-evidence.test.ts",
-  "tools/openclinxr/evidence/model-vetting-snapshots/model-vetting-capture-manifest.test.ts",
-  "tools/openclinxr/evidence/model-vetting-snapshots/model-vetting-runtime-hook-bindings.test.ts",
-  "tools/openclinxr/evidence/model-vetting-snapshots/model-vetting-runtime-mapping-evidence.test.ts",
   "tools/openclinxr/openclaw/agentic-hook-runner.test.ts",
 ];
 
@@ -89,12 +83,7 @@ export const ECG_ARCHIVE_SKIP_ENV_VAR = "OPENCLINXR_TOOLS_TESTS_SKIP_ECG_ARCHIVE
  * fails on drift (a new referencing file must join this list, not silently run
  * in CI without the archive).
  */
-export const ECG_ARCHIVE_DEPENDENT_TESTS: readonly string[] = [
-  "tools/openclinxr/evidence/ecg-cart-grades/the-ecg-cart-c1-density-falsifier-has-been-graded.test.ts",
-  "tools/openclinxr/evidence/ecg-cart-grades/the-ecg-cart-frozen-raw-viewcount-has-been-read.test.ts",
-  "tools/openclinxr/evidence/ecg-cart-grades/the-ecg-cart-g1-4view-bake-has-been-graded.test.ts",
-  "tools/openclinxr/evidence/ecg-cart-grades/the-ecg-cart-m1-direct-80k-has-been-graded.test.ts",
-];
+export const ECG_ARCHIVE_DEPENDENT_TESTS: readonly string[] = [];
 
 /**
  * Referencing files that stay IN the run: ecg-input-bootstrap.test.ts builds

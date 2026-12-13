@@ -5,6 +5,15 @@ import { extname, join } from "node:path";
 import { chromium } from "playwright";
 import { type Check, fail, REPO } from "../lib.js";
 
+/**
+ * Browser-page `window`: every use below runs inside a Playwright page
+ * (`page.evaluate` / `page.waitForFunction`), where `window` exists. Node's
+ * types omit it and this file must not pull in lib.dom (see
+ * tools/openclinxr/evidence/browser-dom.d.ts for why), so it is declared
+ * module-local as unknown and refined at each use site.
+ */
+declare const window: unknown;
+
 const DIST = join(REPO, "apps/ui-xr/dist");
 const SCENARIO = "ed_chest_pain_priority_v1";
 const BUNDLE = "ed_chest_pain_encounter_v1:learner-runtime-bundle:v1";

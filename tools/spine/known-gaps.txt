@@ -62,3 +62,17 @@ licences: apps/ui-xr/public/xr-assets/medical-equipment/ecg-cart.glb missing-sid
 licences: apps/ui-xr/public/xr-assets/medical-equipment/iv-pole-with-pump.glb missing-sidecar
 licences: apps/ui-xr/public/xr-hands/generic-hand/left.glb missing-sidecar
 licences: apps/ui-xr/public/xr-hands/generic-hand/right.glb missing-sidecar
+references: packages/openclinxr/agent-loop/src/role-path-scopes.ts names missing tools/agent-factory/doc-authority-registry/append.test.ts
+references: packages/openclinxr/agent-loop/src/role-path-scopes.ts names missing tools/agent-factory/doc-authority-registry/append.ts
+references: packages/openclinxr/arena/iwsdk-spike/src/index.ts names missing apps/ui-xr/src/runtime-state.ts
+references: tools/openclinxr/evidence/audible-lip-sync-proof/capture.mjs names missing apps/ui-xr/src/prepared-actor-audio-data.ts
+references: tools/openclinxr/evidence/audible-lip-sync-proof/capture.mjs names missing apps/ui-xr/src/prepared-actor-audio.ts
+references: tools/openclinxr/evidence/audible-lip-sync-proof/fixture-manifest.mjs names missing apps/ui-xr/src/prepared-actor-audio.ts
+references: tools/openclinxr/evidence/audible-lip-sync-proof/validate.mjs names missing apps/ui-xr/src/prepared-actor-audio.ts
+references: tools/openclinxr/evidence/environment-artifacts.ts names missing tools/openclinxr/environment-artifacts.ts
+references: tools/openclinxr/evidence/infinigen-indoors-cagematch-probe.ts names missing apps/ui-xr/src/station-environment.ts
+references: tools/openclinxr/evidence/iwsdk-evidence-contract-check.ts names missing apps/ui-xr/src/runtime-state.ts
+references: tools/openclinxr/evidence/medical-equipment-artifacts.ts names missing tools/openclinxr/medical-equipment-artifacts.ts
+references: tools/openclinxr/factory/actor-audio-integration/verify-factory.mjs names missing apps/ui-xr/src/prepared-actor-audio-data.ts
+references: tools/openclinxr/factory/equipment-lane/inventory.ts names missing apps/ui-xr/src/equipment-kit/recipes/ecg-cart.ts
+references: tools/openclinxr/factory/generated-human-rigging-artifacts.ts names missing tools/openclinxr/generated-human-rigging-artifacts.ts

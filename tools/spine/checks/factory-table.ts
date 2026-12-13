@@ -23,7 +23,7 @@ const KNOWN_CASE_IDS = [
 
 type Table = { cases?: Array<{ caseId?: unknown }>; claimBoundary?: unknown; reason?: unknown };
 
-async function fetchTable(app: { request: (path: string) => Promise<Response> }): Promise<Table> {
+async function fetchTable(app: { request: (path: string) => Response | Promise<Response> }): Promise<Table> {
   const response = await app.request("/internal/factory-run-table");
   if (response.status !== 200) fail(`factory-run-table status ${response.status}`);
   return (await response.json()) as Table;
@@ -50,11 +50,13 @@ export const factoryTableCheck: Check = {
   plant: async () => {
     // Planted break (PLAN Stage 1): the input file is gone, so the table is empty.
     const { registerFactoryRunTableRoutes } = await import("../../../packages/openclinxr/rest/dist/index.js");
-    let handler: ((context: { json: (body: unknown) => Response }) => Promise<Response> | Response) | null = null;
-    const stubApp = { get: (_path: string, route: typeof handler) => { handler = route; } };
+    type Handler = (context: { json: (body: unknown) => Response }) => Promise<Response> | Response;
+    // Throwing default (not null): TS 6 narrows a closure-assigned nullable to never after
+    // the check, so there is no nullable to check. The message is unchanged.
+    let handler: Handler = () => fail("route did not register");
+    const stubApp = { get: (_path: string, route: Handler) => { handler = route; } };
     registerFactoryRunTableRoutes(stubApp as never, { repoRoot: () => tmpDir("spine-factory-table-plant-") });
-    if (!handler) fail("route did not register");
-    const response = await (handler as NonNullable<typeof handler>)({
+    const response = await handler({
       json: (body: unknown) => new Response(JSON.stringify(body)),
     });
     let caught: string | null = null;

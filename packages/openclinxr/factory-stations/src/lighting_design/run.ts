@@ -32,7 +32,7 @@ export type LightingMood = (typeof LIGHTING_MOODS)[number];
 
 /**
  * Known room ids, mirrored from
- * apps/ui-xr/src/infinigen-environment-assets.ts
+ * packages/openclinxr/xr-runtime-state/src/infinigen-environment-assets.ts
  * (INFINIGEN_ENVIRONMENT_ASSETS keys). Embedded here so the station package
  * does not import app sources.
  */

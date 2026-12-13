@@ -256,7 +256,7 @@ describe("projectArchiveExcludes (authoritative project router patterns)", () =>
   it("discovery args carry manual, root, shared worktree, and project archive excludes", () => {
     const shared = ["**/.claude/worktrees/**", "**/.grok/worktrees/**"];
     const all = [...MANUAL_EXCLUDES, ...ROOT_CONFIG_EXCLUDES, ...shared, ...PROJECT_ARCHIVE_EXCLUDES];
-    expect(all).toHaveLength(7 + 3 + 2 + 2);
+    expect(all).toHaveLength(1 + 3 + 2 + 2);
     const args = buildDiscoveryArgs(all);
     expect(args.slice(0, 3)).toEqual(["list", "tools", "--filesOnly"]);
     for (const e of all) expect(args).toContain(e);
@@ -285,14 +285,8 @@ describe("requireNonEmptyManifest", () => {
 });
 
 describe("parity with current CI", () => {
-  it("preserves all 7 manual //#test:tools excludes verbatim", () => {
+  it("preserves the 1 manual //#test:tools exclude verbatim", () => {
     expect([...MANUAL_EXCLUDES]).toEqual([
-      "tools/openclinxr/evidence/exam-pipeline/blueprint-voice-simulation-spike.test.ts",
-      "tools/openclinxr/evidence/iwsdk/iwsdk-evidence-contract-check.test.ts",
-      "tools/openclinxr/evidence/exam-pipeline/model-vetting-actor-player-runtime-evidence.test.ts",
-      "tools/openclinxr/evidence/model-vetting-snapshots/model-vetting-capture-manifest.test.ts",
-      "tools/openclinxr/evidence/model-vetting-snapshots/model-vetting-runtime-hook-bindings.test.ts",
-      "tools/openclinxr/evidence/model-vetting-snapshots/model-vetting-runtime-mapping-evidence.test.ts",
       "tools/openclinxr/openclaw/agentic-hook-runner.test.ts",
     ]);
   });
@@ -303,10 +297,6 @@ describe("parity with current CI", () => {
       "**/audible-lip-sync-proof/source-wiring.test.mjs",
       "**/actor-audio-package-subpath-integration/historical-test-compatibility.test.ts",
     ]);
-  });
-
-  it("does not exclude the github-pages site fixture test from the tools run", () => {
-    expect(MANUAL_EXCLUDES).not.toContain("tools/openclinxr/evidence/iwsdk/check-github-pages-site.test.ts");
   });
 
   it("discovery args carry every exclude", () => {
@@ -392,13 +382,8 @@ function ecgCollectorConstant(pySrc: string, name: string): string {
   return m[1];
 }
 
-/** Pinned raw set: every tools test whose source references the frozen paths (owner grep: 5). */
-const PINNED_ECG_GRADE_FILES: readonly string[] = [
-  "tools/openclinxr/evidence/ecg-cart-grades/the-ecg-cart-c1-density-falsifier-has-been-graded.test.ts",
-  "tools/openclinxr/evidence/ecg-cart-grades/the-ecg-cart-frozen-raw-viewcount-has-been-read.test.ts",
-  "tools/openclinxr/evidence/ecg-cart-grades/the-ecg-cart-g1-4view-bake-has-been-graded.test.ts",
-  "tools/openclinxr/evidence/ecg-cart-grades/the-ecg-cart-m1-direct-80k-has-been-graded.test.ts",
-];
+/** Pinned raw set: every tools test whose source references the frozen paths (owner grep: 1). */
+const PINNED_ECG_GRADE_FILES: readonly string[] = [];
 const PINNED_ECG_BOOTSTRAP_TEST = "tools/openclinxr/evidence/fixtures/ecg-controls/ecg-input-bootstrap.test.ts";
 const PINNED_ECG_RAW_SET: readonly string[] = [...PINNED_ECG_GRADE_FILES, PINNED_ECG_BOOTSTRAP_TEST];
 
@@ -567,14 +552,14 @@ describe("local still fails closed on the archive branch (T2)", () => {
 });
 
 describe("ECG list drift oracle, test-owned (T3)", () => {
-  it("derives exactly the pinned raw set (four grade files + bootstrap)", () => {
+  it("derives exactly the pinned raw set (bootstrap only; the grade files were carved)", () => {
     const root = repoRootFromTestFile();
     const files = listToolsTestFiles(root);
     expect(files).toContain("tools/openclinxr/openclaw/run-tools-tests.test.ts");
     expect(rawEcgReferencingFiles(root)).toEqual([...PINNED_ECG_RAW_SET].sort());
   });
 
-  it("production list equals raw minus allowlist; allowlist pinned; grades present and non-empty", () => {
+  it("production list equals raw minus allowlist; allowlist pinned; no grade files remain", () => {
     const root = repoRootFromTestFile();
     const raw = rawEcgReferencingFiles(root);
     const allow = new Set<string>(ECG_ARCHIVE_INDEPENDENT_ALLOWLIST);
@@ -584,9 +569,8 @@ describe("ECG list drift oracle, test-owned (T3)", () => {
     expect([...ECG_ARCHIVE_DEPENDENT_TESTS].sort()).toEqual(raw.filter((f) => !allow.has(f)).sort());
     // (c) the allowlist is exactly the self-contained bootstrap test.
     expect([...ECG_ARCHIVE_INDEPENDENT_ALLOWLIST].sort()).toEqual([PINNED_ECG_BOOTSTRAP_TEST]);
-    // (d) all four grade files are skipped, and the list is non-empty.
-    for (const g of PINNED_ECG_GRADE_FILES) expect(ECG_ARCHIVE_DEPENDENT_TESTS).toContain(g);
-    expect(ECG_ARCHIVE_DEPENDENT_TESTS.length).toBeGreaterThan(0);
+    // (d) the grade files were carved, so nothing is skipped here.
+    expect(ECG_ARCHIVE_DEPENDENT_TESTS).toEqual([]);
   });
 });
 

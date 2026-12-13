@@ -1412,7 +1412,6 @@ describe("workspace architecture rules", () => {
       "vitest.config.ts",
       "apps/api/tsdown.config.ts",
       "apps/ui-xr/vite.config.ts",
-      "tools/openclinxr/evidence/local-provider-benchmark.ts",
     ]));
   });
 

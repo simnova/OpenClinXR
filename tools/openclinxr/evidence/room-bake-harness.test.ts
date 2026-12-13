@@ -1,1 +1,0 @@
-room-bake/room-bake-harness.test.ts
