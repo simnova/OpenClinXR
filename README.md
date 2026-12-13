@@ -290,4 +290,4 @@ pnpm pages:validate        # public site (docs/) consistency
 pnpm --filter @openclinxr/api test -- app.test.ts -t "name"
 ```
 
-Prefer focused filters over full monorepo `pnpm verify` unless you are closing a release-style gate. See [docs/TOOLING.md](docs/TOOLING.md) for turbo agent vs human scripts and known tooling constraints.
+Run `pnpm spine` before pushing: it builds, type-checks, runs the product tests and drives the app (about 5 minutes). Use focused filters while working. See [docs/TOOLING.md](docs/TOOLING.md) for turbo agent vs human scripts and known tooling constraints.

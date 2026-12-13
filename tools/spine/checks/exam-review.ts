@@ -133,6 +133,7 @@ function assertReview(evidence: Rec): void {
 
 export const examReviewCheck: Check = {
   name: "exam-review",
+  risk: "A learner finishes an exam and faculty cannot open the review.",
   run: async () => {
     assertReview(await driveFlow());
   },

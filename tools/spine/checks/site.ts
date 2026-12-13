@@ -40,6 +40,7 @@ function readGaps(): string[] {
 
 export const siteCheck: Check = {
   name: "site",
+  risk: "The public site links to a page or image that does not exist.",
   run: async () => {
     const tracked = trackedFiles();
     const pages = execFileSync("git", ["ls-files", "docs"], { cwd: REPO, encoding: "utf8" })

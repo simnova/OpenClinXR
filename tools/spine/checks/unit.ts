@@ -39,6 +39,7 @@ function failingTestNames(output: string): string[] {
 
 export const unitCheck: Check = {
   name: "unit",
+  risk: "Exam, scoring, dialogue or rendering logic returns wrong results.",
   run: async () => {
     const files = includedTestFiles();
     if (files.length < 100) fail(`suspiciously few test files listed: ${files.length}`);

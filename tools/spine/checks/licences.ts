@@ -90,6 +90,7 @@ function readGaps(): string[] {
 
 export const licencesCheck: Check = {
   name: "licences",
+  risk: "An asset ships without its licence record or attribution.",
   run: async () => {
     const notice = readFileSync(NOTICE, "utf8");
     const gaps = new Set(readGaps());

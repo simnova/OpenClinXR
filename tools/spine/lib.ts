@@ -73,6 +73,8 @@ export function glbMeshNames(glbJson: Record<string, unknown>): string[] {
 
 export type Check = {
   name: string;
+  /** What goes wrong for a learner, faculty or the factory if this check is missing. */
+  risk: string;
   run: () => Promise<void>;
   plant: () => Promise<void>;
 };

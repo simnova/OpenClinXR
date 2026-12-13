@@ -13,6 +13,7 @@ import type { Check } from "./lib.js";
 /** Loaded on demand: it imports built packages, which do not exist before the build check runs. */
 const macCheck: Check = {
   name: "mac",
+  risk: "The asset factory can no longer bake a patient or equipment.",
   run: async () => (await import("./checks/mac.js")).macCheck.run(),
   plant: async () => (await import("./checks/mac.js")).macCheck.plant(),
 };
@@ -31,13 +32,17 @@ const ALL: Check[] = [
 ];
 
 function usage(): never {
-  console.error("usage: spine [--only <name>] [--plant <name>]");
+  console.error("usage: spine [--only <name>] [--plant <name>] [--risks]");
   console.error(`checks: ${[...ALL.map((c) => c.name), "mac"].join(", ")}`);
   process.exit(2);
 }
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
+  if (args[0] === "--risks") {
+    for (const check of [...ALL, macCheck]) console.log(`${check.name.padEnd(14)}${check.risk}`);
+    return;
+  }
   const onlyIndex = args.indexOf("--only");
   const plantIndex = args.indexOf("--plant");
   if (onlyIndex >= 0 && plantIndex >= 0) usage();

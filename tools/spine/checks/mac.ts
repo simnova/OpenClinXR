@@ -775,6 +775,7 @@ async function plantMissingConditioning(): Promise<void> {
 
 export const macCheck: Check = {
   name: "mac",
+  risk: "The asset factory can no longer bake a patient or equipment.",
   run: async () => {
     const { humanGlb, cartGlb } = await driveMac();
     const { authoredCm } = casePhenotype();

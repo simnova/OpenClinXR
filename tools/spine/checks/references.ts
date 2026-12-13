@@ -49,6 +49,7 @@ const git = (...args: string[]): string[] =>
 
 export const referencesCheck: Check = {
   name: "references",
+  risk: "A script calls a file that was deleted; types do not show it.",
   run: async () => {
     const tracked = new Set(git("ls-files"));
     const files = new Map<string, string>();

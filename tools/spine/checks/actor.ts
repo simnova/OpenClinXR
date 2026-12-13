@@ -131,6 +131,7 @@ function assertActor(obs: Obs): void {
 
 export const actorCheck: Check = {
   name: "actor",
+  risk: "The requested patient does not load and a placeholder is shown instead.",
   run: async () => {
     assertActor(await driveActor(false));
   },

@@ -23,6 +23,7 @@ function nonEvidenceTypecheckFilters(): string[] {
 
 export const typecheckCheck: Check = {
   name: "typecheck",
+  risk: "A change in one package breaks another package that uses it.",
   run: async () => {
     const result = await runCmd(
       "pnpm",

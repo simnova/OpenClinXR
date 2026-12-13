@@ -42,6 +42,7 @@ function assertTable(table: Table): void {
 
 export const factoryTableCheck: Check = {
   name: "factory-table",
+  risk: "The faculty table hides or misreports factory runs.",
   run: async () => {
     // Lazy: apps/api pulls workspace dist, which only exists after the build check.
     const { createApiApp } = await import("../../../apps/api/src/app.js");

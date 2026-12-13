@@ -15,6 +15,7 @@ async function assertGateRejectsBadFile(): Promise<void> {
 
 export const buildCheck: Check = {
   name: "build",
+  risk: "A clean checkout no longer builds, so nothing can be deployed.",
   run: async () => {
     const result = await runCmd("pnpm", ["packages:build"], { timeoutMs: 1_200_000 });
     if (result.code !== 0) fail(`packages:build exited ${result.code}\n${tailOf(result.output)}`);

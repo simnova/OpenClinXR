@@ -108,6 +108,7 @@ async function driveReplay(): Promise<void> {
 
 export const replayCheck: Check = {
   name: "replay",
+  risk: "A recorded encounter cannot be replayed from its trace.",
   run: async () => {
     await driveReplay();
   },

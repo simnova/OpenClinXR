@@ -39,6 +39,12 @@ See `agents/rules/EXEC_AUTONOMY.md` (`platform-autonomy-override.md` stub). `con
 
 Team templates: `teams/*.json`. Gates: `GUARD_BLUEPRINT.md`, `MANDATE_VISIBILITY.md`.
 
+### Verification (2026-12 carve)
+
+- `pnpm spine` is the product gate; CI runs it on every push. `pnpm spine:mac` covers the Blender and TRELLIS bakes and runs only on the Mac: run it before landing asset-pipeline changes. `pnpm spine --risks` lists what each check protects.
+- A card closes with an existing check plus a link to evidence in `/Volumes/files/openclinxr-assets/store`. Do not commit evidence files or dated reports.
+- A new gate is a new spine check: one named risk, one planted break, under 150 lines. Do not add ledgers, frozen counts, sha pins or baselines. If a check stops protecting a risk, delete it.
+
 ## Required Resume Sequence
 
 After session start, compaction, or conversation-summary handoff:
