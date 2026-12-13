@@ -81,7 +81,8 @@ async function driveActor(withholdGlb: boolean): Promise<Obs> {
         ];
         return !!evidence && (evidence.pendingCount ?? 1) === 0 && (evidence.loadedCount ?? 0) > 0;
       },
-      { timeout: 60_000 },
+      undefined, // page-function argument; options are the third parameter
+      { timeout: 180_000 }, // GitHub runners render WebGL in software
     );
     const bundleId = await page.evaluate(
       () => (window as unknown as Record<string, unknown>).__openClinXrSelectedRuntimeAssetBundleId,

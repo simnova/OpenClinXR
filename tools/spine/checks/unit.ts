@@ -45,7 +45,7 @@ export const unitCheck: Check = {
     const workers = unitMaxWorkers();
     const result = await runCmd(
       "pnpm",
-      ["exec", "vitest", "run", "--maxWorkers", String(workers), "--fileParallelism", ...files],
+      ["exec", "vitest", "run", "--maxWorkers", String(workers), "--fileParallelism", "--testTimeout", "30000", "--hookTimeout", "60000", ...files],
       { timeoutMs: 900_000 },
     );
     if (result.code !== 0) {
