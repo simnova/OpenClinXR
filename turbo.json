@@ -182,8 +182,6 @@
         "packages/cellix/config-vitest/src/**",
         "packages/openclinxr/asset-registry/src/**",
         "packages/openclinxr/capability-gateway/src/**",
-        "tools/agent-factory/benchmark-gate-report.test.ts",
-        "tools/agent-factory/build-benchmark-gate-report.ts",
         "tools/agent-factory/lib.ts",
         "tools/openclinxr/asset-pipeline/**",
         "tools/openclinxr/evidence/**",
