@@ -70,8 +70,8 @@
  "claimScope": "physician_adult_staff_kit_via_clothesservice_scrub_shirt_scrub_pants_plus_cc0_lab_coat_over_scrubs",
  "promotionGates": false,
  "generatedAt": "2026-08-14T17:56:00Z",
- "outputSha256": "feb07317ea7d87abeb336f9f830b7da63544ab0010d4d33cd65530815a4102ca",
- "outputBytes": 17628776,
+ "outputSha256": "f8bf7f83da8d6403502c23b96f6f5c0f34aeebf240153f6a2ce938a97ce3402f",
+ "outputBytes": 17605092,
  "motionClips": [
   {
    "clipName": "openclinxr_retarget_walk_source",
@@ -120,7 +120,7 @@
  "albedoBakeNote": "HB-02 CRC fix: node:zlib crc32 replaces the hand-rolled table; all ten bodies re-baked from origin/main pre-bake bytes. Geometry, rig and animations unchanged. outputSha256/outputBytes re-recorded in the same change that moved the bytes.",
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
-  "correctedAt": "2026-12-14T02:27:39+00:00",
+  "correctedAt": "2026-12-14T07:04:55+00:00",
   "recordedBefore": {
    "outputSha256": "a77ae5df49959c3cd8037083b2e53d41f625ae32b228f5efd9894bd2a81f2d07",
    "outputBytes": 12563880,
