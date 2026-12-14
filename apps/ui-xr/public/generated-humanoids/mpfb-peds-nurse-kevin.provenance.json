@@ -75,8 +75,8 @@
  "claimScope": "kevin_staff_kit_via_clothesservice_scrub_shirt_scrub_pants_mhair02_kept",
  "promotionGates": false,
  "generatedAt": "2026-11-02T19:13:49.000Z",
- "outputSha256": "cb652aea875a49323b9a286cc2334aa1c378e602e981822fb0d62f4d7b75d58e",
- "outputBytes": 28553176,
+ "outputSha256": "562c8439aba2e5f8607a08f65fa532b37f18644cf6c6b63a262636894263f82f",
+ "outputBytes": 28498168,
  "licenceNoticeWrittenAt": "2026-09-10T17:27:31.899Z",
  "licenceNoticeNote": "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the components actually present in this file. Geometry, materials and animations are unchanged; only the glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here.",
  "albedoBakeWrittenAt": "2026-09-11T05:16:52.423Z",
@@ -110,7 +110,7 @@
  ],
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
-  "correctedAt": "2026-12-14T03:01:17+00:00",
+  "correctedAt": "2026-12-14T07:25:51+00:00",
   "recordedBefore": {
    "outputSha256": "67eb003beac14e26b2de6b669103852c57e8cdf8b74ce6ca53b653d3664f5b2f",
    "outputBytes": 22723964,
