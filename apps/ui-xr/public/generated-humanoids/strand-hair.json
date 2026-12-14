@@ -73,7 +73,7 @@
   },
   "mpfb-street-adult-male.glb": {
     "file": "mpfb-street-adult-male.cxrhair",
-    "color": "#4a382c",
+    "color": "#5e4838",
     "headBone": "head",
     "headLocalToBone": [
       0.999947,
@@ -93,11 +93,11 @@
       0.0,
       1.0
     ],
-    "source": "hairbox (procedural, CPU) from the text request: short straight dark brown hair with a side part"
+    "source": "short_cut.py side-swept, grown on the actor's own head"
   },
   "mpfb-gown-adult-patient.glb": {
     "file": "mpfb-gown-adult-patient.cxrhair",
-    "color": "#4a382c",
+    "color": "#54402f",
     "headBone": "head",
     "headLocalToBone": [
       0.999996,
@@ -117,6 +117,78 @@
       0.0,
       1.0
     ],
-    "source": "hairbox (procedural, CPU) from the text request: short straight dark brown hair with a side part"
+    "source": "short_cut.py crop, grown on the actor's own head"
+  },
+  "mpfb-peds-nurse-kevin.glb": {
+    "file": "mpfb-peds-nurse-kevin.cxrhair",
+    "color": "#5a4534",
+    "headBone": "head",
+    "headLocalToBone": [
+      0.999984,
+      -0.0,
+      0.00563,
+      -4.3e-05,
+      0.000147,
+      0.999663,
+      -0.026183,
+      0.060968,
+      -0.005628,
+      0.026183,
+      0.999641,
+      0.006612,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "source": "short_cut.py side-swept, grown on the actor's own head"
+  },
+  "mpfb-clinical-physician-adult.glb": {
+    "file": "mpfb-clinical-physician-adult.cxrhair",
+    "color": "#6b6560",
+    "headBone": "head",
+    "headLocalToBone": [
+      0.999997,
+      -0.0,
+      -0.002607,
+      -5e-06,
+      -6.1e-05,
+      0.999724,
+      -0.023386,
+      0.060128,
+      0.002606,
+      0.023386,
+      0.999724,
+      0.005547,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "source": "short_cut.py coils, grown on the actor's own head"
+  },
+  "mpfb-gown-ed-robert-hayes.glb": {
+    "file": "mpfb-gown-ed-robert-hayes.cxrhair",
+    "color": "#8a7f74",
+    "headBone": "head",
+    "headLocalToBone": [
+      0.999996,
+      -0.0,
+      0.00273,
+      0.000174,
+      8e-06,
+      1.0,
+      -0.002831,
+      0.060989,
+      -0.00273,
+      0.002831,
+      0.999992,
+      0.007706,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "source": "short_cut.py crop, grown on the actor's own head"
   }
 }

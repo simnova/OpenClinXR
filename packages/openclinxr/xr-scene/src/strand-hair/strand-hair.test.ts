@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { Color, Object3D, PerspectiveCamera, type Vector2, type Vector4 } from "three";
 import type { WebGLRenderer } from "three";
 import { parseStrandHair } from "./strand-hair-file.js";
-import { createStrandHair, hairlineDensity } from "./strand-hair.js";
+import { createStrandHair, hairlineDensity, rootCoverage } from "./strand-hair.js";
 
 function tinyFile(skull = true): ArrayBuffer {
   const G = 4;
@@ -203,6 +203,19 @@ describe("createStrandHair", () => {
     expect(at(0.5, 1)).toBeCloseTo(0.5);
     expect(at(0.7, 1)).toBe(1);
     expect(at(0.41, -1)).toBe(1);
+  });
+
+  it("measures growth from the roots, so bare skin stays unshaded", () => {
+    const roots = Array.from({ length: 64 }, (_, i) => [(i % 8) * 0.001, Math.floor(i / 8) * 0.001, 0, 0]).flat();
+    const coverage = rootCoverage({
+      guides: new Float32Array(roots), pointsPerGuide: 1, childCount: 64,
+      childG0: [...Array(64).keys()], childG1: new Array(64).fill(0), childG2: new Array(64).fill(0),
+      childW0: new Array(64).fill(1), childW1: new Array(64).fill(0),
+    } as never, [0.0035, 0.0035, 0, 0.0035, -0.0025, 0, 0.0035, -0.01, 0]);
+    expect(coverage[0]).toBe(1);
+    expect(coverage[1]).toBeGreaterThan(0);
+    expect(coverage[1]).toBeLessThan(1);
+    expect(coverage[2]).toBe(0);
   });
 
   it("honours manual LOD selection", () => {

@@ -1,6 +1,6 @@
 """Finish one hairbox groom on one adult and put it beside the actor for the app to load.
 
-    mise exec -- python3 ship_strand_hair.py <groom dir> <actor.glb> <#colour> [--frizz 0.0012] [--smooth 25]
+    mise exec -- python3 ship_strand_hair.py <groom dir> <actor.glb> <#colour> [--frizz 0.0012] [--smooth 25] [--clearance 0.0025]
 
 Smooths each guide (Taubin), lifts guide points that dip under the actor's own head, then writes
 `<actor>.cxrhair` and the actor's entry in `strand-hair.json` next to the GLB. The GLB is only read.
@@ -103,18 +103,18 @@ def smooth(points, free, passes):
     return points
 
 
-def lift(points, triangles):
-    """Move points that dip under (or graze) the skin out to CLEARANCE; roots stay."""
+def lift(points, triangles, clearance):
+    """Move points that dip under (or graze) the skin out to the clearance; roots stay."""
     flat = points[:, 1:].reshape(-1, 3).copy()
     hit, normal, signed = closest(flat, triangles)
-    near = (np.linalg.norm(flat - hit, axis=1) < NEAR) & (signed < CLEARANCE)
-    flat[near] = hit[near] + normal[near] * CLEARANCE
+    near = (np.linalg.norm(flat - hit, axis=1) < NEAR) & (signed < clearance)
+    flat[near] = hit[near] + normal[near] * clearance
     out = points.copy()
     out[:, 1:] = flat.reshape(points.shape[0], -1, 3)
     return out, int(near.sum())
 
 
-def finish(data, triangles, frizz, passes):
+def finish(data, triangles, frizz, passes, clearance=CLEARANCE):
     """Return the `.cxrhair` bytes with finished guides, and how many points were lifted."""
     data = bytearray(data)
     if data[:4] != b"CXRH":
@@ -123,7 +123,7 @@ def finish(data, triangles, frizz, passes):
     rows = np.frombuffer(data, "<f4", guides * count * 4, HEADER).reshape(guides, count, 4).astype(float).copy()
     free = rows[:, :, 3] > 0
     free[:, 0] = free[:, -1] = False
-    points, lifted = lift(smooth(rows[:, :, :3], free, passes), triangles)
+    points, lifted = lift(smooth(rows[:, :, :3], free, passes), triangles, clearance)
     rows[:, :, :3] = points
     data[HEADER : HEADER + guides * count * 16] = rows.astype("<f4").tobytes()
     data[36:40] = struct.pack("<f", frizz)
@@ -140,13 +140,14 @@ def main():
     ap.add_argument("colour")
     ap.add_argument("--frizz", type=float, default=0.0012)
     ap.add_argument("--smooth", type=int, default=25)
+    ap.add_argument("--clearance", type=float, default=CLEARANCE)
     a = ap.parse_args()
     if "child" in a.glb.name:
         raise SystemExit("strand hair is for adults only")
     manifest = json.loads((a.groom / "manifest.json").read_text())
     head_to_model = np.array(manifest["attach"]["head_local_to_glb"], float)
     bone, bind, triangles = head_of(Glb(a.glb), head_to_model)
-    data, lifted = finish((a.groom / "hair.cxrhair").read_bytes(), triangles, a.frizz, a.smooth)
+    data, lifted = finish((a.groom / "hair.cxrhair").read_bytes(), triangles, a.frizz, a.smooth, a.clearance)
     name = a.glb.stem + ".cxrhair"
     (a.glb.parent / name).write_bytes(data)
     index = a.glb.parent / "strand-hair.json"
@@ -156,7 +157,8 @@ def main():
         "color": a.colour,
         "headBone": bone,
         "headLocalToBone": [round(float(x), 6) for x in (bind @ head_to_model).flatten()],
-        "source": f"hairbox (procedural, CPU) from the text request: {manifest['request']['description']}",
+        "source": manifest["request"]["description"] if "short_cut.py" in manifest["request"]["description"]
+        else f"hairbox (procedural, CPU) from the text request: {manifest['request']['description']}",
     }
     index.write_text(json.dumps(entries, indent=2) + "\n")
     print(json.dumps({"file": name, "bytes": len(data), "lifted_points": lifted}))

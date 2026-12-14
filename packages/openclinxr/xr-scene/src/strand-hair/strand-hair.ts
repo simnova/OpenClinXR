@@ -357,6 +357,60 @@ type LodSlot = {
   maxDistance: number;
 };
 
+/** Root of one child strand, head-local. */
+function childRoot(data: StrandHairData, child: number): [number, number, number] {
+  const w0 = data.childW0[child] as number;
+  const w1 = data.childW1[child] as number;
+  const at = (guide: number, axis: number): number => data.guides[guide * data.pointsPerGuide * 4 + axis] as number;
+  return [0, 1, 2].map((axis) => w0 * at(data.childG0[child] as number, axis) + w1 * at(data.childG1[child] as number, axis)
+    + (1 - w0 - w1) * at(data.childG2[child] as number, axis)) as [number, number, number];
+}
+
+/** A groom that reaches below the ears (sideburns, nape) has no single hairline: every bin holds this or less. */
+const NO_HAIRLINE = -1.5;
+
+/** How densely strands grow around each point, from 0 (bare) to 1, measured within 4 mm. */
+export function rootCoverage(data: StrandHairData, points: ArrayLike<number>): Float32Array {
+  const reach = 0.004;
+  const cells = new Map<string, number[]>();
+  const step = Math.max(1, Math.floor(data.childCount / 20000));
+  const key = (x: number, y: number, z: number): string => `${x},${y},${z}`;
+  const cell = (v: number): number => Math.floor(v / reach);
+  for (let c = 0; c < data.childCount; c += step) {
+    const root = childRoot(data, c);
+    const k = key(cell(root[0]), cell(root[1]), cell(root[2]));
+    const list = cells.get(k);
+    if (list) list.push(...root);
+    else cells.set(k, [...root]);
+  }
+  const counts = new Float32Array(points.length / 3);
+  for (let p = 0; p < counts.length; p++) {
+    const [x, y, z] = [points[p * 3] as number, points[p * 3 + 1] as number, points[p * 3 + 2] as number];
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+      const list = cells.get(key(cell(x) + dx, cell(y) + dy, cell(z) + dz)) ?? [];
+      for (let i = 0; i < list.length; i += 3) {
+        const d = Math.hypot((list[i] as number) - x, (list[i + 1] as number) - y, (list[i + 2] as number) - z);
+        if (d < reach) counts[p] = (counts[p] as number) + 1;
+      }
+    }
+  }
+  const grown = [...counts].filter((n) => n > 0).sort((a, b) => a - b);
+  const full = grown[Math.floor(grown.length / 2)] ?? 1;
+  return counts.map((n) => Math.min(n / full, 1));
+}
+
+/** Split every triangle in four, so a value per vertex follows an edge finer than the head mesh. */
+function quarter(triangles: number[]): number[] {
+  const out: number[] = [];
+  for (let t = 0; t < triangles.length; t += 9) {
+    const v = [0, 3, 6].map((o) => triangles.slice(t + o, t + o + 3)) as [number[], number[], number[]];
+    const mid = (a: number[], b: number[]): number[] => a.map((n, i) => (n + (b[i] as number)) / 2);
+    const [ab, bc, ca] = [mid(v[0], v[1]), mid(v[1], v[2]), mid(v[2], v[0])];
+    out.push(...v[0], ...ab, ...ca, ...ab, ...v[1], ...bc, ...ca, ...bc, ...v[2], ...ab, ...bc, ...ca);
+  }
+  return out;
+}
+
 /**
  * The head's own skin triangles again, in the root-darkened hair colour above the
  * hairline, so gaps between strands read as depth and not as bald skin.
@@ -377,8 +431,11 @@ function buildScalp(data: StrandHairData, albedo: Color, triangles: Float32Array
     for (let i = 0; i < 9; i++) kept.push(triangles[t + i] as number);
   }
   if (kept.length === 0) return null;
+  const fromRoots = Math.max(...skull.hairline) < NO_HAIRLINE;
+  const shown = fromRoots ? quarter(kept) : kept;
   const geometry = new BufferGeometry();
-  geometry.setAttribute("position", new BufferAttribute(new Float32Array(kept), 3));
+  geometry.setAttribute("position", new BufferAttribute(new Float32Array(shown), 3));
+  if (fromRoots) geometry.setAttribute("rootCoverage", new BufferAttribute(rootCoverage(data, shown), 1));
   geometry.computeBoundingSphere();
   const material = new MeshStandardMaterial({
     color: albedo.clone().multiplyScalar(0.3), roughness: 0.9, metalness: 0, alphaToCoverage: true,
@@ -401,8 +458,13 @@ float hairBin = (atan(skullDir.x, skullDir.z) + 3.14159265) / 6.2831853 * 16.0 -
 int hairBin0 = int(floor(hairBin));
 float hairline = mix(uHairline[(hairBin0 + 16) % 16], uHairline[(hairBin0 + 17) % 16], fract(hairBin));
 diffuseColor.a = smoothstep(hairline, hairline + 0.12, skullDir.y);`);
+    if (!fromRoots) return;
+    shader.vertexShader = "attribute float rootCoverage;\nvarying float vRootCoverage;\n" + shader.vertexShader
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRootCoverage = rootCoverage;");
+    shader.fragmentShader = "varying float vRootCoverage;\n" + shader.fragmentShader
+      .replace("smoothstep(hairline, hairline + 0.12, skullDir.y)", "0.75 * smoothstep(0.1, 0.9, vRootCoverage)");
   };
-  material.customProgramCacheKey = () => "strand-hair-scalp";
+  material.customProgramCacheKey = () => `strand-hair-scalp${fromRoots ? "-roots" : ""}`;
   const mesh = new Mesh(geometry, material);
   mesh.name = "strand_hair_scalp";
   mesh.receiveShadow = true;
@@ -413,13 +475,8 @@ diffuseColor.a = smoothstep(hairline, hairline + 0.12, skullDir.y);`);
 export function hairlineDensity(data: StrandHairData, child: number): number {
   const skull = data.skull;
   if (!skull) return 1;
-  const w0 = data.childW0[child] as number;
-  const w1 = data.childW1[child] as number;
-  const corners: Array<[number, number]> = [
-    [data.childG0[child] as number, w0], [data.childG1[child] as number, w1], [data.childG2[child] as number, 1 - w0 - w1]];
-  const unit = [0, 1, 2].map((axis) => corners.reduce(
-    (sum, [guide, w]) => sum + w * (data.guides[guide * data.pointsPerGuide * 4 + axis] as number), -(skull.centre[axis] as number),
-  ) / (skull.radii[axis] as number)) as [number, number, number];
+  const root = childRoot(data, child);
+  const unit = root.map((v, axis) => (v - (skull.centre[axis] as number)) / (skull.radii[axis] as number)) as [number, number, number];
   const [x, y, z] = unit;
   if (z <= 0) return 1;
   const bin = ((Math.atan2(x, z) + Math.PI) / (2 * Math.PI)) * 16 - 0.5;
