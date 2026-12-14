@@ -130,8 +130,7 @@ function lipMesh(name: string): MorphTarget & { name: string } {
   };
 }
 
-describe("contact visemes run at full gain, vowels at half", () => {
-  it("writes PP/FF/TH at 1.0 on lip and teeth meshes", async () => {
+describe("contact visemes run at full gain, vowels at half", () => {  it("writes PP/FF/TH at 1.0 on lip and teeth meshes", async () => {
     const mod = await load();
     const lip = mod["lipVisemeWeights"] as LipWeights | undefined;
     expect(lip).toBeTypeOf("function");
@@ -152,5 +151,45 @@ describe("contact visemes run at full gain, vowels at half", () => {
 
     expect(lip!(lipMesh("body"), { viseme_aa: 1 })["viseme_aa"]).toBeCloseTo(0.5);
     expect(lip!(lipMesh("fitted_teeth"), { viseme_aa: 1 })["viseme_aa"]).toBeCloseTo(0.5);
+  });
+});
+
+type Fused = (mesh: MorphTarget & { name?: string }, weights: Record<string, number>) => void;
+
+describe("fused lip write equals the two-step path", () => {
+  it("matches applyVisemeWeights(mesh, lipVisemeWeights(mesh, w)) with aliases and colliding keys", async () => {
+    const mod = await load();
+    const apply = mod["applyVisemeWeights"] as Apply | undefined;
+    const lip = mod["lipVisemeWeights"] as LipWeights | undefined;
+    const fused = mod["applyLipVisemeWeights"] as Fused | undefined;
+    expect(apply).toBeTypeOf("function");
+    expect(lip).toBeTypeOf("function");
+    expect(fused).toBeTypeOf("function");
+
+    // viseme_AA has no own target here: it aliases onto mouth-open, so it
+    // collides with a direct mouth-open request on index 0. Order decides.
+    const dict = { "mouth-open": 0, "mouth-eversion": 1, viseme_E: 2, viseme_PP: 3 };
+    const weightSets: Record<string, number>[] = [
+      { viseme_AA: 0.2, "mouth-open": 0.1 },
+      { "mouth-open": 0.1, viseme_AA: 0.2 },
+      { viseme_AA: 1, "mouth-open": 1 },
+      { viseme_PP: 0.8, viseme_E: 0.8, viseme_aa: 0.8 },
+      { viseme_FF: 0.9, viseme_TH: 0.7, viseme_OU: 0.6 },
+      { viseme_E: 0.7, nope_missing: 0.9 },
+      { viseme_PP: 0.5, viseme_AA: 0.5, viseme_E: 0.5, "mouth-open": 0.5 },
+    ];
+    for (const name of ["body", "fitted_teeth"]) {
+      for (const weights of weightSets) {
+        const twoStep: MorphTarget & { name: string } = {
+          name, morphTargetDictionary: { ...dict }, morphTargetInfluences: [0.11, 0.22, 0.33, 0.44],
+        };
+        const single: MorphTarget & { name: string } = {
+          name, morphTargetDictionary: { ...dict }, morphTargetInfluences: [0.11, 0.22, 0.33, 0.44],
+        };
+        apply!(twoStep, lip!(twoStep, weights));
+        fused!(single, weights);
+        expect(single.morphTargetInfluences).toEqual(twoStep.morphTargetInfluences);
+      }
+    }
   });
 });

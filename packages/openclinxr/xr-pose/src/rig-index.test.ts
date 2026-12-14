@@ -7,7 +7,7 @@ import { Bone, BufferGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial, 
 import { describe, expect, it } from "vitest";
 import { findSupineBone } from "./hob-extremity-flex.js";
 import { collectJointNames, findBonesBySanitisedName } from "./index.js";
-import { rigIndex } from "./rig-index.js";
+import { rigIndex, withRigIndex } from "./rig-index.js";
 
 function clean(name: string): string {
   return name.replaceAll(".", "");
@@ -102,6 +102,12 @@ function fixture(): { root: Object3D; mesh: SkinnedMesh; outside: Bone[] } {
   return { root, mesh, outside };
 }
 
+function expectRevalidates(root: Object3D): void {
+  const before = rigIndex(root);
+  root.add(new Object3D());
+  expect(rigIndex(root)).not.toBe(before);
+}
+
 describe("rigIndex", () => {
   it("matches the old uncached results, order and duplicates included", () => {
     const { root } = fixture();
@@ -156,5 +162,43 @@ describe("rigIndex", () => {
     expect(findBonesBySanitisedName(root, "spine03")).toHaveLength(0);
     expect(findBonesBySanitisedName(root, "spine04").length).toBe(1);
     expect(findSupineBone(root, "spine03")).toBeNull();
+  });
+
+  it("nested pins share one entry and other roots stay independent", () => {
+    const { root } = fixture();
+    const other = new Object3D();
+    other.name = "other-root";
+    const outer = withRigIndex(root, () => {
+      const a = rigIndex(root);
+      const otherIndex = rigIndex(other);
+      expect(otherIndex.root).toBe(other);
+      const inner = withRigIndex(root, () => rigIndex(root));
+      expect(inner).toBe(a);
+      expect(rigIndex(other)).toBe(otherIndex);
+      return a;
+    });
+    expect(rigIndex(root)).toBe(outer);
+    expectRevalidates(root);
+  });
+
+  it("releases the pin after a throw", () => {
+    const { root } = fixture();
+    const before = rigIndex(root);
+    expect(() => withRigIndex(root, () => {
+      expect(rigIndex(root)).toBe(before);
+      throw new Error("boom");
+    })).toThrow("boom");
+    expectRevalidates(root);
+  });
+
+  it("sees a mutation made after the pin", () => {
+    const { root } = fixture();
+    const before = withRigIndex(root, () => rigIndex(root));
+    expectRevalidates(root);
+    const added = namedBone("afterPinBone");
+    root.add(added);
+    expect(collectJointNames(root).has("afterPinBone")).toBe(true);
+    expect(rigIndex(root)).not.toBe(before);
+    root.remove(added);
   });
 });

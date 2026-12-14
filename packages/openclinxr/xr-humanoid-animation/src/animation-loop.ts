@@ -10,6 +10,7 @@ import {
   applySupinePoseHoldingIncline,
   holdSupinePlantFrame,
   reapplySupineHeadToStoredPillow,
+  withRigIndex,
 } from "@openclinxr/xr-pose";
 import { generatedDriveScalar } from "@openclinxr/xr-runtime-state";
 import type { Object3D, PerspectiveCamera } from "three";
@@ -151,163 +152,167 @@ export function updateGeneratedHumanoidAnimations(
       });
       continue;
     }
-    slot.mixer?.update(deltaSeconds);
-    snapshotLocoGroundTap(slot, "mixer");
-    const rootUserData = slot.root.userData as Record<string, unknown>;
-    const actorSlotUserData = slot.actorSlot.userData as Record<string, unknown>;
-    const isSupineFrame =
-      rootUserData["openClinXrActorPosture"] === "supine"
-      || actorSlotUserData["openClinXrActorPosture"] === "supine";
-    const isSeatedFrame =
-      rootUserData["openClinXrActorPosture"] === "seated"
-      || actorSlotUserData["openClinXrActorPosture"] === "seated";
-    const seatedClipPerforming = isSeatedFrame && ctx.seatedClipPerforming(slot.root, slot.actorId);
-    // FOURTH carve-out, beside the freeze at :92, the supine/seated userData checks above and
-    // seatedClipPerforming — and it needs NO new context member. A motion executor claims its
-    // chains on the actor (userData.openClinXrOwnedBoneChains) and the posture pass itself skips
-    // exactly those bones, so this call site is unchanged. The first draft added two ctx members
-    // and the context-field budget refused them, correctly: the claim belongs on the actor being
-    // driven, not on the runtime context.
-    if (!isSupineFrame && !seatedClipPerforming) {
-      ctx.applyIdlePosture(slot.root);
-      ctx.applyRolePosture(slot.root, slot.actorId);
-    }
-    if (isSeatedFrame) {
-      applyPosturePose(slot.root, "seated");
-    }
-    if (isSupineFrame) {
-      applySupinePoseHoldingIncline(slot.root);
-    }
-    // A map resolves each slot's OWN drive by actorId, so more than one actor can be driven at
-    // once (see `updateGeneratedHumanoidAnimations`'s own parameter doc). A single drive keeps
-    // the pre-existing behaviour: `actorId`, when set, scopes the LOCOMOTION effect to the one
-    // slot it was computed for — see `HumanoidRuntimeDrive.actorId`'s own header for why. Gaze
-    // and viseme stay unscoped for the single-drive case (unchanged): those were never gated on
-    // a clip the OTHER actors have only just started carrying, so binding the walk clip onto
-    // them did not turn a previously-safe shared value into a newly-unsafe one for those two.
-    const slotDrive = drive instanceof Map ? (drive.get(slot.actorId) ?? null) : (drive ?? null);
-    const locomotionAppliesToThisSlot = slotDrive?.actorId === undefined || slotDrive.actorId === slot.actorId;
-    const t = resolveIdleLifePhaseSeconds(slot, drive, deltaSeconds, nowMs, ctx.isDeterministicCaptureClock());
-    const breathing = Math.sin(t * 1.15);
-    const isSpeaking = slot.activeSpeech !== undefined;
-    const posture = speechPosture.get(slot) ?? { level: isSpeaking ? 1 : 0 };
-    speechPosture.set(slot, posture);
-    const step = deltaSeconds / SPEECH_POSTURE_RAMP_S;
-    posture.level = Math.min(1, Math.max(0, posture.level + (isSpeaking ? step : -step)));
-    const speaking = posture.level * posture.level * (3 - 2 * posture.level);
-    const dialogueLean =
-      (1 - speaking) * Math.sin(t * 0.51) * 0.006 + speaking * (-0.035 + Math.sin(t * 2.6) * 0.008);
-    const emotionalSway = Math.sin(t * 0.43) * 0.012;
-    const dialogueWeightShift = speaking * Math.sin(t * 3.1) * 0.008;
-    const pediatricAsthmaOverlay = pediatricAsthmaActingOverlayForSlot(ctx, slot, t, isSpeaking);
-    if (slotDrive && !isSupineFrame) {
-      const locomotion = locomotionAppliesToThisSlot ? generatedDriveScalar(slotDrive.locomotion) : null;
-      if (locomotion !== null) {
-        driveSlotLocomotion(
-          slot,
-          locomotion,
-          deltaSeconds,
-          generatedDriveScalar(slotDrive.locomotionTimeScaleFactor) ?? 1,
-          generatedDriveScalar(slotDrive.locomotionLegWeight) ?? 1,
-        );
+    // One index validation per actor per frame. The mouth cavity adds its meshes once, on the
+    // first speaking frame; nothing looks them up through the index, and the next frame rebuilds it.
+    withRigIndex(slot.root, () => {
+      slot.mixer?.update(deltaSeconds);
+      snapshotLocoGroundTap(slot, "mixer");
+      const rootUserData = slot.root.userData as Record<string, unknown>;
+      const actorSlotUserData = slot.actorSlot.userData as Record<string, unknown>;
+      const isSupineFrame =
+        rootUserData["openClinXrActorPosture"] === "supine"
+        || actorSlotUserData["openClinXrActorPosture"] === "supine";
+      const isSeatedFrame =
+        rootUserData["openClinXrActorPosture"] === "seated"
+        || actorSlotUserData["openClinXrActorPosture"] === "seated";
+      const seatedClipPerforming = isSeatedFrame && ctx.seatedClipPerforming(slot.root, slot.actorId);
+      // FOURTH carve-out, beside the freeze at :92, the supine/seated userData checks above and
+      // seatedClipPerforming — and it needs NO new context member. A motion executor claims its
+      // chains on the actor (userData.openClinXrOwnedBoneChains) and the posture pass itself skips
+      // exactly those bones, so this call site is unchanged. The first draft added two ctx members
+      // and the context-field budget refused them, correctly: the claim belongs on the actor being
+      // driven, not on the runtime context.
+      if (!isSupineFrame && !seatedClipPerforming) {
+        ctx.applyIdlePosture(slot.root);
+        ctx.applyRolePosture(slot.root, slot.actorId);
       }
-      const gaze = generatedDriveScalar(slotDrive.gazeAversion ?? slotDrive.gaze);
-      if (gaze !== null) applyGazeToHumanoid(slot.root, gaze);
-      const viseme = generatedDriveScalar(slotDrive.lipSyncViseme ?? slotDrive.lipSync);
-      if (viseme !== null) applyGeneratedScalarVisemeToRoot(slot.root, viseme);
-    }
-    if (isSupineFrame) {
-      holdSupinePlantFrame(slot.root, {
-        x: slot.baseX, y: slot.baseY, z: slot.baseZ,
-        scaleX: slot.baseScaleX, scaleY: slot.baseScaleY, scaleZ: slot.baseScaleZ,
-      }, breathing);
-      reapplySupineHeadToStoredPillow(slot.root);
-    } else {
-      // BREATHING DOES NOT TRANSLATE A STANDING BODY'S FEET. This was
-      // `slot.baseY + breathing * 0.018`, a rigid +/-18 mm translation of the whole actor written to
-      // every standing slot every frame with nothing holding its feet down. A browser run measured
-      // 238 of 782 toe readings below the named floor plane, 150 deeper than the 0.005 m perceptual
-      // floor; the trace is one sinusoid, 0.0340 m peak-to-peak at 5.4 s, and `sin(t * 1.15)` has a
-      // 5.464 s period. The floor plane was not at fault (origin -8.9e-10; the toes oscillated about
-      // it). REMOVING IT LIFTS NOTHING: `sin` has zero mean, so the composed height is `slot.baseY`
-      // either way — what goes is an oscillation whose lower half has no floor under it. Breathing
-      // keeps the `scale.y` term below, which expands the body about the group origin at the feet,
-      // so the chest rises and the toes stay. Measured: 412 of 1440 sub-floor readings with the bob,
-      // 0 without. The assignment stays because the supine branch also writes `position.y` and a
-      // posture change would otherwise keep the other branch's height.
-      // Full derivation: docs/openclinxr/scene-closure-2026-09-09/evidence/sc-05.md, "The browser run".
-      slot.root.position.y = slot.baseY;
-      // COMPOSE, matching the line above and the scale lines below. This was the only component
-      // that ASSIGNED: slot.baseX is captured at xr-asset-loading/src/humanoid-animation.ts:119
-      // and was never read, so any child-local X the placement chain resolved was erased on the
-      // next frame. Latent until now only because the loader zeroes the humanoid child
-      // (generated-loaders.ts:112), which is exactly the offset this card set makes non-zero.
-      slot.root.position.x = slot.baseX;
-      // THE SAME DEFECT AS THE Y-BREATHING NOTE ABOVE, ONE AXIS OVER. `emotionalSway` and
-      // `dialogueWeightShift` used to be ADDED to `position.x` — a rigid horizontal translation of
-      // `slot.root`, which sits at the character's OWN feet (see the scale.y note above). Nothing
-      // downstream corrects it: `applySettledPostureCorrection` (stance-lock-mod.ts) only lifts a
-      // submerged toe's Y by rotating hip/knee, and it never reads or restores toe X/Z. Measured on
-      // the shipped physician's own rest-frame toe offset (0.096, 0.016, 0.035 relative to
-      // `slot.root`, SC-05's decoded value) over 30 s standing idle: 0.0122 m worst XZ displacement
-      // from rest, 2.4x the 0.005 m perceptual floor — the same class of defect reported as "the
-      // patient's foot still moves against the surface supporting it" (docs/progress.html, entries
-      // 99-101; 0.01604 m at peak, 0.00954 m once settled, cause recorded there as undetermined: this
-      // is that cause). Composed into `rotation.z` instead: a lean about `slot.root`'s own near-floor
-      // origin displaces a toe at that offset by ~2 mm at the same sway amplitude — under the
-      // perceptual floor — while still moving the torso for the idle-life cue.
-      // Full derivation: the-standing-actor-does-not-slide-during-idle-sway.test.ts.
-      slot.root.rotation.x = dialogueLean + pediatricAsthmaOverlay.rotationX;
-      slot.root.rotation.z =
-        Math.sin(t * 0.72) * 0.012 + emotionalSway + dialogueWeightShift + pediatricAsthmaOverlay.rotationZ;
-      slot.root.scale.x = slot.baseScaleX + pediatricAsthmaOverlay.scaleXDelta;
-      slot.root.scale.y = slot.baseScaleY + breathing * 0.012 + pediatricAsthmaOverlay.scaleYDelta;
-      slot.root.scale.z = slot.baseScaleZ + pediatricAsthmaOverlay.scaleZDelta;
-    }
-    slot.root.userData["openClinXrBodyMotionCue"] = {
-      cueIds: isSpeaking
-        ? [
-            "scenario_dialogue_body_lean_cue",
-            "idle_breathing_sway_cue",
-            "emotion_microstep_weight_shift_cue",
-            ...pediatricAsthmaOverlay.cueIds,
-          ]
-        : ["idle_breathing_sway_cue", ...pediatricAsthmaOverlay.cueIds],
-      mode: pediatricAsthmaOverlay.cueIds.length > 0
-        ? "scenario_pediatric_respiratory_distress_idle_overlay"
-        : isSpeaking ? "scenario_dialogue_body_motion_runtime" : "procedural_idle_body_motion",
-      intensity: Number((Math.abs(dialogueLean) + Math.abs(dialogueWeightShift) + Math.abs(breathing) * 0.02 + pediatricAsthmaOverlay.intensity).toFixed(3)),
-      notEvidenceFor: "full-body motion-capture realism or Quest headset kinematic certification",
-    };
-    if (pediatricAsthmaOverlay.gazeTargetActorId) {
-      slot.root.userData["openClinXrIdleGazeAlternationCue"] = {
-        targetActorId: pediatricAsthmaOverlay.gazeTargetActorId,
-        cueIds: ["pediatric_patient_idle_gaze_alternates_parent_nurse_learner"],
-        notEvidenceFor: "production eye tracking or validated clinical communication scoring",
+      if (isSeatedFrame) {
+        applyPosturePose(slot.root, "seated");
+      }
+      if (isSupineFrame) {
+        applySupinePoseHoldingIncline(slot.root);
+      }
+      // A map resolves each slot's OWN drive by actorId, so more than one actor can be driven at
+      // once (see `updateGeneratedHumanoidAnimations`'s own parameter doc). A single drive keeps
+      // the pre-existing behaviour: `actorId`, when set, scopes the LOCOMOTION effect to the one
+      // slot it was computed for — see `HumanoidRuntimeDrive.actorId`'s own header for why. Gaze
+      // and viseme stay unscoped for the single-drive case (unchanged): those were never gated on
+      // a clip the OTHER actors have only just started carrying, so binding the walk clip onto
+      // them did not turn a previously-safe shared value into a newly-unsafe one for those two.
+      const slotDrive = drive instanceof Map ? (drive.get(slot.actorId) ?? null) : (drive ?? null);
+      const locomotionAppliesToThisSlot = slotDrive?.actorId === undefined || slotDrive.actorId === slot.actorId;
+      const t = resolveIdleLifePhaseSeconds(slot, drive, deltaSeconds, nowMs, ctx.isDeterministicCaptureClock());
+      const breathing = Math.sin(t * 1.15);
+      const isSpeaking = slot.activeSpeech !== undefined;
+      const posture = speechPosture.get(slot) ?? { level: isSpeaking ? 1 : 0 };
+      speechPosture.set(slot, posture);
+      const step = deltaSeconds / SPEECH_POSTURE_RAMP_S;
+      posture.level = Math.min(1, Math.max(0, posture.level + (isSpeaking ? step : -step)));
+      const speaking = posture.level * posture.level * (3 - 2 * posture.level);
+      const dialogueLean =
+        (1 - speaking) * Math.sin(t * 0.51) * 0.006 + speaking * (-0.035 + Math.sin(t * 2.6) * 0.008);
+      const emotionalSway = Math.sin(t * 0.43) * 0.012;
+      const dialogueWeightShift = speaking * Math.sin(t * 3.1) * 0.008;
+      const pediatricAsthmaOverlay = pediatricAsthmaActingOverlayForSlot(ctx, slot, t, isSpeaking);
+      if (slotDrive && !isSupineFrame) {
+        const locomotion = locomotionAppliesToThisSlot ? generatedDriveScalar(slotDrive.locomotion) : null;
+        if (locomotion !== null) {
+          driveSlotLocomotion(
+            slot,
+            locomotion,
+            deltaSeconds,
+            generatedDriveScalar(slotDrive.locomotionTimeScaleFactor) ?? 1,
+            generatedDriveScalar(slotDrive.locomotionLegWeight) ?? 1,
+          );
+        }
+        const gaze = generatedDriveScalar(slotDrive.gazeAversion ?? slotDrive.gaze);
+        if (gaze !== null) applyGazeToHumanoid(slot.root, gaze);
+        const viseme = generatedDriveScalar(slotDrive.lipSyncViseme ?? slotDrive.lipSync);
+        if (viseme !== null) applyGeneratedScalarVisemeToRoot(slot.root, viseme);
+      }
+      if (isSupineFrame) {
+        holdSupinePlantFrame(slot.root, {
+          x: slot.baseX, y: slot.baseY, z: slot.baseZ,
+          scaleX: slot.baseScaleX, scaleY: slot.baseScaleY, scaleZ: slot.baseScaleZ,
+        }, breathing);
+        reapplySupineHeadToStoredPillow(slot.root);
+      } else {
+        // BREATHING DOES NOT TRANSLATE A STANDING BODY'S FEET. This was
+        // `slot.baseY + breathing * 0.018`, a rigid +/-18 mm translation of the whole actor written to
+        // every standing slot every frame with nothing holding its feet down. A browser run measured
+        // 238 of 782 toe readings below the named floor plane, 150 deeper than the 0.005 m perceptual
+        // floor; the trace is one sinusoid, 0.0340 m peak-to-peak at 5.4 s, and `sin(t * 1.15)` has a
+        // 5.464 s period. The floor plane was not at fault (origin -8.9e-10; the toes oscillated about
+        // it). REMOVING IT LIFTS NOTHING: `sin` has zero mean, so the composed height is `slot.baseY`
+        // either way — what goes is an oscillation whose lower half has no floor under it. Breathing
+        // keeps the `scale.y` term below, which expands the body about the group origin at the feet,
+        // so the chest rises and the toes stay. Measured: 412 of 1440 sub-floor readings with the bob,
+        // 0 without. The assignment stays because the supine branch also writes `position.y` and a
+        // posture change would otherwise keep the other branch's height.
+        // Full derivation: docs/openclinxr/scene-closure-2026-09-09/evidence/sc-05.md, "The browser run".
+        slot.root.position.y = slot.baseY;
+        // COMPOSE, matching the line above and the scale lines below. This was the only component
+        // that ASSIGNED: slot.baseX is captured at xr-asset-loading/src/humanoid-animation.ts:119
+        // and was never read, so any child-local X the placement chain resolved was erased on the
+        // next frame. Latent until now only because the loader zeroes the humanoid child
+        // (generated-loaders.ts:112), which is exactly the offset this card set makes non-zero.
+        slot.root.position.x = slot.baseX;
+        // THE SAME DEFECT AS THE Y-BREATHING NOTE ABOVE, ONE AXIS OVER. `emotionalSway` and
+        // `dialogueWeightShift` used to be ADDED to `position.x` — a rigid horizontal translation of
+        // `slot.root`, which sits at the character's OWN feet (see the scale.y note above). Nothing
+        // downstream corrects it: `applySettledPostureCorrection` (stance-lock-mod.ts) only lifts a
+        // submerged toe's Y by rotating hip/knee, and it never reads or restores toe X/Z. Measured on
+        // the shipped physician's own rest-frame toe offset (0.096, 0.016, 0.035 relative to
+        // `slot.root`, SC-05's decoded value) over 30 s standing idle: 0.0122 m worst XZ displacement
+        // from rest, 2.4x the 0.005 m perceptual floor — the same class of defect reported as "the
+        // patient's foot still moves against the surface supporting it" (docs/progress.html, entries
+        // 99-101; 0.01604 m at peak, 0.00954 m once settled, cause recorded there as undetermined: this
+        // is that cause). Composed into `rotation.z` instead: a lean about `slot.root`'s own near-floor
+        // origin displaces a toe at that offset by ~2 mm at the same sway amplitude — under the
+        // perceptual floor — while still moving the torso for the idle-life cue.
+        // Full derivation: the-standing-actor-does-not-slide-during-idle-sway.test.ts.
+        slot.root.rotation.x = dialogueLean + pediatricAsthmaOverlay.rotationX;
+        slot.root.rotation.z =
+          Math.sin(t * 0.72) * 0.012 + emotionalSway + dialogueWeightShift + pediatricAsthmaOverlay.rotationZ;
+        slot.root.scale.x = slot.baseScaleX + pediatricAsthmaOverlay.scaleXDelta;
+        slot.root.scale.y = slot.baseScaleY + breathing * 0.012 + pediatricAsthmaOverlay.scaleYDelta;
+        slot.root.scale.z = slot.baseScaleZ + pediatricAsthmaOverlay.scaleZDelta;
+      }
+      slot.root.userData["openClinXrBodyMotionCue"] = {
+        cueIds: isSpeaking
+          ? [
+              "scenario_dialogue_body_lean_cue",
+              "idle_breathing_sway_cue",
+              "emotion_microstep_weight_shift_cue",
+              ...pediatricAsthmaOverlay.cueIds,
+            ]
+          : ["idle_breathing_sway_cue", ...pediatricAsthmaOverlay.cueIds],
+        mode: pediatricAsthmaOverlay.cueIds.length > 0
+          ? "scenario_pediatric_respiratory_distress_idle_overlay"
+          : isSpeaking ? "scenario_dialogue_body_motion_runtime" : "procedural_idle_body_motion",
+        intensity: Number((Math.abs(dialogueLean) + Math.abs(dialogueWeightShift) + Math.abs(breathing) * 0.02 + pediatricAsthmaOverlay.intensity).toFixed(3)),
+        notEvidenceFor: "full-body motion-capture realism or Quest headset kinematic certification",
       };
-    }
-    const bodyMotionCue = slot.root.userData["openClinXrBodyMotionCue"] as { cueIds: string[]; mode: HumanoidActingCueRecord["bodyMotionMode"] };
-    actorCues.push({
-      actorId: slot.actorId,
-      role: ctx.runtimeActorRole(slot.actorId) ?? null,
-      cueIds: bodyMotionCue.cueIds,
-      respiratoryRateCueHz: pediatricAsthmaOverlay.respiratoryRateCueHz,
-      gazeAlternationTargetActorId: pediatricAsthmaOverlay.gazeTargetActorId,
-      bodyMotionMode: bodyMotionCue.mode,
+      if (pediatricAsthmaOverlay.gazeTargetActorId) {
+        slot.root.userData["openClinXrIdleGazeAlternationCue"] = {
+          targetActorId: pediatricAsthmaOverlay.gazeTargetActorId,
+          cueIds: ["pediatric_patient_idle_gaze_alternates_parent_nurse_learner"],
+          notEvidenceFor: "production eye tracking or validated clinical communication scoring",
+        };
+      }
+      const bodyMotionCue = slot.root.userData["openClinXrBodyMotionCue"] as { cueIds: string[]; mode: HumanoidActingCueRecord["bodyMotionMode"] };
+      actorCues.push({
+        actorId: slot.actorId,
+        role: ctx.runtimeActorRole(slot.actorId) ?? null,
+        cueIds: bodyMotionCue.cueIds,
+        respiratoryRateCueHz: pediatricAsthmaOverlay.respiratoryRateCueHz,
+        gazeAlternationTargetActorId: pediatricAsthmaOverlay.gazeTargetActorId,
+        bodyMotionMode: bodyMotionCue.mode,
+      });
+      snapshotLocoGroundTap(slot, "posture");
+      const eyeFrame = resolveConversationEyeFrame(slot, anyActorSpeaking, nowMs);
+      // Authored gazeAversion drives the skinned eye bones above and wins over procedural
+      // mutual/away offsets by suppressing those offsets on the rig controls for this frame.
+      const authoredGazeAversion = generatedDriveScalar(slotDrive?.gazeAversion) !== null;
+      updateHumanoidSpeechCue(ctx, slot, nowMs, camera, eyeFrame.state, eyeFrame.elapsedMs, authoredGazeAversion);
+      // The role posture resets the root yaw every frame, so the gaze turn never builds up: it is all there or gone.
+      if (!isSupineFrame && !seatedClipPerforming) {
+        const yaw = slot.root.rotation.y;
+        const from = posture.yaw ?? yaw;
+        posture.yaw = from + normalizeHumanoidAnimationAngle(yaw - from) * (1 - Math.exp(-deltaSeconds / SPEECH_YAW_EASE_S));
+        slot.root.rotation.y = posture.yaw;
+      }
     });
-    snapshotLocoGroundTap(slot, "posture");
-    const eyeFrame = resolveConversationEyeFrame(slot, anyActorSpeaking, nowMs);
-    // Authored gazeAversion drives the skinned eye bones above and wins over procedural
-    // mutual/away offsets by suppressing those offsets on the rig controls for this frame.
-    const authoredGazeAversion = generatedDriveScalar(slotDrive?.gazeAversion) !== null;
-    updateHumanoidSpeechCue(ctx, slot, nowMs, camera, eyeFrame.state, eyeFrame.elapsedMs, authoredGazeAversion);
-    // The role posture resets the root yaw every frame, so the gaze turn never builds up: it is all there or gone.
-    if (!isSupineFrame && !seatedClipPerforming) {
-      const yaw = slot.root.rotation.y;
-      const from = posture.yaw ?? yaw;
-      posture.yaw = from + normalizeHumanoidAnimationAngle(yaw - from) * (1 - Math.exp(-deltaSeconds / SPEECH_YAW_EASE_S));
-      slot.root.rotation.y = posture.yaw;
-    }
   }
   ctx.recordActingCueEvidence(actorCues);
   updateVirtualDeviceActorSpeechPulses(ctx, nowMs);

@@ -38,6 +38,7 @@ export {
 export {
   resolvePoseBoneCached,
   rigIndex,
+  withRigIndex,
 } from "./rig-index.js";
 export type { RigIndex } from "./rig-index.js";
 export {

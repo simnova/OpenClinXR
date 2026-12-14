@@ -146,3 +146,60 @@ export function lipVisemeWeights(
   }
   return scaled;
 }
+
+type LipPlanEntry = { key: string; index: number | undefined; gain: number; capped: boolean };
+const lipPlans = new WeakMap<Record<string, number>, Map<string, LipPlanEntry[]>>();
+
+function lipPlanFor(
+  dict: Record<string, number>,
+  teeth: boolean,
+  keys: readonly string[],
+): LipPlanEntry[] {
+  let bySig = lipPlans.get(dict);
+  if (!bySig) {
+    bySig = new Map();
+    lipPlans.set(dict, bySig);
+  }
+  const sig = `${teeth ? 1 : 0}:${keys.join("\n")}`;
+  const hit = bySig.get(sig);
+  if (hit) return hit;
+  const visemeGain = teeth ? JAW_TEETH_GAIN : LIP_VISEME_GAIN;
+  const plan: LipPlanEntry[] = keys.map((key) => {
+    const resolved = cachedResolveMorphTarget(dict, key);
+    const gain = isContactViseme(resolved, key)
+      ? 1
+      : (resolved?.toLowerCase().startsWith("viseme_") ? visemeGain : 1);
+    const raw = resolved === null ? undefined : dict[resolved];
+    const index = typeof raw === "number" && Number.isInteger(raw) ? raw : undefined;
+    return { key, index, gain, capped: resolved === CAPPED_FACS_TARGET };
+  });
+  bySig.set(sig, plan);
+  return plan;
+}
+
+/**
+ * Fused lipVisemeWeights + applyVisemeWeights: identical influences with
+ * one keys pass and no intermediate object. Later colliding keys win, as before.
+ */
+export function applyLipVisemeWeights(
+  mesh: MorphTargetLike & { name?: string },
+  weights: Record<string, number>,
+): void {
+  const dict = mesh.morphTargetDictionary;
+  const influences = mesh.morphTargetInfluences;
+  if (!dict || !influences || influences.length === 0) return;
+  const keys = Object.keys(weights);
+  if (keys.length === 0) return;
+  const name = typeof mesh.name === "string" ? mesh.name.toLowerCase() : "";
+  const plan = lipPlanFor(dict, name.includes("teeth"), keys);
+  for (let i = 0; i < plan.length; i += 1) {
+    const entry = plan[i]!;
+    if (entry.index === undefined) continue;
+    if (entry.index < 0 || entry.index >= influences.length) continue;
+    const scaled = (weights[entry.key] as number) * entry.gain;
+    const numeric = Number(scaled);
+    if (!Number.isFinite(numeric)) continue;
+    const clamped = Math.min(1, Math.max(0, numeric));
+    influences[entry.index] = entry.capped ? Math.min(MOUTH_OPEN_CAP, clamped) : clamped;
+  }
+}

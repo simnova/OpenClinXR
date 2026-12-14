@@ -21,9 +21,9 @@ import {
   type VisemeFrame,
 } from "./viseme-timeline-drive.js";
 import {
+  applyLipVisemeWeights,
   applyVisemeWeights,
   JAW_TEETH_GAIN,
-  lipVisemeWeights,
   type MorphTargetLike,
 } from "./viseme-morph-apply.js";
 import { applyPreparedJawDynamics } from "./prepared-jaw-dynamics.js";
@@ -314,7 +314,7 @@ export function applyDialogueVisemeTimelineToRoot(
       if (!candidate.morphTargetDictionary || !candidate.morphTargetInfluences?.length) {
         continue;
       }
-      applyVisemeWeights(candidate, lipVisemeWeights(candidate, weights));
+      applyLipVisemeWeights(candidate, weights);
       appliedMeshCount += 1;
     }
   } else {
@@ -323,7 +323,7 @@ export function applyDialogueVisemeTimelineToRoot(
       if (!mesh?.morphTargetDictionary || !mesh.morphTargetInfluences?.length) {
         return;
       }
-      applyVisemeWeights(mesh, lipVisemeWeights(mesh, weights));
+      applyLipVisemeWeights(mesh, weights);
       appliedMeshCount += 1;
     });
   }

@@ -1,6 +1,6 @@
 /** Deterministic fixed-step follower for prepared canonical viseme weights. */
 import { driveVisemeTimeline, type PhonemeCue } from "./viseme-timeline-drive.js";
-import { applyVisemeWeights, lipVisemeWeights, type MorphTargetLike } from "./viseme-morph-apply.js";
+import { applyLipVisemeWeights, type MorphTargetLike } from "./viseme-morph-apply.js";
 import { compensatedSampleTimeS } from "./prepared-cue-lead.js";
 import { actorRigIndex } from "./rig-index-scope.js";
 import { contactEnvelope } from "./contact-envelope.js";
@@ -153,7 +153,7 @@ export function applyPreparedLipDynamics<T extends Result>(result: T, root: Root
   const shapedSample = { ...sample, weights };
   const writeMesh = (mesh: MorphTargetLike & { name?: string }): void => {
     if (mesh.morphTargetDictionary && mesh.morphTargetInfluences?.length) {
-      applyVisemeWeights(mesh, lipVisemeWeights(mesh, shapedSample.weights));
+      applyLipVisemeWeights(mesh, shapedSample.weights);
     }
   };
   const lipIndex = actorRigIndex(root as unknown as { traverse: (callback: (object: unknown) => void) => void; isObject3D?: unknown });

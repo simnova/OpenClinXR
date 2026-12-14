@@ -56,6 +56,7 @@ type RigEntry = {
 };
 
 const entries = new WeakMap<Object3D, RigEntry>();
+const pinDepths = new WeakMap<Object3D, number>();
 
 function sanitise(name: string): string {
   return name.replaceAll(".", "");
@@ -186,10 +187,41 @@ function isFresh(entry: RigEntry): boolean {
 /** Cached structural index for root; rebuilds only when the tree shape changes. */
 export function rigIndex(root: Object3D): RigIndex {
   const cached = entries.get(root);
-  if (cached && isFresh(cached)) return cached.index;
+  if (cached !== undefined) {
+    if ((pinDepths.get(root) ?? 0) > 0) return cached.index;
+    if (isFresh(cached)) return cached.index;
+  }
   const fresh = buildEntry(root);
   entries.set(root, fresh);
   return fresh.index;
+}
+
+/**
+ * Validate root once, then run fn with the entry pinned: rigIndex(root)
+ * returns the pinned index without revalidation until fn returns. Nested
+ * pins on the same root reuse the entry via a depth counter; other roots
+ * are unaffected. A tree change inside fn is seen after fn returns.
+ */
+export function withRigIndex<T>(root: Object3D, fn: () => T): T {
+  if ((pinDepths.get(root) ?? 0) > 0) {
+    pinDepths.set(root, (pinDepths.get(root) ?? 0) + 1);
+    try {
+      return fn();
+    } finally {
+      const depth = (pinDepths.get(root) ?? 1) - 1;
+      if (depth <= 0) pinDepths.delete(root);
+      else pinDepths.set(root, depth);
+    }
+  }
+  const cached = entries.get(root);
+  const fresh = cached !== undefined && isFresh(cached) ? cached : buildEntry(root);
+  entries.set(root, fresh);
+  pinDepths.set(root, 1);
+  try {
+    return fn();
+  } finally {
+    pinDepths.delete(root);
+  }
 }
 
 /** resolvePoseBone against the index's joint set, memoised per index build. */

@@ -31,21 +31,42 @@ function isSealedToken(token: string | null | undefined): boolean {
   return SEALED.has(bare);
 }
 
-// The named drive is precise (viseme_PP vs viseme_AA); the coarse viseme token is
-// not, and the two can disagree when the wall clock (named drive) and the capture
-// clock (visemeSequence index) pick different frames. When they disagree and the named
-// target is a REAL viseme_* on this mesh, the named one wins. A phantom named target
-// (no such morph on the mesh) does not override the coarse token — it names nothing
-// this frame, so both tokens decide as before.
-function isSealedFrame(
-  viseme: string | null | undefined,
-  activeTargetName: string | null | undefined,
-  dict: Record<string, number>,
-): boolean {
-  if (typeof activeTargetName === "string" && activeTargetName.toLowerCase().startsWith("viseme_")) {
-    if (cachedDictLowerSet(dict).has(activeTargetName.toLowerCase())) return isSealedToken(activeTargetName);
+type SealPlan = {
+  keyCount: number;
+  sealIndex: number | undefined;
+  elevIndex: number | undefined;
+  visemeIndices: number[];
+  openIndices: number[];
+};
+
+const sealPlans = new WeakMap<Record<string, number>, SealPlan>();
+
+function sealPlanFor(dict: Record<string, number>): SealPlan {
+  const keys = Object.keys(dict);
+  const hit = sealPlans.get(dict);
+  if (hit && hit.keyCount === keys.length) return hit;
+  const visemeIndices: number[] = [];
+  const openIndices: number[] = [];
+  for (const name of keys) {
+    const value = dict[name];
+    if (typeof value !== "number" || !Number.isInteger(value)) continue;
+    if (name.startsWith("viseme_") && name !== "viseme_sil") visemeIndices.push(value);
+    const lower = name.toLowerCase();
+    if (lower === "mouth-open" || lower === "openclinxr_mouth_open" || lower === "mouthopen") {
+      openIndices.push(value);
+    }
   }
-  return isSealedToken(viseme) || isSealedToken(activeTargetName);
+  const sealRaw = dict["mouth-compression"];
+  const elevRaw = dict["mouth-elevation"];
+  const plan: SealPlan = {
+    keyCount: keys.length,
+    sealIndex: typeof sealRaw === "number" && Number.isInteger(sealRaw) ? sealRaw : undefined,
+    elevIndex: typeof elevRaw === "number" && Number.isInteger(elevRaw) ? elevRaw : undefined,
+    visemeIndices,
+    openIndices,
+  };
+  sealPlans.set(dict, plan);
+  return plan;
 }
 
 export function applyLipSealForClosedViseme(
@@ -54,43 +75,53 @@ export function applyLipSealForClosedViseme(
   activeTargetName: string | null | undefined,
   openness = 0,
 ): void {
+  // Hoisted per-call inputs: the tokens are frame-global, only the
+  // dictionary-membership test varies per mesh.
+  const activeIsViseme = typeof activeTargetName === "string"
+    && activeTargetName.toLowerCase().startsWith("viseme_");
+  const activeLower = typeof activeTargetName === "string" ? activeTargetName.toLowerCase() : null;
+  const sealedByViseme = isSealedToken(viseme);
+  const sealedByActive = isSealedToken(activeTargetName);
   const writeMesh = (object: Mesh): void => {
     if (!(object instanceof Mesh)) return;
     const dict = object.morphTargetDictionary;
     const influences = object.morphTargetInfluences;
     if (!dict || !influences) return;
-    const sealed = isSealedFrame(viseme, activeTargetName, dict);
+    // Same decision as the old isSealedFrame: a real viseme_* on this mesh
+    // lets the named target win; a phantom name falls back to both tokens.
+    const sealed = activeIsViseme && activeLower !== null
+      ? (cachedDictLowerSet(dict).has(activeLower) ? sealedByActive : (sealedByViseme || sealedByActive))
+      : (sealedByViseme || sealedByActive);
+    const plan = sealPlanFor(dict);
     if (sealed) {
-      const elevIndex = dict["mouth-elevation"];
-      if (typeof elevIndex === "number" && Number.isInteger(elevIndex) && elevIndex >= 0 && elevIndex < influences.length) {
+      const elevIndex = plan.elevIndex;
+      if (elevIndex !== undefined && elevIndex >= 0 && elevIndex < influences.length) {
         influences[elevIndex] = 0;
       }
     }
-    const sealIndex = dict["mouth-compression"];
-    if (typeof sealIndex !== "number" || !Number.isInteger(sealIndex)) return;
+    const sealIndex = plan.sealIndex;
+    if (sealIndex === undefined) return;
     if (sealIndex < 0 || sealIndex >= influences.length) return;
     if (!sealed) {
       influences[sealIndex] = 0;
       return;
     }
-    for (const [name, index] of Object.entries(dict)) {
-      if (typeof index !== "number" || !Number.isInteger(index)) continue;
+    for (const index of plan.visemeIndices) {
       if (index < 0 || index >= influences.length) continue;
-      if (name.startsWith("viseme_") && name !== "viseme_sil") influences[index] = 0;
-      // Upper-lip raise (upper-incisor-show P2): the named drive writes
-      // mouth-elevation from w_aa, and the seal zeroes viseme_aa after it,
-      // so a sealed frame must also clear the raise — else the lip stays up.
-      if (name === "mouth-elevation") influences[index] = 0;
+      influences[index] = 0;
+    }
+    // Upper-lip raise (upper-incisor-show P2): the named drive writes
+    // mouth-elevation from w_aa, and the seal zeroes viseme_aa after it,
+    // so a sealed frame must also clear the raise — else the lip stays up.
+    if (plan.elevIndex !== undefined && plan.elevIndex >= 0 && plan.elevIndex < influences.length) {
+      influences[plan.elevIndex] = 0;
     }
     influences[sealIndex] = 1.0;
     const clamped = Math.min(1, Math.max(0, openness));
-    for (const [name, openIndex] of Object.entries(dict)) {
-      if (typeof openIndex !== "number" || !Number.isInteger(openIndex)) continue;
+    const cap = clamped * 0.3;
+    for (const openIndex of plan.openIndices) {
       if (openIndex < 0 || openIndex >= influences.length) continue;
-      const lower = name.toLowerCase();
-      if (lower === "mouth-open" || lower === "openclinxr_mouth_open" || lower === "mouthopen") {
-        influences[openIndex] = Math.min(influences[openIndex] ?? 0, clamped * 0.3);
-      }
+      influences[openIndex] = Math.min(influences[openIndex] ?? 0, cap);
     }
   };
   const sealIndexRoot = actorRigIndex(root);
