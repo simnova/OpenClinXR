@@ -32,8 +32,6 @@ const HUMAN_SCENARIO = "ed_chest_pain_priority_v1";
 const HUMAN_ACTOR = "patient_robert_hayes_v1";
 const HUMAN_CLASS = "spinemac-case";
 const HEIGHT_TOL_CM = 2;
-/** Height error measured 2026-12-13 (8.7cm). Reported, not failed; anything worse fails. Set to 0 when fixed. */
-const KNOWN_HEIGHT_ERROR_CM = 9;
 
 const CART_SUBJECT = "ecg-cart";
 const CART_SEED = 42;
@@ -541,10 +539,6 @@ function assertHumanGlb(glbPath: string, authoredCm: number): void {
     `  human: authored=${authoredCm}cm measured=${measuredCm.toFixed(1)}cm err=${errorCm.toFixed(1)}cm ` +
       `meshes=${numbers.meshCount} joints=${numbers.jointCount}`,
   );
-  if (errorCm > HEIGHT_TOL_CM && errorCm <= KNOWN_HEIGHT_ERROR_CM) {
-    console.log(`  KNOWN DEFECT: height is off by ${errorCm.toFixed(1)}cm, wanted ${HEIGHT_TOL_CM}cm (body_param height macro, found 2026-12-13)`);
-    return;
-  }
   if (errorCm > HEIGHT_TOL_CM) {
     fail(`case body measures ${measuredCm.toFixed(1)}cm vs authored ${authoredCm}cm (tolerance ${HEIGHT_TOL_CM}cm)`);
   }
