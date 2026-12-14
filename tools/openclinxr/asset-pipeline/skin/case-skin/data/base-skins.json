@@ -1,0 +1,1162 @@
+{
+  "exclusion": "makeup|genital|sexy|tattoo|suit|eyeliner|emo_eyes|toon|superseded",
+  "measure": "face-region mean CIELAB D65 (sRGB decode) on the minimax_skin face mask, kept from the first measurement per sha; faceAsym = p99 mirror-vertex dE, ranking drops > median + 6 MAD",
+  "skins": [
+    {
+      "excluded": false,
+      "faceAsym": 4.01,
+      "faceLab": [
+        62.636,
+        10.024,
+        14.654
+      ],
+      "id": "blindsaypatten_uniform_skin_texture",
+      "license": "CC0",
+      "png": "skins/blindsaypatten_uniform_skin_texture/skin_texture.png",
+      "sex": "unknown",
+      "sha256": "b30c832a5610e9e1e981f913d25e7d7055e4cb90cdb59c23acd04a168392506a",
+      "tags": [
+        "asian"
+      ]
+    },
+    {
+      "excluded": true,
+      "excludedWhy": "its lips and eyelids do not line up with the hm08 mesh",
+      "faceAsym": 4.93,
+      "faceLab": [
+        58.645,
+        12.792,
+        16.401
+      ],
+      "id": "bobby_03_young_female_hairless",
+      "license": "CC0",
+      "png": "skins/bobby_03_young_female_hairless/Young_Female_Hairless.png",
+      "sex": "female",
+      "sha256": "9e2fa4ab993dd938ba896bb98848bd65346500c4c0a07d8789d2f1e14bb3dd7f",
+      "tags": [
+        "young",
+        "caucasian",
+        "person"
+      ]
+    },
+    {
+      "excluded": false,
+      "faceAsym": 4.2,
+      "faceLab": [
+        50.4,
+        17.64,
+        19.585
+      ],
+      "id": "callharvey3d_midtoned_female",
+      "license": "CC0",
+      "png": "skins/callharvey3d_midtoned_female/harvey_midtoned_female_diffuse.png",
+      "sex": "female",
+      "sha256": "dd0e953bb1ec3eee3d4956853599372c8faf5ba69982f0b4c3cc220b70cb0be0",
+      "tags": [
+        "young",
+        "african",
+        "female"
+      ]
+    },
+    {
+      "excluded": false,
+      "faceAsym": 12.88,
+      "faceLab": [
+        41.081,
+        23.282,
+        22.623
+      ],
+      "id": "cutoff3d_indian_female_enhanced",
+      "license": "CC0",
+      "png": "skins/cutoff3d_indian_female_enhanced/indian_skin3e.png",
+      "sex": "female",
+      "sha256": "087daf46924f3997f05a4ba66849409b564baf9c706f10879a40afe68899f5c4",
+      "tags": [
+        "young",
+        "caucasian",
+        "female"
+      ]
+    },
+    {
+      "excluded": false,
+      "faceAsym": 9.38,
+      "faceLab": [
+        61.764,
+        19.78,
+        23.477
+      ],
+      "id": "cutoff3d_indian_female_skin",
+      "license": "CC0",
+      "png": "skins/cutoff3d_indian_female_skin/indian_skin2e.png",
+      "sex": "female",
+      "sha256": "09ec5071c5be9c3e1d36b52675eb053152796b3f75abc2e96853a277174856a8",
+      "tags": [
+        "young",
+        "caucasian",
+        "female"
+      ]
+    },
+    {
+      "excluded": false,
+      "faceAsym": 10.08,
+      "faceLab": [
+        71.281,
+        18.402,
+        23.226
+      ],
+      "id": "darthfurby_caucasian_female",
+      "license": "CC0",
+      "png": "skins/darthfurby_caucasian_female/darthfurby_caucasian_female.png",
+      "sex": "female",
+      "sha256": "d706def48dc378a6696813bd188b8fa614e7dd1ea5c3cb734e623801fb8119ca",
+      "tags": [
+        "darthfurby",
+        "caucasian",
+        "female"
+      ]
+    },
+    {
+      "excluded": false,
+      "faceAsym": 9.53,
+      "faceLab": [
+        70.135,
+        19.764,
+        22.599
+      ],
+      "id": "flower-angel_red_head_skin",
+      "license": "CC0",
+      "png": "skins/flower-angel_red_head_skin/redhead.png",
+      "sex": "unknown",
+      "sha256": "478a42938cdbbac878dfff8e5a21d5827ef2a6a26c6821ccbad61fea05e6554c",
+      "tags": [
+        "redheadskin"
+      ]
+    },
+    {
+      "excluded": true,
+      "faceAsym": 10.05,
+      "faceLab": [
+        63.975,
+        12.495,
+        17.494
+      ],
+      "id": "jartur69_middleage_slavic_male_with_genitals_and_beard",
+      "license": "CC0",
+      "png": "skins/jartur69_middleage_slavic_male_with_genitals_and_beard/Jartur_mid_old_Slavic_Male_with_Genitals_and_Beard_lsdif_lighter.png",
+      "sex": "male",
+      "sha256": "0f1a86d78af8bc1e55ae21cfaca0e7308384f789796adc77a78e4d22ccaf419c",
+      "tags": []
+    },
+    {
+      "excluded": true,
+      "faceAsym": 8.64,
+      "faceLab": [
+        58.084,
+        10.719,
+        15.668
+      ],
+      "id": "jartur69_old_slavic_male_with_genitals_and_beard",
+      "license": "CC0",
+      "png": "skins/jartur69_old_slavic_male_with_genitals_and_beard/Jartur_old_Slavic_Male_with_Genitals_and_beard_lsdif.png",
+      "sex": "male",
+      "sha256": "0369208a031e92a5476e0a477a54ce1bd1d9066608708975a0ab862053592a42",
+      "tags": []
+    },
+    {
+      "excluded": true,
+      "faceAsym": 7.12,
+      "faceLab": [
+        68.465,
+        17.568,
+        25.015
+      ],
+      "id": "ken1138_caucasian_male_tattooed_skin",
+      "license": "CC0",
+      "png": "skins/ken1138_caucasian_male_tattooed_skin/Caucasion_TatooedMale_Skin_Difuse.png",
+      "sex": "male",
+      "sha256": "0116beb3529d9594236eb7f1b20d58cc791a7ef4c432d594f74e2c9d6623a22e",
+      "tags": []
+    },
+    {
+      "excluded": false,
+      "faceAsym": 4.21,
+      "faceLab": [
+        27.248,
+        18.135,
+        18.525
+      ],
+      "id": "middleage_african_female",
+      "license": "CC0",
+      "png": "skins/middleage_african_female/middleage_darkskinned_female_diffuse.png",
+      "sex": "female",
+      "sha256": "c3c9ab972ad46fbda64cedfd1d0a626c2a8e739fd345c4c349102eaacc947699",
+      "tags": [
+        "makehuman\u2122",
+        "makehuman\u2122",
+        "middleage",
+        "african",
+        "female"
+      ]
+    },
+    {
+      "excluded": false,
+      "faceAsym": 4.41,
+      "faceLab": [
+        26.493,
+        15.416,
+        18.117
+      ],
+      "id": "middleage_african_male",
+      "license": "CC0",
+      "png": "skins/middleage_african_male/middleage_darkskinned_male_diffuse.png",
+      "sex": "male",
+      "sha256": "ced478cfdd2b86391f0f92a4408b287ad70adb0dd0e9271ba606d0b028b47c6b",
+      "tags": [
+        "makehuman\u2122",
+        "makehuman\u2122",
+        "middleage",
+        "african",
+        "male"
+      ]
+    },
+    {
+      "excluded": false,
+      "faceAsym": 6.35,
+      "faceLab": [
+        72.49,
+        16.929,
+        22.636
+      ],
+      "id": "middleage_asian_female",
+      "license": "CC0",
+      "png": "skins/middleage_asian_female/middleage_lightskinned_female_diffuse2.png",
+      "sex": "female",
+      "sha256": "39c505ca224387bef0b20cd2bf513c3997c27c7e7434447228c9991b87cb8d01",
+      "tags": [
+        "makehuman\u2122",
+        "makehuman\u2122",
+        "middleage",
+        "asian",
+        "female"
+      ]
+    },
+    {
+      "excluded": false,
+      "faceAsym": 7.12,
+      "faceLab": [
+        68.723,
+        17.88,
+        24.882
+      ],
+      "id": "middleage_asian_male",
+      "license": "CC0",
+      "png": "skins/middleage_asian_male/middleage_lightskinned_male_diffuse2.png",
+      "sex": "male",
+      "sha256": "e897c4cc1b6ad5d10a7d2b2be92402feda4e772e6582dfaf0a1e8fc4621d8097",
+      "tags": [
+        "makehuman\u2122",
+        "makehuman\u2122",
+        "middleage",
+        "asian",
+        "male"
+      ]
+    },
+    {
+      "excluded": false,
+      "faceAsym": 5.53,
+      "faceLab": [
+        69.953,
+        17.008,
+        22.249
+      ],
+      "id": "middleage_caucasian_female",
+      "license": "CC0",
+      "png": "skins/middleage_caucasian_female/middleage_lightskinned_female_diffuse.png",
+      "sex": "female",
+      "sha256": "bcb9c2c8ace23880bc4407602a249abbcf4608b6ba0894e423b031913012a363",
+      "tags": [
+        "makehuman\u2122",
+        "makehuman\u2122",
+        "middleage",
+        "caucasian",
+        "female"
+      ]
+    },
+    {
+      "excluded": false,
+      "faceAsym": 6.59,
+      "faceLab": [
+        68.199,
+        17.571,
+        24.168
+      ],
+      "id": "middleage_caucasian_male",
+      "license": "CC0",
+      "png": "skins/middleage_caucasian_male/middleage_lightskinned_male_diffuse.png",
+      "sex": "male",
+      "sha256": "3f94f3f6a5cab92dedf5cce392a87332312fc435f1cb44c6e7b897daef9a5fbb",
+      "tags": [
+        "makehuman\u2122",
+        "makehuman\u2122",
+        "middleage",
+        "caucasian",
+        "male"
+      ]
+    },
+    {
+      "excluded": false,
+      "faceAsym": 52.11,
+      "faceLab": [
+        66.896,
+        17.258,
+        23.935
+      ],
+      "id": "mindfront_aksel_skin",
+      "license": "CC0",
+      "png": "skins/mindfront_aksel_skin/Aksel_Skin_diffuse.png",
+      "sex": "male",
+      "sha256": "268ee6d1ea9665f8050d040c7b47971884428628021418ae52f68912859f5e60",
+      "tags": [
+        "male",
+        "middleage"
+      ]
+    },
+    {
+      "excluded": false,
+      "faceAsym": 4.49,
+      "faceLab": [
+        30.525,
+        16.083,
+        17.523
+      ],
+      "id": "mindfront_skin_male_african_middleage",
+      "license": "CC0",
+      "png": "skins/mindfront_skin_male_african_middleage/skin_male_african_middleage.png",
+      "sex": "male",
+      "sha256": "5130c59aa53fa92044030c6b1c94d8627cddc4fc2512608cbe0bc4380f5198b9",
+      "tags": [
+        "male",
+        "african",
+        "middleage"
+      ]
+    },
+    {
+      "excluded": false,
+      "faceAsym": 5.4,
+      "faceLab": [
+        69.986,
+        20.711,
+        25.027
+      ],
+      "id": "nyloseth_zoeyskin",
+      "license": "CC0",
+      "png": "skins/nyloseth_zoeyskin/zoeyskin.png",
+      "sex": "unknown",
+      "sha256": "4c50d4efbb5b96e34ddd3b3d502f4f8b4e01a000261cafd6da80ab34b7e0ed11",
+      "tags": []
+    },
+    {
+      "excluded": false,
+      "faceAsym": 4.91,
+      "faceLab": [
+        21.891,
+        24.019,
+        22.53
+      ],
+      "id": "old_african_female",
+      "license": "CC0",
+      "png": "skins/old_african_female/old_darkskinned_female_diffuse.png",
+      "sex": "female",
+      "sha256": "816103ffe714803ca577e39eeceaadb9e9c67595dc12ee6df0b602d9cf59d158",
+      "tags": [
+        "makehuman\u2122",
+        "makehuman\u2122",
+        "old",
+        "african",
+        "female"
+      ]
+    },
+    {
+      "excluded": false,
+      "faceAsym": 6.57,
+      "faceLab": [
+        26.066,
+        20.585,
+        22.964
+      ],
+      "id": "old_african_male",
+      "license": "CC0",
+      "png": "skins/old_african_male/old_darkskinned_male_diffuse.png",
+      "sex": "male",
+      "sha256": "4bcc74baf88f28a0ac4887f22d3cf395bbcb60810121697dafbf0bf3293d0e72",
+      "tags": [
+        "makehuman\u2122",
+        "makehuman\u2122",
+        "old",
+        "african",
+        "male"
+      ]
+    },
+    {
+      "excluded": false,
+      "faceAsym": 8.17,
+      "faceLab": [
+        65.336,
+        21.942,
+        28.372
+      ],
+      "id": "old_asian_female",
+      "license": "CC0",
+      "png": "skins/old_asian_female/old_lightskinned_female_diffuse2.png",
+      "sex": "female",
+      "sha256": "e0c6317c2354ee54c16ad5f871293121e4eee697d16423536bb1db3641d56bc9",
+      "tags": [
+        "makehuman\u2122",
+        "makehuman\u2122",
+        "old",
+        "asian",
+        "female"
+      ]
+    },
+    {
+      "excluded": false,
+      "faceAsym": 10.09,
+      "faceLab": [
+        55.762,
+        27.438,
+        33.013
+      ],
+      "id": "old_asian_male",
+      "license": "CC0",
+      "png": "skins/old_asian_male/old_lightskinned_male_diffuse2.png",
+      "sex": "male",
+      "sha256": "8b3232676c5b271b4f44ead68845155d93f15de641b6819561781e16701a6c59",
+      "tags": [
+        "makehuman\u2122",
+        "makehuman\u2122",
+        "old",
+        "asian",
+        "male"
+      ]
+    },
+    {
+      "excluded": false,
+      "faceAsym": 8.49,
+      "faceLab": [
+        70.183,
+        15.861,
+        20.12
+      ],
+      "id": "old_caucasian_female",
+      "license": "CC0",
+      "png": "skins/old_caucasian_female/old_lightskinned_female_diffuse.png",
+      "sex": "female",
+      "sha256": "00c45246c145562b917371e92de44a1fe394bc5f4bd91418addf24b6adff5e9d",
+      "tags": [
+        "makehuman\u2122",
+        "makehuman\u2122",
+        "old",
+        "caucasian",
+        "female"
+      ]
+    },
+    {
+      "excluded": false,
+      "faceAsym": 10.49,
+      "faceLab": [
+        71.619,
+        19.94,
+        29.196
+      ],
+      "id": "old_caucasian_male",
+      "license": "CC0",
+      "png": "skins/old_caucasian_male/old_lightskinned_male_diffuse.png",
+      "sex": "male",
+      "sha256": "dfb2310ed3e0ad024ea7a3ad321215e2e9e2994cca64043d9f3d07c6543ec847",
+      "tags": [
+        "makehuman\u2122",
+        "makehuman\u2122",
+        "old",
+        "caucasian",
+        "male"
+      ]
+    },
+    {
+      "excluded": false,
+      "faceAsym": 5.9,
+      "faceLab": [
+        71.558,
+        17.023,
+        22.552
+      ],
+      "id": "onlytheghosts_middle_aged_eurasian_female",
+      "license": "CC0",
+      "png": "skins/onlytheghosts_middle_aged_eurasian_female/middleage_eurasian_female_diffuse.png",
+      "sex": "female",
+      "sha256": "621d572153231348c5ff1248a72721109f5b4855215c895cb15d2991a22fff84",
+      "tags": [
+        "jenny",
+        "asian",
+        "caucasian",
+        "eurasian",
+        "female"
+      ]
+    },
+    {
+      "excluded": false,
+      "faceAsym": 7.15,
+      "faceLab": [
+        68.088,
+        18.867,
+        24.275
+      ],
+      "id": "onlytheghosts_old_eurasian_female",
+      "license": "CC0",
+      "png": "skins/onlytheghosts_old_eurasian_female/old_eurasian_female_diffuse.png",
+      "sex": "female",
+      "sha256": "ff3e6ceba012b6be73f168b01145aeb4925f7db45b4790ab71b33a28e7ce644b",
+      "tags": [
+        "jenny",
+        "asian",
+        "caucasian",
+        "eurasian",
+        "female"
+      ]
+    },
+    {
+      "excluded": true,
+      "faceAsym": 10.06,
+      "faceLab": [
+        63.954,
+        23.736,
+        31.12
+      ],
+      "id": "onlytheghosts_old_eurasian_male",
+      "license": "CC0",
+      "png": "skins/onlytheghosts_old_eurasian_male/old_eurasian_male_diffuse.png",
+      "sex": "male",
+      "sha256": "923dee56ac9527886ab8b0498566bea15442a37ea4b4adaf88e40138ab38a0d4",
+      "tags": [
+        "middleage",
+        "caucasian",
+        "asian",
+        "eurasian",
+        "male",
+        "genitals"
+      ]
+    },
+    {
+      "excluded": false,
+      "faceAsym": 8.42,
+      "faceLab": [
+        73.025,
+        17.125,
+        22.771
+      ],
+      "id": "onlytheghosts_young_eurasian_female",
+      "license": "CC0",
+      "png": "skins/onlytheghosts_young_eurasian_female/young_eurasian_female_diffuse.png",
+      "sex": "female",
+      "sha256": "e4547a04bab2244d8ec6bcb1d239f4cddb83f145d4ce2a5c7734ec514c8bebcf",
+      "tags": [
+        "asian",
+        "caucasian",
+        "eurasian",
+        "female"
+      ]
+    },
+    {
+      "excluded": true,
+      "faceAsym": 8.08,
+      "faceLab": [
+        51.088,
+        14.245,
+        21.4
+      ],
+      "id": "rehmanpolanski_skin_viking_tattoos",
+      "license": "CC0",
+      "png": "skins/rehmanpolanski_skin_viking_tattoos/viking_male_diffuse.png",
+      "sex": "male",
+      "sha256": "d83c147c112130dbb0f192cc29c969c82d76069f95e53348ac64c0cecf21cda1",
+      "tags": [
+        "viking",
+        "male"
+      ]
+    },
+    {
+      "excluded": true,
+      "faceAsym": 9.67,
+      "faceLab": [
+        72.599,
+        16.644,
+        21.173
+      ],
+      "id": "saltycowdawg_genuine_caucasian_female_with_genitals",
+      "license": "CC0",
+      "png": "skins/saltycowdawg_genuine_caucasian_female_with_genitals/young_lightskinned_female_genuine_genitals_blush_dark_diffuse.png",
+      "sex": "female",
+      "sha256": "fbd16dfc379f0c01752694ccab03834415a5ffab318dbde7036256b33e0fd94e",
+      "tags": [
+        "young",
+        "caucasian",
+        "female",
+        "genitals"
+      ]
+    },
+    {
+      "excluded": true,
+      "faceAsym": 7.47,
+      "faceLab": [
+        52.239,
+        13.929,
+        18.92
+      ],
+      "id": "skalldyrssuppe_creamy_female",
+      "license": "CC0",
+      "png": "skins/skalldyrssuppe_creamy_female/creamy_female_diffuse.png",
+      "sex": "female",
+      "sha256": "20d7fefd69a7ea913e4d32a4a4f4bfad6d1e7f97c8be9fa663c8ac1ff0ce1ef8",
+      "tags": [
+        "young",
+        "creamy",
+        "female",
+        "sexy",
+        "genitals"
+      ]
+    },
+    {
+      "excluded": true,
+      "faceAsym": 17.73,
+      "faceLab": [
+        59.653,
+        15.765,
+        23.449
+      ],
+      "id": "spreadcore_alana_caucasian_female_with_genitals_skin",
+      "license": "CC0",
+      "png": "skins/spreadcore_alana_caucasian_female_with_genitals_skin/Alana_Caucasian_Female_with_Genitals_skin.png",
+      "sex": "female",
+      "sha256": "718d5fd6741627707af94023a3187b9f88dc1ca7bc869aa548cb0cd31279c295",
+      "tags": [
+        "spreadcore"
+      ]
+    },
+    {
+      "excluded": false,
+      "faceAsym": 5.31,
+      "faceLab": [
+        68.122,
+        27.019,
+        33.978
+      ],
+      "id": "toigo_light_skin_female_bronze",
+      "license": "CC0",
+      "png": "skins/toigo_light_skin_female_bronze/young_lightskinned_female_diffuse_Bronze.png",
+      "sex": "female",
+      "sha256": "535535f30bacd42111590df4b03cf3b6bcdb7db18f336ce670665ec332ab3e0b",
+      "tags": []
+    },
+    {
+      "excluded": true,
+      "faceAsym": 5.98,
+      "faceLab": [
+        60.44,
+        25.186,
+        30.693
+      ],
+      "id": "toigo_light_skin_female_bronze_with_makeup",
+      "license": "CC0",
+      "png": "skins/toigo_light_skin_female_bronze_with_makeup/young_lightskinned_female_diffuse6.png",
+      "sex": "female",
+      "sha256": "8e238100ff8c05a12f4b4f612a7296cd2d10d0fbadf9fae84b5ea71f11884495",
+      "tags": []
+    },
+    {
+      "excluded": true,
+      "excludedWhy": "large freckles; no case asks for them",
+      "faceAsym": 4.98,
+      "faceLab": [
+        68.266,
+        17.822,
+        25.532
+      ],
+      "id": "toigo_light_skin_female_freckles",
+      "license": "CC0",
+      "png": "skins/toigo_light_skin_female_freckles/young_lightskinned_female_diffuse_freckles.png",
+      "sex": "female",
+      "sha256": "8d8b7dac34f97ebdd8605b51d527ac6863685054b33e1004b3e309599542beaf",
+      "tags": []
+    },
+    {
+      "excluded": false,
+      "faceAsym": 5.27,
+      "faceLab": [
+        70.03,
+        20.711,
+        25.024
+      ],
+      "id": "toigo_light_skin_female_ginger",
+      "license": "CC0",
+      "png": "skins/toigo_light_skin_female_ginger/young_lightskinned_female_diffuse_ginger.png",
+      "sex": "female",
+      "sha256": "8b547a325983272838738b58a5992f032f3cb065ce137699f94211e96ead13b1",
+      "tags": []
+    },
+    {
+      "excluded": false,
+      "faceAsym": 6.54,
+      "faceLab": [
+        70.047,
+        21.097,
+        25.966
+      ],
+      "id": "toigo_light_skin_female_ginger_2",
+      "license": "CC0",
+      "png": "skins/toigo_light_skin_female_ginger_2/young_lightskinned_female_diffuse_Ginger2.png",
+      "sex": "female",
+      "sha256": "6a644aa688dfe2451579533a578b63ee1d0785ab900b43d172d0f005f21d8a55",
+      "tags": []
+    },
+    {
+      "excluded": true,
+      "faceAsym": 5.25,
+      "faceLab": [
+        68.614,
+        20.627,
+        24.994
+      ],
+      "id": "toigo_light_skin_female_ginger_with_makeup",
+      "license": "CC0",
+      "png": "skins/toigo_light_skin_female_ginger_with_makeup/young_lightskinned_female_diffuse_Ginger_Makeup.png",
+      "sex": "female",
+      "sha256": "0bb9d8ed25fc0a7de5e06277e367e28747c428f145ad720922b6815b20c84943",
+      "tags": []
+    },
+    {
+      "excluded": true,
+      "faceAsym": 6.21,
+      "faceLab": [
+        67.805,
+        19.25,
+        15.821
+      ],
+      "id": "toigo_light_skin_female_with_violet_makeup",
+      "license": "CC0",
+      "png": "skins/toigo_light_skin_female_with_violet_makeup/young_lightskinned_female_diffuse5.png",
+      "sex": "female",
+      "sha256": "edd64d688ea2052c3ec0edd60e6cf6f708368aa83a996393e17067ef0754a789",
+      "tags": []
+    },
+    {
+      "excluded": false,
+      "faceAsym": 5.36,
+      "faceLab": [
+        63.713,
+        26.181,
+        35.54
+      ],
+      "id": "toigo_light_skin_male_bronze",
+      "license": "CC0",
+      "png": "skins/toigo_light_skin_male_bronze/young_lightskinned_male_diffuse_Bronze.png",
+      "sex": "male",
+      "sha256": "5a53213f061bfa97ee0afd6b40650ffbc089a479c144e63f3c39acceca5853c0",
+      "tags": []
+    },
+    {
+      "excluded": false,
+      "faceAsym": 5.56,
+      "faceLab": [
+        71.763,
+        21.301,
+        23.224
+      ],
+      "id": "toigo_light_skin_male_freckles",
+      "license": "CC0",
+      "png": "skins/toigo_light_skin_male_freckles/young_lightskinned_male_diffuse_Freckles.png",
+      "sex": "male",
+      "sha256": "32d33fab52bda1b6bc8cd134bb34f2980a77d2b51c9f048e8ea00c861b4da604",
+      "tags": []
+    },
+    {
+      "excluded": false,
+      "faceAsym": 6.85,
+      "faceLab": [
+        71.105,
+        21.924,
+        24.547
+      ],
+      "id": "toigo_light_skin_male_ginger",
+      "license": "CC0",
+      "png": "skins/toigo_light_skin_male_ginger/young_lightskinned_male_diffuse_Ginger.png",
+      "sex": "male",
+      "sha256": "795eec22b27ba5a2527d99e60a31be61e06a45a39250c39b24b36438e963c4aa",
+      "tags": []
+    },
+    {
+      "excluded": true,
+      "faceAsym": 4.88,
+      "faceLab": [
+        71.042,
+        20.933,
+        22.525
+      ],
+      "id": "toigo_light_skin_male_with_emo_eyes",
+      "license": "CC0",
+      "png": "skins/toigo_light_skin_male_with_emo_eyes/young_lightskinned_male_diffuse_EmoEyes.png",
+      "sex": "male",
+      "sha256": "bbef0c701d3c30204859ed14fc50c72e2b546909134a76242e2ddec6ff0ef625",
+      "tags": []
+    },
+    {
+      "excluded": true,
+      "faceAsym": 4.92,
+      "faceLab": [
+        71.666,
+        21.122,
+        22.729
+      ],
+      "id": "toigo_light_skin_male_with_eyeliner",
+      "license": "CC0",
+      "png": "skins/toigo_light_skin_male_with_eyeliner/young_lightskinned_male_diffuse_Eyeliner.png",
+      "sex": "male",
+      "sha256": "77855dfdec14370d5cdd6c149bde748d56332d1c3b76cac97514e164d3168752",
+      "tags": []
+    },
+    {
+      "excluded": true,
+      "faceAsym": 3.8,
+      "faceLab": [
+        73.313,
+        14.768,
+        14.607
+      ],
+      "id": "toigo_light_skin_male_with_goth_makeup",
+      "license": "CC0",
+      "png": "skins/toigo_light_skin_male_with_goth_makeup/young_lightskinned_male_diffuse_GothMakeup.png",
+      "sex": "male",
+      "sha256": "ce90647e92301b733da28b79d6a74368027ea3c42c39b28aabf295affd3b9ac3",
+      "tags": []
+    },
+    {
+      "excluded": true,
+      "faceAsym": 6.77,
+      "faceLab": [
+        68.769,
+        23.472,
+        13.113
+      ],
+      "id": "toigo_light_skin_with_makeup",
+      "license": "CC0",
+      "png": "skins/toigo_light_skin_with_makeup/young_lightskinned_female_diffuse3.png",
+      "sex": "unknown",
+      "sha256": "caba79d3e38bc9c39ca8622078b8e0ba80c8d948d7af6d03e5a90ffa650a4223",
+      "tags": []
+    },
+    {
+      "excluded": true,
+      "faceAsym": 6.46,
+      "faceLab": [
+        64.566,
+        22.084,
+        21.983
+      ],
+      "id": "toigo_light_skin_with_natural_makeup",
+      "license": "CC0",
+      "png": "skins/toigo_light_skin_with_natural_makeup/young_lightskinned_female_diffuse4.png",
+      "sex": "unknown",
+      "sha256": "53532399f5f74d560680313549cd72fde4fc81cbe747ee9c9ae90a554eda52e1",
+      "tags": []
+    },
+    {
+      "excluded": true,
+      "faceAsym": 2.97,
+      "faceLab": [
+        22.633,
+        12.815,
+        12.909
+      ],
+      "id": "vitruvian_african",
+      "license": "CC0",
+      "png": "skins/vitruvian_african/vitruvian_african.png",
+      "sex": "female",
+      "sha256": "b788ad198ba03ab686f9dd55aa8c0d60ab880872d4a1a1883c8c3496a2385aab",
+      "tags": [
+        "vitruvian",
+        "female",
+        "african",
+        "superseded"
+      ]
+    },
+    {
+      "excluded": false,
+      "faceAsym": 2.95,
+      "faceLab": [
+        22.672,
+        12.828,
+        12.91
+      ],
+      "id": "vitruvian_african_mc",
+      "license": "CC0",
+      "png": "skins/vitruvian_african_mc/vitruvian_african_mc.png",
+      "sex": "female",
+      "sha256": "24e30518c1189d625fc13d92bfa428f9365901245f5637952228e3f467023c72",
+      "tags": [
+        "vitruvian",
+        "female",
+        "african"
+      ]
+    },
+    {
+      "excluded": true,
+      "faceAsym": 5.02,
+      "faceLab": [
+        63.691,
+        16.442,
+        18.157
+      ],
+      "id": "vitruvian_light",
+      "license": "CC0",
+      "png": "skins/vitruvian_light/vitruvian_light.png",
+      "sex": "female",
+      "sha256": "6fc23d525a397ea338ab3f278c81178a8b067420d08ac5eda09d1f9ea01857d9",
+      "tags": [
+        "vitruvian",
+        "female",
+        "caucasian",
+        "superseded"
+      ]
+    },
+    {
+      "excluded": false,
+      "faceAsym": 5.02,
+      "faceLab": [
+        63.663,
+        16.471,
+        18.149
+      ],
+      "id": "vitruvian_light_mc",
+      "license": "CC0",
+      "png": "skins/vitruvian_light_mc/vitruvian_light_mc.png",
+      "sex": "female",
+      "sha256": "90b06ba7b086ea8b12dc775c5404ad67b4c1b7153eb1af265fb266c7e9a2a147",
+      "tags": [
+        "vitruvian",
+        "female",
+        "caucasian"
+      ]
+    },
+    {
+      "excluded": false,
+      "faceAsym": 5.99,
+      "faceLab": [
+        28.067,
+        16.222,
+        17.284
+      ],
+      "id": "young_african_female",
+      "license": "CC0",
+      "png": "skins/young_african_female/young_darkskinned_female_diffuse.png",
+      "sex": "female",
+      "sha256": "96aa4a96b247fc90d371587bb88e6ae3bfc77e83f5126f17e6bbb713aa200470",
+      "tags": [
+        "makehuman\u2122",
+        "makehuman\u2122",
+        "young",
+        "african",
+        "female"
+      ]
+    },
+    {
+      "excluded": false,
+      "faceAsym": 5.1,
+      "faceLab": [
+        24.043,
+        10.862,
+        13.838
+      ],
+      "id": "young_african_male",
+      "license": "CC0",
+      "png": "skins/young_african_male/young_darkskinned_male_diffuse.png",
+      "sex": "male",
+      "sha256": "e3f0dbb634e4c68561338f0087f7a122444e84ec56df102212f1222aa12e4d50",
+      "tags": [
+        "makehuman\u2122",
+        "makehuman\u2122",
+        "young",
+        "african",
+        "male"
+      ]
+    },
+    {
+      "excluded": false,
+      "faceAsym": 7.93,
+      "faceLab": [
+        72.499,
+        17.875,
+        24.096
+      ],
+      "id": "young_asian_female",
+      "license": "CC0",
+      "png": "skins/young_asian_female/young_lightskinned_female_diffuse3.png",
+      "sex": "female",
+      "sha256": "1d82f782b7d2da732229633bd2d14754d873fff53cdb1d088977bcf67ae19dde",
+      "tags": [
+        "makehuman\u2122",
+        "makehuman\u2122",
+        "young",
+        "asian",
+        "female"
+      ]
+    },
+    {
+      "excluded": false,
+      "faceAsym": 6.46,
+      "faceLab": [
+        67.386,
+        16.607,
+        22.2
+      ],
+      "id": "young_asian_male",
+      "license": "CC0",
+      "png": "skins/young_asian_male/young_lightskinned_male_diffuse3.png",
+      "sex": "male",
+      "sha256": "f50016a5507fc687dc8df06599c8ea48de950cd185de33a71cafc1319ddab4d5",
+      "tags": [
+        "makehuman\u2122",
+        "makehuman\u2122",
+        "young",
+        "asian",
+        "male"
+      ]
+    },
+    {
+      "excluded": false,
+      "faceAsym": 9.67,
+      "faceLab": [
+        72.764,
+        16.426,
+        21.126
+      ],
+      "id": "young_caucasian_female",
+      "license": "CC0",
+      "png": "skins/young_caucasian_female/young_lightskinned_female_diffuse.png",
+      "sex": "female",
+      "sha256": "b2a6ac8cd4f9febdb447368e29c76cd68410bb66e46d9dcfa2d5f75126eea8fc",
+      "tags": [
+        "makehuman\u2122",
+        "makehuman\u2122",
+        "young",
+        "caucasian",
+        "female"
+      ]
+    },
+    {
+      "excluded": false,
+      "faceAsym": 8.03,
+      "faceLab": [
+        71.374,
+        19.589,
+        22.396
+      ],
+      "id": "young_caucasian_female2",
+      "license": "CC0",
+      "png": "skins/young_caucasian_female2/young_lightskinned_female_diffuse2.png",
+      "sex": "female",
+      "sha256": "8d1fb3ceedf142fad32a3504eca1feb4539aecca6de66acde1514b9a61fc7ba0",
+      "tags": [
+        "makehuman\u2122",
+        "makehuman\u2122",
+        "young",
+        "caucasian",
+        "female"
+      ]
+    },
+    {
+      "excluded": true,
+      "faceAsym": 8.66,
+      "faceLab": [
+        68.569,
+        16.888,
+        21.616
+      ],
+      "id": "young_caucasian_female_special_suit",
+      "license": "CC0",
+      "png": "skins/young_caucasian_female_special_suit/young_caucasian_female_special_suit.png",
+      "sex": "female",
+      "sha256": "5417f61d102a1299f51cba4fb70c3c7dcd74b9ff18652b33b9aafdc9e7888f69",
+      "tags": [
+        "makehuman\u2122",
+        "makehuman\u2122",
+        "young",
+        "caucasian",
+        "female",
+        "special"
+      ]
+    },
+    {
+      "excluded": false,
+      "faceAsym": 5.79,
+      "faceLab": [
+        71.9,
+        20.55,
+        26.135
+      ],
+      "id": "young_caucasian_male",
+      "license": "CC0",
+      "png": "skins/young_caucasian_male/young_lightskinned_male_diffuse.png",
+      "sex": "male",
+      "sha256": "862a26e335e958b70534cb5f0d7c47ef30ab148a56c42b3e9da969cf76f12963",
+      "tags": [
+        "makehuman\u2122",
+        "makehuman\u2122",
+        "young",
+        "caucasian",
+        "male"
+      ]
+    },
+    {
+      "excluded": false,
+      "faceAsym": 7.0,
+      "faceLab": [
+        67.251,
+        16.66,
+        22.187
+      ],
+      "id": "young_caucasian_male2",
+      "license": "CC0",
+      "png": "skins/young_caucasian_male2/young_lightskinned_male_diffuse2.png",
+      "sex": "male",
+      "sha256": "03efe1f6b0ae52429649dcefc9dcaef6058032f874a251169cc3e2ed473c3874",
+      "tags": [
+        "makehuman\u2122",
+        "makehuman\u2122",
+        "young",
+        "caucasian",
+        "male"
+      ]
+    },
+    {
+      "excluded": true,
+      "faceAsym": 10.18,
+      "faceLab": [
+        63.87,
+        15.677,
+        19.965
+      ],
+      "id": "young_caucasian_male_special_suit",
+      "license": "CC0",
+      "png": "skins/young_caucasian_male_special_suit/young_caucasian_male_special_suit.png",
+      "sex": "male",
+      "sha256": "b676945368db0a47410fdce9333a16839d725208917c16a05d83d6cfca3dc07b",
+      "tags": [
+        "makehuman\u2122",
+        "makehuman\u2122",
+        "young",
+        "caucasian",
+        "male",
+        "special"
+      ]
+    }
+  ],
+  "source": "makehuman skins01 + skins02 + system assets + Vitruvian Project light/African (CC0), staged at .openclinxr-local/provider-cache/skins/sources/makehuman-skins01/extracted"
+}

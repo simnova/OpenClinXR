@@ -1,0 +1,70 @@
+{
+  "actorByGlb": {
+    "mpfb-clinical-nurse-adult": {
+      "actorId": "nurse_maria_alvarez_v1",
+      "caseId": "ed_chest_pain_priority_v1",
+      "overrides": {
+        "gender_presentation": "adult_female",
+        "skin_tone": "warm_light"
+      },
+      "why": "case phenotype leaves skin_tone and gender_presentation empty; warm_light adult_female matches the shipped nurse; baseSkin keeps the three light-skinned women on different faces",
+      "baseSkin": "young_caucasian_female2"
+    },
+    "mpfb-clinical-physician-adult": {
+      "actorId": "senior_resident_ward_v1",
+      "caseId": "ward_delirium_med_rec_v1",
+      "why": "case phenotype is complete; no overrides"
+    },
+    "mpfb-family-partner-adult": {
+      "actorId": "spouse_anna_hayes_v1",
+      "caseId": "ed_chest_pain_priority_v1",
+      "why": "case phenotype is complete; no overrides"
+    },
+    "mpfb-gown-adult-patient": {
+      "actorId": "patient_robert_hayes_v1",
+      "caseId": "ed_chest_pain_priority_v1",
+      "why": "case phenotype is complete; no overrides"
+    },
+    "mpfb-gown-ed-robert-hayes": {
+      "actorId": "patient_robert_hayes_v1",
+      "caseId": "ed_chest_pain_priority_v1",
+      "why": "second gown GLB of the same case actor"
+    },
+    "mpfb-ob-patient-aisha": {
+      "actorId": "patient_aisha_khan_v1",
+      "caseId": "ob_headache_preeclampsia_triage_v1",
+      "overrides": {
+        "gender_presentation": "adult_female",
+        "skin_tone": "warm_light"
+      },
+      "why": "case phenotype leaves skin_tone and gender_presentation empty; warm_light adult_female matches the shipped patient; baseSkin keeps the three light-skinned women on different faces",
+      "baseSkin": "young_asian_female"
+    },
+    "mpfb-peds-nurse-kevin": {
+      "actorId": "nurse_kevin_lee_v1",
+      "caseId": "peds_asthma_parent_anxiety_v1",
+      "why": "case phenotype is complete; no overrides; proven reference actor"
+    },
+    "mpfb-peds-parent-aisha": {
+      "actorId": "parent_tara_johnson_v1",
+      "caseId": "peds_asthma_parent_anxiety_v1",
+      "why": "case phenotype is complete; no overrides; baseSkin keeps the three light-skinned women on different faces",
+      "baseSkin": "middleage_caucasian_female"
+    },
+    "mpfb-peds-parent-aisha.motion-bind": {
+      "actorId": "parent_tara_johnson_v1",
+      "caseId": "peds_asthma_parent_anxiety_v1",
+      "why": "motion-bind variant of the same case actor; baseSkin keeps the three light-skinned women on different faces",
+      "baseSkin": "middleage_caucasian_female"
+    },
+    "mpfb-street-adult-male": {
+      "actorId": "patient_mario_guzman_v1",
+      "caseId": "primary_care_dyslipidemia_joint_pain_v1",
+      "overrides": {
+        "gender_presentation": "adult_male",
+        "skin_tone": "warm_light"
+      },
+      "why": "case phenotype leaves skin_tone and gender_presentation empty; warm_light adult_male matches the shipped patient"
+    }
+  }
+}
