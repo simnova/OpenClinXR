@@ -73,7 +73,7 @@
  "claimScope": "mpfb2_materializer_makes_distinct_people_from_anny_references_not_readiness",
  "promotionGates": false,
  "generatedAt": "2026-09-11T23:26:23Z",
- "outputSha256": "10b0efcc62493b66ccd17489d3e249731b74cc4635f453478b8d1e235fa85c3d",
+ "outputSha256": "bc2e1b1d5148c5f71181dc0bfd59d4b8c335daf0ca586e13aa9c6d85d70f0914",
  "outputBytes": 34706972,
  "albedoBakeWrittenAt": "2026-09-11T23:26:23Z",
  "albedoBakeNote": "HB-07 attempt 5 full-chain rebake (materialize -> bake-humanoid-albedo.ts -> separate_chest_anchor_joints.mjs; decimation skipped, chosenRungId=raw). Capture-aligned 4096 screen-space unhide after REHIDE; garment-only occluder; sleeve prim4 f79/f190 restored to skin.",
@@ -113,6 +113,12 @@
    "reason": "rebound with corrected --source-orientation: travel MISMATCHES rest (restZ=0.0504, advanceForwardZ=-0.9984, windowFrames=22, mps=0.350)"
   }
  ],
+ "byteLineage": {
+  "correctedBy": "tools/openclinxr/asset-pipeline/anny/rebind_chest_joints.py",
+  "correctedAt": "2026-12-14T20:04:46+00:00",
+  "recordedBefore": {
+   "outputSha256": "10b0efcc62493b66ccd17489d3e249731b74cc4635f453478b8d1e235fa85c3d",
+   "outputBytes": 34706972,
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/skin/case-skin/child_skin.py",
   "correctedAt": "2026-12-14T15:29:29+00:00",
@@ -212,6 +218,23 @@
   "why": "child-skin computed natural skin for peds_asthma_parent_anxiety_v1/patient_maya_johnson_v1; no photo sources",
   "cc0Sources": [],
   "license": "CC0"
+ }
+  },
+  "preImageSha256": "10b0efcc62493b66ccd17489d3e249731b74cc4635f453478b8d1e235fa85c3d",
+  "preImageBytes": 34706972,
+  "derivationArgv": [
+   "mise",
+   "exec",
+   "--",
+   "python3",
+   "tools/openclinxr/asset-pipeline/anny/rebind_chest_joints.py",
+   "--glb",
+   "{pre}",
+   "--out",
+   "{out}"
+  ],
+  "reproduction": "byte-identical to the shipped file",
+  "why": "chest joints bound where they sit; vertices had been displaced at rest by {'breast.L': 85.0, 'breast.R': 85.0} mm"
  },
  "garmentWeaveFold": {
   "tool": "tools/openclinxr/asset-pipeline/makeclothes/attach-weave-base-color-textures.ts",
@@ -279,7 +302,7 @@
      ]
     },
     "bodyPrimitiveCount": 8,
-    "boundaryWeldToleranceM": 0.000001,
+    "boundaryWeldToleranceM": 1e-06,
     "boundaryLoopCount": 0,
     "eyeOpeningLoopStatus": "no-eye-opening-loop",
     "eyeOpeningLoopVerts": 0,
@@ -331,7 +354,7 @@
      ]
     },
     "bodyPrimitiveCount": 8,
-    "boundaryWeldToleranceM": 0.000001,
+    "boundaryWeldToleranceM": 1e-06,
     "boundaryLoopCount": 0,
     "eyeOpeningLoopStatus": "no-eye-opening-loop",
     "eyeOpeningLoopVerts": 0,

@@ -5,6 +5,12 @@
  "assetPath": "apps/ui-xr/public/generated-humanoids/mpfb-gown-ed-robert-hayes.glb",
  "authoredBy": "ph20-cast lane. Generation time = GLB export mtime in UTC; observation time = now in UTC; no timestamp typed by hand.",
  "byteLineage": {
+  "correctedBy": "tools/openclinxr/asset-pipeline/anny/rebind_chest_joints.py",
+  "correctedAt": "2026-12-14T20:04:44+00:00",
+  "recordedBefore": {
+   "outputSha256": "e793d59241cb3688bb02102d8f3ca1920a45dc00099c29d42964867d2c306b49",
+   "outputBytes": 36673384,
+ "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
   "correctedAt": "2026-12-14T07:19:13+00:00",
   "recordedBefore": {
@@ -106,6 +112,23 @@
    }
   ],
   "license": "CC0"
+ }
+  },
+  "preImageSha256": "e793d59241cb3688bb02102d8f3ca1920a45dc00099c29d42964867d2c306b49",
+  "preImageBytes": 36673384,
+  "derivationArgv": [
+   "mise",
+   "exec",
+   "--",
+   "python3",
+   "tools/openclinxr/asset-pipeline/anny/rebind_chest_joints.py",
+   "--glb",
+   "{pre}",
+   "--out",
+   "{out}"
+  ],
+  "reproduction": "byte-identical to the shipped file",
+  "why": "chest joints bound where they sit; vertices had been displaced at rest by {'breast.L': 85.0, 'breast.R': 85.0} mm"
  },
  "caseInputs": {
   "source": "edChestPainScenario.actors[patient_robert_hayes_v1].phenotype (case-authored; adapter extracts, never restates)",
@@ -252,7 +275,7 @@
  ],
  "optimizationMode": "meshopt_decimated_post_blender_glb (carried over from input)",
  "outputBytes": 36673384,
- "outputSha256": "e793d59241cb3688bb02102d8f3ca1920a45dc00099c29d42964867d2c306b49",
+ "outputSha256": "90ee44162e904aff9c3ca6cd4e25c20b6a14b564c03ab715b45c0bbb73e20663",
  "promotionStatus": "candidate_not_promoted__needs_parent_visual_acceptance_and_root_full_suite",
  "realismGrade": "not_graded",
  "scenarioId": "ed_chest_pain_priority_v1",

@@ -186,6 +186,16 @@ for (const animation of document.getRoot().listAnimations()) {
   }
 }
 
+// Bind the skin to the joints' new place. Without this every vertex weighted to them moves
+// with the joint: 85 mm of it pulled chests and shirts into points (2026-12-14).
+for (const skin of document.getRoot().listSkins()) {
+  const inverseBinds = skin.getInverseBindMatrices();
+  skin.listJoints().forEach((joint, index) => {
+    if (joint !== nodes.get(LEFT.name) && joint !== nodes.get(RIGHT.name)) return;
+    inverseBinds.setElement(index, invertRigid(joint.getWorldMatrix()));
+  });
+}
+
 const tempOutputPath = inputPath === outputPath ? `${outputPath}.chest-anchor.tmp.glb` : outputPath;
 await io.write(tempOutputPath, document);
 if (tempOutputPath !== outputPath) renameSync(tempOutputPath, outputPath);
@@ -227,6 +237,15 @@ console.log(
     animationChannelsAdjusted,
   }),
 );
+
+/** Inverse of a column-major rotation + translation matrix; a scaled joint is refused. */
+function invertRigid(m) {
+  const axis = (c) => [m[c * 4], m[c * 4 + 1], m[c * 4 + 2]];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const [x, y, z, t] = [axis(0), axis(1), axis(2), axis(3)];
+  for (const a of [x, y, z]) if (Math.abs(dot(a, a) - 1) > 1e-4) throw new Error("chest joint is scaled; refusing to rebind");
+  return [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, t), -dot(y, t), -dot(z, t), 1];
+}
 
 /**
  * Opt-in `--repair-collapsed-animations` mode: rest-separated rigs whose grafted

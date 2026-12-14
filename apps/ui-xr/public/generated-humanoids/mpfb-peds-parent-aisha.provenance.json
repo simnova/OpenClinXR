@@ -95,7 +95,7 @@
  ],
  "claimScope": "second_mpfb2_aisha_body_variant_for_peds_parent_not_readiness",
  "promotionGates": false,
- "outputSha256": "343b6f46dae859d69584b19c3967a83c22bb3c95c290eb77eca4f52fcf0ba63a",
+ "outputSha256": "f2bd2834f59907390a453aa9f48aa8822252fd291980b5d4c9266dd56b4cc427",
  "outputBytes": 25682760,
  "fitTimeLower": {
   "garment": "punkduck_female_tight_jeans",
@@ -109,6 +109,12 @@
  "runtimeRoleWhy": "The runtime loads the .motion-bind DERIVATIVE of this base (humanoid-runtime-asset-url.ts:83), not this file. Contracts that measure this base and call it 'the shipped parent' are measuring the wrong asset - a latent false-green.",
  "albedoBakeWrittenAt": "2026-09-14T22:26:38.358Z",
  "albedoBakeNote": "2026-09-12 female covering lower + fp-r0.4 restore: PANTS_FIT 4216 = 2108 x 2 (fit-time). Postopt fp-r0.4 then chest-anchor 0.085 m. Shipped 68898 tris / 14017284 B (jeans 1893). Previous raw pin 57fa9d91409408e0 / 17181156. 2026-09-14 tsk_2cdb306c4e7069af: targeted rebake through the producer-path station (bakeProducedHumanoidAlbedo on the shipped bytes, no re-fit): toigo t-shirt factor folded into its 2048x2048 texture and reset to white. Geometry, rig and animations unchanged; outputSha256/outputBytes re-recorded in the same change that moved the bytes.",
+ "byteLineage": {
+  "correctedBy": "tools/openclinxr/asset-pipeline/anny/rebind_chest_joints.py",
+  "correctedAt": "2026-12-14T20:04:46+00:00",
+  "recordedBefore": {
+   "outputSha256": "343b6f46dae859d69584b19c3967a83c22bb3c95c290eb77eca4f52fcf0ba63a",
+   "outputBytes": 25682760,
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py",
   "correctedAt": "2026-12-14T07:26:00+00:00",
@@ -181,6 +187,23 @@
   ],
   "reproduction": "byte-identical to the shipped file",
   "why": "The red-brown iris moves to the CC0 Vitruvian brown iris the other actors use."
+ }
+  },
+  "preImageSha256": "343b6f46dae859d69584b19c3967a83c22bb3c95c290eb77eca4f52fcf0ba63a",
+  "preImageBytes": 25682760,
+  "derivationArgv": [
+   "mise",
+   "exec",
+   "--",
+   "python3",
+   "tools/openclinxr/asset-pipeline/anny/rebind_chest_joints.py",
+   "--glb",
+   "{pre}",
+   "--out",
+   "{out}"
+  ],
+  "reproduction": "byte-identical to the shipped file",
+  "why": "chest joints bound where they sit; vertices had been displaced at rest by {'breast.L': 85.0, 'breast.R': 85.0} mm"
  },
  "preImageSha256": "202ec91134a7615f3242d3b823a07db48da7804ef866561a4078fff28e5d5688",
  "preImageBytes": 40215924,

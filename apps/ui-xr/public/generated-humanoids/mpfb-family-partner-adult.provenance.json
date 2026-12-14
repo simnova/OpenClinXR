@@ -70,8 +70,14 @@
  "claimScope": "mpfb2_materializer_makes_distinct_people_from_anny_references_not_readiness",
  "promotionGates": false,
  "generatedAt": "2026-09-12T16:29:00Z",
- "outputSha256": "2ba438e5c74cf43493ab40038557f8f0ac464b243c9b3a2b90dc021d5fe7b95a",
+ "outputSha256": "629e4a0971efa3f7302bcc574f6f80e54247f33d3c46d91d41035e9a73f42b62",
  "outputBytes": 39671912,
+ "byteLineage": {
+  "correctedBy": "tools/openclinxr/asset-pipeline/anny/rebind_chest_joints.py",
+  "correctedAt": "2026-12-14T20:04:43+00:00",
+  "recordedBefore": {
+   "outputSha256": "2ba438e5c74cf43493ab40038557f8f0ac464b243c9b3a2b90dc021d5fe7b95a",
+   "outputBytes": 39671912,
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
   "correctedAt": "2026-12-14T07:12:47+00:00",
@@ -184,6 +190,23 @@
    }
   ],
   "license": "CC0"
+ }
+  },
+  "preImageSha256": "2ba438e5c74cf43493ab40038557f8f0ac464b243c9b3a2b90dc021d5fe7b95a",
+  "preImageBytes": 39671912,
+  "derivationArgv": [
+   "mise",
+   "exec",
+   "--",
+   "python3",
+   "tools/openclinxr/asset-pipeline/anny/rebind_chest_joints.py",
+   "--glb",
+   "{pre}",
+   "--out",
+   "{out}"
+  ],
+  "reproduction": "byte-identical to the shipped file",
+  "why": "chest joints bound where they sit; vertices had been displaced at rest by {'breast.L': 85.0, 'breast.R': 85.0} mm"
  },
  "albedoBakeWrittenAt": "2026-09-14T22:26:38.349Z",
  "albedoBakeNote": "HB-02 CRC fix: node:zlib crc32 replaces the hand-rolled table; all ten bodies re-baked from origin/main pre-bake bytes. Geometry, rig and animations unchanged. outputSha256/outputBytes re-recorded in the same change that moved the bytes. 2026-09-14 tsk_2cdb306c4e7069af: targeted rebake through the producer-path station (bakeProducedHumanoidAlbedo on the shipped bytes, no re-fit): toigo t-shirt factor folded into its 2048x2048 texture and reset to white. Geometry, rig and animations unchanged; outputSha256/outputBytes re-recorded in the same change that moved the bytes.",

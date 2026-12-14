@@ -49,8 +49,14 @@
     "bind-time input bytes (clip, rig, maps): no hashes recorded then; current hashes do not prove them",
     "whether a fresh Blender rerun reproduces byte-identical output (not attempted; expensive)"
   ],
-  "outputSha256": "1a301d08f9ed5b16c610cdeb88216bb3df2d7e030052562c394a3bc00946c014",
+  "outputSha256": "a6a5d3e4b455ec6c3638bec4631650beb748bf160b7ce98e485a4acd91e16fb7",
   "outputBytes": 20682488,
+  "byteLineage": {
+    "correctedBy": "tools/openclinxr/asset-pipeline/anny/rebind_chest_joints.py",
+    "correctedAt": "2026-12-14T20:04:47+00:00",
+    "recordedBefore": {
+      "outputSha256": "1a301d08f9ed5b16c610cdeb88216bb3df2d7e030052562c394a3bc00946c014",
+      "outputBytes": 20682488,
   "byteLineage": {
     "correctedBy": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py",
     "correctedAt": "2026-12-14T07:32:39+00:00",
@@ -102,6 +108,23 @@
     ],
     "reproduction": "byte-identical to the shipped file",
     "why": "The red-brown iris moves to the CC0 Vitruvian brown iris the other actors use."
+  }
+    },
+    "preImageSha256": "1a301d08f9ed5b16c610cdeb88216bb3df2d7e030052562c394a3bc00946c014",
+    "preImageBytes": 20682488,
+    "derivationArgv": [
+      "mise",
+      "exec",
+      "--",
+      "python3",
+      "tools/openclinxr/asset-pipeline/anny/rebind_chest_joints.py",
+      "--glb",
+      "{pre}",
+      "--out",
+      "{out}"
+    ],
+    "reproduction": "byte-identical to the shipped file",
+    "why": "chest joints bound where they sit; vertices had been displaced at rest by {'breast.L': 85.0, 'breast.R': 85.0} mm"
   },
   "caseSkinR1": {
     "tool": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",

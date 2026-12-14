@@ -75,7 +75,7 @@
  "claimScope": "kevin_staff_kit_via_clothesservice_scrub_shirt_scrub_pants_mhair02_kept",
  "promotionGates": false,
  "generatedAt": "2026-11-02T19:13:49.000Z",
- "outputSha256": "562c8439aba2e5f8607a08f65fa532b37f18644cf6c6b63a262636894263f82f",
+ "outputSha256": "ab67188f0d0fa5d24c8630bf370014d3730dbe7ed2aac2ef2f490acb1035fab1",
  "outputBytes": 28498168,
  "licenceNoticeWrittenAt": "2026-09-10T17:27:31.899Z",
  "licenceNoticeNote": "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the components actually present in this file. Geometry, materials and animations are unchanged; only the glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here.",
@@ -108,6 +108,12 @@
    "reason": "rebound with corrected --source-orientation: travel MISMATCHES rest (restZ=0.0732, advanceForwardZ=-0.9996, windowFrames=19, mps=0.541)"
   }
  ],
+ "byteLineage": {
+  "correctedBy": "tools/openclinxr/asset-pipeline/anny/rebind_chest_joints.py",
+  "correctedAt": "2026-12-14T20:04:45+00:00",
+  "recordedBefore": {
+   "outputSha256": "562c8439aba2e5f8607a08f65fa532b37f18644cf6c6b63a262636894263f82f",
+   "outputBytes": 28498168,
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
   "correctedAt": "2026-12-14T07:25:51+00:00",
@@ -240,6 +246,23 @@
    }
   ],
   "license": "CC0"
+ }
+  },
+  "preImageSha256": "562c8439aba2e5f8607a08f65fa532b37f18644cf6c6b63a262636894263f82f",
+  "preImageBytes": 28498168,
+  "derivationArgv": [
+   "mise",
+   "exec",
+   "--",
+   "python3",
+   "tools/openclinxr/asset-pipeline/anny/rebind_chest_joints.py",
+   "--glb",
+   "{pre}",
+   "--out",
+   "{out}"
+  ],
+  "reproduction": "byte-identical to the shipped file",
+  "why": "chest joints bound where they sit; vertices had been displaced at rest by {'breast.L': 85.0, 'breast.R': 85.0} mm"
  },
  "garmentRestoreD1": {
   "stage": "post_export_glb",

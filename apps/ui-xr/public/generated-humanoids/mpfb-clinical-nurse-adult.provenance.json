@@ -70,8 +70,14 @@
  "claimScope": "nurse_adult_staff_kit_via_clothesservice_scrub_shirt_scrub_pants_toigo_blunt_bob_kept",
  "promotionGates": false,
  "generatedAt": "2026-09-12T09:29:57.027Z",
- "outputSha256": "1b6b60628377712b532b84705d94b7e9967a539ea556e11ff004578be6a26863",
+ "outputSha256": "13e871a5253aa56a1b25ba7c30b65a2ee7f276e503d17b5f36b3534617d43ad9",
  "outputBytes": 17356336,
+ "byteLineage": {
+  "correctedBy": "tools/openclinxr/asset-pipeline/anny/rebind_chest_joints.py",
+  "correctedAt": "2026-12-14T20:04:42+00:00",
+  "recordedBefore": {
+   "outputSha256": "1b6b60628377712b532b84705d94b7e9967a539ea556e11ff004578be6a26863",
+   "outputBytes": 17356336,
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
   "correctedAt": "2026-12-14T07:04:54+00:00",
@@ -201,6 +207,23 @@
    }
   ],
   "license": "CC0"
+ }
+  },
+  "preImageSha256": "1b6b60628377712b532b84705d94b7e9967a539ea556e11ff004578be6a26863",
+  "preImageBytes": 17356336,
+  "derivationArgv": [
+   "mise",
+   "exec",
+   "--",
+   "python3",
+   "tools/openclinxr/asset-pipeline/anny/rebind_chest_joints.py",
+   "--glb",
+   "{pre}",
+   "--out",
+   "{out}"
+  ],
+  "reproduction": "byte-identical to the shipped file",
+  "why": "chest joints bound where they sit; vertices had been displaced at rest by {'breast.L': 85.0, 'breast.R': 85.0} mm"
  },
  "licenceNoticeWrittenAt": "2026-09-12T09:29:57.027Z",
  "licenceNoticeNote": "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the components actually present in this file. Geometry, materials and animations are unchanged; only the glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here.",
