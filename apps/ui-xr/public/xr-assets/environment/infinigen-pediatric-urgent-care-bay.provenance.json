@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "openclinxr.environment-provenance.v1",
+  "assetPath": "apps/ui-xr/public/xr-assets/environment/infinigen-pediatric-urgent-care-bay.glb",
+  "source": "Infinigen Indoors (Princeton VL, BSD-3-Clause) clinical_bay.gin seed 13, single room post-process extract + Blender glTF export. No external texture or model asset was added.",
+  "licence": "BSD-3-Clause (source); generated geometry is ours",
+  "recordedIn": "apps/ui-xr/public/xr-assets/environment/PROVENANCE.md",
+  "licenceRecord": "docs/openclinxr/asset-licence-records/row-28-infinigen-indoors-princeton-vl-infinigen-indoors-stable-tag-.json",
+  "seed": 13,
+  "tableSha256": "3d5e58ce0a4154f90d6a245be6b88b440e71fe926e8d009164c094be48020a71",
+  "externalAssets": "none - External assets used: false (procedural coarse-stage geometry; baked texture is derived from the geometry, no external textures)",
+  "outputSha256": "3d5e58ce0a4154f90d6a245be6b88b440e71fe926e8d009164c094be48020a71",
+  "outputBytes": 8781436
+}

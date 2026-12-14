@@ -103,7 +103,7 @@
   "licenseToken": "CC-BY",
   "licenseSource": "mhclo_header:Scrub_Shirt.mhclo; license=CC-BY; author=WojackOWL; path=/Users/patrick/.grok/worktrees/src-openclinxr/issue-326/.openclinxr/evidence/issue-151/staging/Scrub_Shirt.mhclo",
   "clothesServiceApi": "ClothesService.fit_clothes_to_human",
-  "glbSha256": "50c07e20c7c8584251cd4632cd7f6f9680b42203cedd028d24c1a5d2de0b897b",
+  "glbSha256": "ac0b8ac3687c72004f269d56f7fbd1f59251bf4701463848ce43be307ed89200",
   "torsoGirthProxyMeters": 0.5655706135361036,
   "heightMeters": 1.6974011659622192,
   "notEvidenceFor": [
@@ -113,5 +113,9 @@
     "shipping_mpfb_gpl",
     "phoneme_readiness",
     "false_viseme_name_map"
-  ]
+  ],
+  "outputSha256": "ac0b8ac3687c72004f269d56f7fbd1f59251bf4701463848ce43be307ed89200",
+  "outputBytes": 11486208,
+  "recordedIn": "docs/openclinxr/asset-licence-records/row-16-makehuman-community-scrub-shirt-scrubshirt-mhclo-author-woja.json",
+  "licenceNoticeNote": "asset.copyright derived by deriveCopyrightNotice (tools/openclinxr/evidence/licence/shipped-licence-notice.ts) from the components present in this file; geometry, materials and animations unchanged, only the glTF asset block moved"
 }

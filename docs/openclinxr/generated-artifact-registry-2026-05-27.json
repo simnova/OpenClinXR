@@ -20402,7 +20402,21 @@
       "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
     },
     {
+      "path": "apps/ui-xr/public/xr-assets/environment/ed-exam-bay-shell.provenance.json",
+      "authority": "keep-current",
+      "tracked": true,
+      "action": "keep",
+      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
+    },
+    {
       "path": "apps/ui-xr/public/xr-assets/environment/infinigen-adult-ed-abdominal-bay.glb",
+      "authority": "keep-current",
+      "tracked": true,
+      "action": "keep",
+      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
+    },
+    {
+      "path": "apps/ui-xr/public/xr-assets/environment/infinigen-adult-ed-abdominal-bay.provenance.json",
       "authority": "keep-current",
       "tracked": true,
       "action": "keep",
@@ -20416,7 +20430,21 @@
       "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
     },
     {
+      "path": "apps/ui-xr/public/xr-assets/environment/infinigen-behavioral-health-private.provenance.json",
+      "authority": "keep-current",
+      "tracked": true,
+      "action": "keep",
+      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
+    },
+    {
       "path": "apps/ui-xr/public/xr-assets/environment/infinigen-ed-exam-bay.glb",
+      "authority": "keep-current",
+      "tracked": true,
+      "action": "keep",
+      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
+    },
+    {
+      "path": "apps/ui-xr/public/xr-assets/environment/infinigen-ed-exam-bay.provenance.json",
       "authority": "keep-current",
       "tracked": true,
       "action": "keep",
@@ -20430,7 +20458,21 @@
       "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
     },
     {
+      "path": "apps/ui-xr/public/xr-assets/environment/infinigen-ed-stroke-bay.provenance.json",
+      "authority": "keep-current",
+      "tracked": true,
+      "action": "keep",
+      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
+    },
+    {
       "path": "apps/ui-xr/public/xr-assets/environment/infinigen-inpatient-ward.glb",
+      "authority": "keep-current",
+      "tracked": true,
+      "action": "keep",
+      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
+    },
+    {
+      "path": "apps/ui-xr/public/xr-assets/environment/infinigen-inpatient-ward.provenance.json",
       "authority": "keep-current",
       "tracked": true,
       "action": "keep",
@@ -20444,7 +20486,21 @@
       "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
     },
     {
+      "path": "apps/ui-xr/public/xr-assets/environment/infinigen-ob-triage.provenance.json",
+      "authority": "keep-current",
+      "tracked": true,
+      "action": "keep",
+      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
+    },
+    {
       "path": "apps/ui-xr/public/xr-assets/environment/infinigen-oncology-consult.glb",
+      "authority": "keep-current",
+      "tracked": true,
+      "action": "keep",
+      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
+    },
+    {
+      "path": "apps/ui-xr/public/xr-assets/environment/infinigen-oncology-consult.provenance.json",
       "authority": "keep-current",
       "tracked": true,
       "action": "keep",
@@ -20458,7 +20514,21 @@
       "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
     },
     {
+      "path": "apps/ui-xr/public/xr-assets/environment/infinigen-pediatric-fever-urgent-care.provenance.json",
+      "authority": "keep-current",
+      "tracked": true,
+      "action": "keep",
+      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
+    },
+    {
       "path": "apps/ui-xr/public/xr-assets/environment/infinigen-pediatric-urgent-care-bay.glb",
+      "authority": "keep-current",
+      "tracked": true,
+      "action": "keep",
+      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
+    },
+    {
+      "path": "apps/ui-xr/public/xr-assets/environment/infinigen-pediatric-urgent-care-bay.provenance.json",
       "authority": "keep-current",
       "tracked": true,
       "action": "keep",
@@ -20472,7 +20542,21 @@
       "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
     },
     {
+      "path": "apps/ui-xr/public/xr-assets/environment/infinigen-primary-care-clinic.provenance.json",
+      "authority": "keep-current",
+      "tracked": true,
+      "action": "keep",
+      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
+    },
+    {
       "path": "apps/ui-xr/public/xr-assets/environment/infinigen-stepdown.glb",
+      "authority": "keep-current",
+      "tracked": true,
+      "action": "keep",
+      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
+    },
+    {
+      "path": "apps/ui-xr/public/xr-assets/environment/infinigen-stepdown.provenance.json",
       "authority": "keep-current",
       "tracked": true,
       "action": "keep",
@@ -20486,6 +20570,13 @@
       "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
     },
     {
+      "path": "apps/ui-xr/public/xr-assets/environment/infinigen-surgical-ward.provenance.json",
+      "authority": "keep-current",
+      "tracked": true,
+      "action": "keep",
+      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
+    },
+    {
       "path": "apps/ui-xr/public/xr-assets/environment/infinigen-telehealth-home-visit.glb",
       "authority": "keep-current",
       "tracked": true,
@@ -20493,7 +20584,21 @@
       "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
     },
     {
+      "path": "apps/ui-xr/public/xr-assets/environment/infinigen-telehealth-home-visit.provenance.json",
+      "authority": "keep-current",
+      "tracked": true,
+      "action": "keep",
+      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
+    },
+    {
       "path": "apps/ui-xr/public/xr-assets/environment/infinigen-urgent-care-clinic.glb",
+      "authority": "keep-current",
+      "tracked": true,
+      "action": "keep",
+      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
+    },
+    {
+      "path": "apps/ui-xr/public/xr-assets/environment/infinigen-urgent-care-clinic.provenance.json",
       "authority": "keep-current",
       "tracked": true,
       "action": "keep",
@@ -20794,6 +20899,13 @@
       "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
     },
     {
+      "path": "apps/ui-xr/public/xr-assets/humanoids/candidates/mpfb-ob-patient-aisha-rigged-candidate.provenance.json",
+      "authority": "keep-current",
+      "tracked": true,
+      "action": "keep",
+      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
+    },
+    {
       "path": "apps/ui-xr/public/xr-assets/humanoids/candidates/mpfb-peds-parent-aisha.motion-bind-report.json",
       "authority": "keep-current",
       "tracked": true,
@@ -20844,6 +20956,13 @@
     },
     {
       "path": "apps/ui-xr/public/xr-assets/humanoids/neutral-generated-human.glb",
+      "authority": "keep-current",
+      "tracked": true,
+      "action": "keep",
+      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
+    },
+    {
+      "path": "apps/ui-xr/public/xr-assets/humanoids/neutral-generated-human.provenance.json",
       "authority": "keep-current",
       "tracked": true,
       "action": "keep",
@@ -21025,6 +21144,13 @@
       "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
     },
     {
+      "path": "apps/ui-xr/public/xr-assets/medical-equipment/iv-pole-with-pump.provenance.json",
+      "authority": "keep-current",
+      "tracked": true,
+      "action": "keep",
+      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
+    },
+    {
       "path": "apps/ui-xr/public/xr-assets/medical-equipment/privacy-curtain-monitor-sketchfab-ccby.glb",
       "authority": "keep-current",
       "tracked": true,
@@ -21075,6 +21201,20 @@
     },
     {
       "path": "apps/ui-xr/public/xr-assets/medical-equipment/wall-clock-analog.provenance.json",
+      "authority": "keep-current",
+      "tracked": true,
+      "action": "keep",
+      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
+    },
+    {
+      "path": "apps/ui-xr/public/xr-hands/generic-hand/left.provenance.json",
+      "authority": "keep-current",
+      "tracked": true,
+      "action": "keep",
+      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
+    },
+    {
+      "path": "apps/ui-xr/public/xr-hands/generic-hand/right.provenance.json",
       "authority": "keep-current",
       "tracked": true,
       "action": "keep",

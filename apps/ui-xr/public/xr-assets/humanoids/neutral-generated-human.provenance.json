@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "openclinxr.humanoid-provenance.v1",
+  "assetPath": "apps/ui-xr/public/xr-assets/humanoids/neutral-generated-human.glb",
+  "source": "Base body mesh generated locally with Anny 0.3.1. GLB generator: tools/openclinxr/generated-human-rigging-artifacts.ts",
+  "licence": "Local authoring output only; Anny code is Apache-2.0; bundled data/mpfb2 assets CC0 1.0",
+  "recordedIn": "apps/ui-xr/public/xr-assets/humanoids/PROVENANCE.md",
+  "licenceRecord": "docs/openclinxr/asset-licence-records/row-23-anny-pypi-naver-corp.json",
+  "outputSha256": "6f7bd1f5fe0be492f1054aa838188df9efafb1de42430db59da809b50576bc0f",
+  "outputBytes": 5312384
+}

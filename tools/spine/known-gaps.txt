@@ -1,32 +1,11 @@
 # Spine known gaps: current shipped-file violations the checks report but do not fail on.
 # Format: "<check>: <path> <kind> [<detail>]". A gap that stops matching a live violation fails the check.
-licences: apps/ui-xr/public/xr-assets/environment/ed-exam-bay-shell.glb missing-sidecar
-licences: apps/ui-xr/public/xr-assets/environment/infinigen-adult-ed-abdominal-bay.glb missing-sidecar
-licences: apps/ui-xr/public/xr-assets/environment/infinigen-behavioral-health-private.glb missing-sidecar
-licences: apps/ui-xr/public/xr-assets/environment/infinigen-ed-exam-bay.glb missing-sidecar
-licences: apps/ui-xr/public/xr-assets/environment/infinigen-ed-stroke-bay.glb missing-sidecar
-licences: apps/ui-xr/public/xr-assets/environment/infinigen-inpatient-ward.glb missing-sidecar
-licences: apps/ui-xr/public/xr-assets/environment/infinigen-ob-triage.glb missing-sidecar
-licences: apps/ui-xr/public/xr-assets/environment/infinigen-oncology-consult.glb missing-sidecar
-licences: apps/ui-xr/public/xr-assets/environment/infinigen-pediatric-fever-urgent-care.glb missing-sidecar
-licences: apps/ui-xr/public/xr-assets/environment/infinigen-pediatric-urgent-care-bay.glb missing-sidecar
-licences: apps/ui-xr/public/xr-assets/environment/infinigen-primary-care-clinic.glb missing-sidecar
-licences: apps/ui-xr/public/xr-assets/environment/infinigen-stepdown.glb missing-sidecar
-licences: apps/ui-xr/public/xr-assets/environment/infinigen-surgical-ward.glb missing-sidecar
-licences: apps/ui-xr/public/xr-assets/environment/infinigen-telehealth-home-visit.glb missing-sidecar
-licences: apps/ui-xr/public/xr-assets/environment/infinigen-urgent-care-clinic.glb missing-sidecar
-licences: apps/ui-xr/public/xr-assets/humanoids/candidates/body-param-adult_heavy_male-library.glb missing-attribution owed-shirt
 licences: apps/ui-xr/public/xr-assets/humanoids/candidates/charmorph-antonia-ob-patient-candidate.glb missing-sidecar
 licences: apps/ui-xr/public/xr-assets/humanoids/candidates/charmorph-reom-ob-patient-candidate.glb missing-sidecar
-licences: apps/ui-xr/public/xr-assets/humanoids/candidates/mpfb-ob-patient-aisha-rigged-candidate.glb missing-sidecar
 licences: apps/ui-xr/public/xr-assets/humanoids/candidates/reom-local-authored-curved-clinical-top-candidate.glb missing-sidecar
 licences: apps/ui-xr/public/xr-assets/humanoids/candidates/reom-namuhekam-polo-clearance-candidate.glb missing-sidecar
 licences: apps/ui-xr/public/xr-assets/humanoids/candidates/reom-shirts01-cc0-elvs-crude-tshirt-candidate.glb missing-sidecar
 licences: apps/ui-xr/public/xr-assets/humanoids/candidates/reom-toigo-basic-tucked-tshirt-candidate.glb missing-sidecar
-licences: apps/ui-xr/public/xr-assets/humanoids/neutral-generated-human.glb missing-sidecar
-licences: apps/ui-xr/public/xr-assets/medical-equipment/iv-pole-with-pump.glb missing-sidecar
-licences: apps/ui-xr/public/xr-hands/generic-hand/left.glb missing-sidecar
-licences: apps/ui-xr/public/xr-hands/generic-hand/right.glb missing-sidecar
 references: packages/openclinxr/agent-loop/src/role-path-scopes.ts names missing tools/agent-factory/doc-authority-registry/append.test.ts
 references: packages/openclinxr/agent-loop/src/role-path-scopes.ts names missing tools/agent-factory/doc-authority-registry/append.ts
 references: packages/openclinxr/arena/iwsdk-spike/src/index.ts names missing apps/ui-xr/src/runtime-state.ts

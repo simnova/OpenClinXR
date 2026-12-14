@@ -1,0 +1,9 @@
+{
+  "schemaVersion": "openclinxr.hand-provenance.v1",
+  "assetPath": "apps/ui-xr/public/xr-hands/generic-hand/left.glb",
+  "source": "Source package @webxr-input-profiles/assets@1.0.20; tarball https://registry.npmjs.org/@webxr-input-profiles/assets/-/assets-1.0.20.tgz; copied as static local file, no CDN fallback",
+  "licence": "MIT, copied as LICENSE.md in this directory",
+  "recordedIn": "apps/ui-xr/public/xr-hands/generic-hand/PROVENANCE.md",
+  "outputSha256": "bc67783144944ea1cda54d9247885825ea5fb9d4651469fe7d00be517a5c2b87",
+  "outputBytes": 94572
+}

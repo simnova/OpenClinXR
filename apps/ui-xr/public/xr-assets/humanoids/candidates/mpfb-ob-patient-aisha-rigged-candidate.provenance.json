@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "openclinxr.humanoid-provenance.v1",
+  "assetPath": "apps/ui-xr/public/xr-assets/humanoids/candidates/mpfb-ob-patient-aisha-rigged-candidate.glb",
+  "source": "MPFB 2.0.15 staged locally; generator tools/openclinxr/blender/materialize_mpfb_humanoid_candidate.py; fitted CC0 toigo_basic_tucked_t-shirt (author MRT)",
+  "licence": "MPFB2 is a build-time tool (GPL-3.0-or-later plugin code), not shipped; the outputs (meshes) are ours; garment toigo_basic_tucked_t-shirt CC0 1.0",
+  "recordedIn": "apps/ui-xr/public/xr-assets/humanoids/PROVENANCE.md",
+  "licenceRecords": [
+    "docs/openclinxr/asset-licence-records/row-20-makehuman-shirts01-pack-file-shirts01cc0-zip.json",
+    "docs/openclinxr/asset-licence-records/row-24-mpfb2-blender-extension.json"
+  ],
+  "outputSha256": "1ac445b1412f6c1668923dd534c92f1871b8a16cbbd9bc0ce7e2cc89e583d260",
+  "outputBytes": 5550640
+}

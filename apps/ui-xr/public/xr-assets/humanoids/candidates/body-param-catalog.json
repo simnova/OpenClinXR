@@ -124,7 +124,7 @@
       },
       "clothesServiceApi": "ClothesService.fit_clothes_to_human",
       "fitWallClockS": 0.0144,
-      "glbSha256": "50c07e20c7c8584251cd4632cd7f6f9680b42203cedd028d24c1a5d2de0b897b",
+      "glbSha256": "ac0b8ac3687c72004f269d56f7fbd1f59251bf4701463848ce43be307ed89200",
       "gradePngPath": ".openclinxr/evidence/issue-151/body-classes-grade.png",
       "annyReferenceAsset": "ed_chest_pain_adult_cast",
       "morphTargetCount": 32,
