@@ -23591,7 +23591,7 @@
     },
     {
       "actor": "mpfb-gown-adult-patient",
-      "inputSha256": "ed7ed1003e677548ab90ae20db8941e2de8c5d31e06ecded70c693e1ac5751a9",
+      "inputSha256": "20b7734087540cf0f461a5a24bf86fe7f55677118d7678b9b55dd173568040c1",
       "lashStageInputSha256": "f5c60292cca74033a120172a4473794be9e253a709b8a38c3a929cd7472bffc5",
       "lashMesh": "openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_robert_reference_mesh",
       "bodyMesh": "mpfb_robert_reference_body",

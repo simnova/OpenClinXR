@@ -138,8 +138,14 @@
  "sourceNotes": [
   "2026-11-05 st-vitbody3 r2: post-export skin-shade carrier repack via repack_skin_shade.py; face strength 0.15 (st-vitbody3 r4 sweep pick 0.15/0.25/0.35/0.5, CEO 1:1 grade 2026-11-06), body strength 0.3; curvature 481be3ba4e4e3bff4adad9e02de7c3c727fee030b48b4fd94805512981a785e0, cavity d18376567b250376e9b2076e4c65862e4e5ec07018508ce4683b1ca91ffc72f9; geometry, rig, garments, eyes, and animations unchanged."
  ],
- "outputSha256": "ed7ed1003e677548ab90ae20db8941e2de8c5d31e06ecded70c693e1ac5751a9",
- "outputBytes": 10369932,
+ "outputSha256": "20b7734087540cf0f461a5a24bf86fe7f55677118d7678b9b55dd173568040c1",
+ "outputBytes": 18190696,
+ "byteLineage": {
+  "correctedBy": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
+  "correctedAt": "2026-12-14T02:40:57+00:00",
+  "recordedBefore": {
+   "outputSha256": "ed7ed1003e677548ab90ae20db8941e2de8c5d31e06ecded70c693e1ac5751a9",
+   "outputBytes": 10369932,
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py (item 18z82)",
   "correctedAt": "2026-11-25T10:47:35.000Z",
@@ -203,6 +209,32 @@
   ],
   "reproduction": "byte-identical to the shipped file",
   "why": "item 18z82: the eye image moves to vitruvian-iris-brown-r120m.png (iris edge 120 px) and eye roughnessFactor to 0.1, as on the four cast GLBs; the swap tool asserts every other image byte-identical."
+ }
+  },
+  "preImageSha256": "ed7ed1003e677548ab90ae20db8941e2de8c5d31e06ecded70c693e1ac5751a9",
+  "preImageBytes": 10369932,
+  "derivationArgv": [
+   "mise",
+   "exec",
+   "--",
+   "python3",
+   "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
+   "--glb",
+   "{pre}",
+   "--out",
+   "{out}"
+  ],
+  "reproduction": "byte-identical to the shipped file",
+  "why": "case-skin CC0 rebuild for ed_chest_pain_priority_v1/patient_robert_hayes_v1",
+  "cc0Sources": [
+   {
+    "id": "mindfront_skin_male_african_middleage",
+    "png": "skins/mindfront_skin_male_african_middleage/skin_male_african_middleage.png",
+    "sha256": "5130c59aa53fa92044030c6b1c94d8627cddc4fc2512608cbe0bc4380f5198b9",
+    "license": "CC0"
+   }
+  ],
+  "license": "CC0"
  },
  "albedoBakeWrittenAt": "2026-09-11T05:16:52.392Z",
  "albedoBakeNote": "HB-02 CRC fix: node:zlib crc32 replaces the hand-rolled table; all ten bodies re-baked from origin/main pre-bake bytes. Geometry, rig and animations unchanged. outputSha256/outputBytes re-recorded in the same change that moved the bytes.",
@@ -421,7 +453,7 @@
      ]
     },
     "bodyPrimitiveCount": 8,
-    "boundaryWeldToleranceM": 0.000001,
+    "boundaryWeldToleranceM": 1e-06,
     "boundaryLoopCount": 32,
     "eyeOpeningLoopStatus": "no-eye-opening-loop",
     "eyeOpeningLoopVerts": 0,
@@ -429,7 +461,7 @@
     "horizontalAxis": [
      -0.999999999999986,
      0,
-     -1.6716220543174966e-7
+     -1.6716220543174966e-07
     ],
     "ownRegionTriCountR6": 18,
     "ownRegionTriCountR7": 37,
@@ -473,7 +505,7 @@
      ]
     },
     "bodyPrimitiveCount": 8,
-    "boundaryWeldToleranceM": 0.000001,
+    "boundaryWeldToleranceM": 1e-06,
     "boundaryLoopCount": 32,
     "eyeOpeningLoopStatus": "no-eye-opening-loop",
     "eyeOpeningLoopVerts": 0,
@@ -481,7 +513,7 @@
     "horizontalAxis": [
      -0.999999999999986,
      0,
-     -1.6716220543174966e-7
+     -1.6716220543174966e-07
     ],
     "ownRegionTriCountR6": 17,
     "ownRegionTriCountR7": 36,
@@ -6745,5 +6777,22 @@
   "previousEyeSha12": "4659691c7295",
   "eyeRoughnessFactor": 0.1,
   "note": "item 18z82: first Vitruvian swap on a live-cast GLB the 18z61-18z79 ships skipped (18z78 scan); colour = the pack id of its MPFB eye image; -r120m iris and eye roughness 0.1 as the four cast GLBs."
+ },
+ "caseSkinR1": {
+  "tool": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
+  "caseId": "ed_chest_pain_priority_v1",
+  "actorId": "patient_robert_hayes_v1",
+  "overrides": {},
+  "cc0Sources": [
+   {
+    "id": "mindfront_skin_male_african_middleage",
+    "png": "skins/mindfront_skin_male_african_middleage/skin_male_african_middleage.png",
+    "sha256": "5130c59aa53fa92044030c6b1c94d8627cddc4fc2512608cbe0bc4380f5198b9",
+    "license": "CC0"
+   }
+  ],
+  "license": "CC0",
+  "maps": "albedo,normal,roughness",
+  "size": 2048
  }
 }
