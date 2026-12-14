@@ -118,12 +118,6 @@ const SAMPLES: Sample[] = [
     notes: "Large generated pediatric patient with skin, morph targets, and procedural role animations.",
   },
   {
-    id: "adult_standard_humanoid",
-    category: "medium_humanoid",
-    sourcePath: "apps/ui-xr/public/xr-assets/humanoids/variants/adult-standard-generated-human.glb",
-    notes: "Medium generated humanoid variant for baseline body/runtime delivery.",
-  },
-  {
     id: "ecg_cart_prop",
     category: "equipment_prop",
     sourcePath: "apps/ui-xr/public/xr-assets/medical-equipment/ecg-cart-12-lead.glb",

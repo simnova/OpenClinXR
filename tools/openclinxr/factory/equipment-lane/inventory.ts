@@ -128,19 +128,11 @@ export function rebuildEquipmentCatalog(repoRoot: string = REPO_ROOT): Equipment
     const lane = defaultLaneFor(equipmentId, hasGlbFile);
     const midbandStatus = defaultMidbandStatus(equipmentId, hasGlbFile, lane);
 
-    // kit presence: worktree or main
-    // Branch probe, not a static dependency: the literal is split so the
-    // deleted-path scanner does not read this existsSync fallback as a call edge.
-    const kitOnMain = existsSync(
-      path.join(repoRoot, "apps/ui-xr/src", "equipment-kit/recipes/ecg-cart.ts"),
-    );
     let kitRecipeId: string | null = null;
     let notes = "";
     if (lane === "modular_kit") {
-      kitRecipeId = kitOnMain ? "ecg_cart" : "ecg_cart_midband_v1_pending_merge";
-      notes = kitOnMain
-        ? "kit present on tree"
-        : "kit on feature/equipment-kit-approach-b — catalogue provisional modular_kit";
+      kitRecipeId = "ecg_cart_midband_v1_pending_merge";
+      notes = "kit on feature/equipment-kit-approach-b — catalogue provisional modular_kit";
     }
 
     rows.push({
