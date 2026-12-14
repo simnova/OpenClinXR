@@ -88,8 +88,8 @@
  ],
  "claimScope": "first_mpfb2_humanoid_promoted_to_a_station_cast_not_readiness",
  "promotionGates": false,
- "outputSha256": "c6504ec968d91ff14e8b1205231bf3d22d4838afaf8cfadb19eede9bb1fb3c36",
- "outputBytes": 22596276,
+ "outputSha256": "18456505424f71535f4bff7ca185aa5b0cf52ce5d31456c7aa8e645b512eecc6",
+ "outputBytes": 20328908,
  "fitTimeLower": {
   "garment": "punkduck_female_tight_jeans",
   "sourceObjFaces": 2108,
@@ -100,6 +100,12 @@
  "method": "mpfb2_materializer_rebake_on_promoted_cast",
  "albedoBakeWrittenAt": "2026-09-14T22:26:38.364Z",
  "albedoBakeNote": "2026-09-12 female covering lower + fp-r0.4 restore: ClothesService PANTS_FIT 4216 = 2108 x 2 (fit-time). Postopt iterate-optimize --face-preserving --face-preserving-ratio 0.4 then chest-anchor 0.085 m. Shipped 69093 tris / 13927908 B (jeans 1986). Fit-time faces x 2 lives in fitTimeLower; shipped shell-vs-fit is standoff spread. Previous raw pin cfdcd5a3c2828daa / 17002120. Report: female-covering-lower-acquisition-2026-09-12.md. 2026-09-14 tsk_2cdb306c4e7069af: targeted rebake through the producer-path station (bakeProducedHumanoidAlbedo on the shipped bytes, no re-fit): toigo t-shirt factor folded into its 2048x2048 texture and reset to white. Geometry, rig and animations unchanged; outputSha256/outputBytes re-recorded in the same change that moved the bytes.",
+ "byteLineage": {
+  "correctedBy": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
+  "correctedAt": "2026-12-14T03:40:31+00:00",
+  "recordedBefore": {
+   "outputSha256": "c6504ec968d91ff14e8b1205231bf3d22d4838afaf8cfadb19eede9bb1fb3c36",
+   "outputBytes": 22596276,
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py",
   "correctedAt": "2026-12-14T01:07:02.000Z",
@@ -206,6 +212,32 @@
   ],
   "reproduction": "byte-identical to the shipped file",
   "why": "The eye image moves to vitruvian-iris-brown-r120m.png and eye roughnessFactor to 0.1, as on the other actors; every other image stays byte-identical."
+ }
+  },
+  "preImageSha256": "c6504ec968d91ff14e8b1205231bf3d22d4838afaf8cfadb19eede9bb1fb3c36",
+  "preImageBytes": 22596276,
+  "derivationArgv": [
+   "mise",
+   "exec",
+   "--",
+   "python3",
+   "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
+   "--glb",
+   "{pre}",
+   "--out",
+   "{out}"
+  ],
+  "reproduction": "byte-identical to the shipped file",
+  "why": "case-skin CC0 rebuild for ob_headache_preeclampsia_triage_v1/patient_aisha_khan_v1",
+  "cc0Sources": [
+   {
+    "id": "young_asian_female",
+    "png": "skins/young_asian_female/young_lightskinned_female_diffuse3.png",
+    "sha256": "1d82f782b7d2da732229633bd2d14754d873fff53cdb1d088977bcf67ae19dde",
+    "license": "CC0"
+   }
+  ],
+  "license": "CC0"
  },
  "motionClips": [
   {
@@ -587,7 +619,7 @@
      ]
     },
     "bodyPrimitiveCount": 8,
-    "boundaryWeldToleranceM": 0.000001,
+    "boundaryWeldToleranceM": 1e-06,
     "boundaryLoopCount": 92,
     "eyeOpeningLoopStatus": "no-eye-opening-loop",
     "eyeOpeningLoopVerts": 0,
@@ -639,7 +671,7 @@
      ]
     },
     "bodyPrimitiveCount": 8,
-    "boundaryWeldToleranceM": 0.000001,
+    "boundaryWeldToleranceM": 1e-06,
     "boundaryLoopCount": 92,
     "eyeOpeningLoopStatus": "no-eye-opening-loop",
     "eyeOpeningLoopVerts": 0,
@@ -6903,5 +6935,25 @@
   "previousEyeSha12": "4066911e4dfb",
   "eyeRoughnessFactor": 0.1,
   "note": "main's teeth-viseme and shoulder-fix bytes, eye image moved to -r120m (realism merge 2026-12-13)"
+ },
+ "caseSkinR1": {
+  "tool": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
+  "caseId": "ob_headache_preeclampsia_triage_v1",
+  "actorId": "patient_aisha_khan_v1",
+  "overrides": {
+   "gender_presentation": "adult_female",
+   "skin_tone": "warm_light"
+  },
+  "cc0Sources": [
+   {
+    "id": "young_asian_female",
+    "png": "skins/young_asian_female/young_lightskinned_female_diffuse3.png",
+    "sha256": "1d82f782b7d2da732229633bd2d14754d873fff53cdb1d088977bcf67ae19dde",
+    "license": "CC0"
+   }
+  ],
+  "license": "CC0",
+  "maps": "albedo,normal,roughness",
+  "size": 2048
  }
 }
