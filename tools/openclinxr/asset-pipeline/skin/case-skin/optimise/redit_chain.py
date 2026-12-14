@@ -23,7 +23,7 @@ from lib import skinlib as L
 from lib.paths import STATION
 
 HERE = STATION
-SCRIPT_OPS = {"eyelid_clean", "pore_map", "face_sheen", "canthus", "crease_clean", "normal_lowband", "island_lowpass", "highlight_clean", "side_lowband", "edge_lowband", "palm_blend", "body_tone", "uv_pad"}
+SCRIPT_OPS = {"eyelid_clean", "pore_map", "face_sheen", "canthus", "crease_clean", "normal_lowband", "island_lowpass", "highlight_clean", "side_lowband", "edge_lowband", "palm_blend", "body_tone", "uv_pad", "lid_even", "finish"}
 
 
 def script_op(op: str, st: dict, run: Path, cur: Path, dst: Path) -> None:

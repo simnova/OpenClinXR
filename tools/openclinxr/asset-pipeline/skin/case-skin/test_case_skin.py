@@ -20,6 +20,7 @@ from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+from ops.lid_even import even  # noqa: E402
 from pipeline import plan_from_case as PLAN  # noqa: E402
 
 SPEC = importlib.util.spec_from_file_location("case_embed", HERE / "embed_skin_glb.py")
@@ -186,6 +187,45 @@ class CaseSkinTest(unittest.TestCase):
             mat = after_doc["materials"][0]
             self.assertIn("normalTexture", mat)
             self.assertEqual(after_doc["textures"][mat["normalTexture"]["index"]]["sampler"], 0)
+
+    def test_lid_even_lifts_a_painted_patch_and_leaves_far_skin(self):
+        lab = np.full((600, 600, 3), [69, 13, 22], np.float32)
+        holes = np.zeros((600, 600), bool)
+        holes[290:310, 270:330] = True
+        lab[260:285, 240:270] = [45, 20, 25]
+        out = even(lab, holes, ~holes, 110.0)
+        self.assertGreater(out[272, 255, 0], 64)
+        np.testing.assert_array_equal(out[50, 50], lab[50, 50])
+
+
+class SocketMaskTest(unittest.TestCase):
+    def test_marks_only_body_faces_that_look_at_the_eyeball(self) -> None:
+        from ops.finish import socket_mask
+
+        # Eyeballs of 10 mm radius at x = +-0.03, each with a stray point in front; one quad 20 mm behind facing it,
+        # and one quad at the same place facing away.
+        verts, normals, weights = [], [], []
+        for x in (0.03, -0.03):
+            for p in ((x - 0.01, 0, 0), (x + 0.01, 0, 0), (x, 0.01, 0), (x, -0.04, 0), (x, 0, 0.01), (x, 0, -0.01)):
+                verts.append(p)
+                normals.append((0, 0, 1))
+                weights.append((0, float(x > 0), float(x < 0)))
+        first = len(verts)
+        for facing in (-1, 1):
+            for dx, dz in ((-0.002, -0.002), (0.002, -0.002), (0.002, 0.002), (-0.002, 0.002)):
+                verts.append((0.03 + dx, 0.02, dz))
+                normals.append((0, facing, 0))
+                weights.append((1, 0, 0))
+        square = np.array([(0, 0), (0.1, 0), (0.1, 0.1), (0, 0.1)])
+        mesh = {
+            "vertices": np.array(verts, float), "vertex_normals": np.array(normals, float),
+            "weights": np.array(weights, float), "weight_names": np.array(["body", "eye.L", "eye.R"]),
+            "poly_start": np.array([0, 4]), "poly_count": np.array([4, 4]),
+            "loop_vert": np.arange(first, first + 8), "loop_uv": np.concatenate([square + 0.1, square + 0.6]),
+        }
+        mask = socket_mask(mesh, np.zeros((4096, 4096), bool))
+        self.assertTrue(mask[int((1 - 0.15) * 4096), int(0.15 * 4096)])
+        self.assertFalse(mask[int((1 - 0.65) * 4096), int(0.65 * 4096)])
 
 
 if __name__ == "__main__":

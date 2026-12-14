@@ -8,6 +8,8 @@ skin read grey (item 18z7). Regions are pore_map.body_regions, the trunk split a
 region's shift is target minus its median a*/b* over body texels, times --gain (the head times --head, so the
 face keeps its own tone unless asked). Per-vertex shifts are smoothed --iters neighbour steps over the mesh and
 blurred 10 texels in UV, so region borders and UV seams carry no step. L*, normal and roughness are kept.
+The head median includes scalp, which left dark and medium faces 3 to 6 over the target chroma (orange in the app);
+when the face is still over the target, the whole head moves by the face's remainder, so face and neck stay matched.
 --a/--b default to the run's plan.json toneLab. Writes body-tone.json (per-region medians and shifts).
 """
 from __future__ import annotations
@@ -52,6 +54,7 @@ def main() -> None:
     bw = mesh["weights"][:, names.index("body")] > 0.5
     polys, ps, pc, lv = L.face_uv_polys(mesh), mesh["poly_start"], mesh["poly_count"], mesh["loop_vert"]
     lab = L.to_lab(L.read_rgb(src / "albedo.png"))
+    face = L.read_gray(run / "regions" / "face-mask.png") > 0.5
     da, db = np.zeros(len(bw)), np.zeros(len(bw))
     rec = {}
     for k, r in reg.items():
@@ -62,7 +65,12 @@ def main() -> None:
         ma, mb = float(np.median(lab[mk][:, 1])), float(np.median(lab[mk][:, 2]))
         g = a.gain * (a.head if k == "head" else 1.0)
         da[r], db[r] = g * (ta - ma), g * (tb - mb)
-        rec[k] = {"a": round(ma, 2), "b": round(mb, 2), "da": round(g * (ta - ma), 2), "db": round(g * (tb - mb), 2)}
+        if k == "head" and g:
+            fa, fb = np.median(lab[face], 0)[1:] + (g * (ta - ma), g * (tb - mb))
+            if np.hypot(fa, fb) > np.hypot(ta, tb):   # only desaturate: raising a* reddens the nose
+                da[r] += g * (ta - fa)
+                db[r] += g * (tb - fb)
+        rec[k] = {"a": round(ma, 2), "b": round(mb, 2), "da": round(float(da[r][0]), 2), "db": round(float(db[r][0]), 2)}
     used = vertex_field(mesh, np.ones(len(bw)), iters=0) > 0.5
     smooth = lambda f: np.where(used, L.gauss(f * used, 10.0) / np.maximum(L.gauss(used.astype(np.float32), 10.0), 1e-3), 0)
     lab[..., 1] += smooth(vertex_field(mesh, da * bw, iters=a.iters))

@@ -61,7 +61,8 @@ def chain(plan: dict, src: str) -> dict:
              # L* 55.6 vs 43 around; grown 44.2 (18z37)
              {"op": "highlight_clean", "grow_q": 98}]
     # H3 lid wrinkles ran at 3.4x the cheek's crease contrast; a CC0 base's lid lines are its painted age
-    steps += [{"op": "eyelid_clean", "crease": 1.0},
+    steps += [{"op": "lid_even"},
+              {"op": "eyelid_clean", "crease": 1.0},
               {"op": "pore_map", "temple": True, "temple_x": 0.045,
                **{k: pp[f"pore_{k}"] for k in ("radius", "coarse") if pp[f"pore_{k}"] != 1.0}, **PORE_EXTRAS,
                # cheek/chin/forehead read pebbled at 1:1 on the older face (round 9, Robert a25); zone edges blended (round 10)
@@ -81,6 +82,7 @@ def chain(plan: dict, src: str) -> dict:
     # thumb palm-seam line: narrow colour blend, then pad detail maps 8 texels and everything 1 (verdicts11)
     steps += [{"op": "palm_blend", "normal_fade": 0.7, "sigma": 2.0},
               {"op": "body_tone", "head": 1.0},   # CC0 body albedo sat grey against the plan tone (18z7)
+              {"op": "finish"},
               {"op": "uv_pad", "inset": 8, "maps": ["normal", "pore-map", "pore-body", "furrow-map", "furrow-weight", "furrow-xl", "ridge-weight", "crease-mask"]},
               {"op": "uv_pad", "inset": 1}]
     return {"from": src, "phenotype": plan.get("phenotype", {}), "sex": plan.get("sex"), "derived": pp,
