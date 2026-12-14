@@ -30,6 +30,8 @@ export const UPPER_LIP_RAISE_GAINS: Readonly<Record<string, number>> = { viseme_
 /** Legacy scalar: the aa entry of the gain table (kept for the wire test (i)). */
 export const UPPER_LIP_RAISE_GAIN = UPPER_LIP_RAISE_GAINS["viseme_aa"];
 
+import { dialogueRigIndex } from "./rig-index-scope.js";
+
 export type UpperLipRaiseRootLike = {
   traverse: (callback: (object: unknown) => void) => void;
 };
@@ -56,21 +58,34 @@ export function applyUpperLipRaiseToRoot(
     if (candidate > value) value = candidate;
   }
   value = Math.min(1, Math.max(0, value));
-  let hosts = 0;
-  root.traverse((object) => {
-    const mesh = object as {
-      morphTargetDictionary?: Record<string, number>;
-      morphTargetInfluences?: number[];
-    } | null;
+  const writeMesh = (mesh: {
+    morphTargetDictionary?: Record<string, number>;
+    morphTargetInfluences?: number[];
+  } | null): boolean => {
     const dict = mesh?.morphTargetDictionary;
     const influences = mesh?.morphTargetInfluences;
-    if (!dict || !influences) return;
-    if (!("viseme_FF" in dict)) return;
+    if (!dict || !influences) return false;
+    if (!("viseme_FF" in dict)) return false;
     const index = dict["mouth-elevation"];
-    if (typeof index !== "number" || !Number.isInteger(index)) return;
-    if (index < 0 || index >= influences.length) return;
+    if (typeof index !== "number" || !Number.isInteger(index)) return false;
+    if (index < 0 || index >= influences.length) return false;
     influences[index] = value;
-    hosts += 1;
+    return true;
+  };
+  const index = dialogueRigIndex(root);
+  if (index) {
+    let hosts = 0;
+    for (const mesh of index.morphMeshes) {
+      if (writeMesh(mesh as unknown as { morphTargetDictionary?: Record<string, number>; morphTargetInfluences?: number[] })) hosts += 1;
+    }
+    return hosts;
+  }
+  let hosts = 0;
+  root.traverse((object) => {
+    if (writeMesh(object as {
+      morphTargetDictionary?: Record<string, number>;
+      morphTargetInfluences?: number[];
+    } | null)) hosts += 1;
   });
   return hosts;
 }

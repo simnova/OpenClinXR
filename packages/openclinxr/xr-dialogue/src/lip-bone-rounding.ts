@@ -19,6 +19,9 @@
  * notEvidenceFor: anatomy / bind-pose / upper-teeth show.
  */
 
+import { visemeToken } from "./morph-dict-cache.js";
+import { dialogueRigIndex } from "./rig-index-scope.js";
+
 export type LipRoundingViseme = "O" | "U" | "CH" | "RR";
 
 export type LipBoneChannel = "x" | "z";
@@ -97,8 +100,7 @@ export function lipRoundingScales(weights: Record<string, number>): Record<LipRo
   const group = (tokens: readonly string[]): number => {
     let best = 0;
     for (const [key, value] of Object.entries(weights)) {
-      const lower = key.toLowerCase();
-      const token = lower.startsWith("viseme_") ? lower.slice("viseme_".length) : lower;
+      const token = visemeToken(key);
       if ((tokens as readonly string[]).includes(token)) {
         const numeric = Number(value);
         if (Number.isFinite(numeric) && numeric > best) best = numeric;
@@ -123,6 +125,24 @@ function sanitisedBoneName(name: string): string {
 }
 
 function findLipBones(root: LipRoundingRootLike, table: readonly LipRoundingRow[]): LipBoneLike[] {
+  const index = dialogueRigIndex(root);
+  if (index) {
+    const seen = new Set<LipBoneLike>();
+    const wanted = new Set(table.map((row) => sanitisedBoneName(row.bone)));
+    for (const key of wanted) {
+      const hits = index.bySanitisedName.get(key);
+      if (!hits) continue;
+      for (const hit of hits) {
+        const bone = hit as unknown as LipBoneLike | null | undefined;
+        if (!bone || typeof bone.name !== "string") continue;
+        const isBone = bone.isBone === true || bone.type === "Bone";
+        if (!isBone) continue;
+        if (!bone.position || typeof bone.position.x !== "number") continue;
+        seen.add(bone);
+      }
+    }
+    return [...seen];
+  }
   const seen = new Set<LipBoneLike>();
   const wanted = new Set(table.map((row) => sanitisedBoneName(row.bone)));
   const consider = (candidate: unknown): void => {

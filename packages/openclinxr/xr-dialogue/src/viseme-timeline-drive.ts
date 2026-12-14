@@ -24,6 +24,33 @@
 
 import { resolveMorphTarget } from "@openclinxr/asset-registry";
 
+// Per-availableTargets caches, keyed by array identity. The wire stabilises that identity per
+// rig index, so repeated frames reuse the sets; structural roots miss and recompute identically.
+const availableSetCache = new WeakMap<readonly string[], Set<string>>();
+const driveTargetsCache = new WeakMap<readonly string[], Set<string>>();
+const resolveCache = new WeakMap<readonly string[], Map<string, string | null>>();
+
+function cachedAvailableSet(availableTargets: readonly string[]): Set<string> {
+  const hit = availableSetCache.get(availableTargets);
+  if (hit) return hit;
+  const fresh = new Set(availableTargets);
+  availableSetCache.set(availableTargets, fresh);
+  return fresh;
+}
+
+function cachedResolveForTargets(availableTargets: readonly string[], canonical: string): string | null {
+  let perTargets = resolveCache.get(availableTargets);
+  if (!perTargets) {
+    perTargets = new Map();
+    resolveCache.set(availableTargets, perTargets);
+  }
+  const hit = perTargets.get(canonical);
+  if (hit !== undefined) return hit;
+  const resolved = resolveMorphTarget(canonical, cachedAvailableSet(availableTargets));
+  perTargets.set(canonical, resolved);
+  return resolved;
+}
+
 export type PhonemeCue = {
   phoneme: string;
   atSecond: number;
@@ -182,7 +209,7 @@ export function resolveVisemeTarget(
   phoneme: string,
   availableTargets: readonly string[],
 ): string | null {
-  const available = new Set(availableTargets);
+  const available = cachedAvailableSet(availableTargets);
   const raw = phoneme.trim();
   if (!raw) return null;
 
@@ -221,7 +248,7 @@ export function resolveVisemeTarget(
   );
   const canonical = canonicalVisemeName(phoneme);
   if (canonical !== null && hasVisemeTargets) {
-    const viaApplier = resolveMorphTarget(canonical, new Set(availableTargets));
+    const viaApplier = cachedResolveForTargets(availableTargets, canonical);
     if (viaApplier !== null) return viaApplier;
   }
 
@@ -240,7 +267,6 @@ export function driveVisemeTimeline(
   input: DriveVisemeTimelineInput,
 ): DriveVisemeTimelineResult {
   const { phonemes, availableTargets } = input;
-  const available = new Set(availableTargets);
   const visemeTargets = availableTargets.filter((name) =>
     name.toLowerCase().startsWith("viseme_"),
   );
@@ -253,15 +279,20 @@ export function driveVisemeTimeline(
   // a `viseme_*` name or a resolved canonical form. On the no-`viseme_*`-at-all rail the set is
   // the canonical forms themselves, which the applier resolves (#353) — resolved forms are not
   // added there because the frames already name them.
-  const driveTargets = new Set<string>(
-    visemeTargets.length > 0 ? visemeTargets : CANONICAL_FALLBACK_VISEME_NAMES,
-  );
-  if (visemeTargets.length > 0) {
-    for (const canonical of CANONICAL_FALLBACK_VISEME_NAMES) {
-      const resolved = resolveMorphTarget(canonical, available);
-      if (resolved !== null) driveTargets.add(resolved);
+  const driveHit = driveTargetsCache.get(availableTargets);
+  const driveTargets = driveHit ?? (() => {
+    const fresh = new Set<string>(
+      visemeTargets.length > 0 ? visemeTargets : CANONICAL_FALLBACK_VISEME_NAMES,
+    );
+    if (visemeTargets.length > 0) {
+      for (const canonical of CANONICAL_FALLBACK_VISEME_NAMES) {
+        const resolved = cachedResolveForTargets(availableTargets, canonical);
+        if (resolved !== null) fresh.add(resolved);
+      }
     }
-  }
+    driveTargetsCache.set(availableTargets, fresh);
+    return fresh;
+  })();
 
   const frames: VisemeFrame[] = phonemes.map((cue) => {
     const active =

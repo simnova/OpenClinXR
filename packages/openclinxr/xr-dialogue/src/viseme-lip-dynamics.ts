@@ -2,6 +2,7 @@
 import { driveVisemeTimeline, type PhonemeCue } from "./viseme-timeline-drive.js";
 import { applyVisemeWeights, lipVisemeWeights, type MorphTargetLike } from "./viseme-morph-apply.js";
 import { compensatedSampleTimeS } from "./prepared-cue-lead.js";
+import { dialogueRigIndex } from "./rig-index-scope.js";
 import { contactEnvelope } from "./contact-envelope.js";
 
 const STEP_S = 1 / 240;
@@ -150,7 +151,17 @@ export function applyPreparedLipDynamics<T extends Result>(result: T, root: Root
     }
   }
   const shapedSample = { ...sample, weights };
-  root.traverse((object) => { const mesh = object as MorphTargetLike & { name?: string }; if (mesh.morphTargetDictionary && mesh.morphTargetInfluences?.length) applyVisemeWeights(mesh, lipVisemeWeights(mesh, shapedSample.weights)); });
+  const writeMesh = (mesh: MorphTargetLike & { name?: string }): void => {
+    if (mesh.morphTargetDictionary && mesh.morphTargetInfluences?.length) {
+      applyVisemeWeights(mesh, lipVisemeWeights(mesh, shapedSample.weights));
+    }
+  };
+  const lipIndex = dialogueRigIndex(root as unknown as { traverse: (callback: (object: unknown) => void) => void; isObject3D?: unknown });
+  if (lipIndex) {
+    for (const mesh of lipIndex.morphMeshes) writeMesh(mesh as unknown as MorphTargetLike & { name?: string });
+  } else {
+    root.traverse((object) => { writeMesh(object as MorphTargetLike & { name?: string }); });
+  }
   const next = { ...result, weights };
   if (root.userData?.["openClinXrNamedVisemeDrive"] && typeof root.userData["openClinXrNamedVisemeDrive"] === "object") root.userData["openClinXrNamedVisemeDrive"] = { ...root.userData["openClinXrNamedVisemeDrive"], ...next, lipDynamics: "canonical_ovr_fixed_step_critical_follower", lipDynamicsSample: shapedSample };
   return next;

@@ -35,6 +35,8 @@ export type RigIndex = {
   readonly jointNames: ReadonlySet<string>;
   /** Objects by sanitised name in findBonesBySanitisedName order, duplicates kept. */
   readonly bySanitisedName: ReadonlyMap<string, readonly Object3D[]>;
+  /** First object per exact name in traverse order (mirrors getObjectByName). */
+  readonly byExactName: ReadonlyMap<string, Object3D>;
   readonly skinnedMeshes: readonly SkinnedMesh[];
   readonly meshes: readonly Mesh[];
   /** Meshes carrying morphTargetInfluences. */
@@ -112,6 +114,10 @@ function buildEntry(root: Object3D): RigEntry {
   for (const skinned of skinnedMeshes) {
     for (const bone of skinned.skeleton?.bones ?? []) pushByName(bone);
   }
+  const byExact = new Map<string, Object3D>();
+  for (const node of nodes) {
+    if (node.name && !byExact.has(node.name)) byExact.set(node.name, node);
+  }
   const snapshots: NodeSnapshot[] = nodes.map((node) => ({
     node,
     parent: node.parent,
@@ -132,6 +138,7 @@ function buildEntry(root: Object3D): RigEntry {
     nodes,
     jointNames,
     bySanitisedName: byName,
+    byExactName: byExact,
     skinnedMeshes,
     meshes,
     morphMeshes,

@@ -21,7 +21,10 @@
  * claimScope: mouth morph application only. notEvidenceFor anatomy / body proportions.
  */
 
-import { resolveMorphTarget } from "@openclinxr/asset-registry";
+import {
+  cachedResolveMorphIndex,
+  cachedResolveMorphTarget,
+} from "./morph-dict-cache.js";
 
 /** Morph target container: dictionary plus influences in three.js shape. */
 export type MorphTargetLike = {
@@ -37,8 +40,7 @@ export function resolveMorphIndex(
   dict: Record<string, number>,
   canonicalName: string,
 ): number | undefined {
-  const resolved = resolveMorphTarget(canonicalName, new Set(Object.keys(dict)));
-  return resolved === null ? undefined : dict[resolved];
+  return cachedResolveMorphIndex(dict, canonicalName);
 }
 
 /**
@@ -52,7 +54,7 @@ export function collectResolvedMorphTargets(
 ): void {
   for (const canonical of Object.keys(acc)) {
     if (acc[canonical] !== null) continue;
-    const resolved = resolveMorphTarget(canonical, new Set(Object.keys(dict)));
+    const resolved = cachedResolveMorphTarget(dict, canonical);
     if (resolved !== null) acc[canonical] = resolved;
   }
 }
@@ -83,10 +85,9 @@ export function applyVisemeWeights(
   if (!dict || !influences || influences.length === 0) {
     return;
   }
-  const availableNames = new Set(Object.keys(dict));
 
   for (const [name, weight] of Object.entries(weights)) {
-    const resolved = resolveMorphTarget(name, availableNames);
+    const resolved = cachedResolveMorphTarget(dict, name);
     if (resolved === null) {
       continue;
     }
@@ -135,10 +136,9 @@ export function lipVisemeWeights(
 ): Record<string, number> {
   const name = typeof mesh.name === "string" ? mesh.name.toLowerCase() : "";
   const visemeGain = name.includes("teeth") ? JAW_TEETH_GAIN : LIP_VISEME_GAIN;
-  const available = new Set(Object.keys(mesh.morphTargetDictionary));
   const scaled: Record<string, number> = {};
   for (const [key, weight] of Object.entries(weights)) {
-    const resolved = resolveMorphTarget(key, available);
+    const resolved = cachedResolveMorphTarget(mesh.morphTargetDictionary, key);
     const gain = isContactViseme(resolved, key)
       ? 1
       : (resolved?.toLowerCase().startsWith("viseme_") ? visemeGain : 1);

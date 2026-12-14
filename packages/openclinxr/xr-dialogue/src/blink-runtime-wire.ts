@@ -16,10 +16,9 @@
  * anatomy / bind-pose, or clinical affect scoring.
  */
 
-import {
-  type MorphRootLike,
-  resolveMorphIndex,
-} from "./viseme-runtime-wire.js";
+import { cachedResolveMorphIndex } from "./morph-dict-cache.js";
+import { dialogueRigIndex } from "./rig-index-scope.js";
+import type { MorphRootLike } from "./viseme-runtime-wire.js";
 
 /** Canonical names the shared resolver maps onto MPFB FACS targets (#354). */
 const LEFT_CLOSURE = "openclinxr_eye_left_closure";
@@ -47,16 +46,15 @@ export function applyBlinkClosureToRoot(
   const found = new Set<string>();
   let appliedTargetCount = 0;
 
-  root.traverse((object) => {
-    const mesh = object as {
-      morphTargetDictionary?: Record<string, number>;
-      morphTargetInfluences?: number[];
-    } | null;
+  const writeMesh = (mesh: {
+    morphTargetDictionary?: Record<string, number>;
+    morphTargetInfluences?: number[];
+  } | null): void => {
     if (!mesh?.morphTargetDictionary || !mesh.morphTargetInfluences?.length) {
       return;
     }
-    const left = resolveMorphIndex(mesh.morphTargetDictionary, LEFT_CLOSURE);
-    const right = resolveMorphIndex(mesh.morphTargetDictionary, RIGHT_CLOSURE);
+    const left = cachedResolveMorphIndex(mesh.morphTargetDictionary, LEFT_CLOSURE);
+    const right = cachedResolveMorphIndex(mesh.morphTargetDictionary, RIGHT_CLOSURE);
     if (typeof left === "number") {
       mesh.morphTargetInfluences[left] = clamped;
       appliedTargetCount += 1;
@@ -67,7 +65,23 @@ export function applyBlinkClosureToRoot(
       appliedTargetCount += 1;
       found.add(RIGHT_CLOSURE);
     }
-  });
+  };
+  const index = dialogueRigIndex(root);
+  if (index) {
+    for (const mesh of index.morphMeshes) {
+      writeMesh(mesh as unknown as {
+        morphTargetDictionary?: Record<string, number>;
+        morphTargetInfluences?: number[];
+      });
+    }
+  } else {
+    root.traverse((object) => {
+      writeMesh(object as {
+        morphTargetDictionary?: Record<string, number>;
+        morphTargetInfluences?: number[];
+      } | null);
+    });
+  }
 
   const targetNames = [...found].sort();
   if (root.userData) {

@@ -1,5 +1,7 @@
 import { Mesh } from "three";
 import type { Group } from "three";
+import { cachedDictLowerSet } from "./morph-dict-cache.js";
+import { humanoidRigIndex } from "./rig-index-scope.js";
 
 /** Animation-loop clock stamped on the root. Absent callers stay on frame 0. */
 export function speechFrameNowMs(root: Group): number {
@@ -30,10 +32,6 @@ function isSealedToken(token: string | null | undefined): boolean {
   return SEALED.has(bare);
 }
 
-function startsWithViseme(token: string | null | undefined): boolean {
-  return typeof token === "string" && token.toLowerCase().startsWith("viseme_");
-}
-
 // The named drive is precise (viseme_PP vs viseme_AA); the coarse viseme token is
 // not, and the two can disagree when the wall clock (named drive) and the capture
 // clock (visemeSequence index) pick different frames. When they disagree and the named
@@ -43,11 +41,10 @@ function startsWithViseme(token: string | null | undefined): boolean {
 function isSealedFrame(
   viseme: string | null | undefined,
   activeTargetName: string | null | undefined,
-  availableNames: ReadonlySet<string>,
+  dict: Record<string, number>,
 ): boolean {
-  if (startsWithViseme(activeTargetName)) {
-    const lowered = new Set([...availableNames].map((name) => name.toLowerCase()));
-    if (lowered.has(activeTargetName!.toLowerCase())) return isSealedToken(activeTargetName);
+  if (typeof activeTargetName === "string" && activeTargetName.toLowerCase().startsWith("viseme_")) {
+    if (cachedDictLowerSet(dict).has(activeTargetName.toLowerCase())) return isSealedToken(activeTargetName);
   }
   return isSealedToken(viseme) || isSealedToken(activeTargetName);
 }
@@ -58,12 +55,12 @@ export function applyLipSealForClosedViseme(
   activeTargetName: string | null | undefined,
   openness = 0,
 ): void {
-  root.traverse((object) => {
+  const writeMesh = (object: Mesh): void => {
     if (!(object instanceof Mesh)) return;
     const dict = object.morphTargetDictionary;
     const influences = object.morphTargetInfluences;
     if (!dict || !influences) return;
-    const sealed = isSealedFrame(viseme, activeTargetName, new Set(Object.keys(dict)));
+    const sealed = isSealedFrame(viseme, activeTargetName, dict);
     if (sealed) {
       const elevIndex = dict["mouth-elevation"];
       if (typeof elevIndex === "number" && Number.isInteger(elevIndex) && elevIndex >= 0 && elevIndex < influences.length) {
@@ -96,5 +93,13 @@ export function applyLipSealForClosedViseme(
         influences[openIndex] = Math.min(influences[openIndex] ?? 0, clamped * 0.3);
       }
     }
+  };
+  const sealIndexRoot = humanoidRigIndex(root);
+  if (sealIndexRoot) {
+    for (const mesh of sealIndexRoot.morphMeshes) writeMesh(mesh as unknown as Mesh);
+    return;
+  }
+  root.traverse((object) => {
+    writeMesh(object as Mesh);
   });
 }

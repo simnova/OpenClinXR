@@ -18,6 +18,7 @@
 
 import { lipRoundingScales, type LipRoundingRootLike } from "./lip-bone-rounding.js";
 import type { MorphTargetLike } from "./viseme-morph-apply.js";
+import { dialogueRigIndex } from "./rig-index-scope.js";
 
 export type LipPurseViseme = "O" | "U";
 
@@ -83,13 +84,11 @@ export function applyLipPurseToRoot(
 ): number {
   const amounts = lipPurseWeights(weights, table);
   const keys = [...new Set(table.map((row) => row.key))];
-  let touched = 0;
-  root.traverse((object) => {
-    const mesh = object as MorphTargetLike | null;
+  const writeMesh = (mesh: MorphTargetLike | null): boolean => {
     const dict = mesh?.morphTargetDictionary;
     const influences = mesh?.morphTargetInfluences;
-    if (!dict || !influences || influences.length === 0) return;
-    if (typeof dict["viseme_O"] !== "number" || typeof dict["viseme_U"] !== "number") return;
+    if (!dict || !influences || influences.length === 0) return false;
+    if (typeof dict["viseme_O"] !== "number" || typeof dict["viseme_U"] !== "number") return false;
     let wrote = false;
     for (const key of keys) {
       const index = dict[key];
@@ -98,7 +97,19 @@ export function applyLipPurseToRoot(
       influences[index] = Math.min(1, Math.max(0, amounts[key] ?? 0));
       wrote = true;
     }
-    if (wrote) touched += 1;
+    return wrote;
+  };
+  const index = dialogueRigIndex(root);
+  if (index) {
+    let touched = 0;
+    for (const mesh of index.morphMeshes) {
+      if (writeMesh(mesh as unknown as MorphTargetLike)) touched += 1;
+    }
+    return touched;
+  }
+  let touched = 0;
+  root.traverse((object) => {
+    if (writeMesh(object as MorphTargetLike | null)) touched += 1;
   });
   return touched;
 }

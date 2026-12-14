@@ -43,6 +43,7 @@ export {
 export { resolveMorphIndex } from "./viseme-morph-apply.js";
 export { JAW_OPEN_TEETH_CLEAR_RADIANS, type PhonemeCue } from "./viseme-timeline-drive.js";
 import { mapDialoguePhonemesToCues } from "./viseme-dwell.js";
+import { dialogueRigIndex } from "./rig-index-scope.js";
 export { mapDialoguePhonemeToArkit, mapDialoguePhonemesToCues } from "./viseme-dwell.js";
 
 export type MorphRootLike = {
@@ -105,6 +106,22 @@ export function applyJawOpenToRoot(root: MorphRootLike, jawOpenRadians: number):
     bone.rotation.x = (ud["openClinXrJawRestRotationX"] as number) + open;
   };
 
+  const index = dialogueRigIndex(root);
+  if (index) {
+    for (const node of index.nodes) {
+      const candidate = node as unknown as JawBoneLike;
+      if (candidate.isBone === true || candidate.type === "Bone") consider(candidate);
+    }
+    for (const skinned of index.skinnedMeshes) {
+      for (const bone of skinned.skeleton?.bones ?? []) {
+        consider(bone as unknown as JawBoneLike);
+      }
+    }
+    // No skeleton.update(): WebGLRenderer updates each skeleton before drawing, and no CPU
+    // reader consumes boneMatrices/boneTexture between this write and the render.
+    return touched.size;
+  }
+
   root.traverse((object) => {
     const node = object as JawBoneLike & {
       isSkinnedMesh?: boolean;
@@ -128,7 +145,26 @@ export type LiveVisemeInfluenceSample = {
   index: number;
 };
 
+const availableTargetsByIndex = new WeakMap<object, string[]>();
+
 export function collectMorphTargetNames(root: MorphRootLike): string[] {
+  const index = dialogueRigIndex(root);
+  if (index) {
+    const hit = availableTargetsByIndex.get(index);
+    if (hit) return hit;
+    const names = new Set<string>();
+    for (const mesh of index.morphMeshes) {
+      const dict = (mesh as unknown as { morphTargetDictionary?: Record<string, number> })
+        .morphTargetDictionary;
+      if (!dict) continue;
+      for (const name of Object.keys(dict)) {
+        names.add(name);
+      }
+    }
+    const sorted = [...names].sort();
+    availableTargetsByIndex.set(index, sorted);
+    return sorted;
+  }
   const names = new Set<string>();
   root.traverse((object) => {
     const mesh = object as { morphTargetDictionary?: Record<string, number> } | null;
@@ -185,6 +221,32 @@ function activeVisemeFromWeights(weights: Record<string, number>): { name: strin
  * When `bakedCues` is supplied, the timeline is the bake's real Rhubarb timing instead of
  * the text-derived dwell model (#722); `phonemeSequence` then only supplies the no-cue fallback.
  */
+type CachedDrivenFrame = {
+  phonemes: readonly string[];
+  progress: number;
+  targets: readonly string[];
+  bakedCues: readonly PhonemeCue[] | undefined;
+  weights: Record<string, number>;
+  jawOpenRadians: number;
+  frameIndex: number;
+  frameCount: number;
+  activeName: string | null;
+  activeInfluence: number;
+};
+
+// Last driven frame, reused when phonemes/progress/targets/cues are identical (the silent
+// actor case: constant ["sil"], progress 0). Mesh writes still run every frame.
+let drivenFrameCache: CachedDrivenFrame | null = null;
+
+function sequencesEqual(a: readonly string[], b: readonly string[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
 export function applyDialogueVisemeTimelineToRoot(
   root: MorphRootLike,
   input: {
@@ -196,28 +258,78 @@ export function applyDialogueVisemeTimelineToRoot(
   },
 ): NamedVisemeDriveResult {
   const availableTargets = collectMorphTargetNames(root);
-  const cues =
-    input.bakedCues && input.bakedCues.length > 0
-      ? input.bakedCues
-      : mapDialoguePhonemesToCues(
-          input.phonemeSequence.length > 0 ? input.phonemeSequence : ["sil"],
-        );
-  const { frames } = driveVisemeTimeline({ phonemes: cues, availableTargets });
   const clampedProgress = Math.min(1, Math.max(0, input.progress));
-  const { frame, index } = pickFrame(frames, clampedProgress);
-  const weights = frame.weights;
-  const jawOpenRadians = (frame.jawOpenRadians ?? 0) * JAW_TEETH_GAIN;
+  const effectivePhonemes = input.phonemeSequence.length > 0 ? input.phonemeSequence : ["sil"];
+  const cached = drivenFrameCache;
+  let weights: Record<string, number>;
+  let jawOpenRadians: number;
+  let frameIndex: number;
+  let frameCount: number;
+  let activeName: string | null;
+  let activeInfluence: number;
+  if (
+    cached !== null
+    && cached.progress === clampedProgress
+    && cached.bakedCues === input.bakedCues
+    && sequencesEqual(cached.phonemes, effectivePhonemes)
+    && sequencesEqual(cached.targets, availableTargets)
+  ) {
+    weights = cached.weights;
+    jawOpenRadians = cached.jawOpenRadians;
+    frameIndex = cached.frameIndex;
+    frameCount = cached.frameCount;
+    activeName = cached.activeName;
+    activeInfluence = cached.activeInfluence;
+  } else {
+    const cues =
+      input.bakedCues && input.bakedCues.length > 0
+        ? input.bakedCues
+        : mapDialoguePhonemesToCues(effectivePhonemes);
+    const { frames } = driveVisemeTimeline({ phonemes: cues, availableTargets });
+    const { frame, index } = pickFrame(frames, clampedProgress);
+    weights = frame.weights;
+    jawOpenRadians = (frame.jawOpenRadians ?? 0) * JAW_TEETH_GAIN;
+    frameIndex = index;
+    frameCount = frames.length;
+    const active = activeVisemeFromWeights(weights);
+    activeName = active.name;
+    activeInfluence = active.influence;
+    drivenFrameCache = {
+      phonemes: [...effectivePhonemes],
+      progress: clampedProgress,
+      targets: [...availableTargets],
+      bakedCues: input.bakedCues,
+      weights,
+      jawOpenRadians,
+      frameIndex,
+      frameCount,
+      activeName,
+      activeInfluence,
+    };
+  }
   const jawFraction = Math.min(1, Math.max(0, jawOpenRadians / JAW_OPEN_TEETH_CLEAR_RADIANS));
 
+  const morphMeshes = dialogueRigIndex(root)?.morphMeshes;
   let appliedMeshCount = 0;
-  root.traverse((object) => {
-    const mesh = object as MorphTargetLike | null;
-    if (!mesh?.morphTargetDictionary || !mesh.morphTargetInfluences?.length) {
-      return;
+  if (morphMeshes) {
+    for (const mesh of morphMeshes) {
+      const candidate = mesh as unknown as MorphTargetLike;
+      if (!candidate.morphTargetDictionary || !candidate.morphTargetInfluences?.length) {
+        continue;
+      }
+      applyVisemeWeights(candidate, lipVisemeWeights(candidate, weights));
+      appliedMeshCount += 1;
     }
-    applyVisemeWeights(mesh, lipVisemeWeights(mesh, weights));
-    appliedMeshCount += 1;
-  });
+  } else {
+    root.traverse((object) => {
+      const mesh = object as MorphTargetLike | null;
+      if (!mesh?.morphTargetDictionary || !mesh.morphTargetInfluences?.length) {
+        return;
+      }
+      applyVisemeWeights(mesh, lipVisemeWeights(mesh, weights));
+      appliedMeshCount += 1;
+    });
+  }
   const jawBonesTouched = applyJawOpenToRoot(root, jawOpenRadians);
   // Lip-bone rounding (#lipbones): O/U enveloped morph weights drive the
   // oris corner + midline bones; every other weight leaves the bind pose.
@@ -226,7 +338,7 @@ export function applyDialogueVisemeTimelineToRoot(
   // sil call after aa clears the raise even without the named-speech wrapper.
   applyUpperLipRaiseToRoot(root, weights);
 
-  const active = activeVisemeFromWeights(weights);
+  const active = { name: activeName, influence: activeInfluence };
   const result: NamedVisemeDriveResult = {
     activeTargetName: active.name,
     influence: active.influence,
@@ -236,8 +348,8 @@ export function applyDialogueVisemeTimelineToRoot(
     availableTargets,
     appliedMeshCount,
     jawBonesTouched,
-    frameIndex: index,
-    frameCount: frames.length,
+    frameIndex,
+    frameCount,
     progress: clampedProgress,
     ...(typeof input.nowMs === "number" ? { nowMs: input.nowMs } : {}),
   };
@@ -276,11 +388,20 @@ export function applyGeneratedScalarVisemeToRoot(root: MorphRootLike, weight: nu
       scaled[name] = name === result.activeTargetName ? clamped : 0;
     }
     const scaledJaw = result.jawOpenRadians * clamped;
-    root.traverse((object) => {
-      const mesh = object as MorphTargetLike | null;
-      if (!mesh?.morphTargetDictionary || !mesh.morphTargetInfluences?.length) return;
-      applyVisemeWeights(mesh, scaled);
-    });
+    const scaledMeshes = dialogueRigIndex(root)?.morphMeshes;
+    if (scaledMeshes) {
+      for (const mesh of scaledMeshes) {
+        const candidate = mesh as unknown as MorphTargetLike;
+        if (!candidate.morphTargetDictionary || !candidate.morphTargetInfluences?.length) continue;
+        applyVisemeWeights(candidate, scaled);
+      }
+    } else {
+      root.traverse((object) => {
+        const mesh = object as MorphTargetLike | null;
+        if (!mesh?.morphTargetDictionary || !mesh.morphTargetInfluences?.length) return;
+        applyVisemeWeights(mesh, scaled);
+      });
+    }
     const jawBonesTouched = applyJawOpenToRoot(root, scaledJaw);
     // AA never rounds; rescaled weights carry no O/U drive, restoring rest.
     applyLipBoneRoundingToRoot(root, scaled);
@@ -397,12 +518,11 @@ export function applyNamedSpeechVisemes(slot: SpeechSlotLike, nowMs: number = pe
  */
 export function sampleLiveVisemeInfluencesFromRoot(root: MorphRootLike): LiveVisemeInfluenceSample[] {
   const samples: LiveVisemeInfluenceSample[] = [];
-  root.traverse((object) => {
-    const mesh = object as {
-      name?: string;
-      morphTargetDictionary?: Record<string, number>;
-      morphTargetInfluences?: number[];
-    } | null;
+  const visit = (mesh: {
+    name?: string;
+    morphTargetDictionary?: Record<string, number>;
+    morphTargetInfluences?: number[];
+  } | null): void => {
     const dict = mesh?.morphTargetDictionary;
     const influences = mesh?.morphTargetInfluences;
     if (!dict || !influences) return;
@@ -416,6 +536,24 @@ export function sampleLiveVisemeInfluencesFromRoot(root: MorphRootLike): LiveVis
         index,
       });
     }
+  };
+  const index = dialogueRigIndex(root);
+  if (index) {
+    for (const mesh of index.morphMeshes) {
+      visit(mesh as unknown as {
+        name?: string;
+        morphTargetDictionary?: Record<string, number>;
+        morphTargetInfluences?: number[];
+      });
+    }
+    return samples;
+  }
+  root.traverse((object) => {
+    visit(object as {
+      name?: string;
+      morphTargetDictionary?: Record<string, number>;
+      morphTargetInfluences?: number[];
+    } | null);
   });
   return samples;
 }

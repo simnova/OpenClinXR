@@ -1,12 +1,13 @@
-import { resolveMorphTarget } from "@openclinxr/asset-registry";
 import { Mesh, Vector3 } from "three";
-import type { Group } from "three";
+import type { Group, Object3D } from "three";
 import {
   applyBlinkClosureToRoot,
   collectResolvedMorphTargets,
   expressionWeightsForEmotion,
   MOUTH_OPEN_CAP,
 } from "@openclinxr/xr-dialogue/package-viseme";
+import { cachedDictNames, cachedResolveMorphTarget } from "./morph-dict-cache.js";
+import { humanoidRigIndex } from "./rig-index-scope.js";
 import type { SpeechSlotLike } from "@openclinxr/xr-dialogue/package-viseme";
 import { applyInnerMouthCavity } from "./inner-mouth-cavity-drive.js";
 import { applyLipSealForClosedViseme, namedJawFraction, speechFrameNowMs } from "./lip-seal-drive.js";
@@ -225,15 +226,19 @@ export function scaleHumanoidRigControl(
 }
 
 export function resetHumanoidFaceRigControls(slot: Pick<GeneratedHumanoidAnimationSlot, "root">): void {
-  offsetHumanoidRigControl(slot.root.getObjectByName("openclinxr_upper_lip_sync_control"), 0, 0, 0);
-  offsetHumanoidRigControl(slot.root.getObjectByName("openclinxr_lower_lip_sync_control"), 0, 0, 0);
+  // Exact-name first match, identical to getObjectByName, via the cached index on real roots.
+  const index = humanoidRigIndex(slot.root);
+  const find = (name: string): Object3D | undefined =>
+    index ? (index.byExactName.get(name) as Object3D | undefined) : (slot.root.getObjectByName(name) ?? undefined);
+  offsetHumanoidRigControl(find("openclinxr_upper_lip_sync_control"), 0, 0, 0);
+  offsetHumanoidRigControl(find("openclinxr_lower_lip_sync_control"), 0, 0, 0);
   for (const controlName of ["openclinxr_left_eye_gaze_control", "openclinxr_right_eye_gaze_control"]) {
-    const control = slot.root.getObjectByName(controlName);
+    const control = find(controlName);
     rotateHumanoidRigControl(control, 0, 0, 0);
     scaleHumanoidRigControl(control, 1, 1, 1);
   }
   for (const controlName of ["openclinxr_left_upper_eyelid_blink_control", "openclinxr_right_upper_eyelid_blink_control"]) {
-    const control = slot.root.getObjectByName(controlName);
+    const control = find(controlName);
     offsetHumanoidRigControl(control, 0, 0, 0);
     scaleHumanoidRigControl(control, 1, 1, 1);
   }
@@ -257,18 +262,25 @@ export function resetHumanoidFaceRigControls(slot: Pick<GeneratedHumanoidAnimati
  */
 function applyBlinkSlitToRoot(root: Group, blinkIntensity: number): void {
   const clamped = Math.min(1, Math.max(0, Number.isFinite(blinkIntensity) ? blinkIntensity : 0));
-  root.traverse((object) => {
+  const writeMesh = (object: Mesh): void => {
     if (!(object instanceof Mesh) || !object.morphTargetDictionary || !object.morphTargetInfluences) return;
     const dict = object.morphTargetDictionary;
     const influences = object.morphTargetInfluences;
-    const availableNames = new Set(Object.keys(dict));
     for (const canonical of ["openclinxr_eye_left_slit", "openclinxr_eye_right_slit"] as const) {
-      const resolved = resolveMorphTarget(canonical, availableNames);
+      const resolved = cachedResolveMorphTarget(dict, canonical);
       if (resolved === null) continue;
       const index = dict[resolved];
       if (typeof index !== "number" || !Number.isInteger(index) || index < 0 || index >= influences.length) continue;
       influences[index] = Math.max(influences[index] ?? 0, clamped);
     }
+  };
+  const slitIndex = humanoidRigIndex(root);
+  if (slitIndex) {
+    for (const mesh of slitIndex.morphMeshes) writeMesh(mesh as unknown as Mesh);
+    return;
+  }
+  root.traverse((object) => {
+    writeMesh(object as Mesh);
   });
 }
 
@@ -289,10 +301,13 @@ export function applyHumanoidRestBlink(
   const microPitch = Math.sin(elapsedMs / 229) * 0.012;
   const gazeYaw = suppressProceduralGaze ? 0 : gazeBout.yaw + microYaw;
   const gazePitch = suppressProceduralGaze ? 0 : gazeBout.pitch + microPitch;
-  const leftEye = slot.root.getObjectByName("openclinxr_left_eye_gaze_control");
-  const rightEye = slot.root.getObjectByName("openclinxr_right_eye_gaze_control");
-  const leftUpperEyelid = slot.root.getObjectByName("openclinxr_left_upper_eyelid_blink_control");
-  const rightUpperEyelid = slot.root.getObjectByName("openclinxr_right_upper_eyelid_blink_control");
+  const restIndex = humanoidRigIndex(slot.root);
+  const findControl = (name: string): Object3D | undefined =>
+    restIndex ? (restIndex.byExactName.get(name) as Object3D | undefined) : (slot.root.getObjectByName(name) ?? undefined);
+  const leftEye = findControl("openclinxr_left_eye_gaze_control");
+  const rightEye = findControl("openclinxr_right_eye_gaze_control");
+  const leftUpperEyelid = findControl("openclinxr_left_upper_eyelid_blink_control");
+  const rightUpperEyelid = findControl("openclinxr_right_upper_eyelid_blink_control");
   rotateHumanoidRigControl(leftEye, gazePitch, gazeYaw, 0);
   rotateHumanoidRigControl(rightEye, gazePitch * 0.92, gazeYaw * 0.9, 0);
   if (!suppressProceduralGaze) {
@@ -349,18 +364,39 @@ const MPFB_FACS_EXPRESSION_GROUPS: Readonly<Record<string, readonly FacsTargetWe
  * drives one target), then the group above on FACS bodies, then the shared resolver. Empty
  * when nothing honest resolves — never a fabricated name.
  */
+type GroupCacheEntry = { keyCount: number; groups: Map<string, readonly FacsTargetWeight[]> };
+const groupCache = new WeakMap<Record<string, number>, GroupCacheEntry>();
+
 function resolveMorphTargetGroup(
+  dict: Record<string, number>,
   canonicalName: string,
-  availableNames: ReadonlySet<string>,
 ): readonly FacsTargetWeight[] {
-  if (availableNames.has(canonicalName)) return [{ target: canonicalName, scale: 1 }];
-  const group = MPFB_FACS_EXPRESSION_GROUPS[canonicalName];
-  if (group !== undefined) {
-    const present = group.filter((entry) => availableNames.has(entry.target));
-    if (present.length > 0) return present;
+  const availableNames = cachedDictNames(dict);
+  let entry = groupCache.get(dict);
+  if (!entry || entry.keyCount !== availableNames.size) {
+    entry = { keyCount: availableNames.size, groups: new Map() };
+    groupCache.set(dict, entry);
   }
-  const direct = resolveMorphTarget(canonicalName, availableNames);
-  return direct === null ? [] : [{ target: direct, scale: 1 }];
+  const hit = entry.groups.get(canonicalName);
+  if (hit !== undefined) return hit;
+  let resolved: readonly FacsTargetWeight[];
+  if (availableNames.has(canonicalName)) resolved = [{ target: canonicalName, scale: 1 }];
+  else {
+    const group = MPFB_FACS_EXPRESSION_GROUPS[canonicalName];
+    if (group !== undefined) {
+      const present = group.filter((row) => availableNames.has(row.target));
+      if (present.length > 0) resolved = present;
+      else {
+        const direct = cachedResolveMorphTarget(dict, canonicalName);
+        resolved = direct === null ? [] : [{ target: direct, scale: 1 }];
+      }
+    } else {
+      const direct = cachedResolveMorphTarget(dict, canonicalName);
+      resolved = direct === null ? [] : [{ target: direct, scale: 1 }];
+    }
+  }
+  entry.groups.set(canonicalName, resolved);
+  return resolved;
 }
 
 /** Reassured-only AU12 gate: keys off weights row, never cheekTension magnitude. */
@@ -385,20 +421,19 @@ export function applyHumanoidMorphTargetCue(
     openclinxr_cheek_tension: null,
   };
   const named = applyNamedVisemes(slot, speechFrameNowMs(slot.root)); const mouthDrive = namedJawFraction(slot.root, openness);
-  slot.root.traverse((object) => {
+  const writeMesh = (object: Mesh): void => {
     if (!(object instanceof Mesh) || !object.morphTargetDictionary || !object.morphTargetInfluences) {
       return;
     }
     collectResolvedMorphTargets(object.morphTargetDictionary, resolvedTargets);
     const dict = object.morphTargetDictionary;
     const influences = object.morphTargetInfluences;
-    const availableNames = new Set(Object.keys(dict));
     // MULTI-TARGET drive. The 1:1 resolver sent brow concern to the LEFT inner brow alone and
     // cheek tension to nothing at all, so an authored emotion moved half a face or none of it.
     // resolveMorphTargetGroup keeps identity-first (the Anny rail still drives one target) and
     // only fans out on bodies that carry the FACS names.
     const driveGroup = (canonical: string, value: number, cap: number): void => {
-      for (const { target, scale } of resolveMorphTargetGroup(canonical, availableNames)) {
+      for (const { target, scale } of resolveMorphTargetGroup(dict, canonical)) {
         const index = dict[target];
         if (typeof index !== "number" || !Number.isInteger(index)) continue;
         if (index < 0 || index >= influences.length) continue;
@@ -413,7 +448,15 @@ export function applyHumanoidMorphTargetCue(
     if (isReassuredExpressionWeights(expressionWeights)) {
       driveGroup("mouth-corner-puller", 0.5, 0.95);
     }
-  });
+  };
+  const morphIndex = humanoidRigIndex(slot.root);
+  if (morphIndex) {
+    for (const mesh of morphIndex.morphMeshes) writeMesh(mesh as unknown as Mesh);
+  } else {
+    slot.root.traverse((object) => {
+      writeMesh(object as Mesh);
+    });
+  }
   if (named.activeTargetName) applied += 1; applyLipSealForClosedViseme(slot.root, viseme, named.activeTargetName);
   slot.root.userData["openClinXrMorphTargetRuntimeCue"] = {
     currentViseme: named.activeTargetName ?? viseme,
@@ -440,12 +483,15 @@ export function applyHumanoidFaceRigControls(
   applyMorphTargetCue: (slot: GeneratedHumanoidAnimationSlot, openness: number, viseme: string, weights: HumanoidExpressionWeights) => void,
   suppressBoneGaze = false,
 ): void {
-  const upperLip = slot.root.getObjectByName("openclinxr_upper_lip_sync_control");
-  const lowerLip = slot.root.getObjectByName("openclinxr_lower_lip_sync_control");
-  const leftEye = slot.root.getObjectByName("openclinxr_left_eye_gaze_control");
-  const rightEye = slot.root.getObjectByName("openclinxr_right_eye_gaze_control");
-  const leftUpperEyelid = slot.root.getObjectByName("openclinxr_left_upper_eyelid_blink_control");
-  const rightUpperEyelid = slot.root.getObjectByName("openclinxr_right_upper_eyelid_blink_control");
+  const faceIndex = humanoidRigIndex(slot.root);
+  const findFace = (name: string): Object3D | undefined =>
+    faceIndex ? (faceIndex.byExactName.get(name) as Object3D | undefined) : (slot.root.getObjectByName(name) ?? undefined);
+  const upperLip = findFace("openclinxr_upper_lip_sync_control");
+  const lowerLip = findFace("openclinxr_lower_lip_sync_control");
+  const leftEye = findFace("openclinxr_left_eye_gaze_control");
+  const rightEye = findFace("openclinxr_right_eye_gaze_control");
+  const leftUpperEyelid = findFace("openclinxr_left_upper_eyelid_blink_control");
+  const rightUpperEyelid = findFace("openclinxr_right_upper_eyelid_blink_control");
 
   applyMorphTargetCue(slot, openness, viseme, expressionWeights);
   const lip = namedJawFraction(slot.root, openness);
