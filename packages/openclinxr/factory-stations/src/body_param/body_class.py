@@ -180,15 +180,16 @@ def build_one_body_class(
     basemesh = import_obj(mh_base_obj, body_mesh_name, force_z=False)
     basemesh.data.materials.clear()
     basemesh.data.materials.append(make_material(f"skin_{body_class_id}", BODY_COLORS[class_index % 2]))
+    # MPFB's targets are z-up. The importer leaves the OBJ's y-up coordinates under a rotated object, so the macros
+    # landed on the wrong axes: the solved stature never reached the body and joint markers sank 0.75 m.
+    apply_object_transforms(basemesh)
     GeneralObjectProperties.set_value("object_type", "Basemesh", entity_reference=basemesh)
 
-    # issue-307 — wire the MPFB-shipped CC0 rig + weight map HERE, on the RAW mesh
-    # (before macros/bake): MPFB's rig-position strategies read joint-* marker verts
-    # from the current mesh state, and `bake_targets` MANGLES those markers (measured:
-    # joint-head moves from z≈6.97 to z≈−0.48, a 0.75 m drop) — a rig created after
-    # the bake lands flattened into the hip plane with the head at the chest. On the
-    # raw mesh the markers are at their MakeHuman-anatomical positions, so the bones
-    # come out correct and stay there while the body morphs around them.
+    applied = apply_macros(basemesh, phenotype)
+    bpy.context.view_layer.update()
+
+    # issue-307 — MPFB's CC0 rig + weight map, on the shaped mesh (macros live, before bake and helper strip): the rig
+    # reads the joint-* marker vertices, so its bones follow this actor's own stature.
     rig_created = create_mpfb_mixamo_rig(basemesh)
     armature = bpy.data.objects.get(rig_created["armatureObjectName"])
     if armature is None:
@@ -197,8 +198,6 @@ def build_one_body_class(
         )
     bpy.context.view_layer.update()
 
-    applied = apply_macros(basemesh, phenotype)
-    bpy.context.view_layer.update()
     girth_pre = torso_girth_proxy(basemesh)
 
     # Fit while macros are LIVE shape keys — ClothesService builds a from-mix key.

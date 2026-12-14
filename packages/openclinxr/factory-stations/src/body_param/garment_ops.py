@@ -15,7 +15,7 @@ import time
 import traceback
 from pathlib import Path
 
-from mesh_io import import_obj, make_material
+from mesh_io import apply_object_transforms, import_obj, make_material
 from paths import TOOLS_OPENCLINXR, garment_coverage as _gc
 
 _TOOLS_OPENCLINXR = TOOLS_OPENCLINXR
@@ -644,6 +644,7 @@ def _fit_one_garment(
 ) -> tuple[bpy.types.Object, float]:
     """Import + ClothesService.fit_clothes_to_human while basemesh macros are LIVE."""
     garment = import_obj(garment_obj_path, garment_mesh_name, force_z=False)
+    apply_object_transforms(garment)  # the fit writes basemesh coordinates, which are z-up
     garment.data.materials.clear()
     garment.data.materials.append(make_material(f"mat_{garment_mesh_name}", color))
     mhclo = Mhclo()
