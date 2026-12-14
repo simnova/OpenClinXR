@@ -6,7 +6,7 @@
  "authoredBy": "ph20-cast lane. Generation time = GLB export mtime in UTC; observation time = now in UTC; no timestamp typed by hand.",
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
-  "correctedAt": "2026-12-14T02:49:15+00:00",
+  "correctedAt": "2026-12-14T07:19:13+00:00",
   "recordedBefore": {
    "outputSha256": "afe3a701746ff89bce3d4b41a3ae7c4886d80e1398743bba2a87db9e6429a076",
    "outputBytes": 30237200,
@@ -251,8 +251,8 @@
   "2026-11-05 st-vitbody3 r2: post-export skin-shade carrier repack via repack_skin_shade.py; face strength 0.15 (st-vitbody3 r4 sweep pick 0.15/0.25/0.35/0.5, CEO 1:1 grade 2026-11-06), body strength 0.3; curvature 3cb623f1ebb2aa42a1cf966d6ae1226e64c89e1c056f17b190becb0ab96dc4a6, cavity aaee080b58c466eb744ae333e091c90c3186b2042f2e71488b7e8c0a8a412712; geometry, rig, garments, eyes, and animations unchanged."
  ],
  "optimizationMode": "meshopt_decimated_post_blender_glb (carried over from input)",
- "outputBytes": 36785900,
- "outputSha256": "8d13266f9460f3910017f80bc95cfe7cdff6843797195514a4e84357f88d0c3b",
+ "outputBytes": 36673384,
+ "outputSha256": "e793d59241cb3688bb02102d8f3ca1920a45dc00099c29d42964867d2c306b49",
  "promotionStatus": "candidate_not_promoted__needs_parent_visual_acceptance_and_root_full_suite",
  "realismGrade": "not_graded",
  "scenarioId": "ed_chest_pain_priority_v1",
