@@ -75,6 +75,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # The bundle and the smoke script import workspace packages from their dist/,
+      # which a fresh checkout does not have.
+      - name: Build workspace packages the API imports
+        run: pnpm exec turbo run build --filter='@openclinxr/api^...'
+
       - name: Build + smoke Azure API bundle
         run: pnpm --filter @openclinxr/api run smoke:azure
 
