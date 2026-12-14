@@ -17,7 +17,7 @@
  */
 
 import { cachedResolveMorphIndex } from "./morph-dict-cache.js";
-import { dialogueRigIndex } from "./rig-index-scope.js";
+import { actorRigIndex } from "./rig-index-scope.js";
 import type { MorphRootLike } from "./viseme-runtime-wire.js";
 
 /** Canonical names the shared resolver maps onto MPFB FACS targets (#354). */
@@ -66,7 +66,7 @@ export function applyBlinkClosureToRoot(
       found.add(RIGHT_CLOSURE);
     }
   };
-  const index = dialogueRigIndex(root);
+  const index = actorRigIndex(root);
   if (index) {
     for (const mesh of index.morphMeshes) {
       writeMesh(mesh as unknown as {

@@ -43,7 +43,7 @@ export {
 export { resolveMorphIndex } from "./viseme-morph-apply.js";
 export { JAW_OPEN_TEETH_CLEAR_RADIANS, type PhonemeCue } from "./viseme-timeline-drive.js";
 import { mapDialoguePhonemesToCues } from "./viseme-dwell.js";
-import { dialogueRigIndex } from "./rig-index-scope.js";
+import { actorRigIndex } from "./rig-index-scope.js";
 export { mapDialoguePhonemeToArkit, mapDialoguePhonemesToCues } from "./viseme-dwell.js";
 
 export type MorphRootLike = {
@@ -106,7 +106,7 @@ export function applyJawOpenToRoot(root: MorphRootLike, jawOpenRadians: number):
     bone.rotation.x = (ud["openClinXrJawRestRotationX"] as number) + open;
   };
 
-  const index = dialogueRigIndex(root);
+  const index = actorRigIndex(root);
   if (index) {
     for (const node of index.nodes) {
       const candidate = node as unknown as JawBoneLike;
@@ -148,7 +148,7 @@ export type LiveVisemeInfluenceSample = {
 const availableTargetsByIndex = new WeakMap<object, string[]>();
 
 export function collectMorphTargetNames(root: MorphRootLike): string[] {
-  const index = dialogueRigIndex(root);
+  const index = actorRigIndex(root);
   if (index) {
     const hit = availableTargetsByIndex.get(index);
     if (hit) return hit;
@@ -224,7 +224,6 @@ function activeVisemeFromWeights(weights: Record<string, number>): { name: strin
 type CachedDrivenFrame = {
   phonemes: readonly string[];
   progress: number;
-  targets: readonly string[];
   bakedCues: readonly PhonemeCue[] | undefined;
   weights: Record<string, number>;
   jawOpenRadians: number;
@@ -234,9 +233,9 @@ type CachedDrivenFrame = {
   activeInfluence: number;
 };
 
-// Last driven frame, reused when phonemes/progress/targets/cues are identical (the silent
-// actor case: constant ["sil"], progress 0). Mesh writes still run every frame.
-let drivenFrameCache: CachedDrivenFrame | null = null;
+// Last driven frame per target list (one list per actor), reused when phonemes, progress and
+// cues are identical: a silent actor repeats ["sil"] at progress 0. Mesh writes still run.
+const drivenFrames = new WeakMap<readonly string[], CachedDrivenFrame>();
 
 function sequencesEqual(a: readonly string[], b: readonly string[]): boolean {
   if (a === b) return true;
@@ -260,7 +259,7 @@ export function applyDialogueVisemeTimelineToRoot(
   const availableTargets = collectMorphTargetNames(root);
   const clampedProgress = Math.min(1, Math.max(0, input.progress));
   const effectivePhonemes = input.phonemeSequence.length > 0 ? input.phonemeSequence : ["sil"];
-  const cached = drivenFrameCache;
+  const cached = drivenFrames.get(availableTargets);
   let weights: Record<string, number>;
   let jawOpenRadians: number;
   let frameIndex: number;
@@ -268,13 +267,12 @@ export function applyDialogueVisemeTimelineToRoot(
   let activeName: string | null;
   let activeInfluence: number;
   if (
-    cached !== null
+    cached !== undefined
     && cached.progress === clampedProgress
     && cached.bakedCues === input.bakedCues
     && sequencesEqual(cached.phonemes, effectivePhonemes)
-    && sequencesEqual(cached.targets, availableTargets)
   ) {
-    weights = cached.weights;
+    weights = { ...cached.weights };
     jawOpenRadians = cached.jawOpenRadians;
     frameIndex = cached.frameIndex;
     frameCount = cached.frameCount;
@@ -294,22 +292,21 @@ export function applyDialogueVisemeTimelineToRoot(
     const active = activeVisemeFromWeights(weights);
     activeName = active.name;
     activeInfluence = active.influence;
-    drivenFrameCache = {
+    drivenFrames.set(availableTargets, {
       phonemes: [...effectivePhonemes],
       progress: clampedProgress,
-      targets: [...availableTargets],
       bakedCues: input.bakedCues,
-      weights,
+      weights: { ...weights },
       jawOpenRadians,
       frameIndex,
       frameCount,
       activeName,
       activeInfluence,
-    };
+    });
   }
   const jawFraction = Math.min(1, Math.max(0, jawOpenRadians / JAW_OPEN_TEETH_CLEAR_RADIANS));
 
-  const morphMeshes = dialogueRigIndex(root)?.morphMeshes;
+  const morphMeshes = actorRigIndex(root)?.morphMeshes;
   let appliedMeshCount = 0;
   if (morphMeshes) {
     for (const mesh of morphMeshes) {
@@ -388,7 +385,7 @@ export function applyGeneratedScalarVisemeToRoot(root: MorphRootLike, weight: nu
       scaled[name] = name === result.activeTargetName ? clamped : 0;
     }
     const scaledJaw = result.jawOpenRadians * clamped;
-    const scaledMeshes = dialogueRigIndex(root)?.morphMeshes;
+    const scaledMeshes = actorRigIndex(root)?.morphMeshes;
     if (scaledMeshes) {
       for (const mesh of scaledMeshes) {
         const candidate = mesh as unknown as MorphTargetLike;
@@ -537,7 +534,7 @@ export function sampleLiveVisemeInfluencesFromRoot(root: MorphRootLike): LiveVis
       });
     }
   };
-  const index = dialogueRigIndex(root);
+  const index = actorRigIndex(root);
   if (index) {
     for (const mesh of index.morphMeshes) {
       visit(mesh as unknown as {

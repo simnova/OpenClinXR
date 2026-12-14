@@ -20,7 +20,7 @@
  */
 
 import { visemeToken } from "./morph-dict-cache.js";
-import { dialogueRigIndex } from "./rig-index-scope.js";
+import { actorRigIndex } from "./rig-index-scope.js";
 
 export type LipRoundingViseme = "O" | "U" | "CH" | "RR";
 
@@ -125,7 +125,7 @@ function sanitisedBoneName(name: string): string {
 }
 
 function findLipBones(root: LipRoundingRootLike, table: readonly LipRoundingRow[]): LipBoneLike[] {
-  const index = dialogueRigIndex(root);
+  const index = actorRigIndex(root);
   if (index) {
     const seen = new Set<LipBoneLike>();
     const wanted = new Set(table.map((row) => sanitisedBoneName(row.bone)));

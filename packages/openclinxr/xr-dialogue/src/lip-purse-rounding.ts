@@ -18,7 +18,7 @@
 
 import { lipRoundingScales, type LipRoundingRootLike } from "./lip-bone-rounding.js";
 import type { MorphTargetLike } from "./viseme-morph-apply.js";
-import { dialogueRigIndex } from "./rig-index-scope.js";
+import { actorRigIndex } from "./rig-index-scope.js";
 
 export type LipPurseViseme = "O" | "U";
 
@@ -99,7 +99,7 @@ export function applyLipPurseToRoot(
     }
     return wrote;
   };
-  const index = dialogueRigIndex(root);
+  const index = actorRigIndex(root);
   if (index) {
     let touched = 0;
     for (const mesh of index.morphMeshes) {

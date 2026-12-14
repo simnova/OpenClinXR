@@ -36,9 +36,6 @@ export function applyHumanoidEyeBoneGaze(
   if (headName === null) return;
   const head = findBonesBySanitisedName(root, headName)[0];
   if (!head) return;
-  // Only the head's ancestors feed the head-world quaternion below; the full-tree refresh the
-  // old code did here is redundant (getWorldQuaternion refreshes ancestors itself).
-  head.updateWorldMatrix(true, false);
   const headRight = LOCAL_RIGHT.clone()
     .applyQuaternion(head.getWorldQuaternion(new Quaternion()))
     .normalize();
@@ -46,7 +43,6 @@ export function applyHumanoidEyeBoneGaze(
     { landmark: "eyeL", pitch: leftPitch, yaw: leftYaw },
     { landmark: "eyeR", pitch: rightPitch, yaw: rightYaw },
   ] as const;
-  const touchedBones: Object3D[] = [];
   for (const drive of drives) {
     const eyeName = resolvePoseBone(drive.landmark, jointNames);
     if (eyeName === null) continue;
@@ -57,8 +53,6 @@ export function applyHumanoidEyeBoneGaze(
         restQuaternions.set(bone, rest);
       }
       bone.quaternion.copy(rest);
-      // Ancestors (not the whole tree) feed the parent-world quaternion; getWorldQuaternion
-      // refreshes them itself, so this stays identical to the full-tree refresh.
       const parentWorld = bone.parent ? bone.parent.getWorldQuaternion(new Quaternion()) : new Quaternion();
       const restWorldForward = LOCAL_GAZE.clone()
         .applyQuaternion(parentWorld.clone().multiply(rest))
@@ -69,12 +63,7 @@ export function applyHumanoidEyeBoneGaze(
       rotateAboutWorldAxis(bone, WORLD_UP, drive.yaw, parentInverse);
       rotateAboutWorldAxis(bone, headRight, drive.pitch, parentInverse);
       bone.rotation.setFromQuaternion(bone.quaternion);
-      touchedBones.push(bone);
     }
   }
-  // Refresh only the eye-bone subtrees. Downstream frame code (gaze cue, stance locks) reads
-  // world positions through self-updating accessors (getWorldPosition/worldToLocal) or refreshes
-  // its own chains, and the renderer updates every skeleton before drawing — so nothing relies
-  // on the whole tree having been refreshed here.
-  for (const bone of touchedBones) bone.updateMatrixWorld(true);
+  root.updateMatrixWorld(true);
 }

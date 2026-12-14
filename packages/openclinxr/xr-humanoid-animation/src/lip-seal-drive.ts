@@ -1,7 +1,6 @@
 import { Mesh } from "three";
 import type { Group } from "three";
-import { cachedDictLowerSet } from "./morph-dict-cache.js";
-import { humanoidRigIndex } from "./rig-index-scope.js";
+import { actorRigIndex, cachedDictLowerSet } from "@openclinxr/xr-dialogue/package-viseme";
 
 /** Animation-loop clock stamped on the root. Absent callers stay on frame 0. */
 export function speechFrameNowMs(root: Group): number {
@@ -94,7 +93,7 @@ export function applyLipSealForClosedViseme(
       }
     }
   };
-  const sealIndexRoot = humanoidRigIndex(root);
+  const sealIndexRoot = actorRigIndex(root);
   if (sealIndexRoot) {
     for (const mesh of sealIndexRoot.morphMeshes) writeMesh(mesh as unknown as Mesh);
     return;

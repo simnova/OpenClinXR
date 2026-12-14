@@ -17,6 +17,8 @@ type NodeSnapshot = {
   name: string;
   /** Copy of `children` at build time; identity-compared, never written to. */
   children: Object3D[];
+  influences: Mesh["morphTargetInfluences"] | null;
+  dictionary: Mesh["morphTargetDictionary"] | null;
 };
 
 /** Structural snapshot of one skinned mesh's skeleton binding. */
@@ -123,6 +125,8 @@ function buildEntry(root: Object3D): RigEntry {
     parent: node.parent,
     name: node.name,
     children: [...node.children],
+    influences: asMesh(node)?.morphTargetInfluences ?? null,
+    dictionary: asMesh(node)?.morphTargetDictionary ?? null,
   }));
   const skeletons: SkeletonSnapshot[] = skinnedMeshes.map((mesh) => {
     const bones = [...(mesh.skeleton?.bones ?? [])];
@@ -158,6 +162,9 @@ function isFresh(entry: RigEntry): boolean {
     const snap = entry.snapshots[i];
     if (node === undefined || snap === undefined) return false;
     if (node.parent !== snap.parent || node.name !== snap.name) return false;
+    const mesh = node as Partial<Mesh>;
+    if ((mesh.morphTargetInfluences ?? null) !== snap.influences) return false;
+    if ((mesh.morphTargetDictionary ?? null) !== snap.dictionary) return false;
     const children = node.children;
     if (children.length !== snap.children.length) return false;
     for (let c = 0; c < children.length; c += 1) {

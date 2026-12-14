@@ -6,6 +6,8 @@
  * Apps/ui-xr keeps "."; tools and evidence use their own entrypoints.
  */
 export { applyBlinkClosureToRoot } from "./blink-runtime-wire.js";
+export { cachedDictLowerSet, cachedDictNames, cachedResolveMorphTarget } from "./morph-dict-cache.js";
+export { actorRigIndex } from "./rig-index-scope.js";
 export { applyGazeToHumanoid } from "./gaze-drives-eyes.js";
 export type { SpeechSlotLike } from "./viseme-runtime-wire.js";
 export {

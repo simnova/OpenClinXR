@@ -2,7 +2,7 @@
 import { driveVisemeTimeline, type PhonemeCue } from "./viseme-timeline-drive.js";
 import { applyVisemeWeights, lipVisemeWeights, type MorphTargetLike } from "./viseme-morph-apply.js";
 import { compensatedSampleTimeS } from "./prepared-cue-lead.js";
-import { dialogueRigIndex } from "./rig-index-scope.js";
+import { actorRigIndex } from "./rig-index-scope.js";
 import { contactEnvelope } from "./contact-envelope.js";
 
 const STEP_S = 1 / 240;
@@ -156,7 +156,7 @@ export function applyPreparedLipDynamics<T extends Result>(result: T, root: Root
       applyVisemeWeights(mesh, lipVisemeWeights(mesh, shapedSample.weights));
     }
   };
-  const lipIndex = dialogueRigIndex(root as unknown as { traverse: (callback: (object: unknown) => void) => void; isObject3D?: unknown });
+  const lipIndex = actorRigIndex(root as unknown as { traverse: (callback: (object: unknown) => void) => void; isObject3D?: unknown });
   if (lipIndex) {
     for (const mesh of lipIndex.morphMeshes) writeMesh(mesh as unknown as MorphTargetLike & { name?: string });
   } else {

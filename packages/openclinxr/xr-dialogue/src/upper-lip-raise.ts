@@ -30,7 +30,7 @@ export const UPPER_LIP_RAISE_GAINS: Readonly<Record<string, number>> = { viseme_
 /** Legacy scalar: the aa entry of the gain table (kept for the wire test (i)). */
 export const UPPER_LIP_RAISE_GAIN = UPPER_LIP_RAISE_GAINS["viseme_aa"];
 
-import { dialogueRigIndex } from "./rig-index-scope.js";
+import { actorRigIndex } from "./rig-index-scope.js";
 
 export type UpperLipRaiseRootLike = {
   traverse: (callback: (object: unknown) => void) => void;
@@ -72,7 +72,7 @@ export function applyUpperLipRaiseToRoot(
     influences[index] = value;
     return true;
   };
-  const index = dialogueRigIndex(root);
+  const index = actorRigIndex(root);
   if (index) {
     let hosts = 0;
     for (const mesh of index.morphMeshes) {
