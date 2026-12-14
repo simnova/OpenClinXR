@@ -1,0 +1,64 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Matrix4 } from "three";
+import type { StrandHairData } from "./strand-hair-file.js";
+import { createStrandHairMotion, type StrandHairStep } from "./strand-hair-motion.js";
+
+const data = {
+  guideCount: 1, pointsPerGuide: 2, frizz: 0, skull: null,
+  guides: new Float32Array([0, 0.1, 0, 0, 0, 0.05, 0, 1]),
+} as unknown as StrandHairData;
+
+class SlowWorker {
+  static last: SlowWorker;
+  steps: StrandHairStep[] = [];
+  onmessage: ((event: { data: Float32Array }) => void) | null = null;
+  terminate = vi.fn();
+  constructor() { SlowWorker.last = this; }
+  postMessage(message: { step?: StrandHairStep }): void { if (message.step) this.steps.push(message.step); }
+  reply(): void { this.onmessage?.({ data: (this.steps.at(-1) as StrandHairStep).out }); }
+}
+
+describe("createStrandHairMotion", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("has one step under way at a time and passes on the time it skipped", () => {
+    vi.stubGlobal("Worker", SlowWorker);
+    const publish = vi.fn();
+    const motion = createStrandHairMotion(data, publish);
+    const head = new Matrix4();
+    motion.step(head, 0.01, 0.01, false, true);
+    motion.step(head, 0.01, 0.02, false, false);
+    motion.step(head, 0.01, 0.03, false, false);
+    const worker = SlowWorker.last;
+    expect(worker.steps.map((s) => [s.dt, s.reset])).toEqual([[0.01, true]]);
+    worker.reply();
+    expect(publish).toHaveBeenCalledTimes(1);
+    motion.step(head, 0.01, 0.04, false, false);
+    expect(worker.steps[1]?.dt).toBeCloseTo(0.03);
+    motion.dispose();
+    expect(worker.terminate).toHaveBeenCalled();
+  });
+
+  it("drops a reply from before a restart and still restarts", () => {
+    vi.stubGlobal("Worker", SlowWorker);
+    const publish = vi.fn();
+    const motion = createStrandHairMotion(data, publish);
+    const head = new Matrix4();
+    motion.step(head, 0.01, 0.01, false, true);
+    motion.step(head, 0.01, 1, false, true);
+    const worker = SlowWorker.last;
+    worker.reply();
+    expect(publish).not.toHaveBeenCalled();
+    motion.step(head, 0.01, 1.01, false, false);
+    expect(worker.steps[1]?.reset).toBe(true);
+    worker.reply();
+    expect(publish).toHaveBeenCalledTimes(1);
+  });
+
+  it("steps in place where there are no workers", () => {
+    vi.stubGlobal("Worker", undefined);
+    const publish = vi.fn();
+    createStrandHairMotion(data, publish).step(new Matrix4(), 0.01, 0.01, false, true);
+    expect(Array.from(publish.mock.calls[0]?.[0] as Float32Array).slice(0, 3)).toEqual([0, expect.closeTo(0.1), 0]);
+  });
+});

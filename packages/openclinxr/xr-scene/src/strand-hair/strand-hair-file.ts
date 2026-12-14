@@ -1,0 +1,529 @@
+/** Parse and validate `.cxrhair` strand-hair assets (docs/HAIR_FORMAT.md). */
+
+const MAGIC = "CXRH";
+const VERSION = 1;
+const HEADER_SIZE = 64;
+const CHILD_SIZE = 24;
+const LOD_SIZE = 24;
+const SKULL_SIZE = 96;
+
+const MAX_GUIDES = 65535;
+const MAX_POINTS = 1024;
+const MAX_LODS = 16;
+const MAX_CHILDREN = 1 << 24;
+
+/** One level of detail: which strands to draw and whether they are simulated. */
+export type StrandHairLod = {
+  source: 0 | 1;
+  strands: number;
+  segments: number;
+  widthScale: number;
+  maxDistance: number;
+  physics: boolean;
+  gravity: boolean;
+};
+
+/** Optional skull ellipsoid plus star-shaped head shell for collision. */
+export type StrandHairSkull = {
+  centre: [number, number, number];
+  radii: [number, number, number];
+  hairline: Float32Array;
+  tint: number;
+  shell: { nEl: number; nAz: number; k: Float32Array } | null;
+};
+
+/** Validated `.cxrhair` asset; guides is a view over the input buffer. */
+export type StrandHairData = {
+  guideCount: number;
+  pointsPerGuide: number;
+  childCount: number;
+  baseWidth: number;
+  tipWidth: number;
+  clump: number;
+  frizz: number;
+  boundsMin: [number, number, number];
+  boundsMax: [number, number, number];
+  guides: Float32Array;
+  childG0: Uint16Array;
+  childG1: Uint16Array;
+  childG2: Uint16Array;
+  childW0: Float32Array;
+  childW1: Float32Array;
+  childSeed: Uint32Array;
+  childLengthScale: Float32Array;
+  lods: StrandHairLod[];
+  skull: StrandHairSkull | null;
+};
+
+function fail(message: string): never {
+  throw new Error(`strand-hair: ${message}`);
+}
+
+function magicOf(view: DataView): string {
+  return String.fromCharCode(view.getUint8(0), view.getUint8(1), view.getUint8(2), view.getUint8(3));
+}
+
+/** Parse and validate a `.cxrhair` buffer; throws on any malformed input. */
+export function parseStrandHair(buffer: ArrayBuffer): StrandHairData {
+  if (buffer.byteLength < HEADER_SIZE) fail(`too short (${buffer.byteLength} B)`);
+  const view = new DataView(buffer);
+  if (magicOf(view) !== MAGIC) fail("bad magic");
+  if (view.getUint32(4, true) !== VERSION) fail(`unsupported version ${view.getUint32(4, true)}`);
+  const guideCount = view.getUint32(8, true);
+  const pointsPerGuide = view.getUint32(12, true);
+  const childCount = view.getUint32(16, true);
+  const lodCount = view.getUint32(20, true);
+  if (guideCount === 0 || guideCount > MAX_GUIDES) fail(`guide count ${guideCount} out of range`);
+  if (pointsPerGuide < 2 || pointsPerGuide > MAX_POINTS) {
+    fail(`points per guide ${pointsPerGuide} out of range`);
+  }
+  if (lodCount === 0 || lodCount > MAX_LODS || childCount > MAX_CHILDREN) {
+    fail("LOD or child count out of range");
+  }
+  const baseWidth = view.getFloat32(24, true);
+  const tipWidth = view.getFloat32(28, true);
+  const clump = view.getFloat32(32, true);
+  const frizz = view.getFloat32(36, true);
+  const boundsMin: [number, number, number] = [
+    view.getFloat32(40, true), view.getFloat32(44, true), view.getFloat32(48, true)];
+  const boundsMax: [number, number, number] = [
+    view.getFloat32(52, true), view.getFloat32(56, true), view.getFloat32(60, true)];
+  for (const v of [baseWidth, tipWidth, clump, frizz, ...boundsMin, ...boundsMax]) {
+    if (!Number.isFinite(v)) fail("non-finite header value");
+  }
+
+  let offset = HEADER_SIZE;
+  const guideFloats = guideCount * pointsPerGuide * 4;
+  const guideBytes = guideFloats * 4;
+  if (buffer.byteLength < offset + guideBytes) fail("truncated guides");
+  const guides = new Float32Array(buffer, offset, guideFloats);
+  for (let g = 0; g < guideCount; g++) {
+    let prevW = 0;
+    for (let i = 0; i < pointsPerGuide; i++) {
+      const b = (g * pointsPerGuide + i) * 4;
+      const x = guides[b] as number;
+      const y = guides[b + 1] as number;
+      const z = guides[b + 2] as number;
+      const w = guides[b + 3] as number;
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
+        fail(`guide ${g} point ${i} has non-finite position`);
+      }
+      if (!Number.isFinite(w) || w < 0 || w > 1) fail(`guide ${g} point ${i} has w ${w} outside [0,1]`);
+      if (i === 0 && w !== 0) fail(`guide ${g} root has w ${w} (must be 0)`);
+      if (w < prevW) fail(`guide ${g} w decreases at point ${i}`);
+      prevW = w;
+    }
+  }
+  offset += guideBytes;
+
+  if (buffer.byteLength < offset + childCount * CHILD_SIZE) fail("truncated children");
+  const childG0 = new Uint16Array(childCount);
+  const childG1 = new Uint16Array(childCount);
+  const childG2 = new Uint16Array(childCount);
+  const childW0 = new Float32Array(childCount);
+  const childW1 = new Float32Array(childCount);
+  const childSeed = new Uint32Array(childCount);
+  const childLengthScale = new Float32Array(childCount);
+  for (let c = 0; c < childCount; c++) {
+    const b = offset + c * CHILD_SIZE;
+    const g0 = view.getUint16(b, true);
+    const g1 = view.getUint16(b + 2, true);
+    const g2 = view.getUint16(b + 4, true);
+    const w0 = view.getFloat32(b + 8, true);
+    const w1 = view.getFloat32(b + 12, true);
+    const seed = view.getUint32(b + 16, true);
+    const lengthScale = view.getFloat32(b + 20, true);
+    if (g0 >= guideCount || g1 >= guideCount || g2 >= guideCount) {
+      fail(`child ${c} references guide out of range`);
+    }
+    if (!Number.isFinite(w0) || !Number.isFinite(w1) || !Number.isFinite(lengthScale)) {
+      fail(`child ${c} has non-finite weights`);
+    }
+    if (w0 < -1e-6 || w1 < -1e-6 || w0 + w1 > 1 + 1e-6) fail(`child ${c} has invalid weights`);
+    childG0[c] = g0;
+    childG1[c] = g1;
+    childG2[c] = g2;
+    childW0[c] = w0;
+    childW1[c] = w1;
+    childSeed[c] = seed;
+    childLengthScale[c] = lengthScale;
+  }
+  offset += childCount * CHILD_SIZE;
+
+  if (buffer.byteLength < offset + lodCount * LOD_SIZE) fail("truncated LODs");
+  const lods: StrandHairLod[] = [];
+  for (let l = 0; l < lodCount; l++) {
+    const b = offset + l * LOD_SIZE;
+    const source = view.getUint32(b, true);
+    const strands = view.getUint32(b + 4, true);
+    const segments = view.getUint32(b + 8, true);
+    const widthScale = view.getFloat32(b + 12, true);
+    const maxDistance = view.getFloat32(b + 16, true);
+    const dynamics = view.getFloat32(b + 20, true);
+    let physics = false;
+    let gravity = false;
+    if (dynamics === 0 || dynamics === 4) {
+      physics = true;
+      gravity = true;
+    } else if (dynamics === 2) {
+      physics = true;
+    } else if (dynamics !== 1) {
+      fail(`lod ${l} invalid dynamics ${dynamics}`);
+    }
+    if (source !== 0 && source !== 1) fail(`lod ${l} unknown source ${source}`);
+    if (source === 0 && (strands === 0 || strands > childCount)) {
+      fail(`lod ${l} strand count ${strands} out of range`);
+    }
+    if (source === 1 && strands !== guideCount) fail(`lod ${l} guide count mismatch`);
+    if (segments === 0 || !(widthScale > 0)) fail(`lod ${l} invalid segments/width`);
+    if (!Number.isFinite(maxDistance) && maxDistance !== Infinity) fail(`lod ${l} bad max distance`);
+    if (l > 0 && maxDistance < (lods[l - 1] as StrandHairLod).maxDistance) {
+      fail(`lod ${l} distances not ascending`);
+    }
+    lods.push({ source, strands, segments, widthScale, maxDistance, physics, gravity });
+  }
+  offset += lodCount * LOD_SIZE;
+  if ((lods[lods.length - 1] as StrandHairLod).maxDistance !== Infinity) {
+    fail("last lod must have +Inf max distance");
+  }
+
+  const skull = readSkull(view, buffer, offset);
+  return {
+    guideCount, pointsPerGuide, childCount, baseWidth, tipWidth, clump, frizz,
+    boundsMin, boundsMax, guides,
+    childG0, childG1, childG2, childW0, childW1, childSeed, childLengthScale,
+    lods, skull,
+  };
+}
+
+function readSkull(view: DataView, buffer: ArrayBuffer, offset: number): StrandHairSkull | null {
+  if (offset === buffer.byteLength) return null;
+  if (buffer.byteLength < offset + SKULL_SIZE) fail("truncated skull chunk");
+  if (magicOf4(view, offset) !== "SKUL") fail("unknown trailing data");
+  const f = (i: number): number => view.getFloat32(offset + 4 + i * 4, true);
+  const centre: [number, number, number] = [f(0), f(1), f(2)];
+  const radii: [number, number, number] = [f(3), f(4), f(5)];
+  const hairline = new Float32Array(16);
+  for (let i = 0; i < 16; i++) hairline[i] = f(6 + i);
+  const tint = view.getFloat32(offset + 92, true);
+  for (const v of [...centre, ...radii, ...hairline, tint]) {
+    if (!Number.isFinite(v)) fail("non-finite skull value");
+  }
+  for (const v of radii) {
+    if (!(v > 0.01 && v < 1)) fail(`skull radius ${v} out of range`);
+  }
+  if (!(tint >= 0 && tint <= 1)) fail(`scalp tint ${tint} out of range`);
+  offset += SKULL_SIZE;
+  const shell = readShell(view, buffer, offset);
+  return { centre, radii, hairline, tint, shell: shell.shell };
+}
+
+function readShell(
+  view: DataView, buffer: ArrayBuffer, offset: number,
+): { shell: StrandHairSkull["shell"]; end: number } {
+  if (offset === buffer.byteLength) return { shell: null, end: offset };
+  if (buffer.byteLength < offset + 12) fail("truncated shell chunk");
+  if (magicOf4(view, offset) !== "SHEL") fail("unknown trailing data after skull chunk");
+  const nEl = view.getUint32(offset + 4, true);
+  const nAz = view.getUint32(offset + 8, true);
+  if (nEl < 4 || nEl > 64 || nAz < 8 || nAz > 128) fail(`shell size ${nEl}x${nAz} out of range`);
+  if (buffer.byteLength < offset + 12 + nEl * nAz * 4) fail("truncated shell chunk");
+  const k = new Float32Array(nEl * nAz);
+  for (let i = 0; i < nEl * nAz; i++) {
+    const v = view.getFloat32(offset + 12 + i * 4, true);
+    if (!(v >= 0.3 && v <= 2.0)) fail(`shell k ${v} out of range`);
+    k[i] = v;
+  }
+  const end = offset + 12 + nEl * nAz * 4;
+  if (end !== buffer.byteLength) fail("unknown trailing data after shell chunk");
+  return { shell: { nEl, nAz, k }, end };
+}
+
+function magicOf4(view: DataView, offset: number): string {
+  return String.fromCharCode(
+    view.getUint8(offset), view.getUint8(offset + 1), view.getUint8(offset + 2), view.getUint8(offset + 3));
+}
+
+function pcgHash(v: number): number {  v = (Math.imul(v, 747796405) + 2891336453) >>> 0;
+  const word = Math.imul((((v >>> ((v >>> 28) + 4)) ^ v) >>> 0), 277803737) >>> 0;
+  return ((word >>> 22) ^ word) >>> 0;
+}
+
+function rand01(seed: number, k: number): number {
+  return pcgHash((seed ^ Math.imul(k, 0x9E3779B9)) >>> 0) / 4294967296;
+}
+
+function guideAt(data: StrandHairData, guide: number, s: number): [number, number, number] {
+  const p = data.pointsPerGuide;
+  const x = Math.min(Math.max(s, 0), 1) * (p - 1);
+  const i = Math.min(Math.floor(x), p - 2);
+  const f = x - i;
+  const base = (guide * p + i) * 4;
+  const g = data.guides;
+  return [
+    (g[base] as number) * (1 - f) + (g[base + 4] as number) * f,
+    (g[base + 1] as number) * (1 - f) + (g[base + 5] as number) * f,
+    (g[base + 2] as number) * (1 - f) + (g[base + 6] as number) * f,
+  ];
+}
+
+/**
+ * Reference reconstruction of child `c` at `t` in [0,1]; mirrors
+ * internal/hair.ChildPoint and the vertex shader's hairStrandPoint.
+ */
+export function childPoint(data: StrandHairData, child: number, t: number): [number, number, number] {
+  if (!Number.isInteger(child) || child < 0 || child >= data.childCount) fail(`child ${child} out of range`);
+  const w0 = data.childW0[child] as number;
+  const w1 = data.childW1[child] as number;
+  const w2 = 1 - w0 - w1;
+  const s = t * (data.childLengthScale[child] as number);
+  const guides = [
+    data.childG0[child] as number, data.childG1[child] as number, data.childG2[child] as number];
+  const weights = [w0, w1, w2];
+  const gp0 = guideAt(data, guides[0] as number, s);
+  const gp1 = guideAt(data, guides[1] as number, s);
+  const gp2 = guideAt(data, guides[2] as number, s);
+  const gps = [gp0, gp1, gp2];
+  const p: [number, number, number] = [0, 0, 0];
+  for (let j = 0; j < 3; j++) {
+    const gp = gps[j] as [number, number, number];
+    const w = weights[j] as number;
+    p[0] += w * (gp[0] as number);
+    p[1] += w * (gp[1] as number);
+    p[2] += w * (gp[2] as number);
+  }
+  const clumpT = data.clump * t;
+  p[0] += ((gp0[0] as number) - (p[0] as number)) * clumpT;
+  p[1] += ((gp0[1] as number) - (p[1] as number)) * clumpT;
+  p[2] += ((gp0[2] as number) - (p[2] as number)) * clumpT;
+  if (data.frizz > 0) {
+    const seed = data.childSeed[child] as number;
+    const freq = 2 + 3 * rand01(seed, 8);
+    const sa = Math.sin(2 * Math.PI * (freq * t + rand01(seed, 0)));
+    const cb = Math.cos(2 * Math.PI * (freq * t + rand01(seed, 1)));
+    const amp = data.frizz * t;
+    for (let a = 0; a < 3; a++) {
+      const av = rand01(seed, 2 + a) * 2 - 1;
+      const bv = rand01(seed, 5 + a) * 2 - 1;
+      (p as number[])[a] = (p[a] as number) + amp * (sa * av + cb * bv);
+    }
+  }
+  return p;
+}
+
+/** Least-squares sphere through the guide roots (fallback skull when no chunk). */
+export function fitSphere(
+  guides: Float32Array, g: number, p: number,
+): { centre: [number, number, number]; radius: number } {
+  const a: number[][] = [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0]];
+  for (let guide = 0; guide < g; guide++) {
+    const b = (guide * p) * 4;
+    const x = guides[b] as number;
+    const y = guides[b + 1] as number;
+    const z = guides[b + 2] as number;
+    const row = [2 * x, 2 * y, 2 * z, 1];
+    const rhs = x * x + y * y + z * z;
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        (a[r] as number[])[c] = ((a[r] as number[])[c] as number) + (row[r] as number) * (row[c] as number);
+      }
+      (a[r] as number[])[4] = ((a[r] as number[])[4] as number) + (row[r] as number) * rhs;
+    }
+  }
+  for (let col = 0; col < 4; col++) {
+    let piv = col;
+    for (let r = col + 1; r < 4; r++) {
+      if (Math.abs((a[r] as number[])[col] as number) > Math.abs((a[piv] as number[])[col] as number)) piv = r;
+    }
+    const tmp = a[col] as number[];
+    a[col] = a[piv] as number[];
+    a[piv] = tmp;
+    const div = (a[col] as number[])[col] as number;
+    for (let r = 0; r < 4; r++) {
+      if (r === col) continue;
+      const f = ((a[r] as number[])[col] as number) / div;
+      for (let c = col; c < 5; c++) {
+        (a[r] as number[])[c] = ((a[r] as number[])[c] as number) - f * ((a[col] as number[])[c] as number);
+      }
+    }
+  }
+  const cx = ((a[0] as number[])[4] as number) / ((a[0] as number[])[0] as number);
+  const cy = ((a[1] as number[])[4] as number) / ((a[1] as number[])[1] as number);
+  const cz = ((a[2] as number[])[4] as number) / ((a[2] as number[])[2] as number);
+  const kk = ((a[3] as number[])[4] as number) / ((a[3] as number[])[3] as number);
+  return { centre: [cx, cy, cz], radius: Math.sqrt(Math.max(kk + cx * cx + cy * cy + cz * cz, 1e-8)) };
+}
+
+/** Baked head-local occlusion volume: per-cell transmittance to the groom boundary. */
+export type HairOcclusion = {
+  nx: number;
+  ny: number;
+  nz: number;
+  min: [number, number, number];
+  cell: number;
+  /** RGBA8: +x/+y/+z transmittance in RGB, 255 in A. */
+  plus: Uint8Array;
+  /** RGBA8: -x/-y/-z transmittance in RGB, 255 in A. */
+  minus: Uint8Array;
+};
+
+/** Beer-Lambert extinction scale applied to the baked occlusion volume. */
+export const OCCLUSION_K = 1.0;
+/** Per-cell optical depth added inside the skull: opaque after one cell. */
+const SKULL_SOLID_DEPTH = 25.0;
+/** Longest grid side in cells; every axis shares one cell size. */
+export const OCCLUSION_CELLS = 48;
+/** Uniform groom sample cap; densities scale up to the LOD0 strand count. */
+export const OCCLUSION_SAMPLES = 12000;
+/** Segments sampled per strand when accumulating optical density. */
+const OCCLUSION_STRAND_SAMPLES = 16;
+
+/**
+ * Bake an occlusion volume from the REST pose on the CPU: a head-local grid
+ * over the groom bounds where each cell holds summed strand length times width
+ * over cell volume (plus the skull interior as opaque), converted to
+ * transmittance exp(-k*depth) along six axes with prefix sums in linear time.
+ */
+export function bakeHairOcclusion(data: StrandHairData): HairOcclusion {
+  const min: [number, number, number] = [data.boundsMin[0], data.boundsMin[1], data.boundsMin[2]];
+  const ext = [0, 1, 2].map((d) => Math.max(1e-6, data.boundsMax[d] as number - (min[d] as number)));
+  const longest = Math.max(ext[0] as number, ext[1] as number, ext[2] as number);
+  const cell = Math.max(longest / OCCLUSION_CELLS, 1e-6);
+  const nx = Math.max(1, Math.ceil((ext[0] as number) / cell));
+  const ny = Math.max(1, Math.ceil((ext[1] as number) / cell));
+  const nz = Math.max(1, Math.ceil((ext[2] as number) / cell));
+  const rho = new Float64Array(nx * ny * nz);
+  const vol = cell * cell * cell;
+  const at = (x: number, y: number, z: number): number => (z * ny + y) * nx + x;
+  const deposit = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, w: number): void => {
+    const len = Math.hypot(bx - ax, by - ay, bz - az);
+    if (!(len > 0)) return;
+    const mx = (ax + bx) / 2;
+    const my = (ay + by) / 2;
+    const mz = (az + bz) / 2;
+    const ix = Math.min(nx - 1, Math.max(0, Math.floor((mx - (min[0] as number)) / cell)));
+    const iy = Math.min(ny - 1, Math.max(0, Math.floor((my - (min[1] as number)) / cell)));
+    const iz = Math.min(nz - 1, Math.max(0, Math.floor((mz - (min[2] as number)) / cell)));
+    rho[at(ix, iy, iz)] = (rho[at(ix, iy, iz)] as number) + (len * w) / vol;
+  };
+
+  const lod0 = data.lods[0];
+  const width = data.baseWidth * (lod0 ? lod0.widthScale : 1);
+  if (!lod0 || lod0.source === 1) {
+    const total = data.guideCount;
+    const n = Math.min(total, OCCLUSION_SAMPLES);
+    const scale = total / Math.max(n, 1);
+    const step = Math.max(1, Math.floor(data.pointsPerGuide / 32));
+    for (let s = 0; s < n; s++) {
+      const g = Math.min(total - 1, Math.floor((s * total) / n));
+      let px = 0;
+      let py = 0;
+      let pz = 0;
+      let first = true;
+      for (let i = 0; i < data.pointsPerGuide; i += step) {
+        const b = (g * data.pointsPerGuide + i) * 4;
+        const x = data.guides[b] as number;
+        const y = data.guides[b + 1] as number;
+        const z = data.guides[b + 2] as number;
+        if (!first) deposit(px, py, pz, x, y, z, width * scale);
+        px = x;
+        py = y;
+        pz = z;
+        first = false;
+      }
+      const b = (g * data.pointsPerGuide + data.pointsPerGuide - 1) * 4;
+      deposit(px, py, pz, data.guides[b] as number, data.guides[b + 1] as number, data.guides[b + 2] as number, width * scale);
+    }
+  } else {
+    const total = lod0.strands;
+    const n = Math.min(data.childCount, OCCLUSION_SAMPLES);
+    const scale = total / Math.max(n, 1);
+    for (let s = 0; s < n; s++) {
+      const c = Math.min(data.childCount - 1, Math.floor((s * data.childCount) / n));
+      let prev = childPoint(data, c, 0);
+      for (let i = 1; i <= OCCLUSION_STRAND_SAMPLES; i++) {
+        const cur = childPoint(data, c, i / OCCLUSION_STRAND_SAMPLES);
+        deposit(prev[0], prev[1], prev[2], cur[0], cur[1], cur[2], width * scale);
+        prev = cur;
+      }
+    }
+  }
+
+  const skull = data.skull;
+  const fit = skull ? null : fitSphere(data.guides, data.guideCount, data.pointsPerGuide);
+  const centre: [number, number, number] = skull
+    ? [skull.centre[0], skull.centre[1], skull.centre[2]]
+    : (fit as { centre: [number, number, number] }).centre;
+  const fr = fit?.radius ?? 0.1;
+  const rr: [number, number, number] = skull
+    ? [skull.radii[0], skull.radii[1], skull.radii[2]]
+    : [fr, fr, fr];
+  for (let z = 0; z < nz; z++) {
+    for (let y = 0; y < ny; y++) {
+      for (let x = 0; x < nx; x++) {
+        const cx = (min[0] as number) + (x + 0.5) * cell;
+        const cy = (min[1] as number) + (y + 0.5) * cell;
+        const cz = (min[2] as number) + (z + 0.5) * cell;
+        const e0 = (cx - centre[0]) / rr[0];
+        const e1 = (cy - centre[1]) / rr[1];
+        const e2 = (cz - centre[2]) / rr[2];
+        if (e0 * e0 + e1 * e1 + e2 * e2 < 1) {
+          const i = at(x, y, z);
+          rho[i] = (rho[i] as number) + SKULL_SOLID_DEPTH / cell;
+        }
+      }
+    }
+  }
+
+  const count = nx * ny * nz;
+  const plus = new Uint8Array(count * 4);
+  const minus = new Uint8Array(count * 4);
+  const quant = (acc: number): number => Math.round(255 * Math.min(1, Math.exp(-OCCLUSION_K * acc)));
+  for (let i = 0; i < count; i++) {
+    plus[i * 4 + 3] = 255;
+    minus[i * 4 + 3] = 255;
+  }
+  for (let z = 0; z < nz; z++) {
+    for (let y = 0; y < ny; y++) {
+      let acc = 0;
+      for (let x = nx - 1; x >= 0; x--) {
+        acc += (rho[at(x, y, z)] as number) * cell;
+        plus[at(x, y, z) * 4] = quant(acc);
+      }
+      acc = 0;
+      for (let x = 0; x < nx; x++) {
+        acc += (rho[at(x, y, z)] as number) * cell;
+        minus[at(x, y, z) * 4] = quant(acc);
+      }
+    }
+  }
+  for (let z = 0; z < nz; z++) {
+    for (let x = 0; x < nx; x++) {
+      let acc = 0;
+      for (let y = ny - 1; y >= 0; y--) {
+        acc += (rho[at(x, y, z)] as number) * cell;
+        plus[at(x, y, z) * 4 + 1] = quant(acc);
+      }
+      acc = 0;
+      for (let y = 0; y < ny; y++) {
+        acc += (rho[at(x, y, z)] as number) * cell;
+        minus[at(x, y, z) * 4 + 1] = quant(acc);
+      }
+    }
+  }
+  for (let y = 0; y < ny; y++) {
+    for (let x = 0; x < nx; x++) {
+      let acc = 0;
+      for (let z = nz - 1; z >= 0; z--) {
+        acc += (rho[at(x, y, z)] as number) * cell;
+        plus[at(x, y, z) * 4 + 2] = quant(acc);
+      }
+      acc = 0;
+      for (let z = 0; z < nz; z++) {
+        acc += (rho[at(x, y, z)] as number) * cell;
+        minus[at(x, y, z) * 4 + 2] = quant(acc);
+      }
+    }
+  }
+  return { nx, ny, nz, min, cell, plus, minus };
+}

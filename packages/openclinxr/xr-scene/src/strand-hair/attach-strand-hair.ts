@@ -1,0 +1,95 @@
+/** Replace an actor's card hair with strands on hosts that can draw them. */
+
+import { type Camera, Matrix4, type Material, type Object3D, type Scene, type SkinnedMesh, Vector3, type WebGLRenderer } from "three";
+import { createStrandHair, type StrandHair } from "./strand-hair.js";
+import { parseStrandHair } from "./strand-hair-file.js";
+
+/** One actor's entry in `generated-humanoids/strand-hair.json`, keyed by GLB file name. */
+export type StrandHairAttachment = {
+  /** File name of the `.cxrhair`, beside that index. */
+  file: string;
+  color: string;
+  headBone: string;
+  /** Row-major: groom space to head bone. */
+  headLocalToBone: number[];
+};
+
+const materialNames = (mesh: SkinnedMesh): string =>
+  (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map((m: Material) => m.name).join(" ");
+
+/** Skin triangles of the head in groom space, read through the skin's bind pose. */
+function headTriangles(meshes: SkinnedMesh[], headBone: string, boneToGroom: Matrix4): Float32Array {
+  const out: number[] = [];
+  const v = new Vector3();
+  for (const mesh of meshes) {
+    const bone = mesh.skeleton.bones.findIndex((b) => b.name === headBone);
+    const inverse = mesh.skeleton.boneInverses[bone];
+    const position = mesh.geometry.getAttribute("position");
+    const joints = mesh.geometry.getAttribute("skinIndex");
+    const weights = mesh.geometry.getAttribute("skinWeight");
+    const index = mesh.geometry.getIndex();
+    if (!inverse || !index) continue;
+    const toGroom = boneToGroom.clone().multiply(inverse).multiply(mesh.bindMatrix);
+    const onHead = (i: number): boolean => {
+      let sum = 0;
+      for (let k = 0; k < 4; k++) if (joints.getComponent(i, k) === bone) sum += weights.getComponent(i, k);
+      return sum > 0.5;
+    };
+    for (let t = 0; t < index.count; t += 3) {
+      const tri = [index.getX(t), index.getX(t + 1), index.getX(t + 2)];
+      if (!tri.every(onHead)) continue;
+      for (const i of tri) {
+        v.fromBufferAttribute(position, i).applyMatrix4(toGroom);
+        out.push(v.x, v.y, v.z);
+      }
+    }
+  }
+  return new Float32Array(out);
+}
+
+/** Hang strands on the actor's head bone and hide its card hair. Throws before changing anything. */
+export function attachStrandHair(actor: Object3D, bytes: ArrayBuffer, attachment: StrandHairAttachment): StrandHair {
+  const skinned: SkinnedMesh[] = [];
+  actor.traverse((o) => {
+    if ((o as SkinnedMesh).isSkinnedMesh) skinned.push(o as SkinnedMesh);
+  });
+  const cards = skinned.filter((m) => /fitted_hair/.test(materialNames(m)));
+  const skin = skinned.filter((m) => /mpfb_skin/.test(materialNames(m)));
+  const bone = skin[0]?.skeleton.bones.find((b) => b.name === attachment.headBone);
+  if (!bone || cards.length === 0) throw new Error("strand hair: actor has no head bone or no card hair");
+  if (attachment.headLocalToBone.length !== 16) throw new Error("strand hair: headLocalToBone needs 16 numbers");
+  const groomToBone = new Matrix4().fromArray(attachment.headLocalToBone).transpose();
+  const hair = createStrandHair(parseStrandHair(bytes), {
+    color: attachment.color,
+    headTriangles: headTriangles(skin, attachment.headBone, groomToBone.clone().invert()),
+  });
+  hair.object.name = "strand_hair";
+  hair.object.matrixAutoUpdate = false;
+  hair.object.matrix.copy(groomToBone);
+  bone.add(hair.object);
+  for (const mesh of cards) mesh.visible = false;
+  driveFromScene(hair, bone);
+  return hair;
+}
+
+/** Step the strands once per frame from the scene's own render hook. */
+function driveFromScene(hair: StrandHair, bone: Object3D): void {
+  const start = (): void => {
+    let root: Object3D = bone;
+    while (root.parent) root = root.parent;
+    if (!(root as Scene).isScene) {
+      requestAnimationFrame(start);
+      return;
+    }
+    const scene = root as Scene;
+    const previous = scene.onBeforeRender;
+    let last = performance.now();
+    scene.onBeforeRender = function strandHairFrame(renderer, s, camera, ...rest) {
+      const now = performance.now();
+      hair.update(camera as Camera, renderer as WebGLRenderer, Math.min((now - last) / 1000, 0.1), now / 1000);
+      last = now;
+      previous.call(this, renderer, s, camera, ...rest);
+    };
+  };
+  start();
+}

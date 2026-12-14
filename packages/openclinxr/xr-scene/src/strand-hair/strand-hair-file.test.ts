@@ -1,0 +1,369 @@
+/** Parser round trip, rejection cases, and childPoint parity with the Metal/Go reference. */
+
+import { describe, expect, it } from "vitest";
+import { bakeHairOcclusion, childPoint, parseStrandHair } from "./strand-hair-file.js";
+import type { StrandHairData } from "./strand-hair-file.js";
+
+const G = 3;
+const P = 4;
+
+function guideW(i: number): number {
+  return i / (P - 1);
+}
+
+function buildFile(over: {
+  dynamics?: number[];
+  maxDist?: number[];
+  patch?: (view: DataView) => void;
+  trailing?: number[];
+  skull?: boolean;
+  shellK?: number;
+  guideAt?: (g: number, i: number) => [number, number, number, number];
+} = {}): ArrayBuffer {
+  const dynamics = over.dynamics ?? [4, 1];
+  const maxDist = over.maxDist ?? [1, Infinity];
+  const guideAt = over.guideAt ?? ((g, i) => [0.05 * g + 0.001 * i, 0.1 - 0.02 * i, 0.01 * (g - i), guideW(i)]);
+  const childCount = 2;
+  const lodCount = 2;
+  const skullBytes = over.skull === false ? 0 : 96;
+  const shellBytes = over.shellK === undefined ? 0 : 12 + 4 * 4 * 8;
+  const size = 64 + G * P * 16 + childCount * 24 + lodCount * 24 + skullBytes + shellBytes +
+    (over.trailing?.length ?? 0);
+  const buffer = new ArrayBuffer(size);
+  const view = new DataView(buffer);
+  const text = new TextEncoder().encode("CXRH");
+  for (let i = 0; i < 4; i++) view.setUint8(i, text[i] as number);
+  view.setUint32(4, 1, true);
+  view.setUint32(8, G, true);
+  view.setUint32(12, P, true);
+  view.setUint32(16, childCount, true);
+  view.setUint32(20, lodCount, true);
+  view.setFloat32(24, 0.0002, true);
+  view.setFloat32(28, 0.3, true);
+  view.setFloat32(32, 0.35, true);
+  view.setFloat32(36, 0.004, true);
+  const kids: Array<[number, number, number, number, number, number, number]> = [
+    [0, 1, 2, 0.4, 0.3, 7, 1],
+    [2, 0, 1, 0.5, 0.2, 9, 0.9],
+  ];
+  let offset = 64;
+  for (let g = 0; g < G; g++) {
+    for (let i = 0; i < P; i++) {
+      const p = guideAt(g, i);
+      view.setFloat32(offset, p[0], true);
+      view.setFloat32(offset + 4, p[1], true);
+      view.setFloat32(offset + 8, p[2], true);
+      view.setFloat32(offset + 12, p[3], true);
+      offset += 16;
+    }
+  }
+  kids.forEach((k, c) => {
+    const b = offset + c * 24;
+    view.setUint16(b, k[0], true);
+    view.setUint16(b + 2, k[1], true);
+    view.setUint16(b + 4, k[2], true);
+    view.setFloat32(b + 8, k[3], true);
+    view.setFloat32(b + 12, k[4], true);
+    view.setUint32(b + 16, k[5], true);
+    view.setFloat32(b + 20, k[6], true);
+  });
+  offset += childCount * 24;
+  const lods = [
+    { source: 0, strands: 2, segments: 3, width: 1 },
+    { source: 1, strands: G, segments: 3, width: 4 },
+  ];
+  lods.forEach((l, li) => {
+    const b = offset + li * 24;
+    view.setUint32(b, l.source, true);
+    view.setUint32(b + 4, l.strands, true);
+    view.setUint32(b + 8, l.segments, true);
+    view.setFloat32(b + 12, l.width, true);
+    view.setFloat32(b + 16, maxDist[li] as number, true);
+    view.setFloat32(b + 20, dynamics[li] as number, true);
+  });
+  offset += lodCount * 24;
+  if (over.skull !== false) {
+    const tag = new TextEncoder().encode("SKUL");
+    for (let i = 0; i < 4; i++) view.setUint8(offset + i, tag[i] as number);
+    view.setFloat32(offset + 4, 0, true);
+    view.setFloat32(offset + 8, -0.02, true);
+    view.setFloat32(offset + 12, 0, true);
+    view.setFloat32(offset + 16, 0.09, true);
+    view.setFloat32(offset + 20, 0.11, true);
+    view.setFloat32(offset + 24, 0.09, true);
+    view.setFloat32(offset + 92, 0.5, true);
+    offset += 96;
+  }
+  if (over.shellK !== undefined) {
+    const tag = new TextEncoder().encode("SHEL");
+    for (let i = 0; i < 4; i++) view.setUint8(offset + i, tag[i] as number);
+    view.setUint32(offset + 4, 4, true);
+    view.setUint32(offset + 8, 8, true);
+    for (let i = 0; i < 32; i++) view.setFloat32(offset + 12 + i * 4, over.shellK, true);
+    offset += 12 + 128;
+  }
+  (over.trailing ?? []).forEach((b, i) => view.setUint8(offset + i, b));
+  over.patch?.(view);
+  return buffer;
+}
+
+describe("parseStrandHair", () => {
+  it("round trips a tiny file", () => {
+    const data = parseStrandHair(buildFile());
+    expect(data.guideCount).toBe(G);
+    expect(data.pointsPerGuide).toBe(P);
+    expect(data.childCount).toBe(2);
+    expect(data.guides.length).toBe(G * P * 4);
+    expect(data.guides).toBeInstanceOf(Float32Array);
+    expect(Array.from(data.childG0)).toEqual([0, 2]);
+    expect(data.childW0[0]).toBeCloseTo(0.4, 6);
+    expect(data.childLengthScale[1]).toBeCloseTo(0.9, 6);
+    expect(data.lods.length).toBe(2);
+    expect(data.lods[0]).toMatchObject({ source: 0, strands: 2, segments: 3, physics: true, gravity: true });
+    expect(data.lods[1]).toMatchObject({ source: 1, strands: G, physics: false, gravity: false });
+    expect(data.lods[1]?.maxDistance).toBe(Infinity);
+    expect(data.skull?.centre[0]).toBeCloseTo(0, 7);
+    expect(data.skull?.centre[1]).toBeCloseTo(-0.02, 7);
+    expect(data.skull?.centre[2]).toBeCloseTo(0, 7);
+    expect(data.skull?.shell).toBeNull();
+  });
+
+  it("round trips dynamics flags and a shell chunk", () => {
+    const data = parseStrandHair(buildFile({ dynamics: [0, 2], shellK: 1.05 }));
+    expect(data.lods[0]).toMatchObject({ physics: true, gravity: true });
+    expect(data.lods[1]).toMatchObject({ physics: true, gravity: false });
+    expect(data.skull?.shell?.nEl).toBe(4);
+    expect(data.skull?.shell?.nAz).toBe(8);
+    expect(data.skull?.shell?.k[0]).toBeCloseTo(1.05, 6);
+  });
+
+  it("loads files without a skull chunk", () => {
+    const data = parseStrandHair(buildFile({ skull: false }));
+    expect(data.skull).toBeNull();
+  });
+
+  const rejections: Array<[string, (view: DataView) => void]> = [
+    ["bad magic", (v) => v.setUint8(0, 0x58)],
+    ["bad version", (v) => v.setUint32(4, 2, true)],
+    ["zero guides", (v) => v.setUint32(8, 0, true)],
+    ["too many guides", (v) => v.setUint32(8, 65536, true)],
+    ["one point per guide", (v) => v.setUint32(12, 1, true)],
+    ["child guide out of range", (v) => v.setUint16(64 + G * P * 16, 99, true)],
+    ["child weights over one", (v) => v.setFloat32(64 + G * P * 16 + 8, 0.9, true)],
+    ["non-finite guide position", (v) => v.setFloat32(64, NaN, true)],
+    ["non-finite header", (v) => v.setFloat32(24, Infinity, true)],
+    ["root w must be 0", (v) => v.setFloat32(64 + 12, 0.1, true)],
+    ["w must not decrease", (v) => v.setFloat32(64 + 32 + 12, 0.1, true)],
+    ["w above 1", (v) => v.setFloat32(64 + 12, 2, true)],
+    ["dynamics 3 invalid", (v) => v.setFloat32(64 + G * P * 16 + 2 * 24 + 20, 3, true)],
+    ["unknown source", (v) => v.setUint32(64 + G * P * 16 + 2 * 24, 2, true)],
+    ["zero child strands", (v) => v.setUint32(64 + G * P * 16 + 2 * 24 + 4, 0, true)],
+    ["guide strand mismatch", (v) => v.setUint32(64 + G * P * 16 + 2 * 24 + 24 + 4, 2, true)],
+    ["zero segments", (v) => v.setUint32(64 + G * P * 16 + 2 * 24 + 8, 0, true)],
+    ["zero width", (v) => v.setFloat32(64 + G * P * 16 + 2 * 24 + 12, 0, true)],
+    ["descending distances", (v) => v.setFloat32(64 + G * P * 16 + 2 * 24 + 24 + 16, 0.5, true)],
+    ["finite last distance", (v) => v.setFloat32(64 + G * P * 16 + 2 * 24 + 24 + 16, 5, true)],
+    ["skull radius out of range", (v) => v.setFloat32(64 + G * P * 16 + 2 * 24 + 48 + 16, 0, true)],
+    ["shell k out of range", (v) => v.setFloat32(64 + G * P * 16 + 2 * 24 + 48 + 96 + 12, 5, true)],
+  ];
+  for (const [name, patch] of rejections) {
+    it(`rejects ${name}`, () => {
+      const shell = name === "shell k out of range" ? { shellK: 1 } : {};
+      expect(() => parseStrandHair(buildFile({ ...shell, patch }))).toThrow();
+    });
+  }
+
+  it("rejects truncation and trailing bytes", () => {
+    expect(() => parseStrandHair(buildFile().slice(0, 100))).toThrow();
+    expect(() => parseStrandHair(buildFile({ trailing: [0] }))).toThrow();
+  });
+});
+
+describe("bakeHairOcclusion", () => {
+  // Sparse radial groom inside an opaque skull: empty outer cells stay above
+  // 0.8 toward the outside, the skull-filled centre drops below 0.2.
+  function ballData(): StrandHairData {
+    const ballGuides = 32;
+    const ballPoints = 6;
+    const guides = new Float32Array(ballGuides * ballPoints * 4);
+    for (let g = 0; g < ballGuides; g++) {
+      const k = (g + 0.5) / ballGuides;
+      const z = 1 - 2 * k;
+      const r = Math.sqrt(Math.max(0, 1 - z * z));
+      const phi = g * 2.399963;
+      const dx = r * Math.cos(phi);
+      const dy = z;
+      const dz = r * Math.sin(phi);
+      for (let i = 0; i < ballPoints; i++) {
+        const rad = 0.04 + (0.10 - 0.04) * (i / (ballPoints - 1));
+        const b = (g * ballPoints + i) * 4;
+        guides[b] = dx * rad;
+        guides[b + 1] = dy * rad;
+        guides[b + 2] = dz * rad;
+        guides[b + 3] = i / (ballPoints - 1);
+      }
+    }
+    return {
+      guideCount: ballGuides,
+      pointsPerGuide: ballPoints,
+      childCount: 0,
+      baseWidth: 0.0002,
+      tipWidth: 0.3,
+      clump: 0.35,
+      frizz: 0,
+      boundsMin: [-0.13, -0.13, -0.13],
+      boundsMax: [0.13, 0.13, 0.13],
+      guides,
+      childG0: new Uint16Array(0),
+      childG1: new Uint16Array(0),
+      childG2: new Uint16Array(0),
+      childW0: new Float32Array(0),
+      childW1: new Float32Array(0),
+      childSeed: new Uint32Array(0),
+      childLengthScale: new Float32Array(0),
+      lods: [{ source: 1, strands: ballGuides, segments: 5, widthScale: 1, maxDistance: Infinity, physics: false, gravity: false }],
+      skull: {
+        centre: [0, 0, 0],
+        radii: [0.05, 0.06, 0.05],
+        hairline: new Float32Array(16),
+        tint: 0.5,
+        shell: null,
+      },
+    };
+  }
+
+  it("bakes a 48-capped grid with clear outsides and an opaque centre", () => {
+    const occ = bakeHairOcclusion(ballData());
+    expect(occ.nx).toBeLessThanOrEqual(48);
+    expect(occ.ny).toBeLessThanOrEqual(48);
+    expect(occ.nz).toBeLessThanOrEqual(48);
+    const count = occ.nx * occ.ny * occ.nz;
+    expect(occ.plus.length).toBe(count * 4);
+    expect(occ.minus.length).toBe(count * 4);
+    const at = (x: number, y: number, z: number): number => (z * occ.ny + y) * occ.nx + x;
+    for (let y = 0; y < occ.ny; y++) {
+      for (let z = 0; z < occ.nz; z++) {
+        expect((occ.plus[at(occ.nx - 1, y, z) * 4] as number) / 255).toBeGreaterThan(0.8);
+        expect((occ.minus[at(0, y, z) * 4] as number) / 255).toBeGreaterThan(0.8);
+      }
+    }
+    const cx = Math.min(occ.nx - 1, Math.max(0, Math.floor((0 - occ.min[0]) / occ.cell)));
+    const cy = Math.min(occ.ny - 1, Math.max(0, Math.floor((0 - occ.min[1]) / occ.cell)));
+    const cz = Math.min(occ.nz - 1, Math.max(0, Math.floor((0 - occ.min[2]) / occ.cell)));
+    const ci = at(cx, cy, cz);
+    for (let a = 0; a < 3; a++) {
+      expect((occ.plus[ci * 4 + a] as number) / 255).toBeLessThan(0.2);
+      expect((occ.minus[ci * 4 + a] as number) / 255).toBeLessThan(0.2);
+    }
+  });
+});
+
+describe("childPoint", () => {
+  // Inputs: internal/hair/testdata/tiny.cxrhair child 0 (guides 11, 20, 1,
+  // w0 0.4196130931377411, w1 0.4134816825389862, seed 1729966590, lengthScale
+  // 0.9308767914772034, header clump 0.3499999940395355, frizz 0.004000000189989805).
+  // Outputs: internal/hair/testdata/tiny_golden.json points[0..2].
+  const tinyGuides: number[][] = [
+    [0.07283324748277664, 0.020201202481985092, 0.021261386573314667,
+      0.07677815854549408, 0.016178099438548088, 0.010993923991918564,
+      0.08176151663064957, 0.012038989923894405, 0.0011679226299747825,
+      0.08451991528272629, 0.007037039380520582, -0.009035656228661537,
+      0.08363984525203705, 0.0015165022341534495, -0.01938268356025219,
+      0.08152812719345093, -0.003886982100084424, -0.029621370136737823,
+      0.07831732928752899, -0.009085763245821, -0.03967849165201187,
+      0.07398070394992828, -0.014041650108993053, -0.04943093657493591,
+      0.0688210129737854, -0.020512787625193596, -0.05767626687884331,
+      0.06426933407783508, -0.030592158436775208, -0.06130353733897209,
+      0.060446884483098984, -0.041706331074237823, -0.06130588799715042,
+      0.05824102461338043, -0.05316673591732979, -0.06247302144765854,
+      0.05768483504652977, -0.06491933763027191, -0.06276730448007584,
+      0.05755218490958214, -0.07669134438037872, -0.06283748894929886,
+      0.05752049759030342, -0.0884644165635109, -0.06285426020622253,
+      0.05751265585422516, -0.10023754090070724, -0.06285841017961502],
+    [0.07061091810464859, 0.03831431269645691, 0.0013762409798800945,
+      0.0732688382267952, 0.032436225563287735, -0.013833340257406235,
+      0.07490797340869904, 0.025034276768565178, -0.028475098311901093,
+      0.07211269438266754, 0.015985747799277306, -0.04201984032988548,
+      0.06727597117424011, 0.006268166471272707, -0.05446117743849754,
+      0.0626206248998642, -0.007395673077553511, -0.06212998926639557,
+      0.05935659632086754, -0.02350151166319847, -0.06332599371671677,
+      0.05561648681759834, -0.03948008269071579, -0.06134483590722084,
+      0.05344177410006523, -0.055848557502031326, -0.06131666898727417,
+      0.05302111431956291, -0.07238700240850449, -0.061322178691625595,
+      0.052941180705627815, -0.08893173933029175, -0.06132322549819946,
+      0.052925996482372284, -0.10547670722007751, -0.06132342666387558,
+      0.052923109382390976, -0.12202168256044388, -0.061323463916778564,
+      0.0529225617647171, -0.13856665790081024, -0.06132347136735916,
+      0.052922457456588745, -0.1551116406917572, -0.06132347136735916,
+      0.05292243883013725, -0.17165660858154297, -0.06132347136735916],
+    [0.06063595041632652, 0.03135218843817711, 0.04929075762629509,
+      0.06720341742038727, 0.02766471356153488, 0.039323993027210236,
+      0.0736301839351654, 0.023670528085039688, 0.02937130630016327,
+      0.07796622067689896, 0.0188902635127306, 0.018692731857299805,
+      0.07984596490859985, 0.01362693589180708, 0.007502724416553974,
+      0.080451101064682, 0.008281273767352104, -0.0037887936923652887,
+      0.07979004085063934, 0.0029185062739998102, -0.015069053508341312,
+      0.07786019891500473, -0.0023980371188372374, -0.026225222274661064,
+      0.07462486624717712, -0.007601680234074593, -0.03712908551096816,
+      0.07010676711797714, -0.012665776535868645, -0.047634683549404144,
+      0.06454834342002869, -0.019288428127765656, -0.05657196044921875,
+      0.059380825608968735, -0.029679296538233757, -0.060872189700603485,
+      0.05506573244929314, -0.04138796776533127, -0.061194222420454025,
+      0.05321427434682846, -0.053719669580459595, -0.061717454344034195,
+      0.05284472182393074, -0.06622660905172757, -0.061821892857551575,
+      0.05277156084790225, -0.07874038070440292, -0.06184256821870804],
+  ];
+  function tinyData(): StrandHairData {
+    const p = 16;
+    const guides = new Float32Array(24 * p * 4);
+    const order = [11, 20, 1];
+    order.forEach((g, gi) => {
+      const xyz = tinyGuides[gi] as number[];
+      for (let i = 0; i < p; i++) {
+        guides[(g * p + i) * 4] = xyz[i * 3] as number;
+        guides[(g * p + i) * 4 + 1] = xyz[i * 3 + 1] as number;
+        guides[(g * p + i) * 4 + 2] = xyz[i * 3 + 2] as number;
+        guides[(g * p + i) * 4 + 3] = i / (p - 1);
+      }
+    });
+    return {
+      guideCount: 24,
+      pointsPerGuide: p,
+      childCount: 1,
+      baseWidth: 0.00011999999696854502,
+      tipWidth: 0.30000001192092896,
+      clump: 0.3499999940395355,
+      frizz: 0.004000000189989805,
+      boundsMin: [-0.08, -0.27, -0.1],
+      boundsMax: [0.09, 0.1, 0.08],
+      guides,
+      childG0: new Uint16Array([11]),
+      childG1: new Uint16Array([20]),
+      childG2: new Uint16Array([1]),
+      childW0: new Float32Array([0.4196130931377411]),
+      childW1: new Float32Array([0.4134816825389862]),
+      childSeed: new Uint32Array([1729966590]),
+      childLengthScale: new Float32Array([0.9308767914772034]),
+      lods: [],
+      skull: null,
+    };
+  }
+
+  const golden: Array<{ t: number; p: [number, number, number] }> = [
+    { t: 0, p: [0.06987856238933898, 0.02955179958192289, 0.017717491579046576] },
+    { t: 0.37, p: [0.07247390576815388, -0.006737201218804067, -0.03788089443468928] },
+    { t: 1, p: [0.05872892326599175, -0.10023982446916385, -0.06411500977815333] },
+  ];
+  for (const { t, p } of golden) {
+    it(`matches golden child 0 at t=${t}`, () => {
+      const got = childPoint(tinyData(), 0, t);
+      for (let k = 0; k < 3; k++) {
+        expect(Math.abs((got[k] as number) - (p[k] as number))).toBeLessThan(2e-6);
+      }
+    });
+  }
+
+  it("rejects a child index out of range", () => {
+    expect(() => childPoint(tinyData(), 5, 0)).toThrow();
+  });
+});

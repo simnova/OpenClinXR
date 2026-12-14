@@ -1,0 +1,294 @@
+/** Simulation invariants: settling, inextensibility under head motion, shell collision. */
+
+import { describe, expect, it } from "vitest";
+import { Matrix4 } from "three";
+import { StrandHairSim } from "./strand-hair-sim.js";
+import type { StrandHairData } from "./strand-hair-file.js";
+
+const G = 6;
+const P = 8;
+
+function simData(): StrandHairData {
+  const guides = new Float32Array(G * P * 4);
+  for (let g = 0; g < G; g++) {
+    const az = (g / G) * Math.PI * 2;
+    const root: [number, number, number] = [0.09 * Math.sin(az), -0.02 + 0.05 * Math.cos(az), 0.09 * Math.cos(az)];
+    for (let i = 0; i < P; i++) {
+      const b = (g * P + i) * 4;
+      guides[b] = root[0] * (1 + 0.02 * i) + 0.004 * i * Math.sin(az);
+      guides[b + 1] = root[1] - 0.035 * i;
+      guides[b + 2] = root[2] * (1 + 0.02 * i) + 0.004 * i * Math.cos(az);
+      guides[b + 3] = i / (P - 1);
+    }
+  }
+  return {
+    guideCount: G,
+    pointsPerGuide: P,
+    childCount: 0,
+    baseWidth: 0.0002,
+    tipWidth: 0.3,
+    clump: 0.35,
+    frizz: 0.004,
+    boundsMin: [-0.2, -0.4, -0.2],
+    boundsMax: [0.2, 0.2, 0.2],
+    guides,
+    childG0: new Uint16Array(0),
+    childG1: new Uint16Array(0),
+    childG2: new Uint16Array(0),
+    childW0: new Float32Array(0),
+    childW1: new Float32Array(0),
+    childSeed: new Uint32Array(0),
+    childLengthScale: new Float32Array(0),
+    lods: [],
+    skull: {
+      centre: [0, -0.02, 0],
+      radii: [0.09, 0.11, 0.09],
+      hairline: new Float32Array(16),
+      tint: 0.5,
+      shell: null,
+    },
+  };
+}
+
+function maxDisplacement(sim: StrandHairSim): number {
+  const out = new Float32Array(G * P * 4);
+  sim.writeHeadLocal(out);
+  const rest = sim.restHeadLocal;
+  let max = 0;
+  for (let i = 0; i < G * P; i++) {
+    const d = Math.hypot(
+      (out[i * 4] as number) - (rest[i * 4] as number),
+      (out[i * 4 + 1] as number) - (rest[i * 4 + 1] as number),
+      (out[i * 4 + 2] as number) - (rest[i * 4 + 2] as number));
+    if (d > max) max = d;
+  }
+  return max;
+}
+
+function segmentLengths(points: Float32Array, g: number, p: number): number[] {
+  const out: number[] = [];
+  for (let i = 1; i < p; i++) {
+    const a = (g * p + i - 1) * 4;
+    const b = (g * p + i) * 4;
+    out.push(Math.hypot(
+      (points[b] as number) - (points[a] as number),
+      (points[b + 1] as number) - (points[a + 1] as number),
+      (points[b + 2] as number) - (points[a + 2] as number)));
+  }
+  return out;
+}
+
+describe("StrandHairSim", () => {
+  it("settles back to rest within 5 mm", () => {
+    const sim = new StrandHairSim(simData(), { wind: 0, gravity: false });
+    const head = new Matrix4();
+    sim.step(head, 1 / 60, 0);
+    const away = new Matrix4().makeTranslation(0.05, 0, 0);
+    sim.step(away, 1 / 60, 1 / 60);
+    expect(maxDisplacement(sim)).toBeGreaterThan(0.005);
+    for (let f = 0; f < 600; f++) sim.step(head, 1 / 60, 0.1 + f / 60);
+    expect(maxDisplacement(sim)).toBeLessThan(0.005);
+  });
+
+  it("holds segment lengths within 1 percent after a fast head turn", () => {
+    const data = simData();
+    const sim = new StrandHairSim(data, { wind: 0, gravity: false });
+    const rest = new Float32Array(sim.restHeadLocal);
+    const restLens: number[][] = [];
+    for (let g = 0; g < G; g++) restLens.push(segmentLengths(rest, g, P));
+    const head = new Matrix4();
+    sim.step(head, 1 / 60, 0);
+    for (let f = 1; f <= 18; f++) {
+      const yaw = (Math.PI / 2) * (f / 18);
+      sim.step(new Matrix4().makeRotationY(yaw), 1 / 60, f / 60);
+    }
+    const out = new Float32Array(G * P * 4);
+    sim.writeHeadLocal(out);
+    for (let g = 0; g < G; g++) {
+      const lens = segmentLengths(out, g, P);
+      const ref = restLens[g] as number[];
+      for (let i = 0; i < lens.length; i++) {
+        const rel = Math.abs((lens[i] as number) - (ref[i] as number)) / (ref[i] as number);
+        expect(rel).toBeLessThan(0.01);
+      }
+    }
+  });
+
+  it("never throws hair sideways when the head snaps round between frames", () => {
+    const sim = new StrandHairSim(simData(), { gravity: false, wind: 0 });
+    const m = new Matrix4();
+    let worst = 0;
+    for (let f = 0; f < 60; f++) {
+      sim.step(m.makeRotationY(f % 20 < 10 ? 0 : 1.2), 0.05, f * 0.05);
+      worst = Math.max(worst, maxDisplacement(sim));
+    }
+    // Strands are 25 cm long.
+    expect(worst).toBeLessThan(0.08);
+  });
+
+  it("swings no further on slow frames than on fast ones", () => {
+    const swing = (fps: number): number => {
+      const sim = new StrandHairSim(simData(), { gravity: false, wind: 0 });
+      const m = new Matrix4();
+      let worst = 0;
+      for (let f = 0; f <= fps; f++) {
+        sim.step(m.makeRotationY(0.5 * Math.sin((f / fps) * Math.PI * 2)), 1 / fps, f / fps);
+        worst = Math.max(worst, maxDisplacement(sim));
+      }
+      return worst;
+    };
+    expect(swing(10)).toBeLessThan(swing(60) * 1.1);
+  });
+
+  it("rides along when an animation jump moves the head 10 cm in one frame", () => {
+    const sim = new StrandHairSim(simData(), { gravity: false, wind: 0 });
+    let worst = 0;
+    for (let f = 0; f < 60; f++) {
+      sim.step(new Matrix4().makeTranslation(f < 20 ? 0 : 0.1, 0, 0), 1 / 60, f / 60);
+      worst = Math.max(worst, maxDisplacement(sim));
+    }
+    expect(worst).toBeLessThan(0.03);
+  });
+
+  it("keeps every point outside the head shell", () => {
+    const sim = new StrandHairSim(simData(), { wind: 0, gravity: false });
+    sim.step(new Matrix4(), 1 / 60, 0);
+    for (let f = 1; f <= 30; f++) {
+      const yaw = Math.PI * (f / 30);
+      const pitch = 0.4 * Math.sin(f * 0.7);
+      const head = new Matrix4().makeRotationY(yaw).multiply(new Matrix4().makeRotationX(pitch));
+      sim.step(head, 1 / 60, f / 60);
+    }
+    const out = new Float32Array(G * P * 4);
+    sim.writeHeadLocal(out);
+    const [cx, cy, cz] = sim.headCentre;
+    const [rx, ry, rz] = sim.headRadii;
+    let penetration = 0;
+    for (let i = 0; i < G * P; i++) {
+      const el = Math.hypot(
+        (((out[i * 4] as number) - (cx as number)) / (rx as number)),
+        (((out[i * 4 + 1] as number) - (cy as number)) / (ry as number)),
+        (((out[i * 4 + 2] as number) - (cz as number)) / (rz as number)));
+      if (el < 1) penetration = Math.max(penetration, (1 - el) * Math.min(rx as number, ry as number, rz as number));
+    }
+    expect(penetration).toBeLessThan(0.001);
+  });
+
+  it("reset restores the posed rest shape", () => {
+    const sim = new StrandHairSim(simData(), { wind: 0, gravity: false });
+    const head = new Matrix4().makeTranslation(0.1, 0.2, 0.3);
+    sim.step(head, 1 / 60, 0);
+    sim.step(new Matrix4().makeTranslation(0.5, 0, 0), 1 / 60, 1 / 60);
+    sim.step(head, 0, 1 / 60);
+    sim.reset();
+    expect(maxDisplacement(sim)).toBeLessThan(1e-9);
+  });
+
+  it("fits the head sphere from roots with no skull chunk", () => {
+    const centre: [number, number, number] = [0.01, -0.02, 0.03];
+    const radius = 0.09;
+    const g = 8;
+    const p = 6;
+    const guides = new Float32Array(g * p * 4);
+    for (let guide = 0; guide < g; guide++) {
+      const az = (guide / g) * Math.PI * 2;
+      const root: [number, number, number] = [
+        centre[0] + radius * Math.sin(az) * 0.8,
+        centre[1] + radius * Math.cos(az * 2) * 0.6,
+        centre[2] + radius * Math.cos(az) * 0.8,
+      ];
+      // Project the root back onto the sphere so the fit has no residual.
+      const off: [number, number, number] = [root[0] - centre[0], root[1] - centre[1], root[2] - centre[2]];
+      const len = Math.hypot(off[0], off[1], off[2]);
+      const on: [number, number, number] = [
+        centre[0] + (off[0] / len) * radius,
+        centre[1] + (off[1] / len) * radius,
+        centre[2] + (off[2] / len) * radius,
+      ];
+      for (let i = 0; i < p; i++) {
+        const b = (guide * p + i) * 4;
+        guides[b] = on[0] + (off[0] / len) * 0.02 * i;
+        guides[b + 1] = on[1] + (off[1] / len) * 0.02 * i - 0.015 * i;
+        guides[b + 2] = on[2] + (off[2] / len) * 0.02 * i;
+        guides[b + 3] = i / (p - 1);
+      }
+    }
+    const data: StrandHairData = {
+      guideCount: g,
+      pointsPerGuide: p,
+      childCount: 0,
+      baseWidth: 0.0002,
+      tipWidth: 0.3,
+      clump: 0.35,
+      frizz: 0.004,
+      boundsMin: [-0.2, -0.4, -0.2],
+      boundsMax: [0.2, 0.2, 0.2],
+      guides,
+      childG0: new Uint16Array(0),
+      childG1: new Uint16Array(0),
+      childG2: new Uint16Array(0),
+      childW0: new Float32Array(0),
+      childW1: new Float32Array(0),
+      childSeed: new Uint32Array(0),
+      childLengthScale: new Float32Array(0),
+      lods: [],
+      skull: null,
+    };
+    const sim = new StrandHairSim(data, { wind: 0, gravity: false });
+    for (let k = 0; k < 3; k++) {
+      expect(Math.abs(sim.headCentre[k] as number - (centre[k] as number))).toBeLessThan(1e-6);
+      expect(Math.abs((sim.headRadii[k] as number) - radius * 0.98)).toBeLessThan(1e-6);
+    }
+  });
+
+  it("bench: logs one 60 Hz step with 600 guides of 32 points", () => {
+    const g = 600;
+    const p = 32;
+    const guides = new Float32Array(g * p * 4);
+    for (let guide = 0; guide < g; guide++) {
+      const az = (guide / g) * Math.PI * 2;
+      const root: [number, number, number] = [0.09 * Math.sin(az), -0.02 + 0.05 * Math.cos(az), 0.09 * Math.cos(az)];
+      for (let i = 0; i < p; i++) {
+        const b = (guide * p + i) * 4;
+        guides[b] = root[0] * (1 + 0.02 * i);
+        guides[b + 1] = root[1] - 0.008 * i;
+        guides[b + 2] = root[2] * (1 + 0.02 * i);
+        guides[b + 3] = i / (p - 1);
+      }
+    }
+    const data: StrandHairData = {
+      guideCount: g,
+      pointsPerGuide: p,
+      childCount: 0,
+      baseWidth: 0.0002,
+      tipWidth: 0.3,
+      clump: 0.35,
+      frizz: 0.004,
+      boundsMin: [-0.2, -0.6, -0.2],
+      boundsMax: [0.2, 0.2, 0.2],
+      guides,
+      childG0: new Uint16Array(0),
+      childG1: new Uint16Array(0),
+      childG2: new Uint16Array(0),
+      childW0: new Float32Array(0),
+      childW1: new Float32Array(0),
+      childSeed: new Uint32Array(0),
+      childLengthScale: new Float32Array(0),
+      lods: [],
+      skull: {
+        centre: [0, -0.02, 0],
+        radii: [0.09, 0.11, 0.09],
+        hairline: new Float32Array(16),
+        tint: 0.5,
+        shell: null,
+      },
+    };
+    const sim = new StrandHairSim(data, { wind: 0.5, gravity: true });
+    const head = new Matrix4();
+    sim.step(head, 1 / 60, 0);
+    const t0 = performance.now();
+    sim.step(head, 1 / 60, 1 / 60);
+    const ms = performance.now() - t0;
+    console.log(`strand-hair bench: 600 guides x 32 points took ${ms.toFixed(2)} ms for one 60 Hz step`);
+  });
+});

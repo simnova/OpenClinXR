@@ -1,0 +1,789 @@
+/** three.js strand-hair renderer: instanced camera-facing ribbons over a simulated guide texture. */
+
+import {
+  BufferAttribute,
+  BufferGeometry,
+  type Camera,
+  ClampToEdgeWrapping,
+  Color,
+  type ColorRepresentation,
+  CubeReflectionMapping,
+  CubeUVReflectionMapping,
+  Data3DTexture,
+  DataTexture,
+  DoubleSide,
+  EquirectangularReflectionMapping,
+  FloatType,
+  GLSL3,
+  Group,
+  type IUniform,
+  InstancedBufferAttribute,
+  InstancedBufferGeometry,
+  LinearFilter,
+  type Material,
+  Matrix3,
+  Matrix4,
+  Mesh,
+  MeshDepthMaterial,
+  MeshDistanceMaterial,
+  MeshStandardMaterial,
+  NearestFilter,
+  type Object3D,
+  Quaternion,
+  RGBADepthPacking,
+  RGBAFormat,
+  type Scene,
+  ShaderMaterial,
+  Sphere,
+  type Texture,
+  UniformsLib,
+  UniformsUtils,
+  UnsignedByteType,
+  Vector2,
+  Vector3,
+  Vector4,
+  type WebGLRenderer,
+} from "three";
+import { bakeHairOcclusion } from "./strand-hair-file.js";
+import type { StrandHairData } from "./strand-hair-file.js";
+import { createStrandHairMotion } from "./strand-hair-motion.js";
+import { StrandHairSim } from "./strand-hair-sim.js";
+
+export type StrandHairOptions = {
+  color: ColorRepresentation;
+  specular?: number;
+  physics?: boolean;
+  /** Head skin triangles (head-local xyz, 9 per triangle); tinted under the hairline. */
+  headTriangles?: Float32Array;
+};
+
+export type StrandHair = {
+  object: Object3D;
+  update: (camera: Camera, renderer: WebGLRenderer, dt: number, time: number) => void;
+  setLod: (lod: number | "auto") => void;
+  dispose: () => void;
+};
+
+function glslFloat(v: number): string {
+  const s = String(v);
+  return s.includes(".") || s.includes("e") ? s : `${s}.0`;
+}
+
+// Child reconstruction shared by the render and depth vertex shaders; the guide
+// texture is head-local, so the object must be parented under the head bone and
+// the vertex shader transforms with modelMatrix/modelViewMatrix.
+const strandGLSL = /* glsl */ `
+uniform sampler2D uGuideTex;
+uniform int uPoints;
+uniform float uSource;
+uniform float uSegments;
+uniform float uClump;
+uniform float uFrizz;
+
+in vec3 aGuide;
+in vec2 aWeight;
+in uint aSeed;
+in float aLen;
+
+uint hairPcg(uint v) {
+  v = v * 747796405u + 2891336453u;
+  uint word = ((v >> ((v >> 28u) + 4u)) ^ v) * 277803737u;
+  return (word >> 22u) ^ word;
+}
+
+float hairRand(uint seed, uint k) {
+  return float(hairPcg(seed ^ (k * 0x9E3779B9u))) * (1.0 / 4294967296.0);
+}
+
+vec3 hairGuideAt(float g, float s) {
+  float x = clamp(s, 0.0, 1.0) * float(uPoints - 1);
+  float fi = floor(x);
+  uint i0 = uint(min(fi, float(uPoints - 2)));
+  float f = x - fi;
+  vec3 a = texelFetch(uGuideTex, ivec2(int(i0), int(g + 0.5)), 0).xyz;
+  vec3 b = texelFetch(uGuideTex, ivec2(int(i0) + 1, int(g + 0.5)), 0).xyz;
+  return mix(a, b, f);
+}
+
+vec3 hairStrandPoint(float t) {
+  if (uSource > 0.5) {
+    return hairGuideAt(aGuide.x, t);
+  }
+  float w0 = aWeight.x;
+  float w1 = aWeight.y;
+  float w2 = 1.0 - w0 - w1;
+  float s = t * aLen;
+  vec3 p0 = hairGuideAt(aGuide.x, s);
+  vec3 p1 = hairGuideAt(aGuide.y, s);
+  vec3 p2 = hairGuideAt(aGuide.z, s);
+  vec3 p = w0 * p0 + w1 * p1 + w2 * p2;
+  p += (p0 - p) * (uClump * t);
+  if (uFrizz > 0.0) {
+    uint sd = aSeed;
+    vec3 av = vec3(hairRand(sd, 2u), hairRand(sd, 3u), hairRand(sd, 4u)) * 2.0 - 1.0;
+    vec3 bv = vec3(hairRand(sd, 5u), hairRand(sd, 6u), hairRand(sd, 7u)) * 2.0 - 1.0;
+    float freq = 2.0 + 3.0 * hairRand(sd, 8u);
+    float sa = sin(6.28318530718 * (freq * t + hairRand(sd, 0u)));
+    float cb = cos(6.28318530718 * (freq * t + hairRand(sd, 1u)));
+    p += uFrizz * t * (sa * av + cb * bv);
+  }
+  return p;
+}
+`;
+
+// Screen-space ribbon offset shared by the render and depth passes. Strands under
+// one pixel are drawn one pixel wide, and only a `px` share of them is kept: equal
+// alpha on overlapping strands hits the same MSAA samples and would never add up.
+// The choice is per strand, so it does not flicker, and tips end at scattered lengths.
+const ribbonGLSL = /* glsl */ `
+uniform vec2 uDrawSize;
+uniform float uWidthRoot;
+uniform float uWidthTip;
+
+vec4 hairRibbonClip(vec3 p, vec3 pA, vec3 pB, float t, out float coverage) {
+  vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
+  vec4 clipC = projectionMatrix * mvPosition;
+  vec4 clipA = projectionMatrix * (modelViewMatrix * vec4(pA, 1.0));
+  vec4 clipB = projectionMatrix * (modelViewMatrix * vec4(pB, 1.0));
+  vec2 sA = clipA.xy / max(clipA.w, 1e-4) * uDrawSize;
+  vec2 sB = clipB.xy / max(clipB.w, 1e-4) * uDrawSize;
+  vec2 dir = sB - sA;
+  float dl = length(dir);
+  dir = dl > 1e-6 ? dir / dl : vec2(0.0, 1.0);
+  vec2 perp = vec2(-dir.y, dir.x);
+  float focalPx = projectionMatrix[1][1] * 0.5 * uDrawSize.y;
+  float worldW = uWidthRoot * mix(1.0, uWidthTip, t);
+  // Orthographic projections (shadow cameras) have projectionMatrix[3][3] == 1,
+  // so pixels per metre stay constant with no perspective distance division.
+  float denom = projectionMatrix[3][3] == 1.0 ? 1.0 : max(-mvPosition.z, 1e-4);
+  float px = worldW * focalPx / denom;
+  float keep = hairRand(uint(gl_InstanceID) * 747796405u + 5u, 11u);
+  coverage = px >= 1.0 ? 1.0 : clamp((px - keep) * 4.0 + 0.5, 0.0, 1.0);
+  float drawPx = coverage > 0.0 ? max(px, 1.0) : 0.0;
+  clipC.xy += perp * (position.x * (drawPx / uDrawSize)) * clipC.w;
+  // Roots lie on the skin: pull depth 4 mm toward the eye so the scalp never covers them.
+  vec4 nearer = projectionMatrix * vec4(mvPosition.xy, mvPosition.z + 0.004, 1.0);
+  clipC.z = nearer.z / nearer.w * clipC.w;
+  return clipC;
+}
+`;
+
+// All shading happens in view space, where three keeps its light uniforms:
+// directionalLights direction, point/spot positions and hemisphere direction
+// are view-space, so N, T and V are view-space too. Only the occlusion lookup
+// maps L back to head-local with the per-camera uViewToHead matrix.
+const renderVertex = strandGLSL + ribbonGLSL + /* glsl */ `
+uniform vec3 uSkullC;
+uniform sampler3D uOccPlus;
+uniform sampler3D uOccMinus;
+uniform vec3 uOccMin;
+uniform vec3 uOccSize;
+
+out vec3 vViewPos;
+out vec3 vTangentV;
+out vec3 vNormalV;
+out vec3 vOccP;
+out vec3 vOccM;
+out float vT;
+out float vCoverage;
+out float vTint;
+
+#include <fog_pars_vertex>
+
+void main() {
+  float t = position.y / uSegments;
+  vec3 p = hairStrandPoint(t);
+  vec3 pA = hairStrandPoint(max(position.y - 1.0, 0.0) / uSegments);
+  vec3 pB = hairStrandPoint(min(position.y + 1.0, uSegments) / uSegments);
+  vec3 T = pB - pA;
+  float tl = length(T);
+  T = tl > 1e-8 ? T / tl : vec3(0.0, -1.0, 0.0);
+  vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
+  vViewPos = mvPosition.xyz;
+  vTangentV = normalize(mat3(modelViewMatrix) * T);
+  vec3 radial = p - uSkullC + vec3(0.0, 1e-7, 0.0);
+  vNormalV = normalize(mat3(modelViewMatrix) * normalize(radial));
+  vec3 uvw = clamp((p - uOccMin) / uOccSize, 0.0, 1.0);
+  vOccP = texture(uOccPlus, uvw).rgb;
+  vOccM = texture(uOccMinus, uvw).rgb;
+  vT = t;
+  vTint = hairRand(uint(gl_InstanceID) * 2654435761u + 17u, 9u);
+  float coverage;
+  vec4 clipC = hairRibbonClip(p, pA, pB, t, coverage);
+  vCoverage = coverage;
+  gl_Position = clipC;
+  #include <fog_vertex>
+}
+`;
+
+const renderFragment = /* glsl */ `
+layout(location = 0) out highp vec4 pc_fragColor;
+#define gl_FragColor pc_fragColor
+
+uniform vec3 uAlbedo;
+uniform float uSpecular;
+uniform mat3 uViewToHead;
+uniform sampler2D uEnvMap;
+uniform samplerCube uEnvCube;
+uniform int uEnvMode;
+uniform float uEnvIntensity;
+
+in vec3 vViewPos;
+in vec3 vTangentV;
+in vec3 vNormalV;
+in vec3 vOccP;
+in vec3 vOccM;
+in float vT;
+in float vCoverage;
+in float vTint;
+
+#include <common>
+#include <lights_pars_begin>
+#include <cube_uv_reflection_fragment>
+#include <fog_pars_fragment>
+
+// Six-axis baked transmittance: pick each axis by the sign Lh points along,
+// weighted by Lh^2 so the weights sum to one for a unit direction.
+float hairTransmit(vec3 Lh, vec3 occP, vec3 occM) {
+  vec3 pick = mix(occM, occP, step(vec3(0.0), Lh));
+  vec3 w = Lh * Lh;
+  return dot(w, pick);
+}
+
+float hairKk(vec3 T, vec3 H, float exponent) {
+  float th = dot(T, H);
+  float sinTH = sqrt(max(1.0 - th * th, 0.0));
+  return smoothstep(-1.0, 0.0, th) * pow(sinTH, exponent);
+}
+
+vec3 hairEnv(vec3 dir) {
+  if (uEnvMode == 1) {
+    return texture(uEnvCube, dir).rgb;
+  }
+  if (uEnvMode == 2) {
+    vec2 euv = vec2(atan(dir.z, dir.x) * 0.15915494309 + 0.5, asin(clamp(dir.y, -1.0, 1.0)) * 0.31830988618 + 0.5);
+    return texture(uEnvMap, euv).rgb;
+  }
+  return textureCubeUV(uEnvMap, dir, 1.0).rgb;
+}
+
+void addHairLight(
+  vec3 lightColor, vec3 L, vec3 T1, vec3 T2, vec3 N, vec3 V, float tint,
+  vec3 occP, vec3 occM,
+  inout vec3 diffIrrad, inout vec3 spec1, inout vec3 spec2, inout vec3 multi) {
+  vec3 H = normalize(L + V);
+  float diff = mix(0.25, 1.0, saturate(dot(N, L)));
+  vec3 Lh = normalize(uViewToHead * L);
+  float self = hairTransmit(Lh, occP, occM);
+  diffIrrad += lightColor * (self * diff);
+  spec1 += lightColor * (self * hairKk(T1, H, 120.0));
+  spec2 += lightColor * (self * hairKk(T2, H, 24.0) * (0.6 + 0.4 * tint));
+  multi += lightColor * (0.35 + 0.65 * sqrt(self));
+}
+
+void main() {
+  vec3 T = normalize(vTangentV);
+  vec3 N = normalize(vNormalV) * (gl_FrontFacing ? 1.0 : -1.0);
+  vec3 V = isOrthographic ? vec3(0.0, 0.0, 1.0) : normalize(-vViewPos);
+  vec3 albedo = uAlbedo * (0.88 + 0.24 * vTint);
+  float rootAO = mix(0.55, 1.0, smoothstep(0.0, 0.35, vT));
+  vec3 T1 = normalize(T + N * (0.10 + 0.06 * vTint));
+  vec3 T2 = normalize(T - N * 0.12);
+  vec3 diffIrrad = vec3(0.0);
+  vec3 spec1 = vec3(0.0);
+  vec3 spec2 = vec3(0.0);
+  vec3 multi = vec3(0.0);
+#if NUM_DIR_LIGHTS > 0
+  for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
+    IncidentLight irr;
+    getDirectionalLightInfo(directionalLights[i], irr);
+    addHairLight(irr.color, irr.direction, T1, T2, N, V, vTint, vOccP, vOccM,
+      diffIrrad, spec1, spec2, multi);
+  }
+#endif
+#if NUM_POINT_LIGHTS > 0
+  for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
+    IncidentLight irr;
+    getPointLightInfo(pointLights[i], vViewPos, irr);
+    if (irr.visible) {
+      addHairLight(irr.color, irr.direction, T1, T2, N, V, vTint, vOccP, vOccM,
+        diffIrrad, spec1, spec2, multi);
+    }
+  }
+#endif
+#if NUM_SPOT_LIGHTS > 0
+  for (int i = 0; i < NUM_SPOT_LIGHTS; i++) {
+    IncidentLight irr;
+    getSpotLightInfo(spotLights[i], vViewPos, irr);
+    if (irr.visible) {
+      addHairLight(irr.color, irr.direction, T1, T2, N, V, vTint, vOccP, vOccM,
+        diffIrrad, spec1, spec2, multi);
+    }
+  }
+#endif
+  vec3 indirectIrrad = vec3(0.0);
+#if NUM_HEMI_LIGHTS > 0
+  for (int i = 0; i < NUM_HEMI_LIGHTS; i++) {
+    indirectIrrad += getHemisphereLightIrradiance(hemisphereLights[i], N);
+  }
+#endif
+  indirectIrrad += getAmbientLightIrradiance(ambientLightColor);
+  if (uEnvMode > 0) {
+    vec3 worldN = inverseTransformDirection(N, viewMatrix);
+    indirectIrrad += hairEnv(worldN) * uEnvIntensity * PI;
+  }
+  float occMean = (vOccP.x + vOccP.y + vOccP.z + vOccM.x + vOccM.y + vOccM.z) / 6.0;
+  indirectIrrad *= occMean;
+  // Every lobe carries the diffuse 1/PI: white hair then matches a white
+  // Lambert surface plus the specular lobes. Three pre-multiplies environment
+  // irradiance by PI, hence the PI above before our shared division.
+  vec3 directCol = albedo * diffIrrad * RECIPROCAL_PI
+    + uSpecular * (spec1 * 0.10 + spec2 * 1.2 * albedo) * RECIPROCAL_PI;
+  vec3 rgb = (directCol + albedo * (multi * 0.30 + indirectIrrad) * RECIPROCAL_PI) * rootAO;
+  gl_FragColor = vec4(rgb, vCoverage);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}
+`;
+
+type LodSlot = {
+  mesh: Mesh;
+  material: ShaderMaterial;
+  uniforms: Record<string, IUniform>;
+  segments: number;
+  physics: boolean;
+  gravity: boolean;
+  maxDistance: number;
+};
+
+/**
+ * The head's own skin triangles again, in the root-darkened hair colour above the
+ * hairline, so gaps between strands read as depth and not as bald skin.
+ */
+function buildScalp(data: StrandHairData, albedo: Color, triangles: Float32Array): Mesh | null {
+  const skull = data.skull;
+  if (!skull || skull.tint <= 0) return null;
+  const [cx, cy, cz] = skull.centre;
+  const [rx, ry, rz] = skull.radii;
+  const unitY = (i: number): number => {
+    const y = ((triangles[i + 1] as number) - cy) / ry;
+    return y / (Math.hypot(((triangles[i] as number) - cx) / rx, y, ((triangles[i + 2] as number) - cz) / rz) || 1);
+  };
+  const lowest = Math.min(...skull.hairline) - 0.05;
+  const kept: number[] = [];
+  for (let t = 0; t + 8 < triangles.length; t += 9) {
+    if (Math.max(unitY(t), unitY(t + 3), unitY(t + 6)) < lowest) continue;
+    for (let i = 0; i < 9; i++) kept.push(triangles[t + i] as number);
+  }
+  if (kept.length === 0) return null;
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(new Float32Array(kept), 3));
+  geometry.computeBoundingSphere();
+  const material = new MeshStandardMaterial({
+    color: albedo.clone().multiplyScalar(0.3), roughness: 0.9, metalness: 0, alphaToCoverage: true,
+  });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms["uSkullCentre"] = { value: new Vector3(cx, cy, cz) };
+    shader.uniforms["uSkullRadii"] = { value: new Vector3(rx, ry, rz) };
+    shader.uniforms["uHairline"] = { value: skull.hairline };
+    const head = "uniform vec3 uSkullCentre;\nuniform vec3 uSkullRadii;\nvarying vec3 vSkullDir;\n";
+    shader.vertexShader = head + shader.vertexShader
+      .replace("#include <beginnormal_vertex>", "vec3 objectNormal = normalize((position - uSkullCentre) / (uSkullRadii * uSkullRadii));")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSkullDir = (position - uSkullCentre) / uSkullRadii;")
+      .replace("#include <project_vertex>", `#include <project_vertex>
+vec4 nearer = projectionMatrix * vec4(mvPosition.xy, mvPosition.z + 0.002, 1.0);
+gl_Position.z = nearer.z / nearer.w * gl_Position.w;`);
+    shader.fragmentShader = head + "uniform float uHairline[16];\n" + shader.fragmentShader
+      .replace("#include <alphamap_fragment>", `
+vec3 skullDir = normalize(vSkullDir);
+float hairBin = (atan(skullDir.x, skullDir.z) + 3.14159265) / 6.2831853 * 16.0 - 0.5;
+int hairBin0 = int(floor(hairBin));
+float hairline = mix(uHairline[(hairBin0 + 16) % 16], uHairline[(hairBin0 + 17) % 16], fract(hairBin));
+diffuseColor.a = smoothstep(hairline + 0.04, hairline + 0.14, skullDir.y);`);
+  };
+  material.customProgramCacheKey = () => "strand-hair-scalp";
+  const mesh = new Mesh(geometry, material);
+  mesh.name = "strand_hair_scalp";
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/** Build a three.js strand-hair object parented under the head bone. */
+export function createStrandHair(data: StrandHairData, options: StrandHairOptions): StrandHair {
+  const group = new Group();
+  const physicsAllowed = options.physics !== false;
+  const sim = new StrandHairSim(data, { gravity: true, wind: 0 });
+
+  const guideData = new Float32Array(data.guideCount * data.pointsPerGuide * 4);
+  guideData.set(sim.restHeadLocal);
+  const guideTex = new DataTexture(
+    guideData, data.pointsPerGuide, data.guideCount, RGBAFormat, FloatType);
+  guideTex.minFilter = NearestFilter;
+  guideTex.magFilter = NearestFilter;
+  guideTex.wrapS = ClampToEdgeWrapping;
+  guideTex.wrapT = ClampToEdgeWrapping;
+  guideTex.needsUpdate = true;
+
+  const albedo = new Color(options.color);
+  const skullC: [number, number, number] = data.skull
+    ? [data.skull.centre[0], data.skull.centre[1], data.skull.centre[2]]
+    : [sim.headCentre[0], sim.headCentre[1], sim.headCentre[2]];
+
+  const occ = bakeHairOcclusion(data);
+  const occPlus = new Data3DTexture(occ.plus, occ.nx, occ.ny, occ.nz);
+  const occMinus = new Data3DTexture(occ.minus, occ.nx, occ.ny, occ.nz);
+  for (const tex of [occPlus, occMinus]) {
+    tex.format = RGBAFormat;
+    tex.type = UnsignedByteType;
+    tex.minFilter = LinearFilter;
+    tex.magFilter = LinearFilter;
+    tex.wrapS = ClampToEdgeWrapping;
+    tex.wrapT = ClampToEdgeWrapping;
+    tex.wrapR = ClampToEdgeWrapping;
+    tex.needsUpdate = true;
+  }
+
+  const shared: Record<string, IUniform> = {
+    uGuideTex: { value: guideTex },
+    uDrawSize: { value: new Vector2(2, 2) },
+    uViewToHead: { value: new Matrix3() },
+    uSkullC: { value: new Vector3(...skullC) },
+    uOccPlus: { value: occPlus },
+    uOccMinus: { value: occMinus },
+    uOccMin: { value: new Vector3(...occ.min) },
+    uOccSize: {
+      value: new Vector3(occ.nx * occ.cell, occ.ny * occ.cell, occ.nz * occ.cell),
+    },
+    uEnvMap: { value: null },
+    uEnvCube: { value: null },
+    uEnvMode: { value: 0 },
+    uEnvIntensity: { value: 1 },
+  };
+
+  const boundCenter = new Vector3(
+    (data.boundsMin[0] + data.boundsMax[0]) / 2,
+    (data.boundsMin[1] + data.boundsMax[1]) / 2,
+    (data.boundsMin[2] + data.boundsMax[2]) / 2);
+  let boundRadius = 0.1 + data.frizz;
+  const corners: Array<[number, number, number]> = [
+    [data.boundsMin[0], data.boundsMin[1], data.boundsMin[2]],
+    [data.boundsMin[0], data.boundsMin[1], data.boundsMax[2]],
+    [data.boundsMin[0], data.boundsMax[1], data.boundsMin[2]],
+    [data.boundsMin[0], data.boundsMax[1], data.boundsMax[2]],
+    [data.boundsMax[0], data.boundsMin[1], data.boundsMin[2]],
+    [data.boundsMax[0], data.boundsMin[1], data.boundsMax[2]],
+    [data.boundsMax[0], data.boundsMax[1], data.boundsMin[2]],
+    [data.boundsMax[0], data.boundsMax[1], data.boundsMax[2]],
+  ];
+  for (const c of corners) {
+    const d = Math.hypot(c[0] - boundCenter.x, c[1] - boundCenter.y, c[2] - boundCenter.z);
+    if (d > boundRadius) boundRadius = d;
+  }
+  for (let i = 0; i < data.guideCount * data.pointsPerGuide; i++) {
+    const d = Math.hypot(
+      (data.guides[i * 4] as number) - boundCenter.x,
+      (data.guides[i * 4 + 1] as number) - boundCenter.y,
+      (data.guides[i * 4 + 2] as number) - boundCenter.z);
+    if (d > boundRadius) boundRadius = d;
+  }
+
+  const slots: LodSlot[] = data.lods.map((lod) => {
+    const strands = lod.strands;
+    const np = lod.segments + 1;
+    // One shared ribbon template; per-strand identity rides instanced attributes.
+    const geometry = new InstancedBufferGeometry();
+    const positions = new Float32Array(np * 2 * 3);
+    for (let k = 0; k < np; k++) {
+      positions[k * 6] = -1;
+      positions[k * 6 + 1] = k;
+      positions[k * 6 + 2] = 0;
+      positions[k * 6 + 3] = 1;
+      positions[k * 6 + 4] = k;
+      positions[k * 6 + 5] = 0;
+    }
+    geometry.setAttribute("position", new BufferAttribute(positions, 3));
+    const guideAttr = new Float32Array(strands * 3);
+    const weightAttr = new Float32Array(strands * 2);
+    const seedAttr = new Uint32Array(strands);
+    const lenAttr = new Float32Array(strands);
+    if (lod.source === 1) {
+      for (let s = 0; s < strands; s++) {
+        guideAttr[s * 3] = s;
+        lenAttr[s] = 1;
+      }
+    } else {
+      for (let s = 0; s < strands; s++) {
+        guideAttr[s * 3] = data.childG0[s] as number;
+        guideAttr[s * 3 + 1] = data.childG1[s] as number;
+        guideAttr[s * 3 + 2] = data.childG2[s] as number;
+        weightAttr[s * 2] = data.childW0[s] as number;
+        weightAttr[s * 2 + 1] = data.childW1[s] as number;
+        seedAttr[s] = data.childSeed[s] as number;
+        lenAttr[s] = data.childLengthScale[s] as number;
+      }
+    }
+    geometry.setAttribute("aGuide", new InstancedBufferAttribute(guideAttr, 3));
+    geometry.setAttribute("aWeight", new InstancedBufferAttribute(weightAttr, 2));
+    geometry.setAttribute("aSeed", new InstancedBufferAttribute(seedAttr, 1));
+    geometry.setAttribute("aLen", new InstancedBufferAttribute(lenAttr, 1));
+    const index = new Uint16Array(lod.segments * 6);
+    let n = 0;
+    for (let q = 0; q < lod.segments; q++) {
+      const v0 = q * 2;
+      const v1 = v0 + 1;
+      const v2 = v0 + 2;
+      const v3 = v0 + 3;
+      index[n++] = v0;
+      index[n++] = v1;
+      index[n++] = v2;
+      index[n++] = v2;
+      index[n++] = v1;
+      index[n++] = v3;
+    }
+    geometry.setIndex(new BufferAttribute(index, 1));
+    geometry.instanceCount = strands;
+    geometry.boundingSphere = new Sphere(boundCenter.clone(), boundRadius);
+
+    const uniforms: Record<string, IUniform> = Object.assign(
+      UniformsUtils.merge([UniformsLib.lights, UniformsLib.fog]),
+      shared,
+      {
+        uPoints: { value: data.pointsPerGuide },
+        uSource: { value: lod.source },
+        uSegments: { value: lod.segments },
+        uClump: { value: data.clump },
+        uFrizz: { value: data.frizz },
+        uWidthRoot: { value: data.baseWidth * lod.widthScale },
+        uWidthTip: { value: data.tipWidth },
+        uAlbedo: { value: albedo },
+        uSpecular: { value: options.specular ?? 1 },
+      },
+    );
+    const material = new ShaderMaterial({
+      uniforms,
+      vertexShader: renderVertex,
+      fragmentShader: renderFragment,
+      glslVersion: GLSL3,
+      lights: true,
+      fog: true,
+      alphaToCoverage: true,
+      side: DoubleSide,
+      defines: {
+        ENVMAP_TYPE_CUBE_UV: "",
+        CUBEUV_TEXEL_WIDTH: glslFloat(1 / 336),
+        CUBEUV_TEXEL_HEIGHT: glslFloat(1 / 256),
+        CUBEUV_MAX_MIP: "6.0",
+      },
+    });
+    const mesh = new Mesh(geometry, material);
+    mesh.castShadow = true;
+    mesh.receiveShadow = false;
+    mesh.frustumCulled = true;
+    // Per-frame camera state: pixel-correct widths under WebXR stereo, and the
+    // view-to-head rotation for this eye so head-local light terms stay exact.
+    mesh.onBeforeRender = (renderer, _scene, camera) => {
+      const vp = renderer.getCurrentViewport(sharedViewport);
+      const size = uniforms["uDrawSize"]?.value as Vector2;
+      size.set(Math.max(vp.z, 1), Math.max(vp.w, 1));
+      if (camera) {
+        viewToHead.copy(group.matrixWorld).invert().multiply(camera.matrixWorld);
+        (uniforms["uViewToHead"]?.value as Matrix3).setFromMatrix4(viewToHead);
+      }
+    };
+    // During the shadow pass the draw size is the bound shadow map, so ribbons
+    // stay at least one shadow texel wide; the main pass restores it above.
+    mesh.onBeforeShadow = (renderer) => {
+      const target = renderer.getRenderTarget();
+      const size = uniforms["uDrawSize"]?.value as Vector2;
+      if (target) size.set(Math.max(target.width, 1), Math.max(target.height, 1));
+    };
+    const depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
+    injectStrandDepth(depth, uniforms);
+    mesh.customDepthMaterial = depth;
+    const distance = new MeshDistanceMaterial();
+    injectStrandDepth(distance, uniforms);
+    mesh.customDistanceMaterial = distance;
+    mesh.visible = false;
+    group.add(mesh);
+    return { mesh, material, uniforms, segments: lod.segments, physics: lod.physics, gravity: lod.gravity, maxDistance: lod.maxDistance };
+  });
+
+  let scalp: Mesh | null = null;
+  if (options.headTriangles) {
+    scalp = buildScalp(data, albedo, options.headTriangles);
+    if (scalp) group.add(scalp);
+  }
+
+  let active = -1;
+  let manual: number | null = null;
+  let simActive = false;
+  let textureIsRest = true;
+  const motion = createStrandHairMotion(data, (positions) => {
+    // A distance change may have switched motion off while this step was under way.
+    if (disposed || (active >= 0 && !(slots[active] as LodSlot).physics)) return;
+    guideData.set(positions);
+    guideTex.needsUpdate = true;
+    textureIsRest = false;
+  });
+  let disposed = false;
+  const headW = new Vector3();
+  const camW = new Vector3();
+  const viewToHead = new Matrix4();
+  const tmpQ = new Quaternion();
+  const tmpS = new Vector3();
+
+  function activate(index: number): void {
+    active = index;
+    for (let i = 0; i < slots.length; i++) {
+      (slots[i] as LodSlot).mesh.visible = i === index;
+    }
+  }
+
+  function bindEnvironment(material: ShaderMaterial, uniforms: Record<string, IUniform>): void {
+    let node: Object3D | null = group;
+    while (node && !(node as Scene).isScene) node = node.parent;
+    const scene = node as Scene | null;
+    const env = scene?.environment ?? null;
+    const mode = uniforms["uEnvMode"] as IUniform<number>;
+    const map = uniforms["uEnvMap"] as IUniform<Texture | null>;
+    const cube = uniforms["uEnvCube"] as IUniform<Texture | null>;
+    const intensity = uniforms["uEnvIntensity"] as IUniform<number>;
+    if (!env || !env.isTexture) {
+      if (mode.value !== 0) {
+        mode.value = 0;
+        map.value = null;
+        cube.value = null;
+      }
+      return;
+    }
+    const next = env.mapping === CubeReflectionMapping ? 1
+      : env.mapping === EquirectangularReflectionMapping ? 2
+      : env.mapping === CubeUVReflectionMapping ? 3 : 0;
+    // PMREM CubeUV atlases need three's envmap chunk defines; equirect and cube
+    // textures are sampled directly. Anything else contributes nothing.
+    if (next === 1) {
+      mode.value = 1;
+      cube.value = env;
+      map.value = null;
+    } else if (next === 2) {
+      mode.value = 2;
+      map.value = env;
+      cube.value = null;
+    } else if (next === 3) {
+      mode.value = 3;
+      map.value = env;
+      cube.value = null;
+      const image = env.image as { height?: number } | null | undefined;
+      const height = image?.height ?? 256;
+      const defines = material.defines as Record<string, string>;
+      const maxMip = glslFloat(Math.log2(height) - 2);
+      const texelH = glslFloat(1 / height);
+      const texelW = glslFloat(1 / (3 * Math.max(2 ** (Math.log2(height) - 2), 112)));
+      if (defines["CUBEUV_MAX_MIP"] !== maxMip || defines["CUBEUV_TEXEL_HEIGHT"] !== texelH ||
+        defines["CUBEUV_TEXEL_WIDTH"] !== texelW) {
+        defines["CUBEUV_MAX_MIP"] = maxMip;
+        defines["CUBEUV_TEXEL_HEIGHT"] = texelH;
+        defines["CUBEUV_TEXEL_WIDTH"] = texelW;
+        material.needsUpdate = true;
+      }
+    } else if (mode.value !== 0) {
+      mode.value = 0;
+      map.value = null;
+      cube.value = null;
+    }
+    intensity.value = scene?.environmentIntensity ?? 1;
+  }
+
+  const api: StrandHair = {
+    object: group,
+    update(camera, renderer, dt, time) {
+      group.updateWorldMatrix(true, false);
+      camW.setFromMatrixPosition(camera.matrixWorld);
+      group.matrixWorld.decompose(headW, tmpQ, tmpS);
+      const worldScale = (tmpS.x + tmpS.y + tmpS.z) / 3 || 1;
+      headW.set(skullC[0], skullC[1], skullC[2]).applyMatrix4(group.matrixWorld);
+      const dist = camW.distanceTo(headW) / worldScale;
+      let want = manual ?? active;
+      if (manual === null) {
+        want = active < 0 ? 0 : active;
+        while (want < slots.length - 1 && dist > (slots[want] as LodSlot).maxDistance * 1.1) want++;
+        while (want > 0 && dist < (slots[want - 1] as LodSlot).maxDistance * 0.9) want--;
+      }
+      // Both eyes of a headset: the closest level costs frames there.
+      if (manual === null && renderer.xr?.isPresenting) want = Math.max(want, 1);
+      if (want < 0) want = 0;
+      if (want >= slots.length) want = slots.length - 1;
+      const slot = slots[want] as LodSlot;
+      if (want !== active) {
+        activate(want);
+        if (simActive) textureIsRest = false;
+      }
+      const nowActive = physicsAllowed && slot.physics;
+      if (nowActive) motion.step(group.matrixWorld, dt, time, slot.gravity, !simActive);
+      else if (!textureIsRest) {
+        guideData.set(sim.restHeadLocal);
+        guideTex.needsUpdate = true;
+        textureIsRest = true;
+      }
+      simActive = nowActive;
+      bindEnvironment(slot.material, slot.uniforms);
+    },
+    setLod(lod) {
+      if (lod === "auto") {
+        manual = null;
+        return;
+      }
+      if (!Number.isInteger(lod) || lod < 0 || lod >= slots.length) {
+        throw new Error(`strand-hair: lod ${lod} out of range`);
+      }
+      manual = lod;
+      activate(lod);
+      if (simActive) textureIsRest = false;
+    },
+    dispose() {
+      disposed = true;
+      motion.dispose();
+      for (const slot of slots) {
+        slot.mesh.customDepthMaterial?.dispose();
+        slot.mesh.customDistanceMaterial?.dispose();
+        slot.mesh.geometry.dispose();
+        slot.material.dispose();
+      }
+      scalp?.geometry.dispose();
+      if (scalp) (scalp.material as Material).dispose();
+      guideTex.dispose();
+      occPlus.dispose();
+      occMinus.dispose();
+      group.clear();
+    },
+  };
+  activate(0);
+  textureIsRest = true;
+  return api;
+}
+
+const sharedViewport = new Vector4();
+
+// The depth/distance materials share the strand reconstruction so hair casts
+// real shadows with at least one shadow texel of width.
+function injectStrandDepth(
+  material: MeshDepthMaterial | MeshDistanceMaterial,
+  uniforms: Record<string, IUniform>,
+): void {
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = `${strandGLSL}\n${ribbonGLSL}\n` + shader.vertexShader
+      .replace("#include <begin_vertex>", "vec3 transformed = hairStrandPoint(position.y / uSegments);")
+      .replace("#include <project_vertex>", /* glsl */ `
+vec3 strandP = transformed;
+vec3 strandPA = hairStrandPoint(max(position.y - 1.0, 0.0) / uSegments);
+vec3 strandPB = hairStrandPoint(min(position.y + 1.0, uSegments) / uSegments);
+float strandCoverage;
+vec4 strandClip = hairRibbonClip(strandP, strandPA, strandPB, position.y / uSegments, strandCoverage);
+vec4 mvPosition = modelViewMatrix * vec4(strandP, 1.0);
+gl_Position = strandClip;
+`);
+  };
+  material.customProgramCacheKey = () => "strand-hair-depth";
+}

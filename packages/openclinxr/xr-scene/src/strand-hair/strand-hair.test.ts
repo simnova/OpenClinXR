@@ -1,0 +1,238 @@
+/** Renderer wiring: LOD switching with hysteresis, physics flags, dispose. */
+
+import { describe, expect, it } from "vitest";
+import { Color, Object3D, PerspectiveCamera, type Vector2, type Vector4 } from "three";
+import type { WebGLRenderer } from "three";
+import { parseStrandHair } from "./strand-hair-file.js";
+import { createStrandHair } from "./strand-hair.js";
+
+function tinyFile(skull = true): ArrayBuffer {
+  const G = 4;
+  const P = 4;
+  const childCount = 6;
+  const size = 64 + G * P * 16 + childCount * 24 + 2 * 24 + (skull ? 96 : 0);
+  const buffer = new ArrayBuffer(size);
+  const view = new DataView(buffer);
+  for (let i = 0; i < 4; i++) view.setUint8(i, [0x43, 0x58, 0x52, 0x48][i] as number);
+  view.setUint32(4, 1, true);
+  view.setUint32(8, G, true);
+  view.setUint32(12, P, true);
+  view.setUint32(16, childCount, true);
+  view.setUint32(20, 2, true);
+  view.setFloat32(24, 0.001, true);
+  view.setFloat32(28, 0.3, true);
+  view.setFloat32(32, 0.35, true);
+  view.setFloat32(36, 0.0, true);
+  let offset = 64;
+  for (let g = 0; g < G; g++) {
+    for (let i = 0; i < P; i++) {
+      view.setFloat32(offset, 0.05 * g, true);
+      view.setFloat32(offset + 4, 0.05 - 0.05 * i, true);
+      view.setFloat32(offset + 8, 0.01 * g, true);
+      view.setFloat32(offset + 12, i / (P - 1), true);
+      offset += 16;
+    }
+  }
+  for (let c = 0; c < childCount; c++) {
+    const b = offset + c * 24;
+    view.setUint16(b, c % G, true);
+    view.setUint16(b + 2, (c + 1) % G, true);
+    view.setUint16(b + 4, (c + 2) % G, true);
+    view.setFloat32(b + 8, 0.5, true);
+    view.setFloat32(b + 12, 0.3, true);
+    view.setUint32(b + 16, c + 1, true);
+    view.setFloat32(b + 20, 1, true);
+  }
+  offset += childCount * 24;
+  const lods = [
+    { source: 0, strands: childCount, segments: 3, width: 1, max: 1, dyn: 4 },
+    { source: 0, strands: 2, segments: 1, width: 3, max: Infinity, dyn: 1 },
+  ];
+  lods.forEach((l, li) => {
+    const b = offset + li * 24;
+    view.setUint32(b, l.source, true);
+    view.setUint32(b + 4, l.strands, true);
+    view.setUint32(b + 8, l.segments, true);
+    view.setFloat32(b + 12, l.width, true);
+    view.setFloat32(b + 16, l.max, true);
+    view.setFloat32(b + 20, l.dyn, true);
+  });
+  offset += 48;
+  if (skull) {
+    for (let i = 0; i < 4; i++) view.setUint8(offset + i, [0x53, 0x4b, 0x55, 0x4c][i] as number);
+    view.setFloat32(offset + 16, 0.09, true);
+    view.setFloat32(offset + 20, 0.11, true);
+    view.setFloat32(offset + 24, 0.09, true);
+    view.setFloat32(offset + 92, 0.5, true);
+  }
+  return buffer;
+}
+
+function stubRenderer() {
+  return {
+    getDrawingBufferSize: (target: Vector2) => target.set(800, 600),
+    getCurrentViewport: (target: Vector4) => target.set(0, 0, 800, 600),
+  } as unknown as WebGLRenderer;
+}
+
+describe("createStrandHair", () => {
+  it("builds one instanced mesh per LOD with shadows and culling", () => {
+    const data = parseStrandHair(tinyFile());
+    const hair = createStrandHair(data, { color: new Color("#3b2a1e") });
+    const lodMeshes = hair.object.children.filter((m) => (
+      m as { geometry?: { isInstancedBufferGeometry?: boolean } }).geometry?.isInstancedBufferGeometry);
+    expect(lodMeshes.length).toBe(2);
+    for (const mesh of lodMeshes) {
+      const m = mesh as unknown as {
+        castShadow: boolean;
+        receiveShadow: boolean;
+        frustumCulled: boolean;
+        customDepthMaterial: unknown;
+        geometry: { boundingSphere: unknown; instanceCount: number };
+      };
+      expect(m.castShadow).toBe(true);
+      expect(m.receiveShadow).toBe(false);
+      expect(m.frustumCulled).toBe(true);
+      expect(m.customDepthMaterial).toBeDefined();
+      expect(m.geometry.boundingSphere).toBeDefined();
+      expect(m.geometry.instanceCount).toBeGreaterThan(0);
+    }
+    hair.dispose();
+    expect(hair.object.children.length).toBe(0);
+  });
+
+  it("holds one ribbon template per LOD: (segments+1)*2 verts, segments*6 idx", () => {
+    const data = parseStrandHair(tinyFile());
+    const hair = createStrandHair(data, { color: "#3b2a1e" });
+    const lodMeshes = hair.object.children.filter((m) => (
+      m as { geometry?: { isInstancedBufferGeometry?: boolean } }).geometry?.isInstancedBufferGeometry);
+    expect(lodMeshes.length).toBe(data.lods.length);
+    lodMeshes.forEach((mesh, i) => {
+      const lod = data.lods[i] as { strands: number; segments: number };
+      const g = (mesh as unknown as {
+        geometry: { getAttribute: (n: string) => { count: number }; index: { count: number } | null; instanceCount: number };
+      }).geometry;
+      expect(g.getAttribute("position").count).toBe((lod.segments + 1) * 2);
+      expect(g.index?.count).toBe(lod.segments * 6);
+      expect(g.instanceCount).toBe(lod.strands);
+    });
+    hair.dispose();
+  });
+
+  it("adds a shadow-receiving scalp with the skull chunk, none without", () => {
+    const data = parseStrandHair(tinyFile());
+    const headTriangles = new Float32Array([0, 0.5, 0.1, 0.1, 0.5, 0, 0, 0.6, 0, 0, -0.5, 0.1, 0.1, -0.5, 0, 0, -0.6, 0]);
+    const hair = createStrandHair(data, { color: "#3b2a1e", headTriangles });
+    const scalps = hair.object.children.filter((m) => !(
+      m as { geometry?: { isInstancedBufferGeometry?: boolean } }).geometry?.isInstancedBufferGeometry);
+    expect(scalps.length).toBe(1);
+    const s = scalps[0] as unknown as {
+      castShadow: boolean; receiveShadow: boolean;
+      geometry: { getAttribute: (n: string) => { count: number; getX: (i: number) => number } | null };
+      material: { alphaToCoverage: boolean; roughness: number };
+    };
+    expect(s.castShadow).toBe(false);
+    expect(s.receiveShadow).toBe(true);
+    expect(s.material.alphaToCoverage).toBe(true);
+    expect(s.material.roughness).toBe(0.9);
+    // The triangle under the chin is dropped.
+    expect(s.geometry.getAttribute("position")?.count).toBe(3);
+    hair.dispose();
+
+    const bare = createStrandHair(data, { color: "#3b2a1e" });
+    expect(bare.object.children.filter((m) => !(
+      m as { geometry?: { isInstancedBufferGeometry?: boolean } }).geometry?.isInstancedBufferGeometry).length).toBe(0);
+    bare.dispose();
+
+    const noSkull = createStrandHair(parseStrandHair(tinyFile(false)), { color: "#3b2a1e", headTriangles });
+    expect(noSkull.object.children.filter((m) => !(
+      m as { geometry?: { isInstancedBufferGeometry?: boolean } }).geometry?.isInstancedBufferGeometry).length).toBe(0);
+    noSkull.dispose();
+  });
+
+  it("picks LODs by distance with hysteresis", () => {
+    const data = parseStrandHair(tinyFile());
+    const hair = createStrandHair(data, { color: "#3b2a1e" });
+    const head = new Object3D();
+    head.add(hair.object);
+    const camera = new PerspectiveCamera();
+    const renderer = stubRenderer();
+    const visible = () => hair.object.children.findIndex((m) => (m as { visible: boolean }).visible);
+    camera.position.set(0, 0, 0.3);
+    camera.updateMatrixWorld();
+    hair.update(camera, renderer, 1 / 60, 0);
+    expect(visible()).toBe(0);
+    camera.position.set(0, 0, 1.05);
+    camera.updateMatrixWorld();
+    hair.update(camera, renderer, 1 / 60, 1 / 60);
+    expect(visible()).toBe(0);
+    camera.position.set(0, 0, 5);
+    camera.updateMatrixWorld();
+    hair.update(camera, renderer, 1 / 60, 2 / 60);
+    expect(visible()).toBe(1);
+    camera.position.set(0, 0, 0.95);
+    camera.updateMatrixWorld();
+    hair.update(camera, renderer, 1 / 60, 3 / 60);
+    expect(visible()).toBe(1);
+    camera.position.set(0, 0, 0.5);
+    camera.updateMatrixWorld();
+    hair.update(camera, renderer, 1 / 60, 4 / 60);
+    expect(visible()).toBe(0);
+    hair.dispose();
+  });
+
+  it("never draws the closest level in a headset", () => {
+    const hair = createStrandHair(parseStrandHair(tinyFile()), { color: "#3b2a1e" });
+    const renderer = { ...stubRenderer(), xr: { isPresenting: true } } as unknown as WebGLRenderer;
+    const camera = new PerspectiveCamera();
+    camera.position.set(0, 0, 0.3);
+    camera.updateMatrixWorld();
+    hair.update(camera, renderer, 1 / 60, 0);
+    hair.update(camera, renderer, 1 / 60, 1 / 60);
+    expect(hair.object.children.findIndex((m) => m.visible)).toBe(1);
+    hair.dispose();
+  });
+
+  it("honours manual LOD selection", () => {
+    const data = parseStrandHair(tinyFile());
+    const hair = createStrandHair(data, { color: "#3b2a1e" });
+    const head = new Object3D();
+    head.add(hair.object);
+    const camera = new PerspectiveCamera();
+    camera.position.set(0, 0, 0.3);
+    camera.updateMatrixWorld();
+    const renderer = stubRenderer();
+    hair.setLod(1);
+    hair.update(camera, renderer, 1 / 60, 0);
+    expect((hair.object.children[1] as { visible: boolean }).visible).toBe(true);
+    hair.setLod("auto");
+    hair.update(camera, renderer, 1 / 60, 1 / 60);
+    expect((hair.object.children[0] as { visible: boolean }).visible).toBe(true);
+    expect(() => hair.setLod(7)).toThrow();
+    hair.dispose();
+  });
+
+  it("keeps the rest pose untouched when physics is off", () => {
+    const data = parseStrandHair(tinyFile());
+    const hair = createStrandHair(data, { color: "#3b2a1e", physics: false });
+    const head = new Object3D();
+    head.add(hair.object);
+    const camera = new PerspectiveCamera();
+    camera.position.set(0, 0, 0.3);
+    camera.updateMatrixWorld();
+    const renderer = stubRenderer();
+    head.position.set(1, 0, 0);
+    hair.update(camera, renderer, 1 / 60, 0);
+    hair.update(camera, renderer, 1 / 60, 1 / 60);
+    const mesh = hair.object.children[0] as unknown as {
+      material: { uniforms: Record<string, { value: { image: { data: Float32Array } } }> };
+    };
+    const tex = mesh.material.uniforms["uGuideTex"]?.value.image.data as Float32Array | undefined;
+    expect(tex).toBeDefined();
+    const rest = data.guides;
+    for (let i = 0; i < rest.length; i += 4) {
+      expect((tex as Float32Array)[i]).toBeCloseTo(rest[i] as number, 7);
+    }
+    hair.dispose();
+  });
+});

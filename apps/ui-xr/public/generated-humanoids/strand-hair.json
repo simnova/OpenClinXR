@@ -1,0 +1,122 @@
+{
+  "mpfb-clinical-nurse-adult.glb": {
+    "file": "mpfb-clinical-nurse-adult.cxrhair",
+    "color": "#927a5e",
+    "headBone": "head",
+    "headLocalToBone": [
+      0.999968,
+      0.0,
+      -0.007978,
+      6.7e-05,
+      -0.0004,
+      0.998742,
+      -0.050139,
+      0.060205,
+      0.007968,
+      0.050141,
+      0.99871,
+      0.009354,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "source": "hairbox (procedural, CPU) from the text request: shoulder-length straight light brown hair with a side part"
+  },
+  "mpfb-peds-parent-aisha.glb": {
+    "file": "mpfb-peds-parent-aisha.cxrhair",
+    "color": "#5a4436",
+    "headBone": "head",
+    "headLocalToBone": [
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      -0.0,
+      0.998666,
+      -0.05163,
+      0.058919,
+      -0.0,
+      0.05163,
+      0.998666,
+      0.007687,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "source": "hairbox (procedural, CPU) from the text request: shoulder-length straight dark brown hair with a side part"
+  },
+  "mpfb-ob-patient-aisha.glb": {
+    "file": "mpfb-ob-patient-aisha.cxrhair",
+    "color": "#5a4233",
+    "headBone": "head",
+    "headLocalToBone": [
+      0.999995,
+      -0.0,
+      0.00321,
+      4.4e-05,
+      0.00015,
+      0.998898,
+      -0.046882,
+      0.058495,
+      -0.003206,
+      0.046882,
+      0.998895,
+      0.013623,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "source": "hairbox (procedural, CPU) from the text request: shoulder-length straight dark brown hair with a center part"
+  },
+  "mpfb-street-adult-male.glb": {
+    "file": "mpfb-street-adult-male.cxrhair",
+    "color": "#4a382c",
+    "headBone": "head",
+    "headLocalToBone": [
+      0.999947,
+      -0.0,
+      -0.010289,
+      0.000188,
+      -0.000269,
+      0.999663,
+      -0.026183,
+      0.060968,
+      0.010285,
+      0.026183,
+      0.999604,
+      0.006608,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "source": "hairbox (procedural, CPU) from the text request: short straight dark brown hair with a side part"
+  },
+  "mpfb-gown-adult-patient.glb": {
+    "file": "mpfb-gown-adult-patient.cxrhair",
+    "color": "#4a382c",
+    "headBone": "head",
+    "headLocalToBone": [
+      0.999996,
+      -0.0,
+      0.00273,
+      0.000174,
+      8e-06,
+      1.000002,
+      -0.00283,
+      0.060993,
+      -0.00273,
+      0.00283,
+      0.999992,
+      0.007705,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "source": "hairbox (procedural, CPU) from the text request: short straight dark brown hair with a side part"
+  }
+}

@@ -11,6 +11,10 @@
     "./skin-shade-loader": {
       "types": "./dist/skin-shader/skin-shade-loader.d.ts",
       "default": "./dist/skin-shader/skin-shade-loader.js"
+    },
+    "./strand-hair": {
+      "types": "./dist/strand-hair/load-strand-hair.d.ts",
+      "default": "./dist/strand-hair/load-strand-hair.js"
     }
   },
   "scripts": {

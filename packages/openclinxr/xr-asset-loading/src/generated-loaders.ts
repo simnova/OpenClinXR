@@ -12,6 +12,7 @@ import {
   sleeveDeformCueForAssetPath,
 } from "@openclinxr/xr-scene";
 import { createSkinShadeGLTFLoader } from "@openclinxr/xr-scene/skin-shade-loader";
+import { loadStrandHair } from "@openclinxr/xr-scene/strand-hair";
 import { AnimationClip, BoxGeometry, type Group, Mesh, MeshStandardMaterial, SphereGeometry } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { type LoadSceneSlotOptions, stampEquipmentSlotIdentity } from "./equipment-slot-identity.js";
@@ -273,6 +274,7 @@ export function loadGeneratedHumanoidIntoActorSlot(
         cleanSourceComparatorCapture,
       });
       actorSlot.add(humanoid);
+      if (!cleanSourceComparatorCapture) void loadStrandHair(humanoid, actorSpecificAssetPath);
       // #315: after the named actor loads, frame the comparator capture on IT (not the
       // patient at the origin) via the proven fit-to-bounds solve, and record the target.
       frameComparatorCaptureOnNamedActor(ctx, options.actorId, humanoid, options.assetId);
