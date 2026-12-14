@@ -7,7 +7,5 @@
   "licenceRecords": [
     "docs/openclinxr/asset-licence-records/row-20-makehuman-shirts01-pack-file-shirts01cc0-zip.json",
     "docs/openclinxr/asset-licence-records/row-24-mpfb2-blender-extension.json"
-  ],
-  "outputSha256": "1ac445b1412f6c1668923dd534c92f1871b8a16cbbd9bc0ce7e2cc89e583d260",
-  "outputBytes": 5550640
+  ]
 }

@@ -6,8 +6,5 @@
   "recordedIn": "apps/ui-xr/public/xr-assets/environment/PROVENANCE.md",
   "licenceRecord": "docs/openclinxr/asset-licence-records/row-28-infinigen-indoors-princeton-vl-infinigen-indoors-stable-tag-.json",
   "seed": 1,
-  "tableSha256": "1d8ff5991eb93e15f9bff5159771891990287caff8b8b6efce4fe820caaa3009",
-  "externalAssets": "none - External assets used: false (procedural coarse-stage geometry; baked texture is derived from the geometry, no external textures)",
-  "outputSha256": "1d8ff5991eb93e15f9bff5159771891990287caff8b8b6efce4fe820caaa3009",
-  "outputBytes": 9667304
+  "externalAssets": "none - External assets used: false (procedural coarse-stage geometry; baked texture is derived from the geometry, no external textures)"
 }
