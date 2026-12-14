@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { Color, Object3D, PerspectiveCamera, type Vector2, type Vector4 } from "three";
 import type { WebGLRenderer } from "three";
 import { parseStrandHair } from "./strand-hair-file.js";
-import { createStrandHair } from "./strand-hair.js";
+import { createStrandHair, hairlineDensity } from "./strand-hair.js";
 
 function tinyFile(skull = true): ArrayBuffer {
   const G = 4;
@@ -191,6 +191,18 @@ describe("createStrandHair", () => {
     hair.update(camera, renderer, 1 / 60, 1 / 60);
     expect(hair.object.children.findIndex((m) => m.visible)).toBe(1);
     hair.dispose();
+  });
+
+  it("thins full-length strands towards the face, never at the back", () => {
+    const at = (height: number, z: number): number => hairlineDensity({
+      guides: new Float32Array([0, height, z * Math.sqrt(1 - height * height), 0]), pointsPerGuide: 1,
+      childG0: [0], childG1: [0], childG2: [0], childW0: [1], childW1: [0],
+      skull: { centre: [0, 0, 0], radii: [1, 1, 1], hairline: new Array(16).fill(0.4) },
+    } as never, 0);
+    expect(at(0.41, 1)).toBeCloseTo(0.1);
+    expect(at(0.5, 1)).toBeCloseTo(0.5);
+    expect(at(0.7, 1)).toBe(1);
+    expect(at(0.41, -1)).toBe(1);
   });
 
   it("honours manual LOD selection", () => {

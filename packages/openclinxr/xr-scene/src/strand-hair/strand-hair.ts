@@ -400,13 +400,33 @@ vec3 skullDir = normalize(vSkullDir);
 float hairBin = (atan(skullDir.x, skullDir.z) + 3.14159265) / 6.2831853 * 16.0 - 0.5;
 int hairBin0 = int(floor(hairBin));
 float hairline = mix(uHairline[(hairBin0 + 16) % 16], uHairline[(hairBin0 + 17) % 16], fract(hairBin));
-diffuseColor.a = smoothstep(hairline + 0.04, hairline + 0.14, skullDir.y);`);
+diffuseColor.a = smoothstep(hairline, hairline + 0.12, skullDir.y);`);
   };
   material.customProgramCacheKey = () => "strand-hair-scalp";
   const mesh = new Mesh(geometry, material);
   mesh.name = "strand_hair_scalp";
   mesh.receiveShadow = true;
   return mesh;
+}
+
+/** Share of full-length strands at a child's root. The rest of the last 1.5 cm above the face is short, fine growth. */
+export function hairlineDensity(data: StrandHairData, child: number): number {
+  const skull = data.skull;
+  if (!skull) return 1;
+  const w0 = data.childW0[child] as number;
+  const w1 = data.childW1[child] as number;
+  const corners: Array<[number, number]> = [
+    [data.childG0[child] as number, w0], [data.childG1[child] as number, w1], [data.childG2[child] as number, 1 - w0 - w1]];
+  const unit = [0, 1, 2].map((axis) => corners.reduce(
+    (sum, [guide, w]) => sum + w * (data.guides[guide * data.pointsPerGuide * 4 + axis] as number), -(skull.centre[axis] as number),
+  ) / (skull.radii[axis] as number)) as [number, number, number];
+  const [x, y, z] = unit;
+  if (z <= 0) return 1;
+  const bin = ((Math.atan2(x, z) + Math.PI) / (2 * Math.PI)) * 16 - 0.5;
+  const low = Math.floor(bin);
+  const line = (skull.hairline[(low + 16) % 16] as number) * (1 - bin + low) + (skull.hairline[(low + 17) % 16] as number) * (bin - low);
+  const above = (y / (Math.hypot(x, y, z) || 1) - line - 0.02) / 0.16;
+  return Math.min(Math.max(above, 0.1), 1);
 }
 
 /** Build a three.js strand-hair object parented under the head bone. */
@@ -520,7 +540,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
         weightAttr[s * 2] = data.childW0[s] as number;
         weightAttr[s * 2 + 1] = data.childW1[s] as number;
         seedAttr[s] = data.childSeed[s] as number;
-        lenAttr[s] = data.childLengthScale[s] as number;
+        lenAttr[s] = (seedAttr[s] as number) / 2 ** 32 < hairlineDensity(data, s) ? data.childLengthScale[s] as number : 0.06;
       }
     }
     geometry.setAttribute("aGuide", new InstancedBufferAttribute(guideAttr, 3));
