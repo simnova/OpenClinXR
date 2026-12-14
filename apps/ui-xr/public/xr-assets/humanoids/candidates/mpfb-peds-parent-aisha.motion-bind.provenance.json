@@ -49,17 +49,17 @@
     "bind-time input bytes (clip, rig, maps): no hashes recorded then; current hashes do not prove them",
     "whether a fresh Blender rerun reproduces byte-identical output (not attempted; expensive)"
   ],
-  "outputSha256": "e80a01867ae2535d37514dcbfa3928631883ff2474eb60bf3e465dc1154be67a",
-  "outputBytes": 20737188,
+  "outputSha256": "1a301d08f9ed5b16c610cdeb88216bb3df2d7e030052562c394a3bc00946c014",
+  "outputBytes": 20682488,
   "byteLineage": {
     "correctedBy": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py",
-    "correctedAt": "2026-12-14T03:40:34+00:00",
+    "correctedAt": "2026-12-14T07:32:39+00:00",
     "recordedBefore": {
-      "outputSha256": "8dd1cc7f8777967b6ef051fd219b15ae6eed758e35cb3e6c103d90394c2e8a99",
-      "outputBytes": 20684012,
+      "outputSha256": "ec4d84f66f2108c249d3565bbaedfc4260d8250dc5ea0f4cfbe6f1c0458e1682",
+      "outputBytes": 20629312,
       "byteLineage": {
         "correctedBy": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
-        "correctedAt": "2026-12-14T03:40:34+00:00",
+        "correctedAt": "2026-12-14T07:32:39+00:00",
         "recordedBefore": {
           "outputSha256": "0bbc575f063e5abe60095a57f118d7cdd010bdaa4decd81c49e19e824a13ddf6",
           "outputBytes": 19143652
@@ -90,8 +90,8 @@
         "license": "CC0"
       }
     },
-    "preImageSha256": "8dd1cc7f8777967b6ef051fd219b15ae6eed758e35cb3e6c103d90394c2e8a99",
-    "preImageBytes": 20684012,
+    "preImageSha256": "ec4d84f66f2108c249d3565bbaedfc4260d8250dc5ea0f4cfbe6f1c0458e1682",
+    "preImageBytes": 20629312,
     "derivationArgv": [
       "sh",
       "-c",

@@ -95,8 +95,8 @@
  ],
  "claimScope": "second_mpfb2_aisha_body_variant_for_peds_parent_not_readiness",
  "promotionGates": false,
- "outputSha256": "240d3535c11b2dd046747cec1532c30e1c4b8020cd4a250b70176199e85d4531",
- "outputBytes": 25737660,
+ "outputSha256": "343b6f46dae859d69584b19c3967a83c22bb3c95c290eb77eca4f52fcf0ba63a",
+ "outputBytes": 25682760,
  "fitTimeLower": {
   "garment": "punkduck_female_tight_jeans",
   "sourceObjFaces": 2108,
@@ -111,13 +111,13 @@
  "albedoBakeNote": "2026-09-12 female covering lower + fp-r0.4 restore: PANTS_FIT 4216 = 2108 x 2 (fit-time). Postopt fp-r0.4 then chest-anchor 0.085 m. Shipped 68898 tris / 14017284 B (jeans 1893). Previous raw pin 57fa9d91409408e0 / 17181156. 2026-09-14 tsk_2cdb306c4e7069af: targeted rebake through the producer-path station (bakeProducedHumanoidAlbedo on the shipped bytes, no re-fit): toigo t-shirt factor folded into its 2048x2048 texture and reset to white. Geometry, rig and animations unchanged; outputSha256/outputBytes re-recorded in the same change that moved the bytes.",
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py",
-  "correctedAt": "2026-12-14T03:32:52+00:00",
+  "correctedAt": "2026-12-14T07:26:00+00:00",
   "recordedBefore": {
-   "outputSha256": "4d2f84ccceb36f37fda85be952ea71edbd242273ff0e9d2d2fc569cc45dcfec8",
-   "outputBytes": 25684480,
+   "outputSha256": "8eca75e4c7ca9ad9ad92f773008bde879a7b10ab5ae04ffb6a276897c3cdc0a3",
+   "outputBytes": 25629580,
    "byteLineage": {
     "correctedBy": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
-    "correctedAt": "2026-12-14T03:32:52+00:00",
+    "correctedAt": "2026-12-14T07:26:00+00:00",
     "recordedBefore": {
      "outputSha256": "ad75548d246847384f44ab33c9fff62a3b8eb7ae179dc789a2bb1877133377bb",
      "outputBytes": 19283980,
@@ -169,8 +169,8 @@
     "license": "CC0"
    }
   },
-  "preImageSha256": "4d2f84ccceb36f37fda85be952ea71edbd242273ff0e9d2d2fc569cc45dcfec8",
-  "preImageBytes": 25684480,
+  "preImageSha256": "8eca75e4c7ca9ad9ad92f773008bde879a7b10ab5ae04ffb6a276897c3cdc0a3",
+  "preImageBytes": 25629580,
   "derivationArgv": [
    "sh",
    "-c",
