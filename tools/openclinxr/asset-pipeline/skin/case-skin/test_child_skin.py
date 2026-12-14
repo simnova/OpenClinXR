@@ -1,0 +1,241 @@
+#!/usr/bin/env python3
+"""child-skin tests: refusal, synthetic mask/flat checks, shipped GLB contract.
+
+Run:  mise exec -- python3 tools/openclinxr/asset-pipeline/skin/case-skin/test_child_skin.py -v
+(same style as test_case_skin.py: every test is a TestCase method.)
+"""
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import child_skin as CS  # noqa: E402
+import embed_skin_glb as EMBED  # noqa: E402
+
+SHIPPED = Path("apps/ui-xr/public/generated-humanoids/mpfb-peds-patient-child.glb")
+SHIPPED_SIDECAR = Path("apps/ui-xr/public/generated-humanoids/mpfb-peds-patient-child.provenance.json")
+
+
+def run_cli(argv: list[str]) -> None:
+    saved = sys.argv
+    sys.argv = ["child_skin.py", *argv]
+    try:
+        CS.main()
+    finally:
+        sys.argv = saved
+
+
+def synth_doc() -> tuple[dict, bytes]:
+    """Minimal in-memory GLB doc: 5x5 head-weighted grid plus one garment tri above the left half."""
+    gx, gy = np.meshgrid(np.linspace(-0.05, 0.05, 5), np.linspace(1.0, 1.2, 5))
+    pos = np.stack([gx.ravel(), gy.ravel(), np.zeros(25)], 1).astype(np.float32)
+    nrm = np.tile([0.0, 0.0, 1.0], (25, 1)).astype(np.float32)
+    uv = np.stack([(gx.ravel() + 0.05) / 0.1, (gy.ravel() - 1.0) / 0.2], 1).astype(np.float32)
+    tris = []
+    for j in range(4):
+        for i in range(4):
+            a, b, c, d = j * 5 + i, j * 5 + i + 1, (j + 1) * 5 + i, (j + 1) * 5 + i + 1
+            tris += [(a, b, c), (b, d, c)]
+    idx = np.array(tris, np.uint16).ravel()
+    joints = np.zeros((25, 4), np.uint8)
+    weights = np.zeros((25, 4), np.float32)
+    weights[:, 0] = 1.0
+    gpos = np.array([[0.05, 1.0, 0.01], [0.05, 1.2, 0.01], [-0.02, 1.2, 0.01]], np.float32)
+    bindata = pos.tobytes() + nrm.tobytes() + uv.tobytes() + joints.tobytes() \
+        + weights.tobytes() + idx.tobytes() + gpos.tobytes() + np.array([0, 1, 2], np.uint16).tobytes()
+    off = 0
+
+    def bv(n: int) -> dict:
+        nonlocal off
+        v = {"buffer": 0, "byteOffset": off, "byteLength": n}
+        off += n
+        return v
+
+    views = [bv(pos.nbytes), bv(nrm.nbytes), bv(uv.nbytes), bv(joints.nbytes),
+             bv(weights.nbytes), bv(idx.nbytes), bv(gpos.nbytes), bv(6)]
+    doc = {
+        "materials": [{"name": "mpfb_skin_test",
+                       "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
+        "textures": [{"source": 0, "sampler": 0}],
+        "images": [{"name": "skin-albedo", "mimeType": "image/png", "bufferView": 8}],
+        "samplers": [{}],
+        "meshes": [
+            {"name": "mpfb_test_body", "primitives": [{"material": 0, "indices": 5,
+                                                      "attributes": {"POSITION": 0, "NORMAL": 1,
+                                                                     "TEXCOORD_0": 2, "JOINTS_0": 3,
+                                                                     "WEIGHTS_0": 4}}]},
+            {"name": "makeclothes_library_cargo_pants_test_mesh",
+             "primitives": [{"indices": 7, "attributes": {"POSITION": 6}}]}],
+        "nodes": [{"name": "head"}, {"name": "neck01"}],
+        "skins": [{"joints": [0, 1]}],
+        "bufferViews": views + [{"buffer": 0, "byteOffset": off, "byteLength": 4}],
+        "buffers": [{"byteLength": off + 4}],
+        "accessors": [
+            {"type": "VEC3", "componentType": 5126, "count": 25, "bufferView": 0},
+            {"type": "VEC3", "componentType": 5126, "count": 25, "bufferView": 1},
+            {"type": "VEC2", "componentType": 5126, "count": 25, "bufferView": 2},
+            {"type": "VEC4", "componentType": 5121, "count": 25, "bufferView": 3},
+            {"type": "VEC4", "componentType": 5126, "count": 25, "bufferView": 4},
+            {"type": "SCALAR", "componentType": 5123, "count": 96, "bufferView": 5},
+            {"type": "VEC3", "componentType": 5126, "count": 3, "bufferView": 6},
+            {"type": "SCALAR", "componentType": 5123, "count": 3, "bufferView": 7},
+        ],
+        "animations": [],
+    }
+    return doc, bindata
+
+
+class ChildSkinTest(unittest.TestCase):
+    def test_refuses_other_names_and_writes_nothing(self):
+        for base in ("mpfb-peds-nurse-kevin", "mpfb-peds-parent-aisha",
+                     "mpfb-clinical-nurse-adult", "mpfb-street-adult-male"):
+            with tempfile.TemporaryDirectory() as tmp:
+                out = Path(tmp) / "out.glb"
+                with self.assertRaises(SystemExit, msg=base):
+                    run_cli(["--glb", str(Path(tmp) / f"{base}.glb"), "--out", str(out)])
+                self.assertFalse(out.exists(), f"refusal wrote {base}")
+
+    def test_refuses_single_provenance_flag(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(SystemExit):
+                run_cli(["--glb", str(SHIPPED), "--out", str(Path(tmp) / "o.glb"),
+                         "--provenance", str(SHIPPED_SIDECAR)])
+
+    def test_ray_covered_synthetic(self):
+        pos = np.array([[0.0, 0.0, 0.0], [5.0, 5.0, 5.0]])
+        nrm = np.array([[0.0, 0.0, 1.0], [0.0, 0.0, 1.0]])
+        tris = np.array([[[-0.01, -0.01, 0.01], [0.01, -0.01, 0.01], [0.0, 0.01, 0.01]]])
+        hit = CS.ray_covered(pos, nrm, tris)
+        self.assertEqual(hit.tolist(), [True, False])
+
+    def test_weld_and_smooth_ring(self):
+        wids = CS.weld_ids(np.array([[0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [1.0, 0.0, 0.0]]))
+        self.assertEqual(wids[0], wids[1])
+        self.assertNotEqual(wids[0], wids[2])
+        eu = np.array([[wids[0], wids[2]]])
+        deg = np.array([1, 1])
+        out = CS.smooth_on_mesh(np.array([1.0, 1.0, 0.0]), wids, eu, deg, 1)
+        self.assertGreater(out[2], 0.0)
+        self.assertLess(out[2], 1.0)
+
+    def test_flat_outside_mask_synthetic(self):
+        doc, bind = synth_doc()
+        f = CS.compute_fields(doc, bind)
+        self.assertGreater(int(f["cand"].sum()), 0)
+        u8, W, island, mask, ring = CS.build_albedo(f)
+        self.assertTrue(mask.any())
+        flat = ~(mask | ring)
+        self.assertTrue(flat.any())
+        np.testing.assert_array_equal(
+            np.unique(u8[flat].reshape(-1, 3), axis=0), np.array([list(CS.BASE_RGB)], np.uint8))
+        self.assertGreater(float(u8[mask].astype(float).std()), 0.0)
+        again, *_ = CS.build_albedo(f)
+        np.testing.assert_array_equal(u8, again)
+
+    def test_shipped_end_to_end(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "mpfb-peds-patient-child.glb"
+            guide = Path(tmp) / "guide"
+            sidecar = Path(tmp) / "child.provenance.json"
+            run_cli(["--glb", str(SHIPPED), "--out", str(out),
+                     "--guide", str(guide),
+                     "--provenance", str(SHIPPED_SIDECAR),
+                     "--output-provenance", str(sidecar)])
+            self.assertTrue(out.is_file())
+            before, before_bin = EMBED.read_glb(SHIPPED)
+            after, after_bin = EMBED.read_glb(out)
+            for k in ("accessors", "meshes", "animations"):
+                self.assertEqual(json.dumps(after.get(k), sort_keys=True),
+                                 json.dumps(before.get(k), sort_keys=True), f"{k} changed")
+            _, _, before_mid = CS.body_prim(before)
+            _, _, after_mid = CS.body_prim(after)
+            self.assertEqual(before_mid, after_mid)
+            for i, m in enumerate(after.get("materials", [])):
+                if i != after_mid:
+                    self.assertEqual(m, before["materials"][i], f"material {i} changed")
+            mat = EMBED.skin_material(after)
+            self.assertAlmostEqual(mat["pbrMetallicRoughness"]["roughnessFactor"], CS.ROUGHNESS)
+            self.assertEqual(mat["pbrMetallicRoughness"].get("metallicFactor"), 0.0)
+            self.assertNotIn("normalTexture", mat)
+            self.assertNotIn("metallicRoughnessTexture", mat.get("pbrMetallicRoughness", {}))
+            shade = mat["extensions"]["OPENCLINXR_skin_shade"]
+            self.assertEqual(shade["detailNormalStrength"], 0)
+            self.assertEqual(shade["bodyDetailNormalStrength"], 0)
+            self.assertIn("curvatureTexture", shade)
+            tex = mat["pbrMetallicRoughness"]["baseColorTexture"]["index"]
+            img = after["images"][after["textures"][tex]["source"]]
+            raw = EMBED.view_bytes(after, after_bin, img["bufferView"])
+            im = Image.open(io.BytesIO(raw))
+            self.assertEqual((im.size, im.mode), ((CS.SIZE, CS.SIZE), "RGB"))
+            skin_src = before["textures"][before["materials"][before_mid][
+                "pbrMetallicRoughness"]["baseColorTexture"]["index"]]["source"]
+            for i, im2 in enumerate(before["images"]):
+                if im2.get("bufferView") is None or i == skin_src:
+                    continue
+                self.assertEqual(EMBED.view_bytes(after, after_bin,
+                                                 after["images"][i]["bufferView"]),
+                                 EMBED.view_bytes(before, before_bin, im2["bufferView"]),
+                                 f"image {i} changed")
+            # map-level determinism: rebuilding gives the same PNG bytes
+            f = CS.compute_fields(before, before_bin)
+            u8b, W, island, mask, ring = CS.build_albedo(f)
+            self.assertEqual(EMBED.png_bytes(Image.fromarray(u8b)), raw)
+            u8 = np.asarray(im)
+            np.testing.assert_array_equal(u8, u8b)
+            flat = ~(mask | ring)
+            np.testing.assert_array_equal(
+                np.unique(u8[flat].reshape(-1, 3), axis=0), np.array([list(CS.BASE_RGB)], np.uint8))
+            self.assertGreater(float(u8[mask].astype(float).std()), 0.0)
+            # colour lands where the mesh reads it: lips red, chin and forehead not
+            uv, pos = f["uv"], f["pos"]
+            seen = CS.L.to_lab(u8[(uv[:, 1] * CS.SIZE).astype(int).clip(0, CS.SIZE - 1),
+                                  (uv[:, 0] * CS.SIZE).astype(int).clip(0, CS.SIZE - 1)] / 255.0)
+            red = (seen[:, 1] > CS.CHILD_BASE_LAB[1] + 8) & (f["w"] > 0.5)
+            self.assertGreater(int(red.sum()), 20)
+            self.assertLess(float(np.linalg.norm(pos[red] - f["mouth"], axis=1).max()), 0.035)
+            # guide holds only the grey exposed-weight image
+            files = sorted(guide.iterdir())
+            self.assertEqual([p.name for p in files], ["exposed-weight.png"])
+            with Image.open(files[0]) as g:
+                self.assertEqual(g.mode, "L")
+            # sidecar nests the old lineage verbatim with the child key
+            sc = json.loads(sidecar.read_text())
+            old = SHIPPED_SIDECAR.read_text()
+            key_at = old.index('"byteLineage"')
+            start = old.rindex("\n", 0, key_at)
+            _, end = json.JSONDecoder().raw_decode(old, key_at + len('"byteLineage": '))
+            self.assertIn(old[start:end], sidecar.read_text())
+            argv = sc["byteLineage"]["derivationArgv"]
+            self.assertIn("{pre}", argv)
+            self.assertIn("{out}", argv)
+            self.assertEqual(sc["byteLineage"]["reproduction"], "byte-identical to the shipped file")
+            self.assertEqual(sc["byteLineage"]["license"], "CC0")
+            self.assertEqual(sc["byteLineage"]["cc0Sources"], [])
+            self.assertEqual(sc["childSkin"]["caseId"], "peds_asthma_parent_anxiety_v1")
+            self.assertEqual(sc["childSkin"]["actorId"], "patient_maya_johnson_v1")
+            self.assertEqual(sc["outputBytes"], out.stat().st_size)
+            self.assertEqual(sc["outputSha256"], hashlib.sha256(out.read_bytes()).hexdigest())
+            # same input gives the same output bytes
+            out2 = Path(tmp) / "second.glb"
+            run_cli(["--glb", str(SHIPPED), "--out", str(out2)])
+            self.assertEqual(out2.read_bytes(), out.read_bytes())
+            # running on its own output gives those same bytes
+            named = Path(tmp) / "mpfb-peds-patient-child.glb"
+            named.write_bytes(out.read_bytes())
+            out3 = Path(tmp) / "third.glb"
+            run_cli(["--glb", str(named), "--out", str(out3)])
+            self.assertEqual(out3.read_bytes(), out.read_bytes())
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

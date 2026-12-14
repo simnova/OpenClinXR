@@ -73,8 +73,8 @@
  "claimScope": "mpfb2_materializer_makes_distinct_people_from_anny_references_not_readiness",
  "promotionGates": false,
  "generatedAt": "2026-09-11T23:26:23Z",
- "outputSha256": "e48e298e5294e4868a8046cc9acca7f9b0c3c7ba18d2bcdbd5517c7acb195ac6",
- "outputBytes": 35332016,
+ "outputSha256": "10b0efcc62493b66ccd17489d3e249731b74cc4635f453478b8d1e235fa85c3d",
+ "outputBytes": 34706972,
  "albedoBakeWrittenAt": "2026-09-11T23:26:23Z",
  "albedoBakeNote": "HB-07 attempt 5 full-chain rebake (materialize -> bake-humanoid-albedo.ts -> separate_chest_anchor_joints.mjs; decimation skipped, chosenRungId=raw). Capture-aligned 4096 screen-space unhide after REHIDE; garment-only occluder; sleeve prim4 f79/f190 restored to skin.",
  "command": "blender --background --python tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py -- --output /var/folders/sy/ycs0d4hj4552t2dn87x96x780000gn/T//openclinxr-job-hb07a5b-35403/materialize/mpfb-peds-patient-child.glb --reference peds_patient_child --actor-role patient | tsx tools/openclinxr/asset-pipeline/trellis/bake-humanoid-albedo.ts --inputs /var/folders/sy/ycs0d4hj4552t2dn87x96x780000gn/T//openclinxr-job-hb07a5b-35403/materialize/mpfb-peds-patient-child.glb --outdir /var/folders/sy/ycs0d4hj4552t2dn87x96x780000gn/T//openclinxr-job-hb07a5b-35403/albedo --report /var/folders/sy/ycs0d4hj4552t2dn87x96x780000gn/T//openclinxr-job-hb07a5b-35403/albedo-report.json | node tools/openclinxr/asset-pipeline/anny/separate_chest_anchor_joints.mjs --input /var/folders/sy/ycs0d4hj4552t2dn87x96x780000gn/T//openclinxr-job-hb07a5b-35403/albedo/mpfb-peds-patient-child.glb --output /var/folders/sy/ycs0d4hj4552t2dn87x96x780000gn/T//openclinxr-job-hb07a5b-35403/final/mpfb-peds-patient-child.glb --report /var/folders/sy/ycs0d4hj4552t2dn87x96x780000gn/T//openclinxr-job-hb07a5b-35403/chest-anchor.json --half-span-m 0.085",
@@ -113,6 +113,12 @@
    "reason": "rebound with corrected --source-orientation: travel MISMATCHES rest (restZ=0.0504, advanceForwardZ=-0.9984, windowFrames=22, mps=0.350)"
   }
  ],
+ "byteLineage": {
+  "correctedBy": "tools/openclinxr/asset-pipeline/skin/case-skin/child_skin.py",
+  "correctedAt": "2026-12-14T15:29:29+00:00",
+  "recordedBefore": {
+   "outputSha256": "e48e298e5294e4868a8046cc9acca7f9b0c3c7ba18d2bcdbd5517c7acb195ac6",
+   "outputBytes": 35332016,
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py (item 18z97)",
   "correctedAt": "2026-11-27T19:20:44.000Z",
@@ -187,6 +193,25 @@
   ],
   "reproduction": "byte-identical to the shipped file",
   "why": "item 18z97: the eye image moves to vitruvian-iris-green-r120m.png (iris edge 120 px) and eye roughnessFactor to 0.1, as on the four cast GLBs; the swap tool asserts every other image byte-identical."
+ }
+  },
+  "preImageSha256": "e48e298e5294e4868a8046cc9acca7f9b0c3c7ba18d2bcdbd5517c7acb195ac6",
+  "preImageBytes": 35332016,
+  "derivationArgv": [
+   "mise",
+   "exec",
+   "--",
+   "python3",
+   "tools/openclinxr/asset-pipeline/skin/case-skin/child_skin.py",
+   "--glb",
+   "{pre}",
+   "--out",
+   "{out}"
+  ],
+  "reproduction": "byte-identical to the shipped file",
+  "why": "child-skin computed natural skin for peds_asthma_parent_anxiety_v1/patient_maya_johnson_v1; no photo sources",
+  "cc0Sources": [],
+  "license": "CC0"
  },
  "garmentWeaveFold": {
   "tool": "tools/openclinxr/asset-pipeline/makeclothes/attach-weave-base-color-textures.ts",
@@ -6587,5 +6612,20 @@
   "previousEyeSha12": "b9864ac4f4fa",
   "eyeRoughnessFactor": 0.1,
   "note": "item 18z97: first Vitruvian swap on a live-cast GLB the 18z61-18z79 ships skipped (18z78 scan; refused as a stacked level in 18z82); colour = the pack id of its MPFB eye image; -r120m iris and eye roughness 0.1 as the four cast GLBs."
+ },
+ "childSkin": {
+  "tool": "tools/openclinxr/asset-pipeline/skin/case-skin/child_skin.py",
+  "caseId": "peds_asthma_parent_anxiety_v1",
+  "actorId": "patient_maya_johnson_v1",
+  "license": "CC0",
+  "cc0Sources": [],
+  "maps": "albedo",
+  "size": 2048,
+  "roughness": 0.6799999999999999,
+  "baseLab": [
+   70.0,
+   12.5,
+   21.0
+  ]
  }
 }
