@@ -70,8 +70,14 @@
  "claimScope": "mpfb2_materializer_makes_distinct_people_from_anny_references_not_readiness",
  "promotionGates": false,
  "generatedAt": "2026-09-12T16:29:00Z",
- "outputSha256": "7590beb93dd235767cc1dc16a46b3e5f7cb995219546826929ef83856533b8a2",
- "outputBytes": 33145212,
+ "outputSha256": "8aa706e7097c12333574d3632b26ffa257c4cf911434cd62a48bba24e46a9765",
+ "outputBytes": 39574312,
+ "byteLineage": {
+  "correctedBy": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
+  "correctedAt": "2026-12-14T02:33:22+00:00",
+  "recordedBefore": {
+   "outputSha256": "7590beb93dd235767cc1dc16a46b3e5f7cb995219546826929ef83856533b8a2",
+   "outputBytes": 33145212,
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/humanoid-chain/facelock-graft-chain.py (item 18z94)",
   "correctedAt": "2026-11-27T18:28:21.000Z",
@@ -152,6 +158,32 @@
   ],
   "reproduction": "byte-identical to the shipped file",
   "why": "Item 18z94 2026-11-27: facelock-graft-chain.py --actor mpfb-family-partner-adult: body primitive 0 becomes the eye-bounded face-locked #695 rung (body_recon.py rebuilds the undecimated 0f460d098 body from partner-body-recon-0f460d098.json; optimize_glb_meshopt.mjs --simplify-ratio 0.4 --simplify-error 0.001 --simplify-only --face-lock '_body$' --face-lock-radius 22, which locks head-subtree vertices within 22 mm of an eye joint; its unlocked run equals the shipped body on 800/800 accessors), and the eyelash is re-fitted to it by repack_lash_follow.py on the 83fc5095a graft; accessor indices kept, images byte-equal; tris 42912 -> 44336 (body primitive 0 7461 -> 8885), canthus edges p50 4.6-5.3 -> 3.5 mm; teethSwapB1 protected rows of body primitive 0 and the eyelash re-hashed on these bytes."
+ }
+  },
+  "preImageSha256": "7590beb93dd235767cc1dc16a46b3e5f7cb995219546826929ef83856533b8a2",
+  "preImageBytes": 33145212,
+  "derivationArgv": [
+   "mise",
+   "exec",
+   "--",
+   "python3",
+   "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
+   "--glb",
+   "{pre}",
+   "--out",
+   "{out}"
+  ],
+  "reproduction": "byte-identical to the shipped file",
+  "why": "case-skin CC0 rebuild for ed_chest_pain_priority_v1/spouse_anna_hayes_v1",
+  "cc0Sources": [
+   {
+    "id": "middleage_african_female",
+    "png": "skins/middleage_african_female/middleage_darkskinned_female_diffuse.png",
+    "sha256": "c3c9ab972ad46fbda64cedfd1d0a626c2a8e739fd345c4c349102eaacc947699",
+    "license": "CC0"
+   }
+  ],
+  "license": "CC0"
  },
  "albedoBakeWrittenAt": "2026-09-14T22:26:38.349Z",
  "albedoBakeNote": "HB-02 CRC fix: node:zlib crc32 replaces the hand-rolled table; all ten bodies re-baked from origin/main pre-bake bytes. Geometry, rig and animations unchanged. outputSha256/outputBytes re-recorded in the same change that moved the bytes. 2026-09-14 tsk_2cdb306c4e7069af: targeted rebake through the producer-path station (bakeProducedHumanoidAlbedo on the shipped bytes, no re-fit): toigo t-shirt factor folded into its 2048x2048 texture and reset to white. Geometry, rig and animations unchanged; outputSha256/outputBytes re-recorded in the same change that moved the bytes.",
@@ -481,7 +513,7 @@
        -0.4321029999999997
       ],
       "absolute_error_a_star": 0.024529031095894993,
-      "absolute_error_b_star": 0.00004871948557294559,
+      "absolute_error_b_star": 4.871948557294559e-05,
       "two_x_patch_sd_a_star": 0.8467682961684376,
       "two_x_patch_sd_b_star": 1.763313059836511,
       "pass": true
@@ -1148,7 +1180,7 @@
      ]
     },
     "bodyPrimitiveCount": 8,
-    "boundaryWeldToleranceM": 0.000001,
+    "boundaryWeldToleranceM": 1e-06,
     "boundaryLoopCount": 87,
     "eyeOpeningLoopStatus": "no-eye-opening-loop",
     "eyeOpeningLoopVerts": 0,
@@ -1200,7 +1232,7 @@
      ]
     },
     "bodyPrimitiveCount": 8,
-    "boundaryWeldToleranceM": 0.000001,
+    "boundaryWeldToleranceM": 1e-06,
     "boundaryLoopCount": 87,
     "eyeOpeningLoopStatus": "no-eye-opening-loop",
     "eyeOpeningLoopVerts": 0,
@@ -7600,5 +7632,22 @@
    "clinical validity",
    "in-app T4 still quality"
   ]
+ },
+ "caseSkinR1": {
+  "tool": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
+  "caseId": "ed_chest_pain_priority_v1",
+  "actorId": "spouse_anna_hayes_v1",
+  "overrides": {},
+  "cc0Sources": [
+   {
+    "id": "middleage_african_female",
+    "png": "skins/middleage_african_female/middleage_darkskinned_female_diffuse.png",
+    "sha256": "c3c9ab972ad46fbda64cedfd1d0a626c2a8e739fd345c4c349102eaacc947699",
+    "license": "CC0"
+   }
+  ],
+  "license": "CC0",
+  "maps": "albedo,normal,roughness",
+  "size": 2048
  }
 }
