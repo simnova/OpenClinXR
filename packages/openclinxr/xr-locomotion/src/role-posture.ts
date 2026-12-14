@@ -20,11 +20,10 @@ export function applyGeneratedHumanoidRoleSpecificPosture(
         pediatricRespiratoryDistressRotations,
         "pediatric_asthma_head_attention_without_bind_relative_arm_override",
       );
-      humanoid.scale.set(0.78, 0.74, 0.78);
+      // No scale: the child GLB is already 1.25 m. 0.78/0.74 here shrank her to 0.93 m and squashed her.
       humanoid.rotation.x = -0.14;
       humanoid.rotation.y = 0.08;
       humanoid.userData["openClinXrRoleSpecificPostureCueIds"] = [
-        "pediatric_patient_smaller_silhouette_cue",
         "pediatric_asthma_hunched_work_of_breathing_pose_cue",
         "patient_arms_preserve_relaxed_runtime_pose_cue",
         "pediatric_patient_case_role_distinct_from_adult_actor_pose_cue",

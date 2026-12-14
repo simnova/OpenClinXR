@@ -33,8 +33,13 @@ const GLBS = [
 ] as const;
 const FAMILY_PARTNER = "apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb";
 /** Post-maps side when the live file has since changed geometry on purpose: item 18z94 face-locked the
- * partner's body, so her post-maps bytes are the last ones before it (83fc5095a, eye images only after maps). */
-const POST_MAPS_REF: Partial<Record<string, string>> = { [FAMILY_PARTNER]: "83fc5095a" };
+ * partner's body, so her post-maps bytes are the last ones before it (83fc5095a, eye images only after maps).
+ * The 2026-12-14 chest-joint rebind changed the other two; bbe1f5bbb holds their last bytes before it. */
+const POST_MAPS_REF: Partial<Record<string, string>> = {
+  [GLBS[0]]: "bbe1f5bbb",
+  [GLBS[1]]: "bbe1f5bbb",
+  [FAMILY_PARTNER]: "83fc5095a",
+};
 
 type TestAccessor = {
   bufferView?: number;

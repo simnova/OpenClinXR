@@ -476,7 +476,6 @@ describe("static browser assets", () => {
     expect(mainSource).toContain("charmorph-antonia-ob-patient-candidate.glb");
     expect(mainSource).toContain("charmorph-reom-ob-patient-candidate.glb");
     expect(mainSource).toContain("isPediatricAsthmaRuntimeScenario");
-    expect(mainSource).toContain("pediatric_patient_smaller_silhouette_cue");
     expect(mainSource).toContain("pediatric_asthma_hunched_work_of_breathing_pose_cue");
     expect(mainSource).toContain("pediatric_patient_case_role_distinct_from_adult_actor_pose_cue");
     expect(mainSource).toContain("applyHumanoidJointRotationsByAlias");

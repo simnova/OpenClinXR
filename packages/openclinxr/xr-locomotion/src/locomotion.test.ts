@@ -240,7 +240,7 @@ describe("role posture", () => {
       peds,
       "patient",
     );
-    expect(peds.scale.x).toBeCloseTo(0.78);
+    expect(peds.scale.toArray()).toEqual([1, 1, 1]);
     const upperArm = new Object3D();
     upperArm.name = "upper_armL";
     upperArm.rotation.set(0.21, -0.17, 0.13);
