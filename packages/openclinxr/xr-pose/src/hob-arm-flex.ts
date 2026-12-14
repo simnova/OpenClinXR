@@ -21,6 +21,7 @@
 
 import type { Object3D } from "three";
 import { findSupineBone } from "./hob-extremity-flex.js";
+import { rigIndex } from "./rig-index.js";
 
 /** Register target: stop sweeping once the wrist sits at or below deck + 0.24. */
 const WRIST_TARGET_ABOVE_DECK = 0.24;
@@ -43,13 +44,7 @@ function readBoneWorld(bone: Object3D | null): Vec3 | null {
 
 function refreshSupineSkeleton(humanoidRoot: Object3D): void {
   humanoidRoot.updateMatrixWorld?.(true);
-  humanoidRoot.traverse((object) => {
-    const skinned = object as Object3D & {
-      isSkinnedMesh?: boolean;
-      skeleton?: { update?: () => void };
-    };
-    if (skinned.isSkinnedMesh) skinned.skeleton?.update?.();
-  });
+  for (const skinned of rigIndex(humanoidRoot).skinnedMeshes) skinned.skeleton?.update?.();
 }
 
 export type SupineArmFlexResult = {

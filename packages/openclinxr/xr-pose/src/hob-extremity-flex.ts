@@ -7,10 +7,10 @@
  * notEvidenceFor: clinical lying pose, multi-joint bed fidelity.
  */
 
-import { resolvePoseBone } from "@openclinxr/asset-registry";
 import type { Object3D } from "three";
 import { measureSeatClearanceMeters } from "./hob-contact-metrics.js";
-import { collectJointNames, sanitiseBoneName } from "./pose-bone-runtime.js";
+import { sanitiseBoneName } from "./pose-bone-runtime.js";
+import { resolvePoseBoneCached, rigIndex } from "./rig-index.js";
 
 // Remember the output of this additive correction, not a fixed animation pose.
 // Absolute pose/mixer writes remain new inputs; unchanged MPFB frames must not replay it.
@@ -20,10 +20,13 @@ const appliedFootFlex = new WeakMap<Object3D, { axis: "x" | "y" | "z"; delta: nu
 export function findSupineBone(humanoidRoot: Object3D, ...names: string[]): Object3D | null {
   // #306: the shin/thigh landmarks resolve to `lowerleg01L` / `upperleg01L` on MPFB2 rigs, so
   // add the resolved names to the wanted set instead of only the canonical/dotted spellings.
+  const index = rigIndex(humanoidRoot);
+  const key = names.join("\0");
+  const memoHit = index.supineBoneMemo.get(key);
+  if (memoHit !== undefined) return memoHit;
   const want = new Set(names);
-  const jointNames = collectJointNames(humanoidRoot);
   for (const name of names) {
-    const resolved = resolvePoseBone(sanitiseBoneName(name), jointNames);
+    const resolved = resolvePoseBoneCached(index, sanitiseBoneName(name));
     if (resolved !== null) want.add(resolved);
   }
   let found: Object3D | null = null;
@@ -35,15 +38,14 @@ export function findSupineBone(humanoidRoot: Object3D, ...names: string[]): Obje
     if (!isBone) return;
     found = object;
   };
-  humanoidRoot.traverse(consider);
-  humanoidRoot.traverse((object) => {
-    const skinned = object as Object3D & {
-      isSkinnedMesh?: boolean;
-      skeleton?: { bones: Object3D[] };
-    };
-    if (!skinned.isSkinnedMesh || !skinned.skeleton?.bones) return;
-    for (const bone of skinned.skeleton.bones) consider(bone);
-  });
+  for (const node of index.nodes) consider(node);
+  if (!found) {
+    for (const skinned of index.skinnedMeshes) {
+      for (const bone of skinned.skeleton?.bones ?? []) consider(bone);
+      if (found) break;
+    }
+  }
+  index.supineBoneMemo.set(key, found);
   return found;
 }
 
@@ -66,13 +68,7 @@ export function raiseSupineFeetOntoSeat(humanoidRoot: Object3D, deckTopY: number
 
   const refresh = () => {
     humanoidRoot.updateMatrixWorld?.(true);
-    humanoidRoot.traverse((object) => {
-      const skinned = object as Object3D & {
-        isSkinnedMesh?: boolean;
-        skeleton?: { update?: () => void };
-      };
-      if (skinned.isSkinnedMesh) skinned.skeleton?.update?.();
-    });
+    for (const skinned of rigIndex(humanoidRoot).skinnedMeshes) skinned.skeleton?.update?.();
   };
 
   const applyDelta = (axis: "x" | "y" | "z", shinD: number, thighScale: number) => {

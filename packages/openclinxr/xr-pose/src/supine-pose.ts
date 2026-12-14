@@ -24,7 +24,8 @@ import {
   SUPINE_CLIP_NAME,
 } from "@openclinxr/asset-registry/actor-posture";
 import { Euler, type Object3D, Quaternion } from "three";
-import { collectJointNames, resolveRotationMap, sanitiseBoneName } from "./pose-bone-runtime.js";
+import { resolveRotationMap, sanitiseBoneName } from "./pose-bone-runtime.js";
+import { rigIndex } from "./rig-index.js";
 import { isMpfb2Rig } from "./seated-pose-mpfb2.js";
 
 const d2r = (deg: number) => (deg * Math.PI) / 180;
@@ -122,7 +123,8 @@ function applyEuler(
  * Call plantSupineBodyOnDeck after this to rest the back on the deck top.
  */
 export function applySupinePose(humanoidRoot: Object3D, options: ApplySupinePoseOptions = {}): ApplySupinePoseResult {
-  const jointNames = collectJointNames(humanoidRoot);
+  const poseIndex = rigIndex(humanoidRoot);
+  const jointNames = poseIndex.jointNames;
   // #496: the 17 SUPINE_BONE_EULERS are tuned against the 23-bone Anny rest pose. On the
   // MPFB2 recast they are the crumple (#495), so that rail skips them by default.
   const applyJointEulers = options.applyJointEulers ?? !isMpfb2Rig(jointNames);
@@ -147,25 +149,22 @@ export function applySupinePose(humanoidRoot: Object3D, options: ApplySupinePose
     // (upperarm01.L / upperleg01.L / spine03 ...) get posed instead of silently skipped.
     const resolvedEulers = resolveRotationMap(SUPINE_BONE_EULERS, jointNames);
 
-    humanoidRoot.traverse((object) => {
+    for (const object of poseIndex.nodes) {
       const rotation = resolvedEulers.get(sanitiseBoneName(object.name));
-      if (!rotation) return;
+      if (!rotation) continue;
       applyEuler(object, rotation, bonesTouched);
-    });
+    }
 
-    humanoidRoot.traverse((object) => {
-      const skinned = object as Object3D & {
-        isSkinnedMesh?: boolean;
-        skeleton?: { bones: Object3D[]; update?: () => void };
-      };
-      if (!skinned.isSkinnedMesh || !skinned.skeleton?.bones) return;
-      for (const bone of skinned.skeleton.bones) {
+    for (const skinned of poseIndex.skinnedMeshes) {
+      const bones = skinned.skeleton?.bones;
+      if (!bones) continue;
+      for (const bone of bones) {
         const rotation = resolvedEulers.get(sanitiseBoneName(bone.name));
         if (!rotation) continue;
         applyEuler(bone, rotation, bonesTouched);
       }
       skinned.skeleton.update?.();
-    });
+    }
   }
 
   humanoidRoot.userData["openClinXrSupinePoseBones"] = bonesTouched;
@@ -175,13 +174,13 @@ export function applySupinePose(humanoidRoot: Object3D, options: ApplySupinePose
   humanoidRoot.userData["openClinXrNeckPoseSource"] = resolvedNeck !== null && bonesTouched.includes(resolvedNeck)
     ? "supine_map"
     : "supine_map_missing_neck";
-  humanoidRoot.traverse((object) => {
+  for (const object of poseIndex.nodes) {
     if (object.name === "neck" || object.name === "Neck"
       || (resolvedNeck !== null && sanitiseBoneName(object.name) === resolvedNeck)) {
       object.userData["openClinXrNeckPoseSource"] = "supine_map";
       object.userData["openClinXrSupinePose"] = SUPINE_CLIP_NAME;
     }
-  });
+  }
   humanoidRoot.userData["openClinXrActiveRoleAnimationClipName"] = SUPINE_CLIP_NAME;
   humanoidRoot.updateMatrixWorld?.(true);
 

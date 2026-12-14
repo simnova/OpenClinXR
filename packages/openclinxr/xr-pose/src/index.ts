@@ -36,6 +36,11 @@ export {
   sanitiseBoneName,
 } from "./pose-bone-runtime.js";
 export {
+  resolvePoseBoneCached,
+  rigIndex,
+} from "./rig-index.js";
+export type { RigIndex } from "./rig-index.js";
+export {
   resolveSharedAttributeRows,
 } from "./shared-attribute-index-union.js";
 export type {

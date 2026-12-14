@@ -34,6 +34,7 @@ import {
   mpfbUpperArmIdleTarget,
 } from "./clinical-idle-posture-maps.js";
 import { collectJointNames, resolveRotationMap, sanitiseBoneName } from "./pose-bone-runtime.js";
+import { rigIndex } from "./rig-index.js";
 import { isMpfb2Rig } from "./seated-pose-mpfb2.js";
 
 export {
@@ -381,22 +382,21 @@ export function applyGeneratedHumanoidClinicalIdlePosture(humanoid: Object3D): v
     tryApply(object);
   };
 
-  humanoid.traverse((object) => {
+  // Same visit order as the old double traverse: tree nodes first, then skeleton bones.
+  const poseIndex = rigIndex(humanoid);
+  for (const object of poseIndex.nodes) {
     applyOnce(object);
-  });
+  }
 
   // Skeleton bones in case a skinned mesh holds the authoritative list (same as seated-pose).
-  humanoid.traverse((object) => {
-    const skinned = object as Object3D & {
-      isSkinnedMesh?: boolean;
-      skeleton?: { bones: Object3D[]; update?: () => void };
-    };
-    if (!skinned.isSkinnedMesh || !skinned.skeleton?.bones) return;
-    for (const bone of skinned.skeleton.bones) {
+  for (const skinned of poseIndex.skinnedMeshes) {
+    const bones = skinned.skeleton?.bones;
+    if (!bones) continue;
+    for (const bone of bones) {
       applyOnce(bone);
     }
     skinned.skeleton.update?.();
-  });
+  }
 
   humanoid.userData["openClinXrClinicalIdlePostureCueIds"] = [
     "relaxed_upper_arm_pose_cue",
@@ -453,14 +453,15 @@ export function applyHumanoidJointRotationsByAlias(
     return true;
   };
   const headEntry = rotations.get("head");
-  humanoid.traverse((object) => {
+  // Tree nodes only, as before: role maps never wrote skeleton twins directly.
+  for (const object of rigIndex(humanoid).nodes) {
     const resolved = resolvedRotations.get(sanitiseBoneName(object.name));
     if (resolved) {
       if (!(headEntry !== undefined && resolved === headEntry && applyRoleHead(object, resolved))) {
         applyBoneEuler(object, { ...resolved, absolute: resolved.absolute ?? true });
       }
       object.userData["openClinXrRoleSpecificPose"] = poseId;
-      return;
+      continue;
     }
     const normalizedName = normalizeBoneToken(object.name);
     for (const [jointId, aliases] of ARM_JOINT_ALIASES) {
@@ -483,5 +484,5 @@ export function applyHumanoidJointRotationsByAlias(
       }
       object.userData["openClinXrRoleSpecificPose"] = poseId;
     }
-  });
+  }
 }

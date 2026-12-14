@@ -22,6 +22,7 @@
 
 import { SEATED_CLIP_NAME } from "@openclinxr/asset-registry/actor-posture";
 import { type Object3D, Quaternion, Vector3 } from "three";
+import { rigIndex } from "./rig-index.js";
 
 /** Seated shin tuck (radians) — 48° back under the chair. */
 const MPFB2_SHIN_TUCK_RAD = (48 * Math.PI) / 180;
@@ -72,29 +73,27 @@ export function applyMpfb2SeatedFold(humanoidRoot: Object3D, bonesTouched: strin
     if (!bonesTouched.includes(bone.name)) bonesTouched.push(bone.name);
   };
 
-  humanoidRoot.traverse((object) => {
-    if (!isBoneNode(object)) return;
+  const foldIndex = rigIndex(humanoidRoot);
+  for (const object of foldIndex.nodes) {
+    if (!isBoneNode(object)) continue;
     const name = object.name ?? "";
     const lower = name.toLowerCase();
     const isThigh = lower.startsWith("upperleg01") || lower.startsWith("upperleg02");
     const isShin = lower.startsWith("lowerleg01") || lower.startsWith("lowerleg02");
     if (isThigh) align(object, forward);
     if (isShin) align(object, shinTarget);
-  });
+  }
 
   // Mirror onto skeleton.bones in case the skinned mesh holds the authoritative list.
-  humanoidRoot.traverse((object) => {
-    const skinned = object as Object3D & {
-      isSkinnedMesh?: boolean;
-      skeleton?: { bones: Object3D[]; update?: () => void };
-    };
-    if (!skinned.isSkinnedMesh || !skinned.skeleton?.bones) return;
-    for (const bone of skinned.skeleton.bones) {
+  for (const skinned of foldIndex.skinnedMeshes) {
+    const bones = skinned.skeleton?.bones;
+    if (!bones) continue;
+    for (const bone of bones) {
       const lower = (bone.name ?? "").toLowerCase();
       const isThigh = lower.startsWith("upperleg01") || lower.startsWith("upperleg02");
       const isShin = lower.startsWith("lowerleg01") || lower.startsWith("lowerleg02");
       if (isThigh || isShin) align(bone, isThigh ? forward : shinTarget);
     }
     skinned.skeleton.update?.();
-  });
+  }
 }

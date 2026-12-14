@@ -5,6 +5,7 @@
 
 import type { Object3D } from "three";
 import { findSupineBone } from "./hob-extremity-flex.js";
+import { rigIndex } from "./rig-index.js";
 
 /** World position of the head bone (base of skull) — same discriminator the plant contract reads. */
 export function readSupineHeadWorld(humanoidRoot: Object3D): { x: number; y: number; z: number } | null {
@@ -19,13 +20,7 @@ export function readSupineHeadWorld(humanoidRoot: Object3D): { x: number; y: num
 
 function refreshSupineSkeleton(humanoidRoot: Object3D): void {
   humanoidRoot.updateMatrixWorld?.(true);
-  humanoidRoot.traverse((object) => {
-    const skinned = object as Object3D & {
-      isSkinnedMesh?: boolean;
-      skeleton?: { update?: () => void };
-    };
-    if (skinned.isSkinnedMesh) skinned.skeleton?.update?.();
-  });
+  for (const skinned of rigIndex(humanoidRoot).skinnedMeshes) skinned.skeleton?.update?.();
 }
 
 /**

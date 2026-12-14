@@ -22,7 +22,8 @@ import {
   STANDING_CLIP_NAME,
 } from "@openclinxr/asset-registry/actor-posture";
 import type { Object3D } from "three";
-import { collectJointNames, resolveRotationMap, sanitiseBoneName } from "./pose-bone-runtime.js";
+import { resolveRotationMap, sanitiseBoneName } from "./pose-bone-runtime.js";
+import { rigIndex } from "./rig-index.js";
 // #447: the MPFB2 rail's baked rest is not Anny-frame — the leg fold lives in its own module.
 import { applyMpfb2SeatedFold, isMpfb2Rig } from "./seated-pose-mpfb2.js";
 
@@ -117,8 +118,9 @@ export function plantSeatedPelvisOnSeat(
     let pelvisY: number | null = null;
     // #306: MPFB2 rigs name the pelvis `pelvis.L/R` and carry no `pelvis` — the landmark resolves
     // to `root` on that rig, so match the resolved name as well as the canonical spellings.
-    const resolvedPelvis = resolvePoseBone("pelvis", collectJointNames(humanoidRoot));
-    humanoidRoot.traverse((object) => {
+    const poseIndex = rigIndex(humanoidRoot);
+    const resolvedPelvis = resolvePoseBone("pelvis", poseIndex.jointNames);
+    const consider = (object: Object3D): void => {
       if (pelvisY !== null) return;
       const name = (object.name ?? "").toLowerCase();
       const sanitised = sanitiseBoneName(object.name ?? "");
@@ -129,7 +131,8 @@ export function plantSeatedPelvisOnSeat(
       if (!isBone) return;
       object.updateWorldMatrix?.(true, false);
       pelvisY = object.matrixWorld.elements[13] ?? 0;
-    });
+    };
+    for (const object of poseIndex.nodes) consider(object);
     return pelvisY;
   };
 
@@ -162,16 +165,16 @@ export function plantSeatedFeetNearFloor(
 ): { deltaY: number; lowestBefore: number | null } {
   humanoidRoot.updateMatrixWorld?.(true);
   let lowest: number | null = null;
-  humanoidRoot.traverse((object) => {
+  for (const object of rigIndex(humanoidRoot).nodes) {
     const name = object.name ?? "";
-    if (!/foot|shin/i.test(name)) return;
+    if (!/foot|shin/i.test(name)) continue;
     const isBone = (object as Object3D & { isBone?: boolean }).isBone === true
       || (object as Object3D & { type?: string }).type === "Bone";
-    if (!isBone) return;
+    if (!isBone) continue;
     object.updateWorldMatrix?.(true, false);
     const wy = object.matrixWorld.elements[13] ?? 0;
     if (lowest === null || wy < lowest) lowest = wy;
-  });
+  }
   if (lowest === null) return { deltaY: 0, lowestBefore: null };
   const deltaY = targetLowestY - lowest;
   humanoidRoot.position.y += deltaY;
@@ -213,7 +216,8 @@ export function applyPosturePose(
   }
 
   const bonesTouched: string[] = [];
-  const jointNames = collectJointNames(humanoidRoot);
+  const poseIndex = rigIndex(humanoidRoot);
+  const jointNames = poseIndex.jointNames;
   // #447: MPFB2 rigs name the thigh/shin chains upperleg01/02.L, lowerleg01/02.L.
   const mpfb2Rig = isMpfb2Rig(jointNames);
 
@@ -245,26 +249,23 @@ export function applyPosturePose(
     const resolvedEulers = resolveRotationMap(SEATED_BONE_EULERS, jointNames);
 
     // Scene-graph bones (isBone nodes) — match dotted (file) and undotted (runtime) names.
-    humanoidRoot.traverse((object) => {
+    for (const object of poseIndex.nodes) {
       const rotation = resolvedEulers.get(sanitiseBoneName(object.name));
-      if (!rotation) return;
+      if (!rotation) continue;
       applyEuler(object, rotation);
-    });
+    }
 
     // Also write skeleton.bones in case the skinned mesh holds the authoritative list.
-    humanoidRoot.traverse((object) => {
-      const skinned = object as Object3D & {
-        isSkinnedMesh?: boolean;
-        skeleton?: { bones: Object3D[]; update?: () => void };
-      };
-      if (!skinned.isSkinnedMesh || !skinned.skeleton?.bones) return;
-      for (const bone of skinned.skeleton.bones) {
+    for (const skinned of poseIndex.skinnedMeshes) {
+      const bones = skinned.skeleton?.bones;
+      if (!bones) continue;
+      for (const bone of bones) {
         const rotation = resolvedEulers.get(sanitiseBoneName(bone.name));
         if (!rotation) continue;
         applyEuler(bone, rotation);
       }
       skinned.skeleton.update?.();
-    });
+    }
 
     // #119: close the loop on the live thigh segment (the "seated world-anchor" #91 lacked).
     const handRest = restSeatedHandsOnThighs(humanoidRoot, applyEuler);
@@ -284,18 +285,18 @@ export function applyPosturePose(
   humanoidRoot.updateMatrixWorld?.(true);
 
   let lowestSupportBoneWorldY: number | null = null;
-  humanoidRoot.traverse((object) => {
+  for (const object of poseIndex.nodes) {
     const name = object.name ?? "";
-    if (!/foot|shin/i.test(name)) return;
+    if (!/foot|shin/i.test(name)) continue;
     const isBone = (object as Object3D & { isBone?: boolean }).isBone === true
       || (object as Object3D & { type?: string }).type === "Bone";
-    if (!isBone) return;
+    if (!isBone) continue;
     object.updateWorldMatrix?.(true, false);
     const wy = object.matrixWorld.elements[13] ?? 0;
     if (lowestSupportBoneWorldY === null || wy < lowestSupportBoneWorldY) {
       lowestSupportBoneWorldY = wy;
     }
-  });
+  }
 
   return {
     applied: bonesTouched.length > 0,
@@ -313,21 +314,17 @@ function isBoneNode(object: Object3D): boolean {
 }
 
 function collectBones(root: Object3D): Object3D[] {
+  const index = rigIndex(root);
   const bones: Object3D[] = [];
-  root.traverse((object) => {
+  for (const object of index.nodes) {
     if (isBoneNode(object)) bones.push(object);
-  });
-  root.traverse((object) => {
-    const skinned = object as Object3D & {
-      isSkinnedMesh?: boolean;
-      skeleton?: { bones: Object3D[]; update?: () => void };
-    };
-    if (!skinned.isSkinnedMesh || !skinned.skeleton?.bones) return;
+  }
+  for (const skinned of index.skinnedMeshes) {
     skinned.skeleton.update?.();
-    for (const bone of skinned.skeleton.bones) {
+    for (const bone of skinned.skeleton?.bones ?? []) {
       if (bone && isBoneNode(bone) && !bones.includes(bone)) bones.push(bone);
     }
-  });
+  }
   return bones;
 }
 
@@ -440,13 +437,7 @@ export function restSeatedHandsOnThighs(
 
   const refreshSkeletons = () => {
     humanoidRoot.updateMatrixWorld?.(true);
-    humanoidRoot.traverse((object) => {
-      const skinned = object as Object3D & {
-        isSkinnedMesh?: boolean;
-        skeleton?: { update?: () => void };
-      };
-      if (skinned.isSkinnedMesh) skinned.skeleton?.update?.();
-    });
+    for (const skinned of rigIndex(humanoidRoot).skinnedMeshes) skinned.skeleton?.update?.();
   };
 
   for (const side of ["L", "R"] as const) {
