@@ -111,7 +111,7 @@ export type GeneratedHumanRiggingReport = {
   kind: typeof GENERATED_HUMAN_RIGGING_KIND;
   generatedAt: string;
   tool: {
-    name: "tools/openclinxr/generated-human-rigging-artifacts.ts";
+    name: "tools/openclinxr/factory/generated-human-rigging-artifacts.ts";
     blenderVersion: string;
     elapsedMs: number;
   };
@@ -362,7 +362,7 @@ export function buildGeneratedHumanRiggingReportFromGlb(options: {
     kind: GENERATED_HUMAN_RIGGING_KIND,
     generatedAt: options.generatedAt,
     tool: {
-      name: "tools/openclinxr/generated-human-rigging-artifacts.ts",
+      name: "tools/openclinxr/factory/generated-human-rigging-artifacts.ts",
       blenderVersion: options.blenderVersion,
       elapsedMs: options.elapsedMs,
     },
@@ -1383,7 +1383,7 @@ function parseCliOptions(args: string[]): CliOptions {
 
 function generatedHumanRiggingHelp(): string {
   return [
-    "Usage: tsx tools/openclinxr/generated-human-rigging-artifacts.ts [options]",
+    "Usage: tsx tools/openclinxr/factory/generated-human-rigging-artifacts.ts [options]",
     "",
     "Options:",
     "  --output-root <path>   Directory for neutral-generated-human.glb and companion reports.",

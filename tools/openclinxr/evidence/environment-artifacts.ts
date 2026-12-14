@@ -31,7 +31,7 @@ export type EnvironmentArtifactsReport = {
   kind: typeof ENVIRONMENT_ARTIFACTS_KIND;
   generatedAt: string;
   tool: {
-    name: "tools/openclinxr/environment-artifacts.ts";
+    name: "tools/openclinxr/evidence/environment-artifacts.ts";
   };
   policy: {
     localOnly: true;
@@ -149,7 +149,7 @@ export async function buildEnvironmentArtifactsReport(options?: {
     kind: ENVIRONMENT_ARTIFACTS_KIND,
     generatedAt: options?.generatedAt ?? new Date().toISOString(),
     tool: {
-      name: "tools/openclinxr/environment-artifacts.ts",
+      name: "tools/openclinxr/evidence/environment-artifacts.ts",
     },
     policy: {
       localOnly: true,
@@ -827,7 +827,7 @@ function parseCliOptions(args: string[]): CliOptions {
 
 function environmentArtifactsHelp(): string {
   return [
-    "Usage: tsx tools/openclinxr/environment-artifacts.ts [options]",
+    "Usage: tsx tools/openclinxr/evidence/environment-artifacts.ts [options]",
     "",
     "Options:",
     "  --output-root <path>   Directory for environment artifacts.",

@@ -31,7 +31,7 @@ export type MedicalEquipmentArtifactsReport = {
   kind: typeof MEDICAL_EQUIPMENT_KIND;
   generatedAt: string;
   tool: {
-    name: "tools/openclinxr/medical-equipment-artifacts.ts";
+    name: "tools/openclinxr/evidence/medical-equipment-artifacts.ts";
     blenderVersion: string;
     elapsedMs: number;
   };
@@ -105,7 +105,7 @@ export async function buildMedicalEquipmentArtifactsReport(options?: {
     kind: MEDICAL_EQUIPMENT_KIND,
     generatedAt,
     tool: {
-      name: "tools/openclinxr/medical-equipment-artifacts.ts",
+      name: "tools/openclinxr/evidence/medical-equipment-artifacts.ts",
       blenderVersion: options?.blenderVersion ?? "not_run",
       elapsedMs: options?.elapsedMs ?? 0,
     },
@@ -577,7 +577,7 @@ function parseCliOptions(args: string[]): CliOptions {
 
 function medicalEquipmentHelp(): string {
   return [
-    "Usage: tsx tools/openclinxr/medical-equipment-artifacts.ts [options]",
+    "Usage: tsx tools/openclinxr/evidence/medical-equipment-artifacts.ts [options]",
     "",
     "Options:",
     "  --output-root <path>   Directory for medical equipment artifacts.",

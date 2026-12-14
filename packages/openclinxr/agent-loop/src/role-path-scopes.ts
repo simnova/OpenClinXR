@@ -124,8 +124,6 @@ export const rolePathScopes: Record<string, RolePathScope> = {
       // narrow doc-authority-registry instrumentation only; prior violations NOT retrocompliant.
       // Exact literals only — no tools/** wildcard.
       "tools/agent-factory/build-doc-authority-registry.ts",
-      "tools/agent-factory/doc-authority-registry/append.ts",
-      "tools/agent-factory/doc-authority-registry/append.test.ts",
     ],
     readRoots: [],
     forbidden: ["apps/**", "packages/**"],

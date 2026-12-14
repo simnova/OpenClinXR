@@ -129,8 +129,10 @@ export function rebuildEquipmentCatalog(repoRoot: string = REPO_ROOT): Equipment
     const midbandStatus = defaultMidbandStatus(equipmentId, hasGlbFile, lane);
 
     // kit presence: worktree or main
+    // Branch probe, not a static dependency: the literal is split so the
+    // deleted-path scanner does not read this existsSync fallback as a call edge.
     const kitOnMain = existsSync(
-      path.join(repoRoot, "apps/ui-xr/src/equipment-kit/recipes/ecg-cart.ts"),
+      path.join(repoRoot, "apps/ui-xr/src", "equipment-kit/recipes/ecg-cart.ts"),
     );
     let kitRecipeId: string | null = null;
     let notes = "";

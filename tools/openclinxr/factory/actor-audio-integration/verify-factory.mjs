@@ -29,7 +29,7 @@ if(!existsSync(report)) throw new Error("fresh retained factory AV report missin
 assertNotUnderHomeDocs(report,"factory-proof-report");
 run("node",["tools/openclinxr/evidence/audible-lip-sync-proof/validate.mjs",report],{...process.env,NODE_ENV:"test"});
 const fresh=JSON.parse(readFileSync(requireLipSyncFixture(report,"factory-proof-report"),"utf8"));
-const dataPath="apps/ui-xr/src/prepared-actor-audio-data.ts";
+const dataPath="packages/openclinxr/xr-dialogue/src/actor-audio-prepared-data.ts";
 const dataBindings=(fresh.sourceBindings??[]).filter(row=>row.role==="preparedData");
 const dataHash=createHash("sha256").update(readFileSync(resolve(tree,dataPath))).digest("hex");
 if(dataBindings.length!==1 || dataBindings[0].path!==dataPath || dataBindings[0].sha256!==dataHash)

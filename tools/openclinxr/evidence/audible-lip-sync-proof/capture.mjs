@@ -24,8 +24,8 @@ const responseText = "diagnostic prepared actor pcm riddle";
 const runnerConversationTurn = 1;
 const requiredModules = [
   { sourcePath: "apps/ui-xr/src/main.ts", match: /\/src\/main\.ts/ },
-  { sourcePath: "apps/ui-xr/src/prepared-actor-audio.ts", match: /prepared-actor-audio/ },
-  { sourcePath: "apps/ui-xr/src/prepared-actor-audio-data.ts", match: /prepared-actor-audio-data/ },
+  { sourcePath: "packages/openclinxr/xr-dialogue/src/actor-audio-runtime.ts", match: /actor-audio-runtime/ },
+  { sourcePath: "packages/openclinxr/xr-dialogue/src/actor-audio-prepared-data.ts", match: /actor-audio-prepared-data/ },
   { sourcePath: "packages/openclinxr/xr-dialogue/dist/viseme-runtime-wire.js", match: /viseme-runtime-wire/ },
   { sourcePath: "packages/openclinxr/xr-dialogue/dist/viseme-baked-cues.js", match: /viseme-baked-cues/ },
 ];
@@ -306,8 +306,8 @@ export async function captureAudibleLipSync(repo = repoRoot, {outputDirectory} =
     }));
     sourceBindings.push({
       role: "preparedData",
-      path: "apps/ui-xr/src/prepared-actor-audio-data.ts",
-      sha256: sha256(readFileSync(resolve(repo, "apps/ui-xr/src/prepared-actor-audio-data.ts"))),
+      path: "packages/openclinxr/xr-dialogue/src/actor-audio-prepared-data.ts",
+      sha256: sha256(readFileSync(resolve(repo, "packages/openclinxr/xr-dialogue/src/actor-audio-prepared-data.ts"))),
     });
     const report = {
       schemaVersion: 1,

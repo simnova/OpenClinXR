@@ -57,7 +57,7 @@ export function validateReport(r,root){
  }
  need(r.buildMetadata?.gitCommit===r.captureHead,"capture-build-commit-mismatch");
  errors.push(...inspectExecutedModules(r.executedModules,root,repoRoot,[
-  "apps/ui-xr/src/main.ts","apps/ui-xr/src/prepared-actor-audio.ts",
+  "apps/ui-xr/src/main.ts","packages/openclinxr/xr-dialogue/src/actor-audio-runtime.ts",
   "packages/openclinxr/xr-dialogue/dist/viseme-runtime-wire.js",
   "packages/openclinxr/xr-dialogue/dist/viseme-baked-cues.js"],reproduced));
  const roles=r.sourceBindings??[];

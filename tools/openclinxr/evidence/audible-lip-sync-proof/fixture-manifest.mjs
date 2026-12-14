@@ -29,7 +29,7 @@ export default {
     "audioTap": "tools/openclinxr/evidence/audible-lip-sync-proof/audio-tap.mjs",
     "admittedRig": "packages/openclinxr/xr-dialogue/src/viseme-runtime-wire.ts",
     "consumedHost": "apps/ui-xr/src/main.ts",
-    "preparedAudio": "apps/ui-xr/src/prepared-actor-audio.ts",
+    "preparedAudio": "packages/openclinxr/xr-dialogue/src/actor-audio-runtime.ts",
     "lateCueJoin": "packages/openclinxr/xr-dialogue/src/viseme-baked-cues.ts",
     "asset": "apps/ui-xr/public/generated-humanoids/mpfb-gown-adult-patient.glb"
   },

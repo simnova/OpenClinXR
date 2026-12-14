@@ -78,7 +78,7 @@ export type IwsdkSpikeMetricReadiness = {
 };
 
 export type IwsdkUiXrStationParityContract = {
-  source: "apps/ui-xr/src/runtime-state.ts";
+  source: "packages/openclinxr/xr-runtime-state/src/runtime-state.ts";
   baselineAppBundleSource: string;
   smokePlanHash: string;
   mcpToolOrder: IwsdkMcpToolName[];
@@ -840,7 +840,7 @@ export function buildIwsdkOperatorApprovalContract(): IwsdkOperatorApprovalContr
 
 export function buildIwsdkUiXrStationParityContract(): IwsdkUiXrStationParityContract {
   return {
-    source: "apps/ui-xr/src/runtime-state.ts",
+    source: "packages/openclinxr/xr-runtime-state/src/runtime-state.ts",
     baselineAppBundleSource: "apps/ui-xr/dist/assets/index-*.js",
     smokePlanHash: "runtime-state:iwsdk-station-mcp-smoke-plan:v1",
     mcpToolOrder: [

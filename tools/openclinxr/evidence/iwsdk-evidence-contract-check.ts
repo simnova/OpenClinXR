@@ -448,7 +448,7 @@ export function validateIwsdkEvidenceContractReport(value: unknown): IwsdkEviden
   requireBoolean(readAt(value, ["metadataDrift", "result", "readyForUnattendedUse"]), "/metadataDrift/result/readyForUnattendedUse", errors);
   requireStringArray(readAt(value, ["metadataDrift", "result", "blockers"]), "/metadataDrift/result/blockers", errors);
 
-  requireLiteral(readAt(value, ["uiXrParity", "source"]), "apps/ui-xr/src/runtime-state.ts", "/uiXrParity/source", errors);
+  requireLiteral(readAt(value, ["uiXrParity", "source"]), "packages/openclinxr/xr-runtime-state/src/runtime-state.ts", "/uiXrParity/source", errors);
   requireString(readAt(value, ["uiXrParity", "baselineAppBundleSource"]), "/uiXrParity/baselineAppBundleSource", errors);
   requireString(readAt(value, ["uiXrParity", "smokePlanHash"]), "/uiXrParity/smokePlanHash", errors);
   requireStringArray(readAt(value, ["uiXrParity", "mcpToolOrder"]), "/uiXrParity/mcpToolOrder", errors);

@@ -907,21 +907,19 @@ describe("role-harness-policy", () => {
       expect(refused.violations.length).toBe(4);
     });
 
-    it("openclaw-drift-police admits exactly 3 doc-authority-registry literals, nothing broad", () => {
+    it("openclaw-drift-police admits exactly 1 doc-authority-registry literal, nothing broad", () => {
       const scope = getRolePathScope("openclaw-drift-police");
-      // Positive: all 3 HRBP-approved exact literals admitted.
+      // Positive: the HRBP-approved exact literal admitted
+      // (doc-authority-registry/append.ts and append.test.ts never existed;
+      // the --append flag lives in build-doc-authority-registry.ts above).
       expect(scope.writeRoots).toEqual(
         expect.arrayContaining([
           "tools/agent-factory/build-doc-authority-registry.ts",
-          "tools/agent-factory/doc-authority-registry/append.ts",
-          "tools/agent-factory/doc-authority-registry/append.test.ts",
         ]),
       );
       const admitted = assertTouchedWithinWriteRoots(
         [
           "tools/agent-factory/build-doc-authority-registry.ts",
-          "tools/agent-factory/doc-authority-registry/append.ts",
-          "tools/agent-factory/doc-authority-registry/append.test.ts",
         ],
         scope,
       );

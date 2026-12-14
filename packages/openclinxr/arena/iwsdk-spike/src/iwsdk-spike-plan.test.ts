@@ -1628,7 +1628,7 @@ describe("IWSDK spike plan", () => {
 
   it("defines the UI-XR station parity contract that sidecar metrics must cite", () => {
     expect(buildIwsdkUiXrStationParityContract()).toEqual({
-      source: "apps/ui-xr/src/runtime-state.ts",
+      source: "packages/openclinxr/xr-runtime-state/src/runtime-state.ts",
       baselineAppBundleSource: "apps/ui-xr/dist/assets/index-*.js",
       smokePlanHash: "runtime-state:iwsdk-station-mcp-smoke-plan:v1",
       mcpToolOrder: [
