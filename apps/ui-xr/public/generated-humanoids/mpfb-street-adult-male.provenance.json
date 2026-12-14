@@ -89,8 +89,8 @@
  "claimScope": "mpfb2_materializer_makes_distinct_people_from_anny_references_not_readiness",
  "promotionGates": false,
  "generatedAt": "2026-09-10T21:58:00Z",
- "outputSha256": "531b8c370bf76f4fded6add3ded630be146a14d58237dcd3c016c10ff9d26a0e",
- "outputBytes": 26824308,
+ "outputSha256": "5340a1f1c7087332960026cd6c58265582e2a04cd98372d3864484e8b1f367cf",
+ "outputBytes": 26766496,
  "motionClips": [
   {
    "clipName": "openclinxr_retarget_walk_source",
@@ -120,7 +120,7 @@
  ],
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
-  "correctedAt": "2026-12-14T03:31:03+00:00",
+  "correctedAt": "2026-12-14T07:32:27+00:00",
   "recordedBefore": {
    "outputSha256": "32d9c6edf7be867daa7fbbeda32c398a88b84d672a0dfd6e2a0b7d657eae123d",
    "outputBytes": 20791828,

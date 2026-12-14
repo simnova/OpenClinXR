@@ -103835,7 +103835,7 @@
     },
     {
       "actor": "mpfb-street-adult-male",
-      "inputSha256": "531b8c370bf76f4fded6add3ded630be146a14d58237dcd3c016c10ff9d26a0e",
+      "inputSha256": "5340a1f1c7087332960026cd6c58265582e2a04cd98372d3864484e8b1f367cf",
       "lashStageInputSha256": "5b194cb4c6198d22200078a471222a9d01bc29510788dec3796307ecaa964ab6",
       "lashMesh": "openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_adult_male_street_casual_mesh",
       "bodyMesh": "mpfb_adult_male_street_casual_body",
