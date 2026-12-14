@@ -212,17 +212,17 @@ describe("family-partner post-export chain", () => {
 });
 
 describe("shipped kevin manifest (read-only validation, no stage runs)", () => {
-  it("passes schema with 15 kept and 12 excluded stages", () => {
+  it("passes schema with 17 kept and 12 excluded stages", () => {
     const root = process.cwd();
     const raw = JSON.parse(
       readFileSync(join(root, "tools/openclinxr/asset-pipeline/humanoid-chain/manifests/mpfb-peds-nurse-kevin.json"), "utf8"),
     );
     const manifest = validateManifest(raw);
-    expect(manifest.stages).toHaveLength(15);
+    expect(manifest.stages).toHaveLength(17);
     expect(manifest.excluded).toHaveLength(12);
     expect(manifest.stages.map((s) => s.id)).toEqual([
       "01", "03a", "04", "05", "08a", "08b",
-      "10a", "10b", "10c", "12", "13", "17", "21", "22", "23",
+      "10a", "10b", "10c", "12", "13", "17", "21", "22", "23", "24", "25",
     ]);
     for (const s of manifest.stages) {
       expect(existsSync(resolve(root, s.tool.split("#")[0] as string))).toBe(true);
@@ -255,6 +255,12 @@ describe("shipped kevin manifest (read-only validation, no stage runs)", () => {
     expect(twentyOne?.tool).toBe("tools/openclinxr/asset-pipeline/makeclothes/apply_actor_hair_colour.py");
     expect(twentyOne?.argv.join(" ")).toContain("{in}");
     expect(twentyOne?.argv.join(" ")).toContain("{out}");
+    const twentyFour = manifest.stages.find((s) => s.id === "24");
+    expect(twentyFour?.tool).toBe("tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py");
+    expect(twentyFour?.argv).toEqual(["--glb", "{out}", "--colour", "brown", "--block-key", "vitruvianEyeSwapR114"]);
+    const twentyFive = manifest.stages.find((s) => s.id === "25");
+    expect(twentyFive?.tool).toBe("tools/openclinxr/asset-pipeline/humanoid-chain/facelock-graft-chain.py");
+    expect(twentyFive?.argv).toEqual(["--pre", "{in}", "--out", "{out}", "--actor", "mpfb-peds-nurse-kevin"]);
   });
 
   it("both shipped manifests validate (with10 + no-stage10)", () => {
@@ -264,7 +270,7 @@ describe("shipped kevin manifest (read-only validation, no stage runs)", () => {
       "tools/openclinxr/asset-pipeline/humanoid-chain/manifests/mpfb-peds-nurse-kevin.no-stage10.json",
     ];
     const manifests = files.map((f) => validateManifest(JSON.parse(readFileSync(join(root, f), "utf8"))));
-    expect(manifests[0].stages).toHaveLength(15);
+    expect(manifests[0].stages).toHaveLength(17);
     expect(manifests[0].excluded).toHaveLength(12);
     expect(manifests[1].stages).toHaveLength(12);
     expect(manifests[1].excluded).toHaveLength(15);
@@ -728,7 +734,7 @@ describe("shipped kevin stages 22+23 replay on the real pre-fix input (kevin-col
     return out;
   }
 
-  it("replays stages 22+23 on the real pre-fix input: moves 126 tris and reproduces the tracked GLB", { timeout: 900_000 }, () => {
+  it("replays stages 22+23 and the later shipped stages on the real pre-fix input: moves 126 tris and reproduces the tracked GLB", { timeout: 900_000 }, () => {
     const root = process.cwd();
     const preBytes = gitBytes(KEVIN_PRE_REF);
     expect(createHash("sha256").update(preBytes).digest("hex"), "pre-fix pin is 40492951").toBe(KEVIN_PRE_SHA);
@@ -736,7 +742,6 @@ describe("shipped kevin stages 22+23 replay on the real pre-fix input (kevin-col
     const preGlb = join(dir, "pre.glb");
     writeFileSync(preGlb, preBytes);
     const s22 = shippedStage("22");
-    const s23 = shippedStage("23");
     // The manifest pins BOTH writers (kevin.json + no-stage10.json carry
     // the identical stage-22 argv/inputs); assert the no-stage10 writer too.
     const altRaw = JSON.parse(
@@ -747,21 +752,23 @@ describe("shipped kevin stages 22+23 replay on the real pre-fix input (kevin-col
     expect(alt22, "no-stage10 manifest carries stage 22").toBeDefined();
     expect(alt22!.argv).toEqual(s22.argv);
     expect(alt22!.inputs).toEqual(s22.inputs);
-    const manifest = [
-      { id: s22.id, name: s22.name, tool: s22.tool, kind: s22.kind, argv: s22.argv, inputs: s22.inputs },
-      { id: s23.id, name: s23.name, tool: s23.tool, kind: s23.kind, argv: s23.argv, inputs: s23.inputs },
-    ];
+    // Stages after 23 (24: the -r114 eye swap) are part of the shipped bytes.
+    const shippedAll = validateManifest(JSON.parse(readFileSync(join(root, SHIPPED_MANIFEST), "utf8"))).stages;
+    const tail = shippedAll.slice(shippedAll.findIndex((s) => s.id === "22"));
+    expect(tail.slice(0, 2).map((s) => s.id)).toEqual(["22", "23"]);
+    const manifest = tail.map((s) => ({ id: s.id, name: s.name, tool: s.tool, kind: s.kind, argv: s.argv, inputs: s.inputs }));
     const manifestPath = writeManifest(dir, manifest);
     const out = join(dir, "out");
     const report = runChain({ manifestPath, input: preGlb, out, root });
     expect(report.status).toBe("complete");
-    expect(report.stages).toHaveLength(2);
+    expect(report.stages).toHaveLength(tail.length);
     const toolReport = JSON.parse(readFileSync(join(out, "22-collar-sleeve-opening-unhide.json"), "utf8")) as {
       movedTrisTotal: number;
       selectKeptTrisTotal?: number;
     };
     expect(toolReport.movedTrisTotal, "SELECTED-126 moves exactly 126 tris").toBe(126);
-    const finalGlb = join(out, `23-${s23.name}.glb`);
+    const last = tail[tail.length - 1] as ChainStage;
+    const finalGlb = join(out, `${last.id}-${last.name}.glb`);
     const finalSha = createHash("sha256").update(readFileSync(finalGlb)).digest("hex");
     const trackedSha = createHash("sha256").update(readFileSync(join(root, KEVIN_SHIPPED))).digest("hex");
     expect(finalSha, "chain replay reproduces the tracked Kevin GLB bytes").toBe(trackedSha);
@@ -1444,7 +1451,13 @@ describe("shared invoked-tool rule (C2a)", () => {
       const shippedGlb = join(root, FAMILY_ASSET);
       const freshCopy = (tag: string) => {
         const p = join(dir, `${tag}.provenance.json`);
-        writeFileSync(p, readFileSync(join(root, FAMILY_SIDECAR)));
+        // Later stages (eye swap, graft chain) wrap the hair-maps level; record
+        // mode reads the top level only, so lift that level back to the top.
+        const doc = JSON.parse(readFileSync(join(root, FAMILY_SIDECAR), "utf8"));
+        while (!JSON.stringify(doc.byteLineage.derivationArgv).includes(MAPS_PY)) {
+          doc.byteLineage = doc.byteLineage.recordedBefore.byteLineage;
+        }
+        writeFileSync(p, `${JSON.stringify(doc, null, 1)}\n`);
         return p;
       };
       const recordMode = (sidecar: string, env?: NodeJS.ProcessEnv) =>
@@ -1507,6 +1520,7 @@ describe("shared invoked-tool rule (C2a)", () => {
 
 describe("finalize_post_export_stage (R3)", () => {
   const FINALIZE = "tools/openclinxr/asset-pipeline/makeclothes/finalize_post_export_stage.py";
+  const MEASURE = "tools/openclinxr/asset-pipeline/makeclothes/measure-humanoid-basecolorfactor.py";
   const MAPS_TOOL = "tools/openclinxr/asset-pipeline/makeclothes/apply_hair_material_maps.py";
   const FAMILY = "mpfb-family-partner-adult";
   const FAMILY_ASSET = `apps/ui-xr/public/generated-humanoids/${FAMILY}.glb`;
@@ -1736,7 +1750,7 @@ describe("finalize_post_export_stage (R3)", () => {
     }
   });
 
-  it("X1-AMEND-AUDIT: F1b write-mode run leaves the tracked audit JSON byte-identical and writes the measure output under the fixture root", { timeout: 180_000 }, () => {
+  it("X1-AMEND-AUDIT: F1b write-mode run leaves the tracked audit JSON byte-identical and --audit-out writes the measure output elsewhere", { timeout: 180_000 }, () => {
     const root = process.cwd();
     const dir = mkdtempSync(join(process.env["OPENCLINXR_JOB_TMP"] ?? tmpdir(), "finalize-x1audit-"));
     try {
@@ -1752,9 +1766,15 @@ describe("finalize_post_export_stage (R3)", () => {
       const r = runFinalize(["--pre", pre, "--post", post, "--sidecar", sidecar, "--consumers", fixture, "--test-registry", reg]);
       expect(r.status).toBe(0);
       expect(shaFile(audit), "tracked audit JSON unchanged after fixture write-mode run").toBe(auditBefore);
+      // Stage 24 is no longer the partner's last stage, so its output is not a
+      // shipped body and finalize skips the measure. The --audit-out route is
+      // run on the shipped body directly.
+      expect(JSON.parse(r.stdout).measure).toMatchObject({ ran: false, skipped: expect.stringContaining("not a shipped body") });
       const measureOut = join(dir, "humanoid-basecolorfactor-audit.json");
-      expect(existsSync(measureOut), "measure output exists under the fixture root").toBe(true);
+      const m = spawnSync("mise", ["exec", "--", "python3", "-I", MEASURE, "--audit-out", measureOut, "--body", `${FAMILY}.glb`], { encoding: "utf8" });
+      expect(m.status, m.stderr).toBe(0);
       expect(JSON.parse(readFileSync(measureOut, "utf8")).bodies, "measure output is an audit doc").toBeDefined();
+      expect(shaFile(audit), "tracked audit JSON unchanged after --audit-out run").toBe(auditBefore);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

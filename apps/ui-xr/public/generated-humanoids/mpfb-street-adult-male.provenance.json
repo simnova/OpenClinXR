@@ -89,8 +89,8 @@
  "claimScope": "mpfb2_materializer_makes_distinct_people_from_anny_references_not_readiness",
  "promotionGates": false,
  "generatedAt": "2026-09-10T21:58:00Z",
- "outputSha256": "5acd5f16fc90f0116d8878587511a45e858e35ff549be60fe8d6eb3983b6abb8",
- "outputBytes": 20738460,
+ "outputSha256": "32d9c6edf7be867daa7fbbeda32c398a88b84d672a0dfd6e2a0b7d657eae123d",
+ "outputBytes": 20791828,
  "motionClips": [
   {
    "clipName": "openclinxr_retarget_walk_source",
@@ -119,47 +119,68 @@
   }
  ],
  "byteLineage": {
-  "correctedBy": "tools/openclinxr/evidence/licence/correct-sidecar-byte-lineage.ts (SC-04)",
-  "correctedAt": "2026-11-11T02:16:21.597Z",
+  "correctedBy": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py (item 18z82)",
+  "correctedAt": "2026-11-25T10:47:35.000Z",
   "recordedBefore": {
-   "outputSha256": "50e490ebb9af28371026f93ead4b41a21d563d4751c02344a04dc07498698ca2",
-   "outputBytes": 17639164,
+   "outputSha256": "5acd5f16fc90f0116d8878587511a45e858e35ff549be60fe8d6eb3983b6abb8",
+   "outputBytes": 20738460,
    "byteLineage": {
     "correctedBy": "tools/openclinxr/evidence/licence/correct-sidecar-byte-lineage.ts (SC-04)",
-    "correctedAt": "2026-09-28T04:07:25.786Z",
+    "correctedAt": "2026-11-11T02:16:21.597Z",
     "recordedBefore": {
-     "outputSha256": "d35dae2caeb98b63b6b3063c01776871a32c12a85ffb0d0ade95efb88e30f640",
-     "outputBytes": 16100688
+     "outputSha256": "50e490ebb9af28371026f93ead4b41a21d563d4751c02344a04dc07498698ca2",
+     "outputBytes": 17639164,
+     "byteLineage": {
+      "correctedBy": "tools/openclinxr/evidence/licence/correct-sidecar-byte-lineage.ts (SC-04)",
+      "correctedAt": "2026-09-28T04:07:25.786Z",
+      "recordedBefore": {
+       "outputSha256": "d35dae2caeb98b63b6b3063c01776871a32c12a85ffb0d0ade95efb88e30f640",
+       "outputBytes": 16100688
+      },
+      "preImageRevision": "HEAD:apps/ui-xr/public/generated-humanoids/mpfb-street-adult-male.glb",
+      "preImageSha256": "d35dae2caeb98b63b6b3063c01776871a32c12a85ffb0d0ade95efb88e30f640",
+      "preImageBytes": 16100688,
+      "derivationArgv": [
+       "sh",
+       "-c",
+       "cp \"$1\" \"$2\" && pnpm exec tsx tools/openclinxr/asset-pipeline/makeclothes/teeth-rest-clearance.ts \"$2\" --delta 0.0020",
+       "x",
+       "{pre}",
+       "{out}"
+      ],
+      "reproduction": "byte-identical to the shipped file",
+      "why": "fix(#741): re-applied #739 teeth retreat (teeth-rest-clearance.ts --delta) plus tongue-back (tongue-forward-place.ts) where headroom required; deterministic stations, no hand edits."
+     }
     },
-    "preImageRevision": "HEAD:apps/ui-xr/public/generated-humanoids/mpfb-street-adult-male.glb",
-    "preImageSha256": "d35dae2caeb98b63b6b3063c01776871a32c12a85ffb0d0ade95efb88e30f640",
-    "preImageBytes": 16100688,
+    "preImageRevision": "ebe98e0a5:apps/ui-xr/public/generated-humanoids/mpfb-street-adult-male.glb",
+    "preImageSha256": "50e490ebb9af28371026f93ead4b41a21d563d4751c02344a04dc07498698ca2",
+    "preImageBytes": 17639164,
     "derivationArgv": [
      "sh",
      "-c",
-     "cp \"$1\" \"$2\" && pnpm exec tsx tools/openclinxr/asset-pipeline/makeclothes/teeth-rest-clearance.ts \"$2\" --delta 0.0020",
+     "mise exec -- python3 'tools/openclinxr/asset-pipeline/makeclothes/teeth-swap/swap_teeth.py' --input \"$1\" --scratch '/Users/patrick/.grok/worktrees/station-teeth/.openclinxr/openclaw/ceo/st-teeth/swap1/scratch/mpfb-street-adult-male.glb' --output \"$2\" --report \"$3\" && pnpm exec tsx 'tools/openclinxr/asset-pipeline/makeclothes/couple-fitted-teeth-to-lip-viseme.ts' \"$2\" && pnpm exec tsx 'tools/openclinxr/asset-pipeline/makeclothes/teeth-swap/decimate_teeth.mts' \"$2\" '--in-place' '--ratio' '0.65' '--error' '0.005'",
      "x",
      "{pre}",
-     "{out}"
+     "{out}",
+     "{report}"
     ],
     "reproduction": "byte-identical to the shipped file",
-    "why": "fix(#741): re-applied #739 teeth retreat (teeth-rest-clearance.ts --delta) plus tongue-back (tongue-forward-place.ts) where headroom required; deterministic stations, no hand edits."
+    "why": "The fitted CC0 teeth/tongue post-step was re-run from the named Git pre-image with the same scratch bake and reproduced the output byte-for-byte before this sidecar pin moved. Post-swap steps in the chain: couple-fitted-teeth-to-lip-viseme.ts, decimate_teeth.mts."
    }
   },
-  "preImageRevision": "ebe98e0a5:apps/ui-xr/public/generated-humanoids/mpfb-street-adult-male.glb",
-  "preImageSha256": "50e490ebb9af28371026f93ead4b41a21d563d4751c02344a04dc07498698ca2",
-  "preImageBytes": 17639164,
+  "preImageRevision": "62e06196b:apps/ui-xr/public/generated-humanoids/mpfb-street-adult-male.glb",
+  "preImageSha256": "5acd5f16fc90f0116d8878587511a45e858e35ff549be60fe8d6eb3983b6abb8",
+  "preImageBytes": 20738460,
   "derivationArgv": [
    "sh",
    "-c",
-   "mise exec -- python3 'tools/openclinxr/asset-pipeline/makeclothes/teeth-swap/swap_teeth.py' --input \"$1\" --scratch '/Users/patrick/.grok/worktrees/station-teeth/.openclinxr/openclaw/ceo/st-teeth/swap1/scratch/mpfb-street-adult-male.glb' --output \"$2\" --report \"$3\" && pnpm exec tsx 'tools/openclinxr/asset-pipeline/makeclothes/couple-fitted-teeth-to-lip-viseme.ts' \"$2\" && pnpm exec tsx 'tools/openclinxr/asset-pipeline/makeclothes/teeth-swap/decimate_teeth.mts' \"$2\" '--in-place' '--ratio' '0.65' '--error' '0.005'",
+   "cp \"$1\" \"$2\" && python3 tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py --glb \"$2\" --colour brown --block-key vitruvianEyeSwapR120M",
    "x",
    "{pre}",
-   "{out}",
-   "{report}"
+   "{out}"
   ],
   "reproduction": "byte-identical to the shipped file",
-  "why": "The fitted CC0 teeth/tongue post-step was re-run from the named Git pre-image with the same scratch bake and reproduced the output byte-for-byte before this sidecar pin moved. Post-swap steps in the chain: couple-fitted-teeth-to-lip-viseme.ts, decimate_teeth.mts."
+  "why": "item 18z82: the eye image moves to vitruvian-iris-brown-r120m.png (iris edge 120 px) and eye roughnessFactor to 0.1, as on the four cast GLBs; the swap tool asserts every other image byte-identical."
  },
  "jeansReplace": {
   "tools": [
@@ -7322,5 +7343,14 @@
    "clinical validity",
    "in-app T4 still quality"
   ]
+ },
+ "vitruvianEyeSwapR120M": {
+  "tool": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py",
+  "colour": "brown",
+  "texture": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown-r120m.png",
+  "textureSha256": "d838dfc65ddbd541e3885596be3c0853e6b38e945dfc1246e274e64f3b9896e2",
+  "previousEyeSha12": "4659691c7295",
+  "eyeRoughnessFactor": 0.1,
+  "note": "item 18z82: first Vitruvian swap on a live-cast GLB the 18z61-18z79 ships skipped (18z78 scan); colour = the pack id of its MPFB eye image; -r120m iris and eye roughness 0.1 as the four cast GLBs."
  }
 }

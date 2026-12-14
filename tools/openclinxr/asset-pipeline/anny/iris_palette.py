@@ -43,6 +43,12 @@ _EYE_IRIS_BY_ROLE = {
 # default. #518: "physician" matched none of nurse|clinician|staff, so it fell through to
 # patient-brown by substring accident.
 _CLINICIAN_ROLE_TOKENS = ("nurse", "clinician", "staff", "physician", "doctor")
+
+# Item 18z77: the eye material's roughnessFactor. The MPFB export's Principled default 0.5 on the
+# one surface standing in for cornea and iris spread the environment's specular lobe over the pupil
+# (runtime pupil 17-87/255); 0.2 still hazed the partner's pupil. Item 18z78: the materializer and
+# eyes/apply_vitruvian_eye_texture.py both read this value.
+EYE_ROUGHNESS = 0.1
 _FAMILY_ROLE_TOKENS = ("family", "parent", "spouse", "guardian")
 
 
@@ -55,31 +61,61 @@ _FAMILY_ROLE_TOKENS = ("family", "parent", "spouse", "guardian")
 # its Vitruvian texture through the SAME TEXTURE_OVERRIDES slot --eye-texture
 # uses; an explicit --eye-texture keeps precedence. eye_iris_colour unchanged.
 _IRIS_DIFFUSE_OVERRIDE_BY_PACK_ID = {
-    "brown": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown.png",
-    "green": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green.png",
-    "blue": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-blue.png",
+    "brown": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown-r120m.png",
+    "green": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green-r120m.png",
+    "blue": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-blue-r120m.png",
     # st-viteye: hazel is not a pack id (eye_iris_colour still refuses it —
     # no staged pack .mhmat), but it IS buildable: the CC0 Vitruvian polar
     # resample. The materializer catches the selector refusal for hazel only
     # and feeds this texture through the same TEXTURE_OVERRIDES slot.
-    "hazel": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-hazel.png",
+    "hazel": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-hazel-r120m.png",
 }
 
 
+# Eye plan Step 11 (item 18z50): every path is the -r114 set (eyes/vitruvian_derive_iris_radius.py),
+# iris edge 113.8 px = the MPFB procedural edge the skin station renders; the 133.5 px originals
+# drew a 15.3 mm iris on the posed eye. Item 18z57: the -r114l files carry the 18z54 limbal ring
+# (eyes/vitruvian_limbus_r114l.py, dark 0.35). Item 18z61: the -r126l files (same tool, --radius 126) put the
+# edge at 126 px (14.2 mm), the smallest radius with no sclera above or below the iris on the shipped cast's
+# front view at rest (the r114 iris showed sclera under it on Kevin, the partner and the physician).
+# Item 18z74: the -r126m files (same tool, --mode multiply) replace the grey ring with the iris's own colour
+# darkened (dark 0.6, feather 0.12); the operator read the -r126l ring on the green iris as grey.
+# Item 18z79: the -r120m files (--radius 120, same ring) put the edge at 120 px (13.5 mm), operator verdict
+# round 19; a thin strip of sclera shows under Kevin R and the physician R at rest (18z75 measure, 4-5 px).
 _VITRUVIAN_IRIS_TEXTURE_BY_COLOUR = {
-    "hazel": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-hazel.png",
-    "brown": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown.png",
-    "green": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green.png",
-    "blue": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-blue.png",
+    "hazel": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-hazel-r120m.png",
+    "brown": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown-r120m.png",
+    "green": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green-r120m.png",
+    "blue": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-blue-r120m.png",
+    "dark_brown": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-dark_brown-r120m.png",
 }
+
+# Eye plan Step 11: a declared colour that is a darker shade of a pack id. eye_iris_colour
+# selects the pack id by substring ("dark_brown" -> brown.mhmat); this swaps the diffuse for the
+# shade's own Vitruvian texture (vitruvian_derive_dark_brown.py, item 18z45) so the shipped GLB
+# matches the skin station instead of rendering the lighter brown.
+_IRIS_SHADE_OVERRIDE_BY_DECLARED = {
+    "dark_brown": _VITRUVIAN_IRIS_TEXTURE_BY_COLOUR["dark_brown"],
+}
+
+
+def declared_iris_override(declared: str) -> str | None:
+    """Diffuse texture for a declared shade colour, taking precedence over iris_diffuse_override.
+
+    Pure f(declared eye_color) -> repo-relative texture path or None. Spaces and hyphens fold to
+    underscores ("dark brown", "dark-brown"). eye_iris_colour return values are unchanged.
+    """
+    key = "_".join((declared or "").strip().lower().replace("-", " ").split())
+    return _IRIS_SHADE_OVERRIDE_BY_DECLARED.get(key)
 
 
 def vitruvian_iris_texture(colour: str) -> str | None:
     """Repo-relative path of the st-viteye CC0 Vitruvian resample for a colour.
 
     Pure f(colour) -> path or None. Hazel is the source as-is; brown, green
-    and blue are the OKLCH remap (see vitruvian/manifest.json for fitted
-    geometry, OKLCH parameters and output shas). Returns None for colours
+    and blue are the OKLCH remap; dark_brown is derived from brown (see
+    vitruvian/manifest.json for fitted geometry, OKLCH parameters, the
+    derivation and output shas). Returns None for colours
     with no resample. Does NOT change eye_iris_colour return values.
     """
     return _VITRUVIAN_IRIS_TEXTURE_BY_COLOUR.get((colour or "").strip().lower())

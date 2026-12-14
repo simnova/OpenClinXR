@@ -330,6 +330,16 @@
           }
         }
       ]
+    },
+    "dark_brown": {
+      "derived": {
+        "generator": "tools/openclinxr/asset-pipeline/eyes/vitruvian_derive_dark_brown.py",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown.png",
+        "from_sha256": "4066911e4dfb2430c37ccb15c050238c5576a431b43a8b415a1e723457c44922",
+        "Lscale": 0.72,
+        "Cscale": 0.85,
+        "weight": "1 for 38.0 < r <= 133.5, smoothstep to 0 at 148.5"
+      }
     }
   },
   "outputs": {
@@ -348,6 +358,331 @@
     "blue": {
       "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-blue.png",
       "sha256": "1e8bfa7333b8a50b14ef2a03157e9a551d2675bec2ef8d3cd1b23a124c66a6f2"
+    },
+    "dark_brown": {
+      "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-dark_brown.png",
+      "sha256": "a89b4baeeff59f2690a5b4c6077a24848ba1858d56090a671f90650f505050f8"
+    }
+  },
+  "iris_radius_r114": {
+    "generator": "tools/openclinxr/asset-pipeline/eyes/vitruvian_derive_iris_radius.py",
+    "iris_radius": 113.8176,
+    "scale": 0.852566,
+    "mapping": "r <= 139.39: r / 0.852566; 139.39 < r < 255.0: linear to identity; r >= 255.0: unchanged",
+    "outputs": {
+      "brown": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown-r114.png",
+        "sha256": "573275f6a79dfe92613db7be3cb6584e8e76ee616a225056f90f549274b911a3",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown.png",
+        "from_sha256": "4066911e4dfb2430c37ccb15c050238c5576a431b43a8b415a1e723457c44922",
+        "changed_px": 396158
+      },
+      "green": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green-r114.png",
+        "sha256": "78bb2088113db3105d040e803bcf1dfd534d97ca79111590fa6fe9e0bfc8621a",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green.png",
+        "from_sha256": "6435efc253824fb09a8ec0ad11ee7136a40f0596c8b3050e61117a533acdcbce",
+        "changed_px": 396160
+      },
+      "blue": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-blue-r114.png",
+        "sha256": "501f73216fec2371b13881dcb6ef6ee64623ec1b4e8b6064407109f70b90cb93",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-blue.png",
+        "from_sha256": "1e8bfa7333b8a50b14ef2a03157e9a551d2675bec2ef8d3cd1b23a124c66a6f2",
+        "changed_px": 396094
+      },
+      "hazel": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-hazel-r114.png",
+        "sha256": "a21b10e65ca75c1915a2ed077918794df85755f4f0bea127727be1a6886bdf46",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-hazel.png",
+        "from_sha256": "e96a1d5e3db4d77e60621a9ab0dfdc64c3a02a120a9f9d19d4836f1f2b77f8b9",
+        "changed_px": 396160
+      },
+      "dark_brown": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-dark_brown-r114.png",
+        "sha256": "721455922db9e6606c1a21c9c2776ef8f83f1b42f7d53a1abfb6c1aa2fbd7dfd",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-dark_brown.png",
+        "from_sha256": "a89b4baeeff59f2690a5b4c6077a24848ba1858d56090a671f90650f505050f8",
+        "changed_px": 396135
+      }
+    }
+  },
+  "limbus_r114l": {
+    "generator": "tools/openclinxr/asset-pipeline/eyes/vitruvian_limbus_r114l.py",
+    "iris_radius": 113.8176,
+    "limbus": {
+      "dark": 0.35,
+      "inner": 0.92,
+      "edge": 0.96,
+      "outer": 1.04
+    },
+    "ring_d": 0.94,
+    "sclera_d": 1.08,
+    "outputs": {
+      "brown": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown-r114l.png",
+        "sha256": "af49d3808f7026712e4acbb3cf21da4dbf326d959de4a731432ddf4554a7ac32",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown-r114.png",
+        "from_sha256": "573275f6a79dfe92613db7be3cb6584e8e76ee616a225056f90f549274b911a3",
+        "changed_px": 18142
+      },
+      "green": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green-r114l.png",
+        "sha256": "8e0547f175bfc35878e38ce618a0288293b5345794e8e8b6c2cdd548b6468844",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green-r114.png",
+        "from_sha256": "78bb2088113db3105d040e803bcf1dfd534d97ca79111590fa6fe9e0bfc8621a",
+        "changed_px": 18126
+      },
+      "blue": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-blue-r114l.png",
+        "sha256": "762c7aa9b5dbdc7496323ed2785fb1ee3280bd6cf215a9bb0ebbddca682d2f42",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-blue-r114.png",
+        "from_sha256": "501f73216fec2371b13881dcb6ef6ee64623ec1b4e8b6064407109f70b90cb93",
+        "changed_px": 18311
+      },
+      "hazel": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-hazel-r114l.png",
+        "sha256": "86898572fe4ab618cf95142dfbad23114d4c07690a9e354dfe8d9dac819bda18",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-hazel-r114.png",
+        "from_sha256": "a21b10e65ca75c1915a2ed077918794df85755f4f0bea127727be1a6886bdf46",
+        "changed_px": 18129
+      },
+      "dark_brown": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-dark_brown-r114l.png",
+        "sha256": "5f16cf2a94b598542699954f580a0b9b2acab4c943db4976cee6a787f5b114be",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-dark_brown-r114.png",
+        "from_sha256": "721455922db9e6606c1a21c9c2776ef8f83f1b42f7d53a1abfb6c1aa2fbd7dfd",
+        "changed_px": 17889
+      }
+    }
+  },
+  "limbus_r126l": {
+    "generator": "tools/openclinxr/asset-pipeline/eyes/vitruvian_limbus_r114l.py --radius 126",
+    "iris_radius": 126.0,
+    "limbus": {
+      "dark": 0.35,
+      "inner": 0.92,
+      "edge": 0.96,
+      "outer": 1.04
+    },
+    "ring_d": 0.94,
+    "sclera_d": 1.08,
+    "outputs": {
+      "brown": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown-r126l.png",
+        "sha256": "e32ea411822a59cbebe0f996101cada4b0958cb2f6b3a47bf36f3c774cab8db2",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown.png",
+        "from_sha256": "4066911e4dfb2430c37ccb15c050238c5576a431b43a8b415a1e723457c44922",
+        "changed_px": 380008
+      },
+      "green": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green-r126l.png",
+        "sha256": "172a94277988f3d4956cd42ef463466abc7b3aec37710da03ed162491aed88d3",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green.png",
+        "from_sha256": "6435efc253824fb09a8ec0ad11ee7136a40f0596c8b3050e61117a533acdcbce",
+        "changed_px": 380081
+      },
+      "blue": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-blue-r126l.png",
+        "sha256": "5e6e54daaf6e7bf501ad73b16fef237c9554128e702858ef70e57ce2fa20b5d3",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-blue.png",
+        "from_sha256": "1e8bfa7333b8a50b14ef2a03157e9a551d2675bec2ef8d3cd1b23a124c66a6f2",
+        "changed_px": 379896
+      },
+      "hazel": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-hazel-r126l.png",
+        "sha256": "09ac5343aafe0895b0f2983422a3951e0a86e4838f760f793bf51b790c3fc619",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-hazel.png",
+        "from_sha256": "e96a1d5e3db4d77e60621a9ab0dfdc64c3a02a120a9f9d19d4836f1f2b77f8b9",
+        "changed_px": 380005
+      },
+      "dark_brown": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-dark_brown-r126l.png",
+        "sha256": "efde0b177349f25684b30edbca9f197bbe027913d06afee0e66c10070a8b2291",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-dark_brown.png",
+        "from_sha256": "a89b4baeeff59f2690a5b4c6077a24848ba1858d56090a671f90650f505050f8",
+        "changed_px": 380012
+      }
+    }
+  },
+  "iris_radius_r126": {
+    "generator": "tools/openclinxr/asset-pipeline/eyes/vitruvian_derive_iris_radius.py --radius 126",
+    "iris_radius": 126.0,
+    "scale": 0.94382,
+    "mapping": "r <= 154.31: r / 0.943820; 154.31 < r < 255.0: linear to identity; r >= 255.0: unchanged",
+    "outputs": {
+      "brown": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown-r126.png",
+        "sha256": "c9db7fcd42490fe04cc0726279f54777dac0cc7f2eaeac66cc8494ad83bae793",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown.png",
+        "from_sha256": "4066911e4dfb2430c37ccb15c050238c5576a431b43a8b415a1e723457c44922",
+        "changed_px": 380008
+      },
+      "green": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green-r126.png",
+        "sha256": "8a91c991366cff34103af97b70363e9d9c5ec81f7fd8fd97bfefd48844f38b00",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green.png",
+        "from_sha256": "6435efc253824fb09a8ec0ad11ee7136a40f0596c8b3050e61117a533acdcbce",
+        "changed_px": 380081
+      },
+      "blue": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-blue-r126.png",
+        "sha256": "f4ed02776cd4b56032392379e18c03b9330db92771197a8d681d7162c5ddff2d",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-blue.png",
+        "from_sha256": "1e8bfa7333b8a50b14ef2a03157e9a551d2675bec2ef8d3cd1b23a124c66a6f2",
+        "changed_px": 379896
+      },
+      "hazel": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-hazel-r126.png",
+        "sha256": "47202a252fa0ffbe6817f338552d86b9b649bbf0a4238e74b63781167f22c0a2",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-hazel.png",
+        "from_sha256": "e96a1d5e3db4d77e60621a9ab0dfdc64c3a02a120a9f9d19d4836f1f2b77f8b9",
+        "changed_px": 380005
+      },
+      "dark_brown": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-dark_brown-r126.png",
+        "sha256": "b5eb3d2c44f5845d1b8d903351ae6030c939cc3c640121e40fe4c24b52085e16",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-dark_brown.png",
+        "from_sha256": "a89b4baeeff59f2690a5b4c6077a24848ba1858d56090a671f90650f505050f8",
+        "changed_px": 380012
+      }
+    }
+  },
+  "limbus_r126m": {
+    "generator": "tools/openclinxr/asset-pipeline/eyes/vitruvian_limbus_r114l.py --radius 126 --mode multiply",
+    "iris_radius": 126.0,
+    "sclera_d": 1.08,
+    "outputs": {
+      "brown": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown-r126m.png",
+        "sha256": "440649964da7a06555209bf8d85a7fd5405d3b6b580357eaf2d9f12cd809910c",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown.png",
+        "from_sha256": "4066911e4dfb2430c37ccb15c050238c5576a431b43a8b415a1e723457c44922",
+        "changed_px": 380007
+      },
+      "green": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green-r126m.png",
+        "sha256": "24f980ccf73faabfbf853e7bb079b5586a89ea1a908f280a3a4eb57b917b1f61",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green.png",
+        "from_sha256": "6435efc253824fb09a8ec0ad11ee7136a40f0596c8b3050e61117a533acdcbce",
+        "changed_px": 380078
+      },
+      "blue": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-blue-r126m.png",
+        "sha256": "2b2fab92d741386e9bf6c8c0ae4380948c8533fac0dc64f3f11f9a1458ac202e",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-blue.png",
+        "from_sha256": "1e8bfa7333b8a50b14ef2a03157e9a551d2675bec2ef8d3cd1b23a124c66a6f2",
+        "changed_px": 379867
+      },
+      "hazel": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-hazel-r126m.png",
+        "sha256": "e24bdb6faa0699ace5edddc693ecd2c07e62d0bd9e8eddcc90078ca26e98f68d",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-hazel.png",
+        "from_sha256": "e96a1d5e3db4d77e60621a9ab0dfdc64c3a02a120a9f9d19d4836f1f2b77f8b9",
+        "changed_px": 380006
+      },
+      "dark_brown": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-dark_brown-r126m.png",
+        "sha256": "8233734bd4b6fde39c9e0a0cf1f01a70a07076771cf66f96f6287a388717076f",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-dark_brown.png",
+        "from_sha256": "a89b4baeeff59f2690a5b4c6077a24848ba1858d56090a671f90650f505050f8",
+        "changed_px": 380001
+      }
+    },
+    "limbus_multiply": {
+      "dark": 0.6,
+      "feather": 0.12,
+      "outer": 1.04
+    }
+  },
+  "limbus_r120m": {
+    "generator": "tools/openclinxr/asset-pipeline/eyes/vitruvian_limbus_r114l.py --radius 120 --mode multiply",
+    "iris_radius": 120.0,
+    "sclera_d": 1.08,
+    "outputs": {
+      "brown": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown-r120m.png",
+        "sha256": "d838dfc65ddbd541e3885596be3c0853e6b38e945dfc1246e274e64f3b9896e2",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown.png",
+        "from_sha256": "4066911e4dfb2430c37ccb15c050238c5576a431b43a8b415a1e723457c44922",
+        "changed_px": 392601
+      },
+      "green": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green-r120m.png",
+        "sha256": "e30d239a4418867945789beeaf0625c1d4988fbcdb89793572513e85ccc890e3",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green.png",
+        "from_sha256": "6435efc253824fb09a8ec0ad11ee7136a40f0596c8b3050e61117a533acdcbce",
+        "changed_px": 392627
+      },
+      "blue": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-blue-r120m.png",
+        "sha256": "4034a51aa504de8eb5953736a936ee59cc64d2af2257562092d5df1880abab5f",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-blue.png",
+        "from_sha256": "1e8bfa7333b8a50b14ef2a03157e9a551d2675bec2ef8d3cd1b23a124c66a6f2",
+        "changed_px": 392495
+      },
+      "hazel": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-hazel-r120m.png",
+        "sha256": "ac43624e5081c3bde25a5af5232c40cc4d68d5ae2a1690580d8cd57f214869d7",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-hazel.png",
+        "from_sha256": "e96a1d5e3db4d77e60621a9ab0dfdc64c3a02a120a9f9d19d4836f1f2b77f8b9",
+        "changed_px": 392616
+      },
+      "dark_brown": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-dark_brown-r120m.png",
+        "sha256": "f784979f8bacaa484683f83c8e5668cb37cc03fce9f8d1d878e5ceaad0badda9",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-dark_brown.png",
+        "from_sha256": "a89b4baeeff59f2690a5b4c6077a24848ba1858d56090a671f90650f505050f8",
+        "changed_px": 392560
+      }
+    },
+    "limbus_multiply": {
+      "dark": 0.6,
+      "feather": 0.12,
+      "outer": 1.04
+    }
+  },
+  "iris_radius_r120": {
+    "generator": "tools/openclinxr/asset-pipeline/eyes/vitruvian_derive_iris_radius.py --radius 120",
+    "iris_radius": 120.0,
+    "scale": 0.898876,
+    "mapping": "r <= 146.97: r / 0.898876; 146.97 < r < 255.0: linear to identity; r >= 255.0: unchanged",
+    "outputs": {
+      "brown": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown-r120.png",
+        "sha256": "ef772d25f5cb2d16c9134be50e7953e7d90e53ceddd48aab43b231c2f97c736e",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown.png",
+        "from_sha256": "4066911e4dfb2430c37ccb15c050238c5576a431b43a8b415a1e723457c44922",
+        "changed_px": 392612
+      },
+      "green": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green-r120.png",
+        "sha256": "ee9bcca425524ff3441f3a6108681f2df0fa107cd272360c03451ca594f531e8",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-green.png",
+        "from_sha256": "6435efc253824fb09a8ec0ad11ee7136a40f0596c8b3050e61117a533acdcbce",
+        "changed_px": 392632
+      },
+      "blue": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-blue-r120.png",
+        "sha256": "3b3e8618f59b6ea021878faf6ecef2052cd6f56de45ef73939fef7595062dcd8",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-blue.png",
+        "from_sha256": "1e8bfa7333b8a50b14ef2a03157e9a551d2675bec2ef8d3cd1b23a124c66a6f2",
+        "changed_px": 392545
+      },
+      "hazel": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-hazel-r120.png",
+        "sha256": "59fff19d47c4dc2564ef84d2e37b595c340410c803ff71c0cdaf4f620adeec6c",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-hazel.png",
+        "from_sha256": "e96a1d5e3db4d77e60621a9ab0dfdc64c3a02a120a9f9d19d4836f1f2b77f8b9",
+        "changed_px": 392621
+      },
+      "dark_brown": {
+        "path": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-dark_brown-r120.png",
+        "sha256": "8a7828a9a3feb837d32a949721251ae11647c7c9bfb365b370ccf63a570c6df2",
+        "from": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-dark_brown.png",
+        "from_sha256": "a89b4baeeff59f2690a5b4c6077a24848ba1858d56090a671f90650f505050f8",
+        "changed_px": 392577
+      }
     }
   }
 }

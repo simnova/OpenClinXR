@@ -70,32 +70,32 @@ export const CASE_FROZEN_SCENE_PLANS: Readonly<Record<string, DurableAcceptedSce
           "kind": "actor",
           "contentId": "patient_margaret_ellis_v1",
           "assetPath": "apps/ui-xr/public/generated-humanoids/mpfb-gown-adult-patient.glb",
-          "assetSha256": "107d7ec951744032298b5e4fafd1d14b33f4860538fe1480968db02678014864",
-          "byteCount": 10316520
+          "assetSha256": "ed7ed1003e677548ab90ae20db8941e2de8c5d31e06ecded70c693e1ac5751a9",
+          "byteCount": 10369932
         },
         {
           "instanceId": "scene_closure_supine_bedside_station_v1:senior_resident_ward_v1",
           "kind": "actor",
           "contentId": "senior_resident_ward_v1",
           "assetPath": "apps/ui-xr/public/generated-humanoids/mpfb-clinical-physician-adult.glb",
-          "assetSha256": "8c3ab05cf2da84c5af223bc16219bc6ac14c2701acc3e50eb674b9a4e26c878f",
-          "byteCount": 12618432
+          "assetSha256": "a77ae5df49959c3cd8037083b2e53d41f625ae32b228f5efd9894bd2a81f2d07",
+          "byteCount": 12563880
         },
         {
           "instanceId": "scene_closure_supine_bedside_station_v1:ward_nurse_patel_v1",
           "kind": "actor",
           "contentId": "ward_nurse_patel_v1",
           "assetPath": "apps/ui-xr/public/generated-humanoids/mpfb-clinical-nurse-adult.glb",
-          "assetSha256": "ce10321833f92ccc5930fafbadfc8544c9b5ec715a33e71c96ebf5b4e5d6056e",
-          "byteCount": 12477104
+          "assetSha256": "e8d75a68ba4c020ad766be141387b1fd451a7d50067110546c0855acc6463184",
+          "byteCount": 12469880
         },
         {
           "instanceId": "scene_closure_supine_bedside_station_v1:daughter_lena_ellis_v1",
           "kind": "actor",
           "contentId": "daughter_lena_ellis_v1",
           "assetPath": "apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb",
-          "assetSha256": "1fd58873ddba9519d442396635bd2d91a08c8b4b63606b186ecc56a9c0f5cb8b",
-          "byteCount": 13327592
+          "assetSha256": "7590beb93dd235767cc1dc16a46b3e5f7cb995219546826929ef83856533b8a2",
+          "byteCount": 33145212
         }
       ],
       "revisions": {

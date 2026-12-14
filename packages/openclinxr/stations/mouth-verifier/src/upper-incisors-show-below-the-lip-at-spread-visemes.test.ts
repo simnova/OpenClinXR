@@ -43,7 +43,8 @@ const ACTORS = [
   },
   {
     asset: "mpfb-peds-nurse-kevin",
-    aaCentralMm: 1.444,
+    // 1.444 before the face-locked body: its denser lip edge sits 0.35 mm lower, the teeth did not move (CW4).
+    aaCentralMm: 1.09,
     edgeYMm: -26.95,
     edgeZMm: 87.381,
     crownHeightMm: 10.192,

@@ -13,6 +13,10 @@ import { glbGeometryDigest, glbGeometryDigestExcludingJoints } from "./glb-geome
 import { mintPostExportConsumers } from "./post-export-stage-mint.js";
 
 export const POST_EXPORT_STAGE_REGISTRY: Readonly<Record<string, PostExportStage | undefined>> = {
+  "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py": {
+    mutates: ["eye-image"],
+    preserves: ["geometry", "rig", "animations", "materials", "procedural-gown-lineage", "teeth-swap-evidence"],
+  },
   "tools/openclinxr/asset-pipeline/makeclothes/apply_actor_hair_colour.py": {
     mutates: ["materials"],
     preserves: ["geometry", "rig", "animations", "images", "procedural-gown-lineage", "teeth-swap-evidence"],
@@ -57,12 +61,17 @@ export const POST_EXPORT_STAGE_REGISTRY: Readonly<Record<string, PostExportStage
     mutates: ["body-primitive-indices", "neckline-opening-indices"],
     preserves: ["vertex-attributes", "morph-targets"],
   },
+  "tools/openclinxr/asset-pipeline/humanoid-chain/facelock-graft-chain.py": {
+    mutates: ["body-skin-geometry", "eyelash-geometry"],
+    preserves: ["images", "materials", "rig", "animations", "accessor-indices"],
+  },
+  // --face-lock (stage 25) runs facelock-graft-chain.py on the stage-24 output.
   "tools/openclinxr/evidence/skin-footprint-inpaint/scripts/kevin-collar-s9-chain.py": {
-    mutates: ["body-primitive-indices", "skin-image"],
-    preserves: ["vertex-attributes", "morph-targets"],
+    mutates: ["body-primitive-indices", "skin-image", "eye-image", "body-skin-geometry", "eyelash-geometry"],
+    preserves: ["accessor-indices"],
   },
   "tools/openclinxr/evidence/skin-footprint-inpaint/scripts/nurse-vneck-chain.py": {
-    mutates: ["body-primitive-indices", "nurse-neckline-indices", "skin-image"],
+    mutates: ["body-primitive-indices", "nurse-neckline-indices", "skin-image", "eye-image"],
     preserves: ["vertex-attributes", "morph-targets"],
   },
   "tools/openclinxr/evidence/skin-footprint-inpaint/scripts/nurse-vneck-6tri-unhide.py": {

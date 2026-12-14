@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from "@gltf-transform/extensions";
-import { dedup, meshopt, prune, quantize, resample, simplify, sparse } from "@gltf-transform/functions";
+import {
+  compactPrimitive, dedup, meshopt, prune, quantize, resample, simplify, simplifyPrimitive, sparse, weld,
+} from "@gltf-transform/functions";
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 import { dirname } from "node:path";
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
@@ -55,6 +57,102 @@ function triangleCount(document) {
   return Math.round(triangles);
 }
 
+/** Skin joints at or below `head` (iterate-optimize.ts headJointIndices). */
+function headJointIndices(skin) {
+  const joints = skin.listJoints();
+  const head = joints.find((j) => j.getName() === "head");
+  const under = new Set();
+  const walk = (n) => { under.add(n); n.listChildren().forEach(walk); };
+  if (head) walk(head);
+  return new Set(joints.flatMap((j, i) => (under.has(j) ? [i] : [])));
+}
+
+/** Bind-pose world positions of the skin joints named eye.* (translation of each inverse bind matrix's inverse). */
+function eyeJointPositions(skin) {
+  const ibm = skin.getInverseBindMatrices();
+  const m = [];
+  return skin.listJoints().flatMap((j, i) => {
+    if (!j.getName().startsWith("eye.")) return [];
+    ibm.getElement(i, m);
+    const [a, b, c, d, e, f, g, h, k] = [m[0], m[4], m[8], m[1], m[5], m[9], m[2], m[6], m[10]];
+    const [x, y, z] = [m[12], m[13], m[14]];
+    const det = a * (e * k - f * h) - b * (d * k - f * g) + c * (d * h - e * g);
+    // p = -A^-1 t, A^-1 = adj(A) / det
+    return [[
+      -((e * k - f * h) * x + (c * h - b * k) * y + (b * f - c * e) * z) / det,
+      -((f * g - d * k) * x + (a * k - c * g) * y + (c * d - a * f) * z) / det,
+      -((d * h - e * g) * x + (b * g - a * h) * y + (a * e - b * d) * z) / det,
+    ]];
+  });
+}
+
+/** 1 for vertices whose dominant JOINTS_0 joint is in `heads` (iterate-optimize.ts headVertexLock); with `eyes`,
+ * only those within `radius` m of an eye joint (18z93: the whole head lock overran the ED station budget). */
+function headVertexLock(prim, heads, eyes = null, radius = 0) {
+  const joints = prim.getAttribute("JOINTS_0");
+  const weights = prim.getAttribute("WEIGHTS_0");
+  if (!joints || !weights || heads.size === 0) return null;
+  const lock = new Uint8Array(joints.getCount());
+  const position = prim.getAttribute("POSITION");
+  const j = [];
+  const w = [];
+  const p = [];
+  const near = (v) => {
+    position.getElement(v, p);
+    return eyes.some((e) => (p[0] - e[0]) ** 2 + (p[1] - e[1]) ** 2 + (p[2] - e[2]) ** 2 <= radius * radius);
+  };
+  for (let v = 0; v < lock.length; v++) {
+    joints.getElement(v, j);
+    weights.getElement(v, w);
+    let best = 0;
+    for (let k = 1; k < w.length; k++) if (w[k] > w[best]) best = k;
+    if (w[best] > 0 && heads.has(j[best]) && (!eyes || near(v))) lock[v] = 1;
+  }
+  return lock;
+}
+
+/** simplify() with the head vertices of meshes matching lockRe held by meshopt vertex_lock. The ratio applies to
+ * triangles with no locked corner (18z86: a ratio of all triangles collapsed the unlocked body). Other primitives
+ * take simplifyPrimitive exactly as simplify() does. */
+function simplifyFaceLocked(ratio, error, lockRe, radius) {
+  return async (document) => {
+    await document.transform(weld({ overwrite: false }));
+    const meshSkin = new Map();
+    for (const n of document.getRoot().listNodes()) {
+      if (n.getMesh() && n.getSkin()) meshSkin.set(n.getMesh(), n.getSkin());
+    }
+    for (const mesh of document.getRoot().listMeshes()) {
+      const skin = meshSkin.get(mesh);
+      const heads = skin && lockRe.test(mesh.getName()) ? headJointIndices(skin) : null;
+      const eyes = heads && radius !== undefined ? eyeJointPositions(skin) : null;
+      for (const prim of mesh.listPrimitives()) {
+        const lock = heads && prim.getIndices() ? headVertexLock(prim, heads, eyes, radius) : null;
+        if (!lock || !lock.some((x) => x)) {
+          simplifyPrimitive(prim, { simplifier: MeshoptSimplifier, ratio, error, lockBorder: false });
+          continue;
+        }
+        const position = prim.getAttribute("POSITION");
+        const srcIndices = prim.getIndices();
+        const indices = new Uint32Array(srcIndices.getArray());
+        let lockedTris = 0;
+        for (let t = 0; t < indices.length; t += 3) {
+          if (lock[indices[t]] || lock[indices[t + 1]] || lock[indices[t + 2]]) lockedTris++;
+        }
+        const target = (lockedTris + Math.floor(ratio * (indices.length / 3 - lockedTris))) * 3;
+        const [dst] = MeshoptSimplifier.simplifyWithAttributes(
+          indices, new Float32Array(position.getArray()), 3, new Float32Array(0), 0, [], lock, target, error,
+        );
+        prim.setIndices(document.createAccessor().setType("SCALAR").setBuffer(srcIndices.getBuffer())
+          .setArray(new Uint32Array(dst)));
+        if (srcIndices.listParents().length === 1) srcIndices.dispose();
+        compactPrimitive(prim);
+        if (position.getCount() <= 65534) prim.getIndices().setArray(new Uint16Array(prim.getIndices().getArray()));
+        lockedVertices += lock.reduce((a, b) => a + b, 0);
+      }
+    }
+  };
+}
+
 function writeJson(path, value) {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
@@ -93,6 +191,18 @@ if (simplifyRatio !== undefined && !(simplifyRatio > 0 && simplifyRatio <= 1)) {
 if (simplifyError !== undefined && !(simplifyError > 0)) {
   throw new Error(`--simplify-error must be > 0, got ${simplifyError}`);
 }
+// 18z91 chain-facelock: --face-lock <mesh-regex> keeps head-joint vertices of matching skinned meshes.
+const faceLockRaw = args.get("face-lock");
+if (faceLockRaw !== undefined && (simplifyRatio === undefined || !faceLockRaw || faceLockRaw.startsWith("--"))) {
+  throw new Error("--face-lock requires a mesh regex and --simplify-ratio/--simplify-error");
+}
+// 18z93: --face-lock-radius <mm> keeps only those within the radius of an eye.* joint.
+const faceLockRadiusRaw = args.get("face-lock-radius");
+const faceLockRadius = faceLockRadiusRaw !== undefined ? Number(faceLockRadiusRaw) / 1000 : undefined;
+if (faceLockRadiusRaw !== undefined && (faceLockRaw === undefined || !(faceLockRadius > 0))) {
+  throw new Error(`--face-lock-radius requires --face-lock and a radius > 0 mm, got ${faceLockRadiusRaw}`);
+}
+let lockedVertices = 0;
 
 await MeshoptEncoder.ready;
 await MeshoptDecoder.ready;
@@ -111,7 +221,9 @@ const beforeTris = triangleCount(document);
 const beforeBytes = statSync(inputPath).size;
 
 const passes = [];
-if (simplifyRatio !== undefined) {
+if (simplifyRatio !== undefined && faceLockRaw !== undefined) {
+  passes.push(simplifyFaceLocked(simplifyRatio, simplifyError, new RegExp(faceLockRaw), faceLockRadius));
+} else if (simplifyRatio !== undefined) {
   passes.push(simplify({
     simplifier: MeshoptSimplifier,
     ratio: simplifyRatio,
@@ -151,6 +263,8 @@ const optimizationHandoff = {
   simplificationStage: simplifyRatio !== undefined ? "pre_" + (simplifyOnly ? "only" : "meshopt_passes") : "none",
   simplificationRatio: simplifyRatio ?? null,
   simplificationError: simplifyError ?? null,
+  ...(faceLockRaw !== undefined ? { faceLock: faceLockRaw, faceLockedVertices: lockedVertices } : {}),
+  ...(faceLockRadiusRaw !== undefined ? { faceLockRadiusMm: Number(faceLockRadiusRaw) } : {}),
   beforeTriangles: beforeTris,
   afterTriangles: afterTris,
   triangleReductionX: simplifyRatio !== undefined && afterTris > 0
