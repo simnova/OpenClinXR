@@ -86,7 +86,7 @@ export const CASE_FROZEN_SCENE_PLANS: Readonly<Record<string, DurableAcceptedSce
           "kind": "actor",
           "contentId": "ward_nurse_patel_v1",
           "assetPath": "apps/ui-xr/public/generated-humanoids/mpfb-clinical-nurse-adult.glb",
-          "assetSha256": "e8d75a68ba4c020ad766be141387b1fd451a7d50067110546c0855acc6463184",
+          "assetSha256": "4ae4f805b36e685f8dfd9b12439e059f437a655a56f3a71e51fed07e0ab22a8a",
           "byteCount": 12469880
         },
         {

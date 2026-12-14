@@ -107,7 +107,7 @@
   "actors": [
     {
       "actor": "mpfb-clinical-nurse-adult",
-      "inputSha256": "e8d75a68ba4c020ad766be141387b1fd451a7d50067110546c0855acc6463184",
+      "inputSha256": "4ae4f805b36e685f8dfd9b12439e059f437a655a56f3a71e51fed07e0ab22a8a",
       "lashStageInputSha256": "6c908f97c3048adad699edde7f67c7465e33402895cfa2e53cbe92d08af0f20b",
       "lashMesh": "openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_ed_chest_pain_nurse_adult_mesh",
       "bodyMesh": "mpfb_ed_chest_pain_nurse_adult_body",
