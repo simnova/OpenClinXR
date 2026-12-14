@@ -70,8 +70,8 @@
  "claimScope": "physician_adult_staff_kit_via_clothesservice_scrub_shirt_scrub_pants_plus_cc0_lab_coat_over_scrubs",
  "promotionGates": false,
  "generatedAt": "2026-08-14T17:56:00Z",
- "outputSha256": "6d13eec8537f05431077ae0aeca7fe57c2a146e5be08834b4ca0b5e3cd6e5e6d",
- "outputBytes": 17605092,
+ "outputSha256": "e9fc6c2e4ec72ea4ee04e220a9ffae4022aab34e1da5f68ef5293764fbfd7dc6",
+ "outputBytes": 17630616,
  "motionClips": [
   {
    "clipName": "openclinxr_retarget_walk_source",
@@ -118,6 +118,12 @@
  "licenceNoticeNote": "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the components actually present in this file. Geometry, materials and animations are unchanged; only the glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here.",
  "albedoBakeWrittenAt": "2026-09-11T05:16:52.371Z",
  "albedoBakeNote": "HB-02 CRC fix: node:zlib crc32 replaces the hand-rolled table; all ten bodies re-baked from origin/main pre-bake bytes. Geometry, rig and animations unchanged. outputSha256/outputBytes re-recorded in the same change that moved the bytes.",
+ "byteLineage": {
+  "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_finish.py",
+  "correctedAt": "2026-12-14T20:43:14+00:00",
+  "recordedBefore": {
+   "outputSha256": "6d13eec8537f05431077ae0aeca7fe57c2a146e5be08834b4ca0b5e3cd6e5e6d",
+   "outputBytes": 17605092,
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/anny/rebind_chest_joints.py",
   "correctedAt": "2026-12-14T20:04:43+00:00",
@@ -198,6 +204,23 @@
   ],
   "reproduction": "byte-identical to the shipped file",
   "why": "chest joints bound where they sit; vertices had been displaced at rest by {'breast.L': 85.0, 'breast.R': 85.0} mm"
+ }
+  },
+  "preImageSha256": "6d13eec8537f05431077ae0aeca7fe57c2a146e5be08834b4ca0b5e3cd6e5e6d",
+  "preImageBytes": 17605092,
+  "derivationArgv": [
+   "mise",
+   "exec",
+   "--",
+   "python3",
+   "tools/openclinxr/asset-pipeline/makeclothes/garment_finish.py",
+   "--glb",
+   "{pre}",
+   "--out",
+   "{out}"
+  ],
+  "reproduction": "byte-identical to the shipped file",
+  "why": "shirt and skin edges finished: {\"shown\": 95, \"hidden\": 2636}"
  },
  "currentRepair": {
   "scope": "physician_adult walk: clip names/identities/order and all OTHER channels unchanged; exactly 2 breast translation channels (openclinxr_retarget_walk_source/breast.L + breast.R, 2 keyframes each, 4 X floats / 16 bytes) restored to own rest X; rest TRS/geometry/materials/clips otherwise unchanged",

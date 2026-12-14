@@ -12,11 +12,8 @@ body-skin faces (prim of mpfb_skin_ob_patient_aisha_v1) visible at the learner
 camera, under the t-shirt at the two shoulders, within poke distance
 (clearance < garment_coverage.HIDE_EPSILON_M = 5mm, the H1 rule's own
 epsilon). The 20-face union lives in store SELECTION.json (--select-faces);
-the tool hides exactly those faces and nothing else. CW-A (V-neck opening
-band superset) and CW-B (every newly hidden face in a shirt-covered shoulder
-region) are enforced by the stage test
-(packages/openclinxr/asset-registry/src/aisha-sweater-stage.test.ts), which
-shares the kept/hidden split predicate with this tool's report pins.
+the tool hides exactly those faces and nothing else. garment_finish.py later
+reclassifies the whole body, so the shipped file no longer carries this split.
 
 Mechanism (E9, reused never copied): trim the pinned triangles from the skin
 prim's indices, append ONE new primitive reusing the source prim's attribute

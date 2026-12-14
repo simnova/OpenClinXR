@@ -70,7 +70,7 @@ export const CASE_FROZEN_SCENE_PLANS: Readonly<Record<string, DurableAcceptedSce
           "kind": "actor",
           "contentId": "patient_margaret_ellis_v1",
           "assetPath": "apps/ui-xr/public/generated-humanoids/mpfb-gown-adult-patient.glb",
-          "assetSha256": "290a410e8cc1967642bc4da5b176f61592f34db12571c2022176e8a3622805a7",
+          "assetSha256": "7a59221d276951fa31d4c6b3e2409e42b98d9e1b4a2d3a8740d249cf49978ae8",
           "byteCount": 10369932
         },
         {
@@ -78,7 +78,7 @@ export const CASE_FROZEN_SCENE_PLANS: Readonly<Record<string, DurableAcceptedSce
           "kind": "actor",
           "contentId": "senior_resident_ward_v1",
           "assetPath": "apps/ui-xr/public/generated-humanoids/mpfb-clinical-physician-adult.glb",
-          "assetSha256": "6d13eec8537f05431077ae0aeca7fe57c2a146e5be08834b4ca0b5e3cd6e5e6d",
+          "assetSha256": "e9fc6c2e4ec72ea4ee04e220a9ffae4022aab34e1da5f68ef5293764fbfd7dc6",
           "byteCount": 12563880
         },
         {
@@ -86,7 +86,7 @@ export const CASE_FROZEN_SCENE_PLANS: Readonly<Record<string, DurableAcceptedSce
           "kind": "actor",
           "contentId": "ward_nurse_patel_v1",
           "assetPath": "apps/ui-xr/public/generated-humanoids/mpfb-clinical-nurse-adult.glb",
-          "assetSha256": "13e871a5253aa56a1b25ba7c30b65a2ee7f276e503d17b5f36b3534617d43ad9",
+          "assetSha256": "b0a6c6ab20bbc4ec60e1050d63f8e8aaf583d2954bafc34f757a4d475c4c0db2",
           "byteCount": 12469880
         },
         {
@@ -94,7 +94,7 @@ export const CASE_FROZEN_SCENE_PLANS: Readonly<Record<string, DurableAcceptedSce
           "kind": "actor",
           "contentId": "daughter_lena_ellis_v1",
           "assetPath": "apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb",
-          "assetSha256": "629e4a0971efa3f7302bcc574f6f80e54247f33d3c46d91d41035e9a73f42b62",
+          "assetSha256": "80ec55beec9d80f2e117cb399198daf37f5774de41ee6e9aa599556cc4b0d9e4",
           "byteCount": 33145212
         }
       ],

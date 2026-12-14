@@ -49,8 +49,14 @@
     "bind-time input bytes (clip, rig, maps): no hashes recorded then; current hashes do not prove them",
     "whether a fresh Blender rerun reproduces byte-identical output (not attempted; expensive)"
   ],
-  "outputSha256": "a6a5d3e4b455ec6c3638bec4631650beb748bf160b7ce98e485a4acd91e16fb7",
-  "outputBytes": 20682488,
+  "outputSha256": "fb14ecd2bcddf9fc7f6307b0c5c0ec160425224bf59c13816d47d90c127cdc8d",
+  "outputBytes": 20711508,
+  "byteLineage": {
+    "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_finish.py",
+    "correctedAt": "2026-12-14T20:43:07+00:00",
+    "recordedBefore": {
+      "outputSha256": "a6a5d3e4b455ec6c3638bec4631650beb748bf160b7ce98e485a4acd91e16fb7",
+      "outputBytes": 20682488,
   "byteLineage": {
     "correctedBy": "tools/openclinxr/asset-pipeline/anny/rebind_chest_joints.py",
     "correctedAt": "2026-12-14T20:04:47+00:00",
@@ -125,6 +131,25 @@
     ],
     "reproduction": "byte-identical to the shipped file",
     "why": "chest joints bound where they sit; vertices had been displaced at rest by {'breast.L': 85.0, 'breast.R': 85.0} mm"
+  }
+    },
+    "preImageSha256": "a6a5d3e4b455ec6c3638bec4631650beb748bf160b7ce98e485a4acd91e16fb7",
+    "preImageBytes": 20682488,
+    "derivationArgv": [
+      "mise",
+      "exec",
+      "--",
+      "python3",
+      "tools/openclinxr/asset-pipeline/makeclothes/garment_finish.py",
+      "--glb",
+      "{pre}",
+      "--out",
+      "{out}",
+      "--round",
+      "t_shirt"
+    ],
+    "reproduction": "byte-identical to the shipped file",
+    "why": "shirt and skin edges finished: {\"roundedMm\": [27.0], \"shown\": 204, \"hidden\": 2633}"
   },
   "caseSkinR1": {
     "tool": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",

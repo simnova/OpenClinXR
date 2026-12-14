@@ -89,8 +89,8 @@
  "claimScope": "mpfb2_materializer_makes_distinct_people_from_anny_references_not_readiness",
  "promotionGates": false,
  "generatedAt": "2026-09-10T21:58:00Z",
- "outputSha256": "50003dd05937e0c8ea61c10db8dcf3a2bf32519e8cd6861dc31f1035d6c33e7b",
- "outputBytes": 26766496,
+ "outputSha256": "aa6145bb9301623b11b69145fe932c94dbfe940e5d07992e497b17fe13c9046c",
+ "outputBytes": 26830640,
  "motionClips": [
   {
    "clipName": "openclinxr_retarget_walk_source",
@@ -118,6 +118,12 @@
    "reason": "rebound with corrected --source-orientation: travel MISMATCHES rest (restZ=0.0732, advanceForwardZ=-0.9996, windowFrames=19, mps=0.541)"
   }
  ],
+ "byteLineage": {
+  "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_finish.py",
+  "correctedAt": "2026-12-14T20:42:58+00:00",
+  "recordedBefore": {
+   "outputSha256": "50003dd05937e0c8ea61c10db8dcf3a2bf32519e8cd6861dc31f1035d6c33e7b",
+   "outputBytes": 26766496,
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/anny/rebind_chest_joints.py",
   "correctedAt": "2026-12-14T20:04:46+00:00",
@@ -236,6 +242,27 @@
   ],
   "reproduction": "byte-identical to the shipped file",
   "why": "chest joints bound where they sit; vertices had been displaced at rest by {'breast.L': 85.0, 'breast.R': 85.0} mm"
+ }
+  },
+  "preImageSha256": "50003dd05937e0c8ea61c10db8dcf3a2bf32519e8cd6861dc31f1035d6c33e7b",
+  "preImageBytes": 26766496,
+  "derivationArgv": [
+   "mise",
+   "exec",
+   "--",
+   "python3",
+   "tools/openclinxr/asset-pipeline/makeclothes/garment_finish.py",
+   "--glb",
+   "{pre}",
+   "--out",
+   "{out}",
+   "--round",
+   "t_shirt",
+   "--uv-from",
+   "8f20686c3:apps/ui-xr/public/generated-humanoids/mpfb-street-adult-male.glb"
+  ],
+  "reproduction": "byte-identical to the shipped file",
+  "why": "shirt and skin edges finished: {\"uvsRestored\": 7, \"roundedMm\": [44.8], \"shown\": 339, \"hidden\": 2624}"
  },
  "jeansReplace": {
   "tools": [
