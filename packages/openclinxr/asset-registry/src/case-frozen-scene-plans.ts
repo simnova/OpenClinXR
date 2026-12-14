@@ -78,7 +78,7 @@ export const CASE_FROZEN_SCENE_PLANS: Readonly<Record<string, DurableAcceptedSce
           "kind": "actor",
           "contentId": "senior_resident_ward_v1",
           "assetPath": "apps/ui-xr/public/generated-humanoids/mpfb-clinical-physician-adult.glb",
-          "assetSha256": "a77ae5df49959c3cd8037083b2e53d41f625ae32b228f5efd9894bd2a81f2d07",
+          "assetSha256": "feb07317ea7d87abeb336f9f830b7da63544ab0010d4d33cd65530815a4102ca",
           "byteCount": 12563880
         },
         {

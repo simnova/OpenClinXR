@@ -70,8 +70,8 @@
  "claimScope": "physician_adult_staff_kit_via_clothesservice_scrub_shirt_scrub_pants_plus_cc0_lab_coat_over_scrubs",
  "promotionGates": false,
  "generatedAt": "2026-08-14T17:56:00Z",
- "outputSha256": "a77ae5df49959c3cd8037083b2e53d41f625ae32b228f5efd9894bd2a81f2d07",
- "outputBytes": 12563880,
+ "outputSha256": "feb07317ea7d87abeb336f9f830b7da63544ab0010d4d33cd65530815a4102ca",
+ "outputBytes": 17628776,
  "motionClips": [
   {
    "clipName": "openclinxr_retarget_walk_source",
@@ -119,6 +119,12 @@
  "albedoBakeWrittenAt": "2026-09-11T05:16:52.371Z",
  "albedoBakeNote": "HB-02 CRC fix: node:zlib crc32 replaces the hand-rolled table; all ten bodies re-baked from origin/main pre-bake bytes. Geometry, rig and animations unchanged. outputSha256/outputBytes re-recorded in the same change that moved the bytes.",
  "byteLineage": {
+  "correctedBy": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
+  "correctedAt": "2026-12-14T02:27:39+00:00",
+  "recordedBefore": {
+   "outputSha256": "a77ae5df49959c3cd8037083b2e53d41f625ae32b228f5efd9894bd2a81f2d07",
+   "outputBytes": 12563880,
+ "byteLineage": {
   "correctedBy": "tools/openclinxr/evidence/licence/correct-sidecar-byte-lineage.ts (SC-04)",
   "correctedAt": "2026-11-12T05:29:43.178Z",
   "recordedBefore": {
@@ -143,6 +149,32 @@
   ],
   "reproduction": "byte-identical to the shipped file",
   "why": "neck card tsk_d2791236a570a434: unhide neckline opening (h6), cap21 grade PASS"
+ }
+  },
+  "preImageSha256": "a77ae5df49959c3cd8037083b2e53d41f625ae32b228f5efd9894bd2a81f2d07",
+  "preImageBytes": 12563880,
+  "derivationArgv": [
+   "mise",
+   "exec",
+   "--",
+   "python3",
+   "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
+   "--glb",
+   "{pre}",
+   "--out",
+   "{out}"
+  ],
+  "reproduction": "byte-identical to the shipped file",
+  "why": "case-skin CC0 rebuild for ward_delirium_med_rec_v1/senior_resident_ward_v1",
+  "cc0Sources": [
+   {
+    "id": "middleage_african_male",
+    "png": "skins/middleage_african_male/middleage_darkskinned_male_diffuse.png",
+    "sha256": "ced478cfdd2b86391f0f92a4408b287ad70adb0dd0e9271ba606d0b028b47c6b",
+    "license": "CC0"
+   }
+  ],
+  "license": "CC0"
  },
  "currentRepair": {
   "scope": "physician_adult walk: clip names/identities/order and all OTHER channels unchanged; exactly 2 breast translation channels (openclinxr_retarget_walk_source/breast.L + breast.R, 2 keyframes each, 4 X floats / 16 bytes) restored to own rest X; rest TRS/geometry/materials/clips otherwise unchanged",
@@ -426,7 +458,7 @@
      ]
     },
     "bodyPrimitiveCount": 8,
-    "boundaryWeldToleranceM": 0.000001,
+    "boundaryWeldToleranceM": 1e-06,
     "boundaryLoopCount": 54,
     "eyeOpeningLoopStatus": "no-eye-opening-loop",
     "eyeOpeningLoopVerts": 0,
@@ -509,7 +541,7 @@
      ]
     },
     "bodyPrimitiveCount": 8,
-    "boundaryWeldToleranceM": 0.000001,
+    "boundaryWeldToleranceM": 1e-06,
     "boundaryLoopCount": 54,
     "eyeOpeningLoopStatus": "no-eye-opening-loop",
     "eyeOpeningLoopVerts": 0,
@@ -6872,5 +6904,22 @@
    "clinical validity",
    "in-app T4 still quality"
   ]
+ },
+ "caseSkinR1": {
+  "tool": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
+  "caseId": "ward_delirium_med_rec_v1",
+  "actorId": "senior_resident_ward_v1",
+  "overrides": {},
+  "cc0Sources": [
+   {
+    "id": "middleage_african_male",
+    "png": "skins/middleage_african_male/middleage_darkskinned_male_diffuse.png",
+    "sha256": "ced478cfdd2b86391f0f92a4408b287ad70adb0dd0e9271ba606d0b028b47c6b",
+    "license": "CC0"
+   }
+  ],
+  "license": "CC0",
+  "maps": "albedo,normal,roughness",
+  "size": 2048
  }
 }
