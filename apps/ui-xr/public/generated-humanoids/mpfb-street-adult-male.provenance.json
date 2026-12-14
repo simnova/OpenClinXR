@@ -89,8 +89,8 @@
  "claimScope": "mpfb2_materializer_makes_distinct_people_from_anny_references_not_readiness",
  "promotionGates": false,
  "generatedAt": "2026-09-10T21:58:00Z",
- "outputSha256": "32d9c6edf7be867daa7fbbeda32c398a88b84d672a0dfd6e2a0b7d657eae123d",
- "outputBytes": 20791828,
+ "outputSha256": "531b8c370bf76f4fded6add3ded630be146a14d58237dcd3c016c10ff9d26a0e",
+ "outputBytes": 26824308,
  "motionClips": [
   {
    "clipName": "openclinxr_retarget_walk_source",
@@ -118,6 +118,12 @@
    "reason": "rebound with corrected --source-orientation: travel MISMATCHES rest (restZ=0.0732, advanceForwardZ=-0.9996, windowFrames=19, mps=0.541)"
   }
  ],
+ "byteLineage": {
+  "correctedBy": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
+  "correctedAt": "2026-12-14T03:31:03+00:00",
+  "recordedBefore": {
+   "outputSha256": "32d9c6edf7be867daa7fbbeda32c398a88b84d672a0dfd6e2a0b7d657eae123d",
+   "outputBytes": 20791828,
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py (item 18z82)",
   "correctedAt": "2026-11-25T10:47:35.000Z",
@@ -181,6 +187,32 @@
   ],
   "reproduction": "byte-identical to the shipped file",
   "why": "item 18z82: the eye image moves to vitruvian-iris-brown-r120m.png (iris edge 120 px) and eye roughnessFactor to 0.1, as on the four cast GLBs; the swap tool asserts every other image byte-identical."
+ }
+  },
+  "preImageSha256": "32d9c6edf7be867daa7fbbeda32c398a88b84d672a0dfd6e2a0b7d657eae123d",
+  "preImageBytes": 20791828,
+  "derivationArgv": [
+   "mise",
+   "exec",
+   "--",
+   "python3",
+   "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
+   "--glb",
+   "{pre}",
+   "--out",
+   "{out}"
+  ],
+  "reproduction": "byte-identical to the shipped file",
+  "why": "case-skin CC0 rebuild for primary_care_dyslipidemia_joint_pain_v1/patient_mario_guzman_v1",
+  "cc0Sources": [
+   {
+    "id": "middleage_caucasian_male",
+    "png": "skins/middleage_caucasian_male/middleage_lightskinned_male_diffuse.png",
+    "sha256": "3f94f3f6a5cab92dedf5cce392a87332312fc435f1cb44c6e7b897daef9a5fbb",
+    "license": "CC0"
+   }
+  ],
+  "license": "CC0"
  },
  "jeansReplace": {
   "tools": [
@@ -382,7 +414,7 @@
      ]
     },
     "bodyPrimitiveCount": 9,
-    "boundaryWeldToleranceM": 0.000001,
+    "boundaryWeldToleranceM": 1e-06,
     "boundaryLoopCount": 0,
     "eyeOpeningLoopStatus": "no-eye-opening-loop",
     "eyeOpeningLoopVerts": 0,
@@ -434,7 +466,7 @@
      ]
     },
     "bodyPrimitiveCount": 9,
-    "boundaryWeldToleranceM": 0.000001,
+    "boundaryWeldToleranceM": 1e-06,
     "boundaryLoopCount": 0,
     "eyeOpeningLoopStatus": "no-eye-opening-loop",
     "eyeOpeningLoopVerts": 0,
@@ -7352,5 +7384,25 @@
   "previousEyeSha12": "4659691c7295",
   "eyeRoughnessFactor": 0.1,
   "note": "item 18z82: first Vitruvian swap on a live-cast GLB the 18z61-18z79 ships skipped (18z78 scan); colour = the pack id of its MPFB eye image; -r120m iris and eye roughness 0.1 as the four cast GLBs."
+ },
+ "caseSkinR1": {
+  "tool": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
+  "caseId": "primary_care_dyslipidemia_joint_pain_v1",
+  "actorId": "patient_mario_guzman_v1",
+  "overrides": {
+   "gender_presentation": "adult_male",
+   "skin_tone": "warm_light"
+  },
+  "cc0Sources": [
+   {
+    "id": "middleage_caucasian_male",
+    "png": "skins/middleage_caucasian_male/middleage_lightskinned_male_diffuse.png",
+    "sha256": "3f94f3f6a5cab92dedf5cce392a87332312fc435f1cb44c6e7b897daef9a5fbb",
+    "license": "CC0"
+   }
+  ],
+  "license": "CC0",
+  "maps": "albedo,normal,roughness",
+  "size": 2048
  }
 }
