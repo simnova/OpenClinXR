@@ -70,11 +70,11 @@
  "claimScope": "mpfb2_materializer_makes_distinct_people_from_anny_references_not_readiness",
  "promotionGates": false,
  "generatedAt": "2026-09-12T16:29:00Z",
- "outputSha256": "8aa706e7097c12333574d3632b26ffa257c4cf911434cd62a48bba24e46a9765",
- "outputBytes": 39574312,
+ "outputSha256": "2ba438e5c74cf43493ab40038557f8f0ac464b243c9b3a2b90dc021d5fe7b95a",
+ "outputBytes": 39671912,
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
-  "correctedAt": "2026-12-14T02:33:22+00:00",
+  "correctedAt": "2026-12-14T07:12:47+00:00",
   "recordedBefore": {
    "outputSha256": "7590beb93dd235767cc1dc16a46b3e5f7cb995219546826929ef83856533b8a2",
    "outputBytes": 33145212,

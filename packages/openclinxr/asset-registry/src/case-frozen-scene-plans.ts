@@ -94,7 +94,7 @@ export const CASE_FROZEN_SCENE_PLANS: Readonly<Record<string, DurableAcceptedSce
           "kind": "actor",
           "contentId": "daughter_lena_ellis_v1",
           "assetPath": "apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb",
-          "assetSha256": "8aa706e7097c12333574d3632b26ffa257c4cf911434cd62a48bba24e46a9765",
+          "assetSha256": "2ba438e5c74cf43493ab40038557f8f0ac464b243c9b3a2b90dc021d5fe7b95a",
           "byteCount": 33145212
         }
       ],
