@@ -734,7 +734,7 @@ describe("shipped kevin stages 22+23 replay on the real pre-fix input (kevin-col
     return out;
   }
 
-  it("replays stages 22+23 and the later shipped stages on the real pre-fix input: moves 126 tris and reproduces the tracked GLB", { timeout: 900_000 }, () => {
+  it("replays stages 22+23 and the later shipped stages on the real pre-fix input: moves 126 tris and reproduces the skin stage input", { timeout: 900_000 }, () => {
     const root = process.cwd();
     const preBytes = gitBytes(KEVIN_PRE_REF);
     expect(createHash("sha256").update(preBytes).digest("hex"), "pre-fix pin is 40492951").toBe(KEVIN_PRE_SHA);
@@ -770,8 +770,11 @@ describe("shipped kevin stages 22+23 replay on the real pre-fix input (kevin-col
     const last = tail[tail.length - 1] as ChainStage;
     const finalGlb = join(out, `${last.id}-${last.name}.glb`);
     const finalSha = createHash("sha256").update(readFileSync(finalGlb)).digest("hex");
-    const trackedSha = createHash("sha256").update(readFileSync(join(root, KEVIN_SHIPPED))).digest("hex");
-    expect(finalSha, "chain replay reproduces the tracked Kevin GLB bytes").toBe(trackedSha);
+    // case-skin runs after this chain, so the chain must reproduce that stage's input.
+    const sidecar = JSON.parse(readFileSync(join(root, KEVIN_SHIPPED.replace(/\.glb$/, ".provenance.json")), "utf8"));
+    expect(sidecar.byteLineage.correctedBy).toBe("tools/openclinxr/asset-pipeline/skin/case-skin/build.py");
+    const trackedSha = sidecar.byteLineage.preImageSha256 as string;
+    expect(finalSha, "chain replay reproduces the bytes the skin stage started from").toBe(trackedSha);
     // eslint-disable-next-line no-console
     console.log(`Tests: B1 replay GREEN: movedTrisTotal=126 final sha=${finalSha} (tracked ${trackedSha})`);
   });
@@ -873,11 +876,19 @@ describe("Kevin sidecar replay and plants", () => {
     console.log(`(lin) shallow plant SKIP: ${skip}`);
   });
 
-  it("(lin) replays the newest Kevin sidecar derivation byte-identical to the installed GLB", { timeout: 300_000 }, (ctx) => {
-    const { byteLineage } = JSON.parse(readFileSync(`${KEVIN_ASSET}.provenance.json`, "utf8")) as {
-      byteLineage: { preImageRevision: string; preImageSha256: string; derivationArgv: string[] };
+  it("(lin) replays the newest Kevin sidecar derivation byte-identical to the skin stage input", { timeout: 300_000 }, (ctx) => {
+    type Level = {
+      preImageRevision: string;
+      preImageSha256: string;
+      derivationArgv: string[];
+      recordedBefore: { outputSha256: string; byteLineage?: Level };
     };
-    const { preImageRevision, preImageSha256, derivationArgv } = byteLineage;
+    const { byteLineage } = JSON.parse(readFileSync(`${KEVIN_ASSET}.provenance.json`, "utf8")) as { byteLineage: Level };
+    // case-skin runs after this chain, so replay the level below it and compare with the bytes case-skin started from.
+    const chainLevel = byteLineage.recordedBefore.byteLineage as Level;
+    const chainOutputSha = byteLineage.recordedBefore.outputSha256;
+    expect(byteLineage.preImageSha256, "skin stage input is the chain output").toBe(chainOutputSha);
+    const { preImageRevision, preImageSha256, derivationArgv } = chainLevel;
     console.log(`(lin) byteLineage.derivationArgv=${JSON.stringify(derivationArgv)}`);
     expect(derivationArgv).toContain(S9_DRIVER);
 
@@ -896,9 +907,8 @@ describe("Kevin sidecar replay and plants", () => {
     }
 
     const sha = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
-    const installedSha = sha(readFileSync(`${KEVIN_ASSET}.glb`));
-    const assertInstalledSha = (outputSha: string) =>
-      expect(outputSha, "replayed Kevin GLB SHA-256").toBe(installedSha);
+    const assertChainSha = (outputSha: string) =>
+      expect(outputSha, "replayed Kevin GLB SHA-256").toBe(chainOutputSha);
     const work = tmpRoot();
     try {
       const pre = join(work, "pre.glb");
@@ -929,11 +939,11 @@ describe("Kevin sidecar replay and plants", () => {
       const outputSha = sha(output);
       const flippedSha = sha(flipped);
       console.log(`(lin) plant output SHA before=${outputSha} after=${flippedSha}`);
-      expect(() => assertInstalledSha(flippedSha)).toThrow(/replayed Kevin GLB SHA-256/);
+      expect(() => assertChainSha(flippedSha)).toThrow(/replayed Kevin GLB SHA-256/);
       console.log("(lin) plant output RED: replayed Kevin GLB SHA-256 assertion rejected the flipped byte");
 
-      assertInstalledSha(outputSha);
-      console.log(`(lin) GREEN: sidecar derivation reproduces installed GLB SHA-256 ${outputSha}`);
+      assertChainSha(outputSha);
+      console.log(`(lin) GREEN: sidecar derivation reproduces the skin stage input SHA-256 ${outputSha}`);
     } finally {
       rmSync(work, { recursive: true, force: true });
     }
