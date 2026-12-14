@@ -30,7 +30,8 @@
   "outputMeasuredNow": {
     "outputGlbSha256": "0bbc575f063e5abe60095a57f118d7cdd010bdaa4decd81c49e19e824a13ddf6",
     "outputBytes": 19143652,
-    "matchesReportPostClearanceHash": true
+    "matchesReportPostClearanceHash": true,
+    "note": "the bind stage output; byteLineage records the skin and eye stages that ran after it"
   },
   "reportSha256": "2349cdf103d4f644625004dd5113580c676cccc643d9b3702e8fcc2d0b917f2b",
   "producerWhyReceiptExists": "the bind stage emits only <stem>.motion-bind-report.json; the casting SSOT convention (<stem>.provenance.json) had no file. This receipt closes that gap from measured current bytes.",
@@ -47,5 +48,85 @@
   "explicitUnknown": [
     "bind-time input bytes (clip, rig, maps): no hashes recorded then; current hashes do not prove them",
     "whether a fresh Blender rerun reproduces byte-identical output (not attempted; expensive)"
-  ]
+  ],
+  "outputSha256": "e80a01867ae2535d37514dcbfa3928631883ff2474eb60bf3e465dc1154be67a",
+  "outputBytes": 20737188,
+  "byteLineage": {
+    "correctedBy": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py",
+    "correctedAt": "2026-12-14T03:40:34+00:00",
+    "recordedBefore": {
+      "outputSha256": "8dd1cc7f8777967b6ef051fd219b15ae6eed758e35cb3e6c103d90394c2e8a99",
+      "outputBytes": 20684012,
+      "byteLineage": {
+        "correctedBy": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
+        "correctedAt": "2026-12-14T03:40:34+00:00",
+        "recordedBefore": {
+          "outputSha256": "0bbc575f063e5abe60095a57f118d7cdd010bdaa4decd81c49e19e824a13ddf6",
+          "outputBytes": 19143652
+        },
+        "preImageSha256": "0bbc575f063e5abe60095a57f118d7cdd010bdaa4decd81c49e19e824a13ddf6",
+        "preImageBytes": 19143652,
+        "derivationArgv": [
+          "mise",
+          "exec",
+          "--",
+          "python3",
+          "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
+          "--glb",
+          "{pre}",
+          "--out",
+          "{out}"
+        ],
+        "reproduction": "byte-identical to the shipped file",
+        "why": "case-skin CC0 rebuild for peds_asthma_parent_anxiety_v1/parent_tara_johnson_v1",
+        "cc0Sources": [
+          {
+            "id": "middleage_caucasian_female",
+            "png": "skins/middleage_caucasian_female/middleage_lightskinned_female_diffuse.png",
+            "sha256": "bcb9c2c8ace23880bc4407602a249abbcf4608b6ba0894e423b031913012a363",
+            "license": "CC0"
+          }
+        ],
+        "license": "CC0"
+      }
+    },
+    "preImageSha256": "8dd1cc7f8777967b6ef051fd219b15ae6eed758e35cb3e6c103d90394c2e8a99",
+    "preImageBytes": 20684012,
+    "derivationArgv": [
+      "sh",
+      "-c",
+      "cp \"$1\" \"$2\" && python3 tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py --glb \"$2\" --colour brown --block-key vitruvianEyeSwapR120M",
+      "x",
+      "{pre}",
+      "{out}"
+    ],
+    "reproduction": "byte-identical to the shipped file",
+    "why": "The red-brown iris moves to the CC0 Vitruvian brown iris the other actors use."
+  },
+  "caseSkinR1": {
+    "tool": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
+    "caseId": "peds_asthma_parent_anxiety_v1",
+    "actorId": "parent_tara_johnson_v1",
+    "overrides": {},
+    "cc0Sources": [
+      {
+        "id": "middleage_caucasian_female",
+        "png": "skins/middleage_caucasian_female/middleage_lightskinned_female_diffuse.png",
+        "sha256": "bcb9c2c8ace23880bc4407602a249abbcf4608b6ba0894e423b031913012a363",
+        "license": "CC0"
+      }
+    ],
+    "license": "CC0",
+    "maps": "albedo,normal,roughness",
+    "size": 2048
+  },
+  "vitruvianEyeSwapR120M": {
+    "tool": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py",
+    "colour": "brown",
+    "texture": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown-r120m.png",
+    "textureSha256": "d838dfc65ddbd541e3885596be3c0853e6b38e945dfc1246e274e64f3b9896e2",
+    "previousEyeSha12": "4659691c7295",
+    "eyeRoughnessFactor": 0.1,
+    "note": ""
+  }
 }

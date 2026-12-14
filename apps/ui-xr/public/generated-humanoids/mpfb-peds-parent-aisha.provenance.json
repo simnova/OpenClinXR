@@ -95,8 +95,8 @@
  ],
  "claimScope": "second_mpfb2_aisha_body_variant_for_peds_parent_not_readiness",
  "promotionGates": false,
- "outputSha256": "ad75548d246847384f44ab33c9fff62a3b8eb7ae179dc789a2bb1877133377bb",
- "outputBytes": 19283980,
+ "outputSha256": "240d3535c11b2dd046747cec1532c30e1c4b8020cd4a250b70176199e85d4531",
+ "outputBytes": 25737660,
  "fitTimeLower": {
   "garment": "punkduck_female_tight_jeans",
   "sourceObjFaces": 2108,
@@ -110,25 +110,77 @@
  "albedoBakeWrittenAt": "2026-09-14T22:26:38.358Z",
  "albedoBakeNote": "2026-09-12 female covering lower + fp-r0.4 restore: PANTS_FIT 4216 = 2108 x 2 (fit-time). Postopt fp-r0.4 then chest-anchor 0.085 m. Shipped 68898 tris / 14017284 B (jeans 1893). Previous raw pin 57fa9d91409408e0 / 17181156. 2026-09-14 tsk_2cdb306c4e7069af: targeted rebake through the producer-path station (bakeProducedHumanoidAlbedo on the shipped bytes, no re-fit): toigo t-shirt factor folded into its 2048x2048 texture and reset to white. Geometry, rig and animations unchanged; outputSha256/outputBytes re-recorded in the same change that moved the bytes.",
  "byteLineage": {
-  "correctedBy": "tools/openclinxr/evidence/licence/correct-sidecar-byte-lineage.ts (SC-04)",
-  "correctedAt": "2026-09-28T04:07:11.266Z",
+  "correctedBy": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py",
+  "correctedAt": "2026-12-14T03:32:52+00:00",
   "recordedBefore": {
-   "outputSha256": "03780d43871d76d88b2d652d35ed77e0d8f5fe9c1a82a78fbf6c9f8439de5fcb",
-   "outputBytes": 9744248
+   "outputSha256": "4d2f84ccceb36f37fda85be952ea71edbd242273ff0e9d2d2fc569cc45dcfec8",
+   "outputBytes": 25684480,
+   "byteLineage": {
+    "correctedBy": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
+    "correctedAt": "2026-12-14T03:32:52+00:00",
+    "recordedBefore": {
+     "outputSha256": "ad75548d246847384f44ab33c9fff62a3b8eb7ae179dc789a2bb1877133377bb",
+     "outputBytes": 19283980,
+     "byteLineage": {
+      "correctedBy": "tools/openclinxr/evidence/licence/correct-sidecar-byte-lineage.ts (SC-04)",
+      "correctedAt": "2026-09-28T04:07:11.266Z",
+      "recordedBefore": {
+       "outputSha256": "03780d43871d76d88b2d652d35ed77e0d8f5fe9c1a82a78fbf6c9f8439de5fcb",
+       "outputBytes": 9744248
+      },
+      "preImageRevision": "HEAD:apps/ui-xr/public/generated-humanoids/mpfb-peds-parent-aisha.glb",
+      "preImageSha256": "03780d43871d76d88b2d652d35ed77e0d8f5fe9c1a82a78fbf6c9f8439de5fcb",
+      "preImageBytes": 9744248,
+      "derivationArgv": [
+       "sh",
+       "-c",
+       "cp \"$1\" \"$2\" && pnpm exec tsx tools/openclinxr/asset-pipeline/makeclothes/teeth-rest-clearance.ts \"$2\" --delta 0.0135 && pnpm exec tsx tools/openclinxr/asset-pipeline/makeclothes/tongue-forward-place.ts \"$2\" --delta -0.004",
+       "x",
+       "{pre}",
+       "{out}"
+      ],
+      "reproduction": "byte-identical to the shipped file",
+      "why": "fix(#741): re-applied #739 teeth retreat (teeth-rest-clearance.ts --delta) plus tongue-back (tongue-forward-place.ts) where headroom required; deterministic stations, no hand edits."
+     }
+    },
+    "preImageSha256": "ad75548d246847384f44ab33c9fff62a3b8eb7ae179dc789a2bb1877133377bb",
+    "preImageBytes": 19283980,
+    "derivationArgv": [
+     "mise",
+     "exec",
+     "--",
+     "python3",
+     "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
+     "--glb",
+     "{pre}",
+     "--out",
+     "{out}"
+    ],
+    "reproduction": "byte-identical to the shipped file",
+    "why": "case-skin CC0 rebuild for peds_asthma_parent_anxiety_v1/parent_tara_johnson_v1",
+    "cc0Sources": [
+     {
+      "id": "middleage_caucasian_female",
+      "png": "skins/middleage_caucasian_female/middleage_lightskinned_female_diffuse.png",
+      "sha256": "bcb9c2c8ace23880bc4407602a249abbcf4608b6ba0894e423b031913012a363",
+      "license": "CC0"
+     }
+    ],
+    "license": "CC0"
+   }
   },
-  "preImageRevision": "HEAD:apps/ui-xr/public/generated-humanoids/mpfb-peds-parent-aisha.glb",
-  "preImageSha256": "03780d43871d76d88b2d652d35ed77e0d8f5fe9c1a82a78fbf6c9f8439de5fcb",
-  "preImageBytes": 9744248,
+  "preImageSha256": "4d2f84ccceb36f37fda85be952ea71edbd242273ff0e9d2d2fc569cc45dcfec8",
+  "preImageBytes": 25684480,
   "derivationArgv": [
    "sh",
    "-c",
-   "cp \"$1\" \"$2\" && pnpm exec tsx tools/openclinxr/asset-pipeline/makeclothes/teeth-rest-clearance.ts \"$2\" --delta 0.0135 && pnpm exec tsx tools/openclinxr/asset-pipeline/makeclothes/tongue-forward-place.ts \"$2\" --delta -0.004",
+   "cp \"$1\" \"$2\" && python3 tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py --glb \"$2\" --colour brown --block-key vitruvianEyeSwapR120M",
    "x",
    "{pre}",
    "{out}"
   ],
   "reproduction": "byte-identical to the shipped file",
-  "why": "fix(#741): re-applied #739 teeth retreat (teeth-rest-clearance.ts --delta) plus tongue-back (tongue-forward-place.ts) where headroom required; deterministic stations, no hand edits."
+  "why": "The red-brown iris moves to the CC0 Vitruvian brown iris the other actors use."
  },
  "preImageSha256": "202ec91134a7615f3242d3b823a07db48da7804ef866561a4078fff28e5d5688",
  "preImageBytes": 40215924,
@@ -1042,5 +1094,31 @@
     "flaggedOver4_55mmCardIds": []
    }
   }
+ },
+ "caseSkinR1": {
+  "tool": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
+  "caseId": "peds_asthma_parent_anxiety_v1",
+  "actorId": "parent_tara_johnson_v1",
+  "overrides": {},
+  "cc0Sources": [
+   {
+    "id": "middleage_caucasian_female",
+    "png": "skins/middleage_caucasian_female/middleage_lightskinned_female_diffuse.png",
+    "sha256": "bcb9c2c8ace23880bc4407602a249abbcf4608b6ba0894e423b031913012a363",
+    "license": "CC0"
+   }
+  ],
+  "license": "CC0",
+  "maps": "albedo,normal,roughness",
+  "size": 2048
+ },
+ "vitruvianEyeSwapR120M": {
+  "tool": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py",
+  "colour": "brown",
+  "texture": "tools/openclinxr/asset-pipeline/eyes/vitruvian/vitruvian-iris-brown-r120m.png",
+  "textureSha256": "d838dfc65ddbd541e3885596be3c0853e6b38e945dfc1246e274e64f3b9896e2",
+  "previousEyeSha12": "4659691c7295",
+  "eyeRoughnessFactor": 0.1,
+  "note": ""
  }
 }
