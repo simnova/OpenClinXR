@@ -242,6 +242,35 @@ describe("orientHumanoidTowardGazeTarget respects posture", () => {
   });
 });
 
+describe("speaking turns and leans the body without a jump", () => {
+  it("moves the root under 0.6 degrees in any frame when speech starts and ends", () => {
+    const { slot } = actor("patient", MPFB_TARGETS);
+    const ctx = { ...context([slot]), applyRolePosture: () => { slot.root.rotation.y = 0.18; } };
+    slot.baseRotationY = 0.18;
+    const camera = new PerspectiveCamera();
+    camera.position.set(-3, 1.6, 1);
+    camera.updateMatrixWorld(true);
+    const step = { worst: 0, turned: 0 };
+    let last = slot.root.quaternion.clone();
+    for (let frame = 0; frame < 300; frame += 1) {
+      const nowMs = 1000 + frame * 1000 / 60;
+      if (frame === 60) {
+        slot.activeSpeech = {
+          actorId: "patient", assetId: "a", gazeTargetKind: "learner_camera", gazeTargetActorId: null, text: "hello",
+          emotion: "neutral", emotionContext: { emotion: "neutral", source: "plan_missing", baselineMood: [], cueIds: [] },
+          phonemeSequence: ["h", "eh"], visemeSequence: ["A", "B"], startedAtMs: nowMs, durationMs: 2000,
+        };
+      }
+      updateGeneratedHumanoidAnimations(ctx, 1 / 60, nowMs, camera);
+      if (frame > 0) step.worst = Math.max(step.worst, slot.root.quaternion.angleTo(last));
+      step.turned = Math.max(step.turned, Math.abs(slot.root.rotation.y - 0.18));
+      last = slot.root.quaternion.clone();
+    }
+    expect(step.worst * 180 / Math.PI).toBeLessThan(0.6);
+    expect(step.turned).toBeGreaterThan(0.04);
+  });
+});
+
 describe("each slot owns its current speech epoch", () => {
   const EPOCH = "openClinXrCurrentSpeechEpoch";
   function speakingSlot(actorId: string, startedAtMs: number, durationMs = 2000) {

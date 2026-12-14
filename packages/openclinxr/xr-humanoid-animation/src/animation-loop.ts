@@ -80,6 +80,15 @@ export function pediatricAsthmaActingOverlayForSlot(
   };
 }
 
+/**
+ * Speaking leans the root 2 deg and turns it up to 3.4 deg toward the listener. Both used to switch
+ * on and off in one frame, which threw the head 4-7 cm (tapped 2026-12-14). `level` ramps 0..1 over
+ * SPEECH_POSTURE_RAMP_S and `yaw` is the root yaw last shown, eased toward this frame's.
+ */
+const SPEECH_POSTURE_RAMP_S = 0.5;
+const SPEECH_YAW_EASE_S = 0.2;
+const speechPosture = new WeakMap<GeneratedHumanoidAnimationSlot, { level: number; yaw?: number }>();
+
 /** Order-driven actors' approach state, keyed by actorId -- module-scoped, progress persists across frames. */
 const locomotionOrderRegistry = createLocomotionOrderRegistry();
 
@@ -181,9 +190,15 @@ export function updateGeneratedHumanoidAnimations(
     const t = resolveIdleLifePhaseSeconds(slot, drive, deltaSeconds, nowMs, ctx.isDeterministicCaptureClock());
     const breathing = Math.sin(t * 1.15);
     const isSpeaking = slot.activeSpeech !== undefined;
-    const dialogueLean = isSpeaking ? -0.035 + Math.sin(t * 2.6) * 0.008 : Math.sin(t * 0.51) * 0.006;
+    const posture = speechPosture.get(slot) ?? { level: isSpeaking ? 1 : 0 };
+    speechPosture.set(slot, posture);
+    const step = deltaSeconds / SPEECH_POSTURE_RAMP_S;
+    posture.level = Math.min(1, Math.max(0, posture.level + (isSpeaking ? step : -step)));
+    const speaking = posture.level * posture.level * (3 - 2 * posture.level);
+    const dialogueLean =
+      (1 - speaking) * Math.sin(t * 0.51) * 0.006 + speaking * (-0.035 + Math.sin(t * 2.6) * 0.008);
     const emotionalSway = Math.sin(t * 0.43) * 0.012;
-    const dialogueWeightShift = isSpeaking ? Math.sin(t * 3.1) * 0.008 : 0;
+    const dialogueWeightShift = speaking * Math.sin(t * 3.1) * 0.008;
     const pediatricAsthmaOverlay = pediatricAsthmaActingOverlayForSlot(ctx, slot, t, isSpeaking);
     if (slotDrive && !isSupineFrame) {
       const locomotion = locomotionAppliesToThisSlot ? generatedDriveScalar(slotDrive.locomotion) : null;
@@ -286,6 +301,13 @@ export function updateGeneratedHumanoidAnimations(
     // mutual/away offsets by suppressing those offsets on the rig controls for this frame.
     const authoredGazeAversion = generatedDriveScalar(slotDrive?.gazeAversion) !== null;
     updateHumanoidSpeechCue(ctx, slot, nowMs, camera, eyeFrame.state, eyeFrame.elapsedMs, authoredGazeAversion);
+    // The role posture resets the root yaw every frame, so the gaze turn never builds up: it is all there or gone.
+    if (!isSupineFrame && !seatedClipPerforming) {
+      const yaw = slot.root.rotation.y;
+      const from = posture.yaw ?? yaw;
+      posture.yaw = from + normalizeHumanoidAnimationAngle(yaw - from) * (1 - Math.exp(-deltaSeconds / SPEECH_YAW_EASE_S));
+      slot.root.rotation.y = posture.yaw;
+    }
   }
   ctx.recordActingCueEvidence(actorCues);
   updateVirtualDeviceActorSpeechPulses(ctx, nowMs);
