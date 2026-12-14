@@ -11,7 +11,7 @@
 //   A -> viseme_aa ; B -> viseme_E ; C -> mouth-part-later ; D -> mouth-eversion ; E -> mouth-protusion ;
 //   F -> mouth-elevation ; G -> mouth-parling ; H -> mouth-protusion
 // So shapes C..H drive a generic FACS unit and never reach the baked viseme_I/O/U/FF/nn shapes the body carries.
-// Anny cast bodies (e.g. apps/ui-xr/public/_garment_cand/fp/peds_nurse_kevin.glb) carry viseme_AA viseme_E
+// Anny cast bodies (e.g. apps/ui-xr/public/generated-humanoids/peds_nurse_kevin.glb) carry viseme_AA viseme_E
 // viseme_IH viseme_OH viseme_OU viseme_FV viseme_L viseme_TH viseme_silence and resolve every shape by identity
 // today; they must not change.
 // FACS-only MPFB bodies (apps/ui-xr/public/xr-assets/humanoids/candidates/body-param-adult_lean_female-library.glb)
@@ -30,7 +30,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(HERE, "..", "..", "..", "..");
 
 const NURSE_GLB = "apps/ui-xr/public/generated-humanoids/mpfb-clinical-nurse-adult.glb";
-const ANNY_GLB = "apps/ui-xr/public/_garment_cand/fp/peds_nurse_kevin.glb";
+const ANNY_GLB = "apps/ui-xr/public/generated-humanoids/peds_nurse_kevin.glb";
 const FACS_ONLY_GLB =
   "apps/ui-xr/public/xr-assets/humanoids/candidates/body-param-adult_lean_female-library.glb";
 

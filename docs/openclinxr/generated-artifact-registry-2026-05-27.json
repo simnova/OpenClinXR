@@ -38,11 +38,11 @@
     },
     {
       "path": "tools/openclinxr/evidence/humanoid-vetting/render-tex-candidates.py",
-      "reason": "EEVEE isolated texture-candidate renderer with a black-frame extrema guard — a different producer than the seated-clip script."
+      "reason": "EEVEE isolated texture-candidate renderer with a black-frame extrema guard \u2014 a different producer than the seated-clip script."
     },
     {
       "path": "tools/openclinxr/evidence/humanoid-vetting/tightjeans-2048-q85.jpg",
-      "reason": "Texture-resize candidate (JPEG q85 2048²) used as the visual comparison; .jpg is a generated extension but the file lives under tools/."
+      "reason": "Texture-resize candidate (JPEG q85 2048\u00b2) used as the visual comparison; .jpg is a generated extension but the file lives under tools/."
     },
     {
       "path": "tools/openclinxr/evidence/humanoid-vetting/tightjeans-rebake-2026-09-12.md",
@@ -20059,35 +20059,7 @@
       "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
     },
     {
-      "path": "apps/ui-xr/dist/xr-assets/humanoids/candidates/mpfb-family-partner-adult.motion-bind-report.json",
-      "authority": "keep-current",
-      "tracked": false,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/dist/xr-assets/humanoids/candidates/mpfb-family-partner-adult.motion-bind.glb",
-      "authority": "keep-current",
-      "tracked": false,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
       "path": "apps/ui-xr/dist/xr-assets/humanoids/candidates/mpfb-ob-patient-aisha-rigged-candidate.glb",
-      "authority": "keep-current",
-      "tracked": false,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/dist/xr-assets/humanoids/candidates/mpfb-ob-patient-aisha.motion-bind-report.json",
-      "authority": "keep-current",
-      "tracked": false,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/dist/xr-assets/humanoids/candidates/mpfb-ob-patient-aisha.motion-bind.glb",
       "authority": "keep-current",
       "tracked": false,
       "action": "keep",
@@ -20109,20 +20081,6 @@
     },
     {
       "path": "apps/ui-xr/dist/xr-assets/humanoids/candidates/reom-local-authored-curved-clinical-top-candidate.glb",
-      "authority": "keep-current",
-      "tracked": false,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/dist/xr-assets/humanoids/candidates/reom-local-fitted-scrub-top-candidate.glb",
-      "authority": "keep-current",
-      "tracked": false,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/dist/xr-assets/humanoids/candidates/reom-namuhekam-polo-candidate.glb",
       "authority": "keep-current",
       "tracked": false,
       "action": "keep",
@@ -20151,55 +20109,6 @@
     },
     {
       "path": "apps/ui-xr/dist/xr-assets/humanoids/neutral-generated-human.glb",
-      "authority": "keep-current",
-      "tracked": false,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/dist/xr-assets/humanoids/variants/adult-standard-generated-human.glb",
-      "authority": "keep-current",
-      "tracked": false,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/dist/xr-assets/humanoids/variants/bariatric-adult-generated-human.glb",
-      "authority": "keep-current",
-      "tracked": false,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/dist/xr-assets/humanoids/variants/ob-nurse-williams-generated-human.glb",
-      "authority": "keep-current",
-      "tracked": false,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/dist/xr-assets/humanoids/variants/ob-partner-omar-generated-human.glb",
-      "authority": "keep-current",
-      "tracked": false,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/dist/xr-assets/humanoids/variants/ob-patient-aisha-generated-human.glb",
-      "authority": "keep-current",
-      "tracked": false,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/dist/xr-assets/humanoids/variants/older-adult-kyphotic-generated-human.glb",
-      "authority": "keep-current",
-      "tracked": false,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/dist/xr-assets/humanoids/variants/pediatric-school-age-generated-human.glb",
       "authority": "keep-current",
       "tracked": false,
       "action": "keep",
@@ -20878,35 +20787,7 @@
       "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
     },
     {
-      "path": "apps/ui-xr/public/xr-assets/humanoids/candidates/mpfb-family-partner-adult.motion-bind-report.json",
-      "authority": "keep-current",
-      "tracked": true,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/public/xr-assets/humanoids/candidates/mpfb-family-partner-adult.motion-bind.glb",
-      "authority": "keep-current",
-      "tracked": true,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
       "path": "apps/ui-xr/public/xr-assets/humanoids/candidates/mpfb-ob-patient-aisha-rigged-candidate.glb",
-      "authority": "keep-current",
-      "tracked": true,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/public/xr-assets/humanoids/candidates/mpfb-ob-patient-aisha.motion-bind-report.json",
-      "authority": "keep-current",
-      "tracked": true,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/public/xr-assets/humanoids/candidates/mpfb-ob-patient-aisha.motion-bind.glb",
       "authority": "keep-current",
       "tracked": true,
       "action": "keep",
@@ -20941,20 +20822,6 @@
       "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
     },
     {
-      "path": "apps/ui-xr/public/xr-assets/humanoids/candidates/reom-local-fitted-scrub-top-candidate.glb",
-      "authority": "keep-current",
-      "tracked": true,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/public/xr-assets/humanoids/candidates/reom-namuhekam-polo-candidate.glb",
-      "authority": "keep-current",
-      "tracked": true,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
       "path": "apps/ui-xr/public/xr-assets/humanoids/candidates/reom-namuhekam-polo-clearance-candidate.glb",
       "authority": "keep-current",
       "tracked": true,
@@ -20977,55 +20844,6 @@
     },
     {
       "path": "apps/ui-xr/public/xr-assets/humanoids/neutral-generated-human.glb",
-      "authority": "keep-current",
-      "tracked": true,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/public/xr-assets/humanoids/variants/adult-standard-generated-human.glb",
-      "authority": "keep-current",
-      "tracked": true,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/public/xr-assets/humanoids/variants/bariatric-adult-generated-human.glb",
-      "authority": "keep-current",
-      "tracked": true,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/public/xr-assets/humanoids/variants/ob-nurse-williams-generated-human.glb",
-      "authority": "keep-current",
-      "tracked": true,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/public/xr-assets/humanoids/variants/ob-partner-omar-generated-human.glb",
-      "authority": "keep-current",
-      "tracked": true,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/public/xr-assets/humanoids/variants/ob-patient-aisha-generated-human.glb",
-      "authority": "keep-current",
-      "tracked": true,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/public/xr-assets/humanoids/variants/older-adult-kyphotic-generated-human.glb",
-      "authority": "keep-current",
-      "tracked": true,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/public/xr-assets/humanoids/variants/pediatric-school-age-generated-human.glb",
       "authority": "keep-current",
       "tracked": true,
       "action": "keep",
@@ -21168,13 +20986,6 @@
       "path": "apps/ui-xr/public/xr-assets/medical-equipment/ecg-cart-12-lead.provenance.json",
       "authority": "keep-current",
       "tracked": false,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/public/xr-assets/medical-equipment/ecg-cart.glb",
-      "authority": "keep-current",
-      "tracked": true,
       "action": "keep",
       "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
     },
@@ -35533,14 +35344,14 @@
       "authority": "keep-current",
       "tracked": true,
       "action": "keep",
-      "rationale": "EEVEE isolated texture-candidate renderer with a black-frame extrema guard — a different producer than the seated-clip script."
+      "rationale": "EEVEE isolated texture-candidate renderer with a black-frame extrema guard \u2014 a different producer than the seated-clip script."
     },
     {
       "path": "tools/openclinxr/evidence/humanoid-vetting/tightjeans-2048-q85.jpg",
       "authority": "keep-current",
       "tracked": true,
       "action": "keep",
-      "rationale": "Texture-resize candidate (JPEG q85 2048²) used as the visual comparison; .jpg is a generated extension but the file lives under tools/."
+      "rationale": "Texture-resize candidate (JPEG q85 2048\u00b2) used as the visual comparison; .jpg is a generated extension but the file lives under tools/."
     },
     {
       "path": "tools/openclinxr/evidence/humanoid-vetting/tightjeans-rebake-2026-09-12.md",
