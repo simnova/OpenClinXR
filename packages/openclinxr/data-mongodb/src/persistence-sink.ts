@@ -10,7 +10,8 @@ import type {
 } from "@openclinxr/session-state";
 import type { PromoteReviewedFactoryOutputsInput } from "@openclinxr/asset-registry/runtime-asset-review";
 import type { LearnerRuntimeAssetBundle } from "@openclinxr/asset-registry/runtime-bundles";
-import type { ReviewPacket, Scenario, TraceEvent } from "@openclinxr/shared-schemas";
+import type { InteractionEmotion, ReviewPacket, Scenario, TraceEvent } from "@openclinxr/shared-schemas";
+import { emotionalStateForPersistedActorTurn } from "./actor-turn-emotion.js";
 import { MongoExamFormRepository, MongoRuntimeAssetBundleRepository, MongoStationRunQueueRepository } from "./exam-repositories.js";
 import { MongoPromotedEncounterBundleRepository } from "./promoted-encounter-bundle-repository.js";
 import { MongoExamFormEncounterBundlePinRepository } from "./exam-form-encounter-bundle-pin-repository.js";
@@ -109,6 +110,10 @@ export class MongoApiPersistenceSink {
       learnerUtterance?: string;
       traceContextTags?: string[];
       durableEventRef?: string;
+      /** Current affective state at the time this actor turn was produced (additive, back-compat). */
+      currentEmotion?: InteractionEmotion | undefined;
+      /** Spoken-line affect binding speaker, spokenText, caption, and affect. */
+      affect?: InteractionEmotion | undefined;
     },
   ): Promise<void> {
     if (turn.stationRunId !== stationRunId) {
@@ -126,7 +131,7 @@ export class MongoApiPersistenceSink {
       sourceKind: "text",
       text,
       traceContextTags: [...(turn.traceContextTags ?? [])],
-      emotionalState: "neutral",
+      emotionalState: emotionalStateForPersistedActorTurn(turn),
       routingReason: "single_patient_default",
       rawAudioStored: false,
       provenanceRefs: turn.durableEventRef ? [turn.durableEventRef] : [`runtime_actor_turn:${turn.turnId}`],

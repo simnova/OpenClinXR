@@ -297,6 +297,12 @@ function createSingleUserMemoryPersistenceSink(): ApiPersistenceSink {
   /** In-memory durable surfaces for Q4 observability (default single-user sink). */
   const reviewPacketsByStationRunId = new Map<string, unknown[]>();
   const actorTurnsByStationRunId = new Map<string, unknown[]>();
+  /**
+   * Trace events kept per station run for the default single-user sink.
+   * Callers pass the full runtime.traceEvents(stationRunId) list each time,
+   * so each save replaces the previous list instead of appending.
+   */
+  const traceEventsByStationRunId = new Map<string, ReturnType<ScenarioRuntime["traceEvents"]>>();
   /** Authored scenario drafts keyed by scenarioId::version (list all; get latest by id). */
   const authoredScenarios = new Map<string, Scenario>();
   /** Faculty score drafts + local review decisions (Q4; gates stay false). */
@@ -324,7 +330,9 @@ function createSingleUserMemoryPersistenceSink(): ApiPersistenceSink {
       scenarioReviewDecisions
         .map((record) => ({ ...record, evidenceRefs: [...record.evidenceRefs] }))
         .sort((left, right) => Date.parse(left.reviewedAt) - Date.parse(right.reviewedAt)),
-    saveTraceEvents: () => undefined,
+    saveTraceEvents: (stationRunId, events) => {
+      traceEventsByStationRunId.set(stationRunId, [...events]);
+    },
     saveReviewPacket: (stationRunId, packet) => {
       const packets = reviewPacketsByStationRunId.get(stationRunId) ?? [];
       packets.push(packet);
