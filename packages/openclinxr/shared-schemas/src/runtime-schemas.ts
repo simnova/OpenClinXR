@@ -5,6 +5,7 @@ import {
   TraceEventSchema,
   VoiceProviderAuditSchema,
 } from "@cellix/provider-contracts";
+
 /** Generic provider/trace contracts now live in the cellix seedwork tier; re-exported for back-compat. */
 export {
   ModelProviderAuditSchema,
@@ -13,35 +14,38 @@ export {
   TraceEventSchema,
   VoiceProviderAuditSchema,
 } from "@cellix/provider-contracts";
+
 import { type Static, Type } from "@sinclair/typebox";
 import {
-  ReviewGateStateSchema,
-  ScenarioStatusSchema,
+  ActorCardSchema,
   ActorRoleSchema,
+  ActorTurnExecutionSchema,
+  ActorTurnPlanSchema,
+  AssetKindSchema,
+  AssetManifestSchema,
+  AssetNeedSchema,
+  BodyMechanicsSchema,
+  CaseEmotionPolicySchema,
   CommunicationProfileSchema,
   ComplianceRegionSchema,
-  InteractionEmotionSchema,
   EmotionEventKindSchema,
   EmotionTransitionRuleSchema,
-  CaseEmotionPolicySchema,
-  TouchResponseSchema,
-  BodyMechanicsSchema,
-  ActorCardSchema,
+  EnvironmentManifestSchema,
+  EnvironmentSchema,
   EventScheduleEntrySchema,
+  ExamBlueprintSchema,
   ExamBlueprintTimingSchema,
   ExamStationSlotSchema,
-  ExamBlueprintSchema,
-  ReviewRubricItemSchema,
-  ScoreUseLabelSchema,
-  ValidationStageSchema,
   HiddenFactPolicySchema,
+  InteractionEmotionSchema,
+  ReviewGateStateSchema,
+  ReviewRubricItemSchema,
   ScenarioGovernanceSchema,
-  EnvironmentSchema,
-  AssetKindSchema,
-  AssetNeedSchema,
-  EnvironmentManifestSchema,
-  AssetManifestSchema,
   ScenarioSchema,
+  ScenarioStatusSchema,
+  ScoreUseLabelSchema,
+  TouchResponseSchema,
+  ValidationStageSchema,
 } from "./schemas.js";
 
 export const SharedAssetLibraryRefsSchema = Type.Object({
@@ -208,6 +212,67 @@ export const ReviewTraceQualitySchema = Type.Object({
   hasModelProvenance: Type.Boolean(),
 });
 
+export const EmotionalTimelineEntrySchema = Type.Object({
+  turnIndex: Type.Optional(Type.Number()),
+  actorId: Type.Optional(Type.String({ minLength: 1 })),
+  from: Type.String(),
+  to: Type.String(),
+  trigger: Type.String(),
+});
+
+export const FacultyActorTurnReplaySchema = Type.Object({
+  turnId: Type.String({ minLength: 1 }),
+  planId: Type.String({ minLength: 1 }),
+  plan: ActorTurnPlanSchema,
+  execution: Type.Union([ActorTurnExecutionSchema, Type.Null()]),
+  droppedTagLog: Type.Array(Type.String()),
+  caption: Type.String(),
+  prosodyNeutralized: Type.Boolean(),
+  claimScope: Type.Literal("simulated_actor_behavior"),
+  notEvidenceFor: Type.Array(Type.String({ minLength: 1 })),
+});
+
+const FacultyCausalChainLinkKindSchema = Type.Union([
+  Type.Literal("hypothesis"),
+  Type.Literal("hypothesis_change"),
+  Type.Literal("supporting_observation"),
+  Type.Literal("contradicting_observation"),
+  Type.Literal("note"),
+  Type.Literal("actor_response"),
+]);
+
+const FacultyCausalChainMissingKindSchema = Type.Union([
+  Type.Literal("missing_supporting_observation"),
+  Type.Literal("missing_note"),
+  Type.Literal("missing_actor_response"),
+]);
+
+export const FacultyCausalChainSchema = Type.Object({
+  links: Type.Array(Type.Object({
+    sourceEventId: Type.String({ minLength: 1 }),
+    citedEventIds: Type.Array(Type.String({ minLength: 1 })),
+    atSecond: Type.Number(),
+    sequence: Type.Number(),
+    kind: FacultyCausalChainLinkKindSchema,
+    statement: Type.String(),
+  })),
+  missingEvidence: Type.Array(Type.Object({
+    sourceEventId: Type.String({ minLength: 1 }),
+    hypothesisEventId: Type.String({ minLength: 1 }),
+    kind: FacultyCausalChainMissingKindSchema,
+  })),
+  claimScope: Type.Literal("faculty_causal_chain_not_score_use"),
+  scoringValidityClaimed: Type.Literal(false),
+  notEvidenceFor: Type.Array(Type.Union([
+    Type.Literal("exam_equivalence"),
+    Type.Literal("clinical_validity"),
+    Type.Literal("scoring_validity"),
+    Type.Literal("autonomous_score"),
+    Type.Literal("diagnosis_correctness"),
+    Type.Literal("generative_summary_without_review"),
+  ])),
+});
+
 export const ReviewPacketSchema = Type.Object({
   stationRunId: Type.String({ minLength: 1 }),
   scenarioId: Type.String({ minLength: 1 }),
@@ -219,6 +284,9 @@ export const ReviewPacketSchema = Type.Object({
   traceQuality: ReviewTraceQualitySchema,
   patientNote: Type.Optional(PatientNoteSchema),
   facultyScoreDraft: FacultyScoreDraftSchema,
+  actorTurnReplays: Type.Optional(Type.Array(FacultyActorTurnReplaySchema)),
+  emotionalTimeline: Type.Optional(Type.Array(EmotionalTimelineEntrySchema)),
+  causalChain: Type.Optional(FacultyCausalChainSchema),
 });
 
 

@@ -47,32 +47,40 @@ async function resolveBunStartup(): Promise<StartedOpenClinXrApi> {
 }
 
 const pythonBackendWebSocketUrl = process.env["OPENCLINXR_PYTHON_VOICE_BACKEND_WS_URL"];
-const startup = await resolveBunStartup();
-await startup.app.start();
-const config = createBunServerConfig(startup, {
-  port: parsePort(),
-  ...(pythonBackendWebSocketUrl ? { pythonBackendWebSocketUrl } : {}),
-});
-const server = bun.serve({
-  port: config.port,
-  fetch: (request, runningServer) => {
-    if (config.canUpgradeWebSocketRequest(request)) {
-      if (runningServer.upgrade(request)) {
-        return undefined;
+const main = async (): Promise<void> => {
+  const startup = await resolveBunStartup();
+  await startup.app.start();
+  const config = createBunServerConfig(startup, {
+    port: parsePort(),
+    ...(pythonBackendWebSocketUrl ? { pythonBackendWebSocketUrl } : {}),
+  });
+  const server = bun.serve({
+    port: config.port,
+    fetch: (request, runningServer) => {
+      if (config.canUpgradeWebSocketRequest(request)) {
+        if (runningServer.upgrade(request)) {
+          return undefined;
+        }
+        return new Response("WebSocket upgrade failed", { status: 400 });
       }
-      return new Response("WebSocket upgrade failed", { status: 400 });
-    }
-    return config.fetch(request);
-  },
-  websocket: config.websocket,
-});
-registerApiSignalHandlers({
-  process,
-  app: startup.app,
-  closeServer: async () => {
-    await server.stop(true);
-  },
-});
+      return config.fetch(request);
+    },
+    websocket: config.websocket,
+  });
+  registerApiSignalHandlers({
+    process,
+    app: startup.app,
+    closeServer: async () => {
+      await server.stop(true);
+    },
+  });
 
-console.log(`OpenClinXR Bun/Hono API listening on ${server.url?.toString() ?? `http://localhost:${config.port}`}`);
-console.log(`Realtime WebSocket route contract: ${config.websocketPath}`);
+  console.log(`OpenClinXR Bun/Hono API listening on ${server.url?.toString() ?? `http://localhost:${config.port}`}`);
+  console.log(`Realtime WebSocket route contract: ${config.websocketPath}`);
+};
+
+await main().catch((error: unknown) => {
+  const reason = error instanceof Error ? error.message : String(error);
+  console.error(`OpenClinXR Bun API startup failed: ${reason}`);
+  process.exitCode = 1;
+});

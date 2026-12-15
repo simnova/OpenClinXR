@@ -1,8 +1,22 @@
+import { validateReviewPacket } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";
 import { buildReviewPacket } from "./index.js";
 import type { EmotionTransitionTraceShape } from "./review-packet.js";
 
 describe("review packet workflow", () => {
+  it("validates typed reviewer extensions and rejects a corrupt actor-turn replay", () => {
+    const packet = buildReviewPacket({
+      scenarioId: "ed_chest_pain_priority_v1",
+      requiredTraceTags: [],
+      traceEvents: [],
+      stationRunId: "run_schema_extensions",
+      facultyScoreDraft: { reviewerId: "faculty_001", status: "draft", comments: "Schema check." },
+    });
+
+    expect(validateReviewPacket(packet)).toEqual({ ok: true });
+    expect(validateReviewPacket({ ...packet, actorTurnReplays: "corrupt" }).ok).toBe(false);
+  });
+
   it("flags observed and missing required behaviors", () => {
     const packet = buildReviewPacket({
       scenarioId: "ed_chest_pain_priority_v1",
