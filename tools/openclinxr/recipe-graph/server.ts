@@ -206,7 +206,8 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
               file: plan.file,
               kind: plan.kind,
               pointer: plan.pointer,
-              before: plan.before,
+              // Absent at the pointer: report the value the graph shows now (bind/table/default).
+              before: plan.before ?? param.value,
               after: plan.after,
               unified: unifiedDiff(plan.file, plan.oldText, plan.newText),
             };
@@ -236,7 +237,8 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
               file: plan.file,
               kind: plan.kind,
               pointer: plan.pointer,
-              before: plan.before,
+              // Absent at the pointer: report the value the graph shows now (bind/table/default).
+              before: plan.before ?? param.value,
               after: plan.after,
               unified: unifiedDiff(plan.file, plan.oldText, plan.newText),
             };

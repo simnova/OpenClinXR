@@ -208,6 +208,17 @@ describe("recipe server", () => {
     );
     expect(badDryRun.status).toBe(400);
 
+    // No override yet: `before` is the value the graph shows (3), not undefined.
+    const overrideDryRun = await handler(
+      new Request("http://x/api/recipe/edit/param", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ nodeId: "n-edit", dest: "seed", value: 5, dryRun: true }),
+      }),
+    );
+    expect(overrideDryRun.status).toBe(200);
+    expect(((await overrideDryRun.json()) as { before: unknown }).before).toBe(3);
+
     const putCase = await handler(
       new Request("http://x/api/recipe/edit/param", {
         method: "PUT",
