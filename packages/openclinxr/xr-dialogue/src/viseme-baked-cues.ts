@@ -111,6 +111,13 @@ export type BakedMouthCuesLoad = {
  * timeline is in place from the first frame of speech (#722).
  */
 const bakedCueCache = new Map<string, Promise<BakedMouthCuesLoad | null>>();
+let bakedCueLoadWarningLogged = false;
+
+function warnBakedCueLoadOnce(error: unknown): void {
+  if (bakedCueLoadWarningLogged) return;
+  bakedCueLoadWarningLogged = true;
+  console.warn("OpenClinXR baked mouth cue load failed", error);
+}
 
 /**
  * Load the baked cue file for a spoken line, when one exists. The promoted files live under
@@ -218,7 +225,7 @@ export function attachBakedCuesToSpeech(
       speechStartedAtMs: requested.startedAtMs,
       attachedAtMs: performance.now(),
     };
-  });
+  }).catch(warnBakedCueLoadOnce);
   return false;
 }
 

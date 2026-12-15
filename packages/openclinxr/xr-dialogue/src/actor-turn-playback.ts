@@ -34,6 +34,7 @@ export type ActorTurnPlaybackModality =
 export type ActorTurnPlaybackDroppedModality = {
   modality: ActorTurnPlaybackModality;
   reason: string;
+  errorMessage?: string;
 };
 
 export type ActorTurnPlaybackLane = {
@@ -213,11 +214,18 @@ export function playFrozenActorTurn(
     droppedModalities.push({ modality: "motion", reason: "no_approved_gesture_clip" });
   } else if (!adapters.startMotion) {
     droppedModalities.push({ modality: "motion", reason: "adapter_missing" });
-  } else if (startAdapter(adapters.startMotion, { ...ctx, clipId: plannedClip })) {
-    motionClipId = plannedClip;
-    lanes.push({ modality: "motion", startedAtMs: nowMs, identity: plannedClip });
   } else {
-    droppedModalities.push({ modality: "motion", reason: "adapter_failed" });
+    const motionStart = startAdapter(adapters.startMotion, { ...ctx, clipId: plannedClip });
+    if (motionStart.started) {
+      motionClipId = plannedClip;
+      lanes.push({ modality: "motion", startedAtMs: nowMs, identity: plannedClip });
+    } else {
+      droppedModalities.push({
+        modality: "motion",
+        reason: motionStart.errorMessage === undefined ? "adapter_failed" : "adapter_threw",
+        ...(motionStart.errorMessage === undefined ? {} : { errorMessage: motionStart.errorMessage }),
+      });
+    }
   }
 
   const playback: ActorTurnPlayback = {
@@ -273,18 +281,29 @@ function startAdapterLane(
     dropped.push({ modality, reason: "adapter_missing" });
     return;
   }
-  if (startAdapter(adapter, ctx)) {
+  const start = startAdapter(adapter, ctx);
+  if (start.started) {
     lanes.push({ modality, startedAtMs: ctx.timelineOriginMs, identity });
     return;
   }
-  dropped.push({ modality, reason: "adapter_failed" });
+  dropped.push({
+    modality,
+    reason: start.errorMessage === undefined ? "adapter_failed" : "adapter_threw",
+    ...(start.errorMessage === undefined ? {} : { errorMessage: start.errorMessage }),
+  });
 }
 
-function startAdapter<T>(adapter: (ctx: T) => boolean, ctx: T): boolean {
+function startAdapter<T>(
+  adapter: (ctx: T) => boolean,
+  ctx: T,
+): { started: boolean; errorMessage?: string } {
   try {
-    return adapter(ctx) === true;
-  } catch {
-    return false;
+    return { started: adapter(ctx) === true };
+  } catch (error) {
+    return {
+      started: false,
+      errorMessage: error instanceof Error ? error.message : String(error),
+    };
   }
 }
 

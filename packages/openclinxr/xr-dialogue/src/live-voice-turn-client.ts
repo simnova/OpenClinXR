@@ -52,6 +52,7 @@ export type LiveVoiceCollected = {
   transcript: string;
   audioSha256?: string | undefined;
   chunkCount: number;
+  malformedFrameCount: number;
 };
 
 export type LiveVoiceBakedTurn = LiveVoiceCollected & {
@@ -108,29 +109,46 @@ function pronunciationsForTranscript(transcript: string): Record<string, string[
 function collectLiveVoiceTurn(
   socket: LiveVoiceSocket,
   request: LiveVoiceTurnRequest,
+  options: { idleTimeoutMs?: number } = {},
 ): Promise<LiveVoiceCollected> {
   const requestId = request.requestId ?? `${request.stationRunId}:live:${request.text.length}`;
   const chunks: Uint8Array[] = [];
   const words: LiveVoiceSttWord[] = [];
   let transcript = request.text;
   let chunkCount = 0;
+  let malformedFrameCount = 0;
   let settled = false;
 
   return new Promise<LiveVoiceCollected>((resolve, reject) => {
+    let idleTimer: ReturnType<typeof setTimeout> | undefined;
+    const idleTimeoutMs = options.idleTimeoutMs ?? 30_000;
+    const clearIdleTimer = (): void => {
+      if (idleTimer !== undefined) clearTimeout(idleTimer);
+      idleTimer = undefined;
+    };
     const fail = (error: Error): void => {
       if (settled) return;
       settled = true;
+      clearIdleTimer();
       reject(error);
     };
     const done = (value: LiveVoiceCollected): void => {
       if (settled) return;
       settled = true;
+      clearIdleTimer();
       resolve(value);
+    };
+    const resetIdleTimer = (): void => {
+      clearIdleTimer();
+      idleTimer = setTimeout(() => {
+        fail(new Error("live-voice-socket-error:idle-timeout"));
+      }, idleTimeoutMs);
     };
     socket.onerror = (event) => {
       fail(new Error(`live-voice-socket-error:${String(event)}`));
     };
     socket.onmessage = (event) => {
+      resetIdleTimer();
       const data = event.data;
       if (typeof data !== "string") {
         chunks.push(toBytes(data as ArrayBuffer | Uint8Array));
@@ -138,8 +156,14 @@ function collectLiveVoiceTurn(
       }
       let frame: Record<string, unknown>;
       try {
-        frame = JSON.parse(data) as Record<string, unknown>;
+        const parsed = JSON.parse(data) as unknown;
+        if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+          malformedFrameCount += 1;
+          return;
+        }
+        frame = parsed as Record<string, unknown>;
       } catch {
+        malformedFrameCount += 1;
         return;
       }
       if (frame["requestId"] !== undefined && frame["requestId"] !== requestId) return;
@@ -173,6 +197,7 @@ function collectLiveVoiceTurn(
           transcript,
           audioSha256: typeof frame["audioSha256"] === "string" ? frame["audioSha256"] : undefined,
           chunkCount,
+          malformedFrameCount,
         });
         return;
       }
@@ -184,6 +209,7 @@ function collectLiveVoiceTurn(
         );
       }
     };
+    resetIdleTimer();
     socket.send(
       JSON.stringify({
         type: "actor.turn.request",
@@ -294,11 +320,14 @@ export async function requestUnscriptedLiveTurn(input: {
   audioUri: string;
   adapters: ActorTurnPlayerAdapters;
   nowMs?: number | undefined;
+  idleTimeoutMs?: number | undefined;
 }): Promise<{ baked: LiveVoiceBakedTurn; trace: LiveVoicePlaybackTrace }> {
   const socket = input.openSocket(input.socketUrl ?? liveVoiceSocketUrl());
   let collected: LiveVoiceCollected;
   try {
-    collected = await collectLiveVoiceTurn(socket, input.request);
+    collected = await collectLiveVoiceTurn(socket, input.request, {
+      ...(input.idleTimeoutMs === undefined ? {} : { idleTimeoutMs: input.idleTimeoutMs }),
+    });
   } finally {
     socket.close();
   }
