@@ -18,6 +18,14 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const CHAIN_CLI_REL = "packages/openclinxr/factory-stations/src/room_chain/cli.ts";
+const HELP_TEXT = [
+  "Usage: tsx tools/openclinxr/asset-pipeline/environment/ward-finish-chain-cli.ts [options]",
+  "  --seed <n>             Deterministic room seed (default: recipe seed)",
+  "  --out-dir <dir>        Output directory (default: .openclinxr/evidence/ward-finish-chain)",
+  "  --pass-timeout-ms <n>  Per-pass timeout",
+  "  --no-cache             Ignore the stage cache",
+  "  Environment: inpatient_ward_room_v1 (fixed by this ward chain)",
+].join("\n");
 
 function findRepoRoot(startDir: string): string {
   let dir = startDir;
@@ -37,6 +45,10 @@ function findTsx(repoRoot: string): string {
 
 /** Spawn the package-internal chain entrypoint; returns its exit code. */
 export function runWardFinishChainShell(args: readonly string[] = process.argv.slice(2)): number {
+  if (args.includes("--help") || args.includes("-h")) {
+    process.stdout.write(`${HELP_TEXT}\n`);
+    return 0;
+  }
   const repoRoot = findRepoRoot(path.dirname(fileURLToPath(import.meta.url)));
   const result = spawnSync(findTsx(repoRoot), [CHAIN_CLI_REL, ...args], {
     cwd: repoRoot,

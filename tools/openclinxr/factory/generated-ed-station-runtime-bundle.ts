@@ -101,6 +101,7 @@ type CliOptions = {
   refreshPublicFixtures: boolean;
   publicRoot: string;
   validateLatest: boolean;
+  allowNotConfigured: boolean;
   help: boolean;
 };
 
@@ -158,6 +159,10 @@ export async function runGeneratedEdStationRuntimeBundleCli(args = process.argv.
     return;
   }
   process.stdout.write(`Generated ED station runtime bundle status: ${reportValue.status}\n`);
+  if (reportValue.status !== "bundle_ready"
+    && !(reportValue.status === "not_configured" && options.allowNotConfigured)) {
+    process.exitCode = 1;
+  }
 }
 
 export async function buildGeneratedEdStationRuntimeBundleReport(input: {
@@ -1850,7 +1855,7 @@ function createScenarioRuntimeSceneManifest(
 }
 
 function parseCliOptions(args: string[]): CliOptions {
-  const options: CliOptions = { humanReportPath: defaultGeneratedHumanRiggingReportPath(), equipmentReportPath: defaultMedicalEquipmentReportPath(), environmentReportPath: defaultEnvironmentArtifactsReportPath(), runtimeAssetReviewDecisionsPath: null, scenarioId: "ed_chest_pain_priority_v1", outputPath: defaultGeneratedEdStationRuntimeBundleReportPath(), writeAzurite: false, refreshPublicPlacements: false, refreshPublicEquipment: false, refreshPublicFixtures: false, publicRoot: "apps/ui-xr/public/xr-assets/generated", validateLatest: false, help: false };
+  const options: CliOptions = { humanReportPath: defaultGeneratedHumanRiggingReportPath(), equipmentReportPath: defaultMedicalEquipmentReportPath(), environmentReportPath: defaultEnvironmentArtifactsReportPath(), runtimeAssetReviewDecisionsPath: null, scenarioId: "ed_chest_pain_priority_v1", outputPath: defaultGeneratedEdStationRuntimeBundleReportPath(), writeAzurite: false, refreshPublicPlacements: false, refreshPublicEquipment: false, refreshPublicFixtures: false, publicRoot: "apps/ui-xr/public/xr-assets/generated", validateLatest: false, allowNotConfigured: false, help: false };
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index];
     if (typeof arg === "undefined") throw new Error("Missing CLI argument");
@@ -1861,6 +1866,7 @@ function parseCliOptions(args: string[]): CliOptions {
     else if (arg === "--refresh-public-fixtures") options.refreshPublicFixtures = true;
     else if (arg === "--public-root") options.publicRoot = requireNext(args, ++index, arg);
     else if (arg === "--validate-latest") options.validateLatest = true;
+    else if (arg === "--allow-not-configured") options.allowNotConfigured = true;
     else if (arg === "--human-report") options.humanReportPath = requireNext(args, ++index, arg);
     else if (arg === "--equipment-report") options.equipmentReportPath = requireNext(args, ++index, arg);
     else if (arg === "--environment-report") options.environmentReportPath = requireNext(args, ++index, arg);
@@ -1880,7 +1886,7 @@ function requireNext(args: string[], index: number, flag: string): string {
 }
 
 function helpText(): string {
-  return ["Usage: tsx tools/openclinxr/generated-ed-station-runtime-bundle.ts [options]", "  --write-azurite            Write frozen bundle JSON to local Azurite when configured", "  --refresh-public-placements Refresh actorPlacements in the shipped bundle and manifest", "  --refresh-public-equipment Refresh equipment rows/placements in the shipped bundle and manifest", "  --refresh-public-fixtures Refresh fixtureSlotPlacements in the shipped bundle and manifest", "  --public-root <path>        Public generated-bundle root used by placement refresh", "  --human-report <path>      Generated human rigging report path", "  --equipment-report <path>  Medical equipment report path", "  --environment-report <path> Environment report path", "  --runtime-asset-review-decisions <path> Runtime asset review decision JSON array path", "  --scenario-id <id>         Scenario to package into a generated learner runtime bundle", "  --scenario <id>            Alias for --scenario-id", "  --output <path>            Bundle report output path", "  --validate-latest          Validate the report at --output"].join("\n");
+  return ["Usage: tsx tools/openclinxr/factory/generated-ed-station-runtime-bundle.ts [options]", "  --write-azurite            Write frozen bundle JSON to local Azurite when configured", "  --refresh-public-placements Refresh actorPlacements in the shipped bundle and manifest", "  --refresh-public-equipment Refresh equipment rows/placements in the shipped bundle and manifest", "  --refresh-public-fixtures Refresh fixtureSlotPlacements in the shipped bundle and manifest", "  --public-root <path>        Public generated-bundle root used by placement refresh", "  --human-report <path>      Generated human rigging report path", "  --equipment-report <path>  Medical equipment report path", "  --environment-report <path> Environment report path", "  --runtime-asset-review-decisions <path> Runtime asset review decision JSON array path", "  --scenario-id <id>         Scenario to package into a generated learner runtime bundle", "  --scenario <id>            Alias for --scenario-id", "  --output <path>            Bundle report output path", "  --allow-not-configured     Exit 0 when the generated report status is not_configured", "  --validate-latest          Validate the report at --output"].join("\n");
 }
 
 function parseRuntimeAssetReviewDecisions(value: unknown): RuntimeAssetReviewDecision[] {

@@ -304,6 +304,11 @@ describe("room-chain --no-cache flag", () => {
     expect(parseWardChainArgs(["--no-cache"]).noCache).toBe(true);
     expect(parseWardChainArgs(["--seed", "205", "--no-cache"]).noCache).toBe(true);
   });
+
+  it("parses help before any chain work is requested", () => {
+    expect(parseWardChainArgs(["--help"]).help).toBe(true);
+    expect(parseWardChainArgs(["-h"]).help).toBe(true);
+  });
 });
 
 describe("room-chain recipe registry", () => {

@@ -21,6 +21,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { NodeIO } from "@gltf-transform/core";
+import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { ROOM_ALBEDO_REL, runRoomGenerate } from "@openclinxr/factory-stations";
 
 export const ROOM_BAKE_SCHEMA_VERSION = "openclinxr.room-bake.v1";
@@ -62,9 +63,14 @@ type BakeReport = {
   verdict: { passed: boolean; blockers: string[] };
 };
 
-const io = new NodeIO();
+/** NodeIO used by both inspect and bake measurements. The shipped rooms use KHR_texture_transform. */
+export function createRoomBakeIo(): NodeIO {
+  return new NodeIO().registerExtensions(ALL_EXTENSIONS);
+}
 
-async function measureGlb(relPath: string): Promise<GlbMeasure> {
+const io = createRoomBakeIo();
+
+export async function measureRoomBakeGlb(relPath: string): Promise<GlbMeasure> {
   const doc = await io.read(relPath);
   const root = doc.getRoot();
 
@@ -124,7 +130,7 @@ export async function runRoomBake(options: {
   const samples = options.samples ?? 32;
   const generatedAt = new Date().toISOString();
 
-  const inputMeasure = await measureGlb(input);
+  const inputMeasure = await measureRoomBakeGlb(input);
   const started = Date.now();
 
   const meansLog = options.meansLog ?? "tools/openclinxr/evidence/room-bake-means.json";
@@ -169,7 +175,7 @@ export async function runRoomBake(options: {
   );
 
   const wallClockMs = Date.now() - started;
-  const outputMeasure = await measureGlb(output);
+  const outputMeasure = await measureRoomBakeGlb(output);
 
   const blockers: string[] = [];
   if (outputMeasure.texturedMaterials === 0) blockers.push("output has zero textured materials");
@@ -314,7 +320,7 @@ export async function runRoomBakeCli(args = process.argv.slice(2)): Promise<void
   if (!existsSync(options.input)) throw new Error(`input GLB not found: ${options.input}`);
 
   if (options.inspect) {
-    const measure = await measureGlb(options.input);
+    const measure = await measureRoomBakeGlb(options.input);
     process.stdout.write(`${JSON.stringify({ path: options.input, ...measure }, null, 2)}\n`);
     return;
   }

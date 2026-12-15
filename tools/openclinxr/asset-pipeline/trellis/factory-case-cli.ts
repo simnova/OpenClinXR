@@ -17,7 +17,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { resolveScenarioActorCast } from "../../../../packages/openclinxr/asset-registry/src/actor-casting.js";
-import { findScenarioFixtureById } from "../../../../packages/openclinxr/scenario-fixtures/src/scenario-bank.js";
+import { findScenarioFixtureById, scenarioBank } from "../../../../packages/openclinxr/scenario-fixtures/src/scenario-bank.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, "../../../..");
@@ -29,15 +29,6 @@ export const VISEME_CLI = "tools/openclinxr/evidence/ui-xr-viseme-drive-capture.
 export const MOTION_BIND_CLIP =
   "tools/openclinxr/asset-pipeline/anny/proof-animations/diag/cmu_07_01_walk.bvh";
 const MOTION_BIND_OUT_DIR = "apps/ui-xr/public/xr-assets/humanoids/candidates";
-
-/** Scenarios this station must accept (bank + explicit MPFB casts). */
-export const FACTORY_CASE_SCENARIO_IDS = [
-  "peds_asthma_parent_anxiety_v1",
-  "ob_headache_preeclampsia_triage_v1",
-  "psych_suicidal_ideation_safety_v1",
-] as const;
-
-export type FactoryCaseScenarioId = (typeof FACTORY_CASE_SCENARIO_IDS)[number];
 
 export type FactoryCaseArgs = {
   scenario: string | null;
@@ -129,7 +120,27 @@ export type FactoryCaseResult = {
   stderr: string;
 };
 
-const HELP_TEXT = `factory:case — scenario id → existing-cast inventory (no rebuild)
+const FACTORY_CASE_SCENARIO_CANDIDATES = [
+  ...scenarioBank.map((scenario) => scenario.scenarioId),
+  "ed_chest_pain_priority_v2",
+] as const;
+
+function scenarioHasFactorySource(scenarioId: string): boolean {
+  if (findScenarioFixtureById(scenarioId)) return true;
+  return resolveScenarioActorCast(scenarioId).length > 0;
+}
+
+export function factoryCaseInvocableScenarioIds(): string[] {
+  return [...FACTORY_CASE_SCENARIO_CANDIDATES].filter(scenarioHasFactorySource).sort();
+}
+
+function scenarioKnown(scenarioId: string): boolean {
+  return factoryCaseInvocableScenarioIds().includes(scenarioId);
+}
+
+export function factoryCaseHelpText(): string {
+  const defaultRoot = path.join(REPO_ROOT, ".openclinxr", "evidence", "factory-case");
+  return `factory:case — scenario id → existing-cast inventory (no rebuild)
 
 USAGE
   pnpm factory:case -- --scenario <id> [--dry-run]
@@ -143,16 +154,20 @@ FLAGS
   --motion-bind     Live: invoke motion-bind-cli for each existing MPFB generated-humanoids actor (default OFF). Dry-run records only.
   --viseme          Live: invoke existing viseme capture (default OFF). Dry-run records only.
 
+OUTPUT
+  OPENCLINXR_FACTORY_CASE  Override the output root.
+  Default output root: ${defaultRoot}
+  Report path: <output-root>/<scenario-id>/case-report.json
+
 INVOCABLE
-  peds_asthma_parent_anxiety_v1
-  ob_headache_preeclampsia_triage_v1
-  psych_suicidal_ideation_safety_v1
+${factoryCaseInvocableScenarioIds().map((scenarioId) => `  ${scenarioId}`).join("\n")}
 
 EXIT
   0  all required cast GLBs present
   1  unknown scenario or usage
   2  a required cast GLB is missing
 `;
+}
 
 export function factoryCaseEvidenceRoot(): string {
   return process.env["OPENCLINXR_FACTORY_CASE"]
@@ -398,11 +413,6 @@ function runVisemeStation(
   };
 }
 
-function scenarioKnown(scenarioId: string): boolean {
-  if (findScenarioFixtureById(scenarioId)) return true;
-  return resolveScenarioActorCast(scenarioId).length > 0;
-}
-
 function writeReport(report: FactoryCaseReport): void {
   mkdirSync(path.dirname(report.reportPath), { recursive: true });
   writeFileSync(report.reportPath, `${JSON.stringify(report, null, 2)}\n`);
@@ -447,15 +457,16 @@ export function runFactoryCase(
   deps?: { exec?: FactoryCaseExec },
 ): FactoryCaseResult {
   const args = parseFactoryCaseArgs(argv);
+  const helpText = factoryCaseHelpText();
   if (args.help) {
-    return { exitCode: 0, plan: null, report: null, stdout: HELP_TEXT, stderr: "" };
+    return { exitCode: 0, plan: null, report: null, stdout: helpText, stderr: "" };
   }
   if (args.invalid.length > 0) {
-    const stderr = `Invalid arguments: ${args.invalid.join(", ")}\n${HELP_TEXT}`;
+    const stderr = `Invalid arguments: ${args.invalid.join(", ")}\n${helpText}`;
     return { exitCode: 1, plan: null, report: null, stdout: "", stderr };
   }
   if (!args.scenario) {
-    const stderr = `--scenario <id> is required (use --help)\n${HELP_TEXT}`;
+    const stderr = `--scenario <id> is required (use --help)\n${helpText}`;
     return { exitCode: 1, plan: null, report: null, stdout: "", stderr };
   }
 

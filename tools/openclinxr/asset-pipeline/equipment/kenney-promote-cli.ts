@@ -19,7 +19,10 @@ import { type Document, type Node, NodeIO } from "@gltf-transform/core";
 import { createHash } from "node:crypto";
 import { readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { finalizeEquipmentGlbDocument, type FinalizeEquipmentGlbReport } from "./finalize-equipment-glb.js";
+
+export const KENNEY_PROMOTE_HELP = `Usage: tsx tools/openclinxr/asset-pipeline/equipment/kenney-promote-cli.ts --source <kit.glb> --target <asset.glb> --asset-id <id> --target-height-m <meters>`;
 
 const REPO = process.cwd();
 const KIT = join(REPO, ".openclinxr/staging/equipment/kenney-furniture-kit/Models/GLTF format");
@@ -210,8 +213,12 @@ function parseArgs(args: string[]): Record<string, string> {
   return out;
 }
 
-async function main(): Promise<void> {
-  const args = parseArgs(process.argv.slice(2));
+export async function kenneyPromoteCli(argv = process.argv.slice(2)): Promise<void> {
+  if (argv.includes("--help") || argv.includes("-h")) {
+    process.stdout.write(`${KENNEY_PROMOTE_HELP}\n`);
+    return;
+  }
+  const args = parseArgs(argv);
   const source = args.source;
   const target = args.target;
   const assetId = args["asset-id"];
@@ -392,4 +399,6 @@ function round3(v: number): number {
   return Math.round(v * 1000) / 1000;
 }
 
-await main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await kenneyPromoteCli();
+}

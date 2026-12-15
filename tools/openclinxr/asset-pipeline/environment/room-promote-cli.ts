@@ -7,6 +7,8 @@ import { ROOM_CHAIN_RECIPES, runRoomChain } from "@openclinxr/factory-stations/r
 import { decodePng } from "../../evidence/decode-png.js";
 import { writeRoomEvidencePoses } from "./derive-room-evidence-poses.js";
 
+export const ROOM_PROMOTE_HELP = `Usage: pnpm factory:room:promote -- --environment <id> [--seed <n>] [--out-dir <dir>] [--publication-root <dir>] [--no-cache]`;
+
 const RUNTIME_PATHS: Record<string, { glb: string; rig: string; provenanceOut?: string }> = {
   ed_exam_bay_v1: { glb: "apps/ui-xr/public/xr-assets/environment/infinigen-ed-exam-bay.glb", rig: "apps/ui-xr/public/xr-assets/lighting/ed_exam_bay_v1.rig.json" },
   pediatric_urgent_care_bay_v1: { glb: "apps/ui-xr/public/xr-assets/environment/infinigen-pediatric-urgent-care-bay.glb", rig: "apps/ui-xr/public/xr-assets/lighting/pediatric_urgent_care_bay_v1.rig.json" },
@@ -129,6 +131,10 @@ export type PromoteRoomDependencies = {
 };
 
 export async function promoteRoom(args = process.argv.slice(2), dependencies: PromoteRoomDependencies = {}): Promise<void> {
+  if (args.includes("--help") || args.includes("-h")) {
+    process.stdout.write(`${ROOM_PROMOTE_HELP}\n`);
+    return;
+  }
   const { environmentId, seed: requestedSeed, outDir, noCache, publicationRoot: cliPublicationRoot } = parseRoomPromoteArgs(args);
   const runChain = dependencies.runChain ?? runRoomChain;
   const repositoryRoot = path.resolve(dependencies.repositoryRoot ?? process.env["ROOM_PROMOTE_REPOSITORY_ROOT"] ?? process.cwd());

@@ -52,6 +52,11 @@ export const ENV_ASSETS_MODULE = "packages/openclinxr/xr-runtime-state/src/infin
 export const ALBEDO_SCRIPT = ROOM_ALBEDO_REL;
 export const OCCLUSION_SCRIPT = ROOM_OCCLUSION_REL;
 export const BLENDER_TIMEOUT_MS = 600_000;
+export const ROOMS_BAKE_HELP = [
+  "Usage: pnpm factory:rooms:bake -- [--inspect | --dry-run]",
+  "  --inspect  Measure every shipped room without baking",
+  "  --dry-run  Print the room-generate plan without writing",
+].join("\n");
 
 const io = new NodeIO();
 
@@ -242,6 +247,10 @@ async function bakeRoom(room: RoomRow, blenderPath: string): Promise<RoomResult>
 }
 
 export async function runRoomsBakeCli(args = process.argv.slice(2)): Promise<void> {
+  if (args.includes("--help") || args.includes("-h")) {
+    process.stdout.write(`${ROOMS_BAKE_HELP}\n`);
+    return;
+  }
   if (args.includes("--dry-run")) {
     const planned = planRoomGenerate({
       environmentId: "ed_bay_v1",

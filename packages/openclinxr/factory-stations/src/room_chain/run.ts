@@ -142,16 +142,28 @@ async function decompressWorkGlb(glbPath: string): Promise<void> {
   await plain.write(glbPath, doc);
 }
 
+export const WARD_CHAIN_HELP = [
+  "Usage: ward-finish-chain-cli.ts [options]",
+  "  --seed <n>             Deterministic room seed (default: recipe seed)",
+  `  --out-dir <dir>        Output directory (default: ${WARD_CHAIN_OUT_DIR})`,
+  `  --pass-timeout-ms <n>  Per-pass timeout (default: ${WARD_CHAIN_PASS_TIMEOUT_MS})`,
+  "  --no-cache             Ignore the stage cache",
+  "  Environment: inpatient_ward_room_v1 (fixed by this ward chain)",
+].join("\n");
+
 export function parseWardChainArgs(args: readonly string[]): {
   seed: number;
   outDir: string;
   passTimeoutMs: number;
   noCache: boolean;
+  help: boolean;
 } {
   let seed = roomChainRecipeFor("inpatient_ward_room_v1")?.defaultSeed ?? 205;
   let outDir = WARD_CHAIN_OUT_DIR;
   let passTimeoutMs = WARD_CHAIN_PASS_TIMEOUT_MS;
   let noCache = false;
+  const help = args.includes("--help") || args.includes("-h");
+  if (help) return { seed, outDir, passTimeoutMs, noCache, help };
   for (let i = 0; i < args.length; i += 1) {
     if (args[i] === "--seed") seed = Number(args[i + 1]);
     if (args[i] === "--out-dir") outDir = String(args[i + 1]);
@@ -162,7 +174,7 @@ export function parseWardChainArgs(args: readonly string[]): {
   if (!Number.isFinite(passTimeoutMs) || passTimeoutMs <= 0) {
     throw new Error("--pass-timeout-ms must be a positive number of milliseconds");
   }
-  return { seed, outDir, passTimeoutMs, noCache };
+  return { seed, outDir, passTimeoutMs, noCache, help };
 }
 
 /** Resolve relative output paths against the same repo-root base every stage uses. */
@@ -487,8 +499,12 @@ export async function runRoomChain(options: RoomChainRunOptions): Promise<RoomCh
   };
 }
 
-export async function runWardFinishChain(args = process.argv.slice(2)): Promise<RoomChainRunResult> {
+export async function runWardFinishChain(args = process.argv.slice(2)): Promise<RoomChainRunResult | null> {
   const parsed = parseWardChainArgs(args);
+  if (parsed.help) {
+    process.stdout.write(`${WARD_CHAIN_HELP}\n`);
+    return null;
+  }
   return runRoomChain({
     environmentId: "inpatient_ward_room_v1",
     seed: parsed.seed,

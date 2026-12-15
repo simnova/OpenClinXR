@@ -271,7 +271,7 @@ describe("generated ED station runtime bundle", () => {
     const outputPath = path.join(tempDir, "bundle-report.json");
     const previousExitCode = process.exitCode;
     try {
-      await runGeneratedEdStationRuntimeBundleCli(["--output", outputPath]);
+      await runGeneratedEdStationRuntimeBundleCli(["--output", outputPath, "--allow-not-configured"]);
       const report = JSON.parse(await readFile(outputPath, "utf8")) as unknown;
       expect(validateGeneratedEdStationRuntimeBundleReport(report)).toEqual({ ok: true, errors: [] });
       await runGeneratedEdStationRuntimeBundleCli(["--validate-latest", "--output", outputPath]);
@@ -567,6 +567,36 @@ describe("generated ED station runtime bundle", () => {
     }
 
     expect(messages.join("")).toContain("--scenario <id>");
+    expect(messages.join("")).toContain("tools/openclinxr/factory/generated-ed-station-runtime-bundle.ts");
+  });
+
+  it("fails closed for not_configured unless explicitly allowed", async () => {
+    const tempDir = await mkdtemp(path.join(os.tmpdir(), "openclinxr-generated-station-not-configured-"));
+    const previousExitCode = process.exitCode;
+    const missing = path.join(tempDir, "missing.json");
+    try {
+      process.exitCode = undefined;
+      await runGeneratedEdStationRuntimeBundleCli([
+        "--human-report", missing,
+        "--equipment-report", missing,
+        "--environment-report", missing,
+        "--output", path.join(tempDir, "refused.json"),
+      ]);
+      expect(process.exitCode).toBe(1);
+
+      process.exitCode = undefined;
+      await runGeneratedEdStationRuntimeBundleCli([
+        "--human-report", missing,
+        "--equipment-report", missing,
+        "--environment-report", missing,
+        "--output", path.join(tempDir, "allowed.json"),
+        "--allow-not-configured",
+      ]);
+      expect(process.exitCode).toBeUndefined();
+    } finally {
+      process.exitCode = previousExitCode;
+      await rm(tempDir, { recursive: true, force: true });
+    }
   });
 
   it("rejects malformed runtime asset review decisions during report validation", () => {

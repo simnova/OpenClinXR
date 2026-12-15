@@ -95,6 +95,8 @@ export interface StageReport {
   outSha256: string;
 }
 
+export const RUN_CHAIN_HELP = "Usage: run-chain.ts --manifest <file> --input <glb> --out <dir> [--root <dir>]";
+
 const KINDS: StageKind[] = ["node", "python", "blender"];
 const REASONS: ExcludedReason[] = ["gap", "metadata_only", "superseded", "other"];
 const SHA256_RE = /^[0-9a-f]{64}$/;
@@ -531,15 +533,20 @@ function parseCli(argv: string[]): RunChainOptions {
   const input = val("--input");
   const out = val("--out");
   if (!manifestPath || !input || !out) {
-    throw new Error("usage: run-chain.ts --manifest <file> --input <glb> --out <dir> [--root <dir>]");
+    throw new Error(RUN_CHAIN_HELP.toLowerCase());
   }
   const root = val("--root");
   return root === undefined ? { manifestPath, input, out } : { manifestPath, input, out, root };
 }
 
 function main(): void {
+  const args = process.argv.slice(2);
+  if (args.includes("--help") || args.includes("-h")) {
+    process.stdout.write(`${RUN_CHAIN_HELP}\n`);
+    return;
+  }
   try {
-    runChain(parseCli(process.argv.slice(2)));
+    runChain(parseCli(args));
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     process.stderr.write(`${msg}\n`);
