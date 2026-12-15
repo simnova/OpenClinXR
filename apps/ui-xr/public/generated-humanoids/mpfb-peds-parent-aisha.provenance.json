@@ -95,8 +95,8 @@
  ],
  "claimScope": "second_mpfb2_aisha_body_variant_for_peds_parent_not_readiness",
  "promotionGates": false,
- "outputSha256": "312a56e6e75b750256ab861a01404c6a851b9cc69c517afa95f84b0cdff1639e",
- "outputBytes": 25694784,
+ "outputSha256": "4609f5fce099bbc242793e6513a00555b39ecba67fc6a2267b13a3c6bbc3f9ed",
+ "outputBytes": 25707580,
  "fitTimeLower": {
   "garment": "punkduck_female_tight_jeans",
   "sourceObjFaces": 2108,
@@ -109,6 +109,18 @@
  "runtimeRoleWhy": "The runtime loads the .motion-bind DERIVATIVE of this base (humanoid-runtime-asset-url.ts:83), not this file. Contracts that measure this base and call it 'the shipped parent' are measuring the wrong asset - a latent false-green.",
  "albedoBakeWrittenAt": "2026-09-14T22:26:38.358Z",
  "albedoBakeNote": "2026-09-12 female covering lower + fp-r0.4 restore: PANTS_FIT 4216 = 2108 x 2 (fit-time). Postopt fp-r0.4 then chest-anchor 0.085 m. Shipped 68898 tris / 14017284 B (jeans 1893). Previous raw pin 57fa9d91409408e0 / 17181156. 2026-09-14 tsk_2cdb306c4e7069af: targeted rebake through the producer-path station (bakeProducedHumanoidAlbedo on the shipped bytes, no re-fit): toigo t-shirt factor folded into its 2048x2048 texture and reset to white. Geometry, rig and animations unchanged; outputSha256/outputBytes re-recorded in the same change that moved the bytes.",
+ "byteLineage": {
+  "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
+  "correctedAt": "2026-12-15T03:16:24+00:00",
+  "recordedBefore": {
+   "outputSha256": "c94f72753195c6f0fd79df750c55fd8a4227af36af96b0339a906288d1689a15",
+   "outputBytes": 25694784,
+ "byteLineage": {
+  "correctedBy": "tools/openclinxr/asset-pipeline/anny/rebind_chest_joints.py",
+  "correctedAt": "2026-12-15T03:06:09+00:00",
+  "recordedBefore": {
+   "outputSha256": "312a56e6e75b750256ab861a01404c6a851b9cc69c517afa95f84b0cdff1639e",
+   "outputBytes": 25694784,
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_finish.py",
   "correctedAt": "2026-12-14T20:43:05+00:00",
@@ -229,6 +241,46 @@
   ],
   "reproduction": "byte-identical to the shipped file",
   "why": "shirt and skin edges finished: {\"roundedMm\": [27.1], \"shown\": 167, \"hidden\": 682}"
+ }
+  },
+  "preImageSha256": "312a56e6e75b750256ab861a01404c6a851b9cc69c517afa95f84b0cdff1639e",
+  "preImageBytes": 25694784,
+  "derivationArgv": [
+   "mise",
+   "exec",
+   "--",
+   "python3",
+   "tools/openclinxr/asset-pipeline/anny/rebind_chest_joints.py",
+   "--glb",
+   "{pre}",
+   "--out",
+   "{out}",
+   "--joints",
+   "tongue00,tongue01,tongue02,tongue03,tongue04,tongue07.L,tongue07.R,tongue06.L,tongue06.R,tongue05.L,tongue05.R"
+  ],
+  "reproduction": "byte-identical to the shipped file",
+  "why": "tongue00,tongue01,tongue02,tongue03,tongue04,tongue07.L,tongue07.R,tongue06.L,tongue06.R,tongue05.L,tongue05.R joints bound where they sit; vertices had been displaced at rest by {'tongue00': 12.25, 'tongue01': 12.25, 'tongue02': 12.25, 'tongue03': 12.25, 'tongue04': 12.25, 'tongue07.L': 12.25, 'tongue07.R': 12.25, 'tongue06.L': 12.25, 'tongue06.R': 12.25, 'tongue05.L': 12.25, 'tongue05.R': 12.25} mm"
+ }
+  },
+  "preImageSha256": "c94f72753195c6f0fd79df750c55fd8a4227af36af96b0339a906288d1689a15",
+  "preImageBytes": 25694784,
+  "derivationArgv": [
+   "mise",
+   "exec",
+   "--",
+   "python3",
+   "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
+   "--glb",
+   "{pre}",
+   "--out",
+   "{out}",
+   "--poses",
+   "/Volumes/files/openclinxr-assets/store/cloth-fit-2026-12-14/work/cast-poses.npz",
+   "--actor",
+   "mpfb-peds-parent-aisha.motion-bind"
+  ],
+  "reproduction": "byte-identical to the shipped file",
+  "why": "shirt and skin edges finished: {\"shown\": 988, \"hidden\": 0}"
  },
  "preImageSha256": "202ec91134a7615f3242d3b823a07db48da7804ef866561a4078fff28e5d5688",
  "preImageBytes": 40215924,

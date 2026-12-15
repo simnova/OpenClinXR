@@ -88,8 +88,8 @@
  ],
  "claimScope": "first_mpfb2_humanoid_promoted_to_a_station_cast_not_readiness",
  "promotionGates": false,
- "outputSha256": "66555c9d458b4c7cae0bd18c960ec06cbf27be2265a5709b4d1ec32ba201bbd5",
- "outputBytes": 20293808,
+ "outputSha256": "83047821864baa75685c0ee2580b38e69b7fc463f34402e34b22ca638dd9e87b",
+ "outputBytes": 20307508,
  "fitTimeLower": {
   "garment": "punkduck_female_tight_jeans",
   "sourceObjFaces": 2108,
@@ -100,6 +100,12 @@
  "method": "mpfb2_materializer_rebake_on_promoted_cast",
  "albedoBakeWrittenAt": "2026-09-14T22:26:38.364Z",
  "albedoBakeNote": "2026-09-12 female covering lower + fp-r0.4 restore: ClothesService PANTS_FIT 4216 = 2108 x 2 (fit-time). Postopt iterate-optimize --face-preserving --face-preserving-ratio 0.4 then chest-anchor 0.085 m. Shipped 69093 tris / 13927908 B (jeans 1986). Fit-time faces x 2 lives in fitTimeLower; shipped shell-vs-fit is standoff spread. Previous raw pin cfdcd5a3c2828daa / 17002120. Report: female-covering-lower-acquisition-2026-09-12.md. 2026-09-14 tsk_2cdb306c4e7069af: targeted rebake through the producer-path station (bakeProducedHumanoidAlbedo on the shipped bytes, no re-fit): toigo t-shirt factor folded into its 2048x2048 texture and reset to white. Geometry, rig and animations unchanged; outputSha256/outputBytes re-recorded in the same change that moved the bytes.",
+ "byteLineage": {
+  "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
+  "correctedAt": "2026-12-15T03:13:32+00:00",
+  "recordedBefore": {
+   "outputSha256": "66555c9d458b4c7cae0bd18c960ec06cbf27be2265a5709b4d1ec32ba201bbd5",
+   "outputBytes": 20293808,
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_finish.py",
   "correctedAt": "2026-12-14T20:43:04+00:00",
@@ -286,6 +292,25 @@
   ],
   "reproduction": "byte-identical to the shipped file",
   "why": "shirt and skin edges finished: {\"roundedMm\": [32.9], \"shown\": 110, \"hidden\": 563}"
+ }
+  },
+  "preImageSha256": "66555c9d458b4c7cae0bd18c960ec06cbf27be2265a5709b4d1ec32ba201bbd5",
+  "preImageBytes": 20293808,
+  "derivationArgv": [
+   "mise",
+   "exec",
+   "--",
+   "python3",
+   "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
+   "--glb",
+   "{pre}",
+   "--out",
+   "{out}",
+   "--poses",
+   "/Volumes/files/openclinxr-assets/store/cloth-fit-2026-12-14/work/cast-poses.npz"
+  ],
+  "reproduction": "byte-identical to the shipped file",
+  "why": "shirt and skin edges finished: {\"shown\": 462, \"hidden\": 0}"
  },
  "motionClips": [
   {

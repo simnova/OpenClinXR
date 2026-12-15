@@ -75,8 +75,8 @@
  "claimScope": "kevin_staff_kit_via_clothesservice_scrub_shirt_scrub_pants_mhair02_kept",
  "promotionGates": false,
  "generatedAt": "2026-11-02T19:13:49.000Z",
- "outputSha256": "b7ca41e2fefe2d79c6dfc5a7b90125e92ababfe476ae3acf9c6558760f009f4a",
- "outputBytes": 28514860,
+ "outputSha256": "703a8a4006e800db1294abb84d92585d0a6ae7f12522a223782e7fde624addc8",
+ "outputBytes": 28526624,
  "licenceNoticeWrittenAt": "2026-09-10T17:27:31.899Z",
  "licenceNoticeNote": "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the components actually present in this file. Geometry, materials and animations are unchanged; only the glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here.",
  "albedoBakeWrittenAt": "2026-09-11T05:16:52.423Z",
@@ -108,6 +108,12 @@
    "reason": "rebound with corrected --source-orientation: travel MISMATCHES rest (restZ=0.0732, advanceForwardZ=-0.9996, windowFrames=19, mps=0.541)"
   }
  ],
+ "byteLineage": {
+  "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
+  "correctedAt": "2026-12-15T03:10:29+00:00",
+  "recordedBefore": {
+   "outputSha256": "b7ca41e2fefe2d79c6dfc5a7b90125e92ababfe476ae3acf9c6558760f009f4a",
+   "outputBytes": 28514860,
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_finish.py",
   "correctedAt": "2026-12-14T20:43:13+00:00",
@@ -286,6 +292,29 @@
   ],
   "reproduction": "byte-identical to the shipped file",
   "why": "shirt and skin edges finished: {\"shown\": 73, \"hidden\": 1490}"
+ }
+  },
+  "preImageSha256": "b7ca41e2fefe2d79c6dfc5a7b90125e92ababfe476ae3acf9c6558760f009f4a",
+  "preImageBytes": 28514860,
+  "derivationArgv": [
+   "mise",
+   "exec",
+   "--",
+   "python3",
+   "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
+   "--glb",
+   "{pre}",
+   "--out",
+   "{out}",
+   "--poses",
+   "/Volumes/files/openclinxr-assets/store/cloth-fit-2026-12-14/work/cast-poses.npz",
+   "--library",
+   "scrub_pants=/Volumes/files/src/openclinxr/.openclinxr-local/provider-cache/garments/sources/makehuman-community-scrub-pants/Scrub_Pants.mhclo",
+   "--library",
+   "scrub_shirt=/Volumes/files/src/openclinxr/.openclinxr-local/provider-cache/garments/sources/makehuman-community-scrub-shirt/Scrub_Shirt.mhclo"
+  ],
+  "reproduction": "byte-identical to the shipped file",
+  "why": "shirt and skin edges finished: {\"shown\": 135, \"hidden\": 0}"
  },
  "garmentRestoreD1": {
   "stage": "post_export_glb",

@@ -73,8 +73,8 @@
  "claimScope": "mpfb2_materializer_makes_distinct_people_from_anny_references_not_readiness",
  "promotionGates": false,
  "generatedAt": "2026-09-11T23:26:23Z",
- "outputSha256": "bc2e1b1d5148c5f71181dc0bfd59d4b8c335daf0ca586e13aa9c6d85d70f0914",
- "outputBytes": 34706972,
+ "outputSha256": "6929e2a4a416677c99316352b43e63b5e4491928bea203d682099f01208defe7",
+ "outputBytes": 34904500,
  "albedoBakeWrittenAt": "2026-09-11T23:26:23Z",
  "albedoBakeNote": "HB-07 attempt 5 full-chain rebake (materialize -> bake-humanoid-albedo.ts -> separate_chest_anchor_joints.mjs; decimation skipped, chosenRungId=raw). Capture-aligned 4096 screen-space unhide after REHIDE; garment-only occluder; sleeve prim4 f79/f190 restored to skin.",
  "command": "blender --background --python tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py -- --output /var/folders/sy/ycs0d4hj4552t2dn87x96x780000gn/T//openclinxr-job-hb07a5b-35403/materialize/mpfb-peds-patient-child.glb --reference peds_patient_child --actor-role patient | tsx tools/openclinxr/asset-pipeline/trellis/bake-humanoid-albedo.ts --inputs /var/folders/sy/ycs0d4hj4552t2dn87x96x780000gn/T//openclinxr-job-hb07a5b-35403/materialize/mpfb-peds-patient-child.glb --outdir /var/folders/sy/ycs0d4hj4552t2dn87x96x780000gn/T//openclinxr-job-hb07a5b-35403/albedo --report /var/folders/sy/ycs0d4hj4552t2dn87x96x780000gn/T//openclinxr-job-hb07a5b-35403/albedo-report.json | node tools/openclinxr/asset-pipeline/anny/separate_chest_anchor_joints.mjs --input /var/folders/sy/ycs0d4hj4552t2dn87x96x780000gn/T//openclinxr-job-hb07a5b-35403/albedo/mpfb-peds-patient-child.glb --output /var/folders/sy/ycs0d4hj4552t2dn87x96x780000gn/T//openclinxr-job-hb07a5b-35403/final/mpfb-peds-patient-child.glb --report /var/folders/sy/ycs0d4hj4552t2dn87x96x780000gn/T//openclinxr-job-hb07a5b-35403/chest-anchor.json --half-span-m 0.085",
@@ -113,6 +113,18 @@
    "reason": "rebound with corrected --source-orientation: travel MISMATCHES rest (restZ=0.0504, advanceForwardZ=-0.9984, windowFrames=22, mps=0.350)"
   }
  ],
+ "byteLineage": {
+  "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
+  "correctedAt": "2026-12-15T03:14:45+00:00",
+  "recordedBefore": {
+   "outputSha256": "21b821bbd0b401b370516fbea05df5953125fd5893b4cc98071a149ee64c2ecb",
+   "outputBytes": 34877440,
+ "byteLineage": {
+  "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_swap.py",
+  "correctedAt": "2026-12-15T03:06:11+00:00",
+  "recordedBefore": {
+   "outputSha256": "bc2e1b1d5148c5f71181dc0bfd59d4b8c335daf0ca586e13aa9c6d85d70f0914",
+   "outputBytes": 34706972,
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/anny/rebind_chest_joints.py",
   "correctedAt": "2026-12-14T20:04:46+00:00",
@@ -235,6 +247,46 @@
   ],
   "reproduction": "byte-identical to the shipped file",
   "why": "chest joints bound where they sit; vertices had been displaced at rest by {'breast.L': 85.0, 'breast.R': 85.0} mm"
+ }
+  },
+  "preImageSha256": "bc2e1b1d5148c5f71181dc0bfd59d4b8c335daf0ca586e13aa9c6d85d70f0914",
+  "preImageBytes": 34706972,
+  "derivationArgv": [
+   "mise",
+   "exec",
+   "--",
+   "python3",
+   "tools/openclinxr/asset-pipeline/makeclothes/garment_swap.py",
+   "--glb",
+   "{pre}",
+   "--out",
+   "{out}",
+   "--replace",
+   "cargo_pants",
+   "--mhclo",
+   "/Volumes/files/src/openclinxr/.openclinxr-local/provider-cache/garments/sources/makehuman-pants02/clothes/punkduck_female_tight_jeans/punkduck_female_tight_jeans.mhclo"
+  ],
+  "reproduction": "byte-identical to the shipped file",
+  "why": "shirt and skin edges finished: {\"mesh\": \"makeclothes_library_female_tight_jeans_pants_mpfb_peds_patient_child_mesh\", \"verts\": 2570, \"libraryKey\": \"female_tight_jeans_pants\", \"yMin\": 0.0534, \"yMax\": 0.7432, \"ankleY\": 0.0512, \"hipY\": 0.6425}"
+ }
+  },
+  "preImageSha256": "21b821bbd0b401b370516fbea05df5953125fd5893b4cc98071a149ee64c2ecb",
+  "preImageBytes": 34877440,
+  "derivationArgv": [
+   "mise",
+   "exec",
+   "--",
+   "python3",
+   "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
+   "--glb",
+   "{pre}",
+   "--out",
+   "{out}",
+   "--poses",
+   "/Volumes/files/openclinxr-assets/store/cloth-fit-2026-12-14/work/cast-poses.npz"
+  ],
+  "reproduction": "byte-identical to the shipped file",
+  "why": "shirt and skin edges finished: {\"shown\": 641, \"hidden\": 2424}"
  },
  "garmentWeaveFold": {
   "tool": "tools/openclinxr/asset-pipeline/makeclothes/attach-weave-base-color-textures.ts",

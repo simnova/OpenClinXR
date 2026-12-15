@@ -193,6 +193,43 @@ def restore_uvs(doc, blob, out, body, donor: str) -> int:
     return done
 
 
+def move_triangles(doc, out, body, prims, tris, show) -> None:
+    """Move triangles between the body's drawn and invisible primitives until exactly `show` is drawn."""
+    def name(p):
+        return doc["materials"][p["material"]].get("name", "")
+
+    hidden_mat = next((p["material"] for p in prims if "_hidden_" in name(p)), None)
+    skin_mat = next(p["material"] for p in prims if "mpfb_skin" in name(p))
+    was = np.concatenate([np.full(len(t), "_hidden_" not in name(p)) for p, t in zip(prims, tris)])
+    if hidden_mat is None and (~show & was).any():  # this body was trimmed earlier: give it an invisible material
+        doc["materials"].append({"name": "openclinxr_hidden_under_clothes", "alphaMode": "MASK", "alphaCutoff": 0.5,
+                                 "pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 0]}})
+        hidden_mat = len(doc["materials"]) - 1
+    k0, new = 0, {}
+    for k, (p, t) in enumerate(zip(prims, tris)):
+        s = show[k0:k0 + len(t)]
+        k0 += len(t)
+        stay = s if "_hidden_" not in name(p) else ~s
+        if stay.all():
+            continue
+        moved = {"indices": t[~stay].ravel(), "material": skin_mat if "_hidden_" in name(p) else hidden_mat}
+        if not stay.any():
+            p["material"] = moved["material"]
+            continue
+        a = doc["accessors"][p["indices"]]
+        view = doc["bufferViews"][a["bufferView"]]
+        dtype = {5121: "u1", 5123: "<u2", 5125: "<u4"}[a["componentType"]]
+        kept = t[stay].ravel().astype(dtype).tobytes()
+        o = view.get("byteOffset", 0) + a.get("byteOffset", 0)
+        out[o:o + len(kept)] = kept
+        a["count"], a["min"], a["max"] = int(stay.sum() * 3), [int(t[stay].min())], [int(t[stay].max())]
+        q = copy.deepcopy(p)
+        q["material"] = moved["material"]
+        q["indices"] = append_index_arrays(doc, out, {"i": moved["indices"]}, 5125 if a["componentType"] == 5125 else 5123)["i"]
+        new[k] = q
+    body["primitives"] += list(new.values())
+
+
 def run(src: Path, dest: Path, rounded: str | None, uv_from: str | None = None) -> dict:
     doc, blob = read_glb(str(src))
     out, report = bytearray(blob), {}
@@ -219,8 +256,6 @@ def run(src: Path, dest: Path, rounded: str | None, uv_from: str | None = None) 
     scene = trimesh.ray.ray_pyembree.RayMeshIntersector(trimesh.Trimesh(np.concatenate(v), np.concatenate(f), process=False))
 
     prims = [p for p in body["primitives"] if "hidden_foot" not in name(p)]
-    hidden_mat = next((p["material"] for p in prims if "_hidden_" in name(p)), None)
-    skin_mat = next(p["material"] for p in prims if "mpfb_skin" in name(p))
     tris = [decode(doc, blob, p["indices"]).reshape(-1, 3).astype(np.int64) for p in prims]
     pos = [decode(doc, blob, p["attributes"]["POSITION"]).astype(float) for p in prims]
     nrm = [decode(doc, blob, p["attributes"]["NORMAL"]).astype(float) for p in prims]
@@ -263,33 +298,7 @@ def run(src: Path, dest: Path, rounded: str | None, uv_from: str | None = None) 
     island = connected_components(coo_matrix((np.ones(same.sum()), (owner[1:][same], owner[:-1][same])), [len(corner)] * 2))[1]
     show &= np.bincount(island)[island] >= ISLAND
     report |= {"shown": int((show & ~was).sum()), "hidden": int((~show & was).sum())}
-    if hidden_mat is None and (~show & was).any():  # this body was trimmed earlier: give it an invisible material
-        doc["materials"].append({"name": "openclinxr_hidden_under_clothes", "alphaMode": "MASK", "alphaCutoff": 0.5,
-                                 "pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 0]}})
-        hidden_mat = len(doc["materials"]) - 1
-    k0, new = 0, {}
-    for k, (p, t) in enumerate(zip(prims, tris)):
-        s = show[k0:k0 + len(t)]
-        k0 += len(t)
-        stay = s if "_hidden_" not in name(p) else ~s
-        if stay.all():
-            continue
-        moved = {"indices": t[~stay].ravel(), "material": skin_mat if "_hidden_" in name(p) else hidden_mat}
-        if not stay.any():
-            p["material"] = moved["material"]
-            continue
-        a = doc["accessors"][p["indices"]]
-        view = doc["bufferViews"][a["bufferView"]]
-        dtype = {5121: "u1", 5123: "<u2", 5125: "<u4"}[a["componentType"]]
-        kept = t[stay].ravel().astype(dtype).tobytes()
-        o = view.get("byteOffset", 0) + a.get("byteOffset", 0)
-        out[o:o + len(kept)] = kept
-        a["count"], a["min"], a["max"] = int(stay.sum() * 3), [int(t[stay].min())], [int(t[stay].max())]
-        q = copy.deepcopy(p)
-        q["material"] = moved["material"]
-        q["indices"] = append_index_arrays(doc, out, {"i": moved["indices"]}, 5125 if a["componentType"] == 5125 else 5123)["i"]
-        new[k] = q
-    body["primitives"] += list(new.values())
+    move_triangles(doc, out, body, prims, tris, show)
     while len(out) % 4:
         out.append(0)
     doc["buffers"][0]["byteLength"] = len(out)

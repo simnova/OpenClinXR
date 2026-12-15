@@ -70,8 +70,14 @@
  "claimScope": "nurse_adult_staff_kit_via_clothesservice_scrub_shirt_scrub_pants_toigo_blunt_bob_kept",
  "promotionGates": false,
  "generatedAt": "2026-09-12T09:29:57.027Z",
- "outputSha256": "b0a6c6ab20bbc4ec60e1050d63f8e8aaf583d2954bafc34f757a4d475c4c0db2",
- "outputBytes": 17376868,
+ "outputSha256": "315466a4ae7468b19ac712811ee70062686389237d3ebddf89b2f2f1f15d9076",
+ "outputBytes": 17387564,
+ "byteLineage": {
+  "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
+  "correctedAt": "2026-12-15T03:09:46+00:00",
+  "recordedBefore": {
+   "outputSha256": "b0a6c6ab20bbc4ec60e1050d63f8e8aaf583d2954bafc34f757a4d475c4c0db2",
+   "outputBytes": 17376868,
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_finish.py",
   "correctedAt": "2026-12-14T20:43:11+00:00",
@@ -247,6 +253,29 @@
   ],
   "reproduction": "byte-identical to the shipped file",
   "why": "shirt and skin edges finished: {\"shown\": 197, \"hidden\": 2010}"
+ }
+  },
+  "preImageSha256": "b0a6c6ab20bbc4ec60e1050d63f8e8aaf583d2954bafc34f757a4d475c4c0db2",
+  "preImageBytes": 17376868,
+  "derivationArgv": [
+   "mise",
+   "exec",
+   "--",
+   "python3",
+   "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
+   "--glb",
+   "{pre}",
+   "--out",
+   "{out}",
+   "--poses",
+   "/Volumes/files/openclinxr-assets/store/cloth-fit-2026-12-14/work/cast-poses.npz",
+   "--library",
+   "scrub_pants=/Volumes/files/src/openclinxr/.openclinxr-local/provider-cache/garments/sources/makehuman-community-scrub-pants/Scrub_Pants.mhclo",
+   "--library",
+   "scrub_shirt=/Volumes/files/src/openclinxr/.openclinxr-local/provider-cache/garments/sources/makehuman-community-scrub-shirt/Scrub_Shirt.mhclo"
+  ],
+  "reproduction": "byte-identical to the shipped file",
+  "why": "shirt and skin edges finished: {\"shown\": 261, \"hidden\": 0}"
  },
  "licenceNoticeWrittenAt": "2026-09-12T09:29:57.027Z",
  "licenceNoticeNote": "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the components actually present in this file. Geometry, materials and animations are unchanged; only the glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here.",

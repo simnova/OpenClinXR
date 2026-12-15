@@ -138,8 +138,14 @@
  "sourceNotes": [
   "2026-11-05 st-vitbody3 r2: post-export skin-shade carrier repack via repack_skin_shade.py; face strength 0.15 (st-vitbody3 r4 sweep pick 0.15/0.25/0.35/0.5, CEO 1:1 grade 2026-11-06), body strength 0.3; curvature 481be3ba4e4e3bff4adad9e02de7c3c727fee030b48b4fd94805512981a785e0, cavity d18376567b250376e9b2076e4c65862e4e5ec07018508ce4683b1ca91ffc72f9; geometry, rig, garments, eyes, and animations unchanged."
  ],
- "outputSha256": "7a59221d276951fa31d4c6b3e2409e42b98d9e1b4a2d3a8740d249cf49978ae8",
- "outputBytes": 18096444,
+ "outputSha256": "4945e0740346ce29e2137194010f04b060643ad37d2a439dce6241edc845cf4b",
+ "outputBytes": 18119140,
+ "byteLineage": {
+  "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
+  "correctedAt": "2026-12-15T03:13:53+00:00",
+  "recordedBefore": {
+   "outputSha256": "7a59221d276951fa31d4c6b3e2409e42b98d9e1b4a2d3a8740d249cf49978ae8",
+   "outputBytes": 18096444,
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_finish.py",
   "correctedAt": "2026-12-14T20:43:08+00:00",
@@ -281,6 +287,25 @@
   ],
   "reproduction": "byte-identical to the shipped file",
   "why": "shirt and skin edges finished: {\"shown\": 696, \"hidden\": 1424}"
+ }
+  },
+  "preImageSha256": "7a59221d276951fa31d4c6b3e2409e42b98d9e1b4a2d3a8740d249cf49978ae8",
+  "preImageBytes": 18096444,
+  "derivationArgv": [
+   "mise",
+   "exec",
+   "--",
+   "python3",
+   "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
+   "--glb",
+   "{pre}",
+   "--out",
+   "{out}",
+   "--poses",
+   "/Volumes/files/openclinxr-assets/store/cloth-fit-2026-12-14/work/cast-poses.npz"
+  ],
+  "reproduction": "byte-identical to the shipped file",
+  "why": "shirt and skin edges finished: {\"shown\": 1631, \"hidden\": 14}"
  },
  "albedoBakeWrittenAt": "2026-09-11T05:16:52.392Z",
  "albedoBakeNote": "HB-02 CRC fix: node:zlib crc32 replaces the hand-rolled table; all ten bodies re-baked from origin/main pre-bake bytes. Geometry, rig and animations unchanged. outputSha256/outputBytes re-recorded in the same change that moved the bytes.",

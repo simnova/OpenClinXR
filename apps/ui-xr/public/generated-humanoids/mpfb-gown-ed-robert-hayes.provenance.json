@@ -5,6 +5,12 @@
  "assetPath": "apps/ui-xr/public/generated-humanoids/mpfb-gown-ed-robert-hayes.glb",
  "authoredBy": "ph20-cast lane. Generation time = GLB export mtime in UTC; observation time = now in UTC; no timestamp typed by hand.",
  "byteLineage": {
+  "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
+  "correctedAt": "2026-12-15T03:14:09+00:00",
+  "recordedBefore": {
+   "outputSha256": "5453aeb167fe91859ad5d2905a17336a168fddb334ae6a56049a680f68fbe4a5",
+   "outputBytes": 36691312,
+ "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_finish.py",
   "correctedAt": "2026-12-14T20:43:10+00:00",
   "recordedBefore": {
@@ -152,6 +158,25 @@
   ],
   "reproduction": "byte-identical to the shipped file",
   "why": "shirt and skin edges finished: {\"shown\": 673, \"hidden\": 1451}"
+ }
+  },
+  "preImageSha256": "5453aeb167fe91859ad5d2905a17336a168fddb334ae6a56049a680f68fbe4a5",
+  "preImageBytes": 36691312,
+  "derivationArgv": [
+   "mise",
+   "exec",
+   "--",
+   "python3",
+   "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
+   "--glb",
+   "{pre}",
+   "--out",
+   "{out}",
+   "--poses",
+   "/Volumes/files/openclinxr-assets/store/cloth-fit-2026-12-14/work/cast-poses.npz"
+  ],
+  "reproduction": "byte-identical to the shipped file",
+  "why": "shirt and skin edges finished: {\"shown\": 1469, \"hidden\": 14}"
  },
  "caseInputs": {
   "source": "edChestPainScenario.actors[patient_robert_hayes_v1].phenotype (case-authored; adapter extracts, never restates)",
@@ -297,8 +322,8 @@
   "2026-11-05 st-vitbody3 r2: post-export skin-shade carrier repack via repack_skin_shade.py; face strength 0.15 (st-vitbody3 r4 sweep pick 0.15/0.25/0.35/0.5, CEO 1:1 grade 2026-11-06), body strength 0.3; curvature 3cb623f1ebb2aa42a1cf966d6ae1226e64c89e1c056f17b190becb0ab96dc4a6, cavity aaee080b58c466eb744ae333e091c90c3186b2042f2e71488b7e8c0a8a412712; geometry, rig, garments, eyes, and animations unchanged."
  ],
  "optimizationMode": "meshopt_decimated_post_blender_glb (carried over from input)",
- "outputBytes": 36691312,
- "outputSha256": "5453aeb167fe91859ad5d2905a17336a168fddb334ae6a56049a680f68fbe4a5",
+ "outputBytes": 36712220,
+ "outputSha256": "ea2c7af5d0bae0d3b08ad85c3787c6f9a1f3ef24877e414442d2ac9211a87e2d",
  "promotionStatus": "candidate_not_promoted__needs_parent_visual_acceptance_and_root_full_suite",
  "realismGrade": "not_graded",
  "scenarioId": "ed_chest_pain_priority_v1",

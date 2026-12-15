@@ -89,8 +89,8 @@
  "claimScope": "mpfb2_materializer_makes_distinct_people_from_anny_references_not_readiness",
  "promotionGates": false,
  "generatedAt": "2026-09-10T21:58:00Z",
- "outputSha256": "aa6145bb9301623b11b69145fe932c94dbfe940e5d07992e497b17fe13c9046c",
- "outputBytes": 26830640,
+ "outputSha256": "1629ee74ca8b23792bdfb1794d46316750350c2994d2af3b9b49a2314e1d22cc",
+ "outputBytes": 26841316,
  "motionClips": [
   {
    "clipName": "openclinxr_retarget_walk_source",
@@ -118,6 +118,12 @@
    "reason": "rebound with corrected --source-orientation: travel MISMATCHES rest (restZ=0.0732, advanceForwardZ=-0.9996, windowFrames=19, mps=0.541)"
   }
  ],
+ "byteLineage": {
+  "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
+  "correctedAt": "2026-12-15T03:12:26+00:00",
+  "recordedBefore": {
+   "outputSha256": "aa6145bb9301623b11b69145fe932c94dbfe940e5d07992e497b17fe13c9046c",
+   "outputBytes": 26830640,
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_finish.py",
   "correctedAt": "2026-12-14T20:42:58+00:00",
@@ -263,6 +269,25 @@
   ],
   "reproduction": "byte-identical to the shipped file",
   "why": "shirt and skin edges finished: {\"uvsRestored\": 7, \"roundedMm\": [44.8], \"shown\": 339, \"hidden\": 2624}"
+ }
+  },
+  "preImageSha256": "aa6145bb9301623b11b69145fe932c94dbfe940e5d07992e497b17fe13c9046c",
+  "preImageBytes": 26830640,
+  "derivationArgv": [
+   "mise",
+   "exec",
+   "--",
+   "python3",
+   "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
+   "--glb",
+   "{pre}",
+   "--out",
+   "{out}",
+   "--poses",
+   "/Volumes/files/openclinxr-assets/store/cloth-fit-2026-12-14/work/cast-poses.npz"
+  ],
+  "reproduction": "byte-identical to the shipped file",
+  "why": "shirt and skin edges finished: {\"shown\": 251, \"hidden\": 0}"
  },
  "jeansReplace": {
   "tools": [

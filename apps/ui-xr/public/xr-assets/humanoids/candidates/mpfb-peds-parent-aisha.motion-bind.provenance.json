@@ -49,8 +49,20 @@
     "bind-time input bytes (clip, rig, maps): no hashes recorded then; current hashes do not prove them",
     "whether a fresh Blender rerun reproduces byte-identical output (not attempted; expensive)"
   ],
-  "outputSha256": "fb14ecd2bcddf9fc7f6307b0c5c0ec160425224bf59c13816d47d90c127cdc8d",
-  "outputBytes": 20711508,
+  "outputSha256": "4cc9eaa679724c7cc95e51b82984a1f4aed48aa1dce21809f01daeeb82da2e68",
+  "outputBytes": 20898748,
+  "byteLineage": {
+    "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
+    "correctedAt": "2026-12-15T03:15:19+00:00",
+    "recordedBefore": {
+      "outputSha256": "5df34e6439ddd7f6f913691f60a773cbdd5d62ca96c3527e8d48e5e92e70105a",
+      "outputBytes": 20881960,
+  "byteLineage": {
+    "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_swap.py",
+    "correctedAt": "2026-12-15T03:06:12+00:00",
+    "recordedBefore": {
+      "outputSha256": "fb14ecd2bcddf9fc7f6307b0c5c0ec160425224bf59c13816d47d90c127cdc8d",
+      "outputBytes": 20711508,
   "byteLineage": {
     "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_finish.py",
     "correctedAt": "2026-12-14T20:43:07+00:00",
@@ -150,6 +162,46 @@
     ],
     "reproduction": "byte-identical to the shipped file",
     "why": "shirt and skin edges finished: {\"roundedMm\": [27.0], \"shown\": 204, \"hidden\": 2633}"
+  }
+    },
+    "preImageSha256": "fb14ecd2bcddf9fc7f6307b0c5c0ec160425224bf59c13816d47d90c127cdc8d",
+    "preImageBytes": 20711508,
+    "derivationArgv": [
+      "mise",
+      "exec",
+      "--",
+      "python3",
+      "tools/openclinxr/asset-pipeline/makeclothes/garment_swap.py",
+      "--glb",
+      "{pre}",
+      "--out",
+      "{out}",
+      "--replace",
+      "cargo_pants",
+      "--mhclo",
+      "/Volumes/files/src/openclinxr/.openclinxr-local/provider-cache/garments/sources/makehuman-pants02/clothes/punkduck_female_tight_jeans/punkduck_female_tight_jeans.mhclo"
+    ],
+    "reproduction": "byte-identical to the shipped file",
+    "why": "shirt and skin edges finished: {\"mesh\": \"makeclothes_library_female_tight_jeans_pants_mpfb_peds_anxious_parent_mesh\", \"verts\": 2570, \"libraryKey\": \"female_tight_jeans_pants\", \"yMin\": 0.0759, \"yMax\": 0.9996, \"ankleY\": 0.0735, \"hipY\": 0.8609}"
+  }
+    },
+    "preImageSha256": "5df34e6439ddd7f6f913691f60a773cbdd5d62ca96c3527e8d48e5e92e70105a",
+    "preImageBytes": 20881960,
+    "derivationArgv": [
+      "mise",
+      "exec",
+      "--",
+      "python3",
+      "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
+      "--glb",
+      "{pre}",
+      "--out",
+      "{out}",
+      "--poses",
+      "/Volumes/files/openclinxr-assets/store/cloth-fit-2026-12-14/work/cast-poses.npz"
+    ],
+    "reproduction": "byte-identical to the shipped file",
+    "why": "shirt and skin edges finished: {\"shown\": 740, \"hidden\": 14}"
   },
   "caseSkinR1": {
     "tool": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
