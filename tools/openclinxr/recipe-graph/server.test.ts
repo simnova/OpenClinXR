@@ -181,6 +181,32 @@ describe("recipe server", () => {
       edit: { schema: "openclinxr.recipe-graph.v1", scenarioId: "edit", runDir, nodes: [node], edges: [] },
     };
     const { handler, caseFile } = makeFixture(graphs, tmp);
+    const caseBeforeDryRun = readFileSync(caseFile, "utf8");
+
+    const dryRun = await handler(
+      new Request("http://x/api/recipe/edit/param", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ nodeId: "n-edit", dest: "display_name", value: "Aisha Q", dryRun: true }),
+      }),
+    );
+    expect(dryRun.status).toBe(200);
+    const dryBody = (await dryRun.json()) as { dryRun: boolean; unified: string; before: unknown; after: unknown };
+    expect(dryBody.dryRun).toBe(true);
+    expect(dryBody.before).toBe("Aisha Khan");
+    expect(dryBody.after).toBe("Aisha Q");
+    expect(dryBody.unified).toContain("--- a/");
+    expect(dryBody.unified).toContain("+++ b/");
+    expect(readFileSync(caseFile, "utf8")).toBe(caseBeforeDryRun);
+
+    const badDryRun = await handler(
+      new Request("http://x/api/recipe/edit/param", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ nodeId: "n-edit", dest: "seed", value: "nope", dryRun: true }),
+      }),
+    );
+    expect(badDryRun.status).toBe(400);
 
     const putCase = await handler(
       new Request("http://x/api/recipe/edit/param", {

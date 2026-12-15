@@ -9,8 +9,15 @@ import { isAbsolute, join, normalize, sep } from "node:path";
 import { RunManager, readLogTail, runLogPath } from "./run-nodes.js";
 import { StillStore, isStillView } from "./stills.js";
 import type { RenderStillFn } from "./stills.js";
-import type { RecipeGraph } from "./types.js";
-import { validateParamValue, writeCaseParam, writeOverrideParam } from "./write-back.js";
+import type { RecipeGraph, RecipeParamDryRunResponse } from "./types.js";
+import {
+  planCaseParam,
+  planOverrideParam,
+  unifiedDiff,
+  validateParamValue,
+  writeCaseParam,
+  writeOverrideParam,
+} from "./write-back.js";
 
 export interface RecipeServerDeps {
   compile: (scenarioId: string) => Promise<RecipeGraph>;
@@ -179,6 +186,7 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
         const nodeId = rec["nodeId"];
         const dest = rec["dest"];
         const value = rec["value"];
+        const dryRun = rec["dryRun"] === true;
         const graph = await deps.compile(scenarioId);
         knownRunDirs.add(normalize(graph.runDir));
         const node = graph.nodes.find((n) => n.nodeId === nodeId);
@@ -191,6 +199,19 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
           }
           const file = deps.scenarioFile(scenarioId);
           validateParamValue(param, value);
+          if (dryRun) {
+            const plan = planCaseParam({ sourceFile: file, actorId: node.actorId, pointer: param.source.pointer, value });
+            const response: RecipeParamDryRunResponse = {
+              dryRun: true,
+              file: plan.file,
+              kind: plan.kind,
+              pointer: plan.pointer,
+              before: plan.before,
+              after: plan.after,
+              unified: unifiedDiff(plan.file, plan.oldText, plan.newText),
+            };
+            return json(response);
+          }
           writeCaseParam({ sourceFile: file, actorId: node.actorId, pointer: param.source.pointer, value, param });
           const fresh = await deps.compile(scenarioId);
           knownRunDirs.add(normalize(fresh.runDir));
@@ -202,6 +223,25 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
           }
           const file = deps.overridesFile(scenarioId);
           validateParamValue(param, value);
+          if (dryRun) {
+            const plan = planOverrideParam({
+              overridesFile: file,
+              actorId: node.actorId,
+              stepId: node.stepId,
+              dest,
+              value,
+            });
+            const response: RecipeParamDryRunResponse = {
+              dryRun: true,
+              file: plan.file,
+              kind: plan.kind,
+              pointer: plan.pointer,
+              before: plan.before,
+              after: plan.after,
+              unified: unifiedDiff(plan.file, plan.oldText, plan.newText),
+            };
+            return json(response);
+          }
           const wrote = writeOverrideParam({
             overridesFile: file,
             actorId: node.actorId,

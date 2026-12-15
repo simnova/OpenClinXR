@@ -4,7 +4,7 @@
  * JSON. Reads everything, writes one span.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, relative } from "node:path";
 import * as ts from "typescript";
 
 import type { ArgparseParam } from "./types.js";
@@ -271,6 +271,82 @@ function appendCallArg(text: string, call: ts.CallExpression, json: string): str
   return `${text.slice(0, end)}, ${json}${text.slice(end)}`;
 }
 
+export type RecipeParamWritePlan = {
+  file: string;
+  kind: "case" | "override";
+  pointer: string;
+  before: unknown;
+  after: unknown;
+  oldText: string;
+  newText: string;
+};
+
+function diffPath(file: string): string {
+  return relative(process.cwd(), file).replaceAll("\\", "/");
+}
+
+/** Small line-based unified diff with three lines of context. */
+export function unifiedDiff(file: string, oldText: string, newText: string): string {
+  const path = diffPath(file);
+  const oldLines = oldText.split("\n");
+  const newLines = newText.split("\n");
+  if (oldText.endsWith("\n")) oldLines.pop();
+  if (newText.endsWith("\n")) newLines.pop();
+  let start = 0;
+  while (start < oldLines.length && start < newLines.length && oldLines[start] === newLines[start]) start++;
+  if (start === oldLines.length && start === newLines.length) return "";
+  let oldEnd = oldLines.length;
+  let newEnd = newLines.length;
+  while (oldEnd > start && newEnd > start && oldLines[oldEnd - 1] === newLines[newEnd - 1]) {
+    oldEnd--;
+    newEnd--;
+  }
+  const contextStart = Math.max(0, start - 3);
+  const contextOldEnd = Math.min(oldLines.length, oldEnd + 3);
+  const contextNewEnd = Math.min(newLines.length, newEnd + 3);
+  const oldCount = contextOldEnd - contextStart;
+  const newCount = contextNewEnd - contextStart;
+  const oldStart = contextStart + 1;
+  const newStart = contextStart + 1;
+  const out = [
+    `--- a/${path}`,
+    `+++ b/${path}`,
+    `@@ -${oldStart},${oldCount} +${newStart},${newCount} @@`,
+    ...oldLines.slice(contextStart, start).map((line) => ` ${line}`),
+    ...oldLines.slice(start, oldEnd).map((line) => `-${line}`),
+    ...newLines.slice(start, newEnd).map((line) => `+${line}`),
+    ...oldLines.slice(oldEnd, contextOldEnd).map((line) => ` ${line}`),
+  ];
+  return `${out.join("\n")}\n`;
+}
+
+export function planCaseParam(opts: {
+  sourceFile: string;
+  actorId: string;
+  pointer: string;
+  value: unknown;
+  param?: Pick<ArgparseParam, "type" | "choices" | "repeatable">;
+}): RecipeParamWritePlan {
+  if (opts.param !== undefined) validateParamValue(opts.param, opts.value);
+  const json = JSON.stringify(opts.value);
+  if (json === undefined) throw new WriteBackError(400, `value is not JSON-serializable`);
+  const oldText = readFileSync(opts.sourceFile, "utf8");
+  const sf = ts.createSourceFile(opts.sourceFile, oldText, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const segs = parsePointer(opts.pointer);
+  const root = findActorRoot(sf, opts.actorId);
+  const target = resolveLeaf(root, segs);
+  const before = target.kind === "replace" ? evalLiteral(target.node) : undefined;
+  let newText: string;
+  if (target.kind === "replace") {
+    newText = oldText.slice(0, target.node.getStart(sf)) + json + oldText.slice(target.node.getEnd());
+  } else if (target.kind === "insert") {
+    newText = insertIntoLiteral(oldText, target.parent, target.key, json);
+  } else {
+    newText = appendCallArg(oldText, target.call, json);
+  }
+  return { file: opts.sourceFile, kind: "case", pointer: opts.pointer, before, after: opts.value, oldText, newText };
+}
+
 export function writeCaseParam(opts: {
   sourceFile: string;
   actorId: string;
@@ -278,24 +354,9 @@ export function writeCaseParam(opts: {
   value: unknown;
   param?: Pick<ArgparseParam, "type" | "choices" | "repeatable">;
 }): { file: string; pointer: string } {
-  if (opts.param !== undefined) validateParamValue(opts.param, opts.value);
-  const json = JSON.stringify(opts.value);
-  if (json === undefined) throw new WriteBackError(400, `value is not JSON-serializable`);
-  const text = readFileSync(opts.sourceFile, "utf8");
-  const sf = ts.createSourceFile(opts.sourceFile, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-  const segs = parsePointer(opts.pointer);
-  const root = findActorRoot(sf, opts.actorId);
-  const target = resolveLeaf(root, segs);
-  let next: string;
-  if (target.kind === "replace") {
-    next = text.slice(0, target.node.getStart(sf)) + json + text.slice(target.node.getEnd());
-  } else if (target.kind === "insert") {
-    next = insertIntoLiteral(text, target.parent, target.key, json);
-  } else {
-    next = appendCallArg(text, target.call, json);
-  }
-  writeFileSync(opts.sourceFile, next);
-  return { file: opts.sourceFile, pointer: opts.pointer };
+  const plan = planCaseParam(opts);
+  writeFileSync(plan.file, plan.newText);
+  return { file: plan.file, pointer: plan.pointer };
 }
 
 function evalLiteral(node: ts.Expression): unknown {
@@ -357,16 +418,31 @@ export function writeOverrideParam(opts: {
   value: unknown;
   param?: Pick<ArgparseParam, "type" | "choices" | "repeatable">;
 }): { file: string; pointer: string } {
+  const plan = planOverrideParam(opts);
+  mkdirSync(dirname(plan.file), { recursive: true });
+  writeFileSync(plan.file, plan.newText);
+  return { file: plan.file, pointer: plan.pointer };
+}
+
+export function planOverrideParam(opts: {
+  overridesFile: string;
+  actorId: string;
+  stepId: string;
+  dest: string;
+  value: unknown;
+  param?: Pick<ArgparseParam, "type" | "choices" | "repeatable">;
+}): RecipeParamWritePlan {
   if (opts.param !== undefined) validateParamValue(opts.param, opts.value);
   if (JSON.stringify(opts.value) === undefined) {
     throw new WriteBackError(400, `value is not JSON-serializable`);
   }
-  mkdirSync(dirname(opts.overridesFile), { recursive: true });
+  let oldText = "";
   let doc: Record<string, unknown> = {};
   if (existsSync(opts.overridesFile)) {
     let parsed: unknown;
     try {
-      parsed = JSON.parse(readFileSync(opts.overridesFile, "utf8")) as unknown;
+      oldText = readFileSync(opts.overridesFile, "utf8");
+      parsed = JSON.parse(oldText) as unknown;
     } catch {
       throw new WriteBackError(400, `overrides file is not valid JSON: ${opts.overridesFile}`);
     }
@@ -387,12 +463,21 @@ export function writeOverrideParam(opts: {
     forActor[opts.stepId] !== null && typeof forActor[opts.stepId] === "object" && !Array.isArray(forActor[opts.stepId])
       ? (forActor[opts.stepId] as Record<string, unknown>)
       : {};
+  const before = forStep[opts.dest];
   forStep[opts.dest] = opts.value;
   forActor[opts.stepId] = forStep;
   actors[opts.actorId] = forActor;
   doc["actors"] = actors;
   doc["schema"] = "openclinxr.recipe-overrides.v1";
-  writeFileSync(opts.overridesFile, `${JSON.stringify(sortKeysDeep(doc), null, 2)}\n`);
+  const newText = `${JSON.stringify(sortKeysDeep(doc), null, 2)}\n`;
   const pointer = `/actors/${escapePointer(opts.actorId)}/${escapePointer(opts.stepId)}/${escapePointer(opts.dest)}`;
-  return { file: opts.overridesFile, pointer };
+  return {
+    file: opts.overridesFile,
+    kind: "override",
+    pointer,
+    before,
+    after: opts.value,
+    oldText,
+    newText,
+  };
 }
