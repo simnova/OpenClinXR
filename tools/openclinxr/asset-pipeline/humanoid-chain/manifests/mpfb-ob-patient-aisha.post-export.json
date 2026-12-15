@@ -1,44 +1,146 @@
 {
-  "actorId": "mpfb-ob-patient-aisha",
-  "excluded": [],
-  "stages": [
-    {
-      "argv": [
-        "--in",
-        "{in}",
-        "--out",
-        "{out}",
-        "--select-faces",
-        "{outdir}/.inputs/aisha-sweater-selection.json",
-        "--patch-prim-in-place",
-        "--report",
-        "{outdir}/01-sweater-shoulder-rehide.provenance.json"
-      ],
-      "id": "01",
-      "inputs": [
-        {
-          "name": "aisha-sweater-selection.json",
-          "note": "repo-relative S2 union (byte-identical to r1 SELECTION.json); sha256 via `shasum -a 256`",
-          "path": "tools/openclinxr/asset-pipeline/makeclothes/data/aisha-sweater-selection.json",
-          "sha256": "12d3c9a2301dd9362b20f7c531876b55cff854d26eefcad48de56a22ffb5eee3"
-        }
-      ],
-      "kind": "python",
-      "name": "sweater-shoulder-rehide",
-      "note": "AISHA-SWEATER-POKE-THROUGH (tsk_4c6a7143f7dff5e0): hide the 20-face S2 shoulder union (SELECTION.json) back under the hide mask, patch-prim-in-place; E9 rehide-poking-skin.py precedent",
-      "postExport": true,
-      "tool": "tools/openclinxr/asset-pipeline/makeclothes/rehide-aisha-shoulder-skin.py"
-    },
-    {
-      "argv": [
-        "{out}"
-      ],
-      "id": "02",
-      "kind": "node",
-      "name": "couple-fitted-teeth-to-lip-viseme",
-      "note": "AISHA-FITTED-TEETH-VISEMES (tsk_d3455707881d9c55): couple the fitted-teeth prim to the 7 opening lip visemes (coupler card tsk_09ebec711d102e62); same in-place post-export pattern as stage 01",
-      "postExport": true,
-      "tool": "tools/openclinxr/asset-pipeline/makeclothes/couple-fitted-teeth-to-lip-viseme.ts"
-    }
-  ]
+ "actorId": "mpfb-ob-patient-aisha",
+ "excluded": [
+  {
+   "id": "L7a",
+   "name": "teeth-swap-transplant",
+   "note": "SUPERSEDED on P: mouth census of the W5 P bytes finds 0 hm08 mouth meshes and exactly 1 fitted pair (openclinxr_fitted_teeth_mpfb_ob_patient_aisha_v1_mesh + openclinxr_fitted_tongue_mpfb_ob_patient_aisha_v1_mesh), so swap_teeth.py takes the already-fitted branch: TEETH_SWAP_SKIP, report status already-fitted, and by tested contract (teeth-swap/test_swap_teeth.py::test_already_fitted_pair_skips_without_writing_output) it writes NO --output file, which a run-chain stage requires. The transplant is therefore identity on P; the post-swap treatment the shipped chain applies to the fitted teeth is replayed by kept stages 01 (rest clearance 0.0031) and 02 (couple); the 0.65 decimate is a documented gap (L7c). Manual SKIP run + report land in the w6 store dir, not the chain.",
+   "reason": "superseded"
+  },
+  {
+   "id": "L8",
+   "name": "pre-swap-mouth-deltas",
+   "note": "SUPERSEDED on P: lineage stage 8 (teeth-rest-clearance --delta 0.0135 + tongue-forward-place --delta -0.004) ran pre-swap against the OLD hm08 teeth/tongue slabs; the swap then discarded both meshes, so neither delta persists in the shipped bytes. P carries no hm08 mouth mesh (census above), hence the deltas have no target and would wrongly persist into F (swap is a no-op on P). The shipped post-swap mouth state is replayed by kept stages 01-02.",
+   "reason": "superseded"
+  },
+  {
+   "id": "L6",
+   "name": "sweater-shoulder-rehide",
+   "note": "NOT NEEDED on P, and unrunnable: rehide-aisha-shoulder-skin.py refuses any input whose sha256 is not the pinned pre-image 37e905ea9fa0d4f3664d95a1c34ab45219a77ed63a46b496b0bb1a063443ce9 (P sha256 dbc6b705887a42ef08eee8a00c8ae070aa83d3b5a154baca258db44cd19a86cc); the 20-face S2 selection is ordinals of the old byte stream and P wears the toigo t-shirt, not the green sweater the selection was measured under. No shoulder poke-through is visible on P stills; the t-shirt upper-back slit (T3 defect) is a different region and is assessed on F.",
+   "reason": "other"
+  },
+  {
+   "id": "L7c",
+   "name": "teeth-decimate",
+   "reason": "gap",
+   "note": "GAP (Kevin GAP-7 precedent, mpfb-peds-nurse-kevin manifest): decimate_teeth.mts refuses chain bytes whose teeth indices share a bufferView: on the stage-01 output it exits 2 with decimate_teeth: refusing: teeth indices 18 shares bufferView 11 (bv 11 packs 17 indices accessors 5-21). Its faithful input is a swap-transplant output with dedicated views, which cannot exist on P because the transplant is identity (L7a). Same-tool same-count precedent: P fitted teeth are 7120 tris, the same donor count the shipped chain decimated 7120 -> 4628 (shipped final fitted teeth 4628 tris + 7 couple targets). F therefore carries 7120-tri coupled teeth (+2492 tris vs shipped final, ~3% of file tris); no workaround stage added (no partial superset)."
+  },
+  {
+   "id": "L2",
+   "name": "rebind-chest-joints",
+   "reason": "other",
+   "note": "IDENTITY on P: rebind_chest_joints.py on the stage-04 output reports joints already bound (breast.L 0.0 mm, breast.R 0.0 mm) and exits 1 by design (nothing to do writes no output, which a run-chain stage requires). The stage-2 correction (128 IBM bytes) is already the state of P: the W5 bake binds both chest joints at their rest place. No bytes to change; no stage added."
+  }
+ ],
+ "materialize": {
+  "argv": [
+   "--output",
+   "{out}",
+   "--reference",
+   "ob_patient_aisha_v1",
+   "--actor-role",
+   "patient",
+   "--garment-delete-groups",
+   "replace",
+   "--eyebrow-tris-budget",
+   "28716",
+   "--pregnancy-from-reference",
+   "--lower-mhclo",
+   "/Volumes/files/src/openclinxr/.openclinxr-local/provider-cache/garments/sources/makehuman-pants02/clothes/elvs_jeans_bootcut/elvs_jeans_bootcut.mhclo"
+  ],
+  "provenance": "W5 pregnant bake 2026-12-14 (P = store/aisha-anny-2026-12-14/w5/pregnant/mpfb-ob-patient-aisha.glb, sha256 dbc6b705887a42ef08eee8a00c8ae070aa83d3b5a154baca258db44cd19a86cc); carried verbatim, never executed by the chain (post-materialize replay only)",
+  "tool": "tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py"
+ },
+ "stages": [
+  {
+   "argv": [
+    "{out}",
+    "--delta",
+    "0.0031"
+   ],
+   "id": "01",
+   "kind": "node",
+   "name": "teeth-rest-clearance",
+   "note": "Lineage stage 7b: post-swap rest clearance of the fitted teeth, -delta z. The lineage --in-place-bytes flag is DROPPED on P: teeth POSITION acc 855 lives in interleaved bufferView 27 (byteStride 52, shared with NORMAL/TEXCOORD_0/JOINTS_0/WEIGHTS_0), so the byte-patcher refuses (interleaved + shared view). P carries zero extensions, so the default NodeIO path drops nothing and applies the identical delta to the same verts. In-place tool: the runner copies {in} to {out} first.",
+   "postExport": true,
+   "tool": "tools/openclinxr/asset-pipeline/makeclothes/teeth-rest-clearance.ts"
+  },
+  {
+   "argv": [
+    "{out}"
+   ],
+   "id": "02",
+   "kind": "node",
+   "name": "couple-fitted-teeth-to-lip-viseme",
+   "note": "Lineage stage 5 (SC-04): couples the fitted-teeth prim to the 7 opening lip visemes. In-place tool: the runner copies {in} to {out} first.",
+   "postExport": true,
+   "tool": "tools/openclinxr/asset-pipeline/makeclothes/couple-fitted-teeth-to-lip-viseme.ts"
+  },
+  {
+   "argv": [
+    "--glb",
+    "{out}",
+    "--colour",
+    "brown",
+    "--block-key",
+    "vitruvianEyeSwapR120M"
+   ],
+   "id": "03",
+   "kind": "python",
+   "name": "vitruvian-eyes-brown",
+   "note": "Lineage stage 4: replaces the eye baseColorTexture with the brown Vitruvian iris (R120M block). In-place tool: the runner copies {in} to {out} first.",
+   "postExport": true,
+   "tool": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py"
+  },
+  {
+   "argv": [
+    "--glb",
+    "{in}",
+    "--out",
+    "{out}",
+    "--actor",
+    "mpfb-ob-patient-aisha"
+   ],
+   "id": "04",
+   "kind": "python",
+   "name": "case-skin",
+   "note": "Lineage stage 3: case-skin build (case skin shade carrier over the bake). Reads {in}, writes {out}. --actor names the cast.json entry because chain intermediate filenames are not actor names (the tool otherwise keys identity off the input basename; same entry, same plan).",
+   "postExport": true,
+   "tool": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py"
+  },
+  {
+   "argv": [
+    "--glb",
+    "{in}",
+    "--out",
+    "{out}",
+    "--round",
+    "t_shirt"
+   ],
+   "id": "05",
+   "kind": "python",
+   "name": "garment-finish",
+   "note": "Lineage stage 1: shirt/skin edge finish + bust rounding of the t-shirt. Reads {in}, writes {out}.",
+   "postExport": true,
+   "tool": "tools/openclinxr/asset-pipeline/makeclothes/garment_finish.py"
+  },
+  {
+   "argv": [
+    "--glb",
+    "{in}",
+    "--out",
+    "{out}",
+    "--poses",
+    "/Volumes/files/openclinxr-assets/store/cloth-fit-2026-12-14/work/cast-poses.npz",
+    "--actor",
+    "mpfb-ob-patient-aisha"
+   ],
+   "id": "06",
+   "kind": "python",
+   "name": "garment-refit",
+   "note": "Lineage stage 0 (newest): refits garments to the body with rest+pose clearance and redraws the shown skin. cast-poses.npz carries the mpfb-ob-patient-aisha key (6 frames x 137 joints, matching P's 137-joint rig); poses are joint-local matrices computed against live GLB geometry, not the old body, so --actor selects the key and the tool does the new-body fit itself. Reads {in}, writes {out}.",
+   "postExport": true,
+   "tool": "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py"
+  }
+ ]
 }

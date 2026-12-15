@@ -92,11 +92,12 @@ def main() -> None:
     ap.add_argument("--provenance", default=None, help="input sidecar to nest under the new level")
     ap.add_argument("--output-provenance", default=None, help="where to write the output sidecar")
     ap.add_argument("--work", default=None, help="run stages dir (default: fresh temp dir)")
+    ap.add_argument("--actor", default=None, help="cast.json actorByGlb key; defaults to the input basename (chain replay passes it because intermediate outputs are not named for the actor)")
     a = ap.parse_args()
     if bool(a.provenance) != bool(a.output_provenance):
         fail("--provenance and --output-provenance must be given together")
     in_glb, out_glb = Path(a.glb), Path(a.out)
-    base = in_glb.name[:-4] if in_glb.name.endswith(".glb") else in_glb.name
+    base = a.actor or (in_glb.name[:-4] if in_glb.name.endswith(".glb") else in_glb.name)
     cast = json.loads(CAST.read_text()).get("actorByGlb", {})
     if base not in cast:
         fail(f"{base} is not in cast.json actorByGlb; refusing")
@@ -127,7 +128,7 @@ def main() -> None:
     final_skin = redit_steps[-1]
     sh([py, HERE / "embed_skin_glb.py", "--glb", in_glb, "--skin", final_skin,
         "--out", out_glb, "--size", "2048", "--maps", "albedo,normal,roughness",
-        "--cast", CAST], REPO_ROOT)
+        "--cast", CAST, "--actor", base], REPO_ROOT)
 
     pick = json.loads((run / "base" / "base-pick.json").read_text())
     cc0 = [{"id": pick["id"], "png": pick["png"], "sha256": pick["sha256"],

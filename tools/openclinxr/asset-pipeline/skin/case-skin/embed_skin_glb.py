@@ -107,9 +107,9 @@ def renorm_stable(im: Image.Image) -> bytes:
     return prev
 
 
-def check_cast(glb: Path, cast_path: Path | None) -> str:
-    """Refuse a GLB whose basename is not a cast entry. Returns the basename."""
-    base = glb.name[:-4] if glb.name.endswith(".glb") else glb.name
+def check_cast(glb: Path, cast_path: Path | None, actor: str | None = None) -> str:
+    """Refuse a GLB whose cast key is not a cast entry. Returns the cast key."""
+    base = actor or (glb.name[:-4] if glb.name.endswith(".glb") else glb.name)
     if cast_path is None:
         here = Path(__file__).resolve().parent / "cast.json"
         cast_path = here if here.is_file() else None
@@ -133,10 +133,11 @@ def main() -> None:
     ap.add_argument("--size", type=int, choices=(2048, 4096), default=2048)
     ap.add_argument("--maps", default=",".join(MAPS))
     ap.add_argument("--cast", default=None, help="cast.json the GLB basename must appear in")
+    ap.add_argument("--actor", default=None, help="cast.json actorByGlb key; defaults to the input basename (chain replay passes it because intermediate outputs are not named for the actor)")
     a = ap.parse_args()
     maps = a.maps.split(",")
     assert set(maps) <= set(MAPS) and maps, f"--maps: subset of {MAPS}"
-    base = check_cast(Path(a.glb), Path(a.cast) if a.cast else None)
+    base = check_cast(Path(a.glb), Path(a.cast) if a.cast else None, a.actor)
     skin, size = Path(a.skin), a.size
     doc, bindata = read_glb(Path(a.glb))
     snap = {k: json.dumps(doc.get(k), sort_keys=True) for k in ("accessors", "meshes", "animations")}

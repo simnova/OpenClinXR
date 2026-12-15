@@ -41,6 +41,18 @@ export const POST_EXPORT_STAGE_REGISTRY: Readonly<Record<string, PostExportStage
     mutates: ["body-primitive-indices", "hidden-skin-indices"],
     preserves: ["vertex-attributes", "morph-targets"],
   },
+  "tools/openclinxr/asset-pipeline/anny/rebind_chest_joints.py": {
+    mutates: ["rig"],
+    preserves: ["geometry", "animations", "materials", "images", "procedural-gown-lineage", "teeth-swap-evidence"],
+  },
+  "tools/openclinxr/asset-pipeline/makeclothes/garment_finish.py": {
+    mutates: ["garment-positions", "body-primitive-indices", "hidden-skin-indices"],
+    preserves: ["morph-targets", "procedural-gown-lineage"],
+  },
+  "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py": {
+    mutates: ["garment-positions", "garment-skinning", "body-primitive-indices", "hidden-skin-indices"],
+    preserves: ["morph-targets", "procedural-gown-lineage"],
+  },
   "tools/openclinxr/asset-pipeline/makeclothes/sample-grade-poses.ts": {
     mutates: [],
     preserves: ["geometry", "rig", "animations", "images"],

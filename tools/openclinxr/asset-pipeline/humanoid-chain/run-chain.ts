@@ -24,9 +24,18 @@
  * In-place tools (argv names {out} but not {in}) get a copy of {in} at {out}
  * first, mirroring replay.sh copy_stage semantics. Tools that write their GLB
  * into a work dir (bake, optimize) use `collectFrom` to move the product to
- * {out}. kinds: node (pnpm exec tsx), python (mise exec -- python3 -I),
+ * {out}. kinds: node (pnpm exec tsx), python (mise exec -- python3),
  * blender (blender --background --python; tools naming a #function fragment
  * have no standalone driver and stay excluded until a lane adds one).
+ *
+ * The python kind deliberately carries NO -I flag: every recorded shipped
+ * byteLineage python invocation runs as bare `mise exec -- python3 <tool>`
+ * (see shipped-aisha-lineage.txt), and garment_refit.py relies on that —
+ * its bare `import garment_finish` sibling import resolves via the script
+ * directory, which -I strips (ModuleNotFoundError). Tools that need
+ * isolation manage sys.path from __file__ themselves (Kevin stage-21
+ * precedent); the runner must not impose stricter conditions than the
+ * lineage it replays.
  */
 
 import { spawnSync } from "node:child_process";
@@ -334,7 +343,7 @@ function runTool(kind: StageKind, root: string, toolAbs: string, argv: string[],
     args = ["exec", "tsx", toolAbs, ...argv];
   } else if (kind === "python") {
     cmd = "mise";
-    args = ["exec", "--", "python3", "-I", toolAbs, ...argv];
+    args = ["exec", "--", "python3", toolAbs, ...argv];
   } else {
     cmd = "blender";
     args = ["--background", "--python", toolAbs, "--", ...argv];
