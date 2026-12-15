@@ -7,6 +7,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router";
+import { layoutMeasured, stackColumn } from "./recipe-graph-layout.js";
 import { RecipeGraphRoute } from "./recipe-graph-entry.js";
 
 /** Attach a compile-step resolution origin without declaring it on the shared type. */
@@ -322,4 +323,45 @@ describe("RecipeGraphDetail", () => {
       expect(refreshed?.getAttribute("src")).toContain("v=run-1");
     });
   }, 15_000);
+});
+
+describe("recipe measured layout", () => {
+  it("stacks one column without overlap: y[i+1] >= y[i] + h[i] + 40", () => {
+    const sizes = new Map([
+      ["a", { width: 360, height: 100 }],
+      ["b", { width: 360, height: 600 }],
+      ["c", { width: 360, height: 100 }],
+    ]);
+    const ys = stackColumn(["a", "b", "c"], sizes);
+    const order = ["a", "b", "c"];
+    for (let i = 0; i + 1 < order.length; i += 1) {
+      const top = ys.get(order[i] as string) ?? 0;
+      const height = sizes.get(order[i] as string)?.height ?? 0;
+      const next = ys.get(order[i + 1] as string) ?? 0;
+      expect(next).toBeGreaterThanOrEqual(top + height + 40);
+    }
+  });
+
+  it("lays columns out by depth with an 80px gap and measured stacking", () => {
+    const graph = buildGraph();
+    const sizes = new Map(
+      graph.nodes.map((node) => [node.nodeId, { width: 360, height: node.nodeId === "build-body" ? 600 : 100 }]),
+    );
+    const { nodes, edges } = layoutMeasured(graph, sizes);
+    const byId = new Map(nodes.map((node) => [node.id, node]));
+    // Chain fetch-case -> build-body -> bake-preview occupies depths 0,1,2.
+    const fetchX = (byId.get("fetch-case")?.position.x ?? 0) as number;
+    const buildX = (byId.get("build-body")?.position.x ?? 0) as number;
+    const bakeX = (byId.get("bake-preview")?.position.x ?? 0) as number;
+    expect(buildX).toBeGreaterThanOrEqual(fetchX + 360 + 80);
+    expect(bakeX).toBeGreaterThanOrEqual(buildX + 360 + 80);
+    expect(edges).toHaveLength(graph.edges.length);
+    // Group headers exist and are non-interactive.
+    const groups = nodes.filter((node) => node.type === "recipeGroup");
+    expect(groups.length).toBeGreaterThanOrEqual(1);
+    for (const group of groups) {
+      expect(group.draggable).toBe(false);
+      expect(group.selectable).toBe(false);
+    }
+  });
 });
