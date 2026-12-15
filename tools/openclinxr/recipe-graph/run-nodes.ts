@@ -1,0 +1,251 @@
+/**
+ * Run nodes: execute a recipe graph's node commands sequentially, cwd is the
+ * repo root, logs + state under <runDir>/runs/<runId>/. One run per scenario
+ * at a time. This module never kills processes it did not spawn: there is no
+ * cancellation path, the runner only waits for the children it started.
+ */
+import { spawn } from "node:child_process";
+import { createWriteStream } from "node:fs";
+import { mkdir, open, stat, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { dirname, join } from "node:path";
+
+import type { RecipeGraph } from "./types.js";
+
+export class RunError extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "RunError";
+    this.status = status;
+  }
+}
+
+export type RunNodeStatus = "pending" | "running" | "ok" | "failed" | "skipped";
+
+export interface RunNodeRecord {
+  nodeId: string;
+  status: RunNodeStatus;
+  exitCode: number | null;
+  startedAt: string | null;
+  endedAt: string | null;
+}
+
+export interface RunRecord {
+  runId: string;
+  scenarioId: string;
+  runDir: string;
+  order: string[];
+  status: "running" | "ok" | "failed";
+  nodes: RunNodeRecord[];
+}
+
+export function runLogPath(runDir: string, runId: string, nodeId: string): string {
+  return join(runDir, "runs", runId, `${nodeId}.log`);
+}
+
+export function runStatePath(runDir: string, runId: string): string {
+  return join(runDir, "runs", runId, "state.json");
+}
+
+export async function readLogTail(logFile: string, maxBytes = 8192): Promise<string> {
+  try {
+    const st = await stat(logFile);
+    if (st.size === 0) return "";
+    const start = Math.max(0, st.size - maxBytes);
+    const fh = await open(logFile, "r");
+    try {
+      const buf = Buffer.alloc(st.size - start);
+      await fh.read(buf, 0, buf.length, start);
+      return buf.toString("utf8");
+    } finally {
+      await fh.close();
+    }
+  } catch {
+    return "";
+  }
+}
+
+/** Entry node plus all downstream nodes, in topological order (deterministic). */
+export function planRunOrder(graph: RecipeGraph, entryNodeId: string): string[] {
+  const ids = new Set(graph.nodes.map((n) => n.nodeId));
+  if (!ids.has(entryNodeId)) throw new RunError(404, `unknown node "${entryNodeId}"`);
+  const downstream = new Map<string, string[]>();
+  for (const e of graph.edges) {
+    const list = downstream.get(e.from) ?? [];
+    list.push(e.to);
+    downstream.set(e.from, list);
+  }
+  const closure = new Set<string>([entryNodeId]);
+  const queue = [entryNodeId];
+  while (queue.length > 0) {
+    const cur = queue.pop() as string;
+    for (const next of downstream.get(cur) ?? []) {
+      if (!ids.has(next)) continue;
+      if (!closure.has(next)) {
+        closure.add(next);
+        queue.push(next);
+      }
+    }
+  }
+  const indegree = new Map<string, number>();
+  for (const id of closure) indegree.set(id, 0);
+  for (const e of graph.edges) {
+    if (closure.has(e.from) && closure.has(e.to)) {
+      indegree.set(e.to, (indegree.get(e.to) ?? 0) + 1);
+    }
+  }
+  const position = new Map(graph.nodes.map((n, i) => [n.nodeId, i] as [string, number]));
+  const ready = [...closure].filter((id) => (indegree.get(id) ?? 0) === 0);
+  ready.sort((a, b) => (position.get(a) ?? 0) - (position.get(b) ?? 0));
+  const order: string[] = [];
+  while (ready.length > 0) {
+    const cur = ready.shift() as string;
+    order.push(cur);
+    for (const next of downstream.get(cur) ?? []) {
+      if (!closure.has(next)) continue;
+      const deg = (indegree.get(next) ?? 1) - 1;
+      indegree.set(next, deg);
+      if (deg === 0) {
+        ready.push(next);
+        ready.sort((a, b) => (position.get(a) ?? 0) - (position.get(b) ?? 0));
+      }
+    }
+  }
+  if (order.length !== closure.size) {
+    throw new RunError(400, `cycle in recipe graph downstream of "${entryNodeId}"`);
+  }
+  return order;
+}
+
+function spawnToLog(command: string[], logFile: string, cwd: string): Promise<number | null> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (code: number | null): void => {
+      if (!settled) {
+        settled = true;
+        resolve(code);
+      }
+    };
+    if (command.length === 0) {
+      const stream = createWriteStream(logFile, { flags: "w" });
+      stream.end("[recipe] empty command\n", () => done(1));
+      return;
+    }
+    const head = command[0] as string;
+    const child = spawn(head, command.slice(1), { cwd });
+    const stream = createWriteStream(logFile, { flags: "w" });
+    child.stdout.on("data", (d: Buffer) => {
+      stream.write(d);
+    });
+    child.stderr.on("data", (d: Buffer) => {
+      stream.write(d);
+    });
+    child.on("error", (err: Error) => {
+      stream.end(`[recipe] spawn error: ${err.message}\n`, () => done(null));
+    });
+    child.on("close", (code: number | null) => {
+      stream.end(`[recipe] exit code ${String(code)}\n`, () => done(code));
+    });
+  });
+}
+
+export class RunManager {
+  private readonly repoRoot: string;
+  private readonly runs = new Map<string, RunRecord>();
+  private readonly activeByScenario = new Map<string, string>();
+
+  constructor(opts: { repoRoot: string }) {
+    this.repoRoot = opts.repoRoot;
+  }
+
+  startRun(scenarioId: string, graph: RecipeGraph, entryNodeId: string): { runId: string; order: string[] } {
+    if (this.activeByScenario.has(scenarioId)) {
+      throw new RunError(409, `a run is already in progress for "${scenarioId}"`);
+    }
+    const order = planRunOrder(graph, entryNodeId);
+    const runId = `run_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
+    const record: RunRecord = {
+      runId,
+      scenarioId,
+      runDir: graph.runDir,
+      order,
+      status: "running",
+      nodes: order.map((nodeId) => ({
+        nodeId,
+        status: "pending",
+        exitCode: null,
+        startedAt: null,
+        endedAt: null,
+      })),
+    };
+    this.runs.set(`${scenarioId}/${runId}`, record);
+    this.activeByScenario.set(scenarioId, runId);
+    void this.execute(graph, record);
+    return { runId, order };
+  }
+
+  getRun(scenarioId: string, runId: string): RunRecord | undefined {
+    return this.runs.get(`${scenarioId}/${runId}`);
+  }
+
+  private async persist(record: RunRecord): Promise<void> {
+    try {
+      await writeFile(runStatePath(record.runDir, record.runId), `${JSON.stringify(record, null, 2)}\n`);
+    } catch (err) {
+      console.error(`[recipe] failed to persist run state: ${String(err)}`);
+    }
+  }
+
+  private async execute(graph: RecipeGraph, record: RunRecord): Promise<void> {
+    try {
+      await mkdir(join(record.runDir, "runs", record.runId), { recursive: true });
+      await this.persist(record);
+      for (const nr of record.nodes) {
+        const node = graph.nodes.find((n) => n.nodeId === nr.nodeId);
+        if (node === undefined) {
+          throw new Error(`node "${nr.nodeId}" vanished from graph`);
+        }
+        nr.status = "running";
+        nr.startedAt = new Date().toISOString();
+        await this.persist(record);
+        for (const out of node.outputs) {
+          await mkdir(dirname(out.resolvedPath), { recursive: true });
+        }
+        const code = await spawnToLog(node.command, runLogPath(record.runDir, record.runId, nr.nodeId), this.repoRoot);
+        nr.exitCode = code;
+        nr.endedAt = new Date().toISOString();
+        if (code === 0) {
+          nr.status = "ok";
+          await this.persist(record);
+          continue;
+        }
+        nr.status = "failed";
+        record.status = "failed";
+        let rest = false;
+        for (const later of record.nodes) {
+          if (later.nodeId === nr.nodeId) {
+            rest = true;
+            continue;
+          }
+          if (rest && later.status === "pending") later.status = "skipped";
+        }
+        await this.persist(record);
+        return;
+      }
+      record.status = "ok";
+      await this.persist(record);
+    } catch (err) {
+      record.status = "failed";
+      for (const nr of record.nodes) {
+        if (nr.status === "pending" || nr.status === "running") nr.status = "failed";
+      }
+      console.error(`[recipe] run ${record.runId} crashed: ${String(err)}`);
+      await this.persist(record);
+    } finally {
+      if (this.activeByScenario.get(record.scenarioId) === record.runId) {
+        this.activeByScenario.delete(record.scenarioId);
+      }
+    }
+  }
+}
