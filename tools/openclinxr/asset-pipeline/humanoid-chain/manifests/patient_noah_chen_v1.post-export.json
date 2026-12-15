@@ -1,0 +1,87 @@
+{
+  "actorId": "patient_noah_chen_v1",
+  "materialize": {
+    "tool": "tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py",
+    "argv": [
+      "--output",
+      "{out}",
+      "--reference",
+      "peds_patient_child",
+      "--actor-role",
+      "patient"
+    ],
+    "provenance": "Actor identity comes from packages/openclinxr/scenario-fixtures/src/peds-fever.ts and the peds_fever_v1 learner-runtime bundle; the current sidecar lacks command, so materialize argv comes from the shipped sidecar at 078d96a2 and matches its current sourceNotes reference/role."
+  },
+  "stages": [
+    {
+      "id": "01",
+      "name": "garment-swap-female-tight-jeans",
+      "tool": "tools/openclinxr/asset-pipeline/makeclothes/garment_swap.py",
+      "kind": "python",
+      "argv": [
+        "--glb",
+        "{in}",
+        "--out",
+        "{out}",
+        "--replace",
+        "cargo_pants",
+        "--mhclo",
+        "{outdir}/.inputs/punkduck_female_tight_jeans.mhclo"
+      ],
+      "inputs": [
+        {
+          "name": "punkduck_female_tight_jeans.mhclo",
+          "path": "/Volumes/files/src/openclinxr/.openclinxr-local/provider-cache/garments/sources/makehuman-pants02/clothes/punkduck_female_tight_jeans/punkduck_female_tight_jeans.mhclo",
+          "sha256": "2e3ef3b712d5058403b8831871e0a47b91c0fce620f1e649cd511cd40b08e24c"
+        },
+        {
+          "name": "tightjeans.obj",
+          "path": "/Volumes/files/src/openclinxr/.openclinxr-local/provider-cache/garments/sources/makehuman-pants02/clothes/punkduck_female_tight_jeans/tightjeans.obj",
+          "sha256": "19f5341595702fbd3e96ced237912c0b78e6ee771812227e6fe09c8d3ef82d21"
+        }
+      ],
+      "note": "The sidecar does not assign a stage id, so 01 is manifest-local chronological order from byteLineage correctedAt 2026-12-15T03:06:11Z. Tool, --replace cargo_pants, absolute mhclo source, expected input bc2e1b1d5148c5f71181dc0bfd59d4b8c335daf0ca586e13aa9c6d85d70f0914, and recorded output 21b821bbd0b401b370516fbea05df5953125fd5893b4cc98071a149ee64c2ecb come from mpfb-peds-patient-child.provenance.json. The sidecar does not name the OBJ dependency; tightjeans.obj comes from the mhclo obj_file directive. Both source files are staged under .inputs and hash-pinned here."
+    },
+    {
+      "id": "02",
+      "name": "garment-refit-cast-poses",
+      "tool": "tools/openclinxr/asset-pipeline/provenance/run-stage.ts",
+      "kind": "node",
+      "argv": [
+        "--stage-log",
+        "{outdir}/02-garment-refit-receipt.json",
+        "--stage",
+        "garment-refit-cast-poses",
+        "--role",
+        "--glb=input:in",
+        "--role",
+        "--out=output:out",
+        "--tool",
+        "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
+        "--",
+        "mise",
+        "exec",
+        "--",
+        "python3",
+        "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
+        "--glb",
+        "{in}",
+        "--out",
+        "{out}",
+        "--poses",
+        "{outdir}/.inputs/cast-poses.npz",
+        "--actor",
+        "mpfb-peds-patient-child"
+      ],
+      "inputs": [
+        {
+          "name": "cast-poses.npz",
+          "path": "/Volumes/files/openclinxr-assets/store/cloth-fit-2026-12-14/work/cast-poses.npz",
+          "sha256": "b0bfbd2f0c034eb135b58c20a641edbb3f23b7c2be03d20ff1a54573ad3c59b9"
+        }
+      ],
+      "note": "The sidecar does not assign a stage id, so 02 is manifest-local chronological order from byteLineage correctedAt 2026-12-15T03:14:45Z. Tool, poses path, expected input and shipped output hashes come from mpfb-peds-patient-child.provenance.json. The sidecar lacks --actor because its recorded input retained the source filename; run-chain renames stage outputs, so --actor mpfb-peds-patient-child comes from the shipped GLB basename and selects the same cast-poses key. The tracked run-stage wrapper executes the recorded Python tool because run-chain's direct python kind adds -I while garment_refit.py imports sibling modules; the receipt records garment_refit.py as the executed tool. The poses are staged under .inputs and hash-pinned here."
+    }
+  ],
+  "excluded": []
+}
