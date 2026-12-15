@@ -101,6 +101,56 @@ describe("StrandHairSim", () => {
     expect(max).toBeLessThanOrEqual(0.004);
   });
 
+  it("straightening keeps rest sleek without moving tips", () => {
+    const bendOf = (a: Float32Array): number => {
+      let s = 0;
+      let n = 0;
+      for (let g = 0; g < G; g++) {
+        for (let i = 2; i < P; i++) {
+          const k = (g * P + i) * 4;
+          const vx = (a[k] as number) - (a[k - 4] as number);
+          const vy = (a[k + 1] as number) - (a[k - 3] as number);
+          const vz = (a[k + 2] as number) - (a[k - 2] as number);
+          const ux = (a[k - 4] as number) - (a[k - 8] as number);
+          const uy = (a[k - 3] as number) - (a[k - 7] as number);
+          const uz = (a[k - 2] as number) - (a[k - 6] as number);
+          const c = (vx * ux + vy * uy + vz * uz)
+            / (Math.hypot(vx, vy, vz) * Math.hypot(ux, uy, uz) || 1);
+          s += Math.acos(Math.max(-1, Math.min(1, c))) * 57.3;
+          n++;
+        }
+      }
+      return s / n;
+    };
+    // Curly synthetic groom: mid-strand curl, root and tip fixed.
+    const data = simData();
+    for (let g = 0; g < G; g++) {
+      for (let i = 1; i < P - 1; i++) {
+        const b = (g * P + i) * 4;
+        (data.guides[b] as number) += 0.01 * Math.sin(i * 1.5 + g * 1.1);
+        (data.guides[b + 2] as number) += 0.01 * Math.cos(i * 1.2 + g * 0.7);
+      }
+    }
+    const groomBend = bendOf(data.guides);
+    expect(groomBend).toBeGreaterThan(10);
+    const sim = new StrandHairSim(data, { wind: 0, gravity: true });
+    const head = new Matrix4();
+    for (let f = 0; f < 300; f++) sim.step(head, 1 / 90, f / 90);
+    const out = new Float32Array(G * P * 4);
+    sim.writeHeadLocal(out);
+    // Sleeker than the groom (no added frizz), tips still at the groom.
+    expect(bendOf(out)).toBeLessThan(groomBend);
+    let tipSum = 0;
+    for (let g = 0; g < G; g++) {
+      const k = (g * P + P - 1) * 4;
+      tipSum += Math.hypot(
+        (out[k] as number) - (data.guides[k] as number),
+        (out[k + 1] as number) - (data.guides[k + 1] as number),
+        (out[k + 2] as number) - (data.guides[k + 2] as number));
+    }
+    expect(tipSum / G).toBeLessThanOrEqual(0.001);
+  });
+
   it("settles back to rest within 5 mm", () => {
     const sim = new StrandHairSim(simData(), { wind: 0, gravity: false });
     const head = new Matrix4();

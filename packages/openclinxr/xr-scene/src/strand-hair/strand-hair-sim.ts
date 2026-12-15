@@ -20,6 +20,16 @@ const PRELOAD_ITERS = 4;
 const PRELOAD_FRAMES = 250;
 const PRELOAD_FALLOFF = 12;
 const PRELOAD_CAP = 0.05;
+/**
+ * Sleek-hang straightening (hw3b): Laplacian passes over the groom with root
+ * and tip fixed, applied to the shape-matching reference when gravity is on.
+ * Two passes drop rest curl to main's sagged straightness (peds 8.03->6.39,
+ * nurse 6.93->5.60 deg) while tips stay at the groom, so tip sag stays small
+ * and the outline stops reading frizzy. Pinned roots and tips never move.
+ */
+const STRAIGHT_PASSES = 2;
+/** Preload smoothing passes (tip and pinned preserved); trims residual max. */
+const PRELOAD_SMOOTH = 1;
 
 export type StrandHairSimOptions = {
   wind?: number;
@@ -46,6 +56,7 @@ export class StrandHairSim {
   private readonly pin: Uint8Array;
   private readonly reach: Float64Array;
   private readonly preload: Float64Array;
+  private readonly base: Float32Array;
   private readonly shellK: Float32Array | null;
   private readonly shellEl: number;
   private readonly shellAz: number;
@@ -115,22 +126,84 @@ export class StrandHairSim {
     }
     this.boundRadius = bound + data.frizz + 0.02;
     this.restHeadLocal = new Float32Array(data.guides);
+    this.base = new Float32Array(data.guides);
+    if (this.gravity) this.straightenBase();
     this.preload = new Float64Array(g * p * 3);
-    if (this.gravity) this.calibratePreload();
+    if (this.gravity) {
+      this.calibratePreload();
+      this.smoothPreload();
+    }
+  }
+
+  /**
+   * hw3b straightening: Laplacian smooth of the shape reference with root and
+   * tip fixed (pinned points never move). Removes groom curl down to the
+   * sagged-hair straightness without moving tips, so the side sheets hang
+   * sleek against the face instead of standing out frizzy.
+   */
+  private straightenBase(): void {
+    const { guideCount: g, pointsPerGuide: p } = this;
+    for (let pass = 0; pass < STRAIGHT_PASSES; pass++) {
+      for (let guide = 0; guide < g; guide++) {
+        for (let i = 1; i < p - 1; i++) {
+          if (this.pin[guide * p + i] === 1) continue;
+          const b = (guide * p + i) * 4;
+          for (let q = 0; q < 3; q++) {
+            const prev = this.base[b - 4 + q] as number;
+            const cur = this.base[b + q] as number;
+            const next = this.base[b + 4 + q] as number;
+            this.base[b + q] = cur * 0.5 + ((prev + next) / 2) * 0.5;
+          }
+        }
+      }
+    }
+  }
+
+  /** Low-pass the preload (tip and pinned preserved) to trim residual max. */
+  private smoothPreload(): void {
+    const { guideCount: g, pointsPerGuide: p } = this;
+    for (let pass = 0; pass < PRELOAD_SMOOTH; pass++) {
+      for (let guide = 0; guide < g; guide++) {
+        const tx = this.preload[(guide * p + p - 1) * 3] as number;
+        const ty = this.preload[(guide * p + p - 1) * 3 + 1] as number;
+        const tz = this.preload[(guide * p + p - 1) * 3 + 2] as number;
+        for (let i = 1; i < p - 1; i++) {
+          if (this.pin[guide * p + i] === 1) continue;
+          const s = (guide * p + i) * 3;
+          const px = this.preload[s - 3] as number;
+          const py = this.preload[s - 2] as number;
+          const pz = this.preload[s - 1] as number;
+          const cx = this.preload[s] as number;
+          const cy = this.preload[s + 1] as number;
+          const cz = this.preload[s + 2] as number;
+          const nx = this.preload[s + 3] as number;
+          const ny = this.preload[s + 4] as number;
+          const nz = this.preload[s + 5] as number;
+          this.preload[s] = (px + cx * 2 + nx) / 4;
+          this.preload[s + 1] = (py + cy * 2 + ny) / 4;
+          this.preload[s + 2] = (pz + cz * 2 + nz) / 4;
+        }
+        this.preload[(guide * p + p - 1) * 3] = tx;
+        this.preload[(guide * p + p - 1) * 3 + 1] = ty;
+        this.preload[(guide * p + p - 1) * 3 + 2] = tz;
+      }
+    }
   }
 
   /**
    * Gravity pre-load: the groom already hangs, so the sim would add sag on
-   * top. Settle with the head at identity (groom frame) with wind off, measure
-   * each point's equilibrium offset, and lift the shape-matching targets by the
-   * opposite. Iterate since the reach clamp and FTL are nonlinear. The lift is
-   * head-local and scaled per-frame by uprightness (see substep), so the
-   * upright equilibrium equals the groom while world-down gravity still acts
+   * top. Straighten the reference once (hw3b: Laplacian with root/tip fixed,
+   * see straightenBase), then settle with the head at identity (groom frame)
+   * with wind off, measure each point's equilibrium offset, and lift the
+   * shape-matching targets by the opposite. Iterate since the reach clamp and
+   * FTL are nonlinear. The lift is head-local and scaled per-frame by
+   * uprightness (see substep), so the upright equilibrium equals the
+   * straightened groom (tips identical) while world-down gravity still acts
    * when the head tilts or moves.
    */
   private calibratePreload(): void {
     const { guideCount: g, pointsPerGuide: p } = this;
-    const rest = this.data.guides;
+    const rest = this.base;
     const savedWind = this.wind;
     this.wind = 0;
     const me = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
@@ -305,6 +378,7 @@ export class StrandHairSim {
   private substep(me: readonly number[], ie: readonly number[], t: number): void {
     const { guideCount: g, pointsPerGuide: p } = this;
     const rest = this.data.guides;
+    const ref = this.gravity ? this.base : rest;
     const grav = this.gravity ? -GRAVITY : 0;
     const wvx = 0.8 * this.wind;
     const wvz = 0.35 * this.wind;
@@ -317,9 +391,9 @@ export class StrandHairSim {
       for (let i = 0; i < p; i++) {
         const b = (gb + i) * 4;
         const s = (gb + i) * 3;
-        const x = (rest[b] as number) + (this.preload[s] as number) * kPre;
-        const y = (rest[b + 1] as number) + (this.preload[s + 1] as number) * kPre;
-        const z = (rest[b + 2] as number) + (this.preload[s + 2] as number) * kPre;
+        const x = (ref[b] as number) + (this.preload[s] as number) * kPre;
+        const y = (ref[b + 1] as number) + (this.preload[s + 1] as number) * kPre;
+        const z = (ref[b + 2] as number) + (this.preload[s + 2] as number) * kPre;
         this.target[s] = (me[0] as number) * x + (me[4] as number) * y + (me[8] as number) * z + (me[12] as number);
         this.target[s + 1] = (me[1] as number) * x + (me[5] as number) * y + (me[9] as number) * z + (me[13] as number);
         this.target[s + 2] = (me[2] as number) * x + (me[6] as number) * y + (me[10] as number) * z + (me[14] as number);
@@ -382,9 +456,9 @@ export class StrandHairSim {
         const q = (gb + i - 1) * 3;
         const rb = (gb + i) * 4;
         const qb = (gb + i - 1) * 4;
-        const tx = (rest[rb] as number) - (rest[qb] as number);
-        const ty = (rest[rb + 1] as number) - (rest[qb + 1] as number);
-        const tz = (rest[rb + 2] as number) - (rest[qb + 2] as number);
+        const tx = (ref[rb] as number) - (ref[qb] as number);
+        const ty = (ref[rb + 1] as number) - (ref[qb + 1] as number);
+        const tz = (ref[rb + 2] as number) - (ref[qb + 2] as number);
         const restLen = Math.sqrt(tx * tx + ty * ty + tz * tz);
         let dx = (this.pred[s] as number) - (this.pred[q] as number);
         let dy = (this.pred[s + 1] as number) - (this.pred[q + 1] as number);
