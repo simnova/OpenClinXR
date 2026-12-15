@@ -47,6 +47,7 @@ import {
 } from "./station-rotation.js";
 import type { TopicAnswer } from "./topic-answers.js";
 import { setTopicMenuState, topicMenuForCast, topicMenuTags, trackAskedTopics } from "./topic-menu.js";
+import { parseResumeKey, type EncounterCheckpoint, type EncounterCheckpointStore } from "./encounter-checkpoint.js";
 
 /** Matchmaking name clients join to reach the authoritative encounter room. */
 export const ENCOUNTER_ROOM_NAME = "encounter";
@@ -128,6 +129,86 @@ export class EncounterRoom extends Room<{ state: EncounterStateInstance }> {
   /** C33 learner speech recognizer (server config only; null rejects). */
   protected speechRecognizer: SpeechRecognizer | null = null;
   private readonly speechBusy = new Set<string>();
+  protected encounterCheckpointStore: EncounterCheckpointStore | null = null;
+  private resumeKey = "default";
+  private checkpointDirty = false;
+  private checkpointInFlight: Promise<void> | null = null;
+  private readonly learnerIdByClientSession = new Map<string, string>();
+
+  private restoreCheckpoint(checkpoint: EncounterCheckpoint): void {
+    const restored = checkpoint.state;
+    this.state.serverTick = restored.serverTick;
+    this.state.phase = restored.phase;
+    this.state.phaseRemainingS = restored.phaseRemainingS;
+    this.state.stationStarted = restored.stationStarted;
+    this.state.turnId = restored.turnId;
+    this.state.turnOwner = restored.turnOwner;
+    this.state.noteStatus = restored.noteStatus;
+    this.state.noteChars = restored.noteChars;
+    this.state.noteSource = restored.noteSource;
+    for (const [id, saved] of Object.entries(restored.actors)) {
+      const actor = this.state.actors.get(id);
+      if (actor === undefined) continue;
+      actor.speaking = saved.speaking; actor.emotion = saved.emotion; actor.replyId = saved.replyId;
+      actor.cueId = saved.cueId; actor.caption = saved.caption; actor.intake = saved.intake;
+      actor.retries = saved.retries; actor.displayName = saved.displayName; actor.role = saved.role;
+    }
+    for (const [id, saved] of Object.entries(restored.learners)) {
+      const learner = new LearnerState();
+      learner.sessionId = id; learner.headX = saved.headX; learner.headY = saved.headY;
+      learner.headZ = saved.headZ; learner.lastSeq = saved.lastSeq; learner.speaking = saved.speaking;
+      this.state.learners.set(id, learner);
+    }
+    this.selectedActor = new Map(Object.entries(checkpoint.selectedActors));
+    this.actorTurnCounts = new Map(Object.entries(checkpoint.actorTurnCounts));
+    this.notes.restore(checkpoint.note);
+  }
+
+  private checkpoint(): EncounterCheckpoint {
+    const actors: EncounterCheckpoint["state"]["actors"] = {};
+    for (const [id, actor] of this.state.actors) {
+      actors[id] = { id: actor.id, speaking: actor.speaking, emotion: actor.emotion, replyId: actor.replyId, cueId: actor.cueId, caption: actor.caption, intake: actor.intake, retries: actor.retries, displayName: actor.displayName, role: actor.role };
+    }
+    const learners: EncounterCheckpoint["state"]["learners"] = {};
+    for (const [id, learner] of this.state.learners) {
+      learners[id] = { sessionId: id, headX: learner.headX, headY: learner.headY, headZ: learner.headZ, lastSeq: learner.lastSeq, speaking: learner.speaking };
+    }
+    return {
+      version: 1, resumeKey: this.resumeKey, savedAtMs: Date.now(),
+      state: { serverTick: this.state.serverTick, phase: this.state.phase, phaseRemainingS: this.state.phaseRemainingS, stationStarted: this.state.stationStarted, turnId: this.state.turnId, turnOwner: this.state.turnOwner, noteStatus: this.state.noteStatus, noteChars: this.state.noteChars, noteSource: this.state.noteSource, actors, learners },
+      selectedActors: Object.fromEntries(this.selectedActor), actorTurnCounts: Object.fromEntries(this.actorTurnCounts), note: this.notes.checkpoint(),
+    };
+  }
+
+  private startCheckpointSave(): void {
+    const store = this.encounterCheckpointStore;
+    if (store === null || this.checkpointInFlight !== null || !this.checkpointDirty) return;
+    this.checkpointDirty = false;
+    const checkpoint = this.checkpoint();
+    const save = Promise.resolve()
+      .then(() => store.save(checkpoint))
+      .catch((error: unknown) => {
+        console.warn(`Encounter checkpoint save failed for resume key "${this.resumeKey}"`, error);
+      })
+      .finally(() => {
+        this.checkpointInFlight = null;
+        this.startCheckpointSave();
+      });
+    this.checkpointInFlight = save;
+  }
+
+  private queueCheckpoint(): void {
+    if (this.encounterCheckpointStore === null) return;
+    this.checkpointDirty = true;
+    this.startCheckpointSave();
+  }
+
+  async flushCheckpoint(): Promise<void> {
+    while (this.checkpointDirty || this.checkpointInFlight !== null) {
+      this.startCheckpointSave();
+      await this.checkpointInFlight;
+    }
+  }
 
   /** Read-only copy of probe stats for the harness. Never sent on the wire. */
   getProbeStats(): RoomProbeStats {
@@ -153,13 +234,15 @@ export class EncounterRoom extends Room<{ state: EncounterStateInstance }> {
     }
   }
 
-  override onCreate(options?: EncounterRoomOptions): void {
+  override async onCreate(options?: EncounterRoomOptions): Promise<void> {
     // C12: a review lobby belongs on a replay server only. A reviewer
     // pointed at a live server must never get a live learner seat.
     if (isRecord(options) && (options as Record<string, unknown>)["reviewLobby"] === true) {
       throw new Error("review-lobby-live-refused: join a replay server with reviewLobby");
     }
     latestRoom = this;
+    this.resumeKey = parseResumeKey(options);
+    const checkpoint = await this.encounterCheckpointStore?.load(this.resumeKey) ?? null;
     // Server-bound config only: client roomOptions.timing / .phase /
     // .traceDir / .stationId / .stationIndex are never read.
     this.traceDir = this.stationTraceDir;
@@ -207,6 +290,7 @@ export class EncounterRoom extends Room<{ state: EncounterStateInstance }> {
       trackAskedTopics(this.state, this.tracer, null);
     }
     this.state.learners = new MapSchema<LearnerStateInstance>();
+    if (checkpoint !== null) this.restoreCheckpoint(checkpoint);
     // C19: a cast station runs its schedule on the room clock (see the driver).
     this.state.lastScheduledEventId = "";
     this.scheduleDriver = createScheduleDriver(this.clock, this.state, this.state.actors, this.tracer, this.turnLog, this.turnOpenedAtMs, { get: () => this.openTurn, set: (turn) => { this.openTurn = turn; } }, cast?.schedule ?? null, this.stationTiming?.encounterSeconds ?? 0);
@@ -228,6 +312,8 @@ export class EncounterRoom extends Room<{ state: EncounterStateInstance }> {
       onClosed: () => { if (breakSeconds > 0) this.phaseChangedAtMs.set("rotation-start", Date.now()); void this.rotateStation(); },
       timing: this.stationTiming,
       breakSeconds,
+      resume: checkpoint?.state ?? null,
+      onCheckpoint: () => { this.queueCheckpoint(); },
       // C1b: one registration serves every client; membership is checked at receipt.
       onReady: (handler) => this.onMessage("ready", handler),
     });
@@ -285,17 +371,23 @@ export class EncounterRoom extends Room<{ state: EncounterStateInstance }> {
       this.tracer.push({ seq: null, kind: "observer-joined", actorId: "", turnId: null });
       return;
     }
-    // Same sessionId can re-appear after a reconnection: never reset progress.
-    if (!this.state.learners.has(client.sessionId)) {
+    const requested = isRecord(options) ? options["resumeLearnerId"] : undefined;
+    const learnerId = typeof requested === "string" && this.state.learners.has(requested) ? requested : client.sessionId;
+    this.learnerIdByClientSession.set(client.sessionId, learnerId);
+    const selected = this.selectedActor.get(learnerId);
+    if (selected !== undefined) this.selectedActor.set(client.sessionId, selected);
+    // Same stable learner id can re-appear after a restart: never reset progress.
+    if (!this.state.learners.has(learnerId)) {
       const learner = new LearnerState();
-      learner.sessionId = client.sessionId;
+      learner.sessionId = learnerId;
       learner.headX = 0;
       learner.headY = 0;
       learner.headZ = 0;
       learner.lastSeq = 0;
       learner.speaking = false;
-      this.state.learners.set(client.sessionId, learner);
+      this.state.learners.set(learnerId, learner);
     }
+    this.queueCheckpoint();
   }
 
   override async onDrop(client: Client): Promise<void> {
@@ -328,11 +420,12 @@ export class EncounterRoom extends Room<{ state: EncounterStateInstance }> {
     this.dropLearner(client.sessionId);
   }
 
-  override onDispose(): void {
+  override async onDispose(): Promise<void> {
     this.scheduleDriver?.clear();
     this.scheduleDriver = null;
     this.stationReady?.dispose();
     this.stationReady = null;
+    await this.flushCheckpoint();
     this.flushConversationTrace();
     clearStationNoncesOnDispose(this.stationBinding);
   }
@@ -361,8 +454,11 @@ export class EncounterRoom extends Room<{ state: EncounterStateInstance }> {
   }
 
   private dropLearner(sessionId: string): void {
-    this.state.learners.delete(sessionId);
+    const learnerId = this.learnerIdByClientSession.get(sessionId) ?? sessionId;
+    this.learnerIdByClientSession.delete(sessionId);
+    this.state.learners.delete(learnerId);
     this.selectedActor.delete(sessionId);
+    this.selectedActor.delete(learnerId);
   }
 
   private reject(client: Client, seq: number, reason: string): void {
@@ -380,7 +476,8 @@ export class EncounterRoom extends Room<{ state: EncounterStateInstance }> {
       this.reject(client, seq, OBSERVER_READ_ONLY_REASON);
       return;
     }
-    const learner = this.state.learners.get(client.sessionId);
+    const learnerId = this.learnerIdByClientSession.get(client.sessionId) ?? client.sessionId;
+    const learner = this.state.learners.get(learnerId);
     if (!learner) {
       rejectNotJoined((seqNum, reason) => this.reject(client, seqNum, reason), message);
       return;
@@ -438,6 +535,7 @@ export class EncounterRoom extends Room<{ state: EncounterStateInstance }> {
     if (kind === "pose" && this.state.stationId !== "") recordStationPose(this.stationBinding, this.state.stationId);
     learner.lastSeq = intentSeq;
     this.state.serverTick += 1;
+    this.queueCheckpoint();
     const ack: AckMessage = { seq: intentSeq, serverTs: Date.now() };
     client.send("ack", ack);
     // State sync is exclusively the schema patch tick. No per-intent
@@ -488,6 +586,7 @@ export class EncounterRoom extends Room<{ state: EncounterStateInstance }> {
         topicAnswers: this.topicAnswers,
         utteranceFallbackLine: this.utteranceFallbackLine,
         utteranceFallbackMinConfidence: this.utteranceFallbackMinConfidence,
+        onChanged: () => { this.queueCheckpoint(); },
       },
       client,
       learner,

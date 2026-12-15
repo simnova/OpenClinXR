@@ -123,7 +123,7 @@ export function createStationReplayRoomClass(binding: StationReplayBinding): typ
     /** C14 per-replay-room return guard: a lobby launches back at most once. */
     private replayReturnGuard = { returnPending: false };
 
-    override onCreate(options?: EncounterRoomOptions): void {
+    override async onCreate(options?: EncounterRoomOptions): Promise<void> {
       if (binding.loadError !== null || binding.replay === null) {
         throw new Error(binding.loadError ?? "replay-unavailable");
       }
@@ -341,13 +341,13 @@ export function createStationReplayRoomClass(binding: StationReplayBinding): typ
       void client;
     }
 
-    override onDispose(): void {
+    override async onDispose(): Promise<void> {
       this.replayTimer?.clear();
       this.replayTimer = null;
       // No persistence here: a replay room never writes into the replay
       // directory (no trace file, no review index). The inherited dispose
       // only clears empty default nonces and flushes a null traceDir.
-      super.onDispose();
+      await super.onDispose();
     }
 
     /** Next recorded emotion "to" value in event order. The load-time

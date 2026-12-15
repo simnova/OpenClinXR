@@ -23,6 +23,8 @@ export {
 export type { CanonicalPhaseEventAdmission, OpenExamRunInput } from "./exam-run-ledger.js";
 export { MongoFacultyScoreDraftRepository } from "./faculty-repositories.js";
 export { createMongoApiPersistenceSink } from "./persistence-sink.js";
+export { MongoEncounterCheckpointStore } from "./encounter-checkpoint-repository.js";
+export type { ActiveEncounterCheckpoint } from "./encounter-checkpoint-repository.js";
 export {
   durableActorTurnPersistenceScope,
   durableClinicalEventPersistenceScope,

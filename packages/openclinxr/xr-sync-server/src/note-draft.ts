@@ -32,6 +32,17 @@ export class NoteStation {
   private promoted = false;
   private lastDraftAtMs = new Map<string, number>();
 
+  checkpoint(): { text: string | null; draft: string | null; explicitAccepted: boolean; promoted: boolean } {
+    return { text: this.text, draft: this.draft, explicitAccepted: this.explicitAccepted, promoted: this.promoted };
+  }
+
+  restore(value: { text: string | null; draft: string | null; explicitAccepted: boolean; promoted: boolean }): void {
+    this.text = value.text;
+    this.draft = value.draft;
+    this.explicitAccepted = value.explicitAccepted;
+    this.promoted = value.promoted;
+  }
+
   /** Apply one note-submit or note-draft intent; returns true or the reject reason. */
   apply(
     kind: string,
