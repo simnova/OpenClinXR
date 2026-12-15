@@ -2756,6 +2756,19 @@ def parse_args():
         ),
     )
     parser.add_argument(
+        "--pregnancy-weight",
+        type=float,
+        default=None,
+        help=(
+            "aisha-anny-w8: belly-weight override for a --pregnancy-from-reference "
+            "bake, e.g. --pregnancy-weight 1.65. Replaces the guide manifest's "
+            "capped stomach-pregnant-incr weight (operator decision 2026-12-15: "
+            "go above 1.0 and grade it). Requires --pregnancy-from-reference; "
+            "refuses with --pregnancy-control or --pregnancy-weeks. Omit keeps "
+            "the guide weight byte-stable (today's P)."
+        ),
+    )
+    parser.add_argument(
         "--texture-overrides",
         default=None,
         help=(
@@ -7102,6 +7115,36 @@ def main():
             "refusing: --pregnancy-control requires --pregnancy-from-reference "
             "(it is the non-pregnant control for that path only)"
         )
+    _pregnancy_weight_override = getattr(args, "pregnancy_weight", None)
+    _pregnancy_weight_override_record = None
+    if _pregnancy_weight_override is not None and not getattr(
+        args, "pregnancy_from_reference", False
+    ):
+        raise RuntimeError(
+            "refusing: --pregnancy-weight requires --pregnancy-from-reference "
+            "(it overrides the guide's capped belly weight on that path only)"
+        )
+    if _pregnancy_weight_override is not None and getattr(
+        args, "pregnancy_control", False
+    ):
+        raise RuntimeError(
+            "refusing: --pregnancy-weight and --pregnancy-control both set "
+            "(control forces belly 0; pick one)"
+        )
+    if _pregnancy_weight_override is not None and getattr(
+        args, "pregnancy_weeks", 0
+    ):
+        raise RuntimeError(
+            "refusing: --pregnancy-weight and --pregnancy-weeks both set "
+            "(pick one morph source)"
+        )
+    if _pregnancy_weight_override is not None and (
+        not math.isfinite(float(_pregnancy_weight_override))
+        or float(_pregnancy_weight_override) <= 0
+    ):
+        raise RuntimeError(
+            f"refusing: unusable --pregnancy-weight {_pregnancy_weight_override!r}"
+        )
     if args.reference:
         reference = measure_reference(args.reference)
         macro = derive_macro_dict(reference, args.reference)
@@ -7147,10 +7190,29 @@ def main():
                 )
             else:
                 _pregnancy_from_ref_weight, _pregnancy_from_ref_source = pregnancy_weight_from_reference(args.reference)
+            if _pregnancy_weight_override is not None:
+                _pregnancy_weight_override_record = {
+                    "guideWeight": _pregnancy_from_ref_weight,
+                    "overrideWeight": float(_pregnancy_weight_override),
+                    "source": "operator decision 2026-12-15: go above 1.0 and grade it",
+                }
+                _pregnancy_from_ref_weight = float(_pregnancy_weight_override)
+                if _phenotype_transfer_record is not None:
+                    _phenotype_transfer_record["bellyMpfbWeight"] = float(
+                        _pregnancy_weight_override
+                    )
+                    _phenotype_transfer_record["bellyWeightOverride"] = dict(
+                        _pregnancy_weight_override_record
+                    )
             print(
                 f"PREGNANCY_FROM_REFERENCE weight={_pregnancy_from_ref_weight:.6f} "
                 f"source={_pregnancy_from_ref_source}"
             )
+            if _pregnancy_weight_override_record is not None:
+                print(
+                    "PREGNANCY_WEIGHT_OVERRIDE "
+                    + json.dumps(_pregnancy_weight_override_record)
+                )
 
     # #576 — the no-reference path can still carry a case-authored numeric identity
     # (height_cm/bmi/build/gender_presentation) through --eye-colour-reference, the
@@ -7283,6 +7345,13 @@ def main():
             if not _stock.is_file():
                 raise RuntimeError(f"pregnancy-from-reference: stock target missing: {_stock}")
             _preg_key = _PregTS.load_target(human, str(_stock), weight=float(_pregnancy_from_ref_weight))
+            # aisha-anny-w8: weights above 1.0 (operator decision 2026-12-15)
+            # need the slider raised first: a fresh key's slider_max is 1.0
+            # and the load's value assignment clamps there (measured: 1.25
+            # == 1.0 waist). Same stock deltas, linear extrapolation.
+            if _preg_key is not None and float(_pregnancy_from_ref_weight) > 1.0:
+                _preg_key.slider_max = float(_pregnancy_from_ref_weight)
+                _preg_key.value = float(_pregnancy_from_ref_weight)
             bpy.context.view_layer.update()
             _preg_key_name = _preg_key.name if _preg_key is not None else None
             _restore = []
@@ -7296,16 +7365,19 @@ def main():
             for _kb, _v in _restore:
                 _kb.value = _v
             bpy.context.view_layer.update()
+            _preg_applied_report = {
+                    "weight": _pregnancy_from_ref_weight,
+                    "sourceManifest": _pregnancy_from_ref_source,
+                    "stockTarget": str(_stock),
+                    "shapeKey": _preg_key_name,
+                }
+            if _pregnancy_weight_override_record is not None:
+                _preg_applied_report["override"] = dict(
+                    _pregnancy_weight_override_record
+                )
             print(
                 "PREGNANCY_FROM_REFERENCE_APPLIED "
-                + json.dumps(
-                    {
-                        "weight": _pregnancy_from_ref_weight,
-                        "sourceManifest": _pregnancy_from_ref_source,
-                        "stockTarget": str(_stock),
-                        "shapeKey": _preg_key_name,
-                    }
-                )
+                + json.dumps(_preg_applied_report)
             )
         else:
             # aisha-anny-w5 control: belly weight 0 — no gravid morph is
@@ -10974,7 +11046,16 @@ def main():
                 "mode": (
                     "pregnancy-from-reference-control"
                     if getattr(args, "pregnancy_control", False)
-                    else "pregnancy-from-reference"
+                    else (
+                        "pregnancy-from-reference-override"
+                        if _pregnancy_weight_override_record is not None
+                        else "pregnancy-from-reference"
+                    )
+                ),
+                **(
+                    {"override": dict(_pregnancy_weight_override_record)}
+                    if _pregnancy_weight_override_record is not None
+                    else {}
                 ),
             }
             if getattr(args, "pregnancy_from_reference", False)
