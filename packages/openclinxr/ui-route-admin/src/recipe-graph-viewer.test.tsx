@@ -93,7 +93,7 @@ describe("RecipeArtifactViewer", () => {
     expect(img).toHaveAttribute("src", "/api/recipe/file?path=%2Fruns%2Fdemo%2Fpreview.png&v=run-1");
   });
 
-  it("glb mode lazy-loads the 3D tab, shows the 4-view stills grid, and disposes the renderer on close", async () => {
+  it("glb mode lazy-loads the 3D tab, shows the 5-view stills grid including face, and disposes the renderer on close", async () => {
     const props = {
       onClose: () => {},
       title: "body.glb",
@@ -106,13 +106,13 @@ describe("RecipeArtifactViewer", () => {
     const canvas = await screen.findByTestId("mock-glb-canvas");
     expect(canvas).toHaveAttribute("data-src", "/api/recipe/file?path=%2Fruns%2Fdemo%2Fbody.glb&v=run-1");
 
-    // The Stills tab shows all four still-route views in a 2x2 grid.
+    // The Stills tab shows body views plus the 512px face close-up.
     fireEvent.click(screen.getByRole("tab", { name: "Stills" }));
     const grid = await screen.findByTestId("stills-grid");
     const stills = within(grid).getAllByRole("img");
-    expect(stills).toHaveLength(4);
+    expect(stills).toHaveLength(5);
     const srcs = stills.map((img) => img.getAttribute("src") ?? "");
-    for (const view of ["front", "side", "three_quarter_left", "three_quarter_right"]) {
+    for (const view of ["front", "side", "three_quarter_left", "three_quarter_right", "face"]) {
       expect(srcs.some((src) => src.includes("/api/recipe/still?path=%2Fruns%2Fdemo%2Fbody.glb") && src.includes(`view=${view}`))).toBe(true);
     }
 

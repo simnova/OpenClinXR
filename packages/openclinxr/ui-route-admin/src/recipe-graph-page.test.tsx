@@ -5,10 +5,13 @@ import type {
 } from "@openclinxr/factory-station-core/recipe-graph";
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { layoutMeasured, stackColumn } from "./recipe-graph-layout.js";
 import { RecipeGraphRoute } from "./recipe-graph-entry.js";
+
+const navigationMocks = vi.hoisted(() => ({ fitRecipeNode: vi.fn() }));
+vi.mock("./recipe-graph-navigation.js", () => ({ fitRecipeNode: navigationMocks.fitRecipeNode }));
 
 /** Attach a compile-step resolution origin without declaring it on the shared type. */
 function withOrigin(param: RecipeParamView, origin: string): RecipeParamView {
@@ -166,7 +169,7 @@ function jsonResponse(payload: unknown): Response {
 }
 
 describe("RecipeGraphDetail", () => {
-  beforeAll(() => {
+  beforeEach(() => {
     vi.stubGlobal("matchMedia", () => ({
       matches: false,
       media: "",
@@ -192,6 +195,7 @@ describe("RecipeGraphDetail", () => {
   let pollCount: number;
 
   beforeEach(() => {
+    navigationMocks.fitRecipeNode.mockClear();
     graph = buildGraph();
     pollCount = 0;
     fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
@@ -200,7 +204,19 @@ describe("RecipeGraphDetail", () => {
         return jsonResponse(graph);
       }
       if (url === "/api/recipe/demo/param" && method === "PUT") {
-        const body = JSON.parse(init?.body as string) as { nodeId: string; dest: string; value: unknown };
+        const body = JSON.parse(init?.body as string) as { nodeId: string; dest: string; value: unknown; dryRun?: boolean };
+        const before = graph.nodes.find((node) => node.nodeId === body.nodeId)?.params.find((param) => param.dest === body.dest)?.value;
+        if (body.dryRun === true) {
+          return jsonResponse({
+            dryRun: true,
+            file: "cases/demo/recipe.yaml",
+            kind: "override",
+            pointer: `/nodes/${body.nodeId}/${body.dest}`,
+            before,
+            after: body.value,
+            unified: `--- cases/demo/recipe.yaml\n+++ cases/demo/recipe.yaml\n-${String(before)}\n+${String(body.value)}`,
+          });
+        }
         graph = {
           ...graph,
           nodes: graph.nodes.map((node) =>
@@ -217,11 +233,11 @@ describe("RecipeGraphDetail", () => {
       if (url === "/api/recipe/demo/run/run-1" && method === "GET") {
         pollCount += 1;
         const payload: RecipeRunStatusResponse =
-          pollCount < 2
+          pollCount < 8
             ? {
                 runId: "run-1",
                 status: "running",
-                nodes: [{ nodeId: "build-body", status: "running", logTail: "starting build" }],
+                nodes: [{ nodeId: "build-body", status: "running", logTail: "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8" }],
               }
             : {
                 runId: "run-1",
@@ -253,6 +269,22 @@ describe("RecipeGraphDetail", () => {
     );
   }
 
+  async function beginLabelChange(nextValue: string): Promise<HTMLElement> {
+    renderDetail();
+    const buildNode = await screen.findByTestId("recipe-node-build-body");
+    const editButton = buildNode.querySelector('button[aria-label="Edit label"]');
+    expect(editButton).not.toBeNull();
+    fireEvent.click(editButton as HTMLButtonElement);
+    const editor = buildNode.querySelector('input[aria-label="Edit label value"]');
+    expect(editor).not.toBeNull();
+    fireEvent.change(editor as HTMLInputElement, { target: { value: nextValue } });
+    const saveButton = buildNode.querySelector('button[aria-label="Save label"]');
+    expect(saveButton).not.toBeNull();
+    fireEvent.click(saveButton as HTMLButtonElement);
+    await screen.findByTestId("param-write-diff");
+    return buildNode;
+  }
+
   it("renders three nodes with their param values, then edits, locks, runs, and previews", async () => {
     renderDetail();
 
@@ -270,7 +302,7 @@ describe("RecipeGraphDetail", () => {
     // Resolution origin chip shown when the compile step records one.
     expect(within(buildNode).getByTitle("resolved from default")).toHaveTextContent("default");
 
-    // Editable param: inline editor issues PUT with {nodeId, dest, value}.
+    // Editable param: dry-run diff precedes the real PUT.
     // NOTE: in-canvas controls are queried via aria-label attribute selectors
     // rather than *ByRole: ReactFlow marks off-viewport nodes hidden in jsdom,
     // which blanks accessible-name computation (buttons exist in the DOM).
@@ -286,7 +318,20 @@ describe("RecipeGraphDetail", () => {
     await waitFor(() => {
       const put = fetchMock.mock.calls.find((call) => (call[0] as string).endsWith("/param"));
       expect(put?.[1]).toMatchObject({ method: "PUT" });
-      expect(JSON.parse(put?.[1]?.body as string)).toEqual({ nodeId: "build-body", dest: "label", value: "body-b" });
+      expect(JSON.parse(put?.[1]?.body as string)).toEqual({ nodeId: "build-body", dest: "label", value: "body-b", dryRun: true });
+    });
+    const diff = await screen.findByTestId("param-write-diff");
+    expect(diff).toHaveTextContent("-body-a");
+    expect(diff).toHaveTextContent("+body-b");
+    fireEvent.click(screen.getByRole("button", { name: "Confirm write" }));
+    await waitFor(() => {
+      const bodies = fetchMock.mock.calls
+        .filter((call) => (call[0] as string).endsWith("/param"))
+        .map((call) => JSON.parse(call[1]?.body as string) as Record<string, unknown>);
+      expect(bodies.slice(0, 2)).toEqual([
+        { nodeId: "build-body", dest: "label", value: "body-b", dryRun: true },
+        { nodeId: "build-body", dest: "label", value: "body-b" },
+      ]);
     });
     expect(await within(buildNode).findByText("body-b")).toBeInTheDocument();
     expect(await screen.findByTestId("param-write-toast")).toHaveTextContent("cases/demo/recipe.yaml");
@@ -315,7 +360,12 @@ describe("RecipeGraphDetail", () => {
       expect(post?.[1]).toMatchObject({ method: "POST" });
       expect(JSON.parse(post?.[1]?.body as string)).toEqual({ nodeId: "build-body" });
     });
-    expect(await screen.findByText("build done")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId("node-state-build-body")).toHaveAttribute("aria-label", "node state: running"));
+    const liveTail = await screen.findByTestId("node-log-build-body");
+    expect(liveTail).toHaveTextContent("line 3");
+    expect(liveTail).toHaveTextContent("line 8");
+    expect(liveTail).not.toHaveTextContent("line 1");
+    expect((await screen.findAllByText("build done")).length).toBeGreaterThanOrEqual(1);
     await waitFor(() => {
       expect(fetchMock.mock.calls.filter((call) => (call[0] as string).includes("/run/run-1")).length).toBeGreaterThanOrEqual(2);
     });
@@ -326,6 +376,67 @@ describe("RecipeGraphDetail", () => {
       expect(refreshed?.getAttribute("src")).toContain("v=run-1");
     });
   }, 15_000);
+
+  it("renders cached, stale, missing and failed state pills with failed log detail", async () => {
+    const [cached, stale, failed] = graph.nodes;
+    expect(cached).toBeDefined();
+    expect(stale).toBeDefined();
+    expect(failed).toBeDefined();
+    graph = {
+      ...graph,
+      nodes: [
+        { ...cached as RecipeGraph["nodes"][number], state: { kind: "cached", reason: "hash matches", commandHash: "a" } },
+        { ...stale as RecipeGraph["nodes"][number], state: { kind: "stale", reason: "upstream changed", commandHash: "b" } },
+        { ...failed as RecipeGraph["nodes"][number], state: { kind: "failed", reason: "tool exited 2", commandHash: "c", lastRun: { runId: "bad-1", status: "failed", endedAt: "2026-12-15T12:00:00Z", commandHash: "c", logTail: "trace\nboom" } } },
+        { ...cached as RecipeGraph["nodes"][number], nodeId: "not-built", stepId: "not-built", title: "Not built yet", outputs: [], state: { kind: "missing", reason: "output absent", commandHash: "d" } },
+      ],
+    };
+    renderDetail();
+    expect(await screen.findByTestId("node-state-fetch-case")).toHaveTextContent("cached");
+    expect(screen.getByTestId("node-state-build-body")).toHaveTextContent("stale");
+    expect(screen.getByTestId("node-state-bake-preview")).toHaveTextContent("failed");
+    expect(screen.getByTestId("node-state-not-built")).toHaveTextContent("not built");
+    expect(screen.getByTestId("node-state-build-body")).toHaveAttribute("title", "upstream changed");
+    expect(screen.getByTestId("node-log-bake-preview")).toHaveTextContent("boom");
+  });
+
+  it("cancels a dry-run confirmation without issuing the real PUT", async () => {
+    await beginLabelChange("discard-me");
+    expect(screen.getByTestId("param-write-diff")).toHaveTextContent("+discard-me");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Confirm recipe parameter change" })).not.toBeInTheDocument());
+    const paramBodies = fetchMock.mock.calls
+      .filter((call) => (call[0] as string).endsWith("/param"))
+      .map((call) => JSON.parse(call[1]?.body as string) as Record<string, unknown>);
+    expect(paramBodies).toEqual([{ nodeId: "build-body", dest: "label", value: "discard-me", dryRun: true }]);
+  });
+
+  it("undo writes the confirmed before value directly and enables redo", async () => {
+    await beginLabelChange("body-c");
+    fireEvent.click(screen.getByRole("button", { name: "Confirm write" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Undo parameter change" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Undo parameter change" }));
+    await waitFor(() => expect(screen.getByTestId("param-write-toast")).toHaveTextContent("Undid label"));
+    const realBodies = fetchMock.mock.calls
+      .filter((call) => (call[0] as string).endsWith("/param"))
+      .map((call) => JSON.parse(call[1]?.body as string) as Record<string, unknown>)
+      .filter((body) => body["dryRun"] !== true);
+    expect(realBodies.at(-1)).toEqual({ nodeId: "build-body", dest: "label", value: "body-a" });
+    expect(screen.getByRole("button", { name: "Redo parameter change" })).toBeEnabled();
+  });
+
+  it("selecting a parameter search result fits exactly its owning node", async () => {
+    renderDetail();
+    const search = await screen.findByRole("combobox", { name: "Search nodes or parameters" });
+    fireEvent.mouseDown(search);
+    fireEvent.change(search, { target: { value: "height" } });
+    const result = await screen.findByText("Build body — height");
+    fireEvent.click(result);
+    await waitFor(() => {
+      expect(navigationMocks.fitRecipeNode).toHaveBeenCalled();
+      expect(navigationMocks.fitRecipeNode.mock.calls.at(-1)?.[1]).toBe("build-body");
+    });
+  });
 });
 
 describe("recipe measured layout", () => {
