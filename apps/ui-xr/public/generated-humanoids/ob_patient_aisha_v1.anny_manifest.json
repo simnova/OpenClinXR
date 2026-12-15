@@ -28,7 +28,7 @@
     "actor_id": "patient_aisha_khan_v1"
   },
   "output": {
-    "obj_path": "/Users/patrick/.grok/worktrees/aisha-anny-w1/apps/ui-xr/public/generated-humanoids/ob_patient_aisha_v1.anny_base.obj",
+    "obj_path": "/Volumes/files/src/openclinxr/.claude/worktrees/aisha-anny-body-a94b0b/apps/ui-xr/public/generated-humanoids/ob_patient_aisha_v1.anny_base.obj",
     "vertex_count": 13348,
     "face_count": 13346,
     "has_uvs": true,
@@ -44,9 +44,9 @@
     "topologyIncludesTongue": false,
     "source_vertex_count": 13348,
     "source_face_count": 13346,
-    "source_height": 1.6507419347763062,
+    "source_height": 1.6456674337387085,
     "target_height": 1.66,
-    "scale": 1.0056084267496048,
+    "scale": 1.008709272582936,
     "external_network_used": false,
     "model_download_used": false,
     "noncommercial_download_used": false
@@ -86,31 +86,73 @@
   },
   "pregnancySolve": {
     "localChanges": {
-      "stomach-pregnant-incr": 1.306588813662529
+      "stomach-pregnant-incr": 2.5624612122774124
     },
     "gestationalWeeks": 34.0,
     "targetWaistRatio": 1.1899532710280374,
-    "achievedWaistRatio": 1.18995325682273,
+    "achievedWaistRatio": 1.1899532683143947,
     "achievedHipRatio": 1.0,
     "waistGirthCm": {
-      "weight0": 63.7112144972793,
-      "solved": 75.81336718716904
+      "weight0": 75.24831011913098,
+      "solved": 89.54197256139504
     },
     "hipGirthCm": {
-      "weight0": 87.7109018167189,
-      "solved": 87.7109018167189
+      "weight0": 104.9065510239893,
+      "solved": 104.9065510239893
     },
-    "waistHeightM": 1.0790000000000002,
-    "hipHeightM": 0.7303999999999999,
-    "waistHeightStatureFraction": 0.6500000000000001,
-    "hipHeightStatureFraction": 0.44,
-    "sfhApproxCm": 38.448266381932974,
-    "sfhBaseHeightM": 0.7954,
+    "waistHeightM": 1.0873000000000002,
+    "hipHeightM": 0.8051,
+    "waistHeightStatureFraction": 0.6550000000000001,
+    "hipHeightStatureFraction": 0.48500000000000004,
+    "sfhApproxCm": 39.68069459183079,
+    "sfhBaseHeightM": 0.8051,
     "sfhNote": "approximate mesh distance for INTERGROWTH-21st comparison only, not a clinical measurement",
     "method": "bisection on stomach-pregnant-incr (MakeHuman target bundled in anny/data/mpfb2, CC0); waist = min torso convex-hull girth in 0.55-0.68 stature on the weight-0 body, hip = max in 0.44-0.54; contour from torso-triangle/plane intersections (vertex binning resolves partial rings on this mesh); arm/hand vertices excluded by dominant skinning bone, never by x cut",
     "citations": [
       "Ramirez et al., MINT cohort, Eur J Clin Nutr 2026;80:833, PMC13493314, Table 2 (tape waist at WHO site; cohort baseline 33 y, 163.8 cm, BMI 25; waist means 85.6/94.3/102.7 cm at 15/25/35 wk; hip 103.3/105.2/105.7 cm).",
       "Papageorghiou et al., INTERGROWTH-21st, BMJ 2016;355:i5662 (symphysis-fundal height standards; median 33.2 cm at 34 wk, 3rd-97th 29.5-36.5 cm). sfhApproxCm is an approximate mesh distance for comparison only, not a clinical claim."
+    ]
+  },
+  "ageSolve": {
+    "ageYears": 34.0,
+    "ageMacro": 0.7128205128205128,
+    "anchorYears": [
+      0.0,
+      1.0,
+      11.0,
+      25.0,
+      90.0
+    ],
+    "anchorMacros": [
+      -0.3333333333333333,
+      0.0,
+      0.3333333333333333,
+      0.6666666666666666,
+      1.0
+    ],
+    "map": "piecewise-linear interpolation through MakeHuman-anchored (years, macro) points, clamped to [-1/3, 1] (see T1 comment)"
+  },
+  "weightSolve": {
+    "targetBMI": 24.0,
+    "achievedBMI": 22.15108301860129,
+    "residualBMI": 1.848916981398709,
+    "capped": true,
+    "weightMacro": 1.0,
+    "waistCircumferenceCm": {
+      "weight0": 67.90750060000951,
+      "solved": 81.47449416463506
+    },
+    "method": "bisection on the Anny weight macro against anny.Anthropometry.bmi of the stature-solved body (height re-solved inside every probe); capped at the authored maximum 1.0, residual recorded, no extrapolation"
+  },
+  "absoluteCheck": {
+    "solvedPregnantWaistCm": 124.97440576553345,
+    "mintWaistCm": 101.86,
+    "mintSDCm": 7.1,
+    "gestationalWeeks": 34.0,
+    "zScore": 3.2555501078216125,
+    "method": "reported only, not solved: anny.Anthropometry waist ring on the triangulated model with the solved phenotype and solved stomach-pregnant-incr weight, authored stature; reference is the MINT linear 25->35 wk mean at the case week, SD 7.1 cm at 35 wk",
+    "citations": [
+      "Ramirez et al., MINT cohort, Eur J Clin Nutr 2026;80:833, PMC13493314, Table 2 (tape waist at WHO site; cohort baseline 33 y, 163.8 cm, BMI 25; waist means 85.6/94.3/102.7 cm at 15/25/35 wk; hip 103.3/105.2/105.7 cm)."
     ]
   },
   "not_evidence_for": [

@@ -294,6 +294,51 @@ def build_simple_uv_body(params: Dict[str, Any]) -> Dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
+# aisha-anny-body T1: the age macro maps YEARS through MakeHuman anchor
+# semantics, not age_years / 90.
+#
+# Anny's age axis is linspace(-1/3, 1, 5) over [newborn, baby, child, young,
+# old] (anny/models/phenotype.py _make_phenotype_anchors; the bundled MPFB
+# data/targets/macrodetails/macro.json confirms the same baby -> child ->
+# young -> old macro order). Upstream MakeHuman pins the adult anchors in
+# years (makehumancommunity/makehuman makehuman/apps/human.py: MIN_AGE = 1.0,
+# MID_AGE = 25.0, MAX_AGE = 90.0, and the _setAgeVals diagram
+# baby = 1 y / child = 10 y / young = 25 y / old = 90 y at macro
+# 0 / 0.1875 / 0.5 / 1). The old code (age_years / 90) put a 34-year-old at
+# 0.378, between baby and child -- a ~13-year-old body.
+#
+# Anchor years used here: newborn 0 (birth; MakeHuman ships no newborn
+# target -- Anny extends the axis below baby, so 0 y is the only sensible
+# birth value and matches Anny's own WHO-calibrated shape_calibration map,
+# morphological 0 <-> anny 0), baby 1, young 25, old 90 (all exact upstream).
+# Child is 11, not the 10 in MakeHuman's diagram: Anny's bundled
+# shape_calibration (boys+ girls, morphological_age_anchors) anchors
+# morphological 11 y, and the brief pins 11 (8 y -> 0.2333 in the python
+# test). The 34 y interpolation sits between young and old either way, so
+# the child nuance cannot move Aisha's solve.
+# ---------------------------------------------------------------------------
+
+AGE_ANCHOR_YEARS = (0.0, 1.0, 11.0, 25.0, 90.0)
+AGE_ANCHOR_MACROS = (-1.0 / 3.0, 0.0, 1.0 / 3.0, 2.0 / 3.0, 1.0)
+
+
+def anny_age_for_years(age_years: float) -> float:
+    """Piecewise-linear map from years to the Anny age macro, clamped to
+    [-1/3, 1]. 34 y -> 0.7128, 8 y -> 0.2333, 25 y -> 0.6667."""
+    age = float(age_years)
+    if age <= AGE_ANCHOR_YEARS[0]:
+        return AGE_ANCHOR_MACROS[0]
+    for (years_lo, years_hi), (macro_lo, macro_hi) in zip(
+        zip(AGE_ANCHOR_YEARS, AGE_ANCHOR_YEARS[1:]),
+        zip(AGE_ANCHOR_MACROS, AGE_ANCHOR_MACROS[1:]),
+    ):
+        if years_lo <= age <= years_hi:
+            mixing = (age - years_lo) / (years_hi - years_lo)
+            return macro_lo + mixing * (macro_hi - macro_lo)
+    return AGE_ANCHOR_MACROS[-1]
+
+
+# ---------------------------------------------------------------------------
 # issue-302: the height macro is SOLVED against the model, not hand-fitted.
 #
 # The old mapping `values["height"] = max(0.08, min(0.95, (height_cm - 85.0) / 115.0))`
@@ -397,6 +442,114 @@ def _solve_height_macro(values: Dict[str, float], height_cm: float) -> float:
 
 
 # ---------------------------------------------------------------------------
+# aisha-anny-body T2: the weight macro is SOLVED against the model's own
+# BMI tape, not hand-fitted.
+#
+# The old map (bmi - 13.5) / 23.0 put Aisha (case BMI 24) at weight 0.4565,
+# where anny.Anthropometry on the stature-solved body measures BMI ~17 --
+# seven points under the authored body. Bisecting the macro against
+# Anthropometry.bmi (same triangulated solve-state model the height contract
+# measures against) closes the loop the hand formula left open: height is
+# re-solved inside every probe because stature depends on the other macros.
+#
+# The search is capped at weight 1.0, the authored maximum: when the cap
+# binds (Aisha: even 1.0 only measures ~22.1 against target 24) the solve
+# keeps 1.0 and records the residual instead of extrapolating. The solve
+# runs ONLY for actors whose phenotype carries gestational_weeks, so every
+# other actor's output stays byte-identical in this slice; a later slice
+# fixes the cast. The age fix above applies to everyone.
+# ---------------------------------------------------------------------------
+
+WEIGHT_SOLVE_BISECT_ITERS = 25
+WEIGHT_SOLVE_MAX_MACRO = 1.0
+
+_LAST_WEIGHT_SOLVE_INFO: Optional[Dict[str, Any]] = None  # set when the gestation-gated solve runs
+
+
+def _weight_probe(values: Dict[str, float], weight_macro: float, height_cm_or_none: Optional[float]) -> Tuple[float, float]:
+    """(BMI, waist cm) for `values` with the weight macro overridden.
+
+    Height is re-solved inside the probe when the case authors a stature,
+    because the stature a given height macro produces depends on the other
+    mapped labels. Waist is anny.Anthropometry's waist ring (triangulated
+    solve-state model), same tape the manifest records."""
+    model, anthropometry = _height_solve_state()
+    kw = {label: float(values[label]) for label in model.phenotype_labels if label in values}
+    kw["weight"] = weight_macro
+    if height_cm_or_none is not None:
+        kw["height"] = _solve_height_macro(kw, height_cm_or_none)
+    import torch
+    with torch.no_grad():
+        out = model.forward(
+            phenotype_kwargs={label: torch.tensor([value], dtype=model.dtype, device=model.device) for label, value in kw.items()}
+        )
+    rest = out["rest_vertices"]
+    return float(anthropometry.bmi(rest)), float(anthropometry.waist_circumference(rest)) * 100.0
+
+
+def _solve_weight_macro(
+    values: Dict[str, float], target_bmi: float, height_cm_or_none: Optional[float]
+) -> Tuple[float, Dict[str, Any]]:
+    """Bisect the Anny weight macro so the model measures the authored BMI.
+
+    Returns (macro, info). Caps at WEIGHT_SOLVE_MAX_MACRO: when the cap
+    binds the macro stays 1.0 and info carries capped=True with the
+    target - achieved residual. The low end clamps at 0.0 the same way
+    (no realistic case BMI binds there; the residual still records it)."""
+    lo, hi = 0.0, WEIGHT_SOLVE_MAX_MACRO
+    bmi_hi, waist_hi = _weight_probe(values, hi, height_cm_or_none)
+    bmi_lo, waist_lo = _weight_probe(values, lo, height_cm_or_none)
+    if bmi_hi < target_bmi:
+        return hi, {
+            "targetBMI": target_bmi,
+            "achievedBMI": bmi_hi,
+            "residualBMI": target_bmi - bmi_hi,
+            "capped": True,
+            "weightMacro": hi,
+            "waistCircumferenceCm": {"weight0": waist_lo, "solved": waist_hi},
+            "method": (
+                "bisection on the Anny weight macro against anny.Anthropometry.bmi "
+                "of the stature-solved body (height re-solved inside every probe); "
+                "capped at the authored maximum 1.0, residual recorded, no extrapolation"
+            ),
+        }
+    if bmi_lo > target_bmi:
+        return lo, {
+            "targetBMI": target_bmi,
+            "achievedBMI": bmi_lo,
+            "residualBMI": target_bmi - bmi_lo,
+            "capped": False,
+            "weightMacro": lo,
+            "waistCircumferenceCm": {"weight0": waist_lo, "solved": waist_lo},
+            "method": (
+                "bisection on the Anny weight macro against anny.Anthropometry.bmi "
+                "of the stature-solved body (height re-solved inside every probe); "
+                "target below the weight-0 floor, clamped at 0.0"
+            ),
+        }
+    for _ in range(WEIGHT_SOLVE_BISECT_ITERS):
+        mid = (lo + hi) / 2.0
+        if _weight_probe(values, mid, height_cm_or_none)[0] < target_bmi:
+            lo = mid
+        else:
+            hi = mid
+    solved = (lo + hi) / 2.0
+    achieved, waist_solved = _weight_probe(values, solved, height_cm_or_none)
+    return solved, {
+        "targetBMI": target_bmi,
+        "achievedBMI": achieved,
+        "residualBMI": target_bmi - achieved,
+        "capped": False,
+        "weightMacro": solved,
+        "waistCircumferenceCm": {"weight0": waist_lo, "solved": waist_solved},
+        "method": (
+            "bisection on the Anny weight macro against anny.Anthropometry.bmi "
+            "of the stature-solved body (height re-solved inside every probe)"
+        ),
+    }
+
+
+# ---------------------------------------------------------------------------
 # aisha-anny-w1: third-trimester belly solved against measured tape data.
 #
 # build_real_anny_body sets every Anny local change to zero. When the case
@@ -445,6 +598,10 @@ PREGNANCY_FWD_DISP_MIN_M = 0.005
 PREGNANCY_BISECT_ITERS = 25
 MINT_WAIST_CM_BY_WEEK = ((15.0, 85.6), (25.0, 94.3), (35.0, 102.7))
 MINT_WAIST_W15_CM = 85.6
+# aisha-anny-body T3: absolute tape for the REPORTED-ONLY check. MINT Table 2
+# waist SD at 35 wk (same table as the means above); the reference at the
+# case's week is the linear 25->35 wk interpolation (34 wk -> 101.86 cm).
+MINT_WAIST_SD_CM_AT_35WK = 7.1
 PREGNANCY_HIP_RATIO_CAP = 1.023  # 105.7/103.3
 MINT_CITATION = (
     "Ramirez et al., MINT cohort, Eur J Clin Nutr 2026;80:833, PMC13493314, Table 2 "
@@ -815,6 +972,70 @@ def solve_pregnancy_local_changes(
     return weights, info
 
 
+_ABSOLUTE_CHECK_STATE: Optional[Tuple[Any, Any]] = None  # (triangulated model + local changes, Anthropometry)
+
+
+def _absolute_check_state() -> Tuple[Any, Any]:
+    """Lazily create the (triangulated + local-changes model, Anthropometry)
+    pair the REPORTED-ONLY absolute check measures with. Separate from
+    _height_solve_state (which carries no local changes, so it cannot pose
+    the solved pregnant belly) so the shared solve contract is untouched."""
+    global _ABSOLUTE_CHECK_STATE
+    if _ABSOLUTE_CHECK_STATE is None:
+        import anny
+        with contextlib.redirect_stdout(io.StringIO()):
+            model = anny.create_fullbody_model(
+                triangulate_faces=True, extrapolate_phenotypes=True, local_changes=True
+            )
+        _ABSOLUTE_CHECK_STATE = (model, anny.Anthropometry(model))
+    return _ABSOLUTE_CHECK_STATE
+
+
+def absolute_pregnancy_check(
+    phenotype_kwargs: Any,
+    pregnant_weight: float,
+    gestational_weeks: float,
+    target_height_m: float,
+) -> Dict[str, Any]:
+    """REPORTED-ONLY absolute waist check (never solved).
+
+    Measures the solved pregnant waist with anny.Anthropometry's own waist
+    ring on the triangulated solve-state model (solved phenotype plus the
+    solved stomach-pregnant-incr weight, scaled to the authored stature, so
+    it describes the shipped body in the production frame) and reports it
+    beside the MINT cohort mean at the case's week -- linear 25->35 wk
+    interpolation, SD 7.1 cm at 35 wk -- as a z-score. A large |z| does not
+    refuse: the relative solve above is the gate, this number is context.
+    """
+    import torch
+
+    model, anthropometry = _absolute_check_state()
+    tri_kwargs = {
+        label: torch.tensor([float(phenotype_kwargs[label].item())], dtype=model.dtype, device=model.device)
+        for label in model.phenotype_labels
+        if label in phenotype_kwargs
+    }
+    raw = _forward_rest_vertices_m(model, tri_kwargs, pregnant_weight)
+    transformed, _, _ = anny_raw_to_production_vertices(raw, target_height_m)
+    batch = torch.tensor(transformed, dtype=torch.float32).unsqueeze(0)
+    solved_cm = float(anthropometry.waist_circumference(batch)) * 100.0
+    reference_cm = mint_waist_cm(gestational_weeks)
+    return {
+        "solvedPregnantWaistCm": solved_cm,
+        "mintWaistCm": reference_cm,
+        "mintSDCm": MINT_WAIST_SD_CM_AT_35WK,
+        "gestationalWeeks": gestational_weeks,
+        "zScore": (solved_cm - reference_cm) / MINT_WAIST_SD_CM_AT_35WK,
+        "method": (
+            "reported only, not solved: anny.Anthropometry waist ring on the "
+            "triangulated model with the solved phenotype and solved "
+            "stomach-pregnant-incr weight, authored stature; reference is the "
+            "MINT linear 25->35 wk mean at the case week, SD 7.1 cm at 35 wk"
+        ),
+        "citations": [MINT_CITATION],
+    }
+
+
 def normalized_anny_phenotype(params: Dict[str, Any], labels: Sequence[str], dtype: Any, device: Any) -> Dict[str, Any]:
     phenotype = params.get("phenotype", {})
     role = str(params.get("actor_role") or params.get("actorRole") or "").lower()
@@ -840,9 +1061,18 @@ def normalized_anny_phenotype(params: Dict[str, Any], labels: Sequence[str], dty
         else:
             values["gender"] = 0.5
     if "age" in values:
-        values["age"] = max(0.02, min(0.98, age_years / 90.0))
+        values["age"] = anny_age_for_years(age_years)
+    global _LAST_WEIGHT_SOLVE_INFO
+    _LAST_WEIGHT_SOLVE_INFO = None
     if "weight" in values:
-        values["weight"] = max(0.08, min(0.95, (bmi - 13.5) / 23.0))
+        if isinstance(phenotype, dict) and phenotype.get("gestational_weeks") is not None:
+            solved_weight, weight_info = _solve_weight_macro(
+                values, bmi, height_cm if height_cm_authored else None
+            )
+            values["weight"] = solved_weight
+            _LAST_WEIGHT_SOLVE_INFO = weight_info
+        else:
+            values["weight"] = max(0.08, min(0.95, (bmi - 13.5) / 23.0))
     if "muscle" in values:
         values["muscle"] = 0.32 if ("slender" in build or "asthma" in build) else 0.42 if role == "parent" else 0.5
     if "proportions" in values:
@@ -906,8 +1136,21 @@ def build_real_anny_body(params: Dict[str, Any]) -> Dict[str, Any]:
     model = model.to(dtype=torch.float32, device=torch.device("cpu"))
     pose_parameters = torch.eye(4, dtype=model.dtype, device=model.device).reshape(1, 1, 4, 4).repeat(1, model.bone_count, 1, 1)
     phenotype_kwargs = normalized_anny_phenotype(params, model.phenotype_labels, model.dtype, model.device)
+    age_years_case = float(params.get("age", phenotype.get("age", 30)))
+    age_solve: Dict[str, Any] = {
+        "ageYears": age_years_case,
+        "ageMacro": anny_age_for_years(age_years_case),
+        "anchorYears": list(AGE_ANCHOR_YEARS),
+        "anchorMacros": list(AGE_ANCHOR_MACROS),
+        "map": (
+            "piecewise-linear interpolation through MakeHuman-anchored "
+            "(years, macro) points, clamped to [-1/3, 1] (see T1 comment)"
+        ),
+    }
+    weight_solve = _LAST_WEIGHT_SOLVE_INFO
     gestational_weeks = _gestational_weeks_or_none(params.get("phenotype", {}))
     pregnancy_solve: Optional[Dict[str, Any]] = None
+    absolute_check: Optional[Dict[str, Any]] = None
     if gestational_weeks is None:
         local_changes_kwargs = {label: torch.zeros((1,), dtype=model.dtype, device=model.device) for label in model.local_change_labels}
     else:
@@ -919,6 +1162,12 @@ def build_real_anny_body(params: Dict[str, Any]) -> Dict[str, Any]:
             label: torch.tensor([solved_weights[label]], dtype=model.dtype, device=model.device)
             for label in model.local_change_labels
         }
+        absolute_check = absolute_pregnancy_check(
+            phenotype_kwargs,
+            solved_weights[PREGNANCY_LOCAL_CHANGE_LABEL],
+            gestational_weeks,
+            target_height_m,
+        )
 
     with torch.no_grad():
         output = model(
@@ -967,6 +1216,9 @@ def build_real_anny_body(params: Dict[str, Any]) -> Dict[str, Any]:
             "role": role_material_hints(params, phenotype),
         },
         **({"pregnancy_solve": pregnancy_solve} if pregnancy_solve is not None else {}),
+        **({"age_solve": age_solve} if age_solve is not None else {}),
+        **({"weight_solve": weight_solve} if weight_solve is not None else {}),
+        **({"absolute_check": absolute_check} if absolute_check is not None else {}),
     }
 
 
@@ -1024,6 +1276,9 @@ def write_manifest(params: Dict[str, Any], mesh: Dict[str, Any], out_path: str, 
     uses_real_anny = source.get("kind") == "real_anny_forward_pass"
     fallback_reason: Optional[str] = mesh.get("fallback_reason") if isinstance(mesh.get("fallback_reason"), str) else None
     pregnancy_solve = mesh.get("pregnancy_solve") if isinstance(mesh.get("pregnancy_solve"), dict) else None
+    age_solve = mesh.get("age_solve") if isinstance(mesh.get("age_solve"), dict) else None
+    weight_solve = mesh.get("weight_solve") if isinstance(mesh.get("weight_solve"), dict) else None
+    absolute_check = mesh.get("absolute_check") if isinstance(mesh.get("absolute_check"), dict) else None
     manifest = {
         "schema_version": "openclinxr.anny-source-manifest.v1",
         "generator": "tools/openclinxr/asset-pipeline/anny/generate_mesh.py",
@@ -1046,6 +1301,9 @@ def write_manifest(params: Dict[str, Any], mesh: Dict[str, Any], out_path: str, 
         "phenotype_summary": params.get("phenotype", {}),
         "material_hints": mesh.get("material_hints", {}),
         **({"pregnancySolve": pregnancy_solve} if pregnancy_solve is not None else {}),
+        **({"ageSolve": age_solve} if age_solve is not None else {}),
+        **({"weightSolve": weight_solve} if weight_solve is not None else {}),
+        **({"absoluteCheck": absolute_check} if absolute_check is not None else {}),
         "not_evidence_for": [
             *([] if uses_real_anny else ["real_anny_model_output"]),
             "b_plus_visual_realism_gate",

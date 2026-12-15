@@ -66,6 +66,51 @@ class PregnancySolvePinTest(unittest.TestCase):
         self.assertEqual(params["phenotype"]["gestational_weeks"], 34)
         self.assertEqual(params["actor_id"], "patient_aisha_khan_v1")
 
+    def test_age_anchor_map_values(self) -> None:
+        # aisha-anny-body T1: piecewise-linear through the MakeHuman-anchored
+        # (years, macro) points (0, -1/3), (1, 0), (11, 1/3), (25, 2/3),
+        # (90, 1). No model in the loop: pure dispatch.
+        self.assertAlmostEqual(GEN_MESH.anny_age_for_years(34), 0.7128, delta=1e-3)
+        self.assertAlmostEqual(GEN_MESH.anny_age_for_years(8), 0.2333, delta=1e-3)
+        self.assertAlmostEqual(GEN_MESH.anny_age_for_years(25), 2.0 / 3.0, delta=1e-3)
+        self.assertAlmostEqual(GEN_MESH.anny_age_for_years(1), 0.0, delta=1e-9)
+        self.assertAlmostEqual(GEN_MESH.anny_age_for_years(90), 1.0, delta=1e-9)
+
+    def test_aisha_manifest_weight_solve_and_absolute_check(self) -> None:
+        manifest = read_manifest(AISHA_MANIFEST)
+        age = manifest.get("ageSolve")
+        self.assertIsInstance(age, dict)
+        assert isinstance(age, dict)
+        self.assertEqual(age["ageYears"], 34)
+        self.assertAlmostEqual(age["ageMacro"], 0.7128, delta=1e-3)
+        solve = manifest.get("weightSolve")
+        self.assertIsInstance(solve, dict)
+        assert isinstance(solve, dict)
+        # Case BMI 24 is unreachable: even weight 1.0 measures ~22, so the
+        # cap binds, 1.0 is kept, and the residual records the shortfall.
+        self.assertEqual(solve["targetBMI"], 24.0)
+        self.assertTrue(solve["capped"])
+        self.assertGreaterEqual(solve["weightMacro"], 1.0)
+        self.assertLess(solve["achievedBMI"], solve["targetBMI"])
+        self.assertAlmostEqual(
+            solve["residualBMI"],
+            solve["targetBMI"] - solve["achievedBMI"],
+            places=9,
+        )
+        waist = solve["waistCircumferenceCm"]
+        self.assertGreater(waist["solved"], waist["weight0"])
+        check = manifest.get("absoluteCheck")
+        self.assertIsInstance(check, dict)
+        assert isinstance(check, dict)
+        # Linear 25->35 wk MINT interpolation at 34 wk; REPORTED, not solved.
+        self.assertAlmostEqual(check["mintWaistCm"], 101.86, delta=0.01)
+        self.assertEqual(check["mintSDCm"], 7.1)
+        self.assertAlmostEqual(
+            check["zScore"],
+            (check["solvedPregnantWaistCm"] - check["mintWaistCm"]) / 7.1,
+            places=9,
+        )
+
     def test_target_ratio_dispatch_is_pure_and_gestation_gated(self) -> None:
         self.assertIsNone(GEN_MESH.pregnancy_target_ratio({}))
         self.assertIsNone(GEN_MESH.pregnancy_target_ratio({"height_cm": 166}))

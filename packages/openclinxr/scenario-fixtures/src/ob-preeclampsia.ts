@@ -52,12 +52,18 @@ export const obPreeclampsiaScenario = draftScenario({
         skin_tone: "warm_light",
         eye_color: "brown",
         // Gestation drives Anny's stomach-pregnant-incr local change. generate_mesh.py
-        // solves its weight (1.3066 for this body) so that waist girth over the
+        // solves its weight (2.5625 for this body) so that waist girth over the
         // non-pregnant waist is 1.190, the MINT cohort tape ratio at 34 vs 15 weeks
         // (Ramirez et al., Eur J Clin Nutr 2026;80:833, PMC13493314, Table 2: 85.6 /
         // 94.3 / 102.7 cm at 15 / 25 / 35 wk). Hip ratio is capped at 1.023. The solve
         // is deterministic: same case, same weight. It is recorded in
         // ob_patient_aisha_v1.anny_manifest.json#pregnancySolve.
+        // Age maps piecewise-linear through the MakeHuman-anchored (years, macro)
+        // points (34 y -> 0.7128, not 34/90); the Anny weight macro is bisected
+        // against the model's own BMI tape and caps at the authored maximum 1.0
+        // (target BMI 24, achieved 22.15, residual recorded, no extrapolation).
+        // Both are recorded in the manifest (#ageSolve, #weightSolve) beside the
+        // reported-only MINT absolute check (#absoluteCheck).
         gestational_weeks: 34,
         african: 0.05,
         asian: 0.3,
