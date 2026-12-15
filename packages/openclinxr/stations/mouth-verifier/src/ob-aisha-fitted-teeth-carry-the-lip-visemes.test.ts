@@ -48,7 +48,9 @@ const COUPLER_ORDER = [
 // (S0c landed-channel probe on the shipped Aisha GLB); the store is
 // machine-local so the value is a literal here, never read at test time.
 // TOL below is the landed R1 TOL (the-tongue-channel-reads test, "R1 fresh-read").
-const PREFIX_REST_SIL_DIFF_MM = 2.743145412381722;
+// Re-pinned on the 2026-12-15 Anny-rebuilt body (was 2.743145412381722 on the old body); the
+// rest tongue tip now sits 0.60 mm behind the incisor crown.
+const PREFIX_REST_SIL_DIFF_MM = -0.5956957838897381;
 const TOL_MM = 0.05;
 // S0-measured contributions beside the Aisha value (not gated): Kevin
 // -5.048165122516963, physician -5.073511817019721, via the same

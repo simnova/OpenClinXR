@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { resolveMorphTarget } from "@openclinxr/asset-registry";
 import {
   applyLipPurseToRoot,
+  LIP_PURSE_TABLE,
+  lipPurseActorIdOf,
   lipPurseWeights,
   type LipPurseTable,
 } from "./lip-purse-rounding.js";
@@ -99,5 +101,24 @@ describe("lip purse rounding (b1)", () => {
     expect(expected).toBeGreaterThan(0);
     expect(mesh.morphTargetInfluences[1]).toBeGreaterThan(0);
     expect(mesh.morphTargetInfluences[1]).toBeCloseTo(expected ?? 0, 6);
+  });
+
+  it("per-actor gain: Aisha's U purse is 1.4x the shared pick, her O and every other actor unchanged", () => {
+    const u = { viseme_U: 1 };
+    const o = { viseme_O: 1 };
+    const shared = lipPurseWeights(u, LIP_PURSE_TABLE)["mouth-pursing"]!;
+    expect(shared).toBeGreaterThan(0);
+    expect(lipPurseWeights(u, LIP_PURSE_TABLE, "patient_aisha_khan_v1")["mouth-pursing"]).toBeCloseTo(shared * 1.4, 12);
+    expect(lipPurseWeights(o, LIP_PURSE_TABLE, "patient_aisha_khan_v1")).toEqual(lipPurseWeights(o, LIP_PURSE_TABLE));
+    for (const actorId of [undefined, "ob_nurse_williams_v1", "parent_tara_johnson_v1"]) {
+      expect(lipPurseWeights(u, LIP_PURSE_TABLE, actorId)).toEqual(lipPurseWeights(u, LIP_PURSE_TABLE));
+    }
+  });
+
+  it("the actor id comes from the root's openClinXrActorId stamp", () => {
+    expect(lipPurseActorIdOf({ userData: { openClinXrActorId: "patient_aisha_khan_v1" } })).toBe("patient_aisha_khan_v1");
+    expect(lipPurseActorIdOf({ userData: {} })).toBeUndefined();
+    expect(lipPurseActorIdOf({ userData: { openClinXrActorId: "" } })).toBeUndefined();
+    expect(lipPurseActorIdOf(null)).toBeUndefined();
   });
 });

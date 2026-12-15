@@ -8,6 +8,7 @@ import { Matrix4, Vector3 } from "three";
 import {
   applyLipBoneRoundingToRoot,
   applyNamedSpeechVisemes,
+  lipPurseActorIdOf,
   lipPurseWeights,
 } from "@openclinxr/xr-dialogue/package-viseme";
 import type { HeadlessScene } from "./headless-scene.js";
@@ -96,7 +97,7 @@ function poseForMeasure(
   if (purse) {
     const dict = scene.body.skinned.morphTargetDictionary ?? {};
     const influences = scene.body.skinned.morphTargetInfluences ?? [];
-    const amounts = lipPurseWeights(drive.weights, purse);
+    const amounts = lipPurseWeights(drive.weights, purse, lipPurseActorIdOf(scene.root));
     for (const key of ["mouth-pursing", "mouth-protusion"] as const) {
       const index = dict[key];
       if (typeof index === "number" && index >= 0 && index < influences.length) {

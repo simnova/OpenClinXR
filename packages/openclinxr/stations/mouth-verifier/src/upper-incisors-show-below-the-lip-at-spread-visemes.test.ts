@@ -35,11 +35,12 @@ const CELLS: Array<{ asset: string; viseme: string; preFixCentralDisplayMm: numb
 const ACTORS = [
   {
     asset: "mpfb-ob-patient-aisha",
-    aaCentralMm: 2.57,
-    edgeYMm: -33.287,
-    edgeZMm: 93.152,
-    crownHeightMm: 11.18,
-    expectedECentralMm: 1.211,
+    // Re-pinned on the 2026-12-15 Anny-rebuilt body (was 2.57 / -33.287 / 93.152 / 11.18 / 1.211 on the old body).
+    aaCentralMm: 2.951,
+    edgeYMm: -27.203,
+    edgeZMm: 85.984,
+    crownHeightMm: 11.119,
+    expectedECentralMm: 1.813,
   },
   {
     asset: "mpfb-peds-nurse-kevin",
