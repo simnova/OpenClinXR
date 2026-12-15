@@ -16,6 +16,12 @@ describe("ui-admin Vite local API proxy", () => {
     expect(openClinXrApiProxy).not.toHaveProperty("/scenarios");
   });
 
+  it("proxies recipe-graph still/file endpoints to the recipe server", () => {
+    expect(openClinXrApiProxy).toMatchObject({
+      "/api/recipe": { target: "http://127.0.0.1:8787", changeOrigin: true },
+    });
+  });
+
   it("allows local browser smoke runs to point the dev proxy at a non-default API port", () => {
     expect(createOpenClinXrApiProxy("http://127.0.0.1:3001")).toMatchObject({
       "/admin": { target: "http://127.0.0.1:3001", changeOrigin: true },

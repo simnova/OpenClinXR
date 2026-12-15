@@ -24,6 +24,10 @@
       "types": "./dist/faculty-compile-lock-types-entry.d.ts",
       "default": "./dist/faculty-compile-lock-types-entry.js"
     },
+    "./recipe-graph": {
+      "types": "./dist/recipe-graph-entry.d.ts",
+      "default": "./dist/recipe-graph-entry.js"
+    },
     "./review-replay-readiness-summary-panel": {
       "types": "./dist/review-replay-readiness-summary-panel-entry.d.ts",
       "default": "./dist/review-replay-readiness-summary-panel-entry.js"
@@ -48,6 +52,7 @@
     "@openclinxr/asset-registry": "workspace:*",
     "@openclinxr/domain": "workspace:*",
     "@openclinxr/exam-assembly": "workspace:*",
+    "@openclinxr/factory-station-core": "workspace:*",
     "@openclinxr/graphql": "workspace:*",
     "@openclinxr/review-workflow": "workspace:*",
     "@openclinxr/scenario-fixtures": "workspace:*",
@@ -55,6 +60,7 @@
     "@openclinxr/ui-route-shared": "workspace:*",
     "@openclinxr/ui-shared": "workspace:*",
     "@openclinxr/xr-sync-client": "workspace:*",
+    "@xyflow/react": "^12.11.5",
     "antd": "catalog:",
     "react": "19.2.8",
     "react-dom": "19.2.8",

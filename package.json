@@ -44,6 +44,7 @@
     "pages:validate": "tsx tools/openclinxr/evidence/check-github-pages-site.ts",
     "pages:sync-evidence-links": "tsx tools/openclinxr/evidence/sync-github-pages-evidence-links.ts",
     "arena:iwsdk:dev": "pnpm --filter @openclinxr/ui-xr-iwsdk-spike dev",
+    "recipe:ui": "pnpm --filter @openclinxr/ui-admin dev",
     "iwsdk:verify": "pnpm --filter @openclinxr/iwsdk-spike typecheck && pnpm --filter @openclinxr/iwsdk-spike test && pnpm iwsdk:contract:tests && pnpm iwsdk:preinstall && pnpm iwsdk:preinstall:fixture && pnpm iwsdk:workspace:posture -- --approved-sidecar --approved-phase2-devtools --approved-sharp-libvips-exception --approved-uikitml-spatial-text && pnpm iwsdk:npm-currentness:validate && pnpm iwsdk:evidence:validate && pnpm xr:quest:mr:check -- --input docs/openclinxr/quest-mixed-reality-manual-template.json --output .agent-factory/quest-mixed-reality-manual-template-check.json && pnpm --filter @openclinxr/architecture-rules typecheck && pnpm --filter @openclinxr/architecture-rules test && pnpm agent:sources",
     "local:moonbridge:probe": "tsx tools/openclinxr/evidence/moonbridge-deepseek-direct-probe.ts",
     "local:exam:smoke": "pnpm --filter @openclinxr/test-harness exec vitest run --root . src/station-simulation.test.ts -t \"without cloud services\"",
