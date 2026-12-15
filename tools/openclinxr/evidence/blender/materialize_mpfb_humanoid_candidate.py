@@ -3240,14 +3240,6 @@ EYE_DIAMETER_TARGET_MM = {
     # mpfb-street-adult-male, so adult axial length applies.
     "body2-eyeglobe-base": 24.0,
     "body2-lidconform": 24.0,
-    # aisha-anny-w2: store-side evidence bakes of the measured-reference OB
-    # patient (same adult-female body as mpfb-ob-patient-aisha). Restored after
-    # a47afb5eb: bake1.glb already baked VALID with these rows and bake0 must
-    # share the identical stem treatment for a clean ratio comparison; renaming
-    # to a shipped stem post-hoc would change the stem-derived dermal seed
-    # between the two ratio arms. New keys only — no other actor affected.
-    "bake1": 24.0,
-    "bake0": 24.0,
 }
 
 # ---------------------------------------------------------------------------
