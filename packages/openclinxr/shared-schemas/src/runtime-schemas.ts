@@ -284,10 +284,21 @@ export const ReviewPacketSchema = Type.Object({
   traceQuality: ReviewTraceQualitySchema,
   patientNote: Type.Optional(PatientNoteSchema),
   facultyScoreDraft: FacultyScoreDraftSchema,
-  actorTurnReplays: Type.Optional(Type.Array(FacultyActorTurnReplaySchema)),
-  emotionalTimeline: Type.Optional(Type.Array(EmotionalTimelineEntrySchema)),
-  causalChain: Type.Optional(FacultyCausalChainSchema),
 });
+
+/**
+ * Validation-only shape of an exported packet: the base packet plus the typed
+ * reviewer extensions the review-workflow builder adds. The static ReviewPacket
+ * type stays the base packet; builders keep their own readonly extension types.
+ */
+export const ReviewPacketExportSchema = Type.Composite([
+  ReviewPacketSchema,
+  Type.Object({
+    actorTurnReplays: Type.Optional(Type.Array(FacultyActorTurnReplaySchema)),
+    emotionalTimeline: Type.Optional(Type.Array(EmotionalTimelineEntrySchema)),
+    causalChain: Type.Optional(FacultyCausalChainSchema),
+  }),
+]);
 
 
 
