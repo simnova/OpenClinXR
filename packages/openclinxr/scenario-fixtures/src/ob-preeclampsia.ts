@@ -64,7 +64,7 @@ export const obPreeclampsiaScenario = draftScenario({
         // ob_patient_aisha_v1.anny_manifest.json#pregnancySolve.
         // Operator decision 2026-12-15, verbatim: "go above 1.0 and grade it".
         // The MPFB body overrides the guide's capped 1.0 with --pregnancy-weight
-        // 1.71, a linear extrapolation of the stock stomach-pregnant-incr
+        // 1.48, a linear extrapolation of the stock stomach-pregnant-incr
         // deltas (slider_max raised to the weight). Base-body solve to the
         // MINT 34-wk mean gives w* 1.4763 (mpfb_belly_weight_solve.py).
         // Bracket, measured on the chained body (store
@@ -72,15 +72,15 @@ export const obPreeclampsiaScenario = draftScenario({
         // against the non-pregnant control:
         //   1.00: 93.82 cm / -1.13 / +8.5 cm
         //   1.25: 97.52 cm / -0.61 / +10.66 cm
-        //   1.48: 100.95 cm / -0.13 / +12.72 cm
-        //   1.71: 104.37 cm / +0.35 / +14.77 cm (chosen)
+        //   1.48: 100.95 cm / -0.13 / +12.72 cm (shipped)
+        //   1.71: 104.37 cm / +0.35 / +14.77 cm
         // Graded at native resolution (side, 3/4 and front; rest and posed):
         // no navel stretch, no lateral faceting, no groin crease, no shirt
-        // riding up, and bind a-d ok on all three brackets. The front
-        // waistband drops from 0.961 to 0.938 m under the belly; the back
-        // stays at 0.963. A pre-existing 3-5 px skin spot under the jeans
-        // buckle grows from 21 to 46 px; it is the jeans asset, present at
-        // 1.0. 1.71 is the largest graded weight with no artifact.
+        // riding up, and bind a-d ok on all three brackets. The front-view
+        // abdomen width does not grow at any weight; the 3/4 view reads
+        // broader with weight because the front waistband drops under the
+        // bump (0.961 m at 1.0, 0.938 m at 1.71; back 0.963 m).
+        // Operator decision 2026-12-15, verbatim: "1.48" (chosen over 1.71).
         // The bust grows with pregnancy: cupsize is bisected so the
         // Anthropometry breast-volume ratio (V(c) - V(cupsize 0)) hits 1.187
         // at 34 wk (Wunderle et al., Sci Rep 2020;10:5171, PMC7083828, CGATE

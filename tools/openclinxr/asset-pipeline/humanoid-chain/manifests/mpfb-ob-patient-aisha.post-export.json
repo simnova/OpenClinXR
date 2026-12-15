@@ -46,11 +46,11 @@
    "28716",
    "--pregnancy-from-reference",
    "--pregnancy-weight",
-   "1.71",
+   "1.48",
    "--lower-mhclo",
    "/Volumes/files/src/openclinxr/.openclinxr-local/provider-cache/garments/sources/makehuman-pants02/clothes/elvs_jeans_bootcut/elvs_jeans_bootcut.mhclo"
   ],
-  "provenance": "W8 bracket bake 2026-12-15, belly 1.71 per operator decision 2026-12-15 \"go above 1.0 and grade it\" (store/aisha-anny-2026-12-14/w8/b1.71/mpfb-ob-patient-aisha.glb, sha256 01dc63a407dc074f4c412d3afa011b9b5d0a1ce9772a898ffb9368c167fb6db4); carried verbatim, never executed by the chain (post-materialize replay only)",
+  "provenance": "W8 bracket bake 2026-12-15, belly 1.48 per operator decisions 2026-12-15 \"go above 1.0 and grade it\" then \"1.48\" (store/aisha-anny-2026-12-14/w8/b1.48/mpfb-ob-patient-aisha.glb, sha256 06657718d902f0fc7d4538a11981999958cd712abb512351c76962d6dec6f6b0); carried verbatim, never executed by the chain (post-materialize replay only)",
   "tool": "tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py"
  },
  "stages": [
