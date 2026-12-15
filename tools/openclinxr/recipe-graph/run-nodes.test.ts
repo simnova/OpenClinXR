@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -89,5 +89,45 @@ describe("run-nodes copyBefore", () => {
     const rec = runner.getRun("copy-miss", runId);
     expect(rec?.status).toBe("failed");
     expect(rec?.nodes[0]?.status).toBe("failed");
+  });
+});
+
+describe("run-nodes dir outputs", () => {
+  // Mimics the LOD catalog tool: it refuses an output directory that already exists.
+  const refuseExisting = (dir: string): string[] => [
+    "node",
+    "-e",
+    `const fs=require("node:fs"); if (fs.existsSync(${JSON.stringify(dir)})) { console.error("Output directory already exists"); process.exit(1); } fs.mkdirSync(${JSON.stringify(dir)}); fs.writeFileSync(${JSON.stringify(join(dir, "lod0.glb"))}, "x");`,
+  ];
+
+  it("a node whose dir output already exists re-runs: the dir is cleared before spawn", { timeout: 30000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-run-dir-"));
+    const catalog = join(runDir, "stem", "humanoid_lod", "catalog");
+    mkdirSync(catalog, { recursive: true });
+    writeFileSync(join(catalog, "stale.txt"), "stale");
+    const node = fileNode("lod", refuseExisting(catalog), [{ name: "catalog", kind: "dir", path: catalog, resolvedPath: catalog, exists: true }]);
+    const graph: RecipeGraph = { schema: "openclinxr.recipe-graph.v1", scenarioId: "dir-test", runDir, nodes: [node], edges: [] };
+    const runner = new RunManager({ repoRoot: runDir });
+    for (let i = 0; i < 2; i++) {
+      const { runId } = runner.startRun("dir-test", graph, "lod");
+      await waitFor(runner, "dir-test", runId);
+      expect(runner.getRun("dir-test", runId)?.status).toBe("ok");
+    }
+    expect(existsSync(join(catalog, "stale.txt"))).toBe(false);
+    expect(existsSync(join(catalog, "lod0.glb"))).toBe(true);
+  });
+
+  it("a dir output outside runDir is never cleared", { timeout: 30000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-run-dir-in-"));
+    const outside = join(mkdtempSync(join(tmpdir(), "rg-run-dir-out-")), "catalog");
+    mkdirSync(outside, { recursive: true });
+    writeFileSync(join(outside, "keep.txt"), "keep");
+    const node = fileNode("lod", refuseExisting(outside), [{ name: "catalog", kind: "dir", path: outside, resolvedPath: outside, exists: true }]);
+    const graph: RecipeGraph = { schema: "openclinxr.recipe-graph.v1", scenarioId: "dir-out", runDir, nodes: [node], edges: [] };
+    const runner = new RunManager({ repoRoot: runDir });
+    const { runId } = runner.startRun("dir-out", graph, "lod");
+    await waitFor(runner, "dir-out", runId);
+    expect(runner.getRun("dir-out", runId)?.status).toBe("failed");
+    expect(readFileSync(join(outside, "keep.txt"), "utf8")).toBe("keep");
   });
 });

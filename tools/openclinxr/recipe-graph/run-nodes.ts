@@ -7,8 +7,8 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import { copyFile, mkdir, open, stat, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { copyFile, mkdir, open, rm, stat, writeFile } from "node:fs/promises";
+import { dirname, isAbsolute, join, relative } from "node:path";
 
 import type { RecipeGraph } from "./types.js";
 
@@ -38,6 +38,12 @@ export interface RunRecord {
   order: string[];
   status: "running" | "ok" | "failed";
   nodes: RunNodeRecord[];
+}
+
+/** True when child is strictly below root (not root itself, not a sibling). */
+export function isInside(root: string, child: string): boolean {
+  const rel = relative(root, child);
+  return rel !== "" && !rel.startsWith("..") && !isAbsolute(rel);
 }
 
 export function runLogPath(runDir: string, runId: string, nodeId: string): string {
@@ -210,6 +216,12 @@ export class RunManager {
         nr.startedAt = new Date().toISOString();
         await this.persist(record);
         for (const out of node.outputs) {
+          // A re-run must start from an empty output dir: tools such as the
+          // LOD catalog refuse an existing one. Only paths inside this
+          // scenario's runDir are cleared; shipped assets are never touched.
+          if (out.kind === "dir" && isInside(record.runDir, out.resolvedPath)) {
+            await rm(out.resolvedPath, { recursive: true, force: true });
+          }
           await mkdir(dirname(out.resolvedPath), { recursive: true });
         }
         // D2 copy-first: in-place tools edit only the node's own output, so
