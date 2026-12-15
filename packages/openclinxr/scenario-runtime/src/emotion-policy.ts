@@ -47,6 +47,31 @@ const DEFAULT_EMOTION_POLICY: CaseEmotionPolicy = {
   ],
 };
 
+const warnedInvalidEmotionPolicyScenarioIds = new Set<string>();
+const warnedInvalidEmotionPolicyScenarios = new WeakSet<object>();
+
+function warnInvalidEmotionPolicyOnce(scenario: Scenario, errors: string[]): void {
+  const scenarioId = typeof scenario.scenarioId === "string" && scenario.scenarioId.length > 0
+    ? scenario.scenarioId
+    : undefined;
+  if (scenarioId !== undefined) {
+    if (warnedInvalidEmotionPolicyScenarioIds.has(scenarioId)) {
+      return;
+    }
+    warnedInvalidEmotionPolicyScenarioIds.add(scenarioId);
+  } else {
+    if (warnedInvalidEmotionPolicyScenarios.has(scenario)) {
+      return;
+    }
+    warnedInvalidEmotionPolicyScenarios.add(scenario);
+  }
+
+  const paths = [...new Set(errors.map((error) => error.split(" ", 1)[0] || "/"))].sort();
+  console.warn(
+    `[scenario-runtime:invalid-emotion-policy] scenario=${scenarioId ?? "unavailable"} paths=${paths.join(",")}`,
+  );
+}
+
 /**
  * Resolve the CaseEmotionPolicy for a scenario.
  *
@@ -60,6 +85,7 @@ export function resolveCaseEmotionPolicy(scenario: Scenario): CaseEmotionPolicy 
     if (result.ok) {
       return scenario.emotionPolicy;
     }
+    warnInvalidEmotionPolicyOnce(scenario, result.errors);
   }
   return DEFAULT_EMOTION_POLICY;
 }
