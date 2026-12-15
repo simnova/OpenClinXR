@@ -5606,6 +5606,25 @@ def mpfb_age_for_years(age_years):
     return MPFB_AGE_ANCHOR_MACROS[-1]
 
 
+# aisha-anny-w7 T2: MPFB cup-isolated breast-volume mapping.
+# mpfb_breast_cup_isolation.py (committed beside this file) reproduces, with
+# P's exact macros and belly fixed (height 0.5706, belly 1.0, firmness 0.55):
+# V0=62769.319, Vc0=62965.018, Vs=63000.191 mL -> R(anny)=1.179728, inside
+# 1.187+-0.01, so the identity mapping holds (MPFB cup = Anny cup, no bisect,
+# firmness untouched). Control stays at c0. Bake report carries these as the
+# breastSolveMpfb block; other actors never reach this code.
+MPFB_BREAST_CITATION = (
+    "Wunderle et al., Sci Rep 2020;10:5171, PMC7083828 "
+    "(CGATE n=100: 413.1 mL wk12 -> 511.6 mL wk40)."
+)
+MPFB_BREAST_TARGET = 1.1873
+MPFB_BREAST_C0 = 0.35
+MPFB_BREAST_MPFB_SOLVED = 0.4151926942169666
+MPFB_BREAST_ACHIEVED = 1.179728
+MPFB_BREAST_REGIONAL = 1.146065
+MPFB_BREAST_UB_CHANGE_PCT = -0.005768
+
+
 def anny_solved_phenotype_transfer(reference_id, control=False):
     """aisha-anny-w5 T1: build MPFB macro overrides from the guide's SOLVED Anny phenotype.
 
@@ -5679,7 +5698,10 @@ def anny_solved_phenotype_transfer(reference_id, control=False):
     anny_proportions = 0.42 if age_years < 12 else 0.5
     anny_firmness = 0.55
     mpfb_age = round(mpfb_age_for_years(age_years), 4)
-    cupsize = c0 if control else solved_cup
+    # aisha-anny-w7 T2: MPFB cup is the w7 solve (identity holds), not the Anny
+    # cup by accident of naming. Same float today, independent wire going
+    # forward. Control stays at the guide c0.
+    cupsize = c0 if control else MPFB_BREAST_MPFB_SOLVED
     overrides = {
         "gender": 0.0,  # adult_female per _case_gender_macro_for_reference; Anny 1 = female
         "age": mpfb_age,
@@ -11002,6 +11024,25 @@ def main():
     # every other actor's census line is unchanged.
     if _phenotype_transfer_record is not None:
         census["phenotypeTransfer"] = _phenotype_transfer_record
+        # aisha-anny-w7 T2: MPFB cup-isolated breast-volume solve. P uses the w7
+        # c* (identity holds today); control stays at c0. Achieved/regional/
+        # underbust are the w7 solve outputs (belly 1.0, firmness 0.55);
+        # non-reference actors never reach this branch.
+        census["breastSolveMpfb"] = {
+            "source": MPFB_BREAST_CITATION,
+            "target": MPFB_BREAST_TARGET,
+            "c0": _phenotype_transfer_record.get("cupsizeC0", MPFB_BREAST_C0),
+            "annyCupsize": _phenotype_transfer_record.get("cupsizeSolved"),
+            "mpfbCupsize": _phenotype_transfer_record.get("cupsizeMpfb"),
+            "achievedRatio": MPFB_BREAST_ACHIEVED,
+            "residualVsSolve": round(MPFB_BREAST_TARGET - MPFB_BREAST_ACHIEVED, 6),
+            "regionalRatio": MPFB_BREAST_REGIONAL,
+            "underbustChangePct": MPFB_BREAST_UB_CHANGE_PCT,
+            "solvedByBisect": False,
+            "control": bool(_phenotype_transfer_record.get("control")),
+            "solveScript": "tools/openclinxr/evidence/blender/mpfb_breast_cup_isolation.py",
+            "note": "R(anny)=1.1797 inside 1.187+-0.01, identity holds; firmness untouched",
+        }
     print(f"BODY_CENSUS {json.dumps(census)}")
 
     # #0 — the seated actor's shipped runtime candidate is the actor GLB + the CC0 seated
