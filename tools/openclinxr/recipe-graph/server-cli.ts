@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 
 import { createRecipeServer } from "./server.js";
 import type { RecipeFetchHandler } from "./server.js";
+import { defaultRenderStill } from "./stills.js";
 import type { RecipeGraph } from "./types.js";
 import { WriteBackError } from "./write-back.js";
 
@@ -142,6 +143,7 @@ function main(): void {
     overridesFile: (scenarioId: string) => join(RECIPES_DIR, `${scenarioId}.recipe.json`),
     listScenarios: listScenariosFromGrep,
     repoRoot: REPO_ROOT,
+    renderStill: (glb, outDir) => defaultRenderStill(glb, outDir),
   });
   const server = createServer((httpReq, httpRes) => {
     void handleOne(httpReq, httpRes, handler);
