@@ -12,6 +12,7 @@ export type {
   RecipeNode,
   RecipeOutputDef,
   RecipeOutputKind,
+  RecipeParamDryRunResponse,
   RecipeParamView,
   RecipeParamWriteResponse,
   RecipeRunNodeStatus,

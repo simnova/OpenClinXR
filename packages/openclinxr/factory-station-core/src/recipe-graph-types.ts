@@ -238,3 +238,18 @@ export type RecipeRunStatusResponse = {
   status: string;
   nodes: RecipeRunNodeStatus[];
 };
+
+/**
+ * PUT /api/recipe/:id/param with `dryRun: true` returns this and writes nothing.
+ * `unified` is a unified diff of the one file the write would change (case .ts or
+ * recipe override json); `before`/`after` are the param's value at the pointer.
+ */
+export type RecipeParamDryRunResponse = {
+  dryRun: true;
+  file: string;
+  kind: "case" | "override";
+  pointer: string;
+  before: unknown;
+  after: unknown;
+  unified: string;
+};
