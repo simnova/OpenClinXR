@@ -36,6 +36,23 @@
       "ProductionStationId",
       "factoryStationSchemas",
       "productionStationIds"
+    ],
+    "./recipe-graph": [
+      "ArgparseDescription",
+      "ArgparseParam",
+      "ParamSource",
+      "RecipeEdge",
+      "RecipeGraph",
+      "RecipeNode",
+      "RecipeOutputDef",
+      "RecipeOutputKind",
+      "RecipeParamView",
+      "RecipeParamWriteResponse",
+      "RecipeRunNodeStatus",
+      "RecipeRunStartResponse",
+      "RecipeRunStatusResponse",
+      "RecipeScenarioSummary",
+      "RecipeStepDef"
     ]
   }
 }

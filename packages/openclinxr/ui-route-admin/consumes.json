@@ -132,6 +132,44 @@
     ]
   },
   {
+    "provider": "@openclinxr/factory-station-core",
+    "entrypoint": "./recipe-graph",
+    "names": [
+      {
+        "name": "RecipeParamView",
+        "kind": "type"
+      },
+      {
+        "name": "RecipeNode",
+        "kind": "type"
+      },
+      {
+        "name": "RecipeEdge",
+        "kind": "type"
+      },
+      {
+        "name": "RecipeGraph",
+        "kind": "type"
+      },
+      {
+        "name": "RecipeScenarioSummary",
+        "kind": "type"
+      },
+      {
+        "name": "RecipeParamWriteResponse",
+        "kind": "type"
+      },
+      {
+        "name": "RecipeRunStartResponse",
+        "kind": "type"
+      },
+      {
+        "name": "RecipeRunStatusResponse",
+        "kind": "type"
+      }
+    ]
+  },
+  {
     "provider": "@openclinxr/graphql",
     "entrypoint": ".",
     "names": [

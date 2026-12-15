@@ -7,10 +7,18 @@ import { CaseAuthoringWorkbench } from "@openclinxr/ui-route-admin/case-authorin
 import type { FacultyCompileLockClient } from "@openclinxr/ui-route-admin/faculty-compile-lock-types";
 import { type AdminControlPlaneClient, buildAdminGraphqlEndpoint, compileEncounterWorld, createAdminControlPlaneClient } from "@openclinxr/ui-route-shared";
 import { ConfigProvider, Layout, Space, Tag, Typography } from "antd";
-import { useMemo } from "react";
+import { lazy, Suspense, useMemo } from "react";
 import { BrowserRouter, Link, MemoryRouter, Route, Routes } from "react-router";
 
 const { Content, Sider } = Layout;
+
+const RecipeGraphRoute = lazy(() =>
+  import("@openclinxr/ui-route-admin/recipe-graph").then((module) => ({ default: module.RecipeGraphRoute })),
+);
+
+const RecipeScenarioPickerRoute = lazy(() =>
+  import("@openclinxr/ui-route-admin/recipe-graph").then((module) => ({ default: module.RecipeScenarioPickerRoute })),
+);
 
 type AdminAppProps = {
   router?: "browser" | "memory";
@@ -82,6 +90,16 @@ export function AdminApp({ router = "memory", initialPath = "/", controlPlaneCli
                   </ReviewReplayWorkbenchProvider>
                 } />
                 <Route path="/faculty-review" element={<FacultyReviewRoute />} />
+                <Route path="/recipe" element={
+                  <Suspense fallback={<div>Loading recipe graph…</div>}>
+                    <RecipeScenarioPickerRoute />
+                  </Suspense>
+                } />
+                <Route path="/recipe/:scenarioId" element={
+                  <Suspense fallback={<div>Loading recipe graph…</div>}>
+                    <RecipeGraphRoute />
+                  </Suspense>
+                } />
                 {/* SeedBlueprintWorkbench owns its own factory-run fetch, world-compile wiring,
                     SeedWorldviewQueue, and snapshot UI. The composition root passes only the
                     client surface and env-derived config. */}

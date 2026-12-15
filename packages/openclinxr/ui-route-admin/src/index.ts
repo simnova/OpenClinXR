@@ -36,6 +36,13 @@ export const adminWorkbenchRoutes = createRouteManifest([
     description: "Join a finished encounter room as faculty, read each station's turns and score, and finalize the review.",
     capabilityTags: ["Colyseus"],
   },
+  {
+    id: "recipe-graph",
+    path: "/recipe",
+    label: "Recipe graph",
+    description: "Inspect the compiled station-step graph for a scenario, edit params, and run the factory from a node.",
+    capabilityTags: ["React Flow", "RecipeGraph"],
+  },
 ]);
 
 export const adminPublicationGates = Object.freeze([

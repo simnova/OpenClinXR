@@ -31,6 +31,10 @@
     "./faculty-compile-lock-types": [
       "FacultyCompileLockClient"
     ],
+    "./recipe-graph": [
+      "RecipeGraphRoute",
+      "RecipeScenarioPickerRoute"
+    ],
     "./review-replay-readiness-summary-panel": [
       "ReviewReplayReadinessSummaryPanel"
     ],

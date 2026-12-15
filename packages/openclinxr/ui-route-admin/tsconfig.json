@@ -35,6 +35,9 @@
       "path": "../exam-assembly"
     },
     {
+      "path": "../factory-station-core"
+    },
+    {
       "path": "../graphql"
     },
     {
