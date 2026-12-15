@@ -25,6 +25,7 @@ import { findEquipmentSubject, resolveExistingViewPaths } from "../../../package
 import { occlusionExcludesParam, roomChainRecipeFor } from "../../../packages/openclinxr/factory-stations/src/room_chain/recipes.js";
 import { equipmentGeneratePayloadFromSpec } from "../factory/plan-equipment-would-invoke.js";
 import { describeTool, REPO } from "./describe.js";
+import { annotateNodeStates, type Stamp } from "./node-state.js";
 import { annyGuideStep } from "./steps/anny-guide.js";
 import { caseSkinStep } from "./steps/case-skin.js";
 import { castBindCheckStep } from "./steps/cast-bind-check.js";
@@ -432,6 +433,7 @@ function buildRegistryNode(
     outputs,
     copyBefore,
     command,
+    state: { kind: "cached", reason: "compiled", commandHash: "" },
   };
 
   // Anny solved fields: a previous run's manifest records them; surface the
@@ -660,6 +662,7 @@ function buildPostExportNode(ctx: Ctx, actor: ActorRecord, stem: string, stage: 
     outputs,
     copyBefore,
     command,
+    state: { kind: "cached", reason: "compiled", commandHash: "" },
   };
   ctx.nodes.push(node);
   ctx.byStep.set(node.stepId, node);
@@ -850,6 +853,7 @@ function buildCatalogNode(ctx: Ctx, step: RecipeStepDef, key: CatalogNodeKey): R
     params,
     outputs,
     command,
+    state: { kind: "cached", reason: "compiled", commandHash: "" },
   };
   ctx.nodes.push(node);
   return node;
@@ -985,5 +989,15 @@ export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptio
     buildCatalogNode(ctx, equipmentGenerateStep, { kind: "equipment", subjectId: m.subjectId, equipmentIndex: m.index });
   }
 
-  return { schema: "openclinxr.recipe-graph.v1", scenarioId, runDir, nodes: ctx.nodes, edges: ctx.edges };
+  const graph: RecipeGraph = { schema: "openclinxr.recipe-graph.v1", scenarioId, runDir, nodes: ctx.nodes, edges: ctx.edges };
+  return annotateNodeStates(graph, (nodeId): Stamp | undefined => {
+    try {
+      const stamp = JSON.parse(readFileSync(join(runDir, "stamps", `${nodeId}.json`), "utf8")) as Partial<Stamp>;
+      if (stamp.nodeId !== nodeId || typeof stamp.runId !== "string" || (stamp.status !== "ok" && stamp.status !== "failed")
+        || typeof stamp.endedAt !== "string" || typeof stamp.commandHash !== "string" || (stamp.logTail !== undefined && typeof stamp.logTail !== "string")) return undefined;
+      return stamp as Stamp;
+    } catch {
+      return undefined;
+    }
+  });
 }

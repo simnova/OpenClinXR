@@ -18,6 +18,7 @@ function fileNode(nodeId: string, command: string[], outputs: RecipeNode["output
     params: [],
     outputs,
     command,
+    state: { kind: "cached", reason: "test", commandHash: "" },
     ...extra,
   };
 }
@@ -64,6 +65,10 @@ describe("run-nodes copyBefore", () => {
     // The consumer's command read the copied file: the copy landed before spawn.
     expect(readFileSync(witnessed, "utf8")).toBe("upstream-bytes");
     expect(readFileSync(runLogPath(runDir, runId, "consumer"), "utf8")).toContain("exit code 0");
+    const producerStamp = JSON.parse(readFileSync(join(runDir, "stamps", "producer.json"), "utf8"));
+    const consumerStamp = JSON.parse(readFileSync(join(runDir, "stamps", "consumer.json"), "utf8"));
+    expect(producerStamp.status).toBe("ok");
+    expect(consumerStamp.commandHash).toHaveLength(64);
   });
 
   it("a missing copy source fails the node instead of spawning the tool", { timeout: 30000 }, async () => {
@@ -89,6 +94,9 @@ describe("run-nodes copyBefore", () => {
     const rec = runner.getRun("copy-miss", runId);
     expect(rec?.status).toBe("failed");
     expect(rec?.nodes[0]?.status).toBe("failed");
+    const stamp = JSON.parse(readFileSync(join(runDir, "stamps", "consumer.json"), "utf8"));
+    expect(stamp.status).toBe("failed");
+    expect(stamp.logTail.length).toBeGreaterThan(0);
   });
 });
 

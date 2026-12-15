@@ -34,6 +34,7 @@ function buildGraph(): RecipeGraph {
         params: [],
         outputs: [{ name: "case_artifact", kind: "json", path: "{runDir}/case.json", resolvedPath: "/runs/demo/case.json", exists: true }],
         command: ["python", "fetch_case.py"],
+        state: { kind: "cached", reason: "fixture", commandHash: "fetch" },
       },
       {
         nodeId: "build-body",
@@ -119,6 +120,7 @@ function buildGraph(): RecipeGraph {
           { name: "body", kind: "glb", path: "{runDir}/body.glb", resolvedPath: "/runs/demo/body.glb", exists: true },
         ],
         command: ["python", "build_body.py"],
+        state: { kind: "cached", reason: "fixture", commandHash: "body" },
         seededPicks: [{ pointer: "/phenotype/build", value: "tall", seed: 7, note: "D13 pick" }],
       },
       {
@@ -149,6 +151,7 @@ function buildGraph(): RecipeGraph {
         ],
         outputs: [{ name: "preview", kind: "image", path: "{runDir}/preview.png", resolvedPath: "/runs/demo/preview.png", exists: true }],
         command: ["blender", "bake_preview"],
+        state: { kind: "cached", reason: "fixture", commandHash: "preview" },
       },
     ],
     edges: [

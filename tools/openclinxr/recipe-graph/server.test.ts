@@ -64,6 +64,7 @@ function testNode(
     params,
     outputs: [{ name: "out", kind: "other", path: `{runDir}/outs/${nodeId}.out`, resolvedPath: out, exists: false }],
     command,
+    state: { kind: "cached", reason: "test", commandHash: "" },
   };
 }
 

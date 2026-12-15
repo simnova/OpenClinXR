@@ -11,6 +11,7 @@ import { copyFile, mkdir, open, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative } from "node:path";
 
 import type { RecipeGraph } from "./types.js";
+import { commandHash } from "./node-state.js";
 
 export class RunError extends Error {
   readonly status: number;
@@ -203,6 +204,25 @@ export class RunManager {
     }
   }
 
+  private async persistStamp(graph: RecipeGraph, record: RunRecord, nr: RunNodeRecord): Promise<void> {
+    const node = graph.nodes.find((candidate) => candidate.nodeId === nr.nodeId);
+    if (!node || !nr.endedAt || (nr.status !== "ok" && nr.status !== "failed")) return;
+    try {
+      const logTail = nr.status === "failed" ? await readLogTail(runLogPath(record.runDir, record.runId, nr.nodeId), 2048) : undefined;
+      await mkdir(join(record.runDir, "stamps"), { recursive: true });
+      await writeFile(join(record.runDir, "stamps", `${nr.nodeId}.json`), `${JSON.stringify({
+        nodeId: nr.nodeId,
+        runId: record.runId,
+        status: nr.status,
+        endedAt: nr.endedAt,
+        commandHash: commandHash(node),
+        ...(logTail === undefined ? {} : { logTail }),
+      }, null, 2)}\n`);
+    } catch (err) {
+      console.error(`[recipe] failed to persist node stamp: ${String(err)}`);
+    }
+  }
+
   private async execute(graph: RecipeGraph, record: RunRecord): Promise<void> {
     try {
       await mkdir(join(record.runDir, "runs", record.runId), { recursive: true });
@@ -236,10 +256,12 @@ export class RunManager {
         nr.endedAt = new Date().toISOString();
         if (code === 0) {
           nr.status = "ok";
+          await this.persistStamp(graph, record, nr);
           await this.persist(record);
           continue;
         }
         nr.status = "failed";
+        await this.persistStamp(graph, record, nr);
         record.status = "failed";
         let rest = false;
         for (const later of record.nodes) {
@@ -257,7 +279,19 @@ export class RunManager {
     } catch (err) {
       record.status = "failed";
       for (const nr of record.nodes) {
-        if (nr.status === "pending" || nr.status === "running") nr.status = "failed";
+        if (nr.status === "running") {
+          nr.status = "failed";
+          nr.endedAt = new Date().toISOString();
+          const log = runLogPath(record.runDir, record.runId, nr.nodeId);
+          try {
+            await writeFile(log, `[recipe] failed before spawn: ${String(err)}\n`);
+          } catch {
+            // The run record remains the fallback if the log directory is unavailable.
+          }
+          await this.persistStamp(graph, record, nr);
+        } else if (nr.status === "pending") {
+          nr.status = "failed";
+        }
       }
       console.error(`[recipe] run ${record.runId} crashed: ${String(err)}`);
       await this.persist(record);

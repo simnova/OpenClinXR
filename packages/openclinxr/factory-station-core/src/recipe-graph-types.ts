@@ -172,6 +172,19 @@ export type RecipeNode = {
   copyBefore?: { from: string; to: string };
   /** The argv the run endpoint spawns for this node, resolved. */
   command: string[];
+  /** Server-computed freshness state for the recipe graph UI. */
+  state: {
+    kind: "cached" | "stale" | "missing" | "failed";
+    reason: string;
+    commandHash: string;
+    lastRun?: {
+      runId: string;
+      status: "ok" | "failed";
+      endedAt: string;
+      commandHash: string;
+      logTail?: string;
+    };
+  };
   seededPicks?: Array<{ pointer: string; value: unknown; seed: unknown; note: string }>;
 };
 
