@@ -1,6 +1,8 @@
 import {
   createBunRealtimeVoiceGatewayPostureInputFromEnvironment,
   createBunServerConfig,
+  parsePort,
+  registerApiSignalHandlers,
 } from "@openclinxr/rest";
 import { createOpenClinXrApiStartup, type StartedOpenClinXrApi } from "./api-bootstrap.js";
 
@@ -9,7 +11,7 @@ type BunRuntime = {
     port: number;
     fetch: (request: Request, server: BunServer) => Response | Promise<Response> | undefined;
     websocket: ReturnType<typeof createBunServerConfig>["websocket"];
-  }) => { url?: URL; port?: number };
+  }) => { url?: URL; port?: number; stop(closeActiveConnections?: boolean): void | Promise<void> };
 };
 
 type BunServer = {
@@ -46,8 +48,9 @@ async function resolveBunStartup(): Promise<StartedOpenClinXrApi> {
 
 const pythonBackendWebSocketUrl = process.env["OPENCLINXR_PYTHON_VOICE_BACKEND_WS_URL"];
 const startup = await resolveBunStartup();
+await startup.app.start();
 const config = createBunServerConfig(startup, {
-  port: Number(process.env["PORT"] ?? 3000),
+  port: parsePort(),
   ...(pythonBackendWebSocketUrl ? { pythonBackendWebSocketUrl } : {}),
 });
 const server = bun.serve({
@@ -62,6 +65,13 @@ const server = bun.serve({
     return config.fetch(request);
   },
   websocket: config.websocket,
+});
+registerApiSignalHandlers({
+  process,
+  app: startup.app,
+  closeServer: async () => {
+    await server.stop(true);
+  },
 });
 
 console.log(`OpenClinXR Bun/Hono API listening on ${server.url?.toString() ?? `http://localhost:${config.port}`}`);

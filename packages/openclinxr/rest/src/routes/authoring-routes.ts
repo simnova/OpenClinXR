@@ -1,6 +1,7 @@
 import { routeById } from "@openclinxr/rest";
 import { type Scenario, validateScenario } from "@openclinxr/shared-schemas";
 import type { Hono } from "hono";
+import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";
 import type { ApiAppVariables } from "../api-types.js";
 import { coerceAuthoredScenarioWrite } from "../scenario-review-promotion.js";
@@ -12,7 +13,7 @@ export function registerAuthoringRoutes(app: Hono<{ Variables: ApiAppVariables }
   registerScenarioProposalRoutes(app, ctx);
 
   app.post(routeById("save-authored-scenario").path, async (context) => {
-    const body = (await context.req.json().catch(() => ({}))) as { scenario?: unknown };
+    const body = (await readJsonBody(context)) as { scenario?: unknown };
     const validation = validateScenario(body.scenario);
     if (!validation.ok) {
       return context.json({ error: "invalid_scenario", details: validation.errors }, 400);

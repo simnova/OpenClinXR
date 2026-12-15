@@ -11,6 +11,7 @@ import {
   type FrozenActorTurnPlan,
 } from "@openclinxr/capability-gateway";
 import type { Hono } from "hono";
+import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";
 import type { ApiAppVariables } from "../api-types.js";
 
@@ -72,7 +73,7 @@ export function registerDialogueSeedAuthoringRoutes(
       );
     }
 
-    const body = await context.req.json().catch(() => ({}));
+    const body = await readJsonBody(context);
     const parsed = parsePreviewBody(body);
     if (!parsed.ok) {
       return context.json(parsed.failure, 400);

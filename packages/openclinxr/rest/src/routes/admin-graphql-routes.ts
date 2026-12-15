@@ -3,6 +3,7 @@ import { createGraphqlCodegenPlan, executeAdminGraphql, openClinXrAdminSchemaSdl
 import { adminGraphqlDocuments } from "@openclinxr/graphql/documents";
 import { routeById } from "@openclinxr/rest";
 import type { Hono } from "hono";
+import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";
 import { createAdminGraphqlRoot, isFacultyOnlyGraphqlOperation, recordGraphqlOperationSpan } from "../api-route-support.js";
 import { isRecord } from "../api-support.js";
@@ -23,7 +24,7 @@ export function registerAdminGraphqlRoutes(app: Hono<{ Variables: ApiAppVariable
   app.get(routeById("admin-graphql-documents").path, (context) => context.json(adminGraphqlDocuments));
 
   app.post(routeById("admin-graphql-execute").path, async (context) => {
-    const body = (await context.req.json().catch(() => ({}))) as {
+    const body = (await readJsonBody(context)) as {
       query?: unknown;
       variables?: unknown;
       operationName?: unknown;

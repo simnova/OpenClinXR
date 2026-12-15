@@ -7,6 +7,7 @@ import {
 import type {
   ApiPersistenceSink,
   ApiAppOptions,
+  ComposedApiApp,
 } from "@openclinxr/rest";
 export type {
   RuntimeTraceEvents,
@@ -76,11 +77,20 @@ export function createApiApp(
   persistence: ApiPersistenceSink = {},
   options: ApiAppOptions = {},
 ): ApiApp {
+  return createComposedApiApp(runtime, persistence, options).app;
+}
+
+/** Compose the process-owned app together with its ordered lifecycle. */
+export function createComposedApiApp(
+  runtime: ScenarioRuntime = createDefaultScenarioRuntime(),
+  persistence: ApiPersistenceSink = {},
+  options: ApiAppOptions = {},
+): ComposedApiApp {
   return ApiApplication.create()
     .withContext(runtime, persistence, options)
     .withCoreMiddleware()
     .withRoutes(registerAllRoutes)
-    .build().app;
+    .build();
 }
 
 /** Route registration surface — one line per domain (routes still inline here are mid-migration). */
@@ -106,49 +116,6 @@ function registerAllRoutes(app: ApiApp, ctx: ApiAppContext): void {
   registerWorldCompileRoutes(app, bridge);
   registerFactoryRunTableRoutes(app, bridge);
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 

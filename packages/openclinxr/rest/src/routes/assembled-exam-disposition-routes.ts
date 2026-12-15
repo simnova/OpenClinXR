@@ -1,5 +1,6 @@
 import { hasFacultyAccess } from "@openclinxr/auth";
 import type { Hono } from "hono";
+import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";
 import type { ApiAppVariables } from "../api-types.js";
 import { createScenarioRuntimeDurableStoreFromApiPersistence } from "../runtime-durable-store.js";
@@ -52,7 +53,7 @@ export function registerAssembledExamDispositionRoutes(
       return context.json({ error: "invalid_exam_run", reason: "examRunId_required" }, 400);
     }
 
-    const body = (await context.req.json().catch(() => ({}))) as Record<string, unknown>;
+    const body = (await readJsonBody(context)) as Record<string, unknown>;
     const result = await appendAssembledExamFacultyDispositionCommand(
       stores,
       examRunId,

@@ -2,6 +2,7 @@ import { hasFacultyAccess } from "@openclinxr/auth";
 import { routeById } from "@openclinxr/rest";
 import { buildFacultyScoreDraft, buildReviewDecisionDraft, FACULTY_SCORE_DRAFT_NOT_EVIDENCE_FOR } from "@openclinxr/review-workflow";
 import type { Hono } from "hono";
+import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";
 import { coerceRubricScores, createApiFacultyScoreDraftRecord, denyIfCannotReadStationRun, persistTraceSnapshot, sessionErrorResponse, summarizeClinicalEventReviewProjections, summarizeReviewReplayReadiness } from "../api-route-support.js";
 import { isRecord, parseStringArray } from "../api-support.js";
@@ -76,7 +77,7 @@ export function registerReviewRoutes(app: Hono<{ Variables: ApiAppVariables }>, 
     }
 
     const stationRunId = context.req.param("stationRunId");
-    const body = (await context.req.json().catch(() => ({}))) as {
+    const body = (await readJsonBody(context)) as {
       reviewerId?: unknown;
       comments?: unknown;
       rubricScores?: unknown;
@@ -131,7 +132,7 @@ export function registerReviewRoutes(app: Hono<{ Variables: ApiAppVariables }>, 
     }
 
     const stationRunId = context.req.param("stationRunId");
-    const body = (await context.req.json().catch(() => ({}))) as {
+    const body = (await readJsonBody(context)) as {
       reviewerId?: unknown;
       comments?: unknown;
       rubricScores?: unknown;

@@ -7,6 +7,7 @@
     ".": "./src/index.ts"
   },
   "scripts": {
+    "start": "tsx src/server.ts",
     "dev": "tsx src/server.ts",
     "dev:node": "tsx src/server.ts",
     "dev:bun": "bun src/bun-server.ts",

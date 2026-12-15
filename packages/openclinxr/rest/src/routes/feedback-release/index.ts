@@ -1,6 +1,7 @@
 import { type AuthIdentity, hasFacultyAccess } from "@openclinxr/auth";
 import type { AssembledExamReviewPacket } from "@openclinxr/review-workflow";
 import type { Hono } from "hono";
+import { readJsonBody } from "../../json-body.js";
 import type { ApiAppContext } from "../../api-app-context.js";
 import type { ApiAppVariables } from "../../api-types.js";
 import {
@@ -44,7 +45,7 @@ export function registerFeedbackReleaseRoutes(
       return context.json({ error: "invalid_exam_run", reason: "examRunId_required" }, 400);
     }
 
-    const body = (await context.req.json().catch(() => ({}))) as Record<string, unknown>;
+    const body = (await readJsonBody(context)) as Record<string, unknown>;
     if (overwriteAttempt(body)) {
       return conflict(context, "overwrite_refused", "cannot_replace_evidence_or_trail");
     }
@@ -152,7 +153,7 @@ export function registerFeedbackReleaseRoutes(
       return context.json({ error: "invalid_exam_run", reason: "examRunId_required" }, 400);
     }
 
-    const body = (await context.req.json().catch(() => ({}))) as Record<string, unknown>;
+    const body = (await readJsonBody(context)) as Record<string, unknown>;
     const releaseId = typeof body["releaseId"] === "string" ? body["releaseId"].trim() : "";
     const withdrawnAt = typeof body["withdrawnAt"] === "string" ? body["withdrawnAt"].trim() : "";
     if (releaseId.length === 0) {

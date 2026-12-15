@@ -1,11 +1,12 @@
 import { serve } from "@hono/node-server";
+import { parsePort, registerApiSignalHandlers } from "@openclinxr/rest";
 import {
   createNodeServerConfig,
   createOpenClinXrApiStartup,
   type StartedOpenClinXrApi,
 } from "./api-bootstrap.js";
 
-const port = Number(process.env["PORT"] ?? 3000);
+const port = parsePort();
 
 async function resolveStartup(): Promise<StartedOpenClinXrApi> {
   if (process.env["OPENCLINXR_PERSISTENCE"] !== "mongodb") {
@@ -27,5 +28,13 @@ async function resolveStartup(): Promise<StartedOpenClinXrApi> {
 }
 
 const startup = await resolveStartup();
-serve(createNodeServerConfig(startup, { port }));
+await startup.app.start();
+const server = serve(createNodeServerConfig(startup, { port }));
+registerApiSignalHandlers({
+  process,
+  app: startup.app,
+  closeServer: () => new Promise<void>((resolve, reject) => {
+    server.close((error) => error ? reject(error) : resolve());
+  }),
+});
 console.log(`OpenClinXR API listening on http://localhost:${port}`);

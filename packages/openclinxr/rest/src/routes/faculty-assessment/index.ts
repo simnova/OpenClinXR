@@ -1,6 +1,7 @@
 import { type AuthIdentity, hasFacultyAccess } from "@openclinxr/auth";
 import type { AssembledExamReviewPacket } from "@openclinxr/review-workflow";
 import type { Hono } from "hono";
+import { readJsonBody } from "../../json-body.js";
 import type { ApiAppContext } from "../../api-app-context.js";
 import type { ApiAppVariables } from "../../api-types.js";
 import type {
@@ -77,7 +78,7 @@ export function registerFacultyAssessmentRoutes(
     if (examRunId.length === 0) {
       return context.json({ error: "invalid_exam_run", reason: "examRunId_required" }, 400);
     }
-    const body = (await context.req.json().catch(() => ({}))) as Record<string, unknown>;
+    const body = (await readJsonBody(context)) as Record<string, unknown>;
     if (overwriteAttempt(body) || sealCarriesWriteCommand(body)) {
       return conflict(context, "overwrite_refused", "seal_is_a_separate_command");
     }
@@ -150,7 +151,7 @@ export function registerFacultyAssessmentRoutes(
     if (examRunId.length === 0) {
       return context.json({ error: "invalid_exam_run", reason: "examRunId_required" }, 400);
     }
-    const body = (await context.req.json().catch(() => ({}))) as Record<string, unknown>;
+    const body = (await readJsonBody(context)) as Record<string, unknown>;
     if (overwriteAttempt(body)) {
       return conflict(context, "overwrite_refused", "cannot_replace_evidence_or_trail");
     }

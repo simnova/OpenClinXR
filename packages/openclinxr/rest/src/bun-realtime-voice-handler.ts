@@ -1,4 +1,5 @@
 import { supportedRealtimeVoiceControlTypes } from "./protocol-posture-readers.js";
+import { parsePort } from "./port.js";
 /**
  * Bun realtime voice WebSocket handler and server config (moved from apps/api composition root).
  *
@@ -324,7 +325,7 @@ export function createBunServerConfig(
   return {
     runtime: "bun-hono",
     fetch: startup.fetch,
-    port: options.port ?? Number(process.env["PORT"] ?? 3000),
+    port: options.port ?? parsePort(),
     websocketPath: "/voice/realtime/ws",
     canUpgradeWebSocketRequest: isRealtimeVoiceWebSocketUpgradeRequest,
     websocket: createBunRealtimeVoiceWebSocketHandler(websocketOptions),

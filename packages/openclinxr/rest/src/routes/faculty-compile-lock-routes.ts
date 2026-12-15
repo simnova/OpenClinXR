@@ -1,6 +1,7 @@
 import { hasFacultyAccess } from "@openclinxr/auth";
 import { routeById } from "@openclinxr/rest";
 import type { Hono } from "hono";
+import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";
 import type { ApiAppVariables, ApiFacultyCompileLockRecord } from "../api-types.js";
 import {
@@ -31,7 +32,7 @@ export function registerFacultyCompileLockRoutes(
       return context.json({ error: "forbidden", reason: "faculty_role_required" }, 403);
     }
 
-    const body = (await context.req.json().catch(() => ({}))) as {
+    const body = (await readJsonBody(context)) as {
       scenarioId?: unknown;
       nodeId?: unknown;
       locked?: unknown;

@@ -5,6 +5,7 @@ import { buildDynamicEncounterFactoryPlanningProjection, scenarioBank } from "@o
 import { resolveScenarioById, type ScenarioCatalogPort } from "@openclinxr/scenario-runtime";
 import { createRealtimeVoiceGatewayPosture, selectRealtimeVoiceProtocol } from "@openclinxr/voice-gateway";
 import type { Hono } from "hono";
+import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";
 import { checklist, isRawUiXrManualPerformancePayload, isRuntimeRealismEvidenceInputReviewDecision, isRuntimeVisualEvidenceAttachment, uniqueStrings } from "../api-route-support.js";
 import { attachMaterializationAttachmentPlanSummary, attachMaterializationEvidenceAttachmentSummary, attachMaterializationInputManifestSummary, attachMaterializationInputReviewDecisionRecord, attachPedsHumanoidMaterializationHandoff, attachRuntimeEvidenceCaptureScaffold, attachRuntimeRealismEvidenceInputDraft, attachRuntimeRealismEvidenceInputReviewDecisionRecord, attachRuntimeVisualEvidenceAttachmentActionPacket, attachRuntimeVisualEvidenceAttachmentRecord, attachRuntimeVisualEvidenceAttachmentSummary, buildRuntimeRealismEvidenceAttachmentSummary, buildRuntimeRealismEvidenceInputReviewDecisionRecord, buildRuntimeVisualEvidenceAttachmentActionPacket, buildRuntimeVisualEvidenceAttachmentRecord, isRecord, readMaterializationAttachmentPlanSummaryForScenario, readMaterializationEvidenceAttachmentSummaryForScenario, readMaterializationInputManifestSummaryForScenario, readRepoGeneratedJsonIfExists, readRuntimeEvidenceCaptureScaffoldForScenario, realtimeVoiceProtocolPreference } from "../api-support.js";
@@ -179,7 +180,7 @@ export function registerRuntimeEvidenceRoutes(app: Hono<{ Variables: ApiAppVaria
   });
 
   app.post(routeById("submit-runtime-realism-evidence-input-review").path, async (context) => {
-    const body = (await context.req.json().catch(() => ({}))) as { scenarioId?: unknown; decisions?: unknown };
+    const body = (await readJsonBody(context)) as { scenarioId?: unknown; decisions?: unknown };
     const scenarioId = typeof body.scenarioId === "string" ? body.scenarioId : "peds_asthma_parent_anxiety_v1";
     const decisions = Array.isArray(body.decisions) ? body.decisions.filter(isRuntimeRealismEvidenceInputReviewDecision) : [];
     runtimeRealismEvidenceInputReviewDecisions.push(...decisions);
@@ -191,7 +192,7 @@ export function registerRuntimeEvidenceRoutes(app: Hono<{ Variables: ApiAppVaria
   });
 
   app.post(routeById("submit-runtime-visual-evidence-attachment").path, async (context) => {
-    const body = (await context.req.json().catch(() => ({}))) as { scenarioId?: unknown; attachments?: unknown };
+    const body = (await readJsonBody(context)) as { scenarioId?: unknown; attachments?: unknown };
     const scenarioId = typeof body.scenarioId === "string" ? body.scenarioId : ctx.state.runtimeRealismEvidenceInputReviewDecisionRecord?.scenarioId ?? "peds_asthma_parent_anxiety_v1";
     if (isRecord(body) && isRawUiXrManualPerformancePayload(body)) {
       return context.json({

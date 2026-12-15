@@ -12,6 +12,7 @@ import {
   resumeAssembledExam,
 } from "@openclinxr/scenario-runtime";
 import type { Hono } from "hono";
+import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";
 import { denyIfCannotReadStationRun, isExamForm } from "../api-route-support.js";
 import { isRecord } from "../api-support.js";
@@ -51,7 +52,7 @@ export function registerAssembledExamRunRoutes(
   const durable = createScenarioRuntimeDurableStoreFromApiPersistence(persistence);
 
   app.post(ASSEMBLED_EXAM_RUNS_PATH, async (context) => {
-    const body = (await context.req.json().catch(() => ({}))) as {
+    const body = (await readJsonBody(context)) as {
       learnerId?: unknown;
       consentAccepted?: unknown;
       examRunId?: unknown;
@@ -139,7 +140,7 @@ export function registerAssembledExamRunRoutes(
     if (examRunId.length === 0) {
       return context.json({ error: "invalid_exam_run", reason: "examRunId_required" }, 400);
     }
-    const body = (await context.req.json().catch(() => ({}))) as {
+    const body = (await readJsonBody(context)) as {
       examRunId?: unknown;
       learnerId?: unknown;
       stationRunId?: unknown;

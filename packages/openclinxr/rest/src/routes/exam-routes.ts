@@ -12,6 +12,7 @@ import {
 import { routeById } from "@openclinxr/rest";
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures";
 import type { Hono } from "hono";
+import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";
 import { createSeedStationRunQueueSnapshot, isExamForm } from "../api-route-support.js";
 import type { ApiAppVariables } from "../api-types.js";
@@ -54,7 +55,7 @@ export function registerExamRoutes(app: Hono<{ Variables: ApiAppVariables }>, ct
   });
 
   app.post(routeById("create-step2cs-seed-station-run-queue-snapshot").path, async (context) => {
-    const body = (await context.req.json().catch(() => ({}))) as {
+    const body = (await readJsonBody(context)) as {
       snapshotId?: unknown;
       createdAt?: unknown;
       reviewerId?: unknown;
@@ -77,7 +78,7 @@ export function registerExamRoutes(app: Hono<{ Variables: ApiAppVariables }>, ct
     //   blueprint (stationCount.ok false / assemblyIssues) — fail soft, not throw. Rejected:
     //   shrinking the blueprint to approved-only (hides incomplete capacity); including drafts
     //   (breaks approval gate); throwing when pool is short (breaks 1-approved pilot demos).
-    const body = (await context.req.json().catch(() => ({}))) as {
+    const body = (await readJsonBody(context)) as {
       examFormId?: string;
       stationCount?: unknown;
     };
@@ -99,7 +100,7 @@ export function registerExamRoutes(app: Hono<{ Variables: ApiAppVariables }>, ct
   });
 
   app.post(routeById("exam-form-version-drift").path, async (context) => {
-    const body = (await context.req.json().catch(() => ({}))) as { form?: unknown };
+    const body = (await readJsonBody(context)) as { form?: unknown };
     if (!isExamForm(body.form)) {
       return context.json({ error: "invalid_exam_form" }, 400);
     }
