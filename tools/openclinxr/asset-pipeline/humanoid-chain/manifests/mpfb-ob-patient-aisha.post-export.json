@@ -16,7 +16,7 @@
   {
    "id": "L6",
    "name": "sweater-shoulder-rehide",
-   "note": "NOT NEEDED on P, and unrunnable: rehide-aisha-shoulder-skin.py refuses any input whose sha256 is not the pinned pre-image 37e905ea9fa0d4f3664d95a1c34ab45219a77ed63a46b496b0bb1a063443ce9 (P sha256 dbc6b705887a42ef08eee8a00c8ae070aa83d3b5a154baca258db44cd19a86cc); the 20-face S2 selection is ordinals of the old byte stream and P wears the toigo t-shirt, not the green sweater the selection was measured under. No shoulder poke-through is visible on P stills; the t-shirt upper-back slit (T3 defect) is a different region and is assessed on F.",
+   "note": "NOT NEEDED on P, and unrunnable: rehide-aisha-shoulder-skin.py refuses any input whose sha256 is not its recorded pre-image (the old body's bytes); the 20-face S2 selection is ordinals of the old byte stream and P wears the toigo t-shirt, not the green sweater the selection was measured under. No shoulder poke-through is visible on P stills; the t-shirt upper-back slit (T3 defect) is a different region and is assessed on F.",
    "reason": "other"
   },
   {
@@ -50,7 +50,7 @@
    "--lower-mhclo",
    "/Volumes/files/src/openclinxr/.openclinxr-local/provider-cache/garments/sources/makehuman-pants02/clothes/elvs_jeans_bootcut/elvs_jeans_bootcut.mhclo"
   ],
-  "provenance": "W8 bracket bake 2026-12-15, belly 1.48 per operator decisions 2026-12-15 \"go above 1.0 and grade it\" then \"1.48\" (store/aisha-anny-2026-12-14/w8/b1.48/mpfb-ob-patient-aisha.glb, sha256 06657718d902f0fc7d4538a11981999958cd712abb512351c76962d6dec6f6b0); carried verbatim, never executed by the chain (post-materialize replay only)",
+  "provenance": "W8 bracket bake 2026-12-15, belly 1.48 per operator decisions 2026-12-15 \"go above 1.0 and grade it\" then \"1.48\" (store/aisha-anny-2026-12-14/w8/b1.48/mpfb-ob-patient-aisha.glb); carried verbatim, never executed by the chain (post-materialize replay only)",
   "tool": "tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py"
  },
  "stages": [

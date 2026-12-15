@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
  */
 const HERE = dirname(fileURLToPath(import.meta.url));
 // anny/ sits one level shallower than teeth-swap/, whose known-good root
-// (makeclothes/fit-cli.ts:41) climbs four levels; climb four here.
+// (makeclothes/fit-cli.ts) climbs four levels; climb four here.
 const REPO_ROOT = path.resolve(HERE, "..", "..", "..", "..");
 
 describe("anny generate_mesh python suite", () => {
