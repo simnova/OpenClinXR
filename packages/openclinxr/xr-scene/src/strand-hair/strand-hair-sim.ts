@@ -15,6 +15,11 @@ const WIND_FREQ = 1.7;
 const SWING = 0.25;
 /** Head speed (m/s) the hair reacts to; a faster move is an animation jump and carries the hair along. */
 const MAX_HEAD_SPEED = 1;
+/** Gravity pre-load: settle iterations, frames per iteration, and upright falloff. */
+const PRELOAD_ITERS = 4;
+const PRELOAD_FRAMES = 250;
+const PRELOAD_FALLOFF = 12;
+const PRELOAD_CAP = 0.05;
 
 export type StrandHairSimOptions = {
   wind?: number;
@@ -40,6 +45,7 @@ export class StrandHairSim {
   private readonly corr: Float64Array;
   private readonly pin: Uint8Array;
   private readonly reach: Float64Array;
+  private readonly preload: Float64Array;
   private readonly shellK: Float32Array | null;
   private readonly shellEl: number;
   private readonly shellAz: number;
@@ -109,6 +115,74 @@ export class StrandHairSim {
     }
     this.boundRadius = bound + data.frizz + 0.02;
     this.restHeadLocal = new Float32Array(data.guides);
+    this.preload = new Float64Array(g * p * 3);
+    if (this.gravity) this.calibratePreload();
+  }
+
+  /**
+   * Gravity pre-load: the groom already hangs, so the sim would add sag on
+   * top. Settle with the head at identity (groom frame) with wind off, measure
+   * each point's equilibrium offset, and lift the shape-matching targets by the
+   * opposite. Iterate since the reach clamp and FTL are nonlinear. The lift is
+   * head-local and scaled per-frame by uprightness (see substep), so the
+   * upright equilibrium equals the groom while world-down gravity still acts
+   * when the head tilts or moves.
+   */
+  private calibratePreload(): void {
+    const { guideCount: g, pointsPerGuide: p } = this;
+    const rest = this.data.guides;
+    const savedWind = this.wind;
+    this.wind = 0;
+    const me = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    for (let iter = 0; iter < PRELOAD_ITERS; iter++) {
+      for (let guide = 0; guide < g; guide++) {
+        for (let i = 0; i < p; i++) {
+          const b = (guide * p + i) * 4;
+          const s = (guide * p + i) * 3;
+          const x = rest[b] as number;
+          const y = rest[b + 1] as number;
+          const z = rest[b + 2] as number;
+          this.pos[s] = x;
+          this.pos[s + 1] = y;
+          this.pos[s + 2] = z;
+          this.prev[s] = x;
+          this.prev[s + 1] = y;
+          this.prev[s + 2] = z;
+        }
+      }
+      for (let f = 0; f < PRELOAD_FRAMES; f++) {
+        const t = f / 90;
+        this.substep(me, me, t);
+        this.substep(me, me, t + SUBSTEP);
+      }
+      let maxChange = 0;
+      for (let guide = 0; guide < g; guide++) {
+        for (let i = 0; i < p; i++) {
+          const idx = guide * p + i;
+          const s = idx * 3;
+          if (this.pin[idx] === 1) {
+            this.preload[s] = 0;
+            this.preload[s + 1] = 0;
+            this.preload[s + 2] = 0;
+            continue;
+          }
+          const b = idx * 4;
+          const ox = (this.pos[s] as number) - (rest[b] as number);
+          const oy = (this.pos[s + 1] as number) - (rest[b + 1] as number);
+          const oz = (this.pos[s + 2] as number) - (rest[b + 2] as number);
+          const nx = Math.max(-PRELOAD_CAP, Math.min(PRELOAD_CAP, (this.preload[s] as number) - ox));
+          const ny = Math.max(-PRELOAD_CAP, Math.min(PRELOAD_CAP, (this.preload[s + 1] as number) - oy));
+          const nz = Math.max(-PRELOAD_CAP, Math.min(PRELOAD_CAP, (this.preload[s + 2] as number) - oz));
+          this.preload[s] = nx;
+          this.preload[s + 1] = ny;
+          this.preload[s + 2] = nz;
+          const ch = Math.sqrt(ox * ox + oy * oy + oz * oz);
+          if (ch > maxChange) maxChange = ch;
+        }
+      }
+      if (maxChange < 0.0002) break;
+    }
+    this.wind = savedWind;
   }
 
   /** Pose the guides at the current head transform with zero velocity. */
@@ -234,14 +308,18 @@ export class StrandHairSim {
     const grav = this.gravity ? -GRAVITY : 0;
     const wvx = 0.8 * this.wind;
     const wvz = 0.35 * this.wind;
+    let upY = me[5] as number;
+    if (upY > 1) upY = 1;
+    else if (upY < 0) upY = 0;
+    const kPre = !this.gravity || upY <= 0 ? 0 : upY >= 1 ? 1 : Math.pow(upY, PRELOAD_FALLOFF);
     for (let guide = 0; guide < g; guide++) {
       const gb = guide * p;
       for (let i = 0; i < p; i++) {
         const b = (gb + i) * 4;
-        const x = rest[b] as number;
-        const y = rest[b + 1] as number;
-        const z = rest[b + 2] as number;
         const s = (gb + i) * 3;
+        const x = (rest[b] as number) + (this.preload[s] as number) * kPre;
+        const y = (rest[b + 1] as number) + (this.preload[s + 1] as number) * kPre;
+        const z = (rest[b + 2] as number) + (this.preload[s + 2] as number) * kPre;
         this.target[s] = (me[0] as number) * x + (me[4] as number) * y + (me[8] as number) * z + (me[12] as number);
         this.target[s + 1] = (me[1] as number) * x + (me[5] as number) * y + (me[9] as number) * z + (me[13] as number);
         this.target[s + 2] = (me[2] as number) * x + (me[6] as number) * y + (me[10] as number) * z + (me[14] as number);
@@ -302,9 +380,11 @@ export class StrandHairSim {
         if (this.pin[gb + i] === 1) continue;
         const s = (gb + i) * 3;
         const q = (gb + i - 1) * 3;
-        const tx = (this.target[s] as number) - (this.target[q] as number);
-        const ty = (this.target[s + 1] as number) - (this.target[q + 1] as number);
-        const tz = (this.target[s + 2] as number) - (this.target[q + 2] as number);
+        const rb = (gb + i) * 4;
+        const qb = (gb + i - 1) * 4;
+        const tx = (rest[rb] as number) - (rest[qb] as number);
+        const ty = (rest[rb + 1] as number) - (rest[qb + 1] as number);
+        const tz = (rest[rb + 2] as number) - (rest[qb + 2] as number);
         const restLen = Math.sqrt(tx * tx + ty * ty + tz * tz);
         let dx = (this.pred[s] as number) - (this.pred[q] as number);
         let dy = (this.pred[s + 1] as number) - (this.pred[q + 1] as number);

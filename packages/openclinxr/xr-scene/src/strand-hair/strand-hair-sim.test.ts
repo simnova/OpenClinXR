@@ -79,6 +79,28 @@ function segmentLengths(points: Float32Array, g: number, p: number): number[] {
 }
 
 describe("StrandHairSim", () => {
+  it("preload cancels static gravity sag on a synthetic groom", () => {
+    const data = simData();
+    const sim = new StrandHairSim(data, { wind: 0, gravity: true });
+    const head = new Matrix4();
+    for (let f = 0; f < 300; f++) sim.step(head, 1 / 90, f / 90);
+    const out = new Float32Array(G * P * 4);
+    sim.writeHeadLocal(out);
+    let sum = 0;
+    let max = 0;
+    for (let g = 0; g < G; g++) {
+      const k = (g * P + P - 1) * 4;
+      const d = Math.hypot(
+        (out[k] as number) - (data.guides[k] as number),
+        (out[k + 1] as number) - (data.guides[k + 1] as number),
+        (out[k + 2] as number) - (data.guides[k + 2] as number));
+      sum += d;
+      if (d > max) max = d;
+    }
+    expect(sum / G).toBeLessThanOrEqual(0.001);
+    expect(max).toBeLessThanOrEqual(0.004);
+  });
+
   it("settles back to rest within 5 mm", () => {
     const sim = new StrandHairSim(simData(), { wind: 0, gravity: false });
     const head = new Matrix4();
