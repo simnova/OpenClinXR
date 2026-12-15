@@ -27,20 +27,24 @@
  *                                                # measure only, no bake
  */
 import { execFile, execFileSync } from "node:child_process";
-import { existsSync, readFileSync, copyFileSync, renameSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
+import { copyFileSync, existsSync, renameSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { NodeIO } from "@gltf-transform/core";
-import { decodePng } from "../../evidence/decode-png.js";
 import {
+  planRoomGenerate,
   ROOM_ALBEDO_REL,
   ROOM_OCCLUSION_REL,
-  planRoomGenerate,
   runRoomGenerate,
 } from "@openclinxr/factory-stations";
+import { decodePng } from "../../evidence/decode-png.js";
+import {
+  requireShippedRoomEnvironment,
+  shippedRoomEnvironments,
+} from "./shipped-rooms.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -48,10 +52,19 @@ export const ROOMS_BAKE_SCHEMA_VERSION = "openclinxr.rooms-bake.v1";
 export const ROOMS_BAKE_REPORT_DIR = ".openclinxr/evidence/issue-526";
 export const ROOMS_BAKE_REPORT = `${ROOMS_BAKE_REPORT_DIR}/rooms-bake-report.json`;
 export const ENV_DIR = "apps/ui-xr/public";
-export const ENV_ASSETS_MODULE = "packages/openclinxr/xr-runtime-state/src/infinigen-environment-assets.ts";
 export const ALBEDO_SCRIPT = ROOM_ALBEDO_REL;
 export const OCCLUSION_SCRIPT = ROOM_OCCLUSION_REL;
 export const BLENDER_TIMEOUT_MS = 600_000;
+const ROOMS_BAKE_HELP = [
+  "Usage: pnpm factory:rooms:bake -- [--inspect | --dry-run] [--environment <id>]",
+  "  --inspect  Measure every shipped room without baking",
+  "  --dry-run  Print room-chain plans without writing",
+  "  --environment <id>  Select one shipped room (default: all)",
+].join("\n");
+
+export function roomsBakeHelp(): string {
+  return `${ROOMS_BAKE_HELP}\n  Allowed environments: ${shippedRoomEnvironments().map((room) => room.environmentId).join(", ")}`;
+}
 
 const io = new NodeIO();
 
@@ -84,20 +97,35 @@ export type RoomsBakeReport = {
   verdict: { passed: boolean; blockers: string[] };
 };
 
-/** Parse the `as const` map out of the ui-xr module source — the fleet enumerates what ships. */
+/** Enumerate the same recipe + existing-GLB intersection used by the chain CLI. */
 export function enumerateEnvironments(): RoomRow[] {
-  const src = readFileSync(ENV_ASSETS_MODULE, "utf8");
-  const block = /INFINIGEN_ENVIRONMENT_ASSETS[^{]*\{([\s\S]*?)\n\} as const/u.exec(src)?.[1] ?? "";
-  const rows: RoomRow[] = [];
-  for (const m of block.matchAll(/^\s*([a-z0-9_]+)\s*:\s*"([^"]+)"/gmu)) {
-    const url = m[2]!;
-    if (!url.endsWith(".glb")) continue;
-    // The map holds app-public URLs ("/xr-assets/environment/..."), which resolve to
-    // the ui-xr public dir on disk.
-    rows.push({ envId: m[1]!, glb: url.replace(/^\//u, "") });
-  }
+  const rows = shippedRoomEnvironments().map((room) => ({ envId: room.environmentId, glb: room.glb }));
   rows.sort((a, b) => a.glb.localeCompare(b.glb));
   return rows;
+}
+
+function environmentArg(args: readonly string[]): string | undefined {
+  const index = args.indexOf("--environment");
+  if (index < 0) return undefined;
+  const value = args[index + 1];
+  if (value === undefined || value.startsWith("--")) throw new Error("--environment requires an id");
+  return value;
+}
+
+export function planShippedRooms(environmentId?: string) {
+  const rooms = environmentId === undefined
+    ? shippedRoomEnvironments()
+    : [requireShippedRoomEnvironment(environmentId)];
+  return rooms.map(({ environmentId: id, glb, recipe }) => ({
+    environmentId: id,
+    glb,
+    plan: planRoomGenerate({
+      environmentId: id,
+      infinigenPrompt: recipe.infinigenPrompt,
+      seed: recipe.defaultSeed,
+      layoutVariant: recipe.layoutVariant,
+    }),
+  }));
 }
 
 function sha256(bytes: ArrayBuffer | ArrayBufferView): string {
@@ -242,21 +270,23 @@ async function bakeRoom(room: RoomRow, blenderPath: string): Promise<RoomResult>
 }
 
 export async function runRoomsBakeCli(args = process.argv.slice(2)): Promise<void> {
+  if (args.includes("--help") || args.includes("-h")) {
+    process.stdout.write(`${roomsBakeHelp()}\n`);
+    return;
+  }
   if (args.includes("--dry-run")) {
-    const planned = planRoomGenerate({
-      environmentId: "ed_bay_v1",
-      infinigenPrompt: "exam bay",
-      seed: 1,
-      layoutVariant: "default",
-    });
+    const planned = planShippedRooms(environmentArg(args));
     process.stdout.write(`${JSON.stringify(planned, null, 2)}\n`);
-    if ("issues" in planned) process.exit(2);
+    if (planned.some(({ plan }) => "issues" in plan)) process.exit(2);
     return;
   }
   const inspect = args.includes("--inspect");
   const blenderPath = process.env["BLENDER"] ?? "blender";
-  const rooms = enumerateEnvironments();
-  if (rooms.length === 0) throw new Error(`no environments enumerated from ${ENV_ASSETS_MODULE}`);
+  const selectedEnvironment = environmentArg(args);
+  const rooms = selectedEnvironment === undefined
+    ? enumerateEnvironments()
+    : [requireShippedRoomEnvironment(selectedEnvironment)].map((room) => ({ envId: room.environmentId, glb: room.glb }));
+  if (rooms.length === 0) throw new Error("no shipped room environments found");
 
   const report: RoomsBakeReport = {
     schemaVersion: ROOMS_BAKE_SCHEMA_VERSION,

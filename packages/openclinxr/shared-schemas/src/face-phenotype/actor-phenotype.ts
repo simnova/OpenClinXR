@@ -32,6 +32,15 @@ export const ActorPhenotypeSchema = Type.Object(
     gender_presentation: Type.Optional(Type.String()),
     height_cm: Type.Optional(Type.Number()),
     build: Type.Optional(Type.String()),
+    /** Gestational week for a pregnant actor; drives the Anny pregnancy-belly solve. */
+    gestational_weeks: Type.Optional(Type.Number()),
+    /** Anny race-float triple (D13 random-once ancestry pick, see selection fields). */
+    african: Type.Optional(Type.Number()),
+    asian: Type.Optional(Type.Number()),
+    caucasian: Type.Optional(Type.Number()),
+    /** D13 random-once provenance when the authoring adapter selects ancestry. */
+    ancestry_selection_seed: Type.Optional(Type.String()),
+    ancestry_selection_note: Type.Optional(Type.String()),
     hair_density: Type.Optional(Type.Number()),
     brow_tension: Type.Optional(Type.Number()),
     anxious: Type.Optional(Type.Number()),

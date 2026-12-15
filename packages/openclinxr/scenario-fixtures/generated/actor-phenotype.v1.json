@@ -239,7 +239,17 @@
           "age": 34,
           "height_cm": 166,
           "bmi": 24,
-          "descriptor_derived": true
+          "build": "average_adult",
+          "gender_presentation": "adult_female",
+          "skin_tone": "warm_light",
+          "eye_color": "brown",
+          "hair_color": "dark_brown",
+          "gestational_weeks": 34,
+          "african": 0.05,
+          "asian": 0.3,
+          "caucasian": 0.65,
+          "ancestry_selection_seed": "aisha-anny-r1-2026-12-14",
+          "ancestry_selection_note": "sha256 first uint64 big-endian modulo 3 candidate Anny race-float triples; index 1 of 3"
         }
       },
       "partner_omar_khan_v1": {

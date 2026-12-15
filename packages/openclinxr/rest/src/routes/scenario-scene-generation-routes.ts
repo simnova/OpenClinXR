@@ -2,6 +2,7 @@ import { buildEncounterDynamicBehaviorCoverageSummary, buildEncounterFactorySumm
 import { routeById } from "@openclinxr/rest";
 import { buildScenarioBankExamSequenceProjection, createLearnerScenarioView, edChestPainScenario, evaluateScenarioBankMaturity, scenarioBank } from "@openclinxr/scenario-fixtures";
 import type { Hono } from "hono";
+import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";
 import { approvedRuntimeAssetReviewEvidence, buildAssetReleaseLadderReplayProjection, buildHumanReviewActions, buildScenarioReviewGateSummary, createSeedBankAssetReadiness, createSeedBankEnvironmentGenerationQueue, createSeedBankEnvironmentWorkOrderQueue, createSeedBankSceneGenerationPipelineQueue, hasApprovedRuntimeAssetReviewEvidence, isMaterializationInputReviewDecision, isRuntimeAssetReviewDecision, parsePublicationTargetUse, parseReviewerEvidence, uniqueStrings } from "../api-route-support.js";
 import { buildMaterializationInputReviewActionPacket, buildMaterializationInputReviewDecisionRecord, buildRuntimeRealismEvidenceAttachmentSummary, buildRuntimeVisualEvidenceAttachmentActionPacket, readMaterializationEvidenceAttachmentSummaryForScenario, readMaterializationInputManifestSummaryForScenario, readRuntimeEvidenceCaptureScaffoldForScenario } from "../api-support.js";
@@ -32,7 +33,7 @@ export function registerScenarioSceneGenerationRoutes(app: Hono<{ Variables: Api
   }));
 
   app.post(routeById("create-scenario-scene-generation-request").path, async (context) => {
-    const body = (await context.req.json().catch(() => ({}))) as { scenarioId?: unknown };
+    const body = (await readJsonBody(context)) as { scenarioId?: unknown };
     const scenarioId = typeof body.scenarioId === "string" ? body.scenarioId : "";
     const pipelineQueue = createSeedBankSceneGenerationPipelineQueue();
     const workOrder = pipelineQueue.workOrders.find((candidate) => candidate.scenarioId === scenarioId);
@@ -76,7 +77,7 @@ export function registerScenarioSceneGenerationRoutes(app: Hono<{ Variables: Api
 
   app.post(routeById("submit-scenario-scene-generation-request-review").path, async (context) => {
     const requestId = context.req.param("requestId");
-    const body = (await context.req.json().catch(() => ({}))) as { decisions?: unknown };
+    const body = (await readJsonBody(context)) as { decisions?: unknown };
     const record = sceneGenerationRequests.find((candidate) => candidate.requestId === requestId);
     if (!record) {
       return context.json({ error: "scene_generation_request_not_found", requestId }, 404);
@@ -101,7 +102,7 @@ export function registerScenarioSceneGenerationRoutes(app: Hono<{ Variables: Api
 
   app.post(routeById("submit-scenario-scene-generation-materialization-input-review").path, async (context) => {
     const requestId = context.req.param("requestId");
-    const body = (await context.req.json().catch(() => ({}))) as { decisions?: unknown };
+    const body = (await readJsonBody(context)) as { decisions?: unknown };
     const record = sceneGenerationRequests.find((candidate) => candidate.requestId === requestId);
     if (!record) {
       return context.json({ error: "scene_generation_request_not_found", requestId }, 404);
@@ -283,7 +284,7 @@ export function registerScenarioSceneGenerationRoutes(app: Hono<{ Variables: Api
   app.get(routeById("scenario-asset-readiness").path, (context) => context.json(runtime.assetReadiness()));
 
   app.post(routeById("scenario-publication-readiness").path, async (context) => {
-    const body = (await context.req.json().catch(() => ({}))) as {
+    const body = (await readJsonBody(context)) as {
       targetUse?: unknown;
       reviewerEvidence?: unknown;
     };

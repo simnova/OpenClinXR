@@ -1,6 +1,7 @@
 import { mkdir, readdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { Hono } from "hono";
+import { readJsonBody } from "../json-body.js";
 import { hasFacultyAccess } from "@openclinxr/auth";
 import type { ApiAppVariables } from "../api-types.js";
 import { parseStationPayloads } from "../station-payload-validation.js";
@@ -36,7 +37,7 @@ export function registerWorldCompileRoutes(app: Hono<{ Variables: ApiAppVariable
       return context.json({ error: "forbidden", reason: "faculty_role_required" }, 403);
     }
 
-    const body = (await context.req.json().catch(() => ({}))) as { scenarioId?: unknown; compileNodes?: unknown; infinigenPrompt?: unknown; facultyLocks?: unknown; removedNodeIds?: unknown; stationPayloads?: unknown };
+    const body = (await readJsonBody(context)) as { scenarioId?: unknown; compileNodes?: unknown; infinigenPrompt?: unknown; facultyLocks?: unknown; removedNodeIds?: unknown; stationPayloads?: unknown };
     const scenarioId =
       typeof body.scenarioId === "string" && body.scenarioId.trim().length > 0 ? body.scenarioId.trim() : undefined;
     if (!scenarioId || !SCENARIO_ID_PATTERN.test(scenarioId)) {

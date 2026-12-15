@@ -18,7 +18,8 @@ import {
   MockVoiceProviderAdapter,
   type VoiceProviderAdapter,
 } from "@openclinxr/voice-gateway";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { resolveCaseEmotionPolicy } from "./emotion-policy.js";
 import { createDefaultScenarioRuntime, createDurableStoreFromPersistenceHooks, createScenarioRuntimeWithPersistenceHooks, type DurableStorePersistenceHooks, resolveScenarioById, type ScenarioCatalogPort, ScenarioRuntime, type ScenarioRuntimeActorTurn, type ScenarioRuntimeDurableStore } from "./index.js";
 
 describe("scenario runtime", () => {
@@ -1232,6 +1233,27 @@ describe("scenario runtime", () => {
 
     // resolveCaseEmotionPolicy rejected the invalid policy → default baseline "anxious".
     expect(runtime.getActorEmotion(session.stationRunId, "patient_robert_hayes_v1")).toBe("anxious");
+  });
+
+  it("warns once per scenario when an invalid authored emotionPolicy falls back", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const invalidScenario = {
+      ...edChestPainScenario,
+      scenarioId: "invalid_emotion_policy_warning_v1",
+      emotionPolicy: { baseline: "furious", upperBound: "anxious", lowerBound: "reassured", transitions: [] },
+    } as unknown as Scenario;
+
+    try {
+      resolveCaseEmotionPolicy(invalidScenario);
+      resolveCaseEmotionPolicy(invalidScenario);
+
+      expect(warn).toHaveBeenCalledOnce();
+      expect(warn).toHaveBeenCalledWith(
+        "[scenario-runtime:invalid-emotion-policy] scenario=invalid_emotion_policy_warning_v1 paths=/baseline",
+      );
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it("different actors maintain independent emotion state", async () => {

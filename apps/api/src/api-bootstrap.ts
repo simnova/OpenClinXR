@@ -10,10 +10,12 @@ import {
   type ApiPersistenceSink,
   type ApiScenarioReviewDecisionRecord,
   type ApiStationRunQueueSnapshot,
-  createApiApp,
+  createComposedApiApp,
 } from "./app.js";
 import {
+  type ComposedApiApp,
   createOpenClinXrApiProtocolPosture,
+  parsePort,
   type OpenClinXrApiProtocolPosture,
   type OpenClinXrApiProtocolSupport,
   createOpenClinXrApiProtocolPostureFromEnvironment,
@@ -51,10 +53,12 @@ type ApiStartupContext = {
 };
 
 type ApiApplicationServices = {
+  app: ComposedApiApp;
   fetch: (request: Request) => Response | Promise<Response>;
 };
 
 export type StartedOpenClinXrApi = {
+  app: ComposedApiApp;
   fetch: (request: Request) => Response | Promise<Response>;
   handlerSpecs: AzureFunctionHttpHandlerSpec[];
   infrastructureServiceIds: ApiInfrastructureServiceId[];
@@ -200,6 +204,7 @@ export class OpenClinXrApiStartupBuilder {
     const protocolPosture = context.apiProtocolPosture;
 
     return {
+      app: applicationServices.app,
       fetch: applicationServices.fetch,
       handlerSpecs: [...this.handlerSpecs],
       infrastructureServiceIds: this.infrastructureRegistry.ids(),
@@ -248,7 +253,7 @@ export function createOpenClinXrApiStartup(options: OpenClinXrApiStartupOptions 
  export function createNodeServerConfig(startup: StartedOpenClinXrApi = createOpenClinXrApiStartup().startUp(), options: { port?: number } = {}): NodeServerConfig {
    return {
      fetch: startup.fetch,
-     port: options.port ?? Number(process.env["PORT"] ?? 3000),
+     port: options.port ?? parsePort(),
    };
  }
 
@@ -270,14 +275,15 @@ function defaultContextFactory(
 }
 
 function defaultApplicationServicesFactory(context: ApiStartupContext): ApiApplicationServices {
-  const app = createApiApp(context.runtime, context.persistence, {
+  const app = createComposedApiApp(context.runtime, context.persistence, {
     telemetry: context.telemetry,
     assetGenerationFacade: context.assetGenerationFacade,
     realtimeVoiceGatewayPosture: context.realtimeVoiceGatewayPosture,
     apiProtocolPosture: context.apiProtocolPosture,
   });
   return {
-    fetch: (request) => app.fetch(request),
+    app,
+    fetch: (request) => app.app.fetch(request),
   };
 }
 
@@ -295,7 +301,7 @@ function createSingleUserMemoryPersistenceSink(): ApiPersistenceSink {
   const stationRunQueueSnapshots = new Map<string, ApiStationRunQueueSnapshot>();
   const scenarioReviewDecisions: ApiScenarioReviewDecisionRecord[] = [];
   /** In-memory durable surfaces for Q4 observability (default single-user sink). */
-  const reviewPacketsByStationRunId = new Map<string, unknown[]>();
+  const reviewPacketsByStationRunId = new Map<string, Parameters<NonNullable<ApiPersistenceSink["saveReviewPacket"]>>[1]>();
   const actorTurnsByStationRunId = new Map<string, unknown[]>();
   /**
    * Trace events kept per station run for the default single-user sink.
@@ -333,11 +339,11 @@ function createSingleUserMemoryPersistenceSink(): ApiPersistenceSink {
     saveTraceEvents: (stationRunId, events) => {
       traceEventsByStationRunId.set(stationRunId, [...events]);
     },
+    loadTraceEvents: (stationRunId) => traceEventsByStationRunId.get(stationRunId),
     saveReviewPacket: (stationRunId, packet) => {
-      const packets = reviewPacketsByStationRunId.get(stationRunId) ?? [];
-      packets.push(packet);
-      reviewPacketsByStationRunId.set(stationRunId, packets);
+      reviewPacketsByStationRunId.set(stationRunId, packet);
     },
+    loadReviewPacket: (stationRunId) => reviewPacketsByStationRunId.get(stationRunId),
     saveActorTurn: (stationRunId, turn) => {
       const turns = actorTurnsByStationRunId.get(stationRunId) ?? [];
       turns.push(turn);

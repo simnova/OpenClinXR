@@ -27,6 +27,7 @@ import type { SpeechRecognizer } from "./speech-audio.js";
 import { snapshotState } from "./schema.js";
 import type { ConversationTrace } from "./conversation-trace.js";
 import { applyDialogueSeeds } from "./topic-answers.js";
+import type { EncounterCheckpointStore } from "./encounter-checkpoint.js";
 
 /** Options for booting an in-process encounter server. */
 export interface EncounterServerOptions {
@@ -109,6 +110,8 @@ export interface EncounterServerOptions {
    * Null (default) rejects speech-audio with "speech-recognizer-unavailable".
    */
   speechRecognizer?: SpeechRecognizer;
+  /** Active-room checkpoint port. Reuse the same instance across in-process restarts. */
+  checkpointStore?: EncounterCheckpointStore;
 }
 
 /** Handle to a running encounter server with its bound address. */
@@ -199,8 +202,12 @@ export async function createEncounterServer(
     protected override stationTraceDir = traceDir;
     protected override stationNoteMaxChars = noteMaxChars;
     protected override stationBinding: StationBinding = binding;
+    protected override encounterCheckpointStore = options.checkpointStore ?? null;
   }
   const server = new Server({
+    // dev-server.ts owns SIGTERM/SIGINT. Prevent each in-process server
+    // instance from registering another set of process signal listeners.
+    gracefullyShutdown: false,
     // C33 speech-audio carries up to 480000 PCM bytes per intent; the transport default (4 KB) would drop the room.
     transport: new WebSocketTransport({ server: httpServer, maxPayload: 1024 * 1024 }),
   });
@@ -321,8 +328,11 @@ export async function createEncounterServer(
     async close(): Promise<void> {
       // Flush the trace file before shutdown (same content the room writes on
       // dispose; covers rooms that have not disposed yet).
-      getLatestRoom()?.flushConversationTrace();
+      const room = getLatestRoom();
+      room?.flushConversationTrace();
+      await room?.flushCheckpoint();
       await server.gracefullyShutdown(false);
+      await options.checkpointStore?.flush?.();
     },
   };
 }

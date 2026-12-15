@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { hasFacultyAccess } from "@openclinxr/auth";
 import { validateScenario } from "@openclinxr/shared-schemas";
 import type { Hono } from "hono";
+import { readJsonBody } from "../../json-body.js";
 import type { ApiAppContext } from "../../api-app-context.js";
 import type { ApiAppVariables } from "../../api-types.js";
 import {
@@ -34,7 +35,7 @@ export function registerScenarioProposalRoutes(
     if (!hasFacultyAccess(context.get("identity"))) {
       return context.json(facultyDenied(), 403);
     }
-    const parsed = parseCreateBody(await context.req.json().catch(() => ({})));
+    const parsed = parseCreateBody(await readJsonBody(context));
     if (!parsed.ok) {
       return context.json(
         {
@@ -84,7 +85,7 @@ export function registerScenarioProposalRoutes(
     if (!existing) {
       return context.json({ error: "proposal_not_found" }, 404);
     }
-    const parsed = parsePatchBody(await context.req.json().catch(() => ({})));
+    const parsed = parsePatchBody(await readJsonBody(context));
     if (!parsed.ok) {
       return context.json({ error: parsed.error, reason: parsed.reason }, 400);
     }
@@ -109,7 +110,7 @@ export function registerScenarioProposalRoutes(
     if (existing.status !== "draft") {
       return context.json({ error: "conflict", reason: "proposal_already_approved" }, 409);
     }
-    const parsed = parseApproveBody(await context.req.json().catch(() => ({})));
+    const parsed = parseApproveBody(await readJsonBody(context));
     if (!parsed.ok) {
       return context.json({ error: parsed.error, reason: parsed.reason }, 400);
     }

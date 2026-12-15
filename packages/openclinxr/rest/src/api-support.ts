@@ -547,5 +547,10 @@ export async function recordApiRouteSpan(
     ...(input.errorType ? { errorType: input.errorType } : {}),
   };
 
-  await Promise.resolve(telemetry.recordSpan(span)).catch(() => undefined);
+  await Promise.resolve(telemetry.recordSpan(span)).catch((error: unknown) => {
+    console.warn(
+      "[openclinxr:rest] API route telemetry failed:",
+      error instanceof Error ? error.message : String(error),
+    );
+  });
 }

@@ -1,7 +1,10 @@
-import { createRequire } from "node:module";
+import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { nodeConfig } from "@cellix/config-vitest/node";
 import { defineConfig, mergeConfig } from "vitest/config";
+
+const actorAudioRuntimeDist = fileURLToPath(new URL("./packages/openclinxr/xr-dialogue/dist/actor-audio-runtime.js", import.meta.url));
+const actorAudioRuntimeSource = fileURLToPath(new URL("./packages/openclinxr/xr-dialogue/src/actor-audio-runtime.ts", import.meta.url));
 
 /**
  * Root tools runner. CellixJS: every package mergeConfig(nodeConfig, …).
@@ -10,7 +13,7 @@ import { defineConfig, mergeConfig } from "vitest/config";
  */
 export default mergeConfig(nodeConfig, defineConfig({
   resolve: { alias: {
-    "@openclinxr/xr-dialogue/actor-audio-runtime": createRequire(new URL("./apps/ui-xr/package.json", import.meta.url)).resolve("@openclinxr/xr-dialogue/actor-audio-runtime"),
+    "@openclinxr/xr-dialogue/actor-audio-runtime": existsSync(actorAudioRuntimeDist) ? actorAudioRuntimeDist : actorAudioRuntimeSource,
     "../../../../apps/ui-xr/src/prepared-actor-audio.ts": fileURLToPath(new URL("./apps/ui-xr/tests/actor-audio-compat.ts", import.meta.url)),
     "../../../../apps/ui-xr/src/prepared-actor-audio.js": fileURLToPath(new URL("./apps/ui-xr/tests/actor-audio-compat.ts", import.meta.url)),
     "../../../../apps/ui-xr/src/ordinary-actor-turn-speech.ts": fileURLToPath(new URL("./apps/ui-xr/tests/actor-audio-compat.ts", import.meta.url)),

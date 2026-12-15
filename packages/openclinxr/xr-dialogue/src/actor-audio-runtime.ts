@@ -46,7 +46,7 @@ function retireOwnedActorSession(actorId: string): boolean {
 
 type PreparedActorAudioOutcome =
   | { kind: "audio_started" }
-  | { kind: "refused"; reason: "prepared_audio_unavailable" | "invalid_cues" | "suspended" | "owned_stop_refusal" | "playback_failed" };
+  | { kind: "refused"; reason: "prepared_audio_unavailable" | "prepared_speech_unavailable" | "prepared_speech_replaced" | "invalid_cues" | "suspended" | "owned_stop_refusal" | "playback_failed" };
 
 
 function observePlayer(player: ReturnType<typeof createPlayback>, clockState: { lastContextTime: number; lastPosition: number }): number {
@@ -73,12 +73,16 @@ function startPreparedActorTurnAudioOutcome(ctx: PreparedActorStartContext): Pre
   let slot: LiveSlot | undefined;
   let speech: LiveSlot["activeSpeech"];
   let originalSpeech: LiveSlot["activeSpeech"];
+  let preparedSpeechFailure: "prepared_speech_unavailable" | "prepared_speech_replaced" | undefined;
   let sourceStarted = false;
   let mediaPositionReader: (() => number) | undefined;
   try {
     host.triggerDialogue?.(ctx);
     slot = host.getSlot?.(ctx.actorId) as LiveSlot | undefined;
-    if (!slot?.activeSpeech || slot.activeSpeech.text !== ctx.spokenText) throw new Error("prepared-speech-unavailable");
+    if (!slot?.activeSpeech || slot.activeSpeech.text !== ctx.spokenText) {
+      preparedSpeechFailure = "prepared_speech_unavailable";
+      throw new Error("prepared-speech-unavailable");
+    }
     speech = slot.activeSpeech;
     originalSpeech = { ...speech };
     const genN = (actorGeneration.get(ctx.actorId) ?? 0) + 1;
@@ -112,7 +116,10 @@ function startPreparedActorTurnAudioOutcome(ctx: PreparedActorStartContext): Pre
     sourceStarted = true;
     attempt.nodeSerial = player.nodeSerial();
     if (tapMeta) tapMeta.nodeSerial = player.nodeSerial();
-    if (slot.activeSpeech !== speech || slot.mediaPositionSeconds !== mediaPositionReader || actorGeneration.get(ctx.actorId) !== genN) throw new Error("prepared-speech-replaced");
+    if (slot.activeSpeech !== speech || slot.mediaPositionSeconds !== mediaPositionReader || actorGeneration.get(ctx.actorId) !== genN) {
+      preparedSpeechFailure = "prepared_speech_replaced";
+      throw new Error("prepared-speech-replaced");
+    }
     if (slot.root) slot.root.userData = { ...slot.root.userData, openClinXrPreparedGeneration: generation };
     sessions.set(ctx.actorId, attempt);
     return { kind: "audio_started" };
@@ -125,6 +132,7 @@ function startPreparedActorTurnAudioOutcome(ctx: PreparedActorStartContext): Pre
     attempt?.clock.release();
     if (slot && slot.mediaPositionSeconds === mediaPositionReader) delete slot.mediaPositionSeconds;
     if (slot && ownedSpeech) slot.activeSpeech = sourceStarted ? undefined : originalSpeech;
+    if (preparedSpeechFailure) return { kind: "refused", reason: preparedSpeechFailure };
     return { kind: "refused", reason: "playback_failed" };
   }
 }
@@ -312,7 +320,7 @@ function getAuthoredMaterials(): Array<{ gltfMaterialIndex: number; opacity: num
 type OrdinaryActorTurnSpeechOutcome =
   | { kind: "audio_started" }
   | { kind: "dialogue_only"; reason: "prepared_audio_unavailable" }
-  | { kind: "refused"; reason: "prepared_audio_unavailable" | "invalid_cues" | "suspended" | "owned_stop_refusal" | "playback_failed" | "ordinary_setup_failed" };
+  | { kind: "refused"; reason: "prepared_audio_unavailable" | "prepared_speech_unavailable" | "prepared_speech_replaced" | "invalid_cues" | "suspended" | "owned_stop_refusal" | "playback_failed" | "ordinary_setup_failed" };
 type OrdinaryTurnHostAdapter = {
   readSpeech: (context: PreparedActorStartContext) => { text?: string } | undefined;
   startDialogue: (context: PreparedActorStartContext) => void;

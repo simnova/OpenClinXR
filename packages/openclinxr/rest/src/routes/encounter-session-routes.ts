@@ -1,5 +1,6 @@
 import { routeById } from "@openclinxr/rest";
 import type { Hono } from "hono";
+import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";
 import { parseActorInteractionSource, persistTraceSnapshot, sessionErrorResponse } from "../api-route-support.js";
 import { asRealTelemetryRecorder, parseStringArray } from "../api-support.js";
@@ -12,7 +13,7 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
 
   app.post(routeById("start-encounter").path, async (context) => {
     const stationRunId = context.req.param("stationRunId");
-    const body = (await context.req.json().catch(() => ({}))) as { atSecond?: number };
+    const body = (await readJsonBody(context)) as { atSecond?: number };
     const sessionRuntime = resolveSessionRuntime(ctx, stationRunId);
 
     try {
@@ -28,7 +29,7 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
 
   app.post(routeById("append-trace-event").path, async (context) => {
     const stationRunId = context.req.param("stationRunId");
-    const body = (await context.req.json().catch(() => ({}))) as {
+    const body = (await readJsonBody(context)) as {
       eventType?: string;
       atSecond?: number;
       tag?: string;
@@ -52,7 +53,7 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
 
   app.post(routeById("record-clinical-action").path, async (context) => {
     const stationRunId = context.req.param("stationRunId");
-    const body = (await context.req.json().catch(() => ({}))) as {
+    const body = (await readJsonBody(context)) as {
       atSecond?: unknown;
       actorId?: unknown;
       traceTag?: unknown;
@@ -78,7 +79,7 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
 
   app.post(routeById("actor-interaction-route").path, async (context) => {
     const stationRunId = context.req.param("stationRunId");
-    const body = (await context.req.json().catch(() => ({}))) as {
+    const body = (await readJsonBody(context)) as {
       learnerUtterance?: unknown;
       atSecond?: unknown;
       traceContextTags?: unknown;
@@ -108,7 +109,7 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
 
   app.post(routeById("actor-response").path, async (context) => {
     const stationRunId = context.req.param("stationRunId");
-    const body = (await context.req.json().catch(() => ({}))) as {
+    const body = (await readJsonBody(context)) as {
       actorId?: unknown;
       learnerUtterance?: unknown;
       atSecond?: unknown;
@@ -145,7 +146,7 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
 
   app.post(routeById("voice-synthesis").path, async (context) => {
     const stationRunId = context.req.param("stationRunId");
-    const body = (await context.req.json().catch(() => ({}))) as {
+    const body = (await readJsonBody(context)) as {
       actorId?: string;
       voiceId?: string;
       text?: string;
@@ -169,7 +170,7 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
 
   app.post(routeById("submit-note").path, async (context) => {
     const stationRunId = context.req.param("stationRunId");
-    const body = (await context.req.json().catch(() => ({}))) as { atSecond?: number; text?: string };
+    const body = (await readJsonBody(context)) as { atSecond?: number; text?: string };
     const sessionRuntime = resolveSessionRuntime(ctx, stationRunId);
 
     try {

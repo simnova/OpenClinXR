@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import {
   applyGeneratedScalarVisemeToRoot,
   applyNamedSpeechVisemes,
+  LIP_PURSE_ACTOR_GAINS,
   LIP_PURSE_TABLE,
   LIP_ROUNDING_TABLE,
   lipPurseWeights,
@@ -39,6 +40,8 @@ const ASSETS = [
   "mpfb-clinical-physician-adult",
 ] as const;
 const PHONES = ["O", "U"] as const;
+// source: scenario-fixtures ob-preeclampsia.ts actorId for the mpfb-ob-patient-aisha cast; others carry no gain.
+const ACTOR_IDS: Partial<Record<(typeof ASSETS)[number], string>> = { "mpfb-ob-patient-aisha": "patient_aisha_khan_v1" };
 
 // source: cap55 b1-pick-ruling.md 2026-11-22 (pick.json sha256 prefix a3b531cb)
 const ROUNDNESS_THRESHOLD = { O: 0.0667, U: -0.0314 } as const;
@@ -91,6 +94,12 @@ const FROZEN_LIP_ROUNDING_ROWS = [
   { viseme: "RR", bone: "oris05", channel: "z", fullMm: 3, source: "lb-probe RR-F fwd -12 to -8; +4 needs ~+15 bulge" },
 ] as const;
 
+/** The production per-actor purse multiplier for this cast (1 when the asset carries no actor gain). */
+function purseGain(asset: (typeof ASSETS)[number], ph: (typeof PHONES)[number]): number {
+  const actorId = ACTOR_IDS[asset];
+  return (actorId === undefined ? undefined : LIP_PURSE_ACTOR_GAINS[actorId]?.[ph]) ?? 1;
+}
+
 const scenes = new Map<string, HeadlessScene>();
 const laterals = new Map<string, Lateral10>();
 const midlines = new Map<string, Midline>();
@@ -100,6 +109,9 @@ beforeAll(async () => {
     const scene = await loadHeadlessScene(
       join(REPO_ROOT, `apps/ui-xr/public/generated-humanoids/${asset}.glb`),
     );
+    // The runtime stamps openClinXrActorId on the slot root; the per-actor purse gain keys on it.
+    const actorId = ACTOR_IDS[asset];
+    if (actorId) scene.root.userData["openClinXrActorId"] = actorId;
     scenes.set(asset, scene);
     laterals.set(asset, pickLateral10(scene));
     midlines.set(asset, pickMidline(scene));
@@ -376,7 +388,7 @@ describe("lip rounding b1 pick", () => {
       for (const ph of PHONES) {
         const result = drive([ph]);
         const scales = lipRoundingScales(result.weights);
-        const expected = 0.5 * (ph === "O" ? scales.O : scales.U);
+        const expected = 0.5 * purseGain(asset, ph) * (ph === "O" ? scales.O : scales.U);
         expect(expected, `${asset} ${ph} enveloped O/U drive`).toBeGreaterThan(0);
         expect(influences[pursing!], `${asset} ${ph} mouth-pursing`).toBeCloseTo(expected, 6);
         expect(influences[protusion!], `${asset} ${ph} mouth-protusion`).toBe(0);
@@ -386,7 +398,7 @@ describe("lip rounding b1 pick", () => {
       {
         const uResult = drive(["U"]);
         const uScales = lipRoundingScales(uResult.weights);
-        const uExpected = 0.5 * uScales.U;
+        const uExpected = 0.5 * purseGain(asset, "U") * uScales.U;
         expect(uExpected, `${asset} U re-drive enveloped drive`).toBeGreaterThan(0);
         expect(influences[pursing!], `${asset} U re-drive mouth-pursing`).toBeCloseTo(uExpected, 6);
         applyNamedSpeechVisemes({ root: scene.root });

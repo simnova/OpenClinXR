@@ -770,9 +770,11 @@ describe("MongoDB memory repositories", () => {
       examFormId: "form_sink_001",
     });
     await expect(new MongoTraceRepository(context.db).replay("run_sink")).resolves.toHaveLength(3);
+    await expect(sink.loadTraceEvents("run_sink")).resolves.toHaveLength(3);
     await expect(new MongoReviewPacketRepository(context.db).findByStationRunId("run_sink")).resolves.toMatchObject({
       stationRunId: "run_sink",
     });
+    await expect(sink.loadReviewPacket("run_sink")).resolves.toMatchObject({ stationRunId: "run_sink" });
     await expect(sink.listConversationTurns("run_sink")).resolves.toEqual(
       expect.arrayContaining([
         expect.objectContaining({

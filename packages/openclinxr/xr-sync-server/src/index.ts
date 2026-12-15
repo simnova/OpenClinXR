@@ -11,4 +11,6 @@ export { ENCOUNTER_ROOM_NAME } from "./room.js";
 export type { AckMessage, IntentKind, IntentMessage, RejectMessage } from "./room.js";
 export type { EncounterServer, EncounterServerOptions } from "./server.js";
 export { createEncounterServer } from "./server.js";
+export { FileEncounterCheckpointStore, MemoryEncounterCheckpointStore } from "./encounter-checkpoint.js";
+export type { EncounterCheckpoint, EncounterCheckpointStore } from "./encounter-checkpoint.js";
 export type { TopicAffect } from "./topic-answers.js";

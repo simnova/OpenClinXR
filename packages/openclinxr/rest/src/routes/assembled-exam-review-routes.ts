@@ -7,6 +7,7 @@ import {
   buildAssembledExamReviewPacket,
 } from "@openclinxr/review-workflow";
 import type { Hono } from "hono";
+import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";
 import { denyIfCannotReadStationRun } from "../api-route-support.js";
 import { isRecord, parseStringArray } from "../api-support.js";
@@ -51,7 +52,7 @@ export function registerAssembledExamReviewRoutes(
       return context.json({ error: "invalid_exam_run", reason: "examRunId_required" }, 400);
     }
 
-    const body = (await context.req.json().catch(() => ({}))) as {
+    const body = (await readJsonBody(context)) as {
       examRunId?: unknown;
       learnerId?: unknown;
       stations?: unknown;

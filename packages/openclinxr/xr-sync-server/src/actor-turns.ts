@@ -75,6 +75,7 @@ export interface ActorTurnBindings {
   getOpenTurn(): { turnId: number; actorId: string; timer: { clear(): void } } | null;
   setOpenTurn(turn: { turnId: number; actorId: string; timer: { clear(): void } } | null): void;
   reject(client: Client, seq: number, reason: string): void;
+  onChanged?(): void;
 }
 
 /**
@@ -278,6 +279,7 @@ export function applyUtteranceIntent(
     record.end = "completed";
     // C4: the room adds only the clock timer that emits turn-completed.
     bindings.tracer.push({ seq: null, kind: "turn-completed", actorId, turnId });
+    bindings.onChanged?.();
   }, durationMs);
   bindings.setOpenTurn({ turnId, actorId, timer });
   return true;

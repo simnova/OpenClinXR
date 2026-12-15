@@ -4,6 +4,8 @@ import { pathToFileURL } from "node:url";
 import { ROOM_CHAIN_RECIPES } from "@openclinxr/factory-stations/room-chain";
 import { writeRoomEvidencePoses } from "./derive-room-evidence-poses.js";
 
+export const ROOM_EVIDENCE_POSES_HELP = `Usage: tsx tools/openclinxr/asset-pipeline/environment/room-evidence-poses-cli.ts --environment <id> --glb <room.glb> --output <poses.json>`;
+
 export function parseRoomEvidencePoseArgs(args: readonly string[]): { environmentId: string; glb: string; output: string } {
   let environmentId = "";
   let glb = "";
@@ -18,6 +20,10 @@ export function parseRoomEvidencePoseArgs(args: readonly string[]): { environmen
 }
 
 export async function roomEvidencePosesCli(args = process.argv.slice(2)): Promise<void> {
+  if (args.includes("--help") || args.includes("-h")) {
+    process.stdout.write(`${ROOM_EVIDENCE_POSES_HELP}\n`);
+    return;
+  }
   const parsed = parseRoomEvidencePoseArgs(args);
   const recipe = ROOM_CHAIN_RECIPES[parsed.environmentId as keyof typeof ROOM_CHAIN_RECIPES];
   if (!recipe) throw new Error(`no room-chain recipe for ${parsed.environmentId}`);

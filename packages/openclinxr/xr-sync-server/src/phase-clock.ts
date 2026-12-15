@@ -98,7 +98,7 @@ export interface StationPhaseBindings {
     stationStarted: boolean;
     turnOwner: string;
     learners: { values(): Iterable<{ speaking: boolean }> };
-    actors: { get(id: string): { speaking: boolean; caption: string } | undefined };
+    actors: { get(id: string): { speaking: boolean; caption: string } | undefined; values(): Iterable<{ speaking: boolean; caption: string }> };
   };
   tracer: { push(event: ConversationTraceEvent): void };
   turnLog: { turnId: number; end: string }[];
@@ -111,6 +111,8 @@ export interface StationPhaseBindings {
   onStationClosed?: () => void;
   /** Fires once when the station is finished: on entering "closed" when no break follows, else when the break ends (the room rotates there). */
   onClosed?: () => void;
+  /** Persist the fully-applied phase/countdown state. */
+  onCheckpoint?: () => void;
 }
 
 /**
@@ -172,6 +174,18 @@ export function attachStationPhaseClock(
         }
         wasOpen = true;
       }
+      // A restored checkpoint intentionally has no host timer object. Close
+      // any restored speaking actor when the phase advances, just as the
+      // original open-turn timer/phase hook would have done.
+      if (!open) {
+        for (const actor of bindings.state.actors.values()) {
+          if (actor.speaking) {
+            actor.speaking = false;
+            actor.caption = "";
+            wasOpen = true;
+          }
+        }
+      }
       if (wasOpen) {
         bindings.state.turnOwner = "none";
       }
@@ -190,6 +204,7 @@ export function attachStationPhaseClock(
     onStationClosed: () => {
       bindings.onStationClosed?.();
     },
+    onChanged: () => bindings.onCheckpoint?.(),
   }, breakSeconds);
   bindings.state.phase = "doorway";
   bindings.state.phaseRemainingS = timing.doorwaySeconds;
@@ -230,6 +245,7 @@ export interface PhaseClockHooks {
   /** Fires once when the station is finished: on entering "closed" when no break follows, else when the break ends (the room rotates there). */
   onClosed?: () => void;
   now(): number;
+  onChanged?(): void;
 }
 
 /**
@@ -255,6 +271,13 @@ export class StationPhaseClock {
     if (this.started || this.stopped) return false;
     this.started = true;
     this.enter("doorway");
+    return true;
+  }
+
+  resume(phase: StationPhase, remainingS: number): boolean {
+    if (this.started || this.stopped) return false;
+    this.started = true;
+    this.enter(phase, remainingS);
     return true;
   }
 
@@ -297,7 +320,7 @@ export class StationPhaseClock {
     }
   }
 
-  private enter(phase: StationPhase): void {
+  private enter(phase: StationPhase, remainingOverride?: number): void {
     if (this.stopped) {
       return;
     }
@@ -310,7 +333,7 @@ export class StationPhaseClock {
     this.boundary?.clear();
     this.countdown = null;
     this.boundary = null;
-    const duration = this.durationFor(phase);
+    const duration = remainingOverride ?? this.durationFor(phase);
     this.hooks.setPhase(phase, phase === "closed" ? 0 : duration);
     this.hooks.tracePhase(phase, this.hooks.now());
     if (phase !== "encounter") {
@@ -326,6 +349,7 @@ export class StationPhaseClock {
     if (phase === "closed") {
       this.hooks.onStationClosed?.();
     }
+    this.hooks.onChanged?.();
     const next = this.nextAfter(phase);
     if (next === null && phase !== "break") {
       // Terminal phase: C8 rotation fires on the room clock at closed (learners
@@ -356,6 +380,7 @@ export class StationPhaseClock {
         return;
       }
       this.hooks.setPhase(phase, remaining);
+      this.hooks.onChanged?.();
     }, 1000);
     // Boundary guard: fires at the same deadline so a missed interval tick
     // cannot stretch the phase.

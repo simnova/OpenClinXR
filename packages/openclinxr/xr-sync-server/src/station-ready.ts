@@ -20,11 +20,12 @@ interface StationReadyBindings extends Omit<StationPhaseBindings, "state"> {
   timing: StationTiming | null;
   breakSeconds: number;
   onReady(handler: (client: { sessionId: string }) => void): void;
+  resume?: { phase: string; phaseRemainingS: number; stationStarted: boolean } | null;
 }
 
 /** Attach the dormant phase clock, arm its timeout, and register the one room-level ready handler. */
 export function createStationReadyController(bindings: StationReadyBindings): StationReadyController | null {
-  const { timing, breakSeconds, onReady, ...phaseBindings } = bindings;
+  const { timing, breakSeconds, onReady, resume, ...phaseBindings } = bindings;
   const phaseClock = attachStationPhaseClock(phaseBindings, timing, breakSeconds);
   if (phaseClock === null) return null;
 
@@ -37,10 +38,20 @@ export function createStationReadyController(bindings: StationReadyBindings): St
     bindings.tracer.push({ seq: null, kind: source, actorId: "", turnId: null });
     phaseClock.start();
   };
-  readyTimeout = bindings.clock.setTimeout(
-    () => start("ready-timeout"),
-    (timing?.readyTimeoutSeconds ?? DEFAULT_READY_TIMEOUT_SECONDS) * 1000,
-  );
+  if (resume?.stationStarted === true) {
+    const phases = ["doorway", "encounter", "note", "closed", "break"] as const;
+    const phase = phases.find((entry) => entry === resume.phase);
+    if (phase !== undefined) {
+      bindings.state.stationStarted = true;
+      phaseClock.resume(phase, resume.phaseRemainingS);
+    }
+  }
+  if (!bindings.state.stationStarted) {
+    readyTimeout = bindings.clock.setTimeout(
+      () => start("ready-timeout"),
+      (timing?.readyTimeoutSeconds ?? DEFAULT_READY_TIMEOUT_SECONDS) * 1000,
+    );
+  }
   onReady((client) => {
     if (!bindings.state.learners.has(client.sessionId) || bindings.state.stationStarted) {
       bindings.tracer.push({ seq: null, kind: "ready-ignored", actorId: "", turnId: null });

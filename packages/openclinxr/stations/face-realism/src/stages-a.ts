@@ -22,20 +22,20 @@ import {
   FAMILIES_DIR_REL,
   readJsonFile,
   runMisePython,
+  resolveFaceRealismStore,
   sha256File,
   STAGE2_DRIVER_REL,
   type StageIO,
   type StageRecord,
   TONE_CHECK_REL,
   TONE_REPORT_REL,
+  verifyFaceRealismInputs,
 } from "./shared.js";
 import { resolveRunManifest, runFamilyBaseSubStage, stage3EntryKind } from "./stage3-entry.js";
 import { measureToneAnchor } from "./tone-anchor.js";
 import {
-  cfgLeaf,
   cfgLeafSource,
   cfgPinOrNull,
-  cfgValue,
   checkSha,
   pinGate,
   runBeardSubStage,
@@ -56,19 +56,33 @@ export function runStage1(
   const t0 = Date.now();
   const toneScript = path.join(repoRoot(), TONE_CHECK_REL);
   const toneReportFile = path.join(repoRoot(), TONE_REPORT_REL);
+  const faceStore = resolveFaceRealismStore();
+  verifyFaceRealismInputs(faceStore);
+  const faceManifestPath = path.join(faceStore, "manifest.json");
+  const faceManifestSha = sha256File(faceManifestPath);
+  const maskDir = path.join(faceStore, "uv-masks");
+  const maskProvenance = `face-realism/uv-masks (manifest sha256 ${faceManifestSha})`;
+  const reproducedReport = path.join(outDir, "stage1-tone-report.json");
   const recordFile = path.isAbsolute(recordPath)
     ? recordPath
     : path.join(repoRoot(), recordPath);
   rec.script = TONE_CHECK_REL;
-  rec.argv = [];
+  rec.argv = [
+    "--mask-dir",
+    maskDir,
+    "--mask-provenance",
+    maskProvenance,
+    "--output",
+    reproducedReport,
+  ];
   const toneShaBefore = sha256File(toneReportFile);
   rec.inputs = [
     { path: toneReportFile, sha256: toneShaBefore },
     { path: recordFile, sha256: sha256File(recordFile) },
   ];
   const before = toneShaBefore;
-  runMisePython([toneScript], 600_000);
-  const after = sha256File(toneReportFile);
+  runMisePython([toneScript, ...rec.argv], 600_000);
+  const after = sha256File(reproducedReport);
   const reproduced = before === after;
   const toneReport = readJsonFile(toneReportFile) as {
     nearest?: Record<string, string>;
@@ -100,7 +114,10 @@ export function runStage1(
   const pick = Object.entries(distances).sort((a, b) => a[1] - b[1])[0]?.[0] ?? "";
   const nearestPick = toneReport.nearest?.[tone] ?? "";
   const gatePass =
-    reproduced && pick === expectedFamily && pick === nearestPick && (measured === null || measured.gate.pass);
+    reproduced &&
+    pick === expectedFamily &&
+    pick === nearestPick &&
+    (measured === null || measured.gate.pass);
   const familyAssets = String(toneReport.families?.[pick]?.assets ?? "");
   const familyAbs = path.join(resolveAssetStoreRoot(), familyAssets);
   const pickDoc = {
@@ -117,17 +134,18 @@ export function runStage1(
   return {
     ...rec,
     inputs: [
-      { path: toneReportFile, sha256: after },
+      { path: toneReportFile, sha256: before },
+      { path: faceManifestPath, sha256: faceManifestSha },
       { path: recordFile, sha256: sha256File(recordFile) },
     ],
-    outputs: [pickOut],
+    outputs: [{ path: reproducedReport, sha256: after }, pickOut],
     ran: true,
     gate: {
       pass: gatePass,
       detail:
         (reproduced
           ? `tone-check.py reproduced ${TONE_REPORT_REL} byte-identical; pick ${pick} == nearest[${tone}] ${nearestPick}`
-          : `tone-check.py rewrote ${TONE_REPORT_REL} (before ${before.slice(0, 12)} after ${after.slice(0, 12)}); pick ${pick}`) +
+          : `tone-check.py differs from ${TONE_REPORT_REL} (before ${before.slice(0, 12)} after ${after.slice(0, 12)}); pick ${pick}`) +
         (measured !== null ? `; anchor measured from goal_front: ${measured.gate.detail}` : ""),
     },
     wallSeconds: (Date.now() - t0) / 1000,
@@ -157,6 +175,10 @@ export function runStage2(caseRec: Record<string, unknown>, outDir: string): Sta
     path.join(repoRoot(), FAMILIES_DIR_REL),
     "--family",
     familyRel,
+    "--asset-store",
+    resolveAssetStoreRoot(),
+    "--mask-dir",
+    path.join(resolveFaceRealismStore(), "uv-masks"),
     "--weights",
     JSON.stringify(weights),
     "--out",

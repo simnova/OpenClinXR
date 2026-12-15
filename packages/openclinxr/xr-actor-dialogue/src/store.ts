@@ -18,7 +18,6 @@ import {
   scenarioDialogueEmotionContext,
 } from "./dialogue-context.js";
 import { humanoidDialogueDurationMs } from "./dialogue-duration.js";
-import { playLiveFrozenActorTurn } from "./frozen-turn.js";
 import { initialDialogueTextForSelectedScenario } from "./initial-dialogue.js";
 import {
   applyPedsActorPlayerSequenceListenerCues,
@@ -334,8 +333,6 @@ export function createActorDialogueStore(options: ActorDialogueStoreOptions): Ac
       turns,
     );
   };
-
-  void playLiveFrozenActorTurn;
 
   return {
     frozenTurnPlaybackEvidence: () => frozenTurnEvidence === undefined ? undefined : structuredClone(frozenTurnEvidence),

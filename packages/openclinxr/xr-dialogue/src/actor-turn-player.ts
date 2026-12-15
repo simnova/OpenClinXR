@@ -154,6 +154,7 @@ export type BlockedActorTurnPlayback = {
   reason: ActorTurnPlayerBlockReason;
   mismatchedField?: ActorTurnIdentityField;
   mismatchedArtifact?: ActorTurnArtifactName;
+  errorMessage?: string;
   fallbackToPerLetterVisemes: false;
   claimScope: "simulated_actor_behavior";
   notEvidenceFor: readonly string[];
@@ -278,18 +279,25 @@ export function playIdentityBoundActorTurn(
     ["emotion", startEmotion],
   ];
   let threw: ActorTurnArtifactName | undefined;
+  let thrownMessage: string | undefined;
   let failed: ActorTurnArtifactName | undefined;
   for (const [name, adapter] of invoked) {
     try {
       if (adapter(ctx) !== true) {
         failed ??= name;
       }
-    } catch {
-      threw ??= name;
+    } catch (error) {
+      if (threw === undefined) {
+        threw = name;
+        thrownMessage = error instanceof Error ? error.message : String(error);
+      }
     }
   }
   if (threw) {
-    return blocked("adapter_threw", { mismatchedArtifact: threw });
+    return blocked("adapter_threw", {
+      mismatchedArtifact: threw,
+      ...(thrownMessage === undefined ? {} : { errorMessage: thrownMessage }),
+    });
   }
   if (failed) {
     return blocked("adapter_failed", { mismatchedArtifact: failed });
@@ -354,6 +362,7 @@ function blocked(
   extra: {
     mismatchedField?: ActorTurnIdentityField;
     mismatchedArtifact?: ActorTurnArtifactName;
+    errorMessage?: string;
   } = {},
 ): BlockedActorTurnPlayback {
   const result: BlockedActorTurnPlayback = {

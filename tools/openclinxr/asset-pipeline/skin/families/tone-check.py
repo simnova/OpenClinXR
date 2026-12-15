@@ -15,20 +15,19 @@ the next family's forehead mean is a fail -> add_family, never ships the multipl
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
 HERE = Path(__file__).parent
-STORE = Path("/Volumes/files/openclinxr-assets/store")
+STORE = Path(os.environ.get("OPENCLINXR_ASSET_STORE", "/Volumes/files/openclinxr-assets/store"))
 import skin_layers as sl  # noqa: E402  (shared forehead_disc; same dir)
-DERIVE = Path(
-    "/Users/patrick/.grok/worktrees/src-openclinxr/realism-95"
-    "/.openclinxr/realism-spike/skinfamilies/a1/derive"
-)
+DERIVE: Path | None = None
 LIGHT_ID, LIGHT_REL = "middle", "skin-families/middle/middle-family-v4.png"
 DARK_ID = "middleage_african_female"
 DARK_ABS = Path(
@@ -74,8 +73,12 @@ def load_rgb(p: Path) -> np.ndarray:
     return np.asarray(Image.open(p).convert("RGB"), dtype=np.float64) / 255.0
 
 
-def load_m(name: str) -> np.ndarray:
-    return np.asarray(Image.open(DERIVE / name).convert("L"), dtype=np.float64) / 255.0
+def load_m(name: str, size: int) -> np.ndarray:
+    assert DERIVE is not None
+    image = Image.open(DERIVE / name).convert("L")
+    if image.size != (size, size):
+        image = image.resize((size, size), Image.Resampling.NEAREST)
+    return np.asarray(image, dtype=np.float64) / 255.0
 
 
 def srgb_to_lab(rgb: np.ndarray) -> np.ndarray:
@@ -125,11 +128,20 @@ def ciede2000(l1: np.ndarray, l2: np.ndarray) -> float:
 
 
 def main() -> None:
-    core, lips = load_m("mask-facecore.png"), load_m("mask-lips.png")
-    ears = np.maximum(load_m("mask-ears-L.png"), load_m("mask-ears-R.png"))
-    occ = load_m("occupancy.png")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--mask-dir", required=True)
+    ap.add_argument("--mask-provenance", required=True)
+    ap.add_argument("--output", default=str(HERE / "tone-report.json"))
+    args = ap.parse_args()
+    global DERIVE
+    DERIVE = Path(args.mask_dir)
+    sl.DERIVE = DERIVE
+    size = Image.open(STORE / FAMILIES[LIGHT_ID]).size[0]
+    core, lips = load_m("mask-facecore.png", size), load_m("mask-lips.png", size)
+    ears = np.maximum(load_m("mask-ears-L.png", size), load_m("mask-ears-R.png", size))
+    occ = load_m("occupancy.png", size)
     skin = (core > 0.5) & (occ > 0.5)
-    forehead = sl.forehead_disc() > 0.5
+    forehead = sl.forehead_disc(size) > 0.5
     cc, cr, rad = sl.forehead_centre_px()
     print(f"forehead disc centre=({cc:.1f},{cr:.1f}) radius={rad:.1f}px px={int(forehead.sum())}", flush=True)
     lip_m = (lips > 0.5) & (occ > 0.5)
@@ -173,7 +185,7 @@ def main() -> None:
     report = {
         "version": 1,
         "instrument": "tools/openclinxr/asset-pipeline/skin/families/tone-check.py",
-        "masks": "skinfamilies/a1/derive (facecore/lips/ears-L|R max/occupancy/brows-L|R/eyes-L|R/landmarks-uv.json); forehead=build_roughness disc (brow-mid pushed 0.5 past brows, r=0.055*S) AND occupancy NOT brows NOT eyes (skin_layers.forehead_disc)",
+        "masks": "%s (facecore/lips/ears-L|R max/occupancy/brows-L|R/eyes-L|R/landmarks-uv.json); forehead=build_roughness disc (brow-mid pushed 0.5 past brows, r=0.055*S) AND occupancy NOT brows NOT eyes (skin_layers.forehead_disc)" % args.mask_provenance,
         "falsifier": {
             "case_skin_tones": ["warm_light", "warm_light_child", "warm_medium", "medium_warm"],
             "sources": [
@@ -232,9 +244,12 @@ def main() -> None:
         "shipped_multiply": False,
         "not_tested": "dynamic blush/pallor (layer weights)",
     }
-    (HERE / "tone-report.json").write_text(json.dumps(report, indent=1) + "\n")
-    print("wrote tone-report.json; lip gate %.2f vs %.2f; ear gate %.2f vs %.2f"
-          % (report["multiply"]["ciede2000_multiplied_vs_dark"]["lip"],
+    output = Path(args.output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(report, indent=1) + "\n")
+    print("wrote %s; lip gate %.2f vs %.2f; ear gate %.2f vs %.2f"
+          % (output,
+             report["multiply"]["ciede2000_multiplied_vs_dark"]["lip"],
              report["multiply"]["ciede2000_threshold_untouched_pair"]["lip"],
              report["multiply"]["ciede2000_multiplied_vs_dark"]["ear"],
              report["multiply"]["ciede2000_threshold_untouched_pair"]["ear"]))

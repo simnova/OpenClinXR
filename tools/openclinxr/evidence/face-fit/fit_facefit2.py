@@ -26,9 +26,12 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 D = HERE
 # Large binaries live in the local asset store (store-manifest.json), never in
-# git. Override with OPENCLINXR_ASSET_STORE for relocation tests.
-STORE = os.environ.get("OPENCLINXR_ASSET_STORE",
-                       "/Volumes/files/openclinxr-assets/store/face-fit")
+# git. OPENCLINXR_ASSET_STORE is the shared root; the narrow override names
+# the face-fit binary directory directly for isolated relocation tests.
+ASSET_STORE_ROOT = os.environ.get("OPENCLINXR_ASSET_STORE",
+                                  "/Volumes/files/openclinxr-assets/store")
+STORE = os.environ.get("OPENCLINXR_FACE_FIT_ASSET_STORE",
+                       os.path.join(ASSET_STORE_ROOT, "face-fit"))
 
 
 def asset(name):
@@ -143,8 +146,22 @@ def main(case_id=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--case", required=True,
                     help="reference-set case id (key in any-subject-targets.json)")
-    args = ap.parse_args() if case_id is None else argparse.Namespace(case=case_id)
+    ap.add_argument("--input-dir", default=D,
+                    help="read-only recovered face-fit inputs")
+    ap.add_argument("--out-dir", default=D,
+                    help="directory for generated fit outputs")
+    args = (ap.parse_args() if case_id is None
+            else argparse.Namespace(case=case_id, input_dir=D, out_dir=D))
     case_id = args.case
+    input_dir = os.path.abspath(args.input_dir)
+    out_dir = os.path.abspath(args.out_dir)
+    os.makedirs(out_dir, exist_ok=True)
+
+    def fit_input(relpath):
+        name = relpath.split("tools/openclinxr/evidence/face-fit/")[-1]
+        staged = os.path.join(input_dir, name)
+        return staged if os.path.isfile(staged) else os.path.join(D, name)
+
     targets_doc = json.load(open(os.path.join(D, "any-subject-targets.json")))
     if case_id not in targets_doc["cases"]:
         raise SystemExit("face-fit refuse: unknown case %r (want one of %s)"
@@ -198,19 +215,20 @@ def main(case_id=None):
     # OBJECTIVE; render = check only). No per-subject literals here.
     pts_base = detect_points(asset("base-front.png"))
     assert pts_base is not None and pts_base.shape == (478, 2)
-    np.save(os.path.join(D, "pts_base_front.npy"), pts_base)
+    np.save(os.path.join(out_dir, "pts_base_front.npy"), pts_base)
     tgt_rel = case_rec["targetNpy"].split(
         "tools/openclinxr/evidence/face-fit/")[-1]
-    pts_tgt = np.load(os.path.join(D, tgt_rel))
+    target_path = fit_input(tgt_rel)
+    pts_tgt = np.load(target_path)
     assert pts_tgt.shape == (478, 2), (case_id, pts_tgt.shape)
-    if hashlib.sha256(open(os.path.join(D, tgt_rel), "rb").read()
+    if hashlib.sha256(open(target_path, "rb").read()
                       ).hexdigest() != case_rec["targetSha256"]:
         raise SystemExit("face-fit refuse: target npy sha drift for %r" % case_id)
     pts_3q = None
     if case_rec.get("target3qNpy"):
         q_rel = case_rec["target3qNpy"].split(
             "tools/openclinxr/evidence/face-fit/")[-1]
-        pts_3q = np.load(os.path.join(D, q_rel))
+        pts_3q = np.load(fit_input(q_rel))
         assert pts_3q.shape == (478, 2)
     print("FF2_DETECT ok case=%s base/goal/3q faces=1/1/%s npts=478" % (
         case_id, "1" if pts_3q is not None else "0"))
@@ -261,7 +279,7 @@ def main(case_id=None):
     print("FF2_EMBED n=%d fallback=%d corr mean=%.2f max=%.2f px" % (len(embed), fallbacks, corr_mean, corr_max))
     json.dump({"landmarks": LANDMARKS, "points": embed, "fallbacks": fallbacks,
                "corrMeanPx": corr_mean, "corrMaxPx": corr_max, "mmPerPix": mmpp},
-              open(os.path.join(D, "embedding.json"), "w"), indent=1)
+              open(os.path.join(out_dir, "embedding.json"), "w"), indent=1)
     # barycentric 3D support points on neutral mesh
     sup3d = np.zeros((len(LANDMARKS), 3))
     for r, lm in enumerate(LANDMARKS):
@@ -568,9 +586,9 @@ def main(case_id=None):
             report["cases"] = cases
     # Legacy top-level gates stay untouched on later per-case runs (first
     # run's values persist); per-case camera/solve live in cases[case_id].
-    json.dump(report, open(os.path.join(D, "fit-report.json"), "w"), indent=1)
+    json.dump(report, open(os.path.join(out_dir, "fit-report.json"), "w"), indent=1)
     json.dump({"varNames": var_names, "weights": [float(x) for x in w]},
-              open(os.path.join(D, "fit_weights_%s.json" % case_id), "w"))
+              open(os.path.join(out_dir, "fit_weights_%s.json" % case_id), "w"))
     # per-FILE weights for the Blender re-render check (decompose tied vars)
     file_w = {}
     for vn, val in zip(var_names, w):
@@ -585,7 +603,7 @@ def main(case_id=None):
     for stem in macro_names:
         sub_of[stem] = "macrodetails"
     json.dump({"fileWeights": file_w, "subOf": sub_of},
-              open(os.path.join(D, "fit_file_weights_%s.json" % case_id), "w"))
+              open(os.path.join(out_dir, "fit_file_weights_%s.json" % case_id), "w"))
     print("FF2_REPORT case=%s done beatsSweep=%s selfPass=%s" % (
         case_id, ours40 < sweep40, self_drift <= det_rms))
 

@@ -45,4 +45,8 @@ export interface EncounterRoomOptions {
   traceDir?: unknown;
   /** C5 join role: "learner" (default) | "observer". Other roles refused at join. */
   role?: unknown;
+  /** Stable station-run/encounter key used to recover a disposed room after server restart. */
+  resumeKey?: unknown;
+  /** Original learner state key supplied only by the reconnect fallback. */
+  resumeLearnerId?: unknown;
 }

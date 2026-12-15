@@ -1,0 +1,58 @@
+{
+  "actorId": "parent_mei_chen_v1",
+  "materialize": {
+    "tool": "tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py",
+    "argv": [
+      "--output",
+      "{out}",
+      "--reference",
+      "ed_chest_pain_spouse_adult",
+      "--actor-role",
+      "family"
+    ],
+    "provenance": "Actor identity and adult-standard-parent measurements come from packages/openclinxr/scenario-fixtures/src/peds-fever.ts and actor-phenotype.v1.json; the peds_fever_v1 learner-runtime bundle maps Mei to ed_chest_pain_spouse_adult, and mpfb-family-partner-adult.provenance.json sourceNotes record --reference ed_chest_pain_spouse_adult --actor-role family."
+  },
+  "stages": [
+    {
+      "id": "01",
+      "name": "garment-refit-cast-poses",
+      "tool": "tools/openclinxr/asset-pipeline/provenance/run-stage.ts",
+      "kind": "node",
+      "argv": [
+        "--stage-log",
+        "{outdir}/01-garment-refit-receipt.json",
+        "--stage",
+        "garment-refit-cast-poses",
+        "--role",
+        "--glb=input:in",
+        "--role",
+        "--out=output:out",
+        "--tool",
+        "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
+        "--",
+        "mise",
+        "exec",
+        "--",
+        "python3",
+        "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
+        "--glb",
+        "{in}",
+        "--out",
+        "{out}",
+        "--poses",
+        "{outdir}/.inputs/cast-poses.npz",
+        "--actor",
+        "mpfb-family-partner-adult"
+      ],
+      "inputs": [
+        {
+          "name": "cast-poses.npz",
+          "path": "/Volumes/files/openclinxr-assets/store/cloth-fit-2026-12-14/work/cast-poses.npz",
+          "sha256": "b0bfbd2f0c034eb135b58c20a641edbb3f23b7c2be03d20ff1a54573ad3c59b9"
+        }
+      ],
+      "note": "The sidecar does not assign a stage id, so 01 is manifest-local chronological order from byteLineage correctedAt 2026-12-15T03:13:05Z. Tool, poses path, expected input and shipped output hashes come from mpfb-family-partner-adult.provenance.json. The sidecar lacks --actor because its recorded input retained the source filename; run-chain renames stage outputs, so --actor mpfb-family-partner-adult comes from the shipped GLB basename and selects the same cast-poses key. The tracked run-stage wrapper executes the recorded Python tool because run-chain's direct python kind adds -I while garment_refit.py imports sibling modules; the receipt records garment_refit.py as the executed tool. The poses are staged under .inputs and hash-pinned here."
+    }
+  ],
+  "excluded": []
+}

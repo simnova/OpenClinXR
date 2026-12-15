@@ -13,7 +13,7 @@
     "lint": "biome lint --no-errors-on-unmatched .",
     "typecheck": "cellix-tsc --noEmit -p tsconfig.vitest.json",
     "test": "vitest run --root . --exclude '**/*.integration.test.ts' --passWithNoTests",
-    "test:integration": "vitest run --root . integration.test",
+    "test:integration": "vitest run --root . --config vitest.integration.config.ts integration.test",
     "build": "cellix-tsc --build",
     "clean": "rm -rf dist *.tsbuildinfo"
   },

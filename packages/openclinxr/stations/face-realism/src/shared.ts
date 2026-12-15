@@ -5,7 +5,7 @@
 // name no case: every per-case value is read from that record at runtime.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { repoRoot } from "@openclinxr/factory-station-core/runner";
 
@@ -77,6 +77,25 @@ export const CASE_INPUTS_REL =
 
 /** Asset-store roots. Large files live here; tracked JSON cites store paths + sha256. */
 export const ASSET_STORE_ROOT = "/Volumes/files/openclinxr-assets/store";
+export const FACE_REALISM_STORE_ENV_VAR = "OPENCLINXR_FACE_REALISM_STORE";
+export const FACE_REALISM_STORE_REL = "face-realism";
+
+export type FaceRealismManifestEntry = {
+  path: string;
+  sha256: string;
+  bytes: number;
+  source: string;
+};
+
+export type FaceRealismManifest = {
+  version: number;
+  files: FaceRealismManifestEntry[];
+  maskSource?: {
+    bundle: string;
+    source: string;
+    toneReportRebaselined: string;
+  };
+};
 
 /**
  * The 12 package test files allowed to skip when the machine-local store is
@@ -112,6 +131,78 @@ export function resolveAssetStoreRoot(): string {
     return env;
   }
   return ASSET_STORE_ROOT;
+}
+
+/** Resolve the immutable face-realism input bundle. The dedicated override
+ * names the bundle itself; the general asset-store override names its parent. */
+export function resolveFaceRealismStore(): string {
+  const env = process.env[FACE_REALISM_STORE_ENV_VAR];
+  if (env !== undefined && env !== "") {
+    if (!path.isAbsolute(env)) {
+      throw new Error(
+        `[face-realism-store] refusing non-absolute ${FACE_REALISM_STORE_ENV_VAR}: ${env}`,
+      );
+    }
+    return env;
+  }
+  return path.join(resolveAssetStoreRoot(), FACE_REALISM_STORE_REL);
+}
+
+/** Fail closed before a stage uses any staged input. Every manifest member is
+ * checked so a partial bundle cannot accidentally work for only one case. */
+export function verifyFaceRealismInputs(storeDir = resolveFaceRealismStore()): FaceRealismManifest {
+  const manifestPath = path.join(storeDir, "manifest.json");
+  if (!existsSync(manifestPath)) {
+    throw new Error(`[face-realism-store] missing path ${manifestPath}`);
+  }
+  const doc = JSON.parse(readFileSync(manifestPath, "utf8")) as Partial<FaceRealismManifest>;
+  if (doc.version !== 1 || !Array.isArray(doc.files)) {
+    throw new Error(`[face-realism-store] invalid manifest ${manifestPath}`);
+  }
+  if (
+    doc.maskSource !== undefined &&
+    (typeof doc.maskSource.bundle !== "string" ||
+      typeof doc.maskSource.source !== "string" ||
+      typeof doc.maskSource.toneReportRebaselined !== "string")
+  ) {
+    throw new Error(`[face-realism-store] invalid maskSource in ${manifestPath}`);
+  }
+  const seenPaths = new Set<string>();
+  for (const entry of doc.files) {
+    if (
+      typeof entry?.path !== "string" ||
+      path.isAbsolute(entry.path) ||
+      entry.path.split(path.sep).includes("..") ||
+      typeof entry.sha256 !== "string" ||
+      !/^[a-f0-9]{64}$/.test(entry.sha256) ||
+      !Number.isSafeInteger(entry.bytes) ||
+      entry.bytes < 0 ||
+      typeof entry.source !== "string"
+    ) {
+      throw new Error(`[face-realism-store] invalid manifest entry in ${manifestPath}`);
+    }
+    if (seenPaths.has(entry.path)) {
+      throw new Error(`[face-realism-store] duplicate manifest path ${entry.path}`);
+    }
+    seenPaths.add(entry.path);
+    const abs = path.join(storeDir, entry.path);
+    if (!existsSync(abs) || !statSync(abs).isFile()) {
+      throw new Error(`[face-realism-store] missing path ${abs}`);
+    }
+    const actualBytes = statSync(abs).size;
+    if (actualBytes !== entry.bytes) {
+      throw new Error(
+        `[face-realism-store] byte-size mismatch at ${abs}: expected ${entry.bytes}, actual ${actualBytes}`,
+      );
+    }
+    const actualHash = sha256File(abs);
+    if (actualHash !== entry.sha256) {
+      throw new Error(
+        `[face-realism-store] hash mismatch at ${abs}: expected ${entry.sha256}, actual ${actualHash}`,
+      );
+    }
+  }
+  return doc as FaceRealismManifest;
 }
 
 /**

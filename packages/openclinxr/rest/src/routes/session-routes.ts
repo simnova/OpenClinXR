@@ -7,7 +7,8 @@ import {
   type ScenarioCatalogPort,
   type ScenarioRuntime,
 } from "@openclinxr/scenario-runtime";
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
+import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";
 import { persistTraceSnapshot, sessionErrorResponse } from "../api-route-support.js";
 import { asRealTelemetryRecorder } from "../api-support.js";
@@ -24,7 +25,7 @@ export function registerSessionRoutes(app: Hono<{ Variables: ApiAppVariables }>,
 
   app.post("/sessions/:stationRunId/end-encounter", async (context) => {
     const stationRunId = context.req.param("stationRunId");
-    const body = (await context.req.json().catch(() => ({}))) as { atSecond?: number };
+    const body = (await readJsonBody(context)) as { atSecond?: number };
     const sessionRuntime = resolveSessionRuntime(ctx, stationRunId);
     try {
       const summary = sessionRuntime.endEncounter(stationRunId, { atSecond: body.atSecond ?? 0 });
@@ -37,7 +38,7 @@ export function registerSessionRoutes(app: Hono<{ Variables: ApiAppVariables }>,
 
   app.post("/sessions/:stationRunId/start-note", async (context) => {
     const stationRunId = context.req.param("stationRunId");
-    const body = (await context.req.json().catch(() => ({}))) as { atSecond?: number };
+    const body = (await readJsonBody(context)) as { atSecond?: number };
     const sessionRuntime = resolveSessionRuntime(ctx, stationRunId);
     try {
       const summary = sessionRuntime.startNote(stationRunId, { atSecond: body.atSecond ?? 0 });
@@ -50,11 +51,11 @@ export function registerSessionRoutes(app: Hono<{ Variables: ApiAppVariables }>,
 }
 
 export async function handleStartStationSession(
-  context: { req: { json: () => Promise<unknown> }; get: (key: "identity") => unknown; json: (body: unknown, status?: 201 | 400 | 404) => Response },
+  context: Context<{ Variables: ApiAppVariables }>,
   ctx: ApiAppContext,
 ): Promise<Response> {
   const { runtime, persistence, telemetry, sessionOwners } = ctx;
-  const body = (await context.req.json().catch(() => ({}))) as ApiStartSessionRequest;
+  const body = (await readJsonBody(context)) as ApiStartSessionRequest;
   if (body.consentAccepted !== true) {
     asRealTelemetryRecorder(telemetry)?.incrementRun("failed");
     return context.json({ error: "consent_required" }, 400);

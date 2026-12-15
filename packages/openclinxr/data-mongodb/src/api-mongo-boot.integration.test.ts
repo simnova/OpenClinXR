@@ -1,8 +1,7 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { pathToFileURL } from "node:url";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { createMongoMemoryTestContext, type MongoMemoryTestContext } from "@cellix/server-mongodb-memory-mock";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
  * Boot module lives in tools/ (composition root). Load via absolute file URL so:
@@ -15,6 +14,7 @@ const bootModuleHref = pathToFileURL(
 
 type BootApiPersistence = (env?: {
   OPENCLINXR_PERSISTENCE?: string;
+  OPENCLINXR_PERSISTENCE_ALLOW_MEMORY_FALLBACK?: string;
   MONGODB_URI?: string;
   OPENCLINXR_MONGODB_DB?: string;
 }) => Promise<{
@@ -162,10 +162,11 @@ describe("API Mongo boot cross-restart persistence", () => {
   });
 
   it(
-    "falls back to memory gracefully when Mongo is unreachable",
+    "falls back to memory when explicitly allowed and Mongo is unreachable",
     async () => {
       const boot = await bootApiPersistence({
         OPENCLINXR_PERSISTENCE: "mongodb",
+        OPENCLINXR_PERSISTENCE_ALLOW_MEMORY_FALLBACK: "1",
         MONGODB_URI: "mongodb://127.0.0.1:1/x?serverSelectionTimeoutMS=300&connectTimeoutMS=300",
       });
       expect(boot.mode).toBe("memory");

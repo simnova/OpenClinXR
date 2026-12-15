@@ -35,6 +35,16 @@ export interface RejectResult {
 /** Either outcome of one sent intent. */
 export type IntentResult = AckResult | RejectResult;
 
+/** Intent transport failure: the active room is no longer connected. */
+export class SyncDisconnectedError extends Error {
+  readonly code = "disconnected" as const;
+
+  constructor(message = "sync connection is disconnected") {
+    super(message);
+    this.name = "SyncDisconnectedError";
+  }
+}
+
 /** Plain view of one synced actor. */
 export interface SnapshotActor {
   id: string;
@@ -193,12 +203,19 @@ function toSnapshot(state: unknown): EncounterSnapshot | undefined {
 /** Join the encounter room at url and wire intent, snapshot, and reconnect handling. */
 export async function connect(url: string, options: ConnectOptions = {}, deferReady = false): Promise<SyncConnection> {
   const client = new Client(url);
-  const initialRoom = await client.joinOrCreate<Room>(ROOM_NAME, options.roomOptions ?? {});
-  return createConnection(client, initialRoom, !deferReady);
+  const supplied = options.roomOptions ?? {};
+  const joinOptions: Record<string, unknown> = {
+    ...supplied,
+    resumeKey: typeof supplied["resumeKey"] === "string" ? supplied["resumeKey"] : "default",
+  };
+  const initialRoom = await client.joinOrCreate<Room>(ROOM_NAME, joinOptions);
+  return createConnection(url, client, initialRoom, !deferReady, joinOptions);
 }
 
-function createConnection(client: Client, initialRoom: Room, autoReady: boolean): SyncConnection {
+function createConnection(url: string, initialClient: Client, initialRoom: Room, autoReady: boolean, joinOptions: Record<string, unknown>): SyncConnection {
+  let client = initialClient;
   let room: Room = initialRoom;
+  let connected = true;
   let seq = 0;
   const pending = new Map<number, PendingIntent>();
   const stateListeners = new Set<(snapshot: EncounterSnapshot) => void>();
@@ -207,6 +224,7 @@ function createConnection(client: Client, initialRoom: Room, autoReady: boolean)
   let rotating = false;
   const rotationQueue: QueuedIntent[] = [];
   let readyEnabled = autoReady;
+  const resumeLearnerId = initialRoom.sessionId;
 
   const pushCurrent = (): void => {
     const snapshot = toSnapshot(room.state);
@@ -226,6 +244,23 @@ function createConnection(client: Client, initialRoom: Room, autoReady: boolean)
         item.reject(error);
       }
     }
+  };
+
+  const failRotationQueue = (error: Error): void => {
+    for (const entry of rotationQueue.splice(0, rotationQueue.length)) {
+      clearTimeout(entry.timer);
+      entry.reject(error);
+    }
+  };
+
+  const disconnectRoom = (target: Room, detail: string): void => {
+    const error = new SyncDisconnectedError(detail);
+    failRoomPending(target, error);
+    // A rotated-out room may close after the incoming room is already active.
+    // Its lifecycle must not disconnect or drain intents for the new room.
+    if (target !== room) return;
+    connected = false;
+    failRotationQueue(error);
   };
 
   const settleFrom = (
@@ -302,6 +337,7 @@ function createConnection(client: Client, initialRoom: Room, autoReady: boolean)
 
   const wireRoom = (next: Room): void => {
     room = next;
+    connected = true;
     const bound = next;
     room.onMessage("ack", (message) => settleFrom(bound, message as { seq?: unknown }, "ack"));
     room.onMessage("reject", (message) => settleFrom(bound, message as { seq?: unknown }, "reject"));
@@ -348,8 +384,17 @@ function createConnection(client: Client, initialRoom: Room, autoReady: boolean)
     room.onStateChange(() => {
       pushCurrent();
     });
-    room.onLeave(() => {
-      failRoomPending(bound, new Error("room left with in-flight intents"));
+    room.onDrop?.((code, reason) => {
+      disconnectRoom(bound, `sync transport closed (${code}${reason ? `: ${reason}` : ""})`);
+    });
+    room.onError?.((code, message) => {
+      disconnectRoom(bound, `sync transport error (${code}${message ? `: ${message}` : ""})`);
+    });
+    room.onReconnect?.(() => {
+      if (bound === room) connected = true;
+    });
+    room.onLeave((code, reason) => {
+      disconnectRoom(bound, `sync room left (${code}${reason ? `: ${reason}` : ""})`);
     });
     pushCurrent();
     if (readyEnabled) room.send("ready");
@@ -368,6 +413,9 @@ function createConnection(client: Client, initialRoom: Room, autoReady: boolean)
       return lastRotationFailed;
     },
     sendIntent(kind: IntentKind, payload: IntentPayload = {}): Promise<IntentResult> {
+      if (!connected) {
+        return Promise.reject(new SyncDisconnectedError());
+      }
       seq += 1;
       const current = seq;
       const startedAt = performance.now();
@@ -409,15 +457,33 @@ function createConnection(client: Client, initialRoom: Room, autoReady: boolean)
       };
     },
     async leave(consented = true): Promise<void> {
-      for (const entry of rotationQueue.splice(0, rotationQueue.length)) {
-        clearTimeout(entry.timer);
-        entry.reject(new Error("connection left with queued intent"));
-      }
+      connected = false;
+      failRotationQueue(new SyncDisconnectedError("sync connection left"));
       await room.leave(consented);
     },
     async reconnect(): Promise<void> {
-      const token = room.reconnectionToken;
-      const next = await client.reconnect(token);
+      let next: Room;
+      try {
+        // Some SDK room instances refuse access to their token after the
+        // backing room is disposed, so token retrieval belongs inside the
+        // same fallback boundary as the reconnect request.
+        const token = room.reconnectionToken;
+        next = await client.reconnect(token) as Room;
+      } catch (reconnectError) {
+        // A restarted server cannot know the old process' room token. A
+        // fresh join with the stable resume key is also the safe fallback for
+        // other matchmaking reconnect refusals; if the server is still down,
+        // this join rejects with the underlying connectivity error.
+        const fallbackClient = new Client(url);
+        try {
+          next = await fallbackClient.joinOrCreate<Room>(ROOM_NAME, { ...joinOptions, resumeLearnerId });
+        } catch (joinError) {
+          const reconnectDetail = typeof reconnectError === "object" && reconnectError !== null && typeof (reconnectError as { message?: unknown }).message === "string" ? (reconnectError as { message: string }).message : String(reconnectError);
+          const joinDetail = typeof joinError === "object" && joinError !== null && typeof (joinError as { message?: unknown }).message === "string" ? (joinError as { message: string }).message : String(joinError);
+          throw new Error(`resume join failed after reconnect refusal (${reconnectDetail}): ${joinDetail}`);
+        }
+        client = fallbackClient;
+      }
       wireRoom(next as Room);
     },
   };

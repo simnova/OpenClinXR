@@ -1,6 +1,7 @@
 import type { AssetGenerationJobPolicyInput } from "@openclinxr/capability-gateway";
 import { routeById } from "@openclinxr/rest";
 import type { Hono } from "hono";
+import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";
 import { isAssetGenerationCapabilityId, parseRuntimeProfile } from "../api-route-support.js";
 import { isRecord } from "../api-support.js";
@@ -16,7 +17,7 @@ export function registerCapabilityJobRoutes(app: Hono<{ Variables: ApiAppVariabl
       return context.json({ error: "invalid_capability_id" }, 400);
     }
 
-    const body = (await context.req.json().catch(() => ({}))) as {
+    const body = (await readJsonBody(context)) as {
       profile?: unknown;
       payload?: unknown;
       policy?: unknown;

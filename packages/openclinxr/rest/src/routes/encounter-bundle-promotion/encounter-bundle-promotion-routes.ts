@@ -1,5 +1,6 @@
 import { hasFacultyAccess } from "@openclinxr/auth";
 import type { Hono } from "hono";
+import { readJsonBody } from "../../json-body.js";
 import type { ApiAppContext } from "../../api-app-context.js";
 import type { ApiAppVariables } from "../../api-types.js";
 import {
@@ -33,7 +34,7 @@ export function registerEncounterBundlePromotionRoutes(
     if (!hasFacultyAccess(context.get("identity"))) {
       return context.json(forbiddenBody(), 403);
     }
-    const body = await context.req.json().catch(() => ({}));
+    const body = await readJsonBody(context);
     if (!isFacultyEncounterBundlePromotionRequest(body)) {
       return context.json(invalidBody(), 400);
     }
@@ -46,7 +47,7 @@ export function registerEncounterBundlePromotionRoutes(
     if (!hasFacultyAccess(context.get("identity"))) {
       return context.json(forbiddenBody(), 403);
     }
-    const body = await context.req.json().catch(() => ({}));
+    const body = await readJsonBody(context);
     if (!isFacultyEncounterBundlePromotionRequest(body)) {
       return context.json(invalidBody(), 400);
     }

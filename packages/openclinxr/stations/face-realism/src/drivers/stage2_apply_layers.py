@@ -30,14 +30,17 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--families-dir", required=True)
     ap.add_argument("--family", required=True)
+    ap.add_argument("--asset-store", required=True)
+    ap.add_argument("--mask-dir", required=True)
     ap.add_argument("--weights", required=True)
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     sys.path.insert(0, a.families_dir)
     sys.path.insert(0, str(Path(a.families_dir).parent / "face-replay"))
     import skin_layers  # noqa: E402  (landed stage script)
+    skin_layers.DERIVE = Path(a.mask_dir)
 
-    fam_path = Path("/Volumes/files/openclinxr-assets/store") / a.family
+    fam_path = Path(a.asset_store) / a.family
     src = np.asarray(Image.open(fam_path).convert("RGB"))
     weights = json.loads(a.weights)
     if all(float(weights.get(k, 0.0)) == 0.0 for k in skin_layers.LAYER_ORDER):

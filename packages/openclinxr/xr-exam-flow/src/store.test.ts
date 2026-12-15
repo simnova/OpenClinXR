@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import type { ExamAssemblyPersistenceSink } from "@openclinxr/xr-runtime-state";
+import { describe, expect, it, vi } from "vitest";
 import {
   buildExamFlowEvidence,
   buildExamFormRunEvidence,
@@ -9,7 +10,7 @@ import {
   recordStationOutcome,
 } from "./index.js";
 
-function stubAccessors() {
+function stubAccessors(options: { persistenceSink?: ExamAssemblyPersistenceSink; noteText?: string } = {}) {
   const persistPhase: Array<unknown> = [];
   const persistOutcomes: Array<unknown> = [];
   let formRunState = createFormRunState({
@@ -23,12 +24,12 @@ function stubAccessors() {
     store: {
       getElapsedSecond: () => 0,
       getFormElapsedSecond: () => 0,
-      getNoteText: () => "",
+      getNoteText: () => options.noteText ?? "",
       getFormRunState: () => formRunState,
       setFormRunState: (next: typeof formRunState) => {
         formRunState = next;
       },
-      getPersistenceSink: () => undefined,
+      getPersistenceSink: () => options.persistenceSink,
       getNextScenarioId: () => null,
       navigateToScenario: (next: string) => {
         navigated.push(next);
@@ -117,5 +118,42 @@ describe("exam flow store", () => {
     expect(evidence.phase).toBe("note");
     expect(evidence.canAdvanceToNextEncounter).toBe(true);
     expect(formRunState).not.toBeNull();
+  });
+
+  it("warns once and keeps the accepted note path synchronous when queue snapshot persistence rejects", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { store } = stubAccessors({
+      noteText: "Concern for acute coronary syndrome.",
+      persistenceSink: {
+        saveStationRunQueueSnapshot: async () => {
+          throw new Error("queue store offline");
+        },
+      },
+    });
+    const flow = createExamFlowStore(
+      {
+        examRunId: "local_test",
+        stationRunId: "station_run_local_test_ed_chest_pain_priority_v1_1",
+        scenarioId: "ed_chest_pain_priority_v1",
+        stationOrder: 1,
+        encounterSeconds: 900,
+        noteSeconds: 600,
+        autoAdvanceOnNoteTimeout: true,
+      },
+      store,
+    );
+
+    expect(() => {
+      flow.applyIntent("end_encounter");
+      flow.applyIntent("submit_note");
+    }).not.toThrow();
+    for (let index = 0; index < 6; index += 1) await Promise.resolve();
+
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn).toHaveBeenCalledWith(
+      "[openclinxr:xr-exam-flow] queue snapshot persistence failed:",
+      "queue store offline",
+    );
+    warn.mockRestore();
   });
 });

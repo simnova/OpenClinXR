@@ -107,14 +107,16 @@ async function sendIntentSteps(
   sendIntent: SyncConnection["sendIntent"],
   statuses: string[],
   steps: Array<[IntentKind, Record<string, string | number>]>,
+  onTransportFailure?: (kind: IntentKind, error: unknown) => void,
 ): Promise<void> {
   for (const [kind, payload] of steps) {
     try {
       const result = await sendIntent(kind, payload);
       statuses.push(result.status);
       if (result.status !== "ack") return;
-    } catch {
+    } catch (error) {
       statuses.push("error");
+      onTransportFailure?.(kind, error);
       return;
     }
   }
@@ -129,11 +131,12 @@ async function sendTraceActionIntents(
   log: SentTraceAction[],
   actorId: string | undefined,
   topicTag: string,
+  onTransportFailure?: (kind: IntentKind, error: unknown) => void,
 ): Promise<void> {
   if (actorId === undefined || actorId === "") return;
   const entry: SentTraceAction = { actorId, topicTag, statuses: [] };
   log.push(entry);
-  await sendIntentSteps(sendIntent, entry.statuses, [["select-actor", { actorId }], ["utterance-start", {}], ["utterance-end", { topicTag }]]);
+  await sendIntentSteps(sendIntent, entry.statuses, [["select-actor", { actorId }], ["utterance-start", {}], ["utterance-end", { topicTag }]], onTransportFailure);
 }
 
 /** C27: a learner free-text utterance as select-actor, utterance-start, utterance-end{text}. Never throws. */
@@ -142,6 +145,7 @@ async function sendUtteranceIntents(
   log: SentUtterance[],
   actorId: string | undefined,
   text: string,
+  onTransportFailure?: (kind: IntentKind, error: unknown) => void,
 ): Promise<void> {
   if (actorId === undefined || actorId === "") return;
   const trimmed = text.trim();
@@ -149,7 +153,7 @@ async function sendUtteranceIntents(
   if (trimmed === "" || trimmed.length > 500) return;
   const entry: SentUtterance = { actorId, chars: trimmed.length, statuses: [] };
   log.push(entry);
-  await sendIntentSteps(sendIntent, entry.statuses, [["select-actor", { actorId }], ["utterance-start", {}], ["utterance-end", { text: trimmed }]]);
+  await sendIntentSteps(sendIntent, entry.statuses, [["select-actor", { actorId }], ["utterance-start", {}], ["utterance-end", { text: trimmed }]], onTransportFailure);
 }
 
 /** C29: a recognized speech utterance as select-actor, utterance-start, utterance-end{text, modality, confidence}. Never throws. */
@@ -159,6 +163,7 @@ export async function sendSpeechIntents(
   actorId: string | undefined,
   text: string,
   confidence: number,
+  onTransportFailure?: (kind: IntentKind, error: unknown) => void,
 ): Promise<void> {
   if (actorId === undefined || actorId === "") return;
   const trimmed = text.trim();
@@ -166,7 +171,7 @@ export async function sendSpeechIntents(
   if (typeof confidence !== "number" || !Number.isFinite(confidence) || confidence < 0 || confidence > 1) return;
   const entry: SentSpeech = { actorId, chars: trimmed.length, confidence, statuses: [] };
   log.push(entry);
-  await sendIntentSteps(sendIntent, entry.statuses, [["select-actor", { actorId }], ["utterance-start", {}], ["utterance-end", { text: trimmed, modality: "speech", confidence }]]);
+  await sendIntentSteps(sendIntent, entry.statuses, [["select-actor", { actorId }], ["utterance-start", {}], ["utterance-end", { text: trimmed, modality: "speech", confidence }]], onTransportFailure);
 }
 
 export interface EncounterSyncHandle {
@@ -225,16 +230,19 @@ export async function joinEncounterRoom(options: JoinEncounterRoomOptions): Prom
     if (result.status === "reject") options.onRefusal?.(kind, result.reason);
     return result;
   };
+  const reportTransportFailure = (kind: IntentKind, error: unknown): void => {
+    options.onRefusal?.(kind, error instanceof Error ? error.message : String(error));
+  };
   return {
     sessionId: connection.sessionId,
     intents,
     // One trace action at a time: a second click waits for the first one's three intents.
-    sendTraceAction: (actorId, topicTag) => (queue = queue.then(() => sendTraceActionIntents((kind, payload) => sendObserved(kind, payload), intents, actorId, topicTag))),
+    sendTraceAction: (actorId, topicTag) => (queue = queue.then(() => sendTraceActionIntents((kind, payload) => sendObserved(kind, payload), intents, actorId, topicTag, reportTransportFailure))),
     utterances,
     // Same queue as trace actions: text waits for the open action's three intents and vice versa.
-    sendUtterance: (actorId, text) => (queue = queue.then(() => sendUtteranceIntents((kind, payload) => sendObserved(kind, payload), utterances, actorId, text))),
+    sendUtterance: (actorId, text) => (queue = queue.then(() => sendUtteranceIntents((kind, payload) => sendObserved(kind, payload), utterances, actorId, text, reportTransportFailure))),
     speechUtterances,
-    sendSpeech: (actorId, text, confidence) => (queue = queue.then(() => sendSpeechIntents((kind, payload) => sendObserved(kind, payload), speechUtterances, actorId, text, confidence))),
+    sendSpeech: (actorId, text, confidence) => (queue = queue.then(() => sendSpeechIntents((kind, payload) => sendObserved(kind, payload), speechUtterances, actorId, text, confidence, reportTransportFailure))),
     turns,
     sendIntent: (kind: IntentKind, payload) => sendObserved(kind, payload),
     sendReady: () => connection.sendReady(),
@@ -430,9 +438,9 @@ export async function startEncounterSyncFromUrl(deps: StartEncounterSyncDeps): P
     if (!isReplayRoom && !isLobby) armInteriorLatchReady(handle);
     sendSelect = (stationId) => handle.sendIntent("select-station", { stationId });
     sendReturn = () => handle.sendIntent("return-to-lobby", {});
-    if (deps.utteranceBox !== undefined && isReplayRoom) { roomPanel = mountRoomPanel(deps.utteranceBox, () => undefined, undefined, true); if (lastSnapshot !== undefined) roomPanel.render(lastSnapshot); }
+    if (deps.utteranceBox !== undefined && isReplayRoom) { roomPanel = mountRoomPanel(deps.utteranceBox, () => undefined, undefined, true, deps.nowMs); if (lastSnapshot !== undefined) roomPanel.render(lastSnapshot); }
     if (deps.utteranceBox !== undefined && !isReplayRoom && !isLobby) {
-      roomPanel = mountRoomPanel(deps.utteranceBox, (tag) => { const actorId = pickAddressedActor({ actorIds: deps.actorIds(), gazedActorId: gazedNow(), lastSpokeActorId, lastAddressedActorId }); if (actorId === undefined || actorId === "") return; lastAddressedActorId = actorId; void handle.sendTraceAction(actorId, tag); }, deps.noteText === undefined ? undefined : { text: () => deps.noteText?.() ?? "", submit: (text) => handle.sendIntent("note-submit", { text }), draft: (text) => handle.sendIntent("note-draft", { text }) });
+      roomPanel = mountRoomPanel(deps.utteranceBox, (tag) => { const actorId = pickAddressedActor({ actorIds: deps.actorIds(), gazedActorId: gazedNow(), lastSpokeActorId, lastAddressedActorId }); if (actorId === undefined || actorId === "") return; lastAddressedActorId = actorId; void handle.sendTraceAction(actorId, tag).catch((error: unknown) => roomPanel?.refuse(error instanceof Error ? error.message : String(error), "trace-action")); }, deps.noteText === undefined ? undefined : { text: () => deps.noteText?.() ?? "", submit: (text) => handle.sendIntent("note-submit", { text }), draft: (text) => handle.sendIntent("note-draft", { text }) }, false, deps.nowMs);
       if (lastSnapshot !== undefined) roomPanel.render(lastSnapshot);
       repeatPrompt = deps.utteranceBox.doc.createElement("div");
       repeatPrompt.id = "repeat-prompt"; repeatPrompt.textContent = "";
@@ -468,7 +476,7 @@ export async function startEncounterSyncFromUrl(deps: StartEncounterSyncDeps): P
         if (actorId === undefined || actorId === "") return;
         lastAddressedActorId = actorId;
         setCaption(text);
-        void handle.sendUtterance(actorId, text);
+        void handle.sendUtterance(actorId, text).catch((error: unknown) => roomPanel?.refuse(error instanceof Error ? error.message : String(error), "utterance-end"));
       };
       button.addEventListener("click", submit);
       input.addEventListener("keydown", (event) => {

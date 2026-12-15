@@ -1,13 +1,13 @@
 {
  "schemaVersion": "openclinxr.generated-humanoid-provenance.v1",
- "derivationMode": "mpfb2_promoted_default_cast",
+ "derivationMode": "mpfb2_macro_from_anny_reference",
  "scenarioId": "ob_headache_preeclampsia_triage_v1",
  "actorId": "patient_aisha_khan_v1",
  "actorRole": "patient",
  "assetPath": "apps/ui-xr/public/generated-humanoids/mpfb-ob-patient-aisha.glb",
  "sourceManifestPath": "apps/ui-xr/public/xr-assets/humanoids/candidates/mpfb-ob-patient-aisha-rigged-candidate.glb",
- "generatorMode": "mpfb2_makehuman_basemesh_materialized_locally_in_blender_v1",
- "sourceKind": "mpfb2_makehuman_basemesh",
+ "generatorMode": "mpfb2_humanservice_create_human_with_macro_dict_from_tracked_anny_reference_v1",
+ "sourceKind": "mpfb2_makehuman_basemesh_from_anny_reference",
  "usesRealAnnyForwardPass": false,
  "realAnnyWeightsUsed": false,
  "textureMode": "authored_or_baked",
@@ -88,8 +88,8 @@
  ],
  "claimScope": "first_mpfb2_humanoid_promoted_to_a_station_cast_not_readiness",
  "promotionGates": false,
- "outputSha256": "83047821864baa75685c0ee2580b38e69b7fc463f34402e34b22ca638dd9e87b",
- "outputBytes": 20307508,
+ "outputSha256": "d6438372e74606899f6d95bf63848e5180c2a4bd796cee76c8e1a583a1c9eee0",
+ "outputBytes": 57626292,
  "fitTimeLower": {
   "garment": "punkduck_female_tight_jeans",
   "sourceObjFaces": 2108,
@@ -7028,5 +7028,173 @@
   "license": "CC0",
   "maps": "albedo,normal,roughness",
   "size": 2048
- }
+ },
+ "annyRebuild2026_12_15": {
+  "route": "Anny phenotype (guide) -> MPFB2 rig, face keys, wardrobe (D11)",
+  "guide": {
+   "obj": "apps/ui-xr/public/generated-humanoids/ob_patient_aisha_v1.anny_base.obj",
+   "manifest": "apps/ui-xr/public/generated-humanoids/ob_patient_aisha_v1.anny_manifest.json",
+   "seed": "aisha-anny-r1-2026-12-14",
+   "phenotype": {
+    "height_cm": 166,
+    "bmi": 24,
+    "build": "average_adult",
+    "gender_presentation": "adult_female",
+    "skin_tone": "warm_light",
+    "eye_color": "brown",
+    "gestational_weeks": 34,
+    "african": 0.05,
+    "asian": 0.3,
+    "caucasian": 0.65,
+    "ancestry_selection_seed": "aisha-anny-r1-2026-12-14",
+    "ancestry_selection_note": "sha256 first uint64 big-endian modulo 3 candidate Anny race-float triples; index 1 of 3",
+    "hair_color": "dark_brown"
+   }
+  },
+  "materialize": {
+   "tool": "tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py",
+   "argv": [
+    "--output",
+    "{out}",
+    "--reference",
+    "ob_patient_aisha_v1",
+    "--actor-role",
+    "patient",
+    "--garment-delete-groups",
+    "replace",
+    "--eyebrow-tris-budget",
+    "28716",
+    "--pregnancy-from-reference",
+    "--pregnancy-weight",
+    "1.48",
+    "--lower-mhclo",
+    "/Volumes/files/src/openclinxr/.openclinxr-local/provider-cache/garments/sources/makehuman-pants02/clothes/elvs_jeans_bootcut/elvs_jeans_bootcut.mhclo"
+   ]
+  },
+  "postExportStages": [
+   {
+    "id": "01",
+    "tool": "tools/openclinxr/asset-pipeline/makeclothes/teeth-rest-clearance.ts"
+   },
+   {
+    "id": "02",
+    "tool": "tools/openclinxr/asset-pipeline/makeclothes/couple-fitted-teeth-to-lip-viseme.ts"
+   },
+   {
+    "id": "03",
+    "tool": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py"
+   },
+   {
+    "id": "04",
+    "tool": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py"
+   },
+   {
+    "id": "05",
+    "tool": "tools/openclinxr/asset-pipeline/makeclothes/garment_finish.py"
+   },
+   {
+    "id": "06",
+    "tool": "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py"
+   }
+  ],
+  "excludedStages": [
+   {
+    "id": "L7a",
+    "note": "SUPERSEDED on P: mouth census of the W5 P bytes finds 0 hm08 mouth meshes and exactly 1 fitted pair (openclinxr_fitted_teeth_mpfb_ob_patient_aisha_v1_mesh + openclinxr_fitted_tongue_mpfb_ob_patient_aisha_v1_mesh), so swap_teeth.py takes the already-fitted branch: TEETH_SWAP_SKIP, report status already-fitted, and by tested contract (teeth-swap/test_swap_teeth.py::test_already_fitted_pair_skips_without_writing_output) it writes NO --output file, which a run-chain stage requires. The transplant is therefore identity on P; the post-swap treatment the shipped chain applies to the fitted teeth is replayed by kept stages 01 (rest clearance 0.0031) and 02 (couple); the 0.65 decimate is a documented gap (L7c). Manual SKIP run + report land in the w6 store dir, not the chain."
+   },
+   {
+    "id": "L8",
+    "note": "SUPERSEDED on P: lineage stage 8 (teeth-rest-clearance --delta 0.0135 + tongue-forward-place --delta -0.004) ran pre-swap against the OLD hm08 teeth/tongue slabs; the swap then discarded both meshes, so neither delta persists in the shipped bytes. P carries no hm08 mouth mesh (census above), hence the deltas have no target and would wrongly persist into F (swap is a no-op on P). The shipped post-swap mouth state is replayed by kept stages 01-02."
+   },
+   {
+    "id": "L6",
+    "note": "NOT NEEDED on P, and unrunnable: rehide-aisha-shoulder-skin.py refuses any input whose sha256 is not its recorded pre-image (the old body's bytes); the 20-face S2 selection is ordinals of the old byte stream and P wears the toigo t-shirt, not the green sweater the selection was measured under. No shoulder poke-through is visible on P stills; the t-shirt upper-back slit (T3 defect) is a different region and is assessed on F."
+   },
+   {
+    "id": "L7c",
+    "note": "GAP (Kevin GAP-7 precedent, mpfb-peds-nurse-kevin manifest): decimate_teeth.mts refuses chain bytes whose teeth indices share a bufferView: on the stage-01 output it exits 2 with decimate_teeth: refusing: teeth indices 18 shares bufferView 11 (bv 11 packs 17 indices accessors 5-21). Its faithful input is a swap-transplant output with dedicated views, which cannot exist on P because the transplant is identity (L7a). Same-tool same-count precedent: P fitted teeth are 7120 tris, the same donor count the shipped chain decimated 7120 -> 4628 (shipped final fitted teeth 4628 tris + 7 couple targets). F therefore carries 7120-tri coupled teeth (+2492 tris vs shipped final, ~3% of file tris); no workaround stage added (no partial superset)."
+   },
+   {
+    "id": "L2",
+    "note": "IDENTITY on P: rebind_chest_joints.py on the stage-04 output reports joints already bound (breast.L 0.0 mm, breast.R 0.0 mm) and exits 1 by design (nothing to do writes no output, which a run-chain stage requires). The stage-2 correction (128 IBM bytes) is already the state of P: the W5 bake binds both chest joints at their rest place. No bytes to change; no stage added."
+   }
+  ],
+  "belly": {
+   "weight": "1.48",
+   "decisions": [
+    "operator 2026-12-15: \"go above 1.0 and grade it\"",
+    "operator 2026-12-15: \"1.48\""
+   ],
+   "source": "MINT 34-wk waist, Ramirez 2026 PMC13493314; solve recorded in the case comment ob-preeclampsia.ts"
+  },
+  "garments": [
+   {
+    "mesh": "makeclothes_library_bootcut_jeans_pants_mpfb_ob_patient_aisha_v1_mesh",
+    "assetId": "elvs_jeans_bootcut",
+    "licence": "CC-BY",
+    "source": "/Volumes/files/src/openclinxr/.claude/worktrees/aisha-anny-body-a94b0b/.openclinxr-local/provider-cache/garments/sources/makehuman-pants02/clothes/elvs_jeans_bootcut/elvs_jeans_bootcut.mhclo",
+    "author": "Elvaerwyn",
+    "licenceHeader": "CC_by",
+    "licenceRecord": "docs/openclinxr/asset-licence-records/row-29-makehuman-pants02-elvs-jeans-bootcut.json",
+    "attribution": "Elvaerwyn, pants02 elvs_jeans_bootcut, CC-BY"
+   },
+   {
+    "mesh": "makeclothes_library_footwear_toigo_mj_cloth_shoes_mpfb_ob_patient_aisha_v1_mesh",
+    "assetId": "toigo_mj_cloth_shoes",
+    "licence": "CC0",
+    "source": "/Volumes/files/src/openclinxr/.claude/worktrees/aisha-anny-body-a94b0b/.openclinxr-local/provider-cache/garments/sources/makehuman-shoes01/toigo_mj_cloth_shoes/toigo_mj_cloth_shoes.mhclo",
+    "author": "MRT",
+    "licenceHeader": "CC0",
+    "licenceRecord": "docs/openclinxr/asset-licence-records/row-22-makehuman-shoes01-pack-file-shoes01cc0-zip-83-mb-23-shoes-al.json"
+   },
+   {
+    "mesh": "makeclothes_library_toigo_t_shirt_mpfb_ob_patient_aisha_v1_mesh",
+    "assetId": "toigo_basic_tucked_t-shirt",
+    "licence": "CC0",
+    "source": "/Volumes/files/src/openclinxr/.claude/worktrees/aisha-anny-body-a94b0b/.openclinxr-local/provider-cache/garments/sources/makehuman-shirts01/toigo_basic_tucked_t-shirt/toigo_basic_tucked_t-shirt.mhclo",
+    "author": "MRT",
+    "licenceHeader": "CC0",
+    "licenceRecord": "docs/openclinxr/asset-licence-records/row-20-makehuman-shirts01-pack-file-shirts01cc0-zip.json"
+   }
+  ],
+  "strandHair": {
+   "request": {
+    "description": "shoulder-length straight dark brown hair with a center part",
+    "avatar": "/Volumes/files/openclinxr-assets/store/aisha-anny-2026-12-14/w8/b1.48/chain/06-garment-refit.glb",
+    "lods": [
+     {
+      "max_distance_m": 0.6,
+      "strands": 80000,
+      "physics": true,
+      "gravity": true
+     },
+     {
+      "max_distance_m": 2,
+      "strands": 40000,
+      "physics": true,
+      "gravity": false
+     },
+     {
+      "max_distance_m": null,
+      "strands": 10000,
+      "physics": false
+     }
+    ],
+    "overrides": {
+     "points": 20,
+     "volume": 0.008,
+     "guides": 300,
+     "frizz": 0.0012,
+     "hairline_mul": 0.7,
+     "part_half": 0.0008
+    }
+   },
+   "cxrhairBytes": 1299316,
+   "colour": "#5a4233"
+  },
+  "annyRouteFieldsAsIn": "apps/ui-xr/public/generated-humanoids/mpfb-clinical-nurse-adult.provenance.json",
+  "note": "Local metadata-only provenance stamp; no readiness or promotion claim is added."
+ },
+ "licenceNoticeWrittenAt": "2026-12-15T20:27:23.926Z",
+ "licenceNoticeNote": "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the components actually present in this file. Geometry, materials and animations are unchanged; only the glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here."
 }

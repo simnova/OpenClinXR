@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -34,11 +35,11 @@ HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE.parent / "face-replay"))
 from fix_lips import lab_to_rgb, rgb_to_lab  # noqa: E402  (tools/openclinxr/asset-pipeline/skin/face-replay/fix_lips.py)
 
-STORE = Path("/Volumes/files/openclinxr-assets/store")
-DERIVE = Path(
-    "/Users/patrick/.grok/worktrees/src-openclinxr/realism-95"
-    "/.openclinxr/realism-spike/skinfamilies/a1/derive"
+STORE = Path(os.environ.get("OPENCLINXR_ASSET_STORE", "/Volumes/files/openclinxr-assets/store"))
+FACE_REALISM_STORE = Path(
+    os.environ.get("OPENCLINXR_FACE_REALISM_STORE", str(STORE / "face-realism"))
 )
+DERIVE = FACE_REALISM_STORE / "uv-masks"
 FAMILY_ID = "young"
 FAMILY_REL = "skin-families/young/young-family-v3.png"
 OUT_DIR = STORE / "skin-layers"

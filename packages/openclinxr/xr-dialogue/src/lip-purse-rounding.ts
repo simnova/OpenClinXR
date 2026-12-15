@@ -44,17 +44,35 @@ export const LIP_PURSE_TABLE: LipPurseTable = [
   { viseme: "U", key: "mouth-protusion", weight: 0, source: "cap55 b1-pick-ruling.md 2026-11-22; b1/sweep-split.json arm P w=0.5" },
 ];
 
-/** Per key, sum over rows of (enveloped O/U weight) x row weight, clamped to [0,1]; keys absent when 0. */
+/**
+ * Per-actor multiplier on the table's row weights, keyed by openClinXrActorId; absent = 1.
+ * patient_aisha_khan_v1 U 1.4: the 2026-12-15 Anny-rebuilt body reaches U narrowPct 23.73 at the
+ * shared pick (G1 bar 25); headless sweep of U pursing 0.5..1.0 on that GLB gives 26.51 at 0.7,
+ * lowerDrop 0.765 mm (bar 2.31), upperRise 0.340 mm (bar 1.835). O passes unscaled.
+ */
+export const LIP_PURSE_ACTOR_GAINS: Readonly<Record<string, Readonly<Partial<Record<LipPurseViseme, number>>>>> = {
+  patient_aisha_khan_v1: { U: 1.4 },
+};
+
+/** The actor id the runtime stamps on a slot or humanoid root, if any. */
+export function lipPurseActorIdOf(root: unknown): string | undefined {
+  const id = (root as { userData?: Record<string, unknown> } | null)?.userData?.["openClinXrActorId"];
+  return typeof id === "string" && id.length > 0 ? id : undefined;
+}
+
+/** Per key, sum over rows of (enveloped O/U weight) x row weight x actor gain, clamped to [0,1]; keys absent when 0. */
 export function lipPurseWeights(
   visemeWeights: Record<string, number>,
   table: LipPurseTable = LIP_PURSE_TABLE,
+  actorId?: string,
 ): Record<string, number> {
+  const gains = actorId === undefined ? undefined : LIP_PURSE_ACTOR_GAINS[actorId];
   const scales = lipRoundingScales(visemeWeights);
   const acc = new Map<string, number>();
   for (const row of table) {
     const drive = row.viseme === "O" ? scales.O : scales.U;
     if (!drive) continue;
-    const amount = Number(row.weight);
+    const amount = Number(row.weight) * (gains?.[row.viseme] ?? 1);
     if (!Number.isFinite(amount) || amount === 0) continue;
     acc.set(row.key, (acc.get(row.key) ?? 0) + drive * amount);
   }
@@ -82,7 +100,7 @@ export function applyLipPurseToRoot(
   weights: Record<string, number>,
   table: LipPurseTable = LIP_PURSE_TABLE,
 ): number {
-  const amounts = lipPurseWeights(weights, table);
+  const amounts = lipPurseWeights(weights, table, lipPurseActorIdOf(root));
   const keys = [...new Set(table.map((row) => row.key))];
   const writeMesh = (mesh: MorphTargetLike | null): boolean => {
     const dict = mesh?.morphTargetDictionary;

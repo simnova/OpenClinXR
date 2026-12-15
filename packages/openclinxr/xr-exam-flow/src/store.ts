@@ -95,7 +95,12 @@ export function createExamFlowStore(
         void persistExamFormRunQueueSnapshot(advanced, sink, {
           snapshotId: `queue_snapshot_${identity.examRunId}_station_${identity.stationOrder}`,
           reviewerId: "ui_xr_learner_runtime",
-        }).catch(() => undefined);
+        }).catch((error: unknown) => {
+          console.warn(
+            "[openclinxr:xr-exam-flow] queue snapshot persistence failed:",
+            error instanceof Error ? error.message : String(error),
+          );
+        });
       }
     }
     const next = recordStationOutcome({

@@ -8,12 +8,11 @@ import { runFitForStage } from "./fit-bake.js";
 import {
   caseValue,
   emptyStageRecord,
-  entryString,
   FIT_DIR_REL,
   FIT_REL,
   MATERIALIZE_REL,
   readJsonFile,
-  runMisePython,
+  resolveFaceRealismStore,
   sha256File,
   type StageRecord,
 } from "./shared.js";
@@ -126,7 +125,7 @@ export function runStage6(caseRec: Record<string, unknown>, outDir: string): Sta
   const rec = emptyStageRecord(6, "face_fit");
   const t0 = Date.now();
   const fitCase = caseValue<string>(caseRec, "fit_case");
-  const fitDir = path.join(repoRoot(), FIT_DIR_REL);
+  const fitDir = path.join(resolveFaceRealismStore(), "face-fit");
   rec.script = FIT_REL;
   rec.argv = ["--case", fitCase];
   let fit: ReturnType<typeof runFitForStage>;
@@ -145,33 +144,44 @@ export function runStage6(caseRec: Record<string, unknown>, outDir: string): Sta
     };
   }
   const weightsName = `fit_weights_${fitCase}.json`;
+  const fileWeightsName = `fit_file_weights_${fitCase}.json`;
   const weightsOut = fit.weightsCopyPath;
   const fileWeightsOut = fit.fileWeightsCopyPath;
-  const report = readJsonFile(path.join(fitDir, "fit-report.json")) as {
+  const report = readJsonFile(path.join(outDir, "fit-report.json")) as {
     cases?: Record<string, Record<string, unknown>>;
   };
   const caseEntry = report.cases?.[fitCase] ?? {};
   const restored = fit.restored;
   const weightsSha = sha256File(weightsOut);
   const knownSha = sha256File(path.join(fitDir, weightsName));
+  const fileWeightsSha = sha256File(fileWeightsOut);
+  const knownFileWeightsSha = sha256File(path.join(fitDir, fileWeightsName));
   const beatsSweep = caseEntry["beatsSweep"] === true;
-  const targetsAbs = path.join(fitDir, "any-subject-targets.json");
-  rec.inputs = [{ path: targetsAbs, sha256: sha256File(targetsAbs) }];
+  const targetsAbs = path.join(repoRoot(), FIT_DIR_REL, "any-subject-targets.json");
+  rec.inputs = [
+    { path: targetsAbs, sha256: sha256File(targetsAbs) },
+    { path: path.join(fitDir, weightsName), sha256: knownSha },
+    { path: path.join(fitDir, fileWeightsName), sha256: knownFileWeightsSha },
+  ];
   rec.outputs = [
     { path: weightsOut, sha256: weightsSha },
-    { path: fileWeightsOut, sha256: sha256File(fileWeightsOut) },
+    { path: fileWeightsOut, sha256: fileWeightsSha },
   ];
   rec.byproducts = [
     { path: path.join(outDir, "stage6-fit.log"), sha256: sha256File(path.join(outDir, "stage6-fit.log")) },
   ];
   rec.ran = true;
   rec.gate = {
-    pass: weightsSha === knownSha && beatsSweep && restored,
-    detail: `fit weights match the tracked file (${weightsSha.slice(0, 12)}); beatsSweep=${beatsSweep}; tracked files restored=${restored}`,
+    pass:
+      weightsSha === knownSha &&
+      fileWeightsSha === knownFileWeightsSha &&
+      beatsSweep &&
+      restored,
+    detail: `fit weights ${weightsSha === knownSha ? "match" : "differ from"} and file weights ${fileWeightsSha === knownFileWeightsSha ? "match" : "differ from"} the manifest-verified store files (${weightsSha.slice(0, 12)} / ${fileWeightsSha.slice(0, 12)}); beatsSweep=${beatsSweep}; store unchanged=${restored}`,
     knownGood: {
       name: weightsName,
       expected: knownSha,
-      expectedSource: `${FIT_DIR_REL}/${weightsName} (tracked, read live)`,
+      expectedSource: `${fitDir}/${weightsName} (manifest-verified, read-only)`,
       actual: weightsSha,
     },
   };
@@ -179,7 +189,7 @@ export function runStage6(caseRec: Record<string, unknown>, outDir: string): Sta
   rec.extra = {
     caseEntry,
     restored,
-    note: "fit ran in place; tracked files snapshotted before and restored byte-identical after; outputs are copies in the out dir",
+    note: "fit read manifest-verified store inputs and wrote only run-local outputs; store reverified byte-identical after",
   };
   return rec;
 }

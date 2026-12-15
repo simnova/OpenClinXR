@@ -1,21 +1,218 @@
 {
   "schema_version": "openclinxr.anny-source-manifest.v1",
-  "generator": "st-redart-D3: hand-authored reference manifest for the versioned default-macro MPFB body id ob_patient_aisha_v1 (no generate_mesh.py run produced this reference) — same authoring path as the ob_patient_aisha sibling (issue-688, 4cc8360a7)",
-  "source_kind": "default_mpfb_macro_reference",
-  "generator_mode": "hand_authored_reference_manifest",
-  "uses_real_anny_forward_pass": false,
+  "generator": "tools/openclinxr/asset-pipeline/anny/generate_mesh.py",
+  "source_kind": "real_anny_candidate_unverified",
+  "generator_mode": "real_anny_local_forward_pass",
+  "uses_real_anny_forward_pass": true,
   "real_anny_weights_used": false,
   "fallback_active": false,
   "input_params": {
+    "age": 34,
     "body_profile": "adult_standard_parent",
+    "pose": null,
+    "seed": 3401,
     "phenotype": {
+      "height_cm": 166,
+      "bmi": 24.0,
+      "build": "average_adult",
+      "gender_presentation": "adult_female",
       "skin_tone": "warm_light",
-      "eye_color": "brown"
-    }
+      "eye_color": "brown",
+      "gestational_weeks": 34,
+      "african": 0.05,
+      "asian": 0.3,
+      "caucasian": 0.65,
+      "ancestry_selection_seed": "aisha-anny-r1-2026-12-14",
+      "ancestry_selection_note": "sha256 first uint64 big-endian modulo 3 candidate Anny race-float triples; index 1 of 3",
+      "hair_color": "dark_brown"
+    },
+    "actor_id": "patient_aisha_khan_v1"
+  },
+  "output": {
+    "obj_path": "/Volumes/files/src/openclinxr/.claude/worktrees/aisha-anny-body-a94b0b/apps/ui-xr/public/generated-humanoids/ob_patient_aisha_v1.anny_base.obj",
+    "vertex_count": 13348,
+    "face_count": 13346,
+    "has_uvs": true,
+    "source_topology_mode": "real_anny_mpfb2_forward_pass_v1",
+    "uv_coverage_note": "planar normalized review UVs over real Anny source mesh"
+  },
+  "anny_forward_pass": {
+    "kind": "real_anny_forward_pass",
+    "package_path": "/Users/patrick/.local/share/mise/installs/python/3.13.14/lib/python3.13/site-packages/anny",
+    "model": "anny.create_fullbody_model(default/default-noeyes-notongue)",
+    "topology": "default-noeyes-notongue",
+    "topologyIncludesEyes": false,
+    "topologyIncludesTongue": false,
+    "source_vertex_count": 13348,
+    "source_face_count": 13346,
+    "source_height": 1.6456674337387085,
+    "target_height": 1.66,
+    "scale": 1.008709272582936,
+    "external_network_used": false,
+    "model_download_used": false,
+    "noncommercial_download_used": false
   },
   "phenotype_summary": {
+    "height_cm": 166,
+    "bmi": 24.0,
+    "build": "average_adult",
+    "gender_presentation": "adult_female",
     "skin_tone": "warm_light",
-    "eye_color": "brown"
+    "eye_color": "brown",
+    "gestational_weeks": 34,
+    "african": 0.05,
+    "asian": 0.3,
+    "caucasian": 0.65,
+    "ancestry_selection_seed": "aisha-anny-r1-2026-12-14",
+    "ancestry_selection_note": "sha256 first uint64 big-endian modulo 3 candidate Anny race-float triples; index 1 of 3",
+    "hair_color": "dark_brown"
+  },
+  "material_hints": {
+    "skin": "warm_light",
+    "hair": "dark_brown",
+    "sourceTopologyMode": "real_anny_mpfb2_forward_pass_v1",
+    "role": {
+      "wardrobeRole": "pediatric_patient",
+      "garmentLayers": [
+        "pediatric_patient_local_fixture_clothing"
+      ],
+      "fabricPalette": "role_distinction_neutral",
+      "materialFinish": "matte_local_fixture_cloth",
+      "accessoryMarkers": [],
+      "fitProfile": "case_actor_basic_fit",
+      "clothing_style": "pediatric_patient_local_fixture_clothing",
+      "clothing_color": "role_distinction_neutral",
+      "role_visual_cue": "pediatric_patient",
+      "claim_scope": "procedural_role_distinction_marker_not_production_costume"
+    }
+  },
+  "pregnancySolve": {
+    "localChanges": {
+      "stomach-pregnant-incr": 1.0
+    },
+    "gestationalWeeks": 34.0,
+    "targetWaistRatio": 1.1899532710280374,
+    "achievedWaistRatio": 1.1711987848304088,
+    "residual": 0.01875448619762854,
+    "capped": true,
+    "achievedHipRatio": 1.0,
+    "waistGirthCm": {
+      "weight0": 81.541508436203,
+      "solved": 95.50131559371948
+    },
+    "hipGirthCm": {
+      "weight0": 104.96348356089908,
+      "solved": 104.96348356089908
+    },
+    "waistHeightM": 1.0063519358429978,
+    "hipHeightM": 0.8051,
+    "waistHeightStatureFraction": 0.6062361059295167,
+    "hipHeightStatureFraction": 0.48500000000000004,
+    "sfhApproxCm": 39.4327197457343,
+    "sfhBaseHeightM": 0.8051,
+    "sfhNote": "approximate mesh distance for INTERGROWTH-21st comparison only, not a clinical measurement",
+    "method": "bisection on stomach-pregnant-incr (MakeHuman target bundled in anny/data/mpfb2, CC0), capped at the authored maximum 1.0 with the residual recorded; waist = anny.Anthropometry's defined waist vertex ring (WHO-site analogue) in the production frame, weight 0 vs pregnant with every phenotype held fixed; hip = max torso convex-hull girth in 0.44-0.54 stature with the arm/hand-excluding dominant-bone mask, never an x cut",
+    "citations": [
+      "Ramirez et al., MINT cohort, Eur J Clin Nutr 2026;80:833, PMC13493314, Table 2 (tape waist at WHO site; cohort baseline 33 y, 163.8 cm, BMI 25; waist means 85.6/94.3/102.7 cm at 15/25/35 wk; hip 103.3/105.2/105.7 cm).",
+      "Papageorghiou et al., INTERGROWTH-21st, BMJ 2016;355:i5662 (symphysis-fundal height standards; median 33.2 cm at 34 wk, 3rd-97th 29.5-36.5 cm). sfhApproxCm is an approximate mesh distance for comparison only, not a clinical claim."
+    ]
+  },
+  "breastSolve": {
+    "citation": "Wunderle et al., Sci Rep 2020;10:5171, PMC7083828 (CGATE cohort, n=100, age 32.2+-4.2, BMI 23.5+-3.9, upright optical 3D surface scan BreastSCAN3D): breast volume 413.1 mL (SD 226.7) at gestational week 12, 511.6 mL (SD 245.6) at week 40.",
+    "targetNote": "Target ratio is relative to week 12; breasts grow in the first trimester, so 1.187 at 34 wk is a LOWER BOUND against non-pregnant.",
+    "gestationalWeeks": 34.0,
+    "targetRatio": 1.1873465435556938,
+    "baselineWeek12Ml": 413.1,
+    "week40Ml": 511.6,
+    "c0": 0.35,
+    "solvedCupsize": 0.4151926942169666,
+    "achievedRatio": 1.187333492170071,
+    "residual": 1.305138562290864e-05,
+    "capped": false,
+    "breastVolumeMl": {
+      "cupsize0": 0.0,
+      "c0": 171.9929277896881,
+      "solved": 204.2129635810852
+    },
+    "regionVolumeAboveUnderbustLMl": {
+      "cupsize0": 42.72046330387735,
+      "c0": 42.89214088408307,
+      "solved": 42.924310272759854
+    },
+    "regionalBreastVolumeMl": {
+      "c0": 171.67758020571884,
+      "solved": 203.84696888250258
+    },
+    "regionalAchievedRatio": 1.1873825844832833,
+    "underbustPlaneHeightM": 1.089292,
+    "volumeMethod": "whole-body Anthropometry.volume difference drove the bisection; the zero-cup chest is not flat (cupsize-0 bust/underbust = 1.2157 > 1.03), so the regional above-underbust integral (same cupsize-0 region subtracted) is reported as a cross-check and agrees to within 0.37 mL (regional ratio 1.18738 vs whole-body 1.18733).",
+    "bustGirthCm": {
+      "nonPregnant": 92.7611827931395,
+      "solved": 93.04997800464541
+    },
+    "underbustGirthCm": {
+      "nonPregnant": 75.2638979765251,
+      "solved": 75.26394724449142
+    },
+    "underbustChangePct": 6.546029058125365e-05,
+    "bustHeightM": {
+      "nonPregnant": 1.2532999999999999,
+      "solved": 1.2532999999999999
+    },
+    "cupsizeZeroBustGirthCm": 91.49903836542515,
+    "cupsizeZeroUnderbustGirthCm": 75.26363784193968,
+    "flatnessRatioCup0BustOverUnderbust": 1.215713736261078,
+    "flatZeroCupChest": false,
+    "shippedBustGirthCm": 93.04997800464541,
+    "shippedUnderbustGirthCm": 78.70760926892785,
+    "shippedUnderbustChangePct": 4.575515466229042,
+    "shippedNote": "shipped state carries the solved belly, which fills the lower underbust band; its underbust change vs non-pregnant is belly-driven, not a cup defect (cup-isolated change above).",
+    "method": "convex-hull torso girths on production-frame bodies (arm/hand vertices excluded by dominant skinning bone, never by x cut); bust = max girth in 0.70-0.78 stature, underbust = min girth between the Anthropometry waist-ring height and the bust height; cup-isolating pair (c0 vs solved cup, both belly 0) guards the ribcage, shipped pair reported for transparency",
+    "citations": [
+      "Wunderle et al., Sci Rep 2020;10:5171, PMC7083828 (CGATE cohort, n=100, age 32.2+-4.2, BMI 23.5+-3.9, upright optical 3D surface scan BreastSCAN3D): breast volume 413.1 mL (SD 226.7) at gestational week 12, 511.6 mL (SD 245.6) at week 40."
+    ]
+  },
+  "ageSolve": {
+    "ageYears": 34.0,
+    "ageMacro": 0.7128205128205128,
+    "anchorYears": [
+      0.0,
+      1.0,
+      11.0,
+      25.0,
+      90.0
+    ],
+    "anchorMacros": [
+      -0.3333333333333333,
+      0.0,
+      0.3333333333333333,
+      0.6666666666666666,
+      1.0
+    ],
+    "map": "piecewise-linear interpolation through MakeHuman-anchored (years, macro) points, clamped to [-1/3, 1] (see T1 comment)"
+  },
+  "weightSolve": {
+    "targetBMI": 24.0,
+    "achievedBMI": 22.15108301860129,
+    "residualBMI": 1.848916981398709,
+    "capped": true,
+    "weightMacro": 1.0,
+    "waistCircumferenceCm": {
+      "weight0": 67.90750060000951,
+      "solved": 81.47449416463506
+    },
+    "method": "bisection on the Anny weight macro against anny.Anthropometry.bmi of the stature-solved body (height re-solved inside every probe); capped at the authored maximum 1.0, residual recorded, no extrapolation"
+  },
+  "absoluteCheck": {
+    "solvedPregnantWaistCm": 95.50131559371948,
+    "mintWaistCm": 101.86,
+    "mintSDCm": 7.1,
+    "gestationalWeeks": 34.0,
+    "zScore": -0.895589352997256,
+    "method": "reported only, not solved: anny.Anthropometry waist ring on the triangulated model with the solved phenotype and solved stomach-pregnant-incr weight, authored stature; reference is the MINT linear 25->35 wk mean at the case week, SD 7.1 cm at 35 wk",
+    "citations": [
+      "Ramirez et al., MINT cohort, Eur J Clin Nutr 2026;80:833, PMC13493314, Table 2 (tape waist at WHO site; cohort baseline 33 y, 163.8 cm, BMI 25; waist means 85.6/94.3/102.7 cm at 15/25/35 wk; hip 103.3/105.2/105.7 cm)."
+    ]
   },
   "not_evidence_for": [
     "b_plus_visual_realism_gate",
@@ -23,11 +220,8 @@
     "quest_readiness"
   ],
   "notes": [
-    "Reference authorship: ob_patient_aisha_v1 is the versioned default-macro body id the shipped mpfb-ob-patient-aisha.glb was baked from (eye material mat_makeclothes_library_eyes_ob_patient_aisha_v1; skin mpfb_skin_ob_patient_aisha_v1; garment meshes *_mpfb_ob_patient_aisha_v1_mesh). The _v1 suffix entered the shipped tree with fe8ea2906, which restored full-resolution garments from the #581 gravid-treated bake 57e277301 of the SAME body — same case (ob_headache_preeclampsia_triage_v1 actor patient_aisha_khan_v1, per the GLB provenance scenarioId/actorId), same physical body and rig; only the garment primitives were swapped. The unversioned ob_patient_aisha manifest no longer matches what the bytes name, so this versioned manifest carries the identical declared phenotype under the id the bake used.",
-    "Declared phenotype: the ob-preeclampsia fixture authors NO phenotype block for patient_aisha_khan_v1; the descriptor-derived block is {body_profile: adult_standard_parent, age: 34, height_cm: 166, bmi: 24, descriptor_derived: true}. skin_tone/eye_color are deliberately absent there by design (#276, #293, #664: the descriptor cannot supply identity fields). No numeric block is recorded here either, per the sibling's #683 correction (the height-macro dead band makes 1.66 m unbuildable; the shipped body was baked on the default-macro path).",
-    "skin_tone 'warm_light' sourcing: the tree's established adult-female skin tone, identical to the ob_patient_aisha sibling and the two shipped adult-female manifests (ed_chest_pain_spouse_adult, peds_anxious_parent). Buildable (SKIN_TONE_RGB). Not the 'default' token, so phenotype_skin_tone stops returning the fallback.",
-    "eye_color 'brown' sourcing: the exact iris the shipped asset embeds — brown_eye.png (610,817 B, sha256 4659691c7295..., measured on the current shipped mpfb-ob-patient-aisha.glb bytes). Also the patient-role staging documented in iris_palette.py. Buildable (_EYE_IRIS_PACK). Declaring it stops the role-fallback iris mechanism and keeps the shipped iris bytes on a future re-bake.",
-    "Deliberately absent: gender_presentation (the case states no sex; #664 keeps it out of derived rows), fabricPalette (case declares none; the #400 thread-through stays a no-op), hair_color, pose.",
-    "No base OBJ exists for this reference (the body is the materializer's default MPFB macro body), so the output/anny_forward_pass blocks of the generate_mesh.py manifests are omitted rather than fabricated."
+    "This source OBJ came from a local Anny forward pass using bundled package data; no external provider, credential, paid API, model download, or noncommercial download helper was used.",
+    "This remains a quarantined source candidate and is not a B+ realism, production, Quest, learner, clinical, or scoring readiness claim.",
+    "The produced OBJ + this manifest are the handoff into the headless Blender stage (automate_blender.py)."
   ]
 }

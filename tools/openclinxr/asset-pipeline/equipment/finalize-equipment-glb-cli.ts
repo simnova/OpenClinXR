@@ -15,7 +15,10 @@
  */
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import { finalizeEquipmentGlbFile } from "./finalize-equipment-glb.js";
+
+export const FINALIZE_EQUIPMENT_GLB_HELP = `Usage: tsx tools/openclinxr/asset-pipeline/equipment/finalize-equipment-glb-cli.ts --source <input.glb> [--target <output.glb>]`;
 
 function parseArgs(argv: string[]): Record<string, string> {
   const out: Record<string, string> = {};
@@ -31,8 +34,12 @@ function sha256(buf: Buffer): string {
   return createHash("sha256").update(buf).digest("hex");
 }
 
-async function main(): Promise<void> {
-  const args = parseArgs(process.argv.slice(2));
+export async function finalizeEquipmentGlbCli(argv = process.argv.slice(2)): Promise<void> {
+  if (argv.includes("--help") || argv.includes("-h")) {
+    process.stdout.write(`${FINALIZE_EQUIPMENT_GLB_HELP}\n`);
+    return;
+  }
+  const args = parseArgs(argv);
   const source = args.source;
   const target = args.target ?? source;
   if (!source) throw new Error("--source is required");
@@ -64,4 +71,6 @@ async function main(): Promise<void> {
   );
 }
 
-await main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await finalizeEquipmentGlbCli();
+}

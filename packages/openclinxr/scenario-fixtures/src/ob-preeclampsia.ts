@@ -11,30 +11,105 @@ export const obPreeclampsiaScenario = draftScenario({
     "Explain risk to patient and partner respectfully",
   ],
   actors: [
-    actor(
-      "patient_aisha_khan_v1",
-      "patient",
-      "Aisha Khan",
-      "34 weeks pregnant, worried, headache with visual symptoms",
-      [
-        "Headache has persistent pressure quality",
-        "Visual spots and swelling are present if asked",
-        "First pregnancy and no seizure history",
-      ],
-      {
-        styleFamily: "satir",
-        style: "appeaser",
-        intensity: 0.64,
-        baselineMood: ["worried", "physically uncomfortable", "protective"],
-        communicativeness: "Answers pregnancy-specific red-flag questions but minimizes symptoms if reassured too quickly.",
-        topicsToAvoid: ["dismissed_headache", "baby_risk_ignored", "jargon_without_plan"],
-        adverseResponse: "Becomes quieter and seeks partner reassurance when severe symptoms are minimized.",
-        deescalationTriggers: ["maternal_symptoms_validated", "baby_risk_explained_plainly", "urgent_ob_plan_named"],
-        escalationTriggers: ["visual_symptoms_ignored", "severe_bp_unexplained", "partner_excluded"],
-        culturalLanguageNotes: ["respectful pregnancy language", "plain maternal-fetal risk explanation", "include partner with consent"],
+    {
+      ...actor(
+        "patient_aisha_khan_v1",
+        "patient",
+        "Aisha Khan",
+        "34 weeks pregnant, worried, headache with visual symptoms",
+        [
+          "Headache has persistent pressure quality",
+          "Visual spots and swelling are present if asked",
+          "First pregnancy and no seizure history",
+        ],
+        {
+          styleFamily: "satir",
+          style: "appeaser",
+          intensity: 0.64,
+          baselineMood: ["worried", "physically uncomfortable", "protective"],
+          communicativeness: "Answers pregnancy-specific red-flag questions but minimizes symptoms if reassured too quickly.",
+          topicsToAvoid: ["dismissed_headache", "baby_risk_ignored", "jargon_without_plan"],
+          adverseResponse: "Becomes quieter and seeks partner reassurance when severe symptoms are minimized.",
+          deescalationTriggers: ["maternal_symptoms_validated", "baby_risk_explained_plainly", "urgent_ob_plan_named"],
+          escalationTriggers: ["visual_symptoms_ignored", "severe_bp_unexplained", "partner_excluded"],
+          culturalLanguageNotes: ["respectful pregnancy language", "plain maternal-fetal risk explanation", "include partner with consent"],
+        },
+        "My headache is getting worse, and the lights are bothering my eyes.",
+      ),
+      // aisha-anny r1 D13 random-once ancestry pick. Candidates, in this order,
+      // as Anny race floats {african, asian, caucasian}:
+      //   [{0.10, 0.45, 0.45}, {0.05, 0.30, 0.65}, {0.20, 0.40, 0.40}]
+      // seed="aisha-anny-r1-2026-12-14"; sha256(seed)=
+      // c47a590d67135270c58fab2971d0f68b29355ecc65d3db7fbfe3b0f079564b40;
+      // uint64be(digest[0:8]) mod 3 = 1 -> {african 0.05, asian 0.30, caucasian 0.65}.
+      phenotype: {
+        body_profile: "adult_standard_parent",
+        age: 34,
+        height_cm: 166,
+        bmi: 24,
+        build: "average_adult",
+        gender_presentation: "adult_female",
+        skin_tone: "warm_light",
+        eye_color: "brown",
+        // Matches the strand groom's "dark brown" request; the card hair resolves
+        // it to the brown token (embed_library_hair.py), the brows to 0.45x of it.
+        hair_color: "dark_brown",
+        // Gestation drives Anny's stomach-pregnant-incr local change. generate_mesh.py
+        // solves its weight against Anny's own waist ring (WHO-site analogue):
+        // the 1.190 MINT tape ratio at 34 vs 15 weeks needs a belly of ~1.09,
+        // past the authored maximum, so 1.0 ships capped (Anthropometry waist
+        // 81.54 -> 95.50 cm, achieved 1.171, residual recorded, no
+        // extrapolation). MINT: Ramirez et al., Eur J Clin Nutr 2026;80:833,
+        // PMC13493314, Table 2 (85.6 / 94.3 / 102.7 cm at 15 / 25 / 35 wk);
+        // hip ratio capped at 1.023; the reported-only absolute check lands at
+        // 95.5 cm (MINT 101.86, z = -0.90). The solve is deterministic: same
+        // case, same weight. It is recorded in
+        // ob_patient_aisha_v1.anny_manifest.json#pregnancySolve.
+        // Operator decision 2026-12-15, verbatim: "go above 1.0 and grade it".
+        // The MPFB body overrides the guide's capped 1.0 with --pregnancy-weight
+        // 1.48, a linear extrapolation of the stock stomach-pregnant-incr
+        // deltas (slider_max raised to the weight). Base-body solve to the
+        // MINT 34-wk mean gives w* 1.4763 (mpfb_belly_weight_solve.py).
+        // Bracket, measured on the chained body (store
+        // aisha-anny-2026-12-14/w8), waist / MINT z / forward projection
+        // against the non-pregnant control:
+        //   1.00: 93.82 cm / -1.13 / +8.5 cm
+        //   1.25: 97.52 cm / -0.61 / +10.66 cm
+        //   1.48: 100.95 cm / -0.13 / +12.72 cm (shipped)
+        //   1.71: 104.37 cm / +0.35 / +14.77 cm
+        // Graded at native resolution (side, 3/4 and front; rest and posed):
+        // no navel stretch, no lateral faceting, no groin crease, no shirt
+        // riding up, and bind a-d ok on all three brackets. The front-view
+        // abdomen width does not grow at any weight; the 3/4 view reads
+        // broader with weight because the front waistband drops under the
+        // bump (0.961 m at 1.0, 0.938 m at 1.71; back 0.963 m).
+        // Operator decision 2026-12-15, verbatim: "1.48" (chosen over 1.71).
+        // The bust grows with pregnancy: cupsize is bisected so the
+        // Anthropometry breast-volume ratio (V(c) - V(cupsize 0)) hits 1.187
+        // at 34 wk (Wunderle et al., Sci Rep 2020;10:5171, PMC7083828, CGATE
+        // n=100: 413.1 mL at week 12, 511.6 mL at week 40; 1.187 is relative
+        // to week 12, a lower bound against non-pregnant). Solved cupsize
+        // 0.4152 from the 0.35 adult baseline (residual ~0.00001, uncapped);
+        // the cup-isolated underbust moves under 0.001%, so the ribcage is
+        // untouched. Recorded in ob_patient_aisha_v1.anny_manifest.json#breastSolve.
+        // MPFB identity check (w7, bmesh closed-mesh volume, belly 1.0, firmness 0.55):
+        // R(MPFB 0.4152)=1.1797 vs 1.187+-0.01, residual 0.0076 vs 1.1873,
+        // regional above-underbust 1.1795, underbust -0.006%; MPFB cupsize stays 0.4152.
+        // Age maps piecewise-linear through the MakeHuman-anchored (years, macro)
+        // points (34 y -> 0.7128, not 34/90); the Anny weight macro is bisected
+        // against the model's own BMI tape and caps at the authored maximum 1.0
+        // (target BMI 24, achieved 22.15, residual recorded, no extrapolation).
+        // Both are recorded in the manifest (#ageSolve, #weightSolve, #breastSolve)
+        // beside the reported-only MINT absolute check (#absoluteCheck).
+        gestational_weeks: 34,
+        african: 0.05,
+        asian: 0.3,
+        caucasian: 0.65,
+        ancestry_selection_seed: "aisha-anny-r1-2026-12-14",
+        ancestry_selection_note:
+          "sha256 first uint64 big-endian modulo 3 candidate Anny race-float triples; index 1 of 3",
       },
-      "My headache is getting worse, and the lights are bothering my eyes.",
-    ),
+    },
     actor(
       "partner_omar_khan_v1",
       "family",

@@ -16,7 +16,7 @@ import {
   PatientNoteSchema,
   ProviderAuditRecordSchema,
   ProviderHealthSchema,
-  ReviewPacketSchema,
+  ReviewPacketExportSchema,
   SharedAssetLibraryReuseSchema,
   StationRunSchema,
   TraceEventSchema,
@@ -40,7 +40,7 @@ const scenarioValidator = ajv.compile(ScenarioSchema);
 const traceEventValidator = ajv.compile(TraceEventSchema);
 const patientNoteValidator = ajv.compile(PatientNoteSchema);
 const stationRunValidator = ajv.compile(StationRunSchema);
-const reviewPacketValidator = ajv.compile(ReviewPacketSchema);
+const reviewPacketValidator = ajv.compile(ReviewPacketExportSchema);
 const providerHealthValidator = ajv.compile(ProviderHealthSchema);
 const providerAuditRecordValidator = ajv.compile(ProviderAuditRecordSchema);
 const modelProviderAuditValidator = ajv.compile(ModelProviderAuditSchema);

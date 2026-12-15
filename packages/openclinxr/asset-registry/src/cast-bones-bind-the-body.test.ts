@@ -220,9 +220,8 @@ function parsed(path: string): Parsed {
   return out;
 }
 
-/** Uniform-grid 64-nearest over body bind positions (cell 2 cm, exact: the sphere holds 64). */
+/** Exact 64-nearest over body bind positions, ordered like a stable brute-force distance sort. */
 function makeNear(bodyPos: Vec[]) {
-  const cell = 0.02;
   const n = bodyPos.length;
   const flat = new Float64Array(n * 3);
   bodyPos.forEach((p, i) => {
@@ -230,91 +229,104 @@ function makeNear(bodyPos: Vec[]) {
     flat[i * 3 + 1] = p[1];
     flat[i * 3 + 2] = p[2];
   });
-  const grid = new Map<number, number[]>();
-  const key = (x: number, y: number, z: number): number => (x + 1024) * 16777216 + (y + 1024) * 4096 + (z + 1024);
-  for (let i = 0; i < n; i++) {
-    const k = key(Math.floor(flat[i * 3]! / cell), Math.floor(flat[i * 3 + 1]! / cell), Math.floor(flat[i * 3 + 2]! / cell));
-    const arr = grid.get(k);
-    if (arr) arr.push(i);
-    else grid.set(k, [i]);
-  }
+  const left = new Int32Array(n).fill(-1);
+  const right = new Int32Array(n).fill(-1);
+  const lower = new Float64Array(n * 3);
+  const upper = new Float64Array(n * 3);
+  const build = (indices: number[], depth: number): number => {
+    if (!indices.length) return -1;
+    const axis = depth % 3;
+    indices.sort((a, b) => flat[a * 3 + axis]! - flat[b * 3 + axis]! || a - b);
+    const mid = indices.length >> 1;
+    const at = indices[mid]!;
+    left[at] = build(indices.slice(0, mid), depth + 1);
+    right[at] = build(indices.slice(mid + 1), depth + 1);
+    for (let a = 0; a < 3; a++) {
+      let lo = flat[at * 3 + a]!;
+      let hi = lo;
+      for (const child of [left[at]!, right[at]!]) {
+        if (child < 0) continue;
+        lo = Math.min(lo, lower[child * 3 + a]!);
+        hi = Math.max(hi, upper[child * 3 + a]!);
+      }
+      lower[at * 3 + a] = lo;
+      upper[at * 3 + a] = hi;
+    }
+    return at;
+  };
+  const root = build(Array.from({ length: n }, (_value, i) => i), 0);
   const dist2 = (i: number, x: number, y: number, z: number): number => {
     const dx = flat[i * 3]! - x;
     const dy = flat[i * 3 + 1]! - y;
     const dz = flat[i * 3 + 2]! - z;
     return dx * dx + dy * dy + dz * dz;
   };
-  // Distances (cd) and body indices (ci) by candidate position; select() puts the NEAR_K smallest first.
-  const cd: number[] = [];
-  const ci: number[] = [];
-  const select = (len: number): void => {
-    const k = Math.min(NEAR_K, len);
-    let lo = 0;
-    let hi = len - 1;
-    while (lo < hi) {
-      const pivot = cd[(lo + hi) >> 1]!;
-      let a = lo;
-      let b = hi;
-      while (a <= b) {
-        while (cd[a]! < pivot) a++;
-        while (cd[b]! > pivot) b--;
-        if (a <= b) {
-          const td = cd[a]!;
-          cd[a] = cd[b]!;
-          cd[b] = td;
-          const ti = ci[a]!;
-          ci[a] = ci[b]!;
-          ci[b] = ti;
-          a++;
-          b--;
-        }
-      }
-      if (b < k - 1) lo = a;
-      else if (a > k - 1) hi = b;
-      else break;
-    }
-  };
-  const brute = (x: number, y: number, z: number): number[] => {
-    cd.length = 0;
-    ci.length = 0;
-    for (let i = 0; i < n; i++) {
-      ci.push(i);
-      cd.push(dist2(i, x, y, z));
-    }
-    select(n);
-    return ci.slice(0, NEAR_K);
-  };
+  const heapIndex = new Int32Array(NEAR_K);
+  const heapDistance = new Float64Array(NEAR_K);
+  const worse = (aDistance: number, aIndex: number, bDistance: number, bIndex: number): boolean =>
+    aDistance > bDistance || (aDistance === bDistance && aIndex > bIndex);
   return (g: Vec): number[] => {
     const x = g[0];
     const y = g[1];
     const z = g[2];
-    let r = 2;
-    const cx = Math.floor(x / cell);
-    const cy = Math.floor(y / cell);
-    const cz = Math.floor(z / cell);
-    while (true) {
-      if (r > 8) return brute(x, y, z);
-      cd.length = 0;
-      ci.length = 0;
-      for (let ix = cx - r; ix <= cx + r; ix++)
-        for (let iy = cy - r; iy <= cy + r; iy++)
-          for (let iz = cz - r; iz <= cz + r; iz++) {
-            const arr = grid.get(key(ix, iy, iz));
-            if (arr) for (let q = 0; q < arr.length; q++) ci.push(arr[q]!);
-          }
-      const r2 = (r * cell) ** 2;
-      let inside = 0;
-      for (let i = 0; i < ci.length; i++) {
-        const dd = dist2(ci[i]!, x, y, z);
-        cd.push(dd);
-        if (dd <= r2) inside++;
+    let heapSize = 0;
+    const offer = (index: number, distance: number): void => {
+      if (heapSize < NEAR_K) {
+        let at = heapSize++;
+        while (at > 0) {
+          const parent = (at - 1) >> 1;
+          if (!worse(distance, index, heapDistance[parent]!, heapIndex[parent]!)) break;
+          heapDistance[at] = heapDistance[parent]!;
+          heapIndex[at] = heapIndex[parent]!;
+          at = parent;
+        }
+        heapDistance[at] = distance;
+        heapIndex[at] = index;
+        return;
       }
-      if (inside >= NEAR_K) {
-        select(ci.length);
-        return ci.slice(0, NEAR_K);
+      if (!worse(heapDistance[0]!, heapIndex[0]!, distance, index)) return;
+      let at = 0;
+      while (true) {
+        const child = at * 2 + 1;
+        if (child >= heapSize) break;
+        const other = child + 1;
+        const next = other < heapSize && worse(heapDistance[other]!, heapIndex[other]!, heapDistance[child]!, heapIndex[child]!) ? other : child;
+        if (!worse(heapDistance[next]!, heapIndex[next]!, distance, index)) break;
+        heapDistance[at] = heapDistance[next]!;
+        heapIndex[at] = heapIndex[next]!;
+        at = next;
       }
-      r *= 2;
-    }
+      heapDistance[at] = distance;
+      heapIndex[at] = index;
+    };
+    const boxDistance = (at: number): number => {
+      if (at < 0) return Number.POSITIVE_INFINITY;
+      let sum = 0;
+      for (let axis = 0; axis < 3; axis++) {
+        const value = g[axis]!;
+        const lo = lower[at * 3 + axis]!;
+        const hi = upper[at * 3 + axis]!;
+        const delta = value < lo ? lo - value : value > hi ? value - hi : 0;
+        sum += delta * delta;
+      }
+      return sum;
+    };
+    const visit = (at: number): void => {
+      if (at < 0) return;
+      offer(at, dist2(at, x, y, z));
+      const leftAt = left[at]!;
+      const rightAt = right[at]!;
+      const leftDistance = boxDistance(leftAt);
+      const rightDistance = boxDistance(rightAt);
+      const first = leftDistance <= rightDistance ? leftAt : rightAt;
+      const second = leftDistance <= rightDistance ? rightAt : leftAt;
+      const firstDistance = Math.min(leftDistance, rightDistance);
+      const secondDistance = Math.max(leftDistance, rightDistance);
+      if (heapSize < NEAR_K || firstDistance <= heapDistance[0]!) visit(first);
+      if (heapSize < NEAR_K || secondDistance <= heapDistance[0]!) visit(second);
+    };
+    visit(root);
+    return Array.from(heapIndex.slice(0, heapSize)).sort((a, b) => dist2(a, x, y, z) - dist2(b, x, y, z) || a - b);
   };
 }
 
@@ -324,6 +336,25 @@ const files = [
 ];
 
 describe("cast bones bind the body", () => {
+  it("D1 nearest-body search matches brute-force results and tie order", () => {
+    const points = [
+      ...Array.from({ length: NEAR_K + 1 }, () => [0, 0, 0] as Vec),
+      ...Array.from({ length: 75 }, (_value, i) => [(i % 5) / 10, (Math.floor(i / 5) % 5) / 10, Math.floor(i / 25) / 10] as Vec),
+    ];
+    const near = makeNear(points);
+    const brute = (query: Vec): number[] => points
+      .map((point, index) => ({
+        index,
+        distance: (point[0] - query[0]) ** 2 + (point[1] - query[1]) ** 2 + (point[2] - query[2]) ** 2,
+      }))
+      .sort((a, b) => a.distance - b.distance || a.index - b.index)
+      .slice(0, NEAR_K)
+      .map(({ index }) => index);
+    for (const query of [[0, 0, 0], [0.19, 0.23, 0.11], [0.6, -0.2, 0.4]] as Vec[]) {
+      expect(near(query)).toEqual(brute(query));
+    }
+  });
+
   for (const file of files) {
     const base = file.split("/").pop() as string;
 

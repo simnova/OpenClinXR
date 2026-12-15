@@ -86,12 +86,21 @@ export class MongoApiPersistenceSink {
     await this.traces.upsertMany(events);
   }
 
+  async loadTraceEvents(stationRunId: string): Promise<TraceEvent[] | undefined> {
+    const events = await this.traces.replay(stationRunId);
+    return events.length > 0 ? events : undefined;
+  }
+
   async saveReviewPacket(stationRunId: string, packet: ReviewPacket): Promise<void> {
     if (packet.stationRunId !== stationRunId) {
       throw new Error("Review packet stationRunId must match sink stationRunId");
     }
 
     await this.reviewPackets.save(packet);
+  }
+
+  async loadReviewPacket(stationRunId: string): Promise<ReviewPacket | undefined> {
+    return (await this.reviewPackets.findByStationRunId(stationRunId)) ?? undefined;
   }
 
   /**

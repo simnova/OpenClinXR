@@ -44,6 +44,7 @@ const EXPORT_MAPPED_SCRIPT = path.join(HERE, "bake-probe", "export_mapped.py");
 const RENDER_SCRIPT = path.join(HERE, "bake-probe", "ab_render.py");
 /** Ladder cells used BAKE_RES=512; the script default is 2048 (16x the bake work). */
 const DEFAULT_BAKE_RES = 512;
+export const ITERATE_OPTIMIZE_HELP = "Usage: iterate-optimize.ts --input <raw.glb> --out <dir> [--bake] [--bake-res <n>] [--target <low.glb>] [--render] [--render-out <png>]\n   or: iterate-optimize.ts --input <raw.glb> --out <dir> --face-preserving [--face-preserving-ratio <r>]";
 
 /** Multi-prop share pressure — not Quest 3 device limit. */
 const PROP_SHARE = 40_000;
@@ -179,8 +180,7 @@ export function parseIterateOptimizeArgv(argv: string[]) {
   }
   if (!input || !out) {
     throw new Error(
-      "Usage: iterate-optimize.ts --input <raw.glb> --out <dir> [--bake] [--bake-res <n>] [--target <low.glb>] [--render] [--render-out <png>]\n" +
-      "   or: iterate-optimize.ts --input <raw.glb> --out <dir> --face-preserving [--face-preserving-ratio <r>]",
+      ITERATE_OPTIMIZE_HELP,
     );
   }
   if (target && !bake && !render) {
@@ -615,7 +615,12 @@ async function runBakeRenderStages(opts: {
 }
 
 async function main() {
-  const { input, out, bake, render, target, bakeRes, renderOut, facePreserving, facePreservingRatio, facePreservingKeep, facePreservingKeepRes, faceLock, faceLockRes } = parseArgs(process.argv.slice(2));
+  const argv = process.argv.slice(2);
+  if (argv.includes("--help") || argv.includes("-h")) {
+    process.stdout.write(`${ITERATE_OPTIMIZE_HELP}\n`);
+    return;
+  }
+  const { input, out, bake, render, target, bakeRes, renderOut, facePreserving, facePreservingRatio, facePreservingKeep, facePreservingKeepRes, faceLock, faceLockRes } = parseArgs(argv);
   if (!existsSync(input)) {
     console.error("missing input", input);
     process.exit(2);

@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveDevStack } from "./dev-stack.js";
 import { createEncounterServer } from "./server.js";
+import { FileEncounterCheckpointStore } from "./encounter-checkpoint.js";
 import { bootSidecarRecognizer } from "./sidecar-recognizer.js";
 
 function fail(message: string): never {
@@ -42,6 +43,7 @@ const instance = rawInstance.startsWith("xr-sync-") ? rawInstance : `xr-sync-${r
 // biome-ignore lint/complexity/useLiteralKeys: tsc noPropertyAccessFromIndexSignature mandates bracket access on process.env.
 const rawTraceDir = process.env["XR_SYNC_TRACE_DIR"];
 const traceDir = rawTraceDir !== undefined && rawTraceDir !== "" ? rawTraceDir : undefined;
+const checkpointStore = traceDir === undefined ? undefined : new FileEncounterCheckpointStore(join(traceDir, "active-encounter-checkpoints.json"));
 
 // Signal handlers first: SIGTERM during the (up to 180 s) model probe must still kill the sidecar.
 let closeSpeech: () => void = () => undefined;
@@ -96,8 +98,8 @@ if (speech.recognizer !== null) {
 
 server = await createEncounterServer(
   speech.recognizer !== null
-    ? { port, examBlueprint: stack.examBlueprint, scenarios: stack.scenarios, dialogueSeeds: stack.dialogueSeeds, speechRecognizer: speech.recognizer, ...(traceDir === undefined ? {} : { traceDir }) }
-    : { port, examBlueprint: stack.examBlueprint, scenarios: stack.scenarios, dialogueSeeds: stack.dialogueSeeds, ...(traceDir === undefined ? {} : { traceDir }) },
+    ? { port, examBlueprint: stack.examBlueprint, scenarios: stack.scenarios, dialogueSeeds: stack.dialogueSeeds, speechRecognizer: speech.recognizer, ...(traceDir === undefined ? {} : { traceDir, checkpointStore: checkpointStore! }) }
+    : { port, examBlueprint: stack.examBlueprint, scenarios: stack.scenarios, dialogueSeeds: stack.dialogueSeeds, ...(traceDir === undefined ? {} : { traceDir, checkpointStore: checkpointStore! }) },
 );
 console.log(`xr-sync listening ws://127.0.0.1:${server.port} instance=${instance}`);
 if (closing) {

@@ -6,7 +6,10 @@ export interface RoomPanel {
   refuse(reason: string, kind?: string): void;
 }
 
-export function mountRoomPanel(box: UtteranceBoxDeps, onTopic: (tag: string) => void, note?: { text(): string; submit(text: string): Promise<{ status: string; reason?: string }>; draft?(text: string): Promise<{ status: string; reason?: string }> }, readOnly = false): RoomPanel {
+const INITIAL_DRAFT_RETRY_MS = 2_000;
+const MAX_DRAFT_RETRY_MS = 30_000;
+
+export function mountRoomPanel(box: UtteranceBoxDeps, onTopic: (tag: string) => void, note?: { text(): string; submit(text: string): Promise<{ status: string; reason?: string }>; draft?(text: string): Promise<{ status: string; reason?: string }> }, readOnly = false, nowMs: () => number = Date.now): RoomPanel {
   const panel: UtteranceBoxElement = box.doc.createElement("div");
   panel.id = "room-panel";
   const cast: UtteranceBoxElement = box.doc.createElement("div");
@@ -28,6 +31,9 @@ export function mountRoomPanel(box: UtteranceBoxDeps, onTopic: (tag: string) => 
   let noteStatus: UtteranceBoxElement | undefined;
   let refusalFromNote = false;
   let settledDraft: string | null = "";
+  let failedDraft: string | null = null;
+  let draftRetryAtMs = 0;
+  let draftRetryDelayMs = INITIAL_DRAFT_RETRY_MS;
   let draftEpoch = 0;
   let lastStation: string | undefined;
   let heldDoorwaySeconds = 0;
@@ -35,6 +41,19 @@ export function mountRoomPanel(box: UtteranceBoxDeps, onTopic: (tag: string) => 
   let submitSeq = 0;
   let settledSeq = 0;
   let noteBoxElement: UtteranceBoxElement | undefined;
+  const resetDraftRetry = (): void => {
+    failedDraft = null;
+    draftRetryAtMs = 0;
+    draftRetryDelayMs = INITIAL_DRAFT_RETRY_MS;
+  };
+  const deferDraftRetry = (current: string): void => {
+    draftRetryDelayMs = failedDraft === current
+      ? Math.min(draftRetryDelayMs * 2, MAX_DRAFT_RETRY_MS)
+      : INITIAL_DRAFT_RETRY_MS;
+    failedDraft = current;
+    draftRetryAtMs = nowMs() + draftRetryDelayMs;
+    settledDraft = null;
+  };
   if (note !== undefined) {
     const noteBox: UtteranceBoxElement = box.doc.createElement("div");
     noteBox.id = "room-note";
@@ -97,9 +116,11 @@ export function mountRoomPanel(box: UtteranceBoxDeps, onTopic: (tag: string) => 
       lastStation = snapshot.stationId;
       heldDoorwaySeconds = 0;
       settledDraft = "";
+      resetDraftRetry();
       draftEpoch += 1;
     } else if (snapshot.phase !== "note" && settledDraft !== "") {
       settledDraft = "";
+      resetDraftRetry();
       draftEpoch += 1;
     }
     remaining = snapshot.phaseRemainingS ?? 0;
@@ -167,19 +188,21 @@ export function mountRoomPanel(box: UtteranceBoxDeps, onTopic: (tag: string) => 
       noteStatus.textContent = snapshot.noteStatus === "submitted" ? (snapshot.noteSource === "draft" ? `Note auto-collected at time end, ${snapshot.noteChars ?? 0} characters` : `Note accepted, ${snapshot.noteChars ?? 0} characters`) : "";
       if (note?.draft !== undefined && phase === "note" && !draftInFlight) {
         const current = note.text();
-        if (current !== settledDraft) {
+        const retryBlocked = failedDraft === current && nowMs() < draftRetryAtMs;
+        if (current !== settledDraft && !retryBlocked) {
           draftInFlight = true;
           const epoch = draftEpoch;
           void note.draft(current).then((result) => {
             if (epoch !== draftEpoch) return;
             if (result.status === "ack") {
               settledDraft = current;
+              resetDraftRetry();
             } else if (result.status === "reject" && result.reason !== "draft-rate-limited") {
               settledDraft = current;
             } else {
-              settledDraft = null;
+              deferDraftRetry(current);
             }
-          }).catch(() => { if (epoch === draftEpoch) settledDraft = null; }).finally(() => {
+          }).catch(() => { if (epoch === draftEpoch) deferDraftRetry(current); }).finally(() => {
             draftInFlight = false;
           });
         }

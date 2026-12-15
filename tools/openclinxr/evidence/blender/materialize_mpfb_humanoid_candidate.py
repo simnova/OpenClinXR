@@ -98,6 +98,9 @@ from licence_precedence import resolve_licence_precedence  # noqa: E402
 LOWER_GARMENT_BY_REFERENCE = {
     "peds_patient_child": "cortu_cargo_pants",
     "ed_chest_pain_spouse_adult": "elvs_jeans_bootcut",
+    # aisha-anny-w2: the OB patient wears the bootcut (CC-BY) in place of the
+    # low-rise punkduck tight jeans, which dip at the front under the belly.
+    "ob_patient_aisha_v1": "elvs_jeans_bootcut",
 }
 
 # Adult-female default-macro stems (aisha / peds parent / viseme inspect) cannot
@@ -411,6 +414,10 @@ SHOE_BY_REFERENCE = {
     # #441 — the street-casual adult male patient wears the male known-good row
     # kevin proved (culturalibre_male_boots, CC-0, same zero-helper-ref subset).
     "adult_male_street_casual": "culturalibre_male_boots",
+    # aisha-anny-w2: the OB patient's measured-reference bake wears the same
+    # plain CC0 flats the spouse/child rows proved (table has no None fallback
+    # on the measured path — .get(missing) refuses at #333).
+    "ob_patient_aisha_v1": "toigo_mj_cloth_shoes",
 }
 
 # #381 — slice 1 of the human-realism campaign: the cast actor wears the fitted hair
@@ -439,6 +446,9 @@ HAIR_STYLE_BY_REFERENCE = {
     # #441 — the street-casual adult male patient wears the same male style kevin
     # proved (mhair02; named page-CC0/header-AGPL3 uuid allowlist, no new permit).
     "adult_male_street_casual": "mhair02",
+    # aisha-anny-w2: the OB patient's measured-reference bake wears the shipped
+    # aisha style (blunt bob WITH bangs, same as the None default row).
+    "ob_patient_aisha_v1": "toigo_blunt_bob_with_bangs",
 }
 
 # #665 — per-output-stem hair override for actors the reference tables cannot key.
@@ -483,6 +493,9 @@ HAIR_STYLE_SEARCH_ROOTS = (
 # st-vitbrowdense grade selected spouse style 07 at 9,400 tris: denser visible
 # coverage without the blocky render caused by 0f1d0b9c6's source-style brow.
 DEFAULT_EYEBROW_BUDGET_TRIS = 9000
+# Brow base colour as a fraction of an authored scalp hair colour (linear), from the
+# cast's graded brows (0.05, 0.03, 0.02) against the brown token (0.12, 0.07, 0.035).
+BROW_TO_SCALP_LINEAR = 0.45
 EYEBROW_STYLE_AND_BUDGET_BY_REFERENCE = {
     None: ("mindfront_eyebrows_05", DEFAULT_EYEBROW_BUDGET_TRIS),
     "peds_nurse_kevin": ("mindfront_eyebrows_08", DEFAULT_EYEBROW_BUDGET_TRIS),
@@ -490,6 +503,9 @@ EYEBROW_STYLE_AND_BUDGET_BY_REFERENCE = {
     "ed_chest_pain_nurse_adult": ("mindfront_eyebrows_06", DEFAULT_EYEBROW_BUDGET_TRIS),
     "ed_chest_pain_spouse_adult": ("mindfront_eyebrows_07", 9400),
     "adult_male_street_casual": ("mindfront_eyebrows_08", DEFAULT_EYEBROW_BUDGET_TRIS),
+    # aisha-anny-w2: the OB patient's measured-reference bake keeps the shipped
+    # aisha brow (style 05, default budget).
+    "ob_patient_aisha_v1": ("mindfront_eyebrows_05", DEFAULT_EYEBROW_BUDGET_TRIS),
 }
 EYEBROW_STYLE_SEARCH_ROOTS = (
     pathlib.Path(
@@ -2718,6 +2734,41 @@ def parse_args():
             "(pregnancy_target.derive_localized_gravid_target + TargetService.load_target; "
             "weight = weeks/40). 0 disables the morph — every non-pregnant actor bakes "
             "byte-stable. Source of the OB patient's 34: ob-preeclampsia.ts persona brief."
+        ),
+    )
+    parser.add_argument(
+        "--pregnancy-from-reference",
+        action="store_true",
+        help=(
+            "aisha-anny-w2: drive the gravid morph from the reference manifest's "
+            "pregnancySolve.localChanges (stock stomach-pregnant-incr at that weight, "
+            "baked into the basis like the macros). No pregnancy_target abdomen-band "
+            "filter — the fundus sits at 0.62-0.70 stature at 34 wk. Off keeps every "
+            "other bake byte-stable."
+        ),
+    )
+    parser.add_argument(
+        "--pregnancy-control",
+        action="store_true",
+        help=(
+            "aisha-anny-w5: the non-pregnant control for a --pregnancy-from-reference "
+            "bake. Same phenotype transfer, but the belly weight is forced to 0 (no "
+            "gravid morph) and cupsize is the guide's c0 (breastSolve.c0, pre-gestation "
+            "baseline). Requires --pregnancy-from-reference; never changes a bake "
+            "without this flag."
+        ),
+    )
+    parser.add_argument(
+        "--pregnancy-weight",
+        type=float,
+        default=None,
+        help=(
+            "aisha-anny-w8: belly-weight override for a --pregnancy-from-reference "
+            "bake, e.g. --pregnancy-weight 1.65. Replaces the guide manifest's "
+            "capped stomach-pregnant-incr weight (operator decision 2026-12-15: "
+            "go above 1.0 and grade it). Requires --pregnancy-from-reference; "
+            "refuses with --pregnancy-control or --pregnancy-weeks. Omit keeps "
+            "the guide weight byte-stable (today's P)."
         ),
     )
     parser.add_argument(
@@ -5494,7 +5545,217 @@ def measure_reference(reference_id):
     }
 
 
-def derive_macro_dict(reference):
+def phenotype_race_mix(reference_id):
+    """aisha-anny-w2: read authored african/asian/caucasian from the reference manifest.
+
+    Returns (race_dict, source) or (None, "default"). Absent/incomplete/unreadable
+    keeps the historic 0.33 default so every other actor bakes byte-stable.
+    """
+    if not reference_id:
+        return None, "default"
+    manifest = _anny_manifest_for(reference_id)
+    if manifest is None:
+        return None, "default"
+    try:
+        m = json.loads(manifest.read_text(encoding="utf-8"))
+        ph = (m.get("input_params") or {}).get("phenotype") or {}
+        vals = {}
+        for k in ("african", "asian", "caucasian"):
+            v = ph.get(k)
+            if isinstance(v, bool) or not isinstance(v, (int, float)):
+                return None, "default"
+            if not math.isfinite(float(v)):
+                return None, "default"
+            vals[k] = float(v)
+        return {"asian": vals["asian"], "caucasian": vals["caucasian"], "african": vals["african"]}, f"manifest:{reference_id}.anny_manifest.json"
+    except Exception:
+        return None, "default"
+
+
+def pregnancy_weight_from_reference(reference_id):
+    """aisha-anny-w2: read pregnancySolve.localChanges stomach-pregnant-incr weight."""
+    manifest = _anny_manifest_for(reference_id)
+    if manifest is None:
+        raise RuntimeError(f"pregnancy-from-reference: no anny manifest for {reference_id!r}")
+    m = json.loads(manifest.read_text(encoding="utf-8"))
+    try:
+        w = m["pregnancySolve"]["localChanges"]["stomach-pregnant-incr"]
+    except KeyError:
+        raise RuntimeError(
+            f"pregnancy-from-reference: {reference_id}.anny_manifest.json carries no "
+            "pregnancySolve.localChanges['stomach-pregnant-incr']"
+        )
+    w = float(w)
+    if not math.isfinite(w) or w <= 0:
+        raise RuntimeError(f"pregnancy-from-reference: unusable weight {w!r}")
+    return w, str(manifest)
+
+
+# aisha-anny-w5 T1: MPFB age anchors through YEARS.
+#
+# Anny anchors newborn -1/3, baby 0 (1 y), child 1/3 (11 y), young 2/3
+# (25 y), old 1 (90 y) (generate_mesh.py T1 comment + AGE_ANCHOR_YEARS).
+# The MPFB/MakeHuman age macro is 0 = 1 y, 0.1875 = 11 y, 0.5 = 25 y,
+# 1 = 90 y: upstream MakeHuman pins the adult anchors in years
+# (makehuman apps/human.py MIN_AGE = 1.0, MID_AGE = 25.0, MAX_AGE = 90.0,
+# _setAgeVals diagram baby = 1 y / child = 10 y / young = 25 y / old = 90 y
+# at macro 0 / 0.1875 / 0.5 / 1, per the generate_mesh.py comment) and
+# macro.json confirms the same baby -> child -> young -> old band order at
+# the 0.1875 / 0.5 boundaries. The brief pins child at 11 y (Anny's
+# shape_calibration anchor); Aisha at 34 y sits between young and old
+# either way, so the 10-vs-11 nuance cannot move her solve.
+MPFB_AGE_ANCHOR_YEARS = (1.0, 11.0, 25.0, 90.0)
+MPFB_AGE_ANCHOR_MACROS = (0.0, 0.1875, 0.5, 1.0)
+
+
+def mpfb_age_for_years(age_years):
+    """Piecewise-linear years -> MPFB age macro through MPFB_AGE_ANCHOR_*."""
+    y = float(age_years)
+    if y <= MPFB_AGE_ANCHOR_YEARS[0]:
+        return MPFB_AGE_ANCHOR_MACROS[0]
+    for (y_lo, y_hi), (m_lo, m_hi) in zip(
+        zip(MPFB_AGE_ANCHOR_YEARS, MPFB_AGE_ANCHOR_YEARS[1:]),
+        zip(MPFB_AGE_ANCHOR_MACROS, MPFB_AGE_ANCHOR_MACROS[1:]),
+    ):
+        if y_lo <= y <= y_hi:
+            return m_lo + (y - y_lo) / (y_hi - y_lo) * (m_hi - m_lo)
+    return MPFB_AGE_ANCHOR_MACROS[-1]
+
+
+# aisha-anny-w7 T2: MPFB cup-isolated breast-volume mapping.
+# mpfb_breast_cup_isolation.py (committed beside this file) reproduces, with
+# P's exact macros and belly fixed (height 0.5706, belly 1.0, firmness 0.55):
+# V0=62769.319, Vc0=62965.018, Vs=63000.191 mL -> R(anny)=1.179728, inside
+# 1.187+-0.01, so the identity mapping holds (MPFB cup = Anny cup, no bisect,
+# firmness untouched). Control stays at c0. Bake report carries these as the
+# breastSolveMpfb block; other actors never reach this code.
+MPFB_BREAST_CITATION = (
+    "Wunderle et al., Sci Rep 2020;10:5171, PMC7083828 "
+    "(CGATE n=100: 413.1 mL wk12 -> 511.6 mL wk40)."
+)
+MPFB_BREAST_TARGET = 1.1873
+MPFB_BREAST_C0 = 0.35
+MPFB_BREAST_MPFB_SOLVED = 0.4151926942169666
+MPFB_BREAST_ACHIEVED = 1.179728
+MPFB_BREAST_REGIONAL = 1.179466
+MPFB_BREAST_UB_CHANGE_PCT = -0.005768
+
+
+def anny_solved_phenotype_transfer(reference_id, control=False):
+    """aisha-anny-w5 T1: build MPFB macro overrides from the guide's SOLVED Anny phenotype.
+
+    Called ONLY under --pregnancy-from-reference (every other actor keeps the
+    derive_macro_dict defaults byte-stable). Anny and MPFB share MakeHuman
+    macro data but the axes differ:
+      - gender: Anny 1 = female (generate_mesh.py:1538 "#299" comment:
+        "Anny's gender axis runs 0 = MALE, 1 = FEMALE"), MPFB 0 = female
+        (macro.json gender low=female high=male over 0..1). Female maps to 0.0.
+      - age: Anny anchors newborn -1/3 .. old 1 vs MPFB 0 = 1 y / 0.1875 =
+        11 y / 0.5 = 25 y / 1 = 90 y, converted through years
+        (mpfb_age_for_years above).
+      - weight, muscle, proportions, cupsize, firmness, race share the same
+        0..1 min..max semantics (macro.json: every one of these bands runs
+        low->high monotonically over 0..1), so they transfer by identity.
+    Height is NOT transferred: the existing stature solve owns it.
+    Control (--pregnancy-control): belly weight 0 and cupsize at the guide's
+    c0; every other transferred macro is identical to P.
+    Returns (overrides, record). Refuses loudly on missing/unusable solve blocks.
+    """
+    manifest = _anny_manifest_for(reference_id)
+    if manifest is None:
+        raise RuntimeError(f"phenotype-transfer: no anny manifest for {reference_id!r}")
+    m = json.loads(manifest.read_text(encoding="utf-8"))
+    input_params = m.get("input_params") or {}
+    phenotype = input_params.get("phenotype") or {}
+    try:
+        age_years = float(input_params["age"])
+    except (KeyError, TypeError, ValueError):
+        raise RuntimeError(
+            f"phenotype-transfer: {reference_id}.anny_manifest.json carries no "
+            "usable input_params.age (years) for the MPFB age map"
+        )
+    try:
+        weight_macro = float(m["weightSolve"]["weightMacro"])
+    except (KeyError, TypeError, ValueError):
+        raise RuntimeError(
+            f"phenotype-transfer: {reference_id}.anny_manifest.json carries no "
+            "usable weightSolve.weightMacro"
+        )
+    try:
+        breast = m["breastSolve"]
+        solved_cup = float(breast["solvedCupsize"])
+        c0 = float(breast["c0"])
+    except (KeyError, TypeError, ValueError):
+        raise RuntimeError(
+            f"phenotype-transfer: {reference_id}.anny_manifest.json carries no "
+            "usable breastSolve.solvedCupsize/c0"
+        )
+    try:
+        belly_w = float(m["pregnancySolve"]["localChanges"]["stomach-pregnant-incr"])
+    except (KeyError, TypeError, ValueError):
+        raise RuntimeError(
+            f"phenotype-transfer: {reference_id}.anny_manifest.json carries no "
+            "usable pregnancySolve.localChanges['stomach-pregnant-incr']"
+        )
+    try:
+        anny_age_macro = float(m["ageSolve"]["ageMacro"])
+    except (KeyError, TypeError, ValueError):
+        anny_age_macro = None
+    # Anny-side resolved defaults for this phenotype (generate_mesh.py
+    # normalized_anny_phenotype:1557-1601 — unconditional firmness 0.55,
+    # muscle 0.5 for a non-slender non-parent build, proportions 0.5 at
+    # age >= 12). The manifest records no solve for these, so the record
+    # says so plainly instead of inventing a solve.
+    build = str(phenotype.get("build", "")).lower()
+    if any(k in build for k in ("slender", "lean", "thin", "slim", "asthma", "frail")):
+        anny_muscle = 0.32
+    else:
+        anny_muscle = 0.5
+    anny_proportions = 0.42 if age_years < 12 else 0.5
+    anny_firmness = 0.55
+    mpfb_age = round(mpfb_age_for_years(age_years), 4)
+    # aisha-anny-w7 T2: MPFB cup is the w7 solve (identity holds), not the Anny
+    # cup by accident of naming. Same float today, independent wire going
+    # forward. Control stays at the guide c0.
+    cupsize = c0 if control else MPFB_BREAST_MPFB_SOLVED
+    overrides = {
+        "gender": 0.0,  # adult_female per _case_gender_macro_for_reference; Anny 1 = female
+        "age": mpfb_age,
+        "weight": weight_macro,
+        "muscle": anny_muscle,
+        "proportions": anny_proportions,
+        "cupsize": cupsize,
+        "firmness": anny_firmness,
+    }
+    _race, _race_source = phenotype_race_mix(reference_id)
+    if _race is not None:
+        overrides["race"] = _race
+    record = {
+        "manifest": str(manifest),
+        "control": bool(control),
+        "ageYears": age_years,
+        "annyAgeMacro": anny_age_macro,
+        "mpfbAge": mpfb_age,
+        "mpfbAgeMap": "piecewise-linear years->macro through (1,0)/(11,0.1875)/(25,0.5)/(90,1)",
+        "genderMap": "Anny 1=female (generate_mesh.py:1538) -> MPFB 0=female (macro.json gender low=female)",
+        "weightAnnyMacro": weight_macro,
+        "cupsizeSolved": solved_cup,
+        "cupsizeC0": c0,
+        "cupsizeMpfb": cupsize,
+        "bellyAnnyWeight": belly_w,
+        "bellyMpfbWeight": 0.0 if control else belly_w,
+        "muscleMpfb": anny_muscle,
+        "proportionsMpfb": anny_proportions,
+        "firmnessMpfb": anny_firmness,
+        "firmnessNote": "Anny normalized default (generate_mesh.py), not a solve",
+        "race": overrides.get("race"),
+        "raceSource": _LAST_RACE_SOURCE,
+        "heightNote": "NOT transferred; solve_height_macro owns height against the reference stature",
+    }
+    return overrides, record
+
+
+def derive_macro_dict(reference, reference_id=None):
     """Derive the macro dict from the measured reference (see the module docstring).
 
     The age value is a FUNCTION of the measured head-height fraction, and the height
@@ -5519,7 +5780,18 @@ def derive_macro_dict(reference):
         macro["age"] = round(0.1 + (head_frac - 0.14) / 0.08 * 0.2, 4)
     else:
         macro["age"] = 0.6
+    # aisha-anny-w2 (a): authored race mix wins when the manifest carries it;
+    # absent keeps the historic 0.33 default (every other actor byte-stable).
+    _race, _race_source = phenotype_race_mix(reference_id)
+    if _race is not None:
+        macro["race"] = _race
+    global _LAST_RACE_SOURCE
+    _LAST_RACE_SOURCE = _race_source
     return macro
+
+
+_LAST_RACE_SOURCE = "default"
+_HEIGHT_SOLVE_RECORD: dict = {}
 
 
 def measure_glb_body(path):
@@ -5603,7 +5875,7 @@ def _bake_and_export_probe(macro, out_path):
     return measure_glb_body(str(out_path))
 
 
-def solve_height_macro(base_macro, target_stature, tmp_dir, tol=0.005):
+def solve_height_macro(base_macro, target_stature, tmp_dir, tol=0.005, fallback_tol=None):
     """Solve the height macro so the baked+stripped EXPORTED body reaches the reference
     stature. Self-calibrating (probe -> measure -> interpolate); no fitted constants.
 
@@ -5614,6 +5886,10 @@ def solve_height_macro(base_macro, target_stature, tmp_dir, tol=0.005):
     — a solver must never return a value it has not measured (the #576 refinement
     branch once returned an interpolated h_f unprobed, shipping a body 12.8 mm
     short of its declared height).
+    fallback_tol (aisha-anny-w2, behind --pregnancy-from-reference only): when the
+    height macro has a dead band (measured: reachable statures jump 1.6542 ->
+    1.6763 m), accept the nearest PROBED reachable stature within fallback_tol
+    instead of refusing. Default None keeps every other actor's refusal.
     """
     if target_stature <= 0:
         raise RuntimeError(f"#328: non-positive target stature {target_stature}")
@@ -5628,15 +5904,37 @@ def solve_height_macro(base_macro, target_stature, tmp_dir, tol=0.005):
             out.unlink(missing_ok=True)
 
     s_mid = probe(0.5)
+    _probed = [(0.5, s_mid)]
     if abs(s_mid - target_stature) <= tol:
+        _HEIGHT_SOLVE_RECORD.update(
+            {"target": target_stature, "achieved": s_mid, "residual": abs(s_mid - target_stature), "fallback": False}
+        )
         return 0.5
     if target_stature > s_mid:
-        bracket = [(0.5, s_mid), (1.0, probe(1.0))]
+        _s1 = probe(1.0)
+        _probed.append((1.0, _s1))
+        bracket = [(0.5, s_mid), (1.0, _s1)]
     else:
-        bracket = [(0.0, probe(0.0)), (0.5, s_mid)]
+        _s0 = probe(0.0)
+        _probed.append((0.0, _s0))
+        bracket = [(0.0, _s0), (0.5, s_mid)]
     bracket.sort(key=lambda kv: kv[0])
     (h0, s0), (h1, s1) = bracket
     if not (min(s0, s1) <= target_stature <= max(s0, s1)):
+        if fallback_tol is not None:
+            _best = min(_probed, key=lambda kv: abs(kv[1] - target_stature))
+            _res = abs(_best[1] - target_stature)
+            if _res <= fallback_tol:
+                print(
+                    f"HEIGHT_SOLVE_FALLBACK target={target_stature:.4f} "
+                    f"achieved={_best[1]:.4f} residual={_res:.4f} "
+                    f"height={_best[0]:.4f} tol={fallback_tol:.4f} "
+                    "(dead band: nearest reachable stature)"
+                )
+                _HEIGHT_SOLVE_RECORD.update(
+                    {"target": target_stature, "achieved": _best[1], "residual": _res, "fallback": True}
+                )
+                return _best[0]
         raise RuntimeError(
             f"#328: target stature {target_stature:.3f} m outside the measured height-macro "
             f"range [{min(s0, s1):.3f}, {max(s0, s1):.3f}] m — the macro range is exhausted"
@@ -5654,6 +5952,20 @@ def solve_height_macro(base_macro, target_stature, tmp_dir, tol=0.005):
                 pair = (a, b)
                 break
         if pair is None:
+            if fallback_tol is not None:
+                _best = min(points, key=lambda kv: abs(kv[1] - target_stature))
+                _res = abs(_best[1] - target_stature)
+                if _res <= fallback_tol:
+                    print(
+                        f"HEIGHT_SOLVE_FALLBACK target={target_stature:.4f} "
+                        f"achieved={_best[1]:.4f} residual={_res:.4f} "
+                        f"height={_best[0]:.4f} tol={fallback_tol:.4f} "
+                        "(dead band: nearest reachable stature)"
+                    )
+                    _HEIGHT_SOLVE_RECORD.update(
+                        {"target": target_stature, "achieved": _best[1], "residual": _res, "fallback": True}
+                    )
+                    return _best[0]
             raise RuntimeError(
                 f"#576: height-macro refinement lost the target bracket for "
                 f"target {target_stature:.4f} m"
@@ -5664,8 +5976,25 @@ def solve_height_macro(base_macro, target_stature, tmp_dir, tol=0.005):
         s_f = probe(h_f)
         last_residual = abs(s_f - target_stature)
         if last_residual <= tol:
+            _HEIGHT_SOLVE_RECORD.update(
+                {"target": target_stature, "achieved": s_f, "residual": last_residual, "fallback": False}
+            )
             return h_f
         points = sorted(points + [(h_f, s_f)], key=lambda kv: kv[0])
+    if fallback_tol is not None:
+        _best = min(points, key=lambda kv: abs(kv[1] - target_stature))
+        _res = abs(_best[1] - target_stature)
+        if _res <= fallback_tol:
+            print(
+                f"HEIGHT_SOLVE_FALLBACK target={target_stature:.4f} "
+                f"achieved={_best[1]:.4f} residual={_res:.4f} "
+                f"height={_best[0]:.4f} tol={fallback_tol:.4f} "
+                "(dead band: nearest reachable stature)"
+            )
+            _HEIGHT_SOLVE_RECORD.update(
+                {"target": target_stature, "achieved": _best[1], "residual": _res, "fallback": True}
+            )
+            return _best[0]
     raise RuntimeError(
         f"#576: height-macro refinement did not converge: residual "
         f"{last_residual:.4f} m after {step} steps (target {target_stature:.4f} m)"
@@ -6779,16 +7108,67 @@ def main():
 
     reference = None
     macro = None
+    _pregnancy_from_ref_weight = None
+    _pregnancy_from_ref_source = None
+    _phenotype_transfer_record = None
+    if getattr(args, "pregnancy_control", False) and not getattr(
+        args, "pregnancy_from_reference", False
+    ):
+        raise RuntimeError(
+            "refusing: --pregnancy-control requires --pregnancy-from-reference "
+            "(it is the non-pregnant control for that path only)"
+        )
+    _pregnancy_weight_override = getattr(args, "pregnancy_weight", None)
+    _pregnancy_weight_override_record = None
+    if _pregnancy_weight_override is not None and not getattr(
+        args, "pregnancy_from_reference", False
+    ):
+        raise RuntimeError(
+            "refusing: --pregnancy-weight requires --pregnancy-from-reference "
+            "(it overrides the guide's capped belly weight on that path only)"
+        )
+    if _pregnancy_weight_override is not None and getattr(
+        args, "pregnancy_control", False
+    ):
+        raise RuntimeError(
+            "refusing: --pregnancy-weight and --pregnancy-control both set "
+            "(control forces belly 0; pick one)"
+        )
+    if _pregnancy_weight_override is not None and getattr(
+        args, "pregnancy_weeks", 0
+    ):
+        raise RuntimeError(
+            "refusing: --pregnancy-weight and --pregnancy-weeks both set "
+            "(pick one morph source)"
+        )
+    if _pregnancy_weight_override is not None and (
+        not math.isfinite(float(_pregnancy_weight_override))
+        or float(_pregnancy_weight_override) <= 0
+    ):
+        raise RuntimeError(
+            f"refusing: unusable --pregnancy-weight {_pregnancy_weight_override!r}"
+        )
     if args.reference:
         reference = measure_reference(args.reference)
-        macro = derive_macro_dict(reference)
+        macro = derive_macro_dict(reference, args.reference)
         macro["gender"] = _case_gender_macro_for_reference(args.reference)
+        # aisha-anny-w5 T1: build the MPFB macro dict from the guide's solved
+        # Anny phenotype. Gated to --pregnancy-from-reference: every other
+        # actor keeps the derive_macro_dict values above byte-stable.
+        if getattr(args, "pregnancy_from_reference", False):
+            _transfer, _phenotype_transfer_record = anny_solved_phenotype_transfer(
+                args.reference, control=getattr(args, "pregnancy_control", False)
+            )
+            macro.update(_transfer)
+            print(f"PHENOTYPE_TRANSFER {json.dumps(_phenotype_transfer_record)}")
         print(f"REFERENCE_MEASURED {json.dumps(reference)}")
         print(f"MACRO_BASE {json.dumps(macro)}")
+        print(f"RACE_SOURCE {_LAST_RACE_SOURCE} race={json.dumps(macro.get('race'))}")
         tmp_dir = pathlib.Path(args.output).parent / f".{pathlib.Path(args.output).name}.solve"
         tmp_dir.mkdir(parents=True, exist_ok=True)
         try:
-            h_solved = solve_height_macro(macro, reference["statureMeters"], tmp_dir)
+            _fb = 0.02 if getattr(args, "pregnancy_from_reference", False) else None
+            h_solved = solve_height_macro(macro, reference["statureMeters"], tmp_dir, fallback_tol=_fb)
         finally:
             import shutil
 
@@ -6798,6 +7178,44 @@ def main():
             f"MACRO_SOLVED height={macro['height']} "
             f"target_stature={reference['statureMeters']:.4f}"
         )
+        if _HEIGHT_SOLVE_RECORD.get("fallback"):
+            print(
+                f"HEIGHT_RESIDUAL target={_HEIGHT_SOLVE_RECORD['target']:.4f} "
+                f"achieved={_HEIGHT_SOLVE_RECORD['achieved']:.4f} "
+                f"residual={_HEIGHT_SOLVE_RECORD['residual']:.4f} fallback=True"
+            )
+        if getattr(args, "pregnancy_from_reference", False):
+            if getattr(args, "pregnancy_control", False):
+                _pregnancy_from_ref_weight = 0.0
+                _manifest_for_source = _anny_manifest_for(args.reference)
+                _pregnancy_from_ref_source = (
+                    f"control:belly-0 ({_manifest_for_source})"
+                )
+            else:
+                _pregnancy_from_ref_weight, _pregnancy_from_ref_source = pregnancy_weight_from_reference(args.reference)
+            if _pregnancy_weight_override is not None:
+                _pregnancy_weight_override_record = {
+                    "guideWeight": _pregnancy_from_ref_weight,
+                    "overrideWeight": float(_pregnancy_weight_override),
+                    "source": "operator decision 2026-12-15: go above 1.0 and grade it",
+                }
+                _pregnancy_from_ref_weight = float(_pregnancy_weight_override)
+                if _phenotype_transfer_record is not None:
+                    _phenotype_transfer_record["bellyMpfbWeight"] = float(
+                        _pregnancy_weight_override
+                    )
+                    _phenotype_transfer_record["bellyWeightOverride"] = dict(
+                        _pregnancy_weight_override_record
+                    )
+            print(
+                f"PREGNANCY_FROM_REFERENCE weight={_pregnancy_from_ref_weight:.6f} "
+                f"source={_pregnancy_from_ref_source}"
+            )
+            if _pregnancy_weight_override_record is not None:
+                print(
+                    "PREGNANCY_WEIGHT_OVERRIDE "
+                    + json.dumps(_pregnancy_weight_override_record)
+                )
 
     # #576 — the no-reference path can still carry a case-authored numeric identity
     # (height_cm/bmi/build/gender_presentation) through --eye-colour-reference, the
@@ -6909,6 +7327,75 @@ def main():
         print(
             f"GRAVID_MORPH {json.dumps({'derivation': _preg_report, 'applied': _preg_applied})}"
         )
+    # aisha-anny-w2 (b): stock stomach-pregnant-incr at the manifest's solved
+    # weight, baked into the basis like the macros. No abdomen-band filter:
+    # the fundus sits at 0.62-0.70 stature at 34 wk. --pregnancy-weeks untouched.
+    if getattr(args, "pregnancy_from_reference", False):
+        if getattr(args, "pregnancy_weeks", 0):
+            raise RuntimeError(
+                "refusing: --pregnancy-from-reference and --pregnancy-weeks both set "
+                "(pick one morph source)"
+            )
+        if _pregnancy_from_ref_weight is None:
+            raise RuntimeError("pregnancy-from-reference: no weight resolved")
+        if _pregnancy_from_ref_weight > 0:
+            from bl_ext.user_default.mpfb.services.targetservice import TargetService as _PregTS  # noqa: E402
+
+            _stock = (
+                REPO_ROOT / ".openclinxr-local/provider-cache/mpfb/extracted"
+                / "data/targets/stomach/stomach-pregnant-incr.target.gz"
+            )
+            if not _stock.is_file():
+                raise RuntimeError(f"pregnancy-from-reference: stock target missing: {_stock}")
+            _preg_key = _PregTS.load_target(human, str(_stock), weight=float(_pregnancy_from_ref_weight))
+            # aisha-anny-w8: weights above 1.0 (operator decision 2026-12-15)
+            # need the slider raised first: a fresh key's slider_max is 1.0
+            # and the load's value assignment clamps there (measured: 1.25
+            # == 1.0 waist). Same stock deltas, linear extrapolation.
+            if _preg_key is not None and float(_pregnancy_from_ref_weight) > 1.0:
+                _preg_key.slider_max = float(_pregnancy_from_ref_weight)
+                _preg_key.value = float(_pregnancy_from_ref_weight)
+            bpy.context.view_layer.update()
+            _preg_key_name = _preg_key.name if _preg_key is not None else None
+            _restore = []
+            for _kb in list(human.data.shape_keys.key_blocks):
+                if _preg_key_name is not None and _kb.name == _preg_key_name:
+                    continue
+                if abs(_kb.value) > 1e-9:
+                    _restore.append((_kb, _kb.value))
+                    _kb.value = 0.0
+            _PregTS.bake_targets(human)
+            for _kb, _v in _restore:
+                _kb.value = _v
+            bpy.context.view_layer.update()
+            _preg_applied_report = {
+                    "weight": _pregnancy_from_ref_weight,
+                    "sourceManifest": _pregnancy_from_ref_source,
+                    "stockTarget": str(_stock),
+                    "shapeKey": _preg_key_name,
+                }
+            if _pregnancy_weight_override_record is not None:
+                _preg_applied_report["override"] = dict(
+                    _pregnancy_weight_override_record
+                )
+            print(
+                "PREGNANCY_FROM_REFERENCE_APPLIED "
+                + json.dumps(_preg_applied_report)
+            )
+        else:
+            # aisha-anny-w5 control: belly weight 0 — no gravid morph is
+            # loaded or baked; the body carries the transferred phenotype
+            # (age/weight/cupsize-c0/race) with a flat abdomen.
+            print(
+                "PREGNANCY_FROM_REFERENCE_APPLIED "
+                + json.dumps(
+                    {
+                        "weight": 0.0,
+                        "mode": "control-belly-0",
+                        "sourceManifest": _pregnancy_from_ref_source,
+                    }
+                )
+            )
     human.data.materials.clear()
     skin_material_name = f"mpfb_skin_{subject_id}"
 
@@ -7943,8 +8430,11 @@ def main():
         # Eyebrows are hair: when the scalp wires a diffuse texture, derive the flat
         # strand colour from the pixels that texture actually shows. An authored token
         # wins with or without diffuse; only unauthored hair keeps the role fallback.
+        # Thin, lit brow strands over skin render lighter than the scalp mass at the same
+        # base colour: Aisha's brows at the brown token rendered pale tan in the app, while
+        # the cast's graded brows sit at (0.05, 0.03, 0.02), about 0.45x the brown token.
         _brow_color = (
-            (*_hair_target_rgb, 1.0)
+            (*(c * BROW_TO_SCALP_LINEAR for c in _hair_target_rgb), 1.0)
             if _hair_target_rgb is not None
             else _texture_mean_linear(_hair_diffuse)
             if _hair_diffuse
@@ -8191,6 +8681,11 @@ def main():
     pants_mhclo = pathlib.Path(args.lower_mhclo) if args.lower_mhclo else pants_mhclo
     if args.lower_mhclo:
         pants_obj, _pants_dir = _garment_delete_group("obj", mhclo_path=pants_mhclo), pants_mhclo.parent
+        # aisha-anny-w2 (d): name the override asset for its own licence/report
+        # row. Only the bootcut override is remapped — every other bake passes
+        # no --lower-mhclo and keeps its mapped name byte-stable.
+        if pathlib.Path(args.lower_mhclo).name == "elvs_jeans_bootcut.mhclo":
+            _lower_lib_name = "makeclothes_library_bootcut_jeans_pants"
 
     shoe_kind = SHOE_BY_REFERENCE.get(args.reference)
     if shoe_kind is None:
@@ -10530,6 +11025,15 @@ def main():
     # measures it (largest non-garment/non-hidden primitive), plus the macro dict and
     # its measured source, so the orchestrator can grade the result without re-deriving.
     final_measure = measure_glb_body(str(output))
+    # aisha-anny-w2 (e): height target/achieved/residual for the bake report.
+    _hs = dict(_HEIGHT_SOLVE_RECORD) if isinstance(_HEIGHT_SOLVE_RECORD, dict) else {}
+    if not _hs and reference is not None:
+        _hs = {
+            "target": reference["statureMeters"],
+            "achieved": final_measure["statureMeters"],
+            "residual": abs(final_measure["statureMeters"] - reference["statureMeters"]),
+            "fallback": False,
+        }
     census = {
         "reference": args.reference,
         "macro": macro,
@@ -10539,12 +11043,46 @@ def main():
             if args.reference
             else "default_macro_info_dict (HumanService None path — pre-#328 Aisha bake unchanged)"
         ),
+        "raceSource": _LAST_RACE_SOURCE,
+        "pregnancy": (
+            {
+                "weight": _pregnancy_from_ref_weight,
+                "sourceManifest": _pregnancy_from_ref_source,
+                "stockTarget": "data/targets/stomach/stomach-pregnant-incr.target.gz",
+                "mode": (
+                    "pregnancy-from-reference-control"
+                    if getattr(args, "pregnancy_control", False)
+                    else (
+                        "pregnancy-from-reference-override"
+                        if _pregnancy_weight_override_record is not None
+                        else "pregnancy-from-reference"
+                    )
+                ),
+                **(
+                    {"override": dict(_pregnancy_weight_override_record)}
+                    if _pregnancy_weight_override_record is not None
+                    else {}
+                ),
+            }
+            if getattr(args, "pregnancy_from_reference", False)
+            else (
+                {"weeks": float(getattr(args, "pregnancy_weeks", 0)), "mode": "pregnancy-weeks"}
+                if getattr(args, "pregnancy_weeks", 0)
+                else {"mode": "none"}
+            )
+        ),
+        "heightSolve": _hs,
         "statureMeters": round(final_measure["statureMeters"], 4),
         "chestSpanMeters": round(final_measure["chestSpanMeters"], 4),
         "waistSpanMeters": round(final_measure["waistSpanMeters"], 4),
         "chestWaistRatio": round(
             final_measure["chestSpanMeters"] / final_measure["waistSpanMeters"], 4
         ),
+        "lowerGarment": {
+            "lib": locals().get("_lower_lib_name"),
+            "mhclo": str(locals().get("pants_mhclo")) if locals().get("pants_mhclo") is not None else None,
+            "licence": locals().get("_lower_lic_raw"),
+        },
         # #333: the footwear channel — kind, exported substance and the grounding delta
         # (sole == body bottom after the threshold-free landmark lift).
         "footwear": {
@@ -10568,6 +11106,30 @@ def main():
             "claimed — follow-on."
         ),
     }
+    # aisha-anny-w5 T1: record the Anny->MPFB mapping and every transferred
+    # value in the bake report. Set only under --pregnancy-from-reference, so
+    # every other actor's census line is unchanged.
+    if _phenotype_transfer_record is not None:
+        census["phenotypeTransfer"] = _phenotype_transfer_record
+        # aisha-anny-w7 T2: MPFB cup-isolated breast-volume solve. P uses the w7
+        # c* (identity holds today); control stays at c0. Achieved/regional/
+        # underbust are the w7 solve outputs (belly 1.0, firmness 0.55);
+        # non-reference actors never reach this branch.
+        census["breastSolveMpfb"] = {
+            "source": MPFB_BREAST_CITATION,
+            "target": MPFB_BREAST_TARGET,
+            "c0": _phenotype_transfer_record.get("cupsizeC0", MPFB_BREAST_C0),
+            "annyCupsize": _phenotype_transfer_record.get("cupsizeSolved"),
+            "mpfbCupsize": _phenotype_transfer_record.get("cupsizeMpfb"),
+            "achievedRatio": MPFB_BREAST_ACHIEVED,
+            "residualVsSolve": round(MPFB_BREAST_TARGET - MPFB_BREAST_ACHIEVED, 6),
+            "regionalRatio": MPFB_BREAST_REGIONAL,
+            "underbustChangePct": MPFB_BREAST_UB_CHANGE_PCT,
+            "solvedByBisect": False,
+            "control": bool(_phenotype_transfer_record.get("control")),
+            "solveScript": "tools/openclinxr/evidence/blender/mpfb_breast_cup_isolation.py",
+            "note": "R(anny)=1.1797 inside 1.187+-0.01, identity holds; firmness untouched",
+        }
     print(f"BODY_CENSUS {json.dumps(census)}")
 
     # #0 — the seated actor's shipped runtime candidate is the actor GLB + the CC0 seated
