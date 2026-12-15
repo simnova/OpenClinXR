@@ -335,7 +335,7 @@ describe("cast bones bind the body", () => {
         const hasJoints = (p.gltf.meshes[n.mesh]?.primitives ?? []).some((pr) => pr.attributes["JOINTS_0"] !== undefined);
         if (!hasJoints) return;
         if (n.skin !== p.bodySkin) bad.push(`${p.gltf.meshes[n.mesh]?.name}: other skin`);
-        const d = Math.max(...p.worlds[i]!.map((v, k) => Math.abs(v - (p.worlds[p.bodyNode] as number[])[k] as number)));
+        const d = Math.max(...p.worlds[i]!.map((v, k) => Math.abs((v as number) - ((p.worlds[p.bodyNode] as number[])[k] as number))));
         if (d > NODE_TOL) bad.push(`${p.gltf.meshes[n.mesh]?.name}: node transform differs from body`);
       });
       expect(bad, bad.join("; ")).toEqual([]);

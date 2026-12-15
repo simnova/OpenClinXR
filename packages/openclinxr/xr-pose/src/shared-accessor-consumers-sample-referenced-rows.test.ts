@@ -131,7 +131,7 @@ describe("shared-accessor consumers sample referenced rows (illustrative fixture
     const laneBeforeOf = async (variant: "alone" | "hidden" | "invisible"): Promise<{ accepted: boolean; lane: { triangles: number; separation: number | null; shift: number; buffer: number }; status: string }> => {
       const root = await loadChild();
       if (variant !== "alone") {
-        const target = root.getObjectByName("makeclothes_library_cargo_pants_mpfb_peds_patient_child") as SkinnedMesh;
+        const target = root.getObjectByName("makeclothes_library_female_tight_jeans_pants_mpfb_peds_patient_child") as SkinnedMesh;
         const material = variant === "hidden"
           ? new MeshBasicMaterial({ color: 0xff0000, transparent: true, opacity: 0, alphaTest: 0.5 })
           : (target.material as MeshBasicMaterial).clone();

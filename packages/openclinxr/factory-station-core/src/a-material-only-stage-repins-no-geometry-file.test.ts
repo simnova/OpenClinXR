@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
  * (a) PARITY: the digest of `git show 30083bee8:<path>` (pre-maps) equals the digest of the
  * shipped file (post-maps) for the three toigo GLBs; the whole-file sha256 pairs must DIFFER.
  * (b) COUNTERWEIGHT 1-ULP: flipping the first X float of accessor 1178 in the shipped
- * family-partner GLB (0xbde76584 -> 0xbde76583) changes the digest.
+ * family-partner GLB (0xbde64412 -> 0xbde64411) changes the digest.
  * (c) COUNTERWEIGHT material-only: changing only a material roughnessFactor in the JSON chunk
  * (re-padded, BIN bytes identical) leaves the digest unchanged while the whole-file sha moves.
  * (cw1) Prepending a copy of a named mesh (node mesh indices adjusted) changes the digest.
@@ -153,10 +153,10 @@ describe("a material-only stage repins no geometry file", () => {
     const view = new DataView(orig.buffer, orig.byteOffset, orig.byteLength);
     expect(
       view.getUint32(off, true),
-      "accessor 1178 must still open with 0xbde76584 or the substitution is not proven",
-    ).toBe(0xbde76584);
+      "accessor 1178 must still open with 0xbde64412 or the substitution is not proven",
+    ).toBe(0xbde64412);
     const edited = new Uint8Array(orig);
-    new DataView(edited.buffer, edited.byteOffset, edited.byteLength).setUint32(off, 0xbde76583, true);
+    new DataView(edited.buffer, edited.byteOffset, edited.byteLength).setUint32(off, 0xbde64411, true);
     process.stdout.write(`1-ULP before=${glbGeometryDigest(orig)} after=${glbGeometryDigest(edited)}
 `);
     expect(glbGeometryDigest(edited)).not.toBe(glbGeometryDigest(orig));
