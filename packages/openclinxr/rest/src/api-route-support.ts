@@ -101,6 +101,9 @@ export function sessionErrorResponse(context: { json: (body: { error: string }, 
   if (error instanceof Error && error.message.startsWith("Cannot ")) {
     return context.json({ error: "station_command_invalid" }, 400);
   }
+  if (error instanceof Error && error.message.startsWith("Faculty score draft requires")) {
+    return context.json({ error: "review_input_invalid" }, 400);
+  }
   return context.json({ error: "runtime_error" }, 500);
 }
 

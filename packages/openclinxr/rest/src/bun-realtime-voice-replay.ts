@@ -127,6 +127,22 @@ function optionalString(value: unknown): string | undefined {
   return typeof value === "string" && value.trim().length > 0 ? value : undefined;
 }
 
+/** Best-effort requestId for the last-resort error send; never throws. */
+function fallbackReplayRequestId(
+  control: Record<string, unknown>,
+  replay: ResolvedBunRealtimeVoiceReplayOptions,
+): string {
+  try {
+    const stationRunId = optionalString(control["stationRunId"]) ?? "live";
+    return (
+      optionalString(control["requestId"]) ??
+      `${stationRunId}:replay:${grokVoiceTtsKey(optionalString(control["text"]) ?? "", replay.voice).slice(0, 8)}`
+    );
+  } catch {
+    return "live:replay:unknown";
+  }
+}
+
 function errorCodeOf(error: unknown): string {
   return typeof (error as { code?: unknown }).code === "string"
     ? (error as { code: string }).code
@@ -220,7 +236,16 @@ export function serveGrokVoiceReplayTurn(
   control: Record<string, unknown>,
   replay: ResolvedBunRealtimeVoiceReplayOptions,
 ): void {
-  serveGrokVoiceReplayTurnAsync(socket, control, replay).catch(() => undefined);
+  serveGrokVoiceReplayTurnAsync(socket, control, replay).catch((error) => {
+    // An unexpected throw past the shaped sends (socket.send mid-emission,
+    // cache read, gateway surprise) must still end the turn or the client
+    // waits forever. Same voice.error shape; guarded in case the socket is closed.
+    try {
+      sendReplayError(socket, error, fallbackReplayRequestId(control, replay));
+    } catch {
+      // Socket closed: nothing left to signal on.
+    }
+  });
 }
 
 async function serveGrokVoiceReplayTurnAsync(

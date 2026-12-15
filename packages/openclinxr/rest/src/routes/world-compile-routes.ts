@@ -71,13 +71,16 @@ export function registerWorldCompileRoutes(app: Hono<{ Variables: ApiAppVariable
 
     // Load the compile runner through a non-static specifier so the default
     // build graph stays tools-free and the typecheck never resolves it.
+    // Import + mkdir stay inside the try so a missing module or an unwritable
+    // dir ends in the shaped { error: "world_compile_failed" } 500 below,
+    // never an unshaped Hono 500.
     const compileSpecifier = "../../../tools/openclinxr/factory/encounter-materialization-compile.js";
-    const compileModule = (await import(/* @vite-ignore */ compileSpecifier)) as WorldCompileModule;
 
     const outPath = join(outDir, `${scenarioId}-${new Date().toISOString().slice(0, 10)}.json`);
-    await mkdir(dirname(outPath), { recursive: true });
 
     try {
+      const compileModule = (await import(/* @vite-ignore */ compileSpecifier)) as WorldCompileModule;
+      await mkdir(dirname(outPath), { recursive: true });
       const result = await compileModule.compileEncounterMaterialization({
         priorPath,
         outPath,
