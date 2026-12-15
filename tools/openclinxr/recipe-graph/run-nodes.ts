@@ -5,9 +5,9 @@
  * cancellation path, the runner only waits for the children it started.
  */
 import { spawn } from "node:child_process";
-import { createWriteStream } from "node:fs";
-import { mkdir, open, stat, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
+import { createWriteStream } from "node:fs";
+import { copyFile, mkdir, open, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import type { RecipeGraph } from "./types.js";
@@ -211,6 +211,13 @@ export class RunManager {
         await this.persist(record);
         for (const out of node.outputs) {
           await mkdir(dirname(out.resolvedPath), { recursive: true });
+        }
+        // D2 copy-first: in-place tools edit only the node's own output, so
+        // seed it from the upstream edge's output before spawning. A missing
+        // source fails the node here, not deep inside the tool's traceback.
+        if (node.copyBefore !== undefined) {
+          await mkdir(dirname(node.copyBefore.to), { recursive: true });
+          await copyFile(node.copyBefore.from, node.copyBefore.to);
         }
         const code = await spawnToLog(node.command, runLogPath(record.runDir, record.runId, nr.nodeId), this.repoRoot);
         nr.exitCode = code;

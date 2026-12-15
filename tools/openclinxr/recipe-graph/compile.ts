@@ -10,27 +10,37 @@
  * export), so an edited case file is seen by a fresh process.
  */
 
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-
+import type {
+  ProductionStationId,
+  StationJsonSchema,
+} from "../../../packages/openclinxr/factory-station-core/src/catalog-mod.js";
+import { factoryStationSchemas } from "../../../packages/openclinxr/factory-station-core/src/catalog-mod.js";
+import { planEquipmentGenerate } from "../../../packages/openclinxr/factory-stations/src/equipment_generate/run.js";
+import { findEquipmentSubject, resolveExistingViewPaths } from "../../../packages/openclinxr/factory-stations/src/equipment_generate/subjects.js";
+import { occlusionExcludesParam, roomChainRecipeFor } from "../../../packages/openclinxr/factory-stations/src/room_chain/recipes.js";
+import { equipmentGeneratePayloadFromSpec } from "../factory/plan-equipment-would-invoke.js";
 import { describeTool, REPO } from "./describe.js";
 import { annyGuideStep } from "./steps/anny-guide.js";
+import { caseSkinStep } from "./steps/case-skin.js";
 import { castBindCheckStep } from "./steps/cast-bind-check.js";
+import { equipmentGenerateStep } from "./steps/equipment-generate.js";
 import { eyeTextureStep } from "./steps/eye-texture.js";
 import { garmentRefitStep } from "./steps/garment-refit.js";
 import { humanoidLodStep } from "./steps/humanoid-lod.js";
 import { mpfbBakeStep } from "./steps/mpfb-bake.js";
+import { roomChainStep } from "./steps/room-chain.js";
 import { strandHairStep } from "./steps/strand-hair.js";
 import { teethSwapStep } from "./steps/teeth-swap.js";
-import { caseSkinStep } from "./steps/case-skin.js";
 import type {
   ArgparseDescription,
   ArgparseParam,
   RecipeEdge,
   RecipeGraph,
   RecipeNode,
-  RecipeOutputDef,
   RecipeParamView,
   RecipeStepDef,
 } from "./types.js";
@@ -152,8 +162,12 @@ function commandFor(runKind: RecipeStepDef["runKind"], toolAbs: string, args: Ar
   const byDest = new Map(views.map((v) => [v.dest, v]));
   const cmd = [...head];
   for (const a of args) {
-    const v = byDest.get(a.dest)?.value;
+    const view = byDest.get(a.dest);
+    const v = view?.value;
     if (v === undefined || v === null) continue;
+    // D1: table and parser defaults are shown in the view but never emitted;
+    // only case values, explicit overrides, and step wiring reach argv.
+    if (view?.origin === "table" || view?.origin === "default") continue;
     if (equalJSON(v, a.default)) continue;
     if (a.type === "boolean") {
       if (v === true) cmd.push(a.flags[0] as string);
@@ -165,11 +179,14 @@ function commandFor(runKind: RecipeStepDef["runKind"], toolAbs: string, args: Ar
       else cmd.push(render(v));
       continue;
     }
-    const flag = a.flags[0] as string;
+    const flag = a.flags[0] as string | undefined;
     if (a.repeatable && Array.isArray(v)) {
+      if (flag === undefined) continue;
       for (const item of v) cmd.push(flag, render(item));
       continue;
     }
+    // Catalog view-only fields name no CLI flag and are never emitted.
+    if (flag === undefined) continue;
     cmd.push(flag, render(v));
   }
   return cmd;
@@ -217,7 +234,7 @@ function buildRegistryNode(
 
   // First pass: outputs that need no artifact input ({in}-free templates).
   const firstArtifact = Object.values(step.bind).find((s) => s.from === "artifact");
-  const inPath = firstArtifact && firstArtifact.from === "artifact"
+  const upstreamPath = firstArtifact && firstArtifact.from === "artifact"
     ? (() => {
         const refOut = firstArtifact.ref.split(".")[1];
         const src = ctx.byStep.get(firstArtifact.ref.split(".")[0] as string);
@@ -226,8 +243,28 @@ function buildRegistryNode(
         return out.resolvedPath;
       })()
     : null;
-  const inVars: Record<string, string> = inPath
-    ? { in: inPath, inDir: dirname(inPath), inStem: basename(inPath).replace(/\.[^.]+$/, "") }
+  // D2: in-place steps own a copy under their own stage dir. The flag points
+  // at the copy, run-nodes.ts seeds it from the upstream edge's output before
+  // spawning, and downstream edges read the copy — re-runs stay idempotent.
+  let copyBefore: { from: string; to: string } | undefined;
+  let inBase = upstreamPath;
+  if (step.inPlace !== undefined) {
+    const inSrc = step.bind[step.inPlace.dest];
+    if (inSrc === undefined || inSrc.from !== "artifact") {
+      fail(`step ${step.stepId}: inPlace dest ${JSON.stringify(step.inPlace.dest)} must bind an artifact ref`);
+    }
+    const [refStep, refOut] = (inSrc as { from: "artifact"; ref: string }).ref.split(".");
+    const upNode = ctx.byStep.get(refStep as string);
+    const upOut = upNode?.outputs.find((o) => o.name === refOut);
+    if (upNode === undefined || upOut === undefined) {
+      fail(`step ${step.stepId}: inPlace dest ${JSON.stringify(step.inPlace.dest)} has unknown artifact ref`);
+    }
+    const owned = join(ctx.runDir, dirStem, step.stepId, basename(upOut.resolvedPath));
+    copyBefore = { from: upOut.resolvedPath, to: owned };
+    inBase = owned;
+  }
+  const inVars: Record<string, string> = inBase
+    ? { in: inBase, inDir: dirname(inBase), inStem: basename(inBase).replace(/\.[^.]+$/, "") }
     : {};
   const vars = { ...baseVars, ...inVars };
 
@@ -243,27 +280,44 @@ function buildRegistryNode(
     if (step.hide?.includes(a.dest)) continue;
     const src = step.bind[a.dest] ?? { from: "param" as const };
     let value: unknown;
+    let origin: RecipeParamView["origin"];
     if (src.from === "case") {
       value = src.pointer === "/phenotype" ? annyParamsFor(actor, phenotype) : resolveCasePointer(actor, ctx.scenario, phenotype, src.pointer);
+      origin = "case";
     } else if (src.from === "artifact") {
       const [refStep, refOut] = src.ref.split(".");
       const node = ctx.byStep.get(refStep as string);
       const out = node?.outputs.find((o) => o.name === refOut);
       if (!node || !out) fail(`step ${step.stepId}: unknown artifact ref ${JSON.stringify(src.ref)}`);
       value = out.resolvedPath;
+      origin = "bind";
+      // In-place dests run against the owned copy, not the upstream file.
+      if (step.inPlace?.dest === a.dest && copyBefore !== undefined) value = copyBefore.to;
     } else if (src.from === "output") {
       const out = outByName.get(src.name);
       if (!out) fail(`step ${step.stepId}: unknown output ${JSON.stringify(src.name)}`);
       value = out.resolvedPath;
+      origin = "bind";
     } else if (src.from === "const") {
       value = src.value;
+      origin = "bind";
     } else {
-      value =
-        ctx.overrides[actor.actorId]?.[step.stepId]?.[a.dest] ??
-        tableDefault(step, a.dest, desc, reference, primaryStem) ??
-        a.default;
+      const override = ctx.overrides[actor.actorId]?.[step.stepId]?.[a.dest];
+      if (override !== undefined) {
+        value = override;
+        origin = "override";
+      } else {
+        const tabled = tableDefault(step, a.dest, desc, reference, primaryStem);
+        if (tabled !== undefined) {
+          value = tabled;
+          origin = "table";
+        } else {
+          value = a.default;
+          origin = "default";
+        }
+      }
     }
-    params.push({ ...a, source: src, value: value ?? null, editable: src.from === "case" || src.from === "param" });
+    params.push({ ...a, source: src, value: value ?? null, origin, editable: src.from === "case" || src.from === "param" });
   }
 
   const toolAbs = resolve(REPO, step.tool);
@@ -281,6 +335,7 @@ function buildRegistryNode(
     runKind: step.runKind,
     params,
     outputs,
+    copyBefore,
     command,
   };
 
@@ -306,13 +361,6 @@ function buildRegistryNode(
     if (o.resolvedPath.endsWith(".glb")) ctx.lastGlb = { nodeId, output: o.name, path: o.resolvedPath };
   }
 
-  if (stem) {
-    const shipped = join(REPO, "apps/ui-xr/public/generated-humanoids", `${stem}.glb`);
-    if (existsSync(shipped)) {
-      node.outputs.push({ name: "shipped", kind: "glb", path: `apps/ui-xr/public/generated-humanoids/${stem}.glb`, resolvedPath: shipped, exists: true });
-    }
-  }
-
   // Seeded picks from the case.
   if (step.seededPicks) {
     const picks = step.seededPicks
@@ -334,6 +382,27 @@ function buildRegistryNode(
     const from = ctx.byStep.get(fromStep as string);
     if (!from) fail(`step ${step.stepId}: edge from unknown node ${JSON.stringify(fromStep)}`);
     ctx.edges.push({ edgeId: `${from.nodeId}::${nodeId}::${dest}`, from: from.nodeId, fromOutput: fromOut as string, to: nodeId, toInput: dest });
+  }
+  // D3: --reference is an anny manifest id resolved from a tracked directory
+  // by the materializer. When the reference is set (override today, case
+  // pointers later), draw the provenance edge anny_guide.manifest ->
+  // mpfb_bake.reference; the flag value itself stays the id.
+  if (step.stepId === "mpfb_bake") {
+    const refView = node.params.find((p) => p.dest === "reference");
+    if (refView !== undefined && refView.value !== null && refView.value !== undefined &&
+      (refView.origin === "override" || refView.origin === "case")) {
+      const anny = ctx.byStep.get("anny_guide");
+      const manifest = anny?.outputs.find((o) => o.name === "manifest");
+      if (anny !== undefined && manifest !== undefined) {
+        ctx.edges.push({
+          edgeId: `${anny.nodeId}::${nodeId}::reference`,
+          from: anny.nodeId,
+          fromOutput: "manifest",
+          to: nodeId,
+          toInput: "reference",
+        });
+      }
+    }
   }
   return node;
 }
@@ -393,12 +462,16 @@ function buildPostExportNode(ctx: Ctx, actor: ActorRecord, stem: string, stage: 
     const desc = describeTool(stage.tool.split("#")[0] as string);
     toolSha256 = desc.toolSha256;
     const stepOverride: Record<string, unknown> = ctx.overrides[actor.actorId]?.[stage.id] ?? ctx.overrides[actor.actorId]?.[stage.name] ?? {};
-    params = desc.args.map((a) => ({
-      ...a,
-      source: { from: "param" as const },
-      value: stepOverride[a.dest] ?? a.default,
-      editable: true,
-    }));
+    params = desc.args.map((a) => {
+      const overridden = stepOverride[a.dest] !== undefined;
+      return {
+        ...a,
+        source: { from: "param" as const },
+        value: stepOverride[a.dest] ?? a.default,
+        origin: (overridden ? "override" : "default") as RecipeParamView["origin"],
+        editable: true,
+      };
+    });
   } catch {
     try {
       toolSha256 = readFileSync(resolve(REPO, stage.tool.split("#")[0] as string)).length.toString(16);
@@ -410,6 +483,10 @@ function buildPostExportNode(ctx: Ctx, actor: ActorRecord, stem: string, stage: 
   const outputs: BuiltOutput[] = hasOut
     ? [{ name: "glb", kind: "glb", path: `{runDir}/${stem}/post_export/${stage.id}-${stage.name}.glb`, resolvedPath: out, exists: existsSync(out) }]
     : [];
+  // In-place post-export stages (no {in}, e.g. the viseme coupler editing its
+  // single positional): the tool runs against its own output path, seeded by
+  // copyBefore from the previous node's GLB.
+  const copyBefore = !hasIn && hasOut ? { from: inPath, to: out } : undefined;
   const node: RecipeNode = {
     nodeId,
     stepId: `post_export_${stage.id}_${stage.name}`,
@@ -422,6 +499,7 @@ function buildPostExportNode(ctx: Ctx, actor: ActorRecord, stem: string, stage: 
     runKind: stage.kind,
     params,
     outputs,
+    copyBefore,
     command,
   };
   ctx.nodes.push(node);
@@ -439,6 +517,205 @@ function buildPostExportNode(ctx: Ctx, actor: ActorRecord, stem: string, stage: 
     if (o.resolvedPath.endsWith(".glb")) ctx.lastGlb = { nodeId, output: o.name, path: o.resolvedPath };
   }
   return node;
+}
+
+type CatalogNodeKey =
+  | { kind: "room"; environmentId: string }
+  | { kind: "equipment"; subjectId: string; equipmentIndex: number };
+
+/** Room chain GLB file name: the same transform runRoomChain applies to the env id. */
+function roomChainGlb(environmentId: string): string {
+  return `infinigen-${environmentId.replace(/_room_v\d+$/, "").replaceAll("_", "-")}.chain.glb`;
+}
+
+function catalogArgs(step: RecipeStepDef, recipeValues: Record<string, unknown>): ArgparseParam[] {
+  const catalog = step.catalog;
+  if (catalog === undefined) fail(`step ${step.stepId}: catalog node needs a catalog station`);
+  const stationSchema = factoryStationSchemas[catalog.stationId as ProductionStationId];
+  if (stationSchema === undefined) fail(`step ${step.stepId}: unknown catalog station ${JSON.stringify(catalog.stationId)}`);
+  const schema: StationJsonSchema = stationSchema.jsonSchema.input();
+  const args: ArgparseParam[] = Object.entries(schema.properties).map(([dest, prop]) => {
+    const mapped = Object.hasOwn(catalog.flags, dest);
+    return {
+      dest,
+      flags: mapped ? [catalog.flags[dest] as string] : [],
+      positional: false,
+      type: prop.type === "object" ? "string" : prop.type,
+      required: schema.required.includes(dest),
+      // Mapped (emitted) fields carry no cookbook default: emission is
+      // origin-driven, so an explicit value — even one matching the recipe —
+      // is never dropped by default-equality. Unmapped fields show the
+      // recipe value as their default and are view-only (no CLI flag).
+      default: mapped ? null : (recipeValues[dest] ?? null),
+      choices: null,
+      nargs: null,
+      repeatable: false,
+      help: prop.description ?? null,
+    };
+  });
+  for (const extra of catalog.extraArgs ?? []) {
+    if (!args.some((a) => a.dest === extra.dest)) args.push(extra);
+  }
+  return args;
+}
+
+/** Scenario-rooted case pointer for catalog nodes (no actor context). */
+function catalogCaseValue(scenario: Record<string, unknown>, pointer: string): unknown {
+  if (pointer.startsWith("$/")) return pointerGet(scenario, pointer.slice(1));
+  return pointerGet(scenario, pointer);
+}
+
+/**
+ * Catalog-backed node (room/equipment): params synthesized from
+ * factoryStationSchemas[stationId].jsonSchema.input(), values from the
+ * scenario + registry recipe objects. Only dests the step maps to a CLI
+ * flag are emitted; the tool re-reads its own recipe for the rest.
+ */
+function buildCatalogNode(ctx: Ctx, step: RecipeStepDef, key: CatalogNodeKey): RecipeNode {
+  for (const src of Object.values(step.bind)) {
+    if (src.from === "artifact") fail(`step ${step.stepId}: catalog nodes cannot bind upstream artifacts`);
+  }
+  let recipeValues: Record<string, unknown>;
+  let bind = step.bind;
+  let nodeId: string;
+  let vars: Record<string, string>;
+  if (key.kind === "room") {
+    const recipe = roomChainRecipeFor(key.environmentId);
+    if (recipe === undefined) fail(`unknown room recipe ${JSON.stringify(key.environmentId)}`);
+    recipeValues = {
+      environmentId: recipe.environmentId,
+      infinigenPrompt: recipe.infinigenPrompt,
+      seed: recipe.defaultSeed,
+      layoutVariant: recipe.layoutVariant,
+      footprintMeters: recipe.footprintMeters,
+      door: recipe.door,
+      ...occlusionExcludesParam(recipe.finish),
+    };
+    nodeId = `room__${recipe.environmentId}__${step.stepId}`;
+    vars = {
+      runDir: ctx.runDir,
+      scenarioId: ctx.scenarioId,
+      repo: REPO,
+      environmentId: recipe.environmentId,
+      chainGlb: roomChainGlb(recipe.environmentId),
+      equipmentGlb: "",
+      equipmentFreeze: "",
+    };
+  } else {
+    const entry = findEquipmentSubject(key.subjectId);
+    if (entry === undefined) fail(`unknown equipment subject ${JSON.stringify(key.subjectId)}`);
+    const payload = equipmentGeneratePayloadFromSpec({
+      scenarioId: ctx.scenarioId,
+      equipmentId: key.subjectId,
+      variantSemanticKey: key.subjectId,
+      sourceBlobName: key.subjectId,
+    });
+    if (payload === null) fail(`no equipment payload for subject ${JSON.stringify(key.subjectId)}`);
+    const liveViews = resolveExistingViewPaths(entry);
+    recipeValues = { ...payload, viewCount: liveViews.length };
+    const planned = planEquipmentGenerate({ ...payload, viewCount: liveViews.length });
+    if (planned.issues !== undefined) fail(`equipment plan for ${JSON.stringify(key.subjectId)}: ${planned.issues.map((i) => i.message).join("; ")}`);
+    nodeId = `equip__${key.subjectId}__${step.stepId}`;
+    vars = {
+      runDir: ctx.runDir,
+      scenarioId: ctx.scenarioId,
+      repo: REPO,
+      environmentId: "",
+      chainGlb: "",
+      equipmentGlb: join(planned.plan.outputDir, planned.plan.glbExportName),
+      equipmentFreeze: planned.plan.freezeRecordPath,
+    };
+    bind = { ...step.bind, subjectId: { from: "case", pointer: `$/equipment/${key.equipmentIndex}` } };
+  }
+
+  const outputs: BuiltOutput[] = step.outputs.map((o) => {
+    const resolvedPath = substituteVars(o.path, vars);
+    return { ...o, resolvedPath, exists: existsSync(resolvedPath) };
+  });
+  const outByName = new Map(outputs.map((o) => [o.name, o]));
+
+  const toolAbs = resolve(REPO, step.tool);
+  const toolSha256 = createHash("sha256").update(readFileSync(toolAbs)).digest("hex");
+  const args = catalogArgs(step, recipeValues);
+  const desc: ArgparseDescription = {
+    schema: "openclinxr.recipe-argparse.v1",
+    tool: step.tool,
+    toolSha256,
+    description: null,
+    args,
+  };
+  assertBindDests({ ...step, bind }, desc);
+
+  const overrideKey = key.kind === "room" ? key.environmentId : key.subjectId;
+  const params: RecipeParamView[] = [];
+  for (const a of args) {
+    if (step.hide?.includes(a.dest)) continue;
+    const src = bind[a.dest] ?? { from: "param" as const };
+    let value: unknown;
+    let origin: RecipeParamView["origin"];
+    if (src.from === "case") {
+      value = catalogCaseValue(ctx.scenario, src.pointer);
+      origin = "case";
+    } else if (src.from === "output") {
+      const out = outByName.get(src.name);
+      if (!out) fail(`step ${step.stepId}: unknown output ${JSON.stringify(src.name)}`);
+      value = out.resolvedPath;
+      origin = "bind";
+    } else if (src.from === "const") {
+      value = src.value;
+      origin = "bind";
+    } else {
+      const override = ctx.overrides[overrideKey]?.[step.stepId]?.[a.dest];
+      if (override !== undefined) {
+        value = override;
+        origin = "override";
+      } else {
+        // Shown value is the live recipe value; the arg default stays null
+        // on emitted fields so default-equality never drops an explicit value.
+        value = recipeValues[a.dest] ?? a.default;
+        origin = "default";
+      }
+    }
+    params.push({ ...a, source: src, value: value ?? null, origin, editable: src.from === "case" || src.from === "param" });
+  }
+
+  const command = commandFor(step.runKind, toolAbs, args.filter((a) => !step.hide?.includes(a.dest)), params);
+  const node: RecipeNode = {
+    nodeId,
+    stepId: step.stepId,
+    title: step.title,
+    family: step.family,
+    tool: step.tool,
+    toolSha256,
+    runKind: step.runKind,
+    params,
+    outputs,
+    command,
+  };
+  ctx.nodes.push(node);
+  return node;
+}
+
+/**
+ * The scenario-to-equipment link rule: an equipment string attaches an
+ * equipment_generate node only on an exact known-subject match — the same
+ * rule the factory's own equipmentGeneratePayloadFromSpec applies. Anything
+ * else is reported unmatched (no fuzzy mapping invents a bake).
+ */
+export function resolveScenarioEquipment(scenario: Record<string, unknown>): {
+  matched: Array<{ index: number; subjectId: string }>;
+  unmatched: Array<{ index: number; raw: string }>;
+} {
+  const list: unknown[] = Array.isArray(scenario["equipment"]) ? scenario["equipment"] : [];
+  const matched: Array<{ index: number; subjectId: string }> = [];
+  const unmatched: Array<{ index: number; raw: string }> = [];
+  list.forEach((raw, index) => {
+    if (typeof raw !== "string") return;
+    const id = raw.trim();
+    if (id !== "" && findEquipmentSubject(id) !== undefined) matched.push({ index, subjectId: id });
+    else unmatched.push({ index, raw });
+  });
+  return { matched, unmatched };
 }
 
 export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptions): Promise<RecipeGraph> {
@@ -518,6 +795,26 @@ export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptio
         buildPostExportNode(ctx, actor, stem, stage);
       }
     }
+    // One shared published-artifact reference per stem, attached to the last
+    // node only, so no two nodes share an output resolvedPath.
+    const shipped = join(REPO, "apps/ui-xr/public/generated-humanoids", `${stem}.glb`);
+    if (existsSync(shipped)) {
+      const last = [...ctx.nodes].reverse().find((n) => n.stem === stem);
+      last?.outputs.push({ name: "shipped", kind: "glb", path: `apps/ui-xr/public/generated-humanoids/${stem}.glb`, resolvedPath: shipped, exists: true });
+    }
+  }
+
+  // T5: room + equipment rows. The scenario picks its room by
+  // environment.environmentId (draft-worldview-from-case builds the Room
+  // node from the same field); the room attaches only when the id names a
+  // registered room-chain recipe. Equipment attaches only on the factory's
+  // own exact-subject rule (see resolveScenarioEquipment).
+  const environmentId = (scenario as Record<string, unknown>)["environment"] as { environmentId?: unknown } | undefined;
+  if (typeof environmentId?.environmentId === "string" && roomChainRecipeFor(environmentId.environmentId) !== undefined) {
+    buildCatalogNode(ctx, roomChainStep, { kind: "room", environmentId: environmentId.environmentId });
+  }
+  for (const m of resolveScenarioEquipment(scenario as Record<string, unknown>).matched) {
+    buildCatalogNode(ctx, equipmentGenerateStep, { kind: "equipment", subjectId: m.subjectId, equipmentIndex: m.index });
   }
 
   return { schema: "openclinxr.recipe-graph.v1", scenarioId, runDir, nodes: ctx.nodes, edges: ctx.edges };

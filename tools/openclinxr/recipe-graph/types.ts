@@ -68,6 +68,30 @@ export type RecipeStepDef = {
   bind: Record<string, ParamSource>;
   outputs: RecipeOutputDef[];
   /**
+   * In-place tool marker: the named dest's flag names a file the tool edits in
+   * place (read by the tool, no separate output flag). The bind for that dest
+   * must be an artifact ref; at compile time the node gets its own output
+   * path under {runDir}/{stem}/{stepId}/ plus copyBefore {from: upstream, to:
+   * own}, and the flag points at the copy. Tools whose outputs are derived
+   * beside their input (sidecars the tool places next to the GLB it read)
+   * use the same mechanism so their outputs land in their own dir.
+   */
+  inPlace?: { dest: string };
+  /**
+   * Factory-catalog-backed step (room/equipment): params are read from
+   * factoryStationSchemas[stationId].jsonSchema.input(), values from the
+   * scenario + registry recipe objects. Only catalog fields naming a CLI
+   * flag here are emitted; the rest are shown (view-only) so the command
+   * stays the tool's own minimal invocation.
+   */
+  catalog?: {
+    stationId: string;
+    /** catalog field dest -> CLI flag. Unmapped fields are never emitted. */
+    flags: Record<string, string>;
+    /** Extra non-catalog args (e.g. --out-dir): dests the bind may name. */
+    extraArgs?: ArgparseParam[];
+  };
+  /**
    * Seeded random picks recorded per D13: the case field holding the pick, the seed and
    * the candidate list. Read from the case, never invented here.
    */
@@ -90,6 +114,13 @@ export type RecipeParamView = ArgparseParam & {
   source: ParamSource;
   /** Resolved value for this node (case value, override, or default). */
   value: unknown;
+  /**
+   * Where the value came from: case data, an explicit recipe override, a
+   * tool table default, the parser default, or step wiring (artifact, own
+   * output, or const binds). Only case/override/bind values are emitted;
+   * table/default values are shown but left for the tool to resolve.
+   */
+  origin: "case" | "override" | "table" | "default" | "bind";
   /** True when a user edit is written back (case field or recipe override). */
   editable: boolean;
 };
@@ -106,6 +137,12 @@ export type RecipeNode = {
   runKind: RecipeStepDef["runKind"];
   params: RecipeParamView[];
   outputs: Array<RecipeOutputDef & { resolvedPath: string; exists: boolean }>;
+  /**
+   * Copy-first for in-place steps: run-nodes.ts copies `from` (the upstream
+   * edge's output) to `to` (this node's own output path) before spawning,
+   * so the tool edits only the copy and re-runs stay idempotent.
+   */
+  copyBefore?: { from: string; to: string };
   /** The argv the run endpoint spawns for this node, resolved. */
   command: string[];
   seededPicks?: Array<{ pointer: string; value: unknown; seed: unknown; note: string }>;
