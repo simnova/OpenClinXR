@@ -12,7 +12,7 @@ import { readFile, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const STILL_VIEWS = ["front", "side", "three_quarter_left", "three_quarter_right"] as const;
+export const STILL_VIEWS = ["front", "side", "three_quarter_left", "three_quarter_right", "face"] as const;
 export type StillView = (typeof STILL_VIEWS)[number];
 
 export function isStillView(v: string): v is StillView {
@@ -20,6 +20,7 @@ export function isStillView(v: string): v is StillView {
 }
 
 export type RenderStillFn = (glb: string, outDir: string) => Promise<void>;
+export type RenderFaceStillFn = (glb: string, outPath: string) => Promise<void>;
 
 export const DEFAULT_STILLS_DIR = "/Volumes/files/openclinxr-assets/store/recipe-stills";
 const RENDER_RESOLUTION = "384";
@@ -27,6 +28,11 @@ const RENDER_RESOLUTION = "384";
 function rendererScript(): string {
   const here = dirname(fileURLToPath(import.meta.url));
   return join(here, "..", "factory", "equipment-lane", "render-glb-multiview-pack.py");
+}
+
+function faceRendererScript(): string {
+  const here = dirname(fileURLToPath(import.meta.url));
+  return join(here, "render-face-still.py");
 }
 
 function lastLines(text: string, n: number): string {
@@ -80,19 +86,50 @@ export function defaultRenderStill(glb: string, outDir: string): Promise<void> {
   });
 }
 
+/** Production renderer for the isolated face preview. */
+export function defaultRenderFaceStill(glb: string, outPath: string): Promise<void> {
+  const bin = blenderBinary();
+  const args = [
+    "--background",
+    "--python",
+    faceRendererScript(),
+    "--",
+    "--glb",
+    glb,
+    "--out",
+    outPath,
+    "--resolution",
+    "512",
+  ];
+  return new Promise((resolve, reject) => {
+    execFile(bin, args, { timeout: 300000, maxBuffer: 16 * 1024 * 1024 }, (err, _stdout, stderr) => {
+      if (err !== null) {
+        const tail = lastLines(String(stderr ?? ""), 20);
+        const detail = tail.length > 0 ? tail : String((err as Error).message ?? err);
+        reject(new StillRenderError(detail));
+        return;
+      }
+      resolve();
+    });
+  });
+}
+
 export interface StillStoreOptions {
   storeDir?: string;
   renderStill?: RenderStillFn;
+  renderFaceStill?: RenderFaceStillFn;
 }
 
 export class StillStore {
   private readonly storeDir: string;
   private readonly renderStill: RenderStillFn;
+  private readonly renderFaceStill: RenderFaceStillFn;
   private readonly inflight = new Map<string, Promise<void>>();
 
   constructor(opts: StillStoreOptions = {}) {
     this.storeDir = opts.storeDir ?? DEFAULT_STILLS_DIR;
     this.renderStill = opts.renderStill ?? defaultRenderStill;
+    this.renderFaceStill = opts.renderFaceStill ?? defaultRenderFaceStill;
   }
 
   async getStill(glbPath: string, view: StillView): Promise<{ bytes: Buffer; filePath: string; sha: string }> {
@@ -111,20 +148,25 @@ export class StillStore {
     if (hit) {
       return { bytes: await readFile(filePath), filePath, sha };
     }
-    let pending = this.inflight.get(sha);
+    const renderKey = view === "face" ? `${sha}:face` : `${sha}:canonical`;
+    let pending = this.inflight.get(renderKey);
     if (pending === undefined) {
       pending = (async () => {
         mkdirSync(dir, { recursive: true });
-        await this.renderStill(glbPath, dir);
+        if (view === "face") {
+          await this.renderFaceStill(glbPath, filePath);
+        } else {
+          await this.renderStill(glbPath, dir);
+        }
       })();
-      this.inflight.set(sha, pending);
+      this.inflight.set(renderKey, pending);
       // Drop the entry once settled so failures retry and successes hit disk.
       void pending.then(
         () => {
-          this.inflight.delete(sha);
+          this.inflight.delete(renderKey);
         },
         () => {
-          this.inflight.delete(sha);
+          this.inflight.delete(renderKey);
         },
       );
     }

@@ -20,10 +20,64 @@ function fakeRenderer(seen: string[], delayMs = 0, failWith?: unknown) {
   };
 }
 
+function fakeFaceRenderer(seen: string[], delayMs = 0) {
+  return async (glb: string, outPath: string): Promise<void> => {
+    seen.push(glb);
+    if (delayMs > 0) await new Promise((r) => setTimeout(r, delayMs));
+    writeFileSync(outPath, `png:face:${glb}`);
+  };
+}
+
 describe("stills store", () => {
-  it("recognises the four canonical views", () => {
+  it("recognises the canonical views and face", () => {
     expect(isStillView("front")).toBe(true);
+    expect(isStillView("face")).toBe(true);
     expect(isStillView("nope")).toBe(false);
+  });
+
+  it("routes face only to the face renderer and serves its cache hit", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "rg-stills-face-"));
+    const glb = join(tmp, "a.glb");
+    writeFileSync(glb, "bytes-a");
+    const canonical: string[] = [];
+    const face: string[] = [];
+    const store = new StillStore({
+      storeDir: join(tmp, "stills"),
+      renderStill: fakeRenderer(canonical, 80),
+      renderFaceStill: fakeFaceRenderer(face),
+    });
+    const first = await store.getStill(glb, "face");
+    expect(first.bytes.toString()).toContain("png:face:");
+    expect(face).toEqual([glb]);
+    expect(canonical).toEqual([]);
+    await store.getStill(glb, "face");
+    expect(face).toEqual([glb]);
+  });
+
+  it("keeps every canonical view on the existing four-view renderer", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "rg-stills-canonical-"));
+    const glb = join(tmp, "a.glb");
+    writeFileSync(glb, "bytes-a");
+    const canonical: string[] = [];
+    const face: string[] = [];
+    const store = new StillStore({
+      storeDir: join(tmp, "stills"),
+      renderStill: fakeRenderer(canonical, 80),
+      renderFaceStill: fakeFaceRenderer(face),
+    });
+    await Promise.all(VIEWS.map((view) => store.getStill(glb, view)));
+    expect(canonical).toEqual([glb]);
+    expect(face).toEqual([]);
+  });
+
+  it("shares one face renderer across concurrent face requests", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "rg-stills-face-c-"));
+    const glb = join(tmp, "a.glb");
+    writeFileSync(glb, "bytes-a");
+    const seen: string[] = [];
+    const store = new StillStore({ storeDir: join(tmp, "stills"), renderFaceStill: fakeFaceRenderer(seen, 80) });
+    await Promise.all([store.getStill(glb, "face"), store.getStill(glb, "face")]);
+    expect(seen).toEqual([glb]);
   });
 
   it("renders once then serves from disk", async () => {
