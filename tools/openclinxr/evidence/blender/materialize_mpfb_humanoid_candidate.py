@@ -3240,10 +3240,6 @@ EYE_DIAMETER_TARGET_MM = {
     # mpfb-street-adult-male, so adult axial length applies.
     "body2-eyeglobe-base": 24.0,
     "body2-lidconform": 24.0,
-    # aisha-anny-w2: store-side evidence bakes of the measured-reference OB
-    # patient (same adult-female body as mpfb-ob-patient-aisha).
-    "bake1": 24.0,
-    "bake0": 24.0,
 }
 
 # ---------------------------------------------------------------------------
