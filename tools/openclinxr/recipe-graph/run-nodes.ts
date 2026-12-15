@@ -5,9 +5,9 @@
  * cancellation path, the runner only waits for the children it started.
  */
 import { spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import { copyFile, mkdir, open, rm, stat, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, open, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative } from "node:path";
 
 import type { RecipeGraph } from "./types.js";
@@ -247,6 +247,15 @@ export class RunManager {
         // D2 copy-first: in-place tools edit only the node's own output, so
         // seed it from the upstream edge's output before spawning. A missing
         // source fails the node here, not deep inside the tool's traceback.
+        for (const input of node.stageInputs ?? []) {
+          const bytes = await readFile(input.from);
+          const sha = createHash("sha256").update(bytes).digest("hex");
+          if (sha !== input.sha256) {
+            throw new Error(`stage input ${input.name}: sha256 ${sha} != declared ${input.sha256} (${input.from})`);
+          }
+          await mkdir(dirname(input.to), { recursive: true });
+          await writeFile(input.to, bytes);
+        }
         if (node.copyBefore !== undefined) {
           await mkdir(dirname(node.copyBefore.to), { recursive: true });
           await copyFile(node.copyBefore.from, node.copyBefore.to);

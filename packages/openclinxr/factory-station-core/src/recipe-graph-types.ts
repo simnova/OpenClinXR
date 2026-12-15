@@ -170,6 +170,12 @@ export type RecipeNode = {
    * spawning, so the tool edits only the copy and re-runs stay idempotent.
    */
   copyBefore?: { from: string; to: string };
+  /**
+   * Declared side inputs (post-export manifest `inputs[]`): run-nodes copies
+   * each `from` to `to` before spawn and fails the node when the source's
+   * sha256 differs from the declared one.
+   */
+  stageInputs?: Array<{ name: string; from: string; to: string; sha256: string }>;
   /** The argv the run endpoint spawns for this node, resolved. */
   command: string[];
   /** Server-computed freshness state for the recipe graph UI. */

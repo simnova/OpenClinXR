@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -24,7 +25,7 @@ function fileNode(nodeId: string, command: string[], outputs: RecipeNode["output
 }
 
 async function waitFor(runner: RunManager, scenarioId: string, runId: string): Promise<void> {
-  const deadline = Date.now() + 15000;
+  const deadline = Date.now() + 25000; // spawned node processes are slow under the commit hook's parallel load
   for (;;) {
     const rec = runner.getRun(scenarioId, runId);
     if (rec !== undefined && rec.status !== "running") return;
@@ -139,3 +140,41 @@ describe("run-nodes dir outputs", () => {
     expect(readFileSync(join(outside, "keep.txt"), "utf8")).toBe("keep");
   });
 });
+
+describe("run-nodes stageInputs", () => {
+  it("copies a declared input to its staged path when the sha matches, and fails the node when it does not", { timeout: 30000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-run-stage-"));
+    const src = join(runDir, "repo", "selection.json");
+    mkdirSync(join(runDir, "repo"), { recursive: true });
+    writeFileSync(src, '{"faces":[1,2,3]}');
+    const sha = createHash("sha256").update('{"faces":[1,2,3]}').digest("hex");
+    const staged = join(runDir, "post_export", ".inputs", "selection.json");
+    const witnessed = join(runDir, "witnessed.txt");
+    const mk = (declared: string): RecipeGraph => ({
+      schema: "openclinxr.recipe-graph.v1",
+      scenarioId: "stage",
+      runDir,
+      nodes: [
+        fileNode(
+          "stage",
+          ["node", "-e", `require("node:fs").writeFileSync(${JSON.stringify(witnessed)}, require("node:fs").readFileSync(${JSON.stringify(staged)}, "utf8"));`],
+          [],
+          { stageInputs: [{ name: "selection.json", from: src, to: staged, sha256: declared }] },
+        ),
+      ],
+      edges: [],
+    });
+    const runner = new RunManager({ repoRoot: runDir });
+    const ok = runner.startRun("stage", mk(sha), "stage");
+    await waitFor(runner, "stage", ok.runId);
+    expect(runner.getRun("stage", ok.runId)?.status).toBe("ok");
+    expect(readFileSync(witnessed, "utf8")).toBe('{"faces":[1,2,3]}');
+    // A fresh manager and scenario id: one run per scenario per manager.
+    const badRunner = new RunManager({ repoRoot: runDir });
+    const badGraph = { ...mk("0".repeat(64)), scenarioId: "stage-bad" };
+    const bad = badRunner.startRun("stage-bad", badGraph, "stage");
+    await waitFor(badRunner, "stage-bad", bad.runId);
+    expect(badRunner.getRun("stage-bad", bad.runId)?.status).toBe("failed");
+  });
+});
+

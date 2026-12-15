@@ -78,7 +78,9 @@ export function annotateNodeStates(graph: RecipeGraph, readStamp: (nodeId: strin
     } else if (missing !== undefined) {
       node.state = { kind: "missing", reason: `output ${missing.name} is missing`, commandHash: hash, ...(lastRun ? { lastRun } : {}) };
     } else if (stamp === undefined) {
-      node.state = upstream.length > 0
+      // Any upstream edge (seeded or not) means the output on disk came from an
+      // unrecorded run whose inputs and params are unknown: stale, not cached.
+      node.state = (incoming.get(node.nodeId) ?? []).length > 0
         ? { kind: "stale", reason: "no recorded run", commandHash: hash }
         : { kind: "cached", reason: "outputs on disk, no recorded run", commandHash: hash };
     } else if (stamp.commandHash !== hash) {

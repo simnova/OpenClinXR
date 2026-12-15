@@ -213,8 +213,11 @@ function ParamEditor({
     );
   }
 
+  // nodrag/nopan/nowheel: React Flow otherwise takes the pointer-down as a node
+  // drag, so a Select never opens and a slider never moves.
+  const unchanged = Object.is(draft, param.value);
   return (
-    <span style={{ display: "grid", gap: 6 }}>
+    <span className="nodrag nopan nowheel" style={{ display: "grid", gap: 6 }}>
       {control}{" "}
       <span>
         <Button
@@ -222,6 +225,8 @@ function ParamEditor({
           size="small"
           aria-label={`Save ${param.dest}`}
           loading={saving}
+          disabled={unchanged}
+          title={unchanged ? "value unchanged" : undefined}
           onClick={() => void onSave(nodeId, param.dest, draft)}
         >
           Save

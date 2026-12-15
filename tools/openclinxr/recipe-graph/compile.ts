@@ -648,6 +648,11 @@ function buildPostExportNode(ctx: Ctx, actor: ActorRecord, stem: string, stage: 
   // single positional): the tool runs against its own output path, seeded by
   // copyBefore from the previous node's GLB.
   const copyBefore = !hasIn && hasOut ? { from: inPath, to: out } : undefined;
+  // Repo-path inputs are staged to {outdir}/.inputs/<name>, where the stage argv
+  // expects them (run-chain.ts does the same). gitRef inputs are not staged.
+  const stageInputs = (stage.inputs ?? [])
+    .filter((inp): inp is { name: string; path: string; sha256: string } => typeof inp.path === "string")
+    .map((inp) => ({ name: inp.name, from: resolve(REPO, inp.path), to: join(outDir, ".inputs", inp.name), sha256: inp.sha256 }));
   const node: RecipeNode = {
     nodeId,
     stepId: `post_export_${stage.id}_${stage.name}`,
@@ -661,6 +666,7 @@ function buildPostExportNode(ctx: Ctx, actor: ActorRecord, stem: string, stage: 
     params,
     outputs,
     copyBefore,
+    ...(stageInputs.length > 0 ? { stageInputs } : {}),
     command,
     state: { kind: "cached", reason: "compiled", commandHash: "" },
   };

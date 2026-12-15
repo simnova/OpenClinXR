@@ -369,6 +369,10 @@ export function RecipeGraphDetail({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ nodeId, dest, value, dryRun: true }),
       });
+      if ((dryRun as { dryRun?: unknown }).dryRun !== true) {
+        // An older recipe server ignores dryRun and writes; never show a confirm for a write that already happened.
+        throw new Error("the recipe server did not return a dry run (restart pnpm recipe:server); the value may already be written");
+      }
       setSavingNodeId(null);
       await new Promise<void>((resolve) => {
         setPendingWrite({ nodeId, dest, value, dryRun, resolve });
