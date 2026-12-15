@@ -301,7 +301,7 @@ function createSingleUserMemoryPersistenceSink(): ApiPersistenceSink {
   const stationRunQueueSnapshots = new Map<string, ApiStationRunQueueSnapshot>();
   const scenarioReviewDecisions: ApiScenarioReviewDecisionRecord[] = [];
   /** In-memory durable surfaces for Q4 observability (default single-user sink). */
-  const reviewPacketsByStationRunId = new Map<string, unknown[]>();
+  const reviewPacketsByStationRunId = new Map<string, Parameters<NonNullable<ApiPersistenceSink["saveReviewPacket"]>>[1]>();
   const actorTurnsByStationRunId = new Map<string, unknown[]>();
   /**
    * Trace events kept per station run for the default single-user sink.
@@ -339,11 +339,11 @@ function createSingleUserMemoryPersistenceSink(): ApiPersistenceSink {
     saveTraceEvents: (stationRunId, events) => {
       traceEventsByStationRunId.set(stationRunId, [...events]);
     },
+    loadTraceEvents: (stationRunId) => traceEventsByStationRunId.get(stationRunId),
     saveReviewPacket: (stationRunId, packet) => {
-      const packets = reviewPacketsByStationRunId.get(stationRunId) ?? [];
-      packets.push(packet);
-      reviewPacketsByStationRunId.set(stationRunId, packets);
+      reviewPacketsByStationRunId.set(stationRunId, packet);
     },
+    loadReviewPacket: (stationRunId) => reviewPacketsByStationRunId.get(stationRunId),
     saveActorTurn: (stationRunId, turn) => {
       const turns = actorTurnsByStationRunId.get(stationRunId) ?? [];
       turns.push(turn);

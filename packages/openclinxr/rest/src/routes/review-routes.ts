@@ -6,7 +6,35 @@ import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";
 import { coerceRubricScores, createApiFacultyScoreDraftRecord, denyIfCannotReadStationRun, persistTraceSnapshot, sessionErrorResponse, summarizeClinicalEventReviewProjections, summarizeReviewReplayReadiness } from "../api-route-support.js";
 import { isRecord, parseStringArray } from "../api-support.js";
-import type { ApiAppVariables, ApiFacultyReviewDecisionRecord } from "../api-types.js";
+import type { ApiAppVariables, ApiFacultyReviewDecisionRecord, ApiPersistenceSink, RuntimeReviewPacket, RuntimeTraceEvents } from "../api-types.js";
+
+async function reviewPacketFor(
+  sessionRuntime: ApiAppContext["runtime"],
+  persistence: ApiPersistenceSink,
+  stationRunId: string,
+): Promise<RuntimeReviewPacket> {
+  try {
+    return sessionRuntime.reviewPacket(stationRunId);
+  } catch (error) {
+    const persisted = await persistence.loadReviewPacket?.(stationRunId);
+    if (persisted !== undefined) return persisted;
+    throw error;
+  }
+}
+
+async function traceEventsFor(
+  sessionRuntime: ApiAppContext["runtime"],
+  persistence: ApiPersistenceSink,
+  stationRunId: string,
+): Promise<RuntimeTraceEvents> {
+  try {
+    return sessionRuntime.traceEvents(stationRunId);
+  } catch (error) {
+    const persisted = await persistence.loadTraceEvents?.(stationRunId);
+    if (persisted !== undefined) return persisted;
+    throw error;
+  }
+}
 
 /** Review domain routes (composition-root migration). */
 export function registerReviewRoutes(app: Hono<{ Variables: ApiAppVariables }>, ctx: ApiAppContext): void {
@@ -20,7 +48,8 @@ export function registerReviewRoutes(app: Hono<{ Variables: ApiAppVariables }>, 
     }
 
     try {
-      const packet = runtime.reviewPacket(stationRunId);
+      const sessionRuntime = ctx.perSessionRuntime.get(stationRunId) ?? runtime;
+      const packet = await reviewPacketFor(sessionRuntime, persistence, stationRunId);
       await persistence.saveReviewPacket?.(stationRunId, packet);
       return context.json(packet);
     } catch (error) {
@@ -28,7 +57,7 @@ export function registerReviewRoutes(app: Hono<{ Variables: ApiAppVariables }>, 
     }
   });
 
-  app.get(routeById("trace-events").path, (context) => {
+  app.get(routeById("trace-events").path, async (context) => {
     const stationRunId = context.req.param("stationRunId");
     const ownershipDenied = denyIfCannotReadStationRun(context.get("identity"), sessionOwners, stationRunId);
     if (ownershipDenied) {
@@ -37,7 +66,7 @@ export function registerReviewRoutes(app: Hono<{ Variables: ApiAppVariables }>, 
 
     try {
       const sessionRuntime = ctx.perSessionRuntime.get(stationRunId) ?? runtime;
-      return context.json(sessionRuntime.traceEvents(stationRunId));
+      return context.json(await traceEventsFor(sessionRuntime, persistence, stationRunId));
     } catch (error) {
       return sessionErrorResponse(context, error);
     }
@@ -47,14 +76,15 @@ export function registerReviewRoutes(app: Hono<{ Variables: ApiAppVariables }>, 
     const stationRunId = context.req.param("stationRunId");
 
     try {
+      const sessionRuntime = ctx.perSessionRuntime.get(stationRunId) ?? runtime;
       const clinicalEventReviewSummary = summarizeClinicalEventReviewProjections(
         await persistence.listClinicalEventReviewProjections?.(stationRunId) ?? [],
       );
       return context.json(summarizeReviewReplayReadiness({
         stationRunId,
-        packet: runtime.reviewPacket(stationRunId),
+        packet: await reviewPacketFor(sessionRuntime, persistence, stationRunId),
         clinicalEventReviewSummary,
-        traceEvents: runtime.traceEvents(stationRunId),
+        traceEvents: await traceEventsFor(sessionRuntime, persistence, stationRunId),
         ...(ctx.state.runtimeRealismEvidenceInputReviewDecisionRecord
           ? { runtimeRealismEvidenceInputReviewDecisionRecord: ctx.state.runtimeRealismEvidenceInputReviewDecisionRecord }
           : {}),

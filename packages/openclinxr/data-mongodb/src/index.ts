@@ -15,13 +15,12 @@ export {
   saveLearnerRuntimeAssetBundleFromGeneratedReport,
 } from "./exam-repositories.js";
 export {
-  CanonicalPhaseEventAdmission,
   createExamRunLedger,
   examRunLedgerClaimBoundary,
   examRunLedgerNotEvidenceFor,
   MemoryExamRunLedger,
-  OpenExamRunInput,
 } from "./exam-run-ledger.js";
+export type { CanonicalPhaseEventAdmission, OpenExamRunInput } from "./exam-run-ledger.js";
 export { MongoFacultyScoreDraftRepository } from "./faculty-repositories.js";
 export { createMongoApiPersistenceSink } from "./persistence-sink.js";
 export {

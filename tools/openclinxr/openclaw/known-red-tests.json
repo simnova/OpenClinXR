@@ -20,11 +20,6 @@
       "path": "tools/openclinxr/encounter-runtime-emission.test.ts",
       "reason": "emits replay-safe artifact hit the default 5000ms timeout in the related gate. Solo on 2026-10-08 the same test passed in 10795ms. The test file matches origin/main and sets no timeout.",
       "card": "unfiled: the encounter emission test needs a timeout above 11s"
-    },
-    {
-      "path": "packages/openclinxr/data-mongodb/src/api-persistence-sink.integration.test.ts",
-      "reason": "1 of 29 fails on main 4773a5bda (2026-10-08) and earlier on 3bbfe0711 without the shrink-a change: 'replays scenario review decisions after API app recreation' gets GraphQL errors instead of data, the same review-gate authoredContentIdentity refusal recorded for the review-route evidence probes.",
-      "card": "unfiled: supply authoredContentIdentity evidence in the review-route probes, or record why the gate refuses them"
     }
   ]
 }

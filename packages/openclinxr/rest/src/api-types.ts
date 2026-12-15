@@ -255,6 +255,8 @@ export type ApiPersistenceSink = {
   listScenarioReviewDecisions?: () => Promise<ApiScenarioReviewDecisionRecord[]> | ApiScenarioReviewDecisionRecord[];
   saveTraceEvents?: (stationRunId: string, events: RuntimeTraceEvents) => Promise<void> | void;
   saveReviewPacket?: (stationRunId: string, packet: RuntimeReviewPacket) => Promise<void> | void;
+  loadTraceEvents?: (stationRunId: string) => Promise<RuntimeTraceEvents | undefined> | RuntimeTraceEvents | undefined;
+  loadReviewPacket?: (stationRunId: string) => Promise<RuntimeReviewPacket | undefined> | RuntimeReviewPacket | undefined;
   /**
    * Optional durable actor-turn sink. Wired into ScenarioRuntime via
    * `createScenarioRuntimeDurableStoreFromApiPersistence` so generateActorResponse
