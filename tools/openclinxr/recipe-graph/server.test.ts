@@ -313,7 +313,9 @@ describe("recipe server", () => {
     const tmp = mkdtempSync(join(tmpdir(), "rg-busy-"));
     const runDir = join(tmp, "run");
     mkdirSync(runDir, { recursive: true });
-    const slow: RecipeGraph = chainGraph(runDir, "slow", ["node", "-e", "setTimeout(()=>{},1500)"]);
+    // n2 sleeps, then writes its declared output (an exit 0 without it fails the node).
+    const n2Out = join(runDir, "outs", "n2.out");
+    const slow: RecipeGraph = chainGraph(runDir, "slow", ["node", "-e", `setTimeout(()=>require("fs").writeFileSync(${JSON.stringify(n2Out)}, "data-n2"),1500)`]);
     const { handler } = makeFixture({ slow }, tmp);
     const first = await postRun(handler, "slow", "n1");
     expect(first.order).toEqual(["n1", "n2", "n3"]);

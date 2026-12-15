@@ -145,6 +145,13 @@ export type RecipeStepDef = {
    * Output flags and placeholder values ("{out}") are skipped.
    */
   recordedArgv?: { sidecar: string };
+  /**
+   * Dest groups the tool refuses together (e.g. two morph sources). In each
+   * group, in order, the first dest whose value would be emitted wins; the
+   * others keep their value in the view, carry `suppressedBy`, and are not
+   * emitted. Names the tool's own refusal; never a preference invented here.
+   */
+  exclusive?: string[][];
 };
 
 /** A param as the UI sees it: the parser's declaration plus its binding and current value. */
@@ -162,6 +169,8 @@ export type RecipeParamView = ArgparseParam & {
   origin: "case" | "override" | "recorded" | "table" | "default" | "bind";
   /** True when a user edit is written back (case field or recipe override). */
   editable: boolean;
+  /** Set when an exclusive-group sibling is emitted instead: that sibling's dest. */
+  suppressedBy?: string;
 };
 
 export type RecipeNode = {

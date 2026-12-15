@@ -311,7 +311,10 @@ function ParamRow({
           />
         ) : (
           <span style={{ display: "flex", gap: 6, alignItems: "center", minWidth: 0 }}>
-            <Typography.Text style={{ ...ellipsis, fontSize: 12, flex: "1 1 auto" }} title={valueText}>
+            <Typography.Text
+              style={{ ...ellipsis, fontSize: 12, flex: "1 1 auto", ...(param.suppressedBy ? { textDecoration: "line-through", color: "#8c8c8c" } : {}) }}
+              title={param.suppressedBy ? `${valueText} (not passed: the tool refuses it with ${param.suppressedBy})` : valueText}
+            >
               {valueText === "" ? <span style={{ color: "#bfbfbf" }}>—</span> : valueText}
             </Typography.Text>
             {param.editable ? (
@@ -327,6 +330,11 @@ function ParamRow({
         )}
       </span>
       <span style={{ display: "flex", gap: 2, flexShrink: 0 }}>
+        {param.suppressedBy ? (
+          <Tag title={`not passed: the tool refuses it together with ${param.suppressedBy}`} style={{ margin: 0, fontSize: 10, lineHeight: "18px" }}>
+            off
+          </Tag>
+        ) : null}
         <Tag title={`resolved from ${origin}`} color={ORIGIN_COLORS[origin] ?? "default"} style={{ margin: 0, fontSize: 10, lineHeight: "18px" }}>
           {origin}
         </Tag>

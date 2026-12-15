@@ -6,8 +6,8 @@
  */
 import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { createWriteStream } from "node:fs";
-import { copyFile, mkdir, open, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { createWriteStream, existsSync } from "node:fs";
+import { appendFile, copyFile, mkdir, open, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative } from "node:path";
 
 import type { RecipeGraph } from "./types.js";
@@ -236,10 +236,11 @@ export class RunManager {
         nr.startedAt = new Date().toISOString();
         await this.persist(record);
         for (const out of node.outputs) {
-          // A re-run must start from an empty output dir: tools such as the
-          // LOD catalog refuse an existing one. Only paths inside this
-          // scenario's runDir are cleared; shipped assets are never touched.
-          if (out.kind === "dir" && isInside(record.runDir, out.resolvedPath)) {
+          // A re-run starts from empty owned outputs: tools such as the LOD
+          // catalog refuse an existing dir, and a stale file would hide a run
+          // that wrote nothing. Only paths inside this scenario's runDir are
+          // cleared; shipped assets are never touched.
+          if (isInside(record.runDir, out.resolvedPath)) {
             await rm(out.resolvedPath, { recursive: true, force: true });
           }
           await mkdir(dirname(out.resolvedPath), { recursive: true });
@@ -260,7 +261,17 @@ export class RunManager {
           await mkdir(dirname(node.copyBefore.to), { recursive: true });
           await copyFile(node.copyBefore.from, node.copyBefore.to);
         }
-        const code = await spawnToLog(node.command, runLogPath(record.runDir, record.runId, nr.nodeId), this.repoRoot);
+        const logFile = runLogPath(record.runDir, record.runId, nr.nodeId);
+        let code = await spawnToLog(node.command, logFile, this.repoRoot);
+        if (code === 0) {
+          // Exit 0 is not enough: a tool can exit 0 without writing (Blender
+          // without --python-exit-code). Every owned output must exist.
+          const missing = node.outputs.filter((o) => isInside(record.runDir, o.resolvedPath) && !existsSync(o.resolvedPath));
+          if (missing.length > 0) {
+            await appendFile(logFile, `[recipe] exit 0 but declared output(s) missing: ${missing.map((o) => `${o.name}=${o.resolvedPath}`).join(", ")}\n`);
+            code = 1;
+          }
+        }
         nr.exitCode = code;
         nr.endedAt = new Date().toISOString();
         if (code === 0) {

@@ -159,7 +159,7 @@ function commandFor(runKind: RecipeStepDef["runKind"], toolAbs: string, args: Ar
     runKind === "python"
       ? ["mise", "exec", "--", "python3", toolAbs]
       : runKind === "blender"
-        ? ["blender", "--background", "--python", toolAbs, "--"]
+        ? ["blender", "--background", "--python-exit-code", "1", "--python", toolAbs, "--"]
         : extname(toolAbs) === ".mjs" || extname(toolAbs) === ".js" || extname(toolAbs) === ".cjs"
           ? ["node", toolAbs]
           : ["pnpm", "exec", "tsx", toolAbs];
@@ -172,6 +172,7 @@ function commandFor(runKind: RecipeStepDef["runKind"], toolAbs: string, args: Ar
     // D1: table and parser defaults are shown in the view but never emitted;
     // only case values, explicit overrides, and step wiring reach argv.
     if (view?.origin === "table" || view?.origin === "default") continue;
+    if (view?.suppressedBy !== undefined) continue;
     if (equalJSON(v, a.default)) continue;
     if (a.type === "boolean") {
       if (v === true) cmd.push(a.flags[0] as string);
@@ -316,6 +317,21 @@ export function choicesFromDisk(glob: string, capture: string): unknown[] {
     if (m?.[1] !== undefined) out.add(m[1]);
   }
   return [...out].sort();
+}
+
+/** Marks every emitted dest after the first in each `exclusive` group as suppressed. */
+export function applyExclusive(step: RecipeStepDef, params: RecipeParamView[]): void {
+  for (const group of step.exclusive ?? []) {
+    let winner: string | undefined;
+    for (const dest of group) {
+      const view = params.find((p) => p.dest === dest);
+      if (view === undefined || view.value === null || view.value === undefined) continue;
+      if (view.origin === "table" || view.origin === "default") continue;
+      if (view.type === "boolean" && view.value !== true) continue;
+      if (winner === undefined) winner = dest;
+      else view.suppressedBy = winner;
+    }
+  }
 }
 
 export function applyChoicesFrom(step: RecipeStepDef, params: RecipeParamView[]): void {
@@ -470,6 +486,7 @@ function buildRegistryNode(
   }
 
   applyChoicesFrom(step, params);
+  applyExclusive(step, params);
 
   const toolAbs = resolve(REPO, step.tool);
   const command = commandFor(step.runKind, toolAbs, desc.args.filter((a) => !step.hide?.includes(a.dest)), params);
@@ -610,7 +627,7 @@ function buildPostExportNode(ctx: Ctx, actor: ActorRecord, stem: string, stage: 
       ? ["pnpm", "exec", "tsx", resolve(REPO, stage.tool.split("#")[0] as string), ...stage.argv.map((a) => stagePlaceholders(a, vars))]
       : stage.kind === "python"
         ? ["mise", "exec", "--", "python3", resolve(REPO, stage.tool.split("#")[0] as string), ...stage.argv.map((a) => stagePlaceholders(a, vars))]
-        : ["blender", "--background", "--python", resolve(REPO, stage.tool.split("#")[0] as string), "--", ...stage.argv.map((a) => stagePlaceholders(a, vars))];
+        : ["blender", "--background", "--python-exit-code", "1", "--python", resolve(REPO, stage.tool.split("#")[0] as string), "--", ...stage.argv.map((a) => stagePlaceholders(a, vars))];
 
   // Params from the tool's own parser where it has one; tools that hand-roll
   // argv parsing (no parseArgs call) get no params — the stage argv above is

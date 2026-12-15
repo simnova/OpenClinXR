@@ -35,6 +35,10 @@ export const mpfbBakeStep: RecipeStepDef = {
       { table: "HAIR_STYLE_BY_REFERENCE", key: "reference" },
     ],
   },
+  // The tool refuses --pregnancy-weight with --pregnancy-weeks ("pick one
+  // morph source"). An explicit belly weight (Aisha's recorded 1.48, the
+  // operator's pick) wins over the case's gestational weeks.
+  exclusive: [["pregnancy_weight", "pregnancy_weeks"]],
   // The shipped GLB's own recorded bake argv (e.g. Aisha: --reference,
   // --pregnancy-weight 1.48, bootcut --lower-mhclo); a re-run reproduces it.
   recordedArgv: { sidecar: "{repo}/apps/ui-xr/public/generated-humanoids/{stem}.provenance.json" },

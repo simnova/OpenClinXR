@@ -178,3 +178,28 @@ describe("run-nodes stageInputs", () => {
   });
 });
 
+describe("run-nodes exit 0 without the declared output", () => {
+  it("fails the node and skips downstream; a stale output from an earlier run does not count", { timeout: 30000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-run-missing-"));
+    const out = join(runDir, "silent", "out.glb");
+    mkdirSync(join(runDir, "silent"), { recursive: true });
+    writeFileSync(out, "stale bytes from an earlier run");
+    const silent = fileNode("silent", ["node", "-e", "process.exit(0)"], [{ name: "glb", kind: "glb", path: out, resolvedPath: out, exists: true }]);
+    const after = fileNode("after", ["node", "-e", "process.exit(0)"], []);
+    const graph: RecipeGraph = {
+      schema: "openclinxr.recipe-graph.v1",
+      scenarioId: "missing-out",
+      runDir,
+      nodes: [silent, after],
+      edges: [{ edgeId: "silent::after::glb", from: "silent", fromOutput: "glb", to: "after", toInput: "glb" }],
+    };
+    const runner = new RunManager({ repoRoot: runDir });
+    const { runId } = runner.startRun("missing-out", graph, "silent");
+    await waitFor(runner, "missing-out", runId);
+    const rec = runner.getRun("missing-out", runId);
+    expect(rec?.status).toBe("failed");
+    expect(rec?.nodes.map((n) => [n.nodeId, n.status])).toEqual([["silent", "failed"], ["after", "skipped"]]);
+    expect(existsSync(out)).toBe(false);
+    expect(readFileSync(runLogPath(runDir, runId, "silent"), "utf8")).toMatch(/declared output\(s\) missing: glb=/);
+  });
+});

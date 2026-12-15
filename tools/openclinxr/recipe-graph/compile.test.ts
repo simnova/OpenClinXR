@@ -384,6 +384,12 @@ describe("recordedArgvValues (shipped provenance argv)", () => {
     expect(mpfb.command[mpfb.command.indexOf("--pregnancy-weight") + 1]).toBe("1.48");
     // Case binds still win over the recording.
     expect(view("skin_tone").origin).toBe("case");
+    // The tool refuses --pregnancy-weight with --pregnancy-weeks: weeks stays
+    // shown (case 34) but is not passed.
+    expect(view("pregnancy_weeks")).toMatchObject({ value: 34, origin: "case", suppressedBy: "pregnancy_weight" });
+    expect(mpfb.command).not.toContain("--pregnancy-weeks");
+    // Blender exits non-zero when the script raises.
+    expect(mpfb.command.slice(0, 5)).toEqual(["blender", "--background", "--python-exit-code", "1", "--python"]);
   });
 
   it("matches only the step's tool, takes the last record, skips placeholders", () => {
