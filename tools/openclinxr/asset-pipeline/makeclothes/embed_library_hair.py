@@ -67,6 +67,30 @@ HAIR_COLOR_RGB = {
 }
 
 
+def srgb_to_linear(rgb):
+    """Decode IEC 61966-2-1 sRGB values to linear light."""
+    import numpy as np
+
+    values = np.asarray(rgb, dtype=np.float64)
+    return np.where(
+        values <= 0.04045,
+        values / 12.92,
+        ((values + 0.055) / 1.055) ** 2.4,
+    )
+
+
+def linear_to_srgb(rgb):
+    """Encode linear-light values as IEC 61966-2-1 sRGB."""
+    import numpy as np
+
+    values = np.asarray(rgb, dtype=np.float64)
+    return np.where(
+        values <= 0.0031308,
+        values * 12.92,
+        1.055 * values ** (1.0 / 2.4) - 0.055,
+    )
+
+
 def authored_hair_color_rgba(token: str) -> Tuple[float, float, float, float]:
     """Resolve a case-authored hair_color with the established token semantics."""
     value = str(token or "brown").lower()
@@ -225,11 +249,7 @@ def texture_mean_linear(path: str) -> Tuple[float, float, float, float]:
     weights = alpha[visible]
     if not np.any(visible) or float(weights.sum()) <= 0.0:
         raise ValueError(f"hair diffuse texture has no visible texels: {path}")
-    linear = np.where(
-        rgb <= 0.04045,
-        rgb / 12.92,
-        ((rgb + 0.055) / 1.055) ** 2.4,
-    )
+    linear = srgb_to_linear(rgb)
     mean = np.average(linear[visible], axis=0, weights=weights)
     return (float(mean[0]), float(mean[1]), float(mean[2]), 1.0)
 
@@ -270,7 +290,16 @@ def recoloured_blender_image(source_image, target_rgb, name: str):
 
     width, height = (int(source_image.size[0]), int(source_image.size[1]))
     rgba = np.asarray(source_image.pixels[:], dtype=np.float64).reshape(height, width, 4)
+    encoded_srgb = (
+        not bool(getattr(source_image, "is_float", False))
+        and source_image.colorspace_settings.name == "sRGB"
+    )
+    if encoded_srgb:
+        rgba = rgba.copy()
+        rgba[..., :3] = srgb_to_linear(rgba[..., :3])
     recoloured = recolour_to_mean_linear(rgba, target_rgb)
+    if encoded_srgb:
+        recoloured[..., :3] = linear_to_srgb(recoloured[..., :3])
     image = bpy.data.images.new(
         name,
         width=width,

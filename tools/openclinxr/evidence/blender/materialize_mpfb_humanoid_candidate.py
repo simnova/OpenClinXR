@@ -493,6 +493,9 @@ HAIR_STYLE_SEARCH_ROOTS = (
 # st-vitbrowdense grade selected spouse style 07 at 9,400 tris: denser visible
 # coverage without the blocky render caused by 0f1d0b9c6's source-style brow.
 DEFAULT_EYEBROW_BUDGET_TRIS = 9000
+# Brow base colour as a fraction of an authored scalp hair colour (linear), from the
+# cast's graded brows (0.05, 0.03, 0.02) against the brown token (0.12, 0.07, 0.035).
+BROW_TO_SCALP_LINEAR = 0.45
 EYEBROW_STYLE_AND_BUDGET_BY_REFERENCE = {
     None: ("mindfront_eyebrows_05", DEFAULT_EYEBROW_BUDGET_TRIS),
     "peds_nurse_kevin": ("mindfront_eyebrows_08", DEFAULT_EYEBROW_BUDGET_TRIS),
@@ -8427,8 +8430,11 @@ def main():
         # Eyebrows are hair: when the scalp wires a diffuse texture, derive the flat
         # strand colour from the pixels that texture actually shows. An authored token
         # wins with or without diffuse; only unauthored hair keeps the role fallback.
+        # Thin, lit brow strands over skin render lighter than the scalp mass at the same
+        # base colour: Aisha's brows at the brown token rendered pale tan in the app, while
+        # the cast's graded brows sit at (0.05, 0.03, 0.02), about 0.45x the brown token.
         _brow_color = (
-            (*_hair_target_rgb, 1.0)
+            (*(c * BROW_TO_SCALP_LINEAR for c in _hair_target_rgb), 1.0)
             if _hair_target_rgb is not None
             else _texture_mean_linear(_hair_diffuse)
             if _hair_diffuse

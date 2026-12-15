@@ -243,6 +243,7 @@
           "gender_presentation": "adult_female",
           "skin_tone": "warm_light",
           "eye_color": "brown",
+          "hair_color": "dark_brown",
           "gestational_weeks": 34,
           "african": 0.05,
           "asian": 0.3,

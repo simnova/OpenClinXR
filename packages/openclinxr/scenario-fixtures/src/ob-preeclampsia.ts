@@ -51,6 +51,9 @@ export const obPreeclampsiaScenario = draftScenario({
         gender_presentation: "adult_female",
         skin_tone: "warm_light",
         eye_color: "brown",
+        // Matches the strand groom's "dark brown" request; the card hair resolves
+        // it to the brown token (embed_library_hair.py), the brows to 0.45x of it.
+        hair_color: "dark_brown",
         // Gestation drives Anny's stomach-pregnant-incr local change. generate_mesh.py
         // solves its weight against Anny's own waist ring (WHO-site analogue):
         // the 1.190 MINT tape ratio at 34 vs 15 weeks needs a belly of ~1.09,

@@ -23,7 +23,8 @@
       "asian": 0.3,
       "caucasian": 0.65,
       "ancestry_selection_seed": "aisha-anny-r1-2026-12-14",
-      "ancestry_selection_note": "sha256 first uint64 big-endian modulo 3 candidate Anny race-float triples; index 1 of 3"
+      "ancestry_selection_note": "sha256 first uint64 big-endian modulo 3 candidate Anny race-float triples; index 1 of 3",
+      "hair_color": "dark_brown"
     },
     "actor_id": "patient_aisha_khan_v1"
   },
@@ -63,11 +64,12 @@
     "asian": 0.3,
     "caucasian": 0.65,
     "ancestry_selection_seed": "aisha-anny-r1-2026-12-14",
-    "ancestry_selection_note": "sha256 first uint64 big-endian modulo 3 candidate Anny race-float triples; index 1 of 3"
+    "ancestry_selection_note": "sha256 first uint64 big-endian modulo 3 candidate Anny race-float triples; index 1 of 3",
+    "hair_color": "dark_brown"
   },
   "material_hints": {
     "skin": "warm_light",
-    "hair": "brown",
+    "hair": "dark_brown",
     "sourceTopologyMode": "real_anny_mpfb2_forward_pass_v1",
     "role": {
       "wardrobeRole": "pediatric_patient",
