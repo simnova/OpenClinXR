@@ -309,6 +309,15 @@ describe("room-chain --no-cache flag", () => {
     expect(parseWardChainArgs(["--help"]).help).toBe(true);
     expect(parseWardChainArgs(["-h"]).help).toBe(true);
   });
+
+  it("selects a recipe environment and rejects ids with no recipe", () => {
+    const selected = parseWardChainArgs(["--environment", "pediatric_fever_urgent_care_bay_v1"]);
+    expect(selected.environmentId).toBe("pediatric_fever_urgent_care_bay_v1");
+    expect(selected.seed).toBe(34);
+    expect(() => parseWardChainArgs(["--environment", "ed_bay_v1"])).toThrow(
+      /Unknown environment ed_bay_v1; allowed ids: .*pediatric_fever_urgent_care_bay_v1/,
+    );
+  });
 });
 
 describe("room-chain recipe registry", () => {

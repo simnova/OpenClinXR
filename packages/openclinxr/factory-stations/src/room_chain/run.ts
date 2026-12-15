@@ -29,9 +29,9 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from "@gltf-transform/extensions";
+import { repoRoot } from "@openclinxr/factory-station-core/runner";
 import { MeshoptDecoder } from "meshoptimizer";
 import { runLightingDesign } from "../lighting_design/run.js";
-import { repoRoot } from "@openclinxr/factory-station-core/runner";
 import { type RoomFinishFeatures, validateRoomFinishFeatures } from "../room_clinic_finish/finish-features.js";
 import { runRoomClinicFinish } from "../room_clinic_finish/run.js";
 import { runRoomGenerate } from "../room_generate/run.js";
@@ -45,9 +45,13 @@ import {
   scrubLightingKeyInput,
   storeStageCache,
 } from "./cache.js";
-import { occlusionExcludesParam, roomChainRecipeFor } from "./recipes.js";
+import { occlusionExcludesParam, ROOM_CHAIN_RECIPES, roomChainRecipeFor } from "./recipes.js";
 
-export { paintedCeilingOcclusionExcludes, RoomChainRecipeValidationError, validateRoomChainRecipe } from "./recipes.js";
+export {
+  paintedCeilingOcclusionExcludes,
+  RoomChainRecipeValidationError,
+  validateRoomChainRecipe,
+} from "./recipes.js";
 
 export const WARD_CHAIN_OUT_DIR = ".openclinxr/evidence/ward-finish-chain";
 // Measured 2026-09-28: a real chain albedo bake took 757 s (log timestamps
@@ -148,7 +152,8 @@ export const WARD_CHAIN_HELP = [
   `  --out-dir <dir>        Output directory (default: ${WARD_CHAIN_OUT_DIR})`,
   `  --pass-timeout-ms <n>  Per-pass timeout (default: ${WARD_CHAIN_PASS_TIMEOUT_MS})`,
   "  --no-cache             Ignore the stage cache",
-  "  Environment: inpatient_ward_room_v1 (fixed by this ward chain)",
+  "  --environment <id>     Shipped room environment (default: inpatient_ward_room_v1)",
+  "  Allowed environments: ed_exam_bay_v1, pediatric_urgent_care_bay_v1, primary_care_clinic_room_v1, ed_stroke_bay_v1, adult_ed_abdominal_bay_v1, telehealth_home_visit_v1, behavioral_health_private_room_v1, oncology_consult_room_v1, urgent_care_clinic_room_v1, surgical_ward_room_v1, stepdown_room_v1, ob_triage_room_v1, inpatient_ward_room_v1, pediatric_fever_urgent_care_bay_v1",
 ].join("\n");
 
 export function parseWardChainArgs(args: readonly string[]): {
@@ -157,24 +162,34 @@ export function parseWardChainArgs(args: readonly string[]): {
   passTimeoutMs: number;
   noCache: boolean;
   help: boolean;
+  environmentId: string;
 } {
-  let seed = roomChainRecipeFor("inpatient_ward_room_v1")?.defaultSeed ?? 205;
+  let environmentId = "inpatient_ward_room_v1";
+  let seed: number | undefined;
   let outDir = WARD_CHAIN_OUT_DIR;
   let passTimeoutMs = WARD_CHAIN_PASS_TIMEOUT_MS;
   let noCache = false;
   const help = args.includes("--help") || args.includes("-h");
-  if (help) return { seed, outDir, passTimeoutMs, noCache, help };
+  if (help) return { seed: 205, outDir, passTimeoutMs, noCache, help, environmentId };
   for (let i = 0; i < args.length; i += 1) {
+    if (args[i] === "--environment") environmentId = String(args[i + 1]);
     if (args[i] === "--seed") seed = Number(args[i + 1]);
     if (args[i] === "--out-dir") outDir = String(args[i + 1]);
     if (args[i] === "--pass-timeout-ms") passTimeoutMs = Number(args[i + 1]);
     if (args[i] === "--no-cache") noCache = true;
   }
+  const recipe = roomChainRecipeFor(environmentId);
+  if (recipe === undefined) {
+    throw new Error(
+      `Unknown environment ${environmentId}; allowed ids: ${Object.keys(ROOM_CHAIN_RECIPES).join(", ")}`,
+    );
+  }
+  seed ??= recipe.defaultSeed;
   if (!Number.isFinite(seed)) throw new Error("--seed must be a finite number");
   if (!Number.isFinite(passTimeoutMs) || passTimeoutMs <= 0) {
     throw new Error("--pass-timeout-ms must be a positive number of milliseconds");
   }
-  return { seed, outDir, passTimeoutMs, noCache, help };
+  return { seed, outDir, passTimeoutMs, noCache, help, environmentId };
 }
 
 /** Resolve relative output paths against the same repo-root base every stage uses. */
@@ -506,7 +521,7 @@ export async function runWardFinishChain(args = process.argv.slice(2)): Promise<
     return null;
   }
   return runRoomChain({
-    environmentId: "inpatient_ward_room_v1",
+    environmentId: parsed.environmentId,
     seed: parsed.seed,
     outDir: parsed.outDir,
     passTimeoutMs: parsed.passTimeoutMs,
