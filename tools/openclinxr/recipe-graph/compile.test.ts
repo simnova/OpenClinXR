@@ -1,11 +1,11 @@
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { ProductionStationId } from "../../../packages/openclinxr/factory-station-core/src/catalog-mod.js";
 import { factoryStationSchemas } from "../../../packages/openclinxr/factory-station-core/src/catalog-mod.js";
 import { buildActorPhenotypeExport } from "../../../packages/openclinxr/scenario-fixtures/src/actor-phenotype-export.js";
-import { assertBindDests, compileRecipeGraph, resolveScenarioEquipment } from "./compile.js";
+import { assertBindDests, applyChoicesFrom, choicesFromDisk, compileRecipeGraph, resolveScenarioEquipment } from "./compile.js";
 import { describeTool } from "./describe.js";
 import { equipmentGenerateStep } from "./steps/equipment-generate.js";
 import { mpfbBakeStep } from "./steps/mpfb-bake.js";
@@ -159,7 +159,7 @@ describe("compileRecipeGraph (real OB case, no fixture graph)", () => {
     expect(mpfbOver!.command[flagAt + 1]).toBe("/abs/x.mhclo");
   });
 
-  it("D2: every step owns its output; in-place nodes copy from the upstream edge", { timeout: 60000 }, async () => {
+  it("D2: every step owns its output; in-place nodes copy from the upstream edge or the shipped seed", { timeout: 60000 }, async () => {
     const runDir = mkdtempSync(join(tmpdir(), "rg-steps-d2-"));
     const graph = await compileRecipeGraph(SCENARIO, { runDir });
     const seen = new Map<string, string>();
@@ -175,13 +175,18 @@ describe("compileRecipeGraph (real OB case, no fixture graph)", () => {
       expect.arrayContaining(["eye_texture", "strand_hair"]),
     );
     for (const node of inPlace) {
-      const edge = graph.edges.find((e) => {
-        if (e.to !== node.nodeId) return false;
-        const from = byId.get(e.from);
-        const out = from?.outputs.find((o) => o.name === e.fromOutput);
-        return out?.resolvedPath === node.copyBefore!.from;
-      });
+      const edge = graph.edges.find((e) => e.to === node.nodeId);
       expect(edge).toBeDefined();
+      if (edge!.seed === "shipped") {
+        // G2: upstream output missing — copy seeds from the shipped GLB.
+        expect(existsSync(node.copyBefore!.from)).toBe(true);
+        expect(basename(node.copyBefore!.from)).toBe("mpfb-ob-patient-aisha.glb");
+        expect(node.copyBefore!.from).not.toContain(runDir);
+      } else {
+        const from = byId.get(edge!.from);
+        const out = from?.outputs.find((o) => o.name === edge!.fromOutput);
+        expect(out?.resolvedPath).toBe(node.copyBefore!.from);
+      }
       // The node's own output lives beside the copy target — never in the
       // upstream's dir — and re-running the tool edits only the copy.
       expect(node.copyBefore!.to.startsWith(runDir)).toBe(true);
@@ -258,5 +263,102 @@ describe("compileRecipeGraph (real OB case, no fixture graph)", () => {
     expect(unmatched.length).toBeGreaterThan(0);
     expect(unmatched.map((u) => u.raw)).toContain("fetal monitor");
     expect(graph.nodes.filter((n) => n.family === "equipment")).toEqual([]);
+  });
+
+  it("G1: no Aisha node has a required arg with a null value", { timeout: 60000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-steps-g1-"));
+    const graph = await compileRecipeGraph(SCENARIO, { runDir });
+    const missing = graph.nodes
+      .filter((n) => n.stem === "mpfb-ob-patient-aisha")
+      .flatMap((n) =>
+        n.params
+          .filter((p) => p.required && (p.value === null || p.value === undefined))
+          .map((p) => `${n.stepId}.${p.dest} (src:${p.source.from}, origin:${p.origin})`),
+      );
+    expect(missing).toEqual([]);
+
+    // Recorded values land where the brief's source order says: the case
+    // where it authors the field, else the provenance sidecar / repo data.
+    const byStep = (id: string) => graph.nodes.find((n) => n.stem === "mpfb-ob-patient-aisha" && n.stepId === id)!;
+    expect(byStep("garment_refit").params.find((p) => p.dest === "poses")!.value).toContain("cast-poses.npz");
+    expect(byStep("eye_texture").params.find((p) => p.dest === "colour")!.value).toBe("brown");
+    expect(byStep("strand_hair").params.find((p) => p.dest === "colour")!.value).toBe("#5a4233");
+    expect(String(byStep("strand_hair").params.find((p) => p.dest === "groom")!.value)).toContain("groom/ob2");
+
+    // Case-first survives: a scenario authoring eye/hair colour keeps it.
+    const peds = await compileRecipeGraph("peds_asthma_parent_anxiety_v1", { runDir: mkdtempSync(join(tmpdir(), "rg-steps-g1-peds-")) });
+    const parentEye = peds.nodes.find((n) => n.stem === "mpfb-peds-parent-aisha" && n.stepId === "eye_texture")!;
+    expect(parentEye.params.find((p) => p.dest === "colour")!.origin).toBe("case");
+  });
+
+  it("G2: missing upstream seeds the input from the shipped GLB, then reverts", { timeout: 60000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-steps-g2-"));
+    const empty = await compileRecipeGraph(SCENARIO, { runDir });
+    const eye = empty.nodes.find((n) => n.stem === "mpfb-ob-patient-aisha" && n.stepId === "eye_texture")!;
+    const edge = empty.edges.find((e) => e.to === eye.nodeId)!;
+    expect(edge.seed).toBe("shipped");
+    expect(existsSync(eye.copyBefore!.from)).toBe(true);
+    expect(basename(eye.copyBefore!.from)).toBe("mpfb-ob-patient-aisha.glb");
+    // The flag still points at the node's own copy: the tool edits only it.
+    expect(eye.params.find((p) => p.dest === "glb")!.value).toBe(eye.copyBefore!.to);
+
+    // Once the upstream output exists, the edge uses it again.
+    const teethOut = empty.nodes
+      .find((n) => n.stem === "mpfb-ob-patient-aisha" && n.stepId === "teeth_swap")!
+      .outputs.find((o) => o.name === "glb")!.resolvedPath;
+    mkdirSync(dirname(teethOut), { recursive: true });
+    writeFileSync(teethOut, "touched");
+    const replay = await compileRecipeGraph(SCENARIO, { runDir });
+    const eye2 = replay.nodes.find((n) => n.stem === "mpfb-ob-patient-aisha" && n.stepId === "eye_texture")!;
+    const edge2 = replay.edges.find((e) => e.to === eye2.nodeId)!;
+    expect(edge2.seed).toBeUndefined();
+    expect(eye2.copyBefore!.from).toBe(teethOut);
+  });
+
+  it("G3: choice params read their dropdowns from disk", { timeout: 60000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-steps-g3-"));
+    const graph = await compileRecipeGraph(SCENARIO, { runDir });
+    const eye = graph.nodes.find((n) => n.stem === "mpfb-ob-patient-aisha" && n.stepId === "eye_texture")!;
+    const eyeChoices = eye.params.find((p) => p.dest === "colour")!.choices as string[];
+    for (const c of ["blue", "brown", "green", "hazel", "dark_brown"]) {
+      expect(eyeChoices).toContain(c);
+    }
+    const hair = graph.nodes.find((n) => n.stem === "mpfb-ob-patient-aisha" && n.stepId === "strand_hair")!;
+    expect(hair.params.find((p) => p.dest === "groom")!.choices).toContain(
+      hair.params.find((p) => p.dest === "groom")!.value,
+    );
+    expect(hair.params.find((p) => p.dest === "colour")!.choices).toContain("#5a4233");
+
+    // Counterweight: a tmp glob dir with one extra file adds one choice.
+    const dir = mkdtempSync(join(tmpdir(), "rg-choices-"));
+    writeFileSync(join(dir, "keep.txt"), "x");
+    const before = choicesFromDisk(join(dir, "*.txt"), "([^/]+)\\.txt");
+    writeFileSync(join(dir, "extra.txt"), "x");
+    const after = choicesFromDisk(join(dir, "*.txt"), "([^/]+)\\.txt");
+    expect(after).toEqual([...before, "extra"].sort());
+    expect(after.length).toBe(before.length + 1);
+
+    // Parser-declared choices are never overwritten by disk.
+    const declared = {
+      dest: "colour",
+      flags: ["--colour"],
+      positional: false,
+      type: "string",
+      required: false,
+      default: null,
+      choices: ["tool-a", "tool-b"] as unknown[],
+      nargs: null,
+      repeatable: false,
+      help: null,
+      source: { from: "param" as const },
+      value: null,
+      origin: "default" as const,
+      editable: true,
+    };
+    applyChoicesFrom(
+      { stepId: "s", title: "s", family: "actor", tool: "t", runKind: "python", bind: {}, outputs: [], choicesFrom: { colour: { glob: join(dir, "*.txt"), capture: "([^/]+)\\.txt" } } },
+      [declared],
+    );
+    expect(declared.choices).toEqual(["tool-a", "tool-b"]);
   });
 });

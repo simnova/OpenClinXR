@@ -14,6 +14,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { globSync } from "tinyglobby";
 import type {
   ProductionStationId,
   StationJsonSchema,
@@ -142,6 +143,8 @@ type Ctx = {
   byStep: Map<string, RecipeNode>;
   /** Most recent node output carrying a .glb (post-export {in} target). */
   lastGlb: { nodeId: string; output: string; path: string } | null;
+  /** stem -> shipped GLB path (published runtime artifact, exists on disk). */
+  shippedByStem: Map<string, string>;
 };
 
 function substituteVars(template: string, vars: Record<string, string>): string {
@@ -209,6 +212,74 @@ function tableDefault(step: RecipeStepDef, dest: string, desc: ArgparseDescripti
   return undefined;
 }
 
+/**
+ * G2 input fallback: an artifact input whose upstream output does not exist
+ * on disk resolves to the actor's shipped GLB (when the stem has one).
+ * The edge is marked seed "shipped"; once the upstream output exists, the
+ * edge uses it again. Without a shipped GLB the upstream path is kept and
+ * the run fails at copyBefore with the missing source named.
+ */
+function resolveArtifactInput(ctx: Ctx, dirStem: string, upstreamPath: string): { path: string; seeded: boolean } {
+  if (existsSync(upstreamPath)) return { path: upstreamPath, seeded: false };
+  const shipped = ctx.shippedByStem.get(dirStem);
+  if (shipped !== undefined) return { path: shipped, seeded: true };
+  return { path: upstreamPath, seeded: false };
+}
+
+/**
+ * G3 dropdown choices: read from disk when the tool's own parser declares
+ * none. glob resolves against the repo root (absolute globs pass through);
+ * capture is a regex applied to each matched path whose single group gives
+ * the value. A capture of the form "json:<key>" instead parses each matched
+ * JSON file (flat object of objects) and collects distinct string <key>s.
+ * Parser-declared choices always win; disk fills only the null case.
+ */
+export function choicesFromDisk(glob: string, capture: string): unknown[] {
+  if (capture.startsWith("json:")) {
+    const key = capture.slice("json:".length);
+    const out = new Set<string>();
+    for (const f of globSync(glob, { cwd: REPO, absolute: true }).sort()) {
+      if (!f.endsWith(".json")) continue;
+      let doc: unknown;
+      try {
+        doc = JSON.parse(readFileSync(f, "utf8")) as unknown;
+      } catch {
+        continue;
+      }
+      if (doc === null || typeof doc !== "object" || Array.isArray(doc)) continue;
+      for (const v of Object.values(doc as Record<string, unknown>)) {
+        if (v !== null && typeof v === "object" && typeof (v as Record<string, unknown>)[key] === "string") {
+          out.add((v as Record<string, unknown>)[key] as string);
+        }
+      }
+    }
+    return [...out].sort();
+  }
+  const re = new RegExp(capture);
+  const out = new Set<string>();
+  // Absolute matches: the capture sees the absolute path, so an absolute
+  // glob yields absolute choice values (valid groom dir paths).
+  for (const p of globSync(glob, { cwd: REPO, absolute: true }).sort()) {
+    const m = re.exec(p);
+    if (m?.[1] !== undefined) out.add(m[1]);
+  }
+  return [...out].sort();
+}
+
+export function applyChoicesFrom(step: RecipeStepDef, params: RecipeParamView[]): void {
+  const specs = step.choicesFrom;
+  if (specs === undefined) return;
+  for (const [dest, spec] of Object.entries(specs)) {
+    const view = params.find((p) => p.dest === dest);
+    if (view === undefined || view.choices != null) continue;
+    try {
+      view.choices = choicesFromDisk(spec.glob, spec.capture);
+    } catch {
+      /* a bad glob/capture leaves choices null, never fails the compile */
+    }
+  }
+}
+
 function buildRegistryNode(
   ctx: Ctx,
   step: RecipeStepDef,
@@ -232,17 +303,24 @@ function buildRegistryNode(
   const refDesc = desc.args.find((a) => a.dest === "reference");
   const reference = refOverride ?? refDesc?.default ?? null;
 
-  // First pass: outputs that need no artifact input ({in}-free templates).
-  const firstArtifact = Object.values(step.bind).find((s) => s.from === "artifact");
-  const upstreamPath = firstArtifact && firstArtifact.from === "artifact"
-    ? (() => {
-        const refOut = firstArtifact.ref.split(".")[1];
-        const src = ctx.byStep.get(firstArtifact.ref.split(".")[0] as string);
-        const out = src?.outputs.find((o) => o.name === refOut);
-        if (!src || !out) fail(`step ${step.stepId}: unknown artifact ref ${JSON.stringify(firstArtifact.ref)}`);
-        return out.resolvedPath;
-      })()
-    : null;
+  // First pass: resolve every artifact input to its real file. G2: an
+  // upstream output that does not exist on disk resolves to the actor's
+  // shipped GLB (the edge carries seed "shipped"); once the upstream
+  // output exists, the edge uses it again.
+  const artifactPaths = new Map<string, string>();
+  const seededRefs = new Set<string>();
+  for (const [dest, src] of Object.entries(step.bind)) {
+    if (src.from !== "artifact") continue;
+    const [refStep, refOut] = src.ref.split(".");
+    const srcNode = ctx.byStep.get(refStep as string);
+    const srcOut = srcNode?.outputs.find((o) => o.name === refOut);
+    if (!srcNode || !srcOut) fail(`step ${step.stepId}: unknown artifact ref ${JSON.stringify(src.ref)}`);
+    const resolved = resolveArtifactInput(ctx, dirStem, (srcOut as { resolvedPath: string }).resolvedPath);
+    artifactPaths.set(dest, resolved.path);
+    if (resolved.seeded) seededRefs.add(src.ref);
+  }
+  const firstArtifactDest = Object.entries(step.bind).find(([, s]) => s.from === "artifact")?.[0];
+  const upstreamPath = firstArtifactDest !== undefined ? (artifactPaths.get(firstArtifactDest) as string) : null;
   // D2: in-place steps own a copy under their own stage dir. The flag points
   // at the copy, run-nodes.ts seeds it from the upstream edge's output before
   // spawning, and downstream edges read the copy — re-runs stay idempotent.
@@ -253,14 +331,12 @@ function buildRegistryNode(
     if (inSrc === undefined || inSrc.from !== "artifact") {
       fail(`step ${step.stepId}: inPlace dest ${JSON.stringify(step.inPlace.dest)} must bind an artifact ref`);
     }
-    const [refStep, refOut] = (inSrc as { from: "artifact"; ref: string }).ref.split(".");
-    const upNode = ctx.byStep.get(refStep as string);
-    const upOut = upNode?.outputs.find((o) => o.name === refOut);
-    if (upNode === undefined || upOut === undefined) {
+    const inPath = artifactPaths.get(step.inPlace.dest);
+    if (inPath === undefined) {
       fail(`step ${step.stepId}: inPlace dest ${JSON.stringify(step.inPlace.dest)} has unknown artifact ref`);
     }
-    const owned = join(ctx.runDir, dirStem, step.stepId, basename(upOut.resolvedPath));
-    copyBefore = { from: upOut.resolvedPath, to: owned };
+    const owned = join(ctx.runDir, dirStem, step.stepId, basename(inPath));
+    copyBefore = { from: inPath, to: owned };
     inBase = owned;
   }
   const inVars: Record<string, string> = inBase
@@ -284,12 +360,16 @@ function buildRegistryNode(
     if (src.from === "case") {
       value = src.pointer === "/phenotype" ? annyParamsFor(actor, phenotype) : resolveCasePointer(actor, ctx.scenario, phenotype, src.pointer);
       origin = "case";
+      // G1: a recorded fallback (provenance sidecar, tool docstring, repo
+      // data file) fills required args the case does not author. The value
+      // is emitted (origin bind), never invented.
+      if ((value === null || value === undefined) && src.fallback !== undefined) {
+        value = src.fallback;
+        origin = "bind";
+      }
     } else if (src.from === "artifact") {
-      const [refStep, refOut] = src.ref.split(".");
-      const node = ctx.byStep.get(refStep as string);
-      const out = node?.outputs.find((o) => o.name === refOut);
-      if (!node || !out) fail(`step ${step.stepId}: unknown artifact ref ${JSON.stringify(src.ref)}`);
-      value = out.resolvedPath;
+      value = artifactPaths.get(a.dest);
+      if (value === undefined) fail(`step ${step.stepId}: unknown artifact ref for dest ${JSON.stringify(a.dest)}`);
       origin = "bind";
       // In-place dests run against the owned copy, not the upstream file.
       if (step.inPlace?.dest === a.dest && copyBefore !== undefined) value = copyBefore.to;
@@ -302,10 +382,23 @@ function buildRegistryNode(
       value = src.value;
       origin = "bind";
     } else {
+      // Param resolution order: explicit override, case pointer the step
+      // declares (stays case-first for authoring scenarios while the bind
+      // stays override-routed), recorded step default, tool table, parser
+      // default. Overrides and recorded defaults are emitted; table and
+      // parser defaults are shown but left for the tool to resolve.
       const override = ctx.overrides[actor.actorId]?.[step.stepId]?.[a.dest];
+      const casePointer = step.paramCaseRead?.[a.dest];
+      const cased = casePointer !== undefined ? resolveCasePointer(actor, ctx.scenario, phenotype, casePointer) : undefined;
       if (override !== undefined) {
         value = override;
         origin = "override";
+      } else if (cased !== null && cased !== undefined) {
+        value = cased;
+        origin = "case";
+      } else if (step.paramDefaults !== undefined && Object.hasOwn(step.paramDefaults, a.dest) && step.paramDefaults[a.dest] !== undefined) {
+        value = step.paramDefaults[a.dest];
+        origin = "bind";
       } else {
         const tabled = tableDefault(step, a.dest, desc, reference, primaryStem);
         if (tabled !== undefined) {
@@ -319,6 +412,8 @@ function buildRegistryNode(
     }
     params.push({ ...a, source: src, value: value ?? null, origin, editable: src.from === "case" || src.from === "param" });
   }
+
+  applyChoicesFrom(step, params);
 
   const toolAbs = resolve(REPO, step.tool);
   const command = commandFor(step.runKind, toolAbs, desc.args.filter((a) => !step.hide?.includes(a.dest)), params);
@@ -381,7 +476,14 @@ function buildRegistryNode(
     const [fromStep, fromOut] = (src.ref as string).split(".");
     const from = ctx.byStep.get(fromStep as string);
     if (!from) fail(`step ${step.stepId}: edge from unknown node ${JSON.stringify(fromStep)}`);
-    ctx.edges.push({ edgeId: `${from.nodeId}::${nodeId}::${dest}`, from: from.nodeId, fromOutput: fromOut as string, to: nodeId, toInput: dest });
+    ctx.edges.push({
+      edgeId: `${from.nodeId}::${nodeId}::${dest}`,
+      from: from.nodeId,
+      fromOutput: fromOut as string,
+      to: nodeId,
+      toInput: dest,
+      ...(seededRefs.has(src.ref) ? { seed: "shipped" as const } : {}),
+    });
   }
   // D3: --reference is an anny manifest id resolved from a tracked directory
   // by the materializer. When the reference is set (override today, case
@@ -455,20 +557,77 @@ function buildPostExportNode(ctx: Ctx, actor: ActorRecord, stem: string, stage: 
 
   // Params from the tool's own parser where it has one; tools that hand-roll
   // argv parsing (no parseArgs call) get no params — the stage argv above is
-  // already the recipe.
+  // already the recipe. G1: the stage argv IS the invocation, so map its
+  // substituted tokens back onto parser dests — a required dest naming a
+  // flag the argv carries (e.g. --in {in}) resolves to that real value
+  // (origin bind) instead of the parser default null.
   let params: RecipeParamView[] = [];
   let toolSha256 = "";
   try {
     const desc = describeTool(stage.tool.split("#")[0] as string);
     toolSha256 = desc.toolSha256;
     const stepOverride: Record<string, unknown> = ctx.overrides[actor.actorId]?.[stage.id] ?? ctx.overrides[actor.actorId]?.[stage.name] ?? {};
+    const substituted = stage.argv.map((a) => stagePlaceholders(a, vars));
+    const flagValues = new Map<string, string>();
+    const positionals: string[] = [];
+    const booleanDests = new Set(desc.args.filter((a) => a.type === "boolean").flatMap((a) => a.flags));
+    for (let i = 0; i < substituted.length; i++) {
+      const tok = substituted[i] as string;
+      if (tok.startsWith("--") && tok.length > 2) {
+        const eq = tok.indexOf("=");
+        if (eq >= 0) {
+          flagValues.set(tok.slice(0, eq), tok.slice(eq + 1));
+        } else if (booleanDests.has(tok)) {
+          flagValues.set(tok, "true");
+        } else if (i + 1 < substituted.length && !(substituted[i + 1] as string).startsWith("--")) {
+          flagValues.set(tok, substituted[i + 1] as string);
+          i++;
+        } else {
+          flagValues.set(tok, "");
+        }
+      } else if (tok.length > 0) {
+        positionals.push(tok);
+      }
+    }
+    const positionalArgs = desc.args.filter((a) => a.positional);
     params = desc.args.map((a) => {
-      const overridden = stepOverride[a.dest] !== undefined;
+      if (stepOverride[a.dest] !== undefined) {
+        return {
+          ...a,
+          source: { from: "param" as const },
+          value: stepOverride[a.dest],
+          origin: "override" as RecipeParamView["origin"],
+          editable: true,
+        };
+      }
+      const flag = a.flags.find((f) => flagValues.has(f));
+      if (flag !== undefined) {
+        const raw = flagValues.get(flag) as string;
+        return {
+          ...a,
+          source: { from: "param" as const },
+          value: a.type === "boolean" ? true : raw,
+          origin: "bind" as RecipeParamView["origin"],
+          editable: true,
+        };
+      }
+      if (a.positional) {
+        const idx = positionalArgs.findIndex((p) => p.dest === a.dest);
+        if (idx >= 0 && idx < positionals.length) {
+          return {
+            ...a,
+            source: { from: "param" as const },
+            value: positionals[idx],
+            origin: "bind" as RecipeParamView["origin"],
+            editable: true,
+          };
+        }
+      }
       return {
         ...a,
         source: { from: "param" as const },
-        value: stepOverride[a.dest] ?? a.default,
-        origin: (overridden ? "override" : "default") as RecipeParamView["origin"],
+        value: a.default,
+        origin: "default" as RecipeParamView["origin"],
         editable: true,
       };
     });
@@ -748,6 +907,14 @@ export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptio
     if (row.caseId === scenarioId && !stem.endsWith(".motion-bind")) stemByActor.set(row.actorId, stem);
   }
 
+  // G2: the published runtime artifact per stem, used as the input fallback
+  // when an upstream output does not exist on disk yet.
+  const shippedByStem = new Map<string, string>();
+  for (const stem of new Set(stemByActor.values())) {
+    const shipped = join(REPO, "apps/ui-xr/public/generated-humanoids", `${stem}.glb`);
+    if (existsSync(shipped)) shippedByStem.set(stem, shipped);
+  }
+
   const ctx: Ctx = {
     scenario: scenario as Record<string, unknown>,
     scenarioId,
@@ -757,6 +924,7 @@ export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptio
     edges: [],
     byStep: new Map(),
     lastGlb: null,
+    shippedByStem,
   };
 
   const actors = ((scenario as Record<string, unknown>)["actors"] ?? []) as ActorRecord[];

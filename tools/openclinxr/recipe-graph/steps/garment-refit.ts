@@ -2,9 +2,18 @@ import type { RecipeStepDef } from "../types.js";
 
 /**
  * Garment refit: fit the actor's garments to its own body in every app pose.
- * --poses names the cast pose set (no canonical repo file; the operator or a
- * recipe override supplies it). --library re-fits named garments; empty keeps
- * every other garment's shape.
+ *
+ * Required-arg sources (Aisha):
+ * - glb: artifact case_skin.glb (step wiring), shipped-GLB seeded when missing.
+ * - out: own output (step wiring).
+ * - poses: param default from the actor's own recorded invocation — the
+ *   provenance sidecar byteLineage.derivationArgv for the shipped bytes
+ *   (apps/ui-xr/public/generated-humanoids/mpfb-ob-patient-aisha.provenance.json):
+ *   `--poses /Volumes/files/openclinxr-assets/store/cloth-fit-2026-12-14/work/cast-poses.npz`
+ *   (verified present on disk; key "mpfb-ob-patient-aisha" inside). The tool's
+ *   own docstring usage line shows the same filename (`--poses cast-poses.npz`).
+ *   --library/--actor keep the tool's own parser defaults (empty: every other
+ *   garment keeps its shape) unless an override supplies them.
  */
 export const garmentRefitStep: RecipeStepDef = {
   stepId: "garment_refit",
@@ -15,8 +24,12 @@ export const garmentRefitStep: RecipeStepDef = {
   bind: {
     glb: { from: "artifact", ref: "case_skin.glb" },
     out: { from: "output", name: "glb" },
+    poses: { from: "param" },
     provenance: { from: "const", value: null },
     output_provenance: { from: "const", value: null },
+  },
+  paramDefaults: {
+    poses: "/Volumes/files/openclinxr-assets/store/cloth-fit-2026-12-14/work/cast-poses.npz",
   },
   outputs: [
     { name: "glb", kind: "glb", path: "{runDir}/{stem}/garment_refit/{stem}.glb" },

@@ -46,7 +46,7 @@ export type ArgparseDescription = {
  * - param: user-configurable; value lives in the case recipe overrides, default from the parser.
  */
 export type ParamSource =
-  | { from: "case"; pointer: string }
+  | { from: "case"; pointer: string; fallback?: unknown }
   | { from: "artifact"; ref: string }
   | { from: "output"; name: string }
   | { from: "const"; value: unknown }
@@ -107,6 +107,35 @@ export type RecipeStepDef = {
    * names tables/keys — values always come from the tool, never re-declared here.
    */
   tableDefaults?: Record<string, Array<{ table: string; key: "reference" | "outputStem" }>>;
+  /**
+   * Recorded defaults for `param`-sourced dests: values from the actor's own
+   * recorded invocation (provenance sidecar derivationArgv/argv), the
+   * post-export manifest, a repo data file the tool documents, or the tool's
+   * own docstring usage line — never invented. Resolution order for a
+   * param-sourced dest: explicit override, paramCaseRead case pointer,
+   * paramDefaults entry, tableDefaults, parser default. A paramDefaults hit
+   * carries origin "bind" so the value is emitted.
+   */
+  paramDefaults?: Record<string, unknown>;
+  /**
+   * Case pointers consulted for `param`-sourced dests before paramDefaults:
+   * keeps the bind override-routed (PUT lands in the recipe JSON) while
+   * staying case-first for scenarios that author the field (e.g. peds
+   * eye_color/hair_color). Missing case values fall through to paramDefaults.
+   */
+  paramCaseRead?: Record<string, string>;
+  /**
+   * Parser dest -> disk-derived dropdown choices, read at compile time when
+   * the tool's own parser declares no choices. glob is resolved against the
+   * repo root (absolute globs pass through); capture is applied to each
+   * matched absolute path and its single group gives the choice value.
+   * A capture of the form "json:<key>" instead parses the matched JSON file
+   * (a flat object whose values are objects) and collects the distinct
+   * string values of <key> (e.g. the tool-written strand-hair.json index of
+   * accepted hair colours). Parser-declared choices always win; disk fills
+   * only the null case.
+   */
+  choicesFrom?: Record<string, { glob: string; capture: string }>;
 };
 
 /** A param as the UI sees it: the parser's declaration plus its binding and current value. */
@@ -152,6 +181,13 @@ export type RecipeEdge = {
   fromOutput: string;
   to: string;
   toInput: string;
+  /**
+   * Input fallback marker: when the upstream output file does not exist on
+   * disk at compile time, the input resolves to the actor's shipped GLB and
+   * the edge carries seed "shipped". Once the upstream output exists, the
+   * edge uses it again and the seed disappears.
+   */
+  seed?: "shipped";
 };
 
 export type RecipeGraph = {

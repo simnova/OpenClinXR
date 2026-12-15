@@ -7,9 +7,35 @@ import type { RecipeStepDef } from "../types.js";
  * the GLB's own directory — so the node still owns a copy under its own
  * stage dir (same copy-first mechanism as in-place tools): copyBefore
  * seeds it from eye_texture, the flag points at the copy, and the sidecars
- * land beside the copy. The groom directory (a hairbox output) and the
- * colour come from recipe overrides unless a case authors hair fields;
- * frizz/smooth/clearance keep the tool's own parser defaults.
+ * land beside the copy. Re-running on a finished GLB is valid: the GLB is
+ * read-only input and the sidecars are rewritten beside the copy (the repo
+ * strand-hair.json is untouched). The groom directory (a hairbox output:
+ * hair.cxrhair + manifest.json) and the colour come from recorded defaults
+ * unless an override supplies them; frizz/smooth/clearance keep the tool's
+ * own parser defaults.
+ *
+ * Required-arg sources (Aisha):
+ * - glb: artifact eye_texture.glb (step wiring), shipped-GLB seeded when missing.
+ * - groom: param default = the hairbox groom whose request matches Aisha's
+ *   shipped hair: /Volumes/files/openclinxr-assets/store/strand-hair-2026-12-13/groom/ob2
+ *   (request description "shoulder-length straight dark brown hair with a
+ *   center part" === the source text recorded for mpfb-ob-patient-aisha.glb
+ *   in the repo data file apps/ui-xr/public/generated-humanoids/strand-hair.json;
+ *   avatar field points at Aisha's GLB; hair.cxrhair byte-size 1157812 ===
+ *   the shipped .cxrhair size — sibling ob1 differs at 1156532 B).
+ *   The tool documents the layout (`hair.cxrhair` and `manifest.json`).
+ * - colour: param (override-routed). Resolution: override, then the case
+ *   phenotype hair_color for scenarios that author it (paramCaseRead; the OB
+ *   phenotype carries none), then the recorded default "#5a4233": the exact
+ *   colour recorded for mpfb-ob-patient-aisha.glb in the repo data file
+ *   strand-hair.json, which the tool itself writes (ship_strand_hair.py
+ *   docstring: "the actor's entry in `strand-hair.json` next to the GLB").
+ *   The tool performs no colour validation — it writes the string verbatim —
+ *   so the dropdown lists the colours the tool has previously accepted, read
+ *   from that same index file.
+ * Dropdowns: the tool declares no choices for either. groom lists the
+ * hairbox groom dirs (each holding the hair.cxrhair the tool reads);
+ * colour lists the distinct accepted colours from the tool-written index.
  */
 export const strandHairStep: RecipeStepDef = {
   stepId: "strand_hair",
@@ -19,7 +45,25 @@ export const strandHairStep: RecipeStepDef = {
   runKind: "python",
   bind: {
     glb: { from: "artifact", ref: "eye_texture.glb" },
-    colour: { from: "case", pointer: "/phenotype/hair_color" },
+    groom: { from: "param" },
+    colour: { from: "param" },
+  },
+  paramCaseRead: {
+    colour: "/phenotype/hair_color",
+  },
+  paramDefaults: {
+    groom: "/Volumes/files/openclinxr-assets/store/strand-hair-2026-12-13/groom/ob2",
+    colour: "#5a4233",
+  },
+  choicesFrom: {
+    groom: {
+      glob: "/Volumes/files/openclinxr-assets/store/strand-hair-2026-12-13/groom/*/hair.cxrhair",
+      capture: "(.*)/hair\\.cxrhair",
+    },
+    colour: {
+      glob: "apps/ui-xr/public/generated-humanoids/strand-hair.json",
+      capture: "json:color",
+    },
   },
   inPlace: { dest: "glb" },
   outputs: [
