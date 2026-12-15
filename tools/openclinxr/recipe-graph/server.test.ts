@@ -323,3 +323,82 @@ describe("recipe server", () => {
     expect(await pub.text()).toBe("public-hello");
   });
 });
+
+describe("recipe stills route", () => {
+  const VIEWS = ["front", "side", "three_quarter_left", "three_quarter_right"] as const;
+
+  function makeStillFixture(opts: { fail?: unknown; delayMs?: number } = {}): {
+    handler: RecipeFetchHandler;
+    tmp: string;
+    glb: string;
+    calls: string[];
+  } {
+    const tmp = mkdtempSync(join(tmpdir(), "rg-still-"));
+    const runDir = join(tmp, "run");
+    mkdirSync(runDir, { recursive: true });
+    const graphs = { chain: chainGraph(runDir, "chain", writeOutCommand(runDir, "n2")) };
+    const { handler } = makeFixture(graphs, tmp);
+    const publicDir = join(tmp, "apps", "ui-xr", "public");
+    const glb = join(publicDir, "model.glb");
+    writeFileSync(glb, "glb-bytes-v1");
+    const calls: string[] = [];
+    const delayMs = opts.delayMs ?? 0;
+    const stillHandler = createRecipeServer({
+      compile: async (id: string) => {
+        const g = graphs[id as keyof typeof graphs];
+        if (g === undefined) throw new Error(`unknown scenario ${id}`);
+        return g;
+      },
+      scenarioFile: () => join(tmp, "case.ts"),
+      overridesFile: (id: string) => join(tmp, `${id}.recipe.json`),
+      listScenarios: async () => [],
+      repoRoot: tmp,
+      stillsDir: join(tmp, "stills"),
+      renderStill: async (glbPath: string, outDir: string) => {
+        calls.push(glbPath);
+        if (delayMs > 0) await new Promise((r) => setTimeout(r, delayMs));
+        if (opts.fail !== undefined) throw opts.fail;
+        mkdirSync(outDir, { recursive: true });
+        for (const v of VIEWS) writeFileSync(join(outDir, `${v}.png`), `png:${v}:${glbPath}`);
+      },
+    });
+    void handler;
+    return { handler: stillHandler, tmp, glb, calls };
+  }
+
+  it("renders once for concurrent requests, then serves from cache; changed bytes render again", async () => {
+    const { handler, glb, calls } = makeStillFixture({ delayMs: 80 });
+    const url = (view?: string): string =>
+      `http://x/api/recipe/still?path=${encodeURIComponent(glb)}${view === undefined ? "" : `&view=${view}`}`;
+    const [a, b] = await Promise.all([handler(new Request(url("front"))), handler(new Request(url("front")))]);
+    expect(a.status).toBe(200);
+    expect(b.status).toBe(200);
+    expect(a.headers.get("content-type")).toBe("image/png");
+    expect((await a.arrayBuffer()).byteLength).toBeGreaterThan(0);
+    expect(calls.length).toBe(1);
+
+    const cached = await handler(new Request(url()));
+    expect(cached.status).toBe(200);
+    expect(calls.length).toBe(1);
+
+    writeFileSync(glb, "glb-bytes-v2-different");
+    const rerender = await handler(new Request(url("side")));
+    expect(rerender.status).toBe(200);
+    expect(rerender.headers.get("content-type")).toBe("image/png");
+    expect(calls.length).toBe(2);
+  });
+
+  it("refuses /etc/hosts.glb with 403 and surfaces renderer failure as 502", async () => {
+    const fail = Object.assign(new Error("blender exploded\ntail-line"), { status: 502 });
+    const { handler, glb } = makeStillFixture({ fail });
+    const refused = await handler(
+      new Request(`http://x/api/recipe/still?path=${encodeURIComponent("/etc/hosts.glb")}&view=front`),
+    );
+    expect(refused.status).toBe(403);
+
+    const bad = await handler(new Request(`http://x/api/recipe/still?path=${encodeURIComponent(glb)}&view=front`));
+    expect(bad.status).toBe(502);
+    const body = (await bad.json()) as { error: string; stderr: string };
+    expect(body.stderr).toContain("blender exploded");
+  });
+});

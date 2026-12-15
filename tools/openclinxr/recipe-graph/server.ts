@@ -7,6 +7,8 @@ import { readFile, stat } from "node:fs/promises";
 import { isAbsolute, join, normalize, sep } from "node:path";
 
 import { RunManager, readLogTail, runLogPath } from "./run-nodes.js";
+import { StillStore, isStillView } from "./stills.js";
+import type { RenderStillFn } from "./stills.js";
 import type { RecipeGraph } from "./types.js";
 import { validateParamValue, writeCaseParam, writeOverrideParam } from "./write-back.js";
 
@@ -16,6 +18,8 @@ export interface RecipeServerDeps {
   overridesFile: (scenarioId: string) => string;
   listScenarios: () => Promise<Array<{ scenarioId: string; title: string }>>;
   repoRoot?: string;
+  renderStill?: RenderStillFn;
+  stillsDir?: string;
 }
 
 export type RecipeFetchHandler = (req: Request) => Promise<Response>;
@@ -82,6 +86,7 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
   const repoRoot = deps.repoRoot ?? process.cwd();
   const runs = new RunManager({ repoRoot });
   const knownRunDirs = new Set<string>();
+  const stills = new StillStore({ storeDir: deps.stillsDir, renderStill: deps.renderStill });
 
   return async function handler(req: Request): Promise<Response> {
     try {
@@ -114,6 +119,41 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
             "content-length": String(st.size),
           },
         });
+      }
+
+      if (rest.length === 1 && rest[0] === "still" && req.method === "GET") {
+        const raw = url.searchParams.get("path");
+        if (raw === null || raw.length === 0) return json({ error: "missing ?path=" }, 400);
+        const viewRaw = url.searchParams.get("view") ?? "front";
+        if (!isStillView(viewRaw)) return json({ error: `unknown view "${viewRaw}"` }, 400);
+        const p = normalize(raw);
+        if (!isAbsolute(p)) return json({ error: "path must be absolute" }, 403);
+        const allowed = [join(repoRoot, "apps", "ui-xr", "public"), STORE_DIR, ...knownRunDirs];
+        if (!allowed.some((d) => insideDir(p, d))) {
+          return json({ error: "path is outside the servable roots" }, 403);
+        }
+        const st = await stat(p).catch(() => undefined);
+        if (st === undefined || !st.isFile()) return json({ error: "not found" }, 404);
+        try {
+          const still = await stills.getStill(p, viewRaw);
+          return new Response(still.bytes, {
+            headers: {
+              "content-type": "image/png",
+              "content-length": String(still.bytes.length),
+            },
+          });
+        } catch (err) {
+          const status = statusOf(err);
+          const message = messageOf(err);
+          if (status === 502) {
+            const stderr =
+              err !== null && typeof err === "object" && "stderr" in err && typeof (err as { stderr: unknown }).stderr === "string"
+                ? (err as { stderr: string }).stderr
+                : message;
+            return json({ error: message, stderr }, 502);
+          }
+          return json({ error: message }, status);
+        }
       }
 
       if (rest.length === 2 && rest[1] === "graph" && req.method === "GET") {
