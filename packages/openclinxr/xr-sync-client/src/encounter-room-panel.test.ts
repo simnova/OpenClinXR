@@ -43,7 +43,7 @@ const SNAP = {
   ],
 };
 
-async function joined(rejectKinds: Set<string>, reason = "outside-encounter-phase", search = "?encounterSync=ws://127.0.0.1:9") {
+async function joined(rejectKinds: Set<string>, reason = "outside-encounter-phase", search = "?encounterSync=ws://127.0.0.1:9", throwKinds = new Set<string>()) {
   const parent = new FakeElement("div");
   const published: EncounterSyncEvidence[] = [];
   let stateListener: ((s: unknown) => void) | undefined;
@@ -57,7 +57,10 @@ async function joined(rejectKinds: Set<string>, reason = "outside-encounter-phas
     utteranceBox: { doc: fakeDoc, parent },
     connectFn: async () => ({
       sessionId: "s",
-      sendIntent: async (kind: string) => (rejectKinds.has(kind) ? { status: "reject", reason, seq: 1 } : { status: "ack", seq: 1, serverTs: 0, rttMs: 1 }),
+      sendIntent: async (kind: string) => {
+        if (throwKinds.has(kind)) throw new Error("room transport offline");
+        return rejectKinds.has(kind) ? { status: "reject", reason, seq: 1 } : { status: "ack", seq: 1, serverTs: 0, rttMs: 1 };
+      },
       onState: (fn: (s: unknown) => void) => { stateListener = fn; return () => undefined; },
       leave: async () => undefined,
     }) as never,
@@ -173,5 +176,21 @@ describe("room panel wiring (C36)", () => {
     snapshot({ ...SNAP, phase: "encounter", phaseRemainingS: 50 });
     await handle?.sendUtterance("p", "hello");
     expect(text(parent, "room-refusal")).toBe("");
+  });
+
+  it("a transport rejection from a topic click or typed utterance uses the refusal panel without an unhandled rejection", async () => {
+    const topic = await joined(new Set(), "outside-encounter-phase", "?encounterSync=ws://127.0.0.1:9", new Set(["select-actor"]));
+    topic.snapshot({ ...SNAP, phase: "encounter", phaseRemainingS: 50 });
+    topic.parent.find("topic-history_opqrst")?.click();
+    await flush();
+    expect(text(topic.parent, "room-refusal")).toBe("Not accepted: room transport offline");
+
+    const typed = await joined(new Set(), "outside-encounter-phase", "?encounterSync=ws://127.0.0.1:9", new Set(["select-actor"]));
+    typed.snapshot({ ...SNAP, phase: "encounter", phaseRemainingS: 50 });
+    const input = typed.parent.find("utterance-input");
+    if (input !== undefined) input.value = "Where is the pain?";
+    typed.parent.find("utterance-send")?.click();
+    await flush();
+    expect(text(typed.parent, "room-refusal")).toBe("Not accepted: room transport offline");
   });
 });

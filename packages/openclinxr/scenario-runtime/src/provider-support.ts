@@ -25,8 +25,11 @@ const LEGACY_PROVIDER_KEYS = {
 
 export function settleDurableStoreCall(result: void | Promise<void> | undefined): void {
   if (result != null && typeof (result as Promise<void>).then === "function") {
-    void (result as Promise<void>).catch(() => {
-      // Durable sink failures must not break in-memory runtime paths.
+    void (result as Promise<void>).catch((error: unknown) => {
+      console.warn(
+        "[openclinxr:scenario-runtime] durable store call failed:",
+        error instanceof Error ? error.message : String(error),
+      );
     });
   }
 }

@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "./headset.js";
 
 // C45 RED: the panel sends the typed-but-unsubmitted note as a note-draft intent during the note phase (from render, one per changed text),
-//   compares the text with the last ACKED draft (never the last sent), sends no second draft while one is in flight, resends the same text after a
-//   reject or a transport failure, and shows "Note auto-collected at time end, N characters" when the room's noteSource is "draft".
+//   compares the text with the last ACKED draft (never the last sent), sends no second draft while one is in flight, backs off the same text after a
+//   rate-limit or transport failure, and shows "Note auto-collected at time end, N characters" when the room's noteSource is "draft".
 type Handler = (event: { preventDefault?: () => void }) => void;
 class FakeElement {
   id = ""; value = ""; type = ""; placeholder = ""; disabled = false; hidden = false;
@@ -35,6 +35,7 @@ async function joined(replyFor: (call: number, text: string) => Reply) {
   const drafts: string[] = [];
   const otherKinds: string[] = [];
   const pendingResolvers: Array<(r: unknown) => void> = [];
+  let now = 0;
   let stateListener: ((s: unknown) => void) | undefined;
   await startEncounterSyncFromUrl({
     search: "?encounterSync=ws://127.0.0.1:9",
@@ -42,7 +43,7 @@ async function joined(replyFor: (call: number, text: string) => Reply) {
     register: () => undefined,
     play: () => undefined,
     publish: (_e: EncounterSyncEvidence) => undefined,
-    nowMs: () => Date.now(),
+    nowMs: () => now,
     utteranceBox: { doc: fakeDoc, parent },
     noteText: () => text,
     connectFn: async () => ({
@@ -65,7 +66,7 @@ async function joined(replyFor: (call: number, text: string) => Reply) {
   } as never);
   const el = (id: string): FakeElement => parent.find(id) as FakeElement;
   const snapshot = async (s: unknown): Promise<void> => { stateListener?.(s); await flush(); };
-  return { el, drafts, otherKinds, pendingResolvers, snapshot };
+  return { el, drafts, otherKinds, pendingResolvers, advance: (milliseconds: number) => { now += milliseconds; }, snapshot };
 }
 let text = "";
 
@@ -95,25 +96,63 @@ describe("the panel sends the unsubmitted note as a draft and shows the auto-col
     expect(drafts).toEqual([]);
   });
 
-  it("a rejected draft is sent again on the next snapshot with unchanged text; its ack stops further sends", async () => {
+  it("backs the same rate-limited draft off for 2 s, then 4 s, and resets to 2 s after an ack", async () => {
     text = NOTE;
-    const { drafts, snapshot } = await joined((call) => (call === 1 ? "rate-limited" : "ack"));
+    const { advance, drafts, snapshot } = await joined((call) => ([1, 2, 4].includes(call) ? "rate-limited" : "ack"));
     await snapshot(SNAP);
     expect(drafts).toEqual([NOTE]);
     await snapshot({ ...SNAP, phaseRemainingS: 99 });
-    expect(drafts).toEqual([NOTE, NOTE]);
+    advance(1_999);
     await snapshot({ ...SNAP, phaseRemainingS: 98 });
+    expect(drafts).toEqual([NOTE]);
+    advance(1);
+    await snapshot({ ...SNAP, phaseRemainingS: 97 });
     expect(drafts).toEqual([NOTE, NOTE]);
+    advance(3_999);
+    await snapshot({ ...SNAP, phaseRemainingS: 96 });
+    expect(drafts).toEqual([NOTE, NOTE]);
+    advance(1);
+    await snapshot({ ...SNAP, phaseRemainingS: 95 });
+    expect(drafts).toEqual([NOTE, NOTE, NOTE]);
+
+    await snapshot({ ...SNAP, stationId: "station-2", phaseRemainingS: 94 });
+    expect(drafts).toEqual([NOTE, NOTE, NOTE, NOTE]);
+    advance(1_999);
+    await snapshot({ ...SNAP, stationId: "station-2", phaseRemainingS: 93 });
+    expect(drafts).toEqual([NOTE, NOTE, NOTE, NOTE]);
+    advance(1);
+    await snapshot({ ...SNAP, stationId: "station-2", phaseRemainingS: 92 });
+    expect(drafts).toEqual([NOTE, NOTE, NOTE, NOTE, NOTE]);
   });
 
-  it("a draft that gets no reply is sent again on the next snapshot", async () => {
+  it("backs a same-text transport failure off for 2 s but sends changed text immediately", async () => {
     text = NOTE;
-    const { drafts, snapshot } = await joined((call) => (call === 1 ? "transport" : "ack"));
+    const { advance, drafts, snapshot } = await joined((call) => (call === 1 ? "transport" : "ack"));
     await snapshot(SNAP);
     await snapshot({ ...SNAP, phaseRemainingS: 99 });
-    expect(drafts).toEqual([NOTE, NOTE]);
+    advance(1_999);
     await snapshot({ ...SNAP, phaseRemainingS: 98 });
-    expect(drafts).toEqual([NOTE, NOTE]);
+    expect(drafts).toEqual([NOTE]);
+    text = `${NOTE} Denies nausea.`;
+    await snapshot({ ...SNAP, phaseRemainingS: 97 });
+    expect(drafts).toEqual([NOTE, `${NOTE} Denies nausea.`]);
+  });
+
+  it("caps repeated same-text retry delays at 30 s", async () => {
+    text = NOTE;
+    const { advance, drafts, snapshot } = await joined(() => "rate-limited");
+    await snapshot(SNAP);
+    for (const delay of [2_000, 4_000, 8_000, 16_000]) {
+      advance(delay);
+      await snapshot({ ...SNAP, phaseRemainingS: 99 });
+    }
+    expect(drafts).toHaveLength(5);
+    advance(29_999);
+    await snapshot({ ...SNAP, phaseRemainingS: 98 });
+    expect(drafts).toHaveLength(5);
+    advance(1);
+    await snapshot({ ...SNAP, phaseRemainingS: 97 });
+    expect(drafts).toHaveLength(6);
   });
 
   it("sends no second draft while one is in flight, then the settled result decides", async () => {

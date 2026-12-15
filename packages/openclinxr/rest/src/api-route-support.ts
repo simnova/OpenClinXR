@@ -980,7 +980,12 @@ export async function recordGraphqlOperationSpan(
     durationMs: input.durationMs,
     statusCode: input.statusCode,
     ...(input.hasErrors ? { errorType: "graphql_errors" } : {}),
-  })).catch(() => undefined);
+  })).catch((error: unknown) => {
+    console.warn(
+      "[openclinxr:rest] GraphQL operation telemetry failed:",
+      error instanceof Error ? error.message : String(error),
+    );
+  });
 }
 
 export const FACULTY_ONLY_GRAPHQL_OPERATIONS = new Set([
