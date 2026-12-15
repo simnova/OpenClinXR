@@ -30,6 +30,21 @@ export const mpfbBakeStep: RecipeStepDef = {
       { table: "LOWER_GARMENT_BY_REFERENCE", key: "reference" },
     ],
     shoe_mhclo: [{ table: "SHOE_BY_REFERENCE", key: "reference" }],
+    hair_style: [
+      { table: "HAIR_STYLE_BY_OUTPUT_STEM", key: "outputStem" },
+      { table: "HAIR_STYLE_BY_REFERENCE", key: "reference" },
+    ],
+  },
+  // The shipped GLB's own recorded bake argv (e.g. Aisha: --reference,
+  // --pregnancy-weight 1.48, bootcut --lower-mhclo); a re-run reproduces it.
+  recordedArgv: { sidecar: "{repo}/apps/ui-xr/public/generated-humanoids/{stem}.provenance.json" },
+  // Every named style dir under the tool's HAIR_STYLE_SEARCH_ROOTS. A style
+  // whose .mhclo header refuses its licence is still listed; the bake refuses it.
+  choicesFrom: {
+    hair_style: {
+      glob: ".openclinxr-local/provider-cache/hair/sources/{makehuman-hair01/extracted/hair,makehuman-community-male}/*/*.mhclo",
+      capture: "/([^/]+)/\\1\\.mhclo$",
+    },
   },
   // --print-bake-device only prints which bake device would be used.
   hide: ["print_bake_device"],

@@ -61,6 +61,7 @@ export const FAMILY_COLORS: Record<RecipeNode["family"], string> = {
 const ORIGIN_COLORS: Record<string, string> = {
   case: "gold",
   override: "blue",
+  recorded: "purple",
   table: "default",
   default: "default",
   bind: "default",
@@ -99,7 +100,7 @@ export function formatRecipeValue(value: unknown): string {
   }
 }
 
-/** Resolution origin for a param: case | override | table | default | bind. */
+/** Resolution origin for a param: case | override | recorded | table | default | bind. */
 function originOf(param: RecipeParamView): string {
   return param.origin;
 }
@@ -246,6 +247,7 @@ function sortEditableFirst(params: RecipeParamView[]): { visible: RecipeParamVie
     if (!param.editable) return 99;
     if (param.origin === "case") return 0;
     if (param.origin === "override") return 1;
+    if (param.origin === "recorded") return 1;
     return 2;
   };
   const sorted = params.filter((param) => param.editable).sort((a, b) => rank(a) - rank(b));

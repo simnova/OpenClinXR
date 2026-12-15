@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { ProductionStationId } from "../../../packages/openclinxr/factory-station-core/src/catalog-mod.js";
 import { factoryStationSchemas } from "../../../packages/openclinxr/factory-station-core/src/catalog-mod.js";
 import { buildActorPhenotypeExport } from "../../../packages/openclinxr/scenario-fixtures/src/actor-phenotype-export.js";
-import { assertBindDests, applyChoicesFrom, choicesFromDisk, compileRecipeGraph, resolveScenarioEquipment } from "./compile.js";
+import { assertBindDests, applyChoicesFrom, choicesFromDisk, compileRecipeGraph, recordedArgvValues, resolveScenarioEquipment } from "./compile.js";
 import { describeTool } from "./describe.js";
 import { equipmentGenerateStep } from "./steps/equipment-generate.js";
 import { mpfbBakeStep } from "./steps/mpfb-bake.js";
@@ -134,14 +134,16 @@ describe("compileRecipeGraph (real OB case, no fixture graph)", () => {
     const graph = await compileRecipeGraph(SCENARIO, { runDir });
     const mpfb = graph.nodes.find((n) => n.stem === "mpfb-ob-patient-aisha" && n.stepId === "mpfb_bake");
     expect(mpfb).toBeDefined();
-    for (const dest of ["lower_mhclo", "shoe_mhclo"]) {
+    // lower_mhclo is recorded in Aisha's provenance argv (bootcut) and emitted;
+    // shoe and hair are not recorded, so the tool's tables resolve them.
+    for (const dest of ["shoe_mhclo", "hair_style"]) {
       const view = mpfb!.params.find((p) => p.dest === dest);
       expect(view).toBeDefined();
       expect(view!.value).not.toBeNull();
       expect(view!.origin).toBe("table");
     }
-    expect(mpfb!.command).not.toContain("--lower-mhclo");
     expect(mpfb!.command).not.toContain("--shoe-mhclo");
+    expect(mpfb!.command).not.toContain("--hair-style");
 
     // Counterweight: an explicit override IS emitted with the override path.
     const over = await compileRecipeGraph(SCENARIO, {
@@ -206,9 +208,11 @@ describe("compileRecipeGraph (real OB case, no fixture graph)", () => {
   it("D3: anny_guide -> mpfb_bake reference edge exists iff the reference is set", { timeout: 60000 }, async () => {
     const runDir = mkdtempSync(join(tmpdir(), "rg-steps-d3-"));
     const plain = await compileRecipeGraph(SCENARIO, { runDir });
-    expect(plain.edges.filter((e) => e.toInput === "reference")).toEqual([]);
+    // Aisha's shipped GLB records --reference ob_patient_aisha_v1: the edge is drawn.
     const mpfbPlain = plain.nodes.find((n) => n.stem === "mpfb-ob-patient-aisha" && n.stepId === "mpfb_bake");
-    expect(mpfbPlain!.command).not.toContain("--reference");
+    expect(mpfbPlain!.params.find((p) => p.dest === "reference")!.origin).toBe("recorded");
+    expect(plain.edges.filter((e) => e.toInput === "reference").map((e) => e.to)).toEqual([mpfbPlain!.nodeId]);
+    expect(mpfbPlain!.command[mpfbPlain!.command.indexOf("--reference") + 1]).toBe("ob_patient_aisha_v1");
 
     const withRef = await compileRecipeGraph(SCENARIO, {
       runDir: mkdtempSync(join(tmpdir(), "rg-steps-d3-ref-")),
@@ -361,5 +365,40 @@ describe("compileRecipeGraph (real OB case, no fixture graph)", () => {
       [declared],
     );
     expect(declared.choices).toEqual(["tool-a", "tool-b"]);
+  });
+});
+
+describe("recordedArgvValues (shipped provenance argv)", () => {
+  it("reads Aisha's recorded bake argv; the graph emits it", { timeout: 60000 }, async () => {
+    const graph = await compileRecipeGraph(SCENARIO, {
+      runDir: mkdtempSync(join(tmpdir(), "rg-recorded-")),
+      overrides: { schema: "openclinxr.recipe-overrides.v1", actors: {} },
+    });
+    const mpfb = graph.nodes.find((n) => n.stem === "mpfb-ob-patient-aisha" && n.stepId === "mpfb_bake")!;
+    const view = (dest: string) => mpfb.params.find((p) => p.dest === dest)!;
+    expect(view("pregnancy_weight")).toMatchObject({ value: 1.48, origin: "recorded" });
+    expect(view("pregnancy_from_reference")).toMatchObject({ value: true, origin: "recorded" });
+    expect(String(view("lower_mhclo").value)).toMatch(/elvs_jeans_bootcut\.mhclo$/);
+    // The recorded "{out}" placeholder never replaces the node's own output.
+    expect(view("output").origin).toBe("bind");
+    expect(mpfb.command[mpfb.command.indexOf("--pregnancy-weight") + 1]).toBe("1.48");
+    // Case binds still win over the recording.
+    expect(view("skin_tone").origin).toBe("case");
+  });
+
+  it("matches only the step's tool, takes the last record, skips placeholders", () => {
+    const desc = describeTool(mpfbBakeStep.tool);
+    const dir = mkdtempSync(join(tmpdir(), "rg-recorded-sidecar-"));
+    const write = (doc: unknown) => writeFileSync(join(dir, "s.provenance.json"), JSON.stringify(doc));
+    const step = { ...mpfbBakeStep, recordedArgv: { sidecar: `${dir}/{stem}.provenance.json` } };
+    write({
+      a: { tool: mpfbBakeStep.tool, argv: ["--pregnancy-weight", "1.1"] },
+      b: { tool: "tools/other.py", argv: ["--pregnancy-weight", "9"] },
+      c: { tool: mpfbBakeStep.tool, argv: ["--output", "{out}", "--pregnancy-weight", "1.3", "--hair-style", "{style}"] },
+    });
+    const got = recordedArgvValues(step, desc, { stem: "s" });
+    expect([...got.entries()]).toEqual([["pregnancy_weight", 1.3]]);
+    // Counterweight: no sidecar -> nothing recorded, never a throw.
+    expect(recordedArgvValues(step, desc, { stem: "absent" }).size).toBe(0);
   });
 });

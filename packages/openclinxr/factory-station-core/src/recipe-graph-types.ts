@@ -136,6 +136,15 @@ export type RecipeStepDef = {
    * only the null case.
    */
   choicesFrom?: Record<string, { glob: string; capture: string }>;
+  /**
+   * Provenance sidecar holding the argv the actor's shipped asset was produced
+   * with (path template: {repo} {stem}). Every object in it with
+   * `tool === step.tool` and an `argv` array is a recorded invocation; the last
+   * one in document order wins. Its flags fill `param`-sourced dests after an
+   * override and a case read, before paramDefaults/tables (origin "recorded").
+   * Output flags and placeholder values ("{out}") are skipped.
+   */
+  recordedArgv?: { sidecar: string };
 };
 
 /** A param as the UI sees it: the parser's declaration plus its binding and current value. */
@@ -147,8 +156,10 @@ export type RecipeParamView = ArgparseParam & {
    * Where the value came from: case data, an explicit recipe override, a tool
    * table default, the parser default, or step wiring. Only case/override/bind
    * values are emitted; table/default values are shown and left to the tool.
+   * recorded: the argv the actor's shipped asset was baked with (its provenance
+   * sidecar); emitted, so a re-run reproduces the shipped bake.
    */
-  origin: "case" | "override" | "table" | "default" | "bind";
+  origin: "case" | "override" | "recorded" | "table" | "default" | "bind";
   /** True when a user edit is written back (case field or recipe override). */
   editable: boolean;
 };

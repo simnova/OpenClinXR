@@ -196,6 +196,57 @@ function commandFor(runKind: RecipeStepDef["runKind"], toolAbs: string, args: Ar
   return cmd;
 }
 
+/**
+ * The last recorded invocation of step.tool in the actor's provenance sidecar,
+ * as dest -> value. Flags are matched against the tool's own parser; output
+ * flags (dests the step binds to an output) and "{...}" placeholders are
+ * skipped. Missing or unreadable sidecar -> empty map.
+ */
+export function recordedArgvValues(step: RecipeStepDef, desc: ArgparseDescription, vars: Record<string, string>): Map<string, unknown> {
+  const out = new Map<string, unknown>();
+  if (step.recordedArgv === undefined) return out;
+  const file = substituteVars(step.recordedArgv.sidecar, vars);
+  if (!existsSync(file)) return out;
+  let doc: unknown;
+  try {
+    doc = JSON.parse(readFileSync(file, "utf8")) as unknown;
+  } catch {
+    return out;
+  }
+  let argv: unknown[] | undefined;
+  const walk = (o: unknown): void => {
+    if (Array.isArray(o)) {
+      for (const v of o) walk(v);
+      return;
+    }
+    if (o === null || typeof o !== "object") return;
+    const rec = o as Record<string, unknown>;
+    if (rec["tool"] === step.tool && Array.isArray(rec["argv"])) argv = rec["argv"] as unknown[];
+    for (const v of Object.values(rec)) walk(v);
+  };
+  walk(doc);
+  if (argv === undefined) return out;
+  const byFlag = new Map<string, ArgparseParam>();
+  for (const a of desc.args) for (const f of a.flags) byFlag.set(f, a);
+  for (let i = 0; i < argv.length; i += 1) {
+    const tok = argv[i];
+    if (typeof tok !== "string") continue;
+    const a = byFlag.get(tok);
+    if (a === undefined) continue;
+    if (a.type === "boolean") {
+      out.set(a.dest, true);
+      continue;
+    }
+    const raw = argv[i + 1];
+    i += 1;
+    if (typeof raw !== "string" || /^\{.*\}$/.test(raw)) continue;
+    if (step.bind[a.dest]?.from === "output") continue;
+    const num = Number(raw);
+    out.set(a.dest, (a.type === "number" || a.type === "integer") && raw.trim() !== "" && Number.isFinite(num) ? num : raw);
+  }
+  return out;
+}
+
 function tableDefault(step: RecipeStepDef, dest: string, desc: ArgparseDescription, reference: unknown, outputStem: string): unknown {
   for (const { table, key } of step.tableDefaults?.[dest] ?? []) {
     const t = desc.tables?.[table] as Record<string, unknown> | undefined;
@@ -299,10 +350,11 @@ function buildRegistryNode(
     scenarioId: ctx.scenarioId,
     repo: REPO,
   };
+  const recorded = recordedArgvValues(step, desc, baseVars);
   // Resolve the reference-family value first: table defaults key off it.
   const refOverride = ctx.overrides[actor.actorId]?.[step.stepId]?.["reference"];
   const refDesc = desc.args.find((a) => a.dest === "reference");
-  const reference = refOverride ?? refDesc?.default ?? null;
+  const reference = refOverride ?? recorded.get("reference") ?? refDesc?.default ?? null;
 
   // First pass: resolve every artifact input to its real file. G2: an
   // upstream output that does not exist on disk resolves to the actor's
@@ -397,6 +449,9 @@ function buildRegistryNode(
       } else if (cased !== null && cased !== undefined) {
         value = cased;
         origin = "case";
+      } else if (recorded.has(a.dest)) {
+        value = recorded.get(a.dest);
+        origin = "recorded";
       } else if (step.paramDefaults !== undefined && Object.hasOwn(step.paramDefaults, a.dest) && step.paramDefaults[a.dest] !== undefined) {
         value = step.paramDefaults[a.dest];
         origin = "bind";
@@ -488,13 +543,13 @@ function buildRegistryNode(
     });
   }
   // D3: --reference is an anny manifest id resolved from a tracked directory
-  // by the materializer. When the reference is set (override today, case
-  // pointers later), draw the provenance edge anny_guide.manifest ->
+  // by the materializer. When the reference is set (override, case, or the
+  // shipped GLB's recorded argv), draw the provenance edge anny_guide.manifest ->
   // mpfb_bake.reference; the flag value itself stays the id.
   if (step.stepId === "mpfb_bake") {
     const refView = node.params.find((p) => p.dest === "reference");
     if (refView !== undefined && refView.value !== null && refView.value !== undefined &&
-      (refView.origin === "override" || refView.origin === "case")) {
+      (refView.origin === "override" || refView.origin === "case" || refView.origin === "recorded")) {
       const anny = ctx.byStep.get("anny_guide");
       const manifest = anny?.outputs.find((o) => o.name === "manifest");
       if (anny !== undefined && manifest !== undefined) {

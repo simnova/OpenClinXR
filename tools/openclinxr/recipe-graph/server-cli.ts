@@ -10,7 +10,8 @@
 import { execFile } from "node:child_process";
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { readdirSync, readFileSync } from "node:fs";
+import { accessSync, constants, readdirSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -133,7 +134,35 @@ async function handleOne(
   }
 }
 
+/**
+ * Station tools read machine-local binaries from env. Nodes inherit this
+ * process's env, so fill each documented default when it is unset and the
+ * binary exists; print every one so a missing binary is visible at startup,
+ * not as a node failure. Defaults are the paths the tools name in their own
+ * errors (case-skin/build.py: $HOME/Applications/Blender-5.3.app/...).
+ */
+const TOOL_ENV_DEFAULTS: Record<string, string> = {
+  OPENCLINXR_BLENDER_53: join(homedir(), "Applications", "Blender-5.3.app", "Contents", "MacOS", "Blender"),
+};
+
+function fillToolEnv(): void {
+  for (const [name, path] of Object.entries(TOOL_ENV_DEFAULTS)) {
+    if (process.env[name]) {
+      console.log(`[recipe:server] ${name}=${process.env[name]} (from env)`);
+      continue;
+    }
+    try {
+      accessSync(path, constants.X_OK);
+      process.env[name] = path;
+      console.log(`[recipe:server] ${name}=${path} (default)`);
+    } catch {
+      console.log(`[recipe:server] ${name} unset and ${path} not executable: nodes that need it will fail`);
+    }
+  }
+}
+
 function main(): void {
+  fillToolEnv();
   const rawPort = process.env["RECIPE_PORT"] ?? "8787";
   const parsed = Number(rawPort);
   const port = Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 8787;

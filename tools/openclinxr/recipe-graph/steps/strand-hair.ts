@@ -24,9 +24,11 @@ import type { RecipeStepDef } from "../types.js";
  *   avatar field points at Aisha's GLB; hair.cxrhair byte-size 1157812 ===
  *   the shipped .cxrhair size — sibling ob1 differs at 1156532 B).
  *   The tool documents the layout (`hair.cxrhair` and `manifest.json`).
- * - colour: param (override-routed). Resolution: override, then the case
- *   phenotype hair_color for scenarios that author it (paramCaseRead; the OB
- *   phenotype carries none), then the recorded default "#5a4233": the exact
+ * - colour: param (override-routed). Resolution: override, then the recorded
+ *   default "#5a4233". The case phenotype hair_color is NOT read here: every
+ *   case authors a token ("dark_brown", "black"), the tool writes the string
+ *   verbatim into strand-hair.json, and the runtime parses that as a colour,
+ *   so a token would ship as an unparseable colour. The recorded default is the exact
  *   colour recorded for mpfb-ob-patient-aisha.glb in the repo data file
  *   strand-hair.json, which the tool itself writes (ship_strand_hair.py
  *   docstring: "the actor's entry in `strand-hair.json` next to the GLB").
@@ -47,9 +49,6 @@ export const strandHairStep: RecipeStepDef = {
     glb: { from: "artifact", ref: "eye_texture.glb" },
     groom: { from: "param" },
     colour: { from: "param" },
-  },
-  paramCaseRead: {
-    colour: "/phenotype/hair_color",
   },
   paramDefaults: {
     groom: "/Volumes/files/openclinxr-assets/store/strand-hair-2026-12-13/groom/ob2",

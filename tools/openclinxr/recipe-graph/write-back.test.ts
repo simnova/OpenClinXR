@@ -2,10 +2,8 @@
  * G1: write-back against a tmp copy of the REAL ob-preeclampsia.ts read from
  * git (never a hand fixture, never editing a case file in place).
  *
- * Branch used: displayName. The current file authors actors as bare
- * actor("id", ...) calls with no phenotype literal, so /phenotype/height_cm
- * has no literal to land in; the supported edit is the displayName positional
- * argument of the actor() call.
+ * Branches: the displayName positional argument of the actor() call, and
+ * (since dcb28bb4a authored Aisha's phenotype block) a /phenotype field.
  */
 import { execSync } from "node:child_process";
 import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -19,6 +17,8 @@ import { planCaseParam, readCaseValue, unifiedDiff, writeCaseParam, WriteBackErr
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const ACTOR_ID = "patient_aisha_khan_v1";
+/** Authored as a bare actor("id", ...) call: the displayName positional branch. */
+const BARE_ACTOR_ID = "partner_omar_khan_v1";
 
 function tmpCopyFromGit(): { file: string; original: string } {
   const original = execSync(
@@ -31,22 +31,19 @@ function tmpCopyFromGit(): { file: string; original: string } {
   return { file, original };
 }
 
-describe("write-back on the real ob-preeclampsia.ts (displayName branch)", () => {
+describe("write-back on the real ob-preeclampsia.ts", () => {
   it("replaces one displayName line, preserving comments and parseability", () => {
     const { file, original } = tmpCopyFromGit();
-    // Say which branch: no phenotype literal exists, so the phenotype branch
-    // cannot apply; the displayName positional-arg branch is exercised.
-    expect(original).not.toMatch(/phenotype\s*:/);
-    const before = readCaseValue(original, ACTOR_ID, "/displayName");
+    const before = readCaseValue(original, BARE_ACTOR_ID, "/displayName");
     expect(typeof before).toBe("string");
 
     const value = `${String(before)} (edited)`;
-    const res = writeCaseParam({ sourceFile: file, actorId: ACTOR_ID, pointer: "/displayName", value });
+    const res = writeCaseParam({ sourceFile: file, actorId: BARE_ACTOR_ID, pointer: "/displayName", value });
     expect(res).toEqual({ file, pointer: "/displayName" });
 
     const after = readFileSync(file, "utf8");
     // (a) the re-read value changed
-    expect(readCaseValue(after, ACTOR_ID, "/displayName")).toBe(value);
+    expect(readCaseValue(after, BARE_ACTOR_ID, "/displayName")).toBe(value);
     // (b) the diff is exactly one line changed (whole-file reformat fails)
     const beforeLines = original.split("\n");
     const afterLines = after.split("\n");
@@ -60,11 +57,22 @@ describe("write-back on the real ob-preeclampsia.ts (displayName branch)", () =>
     expect(sf.parseDiagnostics).toHaveLength(0);
   });
 
-  it("refuses a pointer through the actor() call expression", () => {
+  it("writes Aisha's phenotype field as one changed line", () => {
+    const { file, original } = tmpCopyFromGit();
+    expect(readCaseValue(original, ACTOR_ID, "/phenotype/height_cm")).toBe(166);
+    writeCaseParam({ sourceFile: file, actorId: ACTOR_ID, pointer: "/phenotype/height_cm", value: 170 });
+    const after = readFileSync(file, "utf8");
+    expect(readCaseValue(after, ACTOR_ID, "/phenotype/height_cm")).toBe(170);
+    const beforeLines = original.split("\n");
+    expect(beforeLines.filter((l, i) => l !== after.split("\n")[i])).toHaveLength(1);
+    expect(ts.createSourceFile("ob-preeclampsia.ts", after, ts.ScriptTarget.Latest, true).parseDiagnostics).toHaveLength(0);
+  });
+
+  it("refuses a pointer through a property the case does not author", () => {
     const { file, original } = tmpCopyFromGit();
     let err: unknown;
     try {
-      writeCaseParam({ sourceFile: file, actorId: ACTOR_ID, pointer: "/phenotype/height_cm", value: 170 });
+      writeCaseParam({ sourceFile: file, actorId: ACTOR_ID, pointer: "/wardrobe/upper", value: "x" });
     } catch (e) {
       err = e;
     }

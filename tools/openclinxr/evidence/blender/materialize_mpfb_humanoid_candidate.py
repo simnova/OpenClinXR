@@ -3040,6 +3040,10 @@ def parse_args():
             "Delete.<slot> faces into that slot's refined mask (hon == "
             "hoff | G). replace uses the group alone for non-empty groups "
             "after measuring (but not applying) that slot's geometric mask."))
+    parser.add_argument("--hair-style", default=None,
+        help="Fitted hair style dir name under HAIR_STYLE_SEARCH_ROOTS (e.g. toigo_blunt_bob). "
+        "Default: HAIR_STYLE_BY_OUTPUT_STEM[output stem], then HAIR_STYLE_BY_REFERENCE[reference]. "
+        "Licence checks are unchanged: a style whose .mhclo header refuses is still refused.")
     parser.add_argument("--upper-mhclo", default=None,
         help="MPFB-DELETE-GROUP: .mhclo replacing this slot's hardcoded upper (.obj resolves beside it, as MPFB does).")
     parser.add_argument("--lower-mhclo", default=None,
@@ -7644,7 +7648,8 @@ def main():
         else f"mpfb-{args.reference.replace('_', '-')}"
     )
     _hair_style = (
-        HAIR_STYLE_BY_OUTPUT_STEM.get(pathlib.Path(args.output).stem)
+        args.hair_style
+        or HAIR_STYLE_BY_OUTPUT_STEM.get(pathlib.Path(args.output).stem)
         or HAIR_STYLE_BY_REFERENCE.get(args.reference)
     )
     _fitted_hair_will_exist = bool(_hair_style)
