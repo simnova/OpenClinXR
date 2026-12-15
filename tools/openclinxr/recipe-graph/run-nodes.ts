@@ -125,6 +125,17 @@ export function planRunOrder(graph: RecipeGraph, entryNodeId: string): string[] 
   return order;
 }
 
+/** RFC 6901 pointer read; undefined when any segment is absent. */
+function readPointer(doc: unknown, pointer: string): unknown {
+  let cur: unknown = doc;
+  for (const raw of pointer.split("/").slice(1)) {
+    const seg = raw.replace(/~1/g, "/").replace(/~0/g, "~");
+    if (cur === null || typeof cur !== "object" || !Object.hasOwn(cur, seg)) return undefined;
+    cur = (cur as Record<string, unknown>)[seg];
+  }
+  return cur;
+}
+
 function spawnToLog(command: string[], logFile: string, cwd: string): Promise<number | null> {
   return new Promise((resolve) => {
     let settled = false;
@@ -263,10 +274,23 @@ export class RunManager {
         }
         const logFile = runLogPath(record.runDir, record.runId, nr.nodeId);
         let code = await spawnToLog(node.command, logFile, this.repoRoot);
+        if (code === 0 && node.identityWhen !== undefined && existsSync(node.identityWhen.report)) {
+          const id = node.identityWhen;
+          let status: unknown;
+          try {
+            status = readPointer(JSON.parse(await readFile(id.report, "utf8")) as unknown, id.pointer);
+          } catch {
+            status = undefined;
+          }
+          if (Object.is(status, id.equals) && !existsSync(id.to)) {
+            await copyFile(id.from, id.to);
+            await appendFile(logFile, `[recipe] identity: ${id.pointer} = ${JSON.stringify(id.equals)}; copied ${id.from} -> ${id.to}\n`);
+          }
+        }
         if (code === 0) {
           // Exit 0 is not enough: a tool can exit 0 without writing (Blender
           // without --python-exit-code). Every owned output must exist.
-          const missing = node.outputs.filter((o) => isInside(record.runDir, o.resolvedPath) && !existsSync(o.resolvedPath));
+          const missing = node.outputs.filter((o) => !o.optional && isInside(record.runDir, o.resolvedPath) && !existsSync(o.resolvedPath));
           if (missing.length > 0) {
             await appendFile(logFile, `[recipe] exit 0 but declared output(s) missing: ${missing.map((o) => `${o.name}=${o.resolvedPath}`).join(", ")}\n`);
             code = 1;

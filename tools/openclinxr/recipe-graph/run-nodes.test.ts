@@ -203,3 +203,40 @@ describe("run-nodes exit 0 without the declared output", () => {
     expect(readFileSync(runLogPath(runDir, runId, "silent"), "utf8")).toMatch(/declared output\(s\) missing: glb=/);
   });
 });
+
+describe("run-nodes identityWhen (the tool's documented no-op)", () => {
+  async function runSkip(status: string): Promise<{ status: string | undefined; out: string; input: string }> {
+    const runDir = mkdtempSync(join(tmpdir(), `rg-run-identity-${status}-`));
+    const input = join(runDir, "upstream.glb");
+    writeFileSync(input, "fitted-body-bytes");
+    const out = join(runDir, "swap", "out.glb");
+    const report = join(runDir, "swap", "report.json");
+    const node = fileNode(
+      "swap",
+      ["node", "-e", `require("fs").writeFileSync(${JSON.stringify(report)}, JSON.stringify({ status: ${JSON.stringify(status)} }))`],
+      [
+        { name: "glb", kind: "glb", path: out, resolvedPath: out, exists: false },
+        { name: "report", kind: "json", path: report, resolvedPath: report, exists: false },
+        { name: "scratch", kind: "glb", path: join(runDir, "swap", "scratch.glb"), resolvedPath: join(runDir, "swap", "scratch.glb"), exists: false, optional: true },
+      ],
+      { identityWhen: { report, pointer: "/status", equals: "already-fitted", from: input, to: out } },
+    );
+    const graph: RecipeGraph = { schema: "openclinxr.recipe-graph.v1", scenarioId: `id-${status}`, runDir, nodes: [node], edges: [] };
+    const runner = new RunManager({ repoRoot: runDir });
+    const { runId } = runner.startRun(`id-${status}`, graph, "swap");
+    await waitFor(runner, `id-${status}`, runId);
+    return { status: runner.getRun(`id-${status}`, runId)?.status, out, input };
+  }
+
+  it("copies the input through when the report says already-fitted", { timeout: 30000 }, async () => {
+    const r = await runSkip("already-fitted");
+    expect(r.status).toBe("ok");
+    expect(readFileSync(r.out, "utf8")).toBe("fitted-body-bytes");
+  });
+
+  it("any other status with no output still fails", { timeout: 30000 }, async () => {
+    const r = await runSkip("swapped");
+    expect(r.status).toBe("failed");
+    expect(existsSync(r.out)).toBe(false);
+  });
+});

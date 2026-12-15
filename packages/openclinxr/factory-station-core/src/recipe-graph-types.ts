@@ -61,6 +61,8 @@ export type RecipeOutputDef = {
   path: string;
   /** A preview still for this output, if the output itself is not an image. */
   preview?: string;
+  /** The tool may legitimately not write it (scratch); a missing optional output never fails the node. */
+  optional?: boolean;
 };
 
 export type RecipeStepDef = {
@@ -152,6 +154,13 @@ export type RecipeStepDef = {
    * emitted. Names the tool's own refusal; never a preference invented here.
    */
   exclusive?: string[][];
+  /**
+   * The tool's own documented no-op: after exit 0, when the JSON at output
+   * `report` has `equals` at `pointer`, the node's output is the input
+   * unchanged, so run-nodes copies the artifact bound to dest `input` to
+   * output `output`. Only a status the tool itself writes may name it.
+   */
+  identityWhen?: { report: string; pointer: string; equals: unknown; input: string; output: string };
 };
 
 /** A param as the UI sees it: the parser's declaration plus its binding and current value. */
@@ -196,6 +205,8 @@ export type RecipeNode = {
    * sha256 differs from the declared one.
    */
   stageInputs?: Array<{ name: string; from: string; to: string; sha256: string }>;
+  /** RecipeStepDef.identityWhen with paths resolved for this node. */
+  identityWhen?: { report: string; pointer: string; equals: unknown; from: string; to: string };
   /** The argv the run endpoint spawns for this node, resolved. */
   command: string[];
   /** Server-computed freshness state for the recipe graph UI. */

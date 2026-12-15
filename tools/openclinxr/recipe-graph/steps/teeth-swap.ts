@@ -16,10 +16,17 @@ export const teethSwapStep: RecipeStepDef = {
     input: { from: "artifact", ref: "garment_refit.glb" },
     output: { from: "output", name: "glb" },
     report: { from: "output", name: "report" },
+    scratch: { from: "output", name: "scratch" },
   },
   outputs: [
     { name: "glb", kind: "glb", path: "{runDir}/{stem}/teeth_swap/{stem}.glb" },
     { name: "report", kind: "json", path: "{runDir}/{stem}/teeth_swap/report.json" },
-    { name: "scratch", kind: "dir", path: "{runDir}/{stem}/teeth_swap/work" },
+    // Swap mode requires --scratch (a GLB path the tool writes mid-transplant).
+    { name: "scratch", kind: "glb", path: "{runDir}/{stem}/teeth_swap/scratch.glb", optional: true },
   ],
+  // A body that already carries the fitted teeth pair (Aisha's Anny rebuild)
+  // takes the tool's skip branch: exit 0, TEETH_SWAP_SKIP, report status
+  // "already-fitted", no --output (test_already_fitted_pair_skips_without_writing_output).
+  // The transplant is identity there, so the input passes through.
+  identityWhen: { report: "report", pointer: "/status", equals: "already-fitted", input: "input", output: "glb" },
 };

@@ -319,6 +319,22 @@ export function choicesFromDisk(glob: string, capture: string): unknown[] {
   return [...out].sort();
 }
 
+function identityFor(
+  step: RecipeStepDef,
+  params: RecipeParamView[],
+  outByName: Map<string, { resolvedPath: string }>,
+): { identityWhen?: RecipeNode["identityWhen"] } {
+  const rule = step.identityWhen;
+  if (rule === undefined) return {};
+  const from = params.find((p) => p.dest === rule.input)?.value;
+  const report = outByName.get(rule.report)?.resolvedPath;
+  const to = outByName.get(rule.output)?.resolvedPath;
+  if (typeof from !== "string" || report === undefined || to === undefined) {
+    fail(`step ${step.stepId}: identityWhen names an unknown input/report/output`);
+  }
+  return { identityWhen: { report, pointer: rule.pointer, equals: rule.equals, from, to } };
+}
+
 /** Marks every emitted dest after the first in each `exclusive` group as suppressed. */
 export function applyExclusive(step: RecipeStepDef, params: RecipeParamView[]): void {
   for (const group of step.exclusive ?? []) {
@@ -504,6 +520,7 @@ function buildRegistryNode(
     params,
     outputs,
     copyBefore,
+    ...identityFor(step, params, outByName),
     command,
     state: { kind: "cached", reason: "compiled", commandHash: "" },
   };
