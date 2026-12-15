@@ -98,6 +98,9 @@ from licence_precedence import resolve_licence_precedence  # noqa: E402
 LOWER_GARMENT_BY_REFERENCE = {
     "peds_patient_child": "cortu_cargo_pants",
     "ed_chest_pain_spouse_adult": "elvs_jeans_bootcut",
+    # aisha-anny-w2: the OB patient wears the bootcut (CC-BY) in place of the
+    # low-rise punkduck tight jeans, which dip at the front under the belly.
+    "ob_patient_aisha_v1": "elvs_jeans_bootcut",
 }
 
 # Adult-female default-macro stems (aisha / peds parent / viseme inspect) cannot
@@ -411,6 +414,10 @@ SHOE_BY_REFERENCE = {
     # #441 — the street-casual adult male patient wears the male known-good row
     # kevin proved (culturalibre_male_boots, CC-0, same zero-helper-ref subset).
     "adult_male_street_casual": "culturalibre_male_boots",
+    # aisha-anny-w2: the OB patient's measured-reference bake wears the same
+    # plain CC0 flats the spouse/child rows proved (table has no None fallback
+    # on the measured path — .get(missing) refuses at #333).
+    "ob_patient_aisha_v1": "toigo_mj_cloth_shoes",
 }
 
 # #381 — slice 1 of the human-realism campaign: the cast actor wears the fitted hair
@@ -439,6 +446,9 @@ HAIR_STYLE_BY_REFERENCE = {
     # #441 — the street-casual adult male patient wears the same male style kevin
     # proved (mhair02; named page-CC0/header-AGPL3 uuid allowlist, no new permit).
     "adult_male_street_casual": "mhair02",
+    # aisha-anny-w2: the OB patient's measured-reference bake wears the shipped
+    # aisha style (blunt bob WITH bangs, same as the None default row).
+    "ob_patient_aisha_v1": "toigo_blunt_bob_with_bangs",
 }
 
 # #665 — per-output-stem hair override for actors the reference tables cannot key.
@@ -490,6 +500,9 @@ EYEBROW_STYLE_AND_BUDGET_BY_REFERENCE = {
     "ed_chest_pain_nurse_adult": ("mindfront_eyebrows_06", DEFAULT_EYEBROW_BUDGET_TRIS),
     "ed_chest_pain_spouse_adult": ("mindfront_eyebrows_07", 9400),
     "adult_male_street_casual": ("mindfront_eyebrows_08", DEFAULT_EYEBROW_BUDGET_TRIS),
+    # aisha-anny-w2: the OB patient's measured-reference bake keeps the shipped
+    # aisha brow (style 05, default budget).
+    "ob_patient_aisha_v1": ("mindfront_eyebrows_05", DEFAULT_EYEBROW_BUDGET_TRIS),
 }
 EYEBROW_STYLE_SEARCH_ROOTS = (
     pathlib.Path(
@@ -2721,6 +2734,17 @@ def parse_args():
         ),
     )
     parser.add_argument(
+        "--pregnancy-from-reference",
+        action="store_true",
+        help=(
+            "aisha-anny-w2: drive the gravid morph from the reference manifest's "
+            "pregnancySolve.localChanges (stock stomach-pregnant-incr at that weight, "
+            "baked into the basis like the macros). No pregnancy_target abdomen-band "
+            "filter — the fundus sits at 0.62-0.70 stature at 34 wk. Off keeps every "
+            "other bake byte-stable."
+        ),
+    )
+    parser.add_argument(
         "--texture-overrides",
         default=None,
         help=(
@@ -3216,6 +3240,10 @@ EYE_DIAMETER_TARGET_MM = {
     # mpfb-street-adult-male, so adult axial length applies.
     "body2-eyeglobe-base": 24.0,
     "body2-lidconform": 24.0,
+    # aisha-anny-w2: store-side evidence bakes of the measured-reference OB
+    # patient (same adult-female body as mpfb-ob-patient-aisha).
+    "bake1": 24.0,
+    "bake0": 24.0,
 }
 
 # ---------------------------------------------------------------------------
@@ -5494,7 +5522,53 @@ def measure_reference(reference_id):
     }
 
 
-def derive_macro_dict(reference):
+def phenotype_race_mix(reference_id):
+    """aisha-anny-w2: read authored african/asian/caucasian from the reference manifest.
+
+    Returns (race_dict, source) or (None, "default"). Absent/incomplete/unreadable
+    keeps the historic 0.33 default so every other actor bakes byte-stable.
+    """
+    if not reference_id:
+        return None, "default"
+    manifest = _anny_manifest_for(reference_id)
+    if manifest is None:
+        return None, "default"
+    try:
+        m = json.loads(manifest.read_text(encoding="utf-8"))
+        ph = (m.get("input_params") or {}).get("phenotype") or {}
+        vals = {}
+        for k in ("african", "asian", "caucasian"):
+            v = ph.get(k)
+            if isinstance(v, bool) or not isinstance(v, (int, float)):
+                return None, "default"
+            if not math.isfinite(float(v)):
+                return None, "default"
+            vals[k] = float(v)
+        return {"asian": vals["asian"], "caucasian": vals["caucasian"], "african": vals["african"]}, f"manifest:{reference_id}.anny_manifest.json"
+    except Exception:
+        return None, "default"
+
+
+def pregnancy_weight_from_reference(reference_id):
+    """aisha-anny-w2: read pregnancySolve.localChanges stomach-pregnant-incr weight."""
+    manifest = _anny_manifest_for(reference_id)
+    if manifest is None:
+        raise RuntimeError(f"pregnancy-from-reference: no anny manifest for {reference_id!r}")
+    m = json.loads(manifest.read_text(encoding="utf-8"))
+    try:
+        w = m["pregnancySolve"]["localChanges"]["stomach-pregnant-incr"]
+    except KeyError:
+        raise RuntimeError(
+            f"pregnancy-from-reference: {reference_id}.anny_manifest.json carries no "
+            "pregnancySolve.localChanges['stomach-pregnant-incr']"
+        )
+    w = float(w)
+    if not math.isfinite(w) or w <= 0:
+        raise RuntimeError(f"pregnancy-from-reference: unusable weight {w!r}")
+    return w, str(manifest)
+
+
+def derive_macro_dict(reference, reference_id=None):
     """Derive the macro dict from the measured reference (see the module docstring).
 
     The age value is a FUNCTION of the measured head-height fraction, and the height
@@ -5519,7 +5593,18 @@ def derive_macro_dict(reference):
         macro["age"] = round(0.1 + (head_frac - 0.14) / 0.08 * 0.2, 4)
     else:
         macro["age"] = 0.6
+    # aisha-anny-w2 (a): authored race mix wins when the manifest carries it;
+    # absent keeps the historic 0.33 default (every other actor byte-stable).
+    _race, _race_source = phenotype_race_mix(reference_id)
+    if _race is not None:
+        macro["race"] = _race
+    global _LAST_RACE_SOURCE
+    _LAST_RACE_SOURCE = _race_source
     return macro
+
+
+_LAST_RACE_SOURCE = "default"
+_HEIGHT_SOLVE_RECORD: dict = {}
 
 
 def measure_glb_body(path):
@@ -5603,7 +5688,7 @@ def _bake_and_export_probe(macro, out_path):
     return measure_glb_body(str(out_path))
 
 
-def solve_height_macro(base_macro, target_stature, tmp_dir, tol=0.005):
+def solve_height_macro(base_macro, target_stature, tmp_dir, tol=0.005, fallback_tol=None):
     """Solve the height macro so the baked+stripped EXPORTED body reaches the reference
     stature. Self-calibrating (probe -> measure -> interpolate); no fitted constants.
 
@@ -5614,6 +5699,10 @@ def solve_height_macro(base_macro, target_stature, tmp_dir, tol=0.005):
     — a solver must never return a value it has not measured (the #576 refinement
     branch once returned an interpolated h_f unprobed, shipping a body 12.8 mm
     short of its declared height).
+    fallback_tol (aisha-anny-w2, behind --pregnancy-from-reference only): when the
+    height macro has a dead band (measured: reachable statures jump 1.6542 ->
+    1.6763 m), accept the nearest PROBED reachable stature within fallback_tol
+    instead of refusing. Default None keeps every other actor's refusal.
     """
     if target_stature <= 0:
         raise RuntimeError(f"#328: non-positive target stature {target_stature}")
@@ -5628,15 +5717,37 @@ def solve_height_macro(base_macro, target_stature, tmp_dir, tol=0.005):
             out.unlink(missing_ok=True)
 
     s_mid = probe(0.5)
+    _probed = [(0.5, s_mid)]
     if abs(s_mid - target_stature) <= tol:
+        _HEIGHT_SOLVE_RECORD.update(
+            {"target": target_stature, "achieved": s_mid, "residual": abs(s_mid - target_stature), "fallback": False}
+        )
         return 0.5
     if target_stature > s_mid:
-        bracket = [(0.5, s_mid), (1.0, probe(1.0))]
+        _s1 = probe(1.0)
+        _probed.append((1.0, _s1))
+        bracket = [(0.5, s_mid), (1.0, _s1)]
     else:
-        bracket = [(0.0, probe(0.0)), (0.5, s_mid)]
+        _s0 = probe(0.0)
+        _probed.append((0.0, _s0))
+        bracket = [(0.0, _s0), (0.5, s_mid)]
     bracket.sort(key=lambda kv: kv[0])
     (h0, s0), (h1, s1) = bracket
     if not (min(s0, s1) <= target_stature <= max(s0, s1)):
+        if fallback_tol is not None:
+            _best = min(_probed, key=lambda kv: abs(kv[1] - target_stature))
+            _res = abs(_best[1] - target_stature)
+            if _res <= fallback_tol:
+                print(
+                    f"HEIGHT_SOLVE_FALLBACK target={target_stature:.4f} "
+                    f"achieved={_best[1]:.4f} residual={_res:.4f} "
+                    f"height={_best[0]:.4f} tol={fallback_tol:.4f} "
+                    "(dead band: nearest reachable stature)"
+                )
+                _HEIGHT_SOLVE_RECORD.update(
+                    {"target": target_stature, "achieved": _best[1], "residual": _res, "fallback": True}
+                )
+                return _best[0]
         raise RuntimeError(
             f"#328: target stature {target_stature:.3f} m outside the measured height-macro "
             f"range [{min(s0, s1):.3f}, {max(s0, s1):.3f}] m — the macro range is exhausted"
@@ -5654,6 +5765,20 @@ def solve_height_macro(base_macro, target_stature, tmp_dir, tol=0.005):
                 pair = (a, b)
                 break
         if pair is None:
+            if fallback_tol is not None:
+                _best = min(points, key=lambda kv: abs(kv[1] - target_stature))
+                _res = abs(_best[1] - target_stature)
+                if _res <= fallback_tol:
+                    print(
+                        f"HEIGHT_SOLVE_FALLBACK target={target_stature:.4f} "
+                        f"achieved={_best[1]:.4f} residual={_res:.4f} "
+                        f"height={_best[0]:.4f} tol={fallback_tol:.4f} "
+                        "(dead band: nearest reachable stature)"
+                    )
+                    _HEIGHT_SOLVE_RECORD.update(
+                        {"target": target_stature, "achieved": _best[1], "residual": _res, "fallback": True}
+                    )
+                    return _best[0]
             raise RuntimeError(
                 f"#576: height-macro refinement lost the target bracket for "
                 f"target {target_stature:.4f} m"
@@ -5664,8 +5789,25 @@ def solve_height_macro(base_macro, target_stature, tmp_dir, tol=0.005):
         s_f = probe(h_f)
         last_residual = abs(s_f - target_stature)
         if last_residual <= tol:
+            _HEIGHT_SOLVE_RECORD.update(
+                {"target": target_stature, "achieved": s_f, "residual": last_residual, "fallback": False}
+            )
             return h_f
         points = sorted(points + [(h_f, s_f)], key=lambda kv: kv[0])
+    if fallback_tol is not None:
+        _best = min(points, key=lambda kv: abs(kv[1] - target_stature))
+        _res = abs(_best[1] - target_stature)
+        if _res <= fallback_tol:
+            print(
+                f"HEIGHT_SOLVE_FALLBACK target={target_stature:.4f} "
+                f"achieved={_best[1]:.4f} residual={_res:.4f} "
+                f"height={_best[0]:.4f} tol={fallback_tol:.4f} "
+                "(dead band: nearest reachable stature)"
+            )
+            _HEIGHT_SOLVE_RECORD.update(
+                {"target": target_stature, "achieved": _best[1], "residual": _res, "fallback": True}
+            )
+            return _best[0]
     raise RuntimeError(
         f"#576: height-macro refinement did not converge: residual "
         f"{last_residual:.4f} m after {step} steps (target {target_stature:.4f} m)"
@@ -6779,16 +6921,20 @@ def main():
 
     reference = None
     macro = None
+    _pregnancy_from_ref_weight = None
+    _pregnancy_from_ref_source = None
     if args.reference:
         reference = measure_reference(args.reference)
-        macro = derive_macro_dict(reference)
+        macro = derive_macro_dict(reference, args.reference)
         macro["gender"] = _case_gender_macro_for_reference(args.reference)
         print(f"REFERENCE_MEASURED {json.dumps(reference)}")
         print(f"MACRO_BASE {json.dumps(macro)}")
+        print(f"RACE_SOURCE {_LAST_RACE_SOURCE} race={json.dumps(macro.get('race'))}")
         tmp_dir = pathlib.Path(args.output).parent / f".{pathlib.Path(args.output).name}.solve"
         tmp_dir.mkdir(parents=True, exist_ok=True)
         try:
-            h_solved = solve_height_macro(macro, reference["statureMeters"], tmp_dir)
+            _fb = 0.02 if getattr(args, "pregnancy_from_reference", False) else None
+            h_solved = solve_height_macro(macro, reference["statureMeters"], tmp_dir, fallback_tol=_fb)
         finally:
             import shutil
 
@@ -6798,6 +6944,18 @@ def main():
             f"MACRO_SOLVED height={macro['height']} "
             f"target_stature={reference['statureMeters']:.4f}"
         )
+        if _HEIGHT_SOLVE_RECORD.get("fallback"):
+            print(
+                f"HEIGHT_RESIDUAL target={_HEIGHT_SOLVE_RECORD['target']:.4f} "
+                f"achieved={_HEIGHT_SOLVE_RECORD['achieved']:.4f} "
+                f"residual={_HEIGHT_SOLVE_RECORD['residual']:.4f} fallback=True"
+            )
+        if getattr(args, "pregnancy_from_reference", False):
+            _pregnancy_from_ref_weight, _pregnancy_from_ref_source = pregnancy_weight_from_reference(args.reference)
+            print(
+                f"PREGNANCY_FROM_REFERENCE weight={_pregnancy_from_ref_weight:.6f} "
+                f"source={_pregnancy_from_ref_source}"
+            )
 
     # #576 — the no-reference path can still carry a case-authored numeric identity
     # (height_cm/bmi/build/gender_presentation) through --eye-colour-reference, the
@@ -6908,6 +7066,50 @@ def main():
         bake_gravid_morph_into_basis(human)
         print(
             f"GRAVID_MORPH {json.dumps({'derivation': _preg_report, 'applied': _preg_applied})}"
+        )
+    # aisha-anny-w2 (b): stock stomach-pregnant-incr at the manifest's solved
+    # weight, baked into the basis like the macros. No abdomen-band filter:
+    # the fundus sits at 0.62-0.70 stature at 34 wk. --pregnancy-weeks untouched.
+    if getattr(args, "pregnancy_from_reference", False):
+        if getattr(args, "pregnancy_weeks", 0):
+            raise RuntimeError(
+                "refusing: --pregnancy-from-reference and --pregnancy-weeks both set "
+                "(pick one morph source)"
+            )
+        if _pregnancy_from_ref_weight is None:
+            raise RuntimeError("pregnancy-from-reference: no weight resolved")
+        from bl_ext.user_default.mpfb.services.targetservice import TargetService as _PregTS  # noqa: E402
+
+        _stock = (
+            REPO_ROOT / ".openclinxr-local/provider-cache/mpfb/extracted"
+            / "data/targets/stomach/stomach-pregnant-incr.target.gz"
+        )
+        if not _stock.is_file():
+            raise RuntimeError(f"pregnancy-from-reference: stock target missing: {_stock}")
+        _preg_key = _PregTS.load_target(human, str(_stock), weight=float(_pregnancy_from_ref_weight))
+        bpy.context.view_layer.update()
+        _preg_key_name = _preg_key.name if _preg_key is not None else None
+        _restore = []
+        for _kb in list(human.data.shape_keys.key_blocks):
+            if _preg_key_name is not None and _kb.name == _preg_key_name:
+                continue
+            if abs(_kb.value) > 1e-9:
+                _restore.append((_kb, _kb.value))
+                _kb.value = 0.0
+        _PregTS.bake_targets(human)
+        for _kb, _v in _restore:
+            _kb.value = _v
+        bpy.context.view_layer.update()
+        print(
+            "PREGNANCY_FROM_REFERENCE_APPLIED "
+            + json.dumps(
+                {
+                    "weight": _pregnancy_from_ref_weight,
+                    "sourceManifest": _pregnancy_from_ref_source,
+                    "stockTarget": str(_stock),
+                    "shapeKey": _preg_key_name,
+                }
+            )
         )
     human.data.materials.clear()
     skin_material_name = f"mpfb_skin_{subject_id}"
@@ -8191,6 +8393,11 @@ def main():
     pants_mhclo = pathlib.Path(args.lower_mhclo) if args.lower_mhclo else pants_mhclo
     if args.lower_mhclo:
         pants_obj, _pants_dir = _garment_delete_group("obj", mhclo_path=pants_mhclo), pants_mhclo.parent
+        # aisha-anny-w2 (d): name the override asset for its own licence/report
+        # row. Only the bootcut override is remapped — every other bake passes
+        # no --lower-mhclo and keeps its mapped name byte-stable.
+        if pathlib.Path(args.lower_mhclo).name == "elvs_jeans_bootcut.mhclo":
+            _lower_lib_name = "makeclothes_library_bootcut_jeans_pants"
 
     shoe_kind = SHOE_BY_REFERENCE.get(args.reference)
     if shoe_kind is None:
@@ -10530,6 +10737,15 @@ def main():
     # measures it (largest non-garment/non-hidden primitive), plus the macro dict and
     # its measured source, so the orchestrator can grade the result without re-deriving.
     final_measure = measure_glb_body(str(output))
+    # aisha-anny-w2 (e): height target/achieved/residual for the bake report.
+    _hs = dict(_HEIGHT_SOLVE_RECORD) if isinstance(_HEIGHT_SOLVE_RECORD, dict) else {}
+    if not _hs and reference is not None:
+        _hs = {
+            "target": reference["statureMeters"],
+            "achieved": final_measure["statureMeters"],
+            "residual": abs(final_measure["statureMeters"] - reference["statureMeters"]),
+            "fallback": False,
+        }
     census = {
         "reference": args.reference,
         "macro": macro,
@@ -10539,12 +10755,33 @@ def main():
             if args.reference
             else "default_macro_info_dict (HumanService None path — pre-#328 Aisha bake unchanged)"
         ),
+        "raceSource": _LAST_RACE_SOURCE,
+        "pregnancy": (
+            {
+                "weight": _pregnancy_from_ref_weight,
+                "sourceManifest": _pregnancy_from_ref_source,
+                "stockTarget": "data/targets/stomach/stomach-pregnant-incr.target.gz",
+                "mode": "pregnancy-from-reference",
+            }
+            if getattr(args, "pregnancy_from_reference", False)
+            else (
+                {"weeks": float(getattr(args, "pregnancy_weeks", 0)), "mode": "pregnancy-weeks"}
+                if getattr(args, "pregnancy_weeks", 0)
+                else {"mode": "none"}
+            )
+        ),
+        "heightSolve": _hs,
         "statureMeters": round(final_measure["statureMeters"], 4),
         "chestSpanMeters": round(final_measure["chestSpanMeters"], 4),
         "waistSpanMeters": round(final_measure["waistSpanMeters"], 4),
         "chestWaistRatio": round(
             final_measure["chestSpanMeters"] / final_measure["waistSpanMeters"], 4
         ),
+        "lowerGarment": {
+            "lib": locals().get("_lower_lib_name"),
+            "mhclo": str(locals().get("pants_mhclo")) if locals().get("pants_mhclo") is not None else None,
+            "licence": locals().get("_lower_lic_raw"),
+        },
         # #333: the footwear channel — kind, exported substance and the grounding delta
         # (sole == body bottom after the threshold-free landmark lift).
         "footwear": {
