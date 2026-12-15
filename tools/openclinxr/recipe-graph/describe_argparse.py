@@ -125,14 +125,16 @@ def main() -> None:
     def capture(self, *a, **k):
         result["args"] = describe(self)
         result["description"] = self.description
-        # Default tables the tool resolves per reference (e.g. LOWER_GARMENT_BY_REFERENCE):
-        # read from the tool's own module globals, the frame that defined main().
+        # Default tables the tool resolves per reference (e.g. LOWER_GARMENT_BY_REFERENCE)
+        # or per output stem (e.g. LOWER_GARMENT_BY_OUTPUT_STEM): read from the tool's
+        # own module globals, the frame that defined main(). Values always come from
+        # the tool: never re-declared here or in TS.
         frame = sys._getframe(1)
         while frame is not None and frame.f_globals.get("__file__") != str(tool):
             frame = frame.f_back
         if frame is not None:
             tables = {k: _jsonable_dict(v) for k, v in frame.f_globals.items()
-                      if k.isupper() and k.endswith("_BY_REFERENCE") and isinstance(v, dict)}
+                      if k.isupper() and (k.endswith("_BY_REFERENCE") or k.endswith("_BY_OUTPUT_STEM")) and isinstance(v, dict)}
             if tables:
                 result["tables"] = tables
         raise _Described()
