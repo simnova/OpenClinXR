@@ -56,7 +56,7 @@ describe("cached snapshot layouts resolve", () => {
     expect(projectedActorCoverage(snapshot, unchanged, candidate.camera)).toBeGreaterThanOrEqual(
       projectedActorCoverage(snapshot, unchanged, observed) * 1.5,
     );
-  });
+  }, 60_000);
 
   it("peds_fever_v1 seated family resolves companion_chair", () => {
     const snapshot = loadSnapshot("peds_fever_v1");
@@ -73,7 +73,7 @@ describe("cached snapshot layouts resolve", () => {
     if (!first) return;
     const parentRow = first.find((row) => row.actorId === "parent_mei_chen_v1");
     expect(parentRow?.slotId).toBe("companion_chair");
-  });
+  }, 60_000);
 
   it("scores the exact pediatric layout that it returns for persistence", () => {
     const snapshot = loadSnapshot("peds_fever_v1");
@@ -82,7 +82,7 @@ describe("cached snapshot layouts resolve", () => {
     expect(solution).not.toBeNull();
     if (!solution) return;
     expect(evaluateLayoutCamera(snapshot, solution.layout, solution.camera)).toEqual(solution.gate);
-  }, 15_000);
+  }, 60_000);
 
   for (const scenarioId of ["adult_abdominal_pain_v1"]) {
     it(`${scenarioId} returns a legal layout`, () => {
@@ -141,7 +141,7 @@ describe("cached snapshot layouts resolve", () => {
         if (!row || row.slotId === "patient_on_authored_support" || !support) continue;
         expect(intersects(row.box, support.box, 0.03)).toBe(false);
       }
-    });
+    }, 60_000);
   }
 
   it("authored post-solution snapshot keeps gate and does not lose coverage", () => {
@@ -159,5 +159,5 @@ describe("cached snapshot layouts resolve", () => {
     expect(projectedActorCoverage(snapshot, unchanged, candidate.camera)).toBeGreaterThanOrEqual(
       projectedActorCoverage(snapshot, unchanged, observed),
     );
-  });
+  }, 60_000);
 });

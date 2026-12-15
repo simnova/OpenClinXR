@@ -1,3 +1,6 @@
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   GROK_WORKER_FALLBACK_MODEL,
@@ -470,6 +473,15 @@ describe("role-harness-policy", () => {
     });
 
     it("spawn prompt is shorter than 4500 chars for typical roles", () => {
+      // The prompt embeds the absolute workspace root, so normalize it to a
+      // fixed 24-char placeholder before measuring: checkout path must not
+      // affect the bound. Root resolved the same way as grok-repo-agent-spawn.
+      const PLACEHOLDER = "WORKSPACE-ROOT-PLACEHOLD"; // 24 chars
+      let rootDir = dirname(fileURLToPath(import.meta.url));
+      for (let i = 0; i < 12; i += 1) {
+        if (existsSync(join(rootDir, "pnpm-workspace.yaml"))) break;
+        rootDir = dirname(rootDir);
+      }
       for (const role of [
         "chief-coordinator",
         "asset-pipeline-lead",
@@ -484,7 +496,8 @@ describe("role-harness-policy", () => {
           roleDir: `agents/${role}`,
           policy,
         });
-        expect(prompt.length, `${role} prompt length ${prompt.length}`).toBeLessThan(4500);
+        const normalized = prompt.split(rootDir).join(PLACEHOLDER);
+        expect(normalized.length, `${role} prompt length ${normalized.length}`).toBeLessThan(4500);
         expect(prompt).toContain("Rehydrate: pathScope");
         expect(prompt).not.toContain("Confirm AGENTS.md, PROJECT_STATUS.md, docs/agent-factory");
         expect(prompt).toContain("PATH SCOPE");

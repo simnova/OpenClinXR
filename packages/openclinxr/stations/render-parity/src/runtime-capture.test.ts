@@ -45,6 +45,12 @@ describe("I4: calib-sweep path resolves under --cwd before any browser launch", 
       res.end(big);
     });
     await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
+    // Isolate the browser-capture compute slot: withBrowser() takes the single
+    // machine-wide slot under OPENCLINXR_LOCK_ROOT, so point it at a fresh
+    // temp dir for the duration of this test.
+    const prevLockRoot = process.env["OPENCLINXR_LOCK_ROOT"];
+    const lockRoot = mkdtempSync(path.join(os.tmpdir(), "parity-lock-root-"));
+    process.env["OPENCLINXR_LOCK_ROOT"] = lockRoot;
     try {
       const port = (srv.address() as AddressInfo).port;
       writeFileSync(path.join(cwd, "cameras.json"), JSON.stringify(CAMERAS));
@@ -79,6 +85,12 @@ describe("I4: calib-sweep path resolves under --cwd before any browser launch", 
       expect(existsSync(path.join(cwd, "rel"))).toBe(true);
       expect(path.join(cwd, "rel", "sweep.json").startsWith(cwd)).toBe(true);
     } finally {
+      if (prevLockRoot === undefined) {
+        delete process.env["OPENCLINXR_LOCK_ROOT"];
+      } else {
+        process.env["OPENCLINXR_LOCK_ROOT"] = prevLockRoot;
+      }
+      rmSync(lockRoot, { recursive: true, force: true });
       await new Promise<void>((r) => srv.close(() => r()));
       rmSync(cwd, { recursive: true, force: true });
     }
