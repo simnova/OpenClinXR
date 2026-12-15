@@ -86,31 +86,88 @@
   },
   "pregnancySolve": {
     "localChanges": {
-      "stomach-pregnant-incr": 2.5624612122774124
+      "stomach-pregnant-incr": 1.0
     },
     "gestationalWeeks": 34.0,
     "targetWaistRatio": 1.1899532710280374,
-    "achievedWaistRatio": 1.1899532683143947,
+    "achievedWaistRatio": 1.1711987848304088,
+    "residual": 0.01875448619762854,
+    "capped": true,
     "achievedHipRatio": 1.0,
     "waistGirthCm": {
-      "weight0": 75.24831011913098,
-      "solved": 89.54197256139504
+      "weight0": 81.541508436203,
+      "solved": 95.50131559371948
     },
     "hipGirthCm": {
-      "weight0": 104.9065510239893,
-      "solved": 104.9065510239893
+      "weight0": 104.96348356089908,
+      "solved": 104.96348356089908
     },
-    "waistHeightM": 1.0873000000000002,
+    "waistHeightM": 1.0063519358429978,
     "hipHeightM": 0.8051,
-    "waistHeightStatureFraction": 0.6550000000000001,
+    "waistHeightStatureFraction": 0.6062361059295167,
     "hipHeightStatureFraction": 0.48500000000000004,
-    "sfhApproxCm": 39.68069459183079,
+    "sfhApproxCm": 39.4327197457343,
     "sfhBaseHeightM": 0.8051,
     "sfhNote": "approximate mesh distance for INTERGROWTH-21st comparison only, not a clinical measurement",
-    "method": "bisection on stomach-pregnant-incr (MakeHuman target bundled in anny/data/mpfb2, CC0); waist = min torso convex-hull girth in 0.55-0.68 stature on the weight-0 body, hip = max in 0.44-0.54; contour from torso-triangle/plane intersections (vertex binning resolves partial rings on this mesh); arm/hand vertices excluded by dominant skinning bone, never by x cut",
+    "method": "bisection on stomach-pregnant-incr (MakeHuman target bundled in anny/data/mpfb2, CC0), capped at the authored maximum 1.0 with the residual recorded; waist = anny.Anthropometry's defined waist vertex ring (WHO-site analogue) in the production frame, weight 0 vs pregnant with every phenotype held fixed; hip = max torso convex-hull girth in 0.44-0.54 stature with the arm/hand-excluding dominant-bone mask, never an x cut",
     "citations": [
       "Ramirez et al., MINT cohort, Eur J Clin Nutr 2026;80:833, PMC13493314, Table 2 (tape waist at WHO site; cohort baseline 33 y, 163.8 cm, BMI 25; waist means 85.6/94.3/102.7 cm at 15/25/35 wk; hip 103.3/105.2/105.7 cm).",
       "Papageorghiou et al., INTERGROWTH-21st, BMJ 2016;355:i5662 (symphysis-fundal height standards; median 33.2 cm at 34 wk, 3rd-97th 29.5-36.5 cm). sfhApproxCm is an approximate mesh distance for comparison only, not a clinical claim."
+    ]
+  },
+  "breastSolve": {
+    "citation": "Wunderle et al., Sci Rep 2020;10:5171, PMC7083828 (CGATE cohort, n=100, age 32.2+-4.2, BMI 23.5+-3.9, upright optical 3D surface scan BreastSCAN3D): breast volume 413.1 mL (SD 226.7) at gestational week 12, 511.6 mL (SD 245.6) at week 40.",
+    "targetNote": "Target ratio is relative to week 12; breasts grow in the first trimester, so 1.187 at 34 wk is a LOWER BOUND against non-pregnant.",
+    "gestationalWeeks": 34.0,
+    "targetRatio": 1.1873465435556938,
+    "baselineWeek12Ml": 413.1,
+    "week40Ml": 511.6,
+    "c0": 0.35,
+    "solvedCupsize": 0.4151926942169666,
+    "achievedRatio": 1.187333492170071,
+    "residual": 1.305138562290864e-05,
+    "capped": false,
+    "breastVolumeMl": {
+      "cupsize0": 0.0,
+      "c0": 171.9929277896881,
+      "solved": 204.2129635810852
+    },
+    "regionVolumeAboveUnderbustLMl": {
+      "cupsize0": 42.72046330387735,
+      "c0": 42.89214088408307,
+      "solved": 42.924310272759854
+    },
+    "regionalBreastVolumeMl": {
+      "c0": 171.67758020571884,
+      "solved": 203.84696888250258
+    },
+    "regionalAchievedRatio": 1.1873825844832833,
+    "underbustPlaneHeightM": 1.089292,
+    "volumeMethod": "whole-body Anthropometry.volume difference drove the bisection; the zero-cup chest is not flat (cupsize-0 bust/underbust = 1.2157 > 1.03), so the regional above-underbust integral (same cupsize-0 region subtracted) is reported as a cross-check and agrees to within 0.37 mL (regional ratio 1.18738 vs whole-body 1.18733).",
+    "bustGirthCm": {
+      "nonPregnant": 92.7611827931395,
+      "solved": 93.04997800464541
+    },
+    "underbustGirthCm": {
+      "nonPregnant": 75.2638979765251,
+      "solved": 75.26394724449142
+    },
+    "underbustChangePct": 6.546029058125365e-05,
+    "bustHeightM": {
+      "nonPregnant": 1.2532999999999999,
+      "solved": 1.2532999999999999
+    },
+    "cupsizeZeroBustGirthCm": 91.49903836542515,
+    "cupsizeZeroUnderbustGirthCm": 75.26363784193968,
+    "flatnessRatioCup0BustOverUnderbust": 1.215713736261078,
+    "flatZeroCupChest": false,
+    "shippedBustGirthCm": 93.04997800464541,
+    "shippedUnderbustGirthCm": 78.70760926892785,
+    "shippedUnderbustChangePct": 4.575515466229042,
+    "shippedNote": "shipped state carries the solved belly, which fills the lower underbust band; its underbust change vs non-pregnant is belly-driven, not a cup defect (cup-isolated change above).",
+    "method": "convex-hull torso girths on production-frame bodies (arm/hand vertices excluded by dominant skinning bone, never by x cut); bust = max girth in 0.70-0.78 stature, underbust = min girth between the Anthropometry waist-ring height and the bust height; cup-isolating pair (c0 vs solved cup, both belly 0) guards the ribcage, shipped pair reported for transparency",
+    "citations": [
+      "Wunderle et al., Sci Rep 2020;10:5171, PMC7083828 (CGATE cohort, n=100, age 32.2+-4.2, BMI 23.5+-3.9, upright optical 3D surface scan BreastSCAN3D): breast volume 413.1 mL (SD 226.7) at gestational week 12, 511.6 mL (SD 245.6) at week 40."
     ]
   },
   "ageSolve": {
@@ -145,11 +202,11 @@
     "method": "bisection on the Anny weight macro against anny.Anthropometry.bmi of the stature-solved body (height re-solved inside every probe); capped at the authored maximum 1.0, residual recorded, no extrapolation"
   },
   "absoluteCheck": {
-    "solvedPregnantWaistCm": 124.97440576553345,
+    "solvedPregnantWaistCm": 95.50131559371948,
     "mintWaistCm": 101.86,
     "mintSDCm": 7.1,
     "gestationalWeeks": 34.0,
-    "zScore": 3.2555501078216125,
+    "zScore": -0.895589352997256,
     "method": "reported only, not solved: anny.Anthropometry waist ring on the triangulated model with the solved phenotype and solved stomach-pregnant-incr weight, authored stature; reference is the MINT linear 25->35 wk mean at the case week, SD 7.1 cm at 35 wk",
     "citations": [
       "Ramirez et al., MINT cohort, Eur J Clin Nutr 2026;80:833, PMC13493314, Table 2 (tape waist at WHO site; cohort baseline 33 y, 163.8 cm, BMI 25; waist means 85.6/94.3/102.7 cm at 15/25/35 wk; hip 103.3/105.2/105.7 cm)."

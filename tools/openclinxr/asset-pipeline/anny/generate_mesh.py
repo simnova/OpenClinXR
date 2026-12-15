@@ -568,17 +568,20 @@ def _solve_weight_macro(
 #
 # Measurement is on the mesh in the production frame (both bodies after the
 # stature scale, sharing anny_raw_to_production_vertices with the shipped
-# OBJ): waist height = height of MINIMUM torso girth on the weight-0 body
-# within 0.55-0.68 of stature; hip height = MAXIMUM torso girth within
-# 0.44-0.54. Girth = perimeter of the 2D convex hull (tape over
-# concavities) of the torso cross-section in a +-6 mm horizontal slice,
-# excluding arm/hand vertices by Anny skinning weights (dominant bone),
-# never by an x cut. The contour is built from torso-triangle/plane
-# intersections rather than binned vertices: on this mesh a +-6 mm vertex
-# bin resolves partial rings (measured 53 cm vs 68 cm on adjacent 5 mm
-# steps at the waist), so binning cannot hold the 0.005 solve tolerance;
-# the triangle contour is the same tape quantity without binning
-# quantization. Symphysis-fundal height is REPORTED only (never solved): the
+# OBJ): the waist is anny.Anthropometry's defined waist vertex ring (the
+# WHO-site analogue), weight 0 vs pregnant with every phenotype held fixed.
+# The old site -- min hull girth height on the weight-0 body -- lies above
+# the bump on the adult body and solved 2.5625 (Anny's own waist tape went
+# 81.47 -> 124.97 cm, MINT z = 3.26); the ring site caps at the authored
+# maximum 1.0 with the residual recorded (34 wk ships 1.0 at ~1.171 against
+# the 1.190 target). Hip height = MAXIMUM torso convex-hull girth within
+# 0.44-0.54 on the weight-0 body, measured at the same height on both
+# bodies; the contour is built from torso-triangle/plane intersections
+# rather than binned vertices: on this mesh a +-6 mm vertex bin resolves
+# partial rings (measured 53 cm vs 68 cm on adjacent 5 mm steps at the
+# waist), so binning cannot hold the 0.005 solve tolerance; the triangle
+# contour is the same tape quantity without binning quantization.
+# Symphysis-fundal height is REPORTED only (never solved): the
 # straight-line distance on the anterior midline from the hip-height surface
 # point to the highest point whose forward displacement vs weight 0 exceeds
 # 5 mm, for comparison with INTERGROWTH-21st (median 33.2 cm at 34 wk,
@@ -587,9 +590,15 @@ def _solve_weight_macro(
 # ---------------------------------------------------------------------------
 
 PREGNANCY_LOCAL_CHANGE_LABEL = "stomach-pregnant-incr"
-PREGNANCY_MAX_WEIGHT = 3.0
+# aisha-anny T0: the weight cap is the authored local-change maximum 1.0. The
+# old 3.0 ceiling let the min-girth site solve to 2.5625 (far past authored
+# 1.0) and put Anny's own Anthropometry waist at 124.97 cm (MINT z = 3.26).
+# The solve below measures the waist with Anny's defined waist vertex ring
+# (the WHO-site analogue) and caps at 1.0 with the residual recorded; when the
+# cap binds the manifest carries capped=True instead of a silently
+# extrapolated belly.
+PREGNANCY_MAX_WEIGHT = 1.0
 PREGNANCY_RATIO_TOL = 0.005
-PREGNANCY_WAIST_FRAC_RANGE = (0.55, 0.68)
 PREGNANCY_HIP_FRAC_RANGE = (0.44, 0.54)
 PREGNANCY_FRAC_STEP = 0.005
 PREGNANCY_SLICE_HALF_M = 0.006
@@ -612,6 +621,53 @@ SFH_CITATION = (
     "Papageorghiou et al., INTERGROWTH-21st, BMJ 2016;355:i5662 (symphysis-fundal "
     "height standards; median 33.2 cm at 34 wk, 3rd-97th 29.5-36.5 cm). sfhApproxCm "
     "is an approximate mesh distance for comparison only, not a clinical claim."
+)
+
+# ---------------------------------------------------------------------------
+# aisha-anny T1: the bust grows with pregnancy (breast growth is real; what
+# was wrong in #581 was widening the ribcage). Cupsize is solved, gestation-
+# gated like the weight and belly solves, so every other actor stays
+# byte-identical.
+#
+# Target (Wunderle et al., Sci Rep 2020;10:5171, PMC7083828, CGATE cohort,
+# n=100, age 32.2+-4.2, BMI 23.5+-3.9, upright optical 3D surface scan
+# BreastSCAN3D): breast volume 413.1 mL (SD 226.7) at gestational week 12,
+# 511.6 mL (SD 245.6) at week 40. Target ratio at week w:
+# r_b(w) = (413.1 + (w-12)/28*98.5)/413.1, i.e. 1.187 at 34 wk. Laterality is
+# unstated, so the ratio alone is solved. 1.187 is relative to week 12:
+# breasts grow in the first trimester, so it is a LOWER BOUND against
+# non-pregnant, recorded as such in the manifest and the case comment.
+#
+# Breast volume on the guide body = anny.Anthropometry(model).volume(body) -
+# volume(same body with cupsize phenotype = 0), every other phenotype and
+# local change held fixed, stature-solved body. Bisection in [c0, 1.0] where
+# c0 is the value normalized_anny_phenotype gives today (0.35 for adults);
+# cap at 1.0 with the residual recorded, no extrapolation. The underbust
+# guard (min torso girth between waist and bust heights changes < 1% between
+# the c0 belly-0 body and the cupsize-solved belly-0 body) proves the solve
+# grew the bust, not the ribcage.
+# ---------------------------------------------------------------------------
+
+BREAST_WEEK_LO_ML = 413.1
+BREAST_WEEK_HI_ML = 511.6
+BREAST_WEEK_LO = 12.0
+BREAST_WEEK_HI = 40.0
+BREAST_RATIO_TOL = 0.005
+BREAST_BISECT_ITERS = 25
+BREAST_MAX_CUP = 1.0
+BREAST_BUST_FRAC_RANGE = (0.70, 0.78)
+BREAST_GIRTH_FRAC_STEP = 0.005
+BREAST_FLATNESS_CAP = 1.03  # cupsize-0 bust over underbust; above this the zero-cup chest is not flat
+BREAST_UNDERBUST_CHANGE_CAP = 0.01
+BREAST_CITATION = (
+    "Wunderle et al., Sci Rep 2020;10:5171, PMC7083828 (CGATE cohort, n=100, "
+    "age 32.2+-4.2, BMI 23.5+-3.9, upright optical 3D surface scan "
+    "BreastSCAN3D): breast volume 413.1 mL (SD 226.7) at gestational week 12, "
+    "511.6 mL (SD 245.6) at week 40."
+)
+BREAST_LOWER_BOUND_NOTE = (
+    "Target ratio is relative to week 12; breasts grow in the first "
+    "trimester, so 1.187 at 34 wk is a LOWER BOUND against non-pregnant."
 )
 
 # Dominant-bone substrings that mark a vertex as arm/hand (excluded from torso
@@ -678,6 +734,29 @@ def pregnancy_target_ratio(phenotype: Any) -> Optional[float]:
     if weeks is None:
         return None
     return mint_waist_cm(weeks) / MINT_WAIST_W15_CM
+
+
+def breast_target_ratio(gestational_weeks: float) -> float:
+    """Breast-volume target ratio r_b(w) from the Wunderle CGATE means.
+
+    Refuses loudly outside the measured [12, 40] week band: extrapolating
+    beyond Table week 12/40 would invent the target the solve is measured
+    against. 1.187 at 34 wk is relative to week 12 (a lower bound against
+    non-pregnant), not to conception.
+    """
+    if math.isnan(gestational_weeks) or not BREAST_WEEK_LO <= gestational_weeks <= BREAST_WEEK_HI:
+        raise SystemExit(
+            "REFUSE (aisha-anny T1): gestational_weeks "
+            f"{gestational_weeks!r} is outside the measured Wunderle band "
+            f"[{BREAST_WEEK_LO:g}, {BREAST_WEEK_HI:g}] wk; the breast-volume "
+            "target cannot be interpolated there."
+        )
+    return (
+        BREAST_WEEK_LO_ML
+        + (gestational_weeks - BREAST_WEEK_LO)
+        / (BREAST_WEEK_HI - BREAST_WEEK_LO)
+        * (BREAST_WEEK_HI_ML - BREAST_WEEK_LO_ML)
+    ) / BREAST_WEEK_LO_ML
 
 
 def anny_raw_to_production_vertices(
@@ -855,39 +934,56 @@ def _sfh_approx_m(resting_xyz: Any, solved_xyz: Any, torso_mask: Any, hip_height
 
 
 def solve_pregnancy_local_changes(
-    model: Any,
+    gestation_state: Tuple[Any, Any],
     phenotype_kwargs: Any,
     gestational_weeks: float,
     target_height_m: float,
 ) -> Tuple[Dict[str, float], Dict[str, Any]]:
-    """Bisect stomach-pregnant-incr so the waist-girth ratio hits r(GA).
+    """Bisect stomach-pregnant-incr so the Anthropometry waist ratio hits r(GA).
 
-    Returns (weights by local-change label, manifest info dict). Refuses
-    loudly (SystemExit naming the numbers) when the solve needs weight > 3.0,
-    misses the ratio tolerance, or breaches the hip counterweight.
+    T0 site: the waist is anny.Anthropometry's defined waist vertex ring (the
+    WHO-site analogue), measured in the production frame with every phenotype
+    held fixed; ratio = waist(pregnant)/waist(weight 0). The old site -- the
+    height of minimum hull girth on the weight-0 body -- lies above the bump
+    on the adult body, so it solved 2.5625 and put Anny's own waist tape at
+    124.97 cm (MINT z = 3.26).
+
+    Caps at the authored local-change maximum 1.0 with the residual recorded,
+    never extrapolated: when the cap binds the manifest carries capped=True
+    (34 wk needs ~1.09 for 1.190 and ships 1.0 at ~1.171). The hip
+    counterweight and the reported-only sfh stay hull-based, as before.
     """
     import numpy as np
+    import torch
 
+    model, anthropometry = gestation_state
     target_ratio = mint_waist_cm(gestational_weeks) / MINT_WAIST_W15_CM
+    tri_kwargs = {
+        label: phenotype_kwargs[label]
+        for label in model.phenotype_labels
+        if label in phenotype_kwargs
+    }
     torso_mask = _torso_vertex_mask(model)
     faces = np.asarray(model.faces.cpu())
     torso_trimask = _torso_face_mask(torso_mask, faces)
 
     def scaled(weight: float) -> Any:
-        raw = _forward_rest_vertices_m(model, phenotype_kwargs, weight)
+        raw = _forward_rest_vertices_m(model, tri_kwargs, weight)
         transformed, _, _ = anny_raw_to_production_vertices(raw, target_height_m)
         return np.array(transformed)
 
+    def ring_girth_m(xyz: Any) -> float:
+        return float(
+            anthropometry.waist_circumference(
+                torch.tensor(xyz, dtype=torch.float32).unsqueeze(0)
+            )
+        )
+
     resting = scaled(0.0)
     stature_m = target_height_m
-
-    waist_fracs = np.arange(
-        PREGNANCY_WAIST_FRAC_RANGE[0], PREGNANCY_WAIST_FRAC_RANGE[1] + 1e-9, PREGNANCY_FRAC_STEP
-    )
-    waist_frac = min(
-        ((frac, _girth_at_height_m(resting, faces, torso_trimask, frac * stature_m)) for frac in waist_fracs),
-        key=lambda item: item[1],
-    )[0]
+    ring_indices = np.asarray(anthropometry.waist_vertex_indices)
+    waist_h_m = float(resting[ring_indices][:, 1].mean())
+    waist_rest_m = ring_girth_m(resting)
     hip_fracs = np.arange(
         PREGNANCY_HIP_FRAC_RANGE[0], PREGNANCY_HIP_FRAC_RANGE[1] + 1e-9, PREGNANCY_FRAC_STEP
     )
@@ -895,37 +991,29 @@ def solve_pregnancy_local_changes(
         ((frac, _girth_at_height_m(resting, faces, torso_trimask, frac * stature_m)) for frac in hip_fracs),
         key=lambda item: item[1],
     )[0]
-    waist_h_m = float(waist_frac) * stature_m
     hip_h_m = float(hip_frac) * stature_m
-    waist_rest_m = _girth_at_height_m(resting, faces, torso_trimask, waist_h_m)
     hip_rest_m = _girth_at_height_m(resting, faces, torso_trimask, hip_h_m)
 
     def waist_ratio(weight: float) -> float:
-        return _girth_at_height_m(scaled(weight), faces, torso_trimask, waist_h_m) / waist_rest_m
+        return ring_girth_m(scaled(weight)) / waist_rest_m
 
     if waist_ratio(PREGNANCY_MAX_WEIGHT) < target_ratio - PREGNANCY_RATIO_TOL:
-        raise SystemExit(
-            "REFUSE (aisha-anny-w1): waist ratio "
-            f"{waist_ratio(PREGNANCY_MAX_WEIGHT):.4f} at weight {PREGNANCY_MAX_WEIGHT} "
-            f"cannot reach target {target_ratio:.4f} (GA {gestational_weeks:g} wk); "
-            "the solve would need weight > 3.0."
-        )
-    lo, hi = 0.0, PREGNANCY_MAX_WEIGHT
-    for _ in range(PREGNANCY_BISECT_ITERS):
-        mid = (lo + hi) / 2.0
-        if waist_ratio(mid) < target_ratio:
-            lo = mid
-        else:
-            hi = mid
-    solved_weight = (lo + hi) / 2.0
+        # Capped, not refused: the authored maximum binds, so 1.0 ships with
+        # the residual recorded (same shape as the BMI weight-solve cap).
+        solved_weight = PREGNANCY_MAX_WEIGHT
+        capped = True
+    else:
+        lo, hi = 0.0, PREGNANCY_MAX_WEIGHT
+        for _ in range(PREGNANCY_BISECT_ITERS):
+            mid = (lo + hi) / 2.0
+            if waist_ratio(mid) < target_ratio:
+                lo = mid
+            else:
+                hi = mid
+        solved_weight = (lo + hi) / 2.0
+        capped = False
     solved = scaled(solved_weight)
-    achieved_waist = _girth_at_height_m(solved, faces, torso_trimask, waist_h_m) / waist_rest_m
-    if abs(achieved_waist - target_ratio) > PREGNANCY_RATIO_TOL:
-        raise SystemExit(
-            "REFUSE (aisha-anny-w1): bisection settled at weight "
-            f"{solved_weight:.4f} with waist ratio {achieved_waist:.4f}, missing "
-            f"target {target_ratio:.4f} by more than {PREGNANCY_RATIO_TOL}."
-        )
+    achieved_waist = ring_girth_m(solved) / waist_rest_m
     achieved_hip = _girth_at_height_m(solved, faces, torso_trimask, hip_h_m) / hip_rest_m
     if achieved_hip > PREGNANCY_HIP_RATIO_CAP:
         raise SystemExit(
@@ -943,10 +1031,12 @@ def solve_pregnancy_local_changes(
         "gestationalWeeks": gestational_weeks,
         "targetWaistRatio": target_ratio,
         "achievedWaistRatio": achieved_waist,
+        "residual": target_ratio - achieved_waist,
+        "capped": capped,
         "achievedHipRatio": achieved_hip,
         "waistGirthCm": {
             "weight0": waist_rest_m * 100.0,
-            "solved": _girth_at_height_m(solved, faces, torso_trimask, waist_h_m) * 100.0,
+            "solved": ring_girth_m(solved) * 100.0,
         },
         "hipGirthCm": {
             "weight0": hip_rest_m * 100.0,
@@ -954,41 +1044,202 @@ def solve_pregnancy_local_changes(
         },
         "waistHeightM": waist_h_m,
         "hipHeightM": hip_h_m,
-        "waistHeightStatureFraction": float(waist_frac),
+        "waistHeightStatureFraction": waist_h_m / stature_m,
         "hipHeightStatureFraction": float(hip_frac),
         "sfhApproxCm": sfh_approx_cm,
         "sfhBaseHeightM": sfh_base_h_m,
         "sfhNote": "approximate mesh distance for INTERGROWTH-21st comparison only, not a clinical measurement",
         "method": (
             "bisection on stomach-pregnant-incr (MakeHuman target bundled in "
-            "anny/data/mpfb2, CC0); waist = min torso convex-hull girth in "
-            "0.55-0.68 stature on the weight-0 body, hip = max in 0.44-0.54; "
-            "contour from torso-triangle/plane intersections (vertex binning "
-            "resolves partial rings on this mesh); arm/hand vertices excluded "
-            "by dominant skinning bone, never by x cut"
+            "anny/data/mpfb2, CC0), capped at the authored maximum 1.0 with "
+            "the residual recorded; waist = anny.Anthropometry's defined "
+            "waist vertex ring (WHO-site analogue) in the production frame, "
+            "weight 0 vs pregnant with every phenotype held fixed; hip = max "
+            "torso convex-hull girth in 0.44-0.54 stature with the "
+            "arm/hand-excluding dominant-bone mask, never an x cut"
         ),
         "citations": [MINT_CITATION, SFH_CITATION],
     }
     return weights, info
 
 
-_ABSOLUTE_CHECK_STATE: Optional[Tuple[Any, Any]] = None  # (triangulated model + local changes, Anthropometry)
+_GESTATION_SOLVE_STATES: Dict[str, Tuple[Any, Any]] = {}  # topology -> (triangulated model + local changes + all phenotypes, Anthropometry)
 
 
-def _absolute_check_state() -> Tuple[Any, Any]:
-    """Lazily create the (triangulated + local-changes model, Anthropometry)
-    pair the REPORTED-ONLY absolute check measures with. Separate from
-    _height_solve_state (which carries no local changes, so it cannot pose
-    the solved pregnant belly) so the shared solve contract is untouched."""
-    global _ABSOLUTE_CHECK_STATE
-    if _ABSOLUTE_CHECK_STATE is None:
+def _gestation_solve_state(topology: str) -> Tuple[Any, Any]:
+    """Lazily create the (triangulated model, Anthropometry) pair the
+    gestation-gated solves measure with, keyed by topology.
+
+    Triangulated production topology with all phenotypes and local changes,
+    so it carries the cupsize axis (which _height_solve_state lacks) and
+    poses the solved pregnant belly (which _height_solve_state cannot).
+    Separate from _height_solve_state so the shared height/BMI solve contract
+    is untouched, and instantiated only on the gestation path, so every
+    actor without gestational_weeks is byte-identical to before.
+    """
+    if topology not in _GESTATION_SOLVE_STATES:
         import anny
         with contextlib.redirect_stdout(io.StringIO()):
             model = anny.create_fullbody_model(
-                triangulate_faces=True, extrapolate_phenotypes=True, local_changes=True
+                topology=topology,
+                remove_unattached_vertices=True,
+                triangulate_faces=True,
+                extrapolate_phenotypes=True,
+                local_changes=True,
+                all_phenotypes=True,
             )
-        _ABSOLUTE_CHECK_STATE = (model, anny.Anthropometry(model))
-    return _ABSOLUTE_CHECK_STATE
+        _GESTATION_SOLVE_STATES[topology] = (model, anny.Anthropometry(model))
+    return _GESTATION_SOLVE_STATES[topology]
+
+
+def _gestation_forward(
+    model: Any,
+    anthropometry: Any,
+    values: Dict[str, float],
+    cupsize: float,
+    belly_weight: float,
+    height_macro: float,
+    target_height_m: float,
+) -> Tuple[Any, float]:
+    """Forward the gestation solve-state model; return (production-frame xyz, whole-body volume m^3).
+
+    `values` carries the solved BMI phenotype; only cupsize/height vary per
+    probe. The body is scaled to the authored stature (the production frame),
+    so volumes are comparable across cupsize probes: a stature-solved body.
+    """
+    import numpy as np
+    import torch
+
+    kw = dict(values)
+    kw["cupsize"] = cupsize
+    kw["height"] = height_macro
+    phenotype_kwargs = {
+        label: torch.tensor([kw[label]], dtype=model.dtype, device=model.device)
+        for label in model.phenotype_labels
+        if label in kw
+    }
+    local_changes_kwargs = {
+        label: torch.zeros((1,), dtype=model.dtype, device=model.device)
+        for label in model.local_change_labels
+    }
+    if PREGNANCY_LOCAL_CHANGE_LABEL in local_changes_kwargs:
+        local_changes_kwargs[PREGNANCY_LOCAL_CHANGE_LABEL] = torch.tensor(
+            [belly_weight], dtype=model.dtype, device=model.device
+        )
+    pose_parameters = torch.eye(4, dtype=model.dtype, device=model.device).reshape(1, 1, 4, 4).repeat(
+        1, model.bone_count, 1, 1
+    )
+    with torch.no_grad():
+        out = model(
+            pose_parameters=pose_parameters,
+            phenotype_kwargs=phenotype_kwargs,
+            local_changes_kwargs=local_changes_kwargs,
+        )
+    raw = out["vertices"].squeeze(dim=0).cpu()
+    transformed, _, _ = anny_raw_to_production_vertices(raw, target_height_m)
+    xyz = np.array(transformed)
+    volume_m3 = float(
+        anthropometry.volume(torch.tensor(xyz, dtype=torch.float32).unsqueeze(0))
+    )
+    return xyz, volume_m3
+
+
+_LAST_BREAST_SOLVE_INFO: Optional[Dict[str, Any]] = None  # set when the gestation-gated cupsize solve runs
+
+
+def _solve_breast_cupsize(
+    values: Dict[str, float],
+    gestational_weeks: float,
+    height_cm: float,
+    target_height_m: float,
+    topology: str,
+) -> Tuple[float, Dict[str, Any]]:
+    """Bisect the Anny cupsize macro so the breast-volume ratio hits r_b(GA).
+
+    Breast volume at cupsize c = whole-body volume(c) minus whole-body
+    volume(cupsize 0), every other phenotype and local change held fixed
+    (belly 0), stature-solved body. Bisection in [c0, 1.0] where c0 is the
+    value normalized_anny_phenotype maps today; caps at the authored maximum
+    1.0 with the residual recorded, no extrapolation.
+
+    Returns (solved cupsize, info). The info carries the tri-state
+    production-frame bodies at cupsize 0/c0/solved (belly 0) for the
+    regional cross-check the caller computes once the underbust plane is
+    measured; those arrays never reach the manifest (not JSON-serializable).
+    """
+    import numpy as np
+
+    model, anthropometry = _gestation_solve_state(topology)
+    c0 = float(values["cupsize"])
+    target_ratio = breast_target_ratio(gestational_weeks)
+    # The height contract state drops cupsize, so one macro serves every cup
+    # probe: stature is held constant while only the bust varies.
+    height_macro = _solve_height_macro(dict(values), height_cm)
+
+    xyz_0, vol_0 = _gestation_forward(
+        model, anthropometry, values, 0.0, 0.0, height_macro, target_height_m
+    )
+    xyz_c0, vol_c0 = _gestation_forward(
+        model, anthropometry, values, c0, 0.0, height_macro, target_height_m
+    )
+    breast_c0_m3 = vol_c0 - vol_0
+
+    def breast_ratio(cupsize: float) -> float:
+        _, vol = _gestation_forward(
+            model, anthropometry, values, cupsize, 0.0, height_macro, target_height_m
+        )
+        return (vol - vol_0) / breast_c0_m3
+
+    achieved_hi = breast_ratio(BREAST_MAX_CUP)
+    if achieved_hi < target_ratio - BREAST_RATIO_TOL:
+        solved = BREAST_MAX_CUP
+        achieved = achieved_hi
+        capped = True
+    else:
+        lo, hi = c0, BREAST_MAX_CUP
+        for _ in range(BREAST_BISECT_ITERS):
+            mid = (lo + hi) / 2.0
+            if breast_ratio(mid) < target_ratio:
+                lo = mid
+            else:
+                hi = mid
+        solved = (lo + hi) / 2.0
+        achieved = breast_ratio(solved)
+        capped = False
+    xyz_solved, vol_solved = _gestation_forward(
+        model, anthropometry, values, solved, 0.0, height_macro, target_height_m
+    )
+    info: Dict[str, Any] = {
+        "targetRatio": target_ratio,
+        "c0": c0,
+        "solvedCupsize": solved,
+        "achievedRatio": achieved,
+        "residual": target_ratio - achieved,
+        "capped": capped,
+        "breastVolumeMl": {
+            "cupsize0": 0.0,
+            "c0": breast_c0_m3 * 1e6,
+            "solved": (vol_solved - vol_0) * 1e6,
+        },
+        "wholeBodyVolumeLMl": {
+            "cupsize0": vol_0 * 1e3,
+            "c0": vol_c0 * 1e3,
+            "solved": vol_solved * 1e3,
+        },
+        "method": (
+            "bisection on the Anny cupsize macro against the breast-volume "
+            "ratio (whole-body Anthropometry.volume(c) minus volume(cupsize "
+            "0), belly 0, stature-solved body); capped at the authored "
+            "maximum 1.0, residual recorded, no extrapolation"
+        ),
+        "citations": [BREAST_CITATION],
+        "_tri_xyz_0": xyz_0,
+        "_tri_xyz_c0": xyz_c0,
+        "_tri_xyz_solved": xyz_solved,
+        "_tri_faces": np.asarray(model.faces.cpu()),
+        "_heightMacro": height_macro,
+    }
+    return solved, info
 
 
 def absolute_pregnancy_check(
@@ -996,20 +1247,22 @@ def absolute_pregnancy_check(
     pregnant_weight: float,
     gestational_weeks: float,
     target_height_m: float,
+    gestation_state: Tuple[Any, Any],
 ) -> Dict[str, Any]:
     """REPORTED-ONLY absolute waist check (never solved).
 
     Measures the solved pregnant waist with anny.Anthropometry's own waist
-    ring on the triangulated solve-state model (solved phenotype plus the
-    solved stomach-pregnant-incr weight, scaled to the authored stature, so
-    it describes the shipped body in the production frame) and reports it
-    beside the MINT cohort mean at the case's week -- linear 25->35 wk
-    interpolation, SD 7.1 cm at 35 wk -- as a z-score. A large |z| does not
-    refuse: the relative solve above is the gate, this number is context.
+    ring on the triangulated gestation solve-state model (solved phenotype,
+    solved cupsize, and solved stomach-pregnant-incr weight, scaled to the
+    authored stature, so it describes the shipped body in the production
+    frame) and reports it beside the MINT cohort mean at the case's week --
+    linear 25->35 wk interpolation, SD 7.1 cm at 35 wk -- as a z-score. A
+    large |z| does not refuse: the relative solve above is the gate, this
+    number is context.
     """
     import torch
 
-    model, anthropometry = _absolute_check_state()
+    model, anthropometry = gestation_state
     tri_kwargs = {
         label: torch.tensor([float(phenotype_kwargs[label].item())], dtype=model.dtype, device=model.device)
         for label in model.phenotype_labels
@@ -1033,6 +1286,240 @@ def absolute_pregnancy_check(
             "MINT linear 25->35 wk mean at the case week, SD 7.1 cm at 35 wk"
         ),
         "citations": [MINT_CITATION],
+    }
+
+
+def _production_forward_xyz(
+    model: Any,
+    pose_parameters: Any,
+    phenotype_kwargs: Any,
+    cupsize: float,
+    belly_weight: float,
+    target_height_m: float,
+) -> Any:
+    """Production-frame verts for one (cupsize, belly) state (gestation path only).
+
+    Every other phenotype is held at the solved values carried by
+    phenotype_kwargs; only cupsize and the stomach-pregnant-incr weight vary.
+    """
+    import numpy as np
+    import torch
+
+    kwargs = dict(phenotype_kwargs)
+    kwargs["cupsize"] = torch.tensor([cupsize], dtype=model.dtype, device=model.device)
+    local_changes_kwargs = {
+        label: (
+            torch.tensor([belly_weight], dtype=model.dtype, device=model.device)
+            if label == PREGNANCY_LOCAL_CHANGE_LABEL
+            else torch.zeros((1,), dtype=model.dtype, device=model.device)
+        )
+        for label in model.local_change_labels
+    }
+    with torch.no_grad():
+        out = model(
+            pose_parameters=pose_parameters,
+            phenotype_kwargs=kwargs,
+            local_changes_kwargs=local_changes_kwargs,
+        )
+    raw = out["vertices"].squeeze(dim=0).cpu()
+    transformed, _, _ = anny_raw_to_production_vertices(raw, target_height_m)
+    return np.array(transformed)
+
+
+def _signed_tet_sum_above_plane_m3(tri_xyz: Any, faces: Any, plane_h_m: float) -> float:
+    """Sum of signed tetra volumes for triangles with centroid above a plane.
+
+    float64 numpy reduction (deterministic); not a closed-mesh volume, but the
+    same triangle set is differenced across cupsize states, so the delta
+    isolates the regional change above the plane.
+    """
+    import numpy as np
+
+    tri = np.asarray(tri_xyz)[np.asarray(faces)]
+    sel = tri[:, :, 1].mean(axis=1) > plane_h_m
+    corner = tri[sel]
+    if corner.shape[0] == 0:
+        return 0.0
+    cross = np.cross(corner[:, 0, :], corner[:, 1, :])
+    return float((cross * corner[:, 2, :]).sum() / 6.0)
+
+
+def _assemble_breast_solve(
+    model: Any,
+    pose_parameters: Any,
+    phenotype_kwargs: Any,
+    breast_core: Dict[str, Any],
+    pregnancy_solve: Dict[str, Any],
+    shipped_xyz: Any,
+    target_height_m: float,
+    stature_m: float,
+) -> Dict[str, Any]:
+    """Bust/underbust girths on production-frame bodies + regional cross-check.
+
+    The guard pair is cup-isolating: (c0, belly 0) vs (solved cup, belly 0).
+    The underbust must change < 1% between exactly these two, proving the
+    cupsize solve grew the bust, not the ribcage (#581 was a ribcage
+    widening). The shipped (solved cup, solved belly) bust/underbust are
+    reported alongside for transparency: the belly fills the lower band, so
+    that comparison is belly-driven, not a cup defect.
+    """
+    import numpy as np
+
+    c0 = float(breast_core["c0"])
+    solved_cup = float(breast_core["solvedCupsize"])
+    torso_mask = _torso_vertex_mask(model)
+    faces = np.asarray(model.faces.cpu())
+    torso_trimask = _torso_face_mask(torso_mask, faces)
+
+    def profile(xyz: Any, lo_f: float, hi_f: float) -> Dict[float, float]:
+        fracs = np.arange(lo_f, hi_f + 1e-12, BREAST_GIRTH_FRAC_STEP)
+        return {
+            round(float(frac), 4): _girth_at_height_m(
+                xyz, faces, torso_trimask, float(frac) * stature_m
+            )
+            * 100.0
+            for frac in fracs
+        }
+
+    ring_h_m = float(pregnancy_solve["waistHeightM"])
+
+    ref_xyz = _production_forward_xyz(
+        model, pose_parameters, phenotype_kwargs, c0, 0.0, target_height_m
+    )
+    sol0_xyz = _production_forward_xyz(
+        model, pose_parameters, phenotype_kwargs, solved_cup, 0.0, target_height_m
+    )
+    cup0_xyz = _production_forward_xyz(
+        model, pose_parameters, phenotype_kwargs, 0.0, 0.0, target_height_m
+    )
+
+    def bust_and_underbust(xyz: Any) -> Dict[str, float]:
+        bust_prof = profile(xyz, BREAST_BUST_FRAC_RANGE[0], BREAST_BUST_FRAC_RANGE[1])
+        bust_f = max(bust_prof, key=bust_prof.get)
+        ub_prof = profile(xyz, ring_h_m / stature_m, bust_f)
+        ub_f = min(ub_prof, key=ub_prof.get)
+        return {
+            "bustCm": float(bust_prof[bust_f]),
+            "bustStatureFraction": float(bust_f),
+            "bustHeightM": float(bust_f) * stature_m,
+            "underbustCm": float(ub_prof[ub_f]),
+            "underbustStatureFraction": float(ub_f),
+            "underbustHeightM": float(ub_f) * stature_m,
+        }
+
+    ref = bust_and_underbust(ref_xyz)
+    sol0 = bust_and_underbust(sol0_xyz)
+    cup0 = bust_and_underbust(cup0_xyz)
+    shipped = bust_and_underbust(np.asarray(shipped_xyz))
+
+    underbust_change = (sol0["underbustCm"] - ref["underbustCm"]) / ref["underbustCm"]
+    if abs(underbust_change) > BREAST_UNDERBUST_CHANGE_CAP:
+        raise SystemExit(
+            "REFUSE (aisha-anny T1): cupsize solve moved the underbust "
+            f"{underbust_change * 100.0:.3f}% "
+            f"({ref['underbustCm']:.3f} -> {sol0['underbustCm']:.3f} cm), above the "
+            f"{BREAST_UNDERBUST_CHANGE_CAP * 100.0:.0f}% ribcage guard: the bust growth "
+            "widened the ribcage (#581). Numbers reported, no tuning."
+        )
+
+    flatness = cup0["bustCm"] / cup0["underbustCm"]
+    flat = flatness <= BREAST_FLATNESS_CAP
+
+    # Regional cross-check on the tri-state bodies (same production frame):
+    # volume above the reference underbust plane, cupsize-0 region subtracted.
+    plane_h_m = float(ref["underbustHeightM"])
+    tri_faces = np.asarray(breast_core["_tri_faces"])
+    region_0 = _signed_tet_sum_above_plane_m3(breast_core["_tri_xyz_0"], tri_faces, plane_h_m)
+    region_c0 = _signed_tet_sum_above_plane_m3(breast_core["_tri_xyz_c0"], tri_faces, plane_h_m)
+    region_sol = _signed_tet_sum_above_plane_m3(breast_core["_tri_xyz_solved"], tri_faces, plane_h_m)
+    regional_c0_ml = (region_c0 - region_0) * 1e6
+    regional_sol_ml = (region_sol - region_0) * 1e6
+    regional_ratio = regional_sol_ml / regional_c0_ml
+    whole_sol_ml = float(breast_core["breastVolumeMl"]["solved"])
+    regional_agreement_ml = abs(regional_sol_ml - whole_sol_ml)
+    if flat:
+        volume_method = (
+            "whole-body Anthropometry.volume difference drove the bisection: "
+            "the zero-cup chest is flat "
+            f"(cupsize-0 bust/underbust = {flatness:.4f} <= {BREAST_FLATNESS_CAP}), "
+            "so V(c) - V(0) isolates the breast."
+        )
+    else:
+        volume_method = (
+            "whole-body Anthropometry.volume difference drove the bisection; "
+            "the zero-cup chest is not flat "
+            f"(cupsize-0 bust/underbust = {flatness:.4f} > {BREAST_FLATNESS_CAP}), "
+            "so the regional above-underbust integral (same cupsize-0 region "
+            "subtracted) is reported as a cross-check and agrees to within "
+            f"{regional_agreement_ml:.2f} mL "
+            f"(regional ratio {regional_ratio:.5f} vs whole-body "
+            f"{breast_core['achievedRatio']:.5f})."
+        )
+
+    shipped_ub_change = (shipped["underbustCm"] - ref["underbustCm"]) / ref["underbustCm"]
+    return {
+        "citation": BREAST_CITATION,
+        "targetNote": BREAST_LOWER_BOUND_NOTE,
+        "gestationalWeeks": float(pregnancy_solve["gestationalWeeks"]),
+        "targetRatio": float(breast_core["targetRatio"]),
+        "baselineWeek12Ml": BREAST_WEEK_LO_ML,
+        "week40Ml": BREAST_WEEK_HI_ML,
+        "c0": c0,
+        "solvedCupsize": solved_cup,
+        "achievedRatio": float(breast_core["achievedRatio"]),
+        "residual": float(breast_core["residual"]),
+        "capped": bool(breast_core["capped"]),
+        "breastVolumeMl": {
+            "cupsize0": 0.0,
+            "c0": float(breast_core["breastVolumeMl"]["c0"]),
+            "solved": whole_sol_ml,
+        },
+        "regionVolumeAboveUnderbustLMl": {
+            "cupsize0": region_0 * 1e3,
+            "c0": region_c0 * 1e3,
+            "solved": region_sol * 1e3,
+        },
+        "regionalBreastVolumeMl": {
+            "c0": regional_c0_ml,
+            "solved": regional_sol_ml,
+        },
+        "regionalAchievedRatio": float(regional_ratio),
+        "underbustPlaneHeightM": plane_h_m,
+        "volumeMethod": volume_method,
+        "bustGirthCm": {
+            "nonPregnant": ref["bustCm"],
+            "solved": sol0["bustCm"],
+        },
+        "underbustGirthCm": {
+            "nonPregnant": ref["underbustCm"],
+            "solved": sol0["underbustCm"],
+        },
+        "underbustChangePct": underbust_change * 100.0,
+        "bustHeightM": {
+            "nonPregnant": ref["bustHeightM"],
+            "solved": sol0["bustHeightM"],
+        },
+        "cupsizeZeroBustGirthCm": cup0["bustCm"],
+        "cupsizeZeroUnderbustGirthCm": cup0["underbustCm"],
+        "flatnessRatioCup0BustOverUnderbust": float(flatness),
+        "flatZeroCupChest": bool(flat),
+        "shippedBustGirthCm": shipped["bustCm"],
+        "shippedUnderbustGirthCm": shipped["underbustCm"],
+        "shippedUnderbustChangePct": shipped_ub_change * 100.0,
+        "shippedNote": (
+            "shipped state carries the solved belly, which fills the lower "
+            "underbust band; its underbust change vs non-pregnant is "
+            "belly-driven, not a cup defect (cup-isolated change above)."
+        ),
+        "method": (
+            "convex-hull torso girths on production-frame bodies (arm/hand "
+            "vertices excluded by dominant skinning bone, never by x cut); "
+            "bust = max girth in 0.70-0.78 stature, underbust = min girth "
+            "between the Anthropometry waist-ring height and the bust height; "
+            "cup-isolating pair (c0 vs solved cup, both belly 0) guards the "
+            "ribcage, shipped pair reported for transparency"
+        ),
+        "citations": [BREAST_CITATION],
     }
 
 
@@ -1062,6 +1549,21 @@ def normalized_anny_phenotype(params: Dict[str, Any], labels: Sequence[str], dty
             values["gender"] = 0.5
     if "age" in values:
         values["age"] = anny_age_for_years(age_years)
+    # aisha-anny T1: the cupsize/firmness/ancestry defaults resolve here,
+    # BEFORE the weight and cupsize solves below, so the gestation-gated
+    # solves bisect on the true phenotype, not the 0.5-neutral defaults.
+    # These labels are dropped by the 6-label height/BMI contract state, so
+    # resolving them earlier is byte-identical for every actor.
+    if "cupsize" in values:
+        values["cupsize"] = 0.08 if age_years < 13 else 0.35
+    if "firmness" in values:
+        values["firmness"] = 0.55
+    if "african" in values:
+        values["african"] = float(phenotype.get("african", 0.18))
+    if "asian" in values:
+        values["asian"] = float(phenotype.get("asian", 0.22))
+    if "caucasian" in values:
+        values["caucasian"] = float(phenotype.get("caucasian", 0.60))
     global _LAST_WEIGHT_SOLVE_INFO
     _LAST_WEIGHT_SOLVE_INFO = None
     if "weight" in values:
@@ -1073,20 +1575,30 @@ def normalized_anny_phenotype(params: Dict[str, Any], labels: Sequence[str], dty
             _LAST_WEIGHT_SOLVE_INFO = weight_info
         else:
             values["weight"] = max(0.08, min(0.95, (bmi - 13.5) / 23.0))
+    # aisha-anny T1: the cupsize solve runs in the same gestation gate, AFTER
+    # the weight solve (order: BMI weight, then cupsize, then the belly -- the
+    # waist solve re-checks its ratio after the cup change) and BEFORE the
+    # height solve below (the height contract state drops cupsize, so the
+    # solved cup cannot move the height macro: byte-identical stature).
+    global _LAST_BREAST_SOLVE_INFO
+    _LAST_BREAST_SOLVE_INFO = None
+    if "cupsize" in values:
+        if isinstance(phenotype, dict) and phenotype.get("gestational_weeks") is not None:
+            weeks_for_breast = _gestational_weeks_or_none(phenotype)
+            assert weeks_for_breast is not None  # gated on non-None above
+            solved_cup, breast_info = _solve_breast_cupsize(
+                values,
+                weeks_for_breast,
+                height_cm,
+                height_cm / 100.0,
+                str(phenotype.get("anny_topology") or params.get("anny_topology") or "default-noeyes-notongue"),
+            )
+            values["cupsize"] = solved_cup
+            _LAST_BREAST_SOLVE_INFO = breast_info
     if "muscle" in values:
         values["muscle"] = 0.32 if ("slender" in build or "asthma" in build) else 0.42 if role == "parent" else 0.5
     if "proportions" in values:
         values["proportions"] = 0.42 if age_years < 12 else 0.5
-    if "cupsize" in values:
-        values["cupsize"] = 0.08 if age_years < 13 else 0.35
-    if "firmness" in values:
-        values["firmness"] = 0.55
-    if "african" in values:
-        values["african"] = float(phenotype.get("african", 0.18))
-    if "asian" in values:
-        values["asian"] = float(phenotype.get("asian", 0.22))
-    if "caucasian" in values:
-        values["caucasian"] = float(phenotype.get("caucasian", 0.60))
     if "height" in values:
         if height_cm_authored:
             # Solved against the model's own anthropometry last, because the stature a
@@ -1148,25 +1660,73 @@ def build_real_anny_body(params: Dict[str, Any]) -> Dict[str, Any]:
         ),
     }
     weight_solve = _LAST_WEIGHT_SOLVE_INFO
+    breast_solve_core = _LAST_BREAST_SOLVE_INFO
     gestational_weeks = _gestational_weeks_or_none(params.get("phenotype", {}))
     pregnancy_solve: Optional[Dict[str, Any]] = None
     absolute_check: Optional[Dict[str, Any]] = None
+    breast_solve: Optional[Dict[str, Any]] = None
     if gestational_weeks is None:
         local_changes_kwargs = {label: torch.zeros((1,), dtype=model.dtype, device=model.device) for label in model.local_change_labels}
     else:
+        import numpy as np
+
         target_height_m = float(params.get("phenotype", {}).get("height_cm", 170)) / 100.0
+        gestation_state = _gestation_solve_state(topology)
+        if breast_solve_core is None:
+            raise SystemExit(
+                "REFUSE (aisha-anny T1): gestation path reached the belly solve "
+                "with no cupsize solve recorded; normalized_anny_phenotype must "
+                "solve cupsize (BMI weight, then cupsize, then belly) first."
+            )
         solved_weights, pregnancy_solve = solve_pregnancy_local_changes(
-            model, phenotype_kwargs, gestational_weeks, target_height_m
+            gestation_state, phenotype_kwargs, gestational_weeks, target_height_m
         )
+        # T1 order gate: the belly solve consumed the solved cupsize. Prove
+        # the cup change did not move the waist the belly was solved against:
+        # the waist ratio at (c0, solved belly) must match the achieved ratio.
+        # (Cupsize provably leaves the Anthropometry ring untouched, so this
+        # passes without a second bisection; it stays as the guard.)
+        tri_model, tri_anthropometry = gestation_state
+        values_float = {
+            label: float(phenotype_kwargs[label].item())
+            for label in tri_model.phenotype_labels
+            if label in phenotype_kwargs
+        }
+        belly_w = float(solved_weights[PREGNANCY_LOCAL_CHANGE_LABEL])
+        xyz_c0belly, _vol_c0belly = _gestation_forward(
+            tri_model,
+            tri_anthropometry,
+            values_float,
+            float(breast_solve_core["c0"]),
+            belly_w,
+            float(breast_solve_core["_heightMacro"]),
+            target_height_m,
+        )
+        waist_c0belly_m = float(
+            tri_anthropometry.waist_circumference(
+                torch.tensor(np.asarray(xyz_c0belly), dtype=torch.float32).unsqueeze(0)
+            )
+        )
+        ratio_c0belly = waist_c0belly_m / (
+            float(pregnancy_solve["waistGirthCm"]["weight0"]) / 100.0
+        )
+        if abs(ratio_c0belly - float(pregnancy_solve["achievedWaistRatio"])) > 0.001:
+            raise SystemExit(
+                "REFUSE (aisha-anny T1 order): waist ratio at c0 cup "
+                f"({ratio_c0belly:.5f}) differs from the solved-cup achieved ratio "
+                f"({float(pregnancy_solve['achievedWaistRatio']):.5f}): the cup change "
+                "moved the waist, so the belly must be re-solved."
+            )
         local_changes_kwargs = {
-            label: torch.tensor([solved_weights[label]], dtype=model.dtype, device=model.device)
+            label: torch.tensor([solved_weights.get(label, 0.0)], dtype=model.dtype, device=model.device)
             for label in model.local_change_labels
         }
         absolute_check = absolute_pregnancy_check(
             phenotype_kwargs,
-            solved_weights[PREGNANCY_LOCAL_CHANGE_LABEL],
+            belly_w,
             gestational_weeks,
             target_height_m,
+            gestation_state,
         )
 
     with torch.no_grad():
@@ -1188,6 +1748,21 @@ def build_real_anny_body(params: Dict[str, Any]) -> Dict[str, Any]:
     width = max(max_x - min_x, 1e-6)
     height = max(max_y - min_y, 1e-6)
     uvs = [((x - min_x) / width, (y - min_y) / height) for x, y, _z in transformed]
+
+    if gestational_weeks is not None:
+        # Cup-isolating bust/underbust pair (c0 vs solved cup, both belly 0)
+        # plus the shipped pair for transparency; refuses on a ribcage move.
+        assert pregnancy_solve is not None and breast_solve_core is not None
+        breast_solve = _assemble_breast_solve(
+            model,
+            pose_parameters,
+            phenotype_kwargs,
+            breast_solve_core,
+            pregnancy_solve,
+            transformed,
+            target_height,
+            target_height,
+        )
 
     return {
         "vertices": transformed,
@@ -1216,6 +1791,7 @@ def build_real_anny_body(params: Dict[str, Any]) -> Dict[str, Any]:
             "role": role_material_hints(params, phenotype),
         },
         **({"pregnancy_solve": pregnancy_solve} if pregnancy_solve is not None else {}),
+        **({"breast_solve": breast_solve} if breast_solve is not None else {}),
         **({"age_solve": age_solve} if age_solve is not None else {}),
         **({"weight_solve": weight_solve} if weight_solve is not None else {}),
         **({"absolute_check": absolute_check} if absolute_check is not None else {}),
@@ -1276,6 +1852,7 @@ def write_manifest(params: Dict[str, Any], mesh: Dict[str, Any], out_path: str, 
     uses_real_anny = source.get("kind") == "real_anny_forward_pass"
     fallback_reason: Optional[str] = mesh.get("fallback_reason") if isinstance(mesh.get("fallback_reason"), str) else None
     pregnancy_solve = mesh.get("pregnancy_solve") if isinstance(mesh.get("pregnancy_solve"), dict) else None
+    breast_solve = mesh.get("breast_solve") if isinstance(mesh.get("breast_solve"), dict) else None
     age_solve = mesh.get("age_solve") if isinstance(mesh.get("age_solve"), dict) else None
     weight_solve = mesh.get("weight_solve") if isinstance(mesh.get("weight_solve"), dict) else None
     absolute_check = mesh.get("absolute_check") if isinstance(mesh.get("absolute_check"), dict) else None
@@ -1301,6 +1878,7 @@ def write_manifest(params: Dict[str, Any], mesh: Dict[str, Any], out_path: str, 
         "phenotype_summary": params.get("phenotype", {}),
         "material_hints": mesh.get("material_hints", {}),
         **({"pregnancySolve": pregnancy_solve} if pregnancy_solve is not None else {}),
+        **({"breastSolve": breast_solve} if breast_solve is not None else {}),
         **({"ageSolve": age_solve} if age_solve is not None else {}),
         **({"weightSolve": weight_solve} if weight_solve is not None else {}),
         **({"absoluteCheck": absolute_check} if absolute_check is not None else {}),

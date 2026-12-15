@@ -5,10 +5,11 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 /**
- * Runs the Anny pregnancy/age/BMI python suite (generate_mesh_pregnancy_test.py
- * pins for the aisha-anny-w1 pregnancy solve plus the aisha-anny-body age-map
- * and weight-solve/absoluteCheck blocks) so pre-push gates it; before this
- * nothing in the repo invoked it.
+ * Runs the Anny pregnancy/age/BMI/breast python suite (generate_mesh_pregnancy_test pins
+ * for the aisha-anny T0 waist-ring site + T1 cupsize solve, the aisha-anny-w1
+ * hip counterweight, and the aisha-anny-body age-map and weight-solve/
+ * absoluteCheck blocks) so pre-push gates it; before this nothing in the
+ * repo invoked it.
  * Same mise spawn as the teeth-swap python suites: python comes from the
  * repo's mise config.
  */
@@ -29,6 +30,6 @@ describe("anny generate_mesh python suite", () => {
     );
     const tail = `${proc.stdout ?? ""}${proc.stderr ?? ""}`.slice(-3000);
     expect(proc.status, tail).toBe(0);
-    expect(tail).toMatch(/Ran 6 tests/);
+    expect(tail).toMatch(/Ran 9 tests/);
   });
 });

@@ -52,18 +52,30 @@ export const obPreeclampsiaScenario = draftScenario({
         skin_tone: "warm_light",
         eye_color: "brown",
         // Gestation drives Anny's stomach-pregnant-incr local change. generate_mesh.py
-        // solves its weight (2.5625 for this body) so that waist girth over the
-        // non-pregnant waist is 1.190, the MINT cohort tape ratio at 34 vs 15 weeks
-        // (Ramirez et al., Eur J Clin Nutr 2026;80:833, PMC13493314, Table 2: 85.6 /
-        // 94.3 / 102.7 cm at 15 / 25 / 35 wk). Hip ratio is capped at 1.023. The solve
-        // is deterministic: same case, same weight. It is recorded in
+        // solves its weight against Anny's own waist ring (WHO-site analogue):
+        // the 1.190 MINT tape ratio at 34 vs 15 weeks needs a belly of ~1.09,
+        // past the authored maximum, so 1.0 ships capped (Anthropometry waist
+        // 81.54 -> 95.50 cm, achieved 1.171, residual recorded, no
+        // extrapolation). MINT: Ramirez et al., Eur J Clin Nutr 2026;80:833,
+        // PMC13493314, Table 2 (85.6 / 94.3 / 102.7 cm at 15 / 25 / 35 wk);
+        // hip ratio capped at 1.023; the reported-only absolute check lands at
+        // 95.5 cm (MINT 101.86, z = -0.90). The solve is deterministic: same
+        // case, same weight. It is recorded in
         // ob_patient_aisha_v1.anny_manifest.json#pregnancySolve.
+        // The bust grows with pregnancy: cupsize is bisected so the
+        // Anthropometry breast-volume ratio (V(c) - V(cupsize 0)) hits 1.187
+        // at 34 wk (Wunderle et al., Sci Rep 2020;10:5171, PMC7083828, CGATE
+        // n=100: 413.1 mL at week 12, 511.6 mL at week 40; 1.187 is relative
+        // to week 12, a lower bound against non-pregnant). Solved cupsize
+        // 0.4152 from the 0.35 adult baseline (residual ~0.00001, uncapped);
+        // the cup-isolated underbust moves under 0.001%, so the ribcage is
+        // untouched. Recorded in ob_patient_aisha_v1.anny_manifest.json#breastSolve.
         // Age maps piecewise-linear through the MakeHuman-anchored (years, macro)
         // points (34 y -> 0.7128, not 34/90); the Anny weight macro is bisected
         // against the model's own BMI tape and caps at the authored maximum 1.0
         // (target BMI 24, achieved 22.15, residual recorded, no extrapolation).
-        // Both are recorded in the manifest (#ageSolve, #weightSolve) beside the
-        // reported-only MINT absolute check (#absoluteCheck).
+        // Both are recorded in the manifest (#ageSolve, #weightSolve, #breastSolve)
+        // beside the reported-only MINT absolute check (#absoluteCheck).
         gestational_weeks: 34,
         african: 0.05,
         asian: 0.3,

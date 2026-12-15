@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
-"""Pin for the aisha-anny-w1 pregnancy solve in generate_mesh.py.
+"""Pin for the aisha-anny T0 waist-site fix + T1 cupsize solve in generate_mesh.py.
 
 Proves, from the committed artifacts plus the pure dispatch helpers (no Anny
 model in the loop, so this runs in seconds):
-  1. ob_patient_aisha_v1's manifest carries a SOLVED stomach-pregnant-incr
-     weight in (0, 3], an achieved waist ratio within 0.005 of the 1.190
-     MINT target, and a hip ratio at or below the 1.023 counterweight cap.
-  2. An actor with no gestational_weeks takes the all-zero local-changes
+  1. ob_patient_aisha_v1's manifest carries a stomach-pregnant-incr weight
+     capped at the authored maximum 1.0 (T0 Anthropometry waist-ring site;
+     the 1.190 MINT target needs ~1.09, so the cap binds with the residual
+     recorded), a hip ratio at or below the 1.023 counterweight cap, and
+     an absoluteCheck back near MINT.
+  2. ob_patient_aisha_v1's manifest carries a SOLVED cupsize (T1 Wunderle
+     breast-volume ratio 1.187 at 34 wk, a lower bound vs non-pregnant)
+     with the achieved ratio within 0.005 of target (or capped), and a
+     cup-isolated underbust change under 1% (no ribcage widening).
+  3. An actor with no gestational_weeks takes the all-zero local-changes
      path (byte-identical to before the solve existed).
 
 Run: python3 tools/openclinxr/asset-pipeline/anny/generate_mesh_pregnancy_test.py
@@ -49,15 +55,25 @@ class PregnancySolvePinTest(unittest.TestCase):
         solve = manifest.get("pregnancySolve")
         self.assertIsInstance(solve, dict)
         assert isinstance(solve, dict)
+        # T0 site (Anny waist ring): the 1.190 MINT target needs a belly of
+        # ~1.09, past the authored maximum, so the cap binds at 1.0 with the
+        # residual recorded -- never an extrapolated belly.
         weight = solve["localChanges"]["stomach-pregnant-incr"]
-        self.assertGreater(weight, 0.0)
-        self.assertLessEqual(weight, 3.0)
+        self.assertEqual(weight, 1.0)
+        self.assertTrue(solve["capped"])
         self.assertEqual(solve["gestationalWeeks"], 34)
         # MINT Table 2 linear interpolation at 34 wk: 101.86/85.6.
         self.assertAlmostEqual(solve["targetWaistRatio"], 101.86 / 85.6, places=6)
-        self.assertLessEqual(abs(solve["achievedWaistRatio"] - 1.190), 0.005)
+        self.assertAlmostEqual(
+            solve["residual"],
+            solve["targetWaistRatio"] - solve["achievedWaistRatio"],
+            places=9,
+        )
+        self.assertGreater(solve["residual"], 0.0)
         self.assertLessEqual(solve["achievedHipRatio"], 1.023)
         self.assertEqual(len(solve["citations"]), 2)
+        # Anny's own ring tape on the capped belly, back in a sane band.
+        self.assertGreater(solve["waistGirthCm"]["solved"], solve["waistGirthCm"]["weight0"])
 
     def test_aisha_params_come_from_the_case_phenotype(self) -> None:
         manifest = read_manifest(AISHA_MANIFEST)
@@ -110,6 +126,9 @@ class PregnancySolvePinTest(unittest.TestCase):
             (check["solvedPregnantWaistCm"] - check["mintWaistCm"]) / 7.1,
             places=9,
         )
+        # T0 ring site: the capped belly lands back near the MINT mean
+        # (z = 3.26 at the old 2.5625 min-girth site).
+        self.assertLess(abs(check["zScore"]), 1.5)
 
     def test_target_ratio_dispatch_is_pure_and_gestation_gated(self) -> None:
         self.assertIsNone(GEN_MESH.pregnancy_target_ratio({}))
@@ -122,6 +141,95 @@ class PregnancySolvePinTest(unittest.TestCase):
         self.assertAlmostEqual(GEN_MESH.mint_waist_cm(15.0), 85.6, places=9)
         self.assertAlmostEqual(GEN_MESH.mint_waist_cm(25.0), 94.3, places=9)
         self.assertAlmostEqual(GEN_MESH.mint_waist_cm(35.0), 102.7, places=9)
+
+    def test_breast_target_ratio_dispatch_is_pure(self) -> None:
+        # Wunderle CGATE means: (413.1 + (w-12)/28*98.5)/413.1; 1.187 at 34 wk.
+        self.assertAlmostEqual(
+            GEN_MESH.breast_target_ratio(34.0),
+            (413.1 + (34.0 - 12.0) / 28.0 * 98.5) / 413.1,
+            places=9,
+        )
+        self.assertAlmostEqual(GEN_MESH.breast_target_ratio(34.0), 1.1873465, places=6)
+        self.assertAlmostEqual(GEN_MESH.breast_target_ratio(12.0), 1.0, places=9)
+        self.assertAlmostEqual(
+            GEN_MESH.breast_target_ratio(40.0), 511.6 / 413.1, places=9
+        )
+        # Outside the measured [12, 40] band the target refuses loudly.
+        with self.assertRaises(SystemExit):
+            GEN_MESH.breast_target_ratio(11.9)
+        with self.assertRaises(SystemExit):
+            GEN_MESH.breast_target_ratio(40.1)
+
+    def test_aisha_manifest_breast_solve(self) -> None:
+        manifest = read_manifest(AISHA_MANIFEST)
+        solve = manifest.get("breastSolve")
+        self.assertIsInstance(solve, dict)
+        assert isinstance(solve, dict)
+        # 1.187 at 34 wk, relative to week 12: a lower bound vs non-pregnant.
+        self.assertAlmostEqual(
+            solve["targetRatio"],
+            (413.1 + (34.0 - 12.0) / 28.0 * 98.5) / 413.1,
+            places=9,
+        )
+        self.assertIn("LOWER BOUND", solve["targetNote"])
+        # Baseline is today's mapped adult cupsize; the solve stays in [c0, 1.0].
+        self.assertEqual(solve["c0"], 0.35)
+        self.assertGreater(solve["solvedCupsize"], 0.35)
+        self.assertLessEqual(solve["solvedCupsize"], 1.0)
+        # Achieved within tolerance, or capped with the residual recorded.
+        self.assertTrue(
+            abs(solve["achievedRatio"] - solve["targetRatio"]) <= 0.005
+            or (
+                solve["capped"]
+                and solve["residual"]
+                == solve["targetRatio"] - solve["achievedRatio"]
+            )
+        )
+        self.assertFalse(solve["capped"])
+        vols = solve["breastVolumeMl"]
+        self.assertGreater(vols["c0"], 0.0)
+        self.assertGreater(vols["solved"], vols["c0"])
+        self.assertAlmostEqual(
+            vols["solved"] / vols["c0"], solve["achievedRatio"], places=9
+        )
+        # Bust grows on the cup-isolated pair (both belly 0).
+        self.assertGreater(
+            solve["bustGirthCm"]["solved"], solve["bustGirthCm"]["nonPregnant"]
+        )
+        # Zero-cup chest is not flat: the regional definition is cross-reported.
+        self.assertGreater(solve["flatnessRatioCup0BustOverUnderbust"], 1.03)
+        self.assertFalse(solve["flatZeroCupChest"])
+        self.assertIn("not flat", solve["volumeMethod"])
+        self.assertAlmostEqual(
+            solve["regionalAchievedRatio"], solve["achievedRatio"], delta=0.01
+        )
+        self.assertEqual(len(solve["citations"]), 1)
+
+    def test_aisha_cupsize_leaves_underbust_unchanged(self) -> None:
+        manifest = read_manifest(AISHA_MANIFEST)
+        solve = manifest.get("breastSolve")
+        self.assertIsInstance(solve, dict)
+        assert isinstance(solve, dict)
+        # The ribcage guard: cup-isolated underbust change under 1%
+        # (#581 widened the ribcage instead of growing the bust).
+        self.assertLess(abs(solve["underbustChangePct"]), 1.0)
+        self.assertAlmostEqual(
+            solve["underbustGirthCm"]["solved"],
+            solve["underbustGirthCm"]["nonPregnant"],
+            delta=0.01,
+        )
+        # Cupsize-0 bust is reported; flatness compares it to the underbust.
+        self.assertGreater(solve["cupsizeZeroBustGirthCm"], 0.0)
+        self.assertAlmostEqual(
+            solve["flatnessRatioCup0BustOverUnderbust"],
+            solve["cupsizeZeroBustGirthCm"]
+            / solve["cupsizeZeroUnderbustGirthCm"],
+            places=9,
+        )
+        # Shipped pair (solved belly) is reported for transparency and is
+        # belly-driven, not a cup defect.
+        self.assertGreater(solve["shippedUnderbustChangePct"], 1.0)
+        self.assertIn("belly-driven", solve["shippedNote"])
 
     def test_actor_without_gestation_has_all_local_changes_zero(self) -> None:
         manifest = read_manifest(PEDS_PARENT_MANIFEST)
