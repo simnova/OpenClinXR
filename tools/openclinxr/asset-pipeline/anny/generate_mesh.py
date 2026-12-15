@@ -396,6 +396,425 @@ def _solve_height_macro(values: Dict[str, float], height_cm: float) -> float:
     return (lo + hi) / 2.0
 
 
+# ---------------------------------------------------------------------------
+# aisha-anny-w1: third-trimester belly solved against measured tape data.
+#
+# build_real_anny_body sets every Anny local change to zero. When the case
+# phenotype carries gestational_weeks, the "stomach-pregnant-incr" MakeHuman
+# target (bundled in anny/data/mpfb2, CC0) is set to a weight SOLVED by
+# bisection against the MINT cohort waist means; every other local change
+# stays 0. Without gestational_weeks the zero path below is untouched, so
+# every other actor's output is byte-identical to before.
+#
+# Measured target (MINT cohort, Ramirez et al., Eur J Clin Nutr 2026;80:833,
+# PMC13493314, Table 2, tape waist at WHO site, cohort baseline 33 y,
+# 163.8 cm, BMI 25): waist mean 85.6 cm at 15 wk, 94.3 at 25 wk, 102.7 at
+# 35 wk; hip 103.3 / 105.2 / 105.7. Target ratio r(GA) = W(GA)/W(15) with W
+# linearly interpolated (34 wk -> 101.86/85.6 = 1.190). Hip counterweight:
+# hip ratio must stay <= 105.7/103.3 = 1.023.
+#
+# Measurement is on the mesh in the production frame (both bodies after the
+# stature scale, sharing anny_raw_to_production_vertices with the shipped
+# OBJ): waist height = height of MINIMUM torso girth on the weight-0 body
+# within 0.55-0.68 of stature; hip height = MAXIMUM torso girth within
+# 0.44-0.54. Girth = perimeter of the 2D convex hull (tape over
+# concavities) of the torso cross-section in a +-6 mm horizontal slice,
+# excluding arm/hand vertices by Anny skinning weights (dominant bone),
+# never by an x cut. The contour is built from torso-triangle/plane
+# intersections rather than binned vertices: on this mesh a +-6 mm vertex
+# bin resolves partial rings (measured 53 cm vs 68 cm on adjacent 5 mm
+# steps at the waist), so binning cannot hold the 0.005 solve tolerance;
+# the triangle contour is the same tape quantity without binning
+# quantization. Symphysis-fundal height is REPORTED only (never solved): the
+# straight-line distance on the anterior midline from the hip-height surface
+# point to the highest point whose forward displacement vs weight 0 exceeds
+# 5 mm, for comparison with INTERGROWTH-21st (median 33.2 cm at 34 wk,
+# 3rd-97th 29.5-36.5; Papageorghiou BMJ 2016;355:i5662). It is labelled
+# approximate: a mesh distance, not a clinical measurement.
+# ---------------------------------------------------------------------------
+
+PREGNANCY_LOCAL_CHANGE_LABEL = "stomach-pregnant-incr"
+PREGNANCY_MAX_WEIGHT = 3.0
+PREGNANCY_RATIO_TOL = 0.005
+PREGNANCY_WAIST_FRAC_RANGE = (0.55, 0.68)
+PREGNANCY_HIP_FRAC_RANGE = (0.44, 0.54)
+PREGNANCY_FRAC_STEP = 0.005
+PREGNANCY_SLICE_HALF_M = 0.006
+PREGNANCY_MIDLINE_HALF_M = 0.012
+PREGNANCY_FWD_DISP_MIN_M = 0.005
+PREGNANCY_BISECT_ITERS = 25
+MINT_WAIST_CM_BY_WEEK = ((15.0, 85.6), (25.0, 94.3), (35.0, 102.7))
+MINT_WAIST_W15_CM = 85.6
+PREGNANCY_HIP_RATIO_CAP = 1.023  # 105.7/103.3
+MINT_CITATION = (
+    "Ramirez et al., MINT cohort, Eur J Clin Nutr 2026;80:833, PMC13493314, Table 2 "
+    "(tape waist at WHO site; cohort baseline 33 y, 163.8 cm, BMI 25; waist means "
+    "85.6/94.3/102.7 cm at 15/25/35 wk; hip 103.3/105.2/105.7 cm)."
+)
+SFH_CITATION = (
+    "Papageorghiou et al., INTERGROWTH-21st, BMJ 2016;355:i5662 (symphysis-fundal "
+    "height standards; median 33.2 cm at 34 wk, 3rd-97th 29.5-36.5 cm). sfhApproxCm "
+    "is an approximate mesh distance for comparison only, not a clinical claim."
+)
+
+# Dominant-bone substrings that mark a vertex as arm/hand (excluded from torso
+# girth slices via skinning weights, never via an x cut). Legs stay: at hip
+# height the buttocks/upper-thigh surface is upperleg-dominant, and the MINT
+# hip counterweight is a tape-around-hips measure. Breast/pelvis/spine stay:
+# they are torso. Head/face bones never fall inside the slice bands.
+_ARM_BONE_SUBSTRINGS = (
+    "clavicle",
+    "shoulder",
+    "upperarm",
+    "lowerarm",
+    "wrist",
+    "finger",
+    "metacarpal",
+)
+
+
+def _gestational_weeks_or_none(phenotype: Any) -> Optional[float]:
+    """Case phenotype's gestational_weeks, or None when the case states none.
+
+    Refuses loudly on a non-numeric value or a week outside the measured
+    [15, 35] band: extrapolating the MINT means beyond Table 2 would invent
+    the target the solve is supposed to be measured against.
+    """
+    if not isinstance(phenotype, dict):
+        return None
+    value = phenotype.get("gestational_weeks")
+    if value is None:
+        return None
+    try:
+        weeks = float(value)
+    except (TypeError, ValueError):
+        raise SystemExit(
+            "REFUSE (aisha-anny-w1): phenotype.gestational_weeks "
+            f"{value!r} is not numeric; author a numeric week in [15, 35]."
+        )
+    if math.isnan(weeks) or not 15.0 <= weeks <= 35.0:
+        raise SystemExit(
+            "REFUSE (aisha-anny-w1): gestational_weeks "
+            f"{value!r} is outside the measured MINT band [15, 35] wk; "
+            "the waist target cannot be interpolated there."
+        )
+    return weeks
+
+
+def mint_waist_cm(gestational_weeks: float) -> float:
+    """Piecewise-linear MINT waist mean at a gestational week."""
+    points = MINT_WAIST_CM_BY_WEEK
+    for (week_lo, waist_lo), (week_hi, waist_hi) in zip(points, points[1:]):
+        if week_lo <= gestational_weeks <= week_hi:
+            span = week_hi - week_lo
+            mixing = (gestational_weeks - week_lo) / span if span > 0 else 0.0
+            return waist_lo + mixing * (waist_hi - waist_lo)
+    raise SystemExit(
+        "REFUSE (aisha-anny-w1): gestational_weeks "
+        f"{gestational_weeks!r} is outside the measured MINT band [15, 35] wk."
+    )
+
+
+def pregnancy_target_ratio(phenotype: Any) -> Optional[float]:
+    """Waist-girth target ratio r(GA) = W(GA)/W(15), or None with no pregnancy."""
+    weeks = _gestational_weeks_or_none(phenotype)
+    if weeks is None:
+        return None
+    return mint_waist_cm(weeks) / MINT_WAIST_W15_CM
+
+
+def anny_raw_to_production_vertices(
+    raw_vertices: Any, target_height_m: float
+) -> Tuple[List[Tuple[float, float, float]], float, float]:
+    """Scale raw Anny rest vertices (Z-up, Y-depth) to the authored stature.
+
+    Single home for the raw->production frame shared by the shipped OBJ and
+    the pregnancy girth solve, so recorded ratios describe the shipped body,
+    not the unscaled model output: x right, y up from the feet, z forward.
+    Returns (transformed vertices, stature scale, unscaled source height).
+    """
+    min_values = raw_vertices.min(dim=0).values
+    max_values = raw_vertices.max(dim=0).values
+    source_height = float(max_values[2] - min_values[2])
+    scale = target_height_m / source_height if source_height > 0 else 1.0
+    min_z = float(min_values[2])
+    transformed: List[Tuple[float, float, float]] = []
+    # Anny is Z-up with Y depth. The existing Blender stage expects local Y-up and
+    # positive Z as the face/camera direction for procedural eyes and landmarks.
+    for vertex in raw_vertices.tolist():
+        x = float(vertex[0]) * scale
+        y = (float(vertex[2]) - min_z) * scale
+        z = -float(vertex[1]) * scale
+        transformed.append((x, y, z))
+    return transformed, scale, source_height
+
+
+def _torso_vertex_mask(model: Any) -> Any:
+    """Boolean mask of torso vertices via dominant skinning bone (no x cut)."""
+    import numpy as np
+
+    labels = [str(name).lower() for name in model.bone_labels]
+    indices = np.asarray(model.vertex_bone_indices)
+    weights = np.asarray(model.vertex_bone_weights)
+    dominant = indices[np.arange(indices.shape[0]), weights.argmax(axis=1)]
+    return np.array(
+        [
+            not any(part in labels[int(bone)] for part in _ARM_BONE_SUBSTRINGS)
+            for bone in dominant
+        ]
+    )
+
+
+def _torso_face_mask(torso_vertex_mask: Any, faces: Any) -> Any:
+    """Per-triangle torso mask: all three corners pass the vertex mask."""
+    import numpy as np
+
+    return torso_vertex_mask[faces[:, 0]] & torso_vertex_mask[faces[:, 1]] & torso_vertex_mask[faces[:, 2]]
+
+
+def _convex_hull_perimeter_m(points_xy: Any) -> float:
+    """2D convex-hull perimeter in metres (tape over concavities)."""
+    from scipy.spatial import ConvexHull
+
+    hull = ConvexHull(points_xy)
+    ring = points_xy[hull.vertices]
+    import numpy as np
+
+    edges = np.linalg.norm(np.roll(ring, -1, axis=0) - ring, axis=1)
+    return float(edges.sum())
+
+
+def _girth_at_height_m(
+    scaled_xyz: Any,
+    faces: Any,
+    torso_trimask: Any,
+    height_m: float,
+) -> float:
+    """Girth of the torso cross-section at an absolute height (production frame).
+
+    The +-6 mm slice selects the cross-section: torso triangles crossing the
+    mid-slice plane contribute their triangle/plane intersection points, and
+    the girth is the convex-hull perimeter of that contour. Intersection (not
+    vertex binning) because a vertex bin resolves partial rings on this mesh.
+    """
+    import numpy as np
+
+    vertices = np.asarray(scaled_xyz)
+    tri_y = vertices[faces][:, :, 1]
+    delta = tri_y - height_m
+    delta[delta == 0.0] = 1e-12
+    crossing = (
+        torso_trimask
+        & (tri_y.min(axis=1) < height_m)
+        & (tri_y.max(axis=1) > height_m)
+    )
+    if not bool(crossing.any()):
+        raise SystemExit(
+            "REFUSE (aisha-anny-w1): no torso cross-section at "
+            f"{height_m:.4f} m; cannot measure girth."
+        )
+    points = []
+    for first, second in ((0, 1), (1, 2), (2, 0)):
+        straddle = crossing & (delta[:, first] * delta[:, second] < 0)
+        if not bool(straddle.any()):
+            continue
+        mix = (delta[straddle, first] / (delta[straddle, first] - delta[straddle, second]))[:, None]
+        corner_a = vertices[faces[straddle][:, first]]
+        corner_b = vertices[faces[straddle][:, second]]
+        points.append(corner_a + mix * (corner_b - corner_a))
+    cloud = np.concatenate(points, axis=0)[:, (0, 2)]
+    if cloud.shape[0] < 3:
+        raise SystemExit(
+            "REFUSE (aisha-anny-w1): torso cross-section at "
+            f"{height_m:.4f} m holds {cloud.shape[0]} contour points; no hull exists."
+        )
+    return _convex_hull_perimeter_m(cloud)
+
+
+def _forward_rest_vertices_m(model: Any, phenotype_kwargs: Any, pregnant_weight: float) -> Any:
+    """Raw Anny rest vertices for one stomach-pregnant-incr weight (Z-up metres)."""
+    import torch
+
+    if PREGNANCY_LOCAL_CHANGE_LABEL not in model.local_change_labels:
+        raise SystemExit(
+            "REFUSE (aisha-anny-w1): this Anny build carries no local change "
+            f"{PREGNANCY_LOCAL_CHANGE_LABEL!r}; cannot solve the pregnancy belly."
+        )
+    local_changes_kwargs = {
+        label: torch.zeros((1,), dtype=model.dtype, device=model.device)
+        for label in model.local_change_labels
+    }
+    local_changes_kwargs[PREGNANCY_LOCAL_CHANGE_LABEL] = torch.tensor(
+        [pregnant_weight], dtype=model.dtype, device=model.device
+    )
+    pose_parameters = torch.eye(4, dtype=model.dtype, device=model.device).reshape(1, 1, 4, 4).repeat(
+        1, model.bone_count, 1, 1
+    )
+    with torch.no_grad():
+        output = model(
+            pose_parameters=pose_parameters,
+            phenotype_kwargs=phenotype_kwargs,
+            local_changes_kwargs=local_changes_kwargs,
+        )
+    return output["vertices"].squeeze(dim=0).cpu()
+
+
+def _sfh_approx_m(resting_xyz: Any, solved_xyz: Any, torso_mask: Any, hip_height_m: float) -> Any:
+    """Approximate symphysis-fundal height (reported, never solved).
+
+    Single-frame measure on the solved (shipped) body: from the
+    hip-joint-height surface point on the anterior midline to the highest
+    anterior-midline point whose forward displacement vs weight 0 exceeds
+    5 mm. The hip-girth maximum can sit low enough that the midline is still
+    the open thigh gap, so the base anchors at the first midline surface
+    point at or above hip height (the pubic surface where the gap closes).
+    Returns (sfh_metres, base_height_metres).
+    """
+    import numpy as np
+
+    midline = torso_mask & (np.abs(solved_xyz[:, 0]) <= PREGNANCY_MIDLINE_HALF_M)
+    base = None
+    base_h_m = hip_height_m
+    while base_h_m <= hip_height_m + 0.15:
+        base_band = midline & (np.abs(solved_xyz[:, 1] - base_h_m) <= PREGNANCY_SLICE_HALF_M)
+        if int(base_band.sum()) > 0:
+            base = solved_xyz[base_band][np.argmax(solved_xyz[base_band][:, 2])]
+            break
+        base_h_m += PREGNANCY_FRAC_STEP
+    if base is None:
+        raise SystemExit(
+            "REFUSE (aisha-anny-w1): no anterior-midline surface point within 15 cm "
+            f"above hip height {hip_height_m:.4f} m; cannot anchor sfhApproxCm."
+        )
+    forward_disp = solved_xyz[:, 2] - resting_xyz[:, 2]
+    fundus_band = midline & (forward_disp > PREGNANCY_FWD_DISP_MIN_M)
+    if int(fundus_band.sum()) == 0:
+        raise SystemExit(
+            "REFUSE (aisha-anny-w1): no anterior-midline point displaces forward by "
+            "> 5 mm; the solved belly is indistinguishable from weight 0."
+        )
+    fundus = solved_xyz[fundus_band][np.argmax(solved_xyz[fundus_band][:, 1])]
+    return float(np.linalg.norm(fundus - base)), float(base_h_m)
+
+
+def solve_pregnancy_local_changes(
+    model: Any,
+    phenotype_kwargs: Any,
+    gestational_weeks: float,
+    target_height_m: float,
+) -> Tuple[Dict[str, float], Dict[str, Any]]:
+    """Bisect stomach-pregnant-incr so the waist-girth ratio hits r(GA).
+
+    Returns (weights by local-change label, manifest info dict). Refuses
+    loudly (SystemExit naming the numbers) when the solve needs weight > 3.0,
+    misses the ratio tolerance, or breaches the hip counterweight.
+    """
+    import numpy as np
+
+    target_ratio = mint_waist_cm(gestational_weeks) / MINT_WAIST_W15_CM
+    torso_mask = _torso_vertex_mask(model)
+    faces = np.asarray(model.faces.cpu())
+    torso_trimask = _torso_face_mask(torso_mask, faces)
+
+    def scaled(weight: float) -> Any:
+        raw = _forward_rest_vertices_m(model, phenotype_kwargs, weight)
+        transformed, _, _ = anny_raw_to_production_vertices(raw, target_height_m)
+        return np.array(transformed)
+
+    resting = scaled(0.0)
+    stature_m = target_height_m
+
+    waist_fracs = np.arange(
+        PREGNANCY_WAIST_FRAC_RANGE[0], PREGNANCY_WAIST_FRAC_RANGE[1] + 1e-9, PREGNANCY_FRAC_STEP
+    )
+    waist_frac = min(
+        ((frac, _girth_at_height_m(resting, faces, torso_trimask, frac * stature_m)) for frac in waist_fracs),
+        key=lambda item: item[1],
+    )[0]
+    hip_fracs = np.arange(
+        PREGNANCY_HIP_FRAC_RANGE[0], PREGNANCY_HIP_FRAC_RANGE[1] + 1e-9, PREGNANCY_FRAC_STEP
+    )
+    hip_frac = max(
+        ((frac, _girth_at_height_m(resting, faces, torso_trimask, frac * stature_m)) for frac in hip_fracs),
+        key=lambda item: item[1],
+    )[0]
+    waist_h_m = float(waist_frac) * stature_m
+    hip_h_m = float(hip_frac) * stature_m
+    waist_rest_m = _girth_at_height_m(resting, faces, torso_trimask, waist_h_m)
+    hip_rest_m = _girth_at_height_m(resting, faces, torso_trimask, hip_h_m)
+
+    def waist_ratio(weight: float) -> float:
+        return _girth_at_height_m(scaled(weight), faces, torso_trimask, waist_h_m) / waist_rest_m
+
+    if waist_ratio(PREGNANCY_MAX_WEIGHT) < target_ratio - PREGNANCY_RATIO_TOL:
+        raise SystemExit(
+            "REFUSE (aisha-anny-w1): waist ratio "
+            f"{waist_ratio(PREGNANCY_MAX_WEIGHT):.4f} at weight {PREGNANCY_MAX_WEIGHT} "
+            f"cannot reach target {target_ratio:.4f} (GA {gestational_weeks:g} wk); "
+            "the solve would need weight > 3.0."
+        )
+    lo, hi = 0.0, PREGNANCY_MAX_WEIGHT
+    for _ in range(PREGNANCY_BISECT_ITERS):
+        mid = (lo + hi) / 2.0
+        if waist_ratio(mid) < target_ratio:
+            lo = mid
+        else:
+            hi = mid
+    solved_weight = (lo + hi) / 2.0
+    solved = scaled(solved_weight)
+    achieved_waist = _girth_at_height_m(solved, faces, torso_trimask, waist_h_m) / waist_rest_m
+    if abs(achieved_waist - target_ratio) > PREGNANCY_RATIO_TOL:
+        raise SystemExit(
+            "REFUSE (aisha-anny-w1): bisection settled at weight "
+            f"{solved_weight:.4f} with waist ratio {achieved_waist:.4f}, missing "
+            f"target {target_ratio:.4f} by more than {PREGNANCY_RATIO_TOL}."
+        )
+    achieved_hip = _girth_at_height_m(solved, faces, torso_trimask, hip_h_m) / hip_rest_m
+    if achieved_hip > PREGNANCY_HIP_RATIO_CAP:
+        raise SystemExit(
+            "REFUSE (aisha-anny-w1): solved weight "
+            f"{solved_weight:.4f} drives hip ratio to {achieved_hip:.4f}, above "
+            f"the {PREGNANCY_HIP_RATIO_CAP} counterweight cap (105.7/103.3)."
+        )
+    sfh_approx_cm, sfh_base_h_m = _sfh_approx_m(resting, solved, torso_mask, hip_h_m)
+    sfh_approx_cm *= 100.0
+
+    weights = {label: 0.0 for label in model.local_change_labels}
+    weights[PREGNANCY_LOCAL_CHANGE_LABEL] = solved_weight
+    info: Dict[str, Any] = {
+        "localChanges": {PREGNANCY_LOCAL_CHANGE_LABEL: solved_weight},
+        "gestationalWeeks": gestational_weeks,
+        "targetWaistRatio": target_ratio,
+        "achievedWaistRatio": achieved_waist,
+        "achievedHipRatio": achieved_hip,
+        "waistGirthCm": {
+            "weight0": waist_rest_m * 100.0,
+            "solved": _girth_at_height_m(solved, faces, torso_trimask, waist_h_m) * 100.0,
+        },
+        "hipGirthCm": {
+            "weight0": hip_rest_m * 100.0,
+            "solved": _girth_at_height_m(solved, faces, torso_trimask, hip_h_m) * 100.0,
+        },
+        "waistHeightM": waist_h_m,
+        "hipHeightM": hip_h_m,
+        "waistHeightStatureFraction": float(waist_frac),
+        "hipHeightStatureFraction": float(hip_frac),
+        "sfhApproxCm": sfh_approx_cm,
+        "sfhBaseHeightM": sfh_base_h_m,
+        "sfhNote": "approximate mesh distance for INTERGROWTH-21st comparison only, not a clinical measurement",
+        "method": (
+            "bisection on stomach-pregnant-incr (MakeHuman target bundled in "
+            "anny/data/mpfb2, CC0); waist = min torso convex-hull girth in "
+            "0.55-0.68 stature on the weight-0 body, hip = max in 0.44-0.54; "
+            "contour from torso-triangle/plane intersections (vertex binning "
+            "resolves partial rings on this mesh); arm/hand vertices excluded "
+            "by dominant skinning bone, never by x cut"
+        ),
+        "citations": [MINT_CITATION, SFH_CITATION],
+    }
+    return weights, info
+
+
 def normalized_anny_phenotype(params: Dict[str, Any], labels: Sequence[str], dtype: Any, device: Any) -> Dict[str, Any]:
     phenotype = params.get("phenotype", {})
     role = str(params.get("actor_role") or params.get("actorRole") or "").lower()
@@ -487,7 +906,19 @@ def build_real_anny_body(params: Dict[str, Any]) -> Dict[str, Any]:
     model = model.to(dtype=torch.float32, device=torch.device("cpu"))
     pose_parameters = torch.eye(4, dtype=model.dtype, device=model.device).reshape(1, 1, 4, 4).repeat(1, model.bone_count, 1, 1)
     phenotype_kwargs = normalized_anny_phenotype(params, model.phenotype_labels, model.dtype, model.device)
-    local_changes_kwargs = {label: torch.zeros((1,), dtype=model.dtype, device=model.device) for label in model.local_change_labels}
+    gestational_weeks = _gestational_weeks_or_none(params.get("phenotype", {}))
+    pregnancy_solve: Optional[Dict[str, Any]] = None
+    if gestational_weeks is None:
+        local_changes_kwargs = {label: torch.zeros((1,), dtype=model.dtype, device=model.device) for label in model.local_change_labels}
+    else:
+        target_height_m = float(params.get("phenotype", {}).get("height_cm", 170)) / 100.0
+        solved_weights, pregnancy_solve = solve_pregnancy_local_changes(
+            model, phenotype_kwargs, gestational_weeks, target_height_m
+        )
+        local_changes_kwargs = {
+            label: torch.tensor([solved_weights[label]], dtype=model.dtype, device=model.device)
+            for label in model.local_change_labels
+        }
 
     with torch.no_grad():
         output = model(
@@ -498,20 +929,8 @@ def build_real_anny_body(params: Dict[str, Any]) -> Dict[str, Any]:
 
     vertices = output["vertices"].squeeze(dim=0).cpu()
     faces = model.faces.cpu().tolist()
-    min_values = vertices.min(dim=0).values
-    max_values = vertices.max(dim=0).values
-    source_height = float(max_values[2] - min_values[2])
     target_height = float(params.get("phenotype", {}).get("height_cm", 170)) / 100.0
-    scale = target_height / source_height if source_height > 0 else 1.0
-
-    transformed: List[Tuple[float, float, float]] = []
-    # Anny is Z-up with Y depth. The existing Blender stage expects local Y-up and
-    # positive Z as the face/camera direction for procedural eyes and landmarks.
-    for vertex in vertices.tolist():
-        x = float(vertex[0]) * scale
-        y = (float(vertex[2]) - float(min_values[2])) * scale
-        z = -float(vertex[1]) * scale
-        transformed.append((x, y, z))
+    transformed, scale, source_height = anny_raw_to_production_vertices(vertices, target_height)
 
     min_x = min(v[0] for v in transformed)
     max_x = max(v[0] for v in transformed)
@@ -547,6 +966,7 @@ def build_real_anny_body(params: Dict[str, Any]) -> Dict[str, Any]:
             "sourceTopologyMode": "real_anny_mpfb2_forward_pass_v1",
             "role": role_material_hints(params, phenotype),
         },
+        **({"pregnancy_solve": pregnancy_solve} if pregnancy_solve is not None else {}),
     }
 
 
@@ -603,6 +1023,7 @@ def write_manifest(params: Dict[str, Any], mesh: Dict[str, Any], out_path: str, 
     source = mesh.get("source") if isinstance(mesh.get("source"), dict) else {}
     uses_real_anny = source.get("kind") == "real_anny_forward_pass"
     fallback_reason: Optional[str] = mesh.get("fallback_reason") if isinstance(mesh.get("fallback_reason"), str) else None
+    pregnancy_solve = mesh.get("pregnancy_solve") if isinstance(mesh.get("pregnancy_solve"), dict) else None
     manifest = {
         "schema_version": "openclinxr.anny-source-manifest.v1",
         "generator": "tools/openclinxr/asset-pipeline/anny/generate_mesh.py",
@@ -624,6 +1045,7 @@ def write_manifest(params: Dict[str, Any], mesh: Dict[str, Any], out_path: str, 
         "anny_forward_pass": source if uses_real_anny else None,
         "phenotype_summary": params.get("phenotype", {}),
         "material_hints": mesh.get("material_hints", {}),
+        **({"pregnancySolve": pregnancy_solve} if pregnancy_solve is not None else {}),
         "not_evidence_for": [
             *([] if uses_real_anny else ["real_anny_model_output"]),
             "b_plus_visual_realism_gate",
