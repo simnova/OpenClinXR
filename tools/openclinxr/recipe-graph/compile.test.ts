@@ -267,7 +267,8 @@ describe("compileRecipeGraph (real OB case, no fixture graph)", () => {
 
   it("G1: no Aisha node has a required arg with a null value", { timeout: 60000 }, async () => {
     const runDir = mkdtempSync(join(tmpdir(), "rg-steps-g1-"));
-    const graph = await compileRecipeGraph(SCENARIO, { runDir });
+    // Empty overrides: the live recipe json (written by the UI) must not change what G1 measures.
+    const graph = await compileRecipeGraph(SCENARIO, { runDir, overrides: { schema: "openclinxr.recipe-overrides.v1", actors: {} } });
     const missing = graph.nodes
       .filter((n) => n.stem === "mpfb-ob-patient-aisha")
       .flatMap((n) =>
