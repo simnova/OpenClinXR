@@ -37,11 +37,6 @@
       "probeTongueAaMechanism",
       "probeTongueRest",
       "readEvaluatorTrack"
-    ],
-    "./evidence-mouth": [
-      "evaluate",
-      "probePremise",
-      "readEvaluatorTrack"
     ]
   }
 }

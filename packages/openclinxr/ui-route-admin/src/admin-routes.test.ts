@@ -3,10 +3,21 @@ import { adminPublicationGates, adminWorkbenchRoutes, findAdminWorkbenchRoute } 
 
 describe("admin route manifest", () => {
   it("keeps the admin workbench routes outside the SPA app shell", () => {
-    expect(adminWorkbenchRoutes.map((route) => route.path)).toEqual(["/authoring", "/scenarios", "/reviews", "/exam-forms", "/faculty-review", "/recipe"]);
+    expect(adminWorkbenchRoutes.map((route) => route.path)).toEqual([
+      "/",
+      "/authoring",
+      "/scenarios",
+      "/scenarios/:scenarioId",
+      "/reviews",
+      "/exam-forms",
+      "/faculty-review",
+      "/recipe",
+    ]);
     expect(adminWorkbenchRoutes.map((route) => route.id)).toEqual([
+      "workbench-overview",
       "case-authoring",
       "scenario-bank",
+      "scenario-detail",
       "review-packet-replay",
       "exam-form-workbench",
       "faculty-review",

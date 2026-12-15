@@ -2,6 +2,13 @@ import { createRouteManifest, findRouteByPath } from "@openclinxr/ui-route-share
 
 export const adminWorkbenchRoutes = createRouteManifest([
   {
+    id: "workbench-overview",
+    path: "/",
+    label: "Workbench Overview",
+    description: "Review the available admin workbenches and publication gates.",
+    capabilityTags: ["Ant Design 6"],
+  },
+  {
     id: "case-authoring",
     path: "/authoring",
     label: "Case Authoring",
@@ -13,6 +20,13 @@ export const adminWorkbenchRoutes = createRouteManifest([
     path: "/scenarios",
     label: "Scenario Bank",
     description: "Author, validate, and review case-bank scenarios before publication.",
+    capabilityTags: ["GraphQL Codegen", "Apollo Client"],
+  },
+  {
+    id: "scenario-detail",
+    path: "/scenarios/:scenarioId",
+    label: "Scenario Detail",
+    description: "Inspect and govern one scenario selected from the scenario bank.",
     capabilityTags: ["GraphQL Codegen", "Apollo Client"],
   },
   {

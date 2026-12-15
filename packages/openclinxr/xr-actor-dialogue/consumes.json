@@ -67,10 +67,6 @@
         "kind": "type"
       },
       {
-        "name": "ActorTurnPlaybackStartContext",
-        "kind": "type"
-      },
-      {
         "name": "attachBakedCuesToSpeech",
         "kind": "runtime"
       },
@@ -88,10 +84,6 @@
       },
       {
         "name": "phonemesForText",
-        "kind": "runtime"
-      },
-      {
-        "name": "playFrozenActorTurnOnSlot",
         "kind": "runtime"
       },
       {

@@ -8,10 +8,6 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./admin-api-client": {
-      "types": "./dist/admin-api-client-entry.d.ts",
-      "default": "./dist/admin-api-client-entry.js"
-    },
     "./admin-api-client-types": {
       "types": "./dist/admin-api-client-types-entry.d.ts",
       "default": "./dist/admin-api-client-types-entry.js"
@@ -19,10 +15,6 @@
     "./compile-encounter-world": {
       "types": "./dist/compile-encounter-world.d.ts",
       "default": "./dist/compile-encounter-world.js"
-    },
-    "./dialogue-seed-types": {
-      "types": "./dist/dialogue-seed-types.d.ts",
-      "default": "./dist/dialogue-seed-types.js"
     }
   },
   "scripts": {
