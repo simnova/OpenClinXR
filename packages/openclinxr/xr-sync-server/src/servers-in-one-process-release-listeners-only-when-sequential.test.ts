@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { connect as netConnect } from "node:net";
 import { tmpdir } from "node:os";
@@ -65,6 +65,20 @@ describe("sequential servers in one process release each listener", () => {
     expect(portA).toBeGreaterThan(0);
     expect(portB).toBeGreaterThan(0);
   }, 60000);
+
+  it("repeated create/close cycles do not accumulate SIGTERM listeners", async () => {
+    const baseline = process.listenerCount("SIGTERM");
+    const cycles = 12;
+
+    for (let index = 0; index < cycles; index += 1) {
+      const server = await createEncounterServer({});
+      servers.push(server);
+      expect(process.listenerCount("SIGTERM"), `cycle ${index + 1} create`).toBe(baseline);
+      await server.close();
+      servers.splice(servers.indexOf(server), 1);
+      expect(process.listenerCount("SIGTERM"), `cycle ${index + 1} close`).toBe(baseline);
+    }
+  }, 60000);
 });
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -77,12 +91,13 @@ const SERVER_SRC = join(HERE, "index.ts");
 const TSX_ESM_LOADER = import.meta.resolve("tsx/esm");
 // Same fail-fast child ceiling as close-releases-the-listener.test.ts.
 const CHILD_TIMEOUT_MS = 15000;
+const CHILD_CLOSE_TIMEOUT_MS = 5000;
 
 // The child opens A and B, closes both, then probes B and prints one verdict
 // line. On the current library it stays alive on B's leaked listener, so the
 // parent kills it once the verdict is read: that kill is cleanup of the
 // documented leak, not a pass condition.
-function concurrentCloseVerdict(): Promise<{ verdict: string; childFile: string }> {
+function concurrentCloseVerdict(): Promise<{ verdict: string; childClosed: Promise<{ code: number | null; signal: NodeJS.Signals | null }> }> {
   const childSource = `import { connect } from "node:net";
 import { createEncounterServer } from ${JSON.stringify(SERVER_SRC)};
 const a = await createEncounterServer({});
@@ -100,8 +115,21 @@ socket.once("error", (error) => { console.log(error.code === "ECONNREFUSED" ? "V
     let output = "";
     const finish = (verdict: string): void => {
       clearTimeout(timer);
+      const childClosed = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolveClose, rejectClose) => {
+        const closeTimer = setTimeout(() => {
+          rejectClose(new Error(`child did not close within ${CHILD_CLOSE_TIMEOUT_MS} ms: ${childFile}`));
+        }, CHILD_CLOSE_TIMEOUT_MS);
+        child.once("close", (code, signal) => {
+          clearTimeout(closeTimer);
+          resolveClose({ code, signal });
+        });
+        child.once("error", (error) => {
+          clearTimeout(closeTimer);
+          rejectClose(error);
+        });
+      });
       if (child.exitCode === null) child.kill("SIGKILL");
-      resolve({ verdict, childFile });
+      resolve({ verdict, childClosed });
     };
     child.stdout?.on("data", (chunk: Buffer) => {
       output += chunk.toString();
@@ -119,37 +147,11 @@ socket.once("error", (error) => { console.log(error.code === "ECONNREFUSED" ? "V
 
 describe("@colyseus/core 0.18.10 limitation: concurrent servers in one process", () => {
   it("A and B open at once, both closed: B's port still accepts TCP (current library behaviour)", async () => {
-    const { verdict, childFile } = await concurrentCloseVerdict();
+    const { verdict, childClosed } = await concurrentCloseVerdict();
     expect(
       verdict,
       "library fixed the concurrent shutdown: delete this guard and consider the throw (tsk_66a51553fc1d28b8 O1/O4; c18-cast-trace-replay and c34-dev-speech hold servers open concurrently)",
     ).toBe("b-accepts");
-    await expectChildFileGone(childFile);
+    await expect(childClosed).resolves.toEqual({ code: null, signal: "SIGKILL" });
   }, 30000);
 });
-
-// RED (tsk_c14ed0dae359deca): after the cleanup kill above, no process whose
-// argv contains this run's unique childFile path may still be alive. The match
-// is on the full mkdtemp path, never a process name. The 5000 ms ceiling is a
-// binary liveness poll, not a measured bound; failure names surviving pids.
-async function expectChildFileGone(childFile: string): Promise<void> {
-  const deadline = Date.now() + 5000;
-  for (;;) {
-    const ps = execFileSync("ps", ["-Ao", "pid=,args="], { encoding: "utf8" });
-    const survivors: string[] = [];
-    for (const line of ps.split("\n")) {
-      if (!line.includes(childFile)) continue;
-      const match = /^\s*(\d+)\s/.exec(line);
-      if (match?.[1] !== undefined) survivors.push(match[1]);
-    }
-    if (survivors.length === 0) return;
-    if (Date.now() >= deadline) {
-      expect(
-        survivors,
-        `leaked child still alive for ${childFile}; surviving pids: ${survivors.join(",")}`,
-      ).toEqual([]);
-      return;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-}

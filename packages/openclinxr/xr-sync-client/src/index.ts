@@ -35,6 +35,16 @@ export interface RejectResult {
 /** Either outcome of one sent intent. */
 export type IntentResult = AckResult | RejectResult;
 
+/** Intent transport failure: the active room is no longer connected. */
+export class SyncDisconnectedError extends Error {
+  readonly code = "disconnected" as const;
+
+  constructor(message = "sync connection is disconnected") {
+    super(message);
+    this.name = "SyncDisconnectedError";
+  }
+}
+
 /** Plain view of one synced actor. */
 export interface SnapshotActor {
   id: string;
@@ -199,6 +209,7 @@ export async function connect(url: string, options: ConnectOptions = {}, deferRe
 
 function createConnection(client: Client, initialRoom: Room, autoReady: boolean): SyncConnection {
   let room: Room = initialRoom;
+  let connected = true;
   let seq = 0;
   const pending = new Map<number, PendingIntent>();
   const stateListeners = new Set<(snapshot: EncounterSnapshot) => void>();
@@ -226,6 +237,23 @@ function createConnection(client: Client, initialRoom: Room, autoReady: boolean)
         item.reject(error);
       }
     }
+  };
+
+  const failRotationQueue = (error: Error): void => {
+    for (const entry of rotationQueue.splice(0, rotationQueue.length)) {
+      clearTimeout(entry.timer);
+      entry.reject(error);
+    }
+  };
+
+  const disconnectRoom = (target: Room, detail: string): void => {
+    const error = new SyncDisconnectedError(detail);
+    failRoomPending(target, error);
+    // A rotated-out room may close after the incoming room is already active.
+    // Its lifecycle must not disconnect or drain intents for the new room.
+    if (target !== room) return;
+    connected = false;
+    failRotationQueue(error);
   };
 
   const settleFrom = (
@@ -302,6 +330,7 @@ function createConnection(client: Client, initialRoom: Room, autoReady: boolean)
 
   const wireRoom = (next: Room): void => {
     room = next;
+    connected = true;
     const bound = next;
     room.onMessage("ack", (message) => settleFrom(bound, message as { seq?: unknown }, "ack"));
     room.onMessage("reject", (message) => settleFrom(bound, message as { seq?: unknown }, "reject"));
@@ -348,8 +377,17 @@ function createConnection(client: Client, initialRoom: Room, autoReady: boolean)
     room.onStateChange(() => {
       pushCurrent();
     });
-    room.onLeave(() => {
-      failRoomPending(bound, new Error("room left with in-flight intents"));
+    room.onDrop?.((code, reason) => {
+      disconnectRoom(bound, `sync transport closed (${code}${reason ? `: ${reason}` : ""})`);
+    });
+    room.onError?.((code, message) => {
+      disconnectRoom(bound, `sync transport error (${code}${message ? `: ${message}` : ""})`);
+    });
+    room.onReconnect?.(() => {
+      if (bound === room) connected = true;
+    });
+    room.onLeave((code, reason) => {
+      disconnectRoom(bound, `sync room left (${code}${reason ? `: ${reason}` : ""})`);
     });
     pushCurrent();
     if (readyEnabled) room.send("ready");
@@ -368,6 +406,9 @@ function createConnection(client: Client, initialRoom: Room, autoReady: boolean)
       return lastRotationFailed;
     },
     sendIntent(kind: IntentKind, payload: IntentPayload = {}): Promise<IntentResult> {
+      if (!connected) {
+        return Promise.reject(new SyncDisconnectedError());
+      }
       seq += 1;
       const current = seq;
       const startedAt = performance.now();
@@ -409,10 +450,8 @@ function createConnection(client: Client, initialRoom: Room, autoReady: boolean)
       };
     },
     async leave(consented = true): Promise<void> {
-      for (const entry of rotationQueue.splice(0, rotationQueue.length)) {
-        clearTimeout(entry.timer);
-        entry.reject(new Error("connection left with queued intent"));
-      }
+      connected = false;
+      failRotationQueue(new SyncDisconnectedError("sync connection left"));
       await room.leave(consented);
     },
     async reconnect(): Promise<void> {

@@ -201,6 +201,9 @@ export async function createEncounterServer(
     protected override stationBinding: StationBinding = binding;
   }
   const server = new Server({
+    // dev-server.ts owns SIGTERM/SIGINT. Prevent each in-process server
+    // instance from registering another set of process signal listeners.
+    gracefullyShutdown: false,
     // C33 speech-audio carries up to 480000 PCM bytes per intent; the transport default (4 KB) would drop the room.
     transport: new WebSocketTransport({ server: httpServer, maxPayload: 1024 * 1024 }),
   });
