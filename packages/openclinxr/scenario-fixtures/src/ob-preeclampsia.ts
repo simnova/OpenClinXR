@@ -11,30 +11,55 @@ export const obPreeclampsiaScenario = draftScenario({
     "Explain risk to patient and partner respectfully",
   ],
   actors: [
-    actor(
-      "patient_aisha_khan_v1",
-      "patient",
-      "Aisha Khan",
-      "34 weeks pregnant, worried, headache with visual symptoms",
-      [
-        "Headache has persistent pressure quality",
-        "Visual spots and swelling are present if asked",
-        "First pregnancy and no seizure history",
-      ],
-      {
-        styleFamily: "satir",
-        style: "appeaser",
-        intensity: 0.64,
-        baselineMood: ["worried", "physically uncomfortable", "protective"],
-        communicativeness: "Answers pregnancy-specific red-flag questions but minimizes symptoms if reassured too quickly.",
-        topicsToAvoid: ["dismissed_headache", "baby_risk_ignored", "jargon_without_plan"],
-        adverseResponse: "Becomes quieter and seeks partner reassurance when severe symptoms are minimized.",
-        deescalationTriggers: ["maternal_symptoms_validated", "baby_risk_explained_plainly", "urgent_ob_plan_named"],
-        escalationTriggers: ["visual_symptoms_ignored", "severe_bp_unexplained", "partner_excluded"],
-        culturalLanguageNotes: ["respectful pregnancy language", "plain maternal-fetal risk explanation", "include partner with consent"],
+    {
+      ...actor(
+        "patient_aisha_khan_v1",
+        "patient",
+        "Aisha Khan",
+        "34 weeks pregnant, worried, headache with visual symptoms",
+        [
+          "Headache has persistent pressure quality",
+          "Visual spots and swelling are present if asked",
+          "First pregnancy and no seizure history",
+        ],
+        {
+          styleFamily: "satir",
+          style: "appeaser",
+          intensity: 0.64,
+          baselineMood: ["worried", "physically uncomfortable", "protective"],
+          communicativeness: "Answers pregnancy-specific red-flag questions but minimizes symptoms if reassured too quickly.",
+          topicsToAvoid: ["dismissed_headache", "baby_risk_ignored", "jargon_without_plan"],
+          adverseResponse: "Becomes quieter and seeks partner reassurance when severe symptoms are minimized.",
+          deescalationTriggers: ["maternal_symptoms_validated", "baby_risk_explained_plainly", "urgent_ob_plan_named"],
+          escalationTriggers: ["visual_symptoms_ignored", "severe_bp_unexplained", "partner_excluded"],
+          culturalLanguageNotes: ["respectful pregnancy language", "plain maternal-fetal risk explanation", "include partner with consent"],
+        },
+        "My headache is getting worse, and the lights are bothering my eyes.",
+      ),
+      // aisha-anny r1 D13 random-once ancestry pick. Candidates, in this order,
+      // as Anny race floats {african, asian, caucasian}:
+      //   [{0.10, 0.45, 0.45}, {0.05, 0.30, 0.65}, {0.20, 0.40, 0.40}]
+      // seed="aisha-anny-r1-2026-12-14"; sha256(seed)=
+      // c47a590d67135270c58fab2971d0f68b29355ecc65d3db7fbfe3b0f079564b40;
+      // uint64be(digest[0:8]) mod 3 = 1 -> {african 0.05, asian 0.30, caucasian 0.65}.
+      phenotype: {
+        body_profile: "adult_standard_parent",
+        age: 34,
+        height_cm: 166,
+        bmi: 24,
+        build: "average_adult",
+        gender_presentation: "adult_female",
+        skin_tone: "warm_light",
+        eye_color: "brown",
+        gestational_weeks: 34,
+        african: 0.05,
+        asian: 0.3,
+        caucasian: 0.65,
+        ancestry_selection_seed: "aisha-anny-r1-2026-12-14",
+        ancestry_selection_note:
+          "sha256 first uint64 big-endian modulo 3 candidate Anny race-float triples; index 1 of 3",
       },
-      "My headache is getting worse, and the lights are bothering my eyes.",
-    ),
+    },
     actor(
       "partner_omar_khan_v1",
       "family",
