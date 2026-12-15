@@ -64,6 +64,10 @@ def stamp_inner_mouth_cavity_on_albedo_pixels(
     return out
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[4]
+_BLENDER_EVIDENCE_DIR = pathlib.Path(__file__).resolve().parent
+if str(_BLENDER_EVIDENCE_DIR) not in sys.path:
+    sys.path.insert(0, str(_BLENDER_EVIDENCE_DIR))
+from inner_mouth_uv_mask import restrict_inner_mouth_mask_from_obj  # noqa: E402
 
 
 def _provider_cache_roots():
@@ -7709,7 +7713,8 @@ def main():
     _src_mouth = bpy.data.images.load(str(_mouth_jpg), check_existing=True)
     _mw, _mh = _src_mouth.size
     _src_px = np.array(_src_mouth.pixels[:]).reshape(_mh, _mw, 4)
-    _dilated = (_src_px[..., 0] * 255.0 >= 32.0)
+    _undilated = (_src_px[..., 0] * 255.0 >= 32.0)
+    _dilated = _undilated.copy()
     for _ in range(INNER_MOUTH_DILATE_PX):
         _pad = np.pad(_dilated, 1, mode="constant", constant_values=False)
         _dilated = (
@@ -7717,6 +7722,25 @@ def main():
             | _pad[1:-1, :-2] | _pad[1:-1, 1:-1] | _pad[1:-1, 2:]
             | _pad[2:, :-2] | _pad[2:, 1:-1] | _pad[2:, 2:]
         )
+    # The 128px square dilation reaches the seam-adjacent lip-wall chart, but
+    # also the unrelated left-finger chart beside it in atlas space.  Restrict
+    # the applied image to the source mouth island plus its direct OBJ-seam
+    # neighbours.  A 2px gutter matches the COLOR bake margin while no texel
+    # belonging to another island can reach either the shader or stamp path.
+    _mouth_base_obj = pathlib.Path(_MouthLoc.get_mpfb_data("3dobjs/base.obj"))
+    if not _mouth_base_obj.is_file():
+        raise RuntimeError(f"inner-mouth wire: missing MPFB base OBJ {_mouth_base_obj}")
+    _unrestricted_texels = int(_dilated.sum())
+    _dilated = restrict_inner_mouth_mask_from_obj(
+        _undilated,
+        _dilated,
+        _mouth_base_obj,
+        gutter_px=2,
+    )
+    print(
+        "INNER_MOUTH_ISLAND_RESTRICT "
+        f"before={_unrestricted_texels} after={int(_dilated.sum())}"
+    )
     _dil_px = np.zeros((_mh, _mw, 4), dtype=np.float32)
     _dil_px[..., :3] = _dilated[..., None]
     _dil_px[..., 3] = 1.0
