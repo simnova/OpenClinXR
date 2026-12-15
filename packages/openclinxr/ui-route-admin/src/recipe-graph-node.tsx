@@ -4,8 +4,28 @@ import type {
   RecipeParamView,
 } from "@openclinxr/factory-station-core/recipe-graph";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
-import { Button, Drawer, Input, InputNumber, Select, Spin, Switch, Tag, Typography } from "antd";
+import { Button, Input, InputNumber, Segmented, Select, Slider, Spin, Switch, Tag, Typography } from "antd";
 import { useEffect, useState } from "react";
+import { RecipeArtifactViewer, recipeStillUrl, type RecipeStillView } from "./recipe-graph-viewer.js";
+
+type RecipeOutputKind = RecipeNode["outputs"][number]["kind"];
+
+export const OUTPUT_KIND_COLORS: Record<RecipeOutputKind, string> = {
+  glb: "#7c3aed",
+  dir: "#64748b",
+  json: "#0ea5e9",
+  image: "#db2777",
+  obj: "#ea580c",
+  other: "#475569",
+};
+
+export type RecipeNodeRunInfo = {
+  status: string;
+  exitCode?: number;
+  logTail?: string;
+  startedAt?: string;
+  endedAt?: string;
+};
 
 export type RecipeFlowNodeData = {
   node: RecipeNode;
@@ -16,7 +36,10 @@ export type RecipeFlowNodeData = {
   /** Fallback still/file when the node has no existing output of its own. */
   fallbackPreview: { path: string; kind: "glb" | "image"; label: string } | null;
   /** Latest run status for this node, if a run is active. */
-  runStatus?: string;
+  runInfo?: RecipeNodeRunInfo;
+  /** toInput dest -> upstream output kind, used for typed input handles. */
+  inputKinds: Record<string, RecipeOutputKind>;
+  flash?: boolean;
   cacheBuster: string;
   saving: boolean;
   onSaveParam: (nodeId: string, dest: string, value: unknown) => Promise<void>;
@@ -52,10 +75,12 @@ const STATUS_COLORS: Record<string, string> = {
   pending: "#faad14",
 };
 
-function statusColor(status: string | undefined): string {
-  if (status === undefined) return "#d9d9d9";
-  return STATUS_COLORS[status] ?? "#d9d9d9";
-}
+const NODE_STATE_PRESENTATION: Record<RecipeNode["state"]["kind"], { color: string; label: string }> = {
+  cached: { color: "#389e0d", label: "cached" },
+  stale: { color: "#d48806", label: "stale" },
+  missing: { color: "#8c8c8c", label: "not built" },
+  failed: { color: "#cf1322", label: "failed" },
+};
 
 function toolBasename(tool: string): string {
   const parts = tool.split("/");
@@ -69,21 +94,6 @@ export function formatRecipeValue(value: unknown): string {
     return JSON.stringify(value);
   } catch {
     return String(value);
-  }
-}
-
-function sourceTag(source: RecipeParamView["source"]): string {
-  switch (source.from) {
-    case "case":
-      return "case";
-    case "artifact":
-      return "artifact";
-    case "output":
-      return "output";
-    case "const":
-      return "const";
-    case "param":
-      return "param";
   }
 }
 
@@ -131,28 +141,67 @@ function ParamEditor({
 }): React.ReactElement {
   const [draft, setDraft] = useState<unknown>(param.value);
   const label = `Edit ${param.dest} value`;
+  const typedParam = param as RecipeParamView & { min?: number; max?: number; unit?: string };
+  const min = typeof typedParam.min === "number" ? typedParam.min : undefined;
+  const max = typeof typedParam.max === "number" ? typedParam.max : undefined;
+  const unit = typeof typedParam.unit === "string" ? typedParam.unit : undefined;
+  const numericDraft = typeof draft === "number" ? draft : null;
+  const isColour = typeof draft === "string" && /^#[0-9a-f]{6}$/i.test(draft);
 
   let control: React.ReactElement;
   if (param.type === "boolean") {
     control = <Switch aria-label={label} checked={draft === true} onChange={(checked) => setDraft(checked)} />;
   } else if (param.choices !== null && param.choices.length > 0) {
+    const options = param.choices.map((choice, index) => ({
+      value: `${index}:${formatRecipeValue(choice)}`,
+      label: formatRecipeValue(choice),
+      original: choice,
+    }));
+    const selected = options.find((option) => Object.is(option.original, draft))?.value;
     control = (
-      <Select
+      <Select<string>
         aria-label={label}
         style={{ minWidth: 140, maxWidth: "100%" }}
-        value={formatRecipeValue(draft)}
-        options={param.choices.map((choice) => ({ value: formatRecipeValue(choice), label: formatRecipeValue(choice) }))}
-        onChange={(next) => setDraft(next)}
+        value={selected ?? null}
+        options={options.map(({ value, label: optionLabel }) => ({ value, label: optionLabel }))}
+        onChange={(next) => setDraft(options.find((option) => option.value === next)?.original)}
       />
     );
   } else if (param.type === "integer" || param.type === "number") {
     control = (
-      <InputNumber
-        aria-label={label}
-        style={{ width: "100%" }}
-        value={typeof draft === "number" ? draft : null}
-        onChange={(next) => setDraft(next)}
-      />
+      <span style={{ display: "grid", gridTemplateColumns: min !== undefined && max !== undefined ? "1fr 92px auto" : "1fr auto", gap: 6, alignItems: "center" }}>
+        {min !== undefined && max !== undefined && (
+          <Slider
+            aria-label={`${label} slider`}
+            min={min}
+            max={max}
+            value={numericDraft ?? min}
+            onChange={(next) => setDraft(next)}
+          />
+        )}
+        <InputNumber
+          aria-label={label}
+          style={{ width: "100%" }}
+          value={numericDraft}
+          {...(min === undefined ? {} : { min })}
+          {...(max === undefined ? {} : { max })}
+          onChange={(next) => setDraft(next)}
+        />
+        {unit !== undefined && <Typography.Text type="secondary">{unit}</Typography.Text>}
+      </span>
+    );
+  } else if (isColour) {
+    control = (
+      <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <span aria-hidden="true" style={{ width: 18, height: 18, borderRadius: 4, border: "1px solid #8c8c8c", background: draft as string }} />
+        <input
+          type="color"
+          aria-label={label}
+          value={draft as string}
+          onChange={(event) => setDraft(event.target.value)}
+        />
+        <Typography.Text code>{draft as string}</Typography.Text>
+      </span>
     );
   } else {
     control = (
@@ -165,20 +214,22 @@ function ParamEditor({
   }
 
   return (
-    <span>
+    <span style={{ display: "grid", gap: 6 }}>
       {control}{" "}
-      <Button
-        type="primary"
-        size="small"
-        aria-label={`Save ${param.dest}`}
-        loading={saving}
-        onClick={() => void onSave(nodeId, param.dest, draft)}
-      >
-        Save
-      </Button>{" "}
-      <Button size="small" aria-label={`Cancel editing ${param.dest}`} onClick={onCancel}>
-        Cancel
-      </Button>
+      <span>
+        <Button
+          type="primary"
+          size="small"
+          aria-label={`Save ${param.dest}`}
+          loading={saving}
+          onClick={() => void onSave(nodeId, param.dest, draft)}
+        >
+          Save
+        </Button>{" "}
+        <Button size="small" aria-label={`Cancel editing ${param.dest}`} onClick={onCancel}>
+          Cancel
+        </Button>
+      </span>
     </span>
   );
 }
@@ -231,9 +282,10 @@ function ParamRow({
 
   return (
     <div
+      className="recipe-param-row"
       style={{
         ...rowGrid,
-        ...(param.origin === "case" && param.editable ? { background: "#fffbe6", borderRadius: 4 } : {}),
+        ...(param.origin === "case" ? { background: "#fffbe6", borderRadius: 4 } : {}),
       }}
     >
       <span style={{ ...ellipsis, fontFamily: "monospace", fontSize: 12 }} title={param.help ?? param.dest}>
@@ -254,11 +306,11 @@ function ParamRow({
               {valueText === "" ? <span style={{ color: "#bfbfbf" }}>—</span> : valueText}
             </Typography.Text>
             {param.editable ? (
-              <Button size="small" type="link" aria-label={`Edit ${param.dest}`} onClick={() => setEditing(true)}>
+              <Button className="recipe-param-edit" size="small" type="link" aria-label={`Edit ${param.dest}`} onClick={() => setEditing(true)}>
                 Edit
               </Button>
             ) : (
-              <span title={readOnlyReason(param)} aria-label={`read-only: ${readOnlyReason(param)}`}>
+              <span role="note" title={readOnlyReason(param)} aria-label={`read-only: ${readOnlyReason(param)}`}>
                 <LockGlyph /> <Typography.Text type="secondary" style={{ fontSize: 11 }}>locked</Typography.Text>
               </span>
             )}
@@ -266,7 +318,6 @@ function ParamRow({
         )}
       </span>
       <span style={{ display: "flex", gap: 2, flexShrink: 0 }}>
-        <Tag style={{ margin: 0, fontSize: 10, lineHeight: "18px" }}>{sourceTag(param.source)}</Tag>
         <Tag title={`resolved from ${origin}`} color={ORIGIN_COLORS[origin] ?? "default"} style={{ margin: 0, fontSize: 10, lineHeight: "18px" }}>
           {origin}
         </Tag>
@@ -285,20 +336,23 @@ function GlbStillPreview({
   cacheBuster,
   height,
   alt,
+  view = "front",
 }: {
   path: string;
   cacheBuster: string;
   height: number;
   alt: string;
+  view?: RecipeStillView;
 }): React.ReactElement {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the thumbnail must reset when its URL inputs change
   useEffect(() => {
     setLoaded(false);
     setFailed(false);
-  }, [path, cacheBuster]);
+  }, [path, cacheBuster, view]);
   const version = cacheBuster === "" ? "0" : cacheBuster;
-  const src = `/api/recipe/still?path=${encodeURIComponent(path)}&view=front&v=${encodeURIComponent(version)}`;
+  const src = recipeStillUrl(path, view, version);
   if (failed) {
     return <Typography.Text type="secondary" style={{ fontSize: 12 }}>still unavailable</Typography.Text>;
   }
@@ -319,6 +373,7 @@ function GlbStillPreview({
 function FileImagePreview({ src, height, alt }: { src: string; height: number; alt: string }): React.ReactElement {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the thumbnail must reset when its URL changes
   useEffect(() => {
     setLoaded(false);
     setFailed(false);
@@ -346,28 +401,57 @@ function fileSrc(path: string, cacheBuster: string): string {
 
 export function RecipeNodeView(props: NodeProps<RecipeFlowNode>): React.ReactElement {
   const { data } = props;
-  const { node, upstreamNames, edgeSeedByInput: seedByInput, fallbackPreview, runStatus, cacheBuster, saving, onSaveParam, onRunFromHere, runStarting } = data;
+  const {
+    node,
+    upstreamNames,
+    edgeSeedByInput: seedByInput,
+    fallbackPreview,
+    runInfo,
+    inputKinds,
+    flash,
+    cacheBuster,
+    saving,
+    onSaveParam,
+    onRunFromHere,
+    runStarting,
+  } = data;
   const inputs = node.params.filter((param) => param.source.from === "artifact");
-  const color = statusColor(runStatus);
   const familyColor = FAMILY_COLORS[node.family];
   const { visible, hidden } = sortEditableFirst(node.params);
+  const [elapsedNow, setElapsedNow] = useState(Date.now());
+  const isRunning = runInfo?.status === "running";
+  useEffect(() => {
+    if (!isRunning) return undefined;
+    const timer = window.setInterval(() => setElapsedNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [isRunning]);
+  const runStarted = runInfo?.startedAt === undefined ? elapsedNow : Date.parse(runInfo.startedAt);
+  const elapsedSeconds = Math.max(0, Math.floor((elapsedNow - (Number.isNaN(runStarted) ? elapsedNow : runStarted)) / 1000));
+  const effectiveState = isRunning
+    ? { color: STATUS_COLORS["running"] ?? "#1677ff", label: "running" }
+    : runInfo?.status === "failed" || runInfo?.status === "error"
+      ? { color: STATUS_COLORS["failed"] ?? "#cf1322", label: "failed" }
+      : NODE_STATE_PRESENTATION[node.state.kind];
+  const logTail = runInfo?.logTail ?? (node.state.kind === "failed" ? node.state.lastRun?.logTail : undefined);
+  const lastLogLines = logTail?.split("\n").slice(-6).join("\n");
 
   const ownGlb = node.outputs.find((output) => output.kind === "glb" && output.exists);
   const ownImage = node.outputs.find((output) => output.kind === "image" && output.exists);
   const ownPreviewPath = node.outputs.find((output) => output.preview !== undefined && output.exists)?.preview;
   const [fullOpen, setFullOpen] = useState(false);
-  const fullSrc =
+  const [actorView, setActorView] = useState<"body" | "face">("body");
+  const previewArtifact =
     ownGlb !== undefined
-      ? `/api/recipe/still?path=${encodeURIComponent(ownGlb.resolvedPath)}&view=front&v=${cacheBuster === "" ? "0" : cacheBuster}`
+      ? { path: ownGlb.resolvedPath, kind: "glb" as const }
       : ownImage !== undefined
-        ? fileSrc(ownImage.resolvedPath, cacheBuster)
+        ? { path: ownImage.resolvedPath, kind: "image" as const }
         : ownPreviewPath !== undefined
-          ? fileSrc(ownPreviewPath, cacheBuster)
+          ? { path: ownPreviewPath, kind: "image" as const }
           : fallbackPreview !== null
-            ? fallbackPreview.kind === "glb"
-              ? `/api/recipe/still?path=${encodeURIComponent(fallbackPreview.path)}&view=front&v=${cacheBuster === "" ? "0" : cacheBuster}`
-              : fileSrc(fallbackPreview.path, cacheBuster)
+            ? { path: fallbackPreview.path, kind: fallbackPreview.kind }
             : null;
+  const showActorViews = node.family === "actor" && previewArtifact?.kind === "glb";
+  const stillView: RecipeStillView = showActorViews && actorView === "face" ? "face" : "front";
 
   const previewLabel =
     ownGlb !== undefined
@@ -382,9 +466,15 @@ export function RecipeNodeView(props: NodeProps<RecipeFlowNode>): React.ReactEle
     <div
       className="recipe-node"
       data-testid={`recipe-node-${node.nodeId}`}
+      data-node-state={node.state.kind}
       style={{
-        border: `2px solid ${runStatus === undefined ? "#d9d9d9" : color}`,
-        borderLeft: `5px solid ${familyColor}`,
+        borderStyle: "solid",
+        borderWidth: 2,
+        borderTopColor: effectiveState.color,
+        borderRightColor: effectiveState.color,
+        borderBottomColor: effectiveState.color,
+        borderLeftWidth: 5,
+        borderLeftColor: familyColor,
         borderRadius: 8,
         background: "#fff",
         color: "#1f1f1f",
@@ -392,18 +482,23 @@ export function RecipeNodeView(props: NodeProps<RecipeFlowNode>): React.ReactEle
         width: 340,
         maxWidth: 360,
         fontSize: 12,
+        boxShadow: flash ? `0 0 0 5px ${effectiveState.color}55` : "0 2px 8px rgba(0,0,0,0.08)",
+        transition: "box-shadow 160ms ease",
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 2, minWidth: 0 }}>
-        <span
-          data-testid={`status-dot-${node.nodeId}`}
-          title={runStatus ?? "not run"}
-          aria-label={`run status: ${runStatus ?? "not run"}`}
-          style={{ width: 10, height: 10, borderRadius: "50%", background: color, flexShrink: 0 }}
-        />
         <Typography.Text strong style={{ ...ellipsis, flex: "1 1 auto", fontSize: 13 }} title={node.title}>
           {node.title}
         </Typography.Text>
+        <Tag
+          data-testid={`node-state-${node.nodeId}`}
+          title={node.state.reason}
+          aria-label={`node state: ${effectiveState.label}`}
+          style={{ margin: 0, flexShrink: 0, fontSize: 10, color: effectiveState.color, borderColor: effectiveState.color, background: `${effectiveState.color}12` }}
+        >
+          {isRunning && <Spin size="small" style={{ marginRight: 4 }} />}
+          {effectiveState.label}{isRunning ? ` ${elapsedSeconds}s` : ""}
+        </Tag>
         <Tag style={{ margin: 0, flexShrink: 0, fontSize: 10 }}>{node.runKind}</Tag>
         <Tag color={familyColor === "#1677ff" ? "blue" : familyColor === "#52c41a" ? "green" : "orange"} style={{ margin: 0, flexShrink: 0, fontSize: 10 }}>
           {node.family}
@@ -413,38 +508,66 @@ export function RecipeNodeView(props: NodeProps<RecipeFlowNode>): React.ReactEle
         {toolBasename(node.tool)}
       </div>
 
+      {isRunning && <progress aria-label={`Progress for ${node.title}`} style={{ width: "100%", height: 5 }} />}
+      {lastLogLines !== undefined && lastLogLines !== "" && (
+        isRunning ? (
+          <details style={{ marginTop: 4 }}>
+            <summary style={{ cursor: "pointer" }}>Live log (last 6 lines)</summary>
+            <pre data-testid={`node-log-${node.nodeId}`} style={{ maxHeight: 112, overflow: "auto", margin: "4px 0", padding: 6, background: "#111827", color: "#e5e7eb", borderRadius: 4, fontSize: 10, whiteSpace: "pre-wrap" }}>{lastLogLines}</pre>
+          </details>
+        ) : (
+          <pre data-testid={`node-log-${node.nodeId}`} style={{ maxHeight: 112, overflow: "auto", margin: "4px 0", padding: 6, background: "#2b1113", color: "#ffccc7", borderRadius: 4, fontSize: 10, whiteSpace: "pre-wrap" }}>{lastLogLines}</pre>
+        )
+      )}
+
       <div style={{ marginTop: 4 }}>
-        <Typography.Text strong style={{ fontSize: 12 }}>Preview</Typography.Text>
+        <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+          <Typography.Text strong style={{ fontSize: 12 }}>Preview</Typography.Text>
+          {showActorViews && (
+            <Segmented
+              size="small"
+              aria-label={`Preview view for ${node.title}`}
+              value={actorView}
+              options={[{ label: "Body", value: "body" }, { label: "Face", value: "face" }]}
+              onChange={(value) => setActorView(value as "body" | "face")}
+            />
+          )}
+        </span>
         <div style={{ fontSize: 11, color: "#8c8c8c", marginBottom: 2 }}>
           {previewLabel ?? "no preview yet"}
         </div>
-        {fullSrc !== null && (
+        {previewArtifact !== null && (
           <button
             type="button"
             aria-label={`Open full-size preview for ${node.title}`}
             onClick={() => setFullOpen(true)}
-            style={{ display: "block", width: "100%", padding: 0, border: 0, background: "none", cursor: "zoom-in", textAlign: "left" }}
+            className="recipe-preview-button"
+            style={{ display: "block", width: "100%", padding: 2, border: "1px solid transparent", borderRadius: 6, background: "none", cursor: "zoom-in", textAlign: "left" }}
           >
             {ownGlb !== undefined ? (
-              <GlbStillPreview path={ownGlb.resolvedPath} cacheBuster={cacheBuster} height={160} alt={`${ownGlb.name} still preview`} />
+              <GlbStillPreview path={ownGlb.resolvedPath} cacheBuster={cacheBuster} height={160} view={stillView} alt={`${ownGlb.name} ${actorView} still preview`} />
             ) : ownImage !== undefined ? (
               <FileImagePreview src={fileSrc(ownImage.resolvedPath, cacheBuster)} height={160} alt={`${ownImage.name} preview`} />
             ) : ownPreviewPath !== undefined ? (
               <FileImagePreview src={fileSrc(ownPreviewPath, cacheBuster)} height={160} alt="output preview" />
             ) : fallbackPreview !== null ? (
               fallbackPreview.kind === "glb" ? (
-                <GlbStillPreview path={fallbackPreview.path} cacheBuster={cacheBuster} height={160} alt={`${fallbackPreview.label} still preview`} />
+                <GlbStillPreview path={fallbackPreview.path} cacheBuster={cacheBuster} height={160} view={stillView} alt={`${fallbackPreview.label} ${actorView} still preview`} />
               ) : (
                 <FileImagePreview src={fileSrc(fallbackPreview.path, cacheBuster)} height={160} alt={`${fallbackPreview.label} preview`} />
               )
             ) : null}
           </button>
         )}
-        <Drawer title={`${node.title} — preview`} open={fullOpen} onClose={() => setFullOpen(false)} size={640}>
-          {fullSrc !== null && (
-            <img src={fullSrc} alt={`${node.title} full-size preview`} style={{ width: "100%", objectFit: "contain", background: "#f5f5f5" }} />
-          )}
-        </Drawer>
+        {previewArtifact !== null && (
+          <RecipeArtifactViewer
+            title={`${node.title} — preview`}
+            open={fullOpen}
+            onClose={() => setFullOpen(false)}
+            artifact={previewArtifact}
+            version={cacheBuster}
+          />
+        )}
       </div>
 
       {inputs.length > 0 && (
@@ -516,7 +639,7 @@ export function RecipeNodeView(props: NodeProps<RecipeFlowNode>): React.ReactEle
             {node.seededPicks.map((pick) => (
               <li key={pick.pointer} style={{ fontSize: 12 }}>
                 <Typography.Text code>{pick.pointer}</Typography.Text> = {formatRecipeValue(pick.value)}{" "}
-                <Typography.Text type="secondary">(seed {formatRecipeValue(pick.seed)})</Typography.Text>
+                <Typography.Text type="secondary">(seed {formatRecipeValue(pick.seed)} · {pick.note})</Typography.Text>
               </li>
             ))}
           </ul>
@@ -529,11 +652,25 @@ export function RecipeNodeView(props: NodeProps<RecipeFlowNode>): React.ReactEle
         </Button>
       </div>
 
-      {inputs.map((param) => (
-        <Handle key={`in-${param.dest}`} type="target" position={Position.Left} id={`in-${param.dest}`} />
+      {inputs.map((param, index) => (
+        <Handle
+          key={`in-${param.dest}`}
+          type="target"
+          position={Position.Left}
+          id={`in-${param.dest}`}
+          title={`${param.dest}: ${inputKinds[param.dest] ?? "other"}`}
+          style={{ width: 11, height: 11, top: `${((index + 1) / (inputs.length + 1)) * 100}%`, background: OUTPUT_KIND_COLORS[inputKinds[param.dest] ?? "other"], border: "2px solid #fff" }}
+        />
       ))}
-      {node.outputs.map((output) => (
-        <Handle key={`out-${output.name}`} type="source" position={Position.Right} id={`out-${output.name}`} />
+      {node.outputs.map((output, index) => (
+        <Handle
+          key={`out-${output.name}`}
+          type="source"
+          position={Position.Right}
+          id={`out-${output.name}`}
+          title={`${output.name}: ${output.kind}`}
+          style={{ width: 11, height: 11, top: `${((index + 1) / (node.outputs.length + 1)) * 100}%`, background: OUTPUT_KIND_COLORS[output.kind], border: "2px solid #fff" }}
+        />
       ))}
     </div>
   );

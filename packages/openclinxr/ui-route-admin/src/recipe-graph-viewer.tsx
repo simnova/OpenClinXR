@@ -22,13 +22,14 @@ export type RecipeArtifactViewerProps = {
   version?: string | undefined;
 };
 
-export type RecipeStillView = "front" | "side" | "three_quarter_left" | "three_quarter_right";
+export type RecipeStillView = "front" | "side" | "three_quarter_left" | "three_quarter_right" | "face";
 
 export const RECIPE_STILL_VIEWS: readonly RecipeStillView[] = [
   "front",
   "side",
   "three_quarter_left",
   "three_quarter_right",
+  "face",
 ];
 
 const STILL_VIEW_LABELS: Record<RecipeStillView, string> = {
@@ -36,6 +37,7 @@ const STILL_VIEW_LABELS: Record<RecipeStillView, string> = {
   side: "Side",
   three_quarter_left: "Three-quarter left",
   three_quarter_right: "Three-quarter right",
+  face: "Face",
 };
 
 function versionParam(version?: string): string {
@@ -329,7 +331,7 @@ function GlbViewer({ path, version }: { path: string; version?: string | undefin
                     />
                   </div>
                 ) : (
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }} data-testid="stills-grid">
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 8 }} data-testid="stills-grid">
                     {RECIPE_STILL_VIEWS.map((view) => (
                       <button
                         key={view}
