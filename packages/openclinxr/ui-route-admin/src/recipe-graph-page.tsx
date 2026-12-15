@@ -10,29 +10,18 @@ import type {
 import {
   Background,
   Controls,
+  type Edge as FlowEdge,
+  type Node as FlowNode,
   MiniMap,
   ReactFlow,
+  type ReactFlowInstance,
   useReactFlow,
   useStore,
   useStoreApi,
-  type Edge as FlowEdge,
-  type Node as FlowNode,
-  type ReactFlowInstance,
 } from "@xyflow/react";
-import { Button, Drawer, Empty, Modal, Popover, Select, Skeleton, Space, Spin, Tag, Typography, message } from "antd";
+import { Button, Drawer, Empty, Modal, message, Popover, Select, Skeleton, Space, Spin, Tag, Typography } from "antd";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
-import {
-  RecipeGroupView,
-  RecipeNodeView,
-  OUTPUT_KIND_COLORS,
-  edgeSeedByInput,
-  formatRecipeValue,
-  upstreamNameMap,
-  type RecipeFlowNode,
-  type RecipeFlowNodeData,
-  type RecipeNodeRunInfo,
-} from "./recipe-graph-node.js";
 import {
   FALLBACK_NODE_HEIGHT,
   FALLBACK_NODE_WIDTH,
@@ -42,6 +31,17 @@ import {
   type MeasuredSize,
 } from "./recipe-graph-layout.js";
 import { fitRecipeNode } from "./recipe-graph-navigation.js";
+import {
+  edgeSeedByInput,
+  formatRecipeValue,
+  OUTPUT_KIND_COLORS,
+  type RecipeFlowNode,
+  type RecipeFlowNodeData,
+  RecipeGroupView,
+  type RecipeNodeRunInfo,
+  RecipeNodeView,
+  upstreamNameMap,
+} from "./recipe-graph-node.js";
 
 export { layoutDepth, layoutGraph };
 
@@ -76,7 +76,7 @@ function MeasuredRefine({
   graphKey: string;
   onMeasured: (sizes: Map<string, MeasuredSize>) => void;
 }): null {
-  const { fitView } = useReactFlow();
+  const { fitView, getViewport, setViewport } = useReactFlow();
   const storeApi = useStoreApi();
   const signature = useStore((state) => {
     const parts: string[] = [];
@@ -104,15 +104,19 @@ function MeasuredRefine({
       if (fitted.current !== graphKey) {
         fitted.current = graphKey;
         setTimeout(() => {
-          const top = [...storeApi.getState().nodeLookup.values()]
-            .filter((node) => node.type === "recipeNode" && node.position.y < 700)
-            .map((node) => ({ id: node.id }));
-          void fitView({ ...(top.length > 0 ? { nodes: top } : {}), padding: 0.06, maxZoom: 1, duration: 250 });
+          void fitView({ padding: 0.06, maxZoom: 1, duration: 250 }).then(() => {
+            const viewport = getViewport();
+            if (viewport.zoom >= 0.6) return;
+            const first = [...storeApi.getState().nodeLookup.values()]
+              .sort((a, b) => a.position.y - b.position.y || a.position.x - b.position.x)[0];
+            if (first === undefined) return;
+            void setViewport({ x: 24 - first.position.x * 0.6, y: 24 - first.position.y * 0.6, zoom: 0.6 }, { duration: 180 });
+          });
         }, 80);
       }
     }, 120);
     return () => clearTimeout(timer);
-  }, [signature, graphKey, storeApi, onMeasured, fitView]);
+  }, [signature, graphKey, storeApi, onMeasured, fitView, getViewport, setViewport]);
   return null;
 }
 
@@ -216,7 +220,7 @@ export function RecipeScenarioPickerRoute(): React.ReactElement {
   if (error !== null) {
     return (
       <section aria-label="Recipe graph">
-        <Typography.Title level={4} style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+        <Typography.Title level={4} title="Recipe graph" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
           Recipe graph
         </Typography.Title>
         <Empty description={`Recipe server unreachable: ${error}. Run pnpm recipe:server alongside pnpm recipe:ui.`} />
@@ -227,7 +231,7 @@ export function RecipeScenarioPickerRoute(): React.ReactElement {
   if (scenarios === null) {
     return (
       <section aria-label="Recipe graph">
-        <Typography.Title level={4} style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+        <Typography.Title level={4} title="Recipe graph" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
           Recipe graph
         </Typography.Title>
         <Spin aria-label="loading scenarios" />
@@ -238,7 +242,7 @@ export function RecipeScenarioPickerRoute(): React.ReactElement {
   if (scenarios.length === 0) {
     return (
       <section aria-label="Recipe graph">
-        <Typography.Title level={4} style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+        <Typography.Title level={4} title="Recipe graph" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
           Recipe graph
         </Typography.Title>
         <Empty description="No scenarios served. Run pnpm recipe:server alongside pnpm recipe:ui." />
@@ -248,7 +252,7 @@ export function RecipeScenarioPickerRoute(): React.ReactElement {
 
   return (
     <section aria-label="Recipe graph">
-      <Typography.Title level={4} style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+      <Typography.Title level={4} title="Recipe graph" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
         Recipe graph
       </Typography.Title>
       <ul>
@@ -279,8 +283,13 @@ export function RecipeGraphDetail({
   const [runId, setRunId] = useState<string | null>(null);
   const [runStatus, setRunStatus] = useState<string | null>(null);
   const [runNodes, setRunNodes] = useState<Record<string, RunNodeInfo>>({});
+  const [runOrder, setRunOrder] = useState<string[]>([]);
   const [runStarting, setRunStarting] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerWidth, setDrawerWidth] = useState(560);
+  const [openLogNodeId, setOpenLogNodeId] = useState<string | null>(null);
+  const [focusMode, setFocusMode] = useState(true);
+  const [focusLeft, setFocusLeft] = useState(0);
   const [cacheBuster, setCacheBuster] = useState("");
   const [measured, setMeasured] = useState<Map<string, MeasuredSize> | null>(null);
   const [flowInstance, setFlowInstance] = useState<ReactFlowInstance | null>(null);
@@ -324,8 +333,13 @@ export function RecipeGraphDetail({
           };
         }
         setRunNodes(next);
+        setRunOrder((current) => {
+          const polled = body.nodes.map((node) => node.nodeId);
+          return [...current, ...polled.filter((nodeId) => !current.includes(nodeId))];
+        });
         if (isTerminalRunStatus(body.status)) {
           setRunId(null);
+          setOpenLogNodeId(null);
           setCacheBuster(runId);
           await loadGraph();
         }
@@ -447,8 +461,8 @@ export function RecipeGraphDetail({
           body: JSON.stringify({ nodeId }),
         });
         setRunNodes({ [nodeId]: { status: "running", startedAt: new Date().toISOString() } });
+        setRunOrder(body.order.length > 0 ? body.order : [nodeId]);
         setRunStatus("running");
-        setDrawerOpen(true);
         setRunId(body.runId);
       } finally {
         setRunStarting(false);
@@ -498,13 +512,18 @@ export function RecipeGraphDetail({
     ]);
   }, [graph]);
 
+  const navigateToNode = useCallback((nodeId: string): void => {
+    if (flowInstance === null || graph === null) return;
+    fitRecipeNode(flowInstance, nodeId, graph.edges);
+    setFlashNodeId(nodeId);
+    window.setTimeout(() => setFlashNodeId((current) => current === nodeId ? null : current), 900);
+  }, [flowInstance, graph]);
+
   const zoomToNode = useCallback((optionValue: string): void => {
     const result = searchOptions.find((option) => option.value === optionValue);
-    if (result === undefined || flowInstance === null) return;
-    fitRecipeNode(flowInstance, result.nodeId);
-    setFlashNodeId(result.nodeId);
-    window.setTimeout(() => setFlashNodeId((current) => current === result.nodeId ? null : current), 900);
-  }, [flowInstance, searchOptions]);
+    if (result === undefined) return;
+    navigateToNode(result.nodeId);
+  }, [navigateToNode, searchOptions]);
 
   const sectionRef = useRef<HTMLElement | null>(null);
   const [sectionHeight, setSectionHeight] = useState<number>(() =>
@@ -514,11 +533,29 @@ export function RecipeGraphDetail({
     const update = (): void => {
       const top = sectionRef.current?.getBoundingClientRect().top ?? 0;
       setSectionHeight(Math.max(560, window.innerHeight - top - 16));
+      const content = sectionRef.current?.closest(".admin-content") as HTMLElement | null;
+      const parent = sectionRef.current?.offsetParent as HTMLElement | null;
+      setFocusLeft(content?.getBoundingClientRect().left ?? parent?.getBoundingClientRect().left ?? 0);
     };
     update();
     window.addEventListener("resize", update);
     return () => window.removeEventListener("resize", update);
   }, []);
+
+  const beginDrawerResize = useCallback((event: React.PointerEvent<HTMLElement>): void => {
+    event.preventDefault();
+    const startX = event.clientX;
+    const startWidth = drawerWidth;
+    const move = (moveEvent: PointerEvent): void => {
+      setDrawerWidth(Math.min(900, Math.max(360, startWidth + startX - moveEvent.clientX)));
+    };
+    const stop = (): void => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", stop);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", stop);
+  }, [drawerWidth]);
 
   const handleMeasured = useCallback((sizes: Map<string, MeasuredSize>) => {
     setMeasured(sizes);
@@ -577,16 +614,18 @@ export function RecipeGraphDetail({
           onSaveParam: handleSaveParam,
           onRunFromHere: (nodeId: string) => void handleRunFromHere(nodeId),
           runStarting,
+          openLog: openLogNodeId === flowNode.id,
+          onLogOpenChange: (nodeId: string, open: boolean) => setOpenLogNodeId(open ? nodeId : (current) => current === nodeId ? null : current),
         } satisfies RecipeFlowNodeData,
       };
       return recipeFlowNode;
     });
-  }, [graph, layoutNodes, measured, runNodes, flashNodeId, cacheBuster, savingNodeId, handleSaveParam, handleRunFromHere, runStarting]);
+  }, [graph, layoutNodes, measured, runNodes, flashNodeId, cacheBuster, savingNodeId, handleSaveParam, handleRunFromHere, runStarting, openLogNodeId]);
 
   if (error !== null) {
     return (
       <section aria-label="Recipe graph">
-        <Typography.Title level={4} style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+        <Typography.Title level={4} title="Recipe graph" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
           Recipe graph
         </Typography.Title>
         <Empty
@@ -613,7 +652,7 @@ export function RecipeGraphDetail({
   if (graph === null) {
     return (
       <section aria-label="Recipe graph">
-        <Typography.Title level={4} style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+        <Typography.Title level={4} title="Recipe graph" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
           Recipe graph
         </Typography.Title>
         <div role="status" aria-label="loading recipe graph" style={{ maxWidth: 920 }}>
@@ -640,7 +679,15 @@ export function RecipeGraphDetail({
   }
 
   return (
-    <section ref={sectionRef} aria-label="Recipe graph" style={{ height: sectionHeight, minHeight: 560, display: "flex", flexDirection: "column" }}>
+    <section
+      ref={sectionRef}
+      aria-label="Recipe graph"
+      data-testid="recipe-focus-panel"
+      data-focus-mode={focusMode ? "on" : "off"}
+      style={focusMode
+        ? { position: "fixed", top: 0, right: 0, bottom: 0, left: focusLeft, height: "100vh", boxSizing: "border-box", minHeight: 560, display: "flex", flexDirection: "column", zIndex: 100, padding: "10px 14px 12px", background: "#f5f7f8" }
+        : { height: sectionHeight, minHeight: 560, display: "flex", flexDirection: "column" }}
+    >
       <style>{`
         .rg-edge .react-flow__edge-text { display: none; }
         .rg-edge:hover .react-flow__edge-text { display: block; }
@@ -650,16 +697,18 @@ export function RecipeGraphDetail({
         .recipe-node :focus-visible,
         .recipe-graph-toolbar :focus-visible,
         .recipe-preview-button:focus-visible { outline: 3px solid #1677ff !important; outline-offset: 2px; }
+        .recipe-view-segmented .ant-segmented-item-selected { background: #1677ff !important; color: #fff !important; font-weight: 600; }
       `}</style>
-      <Typography.Title level={4} style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", marginBottom: 4 }}>
-        Recipe graph: {graph.scenarioId}
-      </Typography.Title>
-      <div
-        className="recipe-graph-toolbar"
-        role="toolbar"
-        aria-label="Recipe graph tools"
-        style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, padding: "8px 10px", marginBottom: 6, border: "1px solid #d9d9d9", borderRadius: 8, background: "#fafafa" }}
-      >
+      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 6, minWidth: 0 }}>
+        <Typography.Title level={4} title={`Recipe graph: ${graph.scenarioId}`} style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", margin: 0, flex: "1 1 auto", minWidth: 160 }}>
+          Recipe graph: {graph.scenarioId}
+        </Typography.Title>
+        <div
+          className="recipe-graph-toolbar"
+          role="toolbar"
+          aria-label="Recipe graph tools"
+          style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, padding: "6px 8px", border: "1px solid #d9d9d9", borderRadius: 8, background: "#fff" }}
+        >
         <div ref={searchRef}>
           <Select
             aria-label="Search nodes or parameters"
@@ -672,7 +721,7 @@ export function RecipeGraphDetail({
             onSelect={zoomToNode}
           />
         </div>
-        <Button aria-label="Fit all nodes" onClick={() => void flowInstance?.fitView({ padding: 0.12, duration: 250 })}>
+        <Button aria-label="Fit all nodes" onClick={() => void flowInstance?.fitView({ padding: 0.06, duration: 250 })}>
           Fit all <Typography.Text keyboard>F</Typography.Text>
         </Button>
         <Button aria-label="Undo parameter change" disabled={undoStack.length === 0 || savingNodeId !== null} onClick={() => void undo()}>
@@ -698,6 +747,9 @@ export function RecipeGraphDetail({
         >
           <Button aria-label="Show keyboard shortcuts">?</Button>
         </Popover>
+        <Button size="small" onClick={() => setFocusMode((current) => !current)}>
+          {focusMode ? "Exit focus" : "Enter focus"}
+        </Button>
         <span role="note" aria-label="Port type legend" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 7, marginLeft: "auto", fontSize: 11 }}>
           {Object.entries(OUTPUT_KIND_COLORS).map(([kind, color]) => (
             <span key={kind} style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
@@ -705,6 +757,7 @@ export function RecipeGraphDetail({
             </span>
           ))}
         </span>
+        </div>
       </div>
       {writeNotice !== null && (
         <div role="status" data-testid="param-write-toast">
@@ -712,8 +765,30 @@ export function RecipeGraphDetail({
         </div>
       )}
       {runStatus !== null && (
-        <div style={{ marginBottom: 4 }}>
+        <div data-testid="run-summary-bar" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6, marginBottom: 6, padding: "5px 8px", border: "1px solid #d9d9d9", borderRadius: 6, background: "#fff" }}>
           <Tag color={runStatus === "ok" ? "green" : runStatus === "running" ? "blue" : "red"}>run {runStatus}</Tag>
+          {runOrder.map((nodeId) => {
+            const info = runNodes[nodeId];
+            if (info === undefined) return null;
+            const failed = info.status === "failed" || info.status === "error";
+            const color = failed ? "#cf1322" : info.status === "ok" || info.status === "done" || info.status === "succeeded" ? "#389e0d" : info.status === "skipped" ? "#8c8c8c" : "#1677ff";
+            const firstLine = failed ? info.logTail?.split("\n").find((line) => line.trim() !== "") : undefined;
+            return (
+              <Button
+                key={nodeId}
+                size="small"
+                aria-label={`Open log for ${nodeId}`}
+                title={firstLine ?? `${nodeId}: ${info.status}`}
+                onClick={() => {
+                  navigateToNode(nodeId);
+                  setOpenLogNodeId(nodeId);
+                }}
+                style={{ height: 24, paddingInline: 8, borderColor: color, color }}
+              >
+                {nodeId} · {info.status}{firstLine === undefined ? "" : ` · ${firstLine}`}
+              </Button>
+            );
+          })}
           <Button size="small" onClick={() => setDrawerOpen(true)}>
             View run logs
           </Button>
@@ -738,16 +813,32 @@ export function RecipeGraphDetail({
           <MiniMap pannable zoomable ariaLabel="Recipe graph minimap" nodeColor={(node) => (node.type === "recipeGroup" ? "#d6e4ff" : "#4096ff")} nodeStrokeColor="#0958d9" nodeStrokeWidth={3} maskColor="rgba(0, 0, 0, 0.08)" style={{ width: 200, height: 140, border: "1px solid #d9d9d9", borderRadius: 6 }} />
         </ReactFlow>
       </div>
-      <Drawer title="Run logs" open={drawerOpen} onClose={() => setDrawerOpen(false)} size={480}>
-        {Object.entries(runNodes).map(([nodeId, info]) => (
+      <Drawer title="Run logs" open={drawerOpen} onClose={() => setDrawerOpen(false)} size={drawerWidth}>
+        <button
+          type="button"
+          aria-label="Resize run log drawer"
+          onPointerDown={beginDrawerResize}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowLeft") setDrawerWidth((width) => Math.min(900, width + 20));
+            if (event.key === "ArrowRight") setDrawerWidth((width) => Math.max(360, width - 20));
+          }}
+          style={{ position: "absolute", inset: "0 auto 0 0", width: 8, cursor: "ew-resize", background: "transparent", border: 0, padding: 0, zIndex: 2 }}
+        />
+        {runOrder.map((nodeId) => {
+          const info = runNodes[nodeId];
+          if (info === undefined) return null;
+          return (
           <section key={nodeId} aria-label={`run log ${nodeId}`}>
-            <Typography.Text strong>
-              {nodeId} — {info.status}
-              {info.exitCode !== undefined ? ` (exit ${info.exitCode})` : ""}
-            </Typography.Text>
-            {info.logTail !== undefined && <pre>{info.logTail}</pre>}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+              <Typography.Text strong title={nodeId}>
+                {nodeId} — {info.status}{info.exitCode !== undefined ? ` (exit ${info.exitCode})` : ""}
+              </Typography.Text>
+              <Button size="small" aria-label={`Copy log for ${nodeId}`} onClick={() => void navigator.clipboard?.writeText(info.logTail ?? "")}>Copy log</Button>
+            </div>
+            {info.logTail !== undefined && <pre style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: 12, lineHeight: 1.45, whiteSpace: "pre-wrap", overflowWrap: "anywhere", padding: 10, borderRadius: 6, background: "#f5f5f5" }}>{info.logTail}</pre>}
           </section>
-        ))}
+          );
+        })}
       </Drawer>
       <Modal
         title="Confirm recipe parameter change"
@@ -763,14 +854,18 @@ export function RecipeGraphDetail({
       >
         {pendingWrite !== null && (
           <div>
-            <Typography.Paragraph>
-              <Typography.Text strong>File:</Typography.Text> <Typography.Text code>{pendingWrite.dryRun.file}</Typography.Text>
+            <Typography.Paragraph data-testid="param-write-summary" strong style={{ marginBottom: 10 }}>
+              {(() => {
+                const node = graph.nodes.find((candidate) => candidate.nodeId === pendingWrite.nodeId);
+                const actor = node?.actorId ?? node?.stem ?? "scenario";
+                return `${actor} · ${node?.title ?? pendingWrite.nodeId} · ${pendingWrite.dest}: ${formatRecipeValue(pendingWrite.dryRun.before)} → ${formatRecipeValue(pendingWrite.dryRun.after)} · writes 1 file (${pendingWrite.dryRun.kind})`;
+              })()}
             </Typography.Paragraph>
-            <Typography.Paragraph>
-              <Typography.Text strong>{pendingWrite.dest}:</Typography.Text>{" "}
-              <Typography.Text delete>{formatRecipeValue(pendingWrite.dryRun.before)}</Typography.Text>{" → "}
-              <Typography.Text code>{formatRecipeValue(pendingWrite.dryRun.after)}</Typography.Text>
-            </Typography.Paragraph>
+            <div style={{ display: "flex", alignItems: "flex-start", gap: 8, marginBottom: 10 }}>
+              <code title={pendingWrite.dryRun.file} style={{ display: "block", flex: "1 1 auto", padding: "8px 10px", borderRadius: 6, background: "#f5f5f5", whiteSpace: "pre-wrap", overflowWrap: "anywhere", userSelect: "text" }}>{pendingWrite.dryRun.file}</code>
+              <Button size="small" aria-label="Copy target path" onClick={() => void navigator.clipboard?.writeText(pendingWrite.dryRun.file)}>Copy</Button>
+            </div>
+            <Typography.Paragraph type="secondary" style={{ marginBottom: 8 }}>Undo (Ctrl/Cmd+Z) restores the previous value</Typography.Paragraph>
             <DiffPreview unified={pendingWrite.dryRun.unified} />
           </div>
         )}

@@ -5,10 +5,10 @@ import type {
 } from "@openclinxr/factory-station-core/recipe-graph";
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { layoutMeasured, stackColumn } from "./recipe-graph-layout.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RecipeGraphRoute } from "./recipe-graph-entry.js";
+import { layoutMeasured, stackColumn } from "./recipe-graph-layout.js";
 
 const navigationMocks = vi.hoisted(() => ({ fitRecipeNode: vi.fn() }));
 vi.mock("./recipe-graph-navigation.js", () => ({ fitRecipeNode: navigationMocks.fitRecipeNode }));
@@ -262,9 +262,11 @@ describe("RecipeGraphDetail", () => {
   function renderDetail(): void {
     render(
       <MemoryRouter initialEntries={["/recipe/demo"]}>
-        <Routes>
-          <Route path="/recipe/:scenarioId" element={<RecipeGraphRoute pollIntervalMs={10} />} />
-        </Routes>
+        <div className="admin-content">
+          <Routes>
+            <Route path="/recipe/:scenarioId" element={<RecipeGraphRoute pollIntervalMs={10} />} />
+          </Routes>
+        </div>
       </MemoryRouter>,
     );
   }
@@ -323,6 +325,8 @@ describe("RecipeGraphDetail", () => {
     const diff = await screen.findByTestId("param-write-diff");
     expect(diff).toHaveTextContent("-body-a");
     expect(diff).toHaveTextContent("+body-b");
+    expect(screen.getByTestId("param-write-summary")).toHaveTextContent("patient · Build body · label: body-a → body-b · writes 1 file (override)");
+    expect(screen.getByText("Undo (Ctrl/Cmd+Z) restores the previous value")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Confirm write" }));
     await waitFor(() => {
       const bodies = fetchMock.mock.calls
@@ -351,7 +355,7 @@ describe("RecipeGraphDetail", () => {
     expect(still?.getAttribute("src")).toContain("/api/recipe/still?path=%2Fruns%2Fdemo%2Fbody.glb");
     expect(still?.getAttribute("src")).toContain("view=front");
 
-    // Run: POST then poll GET until ok; logTail lands in the drawer.
+    // Run: POST then poll GET until ok; logTail stays in-node and the drawer remains opt-in.
     const runButton = buildNode.querySelector('button[aria-label="Run from here: Build body"]');
     expect(runButton).not.toBeNull();
     fireEvent.click(runButton as HTMLButtonElement);
@@ -370,6 +374,11 @@ describe("RecipeGraphDetail", () => {
       expect(fetchMock.mock.calls.filter((call) => (call[0] as string).includes("/run/run-1")).length).toBeGreaterThanOrEqual(2);
     });
     expect(screen.getByText("run ok")).toBeInTheDocument();
+    const okLog = within(buildNode).getByText("Log (1 lines)").closest("details");
+    expect(okLog).not.toHaveAttribute("open");
+    fireEvent.click(screen.getByRole("button", { name: "Open log for build-body" }));
+    await waitFor(() => expect(navigationMocks.fitRecipeNode.mock.calls.at(-1)?.[1]).toBe("build-body"));
+    expect(okLog).toHaveAttribute("open");
     // After the run the still thumbnail re-fetches with the run id as cache buster.
     await waitFor(() => {
       const refreshed = document.querySelector('img[src*="/api/recipe/still?path="]') as HTMLImageElement | null;
@@ -398,6 +407,34 @@ describe("RecipeGraphDetail", () => {
     expect(screen.getByTestId("node-state-not-built")).toHaveTextContent("not built");
     expect(screen.getByTestId("node-state-build-body")).toHaveAttribute("title", "upstream changed");
     expect(screen.getByTestId("node-log-bake-preview")).toHaveTextContent("boom");
+    expect(screen.getByTestId("node-log-bake-preview").closest("details")).toHaveAttribute("open");
+  });
+
+  it("renders as a computed fixed focus panel by default and Exit focus restores flow", async () => {
+    renderDetail();
+    const panel = await screen.findByTestId("recipe-focus-panel");
+    const content = document.querySelector(".admin-content") as HTMLElement;
+    content.getBoundingClientRect = () => ({ left: 232, right: 1440, top: 0, bottom: 900, width: 1208, height: 900, x: 232, y: 0, toJSON: () => ({}) });
+    fireEvent(window, new Event("resize"));
+    await waitFor(() => expect(panel).toHaveStyle({ position: "fixed", left: "232px" }));
+    fireEvent.click(screen.getByRole("button", { name: "Exit focus" }));
+    expect(panel).not.toHaveStyle({ position: "fixed" });
+    expect(screen.getByRole("button", { name: "Enter focus" })).toBeInTheDocument();
+  });
+
+  it("defaults eye_texture actor previews to the strongly selected Face view", async () => {
+    graph = {
+      ...graph,
+      nodes: graph.nodes.map((node) => node.nodeId === "build-body" ? { ...node, stepId: "eye_texture" } : node),
+    };
+    renderDetail();
+    const buildNode = await screen.findByTestId("recipe-node-build-body");
+    const segmented = buildNode.querySelector('[aria-label="Preview view for Build body"]');
+    expect(segmented).not.toBeNull();
+    expect(segmented?.querySelector(".ant-segmented-item-selected")).toHaveTextContent("Face");
+    const still = buildNode.querySelector('img[src*="view=face"]');
+    expect(still).not.toBeNull();
+    expect(still).toHaveStyle({ height: "200px", objectFit: "contain" });
   });
 
   it("cancels a dry-run confirmation without issuing the real PUT", async () => {
