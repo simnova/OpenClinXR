@@ -445,6 +445,7 @@ export function RecipeNodeView(props: NodeProps<RecipeFlowNode>): React.ReactEle
   const logLines = logTail?.split("\n") ?? [];
   const lastLogLines = logLines.slice(-6).join("\n");
   const displayedLogLineCount = Math.min(6, logLines.length);
+  const autoOpenLog = isRunning || node.state.kind === "failed" || runInfo?.status === "failed" || runInfo?.status === "error";
 
   const ownGlb = node.outputs.find((output) => output.kind === "glb" && output.exists);
   const ownImage = node.outputs.find((output) => output.kind === "image" && output.exists);
@@ -636,8 +637,10 @@ export function RecipeNodeView(props: NodeProps<RecipeFlowNode>): React.ReactEle
 
       {lastLogLines !== "" && (
         <details
-          open={isRunning || node.state.kind === "failed" || runInfo?.status === "failed" || runInfo?.status === "error" || openLog}
-          onToggle={(event) => onLogOpenChange(node.nodeId, event.currentTarget.open)}
+          open={autoOpenLog || openLog}
+          onToggle={(event) => {
+            if (!autoOpenLog) onLogOpenChange(node.nodeId, event.currentTarget.open);
+          }}
           style={{ marginTop: 8 }}
         >
           <summary style={{ cursor: "pointer", fontWeight: 600 }}>Log ({displayedLogLineCount} lines)</summary>

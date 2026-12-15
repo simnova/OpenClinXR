@@ -5,10 +5,12 @@ import type {
 } from "@openclinxr/factory-station-core/recipe-graph";
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { message } from "antd";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RecipeGraphRoute } from "./recipe-graph-entry.js";
 import { layoutMeasured, stackColumn } from "./recipe-graph-layout.js";
+import { capturePreservedFlowState, restorePreservedViewport } from "./recipe-graph-page.js";
 
 const navigationMocks = vi.hoisted(() => ({ fitRecipeNode: vi.fn() }));
 vi.mock("./recipe-graph-navigation.js", () => ({ fitRecipeNode: navigationMocks.fitRecipeNode }));
@@ -193,11 +195,13 @@ describe("RecipeGraphDetail", () => {
   let graph: RecipeGraph;
   let fetchMock: ReturnType<typeof vi.fn>;
   let pollCount: number;
+  let runFails: boolean;
 
   beforeEach(() => {
     navigationMocks.fitRecipeNode.mockClear();
     graph = buildGraph();
     pollCount = 0;
+    runFails = false;
     fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       const method = init?.method ?? "GET";
       if (url === "/api/recipe/demo/graph" && method === "GET") {
@@ -239,7 +243,20 @@ describe("RecipeGraphDetail", () => {
                 status: "running",
                 nodes: [{ nodeId: "build-body", status: "running", logTail: "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8" }],
               }
-            : {
+            : runFails
+              ? {
+                  runId: "run-1",
+                  status: "failed",
+                  nodes: [
+                    {
+                      nodeId: "build-body",
+                      status: "failed",
+                      exitCode: 2,
+                      logTail: `refusing input because ${"the generated artifact is invalid ".repeat(24)}`,
+                    },
+                  ],
+                }
+              : {
                 runId: "run-1",
                 status: "ok",
                 nodes: [
@@ -256,6 +273,7 @@ describe("RecipeGraphDetail", () => {
 
   afterEach(() => {
     cleanup();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
@@ -288,6 +306,7 @@ describe("RecipeGraphDetail", () => {
   }
 
   it("renders three nodes with their param values, then edits, locks, runs, and previews", async () => {
+    const messageSuccess = vi.spyOn(message, "success").mockReturnValue(undefined as never);
     renderDetail();
 
     const fetchCases = await screen.findAllByText("Fetch case");
@@ -338,7 +357,8 @@ describe("RecipeGraphDetail", () => {
       ]);
     });
     expect(await within(buildNode).findByText("body-b")).toBeInTheDocument();
-    expect(await screen.findByTestId("param-write-toast")).toHaveTextContent("cases/demo/recipe.yaml");
+    await waitFor(() => expect(messageSuccess).toHaveBeenCalledWith({ content: "wrote cases/demo/recipe.yaml", duration: 3 }));
+    expect(screen.queryByTestId("param-write-toast")).not.toBeInTheDocument();
 
     // Read-only param has no editor.
     expect(buildNode.querySelector('button[aria-label="Edit config"]')).toBeNull();
@@ -374,6 +394,7 @@ describe("RecipeGraphDetail", () => {
       expect(fetchMock.mock.calls.filter((call) => (call[0] as string).includes("/run/run-1")).length).toBeGreaterThanOrEqual(2);
     });
     expect(screen.getByText("run ok")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open log for build-body" })).toHaveTextContent("Build body · ok");
     const okLog = within(buildNode).getByText("Log (1 lines)").closest("details");
     expect(okLog).not.toHaveAttribute("open");
     fireEvent.click(screen.getByRole("button", { name: "Open log for build-body" }));
@@ -385,6 +406,35 @@ describe("RecipeGraphDetail", () => {
       expect(refreshed?.getAttribute("src")).toContain("v=run-1");
     });
   }, 15_000);
+
+  it("uses node titles in a single-row run bar and truncates failed detail with a full tooltip", async () => {
+    runFails = true;
+    renderDetail();
+    const buildNode = await screen.findByTestId("recipe-node-build-body");
+    fireEvent.click(buildNode.querySelector('button[aria-label="Run from here: Build body"]') as HTMLButtonElement);
+
+    expect(await screen.findByText("run failed")).toBeInTheDocument();
+    const failedChip = screen.getByRole("button", { name: "Open log for build-body" });
+    expect(failedChip).toHaveTextContent("Build body · failed · refusing input");
+    expect(failedChip).not.toHaveTextContent("build-body · failed");
+    expect(failedChip).toHaveStyle({ maxWidth: "420px", overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" });
+    expect(failedChip.getAttribute("title")).toContain("Build body · failed · refusing input");
+    const bar = screen.getByTestId("run-summary-bar");
+    expect(bar).toHaveStyle({ flexWrap: "nowrap", overflowX: "auto", height: "36px" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss run summary" }));
+    expect(screen.queryByTestId("run-summary-bar")).not.toBeInTheDocument();
+  });
+
+  it("keeps a successful node log collapsed after the run finishes", async () => {
+    renderDetail();
+    const buildNode = await screen.findByTestId("recipe-node-build-body");
+    fireEvent.click(buildNode.querySelector('button[aria-label="Run from here: Build body"]') as HTMLButtonElement);
+
+    expect(await screen.findByText("run ok")).toBeInTheDocument();
+    const okLog = within(buildNode).getByText("Log (1 lines)").closest("details");
+    expect(okLog).not.toHaveAttribute("open");
+  });
 
   it("renders cached, stale, missing and failed state pills with failed log detail", async () => {
     const [cached, stale, failed] = graph.nodes;
@@ -449,11 +499,12 @@ describe("RecipeGraphDetail", () => {
   });
 
   it("undo writes the confirmed before value directly and enables redo", async () => {
+    const messageSuccess = vi.spyOn(message, "success").mockReturnValue(undefined as never);
     await beginLabelChange("body-c");
     fireEvent.click(screen.getByRole("button", { name: "Confirm write" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Undo parameter change" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "Undo parameter change" }));
-    await waitFor(() => expect(screen.getByTestId("param-write-toast")).toHaveTextContent("Undid label"));
+    await waitFor(() => expect(messageSuccess).toHaveBeenCalledWith({ content: "Undid label", duration: 3 }));
     const realBodies = fetchMock.mock.calls
       .filter((call) => (call[0] as string).endsWith("/param"))
       .map((call) => JSON.parse(call[1]?.body as string) as Record<string, unknown>)
@@ -473,6 +524,31 @@ describe("RecipeGraphDetail", () => {
       expect(navigationMocks.fitRecipeNode).toHaveBeenCalled();
       expect(navigationMocks.fitRecipeNode.mock.calls.at(-1)?.[1]).toBe("build-body");
     });
+  });
+});
+
+describe("recipe graph refresh preservation", () => {
+  it("keeps node positions and viewport without fitting when node ids are unchanged", () => {
+    const current = buildGraph();
+    const next = { ...buildGraph(), nodes: buildGraph().nodes.map((node) => ({ ...node, title: `${node.title} refreshed` })) };
+    const fitView = vi.fn();
+    const setViewport = vi.fn().mockResolvedValue(true);
+    const viewport = { x: -840, y: 125, zoom: 1.2 };
+    const instance = {
+      fitView,
+      setViewport,
+      getViewport: vi.fn(() => viewport),
+      getNodes: vi.fn(() => current.nodes.map((node, index) => ({ id: node.nodeId, position: { x: 37 + index * 111, y: 53 + index * 71 } }))),
+    };
+
+    const preserved = capturePreservedFlowState(current, next, instance as never);
+    expect(preserved?.viewport).toEqual(viewport);
+    expect(preserved?.positions.get("build-body")).toEqual({ x: 148, y: 124 });
+    expect(fitView).not.toHaveBeenCalled();
+
+    restorePreservedViewport(instance, preserved?.viewport as typeof viewport);
+    expect(setViewport).toHaveBeenCalledWith(viewport, { duration: 0 });
+    expect(fitView).not.toHaveBeenCalled();
   });
 });
 
