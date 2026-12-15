@@ -40,6 +40,12 @@ export const openClinXrAdminBuildOutput = Object.freeze({
         priority: 22,
       },
       {
+        // three.js for the recipe-graph GLB viewer: loaded only with the lazy canvas chunk.
+        name: "three-vendor",
+        test: /node_modules[\\/](?:\.pnpm[\\/])?three[@\\/]/,
+        priority: 24,
+      },
+      {
         name: "graphql-vendor",
         test: /node_modules[\\/](?:\.pnpm[\\/])?(?:@apollo|graphql|rxjs|@graphql-typed-document-node)/,
         priority: 20,
