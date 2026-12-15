@@ -7,7 +7,7 @@ measures closed-mesh volume via bmesh calc_volume, and computes the
 cup-isolated ratio R(c) = (V(c)-V(0))/(V(c0)-V(0)).
 
 Cross-check: same differences restricted above the underbust plane
-(clip + cap enclosed volume, torso mask via dominant deform bone), with the
+(closed-body volume above the plane, divergence theorem, no cap), with the
 underbust plane from min torso girth between the waist ring (guide
 waistHeightStatureFraction 0.6062) and bust height (max girth 0.70-0.78).
 Girths are convex-hull torso contours (arm-excluded, no x cut).
@@ -100,45 +100,39 @@ def girth_at_height(yup_xyz, faces, tmask, height_m):
     return convex_hull_perimeter(cloud)
 
 
-def volume_above_plane_zup(pos, faces, tmask, h):
-    """Enclosed volume above z=h: Sutherland-Hodgman clip + planar cap fan."""
-    tris = pos[faces[tmask]]
+def volume_above_plane_zup(pos, faces, h):
+    """Volume of the closed body above z=h.
+
+    Divergence theorem with F = (0, 0, z - h): V = sum over the clipped surface
+    of integral (z - h) n_z dA. F vanishes on the cut plane, so the cap adds
+    nothing and any number of cut loops (torso, both arms) is handled without
+    building a cap. Exact per triangle because z is linear on it. The body must
+    be closed; the arms and head above the plane are cup-invariant, so they
+    cancel in cup differences.
+    """
+    tris = pos[faces]
     d = tris[:, :, 2] - h
-    nabove = (d >= 0).sum(axis=1)
-    full = tris[nabove == 3]
-    parts = [full] if len(full) else []
-    cap = []
-    for i in np.nonzero((nabove == 1) | (nabove == 2))[0]:
-        tri, dd = tris[i], d[i]
-        poly = []
-        for k in range(3):
-            cur, nxt = tri[k], tri[(k + 1) % 3]
-            dc, dn = dd[k], dd[(k + 1) % 3]
-            if dc >= 0:
-                poly.append(cur)
-            if (dc >= 0) != (dn >= 0):
-                t = dc / (dc - dn)
-                ipt = cur + t * (nxt - cur)
-                poly.append(ipt)
-                cap.append(ipt)
-        if len(poly) >= 3:
-            for k in range(1, len(poly) - 1):
-                parts.append(np.array([[poly[0], poly[k], poly[k + 1]]]))
-    if not parts:
-        return 0.0
-    surf = np.concatenate(parts, axis=0)
-    vol = float((surf[:, 0] * np.cross(surf[:, 1], surf[:, 2])).sum() / 6.0)
-    if cap:
-        ring = np.unique(np.round(np.asarray(cap), 6), axis=0)
-        c = ring.mean(axis=0)
-        ang = np.arctan2(ring[:, 1] - c[1], ring[:, 0] - c[0])
-        ring = ring[np.argsort(ang)]
-        fan = np.stack([np.broadcast_to(c, ring.shape), ring, np.roll(ring, -1, axis=0)], axis=1)
-        n = np.cross(fan[:, 1] - fan[:, 0], fan[:, 2] - fan[:, 0])
-        flip = n[:, 2] > 0  # cap must face down (-Z)
-        fan[flip] = fan[flip][:, (0, 2, 1)]
-        vol += float((fan[:, 0] * np.cross(fan[:, 1], fan[:, 2])).sum() / 6.0)
-    return vol
+    vol = 0.0
+    for tri, dd in zip(tris, d):
+        if (dd < 0).all():
+            continue
+        if (dd >= 0).all():
+            polys = [tri]
+        else:
+            poly = []
+            for k in range(3):
+                cur, nxt = tri[k], tri[(k + 1) % 3]
+                dc, dn = dd[k], dd[(k + 1) % 3]
+                if dc >= 0:
+                    poly.append(cur)
+                if (dc >= 0) != (dn >= 0):
+                    t = dc / (dc - dn)
+                    poly.append(cur + t * (nxt - cur))
+            polys = [np.array([poly[0], poly[k], poly[k + 1]]) for k in range(1, len(poly) - 1)]
+        for t3 in polys:
+            nz = 0.5 * np.cross(t3[1] - t3[0], t3[2] - t3[0])[2]
+            vol += nz * (t3[:, 2].mean() - h)
+    return float(vol)
 
 
 def build_state(cupsize, height_macro, belly_weight):
@@ -296,9 +290,16 @@ def main():
     print(f"UNDERBUST_PLANE {plane:.6f} m (c0 frac {ubf_c0})")
 
     def regional_ml(s):
-        return volume_above_plane_zup(s["_xyz"], s["_faces"], s["_tmask"], plane) * 1e6
+        return volume_above_plane_zup(s["_xyz"], s["_faces"], plane) * 1e6
 
     regs = {c: regional_ml(states[c]) for c in (0.0, c0, anny_solved)}
+    # Self-check: below the feet the plane volume must equal the bmesh volume.
+    _s = states[c0]
+    _full = volume_above_plane_zup(_s["_xyz"], _s["_faces"], float(_s["_xyz"][:, 2].min()) - 0.01) * 1e6
+    print(f"REGIONAL_SELFCHECK full={_full:.3f} mL bmesh={_s['volume_ml']:.3f} mL")
+    # bmesh triangulates non-planar quads on its own diagonal; 0.02 % covers that.
+    if abs(_full - _s["volume_ml"]) > 2e-4 * _s["volume_ml"]:
+        raise SystemExit("regional volume disagrees with bmesh volume")
     for c in (0.0, c0, anny_solved):
         print(f"REGION {c:.6f} ml={regs[c]:.3f}")
     r_reg = (regs[anny_solved] - regs[0.0]) / (regs[c0] - regs[0.0])
@@ -371,7 +372,7 @@ def main():
         "method": {
             "construction": "HumanService.create_human + TargetService.bake_targets + stock stomach-pregnant-incr at fixed belly + add_standard_rig + ExportService.bake_modifiers_remove_helpers (materializer path); macro setup via anny_solved_phenotype_transfer, height fixed, firmness 0.55",
             "volume": "bmesh calc_volume on the evaluated closed base body (local == world, feet on ground)",
-            "regional": "clip + cap enclosed volume above the fixed c0 underbust plane, torso-masked (dominant deform bone excludes clavicle/shoulder/upperarm/lowerarm/wrist/finger/metacarpal)",
+            "regional": "closed whole-body volume above the fixed c0 underbust plane by the divergence theorem with F=(0,0,z-h) (no cap; arms/head cancel in cup differences)",
             "girths": "convex-hull torso contours, bust = max 0.70-0.78 stature, underbust = min 0.6062-bust",
         },
         "cups": {},

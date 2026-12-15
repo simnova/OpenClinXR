@@ -72,7 +72,7 @@ export const obPreeclampsiaScenario = draftScenario({
         // untouched. Recorded in ob_patient_aisha_v1.anny_manifest.json#breastSolve.
         // MPFB identity check (w7, bmesh closed-mesh volume, belly 1.0, firmness 0.55):
         // R(MPFB 0.4152)=1.1797 vs 1.187+-0.01, residual 0.0076 vs 1.1873,
-        // regional 1.1461, underbust -0.006%; MPFB cupsize stays 0.4152.
+        // regional above-underbust 1.1795, underbust -0.006%; MPFB cupsize stays 0.4152.
         // Age maps piecewise-linear through the MakeHuman-anchored (years, macro)
         // points (34 y -> 0.7128, not 34/90); the Anny weight macro is bisected
         // against the model's own BMI tape and caps at the authored maximum 1.0
