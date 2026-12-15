@@ -74,6 +74,15 @@ export type RecipeStepDef = {
   seededPicks?: Array<{ pointer: string; seedPointer: string; note: string }>;
   /** Parser dests the UI must not offer (debug/probe-only switches). */
   hide?: string[];
+  /**
+   * Parser dest -> ordered default-table lookups for `param`-sourced dests with no
+   * override. Each entry names a table from describe output `tables` (read from the
+   * tool's own module globals) and which runtime key feeds it: the node's resolved
+   * `--reference`-family value, or the stem of the node's own primary output file.
+   * First hit wins; a miss everywhere falls back to the parser default. This only
+   * names tables/keys — values always come from the tool, never re-declared here.
+   */
+  tableDefaults?: Record<string, Array<{ table: string; key: "reference" | "outputStem" }>>;
 };
 
 /** A param as the UI sees it: the parser's declaration plus its binding and current value. */
