@@ -3,10 +3,10 @@ import type {
   RecipeNode,
   RecipeParamView,
 } from "@openclinxr/factory-station-core/recipe-graph";
-import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
+import { Handle, type Node, type NodeProps, Position } from "@xyflow/react";
 import { Button, Input, InputNumber, Segmented, Select, Slider, Spin, Switch, Tag, Typography } from "antd";
 import { useEffect, useState } from "react";
-import { RecipeArtifactViewer, recipeStillUrl, type RecipeStillView } from "./recipe-graph-viewer.js";
+import { RecipeArtifactViewer, type RecipeStillView, recipeStillUrl } from "./recipe-graph-viewer.js";
 
 type RecipeOutputKind = RecipeNode["outputs"][number]["kind"];
 
@@ -45,6 +45,8 @@ export type RecipeFlowNodeData = {
   onSaveParam: (nodeId: string, dest: string, value: unknown) => Promise<void>;
   onRunFromHere: (nodeId: string) => void;
   runStarting: boolean;
+  openLog: boolean;
+  onLogOpenChange: (nodeId: string, open: boolean) => void;
 };
 
 export type RecipeFlowNode = Node<RecipeFlowNodeData, "recipeNode">;
@@ -256,7 +258,7 @@ function sortEditableFirst(params: RecipeParamView[]): { visible: RecipeParamVie
 
 const rowGrid: React.CSSProperties = {
   display: "grid",
-  gridTemplateColumns: "104px minmax(0, 1fr) auto",
+  gridTemplateColumns: "104px minmax(120px, 1fr) auto",
   gap: 6,
   alignItems: "center",
   padding: "2px 0",
@@ -419,6 +421,8 @@ export function RecipeNodeView(props: NodeProps<RecipeFlowNode>): React.ReactEle
     onSaveParam,
     onRunFromHere,
     runStarting,
+    openLog,
+    onLogOpenChange,
   } = data;
   const inputs = node.params.filter((param) => param.source.from === "artifact");
   const familyColor = FAMILY_COLORS[node.family];
@@ -438,13 +442,16 @@ export function RecipeNodeView(props: NodeProps<RecipeFlowNode>): React.ReactEle
       ? { color: STATUS_COLORS["failed"] ?? "#cf1322", label: "failed" }
       : NODE_STATE_PRESENTATION[node.state.kind];
   const logTail = runInfo?.logTail ?? (node.state.kind === "failed" ? node.state.lastRun?.logTail : undefined);
-  const lastLogLines = logTail?.split("\n").slice(-6).join("\n");
+  const logLines = logTail?.split("\n") ?? [];
+  const lastLogLines = logLines.slice(-6).join("\n");
+  const displayedLogLineCount = Math.min(6, logLines.length);
 
   const ownGlb = node.outputs.find((output) => output.kind === "glb" && output.exists);
   const ownImage = node.outputs.find((output) => output.kind === "image" && output.exists);
   const ownPreviewPath = node.outputs.find((output) => output.preview !== undefined && output.exists)?.preview;
   const [fullOpen, setFullOpen] = useState(false);
-  const [actorView, setActorView] = useState<"body" | "face">("body");
+  const faceFirst = node.family === "actor" && ["eye_texture", "strand_hair", "teeth_swap"].includes(node.stepId);
+  const [actorView, setActorView] = useState<"body" | "face">(faceFirst ? "face" : "body");
   const previewArtifact =
     ownGlb !== undefined
       ? { path: ownGlb.resolvedPath, kind: "glb" as const }
@@ -514,22 +521,12 @@ export function RecipeNodeView(props: NodeProps<RecipeFlowNode>): React.ReactEle
       </div>
 
       {isRunning && <progress aria-label={`Progress for ${node.title}`} style={{ width: "100%", height: 5 }} />}
-      {lastLogLines !== undefined && lastLogLines !== "" && (
-        isRunning ? (
-          <details style={{ marginTop: 4 }}>
-            <summary style={{ cursor: "pointer" }}>Live log (last 6 lines)</summary>
-            <pre data-testid={`node-log-${node.nodeId}`} style={{ maxHeight: 112, overflow: "auto", margin: "4px 0", padding: 6, background: "#111827", color: "#e5e7eb", borderRadius: 4, fontSize: 10, whiteSpace: "pre-wrap" }}>{lastLogLines}</pre>
-          </details>
-        ) : (
-          <pre data-testid={`node-log-${node.nodeId}`} style={{ maxHeight: 112, overflow: "auto", margin: "4px 0", padding: 6, background: "#2b1113", color: "#ffccc7", borderRadius: 4, fontSize: 10, whiteSpace: "pre-wrap" }}>{lastLogLines}</pre>
-        )
-      )}
-
       <div style={{ marginTop: 4 }}>
         <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
           <Typography.Text strong style={{ fontSize: 12 }}>Preview</Typography.Text>
           {showActorViews && (
             <Segmented
+              className="recipe-view-segmented"
               size="small"
               aria-label={`Preview view for ${node.title}`}
               value={actorView}
@@ -550,16 +547,16 @@ export function RecipeNodeView(props: NodeProps<RecipeFlowNode>): React.ReactEle
             style={{ display: "block", width: "100%", padding: 2, border: "1px solid transparent", borderRadius: 6, background: "none", cursor: "zoom-in", textAlign: "left" }}
           >
             {ownGlb !== undefined ? (
-              <GlbStillPreview path={ownGlb.resolvedPath} cacheBuster={cacheBuster} height={160} view={stillView} alt={`${ownGlb.name} ${actorView} still preview`} />
+              <GlbStillPreview path={ownGlb.resolvedPath} cacheBuster={cacheBuster} height={200} view={stillView} alt={`${ownGlb.name} ${actorView} still preview`} />
             ) : ownImage !== undefined ? (
-              <FileImagePreview src={fileSrc(ownImage.resolvedPath, cacheBuster)} height={160} alt={`${ownImage.name} preview`} />
+              <FileImagePreview src={fileSrc(ownImage.resolvedPath, cacheBuster)} height={200} alt={`${ownImage.name} preview`} />
             ) : ownPreviewPath !== undefined ? (
-              <FileImagePreview src={fileSrc(ownPreviewPath, cacheBuster)} height={160} alt="output preview" />
+              <FileImagePreview src={fileSrc(ownPreviewPath, cacheBuster)} height={200} alt="output preview" />
             ) : fallbackPreview !== null ? (
               fallbackPreview.kind === "glb" ? (
-                <GlbStillPreview path={fallbackPreview.path} cacheBuster={cacheBuster} height={160} view={stillView} alt={`${fallbackPreview.label} ${actorView} still preview`} />
+                <GlbStillPreview path={fallbackPreview.path} cacheBuster={cacheBuster} height={200} view={stillView} alt={`${fallbackPreview.label} ${actorView} still preview`} />
               ) : (
-                <FileImagePreview src={fileSrc(fallbackPreview.path, cacheBuster)} height={160} alt={`${fallbackPreview.label} preview`} />
+                <FileImagePreview src={fileSrc(fallbackPreview.path, cacheBuster)} height={200} alt={`${fallbackPreview.label} preview`} />
               )
             ) : null}
           </button>
@@ -627,7 +624,7 @@ export function RecipeNodeView(props: NodeProps<RecipeFlowNode>): React.ReactEle
           <Typography.Text strong style={{ fontSize: 12 }}>Outputs</Typography.Text>
           <div style={{ marginTop: 2 }}>
             {node.outputs.map((output) => (
-              <div key={output.name} style={{ ...ellipsis, fontSize: 12, opacity: output.exists ? 1 : 0.6 }}>
+              <div key={output.name} title={output.resolvedPath} style={{ ...ellipsis, fontSize: 12, opacity: output.exists ? 1 : 0.6 }}>
                 <span style={{ fontFamily: "monospace" }} title={output.resolvedPath}>{output.name}</span>{" "}
                 <Typography.Text type="secondary" style={{ fontSize: 11 }}>({output.kind})</Typography.Text>{" "}
                 {output.exists && <Tag color="green" style={{ margin: 0, fontSize: 10 }}>shipped</Tag>}
@@ -635,6 +632,22 @@ export function RecipeNodeView(props: NodeProps<RecipeFlowNode>): React.ReactEle
             ))}
           </div>
         </div>
+      )}
+
+      {lastLogLines !== "" && (
+        <details
+          open={isRunning || node.state.kind === "failed" || runInfo?.status === "failed" || runInfo?.status === "error" || openLog}
+          onToggle={(event) => onLogOpenChange(node.nodeId, event.currentTarget.open)}
+          style={{ marginTop: 8 }}
+        >
+          <summary style={{ cursor: "pointer", fontWeight: 600 }}>Log ({displayedLogLineCount} lines)</summary>
+          <pre
+            data-testid={`node-log-${node.nodeId}`}
+            style={{ maxHeight: 132, overflow: "auto", margin: "4px 0", padding: 8, background: runInfo?.status === "failed" || runInfo?.status === "error" ? "#2b1113" : "#111827", color: runInfo?.status === "failed" || runInfo?.status === "error" ? "#ffccc7" : "#e5e7eb", borderRadius: 4, fontSize: 11, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
+          >
+            {lastLogLines}
+          </pre>
+        </details>
       )}
 
       {node.seededPicks !== undefined && node.seededPicks.length > 0 && (
@@ -686,6 +699,7 @@ export function RecipeGroupView(props: NodeProps<RecipeGroupNode>): React.ReactE
   return (
     <div
       data-testid={`recipe-group-${data.label}`}
+      title={data.label}
       style={{
         width: data.width,
         padding: "6px 10px",
