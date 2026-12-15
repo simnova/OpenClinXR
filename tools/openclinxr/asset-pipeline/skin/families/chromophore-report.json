@@ -80,8 +80,8 @@
     "aStarAtCh0.001": 3.0223586519370627,
     "aStarAtCh0.1": 15.687109107152486,
     "deltaAStar": 12.664750455215422,
-    "threshold": 7.75,
-    "thresholdSource": "Computed as max minus min measured a* over all five known-good points in tone-report.json; 16.80 - 9.05.",
+    "threshold": 7.939999999999998,
+    "thresholdSource": "Computed as max minus min measured a* over all five known-good points in tone-report.json; 16.99 - 9.05.",
     "pass": true
   },
   "falsifier": {"metric": "CIE 1976 dE76", "interToneGap": 10.87118208843914, "thresholdRule": "dE76(tone-report.json warm_light, warm_medium) / 2", "threshold": 5.43559104421957},
@@ -101,9 +101,9 @@
   "knownGood": [
     {"id": "anchor:warm_light", "measuredLab": [58.37, 9.05, 16.01], "derivedLab": [59.005453492028266, 11.350556122598277, 17.56960153843934], "Cm": 0.0839375, "betaM": 1, "Ch": 0.015966454062510464, "dE76": 2.851090418148412, "onRangeBound": {"Cm": false, "betaM": true, "Ch": false}},
     {"id": "anchor:warm_medium", "measuredLab": [49.26, 13.89, 19.44], "derivedLab": [49.29364003481878, 13.869146107168383, 19.405591496618335], "Cm": 0.16734374999999999, "betaM": 0.5896093750000001, "Ch": 0.022828370493477964, "dE76": 0.05244503688441355, "onRangeBound": {"Cm": false, "betaM": false, "Ch": false}},
-    {"id": "family:young:forehead", "measuredLab": [62.61, 9.6, 16.68], "derivedLab": [62.89324732691357, 10.299908748815756, 17.16037676209585], "Cm": 0.06743750000000001, "betaM": 1, "Ch": 0.01364616664278299, "dE76": 0.8949095699757676, "onRangeBound": {"Cm": false, "betaM": true, "Ch": false}},
-    {"id": "family:middle:forehead", "measuredLab": [75.48, 12.49, 21.68], "derivedLab": [72.15034555434889, 8.195889453857186, 20.0497799568923], "Cm": 0.0596875, "betaM": 0, "Ch": 0.010072920836941529, "dE76": 5.673059271582595, "onRangeBound": {"Cm": false, "betaM": true, "Ch": false}},
-    {"id": "family:old:forehead", "measuredLab": [68.71, 16.8, 27.46], "derivedLab": [65.14510365686326, 11.18108992088862, 25.29856423889911], "Cm": 0.10790625000000001, "betaM": 0, "Ch": 0.011257524788660999, "dE76": 6.996602101292807, "onRangeBound": {"Cm": false, "betaM": true, "Ch": false}}
+    {"id": "family:young:forehead", "measuredLab": [62.34, 9.57, 16.65], "derivedLab": [62.65867638986073, 10.368886198405535, 17.197487819299862], "Cm": 0.068375, "betaM": 1.0, "Ch": 0.013781159423205675, "dE76": 1.0195669236196485, "onRangeBound": {"Cm": false, "betaM": true, "Ch": false}},
+    {"id": "family:middle:forehead", "measuredLab": [76.5, 12.03, 21.15], "derivedLab": [73.06783940522372, 7.690166510626206, 19.49150645312534], "Cm": 0.055359375, "betaM": 0.0, "Ch": 0.009380196559733501, "dE76": 5.77619960777415, "onRangeBound": {"Cm": false, "betaM": true, "Ch": false}},
+    {"id": "family:old:forehead", "measuredLab": [70.07, 16.99, 27.54], "derivedLab": [65.95899423577475, 10.726565561448798, 25.115243858312407], "Cm": 0.10310937500000002, "betaM": 0.0, "Ch": 0.010553856551118429, "dE76": 7.874669625208035, "onRangeBound": {"Cm": false, "betaM": true, "Ch": false}}
   ],
   "tableRows": [],
   "endToEnd": {"caseDriven": false, "fixture": "packages/openclinxr/scenario-fixtures/src/ed-chest-pain-mod.ts", "token": "warm_medium", "reason": "No case can be driven: G4 falsified the eligible model before table emission."},

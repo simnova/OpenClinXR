@@ -1,7 +1,7 @@
 {
  "version": 1,
  "instrument": "tools/openclinxr/asset-pipeline/skin/families/tone-check.py",
- "masks": "skinfamilies/a1/derive (facecore/lips/ears-L|R max/occupancy/brows-L|R/eyes-L|R/landmarks-uv.json); forehead=build_roughness disc (brow-mid pushed 0.5 past brows, r=0.055*S) AND occupancy NOT brows NOT eyes (skin_layers.forehead_disc)",
+ "masks": "face-realism/uv-masks (manifest sha256 937e0ba6a0a82a0bed29fbda767ea3849f77c0ffa3e4d27d04732de679be665d) (facecore/lips/ears-L|R max/occupancy/brows-L|R/eyes-L|R/landmarks-uv.json); forehead=build_roughness disc (brow-mid pushed 0.5 past brows, r=0.055*S) AND occupancy NOT brows NOT eyes (skin_layers.forehead_disc)",
  "falsifier": {
   "case_skin_tones": [
    "warm_light",
@@ -41,91 +41,91 @@
    "assets": "skin-families/young/young-family-v3.png",
    "sha256": "87aafbcf20698b3f1ad07c408cb34d28775e962f8bb199024d3bfe336c535ffa",
    "forehead": [
-    62.61,
-    9.6,
-    16.68
+    62.34,
+    9.57,
+    16.65
    ],
    "lip": [
-    54.03,
-    13.27,
-    14.37
+    54.21,
+    13.57,
+    14.35
    ],
    "ear": [
-    52.62,
-    18.59,
-    16.93
+    54.35,
+    16.21,
+    17.04
    ]
   },
   "middle": {
    "assets": "skin-families/middle/middle-family-v4.png",
    "sha256": "0878773f205c555aba469a448291b9d6a4a8e47ec762fca4e285620e3ec7c8f4",
    "forehead": [
-    75.48,
-    12.49,
-    21.68
+    76.5,
+    12.03,
+    21.15
    ],
    "lip": [
-    66.78,
+    67.03,
     18.08,
-    22.4
+    22.23
    ],
    "ear": [
-    66.19,
-    17.8,
-    24.1
+    66.62,
+    17.04,
+    24.04
    ]
   },
   "old": {
    "assets": "skin-families/old/old-family-v2.png",
    "sha256": "8c4e47034c58b8b81ac666a35fa46cd36f05dc2ce7f4fa3e43e43563e4c95846",
    "forehead": [
-    68.71,
-    16.8,
-    27.46
+    70.07,
+    16.99,
+    27.54
    ],
    "lip": [
-    57.02,
-    23.77,
-    27.06
+    57.57,
+    24.03,
+    27.09
    ],
    "ear": [
-    56.31,
-    24.3,
-    28.85
+    56.86,
+    22.8,
+    28.68
    ]
   },
   "deep": {
    "assets": "skin-families/deep/r8/deep-family.png",
    "sha256": "a063cce36e87cdadfff349e5982f44ed66bec4666b4375cc814768af337efdca",
    "forehead": [
-    19.86,
-    11.7,
-    12.89
+    20.43,
+    11.85,
+    12.96
    ],
    "lip": [
-    17.83,
-    12.88,
-    8.05
+    17.77,
+    13.14,
+    8.61
    ],
    "ear": [
-    22.55,
-    13.66,
-    11.23
+    18.38,
+    13.39,
+    12.26
    ]
   }
  },
  "lightness_order_dark_to_light_forehead_L": [
   "deep-20",
-  "young-63",
-  "old-69",
-  "middle-75"
+  "young-62",
+  "old-70",
+  "middle-76"
  ],
  "nearest": {
   "warm_light": "young",
   "warm_light_child": "young",
   "warm_medium": "young",
   "deep_warm": "deep",
-  "method": "min dLab anchor vs family forehead mean; light anchors nearest the darkest light family; deep_warm nearest deep (dLab 0.53 vs 42.65 to any light family)"
+  "method": "min dLab anchor vs family forehead mean; light anchors nearest the darkest light family; deep_warm nearest deep (dLab 0.4 vs 42.38 to any light family)"
  },
  "cap_rule": "per-chart Lab residual capped at the next family's forehead mean; a residual uncapped past the next family's mean is a fail",
  "multiply": {
@@ -139,55 +139,55 @@
    "sha256": "c3c9ab972ad46fbda64cedfd1d0a626c2a8e739fd345c4c349102eaacc947699"
   },
   "forehead_rgb_scale_light_to_dark": [
-   0.4401,
-   0.3072,
-   0.2529
+   0.4543,
+   0.311,
+   0.2516
   ],
   "lip_lab": {
    "untouched_light": [
-    66.78,
+    67.03,
     18.08,
-    22.4
+    22.23
    ],
    "untouched_dark": [
-    25.82,
-    18.08,
-    16.63
+    26.28,
+    18.2,
+    16.64
    ],
    "multiplied_light": [
-    24.55,
-    18.93,
-    18.57
+    25.26,
+    19.94,
+    19.52
    ]
   },
   "ear_lab": {
    "untouched_light": [
-    66.19,
-    17.8,
-    24.1
+    66.62,
+    17.04,
+    24.04
    ],
    "untouched_dark": [
-    25.94,
-    19.9,
-    19.94
+    22.51,
+    17.14,
+    17.51
    ],
    "multiplied_light": [
-    24.32,
-    18.87,
-    19.02
+    25.07,
+    19.57,
+    19.94
    ]
   },
   "ciede2000_threshold_untouched_pair": {
    "lip": 39.73,
-   "ear": 38.9
+   "ear": 41.7
   },
   "ciede2000_multiplied_vs_dark": {
-   "lip": 1.45,
-   "ear": 1.34
+   "lip": 1.81,
+   "ear": 2.45
   },
   "structure_lip_minus_forehead_b_sep": {
-   "untouched_dark": -2.43,
-   "multiplied_light": -0.49
+   "untouched_dark": -3.42,
+   "multiplied_light": -0.54
   }
  },
  "known_bad": "face-replay/face_replay_colour.py global Lab6: second-body-report.json render_vs_goal 1/4 regions within_3_per_channel (R_cheek only)",

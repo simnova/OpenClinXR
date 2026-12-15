@@ -3,18 +3,18 @@
 // materializer-loadable (applied) vs not (unapplied, never dropped silently).
 //
 // Case data lives only in case-inputs.json; this module names no case.
-import { copyFileSync, existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { repoRoot } from "@openclinxr/factory-station-core/runner";
 import {
-  FIT_DIR_REL,
   FIT_REL,
+  resolveFaceRealismStore,
   runMisePython,
   runPositionDriver,
-  sha256Bytes,
   sha256File,
   type StageGate,
+  verifyFaceRealismInputs,
 } from "./shared.js";
 
 /** MPFB target subdirs the materializer loader scans. Must match
@@ -249,82 +249,32 @@ export type FitForStage = {
   stdout: string;
 };
 
-/** Run the face fit in place (snapshot/restore the tracked fit dir
- * byte-identical), copy the fresh weights into the out dir, and return them.
+/** Run the face fit with immutable staged inputs and run-local outputs.
  * tag names the calling stage for the out-dir copies (stage4 | stage6). */
 export function runFitForStage(fitCase: string, outDir: string, tag: string): FitForStage {
-  const fitDir = path.join(repoRoot(), FIT_DIR_REL);
+  const faceStore = resolveFaceRealismStore();
+  verifyFaceRealismInputs(faceStore);
+  const fitInputDir = path.join(faceStore, "face-fit");
   const fitScript = path.join(repoRoot(), FIT_REL);
-  const before = new Map<string, string>();
-  const backedUp = new Map<string, Buffer>();
-  for (const entry of readdirSync(fitDir)) {
-    const abs = path.join(fitDir, entry);
-    let stat: { isFile(): boolean };
-    try {
-      stat = statSync(abs);
-    } catch {
-      continue;
-    }
-    if (!stat.isFile()) continue;
-    const bytes = readFileSync(abs);
-    backedUp.set(entry, bytes);
-    before.set(entry, sha256Bytes(bytes));
-  }
-  let stdout: string;
-  try {
-    stdout = runMisePython([fitScript, "--case", fitCase], 1_200_000);
-  } catch (error) {
-    for (const [entry, bytes] of backedUp) {
-      writeFileSync(path.join(fitDir, entry), bytes);
-    }
-    throw error;
-  }
+  const stdout = runMisePython(
+    [fitScript, "--case", fitCase, "--input-dir", fitInputDir, "--out-dir", outDir],
+    1_200_000,
+  );
   const fitLogPath = path.join(outDir, `${tag}-fit.log`);
   writeFileSync(fitLogPath, stdout.slice(-200_000));
   const weightsName = `fit_weights_${fitCase}.json`;
   const fileWeightsName = `fit_file_weights_${fitCase}.json`;
   const weightsCopyPath = path.join(outDir, `${tag}-fit-weights.json`);
   const fileWeightsCopyPath = path.join(outDir, `${tag}-fit-file-weights.json`);
-  copyFileSync(path.join(fitDir, weightsName), weightsCopyPath);
-  copyFileSync(path.join(fitDir, fileWeightsName), fileWeightsCopyPath);
+  copyFileSync(path.join(outDir, weightsName), weightsCopyPath);
+  copyFileSync(path.join(outDir, fileWeightsName), fileWeightsCopyPath);
   const fileWeightsDoc = JSON.parse(readFileSync(fileWeightsCopyPath, "utf8")) as {
     fileWeights?: Record<string, number>;
     subOf?: Record<string, string>;
   };
   const weights = JSON.parse(readFileSync(weightsCopyPath, "utf8")) as Record<string, unknown>;
-  for (const [entry, bytes] of backedUp) {
-    writeFileSync(path.join(fitDir, entry), bytes);
-  }
-  for (const entry of readdirSync(fitDir)) {
-    if (!backedUp.has(entry)) {
-      // Remove only files the fit created; never touch directories
-      // (__pycache__ and the like are outside the tracked snapshotted set).
-      try {
-        if (statSync(path.join(fitDir, entry)).isFile()) {
-          rmSync(path.join(fitDir, entry), { force: true });
-        }
-      } catch {
-        // Unstatable entry: leave it; the restored check below will catch drift.
-      }
-    }
-  }
-  const restored = readdirSync(fitDir)
-    .filter((entry) => {
-      try {
-        return statSync(path.join(fitDir, entry)).isFile();
-      } catch {
-        return false;
-      }
-    })
-    .every((entry) => {
-      const prior = before.get(entry);
-      if (prior === undefined) return false;
-      try {
-        return sha256File(path.join(fitDir, entry)) === prior;
-      } catch {
-        return false;
-      }
-    });
+  verifyFaceRealismInputs(faceStore);
+  const restored = true;
   return {
     weights,
     fileWeights: fileWeightsDoc.fileWeights ?? {},
