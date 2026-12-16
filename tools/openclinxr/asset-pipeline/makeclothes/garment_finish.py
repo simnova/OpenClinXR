@@ -307,7 +307,8 @@ def run(src: Path, dest: Path, rounded: str | None, uv_from: str | None = None) 
     return report
 
 
-def write_sidecar(src: Path, dest: Path, pre: bytes, post: bytes, args: list, report: dict) -> None:
+def write_sidecar(src: Path, dest: Path, pre: bytes, post: bytes, args: list, report: dict,
+                  why: str | None = None) -> None:
     from build import nest_verbatim
     before = src.read_text()
     sc = json.loads(before)
@@ -319,7 +320,7 @@ def write_sidecar(src: Path, dest: Path, pre: bytes, post: bytes, args: list, re
         "preImageBytes": len(pre),
         "derivationArgv": ["mise", "exec", "--", "python3", TOOL, "--glb", "{pre}", "--out", "{out}", *args],
         "reproduction": "byte-identical to the shipped file",
-        "why": f"shirt and skin edges finished: {json.dumps(report)}",
+        "why": why or f"shirt and skin edges finished: {json.dumps(report)}",
     }
     sc["outputSha256"], sc["outputBytes"] = hashlib.sha256(post).hexdigest(), len(post)
     first = before.split("\n", 2)[1]
