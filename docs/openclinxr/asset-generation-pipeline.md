@@ -512,3 +512,34 @@ All four `sourceCommit` values are `780d9f85c9104b0f105f337edeb7b9b4d377f63f`
 `tools/openclinxr/evidence/factory-skin-publication-result/` keep their
 original path text as history; no test or code reads those files through the
 deleted paths, so no store overlay was added to them.
+
+## Store-held runtime assets 20261216
+
+Operator 2026-12-16: "large assets should be stored in asset store". Every file over 5 MiB that
+git tracked on that date (62 GLBs, 1,967,132,696 bytes: cast GLBs, body-LOD tiers, room shells,
+candidates, cagematch and TRELLIS evidence) left the tree. History is unchanged.
+
+Git keeps, per asset, the entry in `tools/openclinxr/asset-store/runtime-assets.json`
+(path, sha256, bytes, git blob id, provenance sidecar, recipe files), the provenance sidecar and
+the recipe. Only the bytes move. `pnpm assets:check` and the spine `assets` check refuse an entry
+whose provenance or recipe is untracked or missing, whose bytes are tracked, or whose path is not
+in the generated `.gitignore` block.
+
+Bytes live at `<store>/sha256/<sha256>/<basename>` (`<store>` = `OPENCLINXR_ASSET_STORE` or
+`/Volumes/files/openclinxr-assets/store`), read through the 0cbf775dd reader
+(`resolve-store-ref.ts`), which re-hashes.
+
+| command | does |
+|---|---|
+| `pnpm assets:materialize` | writes each manifest path from the store (APFS clone, no extra space), else from the git blob; verifies sha256; never overwrites a file that differs unless `--force`. Runs as root `postinstall` with `--offline`. |
+| `pnpm assets:ingest <path>... [--provenance f] [--recipe f]` | records rebuilt bytes in the store and manifest; new paths need `--provenance`. `pnpm lod:rebuild` calls it for the source and both tiers. |
+| `pnpm assets:check` | the recipe/provenance and untracked checks above. |
+| `pnpm assets:publish-ci <path>...` | pushes `refs/openclinxr-assets/<blob id>` so CI can fetch bytes that were never committed. |
+
+CI has no store. `.github/workflows/ci.yml` runs `pnpm assets:materialize --from git --strict`:
+the partial clone fetches each blob from origin by the id the manifest records. The 62 assets
+moved on 2026-12-16 are all in history, so they need no publishing. Bytes ingested later are not
+in any commit; run `pnpm assets:publish-ci` for them before pushing, or CI fails at that step.
+
+The large-file guard refuses any staged file over 5 MiB; no allowlist entry exempts it. Its fix
+line names `pnpm assets:ingest`.

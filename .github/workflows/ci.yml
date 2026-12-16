@@ -45,6 +45,13 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Materialize store-held assets
+        # Files over 5 MiB live in the local asset store, not the tree
+        # (tools/openclinxr/asset-store/runtime-assets.json). The runner has no store, so it
+        # fetches each one from origin by the git blob id the manifest records, and verifies
+        # it against the manifest sha256. Fails if any is unavailable.
+        run: pnpm assets:materialize --from git --strict
+
       - name: Thinning policy
         # Push to main: checkout moves origin/main to the pushed sha, so a bare
         # merge-base check would compare HEAD with itself (zero diff, always PASS).

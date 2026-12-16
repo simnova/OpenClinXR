@@ -64,6 +64,11 @@ const ENV_BAK_FIX = "remove it from the commit (secrets and backups can never be
 const BIG_BLOB_FIX =
   "move it to /Volumes/files/openclinxr-assets/store/<lane>/<name>/ with a manifest.json " +
   "(path, sha256, bytes, producer, source commit) and cite the path+sha256 in tracked JSON";
+/** Operator 2026-12-16: "large assets should be stored in asset store". Nothing over 5 MiB is allowlistable. */
+const STORE_FIX =
+  "store it: pnpm assets:ingest <path> --provenance <tracked sidecar> [--recipe <tracked file>], " +
+  "then git rm --cached <path> (tools/openclinxr/asset-store/runtime-assets.json; bytes go to " +
+  "/Volumes/files/openclinxr-assets/store/sha256/)";
 
 export function basenameOf(path: string): string {
   const i = path.lastIndexOf("/");
@@ -156,9 +161,9 @@ export function validateAllowlist(json: unknown): { allowlist: Allowlist } | { e
 }
 
 /**
- * Card hx-rules S5: an allowlist entry exempts R-binary and R-any only, per
- * matching glob, and only when size <= that entry's maxBytes. R-env and R-bak
- * can NEVER be allowlisted.
+ * Card hx-rules S5: an allowlist entry exempts R-binary only, per matching glob,
+ * and only when size <= that entry's maxBytes. R-env, R-bak and (operator
+ * 2026-12-16) R-any over 5 MiB can NEVER be allowlisted.
  */
 export function isAllowlisted(path: string, bytes: number, allowlist: Allowlist): boolean {
   return allowlist.entries.some(
@@ -175,11 +180,8 @@ export function checkFile(path: string, bytes: number, allowlist: Allowlist): Vi
       return { path, rule: "binary", bytes, fix: BIG_BLOB_FIX };
     }
   }
-  if (bytes > ANY_SIZE_LIMIT) {
-    if (!isAllowlisted(path, bytes, allowlist)) {
-      return { path, rule: "any", bytes, fix: BIG_BLOB_FIX };
-    }
-  }
+  // Operator 2026-12-16: a file over 5 MiB belongs in the asset store; no allowlist entry exempts it.
+  if (bytes > ANY_SIZE_LIMIT) return { path, rule: "any", bytes, fix: STORE_FIX };
   return null;
 }
 

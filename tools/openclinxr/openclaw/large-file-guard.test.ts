@@ -123,6 +123,17 @@ describe("large-file-guard rules", () => {
     expect(hostGitDir()).toBe(before);
   });
 
+  it("no allowlist entry exempts a file over 5 MiB; the fix names the asset store", () => {
+    const wide = validateAllowlist({
+      entries: [{ glob: "apps/ui-xr/public/generated-humanoids/**", reason: "runtime", maxBytes: ALLOWLIST_MAX_BYTES }],
+    });
+    if (!("allowlist" in wide)) throw new Error("fixture allowlist must validate");
+    expect(checkFile("apps/ui-xr/public/generated-humanoids/a.glb", ANY_SIZE_LIMIT, wide.allowlist)).toBeNull();
+    const over = checkFile("apps/ui-xr/public/generated-humanoids/a.glb", ANY_SIZE_LIMIT + 1, wide.allowlist);
+    expect(over?.rule).toBe("any");
+    expect(over?.fix).toContain("pnpm assets:ingest");
+  });
+
   it("rejects invalid allowlists (broad glob, missing reason, over-limit maxBytes)", () => {
     const before = hostGitDir();
     expect(

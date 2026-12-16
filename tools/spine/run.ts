@@ -1,4 +1,5 @@
 import { actorCheck } from "./checks/actor.js";
+import { assetsCheck } from "./checks/assets.js";
 import { buildCheck } from "./checks/build.js";
 import { examReviewCheck } from "./checks/exam-review.js";
 import { factoryTableCheck } from "./checks/factory-table.js";
@@ -31,6 +32,7 @@ const ALL: Check[] = [
   factoryTableCheck,
   siteCheck,
   referencesCheck,
+  assetsCheck,
 ];
 
 function usage(): never {

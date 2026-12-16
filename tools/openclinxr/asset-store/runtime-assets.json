@@ -1,0 +1,557 @@
+{
+  "schemaVersion": 1,
+  "entries": [
+    {
+      "path": ".openclinxr/evidence/trellis-sampler-sweep/bakes/control-a/lowpoly-shoe-escape.glb",
+      "sha256": "5c92bd4d72954746c6a8707305178c1abdd4145c935c527d8a8eb041fed68664",
+      "bytes": 15804816,
+      "gitBlob": "bd66f0535b5ff33dca5232a35847bef621e13585",
+      "provenance": ".openclinxr/evidence/trellis-sampler-sweep/noise-floor.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/adult_male_street_casual.glb",
+      "sha256": "f485f4af9458d68680d0ee896a9c379af5e2426c32725f267d59f5efce355d38",
+      "bytes": 9024220,
+      "gitBlob": "1960b806cd6f585274622a83b4ba301fcd59897f",
+      "provenance": "apps/ui-xr/public/generated-humanoids/adult_male_street_casual.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/ed_chest_pain_adult_cast.glb",
+      "sha256": "b98f0e28f7165a4c769f228ec98cdb39b173fbf0c0f895369a444ec7b50b4709",
+      "bytes": 7004612,
+      "gitBlob": "1d05e716da21c756981029121037e04e063f4736",
+      "provenance": "apps/ui-xr/public/generated-humanoids/ed_chest_pain_adult_cast.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/ed_chest_pain_nurse_adult.glb",
+      "sha256": "6b23a8de853ff535f4628fdd92b4d48b159ed5cd6d9cc62674d613cb6cb9323f",
+      "bytes": 7458208,
+      "gitBlob": "ed0ba18cfb379aa399acd6f19a71b13dcd6bd34d",
+      "provenance": "apps/ui-xr/public/generated-humanoids/ed_chest_pain_nurse_adult.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/ed_chest_pain_spouse_adult.glb",
+      "sha256": "7d50911a1949a0b2353e924e9af4fab1fc38122f40ce42d6a5c704c0e4271f15",
+      "bytes": 8035300,
+      "gitBlob": "7c443fe44adfe21e8e6ebd75e7137ff89337734a",
+      "provenance": "apps/ui-xr/public/generated-humanoids/ed_chest_pain_spouse_adult.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-clinical-nurse-adult/tiers/approach.glb",
+      "sha256": "7e978e0f3f6e771bdc3f8f86e58669354e4539dbf10351d9877625f31ddb5972",
+      "bytes": 77082124,
+      "gitBlob": "ae68a5c76a95ccefc78e48abb13ed0d8e1e5880c",
+      "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-clinical-nurse-adult/manifest.json",
+      "recipe": [
+        "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
+        "packages/openclinxr/stations/humanoid-lod/room/cast-profile.mjs",
+        "packages/openclinxr/stations/humanoid-lod/build.mjs"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-clinical-nurse-adult/tiers/room.glb",
+      "sha256": "8a0b68b100949a6c3d9ce8c8f8ccb56ad3f1e9cc6db44f576f63384425d980cd",
+      "bytes": 62139992,
+      "gitBlob": "275c09772cf96a439d286cdff57826d09270ccc2",
+      "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-clinical-nurse-adult/manifest.json",
+      "recipe": [
+        "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
+        "packages/openclinxr/stations/humanoid-lod/room/cast-profile.mjs",
+        "packages/openclinxr/stations/humanoid-lod/build.mjs"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-family-partner-adult/tiers/approach.glb",
+      "sha256": "b5141ef496727cc21d11c1f20bb3b49787d9bca4be027755462f0263b5523496",
+      "bytes": 70288448,
+      "gitBlob": "110661cf8b51214925b2101263ddb40c48b4ed68",
+      "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-family-partner-adult/manifest.json",
+      "recipe": [
+        "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
+        "packages/openclinxr/stations/humanoid-lod/room/cast-profile.mjs",
+        "packages/openclinxr/stations/humanoid-lod/build.mjs"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-family-partner-adult/tiers/room.glb",
+      "sha256": "0e6b9d2d19ffceeaf17acb3c702c9f5c1072aa50cd7454d4d7a30078e2e94613",
+      "bytes": 55519728,
+      "gitBlob": "368e8a504e0ea050b60062d0123a86046db32e00",
+      "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-family-partner-adult/manifest.json",
+      "recipe": [
+        "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
+        "packages/openclinxr/stations/humanoid-lod/room/cast-profile.mjs",
+        "packages/openclinxr/stations/humanoid-lod/build.mjs"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-gown-ed-robert-hayes/tiers/approach.glb",
+      "sha256": "268aa7c17885a00b6dbc2c52b315129d4a7016eb1b8e16dfae53cec7efa01cb3",
+      "bytes": 56002964,
+      "gitBlob": "b416a58eace6469381906bd408d51de4e17e6897",
+      "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-gown-ed-robert-hayes/manifest.json",
+      "recipe": [
+        "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
+        "packages/openclinxr/stations/humanoid-lod/room/cast-profile.mjs",
+        "packages/openclinxr/stations/humanoid-lod/build.mjs"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-gown-ed-robert-hayes/tiers/room.glb",
+      "sha256": "cf0af03cbdb07c2fb240035dcfe77c440c6c757786c2ee8168403d995ded0989",
+      "bytes": 54200496,
+      "gitBlob": "859e4de0a4127c51ce5033d8cb1e4891059f6b72",
+      "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-gown-ed-robert-hayes/manifest.json",
+      "recipe": [
+        "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
+        "packages/openclinxr/stations/humanoid-lod/room/cast-profile.mjs",
+        "packages/openclinxr/stations/humanoid-lod/build.mjs"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-ob-patient-aisha/tiers/approach.glb",
+      "sha256": "20624d6bf818971effb4d33ad4805b64cea549449ca498d215c8729411aee621",
+      "bytes": 73674336,
+      "gitBlob": "73fe52e9c83c2b8923d672d05ddc23ec7b061be3",
+      "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-ob-patient-aisha/manifest.json",
+      "recipe": [
+        "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
+        "packages/openclinxr/stations/humanoid-lod/room/cast-profile.mjs",
+        "packages/openclinxr/stations/humanoid-lod/build.mjs"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-ob-patient-aisha/tiers/room.glb",
+      "sha256": "ab0d47942cf8f9ea3e54cbb7536bb058596727a88c6ea700d8d5a2682b3f0c7b",
+      "bytes": 59259908,
+      "gitBlob": "5db3459b7b1879a7b8edf98d51b458bfa1cec9a9",
+      "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-ob-patient-aisha/manifest.json",
+      "recipe": [
+        "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
+        "packages/openclinxr/stations/humanoid-lod/room/cast-profile.mjs",
+        "packages/openclinxr/stations/humanoid-lod/build.mjs"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-peds-nurse-kevin/tiers/approach.glb",
+      "sha256": "bfed37950b0517514d969b224a0421a57b444937f4bb3490860f1d4636b5620f",
+      "bytes": 61556864,
+      "gitBlob": "2928a15a0a279dbd309556658b6871b8f2cc4e44",
+      "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-peds-nurse-kevin/manifest.json",
+      "recipe": [
+        "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
+        "packages/openclinxr/stations/humanoid-lod/room/cast-profile.mjs",
+        "packages/openclinxr/stations/humanoid-lod/build.mjs"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-peds-nurse-kevin/tiers/room.glb",
+      "sha256": "da4045aa3630805f5439e0f92455648691113c088df32e477f8fa43199866848",
+      "bytes": 49808372,
+      "gitBlob": "62ff6e7faa2e45583946660906b3d9650bbdb129",
+      "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-peds-nurse-kevin/manifest.json",
+      "recipe": [
+        "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
+        "packages/openclinxr/stations/humanoid-lod/room/cast-profile.mjs",
+        "packages/openclinxr/stations/humanoid-lod/build.mjs"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-peds-patient-child/tiers/approach.glb",
+      "sha256": "658995e36ab810536a239a6f2bbf3b96bc28b205e17d08270d487925e5fc8d0e",
+      "bytes": 60819728,
+      "gitBlob": "a538b89372131a7d736957c3c2baf7fd81d34af3",
+      "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-peds-patient-child/manifest.json",
+      "recipe": [
+        "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
+        "packages/openclinxr/stations/humanoid-lod/room/cast-profile.mjs",
+        "packages/openclinxr/stations/humanoid-lod/build.mjs"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-peds-patient-child/tiers/room.glb",
+      "sha256": "22e3527c9fb3459b4cd0b63d3fbe529afe3c4737aab9c604daa88d96a2cd6468",
+      "bytes": 46576176,
+      "gitBlob": "3529ce828341968be0453c61025d0a94ceec0643",
+      "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-peds-patient-child/manifest.json",
+      "recipe": [
+        "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
+        "packages/openclinxr/stations/humanoid-lod/room/cast-profile.mjs",
+        "packages/openclinxr/stations/humanoid-lod/build.mjs"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-street-adult-male/tiers/approach.glb",
+      "sha256": "73154f3fb541d964c3b583c31e9c72e2826a0c7ec7e989d7ea5cb7ca8bd82b41",
+      "bytes": 69786648,
+      "gitBlob": "08da3945e2d2babd650d2afa894d303bd23d03ef",
+      "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-street-adult-male/manifest.json",
+      "recipe": [
+        "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
+        "packages/openclinxr/stations/humanoid-lod/room/cast-profile.mjs",
+        "packages/openclinxr/stations/humanoid-lod/build.mjs"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/lod/mpfb-street-adult-male/tiers/room.glb",
+      "sha256": "8334aa2a93b33802ae93bd01f61adfc7a8369155b4b5b518b3628afbe0decf20",
+      "bytes": 55007612,
+      "gitBlob": "bf54e1a6ac2aa5888831276c04f2688bde8ebf80",
+      "provenance": "apps/ui-xr/public/generated-humanoids/lod/mpfb-street-adult-male/manifest.json",
+      "recipe": [
+        "packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
+        "packages/openclinxr/stations/humanoid-lod/room/cast-profile.mjs",
+        "packages/openclinxr/stations/humanoid-lod/build.mjs"
+      ]
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/mpfb-clinical-nurse-adult.glb",
+      "sha256": "df788a62c1d64a7a0d3a3575cad4bc37ce52e1d2808fea6850495ba227dd2618",
+      "bytes": 86230476,
+      "gitBlob": "dc9af0c0c31224e56d96ad22f8a4d631b8fd949b",
+      "provenance": "apps/ui-xr/public/generated-humanoids/mpfb-clinical-nurse-adult.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/mpfb-clinical-physician-adult.glb",
+      "sha256": "00b743bcc73cd7ee045bbbaeefee36153138a4cf3b0726fafdbf3fb30779cd21",
+      "bytes": 46372692,
+      "gitBlob": "5f93b5b49d90c2478c5b7d109003f336cf30322d",
+      "provenance": "apps/ui-xr/public/generated-humanoids/mpfb-clinical-physician-adult.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb",
+      "sha256": "072016dec1462fe78a4336a7411224bb2f5575a87099081f9b8ad04f2036a80a",
+      "bytes": 95995136,
+      "gitBlob": "e6a60937a139e1b922266dfa8f78235d5475ab5b",
+      "provenance": "apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/mpfb-gown-adult-patient.glb",
+      "sha256": "8700a2f4363f603aad2ee289aed769c4a7c5c4a0f2b03ac929bda87589b7e0d5",
+      "bytes": 36074788,
+      "gitBlob": "1af4d8d3437391612349256bf365ffffc65a1581",
+      "provenance": "apps/ui-xr/public/generated-humanoids/mpfb-gown-adult-patient.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/mpfb-gown-ed-robert-hayes.glb",
+      "sha256": "d25d9c41e2bbc52a7c83f9b2f862ed5e9f7b14e9e6040c875fa52d5343f16dfe",
+      "bytes": 56276820,
+      "gitBlob": "ace9bf335c81acd3b393e9a8f6e9c881c541193c",
+      "provenance": "apps/ui-xr/public/generated-humanoids/mpfb-gown-ed-robert-hayes.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/mpfb-gown-inspect.glb",
+      "sha256": "78664fd71b27f312cf797dfe5ce6232b40ce9e9e4edcda3c9327d4cf1a5cd871",
+      "bytes": 11275908,
+      "gitBlob": "ae4722903b731f463d24fba350d683e1bf86d7b8",
+      "provenance": "apps/ui-xr/public/generated-humanoids/mpfb-gown-inspect.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/mpfb-ob-patient-aisha.glb",
+      "sha256": "7892ca585babbd611656a280d1b7b90acf2517d40a4c890428d96f02fd4376c4",
+      "bytes": 74013684,
+      "gitBlob": "8191df25b9c99d7bb2d5c7a992e60375e2de7529",
+      "provenance": "apps/ui-xr/public/generated-humanoids/mpfb-ob-patient-aisha.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb",
+      "sha256": "8a41460b4fa7c58d509b80225694d8b179ce0f28eee15113f44b24e117638433",
+      "bytes": 70260132,
+      "gitBlob": "b2d6ad8ca66bf32a0adac9012e862d28de3c5149",
+      "provenance": "apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/mpfb-peds-parent-aisha.glb",
+      "sha256": "f9e9fb4ac663266c0d795b0c2971dfd777196a5985d693f00b142e079d25fafb",
+      "bytes": 45405464,
+      "gitBlob": "ad53e8144bbbc7dd947eb3401b7b6c2fb307d94e",
+      "provenance": "apps/ui-xr/public/generated-humanoids/mpfb-peds-parent-aisha.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/mpfb-peds-patient-child.glb",
+      "sha256": "6216e274dd7913b8277bb7b7a7ffdcb8afa297943a8fa395cb22d7dd2b174740",
+      "bytes": 61408452,
+      "gitBlob": "e4d81d482decaf7d146f58bab14a65153d24f41c",
+      "provenance": "apps/ui-xr/public/generated-humanoids/mpfb-peds-patient-child.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/mpfb-street-adult-male.glb",
+      "sha256": "fd531976a5f6cfc185e3042468d2b4c22de2a0e99ecde3f658721288b9da5ddc",
+      "bytes": 70513680,
+      "gitBlob": "fa1219b64d2afbf6b37a77260bdd74673aa9e025",
+      "provenance": "apps/ui-xr/public/generated-humanoids/mpfb-street-adult-male.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/mpfb-viseme-inspect.glb",
+      "sha256": "c10a14b407e2eb6a395c12b877e09a1b6e011f195ae823c26deb0c74b1698745",
+      "bytes": 17157924,
+      "gitBlob": "3e0c51a8cc8da2fb08c6e39f57a3c9afa8a06771",
+      "provenance": "apps/ui-xr/public/generated-humanoids/mpfb-viseme-inspect.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/peds_anxious_parent.glb",
+      "sha256": "7d5606f04694c6879e3836908cb5b9668ab656096fda3a90fc75b306445a6196",
+      "bytes": 8003060,
+      "gitBlob": "382e6704bb6062328f66717760cff2e46d559bef",
+      "provenance": "apps/ui-xr/public/generated-humanoids/peds_anxious_parent.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/peds_fever_patient_child.glb",
+      "sha256": "ab61ef10cc4d5d7b7514c6fea5cf0fce8db811cfb0f7a539531d4e046781d56f",
+      "bytes": 6449052,
+      "gitBlob": "6e997270e3b647c9de7fad2fdac45b4dc75ebd63",
+      "provenance": "apps/ui-xr/public/generated-humanoids/peds_fever_patient_child.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/peds_nurse_kevin.glb",
+      "sha256": "1dda4cd970ad29854b76b721ec0ad8f3ae42c2f1ffd0287ab6a61f6ee66eab5f",
+      "bytes": 7563312,
+      "gitBlob": "296504141a8c46ea1c4e3f83c96d3468b00eaf60",
+      "provenance": "apps/ui-xr/public/generated-humanoids/peds_nurse_kevin.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/generated-humanoids/peds_patient_child.glb",
+      "sha256": "fefd4ff890719098adcf4387fc8dd3b0986ab2128f1dbd07e6b9e207b9004f9d",
+      "bytes": 6372580,
+      "gitBlob": "24b9c8e16571da5039b616f7501c001927eefc40",
+      "provenance": "apps/ui-xr/public/generated-humanoids/peds_patient_child.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/xr-assets/environment/ed-exam-bay-shell.glb",
+      "sha256": "e390697fea990ea41701fc220224c94b1be2b18ce4cde9778e892261c07124f9",
+      "bytes": 16802424,
+      "gitBlob": "2816b1db2eadbc7a5fb45893bdb7fd31443674f3",
+      "provenance": "apps/ui-xr/public/xr-assets/environment/ed-exam-bay-shell.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/xr-assets/environment/infinigen-adult-ed-abdominal-bay.glb",
+      "sha256": "755c293a04564b1503fd8960467795791c235455f9c0793d1c1a73f2e2defab1",
+      "bytes": 9267736,
+      "gitBlob": "af2527d8f081feeb7c8a5bcb2b76375a8c84bc0d",
+      "provenance": "apps/ui-xr/public/xr-assets/environment/infinigen-adult-ed-abdominal-bay.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/xr-assets/environment/infinigen-behavioral-health-private.glb",
+      "sha256": "d2c13bf0c983672fc2a5e5d2a868ce9ebabcbcfd98ae66cb1064eeaa3d272506",
+      "bytes": 5396088,
+      "gitBlob": "dfe7cdb9f61117e1dbbdc6cca846b94514524b6f",
+      "provenance": "apps/ui-xr/public/xr-assets/environment/infinigen-behavioral-health-private.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/xr-assets/environment/infinigen-ed-exam-bay.glb",
+      "sha256": "60f4e7468b56d4891f195e2853d6294634b549050364e345f52c3d9c45713d47",
+      "bytes": 10183432,
+      "gitBlob": "9f5d7ede3db20011c23cf1304e1ca234876a917d",
+      "provenance": "apps/ui-xr/public/xr-assets/environment/infinigen-ed-exam-bay.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/xr-assets/environment/infinigen-ed-stroke-bay.glb",
+      "sha256": "59a3a280b7e4ad05bfe0b587ea453efc36c3084af8a9530a983bfaf51bf4580a",
+      "bytes": 8950688,
+      "gitBlob": "f841648459e147ac5fae987db9429cf225050450",
+      "provenance": "apps/ui-xr/public/xr-assets/environment/infinigen-ed-stroke-bay.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/xr-assets/environment/infinigen-inpatient-ward.glb",
+      "sha256": "8816c56eceafd02398077b623975d8948c09549fd9d43bce489040c8c58d42ea",
+      "bytes": 9221980,
+      "gitBlob": "59f404ecea8db1e54515016fc582f63c9ca13b24",
+      "provenance": "apps/ui-xr/public/xr-assets/environment/infinigen-inpatient-ward.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/xr-assets/environment/infinigen-ob-triage.glb",
+      "sha256": "554698bd4bafe08ec0bfc9c888c2a2543185b4133229ecd04faf284fc3f5a74e",
+      "bytes": 8947524,
+      "gitBlob": "6bbb32dd27119721e3868f8142a1c94474b47b61",
+      "provenance": "apps/ui-xr/public/xr-assets/environment/infinigen-ob-triage.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/xr-assets/environment/infinigen-oncology-consult.glb",
+      "sha256": "9320e8b2010e1c3adf9fc447e393342b2538a60e226ac15f6b24b03f55760835",
+      "bytes": 8090368,
+      "gitBlob": "664d12a6161f984dcee12f6696e6d5b7a147d1bf",
+      "provenance": "apps/ui-xr/public/xr-assets/environment/infinigen-oncology-consult.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/xr-assets/environment/infinigen-pediatric-fever-urgent-care.glb",
+      "sha256": "c65f0ff52fce7207f201a652fd298393af159aad53cd6fa5994ebe0a583376fb",
+      "bytes": 10282736,
+      "gitBlob": "a8e0655f7f7f9df3eff96e84459c7aa326ea8197",
+      "provenance": "apps/ui-xr/public/xr-assets/environment/infinigen-pediatric-fever-urgent-care.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/xr-assets/environment/infinigen-pediatric-urgent-care-bay.glb",
+      "sha256": "3d5e58ce0a4154f90d6a245be6b88b440e71fe926e8d009164c094be48020a71",
+      "bytes": 8781436,
+      "gitBlob": "98be83b115ccb91c30546ea5519260ad2485c59b",
+      "provenance": "apps/ui-xr/public/xr-assets/environment/infinigen-pediatric-urgent-care-bay.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/xr-assets/environment/infinigen-primary-care-clinic.glb",
+      "sha256": "1d8ff5991eb93e15f9bff5159771891990287caff8b8b6efce4fe820caaa3009",
+      "bytes": 9667304,
+      "gitBlob": "ef3aa15755d25a20c99bc26d5857337ee80492b0",
+      "provenance": "apps/ui-xr/public/xr-assets/environment/infinigen-primary-care-clinic.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/xr-assets/environment/infinigen-stepdown.glb",
+      "sha256": "c7def44bda87d5d115d53c794f546ec6bf1b5ae655865f00df4262cdf538e6ab",
+      "bytes": 9308164,
+      "gitBlob": "3005efdb919fe3020313e3906914f3bdec474b9a",
+      "provenance": "apps/ui-xr/public/xr-assets/environment/infinigen-stepdown.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/xr-assets/environment/infinigen-surgical-ward.glb",
+      "sha256": "e8896ed8905266c54ec87191a50c48e73e755f9b887a527190b0ed7fba5bca27",
+      "bytes": 9000208,
+      "gitBlob": "ad774da74d1dc60ff659f202a8170911090b4f93",
+      "provenance": "apps/ui-xr/public/xr-assets/environment/infinigen-surgical-ward.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/xr-assets/environment/infinigen-telehealth-home-visit.glb",
+      "sha256": "858d00645180789a57f016355d20f3a126b38754972824728bc4ff1a974b171b",
+      "bytes": 5717432,
+      "gitBlob": "e55f88dfaa8c993730913cc7d9c7419914493ebc",
+      "provenance": "apps/ui-xr/public/xr-assets/environment/infinigen-telehealth-home-visit.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/xr-assets/environment/infinigen-urgent-care-clinic.glb",
+      "sha256": "f0f1d6ea7c4a7a945392d5ef89d98844c8b1fc2f7babce758c1f85014bab870d",
+      "bytes": 9763148,
+      "gitBlob": "73a2735963618d1ec28b9115ec0206a4117be443",
+      "provenance": "apps/ui-xr/public/xr-assets/environment/infinigen-urgent-care-clinic.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/xr-assets/humanoids/candidates/body-param-adult_heavy_male-library.glb",
+      "sha256": "ac0b8ac3687c72004f269d56f7fbd1f59251bf4701463848ce43be307ed89200",
+      "bytes": 11486208,
+      "gitBlob": "44969439840d86dbaa69b8d45b6e784c623158a1",
+      "provenance": "apps/ui-xr/public/xr-assets/humanoids/candidates/body-param-adult_heavy_male-library.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/xr-assets/humanoids/candidates/body-param-adult_lean_female-library.glb",
+      "sha256": "97178619a6329328ed81c100501028aad6f54d84ea9862a89388d8da1a00da6c",
+      "bytes": 12125308,
+      "gitBlob": "e92cb41c9fc6c1112c65ecb82cae1042970e2904",
+      "provenance": "apps/ui-xr/public/xr-assets/humanoids/candidates/body-param-adult_lean_female-library.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/xr-assets/humanoids/candidates/mpfb-ob-patient-aisha-rigged-candidate.glb",
+      "sha256": "d2bdc43d432ae4d85fae0d2669a93a68fa2284dfa0a72e5f3ff99259073e0231",
+      "bytes": 5550640,
+      "gitBlob": "0edad031bc14763727872789f43acb82f35298e1",
+      "provenance": "apps/ui-xr/public/xr-assets/humanoids/candidates/mpfb-ob-patient-aisha-rigged-candidate.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/xr-assets/humanoids/candidates/mpfb-peds-parent-aisha.motion-bind.glb",
+      "sha256": "6687bdc71366bf41b5d957595da77d96a074b6e439648f096117aa978c37cbb4",
+      "bytes": 43791004,
+      "gitBlob": "5c04b16abce829f79dc80c909e9ff23742fbb3ba",
+      "provenance": "apps/ui-xr/public/xr-assets/humanoids/candidates/mpfb-peds-parent-aisha.motion-bind.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/xr-assets/humanoids/neutral-generated-human.glb",
+      "sha256": "6f7bd1f5fe0be492f1054aa838188df9efafb1de42430db59da809b50576bc0f",
+      "bytes": 5312384,
+      "gitBlob": "eb28ac3040b1fa2ad0aa44b038a4ce76cc188a0e",
+      "provenance": "apps/ui-xr/public/xr-assets/humanoids/neutral-generated-human.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "apps/ui-xr/public/xr-assets/medical-equipment/bedside-monitor-generated.glb",
+      "sha256": "63a2275539fe3545536a1c5078911a6765e2db9975ee4dfbfaa021be39d375da",
+      "bytes": 11020760,
+      "gitBlob": "7315977ad5cdb370bb4cfb9834c3caed293a6ad3",
+      "provenance": "apps/ui-xr/public/xr-assets/medical-equipment/bedside-monitor-generated.provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "docs/openclinxr/asset-cagematch/image-to-3dlab-ecg-cart-2026-10-01/optimized/hunyuan3d-mlx-2.0/champion.glb",
+      "sha256": "237983a194c720b125a0d37a61da68b64bd61e64466a00d68c0876c8b23d0edb",
+      "bytes": 18878116,
+      "gitBlob": "81798dc333881f4e740d7ea17b6981f5b93b3b74",
+      "provenance": "docs/openclinxr/asset-cagematch/image-to-3dlab-ecg-cart-2026-10-01/optimized/hunyuan3d-mlx-2.0/provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "docs/openclinxr/asset-cagematch/image-to-3dlab-ecg-cart-2026-10-01/optimized/hunyuan3d-mlx-2.0/iter1-share40k.glb",
+      "sha256": "43470e8a37ce5f7df77a8caec047835bfbe308ec53f2788b09830b08b2205aa8",
+      "bytes": 17469492,
+      "gitBlob": "d16bcb7945be9bd597034c3514fc9df5572c9307",
+      "provenance": "docs/openclinxr/asset-cagematch/image-to-3dlab-ecg-cart-2026-10-01/optimized/hunyuan3d-mlx-2.0/provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "docs/openclinxr/asset-cagematch/image-to-3dlab-ecg-cart-2026-10-01/optimized/pixal3d/champion.glb",
+      "sha256": "d88fb4216872546912876b9d31eb53b5fd38de0a777cde9a8fb1a65de8f89d14",
+      "bytes": 5273180,
+      "gitBlob": "4babc495be332c7e667a64b06677c0518e3c6534",
+      "provenance": "docs/openclinxr/asset-cagematch/image-to-3dlab-ecg-cart-2026-10-01/optimized/pixal3d/provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "docs/openclinxr/asset-cagematch/image-to-3dlab-ecg-cart-2026-10-01/raw/hunyuan3d-mlx-2.0/ecg-cart.glb",
+      "sha256": "d3d7b939ee25d3c8e4b1aeb8e6ecfa94d37760af98aac8b2a7b0177bc0968c0c",
+      "bytes": 23866240,
+      "gitBlob": "d3c0471c1026a03ec47096bf40d9d670f652721b",
+      "provenance": "docs/openclinxr/asset-cagematch/image-to-3dlab-ecg-cart-2026-10-01/raw/hunyuan3d-mlx-2.0/provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "docs/openclinxr/asset-cagematch/image-to-3dlab-ecg-cart-2026-10-01/raw/pixal3d/run1/ecg-cart.glb",
+      "sha256": "a895a10214bcb37439275e8ee362099843f431bf3a2c5f628943a9230c55782c",
+      "bytes": 37277492,
+      "gitBlob": "1a887262b421f77b9e945f817d785dcf40b8b169",
+      "provenance": "docs/openclinxr/asset-cagematch/image-to-3dlab-ecg-cart-2026-10-01/raw/pixal3d/run1/provenance.json",
+      "recipe": []
+    },
+    {
+      "path": "docs/openclinxr/asset-cagematch/image-to-3dlab-ecg-cart-2026-10-01/raw/pixal3d/run2/ecg-cart.glb",
+      "sha256": "faa9a4c9b26557f038b9744f7fbf6ea4d77aac3f40b45e0ad732cb2f007d11fa",
+      "bytes": 37277492,
+      "gitBlob": "8e5b1da4dc17dcbb336456587ac575e25e994baf",
+      "provenance": "docs/openclinxr/asset-cagematch/image-to-3dlab-ecg-cart-2026-10-01/raw/pixal3d/run2/provenance.json",
+      "recipe": []
+    }
+  ]
+}

@@ -1,0 +1,458 @@
+/**
+ * Large generated assets live in the local content store, not in git (operator 2026-12-16:
+ * "large assets should be stored in asset store").
+ *
+ * Git keeps, per asset: the manifest entry below (path, sha256, bytes, git blob id), the
+ * provenance sidecar and the recipe files that regenerate it. Only the bytes move.
+ *
+ * Store layout reuses the content-store reader from 0cbf775dd (`resolve-store-ref.ts`):
+ * `<store>/sha256/<sha256>/<basename>`, read through `readStoreRefBytes`, which re-hashes.
+ * `<store>` is OPENCLINXR_ASSET_STORE or /Volumes/files/openclinxr-assets/store.
+ *
+ * Byte sources, in order:
+ *   1. the store (local machines);
+ *   2. the git blob whose id the manifest records. Every asset moved out of the tree on
+ *      2026-12-16 is still in history, so a partial clone (CI) fetches it by id. A new
+ *      asset becomes fetchable this way after `publish-ci` pushes a ref to its blob.
+ * Every byte source is verified against the manifest sha256 before it is written.
+ *
+ * CLI:
+ *   materialize [--from store|git|any] [--strict] [--force] [--offline]
+ *   ingest <path>... [--provenance <tracked file>] [--recipe <tracked file>]...
+ *   check
+ *   publish-ci <path>...
+ */
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { chmodSync, constants, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import path from "node:path";
+
+import { readStoreRefBytes } from "../evidence/asset-store/resolve-store-ref.js";
+
+export const MANIFEST_REPO_PATH = "tools/openclinxr/asset-store/runtime-assets.json";
+export const DEFAULT_STORE = "/Volumes/files/openclinxr-assets/store";
+export const CAS_SUBDIR = "sha256";
+export const GITIGNORE_BEGIN = `# >>> asset-store: generated from ${MANIFEST_REPO_PATH}; edit with pnpm assets:ingest >>>`;
+export const GITIGNORE_END = "# <<< asset-store <<<";
+export const ASSET_REF_PREFIX = "refs/openclinxr-assets/";
+
+export interface AssetEntry {
+  path: string;
+  sha256: string;
+  bytes: number;
+  /** git blob id of the bytes (sha1 of "blob <n>\0" + bytes); the CI download key. */
+  gitBlob: string;
+  /** Tracked provenance sidecar that records how the bytes were made. */
+  provenance: string;
+  /** Tracked recipe files (station configs, generator scripts) that regenerate the bytes. */
+  recipe: string[];
+}
+
+export interface AssetManifest {
+  schemaVersion: 1;
+  entries: AssetEntry[];
+}
+
+const HEX64 = /^[0-9a-f]{64}$/u;
+const HEX40 = /^[0-9a-f]{40}$/u;
+const SAFE_PATH = /^[A-Za-z0-9._][A-Za-z0-9._\-/]*$/u;
+const SAFE_BASENAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
+
+function refuse(why: string): never {
+  throw new Error(`runtime-assets: refused — ${why}.`);
+}
+
+function safeRepoPath(p: unknown, what: string): string {
+  if (typeof p !== "string" || !SAFE_PATH.test(p) || p.split("/").some((s) => s === "" || s === "." || s === "..")) {
+    refuse(`unsafe ${what} ${String(p)}`);
+  }
+  return p;
+}
+
+export function validateManifest(raw: unknown): AssetManifest {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) refuse("manifest is not an object");
+  const m = raw as Record<string, unknown>;
+  if (m["schemaVersion"] !== 1) refuse("want schemaVersion 1");
+  if (!Array.isArray(m["entries"])) refuse("entries is not an array");
+  const seen = new Set<string>();
+  const entries = (m["entries"] as unknown[]).map((e): AssetEntry => {
+    if (e === null || typeof e !== "object" || Array.isArray(e)) refuse("entry is not an object");
+    const r = e as Record<string, unknown>;
+    const p = safeRepoPath(r["path"], "path");
+    if (!SAFE_BASENAME.test(path.posix.basename(p))) refuse(`unsafe basename in ${p}`);
+    if (seen.has(p)) refuse(`duplicate path ${p}`);
+    seen.add(p);
+    if (typeof r["sha256"] !== "string" || !HEX64.test(r["sha256"])) refuse(`bad sha256 for ${p}`);
+    if (typeof r["gitBlob"] !== "string" || !HEX40.test(r["gitBlob"])) refuse(`bad gitBlob for ${p}`);
+    if (typeof r["bytes"] !== "number" || !Number.isInteger(r["bytes"]) || r["bytes"] <= 0) refuse(`bad bytes for ${p}`);
+    const provenance = safeRepoPath(r["provenance"], `provenance for ${p}`);
+    if (!Array.isArray(r["recipe"])) refuse(`recipe for ${p} is not an array`);
+    const recipe = (r["recipe"] as unknown[]).map((x) => safeRepoPath(x, `recipe for ${p}`));
+    return { path: p, sha256: r["sha256"], bytes: r["bytes"], gitBlob: r["gitBlob"], provenance, recipe };
+  });
+  return { schemaVersion: 1, entries };
+}
+
+export function loadManifest(repo: string): AssetManifest {
+  return validateManifest(JSON.parse(readFileSync(path.join(repo, MANIFEST_REPO_PATH), "utf8")));
+}
+
+/** One key per line, so a sha256 never shares a line with a .glb path (thinning pin rule). */
+export function serializeManifest(manifest: AssetManifest): string {
+  const entries = [...manifest.entries].sort((a, b) => a.path.localeCompare(b.path));
+  return `${JSON.stringify({ schemaVersion: 1, entries }, null, 2)}\n`;
+}
+
+export function storeRoot(env: NodeJS.ProcessEnv = process.env): string {
+  const fromEnv = env["OPENCLINXR_ASSET_STORE"];
+  return fromEnv?.trim() ? fromEnv : DEFAULT_STORE;
+}
+
+export function casRoot(env: NodeJS.ProcessEnv = process.env): string {
+  return path.join(storeRoot(env), CAS_SUBDIR);
+}
+
+export function storeRefOf(entry: Pick<AssetEntry, "sha256" | "path">): string {
+  return `store:${entry.sha256}/${path.posix.basename(entry.path)}`;
+}
+
+export function sha256Of(bytes: Buffer): string {
+  return createHash("sha256").update(bytes).digest("hex");
+}
+
+export function gitBlobOf(bytes: Buffer): string {
+  return createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
+}
+
+function git(repo: string, args: string[], opts: { env?: NodeJS.ProcessEnv; input?: string } = {}): Buffer {
+  return execFileSync("git", args, {
+    cwd: repo,
+    maxBuffer: 1 << 30,
+    stdio: ["pipe", "pipe", "pipe"],
+    ...(opts.input === undefined ? {} : { input: opts.input }),
+    env: { ...process.env, ...opts.env },
+  });
+}
+
+/**
+ * Copy-on-write where the filesystem allows it: worktrees and the store share one APFS volume,
+ * so a clone costs no space. libuv returns ENOSYS for COPYFILE_FICLONE_FORCE on this Mac
+ * (measured 2026-12-16), so darwin uses `cp -c` (clonefile). Never a hardlink or symlink: a
+ * station that rewrites the materialized file in place would then rewrite the store.
+ */
+function cloneFile(from: string, to: string): void {
+  if (process.platform === "darwin") {
+    try {
+      execFileSync("cp", ["-c", from, to], { stdio: "ignore" });
+      return;
+    } catch {
+      // different volume or no clone support: byte copy below
+    }
+  }
+  copyFileSync(from, to, constants.COPYFILE_FICLONE);
+}
+
+/** Write via temp + rename. */
+function placeFile(dest: string, bytes: Buffer | null, cloneFrom: string | null): void {
+  mkdirSync(path.dirname(dest), { recursive: true });
+  const tmp = `${dest}.materialize-${process.pid}`;
+  if (cloneFrom) cloneFile(cloneFrom, tmp);
+  else if (bytes) writeFileSync(tmp, bytes);
+  chmodSync(tmp, 0o644);
+  renameSync(tmp, dest);
+}
+
+export type MaterializeStatus = "present" | "from-store" | "from-git" | "locally-modified" | "unavailable";
+
+export interface MaterializeResult {
+  path: string;
+  status: MaterializeStatus;
+  detail?: string;
+}
+
+export interface MaterializeOptions {
+  from: "store" | "git" | "any";
+  force: boolean;
+  /** Never trigger a partial-clone network fetch (postinstall). */
+  offline: boolean;
+  env?: NodeJS.ProcessEnv;
+}
+
+async function bytesFromStore(entry: AssetEntry, env: NodeJS.ProcessEnv): Promise<{ bytes: Buffer; file: string } | string> {
+  try {
+    const got = await readStoreRefBytes(storeRefOf(entry), { storeRoot: casRoot(env) });
+    return { bytes: got.bytes, file: got.filesystemPath };
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
+/** A partial clone fetches a missing blob from origin on read; git 2.44 ignores GIT_NO_LAZY_FETCH. */
+function isPartialClone(repo: string): boolean {
+  try {
+    return git(repo, ["config", "--get", "extensions.partialClone"]).toString("utf8").trim() !== "";
+  } catch {
+    return false;
+  }
+}
+
+function bytesFromGit(repo: string, entry: AssetEntry, offline: boolean): Buffer | string {
+  if (offline && isPartialClone(repo)) return `git blob ${entry.gitBlob} skipped: partial clone and --offline`;
+  try {
+    return git(repo, ["cat-file", "blob", entry.gitBlob], { env: offline ? { GIT_NO_LAZY_FETCH: "1" } : {} });
+  } catch {
+    return `git blob ${entry.gitBlob} is not ${offline ? "in the local object store" : "fetchable from origin"}`;
+  }
+}
+
+export async function materializeEntry(repo: string, entry: AssetEntry, opts: MaterializeOptions): Promise<MaterializeResult> {
+  const env = opts.env ?? process.env;
+  const dest = path.join(repo, entry.path);
+  if (existsSync(dest)) {
+    const have = readFileSync(dest);
+    if (have.length === entry.bytes && sha256Of(have) === entry.sha256) return { path: entry.path, status: "present" };
+    if (!opts.force) {
+      return {
+        path: entry.path,
+        status: "locally-modified",
+        detail: "differs from the manifest; `pnpm assets:ingest` records it, --force discards it",
+      };
+    }
+  }
+  const reasons: string[] = [];
+  if (opts.from !== "git") {
+    const got = await bytesFromStore(entry, env);
+    if (typeof got !== "string") {
+      if (got.bytes.length !== entry.bytes) refuse(`${entry.path}: store copy is ${got.bytes.length} bytes, manifest says ${entry.bytes}`);
+      placeFile(dest, null, got.file);
+      return { path: entry.path, status: "from-store" };
+    }
+    reasons.push(got);
+  }
+  if (opts.from !== "store") {
+    const got = bytesFromGit(repo, entry, opts.offline);
+    if (typeof got !== "string") {
+      if (got.length !== entry.bytes || sha256Of(got) !== entry.sha256) refuse(`${entry.path}: git blob ${entry.gitBlob} does not hash to the manifest sha256`);
+      placeFile(dest, got, null);
+      return { path: entry.path, status: "from-git" };
+    }
+    reasons.push(got);
+  }
+  return { path: entry.path, status: "unavailable", detail: reasons.join("; ") };
+}
+
+/**
+ * One batched partial-clone fetch for the blobs not already local, the same request git's lazy
+ * fetch sends one object at a time. Best effort: a failure leaves the per-object fetch to try.
+ */
+function prefetchBlobs(repo: string, oids: string[]): void {
+  if (!isPartialClone(repo) || oids.length === 0) return;
+  const listed = git(repo, ["cat-file", "--batch-check=%(objectname)", "--batch-all-objects"]).toString("utf8");
+  const local = new Set(listed.split("\n"));
+  const missing = oids.filter((oid) => !local.has(oid));
+  if (missing.length === 0) return;
+  try {
+    git(
+      repo,
+      ["-c", "fetch.negotiationAlgorithm=noop", "fetch", "origin", "--no-tags", "--no-write-fetch-head", "--recurse-submodules=no", "--filter=blob:none", "--stdin"],
+      { input: `${missing.join("\n")}\n` },
+    );
+  } catch {
+    // per-object lazy fetch in bytesFromGit is the fallback
+  }
+}
+
+export async function materialize(repo: string, manifest: AssetManifest, opts: MaterializeOptions): Promise<MaterializeResult[]> {
+  if (opts.from !== "store" && !opts.offline) {
+    prefetchBlobs(repo, manifest.entries.filter((e) => !existsSync(path.join(repo, e.path))).map((e) => e.gitBlob));
+  }
+  const out: MaterializeResult[] = [];
+  for (const entry of manifest.entries) out.push(await materializeEntry(repo, entry, opts));
+  return out;
+}
+
+/** Copy bytes into the store (read-only), keyed by sha256. Idempotent. */
+export function putInStore(file: string, sha256: string, env: NodeJS.ProcessEnv = process.env): string {
+  const base = path.basename(file);
+  if (!SAFE_BASENAME.test(base)) refuse(`unsafe basename ${base}`);
+  const dest = path.join(casRoot(env), sha256, base);
+  if (existsSync(dest)) {
+    if (sha256Of(readFileSync(dest)) !== sha256) refuse(`store copy ${dest} is corrupt`);
+    return dest;
+  }
+  mkdirSync(path.dirname(dest), { recursive: true });
+  const tmp = `${dest}.ingest-${process.pid}`;
+  cloneFile(file, tmp);
+  if (sha256Of(readFileSync(tmp)) !== sha256) refuse(`${file} changed while it was copied into the store`);
+  chmodSync(tmp, 0o444);
+  renameSync(tmp, dest);
+  return dest;
+}
+
+export interface IngestOptions {
+  provenance?: string;
+  recipe?: string[];
+  env?: NodeJS.ProcessEnv;
+}
+
+/** Record the bytes now at `repoPath` in the store and the manifest. New paths need --provenance. */
+export function ingest(repo: string, manifest: AssetManifest, repoPath: string, opts: IngestOptions = {}): AssetEntry {
+  safeRepoPath(repoPath, "path");
+  const bytes = readFileSync(path.join(repo, repoPath));
+  const sha256 = sha256Of(bytes);
+  putInStore(path.join(repo, repoPath), sha256, opts.env);
+  const existing = manifest.entries.find((e) => e.path === repoPath);
+  const provenance = opts.provenance ?? existing?.provenance;
+  if (!provenance) refuse(`${repoPath} is new to the store; pass --provenance <tracked sidecar>`);
+  const entry: AssetEntry = {
+    path: repoPath,
+    sha256,
+    bytes: bytes.length,
+    gitBlob: gitBlobOf(bytes),
+    provenance,
+    recipe: opts.recipe && opts.recipe.length > 0 ? opts.recipe : (existing?.recipe ?? []),
+  };
+  if (existing) Object.assign(existing, entry);
+  else manifest.entries.push(entry);
+  return entry;
+}
+
+export function renderGitignoreBlock(manifest: AssetManifest): string {
+  const lines = [...manifest.entries].map((e) => `/${e.path}`).sort();
+  return [GITIGNORE_BEGIN, ...lines, GITIGNORE_END].join("\n");
+}
+
+export function withGitignoreBlock(gitignore: string, manifest: AssetManifest): string {
+  const block = renderGitignoreBlock(manifest);
+  const start = gitignore.indexOf(GITIGNORE_BEGIN);
+  const end = gitignore.indexOf(GITIGNORE_END);
+  if (start >= 0 && end > start) return `${gitignore.slice(0, start)}${block}${gitignore.slice(end + GITIGNORE_END.length)}`;
+  return `${gitignore.replace(/\n*$/u, "\n\n")}${block}\n`;
+}
+
+export function writeManifestAndIgnore(repo: string, manifest: AssetManifest): void {
+  writeFileSync(path.join(repo, MANIFEST_REPO_PATH), serializeManifest(manifest));
+  const ignoreFile = path.join(repo, ".gitignore");
+  writeFileSync(ignoreFile, withGitignoreBlock(readFileSync(ignoreFile, "utf8"), manifest));
+}
+
+/**
+ * Operator 2026-12-16: every stored asset keeps its recipe and provenance in git.
+ * Pure: `tracked` is `git ls-files`, `ignored` is the set of manifest paths git ignores.
+ */
+export function checkManifest(
+  manifest: AssetManifest,
+  tracked: Set<string>,
+  ignored: Set<string>,
+  exists: (repoPath: string) => boolean,
+): string[] {
+  const problems: string[] = [];
+  for (const e of manifest.entries) {
+    for (const [role, file] of [["provenance", e.provenance], ...e.recipe.map((r) => ["recipe", r] as const)] as const) {
+      if (!tracked.has(file)) problems.push(`${e.path}: ${role} ${file} is not tracked in git`);
+      else if (!exists(file)) problems.push(`${e.path}: ${role} ${file} does not exist`);
+    }
+    if (tracked.has(e.path)) problems.push(`${e.path}: bytes are tracked in git; the store holds them (git rm --cached)`);
+    if (!ignored.has(e.path)) problems.push(`${e.path}: not gitignored; run pnpm assets:ingest to regenerate the .gitignore block`);
+  }
+  return problems;
+}
+
+export function runCheck(repo: string): string[] {
+  const manifest = loadManifest(repo);
+  const tracked = new Set(git(repo, ["ls-files"]).toString("utf8").split("\n").filter(Boolean));
+  const input = manifest.entries.map((e) => e.path).join("\n");
+  let ignoredText = "";
+  try {
+    ignoredText = git(repo, ["check-ignore", "--no-index", "--stdin"], { input: `${input}\n` }).toString("utf8");
+  } catch (error) {
+    // exit 1 = none ignored
+    ignoredText = (error as { stdout?: Buffer }).stdout?.toString("utf8") ?? "";
+  }
+  const ignored = new Set(ignoredText.split("\n").filter(Boolean));
+  return checkManifest(manifest, tracked, ignored, (p) => existsSync(path.join(repo, p)) && statSync(path.join(repo, p)).isFile());
+}
+
+/** Make a new asset's blob fetchable by id from origin, so CI can materialize it. */
+export function publishCi(repo: string, manifest: AssetManifest, repoPaths: string[]): string[] {
+  const refs: string[] = [];
+  for (const p of repoPaths) {
+    const entry = manifest.entries.find((e) => e.path === p);
+    if (!entry) refuse(`${p} is not in the manifest`);
+    const oid = git(repo, ["hash-object", "-w", path.join(repo, p)]).toString("utf8").trim();
+    if (oid !== entry.gitBlob) refuse(`${p} on disk is blob ${oid}, manifest says ${entry.gitBlob}; run pnpm assets:ingest first`);
+    const ref = `${ASSET_REF_PREFIX}${oid}`;
+    git(repo, ["update-ref", ref, oid]);
+    refs.push(ref);
+  }
+  if (refs.length > 0) git(repo, ["push", "origin", ...refs.map((r) => `${r}:${r}`)]);
+  return refs;
+}
+
+function flagValues(args: string[], flag: string): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < args.length; i++) if (args[i] === flag && args[i + 1]) out.push(args[i + 1] as string);
+  return out;
+}
+
+function positional(args: string[], valued: string[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i] as string;
+    if (valued.includes(a)) i++;
+    else if (!a.startsWith("--")) out.push(a);
+  }
+  return out;
+}
+
+async function main(argv: string[]): Promise<number> {
+  const repo = git(process.cwd(), ["rev-parse", "--show-toplevel"]).toString("utf8").trim();
+  const [cmd, ...args] = argv;
+  const manifest = loadManifest(repo);
+  if (cmd === "materialize") {
+    const from = (flagValues(args, "--from")[0] ?? "any") as MaterializeOptions["from"];
+    if (!["store", "git", "any"].includes(from)) refuse(`--from ${from}`);
+    const results = await materialize(repo, manifest, { from, force: args.includes("--force"), offline: args.includes("--offline") });
+    const count = (s: MaterializeStatus) => results.filter((r) => r.status === s).length;
+    for (const r of results) if (r.status === "locally-modified" || r.status === "unavailable") console.log(`  ${r.status}: ${r.path} (${r.detail ?? ""})`);
+    console.log(
+      `assets:materialize ${results.length} entries: present ${count("present")}, from-store ${count("from-store")}, from-git ${count("from-git")}, locally-modified ${count("locally-modified")}, unavailable ${count("unavailable")}`,
+    );
+    return args.includes("--strict") && count("unavailable") + count("locally-modified") > 0 ? 1 : 0;
+  }
+  if (cmd === "ingest") {
+    const paths = positional(args, ["--provenance", "--recipe"]);
+    if (paths.length === 0) refuse("usage: ingest <path>... [--provenance <file>] [--recipe <file>]...");
+    const provenance = flagValues(args, "--provenance")[0];
+    for (const p of paths) {
+      const e = ingest(repo, manifest, p, { recipe: flagValues(args, "--recipe"), ...(provenance ? { provenance } : {}) });
+      console.log(`assets:ingest ${e.path} ${e.bytes} bytes -> ${storeRefOf(e)}`);
+    }
+    writeManifestAndIgnore(repo, manifest);
+    console.log("  CI fetches new bytes by git blob id; run `pnpm assets:publish-ci <path>...` before pushing a commit that needs them.");
+    return 0;
+  }
+  if (cmd === "check") {
+    const problems = runCheck(repo);
+    for (const p of problems) console.log(`  ${p}`);
+    console.log(`assets:check ${manifest.entries.length} entries, ${problems.length} problems`);
+    return problems.length > 0 ? 1 : 0;
+  }
+  if (cmd === "publish-ci") {
+    const refs = publishCi(repo, manifest, positional(args, []));
+    console.log(`assets:publish-ci pushed ${refs.length} blob refs`);
+    return 0;
+  }
+  console.error("usage: runtime-assets.ts materialize|ingest|check|publish-ci");
+  return 2;
+}
+
+if (process.argv[1]?.endsWith("runtime-assets.ts")) {
+  main(process.argv.slice(2)).then(
+    (code) => process.exit(code),
+    (error: unknown) => {
+      console.error(error instanceof Error ? error.message : String(error));
+      process.exit(1);
+    },
+  );
+}

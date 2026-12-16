@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { loadManifest } from "../../openclinxr/asset-store/runtime-assets.js";
 import {
   fail,
   glbMeshNames,
@@ -190,9 +191,11 @@ function checkOne(
   return kind ? { path: glb, kind } : null;
 }
 
+/** Tracked GLBs plus the store-held ones the manifest places under apps/ui-xr/public. */
 export function shippedGlbs(): string[] {
-  return execFileSync("git", ["ls-files", "apps/ui-xr/public"], { cwd: REPO, encoding: "utf8" })
-    .split("\n")
+  const tracked = execFileSync("git", ["ls-files", "apps/ui-xr/public"], { cwd: REPO, encoding: "utf8" }).split("\n");
+  const stored = loadManifest(REPO).entries.map((entry) => entry.path).filter((file) => file.startsWith("apps/ui-xr/public/"));
+  return [...new Set([...tracked, ...stored])]
     .filter((file) => file.endsWith(".glb"))
     .map((file) => join(REPO, file))
     .sort();
