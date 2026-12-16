@@ -1,0 +1,377 @@
+{
+ "side-part|shoulder": {
+  "runs": 1,
+  "params": {
+   "guides": 500,
+   "volume": 0.013,
+   "hairline_density": 1.0,
+   "skull_inflate": 0.0,
+   "length_mul": 1.0,
+   "front_shift": 0.0,
+   "width_mul": 1.0
+  },
+  "last_iterations": 1
+ },
+ "side-part|*": {
+  "runs": 2,
+  "params": {
+   "guides": 500,
+   "volume": 0.013,
+   "hairline_density": 1.0,
+   "skull_inflate": 0.0,
+   "length_mul": 1.0,
+   "front_shift": 0.0,
+   "width_mul": 1.0
+  }
+ },
+ "center-part|chin": {
+  "runs": 2,
+  "params": {
+   "guides": 500,
+   "volume": 0.012,
+   "hairline_density": 1.0,
+   "skull_inflate": 0.0,
+   "length_mul": 1.0,
+   "front_shift": 0.0,
+   "width_mul": 1.0
+  },
+  "last_iterations": 1
+ },
+ "center-part|*": {
+  "runs": 4,
+  "params": {
+   "guides": 500,
+   "volume": 0.012,
+   "hairline_density": 1.0,
+   "skull_inflate": 0.0,
+   "length_mul": 1.0,
+   "front_shift": 0.0,
+   "width_mul": 1.0
+  }
+ },
+ "swept-back|long": {
+  "runs": 1,
+  "params": {
+   "guides": 500,
+   "volume": 0.01,
+   "hairline_density": 1.0,
+   "skull_inflate": 0.0,
+   "length_mul": 1.0,
+   "front_shift": 0.0,
+   "width_mul": 1.0
+  },
+  "last_iterations": 1
+ },
+ "swept-back|*": {
+  "runs": 2,
+  "params": {
+   "guides": 500,
+   "volume": 0.01,
+   "hairline_density": 1.0,
+   "skull_inflate": 0.0,
+   "length_mul": 1.0,
+   "front_shift": 0.0,
+   "width_mul": 1.0
+  }
+ },
+ "ponytail|long": {
+  "runs": 1,
+  "params": {
+   "guides": 500,
+   "volume": 0.008,
+   "hairline_density": 2.0,
+   "skull_inflate": 0.0,
+   "length_mul": 1.0,
+   "front_shift": 0.0,
+   "width_mul": 2.5,
+   "clump": 0.35
+  },
+  "lod_gain": {
+   "40000@0.5;8000@2.5;g": [
+    1.0,
+    1.0,
+    3.1258
+   ]
+  },
+  "last_iterations": 3
+ },
+ "ponytail|*": {
+  "runs": 1,
+  "params": {
+   "guides": 500,
+   "volume": 0.008,
+   "hairline_density": 2.0,
+   "skull_inflate": 0.0,
+   "length_mul": 1.0,
+   "front_shift": 0.0,
+   "width_mul": 2.5,
+   "clump": 0.35
+  }
+ },
+ "crop|short|fade": {
+  "runs": 1,
+  "params": {
+   "guides": 500,
+   "volume": 0.007,
+   "hairline_density": 1.0,
+   "skull_inflate": 0.0,
+   "length_mul": 1.0,
+   "front_shift": 0.0,
+   "width_mul": 1.728,
+   "clump": 0.35
+  },
+  "last_iterations": 3
+ },
+ "crop|*": {
+  "runs": 6,
+  "params": {
+   "guides": 500,
+   "volume": 0.007,
+   "hairline_density": 1.0,
+   "skull_inflate": 0.0,
+   "length_mul": 1.0,
+   "front_shift": 0.0,
+   "width_mul": 1.728,
+   "clump": 0.35
+  }
+ },
+ "center-part|long|fringe-curtain": {
+  "runs": 1,
+  "params": {
+   "guides": 500,
+   "volume": 0.012,
+   "hairline_density": 1.0,
+   "skull_inflate": 0.0,
+   "length_mul": 1.0,
+   "front_shift": 0.0,
+   "width_mul": 1.0,
+   "clump": 0.35
+  },
+  "last_iterations": 1
+ },
+ "center-part|shoulder|fringe-blunt": {
+  "runs": 1,
+  "params": {
+   "guides": 500,
+   "volume": 0.012,
+   "hairline_density": 1.0,
+   "skull_inflate": 0.0,
+   "length_mul": 1.0,
+   "front_shift": 0.0,
+   "width_mul": 1.2,
+   "clump": 0.35
+  },
+  "last_iterations": 2
+ },
+ "side-part|short|fade": {
+  "runs": 1,
+  "params": {
+   "guides": 500,
+   "volume": 0.013,
+   "hairline_density": 1.0,
+   "skull_inflate": 0.0,
+   "length_mul": 1.0,
+   "front_shift": 0.0,
+   "width_mul": 1.44,
+   "clump": 0.35
+  },
+  "last_iterations": 2
+ },
+ "crop|short|fade|curl": {
+  "runs": 3,
+  "params": {
+   "guides": 500,
+   "volume": 0.007,
+   "hairline_density": 1.0,
+   "skull_inflate": 0.0,
+   "length_mul": 1.0,
+   "front_shift": 0.0,
+   "width_mul": 1.728,
+   "clump": 0.35
+  },
+  "last_iterations": 1
+ },
+ "quiff|short|fade": {
+  "runs": 2,
+  "params": {
+   "guides": 500,
+   "volume": 0.008,
+   "hairline_density": 1.0,
+   "skull_inflate": 0.0,
+   "length_mul": 1.0,
+   "front_shift": 0.0,
+   "width_mul": 1.6,
+   "clump": 0.35
+  },
+  "last_iterations": 1
+ },
+ "quiff|*": {
+  "runs": 2,
+  "params": {
+   "guides": 500,
+   "volume": 0.008,
+   "hairline_density": 1.0,
+   "skull_inflate": 0.0,
+   "length_mul": 1.0,
+   "front_shift": 0.0,
+   "width_mul": 1.6,
+   "clump": 0.35
+  }
+ },
+ "buzz|short": {
+  "runs": 1,
+  "params": {
+   "guides": 500,
+   "volume": 0.0008,
+   "hairline_density": 1.0,
+   "skull_inflate": 0.0,
+   "length_mul": 1.0,
+   "front_shift": 0.0,
+   "width_mul": 1.0,
+   "clump": 0.35
+  },
+  "lod_gain": {
+   "40000@0.5;8000@2.5;g": [
+    1.0,
+    1.0667,
+    1.4215
+   ]
+  },
+  "last_iterations": 2
+ },
+ "buzz|*": {
+  "runs": 1,
+  "params": {
+   "guides": 500,
+   "volume": 0.0008,
+   "hairline_density": 1.0,
+   "skull_inflate": 0.0,
+   "length_mul": 1.0,
+   "front_shift": 0.0,
+   "width_mul": 1.0,
+   "clump": 0.35
+  }
+ },
+ "crew|short|fade": {
+  "runs": 1,
+  "params": {
+   "guides": 625,
+   "volume": 0.007,
+   "hairline_density": 1.0,
+   "skull_inflate": 0.0,
+   "length_mul": 1.0,
+   "front_shift": 0.0,
+   "width_mul": 1.8,
+   "clump": 0.35
+  },
+  "last_iterations": 2
+ },
+ "crew|*": {
+  "runs": 1,
+  "params": {
+   "guides": 625,
+   "volume": 0.007,
+   "hairline_density": 1.0,
+   "skull_inflate": 0.0,
+   "length_mul": 1.0,
+   "front_shift": 0.0,
+   "width_mul": 1.8,
+   "clump": 0.35
+  }
+ },
+ "bun|long|fade": {
+  "runs": 1,
+  "params": {
+   "guides": 500,
+   "volume": 0.008,
+   "hairline_density": 1.0,
+   "skull_inflate": 0.0,
+   "length_mul": 1.0,
+   "front_shift": 0.0,
+   "width_mul": 1.0,
+   "clump": 0.35
+  },
+  "last_iterations": 1
+ },
+ "bun|*": {
+  "runs": 1,
+  "params": {
+   "guides": 500,
+   "volume": 0.008,
+   "hairline_density": 1.0,
+   "skull_inflate": 0.0,
+   "length_mul": 1.0,
+   "front_shift": 0.0,
+   "width_mul": 1.0,
+   "clump": 0.35
+  }
+ },
+ "pompadour|short": {
+  "runs": 1,
+  "params": {
+   "guides": 500,
+   "volume": 0.007,
+   "hairline_density": 1.0,
+   "skull_inflate": 0.0,
+   "length_mul": 1.0,
+   "front_shift": 0.0,
+   "width_mul": 1.6,
+   "clump": 0.35
+  },
+  "last_iterations": 1
+ },
+ "pompadour|*": {
+  "runs": 1,
+  "params": {
+   "guides": 500,
+   "volume": 0.007,
+   "hairline_density": 1.0,
+   "skull_inflate": 0.0,
+   "length_mul": 1.0,
+   "front_shift": 0.0,
+   "width_mul": 1.6,
+   "clump": 0.35
+  }
+ },
+ "slick-back|short|fade": {
+  "runs": 1,
+  "params": {
+   "guides": 500,
+   "volume": 0.004,
+   "hairline_density": 1.0,
+   "skull_inflate": 0.0,
+   "length_mul": 1.0,
+   "front_shift": 0.0,
+   "width_mul": 1.0,
+   "clump": 0.35
+  },
+  "last_iterations": 1
+ },
+ "slick-back|*": {
+  "runs": 1,
+  "params": {
+   "guides": 500,
+   "volume": 0.004,
+   "hairline_density": 1.0,
+   "skull_inflate": 0.0,
+   "length_mul": 1.0,
+   "front_shift": 0.0,
+   "width_mul": 1.0,
+   "clump": 0.35
+  }
+ },
+ "crop|short|fringe-textured|fade": {
+  "runs": 1,
+  "params": {
+   "guides": 500,
+   "volume": 0.007,
+   "hairline_density": 1.0,
+   "skull_inflate": 0.0,
+   "length_mul": 1.0,
+   "front_shift": 0.0,
+   "width_mul": 1.728,
+   "clump": 0.35
+  },
+  "last_iterations": 1
+ }
+}

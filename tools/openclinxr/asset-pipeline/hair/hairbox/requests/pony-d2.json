@@ -1,0 +1,26 @@
+{
+  "avatar": "apps/ui-xr/public/generated-humanoids/mpfb-clinical-nurse-adult.glb",
+  "description": "long straight light brown hair pulled back into a low ponytail",
+  "lods": [
+    { "gravity": true, "max_distance_m": 0.6, "physics": true, "strands": 40000 },
+    { "gravity": false, "max_distance_m": 2, "physics": true, "strands": 10000 },
+    { "max_distance_m": null, "physics": false, "strands": 2500 }
+  ],
+  "overrides": {
+    "clump": 0.12,
+    "cover_extra": 1800,
+    "cover_full": true,
+    "cover_grid_density": 3,
+    "frizz": 0.0008,
+    "guides": 300,
+    "hairline_mul": 0.7,
+    "part_half": 0.0008,
+    "points": 48,
+    "rim_hug": true,
+    "rim_join": true,
+    "side_hug": true,
+    "sleek_hug": true,
+    "sleek_rel": [0.02, 0.12],
+    "volume": 0.002
+  }
+}

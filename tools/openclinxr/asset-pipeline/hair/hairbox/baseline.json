@@ -1,0 +1,746 @@
+{
+ "humanoid-side-pulled": {
+  "conformance": {
+   "part": {
+    "clean": 1.0,
+    "expect": "left of centre (+X, the avatar's left)",
+    "pass": true,
+    "value": 0.34
+   },
+   "pulled_back": {
+    "expect": "> 0.75 of front roots combed back",
+    "pass": true,
+    "value": 0.888
+   }
+  },
+  "iterations": 1,
+  "met_all_targets": true,
+  "metrics": {
+   "color_err": 0.0,
+   "conformance:part": 0.0,
+   "conformance:pulled_back": 0.0,
+   "conformance_err": 0.0,
+   "face_cover": 0.0,
+   "head_scale": 0.995,
+   "length_err": 0.0128,
+   "lod_pop": 0.0437,
+   "mesh_penetration": 0.0,
+   "mesh_penetration_depth": 0.0,
+   "physics_stretch": 0.0,
+   "rising_p99": 0.009,
+   "scalp_back": 0.0146,
+   "scalp_front": 0.218,
+   "scalp_gap_med": 0.0008,
+   "scalp_gap_p90": 0.001,
+   "scalp_top": 0.1105,
+   "verts_lod0_per_eye": 2560000,
+   "verts_over_budget": 0.0
+  },
+  "open_issues": {},
+  "seconds": 31.7
+ },
+ "makehuman-curly-low-taper": {
+  "conformance": {
+   "curl": {
+    "expect": "arc / chord > 1.25",
+    "pass": true,
+    "value": 1.632
+   },
+   "fade": {
+    "above": 0.0897,
+    "expect": "graded: hairline band < 1.2 cm, longer above it and on top",
+    "pass": true,
+    "top": 0.0861,
+    "value": 0.0071
+   },
+   "strand_length": {
+    "expect": "top strands 0.04-0.07 m",
+    "pass": true,
+    "value": 0.0653
+   }
+  },
+  "iterations": 1,
+  "met_all_targets": true,
+  "metrics": {
+   "color_err": 0.0007,
+   "conformance:curl": 0.0,
+   "conformance:fade": 0.0,
+   "conformance:strand_length": 0.0,
+   "conformance_err": 0.0,
+   "face_cover": 0.003,
+   "head_scale": 0.752,
+   "length_err": 0.0,
+   "lod_pop": 0.0845,
+   "mesh_penetration": 0.0,
+   "mesh_penetration_depth": 0.0048,
+   "physics_stretch": 0.0,
+   "rising_p99": 0.0056,
+   "scalp_back": 0.0054,
+   "scalp_front": 0.0035,
+   "scalp_gap_med": 0.0007,
+   "scalp_gap_p90": 0.001,
+   "scalp_top": 0.0179,
+   "verts_lod0_per_eye": 2960000,
+   "verts_over_budget": 0.0
+  },
+  "open_issues": {},
+  "seconds": 25.6
+ },
+ "makehuman-quiff-high-taper": {
+  "conformance": {
+   "fade": {
+    "above": 0.0797,
+    "expect": "graded: hairline band < 1.2 cm, longer above it and on top",
+    "pass": true,
+    "top": 0.0887,
+    "value": 0.0049
+   },
+   "lift": {
+    "expect": "front stands > 1.3 cm",
+    "pass": 1.0,
+    "value": 0.0259
+   },
+   "pulled_back": {
+    "expect": "> 0.75 of front roots combed back",
+    "pass": true,
+    "value": 1.0
+   },
+   "strand_length": {
+    "expect": "top strands 0.07-0.11 m",
+    "pass": true,
+    "value": 0.0887
+   }
+  },
+  "iterations": 1,
+  "met_all_targets": true,
+  "metrics": {
+   "color_err": 0.0026,
+   "conformance:fade": 0.0,
+   "conformance:lift": 0.0,
+   "conformance:pulled_back": 0.0,
+   "conformance:strand_length": 0.0,
+   "conformance_err": 0.0,
+   "face_cover": 0.0,
+   "head_scale": 0.752,
+   "length_err": 0.0,
+   "lod_pop": 0.0287,
+   "mesh_penetration": 0.0001,
+   "mesh_penetration_depth": 0.0045,
+   "physics_stretch": 0.0,
+   "rising_p99": 0.0117,
+   "scalp_back": 0.0035,
+   "scalp_front": 0.224,
+   "scalp_gap_med": 0.0007,
+   "scalp_gap_p90": 0.001,
+   "scalp_top": 0.058,
+   "verts_lod0_per_eye": 2560000,
+   "verts_over_budget": 0.0
+  },
+  "open_issues": {},
+  "seconds": 22.9
+ },
+ "mannequin-blunt-bangs": {
+  "conformance": {
+   "fringe": {
+    "expect": "forehead cover >= 0.85, eyes clear",
+    "eyes": 0.0,
+    "pass": true,
+    "value": 1.0
+   },
+   "part": {
+    "clean": 1.0,
+    "expect": "centre",
+    "pass": true,
+    "value": -0.01
+   }
+  },
+  "iterations": 1,
+  "met_all_targets": true,
+  "metrics": {
+   "color_err": 0.0005,
+   "conformance:fringe": 0.0,
+   "conformance:part": 0.0,
+   "conformance_err": 0.0,
+   "face_cover": 0.0,
+   "head_scale": 1.0,
+   "length_err": 0.0132,
+   "lod_pop": 0.0388,
+   "mesh_penetration": 0.0,
+   "mesh_penetration_depth": 0.0,
+   "physics_stretch": 0.0,
+   "rising_p99": 0.013,
+   "scalp_back": 0.0205,
+   "scalp_front": 0.0756,
+   "scalp_top": 0.1223,
+   "verts_lod0_per_eye": 2560000,
+   "verts_over_budget": 0.0
+  },
+  "open_issues": {},
+  "seconds": 23.2
+ },
+ "mannequin-bob-center-wavy": {
+  "conformance": {
+   "part": {
+    "clean": 1.0,
+    "expect": "centre",
+    "pass": true,
+    "value": -0.01
+   }
+  },
+  "iterations": 1,
+  "met_all_targets": true,
+  "metrics": {
+   "color_err": 0.01,
+   "conformance:part": 0.0,
+   "conformance_err": 0.0,
+   "face_cover": 0.0,
+   "head_scale": 1.0,
+   "length_err": 0.0084,
+   "lod_pop": 0.0691,
+   "mesh_penetration": 0.0,
+   "mesh_penetration_depth": 0.0,
+   "physics_stretch": 0.0,
+   "rising_p99": 0.0131,
+   "scalp_back": 0.0304,
+   "scalp_front": 0.217,
+   "scalp_top": 0.1068,
+   "verts_lod0_per_eye": 1920000,
+   "verts_over_budget": 0.0
+  },
+  "open_issues": {},
+  "seconds": 26.5
+ },
+ "mannequin-buzz": {
+  "conformance": {
+   "strand_length": {
+    "expect": "top strands 0.00-0.01 m",
+    "pass": true,
+    "value": 0.0061
+   }
+  },
+  "iterations": 1,
+  "met_all_targets": true,
+  "metrics": {
+   "color_err": 0.0129,
+   "conformance:strand_length": 0.0,
+   "conformance_err": 0.0,
+   "face_cover": 0.0,
+   "head_scale": 1.0,
+   "length_err": 0.0,
+   "lod_pop": 0.1201,
+   "mesh_penetration": 0.0,
+   "mesh_penetration_depth": 0.0,
+   "physics_stretch": 0.0,
+   "rising_p99": 0.0039,
+   "scalp_back": 0.0,
+   "scalp_front": 0.0,
+   "scalp_top": 0.0,
+   "verts_lod0_per_eye": 2560000,
+   "verts_over_budget": 0.0
+  },
+  "open_issues": {},
+  "seconds": 13.2
+ },
+ "mannequin-crew-mid-taper": {
+  "conformance": {
+   "fade": {
+    "above": 0.0317,
+    "expect": "graded: hairline band < 1.2 cm, longer above it and on top",
+    "pass": true,
+    "top": 0.0338,
+    "value": 0.0033
+   },
+   "strand_length": {
+    "expect": "top strands 0.03-0.04 m",
+    "pass": true,
+    "value": 0.0338
+   }
+  },
+  "iterations": 1,
+  "met_all_targets": true,
+  "metrics": {
+   "color_err": 0.0012,
+   "conformance:fade": 0.0,
+   "conformance:strand_length": 0.0,
+   "conformance_err": 0.0,
+   "face_cover": 0.0,
+   "head_scale": 1.0,
+   "length_err": 0.0,
+   "lod_pop": 0.0382,
+   "mesh_penetration": 0.0,
+   "mesh_penetration_depth": 0.0,
+   "physics_stretch": 0.0,
+   "rising_p99": 0.0079,
+   "scalp_back": 0.0506,
+   "scalp_front": 0.0508,
+   "scalp_top": 0.1262,
+   "verts_lod0_per_eye": 2560000,
+   "verts_over_budget": 0.0
+  },
+  "open_issues": {},
+  "seconds": 15.7
+ },
+ "mannequin-crop-fade": {
+  "conformance": {
+   "fade": {
+    "above": 0.0552,
+    "expect": "graded: hairline band < 1.2 cm, longer above it and on top",
+    "pass": true,
+    "top": 0.056,
+    "value": 0.0038
+   },
+   "strand_length": {
+    "expect": "top strands 0.04-0.07 m",
+    "pass": true,
+    "value": 0.056
+   }
+  },
+  "iterations": 1,
+  "met_all_targets": true,
+  "metrics": {
+   "color_err": 0.0019,
+   "conformance:fade": 0.0,
+   "conformance:strand_length": 0.0,
+   "conformance_err": 0.0,
+   "face_cover": 0.0055,
+   "head_scale": 1.0,
+   "length_err": 0.0,
+   "lod_pop": 0.0534,
+   "mesh_penetration": 0.0,
+   "mesh_penetration_depth": 0.0,
+   "physics_stretch": 0.0,
+   "rising_p99": 0.0088,
+   "scalp_back": 0.0206,
+   "scalp_front": 0.0214,
+   "scalp_top": 0.0433,
+   "verts_lod0_per_eye": 2560000,
+   "verts_over_budget": 0.0
+  },
+  "open_issues": {},
+  "seconds": 15.9
+ },
+ "mannequin-curtain-bangs": {
+  "conformance": {
+   "fringe": {
+    "expect": "forehead cover >= 0.45, eyes clear",
+    "eyes": 0.0,
+    "pass": true,
+    "value": 0.918
+   },
+   "part": {
+    "clean": 1.0,
+    "expect": "centre",
+    "pass": true,
+    "value": -0.01
+   }
+  },
+  "iterations": 1,
+  "met_all_targets": true,
+  "metrics": {
+   "color_err": 0.0,
+   "conformance:fringe": 0.0,
+   "conformance:part": 0.0,
+   "conformance_err": 0.0,
+   "face_cover": 0.0,
+   "head_scale": 1.0,
+   "length_err": 0.0159,
+   "lod_pop": 0.0096,
+   "mesh_penetration": 0.0,
+   "mesh_penetration_depth": 0.0,
+   "physics_stretch": 0.0,
+   "rising_p99": 0.013,
+   "scalp_back": 0.0302,
+   "scalp_front": 0.0175,
+   "scalp_top": 0.0833,
+   "verts_lod0_per_eye": 2560000,
+   "verts_over_budget": 0.0
+  },
+  "open_issues": {},
+  "seconds": 25.6
+ },
+ "mannequin-envelope-side": {
+  "conformance": {
+   "envelope": {
+    "expect": ">= 80% of rows within 1.5 cm (width) / 2 cm (depth)",
+    "pass": true,
+    "rows": 42,
+    "rows_below": 20,
+    "rows_ok_below": 17,
+    "value": 0.071,
+    "width_deficit": 0.0015,
+    "width_deficit_above": 0.0039,
+    "width_deficit_below": -0.0024
+   },
+   "part": {
+    "clean": 1.0,
+    "expect": "left of centre (+X, the avatar's left)",
+    "pass": true,
+    "value": 0.32
+   }
+  },
+  "iterations": 1,
+  "met_all_targets": true,
+  "metrics": {
+   "color_err": 0.0,
+   "conformance:envelope": 0.0,
+   "conformance:part": 0.0,
+   "conformance_err": 0.0,
+   "envelope_below_err": 0.15,
+   "envelope_err": 0.071,
+   "face_cover": 0.0,
+   "head_scale": 1.0,
+   "length_err": 0.0,
+   "lod_pop": 0.0302,
+   "mesh_penetration": 0.0,
+   "mesh_penetration_depth": 0.0,
+   "physics_stretch": 0.0,
+   "rising_p99": 0.0083,
+   "scalp_back": 0.0194,
+   "scalp_front": 0.1804,
+   "scalp_top": 0.0973,
+   "verts_lod0_per_eye": 1920000,
+   "verts_over_budget": 0.0
+  },
+  "open_issues": {},
+  "seconds": 24.8
+ },
+ "mannequin-long-swept": {
+  "conformance": {
+   "pulled_back": {
+    "expect": "> 0.75 of front roots combed back",
+    "pass": true,
+    "value": 1.0
+   }
+  },
+  "iterations": 1,
+  "met_all_targets": true,
+  "metrics": {
+   "color_err": 0.0,
+   "conformance:pulled_back": 0.0,
+   "conformance_err": 0.0,
+   "face_cover": 0.0,
+   "head_scale": 1.0,
+   "length_err": 0.0154,
+   "lod_pop": 0.002,
+   "mesh_penetration": 0.0,
+   "mesh_penetration_depth": 0.0,
+   "physics_stretch": 0.0,
+   "rising_p99": 0.0105,
+   "scalp_back": 0.0034,
+   "scalp_front": 0.1793,
+   "scalp_top": 0.0426,
+   "verts_lod0_per_eye": 2560000,
+   "verts_over_budget": 0.0
+  },
+  "open_issues": {},
+  "seconds": 27.3
+ },
+ "mannequin-low-taper-fringe": {
+  "conformance": {
+   "fade": {
+    "above": 0.0539,
+    "expect": "graded: hairline band < 1.2 cm, longer above it and on top",
+    "pass": true,
+    "top": 0.0578,
+    "value": 0.0047
+   },
+   "fringe": {
+    "expect": "forehead cover >= 0.45, eyes clear",
+    "eyes": 0.0,
+    "pass": true,
+    "value": 1.0
+   },
+   "strand_length": {
+    "expect": "top strands 0.04-0.07 m",
+    "pass": true,
+    "value": 0.0578
+   }
+  },
+  "iterations": 1,
+  "met_all_targets": true,
+  "metrics": {
+   "color_err": 0.0022,
+   "conformance:fade": 0.0,
+   "conformance:fringe": 0.0,
+   "conformance:strand_length": 0.0,
+   "conformance_err": 0.0,
+   "face_cover": 0.0,
+   "head_scale": 1.0,
+   "length_err": 0.0,
+   "lod_pop": 0.0698,
+   "mesh_penetration": 0.0,
+   "mesh_penetration_depth": 0.0,
+   "physics_stretch": 0.0,
+   "rising_p99": 0.0089,
+   "scalp_back": 0.0391,
+   "scalp_front": 0.0016,
+   "scalp_top": 0.0343,
+   "verts_lod0_per_eye": 2560000,
+   "verts_over_budget": 0.0
+  },
+  "open_issues": {},
+  "seconds": 15.9
+ },
+ "mannequin-man-bun-undercut": {
+  "conformance": {
+   "bun": {
+    "expect": "> 90% of guides through the tie, bun within 7.5 cm",
+    "pass": true,
+    "reach": 0.0349,
+    "value": 1.0
+   },
+   "fade": {
+    "above": 0.2308,
+    "expect": "undercut: clipped band < 8 mm, hair above it > 3 cm",
+    "pass": true,
+    "top": 0.2476,
+    "value": 0.003
+   },
+   "pulled_back": {
+    "expect": "> 0.75 of front roots combed back",
+    "pass": true,
+    "value": 1.0
+   }
+  },
+  "iterations": 1,
+  "met_all_targets": true,
+  "metrics": {
+   "color_err": 0.001,
+   "conformance:bun": 0.0,
+   "conformance:fade": 0.0,
+   "conformance:pulled_back": 0.0,
+   "conformance_err": 0.0,
+   "face_cover": 0.0,
+   "head_scale": 1.0,
+   "length_err": 0.0,
+   "lod_pop": 0.078,
+   "mesh_penetration": 0.0,
+   "mesh_penetration_depth": 0.0,
+   "physics_stretch": 0.0,
+   "rising_p99": 0.008,
+   "scalp_back": 0.0462,
+   "scalp_front": 0.1308,
+   "scalp_top": 0.0173,
+   "tail_motion_mm": 54.54,
+   "tie_drift_mm": 0.0,
+   "verts_lod0_per_eye": 2560000,
+   "verts_over_budget": 0.0
+  },
+  "open_issues": {},
+  "seconds": 21.8
+ },
+ "mannequin-pompadour": {
+  "conformance": {
+   "fade": {
+    "above": 0.1015,
+    "expect": "graded: hairline band < 1.2 cm, longer above it and on top",
+    "pass": true,
+    "top": 0.1181,
+    "value": 0.0026
+   },
+   "lift": {
+    "expect": "front stands > 2.5 cm",
+    "pass": 1.0,
+    "value": 0.046
+   },
+   "pulled_back": {
+    "expect": "> 0.75 of front roots combed back",
+    "pass": true,
+    "value": 0.884
+   },
+   "strand_length": {
+    "expect": "top strands 0.10-0.14 m",
+    "pass": true,
+    "value": 0.1181
+   }
+  },
+  "iterations": 1,
+  "met_all_targets": true,
+  "metrics": {
+   "color_err": 0.0023,
+   "conformance:fade": 0.0,
+   "conformance:lift": 0.0,
+   "conformance:pulled_back": 0.0,
+   "conformance:strand_length": 0.0,
+   "conformance_err": 0.0,
+   "face_cover": 0.0,
+   "head_scale": 1.0,
+   "length_err": 0.0,
+   "lod_pop": 0.0735,
+   "mesh_penetration": 0.0,
+   "mesh_penetration_depth": 0.0,
+   "physics_stretch": 0.0,
+   "rising_p99": 0.0103,
+   "scalp_back": 0.0049,
+   "scalp_front": 0.135,
+   "scalp_top": 0.0801,
+   "verts_lod0_per_eye": 2560000,
+   "verts_over_budget": 0.0
+  },
+  "open_issues": {},
+  "seconds": 18.5
+ },
+ "mannequin-ponytail-high": {
+  "conformance": {
+   "ponytail": {
+    "expect": "> 90% of guides through the tie, tail < 4.5 cm",
+    "pass": true,
+    "tail_spread": 0.0269,
+    "value": 1.0
+   },
+   "pulled_back": {
+    "expect": "> 0.75 of front roots combed back",
+    "pass": true,
+    "value": 1.0
+   }
+  },
+  "iterations": 1,
+  "met_all_targets": true,
+  "metrics": {
+   "color_err": 0.0001,
+   "conformance:ponytail": 0.0,
+   "conformance:pulled_back": 0.0,
+   "conformance_err": 0.0,
+   "face_cover": 0.0,
+   "head_scale": 1.0,
+   "length_err": 0.0167,
+   "lod_pop": 0.0654,
+   "mesh_penetration": 0.0,
+   "mesh_penetration_depth": 0.0,
+   "physics_stretch": 0.0,
+   "rising_p99": 0.0083,
+   "scalp_back": 0.007,
+   "scalp_front": 0.1414,
+   "scalp_top": 0.0176,
+   "tail_motion_mm": 14.69,
+   "tie_drift_mm": 0.0,
+   "verts_lod0_per_eye": 2560000,
+   "verts_over_budget": 0.0
+  },
+  "open_issues": {},
+  "seconds": 52.6
+ },
+ "mannequin-side-shoulder": {
+  "conformance": {
+   "part": {
+    "clean": 1.0,
+    "expect": "left of centre (+X, the avatar's left)",
+    "pass": true,
+    "value": 0.32
+   }
+  },
+  "iterations": 1,
+  "met_all_targets": true,
+  "metrics": {
+   "color_err": 0.0,
+   "conformance:part": 0.0,
+   "conformance_err": 0.0,
+   "face_cover": 0.0,
+   "head_scale": 1.0,
+   "length_err": 0.0128,
+   "lod_pop": 0.0749,
+   "mesh_penetration": 0.0,
+   "mesh_penetration_depth": 0.0,
+   "physics_stretch": 0.0,
+   "rising_p99": 0.0133,
+   "scalp_back": 0.0205,
+   "scalp_front": 0.1827,
+   "scalp_top": 0.1024,
+   "verts_lod0_per_eye": 2560000,
+   "verts_over_budget": 0.0
+  },
+  "open_issues": {},
+  "seconds": 31.5
+ },
+ "mannequin-sidepart-taper": {
+  "conformance": {
+   "fade": {
+    "above": 0.0612,
+    "expect": "graded: hairline band < 1.2 cm, longer above it and on top",
+    "pass": true,
+    "top": 0.0707,
+    "value": 0.0035
+   },
+   "part": {
+    "clean": 1.0,
+    "expect": "left of centre (+X, the avatar's left)",
+    "pass": true,
+    "value": 0.32
+   },
+   "strand_length": {
+    "expect": "top strands 0.05-0.09 m",
+    "pass": true,
+    "value": 0.0707
+   }
+  },
+  "iterations": 1,
+  "met_all_targets": true,
+  "metrics": {
+   "color_err": 0.0016,
+   "conformance:fade": 0.0,
+   "conformance:part": 0.0,
+   "conformance:strand_length": 0.0,
+   "conformance_err": 0.0,
+   "face_cover": 0.0,
+   "head_scale": 1.0,
+   "length_err": 0.0,
+   "lod_pop": 0.0776,
+   "mesh_penetration": 0.0,
+   "mesh_penetration_depth": 0.0,
+   "physics_stretch": 0.0,
+   "rising_p99": 0.0134,
+   "scalp_back": 0.059,
+   "scalp_front": 0.1407,
+   "scalp_top": 0.0868,
+   "verts_lod0_per_eye": 2560000,
+   "verts_over_budget": 0.0
+  },
+  "open_issues": {},
+  "seconds": 15.9
+ },
+ "mannequin-slick-undercut": {
+  "conformance": {
+   "fade": {
+    "above": 0.1115,
+    "expect": "undercut: clipped band < 8 mm, hair above it > 3 cm",
+    "pass": true,
+    "top": 0.1179,
+    "value": 0.0018
+   },
+   "pulled_back": {
+    "expect": "> 0.75 of front roots combed back",
+    "pass": true,
+    "value": 1.0
+   },
+   "strand_length": {
+    "expect": "top strands 0.09-0.14 m",
+    "pass": true,
+    "value": 0.1179
+   }
+  },
+  "iterations": 1,
+  "met_all_targets": true,
+  "metrics": {
+   "color_err": 0.0006,
+   "conformance:fade": 0.0,
+   "conformance:pulled_back": 0.0,
+   "conformance:strand_length": 0.0,
+   "conformance_err": 0.0,
+   "face_cover": 0.0,
+   "head_scale": 1.0,
+   "length_err": 0.0,
+   "lod_pop": 0.0726,
+   "mesh_penetration": 0.0,
+   "mesh_penetration_depth": 0.0,
+   "physics_stretch": 0.0,
+   "rising_p99": 0.0133,
+   "scalp_back": 0.0332,
+   "scalp_front": 0.1718,
+   "scalp_top": 0.1056,
+   "verts_lod0_per_eye": 2560000,
+   "verts_over_budget": 0.0
+  },
+  "open_issues": {},
+  "seconds": 17.3
+ }
+}

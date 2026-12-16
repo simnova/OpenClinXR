@@ -1,0 +1,591 @@
+{
+ "_doc": "Learned state of the hairbox harness. hairbox.py READS this before every run and WRITES rule statistics back after it, so later runs start from what worked. Hand edits are fine; keep it valid JSON.",
+ "version": 1,
+ "lexicon": {
+  "style": {
+   "swept-back": [
+    "pulled back",
+    "swept back",
+    "combed back",
+    "behind the ears",
+    "back from the face"
+   ],
+   "side-part": [
+    "side part",
+    "side-part",
+    "parted on the side",
+    "deep part",
+    "side parting"
+   ],
+   "center-part": [
+    "center part",
+    "centre part",
+    "middle part",
+    "parted in the middle",
+    "center-part",
+    "centre-part"
+   ],
+   "ponytail": [
+    "ponytail",
+    "pony tail",
+    "pony",
+    "high ponytail",
+    "low ponytail",
+    "high pony",
+    "low pony"
+   ],
+   "crop": [
+    "crop",
+    "textured crop",
+    "french crop",
+    "caesar",
+    "caesar cut"
+   ],
+   "slick-back": [
+    "slick back",
+    "slicked back",
+    "slickback",
+    "slicked-back",
+    "slicked",
+    "slick-back"
+   ],
+   "crew": [
+    "crew cut",
+    "crew",
+    "ivy league",
+    "butch cut"
+   ],
+   "buzz": [
+    "buzz cut",
+    "buzzcut",
+    "buzz",
+    "induction cut",
+    "shaved head",
+    "clipper cut all over"
+   ],
+   "quiff": [
+    "quiff",
+    "textured quiff",
+    "brushed up"
+   ],
+   "pompadour": [
+    "pompadour",
+    "pomp"
+   ],
+   "bun": [
+    "man bun",
+    "bun",
+    "top knot",
+    "topknot",
+    "hair bun"
+   ]
+  },
+  "part_side": {
+   "left": [
+    "left part",
+    "parted on the left",
+    "part on the left"
+   ],
+   "right": [
+    "right part",
+    "parted on the right",
+    "part on the right"
+   ]
+  },
+  "length": {
+   "very-long": {
+    "words": [
+     "waist",
+     "very long",
+     "back-length",
+     "hip"
+    ],
+    "floor": -0.5,
+    "hem": 0.08
+   },
+   "long": {
+    "words": [
+     "long",
+     "chest",
+     "mid-back"
+    ],
+    "floor": -0.36,
+    "hem": 0.06
+   },
+   "shoulder": {
+    "words": [
+     "shoulder",
+     "collarbone",
+     "lob"
+    ],
+    "floor": -0.24,
+    "hem": 0.04
+   },
+   "chin": {
+    "words": [
+     "chin",
+     "bob",
+     "jaw"
+    ],
+    "floor": -0.12,
+    "hem": 0.008
+   },
+   "short": {
+    "words": [
+     "short",
+     "crop",
+     "pixie",
+     "ear-length",
+     "above the ears"
+    ],
+    "floor": -0.02,
+    "hem": 0.004,
+    "strand_len": [
+     0.05,
+     0.09
+    ]
+   }
+  },
+  "color": {
+   "jet black": "#0e0c0c",
+   "black": "#1b1716",
+   "dark brown": "#3b2a1e",
+   "chestnut": "#5b3420",
+   "light brown": "#8a6342",
+   "brown": "#5a3a24",
+   "auburn": "#6e2f1c",
+   "ginger": "#a04a22",
+   "red": "#8c2f1a",
+   "strawberry blonde": "#c08a5e",
+   "platinum": "#e2d7c1",
+   "blonde": "#c9a66b",
+   "silver": "#b9b6b2",
+   "grey": "#8d8a86",
+   "gray": "#8d8a86",
+   "white": "#d9d6d0",
+   "copper": "#8a3b1e"
+  },
+  "volume": {
+   "sleek": 0.006,
+   "flat": 0.006,
+   "fine": 0.008,
+   "thick": 0.015,
+   "voluminous": 0.018,
+   "big": 0.018
+  },
+  "texture": {
+   "straight": 0.0,
+   "wavy": 0.012,
+   "loose waves": 0.01
+  },
+  "fringe": {
+   "blunt": [
+    "bangs",
+    "blunt bangs",
+    "straight bangs",
+    "fringe",
+    "full fringe",
+    "blunt fringe"
+   ],
+   "curtain": [
+    "curtain bangs",
+    "curtain fringe",
+    "face framing bangs",
+    "face-framing bangs"
+   ],
+   "side": [
+    "side bangs",
+    "side fringe",
+    "side swept bangs",
+    "side-swept bangs",
+    "swept fringe"
+   ],
+   "textured": [
+    "textured fringe",
+    "messy fringe",
+    "short fringe",
+    "french crop fringe",
+    "textured bangs"
+   ],
+   "wispy": [
+    "wispy bangs",
+    "wispy fringe",
+    "see-through bangs",
+    "see through bangs",
+    "feathered bangs"
+   ]
+  },
+  "fade": {
+   "low-taper": {
+    "words": [
+     "taper",
+     "tapered",
+     "taper fade",
+     "low taper",
+     "low taper fade"
+    ],
+    "width": 0.16,
+    "min_len": 0.004
+   },
+   "mid-taper": {
+    "words": [
+     "mid taper",
+     "mid taper fade"
+    ],
+    "width": 0.28,
+    "min_len": 0.004
+   },
+   "high-taper": {
+    "words": [
+     "high taper",
+     "high taper fade"
+    ],
+    "width": 0.4,
+    "min_len": 0.003
+   },
+   "low": {
+    "words": [
+     "low fade"
+    ],
+    "top": 0.3,
+    "min_len": 0.003
+   },
+   "mid": {
+    "words": [
+     "fade",
+     "mid fade"
+    ],
+    "top": 0.45,
+    "min_len": 0.003
+   },
+   "high": {
+    "words": [
+     "high fade",
+     "high and tight"
+    ],
+    "top": 0.62,
+    "min_len": 0.002
+   },
+   "skin": {
+    "words": [
+     "skin fade",
+     "bald fade"
+    ],
+    "top": 0.45,
+    "min_len": 0.001
+   },
+   "undercut": {
+    "words": [
+     "undercut",
+     "disconnected undercut"
+    ],
+    "top": 0.45,
+    "min_len": 0.003,
+    "hard": true
+   }
+  },
+  "tie": {
+   "high": {
+    "words": [
+     "high ponytail",
+     "high pony"
+    ],
+    "u": [
+     0.0,
+     0.62,
+     -0.78
+    ]
+   },
+   "low": {
+    "words": [
+     "low ponytail",
+     "low pony"
+    ],
+    "u": [
+     0.0,
+     -0.1,
+     -0.99
+    ]
+   }
+  },
+  "curl": {
+   "curly": {
+    "words": [
+     "curly",
+     "curls",
+     "curly top",
+     "curly hair"
+    ],
+    "radius": 0.005,
+    "period": 0.022
+   },
+   "tight": {
+    "words": [
+     "tight curls",
+     "coily",
+     "kinky",
+     "coils"
+    ],
+    "radius": 0.0035,
+    "period": 0.011
+   },
+   "loose": {
+    "words": [
+     "loose curls",
+     "big curls",
+     "ringlets"
+    ],
+    "radius": 0.008,
+    "period": 0.035
+   }
+  },
+  "short_styles": [
+   "crop",
+   "buzz",
+   "crew",
+   "quiff",
+   "pompadour",
+   "slick-back"
+  ]
+ },
+ "defaults": {
+  "style": "side-part",
+  "length": "shoulder",
+  "color": "#3b2a1e",
+  "volume": null,
+  "wave": 0.0,
+  "guides": 500,
+  "children": 40000,
+  "points": 32,
+  "seed": 7
+ },
+ "targets": {
+  "scalp_back": 0.06,
+  "scalp_top": 0.14,
+  "scalp_front": 0.3,
+  "rising_p99": 0.02,
+  "mesh_penetration": 0.03,
+  "face_cover": 0.02,
+  "length_err": 0.05,
+  "lod_pop": 0.15,
+  "verts_per_eye_budget": 3000000,
+  "conformance_err": 0.5,
+  "color_err": 0.04,
+  "envelope_below_err": 0.2
+ },
+ "rules": [
+  {
+   "id": "back-wider-strands",
+   "metric": "scalp_back",
+   "action": {
+    "param": "width_mul",
+    "mul": 1.2,
+    "max": 2.0
+   },
+   "priority": 1,
+   "why": "Short hair has no overlapping layers; wider ribbons cover scalp with zero extra vertices."
+  },
+  {
+   "id": "top-wider-strands",
+   "metric": "scalp_top",
+   "action": {
+    "param": "width_mul",
+    "mul": 1.2,
+    "max": 2.0
+   },
+   "priority": 1,
+   "why": "Same as back-wider-strands, for the crown and part."
+  },
+  {
+   "id": "top-more-guides",
+   "metric": "scalp_top",
+   "action": {
+    "param": "guides",
+    "mul": 1.25,
+    "max": 1400
+   },
+   "priority": 1
+  },
+  {
+   "id": "top-more-volume",
+   "metric": "scalp_top",
+   "action": {
+    "param": "volume",
+    "add": 0.002,
+    "max": 0.02
+   },
+   "priority": 2
+  },
+  {
+   "id": "back-more-volume",
+   "metric": "scalp_back",
+   "action": {
+    "param": "volume",
+    "add": 0.002,
+    "max": 0.02
+   },
+   "priority": 1
+  },
+  {
+   "id": "back-more-guides",
+   "metric": "scalp_back",
+   "action": {
+    "param": "guides",
+    "mul": 1.2,
+    "max": 1400
+   },
+   "priority": 2
+  },
+  {
+   "id": "front-denser-hairline",
+   "metric": "scalp_front",
+   "action": {
+    "param": "hairline_density",
+    "mul": 1.3,
+    "max": 2.5
+   },
+   "priority": 1
+  },
+  {
+   "id": "inflate-skull-by-depth",
+   "metric": "mesh_penetration",
+   "action": {
+    "param": "skull_inflate",
+    "fit": "penetration",
+    "max": 0.25
+   },
+   "priority": 1
+  },
+  {
+   "id": "inflate-skull",
+   "metric": "mesh_penetration",
+   "action": {
+    "param": "skull_inflate",
+    "add": 0.02,
+    "max": 0.12
+   },
+   "priority": 2
+  },
+  {
+   "id": "less-volume-rising",
+   "metric": "rising_p99",
+   "action": {
+    "param": "volume",
+    "add": -0.002,
+    "min": 0.003
+   },
+   "priority": 1
+  },
+  {
+   "id": "pull-front-back",
+   "metric": "face_cover",
+   "action": {
+    "param": "front_shift",
+    "add": -0.01,
+    "min": -0.06
+   },
+   "priority": 1
+  },
+  {
+   "id": "longer-strands",
+   "metric": "length_err",
+   "action": {
+    "param": "length_mul",
+    "mul": 1.12,
+    "max": 1.8
+   },
+   "priority": 1
+  },
+  {
+   "id": "lod-coverage-gain",
+   "metric": "lod_pop",
+   "action": {
+    "param": "lod_gain",
+    "fit": "lod_pop"
+   },
+   "priority": 1
+  },
+  {
+   "id": "fit-budget",
+   "metric": "verts_over_budget",
+   "action": {
+    "param": "children",
+    "fit": "budget"
+   },
+   "priority": 1
+  },
+  {
+   "id": "envelope-fill-volume",
+   "metric": "conformance:envelope",
+   "action": {
+    "param": "volume",
+    "fit": "envelope",
+    "min": 0.002,
+    "max": 0.08
+   },
+   "priority": 1,
+   "why": "Hair on and above the skull narrower than the reference silhouette: the groom only clamps to the envelope, so fill it with volume by the measured width gap in those rows (below-skull rows are the spread rule's)."
+  },
+  {
+   "id": "envelope-spread-hanging",
+   "metric": "envelope_below_err",
+   "action": {
+    "param": "spread",
+    "fit": "spread",
+    "min": 0.0,
+    "max": 0.6,
+    "ref_width": 0.1
+   },
+   "priority": 1,
+   "why": "Hair hanging below the skull narrower than the reference silhouette: volume only lifts hair off the cranium, so flare the hanging section outward (spread) by the measured gap in those rows."
+  }
+ ],
+ "rule_stats": {
+  "lod-coverage-gain@long": {
+   "applied": 2,
+   "improved": 2,
+   "mean_gain": 0.3696
+  },
+  "back-wider-strands@short": {
+   "applied": 3,
+   "improved": 3,
+   "mean_gain": 0.3615
+  },
+  "top-wider-strands@short": {
+   "applied": 2,
+   "improved": 2,
+   "mean_gain": 0.3242
+  },
+  "top-wider-strands@long": {
+   "applied": 1,
+   "improved": 1,
+   "mean_gain": 0.1303
+  },
+  "lod-coverage-gain@short": {
+   "applied": 1,
+   "improved": 1,
+   "mean_gain": 0.5167
+  },
+  "back-more-volume@short": {
+   "applied": 3,
+   "improved": 1,
+   "mean_gain": 0.1404,
+   "disabled": "helped 1/3 times"
+  },
+  "top-more-guides@short": {
+   "applied": 1,
+   "improved": 1,
+   "mean_gain": 0.125
+  },
+  "back-more-guides@short": {
+   "applied": 1,
+   "improved": 1,
+   "mean_gain": 0.0667
+  },
+  "fit-budget@short": {
+   "applied": 1,
+   "improved": 1,
+   "mean_gain": 1.0
+  }
+ }
+}

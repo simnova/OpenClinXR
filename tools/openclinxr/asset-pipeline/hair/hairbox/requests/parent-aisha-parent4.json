@@ -1,0 +1,17 @@
+{
+  "avatar": "apps/ui-xr/public/generated-humanoids/mpfb-peds-parent-aisha.glb",
+  "description": "shoulder-length straight dark brown hair with a side part",
+  "lods": [
+    { "gravity": true, "max_distance_m": 0.6, "physics": true, "strands": 40000 },
+    { "gravity": false, "max_distance_m": 2.0, "physics": true, "strands": 10000 },
+    { "max_distance_m": null, "physics": false, "strands": 2500 }
+  ],
+  "overrides": {
+    "frizz": 0.0012,
+    "guides": 300,
+    "hairline_mul": 0.7,
+    "part_half": 0.0008,
+    "points": 20,
+    "volume": 0.008
+  }
+}

@@ -1,0 +1,449 @@
+[
+ {
+  "name": "mannequin-side-shoulder",
+  "request": {
+   "description": "shoulder-length dark brown hair with a side part",
+   "lods": [
+    {
+     "max_distance_m": 0.5,
+     "strands": 40000,
+     "physics": true,
+     "gravity": true
+    },
+    {
+     "max_distance_m": 2.0,
+     "strands": 10000,
+     "physics": true,
+     "gravity": true
+    },
+    {
+     "max_distance_m": 8.0,
+     "strands": 2500,
+     "physics": false
+    },
+    {
+     "max_distance_m": null,
+     "guides_only": true,
+     "physics": false
+    }
+   ]
+  }
+ },
+ {
+  "name": "mannequin-bob-center-wavy",
+  "request": {
+   "description": "chin-length auburn bob with a center part, slightly wavy",
+   "lods": [
+    {
+     "max_distance_m": 0.6,
+     "strands": 30000,
+     "physics": true,
+     "gravity": true
+    },
+    {
+     "max_distance_m": 3.0,
+     "strands": 6000,
+     "physics": true,
+     "gravity": false
+    },
+    {
+     "max_distance_m": null,
+     "guides_only": true,
+     "physics": false
+    }
+   ]
+  }
+ },
+ {
+  "name": "mannequin-long-swept",
+  "request": {
+   "description": "long straight black hair pulled back behind the ears",
+   "lods": [
+    {
+     "max_distance_m": 0.5,
+     "strands": 40000,
+     "physics": true,
+     "gravity": true
+    },
+    {
+     "max_distance_m": null,
+     "strands": 5000,
+     "physics": false
+    }
+   ]
+  }
+ },
+ {
+  "name": "humanoid-side-pulled",
+  "request": {
+   "description": "shoulder-length dark brown hair with a side part, slightly pulled back",
+   "avatar": "@humanoid",
+   "lods": [
+    {
+     "max_distance_m": 0.5,
+     "strands": 40000,
+     "physics": true,
+     "gravity": true
+    },
+    {
+     "max_distance_m": 2.0,
+     "strands": 10000,
+     "physics": true,
+     "gravity": true
+    },
+    {
+     "max_distance_m": null,
+     "guides_only": true,
+     "physics": false
+    }
+   ]
+  }
+ },
+ {
+  "name": "mannequin-ponytail-high",
+  "request": {
+   "description": "long black hair pulled back into a high ponytail",
+   "lods": [
+    {
+     "max_distance_m": 0.5,
+     "strands": 40000,
+     "physics": true,
+     "gravity": true
+    },
+    {
+     "max_distance_m": 2.5,
+     "strands": 8000,
+     "physics": true,
+     "gravity": false
+    },
+    {
+     "max_distance_m": null,
+     "guides_only": true,
+     "physics": false
+    }
+   ]
+  }
+ },
+ {
+  "name": "mannequin-crop-fade",
+  "request": {
+   "description": "dark brown textured crop with a mid fade",
+   "lods": [
+    {
+     "max_distance_m": 0.5,
+     "strands": 40000,
+     "physics": true,
+     "gravity": true
+    },
+    {
+     "max_distance_m": 2.5,
+     "strands": 8000,
+     "physics": true,
+     "gravity": false
+    },
+    {
+     "max_distance_m": null,
+     "guides_only": true,
+     "physics": false
+    }
+   ]
+  }
+ },
+ {
+  "name": "mannequin-curtain-bangs",
+  "request": {
+   "description": "long light brown hair with curtain bangs",
+   "lods": [
+    {
+     "max_distance_m": 0.5,
+     "strands": 40000,
+     "physics": true,
+     "gravity": true
+    },
+    {
+     "max_distance_m": 2.5,
+     "strands": 8000,
+     "physics": true,
+     "gravity": false
+    },
+    {
+     "max_distance_m": null,
+     "guides_only": true,
+     "physics": false
+    }
+   ]
+  }
+ },
+ {
+  "name": "mannequin-blunt-bangs",
+  "request": {
+   "description": "shoulder-length black hair with blunt bangs",
+   "lods": [
+    {
+     "max_distance_m": 0.5,
+     "strands": 40000,
+     "physics": true,
+     "gravity": true
+    },
+    {
+     "max_distance_m": 2.5,
+     "strands": 8000,
+     "physics": true,
+     "gravity": false
+    },
+    {
+     "max_distance_m": null,
+     "guides_only": true,
+     "physics": false
+    }
+   ]
+  }
+ },
+ {
+  "name": "mannequin-sidepart-taper",
+  "request": {
+   "description": "short dark brown side part with a taper fade",
+   "lods": [
+    {
+     "max_distance_m": 0.5,
+     "strands": 40000,
+     "physics": true,
+     "gravity": true
+    },
+    {
+     "max_distance_m": 2.5,
+     "strands": 8000,
+     "physics": true,
+     "gravity": false
+    },
+    {
+     "max_distance_m": null,
+     "guides_only": true,
+     "physics": false
+    }
+   ]
+  }
+ },
+ {
+  "name": "mannequin-envelope-side",
+  "request": {
+   "description": "shoulder-length dark brown hair with a side part",
+   "reference_envelope": "corpus/side-part_envelope.json",
+   "lods": [
+    {
+     "max_distance_m": 0.6,
+     "strands": 30000,
+     "physics": true,
+     "gravity": true
+    },
+    {
+     "max_distance_m": null,
+     "guides_only": true,
+     "physics": false
+    }
+   ]
+  }
+ },
+ {
+  "name": "makehuman-curly-low-taper",
+  "request": {
+   "description": "black curly top with a low taper fade",
+   "lods": [
+    {
+     "max_distance_m": 0.5,
+     "strands": 40000,
+     "physics": true,
+     "gravity": true
+    },
+    {
+     "max_distance_m": 2.5,
+     "strands": 8000,
+     "physics": true,
+     "gravity": false
+    },
+    {
+     "max_distance_m": null,
+     "guides_only": true,
+     "physics": false
+    }
+   ],
+   "avatar": "corpus/makehuman_male.glb"
+  }
+ },
+ {
+  "name": "makehuman-quiff-high-taper",
+  "request": {
+   "description": "dark brown quiff with a high taper",
+   "lods": [
+    {
+     "max_distance_m": 0.5,
+     "strands": 40000,
+     "physics": true,
+     "gravity": true
+    },
+    {
+     "max_distance_m": 2.5,
+     "strands": 8000,
+     "physics": true,
+     "gravity": false
+    },
+    {
+     "max_distance_m": null,
+     "guides_only": true,
+     "physics": false
+    }
+   ],
+   "avatar": "corpus/makehuman_male.glb"
+  }
+ },
+ {
+  "name": "mannequin-low-taper-fringe",
+  "request": {
+   "description": "dark brown low taper fade with a textured fringe",
+   "lods": [
+    {
+     "max_distance_m": 0.5,
+     "strands": 40000,
+     "physics": true,
+     "gravity": true
+    },
+    {
+     "max_distance_m": 2.5,
+     "strands": 8000,
+     "physics": true,
+     "gravity": false
+    },
+    {
+     "max_distance_m": null,
+     "guides_only": true,
+     "physics": false
+    }
+   ]
+  }
+ },
+ {
+  "name": "mannequin-buzz",
+  "request": {
+   "description": "dark brown buzz cut",
+   "lods": [
+    {
+     "max_distance_m": 0.5,
+     "strands": 40000,
+     "physics": true,
+     "gravity": true
+    },
+    {
+     "max_distance_m": 2.5,
+     "strands": 8000,
+     "physics": true,
+     "gravity": false
+    },
+    {
+     "max_distance_m": null,
+     "guides_only": true,
+     "physics": false
+    }
+   ]
+  }
+ },
+ {
+  "name": "mannequin-crew-mid-taper",
+  "request": {
+   "description": "brown crew cut with a mid taper",
+   "lods": [
+    {
+     "max_distance_m": 0.5,
+     "strands": 40000,
+     "physics": true,
+     "gravity": true
+    },
+    {
+     "max_distance_m": 2.5,
+     "strands": 8000,
+     "physics": true,
+     "gravity": false
+    },
+    {
+     "max_distance_m": null,
+     "guides_only": true,
+     "physics": false
+    }
+   ]
+  }
+ },
+ {
+  "name": "mannequin-pompadour",
+  "request": {
+   "description": "black classic pompadour",
+   "lods": [
+    {
+     "max_distance_m": 0.5,
+     "strands": 40000,
+     "physics": true,
+     "gravity": true
+    },
+    {
+     "max_distance_m": 2.5,
+     "strands": 8000,
+     "physics": true,
+     "gravity": false
+    },
+    {
+     "max_distance_m": null,
+     "guides_only": true,
+     "physics": false
+    }
+   ]
+  }
+ },
+ {
+  "name": "mannequin-slick-undercut",
+  "request": {
+   "description": "dark brown slicked back hair with an undercut",
+   "lods": [
+    {
+     "max_distance_m": 0.5,
+     "strands": 40000,
+     "physics": true,
+     "gravity": true
+    },
+    {
+     "max_distance_m": 2.5,
+     "strands": 8000,
+     "physics": true,
+     "gravity": false
+    },
+    {
+     "max_distance_m": null,
+     "guides_only": true,
+     "physics": false
+    }
+   ]
+  }
+ },
+ {
+  "name": "mannequin-man-bun-undercut",
+  "request": {
+   "description": "dark brown man bun with an undercut",
+   "lods": [
+    {
+     "max_distance_m": 0.5,
+     "strands": 40000,
+     "physics": true,
+     "gravity": true
+    },
+    {
+     "max_distance_m": 2.5,
+     "strands": 8000,
+     "physics": true,
+     "gravity": false
+    },
+    {
+     "max_distance_m": null,
+     "guides_only": true,
+     "physics": false
+    }
+   ]
+  }
+ }
+]
