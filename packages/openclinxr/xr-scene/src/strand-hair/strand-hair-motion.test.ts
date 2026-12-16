@@ -61,4 +61,36 @@ describe("createStrandHairMotion", () => {
     createStrandHairMotion(data, publish).step(new Matrix4(), 0.01, 0.01, false, true, 60);
     expect(Array.from(publish.mock.calls[0]?.[0] as Float32Array).slice(0, 3)).toEqual([0, expect.closeTo(0.1), 0]);
   });
+
+  it("takes the worker path without the deterministic-capture flag, Worker defined", () => {
+    vi.stubGlobal("Worker", SlowWorker);
+    vi.stubGlobal("location", { search: "" });
+    const publish = vi.fn();
+    const motion = createStrandHairMotion(data, publish);
+    motion.step(new Matrix4(), 0.01, 0.01, false, true, 60);
+    // Worker path: nothing publishes synchronously; the step is with the worker.
+    expect(publish).not.toHaveBeenCalled();
+    expect(SlowWorker.last.steps).toHaveLength(1);
+    motion.dispose();
+  });
+
+  it("steps synchronously under the deterministic-capture flag even with Worker defined", () => {
+    const instances: SlowWorker[] = [];
+    class CountingWorker extends SlowWorker {
+      constructor() {
+        super();
+        instances.push(this);
+      }
+    }
+    vi.stubGlobal("Worker", CountingWorker);
+    vi.stubGlobal("location", { search: "?openclinxrDeterministicCapture=1" });
+    const publish = vi.fn();
+    const motion = createStrandHairMotion(data, publish);
+    motion.step(new Matrix4(), 0.01, 0.01, false, true, 60);
+    // Synchronous path: no worker constructed, publish fires inside step().
+    expect(instances).toHaveLength(0);
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(Array.from(publish.mock.calls[0]?.[0] as Float32Array).slice(0, 3)).toEqual([0, expect.closeTo(0.1), 0]);
+    motion.dispose();
+  });
 });

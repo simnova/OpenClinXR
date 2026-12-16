@@ -57,6 +57,8 @@ export type StrandHairOptions = {
   color: ColorRepresentation;
   specular?: number;
   physics?: boolean;
+  /** Deterministic capture: simulate on every update regardless of LOD cadence. */
+  deterministicCapture?: boolean;
   /** Head skin triangles (head-local xyz, 9 per triangle); tinted under the hairline. */
   headTriangles?: Float32Array;
   /** Rig-derived body capsules, updated in groom-local space each frame. */
@@ -992,7 +994,9 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
         }
         simulationAccumulator += dt;
         const cadence = simLod.cadence;
-        if (tierChanged || cadence === 1 || ++simulationFrame >= cadence) {
+        // Deterministic capture steps every update: the cadence counter counts
+        // update calls, so render-call grouping must not decide sim grouping.
+        if (tierChanged || cadence === 1 || options.deterministicCapture || ++simulationFrame >= cadence) {
           const stepLod = tierChanged && priorTier >= 0
             ? strandHairSimLod(priorTier, data) ?? simLod : simLod;
           // Re-entering simulation restarts from the gravity-held rest shape the texture already shows.

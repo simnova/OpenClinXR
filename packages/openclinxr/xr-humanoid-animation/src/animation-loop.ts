@@ -155,7 +155,14 @@ export function updateGeneratedHumanoidAnimations(
     // One index validation per actor per frame. The mouth cavity adds its meshes once, on the
     // first speaking frame; nothing looks them up through the index, and the next frame rebuilds it.
     withRigIndex(slot.root, () => {
-      slot.mixer?.update(deltaSeconds);
+      // Pinned-capture seam (hair r1 determinism): a capture script may set
+      // `__openClinXrPinMixerTimeSeconds` to hold every mixer at one absolute
+      // clip time instead of accumulating frame-count-dependent phase. Absent
+      // the pin (all normal rendering and every other capture) this is the
+      // ordinary update.
+      const mixerPin = (globalThis as { __openClinXrPinMixerTimeSeconds?: unknown }).__openClinXrPinMixerTimeSeconds;
+      if (ctx.isDeterministicCaptureClock() && typeof mixerPin === "number") slot.mixer?.setTime(mixerPin);
+      else slot.mixer?.update(deltaSeconds);
       snapshotLocoGroundTap(slot, "mixer");
       const rootUserData = slot.root.userData as Record<string, unknown>;
       const actorSlotUserData = slot.actorSlot.userData as Record<string, unknown>;

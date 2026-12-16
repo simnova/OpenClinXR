@@ -47,7 +47,12 @@ export function runStep(sim: StrandHairSim, head: Matrix4, step: StrandHairStep)
 
 /** `publish` gets every finished set of guide positions, at most one frame late. */
 export function createStrandHairMotion(data: StrandHairData, publish: (positions: Float32Array) => void): StrandHairMotion {
-  if (typeof Worker === "undefined") {
+  // Deterministic capture (`?openclinxrDeterministicCapture=1`): step on this
+  // thread so a render publishes the guides it just simulated. The worker's
+  // publish lag makes the sim state at a given frame depend on reply timing.
+  const deterministicCapture = typeof globalThis.location !== "undefined"
+    && new URLSearchParams(globalThis.location.search).get("openclinxrDeterministicCapture") === "1";
+  if (typeof Worker === "undefined" || deterministicCapture) {
     const sim = new StrandHairSim(data, { wind: 0, ...strandHairSimTopology(data) });
     const out = new Float32Array(data.guideCount * data.pointsPerGuide * 4);
     return {

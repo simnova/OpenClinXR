@@ -41,5 +41,11 @@ export function resolveIdleLifePhaseSeconds(
     return (ageMs + stableActorPhaseOffsetMs(slot.actorId)) / 1000;
   }
   driveAgeMs.delete(slot);
-  return (nowMs + slot.phaseOffsetMs) / 1000;
+  // Pinned-capture seam (hair r1 determinism): a capture script may set
+  // `__openClinXrPinPhaseOffsetMs` to replace the creation-order stagger
+  // (GLB-completion timing) under the deterministic clock only. Absent the
+  // pin the legacy `slot.phaseOffsetMs` path runs exactly as before.
+  const pin = (globalThis as { __openClinXrPinPhaseOffsetMs?: unknown }).__openClinXrPinPhaseOffsetMs;
+  const phaseOffsetMs = deterministic && typeof pin === "number" ? pin : slot.phaseOffsetMs;
+  return (nowMs + phaseOffsetMs) / 1000;
 }

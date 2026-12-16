@@ -304,6 +304,44 @@ describe("createStrandHair", () => {
     hair.dispose();
   });
 
+  it("steps every update under deterministicCapture at L1, and follows cadence without it", () => {
+    const camera = new PerspectiveCamera();
+    camera.position.set(0, 0, 0.3);
+    camera.updateMatrixWorld();
+    const renderer = stubRenderer();
+    const guideVersion = (hair: ReturnType<typeof createStrandHair>): number => {
+      const mesh = hair.object.children[1] as unknown as {
+        material: { uniforms: Record<string, { value: DataTexture }> };
+      };
+      return (mesh.material.uniforms["uGuideTex"]?.value as DataTexture).version;
+    };
+
+    const stock = createStrandHair(parseStrandHair(tinyFile(true, true)), { color: "#3b2a1e" });
+    stock.setLod(1);
+    const stockStart = guideVersion(stock);
+    stock.update(camera, renderer, 1 / 60, 1 / 60);
+    expect(guideVersion(stock)).toBe(stockStart + 1);
+    for (let frame = 2; frame <= 5; frame++) {
+      stock.update(camera, renderer, 1 / 60, frame / 60);
+      expect(guideVersion(stock)).toBe(stockStart + 1);
+    }
+    stock.update(camera, renderer, 1 / 60, 6 / 60);
+    expect(guideVersion(stock)).toBe(stockStart + 2);
+    stock.dispose();
+
+    const pinned = createStrandHair(parseStrandHair(tinyFile(true, true)), {
+      color: "#3b2a1e",
+      deterministicCapture: true,
+    });
+    pinned.setLod(1);
+    const pinnedStart = guideVersion(pinned);
+    for (let frame = 1; frame <= 3; frame++) {
+      pinned.update(camera, renderer, 1 / 60, frame / 60);
+      expect(guideVersion(pinned)).toBe(pinnedStart + frame);
+    }
+    pinned.dispose();
+  });
+
   it("thins full-length strands towards the face, never at the back", () => {
     const at = (height: number, z: number): number => hairlineDensity({
       guides: new Float32Array([0, height, z * Math.sqrt(1 - height * height), 0]), pointsPerGuide: 1,

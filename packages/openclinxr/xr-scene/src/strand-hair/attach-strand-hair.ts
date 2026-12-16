@@ -67,10 +67,13 @@ export function attachStrandHair(actor: Object3D, bytes: ArrayBuffer, attachment
   const capsuleBindings = fitStrandHairBodyCapsules(skin);
   let bodyCapsules: StrandHairCapsuleProvider = () => new Float32Array(0);
   const data = parseStrandHair(bytes);
+  const deterministicCapture = typeof globalThis.location !== "undefined"
+    && new URLSearchParams(globalThis.location.search).get("openclinxrDeterministicCapture") === "1";
   const hair = createStrandHair(data, {
     color: attachment.color,
     headTriangles: headTriangles(skin, attachment.headBone, groomToBone.clone().invert()),
     bodyCapsules: () => bodyCapsules(),
+    deterministicCapture,
   });
   hair.object.name = "strand_hair";
   hair.object.matrixAutoUpdate = false;
@@ -81,6 +84,21 @@ export function attachStrandHair(actor: Object3D, bytes: ArrayBuffer, attachment
   for (const mesh of cards) mesh.visible = false;
   driveFromScene(hair, bone);
   return hair;
+}
+
+/**
+ * Frame dt for the strand sim. Normal rendering: the raw wall dt clamped to
+ * 0.1 s. Deterministic capture: quantised to whole 1/60 units (capped at
+ * 6 units = 0.1 s) — the sim substep count is a rounding of dt, so float
+ * dust in the accumulated virtual clock must not flip it.
+ */
+export function strandHairDtSeconds(elapsedMs: number, deterministicCapture: boolean): number {
+  let dt = Math.min(elapsedMs / 1000, 0.1);
+  if (deterministicCapture) {
+    const units = Math.round(elapsedMs * 60 / 1000);
+    dt = Math.min(Math.max(units, 0), 6) / 60;
+  }
+  return dt;
 }
 
 /** Step the strands once per frame from the scene's own render hook. */
@@ -94,10 +112,13 @@ function driveFromScene(hair: StrandHair, bone: Object3D): void {
     }
     const scene = root as Scene;
     const previous = scene.onBeforeRender;
+    const deterministicCapture = typeof globalThis.location !== "undefined"
+      && new URLSearchParams(globalThis.location.search).get("openclinxrDeterministicCapture") === "1";
     let last = performance.now();
     scene.onBeforeRender = function strandHairFrame(renderer, s, camera, ...rest) {
       const now = performance.now();
-      hair.update(camera as Camera, renderer as WebGLRenderer, Math.min((now - last) / 1000, 0.1), now / 1000);
+      const dt = strandHairDtSeconds(now - last, deterministicCapture);
+      hair.update(camera as Camera, renderer as WebGLRenderer, dt, now / 1000);
       last = now;
       previous.call(this, renderer, s, camera, ...rest);
     };
