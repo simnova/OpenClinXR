@@ -481,6 +481,10 @@
         "kind": "runtime"
       },
       {
+        "name": "resolveApiStartupFromEnvironment",
+        "kind": "runtime"
+      },
+      {
         "name": "RuntimeReviewPacket",
         "kind": "type"
       },

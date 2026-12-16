@@ -88,6 +88,7 @@ import {
   buildExamFlowEvidence as buildPackageExamFlowEvidence,
   buildExamFormRunEvidence as buildPackageExamFormRunEvidence,
   buildExamRunSummaryEvidence as buildPackageExamRunSummaryEvidence,
+  createExamFlowAdvanceStatus,
   createExamFlowStore,
   createFormRunState as createPackageFormRunState,
   type ExamFlowRuntimeAccessors,
@@ -124,7 +125,6 @@ import {
   updateHumanoidEmotionExpression as updatePackageHumanoidEmotionExpression,
 } from "@openclinxr/xr-humanoid-animation";
 import { createFixedClockFrameState, stepFixedClockFrame } from "@openclinxr/xr-humanoid-animation/fixed-timestep-clock";
-import { createExamFlowAdvanceStatus } from "./exam-flow-advance-status.js";
 import { playManifestMotionClip } from "./motion-manifest-motion-address.js";
 
 const { caseAudio, initPreparedActorAudioBridge, startPreparedActorTurnAudio, syncPreparedActorAudio, preparedActorTurnAudioAvailable, startActorTurnSpeech } = createActorAudioRuntime({ developmentFixture: import.meta.env.DEV === true });

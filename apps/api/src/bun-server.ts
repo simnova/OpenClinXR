@@ -3,6 +3,7 @@ import {
   createBunServerConfig,
   parsePort,
   registerApiSignalHandlers,
+  resolveApiStartupFromEnvironment,
 } from "@openclinxr/rest";
 import { createOpenClinXrApiStartup, type StartedOpenClinXrApi } from "./api-bootstrap.js";
 
@@ -25,25 +26,14 @@ if (!bun) {
 
 async function resolveBunStartup(): Promise<StartedOpenClinXrApi> {
   const realtimeVoiceGatewayPosture = createBunRealtimeVoiceGatewayPostureInputFromEnvironment(process.env);
-  if (process.env["OPENCLINXR_PERSISTENCE"] !== "mongodb") {
-    return createOpenClinXrApiStartup({ realtimeVoiceGatewayPosture }).startUp();
-  }
-  // Composition root: load Mongo boot from tools/ via a non-static specifier so apps/api
-  // stays persistence-agnostic (architecture rule) and the default build graph is Mongo-free.
-  const bootSpecifier = "../../../tools/openclinxr/api-mongo-boot.js";
-  const bootModule = (await import(/* @vite-ignore */ bootSpecifier)) as {
-    createBootedOpenClinXrApiStartup: (
-      env?: NodeJS.ProcessEnv,
-      extraOptions?: { realtimeVoiceGatewayPosture?: unknown },
-    ) => Promise<{ startup: StartedOpenClinXrApi; boot: { mode: string; fallbackReason?: string } }>;
-  };
-  const { startup, boot } = await bootModule.createBootedOpenClinXrApiStartup(process.env, {
-    realtimeVoiceGatewayPosture,
+  return resolveApiStartupFromEnvironment({
+    env: process.env,
+    createMemoryStartup: () => createOpenClinXrApiStartup({ realtimeVoiceGatewayPosture }).startUp(),
+    mongoBootSpecifier: "../../../tools/openclinxr/api-mongo-boot.js",
+    importMongoBoot: (specifier) => import(/* @vite-ignore */ specifier),
+    mongoOptions: { realtimeVoiceGatewayPosture },
+    logPrefix: "OpenClinXR Bun API persistence mode",
   });
-  console.log(
-    `OpenClinXR Bun API persistence mode: ${boot.mode}${boot.fallbackReason ? ` (fallback: ${boot.fallbackReason})` : ""}`,
-  );
-  return startup;
 }
 
 const pythonBackendWebSocketUrl = process.env["OPENCLINXR_PYTHON_VOICE_BACKEND_WS_URL"];

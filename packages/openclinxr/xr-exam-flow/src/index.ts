@@ -13,6 +13,7 @@ export {
   buildExamFlowEvidence,
   buildExamFormRunEvidence,
   buildExamRunSummaryEvidence,
+  createExamFlowAdvanceStatus,
   createExamFlowStore,
   createFormRunState,
   persistFormRunQueueSnapshot,

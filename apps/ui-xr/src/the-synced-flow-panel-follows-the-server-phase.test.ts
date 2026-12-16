@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 // be imported (it boots the page): its wiring is pinned by source and its on-screen position by the evidence/c55 stills.
 const SRC = fileURLToPath(new URL(".", import.meta.url));
 const MAIN = readFileSync(SRC + "main.ts", "utf8");
-const ADVANCE_STATUS = readFileSync(SRC + "exam-flow-advance-status.ts", "utf8");
+const ADVANCE_STATUS = readFileSync(fileURLToPath(new URL("../../../packages/openclinxr/xr-exam-flow/src/exam-flow-advance-status.ts", import.meta.url)), "utf8");
 const MAIN_LINES_AT_BASE = 4724; // origin/main 0152d3bd4: card tsk_bf84681b185c6766 imports the eyebrow writer on the existing xr-sync-client/headset line (+0); 4724 after B'' tsk_0d56fb3d8be0c6d7 onTopicMenu own line (C49)
 const flush = async (): Promise<void> => { for (let i = 0; i < 12; i += 1) await Promise.resolve(); };
 const ONPHASE = /onPhase: \(phase, remaining\) => \{\n([\s\S]*?)\n  \},\n/u;
@@ -104,7 +104,7 @@ describe("the synced flow panel follows the server phase (C55')", () => {
   it("the local timer and advance writes are skipped once the room is synced, and are the only other writers", () => {
     const writers = (name: string) => MAIN.split("\n").filter((line) => new RegExp(`\\b${name}\\.textContent =`, "u").test(line)).map((line) => line.trim());
     expect(writers("examFlowTimer")).toHaveLength(2);
-    // R3-1: the local advance write moved into exam-flow-advance-status.ts (main.ts calls .write), leaving the synced writer here.
+    // R3-1: the local advance write moved into @openclinxr/xr-exam-flow (main.ts calls .write), leaving the synced writer here.
     expect(writers("examFlowAdvance")).toHaveLength(1);
     expect(writers("stationClockLabel")).toHaveLength(1);
     expect(MAIN).toMatch(/if \(!syncedServerPhase\) \{\n\s*examFlowTimer\.textContent = evidence\.phase === "note"/u);
@@ -120,7 +120,7 @@ describe("the synced flow panel follows the server phase (C55')", () => {
     expect(MAIN).toContain("? `note ${formatStationClock(evidence.noteElapsedSeconds)} / ${formatStationClock(evidence.noteDurationSeconds)}`");
     expect(MAIN).toContain('? "exam sequence complete"');
     expect(MAIN).toContain(": `encounter ${formatStationClock(evidence.encounterElapsedSeconds)} / ${formatStationClock(evidence.encounterDurationSeconds)}`;");
-    // R3-1 (prod-sweep): the advance text moved to exam-flow-advance-status.ts so a remote-sync
+    // R3-1 (prod-sweep): the advance text moved to @openclinxr/xr-exam-flow so a remote-sync
     // failure can override it; main.ts delegates to it.
     expect(MAIN).toContain("examFlowAdvanceStatus.write(examFlowAdvance, evidence, nextScenarioId);");
     expect(ADVANCE_STATUS).toContain("? `ready for ${nextScenarioId ?? \"completion\"}`");

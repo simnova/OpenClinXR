@@ -1,11 +1,13 @@
-import type { OpenClinXrExamFlowEvidence } from "@openclinxr/xr-exam-flow";
-import type { RemoteAssembledPhaseSyncResult } from "@openclinxr/xr-station";
+import type { OpenClinXrExamFlowEvidence } from "./types.js";
 
 type TextSink = { textContent: string | null };
 type AdvanceEvidence = Pick<OpenClinXrExamFlowEvidence, "canAdvanceToNextEncounter" | "fallbackLabel" | "lastAdvanceReason">;
+type RemoteSyncResult =
+  | { ok: true }
+  | { ok: false; step: string; errorMessage: string };
 
 export function createExamFlowAdvanceStatus(): {
-  handleRemoteSyncResult: (result: RemoteAssembledPhaseSyncResult, sink: TextSink, refresh: () => void) => void;
+  handleRemoteSyncResult: (result: RemoteSyncResult, sink: TextSink, refresh: () => void) => void;
   write: (sink: TextSink, evidence: AdvanceEvidence, nextScenarioId: string | null) => void;
 } {
   let remoteSyncWarning: string | null = null;

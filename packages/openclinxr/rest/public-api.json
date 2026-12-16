@@ -36,6 +36,7 @@
       "ApiScenarioReviewerRole",
       "ApiScenarioSceneGenerationRequestRecord",
       "ApiStationRunQueueSnapshot",
+      "ApiStartupResolutionOptions",
       "ApiUiXrRuntimeEvidenceConsumerWorkflowSummary",
       "CONTROL_SCENARIO_ID",
       "FACTORY_RUN_ROLLUP_REL",
@@ -92,6 +93,7 @@
       "registerScenarioSceneGenerationRoutes",
       "registerSessionRoutes",
       "registerWorldCompileRoutes",
+      "resolveApiStartupFromEnvironment",
       "routeById",
       "toAdminGraphqlScenario",
       "writePreFixArtifact"

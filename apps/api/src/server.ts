@@ -1,5 +1,5 @@
 import { serve } from "@hono/node-server";
-import { parsePort, registerApiSignalHandlers } from "@openclinxr/rest";
+import { parsePort, registerApiSignalHandlers, resolveApiStartupFromEnvironment } from "@openclinxr/rest";
 import {
   createNodeServerConfig,
   createOpenClinXrApiStartup,
@@ -9,22 +9,13 @@ import {
 const port = parsePort();
 
 async function resolveStartup(): Promise<StartedOpenClinXrApi> {
-  if (process.env["OPENCLINXR_PERSISTENCE"] !== "mongodb") {
-    return createOpenClinXrApiStartup().startUp();
-  }
-  // Composition root: load Mongo boot from tools/ via a non-static specifier so apps/api
-  // stays persistence-agnostic (architecture rule) and the default build graph is Mongo-free.
-  const bootSpecifier = "../../../tools/openclinxr/api-mongo-boot.js";
-  const bootModule = (await import(/* @vite-ignore */ bootSpecifier)) as {
-    createBootedOpenClinXrApiStartup: (
-      env?: NodeJS.ProcessEnv,
-    ) => Promise<{ startup: StartedOpenClinXrApi; boot: { mode: string; fallbackReason?: string } }>;
-  };
-  const { startup, boot } = await bootModule.createBootedOpenClinXrApiStartup(process.env);
-  console.log(
-    `OpenClinXR API persistence mode: ${boot.mode}${boot.fallbackReason ? ` (fallback: ${boot.fallbackReason})` : ""}`,
-  );
-  return startup;
+  return resolveApiStartupFromEnvironment({
+    env: process.env,
+    createMemoryStartup: () => createOpenClinXrApiStartup().startUp(),
+    mongoBootSpecifier: "../../../tools/openclinxr/api-mongo-boot.js",
+    importMongoBoot: (specifier) => import(/* @vite-ignore */ specifier),
+    logPrefix: "OpenClinXR API persistence mode",
+  });
 }
 
 async function main(): Promise<void> {

@@ -12,6 +12,8 @@ export { toAdminGraphqlScenario } from "./admin-scenario-listing.js";
 export type { ApiAppContext } from "./api-app-context.js";
 export type { ApiApp, ComposedApiApp } from "./api-application.js";
 export { ApiApplication, shutdownApiApp } from "./api-application.js";
+export type { ApiStartupResolutionOptions } from "./api-startup-resolution.js";
+export { resolveApiStartupFromEnvironment } from "./api-startup-resolution.js";
 export {
   type ApiFetchBody,
   type ApiFetchHeaders,
