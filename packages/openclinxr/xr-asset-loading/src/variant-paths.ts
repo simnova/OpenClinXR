@@ -21,26 +21,8 @@ export function runtimeHumanoidVariantAssetPath(
     if (humanoidSourceComparator === "mpfb_ob_patient" && actorId === ctx.runtimePatientActorId()) {
       return '/xr-assets/humanoids/candidates/mpfb-ob-patient-aisha-rigged-candidate.glb';
     }
-    if (humanoidSourceComparator === "charmorph_antonia_patient" && actorId === ctx.runtimePatientActorId()) {
-      return '/xr-assets/humanoids/candidates/charmorph-antonia-ob-patient-candidate.glb';
-    }
-    if (humanoidSourceComparator === "charmorph_reom_patient" && actorId === ctx.runtimePatientActorId()) {
-      return '/xr-assets/humanoids/candidates/charmorph-reom-ob-patient-candidate.glb';
-    }
     if (humanoidSourceComparator === "reom_local_fitted_garment_patient" && actorId === ctx.runtimePatientActorId()) {
       return '/xr-assets/humanoids/candidates/makeclothes-hm08-scrub-shirt-library.glb';
-    }
-    if (humanoidSourceComparator === "reom_local_authored_curved_garment_patient" && actorId === ctx.runtimePatientActorId()) {
-      return '/xr-assets/humanoids/candidates/reom-local-authored-curved-clinical-top-candidate.glb';
-    }
-    if (humanoidSourceComparator === "reom_shirts01_cc0_patient" && actorId === ctx.runtimePatientActorId()) {
-      return '/xr-assets/humanoids/candidates/reom-shirts01-cc0-elvs-crude-tshirt-candidate.glb';
-    }
-    if (humanoidSourceComparator === "reom_toigo_basic_tucked_tshirt_patient" && actorId === ctx.runtimePatientActorId()) {
-      return '/xr-assets/humanoids/candidates/reom-toigo-basic-tucked-tshirt-candidate.glb';
-    }
-    if (humanoidSourceComparator === "reom_namuhekam_polo_patient" && actorId === ctx.runtimePatientActorId()) {
-      return '/xr-assets/humanoids/candidates/reom-namuhekam-polo-clearance-candidate.glb';
     }
     // No default variant short-circuit — fall through to cast SSOT below.
   }

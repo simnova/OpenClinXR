@@ -61,8 +61,6 @@ const genericHandAssetHashes = {
 
 const generatedSceneAssetHashes = {
   "humanoids/neutral-generated-human.glb": "6f7bd1f5fe0be492f1054aa838188df9efafb1de42430db59da809b50576bc0f",
-  "humanoids/candidates/charmorph-antonia-ob-patient-candidate.glb": "9bdb335c7e06b96ac4e0f64d59a36857e8a7449a6cc779e2c0f382ad83392b31",
-  "humanoids/candidates/charmorph-reom-ob-patient-candidate.glb": "47640a2d45a9b5c0b3c5a93885c59870ca19bcb52eeb881017668166c612428b",
   // #168: ECG cart regenerated as an assembled object; only GLBs that exist on disk are hashed.
   // Six previously listed medical-equipment hashes certified absent files and were removed with PROVENANCE.md.
   // 2026-09-16: 8 of these 9 hashes updated by finalize-equipment-glb-cli.ts (dedup duplicate
@@ -469,8 +467,6 @@ describe("static browser assets", () => {
     expect(mainSource).toContain("hidden_for_clean_humanoid_source_comparator_capture");
     expect(mainSource).toContain("frustum_culling_disabled_for_clean_source_comparator_capture_after_skinned_mesh_bounds_hid_body");
     expect(mainSource).toContain("mpfb-ob-patient-aisha-rigged-candidate.glb");
-    expect(mainSource).toContain("charmorph-antonia-ob-patient-candidate.glb");
-    expect(mainSource).toContain("charmorph-reom-ob-patient-candidate.glb");
     expect(mainSource).toContain("isPediatricAsthmaRuntimeScenario");
     expect(mainSource).toContain("pediatric_asthma_hunched_work_of_breathing_pose_cue");
     expect(mainSource).toContain("pediatric_patient_case_role_distinct_from_adult_actor_pose_cue");

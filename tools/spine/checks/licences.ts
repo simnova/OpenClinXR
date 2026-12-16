@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   fail,
@@ -36,6 +36,46 @@ export const LIBRARY_TABLE: readonly LibraryRow[] = [
   { meshMatch: "Scrub_Shirt", credit: "WojackOWL, Medical Scrubs Kit, CC-BY" },
   { meshMatch: "makeclothes_library_scrub_pants", credit: "WojackOWL, Medical Scrubs Kit, CC-BY" },
 ];
+
+// CharMorph character packs are CC-BY content, not tooling: Antonia is CC BY 3.0 (Olaf
+// Delgado-Friedrichs et al.), Reom is CC BY (ComplexAce / Hope). Six derived candidates shipped
+// uncredited until 2026-12-16. A CharMorph-derived GLB under apps/ui-xr/public needs a row here
+// (path relative to the repo, and the credit its asset.copyright must contain). known-gaps.txt
+// cannot waive the missing row.
+type CharMorphRow = { path: string; credit: string };
+export const CHARMORPH_CLEARANCE: readonly CharMorphRow[] = [];
+const CHARMORPH_MARKER = /charmorph/i;
+// CharMorph names the exported body mesh after its character pack.
+const CHARMORPH_BODY_MESHES = new Set(["antonia", "reom"]);
+const UNCLEARED_CHARMORPH = "uncleared-charmorph";
+
+function namesOf(json: Record<string, unknown>, key: string): string[] {
+  const items = (json[key] ?? []) as Array<{ name?: unknown }>;
+  return items.map((item) => (typeof item.name === "string" ? item.name : ""));
+}
+
+/** A path, node, mesh or material naming CharMorph, or a mesh named for a CharMorph character. */
+export function isCharMorphDerived(glb: string, json: Record<string, unknown>): boolean {
+  if (CHARMORPH_MARKER.test(glb.split("/").pop() ?? "")) return true;
+  const named = [...namesOf(json, "nodes"), ...namesOf(json, "meshes"), ...namesOf(json, "materials")];
+  if (named.some((name) => CHARMORPH_MARKER.test(name))) return true;
+  return glbMeshNames(json).some((name) => CHARMORPH_BODY_MESHES.has(name.toLowerCase()));
+}
+
+function charMorphViolation(glb: string, table: readonly CharMorphRow[]): string | null {
+  const json = readGlbJson(glb);
+  if (!isCharMorphDerived(glb, json)) return null;
+  const row = table.find((entry) => glb === join(REPO, entry.path) || glb.endsWith(`/${entry.path}`));
+  if (!row) return UNCLEARED_CHARMORPH;
+  const actual = (json["asset"] as Record<string, unknown> | undefined)?.["copyright"];
+  return typeof actual === "string" && actual.includes(row.credit) ? null : "missing-attribution";
+}
+
+/** Whether a known-gaps line waives a live violation entry. */
+function gapCovers(entry: string, kind: string, gaps: Iterable<string>): boolean {
+  if (kind === UNCLEARED_CHARMORPH) return false;
+  return [...gaps].some((gap) => gap === entry || gap.startsWith(`${entry} `));
+}
 
 function expectedCopyright(meshNames: string[], bodyId: string, table: readonly LibraryRow[]): string | undefined {
   const credits: string[] = [];
@@ -83,7 +123,14 @@ type Violation = { path: string; kind: string };
 // manifest, which pins the tier's sha256, and carries the shipped <stem> GLB's credits.
 const LOD_TIER = /\/generated-humanoids\/lod\/([^/]+)\/tiers\/(room|approach)\.glb$/;
 
-function checkOne(glb: string, notice: string, table: readonly LibraryRow[] = LIBRARY_TABLE): Violation | null {
+function checkOne(
+  glb: string,
+  notice: string,
+  table: readonly LibraryRow[] = LIBRARY_TABLE,
+  charMorph: readonly CharMorphRow[] = CHARMORPH_CLEARANCE,
+): Violation | null {
+  const charMorphKind = charMorphViolation(glb, charMorph);
+  if (charMorphKind) return { path: glb, kind: charMorphKind };
   const lod = LOD_TIER.exec(glb);
   if (lod) {
     const manifest = join(glb, "../../manifest.json");
@@ -132,6 +179,30 @@ function readGaps(): string[] {
     .filter((line) => line.startsWith("licences:"));
 }
 
+/** Copy a GLB with its JSON chunk replaced; the binary chunk is kept byte for byte. */
+function writeGlbWithJson(source: string, json: Record<string, unknown>, dest: string): void {
+  const original = readFileSync(source);
+  const jsonLength = original.readUInt32LE(12);
+  const encoded = Buffer.from(JSON.stringify(json), "utf8");
+  const pad = (4 - (encoded.length % 4)) % 4;
+  const chunk = Buffer.concat([encoded, Buffer.alloc(pad, 0x20)]);
+  const header = Buffer.alloc(20);
+  original.copy(header, 0, 0, 20);
+  header.writeUInt32LE(chunk.length, 12);
+  header.writeUInt32LE(20 + chunk.length + (original.length - 20 - jsonLength), 8);
+  writeFileSync(dest, Buffer.concat([header, chunk, original.subarray(20 + jsonLength)]));
+}
+
+/** A recorded copy of a GLB (sidecar sha re-pinned), so only the planted change differs. */
+function writeRecordedCopy(source: string, json: Record<string, unknown>, dest: string): void {
+  writeGlbWithJson(source, json, dest);
+  const record = JSON.parse(readFileSync(source.replace(/\.glb$/, ".provenance.json"), "utf8")) as Rec;
+  const bytes = readFileSync(dest);
+  record["outputSha256"] = createHash("sha256").update(bytes).digest("hex");
+  record["outputBytes"] = bytes.byteLength;
+  writeFileSync(dest.replace(/\.glb$/, ".provenance.json"), JSON.stringify(record));
+}
+
 export const licencesCheck: Check = {
   name: "licences",
   risk: "An asset ships without its licence record or attribution.",
@@ -144,7 +215,7 @@ export const licencesCheck: Check = {
       if (!violation) continue;
       const entry = `licences: ${glb.slice(REPO.length + 1)} ${violation.kind}`;
       live.push(entry);
-      if (![...gaps].some((gap) => gap === entry || gap.startsWith(`${entry} `))) {
+      if (!gapCovers(entry, violation.kind, gaps)) {
         fail(`unrecorded licence violation: ${entry}`);
       }
     }
@@ -156,7 +227,8 @@ export const licencesCheck: Check = {
     if (live.length > 0) console.log(`  licences: ${live.length} known gaps reported, 0 new violations`);
   },
   plant: async () => {
-    // Planted breaks (PLAN Stage 1): a removed humanoid credit, equipment credit, and sidecar.
+    // Planted breaks (PLAN Stage 1): a removed humanoid credit, equipment credit, and sidecar,
+    // and a CharMorph body that reappears without a clearance row.
     const glbs = shippedGlbs();
     const humanoid = glbs.find((path) => path.endsWith("generated-humanoids/mpfb-peds-nurse-kevin.glb"));
     if (!humanoid) fail("plant fixture humanoid missing");
@@ -169,22 +241,7 @@ export const licencesCheck: Check = {
     delete (stripped["asset"] as Record<string, unknown>)["copyright"];
     const dir = tmpDir("spine-licences-plant-");
     const copy = join(dir, "planted.glb");
-    const original = readFileSync(humanoid);
-    const jsonLength = original.readUInt32LE(12);
-    const encoded = Buffer.from(JSON.stringify(stripped), "utf8");
-    const pad = (4 - (encoded.length % 4)) % 4;
-    const chunk = Buffer.concat([encoded, Buffer.alloc(pad, 0x20)]);
-    const header = Buffer.alloc(20);
-    original.copy(header, 0, 0, 20);
-    header.writeUInt32LE(chunk.length, 12);
-    header.writeUInt32LE(20 + chunk.length + (original.length - 20 - jsonLength), 8);
-    writeFileSync(copy, Buffer.concat([header, chunk, original.subarray(20 + jsonLength)]));
-    const sidecarCopy = copy.replace(/\.glb$/, ".provenance.json");
-    const sidecarRecord = JSON.parse(readFileSync(humanoid.replace(/\.glb$/, ".provenance.json"), "utf8")) as Rec;
-    const copyBytes = readFileSync(copy);
-    sidecarRecord["outputSha256"] = createHash("sha256").update(copyBytes).digest("hex");
-    sidecarRecord["outputBytes"] = copyBytes.byteLength;
-    writeFileSync(sidecarCopy, JSON.stringify(sidecarRecord));
+    writeRecordedCopy(humanoid, stripped, copy);
     const notice = readFileSync(NOTICE, "utf8");
     const strippedViolation = checkOne(copy, notice);
     if (strippedViolation?.kind !== "missing-attribution") {
@@ -224,6 +281,35 @@ export const licencesCheck: Check = {
     const unanchored = notice.replace('id="mpfb-peds-patient-child"', "");
     if (checkOne(child, unanchored)?.kind !== "missing-notice-anchor") {
       fail("a credited body whose notice anchor is missing was NOT caught");
+    }
+    // (6) a CharMorph body reappears: a recorded copy of the shipped child whose body mesh is
+    // renamed to CharMorph's Reom export name, placed at a public candidate path. No clearance row
+    // must report uncleared-charmorph, and a known-gaps line must not waive it.
+    const charMorphJson = structuredClone(readGlbJson(child));
+    const meshes = charMorphJson["meshes"] as Array<{ name?: string }>;
+    if (!meshes[0]) fail("plant fixture child has no mesh");
+    meshes[0].name = "Reom";
+    const publicPath = "apps/ui-xr/public/xr-assets/humanoids/candidates/planted-reom-candidate.glb";
+    const planted = join(dir, publicPath);
+    mkdirSync(join(planted, ".."), { recursive: true });
+    writeRecordedCopy(child, charMorphJson, planted);
+    if (checkOne(child, notice) !== null) fail("the unrenamed child is reported as CharMorph");
+    const reappeared = checkOne(planted, notice);
+    if (reappeared?.kind !== UNCLEARED_CHARMORPH) {
+      fail(`a CharMorph body with no clearance row was NOT caught (got ${reappeared?.kind ?? "none"})`);
+    }
+    const plantedEntry = `licences: ${publicPath} ${UNCLEARED_CHARMORPH}`;
+    if (gapCovers(plantedEntry, UNCLEARED_CHARMORPH, [plantedEntry])) fail("a known-gaps line waived an uncleared CharMorph body");
+    // With a clearance row and no credit in the bytes it owes attribution; with the credit it passes.
+    const row = { path: publicPath, credit: "Reom (CharMorph), ComplexAce / Hope, CC BY" };
+    if (checkOne(planted, notice, LIBRARY_TABLE, [row])?.kind !== "missing-attribution") {
+      fail("a cleared CharMorph body without its credit was NOT caught");
+    }
+    const credited = structuredClone(charMorphJson);
+    (credited["asset"] as Record<string, unknown>)["copyright"] = `Contains ${row.credit}.`;
+    writeRecordedCopy(child, credited, planted);
+    if (charMorphViolation(planted, [row]) !== null) {
+      fail("a cleared and credited CharMorph body is still reported uncleared");
     }
   },
 };

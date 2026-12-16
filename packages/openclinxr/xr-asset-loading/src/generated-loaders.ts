@@ -48,7 +48,7 @@ export type LoadHumanoidOptions = {
 
 export function readSelectedHumanoidSourceComparator(search: string): HumanoidSourceComparator {
   const selected = new URLSearchParams(search).get("humanoidSourceComparator")?.trim();
-  return selected === "mpfb_ob_patient" || selected === "charmorph_antonia_patient" || selected === "charmorph_reom_patient" || selected === "reom_local_fitted_garment_patient" || selected === "reom_local_authored_curved_garment_patient" || selected === "reom_shirts01_cc0_patient" || selected === "reom_toigo_basic_tucked_tshirt_patient" || selected === "reom_namuhekam_polo_patient" || selected === "peds_anny_mpfb2_eye_rig_patient" || selected === "peds_anny_school_age_mpfb2_eye_patient" || selected === "peds_anny_comfy_masked_skin" || selected === "peds_anny_real_garment_patient" || selected === "peds_anny_real_garment_parent" || selected === "peds_anny_real_garment_nurse" || selected === "ed_anny_real_garment_patient" ? selected : null;
+  return selected === "mpfb_ob_patient" || selected === "reom_local_fitted_garment_patient" || selected === "peds_anny_mpfb2_eye_rig_patient" || selected === "peds_anny_school_age_mpfb2_eye_patient" || selected === "peds_anny_comfy_masked_skin" || selected === "peds_anny_real_garment_patient" || selected === "peds_anny_real_garment_parent" || selected === "peds_anny_real_garment_nurse" || selected === "ed_anny_real_garment_patient" ? selected : null;
 }
 
 export function selectedHumanoidSourceComparator(): HumanoidSourceComparator {
@@ -181,14 +181,7 @@ export function loadGeneratedHumanoidIntoActorSlot(
         (humanoid.userData as Record<string, unknown>)["openClinXrHumanoidComparatorTransform"] =
           "mpfb_ob_patient_source_alignment_for_webxr_visual_comparison_only";
       }
-      if (humanoidSourceComparator === "charmorph_antonia_patient" && options.actorId === ctx.runtimePatientActorId()) {
-        humanoid.position.y += 0.24;
-        humanoid.rotation.y = 0;
-        humanoid.scale.set(1.08, 1.08, 1.08);
-        (humanoid.userData as Record<string, unknown>)["openClinXrHumanoidComparatorTransform"] =
-          "charmorph_antonia_patient_source_alignment_for_webxr_visual_comparison_only_target_facing";
-      }
-      if ((humanoidSourceComparator === "charmorph_reom_patient" || humanoidSourceComparator === "reom_local_fitted_garment_patient" || humanoidSourceComparator === "reom_local_authored_curved_garment_patient" || humanoidSourceComparator === "reom_shirts01_cc0_patient" || humanoidSourceComparator === "reom_toigo_basic_tucked_tshirt_patient" || humanoidSourceComparator === "reom_namuhekam_polo_patient") && options.actorId === ctx.runtimePatientActorId()) {
+      if (humanoidSourceComparator === "reom_local_fitted_garment_patient" && options.actorId === ctx.runtimePatientActorId()) {
         humanoid.position.y += 0.2;
         humanoid.rotation.y = 0;
         humanoid.scale.set(1.04, 1.04, 1.04);
@@ -266,9 +259,6 @@ export function loadGeneratedHumanoidIntoActorSlot(
         });
       } else {
         addRoleSpecificHumanoidVisuals(ctx, humanoid, options.actorId);
-      }
-      if (ctx.shouldShowComparatorDebugFaceCues() && (humanoidSourceComparator === "charmorph_antonia_patient" || humanoidSourceComparator === "charmorph_reom_patient") && options.actorId === ctx.runtimePatientActorId()) {
-        ctx.faceReviewCues(humanoid);
       }
       if (!cleanSourceComparatorCapture && ctx.scenarioId() === 'ob_headache_preeclampsia_triage_v1') {
         const role = (ctx.runtimeActorRole(options.actorId) ?? '').toLowerCase();

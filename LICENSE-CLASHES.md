@@ -119,8 +119,18 @@ rest are `author Unknown` and need their community asset pages.
 | `makehuman-shoes01` | CC0 ×4 (MRT) + the one AGPL3 row above |
 | `eyes/makehuman-default` | CC0 |
 
-Tooling, not shipped assets, listed so a future sweep does not re-flag them:
-`charmorph`, `mblab` (MB-Lab) — dual code/database statements, addons rather than content.
+CharMorph is not only tooling. Its character packs are CC-BY content, and a body exported from
+one carries that licence: Antonia is CC BY 3.0 (Olaf Delgado-Friedrichs et al.), Reom is CC BY
+(ComplexAce / Hope). Six CharMorph-derived candidate GLBs shipped under
+`apps/ui-xr/public/xr-assets/humanoids/candidates/` without that credit; they were removed on
+2026-12-16 (operator decision 1B) and kept in the local asset store at
+`/Volumes/files/openclinxr-assets/store/charmorph-candidates-2026-12-16/`. Any future shipped use
+of a CharMorph body must carry the credit in the GLB and have a clearance row in
+`CHARMORPH_CLEARANCE` (`tools/spine/checks/licences.ts`); `pnpm spine` fails a CharMorph-derived
+GLB under `apps/ui-xr/public` that has neither.
+
+`mblab` (MB-Lab) has dual code/database statements and no MB-Lab body ships; it is listed so a
+future sweep does not re-flag it.
 
 ---
 

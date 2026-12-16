@@ -1,11 +1,5 @@
 # Spine known gaps: current shipped-file violations the checks report but do not fail on.
 # Format: "<check>: <path> <kind> [<detail>]". A gap that stops matching a live violation fails the check.
-licences: apps/ui-xr/public/xr-assets/humanoids/candidates/charmorph-antonia-ob-patient-candidate.glb missing-sidecar
-licences: apps/ui-xr/public/xr-assets/humanoids/candidates/charmorph-reom-ob-patient-candidate.glb missing-sidecar
-licences: apps/ui-xr/public/xr-assets/humanoids/candidates/reom-local-authored-curved-clinical-top-candidate.glb missing-sidecar
-licences: apps/ui-xr/public/xr-assets/humanoids/candidates/reom-namuhekam-polo-clearance-candidate.glb missing-sidecar
-licences: apps/ui-xr/public/xr-assets/humanoids/candidates/reom-shirts01-cc0-elvs-crude-tshirt-candidate.glb missing-sidecar
-licences: apps/ui-xr/public/xr-assets/humanoids/candidates/reom-toigo-basic-tucked-tshirt-candidate.glb missing-sidecar
 python: tools/openclinxr/asset-pipeline/anny/orchestrate_character_stage_test.py test_blender_only_refuses_without_existing_body tests a stage= split that orchestrate_character.py never had (test added alone in 7b9a1716f8)
 python: tools/openclinxr/asset-pipeline/anny/orchestrate_character_stage_test.py test_blender_only_runs_automate_blender_and_never_generate_mesh stage= split never built
 python: tools/openclinxr/asset-pipeline/anny/orchestrate_character_stage_test.py test_blender_with_skip_blender_sidecar_returns_without_blender_and_does_not_refuse stage= split never built

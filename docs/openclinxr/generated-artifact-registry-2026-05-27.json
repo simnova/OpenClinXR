@@ -60,7 +60,7 @@
   "counts": {
     "keep-evidence": 1974,
     "ignore-local-cache": 2787,
-    "keep-current": 266,
+    "keep-current": 254,
     "keep-template": 17,
     "keep-compatibility-input": 24,
     "superseded-record": 4
@@ -20017,20 +20017,6 @@
       "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
     },
     {
-      "path": "apps/ui-xr/dist/xr-assets/humanoids/candidates/charmorph-antonia-ob-patient-candidate.glb",
-      "authority": "keep-current",
-      "tracked": false,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/dist/xr-assets/humanoids/candidates/charmorph-reom-ob-patient-candidate.glb",
-      "authority": "keep-current",
-      "tracked": false,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
       "path": "apps/ui-xr/dist/xr-assets/humanoids/candidates/makeclothes-fit-stage-report.json",
       "authority": "keep-current",
       "tracked": false,
@@ -20074,34 +20060,6 @@
     },
     {
       "path": "apps/ui-xr/dist/xr-assets/humanoids/candidates/mpfb-peds-parent-aisha.motion-bind.glb",
-      "authority": "keep-current",
-      "tracked": false,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/dist/xr-assets/humanoids/candidates/reom-local-authored-curved-clinical-top-candidate.glb",
-      "authority": "keep-current",
-      "tracked": false,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/dist/xr-assets/humanoids/candidates/reom-namuhekam-polo-clearance-candidate.glb",
-      "authority": "keep-current",
-      "tracked": false,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/dist/xr-assets/humanoids/candidates/reom-shirts01-cc0-elvs-crude-tshirt-candidate.glb",
-      "authority": "keep-current",
-      "tracked": false,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/dist/xr-assets/humanoids/candidates/reom-toigo-basic-tucked-tshirt-candidate.glb",
       "authority": "keep-current",
       "tracked": false,
       "action": "keep",
@@ -20850,20 +20808,6 @@
       "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
     },
     {
-      "path": "apps/ui-xr/public/xr-assets/humanoids/candidates/charmorph-antonia-ob-patient-candidate.glb",
-      "authority": "keep-current",
-      "tracked": true,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/public/xr-assets/humanoids/candidates/charmorph-reom-ob-patient-candidate.glb",
-      "authority": "keep-current",
-      "tracked": true,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
       "path": "apps/ui-xr/public/xr-assets/humanoids/candidates/makeclothes-fit-stage-report.json",
       "authority": "keep-current",
       "tracked": true,
@@ -20921,34 +20865,6 @@
     },
     {
       "path": "apps/ui-xr/public/xr-assets/humanoids/candidates/mpfb-peds-parent-aisha.motion-bind.provenance.json",
-      "authority": "keep-current",
-      "tracked": true,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/public/xr-assets/humanoids/candidates/reom-local-authored-curved-clinical-top-candidate.glb",
-      "authority": "keep-current",
-      "tracked": true,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/public/xr-assets/humanoids/candidates/reom-namuhekam-polo-clearance-candidate.glb",
-      "authority": "keep-current",
-      "tracked": true,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/public/xr-assets/humanoids/candidates/reom-shirts01-cc0-elvs-crude-tshirt-candidate.glb",
-      "authority": "keep-current",
-      "tracked": true,
-      "action": "keep",
-      "rationale": "Runtime asset/provenance material; preserve for product and evidence continuity."
-    },
-    {
-      "path": "apps/ui-xr/public/xr-assets/humanoids/candidates/reom-toigo-basic-tucked-tshirt-candidate.glb",
       "authority": "keep-current",
       "tracked": true,
       "action": "keep",

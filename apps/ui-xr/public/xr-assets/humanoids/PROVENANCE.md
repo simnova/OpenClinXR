@@ -60,6 +60,13 @@
 - Known hazard #222: the MPFB and Anny rails render as different material classes in one room (0 textures / no hair vs 1 texture / scalp mesh). Reported; orchestrator grades the render and decides whether the mismatch blocks adoption.
 - Claim boundary: first MPFB2 cast promotion, not AAA humanoid realism, production readiness, Quest readiness, clinical validity, or scoring validity.
 
+## 2026-12-16 CharMorph candidates removed from the public tree
+
+- Removed the six CharMorph-derived candidates: `charmorph-antonia-ob-patient-candidate.glb` (Antonia, CC BY 3.0, Olaf Delgado-Friedrichs et al.), `charmorph-reom-ob-patient-candidate.glb` and the four `reom-*-candidate.glb` garment fits (Reom, CC BY, ComplexAce / Hope). They shipped without the credit their licences require.
+- The `humanoidSourceComparator` values `charmorph_antonia_patient`, `charmorph_reom_patient`, `reom_local_authored_curved_garment_patient`, `reom_shirts01_cc0_patient`, `reom_toigo_basic_tucked_tshirt_patient` and `reom_namuhekam_polo_patient` are no longer recognised and fall back to the default cast.
+- Byte-identical copies with a sha256 manifest: `/Volumes/files/openclinxr-assets/store/charmorph-candidates-2026-12-16/` (local asset store, not published).
+- The entries below are historical. Any future shipped CharMorph body needs a clearance row in `tools/spine/checks/licences.ts` and the credit in the GLB.
+
 ## 2026-05-27 CharMorph Antonia local comparator
 
 - Added non-promoted comparison candidate `candidates/charmorph-antonia-ob-patient-candidate.glb`.

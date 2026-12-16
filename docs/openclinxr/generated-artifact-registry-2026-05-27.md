@@ -26,7 +26,7 @@ These paths stay registered across regeneration even though no scannedRoot+gener
 
 - ignore-local-cache: 2787
 - keep-compatibility-input: 24
-- keep-current: 264
+- keep-current: 252
 - keep-evidence: 1974
 - keep-template: 17
 - superseded-record: 4
@@ -2895,8 +2895,6 @@ These paths stay registered across regeneration even though no scannedRoot+gener
 - `apps/ui-xr/dist/xr-assets/humanoids/candidates/body-param-adult_lean_female-library.glb` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
 - `apps/ui-xr/dist/xr-assets/humanoids/candidates/body-param-adult_lean_female-library.provenance.json` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
 - `apps/ui-xr/dist/xr-assets/humanoids/candidates/body-param-catalog.json` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
-- `apps/ui-xr/dist/xr-assets/humanoids/candidates/charmorph-antonia-ob-patient-candidate.glb` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
-- `apps/ui-xr/dist/xr-assets/humanoids/candidates/charmorph-reom-ob-patient-candidate.glb` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
 - `apps/ui-xr/dist/xr-assets/humanoids/candidates/makeclothes-fit-stage-report.json` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
 - `apps/ui-xr/dist/xr-assets/humanoids/candidates/makeclothes-hm08-scrub-shirt-library.glb` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
 - `apps/ui-xr/dist/xr-assets/humanoids/candidates/makeclothes-hm08-scrub-shirt-library.provenance.json` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
@@ -2904,10 +2902,6 @@ These paths stay registered across regeneration even though no scannedRoot+gener
 - `apps/ui-xr/dist/xr-assets/humanoids/candidates/mpfb-ob-patient-aisha-rigged-candidate.glb` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
 - `apps/ui-xr/dist/xr-assets/humanoids/candidates/mpfb-peds-parent-aisha.motion-bind-report.json` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
 - `apps/ui-xr/dist/xr-assets/humanoids/candidates/mpfb-peds-parent-aisha.motion-bind.glb` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
-- `apps/ui-xr/dist/xr-assets/humanoids/candidates/reom-local-authored-curved-clinical-top-candidate.glb` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
-- `apps/ui-xr/dist/xr-assets/humanoids/candidates/reom-namuhekam-polo-clearance-candidate.glb` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
-- `apps/ui-xr/dist/xr-assets/humanoids/candidates/reom-shirts01-cc0-elvs-crude-tshirt-candidate.glb` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
-- `apps/ui-xr/dist/xr-assets/humanoids/candidates/reom-toigo-basic-tucked-tshirt-candidate.glb` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
 - `apps/ui-xr/dist/xr-assets/humanoids/neutral-generated-human.glb` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
 - `apps/ui-xr/dist/xr-assets/lighting/adult_ed_abdominal_bay_v1.rig.json` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
 - `apps/ui-xr/dist/xr-assets/lighting/behavioral_health_private_room_v1.rig.json` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
@@ -3012,8 +3006,6 @@ These paths stay registered across regeneration even though no scannedRoot+gener
 - `apps/ui-xr/public/xr-assets/humanoids/candidates/body-param-adult_lean_female-library.glb` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
 - `apps/ui-xr/public/xr-assets/humanoids/candidates/body-param-adult_lean_female-library.provenance.json` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
 - `apps/ui-xr/public/xr-assets/humanoids/candidates/body-param-catalog.json` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
-- `apps/ui-xr/public/xr-assets/humanoids/candidates/charmorph-antonia-ob-patient-candidate.glb` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
-- `apps/ui-xr/public/xr-assets/humanoids/candidates/charmorph-reom-ob-patient-candidate.glb` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
 - `apps/ui-xr/public/xr-assets/humanoids/candidates/makeclothes-fit-stage-report.json` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
 - `apps/ui-xr/public/xr-assets/humanoids/candidates/makeclothes-hm08-scrub-shirt-library.glb` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
 - `apps/ui-xr/public/xr-assets/humanoids/candidates/makeclothes-hm08-scrub-shirt-library.provenance.json` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
@@ -3023,10 +3015,6 @@ These paths stay registered across regeneration even though no scannedRoot+gener
 - `apps/ui-xr/public/xr-assets/humanoids/candidates/mpfb-peds-parent-aisha.motion-bind-report.json` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
 - `apps/ui-xr/public/xr-assets/humanoids/candidates/mpfb-peds-parent-aisha.motion-bind.glb` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
 - `apps/ui-xr/public/xr-assets/humanoids/candidates/mpfb-peds-parent-aisha.motion-bind.provenance.json` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
-- `apps/ui-xr/public/xr-assets/humanoids/candidates/reom-local-authored-curved-clinical-top-candidate.glb` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
-- `apps/ui-xr/public/xr-assets/humanoids/candidates/reom-namuhekam-polo-clearance-candidate.glb` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
-- `apps/ui-xr/public/xr-assets/humanoids/candidates/reom-shirts01-cc0-elvs-crude-tshirt-candidate.glb` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
-- `apps/ui-xr/public/xr-assets/humanoids/candidates/reom-toigo-basic-tucked-tshirt-candidate.glb` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
 - `apps/ui-xr/public/xr-assets/humanoids/neutral-generated-human.glb` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
 - `apps/ui-xr/public/xr-assets/humanoids/neutral-generated-human.provenance.json` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.
 - `apps/ui-xr/public/xr-assets/lighting/adult_ed_abdominal_bay_v1.rig.json` - keep-current; keep; Runtime asset/provenance material; preserve for product and evidence continuity.

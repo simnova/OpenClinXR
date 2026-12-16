@@ -26,13 +26,7 @@ import type { Group, Mesh } from "three";
 
 export type HumanoidSourceComparator =
   | "mpfb_ob_patient"
-  | "charmorph_antonia_patient"
-  | "charmorph_reom_patient"
   | "reom_local_fitted_garment_patient"
-  | "reom_local_authored_curved_garment_patient"
-  | "reom_shirts01_cc0_patient"
-  | "reom_toigo_basic_tucked_tshirt_patient"
-  | "reom_namuhekam_polo_patient"
   | "peds_anny_mpfb2_eye_rig_patient"
   | "peds_anny_school_age_mpfb2_eye_patient"
   | "peds_anny_comfy_masked_skin"
