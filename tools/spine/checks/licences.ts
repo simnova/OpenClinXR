@@ -40,7 +40,21 @@ type Rec = Record<string, unknown>;
 
 type Violation = { path: string; kind: string };
 
+// A body-LOD tier (generated-humanoids/lod/<stem>/tiers/<tier>.glb) is recorded by its catalog
+// manifest, which pins the tier's sha256, and carries the shipped <stem> GLB's credits.
+const LOD_TIER = /\/generated-humanoids\/lod\/([^/]+)\/tiers\/(room|approach)\.glb$/;
+
 function checkOne(glb: string, notice: string): Violation | null {
+  const lod = LOD_TIER.exec(glb);
+  if (lod) {
+    const manifest = join(glb, "../../manifest.json");
+    if (!existsSync(manifest)) return { path: glb, kind: "missing-sidecar" };
+    const tiers = (JSON.parse(readFileSync(manifest, "utf8")) as { tiers?: Record<string, { sha256?: string }> }).tiers;
+    if (tiers?.[lod[2] ?? ""]?.sha256 !== sha256File(glb)) return { path: glb, kind: "sha-mismatch" };
+    const expected = expectedCopyright(glbMeshNames(readGlbJson(glb)), lod[1] ?? "");
+    const actual = (readGlbJson(glb)["asset"] as Record<string, unknown> | undefined)?.["copyright"];
+    return (expected === undefined ? actual !== undefined : actual !== expected) ? { path: glb, kind: "missing-attribution" } : null;
+  }
   const sidecar = glb.replace(/\.glb$/, ".provenance.json");
   if (!existsSync(sidecar)) return { path: glb, kind: "missing-sidecar" };
   let record: Record<string, unknown> = {};
