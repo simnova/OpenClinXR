@@ -5,7 +5,7 @@
  * screenshot or timing sample unless the catalog-backed tier matches the request.
  */
 
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { inflateSync } from "node:zlib";
@@ -282,6 +282,10 @@ async function newReadyPage(
   deterministicCapture = true,
 ): Promise<{ page: Page; readback: BodyLodReadback }> {
   const page = await context.newPage();
+  // The runtime fetches catalogs only for stems in lod/index.json; serve every staged catalog directory.
+  const lodDir = fileURLToPath(new URL("../../../apps/ui-xr/public/generated-humanoids/lod/", import.meta.url));
+  const stems = (await readdir(lodDir, { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+  await page.route("**/generated-humanoids/lod/index.json", (route) => route.fulfill({ json: { stems } }));
   const url = captureUrl(baseUrl, options.scenarioId, tier, deterministicCapture);
   await page.goto(url, { waitUntil: "load", timeout: 180_000 });
   const readback = await waitForRequestedTier(page, options.scenarioId, options.actorId, tier);
