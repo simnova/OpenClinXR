@@ -16,8 +16,8 @@
 // field the raw stage3-colour-out.png is embedded directly.
 //
 // Case data lives only in case-inputs.json. This module names no case: the
-// subject key comes from the case's recorded materializer_argv, and the skin
-// material names stay in the sheet hook's SUBJECT_SKIN_MATERIALS map.
+// subject key comes from the case's recorded materializer_argv, and the sheet
+// hook resolves explicit material exceptions or materialize's standard name.
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { repoRoot } from "@openclinxr/factory-station-core/runner";
@@ -29,6 +29,7 @@ import {
   type StageIO,
   type StageRecord,
 } from "./shared.js";
+import { blenderExceptionLine } from "./stages-b.js";
 
 /** Sheet-hook path (kept local: shared.ts bytes are bound by the brow
  * argv-proof in face-realism-evidence, so no new export there). */
@@ -37,6 +38,10 @@ const SKIN_SHEET_REL = "tools/openclinxr/asset-pipeline/skin/mpfb_skin_sheet.py"
 /** Albedo embed size (px). 4096 matches the stage-3 compose output; drop to
  * 2048 only if a loader/test refuses 4096 (the refusal is printed). */
 export const ALBEDO_EMBED_SIZE = 4096;
+
+export function albedoEmbedBlockReason(error: unknown): string {
+  return `albedo embed failed: ${blenderExceptionLine(error)}`;
+}
 
 /** Subject key from the recorded bake argv (mirrors stages-b.ts
  * stage4OutputStem; never hard-coded per case). */
@@ -152,12 +157,11 @@ export function runAlbedoEmbed(
   try {
     stdout = runMisePython(argv, 600_000);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
     return {
       ...rec,
       ran: false,
       blocked: true,
-      blockReason: `albedo embed failed: ${message.slice(0, 300)}`,
+      blockReason: albedoEmbedBlockReason(error),
       wanted: `${SKIN_SHEET_REL} --embed-albedo completing on the stage-4 GLB`,
       gate: { pass: false, detail: "embed did not complete" },
       wallSeconds: (Date.now() - t0) / 1000,

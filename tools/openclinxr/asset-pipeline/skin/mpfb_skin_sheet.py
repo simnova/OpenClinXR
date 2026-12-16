@@ -48,15 +48,21 @@ TEETH_MESH = "openclinxr_fitted_teeth_mpfb_parent_tara_johnson_v1_mesh"
 TEETH_VERTS = 4494
 TEETH_TARGETS = ("viseme_aa", "viseme_PP")
 
-# D1 (st-vitfamily): subject -> skin material names for the albedo-only embed
-# path. Keyed by materialize subject_id (--reference / --eye-colour-reference
-# token), never hard-coded at the call site. The tara full-sheet path above
+# D1 (st-vitfamily): explicit exceptions to materialize's
+# mpfb_skin_<subject_id> convention for the albedo-only embed path. Keyed by
+# materialize subject_id (--reference / --eye-colour-reference token), never
+# hard-coded at the call site. The tara full-sheet path above
 # (SKIN_MATERIAL_NAMES / TEETH_*) is untouched.
 SUBJECT_SKIN_MATERIALS = {
     "ob_patient_aisha": ("mpfb_skin_ob_patient_aisha_v1",),
     "peds_anxious_parent": SKIN_MATERIAL_NAMES,
     "parent_tara_johnson_v1": SKIN_MATERIAL_NAMES,
 }
+
+
+def skin_material_names_for_subject(subject: str) -> tuple[str, ...]:
+    """Return explicit exceptions or materialize's standard skin name."""
+    return SUBJECT_SKIN_MATERIALS.get(subject, (f"mpfb_skin_{subject}",))
 
 
 def skin_sheet_for_subject(subject_id: str | None) -> dict | None:
@@ -368,7 +374,9 @@ def embed_skin_albedo(
     material = next((item for item in document["materials"] if item.get("name") in names), None)
     if material is None:
         known = [item.get("name") for item in document["materials"]]
-        raise RuntimeError(f"skin material {list(names)} not in {known}")
+        raise RuntimeError(
+            f"none of candidate skin materials {list(names)} exists; materials found: {known}"
+        )
     pbr = material.get("pbrMetallicRoughness") or {}
     base_tex = (pbr.get("baseColorTexture") or {}).get("index")
     if base_tex is None:
@@ -458,9 +466,7 @@ def main(argv: list[str]) -> None:
                 names = tuple(token.split("=", 1)[1].split(","))
             elif token.startswith("--subject="):
                 subject = token.split("=", 1)[1]
-                if subject not in SUBJECT_SKIN_MATERIALS:
-                    raise SystemExit(f"unknown embed subject {subject}")
-                names = SUBJECT_SKIN_MATERIALS[subject]
+                names = skin_material_names_for_subject(subject)
             else:
                 raise SystemExit(f"unknown option {token}")
         report = embed_skin_albedo(Path(glb_in), Path(glb_out), Path(albedo), size, names)

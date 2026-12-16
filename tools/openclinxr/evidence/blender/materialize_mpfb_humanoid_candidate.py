@@ -64,6 +64,114 @@ def stamp_inner_mouth_cavity_on_albedo_pixels(
     return out
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[4]
+_BLENDER_EVIDENCE_DIR = pathlib.Path(__file__).resolve().parent
+if str(_BLENDER_EVIDENCE_DIR) not in sys.path:
+    sys.path.insert(0, str(_BLENDER_EVIDENCE_DIR))
+from inner_mouth_uv_mask import restrict_inner_mouth_mask_from_obj  # noqa: E402
+
+
+def _provider_cache_roots():
+    """Return ordered provider-cache roots plus diagnostic context (bpy-free)."""
+    import subprocess
+
+    env = os.environ.get("OPENCLINXR_PROVIDER_CACHE_ROOT")
+    roots = []
+    if env:
+        env_root = pathlib.Path(env)
+        if not env_root.is_absolute():
+            raise RuntimeError(
+                "OPENCLINXR_PROVIDER_CACHE_ROOT must be absolute, "
+                f"got {env!r}"
+            )
+        roots.append(env_root)
+    roots.append(REPO_ROOT / ".openclinxr-local/provider-cache")
+    common_root = None
+    git_out = None
+    try:
+        git_out = subprocess.check_output(
+            ["git", "rev-parse", "--git-common-dir"],
+            cwd=str(REPO_ROOT),
+            stderr=subprocess.DEVNULL,
+            text=True,
+        ).strip()
+    except Exception:
+        git_out = None
+    if git_out:
+        common_dir = pathlib.Path(git_out)
+        if not common_dir.is_absolute():
+            # normpath collapses ../ without resolving symlinks (/tmp, /var)
+            common_dir = pathlib.Path(os.path.normpath(REPO_ROOT / git_out))
+        common_root = common_dir.parent / ".openclinxr-local/provider-cache"
+        if common_root not in roots:
+            roots.append(common_root)
+    return roots, git_out, env
+
+
+def provider_cache_path(rel_file):
+    """Resolve an exact provider-cache file across partial cache roots."""
+    rel_file = pathlib.Path(rel_file)
+    if rel_file.is_absolute() or ".." in rel_file.parts:
+        raise RuntimeError(
+            f"provider cache file path must be relative, got {str(rel_file)!r}"
+        )
+    roots, git_out, env = _provider_cache_roots()
+    candidates = [root / rel_file for root in roots]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    raise RuntimeError(
+        f"provider cache file {str(rel_file)!r} not found; tried "
+        + ", ".join(str(candidate) for candidate in candidates)
+        + f" (git-common-dir={git_out!r}, OPENCLINXR_PROVIDER_CACHE_ROOT={env!r})"
+    )
+
+
+def provider_cache_glob(rel_dir, pattern):
+    """Glob roots in order and return the first root's non-empty matches."""
+    rel_dir = pathlib.Path(rel_dir)
+    pattern_path = pathlib.Path(pattern)
+    if rel_dir.is_absolute() or ".." in rel_dir.parts:
+        raise RuntimeError(
+            f"provider cache directory path must be relative, got {str(rel_dir)!r}"
+        )
+    if pattern_path.is_absolute() or ".." in pattern_path.parts:
+        raise RuntimeError(f"provider cache glob must be relative, got {pattern!r}")
+    roots, git_out, env = _provider_cache_roots()
+    searched = []
+    for root in roots:
+        directory = root / rel_dir
+        searched.append(directory)
+        matches = sorted(path for path in directory.glob(pattern) if path.exists())
+        if matches:
+            return matches
+    raise RuntimeError(
+        f"provider cache glob {pattern!r} under {str(rel_dir)!r} matched nothing; tried "
+        + ", ".join(str(directory) for directory in searched)
+        + f" (git-common-dir={git_out!r}, OPENCLINXR_PROVIDER_CACHE_ROOT={env!r})"
+    )
+
+
+def _provider_cache_relpath(path):
+    """Return a cache-relative path for an already resolved cache file."""
+    absolute = pathlib.Path(path).resolve()
+    roots, _git_out, _env = _provider_cache_roots()
+    for root in roots:
+        try:
+            return absolute.relative_to(root.resolve())
+        except ValueError:
+            continue
+    return None
+
+
+def _provider_cache_related_path(path, rel_file):
+    """Resolve a cache sibling per file; preserve explicit non-cache paths."""
+    path = pathlib.Path(path)
+    rel_file = pathlib.Path(rel_file)
+    cache_rel = _provider_cache_relpath(path)
+    if cache_rel is None:
+        return (path.parent / rel_file).resolve()
+    related = pathlib.Path(os.path.normpath(cache_rel.parent / rel_file))
+    return provider_cache_path(related)
 
 # The mask machinery's proven pure-numpy ray intersector + winding orientation
 # (garment_coverage.py imports only stdlib + numpy — safe at module load). The
@@ -482,8 +590,8 @@ HAIR_PAGE_CC0_OVERRIDE = {
 # Named style dirs only — never glob. hair01 pack first; community-male for the
 # operator-named mhair02. Do not walk sibling folders (male_short_hair stays refused).
 HAIR_STYLE_SEARCH_ROOTS = (
-    pathlib.Path(".openclinxr-local/provider-cache/hair/sources/makehuman-hair01/extracted/hair"),
-    pathlib.Path(".openclinxr-local/provider-cache/hair/sources/makehuman-community-male"),
+    pathlib.Path("hair/sources/makehuman-hair01/extracted/hair"),
+    pathlib.Path("hair/sources/makehuman-community-male"),
 )
 
 # #542 — eyebrows mirror the fitted-hair rail (D1). Pack is CC0 on every .mhclo header
@@ -508,9 +616,7 @@ EYEBROW_STYLE_AND_BUDGET_BY_REFERENCE = {
     "ob_patient_aisha_v1": ("mindfront_eyebrows_05", DEFAULT_EYEBROW_BUDGET_TRIS),
 }
 EYEBROW_STYLE_SEARCH_ROOTS = (
-    pathlib.Path(
-        ".openclinxr-local/provider-cache/facial/sources/makehuman-eyebrows01/extracted/eyebrows"
-    ),
+    pathlib.Path("facial/sources/makehuman-eyebrows01/extracted/eyebrows"),
 )
 
 # #683 — fitted eyelashes mirror the eyebrow rail (D1). Pack is CC0 on every .mhclo header
@@ -522,9 +628,7 @@ EYELASH_STYLE_BY_REFERENCE = {
     None: "mindfront_eyelashes_01",
 }
 EYELASH_STYLE_SEARCH_ROOTS = (
-    pathlib.Path(
-        ".openclinxr-local/provider-cache/facial/sources/makehuman-eyelashes01/extracted/eyelashes"
-    ),
+    pathlib.Path("facial/sources/makehuman-eyelashes01/extracted/eyelashes"),
 )
 
 # Teeth + tongue mirror the eye rail (D1): CC0 system assets from
@@ -539,12 +643,8 @@ EYELASH_STYLE_SEARCH_ROOTS = (
 # (teeth.png 1,799,930 bytes; tongue01_diffuse.png 625,419 bytes from the same zip) and
 # consumed via the generic make_material_from_mhmat path — the same #340/#356 shape as
 # the eyes. FACSHuman teeth/tongue are AGPL3 — never stage or fit those here.
-TEETH_MHCLO = pathlib.Path(
-    ".openclinxr-local/provider-cache/facial/teeth_base/teeth_base.mhclo"
-)
-TONGUE_MHCLO = pathlib.Path(
-    ".openclinxr-local/provider-cache/facial/tongue01/tongue01.mhclo"
-)
+TEETH_MHCLO = pathlib.Path("facial/teeth_base/teeth_base.mhclo")
+TONGUE_MHCLO = pathlib.Path("facial/tongue01/tongue01.mhclo")
 TEETH_TONGUE_CC0_STAMP = "This asset was explicitly released as CC0 in september 2020"
 
 # #542 — hm08 feature helpers that must survive as SEPARATE meshes. Fitting cages
@@ -614,10 +714,7 @@ SKIN_TONE_RGB = {
 
 # skins01 catalogue CC0 (2026-09-17 more-permissive ruling). Photographic albedo
 # for the adult clinical nurse; unkeyed bakes keep enhanced_skin tone-only.
-SKINS01_ROOT = (
-    REPO_ROOT
-    / ".openclinxr-local/provider-cache/skins/sources/makehuman-skins01/extracted/skins"
-)
+SKINS01_ROOT = pathlib.Path("skins/sources/makehuman-skins01/extracted/skins")
 SKIN_MHMAT_BY_REFERENCE = {
     "ed_chest_pain_nurse_adult": "toigo_light_skin_with_natural_makeup",
 }
@@ -626,8 +723,10 @@ SKIN_MHMAT_BY_REFERENCE = {
 def resolve_skins01_mhmat(stem):
     if not stem:
         return None
-    path = SKINS01_ROOT / stem / f"{stem}.mhmat"
-    return path if path.is_file() else None
+    try:
+        return provider_cache_path(SKINS01_ROOT / stem / f"{stem}.mhmat")
+    except RuntimeError:
+        return None
 
 
 # st-vitphys — skin_tone-keyed photographic albedo. deep_warm resolves to the
@@ -1041,14 +1140,28 @@ def mhmat_for_mhclo(mhclo_path):
     material is the ASSET'S OWN declaration, not one authored here (D1).
     """
     declared = None
+    declared_token = None
     for line in mhclo_path.read_text(encoding="utf-8", errors="replace").splitlines():
         t = line.strip()
         if t.startswith("material "):
-            declared = (mhclo_path.parent / t.split(None, 1)[1].strip()).resolve()
+            declared_token = t.split(None, 1)[1].strip()
+            declared = (mhclo_path.parent / declared_token).resolve()
             break
-    if declared is not None and declared.is_file():
+    cache_rel = _provider_cache_relpath(mhclo_path)
+    if declared is not None and cache_rel is not None:
+        declared_rel = pathlib.Path(
+            os.path.normpath(cache_rel.parent / declared_token)
+        )
+        try:
+            return provider_cache_path(declared_rel)
+        except RuntimeError:
+            try:
+                return provider_cache_glob(cache_rel.parent, declared.name)[0]
+            except RuntimeError:
+                pass
+    elif declared is not None and declared.is_file():
         return declared
-    if declared is not None:
+    if declared is not None and cache_rel is None:
         flat = mhclo_path.parent / declared.name
         if flat.is_file():
             return flat
@@ -1089,11 +1202,12 @@ def resolve_hair_style_dir(style):
     """
     missing = []
     for rel_root in HAIR_STYLE_SEARCH_ROOTS:
-        cand = REPO_ROOT / rel_root / style
-        mhclo = cand / f"{style}.mhclo"
-        if mhclo.is_file():
+        cand = rel_root / style
+        try:
+            provider_cache_path(cand / f"{style}.mhclo")
             return cand
-        missing.append(str(cand))
+        except RuntimeError as error:
+            missing.append(str(error))
     raise RuntimeError(
         f"#381: hair style {style!r} not found as a named dir under the hair "
         f"search roots (never globbed): {missing}"
@@ -1104,11 +1218,12 @@ def resolve_eyebrow_style_dir(style):
     """Find `<style>/<style>.mhclo` under EYEBROW_STYLE_SEARCH_ROOTS. Never globs."""
     missing = []
     for rel_root in EYEBROW_STYLE_SEARCH_ROOTS:
-        cand = REPO_ROOT / rel_root / style
-        mhclo = cand / f"{style}.mhclo"
-        if mhclo.is_file():
+        cand = rel_root / style
+        try:
+            provider_cache_path(cand / f"{style}.mhclo")
             return cand
-        missing.append(str(cand))
+        except RuntimeError as error:
+            missing.append(str(error))
     raise RuntimeError(
         f"#542: eyebrow style {style!r} not found as a named dir under the "
         f"eyebrow search roots (never globbed): {missing}"
@@ -1119,11 +1234,12 @@ def resolve_eyelash_style_dir(style):
     """Find `<style>/<style>.mhclo` under EYELASH_STYLE_SEARCH_ROOTS. Never globs."""
     missing = []
     for rel_root in EYELASH_STYLE_SEARCH_ROOTS:
-        cand = REPO_ROOT / rel_root / style
-        mhclo = cand / f"{style}.mhclo"
-        if mhclo.is_file():
+        cand = rel_root / style
+        try:
+            provider_cache_path(cand / f"{style}.mhclo")
             return cand
-        missing.append(str(cand))
+        except RuntimeError as error:
+            missing.append(str(error))
     raise RuntimeError(
         f"#683: eyelash style {style!r} not found as a named dir under the "
         f"eyelash search roots (never globbed): {missing}"
@@ -1392,7 +1508,13 @@ def make_material_from_mhmat(mhmat_path, name):
     bsdf.inputs["Base Color"].default_value = factor
     if diffuse:
         tex_rel = pathlib.Path(diffuse[0])
-        tex_path = (mhmat_path.parent / tex_rel).resolve()
+        try:
+            tex_path = _provider_cache_related_path(mhmat_path, tex_rel)
+        except RuntimeError as error:
+            raise RuntimeError(
+                f"#340: {mhmat_path.name} declares diffuseTexture {tex_rel} "
+                f"but it is not staged in any provider cache root: {error}"
+            ) from error
         # Texture override: --texture-overrides maps material name → replacement path
         name_lower = name.lower()
         name_nounderscores = name_lower.replace("_", "")
@@ -1656,10 +1778,17 @@ def garment_material_from_declared(
         print(f"GARMENT_MATERIAL_SKIP {json.dumps(record)}")
         return make_material(name, role_colour), record
     tex_rel = pathlib.Path(diffuse[0])
-    tex_path = (mhmat_path.parent / tex_rel).resolve()
+    try:
+        tex_path = _provider_cache_related_path(mhmat_path, tex_rel)
+        tex_error = None
+    except RuntimeError as error:
+        tex_path = (mhmat_path.parent / tex_rel).resolve()
+        tex_error = error
     record["declaredDiffuseTexture"] = tex_rel.name
-    if not tex_path.is_file():
+    if tex_error is not None or not tex_path.is_file():
         reason = f"declared diffuseTexture {tex_rel} missing on disk at {tex_path}"
+        if tex_error is not None:
+            reason += f" ({tex_error})"
         if require_texture:
             raise RuntimeError(
                 f"#740: garment slot {name!r} {reason} — the shipped-garment contract requires "
@@ -3108,18 +3237,17 @@ def install_visemes02_targets():
     from bl_ext.user_default.mpfb.services.faceservice import META_VISEMES  # noqa: E402
     from bl_ext.user_default.mpfb.services.locationservice import LocationService  # noqa: E402
 
-    cache = REPO_ROOT / ".openclinxr-local/provider-cache/visemes/makehuman-visemes02/targets/visemes"
-    if not cache.is_dir():
-        raise RuntimeError(
-            f"#432: visemes02 staged cache missing (operator assumption 2026-08-11): {cache}"
-        )
+    cache_rel = pathlib.Path("visemes/makehuman-visemes02/targets/visemes")
     dest = pathlib.Path(LocationService.get_mpfb_data("targets/visemes"))
     dest.mkdir(parents=True, exist_ok=True)
     installed = []
     for name in META_VISEMES:
-        src = cache / f"{name}.target"
-        if not src.is_file():
-            raise RuntimeError(f"#432: viseme target {name} missing from staged cache: {cache}")
+        try:
+            src = provider_cache_path(cache_rel / f"{name}.target")
+        except RuntimeError as error:
+            raise RuntimeError(
+                f"#432: viseme target {name} missing from staged cache: {error}"
+            ) from error
         out = dest / f"{name}.target"
         if not out.is_file() or out.read_bytes() != src.read_bytes():
             out.write_bytes(src.read_bytes())
@@ -7319,8 +7447,20 @@ def main():
         _preg_target = (
             REPO_ROOT / ".openclinxr/evidence/issue-581/derived-gravid-abdomen.target"
         )
+        _preg_mpfb_target = provider_cache_path(
+            "mpfb/extracted/data/targets/stomach/stomach-pregnant-incr.target.gz"
+        )
+        _preg_mpfb_root = _preg_mpfb_target.parents[3]
+        _preg_mpfb_base = provider_cache_path(
+            "mpfb/extracted/data/3dobjs/base.obj"
+        )
+        if _preg_mpfb_base != _preg_mpfb_root / "data/3dobjs/base.obj":
+            raise RuntimeError(
+                "pregnancy provider inputs resolved across different cache roots: "
+                f"target={_preg_mpfb_target}, base={_preg_mpfb_base}"
+            )
         _preg_report = derive_localized_gravid_target(
-            REPO_ROOT / ".openclinxr-local/provider-cache/mpfb/extracted",
+            _preg_mpfb_root,
             _preg_target,
             weight=float(args.pregnancy_weeks) / 40.0,
         )
@@ -7345,9 +7485,8 @@ def main():
         if _pregnancy_from_ref_weight > 0:
             from bl_ext.user_default.mpfb.services.targetservice import TargetService as _PregTS  # noqa: E402
 
-            _stock = (
-                REPO_ROOT / ".openclinxr-local/provider-cache/mpfb/extracted"
-                / "data/targets/stomach/stomach-pregnant-incr.target.gz"
+            _stock = provider_cache_path(
+                "mpfb/extracted/data/targets/stomach/stomach-pregnant-incr.target.gz"
             )
             if not _stock.is_file():
                 raise RuntimeError(f"pregnancy-from-reference: stock target missing: {_stock}")
@@ -7578,7 +7717,8 @@ def main():
     _src_mouth = bpy.data.images.load(str(_mouth_jpg), check_existing=True)
     _mw, _mh = _src_mouth.size
     _src_px = np.array(_src_mouth.pixels[:]).reshape(_mh, _mw, 4)
-    _dilated = (_src_px[..., 0] * 255.0 >= 32.0)
+    _undilated = (_src_px[..., 0] * 255.0 >= 32.0)
+    _dilated = _undilated.copy()
     for _ in range(INNER_MOUTH_DILATE_PX):
         _pad = np.pad(_dilated, 1, mode="constant", constant_values=False)
         _dilated = (
@@ -7586,6 +7726,25 @@ def main():
             | _pad[1:-1, :-2] | _pad[1:-1, 1:-1] | _pad[1:-1, 2:]
             | _pad[2:, :-2] | _pad[2:, 1:-1] | _pad[2:, 2:]
         )
+    # The 128px square dilation reaches the seam-adjacent lip-wall chart, but
+    # also the unrelated left-finger chart beside it in atlas space.  Restrict
+    # the applied image to the source mouth island plus its direct OBJ-seam
+    # neighbours.  A 2px gutter matches the COLOR bake margin while no texel
+    # belonging to another island can reach either the shader or stamp path.
+    _mouth_base_obj = pathlib.Path(_MouthLoc.get_mpfb_data("3dobjs/base.obj"))
+    if not _mouth_base_obj.is_file():
+        raise RuntimeError(f"inner-mouth wire: missing MPFB base OBJ {_mouth_base_obj}")
+    _unrestricted_texels = int(_dilated.sum())
+    _dilated = restrict_inner_mouth_mask_from_obj(
+        _undilated,
+        _dilated,
+        _mouth_base_obj,
+        gutter_px=2,
+    )
+    print(
+        "INNER_MOUTH_ISLAND_RESTRICT "
+        f"before={_unrestricted_texels} after={int(_dilated.sum())}"
+    )
     _dil_px = np.zeros((_mh, _mw, 4), dtype=np.float32)
     _dil_px[..., :3] = _dilated[..., None]
     _dil_px[..., 3] = 1.0
@@ -7749,7 +7908,7 @@ def main():
     # the full topology exists — the strip deletes those verts and re-maps shape-key blocks,
     # and a target loaded after the strip would mis-index (the same load-bearing order as
     # the face keys above, body_param_stage.py #221 A2). The staged pack
-    # (.openclinxr-local/provider-cache/visemes/makehuman-visemes02, operator assumption
+    # (staged visemes pack under the provider cache, operator assumption
     # 2026-08-11) is installed into the MPFB extension's data targets tree first — the
     # standard way a MakeHuman target pack becomes available to TargetService.target_full_path
     # — then the shipped service is called with the #428 flags. configure_lip_sync
@@ -7806,26 +7965,23 @@ def main():
     # Eyetex --eye-asset: "high-poly" fits data/eyes/hm08/high-poly instead
     # (uuid 2c12f43b-1303-432c-b7ce-d78346baf2e6, same CC0 header + holders,
     # 532 verts/eye, +12% cornea bulge at the front pole, declares the same
-    # ../materials/brown.mhmat so UVs map onto the same texture). Staged at
-    # .openclinxr-local/provider-cache/eyes/makehuman-highpoly/ (gitignored).
+    # ../materials/brown.mhmat so UVs map onto the same texture). Staged under
+    # the provider cache eyes high-poly dir (gitignored).
     # Default "low-poly" keeps every other bake byte-stable.
     _eye_asset = getattr(args, "eye_asset", "low-poly")
     if _eye_asset == "high-poly":
-        _eyes_dir = (
-            pathlib.Path(__file__).resolve().parents[4]
-            / ".openclinxr-local/provider-cache/eyes/makehuman-highpoly"
-        )
+        _eyes_dir = pathlib.Path("eyes/makehuman-highpoly")
         _eye_stem = "high-poly"
     else:
-        _eyes_dir = (
-            pathlib.Path(__file__).resolve().parents[4]
-            / ".openclinxr-local/provider-cache/eyes/makehuman-default"
-        )
+        _eyes_dir = pathlib.Path("eyes/makehuman-default")
         _eye_stem = "low-poly"
-    eye_mhclo = _eyes_dir / f"{_eye_stem}.mhclo"
-    eye_obj = _eyes_dir / f"{_eye_stem}.obj"
-    if not eye_mhclo.is_file() or not eye_obj.is_file():
-        raise RuntimeError(f"#337: CC0 MakeHuman {_eye_stem} eye sources missing in provider cache: {_eyes_dir}")
+    try:
+        eye_mhclo = provider_cache_path(_eyes_dir / f"{_eye_stem}.mhclo")
+        eye_obj = provider_cache_path(_eyes_dir / f"{_eye_stem}.obj")
+    except RuntimeError as error:
+        raise RuntimeError(
+            f"#337: CC0 MakeHuman {_eye_stem} eye sources missing in provider cache: {error}"
+        ) from error
 
     from bl_ext.user_default.mpfb.services.humanservice import HumanService as _HumanService  # noqa: E402
 
@@ -8166,10 +8322,7 @@ def main():
             f"EYE_TEXTURE_RESOLVED {_iris_key} "
             f"{_iris_override_rel if _iris_override_rel is not None else 'pack'}"
         )
-    _eye_mat_dir = (
-        pathlib.Path(__file__).resolve().parents[4]
-        / ".openclinxr-local/provider-cache/eyes/makehuman-system-assets"
-    )
+    _eye_mat_dir = pathlib.Path("eyes/makehuman-system-assets")
     if _iris_key == "hazel":
         # st-viteye: repo-authored descriptor next to the CC0 resample PNGs;
         # the generic make_material_from_mhmat path resolves the sibling
@@ -8179,12 +8332,15 @@ def main():
             / "asset-pipeline/eyes/vitruvian/hazel.mhmat"
         )
     else:
-        eye_mhmat = _eye_mat_dir / f"{_iris_key}.mhmat"
+        try:
+            eye_mhmat = provider_cache_path(_eye_mat_dir / f"{_iris_key}.mhmat")
+        except RuntimeError as error:
+            raise RuntimeError(
+                f"#356: iris asset {_iris_key} missing in provider cache: {error} "
+                f"(staged from makehuman_system_assets_cc0.zip, CC0)"
+            ) from error
     if not eye_mhmat.is_file():
-        raise RuntimeError(
-            f"#356: iris asset {_iris_key} missing in provider cache: {_eye_mat_dir} "
-            f"(staged from makehuman_system_assets_cc0.zip, CC0)"
-        )
+        raise RuntimeError(f"#356: iris asset {_iris_key} missing: {eye_mhmat}")
     eye_mat = make_eye_material(
         eye_mhmat,
         f"mat_makeclothes_library_eyes_{subject_id}",
@@ -8269,10 +8425,10 @@ def main():
     _hair_fitted = None
     if _hair_style:
         _hair_dir = resolve_hair_style_dir(_hair_style)
-        _hair_mhclo = _hair_dir / f"{_hair_style}.mhclo"
-        _hair_obj = _hair_dir / declared_hair_obj_file(_hair_mhclo)
-        if not _hair_mhclo.is_file() or not _hair_obj.is_file():
-            raise RuntimeError(f"#381: hair sources missing in provider cache: {_hair_dir}")
+        _hair_mhclo = provider_cache_path(_hair_dir / f"{_hair_style}.mhclo")
+        _hair_obj = provider_cache_path(
+            _hair_dir / declared_hair_obj_file(_hair_mhclo)
+        )
         _hair_lic_ok, _hair_lic_raw = hair_licence_permits(_hair_mhclo, _hair_style)
         _hair_override = hair_page_cc0_override_permits(_hair_mhclo, _hair_style)
         if not _hair_lic_ok and not _hair_override:
@@ -8288,13 +8444,19 @@ def main():
                 "page=http://www.makehumancommunity.org/clothes/mhair02.html "
                 "assumption=page_cc0_header_agpl3_this_uuid_only"
             )
-        _hair_mhmat = _hair_dir / f"{_hair_style}.mhmat"
-        _hair_png = _hair_dir / f"{_hair_style}.png"
-        if _hair_mhmat.is_file() and not _hair_png.is_file():
+        try:
+            _hair_mhmat = provider_cache_path(_hair_dir / f"{_hair_style}.mhmat")
+        except RuntimeError:
+            _hair_mhmat = None
+        try:
+            _hair_png = provider_cache_path(_hair_dir / f"{_hair_style}.png")
+        except RuntimeError:
+            _hair_png = None
+        if _hair_mhmat is not None and _hair_png is None:
             _mhmat_text = _hair_mhmat.read_text(encoding="utf-8", errors="replace")
             if re.search(r"^diffuseTexture\s+\S+", _mhmat_text, re.M):
                 print(
-                    f"HAIR_TEXTURE_SKIP {_hair_png.name} absent "
+                    f"HAIR_TEXTURE_SKIP {_hair_style}.png absent "
                     "(page listed no diffuse); using existing create_material / "
                     "role vertex color path — do not invent a texture"
                 )
@@ -8396,10 +8558,12 @@ def main():
     # behaviour, so every other bake stays byte-stable.
     if _eyebrow_style and getattr(args, "brow_form", None) != "texture":
         _brow_dir = resolve_eyebrow_style_dir(_eyebrow_style)
-        _brow_mhclo = _brow_dir / f"{_eyebrow_style}.mhclo"
-        _brow_obj = _brow_dir / declared_hair_obj_file(_brow_mhclo)
-        if not _brow_mhclo.is_file() or not _brow_obj.is_file():
-            raise RuntimeError(f"#542: eyebrow sources missing: {_brow_dir}")
+        _brow_mhclo = provider_cache_path(
+            _brow_dir / f"{_eyebrow_style}.mhclo"
+        )
+        _brow_obj = provider_cache_path(
+            _brow_dir / declared_hair_obj_file(_brow_mhclo)
+        )
         _brow_lic_ok, _brow_lic_raw = read_hair_mhclo_licence(_brow_mhclo)
         if not _brow_lic_ok:
             raise RuntimeError(
@@ -8552,10 +8716,12 @@ def main():
     _eyelash_fitted = None
     if _eyelash_style:
         _lash_dir = resolve_eyelash_style_dir(_eyelash_style)
-        _lash_mhclo = _lash_dir / f"{_eyelash_style}.mhclo"
-        _lash_obj = _lash_dir / declared_hair_obj_file(_lash_mhclo)
-        if not _lash_mhclo.is_file() or not _lash_obj.is_file():
-            raise RuntimeError(f"#683: eyelash sources missing: {_lash_dir}")
+        _lash_mhclo = provider_cache_path(
+            _lash_dir / f"{_eyelash_style}.mhclo"
+        )
+        _lash_obj = provider_cache_path(
+            _lash_dir / declared_hair_obj_file(_lash_mhclo)
+        )
         _lash_lic_ok, _lash_lic_raw = read_hair_mhclo_licence(_lash_mhclo)
         if not _lash_lic_ok:
             raise RuntimeError(
@@ -8630,19 +8796,31 @@ def main():
         f"clinician={_is_clinician}"
     )
     _DG["mode"] = getattr(args, "garment_delete_groups", "off") or "off"
-    _sources = REPO_ROOT / ".openclinxr-local/provider-cache/garments/sources"
     _long_sleeve_style = LONG_SLEEVE_UPPER_BY_REFERENCE.get(args.reference)
     if _is_clinician and _long_sleeve_style:
-        _garment_dir = _sources / "makehuman-shirts01" / _long_sleeve_style
-        garment_obj, garment_mhclo = _garment_dir / "sweater_fisherman.obj", _garment_dir / "toigo_fisherman_sweater.mhclo"
+        _garment_dir = pathlib.Path(
+            f"garments/sources/makehuman-shirts01/{_long_sleeve_style}"
+        )
+        garment_obj = provider_cache_path(_garment_dir / "sweater_fisherman.obj")
+        garment_mhclo = provider_cache_path(
+            _garment_dir / "toigo_fisherman_sweater.mhclo"
+        )
         _upper_lib_name, _upper_kind = "makeclothes_library_fisherman_sweater", "scrub"
     elif _is_clinician:
-        _garment_dir = _sources / "makehuman-community-scrub-shirt"
-        garment_obj, garment_mhclo = _garment_dir / "Scrub_Shirt.obj", _garment_dir / "Scrub_Shirt.mhclo"
+        _garment_dir = pathlib.Path(
+            "garments/sources/makehuman-community-scrub-shirt"
+        )
+        garment_obj = provider_cache_path(_garment_dir / "Scrub_Shirt.obj")
+        garment_mhclo = provider_cache_path(_garment_dir / "Scrub_Shirt.mhclo")
         _upper_lib_name, _upper_kind = "makeclothes_library_scrub_shirt", "scrub"
     else:
-        _garment_dir = _sources / "makehuman-shirts01/toigo_basic_tucked_t-shirt"
-        garment_obj, garment_mhclo = _garment_dir / "t_shirt_basic_tucked.obj", _garment_dir / "toigo_basic_tucked_t-shirt.mhclo"
+        _garment_dir = pathlib.Path(
+            "garments/sources/makehuman-shirts01/toigo_basic_tucked_t-shirt"
+        )
+        garment_obj = provider_cache_path(_garment_dir / "t_shirt_basic_tucked.obj")
+        garment_mhclo = provider_cache_path(
+            _garment_dir / "toigo_basic_tucked_t-shirt.mhclo"
+        )
         _upper_lib_name, _upper_kind = "makeclothes_library_toigo_t_shirt", "closed_casual"
     garment_mhclo = pathlib.Path(args.upper_mhclo) if args.upper_mhclo else garment_mhclo
     if args.upper_mhclo:
@@ -8663,8 +8841,11 @@ def main():
         from bl_ext.user_default.mpfb.entities.clothes.mhclo import Mhclo as _MhcloPre  # noqa: E402
         from bl_ext.user_default.mpfb.services.clothesservice import ClothesService as _ClothesPre  # noqa: E402
 
-        _pants_dir = _sources / "makehuman-community-scrub-pants"
-        pants_obj, pants_mhclo = _pants_dir / "Scrub_Pants.obj", _pants_dir / "Scrub_Pants.mhclo"
+        _pants_dir = pathlib.Path(
+            "garments/sources/makehuman-community-scrub-pants"
+        )
+        pants_obj = provider_cache_path(_pants_dir / "Scrub_Pants.obj")
+        pants_mhclo = provider_cache_path(_pants_dir / "Scrub_Pants.mhclo")
         _lower_lib_name = "makeclothes_library_scrub_pants"
     else:
         if _ref_lower == MISSING_FEMALE_COVERING_LOWER:
@@ -8681,8 +8862,10 @@ def main():
             "elvs_jeans_bootcut": ("makehuman-pants02/clothes/elvs_jeans_bootcut", "mens_elv_jeans1f.obj", "elvs_jeans_bootcut.mhclo", "makeclothes_library_bootcut_jeans_pants"),
             FEMALE_COVERING_LOWER: ("makehuman-pants02/clothes/punkduck_female_tight_jeans", "tightjeans.obj", "punkduck_female_tight_jeans.mhclo", "makeclothes_library_female_tight_jeans_pants"),
         }.get(_ref_lower, ("makehuman-pants02/clothes/elvs_jeans_straight_leg", "mens_elv_jeans2slf.obj", "elvs_jeans_straight_leg.mhclo", "makeclothes_library_straight_leg_jeans_pants"))
-        _pants_dir = _sources / _lower_parts[0]
-        pants_obj, pants_mhclo, _lower_lib_name = _pants_dir / _lower_parts[1], _pants_dir / _lower_parts[2], _lower_parts[3]
+        _pants_dir = pathlib.Path(f"garments/sources/{_lower_parts[0]}")
+        pants_obj = provider_cache_path(_pants_dir / _lower_parts[1])
+        pants_mhclo = provider_cache_path(_pants_dir / _lower_parts[2])
+        _lower_lib_name = _lower_parts[3]
     pants_mhclo = pathlib.Path(args.lower_mhclo) if args.lower_mhclo else pants_mhclo
     if args.lower_mhclo:
         pants_obj, _pants_dir = _garment_delete_group("obj", mhclo_path=pants_mhclo), pants_mhclo.parent
@@ -8695,9 +8878,19 @@ def main():
     shoe_kind = SHOE_BY_REFERENCE.get(args.reference)
     if shoe_kind is None:
         raise RuntimeError(f"#333: no footwear mapped for reference {args.reference!r}")
-    _shoes_dir = _sources / "makehuman-shoes01" / shoe_kind
-    shoe_mhclo = pathlib.Path(args.shoe_mhclo) if args.shoe_mhclo else next(_shoes_dir.glob("*.mhclo"), None)
-    shoe_obj = _garment_delete_group("obj", mhclo_path=shoe_mhclo) if args.shoe_mhclo else next(_shoes_dir.glob("*.obj"), None)
+    _shoes_dir = pathlib.Path(
+        f"garments/sources/makehuman-shoes01/{shoe_kind}"
+    )
+    shoe_mhclo = (
+        pathlib.Path(args.shoe_mhclo)
+        if args.shoe_mhclo
+        else provider_cache_glob(_shoes_dir, "*.mhclo")[0]
+    )
+    shoe_obj = (
+        _garment_delete_group("obj", mhclo_path=shoe_mhclo)
+        if args.shoe_mhclo
+        else provider_cache_glob(_shoes_dir, "*.obj")[0]
+    )
     if args.shoe_mhclo:
         _shoes_dir = shoe_mhclo.parent
     for _slot_source in (garment_obj, garment_mhclo, pants_obj, pants_mhclo, shoe_obj, shoe_mhclo):
@@ -8757,10 +8950,14 @@ def main():
     # .mhmat via the generic make_material_from_mhmat path (same #340/#356 shape
     # as the eyes). Do NOT also extract helper teeth/tongue below ("do not do
     # both"): HM08_FEATURE_HELPER_GROUPS leaves those rails retired.
-    _teeth_mhclo = REPO_ROOT / TEETH_MHCLO
-    _tongue_mhclo = REPO_ROOT / TONGUE_MHCLO
-    _teeth_obj = _teeth_mhclo.parent / declared_hair_obj_file(_teeth_mhclo)
-    _tongue_obj = _tongue_mhclo.parent / declared_hair_obj_file(_tongue_mhclo)
+    _teeth_mhclo = provider_cache_path(TEETH_MHCLO)
+    _tongue_mhclo = provider_cache_path(TONGUE_MHCLO)
+    _teeth_obj = provider_cache_path(
+        TEETH_MHCLO.parent / declared_hair_obj_file(_teeth_mhclo)
+    )
+    _tongue_obj = provider_cache_path(
+        TONGUE_MHCLO.parent / declared_hair_obj_file(_tongue_mhclo)
+    )
     for _p in (_teeth_mhclo, _teeth_obj, _tongue_mhclo, _tongue_obj):
         if not _p.is_file():
             raise RuntimeError(f"CC0 teeth/tongue sources missing: {_p} (stage from makehuman_system_assets_cc0.zip)")
@@ -9534,14 +9731,11 @@ def main():
     # refs (max 13,351) are all < 13,380, so it fits the helper-stripped basemesh;
     # the open-front cut leaves the scrub shirt visible beneath.
     if (args.actor_role or "").lower() == "physician":
-        _coat_dir = (
-            REPO_ROOT
-            / ".openclinxr-local/provider-cache/garments/sources/makehuman-community-crude-labcoat-female"
+        _coat_dir = pathlib.Path(
+            "garments/sources/makehuman-community-crude-labcoat-female"
         )
-        coat_obj = _coat_dir / "crudelabcoatopen.obj"
-        coat_mhclo = _coat_dir / "crudelabcoatopen.mhclo"
-        if not coat_obj.is_file() or not coat_mhclo.is_file():
-            raise RuntimeError(f"lab coat sources missing in provider cache: {_coat_dir}")
+        coat_obj = provider_cache_path(_coat_dir / "crudelabcoatopen.obj")
+        coat_mhclo = provider_cache_path(_coat_dir / "crudelabcoatopen.mhclo")
         _coat_lic_ok, _coat_lic_raw = read_hair_mhclo_licence(coat_mhclo)
         if not _coat_lic_ok:
             raise RuntimeError(

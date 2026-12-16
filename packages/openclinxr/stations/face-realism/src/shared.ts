@@ -5,7 +5,7 @@
 // name no case: every per-case value is read from that record at runtime.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { repoRoot } from "@openclinxr/factory-station-core/runner";
 
@@ -79,6 +79,9 @@ export const CASE_INPUTS_REL =
 export const ASSET_STORE_ROOT = "/Volumes/files/openclinxr-assets/store";
 export const FACE_REALISM_STORE_ENV_VAR = "OPENCLINXR_FACE_REALISM_STORE";
 export const FACE_REALISM_STORE_REL = "face-realism";
+export const FACE_REALISM_SHAPE_CLAUSES_STORE_ENV_VAR =
+  "OPENCLINXR_FACE_REALISM_SHAPE_CLAUSES_STORE";
+export const FACE_REALISM_SHAPE_CLAUSES_STORE_REL = "face-realism-shape-clauses";
 
 export type FaceRealismManifestEntry = {
   path: string;
@@ -148,24 +151,42 @@ export function resolveFaceRealismStore(): string {
   return path.join(resolveAssetStoreRoot(), FACE_REALISM_STORE_REL);
 }
 
-/** Fail closed before a stage uses any staged input. Every manifest member is
- * checked so a partial bundle cannot accidentally work for only one case. */
-export function verifyFaceRealismInputs(storeDir = resolveFaceRealismStore()): FaceRealismManifest {
+/** Resolve the carved shape-clause fixture bundle. Kept separate from the
+ * tone-report-pinned face-realism bundle so its manifest hash cannot drift. */
+export function resolveFaceRealismShapeClausesStore(): string {
+  const env = process.env[FACE_REALISM_SHAPE_CLAUSES_STORE_ENV_VAR];
+  if (env !== undefined && env !== "") {
+    if (!path.isAbsolute(env)) {
+      throw new Error(
+        `[face-realism-shape-clauses-store] refusing non-absolute ${FACE_REALISM_SHAPE_CLAUSES_STORE_ENV_VAR}: ${env}`,
+      );
+    }
+    return env;
+  }
+  return path.join(resolveAssetStoreRoot(), FACE_REALISM_SHAPE_CLAUSES_STORE_REL);
+}
+
+function verifyManifestInputs(
+  storeDir: string,
+  label: string,
+  allowMaskSource: boolean,
+): FaceRealismManifest {
   const manifestPath = path.join(storeDir, "manifest.json");
   if (!existsSync(manifestPath)) {
-    throw new Error(`[face-realism-store] missing path ${manifestPath}`);
+    throw new Error(`[${label}] missing path ${manifestPath}`);
   }
   const doc = JSON.parse(readFileSync(manifestPath, "utf8")) as Partial<FaceRealismManifest>;
   if (doc.version !== 1 || !Array.isArray(doc.files)) {
-    throw new Error(`[face-realism-store] invalid manifest ${manifestPath}`);
+    throw new Error(`[${label}] invalid manifest ${manifestPath}`);
   }
   if (
+    allowMaskSource &&
     doc.maskSource !== undefined &&
     (typeof doc.maskSource.bundle !== "string" ||
       typeof doc.maskSource.source !== "string" ||
       typeof doc.maskSource.toneReportRebaselined !== "string")
   ) {
-    throw new Error(`[face-realism-store] invalid maskSource in ${manifestPath}`);
+    throw new Error(`[${label}] invalid maskSource in ${manifestPath}`);
   }
   const seenPaths = new Set<string>();
   for (const entry of doc.files) {
@@ -179,30 +200,42 @@ export function verifyFaceRealismInputs(storeDir = resolveFaceRealismStore()): F
       entry.bytes < 0 ||
       typeof entry.source !== "string"
     ) {
-      throw new Error(`[face-realism-store] invalid manifest entry in ${manifestPath}`);
+      throw new Error(`[${label}] invalid manifest entry in ${manifestPath}`);
     }
     if (seenPaths.has(entry.path)) {
-      throw new Error(`[face-realism-store] duplicate manifest path ${entry.path}`);
+      throw new Error(`[${label}] duplicate manifest path ${entry.path}`);
     }
     seenPaths.add(entry.path);
     const abs = path.join(storeDir, entry.path);
     if (!existsSync(abs) || !statSync(abs).isFile()) {
-      throw new Error(`[face-realism-store] missing path ${abs}`);
+      throw new Error(`[${label}] missing path ${abs}`);
     }
     const actualBytes = statSync(abs).size;
     if (actualBytes !== entry.bytes) {
       throw new Error(
-        `[face-realism-store] byte-size mismatch at ${abs}: expected ${entry.bytes}, actual ${actualBytes}`,
+        `[${label}] byte-size mismatch at ${abs}: expected ${entry.bytes}, actual ${actualBytes}`,
       );
     }
     const actualHash = sha256File(abs);
     if (actualHash !== entry.sha256) {
       throw new Error(
-        `[face-realism-store] hash mismatch at ${abs}: expected ${entry.sha256}, actual ${actualHash}`,
+        `[${label}] hash mismatch at ${abs}: expected ${entry.sha256}, actual ${actualHash}`,
       );
     }
   }
   return doc as FaceRealismManifest;
+}
+
+/** Fail closed before a stage uses any staged input. Every manifest member is
+ * checked so a partial bundle cannot accidentally work for only one case. */
+export function verifyFaceRealismInputs(storeDir = resolveFaceRealismStore()): FaceRealismManifest {
+  return verifyManifestInputs(storeDir, "face-realism-store", true);
+}
+
+export function verifyFaceRealismShapeClausesInputs(
+  storeDir = resolveFaceRealismShapeClausesStore(),
+): FaceRealismManifest {
+  return verifyManifestInputs(storeDir, "face-realism-shape-clauses-store", false);
 }
 
 /**
@@ -274,10 +307,14 @@ export function sha256File(absPath: string): string {
   return sha256Bytes(readFileSync(absPath));
 }
 
-export function runMisePython(args: string[], timeoutMs: number): string {
+export function runMisePython(
+  args: string[],
+  timeoutMs: number,
+  envOverrides: Record<string, string> = {},
+): string {
   const raw = execFileSync("mise", [...misePythonArgv(), ...args], {
     cwd: repoRoot(),
-    env: sanitizedFaceRealismEnv(),
+    env: { ...sanitizedFaceRealismEnv(), ...envOverrides },
     timeout: timeoutMs,
   });
   return String(raw);

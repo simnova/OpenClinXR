@@ -19,26 +19,28 @@ import {
   type Stage4FaceFit,
 } from "./fit-bake.js";
 import {
-  resolveAssetStoreRoot,
   browFormArgv,
   caseValue,
   emptyStageRecord,
   entryString,
   FACE_GATE_MODEL_REL,
+  FACE_REALISM_SHAPE_CLAUSES_STORE_ENV_VAR,
   FIT_DIR_REL,
   FIT_REL,
   MATERIALIZE_REL,
   R3_REPORT_REL,
-  readJsonFile,
+  resolveAssetStoreRoot,
   resolveBlender,
+  resolveFaceRealismShapeClausesStore,
   runMisePython,
   runPositionDriver,
-  sanitizedFaceRealismEnv,
   SHAPE_REL,
-  sha256File,
   type StageGate,
   type StageIO,
   type StageRecord,
+  sanitizedFaceRealismEnv,
+  sha256File,
+  verifyFaceRealismShapeClausesInputs,
 } from "./shared.js";
 
 /**
@@ -57,11 +59,75 @@ export function stage4OutputStem(caseRec: Record<string, unknown>, caseId?: stri
   const argv = caseValue<string[]>(caseRec, "materializer_argv");
   const tokenAfter = (flag: string): string => {
     const i = argv.indexOf(flag);
-    return i >= 0 && typeof argv[i + 1] === "string" ? argv[i + 1]! : "";
+    const token = i >= 0 ? argv[i + 1] : undefined;
+    return typeof token === "string" ? token : "";
   };
   const subject = tokenAfter("--reference") || tokenAfter("--eye-colour-reference");
   const base = caseId || subject || "stage4";
   return `${base.replace(/[^A-Za-z0-9._-]+/g, "_")}-lidconform`;
+}
+
+/**
+ * Narrow argv-builder for the stage-4 Blender bake (test seam).
+ * Fail-closed: --python-exit-code 1 turns a materializer traceback
+ * into a nonzero Blender exit instead of a silent zero-exit bake.
+ */
+export function buildStage4BlenderArgv(materialize: string, bakeArgv: string[]): string[] {
+  return ["--background", "--python-exit-code", "1", "--python", materialize, "--", ...bakeArgv];
+}
+
+function blenderOutputText(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (value instanceof Buffer) return value.toString("utf8");
+  if (value instanceof Uint8Array) return Buffer.from(value).toString("utf8");
+  return "";
+}
+
+/**
+ * Exception message for a failed Blender bake: the last traceback line
+ * from captured stdout/stderr, falling back to the exec error message.
+ */
+export function blenderExceptionLine(error: unknown): string {
+  const err = error as { stdout?: unknown; stderr?: unknown; message?: unknown } | null;
+  const outputChunks: string[] = [];
+  if (err?.stdout !== undefined) {
+    const text = blenderOutputText(err.stdout);
+    if (text.length > 0) outputChunks.push(text);
+  }
+  if (err?.stderr !== undefined) {
+    const text = blenderOutputText(err.stderr);
+    if (text.length > 0) outputChunks.push(text);
+  }
+  const outputLines = outputChunks
+    .join("\n")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+  const pythonException = outputLines.findLast((line) =>
+    /^(?:[A-Za-z_][\w.]*(?:Error|Exception|Exit|Interrupt))(?::|$)/.test(line),
+  );
+  if (pythonException !== undefined) return pythonException.slice(0, 300);
+  const lastOutputLine = outputLines.at(-1);
+  if (lastOutputLine !== undefined) return lastOutputLine.slice(0, 300);
+  if (err?.message !== undefined) return String(err.message).slice(-300);
+  if (error !== null && error !== undefined) return String(error).slice(-300);
+  return "blender bake failed with no output";
+}
+
+export function blenderFailureLogTail(error: unknown): string {
+  const err = error as { stdout?: unknown; stderr?: unknown; message?: unknown } | null;
+  const chunks: string[] = [];
+  if (err?.stdout !== undefined) {
+    const text = blenderOutputText(err.stdout);
+    if (text.length > 0) chunks.push(text);
+  }
+  if (err?.stderr !== undefined) {
+    const text = blenderOutputText(err.stderr);
+    if (text.length > 0) chunks.push(text);
+  }
+  if (err?.message !== undefined) chunks.push(String(err.message));
+  else if (error !== null && error !== undefined) chunks.push(String(error));
+  return chunks.join("\n").slice(-200_000);
 }
 
 export function runStage4(caseRec: Record<string, unknown>, outDir: string, caseId?: string): StageRecord {
@@ -143,7 +209,7 @@ export function runStage4(caseRec: Record<string, unknown>, outDir: string, case
         ];
   let stdout = "";
   try {
-    const raw = execFileSync(resolveBlender(), ["--background", "--python", materialize, "--", ...argv], {
+    const raw = execFileSync(resolveBlender(), buildStage4BlenderArgv(materialize, argv), {
       cwd: repoRoot(),
       env: sanitizedFaceRealismEnv(),
       timeout: 3_600_000,
@@ -151,15 +217,17 @@ export function runStage4(caseRec: Record<string, unknown>, outDir: string, case
     });
     stdout = String(raw);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    const tail = message.slice(-2000);
-    writeFileSync(path.join(outDir, "stage4-blender.log"), tail);
+    const logTail = blenderFailureLogTail(error);
+    writeFileSync(
+      path.join(outDir, "stage4-blender.log"),
+      logTail.length > 0 ? logTail : String(error).slice(-2000),
+    );
     return {
       ...rec,
       inputs: rec.inputs,
       ran: false,
       blocked: true,
-      blockReason: `materializer bake failed: ${message.slice(0, 300)}`,
+      blockReason: `materializer bake failed: ${blenderExceptionLine(error)}`,
       wanted: `${MATERIALIZE_REL} with the recorded bake argv completing to --output`,
       gate: { pass: false, detail: "bake did not complete" },
       wallSeconds: (Date.now() - t0) / 1000,
@@ -370,10 +438,24 @@ export function runStage7(
     };
   }
   const shapeScript = path.join(repoRoot(), SHAPE_REL);
+  const shapeStore = resolveFaceRealismShapeClausesStore();
+  const shapeManifest = verifyFaceRealismShapeClausesInputs(shapeStore);
+  const shapeInputs: StageIO[] = [
+    {
+      path: path.join(shapeStore, "manifest.json"),
+      sha256: sha256File(path.join(shapeStore, "manifest.json")),
+    },
+    ...shapeManifest.files.map((entry) => ({
+      path: path.join(shapeStore, entry.path),
+      sha256: entry.sha256,
+    })),
+  ];
   let shapeRc = -1;
   let shapeStdout = "";
   try {
-    shapeStdout = runMisePython([shapeScript, "--verify"], 300_000);
+    shapeStdout = runMisePython([shapeScript, "--verify"], 300_000, {
+      [FACE_REALISM_SHAPE_CLAUSES_STORE_ENV_VAR]: shapeStore,
+    });
     shapeRc = 0;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -478,6 +560,7 @@ export function runStage7(
   rec.argv = ["--verify"];
   rec.note =
     "face-gate/shape run as r2 did; lid G1/G4 derive from the stage-4 record; catch-light is report-only; a sibling card makes the checks case-driven";
+  rec.inputs = shapeInputs;
   rec.outputs = [{ path: shapeOut, sha256: sha256File(shapeOut) }];
   rec.ran = true;
   rec.gate = {

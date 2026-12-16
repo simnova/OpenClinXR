@@ -40,7 +40,12 @@ import numpy as np
 from PIL import Image
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-FIX = os.path.join(SCRIPT_DIR, "fixtures")
+SHAPE_STORE_ENV = "OPENCLINXR_FACE_REALISM_SHAPE_CLAUSES_STORE"
+SHAPE_STORE_DEFAULT = "/Volumes/files/openclinxr-assets/store/face-realism-shape-clauses"
+TRACKED_FIX = os.path.join(SCRIPT_DIR, "fixtures")
+STAGED_FIX = os.path.join(
+    os.environ.get(SHAPE_STORE_ENV) or SHAPE_STORE_DEFAULT, "fixtures"
+)
 GATE_DIR = os.path.normpath(os.path.join(SCRIPT_DIR, "..", "face-gate"))
 REPORT_FILE = os.path.join(SCRIPT_DIR, "shape-report.json")
 FRAME_FILE = os.path.join(SCRIPT_DIR, "tint-box-frame.json")
@@ -124,12 +129,12 @@ def plant_measure(eye_rgb):
 
 
 def verify():
-    pre = load_rgb(os.path.join(FIX, "tint-pre.png"))
+    pre = load_rgb(os.path.join(TRACKED_FIX, "tint-pre.png"))
     out = {}
     for name in ("tint-known-good", "tint-known-bad"):
-        out[name] = tint_measure(pre, load_rgb(os.path.join(FIX, name + ".png")))
+        out[name] = tint_measure(pre, load_rgb(os.path.join(STAGED_FIX, name + ".png")))
     for name in ("lid-known-good", "lid-known-bad"):
-        rgb = load_rgb(os.path.join(FIX, name + ".png"))
+        rgb = load_rgb(os.path.join(STAGED_FIX, name + ".png"))
         out[name] = lid_measure(rgb)
         out[name.replace("lid-", "plant-on-")] = plant_measure(rgb)
     return out

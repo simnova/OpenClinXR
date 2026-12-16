@@ -516,25 +516,25 @@
    },
     "stage4_known_good": {
       "assets": {
-       "value": "lid-conform-any/r2-canthus/body2-lidconform.glb",
-       "source": "tools/openclinxr/asset-pipeline/realism-head/lid-conform/any-subject-report.json:bake.newGlb.path (re-pinned tsk_b85fc19dac1bc8cc post-canthus)"
+       "value": "lid-conform-any/sweep-2026-12-15/body2-lidconform.glb",
+       "source": "store copy of face-station-cases/body2/run25 stage-4 output (prod-sweep R2-F1/R2-F2 re-pin; graded at native resolution, positions equal run24)"
       },
        "sha256": {
-        "value": "50f2d7081c5aabe81ac4668a0ac40885b1ac8ea126d193bcc0b8270624a25666",
-        "source": "face-station-cases/body2/run6/body2-lidconform.glb (tsk_68c071233175cae2 run A; post-browform bake bytes)"
+        "value": "3f2d981b9af2e5445a1686bd624231a890e626331906d84c81c0053c1fcc9190",
+        "source": "face-station-cases/body2/run25 stage-4 output bytes (prod-sweep re-pin; was run6, 50f2d7081c5a)"
        }
      },
     "stage4_position_known_good": {
-     "source": "post-canthus bake record: tools/openclinxr/evidence/second-subject/second-subject-r3-report.json:body2.runs.r3-run1.stages[3] (fresh bakes equal it per rechain-report.json:G5)",
+     "source": "body2 run25 stage-4 bake (prod-sweep re-pin after the per-file provider cache and the island-restricted inner-mouth mask; was r3-run1)",
      "value": {
       "glb": {
-       "assets": "face-station-cases/body2/r3-run1/body2-lidconform.glb",
-       "sha256": "92d51c44851b5a3dfe760c813a62720381494d3dc2c09ab6c7b626eede335e90",
-       "source": "tools/openclinxr/evidence/second-subject/second-subject-r3-report.json:body2.runs.r3-run1.stages[3].outputs[0] (path and sha256)"
+       "assets": "lid-conform-any/sweep-2026-12-15/body2-lidconform.glb",
+       "sha256": "3f2d981b9af2e5445a1686bd624231a890e626331906d84c81c0053c1fcc9190",
+       "source": "face-station-cases/body2/run25 stage-4 output (prod-sweep re-pin; was r3-run1, 92d51c44851b)"
       },
        "body": {
         "value": "mpfb_adult_male_street_casual_body",
-        "source": "tools/openclinxr/evidence/second-subject/second-subject-r3-report.json:body2.runs.r3-run1.stages[3].positionFallback.oursBody"
+        "source": "body2 run25 stage-4 positionFallback.oursBody"
        }
       }
      },
