@@ -18,7 +18,8 @@ when-to-use: "ox is down, ox not working, model is broken, dispatch died, 0 byte
 > | `opencode run -m opencode/muse-spark-1.3-contributor-free` | fails: `provider.no-route` |
 > | `grok -p --model muse-spark-openrouter` / `opencode run -m openrouter/meta/muse-spark-1.3-contributor` | works, paid per token: second rung |
 >
-> Order: (1) grok CLI `muse-ember-go` (was `muse-spark-1-go`, deprecated 12-16); (2) `muse-spark-openrouter`; (3) Codex `gpt-5.6-sol` last.
+> COST CEILING (operator 2026-12-16, GUARD_SAFETY D15): execution workers average at most muse-spark-1.3's price ($1.25 in / $4.25 out per Mtok), on OpenCode Go or its free tier. Grok 4.7 on the grok CLI is for review only. Codex is not an execution rung.
+> Order: (1) `opencode --standalone run --model opencode/muse-ember-1.1-free` (free quota runs out fast); (2) `opencode-go/muse-ember-1.1` (`--session ses_<id>` keeps context); (3) grok CLI `muse-ember-go` (the same Go model through grok). `opencode-go/muse-spark-1.3` and `-1.1-free` on Go return no-route (probed 12-16).
 > Launch shape (from the skin lane): `direnv exec <repo> env OPENCLINXR_WORKER=1 GROK_SUBAGENTS=1
 > OPENCLINXR_RAW_GROK_SANCTIONED=1 grok -p "$(cat brief.md)" --model muse-spark-1-go --output-format json
 > --max-turns N --cwd <worktree> [--resume <sid>] </dev/null`, in a terminal tab. Wrap it in a run-until loop that resumes the

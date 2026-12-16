@@ -21,3 +21,4 @@ D11 MPFB is first-class: Anny for case-driven phenotype, MPFB for rig, face shap
 D12 capture graded wins and publish them; never publish an ungraded image.
 D13 the authoring LLM may choose at random; the pick is seeded and recorded in the case definition.
 D14 generative motion and lip-sync are unlocked; explore in cagematch areas.
+D15 (2026-12-16) execution workers, new or starting net-new work, run on OpenCode Go (or OpenCode's free tier) at an average cost no higher than muse-spark-1.3 ($1.25 in / $4.25 out per Mtok; ~/.cache/opencode/models.json). Route: opencode/muse-ember-1.1-free, then opencode-go/muse-ember-1.1. No Codex or Grok model executes. Grok 4.7 on the grok CLI may review.
