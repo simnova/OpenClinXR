@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "file": "mpfb-ob-patient-aisha.glb",
+    "bytes": 57626292,
+    "sha256": "d6438372e74606899f6d95bf63848e5180c2a4bd796cee76c8e1a583a1c9eee0"
+  },
+  "anatomyProfile": "mpfb-ob-patient-aisha.profile",
+  "tiers": {
+    "room": {
+      "url": "tiers/room.glb",
+      "triangles": 92478,
+      "mode": "geometry-and-textures",
+      "bytes": 23352816,
+      "sha256": "37196377b03a7dda936c4d37aaea4955f570ee6d9e35cd9eae15683b09bd0381"
+    },
+    "approach": {
+      "url": "tiers/approach.glb",
+      "triangles": 108352,
+      "mode": "geometry-and-textures",
+      "bytes": 23448064,
+      "sha256": "e8e98fa3ccb2680172bdd2c92875905c708dbd749ce7bfa0afd8bc1a9d809b54"
+    },
+    "full": {
+      "url": "tiers/full.glb",
+      "triangles": 174494,
+      "mode": "source",
+      "bytes": 57626292,
+      "sha256": "d6438372e74606899f6d95bf63848e5180c2a4bd796cee76c8e1a583a1c9eee0"
+    }
+  },
+  "regions": {},
+  "unavailableRegions": [],
+  "roomSatisfiedRegions": [],
+  "initialTier": "room",
+  "inspectionFallbackTier": "full"
+}

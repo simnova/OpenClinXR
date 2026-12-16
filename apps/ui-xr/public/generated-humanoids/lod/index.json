@@ -1,3 +1,10 @@
 {
-  "stems": []
+  "stems": [
+    "mpfb-clinical-nurse-adult",
+    "mpfb-family-partner-adult",
+    "mpfb-gown-ed-robert-hayes",
+    "mpfb-ob-patient-aisha",
+    "mpfb-peds-nurse-kevin",
+    "mpfb-street-adult-male"
+  ]
 }

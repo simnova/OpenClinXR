@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   checkRuntimeHumanoidReachability, liveCastAssetPaths, NON_CAST_RUNTIME_ROLES,
@@ -84,5 +86,41 @@ describe("every published humanoid is cast or declared", () => {
     expect(withReal, "the real resolver must produce a cast").toBeGreaterThan(0);
     expect(withEmpty, "an empty resolver must produce an empty cast — otherwise the population is "
       + "coming from somewhere other than the injected resolver").toBe(0);
+  });
+
+  it("(6) every shipped body-LOD catalog is listed, belongs to a live-cast GLB, and matches its bytes", () => {
+    // The runtime swaps a live actor onto room/approach geometry by mesh name and loads the shipped GLB
+    // itself for the full tier, so a catalog built from older bytes swaps in a body that no longer
+    // matches. A re-shipped cast GLB must rebuild its catalog (stations/humanoid-lod build.mjs) or drop
+    // its stem from lod/index.json.
+    const lod = join(REPO, "apps/ui-xr/public/generated-humanoids/lod");
+    const { stems } = JSON.parse(readFileSync(join(lod, "index.json"), "utf8")) as { stems: string[] };
+    const dirs = readdirSync(lod, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+    const live = liveCastAssetPaths(cast);
+    const problems = [
+      ...dirs.filter((dir) => !stems.includes(dir)).map((dir) => `${dir}: catalog directory not in lod/index.json`),
+      ...stems.flatMap((stem) => {
+        const glb = join(REPO, "apps/ui-xr/public/generated-humanoids", `${stem}.glb`);
+        const manifest = join(lod, stem, "manifest.json");
+        if (!existsSync(glb) || !existsSync(manifest)) return [`${stem}: needs ${stem}.glb and lod/${stem}/manifest.json`];
+        const catalog = JSON.parse(readFileSync(manifest, "utf8")) as {
+          source: { sha256: string };
+          tiers: Record<string, { url: string; sha256: string }>;
+        };
+        const out: string[] = [];
+        if (![...live].some((asset) => asset.endsWith(`/${stem}.glb`))) out.push(`${stem}: not reached by the live cast`);
+        const sha = createHash("sha256").update(readFileSync(glb)).digest("hex");
+        if (catalog.source.sha256 !== sha) out.push(`${stem}: catalog source ${catalog.source.sha256.slice(0, 12)} != shipped ${sha.slice(0, 12)}`);
+        for (const tier of ["room", "approach"]) {
+          const entry = catalog.tiers[tier];
+          const file = entry ? join(lod, stem, entry.url) : "";
+          if (!entry || !existsSync(file)) out.push(`${stem}: ${tier} tier missing`);
+          else if (createHash("sha256").update(readFileSync(file)).digest("hex") !== entry.sha256) out.push(`${stem}: ${tier} bytes != manifest`);
+        }
+        if (existsSync(join(lod, stem, "tiers/full.glb"))) out.push(`${stem}: tiers/full.glb duplicates the shipped GLB; delete it`);
+        return out;
+      }),
+    ];
+    expect(problems, problems.join("\n")).toEqual([]);
   });
 });

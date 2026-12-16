@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "file": "mpfb-family-partner-adult.glb",
+    "bytes": 79093092,
+    "sha256": "31ccb156134b0ab9ea93df44891ebf4331023030b4033270cd54aa91154d8b28"
+  },
+  "anatomyProfile": "mpfb-family-partner-adult.profile",
+  "tiers": {
+    "room": {
+      "url": "tiers/room.glb",
+      "triangles": 91928,
+      "mode": "geometry-and-textures",
+      "bytes": 24219164,
+      "sha256": "14f179e95aafa6a6f8d1beb199f75f6fd29fbe9aecb1f149dfd3791ca5313b5c"
+    },
+    "approach": {
+      "url": "tiers/approach.glb",
+      "triangles": 107452,
+      "mode": "geometry-and-textures",
+      "bytes": 24312312,
+      "sha256": "ab3f859c62825df25e15e1d1bec50c2c8556b542d4d1ce7e11096ad30d4a6c83"
+    },
+    "full": {
+      "url": "tiers/full.glb",
+      "triangles": 172370,
+      "mode": "source",
+      "bytes": 79093092,
+      "sha256": "31ccb156134b0ab9ea93df44891ebf4331023030b4033270cd54aa91154d8b28"
+    }
+  },
+  "regions": {},
+  "unavailableRegions": [],
+  "roomSatisfiedRegions": [],
+  "initialTier": "room",
+  "inspectionFallbackTier": "full"
+}

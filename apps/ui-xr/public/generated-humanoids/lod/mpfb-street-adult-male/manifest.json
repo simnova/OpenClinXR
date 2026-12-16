@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "file": "mpfb-street-adult-male.glb",
+    "bytes": 43729992,
+    "sha256": "10fa6dcad0a8801899aae32eb35e2391e8e290836fdcd8617b981b56a712d327"
+  },
+  "anatomyProfile": "mpfb-street-adult-male.profile",
+  "tiers": {
+    "room": {
+      "url": "tiers/room.glb",
+      "triangles": 119942,
+      "mode": "geometry-and-textures",
+      "bytes": 26828172,
+      "sha256": "f81234fbe853e455655b8aa53f40db83e27143e1e753d8e28a1e03a2ce9ed5ad"
+    },
+    "approach": {
+      "url": "tiers/approach.glb",
+      "triangles": 135516,
+      "mode": "geometry-and-textures",
+      "bytes": 26921620,
+      "sha256": "a6f62a0828d71f49ce1c626d67b005034c215a75538ac94372975c17bb815ea0"
+    },
+    "full": {
+      "url": "tiers/full.glb",
+      "triangles": 202748,
+      "mode": "source",
+      "bytes": 43729992,
+      "sha256": "10fa6dcad0a8801899aae32eb35e2391e8e290836fdcd8617b981b56a712d327"
+    }
+  },
+  "regions": {},
+  "unavailableRegions": [],
+  "roomSatisfiedRegions": [],
+  "initialTier": "room",
+  "inspectionFallbackTier": "full"
+}

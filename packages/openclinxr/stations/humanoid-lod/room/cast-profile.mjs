@@ -1,0 +1,24 @@
+// cast-profile.mjs <glb> <out.json> [approachTextureMax]: tier profile for a shipped MPFB cast GLB.
+// Gated 2026-12-15 (body-lod-gate-capture.ts) on six cast actors at 2.7 m and 6.3 m.
+// room: retain 0.15, textures 512, eyelash cards dropped, hair retain 0.6; approach: retain 0.2, hair 0.8.
+// Eyes, teeth and tongue are never decimated; eyebrow cards are kept in both tiers.
+import fs from "node:fs";
+const [src, out, approachTex = "512"] = process.argv.slice(2);
+const b = fs.readFileSync(src);
+const j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString());
+const used = new Set(j.meshes.flatMap((m) => m.primitives.map((p) => j.materials[p.material]?.name).filter(Boolean)));
+const names = [...used];
+const decimate = names.filter((n) => !/eye(?!brow|lash)|teeth|tongue/i.test(n));
+const hair = names.filter((n) => /hair/i.test(n) && !/eyebrow|eyelash/i.test(n));
+const lash = names.filter((n) => /eyelash/i.test(n));
+const by = (r) => Object.fromEntries(hair.map((n) => [n, r]));
+const profile = {
+  regions: [],
+  tiers: {
+    room: { textureMax: 512, retainRatio: 0.15, errorLimit: 0.01, decimateMaterialNames: decimate, dropMaterialNames: lash, retainRatioByMaterial: by(0.6) },
+    approach: { textureMax: Number(approachTex), retainRatio: 0.2, errorLimit: 0.01, decimateMaterialNames: decimate, retainRatioByMaterial: by(0.8) },
+  },
+};
+if (!lash.length) delete profile.tiers.room.dropMaterialNames;
+fs.writeFileSync(out, `${JSON.stringify(profile, null, 1)}\n`);
+console.log(src.split("/").pop(), "decimate", decimate.length, "hair", hair.length, "lash", lash.length, "kept", names.filter((n) => !decimate.includes(n)).join(","));

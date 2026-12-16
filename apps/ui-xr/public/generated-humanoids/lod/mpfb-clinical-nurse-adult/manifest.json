@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "file": "mpfb-clinical-nurse-adult.glb",
+    "bytes": 64911936,
+    "sha256": "ecc2238c7bb0609656cad216684f67b451d7a91550400bcfe857090d3eca31cb"
+  },
+  "anatomyProfile": "mpfb-clinical-nurse-adult.profile",
+  "tiers": {
+    "room": {
+      "url": "tiers/room.glb",
+      "triangles": 89580,
+      "mode": "geometry-and-textures",
+      "bytes": 24187824,
+      "sha256": "edd761552359c2a2a90aaa40a559a191ff87befbd417a5318f71e9475cb20dda"
+    },
+    "approach": {
+      "url": "tiers/approach.glb",
+      "triangles": 105538,
+      "mode": "geometry-and-textures",
+      "bytes": 24283576,
+      "sha256": "eae40bc7e5993b69fac36d59c556ecfbcf6ede564c9ffa2caab17ed60a4e7c46"
+    },
+    "full": {
+      "url": "tiers/full.glb",
+      "triangles": 175980,
+      "mode": "source",
+      "bytes": 64911936,
+      "sha256": "ecc2238c7bb0609656cad216684f67b451d7a91550400bcfe857090d3eca31cb"
+    }
+  },
+  "regions": {},
+  "unavailableRegions": [],
+  "roomSatisfiedRegions": [],
+  "initialTier": "room",
+  "inspectionFallbackTier": "full"
+}

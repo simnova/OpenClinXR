@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "file": "mpfb-gown-ed-robert-hayes.glb",
+    "bytes": 36754236,
+    "sha256": "72abf075188793df173fffa69d1a95a5c96fdee8273fbfd7bf56ca02ded00a12"
+  },
+  "anatomyProfile": "mpfb-gown-ed-robert-hayes.profile",
+  "tiers": {
+    "room": {
+      "url": "tiers/room.glb",
+      "triangles": 23175,
+      "mode": "geometry-and-textures",
+      "bytes": 7223264,
+      "sha256": "232d1891a389c0da70b4ac4b892a5bb2b40835fb8e33302be8832223f4162020"
+    },
+    "approach": {
+      "url": "tiers/approach.glb",
+      "triangles": 24386,
+      "mode": "geometry-and-textures",
+      "bytes": 7230532,
+      "sha256": "ec94a37b5e8993b19013588db3632524dabf8fb42b2d3428a8e412001d5df13f"
+    },
+    "full": {
+      "url": "tiers/full.glb",
+      "triangles": 43666,
+      "mode": "source",
+      "bytes": 36754236,
+      "sha256": "72abf075188793df173fffa69d1a95a5c96fdee8273fbfd7bf56ca02ded00a12"
+    }
+  },
+  "regions": {},
+  "unavailableRegions": [],
+  "roomSatisfiedRegions": [],
+  "initialTier": "room",
+  "inspectionFallbackTier": "full"
+}

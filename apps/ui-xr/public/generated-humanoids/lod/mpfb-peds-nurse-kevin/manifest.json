@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "file": "mpfb-peds-nurse-kevin.glb",
+    "bytes": 49472056,
+    "sha256": "fc34d42a31bd2156816305fc78f4d27a3a14f04d91117041f7a7c93ec7a983e3"
+  },
+  "anatomyProfile": "mpfb-peds-nurse-kevin.profile",
+  "tiers": {
+    "room": {
+      "url": "tiers/room.glb",
+      "triangles": 117574,
+      "mode": "geometry-and-textures",
+      "bytes": 26733708,
+      "sha256": "43eaa288c179b16da1bc21cbce1a6b937177920269fb9a815acdd5ea198381b7"
+    },
+    "approach": {
+      "url": "tiers/approach.glb",
+      "triangles": 133418,
+      "mode": "geometry-and-textures",
+      "bytes": 26828780,
+      "sha256": "eda77083b36528fdfa0010bdf26b8afa861198e62207799faae7d225a3c7b413"
+    },
+    "full": {
+      "url": "tiers/full.glb",
+      "triangles": 206304,
+      "mode": "source",
+      "bytes": 49472056,
+      "sha256": "fc34d42a31bd2156816305fc78f4d27a3a14f04d91117041f7a7c93ec7a983e3"
+    }
+  },
+  "regions": {},
+  "unavailableRegions": [],
+  "roomSatisfiedRegions": [],
+  "initialTier": "room",
+  "inspectionFallbackTier": "full"
+}
