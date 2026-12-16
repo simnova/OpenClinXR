@@ -110,7 +110,7 @@ describe("every published humanoid is cast or declared", () => {
         const out: string[] = [];
         if (![...live].some((asset) => asset.endsWith(`/${stem}.glb`))) out.push(`${stem}: not reached by the live cast`);
         const sha = createHash("sha256").update(readFileSync(glb)).digest("hex");
-        if (catalog.source.sha256 !== sha) out.push(`${stem}: catalog source ${catalog.source.sha256.slice(0, 12)} != shipped ${sha.slice(0, 12)}`);
+        if (catalog.source.sha256 !== sha) out.push(`${stem}: catalog source ${catalog.source.sha256.slice(0, 12)} != shipped ${sha.slice(0, 12)}; run: pnpm lod:rebuild ${stem}`);
         for (const tier of ["room", "approach"]) {
           const entry = catalog.tiers[tier];
           const file = entry ? join(lod, stem, entry.url) : "";

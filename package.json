@@ -147,6 +147,7 @@
     "asset:human-rigging:variant-matrix": "tsx tools/openclinxr/factory/generated-human-rigging-variant-matrix.ts",
     "asset:human-rigging:variant-matrix:validate": "tsx tools/openclinxr/factory/generated-human-rigging-variant-matrix.ts --validate-latest",
     "openclinxr:factory-pulse": "tsx tools/openclinxr/openclaw/factory-pulse.ts",
+    "lod:rebuild": "node packages/openclinxr/stations/humanoid-lod/room/rebuild-shipped.mjs",
     "assets:reachability": "vitest run --root . tools/openclinxr/openclaw/every-published-humanoid-is-cast-or-declared.test.ts",
     "openclaw:post-slice": "tsx tools/agent-factory/check-openclaw-operational-redundancy.ts --post-slice",
     "openclaw:automation-prompt": "tsx tools/agent-factory/check-openclaw-operational-redundancy.ts --print-automation-prompt",
