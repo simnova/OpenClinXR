@@ -43,7 +43,7 @@ import numpy as np
 MAGIC = b"CXRH"
 VERSION = 1
 HEADER_FMT = "<4s5I10f"  # 64 bytes
-CHILD_FMT = "<4H2fIf"     # 24 bytes
+CHILD_FMT = "<4H2fIf"     # 24 bytes; 4th H = per-child width scale pad (0 => 1.0, else pad/32768)
 LOD_FMT = "<3I3f"         # 24 bytes
 SKULL_FMT = "<4s6f16ff"   # 96 bytes: "SKUL", centre xyz, radii xyz, 16 hairline heights, scalp tint
 LOD_SOURCE_CHILDREN = 0
@@ -442,12 +442,28 @@ def build_lods(G, N, fractions, segments, base_width, fov_deg, px, target_px):
     return levels
 
 
-def write_cxrhair(path, guides, children, lods, base_width, tip_width, clump, frizz, skull=None, free=None):
+def child_width_scale(pad):
+    """Decode a child width pad: 0 means 1.0, otherwise pad / 32768 in (0, 65535/32768]."""
+    return 1.0 if pad == 0 else pad / 32768.0
+
+
+def child_width_pad(width):
+    """Encode a per-child width scale as a pad; 1.0 encodes as 32768 (0 is reserved for 1.0)."""
+    w = float(width)
+    pad = int(round(w * 32768))
+    if not (math.isfinite(w) and 1 <= pad <= 65535):
+        raise ValueError(f"child width {width!r} out of range (0, 65535/32768] at pad resolution")
+    return pad
+
+
+def write_cxrhair(path, guides, children, lods, base_width, tip_width, clump, frizz, skull=None, free=None, child_widths=None):
     G, P, _ = guides.shape
     lo = guides.reshape(-1, 3).min(axis=0)
     hi = guides.reshape(-1, 3).max(axis=0)
     if free is not None and np.shape(free) != (G, P):
         raise ValueError("write_cxrhair: free must be (guides, points)")
+    if child_widths is not None and len(child_widths) != len(children):
+        raise ValueError("write_cxrhair: child_widths must have one entry per child")
     pad = frizz + base_width * max(l[3] for l in lods)
     lo, hi = lo - pad, hi + pad
     g4 = np.zeros((G, P, 4), dtype=np.float32)
@@ -457,8 +473,9 @@ def write_cxrhair(path, guides, children, lods, base_width, tip_width, clump, fr
         f.write(struct.pack(HEADER_FMT, MAGIC, VERSION, G, P, len(children), len(lods),
                             base_width, tip_width, clump, frizz, *lo, *hi))
         f.write(np.ascontiguousarray(g4).tobytes())
-        for g0, g1, g2, w0, w1, seed, ls in children:
-            f.write(struct.pack(CHILD_FMT, g0, g1, g2, 0, w0, w1, seed, ls))
+        for ci, (g0, g1, g2, w0, w1, seed, ls) in enumerate(children):
+            width_pad = 0 if child_widths is None else child_width_pad(child_widths[ci])
+            f.write(struct.pack(CHILD_FMT, g0, g1, g2, width_pad, w0, w1, seed, ls))
         for lod in lods:
             src, n, seg, ws, dist = lod[:5]
             f.write(struct.pack(LOD_FMT, src, n, seg, ws, dist, lod[5] if len(lod) > 5 else 0.0))

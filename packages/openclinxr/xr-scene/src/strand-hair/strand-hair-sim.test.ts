@@ -39,6 +39,7 @@ function simData(): StrandHairData {
     childW1: new Float32Array(0),
     childSeed: new Uint32Array(0),
     childLengthScale: new Float32Array(0),
+    childWidthScale: new Float32Array(0),
     lods: [],
     skull: {
       centre: [0, -0.02, 0],
@@ -317,6 +318,7 @@ describe("StrandHairSim", () => {
       childW1: new Float32Array(0),
       childSeed: new Uint32Array(0),
       childLengthScale: new Float32Array(0),
+    childWidthScale: new Float32Array(0),
       lods: [],
       skull: null,
     };
@@ -479,6 +481,7 @@ describe("StrandHairSim", () => {
       childW1: new Float32Array(0),
       childSeed: new Uint32Array(0),
       childLengthScale: new Float32Array(0),
+    childWidthScale: new Float32Array(0),
       lods: [],
       skull: {
         centre: [0, -0.02, 0],

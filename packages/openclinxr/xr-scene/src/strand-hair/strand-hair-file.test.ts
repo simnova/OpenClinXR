@@ -19,6 +19,7 @@ function buildFile(over: {
   skull?: boolean;
   shellK?: number;
   guideAt?: (g: number, i: number) => [number, number, number, number];
+  childWidthPad?: [number, number];
 } = {}): ArrayBuffer {
   const dynamics = over.dynamics ?? [4, 1];
   const maxDist = over.maxDist ?? [1, Infinity];
@@ -62,6 +63,7 @@ function buildFile(over: {
     view.setUint16(b, k[0], true);
     view.setUint16(b + 2, k[1], true);
     view.setUint16(b + 4, k[2], true);
+    view.setUint16(b + 6, over.childWidthPad?.[c] ?? 0, true);
     view.setFloat32(b + 8, k[3], true);
     view.setFloat32(b + 12, k[4], true);
     view.setUint32(b + 16, k[5], true);
@@ -118,6 +120,7 @@ describe("parseStrandHair", () => {
     expect(Array.from(data.childG0)).toEqual([0, 2]);
     expect(data.childW0[0]).toBeCloseTo(0.4, 6);
     expect(data.childLengthScale[1]).toBeCloseTo(0.9, 6);
+    expect(Array.from(data.childWidthScale)).toEqual([1, 1]);
     expect(data.lods.length).toBe(2);
     expect(data.lods[0]).toMatchObject({ source: 0, strands: 2, segments: 3, physics: true, gravity: true });
     expect(data.lods[1]).toMatchObject({ source: 1, strands: G, physics: false, gravity: false });
@@ -135,6 +138,15 @@ describe("parseStrandHair", () => {
     expect(data.skull?.shell?.nEl).toBe(4);
     expect(data.skull?.shell?.nAz).toBe(8);
     expect(data.skull?.shell?.k[0]).toBeCloseTo(1.05, 6);
+  });
+
+  it("decodes per-child width pads, with 0 meaning 1.0", () => {
+    const data = parseStrandHair(buildFile({ childWidthPad: [32768, 13107] }));
+    expect(data.childWidthScale[0]).toBeCloseTo(1, 6);
+    expect(data.childWidthScale[1]).toBeCloseTo(13107 / 32768, 6);
+    const maxed = parseStrandHair(buildFile({ childWidthPad: [65535, 1] }));
+    expect(maxed.childWidthScale[0]).toBeCloseTo(65535 / 32768, 6);
+    expect(maxed.childWidthScale[1]).toBeCloseTo(1 / 32768, 6);
   });
 
   it("loads files without a skull chunk", () => {
@@ -220,6 +232,7 @@ describe("bakeHairOcclusion", () => {
       childW1: new Float32Array(0),
       childSeed: new Uint32Array(0),
       childLengthScale: new Float32Array(0),
+      childWidthScale: new Float32Array(0),
       lods: [{ source: 1, strands: ballGuides, segments: 5, widthScale: 1, maxDistance: Infinity, physics: false, gravity: false }],
       skull: {
         centre: [0, 0, 0],
@@ -250,6 +263,30 @@ describe("bakeHairOcclusion", () => {
     const withoutSkull = bakeHairOcclusion({ ...data, skull: null });
     expect(occ.plus).toEqual(withoutSkull.plus);
     expect(occ.minus).toEqual(withoutSkull.minus);
+  });
+
+  it("weights deposits by per-child width scale", () => {
+    const base = ballData();
+    const kids = 32;
+    const withWidth = (w: number): StrandHairData => ({
+      ...base,
+      childCount: kids,
+      childG0: new Uint16Array(kids),
+      childG1: new Uint16Array(kids),
+      childG2: new Uint16Array(kids),
+      childW0: new Float32Array(kids).fill(1),
+      childW1: new Float32Array(kids).fill(0),
+      childSeed: new Uint32Array(kids),
+      childLengthScale: new Float32Array(kids).fill(1),
+      childWidthScale: new Float32Array(kids).fill(w),
+      lods: [{ source: 0, strands: kids, segments: 5, widthScale: 1, maxDistance: Infinity, physics: false, gravity: false }],
+    });
+    const sum = (o: ReturnType<typeof bakeHairOcclusion>): number =>
+      [...o.plus].reduce((a, b) => a + b, 0) + [...o.minus].reduce((a, b) => a + b, 0);
+    const fine = bakeHairOcclusion(withWidth(0.25));
+    const wide = bakeHairOcclusion(withWidth(1));
+    expect(sum(fine)).toBeGreaterThan(sum(wide));
+    expect(bakeHairOcclusion(withWidth(1)).plus).toEqual(wide.plus);
   });
 });
 
@@ -339,6 +376,7 @@ describe("childPoint", () => {
       childW1: new Float32Array([0.4134816825389862]),
       childSeed: new Uint32Array([1729966590]),
       childLengthScale: new Float32Array([0.9308767914772034]),
+      childWidthScale: new Float32Array([1]),
       lods: [],
       skull: null,
     };

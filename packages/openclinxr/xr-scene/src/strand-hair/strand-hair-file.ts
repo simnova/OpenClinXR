@@ -1,4 +1,14 @@
-/** Parse and validate `.cxrhair` strand-hair assets (docs/HAIR_FORMAT.md). */
+/**
+ * Parse and validate `.cxrhair` strand-hair assets (docs/HAIR_FORMAT.md).
+ *
+ * Child record (24 bytes, little-endian): g0, g1, g2, widthScalePad uint16,
+ * w0, w1 float32, seed uint32, lengthScale float32. `widthScalePad` is the
+ * per-child strand width scale: 0 means 1.0 (every shipped v1 file), otherwise
+ * width = pad / 32768, range (0, 65535/32768]. It multiplies the ribbon width
+ * (baseWidth * LOD widthScale, tapered base to tip) for that child only, so
+ * hairline baby hairs can be finer than the long hair at the same LOD.
+ * Guide LODs have no child record and always render at scale 1.0.
+ */
 
 const MAGIC = "CXRH";
 const VERSION = 1;
@@ -51,6 +61,7 @@ export type StrandHairData = {
   childW1: Float32Array;
   childSeed: Uint32Array;
   childLengthScale: Float32Array;
+  childWidthScale: Float32Array;
   lods: StrandHairLod[];
   skull: StrandHairSkull | null;
 };
@@ -124,6 +135,7 @@ export function parseStrandHair(buffer: ArrayBuffer): StrandHairData {
   const childW1 = new Float32Array(childCount);
   const childSeed = new Uint32Array(childCount);
   const childLengthScale = new Float32Array(childCount);
+  const childWidthScale = new Float32Array(childCount);
   for (let c = 0; c < childCount; c++) {
     const b = offset + c * CHILD_SIZE;
     const g0 = view.getUint16(b, true);
@@ -133,6 +145,7 @@ export function parseStrandHair(buffer: ArrayBuffer): StrandHairData {
     const w1 = view.getFloat32(b + 12, true);
     const seed = view.getUint32(b + 16, true);
     const lengthScale = view.getFloat32(b + 20, true);
+    const widthPad = view.getUint16(b + 6, true);
     if (g0 >= guideCount || g1 >= guideCount || g2 >= guideCount) {
       fail(`child ${c} references guide out of range`);
     }
@@ -147,6 +160,7 @@ export function parseStrandHair(buffer: ArrayBuffer): StrandHairData {
     childW1[c] = w1;
     childSeed[c] = seed;
     childLengthScale[c] = lengthScale;
+    childWidthScale[c] = widthPad === 0 ? 1 : widthPad / 32768;
   }
   offset += childCount * CHILD_SIZE;
 
@@ -191,7 +205,7 @@ export function parseStrandHair(buffer: ArrayBuffer): StrandHairData {
   return {
     guideCount, pointsPerGuide, childCount, baseWidth, tipWidth, clump, frizz,
     boundsMin, boundsMax, guides,
-    childG0, childG1, childG2, childW0, childW1, childSeed, childLengthScale,
+    childG0, childG1, childG2, childW0, childW1, childSeed, childLengthScale, childWidthScale,
     lods, skull,
   };
 }
@@ -518,7 +532,9 @@ export function bakeHairOcclusion(data: StrandHairData): HairOcclusion {
       let prev = childPoint(data, c, 0);
       for (let i = 1; i <= OCCLUSION_STRAND_SAMPLES; i++) {
         const cur = childPoint(data, c, i / OCCLUSION_STRAND_SAMPLES);
-        deposit(prev[0], prev[1], prev[2], cur[0], cur[1], cur[2], width * scale);
+        // Per-child width scales deposits: finer baby hairs extinct less.
+        deposit(prev[0], prev[1], prev[2], cur[0], cur[1], cur[2],
+          width * scale * (data.childWidthScale?.[c] ?? 1));
         prev = cur;
       }
     }

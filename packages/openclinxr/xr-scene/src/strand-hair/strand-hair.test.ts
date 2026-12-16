@@ -16,7 +16,7 @@ import {
 import { parseStrandHair } from "./strand-hair-file.js";
 import { deriveStrandHairLodProjection } from "./strand-hair-lod.js";
 
-function tinyFile(skull = true, midPhysics = false): ArrayBuffer {
+function tinyFile(skull = true, midPhysics = false, childWidthPad?: number[]): ArrayBuffer {
   const G = 4;
   const P = 4;
   const childCount = 6;
@@ -48,6 +48,7 @@ function tinyFile(skull = true, midPhysics = false): ArrayBuffer {
     view.setUint16(b, c % G, true);
     view.setUint16(b + 2, (c + 1) % G, true);
     view.setUint16(b + 4, (c + 2) % G, true);
+    view.setUint16(b + 6, childWidthPad?.[c] ?? 0, true);
     view.setFloat32(b + 8, 0.5, true);
     view.setFloat32(b + 12, 0.3, true);
     view.setUint32(b + 16, c + 1, true);
@@ -142,6 +143,8 @@ describe("createStrandHair", () => {
     const material = strandMesh.material;
     expect(material.alphaToCoverage).toBe(true);
     expect(material.vertexShader).toContain("out float vCoverageThreshold");
+    expect(material.vertexShader).toContain("in float aWidthScale;");
+    expect(material.vertexShader).toContain("uWidthRoot * aWidthScale * mix(1.0, uWidthTip, t)");
     expect(material.fragmentShader).toContain("vCoverageThreshold >= vCoverage");
     expect(material.fragmentShader).toContain("vec4(rgb, 1.0)");
     const depthShader = {
@@ -151,6 +154,26 @@ describe("createStrandHair", () => {
     };
     strandMesh.customDepthMaterial.onBeforeCompile(depthShader);
     expect(depthShader.fragmentShader).toContain("vStrandCoverageThreshold >= vStrandCoverage");
+    expect(depthShader.vertexShader).toContain("in float aWidthScale;");
+    expect(depthShader.vertexShader).toContain("uWidthRoot * aWidthScale * mix(1.0, uWidthTip, t)");
+    hair.dispose();
+  });
+
+  it("carries per-child width scale as a prefix-aligned instance attribute", () => {
+    const pads = [16384, 0, 65535, 32768, 8192, 24576];
+    const data = parseStrandHair(tinyFile(true, false, pads));
+    expect(Array.from(data.childWidthScale)).toEqual([0.5, 1, 65535 / 32768, 1, 0.25, 0.75]);
+    const hair = createStrandHair(data, { color: "#3b2a1e" });
+    const lodMeshes = hair.object.children.filter((m) => (
+      m as { geometry?: { isInstancedBufferGeometry?: boolean } }).geometry?.isInstancedBufferGeometry);
+    const expected = [[0.5, 1, 65535 / 32768, 1, 0.25, 0.75], [0.5, 1]] as const;
+    lodMeshes.forEach((mesh, i) => {
+      const attr = (mesh as unknown as {
+        geometry: { getAttribute: (n: string) => { array: ArrayLike<number>; count: number } };
+      }).geometry.getAttribute("aWidthScale");
+      expect(Array.from(attr.array)).toEqual([...(expected[i] as readonly number[])]);
+      expect(attr.count).toBe((expected[i] as readonly number[]).length);
+    });
     hair.dispose();
   });
 

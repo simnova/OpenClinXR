@@ -23,6 +23,7 @@ function groom(): StrandHairData {
     childG0: new Uint16Array(100), childG1: new Uint16Array(100), childG2: new Uint16Array(100),
     childW0: new Float32Array(100), childW1: new Float32Array(100),
     childSeed: new Uint32Array(100), childLengthScale: new Float32Array(100),
+    childWidthScale: new Float32Array(100).fill(1),
     lods: [
       { source: 0, strands: 100, segments: 10, widthScale: 1, maxDistance: 1, physics: true, gravity: true },
       { source: 0, strands: 25, segments: 5, widthScale: 4, maxDistance: 2, physics: true, gravity: false },

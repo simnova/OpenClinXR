@@ -133,6 +133,7 @@ in vec3 aGuide;
 in vec2 aWeight;
 in uint aSeed;
 in float aLen;
+in float aWidthScale;
 in vec3 aRoot;
 
 uint hairPcg(uint v) {
@@ -227,7 +228,7 @@ vec4 hairRibbonClip(vec3 p, vec3 pA, vec3 pB, float t, out float coverage) {
   dir = dl > 1e-6 ? dir / dl : vec2(0.0, 1.0);
   vec2 perp = vec2(-dir.y, dir.x);
   float focalPx = projectionMatrix[1][1] * 0.5 * uDrawSize.y;
-  float worldW = uWidthRoot * mix(1.0, uWidthTip, t);
+  float worldW = uWidthRoot * aWidthScale * mix(1.0, uWidthTip, t);
   // Orthographic projections (shadow cameras) have projectionMatrix[3][3] == 1,
   // so pixels per metre stay constant with no perspective distance division.
   float denom = projectionMatrix[3][3] == 1.0 ? 1.0 : max(-mvPosition.z, 1e-4);
@@ -731,6 +732,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     const weightAttr = new Float32Array(strands * 2);
     const seedAttr = new Uint32Array(strands);
     const lenAttr = new Float32Array(strands);
+    const widthAttr = new Float32Array(strands).fill(1);
     const rootAttr = new Float32Array(strands * 3);
     if (lod.source === 1) {
       for (let s = 0; s < strands; s++) {
@@ -750,6 +752,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
         weightAttr[s * 2 + 1] = data.childW1[s] as number;
         seedAttr[s] = data.childSeed[s] as number;
         lenAttr[s] = (seedAttr[s] as number) / 2 ** 32 < hairlineDensity(data, s) ? data.childLengthScale[s] as number : 0.06;
+        widthAttr[s] = data.childWidthScale?.[s] ?? 1;
         const root = childRoot(data, s);
         rootAttr[s * 3] = root[0];
         rootAttr[s * 3 + 1] = root[1];
@@ -760,6 +763,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     geometry.setAttribute("aWeight", new InstancedBufferAttribute(weightAttr, 2));
     geometry.setAttribute("aSeed", new InstancedBufferAttribute(seedAttr, 1));
     geometry.setAttribute("aLen", new InstancedBufferAttribute(lenAttr, 1));
+    geometry.setAttribute("aWidthScale", new InstancedBufferAttribute(widthAttr, 1));
     geometry.setAttribute("aRoot", new InstancedBufferAttribute(rootAttr, 3));
     const index = new Uint16Array(lod.segments * 6);
     let n = 0;
