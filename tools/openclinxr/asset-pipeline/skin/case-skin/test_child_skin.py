@@ -142,6 +142,23 @@ class ChildSkinTest(unittest.TestCase):
         again, *_ = CS.build_albedo(f)
         np.testing.assert_array_equal(u8, again)
 
+    def test_split_skin_primitives_merge_to_one_surface(self):
+        """A body split into two skin primitives over one vertex set gives the single-primitive fields."""
+        doc, bind = synth_doc()
+        whole = CS.compute_fields(doc, bind)
+        split = json.loads(json.dumps(doc))
+        n = len(split["accessors"])
+        split["accessors"] += [
+            {"type": "SCALAR", "componentType": 5123, "count": 48, "bufferView": 5},
+            {"type": "SCALAR", "componentType": 5123, "count": 48, "bufferView": 5, "byteOffset": 96}]
+        p0 = split["meshes"][0]["primitives"][0]
+        split["meshes"][0]["primitives"] = [dict(p0, indices=n), dict(p0, indices=n + 1)]
+        self.assertEqual(len(CS.body_prim(split)[1]), 2)
+        parts = CS.compute_fields(split, bind)
+        np.testing.assert_array_equal(parts["idx"], whole["idx"])
+        np.testing.assert_array_equal(parts["w"], whole["w"])
+        np.testing.assert_array_equal(parts["lab"], whole["lab"])
+
     def test_shipped_end_to_end(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "mpfb-peds-patient-child.glb"
@@ -192,6 +209,13 @@ class ChildSkinTest(unittest.TestCase):
             self.assertEqual(EMBED.png_bytes(Image.fromarray(u8b)), raw)
             u8 = np.asarray(im)
             np.testing.assert_array_equal(u8, u8b)
+            # the rerun agrees with the skin already shipped: skin-only merge differs on
+            # 4247 texels by <= 2 levels; merging the hidden primitives too differs on 105039
+            shipped_raw = EMBED.view_bytes(before, before_bin, before["images"][skin_src]["bufferView"])
+            shipped = np.asarray(Image.open(io.BytesIO(shipped_raw)).convert("RGB")).astype(int)
+            gap = np.abs(shipped - u8b.astype(int)).max(-1)
+            self.assertLessEqual(int(gap.max()), 2)
+            self.assertLess(int((gap > 0).sum()), 0.005 * gap.size)
             flat = ~(mask | ring)
             np.testing.assert_array_equal(
                 np.unique(u8[flat].reshape(-1, 3), axis=0), np.array([list(CS.BASE_RGB)], np.uint8))

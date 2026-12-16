@@ -124,6 +124,11 @@ def read_accessor(doc: dict, bindata: bytes, idx: int) -> np.ndarray:
 
 
 def body_prim(doc: dict):
+    """(body mesh, its skin-material primitives, skin material index).
+
+    Garment hide passes split the body into several primitives: the shipped
+    child has 13, five of them skin-material over five vertex sets. All skin
+    primitives are returned; compute_fields merges them into one surface."""
     meshes = [m for m in doc.get("meshes", [])
               if (m.get("name") or "").startswith("mpfb_") and m.get("name", "").endswith("_body")]
     if len(meshes) != 1:
@@ -131,9 +136,39 @@ def body_prim(doc: dict):
     mat = EMBED.skin_material(doc)
     midx = doc["materials"].index(mat)
     prims = [p for p in meshes[0]["primitives"] if p.get("material") == midx]
-    if len(prims) != 1:
-        fail(f"expected 1 textured skin primitive, found {len(prims)}")
-    return meshes[0], prims[0], midx
+    if not prims:
+        fail("expected at least 1 textured skin primitive, found 0")
+    return meshes[0], prims, midx
+
+
+BODY_ATTRS = ("POSITION", "NORMAL", "TEXCOORD_0", "JOINTS_0", "WEIGHTS_0")
+
+
+def merged_body(doc: dict, bindata: bytes) -> dict:
+    """One vertex/index set over every skin primitive of the body.
+
+    Primitives that share a vertex accessor set share its vertices once;
+    each distinct set is appended in first-seen order and its indices offset."""
+    _, prims, _ = body_prim(doc)
+    bases: dict = {}
+    parts = {k: [] for k in BODY_ATTRS}
+    idx_all = []
+    off = 0
+    for p in prims:
+        attr = p["attributes"]
+        missing = [k for k in BODY_ATTRS if k not in attr]
+        if missing or "indices" not in p:
+            fail(f"skin primitive lacks {missing or ['indices']}")
+        key = tuple(attr[k] for k in BODY_ATTRS)
+        if key not in bases:
+            bases[key] = off
+            for k in BODY_ATTRS:
+                parts[k].append(read_accessor(doc, bindata, attr[k]))
+            off += len(parts["POSITION"][-1])
+        idx_all.append(read_accessor(doc, bindata, p["indices"]).astype(np.int64).reshape(-1) + bases[key])
+    out = {k: np.concatenate(v, axis=0) for k, v in parts.items()}
+    out["indices"] = np.concatenate(idx_all)
+    return out
 
 
 def garment_tris(doc: dict, bindata: bytes) -> np.ndarray:
@@ -226,14 +261,13 @@ def smooth_on_mesh(f: np.ndarray, wids: np.ndarray, eu: np.ndarray,
 
 
 def compute_fields(doc: dict, bindata: bytes) -> dict:
-    _, prim, _ = body_prim(doc)
-    attr = prim["attributes"]
-    pos = read_accessor(doc, bindata, attr["POSITION"]).astype(np.float64)
-    nrm = read_accessor(doc, bindata, attr["NORMAL"]).astype(np.float64)
-    uv = read_accessor(doc, bindata, attr["TEXCOORD_0"]).astype(np.float64)
-    jidx = read_accessor(doc, bindata, attr["JOINTS_0"]).astype(np.int64)
-    wgt = read_accessor(doc, bindata, attr["WEIGHTS_0"]).astype(np.float64)
-    idx = read_accessor(doc, bindata, prim["indices"]).astype(np.int64).reshape(-1)
+    body = merged_body(doc, bindata)
+    pos = body["POSITION"].astype(np.float64)
+    nrm = body["NORMAL"].astype(np.float64)
+    uv = body["TEXCOORD_0"].astype(np.float64)
+    jidx = body["JOINTS_0"].astype(np.int64)
+    wgt = body["WEIGHTS_0"].astype(np.float64)
+    idx = body["indices"]
     skin = doc["skins"][0]
     nodes = doc["nodes"]
     names = [nodes[j].get("name", "") for j in skin["joints"]]
@@ -472,7 +506,7 @@ def run(in_glb: Path, out_glb: Path, guide: Path | None = None) -> dict:
     old_img = {i: EMBED.view_bytes(doc, bindata, im["bufferView"]) for i, im in enumerate(doc["images"])
                if im.get("bufferView") is not None}
     old_mats = json.loads(json.dumps(doc.get("materials")))
-    _, prim, midx = body_prim(doc)
+    _, _, midx = body_prim(doc)
     mat = doc["materials"][midx]
     tex = mat["pbrMetallicRoughness"]["baseColorTexture"]["index"]
     img_idx = doc["textures"][tex]["source"]

@@ -400,8 +400,7 @@ export async function compileEncounterMaterialization(
     }
   }
 
-  // A skipped wardrobe baker tells the Python generate() not to invoke
-  // automate_blender: write the wcg-wardrobe-lock sidecar next to its GLB.
+  // Record each skipped wardrobe baker in a wcg-wardrobe-lock sidecar next to its GLB.
   for (const write of sidecarWrites) {
     await writeWardrobeLockSidecar(write.glbPath, write.bodyHashAtWardrobeBake, write.bodyHashNow);
   }
@@ -619,10 +618,11 @@ function datedSiblingPath(priorPath: string, scenarioId: string | null): string 
 }
 
 /**
- * Faculty wardrobe-lock sidecar consumed by
- * orchestrate_character.py generate(): {skipBlender:true} tells the wardrobe
- * baker (stage=both/blender) not to invoke automate_blender. Sits next to the
- * GLB, matching Path(output_glb).with_name(stem + ".wcg-wardrobe-lock.json").
+ * Faculty wardrobe-lock sidecar: {skipBlender:true} records that the wardrobe
+ * baker was skipped. Sits next to the GLB as <stem>.wcg-wardrobe-lock.json.
+ * orchestrate_character.py does not read it; the skip itself is enforced by
+ * invoke-planned-world-compile-bakers.ts, which never hands a skipped node to
+ * the baker runner.
  */
 export function wardrobeLockSidecarPathFor(glbPath: string): string {
   return glbPath.replace(/\.glb$/i, ".wcg-wardrobe-lock.json");

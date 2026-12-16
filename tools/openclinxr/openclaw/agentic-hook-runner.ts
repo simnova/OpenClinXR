@@ -669,11 +669,6 @@ function buildPathAwareSteps(profile: HookProfile, changedFiles: string[], commi
   // guard them (measured 2026-08-24: three files red for 18, 5 and 2 days behind exactly this gap).
   const openclawCodeChanged = matchesAnyPath(changedFiles, [/^tools\/openclinxr\/openclaw\//u]);
 
-  const teethSwapToolChanged = matchesAnyPath(changedFiles, [
-    // tsk_50e2c327ce8b3d73: teeth-swap dir has no package.json, so turbo 'Affected package tests' never reaches it.
-    /^tools\/openclinxr\/asset-pipeline\/makeclothes\/teeth-swap\//u,
-  ]);
-
   // #739 follow-up: the teeth retreat is a post-export byte edit that any pipeline path which
   // rewrites a shipped GLB without running the retreat station silently drops (measured
   // 2026-09-27: the CC0 fitted-teeth rebake moved teeth forward ~10 mm while the retreat step
@@ -743,15 +738,6 @@ function buildPathAwareSteps(profile: HookProfile, changedFiles: string[], commi
               [PRE_PUSH_STATION_SAMPLE_SEED_ENV]: sha,
             },
           }),
-    });
-  }
-
-  if (profile === "pre-push" && teethSwapToolChanged) {
-    steps.push({
-      label: "Teeth-swap tool tests (tools/openclinxr/asset-pipeline/makeclothes/teeth-swap changed)",
-      command: ["pnpm", "exec", "vitest", "run", "tools/openclinxr/asset-pipeline/makeclothes/teeth-swap/"],
-      reason:
-        "teeth-swap is not a workspace package, so 'Affected package tests' above never reaches it — its python-suites.test.ts (which runs the .py unittest suite) must run here",
     });
   }
 

@@ -1,11 +1,2 @@
 # Spine known gaps: current shipped-file violations the checks report but do not fail on.
 # Format: "<check>: <path> <kind> [<detail>]". A gap that stops matching a live violation fails the check.
-python: tools/openclinxr/asset-pipeline/anny/orchestrate_character_stage_test.py test_blender_only_refuses_without_existing_body tests a stage= split that orchestrate_character.py never had (test added alone in 7b9a1716f8)
-python: tools/openclinxr/asset-pipeline/anny/orchestrate_character_stage_test.py test_blender_only_runs_automate_blender_and_never_generate_mesh stage= split never built
-python: tools/openclinxr/asset-pipeline/anny/orchestrate_character_stage_test.py test_blender_with_skip_blender_sidecar_returns_without_blender_and_does_not_refuse stage= split never built
-python: tools/openclinxr/asset-pipeline/anny/orchestrate_character_stage_test.py test_cli_wires_stage_flag --stage CLI flag never built
-python: tools/openclinxr/asset-pipeline/anny/orchestrate_character_stage_test.py test_both_with_skip_blender_sidecar_runs_mesh_but_never_blender skipBlender sidecar not honoured (2 runner calls, expects 1)
-python: tools/openclinxr/asset-pipeline/anny/orchestrate_character_stage_test.py test_invalid_stage_refuses stage= split never built
-python: tools/openclinxr/asset-pipeline/anny/orchestrate_character_stage_test.py test_mesh_only_runs_generate_mesh_and_never_automate_blender stage= split never built
-python: tools/openclinxr/asset-pipeline/anny/orchestrate_character_stage_test.py test_stage_choices_are_exposed CHARACTER_STAGES never built
-python: tools/openclinxr/asset-pipeline/skin/case-skin/test_child_skin.py test_shipped_end_to_end child_skin.body_prim expects 1 skin primitive; the shipped child body has 5
