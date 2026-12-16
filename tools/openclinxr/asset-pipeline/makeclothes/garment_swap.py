@@ -8,8 +8,13 @@ MakeClothes .mhclo fit on this body's hm08 vertices, recovered through the
 shared UV layout); its faces are triangulated and split at UV seams so every
 glTF vertex has one POSITION and one TEXCOORD_0. Weights: barycentric blend of
 the body's dense weights at the closest body triangle, then near_bones, then
-top4 (the cast_bind_check (d) rule). The target mesh keeps its material and
-node (same skin); its single primitive is repointed at appended accessors.
+top4 (the cast_bind_check (d) rule). The target mesh keeps its node (same skin);
+its single primitive is repointed at appended accessors.
+
+Material: the swapped-in garment wears its own .mhmat diffuseTexture, embedded
+as baseColorTexture with no baseColorFactor (the authored look, as the bake's
+jeans branch does with patch_factor=False). Keeping the replaced cover shell's
+material left the child's jeans untextured at the shell's pale-blue role colour.
 """
 
 from __future__ import annotations
@@ -37,6 +42,62 @@ def library_key(mhclo: Path, replace: str) -> str:
     if not base.endswith(tail):
         base += "_" + tail
     return base
+
+
+def mhmat_of(mhclo: Path) -> Path | None:
+    """The .mhmat a .mhclo names on its `material` line, resolved beside the .mhclo."""
+    for line in mhclo.read_text(errors="ignore").splitlines():
+        if line.startswith("material "):
+            return mhclo.parent / line.split(None, 1)[1].strip()
+    return None
+
+
+def diffuse_of(mhmat: Path) -> Path | None:
+    """The .mhmat's diffuseTexture, resolved beside the .mhmat."""
+    for line in mhmat.read_text(errors="ignore").splitlines():
+        if line.startswith("diffuseTexture "):
+            return mhmat.parent / line.split(None, 1)[1].strip()
+    return None
+
+
+def library_material(doc: dict, out: bytearray, mhclo: Path, key: str, old: int | None) -> tuple[int, dict]:
+    """Append the library garment's own material: its diffuseTexture as baseColorTexture, no factor.
+
+    The replaced material is copied (doubleSided, roughness, alpha mode) and left in place for any
+    other primitive; the new one is named mat_makeclothes_library_<key>. Raises when the .mhclo names
+    a material whose diffuse texture is missing, so a swap cannot ship an untextured garment."""
+    mhmat = mhmat_of(mhclo)
+    if mhmat is None:
+        raise SystemExit(f"{mhclo.name} names no material")
+    if not mhmat.is_file():
+        raise SystemExit(f"{mhclo.name} names {mhmat.name}, which is not beside it")
+    tex = diffuse_of(mhmat)
+    if tex is None or not tex.is_file():
+        raise SystemExit(f"{mhmat.name} has no diffuseTexture file beside it ({tex})")
+    mime = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg"}.get(tex.suffix.lower())
+    if mime is None:
+        raise SystemExit(f"{tex.name}: unsupported texture type")
+    raw = tex.read_bytes()
+    while len(out) % 4:
+        out.append(0)
+    doc["bufferViews"].append({"buffer": 0, "byteOffset": len(out), "byteLength": len(raw)})
+    out.extend(raw)
+    doc.setdefault("images", []).append({"name": tex.stem, "mimeType": mime, "bufferView": len(doc["bufferViews"]) - 1})
+    texture: dict = {"source": len(doc["images"]) - 1}
+    if doc.get("samplers"):
+        texture["sampler"] = 0
+    doc.setdefault("textures", []).append(texture)
+    base = dict(doc["materials"][old]) if old is not None else {}
+    pbr = dict(base.get("pbrMetallicRoughness", {}))
+    pbr.pop("baseColorFactor", None)
+    pbr["baseColorTexture"] = {"index": len(doc["textures"]) - 1}
+    pbr.setdefault("metallicFactor", 0)
+    mat = {k: v for k, v in base.items() if k in ("doubleSided", "alphaMode", "alphaCutoff")}
+    mat.update({"name": f"mat_makeclothes_library_{key}", "pbrMetallicRoughness": pbr})
+    doc.setdefault("materials", []).append(mat)
+    record = {"material": mat["name"], "mhmat": mhmat.name, "diffuseTexture": tex.name, "textureBytes": len(raw),
+              "replacedMaterial": doc["materials"][old].get("name") if old is not None else None}
+    return len(doc["materials"]) - 1, record
 
 
 def append_attr(doc: dict, out: bytearray, values: np.ndarray, ctype: int, gtype: str) -> int:
@@ -125,7 +186,7 @@ def run(a) -> dict:
         tris = tris[:, [0, 2, 1]]
         normals = -normals
 
-    # 4. append accessors, repoint the single primitive, keep material and node
+    # 4. append accessors, repoint the single primitive at them and at the garment's own material
     a_pos = append_attr(doc, out, pos.astype("<f4"), 5126, "VEC3")
     a_nrm = append_attr(doc, out, normals.astype("<f4"), 5126, "VEC3")
     a_uv = append_attr(doc, out, uv.astype("<f4"), 5126, "VEC2")
@@ -139,6 +200,7 @@ def run(a) -> dict:
     prim["indices"] = a_i
 
     key = library_key(a.mhclo, a.replace)
+    prim["material"], material = library_material(doc, out, a.mhclo, key, prim.get("material"))
     target["name"] = target["name"].replace(a.replace, key)
     if target["name"].endswith(".001"):
         target["name"] = target["name"][:-4]
@@ -161,7 +223,7 @@ def run(a) -> dict:
     hip = float(head.get("upperleg01.L", head.get("upperleg01L", [np.nan, np.nan, np.nan]))[1])
     report = {"mesh": target["name"], "verts": len(pos), "libraryKey": key,
               "yMin": round(float(pos[:, 1].min()), 4), "yMax": round(float(pos[:, 1].max()), 4),
-              "ankleY": round(ankle, 4), "hipY": round(hip, 4)}
+              "ankleY": round(ankle, 4), "hipY": round(hip, 4), "material": material}
     print(f"{target['name']}: y [{report['yMin']}, {report['yMax']}] ankle {ankle:.4f} hip {hip:.4f}")
 
     # re-read OUT and decode every accessor of the new primitive

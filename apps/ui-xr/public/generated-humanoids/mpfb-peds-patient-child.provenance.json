@@ -73,8 +73,8 @@
  "claimScope": "mpfb2_materializer_makes_distinct_people_from_anny_references_not_readiness",
  "promotionGates": false,
  "generatedAt": "2026-09-11T23:26:23Z",
- "outputSha256": "4649989ea0c945d817ce6883794c934e2ced06d14fa6fb8243a2fb77c5ec72bf",
- "outputBytes": 47072996,
+ "outputSha256": "3bcb78c5baa6c74557e7095cc778a9d5694a102cc877eb77bdbafa2cf665064e",
+ "outputBytes": 52514856,
  "albedoBakeWrittenAt": "2026-09-11T23:26:23Z",
  "albedoBakeNote": "HB-07 attempt 5 full-chain rebake (materialize -> bake-humanoid-albedo.ts -> separate_chest_anchor_joints.mjs; decimation skipped, chosenRungId=raw). Capture-aligned 4096 screen-space unhide after REHIDE; garment-only occluder; sleeve prim4 f79/f190 restored to skin.",
  "command": "blender --background --python tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py -- --output /var/folders/sy/ycs0d4hj4552t2dn87x96x780000gn/T//openclinxr-job-hb07a5b-35403/materialize/mpfb-peds-patient-child.glb --reference peds_patient_child --actor-role patient | tsx tools/openclinxr/asset-pipeline/trellis/bake-humanoid-albedo.ts --inputs /var/folders/sy/ycs0d4hj4552t2dn87x96x780000gn/T//openclinxr-job-hb07a5b-35403/materialize/mpfb-peds-patient-child.glb --outdir /var/folders/sy/ycs0d4hj4552t2dn87x96x780000gn/T//openclinxr-job-hb07a5b-35403/albedo --report /var/folders/sy/ycs0d4hj4552t2dn87x96x780000gn/T//openclinxr-job-hb07a5b-35403/albedo-report.json | node tools/openclinxr/asset-pipeline/anny/separate_chest_anchor_joints.mjs --input /var/folders/sy/ycs0d4hj4552t2dn87x96x780000gn/T//openclinxr-job-hb07a5b-35403/albedo/mpfb-peds-patient-child.glb --output /var/folders/sy/ycs0d4hj4552t2dn87x96x780000gn/T//openclinxr-job-hb07a5b-35403/final/mpfb-peds-patient-child.glb --report /var/folders/sy/ycs0d4hj4552t2dn87x96x780000gn/T//openclinxr-job-hb07a5b-35403/chest-anchor.json --half-span-m 0.085",
@@ -6869,5 +6869,149 @@
   "graded": "clothed native 900x1000 captures in peds_asthma_parent_anxiety_v1 against the previous shipped GLB: front, side, back, rear-quarter, crown, collar/neck at mouth-open 0.1 and 0.2, waist",
   "captures": "/Volumes/files/openclinxr-assets/store/child-ship-2026-12-16/cap",
   "store": "/Volumes/files/openclinxr-assets/store/child-ship-2026-12-16"
+ },
+ "childJeans2026_12_16": {
+  "why": "the jeans rendered near-white: garment_swap.py swapped the tight-jeans geometry onto the cargo_pants cover shell but kept the shell's material, which carries no texture and the patient role colour baseColorFactor [0.55, 0.68, 0.80]; the tightjeans.mhmat diffuse texture never reached the GLB",
+  "fix": "garment_swap.py dresses the swapped garment in its own .mhmat diffuseTexture with no baseColorFactor (material mat_makeclothes_library_female_tight_jeans_pants), as the bake's straight-leg jeans branch does with patch_factor=False",
+  "before": {
+   "outputSha256": "4649989ea0c945d817ce6883794c934e2ced06d14fa6fb8243a2fb77c5ec72bf",
+   "outputBytes": 47072996
+  },
+  "bake": {
+   "reused": "/Volumes/files/openclinxr-assets/store/child-ship-2026-12-16/bake/r2/mpfb-peds-patient-child.glb",
+   "sha256": "ebf3d9d85bce76eef8189b7aee54bba29e7ebf5391adcebe9c73748d0685c6b4",
+   "note": "the bake is upstream of the fix; the chain re-ran from the head stages on it"
+  },
+  "chain": "store ship.sh r2 skipbake: head chain 01-02, child_skin, tail chain 04 garment-swap-tight-jeans + 05 garment-refit, walk clip bind, t-shirt renormalise, skin-shade carrier, hair material maps, capped morph normals, orphan prune (stages as childShip2026_12_16.postExportStages)",
+  "garmentSwapReport": {
+   "generator": "tools/openclinxr/asset-pipeline/humanoid-chain/run-chain.ts",
+   "schemaVersion": "openclinxr.humanoid-chain.report.v1",
+   "actorId": "mpfb-peds-patient-child",
+   "manifest": "/Volumes/files/openclinxr-assets/store/child-jeans-2026-12-16/manifests/tail.json",
+   "manifestSha256": "f240f10701bc977e8744107053659a3e1c8159fde64a6f437e35b06fb45c4bae",
+   "input": "/Volumes/files/openclinxr-assets/store/child-jeans-2026-12-16/run/r2/skin/mpfb-peds-patient-child.glb",
+   "materialize": {
+    "tool": "tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py",
+    "argv": [
+     "--output",
+     "{out}",
+     "--reference",
+     "peds_patient_child",
+     "--actor-role",
+     "patient",
+     "--garment-delete-groups",
+     "replace",
+     "--eyebrow-tris-budget",
+     "28716"
+    ],
+    "provenance": "cast-age-fix 2026-12-15: guide re-solved with the anchored Anny age map; MPFB age from authored years"
+   },
+   "excluded": [],
+   "claimScope": "replays the kept post-materialize stages of this manifest only",
+   "notEvidenceFor": [
+    "full historical reproduction",
+    "visual acceptance",
+    "clinical validity",
+    "Quest readiness",
+    "promotion"
+   ],
+   "stages": [
+    {
+     "id": "04",
+     "name": "garment-swap-tight-jeans",
+     "kind": "python",
+     "tool": "tools/openclinxr/asset-pipeline/makeclothes/garment_swap.py",
+     "toolSha256": "e691cc7ed2d77d2b9979d5e0b846d8df441eaf11af731741d98ae76e0c20d511",
+     "argv": [
+      "--glb",
+      "/Volumes/files/openclinxr-assets/store/child-jeans-2026-12-16/run/r2/skin/mpfb-peds-patient-child.glb",
+      "--out",
+      "/Volumes/files/openclinxr-assets/store/child-jeans-2026-12-16/run/r2/tail/.tmp-04-garment-swap-tight-jeans.glb",
+      "--replace",
+      "cargo_pants",
+      "--mhclo",
+      "/Volumes/files/src/openclinxr/.openclinxr-local/provider-cache/garments/sources/makehuman-pants02/clothes/punkduck_female_tight_jeans/punkduck_female_tight_jeans.mhclo"
+     ],
+     "inSha256": "d3422a76bb5a3f7e891bfe094205ea451de1a93988905d8c3c1c44f0bf40c4f2",
+     "outSha256": "ce6c09c595d65ff3f7ccee3219e1caffbd84a844428a0f7b735c08a33a26f886"
+    },
+    {
+     "id": "05",
+     "name": "garment-refit",
+     "kind": "python",
+     "tool": "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
+     "toolSha256": "fc2ff65359225ed9ca047c77d8bbd374608e0f2ccc2b932670427b45ffe6a872",
+     "argv": [
+      "--glb",
+      "/Volumes/files/openclinxr-assets/store/child-jeans-2026-12-16/run/r2/tail/04-garment-swap-tight-jeans.glb",
+      "--out",
+      "/Volumes/files/openclinxr-assets/store/child-jeans-2026-12-16/run/r2/tail/.tmp-05-garment-refit.glb",
+      "--poses",
+      "/Volumes/files/openclinxr-assets/store/cloth-fit-2026-12-14/work/cast-poses.npz",
+      "--actor",
+      "mpfb-peds-patient-child"
+     ],
+     "inSha256": "ce6c09c595d65ff3f7ccee3219e1caffbd84a844428a0f7b735c08a33a26f886",
+     "outSha256": "b42b9d10a877631b23326482484cdf80a6cfecfbe3ff891c7f8271d1a7f91bc1"
+    }
+   ],
+   "status": "complete"
+  },
+  "orphanPrune": {
+   "inBytes": 81444212,
+   "outBytes": 52514856,
+   "prunedImages": [
+    {
+     "id": 1,
+     "name": "BakedHairNORMAL",
+     "bytes": 10260549
+    },
+    {
+     "id": 2,
+     "name": "openclinxr_fitted_hair_toigo_curled_under_bob_with_bangs_mpfb_peds_patient_child_mat_case_hair_colour",
+     "bytes": 17066970
+    },
+    {
+     "id": 3,
+     "name": "mpfb-peds-patient-child.skin-normal",
+     "bytes": 1176412
+    },
+    {
+     "id": 8,
+     "name": "peds_patient_child-curv-cav-1024",
+     "bytes": 231765
+    },
+    {
+     "id": 9,
+     "name": "vitruvian-pore-detail-normal-256",
+     "bytes": 191439
+    }
+   ],
+   "prunedTextures": 2
+  },
+  "bindCheck": {
+   "tool": "tools/openclinxr/asset-pipeline/makeclothes/cast_bind_check.py",
+   "a": true,
+   "garments": {
+    "makeclothes_library_female_tight_jeans_pants_mpfb_peds_patient_child_mesh": {
+     "b": true,
+     "c": true,
+     "d": true
+    },
+    "makeclothes_library_footwear_toigo_mj_cloth_shoes_mpfb_peds_patient_child_mesh": {
+     "b": true,
+     "c": true,
+     "d": true
+    },
+    "makeclothes_library_toigo_t_shirt_mpfb_peds_patient_child_mesh": {
+     "b": true,
+     "c": true,
+     "d": true
+    }
+   },
+   "bodyVerts": 106755
+  },
+  "captures": "/Volumes/files/openclinxr-assets/store/child-jeans-2026-12-16/cap",
+  "store": "/Volumes/files/openclinxr-assets/store/child-jeans-2026-12-16"
  }
 }
