@@ -1,0 +1,7 @@
+# Python deps of the spine python check (tools/spine/checks/python.ts); CI installs these.
+numpy==2.5.1
+pillow==12.3.0
+scipy==1.18.0
+trimesh==5.0.0
+opencv-python-headless==5.0.0.93
+scikit-image==0.26.0

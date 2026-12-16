@@ -1,0 +1,149 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { type Check, fail, REPO, runCmd, tailOf, tmpDir } from "../lib.js";
+
+/**
+ * Python tests under tools/ (asset-pipeline garment refit, skin, hair, teeth, Anny) ran in
+ * nothing: the unit check lists only packages/ and apps/ .test.ts files. Each file runs as
+ * `python3 <path>` from the repo root, which is how its own docstring says to run it.
+ */
+const GAPS_FILE = "tools/spine/known-gaps.txt";
+const GAP_PREFIX = "python: ";
+const REQUIREMENTS = "tools/spine/python-requirements.txt";
+/** Import names of tools/spine/python-requirements.txt, checked before any test runs. */
+const IMPORTS = ["numpy", "PIL", "scipy", "trimesh", "cv2", "skimage"];
+const CONCURRENCY = 4;
+const FILE_TIMEOUT_MS = 600_000;
+/** A whole-file failure (import error, script-style test exiting non-zero) has no test name. */
+const WHOLE_FILE = "*";
+
+export function isPythonTest(path: string): boolean {
+  if (!path.startsWith("tools/") || !path.endsWith(".py")) return false;
+  const base = path.slice(path.lastIndexOf("/") + 1);
+  return base.endsWith("_test.py") || base.startsWith("test_");
+}
+
+function pythonTestFiles(): string[] {
+  return execFileSync("git", ["ls-files", "tools"], { cwd: REPO, encoding: "utf8" })
+    .split("\n")
+    .filter(isPythonTest)
+    .sort();
+}
+
+/** mise owns the interpreter locally; CI installs the same minor with actions/setup-python. */
+function pythonCommand(): string[] {
+  try {
+    execFileSync("mise", ["--version"], { stdio: "ignore" });
+    return ["mise", "exec", "--", "python3"];
+  } catch {
+    return ["python3"];
+  }
+}
+
+export type FileResult = { path: string; code: number; failing: string[]; output: string };
+
+/** unittest prints "FAIL: name (module.Class.name)" / "ERROR: name (...)" per failing test. */
+export function failingTests(code: number, output: string): string[] {
+  if (code === 0) return [];
+  const names = new Set<string>();
+  for (const match of output.matchAll(/^(?:FAIL|ERROR): (\S+) \(/gm)) names.add(match[1] ?? WHOLE_FILE);
+  return names.size > 0 ? [...names].sort() : [WHOLE_FILE];
+}
+
+async function runFile(python: string[], path: string, cwd: string): Promise<FileResult> {
+  const [cmd, ...args] = python;
+  const result = await runCmd(cmd ?? "python3", [...args, path], { cwd, timeoutMs: FILE_TIMEOUT_MS });
+  return { path, code: result.code, failing: failingTests(result.code, result.output), output: result.output };
+}
+
+async function runAll(python: string[], files: string[], cwd: string): Promise<FileResult[]> {
+  const results: FileResult[] = [];
+  let next = 0;
+  const worker = async () => {
+    while (next < files.length) {
+      const path = files[next++] as string;
+      results.push(await runFile(python, path, cwd));
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, files.length) }, worker));
+  return results.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+/** Gap keys are "<path> <test>"; the rest of the line is the recorded reason. */
+export function readGaps(text: string): Set<string> {
+  return new Set(
+    text
+      .split("\n")
+      .filter((line) => line.startsWith(GAP_PREFIX))
+      .map((line) => line.slice(GAP_PREFIX.length).trim().split(/\s+/).slice(0, 2).join(" ")),
+  );
+}
+
+/** New failures fail the check; a recorded gap that now passes (or no longer exists) is stale. */
+export function judge(results: FileResult[], gaps: Set<string>): { unrecorded: FileResult[]; stale: string[]; known: string[] } {
+  const live = new Set<string>();
+  const unrecorded: FileResult[] = [];
+  for (const result of results) {
+    const keys = result.failing.map((name) => `${result.path} ${name}`);
+    for (const key of keys) live.add(key);
+    if (keys.some((key) => !gaps.has(key))) unrecorded.push(result);
+  }
+  return { unrecorded, stale: [...gaps].filter((gap) => !live.has(gap)), known: [...gaps].filter((gap) => live.has(gap)) };
+}
+
+function report(verdict: ReturnType<typeof judge>, count: number): void {
+  const lines: string[] = [];
+  for (const result of verdict.unrecorded) {
+    lines.push(`${result.path} exited ${result.code}; failing: ${result.failing.join(", ")}\n${tailOf(result.output, 30)}`);
+  }
+  if (verdict.stale.length > 0) {
+    lines.push(`${GAPS_FILE} lists python failures that now pass; remove them:\n${verdict.stale.join("\n")}`);
+  }
+  if (lines.length > 0) fail(`python tests over ${count} files:\n${lines.join("\n\n")}`);
+}
+
+export const pythonCheck: Check = {
+  name: "python",
+  risk: "Garment refit, skin, hair and teeth bakers regress with no test run to catch it.",
+  run: async () => {
+    const python = pythonCommand();
+    const probe = await runCmd(python[0] ?? "python3", [...python.slice(1), "-c", `import ${IMPORTS.join(", ")}`]);
+    if (probe.code !== 0) fail(`python deps missing; install ${REQUIREMENTS}\n${tailOf(probe.output, 10)}`);
+    const files = pythonTestFiles();
+    if (files.length < 20) fail(`suspiciously few python test files listed: ${files.length}`);
+    const results = await runAll(python, files, REPO);
+    const verdict = judge(results, readGaps(readFileSync(join(REPO, GAPS_FILE), "utf8")));
+    report(verdict, files.length);
+    console.log(`  python: ${files.length} files, ${verdict.known.length} known red tests reported`);
+    for (const gap of verdict.known) console.log(`    known red: ${gap}`);
+  },
+  plant: async () => {
+    // (1) discovery names both conventions under tools/ and nothing outside it.
+    for (const path of ["tools/a/garment_refit_tuck_test.py", "tools/a/test_hairbox.py"]) {
+      if (!isPythonTest(path)) fail(`discovery misses ${path}`);
+    }
+    if (isPythonTest("apps/a/x_test.py") || isPythonTest("tools/a/helper.py")) fail("discovery over-matches");
+    // (2) a real failing unittest and a failing script-style test, run through the same runner.
+    const dir = tmpDir("spine-python-plant-");
+    writeFileSync(
+      join(dir, "planted_refit_test.py"),
+      "import unittest\n\nclass T(unittest.TestCase):\n    def test_planted_wrong_tuck(self):\n        self.assertEqual(1 + 1, 3)\n\n    def test_fine(self):\n        pass\n\nif __name__ == '__main__':\n    unittest.main()\n",
+    );
+    writeFileSync(join(dir, "test_planted_script.py"), "import sys\nprint('planted script failure')\nsys.exit(1)\n");
+    const results = await runAll(pythonCommand(), ["planted_refit_test.py", "test_planted_script.py"], dir);
+    const [unit, script] = results;
+    if (unit?.failing.join() !== "test_planted_wrong_tuck") {
+      fail(`planted unittest failure not attributed by name (got ${unit?.failing.join() ?? "none"})\n${tailOf(unit?.output ?? "", 20)}`);
+    }
+    if (script?.failing.join() !== WHOLE_FILE) fail(`planted script failure not caught (got ${script?.failing.join() ?? "none"})`);
+    const caught = judge(results, new Set());
+    if (caught.unrecorded.length !== 2) fail("judge accepted an unrecorded python failure");
+    // (3) a recorded gap covers only its own test: a second failure in the same file still fails.
+    if (judge(results, new Set(["planted_refit_test.py test_fine", `test_planted_script.py ${WHOLE_FILE}`])).unrecorded.length !== 1) {
+      fail("a gap for one test hid another test's failure");
+    }
+    // (4) a gap whose test passes is stale.
+    if (judge(results, new Set(["planted_refit_test.py test_fine"])).stale.length !== 1) fail("a stale python gap was NOT caught");
+  },
+};

@@ -3,6 +3,7 @@ import { buildCheck } from "./checks/build.js";
 import { examReviewCheck } from "./checks/exam-review.js";
 import { factoryTableCheck } from "./checks/factory-table.js";
 import { licencesCheck } from "./checks/licences.js";
+import { pythonCheck } from "./checks/python.js";
 import { referencesCheck } from "./checks/references.js";
 import { replayCheck } from "./checks/replay.js";
 import { siteCheck } from "./checks/site.js";
@@ -22,6 +23,7 @@ const ALL: Check[] = [
   buildCheck,
   typecheckCheck,
   unitCheck,
+  pythonCheck,
   examReviewCheck,
   actorCheck,
   replayCheck,
