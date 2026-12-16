@@ -28,7 +28,7 @@ export class VoiceGateway {
   constructor(private readonly options: VoiceGatewayOptions) {}
 
   async health(): Promise<ProviderHealth[]> {
-    return Promise.all(this.options.adapters.map((adapter) => adapter.health()));
+    return Promise.all(this.options.adapters.map((adapter) => this.adapterHealth(adapter)));
   }
 
   async *transcribe(input: SpeechInput): AsyncIterable<TranscriptEvent> {
@@ -51,13 +51,26 @@ export class VoiceGateway {
 
   private async firstReadyAdapter(capability: VoiceCapability): Promise<VoiceProviderAdapter> {
     for (const adapter of this.options.adapters) {
-      const health = await adapter.health();
+      const health = await this.adapterHealth(adapter);
       if (validateProviderHealth(health).ok && health.status === "ready" && adapter.capabilities.includes(capability)) {
         return adapter;
       }
     }
 
     throw new Error(`No ready voice provider for route ${this.options.routeId}`);
+  }
+
+  private async adapterHealth(adapter: VoiceProviderAdapter): Promise<ProviderHealth> {
+    try {
+      return await adapter.health();
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      return {
+        providerId: adapter.id,
+        status: "blocked",
+        blockers: [`health_check_rejected: ${reason}`],
+      };
+    }
   }
 }
 

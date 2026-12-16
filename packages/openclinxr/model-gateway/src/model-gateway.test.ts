@@ -335,6 +335,58 @@ describe("model gateway", () => {
     expect(result.provenance.providerId).toBe("mock-model");
   });
 
+  it("skips adapters whose health check rejects", async () => {
+    const rejectingHealthAdapter: ModelProviderAdapter = {
+      id: "rejecting-health-model",
+      capabilities: ["actor_response"],
+      async health() {
+        throw new Error("model health probe failed");
+      },
+      async generateActorResponse() {
+        throw new Error("Rejecting-health adapter should not be selected");
+      },
+    };
+    const gateway = createDefaultModelGateway({
+      adapters: [rejectingHealthAdapter, new MockModelProviderAdapter()],
+      routeId: "actor-dialogue-offline-v1",
+    });
+
+    expect(await gateway.health()).toEqual([
+      {
+        providerId: "rejecting-health-model",
+        status: "blocked",
+        blockers: ["health_check_rejected: model health probe failed"],
+      },
+      { providerId: "mock-model", status: "ready" },
+    ]);
+
+    const result = await gateway.generateActorResponse({
+      stationRunId: "run_001",
+      scenarioId: "ed_chest_pain_priority",
+      scenarioVersion: 1,
+      actorId: "patient_robert_hayes_v1",
+      actorDisplayName: "Robert Hayes",
+      actorRole: "patient",
+      conversationTurn: 1,
+      learnerUtterance: "Hello",
+      visibleFacts: ["I have chest pressure."],
+      hiddenFacts: [],
+      retrievedMemoryIds: [],
+      traceContextTags: ["history_opqrst"],
+      clinicalState: {
+        completedTraceTags: [],
+        openOrders: [],
+      },
+      policy: {
+        requestPolicyId: "actor-dialogue-offline-v1",
+        promptTemplateId: "mock-actor-response-v1",
+        safetyPolicyVersion: "clinical-simulation-safety-v1",
+      },
+    });
+
+    expect(result.provenance.providerId).toBe("mock-model");
+  });
+
   it("falls back to a deterministic model request ID when the supplied request ID is blank", async () => {
     const gateway = createDefaultModelGateway({
       adapters: [new MockModelProviderAdapter()],

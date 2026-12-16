@@ -59,7 +59,7 @@ export class ModelGateway {
   constructor(private readonly options: ModelGatewayOptions) {}
 
   async health(): Promise<ProviderHealth[]> {
-    return Promise.all(this.options.adapters.map((adapter) => adapter.health()));
+    return Promise.all(this.options.adapters.map((adapter) => this.adapterHealth(adapter)));
   }
 
   async generateActorResponse(input: ActorResponseRequest): Promise<ActorResponseResult> {
@@ -92,12 +92,25 @@ export class ModelGateway {
   private async readyAdapters(capability: ModelCapability): Promise<ModelProviderAdapter[]> {
     const ready: ModelProviderAdapter[] = [];
     for (const adapter of this.options.adapters) {
-      const health = await adapter.health();
+      const health = await this.adapterHealth(adapter);
       if (validateProviderHealth(health).ok && health.status === "ready" && adapter.capabilities.includes(capability)) {
         ready.push(adapter);
       }
     }
     return ready;
+  }
+
+  private async adapterHealth(adapter: ModelProviderAdapter): Promise<ProviderHealth> {
+    try {
+      return await adapter.health();
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      return {
+        providerId: adapter.id,
+        status: "blocked",
+        blockers: [`health_check_rejected: ${reason}`],
+      };
+    }
   }
 }
 

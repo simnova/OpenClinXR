@@ -496,6 +496,52 @@ describe("voice gateway", () => {
     expect(audio[0]?.provenance.providerId).toBe("mock-voice");
   });
 
+  it("skips adapters whose health check rejects", async () => {
+    const rejectingHealthAdapter: VoiceProviderAdapter = {
+      id: "rejecting-health-voice",
+      capabilities: ["synthesis"],
+      async health() {
+        throw new Error("voice health probe failed");
+      },
+      transcribe() {
+        throw new Error("Rejecting-health adapter should not be selected");
+      },
+      synthesize() {
+        throw new Error("Rejecting-health adapter should not be selected");
+      },
+    };
+    const gateway = createDefaultVoiceGateway({
+      adapters: [rejectingHealthAdapter, new MockVoiceProviderAdapter()],
+      routeId: "voice-offline-v1",
+    });
+
+    expect(await gateway.health()).toEqual([
+      {
+        providerId: "rejecting-health-voice",
+        status: "blocked",
+        blockers: ["health_check_rejected: voice health probe failed"],
+      },
+      { providerId: "mock-voice", status: "ready" },
+    ]);
+
+    const audio = await collectVoiceStream(
+      gateway.synthesize({
+        requestId: "voice-synthesis-request-rejecting-health",
+        stationRunId: "run_001",
+        actorId: "patient_robert_hayes_v1",
+        voiceId: "mock-robert-hayes",
+        text: "It started while I was walking upstairs.",
+        performancePlanId: "neutral-v1",
+        policy: {
+          requestPolicyId: "voice-offline-v1",
+          safetyPolicyVersion: "clinical-simulation-safety-v1",
+        },
+      }),
+    );
+
+    expect(audio[0]?.provenance.providerId).toBe("mock-voice");
+  });
+
   it("falls back to deterministic voice request IDs when supplied request IDs are blank", async () => {
     const gateway = createDefaultVoiceGateway({
       adapters: [new MockVoiceProviderAdapter()],
