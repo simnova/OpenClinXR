@@ -48,6 +48,18 @@ export type AssembledStationApiClient = Omit<StationApiClient, "startSession"> &
   startNote(stationRunId: string, input: { atSecond: number }): Promise<RuntimeSessionSummary>;
 };
 
+type RemoteAssembledPhaseSyncFailure = {
+  step: "end_encounter" | "start_note" | "submit_note";
+  errorMessage: string;
+};
+
+export type RemoteAssembledPhaseSyncResult =
+  | { ok: true }
+  | (RemoteAssembledPhaseSyncFailure & {
+      ok: false;
+      failures?: RemoteAssembledPhaseSyncFailure[];
+    });
+
 export function createStationApiClient(options: StationApiClientOptions): AssembledStationApiClient {
   const client = createBaseStationApiClient(options);
   const baseUrl = options.baseUrl.replace(/\/$/, "");
@@ -80,20 +92,48 @@ export async function syncRemoteAssembledPhase(input: {
   kind: "end_encounter" | "submit_note" | "encounter_timer_elapsed" | "note_timer_elapsed";
   atSecond: number;
   noteText: string;
-}): Promise<void> {
+}): Promise<RemoteAssembledPhaseSyncResult> {
   if (!input.client || !input.stationRunId) {
-    return;
+    return { ok: true };
+  }
+  if (input.kind === "end_encounter" || input.kind === "encounter_timer_elapsed") {
+    try {
+      await input.client.endEncounter(input.stationRunId, { atSecond: input.atSecond });
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, ...remotePhaseSyncFailure("end_encounter", error) };
+    }
+  }
+  let firstFailure: RemoteAssembledPhaseSyncFailure | undefined;
+  try {
+    await input.client.startNote(input.stationRunId, { atSecond: input.atSecond });
+  } catch (error) {
+    firstFailure = remotePhaseSyncFailure("start_note", error);
   }
   try {
-    if (input.kind === "end_encounter" || input.kind === "encounter_timer_elapsed") {
-      await input.client.endEncounter(input.stationRunId, { atSecond: input.atSecond });
-      return;
-    }
-    await input.client.startNote(input.stationRunId, { atSecond: input.atSecond }).catch(() => undefined);
     await input.client.submitNote(input.stationRunId, { atSecond: input.atSecond, text: input.noteText });
-  } catch {
-    return;
+  } catch (error) {
+    const submitFailure = remotePhaseSyncFailure("submit_note", error);
+    if (firstFailure) {
+      return {
+        ok: false,
+        ...firstFailure,
+        failures: [firstFailure, submitFailure],
+      };
+    }
+    return { ok: false, ...submitFailure };
   }
+  return firstFailure ? { ok: false, ...firstFailure } : { ok: true };
+}
+
+function remotePhaseSyncFailure(
+  step: "end_encounter" | "start_note" | "submit_note",
+  error: unknown,
+): RemoteAssembledPhaseSyncFailure {
+  return {
+    step,
+    errorMessage: error instanceof Error ? error.message : String(error),
+  };
 }
 
 export function buildAssembledStationStartSessionInput(input: {

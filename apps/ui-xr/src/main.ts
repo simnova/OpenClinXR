@@ -1408,6 +1408,7 @@ const configuredApiBaseUrl = typeof import.meta.env["VITE_OPENCLINXR_API_BASE_UR
 const stationApi = configuredApiBaseUrl ? createStationApiClient({ baseUrl: configuredApiBaseUrl }) : undefined;
 window.__openClinXrRuntimeSceneManifestEvidence = buildAppRuntimeSceneManifestEvidence(encounterRuntimeAssetBundle);
 let remoteStationRunId: string | undefined;
+let remotePhaseSyncWarning: string | null = null;
 let immersiveSessionActive = false;
 const traceSelectLatencyRecorder = createPackageTraceSelectLatencyRecorder();
 function currentTraceSelectLatencyMs(): number | null {
@@ -1471,6 +1472,14 @@ const examFlowStore = createExamFlowStore(
         kind,
         atSecond,
         noteText,
+      }).then((result) => {
+        if (result.ok) {
+          remotePhaseSyncWarning = null;
+          updateExamFlowEvidence();
+          return;
+        }
+        remotePhaseSyncWarning = `Remote sync failed at ${result.step}: ${result.errorMessage}`;
+        examFlowAdvance.textContent = remotePhaseSyncWarning;
       });
     },
     persistPhaseTrace: (store: import("@openclinxr/xr-runtime-state").LearnerCanonicalPhaseTraceStore): void => {
@@ -1880,9 +1889,11 @@ function updateExamFlowEvidence(): OpenClinXrExamFlowEvidence {
       : evidence.phase === "complete"
         ? "exam sequence complete"
         : `encounter ${formatStationClock(evidence.encounterElapsedSeconds)} / ${formatStationClock(evidence.encounterDurationSeconds)}`;
-    examFlowAdvance.textContent = evidence.canAdvanceToNextEncounter
-      ? `ready for ${nextScenarioId ?? "completion"}`
-      : [evidence.fallbackLabel, evidence.lastAdvanceReason ?? "complete encounter, then submit a non-empty patient note"].filter(Boolean).join(" — ");
+    examFlowAdvance.textContent = remotePhaseSyncWarning ?? (
+      evidence.canAdvanceToNextEncounter
+        ? `ready for ${nextScenarioId ?? "completion"}`
+        : [evidence.fallbackLabel, evidence.lastAdvanceReason ?? "complete encounter, then submit a non-empty patient note"].filter(Boolean).join(" — ")
+    );
   }
   endEncounterButton.disabled = (syncedServerPhase || evidence.phase) !== "encounter";
   submitNoteButton.disabled = (syncedServerPhase || evidence.phase) !== "note";

@@ -40,6 +40,10 @@ function stationDisplayName(stationId: string): string {
   return match ? `Station ${match[1]}` : stationId;
 }
 
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 export function FacultyReviewConsole({
   syncUrl,
   rubric = [],
@@ -48,6 +52,8 @@ export function FacultyReviewConsole({
   const [snapshot, setSnapshot] = useState<EncounterSnapshot | null>(null);
   const [finalizedTs, setFinalizedTs] = useState<number | null>(null);
   const [rejectReason, setRejectReason] = useState<string | null>(null);
+  const [connectionError, setConnectionError] = useState<string | null>(null);
+  const [finalizeError, setFinalizeError] = useState<string | null>(null);
   const [sending, setSending] = useState<boolean>(false);
   const connectionRef = useRef<SyncConnection | null>(null);
 
@@ -58,6 +64,7 @@ export function FacultyReviewConsole({
     let cancelled = false;
     let unsubscribe: (() => void) | undefined;
     let connection: SyncConnection | undefined;
+    setConnectionError(null);
     void connectFn(syncUrl, { roomOptions: { reviewLobby: true } }).then(
       (next) => {
         if (cancelled) {
@@ -72,7 +79,11 @@ export function FacultyReviewConsole({
           }
         });
       },
-      () => undefined,
+      (error) => {
+        if (!cancelled) {
+          setConnectionError(errorMessage(error));
+        }
+      },
     );
     return () => {
       cancelled = true;
@@ -118,6 +129,7 @@ export function FacultyReviewConsole({
     }
     setSending(true);
     setRejectReason(null);
+    setFinalizeError(null);
     void connection
       .sendIntent("finalize-review", {})
       .then(
@@ -128,7 +140,9 @@ export function FacultyReviewConsole({
             setRejectReason(result.reason);
           }
         },
-        () => undefined,
+        (error) => {
+          setFinalizeError(errorMessage(error));
+        },
       )
       .finally(() => {
         setSending(false);
@@ -144,6 +158,7 @@ export function FacultyReviewConsole({
         Faculty sign-off over the synced review lobby: stations, rubric, scores, then finalize.
       </Typography.Paragraph>
       {syncUrl === "" ? <Typography.Paragraph>Provide ?sync=ws://... to join the review lobby.</Typography.Paragraph> : null}
+      {connectionError === null ? null : <p>{`Review connection failed: ${connectionError}`}</p>}
       <p data-signoff={signoffToken}>{signoffLabel}</p>
       <ul aria-label="Review stations">
         {stations.map((station) => (
@@ -166,6 +181,7 @@ export function FacultyReviewConsole({
         <p data-server-ts={String(finalizedTs)} title={String(finalizedTs)}>{`Finalized at ${new Date(finalizedTs).toISOString()}`}</p>
       )}
       {rejectReason === null ? null : <p>{`Finalize rejected: ${rejectReason}`}</p>}
+      {finalizeError === null ? null : <p>{`Finalize failed: ${finalizeError}`}</p>}
     </Card>
   );
 }

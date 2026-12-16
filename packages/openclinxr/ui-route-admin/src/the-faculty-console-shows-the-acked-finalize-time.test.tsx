@@ -225,4 +225,27 @@ describe("the faculty console shows the acked finalize time", () => {
     expect(document.querySelector("[data-server-ts]")).toBeNull();
     expect(sent.map((entry) => entry.kind)).toEqual(["finalize-review"]);
   });
+
+  it("shows the connection error when joining the review lobby rejects", async () => {
+    const connectFn = vi.fn().mockRejectedValue(new Error("socket unavailable"));
+    render(<FacultyReviewConsole syncUrl="ws://127.0.0.1:9/faculty" connectFn={connectFn as never} />);
+
+    expect(await screen.findByText("Review connection failed: socket unavailable")).toBeInTheDocument();
+  });
+
+  it("shows the finalize error when sendIntent rejects", async () => {
+    const harness = stubHarness({ serverTs: 1800000000000 });
+    const connectFn = async () => {
+      const connection = await harness.connectFn();
+      return {
+        ...connection as object,
+        sendIntent: vi.fn().mockRejectedValue(new Error("review write unavailable")),
+      };
+    };
+    render(<FacultyReviewConsole syncUrl="ws://127.0.0.1:9/faculty" connectFn={connectFn as never} />);
+
+    await screen.findByRole("list", { name: "Review stations" });
+    fireEvent.click(screen.getByRole("button", { name: "Finalize" }));
+    expect(await screen.findByText("Finalize failed: review write unavailable")).toBeInTheDocument();
+  });
 });

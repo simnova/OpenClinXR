@@ -41,6 +41,7 @@ export {
 } from "./room-prop-materials.js";
 export type {
   AssembledStationApiClient,
+  RemoteAssembledPhaseSyncResult,
 } from "./station-api-client.js";
 export {
   buildAssembledStationStartSessionInput,
