@@ -12,12 +12,13 @@ when-to-use: "ox is down, ox not working, model is broken, dispatch died, 0 byte
 >
 > | route | result |
 > |---|---|
-> | `direnv exec <repo> grok -p "<brief>" --model muse-spark-1-go --output-format json` | **works** (`muse-spark-1.3-contributor`, `https://opencode.ai/zen/go/v1`, responses API, key `OPENCODE_API_KEY` from direnv) |
+> | 2026-12-16: `muse-spark-1.3-contributor` deprecated (410 Gone). Use `--model muse-ember-go` (`muse-ember-1.1`, same Go URL, responses API, `env_key = "OPENCODE_API_KEY"` in ~/.grok/config.toml) | **works** (PONG, 3.5 s) |
+> | `direnv exec <repo> grok -p "<brief>" --model muse-ember-go --output-format json` | **works** (`muse-spark-1.3-contributor`, `https://opencode.ai/zen/go/v1`, responses API, key `OPENCODE_API_KEY` from direnv) |
 > | `opencode run -m opencode-go/muse-spark-1.3-contributor` (service or `--standalone`) | fails: "This API key has expired" (the OpenCode CLI checks `opencode.ai/console/api/v2/config`, which 401s) |
 > | `opencode run -m opencode/muse-spark-1.3-contributor-free` | fails: `provider.no-route` |
 > | `grok -p --model muse-spark-openrouter` / `opencode run -m openrouter/meta/muse-spark-1.3-contributor` | works, paid per token: second rung |
 >
-> Order: (1) grok CLI `muse-spark-1-go`; (2) `muse-spark-openrouter`; (3) Codex `gpt-5.6-sol` last.
+> Order: (1) grok CLI `muse-ember-go` (was `muse-spark-1-go`, deprecated 12-16); (2) `muse-spark-openrouter`; (3) Codex `gpt-5.6-sol` last.
 > Launch shape (from the skin lane): `direnv exec <repo> env OPENCLINXR_WORKER=1 GROK_SUBAGENTS=1
 > OPENCLINXR_RAW_GROK_SANCTIONED=1 grok -p "$(cat brief.md)" --model muse-spark-1-go --output-format json
 > --max-turns N --cwd <worktree> [--resume <sid>] </dev/null`, in a terminal tab. Wrap it in a run-until loop that resumes the
