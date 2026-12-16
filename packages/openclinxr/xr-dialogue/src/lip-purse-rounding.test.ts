@@ -1,12 +1,13 @@
 /** Lip purse table (lip-rounding-b1): O/U drive the purse morphs. No GLB. */
-import { describe, expect, it } from "vitest";
+
 import { resolveMorphTarget } from "@openclinxr/asset-registry";
+import { describe, expect, it } from "vitest";
 import {
   applyLipPurseToRoot,
   LIP_PURSE_TABLE,
+  type LipPurseTable,
   lipPurseActorIdOf,
   lipPurseWeights,
-  type LipPurseTable,
 } from "./lip-purse-rounding.js";
 import { applyNamedSpeechVisemes } from "./viseme-runtime-wire.js";
 
@@ -103,13 +104,15 @@ describe("lip purse rounding (b1)", () => {
     expect(mesh.morphTargetInfluences[1]).toBeCloseTo(expected ?? 0, 6);
   });
 
-  it("per-actor gain: Aisha's U purse is 1.4x the shared pick, her O and every other actor unchanged", () => {
+  it("per-actor gain: rebuilt Aisha and Kevin scale U only; other actors remain unchanged", () => {
     const u = { viseme_U: 1 };
     const o = { viseme_O: 1 };
     const shared = lipPurseWeights(u, LIP_PURSE_TABLE)["mouth-pursing"]!;
     expect(shared).toBeGreaterThan(0);
     expect(lipPurseWeights(u, LIP_PURSE_TABLE, "patient_aisha_khan_v1")["mouth-pursing"]).toBeCloseTo(shared * 1.4, 12);
     expect(lipPurseWeights(o, LIP_PURSE_TABLE, "patient_aisha_khan_v1")).toEqual(lipPurseWeights(o, LIP_PURSE_TABLE));
+    expect(lipPurseWeights(u, LIP_PURSE_TABLE, "nurse_kevin_lee_v1")["mouth-pursing"]).toBeCloseTo(shared * 1.5, 12);
+    expect(lipPurseWeights(o, LIP_PURSE_TABLE, "nurse_kevin_lee_v1")).toEqual(lipPurseWeights(o, LIP_PURSE_TABLE));
     for (const actorId of [undefined, "ob_nurse_williams_v1", "parent_tara_johnson_v1"]) {
       expect(lipPurseWeights(u, LIP_PURSE_TABLE, actorId)).toEqual(lipPurseWeights(u, LIP_PURSE_TABLE));
     }

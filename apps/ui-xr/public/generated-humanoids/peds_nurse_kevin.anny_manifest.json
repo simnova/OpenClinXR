@@ -44,7 +44,7 @@
     "actor_id": "nurse_kevin_lee_v1"
   },
   "output": {
-    "obj_path": "/Users/patrick/.grok/worktrees/src-openclinxr/issue-583/apps/ui-xr/public/generated-humanoids/peds_nurse_kevin.anny_base.obj",
+    "obj_path": "/Volumes/files/src/openclinxr/.claude/worktrees/cast-age-fix/apps/ui-xr/public/generated-humanoids/peds_nurse_kevin.anny_base.obj",
     "vertex_count": 13348,
     "face_count": 13346,
     "has_uvs": true,
@@ -60,9 +60,9 @@
     "topologyIncludesTongue": false,
     "source_vertex_count": 13348,
     "source_face_count": 13346,
-    "source_height": 1.7583909034729004,
+    "source_height": 1.7631807327270508,
     "target_height": 1.76,
-    "scale": 1.000915096025532,
+    "scale": 0.9981960257005921,
     "external_network_used": false,
     "model_download_used": false,
     "noncommercial_download_used": false
@@ -119,6 +119,25 @@
       "role_visual_cue": "clinical_nurse",
       "claim_scope": "procedural_role_distinction_marker_not_production_costume"
     }
+  },
+  "ageSolve": {
+    "ageYears": 29.0,
+    "ageMacro": 0.6871794871794872,
+    "anchorYears": [
+      0.0,
+      1.0,
+      11.0,
+      25.0,
+      90.0
+    ],
+    "anchorMacros": [
+      -0.3333333333333333,
+      0.0,
+      0.3333333333333333,
+      0.6666666666666666,
+      1.0
+    ],
+    "map": "piecewise-linear interpolation through MakeHuman-anchored (years, macro) points, clamped to [-1/3, 1] (see T1 comment)"
   },
   "not_evidence_for": [
     "b_plus_visual_realism_gate",

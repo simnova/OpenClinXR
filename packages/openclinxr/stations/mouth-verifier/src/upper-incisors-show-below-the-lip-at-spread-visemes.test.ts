@@ -1,17 +1,18 @@
-import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { fileURLToPath } from "node:url";
 import { applyNamedSpeechVisemes } from "@openclinxr/xr-dialogue/package-viseme";
+import { describe, expect, it } from "vitest";
 import { loadHeadlessScene, measureUpperIncisorDisplay } from "./index.js";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..");
+const CAST_DIR = process.env["OPENCLINXR_CAST_DIR"] ?? join(REPO_ROOT, "apps/ui-xr/public/generated-humanoids");
 const GLBS: Record<string, string> = {
-  "mpfb-peds-nurse-kevin": join(REPO_ROOT, "apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb"),
+  "mpfb-peds-nurse-kevin": join(CAST_DIR, "mpfb-peds-nurse-kevin.glb"),
   "mpfb-clinical-physician-adult": join(
-    REPO_ROOT,
-    "apps/ui-xr/public/generated-humanoids/mpfb-clinical-physician-adult.glb",
+    CAST_DIR,
+    "mpfb-clinical-physician-adult.glb",
   ),
-  "mpfb-ob-patient-aisha": join(REPO_ROOT, "apps/ui-xr/public/generated-humanoids/mpfb-ob-patient-aisha.glb"),
+  "mpfb-ob-patient-aisha": join(CAST_DIR, "mpfb-ob-patient-aisha.glb"),
 };
 
 /**
@@ -44,11 +45,11 @@ const ACTORS = [
   },
   {
     asset: "mpfb-peds-nurse-kevin",
-    // 1.444 before the face-locked body: its denser lip edge sits 0.35 mm lower, the teeth did not move (CW4).
-    aaCentralMm: 1.09,
-    edgeYMm: -26.95,
-    edgeZMm: 87.381,
-    crownHeightMm: 10.192,
+    // rebuilt with MPFB age from case years (cast-age-fix 2026-12-15); native render graded store/garment-fix-2026-12-15/stills/d4
+    aaCentralMm: 1.158,
+    edgeYMm: -27.293,
+    edgeZMm: 86.497,
+    crownHeightMm: 10.054,
     expectedECentralMm: 0.39,
   },
   {

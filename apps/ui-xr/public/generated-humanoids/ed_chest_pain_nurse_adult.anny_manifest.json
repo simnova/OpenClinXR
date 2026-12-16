@@ -44,9 +44,9 @@
     "actor_id": "nurse_maria_alvarez_v1"
   },
   "output": {
-    "obj_path": "/Users/patrick/.grok/worktrees/src-openclinxr/issue-583/apps/ui-xr/public/generated-humanoids/peds_nurse_kevin.anny_base.obj",
-    "vertex_count": 13348,
-    "face_count": 13346,
+    "obj_path": "/Volumes/files/src/openclinxr/.claude/worktrees/cast-age-fix/apps/ui-xr/public/generated-humanoids/ed_chest_pain_nurse_adult.anny_base.obj",
+    "vertex_count": 13718,
+    "face_count": 13710,
     "has_uvs": true,
     "source_topology_mode": "real_anny_mpfb2_forward_pass_v1",
     "uv_coverage_note": "planar normalized review UVs over real Anny source mesh"
@@ -54,15 +54,15 @@
   "anny_forward_pass": {
     "kind": "real_anny_forward_pass",
     "package_path": "/Users/patrick/.local/share/mise/installs/python/3.13.14/lib/python3.13/site-packages/anny",
-    "model": "anny.create_fullbody_model(default/default-noeyes-notongue)",
-    "topology": "default-noeyes-notongue",
-    "topologyIncludesEyes": false,
-    "topologyIncludesTongue": false,
-    "source_vertex_count": 13348,
-    "source_face_count": 13346,
-    "source_height": 1.7583909034729004,
+    "model": "anny.create_fullbody_model(default/default)",
+    "topology": "default",
+    "topologyIncludesEyes": true,
+    "topologyIncludesTongue": true,
+    "source_vertex_count": 13718,
+    "source_face_count": 13710,
+    "source_height": 1.7629563808441162,
     "target_height": 1.76,
-    "scale": 1.000915096025532,
+    "scale": 0.9983230550249345,
     "external_network_used": false,
     "model_download_used": false,
     "noncommercial_download_used": false
@@ -102,7 +102,7 @@
     "hair": "black",
     "sourceTopologyMode": "real_anny_mpfb2_forward_pass_v1",
     "role": {
-      "wardrobeRole": "pediatric_nurse_scrubs",
+      "wardrobeRole": "ed_nurse_scrubs",
       "garmentLayers": [
         "scrub_top",
         "scrub_pocket"
@@ -120,6 +120,25 @@
       "claim_scope": "procedural_role_distinction_marker_not_production_costume"
     }
   },
+  "ageSolve": {
+    "ageYears": 34.0,
+    "ageMacro": 0.7128205128205128,
+    "anchorYears": [
+      0.0,
+      1.0,
+      11.0,
+      25.0,
+      90.0
+    ],
+    "anchorMacros": [
+      -0.3333333333333333,
+      0.0,
+      0.3333333333333333,
+      0.6666666666666666,
+      1.0
+    ],
+    "map": "piecewise-linear interpolation through MakeHuman-anchored (years, macro) points, clamped to [-1/3, 1] (see T1 comment)"
+  },
   "not_evidence_for": [
     "b_plus_visual_realism_gate",
     "production_asset_readiness",
@@ -129,6 +148,5 @@
     "This source OBJ came from a local Anny forward pass using bundled package data; no external provider, credential, paid API, model download, or noncommercial download helper was used.",
     "This remains a quarantined source candidate and is not a B+ realism, production, Quest, learner, clinical, or scoring readiness claim.",
     "The produced OBJ + this manifest are the handoff into the headless Blender stage (automate_blender.py)."
-  ],
-  "reuse_note": "blender_only_rebake_on_tracked_anny_base_obj_issue_96_94_no_anny_forward_pass"
+  ]
 }

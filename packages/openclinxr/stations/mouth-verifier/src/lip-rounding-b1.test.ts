@@ -17,22 +17,23 @@ import {
   lipRoundingScales,
 } from "@openclinxr/xr-dialogue/package-viseme";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { loadHeadlessScene, type HeadlessScene } from "./headless-scene.js";
+import { type HeadlessScene, loadHeadlessScene } from "./headless-scene.js";
 import {
   apertureHeightMm,
   assertPositiveSpan,
+  type Lateral10,
+  type LipPurseTable,
   lowerDropMm,
+  type Midline,
   narrowPct,
   pickLateral10,
   pickMidline,
   upperRiseMm,
   widthMm,
-  type Lateral10,
-  type LipPurseTable,
-  type Midline,
 } from "./lip-rounding-extent.js";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..");
+const CAST_DIR = process.env["OPENCLINXR_CAST_DIR"] ?? join(REPO_ROOT, "apps/ui-xr/public/generated-humanoids");
 const ASSETS = [
   "mpfb-peds-parent-aisha",
   "mpfb-ob-patient-aisha",
@@ -40,8 +41,11 @@ const ASSETS = [
   "mpfb-clinical-physician-adult",
 ] as const;
 const PHONES = ["O", "U"] as const;
-// source: scenario-fixtures ob-preeclampsia.ts actorId for the mpfb-ob-patient-aisha cast; others carry no gain.
-const ACTOR_IDS: Partial<Record<(typeof ASSETS)[number], string>> = { "mpfb-ob-patient-aisha": "patient_aisha_khan_v1" };
+// source: scenario-fixtures actorIds for the ob-preeclampsia Aisha and pediatric-asthma Kevin casts.
+const ACTOR_IDS: Partial<Record<(typeof ASSETS)[number], string>> = {
+  "mpfb-ob-patient-aisha": "patient_aisha_khan_v1",
+  "mpfb-peds-nurse-kevin": "nurse_kevin_lee_v1",
+};
 
 // source: cap55 b1-pick-ruling.md 2026-11-22 (pick.json sha256 prefix a3b531cb)
 const ROUNDNESS_THRESHOLD = { O: 0.0667, U: -0.0314 } as const;
@@ -107,7 +111,7 @@ const midlines = new Map<string, Midline>();
 beforeAll(async () => {
   for (const asset of ASSETS) {
     const scene = await loadHeadlessScene(
-      join(REPO_ROOT, `apps/ui-xr/public/generated-humanoids/${asset}.glb`),
+      join(CAST_DIR, `${asset}.glb`),
     );
     // The runtime stamps openClinXrActorId on the slot root; the per-actor purse gain keys on it.
     const actorId = ACTOR_IDS[asset];

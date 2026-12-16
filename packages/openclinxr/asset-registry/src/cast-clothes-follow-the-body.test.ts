@@ -8,9 +8,10 @@ import { describe, expect, it } from "vitest";
  *
  * Shell: `cloth_offset` once snapped every garment vertex to its nearest body vertex plus a fixed 15 mm, which threw
  * the garment's own shape away and left trousers floating at one distance all over. That shows in the bind pose as a
- * spike in the distance from each garment vertex to the nearest body vertex: 45 to 91% of the vertices of the snapped
- * trousers sat within 0.5 mm of their median (garment_refit.py, 2026-12-14). A garment fitted by its library file
- * spreads out: at most 23% (the nurse's refitted scrub trousers), 2 to 16% for every other garment of the cast.
+ * spike in the distance from each garment vertex to the nearest body surface: 41 to 75% of the vertices of the snapped
+ * trousers sat within 0.1 mm of their median (pre-31e21089a bytes, remeasured 2026-12-15). A garment fitted by its
+ * library file spreads out: at most 14% across the shipped cast and the two age-corrected nurse bakes. Surface distance
+ * is deliberate: nearest-vertex distance changes when the same body surface is exported at a different resolution.
  * Counterweight: a garment pulled onto the skin also spreads out, so its median stays at least GAP_M (4 mm,
  * garment_refit.py), the clearance the refit keeps from the skin.
  *
@@ -22,7 +23,8 @@ import { describe, expect, it } from "vitest";
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const DIR = process.env["OPENCLINXR_CAST_DIR"] ?? join(HERE, "../../../../apps/ui-xr/public/generated-humanoids");
 const MOTION_BIND = join(HERE, "../../../../apps/ui-xr/public/xr-assets/humanoids/candidates/mpfb-peds-parent-aisha.motion-bind.glb");
-const SPIKE = 0.3; // between 23% (known-good, refit nurse trousers) and 45% (the least snapped shell, Kevin's trousers)
+const SPIKE = 0.25; // between 14% (known-good) and 41% (least snapped shell, historical Kevin trousers)
+const SPIKE_BAND_MM = 0.1;
 const GAP_MM = 4; // garment_refit.py GAP_M
 const TOP_OF_SHOULDER = 0.4; // between 0.19 (refit) and 0.63 (shipped)
 const MID_ARM = 0.9; // the upper arm's middle stays with the upper arm (1.0 shipped and refit)
@@ -70,22 +72,66 @@ function vertices(rows: (i: number) => number[][], primitives: Primitive[]) {
   return { position, joints, weights };
 }
 
-/** Distance to the nearest point of a set, by 2 cm cells searched out to 6 cm (farther counts as 6 cm). */
-function nearest(points: Vec[]): (p: Vec) => number {
+/** Squared distance to a triangle (Ericson 5.1.5). */
+function triangleDistance2(p: Vec, a: Vec, b: Vec, c: Vec): number {
+  const sub = (u: Vec, rhs: Vec): Vec => [u[0] - rhs[0], u[1] - rhs[1], u[2] - rhs[2]];
+  const dot = (u: Vec, rhs: Vec): number => u[0] * rhs[0] + u[1] * rhs[1] + u[2] * rhs[2];
+  const ab = sub(b, a), ac = sub(c, a), ap = sub(p, a);
+  const d1 = dot(ab, ap), d2 = dot(ac, ap);
+  if (d1 <= 0 && d2 <= 0) return dot(ap, ap);
+  const bp = sub(p, b), d3 = dot(ab, bp), d4 = dot(ac, bp);
+  if (d3 >= 0 && d4 <= d3) return dot(bp, bp);
+  const cp = sub(p, c), d5 = dot(ab, cp), d6 = dot(ac, cp);
+  if (d6 >= 0 && d5 <= d6) return dot(cp, cp);
+  const vc = d1 * d4 - d3 * d2;
+  if (vc <= 0 && d1 >= 0 && d3 <= 0) {
+    const v = d1 / (d1 - d3), q: Vec = [a[0] + v * ab[0], a[1] + v * ab[1], a[2] + v * ab[2]];
+    const e = sub(p, q); return dot(e, e);
+  }
+  const vb = d5 * d2 - d1 * d6;
+  if (vb <= 0 && d2 >= 0 && d6 <= 0) {
+    const w = d2 / (d2 - d6), q: Vec = [a[0] + w * ac[0], a[1] + w * ac[1], a[2] + w * ac[2]];
+    const e = sub(p, q); return dot(e, e);
+  }
+  const va = d3 * d6 - d5 * d4;
+  if (va <= 0 && d4 >= d3 && d5 >= d6) {
+    const w = (d4 - d3) / (d4 - d3 + d5 - d6), q: Vec = [b[0] + w * (c[0] - b[0]), b[1] + w * (c[1] - b[1]), b[2] + w * (c[2] - b[2])];
+    const e = sub(p, q); return dot(e, e);
+  }
+  const den = 1 / (va + vb + vc), bv = vb * den, bw = vc * den;
+  const q: Vec = [a[0] + ab[0] * bv + ac[0] * bw, a[1] + ab[1] * bv + ac[1] * bw, a[2] + ab[2] * bv + ac[2] * bw];
+  const e = sub(p, q); return dot(e, e);
+}
+
+/** Distance to the nearest body triangle, indexed into 2 cm cells (farther counts as 6 cm). */
+function nearestSurface(rows: (i: number) => number[][], primitives: Primitive[]): (p: Vec) => number {
   const cell = 0.02;
   const key = (x: number, y: number, z: number): string => `${x},${y},${z}`;
-  const grid = new Map<string, Vec[]>();
-  for (const p of points) {
-    const k = key(Math.floor(p[0] / cell), Math.floor(p[1] / cell), Math.floor(p[2] / cell));
-    grid.set(k, [...(grid.get(k) ?? []), p]);
+  const triangles: Array<[Vec, Vec, Vec]> = [];
+  const grid = new Map<string, number[]>();
+  for (const primitive of primitives) {
+    const points = rows(primitive.attributes["POSITION"] as number) as Vec[];
+    const indices = rows(primitive.indices).flat();
+    for (let i = 0; i < indices.length; i += 3) {
+      const tri = [points[indices[i] as number], points[indices[i + 1] as number], points[indices[i + 2] as number]] as [Vec, Vec, Vec];
+      const id = triangles.push(tri) - 1;
+      const lo = [0, 1, 2].map((axis) => Math.floor(Math.min(...tri.map((q) => q[axis] as number)) / cell));
+      const hi = [0, 1, 2].map((axis) => Math.floor(Math.max(...tri.map((q) => q[axis] as number)) / cell));
+      for (let x = lo[0] as number; x <= (hi[0] as number); x++) for (let y = lo[1] as number; y <= (hi[1] as number); y++)
+        for (let z = lo[2] as number; z <= (hi[2] as number); z++) {
+          const k = key(x, y, z);
+          const bucket = grid.get(k) ?? [];
+          bucket.push(id);
+          grid.set(k, bucket);
+        }
+    }
   }
   return (p) => {
     let best = 0.06 ** 2;
     const [cx, cy, cz] = p.map((v) => Math.floor(v / cell)) as Vec;
-    for (let x = cx - 3; x <= cx + 3; x++)
-      for (let y = cy - 3; y <= cy + 3; y++)
-        for (let z = cz - 3; z <= cz + 3; z++)
-          for (const q of grid.get(key(x, y, z)) ?? []) best = Math.min(best, (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2);
+    const seen = new Set<number>();
+    for (let x = cx - 4; x <= cx + 4; x++) for (let y = cy - 4; y <= cy + 4; y++) for (let z = cz - 4; z <= cz + 4; z++)
+      for (const id of grid.get(key(x, y, z)) ?? []) if (!seen.has(id)) { seen.add(id); const t = triangles[id] as [Vec, Vec, Vec]; best = Math.min(best, triangleDistance2(p, t[0], t[1], t[2])); }
     return Math.sqrt(best);
   };
 }
@@ -104,7 +150,7 @@ function cast(path: string) {
   const garments = gltf.meshes
     .filter((m) => /garment|makeclothes_library/.test(m.name) && !/footwear|hair|declared|eye|teeth|tongue|brow|lash/.test(m.name))
     .map((m) => ({ name: m.name, position: m.primitives.flatMap((p) => rows(p.attributes["POSITION"] as number) as Vec[]) }));
-  return { body, names, head, garments };
+  return { body, names, head, garments, gltf, rows };
 }
 
 function armWeight(body: ReturnType<typeof cast>["body"], names: string[], at: Vec, side: string): number {
@@ -128,8 +174,9 @@ const files = [
 describe("cast clothes follow the body", () => {
   for (const file of files) {
     it(file.split("/").pop() as string, () => {
-      const { body, names, head, garments } = cast(file);
-      const to = nearest(body.position);
+      const { body, names, head, garments, gltf, rows } = cast(file);
+      const bodyMesh = gltf.meshes.find((m) => m.name.endsWith("_body"));
+      const to = nearestSurface(rows, bodyMesh?.primitives ?? []);
       for (const g of garments) {
         const seen = new Set<string>();
         const d = g.position
@@ -137,7 +184,7 @@ describe("cast clothes follow the body", () => {
           .map((p) => to(p) * 1000)
           .sort((a, b) => a - b);
         const median = d[Math.floor(d.length / 2)] as number;
-        const spike = d.filter((x) => Math.abs(x - median) < 0.5).length / d.length;
+        const spike = d.filter((x) => Math.abs(x - median) < SPIKE_BAND_MM).length / d.length;
         expect(spike, `${g.name}: ${(spike * 100).toFixed(0)}% of its vertices sit ${median.toFixed(1)} mm from the body, a snapped shell`).toBeLessThan(SPIKE);
         expect(median, `${g.name} is pulled onto the skin`).toBeGreaterThan(GAP_MM);
       }
@@ -149,6 +196,6 @@ describe("cast clothes follow the body", () => {
         expect(top, `top of the ${side} shoulder follows the upper arm and squares when the arm comes down`).toBeLessThan(TOP_OF_SHOULDER);
         expect(mid, `the middle of the ${side} upper arm no longer follows the arm`).toBeGreaterThan(MID_ARM);
       }
-    });
+    }, 120_000); // surface distance over the ~200k-vertex rebuilt bodies takes ~7 s alone
   }
 });

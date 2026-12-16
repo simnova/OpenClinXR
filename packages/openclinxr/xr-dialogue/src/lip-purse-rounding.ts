@@ -16,9 +16,9 @@
  * notEvidenceFor: anatomy / bind-pose / upper-teeth show.
  */
 
-import { lipRoundingScales, type LipRoundingRootLike } from "./lip-bone-rounding.js";
-import type { MorphTargetLike } from "./viseme-morph-apply.js";
+import { type LipRoundingRootLike, lipRoundingScales } from "./lip-bone-rounding.js";
 import { actorRigIndex } from "./rig-index-scope.js";
+import type { MorphTargetLike } from "./viseme-morph-apply.js";
 
 export type LipPurseViseme = "O" | "U";
 
@@ -49,9 +49,13 @@ export const LIP_PURSE_TABLE: LipPurseTable = [
  * patient_aisha_khan_v1 U 1.4: the 2026-12-15 Anny-rebuilt body reaches U narrowPct 23.73 at the
  * shared pick (G1 bar 25); headless sweep of U pursing 0.5..1.0 on that GLB gives 26.51 at 0.7,
  * lowerDrop 0.765 mm (bar 2.31), upperRise 0.340 mm (bar 1.835). O passes unscaled.
+ * nurse_kevin_lee_v1 U 1.5: the 2026-12-15 MPFB age-rebuilt body reaches U narrowPct 22.715 at
+ * the shared pick; headless gain sweep 1.0..1.5 gives 26.046 at 1.5 (pursing 0.75), lowerDrop
+ * 0.781 mm (bar 2.31), upperRise 0.426 mm (bar 1.835). O passes unscaled.
  */
 export const LIP_PURSE_ACTOR_GAINS: Readonly<Record<string, Readonly<Partial<Record<LipPurseViseme, number>>>>> = {
   patient_aisha_khan_v1: { U: 1.4 },
+  nurse_kevin_lee_v1: { U: 1.5 },
 };
 
 /** The actor id the runtime stamps on a slot or humanoid root, if any. */

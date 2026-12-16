@@ -70,8 +70,8 @@
  "claimScope": "nurse_adult_staff_kit_via_clothesservice_scrub_shirt_scrub_pants_toigo_blunt_bob_kept",
  "promotionGates": false,
  "generatedAt": "2026-09-12T09:29:57.027Z",
- "outputSha256": "315466a4ae7468b19ac712811ee70062686389237d3ebddf89b2f2f1f15d9076",
- "outputBytes": 17387564,
+ "outputSha256": "ecc2238c7bb0609656cad216684f67b451d7a91550400bcfe857090d3eca31cb",
+ "outputBytes": 64911936,
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
   "correctedAt": "2026-12-15T03:09:46+00:00",
@@ -277,7 +277,7 @@
   "reproduction": "byte-identical to the shipped file",
   "why": "shirt and skin edges finished: {\"shown\": 261, \"hidden\": 0}"
  },
- "licenceNoticeWrittenAt": "2026-09-12T09:29:57.027Z",
+ "licenceNoticeWrittenAt": "2026-12-16T00:26:45.085Z",
  "licenceNoticeNote": "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the components actually present in this file. Geometry, materials and animations are unchanged; only the glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here.",
  "albedoBakeWrittenAt": "2026-09-12T07:34:16.304Z",
  "albedoBakeNote": "HB-07 hole-guard handback: materialize (untextured scrub shirt [0.05,0.48,0.52] because cache PNG has no IEND) -> #695 meshopt --simplify-ratio 0.4 --simplify-error 0.001 --simplify-only -> #737 lash LOD --ratio 0.12 --error 0.005 -> bake-humanoid-albedo.ts (0 baked: shoes/skin/eyes already white; shirt untextured so HB-02 does not invent an atlas) -> chest-anchor --half-span-m 0.085 -> licence notice last. Cache PNG /Volumes/files/src/openclinxr/.openclinxr-local/provider-cache/garments/sources/makehuman-community-scrub-shirt/Scrubs_Main_BaseColor_Utility - sRGB - Texture.png is 2,173,517 B with PNG signature and no IEND; Blender OpenImageIO IDAT EOF. Pipeline could not produce a weave atlas. The 74b62af6 image sha c18e7daba260ee9c85109dabe78358718d4343f7f82a350c9cc021cab11ce83d is already teal-baked (mean rgb 8.75,121.90,133.00); copying it and setting factor white is the surgery this handback undoes.",
@@ -6827,5 +6827,75 @@
   "license": "CC0",
   "maps": "albedo,normal,roughness",
   "size": 2048
+ },
+ "castAgeFix2026_12_15": {
+  "shippedBy": "garment-fix 2026-12-15 shipped these rebuilt bytes from store cast-age-fix-2026-12-15/not-shipped after repack_skin_shade.py --reference ed_chest_pain_nurse_adult (the walk graft drops OPENCLINXR_skin_shade); cast-clothes spike gate moved to body-surface distance; mouth pins re-graded at native resolution (store garment-fix-2026-12-15/stills/d4)",
+  "why": "MPFB age came from the guide head fraction (0.6 for every adult); it now comes from the case's authored years via mpfb_age_for_years",
+  "tool": "tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py",
+  "guide": {
+   "manifest": "apps/ui-xr/public/generated-humanoids/ed_chest_pain_nurse_adult.anny_manifest.json",
+   "ageYears": 34
+  },
+  "mpfbAge": {
+   "before": 0.6,
+   "after": 0.5692,
+   "years": 34.0
+  },
+  "materializeArgv": [
+   "--output",
+   "{out}",
+   "--reference",
+   "ed_chest_pain_nurse_adult",
+   "--actor-role",
+   "nurse",
+   "--garment-delete-groups",
+   "replace",
+   "--eyebrow-tris-budget",
+   "28716"
+  ],
+  "postExportStages": [
+   {
+    "id": "01",
+    "name": "teeth-rest-clearance",
+    "tool": "tools/openclinxr/asset-pipeline/makeclothes/teeth-rest-clearance.ts"
+   },
+   {
+    "id": "02",
+    "name": "tongue-forward-place",
+    "tool": "tools/openclinxr/asset-pipeline/makeclothes/tongue-forward-place.ts"
+   },
+   {
+    "id": "03",
+    "name": "couple-fitted-teeth-to-lip-viseme",
+    "tool": "tools/openclinxr/asset-pipeline/makeclothes/couple-fitted-teeth-to-lip-viseme.ts"
+   },
+   {
+    "id": "04",
+    "name": "vitruvian-eyes-blue",
+    "tool": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py"
+   },
+   {
+    "id": "05",
+    "name": "case-skin",
+    "tool": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py"
+   },
+   {
+    "id": "06",
+    "name": "garment-finish",
+    "tool": "tools/openclinxr/asset-pipeline/makeclothes/garment_finish.py"
+   },
+   {
+    "id": "07",
+    "name": "garment-refit",
+    "tool": "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py"
+   }
+  ],
+  "store": "/Volumes/files/openclinxr-assets/store/cast-age-fix-2026-12-15",
+  "droppedStages": "the rebuild replays only the stages above; earlier size-only stages (meshopt simplify, teeth decimate, face-preserving decimation) and stages whose defect the new bake does not carry (collar/V-neck unhide, facelock graft, chest-anchor separation and rebind) are not replayed; neckline, collar, face seam and mouth were graded against the previous shipped GLB",
+  "strandHair": {
+   "groom": "/Volumes/files/openclinxr-assets/store/strand-hair-2026-12-13/groom/v7",
+   "colour": "#927a5e",
+   "cxrhairBytes": 1157492
+  }
  }
 }
