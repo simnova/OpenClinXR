@@ -221,23 +221,46 @@ export const PARITY_MASK_TABLE = {
 
 export type ParityMaskCategory = keyof typeof PARITY_MASK_TABLE;
 
-const SKIN_MATS = new Set(["mpfb_skin_ob_patient_aisha_v1"]);
+const SKIN_MATS = new Set([
+  "mpfb_skin_ob_patient_aisha_v1",
+  // r5a2: nurse + Robert subjects (Aisha entries unchanged above).
+  "mpfb_skin_ed_chest_pain_nurse_adult",
+  "mpfb_skin_robert_reference",
+]);
 const EYE_RE = /^mat_makeclothes_library_eyes_/;
 const CLOTHING_MATS = new Set([
   "mat_makeclothes_library_female_tight_jeans_pants",
   "mat_makeclothes_library_footwear_toigo_mj_cloth_shoes",
   "mat_makeclothes_library_toigo_t_shirt",
+  // r5a2: nurse scrubs + Robert gown.
+  "mat_makeclothes_library_scrub_shirt",
+  "mat_makeclothes_library_scrub_pants",
+  "openclinxr_real_garment_hospital_gown_phenotype_L0.001",
 ]);
 const HAIR_MATS = new Set([
   "openclinxr_fitted_hair_toigo_blunt_bob_with_bangs_mpfb_ob_patient_aisha_v1_mat",
   "openclinxr_fitted_eyebrow_mindfront_eyebrows_05_mpfb_ob_patient_aisha_v1_mat",
   "openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_ob_patient_aisha_v1_mat",
+  // r5a2: nurse + Robert card hair, brows and lashes.
+  "openclinxr_fitted_hair_toigo_blunt_bob_mpfb_ed_chest_pain_nurse_adult_mat",
+  "openclinxr_fitted_hair_toigo_blunt_bob_with_bangs_mpfb_robert_reference_mat",
+  "openclinxr_fitted_eyebrow_mindfront_eyebrows_06_mpfb_ed_chest_pain_nurse_adult_mat",
+  "openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_ed_chest_pain_nurse_adult_mat",
+  "openclinxr_fitted_eyebrow_mindfront_eyebrows_05_mpfb_robert_reference_mat",
+  "openclinxr_fitted_eyelash_mindfront_eyelashes_01_mpfb_robert_reference_mat",
 ]);
 const TEETH_MATS = new Set([
   "mat_openclinxr_hm08_teeth_mpfb_ob_patient_aisha_v1_mesh",
   "mat_openclinxr_hm08_tongue_mpfb_ob_patient_aisha_v1_mesh",
   "mat_openclinxr_fitted_teeth_mpfb_ob_patient_aisha_mesh",
   "mat_openclinxr_fitted_tongue_mpfb_ob_patient_aisha_mesh",
+  // r5a2: nurse + Robert teeth/tongue.
+  "mat_openclinxr_fitted_teeth_mpfb_ed_chest_pain_nurse_adult_mesh",
+  "mat_openclinxr_fitted_tongue_mpfb_ed_chest_pain_nurse_adult_mesh",
+  "mat_openclinxr_hm08_teeth_mpfb_robert_reference_mesh",
+  "mat_openclinxr_hm08_tongue_mpfb_robert_reference_mesh",
+  "mat_openclinxr_fitted_teeth_mpfb_robert_reference_mesh",
+  "mat_openclinxr_fitted_tongue_mpfb_robert_reference_mesh",
 ]);
 
 /** Same category table as blender_reference.py mask_category (GLB material name -> mask colour). */
@@ -273,6 +296,33 @@ export type ParitySpecExtension = {
   masks?: boolean;
   /** Aisha-parity levers, each OFF by default, each read back in evidence. */
   parity?: ParityLevers;
+  /**
+   * r5a2 capture-only strand hair: attach the actor's `.cxrhair` through the
+   * shipped loader (same shading code path as the app), settle it under the
+   * deterministic-capture protocol in the parity bind pose, and export the
+   * settled guide texture. Only the parity boot reads this key.
+   */
+  strandHair?: boolean;
+  /**
+   * r5a2 capture-only Lambert swatch card (colour-gate reference): hides the
+   * subject and renders a flat card of `sizeM` at the camera target, facing
+   * the camera, in the parity HDRI world. Only the parity boot reads this.
+   */
+  swatchCard?: { sizeM: number; color: string };
+};
+
+/** Live readback for one parity strand-hair attach + settle. */
+export type StrandHairReadback = {
+  attached: true;
+  settleSteps: number;
+  settleStepMs: number;
+  lodMeshes: { index: number; instanceCount: number; visible: boolean }[];
+  shownLod: number;
+  guideTexture: { width: number; height: number; byteLength: number };
+  guideSha1BeforeSettle: string;
+  guideSha1AfterSettle: string;
+  guideMeanDispM: number;
+  guideMaxDispM: number;
 };
 
 /** Live readback for one parity capture (values read from the scene, never source-read). */
@@ -301,6 +351,8 @@ export type ParityReadback = {
   shadows: ShadowReadback | null;
   masks: MaskReadback | null;
   calib: CalibReadback | null;
+  strandHair: StrandHairReadback | null;
+  swatchCard: { sizeM: number; color: string; position: [number, number, number] } | null;
   physical: {
     eyes: PhysicalSwapReadback[] | null;
     cloth: PhysicalSwapReadback[] | null;

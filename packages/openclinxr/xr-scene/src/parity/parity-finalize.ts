@@ -150,6 +150,8 @@ export async function finalizeIsolatedSubjectCapture(args: {
     shadow: ParityReadback["shadows"];
     mask: ParityReadback["masks"];
     calib: ParityReadback["calib"];
+    strandHair: ParityReadback["strandHair"];
+    swatchCard: ParityReadback["swatchCard"];
     eyes: ParityReadback["physical"]["eyes"];
     cloth: ParityReadback["physical"]["cloth"];
     browLash: ParityReadback["physical"]["browLash"];
@@ -231,6 +233,8 @@ export async function finalizeIsolatedSubjectCapture(args: {
             shadows: args.readbacks.shadow,
             masks: args.readbacks.mask,
             calib: args.readbacks.calib,
+            strandHair: args.readbacks.strandHair,
+            swatchCard: args.readbacks.swatchCard,
             eyes: args.readbacks.eyes,
             cloth: args.readbacks.cloth,
             browLash: args.readbacks.browLash,

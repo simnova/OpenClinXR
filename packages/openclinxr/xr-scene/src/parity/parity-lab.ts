@@ -54,6 +54,11 @@ import {
 } from "./parity-finalize.js";
 import { buildParityPipeline } from "./parity-pipeline.js";
 import {
+  attachParityStrandHair,
+  installParitySwatchCard,
+  settleParityStrandHair,
+} from "./parity-strand-hair.js";
+import {
   applyParityBeautyLevers,
   applyParityCameraOverride,
   applyParitySceneModes,
@@ -167,6 +172,23 @@ async function renderParitySubject(mount: HTMLElement, spec: ParityLabSpec): Pro
     root.updateMatrixWorld(true);
   }
 
+  // r5a2: capture-only strand hair through the shipped attachment (parity spec
+  // only — the restored lab never reads strandHair). Settles after the camera
+  // is framed, below; attaching before the scene modes lets mask mode
+  // flat-ID the ribbons. Kept outside the lab-copy pinned run.
+  let strandAttachment: Awaited<ReturnType<typeof attachParityStrandHair>> | null = null;
+  if (spec.strandHair === true) {
+    if (spec.hideHair === true) {
+      throw new Error("parity strandHair refuses hideHair — strands replace card hair, they do not hide with it");
+    }
+    if (spec.swatchCard != null) {
+      throw new Error("parity strandHair refuses swatchCard — one capture mode at a time");
+    }
+    const bodyGlb = spec.bodyGlb ?? "generated-humanoids/mpfb-gown-adult-patient.glb";
+    strandAttachment = await attachParityStrandHair(root, bodyGlb);
+    root.updateMatrixWorld(true);
+  }
+
   // P2 test-harness modes: flat P1a-table masks, or calib spheres (needs HDRI + cameraOverride).
   const { maskReadback, calibReadback, hdriReadback } = await applyParitySceneModes(renderer, scene, root, spec, masksMode);
 
@@ -214,6 +236,32 @@ async function renderParitySubject(mount: HTMLElement, spec: ParityLabSpec): Pro
     applyRigOverride(scene, renderer, spec.rigOverride, frameBounds.getCenter(new Vector3()));
   }
 
+  // r5a2: settle strands in the bind pose at this capture's camera (guides
+  // exported for the Cycles port), and the colour-gate Lambert card.
+  let strandHairReadback: Awaited<ReturnType<typeof settleParityStrandHair>> | null = null;
+  if (strandAttachment) {
+    strandHairReadback = await settleParityStrandHair({
+      hair: strandAttachment.hair,
+      object: strandAttachment.object,
+      camera,
+      renderer,
+    });
+  }
+  let swatchCardReadback: ReturnType<typeof installParitySwatchCard> | null = null;
+  if (spec.swatchCard != null) {
+    if (!spec.cameraOverride) {
+      throw new Error("parity swatchCard requires cameraOverride (card sits at its target) — refusing");
+    }
+    root.visible = false;
+    swatchCardReadback = installParitySwatchCard(
+      scene,
+      spec.cameraOverride.position,
+      spec.cameraOverride.target,
+      spec.swatchCard.sizeM,
+      spec.swatchCard.color,
+    );
+  }
+
   // Aisha-parity levers (each OFF by default; beauty + calib only, never masks).
   const parityBeauty = !masksMode && !calibMode;
   const { shadowReadback, eyesReadback, clothReadback, browLashReadback, hairRimReadback, eyeShadeReadback, skinReadback } = applyParityBeautyLevers({
@@ -258,6 +306,7 @@ async function renderParitySubject(mount: HTMLElement, spec: ParityLabSpec): Pro
     masksMode, calibMode, wallT0,
     readbacks: {
       hdri: hdriReadback, shadow: shadowReadback, mask: maskReadback, calib: calibReadback,
+      strandHair: strandHairReadback, swatchCard: swatchCardReadback,
       eyes: eyesReadback, cloth: clothReadback, browLash: browLashReadback, hairRim: hairRimReadback, eyeShade: eyeShadeReadback, skin: skinReadback,
     },
   });

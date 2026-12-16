@@ -75,7 +75,8 @@ export function resolveParityScene(spec: ParitySceneSpec): {
   // Aisha-parity (P2): the P1a world has no ground plane (subject floats over
   // the HDRI background). Any parity signal implies the groundless scene.
   const parityScene =
-    masksMode || calibMode || spec.cameraOverride != null || spec.rigOverride?.hdri != null || spec.parity != null;
+    masksMode || calibMode || spec.cameraOverride != null || spec.rigOverride?.hdri != null || spec.parity != null ||
+    spec.strandHair === true || spec.swatchCard != null;
   return { masksMode, calibMode, parityScene };
 }
 
@@ -397,6 +398,8 @@ export function buildParityReadback(args: {
   hairRim: ParityReadback["physical"]["hairRim"];
   eyeShade: ParityReadback["physical"]["eyeShade"];
   skin: ParityReadback["physical"]["skin"];
+  strandHair: ParityReadback["strandHair"];
+  swatchCard: ParityReadback["swatchCard"];
   wallMs: number;
 }): ParityReadback {
   return {
@@ -426,6 +429,8 @@ export function buildParityReadback(args: {
     shadows: args.shadows,
     masks: args.masks,
     calib: args.calib,
+    strandHair: args.strandHair,
+    swatchCard: args.swatchCard,
     physical: {
       eyes: args.eyes,
       cloth: args.cloth,

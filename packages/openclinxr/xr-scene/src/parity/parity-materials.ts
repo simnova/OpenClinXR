@@ -17,7 +17,8 @@ import {
   type Object3D,
 } from "three";
 
-export { applyBrowLash } from "./parity-hair-mask.js";
+export { applyBrowLash, applyMaskMaterials } from "./parity-hair-mask.js";
+export { parityMaskCategory } from "./parity-types.js";
 
 export type PhysicalSwapReadback = {
   mesh: string;

@@ -24,7 +24,7 @@ import { bootParityLab, type ParityLabSpec } from "./parity-lab.js";
 /**
  * Spec surface the dispatcher reads: the lab spec plus the parity-only keys.
  * The parity-only keys are exactly the ones ParitySpecExtension declares
- * (cameraOverride, calib, masks, parity) plus rigOverride.hdri (the HDRI world
+ * (cameraOverride, calib, masks, parity, strandHair, swatchCard) plus rigOverride.hdri (the HDRI world
  * lives on ParityRigOverride, not the pinned product RigOverride). Keys the
  * origin/main lab already reads (hideHair, focus, portrait, view, ...) do NOT
  * route.
@@ -41,6 +41,8 @@ export function isParitySpec(spec: EntrySpec): boolean {
     spec.cameraOverride != null ||
     spec.calib != null ||
     spec.masks === true ||
+    spec.strandHair === true ||
+    spec.swatchCard != null ||
     spec.rigOverride?.hdri != null
   );
 }
