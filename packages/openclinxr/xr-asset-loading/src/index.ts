@@ -51,3 +51,19 @@ export type {
 export {
   runtimeHumanoidVariantAssetPath,
 } from "./variant-paths.js";
+export {
+  BODY_LOD_THRESHOLDS_M,
+  createHumanoidBodyLodRuntime,
+  readBodyLodQueryConfig,
+} from "./body-lod-runtime.js";
+export type {
+  BodyLodQueryConfig,
+  BodyLodReadback,
+  BodyLodTierIndex,
+} from "./body-lod-runtime.js";
+export {
+  swapHumanoidLodTier,
+} from "./humanoid-lod-swap.js";
+export {
+  updateBodyLodRuntime,
+} from "./body-lod-browser.js";

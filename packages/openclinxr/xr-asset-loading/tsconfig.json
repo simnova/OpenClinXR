@@ -37,6 +37,9 @@
       "path": "../shared-schemas"
     },
     {
+      "path": "../stations/humanoid-lod"
+    },
+    {
       "path": "../xr-locomotion"
     },
     {

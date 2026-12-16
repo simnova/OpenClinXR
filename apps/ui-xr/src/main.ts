@@ -45,6 +45,7 @@ import {
   selectedHumanoidSourceComparator as selectedPackageHumanoidSourceComparator,
   suppressRuntimeDiagnosticOverlaysForSourceComparator as suppressPackageRuntimeDiagnosticOverlaysForSourceComparator,
   tintGeneratedSceneMaterials as tintPackageGeneratedSceneMaterials,
+  updateBodyLodRuntime,
 } from "@openclinxr/xr-asset-loading";
 import {
   buildCaseDefinedHumanoidPerformanceContractEvidence as buildPackageCaseDefinedHumanoidPerformanceContractEvidence,
@@ -1207,7 +1208,6 @@ function learnerRuntimeAssetBundleId(): string {
   window.__openClinXrSelectedRuntimeAssetBundleId = selectedBundleId;
   return selectedBundleId;
 }
-
 type GeneratedHumanoidAnimationSlot = PackageGeneratedHumanoidAnimationSlot;
 type HumanoidExpressionEmotion = PackageHumanoidExpressionEmotion;
 type HumanoidExpressionWeights = PackageHumanoidExpressionWeights;
@@ -3424,7 +3424,7 @@ async function createStationScene(): Promise<StationSceneRuntime> {
       floor.userData["genDrive"] = approachFrame ? { actorId: runtimeWalkingActorId() /* HumanoidRuntimeDrive.actorId */, locomotion: approachFrame.locomotion, locomotionTimeScaleFactor: approachFrame.locomotionTimeScaleFactor, locomotionLegWeight: approachFrame.locomotionLegWeight, driveSource: approachFrame.driveSource } : floor.userData["genDrive"];
       const floorDrive = floor.userData["genDrive"] ?? floor.userData["pedsRuntimeDrive"];
       const genDriveForHumanoid = window.__openClinXrPedsDrive ?? (isGeneratedRuntimeDrive(floorDrive) ? floorDrive : null);
-      updateGeneratedHumanoidAnimations(deltaSeconds, now, camera, genDriveForHumanoid, bundleLocomotionOrders());
+      updateGeneratedHumanoidAnimations(deltaSeconds, now, camera, genDriveForHumanoid, bundleLocomotionOrders()); updateBodyLodRuntime(generatedHumanoidAnimationSlots, camera, renderer);
       applyStationBedsideStanceLock(caseOwnedBedsideApproach, deltaSeconds); // AFTER the pose: a lock reading last frame's pose cancels nothing.
     };
     syncPreparedActorAudio(frameNowMs); if (!fixedClockDisabled) {

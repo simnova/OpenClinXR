@@ -2034,6 +2034,9 @@ importers:
       '@openclinxr/shared-schemas':
         specifier: workspace:*
         version: link:../shared-schemas
+      '@openclinxr/station-humanoid-lod':
+        specifier: workspace:*
+        version: link:../stations/humanoid-lod
       '@openclinxr/xr-capture-evidence':
         specifier: workspace:*
         version: link:../xr-capture-evidence

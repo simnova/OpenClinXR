@@ -1,0 +1,214 @@
+import {
+  loadHumanoidLodCatalog,
+  resolveHumanoidLodSelection,
+  type HumanoidLodCatalog,
+  type HumanoidLodTier,
+} from "@openclinxr/station-humanoid-lod";
+import { selectLodTier } from "@openclinxr/xr-scene/lod";
+import { type Camera, type Group, type Object3D, Vector3 } from "three";
+import { createSkinShadeGLTFLoader } from "@openclinxr/xr-scene/skin-shade-loader";
+import { swapHumanoidLodTier } from "./humanoid-lod-swap.js";
+
+/** Provisional until the body-LOD visual gate sets the production thresholds. */
+export const BODY_LOD_THRESHOLDS_M = [3.0, 7.0] as const;
+
+const TIER_BY_INDEX = ["full", "approach", "room"] as const satisfies readonly HumanoidLodTier[];
+export type BodyLodTierIndex = 0 | 1 | 2;
+
+export type BodyLodReadback = {
+  stem: string;
+  tier: BodyLodTierIndex;
+  distanceM: number;
+  catalog: boolean;
+};
+
+export type BodyLodQueryConfig = {
+  enabled: boolean;
+  forceTier: BodyLodTierIndex | null;
+};
+
+type CatalogRecord = { catalog: HumanoidLodCatalog; url: URL };
+type ActorInput = { actorId: string; root: Group };
+type ActorState = {
+  actorId: string;
+  root: Group;
+  stem: string;
+  currentTier: BodyLodTierIndex;
+  desiredTier: BodyLodTierIndex;
+  distanceM: number;
+  catalog: CatalogRecord | null | undefined;
+  pending: Promise<void> | null;
+};
+
+export type BodyLodRuntimeDependencies = {
+  loadCatalog?: (url: string) => Promise<CatalogRecord | null>;
+  loadTierRoot?: (url: URL) => Promise<Object3D>;
+  swapTier?: typeof swapHumanoidLodTier;
+};
+
+function defaultCatalogLoader(url: string): Promise<CatalogRecord | null> {
+  return loadHumanoidLodCatalog(url).catch((error: unknown) => {
+    if (error instanceof Error && /HTTP 404\b/u.test(error.message)) return null;
+    throw error;
+  });
+}
+
+async function defaultTierRootLoader(url: URL): Promise<Object3D> {
+  return (await createSkinShadeGLTFLoader().loadAsync(url.href)).scene;
+}
+
+function actorCatalogIdentity(assetPath: unknown): { stem: string; catalogUrl: string } | null {
+  if (typeof assetPath !== "string") return null;
+  const pathname = assetPath.split(/[?#]/u, 1)[0] ?? "";
+  const match = /^\/generated-humanoids\/([^/]+)\.glb$/u.exec(pathname);
+  if (!match?.[1]) return null;
+  return {
+    stem: match[1],
+    catalogUrl: `/generated-humanoids/lod/${match[1]}/manifest.json`,
+  };
+}
+
+function distanceToActorHead(camera: Camera, root: Group): number {
+  const cameraPosition = camera.getWorldPosition(new Vector3());
+  let head: Object3D | null = null;
+  root.traverse((object) => {
+    if (head === null && /^head$/iu.test(object.name)) head = object;
+  });
+  const target = head
+    ? (head as Object3D).getWorldPosition(new Vector3())
+    : root.getWorldPosition(new Vector3()).add(new Vector3(0, 1.6, 0));
+  return cameraPosition.distanceTo(target);
+}
+
+function tierIndex(value: number): BodyLodTierIndex {
+  return Math.min(2, Math.max(0, Math.trunc(value))) as BodyLodTierIndex;
+}
+
+export function readBodyLodQueryConfig(search: string): BodyLodQueryConfig {
+  const params = new URLSearchParams(search);
+  const forced = params.get("openclinxrBodyLodForceTier");
+  return {
+    enabled: params.get("openclinxrBodyLod") !== "0",
+    forceTier: forced === "0" || forced === "1" || forced === "2"
+      ? Number(forced) as BodyLodTierIndex
+      : null,
+  };
+}
+
+/** Owns catalog/tier caches and performs identity-preserving swaps for all live actor roots. */
+export function createHumanoidBodyLodRuntime(dependencies: BodyLodRuntimeDependencies = {}) {
+  const loadCatalog = dependencies.loadCatalog ?? defaultCatalogLoader;
+  const loadTierRoot = dependencies.loadTierRoot ?? defaultTierRootLoader;
+  const swapTier = dependencies.swapTier ?? swapHumanoidLodTier;
+  const catalogCache = new Map<string, Promise<CatalogRecord | null>>();
+  const tierCache = new Map<string, Promise<Object3D>>();
+  const failedTiers = new Set<string>();
+  const actors = new Map<string, ActorState>();
+
+  function catalogFor(stem: string, url: string): Promise<CatalogRecord | null> {
+    const cached = catalogCache.get(stem);
+    if (cached) return cached;
+    const pending = loadCatalog(url).catch((error: unknown) => {
+      catalogCache.delete(stem);
+      throw error;
+    });
+    catalogCache.set(stem, pending);
+    return pending;
+  }
+
+  function tierRootFor(stem: string, tier: HumanoidLodTier, url: URL): Promise<Object3D> {
+    const key = `${stem}:${tier}`;
+    const cached = tierCache.get(key);
+    if (cached) return cached;
+    const pending = loadTierRoot(url).catch((error: unknown) => {
+      tierCache.delete(key);
+      throw error;
+    });
+    tierCache.set(key, pending);
+    return pending;
+  }
+
+  function ensureCatalog(state: ActorState, catalogUrl: string): void {
+    if (state.catalog !== undefined || state.pending) return;
+    state.pending = catalogFor(state.stem, catalogUrl).then((catalog) => {
+      state.catalog = catalog;
+    }).catch((error: unknown) => {
+      // Any failure other than 404 (bad JSON, SPA fallback, network) disables LOD for this actor
+      // instead of refetching every frame.
+      console.warn("[ui-xr] body LOD catalog unavailable", state.stem, error);
+      state.catalog = null;
+    }).finally(() => {
+      state.pending = null;
+    });
+  }
+
+  function ensureTier(state: ActorState): void {
+    if (!state.catalog || state.pending || state.currentTier === state.desiredTier) return;
+    const requested = state.desiredTier;
+    const tier = TIER_BY_INDEX[requested];
+    if (failedTiers.has(`${state.stem}:${tier}`)) return;
+    const selection = resolveHumanoidLodSelection(state.catalog.catalog, state.catalog.url, { tier });
+    state.pending = tierRootFor(state.stem, tier, selection.asset.url).then((tierRoot) => {
+      if (actors.get(state.actorId) !== state || state.desiredTier !== requested) return;
+      swapTier(state.root, tierRoot);
+      state.currentTier = requested;
+    }).catch((error: unknown) => {
+      // Keep the current live tier and never retry this tier in this session.
+      failedTiers.add(`${state.stem}:${tier}`);
+      console.warn("[ui-xr] body LOD tier unavailable", state.stem, tier, error);
+    }).finally(() => {
+      state.pending = null;
+    });
+  }
+
+  function update(input: {
+    actors: readonly ActorInput[];
+    camera: Camera;
+    presenting: boolean;
+    enabled?: boolean;
+    forceTier?: BodyLodTierIndex | null;
+  }): Record<string, BodyLodReadback> {
+    const readback: Record<string, BodyLodReadback> = {};
+    for (const actor of input.actors) {
+      const identity = actorCatalogIdentity(actor.root.userData["openClinXrAssetPath"]);
+      if (!identity) continue;
+      let state = actors.get(actor.actorId);
+      if (!state || state.root !== actor.root || state.stem !== identity.stem) {
+        state = {
+          actorId: actor.actorId, root: actor.root, stem: identity.stem, currentTier: 0, desiredTier: 0,
+          distanceM: 0, catalog: undefined, pending: null,
+        };
+        actors.set(actor.actorId, state);
+      }
+      state.distanceM = distanceToActorHead(input.camera, actor.root);
+      if (input.enabled !== false) {
+        state.desiredTier = input.forceTier ?? tierIndex(selectLodTier(
+          state.distanceM,
+          BODY_LOD_THRESHOLDS_M,
+          state.currentTier,
+          { presenting: input.presenting },
+        ));
+        ensureCatalog(state, identity.catalogUrl);
+        ensureTier(state);
+      }
+      readback[actor.actorId] = {
+        stem: state.stem,
+        tier: state.currentTier,
+        distanceM: state.distanceM,
+        catalog: state.catalog !== null && state.catalog !== undefined,
+      };
+    }
+    return readback;
+  }
+
+  function snapshot(): Record<string, BodyLodReadback> {
+    return Object.fromEntries([...actors].map(([actorId, state]) => [actorId, {
+      stem: state.stem,
+      tier: state.currentTier,
+      distanceM: state.distanceM,
+      catalog: state.catalog !== null && state.catalog !== undefined,
+    }]));
+  }
+
+  return { update, snapshot };
+}
