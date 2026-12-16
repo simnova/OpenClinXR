@@ -212,19 +212,22 @@ describe("shipped supine body rests on both articulated mattress sections", () =
     expectContact(root, bed);
   }, 60_000);
 
-  it("keeps the re-shipped child's hands supported where the pants lane is out of reach (measured 2026-12-16)", async () => {
+  it("keeps the re-shipped child's hands supported and clears the pants lane (re-measured 2026-12-16)", async () => {
     const root = await shippedBody("mpfb-peds-patient-child.glb");
     const bed = buildPatientStretcher({ slotId: "patient", position: { x: 0, y: 0, z: 0 }, trimColor: 0, inclineDegrees: 0 });
     const parent = new Group(); parent.rotation.y = -0.26; parent.scale.setScalar(0.82); parent.add(root); parent.updateMatrixWorld(true);
     applyAndPlantSupineOnDeck(root, { stretcher: bed, deckTopWorldY: 0.55, deckCenter: { x: 0, z: 0 } });
-    const candidates = root.userData["openClinXrSupineHandCandidate"] as Array<{ side: string; accepted: boolean; unresolved: string | null; hand: { samples: number; outside: number; minGap: number; contactGap: number }; forearm: { samples: number; outside: number; minGap: number; contactGap: number }; garmentLane: { status: string; refusal?: string; before: { separation: number } } }>;
+    const candidates = root.userData["openClinXrSupineHandCandidate"] as Array<{ side: string; accepted: boolean; unresolved: string | null; hand: { samples: number; outside: number; minGap: number; contactGap: number }; forearm: { samples: number; outside: number; minGap: number; contactGap: number }; garmentLane: { status: string; refusal?: string; before: { separation: number }; after?: { separation: number } } }>;
     expect(candidates.map((row) => row.side).sort()).toEqual(["L", "R"]);
     for (const row of candidates) {
       expect(row.accepted, `${row.side} production candidate`).toBe(true);
       expect(row.unresolved).toBeNull();
-      // A fix that brings the hands inside reach turns this "improved"; move this body back into the it.each below.
-      expect(row.garmentLane.status, "re-shipped child pants lane").toBe("infeasible-retained-contact");
-      expect(row.garmentLane.before.separation).toBeLessThan(-0.07);
+      // Was "infeasible-retained-contact" (lane overlap 8.1-8.3 cm, outside reach) while the articulated solve
+      // splayed her thighs ~35 deg; with sideways leg rotation bounded the hands land within reach and the
+      // plant clears the lane. Kept out of the it.each below only for the pinned occiput defect.
+      expect(row.garmentLane.status, "re-shipped child pants lane").toBe("improved");
+      expect(row.garmentLane.before.separation).toBeLessThan(0);
+      expect(row.garmentLane.after!.separation).toBeGreaterThan(0);
       for (const patch of [row.hand, row.forearm]) {
         expect(patch.samples).toBeGreaterThanOrEqual(4);
         expect(patch.outside).toBe(0);

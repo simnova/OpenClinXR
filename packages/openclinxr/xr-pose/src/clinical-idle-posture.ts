@@ -32,6 +32,7 @@ import {
   MPFB_CLINICAL_IDLE_ARM_HANG,
   mpfbForearmIdleEuler,
   mpfbUpperArmIdleTarget,
+  type MpfbUpperArmBind,
 } from "./clinical-idle-posture-maps.js";
 import { collectJointNames, resolveRotationMap, sanitiseBoneName } from "./pose-bone-runtime.js";
 import { rigIndex } from "./rig-index.js";
@@ -261,9 +262,9 @@ export function applyGeneratedHumanoidClinicalIdlePosture(humanoid: Object3D): v
 
   // Arms slice (2026-10-19): pristine upper-arm binds for the bind-relative
   // hang (same first-untouched-sight guarantee as the forearms above).
-  let mpfbUpperArmBinds = humanoid.userData["openClinXrMpfbUpperArmBinds"] as Map<string, BindQuaternion> | undefined;
+  let mpfbUpperArmBinds = humanoid.userData["openClinXrMpfbUpperArmBinds"] as Map<string, MpfbUpperArmBind> | undefined;
   if (!mpfbUpperArmBinds) {
-    mpfbUpperArmBinds = new Map<string, BindQuaternion>();
+    mpfbUpperArmBinds = new Map<string, MpfbUpperArmBind>();
     humanoid.userData["openClinXrMpfbUpperArmBinds"] = mpfbUpperArmBinds;
   }
 
@@ -347,7 +348,7 @@ export function applyGeneratedHumanoidClinicalIdlePosture(humanoid: Object3D): v
 
     // MPFB upper-arm bind-relative idle (only if not owned; arms slice)
     if (isMpfbRig && sanitised.startsWith("upperarm01")) {
-      applyMpfbUpperArmIdle(object, mpfbUpperArmBinds, bonesTouched);
+      applyMpfbUpperArmIdle(object, mpfbUpperArmBinds, bonesTouched, humanoid);
       return;
     }
 

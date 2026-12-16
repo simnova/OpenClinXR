@@ -17,6 +17,19 @@ export function resetSupineArticulatedContact(root: Object3D): void {
 }
 
 const axes = ["x", "y", "z"] as const;
+
+/**
+ * Largest rotation the solve may take a bone from its starting euler, per axis (rad). Legs swing
+ * freely in flexion (x) but only a little sideways and in twist (y/z): at 0.7 rad on every axis the
+ * flat-stretcher child's thighs splayed ~35 deg each side to buy heel contact, and her resting
+ * hands then sat 53 mm inside the thighs (posed-body-self-intersection.test.ts, peds_fever_v1).
+ */
+const LEG_SIDEWAYS_LIMIT_RAD = 0.12;
+function excursionLimit(name: string, axis: (typeof axes)[number]): number {
+  if (/head|neck/iu.test(name)) return 0.35;
+  if (/leg|thigh|shin/iu.test(name) && axis !== "x") return LEG_SIDEWAYS_LIMIT_RAD;
+  return 0.7;
+}
 const regions = ["pelvis", "lumbar", "thorax", "heelL", "heelR", "occiput"] as const;
 
 /** Restore the accepted articulation after absolute pose/mixer writes, without additive drift. */
@@ -95,7 +108,7 @@ export function solveSupineArticulatedContact(
           let selected = initial;
           for (const sign of [-1, 1]) {
             const candidate = initial + sign * step;
-            if (Math.abs(candidate - originals[i]![axis]) > (/head|neck/iu.test(bone.name) ? 0.35 : 0.7)) continue;
+            if (Math.abs(candidate - originals[i]![axis]) > excursionLimit(bone.name, axis)) continue;
             bone.rotation[axis] = candidate;
             const score = loss();
             if (score < best - 1e-7) { best = score; selected = candidate; improved = true; }

@@ -70,8 +70,14 @@
  "claimScope": "mpfb2_materializer_makes_distinct_people_from_anny_references_not_readiness",
  "promotionGates": false,
  "generatedAt": "2026-09-12T16:29:00Z",
- "outputSha256": "31ccb156134b0ab9ea93df44891ebf4331023030b4033270cd54aa91154d8b28",
+ "outputSha256": "1597ac58b683a4fe1c0362717570ebab28c5908062b53f9947a32035bef0f4d5",
  "outputBytes": 79093092,
+ "byteLineage": {
+  "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/body_crease_weights.py",
+  "correctedAt": "2026-12-16T12:27:43+00:00",
+  "recordedBefore": {
+   "outputSha256": "31ccb156134b0ab9ea93df44891ebf4331023030b4033270cd54aa91154d8b28",
+   "outputBytes": 79093092,
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
   "correctedAt": "2026-12-15T03:13:05+00:00",
@@ -257,6 +263,27 @@
   ],
   "reproduction": "byte-identical to the shipped file",
   "why": "shirt and skin edges finished: {\"shown\": 769, \"hidden\": 0}"
+ }
+  },
+  "preImageSha256": "31ccb156134b0ab9ea93df44891ebf4331023030b4033270cd54aa91154d8b28",
+  "preImageBytes": 79093092,
+  "derivationArgv": [
+   "mise",
+   "exec",
+   "--",
+   "python3",
+   "tools/openclinxr/asset-pipeline/makeclothes/body_crease_weights.py",
+   "--glb",
+   "{pre}",
+   "--out",
+   "{out}",
+   "--rounds",
+   "armpit=60",
+   "--rounds",
+   "elbow=0"
+  ],
+  "reproduction": "byte-identical to the shipped file",
+  "why": "body crease weights diffused: {\"knee\": {\"vertices\": 4814, \"rounds\": 30, \"largestWeightChange\": 0.298}, \"elbow\": {\"vertices\": 4575, \"rounds\": 0, \"largestWeightChange\": 0.0}, \"hip\": {\"vertices\": 3469, \"rounds\": 200, \"largestWeightChange\": 0.532}, \"armpit\": {\"vertices\": 2970, \"rounds\": 60, \"largestWeightChange\": 0.44}, \"garments\": {\"makeclothes_library_bootcut_jeans_pants_mpfb_ed_chest_pain_spouse_adult_mesh\": 0.464, \"makeclothes_library_footwear_toigo_mj_cloth_shoes_mpfb_ed_chest_pain_spouse_adult_mesh\": 0.055, \"makeclothes_library_toigo_t_shirt_mpfb_ed_chest_pain_spouse_adult_mesh\": 0.357}}"
  },
  "albedoBakeWrittenAt": "2026-09-14T22:26:38.349Z",
  "albedoBakeNote": "HB-02 CRC fix: node:zlib crc32 replaces the hand-rolled table; all ten bodies re-baked from origin/main pre-bake bytes. Geometry, rig and animations unchanged. outputSha256/outputBytes re-recorded in the same change that moved the bytes. 2026-09-14 tsk_2cdb306c4e7069af: targeted rebake through the producer-path station (bakeProducedHumanoidAlbedo on the shipped bytes, no re-fit): toigo t-shirt factor folded into its 2048x2048 texture and reset to white. Geometry, rig and animations unchanged; outputSha256/outputBytes re-recorded in the same change that moved the bytes.",

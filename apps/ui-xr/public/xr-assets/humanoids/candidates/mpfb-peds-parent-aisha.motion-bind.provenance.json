@@ -49,8 +49,14 @@
     "bind-time input bytes (clip, rig, maps): no hashes recorded then; current hashes do not prove them",
     "whether a fresh Blender rerun reproduces byte-identical output (not attempted; expensive)"
   ],
-  "outputSha256": "cc041f6fa08d421310bb57c0d9dadc641ce2441500bec192043420bd2f80ada2",
-  "outputBytes": 20898660,
+  "outputSha256": "8460f2de1d3052cab2aea6d5bab78cf1e77f5c04cfa2429a8bfba21a31964a47",
+  "outputBytes": 20898896,
+  "byteLineage": {
+    "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/body_crease_weights.py",
+    "correctedAt": "2026-12-16T12:37:58+00:00",
+    "recordedBefore": {
+      "outputSha256": "cc041f6fa08d421310bb57c0d9dadc641ce2441500bec192043420bd2f80ada2",
+      "outputBytes": 20898660,
   "byteLineage": {
     "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
     "correctedAt": "2026-12-15T03:15:19+00:00",
@@ -202,6 +208,29 @@
     ],
     "reproduction": "byte-identical to the shipped file",
     "why": "shirt and skin edges finished: {\"shown\": 740, \"hidden\": 14}"
+  }
+    },
+    "preImageSha256": "cc041f6fa08d421310bb57c0d9dadc641ce2441500bec192043420bd2f80ada2",
+    "preImageBytes": 20898660,
+    "derivationArgv": [
+      "mise",
+      "exec",
+      "--",
+      "python3",
+      "tools/openclinxr/asset-pipeline/makeclothes/body_crease_weights.py",
+      "--glb",
+      "{pre}",
+      "--out",
+      "{out}",
+      "--rounds",
+      "hip=40",
+      "--rounds",
+      "armpit=0",
+      "--rounds",
+      "elbow=10"
+    ],
+    "reproduction": "byte-identical to the shipped file",
+    "why": "body crease weights diffused: {\"knee\": {\"vertices\": 1194, \"rounds\": 30, \"largestWeightChange\": 0.511}, \"elbow\": {\"vertices\": 1146, \"rounds\": 10, \"largestWeightChange\": 0.337}, \"hip\": {\"vertices\": 1004, \"rounds\": 40, \"largestWeightChange\": 0.485}, \"armpit\": {\"vertices\": 845, \"rounds\": 0, \"largestWeightChange\": 0.0}, \"garments\": {\"makeclothes_library_female_tight_jeans_pants_mpfb_peds_anxious_parent_mesh\": 0.481, \"makeclothes_library_footwear_toigo_mj_cloth_shoes_mpfb_peds_anxious_parent_mesh\": 0.103, \"makeclothes_library_toigo_t_shirt_mpfb_peds_anxious_parent_mesh\": 0.291}}"
   },
   "caseSkinR1": {
     "tool": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",

@@ -5,13 +5,15 @@
  */
 
 import type { Object3D } from "three";
-import { Quaternion } from "three";
+import { Quaternion, Vector3 } from "three";
 import { sanitiseBoneName } from "./pose-bone-runtime.js";
 
 export type EulerPartial = { x?: number; y?: number; z?: number; absolute?: boolean };
 
 /** Pristine bind quaternion captured at the load-time call (see clinical-idle-posture.ts). */
 export type MpfbBindQuaternion = { x: number; y: number; z: number; w: number };
+/** Upper-arm bind plus the abduction pre-rotation in the bone's parent frame (see MPFB_UPPER_ARM_IDLE_ABDUCTION_RAD). */
+export type MpfbUpperArmBind = MpfbBindQuaternion & { abduction?: MpfbBindQuaternion };
 
 // Module-local scratch (same discipline as clinical-idle-posture.ts: no per-frame allocation).
 const _scratchBind = new Quaternion();
@@ -152,30 +154,80 @@ export function mpfbForearmIdleEuler(
  * (slerp(identity, delta, 1.07), L/R mirror preserved, bind-relative
  * structure untouched): ~+3 deg of hang, ~-0.014 m wrist lateral on the
  * worst case. Forearm fraction (0.55) and Anny/library/mixamo maps unchanged.
+ *
+ * 2026-12-16 (posed-body self-intersection): at that hang the hands and forearms sat inside
+ * the thighs and hips of every standing MPFB actor, 15-58 mm deep (physician 55, OB Aisha 58,
+ * street man 52, Kevin 37), so no garment position covers both skins. Both deltas eased back
+ * to slerp(identity, delta, 0.85): 46.3 -> 39.4 deg of hang, about 7 deg wider. On the pose
+ * fixture, arm-into-leg depth is 0 on every standing stem at 0.85; 0.9 left 6.4 mm on the
+ * physician and 13.2 mm on OB Aisha. The widest-hipped binds now hang past the #117 1.3x
+ * half-span ceiling.
  */
-export const MPFB_UPPER_ARM_IDLE_DELTA_L = { x: -0.14928, y: -0.073408, z: -0.356348, w: 0.919425 };
-export const MPFB_UPPER_ARM_IDLE_DELTA_R = { x: -0.14928, y: 0.073408, z: 0.356348, w: 0.919425 };
+export const MPFB_UPPER_ARM_IDLE_DELTA_L = { x: -0.12786, y: -0.062875, z: -0.305215, w: 0.941564 };
+export const MPFB_UPPER_ARM_IDLE_DELTA_R = { x: -0.12786, y: 0.062875, z: 0.305215, w: 0.941564 };
 
 function upperArmDeltaFor(sanitised: string): MpfbBindQuaternion {
   return sanitised.endsWith("R") ? MPFB_UPPER_ARM_IDLE_DELTA_R : MPFB_UPPER_ARM_IDLE_DELTA_L;
 }
 
 /**
+ * Outward rotation of each hanging upper arm about the actor's front-back axis, on top of
+ * `bind * delta` (2026-12-16, posed-body self-intersection). At the 0.85 hang the armpit crease
+ * of the widest binds stays closed: on MPFB's own weights OB Aisha's torso sits 12.4 mm inside her
+ * upper arm (posed-body-self-intersection.test.ts). Armpit weight diffusion alone does not close it
+ * without pulling the middle of the upper arm off the arm (OB Aisha needs ~200 rounds, which leaves
+ * that point 0.87 on the upper arm; cast-clothes-follow-the-body.test.ts holds it above 0.9).
+ * On her captured idle pose with 80 armpit rounds: 5.0 mm at 6 deg, 3.0 at 8 (live capture 3.0),
+ * 1.0 at 10.
+ * A rotation about a fixed actor axis cannot be a bind-relative delta (each rig's shoulder chain
+ * differs), so it is resolved once per bone from the pristine chain.
+ */
+export const MPFB_UPPER_ARM_IDLE_ABDUCTION_RAD = (8 * Math.PI) / 180;
+
+/**
+ * Abduction pre-rotation for an upper-arm bone in its parent's local frame: P^-1 * R * P, with P
+ * the parent chain's rest rotation relative to the humanoid root and R the outward turn about the
+ * root's Z (front-back) axis. Sign from the bone's side of the root's X axis. Null without a root.
+ */
+export function mpfbUpperArmAbduction(object: Object3D, humanoidRoot: Object3D | undefined): MpfbBindQuaternion | null {
+  if (!humanoidRoot) return null;
+  const chain = new Quaternion();
+  let side = 0;
+  const head = new Vector3();
+  for (let node = object.parent; node && node !== humanoidRoot; node = node.parent) {
+    chain.premultiply(node.quaternion);
+  }
+  object.updateWorldMatrix(true, false);
+  humanoidRoot.updateWorldMatrix(false, false);
+  side = Math.sign(humanoidRoot.worldToLocal(object.getWorldPosition(head)).x) || (sanitiseBoneName(object.name).endsWith("R") ? -1 : 1);
+  const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), side * MPFB_UPPER_ARM_IDLE_ABDUCTION_RAD);
+  const q = chain.clone().invert().multiply(turn).multiply(chain);
+  return { x: q.x, y: q.y, z: q.z, w: q.w };
+}
+
+/** `abduction * bind * delta`, the hang's local quaternion. */
+function upperArmHang(sanitised: string, bind: MpfbUpperArmBind, out: Quaternion): Quaternion {
+  const delta = upperArmDeltaFor(sanitised);
+  _scratchBind.set(bind.x, bind.y, bind.z, bind.w);
+  _scratchDelta.set(delta.x, delta.y, delta.z, delta.w);
+  out.copy(_scratchBind.multiply(_scratchDelta));
+  if (bind.abduction) out.premultiply(_scratchDelta.set(bind.abduction.x, bind.abduction.y, bind.abduction.z, bind.abduction.w));
+  return out;
+}
+
+/**
  * Target local quaternion for an MPFB2 upper-arm bone under ownership blend
- * (arms slice): `bind * delta`. Null when the bind was never captured (the
+ * (arms slice): `abduction * bind * delta`. Null when the bind was never captured (the
  * caller leaves the bone to the mixer, same as the forearm path).
  */
 export function mpfbUpperArmIdleTarget(
   object: Object3D,
-  bindStore: Map<string, MpfbBindQuaternion>,
+  bindStore: Map<string, MpfbUpperArmBind>,
 ): Quaternion | null {
   const sanitised = sanitiseBoneName(object.name);
   const bind = bindStore.get(sanitised);
   if (!bind) return null;
-  const delta = upperArmDeltaFor(sanitised);
-  return new Quaternion(bind.x, bind.y, bind.z, bind.w).multiply(
-    new Quaternion(delta.x, delta.y, delta.z, delta.w),
-  );
+  return upperArmHang(sanitised, bind, new Quaternion());
 }
 
 /**
@@ -183,13 +235,15 @@ export function mpfbUpperArmIdleTarget(
  *
  * Same pristine-bind store and first-untouched-sight guarantee as the
  * forearm helper above (the load-time call runs before mixer.update).
- * Writes `bind * delta` as the local quaternion directly (an euler
+ * Writes `abduction * bind * delta` as the local quaternion directly (an euler
  * decompose would reintroduce the order/bind ambiguity the delta removes).
+ * The abduction is resolved from the pristine chain at the same first sight.
  */
 export function applyMpfbUpperArmIdle(
   object: Object3D,
-  bindStore: Map<string, MpfbBindQuaternion>,
+  bindStore: Map<string, MpfbUpperArmBind>,
   bonesTouched: string[],
+  humanoidRoot?: Object3D,
 ): void {
   const sanitised = sanitiseBoneName(object.name);
   let bind = bindStore.get(sanitised);
@@ -200,13 +254,12 @@ export function applyMpfbUpperArmIdle(
       z: object.quaternion.z,
       w: object.quaternion.w,
     };
+    const abduction = mpfbUpperArmAbduction(object, humanoidRoot);
+    if (abduction) bind.abduction = abduction;
     bindStore.set(sanitised, bind);
   }
   if (!bind) return;
-  const delta = upperArmDeltaFor(sanitised);
-  _scratchBind.set(bind.x, bind.y, bind.z, bind.w);
-  _scratchDelta.set(delta.x, delta.y, delta.z, delta.w);
-  object.quaternion.copy(_scratchBind.multiply(_scratchDelta));
+  upperArmHang(sanitised, bind, object.quaternion);
   object.rotation.setFromQuaternion(object.quaternion);
   object.userData["openClinXrClinicalIdlePosture"] = "relaxed_arms_scenario_conversation_pose";
   if (!bonesTouched.includes(object.name)) bonesTouched.push(object.name);
