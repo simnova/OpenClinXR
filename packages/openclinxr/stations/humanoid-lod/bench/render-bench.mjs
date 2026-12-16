@@ -2,7 +2,7 @@
 // node bench/render-bench.mjs --catalog <dir> [--catalog <dir> ...] --out <dir> [--seconds 10]
 // Loads 8 skinned actors (catalogs cycled) at fixed distances, plays each GLB's first clip, and samples
 // CPU frame time (rAF deltas, vsync and frame-rate limit off), GPU time (EXT_disjoint_timer_query_webgl2),
-// drawn triangles, and an estimate of GPU bytes, once with every actor on the full tier and once with
+// drawn triangles, GLB bytes fetched, time to first frame, and an estimate of GPU bytes, once with every actor on the full tier and once with
 // tiers chosen per distance (full < 3 m, approach < 7 m, room beyond; the runtime's thresholds).
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -39,8 +39,10 @@ const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const mixers = [];
 let gpuBytes = 0;
 const seenTex = new Set();
+// Fetch and parse in parallel, as the app does; timeToFirstFrameMs runs from navigation to the first frame with every actor.
+const loaded = await Promise.all(actors.map((actor) => loader.loadAsync(actor.url)));
 for (const [i, actor] of actors.entries()) {
-  const gltf = await loader.loadAsync(actor.url);
+  const gltf = loaded[i];
   const angle = (i % 2 ? 1 : -1) * (0.12 + 0.05 * i);
   gltf.scene.position.set(Math.sin(angle) * actor.distance, 0, -Math.cos(angle) * actor.distance);
   gltf.scene.rotation.y = -angle;
@@ -64,8 +66,10 @@ const clock = new THREE.Clock();
 const cpu = [], gpu = [], pending = [];
 let last = performance.now(), triangles = 0;
 const started = performance.now();
+let firstFrameMs = null;
 function frame() {
   const now = performance.now(); cpu.push(now - last); last = now;
+  firstFrameMs ??= now;
   const dt = clock.getDelta(); for (const m of mixers) m.update(dt);
   let q = null; if (ext) { q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); }
   renderer.render(scene, camera);
@@ -79,13 +83,15 @@ function frame() {
   if (now - started < seconds * 1000) requestAnimationFrame(frame);
   else {
     const stat = (xs) => { const s = xs.slice(30).sort((a, b) => a - b); return s.length ? { n: s.length, median: s[s.length >> 1], p95: s[Math.floor(s.length * 0.95)] } : null; };
-    window.__benchResult = { cpuFrameMs: stat(cpu), gpuMs: stat(gpu), gpuTimerAvailable: !!ext, triangles, gpuBytesEstimate: gpuBytes, textures: seenTex.size, renderer: gl.getParameter(gl.RENDERER) };
+    window.__benchResult = { timeToFirstFrameMs: firstFrameMs, cpuFrameMs: stat(cpu), gpuMs: stat(gpu), gpuTimerAvailable: !!ext, triangles, gpuBytesEstimate: gpuBytes, textures: seenTex.size, renderer: gl.getParameter(gl.RENDERER) };
   }
 }
 requestAnimationFrame(frame);
 </script></body></html>`;
 
+let glbBytesServed = 0;
 async function runMode(browser, port, mode) {
+  glbBytesServed = 0;
   const actors = DISTANCES_M.map((distance, i) => {
     const tier = mode === "auto" ? tierFor(distance) : mode;
     return { distance, tier, catalog: catalogs[i % catalogs.length], url: `/catalog/${i % catalogs.length}/tiers/${tier}.glb` };
@@ -98,7 +104,7 @@ async function runMode(browser, port, mode) {
   await tab.addInitScript((bench) => { window.__bench = bench; }, { actors: actors.map(({ url, distance }) => ({ url, distance })), seconds });
   await tab.goto(`http://127.0.0.1:${port}/`);
   await tab.waitForFunction(() => window.__benchResult, null, { timeout: (seconds + 240) * 1000 });
-  const result = await tab.evaluate(() => window.__benchResult);
+  const result = { ...(await tab.evaluate(() => window.__benchResult)), glbBytesFetched: glbBytesServed };
   await tab.screenshot({ path: join(out, `${mode}.png`) });
   await context.close();
   return { mode, actors: actors.map(({ distance, tier, catalog }) => ({ distance, tier, catalog })), ...result };
@@ -114,6 +120,7 @@ const server = createServer(async (req, res) => {
     if (path === "/") { res.writeHead(200, { "content-type": "text/html" }); res.end(page); return; }
     if (!file) throw new Error("not found");
     const body = await readFile(file);
+    if (file.endsWith(".glb")) glbBytesServed += body.length;
     res.writeHead(200, { "content-type": file.endsWith(".js") ? "text/javascript" : "model/gltf-binary" }); res.end(body);
   } catch { res.writeHead(404); res.end(); }
 });
@@ -129,7 +136,7 @@ try {
   }
   await writeFile(join(out, "render-bench.json"), `${JSON.stringify({ seconds, thresholdsM: THRESHOLDS_M, results }, null, 2)}\n`);
   for (const r of results) {
-    process.stdout.write(`${r.mode} cpu ${r.cpuFrameMs?.median.toFixed(2)}/${r.cpuFrameMs?.p95.toFixed(2)} gpu ${r.gpuMs?.median.toFixed(2) ?? "n/a"}/${r.gpuMs?.p95.toFixed(2) ?? "n/a"} tris ${r.triangles} bytes ${(r.gpuBytesEstimate / 1e6).toFixed(0)}MB\n`);
+    process.stdout.write(`${r.mode} ttff ${r.timeToFirstFrameMs?.toFixed(0)}ms fetched ${(r.glbBytesFetched / 1e6).toFixed(0)}MB cpu ${r.cpuFrameMs?.median.toFixed(2)}/${r.cpuFrameMs?.p95.toFixed(2)} gpu ${r.gpuMs?.median.toFixed(2) ?? "n/a"}/${r.gpuMs?.p95.toFixed(2) ?? "n/a"} tris ${r.triangles} bytes ${(r.gpuBytesEstimate / 1e6).toFixed(0)}MB\n`);
   }
 } finally {
   await browser.close();
