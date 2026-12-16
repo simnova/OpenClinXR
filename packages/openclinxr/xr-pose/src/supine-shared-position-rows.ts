@@ -144,61 +144,13 @@ export function sharedPositionEntryFor(mesh: SkinnedLike): SharedAttributeCacheE
   return entry;
 }
 
-type LimbAttribute = { count: number; getX: (i: number) => number; getY: (i: number) => number; getZ: (i: number) => number; getW: (i: number) => number };
-type LimbSkin = Object3D & {
-  isSkinnedMesh?: boolean;
-  geometry?: {
-    index?: { count: number; getX: (i: number) => number; version?: unknown } | null;
-    attributes?: { position?: LimbAttribute; skinIndex?: LimbAttribute; skinWeight?: LimbAttribute };
-  };
-  skeleton?: { bones: Object3D[]; update: () => void };
-  getVertexPosition?: (index: number, target: Vector3) => Vector3;
-};
-
-/**
- * Rows this mesh may claim: its own index-referenced rows when it shares its
- * POSITION set with another skinned mesh (aisha's appended hide primitive
- * reuses the body arrays), or null when it is alone on its set — then the
- * caller keeps its legacy all-rows path. Same ONE helper contract as the
- * support sampler; the traversal here carries no material/group ranges because
- * limbPoints never group-filters.
- */
-export function ownLimbRows(root: Object3D, mesh: LimbSkin): Set<number> | null {
-  const position = mesh.geometry?.attributes?.position;
-  if (!position) return null;
-  let top: object = mesh;
-  let cursor = mesh.parent as unknown;
-  while (cursor !== null && cursor !== undefined && typeof cursor === "object") {
-    top = cursor;
-    cursor = (cursor as { parent?: unknown }).parent;
-  }
-  const siblings: LimbSkin[] = [];
-  (top as { traverse?: (visit: (object: LimbSkin) => void) => void }).traverse?.((object) => {
-    if (object.isSkinnedMesh && object.geometry?.attributes?.position === position) siblings.push(object);
-  });
-  if (siblings.length < 2) return null;
-  const carriers: SharedAttributeCarrier[] = siblings.map((sibling) => {
-    const siblingIndex = sibling.geometry?.index;
-    return {
-      set: position,
-      index: siblingIndex ? { count: siblingIndex.count, getX: (row: number) => siblingIndex.getX(row) } : null,
-      vertexCount: position.count,
-    };
-  });
-  const resolution = resolveSharedAttributeRows(carriers).get(position);
-  if (!resolution || !resolution.shared) return null;
-  const at = siblings.indexOf(mesh);
-  if (at < 0) return null;
-  return new Set(resolution.perCarrier.get(carriers[at]!) ?? []);
-}
-
 /**
  * First-emitter-wins dedup for cross-mesh shared rows (cap53 ruling (1)).
- * Keyed by (POSITION BufferAttribute identity, row id): per-mesh row lists are
- * already partitioned to each mesh's own index-referenced rows via the ONE
- * resolveSharedAttributeRows contract above (sharedPositionEntryFor /
- * ownLimbRows), but an overlap row referenced by two sibling indices is still
- * emitted once per mesh at each append site. The first emitter of a row keeps
+ * Keyed by (POSITION BufferAttribute identity, row id): garment row lists are
+ * partitioned to each mesh's own index-referenced rows via the ONE
+ * resolveSharedAttributeRows contract above (sharedPositionEntryFor), and the
+ * anatomical body walks every row of its set from each sibling, so a shared
+ * row is still emitted once per mesh at each append site. The first emitter of a row keeps
  * it; later co-emitters skip it; order of the remaining samples is unchanged.
  * Hidden-material siblings stay visited (F2): this claims nothing by itself,
  * it only drops the second emission of the same shared row.

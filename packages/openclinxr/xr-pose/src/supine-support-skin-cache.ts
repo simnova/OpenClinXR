@@ -181,9 +181,13 @@ function ensureSupportSampleEntry(
   mesh.skeleton?.update?.();
   const stride = Math.max(1, Math.floor(position.count / 6000));
   const built: SampleRow[] = [];
+  // The anatomical body samples every POSITION row (the claim set dedups shared rows). Its index buffer
+  // is a draw decision: a body-LOD approach tier keeps the full vertex arrays and drops ~45% of their
+  // index references, and sampling only referenced rows solved Robert's neck 4-9 degrees off full.
+  const indexBound = !anatomicalBody;
   for (let index = 0; index < position.count; index += stride) {
-    if (groups?.length && !visibleIndices.has(index)) continue;
-    if (ownRows && !ownRows.has(index)) continue;
+    if (indexBound && groups?.length && !visibleIndices.has(index)) continue;
+    if (indexBound && ownRows && !ownRows.has(index)) continue;
     const region = regionForVertex(mesh, index);
     if (!region) continue;
     built.push({ index, region, skipContact: region === "occiput" && normalAttr !== undefined && normalAttr.getZ(index) >= 0 });

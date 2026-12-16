@@ -106,6 +106,21 @@ describe("body LOD initial load", () => {
     });
   });
 
+  it("caps a supine actor's first GLB at the approach tier, forced or by distance", async () => {
+    // The room tier is re-meshed; a supine contact solve on it put Aisha's head 34 degrees off full.
+    const loadCatalog = stubCatalog();
+    const approach = { url: "https://example.test/generated-humanoids/lod/actor/tiers/approach.glb", tier: 1 };
+    await expect(resolveBodyLodInitialLoad(
+      { assetPath: FULL, distanceM: 20, search: "", maxInitialTier: 1 }, { loadCatalog },
+    )).resolves.toEqual(approach);
+    await expect(resolveBodyLodInitialLoad(
+      { assetPath: FULL, distanceM: 1, search: "?openclinxrBodyLodForceTier=2", maxInitialTier: 1 }, { loadCatalog },
+    )).resolves.toEqual(approach);
+    await expect(resolveBodyLodInitialLoad(
+      { assetPath: FULL, distanceM: 1, search: "", maxInitialTier: 1 }, { loadCatalog },
+    )).resolves.toEqual({ url: FULL, tier: 0 });
+  });
+
   it("falls back to the full GLB without a camera, off-catalog, or on catalog failure", async () => {
     const loadCatalog = stubCatalog();
     await expect(resolveBodyLodInitialLoad(

@@ -2,7 +2,6 @@
 import { type Object3D, Quaternion, Vector3 } from "three";
 import { findSupineBone } from "./hob-extremity-flex.js";
 import {
-  ownLimbRows,
   claimSharedSampleRow,
   createCrossMeshRowSeen,
 } from "./supine-shared-position-rows.js";
@@ -118,9 +117,9 @@ function limbPoints(root: Object3D, side: string, family: "hand" | "forearm"): V
       stored = entry.indices;
     } else {
       const collected: number[] = [];
-      const allowed = ownLimbRows(root, mesh);
+      // Every POSITION row of the anatomical body, not only index-referenced ones: a body-LOD approach
+      // tier shares the full vertex arrays with fewer indices and must rest its hands where full does.
       for (let i = 0; i < position.count; i += 1) {
-        if (allowed && !allowed.has(i)) continue;
         const weights = [skinWeight.getX(i), skinWeight.getY(i), skinWeight.getZ(i), skinWeight.getW(i)];
         const lane = weights.indexOf(Math.max(...weights));
         const indices = [skinIndex.getX(i), skinIndex.getY(i), skinIndex.getZ(i), skinIndex.getW(i)];

@@ -121,9 +121,25 @@ export type BodyLodInitialLoad = { url: string; tier: BodyLodTierIndex };
  * non-actor path, near tier 0) decides without I/O so the loader call stays synchronous.
  * Returns null only when a tier might load and the catalog fetch must run.
  */
-export function tryResolveBodyLodInitialLoadSync(
-  input: { assetPath: string; distanceM: number | null; search: string },
-): BodyLodInitialLoad | null {
+export type BodyLodInitialLoadInput = {
+  assetPath: string;
+  distanceM: number | null;
+  search: string;
+  /**
+   * Deepest tier the first GLB may be. A supine actor's contact solve reads the body's vertices: the
+   * approach tier keeps the full vertex arrays and solves the same pose, the room tier is re-meshed
+   * and solved Aisha's head 34 degrees off full. Such actors spawn at approach and swap down in place.
+   */
+  maxInitialTier?: BodyLodTierIndex;
+};
+
+function pickInitialTier(input: BodyLodInitialLoadInput, forceTier: BodyLodTierIndex | null): BodyLodTierIndex {
+  const picked = forceTier
+    ?? tierIndex(selectLodTier(input.distanceM ?? 0, BODY_LOD_THRESHOLDS_M, -1, { presenting: false }));
+  return tierIndex(Math.min(picked, input.maxInitialTier ?? 2));
+}
+
+export function tryResolveBodyLodInitialLoadSync(input: BodyLodInitialLoadInput): BodyLodInitialLoad | null {
   const full = { url: input.assetPath, tier: 0 as BodyLodTierIndex };
   const config = readBodyLodQueryConfig(input.search);
   if (!config.enabled) return full;
@@ -131,14 +147,12 @@ export function tryResolveBodyLodInitialLoadSync(
   if (input.distanceM === null) return null;
   const identity = actorCatalogIdentity(input.assetPath);
   if (!identity) return full;
-  const picked = config.forceTier
-    ?? tierIndex(selectLodTier(input.distanceM, BODY_LOD_THRESHOLDS_M, -1, { presenting: false }));
-  if (picked === 0) return full;
+  if (pickInitialTier(input, config.forceTier) === 0) return full;
   return null;
 }
 
 export async function resolveBodyLodInitialLoad(
-  input: { assetPath: string; distanceM: number | null; search: string },
+  input: BodyLodInitialLoadInput,
   dependencies: { loadCatalog?: (url: string) => Promise<CatalogRecord | null> } = {},
 ): Promise<BodyLodInitialLoad> {
   const full = { url: input.assetPath, tier: 0 as BodyLodTierIndex };
@@ -147,8 +161,7 @@ export async function resolveBodyLodInitialLoad(
   const config = readBodyLodQueryConfig(input.search);
   const identity = actorCatalogIdentity(input.assetPath);
   if (input.distanceM === null || !identity) return full;
-  const picked = config.forceTier
-    ?? tierIndex(selectLodTier(input.distanceM, BODY_LOD_THRESHOLDS_M, -1, { presenting: false }));
+  const picked = pickInitialTier(input, config.forceTier);
   if (picked === 0) return full;
   const loadCatalog = dependencies.loadCatalog ?? defaultCatalogLoader;
   const catalog = await loadCatalog(identity.catalogUrl).catch((): null => null);

@@ -105,6 +105,16 @@ export function loadGeneratedHumanoidIntoActorSlot(
     fallbackActive: false,
     ...(humanoidSourceProvenance ? { humanoidSourceProvenance } : {}),
   });
+  // #83: never default missing slotKind to primary_patient — that seated every telehealth actor.
+  const resolveSlotPosture = () => {
+    const slotKind = actorSlot.userData["openClinXrSlotKind"];
+    return options.posture
+      ?? resolveActorPosture({
+        scenarioId: ctx.selectedScenarioId(),
+        environmentId: ctx.activeEnvironmentId(),
+        slotKind: typeof slotKind === "string" && slotKind.length > 0 ? slotKind : "unknown_slot",
+      });
+  };
   // Every compose step below runs unchanged on a tier root: the tier GLBs share mesh names,
   // armature layout, and clip names with the full asset, so rebind/upright/posture/morph/animation
   // binding sees the same contract. Identity (status/provenance/userData asset path) stays the full path.
@@ -132,19 +142,8 @@ export function loadGeneratedHumanoidIntoActorSlot(
       (humanoid.userData as Record<string, unknown>)["openClinXrRequestedVerticalOffsetMeters"] = options.verticalOffsetMeters;
       humanoid.rotation.y = 0;
       humanoid.scale.set(1, 1, 1);
-      // #83: never default missing slotKind to primary_patient — that seated every telehealth actor.
       const slotUserData = actorSlot.userData as Record<string, unknown>;
-      const slotKind =
-        (typeof slotUserData["openClinXrSlotKind"] === "string" && (slotUserData["openClinXrSlotKind"] as string).length > 0
-          ? slotUserData["openClinXrSlotKind"] as string
-          : undefined)
-        ?? "unknown_slot";
-      const posture = options.posture
-        ?? resolveActorPosture({
-          scenarioId: ctx.selectedScenarioId(),
-          environmentId: ctx.activeEnvironmentId(),
-          slotKind,
-        });
+      const posture = resolveSlotPosture();
       (humanoid.userData as Record<string, unknown>)["openClinXrActorId"] = options.actorId;
       (humanoid.userData as Record<string, unknown>)["openClinXrAssetPath"] = actorSpecificAssetPath;
       (humanoid.userData as Record<string, unknown>)["openClinXrBodyLodInitialTier"] = tier;
@@ -421,6 +420,7 @@ export function loadGeneratedHumanoidIntoActorSlot(
     }
   })();
   const lodSearch = typeof window !== "undefined" ? window.location.search : "";
+  const lodInitialInput = { assetPath: actorSpecificAssetPath, distanceM: spawnDistanceM, search: lodSearch };
   const startInitialLoad = (initial: BodyLodInitialLoad) => {
     humanoidLoader.load(
       initial.url,
@@ -443,16 +443,16 @@ export function loadGeneratedHumanoidIntoActorSlot(
   };
   // Provably-full cases keep the historical synchronous loader call (same mock/timing contract);
   // only a possible tier load awaits the catalog fetch.
-  const syncInitial = tryResolveBodyLodInitialLoadSync(
-    { assetPath: actorSpecificAssetPath, distanceM: spawnDistanceM, search: lodSearch },
-  );
+  const syncInitial = tryResolveBodyLodInitialLoadSync(lodInitialInput);
   if (syncInitial) {
     startInitialLoad(syncInitial);
     return;
   }
-  void resolveBodyLodInitialLoad(
-    { assetPath: actorSpecificAssetPath, distanceM: spawnDistanceM, search: lodSearch },
-  ).catch((): BodyLodInitialLoad => ({ url: actorSpecificAssetPath, tier: 0 })).then(startInitialLoad);
+  // A supine actor's contact solve reads body vertices; only the approach tier keeps full's (see maxInitialTier).
+  void resolveBodyLodInitialLoad({
+    ...lodInitialInput,
+    ...(resolveSlotPosture() === "supine" ? { maxInitialTier: 1 as const } : {}),
+  }).catch((): BodyLodInitialLoad => ({ url: actorSpecificAssetPath, tier: 0 })).then(startInitialLoad);
 }
 
 export function loadGeneratedEquipmentIntoSceneSlot(
