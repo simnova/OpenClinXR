@@ -292,12 +292,17 @@ export function prepareGeometry(source, doc, replacements, profile, tier) {
         unchanged("retained-by-profile"); continue;
       }
       if (!index || !positions || index.type !== "SCALAR" || !unsigned.has(index.componentType)
-        || index.bufferView === undefined || index.sparse || index.byteOffset || index.normalized
+        || index.bufferView === undefined || index.sparse || index.normalized
         || source.doc.bufferViews[index.bufferView].byteStride
         || positions.type !== "VEC3" || positions.componentType !== 5126
         || p.extensions?.KHR_draco_mesh_compression
-        || references.accessors[p.indices] !== 1 || references.views[index.bufferView] !== 1) {
+        || references.accessors[p.indices] !== 1) {
         unchanged("unsupported-primitive-storage"); continue;
+      }
+      const indexView = source.doc.bufferViews[index.bufferView];
+      const sharedIndexView = references.views[index.bufferView] !== 1 || (index.byteOffset ?? 0) !== 0;
+      if (sharedIndexView && indexView.extensions?.[MESHOPT]) {
+        unchanged("unsupported-shared-compressed-index-storage"); continue;
       }
       const indices = readRows(source, index, Uint32Array);
       assert.ok(indices.length % 3 === 0 && indices.every(value => value < positions.count),
@@ -326,8 +331,15 @@ export function prepareGeometry(source, doc, replacements, profile, tier) {
       }
       const payload = max <= 65535 ? Uint16Array.from(idsToWrite) : idsToWrite;
       const componentType = payload instanceof Uint16Array ? 5123 : 5125;
+      let outputView = index.bufferView;
+      if (sharedIndexView) {
+        outputView = doc.bufferViews.length;
+        doc.bufferViews.push({ buffer: 0, byteLength: payload.byteLength, target: indexView.target });
+        doc.accessors[p.indices].bufferView = outputView;
+        delete doc.accessors[p.indices].byteOffset;
+      }
       Object.assign(doc.accessors[p.indices], { componentType, count: payload.length, min: [min], max: [max] });
-      replacements.set(index.bufferView, { raw: arrayBytes(payload), count: payload.length,
+      replacements.set(outputView, { raw: arrayBytes(payload), count: payload.length,
         stride: payload.BYTES_PER_ELEMENT, mode: "INDICES" });
       changedAccessors.add(p.indices);
       primitives.push({ ...entries, before, after: payload.length / 3, algorithmError: outcome.error,
