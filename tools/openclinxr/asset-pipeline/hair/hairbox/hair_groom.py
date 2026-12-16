@@ -128,6 +128,7 @@ STYLES.update({
 #            the long top run stays flat and only the low-elevation approach climbs).
 #            Supersedes side_hug for non-rim guides. Off by default.
 #   sleek_cap: metres -- ceiling of the sleek hug above the scalp (default 0.002).
+#   tie_radius: metres -- tied-style bundle radius at the band (default 0.007).
 FRINGE_CUT = {"blunt": 0.14, "curtain": 0.10, "side": 0.12, "textured": 0.34, "wispy": 0.14}
 # Point-cut depth (metres, tips only ever shorter): blunt bangs are cut straight across.
 FRINGE_POINT_CUT = {"blunt": 0.0025, "curtain": 0.007, "side": 0.007, "textured": 0.010, "wispy": 0.014}
@@ -742,9 +743,9 @@ def grow_ponytail(sk, st, root, layer, rng, rim=False, side=False):
             use_layer = low + (layer - low) * smoothstep(0.040, 0.080, travelled)
         p = q + n * use_layer               # layered, not pinned: overlapping heights cover the scalp
         pts.append(p.copy())
-    # Bundle: offset in the plane across the tail, radius ~7 mm (an elastic-tight gather).
+    # Bundle: offset in the plane across the tail (7 mm by default; an elastic-tight gather).
     a = rng.uniform(0, 2 * np.pi)
-    rad = 0.007 * np.sqrt(rng.random())
+    rad = st.get("tie_radius", 0.007) * np.sqrt(rng.random())
     e1 = np.cross(nT, [1.0, 0, 0]); e1 /= np.linalg.norm(e1)
     e2 = np.cross(nT, e1)
     spread = np.cos(a) * e1 + np.sin(a) * e2

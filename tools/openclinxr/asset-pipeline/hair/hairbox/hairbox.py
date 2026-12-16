@@ -194,7 +194,7 @@ def build(p, req, head, path, envelope=None):
           "hairline_density": p["hairline_density"], "front_shift": p["front_shift"]}
     for k in ("rim_hug", "rim_join", "front_band_density", "rim_clamp",
                 "cover_full", "cover_extra", "cover_grid_density", "side_hug",
-                "sleek_hug", "sleek_cap", "sleek_rel"):
+                "sleek_hug", "sleek_cap", "sleek_rel", "tie_radius"):
         if p.get(k):
             ov[k] = p[k]
     if p.get("spread"):
