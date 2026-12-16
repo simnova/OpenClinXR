@@ -371,12 +371,19 @@ export type HairOcclusion = {
 export const OCCLUSION_K = 1.0;
 /** Per-cell optical depth added inside the skull: opaque after one cell. */
 const SKULL_SOLID_DEPTH = 25.0;
-/** Longest grid side in cells; every axis shares one cell size. */
-export const OCCLUSION_CELLS = 48;
+/**
+ * Grid cell edge in metres, the same for every groom so a long ponytail is not
+ * baked coarser than a bob. 7 mm matches the 48-cell grid the shipped bobs used
+ * (6.8-7.1 mm); finer cells resolve the gaps between crown strands and read as
+ * bright rays.
+ */
+export const OCCLUSION_CELL_M = 0.007;
+/** Longest grid side in cells; the cell grows past OCCLUSION_CELL_M only for oversize bounds. */
+export const OCCLUSION_MAX_CELLS = 160;
 /** Uniform groom sample cap; densities scale up to the LOD0 strand count. */
 export const OCCLUSION_SAMPLES = 12000;
 /** Segments sampled per strand when accumulating optical density. */
-const OCCLUSION_STRAND_SAMPLES = 16;
+const OCCLUSION_STRAND_SAMPLES = 64;
 
 /**
  * Bake an occlusion volume from the REST pose on the CPU: a head-local grid
@@ -388,7 +395,7 @@ export function bakeHairOcclusion(data: StrandHairData): HairOcclusion {
   const min: [number, number, number] = [data.boundsMin[0], data.boundsMin[1], data.boundsMin[2]];
   const ext = [0, 1, 2].map((d) => Math.max(1e-6, data.boundsMax[d] as number - (min[d] as number)));
   const longest = Math.max(ext[0] as number, ext[1] as number, ext[2] as number);
-  const cell = Math.max(longest / OCCLUSION_CELLS, 1e-6);
+  const cell = Math.max(OCCLUSION_CELL_M, longest / OCCLUSION_MAX_CELLS);
   const nx = Math.max(1, Math.ceil((ext[0] as number) / cell));
   const ny = Math.max(1, Math.ceil((ext[1] as number) / cell));
   const nz = Math.max(1, Math.ceil((ext[2] as number) / cell));
@@ -401,10 +408,29 @@ export function bakeHairOcclusion(data: StrandHairData): HairOcclusion {
     const mx = (ax + bx) / 2;
     const my = (ay + by) / 2;
     const mz = (az + bz) / 2;
-    const ix = Math.min(nx - 1, Math.max(0, Math.floor((mx - (min[0] as number)) / cell)));
-    const iy = Math.min(ny - 1, Math.max(0, Math.floor((my - (min[1] as number)) / cell)));
-    const iz = Math.min(nz - 1, Math.max(0, Math.floor((mz - (min[2] as number)) / cell)));
-    rho[at(ix, iy, iz)] = (rho[at(ix, iy, iz)] as number) + (len * w) / vol;
+    // Trilinear splat about cell centres: nearest-cell binning of segments
+    // thinner than a cell aliases into concentric light/dark bands on a sleek
+    // layer (pony-d2 ring amplitude 0.0026 -> 0.0002 offline).
+    const fx = (mx - (min[0] as number)) / cell - 0.5;
+    const fy = (my - (min[1] as number)) / cell - 0.5;
+    const fz = (mz - (min[2] as number)) / cell - 0.5;
+    const x0 = Math.floor(fx);
+    const y0 = Math.floor(fy);
+    const z0 = Math.floor(fz);
+    const tx = fx - x0;
+    const ty = fy - y0;
+    const tz = fz - z0;
+    const d = (len * w) / vol;
+    for (let k = 0; k < 8; k++) {
+      const dx = k & 1;
+      const dy = (k >> 1) & 1;
+      const dz = (k >> 2) & 1;
+      const share = (dx ? tx : 1 - tx) * (dy ? ty : 1 - ty) * (dz ? tz : 1 - tz);
+      const ix = Math.min(nx - 1, Math.max(0, x0 + dx));
+      const iy = Math.min(ny - 1, Math.max(0, y0 + dy));
+      const iz = Math.min(nz - 1, Math.max(0, z0 + dz));
+      rho[at(ix, iy, iz)] = (rho[at(ix, iy, iz)] as number) + d * share;
+    }
   };
 
   const lod0 = data.lods[0];
