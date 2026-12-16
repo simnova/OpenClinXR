@@ -321,8 +321,8 @@ def covered_skin(body: Surface, p, inward, skip=None):
     return tri, t, bary, covered_distance
 
 
-def follow_skin(g: Surface, body: Surface):
-    """Close-fitting cloth inherits the bind-surface skin weights it physically lies on.
+def follow_skin(g: Surface, body: Surface, group):
+    """Loose cloth inherits the bind-surface skin weights it hangs over.
 
     This makes sleeves follow arms, panels follow torso, and trouser legs follow legs without changing any vertex or
     copying weights from a later external occluder such as a hand resting on the garment.
@@ -333,6 +333,11 @@ def follow_skin(g: Surface, body: Surface):
     # A ray hit within 30 mm is unambiguously covered skin and supplies all weights; fade to the original garment
     # weights by BESIDE_M for authored loose drape. This keeps torso panels on torso while sleeves follow arms.
     amount = np.clip((BESIDE_M - distance) / (BESIDE_M - 0.03), 0, 1)
+    # Only where the ray lands on the limb segment the cloth lies nearest: from the crotch the ray meets the other leg,
+    # and from the front of the armpit the arm; taking those weights notched the anxious parent's seated thigh top and
+    # pulled Kevin's shirt off the top of his shoulder (2026-12-16, d10).
+    near_tri = near(p, body.p[body.tri])[3]
+    amount = amount * (group[tri[t, 0]] == group[body.tri[near_tri, 0]])
     return top4((1 - amount[:, None]) * g.w[g.one] + amount[:, None] * surface)[g.id]
 
 
@@ -434,17 +439,30 @@ LIFT_PASSES, LIFT_RINGS, LIFT_MIN_COS, LIFT_DONE_M, LIFT_STEP_M, LIFT_MOST_M = 2
 # the same limb segment already sit. Uncapped (2026-12-16, d8) it ballooned the street jeans over the knees and lifted
 # the lab coat into tabs and over the resting right hand, up to 60-80 mm.
 BULGE_PCT, BULGE_MIN_N = 95, 24
+# A skin triangle is a segment's own when that segment carries SEGMENT_SHARE of its weight. Crease skin (armpit, hip)
+# carries two segments; labelled by its largest one alone it patched the armpit into torso and arm triangles, and a
+# shirt vertex over a torso-side triangle labelled arm had no floor there and was pushed 10.8 mm into the torso
+# (Kevin, 2026-12-16, d10).
+SEGMENT_SHARE = 0.25
+# Where a garment underneath lifts a vertex past the bulge cap, its neighbours' cap rises with it by at most RAMP_SLOPE
+# per metre along the cloth, so the raised vertex is a ramp and not a lone tooth: OB Aisha's jeans waistband had
+# single vertices 13 mm proud of their neighbours above the belt at the back (2026-12-16, d10).
+RAMP_SLOPE = 0.5
 
 
-def limb_groups(body: Surface, names):
-    """Each body vertex's limb segment: torso, or an upper arm, forearm, thigh or shin by side. Cloth meeting another limb in a pose is occluded by it."""
+def segment_weights(body: Surface, names):
+    """Each body vertex's skin weight summed per limb segment (columns: limb_groups' segments, sorted by name)."""
     label = []
     for n in names:
         kind = next((k for pat, k in LIMB if re.search(pat, n.lower())), "torso")
         label.append(kind if kind == "torso" else kind + ("L" if n.endswith("L") else "R"))
     kinds = sorted(set(label))
-    w = np.stack([body.w[:, [x == k for x in label]].sum(1) for k in kinds], 1)
-    return w.argmax(1)
+    return np.stack([body.w[:, [x == k for x in label]].sum(1) for k in kinds], 1)
+
+
+def limb_groups(body: Surface, names):
+    """Each body vertex's limb segment: torso, or an upper arm, forearm, thigh or shin by side. Cloth meeting another limb in a pose is occluded by it."""
+    return segment_weights(body, names).argmax(1)
 
 
 class Posed:
@@ -528,7 +546,21 @@ def bulge_cap(p, body: Surface, group):
     return cap
 
 
-def lift(g: Surface, body: Surface, group, layers, poses, skin_gap, shoes=(), boot=None, cap=None):
+def ramp(top, p, tri, slope, rounds=64):
+    """Raise each value to within `slope` per metre of its neighbours' (a max-Lipschitz envelope over the cloth edges)."""
+    e = np.r_[tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]]
+    e = np.r_[e, e[:, ::-1]]
+    gap = slope * np.linalg.norm(p[e[:, 0]] - p[e[:, 1]], axis=1)
+    for _ in range(rounds):
+        up = top.copy()
+        np.maximum.at(up, e[:, 1], top[e[:, 0]] - gap)
+        if np.array_equal(up, top):
+            break
+        top = up
+    return top
+
+
+def lift(g: Surface, body: Surface, group, layers, poses, skin_gap, shoes=(), boot=None, cap=None, segments=None):
     """Move each cloth vertex along the bind skin normal under it, by one smooth scalar field, until in every pose it lies gap outside
     its own limb's skin and LAYER_M outside every garment already fitted under it, and inside any other limb or shoe
     that comes over it. Where the two cannot both hold, the skin wins.
@@ -545,6 +577,8 @@ def lift(g: Surface, body: Surface, group, layers, poses, skin_gap, shoes=(), bo
     ceiling = np.full(len(p0), LIFT_MOST_M) if cap is None else np.clip(cap - d0, 0, LIFT_MOST_M)
     own = group[body.tri[t0, 0]]
     tri_group = group[body.tri[:, 0]]
+    # a skin triangle is every segment's own that carries SEGMENT_SHARE of it (segments: segment_weights())
+    member = (segments[body.tri].mean(1) >= SEGMENT_SHARE) if segments is not None else np.eye(group.max() + 1, dtype=bool)[tri_group]
     cloth = g.id[g.tri]
     keep = (cloth[:, 0] != cloth[:, 1]) & (cloth[:, 1] != cloth[:, 2]) & (cloth[:, 0] != cloth[:, 2])
     cloth = cloth[keep]
@@ -582,11 +616,11 @@ def lift(g: Surface, body: Surface, group, layers, poses, skin_gap, shoes=(), bo
                 return np.where(c >= LIFT_MIN_COS, np.minimum(amount, LIFT_STEP_M) / np.maximum(c, LIFT_MIN_COS), np.nan)
 
             hit, n, d, t, _ = B.near(q)
-            mine = tri_group[t] == own
+            mine = member[t, own]
             # own limb: stay gap outside its skin
             for k in np.unique(own):
                 at = np.flatnonzero(own == k)
-                _, on, od, _, _ = B.near(q[at], k, tri_group == k)
+                _, on, od, _, _ = B.near(q[at], k, member[:, k])
                 short = od < skin_gap[at]
                 r = at[short]
                 lo[r] = np.fmax(lo[r], h[r] + need(on[short], (skin_gap[at] - od)[short], r))
@@ -623,7 +657,7 @@ def lift(g: Surface, body: Surface, group, layers, poses, skin_gap, shoes=(), bo
         touch = np.minimum(touch, ceiling)
         keep_lo, keep_hi, keep_touch = np.fmax(keep_lo, lo), np.fmin(keep_hi, hi), np.fmax(keep_touch, touch)
         keep_layer = np.fmax(keep_layer, layer)
-        top = np.maximum(ceiling, keep_layer)  # the bulge cap, raised only to clear a garment underneath
+        top = ramp(np.maximum(ceiling, keep_layer), p0, cloth, RAMP_SLOPE)  # the bulge cap, raised only to clear a garment underneath
         # under another limb the gap gives way first: cloth between two skins sits under the upper one while it still
         # clears its own; where the limbs themselves overlap, it stays on its own skin
         lo, hi = np.where(keep_lo > keep_hi, np.fmax(keep_touch, np.fmin(keep_lo, keep_hi)), keep_lo), keep_hi
@@ -692,6 +726,7 @@ def write_weights(doc, out, prim, w):
 def skin_to_draw(body: Surface, garments, poses, head, was):
     """Body triangles that some line of sight reaches past the cloth in some pose, with a margin under every edge."""
     show = np.zeros(len(body.tri), bool)
+    pierced = np.zeros(len(body.tri), bool)
     cloth = [(g, g.tri + o) for g, o in zip(garments, np.cumsum([0, *[len(g.p) for g in garments]]))]
     for pose in poses:
         p = body.posed(pose)[0]
@@ -704,16 +739,24 @@ def skin_to_draw(body: Surface, garments, poses, head, was):
         todo = np.flatnonzero(~show)
         # skin pushed through the middle of a cloth panel in this pose is not seen through an opening: drawing it
         # would show it through the cloth, so it stays hidden; skin at a hem or neckline lies past a cloth edge
-        _, _, dist, _, bary = near(c[todo], np.concatenate(wear)[np.concatenate([t for _, t in cloth])])
-        todo = todo[~((dist > 0) & (dist < POKE_M) & (bary > 1e-6).all(1))]
+        # "through" is read along the skin normal: near()'s sign follows the cloth's winding, and Kevin's scrub
+        # shirt is wound inward, so the winding-signed test showed 193 shoulder-top triangles the shirt lies on
+        # (0-0.5 mm, inside the ray origin's 0.5 mm offset) as a skin patch.
+        q, _, dist, _, bary = near(c[todo], np.concatenate(wear)[np.concatenate([t for _, t in cloth])])
+        through = ((c[todo] - q) * n[todo]).sum(1) > 0
+        poke = through & (np.abs(dist) < POKE_M) & (bary > 1e-6).all(1)
+        pierced[todo[poke]] = True
+        todo = todo[~poke]
         hit = trimesh.ray.ray_pyembree.RayMeshIntersector(mesh).intersects_any(
             np.repeat(c[todo], rays.shape[1], 0), rays[todo].reshape(-1, 3)).reshape(len(todo), -1)
         show[todo[~hit.all(1)]] = True
     corner = body.id[body.tri]
+    # The margin does not spread onto skin the cloth lies on or through in some pose: drawn, that skin fights the
+    # cloth for depth. Kevin's neckline margin reached 76 triangles down the back of the shoulder that way (d11).
     for _ in range(MARGIN_RINGS):
         touched = np.zeros(len(body.one), bool)
         touched[corner[show].ravel()] = True
-        show |= touched[corner].any(1)
+        show |= touched[corner].any(1) & ~pierced
     show |= was & (head > 0.5)
     # A few lone triangles seen through a gap narrower than themselves are not an opening.
     pair = np.sort(np.concatenate([corner[:, [0, 1]], corner[:, [1, 2]], corner[:, [2, 0]]]), axis=1)
@@ -748,7 +791,8 @@ def run(a) -> dict:
         write_weights(doc, out, p, skin.w[i:j])
     base, report, done = None, {}, []
     library = dict(x.split("=", 1) for x in a.library)
-    group = limb_groups(skin, names)
+    segments = segment_weights(skin, names)
+    group = segments.argmax(1)
     global DEBUG_NAMES
     DEBUG_NAMES = names
     shoes = [Surface(doc, blob, [q], len(joints)) for m in doc["meshes"] if "footwear" in m.get("name", "").lower()
@@ -791,13 +835,18 @@ def run(a) -> dict:
         _, _, _, t, bary = near(g.p[g.one], skin.p[skin.tri])
         w = top4((1 - k) * w + k * np.einsum("ij,ijk->ik", bary, skin.w[skin.tri[t]]))
         g.w = near_bones(w, g.p[g.one], skin, np.einsum("ij,ijk->ik", bary, skin.w[skin.tri[t]]))[g.id]
-        g.w = follow_skin(g, skin)
+        # Loose cloth (coat, gown) takes the skin weights it hangs over; close-fitting cloth keeps its own. On fitted
+        # jeans and shirts the hit weights roughened the posed surface: parent jeans 24.2 -> 9.1 mm, Kevin's shirt
+        # 11.4 -> 7.5, partner jeans 22.8 -> 14.2 (max step to a neighbour vs main, d11). The coat needs them: p1
+        # 0.0 with, -2.2 mm without.
+        if any(k in m["name"] for k in LOOSE):
+            g.w = follow_skin(g, skin, group)
         if not any(k in m["name"] for k in LOOSE):
             tighten(g, skin, foot, fixed)
         shoulder = near_shoulder(g.p[g.one], at, 0.75)[:, 0]
         skin_gap = GAP_M + shoulder * (SHOULDER_GAP_M - GAP_M)
         # Footwear hems move with the leg but never leave the boot: lift() keeps them inside the posed shoe.
-        report.setdefault("lift_mm", {})[m["name"]] = round(1000 * lift(g, skin, group, done, poses, skin_gap, shoes, fixed, cap), 1)
+        report.setdefault("lift_mm", {})[m["name"]] = round(1000 * lift(g, skin, group, done, poses, skin_gap, shoes, fixed, cap, segments), 1)
         # the lift moved vertices: keep only bones the skin carries where they now sit
         _, _, _, t, bary = near(g.p[g.one], skin.p[skin.tri])
         g.w = near_bones(g.w[g.one], g.p[g.one], skin, np.einsum("ij,ijk->ik", bary, skin.w[skin.tri[t]]))[g.id]
@@ -806,6 +855,11 @@ def run(a) -> dict:
         shade = decode(doc, blob, p["attributes"]["NORMAL"]).astype(float)
         axis, c = np.cross(old, new), (old * new).sum(1, keepdims=True)
         turned = shade * c + np.cross(axis, shade) + axis * (axis * shade).sum(1, keepdims=True) / np.maximum(1 + c, 1e-3)
+        # A vertex keeps its shipped shading normal where the turn is not a surface tilt the lift could make: none on a
+        # zero-area triangle (20 of Kevin's upper-back shirt normals came out NaN and drew a dark hole, d11), and none
+        # past atan(RAMP_SLOPE), the steepest tilt a ramped lift field gives (the same shirt had turns to 135 deg).
+        ok = np.isfinite(turned).all(1, keepdims=True) & (np.linalg.norm(turned, axis=1, keepdims=True) > 1e-6)
+        turned = np.where(ok & (c > np.cos(np.arctan(RAMP_SLOPE))), turned, shade)
         write_back(doc, out, p["attributes"]["NORMAL"], unit(turned))
         write_back(doc, out, p["attributes"]["POSITION"], g.p)
         acc = doc["accessors"][p["attributes"]["POSITION"]]

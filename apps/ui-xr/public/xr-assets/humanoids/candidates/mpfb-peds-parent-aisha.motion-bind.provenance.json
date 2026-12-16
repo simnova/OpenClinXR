@@ -49,8 +49,14 @@
     "bind-time input bytes (clip, rig, maps): no hashes recorded then; current hashes do not prove them",
     "whether a fresh Blender rerun reproduces byte-identical output (not attempted; expensive)"
   ],
-  "outputSha256": "8460f2de1d3052cab2aea6d5bab78cf1e77f5c04cfa2429a8bfba21a31964a47",
-  "outputBytes": 20898896,
+  "outputSha256": "f33c6065853cce1f48cb12f30419ee108d0cf0cbc37cfa05236708358a12d9ef",
+  "outputBytes": 20895148,
+  "byteLineage": {
+    "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
+    "correctedAt": "2026-12-16T16:04:40+00:00",
+    "recordedBefore": {
+      "outputSha256": "8460f2de1d3052cab2aea6d5bab78cf1e77f5c04cfa2429a8bfba21a31964a47",
+      "outputBytes": 20898896,
   "byteLineage": {
     "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/body_crease_weights.py",
     "correctedAt": "2026-12-16T12:37:58+00:00",
@@ -231,6 +237,29 @@
     ],
     "reproduction": "byte-identical to the shipped file",
     "why": "body crease weights diffused: {\"knee\": {\"vertices\": 1194, \"rounds\": 30, \"largestWeightChange\": 0.511}, \"elbow\": {\"vertices\": 1146, \"rounds\": 10, \"largestWeightChange\": 0.337}, \"hip\": {\"vertices\": 1004, \"rounds\": 40, \"largestWeightChange\": 0.485}, \"armpit\": {\"vertices\": 845, \"rounds\": 0, \"largestWeightChange\": 0.0}, \"garments\": {\"makeclothes_library_female_tight_jeans_pants_mpfb_peds_anxious_parent_mesh\": 0.481, \"makeclothes_library_footwear_toigo_mj_cloth_shoes_mpfb_peds_anxious_parent_mesh\": 0.103, \"makeclothes_library_toigo_t_shirt_mpfb_peds_anxious_parent_mesh\": 0.291}}"
+  }
+    },
+    "preImageSha256": "8460f2de1d3052cab2aea6d5bab78cf1e77f5c04cfa2429a8bfba21a31964a47",
+    "preImageBytes": 20898896,
+    "derivationArgv": [
+      "mise",
+      "exec",
+      "--",
+      "python3",
+      "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
+      "--glb",
+      "{pre}",
+      "--out",
+      "{out}",
+      "--poses",
+      "/Volumes/files/openclinxr-assets/store/garment-fix-2026-12-15/d10/cast-poses-d9b.npz",
+      "--pose-fixture",
+      "packages/openclinxr/asset-registry/src/cast-clothes-local-rotations.fixture.json",
+      "--actor",
+      "mpfb-peds-parent-aisha.motion-bind"
+    ],
+    "reproduction": "byte-identical to the shipped file",
+    "why": "shirt and skin edges finished: {\"shown\": 197, \"hidden\": 184}"
   },
   "caseSkinR1": {
     "tool": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",
