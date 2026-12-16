@@ -1,8 +1,8 @@
 /** Parser round trip, rejection cases, and childPoint parity with the Metal/Go reference. */
 
 import { describe, expect, it } from "vitest";
-import { bakeHairOcclusion, childPoint, parseStrandHair } from "./strand-hair-file.js";
 import type { StrandHairData } from "./strand-hair-file.js";
+import { bakeHairOcclusion, childPoint, parseStrandHair } from "./strand-hair-file.js";
 
 const G = 3;
 const P = 4;
@@ -180,8 +180,7 @@ describe("parseStrandHair", () => {
 });
 
 describe("bakeHairOcclusion", () => {
-  // Sparse radial groom inside an opaque skull: empty outer cells stay above
-  // 0.8 toward the outside, the skull-filled centre drops below 0.2.
+  // Sparse radial groom: the skull chunk must not change the hair-only volume.
   function ballData(): StrandHairData {
     const ballGuides = 32;
     const ballPoints = 6;
@@ -232,8 +231,9 @@ describe("bakeHairOcclusion", () => {
     };
   }
 
-  it("bakes a 48-capped grid with clear outsides and an opaque centre", () => {
-    const occ = bakeHairOcclusion(ballData());
+  it("bakes clear outsides and excludes skull density", () => {
+    const data = ballData();
+    const occ = bakeHairOcclusion(data);
     expect(occ.nx).toBeLessThanOrEqual(48);
     expect(occ.ny).toBeLessThanOrEqual(48);
     expect(occ.nz).toBeLessThanOrEqual(48);
@@ -247,14 +247,9 @@ describe("bakeHairOcclusion", () => {
         expect((occ.minus[at(0, y, z) * 4] as number) / 255).toBeGreaterThan(0.8);
       }
     }
-    const cx = Math.min(occ.nx - 1, Math.max(0, Math.floor((0 - occ.min[0]) / occ.cell)));
-    const cy = Math.min(occ.ny - 1, Math.max(0, Math.floor((0 - occ.min[1]) / occ.cell)));
-    const cz = Math.min(occ.nz - 1, Math.max(0, Math.floor((0 - occ.min[2]) / occ.cell)));
-    const ci = at(cx, cy, cz);
-    for (let a = 0; a < 3; a++) {
-      expect((occ.plus[ci * 4 + a] as number) / 255).toBeLessThan(0.2);
-      expect((occ.minus[ci * 4 + a] as number) / 255).toBeLessThan(0.2);
-    }
+    const withoutSkull = bakeHairOcclusion({ ...data, skull: null });
+    expect(occ.plus).toEqual(withoutSkull.plus);
+    expect(occ.minus).toEqual(withoutSkull.minus);
   });
 });
 

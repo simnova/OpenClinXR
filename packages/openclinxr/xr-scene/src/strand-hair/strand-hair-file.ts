@@ -369,8 +369,6 @@ export type HairOcclusion = {
 
 /** Beer-Lambert extinction scale applied to the baked occlusion volume. */
 export const OCCLUSION_K = 1.0;
-/** Per-cell optical depth added inside the skull: opaque after one cell. */
-const SKULL_SOLID_DEPTH = 25.0;
 /**
  * Grid cell edge in metres, the same for every groom so a long ponytail is not
  * baked coarser than a bob. 7 mm matches the 48-cell grid the shipped bobs used
@@ -384,11 +382,59 @@ export const OCCLUSION_MAX_CELLS = 160;
 export const OCCLUSION_SAMPLES = 12000;
 /** Segments sampled per strand when accumulating optical density. */
 const OCCLUSION_STRAND_SAMPLES = 64;
+/** Visual ribbons may be wider than a physical fibre; do not turn that styling width into extra extinction. */
+export const OCCLUSION_FIBER_DIAMETER_M = 0.00014;
+/** Low-pass the density itself so sub-cell sleek layers do not reappear as 7 mm lighting bands. */
+export const OCCLUSION_DENSITY_BLUR_PASSES = 3;
+
+function blurHairDensity(
+  initial: Float64Array,
+  nx: number,
+  ny: number,
+  nz: number,
+): Float64Array {
+  const at = (x: number, y: number, z: number): number => (z * ny + y) * nx + x;
+  let source: Float64Array<ArrayBufferLike> = initial;
+  let target: Float64Array<ArrayBufferLike> = new Float64Array(initial.length);
+  const swap = (): void => {
+    const previous = source;
+    source = target;
+    target = previous;
+  };
+  for (let pass = 0; pass < OCCLUSION_DENSITY_BLUR_PASSES; pass++) {
+    for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+      target[at(x, y, z)] = (
+        (source[at(Math.max(0, x - 1), y, z)] as number)
+        + 2 * (source[at(x, y, z)] as number)
+        + (source[at(Math.min(nx - 1, x + 1), y, z)] as number)
+      ) * 0.25;
+    }
+    swap();
+    for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+      target[at(x, y, z)] = (
+        (source[at(x, Math.max(0, y - 1), z)] as number)
+        + 2 * (source[at(x, y, z)] as number)
+        + (source[at(x, Math.min(ny - 1, y + 1), z)] as number)
+      ) * 0.25;
+    }
+    swap();
+    for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+      target[at(x, y, z)] = (
+        (source[at(x, y, Math.max(0, z - 1))] as number)
+        + 2 * (source[at(x, y, z)] as number)
+        + (source[at(x, y, Math.min(nz - 1, z + 1))] as number)
+      ) * 0.25;
+    }
+    swap();
+  }
+  return source;
+}
 
 /**
  * Bake an occlusion volume from the REST pose on the CPU: a head-local grid
  * over the groom bounds where each cell holds summed strand length times width
- * over cell volume (plus the skull interior as opaque), converted to
+ * over cell volume. Skull self-shadow is evaluated analytically in the shader
+ * so its hard surface cannot alias against thin, sleek hair layers. Density is converted to
  * transmittance exp(-k*depth) along six axes with prefix sums in linear time.
  */
 export function bakeHairOcclusion(data: StrandHairData): HairOcclusion {
@@ -434,7 +480,10 @@ export function bakeHairOcclusion(data: StrandHairData): HairOcclusion {
   };
 
   const lod0 = data.lods[0];
-  const width = data.baseWidth * (lod0 ? lod0.widthScale : 1);
+  const width = Math.min(
+    data.baseWidth * (lod0 ? lod0.widthScale : 1),
+    OCCLUSION_FIBER_DIAMETER_M,
+  );
   if (!lod0 || lod0.source === 1) {
     const total = data.guideCount;
     const n = Math.min(total, OCCLUSION_SAMPLES);
@@ -475,32 +524,7 @@ export function bakeHairOcclusion(data: StrandHairData): HairOcclusion {
     }
   }
 
-  const skull = data.skull;
-  const fit = skull ? null : fitSphere(data.guides, data.guideCount, data.pointsPerGuide);
-  const centre: [number, number, number] = skull
-    ? [skull.centre[0], skull.centre[1], skull.centre[2]]
-    : (fit as { centre: [number, number, number] }).centre;
-  const fr = fit?.radius ?? 0.1;
-  const rr: [number, number, number] = skull
-    ? [skull.radii[0], skull.radii[1], skull.radii[2]]
-    : [fr, fr, fr];
-  for (let z = 0; z < nz; z++) {
-    for (let y = 0; y < ny; y++) {
-      for (let x = 0; x < nx; x++) {
-        const cx = (min[0] as number) + (x + 0.5) * cell;
-        const cy = (min[1] as number) + (y + 0.5) * cell;
-        const cz = (min[2] as number) + (z + 0.5) * cell;
-        const e0 = (cx - centre[0]) / rr[0];
-        const e1 = (cy - centre[1]) / rr[1];
-        const e2 = (cz - centre[2]) / rr[2];
-        if (e0 * e0 + e1 * e1 + e2 * e2 < 1) {
-          const i = at(x, y, z);
-          rho[i] = (rho[i] as number) + SKULL_SOLID_DEPTH / cell;
-        }
-      }
-    }
-  }
-
+  const density = blurHairDensity(rho, nx, ny, nz);
   const count = nx * ny * nz;
   const plus = new Uint8Array(count * 4);
   const minus = new Uint8Array(count * 4);
@@ -513,12 +537,12 @@ export function bakeHairOcclusion(data: StrandHairData): HairOcclusion {
     for (let y = 0; y < ny; y++) {
       let acc = 0;
       for (let x = nx - 1; x >= 0; x--) {
-        acc += (rho[at(x, y, z)] as number) * cell;
+        acc += (density[at(x, y, z)] as number) * cell;
         plus[at(x, y, z) * 4] = quant(acc);
       }
       acc = 0;
       for (let x = 0; x < nx; x++) {
-        acc += (rho[at(x, y, z)] as number) * cell;
+        acc += (density[at(x, y, z)] as number) * cell;
         minus[at(x, y, z) * 4] = quant(acc);
       }
     }
@@ -527,12 +551,12 @@ export function bakeHairOcclusion(data: StrandHairData): HairOcclusion {
     for (let x = 0; x < nx; x++) {
       let acc = 0;
       for (let y = ny - 1; y >= 0; y--) {
-        acc += (rho[at(x, y, z)] as number) * cell;
+        acc += (density[at(x, y, z)] as number) * cell;
         plus[at(x, y, z) * 4 + 1] = quant(acc);
       }
       acc = 0;
       for (let y = 0; y < ny; y++) {
-        acc += (rho[at(x, y, z)] as number) * cell;
+        acc += (density[at(x, y, z)] as number) * cell;
         minus[at(x, y, z) * 4 + 1] = quant(acc);
       }
     }
@@ -541,12 +565,12 @@ export function bakeHairOcclusion(data: StrandHairData): HairOcclusion {
     for (let x = 0; x < nx; x++) {
       let acc = 0;
       for (let z = nz - 1; z >= 0; z--) {
-        acc += (rho[at(x, y, z)] as number) * cell;
+        acc += (density[at(x, y, z)] as number) * cell;
         plus[at(x, y, z) * 4 + 2] = quant(acc);
       }
       acc = 0;
       for (let z = 0; z < nz; z++) {
-        acc += (rho[at(x, y, z)] as number) * cell;
+        acc += (density[at(x, y, z)] as number) * cell;
         minus[at(x, y, z) * 4 + 2] = quant(acc);
       }
     }

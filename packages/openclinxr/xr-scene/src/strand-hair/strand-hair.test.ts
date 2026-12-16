@@ -1,10 +1,15 @@
 /** Renderer wiring: LOD switching with hysteresis, physics flags, dispose. */
 
-import { describe, expect, it } from "vitest";
-import { Color, Object3D, PerspectiveCamera, type Vector2, type Vector4 } from "three";
 import type { WebGLRenderer } from "three";
+import { Color, Object3D, PerspectiveCamera, type Vector2, type Vector4 } from "three";
+import { describe, expect, it } from "vitest";
+import {
+  analyticSkullVisibility,
+  createStrandHair,
+  hairlineDensity,
+  rootCoverage,
+} from "./strand-hair.js";
 import { parseStrandHair } from "./strand-hair-file.js";
-import { createStrandHair, hairlineDensity, rootCoverage } from "./strand-hair.js";
 
 function tinyFile(skull = true): ArrayBuffer {
   const G = 4;
@@ -259,5 +264,25 @@ describe("createStrandHair", () => {
       expect((tex as Float32Array)[i]).toBeCloseTo(rest[i] as number, 7);
     }
     hair.dispose();
+  });
+});
+
+describe("analyticSkullVisibility", () => {
+  const centre: [number, number, number] = [0, 0, 0];
+  const radii: [number, number, number] = [0.09, 0.11, 0.08];
+
+  it("shadows a point whose light ray crosses the skull and lights a ray that misses", () => {
+    expect(analyticSkullVisibility([0, 0, 0.085], [0, 0, -1], centre, radii)).toBe(0);
+    expect(analyticSkullVisibility([0.1, 0, 0], [1, 0, 0], centre, radii)).toBe(1);
+  });
+
+  it("has a continuous millimetre-scale penumbra around a tangent ray", () => {
+    const shadow = analyticSkullVisibility([0.085, 0, 0.09], [0, 0, -1], centre, radii);
+    const edge = analyticSkullVisibility([0.09, 0, 0.09], [0, 0, -1], centre, radii);
+    const lit = analyticSkullVisibility([0.095, 0, 0.09], [0, 0, -1], centre, radii);
+    expect(shadow).toBeLessThan(edge);
+    expect(edge).toBeGreaterThan(0);
+    expect(edge).toBeLessThan(1);
+    expect(edge).toBeLessThan(lit);
   });
 });

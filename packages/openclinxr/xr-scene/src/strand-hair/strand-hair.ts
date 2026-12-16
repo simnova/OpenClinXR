@@ -16,9 +16,9 @@ import {
   FloatType,
   GLSL3,
   Group,
-  type IUniform,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
+  type IUniform,
   LinearFilter,
   type Material,
   Matrix3,
@@ -44,8 +44,8 @@ import {
   Vector4,
   type WebGLRenderer,
 } from "three";
-import { bakeHairOcclusion } from "./strand-hair-file.js";
 import type { StrandHairData } from "./strand-hair-file.js";
+import { bakeHairOcclusion } from "./strand-hair-file.js";
 import { createStrandHairMotion } from "./strand-hair-motion.js";
 import { StrandHairSim } from "./strand-hair-sim.js";
 
@@ -67,6 +67,39 @@ export type StrandHair = {
 function glslFloat(v: number): string {
   const s = String(v);
   return s.includes(".") || s.includes("e") ? s : `${s}.0`;
+}
+
+/** World-space width of the soft analytic skull-shadow edge. */
+export const SKULL_SHADOW_PENUMBRA_M = 0.0035;
+/** Compensates the normalised-ellipsoid ambient approximation against the shipped bob response. */
+export const SKULL_AMBIENT_COMPENSATION = 1.3;
+
+function smoothstep01(x: number): number {
+  const t = Math.min(Math.max(x, 0), 1);
+  return t * t * (3 - 2 * t);
+}
+
+/** CPU mirror of the shader's directional ray/ellipsoid visibility, used by focused tests. */
+export function analyticSkullVisibility(
+  point: [number, number, number],
+  lightDirection: [number, number, number],
+  centre: [number, number, number],
+  radii: [number, number, number],
+  penumbra = SKULL_SHADOW_PENUMBRA_M,
+): number {
+  const q = point.map((v, i) => (v - (centre[i] as number)) / (radii[i] as number));
+  const d = lightDirection.map((v, i) => v / (radii[i] as number));
+  const a = (d[0] as number) ** 2 + (d[1] as number) ** 2 + (d[2] as number) ** 2;
+  const b = (q[0] as number) * (d[0] as number)
+    + (q[1] as number) * (d[1] as number)
+    + (q[2] as number) * (d[2] as number);
+  if (!(a > 0) || b >= 0) return 1;
+  const t = -b / a;
+  const closest = q.map((v, i) => v + t * (d[i] as number));
+  const unitDistance = Math.hypot(...closest);
+  const minRadius = Math.min(...radii);
+  const clearance = (unitDistance - 1) * minRadius;
+  return smoothstep01((clearance + penumbra) / (2 * penumbra));
 }
 
 // Child reconstruction shared by the render and depth vertex shaders; the guide
@@ -174,6 +207,7 @@ vec4 hairRibbonClip(vec3 p, vec3 pA, vec3 pB, float t, out float coverage) {
 // maps L back to head-local with the per-camera uViewToHead matrix.
 const renderVertex = strandGLSL + ribbonGLSL + /* glsl */ `
 uniform vec3 uSkullC;
+uniform vec3 uSkullR;
 uniform sampler3D uOccPlus;
 uniform sampler3D uOccMinus;
 uniform vec3 uOccMin;
@@ -182,6 +216,7 @@ uniform vec3 uOccSize;
 out vec3 vViewPos;
 out vec3 vTangentV;
 out vec3 vNormalV;
+out vec3 vSkullQ;
 out vec3 vOccP;
 out vec3 vOccM;
 out float vT;
@@ -203,6 +238,7 @@ void main() {
   vTangentV = normalize(mat3(modelViewMatrix) * T);
   vec3 radial = p - uSkullC + vec3(0.0, 1e-7, 0.0);
   vNormalV = normalize(mat3(modelViewMatrix) * normalize(radial));
+  vSkullQ = radial / uSkullR;
   vec3 uvw = clamp((p - uOccMin) / uOccSize, 0.0, 1.0);
   vOccP = texture(uOccPlus, uvw).rgb;
   vOccM = texture(uOccMinus, uvw).rgb;
@@ -227,10 +263,12 @@ uniform sampler2D uEnvMap;
 uniform samplerCube uEnvCube;
 uniform int uEnvMode;
 uniform float uEnvIntensity;
+uniform vec3 uSkullR;
 
 in vec3 vViewPos;
 in vec3 vTangentV;
 in vec3 vNormalV;
+in vec3 vSkullQ;
 in vec3 vOccP;
 in vec3 vOccM;
 in float vT;
@@ -248,6 +286,26 @@ float hairTransmit(vec3 Lh, vec3 occP, vec3 occM) {
   vec3 pick = mix(occM, occP, step(vec3(0.0), Lh));
   vec3 w = Lh * Lh;
   return dot(w, pick);
+}
+
+// Soft ray/ellipsoid visibility. In ellipsoid-normalised space a ray hits when
+// its closest approach lies inside the unit sphere; clearance is converted back
+// to metres with the conservative shortest radius before applying the penumbra.
+float hairSkullVisibility(vec3 q, vec3 Lh) {
+  vec3 d = Lh / uSkullR;
+  float a = dot(d, d);
+  float b = dot(q, d);
+  if (a <= 1e-12 || b >= 0.0) return 1.0;
+  vec3 closest = q + d * (-b / a);
+  float clearance = (length(closest) - 1.0) * min(uSkullR.x, min(uSkullR.y, uSkullR.z));
+  return smoothstep(-${glslFloat(SKULL_SHADOW_PENUMBRA_M)}, ${glslFloat(SKULL_SHADOW_PENUMBRA_M)}, clearance);
+}
+
+// Cosine-weighted full-sky visibility of the normalised ellipsoid. The skull
+// blocks half the weighted sky at its surface and smoothly vanishes with distance.
+float hairSkullSky(vec3 q) {
+  float distance2 = max(dot(q, q), 1.0);
+  return ${glslFloat(SKULL_AMBIENT_COMPENSATION)} * (1.0 - 0.5 / distance2);
 }
 
 float hairKk(vec3 T, vec3 H, float exponent) {
@@ -274,7 +332,7 @@ void addHairLight(
   vec3 H = normalize(L + V);
   float diff = mix(0.25, 1.0, saturate(dot(N, L)));
   vec3 Lh = normalize(uViewToHead * L);
-  float self = hairTransmit(Lh, occP, occM);
+  float self = hairTransmit(Lh, occP, occM) * hairSkullVisibility(vSkullQ, Lh);
   diffIrrad += lightColor * (self * diff);
   spec1 += lightColor * (self * hairKk(T1, H, 120.0));
   spec2 += lightColor * (self * hairKk(T2, H, 24.0) * (0.6 + 0.4 * tint));
@@ -333,7 +391,7 @@ void main() {
     indirectIrrad += hairEnv(worldN) * uEnvIntensity * PI;
   }
   float occMean = (vOccP.x + vOccP.y + vOccP.z + vOccM.x + vOccM.y + vOccM.z) / 6.0;
-  indirectIrrad *= occMean;
+  indirectIrrad *= occMean * hairSkullSky(vSkullQ);
   // Every lobe carries the diffuse 1/PI: white hair then matches a white
   // Lambert surface plus the specular lobes. Three pre-multiplies environment
   // irradiance by PI, hence the PI above before our shared division.
@@ -506,6 +564,9 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
   const skullC: [number, number, number] = data.skull
     ? [data.skull.centre[0], data.skull.centre[1], data.skull.centre[2]]
     : [sim.headCentre[0], sim.headCentre[1], sim.headCentre[2]];
+  const skullR: [number, number, number] = data.skull
+    ? [data.skull.radii[0], data.skull.radii[1], data.skull.radii[2]]
+    : [sim.headRadii[0], sim.headRadii[1], sim.headRadii[2]];
 
   const occ = bakeHairOcclusion(data);
   const occPlus = new Data3DTexture(occ.plus, occ.nx, occ.ny, occ.nz);
@@ -526,6 +587,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     uDrawSize: { value: new Vector2(2, 2) },
     uViewToHead: { value: new Matrix3() },
     uSkullC: { value: new Vector3(...skullC) },
+    uSkullR: { value: new Vector3(...skullR) },
     uOccPlus: { value: occPlus },
     uOccMinus: { value: occMinus },
     uOccMin: { value: new Vector3(...occ.min) },
