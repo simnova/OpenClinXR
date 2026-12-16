@@ -31,6 +31,8 @@ const MIME: Record<string, string> = {
   ".woff2": "font/woff2",
 };
 
+const ACTOR_LOD_TIER_FRAGMENT = "/lod/mpfb-gown-ed-robert-hayes/tiers/";
+
 type Obs = {
   bundleId: unknown;
   match: { selectedScenarioId?: unknown; bundleScenarioId?: unknown; matches?: unknown } | null;
@@ -42,6 +44,8 @@ type Obs = {
     assets?: Array<{ assetId?: unknown; assetPath?: unknown; status?: unknown; fallbackActive?: unknown }>;
   } | null;
   actorGlbStatus: number;
+  actorTierGlbStatus: number;
+  actorTierGlbUrl: string;
   pageErrors: string[];
 };
 
@@ -75,11 +79,18 @@ async function driveActor(withholdGlb: boolean): Promise<Obs> {
       if (message.type() === "error") pageErrors.push(`console: ${message.text()}`);
     });
     let actorGlbStatus = 0;
+    let actorTierGlbStatus = 0;
+    let actorTierGlbUrl = "";
     if (withholdGlb) {
       await page.route(`**${ACTOR_PATH}`, (route) => void route.abort());
+      await page.route(`**${ACTOR_LOD_TIER_FRAGMENT}*.glb`, (route) => void route.abort());
     } else {
       page.on("response", (response) => {
         if (response.url().endsWith(ACTOR_PATH)) actorGlbStatus = response.status();
+        if (response.url().includes(ACTOR_LOD_TIER_FRAGMENT) && response.url().endsWith(".glb")) {
+          actorTierGlbStatus = response.status();
+          actorTierGlbUrl = response.url();
+        }
       });
     }
     await page.goto(`http://127.0.0.1:${port}/?scenarioId=${SCENARIO}`, { waitUntil: "domcontentloaded" });
@@ -102,7 +113,7 @@ async function driveActor(withholdGlb: boolean): Promise<Obs> {
     const evidence = (await page.evaluate(
       () => (window as unknown as Record<string, unknown>).__openClinXrSceneAssetEvidence,
     )) as Obs["evidence"];
-    return { bundleId, match, evidence, actorGlbStatus, pageErrors };
+    return { bundleId, match, evidence, actorGlbStatus, actorTierGlbStatus, actorTierGlbUrl, pageErrors };
   } finally {
     await browser.close();
     server.close();
@@ -125,7 +136,11 @@ function assertActor(obs: Obs): void {
   if (obs.evidence?.failedCount !== 0 || obs.evidence?.fallbackActiveCount !== 0) {
     fail(`scene failures present: failed=${String(obs.evidence?.failedCount)} fallback=${String(obs.evidence?.fallbackActiveCount)}`);
   }
-  if (obs.actorGlbStatus !== 200) fail(`expected actor GLB ${ACTOR_PATH} status ${obs.actorGlbStatus}`);
+  // LOD-by-distance loads the spawn-distance tier, not the full GLB, when its catalog ships;
+  // the evidence entry keeps the full-asset identity either way. Either byte source proves the load.
+  if (obs.actorGlbStatus !== 200 && obs.actorTierGlbStatus !== 200) {
+    fail(`expected actor GLB ${ACTOR_PATH} status ${obs.actorGlbStatus} (tier ${obs.actorTierGlbUrl} status ${obs.actorTierGlbStatus})`);
+  }
   if (obs.pageErrors.length > 0) fail(`page errors: ${obs.pageErrors[0]?.slice(0, 300)}`);
 }
 

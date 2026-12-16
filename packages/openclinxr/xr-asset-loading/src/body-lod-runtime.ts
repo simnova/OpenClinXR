@@ -97,6 +97,74 @@ function tierIndex(value: number): BodyLodTierIndex {
   return Math.min(2, Math.max(0, Math.trunc(value))) as BodyLodTierIndex;
 }
 
+/** Stem for a shipped actor GLB, or null when the path is not a catalog-candidate actor asset. */
+export function bodyLodAssetStem(assetPath: string): string | null {
+  return actorCatalogIdentity(assetPath)?.stem ?? null;
+}
+
+/** World-space distance from the camera to the slot's head height (slot origin + 1.6 m). Null without a camera. */
+export function spawnDistanceToSlotHeadM(slot: Group, camera: Camera | null | undefined): number | null {
+  if (!camera) return null;
+  const head = slot.getWorldPosition(new Vector3()).add(new Vector3(0, 1.6, 0));
+  return camera.getWorldPosition(new Vector3()).distanceTo(head);
+}
+
+export type BodyLodInitialLoad = { url: string; tier: BodyLodTierIndex };
+
+/**
+ * Pick the GLB to load for an actor slot before the first fetch. A catalog stem loads only the
+ * body tier matching the spawn distance (no full GLB download); anything else loads the full asset.
+ * The returned tier seeds the runtime so it swaps up when the learner nears instead of re-seeding 0.
+ */
+/**
+ * Synchronous fast path: every provably-full case (disabled, no camera and no forced tier,
+ * non-actor path, near tier 0) decides without I/O so the loader call stays synchronous.
+ * Returns null only when a tier might load and the catalog fetch must run.
+ */
+export function tryResolveBodyLodInitialLoadSync(
+  input: { assetPath: string; distanceM: number | null; search: string },
+): BodyLodInitialLoad | null {
+  const full = { url: input.assetPath, tier: 0 as BodyLodTierIndex };
+  const config = readBodyLodQueryConfig(input.search);
+  if (!config.enabled) return full;
+  if (input.distanceM === null && config.forceTier === null) return full;
+  if (input.distanceM === null) return null;
+  const identity = actorCatalogIdentity(input.assetPath);
+  if (!identity) return full;
+  const picked = config.forceTier
+    ?? tierIndex(selectLodTier(input.distanceM, BODY_LOD_THRESHOLDS_M, -1, { presenting: false }));
+  if (picked === 0) return full;
+  return null;
+}
+
+export async function resolveBodyLodInitialLoad(
+  input: { assetPath: string; distanceM: number | null; search: string },
+  dependencies: { loadCatalog?: (url: string) => Promise<CatalogRecord | null> } = {},
+): Promise<BodyLodInitialLoad> {
+  const full = { url: input.assetPath, tier: 0 as BodyLodTierIndex };
+  const sync = tryResolveBodyLodInitialLoadSync(input);
+  if (sync) return sync;
+  const config = readBodyLodQueryConfig(input.search);
+  const identity = actorCatalogIdentity(input.assetPath);
+  if (input.distanceM === null || !identity) return full;
+  const picked = config.forceTier
+    ?? tierIndex(selectLodTier(input.distanceM, BODY_LOD_THRESHOLDS_M, -1, { presenting: false }));
+  if (picked === 0) return full;
+  const loadCatalog = dependencies.loadCatalog ?? defaultCatalogLoader;
+  const catalog = await loadCatalog(identity.catalogUrl).catch((): null => null);
+  if (!catalog) return full;
+  const tier = TIER_BY_INDEX[picked];
+  return {
+    url: resolveHumanoidLodSelection(catalog.catalog, catalog.url, { tier }).asset.url.href,
+    tier: picked,
+  };
+}
+
+function initialTierFor(root: Group): BodyLodTierIndex {
+  const raw = root.userData["openClinXrBodyLodInitialTier"];
+  return raw === 0 || raw === 1 || raw === 2 ? raw : 0;
+}
+
 export function readBodyLodQueryConfig(search: string): BodyLodQueryConfig {
   const params = new URLSearchParams(search);
   const forced = params.get("openclinxrBodyLodForceTier");
@@ -191,8 +259,11 @@ export function createHumanoidBodyLodRuntime(dependencies: BodyLodRuntimeDepende
       if (!identity) continue;
       let state = actors.get(actor.actorId);
       if (!state || state.root !== actor.root || state.stem !== identity.stem) {
+        // Slots whose first GLB was already a distance tier (see resolveBodyLodInitialLoad) carry it
+        // on the root so the first update keeps showing it and only swaps up when the learner nears.
+        const initialTier = initialTierFor(actor.root);
         state = {
-          actorId: actor.actorId, root: actor.root, stem: identity.stem, currentTier: 0, desiredTier: 0,
+          actorId: actor.actorId, root: actor.root, stem: identity.stem, currentTier: initialTier, desiredTier: initialTier,
           distanceM: 0, catalog: undefined, pending: null,
         };
         actors.set(actor.actorId, state);

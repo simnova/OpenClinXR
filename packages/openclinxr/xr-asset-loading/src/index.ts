@@ -53,10 +53,14 @@ export {
 } from "./variant-paths.js";
 export {
   BODY_LOD_THRESHOLDS_M,
+  bodyLodAssetStem,
   createHumanoidBodyLodRuntime,
   readBodyLodQueryConfig,
+  resolveBodyLodInitialLoad,
+  spawnDistanceToSlotHeadM,
 } from "./body-lod-runtime.js";
 export type {
+  BodyLodInitialLoad,
   BodyLodQueryConfig,
   BodyLodReadback,
   BodyLodTierIndex,

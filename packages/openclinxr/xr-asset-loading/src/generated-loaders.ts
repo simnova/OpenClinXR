@@ -13,10 +13,17 @@ import {
 } from "@openclinxr/xr-scene";
 import { createSkinShadeGLTFLoader } from "@openclinxr/xr-scene/skin-shade-loader";
 import { loadStrandHair } from "@openclinxr/xr-scene/strand-hair";
-import { AnimationClip, BoxGeometry, type Group, Mesh, MeshStandardMaterial, SphereGeometry } from "three";
+import { AnimationClip, BoxGeometry, type Camera, type Group, Mesh, MeshStandardMaterial, SphereGeometry } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { type LoadSceneSlotOptions, stampEquipmentSlotIdentity } from "./equipment-slot-identity.js";
 import { registerGeneratedHumanoidAnimation } from "./humanoid-animation.js";
+import {
+  resolveBodyLodInitialLoad,
+  spawnDistanceToSlotHeadM,
+  tryResolveBodyLodInitialLoadSync,
+  type BodyLodInitialLoad,
+  type BodyLodTierIndex,
+} from "./body-lod-runtime.js";
 import { rebindHeadLockedTeeth } from "./rebind-head-locked-teeth.js";
 
 export { rebindHeadLockedTeeth };
@@ -25,6 +32,9 @@ import { addGeneratedHumanoidRuntimeCues } from "./generated-humanoid-runtime-cu
 import { addRoleSpecificHumanoidVisuals } from "./role-visuals.js";
 import type { AssetLoadingContext, HumanoidSourceComparator } from "./types.js";
 import { runtimeHumanoidVariantAssetPath } from "./variant-paths.js";
+
+/** Minimal GLTF shape the humanoid compose path reads (scene graph + clip list). */
+type LoadedHumanoidGltf = { scene: Group; animations: unknown[] };
 
 export type LoadHumanoidOptions = {
   assetPath: string;
@@ -95,9 +105,10 @@ export function loadGeneratedHumanoidIntoActorSlot(
     fallbackActive: false,
     ...(humanoidSourceProvenance ? { humanoidSourceProvenance } : {}),
   });
-  humanoidLoader.load(
-    actorSpecificAssetPath,
-    (gltf) => {
+  // Every compose step below runs unchanged on a tier root: the tier GLBs share mesh names,
+  // armature layout, and clip names with the full asset, so rebind/upright/posture/morph/animation
+  // binding sees the same contract. Identity (status/provenance/userData asset path) stays the full path.
+  const onHumanoidLoaded = (gltf: LoadedHumanoidGltf, tier: BodyLodTierIndex) => {
       const humanoid = gltf.scene;
       rebindHeadLockedTeeth(humanoid);
       try { assertHumanoidRootUpright(humanoid); } catch (guardError) {
@@ -136,6 +147,7 @@ export function loadGeneratedHumanoidIntoActorSlot(
         });
       (humanoid.userData as Record<string, unknown>)["openClinXrActorId"] = options.actorId;
       (humanoid.userData as Record<string, unknown>)["openClinXrAssetPath"] = actorSpecificAssetPath;
+      (humanoid.userData as Record<string, unknown>)["openClinXrBodyLodInitialTier"] = tier;
       slotUserData["openClinXrActorPosture"] = posture;
       slotUserData["openClinXrActorId"] = options.actorId;
       // #219: body-param library figures need flipped upper_arm Z hang (hm08 rest sense ≠ Anny).
@@ -369,9 +381,8 @@ export function loadGeneratedHumanoidIntoActorSlot(
         });
         ctx.recordBootPhase("generated_humanoid_asset_compose_failed", composeError);
       }
-    },
-    undefined,
-    (error) => {
+    };
+  const onHumanoidLoadFailed = (error: unknown) => {
       // #187: loader path was silent vs upright-guard console.error — loud-and-degrade both paths.
       console.error("[ui-xr] humanoid GLB load failed", actorSpecificAssetPath, error);
       for (const child of primitiveFallbackChildren) {
@@ -394,8 +405,54 @@ export function loadGeneratedHumanoidIntoActorSlot(
         ]),
       });
       ctx.recordBootPhase("generated_humanoid_asset_load_failed", error);
-    },
+    };
+  // LOD-by-distance: the learner camera pose (apps/ui-xr/src/main.ts) and the actor slot poses
+  // (xr-station-room actor-staging) are both final here, so a catalog stem loads only the tier
+  // matching the spawn distance instead of the full GLB. Scene-asset status keeps reporting the
+  // full asset path, and the LOD runtime seeds from openClinXrBodyLodInitialTier.
+  const spawnCamera = (typeof window !== "undefined"
+    ? (window as unknown as { __openClinXrGazeCamera?: Camera }).__openClinXrGazeCamera
+    : undefined) ?? null;
+  const spawnDistanceM = (() => {
+    try {
+      return spawnDistanceToSlotHeadM(actorSlot, spawnCamera);
+    } catch {
+      return null;
+    }
+  })();
+  const lodSearch = typeof window !== "undefined" ? window.location.search : "";
+  const startInitialLoad = (initial: BodyLodInitialLoad) => {
+    humanoidLoader.load(
+      initial.url,
+      (gltf) => onHumanoidLoaded(gltf, initial.tier),
+      undefined,
+      (error) => {
+        if (initial.tier !== 0 && initial.url !== actorSpecificAssetPath) {
+          // Tier bytes missing: one retry of the full GLB before the primitive-fallback path.
+          humanoidLoader.load(
+            actorSpecificAssetPath,
+            (gltf) => onHumanoidLoaded(gltf, 0),
+            undefined,
+            (retryError) => onHumanoidLoadFailed(retryError),
+          );
+          return;
+        }
+        onHumanoidLoadFailed(error);
+      },
+    );
+  };
+  // Provably-full cases keep the historical synchronous loader call (same mock/timing contract);
+  // only a possible tier load awaits the catalog fetch.
+  const syncInitial = tryResolveBodyLodInitialLoadSync(
+    { assetPath: actorSpecificAssetPath, distanceM: spawnDistanceM, search: lodSearch },
   );
+  if (syncInitial) {
+    startInitialLoad(syncInitial);
+    return;
+  }
+  void resolveBodyLodInitialLoad(
+    { assetPath: actorSpecificAssetPath, distanceM: spawnDistanceM, search: lodSearch },
+  ).catch((): BodyLodInitialLoad => ({ url: actorSpecificAssetPath, tier: 0 })).then(startInitialLoad);
 }
 
 export function loadGeneratedEquipmentIntoSceneSlot(
