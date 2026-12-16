@@ -216,22 +216,25 @@ function makeAttributes(source, primitive, count) {
   return { data, weights };
 }
 
-function preserveMorph(source, primitive, count, locks) {
+function preserveMorph(source, primitive, count, locks, referenced) {
+  const lock = vertex => { if (referenced[vertex]) locks[vertex] = 1; };
   for (const id of (primitive.targets ?? []).flatMap(Object.values)) {
     const accessor = source.doc.accessors[id];
     assert.equal(accessor.count, count, "Morph vertex count differs");
-    if (accessor.sparse) for (const vertex of sparseEntries(source, accessor).ids) locks[vertex] = 1;
+    if (accessor.sparse) for (const vertex of sparseEntries(source, accessor).ids) lock(vertex);
     if (accessor.bufferView === undefined) continue;
     const dense = readRows(source, { ...accessor, sparse: undefined });
     const width = widths[accessor.type];
-    for (let i = 0; i < dense.length; i++) if (dense[i] !== 0) locks[Math.floor(i / width)] = 1;
+    for (let i = 0; i < dense.length; i++) if (dense[i] !== 0) lock(Math.floor(i / width));
   }
 }
 
 function simplify(source, primitive, regions, tier, indices, count) {
   const position = readRows(source, source.doc.accessors[primitive.attributes.POSITION]);
+  const referenced = new Uint8Array(count);
+  for (const vertex of indices) referenced[vertex] = 1;
   const locks = new Uint8Array(count);
-  preserveMorph(source, primitive, count, locks);
+  preserveMorph(source, primitive, count, locks, referenced);
   const required = new Map();
   let protectedTriangles = 0;
   for (let n = 0; n < indices.length; n += 3) {
