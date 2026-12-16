@@ -82,6 +82,30 @@ describe("swapHumanoidLodTier", () => {
     expect(result).toEqual({ swapped: ["Body", "Teeth"], unmatchedLive: [], unmatchedTier: [] });
   });
 
+  it("restores kept influences by name when the tier drops morph targets", () => {
+    const liveRoot = new Group();
+    const tierRoot = new Group();
+    const liveBone = new Bone();
+    liveBone.name = "Spine";
+    const liveSkeleton = new Skeleton([liveBone]);
+    const liveBody = skinned("Body", geometry(["smile", "blink", "frown"]), liveSkeleton, new MeshStandardMaterial());
+    liveRoot.add(liveBody);
+    liveBody.morphTargetInfluences![liveBody.morphTargetDictionary!["smile"]!] = 0.5;
+    liveBody.morphTargetInfluences![liveBody.morphTargetDictionary!["blink"]!] = 0.25;
+    liveBody.morphTargetInfluences![liveBody.morphTargetDictionary!["frown"]!] = 0.1;
+
+    const tierBone = new Bone();
+    tierBone.name = "Spine";
+    const tierSkeleton = new Skeleton([tierBone]);
+    const tierBody = skinned("Body", geometry(["blink"]), tierSkeleton, new MeshStandardMaterial());
+    tierRoot.add(tierBody);
+
+    const result = swapHumanoidLodTier(liveRoot, tierRoot);
+    expect(result.swapped).toEqual(["Body"]);
+    expect(Object.keys(liveBody.morphTargetDictionary!)).toEqual(["blink"]);
+    expect(liveBody.morphTargetInfluences![liveBody.morphTargetDictionary!["blink"]!]).toBe(0.25);
+  });
+
   it("reports meshes that cannot be matched by name", () => {
     const live = new Group();
     const tier = new Group();

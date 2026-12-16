@@ -55,6 +55,7 @@ function normalizeProfile(input, source) {
   assert.ok(input && typeof input === "object" && !Array.isArray(input), "Expected a room profile object");
   const materialNames = new Set(source.doc.materials?.map(x => x.name));
   const meshNames = new Set(source.doc.meshes.map(x => x.name));
+  const allTargetNames = new Set(source.doc.meshes.flatMap(mesh => mesh.extras?.targetNames ?? []));
   function names(values, sourceNames) {
     assert.ok(values === undefined || Array.isArray(values)
       && values.every(x => typeof x === "string" && x && sourceNames.has(x)), "Unknown mesh or material selector");
@@ -94,10 +95,24 @@ function normalizeProfile(input, source) {
           && Number.isFinite(ratio) && ratio > 0 && ratio <= 1), "Invalid per-material retainRatio");
     }
     assert.ok(Number.isFinite(tier.errorLimit) && tier.errorLimit > 0, "Invalid errorLimit");
+    assert.ok(tier.compactVertices === undefined || typeof tier.compactVertices === "boolean", "Invalid compactVertices");
     assert.ok(tier.textureKeepImageIndices === undefined || Array.isArray(tier.textureKeepImageIndices)
       && tier.textureKeepImageIndices.every(i => Number.isInteger(i) && source.doc.images?.[i]), "Invalid retained image indices");
     names(tier.decimateMaterialNames, materialNames);
     names(tier.dropMaterialNames, materialNames);
+    if (tier.keepMorphTargetNames !== undefined) {
+      assert.ok(Array.isArray(tier.keepMorphTargetNames)
+        && tier.keepMorphTargetNames.every(entry => typeof entry === "string" && entry.length),
+        "Invalid keepMorphTargetNames");
+      for (const entry of tier.keepMorphTargetNames) {
+        if (entry.startsWith("/") && entry.endsWith("/") && entry.length > 2) {
+          try { new RegExp(entry.slice(1, -1)); }
+          catch { assert.fail("Invalid keepMorphTargetNames regex " + entry); }
+        } else {
+          assert.ok(allTargetNames.has(entry), "Unknown morph target name " + entry);
+        }
+      }
+    }
     tiers[id] = tier;
   }
   return { regions, tiers };
@@ -110,11 +125,17 @@ function logicalGraph(doc) {
   return copy;
 }
 
+function morphTotal(doc) {
+  return doc.meshes.reduce((sum, mesh) => sum + mesh.primitives
+    .reduce((inner, primitive) => inner + (primitive.targets?.length ?? 0), 0), 0);
+}
+
 export async function makeRoomTier(sourceBytes, source, profile, tier) {
   const doc = structuredClone(source.doc);
   const geometryViews = new Map();
   const textureViews = new Map();
-  const { primitives } = prepareGeometry(source, doc, geometryViews, profile, tier);
+  const { primitives, releasedMorphAccessors } = prepareGeometry(source, doc, geometryViews, profile, tier);
+  const morphBefore = morphTotal(source.doc);
   const images = await prepareTextures(source, textureViews, tier);
   const replacements = new Map([...geometryViews, ...textureViews]);
   let pruned = pruneUnusedResources(source, doc, replacements);
@@ -143,6 +164,8 @@ export async function makeRoomTier(sourceBytes, source, profile, tier) {
   const expectedGraph = bytes === sourceBytes ? logicalGraph(source.doc) : logicalGraph(selectedDoc);
   assert.deepEqual(actualGraph, expectedGraph, "The room build changed the actor's logical graph");
   return { bytes, mode, triangles: triangleCount(built), images, primitives,
+    morphTargets: { before: morphBefore, after: bytes === sourceBytes ? morphBefore : morphTotal(selectedDoc) },
+    releasedMorphAccessors,
     prunedImages: bytes === sourceBytes ? [] : pruned.prunedImages,
     prunedBytes: bytes === sourceBytes ? 0 : pruned.prunedBytes,
     applied: { geometryViews: usesGeometry ? geometryViews.size : 0, textureViews: usesTextures ? textureViews.size : 0 } };

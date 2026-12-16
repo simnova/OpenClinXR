@@ -15,8 +15,9 @@ const by = (r) => Object.fromEntries(hair.map((n) => [n, r]));
 const profile = {
   regions: [],
   tiers: {
-    room: { textureMax: 512, retainRatio: 0.15, errorLimit: 0.01, decimateMaterialNames: decimate, dropMaterialNames: lash, retainRatioByMaterial: by(0.6) },
-    approach: { textureMax: Number(approachTex), retainRatio: 0.2, errorLimit: 0.01, decimateMaterialNames: decimate, retainRatioByMaterial: by(0.8) },
+    room: { textureMax: 512, retainRatio: 0.15, errorLimit: 0.01, decimateMaterialNames: decimate, dropMaterialNames: lash, retainRatioByMaterial: by(0.6),
+      keepMorphTargetNames: ["mouth-open", "eye-left-closure", "eye-right-closure", "eye-left-slit", "eye-right-slit"] },
+    approach: { textureMax: Number(approachTex), retainRatio: 0.2, errorLimit: 0.01, decimateMaterialNames: decimate, retainRatioByMaterial: by(0.8), compactVertices: false },
   },
 };
 if (!lash.length) delete profile.tiers.room.dropMaterialNames;

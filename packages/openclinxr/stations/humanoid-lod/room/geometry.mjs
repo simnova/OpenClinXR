@@ -90,24 +90,138 @@ function countReferences(doc) {
   return { accessors, views };
 }
 
-function compactable(source, ids, references) {
-  return ids.every(id => {
-    const a = source.doc.accessors[id];
-    if (references.accessors[id] !== 1) return false;
-    if (a.bufferView !== undefined) {
-      const view = source.doc.bufferViews[a.bufferView];
-      const stride = rowBytes(a);
-      if (references.views[a.bufferView] !== 1 || a.byteOffset || !stride || stride % 4
-        || (view.byteStride ?? stride) !== stride || view.byteLength !== stride * a.count) return false;
+export function morphKeepTests(patterns) {
+  return (patterns ?? []).map(pattern => {
+    if (pattern.startsWith("/") && pattern.endsWith("/") && pattern.length > 2) {
+      let regex = null;
+      try {
+        regex = new RegExp(pattern.slice(1, -1));
+      } catch {
+        assert.fail("Invalid keepMorphTargetNames regex " + pattern);
+      }
+      return { regex };
     }
-    if (a.sparse) {
-      const { indices } = a.sparse;
-      if (references.views[indices.bufferView] !== 1 || indices.byteOffset) return false;
-      const [stride] = component[indices.componentType];
-      if (source.doc.bufferViews[indices.bufferView].byteLength !== stride * a.sparse.count) return false;
-    }
-    return true;
+    return { name: pattern };
   });
+}
+
+function matchesKeep(tests, name) {
+  return tests.some(test => test.regex ? test.regex.test(name) : test.name === name);
+}
+
+// Mesh-level morph plan so every primitive of a mesh filters the same named
+// targets and mesh.extras.targetNames stays aligned with each primitive.
+// Meshes holding a protected primitive are left fully intact.
+function planMeshMorphFilter(doc, meshId, tests, isProtected) {
+  const mesh = doc.meshes[meshId];
+  const names = mesh.extras?.targetNames;
+  if (!tests || !names || isProtected(mesh)) return null;
+  const kept = names.map((name, index) => matchesKeep(tests, name) ? index : -1).filter(index => index >= 0);
+  if (kept.length === names.length) return null;
+  mesh.extras.targetNames = kept.map(index => names[index]);
+  return { original: names.length, kept };
+}
+
+function applyMeshMorphFilter(doc, meshId, primitiveId, plan) {
+  if (!plan) return null;
+  const primitive = doc.meshes[meshId].primitives[primitiveId];
+  const before = primitive.targets?.length ?? 0;
+  if (!before || before !== plan.original) return before ? { before, after: before } : null;
+  primitive.targets = plan.kept.map(index => primitive.targets[index]);
+  return { before, after: primitive.targets.length };
+}
+
+function usedAccessorIds(doc) {
+  const used = new Set();
+  const use = ids => { for (const id of ids) if (id !== undefined) used.add(id); };
+  for (const mesh of doc.meshes) for (const primitive of mesh.primitives) {
+    use([primitive.indices, ...Object.values(primitive.attributes),
+      ...(primitive.targets ?? []).flatMap(Object.values)]);
+  }
+  for (const animation of doc.animations ?? []) for (const sampler of animation.samplers) {
+    use([sampler.input, sampler.output]);
+  }
+  for (const skin of doc.skins) use([skin.inverseBindMatrices]);
+  for (const node of doc.nodes) {
+    use(Object.values(node.extensions?.EXT_mesh_gpu_instancing?.attributes ?? {}));
+  }
+  return used;
+}
+
+// Give every kept sparse morph accessor its own new bufferViews holding only
+// its slices, so the shared source sparse views prune. Dense-only accessors
+// that are untouched keep their source views. Ids stay stable.
+function isolateKeptSparseAccessors(source, doc, replacements) {
+  const used = usedAccessorIds(doc);
+  const sourceViewCount = source.doc.bufferViews.length;
+  let isolated = 0;
+  for (const id of used) {
+    const accessor = doc.accessors[id];
+    if (!accessor?.sparse) continue;
+    const indicesView = accessor.sparse.indices?.bufferView;
+    const valuesView = accessor.sparse.values?.bufferView;
+    const denseView = accessor.bufferView;
+    if ((indicesView === undefined || indicesView >= sourceViewCount)
+      && (valuesView === undefined || valuesView >= sourceViewCount)
+      && (denseView === undefined || denseView >= sourceViewCount)) continue;
+    const srcAccessor = source.doc.accessors[id] ?? accessor;
+    // Isolate the dense base when a sparse morph accessor carries one.
+    if (denseView !== undefined && denseView < sourceViewCount && srcAccessor.bufferView !== undefined) {
+      const stride = rowBytes(srcAccessor);
+      const vertices = Uint32Array.from({ length: accessor.count }, (_, i) => i);
+      const raw = copyDenseRows(source, srcAccessor, vertices, stride);
+      const viewId = doc.bufferViews.length;
+      doc.bufferViews.push({ buffer: 0, byteLength: raw.length, target: 34962 });
+      replacements.set(viewId, { raw, count: accessor.count, stride, mode: "ATTRIBUTES" });
+      accessor.bufferView = viewId;
+      delete accessor.byteOffset;
+    }
+    const sparseCount = accessor.sparse.count;
+    const keys = accessor.sparse.indices;
+    const [keyWidth] = component[keys.componentType] ?? [];
+    assert.ok(keyWidth && Number.isInteger(sparseCount) && sparseCount > 0, "Invalid sparse index storage");
+    const keyBytes = decodedView(source, keys.bufferView);
+    const keyOffset = keys.byteOffset ?? 0;
+    assert.ok(keyOffset + sparseCount * keyWidth <= keyBytes.length, "Sparse indices exceed view");
+    const keyRaw = Buffer.from(keyBytes.subarray(keyOffset, keyOffset + sparseCount * keyWidth));
+    const keyViewId = doc.bufferViews.length;
+    doc.bufferViews.push({ buffer: 0, byteLength: keyRaw.length, target: 34963 });
+    replacements.set(keyViewId, { raw: keyRaw, count: sparseCount, stride: keyWidth, mode: "INDICES" });
+    const valueStride = rowBytes(accessor);
+    const values = accessor.sparse.values;
+    const valueBytes = decodedView(source, values.bufferView);
+    const valueOffset = values.byteOffset ?? 0;
+    assert.ok(valueOffset + sparseCount * valueStride <= valueBytes.length, "Sparse values exceed view");
+    const valueRaw = Buffer.from(valueBytes.subarray(valueOffset, valueOffset + sparseCount * valueStride));
+    const valueViewId = doc.bufferViews.length;
+    doc.bufferViews.push({ buffer: 0, byteLength: valueRaw.length, target: 34962 });
+    replacements.set(valueViewId, { raw: valueRaw, count: sparseCount, stride: valueStride, mode: "ATTRIBUTES" });
+    accessor.sparse = {
+      count: sparseCount,
+      indices: { bufferView: keyViewId, componentType: keys.componentType },
+      values: { bufferView: valueViewId },
+    };
+    isolated++;
+  }
+  return isolated;
+}
+
+// Zero the storage of accessors no primitive, skin, or animation reads so the
+// shared sparse morph views they pin are pruned. Ids stay stable.
+function releaseUnusedAccessors(doc) {
+  const used = usedAccessorIds(doc);
+  let released = 0;
+  for (const [id, accessor] of doc.accessors.entries()) {
+    if (used.has(id)) continue;
+    if (accessor.bufferView !== undefined || accessor.sparse) released++;
+    delete accessor.bufferView;
+    delete accessor.byteOffset;
+    delete accessor.sparse;
+    delete accessor.min;
+    delete accessor.max;
+    delete accessor.normalized;
+  }
+  return released;
 }
 
 function setFloatBounds(accessor, data) {
@@ -125,42 +239,117 @@ function setFloatBounds(accessor, data) {
   accessor.max = max;
 }
 
-function compact(source, doc, ids, indices) {
+function hashIndices(indices) {
+  let hash = 2166136261;
+  for (let i = 0; i < indices.length; i++) hash = Math.imul(hash ^ indices[i], 16777619);
+  return (hash >>> 0).toString(16) + ":" + indices.length;
+}
+
+// Copy one dense row range out of a possibly interleaved source view.
+function copyDenseRows(source, srcAccessor, vertices, stride) {
+  const view = source.doc.bufferViews[srcAccessor.bufferView];
+  const raw = decodedView(source, srcAccessor.bufferView);
+  const start = srcAccessor.byteOffset ?? 0;
+  const rowStride = view.byteStride ?? stride;
+  const out = Buffer.alloc(vertices.length * stride);
+  vertices.forEach((from, to) => raw.copy(out, to * stride, start + from * rowStride, start + from * rowStride + stride));
+  return out;
+}
+
+// Rewrite one per-vertex accessor into fresh tightly packed views holding only
+// the referenced vertices. Dense rows are byte-copied so quantization survives;
+// sparse deltas on dropped vertices are removed and sparse keys remapped.
+function compactAccessor(source, doc, srcId, vertices, remap, rows) {
+  const accessor = structuredClone(doc.accessors[srcId]);
+  accessor.count = vertices.length;
+  delete accessor.byteOffset;
+  const srcAccessor = source.doc.accessors[srcId];
+  if (srcAccessor.bufferView !== undefined) {
+    const stride = rowBytes(srcAccessor);
+    const raw = copyDenseRows(source, srcAccessor, vertices, stride);
+    const viewId = doc.bufferViews.length;
+    doc.bufferViews.push({ buffer: 0, byteLength: raw.length, target: 34962 });
+    rows.set(viewId, { raw, count: vertices.length, stride, mode: "ATTRIBUTES" });
+    accessor.bufferView = viewId;
+  }
+  if (srcAccessor.sparse) {
+    const { ids: sourceIds } = sparseEntries(source, srcAccessor);
+    const kept = [];
+    for (let i = 0; i < sourceIds.length; i++) {
+      const mapped = remap.get(sourceIds[i]);
+      if (mapped !== undefined) kept.push([mapped, i]);
+    }
+    if (!kept.length) {
+      // No surviving vertex carries a delta: the target is all zeros here.
+      delete accessor.sparse;
+      return accessor;
+    }
+    const keys = srcAccessor.sparse.indices;
+    const [stride] = component[keys.componentType];
+    const keyRaw = Buffer.alloc(kept.length * stride);
+    const write = stride === 4 ? "writeUInt32LE" : stride === 2 ? "writeUInt16LE" : "writeUInt8";
+    kept.forEach(([mapped], i) => keyRaw[write](mapped, i * stride));
+    const keyViewId = doc.bufferViews.length;
+    doc.bufferViews.push({ buffer: 0, byteLength: Math.max(keyRaw.length, 1), target: 34963 });
+    const values = decodedView(source, srcAccessor.sparse.values.bufferView);
+    const valueStride = rowBytes(srcAccessor);
+    const valueOffset = srcAccessor.sparse.values.byteOffset ?? 0;
+    const valueRaw = Buffer.alloc(kept.length * valueStride);
+    kept.forEach(([, entry], i) => values.copy(valueRaw, i * valueStride,
+      valueOffset + entry * valueStride, valueOffset + (entry + 1) * valueStride));
+    const valueViewId = doc.bufferViews.length;
+    doc.bufferViews.push({ buffer: 0, byteLength: Math.max(valueRaw.length, 1), target: 34962 });
+    rows.set(keyViewId, { raw: keyRaw, count: kept.length, stride, mode: "INDICES" });
+    rows.set(valueViewId, { raw: valueRaw, count: kept.length, stride: valueStride, mode: "ATTRIBUTES" });
+    accessor.sparse = {
+      count: kept.length,
+      indices: { bufferView: keyViewId, componentType: keys.componentType },
+      values: { bufferView: valueViewId },
+    };
+  }
+  if (accessor.min || accessor.max) {
+    if (accessor.componentType === 5126 && rowBytes(accessor) % 4 === 0) {
+      setFloatBounds(accessor, rows.get(accessor.bufferView)?.raw
+        ?? Buffer.alloc(vertices.length * rowBytes(accessor)));
+    } else {
+      delete accessor.min;
+      delete accessor.max;
+    }
+  }
+  return accessor;
+}
+
+// Compact every per-vertex accessor of one simplified primitive to the vertices
+// its new indices reference. Accessors shared with another primitive are
+// cloned first; identical duplicate prims reuse the first result via compactCache.
+function compactReferenced(source, doc, ids, indices, references, compactCache) {
   const vertices = Uint32Array.from(new Set(indices)).sort();
+  const key = ids.join(",") + "|" + hashIndices(indices);
+  const cached = compactCache.get(key);
+  if (cached) {
+    assert.deepEqual(cached.ids, ids, "Compaction cache collision on differing accessors");
+    const output = indices.map(value => cached.remap.get(value));
+    assert.ok(output.every(value => value !== undefined), "Cached compaction lost a triangle corner");
+    return { output, remapped: cached.remapped, reused: true, vertices: vertices.length };
+  }
   const remap = new Map();
   vertices.forEach((id, i) => remap.set(id, i));
   const rows = new Map();
-  const updated = new Map();
+  const newIds = [];
   for (const id of ids) {
-    const accessor = structuredClone(doc.accessors[id]);
-    accessor.count = vertices.length;
-    if (accessor.bufferView !== undefined) {
-      const sourceRows = decodedView(source, accessor.bufferView);
-      const stride = rowBytes(accessor);
-      const raw = Buffer.alloc(vertices.length * stride);
-      vertices.forEach((from, to) => sourceRows.copy(raw, to * stride, from * stride, (from + 1) * stride));
-      if ((accessor.min || accessor.max) && !accessor.sparse) setFloatBounds(accessor, raw);
-      // A combined dense and sparse accessor needs bounds recomputed after overrides.
-      if ((accessor.min || accessor.max) && accessor.sparse) return null;
-      rows.set(accessor.bufferView, { raw, count: vertices.length, stride, mode: "ATTRIBUTES" });
+    let targetId = id;
+    if (references.accessors[id] !== 1) {
+      targetId = doc.accessors.length;
+      doc.accessors.push(structuredClone(doc.accessors[id]));
     }
-    if (accessor.sparse) {
-      const { ids: sourceIds } = sparseEntries(source, source.doc.accessors[id]);
-      const newIds = sourceIds.map(value => remap.get(value));
-      if (newIds.some(value => value === undefined)) return null;
-      const { indices: keys } = accessor.sparse;
-      const [stride] = component[keys.componentType];
-      const raw = Buffer.alloc(newIds.length * stride);
-      const write = stride === 4 ? "writeUInt32LE" : stride === 2 ? "writeUInt16LE" : "writeUInt8";
-      newIds.forEach((v, i) => raw[write](v, i * stride));
-      if (stride === 1 && doc.bufferViews[keys.bufferView].extensions?.[MESHOPT]) return null;
-      rows.set(keys.bufferView, { raw, count: newIds.length, stride, mode: "INDICES" });
-    }
-    updated.set(id, accessor);
+    doc.accessors[targetId] = compactAccessor(source, doc, id, vertices, remap, rows);
+    newIds.push(targetId);
   }
   const output = indices.map(value => remap.get(value));
   assert.ok(output.every((value,i) => vertices[value] === indices[i]), "Compaction changed triangle identity");
-  return { output, rows, updated, vertices: vertices.length };
+  const remapped = new Map(ids.map((id, i) => [id, newIds[i]]));
+  compactCache.set(key, { ids: [...ids], remapped, remap });
+  return { output, remapped, rows, reused: false, vertices: vertices.length };
 }
 
 function protectedTriangle(index, position, regions) {
@@ -276,16 +465,26 @@ function simplify(source, primitive, regions, tier, indices, count) {
 export function prepareGeometry(source, doc, replacements, profile, tier) {
   const references = countReferences(source.doc);
   const changedAccessors = new Set();
+  const compactCache = new Map();
+  const keepTests = tier.keepMorphTargetNames ? morphKeepTests(tier.keepMorphTargetNames) : null;
   const primitives = [];
   for (const [meshId, mesh] of source.doc.meshes.entries()) {
+    const meshProtected = mesh.primitives.some(primitive =>
+      profile.regions.some(region => region.fullMaterialNames
+        ?.includes(source.doc.materials?.[primitive.material]?.name)));
+    const morphPlan = planMeshMorphFilter(doc, meshId, keepTests, () => meshProtected);
     for (const [primitiveId, p] of mesh.primitives.entries()) {
       const material = source.doc.materials?.[p.material]?.name;
       const entries = { mesh: mesh.name, primitive: primitiveId, material };
       const index = source.doc.accessors[p.indices];
       const positions = source.doc.accessors[p.attributes.POSITION];
       const before = (index?.count ?? positions?.count ?? 0) / 3;
+      const docPrimitive = doc.meshes[meshId].primitives[primitiveId];
+      const morphFilter = meshProtected ? null : applyMeshMorphFilter(doc, meshId, primitiveId, morphPlan);
+      const morphTargets = morphFilter && morphFilter.after !== morphFilter.before ? { ...morphFilter } : undefined;
       function unchanged(reason, protectedTriangles = 0) {
-        primitives.push({ ...entries, before, after: before, reason, protectedTriangles });
+        primitives.push({ ...entries, before, after: before, reason, protectedTriangles,
+          ...(morphTargets ? { morphTargets } : {}) });
       }
       if ((p.mode ?? 4) !== 4) { unchanged("non-triangle-mode"); continue; }
       if (profile.regions.some(region => region.fullMaterialNames?.includes(material))) {
@@ -310,7 +509,8 @@ export function prepareGeometry(source, doc, replacements, profile, tier) {
         replacements.set(outputView, { raw: arrayBytes(payload), count: payload.length,
           stride: payload.BYTES_PER_ELEMENT, mode: "INDICES" });
         changedAccessors.add(accessorId);
-        primitives.push({ ...entries, before, after: 0, reason: "dropped-by-profile", protectedTriangles: 0 });
+        primitives.push({ ...entries, before, after: 0, reason: "dropped-by-profile", protectedTriangles: 0,
+          ...(morphTargets ? { morphTargets } : {}) });
         continue;
       }
       const materialRetainRatio = tier.retainRatioByMaterial?.[material];
@@ -337,18 +537,25 @@ export function prepareGeometry(source, doc, replacements, profile, tier) {
         "Malformed indexed triangles");
       const regions = profile.regions.filter(region => (!region.meshNames || region.meshNames.includes(mesh.name))
         && (!region.materialNames || region.materialNames.includes(material)));
-      const outcome = simplify(source, p, regions, { ...tier, retainRatio }, indices, positions.count);
+      const outcome = simplify(source, docPrimitive, regions, { ...tier, retainRatio }, indices, positions.count);
       if (!outcome.candidate) { unchanged(outcome.reason, outcome.protectedTriangles); continue; }
-      const ids = [...new Set([...Object.values(p.attributes), ...(p.targets ?? []).flatMap(Object.values)])];
-      const canCompact = ids.every(id => source.doc.accessors[id].count === positions.count)
-        && compactable(source, ids, references);
-      const compacted = canCompact ? compact(source, doc, ids, outcome.candidate) : null;
+      const ids = [...new Set([...Object.values(docPrimitive.attributes),
+        ...(docPrimitive.targets ?? []).flatMap(Object.values)])];
+      const countsMatch = ids.every(id => source.doc.accessors[id].count === positions.count);
+      // compactVertices: false keeps shared source accessors; compaction clones them per primitive, which grows a
+      // tier that keeps every morph target (Kevin's approach tier: 26.8 MB -> 37.7 MB).
+      const compacted = countsMatch && tier.compactVertices !== false
+        ? compactReferenced(source, doc, ids, outcome.candidate, references, compactCache)
+        : null;
       if (compacted) {
-        for (const [id, accessor] of compacted.updated) {
-          doc.accessors[id] = accessor;
-          changedAccessors.add(id);
+        for (const id of compacted.remapped.values()) changedAccessors.add(id);
+        if (!compacted.reused) for (const [id, row] of compacted.rows) replacements.set(id, row);
+        for (const [key, id] of Object.entries(docPrimitive.attributes)) {
+          docPrimitive.attributes[key] = compacted.remapped.get(id);
         }
-        for (const [id, row] of compacted.rows) replacements.set(id,row);
+        for (const target of docPrimitive.targets ?? []) {
+          for (const [key, id] of Object.entries(target)) target[key] = compacted.remapped.get(id);
+        }
       }
       const idsToWrite = compacted?.output ?? outcome.candidate;
       let min = Infinity;
@@ -372,8 +579,15 @@ export function prepareGeometry(source, doc, replacements, profile, tier) {
       changedAccessors.add(p.indices);
       primitives.push({ ...entries, before, after: payload.length / 3, algorithmError: outcome.error,
         protectedTriangles: outcome.protectedTriangles, sourceVertices: positions.count,
-        vertices: compacted?.vertices ?? positions.count, reason: "simplified" });
+        vertices: compacted?.vertices ?? positions.count, reason: "simplified",
+        ...(morphTargets ? { morphTargets } : {}) });
     }
   }
-  return { primitives, changedAccessors };
+  const isolatedSparseAccessors = isolateKeptSparseAccessors(source, doc, replacements);
+  for (const id of usedAccessorIds(doc)) {
+    if (doc.accessors[id]?.sparse) changedAccessors.add(id);
+  }
+  void isolatedSparseAccessors;
+  const releasedMorphAccessors = releaseUnusedAccessors(doc);
+  return { primitives, changedAccessors, releasedMorphAccessors };
 }
