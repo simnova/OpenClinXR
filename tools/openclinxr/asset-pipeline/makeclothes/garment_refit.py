@@ -27,8 +27,9 @@ from glb_index_io import decode, read_glb, write_glb
 
 TOOL = "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py"
 BASE_OBJ = "Library/Application Support/Blender/5.3/extensions/user_default/mpfb/data/3dobjs/base.obj"
-GAP_M, LAYER_M, REACH_M, BESIDE_M, MOST_M, WAIST_M = 0.004, 0.003, 0.04, 0.06, 0.008, 0.08
+GAP_M, SHOULDER_GAP_M, LAYER_M, REACH_M, BESIDE_M, MOST_M, WAIST_M = 0.004, 0.0, 0.003, 0.04, 0.06, 0.008, 0.08
 PASSES, MARGIN_RINGS, ISLAND, SHOULDER, POKE_M = 8, 2, 24, (-0.2, 0.3), 0.02
+GARMENT_SHOULDER_REACH = 0.2
 # Tighten: a fitted garment hangs off the skin by its authored drape (10-17 mm to the nearest body vertex, 2026-12-14).
 # Each vertex nearer than TIGHT_REACH_M comes in to TIGHT_TO_M plus RELIEF of the rest, so folds keep their relief.
 # Coats and gowns hang free and keep their shape.
@@ -215,7 +216,7 @@ def joint_at(doc, blob, skin, names):
     return {n: np.linalg.inv(inverse[k].T)[:3, 3] for k, n in enumerate(names)}
 
 
-def near_shoulder(p, at, reach=0.75):
+def near_shoulder(p, at, reach=GARMENT_SHOULDER_REACH):
     """1 at the shoulder joints, 0 from `reach` of an upper arm away."""
     d = np.min([np.linalg.norm(p - at["upperarm01" + s], axis=1) / np.linalg.norm(at["lowerarm01" + s] - at["upperarm01" + s])
                 for s in "LR"], axis=0)
@@ -236,11 +237,7 @@ def slope_shoulders(body: Surface, names, at):
         new = np.where(np.linalg.norm(body.p - j, axis=1) < 0.9 * size, np.minimum(had, t * t * (3 - 2 * t)), had)
         body.w[:, arm] *= np.where(had > 1e-6, new / np.maximum(had, 1e-6), 1)[:, None]
         body.w[:, names.index("shoulder01" + s)] += had - new
-    # smooth the ramp only around the joint: by mid-arm the skin is the arm's, and smoothing there bleeds torso into it
-    w, k = body.w[body.one], near_shoulder(body.p[body.one], at, SHOULDER[1] + 0.25)
-    for _ in range(10):
-        w = w + 0.6 * k * (body.mean(w) - w)
-    body.w = top4(w)[body.id]
+    body.w = top4(body.w[body.one])[body.id]
 
 
 def near_bones(w, p, body: Surface, fallback):
@@ -352,7 +349,8 @@ def clear(g: Surface, inner: list, poses, still):
                     _, _, dist, t, bary = near(pts, tri)
                     n = unit(np.einsum("ij,ijk->ik", bary, sn[face[t]]))
                     far = np.linalg.norm(np.einsum("ij,ijk->ik", bary, flat[face[t]]) - at_rest, axis=1)
-                    lack = np.where((np.abs(dist) < REACH_M) & (far < BESIDE_M), gap - dist, 0)
+                    local_gap = gap if np.ndim(gap) == 0 else (gap if corners is None else gap[corners].mean(1))
+                    lack = np.where((np.abs(dist) < REACH_M) & (far < BESIDE_M), local_gap - dist, 0)
                     lack[((bary > 1e-6) & ~rim[s.id[face[t]]]).sum(1) == 0] = 0  # past the hem of an inner garment
                     for at in ([np.arange(len(q))] if corners is None else corners.T):
                         push = np.einsum("ijk,ik->ij", back[at], n * np.maximum(lack, 0)[:, None])
@@ -364,12 +362,13 @@ def clear(g: Surface, inner: list, poses, still):
                 cloth = g.id[g.tri]
                 pts = np.unique(face)
                 _, n, dist, t, bary = near(sp[pts], q[cloth])
+                local_gap = np.full(len(dist), gap) if np.ndim(gap) == 0 else gap[cloth[t]].mean(1)
                 # the skin faces the cloth it is under; the other thigh beside a trouser leg faces it
-                under = ((bary > 1e-6).all(1) & (dist > -gap) & (dist < gap) & ((sn[pts] * n).sum(1) > 0.5)
+                under = ((bary > 1e-6).all(1) & (dist > -local_gap) & (dist < local_gap) & ((sn[pts] * n).sum(1) > 0.5)
                          & (np.linalg.norm(np.einsum("ij,ijk->ik", bary, rest[cloth[t]]) - flat[pts], axis=1) < BESIDE_M))
                 for k in range(3):
                     at = cloth[t[under], k]
-                    push = np.einsum("ijk,ik->ij", back[at], n[under] * (gap + dist[under])[:, None])
+                    push = np.einsum("ijk,ik->ij", back[at], n[under] * (local_gap[under] + dist[under])[:, None])
                     more = np.linalg.norm(push, axis=1) > np.linalg.norm(need[at], axis=1)
                     need[at[more]] = push[more]
         if np.linalg.norm(need, axis=1).max() < 2e-4:
@@ -499,7 +498,9 @@ def run(a) -> dict:
         g.w = near_bones(w, g.p[g.one], skin, np.einsum("ij,ijk->ik", bary, skin.w[skin.tri[t]]))[g.id]
         if not any(k in m["name"] for k in LOOSE):
             tighten(g, skin, foot, in_footwear(doc, blob, g.p[g.one]))
-        clear(g, [(skin, GAP_M, foot), *[(x, LAYER_M, None) for x in done]], poses, in_footwear(doc, blob, g.p[g.one]))
+        shoulder = near_shoulder(g.p[g.one], at, 0.75)[:, 0]
+        skin_gap = GAP_M + shoulder * (SHOULDER_GAP_M - GAP_M)
+        clear(g, [(skin, skin_gap, foot), *[(x, LAYER_M, None) for x in done]], poses, in_footwear(doc, blob, g.p[g.one]))
         # the clearance push moved vertices: keep only bones the skin carries where they now sit
         _, _, _, t, bary = near(g.p[g.one], skin.p[skin.tri])
         g.w = near_bones(g.w[g.one], g.p[g.one], skin, np.einsum("ij,ijk->ik", bary, skin.w[skin.tri[t]]))[g.id]
