@@ -95,8 +95,8 @@
  ],
  "claimScope": "second_mpfb2_aisha_body_variant_for_peds_parent_not_readiness",
  "promotionGates": false,
- "outputSha256": "4609f5fce099bbc242793e6513a00555b39ecba67fc6a2267b13a3c6bbc3f9ed",
- "outputBytes": 25707580,
+ "outputSha256": "0fad83ac8b00171ab6876f4a44175ba4eada955de949b02f65f51191790ef388",
+ "outputBytes": 25707532,
  "fitTimeLower": {
   "garment": "punkduck_female_tight_jeans",
   "sourceObjFaces": 2108,
@@ -1220,5 +1220,7 @@
   "previousEyeSha12": "4659691c7295",
   "eyeRoughnessFactor": 0.1,
   "note": ""
- }
+ },
+ "licenceNoticeWrittenAt": "2026-12-16T07:27:34.992Z",
+ "licenceNoticeNote": "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the components actually present in this file. Geometry, materials and animations are unchanged; only the glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here."
 }

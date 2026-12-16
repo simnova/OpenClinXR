@@ -26,7 +26,9 @@
         "--replace",
         "cargo_pants",
         "--mhclo",
-        "{outdir}/.inputs/punkduck_female_tight_jeans.mhclo"
+        "{outdir}/.inputs/punkduck_female_tight_jeans.mhclo",
+        "--material-dir",
+        "/Volumes/files/src/openclinxr/.openclinxr-local/provider-cache/garments/sources/makehuman-pants02/clothes/punkduck_female_tight_jeans"
       ],
       "inputs": [
         {

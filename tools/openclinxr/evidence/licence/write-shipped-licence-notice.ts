@@ -1,20 +1,8 @@
 /**
- * Write each shipped humanoid's — and each CC-BY medical-equipment fixture's — derived
- * `asset.copyright` into its own bytes.
- *
- * The notice is DERIVED, never typed: `deriveCopyrightNotice` reads the mesh names actually present
- * in the file and returns the credits its CC-BY components oblige, or `undefined` when a body owes
- * nothing. This CLI only persists that answer, so the string in the file and the string the test
- * expects come from one function and cannot drift apart.
- *
- * WHY IT EDITS THE GLB IN PLACE RATHER THAN RE-BAKING. Re-baking thirteen humanoids to add a
- * metadata field would change every output hash and invalidate provenance records that pin them,
- * for a change that touches no geometry. This rewrites the JSON chunk's `asset` block and nothing
- * else; the binary chunk is copied byte-for-byte.
- *
- * RUN IT LAST. Whatever runs after this — an optimise, a weld, a quantise — may drop the field
- * again. The gate that proves it survived reads the file on disk, so a pass here is not the proof;
- * `the-shipped-bytes-carry-their-attribution.test.ts` clause (5) is.
+ * Write the derived `asset.copyright` into each shipped humanoid, library candidate and CC-BY
+ * equipment GLB. `deriveCopyrightNotice` decides the string from the mesh names in the file; this
+ * CLI only persists it. The JSON chunk's `asset` block is rewritten and the binary chunk is copied
+ * byte-for-byte, so no re-bake. Run it last: a later optimise may drop the field. `--check` reports.
  */
 
 import { createHash } from "node:crypto";
@@ -25,6 +13,8 @@ import { bodyIdFromAssetPath, deriveCopyrightNotice, NOTICES_BASE_URL } from "./
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 const HUMANOIDS = path.join(REPO_ROOT, "apps/ui-xr/public/generated-humanoids");
+/** Library and fit-station bodies served beside the cast; the same mesh table applies. */
+const CANDIDATES = path.join(REPO_ROOT, "apps/ui-xr/public/xr-assets/humanoids/candidates");
 const EQUIPMENT = path.join(REPO_ROOT, "apps/ui-xr/public/xr-assets/medical-equipment");
 
 type Glb = { json: Record<string, unknown>; jsonStart: number; jsonLength: number; bytes: Buffer };
@@ -51,32 +41,39 @@ function writeGlb(file: string, glb: Glb, json: Record<string, unknown>): void {
 }
 
 
-/**
- * Re-record the sidecar's byte identity, because this tool just changed the bytes.
- *
- * `the-shipped-humanoids-hash-to-their-provenance.test.ts` is a shrink-only ratchet, and its header
- * forbids "fixing" a mismatch by stamping whatever is on disk today. This is the other branch that
- * header names: re-recording the hash in the same change that explains why the bytes moved. What
- * moved is the glTF `asset` block and nothing else — the binary chunk is copied byte-for-byte — so
- * leaving the sidecar stale would be the silent option, not the safe one.
- */
+/** Re-record the sidecar's byte identity: only the asset block moved, so the hash is re-recorded. */
 function rerecordProvenance(glbPath: string): void {
   const sidecar = glbPath.replace(/\.glb$/u, ".provenance.json");
   if (!existsSync(sidecar)) return;
   const bytes = readFileSync(glbPath);
-  const record = JSON.parse(readFileSync(sidecar, "utf8")) as Record<string, unknown>;
-  record["outputSha256"] = createHash("sha256").update(bytes).digest("hex");
-  record["outputBytes"] = bytes.byteLength;
-  // Equipment sidecars pin the same identity under legacy `sha256`/`bytes` keys; humanoid
-  // sidecars do not carry those keys, so only sync them when they already exist.
-  if (typeof record["sha256"] === "string") record["sha256"] = createHash("sha256").update(bytes).digest("hex");
-  if (typeof record["bytes"] === "number") record["bytes"] = bytes.byteLength;
-  record["licenceNoticeWrittenAt"] = new Date().toISOString();
-  record["licenceNoticeNote"] =
+  const sha = createHash("sha256").update(bytes).digest("hex");
+  const text = readFileSync(sidecar, "utf8");
+  const record = JSON.parse(text) as Record<string, unknown>;
+  const fields: Record<string, unknown> = { outputSha256: sha, outputBytes: bytes.byteLength };
+  // Equipment sidecars pin the same identity under legacy `sha256`/`bytes` keys.
+  if (typeof record["sha256"] === "string") fields["sha256"] = sha;
+  if (typeof record["bytes"] === "number") fields["bytes"] = bytes.byteLength;
+  fields["licenceNoticeWrittenAt"] = new Date().toISOString();
+  fields["licenceNoticeNote"] =
     "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the "
     + "components actually present in this file. Geometry, materials and animations are unchanged; only the "
     + "glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here.";
-  writeFileSync(sidecar, `${JSON.stringify(record, null, 2)}\n`, "utf8");
+  writeFileSync(sidecar, setTopLevelFields(text, fields), "utf8");
+}
+
+/** Set top-level scalar fields in the sidecar's own text, keeping its serializer's formatting. */
+export function setTopLevelFields(text: string, fields: Record<string, unknown>): string {
+  const indent = /^\{\n( +)"/u.exec(text)?.[1] ?? "  ";
+  let out = text;
+  for (const [key, value] of Object.entries(fields)) {
+    const line = new RegExp(`^${indent}"${key}": [^\\n]*?(,?)$`, "mu");
+    if (line.test(out)) {
+      out = out.replace(line, (_all, comma: string) => `${indent}"${key}": ${JSON.stringify(value)}${comma}`);
+    } else {
+      out = out.replace(/\n\}\s*$/u, `,\n${indent}"${key}": ${JSON.stringify(value)}\n}\n`);
+    }
+  }
+  return out;
 }
 
 /**
@@ -109,8 +106,10 @@ function main(): void {
   let written = 0;
   let owedNothing = 0;
 
-  for (const file of readdirSync(HUMANOIDS).filter((name) => name.endsWith(".glb")).sort()) {
-    const full = path.join(HUMANOIDS, file);
+  const bodies = [HUMANOIDS, CANDIDATES].flatMap((dir) =>
+    readdirSync(dir).filter((name) => name.endsWith(".glb")).sort().map((name) => path.join(dir, name)));
+  for (const full of bodies) {
+    const file = path.relative(path.join(REPO_ROOT, "apps/ui-xr/public"), full);
     const glb = readGlb(full);
     const meshNames = ((glb.json["meshes"] as { name?: string }[] | undefined) ?? []).map(
       (mesh) => mesh.name ?? "",

@@ -5,8 +5,8 @@
  "declarationNote": "This sidecar records what the asset is FOR, not how it was baked. It was written by the orchestrator on 2026-08-25 because the asset shipped with no provenance at all and runtime-humanoid-reachability requires every published humanoid to say what it is. It makes no claim about the bake.",
  "runtimeRole": "inspection_fixture",
  "runtimeRoleWhy": "Inspection subject for viseme contracts. Never cast; the shipped-bank cast resolver does not name it.",
- "outputSha256": "645323c44411ea71e2419bf516190897a0ebaff0c581c4862c87b9f951ceffe1",
- "outputBytes": 17157968,
+ "outputSha256": "c10a14b407e2eb6a395c12b877e09a1b6e011f195ae823c26deb0c74b1698745",
+ "outputBytes": 17157924,
  "assetPath": "apps/ui-xr/public/generated-humanoids/mpfb-viseme-inspect.glb",
  "hemFinishNote": "2026-11-03 st-hemfin D2 (hem-finish, garment-primitive splice, not rebake): apply-hem-finish-glb.py calls finish_garment_hem (packages/openclinxr/factory-stations/src/body_param/garment_ops.py) on makeclothes_library_toigo_t_shirt_mpfb_ob_patient_aisha_mesh, then splice-garment.mjs copies only that garment primitive into the origin bytes, so all other meshes stay bitwise identical (total tris 69067 exact). Cause: #124 sawn hem (ratio 1.81, turn 180 deg). Result: ratio 0.80, turn 84.3 deg, hemY 0.977->0.938 (below paint top 1.008, bare-skin clause safe), animations preserved (2), no new holes. File 13933096 -> 13976324 B. outputSha256/outputBytes re-recorded in the same change that moved the bytes.",
  "fitTimeLower": {
@@ -6542,5 +6542,7 @@
    "clinical validity",
    "in-app T4 still quality"
   ]
- }
+ },
+ "licenceNoticeWrittenAt": "2026-12-16T07:27:35.136Z",
+ "licenceNoticeNote": "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the components actually present in this file. Geometry, materials and animations are unchanged; only the glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here."
 }

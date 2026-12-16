@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "source": {
     "file": "mpfb-peds-patient-child.glb",
-    "bytes": 52514856,
-    "sha256": "3bcb78c5baa6c74557e7095cc778a9d5694a102cc877eb77bdbafa2cf665064e"
+    "bytes": 52515000,
+    "sha256": "31e7f871b208a325aa1073504dbf5f0b8539f830d55e65942ee7d01e9fff6354"
   },
   "anatomyProfile": "mpfb-peds-patient-child.profile",
   "tiers": {
@@ -11,22 +11,22 @@
       "url": "tiers/room.glb",
       "triangles": 72706,
       "mode": "geometry-and-textures",
-      "bytes": 8623840,
-      "sha256": "38963d7e8c438724bc0d357605d61e8cadd281cb695b04da93397445d6f49c65"
+      "bytes": 8623984,
+      "sha256": "6344946ae445ca9870c51fc084a26209500dec8f33fdda0233b7abcc671616b0"
     },
     "approach": {
       "url": "tiers/approach.glb",
       "triangles": 95790,
       "mode": "geometry-and-textures",
-      "bytes": 23020256,
-      "sha256": "4b10615ef4c198f584ec7b74f07eaf418208283e3cc2f72738b365ed59cdb7b6"
+      "bytes": 23020400,
+      "sha256": "ff7f2a8bd43edf555fa75835a40bf612ea1e4f68bcd891e2d5f413b76eec96ca"
     },
     "full": {
       "url": "tiers/full.glb",
       "triangles": 166108,
       "mode": "source",
-      "bytes": 52514856,
-      "sha256": "3bcb78c5baa6c74557e7095cc778a9d5694a102cc877eb77bdbafa2cf665064e"
+      "bytes": 52515000,
+      "sha256": "31e7f871b208a325aa1073504dbf5f0b8539f830d55e65942ee7d01e9fff6354"
     }
   },
   "regions": {},

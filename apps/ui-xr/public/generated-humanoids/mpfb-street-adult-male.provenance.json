@@ -89,8 +89,8 @@
  "claimScope": "mpfb2_materializer_makes_distinct_people_from_anny_references_not_readiness",
  "promotionGates": false,
  "generatedAt": "2026-09-10T21:58:00Z",
- "outputSha256": "10fa6dcad0a8801899aae32eb35e2391e8e290836fdcd8617b981b56a712d327",
- "outputBytes": 43729992,
+ "outputSha256": "43de81f0a9eccaa7023a64886296c1b98cec296c4abc0d3edbb1e1f2cc6ed401",
+ "outputBytes": 43729988,
  "motionClips": [
   {
    "clipName": "openclinxr_retarget_walk_source",
@@ -7544,5 +7544,7 @@
    "colour": "#5e4838",
    "cxrhairBytes": 1191412
   }
- }
+ },
+ "licenceNoticeWrittenAt": "2026-12-16T07:27:35.115Z",
+ "licenceNoticeNote": "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the components actually present in this file. Geometry, materials and animations are unchanged; only the glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here."
 }

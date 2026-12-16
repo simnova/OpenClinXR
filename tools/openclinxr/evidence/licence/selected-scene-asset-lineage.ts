@@ -292,6 +292,15 @@ export const SUBCOMPONENT_CLEARANCE: readonly SubcomponentClearance[] = [
     publicRenderCleared: true,
   },
   {
+    meshMatch: "makeclothes_library_toigo_basic_tucked_t_shirt",
+    component: "toigo basic tucked t-shirt (shirts01, author MRT)",
+    licenceRecordPath: "docs/openclinxr/asset-licence-records/row-20-makehuman-shirts01-pack-file-shirts01cc0-zip.json",
+    requiredRecordPhrases: ["toigo_basic_tucked_t-shirt", "CC0"],
+    rights: "cc0",
+    redistributable: true,
+    publicRenderCleared: true,
+  },
+  {
     meshMatch: "makeclothes_library_cargo_pants",
     component: "cortu cargo pants (pants01)",
     licenceRecordPath:
@@ -313,6 +322,26 @@ export const SUBCOMPONENT_CLEARANCE: readonly SubcomponentClearance[] = [
     publicRenderCleared: true,
   },
   {
+    meshMatch: "makeclothes_library_straight_leg_jeans",
+    component: "Elvaerwyn straight-leg jeans (pants02)",
+    licenceRecordPath: "docs/openclinxr/asset-licence-records/row-52-makehuman-pants02-elvs-jeans-straight-leg.json",
+    requiredRecordPhrases: ["CC-BY", "Elvaerwyn"],
+    rights: "cc-by",
+    attribution: "Elvaerwyn, pants02 elvs_jeans_straight_leg, CC-BY",
+    redistributable: true,
+    publicRenderCleared: true,
+  },
+  {
+    meshMatch: "makeclothes_library_female_tight_jeans",
+    component: "punkduck female tight jeans (pants02)",
+    licenceRecordPath: "docs/openclinxr/asset-licence-records/row-37-makehuman-pants02-punkduck-female-tight-jeans.json",
+    requiredRecordPhrases: ["CC BY 3.0", "punkduck"],
+    rights: "cc-by",
+    attribution: "punkduck, pants02, CC BY 3.0",
+    redistributable: true,
+    publicRenderCleared: true,
+  },
+  {
     meshMatch: "makeclothes_library_lab_coat",
     component: "makehuman-community crude lab coat",
     licenceRecordPath:
@@ -325,6 +354,18 @@ export const SUBCOMPONENT_CLEARANCE: readonly SubcomponentClearance[] = [
   {
     meshMatch: "makeclothes_library_scrub_shirt",
     component: "WojackOWL Scrub_Shirt",
+    licenceRecordPath:
+      "docs/openclinxr/asset-licence-records/row-16-makehuman-community-scrub-shirt-scrubshirt-mhclo-author-woja.json",
+    requiredRecordPhrases: ["CC-BY"],
+    rights: "cc-by",
+    attribution: "WojackOWL, Medical Scrubs Kit, CC-BY",
+    redistributable: true,
+    publicRenderCleared: true,
+  },
+  {
+    // The hm08 fit-station library candidate keeps the .obj's own mesh name.
+    meshMatch: "Scrub_Shirt",
+    component: "WojackOWL Scrub_Shirt (fit-station library mesh)",
     licenceRecordPath:
       "docs/openclinxr/asset-licence-records/row-16-makehuman-community-scrub-shirt-scrubshirt-mhclo-author-woja.json",
     requiredRecordPhrases: ["CC-BY"],

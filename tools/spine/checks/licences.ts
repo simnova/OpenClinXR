@@ -12,25 +12,64 @@ import {
   type Check,
 } from "../lib.js";
 
-// Minimum copied logic (tools/openclinxr/evidence/licence/* is off-limits):
-// the CC-BY rows of the subcomponent clearance table, in table order, plus
-// the deriveCopyrightNotice shape (Contains-credits + per-body notice URL).
+// Minimum copied logic (tools/openclinxr/evidence/licence/* is off-limits): every MakeClothes
+// library family in SUBCOMPONENT_CLEARANCE, in table order, with the credit of the CC-BY rows,
+// plus the deriveCopyrightNotice shape (Contains-credits + per-body notice URL). A
+// `makeclothes_library_` mesh matching no row has unrecorded rights: the punkduck tight jeans
+// shipped uncredited for months because the CC-BY rows were the only ones listed here.
 const NOTICES_BASE = "https://developers.simnova.com/OpenClinXR/attribution.html";
-const CC_BY_TABLE = [
+type LibraryRow = { meshMatch: string; credit?: string };
+export const LIBRARY_TABLE: readonly LibraryRow[] = [
+  { meshMatch: "makeclothes_library_eyes_low_poly" },
+  { meshMatch: "makeclothes_library_footwear_toigo_mj_cloth_shoes" },
+  { meshMatch: "makeclothes_library_footwear_culturalibre_male_boots" },
+  { meshMatch: "makeclothes_library_hair_toigo" },
+  { meshMatch: "makeclothes_library_hair_mhair02" },
+  { meshMatch: "makeclothes_library_toigo_t_shirt" },
+  { meshMatch: "makeclothes_library_toigo_basic_tucked_t_shirt" },
+  { meshMatch: "makeclothes_library_cargo_pants" },
   { meshMatch: "makeclothes_library_bootcut_jeans", credit: "Elvaerwyn, pants02 elvs_jeans_bootcut, CC-BY" },
+  { meshMatch: "makeclothes_library_straight_leg_jeans", credit: "Elvaerwyn, pants02 elvs_jeans_straight_leg, CC-BY" },
+  { meshMatch: "makeclothes_library_female_tight_jeans", credit: "punkduck, pants02, CC BY 3.0" },
+  { meshMatch: "makeclothes_library_lab_coat" },
   { meshMatch: "makeclothes_library_scrub_shirt", credit: "WojackOWL, Medical Scrubs Kit, CC-BY" },
+  { meshMatch: "Scrub_Shirt", credit: "WojackOWL, Medical Scrubs Kit, CC-BY" },
   { meshMatch: "makeclothes_library_scrub_pants", credit: "WojackOWL, Medical Scrubs Kit, CC-BY" },
-] as const;
+];
 
-function expectedCopyright(meshNames: string[], bodyId: string): string | undefined {
+function expectedCopyright(meshNames: string[], bodyId: string, table: readonly LibraryRow[]): string | undefined {
   const credits: string[] = [];
-  for (const entry of CC_BY_TABLE) {
-    if (meshNames.some((name) => name.includes(entry.meshMatch)) && !credits.includes(entry.credit)) {
+  for (const entry of table) {
+    if (entry.credit && meshNames.some((name) => name.includes(entry.meshMatch)) && !credits.includes(entry.credit)) {
       credits.push(entry.credit);
     }
   }
   if (credits.length === 0) return undefined;
   return `Contains ${credits.join("; ")}. Notices: ${NOTICES_BASE}#${bodyId}`;
+}
+
+/** The first library mesh whose rights no row records, or undefined. */
+function unrecordedLibraryMesh(meshNames: string[], table: readonly LibraryRow[]): string | undefined {
+  return meshNames.find(
+    (name) => name.includes("makeclothes_library_") && !table.some((entry) => name.includes(entry.meshMatch)),
+  );
+}
+
+/** Credit in the bytes, and the anchor the credit points at on the notice page. */
+function attributionViolation(
+  glb: string,
+  bodyId: string,
+  notice: string,
+  table: readonly LibraryRow[],
+): string | null {
+  const json = readGlbJson(glb);
+  const names = glbMeshNames(json);
+  if (unrecordedLibraryMesh(names, table)) return "unrecorded-component";
+  const expected = expectedCopyright(names, bodyId, table);
+  const actual = (json["asset"] as Record<string, unknown> | undefined)?.["copyright"];
+  if (expected === undefined ? actual !== undefined : actual !== expected) return "missing-attribution";
+  if (expected !== undefined && !notice.includes(`id="${bodyId}"`)) return "missing-notice-anchor";
+  return null;
 }
 
 const GAPS_FILE = join(REPO, "tools/spine/known-gaps.txt");
@@ -44,16 +83,15 @@ type Violation = { path: string; kind: string };
 // manifest, which pins the tier's sha256, and carries the shipped <stem> GLB's credits.
 const LOD_TIER = /\/generated-humanoids\/lod\/([^/]+)\/tiers\/(room|approach)\.glb$/;
 
-function checkOne(glb: string, notice: string): Violation | null {
+function checkOne(glb: string, notice: string, table: readonly LibraryRow[] = LIBRARY_TABLE): Violation | null {
   const lod = LOD_TIER.exec(glb);
   if (lod) {
     const manifest = join(glb, "../../manifest.json");
     if (!existsSync(manifest)) return { path: glb, kind: "missing-sidecar" };
     const tiers = (JSON.parse(readFileSync(manifest, "utf8")) as { tiers?: Record<string, { sha256?: string }> }).tiers;
     if (tiers?.[lod[2] ?? ""]?.sha256 !== sha256File(glb)) return { path: glb, kind: "sha-mismatch" };
-    const expected = expectedCopyright(glbMeshNames(readGlbJson(glb)), lod[1] ?? "");
-    const actual = (readGlbJson(glb)["asset"] as Record<string, unknown> | undefined)?.["copyright"];
-    return (expected === undefined ? actual !== undefined : actual !== expected) ? { path: glb, kind: "missing-attribution" } : null;
+    const kind = attributionViolation(glb, lod[1] ?? "", notice, table);
+    return kind ? { path: glb, kind } : null;
   }
   const sidecar = glb.replace(/\.glb$/, ".provenance.json");
   if (!existsSync(sidecar)) return { path: glb, kind: "missing-sidecar" };
@@ -66,7 +104,6 @@ function checkOne(glb: string, notice: string): Violation | null {
   if (typeof record["outputSha256"] === "string" && record["outputSha256"] !== sha256File(glb)) {
     return { path: glb, kind: "sha-mismatch" };
   }
-  const json = readGlbJson(glb);
   const bodyId = glb.split("/").pop()?.replace(/\.glb$/, "") ?? glb;
   if (glb.includes("sketchfab-ccby")) {
     // Equipment credits are sidecar-derived (title, author and licence verbatim from the
@@ -76,15 +113,8 @@ function checkOne(glb: string, notice: string): Violation | null {
     if (!notice.includes(bodyId)) return { path: glb, kind: "missing-equipment-notice" };
     return null;
   }
-  const expected = expectedCopyright(glbMeshNames(json), bodyId);
-  const actual = (json["asset"] as Record<string, unknown> | undefined)?.["copyright"];
-  if (expected === undefined ? actual !== undefined : actual !== expected) {
-    return { path: glb, kind: "missing-attribution" };
-  }
-  if (glb.includes("sketchfab-ccby") && !notice.includes(bodyId)) {
-    return { path: glb, kind: "missing-equipment-notice" };
-  }
-  return null;
+  const kind = attributionViolation(glb, bodyId, notice, table);
+  return kind ? { path: glb, kind } : null;
 }
 
 export function shippedGlbs(): string[] {
@@ -180,6 +210,20 @@ export const licencesCheck: Check = {
     writeFileSync(sidecarGone, readFileSync(equipment));
     if (checkOne(sidecarGone, notice)?.kind !== "missing-sidecar") {
       fail("removed equipment sidecar was NOT caught");
+    }
+    // (4) a CC-BY library garment with no row: the shipped child against the table without the
+    // punkduck row must report unrecorded-component, not pass as owing nothing.
+    const child = glbs.find((path) => path.endsWith("generated-humanoids/mpfb-peds-patient-child.glb"));
+    if (!child) fail("plant fixture child missing");
+    if (checkOne(child, notice) !== null) fail("the shipped child fails the unplanted rule");
+    const withoutRow = LIBRARY_TABLE.filter((entry) => !entry.meshMatch.includes("female_tight_jeans"));
+    if (checkOne(child, notice, withoutRow)?.kind !== "unrecorded-component") {
+      fail("a library garment with no clearance row was NOT caught");
+    }
+    // (5) the notice page loses the body's anchor.
+    const unanchored = notice.replace('id="mpfb-peds-patient-child"', "");
+    if (checkOne(child, unanchored)?.kind !== "missing-notice-anchor") {
+      fail("a credited body whose notice anchor is missing was NOT caught");
     }
   },
 };

@@ -1,0 +1,13 @@
+{
+  "id": "row-52-makehuman-pants02-elvs-jeans-straight-leg",
+  "section": "Acquired",
+  "rowIndex": 52,
+  "cells": [
+    " `makehuman-pants02` / `elvs_jeans_straight_leg` ([pack page](https://static.makehumancommunity.org/assets/assetpacks/pants02.html), author Elvaerwyn, `mens_elv_jeans2slf.obj`)",
+    "**CC-BY** — `.mhclo` header `# author Elvaerwyn` / `# license CC_by`; the pants02 pack page lists the clothes as CC-BY (rows 29 and 37). uuid `b7b1736a-b8d4-43b5-aa2a-d546eb02caca`. Attribution: `Elvaerwyn, pants02 elvs_jeans_straight_leg, CC-BY`.",
+    "`elvs_jeans_straight_leg.mhclo` + `mens_elv_jeans2slf.obj` + `mens_elv_jeans2slf.mhmat` + `jeanstex1.png`, cached under `.openclinxr-local/provider-cache/garments/sources/makehuman-pants02/clothes/elvs_jeans_straight_leg/`. 2,854 faces; max hm08 ref 13,351.",
+    "2026-09-10",
+    "`materialize_mpfb_humanoid_candidate.py` lower-garment default branch → `makeclothes_library_straight_leg_jeans_pants` on `mpfb-street-adult-male.glb` (5,708 tris). Row recorded 2026-12-16: the garment shipped from 2026-09-10 with no ledger row and no clearance entry, so its bytes carried no credit.",
+    "**Keep with attribution.** CC-BY obligation must survive into shipped builds."
+  ]
+}

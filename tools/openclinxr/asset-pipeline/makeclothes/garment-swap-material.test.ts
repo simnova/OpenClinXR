@@ -34,6 +34,6 @@ describe("makeclothes garment swap library material", () => {
     );
     const tail = `${proc.stdout ?? ""}${proc.stderr ?? ""}`.slice(-3000);
     expect(proc.status, tail).toBe(0);
-    expect(tail).toMatch(/Ran 2 tests/);
+    expect(tail).toMatch(/Ran 5 tests/);
   });
 });

@@ -1,34 +1,11 @@
 /**
- * The licence notice that travels WITH the shipped bytes.
+ * The licence notice that travels WITH the shipped bytes, in glTF `asset.copyright`.
  *
- * MEASURED 2026-09-10, and it is the reason this module exists: every shipped humanoid's glTF
- * `asset` block is exactly `{generator, version}`. No `copyright`, no `extras`, on any of thirteen —
- * and nothing in the tree ever set them. The bake is not dropping a field we wrote; we never wrote
- * one. So a `.glb` served out of Vite's public directory arrives at a stranger as a notice-free,
- * all-rights-cleared-looking object, whatever its sources actually were.
- *
- * WHY THAT MATTERS DIFFERENTLY PER LICENCE, because collapsing them is how this gets over-built:
- *   - CC0 waives notice and attribution. A notice-free CC0 mesh is what CC0 is FOR. No duty.
- *   - CC-BY carries a live obligation, and a website credits page discharges it for a learner who
- *     sees the page. It does NOT reach someone who fetches the `.glb` URL directly, and that person
- *     is a real distribution channel here because the file is publicly addressable.
- *   - Copyleft would make notice-stripping a second violation on top of the first. Nothing shipped
- *     carries it today (`strings | grep -i agpl` over all thirteen: zero hits) and the bake gate
- *     refuses it fail-closed, which is why this module never emits a copyleft label. Labelling a
- *     file with terms the policy forbids would be worse than the blank block it replaces.
- *
- * WHAT THIS IS NOT. It is not SPDX-in-every-primitive, not a per-component table in `extras`, and
- * not a credit rendered in the headset. CC-BY 4.0 3(a)(2) asks for a reasonable manner given the
- * medium; for a fetchable mesh that is author + licence + a pointer, with the enumeration living at
- * the pointer. Consulted grok-4.6 over four rounds on exactly this and it argued the enumeration-in-
- * `copyright` and structured-`extras` designs are both misuses of the field — accurate and unread.
- *
- * THE SHAPE THAT MADE THIS WORTH WRITING AS A FUNCTION. The first version in my head was
- * `if (body has the scrub kit) copyright = "…WojackOWL…"`. That reproduces the hole for the next
- * CC-BY asset anyone consumes, and the whole reason this defect existed is that nobody enumerated
- * what the bake actually eats. So the notice is DERIVED from the component table: every `cc-by`
- * entry contributes its own credit, WojackOWL is the first row rather than the function, and a body
- * with no CC-BY component gets no notice rather than a decorative one.
+ * CC0 owes no notice. CC-BY does, and a credits page does not reach someone who fetches the public
+ * `.glb` URL directly. Copyleft is refused at bake time, so no copyleft label is ever emitted.
+ * The notice is author + licence + a pointer to the per-body enumeration on the attribution page.
+ * It is DERIVED from the component table: every `cc-by` entry whose mesh is present contributes its
+ * credit, and a body with no CC-BY component gets no notice.
  */
 
 import { SUBCOMPONENT_CLEARANCE, type SubcomponentClearance } from "./selected-scene-asset-lineage.js";

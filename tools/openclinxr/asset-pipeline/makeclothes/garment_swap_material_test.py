@@ -52,5 +52,37 @@ class LibraryMaterialTest(unittest.TestCase):
                 gs.library_material(shell_doc(), bytearray(b"abc"), library(Path(d), texture=False), "k", 0)
 
 
+class MaterialDirTest(unittest.TestCase):
+    """A replay stages only the .mhclo and .obj; the .mhmat and texture come from --material-dir."""
+
+    def staged(self, root: Path, mhclo_text: str | None = None) -> Path:
+        lib = root / "lib"
+        lib.mkdir()
+        library(lib)
+        stage = root / "inputs"
+        stage.mkdir()
+        (stage / "jeans.mhclo").write_text(mhclo_text or (lib / "jeans.mhclo").read_text())
+        return stage / "jeans.mhclo"
+
+    def test_staged_mhclo_resolves_its_material_from_the_library_dir(self):
+        with tempfile.TemporaryDirectory() as d:
+            mhclo = self.staged(Path(d))
+            doc, out = shell_doc(), bytearray(b"abc")
+            _, rec = gs.library_material(doc, out, mhclo, "k", 0, Path(d) / "lib")
+            self.assertEqual(rec["textureSha256"], gs.hashlib.sha256(PNG).hexdigest())
+            self.assertEqual(len(rec["mhmatSha256"]), 64)
+
+    def test_without_the_library_dir_a_staged_mhclo_refuses(self):
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(SystemExit):
+                gs.library_material(shell_doc(), bytearray(b"abc"), self.staged(Path(d)), "k", 0)
+
+    def test_a_library_dir_for_a_different_mhclo_refuses(self):
+        with tempfile.TemporaryDirectory() as d:
+            mhclo = self.staged(Path(d), "name Other\nobj_file jeans.obj\nmaterial jeans.mhmat\n")
+            with self.assertRaises(SystemExit):
+                gs.library_material(shell_doc(), bytearray(b"abc"), mhclo, "k", 0, Path(d) / "lib")
+
+
 if __name__ == "__main__":
     unittest.main()

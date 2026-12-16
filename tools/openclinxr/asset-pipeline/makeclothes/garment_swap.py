@@ -15,11 +15,17 @@ Material: the swapped-in garment wears its own .mhmat diffuseTexture, embedded
 as baseColorTexture with no baseColorFactor (the authored look, as the bake's
 jeans branch does with patch_factor=False). Keeping the replaced cover shell's
 material left the child's jeans untextured at the shell's pale-blue role colour.
+
+A replay stages only the pinned .mhclo and .obj, so the .mhmat and texture are not beside the
+staged copy. --material-dir names the library directory to resolve them from; it must hold a
+.mhclo byte-identical to --mhclo, so the material belongs to the pinned garment. The .mhmat and
+texture sha256 are recorded in the report.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import sys
 from pathlib import Path
@@ -60,15 +66,27 @@ def diffuse_of(mhmat: Path) -> Path | None:
     return None
 
 
-def library_material(doc: dict, out: bytearray, mhclo: Path, key: str, old: int | None) -> tuple[int, dict]:
+def material_source(mhclo: Path, material_dir: Path | None) -> Path:
+    """The .mhmat for mhclo: beside it, else in material_dir when that holds the same .mhclo bytes."""
+    mhmat = mhmat_of(mhclo)
+    if mhmat is None:
+        raise SystemExit(f"{mhclo.name} names no material")
+    if mhmat.is_file() or material_dir is None:
+        return mhmat
+    twin = material_dir / mhclo.name
+    if not twin.is_file() or twin.read_bytes() != mhclo.read_bytes():
+        raise SystemExit(f"--material-dir {material_dir} holds no .mhclo byte-identical to {mhclo.name}")
+    return material_dir / mhmat.name
+
+
+def library_material(doc: dict, out: bytearray, mhclo: Path, key: str, old: int | None,
+                     material_dir: Path | None = None) -> tuple[int, dict]:
     """Append the library garment's own material: its diffuseTexture as baseColorTexture, no factor.
 
     The replaced material is copied (doubleSided, roughness, alpha mode) and left in place for any
     other primitive; the new one is named mat_makeclothes_library_<key>. Raises when the .mhclo names
     a material whose diffuse texture is missing, so a swap cannot ship an untextured garment."""
-    mhmat = mhmat_of(mhclo)
-    if mhmat is None:
-        raise SystemExit(f"{mhclo.name} names no material")
+    mhmat = material_source(mhclo, material_dir)
     if not mhmat.is_file():
         raise SystemExit(f"{mhclo.name} names {mhmat.name}, which is not beside it")
     tex = diffuse_of(mhmat)
@@ -96,6 +114,8 @@ def library_material(doc: dict, out: bytearray, mhclo: Path, key: str, old: int 
     mat.update({"name": f"mat_makeclothes_library_{key}", "pbrMetallicRoughness": pbr})
     doc.setdefault("materials", []).append(mat)
     record = {"material": mat["name"], "mhmat": mhmat.name, "diffuseTexture": tex.name, "textureBytes": len(raw),
+              "mhmatSha256": hashlib.sha256(mhmat.read_bytes()).hexdigest(),
+              "textureSha256": hashlib.sha256(raw).hexdigest(),
               "replacedMaterial": doc["materials"][old].get("name") if old is not None else None}
     return len(doc["materials"]) - 1, record
 
@@ -200,7 +220,7 @@ def run(a) -> dict:
     prim["indices"] = a_i
 
     key = library_key(a.mhclo, a.replace)
-    prim["material"], material = library_material(doc, out, a.mhclo, key, prim.get("material"))
+    prim["material"], material = library_material(doc, out, a.mhclo, key, prim.get("material"), a.material_dir)
     target["name"] = target["name"].replace(a.replace, key)
     if target["name"].endswith(".001"):
         target["name"] = target["name"][:-4]
@@ -241,6 +261,7 @@ def main() -> None:
     for flag in ("--glb", "--out", "--mhclo"):
         ap.add_argument(flag, required=True, type=Path)
     ap.add_argument("--replace", required=True)
+    ap.add_argument("--material-dir", type=Path)
     ap.add_argument("--provenance", type=Path)
     ap.add_argument("--output-provenance", type=Path)
     a = ap.parse_args()
@@ -249,8 +270,11 @@ def main() -> None:
     if a.provenance:
         import garment_finish
         garment_finish.TOOL = TOOL
+        argv = ["--replace", a.replace, "--mhclo", str(a.mhclo)]
+        if a.material_dir:
+            argv += ["--material-dir", str(a.material_dir)]
         garment_finish.write_sidecar(a.provenance, a.output_provenance or a.provenance, pre,
-                                     a.out.read_bytes(), ["--replace", a.replace, "--mhclo", str(a.mhclo)], report)
+                                     a.out.read_bytes(), argv, report)
     print(a.out.name, report)
 
 

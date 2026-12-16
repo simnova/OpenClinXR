@@ -49,8 +49,8 @@
     "bind-time input bytes (clip, rig, maps): no hashes recorded then; current hashes do not prove them",
     "whether a fresh Blender rerun reproduces byte-identical output (not attempted; expensive)"
   ],
-  "outputSha256": "4cc9eaa679724c7cc95e51b82984a1f4aed48aa1dce21809f01daeeb82da2e68",
-  "outputBytes": 20898748,
+  "outputSha256": "cc041f6fa08d421310bb57c0d9dadc641ce2441500bec192043420bd2f80ada2",
+  "outputBytes": 20898660,
   "byteLineage": {
     "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
     "correctedAt": "2026-12-15T03:15:19+00:00",
@@ -228,5 +228,7 @@
     "previousEyeSha12": "4659691c7295",
     "eyeRoughnessFactor": 0.1,
     "note": ""
-  }
+  },
+  "licenceNoticeWrittenAt": "2026-12-16T07:27:35.179Z",
+  "licenceNoticeNote": "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the components actually present in this file. Geometry, materials and animations are unchanged; only the glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here."
 }
