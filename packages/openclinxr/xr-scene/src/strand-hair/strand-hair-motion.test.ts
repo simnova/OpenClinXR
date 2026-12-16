@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
 import { Matrix4 } from "three";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StrandHairData } from "./strand-hair-file.js";
 import { createStrandHairMotion, type StrandHairStep } from "./strand-hair-motion.js";
 
@@ -26,14 +26,14 @@ describe("createStrandHairMotion", () => {
     const publish = vi.fn();
     const motion = createStrandHairMotion(data, publish);
     const head = new Matrix4();
-    motion.step(head, 0.01, 0.01, false, true);
-    motion.step(head, 0.01, 0.02, false, false);
-    motion.step(head, 0.01, 0.03, false, false);
+    motion.step(head, 0.01, 0.01, false, true, 60);
+    motion.step(head, 0.01, 0.02, false, false, 60);
+    motion.step(head, 0.01, 0.03, false, false, 60);
     const worker = SlowWorker.last;
     expect(worker.steps.map((s) => [s.dt, s.reset])).toEqual([[0.01, true]]);
     worker.reply();
     expect(publish).toHaveBeenCalledTimes(1);
-    motion.step(head, 0.01, 0.04, false, false);
+    motion.step(head, 0.01, 0.04, false, false, 60);
     expect(worker.steps[1]?.dt).toBeCloseTo(0.03);
     motion.dispose();
     expect(worker.terminate).toHaveBeenCalled();
@@ -44,12 +44,12 @@ describe("createStrandHairMotion", () => {
     const publish = vi.fn();
     const motion = createStrandHairMotion(data, publish);
     const head = new Matrix4();
-    motion.step(head, 0.01, 0.01, false, true);
-    motion.step(head, 0.01, 1, false, true);
+    motion.step(head, 0.01, 0.01, false, true, 60);
+    motion.step(head, 0.01, 1, false, true, 60);
     const worker = SlowWorker.last;
     worker.reply();
     expect(publish).not.toHaveBeenCalled();
-    motion.step(head, 0.01, 1.01, false, false);
+    motion.step(head, 0.01, 1.01, false, false, 60);
     expect(worker.steps[1]?.reset).toBe(true);
     worker.reply();
     expect(publish).toHaveBeenCalledTimes(1);
@@ -58,7 +58,7 @@ describe("createStrandHairMotion", () => {
   it("steps in place where there are no workers", () => {
     vi.stubGlobal("Worker", undefined);
     const publish = vi.fn();
-    createStrandHairMotion(data, publish).step(new Matrix4(), 0.01, 0.01, false, true);
+    createStrandHairMotion(data, publish).step(new Matrix4(), 0.01, 0.01, false, true, 60);
     expect(Array.from(publish.mock.calls[0]?.[0] as Float32Array).slice(0, 3)).toEqual([0, expect.closeTo(0.1), 0]);
   });
 });

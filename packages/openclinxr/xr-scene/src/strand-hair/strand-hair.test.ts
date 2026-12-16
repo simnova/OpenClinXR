@@ -232,7 +232,7 @@ describe("createStrandHair", () => {
     hair.dispose();
   });
 
-  it("steps a simulated coarse tier at half rate with accumulated dt", () => {
+  it("publishes a simulated tier switch immediately, then follows its cadence", () => {
     const hair = createStrandHair(parseStrandHair(tinyFile(true, true)), { color: "#3b2a1e" });
     const camera = new PerspectiveCamera();
     camera.position.set(0, 0, 0.3);
@@ -245,11 +245,34 @@ describe("createStrandHair", () => {
     const texture = mesh.material.uniforms["uGuideTex"]?.value as DataTexture;
     const initial = texture.version;
     hair.update(camera, renderer, 1 / 60, 1 / 60);
-    expect(texture.version).toBe(initial);
+    expect(texture.version).toBe(initial + 1);
+    for (let frame = 2; frame <= 5; frame++) {
+      hair.update(camera, renderer, 1 / 60, frame / 60);
+      expect(texture.version).toBe(initial + 1);
+    }
+    hair.update(camera, renderer, 1 / 60, 6 / 60);
+    expect(texture.version).toBe(initial + 2);
+    hair.dispose();
+  });
+
+  it("publishes L1 every 2nd frame while presenting", () => {
+    const hair = createStrandHair(parseStrandHair(tinyFile(true, true)), { color: "#3b2a1e" });
+    const camera = new PerspectiveCamera();
+    camera.position.set(0, 0, 0.3);
+    camera.updateMatrixWorld();
+    const renderer = { ...stubRenderer(), xr: { isPresenting: true } } as unknown as WebGLRenderer;
+    hair.setLod(1);
+    const mesh = hair.object.children[1] as unknown as {
+      material: { uniforms: Record<string, { value: DataTexture }> };
+    };
+    const texture = mesh.material.uniforms["uGuideTex"]?.value as DataTexture;
+    const initial = texture.version;
+    hair.update(camera, renderer, 1 / 60, 1 / 60);
+    expect(texture.version).toBe(initial + 1);
     hair.update(camera, renderer, 1 / 60, 2 / 60);
     expect(texture.version).toBe(initial + 1);
     hair.update(camera, renderer, 1 / 60, 3 / 60);
-    expect(texture.version).toBe(initial + 1);
+    expect(texture.version).toBe(initial + 2);
     hair.dispose();
   });
 

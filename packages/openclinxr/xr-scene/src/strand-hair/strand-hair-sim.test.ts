@@ -327,6 +327,125 @@ describe("StrandHairSim", () => {
     }
   });
 
+  it("publishes the full finite groom from a reduced solver topology", () => {
+    const data = simData();
+    const sim = new StrandHairSim(data, {
+      wind: 0,
+      gravity: false,
+      preload: "none",
+      maxSimGuides: 2,
+      maxSimPoints: 4,
+    });
+    const identity = new Matrix4();
+    sim.step(identity, 1 / 60, 0);
+    sim.step(new Matrix4().makeRotationY(0.35), 1 / 60, 1 / 60, undefined, 90);
+    const out = new Float32Array(G * P * 4);
+    sim.writeHeadLocal(out);
+    expect(sim.guideCount).toBe(G);
+    expect(sim.pointsPerGuide).toBe(P);
+    expect(out).toHaveLength(G * P * 4);
+    expect(Array.from(out).every(Number.isFinite)).toBe(true);
+    for (let guide = 0; guide < G; guide++) {
+      const root = guide * P * 4;
+      expect(out[root]).toBeCloseTo(data.guides[root] as number, 6);
+      expect(out[root + 1]).toBeCloseTo(data.guides[root + 1] as number, 6);
+      expect(out[root + 2]).toBeCloseTo(data.guides[root + 2] as number, 6);
+    }
+    const tip = (P - 1) * 4;
+    expect(Math.hypot(
+      (out[tip] as number) - (data.guides[tip] as number),
+      (out[tip + 1] as number) - (data.guides[tip + 1] as number),
+      (out[tip + 2] as number) - (data.guides[tip + 2] as number),
+    )).toBeGreaterThan(0.001);
+  });
+
+  it("reconstructs an unsimulated guide from its nearest selected root", () => {
+    const data = simData();
+    const sim = new StrandHairSim(data, {
+      wind: 0,
+      gravity: false,
+      preload: "none",
+      maxSimGuides: 2,
+      maxSimPoints: 4,
+    });
+    sim.step(new Matrix4(), 1 / 60, 0);
+    sim.step(new Matrix4().makeRotationY(0.4), 1 / 60, 1 / 60, undefined, 90);
+    const out = new Float32Array(G * P * 4);
+    sim.writeHeadLocal(out);
+    // Guide 1's root is nearer selected guide 0 than selected guide 5.
+    for (const pointIndex of [2, 5, 7]) {
+      const selected = pointIndex * 4;
+      const reconstructed = (P + pointIndex) * 4;
+      for (let axis = 0; axis < 3; axis++) {
+        const selectedDelta = (out[selected + axis] as number) - (data.guides[selected + axis] as number);
+        const reconstructedDelta = (out[reconstructed + axis] as number)
+          - (data.guides[reconstructed + axis] as number);
+        expect(reconstructedDelta).toBeCloseTo(selectedDelta, 6);
+      }
+    }
+  });
+
+  it("supports lower fixed substep rates without non-finite output", () => {
+    const run = (substepHz: number): Float32Array => {
+      const sim = new StrandHairSim(simData(), {
+        wind: 0,
+        gravity: false,
+        preload: "none",
+        maxSimGuides: 3,
+        maxSimPoints: 5,
+      });
+      sim.step(new Matrix4(), 1 / 60, 0, undefined, substepHz);
+      sim.step(new Matrix4().makeRotationY(0.25), 1 / 60, 1 / 60, undefined, substepHz);
+      const out = new Float32Array(G * P * 4);
+      sim.writeHeadLocal(out);
+      return out;
+    };
+    const at60 = run(60);
+    const at180 = run(180);
+    expect(Array.from(at60).every(Number.isFinite)).toBe(true);
+    expect(Array.from(at180).every(Number.isFinite)).toBe(true);
+    expect(Array.from(at60)).not.toEqual(Array.from(at180));
+  });
+
+  it("starts sparse cadence from the captured gravity equilibrium", () => {
+    const data = simData();
+    const run = (settledStart: boolean): { first: number; worst: number } => {
+      const sim = new StrandHairSim(data, {
+        wind: 0,
+        gravity: true,
+        preload: "root-preserving",
+        maxSimGuides: 3,
+        maxSimPoints: 5,
+        settledStart,
+      });
+      const out = new Float32Array(G * P * 4);
+      let first = 0;
+      let worst = 0;
+      // Equivalent to publishing every third 90 Hz display frame at a 60 Hz substep rate.
+      for (let frame = 0; frame < 12; frame++) {
+        sim.step(new Matrix4(), 1 / 30, frame / 30, undefined, 60);
+        sim.writeHeadLocal(out);
+        let maxTip = 0;
+        for (let guide = 0; guide < G; guide++) {
+          const tip = (guide * P + P - 1) * 4;
+          maxTip = Math.max(maxTip, Math.hypot(
+            (out[tip] as number) - (data.guides[tip] as number),
+            (out[tip + 1] as number) - (data.guides[tip + 1] as number),
+            (out[tip + 2] as number) - (data.guides[tip + 2] as number),
+          ));
+        }
+        if (frame === 0) first = maxTip;
+        worst = Math.max(worst, maxTip);
+      }
+      return { first, worst };
+    };
+    const settled = run(true);
+    const raw = run(false);
+    expect(settled.first).toBeLessThan(0.0025);
+    expect(settled.worst).toBeLessThan(raw.worst);
+    expect(settled.worst).toBeLessThan(0.004);
+  });
+
   it("bench: logs one 60 Hz step with 600 guides of 32 points", () => {
     const g = 600;
     const p = 32;

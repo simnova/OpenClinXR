@@ -3,6 +3,7 @@
 import type { Matrix4 } from "three";
 import type { StrandHairData } from "./strand-hair-file.js";
 import { StrandHairSim } from "./strand-hair-sim.js";
+import { strandHairSimTopology } from "./strand-hair-sim-lod.js";
 
 export type StrandHairStep = {
   matrix: Float64Array;
@@ -10,6 +11,8 @@ export type StrandHairStep = {
   time: number;
   gravity: boolean;
   reset: boolean;
+  /** Fixed solver rate selected by the active LOD tier. */
+  substepHz: number;
   /** Body capsules in current head/groom-local space, seven floats each. */
   capsules?: Float32Array;
   /** Receives head-local guide positions; handed back and forth between the threads. */
@@ -18,7 +21,15 @@ export type StrandHairStep = {
 
 export interface StrandHairMotion {
   /** Ask for the next step; `restart` drops all velocity first. */
-  step(head: Matrix4, dt: number, time: number, gravity: boolean, restart: boolean, capsules?: Float32Array): void;
+  step(
+    head: Matrix4,
+    dt: number,
+    time: number,
+    gravity: boolean,
+    restart: boolean,
+    substepHz: number,
+    capsules?: Float32Array,
+  ): void;
   dispose(): void;
 }
 
@@ -30,19 +41,19 @@ export function runStep(sim: StrandHairSim, head: Matrix4, step: StrandHairStep)
     sim.step(head, 0, step.time);
     sim.reset();
   }
-  sim.step(head, step.dt, step.time, step.capsules);
+  sim.step(head, step.dt, step.time, step.capsules, step.substepHz);
   sim.writeHeadLocal(step.out);
 }
 
 /** `publish` gets every finished set of guide positions, at most one frame late. */
 export function createStrandHairMotion(data: StrandHairData, publish: (positions: Float32Array) => void): StrandHairMotion {
   if (typeof Worker === "undefined") {
-    const sim = new StrandHairSim(data, { wind: 0 });
+    const sim = new StrandHairSim(data, { wind: 0, ...strandHairSimTopology(data) });
     const out = new Float32Array(data.guideCount * data.pointsPerGuide * 4);
     return {
-      step(head, dt, time, gravity, restart, capsules) {
+      step(head, dt, time, gravity, restart, substepHz, capsules) {
         const step: StrandHairStep = {
-          matrix: new Float64Array(head.elements), dt, time, gravity, reset: restart, out,
+          matrix: new Float64Array(head.elements), dt, time, gravity, reset: restart, substepHz, out,
         };
         if (capsules) step.capsules = capsules;
         runStep(sim, head.clone(), step);
@@ -63,7 +74,7 @@ export function createStrandHairMotion(data: StrandHairData, publish: (positions
     stale = false;
   };
   return {
-    step(head, dt, time, gravity, restart, capsules) {
+    step(head, dt, time, gravity, restart, substepHz, capsules) {
       waited += dt;
       if (restart) {
         restartPending = true;
@@ -73,7 +84,7 @@ export function createStrandHairMotion(data: StrandHairData, publish: (positions
       if (!free) return;
       const step: StrandHairStep = {
         matrix: new Float64Array(head.elements), dt: waited, time, gravity,
-        reset: restartPending, out: free,
+        reset: restartPending, substepHz, out: free,
       };
       if (capsules) step.capsules = capsules;
       worker.postMessage({ step }, [free.buffer]);

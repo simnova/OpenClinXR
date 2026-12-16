@@ -51,6 +51,7 @@ import { bakeHairOcclusion } from "./strand-hair-file.js";
 import { deriveStrandHairLodProjection } from "./strand-hair-lod.js";
 import { createStrandHairMotion } from "./strand-hair-motion.js";
 import { StrandHairSim } from "./strand-hair-sim.js";
+import { strandHairSimLod, strandHairSimTopology } from "./strand-hair-sim-lod.js";
 
 export type StrandHairOptions = {
   color: ColorRepresentation;
@@ -600,7 +601,12 @@ export function hairlineDensity(data: StrandHairData, child: number): number {
 export function createStrandHair(data: StrandHairData, options: StrandHairOptions): StrandHair {
   const group = new Group();
   const physicsAllowed = options.physics !== false;
-  const sim = new StrandHairSim(data, { gravity: true, wind: 0 });
+  const sim = new StrandHairSim(data, {
+    // This main-thread instance supplies immutable rest/bounds only. The worker owns dynamics.
+    gravity: false,
+    wind: 0,
+    ...strandHairSimTopology(data),
+  });
 
   const guideData = new Float32Array(data.guideCount * data.pointsPerGuide * 4);
   guideData.set(sim.restHeadLocal);
@@ -818,6 +824,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
   const tmpS = new Vector3();
   let simulationAccumulator = 0;
   let simulationFrame = 0;
+  let simulationTier = -1;
 
   function activate(index: number): void {
     active = index;
@@ -889,6 +896,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
       group.matrixWorld.decompose(boundW, tmpQ, tmpS);
       const worldScale = (tmpS.x + tmpS.y + tmpS.z) / 3 || 1;
       let want = manual ?? active;
+      let presenting = renderer.xr?.isPresenting === true;
       if (manual === null) {
         boundW.copy(boundCenter).applyMatrix4(group.matrixWorld);
         const distance = camW.distanceTo(boundW);
@@ -903,7 +911,8 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
             verticalFovRadians,
             viewportHeightPx,
           ));
-        want = selectLodTier(distance, thresholdsM, active, { presenting: renderer.xr?.isPresenting });
+        presenting = renderer.xr?.isPresenting === true;
+        want = selectLodTier(distance, thresholdsM, active, { presenting });
       }
       if (want < 0) want = 0;
       if (want >= slots.length) want = slots.length - 1;
@@ -911,7 +920,8 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
       if (want !== active) {
         activate(want);
       }
-      const nowActive = physicsAllowed && slot.physics;
+      const simLod = strandHairSimLod(want, data, presenting);
+      const nowActive = physicsAllowed && slot.physics && simLod !== null;
       const capsules = options.bodyCapsules?.();
       const capsuleCount = Math.min(Math.floor((capsules?.length ?? 0) / 7), 6);
       (shared["uBodyCapsuleCount"] as IUniform<number>).value = capsuleCount;
@@ -928,20 +938,35 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
         );
       }
       if (nowActive) {
+        const tierChanged = simulationTier !== want;
+        const priorTier = simulationTier;
+        if (tierChanged) {
+          simulationFrame = 0;
+          simulationTier = want;
+        }
         simulationAccumulator += dt;
-        simulationFrame++;
-        // Full detail follows every display frame. Any simulated coarse tier follows every other
-        // frame with accumulated dt, so dynamics keep real time without doubling worker traffic.
-        const cadence = want === 0 ? 1 : 2;
-        if (cadence === 1 || simulationFrame % cadence === 0) {
+        const cadence = simLod.cadence;
+        if (tierChanged || cadence === 1 || ++simulationFrame >= cadence) {
+          const stepLod = tierChanged && priorTier >= 0
+            ? strandHairSimLod(priorTier, data, presenting) ?? simLod : simLod;
           // Re-entering simulation restarts from the gravity-held rest shape the texture already shows.
-          motion.step(group.matrixWorld, simulationAccumulator, time, slot.gravity, !simulationStarted, capsules);
+          motion.step(
+            group.matrixWorld,
+            simulationAccumulator,
+            time,
+            slot.gravity,
+            !simulationStarted,
+            stepLod.substepHz,
+            capsules,
+          );
           simulationAccumulator = 0;
+          simulationFrame = 0;
           simulationStarted = true;
         }
       } else {
         simulationAccumulator = 0;
         simulationFrame = 0;
+        simulationTier = -1;
         simulationStarted = false;
         if (!textureIsRest) {
           guideData.set(sim.restHeadLocal);

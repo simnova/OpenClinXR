@@ -30,6 +30,11 @@ import {
   type StrandHairSkull,
 } from "../../../../../../packages/openclinxr/xr-scene/src/strand-hair/strand-hair-file.js";
 import { StrandHairSim } from "../../../../../../packages/openclinxr/xr-scene/src/strand-hair/strand-hair-sim.js";
+import {
+  STRAND_HAIR_SIM_TOPOLOGY,
+  strandHairSimLod,
+  strandHairSimTopology,
+} from "../../../../../../packages/openclinxr/xr-scene/src/strand-hair/strand-hair-sim-lod.js";
 import { runtimeChildPoint, sampledChildren2Percent } from "./strand-hair-s1-measure.js";
 
 type Vec3 = [number, number, number];
@@ -38,12 +43,13 @@ type AttachmentIndex = Record<string, { headBone: string; headLocalToBone: numbe
 const ROOT = resolve(import.meta.dirname, "../../../../../..");
 const GLB = resolve(ROOT, "apps/ui-xr/public/generated-humanoids/mpfb-clinical-nurse-adult.glb");
 const INDEX = resolve(ROOT, "apps/ui-xr/public/generated-humanoids/strand-hair.json");
-const PONY = "/Volumes/files/openclinxr-assets/store/hair-harvest-2026-12-15/hw2d/groom/pony-d2/hair.cxrhair";
+const PONY = "/Volumes/files/openclinxr-assets/store/hair-harvest-2026-12-15/p2/groom/pony-p2-final/hair.cxrhair";
 const FPS = 60;
 const MOTION_SECONDS = 8;
 const REST_SECONDS = 2;
 const HISTOGRAM_BIN_M = 0.0001;
 const HISTOGRAM_BINS = 10_000;
+const L1 = process.argv.includes("--l1");
 
 function arg(name: string): string | undefined {
   const at = process.argv.indexOf(name);
@@ -240,6 +246,7 @@ function percentile(values: number[], q: number): number {
 async function main(): Promise<void> {
   const ponyBytes = readFileSync(PONY);
   const data = parseStrandHair(asArrayBuffer(ponyBytes));
+  const l1Profile = strandHairSimLod(1, data);
   const gltf = await new GLTFLoader().parseAsync(stripTextures(readFileSync(GLB)), "");
   const actor = gltf.scene;
   actor.updateMatrixWorld(true);
@@ -306,7 +313,12 @@ async function main(): Promise<void> {
   const timingSteps = Math.max(0, Number(arg("--timing-steps") ?? 600));
   const run = (bodyCollision: boolean) => {
     applyPose(0);
-    const sim = new StrandHairSim(data, { gravity: true, wind: 0, preload: "root-preserving" });
+    const sim = new StrandHairSim(data, {
+      gravity: true,
+      wind: 0,
+      preload: "root-preserving",
+      ...(L1 ? strandHairSimTopology(data) : {}),
+    });
     const points = new Float32Array(data.guideCount * data.pointsPerGuide * 4);
     const combined = new PenetrationAccumulator();
     const body = new PenetrationAccumulator();
@@ -321,12 +333,24 @@ async function main(): Promise<void> {
       applyPose(seconds);
       const capsules = provideSurfaceCapsules();
       const collisionCapsules = bodyCollision ? provideCollisionCapsules() : undefined;
-      sim.step(hairObject.matrixWorld, 1 / FPS, seconds, collisionCapsules);
+      if (!L1 || (frame + 1) % (l1Profile?.cadence ?? 1) === 0) {
+        const cadence = L1 ? (l1Profile?.cadence ?? 1) : 1;
+        sim.step(
+          hairObject.matrixWorld,
+          cadence / FPS,
+          seconds,
+          collisionCapsules,
+          L1 ? (l1Profile?.substepHz ?? 180) : 180,
+        );
+      }
       sim.writeHeadLocal(points);
       for (let i = 0; i < data.guideCount * data.pointsPerGuide; i++) {
         // w=0 anchors are fixed skin attachments, not simulated free points.
         if ((data.guides[i * 4 + 3] as number) <= 0) continue;
-        const p = guidePoint(points, i);
+        const reconstructed = guidePoint(points, i);
+        // The shared render/depth shader projects source guides as well as reconstructed children.
+        const p = bodyCollision && collisionCapsules
+          ? projectBody(reconstructed, collisionCapsules) : reconstructed;
         const bodyD = capsuleDepth(p, capsules);
         const headD = headDepth(p, data.skull);
         body.observe(bodyD);
@@ -365,9 +389,11 @@ async function main(): Promise<void> {
     const stepTimes: number[] = [];
     for (let i = 0; i < timingSteps; i++) {
       const start = performance.now();
-      sim.step(hairObject.matrixWorld, 1 / FPS, (MOTION_SECONDS + REST_SECONDS) + i / FPS,
-        bodyCollision ? provideCollisionCapsules() : undefined);
-      stepTimes.push(performance.now() - start);
+      const cadence = L1 ? (l1Profile?.cadence ?? 1) : 1;
+      sim.step(hairObject.matrixWorld, cadence / FPS, (MOTION_SECONDS + REST_SECONDS) + i * cadence / FPS,
+        bodyCollision ? provideCollisionCapsules() : undefined,
+        L1 ? (l1Profile?.substepHz ?? 180) : 180);
+      stepTimes.push((performance.now() - start) / cadence);
     }
     return {
       combined: combined.summary(),
@@ -400,6 +426,9 @@ async function main(): Promise<void> {
       p99HistogramResolutionMm: HISTOGRAM_BIN_M * 1000,
       measuredFrames: frameLimit,
       timingSteps,
+      l1: L1,
+      l1Profile: L1 ? l1Profile : null,
+      topology: L1 ? STRAND_HAIR_SIM_TOPOLOGY : null,
     },
     inputs: { pony: PONY, rig: GLB },
     capsules: bindings.map((binding) => ({ names: binding.names, radiusM: binding.radius })),

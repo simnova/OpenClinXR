@@ -9,6 +9,11 @@ import { performance } from "node:perf_hooks";
 import { Matrix4 } from "three";
 import { parseStrandHair, type StrandHairData } from "../../../../../../packages/openclinxr/xr-scene/src/strand-hair/strand-hair-file.js";
 import { StrandHairSim, type StrandHairSimOptions } from "../../../../../../packages/openclinxr/xr-scene/src/strand-hair/strand-hair-sim.js";
+import {
+  STRAND_HAIR_SIM_TOPOLOGY,
+  strandHairSimLod,
+  strandHairSimTopology,
+} from "../../../../../../packages/openclinxr/xr-scene/src/strand-hair/strand-hair-sim-lod.js";
 
 type Vec3 = [number, number, number];
 type PreloadVariant = "none" | "straightened" | "calibrated" | "root-preserving";
@@ -21,6 +26,7 @@ type ShapeMetrics = {
 };
 
 const ROOT = resolve(import.meta.dirname, "../../../../../..");
+const L1 = process.argv.includes("--l1");
 const DEFAULT_INPUTS: Record<string, string> = {
   nurse: "apps/ui-xr/public/generated-humanoids/mpfb-clinical-nurse-adult.cxrhair",
   parent: "apps/ui-xr/public/generated-humanoids/mpfb-peds-parent-aisha.cxrhair",
@@ -93,15 +99,29 @@ function staticMetrics(data: StrandHairData, points: Float32Array, rest: Float32
   };
 }
 function makeSim(data: StrandHairData, preload: PreloadVariant): StrandHairSim {
-  return new StrandHairSim(data, { wind: 0, gravity: true, preload } as StrandHairSimOptions);
+  return new StrandHairSim(data, {
+    wind: 0,
+    gravity: true,
+    preload,
+    ...(L1 ? strandHairSimTopology(data) : {}),
+  } as StrandHairSimOptions);
 }
 function frame(sim: StrandHairSim): Float32Array {
   const out = new Float32Array(sim.guideCount * sim.pointsPerGuide * 4); sim.writeHeadLocal(out); return out;
 }
 function advance(sim: StrandHairSim, start: number, count: number, matrixAt: (frame: number) => Matrix4) {
+  const l1Profile = strandHairSimLod(1, sim);
   let previous: Float32Array | null = null, last = frame(sim), sum = 0, n = 0, max = 0;
   for (let f = 0; f < count; f++) {
-    sim.step(matrixAt(f), 1 / 60, (start + f) / 60); last = frame(sim);
+    const absoluteFrame = start + f;
+    if (!L1 || (absoluteFrame + 1) % (l1Profile?.cadence ?? 1) === 0) {
+      const cadence = L1 ? (l1Profile?.cadence ?? 1) : 1;
+      sim.step(
+        matrixAt(f), cadence / 60, absoluteFrame / 60, undefined,
+        L1 ? (l1Profile?.substepHz ?? 180) : 180,
+      );
+    }
+    last = frame(sim);
     if (previous) for (let i = 0; i < sim.guideCount * sim.pointsPerGuide; i++) {
       const d = distance(flatPoint(last, i), flatPoint(previous, i)); sum += d; n++; if (d > max) max = d;
     }
@@ -151,23 +171,31 @@ export function sampledChildren2Percent(data: StrandHairData): Uint32Array {
   const ranked = Array.from({ length: data.childCount }, (_, i) => ({ i, h: pcgHash((data.childSeed[i] as number) ^ i) }));
   ranked.sort((a, b) => a.h - b.h || a.i - b.i); return Uint32Array.from(ranked.slice(0, wanted).map((x) => x.i));
 }
-function medianStepMs(data: StrandHairData, preload: PreloadVariant): number {
+function medianStepMs(data: StrandHairData, preload: PreloadVariant, timingSteps: number): number {
   const sim = makeSim(data, preload), identity = new Matrix4();
-  for (let i = 0; i < 60; i++) sim.step(identity, 1 / 60, i / 60);
+  const l1Profile = strandHairSimLod(1, data);
+  const cadence = L1 ? (l1Profile?.cadence ?? 1) : 1;
+  const substepHz = L1 ? (l1Profile?.substepHz ?? 180) : 180;
+  for (let i = 0; i < 60; i++) sim.step(identity, cadence / 60, i * cadence / 60, undefined, substepHz);
   const samples: number[] = [];
-  for (let i = 0; i < 600; i++) { const start = performance.now(); sim.step(identity, 1 / 60, (60 + i) / 60); samples.push(performance.now() - start); }
-  samples.sort((a, b) => a - b); return samples[Math.floor(samples.length / 2)] as number;
+  for (let i = 0; i < timingSteps; i++) {
+    const start = performance.now();
+    sim.step(identity, cadence / 60, (60 + i) * cadence / 60, undefined, substepHz);
+    samples.push((performance.now() - start) / cadence);
+  }
+  samples.sort((a, b) => a - b); return samples[Math.floor(samples.length / 2)] ?? 0;
 }
 function main(): void {
   const selected = (arg("--variants") ?? "none,straightened,calibrated,root-preserving").split(",") as PreloadVariant[];
   for (const v of selected) if (!["none", "straightened", "calibrated", "root-preserving"].includes(v)) throw new Error(`unknown --variants value ${v}`);
   const only = arg("--only")?.split(",");
-  const result: Record<string, unknown> = { protocol: { fps: 60, stillSeconds: 3, turnYawDeg: 60, turnPitchDeg: 20, releaseSeconds: 1, postReleaseSeconds: 2, timingSteps: 600 }, inputs: {} };
+  const timingSteps = Math.max(0, Number(arg("--timing-steps") ?? 600));
+  const result: Record<string, unknown> = { protocol: { fps: 60, l1: L1, l1Profile: L1 ? "derived per input" : null, topology: L1 ? STRAND_HAIR_SIM_TOPOLOGY : null, stillSeconds: 3, turnYawDeg: 60, turnPitchDeg: 20, releaseSeconds: 1, postReleaseSeconds: 2, timingSteps }, inputs: {} };
   const rows = result.inputs as Record<string, unknown>;
   for (const [name, raw] of Object.entries(DEFAULT_INPUTS).filter(([candidate]) => !only || only.includes(candidate))) {
     const path = raw.startsWith("/") ? raw : resolve(ROOT, raw), data = readHair(path), variants: Record<string, unknown> = {};
-    for (const preload of selected) variants[preload] = { still: stillGate(data, preload), released: releasedGate(data, preload), medianStepMs: medianStepMs(data, preload) };
-    rows[name] = { path, guideCount: data.guideCount, pointsPerGuide: data.pointsPerGuide, childCount: data.childCount, sampledChildren2Percent: sampledChildren2Percent(data).length, variants };
+    for (const preload of selected) variants[preload] = { still: stillGate(data, preload), released: releasedGate(data, preload), medianStepMs: medianStepMs(data, preload, timingSteps) };
+    rows[name] = { path, guideCount: data.guideCount, pointsPerGuide: data.pointsPerGuide, l1Profile: L1 ? strandHairSimLod(1, data) : null, childCount: data.childCount, sampledChildren2Percent: sampledChildren2Percent(data).length, variants };
   }
   const json = `${JSON.stringify(result, null, 2)}\n`, out = arg("--out"); if (out) writeFileSync(out, json); else process.stdout.write(json);
 }

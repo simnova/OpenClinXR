@@ -38,9 +38,99 @@ const CONTACT_KEEP = 0.12;
 export type StrandHairSimOptions = {
   wind?: number;
   gravity?: boolean;
+  /** Maximum guides solved by the CPU. The published groom remains full resolution. */
+  maxSimGuides?: number;
+  /** Maximum control points solved per guide. Roots and tips are always retained. */
+  maxSimPoints?: number;
+  /** Test/control escape hatch; production preload starts from its captured equilibrium. */
+  settledStart?: boolean;
   /** Gravity compensation experiment: main baseline, raw preload, hw3b, or the root-preserving candidate. */
   preload?: "none" | "calibrated" | "straightened" | "root-preserving";
 };
+
+type ReducedTopology = {
+  data: StrandHairData;
+  fullToSimGuide: Uint16Array;
+  pointLower: Uint16Array;
+  pointUpper: Uint16Array;
+  pointMix: Float32Array;
+};
+
+function uniformIndices(count: number, limit: number | undefined): Uint16Array {
+  if (count === 1) return Uint16Array.of(0);
+  const selected = Math.min(count, Math.max(2, Math.floor(limit ?? count)));
+  const out = new Uint16Array(selected);
+  for (let i = 0; i < selected; i++) out[i] = Math.round((i * (count - 1)) / (selected - 1));
+  return out;
+}
+
+function reduceTopology(source: StrandHairData, options?: StrandHairSimOptions): ReducedTopology {
+  const guideSource = uniformIndices(source.guideCount, options?.maxSimGuides);
+  const pointSource = uniformIndices(source.pointsPerGuide, options?.maxSimPoints);
+  const sg = guideSource.length;
+  const sp = pointSource.length;
+  const guides = new Float32Array(sg * sp * 4);
+  for (let guide = 0; guide < sg; guide++) {
+    const sourceGuide = guideSource[guide] as number;
+    for (let point = 0; point < sp; point++) {
+      const from = (sourceGuide * source.pointsPerGuide + (pointSource[point] as number)) * 4;
+      guides.set(source.guides.subarray(from, from + 4), (guide * sp + point) * 4);
+    }
+  }
+
+  const fullToSimGuide = new Uint16Array(source.guideCount);
+  for (let guide = 0; guide < source.guideCount; guide++) {
+    const root = guide * source.pointsPerGuide * 4;
+    let nearest = 0;
+    let nearestDistance = Infinity;
+    for (let candidate = 0; candidate < sg; candidate++) {
+      const selectedRoot = (guideSource[candidate] as number) * source.pointsPerGuide * 4;
+      const dx = (source.guides[root] as number) - (source.guides[selectedRoot] as number);
+      const dy = (source.guides[root + 1] as number) - (source.guides[selectedRoot + 1] as number);
+      const dz = (source.guides[root + 2] as number) - (source.guides[selectedRoot + 2] as number);
+      const distance = dx * dx + dy * dy + dz * dz;
+      if (distance < nearestDistance) {
+        nearestDistance = distance;
+        nearest = candidate;
+      }
+    }
+    fullToSimGuide[guide] = nearest;
+  }
+  // A selected guide always owns its own motion even when two roots coincide.
+  for (let candidate = 0; candidate < sg; candidate++) {
+    fullToSimGuide[guideSource[candidate] as number] = candidate;
+  }
+
+  const pointLower = new Uint16Array(source.pointsPerGuide);
+  const pointUpper = new Uint16Array(source.pointsPerGuide);
+  const pointMix = new Float32Array(source.pointsPerGuide);
+  let lower = 0;
+  for (let point = 0; point < source.pointsPerGuide; point++) {
+    while (lower + 1 < sp - 1 && (pointSource[lower + 1] as number) < point) lower++;
+    const upper = Math.min(lower + 1, sp - 1);
+    const a = pointSource[lower] as number;
+    const b = pointSource[upper] as number;
+    pointLower[point] = lower;
+    pointUpper[point] = upper;
+    pointMix[point] = b > a ? (point - a) / (b - a) : 0;
+  }
+
+  const childG0 = new Uint16Array(source.childCount);
+  const childG1 = new Uint16Array(source.childCount);
+  const childG2 = new Uint16Array(source.childCount);
+  for (let child = 0; child < source.childCount; child++) {
+    childG0[child] = fullToSimGuide[source.childG0[child] as number] as number;
+    childG1[child] = fullToSimGuide[source.childG1[child] as number] as number;
+    childG2[child] = fullToSimGuide[source.childG2[child] as number] as number;
+  }
+  return {
+    data: { ...source, guideCount: sg, pointsPerGuide: sp, guides, childG0, childG1, childG2 },
+    fullToSimGuide,
+    pointLower,
+    pointUpper,
+    pointMix,
+  };
+}
 
 /** All simulated guides; preallocated, no per-frame allocation in step(). */
 export class StrandHairSim {
@@ -65,6 +155,18 @@ export class StrandHairSim {
   private readonly preload: Float64Array;
   private readonly rest: Float32Array;
   private readonly base: Float32Array;
+  private readonly data: StrandHairData;
+  private readonly sourceGuides: Float32Array;
+  private readonly simGuideCount: number;
+  private readonly simPointsPerGuide: number;
+  private readonly fullToSimGuide: Uint16Array;
+  private readonly pointLower: Uint16Array;
+  private readonly pointUpper: Uint16Array;
+  private readonly pointMix: Float32Array;
+  private readonly simHeadLocal: Float32Array;
+  private readonly reduced: boolean;
+  private settledHeadLocal: Float32Array | null = null;
+  private readonly settledStart: boolean;
   private readonly shellK: Float32Array | null;
   private readonly shellEl: number;
   private readonly shellAz: number;
@@ -75,11 +177,23 @@ export class StrandHairSim {
   private readonly preloadMode: NonNullable<StrandHairSimOptions["preload"]>;
   private ready = false;
 
-  constructor(private readonly data: StrandHairData, options?: StrandHairSimOptions) {
-    const g = data.guideCount;
-    const p = data.pointsPerGuide;
-    this.guideCount = g;
-    this.pointsPerGuide = p;
+  constructor(source: StrandHairData, options?: StrandHairSimOptions) {
+    const topology = reduceTopology(source, options);
+    this.data = topology.data;
+    const g = this.data.guideCount;
+    const p = this.data.pointsPerGuide;
+    this.guideCount = source.guideCount;
+    this.pointsPerGuide = source.pointsPerGuide;
+    this.simGuideCount = g;
+    this.simPointsPerGuide = p;
+    this.sourceGuides = source.guides;
+    this.fullToSimGuide = topology.fullToSimGuide;
+    this.pointLower = topology.pointLower;
+    this.pointUpper = topology.pointUpper;
+    this.pointMix = topology.pointMix;
+    this.simHeadLocal = new Float32Array(g * p * 3);
+    this.reduced = g !== source.guideCount || p !== source.pointsPerGuide;
+    this.settledStart = options?.settledStart !== false;
     this.gravity = options?.gravity ?? true;
     this.wind = options?.wind ?? 0.5;
     this.preloadMode = options?.preload ?? "root-preserving";
@@ -94,29 +208,29 @@ export class StrandHairSim {
     this.reach = new Float64Array(g * p);
     for (let guide = 0; guide < g; guide++) {
       for (let i = 0; i < p; i++) {
-        const w = data.guides[(guide * p + i) * 4 + 3] as number;
+        const w = this.data.guides[(guide * p + i) * 4 + 3] as number;
         this.pin[guide * p + i] = w <= 0 || i === 0 ? 1 : 0;
       }
       for (let i = 1; i < p; i++) {
         const b = (guide * p + i) * 4;
         const step = Math.hypot(
-          (data.guides[b] as number) - (data.guides[b - 4] as number),
-          (data.guides[b + 1] as number) - (data.guides[b - 3] as number),
-          (data.guides[b + 2] as number) - (data.guides[b - 2] as number),
+          (this.data.guides[b] as number) - (this.data.guides[b - 4] as number),
+          (this.data.guides[b + 1] as number) - (this.data.guides[b - 3] as number),
+          (this.data.guides[b + 2] as number) - (this.data.guides[b - 2] as number),
         );
         this.reach[guide * p + i] = (this.reach[guide * p + i - 1] as number) + step * SWING;
       }
     }
-    if (data.skull) {
-      const c = data.skull.centre;
-      const r = data.skull.radii;
+    if (source.skull) {
+      const c = source.skull.centre;
+      const r = source.skull.radii;
       this.headCentre = [c[0], c[1], c[2]];
       this.headRadii = [r[0] + 0.001, r[1] + 0.001, r[2] + 0.001];
-      this.shellK = data.skull.shell ? data.skull.shell.k : null;
-      this.shellEl = data.skull.shell ? data.skull.shell.nEl : 0;
-      this.shellAz = data.skull.shell ? data.skull.shell.nAz : 0;
+      this.shellK = source.skull.shell ? source.skull.shell.k : null;
+      this.shellEl = source.skull.shell ? source.skull.shell.nEl : 0;
+      this.shellAz = source.skull.shell ? source.skull.shell.nAz : 0;
     } else {
-      const fit = fitSphere(data.guides, g, p);
+      const fit = fitSphere(source.guides, source.guideCount, source.pointsPerGuide);
       this.headCentre = fit.centre;
       const r = fit.radius * 0.98;
       this.headRadii = [r, r, r];
@@ -125,19 +239,19 @@ export class StrandHairSim {
       this.shellAz = 0;
     }
     let bound = 0;
-    for (let guide = 0; guide < g; guide++) {
-      for (let i = 0; i < p; i++) {
-        const b = (guide * p + i) * 4;
-        const dx = (data.guides[b] as number) - this.headCentre[0];
-        const dy = (data.guides[b + 1] as number) - this.headCentre[1];
-        const dz = (data.guides[b + 2] as number) - this.headCentre[2];
+    for (let guide = 0; guide < source.guideCount; guide++) {
+      for (let i = 0; i < source.pointsPerGuide; i++) {
+        const b = (guide * source.pointsPerGuide + i) * 4;
+        const dx = (source.guides[b] as number) - this.headCentre[0];
+        const dy = (source.guides[b + 1] as number) - this.headCentre[1];
+        const dz = (source.guides[b + 2] as number) - this.headCentre[2];
         const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (d > bound) bound = d;
       }
     }
-    this.boundRadius = bound + data.frizz + 0.02;
-    this.rest = new Float32Array(data.guides);
-    this.restHeadLocal = new Float32Array(this.rest);
+    this.boundRadius = bound + source.frizz + 0.02;
+    this.rest = new Float32Array(this.data.guides);
+    this.restHeadLocal = new Float32Array(source.guides);
     this.base = new Float32Array(this.rest);
     this.preload = new Float64Array(g * p * 3);
     if (this.gravity && this.preloadMode === "root-preserving") {
@@ -149,7 +263,23 @@ export class StrandHairSim {
       this.calibratePreload();
       this.smoothPreload();
       if (this.preloadMode === "root-preserving") this.coherePreload();
+      if (this.settledStart) this.captureSettledEquilibrium();
     }
+  }
+
+  /** Seal the final compensated reference's 180 Hz equilibrium for first pose/reset. */
+  private captureSettledEquilibrium(): void {
+    const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    const savedWind = this.wind;
+    this.wind = 0;
+    this.pose(identity, true);
+    for (let frame = 0; frame < ROOT_CAPTURE_FRAMES; frame++) {
+      const t = frame / 90;
+      this.substep(identity, identity, t, SUBSTEP);
+      this.substep(identity, identity, t + SUBSTEP, SUBSTEP);
+    }
+    this.settledHeadLocal = new Float32Array(this.pos);
+    this.wind = savedWind;
   }
 
   /**
@@ -159,7 +289,8 @@ export class StrandHairSim {
    * sleek against the face instead of standing out frizzy.
    */
   private straightenBase(preserveRoot: boolean): void {
-    const { guideCount: g, pointsPerGuide: p } = this;
+    const g = this.simGuideCount;
+    const p = this.simPointsPerGuide;
     for (let pass = 0; pass < STRAIGHT_PASSES; pass++) {
       const source = this.base;
       for (let guide = 0; guide < g; guide++) {
@@ -180,15 +311,16 @@ export class StrandHairSim {
 
   /** Lift main's coherent settled curve back to the groom tip while keeping the crown close to main. */
   private captureLiftedMainShape(): void {
-    const { guideCount: g, pointsPerGuide: p } = this;
+    const g = this.simGuideCount;
+    const p = this.simPointsPerGuide;
     const savedWind = this.wind;
     this.wind = 0;
     const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-    this.pose(identity);
+    this.pose(identity, true);
     for (let frame = 0; frame < ROOT_CAPTURE_FRAMES; frame++) {
       const t = frame / 90;
-      this.substep(identity, identity, t);
-      this.substep(identity, identity, t + SUBSTEP);
+      this.substep(identity, identity, t, SUBSTEP);
+      this.substep(identity, identity, t + SUBSTEP, SUBSTEP);
     }
     const rest = this.rest;
     for (let guide = 0; guide < g; guide++) {
@@ -219,7 +351,8 @@ export class StrandHairSim {
 
   /** Pre-compensate the calibration's residual roughness without changing the first segment or tip. */
   private smoothLiftedBase(): void {
-    const { guideCount: g, pointsPerGuide: p } = this;
+    const g = this.simGuideCount;
+    const p = this.simPointsPerGuide;
     const source = new Float32Array(this.base);
     for (let guide = 0; guide < g; guide++) {
       for (let i = 2; i < p - 1; i++) {
@@ -235,7 +368,8 @@ export class StrandHairSim {
 
   /** Low-pass the preload (tip and pinned preserved) to trim residual roughness and sag. */
   private smoothPreload(): void {
-    const { guideCount: g, pointsPerGuide: p } = this;
+    const g = this.simGuideCount;
+    const p = this.simPointsPerGuide;
     const passes = this.preloadMode === "root-preserving" ? PRELOAD_SMOOTH : 1;
     for (let pass = 0; pass < passes; pass++) {
       const source = this.preloadMode === "root-preserving" ? new Float64Array(this.preload) : this.preload;
@@ -268,7 +402,8 @@ export class StrandHairSim {
 
   /** Neighbor guides share gravity compensation; average that field without moving their distinct groom positions. */
   private coherePreload(): void {
-    const { guideCount: g, pointsPerGuide: p } = this;
+    const g = this.simGuideCount;
+    const p = this.simPointsPerGuide;
     const neighbours = Array.from({ length: g }, () => new Set<number>());
     for (let child = 0; child < this.data.childCount; child++) {
       const ids = [this.data.childG0[child] as number, this.data.childG1[child] as number, this.data.childG2[child] as number];
@@ -306,7 +441,8 @@ export class StrandHairSim {
    * acts when the head tilts or moves.
    */
   private calibratePreload(): void {
-    const { guideCount: g, pointsPerGuide: p } = this;
+    const g = this.simGuideCount;
+    const p = this.simPointsPerGuide;
     const rest = this.base;
     const savedWind = this.wind;
     this.wind = 0;
@@ -329,8 +465,8 @@ export class StrandHairSim {
       }
       for (let f = 0; f < PRELOAD_FRAMES; f++) {
         const t = f / 90;
-        this.substep(me, me, t);
-        this.substep(me, me, t + SUBSTEP);
+        this.substep(me, me, t, SUBSTEP);
+        this.substep(me, me, t + SUBSTEP, SUBSTEP);
       }
       let maxChange = 0;
       for (let guide = 0; guide < g; guide++) {
@@ -368,23 +504,30 @@ export class StrandHairSim {
   }
 
   /**
-   * Advance the guides under head motion; 1/180 s substeps, at most 4.
+   * Advance the guides under head motion at the requested fixed rate, at most 4 substeps.
    * Head matrices are interpolated across substeps so fast turns stay smooth.
    */
-  step(headMatrixWorld: Matrix4, dtSeconds: number, timeSeconds: number, capsules?: Float32Array): void {
+  step(
+    headMatrixWorld: Matrix4,
+    dtSeconds: number,
+    timeSeconds: number,
+    capsules?: Float32Array,
+    substepHz = 180,
+  ): void {
     if (!this.ready) {
       this.headCurr.copy(headMatrixWorld);
       this.headPrev.copy(headMatrixWorld);
       this.pose(this.headCurr.elements);
       this.ready = true;
     }
-    const steps = dtSeconds > 0 ? Math.min(Math.round(dtSeconds / SUBSTEP), 4) : 0;
+    const stepSeconds = 1 / Math.max(1, substepHz);
+    const steps = dtSeconds > 0 ? Math.min(Math.round(dtSeconds / stepSeconds), 4) : 0;
     this.headPrev.copy(this.headCurr);
     this.headCurr.copy(headMatrixWorld);
     const pe = this.headPrev.elements;
     const ce = this.headCurr.elements;
-    const slow = 1 - (steps * SUBSTEP) / dtSeconds;
-    const jump = 1 - (MAX_HEAD_SPEED * steps * SUBSTEP) / this.headTravel(pe, ce);
+    const slow = dtSeconds > 0 ? 1 - (steps * stepSeconds) / dtSeconds : 0;
+    const jump = 1 - (MAX_HEAD_SPEED * steps * stepSeconds) / this.headTravel(pe, ce);
     const carried = Math.max(slow, jump);
     if (carried > 0.1) this.carry(Math.min(carried, 1));
     for (let s = 0; s < steps; s++) {
@@ -395,6 +538,7 @@ export class StrandHairSim {
       this.substep(
         this.mixM.elements, this.headInv.elements,
         timeSeconds - dtSeconds + (dtSeconds * (s + 1)) / steps,
+        stepSeconds,
         capsules,
       );
     }
@@ -404,17 +548,53 @@ export class StrandHairSim {
   /** Write head-local guide positions into RGBA texel data (w set to 1). */
   writeHeadLocal(out: Float32Array): void {
     const e = this.headInv.elements;
-    const { guideCount: g, pointsPerGuide: p } = this;
-    for (let guide = 0; guide < g; guide++) {
-      for (let i = 0; i < p; i++) {
-        const s = (guide * p + i) * 3;
-        const x = this.pos[s] as number;
-        const y = this.pos[s + 1] as number;
-        const z = this.pos[s + 2] as number;
-        const o = (guide * p + i) * 4;
-        out[o] = (e[0] as number) * x + (e[4] as number) * y + (e[8] as number) * z + (e[12] as number);
-        out[o + 1] = (e[1] as number) * x + (e[5] as number) * y + (e[9] as number) * z + (e[13] as number);
-        out[o + 2] = (e[2] as number) * x + (e[6] as number) * y + (e[10] as number) * z + (e[14] as number);
+    const sg = this.simGuideCount;
+    const sp = this.simPointsPerGuide;
+    if (!this.reduced) {
+      for (let guide = 0; guide < sg; guide++) {
+        for (let i = 0; i < sp; i++) {
+          const s = (guide * sp + i) * 3;
+          const x = this.pos[s] as number;
+          const y = this.pos[s + 1] as number;
+          const z = this.pos[s + 2] as number;
+          const o = (guide * sp + i) * 4;
+          out[o] = (e[0] as number) * x + (e[4] as number) * y + (e[8] as number) * z + (e[12] as number);
+          out[o + 1] = (e[1] as number) * x + (e[5] as number) * y + (e[9] as number) * z + (e[13] as number);
+          out[o + 2] = (e[2] as number) * x + (e[6] as number) * y + (e[10] as number) * z + (e[14] as number);
+          out[o + 3] = 1;
+        }
+      }
+      return;
+    }
+
+    for (let point = 0; point < sg * sp; point++) {
+      const s = point * 3;
+      const x = this.pos[s] as number;
+      const y = this.pos[s + 1] as number;
+      const z = this.pos[s + 2] as number;
+      this.simHeadLocal[s] = (e[0] as number) * x + (e[4] as number) * y + (e[8] as number) * z + (e[12] as number);
+      this.simHeadLocal[s + 1] = (e[1] as number) * x + (e[5] as number) * y + (e[9] as number) * z + (e[13] as number);
+      this.simHeadLocal[s + 2] = (e[2] as number) * x + (e[6] as number) * y + (e[10] as number) * z + (e[14] as number);
+    }
+
+    const fp = this.pointsPerGuide;
+    for (let guide = 0; guide < this.guideCount; guide++) {
+      const simulatedGuide = this.fullToSimGuide[guide] as number;
+      for (let i = 0; i < fp; i++) {
+        const lowerPoint = this.pointLower[i] as number;
+        const upperPoint = this.pointUpper[i] as number;
+        const mix = this.pointMix[i] as number;
+        const lower = (simulatedGuide * sp + lowerPoint) * 3;
+        const upper = (simulatedGuide * sp + upperPoint) * 3;
+        const lowerRest = (simulatedGuide * sp + lowerPoint) * 4;
+        const upperRest = (simulatedGuide * sp + upperPoint) * 4;
+        const o = (guide * fp + i) * 4;
+        for (let axis = 0; axis < 3; axis++) {
+          const lowerDelta = (this.simHeadLocal[lower + axis] as number) - (this.rest[lowerRest + axis] as number);
+          const upperDelta = (this.simHeadLocal[upper + axis] as number) - (this.rest[upperRest + axis] as number);
+          out[o + axis] = (this.sourceGuides[o + axis] as number)
+            + lowerDelta + (upperDelta - lowerDelta) * mix;
+        }
         out[o + 3] = 1;
       }
     }
@@ -460,19 +640,21 @@ export class StrandHairSim {
     this.headInv.copy(this.mixM).invert();
   }
 
-  private pose(me: readonly number[]): void {
-    const { guideCount: g, pointsPerGuide: p } = this;
+  private pose(me: readonly number[], rawRest = false): void {
+    const g = this.simGuideCount;
+    const p = this.simPointsPerGuide;
     const rest = this.rest;
+    const settled = rawRest ? null : this.settledHeadLocal;
     for (let guide = 0; guide < g; guide++) {
       for (let i = 0; i < p; i++) {
         const b = (guide * p + i) * 4;
-        const x = rest[b] as number;
-        const y = rest[b + 1] as number;
-        const z = rest[b + 2] as number;
+        const s = (guide * p + i) * 3;
+        const x = settled ? settled[s] as number : rest[b] as number;
+        const y = settled ? settled[s + 1] as number : rest[b + 1] as number;
+        const z = settled ? settled[s + 2] as number : rest[b + 2] as number;
         const wx = (me[0] as number) * x + (me[4] as number) * y + (me[8] as number) * z + (me[12] as number);
         const wy = (me[1] as number) * x + (me[5] as number) * y + (me[9] as number) * z + (me[13] as number);
         const wz = (me[2] as number) * x + (me[6] as number) * y + (me[10] as number) * z + (me[14] as number);
-        const s = (guide * p + i) * 3;
         this.pos[s] = wx;
         this.pos[s + 1] = wy;
         this.pos[s + 2] = wz;
@@ -483,13 +665,22 @@ export class StrandHairSim {
     }
   }
 
-  private substep(me: readonly number[], ie: readonly number[], t: number, capsules?: Float32Array): void {
-    const { guideCount: g, pointsPerGuide: p } = this;
+  private substep(
+    me: readonly number[],
+    ie: readonly number[],
+    t: number,
+    stepSeconds: number,
+    capsules?: Float32Array,
+  ): void {
+    const g = this.simGuideCount;
+    const p = this.simPointsPerGuide;
     const rest = this.rest;
     const ref = this.gravity && this.preloadMode !== "none" ? this.base : rest;
     const grav = this.gravity ? -GRAVITY : 0;
     const wvx = 0.8 * this.wind;
     const wvz = 0.35 * this.wind;
+    const timeScale = stepSeconds / SUBSTEP;
+    const keep = KEEP ** timeScale;
     let upY = me[5] as number;
     if (upY > 1) upY = 1;
     else if (upY < 0) upY = 0;
@@ -536,10 +727,13 @@ export class StrandHairSim {
         const px = this.pos[s] as number;
         const py = this.pos[s + 1] as number;
         const pz = this.pos[s + 2] as number;
-        let nx = px + (px - (this.prev[s] as number)) * KEEP + ax * SUBSTEP * SUBSTEP;
-        let ny = py + (py - (this.prev[s + 1] as number)) * KEEP + grav * SUBSTEP * SUBSTEP;
-        let nz = pz + (pz - (this.prev[s + 2] as number)) * KEEP + az * SUBSTEP * SUBSTEP;
-        const k = STIFF_ROOT + (STIFF_TIP - STIFF_ROOT) * free;
+        let nx = px + (px - (this.prev[s] as number)) * keep + ax * stepSeconds * stepSeconds;
+        let ny = py + (py - (this.prev[s + 1] as number)) * keep + grav * stepSeconds * stepSeconds;
+        let nz = pz + (pz - (this.prev[s + 2] as number)) * keep + az * stepSeconds * stepSeconds;
+        const baseK = STIFF_ROOT + (STIFF_TIP - STIFF_ROOT) * free;
+        // Positional stiffness is an acceleration term in Verlet integration,
+        // so it scales with dt² just like gravity; damping above scales in time.
+        const k = Math.min(1, baseK * timeScale * timeScale);
         nx += ((this.target[s] as number) - nx) * k;
         ny += ((this.target[s + 1] as number) - ny) * k;
         nz += ((this.target[s + 2] as number) - nz) * k;
