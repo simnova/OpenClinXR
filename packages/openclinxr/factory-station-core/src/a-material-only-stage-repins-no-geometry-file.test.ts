@@ -26,6 +26,7 @@ import { describe, expect, it } from "vitest";
 
 const REPO = join(import.meta.dirname, "..", "..", "..", "..");
 const PRE_MAPS_REF = "30083bee8";
+const BEFORE_CAST_AGE_FIX_REF = "85f013916";
 const GLBS = [
   "apps/ui-xr/public/generated-humanoids/mpfb-peds-patient-child.glb",
   "apps/ui-xr/public/generated-humanoids/mpfb-gown-ed-robert-hayes.glb",
@@ -143,7 +144,8 @@ describe("a material-only stage repins no geometry file", () => {
   });
 
   it("(b) COUNTERWEIGHT: a 1-ULP vertex edit moves the digest", () => {
-    const orig = toU8(readFileSync(join(REPO, FAMILY_PARTNER)));
+    // This fixture derives from the partner as shipped before the cast-age-fix rebuild (85f013916).
+    const orig = gitShow(FAMILY_PARTNER, BEFORE_CAST_AGE_FIX_REF);
     const { jsonLen, doc } = parseGlb(orig);
     const acc = doc.accessors?.[1178];
     if (acc === undefined) throw new Error("accessor 1178 missing");
@@ -244,7 +246,8 @@ describe("a material-only stage repins no geometry file", () => {
   });
 
   it("(cw3) COUNTERWEIGHT: a sparse override on a dense POSITION moves the digest", () => {
-    const orig = toU8(readFileSync(join(REPO, FAMILY_PARTNER)));
+    // This fixture derives from the partner as shipped before the cast-age-fix rebuild (85f013916).
+    const orig = gitShow(FAMILY_PARTNER, BEFORE_CAST_AGE_FIX_REF);
     const { binLen, doc } = parseGlb(orig);
     const editedDoc = JSON.parse(JSON.stringify(doc)) as TestDoc;
     const acc = editedDoc.accessors?.[1178];

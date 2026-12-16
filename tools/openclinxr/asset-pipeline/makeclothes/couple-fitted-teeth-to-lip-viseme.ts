@@ -1807,7 +1807,7 @@ function bounds(values: Float32Array): { min: Vec3; max: Vec3 } {
 
 export type GlbJson = {
   buffers: { byteLength: number }[];
-  bufferViews: { buffer: number; byteOffset: number; byteLength: number; target?: number }[];
+  bufferViews: { buffer: number; byteOffset?: number; byteLength: number; target?: number }[];
   accessors: Record<string, unknown>[];
   meshes: {
     name?: string;
@@ -1816,7 +1816,7 @@ export type GlbJson = {
   }[];
 };
 
-function appendTargetBytes(
+export function appendTargetBytes(
   json: GlbJson,
   bin: Buffer,
   values: Float32Array,
@@ -1888,6 +1888,35 @@ export function writeGlb(json: GlbJson, bin: Buffer, glbPath: string): void {
   writeFileSync(glbPath, out);
 }
 
+export function readGlbJsonAndBin(file: Buffer): { json: GlbJson; bin: Buffer } {
+  if (file.readUInt32LE(0) !== GLB_MAGIC) throw new Error("not a glb");
+  const jsonLength = file.readUInt32LE(12);
+  if (file.readUInt32LE(16) !== GLB_JSON) throw new Error("missing JSON chunk");
+  const json = JSON.parse(file.subarray(20, 20 + jsonLength).toString("utf8")) as GlbJson;
+  const binHeader = 20 + jsonLength;
+  if (file.readUInt32LE(binHeader + 4) !== GLB_BIN) throw new Error("missing BIN chunk");
+  const chunkLength = file.readUInt32LE(binHeader);
+  const binStart = binHeader + 8;
+  if (binStart + chunkLength > file.length) throw new Error("BIN chunk runs past the GLB file");
+
+  const declaredLength = json.buffers[0]?.byteLength;
+  if (typeof declaredLength !== "number") throw new Error("missing buffer length");
+  let maxViewEnd = 0;
+  for (const [index, view] of json.bufferViews.entries()) {
+    if (view.buffer !== 0) continue;
+    const end = (view.byteOffset ?? 0) + view.byteLength;
+    if (end > chunkLength) {
+      throw new Error(`bufferView ${index} ends at ${end}, past BIN chunk length ${chunkLength}`);
+    }
+    maxViewEnd = Math.max(maxViewEnd, end);
+  }
+  const binLength = Math.max(declaredLength, maxViewEnd);
+  if (binLength > chunkLength) {
+    throw new Error(`buffer length ${binLength} runs past BIN chunk length ${chunkLength}`);
+  }
+  return { json, bin: Buffer.from(file.subarray(binStart, binStart + binLength)) };
+}
+
 /** Write solved teeth viseme morphs. Existing targets with the same names are overwritten in place. */
 export async function coupleFittedTeethToLipViseme(glbPath: string): Promise<TeethVisemeTarget[]> {
   const plan = await planTeethVisemeTargets(glbPath);
@@ -1896,16 +1925,8 @@ export async function coupleFittedTeethToLipViseme(glbPath: string): Promise<Tee
     throw new Error("refusing to add a mouth-open teeth target");
   }
 
-  const file = readFileSync(glbPath);
-  if (file.readUInt32LE(0) !== GLB_MAGIC) throw new Error("not a glb");
-  const jsonLength = file.readUInt32LE(12);
-  if (file.readUInt32LE(16) !== GLB_JSON) throw new Error("missing JSON chunk");
-  const json = JSON.parse(file.subarray(20, 20 + jsonLength).toString("utf8")) as GlbJson;
-  const binHeader = 20 + jsonLength;
-  if (file.readUInt32LE(binHeader + 4) !== GLB_BIN) throw new Error("missing BIN chunk");
-  const binLength = json.buffers[0]?.byteLength;
-  if (typeof binLength !== "number") throw new Error("missing buffer length");
-  let bin = Buffer.from(file.subarray(binHeader + 8, binHeader + 8 + binLength));
+  const { json, bin: sourceBin } = readGlbJsonAndBin(readFileSync(glbPath));
+  let bin = sourceBin;
 
   const teeth = json.meshes.find((mesh) => mesh.name === plan.teethName);
   const primitive = teeth?.primitives[0];

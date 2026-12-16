@@ -1,4 +1,6 @@
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { NodeIO } from "@gltf-transform/core";
@@ -31,6 +33,7 @@ import {
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, "../../../..");
 const SHIPPED = path.join(REPO, "apps/ui-xr/public/generated-humanoids");
+const AISHA_DEFECT_REF = "6b09d1588";
 const VISEMES = ["viseme_aa", "viseme_E", "viseme_I", "viseme_O", "viseme_U", "viseme_FF", "viseme_PP"];
 const KNOWN_GOOD = [
   "mpfb-clinical-nurse-adult",
@@ -117,6 +120,19 @@ async function readTeethSkin(glb: string): Promise<TeethSkinRead> {
   const headIndex = skinJoints.findIndex((joint) => joint.getName() === "head");
   if (jawIndex < 0 || headIndex < 0) throw new Error(`${glb}: teeth skin has no jaw/head joint`);
   return { positions, joints, weights: Float32Array.from(weightArray), jawIndex, headIndex };
+}
+
+function materializeAishaDefectFixture(): { dir: string; glb: string } {
+  const dir = mkdtempSync(path.join(tmpdir(), `openclinxr-aisha-defect-${process.pid}-`));
+  const glb = path.join(dir, "mpfb-ob-patient-aisha.glb");
+  // The defect fixture is Aisha as shipped before her Anny rebuild (dcb28bb4a).
+  const bytes = execFileSync(
+    "git",
+    ["show", `${AISHA_DEFECT_REF}:apps/ui-xr/public/generated-humanoids/mpfb-ob-patient-aisha.glb`],
+    { cwd: REPO, maxBuffer: 256 * 1024 * 1024 },
+  );
+  writeFileSync(glb, bytes);
+  return { dir, glb };
 }
 
 // Scratch module copy under the test's own temp dir: vi.spyOn on the module
@@ -250,26 +266,30 @@ describe("front shells follow the skin", () => {
   }, 180_000);
 
   it("CW2a: every lower-shell vertex the new rule drops on Aisha is head-driven", async () => {
-    const glb = path.join(SHIPPED, "mpfb-ob-patient-aisha.glb");
-    const skin = await readTeethSkin(glb);
-    const old = oldYOnlyShells(skin.positions);
-    const fresh = frontShellIndices(skin.positions, {
-      joints: skin.joints,
-      weights: skin.weights,
-      jawIndex: skin.jawIndex,
-      headIndex: skin.headIndex,
-    });
-    expect(fresh.upper.length).toBe(34);
-    expect(fresh.lower.length).toBe(228);
-    process.stdout.write(`aisha old upper/lower=${old.upper.length}/${old.lower.length} new upper/lower=${fresh.upper.length}/${fresh.lower.length}\n`);
-    const freshLower = new Set(fresh.lower);
-    const excluded = old.lower.filter((vertex) => !freshLower.has(vertex)).sort((a, b) => a - b);
-    const nonHead = excluded.filter(
-      (vertex) => jawWeightSum(skin.joints, skin.weights, vertex, skin.headIndex) < JAW_WEIGHT_MIN,
-    );
-    process.stdout.write(`aisha excluded-from-lower count=${excluded.length} indices=${JSON.stringify(excluded)}\n`);
-    expect(excluded.length).toBe(18);
-    expect(nonHead).toEqual([]);
+    const fixture = materializeAishaDefectFixture();
+    try {
+      const skin = await readTeethSkin(fixture.glb);
+      const old = oldYOnlyShells(skin.positions);
+      const fresh = frontShellIndices(skin.positions, {
+        joints: skin.joints,
+        weights: skin.weights,
+        jawIndex: skin.jawIndex,
+        headIndex: skin.headIndex,
+      });
+      expect(fresh.upper.length).toBe(34);
+      expect(fresh.lower.length).toBe(228);
+      process.stdout.write(`aisha old upper/lower=${old.upper.length}/${old.lower.length} new upper/lower=${fresh.upper.length}/${fresh.lower.length}\n`);
+      const freshLower = new Set(fresh.lower);
+      const excluded = old.lower.filter((vertex) => !freshLower.has(vertex)).sort((a, b) => a - b);
+      const nonHead = excluded.filter(
+        (vertex) => jawWeightSum(skin.joints, skin.weights, vertex, skin.headIndex) < JAW_WEIGHT_MIN,
+      );
+      process.stdout.write(`aisha excluded-from-lower count=${excluded.length} indices=${JSON.stringify(excluded)}\n`);
+      expect(excluded.length).toBe(18);
+      expect(nonHead).toEqual([]);
+    } finally {
+      rmSync(fixture.dir, { recursive: true, force: true });
+    }
   }, 120_000);
 
   it("CW2b: every shell vertex is majority-weighted to its arch on all 10 actors", async () => {
@@ -409,13 +429,13 @@ describe("front shells follow the skin", () => {
     headIndex,
   });`;
     const { plan, before, after, dir } = await loadPatchedCoupler("a", [[oldCall, "const shells = frontShellIndices(pose.teethPos);"]]);
+    const fixture = materializeAishaDefectFixture();
     try {
       process.stdout.write(`plant before: ${JSON.stringify(before)}\nplant after: ${JSON.stringify(after)}\n`);
-      await expect(plan(path.join(SHIPPED, "mpfb-ob-patient-aisha.glb"))).rejects.toThrow(
-        "lower front shell is not entirely jaw-weighted",
-      );
+      await expect(plan(fixture.glb)).rejects.toThrow("lower front shell is not entirely jaw-weighted");
     } finally {
       rmSync(dir, { recursive: true, force: true });
+      rmSync(fixture.dir, { recursive: true, force: true });
     }
   }, 120_000);
 

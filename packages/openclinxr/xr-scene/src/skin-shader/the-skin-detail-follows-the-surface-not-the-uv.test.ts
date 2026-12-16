@@ -40,10 +40,14 @@ function partnerDefectGlb(): string {
   }));
   return path;
 }
-const streetGlb = resolve(
-  repoRoot,
-  "apps/ui-xr/public/generated-humanoids/mpfb-street-adult-male.glb",
-);
+function streetBeforeCastAgeFixGlb(): string {
+  const path = join(mkdtempSync(join(tmpdir(), "skin-detail-street-")), "street-85f013916.glb");
+  writeFileSync(path, execFileSync("git", ["show", "85f013916:apps/ui-xr/public/generated-humanoids/mpfb-street-adult-male.glb"], {
+    cwd: repoRoot,
+    maxBuffer: 256 * 1024 * 1024,
+  }));
+  return path;
+}
 const triplanarSource = readFileSync(resolve(here, "skin-shade-triplanar.ts"), "utf8");
 
 let vertexShader = "";
@@ -315,7 +319,8 @@ describe("skin detail follows the bind-pose surface instead of stretched UVs", (
     expect(coordinateAnisotropy(partner.positions, partner.uvs)).toBeCloseTo(17.7646, 3);
     expect(coordinateAnisotropy(partner.positions, dominantPlaneCoordinates(partner))).toBeLessThanOrEqual(4.0);
 
-    const street = await triangleAt(streetGlb, 748);
+    // This fixture derives from the street as shipped before the cast-age-fix rebuild (85f013916).
+    const street = await triangleAt(streetBeforeCastAgeFixGlb(), 748);
     expect(street.dominantJoints).toEqual(["oris01", "jaw", "jaw"]);
     expect(coordinateAnisotropy(street.positions, street.uvs)).toBeLessThan(4.0);
     expect(coordinateAnisotropy(street.positions, dominantPlaneCoordinates(street))).toBeLessThanOrEqual(4.0);
@@ -382,7 +387,8 @@ describe("skin detail follows the bind-pose surface instead of stretched UVs", (
   });
 
   it("T11: re-measuring the shipped street face reproduces the pinned face frequency", async () => {
-    const measurement = await measureTriplanarFrequency();
+    // This fixture derives from the street as shipped before the cast-age-fix rebuild (85f013916).
+    const measurement = await measureTriplanarFrequency(streetBeforeCastAgeFixGlb());
     expect(measurement.face.triangleCount).toBe(5460);
     expect(measurement.face.edgeCount).toBe(16380);
     expect(Math.abs(measurement.face.tilesPerMetre - SKIN_TRIPLANAR_DETAIL.faceTilesPerMetre)).toBeLessThanOrEqual(

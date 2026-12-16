@@ -109,8 +109,8 @@ function skinPrimitive(sourceDocument: Awaited<ReturnType<NodeIO["read"]>>): {
 }
 
 /** Re-measure the face/body UV densities that pin the triplanar frequencies. */
-export async function measureTriplanarFrequency() {
-  const document = await new NodeIO().read(actor);
+export async function measureTriplanarFrequency(actorPath = actor) {
+  const document = await new NodeIO().read(actorPath);
   const { primitive, jointNames } = skinPrimitive(document);
   const indices = primitive.getIndices()?.getArray();
   const positions = primitive.getAttribute("POSITION")?.getArray();

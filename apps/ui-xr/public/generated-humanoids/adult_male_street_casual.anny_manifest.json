@@ -42,80 +42,95 @@
     "actor_id": "patient_luis_martinez_v1"
   },
   "output": {
-    "obj_path": "/Volumes/files/src/openclinxr/apps/ui-xr/public/generated-humanoids/peds_nurse_kevin.anny_base.obj",
-    "vertex_count": 13348,
-    "face_count": 13346,
+    "obj_path": "/Volumes/files/src/openclinxr/.claude/worktrees/cast-age-fix/apps/ui-xr/public/generated-humanoids/adult_male_street_casual.anny_base.obj",
+    "vertex_count": 13718,
+    "face_count": 13710,
     "has_uvs": true,
     "source_topology_mode": "real_anny_mpfb2_forward_pass_v1",
     "uv_coverage_note": "planar normalized review UVs over real Anny source mesh"
   },
   "anny_forward_pass": {
     "kind": "real_anny_forward_pass",
-    "package_path": "/Users/patrick/Library/Python/3.11/lib/python/site-packages/anny",
-    "model": "anny.create_fullbody_model(default/default-noeyes-notongue)",
-    "topology": "default-noeyes-notongue",
-    "topologyIncludesEyes": false,
-    "topologyIncludesTongue": false,
-    "source_vertex_count": 13348,
-    "source_face_count": 13346,
-    "source_height": 1.6728533506393433,
+    "package_path": "/Users/patrick/.local/share/mise/installs/python/3.13.14/lib/python3.13/site-packages/anny",
+    "model": "anny.create_fullbody_model(default/default)",
+    "topology": "default",
+    "topologyIncludesEyes": true,
+    "topologyIncludesTongue": true,
+    "source_vertex_count": 13718,
+    "source_face_count": 13710,
+    "source_height": 1.763340950012207,
     "target_height": 1.76,
-    "scale": 1.0520946138687832,
+    "scale": 0.9981053295381226,
     "external_network_used": false,
     "model_download_used": false,
     "noncommercial_download_used": false
   },
   "phenotype_summary": {
-    "skin_tone": "medium_warm",
-    "hair_color": "black",
+    "skin_tone": "warm_medium",
+    "hair_color": "dark_brown",
     "eye_color": "brown",
-    "gender_presentation": "adult_male_nurse",
+    "gender_presentation": "adult_male",
     "height_cm": 176,
-    "build": "average_clinical_team",
-    "hair_density": 0.58,
-    "brow_tension": 0.12,
-    "anxious": 0.18,
-    "flush": 0.02,
-    "age_wrinkle": 0.1,
-    "bmi": 23.0,
-    "clothing_style": "teal_clinical_scrubs_with_name_badge",
-    "clothing_color": "teal_scrubs",
-    "role_visual_cue": "clinical_nurse",
-    "wardrobeRole": "pediatric_nurse_scrubs",
+    "build": "average_adult",
+    "hair_density": 0.6,
+    "brow_tension": 0.22,
+    "anxious": 0.35,
+    "flush": 0.08,
+    "age_wrinkle": 0.16,
+    "bmi": 26.5,
+    "clothing_style": "home_street_casual_cardigan",
+    "clothing_color": "warm_olive_and_cream",
+    "role_visual_cue": "telehealth_home_patient",
+    "wardrobeRole": "home_street_patient",
     "garmentLayers": [
-      "scrub_top",
-      "scrub_pocket"
+      "casual_top",
+      "open_cardigan"
     ],
-    "fabricPalette": "teal_scrubs_and_white_badge",
-    "materialFinish": "poly_cotton_slight_sheen",
-    "accessoryMarkers": [
-      "name_badge",
-      "scrub_pocket"
-    ],
-    "fitProfile": "adult_clinical_team_fit"
+    "fabricPalette": "olive_knit_and_cream_casual",
+    "materialFinish": "cotton_knit_matte",
+    "accessoryMarkers": [],
+    "fitProfile": "adult_standard_fit",
+    "anny_topology": "default",
+    "sleeveGeometryExpansion": "v2_street_from_preset_factory_no_hand_tune"
   },
   "material_hints": {
-    "skin": "medium_warm",
-    "hair": "black",
+    "skin": "warm_medium",
+    "hair": "dark_brown",
     "sourceTopologyMode": "real_anny_mpfb2_forward_pass_v1",
     "role": {
-      "wardrobeRole": "pediatric_nurse_scrubs",
+      "wardrobeRole": "home_street_patient",
       "garmentLayers": [
-        "scrub_top",
-        "scrub_pocket"
+        "casual_top",
+        "open_cardigan"
       ],
-      "fabricPalette": "teal_scrubs_and_white_badge",
-      "materialFinish": "poly_cotton_slight_sheen",
-      "accessoryMarkers": [
-        "name_badge",
-        "scrub_pocket"
-      ],
-      "fitProfile": "adult_clinical_team_fit",
-      "clothing_style": "teal_clinical_scrubs_with_name_badge",
-      "clothing_color": "teal_scrubs",
-      "role_visual_cue": "clinical_nurse",
+      "fabricPalette": "olive_knit_and_cream_casual",
+      "materialFinish": "cotton_knit_matte",
+      "accessoryMarkers": [],
+      "fitProfile": "adult_standard_fit",
+      "clothing_style": "home_street_casual_cardigan",
+      "clothing_color": "warm_olive_and_cream",
+      "role_visual_cue": "telehealth_home_patient",
       "claim_scope": "procedural_role_distinction_marker_not_production_costume"
     }
+  },
+  "ageSolve": {
+    "ageYears": 58.0,
+    "ageMacro": 0.8358974358974358,
+    "anchorYears": [
+      0.0,
+      1.0,
+      11.0,
+      25.0,
+      90.0
+    ],
+    "anchorMacros": [
+      -0.3333333333333333,
+      0.0,
+      0.3333333333333333,
+      0.6666666666666666,
+      1.0
+    ],
+    "map": "piecewise-linear interpolation through MakeHuman-anchored (years, macro) points, clamped to [-1/3, 1] (see T1 comment)"
   },
   "not_evidence_for": [
     "b_plus_visual_realism_gate",
@@ -126,6 +141,5 @@
     "This source OBJ came from a local Anny forward pass using bundled package data; no external provider, credential, paid API, model download, or noncommercial download helper was used.",
     "This remains a quarantined source candidate and is not a B+ realism, production, Quest, learner, clinical, or scoring readiness claim.",
     "The produced OBJ + this manifest are the handoff into the headless Blender stage (automate_blender.py)."
-  ],
-  "reuse_note": "blender_only_rebake_on_tracked_anny_base_obj_issue_96_94_no_anny_forward_pass"
+  ]
 }

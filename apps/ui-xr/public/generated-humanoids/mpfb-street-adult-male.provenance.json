@@ -89,8 +89,8 @@
  "claimScope": "mpfb2_materializer_makes_distinct_people_from_anny_references_not_readiness",
  "promotionGates": false,
  "generatedAt": "2026-09-10T21:58:00Z",
- "outputSha256": "1629ee74ca8b23792bdfb1794d46316750350c2994d2af3b9b49a2314e1d22cc",
- "outputBytes": 26841316,
+ "outputSha256": "10fa6dcad0a8801899aae32eb35e2391e8e290836fdcd8617b981b56a712d327",
+ "outputBytes": 43729992,
  "motionClips": [
   {
    "clipName": "openclinxr_retarget_walk_source",
@@ -7479,5 +7479,70 @@
   "license": "CC0",
   "maps": "albedo,normal,roughness",
   "size": 2048
+ },
+ "castAgeFix2026_12_15": {
+  "why": "MPFB age came from the guide head fraction (0.6 for every adult); it now comes from the case's authored years via mpfb_age_for_years",
+  "tool": "tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py",
+  "guide": {
+   "manifest": "apps/ui-xr/public/generated-humanoids/adult_male_street_casual.anny_manifest.json",
+   "ageYears": 58
+  },
+  "mpfbAge": {
+   "before": 0.6,
+   "after": 0.7538,
+   "years": 58.0
+  },
+  "materializeArgv": [
+   "--output",
+   "{out}",
+   "--reference",
+   "adult_male_street_casual",
+   "--actor-role",
+   "patient",
+   "--garment-delete-groups",
+   "replace",
+   "--eyebrow-tris-budget",
+   "28716"
+  ],
+  "postExportStages": [
+   {
+    "id": "01",
+    "name": "couple-fitted-teeth-to-lip-viseme",
+    "tool": "tools/openclinxr/asset-pipeline/makeclothes/couple-fitted-teeth-to-lip-viseme.ts"
+   },
+   {
+    "id": "02",
+    "name": "vitruvian-eyes-brown",
+    "tool": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py"
+   },
+   {
+    "id": "03",
+    "name": "case-skin",
+    "tool": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py"
+   },
+   {
+    "id": "04",
+    "name": "garment-finish",
+    "tool": "tools/openclinxr/asset-pipeline/makeclothes/garment_finish.py"
+   },
+   {
+    "id": "05",
+    "name": "garment-refit",
+    "tool": "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py"
+   },
+   {
+    "id": "after-walk",
+    "name": "skin-shade-carrier",
+    "tool": "tools/openclinxr/asset-pipeline/skin/maps/repack_skin_shade.py"
+   }
+  ],
+  "store": "/Volumes/files/openclinxr-assets/store/cast-age-fix-2026-12-15",
+  "note": "the street-man guide previously pointed at peds_nurse_kevin's body; it is now its own 58 y guide; repack_skin_shade.py re-applied after the walk bind (the walk graft drops OPENCLINXR_skin_shade)",
+  "droppedStages": "the rebuild replays only the stages above; earlier size-only stages (meshopt simplify, teeth decimate, face-preserving decimation) and stages whose defect the new bake does not carry (collar/V-neck unhide, facelock graft, chest-anchor separation and rebind) are not replayed; neckline, collar, face seam and mouth were graded against the previous shipped GLB",
+  "strandHair": {
+   "groom": "/Volumes/files/openclinxr-assets/store/cast-age-fix-2026-12-15/groom/street",
+   "colour": "#5e4838",
+   "cxrhairBytes": 1191412
+  }
  }
 }

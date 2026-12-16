@@ -70,8 +70,8 @@
  "claimScope": "mpfb2_materializer_makes_distinct_people_from_anny_references_not_readiness",
  "promotionGates": false,
  "generatedAt": "2026-09-12T16:29:00Z",
- "outputSha256": "b8bf4466dabdbf85b53e2c2e1f73d4d02ad00068e5db468b1e276335a4746ca4",
- "outputBytes": 39701572,
+ "outputSha256": "31ccb156134b0ab9ea93df44891ebf4331023030b4033270cd54aa91154d8b28",
+ "outputBytes": 79093092,
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
   "correctedAt": "2026-12-15T03:13:05+00:00",
@@ -260,7 +260,7 @@
  },
  "albedoBakeWrittenAt": "2026-09-14T22:26:38.349Z",
  "albedoBakeNote": "HB-02 CRC fix: node:zlib crc32 replaces the hand-rolled table; all ten bodies re-baked from origin/main pre-bake bytes. Geometry, rig and animations unchanged. outputSha256/outputBytes re-recorded in the same change that moved the bytes. 2026-09-14 tsk_2cdb306c4e7069af: targeted rebake through the producer-path station (bakeProducedHumanoidAlbedo on the shipped bytes, no re-fit): toigo t-shirt factor folded into its 2048x2048 texture and reset to white. Geometry, rig and animations unchanged; outputSha256/outputBytes re-recorded in the same change that moved the bytes.",
- "licenceNoticeWrittenAt": "2026-09-12T15:02:16.049Z",
+ "licenceNoticeWrittenAt": "2026-12-16T00:26:45.174Z",
  "licenceNoticeNote": "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the components actually present in this file. Geometry, materials and animations are unchanged; only the glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here.",
  "motionClips": [
   {
@@ -7722,5 +7722,80 @@
   "license": "CC0",
   "maps": "albedo,normal,roughness",
   "size": 2048
+ },
+ "castAgeFix2026_12_15": {
+  "why": "MPFB age came from the guide head fraction (0.6 for every adult); it now comes from the case's authored years via mpfb_age_for_years",
+  "tool": "tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py",
+  "guide": {
+   "manifest": "apps/ui-xr/public/generated-humanoids/ed_chest_pain_spouse_adult.anny_manifest.json",
+   "ageYears": 34
+  },
+  "mpfbAge": {
+   "before": 0.6,
+   "after": 0.5692,
+   "years": 34.0
+  },
+  "materializeArgv": [
+   "--output",
+   "{out}",
+   "--reference",
+   "ed_chest_pain_spouse_adult",
+   "--actor-role",
+   "family",
+   "--garment-delete-groups",
+   "replace",
+   "--eyebrow-tris-budget",
+   "28716"
+  ],
+  "postExportStages": [
+   {
+    "id": "01",
+    "name": "teeth-rest-clearance",
+    "tool": "tools/openclinxr/asset-pipeline/makeclothes/teeth-rest-clearance.ts"
+   },
+   {
+    "id": "02",
+    "name": "tongue-forward-place",
+    "tool": "tools/openclinxr/asset-pipeline/makeclothes/tongue-forward-place.ts"
+   },
+   {
+    "id": "03",
+    "name": "couple-fitted-teeth-to-lip-viseme",
+    "tool": "tools/openclinxr/asset-pipeline/makeclothes/couple-fitted-teeth-to-lip-viseme.ts"
+   },
+   {
+    "id": "04",
+    "name": "vitruvian-eyes-green",
+    "tool": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py"
+   },
+   {
+    "id": "05",
+    "name": "case-skin",
+    "tool": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py"
+   },
+   {
+    "id": "06",
+    "name": "garment-finish",
+    "tool": "tools/openclinxr/asset-pipeline/makeclothes/garment_finish.py"
+   },
+   {
+    "id": "07",
+    "name": "garment-refit",
+    "tool": "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py"
+   },
+   {
+    "id": "after-walk",
+    "name": "hair-material-maps",
+    "tool": "tools/openclinxr/asset-pipeline/makeclothes/apply_hair_material_maps.py"
+   },
+   {
+    "id": "after-walk",
+    "name": "skin-shade-carrier",
+    "tool": "tools/openclinxr/asset-pipeline/skin/maps/repack_skin_shade.py"
+   }
+  ],
+  "store": "/Volumes/files/openclinxr-assets/store/cast-age-fix-2026-12-15",
+  "note": "guide age corrected 48 -> 34 to match the case (ed-chest-pain-mod.ts spouse_anna_hayes_v1 phenotype.age 34); after the walk bind: apply_hair_material_maps.py (case hair_color black) and repack_skin_shade.py (the walk graft drops OPENCLINXR_skin_shade)",
+  "droppedStages": "the rebuild replays only the stages above; earlier size-only stages (meshopt simplify, teeth decimate, face-preserving decimation) and stages whose defect the new bake does not carry (collar/V-neck unhide, facelock graft, chest-anchor separation and rebind) are not replayed; neckline, collar, face seam and mouth were graded against the previous shipped GLB"
  }
 }

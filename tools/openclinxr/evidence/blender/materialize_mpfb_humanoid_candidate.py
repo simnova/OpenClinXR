@@ -4881,6 +4881,8 @@ def patch_glb_skin_shade(path, reference):
         gltf.setdefault("extensionsUsed", []).append("KHR_texture_transform")
     if SKIN_SHADE_EXTENSION_NAME in (gltf.get("extensionsRequired") or []):
         raise RuntimeError("SKINSHADE: extension must never be required")
+    # the appended detail textures grow the BIN chunk; the declared buffer length must follow it
+    gltf["buffers"][0]["byteLength"] = len(blob)
     new_json = json.dumps(gltf, separators=(",", ":"))
     new_json += " " * ((4 - len(new_json) % 4) % 4)
     out = bytearray()
@@ -5912,6 +5914,18 @@ def derive_macro_dict(reference, reference_id=None):
         macro["age"] = round(0.1 + (head_frac - 0.14) / 0.08 * 0.2, 4)
     else:
         macro["age"] = 0.6
+    # cast-age-fix 2026-12-15: the case's authored years win over the head-fraction
+    # band. The band pinned every adult at 0.6 (38 y) and, once the guides were
+    # re-solved with the anchored Anny age map, read the 8 y peds_patient_child guide
+    # (head fraction 0.16 -> 0.12) as an adult. Years go through the same MPFB map the
+    # Aisha phenotype transfer uses (mpfb_age_for_years).
+    _years = _reference_age_years(reference_id)
+    if _years is not None:
+        macro["age"] = round(mpfb_age_for_years(_years), 4)
+    global _LAST_AGE_SOURCE
+    _LAST_AGE_SOURCE = (
+        f"years:{_years}" if _years is not None else f"headHeightFraction:{head_frac:.4f}"
+    )
     # aisha-anny-w2 (a): authored race mix wins when the manifest carries it;
     # absent keeps the historic 0.33 default (every other actor byte-stable).
     _race, _race_source = phenotype_race_mix(reference_id)
@@ -5923,7 +5937,24 @@ def derive_macro_dict(reference, reference_id=None):
 
 
 _LAST_RACE_SOURCE = "default"
+_LAST_AGE_SOURCE = "default"
 _HEIGHT_SOLVE_RECORD: dict = {}
+
+
+def _reference_age_years(reference_id):
+    """Authored input_params.age (years) from the reference manifest, else None."""
+    if not reference_id:
+        return None
+    manifest = _anny_manifest_for(reference_id)
+    if manifest is None:
+        return None
+    try:
+        age = (json.loads(manifest.read_text(encoding="utf-8")).get("input_params") or {}).get("age")
+    except Exception:
+        return None
+    if isinstance(age, bool) or not isinstance(age, (int, float)) or not math.isfinite(float(age)):
+        return None
+    return float(age)
 
 
 def measure_glb_body(path):
@@ -7296,6 +7327,7 @@ def main():
         print(f"REFERENCE_MEASURED {json.dumps(reference)}")
         print(f"MACRO_BASE {json.dumps(macro)}")
         print(f"RACE_SOURCE {_LAST_RACE_SOURCE} race={json.dumps(macro.get('race'))}")
+        print(f"AGE_SOURCE {_LAST_AGE_SOURCE} age={macro.get('age')}")
         tmp_dir = pathlib.Path(args.output).parent / f".{pathlib.Path(args.output).name}.solve"
         tmp_dir.mkdir(parents=True, exist_ok=True)
         try:
