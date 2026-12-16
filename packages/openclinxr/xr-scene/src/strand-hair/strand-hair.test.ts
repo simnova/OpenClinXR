@@ -1,13 +1,26 @@
 /** Renderer wiring: LOD switching with hysteresis, physics flags, dispose. */
 
 import type { WebGLRenderer } from "three";
-import { Color, type DataTexture, Object3D, PerspectiveCamera, type Vector2, type Vector4 } from "three";
+import {
+  Color,
+  type Data3DTexture,
+  type DataTexture,
+  DataUtils,
+  HalfFloatType,
+  Object3D,
+  PerspectiveCamera,
+  UnsignedByteType,
+  type Vector2,
+  type Vector4,
+} from "three";
 import { describe, expect, it } from "vitest";
 import { distanceForProjectedPx } from "../lod/select-lod-tier.js";
 import {
   analyticSkullVisibility,
   BODY_OCCLUSION_FLOOR,
   createStrandHair,
+  encodeHairOcclusionGrid,
+  HAIR_OCCLUSION_TEXEL_TYPE,
   HAIR_TRANSMITTANCE_CAP,
   hairlineDensity,
   ROOT_AO_FLOOR,
@@ -446,6 +459,43 @@ describe("tip lighting constants (t1 ablation gate)", () => {
     expect(fragment).toContain("pow(d2, 0.75)");
     expect(fragment).toContain("hairBodyOcclusion(vHeadPos)");
     expect(fragment).toContain("vHeadPos");
+    hair.dispose();
+  });
+});
+
+/** What the GPU samples from one grid texel (no filtering): bytes are unorm, half floats decode exactly. */
+function sampleOcclusionTexel(texel: number, type: number): number {
+  if (type === UnsignedByteType) return texel / 255;
+  if (type === HalfFloatType) return DataUtils.fromHalfFloat(texel);
+  throw new Error(`unexpected occlusion texel type ${type}`);
+}
+
+describe("occlusion grid precision (r3 Q1)", () => {
+  it("keeps a deep transmittance of 1e-4 non-zero and 1.0 exact through encode and sample", () => {
+    // RGBA8 linear quantisation rounded every transmittance below 1/510 to 0:
+    // deep strands lost their direct/multi lift and read as dark 2.5 m speckles.
+    const baked = new Float32Array([1e-4, 1e-3, 0.5, 1.0]);
+    const encoded = encodeHairOcclusionGrid(baked);
+    const sampled = Array.from(encoded, (texel) => sampleOcclusionTexel(texel, HAIR_OCCLUSION_TEXEL_TYPE));
+    expect(sampled[0]).toBeGreaterThan(0);
+    expect(Math.abs((sampled[0] as number) - 1e-4) / 1e-4).toBeLessThan(0.01);
+    expect(Math.abs((sampled[1] as number) - 1e-3) / 1e-3).toBeLessThan(0.01);
+    expect(sampled[2]).toBe(0.5);
+    expect(sampled[3]).toBe(1);
+  });
+
+  it("uploads the occlusion textures through that encoder and texel type", () => {
+    const hair = createStrandHair(parseStrandHair(tinyFile()), { color: "#3b2a1e" });
+    const mesh = hair.object.children.find((child) => (
+      child as { geometry?: { isInstancedBufferGeometry?: boolean } }).geometry?.isInstancedBufferGeometry);
+    const uniforms = (mesh as unknown as { material: { uniforms: Record<string, { value: unknown }> } }).material.uniforms;
+    for (const name of ["uOccPlus", "uOccMinus"]) {
+      const tex = uniforms[name]?.value as Data3DTexture;
+      expect(tex.type).toBe(HAIR_OCCLUSION_TEXEL_TYPE);
+      expect(tex.image.data).toBeInstanceOf(Uint16Array);
+      // Alpha is baked as 1 and must sample as exactly 1.
+      expect(sampleOcclusionTexel((tex.image.data as Uint16Array)[3] as number, tex.type)).toBe(1);
+    }
     hair.dispose();
   });
 });

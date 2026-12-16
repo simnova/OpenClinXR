@@ -256,8 +256,8 @@ describe("bakeHairOcclusion", () => {
     const at = (x: number, y: number, z: number): number => (z * occ.ny + y) * occ.nx + x;
     for (let y = 0; y < occ.ny; y++) {
       for (let z = 0; z < occ.nz; z++) {
-        expect((occ.plus[at(occ.nx - 1, y, z) * 4] as number) / 255).toBeGreaterThan(0.8);
-        expect((occ.minus[at(0, y, z) * 4] as number) / 255).toBeGreaterThan(0.8);
+        expect(occ.plus[at(occ.nx - 1, y, z) * 4] as number).toBeGreaterThan(0.8);
+        expect(occ.minus[at(0, y, z) * 4] as number).toBeGreaterThan(0.8);
       }
     }
     const withoutSkull = bakeHairOcclusion({ ...data, skull: null });

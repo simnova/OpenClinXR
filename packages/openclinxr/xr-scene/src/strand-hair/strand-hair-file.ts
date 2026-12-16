@@ -375,10 +375,10 @@ export type HairOcclusion = {
   nz: number;
   min: [number, number, number];
   cell: number;
-  /** RGBA8: +x/+y/+z transmittance in RGB, 255 in A. */
-  plus: Uint8Array;
-  /** RGBA8: -x/-y/-z transmittance in RGB, 255 in A. */
-  minus: Uint8Array;
+  /** RGBA float: +x/+y/+z transmittance in RGB, 1 in A. */
+  plus: Float32Array;
+  /** RGBA float: -x/-y/-z transmittance in RGB, 1 in A. */
+  minus: Float32Array;
 };
 
 /** Beer-Lambert extinction scale applied to the baked occlusion volume. */
@@ -542,24 +542,24 @@ export function bakeHairOcclusion(data: StrandHairData): HairOcclusion {
 
   const density = blurHairDensity(rho, nx, ny, nz);
   const count = nx * ny * nz;
-  const plus = new Uint8Array(count * 4);
-  const minus = new Uint8Array(count * 4);
-  const quant = (acc: number): number => Math.round(255 * Math.min(1, Math.exp(-OCCLUSION_K * acc)));
+  const plus = new Float32Array(count * 4);
+  const minus = new Float32Array(count * 4);
+  const transmit = (acc: number): number => Math.min(1, Math.exp(-OCCLUSION_K * acc));
   for (let i = 0; i < count; i++) {
-    plus[i * 4 + 3] = 255;
-    minus[i * 4 + 3] = 255;
+    plus[i * 4 + 3] = 1;
+    minus[i * 4 + 3] = 1;
   }
   for (let z = 0; z < nz; z++) {
     for (let y = 0; y < ny; y++) {
       let acc = 0;
       for (let x = nx - 1; x >= 0; x--) {
         acc += (density[at(x, y, z)] as number) * cell;
-        plus[at(x, y, z) * 4] = quant(acc);
+        plus[at(x, y, z) * 4] = transmit(acc);
       }
       acc = 0;
       for (let x = 0; x < nx; x++) {
         acc += (density[at(x, y, z)] as number) * cell;
-        minus[at(x, y, z) * 4] = quant(acc);
+        minus[at(x, y, z) * 4] = transmit(acc);
       }
     }
   }
@@ -568,12 +568,12 @@ export function bakeHairOcclusion(data: StrandHairData): HairOcclusion {
       let acc = 0;
       for (let y = ny - 1; y >= 0; y--) {
         acc += (density[at(x, y, z)] as number) * cell;
-        plus[at(x, y, z) * 4 + 1] = quant(acc);
+        plus[at(x, y, z) * 4 + 1] = transmit(acc);
       }
       acc = 0;
       for (let y = 0; y < ny; y++) {
         acc += (density[at(x, y, z)] as number) * cell;
-        minus[at(x, y, z) * 4 + 1] = quant(acc);
+        minus[at(x, y, z) * 4 + 1] = transmit(acc);
       }
     }
   }
@@ -582,12 +582,12 @@ export function bakeHairOcclusion(data: StrandHairData): HairOcclusion {
       let acc = 0;
       for (let z = nz - 1; z >= 0; z--) {
         acc += (density[at(x, y, z)] as number) * cell;
-        plus[at(x, y, z) * 4 + 2] = quant(acc);
+        plus[at(x, y, z) * 4 + 2] = transmit(acc);
       }
       acc = 0;
       for (let z = 0; z < nz; z++) {
         acc += (density[at(x, y, z)] as number) * cell;
-        minus[at(x, y, z) * 4 + 2] = quant(acc);
+        minus[at(x, y, z) * 4 + 2] = transmit(acc);
       }
     }
   }
