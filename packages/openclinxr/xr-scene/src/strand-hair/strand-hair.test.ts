@@ -1,8 +1,9 @@
 /** Renderer wiring: LOD switching with hysteresis, physics flags, dispose. */
 
 import type { WebGLRenderer } from "three";
-import { Color, Object3D, PerspectiveCamera, type Vector2, type Vector4 } from "three";
+import { Color, type DataTexture, Object3D, PerspectiveCamera, type Vector2, type Vector4 } from "three";
 import { describe, expect, it } from "vitest";
+import { distanceForProjectedPx } from "../lod/select-lod-tier.js";
 import {
   analyticSkullVisibility,
   createStrandHair,
@@ -10,8 +11,9 @@ import {
   rootCoverage,
 } from "./strand-hair.js";
 import { parseStrandHair } from "./strand-hair-file.js";
+import { deriveStrandHairLodProjection } from "./strand-hair-lod.js";
 
-function tinyFile(skull = true): ArrayBuffer {
+function tinyFile(skull = true, midPhysics = false): ArrayBuffer {
   const G = 4;
   const P = 4;
   const childCount = 6;
@@ -51,7 +53,7 @@ function tinyFile(skull = true): ArrayBuffer {
   offset += childCount * 24;
   const lods = [
     { source: 0, strands: childCount, segments: 3, width: 1, max: 1, dyn: 4 },
-    { source: 0, strands: 2, segments: 1, width: 3, max: Infinity, dyn: 1 },
+    { source: 0, strands: 2, segments: 1, width: 3, max: Infinity, dyn: midPhysics ? 2 : 1 },
   ];
   lods.forEach((l, li) => {
     const b = offset + li * 24;
@@ -124,6 +126,31 @@ describe("createStrandHair", () => {
     hair.dispose();
   });
 
+  it("converts fractional ribbon area to stable opaque hashed coverage", () => {
+    const hair = createStrandHair(parseStrandHair(tinyFile()), { color: "#3b2a1e" });
+    const mesh = hair.object.children.find((child) => (
+      child as { geometry?: { isInstancedBufferGeometry?: boolean } }).geometry?.isInstancedBufferGeometry);
+    const strandMesh = mesh as unknown as {
+      material: { alphaToCoverage: boolean; vertexShader: string; fragmentShader: string };
+      customDepthMaterial: {
+        onBeforeCompile: (shader: { uniforms: Record<string, unknown>; vertexShader: string; fragmentShader: string }) => void;
+      };
+    };
+    const material = strandMesh.material;
+    expect(material.alphaToCoverage).toBe(true);
+    expect(material.vertexShader).toContain("out float vCoverageThreshold");
+    expect(material.fragmentShader).toContain("vCoverageThreshold >= vCoverage");
+    expect(material.fragmentShader).toContain("vec4(rgb, 1.0)");
+    const depthShader = {
+      uniforms: {},
+      vertexShader: "#include <begin_vertex>\n#include <project_vertex>",
+      fragmentShader: "#include <alphatest_fragment>",
+    };
+    strandMesh.customDepthMaterial.onBeforeCompile(depthShader);
+    expect(depthShader.fragmentShader).toContain("vStrandCoverageThreshold >= vStrandCoverage");
+    hair.dispose();
+  });
+
   it("adds a shadow-receiving scalp with the skull chunk, none without", () => {
     const data = parseStrandHair(tinyFile());
     const headTriangles = new Float32Array([0, 0.5, 0.1, 0.1, 0.5, 0, 0, 0.6, 0, 0, -0.5, 0.1, 0.1, -0.5, 0, 0, -0.6, 0]);
@@ -155,7 +182,7 @@ describe("createStrandHair", () => {
     noSkull.dispose();
   });
 
-  it("picks LODs by distance with hysteresis", () => {
+  it("picks projected LODs with ten percent hysteresis", () => {
     const data = parseStrandHair(tinyFile());
     const hair = createStrandHair(data, { color: "#3b2a1e" });
     const head = new Object3D();
@@ -163,23 +190,30 @@ describe("createStrandHair", () => {
     const camera = new PerspectiveCamera();
     const renderer = stubRenderer();
     const visible = () => hair.object.children.findIndex((m) => (m as { visible: boolean }).visible);
-    camera.position.set(0, 0, 0.3);
+    const projection = deriveStrandHairLodProjection(data);
+    const boundaryDistance = distanceForProjectedPx(
+      projection.boundingRadius,
+      projection.switchDiameterPx[0] as number,
+      camera.fov * Math.PI / 180,
+      600,
+    );
+    camera.position.set(0, 0, boundaryDistance * 0.8);
     camera.updateMatrixWorld();
     hair.update(camera, renderer, 1 / 60, 0);
     expect(visible()).toBe(0);
-    camera.position.set(0, 0, 1.05);
+    camera.position.set(0, 0, boundaryDistance * 1.05);
     camera.updateMatrixWorld();
     hair.update(camera, renderer, 1 / 60, 1 / 60);
     expect(visible()).toBe(0);
-    camera.position.set(0, 0, 5);
+    camera.position.set(0, 0, boundaryDistance * 1.2);
     camera.updateMatrixWorld();
     hair.update(camera, renderer, 1 / 60, 2 / 60);
     expect(visible()).toBe(1);
-    camera.position.set(0, 0, 0.95);
+    camera.position.set(0, 0, boundaryDistance * 0.95);
     camera.updateMatrixWorld();
     hair.update(camera, renderer, 1 / 60, 3 / 60);
     expect(visible()).toBe(1);
-    camera.position.set(0, 0, 0.5);
+    camera.position.set(0, 0, boundaryDistance * 0.8);
     camera.updateMatrixWorld();
     hair.update(camera, renderer, 1 / 60, 4 / 60);
     expect(visible()).toBe(0);
@@ -195,6 +229,27 @@ describe("createStrandHair", () => {
     hair.update(camera, renderer, 1 / 60, 0);
     hair.update(camera, renderer, 1 / 60, 1 / 60);
     expect(hair.object.children.findIndex((m) => m.visible)).toBe(1);
+    hair.dispose();
+  });
+
+  it("steps a simulated coarse tier at half rate with accumulated dt", () => {
+    const hair = createStrandHair(parseStrandHair(tinyFile(true, true)), { color: "#3b2a1e" });
+    const camera = new PerspectiveCamera();
+    camera.position.set(0, 0, 0.3);
+    camera.updateMatrixWorld();
+    const renderer = stubRenderer();
+    hair.setLod(1);
+    const mesh = hair.object.children[1] as unknown as {
+      material: { uniforms: Record<string, { value: DataTexture }> };
+    };
+    const texture = mesh.material.uniforms["uGuideTex"]?.value as DataTexture;
+    const initial = texture.version;
+    hair.update(camera, renderer, 1 / 60, 1 / 60);
+    expect(texture.version).toBe(initial);
+    hair.update(camera, renderer, 1 / 60, 2 / 60);
+    expect(texture.version).toBe(initial + 1);
+    hair.update(camera, renderer, 1 / 60, 3 / 60);
+    expect(texture.version).toBe(initial + 1);
     hair.dispose();
   });
 

@@ -44,9 +44,11 @@ import {
   Vector4,
   type WebGLRenderer,
 } from "three";
+import { distanceForProjectedPx, selectLodTier } from "../lod/select-lod-tier.js";
 import type { StrandHairCapsuleProvider } from "./strand-hair-colliders.js";
 import type { StrandHairData } from "./strand-hair-file.js";
 import { bakeHairOcclusion } from "./strand-hair-file.js";
+import { deriveStrandHairLodProjection } from "./strand-hair-lod.js";
 import { createStrandHairMotion } from "./strand-hair-motion.js";
 import { StrandHairSim } from "./strand-hair-sim.js";
 
@@ -123,6 +125,7 @@ in vec3 aGuide;
 in vec2 aWeight;
 in uint aSeed;
 in float aLen;
+in vec3 aRoot;
 
 uint hairPcg(uint v) {
   v = v * 747796405u + 2891336453u;
@@ -195,10 +198,10 @@ vec3 hairStrandPoint(float t) {
 }
 `;
 
-// Screen-space ribbon offset shared by the render and depth passes. Strands under
-// one pixel are drawn one pixel wide, and only a `px` share of them is kept: equal
-// alpha on overlapping strands hits the same MSAA samples and would never add up.
-// The choice is per strand, so it does not flicker, and tips end at scattered lengths.
+// Screen-space ribbon offset shared by the render and depth passes. A subpixel
+// root makes one stable keep/drop decision for the whole strand. Kept strands
+// widen by the inverse keep fraction, preserving projected area; subpixel taper
+// is then carried by alpha-to-coverage rather than breaking the ribbon geometry.
 const ribbonGLSL = /* glsl */ `
 uniform vec2 uDrawSize;
 uniform float uWidthRoot;
@@ -221,9 +224,17 @@ vec4 hairRibbonClip(vec3 p, vec3 pA, vec3 pB, float t, out float coverage) {
   // so pixels per metre stay constant with no perspective distance division.
   float denom = projectionMatrix[3][3] == 1.0 ? 1.0 : max(-mvPosition.z, 1e-4);
   float px = worldW * focalPx / denom;
-  float keep = hairRand(uint(gl_InstanceID) * 747796405u + 5u, 11u);
-  coverage = px >= 1.0 ? 1.0 : clamp((px - keep) * 4.0 + 0.5, 0.0, 1.0);
-  float drawPx = coverage > 0.0 ? max(px, 1.0) : 0.0;
+  vec4 rootView = modelViewMatrix * vec4(aRoot, 1.0);
+  float rootDenom = projectionMatrix[3][3] == 1.0 ? 1.0 : max(-rootView.z, 1e-4);
+  float rootPx = uWidthRoot * focalPx / rootDenom;
+  float keepFraction = min(rootPx, 1.0);
+  float keepHash = hairRand(uint(gl_InstanceID) * 747796405u + 5u, 11u);
+  float kept = step(keepHash, keepFraction);
+  float compensatedPx = kept * px / max(keepFraction, 1e-4);
+  // Two pixels is still a subpixel-scale ribbon under 4x MSAA. Spreading the
+  // compensated area over it avoids isolated one-sample dots without adding mass.
+  float drawPx = kept * max(compensatedPx, 2.0);
+  coverage = drawPx > 0.0 ? min(compensatedPx / drawPx, 1.0) : 0.0;
   clipC.xy += perp * (position.x * (drawPx / uDrawSize)) * clipC.w;
   // Roots lie on the skin: pull depth 4 mm toward the eye so the scalp never covers them.
   vec4 nearer = projectionMatrix * vec4(mvPosition.xy, mvPosition.z + 0.004, 1.0);
@@ -236,7 +247,7 @@ vec4 hairRibbonClip(vec3 p, vec3 pA, vec3 pB, float t, out float coverage) {
 // directionalLights direction, point/spot positions and hemisphere direction
 // are view-space, so N, T and V are view-space too. Only the occlusion lookup
 // maps L back to head-local with the per-camera uViewToHead matrix.
-const renderVertex = strandGLSL + ribbonGLSL + /* glsl */ `
+const renderVertex = /* glsl */ `${strandGLSL}${ribbonGLSL}
 uniform vec3 uSkullC;
 uniform vec3 uSkullR;
 uniform sampler3D uOccPlus;
@@ -253,6 +264,7 @@ out vec3 vOccM;
 out float vT;
 out float vCoverage;
 out float vTint;
+out float vCoverageThreshold;
 
 #include <fog_pars_vertex>
 
@@ -275,6 +287,10 @@ void main() {
   vOccM = texture(uOccMinus, uvw).rgb;
   vT = t;
   vTint = hairRand(uint(gl_InstanceID) * 2654435761u + 17u, 9u);
+  // The child seed keeps the stochastic decision aligned across prefix LODs;
+  // instance identity also covers source-guide grooms whose seed attribute is zero.
+  uint coverageSeed = aSeed ^ (uint(gl_InstanceID) * 747796405u) ^ 0xA511E9B3u;
+  vCoverageThreshold = hairRand(coverageSeed, 19u);
   float coverage;
   vec4 clipC = hairRibbonClip(p, pA, pB, t, coverage);
   vCoverage = coverage;
@@ -305,6 +321,7 @@ in vec3 vOccM;
 in float vT;
 in float vCoverage;
 in float vTint;
+in float vCoverageThreshold;
 
 #include <common>
 #include <lights_pars_begin>
@@ -371,6 +388,11 @@ void addHairLight(
 }
 
 void main() {
+  // A2C maps equal alpha values to the same fixed sample mask, so overlapping
+  // translucent ribbons never build density. Turn fractional area into an
+  // independent, stable per-strand keep/drop decision and let geometric MSAA
+  // antialias the opaque kept ribbon edges.
+  if (vCoverageThreshold >= vCoverage) discard;
   vec3 T = normalize(vTangentV);
   vec3 N = normalize(vNormalV) * (gl_FrontFacing ? 1.0 : -1.0);
   vec3 V = isOrthographic ? vec3(0.0, 0.0, 1.0) : normalize(-vViewPos);
@@ -429,7 +451,7 @@ void main() {
   vec3 directCol = albedo * diffIrrad * RECIPROCAL_PI
     + uSpecular * (spec1 * 0.10 + spec2 * 1.2 * albedo) * RECIPROCAL_PI;
   vec3 rgb = (directCol + albedo * (multi * 0.30 + indirectIrrad) * RECIPROCAL_PI) * rootAO;
-  gl_FragColor = vec4(rgb, vCoverage);
+  gl_FragColor = vec4(rgb, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -443,7 +465,6 @@ type LodSlot = {
   segments: number;
   physics: boolean;
   gravity: boolean;
-  maxDistance: number;
 };
 
 /** Root of one child strand, head-local. */
@@ -540,18 +561,18 @@ function buildScalp(data: StrandHairData, albedo: Color, triangles: Float32Array
       .replace("#include <project_vertex>", `#include <project_vertex>
 vec4 nearer = projectionMatrix * vec4(mvPosition.xy, mvPosition.z + 0.002, 1.0);
 gl_Position.z = nearer.z / nearer.w * gl_Position.w;`);
-    shader.fragmentShader = head + "uniform float uHairline[16];\n" + shader.fragmentShader
+    shader.fragmentShader = `${head}uniform float uHairline[16];\n${shader.fragmentShader
       .replace("#include <alphamap_fragment>", `
 vec3 skullDir = normalize(vSkullDir);
 float hairBin = (atan(skullDir.x, skullDir.z) + 3.14159265) / 6.2831853 * 16.0 - 0.5;
 int hairBin0 = int(floor(hairBin));
 float hairline = mix(uHairline[(hairBin0 + 16) % 16], uHairline[(hairBin0 + 17) % 16], fract(hairBin));
-diffuseColor.a = smoothstep(hairline, hairline + 0.12, skullDir.y);`);
+diffuseColor.a = smoothstep(hairline, hairline + 0.12, skullDir.y);`)}`;
     if (!fromRoots) return;
-    shader.vertexShader = "attribute float rootCoverage;\nvarying float vRootCoverage;\n" + shader.vertexShader
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRootCoverage = rootCoverage;");
-    shader.fragmentShader = "varying float vRootCoverage;\n" + shader.fragmentShader
-      .replace("smoothstep(hairline, hairline + 0.12, skullDir.y)", "0.75 * smoothstep(0.1, 0.9, vRootCoverage)");
+    shader.vertexShader = `attribute float rootCoverage;\nvarying float vRootCoverage;\n${shader.vertexShader
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRootCoverage = rootCoverage;")}`;
+    shader.fragmentShader = `varying float vRootCoverage;\n${shader.fragmentShader
+      .replace("smoothstep(hairline, hairline + 0.12, skullDir.y)", "0.75 * smoothstep(0.1, 0.9, vRootCoverage)")}`;
   };
   material.customProgramCacheKey = () => `strand-hair-scalp${fromRoots ? "-roots" : ""}`;
   const mesh = new Mesh(geometry, material);
@@ -638,28 +659,8 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     (data.boundsMin[0] + data.boundsMax[0]) / 2,
     (data.boundsMin[1] + data.boundsMax[1]) / 2,
     (data.boundsMin[2] + data.boundsMax[2]) / 2);
-  let boundRadius = 0.1 + data.frizz;
-  const corners: Array<[number, number, number]> = [
-    [data.boundsMin[0], data.boundsMin[1], data.boundsMin[2]],
-    [data.boundsMin[0], data.boundsMin[1], data.boundsMax[2]],
-    [data.boundsMin[0], data.boundsMax[1], data.boundsMin[2]],
-    [data.boundsMin[0], data.boundsMax[1], data.boundsMax[2]],
-    [data.boundsMax[0], data.boundsMin[1], data.boundsMin[2]],
-    [data.boundsMax[0], data.boundsMin[1], data.boundsMax[2]],
-    [data.boundsMax[0], data.boundsMax[1], data.boundsMin[2]],
-    [data.boundsMax[0], data.boundsMax[1], data.boundsMax[2]],
-  ];
-  for (const c of corners) {
-    const d = Math.hypot(c[0] - boundCenter.x, c[1] - boundCenter.y, c[2] - boundCenter.z);
-    if (d > boundRadius) boundRadius = d;
-  }
-  for (let i = 0; i < data.guideCount * data.pointsPerGuide; i++) {
-    const d = Math.hypot(
-      (data.guides[i * 4] as number) - boundCenter.x,
-      (data.guides[i * 4 + 1] as number) - boundCenter.y,
-      (data.guides[i * 4 + 2] as number) - boundCenter.z);
-    if (d > boundRadius) boundRadius = d;
-  }
+  const lodProjection = deriveStrandHairLodProjection(data);
+  const boundRadius = lodProjection.boundingRadius;
 
   const slots: LodSlot[] = data.lods.map((lod) => {
     const strands = lod.strands;
@@ -680,10 +681,15 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     const weightAttr = new Float32Array(strands * 2);
     const seedAttr = new Uint32Array(strands);
     const lenAttr = new Float32Array(strands);
+    const rootAttr = new Float32Array(strands * 3);
     if (lod.source === 1) {
       for (let s = 0; s < strands; s++) {
         guideAttr[s * 3] = s;
         lenAttr[s] = 1;
+        const root = s * data.pointsPerGuide * 4;
+        rootAttr[s * 3] = data.guides[root] as number;
+        rootAttr[s * 3 + 1] = data.guides[root + 1] as number;
+        rootAttr[s * 3 + 2] = data.guides[root + 2] as number;
       }
     } else {
       for (let s = 0; s < strands; s++) {
@@ -694,12 +700,17 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
         weightAttr[s * 2 + 1] = data.childW1[s] as number;
         seedAttr[s] = data.childSeed[s] as number;
         lenAttr[s] = (seedAttr[s] as number) / 2 ** 32 < hairlineDensity(data, s) ? data.childLengthScale[s] as number : 0.06;
+        const root = childRoot(data, s);
+        rootAttr[s * 3] = root[0];
+        rootAttr[s * 3 + 1] = root[1];
+        rootAttr[s * 3 + 2] = root[2];
       }
     }
     geometry.setAttribute("aGuide", new InstancedBufferAttribute(guideAttr, 3));
     geometry.setAttribute("aWeight", new InstancedBufferAttribute(weightAttr, 2));
     geometry.setAttribute("aSeed", new InstancedBufferAttribute(seedAttr, 1));
     geometry.setAttribute("aLen", new InstancedBufferAttribute(lenAttr, 1));
+    geometry.setAttribute("aRoot", new InstancedBufferAttribute(rootAttr, 3));
     const index = new Uint16Array(lod.segments * 6);
     let n = 0;
     for (let q = 0; q < lod.segments; q++) {
@@ -779,7 +790,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     mesh.customDistanceMaterial = distance;
     mesh.visible = false;
     group.add(mesh);
-    return { mesh, material, uniforms, segments: lod.segments, physics: lod.physics, gravity: lod.gravity, maxDistance: lod.maxDistance };
+    return { mesh, material, uniforms, segments: lod.segments, physics: lod.physics, gravity: lod.gravity };
   });
 
   let scalp: Mesh | null = null;
@@ -790,7 +801,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
 
   let active = -1;
   let manual: number | null = null;
-  let simActive = false;
+  let simulationStarted = false;
   let textureIsRest = true;
   const motion = createStrandHairMotion(data, (positions) => {
     // A distance change may have switched motion off while this step was under way.
@@ -800,11 +811,13 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     textureIsRest = false;
   });
   let disposed = false;
-  const headW = new Vector3();
+  const boundW = new Vector3();
   const camW = new Vector3();
   const viewToHead = new Matrix4();
   const tmpQ = new Quaternion();
   const tmpS = new Vector3();
+  let simulationAccumulator = 0;
+  let simulationFrame = 0;
 
   function activate(index: number): void {
     active = index;
@@ -822,7 +835,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     const map = uniforms["uEnvMap"] as IUniform<Texture | null>;
     const cube = uniforms["uEnvCube"] as IUniform<Texture | null>;
     const intensity = uniforms["uEnvIntensity"] as IUniform<number>;
-    if (!env || !env.isTexture) {
+    if (!env?.isTexture) {
       if (mode.value !== 0) {
         mode.value = 0;
         map.value = null;
@@ -873,24 +886,30 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     update(camera, renderer, dt, time) {
       group.updateWorldMatrix(true, false);
       camW.setFromMatrixPosition(camera.matrixWorld);
-      group.matrixWorld.decompose(headW, tmpQ, tmpS);
+      group.matrixWorld.decompose(boundW, tmpQ, tmpS);
       const worldScale = (tmpS.x + tmpS.y + tmpS.z) / 3 || 1;
-      headW.set(skullC[0], skullC[1], skullC[2]).applyMatrix4(group.matrixWorld);
-      const dist = camW.distanceTo(headW) / worldScale;
       let want = manual ?? active;
       if (manual === null) {
-        want = active < 0 ? 0 : active;
-        while (want < slots.length - 1 && dist > (slots[want] as LodSlot).maxDistance * 1.1) want++;
-        while (want > 0 && dist < (slots[want - 1] as LodSlot).maxDistance * 0.9) want--;
+        boundW.copy(boundCenter).applyMatrix4(group.matrixWorld);
+        const distance = camW.distanceTo(boundW);
+        const projectionY = camera.projectionMatrix.elements[5] as number;
+        const verticalFovRadians = projectionY > 0 ? 2 * Math.atan(1 / projectionY) : Math.PI / 3;
+        renderer.getDrawingBufferSize(selectorDrawSize);
+        const viewportHeightPx = Math.max(selectorDrawSize.y, 1);
+        const thresholdsM = lodProjection.switchDiameterPx.map((switchDiameterPx) =>
+          distanceForProjectedPx(
+            boundRadius * worldScale,
+            switchDiameterPx,
+            verticalFovRadians,
+            viewportHeightPx,
+          ));
+        want = selectLodTier(distance, thresholdsM, active, { presenting: renderer.xr?.isPresenting });
       }
-      // Both eyes of a headset: the closest level costs frames there.
-      if (manual === null && renderer.xr?.isPresenting) want = Math.max(want, 1);
       if (want < 0) want = 0;
       if (want >= slots.length) want = slots.length - 1;
       const slot = slots[want] as LodSlot;
       if (want !== active) {
         activate(want);
-        if (simActive) textureIsRest = false;
       }
       const nowActive = physicsAllowed && slot.physics;
       const capsules = options.bodyCapsules?.();
@@ -909,14 +928,27 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
         );
       }
       if (nowActive) {
-        motion.step(group.matrixWorld, dt, time, slot.gravity, !simActive, capsules);
+        simulationAccumulator += dt;
+        simulationFrame++;
+        // Full detail follows every display frame. Any simulated coarse tier follows every other
+        // frame with accumulated dt, so dynamics keep real time without doubling worker traffic.
+        const cadence = want === 0 ? 1 : 2;
+        if (cadence === 1 || simulationFrame % cadence === 0) {
+          // Re-entering simulation restarts from the gravity-held rest shape the texture already shows.
+          motion.step(group.matrixWorld, simulationAccumulator, time, slot.gravity, !simulationStarted, capsules);
+          simulationAccumulator = 0;
+          simulationStarted = true;
+        }
+      } else {
+        simulationAccumulator = 0;
+        simulationFrame = 0;
+        simulationStarted = false;
+        if (!textureIsRest) {
+          guideData.set(sim.restHeadLocal);
+          guideTex.needsUpdate = true;
+          textureIsRest = true;
+        }
       }
-      else if (!textureIsRest) {
-        guideData.set(sim.restHeadLocal);
-        guideTex.needsUpdate = true;
-        textureIsRest = true;
-      }
-      simActive = nowActive;
       bindEnvironment(slot.material, slot.uniforms);
     },
     setLod(lod) {
@@ -929,7 +961,6 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
       }
       manual = lod;
       activate(lod);
-      if (simActive) textureIsRest = false;
     },
     dispose() {
       disposed = true;
@@ -949,11 +980,11 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     },
   };
   activate(0);
-  textureIsRest = true;
   return api;
 }
 
 const sharedViewport = new Vector4();
+const selectorDrawSize = new Vector2();
 
 // The depth/distance materials share the strand reconstruction so hair casts
 // real shadows with at least one shadow texel of width.
@@ -963,7 +994,7 @@ function injectStrandDepth(
 ): void {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = `${strandGLSL}\n${ribbonGLSL}\n` + shader.vertexShader
+    shader.vertexShader = `${strandGLSL}\n${ribbonGLSL}\nvarying float vStrandCoverage;\nvarying float vStrandCoverageThreshold;\n${shader.vertexShader
       .replace("#include <begin_vertex>", "vec3 transformed = hairStrandPoint(position.y / uSegments);")
       .replace("#include <project_vertex>", /* glsl */ `
 vec3 strandP = transformed;
@@ -971,9 +1002,15 @@ vec3 strandPA = hairStrandPoint(max(position.y - 1.0, 0.0) / uSegments);
 vec3 strandPB = hairStrandPoint(min(position.y + 1.0, uSegments) / uSegments);
 float strandCoverage;
 vec4 strandClip = hairRibbonClip(strandP, strandPA, strandPB, position.y / uSegments, strandCoverage);
+uint strandCoverageSeed = aSeed ^ (uint(gl_InstanceID) * 747796405u) ^ 0xA511E9B3u;
+vStrandCoverage = strandCoverage;
+vStrandCoverageThreshold = hairRand(strandCoverageSeed, 19u);
 vec4 mvPosition = modelViewMatrix * vec4(strandP, 1.0);
 gl_Position = strandClip;
-`);
+`)}`;
+    shader.fragmentShader = `varying float vStrandCoverage;\nvarying float vStrandCoverageThreshold;\n${shader.fragmentShader
+      .replace("#include <alphatest_fragment>", `#include <alphatest_fragment>
+if (vStrandCoverageThreshold >= vStrandCoverage) discard;`)}`;
   };
   material.customProgramCacheKey = () => "strand-hair-depth";
 }
