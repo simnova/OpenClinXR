@@ -44,6 +44,7 @@ import {
   Vector4,
   type WebGLRenderer,
 } from "three";
+import type { StrandHairCapsuleProvider } from "./strand-hair-colliders.js";
 import type { StrandHairData } from "./strand-hair-file.js";
 import { bakeHairOcclusion } from "./strand-hair-file.js";
 import { createStrandHairMotion } from "./strand-hair-motion.js";
@@ -55,6 +56,8 @@ export type StrandHairOptions = {
   physics?: boolean;
   /** Head skin triangles (head-local xyz, 9 per triangle); tinted under the hairline. */
   headTriangles?: Float32Array;
+  /** Rig-derived body capsules, updated in groom-local space each frame. */
+  bodyCapsules?: StrandHairCapsuleProvider;
 };
 
 export type StrandHair = {
@@ -112,6 +115,9 @@ uniform float uSource;
 uniform float uSegments;
 uniform float uClump;
 uniform float uFrizz;
+uniform int uBodyCapsuleCount;
+uniform vec4 uBodyCapsuleA[6];
+uniform vec3 uBodyCapsuleB[6];
 
 in vec3 aGuide;
 in vec2 aWeight;
@@ -138,9 +144,34 @@ vec3 hairGuideAt(float g, float s) {
   return mix(a, b, f);
 }
 
+vec3 hairProjectBody(vec3 p) {
+  for (int pass = 0; pass < 2; pass++) {
+    for (int i = 0; i < 6; i++) {
+      if (i >= uBodyCapsuleCount) break;
+      vec3 a = uBodyCapsuleA[i].xyz;
+      vec3 b = uBodyCapsuleB[i];
+      float radius = uBodyCapsuleA[i].w;
+      vec3 ab = b - a;
+      float ab2 = dot(ab, ab);
+      float u = ab2 > 1e-12 ? clamp(dot(p - a, ab) / ab2, 0.0, 1.0) : 0.0;
+      vec3 q = a + ab * u;
+      vec3 d = p - q;
+      float dl = length(d);
+      if (dl < radius) {
+        if (dl < 1e-8) {
+          d = abs(ab.x) < abs(ab.y) ? vec3(0.0, -ab.z, ab.y) : vec3(-ab.z, 0.0, ab.x);
+          dl = max(length(d), 1.0);
+        }
+        p = q + d * (radius / dl);
+      }
+    }
+  }
+  return p;
+}
+
 vec3 hairStrandPoint(float t) {
   if (uSource > 0.5) {
-    return hairGuideAt(aGuide.x, t);
+    return hairProjectBody(hairGuideAt(aGuide.x, t));
   }
   float w0 = aWeight.x;
   float w1 = aWeight.y;
@@ -160,7 +191,7 @@ vec3 hairStrandPoint(float t) {
     float cb = cos(6.28318530718 * (freq * t + hairRand(sd, 1u)));
     p += uFrizz * t * (sa * av + cb * bv);
   }
-  return p;
+  return hairProjectBody(p);
 }
 `;
 
@@ -598,6 +629,9 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     uEnvCube: { value: null },
     uEnvMode: { value: 0 },
     uEnvIntensity: { value: 1 },
+    uBodyCapsuleCount: { value: 0 },
+    uBodyCapsuleA: { value: Array.from({ length: 6 }, () => new Vector4()) },
+    uBodyCapsuleB: { value: Array.from({ length: 6 }, () => new Vector3()) },
   };
 
   const boundCenter = new Vector3(
@@ -859,7 +893,24 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
         if (simActive) textureIsRest = false;
       }
       const nowActive = physicsAllowed && slot.physics;
-      if (nowActive) motion.step(group.matrixWorld, dt, time, slot.gravity, !simActive);
+      const capsules = options.bodyCapsules?.();
+      const capsuleCount = Math.min(Math.floor((capsules?.length ?? 0) / 7), 6);
+      (shared["uBodyCapsuleCount"] as IUniform<number>).value = capsuleCount;
+      const capsuleA = (shared["uBodyCapsuleA"] as IUniform<Vector4[]>).value;
+      const capsuleB = (shared["uBodyCapsuleB"] as IUniform<Vector3[]>).value;
+      for (let i = 0; i < capsuleCount; i++) {
+        const offset = i * 7;
+        (capsuleA[i] as Vector4).set(
+          capsules?.[offset] as number, capsules?.[offset + 1] as number,
+          capsules?.[offset + 2] as number, capsules?.[offset + 6] as number,
+        );
+        (capsuleB[i] as Vector3).set(
+          capsules?.[offset + 3] as number, capsules?.[offset + 4] as number, capsules?.[offset + 5] as number,
+        );
+      }
+      if (nowActive) {
+        motion.step(group.matrixWorld, dt, time, slot.gravity, !simActive, capsules);
+      }
       else if (!textureIsRest) {
         guideData.set(sim.restHeadLocal);
         guideTex.needsUpdate = true;

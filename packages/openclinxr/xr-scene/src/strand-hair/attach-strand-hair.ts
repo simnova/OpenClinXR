@@ -1,7 +1,12 @@
 /** Replace an actor's card hair with strands on hosts that can draw them. */
 
-import { type Camera, Matrix4, type Material, type Object3D, type Scene, type SkinnedMesh, Vector3, type WebGLRenderer } from "three";
+import { type Camera, type Material, Matrix4, type Object3D, type Scene, type SkinnedMesh, Vector3, type WebGLRenderer } from "three";
 import { createStrandHair, type StrandHair } from "./strand-hair.js";
+import {
+  createStrandHairCapsuleProvider,
+  fitStrandHairBodyCapsules,
+  type StrandHairCapsuleProvider,
+} from "./strand-hair-colliders.js";
 import { parseStrandHair } from "./strand-hair-file.js";
 
 /** One actor's entry in `generated-humanoids/strand-hair.json`, keyed by GLB file name. */
@@ -59,14 +64,20 @@ export function attachStrandHair(actor: Object3D, bytes: ArrayBuffer, attachment
   if (!bone || cards.length === 0) throw new Error("strand hair: actor has no head bone or no card hair");
   if (attachment.headLocalToBone.length !== 16) throw new Error("strand hair: headLocalToBone needs 16 numbers");
   const groomToBone = new Matrix4().fromArray(attachment.headLocalToBone).transpose();
-  const hair = createStrandHair(parseStrandHair(bytes), {
+  const capsuleBindings = fitStrandHairBodyCapsules(skin);
+  let bodyCapsules: StrandHairCapsuleProvider = () => new Float32Array(0);
+  const data = parseStrandHair(bytes);
+  const hair = createStrandHair(data, {
     color: attachment.color,
     headTriangles: headTriangles(skin, attachment.headBone, groomToBone.clone().invert()),
+    bodyCapsules: () => bodyCapsules(),
   });
   hair.object.name = "strand_hair";
   hair.object.matrixAutoUpdate = false;
   hair.object.matrix.copy(groomToBone);
   bone.add(hair.object);
+  const childClearance = data.frizz * 2 * Math.sqrt(3) + data.baseWidth;
+  bodyCapsules = createStrandHairCapsuleProvider(capsuleBindings, hair.object, childClearance);
   for (const mesh of cards) mesh.visible = false;
   driveFromScene(hair, bone);
   return hair;
