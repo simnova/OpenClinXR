@@ -14,7 +14,7 @@ export const OPENCLINXR_WORKER_ENV = {
   altSignals: ["GROK_SUBAGENT"] as const,
   exportLine: "export OPENCLINXR_WORKER=1",
   headlessPrefix: "OPENCLINXR_WORKER=1",
-  skill: ".grok/skills/worker-scoped-session/SKILL.md",
+  skill: ".agents/skills/worker-scoped-session/SKILL.md",
 } as const;
 
 /**
@@ -38,11 +38,11 @@ export const OPENCLINXR_JOB_TMP_CONVENTION = {
   pattern: "${TMPDIR:-/tmp}/openclinxr-job-${USER:-u}-$$-${OPENCLINXR_JOB_ID:-job}",
   filePattern: "$OPENCLINXR_JOB_TMP/<meshId>_<stage>_$$.<ext>",
   forbidExample: "/tmp/openclinxr_skin_albedo_mixed.png",
-  skill: ".grok/skills/per-job-temp/SKILL.md",
+  skill: ".agents/skills/per-job-temp/SKILL.md",
 } as const;
 
 /** Large-task fan-out skill (force parallel cheap workers instead of solo frontier). */
-export const LARGE_TASK_ORCHESTRATION_SKILL = ".grok/skills/large-task-orchestration/SKILL.md" as const;
+export const LARGE_TASK_ORCHESTRATION_SKILL = ".agents/skills/large-task-orchestration/SKILL.md" as const;
 
 export function looksLikeLargeParallelTask(task?: string): boolean {
   if (!task) return false;

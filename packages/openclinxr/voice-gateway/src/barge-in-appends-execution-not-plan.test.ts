@@ -8,9 +8,8 @@ import { collectVoiceStream, createDefaultVoiceGateway, MockVoiceProviderAdapter
 /**
  * OBSERVABLE: the voice-gateway adapter layer has no barge-in representation
  * and no plan/execution vocabulary. adapters.ts:1-270 exports only
- * collectVoiceStream, MockVoiceProviderAdapter, LocalVoiceProviderAdapter and
- * createVibeVoiceProviderAdapter; the streaming TTS render (gateway.ts:39
- * synthesize -> first ready adapter) accepts any request that merely names a
+ * collectVoiceStream, MockVoiceProviderAdapter, and LocalVoiceProviderAdapter;
+ * the streaming TTS render (gateway.ts synthesize -> first ready adapter) accepts any request that merely names a
  * plan, and no code path can append an ActorTurnExecution for a learner
  * interruption. Direction 2026-09-02 DVA-8 (card cancelled; this plant
  * re-contracts it): streaming TTS/STT render MUST come from a FROZEN

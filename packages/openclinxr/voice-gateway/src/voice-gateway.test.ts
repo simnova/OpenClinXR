@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { collectVoiceStream, createDefaultVoiceGateway, createRealtimeVoiceGatewayPosture, LocalVoiceProviderAdapter, MockVoiceProviderAdapter, realtimeVoiceProtocol, selectRealtimeVoiceProtocol, VoiceGateway, type VoiceProviderAdapter } from "./index.js";
-import { createVibeVoiceProviderAdapter } from "./adapters.js";
 
 describe("voice gateway", () => {
   it("exports a canonical realtime voice frame taxonomy for gateway, Python, and Godot clients", () => {
@@ -594,21 +593,6 @@ describe("voice gateway", () => {
         }),
       ),
     ).rejects.toThrow("No ready voice provider");
-  });
-
-  it("exposes the named VibeVoice local runtime stub as not configured by default", async () => {
-    const gateway = createDefaultVoiceGateway({
-      adapters: [createVibeVoiceProviderAdapter()],
-      routeId: "voice-local-v1",
-    });
-
-    expect(await gateway.health()).toEqual([
-      {
-        providerId: "local-vibevoice",
-        status: "not_configured",
-        blockers: ["local_voice_runtime_not_configured"],
-      },
-    ]);
   });
 
   it("returns immutable local adapter health blockers", async () => {

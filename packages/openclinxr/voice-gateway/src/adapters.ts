@@ -102,11 +102,6 @@ export type LocalVoiceProviderOptions = {
   runtimeEvidence?: LocalVoiceRuntimeBenchmarkEvidence;
 };
 
-export type LocalVoiceProviderStubOptions = {
-  blockers?: string[];
-  runtimeEvidence?: LocalVoiceRuntimeBenchmarkEvidence;
-};
-
 export type LocalVoiceRuntimeBenchmarkEvidence = {
   evidenceId: string;
   sourceFile: string;
@@ -165,21 +160,6 @@ export class LocalVoiceProviderAdapter implements VoiceProviderAdapter {
   synthesize(): AsyncIterable<AudioEvent> {
     throw new Error(`Local voice provider ${this.id} is not configured`);
   }
-}
-
-export function createVibeVoiceProviderAdapter(options: LocalVoiceProviderStubOptions = {}): LocalVoiceProviderAdapter {
-  const adapterOptions: LocalVoiceProviderOptions = {
-    providerId: "local-vibevoice",
-  };
-
-  if (options.blockers) {
-    adapterOptions.blockers = options.blockers;
-  }
-  if (options.runtimeEvidence) {
-    adapterOptions.runtimeEvidence = options.runtimeEvidence;
-  }
-
-  return new LocalVoiceProviderAdapter(adapterOptions);
 }
 
 function localVoiceRuntimeEvidenceHealth(

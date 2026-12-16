@@ -208,7 +208,7 @@ describe("grok repo agent spawn", () => {
       expect(spec.spawnPrompt).toContain("GROK_SUBAGENTS=1");
       expect(spec.spawnPrompt).toContain("OPENCLINXR_JOB_TMP");
       expect(spec.spawnPrompt).toContain("openclinxr_skin_albedo_mixed.png");
-      expect(spec.spawnPrompt).toContain("worker-scoped-session");
+      expect(spec.spawnPrompt).toContain(".agents/skills/worker-scoped-session/SKILL.md");
       expect(spec.spawnPrompt).toContain("spawn_subagent");
     });
 
@@ -236,7 +236,8 @@ describe("grok repo agent spawn", () => {
         task: "Large task: parallel blender batch across all meshes with fan-out",
       });
       expect(spec.spawnPrompt).toContain("LARGE-TASK FAN-OUT");
-      expect(spec.spawnPrompt).toContain("large-task-orchestration");
+      expect(spec.spawnPrompt).toContain(".agents/skills/large-task-orchestration/SKILL.md");
+      expect(spec.spawnPrompt).toContain(".agents/skills/per-job-temp/SKILL.md");
     });
 
     it("formatWorkerHeadlessEnvPrefix exports worker flag + GROK_SUBAGENTS + job tmp", () => {

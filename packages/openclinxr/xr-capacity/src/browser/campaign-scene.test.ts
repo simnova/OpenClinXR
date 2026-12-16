@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { startCampaignScene } from "@openclinxr/xr-capacity/browser/probes";
+import { startCampaignScene } from "../entrypoints/browser-probes.js";
+
 function graphics() {
   const noop = vi.fn(); const dispose = vi.fn(); const draw = vi.fn();
   const gl = { createShader: () => ({}), createProgram: () => ({}), createBuffer: () => ({}),

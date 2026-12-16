@@ -8,10 +8,6 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./stance-lock": {
-      "types": "./dist/stance-lock.d.ts",
-      "default": "./dist/stance-lock.js"
-    },
     "./case-owned-approach-runtime": {
       "types": "./dist/case-owned-approach-runtime.d.ts",
       "default": "./dist/case-owned-approach-runtime.js"
@@ -28,14 +24,6 @@
       "types": "./dist/fixed-timestep-clock.d.ts",
       "default": "./dist/fixed-timestep-clock.js"
     },
-    "./footstep-plan": {
-      "types": "./dist/footstep-plan.d.ts",
-      "default": "./dist/footstep-plan.js"
-    },
-    "./foot-base": {
-      "types": "./dist/foot-base.d.ts",
-      "default": "./dist/foot-base.js"
-    },
     "./locomotion-clip-playback": {
       "types": "./dist/locomotion-clip-playback.d.ts",
       "default": "./dist/locomotion-clip-playback.js"
@@ -43,10 +31,6 @@
     "./manifest-motion-clip-playback": {
       "types": "./dist/manifest-motion-clip-playback.d.ts",
       "default": "./dist/manifest-motion-clip-playback.js"
-    },
-    "./stepping-turn": {
-      "types": "./dist/stepping-turn.d.ts",
-      "default": "./dist/stepping-turn.js"
     }
   },
   "scripts": {
