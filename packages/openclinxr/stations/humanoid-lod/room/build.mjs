@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { decodedView, glbFromBytes, pruneUnusedResources, serialize, verifyRepack } from "./glb.mjs";
+import { POKE_PROBE_M, castPoses, clothContactVertices } from "./cloth-cover.mjs";
 import { prepareGeometry } from "./geometry.mjs";
 import { prepareTextures } from "./textures.mjs";
 
@@ -73,6 +74,11 @@ function normalizeProfile(input, source) {
     names(region.materialNames, materialNames);
     names(region.fullMaterialNames, materialNames);
   }
+  const clothContact = input.clothContact;
+  assert.ok(clothContact === undefined || clothContact && typeof clothContact === "object"
+    && typeof clothContact.stem === "string" && clothContact.stem
+    && (clothContact.holdM === undefined || Number.isFinite(clothContact.holdM) && clothContact.holdM > 0),
+  "Invalid clothContact");
   const tiers = {};
   for (const [id, defaultsForTier] of Object.entries(defaults)) {
     const supplied = input.tiers?.[id];
@@ -115,7 +121,7 @@ function normalizeProfile(input, source) {
     }
     tiers[id] = tier;
   }
-  return { regions, tiers };
+  return { regions, tiers, ...(clothContact ? { clothContact } : {}) };
 }
 
 function logicalGraph(doc) {
@@ -130,11 +136,11 @@ function morphTotal(doc) {
     .reduce((inner, primitive) => inner + (primitive.targets?.length ?? 0), 0), 0);
 }
 
-export async function makeRoomTier(sourceBytes, source, profile, tier) {
+export async function makeRoomTier(sourceBytes, source, profile, tier, held) {
   const doc = structuredClone(source.doc);
   const geometryViews = new Map();
   const textureViews = new Map();
-  const { primitives, releasedMorphAccessors } = prepareGeometry(source, doc, geometryViews, profile, tier);
+  const { primitives, releasedMorphAccessors } = prepareGeometry(source, doc, geometryViews, profile, tier, held);
   const morphBefore = morphTotal(source.doc);
   const images = await prepareTextures(source, textureViews, tier);
   const replacements = new Map([...geometryViews, ...textureViews]);
@@ -193,8 +199,20 @@ export async function buildRoom({ source, profile, output }) {
     tiers: {},
   };
   const outputs = new Map();
+  // clothContact: hold skin and garment vertices that sit within holdM of each other in any runtime pose. Default: the
+  // depth countBodyThroughCloth probes plus twice the largest tier errorLimit, the most two simplified layers can close
+  // a gap. At the probe depth alone, Robert Hayes's approach gown still reached three more shoulder triangles than full.
+  let held;
+  if (normalized.clothContact) {
+    const holdM = normalized.clothContact.holdM
+      ?? POKE_PROBE_M + 2 * Math.max(...Object.values(normalized.tiers).map(t => t.errorLimit));
+    const poses = castPoses(gltf, normalized.clothContact.stem);
+    held = clothContactVertices(gltf, poses, holdM);
+    receipt.clothContact = { stem: normalized.clothContact.stem, holdM, poses: poses.map(p => p.name),
+      heldVertices: [...held.values()].reduce((sum, rows) => sum + rows.reduce((a, b) => a + b, 0), 0) };
+  }
   for (const [id, config] of Object.entries(normalized.tiers)) {
-    const { bytes, ...details } = await makeRoomTier(sourceBytes, gltf, normalized, config);
+    const { bytes, ...details } = await makeRoomTier(sourceBytes, gltf, normalized, config, held);
     const file = id + ".glb";
     outputs.set(file, bytes);
     receipt.tiers[id] = { file, sha256: sha256(bytes), bytes: bytes.length, ...details };

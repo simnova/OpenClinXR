@@ -17,6 +17,9 @@ const brow = names.filter((n) => /eyebrow/i.test(n));
 const by = (r) => ({ ...Object.fromEntries(hair.map((n) => [n, r])), ...Object.fromEntries(brow.map((n) => [n, 1])) });
 const profile = {
   regions: [],
+  // Hold skin and garment rows that come within 2 x errorLimit of each other in a runtime pose (cloth-cover.mjs):
+  // decimating them pushed Robert Hayes's chest and Kevin's upper sleeve skin through the cloth (lod gate 2026-12-16).
+  clothContact: { stem: src.split("/").pop().replace(/\.glb$/, "") },
   tiers: {
     room: { textureMax: 512, retainRatio: 0.15, errorLimit: 0.01, decimateMaterialNames: decimate, dropMaterialNames: lash,
       retainRatioByMaterial: by(0.6),
