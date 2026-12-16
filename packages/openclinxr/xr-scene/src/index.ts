@@ -47,6 +47,7 @@ export {
   deriveInteriorPreviewCamera,
   loadInfinigenEnvironmentIntoStation,
 } from "./infinigen-station-environment.js";
+export { enableStationXrAtFullQuality } from "./station-xr-renderer.js";
 /** Boot the isolated-subject lab from the #app element and URL spec (probe-only entry). */
 export {
   bootIsolatedSubjectLab,

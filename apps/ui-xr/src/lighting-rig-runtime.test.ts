@@ -9,7 +9,6 @@ import {
   applyLightingRigOverlay,
   applyStationInteriorLightingForEnvironment,
   colorForTemperatureK,
-  enableStationXrAtFullQuality,
   loadLightingRig,
   resolveLightingRigPublicPath,
   rigEnergyToThreeIntensity,
@@ -168,12 +167,5 @@ describe("lighting-rig-runtime (lighting_design -> ui-xr)", () => {
     const spy = vi.spyOn(console, "warn").mockImplementation(() => {});
     expect(colorForTemperatureK(5000)).toBeGreaterThan(0);
     spy.mockRestore();
-  });
-
-  it("enables XR with no fixed foveation (three defaults to 1, maximum)", () => {
-    const xr = { enabled: false, setFoveation: vi.fn() };
-    enableStationXrAtFullQuality({ xr } as unknown as WebGLRenderer);
-    expect(xr.enabled).toBe(true);
-    expect(xr.setFoveation).toHaveBeenCalledExactlyOnceWith(0);
   });
 });

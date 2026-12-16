@@ -246,7 +246,7 @@ import {
   addGeneratedHumanoidRoleContinuityWardrobeCue,
   applyCleanEncounterVisualReviewActorFraming as applyEncounterActorFraming,applyRealGarmentEvidenceSurfaces,
   bootLearnerExamFormFromApi,createVirtualDeviceActorAffordance as buildVirtualDeviceActorAffordance,
-  deriveInteriorPreviewCamera,installStationLayoutView, 
+  deriveInteriorPreviewCamera,enableStationXrAtFullQuality,installStationLayoutView, 
   resolveHumanoidVariantOrCastPath,
   resolveLocalHumanoidRuntimeAssetUrl, sleeveDeformCueForAssetPath
 } from "@openclinxr/xr-scene";
@@ -387,7 +387,7 @@ import {
 } from "./capture-comparator.js";
 import { bootLearnerRuntimeFromAssembledExam, type PinnedEncounterBundleRuntimeTrace, resolveAssembledExamPinnedBundleId } from "./encounter-bundle-boot/index.js";
 import { generatedHumanoidSourceProvenance } from "./generated-humanoid-source-provenance.js";
-import { applyStationInteriorLightingForEnvironment, configureStationRendererToneMapping, enableStationXrAtFullQuality } from "./lighting-rig-runtime.js";
+import { applyStationInteriorLightingForEnvironment, configureStationRendererToneMapping } from "./lighting-rig-runtime.js";
 import {
   type PedsAdaptiveDialogueBranchResolution,
   resolvePedsAdaptiveDialogueBranch,
