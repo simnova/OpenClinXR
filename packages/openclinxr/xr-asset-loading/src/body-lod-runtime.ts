@@ -9,7 +9,7 @@ import { type Camera, type Group, type Object3D, Vector3 } from "three";
 import { createSkinShadeGLTFLoader } from "@openclinxr/xr-scene/skin-shade-loader";
 import { swapHumanoidLodTier } from "./humanoid-lod-swap.js";
 
-/** Provisional until the body-LOD visual gate sets the production thresholds. */
+/** Full to 3 m, approach to 7 m, room beyond: no tier change visible at either switch in the 2026-12-15 ED spouse gate (body-lod-gate-capture.ts). */
 export const BODY_LOD_THRESHOLDS_M = [3.0, 7.0] as const;
 
 const TIER_BY_INDEX = ["full", "approach", "room"] as const satisfies readonly HumanoidLodTier[];
