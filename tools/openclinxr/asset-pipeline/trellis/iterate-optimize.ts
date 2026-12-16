@@ -7,9 +7,9 @@
  * Iter 2: weld then same targets
  * Iter 3: quality-preserving champion + quantize; retarget share only if over preferred
  *
- * Budget policy (Quest 3 research 2026-08-11): Meta native Q3 scene ~1.3–1.8M tris.
- * Prop preferred ≤80k is default good-enough; ≤40k is multi-prop share pressure only.
- * Do not hyperoptimize to lowest tris — prefer highest survival-ok count under preferred.
+ * Optional, non-gating stage. Rendering runs server-side through OpenCloudXR, so no headset
+ * triangle limit applies and no readiness check reads this report. The bands below only rank
+ * rungs: prefer the highest survival-ok count under the preferred band; never hyperoptimize.
  *
  * Usage:
  *   pnpm exec tsx tools/openclinxr/asset-pipeline/trellis/iterate-optimize.ts \
@@ -46,13 +46,13 @@ const RENDER_SCRIPT = path.join(HERE, "bake-probe", "ab_render.py");
 const DEFAULT_BAKE_RES = 512;
 export const ITERATE_OPTIMIZE_HELP = "Usage: iterate-optimize.ts --input <raw.glb> --out <dir> [--bake] [--bake-res <n>] [--target <low.glb>] [--render] [--render-out <png>]\n   or: iterate-optimize.ts --input <raw.glb> --out <dir> --face-preserving [--face-preserving-ratio <r>]";
 
-/** Multi-prop share pressure — not Quest 3 device limit. */
+/** Multi-prop share band (ranking only). */
 const PROP_SHARE = 40_000;
 /** Default good-enough single static prop after grade. */
 const PROP_PREFERRED = 80_000;
 /** Acceptable when few props / grade prefers density. */
 const PROP_ACCEPTABLE = 120_000;
-/** Early partial station / few props — not full multi-actor envelope. */
+/** Upper ranking band before falling back to the smallest survivor. */
 const HARD = 180_000;
 /** Station-share ladder target (legacy language #239/#250). */
 const STATION_SOFT = 60_000;
@@ -776,7 +776,7 @@ async function main() {
       hardSkeleton: HARD,
       stretchOptional: STRETCH,
       note:
-        "Quest 3 native scene ~1.3–1.8M tris (Meta). Prefer ≤80k prop with grade; ≤40k is share pressure only. Not worn-headset evidence.",
+        "Ranking bands for an optional, non-gating optimisation stage; no readiness check reads them. Prefer the highest survival-ok rung ≤80k.",
     },
     rungs,
     champion: champion
@@ -810,10 +810,8 @@ async function main() {
       "meshopt high-error direct targets from TRELLIS raw",
       "weld before simplify",
       "quality-preserving champion under prop preferred (80k)",
-      "not evidence for Quest worn readiness",
     ],
     notEvidenceFor: [
-      "Quest 3 readiness",
       "clinical accuracy",
       "photoreal quality",
       "learner runtime adoption",

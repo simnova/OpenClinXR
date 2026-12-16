@@ -294,7 +294,7 @@ export type EnvironmentGenerationPacket = {
   requiredAssetIds: string[];
   optionalContextAssetIds: string[];
   spatialZones: EnvironmentSpatialZone[];
-  questBudget: ScenarioAssetBudget;
+  stationBudget: ScenarioAssetBudget;
   authoringToolIds: string[];
   sidecarToolIds: string[];
   blockedToolIds: string[];
@@ -583,26 +583,13 @@ export type ScenarioAssetReadiness = {
   productionReadinessLadder?: ScenarioAssetProductionReadinessLadder;
 };
 
+// Station totals are measured and reported, never capped: rendering runs server-side through
+// OpenCloudXR, so headset triangle, texture and draw-call limits do not gate readiness.
 export type ScenarioAssetBudget = {
-  maxVisibleTriangles: number;
-  maxTextureMegabytes: number;
-  maxDrawCalls: number;
   totalTriangles: number;
   totalTextureMegabytes: number;
   totalDrawCalls: number;
   blockers: string[];
-};
-
-const quest3AssetBudget = {
-  maxTriangles: 60000,
-  maxTextureMegabytes: 64,
-  maxDrawCalls: 24,
-};
-
-const quest3StationBudget = {
-  maxVisibleTriangles: 180000,
-  maxTextureMegabytes: 512,
-  maxDrawCalls: 120,
 };
 
 const encounterReadinessManifestTimestamp = "2026-05-25T00:00:00.000Z";
@@ -1086,15 +1073,6 @@ export function evaluateAssetManifest(manifest: AssetManifest): AssetReadiness {
   if (!stages.has("qa_ready")) {
     blockers.push("missing_qa_ready_stage");
   }
-  if (runtimeManifest.geometryBudget && runtimeManifest.geometryBudget.maxTriangles > quest3AssetBudget.maxTriangles) {
-    blockers.push("over_triangle_budget");
-  }
-  if (runtimeManifest.geometryBudget && runtimeManifest.geometryBudget.maxTextureMegabytes > quest3AssetBudget.maxTextureMegabytes) {
-    blockers.push("over_texture_budget");
-  }
-  if (runtimeManifest.geometryBudget && runtimeManifest.geometryBudget.maxDrawCalls > quest3AssetBudget.maxDrawCalls) {
-    blockers.push("over_draw_call_budget");
-  }
   if (!stages.has("optimized")) {
     warnings.push("missing_optimized_stage");
   }
@@ -1217,7 +1195,7 @@ export function buildEnvironmentGenerationPacket(
       requiredAssetIds,
       optionalContextAssetIds,
     ),
-    questBudget: evaluateScenarioAssetBudget(requiredManifests),
+    stationBudget: evaluateScenarioAssetBudget(requiredManifests),
     authoringToolIds,
     sidecarToolIds: toolMatrix.sidecarCandidateToolIds,
     blockedToolIds: toolMatrix.blockedToolIds,
@@ -2254,9 +2232,9 @@ function buildEnvironmentGenerationWorkOrderTasks(packet: EnvironmentGenerationP
     },
     {
       taskId: "export_quest_budget_reports",
-      title: "Export Quest/WebXR budget reports",
+      title: "Export station geometry reports",
       status: "pending",
-      instructions: `Export triangle, texture, draw-call, LOD, and collider evidence against ${packet.questBudget.maxVisibleTriangles} visible triangles, ${packet.questBudget.maxTextureMegabytes} MB textures, and ${packet.questBudget.maxDrawCalls} draw calls.`,
+      instructions: `Export measured triangle, texture, draw-call, LOD, and collider evidence for the station (declared totals: ${packet.stationBudget.totalTriangles} triangles, ${packet.stationBudget.totalTextureMegabytes} MB textures, ${packet.stationBudget.totalDrawCalls} draw calls).`,
       evidenceOutputs: ["quest_budget_report", "texture_budget_report", "collider_simplification_report"],
     },
     {
@@ -2359,13 +2337,9 @@ export function evaluateScenarioAssetBudget(
     && manifests.some((manifest) => measuredTriangleCounts[manifest.assetId] === undefined);
   const blockers = [
     measurementsIncomplete ? "station_triangle_measurements_incomplete" : undefined,
-    totals.totalTriangles > quest3StationBudget.maxVisibleTriangles ? "station_triangle_budget_exceeded" : undefined,
-    totals.totalTextureMegabytes > quest3StationBudget.maxTextureMegabytes ? "station_texture_budget_exceeded" : undefined,
-    totals.totalDrawCalls > quest3StationBudget.maxDrawCalls ? "station_draw_call_budget_exceeded" : undefined,
   ].filter((blocker): blocker is string => typeof blocker === "string");
 
   return {
-    ...quest3StationBudget,
     ...totals,
     blockers,
   };

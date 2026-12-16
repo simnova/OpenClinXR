@@ -384,7 +384,7 @@ function renderAssetReleaseLadderReplayProjection(summary: NonNullable<ReviewRep
           `${projection.blockedAssetCount} blocked`,
           `${projection.missingRequiredAssetCount} missing required`,
           `${projection.blockerCount} blockers`,
-          `station budget ${projection.stationBudgetStatus}`,
+          `station measurements ${projection.stationBudgetStatus}`,
           `sample blocked assets ${sampleBlockedAssets}`,
           `runtime ${String(projection.runtimeExecutionAllowed)}`,
           `learner ${String(projection.learnerLaunchAllowed)}`,

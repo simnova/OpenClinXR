@@ -162,10 +162,6 @@ export type AssetProductionReadinessReport = {
   optimizationEvidence: ScenarioOptimizationEvidence;
   runtimeBudget: {
     singleAssetPackGlbBytes: number;
-    targetStationBundleMb: 80;
-    maxVisibleTriangles: 180000;
-    maxDrawCalls: 120;
-    maxTextureMemoryMb: 512;
     multiActorBudgetObserved: boolean;
     blockers: string[];
   };
@@ -449,10 +445,6 @@ export function validateAssetProductionReadinessReport(value: unknown): Validati
   requireRecord(value["runtimeBudget"], "/runtimeBudget", errors);
   if (isRecord(value["runtimeBudget"])) {
     requireNumber(value["runtimeBudget"]["singleAssetPackGlbBytes"], "/runtimeBudget/singleAssetPackGlbBytes", errors);
-    requireLiteral(value["runtimeBudget"]["targetStationBundleMb"], 80, "/runtimeBudget/targetStationBundleMb", errors);
-    requireLiteral(value["runtimeBudget"]["maxVisibleTriangles"], 180000, "/runtimeBudget/maxVisibleTriangles", errors);
-    requireLiteral(value["runtimeBudget"]["maxDrawCalls"], 120, "/runtimeBudget/maxDrawCalls", errors);
-    requireLiteral(value["runtimeBudget"]["maxTextureMemoryMb"], 512, "/runtimeBudget/maxTextureMemoryMb", errors);
     requireBoolean(value["runtimeBudget"]["multiActorBudgetObserved"], "/runtimeBudget/multiActorBudgetObserved", errors);
     requireStringArray(value["runtimeBudget"]["blockers"], "/runtimeBudget/blockers", errors);
   }
@@ -649,9 +641,6 @@ function validateStationBudgetEvidence(value: unknown, pathName: string, errors:
   requireNumber(value["requiredAssetCount"], `${pathName}/requiredAssetCount`, errors);
   requireRecord(value["budget"], `${pathName}/budget`, errors);
   if (isRecord(value["budget"])) {
-    requireNumber(value["budget"]["maxVisibleTriangles"], `${pathName}/budget/maxVisibleTriangles`, errors);
-    requireNumber(value["budget"]["maxTextureMegabytes"], `${pathName}/budget/maxTextureMegabytes`, errors);
-    requireNumber(value["budget"]["maxDrawCalls"], `${pathName}/budget/maxDrawCalls`, errors);
     requireNumber(value["budget"]["totalTriangles"], `${pathName}/budget/totalTriangles`, errors);
     requireNumber(value["budget"]["totalTextureMegabytes"], `${pathName}/budget/totalTextureMegabytes`, errors);
     requireNumber(value["budget"]["totalDrawCalls"], `${pathName}/budget/totalDrawCalls`, errors);
@@ -951,7 +940,7 @@ function buildProofLanes(
       "multi-actor station budget",
       "Quest frame budget",
       "draw-call and texture-memory budget",
-    ], "multi_actor_quest_budget_missing"),
+    ], "multi_actor_station_measurement_missing"),
   };
 }
 
@@ -969,12 +958,8 @@ function inspectRuntimeBudget(
 ): AssetProductionReadinessReport["runtimeBudget"] {
   return {
     singleAssetPackGlbBytes: blenderSmoke.output.glbBytes,
-    targetStationBundleMb: 80,
-    maxVisibleTriangles: 180000,
-    maxDrawCalls: 120,
-    maxTextureMemoryMb: 512,
     multiActorBudgetObserved,
-    blockers: multiActorBudgetObserved ? [] : ["multi_actor_quest_budget_missing"],
+    blockers: multiActorBudgetObserved ? [] : ["multi_actor_station_measurement_missing"],
   };
 }
 

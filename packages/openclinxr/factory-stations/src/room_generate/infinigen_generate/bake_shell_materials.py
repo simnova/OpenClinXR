@@ -34,8 +34,9 @@
 # keeps base colour on the albedo layout). Runtime lighting stays runtime: no
 # light is added and no light contributes.
 #
-# Texture budget (decoded RGBA8 x1.33 mips, ward GLB <= 56 MB; 8 MB of the
-# 64 MB quest3AssetBudget reserved for fixtures):
+# Texture sizing (decoded RGBA8 x1.33 mips, ward GLB <= 56 MB). The 56 MB figure
+# came from the retired 64 MB Quest per-asset cap; it no longer gates readiness
+# (OpenCloudXR renders server-side) and is kept only as this bake's sizing:
 #   albedo floor 2048^2 (16 MB) + wall/ceiling/trim 1024^2 x3 (12 MB)
 #     + other 512^2 (1 MB) = 29 (skirting carries NO albedo image -- a flat
 #     pinned Base Color scalar -- so it adds nothing here)

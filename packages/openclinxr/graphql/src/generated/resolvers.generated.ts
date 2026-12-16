@@ -556,9 +556,6 @@ export type Scenario = {
 export type ScenarioAssetBudget = {
   __typename?: 'ScenarioAssetBudget';
   blockers: Array<Scalars['String']['output']>;
-  maxDrawCalls: Scalars['Int']['output'];
-  maxTextureMegabytes: Scalars['Int']['output'];
-  maxVisibleTriangles: Scalars['Int']['output'];
   totalDrawCalls: Scalars['Int']['output'];
   totalTextureMegabytes: Scalars['Int']['output'];
   totalTriangles: Scalars['Int']['output'];
@@ -1333,9 +1330,6 @@ export type ScenarioResolvers<ContextType = any, ParentType extends ResolversPar
 
 export type ScenarioAssetBudgetResolvers<ContextType = any, ParentType extends ResolversParentTypes['ScenarioAssetBudget'] = ResolversParentTypes['ScenarioAssetBudget']> = {
   blockers?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
-  maxDrawCalls?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
-  maxTextureMegabytes?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
-  maxVisibleTriangles?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   totalDrawCalls?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   totalTextureMegabytes?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   totalTriangles?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;

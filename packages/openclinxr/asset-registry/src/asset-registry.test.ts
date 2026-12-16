@@ -83,7 +83,7 @@ const edChestPainEquipmentAssetIds = [
 ];
 
 describe("asset registry", () => {
-  it("marks approved Quest-budgeted placeholder assets as dev ready but not production ready", () => {
+  it("marks approved placeholder assets as dev ready but not production ready", () => {
     const patient = requireManifest(createEdChestPainPlaceholderManifests(), 0);
     const readiness = evaluateAssetManifest(patient);
 
@@ -271,49 +271,48 @@ describe("asset registry", () => {
     ]);
   });
 
-  it("blocks scenario readiness when aggregate Quest station budgets are exceeded", () => {
-    const registry = new InMemoryAssetRegistry();
-    const baseManifests = createEdChestPainPlaceholderManifests()
+  it("keeps readiness independent of headset triangle, texture and draw-call limits", () => {
+    // OpenCloudXR renders server-side, so totals far above any Quest 3 figure must not block.
+    const manifests = createEdChestPainPlaceholderManifests()
       .slice(0, 3)
       .map((manifest) => ({
         ...manifest,
         geometryBudget: {
           ...manifest.geometryBudget,
-          maxTriangles: 80000,
+          maxTriangles: 2_000_000,
+          maxTextureMegabytes: 4096,
+          maxDrawCalls: 500,
         },
       }));
-    const extraActor: AssetManifest = {
-      ...requireManifest(baseManifests, 0),
-      assetId: "spouse_anna_hayes_character",
-      displayName: "Anna Hayes spouse character",
-      description: "Additional family member actor for interruption and emotional-pressure testing.",
-      tags: ["family", "interruption"],
-    };
-
-    for (const manifest of [...baseManifests, extraActor]) {
+    const registry = new InMemoryAssetRegistry();
+    for (const manifest of manifests) {
       registry.upsert(manifest);
     }
-
-    const readiness = registry.evaluateScenarioReadiness({
+    const scenario = {
       ...edChestPainScenario,
-      assetNeeds: [...baseManifests, extraActor].map((manifest) => ({
+      assetNeeds: manifests.map((manifest) => ({
         assetId: manifest.assetId,
         assetType: manifest.kind,
         description: manifest.description,
         licenseStatus: "placeholder-approved",
       })),
-    });
+    };
 
-    expect(readiness.devReady).toBe(false);
+    const readiness = registry.evaluateScenarioReadiness(scenario);
+
+    expect(manifests.map((manifest) => evaluateAssetManifest(manifest).blockers)).toEqual([[], [], []]);
+    expect(readiness.blockedAssets).toEqual([]);
+    expect(readiness.devReady).toBe(true);
     expect(readiness.stationBudget).toEqual({
-      maxVisibleTriangles: 180000,
-      maxTextureMegabytes: 512,
-      maxDrawCalls: 120,
-      totalTriangles: 240000,
-      totalTextureMegabytes: 72,
-      totalDrawCalls: 24,
-      blockers: ["station_triangle_budget_exceeded"],
+      totalTriangles: 6_000_000,
+      totalTextureMegabytes: 12288,
+      totalDrawCalls: 1500,
+      blockers: [],
     });
+    // The measurement-completeness blocker is not a headset limit and still fires.
+    const partial = registry.evaluateScenarioReadiness(scenario, { [manifests[0]!.assetId]: 10 });
+    expect(partial.stationBudget.blockers).toEqual(["station_triangle_measurements_incomplete"]);
+    expect(partial.devReady).toBe(false);
   });
 
   it("derives scenario optimization evidence from manifest-level slots", () => {
@@ -1375,7 +1374,7 @@ describe("asset registry", () => {
     ]);
     expect(packet.requiredAssetIds).toEqual(edChestPainRequiredAssetIds);
     expect(packet.optionalContextAssetIds).toEqual([]);
-    expect(packet.questBudget).toMatchObject({
+    expect(packet.stationBudget).toMatchObject({
       blockers: [],
       totalTriangles: 108000,
       totalTextureMegabytes: 152,

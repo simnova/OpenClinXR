@@ -304,7 +304,7 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
               {productionReadinessLadder.productionReady ? "release ready" : "release blocked"}
             </Tag>
             <Tag color={productionReadinessLadder.stationBudget.blockers.length === 0 ? "green" : "red"}>
-              {productionReadinessLadder.stationBudget.blockers.length === 0 ? "budget clear" : "budget blocked"}
+              {productionReadinessLadder.stationBudget.blockers.length === 0 ? "station measurements complete" : "station measurements incomplete"}
             </Tag>
           </div>
           <ol className="compact-list">

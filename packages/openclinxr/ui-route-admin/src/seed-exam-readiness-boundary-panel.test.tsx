@@ -180,9 +180,6 @@ function scenarioReadiness(scenarioId: string, assetIds: string[]): ScenarioAsse
     devReady: true,
     productionReady: false,
     stationBudget: {
-      maxVisibleTriangles: 180000,
-      maxTextureMegabytes: 512,
-      maxDrawCalls: 120,
       totalTriangles: 48000,
       totalTextureMegabytes: 72,
       totalDrawCalls: 24,
@@ -200,9 +197,6 @@ function scenarioReadiness(scenarioId: string, assetIds: string[]): ScenarioAsse
       missingRequiredAssetIds: [],
       blockers: assetIds.map((assetId) => `${assetId}:visual_clinical_critique_missing`),
       stationBudget: {
-        maxVisibleTriangles: 180000,
-        maxTextureMegabytes: 512,
-        maxDrawCalls: 120,
         totalTriangles: 48000,
         totalTextureMegabytes: 72,
         totalDrawCalls: 24,

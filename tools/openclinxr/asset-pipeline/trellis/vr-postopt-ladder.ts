@@ -4,8 +4,9 @@
  * Prefer factory:trellis:optimize (iterate-optimize.ts) for production champions —
  * high-error direct targets + quality-preserving band selection.
  *
- * Bands (skill trellis-vr-equipment-optimize, Quest 3 research 2026-08-11):
- *   prop share ≤40k · preferred ≤80k · acceptable ≤120k · skeleton hard ≤180k
+ * Optional, non-gating stage: rendering runs server-side through OpenCloudXR, so no headset
+ * triangle limit applies. Ranking bands (skill trellis-vr-equipment-optimize):
+ *   prop share ≤40k · preferred ≤80k · acceptable ≤120k · upper band ≤180k
  * Chain ladders often plateau ~59k on hard-surface packs (still under preferred).
  * No GPU re-bake.
  *
@@ -22,9 +23,9 @@ import { simplify } from "@gltf-transform/functions";
 import { MeshoptSimplifier } from "meshoptimizer";
 
 const RATIOS = [0.1, 0.05, 0.03, 0.02, 0.015, 0.01, 0.0075, 0.005];
-/** Multi-prop share pressure (not Quest 3 device limit). */
+/** Multi-prop share band (ranking only). */
 const SOFT = 40_000;
-/** Early partial station / few props. */
+/** Upper ranking band. */
 const HARD = 180_000;
 /** Preferred single-prop stop (documented; chain may land ~59k under this). */
 const PROP_PREFERRED = 80_000;
@@ -165,7 +166,7 @@ async function main() {
     propShare: SOFT,
     propPreferred: PROP_PREFERRED,
     hardSkeleton: HARD,
-    note: "Chain-ratio baseline ladder. Prefer factory:trellis:optimize for champions. Preferred ≤80k; share ≤40k; skeleton hard ≤180k. Quest 3 scene class ~1.3–1.8M (Meta native).",
+    note: "Chain-ratio baseline ladder. Prefer factory:trellis:optimize for champions. Optional, non-gating ranking bands: preferred ≤80k; share ≤40k; upper ≤180k.",
     rungs,
     bestUnderPropPreferred: Boolean(bestPreferred),
     bestPreferred: bestPreferred ?? null,
@@ -174,7 +175,7 @@ async function main() {
     bestUnderHardCeiling: Boolean(bestHard),
     bestHard: bestHard ?? null,
     claimScope: ["meshopt post-opt ladder after multi-view TRELLIS bake"],
-    notEvidenceFor: ["Quest 3 worn readiness", "clinical accuracy", "learner runtime adoption"],
+    notEvidenceFor: ["clinical accuracy", "learner runtime adoption"],
   };
   writeFileSync(path.join(out, "vr-ladder-report.json"), JSON.stringify(report, null, 2) + "\n");
   console.log(

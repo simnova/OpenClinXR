@@ -793,7 +793,7 @@ describe("EnvironmentGenerationQueuePanel", () => {
     expect(panel).toHaveTextContent("Runtime realism evidence input review decisions: 2 decisions; reviewed 1; held 1; sample inputs runtime-realism-evidence-input:patient_maya_johnson_v1, visual-qa-evidence-input:pulse_oximeter_equipment; provider false; runtime false; learner false; Quest false; metadata_only_runtime_realism_evidence_input_review_decisions");
     expect(panel).toHaveTextContent("Runtime visual evidence attachment summary: reviewed metadata-only 1; held metadata-only 1; attached runtime evidence 0; attached visual QA evidence 0; blockers runtime_realism_evidence_not_attached_to_encounter_bundle, visual_qa_evidence_not_attached_to_encounter_bundle; runtime false; learner false; Quest false; runtime_visual_evidence_attachment_summary_metadata_only_until_artifacts_attach");
     expect(panel).toHaveTextContent("Runtime visual evidence attachment record: 1 metadata-only refs; runtime refs 1; visual QA refs 0; accepted refs runtime-realism-evidence-input:patient_maya_johnson_v1 -> runtime-evidence://local-browser/patient-gaze-expression; provider false; runtime false; learner false; Quest false; metadata_only_runtime_visual_evidence_attachment_refs_not_launch_evidence");
-    expect(panel).toHaveTextContent("Asset release ladder replay projection: 9 assets; release-ladder complete 2; blocked 7; missing required 0; blockers 8; station budget ready; sample blocked assets patient_maya_johnson_v1:provenance_license; runtime false; learner false; Quest false; production false; summary_only_asset_release_ladder_replay_projection_not_release_readiness");
+    expect(panel).toHaveTextContent("Asset release ladder replay projection: 9 assets; release-ladder complete 2; blocked 7; missing required 0; blockers 8; station measurements ready; sample blocked assets patient_maya_johnson_v1:provenance_license; runtime false; learner false; Quest false; production false; summary_only_asset_release_ladder_replay_projection_not_release_readiness");
     expect(panel).toHaveTextContent("Runtime visual evidence attachment actions: attach_runtime_realism_evidence_refs available (1 inputs; reviewed 1; held 0; attached 0; runtime false; learner false), attach_visual_qa_evidence_refs available (1 inputs; reviewed 0; held 1; attached 0; runtime false; learner false); provider false; runtime false; learner false; Quest false; metadata_only_runtime_visual_evidence_attachment_actions");
     expect(panel).toHaveTextContent("Runtime evidence capture scaffold: 3 runtime candidates; 9 visual QA candidates; submit candidates 12; candidate refs runtime-realism-evidence-input:patient_maya_johnson_v1 -> runtime-evidence://metadata-only/local-capture-scaffold/peds_asthma_parent_anxiety_v1/patient_maya_johnson_v1; provider false; runtime false; learner false; Quest false; metadata_only_runtime_evidence_capture_scaffold_not_runtime_or_visual_evidence");
     expect(panel).toHaveTextContent(
@@ -1364,10 +1364,7 @@ function environmentGenerationQueueFixture(): EnvironmentGenerationQueue {
             clinicalFidelityNotes: ["Readable low-poly silhouettes."],
           },
         ],
-        questBudget: {
-          maxVisibleTriangles: 180000,
-          maxTextureMegabytes: 512,
-          maxDrawCalls: 120,
+        stationBudget: {
           totalTriangles: 60000,
           totalTextureMegabytes: 80,
           totalDrawCalls: 28,

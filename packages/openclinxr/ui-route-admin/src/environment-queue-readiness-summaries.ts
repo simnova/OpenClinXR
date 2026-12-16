@@ -82,7 +82,7 @@ export function summarizeAssetReleaseLadderReplayProjection(readiness: ScenarioS
     .slice(0, 3)
     .map((asset) => `${asset.assetId}:${asset.firstBlockedStep ?? "blocked"}`)
     .join(", ") || "no blocked assets";
-  return `Asset release ladder replay projection: ${summary.assetCount} assets; release-ladder complete ${summary.productionReadyAssetCount}; blocked ${summary.blockedAssetCount}; missing required ${summary.missingRequiredAssetCount}; blockers ${summary.blockerCount}; station budget ${summary.stationBudgetStatus}; sample blocked assets ${sampleBlockedAssets}; runtime ${String(summary.runtimeExecutionAllowed)}; learner ${String(summary.learnerLaunchAllowed)}; Quest ${String(summary.questEvidenceRefreshAllowed)}; production ${String(summary.productionAssetReadinessClaimed)}; ${summary.claimBoundary}`;
+  return `Asset release ladder replay projection: ${summary.assetCount} assets; release-ladder complete ${summary.productionReadyAssetCount}; blocked ${summary.blockedAssetCount}; missing required ${summary.missingRequiredAssetCount}; blockers ${summary.blockerCount}; station measurements ${summary.stationBudgetStatus}; sample blocked assets ${sampleBlockedAssets}; runtime ${String(summary.runtimeExecutionAllowed)}; learner ${String(summary.learnerLaunchAllowed)}; Quest ${String(summary.questEvidenceRefreshAllowed)}; production ${String(summary.productionAssetReadinessClaimed)}; ${summary.claimBoundary}`;
 }
 
 export function summarizeRuntimeVisualEvidenceAttachmentActions(readiness: ScenarioSceneGenerationRequestPublicationReadiness): string {

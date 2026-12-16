@@ -81,7 +81,7 @@ describe("FacultyReviewDecisionPanel", () => {
     expect(assetReleaseLadderContext).toHaveTextContent("9 assets");
     expect(assetReleaseLadderContext).toHaveTextContent("2 release-ladder complete");
     expect(assetReleaseLadderContext).toHaveTextContent("7 blocked");
-    expect(assetReleaseLadderContext).toHaveTextContent("station budget ready");
+    expect(assetReleaseLadderContext).toHaveTextContent("station measurements ready");
     expect(assetReleaseLadderContext).toHaveTextContent("patient_robert_hayes_character:provenance_license");
     expect(assetReleaseLadderContext).toHaveTextContent("runtime false");
     expect(assetReleaseLadderContext).toHaveTextContent("learner false");

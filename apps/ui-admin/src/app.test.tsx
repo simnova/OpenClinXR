@@ -718,9 +718,6 @@ function fakeProductionReadinessLadder(scenarioId: string, assetIds: string[]) {
     missingRequiredAssetIds: [],
     blockers: assetIds.map((assetId) => `${assetId}:visual_clinical_critique_missing`),
     stationBudget: {
-      maxVisibleTriangles: 180000,
-      maxTextureMegabytes: 512,
-      maxDrawCalls: 120,
       totalTriangles: 48000,
       totalTextureMegabytes: 72,
       totalDrawCalls: 24,
@@ -2038,9 +2035,6 @@ function fakeControlPlaneClient(): AdminControlPlaneClient & FacultyCompileLockC
         devReady: true,
         productionReady: false,
         stationBudget: {
-          maxVisibleTriangles: 180000,
-          maxTextureMegabytes: 512,
-          maxDrawCalls: 120,
           totalTriangles: 48000,
           totalTextureMegabytes: 72,
           totalDrawCalls: 24,

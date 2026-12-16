@@ -1,9 +1,11 @@
 ---
 name: trellis-vr-equipment-optimize
-description: Use when optimizing TRELLIS Metal equipment GLBs for WebXR/Quest budgets, multi-view Grok packs, factory:trellis:bake, or post-opt ladders. Codifies measured findings (photoreal vs hard-surface packs, meshopt plateaus, multi-view conditioning) and the proven iteration loop for VR prop budgets.
+description: Use when optimizing TRELLIS Metal equipment GLBs (optional, non-gating stage), multi-view Grok packs, factory:trellis:bake, or post-opt ladders. Codifies measured findings (photoreal vs hard-surface packs, meshopt plateaus, multi-view conditioning) and the proven iteration loop for VR prop budgets.
 ---
 
 # TRELLIS VR Equipment Optimize
+
+Operator order 2026-12-16: the Quest station budget gate is retired. Rendering runs server-side through OpenCloudXR (1792x1792 per eye, 4x MSAA), so headset triangle, texture and draw-call limits do not apply to assets and no readiness check reads the optimizer's bands. Optimisation is an optional stage; the Quest 3 tables below are historical context.
 
 Use this skill for OpenClinXR **equipment** generation via TRELLIS Metal → meshopt/post-opt → grade, when the goal is a **learner-visible prop under station budgets**, not photoreal product photography.
 

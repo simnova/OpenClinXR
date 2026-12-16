@@ -194,7 +194,7 @@ For MakeHuman-derived assets the safer factual basis is the **asset** licence, n
 | Tool | Why |
 |---|---|
 | **TRELLIS** | Core is MIT, but `diffoctreerast` and the Inria gaussian-splatting family are **research / non-commercial**. Also requires CUDA, which this workstation does not have. |
-| **Infinigen** (whole rooms) | BSD-3-Clause and licence-clean. Blocked on **geometry**, not licence: ~15.5M triangles against a 180,000 per-station budget. Its `infinigen_gpl` submodule is snow and particles, and is not on the indoor path. |
+| **Infinigen** (whole rooms) | BSD-3-Clause and licence-clean. Was blocked on **geometry**, not licence: ~15.5M triangles against a 180,000 per-station Quest budget that was retired 2026-12-16 (OpenCloudXR renders server-side). Its `infinigen_gpl` submodule is snow and particles, and is not on the indoor path. |
 
 ### Permissive, no gate
 

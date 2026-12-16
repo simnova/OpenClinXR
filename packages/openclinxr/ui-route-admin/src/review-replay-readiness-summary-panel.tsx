@@ -188,7 +188,7 @@ export function ReviewReplayReadinessSummaryPanel({
               detail={summary.assetReleaseLadderReplayProjection.blockerIds.slice(0, 4).join(", ") || "none"}
             />
             <ReviewReplayReadinessMetric
-              label={`station budget ${summary.assetReleaseLadderReplayProjection.stationBudgetStatus}`}
+              label={`station measurements ${summary.assetReleaseLadderReplayProjection.stationBudgetStatus}`}
               detail={`${summary.assetReleaseLadderReplayProjection.missingRequiredAssetCount} missing required assets`}
             />
             <ReviewReplayReadinessMetric

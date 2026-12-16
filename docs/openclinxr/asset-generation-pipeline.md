@@ -83,10 +83,9 @@ First implementation status:
 - `packages/openclinxr/asset-registry` implements `AssetManifest`, `InMemoryAssetRegistry`, `evaluateAssetManifest`, `createEdChestPainPlaceholderManifests`, and `createScenarioPlaceholderManifests`.
 - The first registry gate blocks assets with `copyleft_blocked`, `unknown`, or review-required license posture.
 - The first registry gate blocks assets that have not reached `qa_ready`.
-- The first registry gate blocks Quest 3 assets over initial triangle, texture-memory, or draw-call budgets.
-- The first registry gate also sums required station assets and blocks aggregate Quest 3 station bundles over 180,000 visible triangles, 512 MB texture memory, or 120 draw calls.
+- The registry sums triangle, texture-memory and draw-call totals for each station and reports them. Neither per-asset nor station totals gate readiness: rendering runs server-side through OpenCloudXR (operator order 2026-12-16), so Quest 3 headset limits do not apply. An incomplete set of measured triangle counts still blocks (`station_triangle_measurements_incomplete`).
 - ED chest pain placeholder manifests now cover the patient character, nurse character, and ED exam bay environment.
-- The generic placeholder-manifest factory can materialize dev-ready, production-blocked manifests from every seed-bank scenario `assetNeeds` entry, allowing all 12 stations to be checked against Quest budgets before real asset generation.
+- The generic placeholder-manifest factory can materialize dev-ready, production-blocked manifests from every seed-bank scenario `assetNeeds` entry, allowing all 12 stations to be checked for readiness before real asset generation.
 - These placeholders are runtime scaffolding only; they are not production clinical realism assets.
 - The registry now includes a machine-checkable authoring tool matrix for Anny, Blender, MakeHuman outputs, Mesh2Motion, SkinTokens/TokenRig, StableGen, and Audio2Face. The matrix keeps authoring-time tools out of the production runtime, marks SkinTokens as a reviewed GPU sidecar candidate, and blocks StableGen until an explicit license exception exists.
 
@@ -115,14 +114,6 @@ First implementation status:
     "room_kit": ["stretcher", "monitor", "iv_pole", "ecg_cart", "privacy_curtain", "wall_oxygen"],
     "lighting": "baked_fluorescent_ed",
     "audio_bed": ["ed_ambient_low", "distant_monitor_beep"]
-  },
-  "budgets": {
-    "max_station_bundle_mb": 80,
-    "max_visible_triangles": 180000,
-    "max_draw_calls": 120,
-    "max_texture_memory_mb": 512,
-    "target_fps": 72,
-    "stretch_fps": 90
   }
 }
 ```

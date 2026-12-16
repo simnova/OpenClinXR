@@ -145,9 +145,6 @@ type ScenarioAssetProductionReadinessLadder {
 }
 
 type ScenarioAssetBudget {
-  maxVisibleTriangles: Int!
-  maxTextureMegabytes: Int!
-  maxDrawCalls: Int!
   totalTriangles: Int!
   totalTextureMegabytes: Int!
   totalDrawCalls: Int!
