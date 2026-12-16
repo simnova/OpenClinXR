@@ -418,6 +418,8 @@ function preserveMorph(source, primitive, count, locks, referenced) {
   }
 }
 
+const LOCK_LOST = "candidate-did-not-preserve-protected-vertices-and-triangles";
+
 function simplify(source, primitive, regions, tier, indices, count) {
   const position = readRows(source, source.doc.accessors[primitive.attributes.POSITION]);
   const referenced = new Uint8Array(count);
@@ -454,7 +456,7 @@ function simplify(source, primitive, regions, tier, indices, count) {
     seen[a] = seen[b] = seen[c] = 1;
   }
   if (required.size || locks.some((active,v) => active && !seen[v])) {
-    return { reason: "candidate-did-not-preserve-protected-vertices-and-triangles", protectedTriangles };
+    return { reason: LOCK_LOST, protectedTriangles };
   }
   if (!candidate.length || candidate.length >= indices.length) {
     return { reason: "error-limit-or-mesh-boundaries-prevented-reduction", protectedTriangles };
@@ -537,7 +539,15 @@ export function prepareGeometry(source, doc, replacements, profile, tier) {
         "Malformed indexed triangles");
       const regions = profile.regions.filter(region => (!region.meshNames || region.meshNames.includes(mesh.name))
         && (!region.materialNames || region.materialNames.includes(material)));
-      const outcome = simplify(source, docPrimitive, regions, { ...tier, retainRatio }, indices, positions.count);
+      // With only the kept morph vertices locked, simplification can strip every triangle from one of them and the
+      // primitive falls back to source geometry. Retry with every source morph vertex locked, as approach does:
+      // Robert Hayes's room skin otherwise kept 8,345 triangles where approach kept 4,089, and room outranked approach.
+      let outcome = simplify(source, docPrimitive, regions, { ...tier, retainRatio }, indices, positions.count);
+      let lockedSourceMorphs = false;
+      if (outcome.reason === LOCK_LOST && docPrimitive.targets?.length !== p.targets?.length) {
+        outcome = simplify(source, p, regions, { ...tier, retainRatio }, indices, positions.count);
+        lockedSourceMorphs = true;
+      }
       if (!outcome.candidate) { unchanged(outcome.reason, outcome.protectedTriangles); continue; }
       const ids = [...new Set([...Object.values(docPrimitive.attributes),
         ...(docPrimitive.targets ?? []).flatMap(Object.values)])];
@@ -580,6 +590,7 @@ export function prepareGeometry(source, doc, replacements, profile, tier) {
       primitives.push({ ...entries, before, after: payload.length / 3, algorithmError: outcome.error,
         protectedTriangles: outcome.protectedTriangles, sourceVertices: positions.count,
         vertices: compacted?.vertices ?? positions.count, reason: "simplified",
+        ...(lockedSourceMorphs ? { lockedSourceMorphs } : {}),
         ...(morphTargets ? { morphTargets } : {}) });
     }
   }

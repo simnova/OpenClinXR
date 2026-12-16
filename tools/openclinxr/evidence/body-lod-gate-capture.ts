@@ -443,10 +443,7 @@ async function run(options: CliOptions): Promise<void> {
       }
     }
 
-    const catalogPath = path.join(
-      REPO_ROOT,
-      "apps/ui-xr/public/generated-humanoids/lod/mpfb-family-partner-adult/manifest.json",
-    );
+    const catalogPath = path.join(REPO_ROOT, "apps/ui-xr/public/generated-humanoids/lod", captures[0]!.readback.stem, "manifest.json");
     const catalog = JSON.parse(await readFile(catalogPath, "utf8")) as {
       tiers: Record<"full" | "approach" | "room", { triangles: number }>;
     };
