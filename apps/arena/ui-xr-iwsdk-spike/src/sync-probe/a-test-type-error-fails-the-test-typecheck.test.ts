@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve as pathResolve } from "node:path";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
@@ -79,17 +79,36 @@ function runConfig(config: string): string {
 
 describe("a test-type error fails the test typecheck", () => {
   it("T1 RED: pilot config reports TS2305/TS2614 for the fixture, current config reports nothing", () => {
-    const tmpDir = join(HERE, `tmp-c4tsc-${process.pid}`);
+    const tempRoot = join(PKG_ROOT, ".turbo");
+    mkdirSync(tempRoot, { recursive: true });
+    const tmpDir = mkdtempSync(join(tempRoot, "c4tsc-"));
     const fixture = join(tmpDir, FIXTURE_NAME);
-    mkdirSync(tmpDir, { recursive: true });
+    const fixtureConfig = join(tmpDir, "tsconfig.json");
     try {
+      const fixtureRelativeToSrc = relative(join(PKG_ROOT, "src"), fixture);
+      expect(
+        fixtureRelativeToSrc.startsWith("..") || isAbsolute(fixtureRelativeToSrc),
+        "the deliberately invalid fixture must stay outside the package src tree",
+      ).toBe(true);
+
       writeFileSync(
         fixture,
         `import type { ${NON_EXPORT} } from "@openclinxr/xr-sync-client/headset";\n` +
           `export const broken: ${NON_EXPORT} = 1 as never;\n`,
       );
+      writeFileSync(
+        fixtureConfig,
+        JSON.stringify(
+          {
+            extends: join(PKG_ROOT, "tsconfig.test.json"),
+            files: [fixture],
+          },
+          null,
+          2,
+        ),
+      );
 
-      const testOut = runConfig("tsconfig.test.json");
+      const testOut = runConfig(fixtureConfig);
       const currentOut = runConfig("tsconfig.json");
 
       const testLines = testOut.split("\n").filter((l) => l.includes(FIXTURE_NAME));
