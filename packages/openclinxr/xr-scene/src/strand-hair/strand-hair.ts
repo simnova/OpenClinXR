@@ -79,6 +79,13 @@ function glslFloat(v: number): string {
 export const SKULL_SHADOW_PENUMBRA_M = 0.0035;
 /** Compensates the normalised-ellipsoid ambient approximation against the shipped bob response. */
 export const SKULL_AMBIENT_COMPENSATION = 1.3;
+/** Transmittance cap: one visual surface layer cannot exceed this escape probability; sparse tips do not saturate to 1. */
+export const HAIR_TRANSMITTANCE_CAP = 0.38;
+/** Root darkening floor: proximal strands are shadowed by scalp mass (see occlusion term), rootAO only adds the contact gradient. */
+export const ROOT_AO_FLOOR = 0.7;
+/** Ambient/multi-scatter floor next to the body (neck/shoulder capsules); full value 5 cm clear of the body. */
+export const BODY_OCCLUSION_FLOOR = 0.5;
+export const BODY_OCCLUSION_RANGE_M = 0.04;
 
 function smoothstep01(x: number): number {
   const t = Math.min(Math.max(x, 0), 1);
@@ -260,6 +267,7 @@ out vec3 vViewPos;
 out vec3 vTangentV;
 out vec3 vNormalV;
 out vec3 vSkullQ;
+out vec3 vHeadPos;
 out vec3 vOccP;
 out vec3 vOccM;
 out float vT;
@@ -283,6 +291,7 @@ void main() {
   vec3 radial = p - uSkullC + vec3(0.0, 1e-7, 0.0);
   vNormalV = normalize(mat3(modelViewMatrix) * normalize(radial));
   vSkullQ = radial / uSkullR;
+  vHeadPos = p;
   vec3 uvw = clamp((p - uOccMin) / uOccSize, 0.0, 1.0);
   vOccP = texture(uOccPlus, uvw).rgb;
   vOccM = texture(uOccMinus, uvw).rgb;
@@ -312,11 +321,15 @@ uniform samplerCube uEnvCube;
 uniform int uEnvMode;
 uniform float uEnvIntensity;
 uniform vec3 uSkullR;
+uniform int uBodyCapsuleCount;
+uniform vec4 uBodyCapsuleA[6];
+uniform vec3 uBodyCapsuleB[6];
 
 in vec3 vViewPos;
 in vec3 vTangentV;
 in vec3 vNormalV;
 in vec3 vSkullQ;
+in vec3 vHeadPos;
 in vec3 vOccP;
 in vec3 vOccM;
 in float vT;
@@ -354,7 +367,38 @@ float hairSkullVisibility(vec3 q, vec3 Lh) {
 // blocks half the weighted sky at its surface and smoothly vanishes with distance.
 float hairSkullSky(vec3 q) {
   float distance2 = max(dot(q, q), 1.0);
-  return ${glslFloat(SKULL_AMBIENT_COMPENSATION)} * (1.0 - 0.5 / distance2);
+  float sky = ${glslFloat(SKULL_AMBIENT_COMPENSATION)} * (1.0 - 0.5 / distance2);
+  // Hair hanging below the skull centre is lit by body and ground bounce, so its
+  // ambient compensation stays at the on-skull value instead of rising toward unoccluded sky.
+  return q.y < 0.0 ? min(sky, ${glslFloat(SKULL_AMBIENT_COMPENSATION)} * 0.5) : sky;
+}
+
+// Escape transmittance accepted from the baked grid falls with normalised distance
+// from the skull: at the surface one visual layer still transmits, but at sparse
+// hanging tips the grid saturates toward 1 while clump neighbours still occlude.
+float hairTransmittanceCap() {
+  float d2 = max(dot(vSkullQ, vSkullQ), 1.0);
+  return ${glslFloat(HAIR_TRANSMITTANCE_CAP)} / pow(d2, 0.75);
+}
+
+// Ambient and volume scatter next to the neck and shoulders is blocked by the body;
+// capsules are the same head-local segments the vertex pass projects strands out of.
+float hairBodyOcclusion(vec3 p) {
+  float nearest = 1e9;
+  for (int i = 0; i < 6; i++) {
+    if (i >= uBodyCapsuleCount) break;
+    vec3 a = uBodyCapsuleA[i].xyz;
+    vec3 ab = uBodyCapsuleB[i] - a;
+    float ab2 = dot(ab, ab);
+    float u = ab2 > 1e-12 ? clamp(dot(p - a, ab) / ab2, 0.0, 1.0) : 0.0;
+    nearest = min(nearest, length(p - (a + ab * u)) - uBodyCapsuleA[i].w);
+  }
+  if (nearest > 1e8) return 1.0;
+  float body = mix(${glslFloat(BODY_OCCLUSION_FLOOR)}, 1.0, smoothstep(0.0, ${glslFloat(BODY_OCCLUSION_RANGE_M)}, nearest));
+  // Only lengths hanging well below the skull centre rest against the body; short
+  // hair near the neck keeps its full ambient.
+  float hanging = 1.0 - smoothstep(-1.4, 0.3, vSkullQ.y);
+  return mix(1.0, body, hanging);
 }
 
 float hairKk(vec3 T, vec3 H, float exponent) {
@@ -381,7 +425,7 @@ void addHairLight(
   vec3 H = normalize(L + V);
   float diff = mix(0.25, 1.0, saturate(dot(N, L)));
   vec3 Lh = normalize(uViewToHead * L);
-  float self = hairTransmit(Lh, occP, occM) * hairSkullVisibility(vSkullQ, Lh);
+  float self = min(hairTransmit(Lh, occP, occM) * hairSkullVisibility(vSkullQ, Lh), hairTransmittanceCap());
   diffIrrad += lightColor * (self * diff);
   spec1 += lightColor * (self * hairKk(T1, H, 120.0));
   spec2 += lightColor * (self * hairKk(T2, H, 24.0) * (0.6 + 0.4 * tint));
@@ -398,7 +442,7 @@ void main() {
   vec3 N = normalize(vNormalV) * (gl_FrontFacing ? 1.0 : -1.0);
   vec3 V = isOrthographic ? vec3(0.0, 0.0, 1.0) : normalize(-vViewPos);
   vec3 albedo = uAlbedo * (0.88 + 0.24 * vTint);
-  float rootAO = mix(0.55, 1.0, smoothstep(0.0, 0.35, vT));
+  float rootAO = mix(${glslFloat(ROOT_AO_FLOOR)}, 1.0, smoothstep(0.0, 0.35, vT));
   vec3 T1 = normalize(T + N * (0.10 + 0.06 * vTint));
   vec3 T2 = normalize(T - N * 0.12);
   vec3 diffIrrad = vec3(0.0);
@@ -445,13 +489,13 @@ void main() {
     indirectIrrad += hairEnv(worldN) * uEnvIntensity * PI;
   }
   float occMean = (vOccP.x + vOccP.y + vOccP.z + vOccM.x + vOccM.y + vOccM.z) / 6.0;
-  indirectIrrad *= occMean * hairSkullSky(vSkullQ);
+  indirectIrrad *= min(occMean, hairTransmittanceCap()) * hairSkullSky(vSkullQ);
   // Every lobe carries the diffuse 1/PI: white hair then matches a white
   // Lambert surface plus the specular lobes. Three pre-multiplies environment
   // irradiance by PI, hence the PI above before our shared division.
   vec3 directCol = albedo * diffIrrad * RECIPROCAL_PI
     + uSpecular * (spec1 * 0.10 + spec2 * 1.2 * albedo) * RECIPROCAL_PI;
-  vec3 rgb = (directCol + albedo * (multi * 0.30 + indirectIrrad) * RECIPROCAL_PI) * rootAO;
+  vec3 rgb = (directCol + albedo * (multi * 0.30 + indirectIrrad) * hairBodyOcclusion(vHeadPos) * RECIPROCAL_PI) * rootAO;
   gl_FragColor = vec4(rgb, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

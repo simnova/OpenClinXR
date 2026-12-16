@@ -6,8 +6,11 @@ import { describe, expect, it } from "vitest";
 import { distanceForProjectedPx } from "../lod/select-lod-tier.js";
 import {
   analyticSkullVisibility,
+  BODY_OCCLUSION_FLOOR,
   createStrandHair,
+  HAIR_TRANSMITTANCE_CAP,
   hairlineDensity,
+  ROOT_AO_FLOOR,
   rootCoverage,
 } from "./strand-hair.js";
 import { parseStrandHair } from "./strand-hair-file.js";
@@ -364,5 +367,24 @@ describe("analyticSkullVisibility", () => {
     expect(edge).toBeGreaterThan(0);
     expect(edge).toBeLessThan(1);
     expect(edge).toBeLessThan(lit);
+  });
+});
+
+describe("tip lighting constants (t1 ablation gate)", () => {
+  // Main measured nurse tip_ratio 2.87: forcing the occlusion grid to its scalp mean
+  // (0.02) alone brought it to 1.33, so transmittance must not saturate at sparse tips.
+  it("caps distance-grown transmittance and keeps body/sky terms in the shader", () => {
+    expect(HAIR_TRANSMITTANCE_CAP).toBe(0.38);
+    expect(ROOT_AO_FLOOR).toBe(0.7);
+    expect(BODY_OCCLUSION_FLOOR).toBe(0.5);
+    const hair = createStrandHair(parseStrandHair(tinyFile()), { color: "#3b2a1e" });
+    const mesh = hair.object.children.find((child) => (
+      child as { geometry?: { isInstancedBufferGeometry?: boolean } }).geometry?.isInstancedBufferGeometry);
+    const fragment = (mesh as unknown as { material: { fragmentShader: string } }).material.fragmentShader;
+    expect(fragment).toContain("hairTransmittanceCap()");
+    expect(fragment).toContain("pow(d2, 0.75)");
+    expect(fragment).toContain("hairBodyOcclusion(vHeadPos)");
+    expect(fragment).toContain("vHeadPos");
+    hair.dispose();
   });
 });
