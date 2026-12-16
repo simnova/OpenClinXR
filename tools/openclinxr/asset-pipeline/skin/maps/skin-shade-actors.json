@@ -76,8 +76,8 @@
     "curvatureSha256": "e9e460ae47d8becbd8d4c279f5744e3ca4d364f562504d314a3bd56bf0b914f0",
     "cavitySrc": "/Volumes/files/openclinxr-assets/store/skin-maps/peds_patient_child/peds_patient_child-cavity-1024.png",
     "cavitySha256": "099ac43c0593aa3cb2872b559347df1e1516012cec99d68d0dce9f604a40f8e7",
-    "faceDetailNormalStrength": 0.15,
-    "bodyDetailNormalStrength": 0.3
+    "faceDetailNormalStrength": 0,
+    "bodyDetailNormalStrength": 0
   },
   "adult_male_street_casual": {
     "skinMaterialName": "mpfb_skin_adult_male_street_casual",
