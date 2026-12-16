@@ -46,11 +46,24 @@ export type BodyLodRuntimeDependencies = {
   swapTier?: typeof swapHumanoidLodTier;
 };
 
-function defaultCatalogLoader(url: string): Promise<CatalogRecord | null> {
-  return loadHumanoidLodCatalog(url).catch((error: unknown) => {
-    if (error instanceof Error && /HTTP 404\b/u.test(error.message)) return null;
-    throw error;
-  });
+/** Stems with a shipped catalog. One fetch per page; an actor outside it never requests a catalog (no 404s). */
+export const BODY_LOD_INDEX_URL = "/generated-humanoids/lod/index.json";
+let catalogIndex: Promise<ReadonlySet<string>> | null = null;
+
+function catalogStems(): Promise<ReadonlySet<string>> {
+  catalogIndex ??= fetch(BODY_LOD_INDEX_URL)
+    .then((response) => (response.ok ? response.json() : { stems: [] }))
+    .then((data: unknown) => {
+      const stems = (data as { stems?: unknown }).stems;
+      return new Set(Array.isArray(stems) ? stems.filter((stem): stem is string => typeof stem === "string") : []);
+    });
+  return catalogIndex;
+}
+
+async function defaultCatalogLoader(url: string): Promise<CatalogRecord | null> {
+  const stem = /\/lod\/([^/]+)\/manifest\.json$/u.exec(url)?.[1];
+  if (!stem || !(await catalogStems()).has(stem)) return null;
+  return loadHumanoidLodCatalog(url);
 }
 
 async function defaultTierRootLoader(url: URL): Promise<Object3D> {
