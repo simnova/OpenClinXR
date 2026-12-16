@@ -73,8 +73,8 @@
  "claimScope": "mpfb2_materializer_makes_distinct_people_from_anny_references_not_readiness",
  "promotionGates": false,
  "generatedAt": "2026-09-11T23:26:23Z",
- "outputSha256": "6929e2a4a416677c99316352b43e63b5e4491928bea203d682099f01208defe7",
- "outputBytes": 34904500,
+ "outputSha256": "4649989ea0c945d817ce6883794c934e2ced06d14fa6fb8243a2fb77c5ec72bf",
+ "outputBytes": 47072996,
  "albedoBakeWrittenAt": "2026-09-11T23:26:23Z",
  "albedoBakeNote": "HB-07 attempt 5 full-chain rebake (materialize -> bake-humanoid-albedo.ts -> separate_chest_anchor_joints.mjs; decimation skipped, chosenRungId=raw). Capture-aligned 4096 screen-space unhide after REHIDE; garment-only occluder; sleeve prim4 f79/f190 restored to skin.",
  "command": "blender --background --python tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py -- --output /var/folders/sy/ycs0d4hj4552t2dn87x96x780000gn/T//openclinxr-job-hb07a5b-35403/materialize/mpfb-peds-patient-child.glb --reference peds_patient_child --actor-role patient | tsx tools/openclinxr/asset-pipeline/trellis/bake-humanoid-albedo.ts --inputs /var/folders/sy/ycs0d4hj4552t2dn87x96x780000gn/T//openclinxr-job-hb07a5b-35403/materialize/mpfb-peds-patient-child.glb --outdir /var/folders/sy/ycs0d4hj4552t2dn87x96x780000gn/T//openclinxr-job-hb07a5b-35403/albedo --report /var/folders/sy/ycs0d4hj4552t2dn87x96x780000gn/T//openclinxr-job-hb07a5b-35403/albedo-report.json | node tools/openclinxr/asset-pipeline/anny/separate_chest_anchor_joints.mjs --input /var/folders/sy/ycs0d4hj4552t2dn87x96x780000gn/T//openclinxr-job-hb07a5b-35403/albedo/mpfb-peds-patient-child.glb --output /var/folders/sy/ycs0d4hj4552t2dn87x96x780000gn/T//openclinxr-job-hb07a5b-35403/final/mpfb-peds-patient-child.glb --report /var/folders/sy/ycs0d4hj4552t2dn87x96x780000gn/T//openclinxr-job-hb07a5b-35403/chest-anchor.json --half-span-m 0.085",
@@ -6702,5 +6702,172 @@
    12.5,
    21.0
   ]
+ },
+ "childShip2026_12_16": {
+  "why": "re-ship on the re-solved 8-year guide with the stages the 2026-12-15 candidate skipped: hair material maps (crown flap), capped morph normals (neck tone step at mouth-open 0.1-0.3), main's tuck-continuous garment refit (waist scallop), orphan-image prune",
+  "before": {
+   "outputSha256": "6929e2a4a416677c99316352b43e63b5e4491928bea203d682099f01208defe7",
+   "outputBytes": 34904500
+  },
+  "guide": {
+   "manifest": "apps/ui-xr/public/generated-humanoids/peds_patient_child.anny_manifest.json",
+   "ageYears": 8,
+   "source": "/Volumes/files/openclinxr-assets/store/cast-age-fix-2026-12-15/guides/regenerated-not-shipped/"
+  },
+  "mpfbAge": {
+   "before": 0.15,
+   "after": 0.1312,
+   "years": 8.0
+  },
+  "materialize": {
+   "tool": "tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py",
+   "argv": [
+    "--reference",
+    "peds_patient_child",
+    "--actor-role",
+    "patient",
+    "--garment-delete-groups",
+    "replace",
+    "--eyebrow-tris-budget",
+    "28716",
+    "--no-lid-conform"
+   ],
+   "noLidConform": "lid_conform.py reads the child's ring source from the fixed store lid-conform-child (the pre-re-age body) and refuses on the re-aged body with duplicate ring matches; the previous shipped child carried no lid conform"
+  },
+  "postExportStages": [
+   {
+    "id": "01",
+    "name": "couple-fitted-teeth-to-lip-viseme",
+    "tool": "tools/openclinxr/asset-pipeline/makeclothes/couple-fitted-teeth-to-lip-viseme.ts"
+   },
+   {
+    "id": "02",
+    "name": "vitruvian-eyes-green",
+    "tool": "tools/openclinxr/asset-pipeline/eyes/apply_vitruvian_eye_texture.py"
+   },
+   {
+    "id": "03",
+    "name": "child-skin",
+    "tool": "tools/openclinxr/asset-pipeline/skin/case-skin/child_skin.py"
+   },
+   {
+    "id": "04",
+    "name": "garment-swap-tight-jeans",
+    "tool": "tools/openclinxr/asset-pipeline/makeclothes/garment_swap.py"
+   },
+   {
+    "id": "05",
+    "name": "garment-refit",
+    "tool": "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py"
+   },
+   {
+    "id": "06",
+    "name": "walk-clip-bind",
+    "tool": "tools/openclinxr/factory/bind-walk-clip-all.ts"
+   },
+   {
+    "id": "07",
+    "name": "t-shirt-renormalise",
+    "tool": "tools/openclinxr/asset-pipeline/makeclothes/attach-weave-base-color-textures.ts"
+   },
+   {
+    "id": "08",
+    "name": "skin-shade-carrier",
+    "tool": "tools/openclinxr/asset-pipeline/skin/maps/repack_skin_shade.py"
+   },
+   {
+    "id": "09",
+    "name": "hair-material-maps",
+    "tool": "tools/openclinxr/asset-pipeline/makeclothes/apply_hair_material_maps.py"
+   },
+   {
+    "id": "10",
+    "name": "capped-morph-normals",
+    "tool": "tools/openclinxr/asset-pipeline/skin/morph-normals/fit_capped_morph_normals.py"
+   },
+   {
+    "id": "11",
+    "name": "orphan-image-prune",
+    "tool": "packages/openclinxr/stations/humanoid-lod/room/glb.mjs pruneUnusedResources+serialize+verifyRepack (store prune.mjs)"
+   }
+  ],
+  "cappedMorphNormals": {
+   "target": "mouth-open",
+   "weightReference": 0.3,
+   "mesh": "mpfb_peds_patient_child_body",
+   "rewrittenValues": 30949,
+   "maxAngleDegrees": {
+    "0.1": {
+     "before": 34.6780101217306,
+     "after": 20.704123248280553
+    },
+    "0.2": {
+     "before": 43.466519153900265,
+     "after": 13.255037432699325
+    },
+    "0.3": {
+     "before": 43.15974239181152,
+     "after": 1.7075472925031877e-06
+    }
+   }
+  },
+  "orphanPrune": {
+   "inBytes": 76002364,
+   "outBytes": 47072996,
+   "prunedImages": [
+    {
+     "id": 1,
+     "name": "BakedHairNORMAL",
+     "bytes": 10260549
+    },
+    {
+     "id": 2,
+     "name": "openclinxr_fitted_hair_toigo_curled_under_bob_with_bangs_mpfb_peds_patient_child_mat_case_hair_colour",
+     "bytes": 17066970
+    },
+    {
+     "id": 3,
+     "name": "mpfb-peds-patient-child.skin-normal",
+     "bytes": 1176412
+    },
+    {
+     "id": 8,
+     "name": "peds_patient_child-curv-cav-1024",
+     "bytes": 231765
+    },
+    {
+     "id": 9,
+     "name": "vitruvian-pore-detail-normal-256",
+     "bytes": 191439
+    }
+   ],
+   "prunedTextures": 2
+  },
+  "bindCheck": {
+   "tool": "tools/openclinxr/asset-pipeline/makeclothes/cast_bind_check.py",
+   "a": true,
+   "garments": {
+    "makeclothes_library_female_tight_jeans_pants_mpfb_peds_patient_child_mesh": {
+     "b": true,
+     "c": true,
+     "d": true
+    },
+    "makeclothes_library_footwear_toigo_mj_cloth_shoes_mpfb_peds_patient_child_mesh": {
+     "b": true,
+     "c": true,
+     "d": true
+    },
+    "makeclothes_library_toigo_t_shirt_mpfb_peds_patient_child_mesh": {
+     "b": true,
+     "c": true,
+     "d": true
+    }
+   },
+   "bodyVerts": 106755
+  },
+  "licenceNotice": "write-shipped-licence-notice.ts --check passes: deriveCopyrightNotice owes no CC-BY credit for this file's components, so no asset.copyright is written",
+  "graded": "clothed native 900x1000 captures in peds_asthma_parent_anxiety_v1 against the previous shipped GLB: front, side, back, rear-quarter, crown, collar/neck at mouth-open 0.1 and 0.2, waist",
+  "captures": "/Volumes/files/openclinxr-assets/store/child-ship-2026-12-16/cap",
+  "store": "/Volumes/files/openclinxr-assets/store/child-ship-2026-12-16"
  }
 }

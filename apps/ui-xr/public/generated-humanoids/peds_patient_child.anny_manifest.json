@@ -41,7 +41,7 @@
     "actor_id": "patient_maya_johnson_v1"
   },
   "output": {
-    "obj_path": "/Volumes/files/src/openclinxr/apps/ui-xr/public/generated-humanoids/peds_patient_child.anny_base.obj",
+    "obj_path": "/Volumes/files/src/openclinxr/.claude/worktrees/cast-age-fix/apps/ui-xr/public/generated-humanoids/peds_patient_child.anny_base.obj",
     "vertex_count": 13718,
     "face_count": 13710,
     "has_uvs": true,
@@ -50,16 +50,16 @@
   },
   "anny_forward_pass": {
     "kind": "real_anny_forward_pass",
-    "package_path": "/Users/patrick/Library/Python/3.11/lib/python/site-packages/anny",
+    "package_path": "/Users/patrick/.local/share/mise/installs/python/3.13.14/lib/python3.13/site-packages/anny",
     "model": "anny.create_fullbody_model(default/default)",
     "topology": "default",
     "topologyIncludesEyes": true,
     "topologyIncludesTongue": true,
     "source_vertex_count": 13718,
     "source_face_count": 13710,
-    "source_height": 0.778897762298584,
+    "source_height": 1.2494382858276367,
     "target_height": 1.25,
-    "scale": 1.6048319311011487,
+    "scale": 1.0004495733632743,
     "external_network_used": false,
     "model_download_used": false,
     "noncommercial_download_used": false
@@ -88,7 +88,8 @@
     "fabricPalette": "soft_blue_and_warm_white",
     "materialFinish": "cotton_matte",
     "accessoryMarkers": [],
-    "fitProfile": "pediatric_slim_fit"
+    "fitProfile": "pediatric_slim_fit",
+    "sleeveGeometryExpansion": "v2_obvious_sleeves_from_preset_factory_no_hand_tune"
   },
   "material_hints": {
     "skin": "warm_light_child",
@@ -109,6 +110,25 @@
       "claim_scope": "procedural_role_distinction_marker_not_production_costume"
     }
   },
+  "ageSolve": {
+    "ageYears": 8.0,
+    "ageMacro": 0.2333333333333333,
+    "anchorYears": [
+      0.0,
+      1.0,
+      11.0,
+      25.0,
+      90.0
+    ],
+    "anchorMacros": [
+      -0.3333333333333333,
+      0.0,
+      0.3333333333333333,
+      0.6666666666666666,
+      1.0
+    ],
+    "map": "piecewise-linear interpolation through MakeHuman-anchored (years, macro) points, clamped to [-1/3, 1] (see T1 comment)"
+  },
   "not_evidence_for": [
     "b_plus_visual_realism_gate",
     "production_asset_readiness",
@@ -118,6 +138,5 @@
     "This source OBJ came from a local Anny forward pass using bundled package data; no external provider, credential, paid API, model download, or noncommercial download helper was used.",
     "This remains a quarantined source candidate and is not a B+ realism, production, Quest, learner, clinical, or scoring readiness claim.",
     "The produced OBJ + this manifest are the handoff into the headless Blender stage (automate_blender.py)."
-  ],
-  "reuse_note": "blender_only_rebake_on_tracked_anny_base_obj_issue_96_94_no_anny_forward_pass"
+  ]
 }

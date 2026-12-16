@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "file": "mpfb-peds-patient-child.glb",
+    "bytes": 47072996,
+    "sha256": "4649989ea0c945d817ce6883794c934e2ced06d14fa6fb8243a2fb77c5ec72bf"
+  },
+  "anatomyProfile": "mpfb-peds-patient-child.profile",
+  "tiers": {
+    "room": {
+      "url": "tiers/room.glb",
+      "triangles": 72706,
+      "mode": "geometry-and-textures",
+      "bytes": 8297704,
+      "sha256": "cbfb631cbbc65d4dde19afa1f5948a43d1c2fafee1e41904af569762a82ea685"
+    },
+    "approach": {
+      "url": "tiers/approach.glb",
+      "triangles": 95790,
+      "mode": "geometry-and-textures",
+      "bytes": 22694112,
+      "sha256": "a44515b86f260e4434c1daca83a11c6dda0de8341072a64a47510c8c23055be7"
+    },
+    "full": {
+      "url": "tiers/full.glb",
+      "triangles": 166108,
+      "mode": "source",
+      "bytes": 47072996,
+      "sha256": "4649989ea0c945d817ce6883794c934e2ced06d14fa6fb8243a2fb77c5ec72bf"
+    }
+  },
+  "regions": {},
+  "unavailableRegions": [],
+  "roomSatisfiedRegions": [],
+  "initialTier": "room",
+  "inspectionFallbackTier": "full"
+}

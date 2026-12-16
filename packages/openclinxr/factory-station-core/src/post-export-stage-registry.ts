@@ -33,6 +33,12 @@ export const POST_EXPORT_STAGE_REGISTRY: Readonly<Record<string, PostExportStage
     mutates: ["mouth-morphs"],
     preserves: ["procedural-gown-lineage"],
   },
+  // Refits the capped mouth-open target's NORMAL deltas at MOUTH_OPEN_CAP; positions and the JSON chunk are unchanged.
+  // Run after the last NodeIO writer of a ship route.
+  "tools/openclinxr/asset-pipeline/skin/morph-normals/fit_capped_morph_normals.py": {
+    mutates: ["morph-target-normals"],
+    preserves: ["vertex-attributes", "rig", "animations", "materials", "images", "procedural-gown-lineage", "teeth-swap-evidence"],
+  },
   "tools/openclinxr/asset-pipeline/makeclothes/rehide-poking-skin.py": {
     mutates: ["body-primitive-indices", "hidden-skin-indices"],
     preserves: ["vertex-attributes", "morph-targets"],
