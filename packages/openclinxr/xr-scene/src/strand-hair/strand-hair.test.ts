@@ -220,7 +220,7 @@ describe("createStrandHair", () => {
     hair.dispose();
   });
 
-  it("never draws the closest level in a headset", () => {
+  it("draws the closest level near the camera in a headset, as on desktop", () => {
     const hair = createStrandHair(parseStrandHair(tinyFile()), { color: "#3b2a1e" });
     const renderer = { ...stubRenderer(), xr: { isPresenting: true } } as unknown as WebGLRenderer;
     const camera = new PerspectiveCamera();
@@ -228,7 +228,7 @@ describe("createStrandHair", () => {
     camera.updateMatrixWorld();
     hair.update(camera, renderer, 1 / 60, 0);
     hair.update(camera, renderer, 1 / 60, 1 / 60);
-    expect(hair.object.children.findIndex((m) => m.visible)).toBe(1);
+    expect(hair.object.children.findIndex((m) => m.visible)).toBe(0);
     hair.dispose();
   });
 
@@ -255,7 +255,7 @@ describe("createStrandHair", () => {
     hair.dispose();
   });
 
-  it("publishes L1 every 2nd frame while presenting", () => {
+  it("publishes L1 on the desktop cadence while presenting", () => {
     const hair = createStrandHair(parseStrandHair(tinyFile(true, true)), { color: "#3b2a1e" });
     const camera = new PerspectiveCamera();
     camera.position.set(0, 0, 0.3);
@@ -269,9 +269,11 @@ describe("createStrandHair", () => {
     const initial = texture.version;
     hair.update(camera, renderer, 1 / 60, 1 / 60);
     expect(texture.version).toBe(initial + 1);
-    hair.update(camera, renderer, 1 / 60, 2 / 60);
-    expect(texture.version).toBe(initial + 1);
-    hair.update(camera, renderer, 1 / 60, 3 / 60);
+    for (let frame = 2; frame <= 5; frame++) {
+      hair.update(camera, renderer, 1 / 60, frame / 60);
+      expect(texture.version).toBe(initial + 1);
+    }
+    hair.update(camera, renderer, 1 / 60, 6 / 60);
     expect(texture.version).toBe(initial + 2);
     hair.dispose();
   });

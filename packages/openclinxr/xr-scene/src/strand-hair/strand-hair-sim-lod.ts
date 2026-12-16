@@ -35,20 +35,18 @@ export function strandHairSimTopology(data: Pick<StrandHairData, "guideCount">):
  * gravity-preload's 180 Hz integration and publishes every fifth display
  * frame (seventh when full groom publication exceeds 100k points). The cadence
  * amortizes the measured full-resolution reconstruction/upload floor;
- * accumulated dt and rigid carry keep motion in real time. Inside a presenting
- * XR session L1 is the near tier and publishes every 2nd frame (45 Hz at
- * 90 Hz display). L2+ are frozen and therefore perform neither CPU simulation
- * nor guide-texture upload.
+ * accumulated dt and rigid carry keep motion in real time. Cadence depends on
+ * distance tier only: XR rendering runs on a server GPU (OpenCloudXR), so a
+ * presenting session simulates near hair at L0 full rate exactly as desktop does.
+ * L2+ are frozen and therefore perform neither CPU simulation nor guide-texture upload.
  */
 export function strandHairSimLod(
   lodIndex: number,
   data?: Pick<StrandHairData, "guideCount" | "pointsPerGuide">,
-  presenting = false,
 ): StrandHairSimLod | null {
   if (lodIndex <= 0) return { substepHz: 90, cadence: 1 };
   // Above 100k published guide-points, reconstruction/upload—not solving—is the floor.
   if (lodIndex === 1) {
-    if (presenting) return { substepHz: 180, cadence: 2 };
     return {
       substepHz: 180,
       cadence: data && data.guideCount * data.pointsPerGuide > 100_000 ? 7 : 5,

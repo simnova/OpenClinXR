@@ -123,7 +123,7 @@ describe("static browser assets", () => {
     expect(mainSource).toContain('requestSession("immersive-vr"');
     expect(mainSource).not.toContain('requestSession("immersive-ar"');
     expect(mainSource).toContain('"hand-tracking"');
-    expect(mainSource).toContain("renderer.xr.enabled = true");
+    expect(mainSource).toContain("enableStationXrAtFullQuality(renderer)");
     expect(mainSource).toContain("renderer.setAnimationLoop");
     expect(mainSource).toContain("isImmersiveFrameEvidenceActive");
     expect(mainSource).toContain("requestAnimationFrame(() => updateManualEvidencePanel())");

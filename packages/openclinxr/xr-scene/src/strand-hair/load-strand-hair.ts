@@ -1,4 +1,7 @@
-/** Top hair detail level: strands on computers, card hair on standalone headsets and everywhere strands fail. */
+/**
+ * Top hair detail level: strands wherever a hardware GPU renders, card hair where strands fail.
+ * XR renders on a server GPU and streams to the headset (OpenCloudXR), so the headset is never the host test.
+ */
 
 import type { Object3D } from "three";
 import { attachStrandHair, type StrandHairAttachment } from "./attach-strand-hair.js";
@@ -6,10 +9,10 @@ import { attachStrandHair, type StrandHairAttachment } from "./attach-strand-hai
 const INDEX_URL = "/generated-humanoids/strand-hair.json";
 
 /** `?hair=strand` and `?hair=cards` override the host check. */
-export function hostDrawsStrandHair(search: string, userAgent: string, gpu: () => string): boolean {
+export function hostDrawsStrandHair(search: string, gpu: () => string): boolean {
   const asked = new URLSearchParams(search).get("hair");
   if (asked === "strand") return true;
-  if (asked === "cards" || /OculusBrowser|Quest|Android|iPhone|iPad|Mobile/i.test(userAgent)) return false;
+  if (asked === "cards") return false;
   const name = gpu();
   return name !== "" && !/swiftshader|llvmpipe|software|basic render/i.test(name);
 }
@@ -35,7 +38,7 @@ async function fetched(url: string): Promise<Response> {
 /** Give a loaded actor its strands when this host can draw them; any failure leaves the card hair showing. */
 export async function loadStrandHair(actor: Object3D, assetPath: string): Promise<boolean> {
   if (typeof document === "undefined") return false;
-  wanted ??= hostDrawsStrandHair(location.search, navigator.userAgent, gpuName);
+  wanted ??= hostDrawsStrandHair(location.search, gpuName);
   if (!wanted) return false;
   try {
     index ??= fetched(INDEX_URL).then((r) => r.json() as Promise<Record<string, StrandHairAttachment>>);

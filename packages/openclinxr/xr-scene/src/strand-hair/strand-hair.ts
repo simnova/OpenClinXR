@@ -896,7 +896,6 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
       group.matrixWorld.decompose(boundW, tmpQ, tmpS);
       const worldScale = (tmpS.x + tmpS.y + tmpS.z) / 3 || 1;
       let want = manual ?? active;
-      let presenting = renderer.xr?.isPresenting === true;
       if (manual === null) {
         boundW.copy(boundCenter).applyMatrix4(group.matrixWorld);
         const distance = camW.distanceTo(boundW);
@@ -911,8 +910,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
             verticalFovRadians,
             viewportHeightPx,
           ));
-        presenting = renderer.xr?.isPresenting === true;
-        want = selectLodTier(distance, thresholdsM, active, { presenting });
+        want = selectLodTier(distance, thresholdsM, active);
       }
       if (want < 0) want = 0;
       if (want >= slots.length) want = slots.length - 1;
@@ -920,7 +918,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
       if (want !== active) {
         activate(want);
       }
-      const simLod = strandHairSimLod(want, data, presenting);
+      const simLod = strandHairSimLod(want, data);
       const nowActive = physicsAllowed && slot.physics && simLod !== null;
       const capsules = options.bodyCapsules?.();
       const capsuleCount = Math.min(Math.floor((capsules?.length ?? 0) / 7), 6);
@@ -948,7 +946,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
         const cadence = simLod.cadence;
         if (tierChanged || cadence === 1 || ++simulationFrame >= cadence) {
           const stepLod = tierChanged && priorTier >= 0
-            ? strandHairSimLod(priorTier, data, presenting) ?? simLod : simLod;
+            ? strandHairSimLod(priorTier, data) ?? simLod : simLod;
           // Re-entering simulation restarts from the gravity-held rest shape the texture already shows.
           motion.step(
             group.matrixWorld,

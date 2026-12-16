@@ -31,9 +31,18 @@ describe("selectLodTier", () => {
     expect(selectLodTier(2.15, [2, 5], 0)).toBe(0);
   });
 
-  it("floors the tier while presenting", () => {
-    expect(selectLodTier(1, [2, 5], -1, { presenting: true })).toBe(1);
-    expect(selectLodTier(1, [2, 5], 0, { presenting: true })).toBe(1);
+  it("selects by distance while presenting exactly as on desktop", () => {
+    for (const d of [0.5, 1, 2.1, 2.3, 4, 5.6, 9]) {
+      for (const current of [-1, 0, 1, 2]) {
+        expect(selectLodTier(d, [2, 5], current, { presenting: true }))
+          .toBe(selectLodTier(d, [2, 5], current));
+      }
+    }
+    expect(selectLodTier(1, [2, 5], -1, { presenting: true })).toBe(0);
+    expect(selectLodTier(1, [2, 5], 0, { presenting: true })).toBe(0);
+  });
+
+  it("floors the tier only when presentingMinTier is set", () => {
     expect(selectLodTier(1, [2, 5], -1, { presenting: true, presentingMinTier: 0 })).toBe(0);
     expect(selectLodTier(1, [2, 5], -1, { presentingMinTier: 2 })).toBe(0);
     expect(selectLodTier(1, [2, 5], -1, { presenting: true, presentingMinTier: 2 })).toBe(2);

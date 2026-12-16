@@ -111,9 +111,8 @@ function measure(
   tierIndex: number,
   displayHz: number,
   fixture?: Fixture,
-  presenting = false,
 ): Timing {
-  const profile = strandHairSimLod(tierIndex, data, presenting);
+  const profile = strandHairSimLod(tierIndex, data);
   if (!profile || !data.lods[tierIndex]?.physics) return { medianMsPerFrame: 0, p95MsPerFrame: 0 };
   const sim = new StrandHairSim(data, {
     gravity: data.lods[tierIndex]?.gravity ?? true,
@@ -228,10 +227,6 @@ async function main(): Promise<void> {
       timings = {};
       for (let tier = 0; tier < data.lods.length; tier++) {
         for (const hz of DISPLAY_HZ) timings[`L${tier}@${hz}`] = measure(data, tier, hz, usesCapsules ? fixture : undefined);
-      }
-      // L1-presenting is the near tier inside a presenting XR session: cadence 2 (45 Hz at 90 Hz).
-      for (const hz of DISPLAY_HZ) {
-        timings[`L1-presenting@${hz}`] = measure(data, 1, hz, usesCapsules ? fixture : undefined, true);
       }
       cache.set(cacheKey, timings);
     }

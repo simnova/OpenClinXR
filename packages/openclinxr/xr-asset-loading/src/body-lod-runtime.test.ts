@@ -58,6 +58,32 @@ describe("humanoid body LOD runtime", () => {
     expect(loadTierRoot).not.toHaveBeenCalled();
   });
 
+  it("refines to the full body near the camera while presenting, as on desktop", async () => {
+    const loadTierRoot = vi.fn((url: URL) => Promise.resolve(tierRoot(url.pathname)));
+    const swapTier = vi.fn();
+    const runtime = createHumanoidBodyLodRuntime({
+      loadCatalog: vi.fn(async () => ({ catalog, url: new URL("https://example.test/lod/actor/manifest.json") })),
+      loadTierRoot,
+      swapTier,
+    });
+    const root = actor();
+    const camera = new PerspectiveCamera();
+    camera.position.z = 10;
+    camera.updateMatrixWorld(true);
+    for (let i = 0; i < 3; i++) {
+      runtime.update({ actors: [{ actorId: "a", root }], camera, presenting: true });
+      await settle();
+    }
+    expect(runtime.snapshot()["a"]?.tier).toBe(2);
+    camera.position.z = 1;
+    camera.updateMatrixWorld(true);
+    for (let i = 0; i < 3; i++) {
+      runtime.update({ actors: [{ actorId: "a", root }], camera, presenting: true });
+      await settle();
+    }
+    expect(runtime.snapshot()["a"]?.tier).toBe(0);
+  });
+
   it("loads each tier once, caches it, drops stale results, and honors a forced tier", async () => {
     let resolveRoom!: (root: Group) => void;
     const room = new Promise<Group>((resolve) => { resolveRoom = resolve; });

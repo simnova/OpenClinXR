@@ -1,9 +1,12 @@
 /** Distance-based LOD selection shared by strand hair and humanoid bodies. Pure; no three import. */
 
 export type SelectLodTierOptions = {
-  /** When true, never select below presentingMinTier (default 1). */
+  /**
+   * XR presentation. Rendering runs on a server GPU and streams to the headset (OpenCloudXR),
+   * so presenting selects by distance exactly as desktop does unless presentingMinTier is set.
+   */
   presenting?: boolean;
-  /** Minimum tier while presenting. Defaults to 1 when presenting, else 0. */
+  /** Minimum tier while presenting. Defaults to 0: presenting never coarsens on its own. */
   presentingMinTier?: number;
   /** Outward (coarsening) hysteresis multiplier. Defaults to 1.1. */
   out?: number;
@@ -27,7 +30,7 @@ export function selectLodTier(
   if (thresholdsM.length === 0) return 0;
   const out = opts?.out ?? 1.1;
   const inward = opts?.in ?? 0.9;
-  const floor = opts?.presenting ? (opts.presentingMinTier ?? 1) : 0;
+  const floor = opts?.presenting ? (opts.presentingMinTier ?? 0) : 0;
   const last = thresholdsM.length;
   const applyFloor = (candidate: number): number => Math.min(Math.max(candidate, floor), last);
   if (!(current >= 0)) {

@@ -387,7 +387,7 @@ import {
 } from "./capture-comparator.js";
 import { bootLearnerRuntimeFromAssembledExam, type PinnedEncounterBundleRuntimeTrace, resolveAssembledExamPinnedBundleId } from "./encounter-bundle-boot/index.js";
 import { generatedHumanoidSourceProvenance } from "./generated-humanoid-source-provenance.js";
-import { applyStationInteriorLightingForEnvironment, configureStationRendererToneMapping } from "./lighting-rig-runtime.js";
+import { applyStationInteriorLightingForEnvironment, configureStationRendererToneMapping, enableStationXrAtFullQuality } from "./lighting-rig-runtime.js";
 import {
   type PedsAdaptiveDialogueBranchResolution,
   resolvePedsAdaptiveDialogueBranch,
@@ -2762,7 +2762,7 @@ async function createStationScene(): Promise<StationSceneRuntime> {
   // S3: ACES filmic curve compresses the stacked rig highlights so the
   // existing rig exposure value takes effect (NoToneMapping ignored it).
   configureStationRendererToneMapping(renderer);
-  renderer.xr.enabled = true;
+  enableStationXrAtFullQuality(renderer);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setClearColor(doorwayTheme.backgroundColor);
   let activeXrSession: XrSession | undefined;
