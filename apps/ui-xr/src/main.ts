@@ -124,6 +124,7 @@ import {
   updateHumanoidEmotionExpression as updatePackageHumanoidEmotionExpression,
 } from "@openclinxr/xr-humanoid-animation";
 import { createFixedClockFrameState, stepFixedClockFrame } from "@openclinxr/xr-humanoid-animation/fixed-timestep-clock";
+import { createExamFlowAdvanceStatus } from "./exam-flow-advance-status.js";
 import { playManifestMotionClip } from "./motion-manifest-motion-address.js";
 
 const { caseAudio, initPreparedActorAudioBridge, startPreparedActorTurnAudio, syncPreparedActorAudio, preparedActorTurnAudioAvailable, startActorTurnSpeech } = createActorAudioRuntime({ developmentFixture: import.meta.env.DEV === true });
@@ -1408,7 +1409,7 @@ const configuredApiBaseUrl = typeof import.meta.env["VITE_OPENCLINXR_API_BASE_UR
 const stationApi = configuredApiBaseUrl ? createStationApiClient({ baseUrl: configuredApiBaseUrl }) : undefined;
 window.__openClinXrRuntimeSceneManifestEvidence = buildAppRuntimeSceneManifestEvidence(encounterRuntimeAssetBundle);
 let remoteStationRunId: string | undefined;
-let remotePhaseSyncWarning: string | null = null;
+const examFlowAdvanceStatus = createExamFlowAdvanceStatus();
 let immersiveSessionActive = false;
 const traceSelectLatencyRecorder = createPackageTraceSelectLatencyRecorder();
 function currentTraceSelectLatencyMs(): number | null {
@@ -1472,15 +1473,7 @@ const examFlowStore = createExamFlowStore(
         kind,
         atSecond,
         noteText,
-      }).then((result) => {
-        if (result.ok) {
-          remotePhaseSyncWarning = null;
-          updateExamFlowEvidence();
-          return;
-        }
-        remotePhaseSyncWarning = `Remote sync failed at ${result.step}: ${result.errorMessage}`;
-        examFlowAdvance.textContent = remotePhaseSyncWarning;
-      });
+      }).then((result) => examFlowAdvanceStatus.handleRemoteSyncResult(result, examFlowAdvance, updateExamFlowEvidence));
     },
     persistPhaseTrace: (store: import("@openclinxr/xr-runtime-state").LearnerCanonicalPhaseTraceStore): void => {
       window.localStorage.setItem(
@@ -1889,11 +1882,7 @@ function updateExamFlowEvidence(): OpenClinXrExamFlowEvidence {
       : evidence.phase === "complete"
         ? "exam sequence complete"
         : `encounter ${formatStationClock(evidence.encounterElapsedSeconds)} / ${formatStationClock(evidence.encounterDurationSeconds)}`;
-    examFlowAdvance.textContent = remotePhaseSyncWarning ?? (
-      evidence.canAdvanceToNextEncounter
-        ? `ready for ${nextScenarioId ?? "completion"}`
-        : [evidence.fallbackLabel, evidence.lastAdvanceReason ?? "complete encounter, then submit a non-empty patient note"].filter(Boolean).join(" — ")
-    );
+    examFlowAdvanceStatus.write(examFlowAdvance, evidence, nextScenarioId);
   }
   endEncounterButton.disabled = (syncedServerPhase || evidence.phase) !== "encounter";
   submitNoteButton.disabled = (syncedServerPhase || evidence.phase) !== "note";
