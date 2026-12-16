@@ -72,7 +72,7 @@ export function annotateNodeStates(graph: RecipeGraph, readStamp: (nodeId: strin
       ...(stamp.logTail === undefined ? {} : { logTail: stamp.logTail }),
     };
     const upstream = (incoming.get(node.nodeId) ?? []).filter((edge) => edge.seed === undefined);
-    const missing = node.outputs.find((output) => !output.exists);
+    const missing = node.outputs.find((output) => !output.exists && output.optional !== true);
     if (stamp?.status === "failed" && stamp.commandHash === hash) {
       node.state = { kind: "failed", reason: failedReason(stamp), commandHash: hash, ...(lastRun ? { lastRun } : {}) };
     } else if (missing !== undefined) {

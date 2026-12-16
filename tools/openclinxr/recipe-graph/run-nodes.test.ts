@@ -240,3 +240,28 @@ describe("run-nodes identityWhen (the tool's documented no-op)", () => {
     expect(existsSync(r.out)).toBe(false);
   });
 });
+
+describe("run-nodes recompile between nodes", () => {
+  it("a node seeded from the shipped file at run start reads its upstream's fresh output", { timeout: 30000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-run-recompile-"));
+    const shipped = join(runDir, "shipped.txt");
+    writeFileSync(shipped, "shipped-bytes");
+    const upOut = join(runDir, "up", "out.txt");
+    const seen = join(runDir, "down", "seen.txt");
+    const readInto = (src: string) => ["node", "-e", `require("fs").writeFileSync(${JSON.stringify(seen)}, require("fs").readFileSync(${JSON.stringify(src)}, "utf8"))`];
+    const up = fileNode("up", ["node", "-e", `require("fs").writeFileSync(${JSON.stringify(upOut)}, "fresh-bytes")`], [{ name: "out", kind: "other", path: upOut, resolvedPath: upOut, exists: false }]);
+    const down = (src: string, seed: boolean): RecipeGraph => ({
+      schema: "openclinxr.recipe-graph.v1",
+      scenarioId: "recompile",
+      runDir,
+      nodes: [up, fileNode("down", readInto(src), [{ name: "seen", kind: "other", path: seen, resolvedPath: seen, exists: false }])],
+      edges: [{ edgeId: "up::down::in", from: "up", fromOutput: "out", to: "down", toInput: "in", ...(seed ? { seed: "shipped" as const } : {}) }],
+    });
+    // At run start up/out.txt does not exist, so the compiler seeds down from the shipped file.
+    const runner = new RunManager({ repoRoot: runDir });
+    const { runId } = runner.startRun("recompile", down(shipped, true), "up", async () => down(existsSync(upOut) ? upOut : shipped, !existsSync(upOut)));
+    await waitFor(runner, "recompile", runId);
+    expect(runner.getRun("recompile", runId)?.status).toBe("ok");
+    expect(readFileSync(seen, "utf8")).toBe("fresh-bytes");
+  });
+});

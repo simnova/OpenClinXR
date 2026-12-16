@@ -177,7 +177,17 @@ export class RunManager {
     this.repoRoot = opts.repoRoot;
   }
 
-  startRun(scenarioId: string, graph: RecipeGraph, entryNodeId: string): { runId: string; order: string[] } {
+  /**
+   * `recompile`, when given, is called before every node after the first: an
+   * input that was seeded from the shipped GLB at run start (its upstream had
+   * no output yet) must read the upstream's fresh output once that node ran.
+   */
+  startRun(
+    scenarioId: string,
+    graph: RecipeGraph,
+    entryNodeId: string,
+    recompile?: () => Promise<RecipeGraph>,
+  ): { runId: string; order: string[] } {
     if (this.activeByScenario.has(scenarioId)) {
       throw new RunError(409, `a run is already in progress for "${scenarioId}"`);
     }
@@ -199,7 +209,7 @@ export class RunManager {
     };
     this.runs.set(`${scenarioId}/${runId}`, record);
     this.activeByScenario.set(scenarioId, runId);
-    void this.execute(graph, record);
+    void this.execute(graph, record, recompile);
     return { runId, order };
   }
 
@@ -234,11 +244,13 @@ export class RunManager {
     }
   }
 
-  private async execute(graph: RecipeGraph, record: RunRecord): Promise<void> {
+  private async execute(initialGraph: RecipeGraph, record: RunRecord, recompile?: () => Promise<RecipeGraph>): Promise<void> {
+    let graph = initialGraph;
     try {
       await mkdir(join(record.runDir, "runs", record.runId), { recursive: true });
       await this.persist(record);
-      for (const nr of record.nodes) {
+      for (const [index, nr] of record.nodes.entries()) {
+        if (index > 0 && recompile !== undefined) graph = await recompile();
         const node = graph.nodes.find((n) => n.nodeId === nr.nodeId);
         if (node === undefined) {
           throw new Error(`node "${nr.nodeId}" vanished from graph`);

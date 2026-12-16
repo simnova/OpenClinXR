@@ -579,7 +579,10 @@ function buildRegistryNode(
   // D3: --reference is an anny manifest id resolved from a tracked directory
   // by the materializer. When the reference is set (override, case, or the
   // shipped GLB's recorded argv), draw the provenance edge anny_guide.manifest ->
-  // mpfb_bake.reference; the flag value itself stays the id.
+  // mpfb_bake.reference; the flag value itself stays the id. The materializer
+  // reads the TRACKED apps/ui-xr/public manifest for that id, never this run's
+  // anny_guide output, so the edge is shipped-seeded: an unbuilt or re-run
+  // guide does not make the bake stale.
   if (step.stepId === "mpfb_bake") {
     const refView = node.params.find((p) => p.dest === "reference");
     if (refView !== undefined && refView.value !== null && refView.value !== undefined &&
@@ -593,6 +596,7 @@ function buildRegistryNode(
           fromOutput: "manifest",
           to: nodeId,
           toInput: "reference",
+          seed: "shipped",
         });
       }
     }
@@ -620,7 +624,10 @@ function buildPostExportNode(ctx: Ctx, actor: ActorRecord, stem: string, stage: 
   const prev = ctx.nodes[ctx.nodes.length - 1];
   let inPath: string;
   let fromNode: RecipeNode | null = null;
-  if (hasIn) {
+  // Both shapes read the latest GLB in the chain: a previous node's first
+  // output can be a directory (humanoid_lod's catalog), which copy-first
+  // cannot copy (ENOTSUP) and no GLB tool can read.
+  if (hasIn || ctx.lastGlb) {
     if (!ctx.lastGlb) fail(`post-export stage ${stage.id}: no GLB output to feed {in}`);
     inPath = ctx.lastGlb.path;
     fromNode = ctx.nodes.find((n) => n.nodeId === ctx.lastGlb!.nodeId) ?? null;
@@ -765,7 +772,7 @@ function buildPostExportNode(ctx: Ctx, actor: ActorRecord, stem: string, stage: 
     ctx.edges.push({
       edgeId: `${fromNode.nodeId}::${nodeId}::{in}`,
       from: fromNode.nodeId,
-      fromOutput: hasIn ? (ctx.lastGlb?.output ?? fromNode.outputs[0]?.name ?? "") : (fromNode.outputs[0]?.name ?? ""),
+      fromOutput: ctx.lastGlb !== null && ctx.lastGlb.nodeId === fromNode.nodeId ? ctx.lastGlb.output : (fromNode.outputs[0]?.name ?? ""),
       to: nodeId,
       toInput: "{in}",
     });

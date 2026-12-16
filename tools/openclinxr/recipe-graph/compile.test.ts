@@ -12,6 +12,8 @@ import { mpfbBakeStep } from "./steps/mpfb-bake.js";
 import { roomChainStep } from "./steps/room-chain.js";
 
 const SCENARIO = "ob_headache_preeclampsia_triage_v1";
+/** The live recipe JSON may hold a UI edit; tests compile against none. */
+const NO_OVERRIDES = { schema: "openclinxr.recipe-overrides.v1" as const, actors: {} };
 const ACTOR_STEPS = [
   "anny_guide",
   "mpfb_bake",
@@ -31,7 +33,7 @@ describe("compileRecipeGraph (real OB case, no fixture graph)", () => {
     async () => {
       const runDir = mkdtempSync(join(tmpdir(), "rg-steps-test-"));
       const started = Date.now();
-      const graph = await compileRecipeGraph(SCENARIO, { runDir });
+      const graph = await compileRecipeGraph(SCENARIO, { runDir, overrides: NO_OVERRIDES });
       const elapsed = Date.now() - started;
       // eslint-disable-next-line no-console
       console.log(`compile ${SCENARIO} took ${elapsed} ms (${graph.nodes.length} nodes, ${graph.edges.length} edges)`);
@@ -131,7 +133,7 @@ describe("compileRecipeGraph (real OB case, no fixture graph)", () => {
 
   it("D1: table defaults are shown but not emitted; overrides are emitted", { timeout: 60000 }, async () => {
     const runDir = mkdtempSync(join(tmpdir(), "rg-steps-d1-"));
-    const graph = await compileRecipeGraph(SCENARIO, { runDir });
+    const graph = await compileRecipeGraph(SCENARIO, { runDir, overrides: NO_OVERRIDES });
     const mpfb = graph.nodes.find((n) => n.stem === "mpfb-ob-patient-aisha" && n.stepId === "mpfb_bake");
     expect(mpfb).toBeDefined();
     // lower_mhclo is recorded in Aisha's provenance argv (bootcut) and emitted;
@@ -163,7 +165,7 @@ describe("compileRecipeGraph (real OB case, no fixture graph)", () => {
 
   it("D2: every step owns its output; in-place nodes copy from the upstream edge or the shipped seed", { timeout: 60000 }, async () => {
     const runDir = mkdtempSync(join(tmpdir(), "rg-steps-d2-"));
-    const graph = await compileRecipeGraph(SCENARIO, { runDir });
+    const graph = await compileRecipeGraph(SCENARIO, { runDir, overrides: NO_OVERRIDES });
     const seen = new Map<string, string>();
     for (const node of graph.nodes) {
       for (const out of node.outputs) {
@@ -207,7 +209,7 @@ describe("compileRecipeGraph (real OB case, no fixture graph)", () => {
 
   it("D3: anny_guide -> mpfb_bake reference edge exists iff the reference is set", { timeout: 60000 }, async () => {
     const runDir = mkdtempSync(join(tmpdir(), "rg-steps-d3-"));
-    const plain = await compileRecipeGraph(SCENARIO, { runDir });
+    const plain = await compileRecipeGraph(SCENARIO, { runDir, overrides: NO_OVERRIDES });
     // Aisha's shipped GLB records --reference ob_patient_aisha_v1: the edge is drawn.
     const mpfbPlain = plain.nodes.find((n) => n.stem === "mpfb-ob-patient-aisha" && n.stepId === "mpfb_bake");
     expect(mpfbPlain!.params.find((p) => p.dest === "reference")!.origin).toBe("recorded");
@@ -232,6 +234,7 @@ describe("compileRecipeGraph (real OB case, no fixture graph)", () => {
       fromOutput: "manifest",
       to: mpfb!.nodeId,
       toInput: "reference",
+      seed: "shipped",
     }]);
     // Edge only: the flag value stays the id.
     const flagAt = mpfb!.command.indexOf("--reference");
@@ -241,7 +244,7 @@ describe("compileRecipeGraph (real OB case, no fixture graph)", () => {
 
   it("T5: OB room attaches by environmentId; equipment has no exact-subject link", { timeout: 60000 }, async () => {
     const runDir = mkdtempSync(join(tmpdir(), "rg-steps-t5-"));
-    const graph = await compileRecipeGraph(SCENARIO, { runDir });
+    const graph = await compileRecipeGraph(SCENARIO, { runDir, overrides: NO_OVERRIDES });
     const room = graph.nodes.find((n) => n.stepId === "room_chain");
     expect(room).toBeDefined();
     expect(room!.family).toBe("room");
@@ -298,7 +301,7 @@ describe("compileRecipeGraph (real OB case, no fixture graph)", () => {
 
   it("G2: missing upstream seeds the input from the shipped GLB, then reverts", { timeout: 60000 }, async () => {
     const runDir = mkdtempSync(join(tmpdir(), "rg-steps-g2-"));
-    const empty = await compileRecipeGraph(SCENARIO, { runDir });
+    const empty = await compileRecipeGraph(SCENARIO, { runDir, overrides: NO_OVERRIDES });
     const eye = empty.nodes.find((n) => n.stem === "mpfb-ob-patient-aisha" && n.stepId === "eye_texture")!;
     const edge = empty.edges.find((e) => e.to === eye.nodeId)!;
     expect(edge.seed).toBe("shipped");
@@ -313,7 +316,7 @@ describe("compileRecipeGraph (real OB case, no fixture graph)", () => {
       .outputs.find((o) => o.name === "glb")!.resolvedPath;
     mkdirSync(dirname(teethOut), { recursive: true });
     writeFileSync(teethOut, "touched");
-    const replay = await compileRecipeGraph(SCENARIO, { runDir });
+    const replay = await compileRecipeGraph(SCENARIO, { runDir, overrides: NO_OVERRIDES });
     const eye2 = replay.nodes.find((n) => n.stem === "mpfb-ob-patient-aisha" && n.stepId === "eye_texture")!;
     const edge2 = replay.edges.find((e) => e.to === eye2.nodeId)!;
     expect(edge2.seed).toBeUndefined();
@@ -322,7 +325,7 @@ describe("compileRecipeGraph (real OB case, no fixture graph)", () => {
 
   it("G3: choice params read their dropdowns from disk", { timeout: 60000 }, async () => {
     const runDir = mkdtempSync(join(tmpdir(), "rg-steps-g3-"));
-    const graph = await compileRecipeGraph(SCENARIO, { runDir });
+    const graph = await compileRecipeGraph(SCENARIO, { runDir, overrides: NO_OVERRIDES });
     const eye = graph.nodes.find((n) => n.stem === "mpfb-ob-patient-aisha" && n.stepId === "eye_texture")!;
     const eyeChoices = eye.params.find((p) => p.dest === "colour")!.choices as string[];
     for (const c of ["blue", "brown", "green", "hazel", "dark_brown"]) {

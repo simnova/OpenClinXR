@@ -166,6 +166,9 @@ function ParamEditor({
         aria-label={label}
         style={{ minWidth: 140, maxWidth: "100%" }}
         value={selected ?? null}
+        // Disk-derived lists run long (26 hair styles); type to filter.
+        showSearch={options.length > 8}
+        optionFilterProp="label"
         options={options.map(({ value, label: optionLabel }) => ({ value, label: optionLabel }))}
         onChange={(next) => setDraft(options.find((option) => option.value === next)?.original)}
       />

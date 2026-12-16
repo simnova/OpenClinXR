@@ -37,6 +37,20 @@ describe("annotateNodeStates", () => {
     expect(a.state).toMatchObject({ kind: "missing", reason: "output out is missing" });
   });
 
+  it("R2 ignores an absent optional output", () => {
+    const a = node("a");
+    a.outputs.push({ name: "scratch", kind: "glb", path: "/run/s", resolvedPath: "/run/s", exists: false, optional: true });
+    states(graph([a]), [stamp(a)]);
+    expect(a.state).toMatchObject({ kind: "cached", reason: "up to date" });
+  });
+
+  it("a shipped-seeded edge carries no upstream staleness", () => {
+    const a = node("a", ["node", "a"], false); const b = node("b");
+    states(graph([a, b], [{ edgeId: "a-b", from: "a", fromOutput: "out", to: "b", toInput: "in", seed: "shipped" }]), [stamp(b)]);
+    expect(a.state.kind).toBe("missing");
+    expect(b.state).toMatchObject({ kind: "cached", reason: "up to date" });
+  });
+
   it("R3 distinguishes shipped roots from unrecorded dependent runs", () => {
     const a = node("a"); const b = node("b");
     states(graph([a, b], [{ edgeId: "a-b", from: "a", fromOutput: "out", to: "b", toInput: "in" }]));

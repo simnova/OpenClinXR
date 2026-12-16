@@ -146,6 +146,11 @@ const TOOL_ENV_DEFAULTS: Record<string, string> = {
 };
 
 function fillToolEnv(): void {
+  // Under `pnpm recipe:server`, `node` on PATH is pnpm's wrapper, which execs a
+  // script path directly (EACCES on a non-executable .mjs). Tools that spawn
+  // Node read OPENCLINXR_NODE first (seated_clip_bind_stage.py _node_bin).
+  if (!process.env["OPENCLINXR_NODE"]) process.env["OPENCLINXR_NODE"] = process.execPath;
+  console.log(`[recipe:server] OPENCLINXR_NODE=${process.env["OPENCLINXR_NODE"]}`);
   for (const [name, path] of Object.entries(TOOL_ENV_DEFAULTS)) {
     if (process.env[name]) {
       console.log(`[recipe:server] ${name}=${process.env[name]} (from env)`);

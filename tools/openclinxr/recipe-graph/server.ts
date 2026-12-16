@@ -273,7 +273,7 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
         const entryNodeId = (body as Record<string, unknown>)["nodeId"] as string;
         const graph = await deps.compile(scenarioId);
         knownRunDirs.add(normalize(graph.runDir));
-        const started = runs.startRun(scenarioId, graph, entryNodeId);
+        const started = runs.startRun(scenarioId, graph, entryNodeId, () => deps.compile(scenarioId));
         return json(started);
       }
 

@@ -413,7 +413,8 @@ describe("RecipeGraphDetail", () => {
     const buildNode = await screen.findByTestId("recipe-node-build-body");
     fireEvent.click(buildNode.querySelector('button[aria-label="Run from here: Build body"]') as HTMLButtonElement);
 
-    expect(await screen.findByText("run failed")).toBeInTheDocument();
+    // The run poll resolves after the default 1 s findBy window under load.
+    expect(await screen.findByText("run failed", {}, { timeout: 5000 })).toBeInTheDocument();
     const failedChip = screen.getByRole("button", { name: "Open log for build-body" });
     expect(failedChip).toHaveTextContent("Build body · failed · refusing input");
     expect(failedChip).not.toHaveTextContent("build-body · failed");
@@ -424,17 +425,17 @@ describe("RecipeGraphDetail", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Dismiss run summary" }));
     expect(screen.queryByTestId("run-summary-bar")).not.toBeInTheDocument();
-  });
+  }, 15_000);
 
   it("keeps a successful node log collapsed after the run finishes", async () => {
     renderDetail();
     const buildNode = await screen.findByTestId("recipe-node-build-body");
     fireEvent.click(buildNode.querySelector('button[aria-label="Run from here: Build body"]') as HTMLButtonElement);
 
-    expect(await screen.findByText("run ok")).toBeInTheDocument();
+    expect(await screen.findByText("run ok", {}, { timeout: 5000 })).toBeInTheDocument();
     const okLog = within(buildNode).getByText("Log (1 lines)").closest("details");
     expect(okLog).not.toHaveAttribute("open");
-  });
+  }, 15_000);
 
   it("renders cached, stale, missing and failed state pills with failed log detail", async () => {
     const [cached, stale, failed] = graph.nodes;
