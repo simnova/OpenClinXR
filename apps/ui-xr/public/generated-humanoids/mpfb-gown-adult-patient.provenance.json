@@ -138,8 +138,25 @@
  "sourceNotes": [
   "2026-11-05 st-vitbody3 r2: post-export skin-shade carrier repack via repack_skin_shade.py; face strength 0.15 (st-vitbody3 r4 sweep pick 0.15/0.25/0.35/0.5, CEO 1:1 grade 2026-11-06), body strength 0.3; curvature 481be3ba4e4e3bff4adad9e02de7c3c727fee030b48b4fd94805512981a785e0, cavity d18376567b250376e9b2076e4c65862e4e5ec07018508ce4683b1ca91ffc72f9; geometry, rig, garments, eyes, and animations unchanged."
  ],
- "outputSha256": "4945e0740346ce29e2137194010f04b060643ad37d2a439dce6241edc845cf4b",
- "outputBytes": 18119140,
+ "outputSha256": "8700a2f4363f603aad2ee289aed769c4a7c5c4a0f2b03ac929bda87589b7e0d5",
+ "outputBytes": 36074788,
+ "byteLineage": {
+  "preImageFile": "apps/ui-xr/public/generated-humanoids/mpfb-gown-adult-patient.glb",
+  "preImageSha256": "4945e0740346ce29e2137194010f04b060643ad37d2a439dce6241edc845cf4b",
+  "derivationArgv": [
+   "mise",
+   "exec",
+   "--",
+   "python3",
+   "tools/openclinxr/asset-pipeline/makeclothes/apply_garment_fabric_maps.py",
+   "--glb",
+   "apps/ui-xr/public/generated-humanoids/mpfb-gown-adult-patient.glb",
+   "--report",
+   "/Volumes/files/openclinxr-assets/store/fabric-2026-12-16/reship/mpfb-gown-adult-patient.json"
+  ],
+  "recordedBefore": {
+   "outputSha256": "4945e0740346ce29e2137194010f04b060643ad37d2a439dce6241edc845cf4b",
+   "outputBytes": 18119140,
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
   "correctedAt": "2026-12-15T03:13:53+00:00",
@@ -306,6 +323,24 @@
   ],
   "reproduction": "byte-identical to the shipped file",
   "why": "shirt and skin edges finished: {\"shown\": 1631, \"hidden\": 14}"
+ }
+  },
+  "stageRecord": {
+   "stage": "garment_fabric_maps_post_export_v1",
+   "fabricMaterials": [
+    {
+     "materialName": "openclinxr_real_garment_hospital_gown_phenotype_L0",
+     "texturesAdded": [
+      9,
+      10,
+      11
+     ],
+     "fabric": "cotton_gown",
+     "resolution": 4096,
+     "source": "rough_linen"
+    }
+   ]
+  }
  },
  "albedoBakeWrittenAt": "2026-09-11T05:16:52.392Z",
  "albedoBakeNote": "HB-02 CRC fix: node:zlib crc32 replaces the hand-rolled table; all ten bodies re-baked from origin/main pre-bake bytes. Geometry, rig and animations unchanged. outputSha256/outputBytes re-recorded in the same change that moved the bytes.",

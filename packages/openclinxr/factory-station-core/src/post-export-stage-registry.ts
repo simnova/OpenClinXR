@@ -25,6 +25,15 @@ export const POST_EXPORT_STAGE_REGISTRY: Readonly<Record<string, PostExportStage
     mutates: ["materials"],
     preserves: ["geometry", "rig", "animations", "images", "procedural-gown-lineage", "teeth-swap-evidence"],
   },
+  // Bakes CC0 fabric maps (albedo, normal, ORM) into cast garment materials; appends images.
+  // A garment whose UVs overlap (lab coat, gowns) or are absent is re-unwrapped: its primitive
+  // gets new TEXCOORD_0 and index accessors, and vertex rows split along the new island borders
+  // (each row a byte copy of its source row), so the posed surface is unchanged but geometry
+  // digests that hash accessor rows change for that body.
+  "tools/openclinxr/asset-pipeline/makeclothes/apply_garment_fabric_maps.py": {
+    mutates: ["materials", "textures", "images", "garment-uv-and-vertex-rows-when-uvs-overlap"],
+    preserves: ["garment-surface", "body", "rig", "animations", "procedural-gown-lineage", "teeth-swap-evidence"],
+  },
   "tools/openclinxr/asset-pipeline/makeclothes/apply_hair_material_maps.py": {
     mutates: ["materials", "textures", "images"],
     preserves: ["geometry", "rig", "animations", "procedural-gown-lineage", "teeth-swap-evidence"],

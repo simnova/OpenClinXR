@@ -70,8 +70,8 @@
  "claimScope": "physician_adult_staff_kit_via_clothesservice_scrub_shirt_scrub_pants_plus_cc0_lab_coat_over_scrubs",
  "promotionGates": false,
  "generatedAt": "2026-08-14T17:56:00Z",
- "outputSha256": "083bd4522272a7e984986fd1307699a6e681a8a79349c57cf5f0d92ed76ca75b",
- "outputBytes": 17633624,
+ "outputSha256": "00b743bcc73cd7ee045bbbaeefee36153138a4cf3b0726fafdbf3fb30779cd21",
+ "outputBytes": 46372692,
  "motionClips": [
   {
    "clipName": "openclinxr_retarget_walk_source",
@@ -118,6 +118,23 @@
  "licenceNoticeNote": "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the components actually present in this file. Geometry, materials and animations are unchanged; only the glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here.",
  "albedoBakeWrittenAt": "2026-09-11T05:16:52.371Z",
  "albedoBakeNote": "HB-02 CRC fix: node:zlib crc32 replaces the hand-rolled table; all ten bodies re-baked from origin/main pre-bake bytes. Geometry, rig and animations unchanged. outputSha256/outputBytes re-recorded in the same change that moved the bytes.",
+ "byteLineage": {
+  "preImageFile": "apps/ui-xr/public/generated-humanoids/mpfb-clinical-physician-adult.glb",
+  "preImageSha256": "083bd4522272a7e984986fd1307699a6e681a8a79349c57cf5f0d92ed76ca75b",
+  "derivationArgv": [
+   "mise",
+   "exec",
+   "--",
+   "python3",
+   "tools/openclinxr/asset-pipeline/makeclothes/apply_garment_fabric_maps.py",
+   "--glb",
+   "apps/ui-xr/public/generated-humanoids/mpfb-clinical-physician-adult.glb",
+   "--report",
+   "/Volumes/files/openclinxr-assets/store/fabric-2026-12-16/reship/mpfb-clinical-physician-adult.json"
+  ],
+  "recordedBefore": {
+   "outputSha256": "083bd4522272a7e984986fd1307699a6e681a8a79349c57cf5f0d92ed76ca75b",
+   "outputBytes": 17633624,
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
   "correctedAt": "2026-12-16T13:46:04+00:00",
@@ -281,6 +298,46 @@
   ],
   "reproduction": "byte-identical to the shipped file",
   "why": "shirt and skin edges finished: {\"shown\": 64, \"hidden\": 0}"
+ }
+  },
+  "stageRecord": {
+   "stage": "garment_fabric_maps_post_export_v1",
+   "fabricMaterials": [
+    {
+     "materialName": "mat_makeclothes_library_lab_coat",
+     "texturesAdded": [
+      8,
+      9,
+      10
+     ],
+     "fabric": "cotton_twill_coat",
+     "resolution": 4096,
+     "source": "terlenka"
+    },
+    {
+     "materialName": "mat_makeclothes_library_scrub_pants",
+     "texturesAdded": [
+      11,
+      12,
+      13
+     ],
+     "fabric": "poly_cotton_scrubs",
+     "resolution": 4096,
+     "source": "stretch_poplin"
+    },
+    {
+     "materialName": "mat_makeclothes_library_scrub_shirt",
+     "texturesAdded": [
+      14,
+      15,
+      16
+     ],
+     "fabric": "poly_cotton_scrubs",
+     "resolution": 2048,
+     "source": "stretch_poplin"
+    }
+   ]
+  }
  },
  "currentRepair": {
   "scope": "physician_adult walk: clip names/identities/order and all OTHER channels unchanged; exactly 2 breast translation channels (openclinxr_retarget_walk_source/breast.L + breast.R, 2 keyframes each, 4 X floats / 16 bytes) restored to own rest X; rest TRS/geometry/materials/clips otherwise unchanged",

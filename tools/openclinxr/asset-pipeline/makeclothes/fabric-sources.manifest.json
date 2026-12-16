@@ -1,0 +1,303 @@
+{
+ "schemaVersion": "openclinxr.fabric-sources.v1",
+ "acquired": "2026-12-16",
+ "cacheDir": ".openclinxr-local/provider-cache/fabric/polyhaven",
+ "storeMirror": "/Volumes/files/openclinxr-assets/store/fabric-2026-12-16/src",
+ "sources": {
+  "terlenka": {
+   "name": "Terlenka",
+   "pageUrl": "https://polyhaven.com/a/terlenka",
+   "licence": "CC0 1.0 (Poly Haven site-wide licence, https://polyhaven.com/license)",
+   "authors": {
+    "colormass": "Photography",
+    "Rico Cilliers": "Processing"
+   },
+   "sizeMm": [
+    265.71,
+    266.3
+   ],
+   "maps": {
+    "diffuse": {
+     "file": "terlenka_diff_2k.png",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/terlenka/terlenka_diff_2k.png",
+     "sha256": "24b7f2ca4da270bed03873d319ae8ab3ec263c049946adcb6aa03cea9177e90d",
+     "bytes": 22854646,
+     "mode": "RGB",
+     "size": [
+      2048,
+      2053
+     ]
+    },
+    "normal": {
+     "file": "terlenka_nor_gl_2k.png",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/terlenka/terlenka_nor_gl_2k.png",
+     "sha256": "29db4ff8bb52fe44169d73fb5e87aea4d5173aa557fed2794a16957f0c56e36b",
+     "bytes": 22874923,
+     "mode": "RGB",
+     "size": [
+      2048,
+      2053
+     ]
+    },
+    "roughness": {
+     "file": "terlenka_rough_2k.png",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/terlenka/terlenka_rough_2k.png",
+     "sha256": "f3370498edba0c4e1523feece1b00bb6d2a292a0992ee273da6d27a1192bd0e5",
+     "bytes": 8121987,
+     "mode": "I;16",
+     "size": [
+      2048,
+      2053
+     ]
+    },
+    "ao": {
+     "file": "terlenka_ao_2k.png",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/terlenka/terlenka_ao_2k.png",
+     "sha256": "7512f2da836050618453f153fd5a3f512ea7225aaafe42078cd2049e10752b15",
+     "bytes": 7702501,
+     "mode": "I;16",
+     "size": [
+      2048,
+      2053
+     ]
+    }
+   }
+  },
+  "stretch_poplin": {
+   "name": "Stretch Poplin",
+   "pageUrl": "https://polyhaven.com/a/stretch_poplin",
+   "licence": "CC0 1.0 (Poly Haven site-wide licence, https://polyhaven.com/license)",
+   "authors": {
+    "colormass": "Photography",
+    "Rico Cilliers": "Processing"
+   },
+   "sizeMm": [
+    291.02,
+    280.8
+   ],
+   "maps": {
+    "diffuse": {
+     "file": "stretch_poplin_diff_2k.png",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/stretch_poplin/stretch_poplin_diff_2k.png",
+     "sha256": "1963cd120367ff214d8aa1381a032294c386128be7fb1d72d690c7db26b35898",
+     "bytes": 21751855,
+     "mode": "RGB",
+     "size": [
+      2048,
+      1976
+     ]
+    },
+    "normal": {
+     "file": "stretch_poplin_nor_gl_2k.png",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/stretch_poplin/stretch_poplin_nor_gl_2k.png",
+     "sha256": "f1eaad0dfdcf128c65a39ec395b885796eac8b1e6a7fd5ff53e8dcb51a5a32b2",
+     "bytes": 21814219,
+     "mode": "RGB",
+     "size": [
+      2048,
+      1976
+     ]
+    },
+    "roughness": {
+     "file": "stretch_poplin_rough_2k.png",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/stretch_poplin/stretch_poplin_rough_2k.png",
+     "sha256": "75c83c146680866d66cb6e63b4e177a5a38c73374435db6da3a8678df6800bd4",
+     "bytes": 7721967,
+     "mode": "I;16",
+     "size": [
+      2048,
+      1976
+     ]
+    },
+    "ao": {
+     "file": "stretch_poplin_ao_2k.png",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/stretch_poplin/stretch_poplin_ao_2k.png",
+     "sha256": "2b86744e9dbdee52c24af8ee956272b5416e49819b20bdfbabd4cd8d6ab7eb8a",
+     "bytes": 7736678,
+     "mode": "I;16",
+     "size": [
+      2048,
+      1976
+     ]
+    }
+   }
+  },
+  "cotton_jersey": {
+   "name": "Cotton Jersey",
+   "pageUrl": "https://polyhaven.com/a/cotton_jersey",
+   "licence": "CC0 1.0 (Poly Haven site-wide licence, https://polyhaven.com/license)",
+   "authors": {
+    "colormass": "Photography",
+    "Rico Cilliers": "Processing"
+   },
+   "sizeMm": [
+    263.6,
+    263.8
+   ],
+   "maps": {
+    "diffuse": {
+     "file": "cotton_jersey_diff_2k.png",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/cotton_jersey/cotton_jersey_diff_2k.png",
+     "sha256": "56318041eea71a67fc45900885006c7f60555343d1786959e149f1bee6ec0ef3",
+     "bytes": 22809359,
+     "mode": "RGB",
+     "size": [
+      2048,
+      2050
+     ]
+    },
+    "normal": {
+     "file": "cotton_jersey_nor_gl_2k.png",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/cotton_jersey/cotton_jersey_nor_gl_2k.png",
+     "sha256": "fea9a168b27ce3532b02c327ad7b61efa35a1e0f6abbd8c5ab7734ef3c24f053",
+     "bytes": 22097465,
+     "mode": "RGB",
+     "size": [
+      2048,
+      2050
+     ]
+    },
+    "roughness": {
+     "file": "cotton_jersey_rough_2k.png",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/cotton_jersey/cotton_jersey_rough_2k.png",
+     "sha256": "cdb70e71b0b0eab3792d98a862cf38ae5f5ac272bc102ceab0c29fd877195b91",
+     "bytes": 8082759,
+     "mode": "I;16",
+     "size": [
+      2048,
+      2050
+     ]
+    },
+    "ao": {
+     "file": "cotton_jersey_ao_2k.png",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/cotton_jersey/cotton_jersey_ao_2k.png",
+     "sha256": "748861e3c76f6d2ef605f1a503ee95e316568ca21fd9e874d9155c9a1b95fc45",
+     "bytes": 7791216,
+     "mode": "I;16",
+     "size": [
+      2048,
+      2050
+     ]
+    }
+   }
+  },
+  "rough_linen": {
+   "name": "Rough Linen",
+   "pageUrl": "https://polyhaven.com/a/rough_linen",
+   "licence": "CC0 1.0 (Poly Haven site-wide licence, https://polyhaven.com/license)",
+   "authors": {
+    "colormass": "Photography",
+    "Rico Cilliers": "Processing"
+   },
+   "sizeMm": [
+    270.71,
+    271.3
+   ],
+   "maps": {
+    "diffuse": {
+     "file": "rough_linen_diff_2k.png",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rough_linen/rough_linen_diff_2k.png",
+     "sha256": "92a274c46f24af3d7761c6722e54fec8188e3b7ef6b92dc2c874bfc0ed3d4069",
+     "bytes": 23034793,
+     "mode": "RGB",
+     "size": [
+      2048,
+      2052
+     ]
+    },
+    "normal": {
+     "file": "rough_linen_nor_gl_2k.png",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rough_linen/rough_linen_nor_gl_2k.png",
+     "sha256": "1de2d1e782a54340b9a047a78382c1a0218cc1933bdffb331d6ed5fa2164e932",
+     "bytes": 22196908,
+     "mode": "RGB",
+     "size": [
+      2048,
+      2052
+     ]
+    },
+    "roughness": {
+     "file": "rough_linen_rough_2k.png",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rough_linen/rough_linen_rough_2k.png",
+     "sha256": "2f6e4b19ab8c26bca1ad88748185ea5e72e1fde292f3b5eccd956bb9aecabc1f",
+     "bytes": 8211415,
+     "mode": "I;16",
+     "size": [
+      2048,
+      2052
+     ]
+    },
+    "ao": {
+     "file": "rough_linen_ao_2k.png",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rough_linen/rough_linen_ao_2k.png",
+     "sha256": "56d9e36cc77d49258a92549f954d2d76fd7337544a0460b35db2e7a50227d3be",
+     "bytes": 8070747,
+     "mode": "I;16",
+     "size": [
+      2048,
+      2052
+     ]
+    }
+   }
+  },
+  "denim_fabric_03": {
+   "name": "Denim Fabric 03",
+   "pageUrl": "https://polyhaven.com/a/denim_fabric_03",
+   "licence": "CC0 1.0 (Poly Haven site-wide licence, https://polyhaven.com/license)",
+   "authors": {
+    "colormass": "Photography",
+    "Rico Cilliers": "Processing"
+   },
+   "sizeMm": [
+    271.43,
+    271.0
+   ],
+   "maps": {
+    "diffuse": {
+     "file": "denim_fabric_03_diff_2k.png",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/denim_fabric_03/denim_fabric_03_diff_2k.png",
+     "sha256": "015d41739d4aabf01b4a9935074a76330499e829c037ccbb2e2a854ee37eda75",
+     "bytes": 23200557,
+     "mode": "RGB",
+     "size": [
+      2048,
+      2045
+     ]
+    },
+    "normal": {
+     "file": "denim_fabric_03_nor_gl_2k.png",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/denim_fabric_03/denim_fabric_03_nor_gl_2k.png",
+     "sha256": "ea2843a37e2f065275f67fd1725d58d6c7e14081a0cac7033960fb4e1f1de714",
+     "bytes": 22517958,
+     "mode": "RGB",
+     "size": [
+      2048,
+      2045
+     ]
+    },
+    "roughness": {
+     "file": "denim_fabric_03_rough_2k.png",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/denim_fabric_03/denim_fabric_03_rough_2k.png",
+     "sha256": "be6b5b36dc0ad0183a2c0659ce03f65aa9290cf304694e3e534f4c1e48758c46",
+     "bytes": 7953668,
+     "mode": "I;16",
+     "size": [
+      2048,
+      2045
+     ]
+    },
+    "ao": {
+     "file": "denim_fabric_03_ao_2k.png",
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/denim_fabric_03/denim_fabric_03_ao_2k.png",
+     "sha256": "b4c3855019e04704be3afc38b743f6e0869380f99023e30d5e8d6fbb06ffae72",
+     "bytes": 7420019,
+     "mode": "I;16",
+     "size": [
+      2048,
+      2045
+     ]
+    }
+   }
+  }
+ }
+}

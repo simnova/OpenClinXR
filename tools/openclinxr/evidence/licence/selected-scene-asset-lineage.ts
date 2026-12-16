@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { NodeIO } from "@gltf-transform/core";
 import { resolveScenarioActorCast } from "../../../../packages/openclinxr/asset-registry/src/runtime-bundles-entry.js";
+import { FABRIC_IMAGE_PREFIX, FABRIC_SCAN_CLEARANCE } from "../../asset-pipeline/makeclothes/fabric-scan-clearance.js";
 import {
   SCENE_CLOSURE_CASE_ID,
   SCENE_CLOSURE_SELECTED_ASSET_MANIFEST,
@@ -148,7 +149,7 @@ export function classifyRedistributionRights(recordText: string): Redistribution
 export type SubcomponentRights = "cc0" | "cc-by" | "first_party" | "operator_override" | "contradicted_upstream";
 
 export type SubcomponentClearance = {
-  /** Substring of the mesh name inside the shipped GLB. */
+  /** Substring of the mesh name inside the shipped GLB (fabric-scan rows: the image name). */
   meshMatch: string;
   component: string;
   /** Ledger-derived record, or the literal "first-party" for geometry this repository generates. */
@@ -194,6 +195,7 @@ export type SubcomponentClearance = {
  * cannot quietly go green as components clear.
  */
 export const SUBCOMPONENT_CLEARANCE: readonly SubcomponentClearance[] = [
+  ...FABRIC_SCAN_CLEARANCE,
   {
     meshMatch: "_body",
     component: "hm08 MakeHuman base mesh",
@@ -761,7 +763,9 @@ export async function auditSelectedSceneAssetLineage(options?: {
     );
     const subcomponents: SelectedAssetLineage["subcomponents"] = [];
     const recordTextCache = new Map<string, string | null>();
-    for (const mesh of document.getRoot().listMeshes()) {
+    // Fabric maps are images, not meshes; they clear through the same table.
+    const fabricImages = document.getRoot().listTextures().filter((t) => t.getName().startsWith(FABRIC_IMAGE_PREFIX));
+    for (const mesh of [...document.getRoot().listMeshes(), ...fabricImages]) {
       const meshName = mesh.getName();
       const candidate = SUBCOMPONENT_CLEARANCE.find((clearance) => meshName.includes(clearance.meshMatch));
       let recordText: string | null = null;

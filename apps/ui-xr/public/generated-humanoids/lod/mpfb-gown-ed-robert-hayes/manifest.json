@@ -2,31 +2,31 @@
   "schemaVersion": 1,
   "source": {
     "file": "mpfb-gown-ed-robert-hayes.glb",
-    "bytes": 36754236,
-    "sha256": "72abf075188793df173fffa69d1a95a5c96fdee8273fbfd7bf56ca02ded00a12"
+    "bytes": 56276820,
+    "sha256": "d25d9c41e2bbc52a7c83f9b2f862ed5e9f7b14e9e6040c875fa52d5343f16dfe"
   },
   "anatomyProfile": "mpfb-gown-ed-robert-hayes.profile",
   "tiers": {
     "room": {
       "url": "tiers/room.glb",
-      "triangles": 35323,
+      "triangles": 35037,
       "mode": "geometry-and-textures",
-      "bytes": 5450228,
-      "sha256": "809d89bd18ef2a6fc1d6fa85b76ebfda82f2d3347788d8f8b92390a0bed9b264"
+      "bytes": 5517084,
+      "sha256": "94d7856305dd6e958a3da7d50971ccab418ef92cb4f7eee7fa64e4e5a9302469"
     },
     "approach": {
       "url": "tiers/approach.glb",
-      "triangles": 36246,
+      "triangles": 35958,
       "mode": "geometry-and-textures",
-      "bytes": 7234748,
-      "sha256": "321e0d5f20048fc9cfbfbb40f91cd892e1bd3a8b2a0cda814a9bcf242b3fa7d7"
+      "bytes": 7318968,
+      "sha256": "3a14ee26837f80c763c2e729009d1465094776856cc46520f5cc259e124a0151"
     },
     "full": {
       "url": "tiers/full.glb",
       "triangles": 43666,
       "mode": "source",
-      "bytes": 36754236,
-      "sha256": "72abf075188793df173fffa69d1a95a5c96fdee8273fbfd7bf56ca02ded00a12"
+      "bytes": 56276820,
+      "sha256": "d25d9c41e2bbc52a7c83f9b2f862ed5e9f7b14e9e6040c875fa52d5343f16dfe"
     }
   },
   "regions": {},

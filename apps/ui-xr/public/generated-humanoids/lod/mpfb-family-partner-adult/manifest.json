@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "source": {
     "file": "mpfb-family-partner-adult.glb",
-    "bytes": 79538776,
-    "sha256": "43994c936945060eeab1b362b6b2c4411668679bda90462040f5b0db772cda45"
+    "bytes": 95995136,
+    "sha256": "072016dec1462fe78a4336a7411224bb2f5575a87099081f9b8ad04f2036a80a"
   },
   "anatomyProfile": "mpfb-family-partner-adult.profile",
   "tiers": {
@@ -11,22 +11,22 @@
       "url": "tiers/room.glb",
       "triangles": 87328,
       "mode": "geometry-and-textures",
-      "bytes": 9592920,
-      "sha256": "f24d15fc80620d8db5610bea78f8003efae45a8be9064ff11beb511ccf0b0e4d"
+      "bytes": 9695488,
+      "sha256": "2fc5755fbc5810368ec7b4eb6e5cec8659f6f5b25efd943b76f9fefa3a30c15f"
     },
     "approach": {
       "url": "tiers/approach.glb",
       "triangles": 109920,
       "mode": "geometry-and-textures",
-      "bytes": 24361852,
-      "sha256": "b6592fc8220b511fba421f37955856658789f36108139d4abce1c81ba8fb747b"
+      "bytes": 24464424,
+      "sha256": "bff174db24ea39dc7283d6db4341a740128ba0b2d6bfe0b3250653a9103fb035"
     },
     "full": {
       "url": "tiers/full.glb",
       "triangles": 172370,
       "mode": "source",
-      "bytes": 79538776,
-      "sha256": "43994c936945060eeab1b362b6b2c4411668679bda90462040f5b0db772cda45"
+      "bytes": 95995136,
+      "sha256": "072016dec1462fe78a4336a7411224bb2f5575a87099081f9b8ad04f2036a80a"
     }
   },
   "regions": {},

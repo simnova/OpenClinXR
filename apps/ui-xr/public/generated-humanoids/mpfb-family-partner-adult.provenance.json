@@ -70,8 +70,25 @@
  "claimScope": "mpfb2_materializer_makes_distinct_people_from_anny_references_not_readiness",
  "promotionGates": false,
  "generatedAt": "2026-09-12T16:29:00Z",
- "outputSha256": "43994c936945060eeab1b362b6b2c4411668679bda90462040f5b0db772cda45",
- "outputBytes": 79538776,
+ "outputSha256": "072016dec1462fe78a4336a7411224bb2f5575a87099081f9b8ad04f2036a80a",
+ "outputBytes": 95995136,
+ "byteLineage": {
+  "preImageFile": "apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb",
+  "preImageSha256": "43994c936945060eeab1b362b6b2c4411668679bda90462040f5b0db772cda45",
+  "derivationArgv": [
+   "mise",
+   "exec",
+   "--",
+   "python3",
+   "tools/openclinxr/asset-pipeline/makeclothes/apply_garment_fabric_maps.py",
+   "--glb",
+   "apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb",
+   "--report",
+   "/Volumes/files/openclinxr-assets/store/fabric-2026-12-16/reship/mpfb-family-partner-adult.json"
+  ],
+  "recordedBefore": {
+   "outputSha256": "43994c936945060eeab1b362b6b2c4411668679bda90462040f5b0db772cda45",
+   "outputBytes": 79538776,
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
   "correctedAt": "2026-12-16T13:48:16+00:00",
@@ -311,6 +328,34 @@
   ],
   "reproduction": "byte-identical to the shipped file",
   "why": "shirt and skin edges finished: {\"shown\": 646, \"hidden\": 196}"
+ }
+  },
+  "stageRecord": {
+   "stage": "garment_fabric_maps_post_export_v1",
+   "fabricMaterials": [
+    {
+     "materialName": "mat_makeclothes_library_bootcut_jeans_pants",
+     "texturesAdded": [
+      15,
+      16
+     ],
+     "fabric": "denim",
+     "resolution": 4096,
+     "source": "denim_fabric_03"
+    },
+    {
+     "materialName": "mat_makeclothes_library_toigo_t_shirt",
+     "texturesAdded": [
+      17,
+      18,
+      19
+     ],
+     "fabric": "cotton_jersey_tshirt",
+     "resolution": 2048,
+     "source": "cotton_jersey"
+    }
+   ]
+  }
  },
  "albedoBakeWrittenAt": "2026-09-14T22:26:38.349Z",
  "albedoBakeNote": "HB-02 CRC fix: node:zlib crc32 replaces the hand-rolled table; all ten bodies re-baked from origin/main pre-bake bytes. Geometry, rig and animations unchanged. outputSha256/outputBytes re-recorded in the same change that moved the bytes. 2026-09-14 tsk_2cdb306c4e7069af: targeted rebake through the producer-path station (bakeProducedHumanoidAlbedo on the shipped bytes, no re-fit): toigo t-shirt factor folded into its 2048x2048 texture and reset to white. Geometry, rig and animations unchanged; outputSha256/outputBytes re-recorded in the same change that moved the bytes.",

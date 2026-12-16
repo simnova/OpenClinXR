@@ -70,8 +70,25 @@
  "claimScope": "nurse_adult_staff_kit_via_clothesservice_scrub_shirt_scrub_pants_toigo_blunt_bob_kept",
  "promotionGates": false,
  "generatedAt": "2026-09-12T09:29:57.027Z",
- "outputSha256": "0213a0a3116c85fc3d3eea0cfd0439cd8002f56e0a6b07f215361a123427d7a9",
- "outputBytes": 65366844,
+ "outputSha256": "df788a62c1d64a7a0d3a3575cad4bc37ce52e1d2808fea6850495ba227dd2618",
+ "outputBytes": 86230476,
+ "byteLineage": {
+  "preImageFile": "apps/ui-xr/public/generated-humanoids/mpfb-clinical-nurse-adult.glb",
+  "preImageSha256": "0213a0a3116c85fc3d3eea0cfd0439cd8002f56e0a6b07f215361a123427d7a9",
+  "derivationArgv": [
+   "mise",
+   "exec",
+   "--",
+   "python3",
+   "tools/openclinxr/asset-pipeline/makeclothes/apply_garment_fabric_maps.py",
+   "--glb",
+   "apps/ui-xr/public/generated-humanoids/mpfb-clinical-nurse-adult.glb",
+   "--report",
+   "/Volumes/files/openclinxr-assets/store/fabric-2026-12-16/reship/mpfb-clinical-nurse-adult.json"
+  ],
+  "recordedBefore": {
+   "outputSha256": "0213a0a3116c85fc3d3eea0cfd0439cd8002f56e0a6b07f215361a123427d7a9",
+   "outputBytes": 65366844,
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
   "correctedAt": "2026-12-16T16:06:42+00:00",
@@ -307,6 +324,35 @@
   ],
   "reproduction": "byte-identical to the shipped file",
   "why": "shirt and skin edges finished: {\"shown\": 560, \"hidden\": 112}"
+ }
+  },
+  "stageRecord": {
+   "stage": "garment_fabric_maps_post_export_v1",
+   "fabricMaterials": [
+    {
+     "materialName": "mat_makeclothes_library_scrub_pants",
+     "texturesAdded": [
+      13,
+      14,
+      15
+     ],
+     "fabric": "poly_cotton_scrubs",
+     "resolution": 4096,
+     "source": "stretch_poplin"
+    },
+    {
+     "materialName": "mat_makeclothes_library_scrub_shirt",
+     "texturesAdded": [
+      16,
+      17,
+      18
+     ],
+     "fabric": "poly_cotton_scrubs",
+     "resolution": 2048,
+     "source": "stretch_poplin"
+    }
+   ]
+  }
  },
  "licenceNoticeWrittenAt": "2026-12-16T00:26:45.085Z",
  "licenceNoticeNote": "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the components actually present in this file. Geometry, materials and animations are unchanged; only the glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here.",

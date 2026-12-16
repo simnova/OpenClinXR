@@ -88,8 +88,8 @@
  ],
  "claimScope": "first_mpfb2_humanoid_promoted_to_a_station_cast_not_readiness",
  "promotionGates": false,
- "outputSha256": "99aedd7c7e493ee5504a2ed6b3a3b79b31b1be2725fa770c386e5f5c97dff993",
- "outputBytes": 57626464,
+ "outputSha256": "7892ca585babbd611656a280d1b7b90acf2517d40a4c890428d96f02fd4376c4",
+ "outputBytes": 74013684,
  "fitTimeLower": {
   "garment": "punkduck_female_tight_jeans",
   "sourceObjFaces": 2108,
@@ -100,6 +100,23 @@
  "method": "mpfb2_materializer_rebake_on_promoted_cast",
  "albedoBakeWrittenAt": "2026-09-14T22:26:38.364Z",
  "albedoBakeNote": "2026-09-12 female covering lower + fp-r0.4 restore: ClothesService PANTS_FIT 4216 = 2108 x 2 (fit-time). Postopt iterate-optimize --face-preserving --face-preserving-ratio 0.4 then chest-anchor 0.085 m. Shipped 69093 tris / 13927908 B (jeans 1986). Fit-time faces x 2 lives in fitTimeLower; shipped shell-vs-fit is standoff spread. Previous raw pin cfdcd5a3c2828daa / 17002120. Report: female-covering-lower-acquisition-2026-09-12.md. 2026-09-14 tsk_2cdb306c4e7069af: targeted rebake through the producer-path station (bakeProducedHumanoidAlbedo on the shipped bytes, no re-fit): toigo t-shirt factor folded into its 2048x2048 texture and reset to white. Geometry, rig and animations unchanged; outputSha256/outputBytes re-recorded in the same change that moved the bytes.",
+ "byteLineage": {
+  "preImageFile": "apps/ui-xr/public/generated-humanoids/mpfb-ob-patient-aisha.glb",
+  "preImageSha256": "99aedd7c7e493ee5504a2ed6b3a3b79b31b1be2725fa770c386e5f5c97dff993",
+  "derivationArgv": [
+   "mise",
+   "exec",
+   "--",
+   "python3",
+   "tools/openclinxr/asset-pipeline/makeclothes/apply_garment_fabric_maps.py",
+   "--glb",
+   "apps/ui-xr/public/generated-humanoids/mpfb-ob-patient-aisha.glb",
+   "--report",
+   "/Volumes/files/openclinxr-assets/store/fabric-2026-12-16/reship/mpfb-ob-patient-aisha.json"
+  ],
+  "recordedBefore": {
+   "outputSha256": "99aedd7c7e493ee5504a2ed6b3a3b79b31b1be2725fa770c386e5f5c97dff993",
+   "outputBytes": 57626464,
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/body_crease_weights.py",
   "correctedAt": "2026-12-16T12:27:39+00:00",
@@ -342,6 +359,34 @@
   ],
   "reproduction": "byte-identical to the shipped file",
   "why": "body crease weights diffused: {\"knee\": {\"vertices\": 4814, \"rounds\": 0, \"largestWeightChange\": 0.0}, \"elbow\": {\"vertices\": 4577, \"rounds\": 0, \"largestWeightChange\": 0.0}, \"hip\": {\"vertices\": 3190, \"rounds\": 0, \"largestWeightChange\": 0.0}, \"armpit\": {\"vertices\": 2966, \"rounds\": 80, \"largestWeightChange\": 0.496}, \"garments\": {\"makeclothes_library_bootcut_jeans_pants_mpfb_ob_patient_aisha_v1_mesh\": 0.09, \"makeclothes_library_footwear_toigo_mj_cloth_shoes_mpfb_ob_patient_aisha_v1_mesh\": 0.004, \"makeclothes_library_toigo_t_shirt_mpfb_ob_patient_aisha_v1_mesh\": 0.436}}"
+ }
+  },
+  "stageRecord": {
+   "stage": "garment_fabric_maps_post_export_v1",
+   "fabricMaterials": [
+    {
+     "materialName": "mat_makeclothes_library_bootcut_jeans_pants",
+     "texturesAdded": [
+      11,
+      12
+     ],
+     "fabric": "denim",
+     "resolution": 4096,
+     "source": "denim_fabric_03"
+    },
+    {
+     "materialName": "mat_makeclothes_library_toigo_t_shirt",
+     "texturesAdded": [
+      13,
+      14,
+      15
+     ],
+     "fabric": "cotton_jersey_tshirt",
+     "resolution": 2048,
+     "source": "cotton_jersey"
+    }
+   ]
+  }
  },
  "motionClips": [
   {

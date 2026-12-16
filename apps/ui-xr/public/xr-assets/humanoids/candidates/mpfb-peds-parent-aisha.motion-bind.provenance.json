@@ -49,8 +49,25 @@
     "bind-time input bytes (clip, rig, maps): no hashes recorded then; current hashes do not prove them",
     "whether a fresh Blender rerun reproduces byte-identical output (not attempted; expensive)"
   ],
-  "outputSha256": "f33c6065853cce1f48cb12f30419ee108d0cf0cbc37cfa05236708358a12d9ef",
-  "outputBytes": 20895148,
+  "outputSha256": "6687bdc71366bf41b5d957595da77d96a074b6e439648f096117aa978c37cbb4",
+  "outputBytes": 43791004,
+  "byteLineage": {
+    "preImageFile": "apps/ui-xr/public/xr-assets/humanoids/candidates/mpfb-peds-parent-aisha.motion-bind.glb",
+    "preImageSha256": "f33c6065853cce1f48cb12f30419ee108d0cf0cbc37cfa05236708358a12d9ef",
+    "derivationArgv": [
+      "mise",
+      "exec",
+      "--",
+      "python3",
+      "tools/openclinxr/asset-pipeline/makeclothes/apply_garment_fabric_maps.py",
+      "--glb",
+      "apps/ui-xr/public/xr-assets/humanoids/candidates/mpfb-peds-parent-aisha.motion-bind.glb",
+      "--report",
+      "/Volumes/files/openclinxr-assets/store/fabric-2026-12-16/reship/mpfb-peds-parent-aisha.motion-bind.json"
+    ],
+    "recordedBefore": {
+      "outputSha256": "f33c6065853cce1f48cb12f30419ee108d0cf0cbc37cfa05236708358a12d9ef",
+      "outputBytes": 20895148,
   "byteLineage": {
     "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
     "correctedAt": "2026-12-16T16:04:40+00:00",
@@ -260,6 +277,35 @@
     ],
     "reproduction": "byte-identical to the shipped file",
     "why": "shirt and skin edges finished: {\"shown\": 197, \"hidden\": 184}"
+  }
+    },
+    "stageRecord": {
+      "stage": "garment_fabric_maps_post_export_v1",
+      "fabricMaterials": [
+        {
+          "materialName": "mat_makeclothes_library_cargo_pants.001",
+          "texturesAdded": [
+            6,
+            7,
+            8
+          ],
+          "fabric": "cotton_twill_trousers",
+          "resolution": 4096,
+          "source": "terlenka"
+        },
+        {
+          "materialName": "mat_makeclothes_library_toigo_t_shirt",
+          "texturesAdded": [
+            9,
+            10,
+            11
+          ],
+          "fabric": "cotton_jersey_tshirt",
+          "resolution": 2048,
+          "source": "cotton_jersey"
+        }
+      ]
+    }
   },
   "caseSkinR1": {
     "tool": "tools/openclinxr/asset-pipeline/skin/case-skin/build.py",

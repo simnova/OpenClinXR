@@ -95,8 +95,8 @@
  ],
  "claimScope": "second_mpfb2_aisha_body_variant_for_peds_parent_not_readiness",
  "promotionGates": false,
- "outputSha256": "98d237f3eca0c565cc2d71241d8a4e4f2af5d872f3a53150ba179b0109d53d18",
- "outputBytes": 25710288,
+ "outputSha256": "f9e9fb4ac663266c0d795b0c2971dfd777196a5985d693f00b142e079d25fafb",
+ "outputBytes": 45405464,
  "fitTimeLower": {
   "garment": "punkduck_female_tight_jeans",
   "sourceObjFaces": 2108,
@@ -109,6 +109,23 @@
  "runtimeRoleWhy": "The runtime loads the .motion-bind DERIVATIVE of this base (humanoid-runtime-asset-url.ts:83), not this file. Contracts that measure this base and call it 'the shipped parent' are measuring the wrong asset - a latent false-green.",
  "albedoBakeWrittenAt": "2026-09-14T22:26:38.358Z",
  "albedoBakeNote": "2026-09-12 female covering lower + fp-r0.4 restore: PANTS_FIT 4216 = 2108 x 2 (fit-time). Postopt fp-r0.4 then chest-anchor 0.085 m. Shipped 68898 tris / 14017284 B (jeans 1893). Previous raw pin 57fa9d91409408e0 / 17181156. 2026-09-14 tsk_2cdb306c4e7069af: targeted rebake through the producer-path station (bakeProducedHumanoidAlbedo on the shipped bytes, no re-fit): toigo t-shirt factor folded into its 2048x2048 texture and reset to white. Geometry, rig and animations unchanged; outputSha256/outputBytes re-recorded in the same change that moved the bytes.",
+ "byteLineage": {
+  "preImageFile": "apps/ui-xr/public/generated-humanoids/mpfb-peds-parent-aisha.glb",
+  "preImageSha256": "98d237f3eca0c565cc2d71241d8a4e4f2af5d872f3a53150ba179b0109d53d18",
+  "derivationArgv": [
+   "mise",
+   "exec",
+   "--",
+   "python3",
+   "tools/openclinxr/asset-pipeline/makeclothes/apply_garment_fabric_maps.py",
+   "--glb",
+   "apps/ui-xr/public/generated-humanoids/mpfb-peds-parent-aisha.glb",
+   "--report",
+   "/Volumes/files/openclinxr-assets/store/fabric-2026-12-16/reship/mpfb-peds-parent-aisha.json"
+  ],
+  "recordedBefore": {
+   "outputSha256": "98d237f3eca0c565cc2d71241d8a4e4f2af5d872f3a53150ba179b0109d53d18",
+   "outputBytes": 25710288,
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
   "correctedAt": "2026-12-16T16:04:37+00:00",
@@ -339,6 +356,34 @@
   ],
   "reproduction": "byte-identical to the shipped file",
   "why": "shirt and skin edges finished: {\"shown\": 254, \"hidden\": 265}"
+ }
+  },
+  "stageRecord": {
+   "stage": "garment_fabric_maps_post_export_v1",
+   "fabricMaterials": [
+    {
+     "materialName": "mat_makeclothes_library_female_tight_jeans_pants",
+     "texturesAdded": [
+      13,
+      14
+     ],
+     "fabric": "denim",
+     "resolution": 4096,
+     "source": "denim_fabric_03"
+    },
+    {
+     "materialName": "mat_makeclothes_library_toigo_t_shirt",
+     "texturesAdded": [
+      15,
+      16,
+      17
+     ],
+     "fabric": "cotton_jersey_tshirt",
+     "resolution": 2048,
+     "source": "cotton_jersey"
+    }
+   ]
+  }
  },
  "preImageSha256": "202ec91134a7615f3242d3b823a07db48da7804ef866561a4078fff28e5d5688",
  "preImageBytes": 40215924,

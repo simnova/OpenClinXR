@@ -75,8 +75,8 @@
  "claimScope": "kevin_staff_kit_via_clothesservice_scrub_shirt_scrub_pants_mhair02_kept",
  "promotionGates": false,
  "generatedAt": "2026-11-02T19:13:49.000Z",
- "outputSha256": "fc34d42a31bd2156816305fc78f4d27a3a14f04d91117041f7a7c93ec7a983e3",
- "outputBytes": 49472056,
+ "outputSha256": "8a41460b4fa7c58d509b80225694d8b179ce0f28eee15113f44b24e117638433",
+ "outputBytes": 70260132,
  "licenceNoticeWrittenAt": "2026-12-16T00:26:45.254Z",
  "licenceNoticeNote": "asset.copyright written by tools/openclinxr/evidence/licence/write-shipped-licence-notice.ts from the components actually present in this file. Geometry, materials and animations are unchanged; only the glTF asset block moved, which is why outputSha256 and outputBytes are re-recorded here.",
  "albedoBakeWrittenAt": "2026-09-11T05:16:52.423Z",
@@ -108,6 +108,23 @@
    "reason": "rebound with corrected --source-orientation: travel MISMATCHES rest (restZ=0.0732, advanceForwardZ=-0.9996, windowFrames=19, mps=0.541)"
   }
  ],
+ "byteLineage": {
+  "preImageFile": "apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb",
+  "preImageSha256": "fc34d42a31bd2156816305fc78f4d27a3a14f04d91117041f7a7c93ec7a983e3",
+  "derivationArgv": [
+   "mise",
+   "exec",
+   "--",
+   "python3",
+   "tools/openclinxr/asset-pipeline/makeclothes/apply_garment_fabric_maps.py",
+   "--glb",
+   "apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb",
+   "--report",
+   "/Volumes/files/openclinxr-assets/store/fabric-2026-12-16/reship/mpfb-peds-nurse-kevin.json"
+  ],
+  "recordedBefore": {
+   "outputSha256": "fc34d42a31bd2156816305fc78f4d27a3a14f04d91117041f7a7c93ec7a983e3",
+   "outputBytes": 49472056,
  "byteLineage": {
   "correctedBy": "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py",
   "correctedAt": "2026-12-16T02:39:08+00:00",
@@ -342,6 +359,35 @@
   ],
   "reproduction": "byte-identical to the shipped file",
   "why": "shirt and skin edges finished: {\"shown\": 206, \"hidden\": 39}"
+ }
+  },
+  "stageRecord": {
+   "stage": "garment_fabric_maps_post_export_v1",
+   "fabricMaterials": [
+    {
+     "materialName": "mat_makeclothes_library_scrub_pants",
+     "texturesAdded": [
+      12,
+      13,
+      14
+     ],
+     "fabric": "poly_cotton_scrubs",
+     "resolution": 4096,
+     "source": "stretch_poplin"
+    },
+    {
+     "materialName": "mat_makeclothes_library_scrub_shirt",
+     "texturesAdded": [
+      15,
+      16,
+      17
+     ],
+     "fabric": "poly_cotton_scrubs",
+     "resolution": 2048,
+     "source": "stretch_poplin"
+    }
+   ]
+  }
  },
  "garmentRestoreD1": {
   "stage": "post_export_glb",

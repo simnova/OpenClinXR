@@ -37,6 +37,29 @@ export const LIBRARY_TABLE: readonly LibraryRow[] = [
   { meshMatch: "makeclothes_library_scrub_pants", credit: "WojackOWL, Medical Scrubs Kit, CC-BY" },
 ];
 
+// Fabric scans baked into cast garments by apply_garment_fabric_maps.py ship as images named
+// `openclinxr_fabric_<scan>_<map>_<garment>`. Each scan must be pinned in the stage's source
+// manifest with a CC0 licence (ledger row-53, SUBCOMPONENT_CLEARANCE fabric rows); an image
+// naming any other scan has unrecorded rights.
+const FABRIC_MANIFEST = join(REPO, "tools/openclinxr/asset-pipeline/makeclothes/fabric-sources.manifest.json");
+const FABRIC_IMAGE_PREFIX = "openclinxr_fabric_";
+
+export function clearedFabricScans(): string[] {
+  const manifest = JSON.parse(readFileSync(FABRIC_MANIFEST, "utf8")) as {
+    sources: Record<string, { licence?: string }>;
+  };
+  return Object.entries(manifest.sources)
+    .filter(([, source]) => typeof source.licence === "string" && source.licence.startsWith("CC0"))
+    .map(([id]) => id);
+}
+
+/** The first fabric image whose scan no cleared manifest row records, or undefined. */
+function unrecordedFabricImage(json: Record<string, unknown>, scans: readonly string[]): string | undefined {
+  return namesOf(json, "images").find(
+    (name) => name.startsWith(FABRIC_IMAGE_PREFIX) && !scans.some((scan) => name.startsWith(`${FABRIC_IMAGE_PREFIX}${scan}_`)),
+  );
+}
+
 // CharMorph character packs are CC-BY content, not tooling: Antonia is CC BY 3.0 (Olaf
 // Delgado-Friedrichs et al.), Reom is CC BY (ComplexAce / Hope). Six derived candidates shipped
 // uncredited until 2026-12-16. A CharMorph-derived GLB under apps/ui-xr/public needs a row here
@@ -101,10 +124,12 @@ function attributionViolation(
   bodyId: string,
   notice: string,
   table: readonly LibraryRow[],
+  fabricScans: readonly string[],
 ): string | null {
   const json = readGlbJson(glb);
   const names = glbMeshNames(json);
   if (unrecordedLibraryMesh(names, table)) return "unrecorded-component";
+  if (unrecordedFabricImage(json, fabricScans)) return "unrecorded-component";
   const expected = expectedCopyright(names, bodyId, table);
   const actual = (json["asset"] as Record<string, unknown> | undefined)?.["copyright"];
   if (expected === undefined ? actual !== undefined : actual !== expected) return "missing-attribution";
@@ -128,6 +153,7 @@ function checkOne(
   notice: string,
   table: readonly LibraryRow[] = LIBRARY_TABLE,
   charMorph: readonly CharMorphRow[] = CHARMORPH_CLEARANCE,
+  fabricScans: readonly string[] = clearedFabricScans(),
 ): Violation | null {
   const charMorphKind = charMorphViolation(glb, charMorph);
   if (charMorphKind) return { path: glb, kind: charMorphKind };
@@ -137,7 +163,7 @@ function checkOne(
     if (!existsSync(manifest)) return { path: glb, kind: "missing-sidecar" };
     const tiers = (JSON.parse(readFileSync(manifest, "utf8")) as { tiers?: Record<string, { sha256?: string }> }).tiers;
     if (tiers?.[lod[2] ?? ""]?.sha256 !== sha256File(glb)) return { path: glb, kind: "sha-mismatch" };
-    const kind = attributionViolation(glb, lod[1] ?? "", notice, table);
+    const kind = attributionViolation(glb, lod[1] ?? "", notice, table, fabricScans);
     return kind ? { path: glb, kind } : null;
   }
   const sidecar = glb.replace(/\.glb$/, ".provenance.json");
@@ -160,7 +186,7 @@ function checkOne(
     if (!notice.includes(bodyId)) return { path: glb, kind: "missing-equipment-notice" };
     return null;
   }
-  const kind = attributionViolation(glb, bodyId, notice, table);
+  const kind = attributionViolation(glb, bodyId, notice, table, fabricScans);
   return kind ? { path: glb, kind } : null;
 }
 
@@ -276,6 +302,15 @@ export const licencesCheck: Check = {
     const withoutRow = LIBRARY_TABLE.filter((entry) => !entry.meshMatch.includes("female_tight_jeans"));
     if (checkOne(child, notice, withoutRow)?.kind !== "unrecorded-component") {
       fail("a library garment with no clearance row was NOT caught");
+    }
+    // (4b) a fabric scan with no cleared manifest row: the shipped child (cotton_jersey and
+    // denim_fabric_03 images) against the cleared list minus cotton_jersey.
+    const scans = clearedFabricScans();
+    const childImages = namesOf(readGlbJson(child), "images").filter((name) => name.startsWith(FABRIC_IMAGE_PREFIX));
+    if (childImages.length === 0) fail("plant fixture child carries no fabric image");
+    const withoutScan = scans.filter((scan) => scan !== "cotton_jersey");
+    if (checkOne(child, notice, LIBRARY_TABLE, CHARMORPH_CLEARANCE, withoutScan)?.kind !== "unrecorded-component") {
+      fail("a fabric scan with no cleared manifest row was NOT caught");
     }
     // (5) the notice page loses the body's anchor.
     const unanchored = notice.replace('id="mpfb-peds-patient-child"', "");
