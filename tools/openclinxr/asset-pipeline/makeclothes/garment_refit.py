@@ -297,9 +297,18 @@ def tuck(g: Surface, waist):
                 drop[k] = p[mine, 1].min() - (top_k - TUCK_M)
     drop = np.maximum(drop, 0.5 * (np.roll(drop, 1) + np.roll(drop, -1)))  # no sector left short beside a lowered one
     hem = np.array([p[torso & (s == k), 1].min() if (torso & (s == k)).any() else np.inf for k in range(TUCK_SECTORS)])
-    fall = np.clip(1 - (p[:, 1] - hem[s]) / TUCK_BAND_M, 0, 1) * torso
+    # hem height and drop are per sector; read them between sector centres, or the hem steps at every sector edge
+    # and the waistband shows a scallop (the re-baked child, 2026-12-15)
+    ang = np.arctan2(*(p[:, [0, 2]] - axis).T)
+    centre = (np.arange(TUCK_SECTORS) + 0.5) / TUCK_SECTORS * 2 * np.pi - np.pi
+    found = np.isfinite(hem)
+    if not found.any():
+        return 0.0
+    hem_at = np.interp(ang, centre[found], hem[found], period=2 * np.pi)
+    drop_at = np.interp(ang, centre, drop, period=2 * np.pi)
+    fall = np.clip(1 - (p[:, 1] - hem_at) / TUCK_BAND_M, 0, 1) * torso
     p = p.copy()
-    p[:, 1] -= drop[s] * fall
+    p[:, 1] -= drop_at * fall
     g.p = p[g.id]
     return float(drop.max())
 

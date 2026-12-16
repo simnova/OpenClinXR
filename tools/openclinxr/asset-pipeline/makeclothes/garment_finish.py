@@ -198,6 +198,32 @@ def move_triangles(doc, out, body, prims, tris, show) -> None:
     def name(p):
         return doc["materials"][p["material"]].get("name", "")
 
+    def layout(p):
+        # Only primitives whose vertex streams can be shared may exchange indices. An omitted mode is glTF TRIANGLES.
+        return json.dumps(
+            [p["attributes"], p.get("targets", None), p.get("mode", 4)], sort_keys=True, separators=(",", ":")
+        )
+
+    def write_indices(p, flat):
+        """Rewrite the accessor's bufferView when it fits; append a new index accessor otherwise."""
+        a = doc["accessors"][p["indices"]]
+        view = doc["bufferViews"][a["bufferView"]]
+        component = a["componentType"]
+        dtype = {5121: "u1", 5123: "<u2", 5125: "<u4"}[component]
+        payload = flat.astype(dtype).tobytes()
+        start = a.get("byteOffset", 0)
+        peers = [q.get("byteOffset", 0) for q in doc["accessors"]
+                 if q is not a and q.get("bufferView") == a["bufferView"]]
+        later = [offset for offset in peers if offset > start]
+        capacity = 0 if start in peers else (min(later) if later else view["byteLength"]) - start
+        if len(payload) <= capacity:
+            offset = view.get("byteOffset", 0) + start
+            out[offset:offset + len(payload)] = payload
+            a["count"], a["min"], a["max"] = len(flat), [int(flat.min())], [int(flat.max())]
+            return
+        appended_component = 5125 if component == 5125 or int(flat.max()) > 65535 else 5123
+        p["indices"] = append_index_arrays(doc, out, {"i": flat}, appended_component)["i"]
+
     hidden_mat = next((p["material"] for p in prims if "_hidden_" in name(p)), None)
     skin_mat = next(p["material"] for p in prims if "mpfb_skin" in name(p))
     was = np.concatenate([np.full(len(t), "_hidden_" not in name(p)) for p, t in zip(prims, tris)])
@@ -205,29 +231,59 @@ def move_triangles(doc, out, body, prims, tris, show) -> None:
         doc["materials"].append({"name": "openclinxr_hidden_under_clothes", "alphaMode": "MASK", "alphaCutoff": 0.5,
                                  "pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 0]}})
         hidden_mat = len(doc["materials"]) - 1
-    k0, new = 0, {}
-    for k, (p, t) in enumerate(zip(prims, tris)):
+    hidden_by_layout = {layout(p): p["material"] for p in prims if "_hidden_" in name(p)}
+    visible_by_layout = {layout(p): p["material"] for p in prims if "_hidden_" not in name(p)}
+    groups = {}
+    k0 = 0
+    for p, t in zip(prims, tris):
         s = show[k0:k0 + len(t)]
         k0 += len(t)
-        stay = s if "_hidden_" not in name(p) else ~s
-        if stay.all():
+        visible = "_hidden_" not in name(p)
+        primitive_layout = layout(p)
+        parts = ((t[s], p["material"] if visible else visible_by_layout.get(primitive_layout, skin_mat)),
+                 (t[~s], hidden_by_layout.get(primitive_layout, hidden_mat) if visible else p["material"]))
+        for selected, material in parts:
+            if not len(selected):
+                continue
+            key = (primitive_layout, material)
+            if key not in groups:
+                groups[key] = {"template": p, "parts": []}
+            groups[key]["parts"].append(selected.ravel())
+    if k0 != len(show):
+        raise ValueError(f"show has {len(show)} entries for {k0} body triangles")
+
+    used = set()
+    final = []
+    for (primitive_layout, material), group in groups.items():
+        exact = [p for p in prims if id(p) not in used and layout(p) == primitive_layout
+                 and p["material"] == material]
+        reusable = [p for p in prims if id(p) not in used and layout(p) == primitive_layout]
+        candidates = exact or reusable
+        p = candidates[0] if candidates else copy.deepcopy(group["template"])
+        used.add(id(p))
+        p["material"] = material
+        flat = np.concatenate(group["parts"])
+        if candidates:
+            write_indices(p, flat)
+        else:
+            component = doc["accessors"][p["indices"]]["componentType"]
+            appended_component = 5125 if component == 5125 or int(flat.max()) > 65535 else 5123
+            p["indices"] = append_index_arrays(doc, out, {"i": flat}, appended_component)["i"]
+        final.append(p)
+
+    input_ids = {id(p) for p in prims}
+    rewritten = []
+    inserted = False
+    for p in body["primitives"]:
+        if id(p) in input_ids:
+            if not inserted:
+                rewritten.extend(final)
+                inserted = True
             continue
-        moved = {"indices": t[~stay].ravel(), "material": skin_mat if "_hidden_" in name(p) else hidden_mat}
-        if not stay.any():
-            p["material"] = moved["material"]
-            continue
-        a = doc["accessors"][p["indices"]]
-        view = doc["bufferViews"][a["bufferView"]]
-        dtype = {5121: "u1", 5123: "<u2", 5125: "<u4"}[a["componentType"]]
-        kept = t[stay].ravel().astype(dtype).tobytes()
-        o = view.get("byteOffset", 0) + a.get("byteOffset", 0)
-        out[o:o + len(kept)] = kept
-        a["count"], a["min"], a["max"] = int(stay.sum() * 3), [int(t[stay].min())], [int(t[stay].max())]
-        q = copy.deepcopy(p)
-        q["material"] = moved["material"]
-        q["indices"] = append_index_arrays(doc, out, {"i": moved["indices"]}, 5125 if a["componentType"] == 5125 else 5123)["i"]
-        new[k] = q
-    body["primitives"] += list(new.values())
+        rewritten.append(p)
+    if not inserted:
+        rewritten.extend(final)
+    body["primitives"] = rewritten
 
 
 def run(src: Path, dest: Path, rounded: str | None, uv_from: str | None = None) -> dict:
