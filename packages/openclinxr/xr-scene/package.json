@@ -15,6 +15,10 @@
     "./strand-hair": {
       "types": "./dist/strand-hair/load-strand-hair.d.ts",
       "default": "./dist/strand-hair/load-strand-hair.js"
+    },
+    "./lod": {
+      "types": "./dist/lod/select-lod-tier.d.ts",
+      "default": "./dist/lod/select-lod-tier.js"
     }
   },
   "scripts": {
