@@ -92,6 +92,10 @@ describe("humanoid body LOD runtime", () => {
     await settle();
     expect(loadTierRoot.mock.calls.filter(([url]) => (url as URL).pathname.endsWith("approach.glb"))).toHaveLength(1);
     expect(loadTierRoot.mock.calls.filter(([url]) => (url as URL).pathname.endsWith("room.glb"))).toHaveLength(1);
+    runtime.update({ actors: [{ actorId: "a", root }], camera, presenting: false, forceTier: 0 });
+    await settle();
+    expect(loadTierRoot.mock.calls.at(-1)?.[0].href).toBe("https://example.test/generated-humanoids/actor.glb");
+    expect(loadTierRoot.mock.calls.some(([url]) => (url as URL).pathname.endsWith("full.glb"))).toBe(false);
     expect(readBodyLodQueryConfig("?openclinxrBodyLod=0&openclinxrBodyLodForceTier=2"))
       .toEqual({ enabled: false, forceTier: 2 });
   });

@@ -160,8 +160,12 @@ export function createHumanoidBodyLodRuntime(dependencies: BodyLodRuntimeDepende
     const requested = state.desiredTier;
     const tier = TIER_BY_INDEX[requested];
     if (failedTiers.has(`${state.stem}:${tier}`)) return;
-    const selection = resolveHumanoidLodSelection(state.catalog.catalog, state.catalog.url, { tier });
-    state.pending = tierRootFor(state.stem, tier, selection.asset.url).then((tierRoot) => {
+    // The full tier is the shipped actor GLB (the catalog pins its sha256 as the source); catalogs ship only
+    // room and approach, and the browser cache already holds the full bytes.
+    const url = tier === "full"
+      ? new URL(String(state.root.userData["openClinXrAssetPath"]), state.catalog.url)
+      : resolveHumanoidLodSelection(state.catalog.catalog, state.catalog.url, { tier }).asset.url;
+    state.pending = tierRootFor(state.stem, tier, url).then((tierRoot) => {
       if (actors.get(state.actorId) !== state || state.desiredTier !== requested) return;
       swapTier(state.root, tierRoot);
       state.currentTier = requested;

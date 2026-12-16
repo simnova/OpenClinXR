@@ -314,7 +314,7 @@
       "ignoreDependencies": ["@openclinxr/xr-capacity"]
     },
     "packages/openclinxr/stations/humanoid-lod": {
-      "entry": ["build.mjs", "asset/build.mjs", "room/build.mjs"]
+      "entry": ["build.mjs", "asset/build.mjs", "room/build.mjs", "bench/render-bench.mjs"]
     },
     "apps/arena/ui-xr-iwsdk-spike": {
       "entry": ["src/main.ts", "src/sync-probe/sync-probe.ts"]
