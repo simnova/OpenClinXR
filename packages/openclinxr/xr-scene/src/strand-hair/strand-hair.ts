@@ -206,10 +206,10 @@ vec3 hairStrandPoint(float t) {
 }
 `;
 
-// Screen-space ribbon offset shared by the render and depth passes. A subpixel
-// root makes one stable keep/drop decision for the whole strand. Kept strands
-// widen by the inverse keep fraction, preserving projected area; subpixel taper
-// is then carried by alpha-to-coverage rather than breaking the ribbon geometry.
+// Screen-space ribbon offset shared by the render and depth passes. Every
+// strand is kept; ribbons draw at least one pixel wide and coverage carries
+// the boosted true projected width, so the per-strand stable threshold in
+// the fragment passes decides visibility (see hairRibbonClip).
 const ribbonGLSL = /* glsl */ `
 uniform vec2 uDrawSize;
 uniform float uWidthRoot;
@@ -232,17 +232,17 @@ vec4 hairRibbonClip(vec3 p, vec3 pA, vec3 pB, float t, out float coverage) {
   // so pixels per metre stay constant with no perspective distance division.
   float denom = projectionMatrix[3][3] == 1.0 ? 1.0 : max(-mvPosition.z, 1e-4);
   float px = worldW * focalPx / denom;
-  vec4 rootView = modelViewMatrix * vec4(aRoot, 1.0);
-  float rootDenom = projectionMatrix[3][3] == 1.0 ? 1.0 : max(-rootView.z, 1e-4);
-  float rootPx = uWidthRoot * focalPx / rootDenom;
-  float keepFraction = min(rootPx, 1.0);
-  float keepHash = hairRand(uint(gl_InstanceID) * 747796405u + 5u, 11u);
-  float kept = step(keepHash, keepFraction);
-  float compensatedPx = kept * px / max(keepFraction, 1e-4);
-  // Two pixels is still a subpixel-scale ribbon under 4x MSAA. Spreading the
-  // compensated area over it avoids isolated one-sample dots without adding mass.
-  float drawPx = kept * max(compensatedPx, 2.0);
-  coverage = drawPx > 0.0 ? min(compensatedPx / drawPx, 1.0) : 0.0;
+  // Keep every strand: no stochastic whole-strand culling in the vertex
+  // pass. Ribbons draw at least one pixel wide so fragments exist for
+  // subpixel strands, and coverage is the true projected width boosted 3x
+  // (capped at 1): with opaque nearest-strand compositing a pixel is covered
+  // when ANY strand crossing it passes its stable per-strand threshold, so
+  // the per-strand pass probability must exceed the single-strand area
+  // fraction or the outer layer leaks occlusion-darkened inner strands at
+  // most pixels. The boost saturates coverage at 1 where strands project
+  // a third of a pixel or more, so near strands draw at full width.
+  float drawPx = max(px, 1.0);
+  coverage = min(px * 3.0 / drawPx, 1.0);
   clipC.xy += perp * (position.x * (drawPx / uDrawSize)) * clipC.w;
   // Roots lie on the skin: pull depth 4 mm toward the eye so the scalp never covers them.
   vec4 nearer = projectionMatrix * vec4(mvPosition.xy, mvPosition.z + 0.004, 1.0);
