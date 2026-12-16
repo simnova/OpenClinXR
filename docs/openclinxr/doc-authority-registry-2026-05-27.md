@@ -13,7 +13,7 @@ Protected-policy files are off-limits to routine agents: do not delete, weaken, 
 - agent-memory: 34
 - agent-methodology: 118
 - archive-candidate: 157
-- current-reference: 205
+- current-reference: 206
 - decision-record: 50
 - evidence: 229
 - generated-evidence: 11
@@ -231,6 +231,7 @@ Protected-policy files are off-limits to routine agents: do not delete, weaken, 
 - `packages/openclinxr/factory-stations/src/room_clinic_finish/README.md` - current-reference; Station README for room_clinic_finish: states the dark-factory rule (Infinigen's own bake is the base, finish only adds what Infinigen structurally cannot make) and records the door-leaf maple-photo material as a deliberate documented exception. Subordinate to protected + drift rules.
 - `packages/openclinxr/factory-stations/src/room_generate/infinigen_generate/README.md` - current-reference; Apply-on-install record for the room_generate Infinigen GENERATE step (fixed-footprint driver, door-wall generalization, Concrete vertical-kwarg patch vs sha b11700eb) plus fresh-install patch procedure. Subordinate to protected + drift rules.
 - `packages/openclinxr/physics-touch-artifacts/README.md` - current-reference; Package/app-local README or provenance reference; local to its module.
+- `packages/openclinxr/stations/README.md` - current-reference; Package/app-local README or provenance reference; local to its module.
 - `packages/openclinxr/stations/humanoid-lod/README.md` - current-reference; Package/app-local README or provenance reference; local to its module.
 - `packages/openclinxr/stations/humanoid-lod/asset/README.md` - current-reference; Package/app-local README or provenance reference; local to its module.
 - `packages/openclinxr/stations/humanoid-lod/room/README.md` - current-reference; Package/app-local README or provenance reference; local to its module.
