@@ -7,8 +7,8 @@
 
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { type DecodedPng, decodePng } from "./decode-png.js";
 import { fileURLToPath } from "node:url";
-import { inflateSync } from "node:zlib";
 import {
   type PortlessDevServer,
   spawnPortlessDevServer,
@@ -43,7 +43,6 @@ type CliOptions = {
   baseUrl?: string;
 };
 
-type RawPng = { width: number; height: number; channels: 3 | 4; data: Uint8Array };
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const DEFAULT_SCENARIO_ID = "ed_chest_pain_priority_v1";
@@ -282,7 +281,7 @@ async function newReadyPage(
   deterministicCapture = true,
 ): Promise<{ page: Page; readback: BodyLodReadback }> {
   const page = await context.newPage();
-  // The runtime fetches catalogs only for stems in lod/index.json; serve every staged catalog directory.
+  // Runtime loads catalogs only for stems in lod/index.json: list every staged one.
   const lodDir = fileURLToPath(new URL("../../../apps/ui-xr/public/generated-humanoids/lod/", import.meta.url));
   const stems = (await readdir(lodDir, { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
   await page.route("**/generated-humanoids/lod/index.json", (route) => route.fulfill({ json: { stems } }));
@@ -297,66 +296,18 @@ function distanceLabel(distance: number): string {
   return Number.isInteger(distance) ? distance.toFixed(1) : String(distance);
 }
 
-function paeth(left: number, up: number, upperLeft: number): number {
-  const estimate = left + up - upperLeft;
-  const dl = Math.abs(estimate - left), du = Math.abs(estimate - up), dul = Math.abs(estimate - upperLeft);
-  return dl <= du && dl <= dul ? left : du <= dul ? up : upperLeft;
-}
-
-/** Decode Playwright's non-interlaced 8-bit RGB/RGBA screenshots without adding an image dependency. */
-function decodePng(bytes: Uint8Array): RawPng {
-  const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
-  if (!Buffer.from(bytes.subarray(0, 8)).equals(signature)) throw new Error("not a PNG");
-  let width = 0, height = 0, bitDepth = 0, colorType = 0, interlace = 0;
-  const idat: Buffer[] = [];
-  for (let offset = 8; offset + 12 <= bytes.length;) {
-    const length = Buffer.from(bytes.buffer, bytes.byteOffset + offset, 4).readUInt32BE(0);
-    const type = Buffer.from(bytes.subarray(offset + 4, offset + 8)).toString("ascii");
-    const data = bytes.subarray(offset + 8, offset + 8 + length);
-    if (type === "IHDR") {
-      const view = Buffer.from(data);
-      width = view.readUInt32BE(0); height = view.readUInt32BE(4);
-      bitDepth = view[8] ?? 0; colorType = view[9] ?? 0; interlace = view[12] ?? 0;
-    } else if (type === "IDAT") idat.push(Buffer.from(data));
-    else if (type === "IEND") break;
-    offset += length + 12;
-  }
-  if (bitDepth !== 8 || (colorType !== 2 && colorType !== 6) || interlace !== 0) {
-    throw new Error(`unsupported PNG format depth=${bitDepth} color=${colorType} interlace=${interlace}`);
-  }
-  const channels = colorType === 6 ? 4 : 3;
-  const stride = width * channels;
-  const inflated = inflateSync(Buffer.concat(idat));
-  const output = new Uint8Array(stride * height);
-  let inputOffset = 0;
-  for (let y = 0; y < height; y += 1) {
-    const filter = inflated[inputOffset++] ?? -1;
-    for (let x = 0; x < stride; x += 1) {
-      const encoded = inflated[inputOffset++] ?? 0;
-      const left = x >= channels ? (output[y * stride + x - channels] ?? 0) : 0;
-      const up = y > 0 ? (output[(y - 1) * stride + x] ?? 0) : 0;
-      const upperLeft = y > 0 && x >= channels ? (output[(y - 1) * stride + x - channels] ?? 0) : 0;
-      const predictor = filter === 0 ? 0 : filter === 1 ? left : filter === 2 ? up
-        : filter === 3 ? Math.floor((left + up) / 2) : filter === 4 ? paeth(left, up, upperLeft)
-          : (() => { throw new Error(`unsupported PNG filter ${filter}`); })();
-      output[y * stride + x] = (encoded + predictor) & 0xff;
-    }
-  }
-  return { width, height, channels, data: output };
-}
-
-function diffPng(left: RawPng, right: RawPng): PixelDiff {
-  const width = Math.min(left.width, right.width);
-  const height = Math.min(left.height, right.height);
-  const leftX = Math.floor((left.width - width) / 2), rightX = Math.floor((right.width - width) / 2);
-  const leftY = Math.floor((left.height - height) / 2), rightY = Math.floor((right.height - height) / 2);
+function diffPng(left: DecodedPng, right: DecodedPng): PixelDiff {
+  const width = Math.min(left.w, right.w);
+  const height = Math.min(left.h, right.h);
+  const leftX = Math.floor((left.w - width) / 2), rightX = Math.floor((right.w - width) / 2);
+  const leftY = Math.floor((left.h - height) / 2), rightY = Math.floor((right.h - height) / 2);
   let absoluteSum = 0, overThreshold = 0;
   for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) {
-    const li = ((y + leftY) * left.width + x + leftX) * left.channels;
-    const ri = ((y + rightY) * right.width + x + rightX) * right.channels;
+    const li = (y + leftY) * left.w + x + leftX;
+    const ri = (y + rightY) * right.w + x + rightX;
     let maxChannel = 0;
-    for (let channel = 0; channel < 3; channel += 1) {
-      const delta = Math.abs((left.data[li + channel] ?? 0) - (right.data[ri + channel] ?? 0));
+    for (const channel of ["r", "g", "b"] as const) {
+      const delta = Math.abs((left[channel][li] ?? 0) - (right[channel][ri] ?? 0));
       absoluteSum += delta;
       maxChannel = Math.max(maxChannel, delta);
     }
@@ -372,7 +323,9 @@ function diffPng(left: RawPng, right: RawPng): PixelDiff {
 }
 
 async function diffFiles(left: string, right: string): Promise<PixelDiff> {
-  return diffPng(decodePng(await readFile(left)), decodePng(await readFile(right)));
+  const [a, b] = [decodePng(await readFile(left)), decodePng(await readFile(right))];
+  if (!a || !b) throw new Error(`undecodable PNG: ${a ? right : left}`);
+  return diffPng(a, b);
 }
 
 async function measureFrameStats(page: Page): Promise<{
@@ -547,4 +500,4 @@ if (directRun) {
   });
 }
 
-export { decodePng, diffPng, parseArgs, run };
+export { diffPng, parseArgs, run };
