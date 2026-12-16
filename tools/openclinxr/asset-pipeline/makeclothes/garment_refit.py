@@ -1,15 +1,17 @@
 """Fit an actor's garments close to its own body and draw the skin that shows beside them, in every pose the app uses.
 
   mise exec -- python3 tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py --glb IN --out OUT --poses cast-poses.npz \
-    [--library part=FILE.mhclo ...] [--provenance S --output-provenance S]
+    [--pose-fixture LOCAL_ROTATIONS.json] [--library part=FILE.mhclo ...] [--provenance S --output-provenance S]
 
 Shoulders: body and clothes get a softer hand-over from shoulder to arm, so lowered arms leave a sloped shoulder.
 Shape: --library puts a garment back on the surface its MakeClothes file gives on this body. The hm08 body that file needs
 is recovered from the shipped GLB through the shared UV layout. Every other garment keeps its shape.
-Clearance: only vertices nearer than GAP_M to the skin (LAYER_M to the garment beneath) in the bind pose or in a stored pose
-move, outwards, and drag their neighbours along. Skin: a body triangle is drawn when a ray from it leaves past the cloth in
+Clearance: lift() moves each vertex along the bind skin normal by one smooth scalar field until, in the bind pose and every
+stored and fixture pose, it is GAP_M outside its own limb's skin and LAYER_M outside the garment beneath, under any other
+limb or shoe that comes over it, and no further from the skin than the shipped garment's BULGE_PCT rest offset there. Skin: a body triangle is drawn when a ray from it leaves past the cloth in
 any pose, plus MARGIN_RINGS around; the rest goes to the body's invisible material. Needs trimesh and embreex."""
 import argparse
+import os
 import copy
 import json
 import re
@@ -25,10 +27,12 @@ import garment_finish
 from garment_finish import cone, head_weight_of, move_triangles, weld, write_back, write_sidecar
 from glb_index_io import decode, read_glb, write_glb
 
+DEBUG = bool(os.environ.get("GARMENT_REFIT_DEBUG"))
+DEBUG_NAMES = None
 TOOL = "tools/openclinxr/asset-pipeline/makeclothes/garment_refit.py"
 BASE_OBJ = "Library/Application Support/Blender/5.3/extensions/user_default/mpfb/data/3dobjs/base.obj"
-GAP_M, SHOULDER_GAP_M, LAYER_M, REACH_M, BESIDE_M, MOST_M, WAIST_M = 0.004, 0.0, 0.003, 0.04, 0.06, 0.008, 0.08
-PASSES, MARGIN_RINGS, ISLAND, SHOULDER, POKE_M = 8, 2, 24, (-0.2, 0.3), 0.02
+GAP_M, SHOULDER_GAP_M, LAYER_M, BESIDE_M, WAIST_M = 0.004, 0.0, 0.003, 0.06, 0.08
+MARGIN_RINGS, ISLAND, SHOULDER, POKE_M = 2, 24, (-0.2, 0.3), 0.02
 GARMENT_SHOULDER_REACH = 0.2
 # Tighten: a fitted garment hangs off the skin by its authored drape (10-17 mm to the nearest body vertex, 2026-12-14).
 # Each vertex nearer than TIGHT_REACH_M comes in to TIGHT_TO_M plus RELIEF of the rest, so folds keep their relief.
@@ -216,6 +220,53 @@ def joint_at(doc, blob, skin, names):
     return {n: np.linalg.inv(inverse[k].T)[:3, 3] for k, n in enumerate(names)}
 
 
+def quat_matrix(q):
+    x, y, z, w = q
+    x2, y2, z2 = 2 * x, 2 * y, 2 * z
+    return np.array([[1 - y * y2 - z * z2, x * y2 - w * z2, x * z2 + w * y2, 0],
+                     [x * y2 + w * z2, 1 - x * x2 - z * z2, y * z2 - w * x2, 0],
+                     [x * z2 - w * y2, y * z2 + w * x2, 1 - x * x2 - y * y2, 0],
+                     [0, 0, 0, 1]], dtype=float)
+
+
+def fixture_poses(doc, blob, skin, path, key):
+    """Skin matrices reconstructed exactly as the committed local-rotation test fixture does."""
+    actors = json.loads(Path(path).read_text())["actors"]
+    rows = actors.get(key + ".glb", [])
+    if not rows:
+        return []
+    parent = {}
+    for i, node in enumerate(doc["nodes"]):
+        for child in node.get("children", []):
+            parent[child] = i
+    inverse = decode(doc, blob, skin["inverseBindMatrices"]).reshape(-1, 4, 4).transpose(0, 2, 1).astype(float)
+
+    def local(node, rotations):
+        if "matrix" in node and node.get("name", "").replace(".", "") not in rotations:
+            return np.array(node["matrix"], dtype=float).reshape(4, 4).T
+        source = np.array(node.get("matrix", np.eye(4).T.ravel()), dtype=float).reshape(4, 4).T
+        t = np.array(node.get("translation", source[:3, 3]), dtype=float)
+        s = np.array(node.get("scale", np.linalg.norm(source[:3, :3], axis=0)), dtype=float)
+        q = rotations.get(node.get("name", "").replace(".", ""), node.get("rotation", [0, 0, 0, 1]))
+        out = quat_matrix(q)
+        out[:3, :3] *= s[None, :]
+        out[:3, 3] = t
+        return out
+
+    poses = []
+    for row in rows:
+        world = [None] * len(doc["nodes"])
+
+        def at(i):
+            if world[i] is None:
+                own = local(doc["nodes"][i], row["rotations"])
+                world[i] = at(parent[i]) @ own if i in parent else own
+            return world[i]
+
+        poses.append(np.array([(at(j) @ inverse[k])[:3] for k, j in enumerate(skin["joints"])]))
+    return poses
+
+
 def near_shoulder(p, at, reach=GARMENT_SHOULDER_REACH):
     """1 at the shoulder joints, 0 from `reach` of an upper arm away."""
     d = np.min([np.linalg.norm(p - at["upperarm01" + s], axis=1) / np.linalg.norm(at["lowerarm01" + s] - at["upperarm01" + s])
@@ -250,6 +301,41 @@ def near_bones(w, p, body: Surface, fallback):
     return top4(w)
 
 
+def covered_skin(body: Surface, p, inward, skip=None):
+    """Body surface first hit behind cloth, falling back to Euclidean-nearest skin where no inward ray lands."""
+    tri = body.tri if skip is None else body.tri[~skip[body.tri].any(1)]
+    _, _, dist, t, bary = near(p, body.p[tri])
+    covered_distance = np.abs(dist)
+    mesh = trimesh.Trimesh(vertices=body.p, faces=tri, process=False)
+    loc, ray, face = trimesh.ray.ray_pyembree.RayMeshIntersector(mesh).intersects_location(
+        p, inward, multiple_hits=True
+    )
+    distance = np.linalg.norm(loc - p[ray], axis=1)
+    valid = (distance > 1e-5) & (distance < BESIDE_M)
+    order = np.lexsort((distance[valid], ray[valid]))
+    ray, face, loc, distance = (x[valid][order] for x in (ray, face, loc, distance))
+    first = np.r_[True, ray[1:] != ray[:-1]] if len(ray) else np.zeros(0, bool)
+    ray, face, loc, distance = ray[first], face[first], loc[first], distance[first]
+    t[ray], covered_distance[ray] = face, distance
+    bary[ray] = trimesh.triangles.points_to_barycentric(body.p[tri[face]], loc)
+    return tri, t, bary, covered_distance
+
+
+def follow_skin(g: Surface, body: Surface):
+    """Close-fitting cloth inherits the bind-surface skin weights it physically lies on.
+
+    This makes sleeves follow arms, panels follow torso, and trouser legs follow legs without changing any vertex or
+    copying weights from a later external occluder such as a hand resting on the garment.
+    """
+    p = g.p[g.one]
+    tri, t, bary, distance = covered_skin(body, p, -normals(g.p, g.tri, g.id)[g.one])
+    surface = np.einsum("ij,ijk->ik", bary, body.w[tri[t]])
+    # A ray hit within 30 mm is unambiguously covered skin and supplies all weights; fade to the original garment
+    # weights by BESIDE_M for authored loose drape. This keeps torso panels on torso while sleeves follow arms.
+    amount = np.clip((BESIDE_M - distance) / (BESIDE_M - 0.03), 0, 1)
+    return top4((1 - amount[:, None]) * g.w[g.one] + amount[:, None] * surface)[g.id]
+
+
 def rims(tri, ids):
     """Welded vertices on open edges."""
     e = np.sort(ids[np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]])], axis=1)
@@ -278,7 +364,7 @@ def in_footwear(doc, blob, p):
     return out
 
 
-def tuck(g: Surface, waist):
+def tuck(g: Surface, waist, still=None):
     """Where a tucked-in shirt's hem stops above the waistband of the trousers worn over it, lengthen it to TUCK_M below."""
     p = g.p[g.one]
     top = waist[waist[:, 1] > np.percentile(waist[:, 1], 90)]
@@ -309,6 +395,8 @@ def tuck(g: Surface, waist):
     fall = np.clip(1 - (p[:, 1] - hem_at) / TUCK_BAND_M, 0, 1) * torso
     p = p.copy()
     p[:, 1] -= drop_at * fall
+    if still is not None:
+        p[still] = g.p[g.one][still]
     g.p = p[g.id]
     return float(drop.max())
 
@@ -338,61 +426,245 @@ def tighten(g: Surface, body: Surface, skip, still):
     g.p = (p + move)[g.id]
 
 
-def clear(g: Surface, inner: list, poses, still):
-    """Push g out until it clears every inner surface in every pose, spreading each push over the cloth around it."""
-    inner = [(s, gap, beside(g, s, skip), s.p, rims(s.tri, s.id)) for s, gap, skip in inner]
-    samples = np.unique(np.sort(g.id[g.tri], axis=1), axis=0)
-    samples = samples[(samples[:, 0] != samples[:, 1]) & (samples[:, 1] != samples[:, 2])]
-    start = g.p[g.one]
-    for _ in range(PASSES):
-        out = normals(g.p, g.tri, g.id)[g.one]
-        need = np.zeros((len(g.one), 3))
-        for pose in poses:
-            q, turn = (x[g.one] for x in g.posed(pose))
-            back = np.linalg.inv(turn)
-            rest = g.p[g.one]
-            for s, gap, face, flat, rim in inner:
-                sp = s.posed(pose)[0]
-                sn, tri = normals(sp, s.tri, s.id), sp[face]
-                for pts, at_rest, corners in ((q, rest, None), (q[samples].mean(1), rest[samples].mean(1), samples)):
-                    _, _, dist, t, bary = near(pts, tri)
-                    n = unit(np.einsum("ij,ijk->ik", bary, sn[face[t]]))
-                    far = np.linalg.norm(np.einsum("ij,ijk->ik", bary, flat[face[t]]) - at_rest, axis=1)
-                    local_gap = gap if np.ndim(gap) == 0 else (gap if corners is None else gap[corners].mean(1))
-                    lack = np.where((np.abs(dist) < REACH_M) & (far < BESIDE_M), local_gap - dist, 0)
-                    lack[((bary > 1e-6) & ~rim[s.id[face[t]]]).sum(1) == 0] = 0  # past the hem of an inner garment
-                    for at in ([np.arange(len(q))] if corners is None else corners.T):
-                        push = np.einsum("ijk,ik->ij", back[at], n * np.maximum(lack, 0)[:, None])
-                        push[(unit(push) * out[at]).sum(1) < 0.3] = 0  # the far side of a crease, not the skin under it
-                        more = np.linalg.norm(push, axis=1) > np.linalg.norm(need[at], axis=1)
-                        need[at[more]] = push[more]
-                # a convex point of the inner surface (the bust apex) can sit inside one cloth triangle, away from its
-                # corners and centroid: lift that triangle until the point is gap under it
-                cloth = g.id[g.tri]
-                pts = np.unique(face)
-                _, n, dist, t, bary = near(sp[pts], q[cloth])
-                local_gap = np.full(len(dist), gap) if np.ndim(gap) == 0 else gap[cloth[t]].mean(1)
-                # the skin faces the cloth it is under; the other thigh beside a trouser leg faces it
-                under = ((bary > 1e-6).all(1) & (dist > -local_gap) & (dist < local_gap) & ((sn[pts] * n).sum(1) > 0.5)
-                         & (np.linalg.norm(np.einsum("ij,ijk->ik", bary, rest[cloth[t]]) - flat[pts], axis=1) < BESIDE_M))
+LIMB = ((r"upperarm", "upperarm"), (r"lowerarm|wrist|metacarpal|finger|thumb|hand", "forearm"), (r"upperleg", "thigh"),
+        (r"lowerleg|foot|toe", "shin"))
+SKIN_TOUCH_M, LIFT_UP_DEPTH_M = 0.0005, 0.01
+LIFT_PASSES, LIFT_RINGS, LIFT_MIN_COS, LIFT_DONE_M, LIFT_STEP_M, LIFT_MOST_M = 24, 8, 0.3, 0.0002, 0.004, 0.06
+# Bulge cap: the lift never carries a vertex further from the skin than BULGE_PCT of the shipped garment's vertices over
+# the same limb segment already sit. Uncapped (2026-12-16, d8) it ballooned the street jeans over the knees and lifted
+# the lab coat into tabs and over the resting right hand, up to 60-80 mm.
+BULGE_PCT, BULGE_MIN_N = 95, 24
+
+
+def limb_groups(body: Surface, names):
+    """Each body vertex's limb segment: torso, or an upper arm, forearm, thigh or shin by side. Cloth meeting another limb in a pose is occluded by it."""
+    label = []
+    for n in names:
+        kind = next((k for pat, k in LIMB if re.search(pat, n.lower())), "torso")
+        label.append(kind if kind == "torso" else kind + ("L" if n.endswith("L") else "R"))
+    kinds = sorted(set(label))
+    w = np.stack([body.w[:, [x == k for x in label]].sum(1) for k in kinds], 1)
+    return w.argmax(1)
+
+
+class Posed:
+    """A surface under one pose, with the lookups the lift needs."""
+
+    def __init__(self, p, tri):
+        self.p, self.tri, self.pts = p, tri, p[tri]
+        self.tree = cKDTree(self.pts.mean(1))
+        self._mesh, self._part = None, {}
+
+    def near(self, q, part=None, rows=None):
+        """near() against all triangles, or against the triangles `rows` selects, cached under `part`."""
+        if part is None:
+            pts, tree, at = self.pts, self.tree, None
+        else:
+            if part not in self._part:
+                at = np.flatnonzero(rows)
+                self._part[part] = (self.pts[at], cKDTree(self.pts[at].mean(1)), at)
+            pts, tree, at = self._part[part]
+        ids = tree.query(q, min(40, len(pts)))[1]
+        hit, n, d, t, bary = near_ids(q, pts, ids)
+        return hit, n, d, (t if at is None else at[t]), bary
+
+    def exit(self, org, dirs):
+        """Distance along each ray to the first surface it meets, -1 where none, and the face; only rays that leave it count."""
+        if self._mesh is None:
+            self._mesh = trimesh.Trimesh(self.p, self.tri, process=False)
+        loc, ray, face = trimesh.ray.ray_pyembree.RayMeshIntersector(self._mesh).intersects_location(org, dirs, multiple_hits=True)
+        t, f = np.full(len(org), -1.0), np.full(len(org), -1)
+        if len(ray):
+            dist = ((loc - org[ray]) * dirs[ray]).sum(1)
+            o = np.lexsort((dist, ray))
+            ray, face, dist = ray[o], face[o], dist[o]
+            first = np.r_[True, ray[1:] != ray[:-1]]
+            ray, face, dist = ray[first], face[first], dist[first]
+            leave = (self._mesh.face_normals[face] * dirs[ray]).sum(1) > 0
+            t[ray[leave]], f[ray[leave]] = dist[leave], face[leave]
+        return t, f
+
+
+def near_ids(p, tri, ids):
+    """near() over given candidate triangles per point."""
+    a, b, c = np.moveaxis(tri[ids], 2, 0)
+    ab, ac, q = b - a, c - a, p[:, None]
+    n = np.cross(ab, ac)
+    flat = np.linalg.norm(n, axis=2) < 1e-13
+    n = unit(n)
+
+    def dot(x, y):
+        return (x * y).sum(2)
+
+    d00, d01, d11, d20, d21 = dot(ab, ab), dot(ab, ac), dot(ac, ac), dot(q - a, ab), dot(q - a, ac)
+    den = np.maximum(d00 * d11 - d01 ** 2, 1e-18)
+    v, w = (d11 * d20 - d01 * d21) / den, (d00 * d21 - d01 * d20) / den
+    bary = np.stack([1 - v - w, v, w], 2)
+    best = np.where(bary.min(2) >= 0, ((q - (a + v[..., None] * ab + w[..., None] * ac)) ** 2).sum(2), np.inf)
+    for i, j, o, e in ((0, 1, a, ab), (0, 2, a, ac), (1, 2, b, c - b)):
+        t = np.clip(dot(q - o, e) / np.maximum(dot(e, e), 1e-18), 0, 1)
+        d = ((q - (o + t[..., None] * e)) ** 2).sum(2)
+        on = np.zeros_like(bary)
+        on[:, :, i], on[:, :, j] = 1 - t, t
+        bary, best = np.where((d < best)[..., None], on, bary), np.minimum(d, best)
+    best = np.where(flat, np.inf, best)
+    r, m = np.arange(len(p)), best.argmin(1)
+    hit = np.einsum("ij,ijk->ik", bary[r, m], tri[ids[r, m]])
+    tie = best <= best[r, m][:, None] + 1e-12
+    face = n[r, np.where(tie, np.abs(dot(q - hit[:, None], n)), -1).argmax(1)]
+    side = np.sign(((p - hit) * face).sum(1))
+    return hit, face, np.where(side == 0, 1, side) * np.sqrt(best[r, m]), ids[r, m], bary[r, m]
+
+
+def bulge_cap(p, body: Surface, group):
+    """Per vertex: BULGE_PCT of the rest offsets of the garment's vertices over the same limb segment (the whole garment's
+    where a segment has fewer than BULGE_MIN_N)."""
+    _, _, d, t, _ = near(p, body.p[body.tri])
+    seg = group[body.tri[t, 0]]
+    cap = np.full(len(p), np.percentile(d, BULGE_PCT))
+    for k in np.unique(seg):
+        if (seg == k).sum() >= BULGE_MIN_N:
+            cap[seg == k] = np.percentile(d[seg == k], BULGE_PCT)
+    return cap
+
+
+def lift(g: Surface, body: Surface, group, layers, poses, skin_gap, shoes=(), boot=None, cap=None):
+    """Move each cloth vertex along the bind skin normal under it, by one smooth scalar field, until in every pose it lies gap outside
+    its own limb's skin and LAYER_M outside every garment already fitted under it, and inside any other limb or shoe
+    that comes over it. Where the two cannot both hold, the skin wins.
+
+    Layers: a skin ray (from the nearest skin point, along its normal) that leaves an inner garment must reach this
+    one LAYER_M later, whether the ray starts under a vertex of this garment or under a vertex of the inner one (a
+    coarse coat triangle can otherwise swallow a dense shirt vertex between its corners).
+
+    Bulge: no vertex lifts past `cap` (rest offset from the skin, bulge_cap()); a vertex already beyond it stays put."""
+    p0 = g.p[g.one].copy()
+    # Outward is away from the skin under the vertex: the cloth's own normals turn inward on a waistband facing or a
+    # turned hem, and a lift along them pushes those vertices into the body.
+    _, N, d0, t0, _ = near(p0, body.p[body.tri])
+    ceiling = np.full(len(p0), LIFT_MOST_M) if cap is None else np.clip(cap - d0, 0, LIFT_MOST_M)
+    own = group[body.tri[t0, 0]]
+    tri_group = group[body.tri[:, 0]]
+    cloth = g.id[g.tri]
+    keep = (cloth[:, 0] != cloth[:, 1]) & (cloth[:, 1] != cloth[:, 2]) & (cloth[:, 0] != cloth[:, 2])
+    cloth = cloth[keep]
+    boot = np.zeros(len(p0), bool) if boot is None else boot
+    h = np.zeros(len(p0))
+    # what any pass needed holds for the rest of the lift; cloth never moves inward unless something comes over it
+    keep_lo, keep_hi, keep_touch = np.full(len(p0), -np.inf), np.full(len(p0), np.inf), np.full(len(p0), -np.inf)
+    keep_layer = np.full(len(p0), -np.inf)
+    prep = []
+    for pose in poses:
+        bp = body.posed(pose)[0]
+        B = Posed(bp, body.tri)
+        inner = []
+        for x in layers:
+            xp = x.posed(pose)[0]
+            q = xp[x.one]
+            hit, n, d, _, _ = B.near(q)
+            inner.append((Posed(xp, x.tri), q, hit, n, ((q - hit) * n).sum(1)))
+        S = [Posed(s.posed(pose)[0], s.tri) for s in shoes]
+        m = np.einsum("ij,jkl->ikl", g.w[g.one], pose)
+        prep.append((B, inner, S, m))
+    for _ in range(LIFT_PASSES):
+        lo, hi = np.full(len(p0), -np.inf), np.full(len(p0), np.inf)
+        touch = np.full(len(p0), -np.inf)  # own skin without the gap: the floor when another limb presses down
+        layer = np.full(len(p0), -np.inf)  # LAYER_M over the garments under this one, which carry their own bulge cap
+        dbg = []
+        for B, inner, S, m in prep:
+            q = np.einsum("ikl,il->ik", m[:, :, :3], p0 + h[:, None] * N) + m[:, :, 3]
+            mn = np.einsum("ikl,il->ik", m[:, :, :3], N)
+
+            def need(n, amount, rows, sign=1):
+                """Offset along N that moves the posed vertex `amount` along n (sign -1: against n). Where N runs nearly
+                across n, moving along it cannot clear the contact: no demand (nan), and the neighbours carry it."""
+                c = sign * (n * mn[rows]).sum(1)
+                return np.where(c >= LIFT_MIN_COS, np.minimum(amount, LIFT_STEP_M) / np.maximum(c, LIFT_MIN_COS), np.nan)
+
+            hit, n, d, t, _ = B.near(q)
+            mine = tri_group[t] == own
+            # own limb: stay gap outside its skin
+            for k in np.unique(own):
+                at = np.flatnonzero(own == k)
+                _, on, od, _, _ = B.near(q[at], k, tri_group == k)
+                short = od < skin_gap[at]
+                r = at[short]
+                lo[r] = np.fmax(lo[r], h[r] + need(on[short], (skin_gap[at] - od)[short], r))
+                touch[r] = np.fmax(touch[r], h[r] + need(on[short], (SKIN_TOUCH_M - od)[short], r))
+            # another limb over the cloth: go back under it; beside or under the cloth: step out of it
+            other = ~mine & (d < skin_gap)
+            down = other & ((n * mn).sum(1) < 0)
+            hi[down] = np.fmin(hi[down], h[down] - need(n[down], (SKIN_TOUCH_M - d)[down], down, -1))
+            up = other & ~down & (d > -LIFT_UP_DEPTH_M)  # deeper inside another limb than this, lifting only drives it in
+            dbg.append(int(down.sum()))
+            lo[up] = np.fmax(lo[up], h[up] + need(n[up], (skin_gap - d)[up], up))
+            for shoe in S:  # a hem inside a shoe stays inside it
+                if not boot.any():
+                    break
+                _, sn, sd, _, _ = shoe.near(q[boot])
+                out = sd > -0.001
+                at = np.flatnonzero(boot)[out]
+                hi[at] = np.fmin(hi[at], h[at] - need(sn[out], sd[out] + 0.001, at, -1))
+            # layers: skin -> inner -> this, along every skin ray that leaves both
+            mine_now = Posed(q, cloth)
+            for xs, xq, xhit, xn, xth in inner:
+                tt, _ = xs.exit(hit + n * 1e-4, n)
+                th = ((q - hit) * n).sum(1)
+                short = (tt >= 0) & (tt < BESIDE_M) & (th < tt + LAYER_M)
+                layer[short] = np.fmax(layer[short], h[short] + need(n[short], (tt + LAYER_M - th)[short], short))
+                to, f = mine_now.exit(xhit + xn * 1e-4, xn)
+                short = (to >= 0) & (to < BESIDE_M) & (to < xth + LAYER_M)
                 for k in range(3):
-                    at = cloth[t[under], k]
-                    push = np.einsum("ijk,ik->ij", back[at], n[under] * (local_gap[under] + dist[under])[:, None])
-                    more = np.linalg.norm(push, axis=1) > np.linalg.norm(need[at], axis=1)
-                    need[at[more]] = push[more]
-        if np.linalg.norm(need, axis=1).max() < 2e-4:
+                    at = cloth[f[short], k]
+                    amount = need(xn[short], (xth + LAYER_M - to)[short], at)
+                    np.fmax.at(layer, at, np.nan_to_num(h[at] + amount, nan=-np.inf))
+        layer = np.minimum(layer, LIFT_MOST_M)
+        lo, hi = np.fmax(np.minimum(lo, ceiling), layer), np.maximum(hi, -LIFT_MOST_M)
+        touch = np.minimum(touch, ceiling)
+        keep_lo, keep_hi, keep_touch = np.fmax(keep_lo, lo), np.fmin(keep_hi, hi), np.fmax(keep_touch, touch)
+        keep_layer = np.fmax(keep_layer, layer)
+        top = np.maximum(ceiling, keep_layer)  # the bulge cap, raised only to clear a garment underneath
+        # under another limb the gap gives way first: cloth between two skins sits under the upper one while it still
+        # clears its own; where the limbs themselves overlap, it stays on its own skin
+        lo, hi = np.where(keep_lo > keep_hi, np.fmax(keep_touch, np.fmin(keep_lo, keep_hi)), keep_lo), keep_hi
+        floor = np.where(np.isfinite(hi), lo, np.maximum(lo, 0))
+        hi = np.minimum(hi, top)
+        target = np.where(lo > hi, lo, np.clip(h, floor, hi))
+        step = np.abs(target - h).max()
+        if DEBUG:
+            print(f"      lift step={step*1000:.1f} lo={np.isfinite(lo).sum()} hi={np.isfinite(hi).sum()} clash={(lo > hi).sum()} "
+                  f"h=[{h.min()*1000:.1f},{h.max()*1000:.1f}] down={dbg}", flush=True)
+        h = target
+        for _ in range(LIFT_RINGS):
+            h = g.mean(h[:, None])[:, 0]
+            h = np.where(lo > hi, lo, np.clip(h, floor, hi))
+        if step < LIFT_DONE_M:
             break
-        move = need
-        for _ in range(4):
-            around = g.mean(move)
-            move = np.where((np.linalg.norm(around, axis=1) > np.linalg.norm(need, axis=1))[:, None], around, need)
-        total = g.p[g.one] + move - start
-        total[still] = 0
-        g.p = (start + total * np.minimum(1, MOST_M / np.maximum(np.linalg.norm(total, axis=1, keepdims=True), 1e-9)))[g.id]
+    g.p = (p0 + h[:, None] * N)[g.id]
+    if DEBUG:
+        for i, (B, _, _, m) in enumerate(prep):
+            q = np.einsum("ikl,il->ik", m[:, :, :3], p0 + h[:, None] * N) + m[:, :, 3]
+            mn = unit(np.einsum("ikl,il->ik", m[:, :, :3], N))
+            _, n, d, t, _ = B.near(q)
+            bad = np.flatnonzero(d < 0)
+            if not len(bad):
+                continue
+            c = (n * mn).sum(1)
+            print(f"      pose{i} inside {len(bad)} ({len(bad)/len(q)*100:.1f}%) d p10 {np.percentile(d[bad],10)*1000:.1f}: cos hist {np.histogram(c[bad], [-1, -0.3, 0, 0.3, 1])[0]} "
+                  f"own==hit {(own[bad] == tri_group[t[bad]]).mean():.2f} clash {(keep_lo[bad] > keep_hi[bad]).mean():.2f} at_cap {(h[bad] >= ceiling[bad] - 1e-6).mean():.2f} "
+                  f"own {np.bincount(own[bad], minlength=5)} hit {np.bincount(tri_group[t[bad]], minlength=5)}", flush=True)
+            if DEBUG_NAMES is not None and i == 1:
+                deep = bad[np.argsort(d[bad])[:30]]
+                u, c = np.unique(np.array(DEBUG_NAMES)[body.w[body.tri[t[deep], 0]].argmax(1)], return_counts=True)
+                u2, c2 = np.unique(np.array(DEBUG_NAMES)[g.w[g.one][deep].argmax(1)], return_counts=True)
+                print(f"        deepest 30: skin bones {dict(zip(u, c))} cloth bones {dict(zip(u2, c2))} h {np.round(h[deep][:10]*1000)} "
+                      f"bind y {np.round(p0[deep][:10, 1], 2)}", flush=True)
+    return float(np.abs(h).max())
 
 
 def clearance(g, body, pose, skip):
-    d = near(g.posed(pose)[0][g.one], body.posed(pose)[0][beside(g, body, skip)])[2] * 1000
+    tri = body.tri if skip is None else body.tri[~skip[body.tri].any(1)]
+    d = near(g.posed(pose)[0][g.one], body.posed(pose)[0][tri])[2] * 1000
     return [round(float(x), 1) for x in (*np.percentile(d, [1, 50, 90]), (d < 0).mean() * 100)]
 
 
@@ -456,10 +728,12 @@ def run(a) -> dict:
     out = bytearray(blob)
     stored = np.load(a.poses)
     key = re.sub(r"\.glb$", "", a.glb.name if a.actor is None else a.actor)
-    poses = [np.eye(4)[None, :3].repeat(stored[key].shape[1], 0), *stored[key].astype(float)]
     body = next(m for m in doc["meshes"] if m.get("name", "").endswith("_body"))
     node = next(n for n in doc["nodes"] if "mesh" in n and doc["meshes"][n["mesh"]] is body)
     joints = doc["skins"][node["skin"]]["joints"]
+    poses = [np.eye(4)[None, :3].repeat(stored[key].shape[1], 0), *stored[key].astype(float)]
+    if a.pose_fixture:
+        poses += fixture_poses(doc, blob, doc["skins"][node["skin"]], a.pose_fixture, key)
     skin = Surface(doc, blob, body["primitives"], len(joints))
     foot = skin.w[:, [bool(re.match("foot|toe", doc["nodes"][j].get("name", "").lower())) for j in joints]].sum(1) > 0.5
     worn = [(m, p) for m in doc["meshes"] for p in m["primitives"]
@@ -474,9 +748,19 @@ def run(a) -> dict:
         write_weights(doc, out, p, skin.w[i:j])
     base, report, done = None, {}, []
     library = dict(x.split("=", 1) for x in a.library)
+    group = limb_groups(skin, names)
+    global DEBUG_NAMES
+    DEBUG_NAMES = names
+    shoes = [Surface(doc, blob, [q], len(joints)) for m in doc["meshes"] if "footwear" in m.get("name", "").lower()
+             for q in m["primitives"] if "JOINTS_0" in q["attributes"]]
     for m, p in worn:
         g = Surface(doc, blob, [p], len(joints))
         start = g.p.copy()
+        # Footwear owns this hidden overlap. Its bind-time contents stay byte-position still through every fit stage;
+        # otherwise a body-clearance projection can push a trouser hem out through a boot shaft.
+        fixed = in_footwear(doc, blob, start[g.one])
+        cap = bulge_cap(start[g.one], skin, group)
+        report.setdefault("bulge_cap_mm", {})[m["name"]] = sorted({round(float(x) * 1000, 1) for x in cap})
         before = [clearance(g, shipped, q, foot) for q in poses]
         if part := next((k for k in library if k in m["name"]), None):
             if base is None:
@@ -486,7 +770,7 @@ def run(a) -> dict:
                 base = hm08_body(skin.p, skin.tri[whole], body_uv)
             fitted, obj = library_fit(base, library[part])
             _, vt, faces = read_obj(obj)
-            keep = in_footwear(doc, blob, start[g.one]).astype(float)[:, None]
+            keep = fixed.astype(float)[:, None]
             if "TEXCOORD_0" in p["attributes"]:
                 library_shape(g, decode(doc, blob, p["attributes"]["TEXCOORD_0"]).astype(float), fitted, vt, faces)
             else:  # a shell remeshed without texture coordinates: lay it on the library surface
@@ -500,17 +784,21 @@ def run(a) -> dict:
             g.p = g.p + (keep * (start[g.one] - g.p[g.one]))[g.id]
         over = [q for n, q in worn if "pants" in n["name"]] if "t_shirt" in m["name"] else []
         if over:  # tucked in: its hem must reach under the waistband, or skin shows between them
-            report.setdefault("tuck_mm", {})[m["name"]] = round(1000 * tuck(g, decode(doc, blob, over[0]["attributes"]["POSITION"]).astype(float)), 1)
+            report.setdefault("tuck_mm", {})[m["name"]] = round(
+                1000 * tuck(g, decode(doc, blob, over[0]["attributes"]["POSITION"]).astype(float), fixed), 1
+            )
         w, k = g.w[g.one], near_shoulder(g.p[g.one], at)
         _, _, _, t, bary = near(g.p[g.one], skin.p[skin.tri])
         w = top4((1 - k) * w + k * np.einsum("ij,ijk->ik", bary, skin.w[skin.tri[t]]))
         g.w = near_bones(w, g.p[g.one], skin, np.einsum("ij,ijk->ik", bary, skin.w[skin.tri[t]]))[g.id]
+        g.w = follow_skin(g, skin)
         if not any(k in m["name"] for k in LOOSE):
-            tighten(g, skin, foot, in_footwear(doc, blob, g.p[g.one]))
+            tighten(g, skin, foot, fixed)
         shoulder = near_shoulder(g.p[g.one], at, 0.75)[:, 0]
         skin_gap = GAP_M + shoulder * (SHOULDER_GAP_M - GAP_M)
-        clear(g, [(skin, skin_gap, foot), *[(x, LAYER_M, None) for x in done]], poses, in_footwear(doc, blob, g.p[g.one]))
-        # the clearance push moved vertices: keep only bones the skin carries where they now sit
+        # Footwear hems move with the leg but never leave the boot: lift() keeps them inside the posed shoe.
+        report.setdefault("lift_mm", {})[m["name"]] = round(1000 * lift(g, skin, group, done, poses, skin_gap, shoes, fixed, cap), 1)
+        # the lift moved vertices: keep only bones the skin carries where they now sit
         _, _, _, t, bary = near(g.p[g.one], skin.p[skin.tri])
         g.w = near_bones(g.w[g.one], g.p[g.one], skin, np.einsum("ij,ijk->ik", bary, skin.w[skin.tri[t]]))[g.id]
         write_weights(doc, out, p, g.w)
@@ -550,6 +838,7 @@ def main() -> None:
         ap.add_argument(flag, required=True, type=Path)
     ap.add_argument("--library", action="append", default=[])
     ap.add_argument("--actor", help="pose key, when the file name differs from it")
+    ap.add_argument("--pose-fixture", type=Path, help="local joint rotations, composed with this GLB's rest translations")
     ap.add_argument("--provenance", type=Path)
     ap.add_argument("--output-provenance", type=Path)
     a = ap.parse_args()
@@ -557,12 +846,14 @@ def main() -> None:
     report = run(a)
     if a.provenance:
         args = ["--poses", str(a.poses)]
+        if a.pose_fixture:
+            args += ["--pose-fixture", str(a.pose_fixture)]
         args += [x for v in a.library for x in ("--library", v)] + (["--actor", a.actor] if a.actor else [])
         garment_finish.TOOL = TOOL
         write_sidecar(a.provenance, a.output_provenance or a.provenance, pre, a.out.read_bytes(), args, report["skin"])
     print(a.glb.name)
     for k, v in report.items():
-        if k in ("skin", "tuck_mm"):
+        if k in ("skin", "tuck_mm", "lift_mm", "bulge_cap_mm"):
             print("  ", k, v)
             continue
         print("  ", k[-60:], "[p1, median, p90 mm, % inside] per pose, bind first")
