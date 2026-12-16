@@ -17,12 +17,16 @@ export const mpfbBakeStep: RecipeStepDef = {
   runKind: "blender",
   bind: {
     output: { from: "output", name: "glb" },
+    // Seated-rest stems (Aisha, partner, parent) replay a motion bind after the
+    // bake; without this it lands in the repo's runtime candidates dir.
+    motion_bind_out_dir: { from: "output", name: "motion_bind" },
     actor_role: { from: "case", pointer: "/role" },
     pregnancy_weeks: { from: "case", pointer: "/phenotype/gestational_weeks" },
     skin_tone: { from: "case", pointer: "/phenotype/skin_tone" },
   },
   outputs: [
     { name: "glb", kind: "glb", path: "{runDir}/{stem}/mpfb_bake/{stem}.glb" },
+    { name: "motion_bind", kind: "dir", path: "{runDir}/{stem}/mpfb_bake/motion-bind", optional: true },
   ],
   tableDefaults: {
     lower_mhclo: [

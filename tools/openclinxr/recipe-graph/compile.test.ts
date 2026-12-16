@@ -371,6 +371,22 @@ describe("compileRecipeGraph (real OB case, no fixture graph)", () => {
   });
 });
 
+describe("mpfb_bake keeps the seated-rest motion bind inside the run dir", () => {
+  it("passes --motion-bind-out-dir under runDir, never the repo candidates dir", { timeout: 60000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-motion-bind-"));
+    const graph = await compileRecipeGraph(SCENARIO, { runDir, overrides: NO_OVERRIDES });
+    // Aisha is a seated-rest stem: the materializer replays the motion bind after her bake.
+    const mpfb = graph.nodes.find((n) => n.stem === "mpfb-ob-patient-aisha" && n.stepId === "mpfb_bake")!;
+    const flag = mpfb.command.indexOf("--motion-bind-out-dir");
+    expect(flag).toBeGreaterThan(-1);
+    const dir = mpfb.command[flag + 1]!;
+    expect(dir.startsWith(runDir)).toBe(true);
+    expect(dir).not.toContain("apps/ui-xr/public");
+    // The dir is an optional output: a non-seated bake that writes nothing there is not "missing".
+    expect(mpfb.outputs.find((o) => o.name === "motion_bind")).toMatchObject({ kind: "dir", optional: true });
+  });
+});
+
 describe("recordedArgvValues (shipped provenance argv)", () => {
   it("reads Aisha's recorded bake argv; the graph emits it", { timeout: 60000 }, async () => {
     const graph = await compileRecipeGraph(SCENARIO, {

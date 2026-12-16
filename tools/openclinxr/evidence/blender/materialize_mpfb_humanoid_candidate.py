@@ -2968,6 +2968,11 @@ def parse_args():
         help="Attempt directory inside the job root for the skin receipt and bake.",
     )
     parser.add_argument(
+        "--motion-bind-out-dir",
+        default=None,
+        help="Dir for the seated-rest motion-bind GLB + report (default: repo candidates dir).",
+    )
+    parser.add_argument(
         "--no-body-subdiv",
         action="store_true",
         help=(
@@ -6991,20 +6996,18 @@ def _factory_skin_recipe():
     return skin_recipe
 
 
-def replay_seated_rest_bind(actor_glb, skin_recipe_id=None, skin_job_root=None, skin_attempt_dir=None):
-    """#0 — re-derive the seated actor's shipped candidate GLB from the bake just written.
+def replay_seated_rest_bind(
+    actor_glb, skin_recipe_id=None, skin_job_root=None, skin_attempt_dir=None, motion_bind_out_dir=None
+):
+    """#0 — re-derive the seated actor's candidate GLB from the bake just written.
 
-    The seated bind is a POST-step on the freshly exported actor GLB: seated_clip_bind_stage.py
-    imports it, retargets the committed CC0 single-clip extraction onto the 137-joint rig,
-    and exports the candidate to <candidates>/<stem>.motion-bind.glb with its provenance
-    defaulted to the asset-adjacent <stem>.motion-bind-report.json (#572). Wiring it into the
-    materializer (rather than leaving it to an ad-hoc CLI nobody replays) is what makes the
-    clip survive unrelated rebakes. The stage ran successfully at f2e7552f; this is the replay
-    path, not a new retarget.
+    seated_clip_bind_stage.py retargets the committed CC0 sitting clip onto the 137-joint rig
+    and writes <stem>.motion-bind.glb plus <stem>.motion-bind-report.json (#572) into
+    --motion-bind-out-dir (default: the repo candidates dir). Replaying it here keeps the
+    clip through unrelated rebakes.
 
-    Any missing input or non-zero stage exit FAILS the bake: the actor's only consumer is this
-    candidate, and shipping an actor whose runtime candidate cannot be re-derived is the silent
-    drop this card exists to refuse (#372 posture).
+    A missing input or non-zero stage exit FAILS the bake (#372): the candidate is the
+    actor's only consumer.
 
     An explicit skin recipe is refused before that legacy return when the stem is not a
     seated-rest actor. When the recipe is present, the initial body and the runtime
@@ -7047,7 +7050,9 @@ def replay_seated_rest_bind(actor_glb, skin_recipe_id=None, skin_job_root=None, 
         _factory_skin_recipe().assert_reserved_attempt(job, attempt)
         output_glb = job / f"{actor_glb.stem}.motion-bind.glb"
     else:
-        output_glb = REPO_ROOT / MOTION_BIND_OUT_DIR_REL / f"{actor_glb.stem}.motion-bind.glb"
+        out_dir = pathlib.Path(motion_bind_out_dir or REPO_ROOT / MOTION_BIND_OUT_DIR_REL)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        output_glb = out_dir / f"{actor_glb.stem}.motion-bind.glb"
     cmd = [
         _resolve_blender_binary(),
         "--background",
@@ -11372,6 +11377,7 @@ def main():
         skin_recipe_id=args.skin_recipe_id,
         skin_job_root=args.skin_job_root,
         skin_attempt_dir=args.skin_attempt_dir,
+        motion_bind_out_dir=args.motion_bind_out_dir,
     )
 
 if __name__ == "__main__":
