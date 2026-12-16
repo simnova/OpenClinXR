@@ -28,12 +28,13 @@ function resolveImage(asset, texture) {
   return { imageIndex, image: { ...image, mimeType: encoded[1].toLowerCase() }, data: Buffer.from(encoded[2], "base64") };
 }
 
-function textureExtensions(value) {
+function textureExtensions(value, path = []) {
   const results = [];
   for (const [key, child] of Object.entries(value ?? {})) {
     if (child && typeof child === "object") {
-      if (key.endsWith("Texture") && Number.isInteger(child.index)) results.push([key, child.index]);
-      else results.push(...textureExtensions(child));
+      const childPath = [...path, key];
+      if (key.endsWith("Texture") && Number.isInteger(child.index)) results.push([childPath.join("."), child.index]);
+      else results.push(...textureExtensions(child, childPath));
     }
   }
   return results;
@@ -42,21 +43,30 @@ function textureExtensions(value) {
 export function collectImages(source, room, materials) {
   const available = new Map();
   for (const [name, entry] of materials) {
+    const materialIndex = source.doc.materials.indexOf(entry.material);
+    const roomMaterial = room.doc.materials[materialIndex];
+    assert.ok(materialIndex >= 0 && roomMaterial?.name === entry.material.name,
+      `Room material missing: ${entry.material.name}`);
     const refs = {};
     for (const [slot, path] of Object.entries(roles)) {
       const ref = path.reduce((parent, key) => parent?.[key], entry.material);
       if (!ref) continue;
+      const roomRef = path.reduce((parent, key) => parent?.[key], roomMaterial);
+      assert.ok(Number.isInteger(roomRef?.index), `Room material texture missing: ${name} ${slot}`);
       const image = resolveImage(source, ref.index);
-      const existing = resolveImage(room, ref.index);
+      const existing = resolveImage(room, roomRef.index);
       if (image.data.equals(existing.data)) continue;
       assert.ok(Object.values(formats).includes(image.image.mimeType),
         `Cannot restore ${name} ${slot} from ${image.image.mimeType}. Decode it to embedded PNG/JPEG/WebP first.`);
       if (!available.has(image.imageIndex)) available.set(image.imageIndex, image);
       refs[slot] = { ...ref, imageIndex: image.imageIndex };
     }
+    const roomExtensions = new Map(textureExtensions(roomMaterial.extensions));
     for (const [extensionSlot, texture] of textureExtensions(entry.material.extensions)) {
       const native = resolveImage(source, texture);
-      const reduced = resolveImage(room, texture);
+      const roomTexture = roomExtensions.get(extensionSlot);
+      assert.ok(Number.isInteger(roomTexture), `Room extension texture missing: ${extensionSlot}`);
+      const reduced = resolveImage(room, roomTexture);
       assert.ok(native.data.equals(reduced.data), `Room overrides <${extensionSlot}> on ${name}; keep this extension image at index ${native.imageIndex} native in the room tier.`);
     }
     assert.ok(!entry.material.extensions?.KHR_materials_unlit || !Object.keys(refs).length,

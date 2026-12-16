@@ -23,9 +23,46 @@ export function selectRegion(profile, name) {
 }
 
 export function confirmSharedGraph(source, room) {
-  for (const key of ["nodes", "scenes", "scene", "skins", "animations", "materials", "textures", "samplers"]) {
+  for (const key of ["nodes", "scenes", "scene", "skins", "animations"]) {
     assert.deepEqual(room.doc[key], source.doc[key], `Room and source ${key} differ.`);
   }
+  function canonicalMaterials(asset) {
+    const image = id => {
+      const value = structuredClone(asset.doc.images?.[id]);
+      assert.ok(value, "Material texture source is missing");
+      delete value.bufferView;
+      return value;
+    };
+    const texture = id => {
+      const value = structuredClone(asset.doc.textures?.[id]);
+      assert.ok(value, "Material texture is missing");
+      if (value.sampler !== undefined) {
+        value.sampler = structuredClone(asset.doc.samplers?.[value.sampler]);
+        assert.ok(value.sampler, "Material texture sampler is missing");
+      }
+      function replaceSources(node) {
+        if (!node || typeof node !== "object") return;
+        for (const [key, child] of Object.entries(node)) {
+          if (key === "source" && Number.isInteger(child)) node[key] = image(child);
+          else replaceSources(child);
+        }
+      }
+      replaceSources(value);
+      return value;
+    };
+    const materials = structuredClone(asset.doc.materials ?? []);
+    function replaceTextures(node) {
+      if (!node || typeof node !== "object") return;
+      for (const [key, child] of Object.entries(node)) {
+        if (key === "index" && Number.isInteger(child) && asset.doc.textures?.[child]) node[key] = texture(child);
+        else replaceTextures(child);
+      }
+    }
+    materials.forEach(replaceTextures);
+    return materials;
+  }
+  assert.deepEqual(canonicalMaterials(room), canonicalMaterials(source),
+    "Room material bindings differ from the source graph");
   assert.equal(room.doc.meshes.length, source.doc.meshes.length);
   const animatedAccessors = new Set();
   for (const animation of source.doc.animations ?? []) {

@@ -291,7 +291,32 @@ export function prepareGeometry(source, doc, replacements, profile, tier) {
       if (profile.regions.some(region => region.fullMaterialNames?.includes(material))) {
         unchanged("protected-material", before); continue;
       }
-      if (tier.retainRatio >= 1 || (tier.decimateMaterialNames && !tier.decimateMaterialNames.includes(material))) {
+      if (tier.dropMaterialNames?.includes(material)) {
+        let accessorId = p.indices;
+        if (accessorId === undefined || references.accessors[accessorId] !== 1) {
+          accessorId = doc.accessors.length;
+          doc.accessors.push({ componentType: 5123, count: 3, type: "SCALAR" });
+          doc.meshes[meshId].primitives[primitiveId].indices = accessorId;
+        }
+        const outputView = doc.bufferViews.length;
+        const payload = new Uint16Array(3);
+        doc.bufferViews.push({ buffer: 0, byteLength: payload.byteLength, target: 34963 });
+        const accessor = doc.accessors[accessorId];
+        delete accessor.byteOffset;
+        delete accessor.sparse;
+        delete accessor.normalized;
+        Object.assign(accessor, { bufferView: outputView, componentType: 5123, count: 3,
+          type: "SCALAR", min: [0], max: [0] });
+        replacements.set(outputView, { raw: arrayBytes(payload), count: payload.length,
+          stride: payload.BYTES_PER_ELEMENT, mode: "INDICES" });
+        changedAccessors.add(accessorId);
+        primitives.push({ ...entries, before, after: 0, reason: "dropped-by-profile", protectedTriangles: 0 });
+        continue;
+      }
+      const materialRetainRatio = tier.retainRatioByMaterial?.[material];
+      const retainRatio = materialRetainRatio ?? tier.retainRatio;
+      if (retainRatio >= 1 || (materialRetainRatio === undefined
+        && tier.decimateMaterialNames && !tier.decimateMaterialNames.includes(material))) {
         unchanged("retained-by-profile"); continue;
       }
       if (!index || !positions || index.type !== "SCALAR" || !unsigned.has(index.componentType)
@@ -312,7 +337,7 @@ export function prepareGeometry(source, doc, replacements, profile, tier) {
         "Malformed indexed triangles");
       const regions = profile.regions.filter(region => (!region.meshNames || region.meshNames.includes(mesh.name))
         && (!region.materialNames || region.materialNames.includes(material)));
-      const outcome = simplify(source, p, regions, tier, indices, positions.count);
+      const outcome = simplify(source, p, regions, { ...tier, retainRatio }, indices, positions.count);
       if (!outcome.candidate) { unchanged(outcome.reason, outcome.protectedTriangles); continue; }
       const ids = [...new Set([...Object.values(p.attributes), ...(p.targets ?? []).flatMap(Object.values)])];
       const canCompact = ids.every(id => source.doc.accessors[id].count === positions.count)

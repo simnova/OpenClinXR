@@ -155,7 +155,96 @@ export function decodedView(gltf, id) {
   return decoded;
 }
 
-export function serialize(gltf, doc, replacements) {
+export function pruneUnusedResources(gltf, doc, replacements) {
+  const textureReferences = [];
+  function findTextureReferences(value) {
+    if (!value || typeof value !== "object") return;
+    for (const [key, item] of Object.entries(value)) {
+      if (key === "index" && Number.isInteger(item) && doc.textures?.[item]) {
+        textureReferences.push({ parent: value, key, id: item });
+      } else findTextureReferences(item);
+    }
+  }
+  for (const material of doc.materials ?? []) findTextureReferences(material);
+  const textureIds = [...new Set(textureReferences.map(reference => reference.id))].sort((a,b) => a-b);
+  const textureMap = new Map(textureIds.map((id, index) => [id, index]));
+  for (const reference of textureReferences) reference.parent[reference.key] = textureMap.get(reference.id);
+  const textures = textureIds.map(id => doc.textures[id]);
+
+  const imageReferences = [];
+  function findImageReferences(value) {
+    if (!value || typeof value !== "object") return;
+    for (const [key, item] of Object.entries(value)) {
+      if (key === "source" && Number.isInteger(item) && doc.images?.[item]) {
+        imageReferences.push({ parent: value, key, id: item });
+      } else findImageReferences(item);
+    }
+  }
+  for (const texture of textures) findImageReferences(texture);
+  const imageIds = [...new Set(imageReferences.map(reference => reference.id))].sort((a,b) => a-b);
+  const imageMap = new Map(imageIds.map((id, index) => [id, index]));
+  for (const reference of imageReferences) reference.parent[reference.key] = imageMap.get(reference.id);
+  const images = imageIds.map(id => doc.images[id]);
+
+  const samplerIds = [...new Set(textures.map(texture => texture.sampler)
+    .filter(Number.isInteger))].sort((a,b) => a-b);
+  const samplerMap = new Map(samplerIds.map((id, index) => [id, index]));
+  for (const texture of textures) if (texture.sampler !== undefined) {
+    assert.ok(samplerMap.has(texture.sampler), "Texture sampler points outside the GLB");
+    texture.sampler = samplerMap.get(texture.sampler);
+  }
+  const samplers = samplerIds.map(id => doc.samplers[id]);
+  const prunedImages = (doc.images ?? []).flatMap((image, id) => imageMap.has(id) ? [] : [{
+    id, name: image.name, bytes: image.bufferView === undefined ? 0
+      : gltf.doc.bufferViews[image.bufferView]?.byteLength ?? replacements.get(image.bufferView)?.raw.length ?? 0,
+  }]);
+  doc.textures = textures;
+  doc.images = images;
+  if (doc.samplers) doc.samplers = samplers;
+
+  const viewReferences = [];
+  function findViewReferences(value, inBufferViews = false) {
+    if (!value || typeof value !== "object") return;
+    if (Array.isArray(value)) {
+      value.forEach(item => findViewReferences(item, inBufferViews));
+      return;
+    }
+    for (const [key, item] of Object.entries(value)) {
+      if (key === "bufferViews") {
+        findViewReferences(item, true);
+      } else if (!inBufferViews && key === "bufferView" && Number.isInteger(item) && doc.bufferViews[item]) {
+        viewReferences.push({ parent: value, key, id: item });
+      } else findViewReferences(item, inBufferViews);
+    }
+  }
+  findViewReferences(doc);
+  const viewIds = [...new Set(viewReferences.map(reference => reference.id))].sort((a,b) => a-b);
+  const viewMap = new Map(viewIds.map((id, index) => [id, index]));
+  for (const reference of viewReferences) reference.parent[reference.key] = viewMap.get(reference.id);
+  const oldViews = doc.bufferViews;
+  const sourceViewIds = new Map();
+  const compactReplacements = new Map();
+  for (const [newId, oldId] of viewIds.entries()) {
+    sourceViewIds.set(newId, oldId < gltf.doc.bufferViews.length ? oldId : undefined);
+    if (replacements.has(oldId)) compactReplacements.set(newId, replacements.get(oldId));
+  }
+  let prunedBytes = 0;
+  for (const [id, view] of oldViews.entries()) {
+    if (viewMap.has(id)) continue;
+    const item = replacements.get(id);
+    if (item) prunedBytes += align(item.raw.length);
+    else {
+      if (view.buffer === 0) prunedBytes += align(view.byteLength);
+      if (view.extensions?.[MESHOPT]) prunedBytes += align(view.extensions[MESHOPT].byteLength);
+    }
+  }
+  doc.bufferViews = viewIds.map(id => oldViews[id]);
+  return { replacements: compactReplacements, sourceViewIds, prunedImages, prunedBytes,
+    prunedTextures: (gltf.doc.textures?.length ?? 0) - textures.length,
+    prunedSamplers: (gltf.doc.samplers?.length ?? 0) - samplers.length };
+}
+
+export function serialize(gltf, doc, replacements, sourceViewIds) {
   let offset = 0;
   let fallbackOffset = 0;
   const chunks = [];
@@ -166,7 +255,8 @@ export function serialize(gltf, doc, replacements) {
     return start;
   }
   for (const [id, view] of doc.bufferViews.entries()) {
-    const original = gltf.doc.bufferViews[id];
+    const sourceId = sourceViewIds ? sourceViewIds.get(id) : id;
+    const original = sourceId === undefined ? undefined : gltf.doc.bufferViews[sourceId];
     const meshopt = view.extensions?.[MESHOPT];
     const item = replacements.get(id);
     assert.ok(original || item, "New view must have a payload");
@@ -212,13 +302,15 @@ export function serialize(gltf, doc, replacements) {
   return output;
 }
 
-export function verifyRepack(original, rebuilt, replacements) {
+export function verifyRepack(original, rebuilt, replacements, sourceViewIds) {
   for (const [id, view] of rebuilt.doc.bufferViews.entries()) {
-    const prior = original.doc.bufferViews[id];
+    const sourceId = sourceViewIds ? sourceViewIds.get(id) : id;
+    const prior = sourceId === undefined ? undefined : original.doc.bufferViews[sourceId];
     const replacement = replacements.get(id);
     if (replacement) {
       assert.ok(decodedView(rebuilt, id).equals(replacement.raw), "Replaced buffer view did not round-trip");
     } else {
+      assert.ok(prior, "Unmapped rebuilt buffer view");
       if (prior.extensions?.[MESHOPT]) {
         assert.ok(slice(original.bin, prior.extensions[MESHOPT]).equals(slice(rebuilt.bin, view.extensions[MESHOPT])),
           "Unchanged Meshopt payload differs");
