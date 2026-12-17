@@ -25,6 +25,13 @@ The one preserved non-straight description is the A1 crop:
   * "short tapered crop with close sides and a short nape" -> strand-hair/short_cut.py
     CUTS["crop"], grown on the same Hairbox head frame.
 
+Long straight hair records drape=back in the resolved recipe: the existing
+style front rows at Y>=0 and back rows above Y=-0.10 are kept, and the generic
+canonical front_below_equator / back_below_nape silhouette rows below are
+appended, then supplied to hb.build(envelope=...) so the bulk falls down the
+back at head-metre scale (hair_groom scales the tables per axis). Shoulder and
+crop recipes carry no drape/envelope and are unchanged.
+
 Straight defaults are the generic A1 shipped-bob effective parameters (300 guides,
 20 points, 40k/10k/2.5k LOD children, volume .008, hairline multiplier .7, part
 half-width .0008, clump .10, frizz .0012), independent of any actor. The tracked
@@ -88,6 +95,37 @@ STRAIGHT_OVERRIDES = {
     "volume": 0.008,
 }
 _PLAYBOOK_PATH = os.path.join(HERE, "playbook.json")
+
+# Generic long-hair back drape (A5): canonical head-metre silhouette rows appended
+# below the existing style rows. These are style-description parameters consumed
+# by hair_groom._profile/groom per-axis scaling; no actor/body coordinates enter.
+LONG_FRONT_BELOW_EQUATOR = [
+    [-0.035, 0.030],
+    [-0.080, -0.015],
+    [-0.120, -0.060],
+    [-0.160, -0.090],
+    [-0.200, -0.108],
+    [-0.250, -0.120],
+    [-0.360, -0.120],
+]
+LONG_BACK_BELOW_NAPE = [
+    [-0.100, -0.140],
+    [-0.180, -0.150],
+    [-0.260, -0.155],
+    [-0.360, -0.150],
+]
+
+
+def _long_back_envelope(style):
+    """Effective front/back envelope for drape=back: keep the style's front rows
+    at Y>=0 and its back rows above Y=-0.10, append the generic back rows below.
+    Half-width is deliberately not supplied, so the style half-width is kept."""
+    st = hg.STYLES[style]
+    front = [[float(y), float(v)] for y, v in st["front"] if y >= 0]
+    front += copy.deepcopy(LONG_FRONT_BELOW_EQUATOR)
+    back = [[float(y), float(v)] for y, v in st["back"] if y > -0.10]
+    back += copy.deepcopy(LONG_BACK_BELOW_NAPE)
+    return {"front": front, "back": back}
 
 # Tokens that name a gathered style without naming a playbook style phrase. Several are
 # interpreter filler words ("tied", "back"), so they need this explicit gate.
@@ -316,6 +354,8 @@ def _compile_straight_axes(description, playbook, interp, color_override):
         "color": colour,
         "color_source": colour_source,
     }
+    if length == "long":
+        axes["drape"] = "back"
     if part_side_hits:
         axes["part_side"] = sorted(part_side_hits)[0]
     return axes, expected_style
@@ -364,10 +404,13 @@ def resolve_recipe(request):
     playbook = _load_tracked_playbook()
     interp = interp_mod.interpret(str(description), playbook)
     axes, style = _compile_straight_axes(str(description), playbook, interp, color_override)
+    envelope = _long_back_envelope(style) if axes.get("drape") == "back" else None
     recipe = dict(base)
     recipe.update({
         "kind": "straight",
         "axes": axes,
+        "drape": axes.get("drape"),
+        "envelope": envelope,
         "style": style,
         "length": axes["length"],
         "floor": interp["floor"],
@@ -456,8 +499,10 @@ def generate(request_path, out_dir):
                 p["color"] = recipe["color"]
             req_hb = {"description": recipe["description"], "avatar": avatar_path,
                       "lods": recipe["lods"], "overrides": dict(recipe["overrides"])}
-            built = hb.build(p, req_hb, head, raw_path)
+            envelope = copy.deepcopy(recipe.get("envelope")) if recipe.get("envelope") else None
+            built = hb.build(p, req_hb, head, raw_path, envelope=envelope)
             build_params = {"params": _jsonable({k: p[k] for k in sorted(p)}),
+                            "drape": recipe.get("drape"), "envelope": _jsonable(envelope),
                             "interpretation": _jsonable(interp), "prior_key": prior_key,
                             "prior_used": bool(had_prior), "built_radii_m": _jsonable(built["radii"]),
                             "intent": _jsonable(built.get("intent"))}

@@ -66,10 +66,15 @@ def test_matrix_recipes():
     for label, request in MATRIX.items():
         recipe = gen.resolve_recipe(dict(request))
         length, part, style, floor, hem, _part_x, _pull = want[label]
-        check(recipe["kind"] == "straight" and recipe["axes"] == {
+        want_axes = {
             "texture": "straight", "length": length, "part": part,
-            "color": "#927a5e", "color_source": "request_override"},
-            f"{label}: canonical axes texture/length/part/colour")
+            "color": "#927a5e", "color_source": "request_override"}
+        want_drape = "back" if length == "long" else None
+        if want_drape:
+            want_axes["drape"] = "back"
+        check(recipe["kind"] == "straight" and recipe["axes"] == want_axes
+              and recipe.get("drape") == want_drape,
+              f"{label}: canonical axes texture/length/part/colour + drape={want_drape}")
         check(recipe["style"] == style and recipe["floor"] == floor and recipe["hem"] == hem
               and recipe["seed"] == 7 and recipe["color"] == "#927a5e",
               f"{label}: style/floor/hem/seed/colour resolved")
@@ -99,6 +104,29 @@ def test_matrix_recipes():
     check(SS == original, "resolve_recipe does not mutate the request")
 
 
+def test_long_back_envelope():
+    below_front = [[-0.035, 0.030], [-0.080, -0.015], [-0.120, -0.060],
+                   [-0.160, -0.090], [-0.200, -0.108], [-0.250, -0.120], [-0.360, -0.120]]
+    below_back = [[-0.100, -0.140], [-0.180, -0.150], [-0.260, -0.155], [-0.360, -0.150]]
+    want_front = {
+        "LS": [[0.12, 0.120], [0.03, 0.100], [0.0, 0.055]] + below_front,
+        "LC": [[0.12, 0.118], [0.03, 0.098], [0.0, 0.050]] + below_front,
+    }
+    want_back = [[0.12, -0.130], [0.0, -0.138]] + below_back
+    for label in ("LS", "LC"):
+        env = gen.resolve_recipe(dict(MATRIX[label]))["envelope"]
+        check(env == {"front": want_front[label], "back": want_back},
+              f"{label}: drape=back envelope keeps style front Y>=0 / back above -0.10, appends generic rows")
+        check("half_width" not in env, f"{label}: envelope does not override the style half-width")
+    for label in ("SS", "SC"):
+        recipe = gen.resolve_recipe(dict(MATRIX[label]))
+        check(recipe.get("drape") is None and recipe.get("envelope") is None,
+              f"{label}: shoulder recipe carries no back drape/envelope (preserved)")
+    src = inspect.getsource(gen)
+    check("capsule" not in src.lower(),
+          "no captured capsule coordinates in the production generator")
+
+
 def test_a1_ss_params_and_crop_preserved():
     pb = gen._load_tracked_playbook()
     p, _interp, _key, had_prior = gen.bob_params(gen.resolve_recipe(dict(SS)), pb, {})
@@ -111,6 +139,8 @@ def test_a1_ss_params_and_crop_preserved():
           and crop["children"] == 40000 and crop["lods"][0]["strands"] == 40000
           and crop["skull_radius_scale"] == 0.92 and crop["hairline_bins"] == [-2.0] * 16,
           "crop recipe: brief finishing, static LODs, legacy radius correction and hairline")
+    check(crop.get("drape") is None and crop.get("envelope") is None,
+          "crop recipe carries no back drape/envelope (preserved)")
 
 
 def test_aliases_and_reordering():
@@ -263,14 +293,15 @@ def test_shared_writer_and_json_encoding():
 
 def _small_build_digest(request):
     pb = gen._load_tracked_playbook()
-    p, _interp, _key, _prior = gen.bob_params(gen.resolve_recipe(dict(request)), pb, {})
+    recipe = gen.resolve_recipe(dict(request))
+    p, _interp, _key, _prior = gen.bob_params(recipe, pb, {})
     p["guides"] = 60
     req_hb = {"description": request["description"],
               "lods": [{"max_distance_m": 0.6, "strands": 2000, "physics": True, "gravity": True},
                        {"max_distance_m": None, "strands": 500, "physics": False}]}
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "hair.cxrhair")
-        hb.build(dict(p), req_hb, hb.MannequinHead(), path)
+        hb.build(dict(p), req_hb, hb.MannequinHead(), path, envelope=recipe.get("envelope"))
         return hashlib.sha256(open(path, "rb").read()).hexdigest()
 
 
@@ -285,6 +316,7 @@ def test_deterministic_small_builds():
 
 def main():
     test_matrix_recipes()
+    test_long_back_envelope()
     test_a1_ss_params_and_crop_preserved()
     test_aliases_and_reordering()
     test_seed_and_colour_propagation()
