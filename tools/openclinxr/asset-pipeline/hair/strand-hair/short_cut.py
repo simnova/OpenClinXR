@@ -1,20 +1,22 @@
 """Grow a short haircut on one adult's own head: sideburns, room around the ears, tapered sides and nape.
 
-    mise exec -- python3 short_cut.py <hairbox groom dir> <actor.glb> <cut> <out dir>
+    mise exec -- python3 short_cut.py <ignored legacy groom dir> <actor.glb> <cut> <out dir>
 
-The hairbox groom supplies only the head frame and the skull; its short cuts come out as a bowl. `<cut>` is a key of
-CUTS. The outline is placed from the actor's eyes and ears. Ship the result with
+`<cut>` is a key of CUTS. The outline is placed from the actor's eyes and ears. The head frame now
+comes from Hairbox avatar intake on the actor GLB itself (see `generate.py` in the sibling hairbox
+directory, which is the single production entry point and finishes the groom); the first CLI
+argument is accepted for compatibility and no longer read, so no previously baked donor groom is
+needed or loaded. Ship a groom from this CLI with
 `ship_strand_hair.py <out dir> <actor.glb> '#colour' --smooth 0 --clearance 0.0004 --frizz <as printed>`.
 """
 import json
 import pathlib
-import struct
 import sys
 
 import numpy as np
 from scipy.spatial import Delaunay, cKDTree
 
-from ship_strand_hair import HEADER, Glb, closest, head_of
+from ship_strand_hair import Glb, closest, head_of
 
 # Lengths in metres. lift: degrees off the skin at the root. sweep: sideways comb of the top front. curl: coil radius.
 CUTS = {
@@ -143,15 +145,19 @@ def grow(roots, normals, length, cut, triangles, rng):
     return np.stack(points, 1)
 
 
-def main():
-    source, actor, cut_name, out = (pathlib.Path(a) for a in sys.argv[1:5])
-    cut, rng = CUTS[str(cut_name)], np.random.default_rng(7)
-    if "child" in actor.name:
-        raise SystemExit("strand hair is for adults only")
-    manifest = json.loads((source / "manifest.json").read_text())
-    head_to_model = np.array(manifest["attach"]["head_local_to_glb"], float)
-    glb = Glb(actor)
-    _, _, triangles = head_of(glb, head_to_model)
+def bake_lods():
+    """The static short-cut LOD table in bake_hair.write_cxrhair form (source 0 = children)."""
+    return [[0, k, seg, wide, far, 1.0] for k, seg, wide, far in LODS]  # 1.0 dynamics: not simulated
+
+
+def build_crop(glb, triangles, head_to_model, cut, rng):
+    """Grow one short cut on the shared head-local frame and return (guide points, children, info).
+
+    `glb` is a ship_strand_hair.Glb, `triangles` its head-skin triangles in groom space (as from
+    head_of), `head_to_model` the head-local-to-glb matrix, `cut` a CUTS entry and `rng` an explicit
+    numpy Generator. No donor groom is read. Children are bake_hair tuples
+    (g0, g1, g2, w0, w1, seed, length_scale) with the legacy 0.999999 weight scale preserved.
+    """
     eye_y, ear_low, ear_high = landmarks(glb, triangles, head_to_model)
     line = outline(eye_y, ear_low, ear_high)
     p, n, edge = scalp(triangles, line, 900000, rng)
@@ -182,30 +188,57 @@ def main():
     order = np.argsort(-w, axis=1)  # clumping pulls towards the first guide: make it the nearest
     w, corners = np.take_along_axis(w, order, 1), np.take_along_axis(corners, order, 1)
 
-    old = (source / "hair.cxrhair").read_bytes()
-    g, per, kids, lods = struct.unpack("<4I", old[8:24])
-    skull = old[HEADER + g * per * 16 + kids * 24 + lods * 24:]
-    children = np.zeros(CHILDREN, [("g", "<u2", 4), ("w", "<f4", 2), ("seed", "<u4"), ("len", "<f4")])
-    children["g"][:, :3], children["w"] = corners, w[:, :2] * 0.999999
-    children["seed"] = rng.integers(0, 2**32, CHILDREN, dtype=np.uint32)
-    children["len"] = 0.72 + 0.28 * rng.random(CHILDREN) ** 0.6
-    rows = np.zeros((len(roots), POINTS, 4), "<f4")
-    rows[:, :, :3] = points
-    rows[:, :, 3] = np.linspace(0, 1, POINTS)
-    q = points.reshape(-1, 3)
-    data = b"CXRH" + struct.pack("<5I", 1, len(roots), POINTS, CHILDREN, len(LODS))
-    data += struct.pack("<4f", 0.00019, 0.3, cut["clump"], cut["frizz"]) + struct.pack("<6f", *(q.min(0) - 0.003), *(q.max(0) + 0.003))
-    data += rows.tobytes() + children.tobytes()
-    data += b"".join(struct.pack("<3I3f", 0, k, seg, wide, far, 1.0) for k, seg, wide, far in LODS)  # 1.0: not simulated
-    # A hairline of -2 tells the renderer to shade the scalp from the roots themselves.
-    # The skull ellipsoid bulges past the real head at the sides, where it would shade hair this short as if inside it.
-    radii = [0.92 * v for v in struct.unpack("<3f", skull[16:28])]
-    data += skull[:16] + struct.pack("<3f", *radii) + struct.pack("<16f", *[-2.0] * 16) + skull[92:]
+    seeds = rng.integers(0, 2**32, CHILDREN, dtype=np.uint32)
+    lens = 0.72 + 0.28 * rng.random(CHILDREN) ** 0.6
+    w2 = w[:, :2] * 0.999999
+    children = [(int(corners[i, 0]), int(corners[i, 1]), int(corners[i, 2]),
+                 float(w2[i, 0]), float(w2[i, 1]), int(seeds[i]), float(lens[i]))
+                for i in range(CHILDREN)]
+    info = {"eye_y": float(eye_y), "ear_low": [float(v) for v in ear_low],
+            "ear_high": [float(v) for v in ear_high], "guides": int(len(roots)),
+            "children": int(len(pick)), "bald_mm": float(bald * 1000)}
+    return points, children, info
+
+
+def main():
+    _source, actor, cut_name, out = (pathlib.Path(a) for a in sys.argv[1:5])
+    if str(cut_name) not in CUTS:
+        raise SystemExit(f"unknown cut {cut_name!r}: expected one of {sorted(CUTS)}")
+    cut, rng = CUTS[str(cut_name)], np.random.default_rng(7)
+    if "child" in actor.name:
+        raise SystemExit("strand hair is for adults only")
+    # Head frame from Hairbox intake on the actor itself; the legacy groom-dir argument is not read.
+    hairbox_dir = pathlib.Path(__file__).resolve().parent.parent / "hairbox"
+    sys.path.insert(0, str(hairbox_dir))
+    import avatar as av_mod
+    import bake_hair as bh
+    import hair_groom as hg
+
+    head = av_mod.intake(str(actor))
+    radii = np.array(head.radii, float)
+    head_to_model = np.eye(4)
+    head_to_model[:3, :3] = head.R.T
+    head_to_model[:3, 3] = head.centre @ head.R
+    head_to_model = np.round(head_to_model, 6)  # as hairbox._attach records it (used by generate.py)
+    glb = Glb(actor)
+    _, _, triangles = head_of(glb, head_to_model)
+    points, children, info = build_crop(glb, triangles, head_to_model, cut, rng)
+    # SKUL/SHEL from the intake head: the legacy 0.92 radius correction is preserved (see
+    # generate.py, which shares this construction); a hairline of -2 tells the renderer to shade
+    # the scalp from the roots themselves.
+    shell = hg.build_shell(head.head_vertices, head.head_triangles, radii, (0.0, 0.0, 0.0), inset=0.001)
+    skull = hg.ShellSkull(radii * 0.92, (0.0, 0.0, 0.0), shell.k)
     out.mkdir(parents=True, exist_ok=True)
-    (out / "hair.cxrhair").write_bytes(data)
-    manifest["request"]["description"] = f"short_cut.py {cut_name}, grown on the actor's own head"
+    bh.write_cxrhair(out / "hair.cxrhair", points, children, bake_lods(), 0.00019, 0.3,
+                     cut["clump"], cut["frizz"], skull=(skull, np.full(16, -2.0), 0.9))
+    manifest = {"request": {"description": f"short_cut.py {cut_name}, grown on the actor's own head",
+                            "avatar": str(actor)},
+                "attach": {"head_local_to_glb": head_to_model.round(6).tolist()},
+                "cut": str(cut_name), "info": info}
     (out / "manifest.json").write_text(json.dumps(manifest))
-    print(json.dumps({"guides": len(roots), "bytes": len(data), "frizz": cut["frizz"], "eye": round(eye_y, 4), "earTop": round(float(ear_high[1]), 4)}))
+    print(json.dumps({"guides": info["guides"], "bytes": (out / "hair.cxrhair").stat().st_size,
+                      "frizz": cut["frizz"], "eye": round(info["eye_y"], 4),
+                      "earTop": round(info["ear_high"][1], 4)}))
 
 
 if __name__ == "__main__":
