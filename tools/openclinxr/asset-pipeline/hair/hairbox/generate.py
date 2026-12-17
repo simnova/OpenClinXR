@@ -21,9 +21,20 @@ Case, spacing and hyphens are normalized. Missing or contradictory axes and unsu
 modifiers (curls/waves, fringe/bangs, fades, volume words, swept-back/pull-back and every
 gathered form such as ponytail/bun/tied back) are rejected with a ValueError.
 
-The one preserved non-straight description is the A1 crop:
-  * "short tapered crop with close sides and a short nape" -> strand-hair/short_cut.py
-    CUTS["crop"], grown on the same Hairbox head frame.
+The non-straight descriptions are the short family from strand-hair/short_cut.py
+CUTS, grown on the same Hairbox head frame via sc.build_crop (case, spacing and
+hyphens normalized; colour resolved from the tracked playbook vocabulary or a
+hex code in the description, with request.color taking precedence):
+  * "short tapered crop with close sides and a short nape" -> CUTS["crop"]
+    (aliases: "short tapered crop", "tapered crop", "short crop")
+  * "short side-swept hair with tapered sides" -> CUTS["side-swept"]
+    (aliases: "short side swept hair/cut", "side swept hair/cut", "short side swept")
+  * "short tightly coiled hair with tapered sides" -> CUTS["coils"]
+    (aliases: "short tightly coiled hair", "tightly coiled hair", "short tight coils",
+    "tight coils/curls", "short coils/coiled hair")
+Missing or contradictory colour/cut/texture axes, mixed long/short requests,
+unsupported modifiers (fringe, fade, volume, part, swept-back) and gathered
+styles are rejected with a ValueError.
 
 Long straight hair records drape=back in the resolved recipe: the existing
 style front rows at Y>=0 and back rows above Y=-0.10 are kept, and the generic
@@ -42,7 +53,7 @@ existing hair_groom style defaults via hairbox.initial_params.
 
 Both paths write through bake_hair.write_cxrhair and finish through
 ship_strand_hair.finish (straight: smooth 25, clearance 0.0025 m, frizz 0.0012;
-crop: smooth 0, clearance 0.0004 m, frizz from CUTS). Unbounded LOD distance stays
+short cuts: smooth 0, clearance 0.0004 m, frizz from CUTS). Unbounded LOD distance stays
 binary infinity in the .cxrhair and is JSON null in manifests, which are serialized
 with allow_nan=False. No existing .cxrhair is ever loaded, and no actor name selects
 a style. Each output directory holds hair.cxrhair, manifest.json and strand-hair.json.
@@ -76,7 +87,58 @@ import short_cut as sc  # noqa: E402
 
 GENERATOR_VERSION = "generate-2"
 CROP_DESCRIPTION = "short tapered crop with close sides and a short nape"
-CROP_FINISHING = {"smooth": 0, "clearance_m": 0.0004, "frizz": None}  # frizz resolved from CUTS["crop"]
+
+# Short-family cut phrases (normalized forms: lowercase, hyphens/underscores as
+# spaces) mapping onto the tracked strand-hair/short_cut.py CUTS keys. The first
+# phrase of each list is its canonical table description.
+SHORT_CUTS = {
+    "crop": [
+        "short tapered crop with close sides and a short nape",
+        "short tapered crop with close sides",
+        "tapered crop with close sides and a short nape",
+        "short tapered crop",
+        "tapered crop",
+        "short crop",
+    ],
+    "side-swept": [
+        "short side swept hair with tapered sides",
+        "side swept hair with tapered sides",
+        "short side swept hair",
+        "side swept hair",
+        "short side swept cut",
+        "side swept cut",
+        "short side swept",
+        "side swept",
+    ],
+    "coils": [
+        "short tightly coiled hair with tapered sides",
+        "tightly coiled hair with tapered sides",
+        "short tightly coiled hair",
+        "tightly coiled hair",
+        "short tight coils",
+        "tight coils",
+        "short tight curls",
+        "tight curls",
+        "short tight coil",
+        "tight coil",
+        "short coils",
+        "short coiled hair",
+        "tightly coiled",
+        "coiled hair",
+    ],
+}
+_SHORT_FILLER = {"hair", "cut", "haircut", "with", "and", "a", "the", "in", "on",
+                 "color", "colour"}
+_SHORT_LONG_TOKENS = {"long", "shoulder", "collarbone", "lob", "chest", "waist",
+                      "hip", "chin", "jaw", "length", "pixie", "bob"}
+_SHORT_LONG_PHRASES = ["very long", "mid back", "back length", "above the ears",
+                       "ear length"]
+_SHORT_PART_TOKENS = {"part", "parting", "parted", "center", "centre", "middle", "back"}
+_SHORT_FRINGE_TOKENS = {"fringe", "bangs", "bang"}
+_SHORT_WAVY_TOKENS = {"wavy", "wave", "waves"}
+_SHORT_CURL_TOKENS = {"curly", "curls", "coil", "coils", "coiled", "coily", "kinky",
+                      "ringlets", "ringlet"}
+_SHORT_COIL_EXTRA_TOKENS = {"curly", "coily", "kinky", "ringlets", "ringlet"}
 
 # Generic straight defaults: the effective A1 shipped-bob parameters, actor-independent.
 STRAIGHT_CLUMP = 0.10  # shipped binary value; the historical raw manifest records 0.35
@@ -361,6 +423,103 @@ def _compile_straight_axes(description, playbook, interp, color_override):
     return axes, expected_style
 
 
+def _short_norm(description):
+    """Short-family normalization: lowercase, hyphens/underscores as spaces,
+    other punctuation dropped, whitespace collapsed. Hex colours survive."""
+    text = str(description).lower().replace("-", " ").replace("_", " ")
+    text = re.sub(r"[^a-z0-9# ]", " ", text)
+    return " ".join(text.split())
+
+
+def _compile_short(description, playbook, color_override):
+    """Validate a short-family description against SHORT_CUTS.
+
+    Returns (canonical cut key, resolved colour, colour source), or None when no
+    short-family phrase is present (the caller then applies the straight
+    compiler unchanged). A present cut phrase with missing/contradictory axes,
+    mixed long/short wording, or unsupported modifiers raises ValueError.
+    Colour resolution mirrors the straight axes: request.color override, else a
+    hex code in the description, else the tracked playbook colour vocabulary.
+    """
+    cleaned = _short_norm(description)
+    text = " " + cleaned + " "
+    hits = {cut: _phrase_hits(text, phrases) for cut, phrases in SHORT_CUTS.items()}
+    if re.search(r"(?<![a-z])sideswept(?![a-z])", text):
+        hits["side-swept"] = hits.get("side-swept", []) + ["sideswept"]
+    hits = {cut: found for cut, found in hits.items() if found}
+    if not hits:
+        return None
+    if len(hits) > 1:
+        raise ValueError(f"contradictory cut axes {sorted(hits)}: state exactly one short cut")
+    cut_key = next(iter(hits))
+    lex = playbook["lexicon"]
+
+    hexes = re.findall(r"#[0-9a-f]{6}", cleaned)
+    remainder = cleaned
+    for h in hexes:
+        remainder = remainder.replace(h, " ")
+    if "#" in remainder:
+        raise ValueError("malformed colour in description: hex colours must be #rrggbb")
+    if re.search(r"[0-9]", remainder):
+        raise ValueError("unsupported digits in description (malformed colour or modifier)")
+    tokens = set(re.findall(r"[a-z]+", remainder))
+
+    if tokens & _GATHERED_TOKENS:
+        raise ValueError(f"unsupported gathered modifier {sorted(tokens & _GATHERED_TOKENS)}: gathered requests are not supported")
+    long_phrases = _phrase_hits(text, _SHORT_LONG_PHRASES)
+    if (tokens & _SHORT_LONG_TOKENS) or long_phrases:
+        raise ValueError("mixed long/short request: state a short cut without a longer length")
+    if tokens & _SHORT_FRINGE_TOKENS:
+        raise ValueError(f"unsupported fringe modifier {sorted(tokens & _SHORT_FRINGE_TOKENS)}: fringe/bangs requests are not supported")
+    if "fade" in tokens or _phrase_hits(text, ["taper fade"]):
+        raise ValueError("unsupported fade modifier: fade requests are not supported (tapered sides are the cut itself)")
+    volume_hits = _phrase_hits(text, list(lex.get("volume", {})))
+    if volume_hits:
+        raise ValueError(f"unsupported volume modifier {volume_hits}: volume is fixed by the cut parameters")
+    if tokens & _SHORT_PART_TOKENS:
+        raise ValueError(f"unsupported part/swept-back modifier {sorted(tokens & _SHORT_PART_TOKENS)}: the short cuts carry no part or swept-back axis")
+    if tokens & _SHORT_WAVY_TOKENS:
+        raise ValueError("unsupported wave texture: the short cuts are crop, side-swept or coiled only")
+    if "straight" in tokens:
+        raise ValueError("contradictory texture 'straight': state a short cut (crop, side-swept or coils) without straight")
+    if cut_key != "coils" and (tokens & _SHORT_CURL_TOKENS):
+        raise ValueError(f"contradictory curl texture {sorted(tokens & _SHORT_CURL_TOKENS)} for cut {cut_key!r}")
+    if cut_key == "coils" and (tokens & _SHORT_COIL_EXTRA_TOKENS):
+        raise ValueError(f"unsupported curl modifier {sorted(tokens & _SHORT_COIL_EXTRA_TOKENS)} for cut 'coils'")
+
+    named = _distinct_colours(text, lex["color"])
+    if len(named) > 1:
+        raise ValueError(f"contradictory colour axes {sorted(named)}: state exactly one colour")
+    named_colour = next(iter(named)) if named else None
+    desc_hexes = sorted(set(hexes))
+    if len(desc_hexes) > 1:
+        raise ValueError(f"contradictory colour axes: multiple hex colours {desc_hexes} in description")
+    desc_hex = desc_hexes[0] if desc_hexes else None
+    if desc_hex and named_colour and desc_hex != named_colour and color_override is None:
+        raise ValueError(f"contradictory colour axes: description hex {desc_hex} vs named colour {named_colour}")
+    if color_override is not None:
+        colour, colour_source = color_override, "request_override"
+    elif desc_hex:
+        colour, colour_source = desc_hex, "description_hex"
+    elif named_colour:
+        colour, colour_source = named_colour, "description_colour"
+    else:
+        raise ValueError("missing colour axis: name a colour in the description or set request.color")
+    if not re.fullmatch(r"#[0-9a-f]{6}", colour):
+        raise ValueError(f"resolved colour must be #rrggbb, got {colour!r}")
+
+    allowed = set(_SHORT_FILLER)
+    for phrase in SHORT_CUTS[cut_key]:
+        allowed.update(re.findall(r"[a-z]+", phrase))
+    allowed.add("sideswept")
+    for phrase in lex["color"]:
+        allowed.update(re.findall(r"[a-z]+", _phrase_norm(phrase)))
+    unknown = sorted(tokens - allowed)
+    if unknown:
+        raise ValueError(f"unsupported or unrecognized words {unknown} in description")
+    return cut_key, colour, colour_source
+
+
 def resolve_recipe(request):
     """Request -> deterministic resolved recipe. The tracked playbook is the only file read."""
     if not isinstance(request, dict):
@@ -376,17 +535,19 @@ def resolve_recipe(request):
         raise ValueError(f"request.description must be a string, got {description!r}")
     seed = _validate_seed(request)
     color_override = _validate_color_override(request)
-    normalized = _normalize(description)
     base = {"seed": seed, "color": color_override, "description": str(description)}
-    if normalized == _normalize(CROP_DESCRIPTION):
-        cut = dict(sc.CUTS["crop"])
-        finishing = dict(CROP_FINISHING)
-        finishing["frizz"] = cut["frizz"]
+    playbook = _load_tracked_playbook()
+    short = _compile_short(str(description), playbook, color_override)
+    if short is not None:
+        cut_key, colour, colour_source = short
+        cut = dict(sc.CUTS[cut_key])
         recipe = dict(base)
         recipe.update({
-            "kind": "crop",
-            "cut": "crop",
+            "kind": "short",
+            "cut": cut_key,
             "cut_params": cut,
+            "color": colour,
+            "color_source": colour_source,
             "points": sc.POINTS,
             "children": sc.CHILDREN,
             "lods": [{"strands": k, "segments": seg, "width_scale": wide,
@@ -398,10 +559,9 @@ def resolve_recipe(request):
             "frizz": cut["frizz"],
             "skull_radius_scale": 0.92,
             "hairline_bins": [-2.0] * 16,
-            "finishing": finishing,
+            "finishing": {"smooth": 0, "clearance_m": 0.0004, "frizz": cut["frizz"]},
         })
         return recipe
-    playbook = _load_tracked_playbook()
     interp = interp_mod.interpret(str(description), playbook)
     axes, style = _compile_straight_axes(str(description), playbook, interp, color_override)
     envelope = _long_back_envelope(style) if axes.get("drape") == "back" else None
@@ -545,7 +705,7 @@ def generate(request_path, out_dir):
         "headLocalToBone": head_local_to_bone,
         "source": (f"generate.py ({GENERATOR_VERSION}) straight compiled from the text request: {recipe['description']}"
                    if recipe["kind"] in ("straight", "bob") else
-                   f"generate.py ({GENERATOR_VERSION}) short_cut.py crop, grown on the actor's own head"),
+                   f"generate.py ({GENERATOR_VERSION}) short_cut.py {recipe['cut']}, grown on the actor's own head"),
     }
     with open(os.path.join(out_dir, "strand-hair.json"), "w", encoding="utf-8") as f:
         json.dump({os.path.basename(avatar_path): entry}, f, indent=2, allow_nan=False)

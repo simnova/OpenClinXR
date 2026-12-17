@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "strand-hair"))
 
 import generate as gen  # noqa: E402
 import hairbox as hb  # noqa: E402
+import short_cut as sc  # noqa: E402
 
 FAILS = []
 
@@ -41,6 +42,8 @@ SC = req("shoulder-length straight light brown hair with a center part")
 LS = req("long straight light brown hair with a side part")
 LC = req("long straight light brown hair with a center part")
 CROP = req("short tapered crop with close sides and a short nape")
+SIDE_SWEPT = req("short side-swept hair with tapered sides")
+COILS = req("short tightly coiled hair with tapered sides")
 MATRIX = {"SS": SS, "SC": SC, "LS": LS, "LC": LC}
 
 # Effective shipped-bob parameters from the A1 build manifest (build.params).
@@ -133,7 +136,8 @@ def test_a1_ss_params_and_crop_preserved():
     check(not had_prior and p == A1_SS_PARAMS,
           "SS effective parameters are exactly the A1 shipped-bob parameters")
     crop = gen.resolve_recipe(dict(CROP))
-    check(crop["kind"] == "crop" and crop["cut_params"]["top"] == 0.024 and crop["cut_params"]["side"] == 0.008,
+    check(crop["kind"] == "short" and crop["cut"] == "crop" and crop["cut_params"] == sc.CUTS["crop"]
+          and crop["cut_params"]["top"] == 0.024 and crop["cut_params"]["side"] == 0.008,
           "crop recipe carries short_cut CUTS['crop'] parameters (A1 support preserved)")
     check(crop["finishing"] == {"smooth": 0, "clearance_m": 0.0004, "frizz": 0.0012}
           and crop["children"] == 40000 and crop["lods"][0]["strands"] == 40000
@@ -141,6 +145,117 @@ def test_a1_ss_params_and_crop_preserved():
           "crop recipe: brief finishing, static LODs, legacy radius correction and hairline")
     check(crop.get("drape") is None and crop.get("envelope") is None,
           "crop recipe carries no back drape/envelope (preserved)")
+    check(crop["color"] == "#927a5e" and crop["color_source"] == "request_override"
+          and crop["seed"] == 7 and crop["description"] == CROP["description"],
+          "crop recipe records resolved colour/source, seed and original description")
+
+
+def test_short_family():
+    want = {
+        "crop": (CROP, 0.024, 0.008, 0.005, 0.0012),
+        "side-swept": (SIDE_SWEPT, 0.038, 0.011, 0.006, 0.0012),
+        "coils": (COILS, 0.016, 0.009, 0.005, 0.0016),
+    }
+    for cut_key, (request, top, side, nape, frizz) in want.items():
+        recipe = gen.resolve_recipe(dict(request))
+        check(recipe["kind"] == "short" and recipe["cut"] == cut_key
+              and recipe["cut_params"] == sc.CUTS[cut_key],
+              f"{cut_key}: canonical description resolves to tracked CUTS[{cut_key!r}] parameters")
+        check(recipe["cut_params"]["top"] == top and recipe["cut_params"]["side"] == side
+              and recipe["cut_params"]["nape"] == nape,
+              f"{cut_key}: top/side/nape lengths are the tracked CUTS values")
+        check(recipe["finishing"] == {"smooth": 0, "clearance_m": 0.0004, "frizz": frizz}
+              and recipe["frizz"] == frizz and recipe["clump"] == sc.CUTS[cut_key]["clump"],
+              f"{cut_key}: finishing frizz/clump come from CUTS, smooth 0, clearance 0.0004 m")
+        check(recipe["points"] == 10 and recipe["children"] == 40000
+              and [lod["strands"] for lod in recipe["lods"]] == [40000, 14000, 4500]
+              and recipe["lods"][-1]["max_distance_m"] is None
+              and recipe["base_width_m"] == 0.00019 and recipe["tip_width"] == 0.3
+              and recipe["skull_radius_scale"] == 0.92 and recipe["hairline_bins"] == [-2.0] * 16
+              and recipe.get("drape") is None and recipe.get("envelope") is None,
+              f"{cut_key}: static short LODs/widths, legacy radius correction and hairline preserved")
+        check(recipe["seed"] == 7 and recipe["color"] == "#927a5e"
+              and recipe["color_source"] == "request_override"
+              and recipe["description"] == request["description"],
+              f"{cut_key}: seed/colour/original description recorded in the recipe")
+    recipes = {k: gen.resolve_recipe(dict(v[0])) for k, v in want.items()}
+    check(len({json.dumps(r, sort_keys=True) for r in recipes.values()}) == 3,
+          "the three canonical short recipes are pairwise distinct")
+    renamed = gen.resolve_recipe(req(COILS["description"], avatar="someone-else.glb"))
+    check(renamed == recipes["coils"], "resolved short recipe does not depend on the avatar")
+    check(gen.resolve_recipe(dict(COILS)) == recipes["coils"], "short recipe resolution is deterministic")
+    original = copy.deepcopy(COILS)
+    gen.resolve_recipe(COILS)
+    check(COILS == original, "resolve_recipe does not mutate a short request")
+
+    aliases = [
+        ("short crop", "crop"),
+        ("short tapered crop", "crop"),
+        ("tapered crop", "crop"),
+        ("short tapered crop with close sides and a short nape", "crop"),
+        ("short side swept cut", "side-swept"),
+        ("short side swept hair", "side-swept"),
+        ("side swept hair with tapered sides", "side-swept"),
+        (" SHORT  SIDE-SWEPT   HAIR WITH TAPERED SIDES ", "side-swept"),
+        ("short tight coils", "coils"),
+        ("tightly coiled hair", "coils"),
+        ("short_tightly-coiled hair with tapered sides", "coils"),
+        ("short coiled hair, black", "coils"),
+    ]
+    for description, cut_key in aliases:
+        colour = None if "black" in description else "#927a5e"
+        recipe = gen.resolve_recipe(req(description, color=colour))
+        check(recipe["kind"] == "short" and recipe["cut"] == cut_key,
+              f"short alias resolves to {cut_key}: {description!r}")
+    # Colour precedence mirrors the straight axes: override > description hex > named.
+    recipe = gen.resolve_recipe(req("short tapered crop, light brown", color="#927a5e"))
+    check(recipe["color"] == "#927a5e" and recipe["color_source"] == "request_override",
+          "short: request hex overrides a named colour in the description")
+    recipe = gen.resolve_recipe(req("short tapered crop, light brown", color=None))
+    check(recipe["color"] == "#8a6342" and recipe["color_source"] == "description_colour",
+          "short: tracked named colour resolves without an override")
+    recipe = gen.resolve_recipe(req("short crop #123abc", color=None))
+    check(recipe["color"] == "#123abc" and recipe["color_source"] == "description_hex",
+          "short: hex colour in the description resolves without an override")
+    recipe = gen.resolve_recipe(req(COILS["description"], seed=11))
+    check(recipe["seed"] == 11, "short: caller seed reaches the recipe")
+
+    bad = [
+        (req("short crop", color=None), "missing colour"),
+        (req("short crop with tight coils"), "contradictory cuts"),
+        (req("long short tapered crop, brown"), "mixed long/short"),
+        (req("shoulder-length short crop"), "mixed shoulder/short"),
+        (req("short tapered crop in a ponytail"), "gathered ponytail"),
+        (req("short straight tightly coiled hair"), "straight texture on coils"),
+        (req("short tapered curly crop"), "curly texture on crop"),
+        (req("short crop with bangs"), "fringe modifier"),
+        (req("short crop with a skin fade"), "fade modifier"),
+        (req("short tapered crop with close sides and a short nape, thick"), "volume modifier"),
+        (req("short crop with a side part"), "part modifier"),
+        (req("short crop swept back"), "swept-back modifier"),
+        (req("short crop mohawk"), "unknown word"),
+        (req("short crop #12345"), "malformed hex colour"),
+        (req("short crop black brown"), "contradictory named colours"),
+        (req("short crop #123abc #111111"), "contradictory hex colours"),
+        (req("short tightly coiled hair with tapered sides, wavy"), "wave texture on coils"),
+    ]
+    for bad_req, label in bad:
+        try:
+            gen.resolve_recipe(bad_req)
+            check(False, f"invalid short request rejected: {label}")
+        except ValueError:
+            check(True, f"invalid short request rejected: {label}")
+    for bad_req, label in [
+        (req(COILS["description"], seed=-1), "short negative seed"),
+        (req(COILS["description"], seed="7"), "short string seed"),
+        (req(COILS["description"], seed=True), "short boolean seed"),
+        ({k: v for k, v in req(COILS["description"]).items() if k != "seed"}, "short missing seed"),
+    ]:
+        try:
+            gen.resolve_recipe(bad_req)
+            check(False, f"malformed short request rejected: {label}")
+        except ValueError:
+            check(True, f"malformed short request rejected: {label}")
 
 
 def test_aliases_and_reordering():
@@ -318,6 +433,7 @@ def main():
     test_matrix_recipes()
     test_long_back_envelope()
     test_a1_ss_params_and_crop_preserved()
+    test_short_family()
     test_aliases_and_reordering()
     test_seed_and_colour_propagation()
     test_unsupported_rejected()
