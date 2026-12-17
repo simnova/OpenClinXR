@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Focused tests for generate.py: recipe selection, seed propagation, rejection, shared writer.
+"""Focused tests for generate.py: straight axis composition, rejection, seed/colour
+propagation, independence from learned state, shared writer and JSON encoding.
 
     mise exec -- python3 tools/openclinxr/asset-pipeline/hair/hairbox/test_generate.py
 """
+import copy
 import hashlib
 import inspect
 import json
@@ -27,51 +29,178 @@ def check(cond, msg):
         FAILS.append(msg)
 
 
-BOB = {"version": 1, "avatar": "apps/ui-xr/public/generated-humanoids/mpfb-clinical-nurse-adult.glb",
-       "description": "shoulder-length straight light brown hair with a side part",
-       "seed": 7, "color": "#927a5e"}
-CROP = dict(BOB, description="short tapered crop with close sides and a short nape")
+def req(description, seed=7, color="#927a5e", avatar="apps/ui-xr/public/generated-humanoids/mpfb-clinical-nurse-adult.glb"):
+    r = {"version": 1, "avatar": avatar, "description": description, "seed": seed}
+    if color is not None:
+        r["color"] = color
+    return r
 
 
-def test_recipe_selection():
-    bob = gen.resolve_recipe(dict(BOB))
-    v7 = json.load(open(os.path.join(HERE, "requests", "nurse-v7.json")))
-    check(bob["kind"] == "bob" and bob["lods"] == v7["lods"] and bob["overrides"] == v7["overrides"],
-          "bob recipe carries the tracked nurse-v7 LODs and overrides")
-    check(bob["clump"] == 0.10 and bob["finishing"] == {"smooth": 25, "clearance_m": 0.0025, "frizz": 0.0012}
-          and bob["iterations"] == 1 and bob["learning"] is False,
-          "bob recipe: clump 0.10, one iteration, learning off, brief finishing")
+SS = req("shoulder-length straight light brown hair with a side part")
+SC = req("shoulder-length straight light brown hair with a center part")
+LS = req("long straight light brown hair with a side part")
+LC = req("long straight light brown hair with a center part")
+CROP = req("short tapered crop with close sides and a short nape")
+MATRIX = {"SS": SS, "SC": SC, "LS": LS, "LC": LC}
+
+# Effective shipped-bob parameters from the A1 build manifest (build.params).
+A1_SS_PARAMS = {
+    "clump": 0.1, "color": "#927a5e", "curl": None, "fade": None, "floor": -0.24,
+    "fringe": None, "frizz": 0.0012, "front_shift": 0.0, "guides": 300,
+    "hairline_density": 1.0, "hairline_mul": 0.7, "hem": 0.04, "length": "shoulder",
+    "length_mul": 1.0, "part_half": 0.0008, "part_x": 0.32, "points": 20,
+    "pull_back": 0.25, "seed": 7, "short_style": False, "skull_inflate": 0.0,
+    "spread": 0.0, "strand_len": None, "style": "side-part", "tie_u": None,
+    "volume": 0.008, "wave": 0.0, "width_mul": 1.0,
+}
+
+
+def test_matrix_recipes():
+    want = {
+        "SS": ("shoulder", "side", "side-part", -0.24, 0.04, 0.32, 0.25),
+        "SC": ("shoulder", "center", "center-part", -0.24, 0.04, 0.0, 0.30),
+        "LS": ("long", "side", "side-part", -0.36, 0.06, 0.32, 0.25),
+        "LC": ("long", "center", "center-part", -0.36, 0.06, 0.0, 0.30),
+    }
+    pb = gen._load_tracked_playbook()
+    for label, request in MATRIX.items():
+        recipe = gen.resolve_recipe(dict(request))
+        length, part, style, floor, hem, _part_x, _pull = want[label]
+        check(recipe["kind"] == "straight" and recipe["axes"] == {
+            "texture": "straight", "length": length, "part": part,
+            "color": "#927a5e", "color_source": "request_override"},
+            f"{label}: canonical axes texture/length/part/colour")
+        check(recipe["style"] == style and recipe["floor"] == floor and recipe["hem"] == hem
+              and recipe["seed"] == 7 and recipe["color"] == "#927a5e",
+              f"{label}: style/floor/hem/seed/colour resolved")
+        check([lod["strands"] for lod in recipe["lods"]] == [40000, 10000, 2500]
+              and recipe["lods"][-1]["max_distance_m"] is None,
+              f"{label}: 40k/10k/2.5k LODs, unbounded distance JSON null")
+        check(recipe["overrides"] == {"frizz": 0.0012, "guides": 300, "hairline_mul": 0.7,
+                                      "part_half": 0.0008, "points": 20, "volume": 0.008}
+              and recipe["clump"] == 0.10
+              and recipe["finishing"] == {"smooth": 25, "clearance_m": 0.0025, "frizz": 0.0012}
+              and recipe["iterations"] == 1 and recipe["learning"] is False
+              and recipe["prior_used"] is False,
+              f"{label}: shared A1 defaults, one iteration, no learning/priors")
+        p, _interp, _key, had_prior = gen.bob_params(recipe, pb, {})
+        check(not had_prior and p["part_x"] == _part_x and p["pull_back"] == _pull,
+              f"{label}: existing style defaults for part position/pull-back, no prior")
+    # The four recipes are independent compositions, not four copies of one recipe.
+    recipes = [gen.resolve_recipe(dict(r)) for r in MATRIX.values()]
+    check(len({json.dumps(r, sort_keys=True) for r in recipes}) == 4,
+          "four matrix recipes are pairwise distinct")
+    # Actor-independent: the avatar name never enters the resolved recipe.
+    renamed = gen.resolve_recipe(req(MATRIX["LS"]["description"], avatar="someone-else.glb"))
+    check(renamed == recipes[2], "resolved straight recipe does not depend on the avatar")
+    check(gen.resolve_recipe(dict(SS)) == recipes[0], "recipe resolution is deterministic")
+    original = copy.deepcopy(SS)
+    gen.resolve_recipe(SS)
+    check(SS == original, "resolve_recipe does not mutate the request")
+
+
+def test_a1_ss_params_and_crop_preserved():
+    pb = gen._load_tracked_playbook()
+    p, _interp, _key, had_prior = gen.bob_params(gen.resolve_recipe(dict(SS)), pb, {})
+    check(not had_prior and p == A1_SS_PARAMS,
+          "SS effective parameters are exactly the A1 shipped-bob parameters")
     crop = gen.resolve_recipe(dict(CROP))
     check(crop["kind"] == "crop" and crop["cut_params"]["top"] == 0.024 and crop["cut_params"]["side"] == 0.008,
-          "crop recipe carries short_cut CUTS['crop'] parameters")
+          "crop recipe carries short_cut CUTS['crop'] parameters (A1 support preserved)")
     check(crop["finishing"] == {"smooth": 0, "clearance_m": 0.0004, "frizz": 0.0012}
           and crop["children"] == 40000 and crop["lods"][0]["strands"] == 40000
           and crop["skull_radius_scale"] == 0.92 and crop["hairline_bins"] == [-2.0] * 16,
           "crop recipe: brief finishing, static LODs, legacy radius correction and hairline")
-    check(gen.resolve_recipe(dict(BOB)) == bob and gen.resolve_recipe(dict(CROP)) == crop,
-          "recipe resolution is deterministic")
 
 
-def test_seed_propagation():
-    for desc, want in ((BOB, 7), (CROP, 8)):
-        req = dict(desc, seed=want)
-        check(gen.resolve_recipe(req)["seed"] == want, f"seed {want} reaches the {desc['description'][:12]} recipe")
-    pb = hb._load("playbook.json", {})
-    p, interp, _key, _prior = gen.bob_params(gen.resolve_recipe(dict(BOB, seed=11)), pb, {})
+def test_aliases_and_reordering():
+    cases = [
+        ("HAIR with a CENTRE part, STRAIGHT and Long, Light-Brown", None, "long", "center", "#8a6342"),
+        ("straight hair, brown, with a middle part, long", None, "long", "center", "#5a3a24"),
+        ("long straight light-brown hair, parted in the middle", None, "long", "center", "#8a6342"),
+        ("collarbone-length straight black hair, parted on the side", None, "shoulder", "side", "#1b1716"),
+        ("chest-length straight hair with a side parting, dark brown", None, "long", "side", "#3b2a1e"),
+        ("shoulder length straight hair with a deep part, dark brown", None, "shoulder", "side", "#3b2a1e"),
+        ("lob-length straight brown hair with a center-part", None, "shoulder", "center", "#5a3a24"),
+        ("shoulder-length straight #123abc hair with a side part", None, "shoulder", "side", "#123abc"),
+    ]
+    for description, _c, length, part, colour in cases:
+        recipe = gen.resolve_recipe(req(description, color=None))
+        check(recipe["axes"]["length"] == length and recipe["axes"]["part"] == part
+              and recipe["axes"]["color"] == colour,
+              f"alias/reordered phrase resolves: {description!r}")
+    # Explicit hex override wins over a named colour.
+    recipe = gen.resolve_recipe(req("long straight black hair with a side part", color="#927a5e"))
+    check(recipe["axes"]["color"] == "#927a5e" and recipe["axes"]["color_source"] == "request_override",
+          "request hex colour overrides the interpreted colour")
+    # An explicit left/right part is a side part through the existing interpreter control.
+    recipe = gen.resolve_recipe(req("long straight brown hair with a right part", color=None))
+    pb = gen._load_tracked_playbook()
+    p, _i, _k, _h = gen.bob_params(recipe, pb, {})
+    check(recipe["axes"]["part"] == "side" and recipe["axes"].get("part_side") == "right" and p["part_x"] == -0.32,
+          "right part resolves as side with the interpreter's part_side sign")
+
+
+def test_seed_and_colour_propagation():
+    for seed in (0, 1, 11, 2 ** 31):
+        recipe = gen.resolve_recipe(req(LC["description"], seed=seed))
+        check(recipe["seed"] == seed, f"seed {seed} reaches the recipe")
+    pb = gen._load_tracked_playbook()
+    p, _i, _k, _h = gen.bob_params(gen.resolve_recipe(req(SS["description"], seed=11)), pb, {})
     check(p["seed"] == 11 and p["color"] == "#927a5e" and p["clump"] == 0.10
           and p["guides"] == 300 and p["points"] == 20,
-          "bob params: caller seed and colour, v7 guides/points, clump 0.10")
+          "bob params: caller seed and colour, 300 guides, 20 points, clump 0.10")
 
 
 def test_unsupported_rejected():
-    for bad in ("long curly hair", "a ponytail", "shoulder-length hair", ""):
+    bad_descriptions = [
+        "long brown hair with a side part",                                    # missing texture
+        "straight brown hair with a side part",                                # missing length
+        "long straight brown hair",                                            # missing part
+        "long curly brown hair with a side part",                              # curl
+        "long wavy brown hair with a side part",                               # non-straight texture
+        "long straight brown hair with a side part and blunt bangs",           # fringe
+        "long straight brown hair with a side part and a fringe",              # fringe
+        "long straight brown hair in a ponytail",                              # gathered
+        "long straight brown hair in a bun with a side part",                  # gathered
+        "long straight brown hair tied back with a side part",                 # gathered
+        "long straight brown hair with a side part, slightly pulled back",     # swept-back modifier
+        "long straight brown hair with a side part and a taper fade",          # fade
+        "long straight thick brown hair with a side part",                     # volume modifier
+        "long straight brown mohawk hair with a side part",                    # unknown word
+        "long shoulder-length straight brown hair with a side part",           # contradictory length
+        "long straight brown hair with a side part and a center part",         # contradictory part
+        "chin-length straight brown hair with a side part",                    # unsupported length
+        "very long straight brown hair with a side part",                      # unsupported length
+        "short straight brown hair with a side part",                          # unsupported length
+        "long straight black brown hair with a side part",                     # contradictory colour
+        "",
+    ]
+    for desc in bad_descriptions:
         try:
-            gen.resolve_recipe(dict(BOB, description=bad))
-            check(False, f"unrecognized description rejected: {bad!r}")
+            gen.resolve_recipe(req(desc))
+            check(False, f"invalid description rejected: {desc!r}")
         except ValueError:
-            check(True, f"unrecognized description rejected: {bad!r}")
-    for bad_req, label in ((dict(BOB, version=2), "version 2"), (dict(BOB, seed="7"), "string seed"),
-                           (dict(BOB, color="brown"), "named colour"), ({"description": BOB["description"]}, "no avatar")):
+            check(True, f"invalid description rejected: {desc!r}")
+    no_colour = req("long straight hair with a side part", color=None)
+    try:
+        gen.resolve_recipe(no_colour)
+        check(False, "missing colour axis rejected")
+    except ValueError:
+        check(True, "missing colour axis rejected")
+    bad_requests = [
+        (req(SS["description"], seed=-1), "negative seed"),
+        (req(SS["description"], seed=True), "boolean seed"),
+        (req(SS["description"], seed=1.5), "float seed"),
+        (req(SS["description"], seed="7"), "string seed"),
+        ({k: v for k, v in req(SS["description"]).items() if k != "seed"}, "missing seed"),
+        (req(SS["description"], color="brown"), "named colour override"),
+        (req(SS["description"], color="#927a5"), "short hex override"),
+        (dict(SS, version=2), "version 2"),
+        ({"description": SS["description"], "seed": 7}, "no avatar"),
+        ("not a dict", "non-object request"),
+    ]
+    for bad_req, label in bad_requests:
         try:
             gen.resolve_recipe(bad_req)
             check(False, f"malformed request rejected: {label}")
@@ -79,37 +208,90 @@ def test_unsupported_rejected():
             check(True, f"malformed request rejected: {label}")
 
 
-def test_shared_writer():
+def test_independence_from_hairbox_state():
+    tracked = json.load(open(os.path.join(HERE, "playbook.json")))
+    poison_priors = {"side-part|shoulder": {"runs": 9, "params": {
+        "guides": 999, "volume": 0.02, "hairline_density": 2.5, "skull_inflate": 0.1,
+        "length_mul": 1.5, "front_shift": -0.05, "width_mul": 2.0, "clump": 0.9, "spread": 0.4}},
+        "side-part|*": {"runs": 9, "params": {"guides": 999, "volume": 0.02}}}
+    with tempfile.TemporaryDirectory() as tmp:
+        with open(os.path.join(tmp, "playbook.json"), "w") as f:
+            json.dump(dict(tracked, defaults=dict(tracked["defaults"], guides=999, points=99)), f)
+        with open(os.path.join(tmp, "priors.json"), "w") as f:
+            json.dump(poison_priors, f)
+        old_env = os.environ.get("HAIRBOX_STATE")
+        os.environ["HAIRBOX_STATE"] = tmp
+        try:
+            check(gen._load_tracked_playbook() == tracked,
+                  "tracked playbook loads directly, ignoring HAIRBOX_STATE")
+            recipe = gen.resolve_recipe(dict(SS))
+            check(recipe["axes"]["length"] == "shoulder" and gen._load_tracked_playbook()["defaults"]["guides"] == 500,
+                  "recipe resolution is unchanged under a poisoned HAIRBOX_STATE")
+            p, _interp, _key, had_prior = gen.bob_params(recipe, gen._load_tracked_playbook(), poison_priors)
+            check(not had_prior and p == A1_SS_PARAMS,
+                  "zero learned-prior use: poison priors cannot change SS parameters")
+        finally:
+            if old_env is None:
+                os.environ.pop("HAIRBOX_STATE", None)
+            else:
+                os.environ["HAIRBOX_STATE"] = old_env
+
+
+def test_shared_writer_and_json_encoding():
     src = inspect.getsource(gen)
     check("write_cxrhair" in src and "ship.finish" in src,
           "both paths go through bake_hair.write_cxrhair + ship_strand_hair.finish")
     check("struct.pack" not in src,
           "no second binary packer in generate.py (the only .cxrhair bytes read are its own raw build, for finishing)")
+    check("nurse-v7" not in src and "priors.json" not in src and "hb._load" not in src,
+          "no production dependency on the actor request or mutable learned state files")
+    encoded = gen._jsonable([float("inf"), -float("inf"), 1.5, {"d": float("inf")}])
+    check(encoded == [None, None, 1.5, {"d": None}]
+          and json.loads(json.dumps(encoded, allow_nan=False)) == encoded,
+          "unbounded LOD distance encodes as JSON null under allow_nan=False")
+    try:
+        gen._jsonable([float("nan")])
+        check(False, "NaN is refused by the JSON encoder")
+    except ValueError:
+        check(True, "NaN is refused by the JSON encoder")
+    check("allow_nan=False" in src, "manifests and attachments serialize with allow_nan=False")
+    # Binary infinity is retained: the request LOD null becomes float inf for the writer.
+    table = hb.lod_table(gen.resolve_recipe(dict(SS))["lods"], 40000, 300)
+    check(len(table) == 3 and table[-1][4] == float("inf"),
+          "binary LOD table retains infinity for the unbounded tier")
 
 
-def test_deterministic_bob_build():
-    """One small build twice with the resolved params (seed set by generate) is byte-identical."""
-    pb = hb._load("playbook.json", {})
-    p, _interp, _key, _prior = gen.bob_params(gen.resolve_recipe(dict(BOB, seed=7)), pb, {})
+def _small_build_digest(request):
+    pb = gen._load_tracked_playbook()
+    p, _interp, _key, _prior = gen.bob_params(gen.resolve_recipe(dict(request)), pb, {})
     p["guides"] = 60
-    req = {"description": BOB["description"],
-           "lods": [{"max_distance_m": 0.6, "strands": 2000, "physics": True, "gravity": True},
-                    {"max_distance_m": None, "strands": 500, "physics": False}]}
-    digests = []
-    for _ in range(2):
-        with tempfile.TemporaryDirectory() as tmp:
-            path = os.path.join(tmp, "hair.cxrhair")
-            hb.build(dict(p), req, hb.MannequinHead(), path)
-            digests.append(hashlib.sha256(open(path, "rb").read()).hexdigest())
-    check(digests[0] == digests[1], "seeded bob build is byte-identical across replays")
+    req_hb = {"description": request["description"],
+              "lods": [{"max_distance_m": 0.6, "strands": 2000, "physics": True, "gravity": True},
+                       {"max_distance_m": None, "strands": 500, "physics": False}]}
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "hair.cxrhair")
+        hb.build(dict(p), req_hb, hb.MannequinHead(), path)
+        return hashlib.sha256(open(path, "rb").read()).hexdigest()
+
+
+def test_deterministic_small_builds():
+    """Seeded small builds replay byte-identically, and the matrix axes change the build."""
+    ss1, ss2 = _small_build_digest(SS), _small_build_digest(SS)
+    check(ss1 == ss2, "seeded SS small build is byte-identical across replays")
+    lc1, lc2 = _small_build_digest(LC), _small_build_digest(LC)
+    check(lc1 == lc2, "seeded LC small build is byte-identical across replays")
+    check(ss1 != lc1, "SS and LC small builds differ (length and part are composed, not copied)")
 
 
 def main():
-    test_recipe_selection()
-    test_seed_propagation()
+    test_matrix_recipes()
+    test_a1_ss_params_and_crop_preserved()
+    test_aliases_and_reordering()
+    test_seed_and_colour_propagation()
     test_unsupported_rejected()
-    test_shared_writer()
-    test_deterministic_bob_build()
+    test_independence_from_hairbox_state()
+    test_shared_writer_and_json_encoding()
+    test_deterministic_small_builds()
     if FAILS:
         print(f"\n{len(FAILS)} check(s) failed")
         sys.exit(1)
