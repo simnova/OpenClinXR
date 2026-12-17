@@ -387,6 +387,118 @@ describe("StrandHairSim", () => {
     }
   });
 
+  // Parted-hair fixtures: three straight guides, the middle one omitted from the
+  // solver (maxSimGuides 2 selects guides 0 and 2). Roots sit a few mm apart while
+  // tips land on opposite sides of the head, so nearest-root and shape-aware
+  // ownership disagree whenever the omitted guide follows the farther root.
+  const partedData = (curves: { root: [number, number, number]; tip: [number, number, number] }[]): StrandHairData => {
+    const p = 8;
+    const guides = new Float32Array(curves.length * p * 4);
+    curves.forEach((curve, g) => {
+      for (let i = 0; i < p; i++) {
+        const b = (g * p + i) * 4;
+        const f = i / (p - 1);
+        guides[b] = curve.root[0] + (curve.tip[0] - curve.root[0]) * f;
+        guides[b + 1] = curve.root[1] + (curve.tip[1] - curve.root[1]) * f;
+        guides[b + 2] = curve.root[2] + (curve.tip[2] - curve.root[2]) * f;
+        guides[b + 3] = f;
+      }
+    });
+    return {
+      guideCount: curves.length,
+      pointsPerGuide: p,
+      childCount: 0,
+      baseWidth: 0.0002,
+      tipWidth: 0.3,
+      clump: 0.35,
+      frizz: 0.004,
+      boundsMin: [-0.2, -0.4, -0.2],
+      boundsMax: [0.2, 0.2, 0.2],
+      guides,
+      childG0: new Uint16Array(0),
+      childG1: new Uint16Array(0),
+      childG2: new Uint16Array(0),
+      childW0: new Float32Array(0),
+      childW1: new Float32Array(0),
+      childSeed: new Uint32Array(0),
+      childLengthScale: new Float32Array(0),
+      childWidthScale: new Float32Array(0),
+      lods: [],
+      skull: { centre: [0, -0.02, 0], radii: [0.05, 0.06, 0.05], hairline: new Float32Array(16), tint: 0.5, shell: null },
+    };
+  };
+
+  const partedDeltas = (data: StrandHairData): ((guide: number, point: number) => [number, number, number]) => {
+    const sim = new StrandHairSim(data, {
+      wind: 0,
+      gravity: false,
+      preload: "none",
+      maxSimGuides: 2,
+      maxSimPoints: data.pointsPerGuide,
+    });
+    sim.step(new Matrix4(), 1 / 60, 0);
+    sim.step(new Matrix4().makeRotationY(0.4), 1 / 60, 1 / 60, undefined, 90);
+    const out = new Float32Array(data.guideCount * data.pointsPerGuide * 4);
+    sim.writeHeadLocal(out);
+    return (guide, point) => {
+      const b = (guide * data.pointsPerGuide + point) * 4;
+      return [
+        (out[b] as number) - (data.guides[b] as number),
+        (out[b + 1] as number) - (data.guides[b + 1] as number),
+        (out[b + 2] as number) - (data.guides[b + 2] as number),
+      ];
+    };
+  };
+
+  const expectDeltaClose = (
+    a: [number, number, number],
+    b: [number, number, number],
+  ): void => {
+    for (let axis = 0; axis < 3; axis++) expect(Math.abs((a[axis] as number) - (b[axis] as number))).toBeLessThan(1e-6);
+  };
+
+  it("gives an omitted guide the motion of the selected guide it grows with, not the nearest root", () => {
+    // Omitted guide 1's root is 3 mm from selected guide 0 and 5 mm from selected
+    // guide 2, but it grows with guide 2 (opposite side of the head from guide 0).
+    const data = partedData([
+      { root: [-0.003, 0.08, 0], tip: [0.14, -0.16, 0] },
+      { root: [0, 0.08, 0], tip: [-0.14, -0.16, 0] },
+      { root: [0.005, 0.08, 0], tip: [-0.145, -0.16, 0] },
+    ]);
+    const delta = partedDeltas(data);
+    for (const point of [5, 7]) {
+      expectDeltaClose(delta(1, point), delta(2, point));
+      const [dx, dy, dz] = delta(1, point);
+      const [ax, ay, az] = delta(0, point);
+      expect(Math.hypot(dx - ax, dy - ay, dz - az)).toBeGreaterThan(0.002);
+    }
+  });
+
+  it("gives an omitted guide the motion of its nearest selected root when they grow the same way", () => {
+    const data = partedData([
+      { root: [-0.003, 0.08, 0], tip: [0.14, -0.16, 0] },
+      { root: [0, 0.08, 0], tip: [0.145, -0.16, 0] },
+      { root: [0.005, 0.08, 0], tip: [-0.14, -0.16, 0] },
+    ]);
+    const delta = partedDeltas(data);
+    for (const point of [5, 7]) expectDeltaClose(delta(1, point), delta(0, point));
+  });
+
+  it("keeps a selected guide's own motion when selected roots coincide", () => {
+    const data = partedData([
+      { root: [0, 0.08, 0], tip: [0.14, -0.16, 0] },
+      { root: [0.002, 0.08, 0], tip: [-0.14, -0.16, 0] },
+      { root: [0, 0.08, 0], tip: [-0.145, -0.16, 0] },
+    ]);
+    const delta = partedDeltas(data);
+    // Selected guide 2 owns itself even though its root coincides with guide 0:
+    // after the head turn its tip displacement is its own, not guide 0's.
+    const [bx, by, bz] = delta(2, 7);
+    const [ax, ay, az] = delta(0, 7);
+    expect(Math.hypot(bx - ax, by - ay, bz - az)).toBeGreaterThan(0.002);
+    expectDeltaClose(delta(1, 7), delta(2, 7));
+  });
+
   it("supports lower fixed substep rates without non-finite output", () => {
     const run = (substepHz: number): Float32Array => {
       const sim = new StrandHairSim(simData(), {

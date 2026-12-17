@@ -79,18 +79,39 @@ function reduceTopology(source: StrandHairData, options?: StrandHairSimOptions):
   }
 
   const fullToSimGuide = new Uint16Array(source.guideCount);
+  // Ownership is not nearest-root alone: adjacent roots across a part can grow to
+  // opposite sides of the head, and transferring the wrong guide's displacement
+  // along the whole curve drags the omitted guide across the head. Score a
+  // candidate by its root distance plus a shape term (mean squared distance
+  // between corresponding rest-curve samples every 4 points) so motion comes
+  // from a selected guide that grows the same way. Construction-time only.
+  const shapeSamples = Math.ceil(source.pointsPerGuide / 4);
   for (let guide = 0; guide < source.guideCount; guide++) {
     const root = guide * source.pointsPerGuide * 4;
     let nearest = 0;
-    let nearestDistance = Infinity;
+    let bestScore = Infinity;
     for (let candidate = 0; candidate < sg; candidate++) {
-      const selectedRoot = (guideSource[candidate] as number) * source.pointsPerGuide * 4;
+      const selectedGuide = guideSource[candidate] as number;
+      const selectedRoot = selectedGuide * source.pointsPerGuide * 4;
       const dx = (source.guides[root] as number) - (source.guides[selectedRoot] as number);
       const dy = (source.guides[root + 1] as number) - (source.guides[selectedRoot + 1] as number);
       const dz = (source.guides[root + 2] as number) - (source.guides[selectedRoot + 2] as number);
-      const distance = dx * dx + dy * dy + dz * dz;
-      if (distance < nearestDistance) {
-        nearestDistance = distance;
+      const rootD2 = dx * dx + dy * dy + dz * dz;
+      // Score >= rootD2, so a candidate whose root distance alone cannot beat
+      // the best complete score never needs its shape evaluated.
+      if (rootD2 >= bestScore) continue;
+      let shapeSum = 0;
+      for (let point = 0; point < source.pointsPerGuide; point += 4) {
+        const a = root + point * 4;
+        const b = selectedRoot + point * 4;
+        const sx = (source.guides[a] as number) - (source.guides[b] as number);
+        const sy = (source.guides[a + 1] as number) - (source.guides[b + 1] as number);
+        const sz = (source.guides[a + 2] as number) - (source.guides[b + 2] as number);
+        shapeSum += sx * sx + sy * sy + sz * sz;
+      }
+      const score = rootD2 + 0.0625 * (shapeSum / shapeSamples);
+      if (score < bestScore) {
+        bestScore = score;
         nearest = candidate;
       }
     }
