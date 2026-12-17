@@ -66,6 +66,94 @@ def head_of(glb, head_to_model):
     return names.pop(), binds[0], np.concatenate(triangles)
 
 
+def short_head_surface(glb, head_to_model, line):
+    """Opt-in short-hair surface: the base head skin plus the contiguous posterior
+    upper neck, for growth, clearance and finishing of the short family only.
+
+    `line` is the short_cut outline (angle_deg, y) pair in groom space. Extra
+    triangles keep the actor's own skin mesh where every vertex has
+    head+neck weight > 0.5, the centroid is posterior (azimuth >= 102 deg,
+    z < 0.02, so face and throat stay out), within 32 mm below the outline at
+    that azimuth, and outside the pinna protrusion; reachability is by
+    shared-vertex contiguity from the base head triangles within each
+    primitive. The default `head_of` behaviour above is unchanged.
+    """
+    binds, names, prims = [], set(), []
+    to_groom = np.linalg.inv(head_to_model)
+    for node in glb.json["nodes"]:
+        if "skin" not in node or "mesh" not in node:
+            continue
+        skin = glb.json["skins"][node["skin"]]
+        joint = next(k for k, n in enumerate(skin["joints"]) if glb.json["nodes"][n]["name"].lower() == "head")
+        neck_joints = [k for k, n in enumerate(skin["joints"])
+                       if glb.json["nodes"][n]["name"].lower().startswith("neck")]
+        names.add(glb.json["nodes"][skin["joints"][joint]]["name"])
+        binds.append(glb.accessor(skin["inverseBindMatrices"])[joint].reshape(4, 4).T)
+        for prim in glb.json["meshes"][node["mesh"]]["primitives"]:
+            if not glb.json["materials"][prim["material"]]["name"].startswith("mpfb_skin"):
+                continue
+            at = prim["attributes"]
+            points = glb.accessor(at["POSITION"]).astype(float)
+            weights = glb.accessor(at["WEIGHTS_0"])
+            joint_ids = glb.accessor(at["JOINTS_0"])
+            head_w = (weights * (joint_ids == joint)).sum(1)
+            neck_w = sum((weights * (joint_ids == k)).sum(1) for k in neck_joints) if neck_joints else np.zeros(len(points))
+            index = glb.accessor(prim["indices"]).reshape(-1, 3).astype(int)
+            groom = (np.c_[points, np.ones(len(points))] @ to_groom.T)[:, :3]
+            prims.append((groom, index, (head_w[index] > 0.5).all(1), (head_w[index] + neck_w[index] > 0.5).all(1)))
+    if not all(np.allclose(binds[0], b, atol=1e-4) for b in binds) or len(names) != 1:
+        raise SystemExit("the actor's meshes disagree about the head bone")
+    base_verts = np.concatenate([groom[idx[mask].ravel()] for groom, idx, mask, _s in prims if mask.any()])
+    side = np.abs(base_verts[:, 0])
+    side_max = float(side.max())
+    ear = base_verts[side > side_max - 0.012]
+    ear_top_y, ear_low_y = float(ear[:, 1].max()), float(ear[:, 1].min())
+    kept, n_base, n_added = [], 0, 0
+    lowest_posterior_y = None
+    for groom, index, base_mask, neck_mask in prims:
+        tri = groom[index]
+        centroid = tri.mean(axis=1)
+        azimuth = np.degrees(np.arctan2(np.abs(centroid[:, 0]), centroid[:, 2]))
+        floor_y = np.interp(azimuth, *line) - 0.032
+        pinna = ((np.abs(centroid[:, 0]) > side_max - 0.008) & (centroid[:, 2] > -0.034)
+                 & (centroid[:, 2] < 0.020) & (centroid[:, 1] > ear_low_y - 0.003))
+        extra = (neck_mask & (azimuth >= 102) & (centroid[:, 2] < 0.020)
+                 & (centroid[:, 1] <= ear_low_y + 0.80 * (ear_top_y - ear_low_y))
+                 & (centroid[:, 1] >= floor_y) & ~pinna)
+        eligible = base_mask | extra
+        # Contiguity: flood from base triangles over shared vertex indices.
+        by_vertex = {}
+        for t in np.flatnonzero(eligible):
+            for vtx in index[t]:
+                by_vertex.setdefault(int(vtx), []).append(int(t))
+        seen = set(int(t) for t in np.flatnonzero(base_mask))
+        stack = list(seen)
+        while stack:
+            t = stack.pop()
+            for vtx in index[t]:
+                for nxt in by_vertex.get(int(vtx), ()):
+                    if nxt not in seen:
+                        seen.add(nxt)
+                        stack.append(nxt)
+        keep = np.zeros(len(index), bool)
+        keep[sorted(seen)] = True
+        kept.append(tri[keep])
+        n_base += int(base_mask.sum())
+        n_added += int((keep & ~base_mask).sum())
+        post = keep & (azimuth >= 160)
+        if post.any():
+            y = float(centroid[post, 1].min())
+            lowest_posterior_y = y if lowest_posterior_y is None else min(lowest_posterior_y, y)
+    info = {"base_triangles": n_base, "added_triangles": n_added,
+            "total_triangles": n_base + n_added,
+            "ear_top_y": ear_top_y, "ear_low_y": ear_low_y, "side_max_x": side_max,
+            "lowest_posterior_160deg_centroid_y": lowest_posterior_y,
+            "weight_rule": "all vertices head+neck > 0.5 (neck* joints summed)",
+            "azimuth_min_deg": 102, "floor_below_outline_m": 0.032,
+            "contiguity": "shared-vertex flood from base head triangles per primitive"}
+    return names.pop(), binds[0], np.concatenate(kept), info
+
+
 def closest(points, triangles):
     """Closest surface point, that triangle's unit normal, and the signed distance, for each point."""
     a, b, c = triangles[:, 0], triangles[:, 1], triangles[:, 2]

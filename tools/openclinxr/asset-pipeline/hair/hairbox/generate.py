@@ -57,7 +57,11 @@ short cuts: smooth 0, clearance 0.0004 m, frizz from the recipe). The coils cut
 is composed (A9): short_cut growth runs with its legacy per-guide curl zeroed,
 then the existing Hairbox helical curl (playbook lexicon.curl.tight, spatially
 coherent phase, hair_groom.apply_curl) is applied to guides longer than 15 mm
-and frizz is 0.0002 m in the recipe, the writer and the finisher. Unbounded LOD distance stays
+and frizz is 0.0002 m in the recipe, the writer and the finisher. The short
+family grows on the opt-in extended head+posterior-neck surface
+(ship_strand_hair.short_head_surface, same surface for growth, clearance and
+finishing; straight paths keep the default head surface) with the shared
+ear-to-nape taper recorded in short_cut.TAPER. Unbounded LOD distance stays
 binary infinity in the .cxrhair and is JSON null in manifests, which are serialized
 with allow_nan=False. No existing .cxrhair is ever loaded, and no actor name selects
 a style. Each output directory holds hair.cxrhair, manifest.json and strand-hair.json.
@@ -89,7 +93,7 @@ import interpret as interp_mod  # noqa: E402
 import ship_strand_hair as ship  # noqa: E402
 import short_cut as sc  # noqa: E402
 
-GENERATOR_VERSION = "generate-3"
+GENERATOR_VERSION = "generate-4"
 CROP_DESCRIPTION = "short tapered crop with close sides and a short nape"
 
 # Coils composition (A9): the tracked playbook tight-curl parameters are applied
@@ -599,6 +603,7 @@ def resolve_recipe(request):
             "skull_radius_scale": 0.92,
             "hairline_bins": [-2.0] * 16,
             "finishing": {"smooth": 0, "clearance_m": 0.0004, "frizz": cut["frizz"]},
+            "taper": dict(sc.TAPER),
         })
         if curl_spec is not None:
             recipe["curl"] = curl_spec
@@ -745,7 +750,12 @@ def generate(request_path, out_dir):
             build_cut = dict(cut)
             if recipe["cut"] == "coils":
                 build_cut["curl"] = 0.0
-            points, children, info = sc.build_crop(glb, triangles, head_to_model, build_cut, rng)
+            # Short family only: extended head+posterior-neck surface, shared by
+            # growth (build_crop), clearance (grow) and finishing (below).
+            _eye, _low, _high = sc.landmarks(glb, triangles, head_to_model)
+            _bone, _bind, ext_triangles, surface_info = ship.short_head_surface(
+                glb, head_to_model, sc.outline(_eye, _low, _high))
+            points, children, info = sc.build_crop(glb, ext_triangles, head_to_model, build_cut, rng)
             radii = np.array(head.radii, float)
             shell = hg.build_shell(head.head_vertices, head.head_triangles, radii,
                                    (0.0, 0.0, 0.0), inset=hb.SHELL_INSET)
@@ -765,7 +775,8 @@ def generate(request_path, out_dir):
             bh.write_cxrhair(raw_path, points, children, sc.bake_lods(), recipe["base_width_m"],
                              recipe["tip_width"], recipe["clump"], recipe["frizz"],
                              skull=(skull, np.array(recipe["hairline_bins"], float), 0.9))
-            build_params = {"cut": cut, "info": info,
+            build_params = {"cut": cut, "info": info, "surface": _jsonable(surface_info),
+                            "taper": _jsonable(recipe.get("taper")),
                             "intake_radii_m": _jsonable(radii),
                             "skull_radii_m": _jsonable(radii * recipe["skull_radius_scale"])}
             if curl_info is not None:
@@ -773,7 +784,7 @@ def generate(request_path, out_dir):
             counts = {"guides": int(info["guides"]), "children": int(info["children"]),
                       "points": int(recipe["points"])}
             fin = recipe["finishing"]
-            data, lifted = ship.finish(open(raw_path, "rb").read(), triangles,
+            data, lifted = ship.finish(open(raw_path, "rb").read(), ext_triangles,
                                         fin["frizz"], fin["smooth"], fin["clearance_m"])
     finally:
         if os.path.exists(raw_path):

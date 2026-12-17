@@ -16,13 +16,28 @@ import sys
 import numpy as np
 from scipy.spatial import Delaunay, cKDTree
 
-from ship_strand_hair import Glb, closest, head_of
+from ship_strand_hair import Glb, closest, head_of, short_head_surface
 
 # Lengths in metres. lift: degrees off the skin at the root. sweep: sideways comb of the top front. curl: coil radius.
 CUTS = {
     "side-swept": dict(top=0.038, side=0.011, nape=0.006, burn=0.005, lift=34, sweep=1.1, curl=0.0, frizz=0.0012, clump=0.3),
     "crop": dict(top=0.024, side=0.008, nape=0.005, burn=0.004, lift=40, sweep=0.45, curl=0.0, frizz=0.0012, clump=0.35),
     "coils": dict(top=0.016, side=0.009, nape=0.005, burn=0.004, lift=72, sweep=0.0, curl=0.0016, frizz=0.0016, clump=0.3),
+}
+# Shared ear-to-nape taper (A10), one correction for all three short cuts. The
+# outline centre finishes 0.25 ear heights below the ear bottom; length and
+# child density fade to the anatomical boundary with the ranges below, blended
+# in over `neck_smooth_deg` azimuth instead of the former step at 108 deg.
+TAPER = {
+    "centre_below_ear_bottom_ear_heights": 0.25,
+    "neck_smooth_deg": [94.0, 128.0],
+    "length_posterior_fade_m": [0.002, 0.044],
+    "density_neck_fade_m": [0.0, 0.024],
+    "boundary_anchor_band_m": 0.0012,
+    "lift_edge_floor": 0.70,
+    "surface": "opt-in short surface: base head skin plus contiguous posterior upper neck "
+               "(all-vertex head+neck weight > 0.5, azimuth >= 102 deg, within 32 mm below "
+               "the outline), used for growth, clearance and finishing",
 }
 POINTS, CHILDREN = 10, 40000
 LODS = [(CHILDREN, 9, 1.0, 0.6), (14000, 6, 2.8, 2.0), (4500, 4, 8.5, float("inf"))]
@@ -47,12 +62,21 @@ def landmarks(glb, triangles, head_to_model):
 
 
 def outline(eye_y, ear_low, ear_high):
-    """Lowest hair by angle from the nose: forehead, temple, sideburn to mid-ear, over the ear, nape."""
+    """Lowest hair by angle from the nose: forehead, temple, sideburn to mid-ear, over the ear, nape.
+
+    Posterior segment (A10): above the pinna to 103 deg, descending behind it
+    through 112-134 deg, then narrowing to the neck and finishing
+    TAPER centre depth (0.25 ear heights) below the ear bottom at 180 deg.
+    Forehead, temple and sideburn rows are unchanged.
+    """
     top, low = ear_high[1], ear_low[1]
+    h, c = top - low, TAPER["centre_below_ear_bottom_ear_heights"]
     return np.array([
         (0, eye_y + 0.071), (14, eye_y + 0.072), (28, eye_y + 0.076), (40, eye_y + 0.068), (50, eye_y + 0.047),
         (58, eye_y + 0.024), (63, top - 0.004), (66, top - 0.026), (79, top - 0.030), (81.5, top + 0.006),
-        (94, top + 0.008), (107, top - 0.008), (116, low + 0.022), (128, low + 0.004), (180, low - 0.002)]).T
+        (94, top + 0.008), (103, top - 0.002), (112, top - 0.012), (122, low + 0.40 * h),
+        (134, low + 0.16 * h), (146, low + 0.02 * h), (160, low - 0.09 * h),
+        (172, low - 0.19 * h), (180, low - c * h)]).T
 
 
 def scalp(triangles, line, count, rng):
@@ -69,8 +93,25 @@ def scalp(triangles, line, count, rng):
     p, n = p[out], n[out]
     angle = np.degrees(np.arctan2(np.abs(p[:, 0]), p[:, 2]))
     grows = p[:, 1] > np.interp(angle, *line)
+    # The pinna protrusion never grows hair, whatever the outline says.
+    v = triangles.reshape(-1, 3)
+    side = np.abs(v[:, 0])
+    ear_v = v[side > side.max() - 0.012]
+    pinna = ((np.abs(p[:, 0]) > side.max() - 0.008) & (p[:, 2] > -0.034) & (p[:, 2] < 0.020)
+             & (p[:, 1] < ear_v[:, 1].max() + 0.002) & (p[:, 1] > ear_v[:, 1].min() - 0.004))
+    grows &= ~pinna
     bare = cKDTree(p[~grows]).query(p)[0]
-    return p[grows], n[grows], bare[grows]
+    edge = bare[grows]
+    # Posterior edge distance is also measured to dense on-surface anchors
+    # straddling the intended outline, so a sampling surface that ends early
+    # cannot read as deep interior.
+    gap = p[:, 1] - np.interp(angle, *line)
+    anchors = p[(np.abs(gap) < TAPER["boundary_anchor_band_m"]) & (angle > 95)]
+    if len(anchors):
+        dist = cKDTree(anchors).query(p[grows])[0]
+        posterior = angle[grows] > 95
+        edge[posterior] = np.minimum(edge[posterior], dist[posterior])
+    return p[grows], n[grows], edge
 
 
 def thin(p, spacing, rng):
@@ -105,8 +146,10 @@ def lengths(p, edge, cut, line, ear_top, ear_low):
     low = np.where(angle < 84, cut["side"] + (cut["burn"] - cut["side"]) * smoothstep(ear_top + 0.012, ear_top - 0.012, p[:, 1]),
                    cut["side"] + (cut["nape"] - cut["side"]) * down)
     soft = 0.4 + 0.6 * smoothstep(0, 0.011, edge)
-    # The neck fades out over two fingers.
-    soft *= np.where(angle > 108, 0.28 + 0.72 * smoothstep(0.002, 0.044, edge), 1)
+    # The neck fades out over two fingers, blended in by azimuth (no 108 deg step).
+    neck_w = smoothstep(TAPER["neck_smooth_deg"][0], TAPER["neck_smooth_deg"][1], angle)
+    fade = smoothstep(TAPER["length_posterior_fade_m"][0], TAPER["length_posterior_fade_m"][1], edge)
+    soft *= (1 - neck_w) + neck_w * (0.28 + 0.72 * fade)
     return (low + (cut["top"] - low) * up) * soft
 
 
@@ -116,7 +159,7 @@ def waves(p, rng, octave):
     return np.sin(p @ k.T + rng.random(10) * 6.28).sum(1) / 4
 
 
-def grow(roots, normals, length, cut, triangles, rng):
+def grow(roots, normals, length, cut, triangles, rng, edge=None):
     whorl = np.array([0.010, 0.088, -0.048])
     along = roots - whorl
     front = smoothstep(0.0, 0.075, roots[:, 2]) * smoothstep(0.035, 0.065, roots[:, 1])
@@ -127,8 +170,10 @@ def grow(roots, normals, length, cut, triangles, rng):
     comb = unit(comb - np.einsum("ij,ij->i", comb, normals)[:, None] * normals)
     comb = comb * np.cos(turn)[:, None] + np.cross(normals, comb) * np.sin(turn)[:, None]
     lift = cut["lift"] * (1 + 0.35 * front) * (1 + 0.22 * waves(roots, rng, 110)) + rng.normal(0, 4, len(roots))
-    # Short hair at the edges lies flatter.
+    # Short hair at the edges lies flatter, coupled to length and to edge distance.
     lift = np.radians(np.clip(lift, 8, 85)) * (0.45 + 0.55 * smoothstep(0.004, 0.014, length))
+    if edge is not None:
+        lift *= TAPER["lift_edge_floor"] + (1 - TAPER["lift_edge_floor"]) * smoothstep(0.0, 0.010, edge)
     points, p, n = [roots], roots, normals
     phase = rng.random(len(roots)) * 6.28
     for i in range(1, POINTS):
@@ -164,12 +209,15 @@ def build_crop(glb, triangles, head_to_model, cut, rng):
     few = rng.choice(len(p), 60000, replace=False)
     guide = few[thin(p[few], np.interp(edge[few], [0, 0.004, 0.014], [0.0028, 0.0038, 0.0056]), rng)]
     roots, length = p[guide], lengths(p[guide], edge[guide], cut, line, ear_high[1], ear_low[1])
-    points = grow(roots, n[guide], length, cut, triangles, rng)
+    points = grow(roots, n[guide], length, cut, triangles, rng, edge[guide])
 
     tri = Delaunay(flat(roots))
-    # Fewer hairs at the very edge, and a slow fade down the neck.
-    neck = np.degrees(np.arctan2(np.abs(p[:, 0]), p[:, 2])) > 108
-    share = np.where(neck, 0.04 + 0.96 * smoothstep(0, 0.024, edge) ** 1.5, 0.22 + 0.78 * smoothstep(0, 0.010, edge))
+    # Fewer hairs at the very edge, and a slow fade down the neck, blended by azimuth.
+    neck_w = smoothstep(TAPER["neck_smooth_deg"][0], TAPER["neck_smooth_deg"][1],
+                        np.degrees(np.arctan2(np.abs(p[:, 0]), p[:, 2])))
+    neck_share = 0.04 + 0.96 * smoothstep(*TAPER["density_neck_fade_m"], edge) ** 1.5
+    side_share = 0.22 + 0.78 * smoothstep(0, 0.010, edge)
+    share = side_share * (1 - neck_w) + neck_share * neck_w
     pick = rng.permutation(np.flatnonzero(rng.random(len(p)) < share))
     where = tri.find_simplex(flat(p[pick]))
     corners = tri.simplices[where]
@@ -196,7 +244,10 @@ def build_crop(glb, triangles, head_to_model, cut, rng):
                 for i in range(CHILDREN)]
     info = {"eye_y": float(eye_y), "ear_low": [float(v) for v in ear_low],
             "ear_high": [float(v) for v in ear_high], "guides": int(len(roots)),
-            "children": int(len(pick)), "bald_mm": float(bald * 1000)}
+            "children": int(len(pick)), "bald_mm": float(bald * 1000),
+            "taper": dict(TAPER),
+            "outline_posterior": [[float(a), float(y)] for a, y in line.T if a >= 94],
+            "ear_height_m": float(ear_high[1] - ear_low[1])}
     return points, children, info
 
 
@@ -221,8 +272,11 @@ def main():
     head_to_model[:3, 3] = head.centre @ head.R
     head_to_model = np.round(head_to_model, 6)  # as hairbox._attach records it (used by generate.py)
     glb = Glb(actor)
-    _, _, triangles = head_of(glb, head_to_model)
+    _, _, base_triangles = head_of(glb, head_to_model)
+    _eye, _low, _high = landmarks(glb, base_triangles, head_to_model)
+    _, _, triangles, surface_info = short_head_surface(glb, head_to_model, outline(_eye, _low, _high))
     points, children, info = build_crop(glb, triangles, head_to_model, cut, rng)
+    info["surface"] = surface_info
     # SKUL/SHEL from the intake head: the legacy 0.92 radius correction is preserved (see
     # generate.py, which shares this construction); a hairline of -2 tells the renderer to shade
     # the scalp from the roots themselves.

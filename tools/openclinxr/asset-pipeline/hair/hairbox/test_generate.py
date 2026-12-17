@@ -471,7 +471,51 @@ def test_coherent_curl_helper():
     check(not np.array_equal(other, out), "coherent curl: a different seed changes the curl")
 
 
+def test_short_taper():
+    """A10 shared ear-to-nape taper: one record on every short recipe, ear-relative
+    posterior outline, edge-coupled lengths, opt-in surface with unchanged default."""
+    check(gen.GENERATOR_VERSION == "generate-4", "generator version bumped to generate-4")
+    tapers = []
+    for reqd in (CROP, SIDE_SWEPT, COILS):
+        recipe = gen.resolve_recipe(dict(reqd))
+        check(recipe.get("taper") == sc.TAPER,
+              f"{recipe['cut']}: recipe carries the shared short_cut TAPER record")
+        tapers.append(json.dumps(recipe["taper"], sort_keys=True))
+    check(len(set(tapers)) == 1, "one shared taper across all three short cuts (no per-cut constants)")
+    check(gen.resolve_recipe(dict(SS)).get("taper") is None, "straight recipe carries no short taper")
+    check(sc.TAPER["centre_below_ear_bottom_ear_heights"] == 0.25
+          and sc.TAPER["neck_smooth_deg"] == [94.0, 128.0],
+          "TAPER: centre 0.25 ear heights below ear bottom, azimuth blend 94-128 deg")
+    eye_y, low_y, top_y = -0.020, -0.069, -0.012
+    ear_low = np.array([0.08, low_y, 0.0]); ear_high = np.array([0.08, top_y, 0.0])
+    line = sc.outline(eye_y, ear_low, ear_high)
+    h = top_y - low_y
+    at = lambda a: float(np.interp(a, *line))
+    check(abs(at(0) - (eye_y + 0.071)) < 1e-12 and abs(at(79) - (top_y - 0.030)) < 1e-12,
+          "outline: forehead/sideburn rows preserved")
+    check(abs(at(180) - (low_y - 0.25 * h)) < 1e-12, "outline: centre finishes 0.25 ear heights below ear bottom")
+    check(at(160) < low_y - 0.005, "outline: 160 deg is below the ear bottom")
+    posterior = [at(a) for a in (103, 112, 122, 134, 146, 160, 172, 180)]
+    check(all(b < a for a, b in zip(posterior, posterior[1:])),
+          "outline: posterior contour descends monotonically behind the pinna to the nape")
+    # Edge-coupled lengths at the posterior perimeter (crop nape length 5 mm base).
+    p = np.array([[0.010, -0.060, -0.080]])
+    lengths = lambda e: float(sc.lengths(p, np.array([e]), sc.CUTS["crop"], line, top_y, low_y)[0])
+    check(lengths(0.0) < 0.001 and lengths(0.050) > 0.004 and lengths(0.0) < 0.3 * lengths(0.050),
+          "lengths: posterior perimeter hair is short/close at the boundary, full nape inside")
+    side_p = np.array([[0.080, -0.060, 0.010]])
+    side_lengths = lambda e: float(sc.lengths(side_p, np.array([e]), sc.CUTS["crop"], line, top_y, low_y)[0])
+    check(side_lengths(0.050) > side_lengths(0.0) > 0,
+          "lengths: side perimeter also fades to the edge (no step at 108 deg in azimuth blend)")
+    import inspect as _insp
+    import ship_strand_hair as _ship
+    check("def head_of(glb, head_to_model):" in _insp.getsource(_ship),
+          "ship.head_of default signature/ behaviour unchanged (opt-in selector is separate)")
+    check(callable(_ship.short_head_surface), "ship.short_head_surface opt-in selector exists")
+
+
 def main():
+    test_short_taper()
     test_matrix_recipes()
     test_long_back_envelope()
     test_a1_ss_params_and_crop_preserved()
