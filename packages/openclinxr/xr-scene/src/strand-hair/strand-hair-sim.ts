@@ -34,16 +34,6 @@ const STRAIGHT_PASSES = 2;
 const PRELOAD_SMOOTH = 3;
 /** Fraction of tangential Verlet velocity retained while resting on the body. */
 const CONTACT_KEEP = 0.12;
-/**
- * Contact-local bending limit (A4): a free segment next to body contact may
- * turn at most this far from its incoming solved direction, or the baked
- * rest turn plus slack where that is larger. Capsule expulsion alone can
- * flip a segment back over the previous one (the long-hair accordion fold);
- * the limit is applied only on the contact path, never as global smoothing.
- */
-const BEND_MAX_DEG = 60;
-const BEND_REST_SLACK_DEG = 15;
-const BEND_MAX_ITERS = 2;
 
 export type StrandHairSimOptions = {
   wind?: number;
@@ -183,8 +173,6 @@ export class StrandHairSim {
   private readonly contact: Uint8Array;
   private readonly pin: Uint8Array;
   private readonly reach: Float64Array;
-  private readonly bendCos: Float32Array;
-  private readonly bendSin: Float32Array;
   private readonly preload: Float64Array;
   private readonly rest: Float32Array;
   private readonly base: Float32Array;
@@ -284,38 +272,6 @@ export class StrandHairSim {
     }
     this.boundRadius = bound + source.frizz + 0.02;
     this.rest = new Float32Array(this.data.guides);
-    this.bendCos = new Float32Array(g * p);
-    this.bendSin = new Float32Array(g * p);
-    {
-      const straightRad = (BEND_MAX_DEG * Math.PI) / 180;
-      const straightCos = Math.cos(straightRad);
-      const straightSin = Math.sin(straightRad);
-      for (let idx = 0; idx < g * p; idx++) {
-        this.bendCos[idx] = straightCos;
-        this.bendSin[idx] = straightSin;
-      }
-      for (let guide = 0; guide < g; guide++) {
-        for (let i = 1; i < p - 1; i++) {
-          const b = (guide * p + i) * 4;
-          const rest = this.rest;
-          const ax = (rest[b] as number) - (rest[b - 4] as number);
-          const ay = (rest[b + 1] as number) - (rest[b - 3] as number);
-          const az = (rest[b + 2] as number) - (rest[b - 2] as number);
-          const bx = (rest[b + 4] as number) - (rest[b] as number);
-          const by = (rest[b + 5] as number) - (rest[b + 1] as number);
-          const bz = (rest[b + 6] as number) - (rest[b + 2] as number);
-          const la = Math.hypot(ax, ay, az);
-          const lb = Math.hypot(bx, by, bz);
-          if (!(la > 0) || !(lb > 0)) continue;
-          const cosTurn = Math.max(-1, Math.min(1, (ax * bx + ay * by + az * bz) / (la * lb)));
-          const restDeg = (Math.acos(cosTurn) * 180) / Math.PI;
-          const maxDeg = Math.min(180, Math.max(BEND_MAX_DEG, restDeg + BEND_REST_SLACK_DEG));
-          const maxRad = (maxDeg * Math.PI) / 180;
-          this.bendCos[guide * p + i] = Math.cos(maxRad);
-          this.bendSin[guide * p + i] = Math.sin(maxRad);
-        }
-      }
-    }
     this.restHeadLocal = new Float32Array(source.guides);
     this.base = new Float32Array(this.rest);
     this.preload = new Float64Array(g * p * 3);
@@ -878,9 +834,6 @@ export class StrandHairSim {
           lz = (ie[2] as number) * hx + (ie[6] as number) * hy + (ie[10] as number) * hz + (ie[14] as number);
         }
         let bodyContact = false;
-        let contactAbx = 0;
-        let contactAby = 0;
-        let contactAbz = 0;
         if (capsules) {
           for (let c = 0; c + 6 < capsules.length; c += 7) {
             const ax = capsules[c] as number;
@@ -918,9 +871,6 @@ export class StrandHairSim {
             ly = qy + cdy * push;
             lz = qz + cdz * push;
             bodyContact = true;
-            contactAbx = abx;
-            contactAby = aby;
-            contactAbz = abz;
           }
         }
         if (bodyContact) {
@@ -928,177 +878,6 @@ export class StrandHairSim {
           hy = (me[1] as number) * lx + (me[5] as number) * ly + (me[9] as number) * lz + (me[13] as number);
           hz = (me[2] as number) * lx + (me[6] as number) * ly + (me[10] as number) * lz + (me[14] as number);
           this.contact[gb + i] = 1;
-        }
-        // Contact-local bending limit: only when this segment or the solved
-        // previous point touched a body capsule this substep. The incoming
-        // direction is the already-solved previous segment; the outgoing
-        // direction is the length/shell/capsule-corrected candidate above.
-        // No-contact segments keep the original path untouched.
-        if (capsules && i >= 2 && (bodyContact || this.contact[gb + i - 1] === 1)) {
-          let inx = (this.pred[q] as number) - (this.pred[q - 3] as number);
-          let iny = (this.pred[q + 1] as number) - (this.pred[q - 2] as number);
-          let inz = (this.pred[q + 2] as number) - (this.pred[q - 1] as number);
-          const inLen = Math.hypot(inx, iny, inz);
-          if (inLen > 1e-12) {
-            inx /= inLen;
-            iny /= inLen;
-            inz /= inLen;
-            const bendIdx = gb + i - 1;
-            const maxCos = this.bendCos[bendIdx] as number;
-            const maxSin = this.bendSin[bendIdx] as number;
-            for (let bendIter = 0; bendIter < BEND_MAX_ITERS; bendIter++) {
-              let outx = hx - (this.pred[q] as number);
-              let outy = hy - (this.pred[q + 1] as number);
-              let outz = hz - (this.pred[q + 2] as number);
-              const outLen = Math.hypot(outx, outy, outz);
-              if (!(outLen > 1e-12)) break;
-              outx /= outLen;
-              outy /= outLen;
-              outz /= outLen;
-              const cosTurn = Math.max(-1, Math.min(1, inx * outx + iny * outy + inz * outz));
-              if (cosTurn >= maxCos) break;
-              let perpx = outx - inx * cosTurn;
-              let perpy = outy - iny * cosTurn;
-              let perpz = outz - inz * cosTurn;
-              let perpLen = Math.hypot(perpx, perpy, perpz);
-              if (!(perpLen > 1e-6)) {
-                // Antiparallel degeneracy: fall back to the rest tangent of
-                // this segment (world-rotated), then the contact capsule axis.
-                let rtx = (me[0] as number) * tx + (me[4] as number) * ty + (me[8] as number) * tz;
-                let rty = (me[1] as number) * tx + (me[5] as number) * ty + (me[9] as number) * tz;
-                let rtz = (me[2] as number) * tx + (me[6] as number) * ty + (me[10] as number) * tz;
-                const rtLen = Math.hypot(rtx, rty, rtz);
-                if (rtLen > 1e-12) {
-                  rtx /= rtLen;
-                  rty /= rtLen;
-                  rtz /= rtLen;
-                  const rd = rtx * inx + rty * iny + rtz * inz;
-                  perpx = rtx - inx * rd;
-                  perpy = rty - iny * rd;
-                  perpz = rtz - inz * rd;
-                  perpLen = Math.hypot(perpx, perpy, perpz);
-                }
-              }
-              if (!(perpLen > 1e-6)) {
-                let rtx = (me[0] as number) * contactAbx + (me[4] as number) * contactAby + (me[8] as number) * contactAbz;
-                let rty = (me[1] as number) * contactAbx + (me[5] as number) * contactAby + (me[9] as number) * contactAbz;
-                let rtz = (me[2] as number) * contactAbx + (me[6] as number) * contactAby + (me[10] as number) * contactAbz;
-                const rtLen = Math.hypot(rtx, rty, rtz);
-                if (rtLen > 1e-12) {
-                  rtx /= rtLen;
-                  rty /= rtLen;
-                  rtz /= rtLen;
-                  const rd = rtx * inx + rty * iny + rtz * inz;
-                  perpx = rtx - inx * rd;
-                  perpy = rty - iny * rd;
-                  perpz = rtz - inz * rd;
-                  perpLen = Math.hypot(perpx, perpy, perpz);
-                }
-              }
-              if (!(perpLen > 1e-6)) {
-                // Last deterministic resort: the world axis least aligned
-                // with the incoming direction, orthogonalised against it.
-                const axi = Math.abs(inx) <= Math.abs(iny) && Math.abs(inx) <= Math.abs(inz) ? 0
-                  : Math.abs(iny) <= Math.abs(inz) ? 1 : 2;
-                const axx = axi === 0 ? 1 : 0;
-                const axy = axi === 1 ? 1 : 0;
-                const axz = axi === 2 ? 1 : 0;
-                const ad = axx * inx + axy * iny + axz * inz;
-                perpx = axx - inx * ad;
-                perpy = axy - iny * ad;
-                perpz = axz - inz * ad;
-                perpLen = Math.hypot(perpx, perpy, perpz);
-              }
-              if (!(perpLen > 1e-12)) break;
-              perpx /= perpLen;
-              perpy /= perpLen;
-              perpz /= perpLen;
-              hx = (this.pred[q] as number) + (inx * maxCos + perpx * maxSin) * restLen;
-              hy = (this.pred[q + 1] as number) + (iny * maxCos + perpy * maxSin) * restLen;
-              hz = (this.pred[q + 2] as number) + (inz * maxCos + perpz * maxSin) * restLen;
-              // Repeat shell and capsule projection at the bounded point.
-              lx = (ie[0] as number) * hx + (ie[4] as number) * hy + (ie[8] as number) * hz + (ie[12] as number);
-              ly = (ie[1] as number) * hx + (ie[5] as number) * hy + (ie[9] as number) * hz + (ie[13] as number);
-              lz = (ie[2] as number) * hx + (ie[6] as number) * hy + (ie[10] as number) * hz + (ie[14] as number);
-              {
-                const be0 = (lx - cx) / rx;
-                const be1 = (ly - cy) / ry;
-                const be2 = (lz - cz) / rz;
-                const bel = Math.sqrt(be0 * be0 + be1 * be1 + be2 * be2);
-                const bkk = bel > 1e-6 && this.shellK ? this.shellAt(be0 / bel, be1 / bel, be2 / bel) : 1;
-                if (bel < bkk && bel > 1e-6) {
-                  const push = bkk / bel;
-                  lx = cx + (lx - cx) * push;
-                  ly = cy + (ly - cy) * push;
-                  lz = cz + (lz - cz) * push;
-                  hx = (me[0] as number) * lx + (me[4] as number) * ly + (me[8] as number) * lz + (me[12] as number);
-                  hy = (me[1] as number) * lx + (me[5] as number) * ly + (me[9] as number) * lz + (me[13] as number);
-                  hz = (me[2] as number) * lx + (me[6] as number) * ly + (me[10] as number) * lz + (me[14] as number);
-                  let ex = hx - (this.pred[q] as number);
-                  let ey = hy - (this.pred[q + 1] as number);
-                  let ez = hz - (this.pred[q + 2] as number);
-                  const enl = Math.sqrt(ex * ex + ey * ey + ez * ez);
-                  const sc = enl > 1e-7 ? restLen / enl : 0;
-                  ex *= sc;
-                  ey *= sc;
-                  ez *= sc;
-                  hx = (this.pred[q] as number) + ex;
-                  hy = (this.pred[q + 1] as number) + ey;
-                  hz = (this.pred[q + 2] as number) + ez;
-                }
-              }
-              lx = (ie[0] as number) * hx + (ie[4] as number) * hy + (ie[8] as number) * hz + (ie[12] as number);
-              ly = (ie[1] as number) * hx + (ie[5] as number) * hy + (ie[9] as number) * hz + (ie[13] as number);
-              lz = (ie[2] as number) * hx + (ie[6] as number) * hy + (ie[10] as number) * hz + (ie[14] as number);
-              let bendContact = false;
-              for (let c = 0; c + 6 < capsules.length; c += 7) {
-                const ax = capsules[c] as number;
-                const ay = capsules[c + 1] as number;
-                const az = capsules[c + 2] as number;
-                const bx = capsules[c + 3] as number;
-                const by = capsules[c + 4] as number;
-                const bz = capsules[c + 5] as number;
-                const radius = capsules[c + 6] as number;
-                if (lx < Math.min(ax, bx) - radius || lx > Math.max(ax, bx) + radius
-                  || ly < Math.min(ay, by) - radius || ly > Math.max(ay, by) + radius
-                  || lz < Math.min(az, bz) - radius || lz > Math.max(az, bz) + radius) continue;
-                const abx = bx - ax;
-                const aby = by - ay;
-                const abz = bz - az;
-                const ab2 = abx * abx + aby * aby + abz * abz;
-                const u = ab2 > 1e-12
-                  ? Math.max(0, Math.min(1, ((lx - ax) * abx + (ly - ay) * aby + (lz - az) * abz) / ab2)) : 0;
-                const qx = ax + abx * u;
-                const qy = ay + aby * u;
-                const qz = az + abz * u;
-                let cdx = lx - qx;
-                let cdy = ly - qy;
-                let cdz = lz - qz;
-                let cdl = Math.sqrt(cdx * cdx + cdy * cdy + cdz * cdz);
-                if (!(cdl < radius)) continue;
-                if (cdl < 1e-8) {
-                  if (Math.abs(abx) < Math.abs(aby)) { cdx = 0; cdy = -abz; cdz = aby; }
-                  else { cdx = -abz; cdy = 0; cdz = abx; }
-                  cdl = Math.sqrt(cdx * cdx + cdy * cdy + cdz * cdz) || 1;
-                }
-                const push = radius / cdl;
-                lx = qx + cdx * push;
-                ly = qy + cdy * push;
-                lz = qz + cdz * push;
-                bendContact = true;
-                contactAbx = abx;
-                contactAby = aby;
-                contactAbz = abz;
-              }
-              if (bendContact) {
-                hx = (me[0] as number) * lx + (me[4] as number) * ly + (me[8] as number) * lz + (me[12] as number);
-                hy = (me[1] as number) * lx + (me[5] as number) * ly + (me[9] as number) * lz + (me[13] as number);
-                hz = (me[2] as number) * lx + (me[6] as number) * ly + (me[10] as number) * lz + (me[14] as number);
-                bodyContact = true;
-                this.contact[gb + i] = 1;
-              }
-            }
-          }
         }
         const co = corrBase + i * 3;
         this.corr[co] = hx - (this.pred[s] as number);
