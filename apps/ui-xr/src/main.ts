@@ -1532,7 +1532,7 @@ app.innerHTML = `
       <div class="status-strip">
         <span id="xr-status">WebXR checking</span>
         <span id="trace-summary">Trace 0/${state.requiredTraceTags.length}</span>
-        <button id="enter-xr-button" class="xr-entry-button" type="button" disabled>Enter Full VR</button>
+        <button id="enter-xr-button" class="xr-entry-button" type="button" data-vr-button disabled>Enter Full VR</button>
       </div>
     </section>
     <aside class="runtime-panel" aria-label="Station controls and clinical context">

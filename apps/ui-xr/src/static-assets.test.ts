@@ -118,6 +118,9 @@ describe("static browser assets", () => {
     expect(runtimeStateSource).toContain("Phase 1 Full VR");
     expect(mainSource).toContain("__openClinXrExperienceModeEvidence");
     expect(mainSource).toContain("Enter Full VR");
+    // OpenCloudXR's url bridge auto-enters VR by clicking `[data-vr-button]`; its text matcher
+    // (/enter\s*(vr|ar|xr)/) does not match "Enter Full VR", so the marker must sit on this button.
+    expect(mainSource).toMatch(/<button id="enter-xr-button"[^>]*\sdata-vr-button[\s>]/);
     expect(mainSource).toContain("scene-boot-message");
     expect(mainSource).toContain("3D scene blocked");
     expect(mainSource).toContain('requestSession("immersive-vr"');
