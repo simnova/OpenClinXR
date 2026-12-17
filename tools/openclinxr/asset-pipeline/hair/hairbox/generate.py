@@ -64,7 +64,13 @@ finishing; straight paths keep the default head surface) with the shared
 ear-to-nape taper recorded in short_cut.TAPER. Since generate-5 the short
 family also writes per-child width scales (short_cut.child_width_scales,
 the A15 rule in TAPER) through the existing width-pad channel; the child
-tuples themselves are unchanged. Unbounded LOD distance stays
+tuples themselves are unchanged. Since generate-6 the short family resolves
+ONE outline per actor from the original head surface with the A16 frontal
+constraint (short_cut.frontal_measurement: vault = max(Y) - eye_y on the
+original surface, frontScale = min(1.0, (2/3)*vault/0.071) applied to the six
+eye-relative rows at 0-58 deg, ear-relative rows from 63 deg preserved); that
+same resolved outline feeds extended-surface selection, growth and widths,
+and the measured vault/scale are recorded in the manifest. Unbounded LOD distance stays
 binary infinity in the .cxrhair and is JSON null in manifests, which are serialized
 with allow_nan=False. No existing .cxrhair is ever loaded, and no actor name selects
 a style. Each output directory holds hair.cxrhair, manifest.json and strand-hair.json.
@@ -96,7 +102,7 @@ import interpret as interp_mod  # noqa: E402
 import ship_strand_hair as ship  # noqa: E402
 import short_cut as sc  # noqa: E402
 
-GENERATOR_VERSION = "generate-5"
+GENERATOR_VERSION = "generate-6"
 CROP_DESCRIPTION = "short tapered crop with close sides and a short nape"
 
 # Coils composition (A9): the tracked playbook tight-curl parameters are applied
@@ -755,10 +761,15 @@ def generate(request_path, out_dir):
                 build_cut["curl"] = 0.0
             # Short family only: extended head+posterior-neck surface, shared by
             # growth (build_crop), clearance (grow) and finishing (below).
+            # A16: vault measured on the ORIGINAL head triangles above; the one
+            # resolved outline feeds surface selection, growth and widths.
             _eye, _low, _high = sc.landmarks(glb, triangles, head_to_model)
+            _frontal = sc.frontal_measurement(triangles, _eye)
+            _line = sc.outline(_eye, _low, _high, _frontal["front_scale"])
             _bone, _bind, ext_triangles, surface_info = ship.short_head_surface(
-                glb, head_to_model, sc.outline(_eye, _low, _high))
-            points, children, info, widths = sc.build_crop(glb, ext_triangles, head_to_model, build_cut, rng)
+                glb, head_to_model, _line)
+            points, children, info, widths = sc.build_crop(glb, ext_triangles, head_to_model, build_cut, rng,
+                                                           line=_line, frontal=_frontal)
             radii = np.array(head.radii, float)
             shell = hg.build_shell(head.head_vertices, head.head_triangles, radii,
                                    (0.0, 0.0, 0.0), inset=hb.SHELL_INSET)
@@ -783,6 +794,7 @@ def generate(request_path, out_dir):
                              skull=(skull, np.array(recipe["hairline_bins"], float), 0.9),
                              child_widths=widths)
             build_params = {"cut": cut, "info": info, "surface": _jsonable(surface_info),
+                            "frontal": _jsonable(_frontal),
                             "taper": _jsonable(recipe.get("taper")),
                             "width_distribution": _jsonable(info.get("width_distribution")),
                             "intake_radii_m": _jsonable(radii),

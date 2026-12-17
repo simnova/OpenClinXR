@@ -32,6 +32,12 @@ CUTS = {
 # weighted guide root near the posterior boundary gets finer than the authored
 # 0.19 mm base width, reaching the 0.18 floor (0.0342 mm effective) at the
 # boundary and full width 18 mm inside it or anywhere anterior to the blend.
+# A16 adds one dimensionless frontal constraint over the same outline: the six
+# eye-relative forehead offsets are scaled by frontScale from the actor's own
+# cranial vault (measured on the original head surface), so a head whose
+# eye-to-crown vault is under 106.5 mm does not inherit the adult 71 mm frontal
+# offset at 73.7% of its vault. Ear-relative rows from 63 deg onward are
+# untouched, and every shipped adult vault (>=107.05 mm) resolves to 1.0.
 TAPER = {
     "centre_below_ear_bottom_ear_heights": 0.25,
     "neck_smooth_deg": [94.0, 128.0],
@@ -51,6 +57,14 @@ TAPER = {
     "width_min_scale": 0.18,
     "width_base_m": 0.00019,
     "width_min_effective_m": 0.0000342,
+    "frontal_rule": ("per-actor cranial constraint (A16): "
+                     "vault = max(original head skin Y) - eye_y; "
+                     "frontScale = min(1.0, (2/3)*vault/0.071); "
+                     "the six eye-relative outline offsets at 0,14,28,40,50,58 deg are "
+                     "multiplied by frontScale; ear-relative rows from 63 deg onward unchanged"),
+    "frontal_reference_offset_m": 0.071,
+    "frontal_vault_fraction": 2 / 3,
+    "frontal_angles_deg": [0, 14, 28, 40, 50, 58],
     "surface": "opt-in short surface: base head skin plus contiguous posterior upper neck "
                "(all-vertex head+neck weight > 0.5, azimuth >= 102 deg, within 32 mm below "
                "the outline), used for growth, clearance and finishing",
@@ -77,19 +91,58 @@ def landmarks(glb, triangles, head_to_model):
     return float(np.concatenate(eyes)[:, 1].mean()), ear.min(0), np.minimum(ear.max(0), [1, -0.012, 1])
 
 
-def outline(eye_y, ear_low, ear_high):
+def frontal_scale_for_vault(vault_m):
+    """A16 frontScale = min(1.0, (2/3) * vault / 0.071): dimensionless cap.
+
+    The authored 71 mm frontal offset is 2/3 of the vault only when the vault
+    is 106.5 mm; taller crania keep scale 1.0, shorter crania (the pediatric
+    actor, 96.36 mm -> 0.9048) pull the frontal rows down proportionally.
+    """
+    return float(min(1.0, (2 / 3) * float(vault_m) / 0.071))
+
+
+def frontal_measurement(triangles, eye_y):
+    """A16 vault record from a head surface: vault, front_scale, displacement.
+
+    Production callers pass the ORIGINAL head surface (head_of base triangles),
+    never the extended short surface, so neck triangles cannot move the vault.
+    Pure measurement: consumes no RNG. JSON-safe plain floats.
+    """
+    vault = float(np.asarray(triangles, float)[..., 1].max() - float(eye_y))
+    scale = frontal_scale_for_vault(vault)
+    return {
+        "rule": TAPER["frontal_rule"],
+        "vault_m": vault,
+        "front_scale": scale,
+        "reference_offset_m": 0.071,
+        "vault_fraction": 2 / 3,
+        "angles_deg": list(TAPER["frontal_angles_deg"]),
+        "eye_y": float(eye_y),
+        "displacement_at_0deg_m": 0.071 * (1.0 - scale),
+        "surface": "original head surface (head_of base triangles, not the extended short surface)",
+    }
+
+
+def outline(eye_y, ear_low, ear_high, front_scale=1.0):
     """Lowest hair by angle from the nose: forehead, temple, sideburn to mid-ear, over the ear, nape.
 
     Posterior segment (A10): above the pinna to 103 deg, descending behind it
     through 112-134 deg, then narrowing to the neck and finishing
     TAPER centre depth (0.25 ear heights) below the ear bottom at 180 deg.
-    Forehead, temple and sideburn rows are unchanged.
+    Forehead, temple and sideburn rows are unchanged at front_scale=1.0.
+    A16: the six eye-relative offsets (0-58 deg) are multiplied by front_scale
+    (see frontal_measurement); ear-relative rows from 63 deg are preserved.
     """
+    front_scale = float(front_scale)
+    if not 0.0 < front_scale <= 1.0:
+        raise ValueError(f"outline: front_scale must be in (0, 1], got {front_scale!r}")
     top, low = ear_high[1], ear_low[1]
     h, c = top - low, TAPER["centre_below_ear_bottom_ear_heights"]
     return np.array([
-        (0, eye_y + 0.071), (14, eye_y + 0.072), (28, eye_y + 0.076), (40, eye_y + 0.068), (50, eye_y + 0.047),
-        (58, eye_y + 0.024), (63, top - 0.004), (66, top - 0.026), (79, top - 0.030), (81.5, top + 0.006),
+        (0, eye_y + 0.071 * front_scale), (14, eye_y + 0.072 * front_scale),
+        (28, eye_y + 0.076 * front_scale), (40, eye_y + 0.068 * front_scale),
+        (50, eye_y + 0.047 * front_scale), (58, eye_y + 0.024 * front_scale),
+        (63, top - 0.004), (66, top - 0.026), (79, top - 0.030), (81.5, top + 0.006),
         (94, top + 0.008), (103, top - 0.002), (112, top - 0.012), (122, low + 0.40 * h),
         (134, low + 0.16 * h), (146, low + 0.02 * h), (160, low - 0.09 * h),
         (172, low - 0.19 * h), (180, low - c * h)]).T
@@ -291,7 +344,7 @@ def bake_lods():
     return [[0, k, seg, wide, far, 1.0] for k, seg, wide, far in LODS]  # 1.0 dynamics: not simulated
 
 
-def build_crop(glb, triangles, head_to_model, cut, rng):
+def build_crop(glb, triangles, head_to_model, cut, rng, line=None, frontal=None):
     """Grow one short cut and return (guide points, children, info, child_widths).
 
     `glb` is a ship_strand_hair.Glb, `triangles` its head-skin triangles in groom space (as from
@@ -301,9 +354,22 @@ def build_crop(glb, triangles, head_to_model, cut, rng):
     `child_widths` is the separate A15 per-child width-scale array for
     bake_hair.write_cxrhair(child_widths=...), computed from each child's
     weighted guide root against this actor's outline (no RNG is consumed).
+
+    A16: production callers pass the ONE resolved outline (`line`, built from
+    the original head surface landmarks and scaled by `frontal`) so extended
+    surface selection, growth and width calculation all consume the identical
+    outline. Without `line`, the outline is resolved here from `triangles`
+    via frontal_measurement (legacy direct-call path).
     """
     eye_y, ear_low, ear_high = landmarks(glb, triangles, head_to_model)
-    line = outline(eye_y, ear_low, ear_high)
+    if line is None:
+        frontal = frontal_measurement(triangles, eye_y)
+        line = outline(eye_y, ear_low, ear_high, frontal["front_scale"])
+    else:
+        line = np.asarray(line, float)
+        if line.shape != (2, 19):
+            raise ValueError(f"build_crop: resolved outline must have shape (2, 19), got {line.shape}")
+        frontal = frontal if frontal is not None else frontal_measurement(triangles, eye_y)
     p, n, edge = scalp(triangles, line, 900000, rng)
     few = rng.choice(len(p), 60000, replace=False)
     guide = few[thin(p[few], np.interp(edge[few], [0, 0.004, 0.014], [0.0028, 0.0038, 0.0056]), rng)]
@@ -351,6 +417,8 @@ def build_crop(glb, triangles, head_to_model, cut, rng):
             "children": int(len(pick)), "bald_mm": float(bald * 1000),
             "taper": dict(TAPER),
             "width_distribution": width_distribution(child_roots, widths),
+            "frontal": frontal,
+            "outline_frontal": [[float(a), float(y)] for a, y in line.T if a <= 58],
             "outline_posterior": [[float(a), float(y)] for a, y in line.T if a >= 94],
             "ear_height_m": float(ear_high[1] - ear_low[1])}
     return points, children, info, widths
@@ -379,8 +447,13 @@ def main():
     glb = Glb(actor)
     _, _, base_triangles = head_of(glb, head_to_model)
     _eye, _low, _high = landmarks(glb, base_triangles, head_to_model)
-    _, _, triangles, surface_info = short_head_surface(glb, head_to_model, outline(_eye, _low, _high))
-    points, children, info, widths = build_crop(glb, triangles, head_to_model, cut, rng)
+    # A16: vault on the original surface; ONE resolved outline feeds surface
+    # selection, growth and widths. (The "child" shipping guard above is kept.)
+    _frontal = frontal_measurement(base_triangles, _eye)
+    _line = outline(_eye, _low, _high, _frontal["front_scale"])
+    _, _, triangles, surface_info = short_head_surface(glb, head_to_model, _line)
+    points, children, info, widths = build_crop(glb, triangles, head_to_model, cut, rng,
+                                                line=_line, frontal=_frontal)
     info["surface"] = surface_info
     # SKUL/SHEL from the intake head: the legacy 0.92 radius correction is preserved (see
     # generate.py, which shares this construction); a hairline of -2 tells the renderer to shade

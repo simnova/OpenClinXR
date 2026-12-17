@@ -472,10 +472,95 @@ def test_coherent_curl_helper():
     check(not np.array_equal(other, out), "coherent curl: a different seed changes the curl")
 
 
+def test_short_frontal_scale():
+    """A16 dimensionless frontal constraint: vault-scaled eye-relative offsets,
+    ear-relative rows from 63 deg unchanged, adults resolve to exactly 1.0."""
+    import inspect as _insp2
+
+    check(gen.GENERATOR_VERSION == "generate-6", "A16: generator version is generate-6")
+    check(sc.TAPER.get("frontal_reference_offset_m") == 0.071
+          and abs(sc.TAPER.get("frontal_vault_fraction", 0) - 2 / 3) < 1e-15
+          and sc.TAPER.get("frontal_angles_deg") == [0, 14, 28, 40, 50, 58]
+          and "frontScale = min(1.0, (2/3)*vault/0.071)" in str(sc.TAPER.get("frontal_rule", "")),
+          "A16: TAPER records the frontal rule, 71mm reference, 2/3 vault fraction, six angles")
+    # Scale law: min(1, (2/3)*vault/0.071).
+    peds_vault = 0.09636378039916356
+    want_scale = min(1.0, (2 / 3) * peds_vault / 0.071)
+    got_scale = sc.frontal_scale_for_vault(peds_vault)
+    check(abs(got_scale - want_scale) < 1e-15 and abs(got_scale - 0.9048) < 1e-3,
+          f"A16 scale: pediatric vault 96.36mm -> {got_scale:.6f} (approx 0.905)")
+    adult_vaults = [0.11014959712823232, 0.11365720878044765, 0.1071716050306956,
+                    0.10704887906710307, 0.11219323674837749, 0.11365682383378346,
+                    0.10946171234051387, 0.10986928890148799]
+    check(all(sc.frontal_scale_for_vault(v) == 1.0 for v in adult_vaults),
+          "A16 scale: all eight shipped adult vaults resolve to exactly 1.0")
+    check(sc.frontal_scale_for_vault(0.20) == 1.0 and sc.frontal_scale_for_vault(0.107) == 1.0
+          and 0 < sc.frontal_scale_for_vault(0.10) < 1.0,
+          "A16 scale: clipped at 1.0 above the vault threshold, below it inside (0,1)")
+    # Vault measured on the original head surface triangles.
+    tris = np.array([[[0.0, 0.0, 0.0], [0.01, peds_vault, 0.0], [0.0, 0.02, 0.01]]])
+    meas = sc.frontal_measurement(tris, 0.0)
+    check(abs(meas["vault_m"] - peds_vault) < 1e-15
+          and abs(meas["front_scale"] - want_scale) < 1e-15
+          and meas["reference_offset_m"] == 0.071
+          and "original head surface" in meas["surface"]
+          and abs(meas["displacement_at_0deg_m"] - 0.071 * (1 - want_scale)) < 1e-15,
+          "A16 measurement: vault/front_scale/displacement recorded from max(Y)-eye_y")
+    check(0.006 <= meas["displacement_at_0deg_m"] <= 0.008,
+          "A16 measurement: pediatric frontal displacement at 0deg is 6-8mm")
+    check(sc.frontal_measurement(tris, 0.0) == meas, "A16 measurement: deterministic replay")
+    json.dumps(meas, allow_nan=False)
+    check(True, "A16 measurement: JSON-safe under allow_nan=False")
+    # Outline: six eye-relative rows scaled, posterior rows identical.
+    eye_y, low_y, top_y = -0.017438250087579005, -0.05521043, -0.012
+    ear_low = np.array([0.075, low_y, -0.026]); ear_high = np.array([0.075, top_y, 0.012])
+    base = sc.outline(eye_y, ear_low, ear_high)
+    scaled = sc.outline(eye_y, ear_low, ear_high, front_scale=got_scale)
+    offsets = [0.071, 0.072, 0.076, 0.068, 0.047, 0.024]
+    ok_front = all(abs(float(scaled[1][i] - eye_y) - offsets[i] * got_scale) < 1e-15 for i in range(6))
+    ok_front_base = all(abs(float(base[1][i] - eye_y) - offsets[i]) < 1e-15 for i in range(6))
+    check(ok_front and ok_front_base,
+          "A16 outline: six frontal offsets are multiplied by frontScale (default 1.0 unchanged)")
+    check(base.shape == (2, 19) and float(base[0][6]) == 63.0,
+          "A16 outline: 19 rows, frontal six at 0-58deg, posterior starts at 63deg")
+    check(np.array_equal(scaled[:, 6:], base[:, 6:]),
+          "A16 outline: every row from 63deg onward is byte-identical under frontal scaling")
+    check(abs(float(base[1][0] - scaled[1][0]) - 0.071 * (1 - got_scale)) < 1e-15
+          and 0.006 <= float(base[1][0] - scaled[1][0]) <= 0.008,
+          "A16 outline: 0deg hairline moves down by the 6-8mm displacement")
+    check(np.array_equal(sc.outline(eye_y, ear_low, ear_high, front_scale=1.0), base),
+          "A16 outline: explicit scale 1.0 reproduces the A15 outline exactly")
+    for bad_scale in (0.0, -0.5, 1.5):
+        try:
+            sc.outline(eye_y, ear_low, ear_high, front_scale=bad_scale)
+            check(False, f"A16 outline: invalid front_scale {bad_scale} rejected")
+        except ValueError:
+            check(True, f"A16 outline: invalid front_scale {bad_scale} rejected")
+    # Recipes carry the rule via TAPER; straight recipes carry no frontal rule.
+    for reqd in (CROP, SIDE_SWEPT, COILS):
+        recipe = gen.resolve_recipe(dict(reqd))
+        check(recipe["taper"] == sc.TAPER
+              and recipe["taper"]["frontal_angles_deg"] == [0, 14, 28, 40, 50, 58],
+              f"A16 frontal: {recipe['cut']} recipe records the shared frontal rule in TAPER")
+    straight = gen.resolve_recipe(dict(SS))
+    check("frontal" not in json.dumps(straight),
+          "A16 frontal: straight recipe unchanged (no frontal rule leaked in)")
+    # Wiring: one resolved outline from the original surface feeds surface
+    # selection, growth and widths in both production entry points.
+    check("frontal_measurement" in _insp2.getsource(gen.generate)
+          and "front_scale" in _insp2.getsource(gen.generate),
+          "A16 wiring: generate.py measures the vault on the original surface and scales the outline")
+    params = _insp2.signature(sc.build_crop).parameters
+    check("line" in params and "frontal" in params,
+          "A16 wiring: build_crop accepts the caller-resolved outline + frontal record")
+    check("frontal" in _insp2.getsource(sc.build_crop),
+          "A16 wiring: build_crop records the frontal measurement in its info")
+
+
 def test_short_taper():
     """A10 shared ear-to-nape taper: one record on every short recipe, ear-relative
     posterior outline, edge-coupled lengths, opt-in surface with unchanged default."""
-    check(gen.GENERATOR_VERSION == "generate-5", "generator version bumped to generate-5")
+    check(gen.GENERATOR_VERSION == "generate-6", "generator version bumped to generate-6 (A16)")
     tapers = []
     for reqd in (CROP, SIDE_SWEPT, COILS):
         recipe = gen.resolve_recipe(dict(reqd))
@@ -521,7 +606,7 @@ def test_short_child_width_taper():
     import math
     import struct
 
-    check(gen.GENERATOR_VERSION == "generate-5", "A15: generator version is generate-5")
+    check(gen.GENERATOR_VERSION == "generate-6", "A15/A16: generator version is generate-6")
     check(sc.TAPER.get("width_min_scale") == 0.18
           and sc.TAPER.get("width_gap_m") == [0.0, 0.018]
           and sc.TAPER.get("width_neck_smooth_deg") == [94.0, 128.0]
@@ -615,6 +700,7 @@ def test_short_child_width_taper():
 
 
 def main():
+    test_short_frontal_scale()
     test_short_child_width_taper()
     test_short_taper()
     test_matrix_recipes()
