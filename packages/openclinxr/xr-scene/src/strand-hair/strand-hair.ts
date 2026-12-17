@@ -52,6 +52,7 @@ import { bakeHairOcclusion } from "./strand-hair-file.js";
 import { deriveStrandHairLodProjection } from "./strand-hair-lod.js";
 import { createStrandHairMotion } from "./strand-hair-motion.js";
 import { StrandHairSim } from "./strand-hair-sim.js";
+import type { StrandHairSkinBinding } from "./strand-hair-skin-binding.js";
 import { strandHairSimLod, strandHairSimTopology } from "./strand-hair-sim-lod.js";
 
 export type StrandHairOptions = {
@@ -64,6 +65,11 @@ export type StrandHairOptions = {
   headTriangles?: Float32Array;
   /** Rig-derived body capsules, updated in groom-local space each frame. */
   bodyCapsules?: StrandHairCapsuleProvider;
+  /**
+   * Factory for the sparse skin binding (A12), invoked with the groom group
+   * only for scalp-bound short hair. Null keeps the static rest texture.
+   */
+  createSkinBinding?: (groomObject: Object3D) => StrandHairSkinBinding | null;
 };
 
 export type StrandHair = {
@@ -743,6 +749,9 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
   }
 
   const scalpBoundShortHair = isScalpBoundShortHair(data);
+  const skinBinding: StrandHairSkinBinding | undefined =
+    scalpBoundShortHair ? options.createSkinBinding?.(group) ?? undefined : undefined;
+  if (skinBinding) group.userData["skinBindingStats"] = skinBinding.stats;
   const shared: Record<string, IUniform> = {
     uBodyProjection: { value: scalpBoundShortHair ? 0 : 1 },
     uGuideTex: { value: guideTex },
@@ -1075,7 +1084,13 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
         simulationFrame = 0;
         simulationTier = -1;
         simulationStarted = false;
-        if (!textureIsRest) {
+        if (skinBinding) {
+          // Always recomputed from the immutable rest guides: no accumulation.
+          if (skinBinding.apply(guideData, sim.restHeadLocal)) {
+            guideTex.needsUpdate = true;
+          }
+          textureIsRest = false;
+        } else if (!textureIsRest) {
           guideData.set(sim.restHeadLocal);
           guideTex.needsUpdate = true;
           textureIsRest = true;

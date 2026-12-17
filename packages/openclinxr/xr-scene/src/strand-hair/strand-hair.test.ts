@@ -673,3 +673,112 @@ describe("scalp-bound short-hair body projection (A11)", () => {
     hair.dispose();
   });
 });
+
+describe("skin binding integration (A12)", () => {
+  function fakeBinding(marker = 0.005) {
+    let calls = 0;
+    const binding = {
+      stats: {
+        boundGuideCount: 1, uniqueSkinVertexCount: 3, surfaceTriangleCount: 3,
+        meshCount: 1, initializationMs: 0, boundGuides: [0],
+      },
+      apply: (guideData: Float32Array, rest: Float32Array): boolean => {
+        calls++;
+        (guideData as Float32Array)[0] = (rest[0] as number) + marker;
+        return true;
+      },
+    };
+    return { binding, calls: () => calls };
+  }
+
+  function guideTexData(hair: ReturnType<typeof createStrandHair>): Float32Array {
+    const mesh = hair.object.children.find((child) => (
+      child as { geometry?: { isInstancedBufferGeometry?: boolean } }).geometry?.isInstancedBufferGeometry);
+    const uniforms = (mesh as unknown as { material: { uniforms: Record<string, { value: unknown }> } }).material.uniforms;
+    return (uniforms["uGuideTex"]?.value as { image: { data: Float32Array } }).image.data;
+  }
+
+  function updateHair(hair: ReturnType<typeof createStrandHair>) {
+    const camera = new PerspectiveCamera();
+    camera.position.set(0, 0, 0.3);
+    camera.updateMatrixWorld();
+    const head = new Object3D();
+    head.add(hair.object);
+    hair.update(camera, stubRenderer(), 1 / 60, 0);
+    return head;
+  }
+
+  it("creates and applies the binding for a scalp-bound groom, exposing its stats", () => {
+    const { binding, calls } = fakeBinding();
+    let factoryGroom: unknown = null;
+    const data = groomWithArcAndPhysics(0.04, [false, false]);
+    const hair = createStrandHair(data, {
+      color: "#3b2a1e",
+      createSkinBinding: (groomObject) => {
+        factoryGroom = groomObject;
+        return binding as never;
+      },
+    });
+    expect(factoryGroom).toBe(hair.object);
+    updateHair(hair);
+    expect(calls()).toBeGreaterThan(0);
+    const tex = guideTexData(hair);
+    expect(tex[0]).toBeCloseTo((data.guides[0] as number) + 0.005, 7);
+    const stats = (hair.object.userData as { skinBindingStats?: { boundGuideCount: number } }).skinBindingStats;
+    expect(stats?.boundGuideCount).toBe(1);
+    hair.dispose();
+  });
+
+  it("never creates or applies a binding for a dynamic groom", () => {
+    const { binding, calls } = fakeBinding();
+    let factoryCalls = 0;
+    const data = groomWithArcAndPhysics(0.04, [true, false]);
+    const hair = createStrandHair(data, {
+      color: "#3b2a1e",
+      physics: false,
+      createSkinBinding: () => {
+        factoryCalls++;
+        return binding as never;
+      },
+    });
+    updateHair(hair);
+    expect(factoryCalls).toBe(0);
+    expect(calls()).toBe(0);
+    expect(guideTexData(hair)[0]).toBeCloseTo(data.guides[0] as number, 7);
+    expect((hair.object.userData as { skinBindingStats?: unknown }).skinBindingStats).toBeUndefined();
+    hair.dispose();
+  });
+
+  it("keeps the binding displacement across LOD switching", () => {
+    const { binding } = fakeBinding();
+    const data = groomWithArcAndPhysics(0.04, [false, false]);
+    const hair = createStrandHair(data, {
+      color: "#3b2a1e",
+      createSkinBinding: () => binding as never,
+    });
+    const camera = new PerspectiveCamera();
+    camera.position.set(0, 0, 0.3);
+    camera.updateMatrixWorld();
+    const head = new Object3D();
+    head.add(hair.object);
+    hair.setLod(1);
+    hair.update(camera, stubRenderer(), 1 / 60, 0);
+    expect(guideTexData(hair)[0]).toBeCloseTo((data.guides[0] as number) + 0.005, 7);
+    hair.setLod(0);
+    hair.update(camera, stubRenderer(), 1 / 60, 1 / 60);
+    expect(guideTexData(hair)[0]).toBeCloseTo((data.guides[0] as number) + 0.005, 7);
+    hair.dispose();
+  });
+
+  it("leaves the rest texture untouched for a scalp-bound groom without a skin provider", () => {
+    const data = groomWithArcAndPhysics(0.04, [false, false]);
+    const hair = createStrandHair(data, { color: "#3b2a1e" });
+    updateHair(hair);
+    updateHair(hair);
+    const tex = guideTexData(hair);
+    for (let i = 0; i < data.guides.length; i += 4) {
+      expect(tex[i]).toBeCloseTo(data.guides[i] as number, 7);
+    }
+    hair.dispose();
+  });
+});

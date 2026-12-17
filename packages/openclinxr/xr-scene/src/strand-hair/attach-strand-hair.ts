@@ -8,6 +8,7 @@ import {
   type StrandHairCapsuleProvider,
 } from "./strand-hair-colliders.js";
 import { parseStrandHair } from "./strand-hair-file.js";
+import { createStrandHairSkinBinding } from "./strand-hair-skin-binding.js";
 
 /** One actor's entry in `generated-humanoids/strand-hair.json`, keyed by GLB file name. */
 export type StrandHairAttachment = {
@@ -73,6 +74,15 @@ export function attachStrandHair(actor: Object3D, bytes: ArrayBuffer, attachment
     color: attachment.color,
     headTriangles: headTriangles(skin, attachment.headBone, groomToBone.clone().invert()),
     bodyCapsules: () => bodyCapsules(),
+    // A13: sparse skin attachment, created only for scalp-bound short hair
+    // (the renderer gates the factory) and only when the skin surface binds.
+    createSkinBinding: (groomObject) => createStrandHairSkinBinding({
+      data,
+      meshes: skin,
+      headBoneName: attachment.headBone,
+      boneToGroom: groomToBone.clone().invert(),
+      groomObject,
+    }),
     deterministicCapture,
   });
   hair.object.name = "strand_hair";
