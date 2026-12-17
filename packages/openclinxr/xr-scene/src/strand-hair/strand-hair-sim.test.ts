@@ -66,6 +66,68 @@ function maxDisplacement(sim: StrandHairSim): number {
   return max;
 }
 
+/** One 20-point guide of ~20 mm segments descending at x=50 mm, z=-10 mm past a transverse (x-axis) capsule. */
+function shoulderGuideData(curved: boolean): StrandHairData {
+  const p = 20;
+  const guides = new Float32Array(p * 4);
+  let y = 0.08;
+  let z = -0.01;
+  for (let i = 0; i < p; i++) {
+    const b = i * 4;
+    guides[b] = 0.05;
+    guides[b + 1] = y;
+    guides[b + 2] = z;
+    guides[b + 3] = i / (p - 1);
+    if (curved && i >= 14) {
+      // Authored ~75 degree turn at point 14 toward -z (the side the guide
+      // approaches on), still 20 mm segments.
+      z -= 0.0193;
+      y -= 0.0052;
+    } else {
+      y -= 0.02;
+    }
+  }
+  return {
+    guideCount: 1,
+    pointsPerGuide: p,
+    childCount: 0,
+    baseWidth: 0.0002,
+    tipWidth: 0.3,
+    clump: 0.35,
+    frizz: 0.004,
+    boundsMin: [-0.2, -0.5, -0.2],
+    boundsMax: [0.2, 0.2, 0.2],
+    guides,
+    childG0: new Uint16Array(0),
+    childG1: new Uint16Array(0),
+    childG2: new Uint16Array(0),
+    childW0: new Float32Array(0),
+    childW1: new Float32Array(0),
+    childSeed: new Uint32Array(0),
+    childLengthScale: new Float32Array(0),
+    childWidthScale: new Float32Array(0),
+    lods: [],
+    skull: { centre: [0, 2, 0], radii: [0.09, 0.11, 0.09], hairline: new Float32Array(16), tint: 0.5, shell: null },
+  };
+}
+
+function guideAnglesDeg(points: Float32Array, p: number): number[] {
+  const angles: number[] = [];
+  for (let i = 1; i < p - 1; i++) {
+    const b = i * 4;
+    const ax = (points[b] as number) - (points[b - 4] as number);
+    const ay = (points[b + 1] as number) - (points[b - 3] as number);
+    const az = (points[b + 2] as number) - (points[b - 2] as number);
+    const bx = (points[b + 4] as number) - (points[b] as number);
+    const by = (points[b + 5] as number) - (points[b + 1] as number);
+    const bz = (points[b + 6] as number) - (points[b + 2] as number);
+    const denom = Math.hypot(ax, ay, az) * Math.hypot(bx, by, bz);
+    const cos = denom > 0 ? Math.max(-1, Math.min(1, (ax * bx + ay * by + az * bz) / denom)) : 1;
+    angles.push((Math.acos(cos) * 180) / Math.PI);
+  }
+  return angles;
+}
+
 function segmentLengths(points: Float32Array, g: number, p: number): number[] {
   const out: number[] = [];
   for (let i = 1; i < p; i++) {
@@ -259,6 +321,46 @@ describe("StrandHairSim", () => {
       const radial = Math.hypot(out[b] as number, (out[b + 2] as number) - 0.09);
       expect(radial).toBeGreaterThanOrEqual(0.029);
     }
+  });
+
+  it("does not fold a straight guide back on itself at a transverse shoulder capsule", () => {
+    const p = 20;
+    // Transverse shoulder: axis along x at y=-260 mm, radius 75 mm, so the
+    // descending guide (z=-10 mm) runs through the capsule like long hair
+    // through the fitted clavicle capsule.
+    const capsule = new Float32Array([-0.15, -0.26, 0, 0.15, -0.26, 0, 0.075]);
+    const runGuide = (isCurved: boolean, withCapsule: boolean): Float32Array => {
+      const sim = new StrandHairSim(shoulderGuideData(isCurved), { wind: 0, gravity: false, preload: "none" });
+      const head = new Matrix4();
+      for (let f = 0; f < 60; f++) sim.step(head, 0.05, f * 0.05, withCapsule ? capsule : undefined, 90);
+      const out = new Float32Array(p * 4);
+      sim.writeHeadLocal(out);
+      return out;
+    };
+    // Straight guide against the capsule: drapes around it, never reverses.
+    const straight = runGuide(false, true);
+    const straightAngles = guideAnglesDeg(straight, p);
+    expect(Math.max(...straightAngles)).toBeLessThanOrEqual(90);
+    for (let i = 1; i < p; i++) {
+      const b = i * 4;
+      // Outside the capsule (axis y=-260 mm, radius 75 mm) at the same x.
+      const clearance = Math.hypot((straight[b + 1] as number) + 0.26, straight[b + 2] as number) - 0.075;
+      expect(clearance).toBeGreaterThanOrEqual(-0.001);
+    }
+    // Tip has travelled down past the capsule top instead of folding up.
+    expect(straight[(p - 1) * 4 + 1] as number).toBeLessThan(-0.185);
+    // No-contact control: the straight guide stays straight.
+    const free = runGuide(false, false);
+    expect(Math.max(...guideAnglesDeg(free, p))).toBeLessThan(2);
+    // Curved rest guide: the authored ~75 degree turn is allowed (rest turn
+    // plus slack, not smoothed to the straight cap) and the guide still
+    // drapes down the back of the capsule without folding.
+    const curved = runGuide(true, true);
+    const curvedAngles = guideAnglesDeg(curved, p);
+    expect(Math.max(...curvedAngles)).toBeGreaterThanOrEqual(70);
+    expect(Math.max(...curvedAngles)).toBeLessThanOrEqual(100);
+    expect(curved[(p - 1) * 4 + 2] as number).toBeLessThan(-0.05);
+    expect(curved[(p - 1) * 4 + 1] as number).toBeLessThan(-0.185);
   });
 
   it("reset restores the posed rest shape", () => {
