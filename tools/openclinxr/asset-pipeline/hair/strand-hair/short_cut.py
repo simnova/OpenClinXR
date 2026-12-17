@@ -28,6 +28,10 @@ CUTS = {
 # outline centre finishes 0.25 ear heights below the ear bottom; length and
 # child density fade to the anatomical boundary with the ranges below, blended
 # in over `neck_smooth_deg` azimuth instead of the former step at 108 deg.
+# A15 adds one per-child width rule over the same outline/blend: a child's
+# weighted guide root near the posterior boundary gets finer than the authored
+# 0.19 mm base width, reaching the 0.18 floor (0.0342 mm effective) at the
+# boundary and full width 18 mm inside it or anywhere anterior to the blend.
 TAPER = {
     "centre_below_ear_bottom_ear_heights": 0.25,
     "neck_smooth_deg": [94.0, 128.0],
@@ -35,6 +39,18 @@ TAPER = {
     "density_neck_fade_m": [0.0, 0.024],
     "boundary_anchor_band_m": 0.0012,
     "lift_edge_floor": 0.70,
+    "width_rule": ("per-child anatomical width (A15): "
+                   "root = w0*guides[g0] + w1*guides[g1] + (1-w0-w1)*guides[g2]; "
+                   "azimuth = degrees(atan2(abs(root.x), root.z)); "
+                   "gap = max(0, root.y - interpolatedOutlineY(azimuth)); "
+                   "neck = smoothstep(94, 128, azimuth); "
+                   "fine = 0.18 + 0.82*smoothstep(0, 0.018, gap); "
+                   "widthScale = 1 + neck*(fine-1)"),
+    "width_neck_smooth_deg": [94.0, 128.0],
+    "width_gap_m": [0.0, 0.018],
+    "width_min_scale": 0.18,
+    "width_base_m": 0.00019,
+    "width_min_effective_m": 0.0000342,
     "surface": "opt-in short surface: base head skin plus contiguous posterior upper neck "
                "(all-vertex head+neck weight > 0.5, azimuth >= 102 deg, within 32 mm below "
                "the outline), used for growth, clearance and finishing",
@@ -77,6 +93,86 @@ def outline(eye_y, ear_low, ear_high):
         (94, top + 0.008), (103, top - 0.002), (112, top - 0.012), (122, low + 0.40 * h),
         (134, low + 0.16 * h), (146, low + 0.02 * h), (160, low - 0.09 * h),
         (172, low - 0.19 * h), (180, low - c * h)]).T
+
+
+def weighted_child_roots(guide_roots, children):
+    """Each child's actual root: its three guides blended by the stored weights.
+
+    Children are the seven-element tuples (g0, g1, g2, w0, w1, seed, length_scale);
+    the third weight is the implicit 1-w0-w1, exactly as the renderer rebuilds
+    a child at t=0. This is the root the width rule must see, not the primary
+    guide's root.
+    """
+    roots = np.asarray(guide_roots, float)
+    if roots.ndim != 2 or roots.shape[1] != 3:
+        raise ValueError("weighted_child_roots: guide_roots must be (guides, 3)")
+    if len(children) == 0:
+        return np.empty((0, 3))
+    idx = np.array([[int(c[0]), int(c[1]), int(c[2])] for c in children], dtype=np.int64)
+    w0 = np.array([float(c[3]) for c in children])
+    w1 = np.array([float(c[4]) for c in children])
+    w = np.c_[w0, w1, 1.0 - w0 - w1]
+    return np.einsum("ij,ijk->ik", w, roots[idx])
+
+
+def width_scales_for_roots(child_roots, line, taper=None):
+    """A15 anatomical width scale per child root (see TAPER['width_rule']).
+
+    `line` is an outline() result ((angles, heights) pair). Full width (1.0)
+    anywhere anterior to the 94-128 deg neck blend and at >=18 mm inside the
+    outline; the 0.18 floor only at the posterior boundary itself.
+    """
+    taper = TAPER if taper is None else taper
+    roots = np.asarray(child_roots, float)
+    if roots.ndim != 2 or roots.shape[1] != 3:
+        raise ValueError("width_scales_for_roots: child_roots must be (children, 3)")
+    if len(roots) == 0:
+        return np.empty(0)
+    azimuth = np.degrees(np.arctan2(np.abs(roots[:, 0]), roots[:, 2]))
+    gap = np.maximum(0.0, roots[:, 1] - np.interp(azimuth, line[0], line[1]))
+    neck_lo, neck_hi = taper.get("width_neck_smooth_deg", taper["neck_smooth_deg"])
+    neck = smoothstep(float(neck_lo), float(neck_hi), azimuth)
+    gap_lo, gap_hi = taper["width_gap_m"]
+    fine_min = float(taper["width_min_scale"])
+    fine = fine_min + (1.0 - fine_min) * smoothstep(float(gap_lo), float(gap_hi), gap)
+    return 1.0 + neck * (fine - 1.0)
+
+
+def child_width_scales(guide_roots, children, line):
+    """A15 width scale per child, from its weighted guide root."""
+    return width_scales_for_roots(weighted_child_roots(guide_roots, children), line)
+
+
+def width_distribution(child_roots, widths):
+    """JSON-safe width-scale summary by anatomical azimuth band, for manifests."""
+    roots = np.asarray(child_roots, float)
+    w = np.asarray(widths, float)
+    azimuth = np.degrees(np.arctan2(np.abs(roots[:, 0]), roots[:, 2])) if len(roots) else np.empty(0)
+
+    def summary(mask):
+        vals = w[mask]
+        if len(vals) == 0:
+            return {"count": 0, "min": None, "median": None, "mean": None, "max": None}
+        return {"count": int(len(vals)), "min": float(vals.min()),
+                "median": float(np.median(vals)), "mean": float(vals.mean()),
+                "max": float(vals.max())}
+
+    lo, hi = TAPER["width_neck_smooth_deg"]
+    return {
+        "rule": TAPER["width_rule"],
+        "width_min_scale": TAPER["width_min_scale"],
+        "width_gap_m": list(TAPER["width_gap_m"]),
+        "width_neck_smooth_deg": list(TAPER["width_neck_smooth_deg"]),
+        "base_width_m": TAPER["width_base_m"],
+        "min_effective_width_m": TAPER["width_min_effective_m"],
+        "overall": summary(np.ones(len(w), bool)),
+        "full_width_fraction": float(np.mean(w >= 1.0 - 1e-12)) if len(w) else 0.0,
+        "bands": {
+            "anterior_lt_94deg": summary(azimuth < lo),
+            "transition_94_128deg": summary((azimuth >= lo) & (azimuth < hi)),
+            "posterior_ge_128deg": summary(azimuth >= hi),
+        },
+    }
 
 
 def scalp(triangles, line, count, rng):
@@ -196,12 +292,15 @@ def bake_lods():
 
 
 def build_crop(glb, triangles, head_to_model, cut, rng):
-    """Grow one short cut on the shared head-local frame and return (guide points, children, info).
+    """Grow one short cut and return (guide points, children, info, child_widths).
 
     `glb` is a ship_strand_hair.Glb, `triangles` its head-skin triangles in groom space (as from
     head_of), `head_to_model` the head-local-to-glb matrix, `cut` a CUTS entry and `rng` an explicit
     numpy Generator. No donor groom is read. Children are bake_hair tuples
-    (g0, g1, g2, w0, w1, seed, length_scale) with the legacy 0.999999 weight scale preserved.
+    (g0, g1, g2, w0, w1, seed, length_scale) with the legacy 0.999999 weight scale preserved;
+    `child_widths` is the separate A15 per-child width-scale array for
+    bake_hair.write_cxrhair(child_widths=...), computed from each child's
+    weighted guide root against this actor's outline (no RNG is consumed).
     """
     eye_y, ear_low, ear_high = landmarks(glb, triangles, head_to_model)
     line = outline(eye_y, ear_low, ear_high)
@@ -242,13 +341,19 @@ def build_crop(glb, triangles, head_to_model, cut, rng):
     children = [(int(corners[i, 0]), int(corners[i, 1]), int(corners[i, 2]),
                  float(w2[i, 0]), float(w2[i, 1]), int(seeds[i]), float(lens[i]))
                 for i in range(CHILDREN)]
+    # A15: per-child width scales from the weighted guide roots. Pure function
+    # of the finished children and this outline; consumes no RNG, so guides,
+    # children, seeds and weights above are exactly as before.
+    child_roots = weighted_child_roots(roots, children)
+    widths = width_scales_for_roots(child_roots, line)
     info = {"eye_y": float(eye_y), "ear_low": [float(v) for v in ear_low],
             "ear_high": [float(v) for v in ear_high], "guides": int(len(roots)),
             "children": int(len(pick)), "bald_mm": float(bald * 1000),
             "taper": dict(TAPER),
+            "width_distribution": width_distribution(child_roots, widths),
             "outline_posterior": [[float(a), float(y)] for a, y in line.T if a >= 94],
             "ear_height_m": float(ear_high[1] - ear_low[1])}
-    return points, children, info
+    return points, children, info, widths
 
 
 def main():
@@ -275,7 +380,7 @@ def main():
     _, _, base_triangles = head_of(glb, head_to_model)
     _eye, _low, _high = landmarks(glb, base_triangles, head_to_model)
     _, _, triangles, surface_info = short_head_surface(glb, head_to_model, outline(_eye, _low, _high))
-    points, children, info = build_crop(glb, triangles, head_to_model, cut, rng)
+    points, children, info, widths = build_crop(glb, triangles, head_to_model, cut, rng)
     info["surface"] = surface_info
     # SKUL/SHEL from the intake head: the legacy 0.92 radius correction is preserved (see
     # generate.py, which shares this construction); a hairline of -2 tells the renderer to shade
@@ -284,7 +389,8 @@ def main():
     skull = hg.ShellSkull(radii * 0.92, (0.0, 0.0, 0.0), shell.k)
     out.mkdir(parents=True, exist_ok=True)
     bh.write_cxrhair(out / "hair.cxrhair", points, children, bake_lods(), 0.00019, 0.3,
-                     cut["clump"], cut["frizz"], skull=(skull, np.full(16, -2.0), 0.9))
+                     cut["clump"], cut["frizz"], skull=(skull, np.full(16, -2.0), 0.9),
+                     child_widths=widths)
     manifest = {"request": {"description": f"short_cut.py {cut_name}, grown on the actor's own head",
                             "avatar": str(actor)},
                 "attach": {"head_local_to_glb": head_to_model.round(6).tolist()},

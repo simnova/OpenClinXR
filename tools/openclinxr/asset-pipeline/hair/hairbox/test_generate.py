@@ -17,6 +17,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "strand-hair"))
 
+import bake_hair as bh  # noqa: E402
 import generate as gen  # noqa: E402
 import hair_groom as hg  # noqa: E402
 import hairbox as hb  # noqa: E402
@@ -474,7 +475,7 @@ def test_coherent_curl_helper():
 def test_short_taper():
     """A10 shared ear-to-nape taper: one record on every short recipe, ear-relative
     posterior outline, edge-coupled lengths, opt-in surface with unchanged default."""
-    check(gen.GENERATOR_VERSION == "generate-4", "generator version bumped to generate-4")
+    check(gen.GENERATOR_VERSION == "generate-5", "generator version bumped to generate-5")
     tapers = []
     for reqd in (CROP, SIDE_SWEPT, COILS):
         recipe = gen.resolve_recipe(dict(reqd))
@@ -514,7 +515,107 @@ def test_short_taper():
     check(callable(_ship.short_head_surface), "ship.short_head_surface opt-in selector exists")
 
 
+def test_short_child_width_taper():
+    """A15 per-child width taper: one anatomical rule over the weighted guide
+    root, shared by all short cuts, encoded only via the existing width pad."""
+    import math
+    import struct
+
+    check(gen.GENERATOR_VERSION == "generate-5", "A15: generator version is generate-5")
+    check(sc.TAPER.get("width_min_scale") == 0.18
+          and sc.TAPER.get("width_gap_m") == [0.0, 0.018]
+          and sc.TAPER.get("width_neck_smooth_deg") == [94.0, 128.0]
+          and "widthScale" in str(sc.TAPER.get("width_rule", ""))
+          and abs(sc.TAPER.get("width_min_effective_m", 0) - 0.0000342) < 1e-12,
+          "A15: TAPER records min scale 0.18, 0-18mm gap, 94-128deg neck blend, 0.0342mm floor")
+    eye_y, low_y, top_y = -0.020, -0.069, -0.012
+    ear_low = np.array([0.08, low_y, 0.0]); ear_high = np.array([0.08, top_y, 0.0])
+    line = sc.outline(eye_y, ear_low, ear_high)
+
+    def root_at(az_deg, gap, r=0.10):
+        az = math.radians(az_deg)
+        y = float(np.interp(az_deg, *line)) + gap
+        return [r * math.sin(az), y, r * math.cos(az)]
+
+    def scale_at(az_deg, gap):
+        return float(sc.width_scales_for_roots(np.array([root_at(az_deg, gap)]), line)[0])
+
+    check(abs(scale_at(180, 0.0) - 0.18) < 1e-12,
+          "A15 width: posterior boundary root (gap 0) gets the 0.18 minimum")
+    check(abs(scale_at(180, -0.005) - 0.18) < 1e-12,
+          "A15 width: below-outline root is clipped to gap 0 (still 0.18 posterior)")
+    check(abs(scale_at(180, 0.018) - 1.0) < 1e-12 and abs(scale_at(180, 0.050) - 1.0) < 1e-12,
+          "A15 width: full width at >=18mm interior distance")
+    check(abs(scale_at(180, 0.009) - 0.59) < 1e-12,
+          "A15 width: mid-gap (9mm) posterior root is 0.18+0.82*0.5=0.59")
+    check(abs(scale_at(94, 0.0) - 1.0) < 1e-12 and abs(scale_at(128, 0.0) - 0.18) < 1e-12
+          and abs(scale_at(111, 0.0) - 0.59) < 1e-12,
+          "A15 width: azimuth blend 94deg=1.0, 111deg=0.59, 128deg=0.18 at gap 0")
+    check(abs(scale_at(111, 0.018) - 1.0) < 1e-12,
+          "A15 width: interior root is full width at every azimuth")
+    check(abs(scale_at(0, 0.0) - 1.0) < 1e-12 and abs(scale_at(40, 0.0) - 1.0) < 1e-12
+          and abs(scale_at(79, 0.0) - 1.0) < 1e-12,
+          "A15 width: anterior/side boundary stays full width through the temple")
+    blend = [scale_at(a, 0.0) for a in (94, 100, 111, 120, 128)]
+    check(all(b < a for a, b in zip(blend, blend[1:])),
+          "A15 width: gap-0 scale falls monotonically across the ear-to-nape blend")
+
+    # Weighted guide root: stored weights (w0, w1, 1-w0-w1), not the primary guide.
+    guides = np.array([root_at(180, 0.036), root_at(180, 0.0), root_at(180, 0.0)])
+    children = [(0, 1, 2, 0.25, 0.25, 123, 0.9),
+                (0, 1, 2, 1.0, 0.0, 124, 1.0),
+                (1, 1, 1, 1.0, 0.0, 125, 1.0)]
+    snapshot = copy.deepcopy(children)
+    guides_snapshot = guides.copy()
+    got_roots = sc.weighted_child_roots(guides, children)
+    want_roots = np.array([root_at(180, 0.009), root_at(180, 0.036), root_at(180, 0.0)])
+    check(np.allclose(got_roots, want_roots, atol=1e-12),
+          "A15 width: child root is the w0/w1/(1-w0-w1) weighted blend of its three guides")
+    got_scales = sc.child_width_scales(guides, children, line)
+    check(np.allclose(got_scales, [0.59, 1.0, 0.18], atol=1e-12),
+          "A15 width: mixed child scales from its weighted root (0.59), not its primary guide (1.0)")
+    check(children == snapshot and np.array_equal(guides, guides_snapshot)
+          and all(len(c) == 7 for c in children),
+          "A15 width: seven-element child tuple preserved, inputs not mutated")
+    replay = sc.child_width_scales(guides, children, line)
+    check(np.array_equal(replay, got_scales), "A15 width: deterministic replay of child width scales")
+
+    for reqd in (CROP, SIDE_SWEPT, COILS):
+        recipe = gen.resolve_recipe(dict(reqd))
+        check(recipe["taper"] == sc.TAPER
+              and recipe["base_width_m"] == 0.00019
+              and recipe["taper"]["width_min_scale"] == 0.18,
+              f"A15 width: {recipe['cut']} recipe records the shared width rule in TAPER")
+    straight = gen.resolve_recipe(dict(SS))
+    check(straight.get("taper") is None and "width_min_scale" not in json.dumps(straight),
+          "A15 width: straight recipe unchanged (no short width rule leaked in)")
+    src_gen = inspect.getsource(gen.generate)
+    check("child_widths" in src_gen and "width_scales_for_roots" in inspect.getsource(sc.build_crop)
+          and callable(sc.child_width_scales),
+          "A15 width: short path passes scales via bh.write_cxrhair(child_widths=...) from build_crop")
+
+    # Existing width-pad channel round-trips the rule's scales and a written binary.
+    for w in (0.18, 0.59, 1.0):
+        check(abs(bh.child_width_scale(bh.child_width_pad(w)) - w) <= 0.5 / 32768 + 1e-12,
+              f"A15 width-pad: scale {w} round-trips at pad resolution")
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "tiny.cxrhair")
+        tiny_guides = np.array([[[0.0, 0.0, 0.0], [0.0, 0.01, 0.0]],
+                                [[0.01, 0.0, 0.0], [0.01, 0.01, 0.0]]])
+        tiny_children = [(0, 1, 0, 0.5, 0.5, 7, 1.0), (1, 0, 1, 0.25, 0.25, 8, 0.9)]
+        bh.write_cxrhair(path, tiny_guides, tiny_children,
+                         [[0, 2, 1, 1.0, float("inf"), 1.0]], 0.00019, 0.3, 0.35, 0.0012,
+                         child_widths=[0.18, 1.0])
+        raw = open(path, "rb").read()
+        base = 64 + 2 * 2 * 16
+        pads = [struct.unpack_from("<H", raw, base + 24 * i + 6)[0] for i in range(2)]
+        decoded = [bh.child_width_scale(p) for p in pads]
+        check(abs(decoded[0] - 0.18) <= 1 / 32768 and decoded[1] == 1.0,
+              "A15 width-pad: written child records carry the decoded width scales")
+
+
 def main():
+    test_short_child_width_taper()
     test_short_taper()
     test_matrix_recipes()
     test_long_back_envelope()

@@ -61,7 +61,10 @@ and frizz is 0.0002 m in the recipe, the writer and the finisher. The short
 family grows on the opt-in extended head+posterior-neck surface
 (ship_strand_hair.short_head_surface, same surface for growth, clearance and
 finishing; straight paths keep the default head surface) with the shared
-ear-to-nape taper recorded in short_cut.TAPER. Unbounded LOD distance stays
+ear-to-nape taper recorded in short_cut.TAPER. Since generate-5 the short
+family also writes per-child width scales (short_cut.child_width_scales,
+the A15 rule in TAPER) through the existing width-pad channel; the child
+tuples themselves are unchanged. Unbounded LOD distance stays
 binary infinity in the .cxrhair and is JSON null in manifests, which are serialized
 with allow_nan=False. No existing .cxrhair is ever loaded, and no actor name selects
 a style. Each output directory holds hair.cxrhair, manifest.json and strand-hair.json.
@@ -93,7 +96,7 @@ import interpret as interp_mod  # noqa: E402
 import ship_strand_hair as ship  # noqa: E402
 import short_cut as sc  # noqa: E402
 
-GENERATOR_VERSION = "generate-4"
+GENERATOR_VERSION = "generate-5"
 CROP_DESCRIPTION = "short tapered crop with close sides and a short nape"
 
 # Coils composition (A9): the tracked playbook tight-curl parameters are applied
@@ -755,7 +758,7 @@ def generate(request_path, out_dir):
             _eye, _low, _high = sc.landmarks(glb, triangles, head_to_model)
             _bone, _bind, ext_triangles, surface_info = ship.short_head_surface(
                 glb, head_to_model, sc.outline(_eye, _low, _high))
-            points, children, info = sc.build_crop(glb, ext_triangles, head_to_model, build_cut, rng)
+            points, children, info, widths = sc.build_crop(glb, ext_triangles, head_to_model, build_cut, rng)
             radii = np.array(head.radii, float)
             shell = hg.build_shell(head.head_vertices, head.head_triangles, radii,
                                    (0.0, 0.0, 0.0), inset=hb.SHELL_INSET)
@@ -772,11 +775,16 @@ def generate(request_path, out_dir):
                     "eligible_fraction": float(eligible.mean()),
                     "seed": int(recipe["seed"]), "generator_version": GENERATOR_VERSION,
                 })
+            # A15: per-child width scales go through the existing width-pad
+            # channel only; guides, children, seeds and weights are untouched
+            # (coils curl above never moves a root, so widths stay valid).
             bh.write_cxrhair(raw_path, points, children, sc.bake_lods(), recipe["base_width_m"],
                              recipe["tip_width"], recipe["clump"], recipe["frizz"],
-                             skull=(skull, np.array(recipe["hairline_bins"], float), 0.9))
+                             skull=(skull, np.array(recipe["hairline_bins"], float), 0.9),
+                             child_widths=widths)
             build_params = {"cut": cut, "info": info, "surface": _jsonable(surface_info),
                             "taper": _jsonable(recipe.get("taper")),
+                            "width_distribution": _jsonable(info.get("width_distribution")),
                             "intake_radii_m": _jsonable(radii),
                             "skull_radii_m": _jsonable(radii * recipe["skull_radius_scale"])}
             if curl_info is not None:
