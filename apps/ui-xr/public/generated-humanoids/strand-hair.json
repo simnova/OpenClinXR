@@ -172,23 +172,23 @@
     "color": "#8a7f74",
     "headBone": "head",
     "headLocalToBone": [
-      0.999996,
+      0.999999,
       -0.0,
-      0.00273,
-      0.000174,
-      8e-06,
+      0.00112,
+      0.000142,
+      3e-06,
       1.0,
       -0.002831,
-      0.060989,
-      -0.00273,
+      0.060993,
+      -0.00112,
       0.002831,
-      0.999992,
-      0.007706,
+      0.999995,
+      0.00783,
       0.0,
       0.0,
       0.0,
       1.0
     ],
-    "source": "short_cut.py crop, grown on the actor's own head"
+    "source": "hairbox/generate.py (generate-6) short_cut.py crop, grown on the actor's own head; request tools/openclinxr/asset-pipeline/hair/hairbox/requests/robert-crop.json seed 7"
   }
 }
