@@ -89,6 +89,41 @@ export const ROOT_AO_FLOOR = 0.7;
 /** Ambient/multi-scatter floor next to the body (neck/shoulder capsules); full value 5 cm clear of the body. */
 export const BODY_OCCLUSION_FLOOR = 0.5;
 export const BODY_OCCLUSION_RANGE_M = 0.04;
+/** Maximum rest-guide polyline arc for a scalp-bound short groom (A11); see isScalpBoundShortHair. */
+export const SCALP_BOUND_MAX_GUIDE_ARC_M = 0.05;
+
+/** Longest rest-guide polyline arc in metres, from guide XYZ only. */
+export function maxRestGuideArcM(data: StrandHairData): number {
+  const pointsPerGuide = data.pointsPerGuide;
+  const guides = data.guides;
+  let maximum = 0;
+  for (let g = 0; g < data.guideCount; g++) {
+    const base = g * pointsPerGuide * 4;
+    let arc = 0;
+    for (let i = 1; i < pointsPerGuide; i++) {
+      const a = base + i * 4;
+      const dx = (guides[a] as number) - (guides[a - 4] as number);
+      const dy = (guides[a + 1] as number) - (guides[a - 3] as number);
+      const dz = (guides[a + 2] as number) - (guides[a - 2] as number);
+      arc += Math.hypot(dx, dy, dz);
+    }
+    if (arc > maximum) maximum = arc;
+  }
+  return maximum;
+}
+
+/**
+ * Scalp-bound short hair: every authored LOD is static and every rest guide
+ * is at most 50 mm of arc, so the groom lies on the scalp it was fitted to
+ * and body-capsule projection would only displace its roots. Immutable
+ * groom data only — runtime physics options never exempt a groom, and a
+ * dynamic groom does not become scalp-bound on its static far LOD.
+ */
+export function isScalpBoundShortHair(data: StrandHairData): boolean {
+  if (data.lods.length === 0 || !data.lods.every((lod) => !lod.physics)) return false;
+  // 1e-9 m absorbs float32 storage of a guide whose true arc is exactly 50 mm.
+  return maxRestGuideArcM(data) <= SCALP_BOUND_MAX_GUIDE_ARC_M + 1e-9;
+}
 
 function smoothstep01(x: number): number {
   const t = Math.min(Math.max(x, 0), 1);
@@ -131,6 +166,7 @@ uniform float uFrizz;
 uniform int uBodyCapsuleCount;
 uniform vec4 uBodyCapsuleA[6];
 uniform vec3 uBodyCapsuleB[6];
+uniform float uBodyProjection;
 
 in vec3 aGuide;
 in vec2 aWeight;
@@ -160,6 +196,7 @@ vec3 hairGuideAt(float g, float s) {
 }
 
 vec3 hairProjectBody(vec3 p) {
+  if (uBodyProjection < 0.5) return p;
   for (int pass = 0; pass < 2; pass++) {
     for (int i = 0; i < 6; i++) {
       if (i >= uBodyCapsuleCount) break;
@@ -705,7 +742,9 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     tex.needsUpdate = true;
   }
 
+  const scalpBoundShortHair = isScalpBoundShortHair(data);
   const shared: Record<string, IUniform> = {
+    uBodyProjection: { value: scalpBoundShortHair ? 0 : 1 },
     uGuideTex: { value: guideTex },
     uDrawSize: { value: new Vector2(2, 2) },
     uViewToHead: { value: new Matrix3() },

@@ -23,8 +23,11 @@ import {
   HAIR_OCCLUSION_TEXEL_TYPE,
   HAIR_TRANSMITTANCE_CAP,
   hairlineDensity,
+  isScalpBoundShortHair,
+  maxRestGuideArcM,
   ROOT_AO_FLOOR,
   rootCoverage,
+  SCALP_BOUND_MAX_GUIDE_ARC_M,
 } from "./strand-hair.js";
 import { parseStrandHair } from "./strand-hair-file.js";
 import { deriveStrandHairLodProjection } from "./strand-hair-lod.js";
@@ -90,6 +93,52 @@ function tinyFile(skull = true, midPhysics = false, childWidthPad?: number[]): A
     view.setFloat32(offset + 92, 0.5, true);
   }
   return buffer;
+}
+
+/** Tiny groom with every guide scaled about its root to the target polyline arc, and per-LOD physics flags. */
+function groomWithArcAndPhysics(arcM: number, physics: boolean[]) {
+  const data = parseStrandHair(tinyFile());
+  const factor = arcM / 0.15;
+  for (let g = 0; g < data.guideCount; g++) {
+    const rootBase = g * data.pointsPerGuide * 4;
+    const root = [data.guides[rootBase] as number, data.guides[rootBase + 1] as number, data.guides[rootBase + 2] as number];
+    for (let i = 1; i < data.pointsPerGuide; i++) {
+      const b = rootBase + i * 4;
+      for (let axis = 0; axis < 3; axis++) {
+        data.guides[b + axis] = (root[axis] as number) + ((data.guides[b + axis] as number) - (root[axis] as number)) * factor;
+      }
+    }
+  }
+  data.lods.forEach((lod, i) => {
+    lod.physics = physics[i] ?? false;
+    lod.gravity = lod.physics;
+  });
+  return data;
+}
+
+function lodMeshesOf(hair: ReturnType<typeof createStrandHair>) {
+  return hair.object.children.filter((m) => (
+    m as { geometry?: { isInstancedBufferGeometry?: boolean } }).geometry?.isInstancedBufferGeometry) as unknown as Array<{
+    material: {
+      uniforms: Record<string, { value: never }>;
+      vertexShader: string;
+      fragmentShader: string;
+    };
+    customDepthMaterial: {
+      onBeforeCompile: (shader: {
+        uniforms: Record<string, unknown>;
+        vertexShader: string;
+        fragmentShader: string;
+      }) => void;
+    };
+    customDistanceMaterial: {
+      onBeforeCompile: (shader: {
+        uniforms: Record<string, unknown>;
+        vertexShader: string;
+        fragmentShader: string;
+      }) => void;
+    };
+  }>;
 }
 
 function stubRenderer() {
@@ -496,6 +545,131 @@ describe("occlusion grid precision (r3 Q1)", () => {
       // Alpha is baked as 1 and must sample as exactly 1.
       expect(sampleOcclusionTexel((tex.image.data as Uint16Array)[3] as number, tex.type)).toBe(1);
     }
+    hair.dispose();
+  });
+});
+
+describe("scalp-bound short-hair body projection (A11)", () => {
+  it("classifies only an entirely static groom at or under the 50 mm arc bound", () => {
+    expect(SCALP_BOUND_MAX_GUIDE_ARC_M).toBe(0.05);
+    const fake = (arc: number, physics: boolean[]) => ({
+      guides: new Float32Array([0, 0, 0, 0, arc, 0, 0, 0]),
+      guideCount: 1,
+      pointsPerGuide: 2,
+      lods: physics.map((p) => ({ physics: p })),
+    }) as never;
+    expect(maxRestGuideArcM(fake(0.04, [false]))).toBeCloseTo(0.04, 7);
+    expect(isScalpBoundShortHair(fake(0.04, [false, false]))).toBe(true);
+    expect(isScalpBoundShortHair(fake(0.05, [false]))).toBe(true);
+    expect(isScalpBoundShortHair(fake(0.051, [false]))).toBe(false);
+    expect(isScalpBoundShortHair(fake(0.04, [true, false]))).toBe(false);
+    expect(isScalpBoundShortHair(fake(0.04, [false, true]))).toBe(false);
+  });
+
+  it("disables body projection for an entirely static short groom, roots included", () => {
+    const data = groomWithArcAndPhysics(0.04, [false, false]);
+    expect(maxRestGuideArcM(data)).toBeCloseTo(0.04, 5);
+    expect(isScalpBoundShortHair(data)).toBe(true);
+    const hair = createStrandHair(data, { color: "#3b2a1e" });
+    const meshes = lodMeshesOf(hair);
+    for (const mesh of meshes) {
+      expect((mesh.material.uniforms["uBodyProjection"] as { value: number }).value).toBe(0);
+      expect(mesh.material.vertexShader).toContain("uniform float uBodyProjection;");
+      expect(mesh.material.vertexShader).toContain("if (uBodyProjection < 0.5) return p;");
+      expect(mesh.material.vertexShader).toContain("hairProjectBody(hairGuideAt(aGuide.x, t))");
+      expect(mesh.material.vertexShader).toContain("return hairProjectBody(p);");
+    }
+    hair.dispose();
+  });
+
+  it("preserves body projection for an entirely static long groom", () => {
+    const data = groomWithArcAndPhysics(0.12, [false, false]);
+    expect(isScalpBoundShortHair(data)).toBe(false);
+    const hair = createStrandHair(data, { color: "#3b2a1e" });
+    for (const mesh of lodMeshesOf(hair)) {
+      expect((mesh.material.uniforms["uBodyProjection"] as { value: number }).value).toBe(1);
+    }
+    hair.dispose();
+  });
+
+  it("preserves body projection for mixed physics LODs even when short", () => {
+    const data = groomWithArcAndPhysics(0.04, [true, false]);
+    const hair = createStrandHair(data, { color: "#3b2a1e" });
+    for (const mesh of lodMeshesOf(hair)) {
+      expect((mesh.material.uniforms["uBodyProjection"] as { value: number }).value).toBe(1);
+    }
+    hair.dispose();
+  });
+
+  it("never exempts a dynamic groom through runtime physics options or its static far LOD", () => {
+    const data = groomWithArcAndPhysics(0.04, [true, true]);
+    const hair = createStrandHair(data, { color: "#3b2a1e", physics: false });
+    hair.setLod(1);
+    const camera = new PerspectiveCamera();
+    camera.position.set(0, 0, 0.3);
+    camera.updateMatrixWorld();
+    const head = new Object3D();
+    head.add(hair.object);
+    hair.update(camera, stubRenderer(), 1 / 60, 0);
+    for (const mesh of lodMeshesOf(hair)) {
+      expect((mesh.material.uniforms["uBodyProjection"] as { value: number }).value).toBe(1);
+    }
+    hair.dispose();
+  });
+
+  it("honours the 50 mm boundary through construction", () => {
+    const below = createStrandHair(groomWithArcAndPhysics(0.049, [false, false]), { color: "#3b2a1e" });
+    expect((lodMeshesOf(below)[0]?.material.uniforms["uBodyProjection"] as { value: number }).value).toBe(0);
+    below.dispose();
+    const above = createStrandHair(groomWithArcAndPhysics(0.051, [false, false]), { color: "#3b2a1e" });
+    expect((lodMeshesOf(above)[0]?.material.uniforms["uBodyProjection"] as { value: number }).value).toBe(1);
+    above.dispose();
+  });
+
+  it("shares the projection uniform across beauty, depth and distance, and keeps capsule occlusion inputs populated", () => {
+    const packed = new Float32Array([
+      0, -0.15, -0.05, 0, -0.06, -0.05, 0.084,
+      0.1, -0.2, 0, -0.1, -0.2, 0, 0.07,
+    ]);
+    const hair = createStrandHair(groomWithArcAndPhysics(0.04, [false, false]), {
+      color: "#3b2a1e",
+      bodyCapsules: () => packed,
+    });
+    const meshes = lodMeshesOf(hair);
+    const sharedUniform = meshes[0]?.material.uniforms["uBodyProjection"];
+    expect(sharedUniform).toBeDefined();
+    for (const mesh of meshes) {
+      expect(mesh.material.uniforms["uBodyProjection"]).toBe(sharedUniform);
+      expect(mesh.material.fragmentShader).toContain("uniform int uBodyCapsuleCount;");
+      expect(mesh.material.fragmentShader).toContain("hairBodyOcclusion(vHeadPos)");
+      for (const depthMaterial of [mesh.customDepthMaterial, mesh.customDistanceMaterial]) {
+        const shader = {
+          uniforms: {} as Record<string, unknown>,
+          vertexShader: "#include <begin_vertex>\n#include <project_vertex>",
+          fragmentShader: "#include <alphatest_fragment>",
+        };
+        depthMaterial.onBeforeCompile(shader);
+        expect(shader.uniforms["uBodyProjection"]).toBe(sharedUniform);
+        expect(shader.uniforms["uBodyCapsuleCount"]).toBe(mesh.material.uniforms["uBodyCapsuleCount"]);
+        expect(shader.uniforms["uBodyCapsuleA"]).toBe(mesh.material.uniforms["uBodyCapsuleA"]);
+        expect(shader.uniforms["uBodyCapsuleB"]).toBe(mesh.material.uniforms["uBodyCapsuleB"]);
+        expect(shader.vertexShader).toContain("uniform float uBodyProjection;");
+        expect(shader.vertexShader).toContain("if (uBodyProjection < 0.5) return p;");
+      }
+    }
+    const camera = new PerspectiveCamera();
+    camera.position.set(0, 0, 0.3);
+    camera.updateMatrixWorld();
+    const head = new Object3D();
+    head.add(hair.object);
+    hair.update(camera, stubRenderer(), 1 / 60, 0);
+    const uniforms = meshes[0]?.material.uniforms as unknown as Record<string, { value: unknown }>;
+    expect(uniforms["uBodyCapsuleCount"]?.value).toBe(2);
+    const capsuleA = (uniforms["uBodyCapsuleA"]?.value as Vector4[]).map((v) => v.toArray());
+    const capsuleB = (uniforms["uBodyCapsuleB"]?.value as Array<{ toArray: () => number[] }>).map((v) => v.toArray());
+    capsuleA[0]?.forEach((v, i) => expect(v).toBeCloseTo([0, -0.15, -0.05, 0.084][i] as number, 6));
+    capsuleA[1]?.forEach((v, i) => expect(v).toBeCloseTo([0.1, -0.2, 0, 0.07][i] as number, 6));
+    capsuleB[0]?.forEach((v, i) => expect(v).toBeCloseTo([0, -0.06, -0.05][i] as number, 6));
     hair.dispose();
   });
 });
