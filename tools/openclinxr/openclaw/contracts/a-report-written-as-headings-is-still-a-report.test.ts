@@ -34,7 +34,7 @@ const INTEGRATE = resolve(REPO, "tools/openclinxr/openclaw/integrate.ts");
 
 /** The shape #696's worker actually posted. Not a stand-in — these are its real headings. */
 const HEADING_REPORT = [
-  "Factory: Landed (wt/issue-696 @ 49eedbd2)",
+  "Factory: Landed (wt/issue-696 @ f4394abb)",
   "",
   "## IN-SCOPE",
   "- dispatch-worker.ts now writes backgroundJobsAliveAtExit on every terminal ledger row.",

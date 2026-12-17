@@ -30,19 +30,19 @@ import { measureTriplanarFrequency } from "./measure-triplanar-frequency.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "../../../../..");
-/** The partner as she shipped before item 18z94 (83fc5095a): R4's defect fixture. The 18z94 face-locked rung
+/** The partner as she shipped before item 18z94 (15045a543): R4's defect fixture. The 18z94 face-locked rung
  * re-decimated her body and no build triangle has the defect's three positions. */
 function partnerDefectGlb(): string {
-  const path = join(mkdtempSync(join(tmpdir(), "skin-detail-r4-")), "partner-83fc5095a.glb");
-  writeFileSync(path, execFileSync("git", ["show", "83fc5095a:apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb"], {
+  const path = join(mkdtempSync(join(tmpdir(), "skin-detail-r4-")), "partner-15045a543.glb");
+  writeFileSync(path, execFileSync("git", ["show", "15045a543:apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb"], {
     cwd: repoRoot,
     maxBuffer: 256 * 1024 * 1024,
   }));
   return path;
 }
 function streetBeforeCastAgeFixGlb(): string {
-  const path = join(mkdtempSync(join(tmpdir(), "skin-detail-street-")), "street-85f013916.glb");
-  writeFileSync(path, execFileSync("git", ["show", "85f013916:apps/ui-xr/public/generated-humanoids/mpfb-street-adult-male.glb"], {
+  const path = join(mkdtempSync(join(tmpdir(), "skin-detail-street-")), "street-e206a186b.glb");
+  writeFileSync(path, execFileSync("git", ["show", "e206a186b:apps/ui-xr/public/generated-humanoids/mpfb-street-adult-male.glb"], {
     cwd: repoRoot,
     maxBuffer: 256 * 1024 * 1024,
   }));
@@ -319,7 +319,7 @@ describe("skin detail follows the bind-pose surface instead of stretched UVs", (
     expect(coordinateAnisotropy(partner.positions, partner.uvs)).toBeCloseTo(17.7646, 3);
     expect(coordinateAnisotropy(partner.positions, dominantPlaneCoordinates(partner))).toBeLessThanOrEqual(4.0);
 
-    // This fixture derives from the street as shipped before the cast-age-fix rebuild (85f013916).
+    // This fixture derives from the street as shipped before the cast-age-fix rebuild (e206a186b).
     const street = await triangleAt(streetBeforeCastAgeFixGlb(), 748);
     expect(street.dominantJoints).toEqual(["oris01", "jaw", "jaw"]);
     expect(coordinateAnisotropy(street.positions, street.uvs)).toBeLessThan(4.0);
@@ -387,7 +387,7 @@ describe("skin detail follows the bind-pose surface instead of stretched UVs", (
   });
 
   it("T11: re-measuring the shipped street face reproduces the pinned face frequency", async () => {
-    // This fixture derives from the street as shipped before the cast-age-fix rebuild (85f013916).
+    // This fixture derives from the street as shipped before the cast-age-fix rebuild (e206a186b).
     const measurement = await measureTriplanarFrequency(streetBeforeCastAgeFixGlb());
     expect(measurement.face.triangleCount).toBe(5460);
     expect(measurement.face.edgeCount).toBe(16380);

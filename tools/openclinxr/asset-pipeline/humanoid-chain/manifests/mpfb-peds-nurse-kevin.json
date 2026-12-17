@@ -14,7 +14,7 @@
       "--eyebrow-tris-budget",
       "28716"
     ],
-    "provenance": "style-08 undecimated, main e9ef9e3fb"
+    "provenance": "style-08 undecimated, main 55ec1dc11"
   },
   "stages": [
     {
@@ -118,7 +118,7 @@
       "inputs": [
         {
           "name": "pre-hb05-source.glb",
-          "gitRef": "f6b335392^:apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb",
+          "gitRef": "f3b6b01da^:apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb",
           "sha256": "f362ca449d825a0eaacdf1a2deb8ea21ef6b7b96f5c0c27849e92ee3d4f8514d"
         }
       ],
@@ -139,7 +139,7 @@
       "inputs": [
         {
           "name": "pre-hb05-source.glb",
-          "gitRef": "f6b335392^:apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb",
+          "gitRef": "f3b6b01da^:apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb",
           "sha256": "f362ca449d825a0eaacdf1a2deb8ea21ef6b7b96f5c0c27849e92ee3d4f8514d"
         }
       ],
@@ -160,7 +160,7 @@
       "inputs": [
         {
           "name": "pre-hb05-source.glb",
-          "gitRef": "f6b335392^:apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb",
+          "gitRef": "f3b6b01da^:apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb",
           "sha256": "f362ca449d825a0eaacdf1a2deb8ea21ef6b7b96f5c0c27849e92ee3d4f8514d"
         }
       ],
@@ -321,7 +321,7 @@
         "--actor",
         "mpfb-peds-nurse-kevin"
       ],
-      "note": "Shipped post-export stage (chain-facelock, items 18z85-18z87 2026-11-25): body primitive 0 becomes the face-locked decimation rung of the 435d85314 body (iterate-optimize.ts --face-preserving --face-preserving-ratio 0.3 --face-lock '_body$'; the same run without the lock equals the f6b335392 rung byte for byte) and the eyelash is re-fitted by repack_lash_follow.py on a graft into 8108f27c0; accessor indices kept. Canthus edges p50 7.0 -> 2.5 mm, tris 102537 -> 108311. The S9 driver runs it as stage 4 with --face-lock; replayed from 40492951 through stages 22-25 it reproduces the shipped 67eb003beac1 bytes."
+      "note": "Shipped post-export stage (chain-facelock, items 18z85-18z87 2026-11-25): body primitive 0 becomes the face-locked decimation rung of the ccaa58b27 body (iterate-optimize.ts --face-preserving --face-preserving-ratio 0.3 --face-lock '_body$'; the same run without the lock equals the f3b6b01da rung byte for byte) and the eyelash is re-fitted by repack_lash_follow.py on a graft into b9492ebb8; accessor indices kept. Canthus edges p50 7.0 -> 2.5 mm, tris 102537 -> 108311. The S9 driver runs it as stage 4 with --face-lock; replayed from 40492951 through stages 22-25 it reproduces the shipped 67eb003beac1 bytes."
     }
   ],
   "excluded": [

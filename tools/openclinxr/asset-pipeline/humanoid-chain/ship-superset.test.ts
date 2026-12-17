@@ -20,6 +20,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { historyBytes } from "../../asset-store/history-bytes";
 import {
   findLosses,
   type GltfAccessor,
@@ -181,11 +182,11 @@ function pair(over: { main?: Partial<GltfRoot>; cand?: Partial<GltfRoot> }): { m
   return { main, cand };
 }
 
-/** Kevin as the S9 chain shipped him (881b3c781, ad61615d1108): the gate's known-good candidate. The live GLB
+/** Kevin as the S9 chain shipped him (d4613722a, ad61615d1108): the gate's known-good candidate. The live GLB
  * moved on at item 18z87 (face-locked body primitive 0, a rise this triangle-multiset gate counts as loss). */
 function s9KevinPath(): string {
   const path = join(mkdtempSync(join(tmpdir(), "superset-s9-")), "kevin-s9.glb");
-  writeFileSync(path, execFileSync("git", ["show", "881b3c781:apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb"], {
+  writeFileSync(path, execFileSync("git", ["show", "d4613722a:apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb"], {
     maxBuffer: 512 * 1024 * 1024,
   }));
   return path;
@@ -212,6 +213,9 @@ function runCli(
     return { code: err.status ?? 99, out: String(err.stdout ?? ""), err: String(err.stderr ?? "") };
   }
 }
+
+/** sha256 of the kevin pre-image at b9492ebb8 (stripped from history; served from the asset store). */
+const KEVIN_PRE_IMAGE_SHA256 = "4049295125a11dc398457701dfe3a55c8fd47d784dfeaed99e5e3e3ba3b92c72";
 
 describe("ship-superset loss classes", () => {
   it("RED dropped animation names the clip", () => {
@@ -795,12 +799,13 @@ describe("ship-superset triangle multiset (R5)", () => {
     expect(cli.out).toContain("triangle missing in candidate");
   });
 
-  it("GREEN real run rc=0: S5 candidate carries the 8108f27c0 pre-image (R5c)", () => {
+  it("GREEN real run rc=0: S5 candidate carries the b9492ebb8 pre-image (R5c)", () => {
     const root = process.cwd();
-    const mainBytes = execFileSync(
-      "git",
-      ["-C", root, "show", "8108f27c0:apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb"],
-      { maxBuffer: 512 * 1024 * 1024 },
+    const mainBytes = historyBytes(
+      root,
+      "b9492ebb8",
+      "apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb",
+      KEVIN_PRE_IMAGE_SHA256,
     );
     expect(createHash("sha256").update(mainBytes).digest("hex"), "pre-image pin is 40492951").toBe(
       "4049295125a11dc398457701dfe3a55c8fd47d784dfeaed99e5e3e3ba3b92c72",
@@ -949,16 +954,17 @@ describe("ship-superset hidden->skin tightening (S10h2/B2)", () => {
     console.log(`Tests: B2 plant (ii-zero) RED GREEN: zero-skin source threw naming ${MULTISET_MESH}`);
   });
 
-  it("GREEN (iii) known-good: apps ad61615d carries the 8108f27c0 main (R5 tight rc=0)", () => {
+  it("GREEN (iii) known-good: apps ad61615d carries the b9492ebb8 main (R5 tight rc=0)", () => {
     const root = process.cwd();
-    const mainBytes = execFileSync(
-      "git",
-      ["-C", root, "show", "8108f27c0:apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb"],
-      { maxBuffer: 512 * 1024 * 1024 },
+    const mainBytes = historyBytes(
+      root,
+      "b9492ebb8",
+      "apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb",
+      KEVIN_PRE_IMAGE_SHA256,
     );
     const mainSha = createHash("sha256").update(mainBytes).digest("hex").slice(0, 16);
     // eslint-disable-next-line no-console
-    console.log(`B2 plant (iii) known-good: before main=${mainSha} after candidate=881b3c781 mpfb-peds-nurse-kevin.glb`);
+    console.log(`B2 plant (iii) known-good: before main=${mainSha} after candidate=d4613722a mpfb-peds-nurse-kevin.glb`);
     const dir = mkdtempSync(join(tmpdir(), "superset-b2iii-"));
     const mainPath = join(dir, "main.glb");
     writeFileSync(mainPath, mainBytes as Buffer);
@@ -1061,7 +1067,7 @@ describe("Kevin shipping gate review plants", () => {
   function kevinPair() {
     const dir = mkdtempSync(join(tmpdir(), "superset-kevin-review-"));
     const mainPath = join(dir, "main.glb");
-    writeFileSync(mainPath, execFileSync("git", ["show", `85fd7a6b5:${kevinRel}`], {
+    writeFileSync(mainPath, execFileSync("git", ["show", `142894c96:${kevinRel}`], {
       maxBuffer: 64 * 1024 * 1024,
     }));
     const main = readGlb(mainPath);

@@ -67,7 +67,7 @@ describe("?encounterReplayStation (C31)", () => {
     const { parent, listeners, sent } = await joinWith("?encounterSync=ws://127.0.0.1:9&encounterReplayStation=slot-a", true);
     const menu = [{ tag: "history_opqrst", label: "when did the chest pressure start", labelSource: "seed-phrase", note: "", asked: true }, { tag: "ecg_request", label: "ecg_request", labelSource: "tag", note: "", asked: false }];
     for (const listener of listeners) listener({ serverTick: 1, phase: "encounter", phaseRemainingS: 0, turnId: 0, turnOwner: "none", actors: {}, learners: {}, stationId: "slot-a", topicMenu: menu });
-    const GUARD = "replay must stay read-only (C31 c886fdae6): remove the input control; do not relax this guard";
+    const GUARD = "replay must stay read-only (C31 4b64397aa): remove the input control; do not relax this guard";
     const all = parent.descendants();
     expect(all.filter((el) => el.tag === "button").length, "the replay panel must show the chips").toBe(menu.length);
     expect(all.filter((el) => el.tag === "textarea").length, GUARD).toBe(0);

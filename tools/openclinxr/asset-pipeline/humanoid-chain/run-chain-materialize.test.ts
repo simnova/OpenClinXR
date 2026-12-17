@@ -41,7 +41,7 @@ describe("materialize record", () => {
       const i = argv.indexOf("--eyebrow-tris-budget");
       expect(i).toBeGreaterThanOrEqual(0);
       expect(argv[i + 1]).toBe("28716");
-      expect(manifest.materialize?.provenance).toBe("style-08 undecimated, main e9ef9e3fb");
+      expect(manifest.materialize?.provenance).toBe("style-08 undecimated, main 55ec1dc11");
     }
   });
 
@@ -161,7 +161,7 @@ describe("materialize record", () => {
     const src = readFileSync(join(root, rel), "utf8");
     expect(src).toContain("DEFAULT_EYEBROW_BUDGET_TRIS = 9000");
     expect(src).toContain("_authored_hair_color_rgba(_hair_color_token)");
-    // 29 actor literals predate the brow patch (main 44120f3bd); the patch may add none.
+    // 29 actor literals predate the brow patch (main 2e05ecd84); the patch may add none.
     expect(src.match(/kevin/gi)?.length ?? 0).toBeLessThanOrEqual(29);
   });
 });

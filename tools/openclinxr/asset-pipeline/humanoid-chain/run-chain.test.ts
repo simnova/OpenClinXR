@@ -18,6 +18,7 @@ import {
   runChain,
   validateManifest,
 } from "./run-chain";
+import { historyBytes } from "../../asset-store/history-bytes";
 import { type GltfRoot, readGlb } from "./ship-superset";
 
 const FAKE = "tools/openclinxr/asset-pipeline/humanoid-chain/tests/helpers/fake-stage.mjs";
@@ -146,10 +147,10 @@ describe("family-partner post-export chain", () => {
       const input = join(dir, "pre.glb");
       const shipped = join(dir, "shipped.glb");
       const gitBlob = (rev: string) => execFileSync("git", ["show", `${rev}:${asset}`], { maxBuffer: 64 * 1024 * 1024 });
-      const preImage = gitBlob("c613e86e8^");
+      const preImage = gitBlob("9aed700ba^");
       expect(sha256(preImage)).toBe(preImageSha);
       writeFileSync(input, preImage);
-      writeFileSync(shipped, gitBlob("c613e86e8"));
+      writeFileSync(shipped, gitBlob("9aed700ba"));
 
       const tool = "tools/openclinxr/asset-pipeline/makeclothes/apply_hair_material_maps.py";
       const postExportRegistry = { ...POST_EXPORT_STAGE_REGISTRY };
@@ -719,11 +720,11 @@ describe("shipped kevin stages 22+23 replay on the real pre-fix input (kevin-col
   const SHIPPED_MANIFEST =
     "tools/openclinxr/asset-pipeline/humanoid-chain/manifests/mpfb-peds-nurse-kevin.json";
   const KEVIN_PRE_REF =
-    "8108f27c0:apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb";
+    "b9492ebb8:apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb";
   const KEVIN_PRE_SHA = "4049295125a11dc398457701dfe3a55c8fd47d784dfeaed99e5e3e3ba3b92c72";
   const KEVIN_SHIPPED = "apps/ui-xr/public/generated-humanoids/mpfb-peds-nurse-kevin.glb";
   const PHYS_PRE_REF =
-    "399ae1f8f~1:apps/ui-xr/public/generated-humanoids/mpfb-clinical-physician-adult.glb";
+    "f4ac00cdf~1:apps/ui-xr/public/generated-humanoids/mpfb-clinical-physician-adult.glb";
   const PHYS_PRE_SHA = "2faef74ab1ed20a155f992c8e8f79f8229cedab7cf3dd511317d1e333b3860e0";
   const PHYS_POST_SHA = "8c3ab05cf2da84c5af223bc16219bc6ac14c2701acc3e50eb674b9a4e26c878f";
 
@@ -754,7 +755,7 @@ describe("shipped kevin stages 22+23 replay on the real pre-fix input (kevin-col
 
   it("replays stages 22+23 and the later shipped stages on the real pre-fix input: moves 126 tris and reproduces the skin stage input", { timeout: 900_000 }, () => {
     const root = process.cwd();
-    const preBytes = gitBytes(KEVIN_PRE_REF);
+    const preBytes = historyBytes(process.cwd(), KEVIN_PRE_REF.split(":")[0] as string, KEVIN_PRE_REF.split(":")[1] as string, KEVIN_PRE_SHA);
     expect(createHash("sha256").update(preBytes).digest("hex"), "pre-fix pin is 40492951").toBe(KEVIN_PRE_SHA);
     const dir = tmpRoot();
     const preGlb = join(dir, "pre.glb");
@@ -798,7 +799,7 @@ describe("shipped kevin stages 22+23 replay on the real pre-fix input (kevin-col
 
   it("counterweight: replay with --select-tris omitted differs from the tracked GLB (RED)", { timeout: 900_000 }, () => {
     const root = process.cwd();
-    const preBytes = gitBytes(KEVIN_PRE_REF);
+    const preBytes = historyBytes(process.cwd(), KEVIN_PRE_REF.split(":")[0] as string, KEVIN_PRE_REF.split(":")[1] as string, KEVIN_PRE_SHA);
     expect(createHash("sha256").update(preBytes).digest("hex")).toBe(KEVIN_PRE_SHA);
     const dir = tmpRoot();
     const preGlb = join(dir, "pre.glb");
@@ -833,7 +834,7 @@ describe("shipped kevin stages 22+23 replay on the real pre-fix input (kevin-col
   });
 
   it("physician default path stays byte-equal (2faef74a -> 8c3ab05c)", { timeout: 900_000 }, () => {
-    const preBytes = gitBytes(PHYS_PRE_REF);
+    const preBytes = historyBytes(process.cwd(), PHYS_PRE_REF.split(":")[0] as string, PHYS_PRE_REF.split(":")[1] as string, PHYS_PRE_SHA);
     expect(createHash("sha256").update(preBytes).digest("hex"), "physician pre-image pin is 2faef74a").toBe(PHYS_PRE_SHA);
     const dir = tmpRoot();
     const preGlb = join(dir, "phys-pre.glb");
@@ -1670,7 +1671,7 @@ describe("finalize_post_export_stage (R3)", () => {
   /** Real runChain stage-24 replay into a scratch dir (mirrors the P1 setup). */
   function replayStage24(root: string, dir: string): { pre: string; post: string; sidecar: string } {
     const input = join(dir, "pre.glb");
-    const preImage = execFileSync("git", ["-C", root, "show", `c613e86e8^:${FAMILY_ASSET}`], {
+    const preImage = execFileSync("git", ["-C", root, "show", `9aed700ba^:${FAMILY_ASSET}`], {
       maxBuffer: 256 * 1024 * 1024,
     });
     expect(createHash("sha256").update(preImage).digest("hex")).toBe(PRE_IMAGE_SHA);

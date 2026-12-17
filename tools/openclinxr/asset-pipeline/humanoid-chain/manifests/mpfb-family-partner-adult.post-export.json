@@ -24,12 +24,12 @@
       "inputs": [
         {
           "name": "pre.provenance.json",
-          "gitRef": "c613e86e8^:apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.provenance.json",
+          "gitRef": "9aed700ba^:apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.provenance.json",
           "sha256": "e495791eb533dfe1d51cfbb643a0286da5350e5b920f2c1ff5363cce851d1ed9"
         },
         {
           "name": "actor-phenotype.v1.json",
-          "gitRef": "c613e86e8^:packages/openclinxr/scenario-fixtures/generated/actor-phenotype.v1.json",
+          "gitRef": "9aed700ba^:packages/openclinxr/scenario-fixtures/generated/actor-phenotype.v1.json",
           "sha256": "b69d88a9ad881a0915b2990f09951ac62c2deef352cd9cc62ef9e89dc0bc0cc2"
         },
         {

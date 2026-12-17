@@ -18,7 +18,7 @@ import { assertWorkerReported } from "../integrate.js";
  *   -----|--------|--------|------------------------------------------------------
  *   #480 | gidich | **YES** | "Factory: Landed"
  *   #480 | gidich |  no    | the orchestrator's close comment
- *   #481 | gidich | **YES** | "Factory: Landed — commit b856c917"
+ *   #481 | gidich | **YES** | "Factory: Landed — commit 21bc57b0"
  *   #482 | gidich | **YES** | "Factory: Dispatched / clause (1) could not pass as written"
  *   #483 | gidich |  no    | **the worker's full IN-SCOPE / OUT-OF-SCOPE / CLAIM / NOT TESTED report**
  *
@@ -121,7 +121,7 @@ const WORKER_REPORT =
   + "\n\nNOT TESTED: The other ~349 evidence tests for dormant conditionals.";
 
 /** What the orchestrator writes on every card it closes. Must NOT satisfy a worker-report gate. */
-const ORCHESTRATOR_BOOKKEEPING = "## Landed `c2219a75` — verified 3/3 and graded. Closing.";
+const ORCHESTRATOR_BOOKKEEPING = "## Landed `31a3e6a3` — verified 3/3 and graded. Closing.";
 
 /** The board-stage marker. Also not a report — it is written when a stage changes. */
 const BOARD_STAGE = "Factory: Landed";

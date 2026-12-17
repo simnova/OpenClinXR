@@ -139,12 +139,12 @@ import { violationsInTracks,
  * delta is 0.018 rad (threshold 0.01) — the wrist pronation, being scaled by each rig's own arm
  * length, is what makes a replayed euler table structurally unable to satisfy clause (1).
  *
- * ## FIXED (this slice) — clause (3) uses per-scenario floors instead of the pre-a4c627fd total of 24.
+ * ## FIXED (this slice) — clause (3) uses per-scenario floors instead of the pre-8ab534da total of 24.
  *
- * Commit a4c627fd ("feat(peds): bind authored Maya/Tara/Kevin turns through UI-XR and review")
+ * Commit 8ab534da ("feat(peds): bind authored Maya/Tara/Kevin turns through UI-XR and review")
  * intentionally removed 4 abdomen guarding responses from pediatric-asthma.ts, reducing the total
  * from 24 to 20. The original assertion `toBeGreaterThanOrEqual(24)` was a frozen literal measured
- * on the pre-a4c627fd bank. The fix computes the expected minimum from the scenarios that must
+ * on the pre-8ab534da bank. The fix computes the expected minimum from the scenarios that must
  * carry guarding responses: adult_abdominal_pain_v1 (5), ed_chest_pain_priority_v1 (5),
  * peds_fever_v1 (5), peds_asthma_parent_anxiety_v1 (2) = 17 total minimum. The assertion now
  * uses this derived value and names the 4 required scenario IDs explicitly.
@@ -1040,9 +1040,9 @@ describe("the guard primitive hits four targets on three rigs", () => {
     // assertion moves from "24 rows still name this clip" to "the guarding behaviour is still
     // producible and still reaches the same scenarios" — which survives per-region binding.
     //
-    // AMENDED 2026-09-07: commit a4c627fd intentionally removed 4 abdomen guarding responses from
+    // AMENDED 2026-09-07: commit 8ab534da intentionally removed 4 abdomen guarding responses from
     // pediatric-asthma.ts (asthma is respiratory, not surgical abdomen). The frozen literal 24 was
-    // measured against the pre-a4c627fd bank and is no longer the correct reference. The expectation
+    // measured against the pre-8ab534da bank and is no longer the correct reference. The expectation
     // now derives from the scenarios that SHOULD carry guarding: each of the 4 scenarios must have
     // at least 1 guarding response, and the three surgical-abdomen scenarios (adult-abdominal-pain,
     // ed-chest-pain, peds-fever) must have at least 5 each (4 abdomen + 1 chest). Pediatric-asthma
@@ -1059,7 +1059,7 @@ describe("the guard primitive hits four targets on three rigs", () => {
       "adult_abdominal_pain_v1",   // 6 regions: 4 abdomen + 2 chest
       "ed_chest_pain_priority_v1", // 6 regions: 4 abdomen + 2 chest
       "peds_fever_v1",             // 6 regions: 4 abdomen + 2 chest
-      "peds_asthma_parent_anxiety_v1", // 2 regions: chest_R, chest_L only (abdomen removed a4c627fd)
+      "peds_asthma_parent_anxiety_v1", // 2 regions: chest_R, chest_L only (abdomen removed 8ab534da)
     ] as const;
     const expectedMinByScenario = new Map<string, number>([
       ["adult_abdominal_pain_v1", 5],
@@ -1071,7 +1071,7 @@ describe("the guard primitive hits four targets on three rigs", () => {
 
     expect(
       guardingRows.length,
-      "the guarding behaviour must still ship — per-scenario floors, replacing the pre-a4c627fd total of 24",
+      "the guarding behaviour must still ship — per-scenario floors, replacing the pre-8ab534da total of 24",
     ).toBeGreaterThanOrEqual(expectedTotalMin);
     expect(
       new Set(guardingRows.map((r) => r.scenarioId)).size,
@@ -1106,11 +1106,11 @@ describe("the guard primitive hits four targets on three rigs", () => {
     }
 
     // The RLQ rows specifically keep the emotion and trace tag the runtime ledger writes.
-    // NOTE: pediatric-asthma.ts lost its abdomen_rlq in a4c627fd (asthma is respiratory,
+    // NOTE: pediatric-asthma.ts lost its abdomen_rlq in 8ab534da (asthma is respiratory,
     // not surgical abdomen). So only 3 scenarios now have abdomen_rlq: adult_abdominal_pain_v1,
     // ed_chest_pain_priority_v1, peds_fever_v1.
     const rlqRows = guardingRows.filter((r) => r.response.region === "abdomen_rlq");
-    expect(rlqRows.length, "three abdomen_rlq rows ship today (pediatric-asthma removed abdomen in a4c627fd)").toBeGreaterThanOrEqual(3);
+    expect(rlqRows.length, "three abdomen_rlq rows ship today (pediatric-asthma removed abdomen in 8ab534da)").toBeGreaterThanOrEqual(3);
     for (const { scenarioId, response } of rlqRows) {
       expect(response.emotion, `${scenarioId} abdomen_rlq emotion`).toBe("pain");
       expect(response.traceTag, `${scenarioId} abdomen_rlq traceTag`).toBe("clinical_touch_guard_rlq");

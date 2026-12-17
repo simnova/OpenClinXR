@@ -8,7 +8,7 @@ async function observe(value: string | null) {
   return runBrowserProbe({ suite: "cadence", level: 1, signal: controller.signal, canvas: {} as HTMLCanvasElement, assetCanvas: {} as HTMLCanvasElement, capabilityHash: "test" });
 }
 it("reads stable runtime app identity without a package compile-time global", async () => {
-  const identity = { gitCommit: "4ae790edda0f", capacitySourceHash: `sha256:${"a".repeat(64)}` };
+  const identity = { gitCommit: "dc8b64b8a019", capacitySourceHash: `sha256:${"a".repeat(64)}` };
   const run = await observe(JSON.stringify(identity));
   expect(run.environment.revision).toBe(identity.gitCommit);
   expect(run.environment.buildHash).toBe(identity.capacitySourceHash);

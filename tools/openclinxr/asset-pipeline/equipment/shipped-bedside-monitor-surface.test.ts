@@ -22,7 +22,7 @@ import { describe, expect, it } from "vitest";
 
 const REPO = path.resolve(import.meta.dirname, "../../../..");
 const SHIPPED = "apps/ui-xr/public/xr-assets/medical-equipment/bedside-monitor-generated.glb";
-const OLD_SHA_COMMIT = "0cbf775dd";
+const OLD_SHA_COMMIT = "2fbc0225d";
 
 function decodePng(buf: Uint8Array): { w: number; h: number; ch: number; px: Uint8Array } {
   const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);

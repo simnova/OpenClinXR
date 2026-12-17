@@ -220,7 +220,7 @@ describe("merge-report precedence is anchored to the landing commit", () => {
 
 describe("the rebuild target list is captured before the merge (#203 retro)", () => {
   it("packagesNeedingRebuild is called on a range that still contains the change", () => {
-    // 8144ca5 added a post-merge rebuild that NEVER FIRED: after `git merge` the head branch is an
+    // 5c3a27c added a post-merge rebuild that NEVER FIRED: after `git merge` the head branch is an
     // ancestor of base, so `git diff base...head` is empty and the detector returns []. Measured on
     // the #203 land, which changed packages/openclinxr/asset-registry/src/**:
     //
@@ -245,7 +245,7 @@ describe("the rebuild target list is captured before the merge (#203 retro)", ()
     expect(
       captureAt,
       "rebuild targets are captured AFTER the merge — `base...head` is empty by then and the "
-      + "rebuild will silently never fire (this is the 8144ca5 bug)",
+      + "rebuild will silently never fire (this is the 5c3a27c bug)",
     ).toBeLessThan(mergeAt);
 
     expect(

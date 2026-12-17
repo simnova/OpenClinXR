@@ -9,7 +9,7 @@ import { gitEnvWithoutInheritedRepoVars } from "../worktree-base-freshness.ts";
 /**
  * #152 / #196 SURVIVED THEIR OWN FIX — the land path rebuilds the right PACKAGES in the WRONG ORDER.
  *
- * MEASURED 2026-08-10 on the #291 land (merge 87eb8cb2, head a880669f). `integrate` merged cleanly
+ * MEASURED 2026-08-10 on the #291 land (merge 76704c77, head f70ff3db). `integrate` merged cleanly
  * and then threw:
  *
  *   integrate: landed, but rebuilding @openclinxr/scenario-fixtures FAILED — the checkout is stale
@@ -64,8 +64,8 @@ import { gitEnvWithoutInheritedRepoVars } from "../worktree-base-freshness.ts";
 const REPO_ROOT = "/Volumes/files/src/openclinxr";
 
 /** The land that exposed this. Permanent history, so the refs are stable. */
-const MERGE_BASE_REF = "87eb8cb2^";
-const MERGE_HEAD_REF = "a880669f";
+const MERGE_BASE_REF = "76704c77^";
+const MERGE_HEAD_REF = "f70ff3db";
 
 function declaredWorkspaceDependencies(pkgDir: string): string[] {
   const manifestPath = join(REPO_ROOT, pkgDir, "package.json");

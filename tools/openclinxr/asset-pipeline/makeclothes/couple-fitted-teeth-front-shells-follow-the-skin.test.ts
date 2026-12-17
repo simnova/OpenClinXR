@@ -33,7 +33,7 @@ import {
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, "../../../..");
 const SHIPPED = path.join(REPO, "apps/ui-xr/public/generated-humanoids");
-const AISHA_DEFECT_REF = "6b09d1588";
+const AISHA_DEFECT_REF = "4c7694ea7";
 const VISEMES = ["viseme_aa", "viseme_E", "viseme_I", "viseme_O", "viseme_U", "viseme_FF", "viseme_PP"];
 const KNOWN_GOOD = [
   "mpfb-clinical-nurse-adult",
@@ -125,7 +125,7 @@ async function readTeethSkin(glb: string): Promise<TeethSkinRead> {
 function materializeAishaDefectFixture(): { dir: string; glb: string } {
   const dir = mkdtempSync(path.join(tmpdir(), `openclinxr-aisha-defect-${process.pid}-`));
   const glb = path.join(dir, "mpfb-ob-patient-aisha.glb");
-  // The defect fixture is Aisha as shipped before her Anny rebuild (dcb28bb4a).
+  // The defect fixture is Aisha as shipped before her Anny rebuild (2e4080d68).
   const bytes = execFileSync(
     "git",
     ["show", `${AISHA_DEFECT_REF}:apps/ui-xr/public/generated-humanoids/mpfb-ob-patient-aisha.glb`],

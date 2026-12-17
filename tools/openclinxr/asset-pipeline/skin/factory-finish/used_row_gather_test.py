@@ -96,12 +96,12 @@ class UsedRowGather(unittest.TestCase):
         self.assertIn("abs(x - y) > 1e-6", src)
 
     def test_real_file_mesh4(self):
-        # The pinned bytes are the 2026-10-09 ship of this GLB (56e61d35b); later re-ships
+        # The pinned bytes are the 2026-10-09 ship of this GLB (11fd2e7a3); later re-ships
         # changed mesh 4, so read that blob from git history instead of the working tree.
         import hashlib
         import subprocess
         raw = subprocess.run(
-            ["git", "show", "56e61d35b89c113828239d786fc548791c9c2c2c:apps/ui-xr/public/xr-assets/"
+            ["git", "show", "11fd2e7a30553fbfbb33322537bcb0e4c6e81a58:apps/ui-xr/public/xr-assets/"
              "humanoids/candidates/mpfb-peds-parent-aisha.motion-bind.glb"],
             cwd=HERE.parents[5], check=True, capture_output=True).stdout
         self.assertEqual(hashlib.sha256(raw).hexdigest(),

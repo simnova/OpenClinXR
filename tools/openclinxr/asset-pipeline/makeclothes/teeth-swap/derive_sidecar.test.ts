@@ -82,8 +82,8 @@ describe("pre-image mouth triangle count", () => {
 });
 
 describe("pre-image mouth triangles from --pre-image-revision", () => {
-  // ebe98e0a5 is on main; its partner blob is the teeth swap's recorded input (teethSwapB1.input.sha256).
-  const REV = "ebe98e0a5:apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb";
+  // 7644fff3f is on main; its partner blob is the teeth swap's recorded input (teethSwapB1.input.sha256).
+  const REV = "7644fff3f:apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb";
   const SHA = "f4e9094ebb965e6296867906193df5cc1249dc3b3a55d395ca114e76b6884d67";
 
   it("known-good: the recorded pre-image blob counts 192 teeth and 430 tongue tris", async () => {
@@ -99,7 +99,7 @@ describe("pre-image mouth triangles from --pre-image-revision", () => {
 
 describe("pre-image from --pre-image-file", () => {
   // Same committed blob the revision tests above pin (teethSwapB1.input.sha256).
-  const REV = "ebe98e0a5:apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb";
+  const REV = "7644fff3f:apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb";
   const SHA = "f4e9094ebb965e6296867906193df5cc1249dc3b3a55d395ca114e76b6884d67";
 
   function syntheticPreImage(): { bytes: Buffer; teeth: number; tongue: number } {
@@ -229,7 +229,7 @@ describe("pre-image from --pre-image-file", () => {
     const nodePath = await import("node:path");
     const { createHash } = await import("node:crypto");
     const dir = fs.mkdtempSync(nodePath.join(os.tmpdir(), "p2c2-h2-rev-"));
-    const REV_PIN = "ebe98e0a5:apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb";
+    const REV_PIN = "7644fff3f:apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb";
     const sidecar = nodePath.join(dir, "sidecar.json");
     fs.writeFileSync(sidecar, JSON.stringify({ outputSha256: "old", outputBytes: 1 }));
     const before = fs.readFileSync(sidecar);

@@ -164,7 +164,7 @@ function expectSnippetInFile(label: string, file: string, snippet: string): void
   expect(body.includes(normSrc(snippet)), `${label} missing in ${path.basename(file)}`).toBe(true);
 }
 
-describe("S2 port provenance (sync with arena 57ca31545 or fail)", () => {
+describe("S2 port provenance (sync with arena e60c67ee1 or fail)", () => {
   const measure = path.join(ARENA, "measure.ts");
   const record = path.join(ARENA, "scripts", "record.ts");
   const port = path.join(HERE, "live-stt-plan.ts");

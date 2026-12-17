@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
  * A material-only post-export stage (hair maps: new images + material fields, 0 vertex bytes
  * changed) must not move a geometry pin, while a 1-ULP vertex edit must.
  *
- * (a) PARITY: the digest of `git show 30083bee8:<path>` (pre-maps) equals the digest of the
+ * (a) PARITY: the digest of `git show 1439e023f:<path>` (pre-maps) equals the digest of the
  * shipped file (post-maps) for the three toigo GLBs; the whole-file sha256 pairs must DIFFER.
  * (b) COUNTERWEIGHT 1-ULP: flipping the first X float of accessor 1178 in the shipped
  * family-partner GLB (0xbde64412 -> 0xbde64411) changes the digest.
@@ -25,8 +25,8 @@ import { describe, expect, it } from "vitest";
  */
 
 const REPO = join(import.meta.dirname, "..", "..", "..", "..");
-const PRE_MAPS_REF = "30083bee8";
-const BEFORE_CAST_AGE_FIX_REF = "85f013916";
+const PRE_MAPS_REF = "1439e023f";
+const BEFORE_CAST_AGE_FIX_REF = "e206a186b";
 const GLBS = [
   "apps/ui-xr/public/generated-humanoids/mpfb-peds-patient-child.glb",
   "apps/ui-xr/public/generated-humanoids/mpfb-gown-ed-robert-hayes.glb",
@@ -34,12 +34,12 @@ const GLBS = [
 ] as const;
 const FAMILY_PARTNER = "apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb";
 /** Post-maps side when the live file has since changed geometry on purpose: item 18z94 face-locked the
- * partner's body, so her post-maps bytes are the last ones before it (83fc5095a, eye images only after maps).
- * The 2026-12-14 chest-joint rebind changed the other two; bbe1f5bbb holds their last bytes before it. */
+ * partner's body, so her post-maps bytes are the last ones before it (15045a543, eye images only after maps).
+ * The 2026-12-14 chest-joint rebind changed the other two; d78d602fb holds their last bytes before it. */
 const POST_MAPS_REF: Partial<Record<string, string>> = {
-  [GLBS[0]]: "bbe1f5bbb",
-  [GLBS[1]]: "bbe1f5bbb",
-  [FAMILY_PARTNER]: "83fc5095a",
+  [GLBS[0]]: "d78d602fb",
+  [GLBS[1]]: "d78d602fb",
+  [FAMILY_PARTNER]: "15045a543",
 };
 
 type TestAccessor = {
@@ -144,7 +144,7 @@ describe("a material-only stage repins no geometry file", () => {
   });
 
   it("(b) COUNTERWEIGHT: a 1-ULP vertex edit moves the digest", () => {
-    // This fixture derives from the partner as shipped before the cast-age-fix rebuild (85f013916).
+    // This fixture derives from the partner as shipped before the cast-age-fix rebuild (e206a186b).
     const orig = gitShow(FAMILY_PARTNER, BEFORE_CAST_AGE_FIX_REF);
     const { jsonLen, doc } = parseGlb(orig);
     const acc = doc.accessors?.[1178];
@@ -246,7 +246,7 @@ describe("a material-only stage repins no geometry file", () => {
   });
 
   it("(cw3) COUNTERWEIGHT: a sparse override on a dense POSITION moves the digest", () => {
-    // This fixture derives from the partner as shipped before the cast-age-fix rebuild (85f013916).
+    // This fixture derives from the partner as shipped before the cast-age-fix rebuild (e206a186b).
     const orig = gitShow(FAMILY_PARTNER, BEFORE_CAST_AGE_FIX_REF);
     const { binLen, doc } = parseGlb(orig);
     const editedDoc = JSON.parse(JSON.stringify(doc)) as TestDoc;

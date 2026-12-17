@@ -90,9 +90,9 @@ test('actual selected store callback returns refusal without running ordinary fa
 import { execFileSync } from 'node:child_process';
 test('negative actual pre-bridge334 Main is refused by identical new consumed-host oracle',()=>{
  // Genuine Git blob for frozen pre-bridge Main sample
- // (commit 3345167e003f5239e9396f42cfeb3ddd634d5438); no fs fixture dependency.
- const old=execFileSync("git",["show","3345167e003f5239e9396f42cfeb3ddd634d5438:apps/ui-xr/src/main.ts"],{cwd:root,encoding:"utf8",maxBuffer:4*1024*1024});
+ // (commit 195e9b3cdcabc8dffc7066018cb48c0345e1e6ce); no fs fixture dependency.
+ const old=execFileSync("git",["show","195e9b3cdcabc8dffc7066018cb48c0345e1e6ce:apps/ui-xr/src/main.ts"],{cwd:root,encoding:"utf8",maxBuffer:4*1024*1024});
  assert.equal(Buffer.byteLength(old,'utf8'), 231824, 'frozen old-Main input is exactly 231824 bytes');
- assert.equal(createHash('sha256').update(old,'utf8').digest('hex'), 'a264e79b35061784998579bd19c2547e18802acf74c40a5b24034bec77e6c522', 'frozen old-Main input hash pins commit 3345167e');
+ assert.equal(createHash('sha256').update(old,'utf8').digest('hex'), 'a264e79b35061784998579bd19c2547e18802acf74c40a5b24034bec77e6c522', 'frozen old-Main input hash pins commit 195e9b3c');
  assert.throws(()=>assertHost(old),/closed exact method bindings|selected bundle/);
 });

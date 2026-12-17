@@ -110,7 +110,7 @@ describe("supine multi-region anatomical contact", () => {
  * that path. The re-shipped child overlaps by 8.1-8.3 cm, which is outside the arm's reach annulus, so the
  * garment-lane path tests read these bytes and the shipped child's measured state is pinned separately.
  */
-const PRE_RESHIP_CHILD = "mpfb-peds-patient-child.glb@19412d268";
+const PRE_RESHIP_CHILD = "mpfb-peds-patient-child.glb@37e449dd0";
 const REPO_ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
 
 function glbBytes(asset: string): Buffer {

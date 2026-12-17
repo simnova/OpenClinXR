@@ -10,7 +10,7 @@
       "--actor-role",
       "patient"
     ],
-    "provenance": "Actor identity comes from packages/openclinxr/scenario-fixtures/src/peds-fever.ts and the peds_fever_v1 learner-runtime bundle; the current sidecar lacks command, so materialize argv comes from the shipped sidecar at 078d96a2 and matches its current sourceNotes reference/role."
+    "provenance": "Actor identity comes from packages/openclinxr/scenario-fixtures/src/peds-fever.ts and the peds_fever_v1 learner-runtime bundle; the current sidecar lacks command, so materialize argv comes from the shipped sidecar at 4b854468 and matches its current sourceNotes reference/role."
   },
   "stages": [
     {

@@ -76,11 +76,11 @@ describe("bilabial-stop acoustic correction", () => {
     expect(cue?.endS).toBeCloseTo(1.45, 2);
   });
 
-  it("changes only the carved boundaries: +1 FF cue, b9e0e93a6 corrections intact", () => {
+  it("changes only the carved boundaries: +1 FF cue, 38ffdf1f0 corrections intact", () => {
     const plain = mapRhubarbTrack(step3Doc);
     const mapped = mapRhubarbTrack(step3Doc, step3Wav());
     expect(mapped.length).toBe(plain.length + 1);
-    // b9e0e93a6 corrections intact: /b/ G cue relabelled PP ending at its
+    // 38ffdf1f0 corrections intact: /b/ G cue relabelled PP ending at its
     // burst, /p/ PP cue extended to its burst.
     const pp248 = mapped.find((entry) => Math.abs(entry.startS - 2.48) < 1e-9);
     expect(pp248?.viseme).toBe("PP");
@@ -100,7 +100,7 @@ describe("bilabial-stop acoustic correction", () => {
     expect(ff.endS).toBeGreaterThanOrEqual(0.38);
     expect(ff.endS).toBeLessThanOrEqual(0.5);
     const before = new Map(plain.map((cue) => [cue.startS, cue] as const));
-    // Starts moved by the b9e0e93a6 closure correction (asserted above) or
+    // Starts moved by the 38ffdf1f0 closure correction (asserted above) or
     // the frication carve (asserted below): excluded from the generic loop.
     const moved = new Map([
       [1.33, { viseme: "PP", endS: 1.45 }],

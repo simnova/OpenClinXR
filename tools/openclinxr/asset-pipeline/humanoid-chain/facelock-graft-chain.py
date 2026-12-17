@@ -35,13 +35,13 @@ RECON_TOOL = "tools/openclinxr/asset-pipeline/humanoid-chain/body_recon.py"
 # the shipped body.
 # lock_radius_mm (item 18z93): lock only head vertices within this radius of an eye joint; the whole-head lock put
 # the ED station over its 180,000-triangle budget.
-ACTORS = {"mpfb-peds-nurse-kevin": {"undecimated": "435d85314", "ratio": "0.3", "lash_pre": "8108f27c0",
-                                    "lash_src": "59980e7f6^"},
+ACTORS = {"mpfb-peds-nurse-kevin": {"undecimated": "ccaa58b27", "ratio": "0.3", "lash_pre": "b9492ebb8",
+                                    "lash_src": "1d85ec92f^"},
           "mpfb-family-partner-adult": {"recon": "tools/openclinxr/asset-pipeline/humanoid-chain/"
                                                  "partner-body-recon-0f460d098.json",
                                         "ratio": "0.4", "error": "0.001", "lock_radius_mm": "22",
-                                        "lash_pre": "83fc5095a",
-                                        "lash_src": "59980e7f6^"}}
+                                        "lash_pre": "15045a543",
+                                        "lash_src": "1d85ec92f^"}}
 CS = {5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4}
 NC = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 ROOT = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True,
@@ -226,7 +226,7 @@ def graft(pre_raw, rung_raw, lash_raw, in_place=False):
     ldoc, lblob = parse(lash_raw)
     out = Out(doc, blob)
     body, rbody = doc["meshes"][mesh_index(doc, is_body)], rdoc["meshes"][mesh_index(rdoc, is_body)]
-    # 8 primitives before S9 (881b3c781); S9 appends prims 8-10 that index hidden-prim vertices only
+    # 8 primitives before S9 (d4613722a); S9 appends prims 8-10 that index hidden-prim vertices only
     assert len(rbody["primitives"]) == 8 and len(body["primitives"]) in (8, 11), len(body["primitives"])
     assert body.get("extras", {}).get("targetNames") == rbody.get("extras", {}).get("targetNames")
     old, new = body["primitives"][0], rbody["primitives"][0]

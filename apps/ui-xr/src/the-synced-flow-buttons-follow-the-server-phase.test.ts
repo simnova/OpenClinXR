@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { startEncounterSyncFromUrl, writeSyncedDoorwayEyebrow as writeEyebrowThrough } from "@openclinxr/xr-sync-client/headset";
 import { describe, expect, it } from "vitest";
 
-// C57 RED (main.ts lines cited at origin/main 087f061e7): while the shell is joined to a synced rotation, "End encounter / start note"
+// C57 RED (main.ts lines cited at origin/main 85e4ea7cf): while the shell is joined to a synced rotation, "End encounter / start note"
 // (#end-encounter-button, handler main.ts:1735-1737) and "Submit note / next encounter" (#submit-note-button, handler :1739-1741) act only in
 // the server phase they belong to. Flag writers are main.ts:1889-1890 (updateExamFlowEvidence, run every animation frame). Contract:
 //  - `syncedServerPhase` (module-level string, "" = not synced) replaces the boolean `syncedPhase`; onPhase (C55') sets it to the phase.
@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 // source and run against stand-in elements, driven by the real xr-sync-client.
 const SRC = fileURLToPath(new URL(".", import.meta.url));
 const MAIN = readFileSync(SRC + "main.ts", "utf8");
-const MAIN_LINES_AT_BASE = 4720; // origin/main 0152d3bd4: card tsk_bf84681b185c6766 imports the eyebrow writer on the existing xr-sync-client/headset line (+0); 4724 after B'' tsk_0d56fb3d8be0c6d7 onTopicMenu own line (C49); 4719 after W0-CAM-P (latch +9, staged-actor hold +7, R-c deleted 21 dead lines, fences moved to live calls); 4720 after XS-READY F2 server clock writer (tsk_4ff44b72ce024060)
+const MAIN_LINES_AT_BASE = 4720; // origin/main 62e2ae56f: card tsk_bf84681b185c6766 imports the eyebrow writer on the existing xr-sync-client/headset line (+0); 4724 after B'' tsk_0d56fb3d8be0c6d7 onTopicMenu own line (C49); 4719 after W0-CAM-P (latch +9, staged-actor hold +7, R-c deleted 21 dead lines, fences moved to live calls); 4720 after XS-READY F2 server clock writer (tsk_4ff44b72ce024060)
 const flush = async (): Promise<void> => { for (let i = 0; i < 12; i += 1) await Promise.resolve(); };
 const ONPHASE = /onPhase: \(phase, remaining\) => \{\n([\s\S]*?)\n  \},\n/u;
 const END_LINES = MAIN.split("\n").filter((line) => /\bendEncounterButton\.disabled =/u.test(line));
