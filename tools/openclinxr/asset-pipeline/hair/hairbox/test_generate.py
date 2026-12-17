@@ -18,7 +18,9 @@ sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "strand-hair"))
 
 import generate as gen  # noqa: E402
+import hair_groom as hg  # noqa: E402
 import hairbox as hb  # noqa: E402
+import numpy as np  # noqa: E402
 import short_cut as sc  # noqa: E402
 
 FAILS = []
@@ -154,12 +156,16 @@ def test_short_family():
     want = {
         "crop": (CROP, 0.024, 0.008, 0.005, 0.0012),
         "side-swept": (SIDE_SWEPT, 0.038, 0.011, 0.006, 0.0012),
-        "coils": (COILS, 0.016, 0.009, 0.005, 0.0016),
+        # A9 coils: legacy curl zeroed and frizz 0.20 mm in the effective recipe;
+        # the tracked CUTS entry itself is never mutated.
+        "coils": (COILS, 0.016, 0.009, 0.005, 0.0002),
     }
     for cut_key, (request, top, side, nape, frizz) in want.items():
         recipe = gen.resolve_recipe(dict(request))
+        want_cut = (dict(sc.CUTS[cut_key], curl=0.0, frizz=0.0002)
+                    if cut_key == "coils" else sc.CUTS[cut_key])
         check(recipe["kind"] == "short" and recipe["cut"] == cut_key
-              and recipe["cut_params"] == sc.CUTS[cut_key],
+              and recipe["cut_params"] == want_cut,
               f"{cut_key}: canonical description resolves to tracked CUTS[{cut_key!r}] parameters")
         check(recipe["cut_params"]["top"] == top and recipe["cut_params"]["side"] == side
               and recipe["cut_params"]["nape"] == nape,
@@ -178,6 +184,17 @@ def test_short_family():
               and recipe["color_source"] == "request_override"
               and recipe["description"] == request["description"],
               f"{cut_key}: seed/colour/original description recorded in the recipe")
+        if cut_key == "coils":
+            curl = recipe.get("curl") or {}
+            check(curl.get("radius_m") == 0.0035 and curl.get("period_m") == 0.011
+                  and curl.get("min_arc_m") == 0.015 and curl.get("legacy_curl_m") == 0.0
+                  and "hair_groom.py:1011" in curl.get("phase_method", "")
+                  and curl.get("source") == "playbook.json lexicon.curl.tight",
+                  "coils: tracked tight curl (0.0035/0.011), coherent phase method, 15 mm eligibility, legacy curl 0")
+            check(sc.CUTS["coils"]["curl"] == 0.0016 and sc.CUTS["coils"]["frizz"] == 0.0016,
+                  "coils: tracked short_cut CUTS entry is not mutated by recipe resolution")
+        else:
+            check(recipe.get("curl") is None, f"{cut_key}: no Hairbox curl spec (unchanged)")
     recipes = {k: gen.resolve_recipe(dict(v[0])) for k, v in want.items()}
     check(len({json.dumps(r, sort_keys=True) for r in recipes.values()}) == 3,
           "the three canonical short recipes are pairwise distinct")
@@ -429,11 +446,37 @@ def test_deterministic_small_builds():
     check(ss1 != lc1, "SS and LC small builds differ (length and part are composed, not copied)")
 
 
+def test_coherent_curl_helper():
+    """_apply_coherent_curl: arc eligibility, root preservation, seeded replay."""
+    spec = gen.resolve_recipe(dict(COILS))["curl"]
+    shell = hg.ShellSkull(np.array([0.09, 0.11, 0.10]), (0.0, 0.0, 0.0), np.ones((36, 72)))
+    root = np.array([0.0, 0.09, 0.05])
+    direction = np.array([0.2, 1.0, 0.3])
+    direction = direction / np.linalg.norm(direction)
+    long_guide = root + np.outer(np.arange(10) * 0.003, direction)    # 27 mm arc
+    short_guide = root + np.outer(np.arange(10) * 0.001, direction)   # 9 mm arc
+    points = np.array([long_guide, short_guide])
+    out, eligible = gen._apply_coherent_curl(points, shell, spec, np.random.default_rng(7))
+    check(list(eligible) == [True, False],
+          "coherent curl: only guides over the 15 mm arc are eligible")
+    check(np.array_equal(out[:, 0], points[:, 0]),
+          "coherent curl: roots are unchanged")
+    check(np.array_equal(out[1], points[1]),
+          "coherent curl: ineligible (tapered-edge) guides are unchanged")
+    check(float(np.abs(out[0] - points[0]).max()) > 0.001 and np.isfinite(out).all(),
+          "coherent curl: eligible guide gains finite helical curvature")
+    replay, _ = gen._apply_coherent_curl(points, shell, spec, np.random.default_rng(7))
+    check(np.array_equal(replay, out), "coherent curl: same seed replays byte-identically (helper level)")
+    other, _ = gen._apply_coherent_curl(points, shell, spec, np.random.default_rng(8))
+    check(not np.array_equal(other, out), "coherent curl: a different seed changes the curl")
+
+
 def main():
     test_matrix_recipes()
     test_long_back_envelope()
     test_a1_ss_params_and_crop_preserved()
     test_short_family()
+    test_coherent_curl_helper()
     test_aliases_and_reordering()
     test_seed_and_colour_propagation()
     test_unsupported_rejected()

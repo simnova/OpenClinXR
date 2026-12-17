@@ -53,7 +53,11 @@ existing hair_groom style defaults via hairbox.initial_params.
 
 Both paths write through bake_hair.write_cxrhair and finish through
 ship_strand_hair.finish (straight: smooth 25, clearance 0.0025 m, frizz 0.0012;
-short cuts: smooth 0, clearance 0.0004 m, frizz from CUTS). Unbounded LOD distance stays
+short cuts: smooth 0, clearance 0.0004 m, frizz from the recipe). The coils cut
+is composed (A9): short_cut growth runs with its legacy per-guide curl zeroed,
+then the existing Hairbox helical curl (playbook lexicon.curl.tight, spatially
+coherent phase, hair_groom.apply_curl) is applied to guides longer than 15 mm
+and frizz is 0.0002 m in the recipe, the writer and the finisher. Unbounded LOD distance stays
 binary infinity in the .cxrhair and is JSON null in manifests, which are serialized
 with allow_nan=False. No existing .cxrhair is ever loaded, and no actor name selects
 a style. Each output directory holds hair.cxrhair, manifest.json and strand-hair.json.
@@ -85,8 +89,24 @@ import interpret as interp_mod  # noqa: E402
 import ship_strand_hair as ship  # noqa: E402
 import short_cut as sc  # noqa: E402
 
-GENERATOR_VERSION = "generate-2"
+GENERATOR_VERSION = "generate-3"
 CROP_DESCRIPTION = "short tapered crop with close sides and a short nape"
+
+# Coils composition (A9): the tracked playbook tight-curl parameters are applied
+# by the existing hair_groom.apply_curl with its spatially coherent phase
+# (hair_groom.py:1011) instead of short_cut's independent per-guide legacy curl,
+# which cancels between neighbouring guides when children blend them. Only
+# guides whose uncurlled arc exceeds the minimum are curled, so tapered edges
+# keep their short-cut growth; frizz drops to 0.20 mm so the shader frizz no
+# longer overwhelms the structured guide curvature.
+COILS_FRIZZ_M = 0.0002
+COILS_CURL_MIN_ARC_M = 0.015
+COILS_PHASE_METHOD = (
+    "hair_groom.py:1011 spatial phase: "
+    "ph = 2*pi*((2.3*u0+1.7*u2+1.1*u1) % 1.0) + rng.normal(0, 0.35), "
+    "radius * rng.uniform(0.85, 1.15), period * rng.uniform(0.92, 1.08), "
+    "u = unscaled ShellSkull.unit(root) from hg.build_shell"
+)
 
 # Short-family cut phrases (normalized forms: lowercase, hyphens/underscores as
 # spaces) mapping onto the tracked strand-hair/short_cut.py CUTS keys. The first
@@ -541,6 +561,25 @@ def resolve_recipe(request):
     if short is not None:
         cut_key, colour, colour_source = short
         cut = dict(sc.CUTS[cut_key])
+        curl_spec = None
+        if cut_key == "coils":
+            # Effective coils parameters: lengths/lift/sweep/clump/root sampling
+            # stay the tracked CUTS values; the legacy independent-phase curl is
+            # zeroed (growth receives a copy with curl=0) and frizz becomes
+            # 0.0002 m everywhere. The replacement curl is the tracked playbook
+            # tight curl applied later by hg.apply_curl (see _apply_coherent_curl).
+            tight = playbook["lexicon"]["curl"]["tight"]
+            cut = dict(cut, curl=0.0, frizz=COILS_FRIZZ_M)
+            curl_spec = {
+                "source": "playbook.json lexicon.curl.tight",
+                "radius_m": float(tight["radius"]),
+                "period_m": float(tight["period"]),
+                "phase_method": COILS_PHASE_METHOD,
+                "min_arc_m": COILS_CURL_MIN_ARC_M,
+                "legacy_curl_m": 0.0,
+                "projection": "unscaled ShellSkull returned by hg.build_shell "
+                              "(serialized SKUL keeps the 0.92 radius correction separately)",
+            }
         recipe = dict(base)
         recipe.update({
             "kind": "short",
@@ -561,6 +600,8 @@ def resolve_recipe(request):
             "hairline_bins": [-2.0] * 16,
             "finishing": {"smooth": 0, "clearance_m": 0.0004, "frizz": cut["frizz"]},
         })
+        if curl_spec is not None:
+            recipe["curl"] = curl_spec
         return recipe
     interp = interp_mod.interpret(str(description), playbook)
     axes, style = _compile_straight_axes(str(description), playbook, interp, color_override)
@@ -626,6 +667,29 @@ def _load_json(path):
         return json.load(f)
 
 
+def _apply_coherent_curl(points, shell, spec, rng):
+    """Apply hg.apply_curl to guides whose uncurlled arc exceeds spec min_arc_m.
+
+    Replicates hair_groom.groom's curl call (hair_groom.py:1007-1013) exactly:
+    coherent spatial phase from the root's ellipsoid-unit coordinates, seeded
+    phase jitter, and per-guide radius/period variation drawn in that order.
+    `shell` is the unscaled ShellSkull from hg.build_shell, used for curl
+    projection only. Roots are never moved (apply_curl starts at the root).
+    Returns (curled_points, eligible_mask).
+    """
+    pts = np.array(points, float)
+    arc = np.linalg.norm(np.diff(pts, axis=1), axis=2).sum(axis=1)
+    eligible = arc > float(spec["min_arc_m"])
+    out = pts.copy()
+    for i in np.flatnonzero(eligible):
+        u = shell.unit(pts[i, 0])
+        ph = 2 * np.pi * ((2.3 * u[0] + 1.7 * u[2] + 1.1 * u[1]) % 1.0) + rng.normal(0, 0.35)
+        out[i] = hg.apply_curl(shell, pts[i],
+                               float(spec["radius_m"]) * rng.uniform(0.85, 1.15),
+                               float(spec["period_m"]) * rng.uniform(0.92, 1.08), ph)
+    return out, eligible
+
+
 def generate(request_path, out_dir):
     t0 = time.time()
     # Deterministic build regardless of shell env used for hairbox A/B experiments.
@@ -674,18 +738,38 @@ def generate(request_path, out_dir):
         else:
             cut = dict(recipe["cut_params"])
             rng = np.random.default_rng(int(recipe["seed"]))
-            points, children, info = sc.build_crop(glb, triangles, head_to_model, cut, rng)
+            # Coils: growth receives a copy with the legacy independent-phase
+            # curl zeroed (no double curling); the coherent Hairbox curl below
+            # replaces it. Children/roots are sampled inside build_crop from
+            # the same RNG sequence either way, so they are unchanged.
+            build_cut = dict(cut)
+            if recipe["cut"] == "coils":
+                build_cut["curl"] = 0.0
+            points, children, info = sc.build_crop(glb, triangles, head_to_model, build_cut, rng)
             radii = np.array(head.radii, float)
             shell = hg.build_shell(head.head_vertices, head.head_triangles, radii,
                                    (0.0, 0.0, 0.0), inset=hb.SHELL_INSET)
             # Legacy 0.92 radius correction on the SKUL radii, SHEL k unchanged (as short_cut packed it).
             skull = hg.ShellSkull(radii * recipe["skull_radius_scale"], (0.0, 0.0, 0.0), shell.k)
+            curl_info = None
+            if recipe["cut"] == "coils":
+                # Curl projection uses the actual unscaled ShellSkull above;
+                # the serialized 0.92-corrected skull stays separate.
+                points, eligible = _apply_coherent_curl(points, shell, recipe["curl"], rng)
+                curl_info = dict(recipe["curl"])
+                curl_info.update({
+                    "eligible_guides": int(eligible.sum()), "guides": int(len(eligible)),
+                    "eligible_fraction": float(eligible.mean()),
+                    "seed": int(recipe["seed"]), "generator_version": GENERATOR_VERSION,
+                })
             bh.write_cxrhair(raw_path, points, children, sc.bake_lods(), recipe["base_width_m"],
                              recipe["tip_width"], recipe["clump"], recipe["frizz"],
                              skull=(skull, np.array(recipe["hairline_bins"], float), 0.9))
             build_params = {"cut": cut, "info": info,
                             "intake_radii_m": _jsonable(radii),
                             "skull_radii_m": _jsonable(radii * recipe["skull_radius_scale"])}
+            if curl_info is not None:
+                build_params["curl"] = _jsonable(curl_info)
             counts = {"guides": int(info["guides"]), "children": int(info["children"]),
                       "points": int(recipe["points"])}
             fin = recipe["finishing"]
