@@ -47,6 +47,8 @@ export type ParityStrandAttachOptions = {
   /** A31: shared transport mode passthrough. */
   transportMode?: import("../strand-hair/hair-multiple-scattering.js").TransportMode | undefined;
   transportOrders?: number | undefined;
+  transportCellM?: number | undefined;
+  transportOriginShiftM?: readonly [number, number, number] | undefined;
   /** A28: explicit body-capsule provider (clinic replay). */
   bodyCapsulesOverride?: import("../strand-hair/strand-hair-colliders.js").StrandHairCapsuleProvider | undefined;
 };
@@ -87,6 +89,8 @@ export async function attachParityStrandHair(
     clusterVisibility: options.clusterVisibility,
     transportMode: options.transportMode,
     transportOrders: options.transportOrders,
+    transportCellM: options.transportCellM,
+    transportOriginShiftM: options.transportOriginShiftM,
     bodyCapsulesOverride: options.bodyCapsulesOverride,
     glbKey: actorFile,
     sourceAttachmentSha256: sha256Hex(indexBytes),

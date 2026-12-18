@@ -1198,6 +1198,64 @@ describe("A29 frozen snapshot install + density provenance", () => {
     hair.dispose();
   });
 
+  it("A36: setTransportVariant re-solves at 5mm/shifted grids, bumps revision, repoints slots and resets", () => {
+    const data = parseStrandHair(tinyFile());
+    const hair = createStrandHair(data, {
+      color: "#927a5e", shading: "advanced", fibreMaterial: pigmentRecord(),
+    });
+    const scene = new Scene();
+    scene.add(new AmbientLight(new Color(1, 1, 1), 2));
+    const head = new Object3D();
+    head.add(hair.object);
+    scene.add(head);
+    scene.updateMatrixWorld(true);
+    hair.installFrozenGuides({ guides: Float32Array.from(data.guides), bodyProjection: 0 });
+    const api = hair.setTransportVariant;
+    expect(api).toBeTruthy();
+    const d0 = hair.diagnostics();
+    const r0 = d0.transportRevision;
+    const g0 = d0.indirectGrid as { cellM: number; nx: number };
+    expect(g0.cellM).toBeCloseTo(0.01, 12);
+    // 5 mm variant: finer grid, revision bump, slot uniforms repointed.
+    const r1 = api!({ cellM: 0.005 });
+    expect(r1.revision).toBeGreaterThan(r0);
+    expect(hair.diagnostics().transportRevision).toBe(r1.revision);
+    expect(r1.grid.cellM).toBeCloseTo(0.005, 12);
+    expect(r1.grid.nx).toBeGreaterThan(g0.nx);
+    const mat1 = (lodMeshesOf(hair)[0] as never as { material: { uniforms: Record<string, { value: { image: { width: number } } }> } }).material;
+    expect(mat1.uniforms["uIndirectTex"]?.value.image.width).toBe(r1.grid.nx);
+    // Energy still balances on the variant solve.
+    for (let c = 0; c < 3; c++) {
+      const inj = r1.energy?.injected[c] as number;
+      expect(Math.abs((r1.energy?.residual[c] as number) / inj)).toBeLessThanOrEqual(0.01);
+    }
+    // Shifted variant: min moves by exactly the shift; constant control binds + records.
+    const r2 = api!({ originShiftM: [-0.005, 0, 0] });
+    expect(r2.grid.min[0]).toBeCloseTo((d0.indirectGrid?.min[0] as number) - 0.005, 9);
+    const r3 = api!({ constantFromField: true });
+    expect(r3.constantIndirectRgb).not.toBeNull();
+    expect(hair.diagnostics().transportConstantIndirectRgb).toEqual(r3.constantIndirectRgb);
+    expect(hair.diagnostics().transportCacheKey).toContain("constant=");
+    // Stale/invalid variants fail closed without bumping the revision.
+    const revNow = hair.diagnostics().transportRevision;
+    expect(() => api!({ cellM: 0 })).toThrow(/cellM/);
+    expect(() => api!({ boundaryRadianceAxes: [[0, 0, 0]] })).toThrow(/6 axes/);
+    expect(() => api!({ constantIndirectRgb: [-1, 0, 0] })).toThrow(/constantIndirectRgb/);
+    expect(hair.diagnostics().transportRevision).toBe(revNow);
+    // Reset restores the production grid/key shape and clears the constant.
+    const r4 = api!(null);
+    expect(r4.grid.cellM).toBeCloseTo(0.01, 12);
+    expect(r4.constantIndirectRgb).toBeNull();
+    expect(hair.diagnostics().transportConstantIndirectRgb).toBeNull();
+    expect(hair.diagnostics().transportRevision).toBeGreaterThan(revNow);
+    // A36 diagnostic modes exist in the fragment shader (capture-only).
+    const f = (lodMeshesOf(hair)[0] as never as { material: { fragmentShader: string } }).material.fragmentShader;
+    for (const needle of ["dbg == 20", "dbg == 21", "dbg == 22", "dbg == 23", "dbg == 24", "dbg == 26"]) {
+      expect(f).toContain(needle);
+    }
+    hair.dispose();
+  });
+
   it("A31: forward transport mode is recorded as the A30 control", () => {
     const hair = createStrandHair(parseStrandHair(tinyFile()), {
       color: "#927a5e", shading: "advanced", fibreMaterial: pigmentRecord(), transportMode: "forward",

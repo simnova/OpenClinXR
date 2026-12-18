@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   binDirectionalSamplesToAxes,
   coarsenKappaField,
+  regridKappaField,
   sampleTransportMeanAt,
   singleScatteringAlbedo,
   solveMultipleScattering,
@@ -258,5 +259,88 @@ describe("A31 field coarsening and binning", () => {
     expect(transportFieldCacheKey({ ...base, materialHash: "m2" })).not.toBe(k);
     expect(transportFieldCacheKey({ ...base, lightingSignature: "l2" })).not.toBe(k);
     expect(transportFieldCacheKey({ ...base, transformSignature: "t2" })).not.toBe(k);
+  });
+
+  it("A36 cache key changes with cell, origin shift and constant field (stale-field guard)", () => {
+    const base = { guideSha1: "g1", materialHash: "m1", lightingSignature: "l1", transformSignature: "t1" };
+    const k = transportFieldCacheKey(base);
+    expect(transportFieldCacheKey({ ...base })).toBe(k);
+    expect(transportFieldCacheKey({ ...base, cellM: 0.005 })).not.toBe(k);
+    expect(transportFieldCacheKey({ ...base, originShiftM: [-0.005, 0, 0] as [number, number, number] })).not.toBe(k);
+    expect(transportFieldCacheKey({ ...base, originShiftM: [0, -0.005, 0] as [number, number, number] })).not.toBe(k);
+    expect(transportFieldCacheKey({ ...base, originShiftM: [0, 0, -0.005] as [number, number, number] })).not.toBe(k);
+    expect(transportFieldCacheKey({ ...base, constantIndirectRgb: [0.1, 0.2, 0.3] as [number, number, number] })).not.toBe(k);
+    expect(() => transportFieldCacheKey({ ...base, cellM: 0 })).toThrow(/cellM/);
+    expect(() => transportFieldCacheKey({ ...base, originShiftM: [Number.NaN, 0, 0] as [number, number, number] })).toThrow(/originShiftM/);
+  });
+});
+
+describe("A36 regridKappaField grid-phase conservation", () => {
+  const fine = (): { kappa: Float32Array; grid: DensityGridSpec } => {
+    const grid: DensityGridSpec = { min: [-0.02, 0.01, -0.03], cell: 0.005, nx: 9, ny: 7, nz: 11 };
+    const kappa = new Float32Array(grid.nx * grid.ny * grid.nz);
+    for (let i = 0; i < kappa.length; i++) kappa[i] = ((i * 37) % 13) * 2.5 + (i % 3);
+    return { kappa, grid };
+  };
+  const integrated = (kappa: Float32Array, cell: number): number => {
+    let s = 0;
+    for (const v of kappa) s += v;
+    return s * cell ** 3;
+  };
+
+  it("shift-0 10mm regrid equals coarsenKappaField exactly", () => {
+    const { kappa, grid } = fine();
+    const a = regridKappaField(kappa, grid, 0.01);
+    const b = coarsenKappaField(kappa, grid, 0.01);
+    expect(a.grid).toEqual(b.grid);
+    expect(Array.from(a.kappa)).toEqual(Array.from(b.kappa));
+  });
+
+  it("5mm identity regrid copies the fine field", () => {
+    const { kappa, grid } = fine();
+    const r = regridKappaField(kappa, grid, 0.005);
+    expect(r.grid).toEqual(grid);
+    expect(Array.from(r.kappa)).toEqual(Array.from(kappa));
+  });
+
+  it("conserves integrated extinction for every −5mm axis shift and xyz", () => {
+    const { kappa, grid } = fine();
+    const want = integrated(kappa, grid.cell);
+    const shifts: [number, number, number][] = [
+      [-0.005, 0, 0], [0, -0.005, 0], [0, 0, -0.005], [-0.005, -0.005, -0.005],
+    ];
+    for (const shift of shifts) {
+      const r = regridKappaField(kappa, grid, 0.01, shift);
+      expect(Math.abs(integrated(r.kappa, r.grid.cell) - want) / want).toBeLessThan(1e-5);
+      expect(r.grid.min[0]).toBeCloseTo((grid.min[0] as number) + (shift[0] as number), 12);
+      expect(r.grid.min[1]).toBeCloseTo((grid.min[1] as number) + (shift[1] as number), 12);
+      expect(r.grid.min[2]).toBeCloseTo((grid.min[2] as number) + (shift[2] as number), 12);
+      // padded domain covers every fine cell centre (no clamped drop)
+      expect((r.grid.min[0] as number) + r.grid.nx * r.grid.cell)
+        .toBeGreaterThanOrEqual((grid.min[0] as number) + grid.nx * grid.cell - 1e-12);
+    }
+  });
+
+  it("refuses a shift that does not fit and non-finite shifts (no silent clamp)", () => {
+    const { kappa, grid } = fine();
+    expect(() => regridKappaField(kappa, grid, 0.01, [0.05, 0, 0])).toThrow(/does not fit/);
+    // A positive shift can orphan leading fine centres: refused, never clamped.
+    expect(() => regridKappaField(kappa, grid, 0.01, [0.005, 0, 0])).toThrow(/fell outside/);
+    expect(() => regridKappaField(kappa, grid, 0.01, [Number.NaN, 0, 0])).toThrow(/origin shift/);
+    expect(() => regridKappaField(kappa, grid, 0)).toThrow(/target cell/);
+  });
+
+  it("shifted solves still balance energy to roundoff", () => {
+    const { kappa, grid } = fine();
+    for (const shift of [[0, 0, 0], [-0.005, 0, 0], [-0.005, -0.005, -0.005]] as [number, number, number][]) {
+      const coarse = regridKappaField(kappa, grid, 0.01, shift);
+      const f = solveMultipleScattering({
+        densityKappa: coarse.kappa, grid: coarse.grid, boundaryRadianceAxes: WHITE, albedo: [0.8, 0.7, 0.6], orders: 3,
+      });
+      for (let c = 0; c < 3; c++) {
+        const inj = f.energy.injected[c] as number;
+        expect(Math.abs(f.energy.residual[c] as number) / Math.max(Math.abs(inj), 1e-30)).toBeLessThan(1e-7);
+      }
+    }
   });
 });

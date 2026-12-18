@@ -2,7 +2,7 @@ import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain
 import { describe, expect, it } from "vitest";
 import { resolveFibreMaterialFromPigment, selectSeededPigment } from "./fibre-material.js";
 import { requestedHairShading } from "./hair-shading-request.js";
-import { caseHairPigmentForActor, hostDrawsStrandHair } from "./load-strand-hair.js";
+import { caseHairPigmentForActor, hostDrawsStrandHair, parseTransportCellParam, parseTransportShiftParam } from "./load-strand-hair.js";
 
 const gpu = () => "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max)";
 const serverGpu = () => "NVIDIA GeForce RTX 4090/PCIe/SSE2";
@@ -30,6 +30,20 @@ describe("requestedHairShading (A26 opt-in)", () => {
     expect(requestedHairShading("?hair=strand&hairShading=legacy")).toBe("legacy");
     expect(requestedHairShading("?hair=strand&hairShading=Advanced")).toBe("legacy");
     expect(requestedHairShading("?hair=cards&hairShading=advanced")).toBe("advanced");
+  });
+});
+
+describe("A36 transport grid QS params", () => {
+  it("parses cell/shift in millimetres and refuses out-of-range values", () => {
+    expect(parseTransportCellParam("")).toBeUndefined();
+    expect(parseTransportCellParam("?hairTransportCellMm=5")).toBeCloseTo(0.005, 12);
+    expect(parseTransportCellParam("?hairTransportCellMm=10")).toBeCloseTo(0.01, 12);
+    expect(() => parseTransportCellParam("?hairTransportCellMm=0")).toThrow(/refusing/);
+    expect(() => parseTransportCellParam("?hairTransportCellMm=abc")).toThrow(/refusing/);
+    expect(parseTransportShiftParam("")).toBeUndefined();
+    expect(parseTransportShiftParam("?hairTransportShiftMm=-5,0,-5")).toEqual([-0.005, 0, -0.005]);
+    expect(() => parseTransportShiftParam("?hairTransportShiftMm=-5,0")).toThrow(/refusing/);
+    expect(() => parseTransportShiftParam("?hairTransportShiftMm=99,0,0")).toThrow(/refusing/);
   });
 });
 

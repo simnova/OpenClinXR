@@ -87,8 +87,8 @@ import {
   MULTIPLE_SCATTERING_GLSL,
   TRANSPORT_CELL_M,
   binDirectionalSamplesToAxes,
-  coarsenKappaField,
   parseTransportMode,
+  regridKappaField,
   solveMultipleScattering,
   transportModeId,
   type TransportMode,
@@ -132,6 +132,11 @@ export type AdvancedHairSpec = {
   transportMode?: TransportMode;
   /** A31: DO source-iteration order count (default shared 8). */
   transportOrders?: number;
+  /** A36: DO grid cell (m) by conservative regridding of the 5 mm field
+   * (default shared TRANSPORT_CELL_M); recorded in the readback. */
+  transportCellM?: number;
+  /** A36: DO grid origin shift (m) relative to the fine density origin. */
+  transportOriginShiftM?: readonly [number, number, number];
   /** A31 S1 diagnostic: output 1-exp(-clusterOD(view)*0.35) greyscale (GPU OD probe). */
   odViewDebug?: boolean;
   /** Flat white hair-ID over a black body (hair-only coverage mask). */
@@ -698,7 +703,7 @@ export async function installAdvancedHair(args: {
   const kappaFineCellVol = densityField.grid.cell ** 3;
   const kappaFine = new Float32Array(densityField.values.length);
   for (let i = 0; i < kappaFine.length; i++) kappaFine[i] = (densityField.values[i] as number) / kappaFineCellVol;
-  const coarseKappa = coarsenKappaField(kappaFine, densityField.grid, TRANSPORT_CELL_M);
+  const coarseKappa = regridKappaField(kappaFine, densityField.grid, spec.transportCellM ?? TRANSPORT_CELL_M, spec.transportOriginShiftM ?? [0, 0, 0]);
   // A34 S3: HDRI samples binned in the same physical frame as runtime
   // (frame dirs = R^T * world dirs; identical sample-to-axis assignment).
   const envDirsFrame = new Float32Array(envSamples.dirs.length);

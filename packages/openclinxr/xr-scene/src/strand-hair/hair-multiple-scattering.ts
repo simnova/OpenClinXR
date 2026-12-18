@@ -161,34 +161,65 @@ export function binDirectionalSamplesToAxes(
   return sums.map((s) => s.map((v) => v / OMEGA_BIN) as [number, number, number]);
 }
 
-/** Average (integral-preserving) a kappa field onto a coarser cubic grid, same origin. */
-export function coarsenKappaField(
+/**
+ * Average (integral-preserving) a kappa field onto a cubic grid at
+ * `targetCellM` whose origin is the fine origin + `originShiftM` (A36:
+ * grid-phase experiments shift by −5 mm on one or more axes; the domain
+ * is padded so every fine cell centre stays inside). Each fine cell's
+ * mass kappa*cell^3 is assigned wholly to the coarse cell containing
+ * its centre (the A34 coarsening rule), so integrated extinction is
+ * conserved exactly (up to float roundoff) at any target cell/shift.
+ * `coarsenKappaField` is the shift-0 case with the pre-A36 identity
+ * shortcut when the target is not coarser than the fine grid.
+ */
+export function regridKappaField(
   kappa: Float32Array, grid: DensityGridSpec, targetCellM: number,
+  originShiftM: readonly [number, number, number] = [0, 0, 0],
 ): { kappa: Float32Array; grid: DensityGridSpec } {
   if (!Number.isFinite(targetCellM) || !(targetCellM > 0)) fail(`target cell ${String(targetCellM)} invalid`);
   if (grid.nx * grid.ny * grid.nz !== kappa.length) fail(`kappa length ${kappa.length} != grid cells ${grid.nx * grid.ny * grid.nz}`);
-  if (targetCellM <= grid.cell * 1.000001) {
+  for (let a = 0; a < 3; a++) {
+    if (!Number.isFinite(originShiftM[a] as number)) fail(`origin shift[${a}] ${String(originShiftM[a])} invalid`);
+  }
+  if (targetCellM <= grid.cell * 1.000001 && originShiftM.every((v) => v === 0)) {
     return { kappa: Float32Array.from(kappa), grid: { min: [...grid.min] as [number, number, number], cell: grid.cell, nx: grid.nx, ny: grid.ny, nz: grid.nz } };
   }
-  const nx = Math.max(1, Math.ceil((grid.nx * grid.cell) / targetCellM));
-  const ny = Math.max(1, Math.ceil((grid.ny * grid.cell) / targetCellM));
-  const nz = Math.max(1, Math.ceil((grid.nz * grid.cell) / targetCellM));
+  const [minX, minY, minZ] = grid.min;
+  const newMin: [number, number, number] = [
+    minX + (originShiftM[0] as number), minY + (originShiftM[1] as number), minZ + (originShiftM[2] as number),
+  ];
+  const spanX = grid.nx * grid.cell - (originShiftM[0] as number);
+  const spanY = grid.ny * grid.cell - (originShiftM[1] as number);
+  const spanZ = grid.nz * grid.cell - (originShiftM[2] as number);
+  if (!(spanX > 0) || !(spanY > 0) || !(spanZ > 0)) fail(`origin shift ${originShiftM.join(",")} does not fit inside the fine domain — refusing`);
+  const nx = Math.max(1, Math.ceil(spanX / targetCellM));
+  const ny = Math.max(1, Math.ceil(spanY / targetCellM));
+  const nz = Math.max(1, Math.ceil(spanZ / targetCellM));
   const out = new Float32Array(nx * ny * nz);
   const vf = grid.cell ** 3;
   const vc = targetCellM ** 3;
-  const [minX, minY, minZ] = grid.min;
   for (let z = 0; z < grid.nz; z++) for (let y = 0; y < grid.ny; y++) for (let x = 0; x < grid.nx; x++) {
     const idx = (z * grid.ny + y) * grid.nx + x;
     const k = kappa[idx] as number;
     if (!(k > 0)) continue;
     const cx = minX + (x + 0.5) * grid.cell, cy = minY + (y + 0.5) * grid.cell, cz = minZ + (z + 0.5) * grid.cell;
-    const ix = Math.min(nx - 1, Math.max(0, Math.floor((cx - minX) / targetCellM)));
-    const iy = Math.min(ny - 1, Math.max(0, Math.floor((cy - minY) / targetCellM)));
-    const iz = Math.min(nz - 1, Math.max(0, Math.floor((cz - minZ) / targetCellM)));
+    const ix = Math.floor((cx - (newMin[0] as number)) / targetCellM);
+    const iy = Math.floor((cy - (newMin[1] as number)) / targetCellM);
+    const iz = Math.floor((cz - (newMin[2] as number)) / targetCellM);
+    if (ix < 0 || iy < 0 || iz < 0 || ix >= nx || iy >= ny || iz >= nz) {
+      fail(`fine cell centre (${cx},${cy},${cz}) fell outside the regridded domain — refusing to clamp dropped extinction`);
+    }
     const oi = (iz * ny + iy) * nx + ix;
     out[oi] = (out[oi] as number) + (k * vf) / vc;
   }
-  return { kappa: out, grid: { min: [minX, minY, minZ], cell: targetCellM, nx, ny, nz } };
+  return { kappa: out, grid: { min: newMin, cell: targetCellM, nx, ny, nz } };
+}
+
+/** Average (integral-preserving) a kappa field onto a coarser cubic grid, same origin. */
+export function coarsenKappaField(
+  kappa: Float32Array, grid: DensityGridSpec, targetCellM: number,
+): { kappa: Float32Array; grid: DensityGridSpec } {
+  return regridKappaField(kappa, grid, targetCellM, [0, 0, 0]);
 }
 
 export type TransportEnergy = {
@@ -539,9 +570,20 @@ export function transportFieldCacheKey(args: {
   frameSignature?: string | undefined;
   orders?: number | undefined;
   transmissionOn?: boolean | undefined;
+  /** A36: DO grid cell (m) and origin shift relative to the fine grid. */
+  cellM?: number | undefined;
+  originShiftM?: readonly [number, number, number] | undefined;
+  /** A36 capture-only constant indirect field (RGB), when active. */
+  constantIndirectRgb?: readonly [number, number, number] | undefined;
 }): string {
   if (!args.guideSha1 || !args.materialHash) fail("cache key needs guideSha1 and materialHash");
-  return [
+  const cellM = args.cellM ?? TRANSPORT_CELL_M;
+  if (!Number.isFinite(cellM) || !(cellM > 0)) fail(`cache key cellM ${String(args.cellM)} invalid`);
+  const shift = args.originShiftM ?? [0, 0, 0];
+  for (let a = 0; a < 3; a++) {
+    if (!Number.isFinite(shift[a] as number)) fail(`cache key originShiftM[${a}] invalid`);
+  }
+  const parts = [
     "a34-transport-v3",
     `guide=${args.guideSha1}`,
     `material=${args.materialHash}`,
@@ -550,7 +592,18 @@ export function transportFieldCacheKey(args: {
     `frame=${args.frameSignature ?? "none"}`,
     `orders=${args.orders ?? DEFAULT_TRANSPORT_ORDERS}`,
     `transmission=${args.transmissionOn === false ? 0 : 1}`,
-  ].join("|");
+    `cell=${cellM}`,
+    `shift=${shift.map((v) => (v as number).toFixed(6)).join(",")}`,
+  ];
+  if (args.constantIndirectRgb !== undefined) {
+    for (let c = 0; c < 3; c++) {
+      if (!Number.isFinite(args.constantIndirectRgb[c] as number) || (args.constantIndirectRgb[c] as number) < 0) {
+        fail(`cache key constantIndirectRgb[${c}] invalid`);
+      }
+    }
+    parts.push(`constant=${args.constantIndirectRgb.map((v) => (v as number).toFixed(8)).join(",")}`);
+  }
+  return parts.join("|");
 }
 
 /**

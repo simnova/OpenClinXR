@@ -331,6 +331,9 @@ export type ParitySpecExtension = {
     /** A31: shared transport mode for the app advanced branch. */
     transportMode?: "forward" | "geometric" | "secondary-only" | "combined";
     transportOrders?: number;
+    /** A36: DO grid cell (m) + origin shift (m) for the app branch. */
+    transportCellM?: number;
+    transportOriginShiftM?: [number, number, number];
     hideBody?: boolean;
     blackBackground?: boolean;
     freezeGuides?: boolean;

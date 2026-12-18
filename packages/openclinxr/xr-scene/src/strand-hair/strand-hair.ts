@@ -58,8 +58,8 @@ import {
   MULTIPLE_SCATTERING_GLSL,
   TRANSPORT_CELL_M,
   binDirectionalSamplesToAxes,
-  coarsenKappaField,
   parseTransportMode,
+  regridKappaField,
   solveMultipleScattering,
   transportFieldCacheKey,
   transportModeId,
@@ -155,6 +155,13 @@ export type StrandHairDiagnostics = {
   transportAlbedo: [number, number, number] | null;
   transportEnergy: TransportEnergy | null;
   transportCacheKey: string | null;
+  /** A36: transport revision — incremented on EVERY indirect-field apply; capture consumers poll it to prove the requested variant is bound. */
+  transportRevision: number;
+  /** A36: configured DO cell (m) + origin shift (m, relative to the fine grid). */
+  transportCellM: number;
+  transportOriginShiftM: [number, number, number];
+  /** A36 capture-only constant indirect RGB when a constant-field control is bound (null in production solves). */
+  transportConstantIndirectRgb: [number, number, number] | null;
   /** A34: coarse DO grid geometry in physical transport-frame metres. */
   indirectGrid: { nx: number; ny: number; nz: number; cellM: number; min: [number, number, number] } | null;
   indirectMeanY: number;
@@ -214,6 +221,14 @@ export type StrandHairOptions = {
   transportMode?: TransportMode | undefined;
   /** A31: DO orders (default shared 8). */
   transportOrders?: number | undefined;
+  /** A36: DO grid cell in metres sourced from the 5 mm fine field by
+   * conservative regridding (default TRANSPORT_CELL_M = 10 mm). Ever
+   * other value must go through transportFieldCacheKey (stale guard). */
+  transportCellM?: number | undefined;
+  /** A36: DO grid origin shift in metres relative to the fine-grid origin
+   * (grid-phase experiments use −5 mm on one or more axes; production
+   * default [0,0,0]). */
+  transportOriginShiftM?: readonly [number, number, number] | undefined;
   actorId?: string | undefined;
   physics?: boolean;
   /** Deterministic capture: simulate on every update regardless of LOD cadence. */
@@ -255,12 +270,44 @@ export type FrozenGuideInstallResult = {
   densityRevision: number;
 };
 
+/** A36: controlled secondary-field variant for rendered experiments.
+ * `null` (or an empty spec) restores the configured production field.
+ * A constant field is a capture-only control: the texture is filled
+ * with `constantIndirectRgb` (or, with `constantFromField`, the mean of
+ * the just-solved real field over nonzero-density cells). */
+export type TransportVariantSpec = {
+  cellM?: number | undefined;
+  originShiftM?: readonly [number, number, number] | undefined;
+  boundaryRadianceAxes?: ReadonlyArray<readonly [number, number, number]> | undefined;
+  constantIndirectRgb?: readonly [number, number, number] | undefined;
+  constantFromField?: boolean | undefined;
+};
+
+export type TransportVariantResult = {
+  revision: number;
+  cacheKey: string;
+  cellM: number;
+  originShiftM: [number, number, number];
+  constantIndirectRgb: [number, number, number] | null;
+  grid: { nx: number; ny: number; nz: number; cellM: number; min: [number, number, number] };
+  energy: TransportEnergy | null;
+  elapsedMs: number;
+};
+
 export type StrandHair = {
   object: Object3D;
   update: (camera: Camera, renderer: WebGLRenderer, dt: number, time: number) => void;
   setLod: (lod: number | "auto") => void;
   dispose: () => void;
   diagnostics: () => StrandHairDiagnostics;
+  /** A36: re-solve and bind a controlled secondary-field variant on the
+   * CURRENT density/boundary (or the supplied boundary), synchronously.
+   * Every bound slot material is repointed before returning; the returned
+   * revision matches diagnostics().transportRevision. Optional on the
+   * interface so pre-A36 test doubles keep compiling; production
+   * createStrandHair always provides it (capture consumers fail closed
+   * when absent). */
+  setTransportVariant?: ((variant: TransportVariantSpec | null) => TransportVariantResult) | undefined;
   /** A29: atomically install a frozen groom snapshot + rebuild visibility from it. */
   installFrozenGuides: (input: FrozenGuideInstall) => FrozenGuideInstallResult;
   /** A29: release a frozen snapshot so simulation/skin-binding resume owning the guides. */
@@ -1435,9 +1482,16 @@ void main() {
   // integrates the Chiang kernel to sum(Ap). Excluded from the A27
   // component-isolation debug modes below (they report direct/ambient).
   vec3 LoSecAdv = vec3(0.0);
+  // A36 rendered diagnostics (dbg 20-26 below): sampled indirect radiance
+  // BEFORE the sumAp multiplier, the fibre response itself, the physical
+  // frame sampling position + texture uvw, and fragment view depth. These
+  // are computed from the exact production sampling path; in modes without
+  // secondary transport they still report what the bound texture would give.
+  vec3 indFramePos = uLocalToFrame * vHeadPos;
+  vec3 indRadAdv = uIndirectOn > 0.5 ? sampleIndirectRadiance(uLocalToFrame * vHeadPos) : vec3(0.0);
+  vec3 sumApAdv = uTransmissionOn > 0.5 ? (ap0 + ap1 + ap2 + ap3) : ap0;
   if (transportHasSecondary() > 0.5 && uIndirectOn > 0.5) {
-    vec3 sumApAdv = uTransmissionOn > 0.5 ? (ap0 + ap1 + ap2 + ap3) : ap0;
-    LoSecAdv = secondaryOutgoing(sampleIndirectRadiance(uLocalToFrame * vHeadPos), sumApAdv);
+    LoSecAdv = secondaryOutgoing(indRadAdv, sumApAdv);
   }
   vec3 LoFull = (uEnvModeAdv == 1 ? Lo : Lo + LoAmb) + LoSecAdv;
   vec3 LoFinal = LoFull;
@@ -1476,6 +1530,27 @@ void main() {
     // A29: combined skull ellipsoid x body capsule visibility along view.
     vec3 Lh9 = normalize(uWorldToHead * V);
     LoFinal = vec3(advSkullVisibility(vSkullQ, Lh9) * advBodyVisibility(Lh9, 3.0));
+  } else if (dbg == 20) {
+    // A36: sampled indirect radiance before multiplication by sumAp.
+    LoFinal = indRadAdv;
+  } else if (dbg == 21) {
+    // A36: fibre response sum(Ap) at this fragment (the secondary multiplier).
+    LoFinal = sumApAdv;
+  } else if (dbg == 22) {
+    // A36: secondary outgoing term only (identical to mode-2 beauty).
+    LoFinal = LoSecAdv;
+  } else if (dbg == 23) {
+    // A36: physical transport-frame sampling position (metres, signed).
+    LoFinal = indFramePos;
+  } else if (dbg == 24) {
+    // A36: indirect texture coordinates for this fragment's sampling point.
+    LoFinal = (indFramePos - uIndirectMin) / uIndirectSize;
+  } else if (dbg == 25) {
+    // A36: pre-discard projected coverage of this fragment's strand segment.
+    LoFinal = vec3(vCoverage);
+  } else if (dbg == 26) {
+    // A36: fragment view-space depth (positive metres in front of camera).
+    LoFinal = vec3(-vViewPos.z);
   } else if (dbg >= 12 && dbg <= 15) {
     // A30: INCIDENT-light visibility toward uDebugLightPosW (finite point
     // extent: direction and distance per fragment from vWorldPos).
@@ -1751,6 +1826,23 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
   if (!Number.isInteger(transportOrders) || transportOrders < 0 || transportOrders > 64) {
     throw new Error(`strand-hair: transportOrders ${String(transportOrders)} refused (need integer 0..64)`);
   }
+  // A36: configured DO grid (cell + origin shift). Defaults preserve A35
+  // production exactly (10 mm, fine origin); validated here so a bad
+  // configuration fails at creation, and included in every cache key.
+  const configuredTransportCellM = options.transportCellM ?? TRANSPORT_CELL_M;
+  if (!Number.isFinite(configuredTransportCellM) || !(configuredTransportCellM > 0)) {
+    throw new Error(`strand-hair: transportCellM ${String(options.transportCellM)} refused (need finite > 0)`);
+  }
+  const configuredTransportShiftM: [number, number, number] = [
+    options.transportOriginShiftM?.[0] ?? 0,
+    options.transportOriginShiftM?.[1] ?? 0,
+    options.transportOriginShiftM?.[2] ?? 0,
+  ];
+  for (let a = 0; a < 3; a++) {
+    if (!Number.isFinite(configuredTransportShiftM[a] as number)) {
+      throw new Error(`strand-hair: transportOriginShiftM[${a}] ${String(configuredTransportShiftM[a])} refused (need finite)`);
+    }
+  }
   // A27: matched-HDRI mode defaults to true physical ribbon width (the
   // supersampled reconstruction carries coverage); native mode defaults to
   // stochastic subpixel occupancy. Explicit option always wins.
@@ -1845,6 +1937,10 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     resolvedFrame: null,
     transportMode,
     transportOrders,
+    transportRevision: 0,
+    transportCellM: configuredTransportCellM,
+    transportOriginShiftM: [...configuredTransportShiftM] as [number, number, number],
+    transportConstantIndirectRgb: null,
     transportAlbedo: null,
     transportEnergy: null,
     transportCacheKey: null,
@@ -2077,8 +2173,17 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     return tex;
   };
   type OccLike = ReturnType<typeof bakeHairOcclusion>;
+  // A36: last density bake + boundary the production field was solved
+  // from; setTransportVariant re-solves variants from exactly these
+  // inputs (same density, same collector) in the same loaded scene.
+  let lastTransportOcc: OccLike | null = null;
+  let lastTransportBoundary: [number, number, number][] | null = null;
+  let pinnedTransportVariant: TransportVariantSpec | null = null;
+  let reapplyPinnedVariant: (() => void) | null = null;
   const solveTransportForOcc = (
     occLike: OccLike, boundary: [number, number, number][],
+    cellM: number = configuredTransportCellM,
+    originShiftM: readonly [number, number, number] = configuredTransportShiftM,
   ): {
     field: ReturnType<typeof solveMultipleScattering>;
     coarseGrid: { min: [number, number, number]; cell: number; nx: number; ny: number; nz: number };
@@ -2086,11 +2191,14 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     boundaryAxes: [number, number, number][];
   } => {
     // A34: the raw grid already lives in the physical transport frame
-    // (5 mm frame cells); the DO grid coarsens it in place (same origin,
-    // 10 mm frame cells). The A33 cbrt(det) isotropic-scale approximation
-    // is gone — no directional scale information is lost.
+    // (5 mm frame cells); the DO grid regrids it conservatively in place
+    // (same origin by default, configured cell/shift per A36). The A33
+    // cbrt(det) isotropic-scale approximation is gone — no directional
+    // scale information is lost.
     const gridFrame = { min: [...occLike.densityMin] as [number, number, number], cell: occLike.densityCell, nx: occLike.densityNx, ny: occLike.densityNy, nz: occLike.densityNz };
-    const coarse = coarsenKappaField(occLike.densityRaw, gridFrame, TRANSPORT_CELL_M);
+    const coarse = regridKappaField(occLike.densityRaw, gridFrame, cellM, originShiftM);
+    lastTransportOcc = occLike;
+    lastTransportBoundary = boundary.map((ax) => [...ax] as [number, number, number]);
     const field = solveMultipleScattering({
       densityKappa: coarse.kappa, grid: coarse.grid, boundaryRadianceAxes: boundary,
       material: fibreMaterial as FibreMaterialRecord, transmissionOn: options.transmission !== false,
@@ -2100,6 +2208,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
   };
   const applyTransportField = (
     result: ReturnType<typeof solveTransportForOcc>, key: string, lightingSignature: string, transformSignature: string,
+    constantIndirectRgb: [number, number, number] | null = null,
   ): boolean => {
     const { field, coarseGrid } = result;
     const img = occIndirectTex?.image as { width: number; height: number; depth?: number; data: Uint16Array } | undefined;
@@ -2137,6 +2246,9 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
       localToFrame: [...result.frame.localToFrame],
     };
     diag.indirectGrid = { nx: coarseGrid.nx, ny: coarseGrid.ny, nz: coarseGrid.nz, cellM: coarseGrid.cell, min: [...coarseGrid.min] as [number, number, number] };
+    diag.transportCellM = coarseGrid.cell;
+    diag.transportConstantIndirectRgb = constantIndirectRgb ? [...constantIndirectRgb] as [number, number, number] : null;
+    diag.transportRevision = (diag.transportRevision ?? 0) + 1;
     diag.indirectMeanY = field.stats.indirectMeanY;
     diag.indirectElapsedMs = field.stats.elapsedMs;
     (shared["uIndirectTex"] as IUniform).value = occIndirectTex;
@@ -2154,6 +2266,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
       guideSha1: diag.guideSha1, materialHash: fibreMaterial.materialHash,
       lightingSignature: signature, transformSignature: tSig, frameSignature: tSig,
       orders: transportOrders, transmissionOn: options.transmission !== false,
+      cellM: configuredTransportCellM, originShiftM: configuredTransportShiftM,
     });
     applyTransportField(result, key, signature, tSig);
   }
@@ -2491,8 +2604,14 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
         guideSha1: currentGuideSha1(), materialHash: fibreMaterial.materialHash,
         lightingSignature: signature, transformSignature: tSig, frameSignature: tSig,
         orders: transportOrders, transmissionOn: options.transmission !== false,
+        cellM: configuredTransportCellM, originShiftM: configuredTransportShiftM,
       });
-      if (key !== transportCacheKeyCurrent || !occIndirectTex) {
+      if (pinnedTransportVariant && reapplyPinnedVariant) {
+        // A36: a pinned capture variant survives rebakes (re-solved from
+        // the fresh density by the variant path; revision increments).
+        lastTransportOcc = fresh;
+        reapplyPinnedVariant();
+      } else if (key !== transportCacheKeyCurrent || !occIndirectTex) {
         const result = solveTransportForOcc(fresh, boundary);
         applyTransportField(result, key, signature, tSig);
         for (const slot of slots) {
@@ -2569,6 +2688,126 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     }
     intensity.value = scene?.environmentIntensity ?? 1;
   }
+
+  // A36: controlled secondary-field variants on the CURRENT density.
+  // Synchronous: solve -> apply -> repoint every slot uniform, then
+  // return the revision capture consumers poll for (stale variants fail
+  // closed in the capture scripts). `null`/empty restores production.
+  const applyTransportVariant = (variant: TransportVariantSpec | null): TransportVariantResult => {
+    if (disposed) throw new Error("strand-hair: setTransportVariant on a disposed hair — refusing");
+    if (!advancedMode || !fibreMaterial || !transportMode) {
+      throw new Error("strand-hair: setTransportVariant needs advanced mode with a fibre material — refusing");
+    }
+    if (!lastTransportOcc) throw new Error("strand-hair: setTransportVariant before any density bake — refusing");
+    const spec: TransportVariantSpec = variant ?? {};
+    const cellM = spec.cellM ?? configuredTransportCellM;
+    if (!Number.isFinite(cellM) || !(cellM > 0)) {
+      throw new Error(`strand-hair: transport variant cellM ${String(spec.cellM)} refused (need finite > 0)`);
+    }
+    const shift: [number, number, number] = [
+      spec.originShiftM?.[0] ?? configuredTransportShiftM[0],
+      spec.originShiftM?.[1] ?? configuredTransportShiftM[1],
+      spec.originShiftM?.[2] ?? configuredTransportShiftM[2],
+    ];
+    for (let a = 0; a < 3; a++) {
+      if (!Number.isFinite(shift[a] as number)) {
+        throw new Error(`strand-hair: transport variant originShiftM[${a}] refused (need finite)`);
+      }
+    }
+    let boundary: [number, number, number][];
+    if (spec.boundaryRadianceAxes !== undefined) {
+      if (spec.boundaryRadianceAxes.length !== 6) {
+        throw new Error(`strand-hair: transport variant boundary needs exactly 6 axes, got ${spec.boundaryRadianceAxes.length} — refusing`);
+      }
+      boundary = spec.boundaryRadianceAxes.map((ax, d) => {
+        if (ax.length !== 3) throw new Error(`strand-hair: transport variant boundary[${d}] needs 3 channels — refusing`);
+        for (let c = 0; c < 3; c++) {
+          const v = ax[c] as number;
+          if (!Number.isFinite(v) || v < 0) throw new Error(`strand-hair: transport variant boundary[${d}][${c}] invalid — refusing`);
+        }
+        return [ax[0] as number, ax[1] as number, ax[2] as number] as [number, number, number];
+      });
+    } else {
+      if (!lastTransportBoundary) throw new Error("strand-hair: setTransportVariant with no prior boundary — refusing");
+      boundary = lastTransportBoundary.map((ax) => [...ax] as [number, number, number]);
+    }
+    let constantRgb: [number, number, number] | null = null;
+    if (spec.constantIndirectRgb !== undefined) {
+      if (spec.constantIndirectRgb.length !== 3) throw new Error("strand-hair: constantIndirectRgb needs 3 channels — refusing");
+      for (let c = 0; c < 3; c++) {
+        const v = spec.constantIndirectRgb[c] as number;
+        if (!Number.isFinite(v) || v < 0) throw new Error(`strand-hair: constantIndirectRgb[${c}] refused (need finite >= 0)`);
+      }
+      constantRgb = [spec.constantIndirectRgb[0] as number, spec.constantIndirectRgb[1] as number, spec.constantIndirectRgb[2] as number];
+    }
+    const result = solveTransportForOcc(lastTransportOcc, boundary, cellM, shift);
+    if (spec.constantFromField === true && constantRgb === null) {
+      // Capture-only constant control derived from the just-solved real
+      // field: mean over nonzero-density cells (the visible volume).
+      const acc: [number, number, number] = [0, 0, 0];
+      let n = 0;
+      for (let i = 0; i < result.coarseGrid.nx * result.coarseGrid.ny * result.coarseGrid.nz; i++) {
+        if (!((result.field.kappa[i] as number) > 0)) continue;
+        n++;
+        for (let c = 0; c < 3; c++) acc[c] = (acc[c] as number) + (result.field.indirectMean[i * 3 + c] as number);
+      }
+      if (n === 0) throw new Error("strand-hair: constantFromField over an empty density field — refusing");
+      constantRgb = [acc[0] / n, acc[1] / n, acc[2] / n];
+    }
+    let fieldForApply = result.field;
+    if (constantRgb !== null) {
+      const filled = new Float32Array(result.field.indirectMean.length);
+      for (let i = 0; i < filled.length; i += 3) {
+        filled[i] = constantRgb[0]; filled[i + 1] = constantRgb[1]; filled[i + 2] = constantRgb[2];
+      }
+      const y = 0.2126 * constantRgb[0] + 0.7152 * constantRgb[1] + 0.0722 * constantRgb[2];
+      fieldForApply = {
+        ...result.field,
+        indirectMean: filled,
+        stats: { ...result.field.stats, indirectMeanY: y, indirectMeanMax: y },
+      };
+    }
+    group.updateWorldMatrix(true, false);
+    const tSig = result.frame.signature;
+    const lightingSignature = boundarySignature(boundary);
+    const key = transportFieldCacheKey({
+      guideSha1: currentGuideSha1(), materialHash: fibreMaterial.materialHash,
+      lightingSignature, transformSignature: tSig, frameSignature: tSig,
+      orders: transportOrders, transmissionOn: options.transmission !== false,
+      cellM, originShiftM: shift,
+      constantIndirectRgb: constantRgb ?? undefined,
+    });
+    applyTransportField({ ...result, field: fieldForApply }, key, lightingSignature, tSig, constantRgb);
+    for (const slot of slots) {
+      const u = (slot.material as ShaderMaterial).uniforms;
+      if (u["uIndirectTex"]) u["uIndirectTex"].value = occIndirectTex;
+      if (u["uIndirectMin"]) (u["uIndirectMin"].value as Vector3).set(...indirectMinLocal);
+      if (u["uIndirectSize"]) (u["uIndirectSize"].value as Vector3).set(...indirectSizeLocal);
+      if (u["uIndirectOn"]) u["uIndirectOn"].value = 1;
+    }
+    const isProduction = variant === null
+      && cellM === configuredTransportCellM
+      && shift.every((v, a) => v === configuredTransportShiftM[a])
+      && constantRgb === null
+      && spec.boundaryRadianceAxes === undefined;
+    pinnedTransportVariant = isProduction ? null : { ...spec, cellM, originShiftM: shift, boundaryRadianceAxes: boundary };
+    return {
+      revision: diag.transportRevision,
+      cacheKey: key,
+      cellM,
+      originShiftM: [...shift] as [number, number, number],
+      constantIndirectRgb: constantRgb,
+      grid: {
+        nx: result.coarseGrid.nx, ny: result.coarseGrid.ny, nz: result.coarseGrid.nz,
+        cellM: result.coarseGrid.cell, min: [...result.coarseGrid.min] as [number, number, number],
+      },
+      energy: fieldForApply.energy,
+      elapsedMs: fieldForApply.stats.elapsedMs,
+    };
+  };
+  reapplyPinnedVariant = () => {
+    if (pinnedTransportVariant) applyTransportVariant(pinnedTransportVariant);
+  };
 
   const api: StrandHair = {
     object: group,
@@ -2807,6 +3046,9 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
       diag.frozenGuides = false;
       diag.frozenGuideSha1 = null;
       textureIsRest = false;
+    },
+    setTransportVariant(variant: TransportVariantSpec | null): TransportVariantResult {
+      return applyTransportVariant(variant);
     },
     diagnostics() {
       currentGuideSha1();

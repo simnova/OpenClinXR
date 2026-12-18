@@ -66,6 +66,28 @@ async function fetched(url: string): Promise<Response> {
   return response;
 }
 
+/** A36: ?hairTransportCellMm=<mm> (5 or 10 accepted experiments; any finite 1..20mm parses, creation validates). */
+export function parseTransportCellParam(search: string): number | undefined {
+  const raw = new URLSearchParams(search).get("hairTransportCellMm");
+  if (raw === null) return undefined;
+  const mm = Number(raw);
+  if (!Number.isFinite(mm) || !(mm >= 1 && mm <= 20)) {
+    throw new Error(`strand hair: hairTransportCellMm=${raw} out of range 1..20 — refusing`);
+  }
+  return mm / 1000;
+}
+
+/** A36: ?hairTransportShiftMm=x,y,z in millimetres relative to the fine grid origin. */
+export function parseTransportShiftParam(search: string): [number, number, number] | undefined {
+  const raw = new URLSearchParams(search).get("hairTransportShiftMm");
+  if (raw === null) return undefined;
+  const parts = raw.split(",").map((s) => Number(s.trim()));
+  if (parts.length !== 3 || parts.some((v) => !Number.isFinite(v) || Math.abs(v) > 20)) {
+    throw new Error(`strand hair: hairTransportShiftMm=${raw} needs x,y,z within ±20mm — refusing`);
+  }
+  return [parts[0]! / 1000, parts[1]! / 1000, parts[2]! / 1000];
+}
+
 function parseCountParam(search: string, name: string, fallback: number, min: number, max: number): number {
   const raw = new URLSearchParams(search).get(name);
   if (raw === null) return fallback;
@@ -137,6 +159,9 @@ export async function loadStrandHair(
       transportMode: params.get("hairTransport") !== null
         ? parseTransportMode(params.get("hairTransport"))
         : undefined,
+      // A36: ?hairTransportCellMm=5|10 & ?hairTransportShiftMm=x,y,z (absent = production default).
+      transportCellM: parseTransportCellParam(search),
+      transportOriginShiftM: parseTransportShiftParam(search),
       actorId: options.actorId,
       glbKey: actorFile,
       pigment,
