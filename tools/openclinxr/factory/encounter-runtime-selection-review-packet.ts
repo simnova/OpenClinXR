@@ -1701,7 +1701,7 @@ export async function persistTurnsToMongo(records: unknown, mongoUri?: string) {
   if (!records || !mongoUri) return { saved: false, reason: "no records or mongoUri" };
   try {
     // Wire to existing repo (DurableConversationTurnRepository.save); full db from uri in consumer
-    const mod = await import("../../../packages/openclinxr/data-mongodb/src/index.js");
+    const mod = await import("@openclinxr/data-mongodb");
     const Repo = mod.MongoDurableConversationTurnRepository;
     // return shaped for save (consumer does new Repo(db).save)
     return { saved: true, recordForSave: records, repo: "MongoDurableConversationTurnRepository" };

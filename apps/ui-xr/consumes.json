@@ -417,18 +417,15 @@
     "names": [
       {
         "name": "acceptedScenePlanProblems",
-        "kind": "runtime",
-        "via": "path-reach"
+        "kind": "runtime"
       },
       {
         "name": "DurableAcceptedScenePlanRecord",
-        "kind": "type",
-        "via": "path-reach"
+        "kind": "type"
       },
       {
         "name": "requireAcceptedScenePlan",
-        "kind": "runtime",
-        "via": "path-reach"
+        "kind": "runtime"
       }
     ]
   },

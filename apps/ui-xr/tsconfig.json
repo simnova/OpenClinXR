@@ -33,6 +33,9 @@
       "path": "../../packages/openclinxr/review-workflow"
     },
     {
+      "path": "../../packages/openclinxr/session-state"
+    },
+    {
       "path": "../../packages/openclinxr/xr-dialogue"
     },
     {

@@ -25,16 +25,6 @@ import { NodeIO } from "@gltf-transform/core";
 import { listShippedCastScenarioIds } from "@openclinxr/asset-registry";
 import { resolveScenarioActorCast } from "@openclinxr/asset-registry/runtime-bundles";
 
-// Re-exported for the co-located RETIRED tests (#275/#219): they must reach these symbols
-// without adding a cross-boundary edge of their own — this file's actor-casting.js edge is
-// already in the shrink-only freeze, so re-exporting through it adds zero new reaches.
-export {
-  LIBRARY_ADULT_HEAVY_MALE_GLB,
-  LIBRARY_ADULT_LEAN_FEMALE_GLB,
-  listShippedCastScenarioIds,
-  resolveScenarioActorCast,
-} from "../../../packages/openclinxr/asset-registry/src/actor-casting.js";
-
 import {
   type Hm08UpperGarmentSpec,
   hm08BodyClassCastRoles,

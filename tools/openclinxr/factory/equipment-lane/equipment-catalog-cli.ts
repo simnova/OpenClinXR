@@ -79,7 +79,7 @@ async function maybeMongoProject(doc: EquipmentCatalogDocument): Promise<void> {
     // resolvable from tools via the data-mongodb package's re-export (pnpm: bare `mongodb`
     // is not resolvable from tools/).
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const mod = (await import("../../../../packages/openclinxr/data-mongodb/src/index.js").catch(() => null)) as {
+    const mod = (await import("@openclinxr/data-mongodb").catch(() => null)) as {
       MongoClient: new (uri: string) => {
         connect: () => Promise<unknown>;
         db: () => {

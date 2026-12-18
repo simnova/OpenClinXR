@@ -44,7 +44,7 @@
 // Type-only, and erased at build: the authoring input is CHECKED against the real case schema
 // (status union, actor roles, the supportSurface enum) without taking a runtime dependency on the
 // package. A structural echo of the schema here would drift from it silently.
-import type { Scenario } from "../../../packages/openclinxr/shared-schemas/src/index.js";
+import type { Scenario } from "@openclinxr/shared-schemas";
 
 /** Bump when any pinned selection below changes; dependent SC-04 evidence pins this string. */
 export const SCENE_CLOSURE_CASE_SOURCE_VERSION = "openclinxr.scene-closure-case-source.v2";

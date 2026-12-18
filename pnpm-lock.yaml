@@ -640,6 +640,9 @@ importers:
       '@openclinxr/scenario-fixtures':
         specifier: workspace:*
         version: link:../../packages/openclinxr/scenario-fixtures
+      '@openclinxr/session-state':
+        specifier: workspace:*
+        version: link:../../packages/openclinxr/session-state
       '@openclinxr/shared-schemas':
         specifier: workspace:*
         version: link:../../packages/openclinxr/shared-schemas

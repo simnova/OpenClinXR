@@ -55,7 +55,7 @@ import {
   acceptedScenePlanProblems,
   type DurableAcceptedScenePlanRecord,
   requireAcceptedScenePlan,
-} from "../../../packages/openclinxr/session-state/src/accepted-scene-plan.js";
+} from "@openclinxr/session-state/accepted-scene-plan";
 // WHERE THE REPLAY BOUNDARY LIVES, and it was decided by two standing rules rather than by taste.
 //
 // It was first written into the scenario-runtime package. `workspace-architecture.test.ts:926` refused
@@ -69,9 +69,10 @@ import {
 // session-state, the durable boundary this card's contract names, and the read that reopens them
 // lives beside the solver it has to re-run.
 //
-// review-workflow is imported by relative path because apps/ui-xr does not depend on it and
-// `apps/ui-xr/package.json` is outside this card's write roots. The precedent is
-// `apps/ui-xr/src/static-assets.test.ts:5`.
+// session-state is imported by package name (declared dependency, surface S9). review-workflow
+// stays a relative import: publishing its three names from `./accepted-scene-plan-review` would
+// raise that package over its export-surface ceiling, and every name it publishes has an
+// external consumer, so no offset exists (surface S9).
 import {
   SCENE_CLOSURE_CASE_ID,
   SCENE_CLOSURE_CASE_SOURCE_VERSION,
