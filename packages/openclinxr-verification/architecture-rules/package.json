@@ -18,6 +18,7 @@
     "typescript": "catalog:",
     "vitest": "catalog:",
     "@cellix/config-vitest": "workspace:*",
-    "@cellix/config-typescript": "workspace:*"
+    "@cellix/config-typescript": "workspace:*",
+    "typescript-api": "npm:typescript@7.1.2"
   }
 }

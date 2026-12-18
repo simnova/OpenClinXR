@@ -48,3 +48,4 @@ export {
   evaluateScenarioBankMaturity,
   variantScenarioBank,
 } from "./scenario-bank-maturity.js";
+export { responseClipForBodyRegion } from "./touch-response-clip.js";

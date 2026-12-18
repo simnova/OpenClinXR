@@ -28,7 +28,7 @@
  * exam_equivalence, scoring, learner_readiness. An anchor is a bind-pose proxy for a point on the
  * body; what a SURFACE adds on top of a point is deliberately out of scope here.
  */
-import { resolvePoseBone } from "../../../asset-registry/src/pose-bone-resolver.js";
+import { resolvePoseBone } from "@openclinxr/asset-registry";
 import type { MotionBodyRegion } from "../motion-body-region.js";
 import { REGION_ANCHOR_SPACE } from "../regions/region-anchor-space.js";
 

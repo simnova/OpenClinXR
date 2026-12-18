@@ -5,8 +5,8 @@ const { dirname, join } = require("node:path");
 
 const manifestPath = require.resolve("typescript-native/package.json");
 const manifest = require(manifestPath);
-if (manifest.version !== "7.0.2") {
-  throw new Error(`Expected native TypeScript 7.0.2, received ${manifest.version}`);
+if (manifest.version !== "7.1.2") {
+  throw new Error(`Expected native TypeScript 7.1.2, received ${manifest.version}`);
 }
 const child = spawn(process.execPath, [join(dirname(manifestPath), manifest.bin.tsc), ...process.argv.slice(2)], {
   stdio: "inherit",

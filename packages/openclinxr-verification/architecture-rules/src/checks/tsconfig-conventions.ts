@@ -49,22 +49,22 @@ export const TSCONFIG_EXEMPTIONS: Record<
   "apps/arena/model-vetting-studio/tsconfig.json": {
     rules: ["rootDir"],
     reason:
-      "Vite app extending @cellix/config-typescript/base (TypeScript native 7.0.2 noEmit inherited); vite.config.ts lives at the app root outside src/ alongside src/**/*.ts(x), so rootDir '.' is correct for mixed-root includes",
+      "Vite app extending @cellix/config-typescript/base (TypeScript native 7.1.2 noEmit inherited); vite.config.ts lives at the app root outside src/ alongside src/**/*.ts(x), so rootDir '.' is correct for mixed-root includes",
   },
   "apps/arena/ui-xr-iwsdk-spike/tsconfig.json": {
     rules: ["rootDir"],
     reason:
-      "Vite app extending @cellix/config-typescript/base (TypeScript native 7.0.2 noEmit inherited); vite.config.ts lives at the app root outside src/ alongside src/**/*.ts, so rootDir '.' is correct for mixed-root includes",
+      "Vite app extending @cellix/config-typescript/base (TypeScript native 7.1.2 noEmit inherited); vite.config.ts lives at the app root outside src/ alongside src/**/*.ts, so rootDir '.' is correct for mixed-root includes",
   },
   "apps/ui-admin/tsconfig.json": {
     rules: ["rootDir"],
     reason:
-      "Vite app extending @cellix/config-typescript/base (TypeScript native 7.0.2 noEmit inherited); vite.config.ts + vite.config.test.ts live at the app root outside src/ alongside src, so rootDir '.' is correct for mixed-root includes",
+      "Vite app extending @cellix/config-typescript/base (TypeScript native 7.1.2 noEmit inherited); vite.config.ts + vite.config.test.ts live at the app root outside src/ alongside src, so rootDir '.' is correct for mixed-root includes",
   },
   "apps/ui-xr/tsconfig.json": {
     rules: ["rootDir"],
     reason:
-      "Vite app extending @cellix/config-typescript/base (TypeScript native 7.0.2 noEmit inherited); vite.config.ts lives at the app root outside src/ alongside src/**/*.ts, so rootDir '.' is correct for mixed-root includes",
+      "Vite app extending @cellix/config-typescript/base (TypeScript native 7.1.2 noEmit inherited); vite.config.ts lives at the app root outside src/ alongside src/**/*.ts, so rootDir '.' is correct for mixed-root includes",
   },
 };
 
@@ -231,7 +231,7 @@ function effectiveNoEmit(
  * Narrow Vite-app exception for Rule 5 (rootDir).
  *
  * WHY: Vite apps co-locate vite.config.ts at the app root outside src/ while
- * extending the shared noEmit base (TypeScript native 7.0.2: base sets
+ * extending the shared noEmit base (TypeScript native 7.1.2: base sets
  * noEmit:true; nothing is emitted, so rootDir "." cannot corrupt an output
  * tree). For those apps rootDir "." is correct for mixed-root includes.
  *

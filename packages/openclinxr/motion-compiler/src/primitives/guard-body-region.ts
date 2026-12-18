@@ -1,4 +1,4 @@
-import { resolvePoseBone } from "../../../asset-registry/src/pose-bone-resolver.js";
+import { resolvePoseBone } from "@openclinxr/asset-registry";
 import {
   type ContactPoint,
   type ContactWindowInput,

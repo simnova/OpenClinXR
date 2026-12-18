@@ -46,8 +46,12 @@ import {
  * which are not scanned.
  */
 
-/** Measured on main 2026-09-09. SHRINK ONLY. Raising this number is the thing it forbids. */
-const CEILING = 2;
+/**
+ * SHRINK ONLY. 2 on 2026-09-09; both planted REDs have since landed their exports, and main
+ * measured 0 on 2026-12-17 (export sets from the TypeScript 7.1 checker). At 2 a new defect
+ * passed: a planted `zzProbeSymbolThatIsNotExported` import stayed green (probed 2026-12-17).
+ */
+const CEILING = 0;
 
 describe("a test cannot import a symbol its package entrypoint does not export", () => {
   it("does not grow the number of unresolved entrypoint imports", () => {
@@ -55,7 +59,7 @@ describe("a test cannot import a symbol its package entrypoint does not export",
     const detail = rows.map((r) => `${r.file} -> ${r.symbol} from ${r.packageName}`).join("\n  ");
     expect(
       rows.length,
-      `Unresolved entrypoint imports rose above the ${CEILING} recorded on 2026-09-09.\n` +
+      `Unresolved entrypoint imports rose above the ${CEILING} recorded on 2026-12-17.\n` +
         `A symbol missing from a package index resolves to undefined through the barrel, so this\n` +
         `fails at runtime as "<name> is not a function" and typecheck does not catch it.\n` +
         `Add the symbol to that package's src/index.ts export block.\n  ${detail}`,

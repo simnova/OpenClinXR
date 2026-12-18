@@ -29,7 +29,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { responseClipForBodyRegion } from "../../scenario-fixtures/src/touch-response-clip.js";
+import { responseClipForBodyRegion } from "@openclinxr/scenario-fixtures";
 import { COMPLIANCE_TO_MOTION_REGION } from "./motion-body-region.js";
 import { MOTION_PLAN_CLAIM_BOUNDARY, type MotionProgram } from "./motion-program.js";
 import {
