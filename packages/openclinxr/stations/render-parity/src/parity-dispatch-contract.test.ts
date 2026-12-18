@@ -31,10 +31,11 @@ type SpecLike = {
   masks?: unknown;
   strandHair?: unknown;
   swatchCard?: unknown;
+  advancedHair?: unknown;
   rigOverride?: { hdri?: unknown } | null;
 } & Record<string, unknown>;
 
-/** Mirror of X/src/parity/parity-lab-entry.ts isParitySpec (same seven keys). */
+/** Mirror of X/src/parity/parity-lab-entry.ts isParitySpec (same eight keys). */
 function readsAsParity(spec: SpecLike): boolean {
   return (
     spec.parity != null ||
@@ -43,6 +44,7 @@ function readsAsParity(spec: SpecLike): boolean {
     spec.masks === true ||
     spec.strandHair === true ||
     spec.swatchCard != null ||
+    spec.advancedHair != null ||
     spec.rigOverride?.hdri != null
   );
 }
@@ -157,6 +159,7 @@ describe("K2: each parity-only key alone routes parity-ward via dispatchMirror",
     ["masks", { ...base, masks: true }],
     ["strandHair (r5a2: strand path only reachable from a parity spec)", { ...base, strandHair: true }],
     ["swatchCard (r5a2 colour-gate card)", { ...base, swatchCard: { sizeM: 0.04, color: "#927a5e" } }],
+    ["advancedHair (A22 capture-only advanced hair)", { ...base, advancedHair: { canonicalUrl: "/x.bin" } }],
     ["rigOverride.hdri", { ...base, rigOverride: { hdri: { url: "h.exr" } } }],
   ];
   for (const [name, spec] of cases) {

@@ -43,6 +43,7 @@ export function isParitySpec(spec: EntrySpec): boolean {
     spec.masks === true ||
     spec.strandHair === true ||
     spec.swatchCard != null ||
+    spec.advancedHair != null ||
     spec.rigOverride?.hdri != null
   );
 }

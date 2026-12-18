@@ -52,6 +52,7 @@ import {
   frameLabCamera,
   type ParityCaptureEvidence,
 } from "./parity-finalize.js";
+import { installAdvancedHair } from "./parity-advanced-hair.js";
 import { buildParityPipeline } from "./parity-pipeline.js";
 import {
   attachParityStrandHair,
@@ -247,6 +248,27 @@ async function renderParitySubject(mount: HTMLElement, spec: ParityLabSpec): Pro
       renderer,
     });
   }
+  // A22: capture-only advanced hair over frozen canonical children. The
+  // shipped strand attachment (settled above) is hidden by the install.
+  let advancedHairReadback: Awaited<ReturnType<typeof installAdvancedHair>>["readback"] | null = null;
+  if (spec.advancedHair != null) {
+    if (!strandAttachment) {
+      throw new Error("parity advancedHair requires strandHair settle first — refusing");
+    }
+    if (!hdriReadback) {
+      throw new Error("parity advancedHair requires rigOverride.hdri — refusing");
+    }
+    const installed = await installAdvancedHair({
+      scene, root,
+      strandObject: strandAttachment.object,
+      bodyGlb: spec.bodyGlb ?? "generated-humanoids/mpfb-gown-adult-patient.glb",
+      spec: spec.advancedHair,
+      hdriUrl: spec.rigOverride?.hdri?.url ?? null,
+      brightestDir: hdriReadback.brightestDir,
+      renderer,
+    });
+    advancedHairReadback = installed.readback;
+  }
   let swatchCardReadback: ReturnType<typeof installParitySwatchCard> | null = null;
   if (spec.swatchCard != null) {
     if (!spec.cameraOverride) {
@@ -306,7 +328,7 @@ async function renderParitySubject(mount: HTMLElement, spec: ParityLabSpec): Pro
     masksMode, calibMode, wallT0,
     readbacks: {
       hdri: hdriReadback, shadow: shadowReadback, mask: maskReadback, calib: calibReadback,
-      strandHair: strandHairReadback, swatchCard: swatchCardReadback,
+      strandHair: strandHairReadback, advancedHair: advancedHairReadback, swatchCard: swatchCardReadback,
       eyes: eyesReadback, cloth: clothReadback, browLash: browLashReadback, hairRim: hairRimReadback, eyeShade: eyeShadeReadback, skin: skinReadback,
     },
   });

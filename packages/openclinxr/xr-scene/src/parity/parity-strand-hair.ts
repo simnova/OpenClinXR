@@ -112,9 +112,13 @@ export async function settleParityStrandHair(args: {
   }
   const shaAfter = await sha1Hex(guideBytes(guideAfter));
   const bytes = guideBytes(guideAfter);
+  // A22: chunk on a multiple of 3 bytes so the concatenated stream is one
+  // correctly encoded b64 stream (32768 % 3 = 2 padded mid-stream chunks
+  // that decoders silently dropped, corrupting the tail).
   let b64 = "";
-  for (let i = 0; i < bytes.length; i += 32768) {
-    b64 += btoa(String.fromCharCode(...bytes.subarray(i, i + 32768)));
+  const B64_CHUNK = 32766;
+  for (let i = 0; i < bytes.length; i += B64_CHUNK) {
+    b64 += btoa(String.fromCharCode(...bytes.subarray(i, i + B64_CHUNK)));
   }
   const lodMeshes = lods.map((lod, index) => ({
     index,

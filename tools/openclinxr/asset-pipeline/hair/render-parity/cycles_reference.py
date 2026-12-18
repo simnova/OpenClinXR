@@ -1,0 +1,395 @@
+#!/usr/bin/env python3
+"""A22 S3: matched Cycles reference over the SAME canonical frozen children
+the advanced three.js harness draws (tools/.../render-parity/
+build_canonical.py). Blender 5.2.2 background, CPU (Metal hangs on curve
+hair in this build, reproduced in r5a), Cycles Principled Hair (Chiang).
+
+Inputs: body GLB (bind pose), studio HDRI bytes, cameras json in the r21
+parity format ({"cameras": {name: {position, target, up, vfovDeg,
+resolution, near, far}}} in three-space), canonical CXRC binary.
+
+Outputs per camera: AgX beauty PNG16 + scene-linear EXR (per seed), flat-ID
+mask PNG (1 spp, BOX) and hair-only coverage mask PNG (64 spp, Gaussian
+1.5, body meshes hidden, hair curves backface/occlusion depth-tested
+against nothing else — body occlusion for the mask is carried by the
+flat-ID pass where the body is present). Plus manifest.json with hashes,
+camera matrices, settings and timings.
+
+Differences from the three.js advanced model (documented, not fitted):
+Cycles does full path-traced scattering + self-shadowing + shadowing of
+the body by hair; three.js approximates both (deep-opacity grid + env
+taps). Absorption coefficients start from the r4 Chiang derivation at
+beta 0.3 for each subject colour (nurse #927a5e, Robert #8a7f74); IOR 1.55;
+roughness / radial roughness 0.3 (Blender node defaults-probed values);
+cuticle offset 0.0349 rad; aspect 0.85; coat 0. No scalp-tint mesh exists
+in Cycles (the three.js legacy mesh has one; the advanced three.js mode
+hides it for the matched pair).
+
+Usage:
+  Blender -b --factory-startup --python cycles_reference.py -- --help
+  Blender -b --factory-startup --python cycles_reference.py -- \
+    --glb G --hdri H --cameras C.json --canonical K.bin --subject nurse \
+    --out DIR --samples 128 --seeds 0 --cameras-list head_rear34
+"""
+import argparse, hashlib, json, math, struct, sys, time
+from pathlib import Path
+import bpy
+from mathutils import Matrix, Vector
+
+SUBJECTS = {
+    "nurse": {
+        "skin": "mpfb_skin_ed_chest_pain_nurse_adult",
+        "cardhair": "openclinxr_fitted_hair_toigo_blunt_bob_mpfb_ed_chest_pain_nurse_adult_mat",
+        "sigma": (0.0448, 0.0773, 0.1383),
+    },
+    "robert": {
+        "skin": "mpfb_skin_robert_reference",
+        "cardhair": "openclinxr_fitted_hair_toigo_blunt_bob_with_bangs_mpfb_robert_reference_mat",
+        "sigma": (0.0541, 0.0693, 0.0878),
+    },
+}
+
+
+def log(m):
+    print(m, flush=True)
+
+
+def sha256_file(p):
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for c in iter(lambda: f.read(1 << 20), b""):
+            h.update(c)
+    return h.hexdigest()
+
+
+def to_blender(pt):
+    return Vector((pt[0], -pt[2], pt[1]))
+
+
+def lookat_matrix(loc, target, up=Vector((0, 0, 1))):
+    fwd = (target - loc).normalized(); z = -fwd
+    x = up.cross(z)
+    if x.length < 1e-9:
+        x = Vector((1, 0, 0))
+    x.normalize(); y = z.cross(x).normalized()
+    return Matrix(((x.x, y.x, z.x, loc.x), (x.y, y.y, z.y, loc.y), (x.z, y.z, z.z, loc.z), (0, 0, 0, 1)))
+
+
+def parse_canonical(path):
+    b = open(path, "rb").read()
+    assert b[:4] == b"CXRC" and struct.unpack_from("<I", b, 4)[0] == 1, "bad canonical"
+    cc, npts, segs, flags = struct.unpack_from("<IIII", b, 8)
+    bw, tw, lodws, clump, frizz = struct.unpack_from("<fffff", b, 24)
+    assert len(b) == 128 + cc * npts * 5 * 4, f"canonical size {len(b)}"
+    import numpy as np
+    rec = np.frombuffer(b, dtype="<f4", offset=128).reshape(cc, npts, 5).copy()
+    return {"childCount": cc, "pointsPerChild": npts, "segments": segs, "flags": flags,
+            "baseWidth": bw, "tipWidth": tw, "lod0WidthScale": lodws,
+            "xyz": rec[:, :, 0:3].astype(np.float64), "radius": rec[:, :, 3].astype(np.float64),
+            "sha256": hashlib.sha256(b).hexdigest(), "bytes": len(b)}
+
+
+def mask_category(subject, mat_name):
+    s = SUBJECTS[subject]
+    if mat_name is None:
+        return "hidden"
+    if mat_name == s["skin"]:
+        return "skin"
+    if mat_name in ("mat_makeclothes_library_scrub_shirt", "mat_makeclothes_library_scrub_pants",
+                    "openclinxr_real_garment_hospital_gown_phenotype_L0.001"):
+        return "clothing"
+    if mat_name.startswith("mat_makeclothes_library_eyes_"):
+        return "eyes"
+    if "teeth" in mat_name or "tongue" in mat_name:
+        return "teeth"
+    if "fitted_eyebrow" in mat_name or "fitted_eyelash" in mat_name:
+        return "hair"
+    if mat_name == s["cardhair"]:
+        return "cardhair"
+    if mat_name.startswith("openclinxr_hidden_"):
+        return "hidden"
+    return "other"
+
+
+MASK_COLORS = {"skin": (1, 0, 0, 1), "eyes": (0, 1, 0, 1), "clothing": (0, 0, 1, 1),
+               "hair": (1, 1, 0, 1), "teeth": (1, 0, 1, 1), "hidden": (0, 0, 0, 1),
+               "cardhair": (0, 0, 0, 1), "other": (0, 0, 0, 1)}
+
+
+def main():
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--glb", required=True)
+    p.add_argument("--hdri", required=True)
+    p.add_argument("--cameras", required=True, help="r21-format cameras json")
+    p.add_argument("--canonical", required=True)
+    p.add_argument("--subject", choices=["nurse", "robert"], default="")
+    p.add_argument("--out", required=True)
+    p.add_argument("--samples", type=int, default=128)
+    p.add_argument("--seeds", default="0")
+    p.add_argument("--cameras-list", default="", help="comma list; default all")
+    p.add_argument("--absorption", default="", help="r,g,b override (else subject r4 derivation)")
+    p.add_argument("--roughness", type=float, default=0.3)
+    p.add_argument("--radial-roughness", type=float, default=0.3)
+    p.add_argument("--ior", type=float, default=1.55)
+    p.add_argument("--device", choices=["cpu"], default="cpu")
+    p.add_argument("--skip-masks", action="store_true")
+    args = p.parse_args(argv)
+    import numpy as np
+
+    t_all = time.time()
+    out = Path(args.out)
+    for sub in ("beauty", "masks"):
+        (out / sub).mkdir(parents=True, exist_ok=True)
+    subject = args.subject or ("nurse" if "nurse" in args.glb else "robert")
+    sigma = tuple(float(x) for x in args.absorption.split(",")) if args.absorption else SUBJECTS[subject]["sigma"]
+
+    cams_doc = json.load(open(args.cameras))
+    cam_names = [c.strip() for c in args.cameras_list.split(",") if c.strip()] or list(cams_doc["cameras"].keys())
+    seeds = [int(x) for x in args.seeds.split(",") if x.strip()]
+
+    bpy.ops.object.select_all(action="SELECT"); bpy.ops.object.delete(use_global=False)
+    bpy.ops.import_scene.gltf(filepath=str(args.glb))
+    imported = list(bpy.context.selected_objects)
+    imported_names = {o.name for o in imported}
+    for o in list(bpy.data.objects):
+        if o.name not in imported_names:
+            o.hide_render = True
+    for o in bpy.data.objects:
+        if o.animation_data is not None:
+            o.animation_data_clear()
+    for a in list(bpy.data.actions):
+        bpy.data.actions.remove(a)
+    for arm in [o for o in bpy.data.objects if o.type == "ARMATURE"]:
+        arm.data.pose_position = "REST"
+    bpy.context.view_layer.update()
+
+    hidden_cards = []
+    for o in imported:
+        if o.type != "MESH":
+            continue
+        mats = [s.material.name if s.material else "" for s in o.material_slots]
+        if any(m == SUBJECTS[subject]["cardhair"] for m in mats):
+            o.hide_render = True; hidden_cards.append(o.name)
+    log(f"HIDDEN_CARDHAIR {hidden_cards}")
+
+    sc = bpy.context.scene
+    world = bpy.data.worlds.new("A22_WORLD"); sc.world = world; world.use_nodes = True
+    nt = world.node_tree; bg = nt.nodes.get("Background")
+    tex = nt.nodes.new("ShaderNodeTexEnvironment")
+    tex.image = bpy.data.images.load(str(args.hdri))
+    coord = nt.nodes.new("ShaderNodeTexCoord"); mapping = nt.nodes.new("ShaderNodeMapping")
+    mapping.inputs["Rotation"].default_value = (0, 0, 0)
+    nt.links.new(coord.outputs["Generated"], mapping.inputs["Vector"])
+    nt.links.new(mapping.outputs["Vector"], tex.inputs["Vector"])
+    nt.links.new(tex.outputs["Color"], bg.inputs["Color"]); bg.inputs["Strength"].default_value = 1.0
+
+    # brightest texel direction (Blender world), for the manifest/orientation record
+    brightest = {}
+    try:
+        img = tex.image
+        w, h = img.size
+        px = np.array(img.pixels[:], dtype=np.float64).reshape(-1, 4)
+        lum = px[:, 0] * 0.2126 + px[:, 1] * 0.7152 + px[:, 2] * 0.0722
+        bi = int(np.argmax(lum)); col = bi % w; row = bi // w
+        # Blender image row 0 is the bottom row of the file data as loaded.
+        brightest = {"blenderPxIndex": bi, "lum": float(lum[bi]), "col": int(col), "rowFromBottom": int(row),
+                     "width": w, "height": h}
+        log(f"HDRI_BRIGHTEST {brightest}")
+    except Exception as e:
+        brightest = {"error": repr(e)}
+
+    sc.render.engine = "CYCLES"
+    sc.cycles.device = "CPU"
+    sc.cycles.use_adaptive_sampling = False
+    sc.cycles.use_denoising = False
+    sc.render.film_transparent = False
+    vs = sc.view_settings; vs.view_transform = "AgX"; vs.look = "None"; vs.exposure = 0.0; vs.gamma = 1.0
+    sc.display_settings.display_device = "sRGB"
+
+    cam_objs = {}; cam_records = {}
+    for name in cam_names:
+        rec = cams_doc["cameras"][name]
+        w, h = rec.get("resolution", [1280, 1000]); vfov = rec["vfovDeg"]
+        loc = to_blender(rec["position"]); target = to_blender(rec["target"])
+        cd = bpy.data.cameras.new(name); cd.sensor_fit = "VERTICAL"; cd.sensor_width = 36.0; cd.sensor_height = 24.0
+        cd.lens = (cd.sensor_height / 2.0) / math.tan(math.radians(vfov / 2.0))
+        cd.clip_start = rec.get("near", 0.02); cd.clip_end = rec.get("far", 100.0)
+        co = bpy.data.objects.new(name, cd); sc.collection.objects.link(co)
+        co.matrix_world = lookat_matrix(loc, target, to_blender(rec.get("up", [0, 1, 0])) if tuple(rec.get("up", [0, 1, 0])) != (0, 1, 0) else Vector((0, 0, 1)))
+        sc.camera = co; bpy.context.view_layer.update()
+        assert abs(math.degrees(cd.angle_y) - vfov) < 1e-3
+        cam_objs[name] = co
+        cam_records[name] = {"threePosition": rec["position"], "threeTarget": rec["target"], "vfovDeg": vfov,
+                             "resolution": [w, h],
+                             "blenderMatrixWorld": [[float(co.matrix_world[r][c]) for c in range(4)] for r in range(4)]}
+        log(f"CAM {name} three={rec['position']} blender={[round(float(v),4) for v in loc]} vfov={vfov}")
+
+    # canonical hair curves (three world -> blender (x,-z,y)), physical radii
+    can = parse_canonical(args.canonical)
+    pts_b = np.empty_like(can["xyz"])
+    pts_b[:, :, 0] = can["xyz"][:, :, 0]; pts_b[:, :, 1] = -can["xyz"][:, :, 2]; pts_b[:, :, 2] = can["xyz"][:, :, 1]
+    assert np.isfinite(pts_b).all() and (can["radius"] > 0).all()
+    mat = bpy.data.materials.new("A22_HAIR"); mat.use_nodes = True
+    hnt = mat.node_tree; hnt.nodes.clear()
+    outn = hnt.nodes.new("ShaderNodeOutputMaterial")
+    hb = hnt.nodes.new("ShaderNodeBsdfHairPrincipled")
+    hb.model = "CHIANG"; hb.parametrization = "ABSORPTION"
+    def set_in(node, name, val):
+        for i in node.inputs:
+            if i.name == name:
+                i.default_value = val; return
+        raise KeyError(name)
+    set_in(hb, "Absorption Coefficient", (sigma[0], sigma[1], sigma[2]))
+    set_in(hb, "Roughness", float(args.roughness))
+    set_in(hb, "Radial Roughness", float(args.radial_roughness))
+    set_in(hb, "Coat", 0.0); set_in(hb, "IOR", float(args.ior))
+    set_in(hb, "Aspect Ratio", 0.85); set_in(hb, "Offset", 0.03490658476948738)
+    hnt.links.new(hb.outputs["BSDF"], outn.inputs["Surface"])
+    cu = bpy.data.curves.new("A22_STRAND_HAIR", "CURVE")
+    cu.dimensions = "3D"; cu.resolution_u = 1; cu.bevel_depth = 1.0; cu.bevel_resolution = 2
+    cu.use_fill_caps = True
+    if hasattr(cu, "radius_min"):
+        cu.radius_min = 0.0
+    NP = can["pointsPerChild"]
+    t0 = time.time()
+    for s in range(pts_b.shape[0]):
+        sp = cu.splines.new("POLY"); sp.points.add(NP - 1)
+        co = np.ones((NP, 4)); co[:, :3] = pts_b[s]
+        sp.points.foreach_set("co", co.ravel().tolist())
+        sp.points.foreach_set("radius", can["radius"][s].tolist())
+    log(f"CURVES_BUILT {pts_b.shape[0]} splines x {NP} pts in {time.time()-t0:.1f}s")
+    hair_obj = bpy.data.objects.new("A22_STRAND_HAIR", cu); sc.collection.objects.link(hair_obj)
+    cu.materials.append(mat)
+    if getattr(cu, "render_cycles", None) is not None:
+        rc = cu.render_cycles
+        for attr, val in (("use_simplify_subdivision", False), ("use_simplify_bevel", False), ("use_simplify_caps", False)):
+            if hasattr(rc, attr):
+                setattr(rc, attr, val)
+
+    timings = {}
+    def save_views(png_path, exr_path=None):
+        sc.render.image_settings.file_format = "PNG"; sc.render.image_settings.color_mode = "RGB"; sc.render.image_settings.color_depth = "16"
+        bpy.data.images["Render Result"].save_render(str(png_path))
+        if exr_path:
+            sc.render.image_settings.file_format = "OPEN_EXR"; sc.render.image_settings.color_depth = "32"
+            bpy.data.images["Render Result"].save_render(str(exr_path))
+
+    for seed in seeds:
+        sc.cycles.samples = int(args.samples); sc.cycles.seed = int(seed)
+        for name in cam_names:
+            rec = cams_doc["cameras"][name]; w, h = rec.get("resolution", [1280, 1000])
+            sc.render.resolution_x, sc.render.resolution_y = w, h; sc.render.resolution_percentage = 100
+            sc.camera = cam_objs[name]; bpy.context.view_layer.update()
+            t0 = time.time(); bpy.ops.render.render(); dt = time.time() - t0
+            timings[f"beauty_{name}_s{seed}"] = dt
+            save_views(out / "beauty" / f"{name}-s{seed}.png", out / "beauty" / f"{name}-s{seed}.exr")
+            log(f"BEAUTY {name} seed={seed} {dt:.1f}s")
+
+    mask_counts = {}
+    if not args.skip_masks:
+        emit = {}
+        for cat, rgba in MASK_COLORS.items():
+            m = bpy.data.materials.new("A22_MASK_" + cat); m.use_nodes = True
+            nt2 = m.node_tree; bs = nt2.nodes.get("Principled BSDF")
+            if bs:
+                nt2.nodes.remove(bs)
+            em = nt2.nodes.new("ShaderNodeEmission"); em.inputs["Color"].default_value = rgba; em.inputs["Strength"].default_value = 1.0
+            nt2.links.new(em.outputs["Emission"], nt2.nodes.get("Material Output").inputs["Surface"])
+            emit[cat] = m
+        swap = []
+        for o in [x for x in bpy.data.objects if x.type in ("MESH", "CURVE")]:
+            if o.hide_render and o is not hair_obj:
+                continue
+            for slot in o.material_slots:
+                mname = slot.material.name if slot.material else None
+                cat = "hair" if o is hair_obj else mask_category(subject, mname)
+                if cat != "hidden":
+                    swap.append((slot, slot.material)); slot.material = emit[cat]
+        black = bpy.data.worlds.new("A22_BLACK"); black.use_nodes = True
+        black.node_tree.nodes.get("Background").inputs["Color"].default_value = (0, 0, 0, 1)
+        sc.cycles.samples = 1; sc.cycles.seed = 0; sc.cycles.use_denoising = False
+        if hasattr(sc.cycles, "filter_width"):
+            sc.cycles.filter_width = 0.01
+        sc.cycles.pixel_filter_type = "BOX"
+        vs.view_transform = "Standard"; vs.look = "None"; vs.exposure = 0.0; vs.gamma = 1.0
+        sc.world = black; sc.render.film_transparent = False
+        for name in cam_names:
+            rec = cams_doc["cameras"][name]; w, h = rec.get("resolution", [1280, 1000])
+            sc.render.resolution_x, sc.render.resolution_y = w, h; sc.render.resolution_percentage = 100
+            sc.camera = cam_objs[name]; bpy.context.view_layer.update()
+            bpy.ops.render.render()
+            sc.render.image_settings.file_format = "PNG"; sc.render.image_settings.color_mode = "RGB"; sc.render.image_settings.color_depth = "8"
+            mp = out / "masks" / f"{name}-id.png"; bpy.data.images["Render Result"].save_render(str(mp))
+            chk = bpy.data.images.load(str(mp)); px = np.array(chk.pixels[:], dtype=np.float64).reshape(-1, 4)[:, :3]; bpy.data.images.remove(chk)
+            cc = {}
+            cc["skin"] = int(((px[:, 0] > 0.9) & (px[:, 1] < 0.1) & (px[:, 2] < 0.1)).sum())
+            cc["clothing"] = int(((px[:, 2] > 0.9) & (px[:, 0] < 0.1) & (px[:, 1] < 0.1)).sum())
+            cc["hair"] = int(((px[:, 0] > 0.9) & (px[:, 1] > 0.9) & (px[:, 2] < 0.1)).sum())
+            cc["eyes"] = int(((px[:, 1] > 0.9) & (px[:, 0] < 0.1) & (px[:, 1] < 0.1)).sum())
+            cc["teeth"] = int(((px[:, 0] > 0.9) & (px[:, 2] > 0.9) & (px[:, 1] < 0.1)).sum())
+            cc["black"] = int((px.max(axis=1) < 0.1).sum())
+            cc["other"] = int(px.shape[0] - sum(cc.values()))
+            mask_counts[name] = cc; log(f"MASK {name} {cc}")
+        for slot, m in swap:
+            slot.material = m
+        sc.world = world; vs.view_transform = "AgX"
+        # hair-only coverage (white emission, body hidden, default Gaussian filter)
+        white = bpy.data.materials.new("A22_COV_WHITE"); white.use_nodes = True
+        nt3 = white.node_tree; b3 = nt3.nodes.get("Principled BSDF")
+        if b3:
+            nt3.nodes.remove(b3)
+        e3 = nt3.nodes.new("ShaderNodeEmission"); e3.inputs["Color"].default_value = (1, 1, 1, 1); e3.inputs["Strength"].default_value = 1.0
+        nt3.links.new(e3.outputs["Emission"], nt3.nodes.get("Material Output").inputs["Surface"])
+        saved = hair_obj.data.materials[0] if hair_obj.data.materials else None
+        hair_obj.data.materials.clear(); hair_obj.data.materials.append(white)
+        hidden_now = []
+        for o in imported:
+            if o.type == "MESH" and not o.hide_render:
+                o.hide_render = True; hidden_now.append(o)
+        for co in cam_objs.values():
+            co.hide_render = True
+        sc.cycles.samples = 64; sc.cycles.seed = 0; sc.cycles.use_denoising = False
+        if hasattr(sc.cycles, "filter_width"):
+            sc.cycles.filter_width = 1.5
+        sc.cycles.pixel_filter_type = "GAUSSIAN"
+        vs.view_transform = "Standard"; sc.world = black
+        for name in cam_names:
+            rec = cams_doc["cameras"][name]; w, h = rec.get("resolution", [1280, 1000])
+            sc.render.resolution_x, sc.render.resolution_y = w, h; sc.render.resolution_percentage = 100
+            sc.camera = cam_objs[name]; bpy.context.view_layer.update()
+            bpy.ops.render.render()
+            sc.render.image_settings.file_format = "PNG"; sc.render.image_settings.color_mode = "RGB"; sc.render.image_settings.color_depth = "16"
+            cp = out / "masks" / f"{name}-cov.png"; bpy.data.images["Render Result"].save_render(str(cp))
+            log(f"COV {cp}")
+        for o in hidden_now:
+            o.hide_render = False
+        hair_obj.data.materials.clear()
+        if saved:
+            hair_obj.data.materials.append(saved)
+        sc.world = world; vs.view_transform = "AgX"
+
+    manifest = {
+        "subject": subject, "glb": str(args.glb), "glbSha256": sha256_file(args.glb),
+        "hdri": str(args.hdri), "hdriSha256": sha256_file(args.hdri),
+        "canonical": str(args.canonical), "canonicalSha256": can["sha256"], "canonicalBytes": can["bytes"],
+        "childCount": can["childCount"], "pointsPerChild": can["pointsPerChild"], "segments": can["segments"],
+        "baseWidth": can["baseWidth"], "tipWidth": can["tipWidth"],
+        "device": "CPU", "samples": int(args.samples), "seeds": seeds, "denoiser": "off",
+        "adaptiveSampling": False, "simplify": "off (best effort attrs)",
+        "viewTransform": "AgX", "exposure": 0.0,
+        "hairMaterial": {"node": "PrincipledHair", "model": "CHIANG", "parametrisation": "ABSORPTION",
+                         "absorptionCoefficient": list(sigma), "roughness": float(args.roughness),
+                         "radialRoughness": float(args.radial_roughness), "ior": float(args.ior),
+                         "aspectRatio": 0.85, "offsetRad": 0.03490658476948738, "coat": 0.0},
+        "cameras": cam_records, "hiddenCardhair": hidden_cards,
+        "hdriBrightest": brightest, "maskPixelCounts": mask_counts,
+        "timingsSeconds": timings, "totalWallSeconds": time.time() - t_all,
+        "blenderVersion": bpy.app.version_string,
+        "coordinateConversion": "three (x,y,z) -> blender (x,-z,y) for points and camera loc/target",
+    }
+    json.dump(manifest, open(out / "manifest.json", "w"), indent=1)
+    log(f"WROTE manifest total={manifest['totalWallSeconds']:.1f}s")
+
+
+main()

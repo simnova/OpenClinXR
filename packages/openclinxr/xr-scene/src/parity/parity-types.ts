@@ -13,6 +13,7 @@ import type { RigOverride } from "../isolated-subject-rig-variants.js";import ty
   HairRimReadback,
   MaskReadback,
 } from "./parity-hair-mask.js";
+import type { AdvancedHairReadback, AdvancedHairSpec } from "./parity-advanced-hair.js";
 import type { PhysicalSwapReadback } from "./parity-materials.js";
 import type { PipelineReadback } from "./parity-pipeline.js";
 import type { ShadowReadback } from "./parity-shadow.js";
@@ -309,6 +310,11 @@ export type ParitySpecExtension = {
    * the camera, in the parity HDRI world. Only the parity boot reads this.
    */
   swatchCard?: { sizeM: number; color: string };
+  /**
+   * A22 capture-only advanced three.js hair over the frozen canonical
+   * children. Off by default; only the parity boot reads this key.
+   */
+  advancedHair?: AdvancedHairSpec;
 };
 
 /** Live readback for one parity strand-hair attach + settle. */
@@ -352,6 +358,7 @@ export type ParityReadback = {
   masks: MaskReadback | null;
   calib: CalibReadback | null;
   strandHair: StrandHairReadback | null;
+  advancedHair: AdvancedHairReadback | null;
   swatchCard: { sizeM: number; color: string; position: [number, number, number] } | null;
   physical: {
     eyes: PhysicalSwapReadback[] | null;

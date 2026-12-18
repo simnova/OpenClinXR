@@ -76,7 +76,7 @@ export function resolveParityScene(spec: ParitySceneSpec): {
   // the HDRI background). Any parity signal implies the groundless scene.
   const parityScene =
     masksMode || calibMode || spec.cameraOverride != null || spec.rigOverride?.hdri != null || spec.parity != null ||
-    spec.strandHair === true || spec.swatchCard != null;
+    spec.strandHair === true || spec.swatchCard != null || spec.advancedHair != null;
   return { masksMode, calibMode, parityScene };
 }
 
@@ -399,6 +399,7 @@ export function buildParityReadback(args: {
   eyeShade: ParityReadback["physical"]["eyeShade"];
   skin: ParityReadback["physical"]["skin"];
   strandHair: ParityReadback["strandHair"];
+  advancedHair: ParityReadback["advancedHair"];
   swatchCard: ParityReadback["swatchCard"];
   wallMs: number;
 }): ParityReadback {
@@ -430,6 +431,7 @@ export function buildParityReadback(args: {
     masks: args.masks,
     calib: args.calib,
     strandHair: args.strandHair,
+    advancedHair: args.advancedHair ?? null,
     swatchCard: args.swatchCard,
     physical: {
       eyes: args.eyes,
