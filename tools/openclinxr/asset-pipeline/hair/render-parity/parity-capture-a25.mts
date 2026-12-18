@@ -45,6 +45,18 @@ const TRANSPORT_MODE: string | undefined = MODE.includes("a31combined") ? "combi
   : MODE.includes("a31secondary") ? "secondary-only"
   : MODE.includes("a31geometric") ? "geometric"
   : MODE.includes("a31forward") ? "forward" : undefined;
+// A37: named reconstruction mode via env (fail closed on unknown values).
+const TRANSPORT_GRID_RAW = process.env.A37_TRANSPORT_GRID || "";
+const TRANSPORT_GRID: string | undefined = TRANSPORT_GRID_RAW === "" ? undefined
+  : (["single10", "single5", "phase8"].includes(TRANSPORT_GRID_RAW) ? TRANSPORT_GRID_RAW : (() => { throw new Error(`A37_TRANSPORT_GRID=${TRANSPORT_GRID_RAW} unsupported (single10|single5|phase8) — refusing`); })());
+const TRANSPORT_ANCHOR_RAW = process.env.A37_TRANSPORT_ANCHOR_MM || "";
+const TRANSPORT_ANCHOR: [number, number, number] | undefined = TRANSPORT_ANCHOR_RAW === "" ? undefined
+  : (() => {
+    const parts = TRANSPORT_ANCHOR_RAW.split(",").map((v: string) => Number(v.trim()));
+    if (parts.length !== 3 || parts.some((v: number) => !Number.isFinite(v))) throw new Error(`A37_TRANSPORT_ANCHOR_MM=${TRANSPORT_ANCHOR_RAW} needs x,y,z mm — refusing`);
+    return [parts[0]! / 1000, parts[1]! / 1000, parts[2]! / 1000] as [number, number, number];
+  })();
+if (TRANSPORT_ANCHOR && TRANSPORT_GRID !== "phase8") throw new Error("A37_TRANSPORT_ANCHOR_MM requires A37_TRANSPORT_GRID=phase8 — refusing");
 const BUNDLE_FIXTURE = process.env.A25_BUNDLE_FIXTURE === "1";
 const HIDE_BODY_ONLY = process.env.A27_HIDE_BODY_ONLY === "1";
 const BLACK_BG = process.env.A27_BLACK_BG === "1";
@@ -76,7 +88,7 @@ try {
     const tag = `${label}-${camName}`;
     const outDir = path.join(outRoot, `cap-${tag}`);
     await mkdir(outDir, { recursive: true });
-    await writeFile(path.join(outDir, `camera-${camName}.json`), JSON.stringify({ glb, mode: MODE, cameraOverride }, null, 1));
+    await writeFile(path.join(outDir, `camera-${camName}.json`), JSON.stringify({ glb, mode: MODE, cameraOverride, transportGrid: TRANSPORT_GRID ?? null, transportAnchorMm: TRANSPORT_ANCHOR_RAW || null }, null, 1));
     const isCalib = MODE.startsWith("calib");
     const spec: Record<string, unknown> = {
       subjectId: `a24-${label}`, subjectKind: "glb",
@@ -119,6 +131,8 @@ try {
         transmission: !MODE.includes("notrans"),
         clusterVisibility: MODE.includes("cluster"),
         ...(TRANSPORT_MODE ? { transportMode: TRANSPORT_MODE } : {}),
+        ...(TRANSPORT_GRID ? { transportReconstructionMode: TRANSPORT_GRID } : {}),
+        ...(TRANSPORT_ANCHOR ? { transportPhaseAnchorShiftM: TRANSPORT_ANCHOR } : {}),
         hideBody: HIDE_BODY_ONLY || BUNDLE_FIXTURE,
         blackBackground: BLACK_BG,
         freezeGuides: true,
@@ -150,6 +164,8 @@ try {
         transmission: !MODE.includes("notrans"),
         geometricVisibility: MODE.includes("geometric"),
         ...(TRANSPORT_MODE ? { transportMode: TRANSPORT_MODE } : {}),
+        ...(TRANSPORT_GRID ? { transportReconstructionMode: TRANSPORT_GRID } : {}),
+        ...(TRANSPORT_ANCHOR ? { transportPhaseAnchorShiftM: TRANSPORT_ANCHOR } : {}),
         odViewDebug: MODE.includes("odprobe"),
         flatHair: MODE.includes("mask"),
         reverseOrder: MODE.includes("reverse"),
