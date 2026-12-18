@@ -43,6 +43,38 @@ import {
   type WebGLRenderer,
 } from "three";
 
+/**
+ * A30 S4: UNRESOLVED presentation gate. The pass currently bypasses every
+ * non-null render target and every XR-presenting frame (passthrough to the
+ * original renderer.render). That is a necessity, not a solution: the
+ * installed THREE WebXR manager (0.184) binds its own render target for the
+ * XR framebuffer and renders per-eye cameras with asymmetric projections
+ * and viewports through renderer.render(scene, cameraXR, ...) — deleting
+ * the presenting check cannot reconstruct stereo correctly. The required
+ * per-eye contract for any future implementation:
+ *  - resolve EACH actual XR eye at 4x linear resolution;
+ *  - preserve that eye's asymmetric projection matrix and viewport rect;
+ *  - reconstruct in LINEAR space (the gauss15 kernel below, sigma 0.37,
+ *    cutoff 0.75 native px, at the eye's native resolution);
+ *  - apply the output (tone) conversion exactly ONCE;
+ *  - return to the XR-owned render target with the original renderer state
+ *    (render target, viewport, scissor, XR framebuffer binding) restored.
+ * Recorded here and asserted by test; no speculative renderer interception
+ * is attempted in A30. OpenCloudXR renders server-side, so this gate is
+ * mandatory before advanced rendering can be accepted for presentation.
+ */
+export const RESOLVED_HAIR_XR_CONTRACT = {
+  status: "unresolved-presenting-bypass",
+  perEyeScale: 4,
+  requirements: [
+    "resolve each actual XR eye at 4x linear resolution",
+    "preserve asymmetric per-eye projection and viewport",
+    "reconstruct in linear space (gauss15 sigma 0.37 cutoff 0.75 native px)",
+    "apply output conversion exactly once",
+    "return to XR-owned render target with original renderer state restored",
+  ],
+} as const;
+
 export type ResolvedHairFrameInfo = {
   scale: number;
   internalSize: [number, number];
@@ -57,6 +89,8 @@ export type ResolvedHairFrameInfo = {
   glError: number | null;
   frames: number;
   disabledReason: string | null;
+  /** A30: frames that took the passthrough route because xr.isPresenting (unresolved gate). */
+  xrPresentingBypassFrames: number;
 };
 
 export type ResolvedHairPassState = {
@@ -200,7 +234,7 @@ function createPass(scene: Scene, renderer: WebGLRenderer, scale: number): PassI
     screenScene: null, screenCam: null, screenMat: null, screenGeo: null,
     info: {
       scale, internalSize: [0, 0], outputSize: [0, 0], hiSamples: 0, refs: 0, drawCalls: 0, triangles: 0,
-      framebufferComplete: null, glError: null, frames: 0, disabledReason: null,
+      framebufferComplete: null, glError: null, frames: 0, disabledReason: null, xrPresentingBypassFrames: 0,
     },
   };
   passes.set(scene, pass);
@@ -210,6 +244,11 @@ function createPass(scene: Scene, renderer: WebGLRenderer, scale: number): PassI
     const passthrough = (): void => {
       (state.originalRender as (...a: unknown[]) => void).call(r, sceneArg, cameraArg, ...rest);
     };
+    if (r.xr?.isPresenting === true && sceneArg === state.scene && !state.inPass && !state.disabled && r.getRenderTarget() === null) {
+      // A30: presenting bypass is counted so captures can prove the gate
+      // was hit (see RESOLVED_HAIR_XR_CONTRACT — passthrough is not support).
+      state.info.xrPresentingBypassFrames += 1;
+    }
     if (
       sceneArg !== state.scene || state.inPass || state.disabled
       || r.getRenderTarget() !== null || r.xr?.isPresenting === true

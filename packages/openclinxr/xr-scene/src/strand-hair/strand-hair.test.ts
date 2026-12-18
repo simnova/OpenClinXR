@@ -1128,6 +1128,35 @@ describe("A29 frozen snapshot install + density provenance", () => {
     hair.dispose();
   });
 
+  it("A30: frozen rebake with different raw-grid dimensions recreates the density texture (no scrambled upload)", () => {
+    const data = parseStrandHair(tinyFile());
+    const hair = createStrandHair(data, {
+      color: "#927a5e", shading: "advanced", fibreMaterial: pigmentRecord(),
+    });
+    const before = hair.diagnostics();
+    // Spread guides 3x: the padded raw bbox (and hence grid dims) must change.
+    const guides = Float32Array.from(data.guides);
+    for (let i = 0; i < guides.length; i += 4) {
+      guides[i] = (guides[i] as number) * 3;
+      guides[i + 1] = (guides[i + 1] as number) * 3;
+      guides[i + 2] = (guides[i + 2] as number) * 3;
+    }
+    hair.installFrozenGuides({ guides, bodyProjection: 0 });
+    const d = hair.diagnostics();
+    expect(d.densityGrid.nx * d.densityGrid.ny * d.densityGrid.nz)
+      .not.toBe(before.densityGrid.nx * before.densityGrid.ny * before.densityGrid.nz);
+    const mat = (lodMeshesOf(hair)[0] as never as { material: { uniforms: Record<string, { value: never }> } }).material;
+    const tex = mat.uniforms["uDensityRaw"]?.value as unknown as { image: { width: number; height: number; depth?: number; data: Uint16Array } };
+    expect(tex).toBeTruthy();
+    expect(tex.image.width).toBe(d.densityGrid.nx);
+    expect(tex.image.height).toBe(d.densityGrid.ny);
+    expect(tex.image.depth).toBe(d.densityGrid.nz);
+    expect(tex.image.data.length).toBe(d.densityGrid.nx * d.densityGrid.ny * d.densityGrid.nz * 4);
+    expect(d.densityEscapedWeight).toBe(0);
+    expect(d.densityChildrenDeposited).toBeGreaterThan(0);
+    hair.dispose();
+  });
+
   it("advanced fragment raymarches 160 steps and declares body-capsule visibility", () => {
     const hair = createStrandHair(parseStrandHair(tinyFile()), {
       color: "#927a5e", shading: "advanced", fibreMaterial: pigmentRecord(),

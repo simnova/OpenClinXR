@@ -116,8 +116,12 @@ export type StrandHairDiagnostics = {
   frozenGuideSha1: string | null;
   /** A29: sum(densityRaw) * cell^3 — total deposited length*diameter of the current raw grid. */
   densityIntegratedWeight: number;
-  /** A29: raw raymarch grid geometry (bounds for provenance). */
-  densityGrid: { nx: number; ny: number; nz: number; cellM: number };
+  /** A29/A30: raw raymarch grid geometry (bounds for provenance). */
+  densityGrid: { nx: number; ny: number; nz: number; cellM: number; min: [number, number, number] };
+  /** A30: conservative raw-grid accounting (m^2): intended integral, escaped weight, drawn children deposited. */
+  densityRawWeight: number;
+  densityEscapedWeight: number;
+  densityChildrenDeposited: number;
   /** A28: resolved subpixel sampling pass active for this hair. */
   resolvedSampling: boolean;
   resolvedScale: number;
@@ -939,6 +943,9 @@ uniform float uNpTrimScale;
 uniform float uTransmissionOn;
 uniform float uSelfShadowOn;
 uniform float uSkullOn;
+// A30: body-capsule visibility gated independently of the skull ellipsoid
+// (direct-only skull/body ablation controls; legacy noskull also zeroes this).
+uniform float uBodyVisOn;
 uniform vec3 uExtinctionK;
 uniform mat3 uWorldToHead;
 uniform vec3 uSkullR;
@@ -952,6 +959,8 @@ uniform int uLobeCount;
 uniform int uRngSeed;
 uniform float uCdfMinusPi;
 uniform float uDebugModeAdv;
+// A30: world position of the diagnostic incident light (debug modes 12-15).
+uniform vec3 uDebugLightPosW;
 in vec3 vWorldPos;
 in vec3 vTangentW;
 in vec3 vViewDirW;
@@ -979,6 +988,8 @@ uniform vec3 uOccSize;
 uniform float uOccCell;
 uniform float uDensityCell;
 uniform vec3 uDensitySize;
+// A30: raw grid has its own padded bbox origin (coarse uOccMin no longer applies).
+uniform vec3 uDensityMin;
 // A27: native mode raymarches the raw nearest-cell density along Lh (the
 // harness/Cycles shadow-ray analogue: first sample three-quarters of a cell
 // out, so a surface strand's own layer cell does not self-extinguish it, and
@@ -1017,7 +1028,7 @@ float advRaymarchOd(vec3 Lh) {
   vec3 p = vHeadPos + Lh * (stepLen * 1.5);
   float od = 0.0;
   for (int i = 0; i < 160; i++) {
-    vec3 uvw = (p - uOccMin) / uDensitySize;
+    vec3 uvw = (p - uDensityMin) / uDensitySize;
     if (any(lessThan(uvw, vec3(0.0))) || any(greaterThan(uvw, vec3(1.0)))) break;
     od += texture(uDensityRaw, uvw).r * stepLen;
     if (od > odLimit) break;
@@ -1100,10 +1111,8 @@ float advBodyVisibility(vec3 Lh, float maxDist) {
 vec3 advVisibility(vec3 wiW, float maxDist) {
   vec3 Lh = normalize(uWorldToHead * wiW);
   vec3 vis = uSelfShadowOn > 0.5 ? exp(-uExtinctionK * advOd(Lh)) : vec3(1.0);
-  if (uSkullOn > 0.5) {
-    vis *= advSkullVisibility(vSkullQ, Lh);
-    vis *= advBodyVisibility(Lh, maxDist);
-  }
+  if (uSkullOn > 0.5) vis *= advSkullVisibility(vSkullQ, Lh);
+  if (uBodyVisOn > 0.5) vis *= advBodyVisibility(Lh, maxDist);
   return vis;
 }
 // A27: hemisphere/ambient radiance FIELD in a world direction, in the same
@@ -1371,6 +1380,23 @@ void main() {
     // A29: combined skull ellipsoid x body capsule visibility along view.
     vec3 Lh9 = normalize(uWorldToHead * V);
     LoFinal = vec3(advSkullVisibility(vSkullQ, Lh9) * advBodyVisibility(Lh9, 3.0));
+  } else if (dbg >= 12 && dbg <= 15) {
+    // A30: INCIDENT-light visibility toward uDebugLightPosW (finite point
+    // extent: direction and distance per fragment from vWorldPos).
+    // 12 combined skull x body, 13 self-shadow transmittance, 14 skull, 15 body.
+    vec3 toLightW = uDebugLightPosW - vWorldPos;
+    float distL = max(length(toLightW), 1e-4);
+    vec3 wiW12 = toLightW / distL;
+    vec3 Lh12 = normalize(uWorldToHead * wiW12);
+    if (dbg == 12) {
+      LoFinal = vec3(advSkullVisibility(vSkullQ, Lh12) * advBodyVisibility(Lh12, distL));
+    } else if (dbg == 13) {
+      LoFinal = exp(-uExtinctionK * advOd(Lh12));
+    } else if (dbg == 14) {
+      LoFinal = vec3(advSkullVisibility(vSkullQ, Lh12));
+    } else {
+      LoFinal = vec3(advBodyVisibility(Lh12, distL));
+    }
   }
   gl_FragColor = vec4(LoFinal, 1.0);
   #include <tonemapping_fragment>
@@ -1689,7 +1715,10 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     frozenGuides: false,
     frozenGuideSha1: null,
     densityIntegratedWeight: (() => { let s = 0; for (let i = 0; i < occ.densityRaw.length; i++) s += occ.densityRaw[i] as number; return s * occ.densityCell ** 3; })(),
-    densityGrid: { nx: occ.densityNx, ny: occ.densityNy, nz: occ.densityNz, cellM: occ.densityCell },
+    densityGrid: { nx: occ.densityNx, ny: occ.densityNy, nz: occ.densityNz, cellM: occ.densityCell, min: [...occ.densityMin] as [number, number, number] },
+    densityRawWeight: occ.densityRawStats.rawWeight,
+    densityEscapedWeight: occ.densityRawStats.escapedWeight,
+    densityChildrenDeposited: occ.densityRawStats.childrenDeposited,
     resolvedSampling,
     resolvedScale,
     clusterVisibility: advancedMode && options.clusterVisibility === true && advEnv?.clusterDirs !== undefined && advEnv.clusterDirs.length > 0,
@@ -1717,6 +1746,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     uOccCell: { value: occ.cell },
     uDensityCell: { value: occ.densityCell },
     uDensitySize: { value: new Vector3(occ.densityNx * occ.densityCell, occ.densityNy * occ.densityCell, occ.densityNz * occ.densityCell) },
+    uDensityMin: { value: new Vector3(...occ.densityMin) },
     uOccMin: { value: new Vector3(...occ.min) },
     uOccSize: {
       value: new Vector3(occ.nx * occ.cell, occ.ny * occ.cell, occ.nz * occ.cell),
@@ -1822,6 +1852,8 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
         // Matched-HDRI mode mirrors the harness visibility model (no skull
         // term); native clinic mode keeps the analytic skull soft shadow.
         uSkullOn: { value: advEnv ? 0 : 1 },
+        uBodyVisOn: { value: advEnv ? 0 : 1 },
+        uDebugLightPosW: { value: new Vector3(0, 3, 0) },
         uExtinctionK: { value: new Vector3(...fibreExtinctionPerCrossing(fibreMaterial.absorptionSigmaA, fibreMaterial.ior)) },
         uEnvModeAdv: { value: advEnv ? 1 : 0 },
         uEnvDirTex: { value: advEnv?.dirTex ?? null },
@@ -1847,6 +1879,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
         uOccCell: { value: occ.cell },
         uDensityCell: { value: occ.densityCell },
         uDensitySize: { value: new Vector3(occ.densityNx * occ.densityCell, occ.densityNy * occ.densityCell, occ.densityNz * occ.densityCell) },
+        uDensityMin: { value: new Vector3(...occ.densityMin) },
       });
     }
     const uniforms: Record<string, IUniform> = Object.assign(
@@ -1983,8 +2016,38 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
       occPlusExcl.needsUpdate = true;
       occMinusExcl.image.data = encodeHairOcclusionGrid(fresh.minusExcl);
       occMinusExcl.needsUpdate = true;
-      occDensityRaw.image.data = encodeDensityRaw(fresh.densityRaw);
-      occDensityRaw.needsUpdate = true;
+      // A30: the raw grid bounds are the padded bbox of the CURRENT projected
+      // drawn points, so its dimensions can differ from the creation bake
+      // (rest vs deformed/frozen). Replacing only image.data under the old
+      // texture dimensions scrambles the 3D upload — recreate the texture
+      // and repoint every slot uniform (shared + per-slot adv uniforms).
+      const img = occDensityRaw.image as { width: number; height: number; depth?: number; data: Uint16Array };
+      if (img.width !== fresh.densityNx || img.height !== fresh.densityNy || (img.depth ?? 0) !== fresh.densityNz) {
+        const oldTex = occDensityRaw;
+        const tex = new Data3DTexture(encodeDensityRaw(fresh.densityRaw), fresh.densityNx, fresh.densityNy, fresh.densityNz);
+        tex.format = RGBAFormat;
+        tex.type = HAIR_OCCLUSION_TEXEL_TYPE;
+        tex.minFilter = LinearFilter;
+        tex.magFilter = LinearFilter;
+        tex.wrapS = ClampToEdgeWrapping;
+        tex.wrapT = ClampToEdgeWrapping;
+        tex.wrapR = ClampToEdgeWrapping;
+        tex.needsUpdate = true;
+        occDensityRaw = tex;
+        oldTex.dispose();
+        (shared["uDensityRaw"] as IUniform).value = tex;
+        for (const slot of slots) {
+          const u = (slot.material as ShaderMaterial).uniforms;
+          if (u["uDensityRaw"]) u["uDensityRaw"].value = tex;
+          if (u["uDensitySize"]) (u["uDensitySize"].value as Vector3).set(fresh.densityNx * fresh.densityCell, fresh.densityNy * fresh.densityCell, fresh.densityNz * fresh.densityCell);
+          if (u["uDensityMin"]) (u["uDensityMin"].value as Vector3).set(...fresh.densityMin);
+        }
+      } else {
+        occDensityRaw.image.data = encodeDensityRaw(fresh.densityRaw);
+        occDensityRaw.needsUpdate = true;
+      }
+      (shared["uDensitySize"] as IUniform<Vector3>).value.set(fresh.densityNx * fresh.densityCell, fresh.densityNy * fresh.densityCell, fresh.densityNz * fresh.densityCell);
+      (shared["uDensityMin"] as IUniform<Vector3>).value.set(...fresh.densityMin);
     } else {
       // A29: frozen install on a legacy hair rebuilds its (inclusive) grids
       // from the same bytes so no stale optical data survives the install.
@@ -2000,6 +2063,10 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     let wsum = 0;
     for (let i = 0; i < fresh.densityRaw.length; i++) wsum += fresh.densityRaw[i] as number;
     diag.densityIntegratedWeight = wsum * fresh.densityCell ** 3;
+    diag.densityRawWeight = fresh.densityRawStats.rawWeight;
+    diag.densityEscapedWeight = fresh.densityRawStats.escapedWeight;
+    diag.densityChildrenDeposited = fresh.densityRawStats.childrenDeposited;
+    diag.densityGrid = { nx: fresh.densityNx, ny: fresh.densityNy, nz: fresh.densityNz, cellM: fresh.densityCell, min: [...fresh.densityMin] as [number, number, number] };
   }
 
   function activate(index: number): void {
@@ -2297,7 +2364,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     },
     diagnostics() {
       currentGuideSha1();
-      return { ...diag, pigment: diag.pigment ? { ...diag.pigment } : null, opticalDepthGrid: { ...diag.opticalDepthGrid }, densityGrid: { ...diag.densityGrid } };
+      return { ...diag, pigment: diag.pigment ? { ...diag.pigment } : null, opticalDepthGrid: { ...diag.opticalDepthGrid }, densityGrid: { ...diag.densityGrid, min: [...diag.densityGrid.min] as [number, number, number] } };
     },
     dispose() {
       disposed = true;

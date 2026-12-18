@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 
-import { decodePng } from "../../../../../../packages/openclinxr/png-measure/src/decode-png.js";
+import { decodePng } from "@openclinxr/png-measure";
 import { encodePngRgb } from "../../../../evidence/face-regression/src/png.js";
 
 import type { RgbImage } from "./score-math.js";

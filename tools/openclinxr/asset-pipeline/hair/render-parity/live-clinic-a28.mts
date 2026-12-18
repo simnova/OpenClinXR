@@ -439,14 +439,22 @@ try {
     } else {
       await shotPNG(path.join(out, `d${d}-${view}-strand.png`));
       if (SHADING === "advanced" && CONTROLS !== "none") {
-        const ctlList = CONTROLS === "full"
+        const ctlList = CONTROLS === "a30"
+          ? ["directonly", "direct-noskull", "direct-nobody", "direct-selfonly", "noskull", "incidentpoint", "incidentdir", "incidentself", "reflectiononly", "transmissiononly", "ambientonly", "mask"]
+          : CONTROLS === "full"
           ? ["noshadow", "notrans", "noskull", "visoff", "directonly", "ambientonly", "reflectiononly", "transmissiononly", "odmap", "skullmap", "ambvis", "bodyvis", "skullbody", "mask"]
           : ["noshadow", "notrans"];
         const ctlCode: Record<string, string> = {
           noshadow: `o.material.uniforms["uSelfShadowOn"].value=0`,
           notrans: `o.material.uniforms["uTransmissionOn"].value=0`,
-          noskull: `o.material.uniforms["uSkullOn"].value=0`,
-          visoff: `o.material.uniforms["uSelfShadowOn"].value=0;o.material.uniforms["uSkullOn"].value=0`,
+          noskull: `o.material.uniforms["uSkullOn"].value=0;o.material.uniforms["uBodyVisOn"].value=0`,
+          visoff: `o.material.uniforms["uSelfShadowOn"].value=0;o.material.uniforms["uSkullOn"].value=0;o.material.uniforms["uBodyVisOn"].value=0`,
+          "direct-noskull": `o.material.uniforms["uDebugModeAdv"].value=1;o.material.uniforms["uSkullOn"].value=0`,
+          "direct-nobody": `o.material.uniforms["uDebugModeAdv"].value=1;o.material.uniforms["uBodyVisOn"].value=0`,
+          "direct-selfonly": `o.material.uniforms["uDebugModeAdv"].value=1;o.material.uniforms["uSkullOn"].value=0;o.material.uniforms["uBodyVisOn"].value=0`,
+          incidentpoint: `(()=>{const sc=window.__openClinXrDebugScene;let best=null;sc.traverse(x=>{if(x.isPointLight&&(!best||x.intensity>best.intensity))best=x});if(!best)throw new Error("no point light");const p=best.position.clone();best.getWorldPosition(p);o.material.uniforms["uDebugModeAdv"].value=12;o.material.uniforms["uDebugLightPosW"].value.copy(p);})()`,
+          incidentdir: `(()=>{const sc=window.__openClinXrDebugScene;let best=null;sc.traverse(x=>{if(x.isDirectionalLight&&(!best||x.intensity>best.intensity))best=x});if(!best)throw new Error("no directional light");const p=best.position.clone();best.getWorldPosition(p);const t=best.target.position.clone();best.target.getWorldPosition(t);const d=p.clone().sub(t).normalize();o.material.uniforms["uDebugModeAdv"].value=12;o.material.uniforms["uDebugLightPosW"].value.copy(t.add(d.multiplyScalar(10)));})()`,
+          incidentself: `(()=>{const sc=window.__openClinXrDebugScene;let best=null;sc.traverse(x=>{if(x.isPointLight&&(!best||x.intensity>best.intensity))best=x});const p=best.position.clone();best.getWorldPosition(p);o.material.uniforms["uDebugModeAdv"].value=13;o.material.uniforms["uDebugLightPosW"].value.copy(p);})()`,
           directonly: `o.material.uniforms["uDebugModeAdv"].value=1`,
           ambientonly: `o.material.uniforms["uDebugModeAdv"].value=2`,
           reflectiononly: `o.material.uniforms["uDebugModeAdv"].value=3`,
@@ -461,8 +469,14 @@ try {
         const restoreCode: Record<string, string> = {
           noshadow: `o.material.uniforms["uSelfShadowOn"].value=1`,
           notrans: `o.material.uniforms["uTransmissionOn"].value=1`,
-          noskull: `o.material.uniforms["uSkullOn"].value=1`,
-          visoff: `o.material.uniforms["uSelfShadowOn"].value=1;o.material.uniforms["uSkullOn"].value=1`,
+          noskull: `o.material.uniforms["uSkullOn"].value=1;o.material.uniforms["uBodyVisOn"].value=1`,
+          visoff: `o.material.uniforms["uSelfShadowOn"].value=1;o.material.uniforms["uSkullOn"].value=1;o.material.uniforms["uBodyVisOn"].value=1`,
+          "direct-noskull": `o.material.uniforms["uDebugModeAdv"].value=0;o.material.uniforms["uSkullOn"].value=1`,
+          "direct-nobody": `o.material.uniforms["uDebugModeAdv"].value=0;o.material.uniforms["uBodyVisOn"].value=1`,
+          "direct-selfonly": `o.material.uniforms["uDebugModeAdv"].value=0;o.material.uniforms["uSkullOn"].value=1;o.material.uniforms["uBodyVisOn"].value=1`,
+          incidentpoint: `o.material.uniforms["uDebugModeAdv"].value=0`,
+          incidentdir: `o.material.uniforms["uDebugModeAdv"].value=0`,
+          incidentself: `o.material.uniforms["uDebugModeAdv"].value=0`,
           directonly: `o.material.uniforms["uDebugModeAdv"].value=0`,
           ambientonly: `o.material.uniforms["uDebugModeAdv"].value=0`,
           reflectiononly: `o.material.uniforms["uDebugModeAdv"].value=0`,

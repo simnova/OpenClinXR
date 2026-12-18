@@ -90,6 +90,12 @@ export type AdvancedHairSpec = {
   selfShadow?: boolean;
   /** Transmission (TT+TRT+residual) ablation control (default true). */
   transmission?: boolean;
+  /**
+   * A30 S2 diagnostic: purely geometric direct survival exp(-OD) instead of
+   * the colour-dependent forward approximation exp(-K*OD). Recorded in the
+   * readback; never the default grading path.
+   */
+  geometricVisibility?: boolean;
   /** Flat white hair-ID over a black body (hair-only coverage mask). */
   flatHair?: boolean;
   /**
@@ -127,6 +133,8 @@ export type AdvancedHairReadback = {
   radiusMaxM: number;
   selfShadow: boolean;
   transmission: boolean;
+  /** A30 S2: exp(-OD) geometric survival diagnostic active (not grading). */
+  geometricVisibility: boolean;
   flatHair: boolean;
   blackBackground: boolean;
   fibreMaterial: FibreMaterialRecord;
@@ -222,6 +230,7 @@ uniform float uV0;
 uniform float uAzimuthalScale;
 uniform float uNpTrimScale;
 uniform float uSelfShadowOn;
+uniform float uGeometricVis;
 uniform float uTransmissionOn;
 uniform float uFlatHair;
 uniform sampler2D uEnvTex;
@@ -293,7 +302,7 @@ void main() {
     float pLobe = 0.0;
     vec3 K = fibreK(ap0, ap1, ap2, ap3, tSin0, tCos0, tSin1, tCos1, tSin2, tCos2,
                     sinO, cosO, gammaO, gammaT, lobeW, sinI, cosI, psiDiff, pLobe);
-    vec3 vis = uSelfShadowOn > 0.5 ? exp(-uExtinctionK * clusterOd(wi)) : vec3(1.0);
+    vec3 vis = uSelfShadowOn > 0.5 ? (uGeometricVis > 0.5 ? vec3(exp(-clusterOd(wi))) : exp(-uExtinctionK * clusterOd(wi))) : vec3(1.0);
     float we = 1.0;
     if (uLobeCount > 0) {
       float pEnv = dot(texture2D(uEnvTex, envUv(wi)).rgb, lumw3) / max(uEnvTotalLum, 1e-12);
@@ -356,7 +365,7 @@ void main() {
       float pEnv = dot(Lenv, lumw3) / max(uEnvTotalLum, 1e-12);
       float numL = float(uLobeCount) * pLobeS;
       float wl = numL / max(numL + float(uEnvCount) * pEnv, 1e-20);
-      vec3 vis = uSelfShadowOn > 0.5 ? exp(-uExtinctionK * clusterOd(omega)) : vec3(1.0);
+      vec3 vis = uSelfShadowOn > 0.5 ? (uGeometricVis > 0.5 ? vec3(exp(-clusterOd(omega))) : exp(-uExtinctionK * clusterOd(omega))) : vec3(1.0);
       Lo += wl * (Lenv / max(pLobeS, 1e-12)) * K * vis / float(uLobeCount);
     }
   }
@@ -577,6 +586,7 @@ export async function installAdvancedHair(args: {
   material.uniforms["uAzimuthalScale"] = { value: fibreMaterial.azimuthalScale };
   material.uniforms["uNpTrimScale"] = { value: 1 / Math.max(1 - 2 * cdfMinusPi, 1e-12) };
   material.uniforms["uSelfShadowOn"] = { value: selfShadowOn ? 1 : 0 };
+  material.uniforms["uGeometricVis"] = { value: spec.geometricVisibility === true ? 1 : 0 };
   material.uniforms["uTransmissionOn"] = { value: spec.transmission === false ? 0 : 1 };
   material.uniforms["uFlatHair"] = { value: spec.flatHair === true ? 1 : 0 };
   // A25 S2 MIS: full HDRI as a float texture (row 0 = file top) for env
@@ -676,6 +686,7 @@ export async function installAdvancedHair(args: {
     radiusMinM: rMin, radiusMaxM: rMax,
     selfShadow: selfShadowOn,
     transmission: spec.transmission !== false,
+    geometricVisibility: spec.geometricVisibility === true,
     flatHair: spec.flatHair === true,
     blackBackground: spec.blackBackground === true,
     fibreMaterial,

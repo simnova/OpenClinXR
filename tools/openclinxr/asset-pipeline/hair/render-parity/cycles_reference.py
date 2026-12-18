@@ -193,8 +193,28 @@ def main():
                    help="scale for the A23 coverage pass resolution (0.25 maps 5120 -> native 1280)")
     p.add_argument("--skip-masks", action="store_true")
     p.add_argument("--coverage-only", action="store_true", help="A23 rerun helper: skip beauty renders (files already exist)")
+    p.add_argument("--transport-mode", choices=["full", "first-event"], default="full",
+                   help="A30 S2: full = unchanged Chiang transport; first-event = camera-ray Chiang only, "
+                        "secondary fibre hits absorb (LightPath Is Camera Ray mix to black diffuse)")
+    p.add_argument("--explicit-borders", default="",
+                   help="A30 S2: 'label:x0,y0,x1,y1;...' top-origin px in the render resolution; "
+                        "renders each crop only (no stitch), saved as beauty/{label}-{camera}-s{seed}.{png,exr}")
     args = p.parse_args(argv)
     import numpy as np
+
+    # A30 S2 explicit border crops (top-origin px, render resolution).
+    explicit_borders = []
+    if args.explicit_borders:
+        for part in args.explicit_borders.split(";"):
+            part = part.strip()
+            if not part:
+                continue
+            label, rect = part.split(":", 1)
+            x0, y0, x1, y1 = (int(v) for v in rect.split(","))
+            assert 0 <= x0 < x1 and 0 <= y0 < y1, f"bad explicit border {part!r}"
+            explicit_borders.append((label, [x0, y0, x1, y1]))
+        assert explicit_borders, "explicit borders parsed empty"
+    transport_mode = args.transport_mode
 
     t_all = time.time()
     out = Path(args.out)
@@ -369,7 +389,28 @@ def main():
         set_in(hb, "Tint", (1.0, 1.0, 1.0, 1.0))
     except Exception:
         pass
-    hnt.links.new(hb.outputs["BSDF"], outn.inputs["Surface"])
+    if transport_mode == "first-event":
+        # A30 S2 diagnostic: primary camera-visible Chiang response only.
+        # LightPath "Is Camera Ray" selects the Chiang hair BSDF for the
+        # camera's first fibre hit; every other fibre hit (a ray arriving
+        # via a scattering bounce from another fibre) sees black diffuse
+        # and absorbs, suppressing secondary fibre-to-fibre scattering.
+        # Direct HDRI lighting of the first hit is preserved: its incident
+        # shadow rays still test occlusion against opaque hair surfaces
+        # (black diffuse is opaque to shadow rays). Validated on the A30
+        # sparse/dense fibre fixture before any region attribution.
+        lp = hnt.nodes.new("ShaderNodeLightPath")
+        mixsh = hnt.nodes.new("ShaderNodeMixShader")
+        black = hnt.nodes.new("ShaderNodeBsdfDiffuse")
+        black.inputs["Color"].default_value = (0.0, 0.0, 0.0, 1.0)
+        black.inputs["Roughness"].default_value = 1.0
+        hnt.links.new(lp.outputs["Is Camera Ray"], mixsh.inputs["Fac"])
+        hnt.links.new(black.outputs["BSDF"], mixsh.inputs[1])
+        hnt.links.new(hb.outputs["BSDF"], mixsh.inputs[2])
+        hnt.links.new(mixsh.outputs["Shader"], outn.inputs["Surface"])
+        log("TRANSPORT first-event: IsCameraRay->Chiang, else black diffuse (secondary fibre hits absorb)")
+    else:
+        hnt.links.new(hb.outputs["BSDF"], outn.inputs["Surface"])
     # A24 S1 readback: actual bound node parameters + active sockets, checked
     # against the shared record before any render (G1/G2 consumer agreement).
     def get_in(node, name):
@@ -456,6 +497,24 @@ def main():
             rec = cams_doc["cameras"][name]; w, h = rec.get("resolution", [1280, 1000])
             sc.render.resolution_x, sc.render.resolution_y = w, h; sc.render.resolution_percentage = 100
             sc.camera = cam_objs[name]; bpy.context.view_layer.update()
+            if explicit_borders:
+                # A30 S2: render each explicit crop at full pixel density; the
+                # saved EXR/PNG is the crop itself (no stitching).
+                for label, erct in explicit_borders:
+                    ex0, ey0t, ex1, ey1t = erct
+                    assert ex1 <= w and ey1t <= h, f"explicit border {label} {erct} outside {w}x{h}"
+                    sc.render.use_border = True
+                    sc.render.border_min_x = ex0 / w; sc.render.border_max_x = ex1 / w
+                    sc.render.border_min_y = 1.0 - ey1t / h; sc.render.border_max_y = 1.0 - ey0t / h
+                    border_rects[f"{label}:{name}"] = {"rectTopOriginPx": erct, "resolution": [w, h],
+                                                        "transportMode": transport_mode}
+                    t0 = time.time(); bpy.ops.render.render(); dt = time.time() - t0
+                    timings[f"crop_{label}_{name}_s{seed}"] = dt
+                    save_views(out / "beauty" / f"{label}-{name}-s{seed}.png",
+                               out / "beauty" / f"{label}-{name}-s{seed}.exr")
+                    log(f"CROP {label} {name} seed={seed} rect={erct} {dt:.1f}s")
+                sc.render.use_border = False
+                continue
             rect = None
             if args.border:
                 rect = projected_border_rect(can["xyz"], rec, [w, h], int(args.border_pad_px))
@@ -636,6 +695,10 @@ def main():
         "baseWidth": can["baseWidth"], "tipWidth": can["tipWidth"],
         "device": args.device, "deviceRecord": device_record,
         "hideBody": bool(args.hide_body), "blackBackground": bool(args.black_background),
+        "transportMode": transport_mode,
+        "transportGraph": ("LightPath IsCameraRay ? ChiangHair : blackDiffuse (secondary fibre hits absorb)"
+                           if transport_mode == "first-event" else "ChiangHair direct"),
+        "explicitBorders": explicit_borders,
         "border": bool(args.border), "borderRects": border_rects,
         "coverageScale": float(args.coverage_scale),
         "samples": int(args.samples), "seeds": seeds, "denoiser": "off",

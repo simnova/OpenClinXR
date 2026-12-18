@@ -2,7 +2,14 @@
 
 import { describe, expect, it } from "vitest";
 import type { StrandHairData } from "./strand-hair-file.js";
-import { bakeHairOcclusion, childPoint, parseStrandHair } from "./strand-hair-file.js";
+import {
+  bakeHairOcclusion,
+  childPoint,
+  childPointDrawn,
+  effectiveChildLengthScale,
+  parseStrandHair,
+  projectPointOutOfCapsules,
+} from "./strand-hair-file.js";
 
 const G = 3;
 const P = 4;
@@ -301,11 +308,136 @@ describe("bakeHairOcclusion", () => {
     }
     expect(differ).toBeGreaterThan(0);
     expect(occ.densityRaw.length).toBe(occ.densityNx * occ.densityNy * occ.densityNz);
-    expect(occ.densityNx).toBe(occ.nx * 3);
+    // A30: raw grid bounds are the padded projected-point bbox, no longer nx*3.
+    expect(occ.densityNx).toBeGreaterThan(0);
+    expect(occ.densityMin).toHaveLength(3);
     expect(occ.densityCell).toBeCloseTo(occ.cell / 3, 12);
     expect(occ.densityRaw.some((v) => v > 0)).toBe(true);
     // Raw density is unblurred: at least one cell outside the groom stays 0.
     expect(occ.densityRaw[0]).toBe(0);
+  });
+
+  it("A30: raw grid deposits every drawn guide strand conservatively (guide source)", () => {
+    const data = ballData();
+    const occ = bakeHairOcclusion(data);
+    const segs = 5;
+    const diamAt = (t: number): number => data.baseWidth * 1 * (1 + (data.tipWidth - 1) * t);
+    let intended = 0;
+    for (let g = 0; g < data.guideCount; g++) {
+      for (let k = 0; k < segs; k++) {
+        const pa = [0, 1, 2].map((a) => data.guides[(g * data.pointsPerGuide + k) * 4 + a] as number);
+        const pb = [0, 1, 2].map((a) => data.guides[(g * data.pointsPerGuide + k + 1) * 4 + a] as number);
+        const len = Math.hypot(pb[0]! - pa[0]!, pb[1]! - pa[1]!, pb[2]! - pa[2]!);
+        intended += len * ((diamAt(k / segs) + diamAt((k + 1) / segs)) / 2);
+      }
+    }
+    expect(occ.densityRawStats.childrenDeposited).toBe(data.guideCount);
+    expect(occ.densityRawStats.escapedWeight).toBe(0);
+    expect(Math.abs(occ.densityRawStats.depositedWeight - intended) / intended).toBeLessThanOrEqual(0.001);
+    // Deposited grid weight agrees with accounting.
+    let sum = 0;
+    for (const v of occ.densityRaw) sum += v;
+    expect(Math.abs(sum * occ.densityCell ** 3 - occ.densityRawStats.depositedWeight)).toBeLessThan(1e-9);
+  });
+
+  it("A30: raw grid deposits every drawn child at LOD0 nodes (child source)", () => {
+    const base = ballData();
+    const kids = 7;
+    const data: StrandHairData = {
+      ...base,
+      childCount: kids,
+      childG0: new Uint16Array(kids).map((_, i) => i % base.guideCount),
+      childG1: new Uint16Array(kids).map((_, i) => (i + 1) % base.guideCount),
+      childG2: new Uint16Array(kids).map((_, i) => (i + 2) % base.guideCount),
+      childW0: new Float32Array(kids).fill(0.5),
+      childW1: new Float32Array(kids).fill(0.3),
+      childSeed: new Uint32Array(kids).map((_, i) => 1234 + i),
+      childLengthScale: new Float32Array(kids).fill(1),
+      childWidthScale: new Float32Array(kids).fill(0.8),
+      lods: [{ source: 0, strands: kids, segments: 4, widthScale: 2, maxDistance: Infinity, physics: false, gravity: false }],
+    };
+    const occ = bakeHairOcclusion(data);
+    let intended = 0;
+    for (let c = 0; c < kids; c++) {
+      for (let k = 0; k < 4; k++) {
+        const pa = childPointDrawn(data, c, k / 4);
+        const pb = childPointDrawn(data, c, (k + 1) / 4);
+        const len = Math.hypot(pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]);
+        const dA = data.baseWidth * 2 * 0.8 * (1 + (data.tipWidth - 1) * (k / 4));
+        const dB = data.baseWidth * 2 * 0.8 * (1 + (data.tipWidth - 1) * ((k + 1) / 4));
+        intended += len * ((dA + dB) / 2);
+      }
+    }
+    expect(occ.densityRawStats.childrenDeposited).toBe(kids);
+    expect(occ.densityRawStats.escapedWeight).toBe(0);
+    expect(Math.abs(occ.densityRawStats.depositedWeight - intended) / intended).toBeLessThanOrEqual(0.001);
+  });
+
+  it("A30: guides moved outside asset bounds deposit without clamping (escaped=0)", () => {
+    const data = ballData();
+    const moved = new Float32Array(data.guides);
+    for (let i = 0; i < moved.length; i++) moved[i] = (moved[i] as number) + (i % 4 === 3 ? 0 : 0.5);
+    const occ = bakeHairOcclusion(data, moved);
+    expect(occ.densityRawStats.escapedWeight).toBe(0);
+    expect(occ.densityRawStats.depositedWeight).toBeGreaterThan(0);
+    // Grid origin follows the moved points, not the asset boundsMin.
+    expect(occ.densityMin[0]).toBeGreaterThan(0.3);
+  });
+
+  it("A30: raw lengths come from projected endpoints", () => {
+    const data = ballData();
+    // Capsule around the centre pushes interior points out to radius 0.09.
+    const packed = [0, -0.2, 0, 0, 0.2, 0, 0.09];
+    const occ = bakeHairOcclusion(data, undefined, { capsulesPacked: packed, enabled: true });
+    let intended = 0;
+    for (let g = 0; g < data.guideCount; g++) {
+      for (let k = 0; k < 5; k++) {
+        const pa0 = [0, 1, 2].map((a) => data.guides[(g * data.pointsPerGuide + k) * 4 + a] as number) as [number, number, number];
+        const pb0 = [0, 1, 2].map((a) => data.guides[(g * data.pointsPerGuide + k + 1) * 4 + a] as number) as [number, number, number];
+        const pa = projectPointOutOfCapsules(pa0, packed);
+        const pb = projectPointOutOfCapsules(pb0, packed);
+        const len = Math.hypot(pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]);
+        const dA = data.baseWidth * (1 + (data.tipWidth - 1) * (k / 5));
+        const dB = data.baseWidth * (1 + (data.tipWidth - 1) * ((k + 1) / 5));
+        intended += len * ((dA + dB) / 2);
+      }
+    }
+    expect(Math.abs(occ.densityRawStats.depositedWeight - intended) / intended).toBeLessThanOrEqual(0.001);
+    expect(occ.densityRawStats.escapedWeight).toBe(0);
+  });
+
+  it("A30: drawn length override shortens baby hairs (childPointDrawn vs childPoint)", () => {
+    const guides = new Float32Array(2 * 4 * 4);
+    // Guide 0: straight line along +y from (0,0,0.1); guide 1 unused (w0=1).
+    for (let i = 0; i < 4; i++) {
+      guides[i * 4] = 0;
+      guides[i * 4 + 1] = 0.1 * i;
+      guides[i * 4 + 2] = 0.1;
+      guides[i * 4 + 3] = i / 3;
+      guides[16 + i * 4 + 2] = 0.1;
+    }
+    const data: StrandHairData = {
+      guideCount: 2, pointsPerGuide: 4, childCount: 1,
+      baseWidth: 0.0002, tipWidth: 0.3, clump: 0, frizz: 0,
+      boundsMin: [-0.1, -0.1, -0.1], boundsMax: [0.1, 0.4, 0.2],
+      guides,
+      childG0: new Uint16Array([0]), childG1: new Uint16Array([0]), childG2: new Uint16Array([0]),
+      childW0: new Float32Array([1]), childW1: new Float32Array([0]),
+      childSeed: new Uint32Array([0xffffffff]), childLengthScale: new Float32Array([1]),
+      childWidthScale: new Float32Array([1]),
+      lods: [{ source: 0, strands: 1, segments: 4, widthScale: 1, maxDistance: Infinity, physics: false, gravity: false }],
+      skull: {
+        centre: [0, 0, 0], radii: [0.1, 0.1, 0.1], hairline: new Float32Array(16).fill(0.9),
+        tint: 0.5, shell: null,
+      },
+    };
+    // Root (0,0,1) in unit space: z>0 (front), y/norm=0 << hairline 0.9 -> density 0.1.
+    // seed/2^32 ~ 1.0 is not < 0.1, so the drawn length is the 0.06 override.
+    expect(effectiveChildLengthScale(data, 0)).toBeCloseTo(0.06, 6);
+    const drawnTip = childPointDrawn(data, 0, 1);
+    const fullTip = childPoint(data, 0, 1);
+    expect(drawnTip[1]).toBeLessThan(fullTip[1] as number);
+    expect(Math.abs((drawnTip[1] as number) - 0.018)).toBeLessThan(0.002);
   });
 
   it("A27: bake from deformed guide override moves density and rejects length mismatch", () => {

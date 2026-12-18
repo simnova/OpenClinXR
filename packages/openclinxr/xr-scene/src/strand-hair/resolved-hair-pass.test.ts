@@ -2,6 +2,7 @@
 import { PerspectiveCamera, Scene, type Vector2, type WebGLRenderer } from "three";
 import { describe, expect, it } from "vitest";
 import {
+  RESOLVED_HAIR_XR_CONTRACT,
   acquireResolvedHairPass,
   disposeResolvedHairPass,
   ensureResolvedHairPass,
@@ -131,6 +132,28 @@ describe("A29 resolved pass lifecycle (refcounted acquire/release)", () => {
     // After release, a different scale installs cleanly.
     acquireResolvedHairPass(scene, renderer, 2);
     expect(resolvedHairPassInfo(scene)?.scale).toBe(2);
+    disposeResolvedHairPass(scene);
+  });
+
+  it("A30 S4: XR presenting frames bypass the unresolved pass (counted, passthrough)", () => {
+    const { renderer, calls } = mockRenderer();
+    const scene = new Scene();
+    const cam = new PerspectiveCamera();
+    ensureResolvedHairPass(scene, renderer, 4);
+    (renderer.xr as { isPresenting: boolean }).isPresenting = true;
+    renderer.render(scene, cam);
+    // Passthrough: exactly one underlying call, no resolved frame counted.
+    expect(calls.length).toBe(1);
+    expect(calls[0]).toBe(scene);
+    const info = resolvedHairPassInfo(scene);
+    expect(info?.frames).toBe(0);
+    expect(info?.xrPresentingBypassFrames).toBe(1);
+    // The required per-eye contract is recorded, separately unresolved.
+    expect(RESOLVED_HAIR_XR_CONTRACT.status).toBe("unresolved-presenting-bypass");
+    expect(RESOLVED_HAIR_XR_CONTRACT.perEyeScale).toBe(4);
+    expect(RESOLVED_HAIR_XR_CONTRACT.requirements.join(" ")).toMatch(/each actual XR eye/);
+    expect(RESOLVED_HAIR_XR_CONTRACT.requirements.join(" ")).toMatch(/exactly once/);
+    expect(RESOLVED_HAIR_XR_CONTRACT.requirements.join(" ")).toMatch(/XR-owned render target/);
     disposeResolvedHairPass(scene);
   });
 

@@ -135,6 +135,7 @@ try {
         ...(BLACK_BG ? { blackBackground: true } : {}),
         selfShadow: !MODE.includes("noshadow"),
         transmission: !MODE.includes("notrans"),
+        geometricVisibility: MODE.includes("geometric"),
         flatHair: MODE.includes("mask"),
         reverseOrder: MODE.includes("reverse"),
       };

@@ -10,6 +10,12 @@
  * Guide LODs have no child record and always render at scale 1.0.
  */
 
+import {
+  depositSegmentConservative,
+  type ConservativeDensityStats,
+  type DensityGridSpec,
+} from "./hair-optical-depth.js";
+
 const MAGIC = "CXRH";
 const VERSION = 1;
 const HEADER_SIZE = 64;
@@ -282,15 +288,65 @@ function guideAt(data: StrandHairData, guide: number, s: number, guidesOverride?
 }
 
 /**
- * Reference reconstruction of child `c` at `t` in [0,1]; mirrors
- * internal/hair.ChildPoint and the vertex shader's hairStrandPoint.
+ * A30: hairline density of a child root (mirror of strand-hair.ts
+ * hairlineDensity, which owns the shader length attribute). Computed from
+ * the REST guide roots, exactly as the shipped lenAttr and
+ * build_canonical.py's hairline_density do.
  */
-export function childPoint(data: StrandHairData, child: number, t: number, guidesOverride?: Float32Array): [number, number, number] {
+export function childHairlineDensity(data: StrandHairData, child: number): number {
+  const skull = data.skull;
+  if (!skull) return 1;
+  const w0 = data.childW0[child] as number;
+  const w1 = data.childW1[child] as number;
+  const w2 = 1 - w0 - w1;
+  const rootAt = (g: number, axis: number): number =>
+    data.guides[(g * data.pointsPerGuide + 0) * 4 + axis] as number;
+  const root: [number, number, number] = [0, 1, 2].map((axis) =>
+    w0 * rootAt(data.childG0[child] as number, axis)
+    + w1 * rootAt(data.childG1[child] as number, axis)
+    + w2 * rootAt(data.childG2[child] as number, axis)) as [number, number, number];
+  const unit = root.map((v, axis) => (v - (skull.centre[axis] as number)) / (skull.radii[axis] as number));
+  const [x, y, z] = unit as [number, number, number];
+  if (z <= 0) return 1;
+  const bin = ((Math.atan2(x, z) + Math.PI) / (2 * Math.PI)) * 16 - 0.5;
+  const low = Math.floor(bin);
+  const line = (skull.hairline[(low + 16) % 16] as number) * (1 - bin + low)
+    + (skull.hairline[(low + 17) % 16] as number) * (bin - low);
+  const above = (y / (Math.hypot(x, y, z) || 1) - line - 0.02) / 0.16;
+  return Math.min(Math.max(above, 0.1), 1);
+}
+
+/**
+ * A30: the length scale actually drawn for a child (the shader's aLen):
+ * full lengthScale with probability hairlineDensity (by seed), else the
+ * 0.06 short baby-hair length. The A29 raw bake used childPoint directly
+ * (always full length), depositing baby hairs the renderer never draws.
+ */
+export function effectiveChildLengthScale(data: StrandHairData, child: number): number {
+  if (!Number.isInteger(child) || child < 0 || child >= data.childCount) fail(`child ${child} out of range`);
+  // A30: hairline density depends only on immutable rest roots/skull/seed, so
+  // cache the per-child array once per parsed asset (bakes evaluate every
+  // drawn point of every child — recomputing atan2 per point is pure waste).
+  let cached = effectiveLengthCache.get(data);
+  if (!cached || cached.length !== data.childCount) {
+    cached = new Float32Array(data.childCount);
+    for (let c = 0; c < data.childCount; c++) {
+      const seed01 = (data.childSeed[c] as number) / 2 ** 32;
+      cached[c] = seed01 < childHairlineDensity(data, c) ? (data.childLengthScale[c] as number) : 0.06;
+    }
+    effectiveLengthCache.set(data, cached);
+  }
+  return cached[child] as number;
+}
+
+const effectiveLengthCache = new WeakMap<StrandHairData, Float32Array>();
+
+function childPointWithLength(data: StrandHairData, child: number, t: number, lengthScale: number, guidesOverride?: Float32Array): [number, number, number] {
   if (!Number.isInteger(child) || child < 0 || child >= data.childCount) fail(`child ${child} out of range`);
   const w0 = data.childW0[child] as number;
   const w1 = data.childW1[child] as number;
   const w2 = 1 - w0 - w1;
-  const s = t * (data.childLengthScale[child] as number);
+  const s = t * lengthScale;
   const guides = [
     data.childG0[child] as number, data.childG1[child] as number, data.childG2[child] as number];
   const weights = [w0, w1, w2];
@@ -323,6 +379,25 @@ export function childPoint(data: StrandHairData, child: number, t: number, guide
     }
   }
   return p;
+}
+
+/**
+ * Reference reconstruction of child `c` at `t` in [0,1] at full lengthScale;
+ * mirrors internal/hair.ChildPoint. The legacy coarse occlusion bake keeps
+ * using this (A30: legacy bake preserved independently).
+ */
+export function childPoint(data: StrandHairData, child: number, t: number, guidesOverride?: Float32Array): [number, number, number] {
+  if (!Number.isInteger(child) || child < 0 || child >= data.childCount) fail(`child ${child} out of range`);
+  return childPointWithLength(data, child, t, data.childLengthScale[child] as number, guidesOverride);
+}
+
+/**
+ * A30: reconstruction of the strand as actually DRAWN (shader aLen =
+ * effectiveChildLengthScale). The advanced raw density grid deposits this
+ * geometry, matching build_canonical.py's keepLen and the ribbon vertices.
+ */
+export function childPointDrawn(data: StrandHairData, child: number, t: number, guidesOverride?: Float32Array): [number, number, number] {
+  return childPointWithLength(data, child, t, effectiveChildLengthScale(data, child), guidesOverride);
 }
 
 /** Least-squares sphere through the guide roots (fallback skull when no chunk). */
@@ -395,11 +470,20 @@ export type HairOcclusion = {
    * where the strands actually are (the Cycles/harness shadow-ray analogue).
    */
   densityRaw: Float32Array;
-  /** Fine raymarch grid geometry (cell = coarse cell / 3, same min corner). */
+  /**
+   * A30: fine raymarch grid geometry. Cell = coarse cell / 3, but the grid
+   * bounds are the padded bbox of the actual projected drawn points (not the
+   * coarse grid's corner/dims): deposits outside the asset bounds are no
+   * longer clamped into boundary cells (escaped weight is reported in
+   * densityRawStats instead). Consumers must use densityMin/densityCell.
+   */
   densityNx: number;
   densityNy: number;
   densityNz: number;
   densityCell: number;
+  densityMin: [number, number, number];
+  /** A30: conservative accounting for the raw grid (m^2 length*diameter). */
+  densityRawStats: ConservativeDensityStats;
 };
 
 /** Beer-Lambert extinction scale applied to the baked occlusion volume. */
@@ -413,8 +497,13 @@ export const OCCLUSION_K = 1.0;
 export const OCCLUSION_CELL_M = 0.007;
 /** Longest grid side in cells; the cell grows past OCCLUSION_CELL_M only for oversize bounds. */
 export const OCCLUSION_MAX_CELLS = 160;
-/** Uniform groom sample cap; densities scale up to the LOD0 strand count. */
+/**
+ * Uniform groom sample cap for the LEGACY coarse grids only. A30: the
+ * advanced raw grid deposits every drawn LOD0 child (no cap, no rescale).
+ */
 export const OCCLUSION_SAMPLES = 12000;
+/** A30: padding (fine cells) around the projected drawn-point bbox of the raw grid. */
+export const DENSITY_RAW_PAD_CELLS = 3;
 /** Segments sampled per strand when accumulating optical density. */
 const OCCLUSION_STRAND_SAMPLES = 64;
 /** Visual ribbons may be wider than a physical fibre; do not turn that styling width into extra extinction. */
@@ -539,34 +628,19 @@ export function bakeHairOcclusion(
   // A27 fine raymarch density grid (cell/3): the coarse 7mm grid smears the
   // groom surface over a full cell under trilinear sampling, spuriously
   // extinguishing surface strands; the fine grid keeps the surface honest.
+  // A30: the raw grid is filled by a SEPARATE pass below (conservative
+  // deposition of every drawn strand at its LOD0 nodes, projected endpoints,
+  // padded bbox) — the legacy coarse deposit here is unchanged.
   const densityCell = cell / 3;
-  const fnx = nx * 3, fny = ny * 3, fnz = nz * 3;
-  const rhoRaw = new Float32Array(fnx * fny * fnz);
   const vol = cell * cell * cell;
   const volFine = densityCell * densityCell * densityCell;
   const at = (x: number, y: number, z: number): number => (z * ny + y) * nx + x;
-  const atFine = (x: number, y: number, z: number): number => (z * fny + y) * fnx + x;
-  const deposit = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, w: number, rawW?: number): void => {
+  const deposit = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, w: number): void => {
     const len = Math.hypot(bx - ax, by - ay, bz - az);
     if (!(len > 0)) return;
     const mx = (ax + bx) / 2;
     const my = (ay + by) / 2;
     const mz = (az + bz) / 2;
-    // A27 raw density: full segment weight into the nearest fine cell only.
-    // A29: the raw (advanced-only) grid takes the harness-canonical diameter
-    // (baseWidth * lod0 widthScale * childWidthScale * tip taper, uncapped),
-    // matching build_canonical.py's radius formula; the coarse grid above
-    // keeps its capped constant width so the legacy path is unchanged.
-    {
-      let rx = mx, ry = my, rz = mz;
-      if (rawProjection?.enabled) {
-        [rx, ry, rz] = projectPointOutOfCapsules([mx, my, mz], rawProjection.capsulesPacked);
-      }
-      const ix = Math.min(fnx - 1, Math.max(0, Math.floor((rx - (min[0] as number)) / densityCell)));
-      const iy = Math.min(fny - 1, Math.max(0, Math.floor((ry - (min[1] as number)) / densityCell)));
-      const iz = Math.min(fnz - 1, Math.max(0, Math.floor((rz - (min[2] as number)) / densityCell)));
-      rhoRaw[atFine(ix, iy, iz)] = (rhoRaw[atFine(ix, iy, iz)] as number) + (len * (rawW ?? w)) / volFine;
-    }
     // Trilinear splat about cell centres: nearest-cell binning of segments
     // thinner than a cell aliases into concentric light/dark bands on a sleek
     // layer (pony-d2 ring amplitude 0.0026 -> 0.0002 offline).
@@ -603,13 +677,11 @@ export function bakeHairOcclusion(
     const n = Math.min(total, OCCLUSION_SAMPLES);
     const scale = total / Math.max(n, 1);
     const step = Math.max(1, Math.floor(data.pointsPerGuide / 32));
-    const rawBase = data.baseWidth * (lod0 ? lod0.widthScale : 1);
     for (let s = 0; s < n; s++) {
       const g = Math.min(total - 1, Math.floor((s * total) / n));
       let px = 0;
       let py = 0;
       let pz = 0;
-      let pi = 0;
       let first = true;
       for (let i = 0; i < data.pointsPerGuide; i += step) {
         const b = (g * data.pointsPerGuide + i) * 4;
@@ -617,26 +689,20 @@ export function bakeHairOcclusion(
         const y = garr[b + 1] as number;
         const z = garr[b + 2] as number;
         if (!first) {
-          const tMid = ((pi + i) / 2) / Math.max(1, data.pointsPerGuide - 1);
-          const taper = 1 + (data.tipWidth - 1) * tMid;
-          deposit(px, py, pz, x, y, z, width * scale, rawBase * taper * scale);
+          deposit(px, py, pz, x, y, z, width * scale);
         }
         px = x;
         py = y;
         pz = z;
-        pi = i;
         first = false;
       }
       const b = (g * data.pointsPerGuide + data.pointsPerGuide - 1) * 4;
-      const tTail = ((pi + data.pointsPerGuide - 1) / 2) / Math.max(1, data.pointsPerGuide - 1);
-      deposit(px, py, pz, garr[b] as number, garr[b + 1] as number, garr[b + 2] as number, width * scale,
-        rawBase * (1 + (data.tipWidth - 1) * tTail) * scale);
+      deposit(px, py, pz, garr[b] as number, garr[b + 1] as number, garr[b + 2] as number, width * scale);
     }
   } else {
     const total = lod0.strands;
     const n = Math.min(data.childCount, OCCLUSION_SAMPLES);
     const scale = total / Math.max(n, 1);
-    const rawBase = data.baseWidth * lod0.widthScale;
     for (let s = 0; s < n; s++) {
       const c = Math.min(data.childCount - 1, Math.floor((s * data.childCount) / n));
       const childW = data.childWidthScale?.[c] ?? 1;
@@ -644,12 +710,88 @@ export function bakeHairOcclusion(
       for (let i = 1; i <= OCCLUSION_STRAND_SAMPLES; i++) {
         const cur = childPoint(data, c, i / OCCLUSION_STRAND_SAMPLES, guidesOverride);
         // Per-child width scales deposits: finer baby hairs extinct less.
-        // Raw grid: harness-canonical tapered diameter at the segment midpoint.
-        const tMid = (i - 0.5) / OCCLUSION_STRAND_SAMPLES;
-        const taper = 1 + (data.tipWidth - 1) * tMid;
         deposit(prev[0], prev[1], prev[2], cur[0], cur[1], cur[2],
-          width * scale * childW, rawBase * childW * taper * scale);
+          width * scale * childW);
         prev = cur;
+      }
+    }
+  }
+
+  // A30 raw (advanced-only) grid: every DRAWN LOD0 strand, at its drawn
+  // segment nodes (lod0.segments; nurse 31 / robert 9), with the drawn
+  // length override (childPointDrawn) and harness-canonical tapered
+  // diameter (baseWidth*lod0WidthScale*childWidthScale*taper). Endpoints are
+  // body-projected BEFORE lengths are computed when rawProjection is enabled
+  // (matching the shader's hairProjectBody sample positions and the canonical
+  // geometry). Deposition is the shared conservative midpoint routine on a
+  // grid padded around the projected-point bbox — nothing is clamped into
+  // boundary cells and escaped weight is reported in densityRawStats.
+  const rawStats: ConservativeDensityStats = {
+    rawWeight: 0, depositedWeight: 0, escapedWeight: 0,
+    segmentCount: 0, subintervalCount: 0, childrenDeposited: 0,
+  };
+  let rhoRaw = new Float32Array(1);
+  let densityMin: [number, number, number] = [min[0] as number, min[1] as number, min[2] as number];
+  let fnx = 1, fny = 1, fnz = 1;
+  {
+    const guideSource = !lod0 || lod0.source === 1;
+    const rawStrands = guideSource ? data.guideCount : lod0.strands;
+    const rawSegments = guideSource
+      ? (lod0?.segments ?? Math.max(1, data.pointsPerGuide - 1))
+      : lod0.segments;
+    const rawBase = data.baseWidth * (lod0 ? lod0.widthScale : 1);
+    const projectRaw = (p: [number, number, number]): [number, number, number] =>
+      rawProjection?.enabled ? projectPointOutOfCapsules(p, rawProjection.capsulesPacked) : p;
+    const diameterAt = (c: number, t: number): number => {
+      const childW = guideSource ? 1 : (data.childWidthScale?.[c] ?? 1);
+      return rawBase * childW * (1 + (data.tipWidth - 1) * t);
+    };
+    if (rawStrands > 0 && rawSegments > 0) {
+      const ptsPer = rawSegments + 1;
+      const cache = new Float32Array(rawStrands * ptsPer * 3);
+      let bMinX = Infinity, bMinY = Infinity, bMinZ = Infinity;
+      let bMaxX = -Infinity, bMaxY = -Infinity, bMaxZ = -Infinity;
+      for (let c = 0; c < rawStrands; c++) {
+        for (let k = 0; k < ptsPer; k++) {
+          const t = k / rawSegments;
+          const raw = guideSource
+            ? guideAt(data, c, t, guidesOverride)
+            : childPointDrawn(data, c, t, guidesOverride);
+          const p = projectRaw(raw);
+          for (const v of p) if (!Number.isFinite(v)) fail(`raw density point child ${c} k ${k} is not finite`);
+          const o = (c * ptsPer + k) * 3;
+          cache[o] = p[0] as number; cache[o + 1] = p[1] as number; cache[o + 2] = p[2] as number;
+          if ((p[0] as number) < bMinX) bMinX = p[0] as number;
+          if ((p[0] as number) > bMaxX) bMaxX = p[0] as number;
+          if ((p[1] as number) < bMinY) bMinY = p[1] as number;
+          if ((p[1] as number) > bMaxY) bMaxY = p[1] as number;
+          if ((p[2] as number) < bMinZ) bMinZ = p[2] as number;
+          if ((p[2] as number) > bMaxZ) bMaxZ = p[2] as number;
+        }
+      }
+      const pad = DENSITY_RAW_PAD_CELLS * densityCell;
+      densityMin = [bMinX - pad, bMinY - pad, bMinZ - pad];
+      fnx = Math.max(1, Math.ceil((bMaxX - bMinX) / densityCell) + 1 + DENSITY_RAW_PAD_CELLS * 2);
+      fny = Math.max(1, Math.ceil((bMaxY - bMinY) / densityCell) + 1 + DENSITY_RAW_PAD_CELLS * 2);
+      fnz = Math.max(1, Math.ceil((bMaxZ - bMinZ) / densityCell) + 1 + DENSITY_RAW_PAD_CELLS * 2);
+      rhoRaw = new Float32Array(fnx * fny * fnz);
+      const gridSpec: DensityGridSpec = { min: densityMin, cell: densityCell, nx: fnx, ny: fny, nz: fnz };
+      for (let c = 0; c < rawStrands; c++) {
+        for (let k = 0; k < rawSegments; k++) {
+          const oa = (c * ptsPer + k) * 3;
+          const ob = oa + 3;
+          const res = depositSegmentConservative(rhoRaw, gridSpec,
+            [cache[oa] as number, cache[oa + 1] as number, cache[oa + 2] as number],
+            [cache[ob] as number, cache[ob + 1] as number, cache[ob + 2] as number],
+            diameterAt(c, k / rawSegments), diameterAt(c, (k + 1) / rawSegments),
+            { sampleStep: densityCell * 0.5, valueScale: 1 / volFine });
+          rawStats.rawWeight += res.rawWeight;
+          rawStats.depositedWeight += res.depositedWeight;
+          rawStats.escapedWeight += res.escapedWeight;
+          rawStats.segmentCount += 1;
+          rawStats.subintervalCount += res.steps;
+        }
+        rawStats.childrenDeposited += 1;
       }
     }
   }
@@ -716,5 +858,5 @@ export function bakeHairOcclusion(
     }
   }
   return { nx, ny, nz, min, cell, plus, minus, plusExcl, minusExcl, densityRaw: rhoRaw,
-    densityNx: fnx, densityNy: fny, densityNz: fnz, densityCell };
+    densityNx: fnx, densityNy: fny, densityNz: fnz, densityCell, densityMin, densityRawStats: rawStats };
 }
