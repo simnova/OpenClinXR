@@ -24,6 +24,9 @@ import {
  * force, and lowering one when a removal lands keeps the ratchet tight.
  * `@openclinxr/xr-scene` keeps today's count (44) untouched: that package belongs to
  * another lane (FORBID in the S3 brief), so no name was removed from it here.
+ * Hair landing (2026-12-18) raised xr-scene 44 → 45 for `caseHairPigmentForActor` on
+ * `./strand-hair`, imported by `@openclinxr/xr-asset-loading` (generated-loaders.ts) to pass
+ * the case's hair pigment to the strand loader.
  * Surface S4 (2026-12-18) then split rest's scenario-promotion harness (12 names, 756 src
  * lines) into the new `@openclinxr/rest-promotion-harness` side-car: rest 99 → 87, harness
  * ceiling 12. Surface S6 (2026-12-18) split xr-humanoid-animation's evidence writers
@@ -125,7 +128,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   "@openclinxr/xr-pose": 30,
   "@openclinxr/xr-runtime-state": 118,
   "@openclinxr/xr-runtime-wiring": 12,
-  "@openclinxr/xr-scene": 44,
+  "@openclinxr/xr-scene": 45,
   "@openclinxr/xr-scene-cues": 38,
   "@openclinxr/xr-station": 47,
   "@openclinxr/xr-station-room": 14,

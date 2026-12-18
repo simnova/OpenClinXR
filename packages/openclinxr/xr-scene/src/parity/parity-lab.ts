@@ -16,18 +16,16 @@ import {
   AmbientLight,
   Color,
   DirectionalLight,
-  Matrix4,
   Mesh,
   MeshStandardMaterial,
-  type Object3D,
   PerspectiveCamera,
   PlaneGeometry,
-  Quaternion,
   Scene,
   Vector3,
   WebGLRenderer,
 } from "three";
-import { buildAdvancedEnvData } from "../strand-hair/load-strand-hair.js";
+import { Matrix4, type Object3D, Quaternion } from "three";
+import { buildAdvancedEnvData } from "../strand-hair/advanced-env.js";
 import { computeMeshBounds } from "../camera-fit-to-bounds.js";
 import { buildSubjectRoot } from "../isolated-subject-assembly.js";
 import {
