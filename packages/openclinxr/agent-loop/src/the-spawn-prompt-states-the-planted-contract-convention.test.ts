@@ -69,6 +69,10 @@
  * All six prompts match IMMUTABLE / it.fails / rejection / inverted guard; the four pre-existing
  * directives remain >80 chars. Binding constraint is the no-task variant (role-harness-policy
  * test): architect 4465, headroom 35 — better than the 11 it had before this slice.
+ *
+ * MOVED (surface S9, 2026-12-18) from tools/openclinxr/openclaw/contracts/ into
+ * packages/openclinxr/agent-loop/src/: this test asserts agent-loop's own spawn-prompt
+ * composition, so its three dynamic imports are package-local now. Assertions unchanged.
  */
 import { describe, expect, it } from "vitest";
 
@@ -78,8 +82,8 @@ const ROLES = [
 ] as const;
 
 async function prompts(): Promise<Record<string, string>> {
-  const s = await import("../../../../packages/openclinxr/agent-loop/src/grok-repo-agent-spawn.ts");
-  const p = await import("../../../../packages/openclinxr/agent-loop/src/role-harness-policy.ts");
+  const s = await import("./grok-repo-agent-spawn.js");
+  const p = await import("./role-harness-policy.js");
   const out: Record<string, string> = {};
   for (const role of ROLES) {
     const policy = (p as { getRepoRoleHarnessPolicy: (r: string) => unknown }).getRepoRoleHarnessPolicy(role);
@@ -114,7 +118,7 @@ describe("#511 the spawn prompt states the planted-contract convention", () => {
   });
 
   it("(3) COUNTERWEIGHT: the four existing directives are not cannibalised to make room", async () => {
-    const d = await import("../../../../packages/openclinxr/agent-loop/src/worker-directives.ts") as Record<string, string>;
+    const d = await import("./worker-directives.js") as Record<string, string>;
     for (const key of ["WORKER_TONE_DIRECTIVE", "WORKER_OUTPUT_BUDGET_DIRECTIVE",
       "WORKER_SHARED_TREE_DIRECTIVE", "WORKER_STATUS_REPORTING_DIRECTIVE"]) {
       expect(typeof d[key], `${key} must still exist`).toBe("string");
