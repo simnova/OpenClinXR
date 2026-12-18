@@ -94,10 +94,14 @@ export function mountSpeechCapture(deps: {
   let pressId = 0;
   let source: "microphone" | "injected" = "microphone";
   let starting: Promise<void> = Promise.resolve();
+  // The addressee is fixed at speech onset (press): the learner faces who they talk to when they
+  // start, and may look elsewhere while the transcript is pending.
+  let addressedAtPress: string | undefined;
   const press = async (): Promise<void> => {
     if (button.hidden) return;
     if (recording || processing) return;
     const id = ++pressId;
+    addressedAtPress = deps.pickActor();
     recording = true;
     startFailed = false;
     statusEl.textContent = "Listening...";
@@ -167,7 +171,7 @@ export function mountSpeechCapture(deps: {
       statusEl.textContent = "";
       return;
     }
-    const sent = deps.sendSpeech(deps.pickActor(), text, confidence);
+    const sent = deps.sendSpeech(addressedAtPress, text, confidence);
     const captionAt = deps.nowMs();
     try {
       await sent;

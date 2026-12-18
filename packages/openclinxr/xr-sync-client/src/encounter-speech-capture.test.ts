@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { GazeView } from "./addressed-actor.js";
 import { downsampleToPcm16, pcmRms, type EncounterSyncEvidence, startEncounterSyncFromUrl } from "./headset.js";
 
 // C33 RED: the learner speaks into the headset. Contract (names are the spec):
@@ -31,7 +32,7 @@ class FakeElement {
 const fakeDoc = { createElement: (tag: string) => new FakeElement(tag) };
 const tone = (n: number, rate: number, amp = 0.5): Float32Array => Float32Array.from({ length: n }, (_, i) => amp * Math.sin((2 * Math.PI * 440 * i) / rate));
 
-async function joined(opts: { transcript?: { text: string; confidence: number } | "reject"; seconds?: number; mic?: "ok" | Error } = {}) {
+async function joined(opts: { transcript?: { text: string; confidence: number } | "reject"; seconds?: number; mic?: "ok" | Error; gazeView?: () => GazeView | undefined } = {}) {
   const sent: Sent[] = [];
   const published: EncounterSyncEvidence[] = [];
   const parent = new FakeElement("div");
@@ -52,6 +53,7 @@ async function joined(opts: { transcript?: { text: string; confidence: number } 
     nowMs: () => now,
     utteranceBox: { doc: fakeDoc, parent },
     speech: { recorder, xrSession: () => session },
+    ...(opts.gazeView === undefined ? {} : { gazeView: opts.gazeView }),
     connectFn: async () => ({
       sessionId: "s",
       sendIntent: async (kind: string, payload?: unknown) => {
@@ -111,6 +113,28 @@ describe("learner speech capture over the room (C33)", () => {
     expect(evidence.speech?.captures).toEqual([expect.objectContaining({ source: "microphone", status: "ok", samples: 16000, chars: 23, confidence: 0.8, releaseToCaptionMs: 420 })]);
     expect(evidence.speech?.captures[0]?.rms).toBeCloseTo(0.354, 1);
     expect(JSON.stringify(evidence.speech)).not.toContain("pain start");
+  });
+  // Addressee is the actor the learner faced when they started speaking (press), as in OpenCloudXR's
+  // bedside demo, which snapshots gaze at speech onset. Turning away while the transcript is pending
+  // (here: toward q) must not re-route the question.
+  it("routes speech to the actor gazed at press, not the one gazed when the transcript returns", async () => {
+    const actors = [{ actorId: "p", x: 0, y: 1.6, z: -2 }, { actorId: "q", x: 2, y: 1.6, z: 0 }];
+    let forward = { x: 0, y: 0, z: -1 };
+    const { sent, press, release, tick } = await joined({ gazeView: () => ({ eye: { x: 0, y: 1.6, z: 0 }, forward, actors }) });
+    await press();
+    forward = { x: 1, y: 0, z: 0 };
+    tick(900);
+    await release();
+    expect(sent.find((entry) => entry[0] === "select-actor")?.[1]).toEqual({ actorId: "p" });
+  });
+  // Counterweight: with gaze steady on q from press to transcript, q answers (the snapshot is not a constant).
+  it("routes speech to q when the learner faces q throughout", async () => {
+    const actors = [{ actorId: "p", x: 0, y: 1.6, z: -2 }, { actorId: "q", x: 2, y: 1.6, z: 0 }];
+    const { sent, press, release, tick } = await joined({ gazeView: () => ({ eye: { x: 0, y: 1.6, z: 0 }, forward: { x: 1, y: 0, z: 0 }, actors }) });
+    await press();
+    tick(900);
+    await release();
+    expect(sent.find((entry) => entry[0] === "select-actor")?.[1]).toEqual({ actorId: "q" });
   });
   it("under 0.1 s of audio sends nothing", async () => {
     const { sent, press, release, evidence } = await joined({ seconds: 0.05 });
