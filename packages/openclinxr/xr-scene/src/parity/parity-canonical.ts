@@ -12,7 +12,7 @@
  * the deep-opacity raymarch itself is the shared runtime-owned
  * strand-hair/hair-optical-depth.ts (computeOpticalDepth below delegates).
  */
-import { computePointOpticalDepth, type OpticalDepthSettings } from "../strand-hair/hair-optical-depth.js";
+import { computePointOpticalDepth, DEFAULT_OPTICAL_DEPTH, type OpticalDepthSettings } from "../strand-hair/hair-optical-depth.js";
 
 export type CanonicalHair = {
   childCount: number;
@@ -90,7 +90,7 @@ export { DEFAULT_OPTICAL_DEPTH } from "../strand-hair/hair-optical-depth.js";
  */
 export function computeOpticalDepth(
   hair: CanonicalHair, lightDir: readonly [number, number, number],
-  settings: OpticalDepthSettings = { cellM: 0.005, qext: 1.0, stepFraction: 1.0, maxSteps: 160 },
+  settings: OpticalDepthSettings = DEFAULT_OPTICAL_DEPTH,
 ): { od: Float32Array; settings: OpticalDepthSettings & { effectiveCellM: number }; odMin: number; odMax: number; odMean: number } {
   const nPts = hair.childCount * hair.pointsPerChild;
   const points = new Float32Array(nPts * 3);

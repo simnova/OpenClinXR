@@ -38,6 +38,9 @@ const CONTROLS = process.env.A28_CONTROLS || "basic";
 // default off preserves every pre-A32 capture path byte-for-byte).
 const A32_EXPORT = process.env.A32_EXPORT === "1";
 const A32_DEPTH_MASK = process.env.A32_DEPTH_MASK === "1";
+// A33 S0: synthetic depth-mask demonstration (transparent non-depth quad,
+// opaque quad, hidden-slot+visible-slot mesh) inserted before the swap.
+const A33_DEPTH_DEMO = process.env.A33_DEPTH_DEMO === "1";
 
 const W = process.cwd();
 const { chromium } = await import(path.join(W, "tools/openclinxr/evidence/lib/slotted-playwright.ts"));
@@ -516,21 +519,77 @@ try {
         }
         const THREE=window.__a28Three;
         const DEPTH_MASK=${A32_DEPTH_MASK};
-        // A32 depth mask: white unlit fibres (uDebugModeAdv=11 below) RETAINING
-        // black opaque depth blockers (encounter geometry swapped to black,
-        // scalp proxy included as a blocker); brow/lash/card hair hidden.
+        const DEPTH_DEMO=${A33_DEPTH_DEMO};
+        // A33 S0 corrected depth mask: white unlit fibres (uDebugModeAdv=11)
+        // with FAITHFUL opaque depth behaviour. Per material SLOT (groups,
+        // draw ranges, geometry, morphs, skinning, ancestor visibility and
+        // camera layers untouched): hidden slots stay hidden; transparent
+        // non-depth-writing slots are hidden (they write no depth in beauty
+        // and must not occlude); depth-writing slots become black depth-
+        // writing basic material preserving side/alphaTest/map. The scalp
+        // proxy (transparent, depthWrite=false) is hidden, never a blocker.
+        // The A32 path replaced each mesh's whole material array with one
+        // black material, exposing hidden slots and occluding with scalp.
         // Pre-A32 hair-only path (DEPTH_MASK=false) hides every non-ribbon.
-        let hidden=0, blackSwapped=0, browHidden=0;
-        const blackMat=new THREE.MeshBasicMaterial({color:0x000000}); blackMat.name="a32_depth_blocker_black"; blackMat.toneMapped=false;
+        let hidden=0, blackSwapped=0, browHidden=0, scalpHidden=0, blackSwappedSlots=0, hiddenSlotsPreserved=0, nonDepthSlotsHidden=0;
+        let depthDemo=null;
+        if(DEPTH_MASK && DEPTH_DEMO){
+          const cam=window.__openClinXrDebugHoldCamera;
+          // Head-bone world position (strand template geometry bbox is NOT a
+          // world bbox — instanced ribbon templates span segment counts).
+          const centre=new THREE.Vector3(); window.__h.bone.getWorldPosition(centre); centre.y+=0.09;
+          const toCam=new THREE.Vector3().copy(cam.position).sub(centre).normalize();
+          const ce=cam.matrixWorld.elements;
+          const right=new THREE.Vector3(ce[0],ce[1],ce[2]).normalize();
+          const up=new THREE.Vector3(ce[4],ce[5],ce[6]).normalize();
+          const anchor=centre.clone().addScaledVector(toCam,0.38);
+          const mkPlane=(name,mat,offRight,offUp)=>{
+            const m=new THREE.Mesh(new THREE.PlaneGeometry(0.032,0.032),mat); m.name=name;
+            m.position.copy(anchor).addScaledVector(right,offRight).addScaledVector(up,offUp);
+            m.lookAt(m.position.clone().add(toCam)); scene.add(m); return m; };
+          const transMat=new THREE.MeshBasicMaterial({color:0xff0000,transparent:true,opacity:0.5,depthWrite:false}); transMat.name="a33_demo_transparent_nodepth";
+          const opaqueMat=new THREE.MeshBasicMaterial({color:0x204060}); opaqueMat.name="a33_demo_opaque";
+          const demoT=mkPlane("a33_demo_transparent",transMat,-0.032,0.01);
+          const demoO=mkPlane("a33_demo_opaque",opaqueMat,0,0.01);
+          // two-quad mesh: left quad hidden slot, right quad visible slot
+          const geo=new THREE.BufferGeometry();
+          const hw=0.011, hh=0.016;
+          const verts=new Float32Array([-hw,-hh,0, hw,-hh,0, hw,hh,0, -hw,hh,0, 0,-hh,0, 2*hw,-hh,0, 2*hw,hh,0, 0,hh,0]);
+          geo.setAttribute("position",new THREE.BufferAttribute(verts,3));
+          geo.setIndex([0,1,2,0,2,3,4,5,6,4,6,7]);
+          geo.addGroup(0,6,0); geo.addGroup(6,6,1);
+          const hiddenMat=new THREE.MeshBasicMaterial({color:0x00ff00}); hiddenMat.name="openclinxr_hidden_a33_demo"; hiddenMat.visible=false;
+          const visMat=new THREE.MeshBasicMaterial({color:0x406020}); visMat.name="a33_demo_visible_slot";
+          const demoH=new THREE.Mesh(geo,[hiddenMat,visMat]); demoH.name="a33_demo_hidden_visible";
+          demoH.position.copy(anchor).addScaledVector(right,0.028).addScaledVector(up,0.01);
+          demoH.lookAt(demoH.position.clone().add(toCam)); scene.add(demoH);
+          scene.updateMatrixWorld(true);
+          const projBox=(mesh)=>{
+            mesh.geometry.computeBoundingBox(); const bb=mesh.geometry.boundingBox; const pts=[];
+            for(const cx of [bb.min.x,bb.max.x]) for(const cy of [bb.min.y,bb.max.y]){ const v=new THREE.Vector3(cx,cy,0).applyMatrix4(mesh.matrixWorld); v.project(cam); pts.push([((v.x+1)/2)*1280,((1-v.y)/2)*1000]); }
+            const xs=pts.map(p=>p[0]), ys=pts.map(p=>p[1]);
+            return {x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)}; };
+          depthDemo={transparent:projBox(demoT),opaque:projBox(demoO),hiddenSlotMesh:projBox(demoH),
+            note:"1280x1000 top-origin px boxes; scale x4 for the 5120 matched frame. Expectations: transparent-nondepth and hidden-slot areas retain white hair, opaque and visible-slot areas are black."};
+        }
         scene.traverse(o=>{ if(o.isMesh){ let inStrand=false; for(let n=o;n;n=n.parent){ if(n.name==="strand_hair"){inStrand=true;break;} }
           const isRibbon=inStrand && o.material?.uniforms?.uGuideTex;
           const isScalp=o.name==="strand_hair_scalp";
           if(DEPTH_MASK){
             if(isRibbon) return;
-            const mats=Array.isArray(o.material)?o.material:[o.material];
-            const isBrow=/eyebrow|eyelash|fitted_hair_toigo/i.test(o.name+" "+mats.map(m=>m?m.name||"":"").join(" "));
+            const matsIn=Array.isArray(o.material)?o.material:[o.material];
+            const isBrow=/eyebrow|eyelash|fitted_hair_toigo/i.test(o.name+" "+matsIn.map(m=>m?m.name||"":"").join(" "));
             if(isBrow){ if(o.visible){o.visible=false; browHidden++;} return; }
-            if(o.visible){ o.material=blackMat; blackSwapped++; }
+            if(isScalp){ if(o.visible){o.visible=false; scalpHidden++;} return; }
+            const mats=matsIn.map(m=>{
+              if(!m) return m;
+              if(m.visible===false){ hiddenSlotsPreserved++; return m; }
+              if(m.transparent===true && m.depthWrite===false){ nonDepthSlotsHidden++; const nm=m.clone(); nm.visible=false; return nm; }
+              blackSwappedSlots++;
+              const bm=new THREE.MeshBasicMaterial({color:0x000000,side:(m.side??THREE.FrontSide),alphaTest:(m.alphaTest??0),map:(m.map??null),transparent:false,depthWrite:true});
+              bm.name="a33_depth_blocker_black"; bm.toneMapped=false; return bm;
+            });
+            o.material=Array.isArray(o.material)?mats:mats[0]; blackSwapped++;
             return;
           }
           if(!isRibbon || isScalp){ if(o.visible){o.visible=false; hidden++;} } }});
@@ -547,7 +606,7 @@ try {
           rt.texture.minFilter=THREE.NearestFilter; rt.texture.magFilter=THREE.NearestFilter;
           window.__a28RT=rt;
         }
-        return {rt:[window.__a28RT.width,window.__a28RT.height],hidden,blackSwapped,browHidden,depthMask:DEPTH_MASK};
+        return {rt:[window.__a28RT.width,window.__a28RT.height],hidden,blackSwapped,blackSwappedSlots,hiddenSlotsPreserved,nonDepthSlotsHidden,scalpHidden,browHidden,depthMask:DEPTH_MASK,depthMaskMethod:DEPTH_MASK?"a33-faithful-per-slot: hidden slots preserved, transparent non-depth-writing slots hidden, depth-writing slots blackened preserving side/alphaTest/map; groups/drawRange/morph/skinning/ancestor-visibility/layers untouched":null,depthDemo};
       })()`);
       console.log("matched RT setup", JSON.stringify(setup));
       if (setup?.error) throw new Error(`matched RT setup: ${setup.error}`);
@@ -590,13 +649,15 @@ try {
       const expectBytes = MW * MH * 4 * 2;
       if (hi.byteLength !== expectBytes) throw new Error(`matched RT byte mismatch ${hi.byteLength} != ${expectBytes}`);
       await writeFile(hiPath, hi);
-      await writeFile(hiPath + ".json", JSON.stringify({ width: MW, height: MH, format: A32_DEPTH_MASK ? "RGBA half-float bits, BOTTOM-origin rows, scene-linear (NoToneMapping, RT), A32 native depth mask: white debug fibres (uDebugModeAdv=11) with black opaque encounter blockers retained, brow/lash/cardhair hidden" : "RGBA half-float bits, BOTTOM-origin rows, scene-linear (NoToneMapping, RT), hair-only on black", depthMask: A32_DEPTH_MASK, sha256: createHash("sha256").update(hi).digest("hex"), guidesSha1: frozenSha1, view, ...renderRes }, null, 1));
+      await writeFile(hiPath + ".json", JSON.stringify({ width: MW, height: MH, format: A32_DEPTH_MASK ? "RGBA half-float bits, BOTTOM-origin rows, scene-linear (NoToneMapping, RT), A33 corrected native depth mask: white debug fibres (uDebugModeAdv=11) with faithful per-slot opaque depth blockers (see depthSetup.depthMaskMethod), brow/lash/cardhair hidden, transparent non-depth-writing scalp excluded" : "RGBA half-float bits, BOTTOM-origin rows, scene-linear (NoToneMapping, RT), hair-only on black", depthMask: A32_DEPTH_MASK, depthSetup: setup, sha256: createHash("sha256").update(hi).digest("hex"), guidesSha1: frozenSha1, view, ...renderRes }, null, 1));
       console.log("matched RT", view, hi.byteLength, createHash("sha256").update(hi).digest("hex").slice(0, 16));
       res.push({ kind: "matched-rt", view, file: path.basename(hiPath), bytes: hi.byteLength });
     } else {
       await shotPNG(path.join(out, `d${d}-${view}-strand.png`));
       if (SHADING === "advanced" && CONTROLS !== "none") {
-        const ctlList = CONTROLS === "a30"
+        const ctlList = CONTROLS === "a33transport"
+          ? ["transportgeo", "transportsec"]
+          : CONTROLS === "a30"
           ? ["directonly", "direct-noskull", "direct-nobody", "direct-selfonly", "noskull", "incidentpoint", "incidentdir", "incidentself", "reflectiononly", "transmissiononly", "ambientonly", "mask"]
           : CONTROLS === "full"
           ? ["noshadow", "notrans", "noskull", "visoff", "directonly", "ambientonly", "reflectiononly", "transmissiononly", "odmap", "skullmap", "ambvis", "bodyvis", "skullbody", "mask"]
@@ -622,6 +683,10 @@ try {
           bodyvis: `o.material.uniforms["uDebugModeAdv"].value=8`,
           skullbody: `o.material.uniforms["uDebugModeAdv"].value=9`,
           mask: `o.material.uniforms["uDebugModeAdv"].value=11`,
+          // A33 S3 isolation: transport mode 1 = geometric direct only,
+          // 2 = secondary only (uTransportMode uniform, shared evidence).
+          transportgeo: `if(o.material.uniforms["uTransportMode"])o.material.uniforms["uTransportMode"].value=1`,
+          transportsec: `if(o.material.uniforms["uTransportMode"])o.material.uniforms["uTransportMode"].value=2`,
         };
         const restoreCode: Record<string, string> = {
           noshadow: `o.material.uniforms["uSelfShadowOn"].value=1`,
@@ -644,6 +709,8 @@ try {
           bodyvis: `o.material.uniforms["uDebugModeAdv"].value=0`,
           skullbody: `o.material.uniforms["uDebugModeAdv"].value=0`,
           mask: `o.material.uniforms["uDebugModeAdv"].value=0`,
+          transportgeo: `if(o.material.uniforms["uTransportMode"])o.material.uniforms["uTransportMode"].value=3`,
+          transportsec: `if(o.material.uniforms["uTransportMode"])o.material.uniforms["uTransportMode"].value=3`,
         };
         for (const ctl of ctlList) {
           await page.evaluate(`(()=>{const st=window.__h.strand;st.traverse(o=>{if(o.isMesh&&o.material&&o.material.uniforms){${ctlCode[ctl]}}});})()`);

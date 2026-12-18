@@ -1208,13 +1208,16 @@ describe("A29 frozen snapshot install + density provenance", () => {
     hair.dispose();
   });
 
-  it("advanced fragment raymarches 160 steps and declares body-capsule visibility", () => {
+  it("advanced fragment raymarches through the A33 shared OD evaluator and declares body-capsule visibility", () => {
     const hair = createStrandHair(parseStrandHair(tinyFile()), {
       color: "#927a5e", shading: "advanced", fibreMaterial: pigmentRecord(),
     });
     const f = (lodMeshesOf(hair)[0] as never as { material: { fragmentShader: string } }).material.fragmentShader;
-    expect(f).toContain("for (int i = 0; i < 160; i++)");
-    expect(f).toContain("odLimit");
+    // A33 B2 replaces the B0 160-step nearest/saturating march: shared
+    // trilinear midpoint integrator bounded by the slab exit.
+    expect(f).toContain("sharedOdIntegrate(uDensityRaw");
+    expect(f).toContain("sharedOdRayExit");
+    expect(f).not.toContain("odLimit");
     expect(f).toContain("advBodyVisibility");
     expect(f).toContain("uBodyCapsuleA[6]");
     // A31 regression: transport uniforms must be declared BEFORE the shared

@@ -66,6 +66,7 @@ import {
   type TransportEnergy,
   type TransportMode,
 } from "./hair-multiple-scattering.js";
+import { SHARED_OD_GLSL, SHARED_OD_STEP_FRACTION } from "./hair-optical-depth.js";
 import type { StrandHairCapsuleProvider } from "./strand-hair-colliders.js";
 import type { StrandHairData } from "./strand-hair-file.js";
 import { bakeHairOcclusion } from "./strand-hair-file.js";
@@ -155,6 +156,8 @@ export type StrandHairDiagnostics = {
   indirectElapsedMs: number;
   /** A28: last resolved-pass frame evidence (null until the pass draws). */
   resolvedFrame: ResolvedHairFrameInfo | null;
+  /** A33 B2: shared optical-depth evaluator step fraction (of the 5mm cell). */
+  sharedOdStepFraction: number;
 };
 
 export type StrandHairOptions = {
@@ -1035,15 +1038,20 @@ uniform vec3 uDensityMin;
 // A31: shared transport evaluator AFTER its uniform declarations above
 // (GLSL requires declaration before use — the harness declares them first).
 ${MULTIPLE_SCATTERING_GLSL}
-// A27: native mode raymarches the raw nearest-cell density along Lh (the
-// harness/Cycles shadow-ray analogue: first sample three-quarters of a cell
-// out, so a surface strand's own layer cell does not self-extinguish it, and
-// the unblurred surface is where the strands actually are). HDRI matched
-// mode keeps the six-axis transmittance mix (per-sample raymarching there
+// A27/A33: native mode raymarches the raw density along Lh through the
+// shared evaluator below (B0 was nearest-cell, 1-step origin, saturating
+// early-out; B2 is trilinear/quarter-cell midpoint/slab exit — see
+// hair-optical-depth.ts). HDRI matched mode without cluster visibility
+// keeps the six-axis transmittance mix (per-sample raymarching there
 // would be 1024x the cost at 5120x4000; the harness cluster OD is the
 // matched reference for that path).
 uniform float uClusterOdOn;
+uniform float uOdStepFraction;
 uniform vec3 uClusterDirs[4];
+// A33 B2: shared optical-depth evaluator (hair-optical-depth.ts mirror):
+// trilinear density (LinearFilter texture), quarter-cell midpoint steps,
+// slab-bounded exit with partial final interval, no saturation truncation.
+${SHARED_OD_GLSL}
 // A28 matched cluster visibility: per-fragment OD toward the 4 harness
 // cluster directions, raymarched once per fragment over the same raw
 // density grid the native path uses; each env sample inherits the OD of
@@ -1058,33 +1066,16 @@ float gCOd1 = 0.0;
 float gCOd2 = 0.0;
 float gCOd3 = 0.0;
 float advRaymarchOd(vec3 Lh) {
-  // A29: 160 steps (the harness maxSteps) at densityCell — 24 steps at a
-  // ~2.33mm cell spanned only ~56mm, truncating OD for any ray that stays
-  // inside the groom (measured: ~74% of nurse rays capped while still in
-  // grid, OD underestimated ~28%). The loop also breaks once OD saturates
-  // every channel to <1e-4 transmittance (exp(-9.21)) so deep rays stop
-  // early instead of marching the full groom. Without the saturation exit
-  // a rear-view frame took ~17s of GPU time at native resolution
-  // (screenshot buffers captured incomplete). A 2x-cell step variant was
-  // measured and rejected: it moved Robert test-melanin black fraction
-  // 3.0% -> 6.3% (gate <5%) and nurse cluster OD -20% -> -27%.
-  float stepLen = max(uDensityCell, 1e-4);
-  float odLimit = clamp(9.21 / max(min(uExtinctionK.x, min(uExtinctionK.y, uExtinctionK.z)), 1e-4), 12.0, 1000.0);
-  // A31 S1: shared convention with the harness raymarch — first sample one
-  // step out, step = cell, nearest-cell texture. Stored kappa is world
-  // kappa (world-metre deposits / det-scaled local volume), so each local
-  // step contributes kappa * (world step length).
+  // A33 B2: the shared evaluator (SHARED_OD_GLSL). Lh is a unit direction in
+  // groom-local (grid) frame at every call site (advVisibility/cluster/dbg
+  // paths normalise). Stored kappa is world kappa (world-metre deposits /
+  // det-scaled local volume), so grid-frame intervals contribute
+  // kappa * (world step length) via worldStepScale=|M*Lh|. The integration
+  // runs to the slab exit (partial final interval) with NO saturation
+  // early-out: raw OD must not truncate (bounded by the 512-step loop;
+  // groom grid diagonals/step are asserted in diagnostics).
   float worldStepScale = length(uHeadToWorld * Lh);
-  vec3 p = vHeadPos + Lh * stepLen;
-  float od = 0.0;
-  for (int i = 0; i < 160; i++) {
-    vec3 uvw = (p - uDensityMin) / uDensitySize;
-    if (any(lessThan(uvw, vec3(0.0))) || any(greaterThan(uvw, vec3(1.0)))) break;
-    od += texture(uDensityRaw, uvw).r * stepLen * worldStepScale;
-    if (od > odLimit) break;
-    p += Lh * stepLen;
-  }
-  return od;
+  return sharedOdIntegrate(uDensityRaw, vHeadPos, normalize(Lh), uDensityMin, uDensitySize, max(uDensityCell, 1e-4), uOdStepFraction, worldStepScale);
 }
 float advOd(vec3 Lh) {
   if (uEnvModeAdv > 0) {
@@ -1460,7 +1451,22 @@ void main() {
       LoFinal = vec3(advBodyVisibility(Lh12, distL));
     }
   }
-  gl_FragColor = vec4(LoFinal, 1.0);
+  // A33 B2 raw cluster-OD probe (dbg 16): RGBA = raw OD toward cluster
+  // dirs 0..3, BEFORE exponential attenuation/saturation (linear RT only;
+  // requires env+cluster mode so gCOd* are computed this fragment).
+  // dbg 17: dir-3 only in RGB (alpha is overwritten by the SSAA resolve).
+  if (dbg == 18) {
+    // A33 diagnostic: world cluster dir3 in RGB (linear halfbin keeps signs)
+    gl_FragColor = vec4(uClusterDirs[3], 1.0);
+  } else if (dbg == 19) {
+    gl_FragColor = vec4(gCDir3, 1.0);
+  } else if (dbg == 17) {
+    gl_FragColor = vec4(gCOd3, gCOd3, gCOd3, 1.0);
+  } else if (dbg == 16) {
+    gl_FragColor = vec4(gCOd0, gCOd1, gCOd2, gCOd3);
+  } else {
+    gl_FragColor = vec4(LoFinal, 1.0);
+  }
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -1740,10 +1746,10 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     };
     occPlusExcl = makeOccTex(encodeHairOcclusionGrid(occ.plusExcl));
     occMinusExcl = makeOccTex(encodeHairOcclusionGrid(occ.minusExcl));
-    // A31 S1: raw raymarch density on the shared 5 mm grid with NEAREST
-    // filtering (the harness CPU raymarch samples the containing cell);
-    // the A30 cell/3 trilinear grid is superseded by the shared convention.
-    occDensityRaw = makeOccTex(encodeDensityRaw(occ.densityRaw), occ.densityNx, occ.densityNy, occ.densityNz, NearestFilter);
+    // A33 B2: raw raymarch density on the shared 5 mm grid with LINEAR
+    // (trilinear) filtering — the shared evaluator samples the trilinear
+    // field in both consumers. Replaces the B0 nearest-cell convention.
+    occDensityRaw = makeOccTex(encodeDensityRaw(occ.densityRaw), occ.densityNx, occ.densityNy, occ.densityNz, LinearFilter);
   }
   let odGridMean = 0;
   let odGridMax = 0;
@@ -1802,6 +1808,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     indirectGrid: null,
     indirectMeanY: 0,
     indirectElapsedMs: 0,
+    sharedOdStepFraction: SHARED_OD_STEP_FRACTION,
   };
   group.userData["strandHairDiagnostics"] = diag;
 
@@ -1828,6 +1835,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     uOccPlusExcl: { value: occPlusExcl },
     uOccMinusExcl: { value: occMinusExcl },
     uDensityRaw: { value: occDensityRaw },
+    uOdStepFraction: { value: SHARED_OD_STEP_FRACTION },
     uOccCell: { value: occ.cell },
     uDensityCell: { value: occ.densityCell },
     uDensitySize: { value: new Vector3(occ.densityNx * occ.densityCell, occ.densityNy * occ.densityCell, occ.densityNz * occ.densityCell) },
@@ -2169,6 +2177,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
         uRngSeed: { value: advEnv?.seed ?? 0 },
         uCdfMinusPi: { value: cdfMinusPi },
         uPhysicalWidthOnly: { value: physicalWidthOnly ? 1 : 0 },
+        uOdStepFraction: { value: SHARED_OD_STEP_FRACTION },
         uClusterOdOn: { value: diag.clusterVisibility ? 1 : 0 },
         uClusterDirs: {
           value: [0, 1, 2, 3].map((i) => {
@@ -2342,8 +2351,8 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
         const tex = new Data3DTexture(encodeDensityRaw(fresh.densityRaw), fresh.densityNx, fresh.densityNy, fresh.densityNz);
         tex.format = RGBAFormat;
         tex.type = HAIR_OCCLUSION_TEXEL_TYPE;
-        tex.minFilter = NearestFilter;
-        tex.magFilter = NearestFilter;
+        tex.minFilter = LinearFilter;
+        tex.magFilter = LinearFilter;
         tex.wrapS = ClampToEdgeWrapping;
         tex.wrapT = ClampToEdgeWrapping;
         tex.wrapR = ClampToEdgeWrapping;

@@ -54,8 +54,10 @@ describe("A24 advanced hair visibility + fibre response", () => {
     // No empirical diffuse/key boosts or root darkening floors.
     expect(f).not.toContain("rootAO");
     // The only 0.35 in the shader is the A31 OD-probe encoding constant
-    // (matching the runtime debug-5 map), not a shading term.
-    expect(f).toContain("1.0 - exp(-clusterOd(normalize(V)) * 0.35)");
+    // (matching the runtime debug-5 map), not a shading term. A33: the
+    // probe ray itself goes through the shared evaluator toward V.
+    expect(f).toContain("1.0 - exp(-odV * 0.35)");
+    expect(f).toContain("sharedOdIntegrate(uDensityTex, vWorldPos, normalize(V)");
   });
 
   it("A24 response is present: shared sigma, env integration, cluster visibility", () => {

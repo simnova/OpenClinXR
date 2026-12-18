@@ -74,12 +74,16 @@ describe("A31 discrete-ordinates transport", () => {
   it("sparse density approaches the geometric direct result", () => {
     const { kappa, grid } = boxField(6, 0.5, 0.01); // tau per cell 0.005, total ~0.03
     const f = solveMultipleScattering({ densityKappa: kappa, grid, boundaryRadianceAxes: WHITE, albedo: [0.85, 0.8, 0.7], orders: 8, retainDirections: true });
-    // +X uncollided at the last cell equals exp(-total OD along the row)
+    // A33 B1: +X is a direction TOWARD its source, so it enters at max X and
+    // its retained EXIT radiance at min X equals exp(-total OD along the row);
+    // at max X (first cell) the exit is exp(-tau) only.
     const nx = 6;
-    const lastIdx = ((3 * nx + 3) * nx + (nx - 1)) * 3;
+    const exitIdx = ((3 * nx + 3) * nx + 0) * 3;
+    const firstIdx = ((3 * nx + 3) * nx + (nx - 1)) * 3;
     const expected = Math.exp(-6 * 0.5 * 0.01);
-    expect(f.directionalUncollided?.[0]?.[lastIdx]).toBeCloseTo(expected, 6);
-    expect(f.directionalUncollided?.[0]?.[lastIdx + 1]).toBeCloseTo(expected, 6);
+    expect(f.directionalUncollided?.[0]?.[exitIdx]).toBeCloseTo(expected, 6);
+    expect(f.directionalUncollided?.[0]?.[exitIdx + 1]).toBeCloseTo(expected, 6);
+    expect(f.directionalUncollided?.[0]?.[firstIdx]).toBeCloseTo(Math.exp(-0.5 * 0.01), 6);
     // secondary is a small correction in the sparse limit
     let imax = 0;
     for (const v of f.indirectMean) imax = Math.max(imax, v);
@@ -151,6 +155,75 @@ describe("A31 discrete-ordinates transport", () => {
     const cellCentreIdx = ((1 * 3 + 1) * 3 + 1) * 3;
     expect(centre[0]).toBeCloseTo(f.indirectMean[cellCentreIdx] as number, 5);
     expect(sampleTransportMeanAt(f, f.indirectMean, [1, 0, 0])).toEqual([0, 0, 0]);
+  });
+});
+
+describe("A33 B1 mirrored slab propagation (directions toward sources)", () => {
+  // kappa=100/m, h=0.01m => tau=1. For cell j counted from the illuminated
+  // face: directional CELL MEAN = exp(-j)*(1-exp(-1)); six-direction mean is
+  // that /6. Retained directionalUncollided is EXIT radiance exp(-(j+1)),
+  // not the cell average — the two must not be conflated.
+  const slab = (axis: 0 | 1 | 2, litDir: number) => {
+    const n = 5;
+    const dims: [number, number, number] = [1, 1, 1];
+    dims[axis] = n;
+    const grid: DensityGridSpec = { min: [0, 0, 0], cell: 0.01, nx: dims[0], ny: dims[1], nz: dims[2] };
+    const kappa = new Float32Array(n).fill(100);
+    const boundary: [number, number, number][] = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    (boundary[litDir] as number[])[0] = 1; (boundary[litDir] as number[])[1] = 1; (boundary[litDir] as number[])[2] = 1;
+    const f = solveMultipleScattering({ densityKappa: kappa, grid, boundaryRadianceAxes: boundary, albedo: [0, 0, 0], orders: 0, retainDirections: true });
+    const idxAt = (coord: number): number => {
+      const c = [0, 0, 0]; c[axis] = coord;
+      return ((c[2] * dims[1] + c[1]) * dims[0] + c[0]) * 3;
+    };
+    // Positive axes (+X,+Y,+Z = dirs 0,2,4) enter at max index; negative at min.
+    const fromFace = (coord: number): number => litDir % 2 === 0 ? (n - 1 - coord) : coord;
+    for (let coord = 0; coord < n; coord++) {
+      const j = fromFace(coord);
+      const dirMean = Math.exp(-j) * (1 - Math.exp(-1));
+      for (let ch = 0; ch < 3; ch++) {
+        expect(Math.abs((f.uncollidedMean[idxAt(coord) + ch] as number) - dirMean / 6)).toBeLessThanOrEqual(1e-5);
+        expect(Math.abs((f.directionalUncollided?.[litDir]?.[idxAt(coord) + ch] as number) - Math.exp(-(j + 1)))).toBeLessThanOrEqual(1e-6);
+      }
+      // every unlit direction is exactly zero at this cell
+      for (let d = 0; d < 6; d++) {
+        if (d === litDir) continue;
+        expect(f.directionalUncollided?.[d]?.[idxAt(coord)]).toBe(0);
+      }
+    }
+    // energy imbalance <= 1% per channel (injected is nonzero: one lit face)
+    for (let ch = 0; ch < 3; ch++) {
+      const inj = f.energy.injected[ch] as number;
+      expect(inj).toBeGreaterThan(0);
+      expect(Math.abs((f.energy.residual[ch] as number) / inj)).toBeLessThanOrEqual(0.01);
+    }
+    expect([...f.indirectMean].every((v) => v === 0)).toBe(true);
+    return f;
+  };
+  it("positive-X source peaks at maximum X (tau=1 slab)", () => { slab(0, 0); });
+  it("negative-X source peaks at minimum X", () => { slab(0, 1); });
+  it("positive-Y source peaks at maximum Y", () => { slab(1, 2); });
+  it("negative-Y source peaks at minimum Y", () => { slab(1, 3); });
+  it("positive-Z source peaks at maximum Z", () => { slab(2, 4); });
+  it("negative-Z source peaks at minimum Z", () => { slab(2, 5); });
+
+  it("independently injected contributions sum to the combined solve (one route per source)", () => {
+    const { kappa, grid } = boxField(4, 80);
+    const mk = (axes: [number, number, number][]) => solveMultipleScattering({ densityKappa: kappa, grid, boundaryRadianceAxes: axes, albedo: [0.6, 0.6, 0.6], orders: 4 });
+    const axA: [number, number, number][] = [[2, 1, 0.5], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    const axB: [number, number, number][] = [[0, 0, 0], [0, 0, 0], [0.25, 1.5, 0.75], [0, 0, 0], [0, 0, 0], [1, 0.2, 0.1]];
+    const axAB = axA.map((a, i) => [a[0] + (axB[i]?.[0] ?? 0), a[1] + (axB[i]?.[1] ?? 0), a[2] + (axB[i]?.[2] ?? 0)] as [number, number, number]);
+    const fa = mk(axA), fb = mk(axB), fab = mk(axAB);
+    let maxAbs = 0, maxComb = 0;
+    for (let i = 0; i < fab.totalMean.length; i++) maxAbs = Math.max(maxAbs, Math.abs((fab.totalMean[i] as number) - (fa.totalMean[i] as number) - (fb.totalMean[i] as number)));
+    for (const v of fab.totalMean) maxComb = Math.max(maxComb, v);
+    expect(maxComb).toBeGreaterThan(0);
+    expect(maxAbs / maxComb).toBeLessThanOrEqual(0.01);
+    for (let ch = 0; ch < 3; ch++) {
+      const injAB = fab.energy.injected[ch] as number;
+      const injSum = (fa.energy.injected[ch] as number) + (fb.energy.injected[ch] as number);
+      expect(Math.abs(injAB - injSum) / Math.max(1e-30, injAB)).toBeLessThanOrEqual(0.01);
+    }
   });
 });
 
