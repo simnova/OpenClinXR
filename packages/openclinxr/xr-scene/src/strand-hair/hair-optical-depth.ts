@@ -352,6 +352,83 @@ export function rayExitDistance(grid: DensityGridSpec, origin: readonly [number,
   return Number.isFinite(tExit) ? Math.max(tExit, 0) : 0;
 }
 
+/** Row-major 3x3 apply (local helper; mirrors hair-transport-frame applyMat3RowMajor). */
+function applyMat3Local(m: readonly number[], v: readonly [number, number, number]): [number, number, number] {
+  return [
+    (m[0] as number) * v[0] + (m[1] as number) * v[1] + (m[2] as number) * v[2],
+    (m[3] as number) * v[0] + (m[4] as number) * v[1] + (m[5] as number) * v[2],
+    (m[6] as number) * v[0] + (m[7] as number) * v[1] + (m[8] as number) * v[2],
+  ];
+}
+
+/** Normalised final direction for a direction ALREADY in the physical frame (no conversion). */
+export function frameFinalDirection(dirFrame: readonly [number, number, number]): [number, number, number] {
+  const l = Math.hypot(dirFrame[0], dirFrame[1], dirFrame[2]);
+  if (!(l > 0) || !Number.isFinite(l)) fail("zero frame direction");
+  return [(dirFrame[0] as number) / l, (dirFrame[1] as number) / l, (dirFrame[2] as number) / l];
+}
+
+/** Normalised final direction for a groom-local direction: L2F applied exactly once. */
+export function localFinalDirection(
+  dirLocal: readonly [number, number, number], localToFrame: readonly number[],
+): [number, number, number] {
+  if (localToFrame.length !== 9) fail(`localToFrame length ${localToFrame.length} != 9`);
+  const d = applyMat3Local(localToFrame, dirLocal as [number, number, number]);
+  const l = Math.hypot(d[0], d[1], d[2]);
+  if (!(l > 0) || !Number.isFinite(l)) fail("zero local-to-frame direction");
+  return [d[0] / l, d[1] / l, d[2] / l];
+}
+
+export type IntegrateOpticalDepthFrameArgs = {
+  kappa: Float32Array;
+  grid: DensityGridSpec;
+  originFrame: readonly [number, number, number];
+  dirFrame: readonly [number, number, number];
+  stepFraction?: number | undefined;
+  interpolation?: "trilinear" | "nearest" | undefined;
+  integration?: "midpoint" | "forward" | undefined;
+  qext?: number | undefined;
+  worldStepScale?: number | undefined;
+  maxSteps?: number | undefined;
+};
+
+/**
+ * A35 S1 frame-space entry: origin and direction are ALREADY physical-frame
+ * quantities. Performs NO further coordinate conversion (direction is only
+ * normalised inside integrateOpticalDepth).
+ */
+export function integrateOpticalDepthFrame(args: IntegrateOpticalDepthFrameArgs): SharedOpticalDepthResult {
+  return integrateOpticalDepth({
+    kappa: args.kappa, grid: args.grid, origin: args.originFrame, dir: args.dirFrame,
+    stepFraction: args.stepFraction, interpolation: args.interpolation, integration: args.integration,
+    qext: args.qext, worldStepScale: args.worldStepScale, maxSteps: args.maxSteps,
+  });
+}
+
+export type IntegrateOpticalDepthLocalArgs = Omit<IntegrateOpticalDepthFrameArgs, "originFrame" | "dirFrame"> & {
+  originLocal: readonly [number, number, number];
+  dirLocal: readonly [number, number, number];
+  /** L2F = R^T * M3 (row-major 3x3), from hair-transport-frame.ts. */
+  localToFrame: readonly number[];
+};
+
+/**
+ * A35 S1 groom-local convenience wrapper: transforms origin AND direction
+ * from groom-local to the physical frame exactly once, then delegates to
+ * the frame-space entry. Passing an already-frame direction here is the
+ * A34 defect (double conversion) and is covered by negative regressions.
+ */
+export function integrateOpticalDepthLocal(args: IntegrateOpticalDepthLocalArgs): SharedOpticalDepthResult {
+  if (args.localToFrame.length !== 9) fail(`localToFrame length ${args.localToFrame.length} != 9`);
+  const originFrame = applyMat3Local(args.localToFrame, args.originLocal as [number, number, number]);
+  const dirFrame = localFinalDirection(args.dirLocal, args.localToFrame);
+  return integrateOpticalDepthFrame({
+    kappa: args.kappa, grid: args.grid, originFrame, dirFrame,
+    stepFraction: args.stepFraction, interpolation: args.interpolation, integration: args.integration,
+    qext: args.qext, worldStepScale: args.worldStepScale, maxSteps: args.maxSteps,
+  });
+}
+
 export function integrateOpticalDepth(args: {
   kappa: Float32Array;
   grid: DensityGridSpec;
@@ -459,6 +536,24 @@ float sharedOdIntegrate(sampler3D tex, vec3 origin, vec3 dirUnit, vec3 gridMin, 
     od += texture(tex, uvw).r * len;
   }
   return od * worldStepScale;
+}
+// A35 S1 coordinate ownership: frame entry takes an already-frame direction
+// (normalise only, NO conversion); local entry transforms a groom-local
+// direction AND origin exactly once (originLocal in, frame origin inside).
+// Consumers must use the frame entry for frame-space cluster dirs — feeding
+// a frame dir to the local entry double-applies the stretch (A34 defect).
+vec3 sharedOdDirFrame(vec3 dirFrame) {
+  return normalize(dirFrame);
+}
+vec3 sharedOdDirLocal(vec3 dirLocal, mat3 localToFrame) {
+  return normalize(localToFrame * dirLocal);
+}
+float sharedOdIntegrateFrame(sampler3D tex, vec3 originFrame, vec3 dirFrame, vec3 gridMin, vec3 gridSize, float cell, float stepFraction, float worldStepScale) {
+  return sharedOdIntegrate(tex, originFrame, sharedOdDirFrame(dirFrame), gridMin, gridSize, cell, stepFraction, worldStepScale);
+}
+float sharedOdIntegrateLocal(sampler3D tex, vec3 originLocal, vec3 dirLocal, mat3 localToFrame, vec3 gridMin, vec3 gridSize, float cell, float stepFraction, float worldStepScale) {
+  vec3 originFrame = localToFrame * originLocal;
+  return sharedOdIntegrate(tex, originFrame, sharedOdDirLocal(dirLocal, localToFrame), gridMin, gridSize, cell, stepFraction, worldStepScale);
 }
 `;
 

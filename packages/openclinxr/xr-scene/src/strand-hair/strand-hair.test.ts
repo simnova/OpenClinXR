@@ -1215,7 +1215,7 @@ describe("A29 frozen snapshot install + density provenance", () => {
     const f = (lodMeshesOf(hair)[0] as never as { material: { fragmentShader: string } }).material.fragmentShader;
     // A33 B2 replaces the B0 160-step nearest/saturating march: shared
     // trilinear midpoint integrator bounded by the slab exit.
-    expect(f).toContain("sharedOdIntegrate(uDensityRaw");
+    expect(f).toContain("sharedOdIntegrateFrame(uDensityRaw");
     expect(f).toContain("sharedOdRayExit");
     expect(f).not.toContain("odLimit");
     expect(f).toContain("advBodyVisibility");
@@ -1233,6 +1233,14 @@ describe("A29 frozen snapshot install + density provenance", () => {
     expect(f).toContain("uLocalToFrame * vHeadPos");
     expect(f).toContain("normalize(uLocalToFrame * Lh)");
     expect(f).toContain("normalize(uWorldToFrame * uClusterDirs[0])");
+    // A35 S1: separate frame/local OD entry points; cluster dirs (frame)
+    // must use the frame entry — the A34 double conversion must not return.
+    expect(f).toContain("float advRaymarchOdFrame(vec3 dirF)");
+    expect(f).toContain("sharedOdIntegrateFrame(uDensityRaw, posF, dirF");
+    expect(f).toContain("sharedOdIntegrateLocal(uDensityRaw, vHeadPos, Lh, uLocalToFrame");
+    expect(f).toContain("gCOd0 = advRaymarchOdFrame(gCDir0);");
+    expect(f).not.toContain("gCOd0 = advRaymarchOd(gCDir0);");
+    expect(f).toContain("vec3 sharedOdDirLocal(vec3 dirLocal, mat3 localToFrame)");
     hair.dispose();
   });
 });

@@ -376,7 +376,7 @@ void main() {
   // A34: shading position in the shared physical transport frame.
   vec3 framePos = uFrameRotT * (vWorldPos - uFrameOrigin);
   if (uOdViewDebug > 0.5) {
-    float odV = sharedOdIntegrate(uDensityTex, framePos, normalize(uFrameRotT * V), uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
+    float odV = sharedOdIntegrateFrame(uDensityTex, framePos, normalize(uFrameRotT * V), uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
     pc_fragColor = vec4(vec3(1.0 - exp(-odV * 0.35)), 1.0);
     return;
   }
@@ -409,10 +409,11 @@ void main() {
   // A33 B2: per-fragment cluster ODs through the shared evaluator (the
   // runtime consumer computes the identical quantities per fragment).
   if (uSelfShadowOn > 0.5) {
-    gHOd0 = sharedOdIntegrate(uDensityTex, framePos, uClusterDirsFrame[0], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
-    gHOd1 = sharedOdIntegrate(uDensityTex, framePos, uClusterDirsFrame[1], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
-    gHOd2 = sharedOdIntegrate(uDensityTex, framePos, uClusterDirsFrame[2], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
-    gHOd3 = sharedOdIntegrate(uDensityTex, framePos, uClusterDirsFrame[3], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
+    // A35: cluster dirs are already frame-space (uClusterDirsFrame); frame entry only.
+    gHOd0 = sharedOdIntegrateFrame(uDensityTex, framePos, uClusterDirsFrame[0], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
+    gHOd1 = sharedOdIntegrateFrame(uDensityTex, framePos, uClusterDirsFrame[1], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
+    gHOd2 = sharedOdIntegrateFrame(uDensityTex, framePos, uClusterDirsFrame[2], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
+    gHOd3 = sharedOdIntegrateFrame(uDensityTex, framePos, uClusterDirsFrame[3], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
   }
   if (uOdRawDebug > 1.5) {
     // Dir-3-only probe in R (alpha is overwritten by the SSAA resolve).

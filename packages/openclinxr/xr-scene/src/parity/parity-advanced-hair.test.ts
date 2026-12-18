@@ -57,7 +57,9 @@ describe("A24 advanced hair visibility + fibre response", () => {
     // (matching the runtime debug-5 map), not a shading term. A33: the
     // probe ray itself goes through the shared evaluator toward V.
     expect(f).toContain("1.0 - exp(-odV * 0.35)");
-    expect(f).toContain("sharedOdIntegrate(uDensityTex, framePos, normalize(uFrameRotT * V)");
+    expect(f).toContain("sharedOdIntegrateFrame(uDensityTex, framePos, normalize(uFrameRotT * V)");
+    // A35 S1: harness cluster dirs are frame-space; frame entry only.
+    expect(f).toContain("sharedOdIntegrateFrame(uDensityTex, framePos, uClusterDirsFrame[0]");
   });
 
   it("A24 response is present: shared sigma, env integration, cluster visibility", () => {

@@ -4,12 +4,24 @@ import {
   buildConservativeDensity,
   computePointOpticalDepth,
   depositSegmentConservative,
+  frameFinalDirection,
   integrateOpticalDepth,
+  integrateOpticalDepthFrame,
+  integrateOpticalDepthLocal,
+  localFinalDirection,
   rayExitDistance,
   sampleDensityTrilinear,
   SHARED_OD_STEP_FRACTION,
   type DensityGridSpec,
 } from "./hair-optical-depth.js";
+import {
+  applyMat3RowMajor,
+  multiplyMat3RowMajor,
+  transformWorldDirToFrame,
+  transportFrameFromMat3,
+  transportFrameFromMatrix4,
+  type TransportFrame,
+} from "./hair-transport-frame.js";
 
 function straightFibre(pointsPerChild: number, len = 0.1): { points: Float32Array; diameters: Float32Array } {
   const points = new Float32Array(pointsPerChild * 3);
@@ -210,5 +222,144 @@ describe("A30 conservative deposition", () => {
     expect(r.density.escapedWeight).toBe(0);
     expect(r.grid.nx).toBeGreaterThan(1);
     expect(Number.isFinite(r.odMean)).toBe(true);
+  });
+});
+
+// A35 S1: frame/local coordinate ownership of the shared OD entry points.
+describe("A35 OD coordinate ownership", () => {
+  // Sharp slab+blob density so a ~1deg direction error moves OD measurably.
+  function sharpField(): { kappa: Float32Array; grid: DensityGridSpec } {
+    const grid: DensityGridSpec = { min: [-0.06, -0.06, -0.06], cell: 0.005, nx: 28, ny: 28, nz: 28 };
+    const kappa = new Float32Array(grid.nx * grid.ny * grid.nz);
+    for (let z = 0; z < grid.nz; z++) for (let y = 0; y < grid.ny; y++) for (let x = 0; x < grid.nx; x++) {
+      const cx = -0.06 + (x + 0.5) * 0.005, cy = -0.06 + (y + 0.5) * 0.005, cz = -0.06 + (z + 0.5) * 0.005;
+      let v = 2600 * Math.exp(-((cx * cx) / (2 * 0.012 * 0.012) + (cy * cy) / (2 * 0.03 * 0.03) + (cz * cz) / (2 * 0.02 * 0.02)));
+      if (Math.abs(cx - 0.004 * Math.sin(cy * 40)) < 0.0025) v += 1800;
+      if (Math.abs(cy - 0.01) < 0.0025) v += 1200;
+      kappa[(z * grid.ny + y) * grid.nx + x] = v;
+    }
+    return { kappa, grid };
+  }
+  const angleDeg = (a: readonly number[], b: readonly number[]): number => {
+    const d = Math.min(1, Math.max(-1, a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!));
+    return (Math.acos(d) * 180) / Math.PI;
+  };
+  const medianP95 = (xs: number[]): { median: number; p95: number } => {
+    const s = [...xs].sort((a, b) => a - b);
+    const q = (f: number): number => s[Math.min(s.length - 1, Math.max(0, Math.ceil(f * s.length) - 1))] as number;
+    return { median: q(0.5), p95: q(0.95) };
+  };
+  function exercise(frame: TransportFrame, label: string, expectWrongLarge: boolean): void {
+    const { kappa, grid } = sharpField();
+    const l2f = frame.localToFrame;
+    const dirsWorld: [number, number, number][] = [
+      [-0.82, 0.26, -0.51], [0.3, 0.9, 0.31], [0.85, -0.2, 0.49], [-0.15, -0.7, 0.7],
+    ].map((d) => { const l = Math.hypot(d[0] as number, d[1] as number, d[2] as number) || 1; return [(d[0] as number) / l, (d[1] as number) / l, (d[2] as number) / l] as [number, number, number]; });
+    const originsLocal: [number, number, number][] = [];
+    for (let i = 0; i < 12; i++) originsLocal.push([-0.03 + (i % 4) * 0.02, -0.025 + Math.floor(i / 4) * 0.025, -0.02 + (i % 3) * 0.02]);
+    const correctFrameErr: number[] = [];
+    const doubleConvErr: number[] = [];
+    const omittedConvErr: number[] = [];
+    const doubleAngle: number[] = [];
+    for (const originLocal of originsLocal) {
+      const originFrame = applyMat3RowMajor(l2f, originLocal);
+      for (const dirWorld of dirsWorld) {
+        const dirFrame = transformWorldDirToFrame(frame, dirWorld);
+        const ref = integrateOpticalDepthFrame({ kappa, grid, originFrame, dirFrame: frameFinalDirection(dirFrame) }).od;
+        // Genuine groom-local direction whose frame image is dirFrame: dL = L2F^-1 * dirFrame.
+        const inv = invertMat3(l2f);
+        const dLraw = applyMat3RowMajor(inv, dirFrame);
+        const dLl = Math.hypot(...dLraw) || 1;
+        const dLocal: [number, number, number] = [dLraw[0] / dLl, dLraw[1] / dLl, dLraw[2] / dLl];
+        const localOd = integrateOpticalDepthLocal({ kappa, grid, originLocal, dirLocal: dLocal, localToFrame: l2f }).od;
+        correctFrameErr.push(Math.abs(localOd - ref));
+        // A34 defect: frame dir fed to the local entry (double conversion).
+        const doubleOd = integrateOpticalDepthLocal({ kappa, grid, originLocal, dirLocal: frameFinalDirection(dirFrame), localToFrame: l2f }).od;
+        doubleConvErr.push(Math.abs(doubleOd - ref));
+        doubleAngle.push(angleDeg(localFinalDirection(frameFinalDirection(dirFrame), l2f), frameFinalDirection(dirFrame)));
+        // Omitted conversion: genuine local dir fed to the frame entry.
+        const omitOd = integrateOpticalDepthFrame({ kappa, grid, originFrame, dirFrame: dLocal }).od;
+        omittedConvErr.push(Math.abs(omitOd - ref));
+      }
+    }
+    const c = medianP95(correctFrameErr);
+    const dErr = medianP95(doubleConvErr);
+    const oErr = medianP95(omittedConvErr);
+    const ang = medianP95(doubleAngle);
+    // Correct ownership must match the frame reference tightly in every fixture.
+    expect(c.median, `${label} correct median`).toBeLessThanOrEqual(0.05);
+    expect(c.p95, `${label} correct p95`).toBeLessThanOrEqual(0.20);
+    if (expectWrongLarge) {
+      expect(dErr.p95, `${label} double-conversion P95 must fail the .20 gate`).toBeGreaterThan(0.20);
+      expect(ang.median, `${label} double-conversion angle median`).toBeGreaterThan(0.01);
+      expect(oErr.p95, `${label} omitted-conversion P95 must fail`).toBeGreaterThan(0.20);
+    } else {
+      // Uniform-scale control: stretch is isotropic, both misuses collapse.
+      expect(ang.median, `${label} uniform double-conversion angle`).toBeLessThanOrEqual(0.01);
+      expect(dErr.p95, `${label} uniform double-conversion P95`).toBeLessThanOrEqual(0.20);
+    }
+  }
+  function invertMat3(m: readonly number[]): number[] {
+    const [a, b, c, d, e, f, g, h, i] = m as unknown as number[];
+    const A = e! * i! - f! * h!, B = -(d! * i! - f! * g!), C = d! * h! - e! * g!;
+    const det = a! * A + b! * B + c! * C;
+    const s = 1 / det!;
+    return [
+      A! * s, (-(b! * i! - c! * h!)) * s, (b! * f! - c! * e!) * s,
+      B! * s, (a! * i! - c! * g!) * s, (-(a! * f! - c! * d!)) * s,
+      C! * s, (-(a! * h! - b! * g!)) * s, (a! * e! - b! * d!) * s,
+    ];
+  }
+
+  it("frozen anisotropic nurse transform: correct ownership passes, double/omitted fail", () => {
+    const elements = [
+      0.4475255718142124, -0.05123107849657077, -0.7728577930117064, 0,
+      -0.10548234515086771, 0.9196050106422053, -0.11648329860337019, 0,
+      0.7671668426954993, 0.1563669755595839, 0.43482958671402444, 0,
+      -0.917960068609677, 1.5621687117281542, -1.3848560070733307, 1,
+    ];
+    exercise(transportFrameFromMatrix4(elements), "nurse-frozen", true);
+  });
+
+  it("uniform robert-like transform: double conversion is invisible (control)", () => {
+    const a = 0.9, b = 0.4;
+    const rot = multiplyMat3RowMajor(
+      [Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a), 0, 0, 0, 1],
+      [Math.cos(b), 0, Math.sin(b), 0, 1, 0, -Math.sin(b), 0, Math.cos(b)],
+    ).map((v) => v * 0.82);
+    exercise(transportFrameFromMat3(rot, [0.2, 1.4, -0.3]), "robert-uniform", false);
+  });
+
+  it("nonuniform scale with shear: correct ownership passes, misuses fail", () => {
+    const rz = (x: number): number[] => [Math.cos(x), -Math.sin(x), 0, Math.sin(x), Math.cos(x), 0, 0, 0, 1];
+    const shear = [1, 0.28, 0.05, 0, 1, -0.18, 0, 0, 1];
+    const m = multiplyMat3RowMajor(rz(0.7), multiplyMat3RowMajor([0.93, 0, 0, 0, 0.89, 0, 0, 0, 0.90], shear));
+    exercise(transportFrameFromMat3(m, [1, 2, 3]), "shear-synthetic", true);
+  });
+
+  it("rigid groom rotation with rotated lighting leaves frame OD invariant", () => {
+    const elements = [
+      0.4475255718142124, -0.05123107849657077, -0.7728577930117064, 0,
+      -0.10548234515086771, 0.9196050106422053, -0.11648329860337019, 0,
+      0.7671668426954993, 0.1563669755595839, 0.43482958671402444, 0,
+      -0.917960068609677, 1.5621687117281542, -1.3848560070733307, 1,
+    ];
+    const f1 = transportFrameFromMatrix4(elements);
+    const rot = multiplyMat3RowMajor(
+      [Math.cos(0.7), -Math.sin(0.7), 0, Math.sin(0.7), Math.cos(0.7), 0, 0, 0, 1],
+      [1, 0, 0, 0, Math.cos(0.3), -Math.sin(0.3), 0, Math.sin(0.3), Math.cos(0.3)],
+    );
+    const m1 = multiplyMat3RowMajor(f1.rotation, f1.localToFrame);
+    const m2 = multiplyMat3RowMajor(rot, m1);
+    const f2 = transportFrameFromMat3(m2, [5, -3, 2]);
+    expect(f2.signature).toBe(f1.signature);
+    const { kappa, grid } = sharpField();
+    const originLocal: [number, number, number] = [0.01, -0.02, 0.015];
+    const dirWorld: [number, number, number] = [-0.82, 0.26, -0.51];
+    const l = Math.hypot(...dirWorld); const dw: [number, number, number] = [dirWorld[0] / l, dirWorld[1] / l, dirWorld[2] / l];
+    const dw2raw = applyMat3RowMajor(rot, dw);
+    const r1 = integrateOpticalDepthFrame({ kappa, grid, originFrame: applyMat3RowMajor(f1.localToFrame, originLocal), dirFrame: transformWorldDirToFrame(f1, dw) }).od;
+    const r2 = integrateOpticalDepthFrame({ kappa, grid, originFrame: applyMat3RowMajor(f2.localToFrame, originLocal), dirFrame: transformWorldDirToFrame(f2, dw2raw) }).od;
+    expect(Math.abs(r2 - r1)).toBeLessThanOrEqual(1e-9);
   });
 });

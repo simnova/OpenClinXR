@@ -1096,17 +1096,23 @@ float gCOd0 = 0.0;
 float gCOd1 = 0.0;
 float gCOd2 = 0.0;
 float gCOd3 = 0.0;
-float advRaymarchOd(vec3 Lh) {
-  // A33 B2 shared evaluator in the A34 physical transport frame: the density
-  // texture lives in frame metres on an orthonormal grid, so origin =
-  // uLocalToFrame * vHeadPos, dir = normalize(uLocalToFrame * Lh) (frame
-  // length equals world length), and step lengths are frame metres
-  // (worldStepScale = 1). Lh is a unit groom-local direction at every call
-  // site. Integration runs to the slab exit (partial final interval) with
-  // NO saturation early-out (512-step loop; diagonals asserted in tooling).
+// A35 S1 coordinate ownership: two entry points, never mixed.
+// Frame entry: dirF is ALREADY a physical-frame direction (cluster dirs after
+// uWorldToFrame); the only conversion is the origin (groom-local vHeadPos ->
+// frame, exactly once). Local entry: Lh is a genuine groom-local direction;
+// sharedOdIntegrateLocal transforms origin+direction exactly once. Feeding a
+// frame dir to the local entry double-applies the stretch (A34 defect:
+// nurse direction error .63-1.10deg, OD P95 error .79-1.88).
+float advRaymarchOdFrame(vec3 dirF) {
   vec3 posF = uLocalToFrame * vHeadPos;
-  vec3 dirF = normalize(uLocalToFrame * Lh);
-  return sharedOdIntegrate(uDensityRaw, posF, dirF, uDensityMin, uDensitySize, max(uDensityCell, 1e-4), uOdStepFraction, 1.0);
+  return sharedOdIntegrateFrame(uDensityRaw, posF, dirF, uDensityMin, uDensitySize, max(uDensityCell, 1e-4), uOdStepFraction, 1.0);
+}
+float advRaymarchOdLocal(vec3 Lh) {
+  return sharedOdIntegrateLocal(uDensityRaw, vHeadPos, Lh, uLocalToFrame, uDensityMin, uDensitySize, max(uDensityCell, 1e-4), uOdStepFraction, 1.0);
+}
+float advRaymarchOd(vec3 Lh) {
+  // Retained name; groom-local ownership (native clinic rays, debug 5/13).
+  return advRaymarchOdLocal(Lh);
 }
 float advOd(vec3 Lh) {
   if (uEnvModeAdv > 0) {
@@ -1272,10 +1278,11 @@ void main() {
     gCDir1 = normalize(uWorldToFrame * uClusterDirs[1]);
     gCDir2 = normalize(uWorldToFrame * uClusterDirs[2]);
     gCDir3 = normalize(uWorldToFrame * uClusterDirs[3]);
-    gCOd0 = advRaymarchOd(gCDir0);
-    gCOd1 = advRaymarchOd(gCDir1);
-    gCOd2 = advRaymarchOd(gCDir2);
-    gCOd3 = advRaymarchOd(gCDir3);
+    // A35: gCDir* are frame-space; use the frame entry (no second conversion).
+    gCOd0 = advRaymarchOdFrame(gCDir0);
+    gCOd1 = advRaymarchOdFrame(gCDir1);
+    gCOd2 = advRaymarchOdFrame(gCDir2);
+    gCOd3 = advRaymarchOdFrame(gCDir3);
   }
   if (uEnvModeAdv == 1) {
     for (int s = 0; s < 4096; s++) {
