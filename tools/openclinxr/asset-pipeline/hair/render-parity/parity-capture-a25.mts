@@ -241,8 +241,12 @@ try {
       if (MODE.includes("odrawprobe") && !MODE.includes("odraw3probe")) {
         // A33 B2 raw cluster OD: runtime dbg16 / harness uOdRawDebug output
         // RGBA = raw OD toward cluster dirs 0..3 before attenuation.
-        const odRawSet: unknown = await page.evaluate(`(()=>{const root=window.__openClinXrIsolatedSceneRoot;const top=root.parent??root;let seen=-1,dbg=-1;top.traverse(o=>{if(o.isMesh&&o.material?.uniforms?.uDebugModeAdv)o.material.uniforms.uDebugModeAdv.value=16; if(o.isMesh&&o.material?.uniforms?.uOdRawDebug){o.material.uniforms.uOdRawDebug.value=1; seen=o.material.uniforms.uOdRawDebug.value; dbg=o.material.uniforms.uOdStepFraction?.value??-1}});return{seen,stepFraction:dbg}})()`);
+        // A35: mirror the odraw3probe render-on-set step — without forced
+        // renders after setting dbg16, the nurse runtime capture read back
+        // the stale combined-beauty frame (bit-identical halfbin, A35 defect).
+        const odRawSet: unknown = await page.evaluate(`(()=>{const root=window.__openClinXrIsolatedSceneRoot;const top=root.parent??root;let seen=-1,dbg=-1,seenMode=-1;top.traverse(o=>{if(o.isMesh&&o.material?.uniforms?.uDebugModeAdv){o.material.uniforms.uDebugModeAdv.value=16; seenMode=o.material.uniforms.uDebugModeAdv.value;} if(o.isMesh&&o.material?.uniforms?.uOdRawDebug){o.material.uniforms.uOdRawDebug.value=1; seen=o.material.uniforms.uOdRawDebug.value; dbg=o.material.uniforms.uOdStepFraction?.value??-1}});window.__openClinXrIsolatedRenderFrame?.();let seenAfter=-1;top.traverse(o=>{if(o.isMesh&&o.material?.uniforms?.uDebugModeAdv)seenAfter=o.material.uniforms.uDebugModeAdv.value});window.__openClinXrIsolatedRenderFrame?.();return{seen,stepFraction:dbg,seenMode,seenAfterRender:seenAfter}})()`);
         console.log("odrawprobe uniforms set", tag, JSON.stringify(odRawSet));
+        if ((odRawSet as { seenAfterRender?: number })?.seenAfterRender !== 16) throw new Error(`odrawprobe dbg16 not set/verified for ${tag} — refusing stale capture`);
       }
       if (MODE.startsWith("advanced") || MODE.startsWith("appadvanced") || MODE.startsWith("appmask") || MODE === "calib-card") {
         // A23: scene-linear half frame (pre-AgX native reconstruction target).

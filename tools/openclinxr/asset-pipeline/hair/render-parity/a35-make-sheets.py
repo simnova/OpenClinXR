@@ -327,7 +327,7 @@ for lab in ("final", "finalDark", "finalGeo", "finalSec"):
     if lab in M["crown"]:
         c = M["crown"][lab]
         lines.append((f"{lab}: P95 {c['p95AbsRowDiff']:.3f} bin8 {c['bin8Amplitude']:.3f} worst {c['rowPeriod6to20Max']['periodPx']:.1f}px/{c['rowPeriod6to20Max']['amplitude']:.3f}", False))
-lines.append((f"clinic invariance vs A34 orig: {M.get('clinicInvarianceVsA34', {}).get('nurse.final', {})}", False))
+lines.append((f"clinic invariance orig identical={M.get('clinicInvarianceVsA34', {}).get('nurse.final', {}).get('identical')}", False))
 lines.append((f"dark frac<2={dark_frac:.4f} medianY={M['clinicVariants']['nurse']['finalDark']['medianY']:.1f}", False))
 for lab, v in ATTR["variants"].items():
     lines.append((f"{lab}: P95rel {v['rowDiffP95RelMean']:.4f} bin8rel {v['bin8RelMean']:.4f}", False))
@@ -374,7 +374,7 @@ s.panel(1, 0, "FINAL clinic exact dark pigment", png_img(E / "clinic-robert-a35f
 s.panel(2, 0, "FINAL scalp-hidden control", png_img(E / "clinic-robert-a35final-scalphidden/d0.75-rear34-strand.png"))
 s.panel(0, 1, "groove 18-band beauty vs scalp-hidden (chart)", groove_chart("groove-chart.png"))
 dh, _ = A32.load_halfbin(E / "clinic-robert-a35final-depthmask/matched-rear34-5120.halfbin", flipud=True)
-s.panel(1, 1, "corrected depth mask (native 1280)", to_img(A32.to_native1280(dh)))
+s.panel(1, 1, "corrected depth mask (native 1280)", to_img(np.clip(A32.to_native1280(dh), 0, 1) * 255))
 s.panel(2, 1, "collector sources + boundary replication (chart)", source_chart("source-chart.png"))
 s.save(OUT / "sheet-6-robert-clinic-groove-depth.png")
 print("SHEETS_DONE")
