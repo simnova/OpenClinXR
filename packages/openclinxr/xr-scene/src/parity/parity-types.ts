@@ -334,6 +334,9 @@ export type ParitySpecExtension = {
     /** A36: DO grid cell (m) + origin shift (m) for the app branch. */
     transportCellM?: number;
     transportOriginShiftM?: [number, number, number];
+    /** A37: named reconstruction mode for the app branch. */
+    transportReconstructionMode?: "single10" | "single5" | "phase8";
+    transportPhaseAnchorShiftM?: [number, number, number];
     hideBody?: boolean;
     blackBackground?: boolean;
     freezeGuides?: boolean;

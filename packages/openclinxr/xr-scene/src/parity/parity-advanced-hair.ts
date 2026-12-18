@@ -88,10 +88,12 @@ import {
   TRANSPORT_CELL_M,
   binDirectionalSamplesToAxes,
   parseTransportMode,
-  regridKappaField,
-  solveMultipleScattering,
+  parseTransportReconstructionMode,
+  solveSharedTransportField,
   transportModeId,
   type TransportMode,
+  type TransportPhaseAccount,
+  type TransportReconstructionMode,
 } from "../strand-hair/hair-multiple-scattering.js";
 import {
   buildConservativeDensity,
@@ -137,6 +139,10 @@ export type AdvancedHairSpec = {
   transportCellM?: number;
   /** A36: DO grid origin shift (m) relative to the fine density origin. */
   transportOriginShiftM?: readonly [number, number, number];
+  /** A37: named reconstruction mode (default single10 production). */
+  transportReconstructionMode?: TransportReconstructionMode;
+  /** A37: phase8 anchor shift (m); originShiftM also accepted as anchor alias when this is absent. */
+  transportPhaseAnchorShiftM?: readonly [number, number, number];
   /** A31 S1 diagnostic: output 1-exp(-clusterOD(view)*0.35) greyscale (GPU OD probe). */
   odViewDebug?: boolean;
   /** Flat white hair-ID over a black body (hair-only coverage mask). */
@@ -204,6 +210,9 @@ export type AdvancedHairReadback = {
     orderStats: { order: number; meanRadiance: [number, number, number]; maxRadiance: [number, number, number] }[];
     boundaryRadianceAxes: [number, number, number][];
     elapsedMs: number;
+    reconstructionMode: TransportReconstructionMode;
+    originShiftM: [number, number, number];
+    phases: TransportPhaseAccount[];
   };
   flatHair: boolean;
   blackBackground: boolean;
@@ -703,7 +712,17 @@ export async function installAdvancedHair(args: {
   const kappaFineCellVol = densityField.grid.cell ** 3;
   const kappaFine = new Float32Array(densityField.values.length);
   for (let i = 0; i < kappaFine.length; i++) kappaFine[i] = (densityField.values[i] as number) / kappaFineCellVol;
-  const coarseKappa = regridKappaField(kappaFine, densityField.grid, spec.transportCellM ?? TRANSPORT_CELL_M, spec.transportOriginShiftM ?? [0, 0, 0]);
+  // A37: shared reconstruction (single10 default production; phase8
+  // packs eight 10 mm phase solves — identical solver both consumers).
+  const transportReconstructionMode: TransportReconstructionMode = spec.transportReconstructionMode !== undefined
+    ? parseTransportReconstructionMode(spec.transportReconstructionMode)
+    : (spec.transportCellM !== undefined && Math.abs(spec.transportCellM - 0.005) < 1e-12 ? "single5" : "single10");
+  if (transportReconstructionMode === "phase8" && spec.transportPhaseAnchorShiftM !== undefined && spec.transportOriginShiftM !== undefined) {
+    throw new Error("advancedHair: phase8 anchor supplied twice (transportOriginShiftM + transportPhaseAnchorShiftM) — refusing");
+  }
+  const transportOriginShiftM: readonly [number, number, number] = transportReconstructionMode === "phase8"
+    ? (spec.transportPhaseAnchorShiftM ?? spec.transportOriginShiftM ?? [0, 0, 0])
+    : (spec.transportOriginShiftM ?? [0, 0, 0]);
   // A34 S3: HDRI samples binned in the same physical frame as runtime
   // (frame dirs = R^T * world dirs; identical sample-to-axis assignment).
   const envDirsFrame = new Float32Array(envSamples.dirs.length);
@@ -716,10 +735,13 @@ export async function installAdvancedHair(args: {
     envDirsFrame[sIdx * 3] = f[0] * inv; envDirsFrame[sIdx * 3 + 1] = f[1] * inv; envDirsFrame[sIdx * 3 + 2] = f[2] * inv;
   }
   const boundaryAxes = binDirectionalSamplesToAxes(envDirsFrame, envSamples.weightsRgb, envSamples.count);
-  const transportField = solveMultipleScattering({
-    densityKappa: coarseKappa.kappa, grid: coarseKappa.grid,
+  const transportField = solveSharedTransportField({
+    densityKappa: kappaFine, grid: densityField.grid,
     boundaryRadianceAxes: boundaryAxes, material: fibreMaterial,
     transmissionOn: spec.transmission !== false, orders: transportOrders,
+    reconstructionMode: transportReconstructionMode,
+    cellM: transportReconstructionMode === "phase8" ? undefined : (spec.transportCellM ?? TRANSPORT_CELL_M),
+    originShiftM: transportOriginShiftM,
   });
   const makeIndirectTexture = (): Data3DTexture => {
     const g = transportField.grid;
@@ -1006,6 +1028,9 @@ export async function installAdvancedHair(args: {
       orderStats: transportField.orderStats.map((s) => ({ order: s.order, meanRadiance: s.meanRadiance, maxRadiance: s.maxRadiance })),
       boundaryRadianceAxes: boundaryAxes,
       elapsedMs: transportField.stats.elapsedMs,
+      reconstructionMode: transportField.mode,
+      originShiftM: [...transportField.originShiftM] as [number, number, number],
+      phases: transportField.phases,
     },
     flatHair: spec.flatHair === true,
     blackBackground: spec.blackBackground === true,

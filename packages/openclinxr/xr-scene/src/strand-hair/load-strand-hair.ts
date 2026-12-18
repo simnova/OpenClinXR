@@ -15,7 +15,7 @@ import { buildAdvancedEnvData } from "./advanced-env.js";
 import { attachStrandHair, type StrandHairAttachment } from "./attach-strand-hair.js";
 import { sha256Hex, validateHairPigment } from "./fibre-material.js";
 import { parseTransportMode } from "./hair-multiple-scattering.js";
-import { parseTransportCellParam, parseTransportShiftParam, requestedHairShading } from "./hair-shading-request.js";
+import { parseTransportAnchorParam, parseTransportCellParam, parseTransportReconstructionParam, parseTransportShiftParam, requestedHairShading } from "./hair-shading-request.js";
 import type { AdvancedEnvData, StrandHairShading } from "./strand-hair.js";
 
 const INDEX_URL = "/generated-humanoids/strand-hair.json";
@@ -143,6 +143,9 @@ export async function loadStrandHair(
       // A36: ?hairTransportCellMm=5|10 & ?hairTransportShiftMm=x,y,z (absent = production default).
       transportCellM: parseTransportCellParam(search),
       transportOriginShiftM: parseTransportShiftParam(search),
+      // A37: ?hairTransportGrid=single10|single5|phase8 & ?hairTransportAnchorMm=x,y,z.
+      transportReconstructionMode: parseTransportReconstructionParam(search),
+      transportPhaseAnchorShiftM: parseTransportAnchorParam(search),
       actorId: options.actorId,
       glbKey: actorFile,
       pigment,

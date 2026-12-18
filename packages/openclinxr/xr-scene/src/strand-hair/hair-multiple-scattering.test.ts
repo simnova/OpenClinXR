@@ -1,12 +1,17 @@
 /** A31 S2: bounded inter-fibre multiple scattering (energy accounting, limits). */
 import { describe, expect, it } from "vitest";
+import { DataUtils } from "three";
 import {
   binDirectionalSamplesToAxes,
   coarsenKappaField,
+  parseTransportReconstructionMode,
+  PHASE8_SHIFTS_M,
   regridKappaField,
+  sampleSharedTransportAt,
   sampleTransportMeanAt,
   singleScatteringAlbedo,
   solveMultipleScattering,
+  solveSharedTransportField,
   transportFieldCacheKey,
   type TransportField,
 } from "./hair-multiple-scattering.js";
@@ -342,5 +347,163 @@ describe("A36 regridKappaField grid-phase conservation", () => {
         expect(Math.abs(f.energy.residual[c] as number) / Math.max(Math.abs(inj), 1e-30)).toBeLessThan(1e-7);
       }
     }
+  });
+});
+
+describe("A37 phase8 shared reconstruction", () => {
+  const fineFixture = (): { kappa: Float32Array; grid: DensityGridSpec } => {
+    const grid: DensityGridSpec = { min: [-0.02, 0.01, -0.03], cell: 0.005, nx: 9, ny: 7, nz: 11 };
+    const kappa = new Float32Array(grid.nx * grid.ny * grid.nz);
+    for (let i = 0; i < kappa.length; i++) kappa[i] = ((i * 37) % 13) * 8 + (i % 5) * 3;
+    return { kappa, grid };
+  };
+  const BOUNDARY: [number, number, number][] = [
+    [1.2, 0.9, 0.6], [0.4, 0.5, 0.7], [0.8, 1.1, 0.5], [0.2, 0.3, 0.9], [1.0, 0.7, 0.4], [0.6, 0.8, 1.0],
+  ];
+
+  it("phase list is the eight unique Cartesian 0/-5mm shifts; mode parser fails closed", () => {
+    expect(PHASE8_SHIFTS_M).toHaveLength(8);
+    expect(new Set(PHASE8_SHIFTS_M.map((s) => s.join(","))).size).toBe(8);
+    expect(parseTransportReconstructionMode("phase8")).toBe("phase8");
+    expect(() => parseTransportReconstructionMode("phase9")).toThrow(/refusing/);
+    expect(() => parseTransportReconstructionMode(undefined)).toThrow(/refusing/);
+  });
+
+  it("single10/single5 shared solves are byte-identical to the direct regrid+solve path", () => {
+    const { kappa, grid } = fineFixture();
+    for (const [mode, cell] of [["single10", 0.01], ["single5", 0.005]] as const) {
+      const shared = solveSharedTransportField({
+        densityKappa: kappa, grid, boundaryRadianceAxes: BOUNDARY, albedo: [0.8, 0.7, 0.6], orders: 3, reconstructionMode: mode,
+      });
+      const coarse = regridKappaField(kappa, grid, cell, [0, 0, 0]);
+      const direct = solveMultipleScattering({
+        densityKappa: coarse.kappa, grid: coarse.grid, boundaryRadianceAxes: BOUNDARY, albedo: [0.8, 0.7, 0.6], orders: 3,
+      });
+      expect(Array.from(shared.indirectMean)).toEqual(Array.from(direct.indirectMean));
+      expect(shared.grid).toEqual(direct.grid);
+      expect(shared.phases).toHaveLength(1);
+    }
+  });
+
+  it("packed phase8 equals the independent eight-field mean (float and half-float), conserves kappa/energy per phase", () => {
+    const { kappa, grid } = fineFixture();
+    const shared = solveSharedTransportField({
+      densityKappa: kappa, grid, boundaryRadianceAxes: BOUNDARY, albedo: [0.8, 0.7, 0.6], orders: 3, reconstructionMode: "phase8",
+    });
+    // Reconstruction lattice identity (incorrect-origin negative control).
+    expect(shared.grid.cell).toBeCloseTo(0.005, 12);
+    expect(shared.grid.nx).toBe(grid.nx + 1);
+    expect(shared.grid.ny).toBe(grid.ny + 1);
+    expect(shared.grid.nz).toBe(grid.nz + 1);
+    for (let a = 0; a < 3; a++) expect((shared.grid.min[a] as number)).toBeCloseTo((grid.min[a] as number) - 0.0025, 12);
+    expect(shared.phases).toHaveLength(8);
+    expect(new Set(shared.phases.map((p) => p.shiftM.join(","))).size).toBe(8);
+    for (const ph of shared.phases) {
+      expect(ph.integratedKappaRelErrVsFine).toBeLessThanOrEqual(1e-5);
+      expect(ph.energyImbalanceMaxRel).toBeLessThanOrEqual(0.01);
+    }
+    // Independent direct eight-field solves (duplicate/missing phase would show here).
+    const fields = PHASE8_SHIFTS_M.map((shift) => {
+      const coarse = regridKappaField(kappa, grid, 0.01, [...shift] as [number, number, number]);
+      return solveMultipleScattering({
+        densityKappa: coarse.kappa, grid: coarse.grid, boundaryRadianceAxes: BOUNDARY, albedo: [0.8, 0.7, 0.6], orders: 3,
+      });
+    });
+    // Deterministic samples: lattice centres interior + LCG interior points.
+    const points: [number, number, number][] = [];
+    let seed = 123456789;
+    const rnd = (): number => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+    const lo = grid.min, hi = [lo[0]! + grid.nx * grid.cell, lo[1]! + grid.ny * grid.cell, lo[2]! + grid.nz * grid.cell] as [number, number, number];
+    for (let i = 0; i < 12000; i++) {
+      points.push([lo[0]! + rnd() * (hi[0]! - lo[0]!), lo[1]! + rnd() * (hi[1]! - lo[1]!), lo[2]! + rnd() * (hi[2]! - lo[2]!)]);
+    }
+    const halfPacked = Float32Array.from(shared.indirectMean, (v) => DataUtils.fromHalfFloat(DataUtils.toHalfFloat(v)));
+    const halfShared = { ...shared, indirectMean: halfPacked };
+    const num = [0, 0, 0], den = [0, 0, 0], numH = [0, 0, 0];
+    let maxAbsFloat = 0;
+    for (const pos of points) {
+      const direct: [number, number, number] = [0, 0, 0];
+      for (const f of fields) {
+        const s = sampleTransportMeanAt(f, f.indirectMean, pos);
+        for (let c = 0; c < 3; c++) direct[c] = (direct[c] as number) + (s[c] as number) / 8;
+      }
+      const packed = sampleSharedTransportAt(shared, pos);
+      const packedH = sampleSharedTransportAt(halfShared as typeof shared, pos);
+      for (let c = 0; c < 3; c++) {
+        const d = Math.abs((packed[c] as number) - (direct[c] as number));
+        maxAbsFloat = Math.max(maxAbsFloat, d);
+        (num[c] as number) += d; (den[c] as number) += Math.abs(direct[c] as number);
+        (numH[c] as number) += Math.abs((packedH[c] as number) - (direct[c] as number));
+      }
+    }
+    for (let c = 0; c < 3; c++) {
+      expect((num[c] as number) / Math.max(den[c] as number, 1e-30)).toBeLessThanOrEqual(0.001);
+      expect((numH[c] as number) / Math.max(den[c] as number, 1e-30)).toBeLessThanOrEqual(0.002);
+    }
+    expect(maxAbsFloat).toBeLessThan(1e-6);
+    // Out-of-domain convention preserved outside the reconstruction rect.
+    expect(sampleSharedTransportAt(shared, [10, 10, 10])).toEqual([0, 0, 0]);
+  });
+
+  it("uniform empty field preserves constant RGB (packed uncollided = boundary mean, indirect = 0)", () => {
+    const grid: DensityGridSpec = { min: [0, 0, 0], cell: 0.005, nx: 8, ny: 8, nz: 8 };
+    const kappa = new Float32Array(8 * 8 * 8);
+    const shared = solveSharedTransportField({
+      densityKappa: kappa, grid, boundaryRadianceAxes: BOUNDARY, albedo: [0.9, 0.9, 0.9], orders: 2, reconstructionMode: "phase8",
+    });
+    for (const v of shared.indirectMean) expect(v).toBe(0);
+    const mean = [0, 0, 0].map((_, c) => BOUNDARY.reduce((a, b) => a + (b[c] as number), 0) / 6);
+    for (let i = 0; i < shared.uncollidedMean.length; i += 3) {
+      for (let c = 0; c < 3; c++) expect(shared.uncollidedMean[i + c]).toBeCloseTo(mean[c] as number, 6);
+    }
+  });
+
+  it("anchor -5mm permutes the family: interior packed radiance equal within tolerance", () => {
+    const { kappa, grid } = fineFixture();
+    const base = solveSharedTransportField({
+      densityKappa: kappa, grid, boundaryRadianceAxes: BOUNDARY, albedo: [0.8, 0.7, 0.6], orders: 3, reconstructionMode: "phase8",
+    });
+    const anchored = solveSharedTransportField({
+      densityKappa: kappa, grid, boundaryRadianceAxes: BOUNDARY, albedo: [0.8, 0.7, 0.6], orders: 3,
+      reconstructionMode: "phase8", originShiftM: [-0.005, -0.005, -0.005],
+    });
+    expect(anchored.grid).toEqual(base.grid);
+    // Exclude the outer fine-cell shell (padding convention zone).
+    let maxDiff = 0;
+    const { nx, ny, nz } = base.grid;
+    for (let z = 2; z < nz - 2; z++) for (let y = 2; y < ny - 2; y++) for (let x = 2; x < nx - 2; x++) {
+      const i = ((z * ny + y) * nx + x) * 3;
+      for (let c = 0; c < 3; c++) maxDiff = Math.max(maxDiff, Math.abs((anchored.indirectMean[i + c] as number) - (base.indirectMean[i + c] as number)));
+    }
+    expect(maxDiff).toBeLessThan(1e-6);
+  });
+
+  it("refuses wrong fine cell, misnamed cell, bad anchor and stale cache identities", () => {
+    const { kappa, grid } = fineFixture();
+    const badGrid: DensityGridSpec = { ...grid, cell: 0.01 };
+    const badKappa = new Float32Array(grid.nx * grid.ny * grid.nz);
+    expect(() => solveSharedTransportField({
+      densityKappa: badKappa, grid: badGrid, boundaryRadianceAxes: BOUNDARY, albedo: [0.8, 0.7, 0.6], reconstructionMode: "phase8",
+    })).toThrow(/5 mm fine/);
+    expect(() => solveSharedTransportField({
+      densityKappa: kappa, grid, boundaryRadianceAxes: BOUNDARY, albedo: [0.8, 0.7, 0.6], reconstructionMode: "phase8", cellM: 0.005,
+    })).toThrow(/cellM/);
+    expect(() => solveSharedTransportField({
+      densityKappa: kappa, grid, boundaryRadianceAxes: BOUNDARY, albedo: [0.8, 0.7, 0.6], reconstructionMode: "single10", cellM: 0.005,
+    })).toThrow(/misnamed/);
+    expect(() => solveSharedTransportField({
+      densityKappa: kappa, grid, boundaryRadianceAxes: BOUNDARY, albedo: [0.8, 0.7, 0.6], reconstructionMode: "phase8", originShiftM: [0.005, 0, 0],
+    })).toThrow(/anchor/);
+    expect(() => solveSharedTransportField({
+      densityKappa: kappa, grid, boundaryRadianceAxes: BOUNDARY, albedo: [0.8, 0.7, 0.6], reconstructionMode: "phase8", originShiftM: [-0.007, 0, 0],
+    })).toThrow(/anchor/);
+    const base = { guideSha1: "g1", materialHash: "m1", lightingSignature: "l1", transformSignature: "t1" };
+    const k10 = transportFieldCacheKey({ ...base, reconstructionMode: "single10" });
+    expect(transportFieldCacheKey({ ...base, reconstructionMode: "single10" })).toBe(k10);
+    expect(transportFieldCacheKey({ ...base, reconstructionMode: "single5", cellM: 0.005 })).not.toBe(k10);
+    expect(transportFieldCacheKey({ ...base, reconstructionMode: "phase8" })).not.toBe(k10);
+    expect(transportFieldCacheKey({ ...base, reconstructionMode: "phase8", phaseAnchorShiftM: [-0.005, 0, 0] }))
+      .not.toBe(transportFieldCacheKey({ ...base, reconstructionMode: "phase8" }));
+    expect(k10).toContain("recon=single10");
   });
 });

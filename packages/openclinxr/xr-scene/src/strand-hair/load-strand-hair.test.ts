@@ -2,7 +2,7 @@ import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain
 import { describe, expect, it } from "vitest";
 import { resolveFibreMaterialFromPigment, selectSeededPigment } from "./fibre-material.js";
 import { requestedHairShading } from "./hair-shading-request.js";
-import { parseTransportCellParam, parseTransportShiftParam } from "./hair-shading-request.js";
+import { parseTransportAnchorParam, parseTransportCellParam, parseTransportReconstructionParam, parseTransportShiftParam } from "./hair-shading-request.js";
 import { caseHairPigmentForActor, hostDrawsStrandHair } from "./load-strand-hair.js";
 
 const gpu = () => "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max)";
@@ -45,6 +45,17 @@ describe("A36 transport grid QS params", () => {
     expect(parseTransportShiftParam("?hairTransportShiftMm=-5,0,-5")).toEqual([-0.005, 0, -0.005]);
     expect(() => parseTransportShiftParam("?hairTransportShiftMm=-5,0")).toThrow(/refusing/);
     expect(() => parseTransportShiftParam("?hairTransportShiftMm=99,0,0")).toThrow(/refusing/);
+  });
+
+  it("A37 parses hairTransportGrid modes + anchor and refuses unknowns", () => {
+    expect(parseTransportReconstructionParam("")).toBeUndefined();
+    expect(parseTransportReconstructionParam("?hairTransportGrid=phase8")).toBe("phase8");
+    expect(parseTransportReconstructionParam("?hairTransportGrid=single10")).toBe("single10");
+    expect(parseTransportReconstructionParam("?hairTransportGrid=single5")).toBe("single5");
+    expect(parseTransportReconstructionParam("?hairTransportReconstruction=phase8")).toBe("phase8");
+    expect(() => parseTransportReconstructionParam("?hairTransportGrid=phase9")).toThrow(/refusing/);
+    expect(parseTransportAnchorParam("?hairTransportAnchorMm=-5,0,-10")).toEqual([-0.005, 0, -0.01]);
+    expect(() => parseTransportAnchorParam("?hairTransportAnchorMm=-5,0")).toThrow(/refusing/);
   });
 });
 

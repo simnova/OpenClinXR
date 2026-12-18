@@ -1256,6 +1256,56 @@ describe("A29 frozen snapshot install + density provenance", () => {
     hair.dispose();
   });
 
+  it("A37: phase8 variant binds the packed reconstruction grid, reports 8 phases, reset restores single10", () => {
+    const data = parseStrandHair(tinyFile());
+    const hair = createStrandHair(data, {
+      color: "#927a5e", shading: "advanced", fibreMaterial: pigmentRecord(),
+    });
+    const scene = new Scene();
+    scene.add(new AmbientLight(new Color(1, 1, 1), 2));
+    const head = new Object3D();
+    head.add(hair.object);
+    scene.add(head);
+    scene.updateMatrixWorld(true);
+    hair.installFrozenGuides({ guides: Float32Array.from(data.guides), bodyProjection: 0 });
+    const api = hair.setTransportVariant;
+    expect(api).toBeTruthy();
+    const d0 = hair.diagnostics();
+    expect(d0.transportReconstructionMode).toBe("single10");
+    const fine = d0.densityGrid as { nx: number; ny: number; nz: number; min: [number, number, number] };
+    const r8 = api!({ reconstructionMode: "phase8" });
+    expect(r8.reconstructionMode).toBe("phase8");
+    expect(r8.phases).toHaveLength(8);
+    expect(r8.grid.nx).toBe(fine.nx + 1);
+    expect(r8.grid.ny).toBe(fine.ny + 1);
+    expect(r8.grid.nz).toBe(fine.nz + 1);
+    expect(r8.grid.cellM).toBeCloseTo(0.005, 12);
+    for (let a = 0; a < 3; a++) expect(r8.grid.min[a]).toBeCloseTo((fine.min[a] as number) - 0.0025, 9);
+    expect(r8.cacheKey).toContain("recon=phase8");
+    expect(hair.diagnostics().transportCacheKey).toContain("recon=phase8");
+    expect(hair.diagnostics().transportPhases).toHaveLength(8);
+    for (const ph of r8.phases) {
+      expect(ph.integratedKappaRelErrVsFine).toBeLessThanOrEqual(1e-5);
+      expect(ph.energyImbalanceMaxRel).toBeLessThanOrEqual(0.01);
+    }
+    const mat = (lodMeshesOf(hair)[0] as never as { material: { uniforms: Record<string, { value: { image: { width: number; height: number; depth?: number } } }> } }).material;
+    const img = mat.uniforms["uIndirectTex"]?.value.image as { width: number; height: number; depth?: number };
+    expect([img.width, img.height, img.depth]).toEqual([r8.grid.nx, r8.grid.ny, r8.grid.nz]);
+    expect(() => api!({ reconstructionMode: "phase8", cellM: 0.005 })).toThrow(/phase8|cellM/);
+    expect(() => api!({ reconstructionMode: "single10", cellM: 0.005 })).toThrow(/single10|misnamed/);
+    expect(() => api!({ reconstructionMode: "phase8", phaseAnchorShiftM: [0.005, 0, 0] })).toThrow(/anchor/);
+    // Anchored phase8 binds the same reconstruction lattice.
+    const ra = api!({ reconstructionMode: "phase8", phaseAnchorShiftM: [-0.005, -0.005, -0.005] });
+    expect(ra.grid).toEqual(r8.grid);
+    expect(ra.cacheKey).toContain("anchor=-0.005000");
+    // Production reset: single10, revision bumped, constant cleared.
+    const rr = api!(null);
+    expect(rr.reconstructionMode).toBe("single10");
+    expect(rr.grid.cellM).toBeCloseTo(0.01, 12);
+    expect(hair.diagnostics().transportReconstructionMode).toBe("single10");
+    hair.dispose();
+  });
+
   it("A31: forward transport mode is recorded as the A30 control", () => {
     const hair = createStrandHair(parseStrandHair(tinyFile()), {
       color: "#927a5e", shading: "advanced", fibreMaterial: pigmentRecord(), transportMode: "forward",

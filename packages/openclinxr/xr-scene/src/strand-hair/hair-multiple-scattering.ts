@@ -51,6 +51,25 @@
  * (hair-transport-frame.ts) — same origin, spacing, axes and boundary
  * binning in both consumers. kappa is regridded (integral-preserving)
  * whenever a non-default cell/shift is configured.
+ *
+ * A37 `phase8` candidate (experimental, NOT the default): solve the
+ * identical 10 mm transport independently on all eight Cartesian origin
+ * phases (0 / -5 mm per axis, conservative regrid of the unchanged fine
+ * field each time), then pack the equal-weight mean of the eight
+ * trilinear fields onto ONE 5 mm reconstruction lattice whose texel
+ * centres are exactly the union of the eight grids' trilinear
+ * breakpoints (cell 5 mm, min = fineMin - 2.5 mm, dims = fineDims + 1).
+ * On each reconstruction subcell the eight-field mean is trilinear, so
+ * one ordinary trilinear texture lookup of the packed field reproduces
+ * the eight-field mean on the common physical support (verified to
+ * float64 roundoff; half-float encoding error ~1e-4 relative). Outside
+ * the fine domain (the 2.5 mm padded shell of the reconstruction rect)
+ * the packed field interpolates edge-clamped phase values whereas a
+ * direct eight-field sampler returns 0 outside a phase rect — the
+ * conventions diverge only there, by design documented in
+ * solveSharedTransportField; fragments inside the fine domain (the
+ * common support of all eight phase rects) are exact. Default remains
+ * `single10` until the A37 acceptance rule passes.
  */
 import type { FibreMaterialRecord } from "./fibre-material.js";
 import { fibreKernel } from "./fibre-scattering.js";
@@ -78,6 +97,29 @@ export function parseTransportMode(value: unknown): TransportMode {
 
 /** DO grid cell (m): 10 mm default (A36 5 mm candidate rejected, see header). */
 export const TRANSPORT_CELL_M = 0.01;
+
+/** A37 named secondary-reconstruction modes. `single10` is the retained
+ * production default; `single5` is the rejected A36 refinement control;
+ * `phase8` is the eight-phase packed candidate (see header). */
+export type TransportReconstructionMode = "single10" | "single5" | "phase8";
+
+export const TRANSPORT_RECONSTRUCTION_MODES: readonly TransportReconstructionMode[] = ["single10", "single5", "phase8"];
+
+export function parseTransportReconstructionMode(value: unknown): TransportReconstructionMode {
+  if (value === "single10" || value === "single5" || value === "phase8") return value;
+  throw new Error(`multiple scattering: transport reconstruction mode ${String(value)} unsupported — refusing`);
+}
+
+/** A37 phase8: coarse DO cell and fine density cell the packing assumes. */
+export const PHASE8_COARSE_CELL_M = 0.01;
+export const PHASE8_FINE_CELL_M = 0.005;
+
+/** A37: the eight Cartesian phase origins (m, relative to the fine-grid
+ * origin), deterministic order: bit0=-5mm X, bit1=-5mm Y, bit2=-5mm Z. */
+export const PHASE8_SHIFTS_M: readonly (readonly [number, number, number])[] = [
+  [0, 0, 0], [-0.005, 0, 0], [0, -0.005, 0], [-0.005, -0.005, 0],
+  [0, 0, -0.005], [-0.005, 0, -0.005], [0, -0.005, -0.005], [-0.005, -0.005, -0.005],
+];
 /**
  * Common scattering-order count for both consumers. A31 diagnostic on the
  * frozen grooms: order means decay geometrically (~0.75x/order); at order 8
@@ -564,6 +606,326 @@ export function sampleTransportMeanAt(field: TransportField, values: Float32Arra
   return out;
 }
 
+/** A37 per-phase accounting for one independent 10 mm solve. */
+export type TransportPhaseAccount = {
+  index: number;
+  shiftM: [number, number, number];
+  grid: DensityGridSpec;
+  integratedKappaVolume: number;
+  integratedKappaRelErrVsFine: number;
+  energy: TransportEnergy;
+  energyImbalanceRel: [number, number, number];
+  energyImbalanceMaxRel: number;
+  indirectMeanY: number;
+  elapsedMs: number;
+};
+
+/** A37 shared output field: the texture-ready indirect field plus the
+ * accounting both advanced consumers report. For `phase8`, `grid` is the
+ * 5 mm reconstruction lattice and `energy`/`orderStats` are equal-weight
+ * means of the eight phase values (each phase is also reported
+ * separately in `phases`; padded phase domains differ, so the
+ * weighted-mean injected power averages eight face counts). */
+export type SharedTransportField = {
+  mode: TransportReconstructionMode;
+  /** Effective origin shift (single) / phase anchor (phase8), metres. */
+  originShiftM: [number, number, number];
+  grid: DensityGridSpec;
+  indirectMean: Float32Array;
+  uncollidedMean: Float32Array;
+  totalMean: Float32Array;
+  albedo: [number, number, number];
+  orders: number;
+  energy: TransportEnergy;
+  orderStats: TransportOrderStat[];
+  phases: TransportPhaseAccount[];
+  integratedKappaVolume: number;
+  integratedKappaRelErrVsFine: number;
+  constantIndirectRgbFromField: [number, number, number] | null;
+  stats: {
+    cells: number;
+    nonzeroDensityCellsWeightedMean: number;
+    integratedKappaVolume: number;
+    indirectMeanY: number;
+    indirectMeanMax: number;
+    elapsedMs: number;
+  };
+};
+
+export type SolveSharedTransportArgs = {
+  densityKappa: Float32Array;
+  grid: DensityGridSpec;
+  boundaryRadianceAxes: ReadonlyArray<readonly [number, number, number]>;
+  albedo?: readonly [number, number, number] | undefined;
+  material?: MaterialForAlbedo | undefined;
+  transmissionOn?: boolean | undefined;
+  orders?: number | undefined;
+  reconstructionMode?: TransportReconstructionMode | undefined;
+  cellM?: number | undefined;
+  /** Single modes: DO origin shift. Phase8: anchor shift added to every
+   * phase origin (each component 0, -5mm or -10mm); the reconstruction
+   * lattice is anchor-invariant (the anchor permutes the same family). */
+  originShiftM?: readonly [number, number, number] | undefined;
+};
+
+function energyImbalanceRel(e: TransportEnergy): [number, number, number] {
+  return [0, 1, 2].map((c) => {
+    const inj = Math.abs(e.injected[c] as number);
+    return inj > 0 ? Math.abs(e.residual[c] as number) / inj : Math.abs(e.residual[c] as number);
+  }) as [number, number, number];
+}
+
+function meanOverNonzeroCells(field: TransportField): [number, number, number] | null {
+  const acc: [number, number, number] = [0, 0, 0];
+  let n = 0;
+  for (let i = 0; i < field.kappa.length; i++) {
+    if (!((field.kappa[i] as number) > 0)) continue;
+    n++;
+    for (let c = 0; c < 3; c++) acc[c] = (acc[c] as number) + (field.indirectMean[i * 3 + c] as number);
+  }
+  return n > 0 ? [acc[0] / n, acc[1] / n, acc[2] / n] : null;
+}
+
+/** Trilinear phase sample used ONLY to pack reconstruction centres.
+ * Every recon centre lies inside every phase rect mathematically, so
+ * uvw is clamped to [0,1] instead of the production sampler's
+ * zero-outside rule: computing a centre as (min-2.5mm)+2.5mm can land
+ * an epsilon outside a phase rect in floating point, which would
+ * otherwise zero half the phases on min-face texels. Inside a rect
+ * (the common support) this sampler is identical to
+ * sampleTransportMeanAt. */
+function samplePhaseCentre(field: TransportField, values: Float32Array, pos: readonly [number, number, number]): [number, number, number] {
+  const { grid } = field;
+  const dims = [grid.nx, grid.ny, grid.nz];
+  const uvw = [0, 1, 2].map((a) => Math.min(1, Math.max(0, ((pos[a] as number) - (grid.min[a] as number)) / (grid.cell * (dims[a] as number)))));
+  const coords = uvw.map((v, a) => Math.min(Math.max(v * (dims[a] as number) - 0.5, 0), (dims[a] as number) - 1));
+  const lo = coords.map((c) => Math.floor(c));
+  const frac = coords.map((c, a) => (dims[a] as number > 1 ? c - (lo[a] as number) : 0));
+  const out: [number, number, number] = [0, 0, 0];
+  for (let dzI = 0; dzI <= 1; dzI++) for (let dyI = 0; dyI <= 1; dyI++) for (let dxI = 0; dxI <= 1; dxI++) {
+    const ix = Math.min((dims[0] as number) - 1, (lo[0] as number) + dxI);
+    const iy = Math.min((dims[1] as number) - 1, (lo[1] as number) + dyI);
+    const iz = Math.min((dims[2] as number) - 1, (lo[2] as number) + dzI);
+    const w = (dxI ? (frac[0] as number) : 1 - (frac[0] as number))
+      * (dyI ? (frac[1] as number) : 1 - (frac[1] as number))
+      * (dzI ? (frac[2] as number) : 1 - (frac[2] as number));
+    if (!(w > 0)) continue;
+    const idx = ((iz * (dims[1] as number) + iy) * (dims[0] as number) + ix) * 3;
+    for (let c = 0; c < 3; c++) out[c] = (out[c] as number) + w * (values[idx + c] as number);
+  }
+  return out;
+}
+
+function integratedKappaVolumeOf(kappa: Float32Array, cell: number): number {
+  let s = 0;
+  for (let i = 0; i < kappa.length; i++) s += kappa[i] as number;
+  return s * cell ** 3;
+}
+
+/**
+ * A37 S1: the ONE shared secondary-reconstruction entry used by both
+ * advanced consumers. `single10`/`single5` are the existing single
+ * conservative-regrid solves (same regrid, solver, boundary/material/
+ * orders as the pre-A37 path). `phase8` regrids the unchanged fine
+ * field to 10 mm on each of the eight phase origins, solves
+ * independently (temporary phase arrays are released between phases;
+ * only the float64 accumulator and final packed field persist), and
+ * packs the equal-weight mean of the phase fields sampled at every
+ * reconstruction-lattice centre. Consumers encode the returned float32
+ * field once (no per-phase quantisation).
+ *
+ * Padded-boundary convention (common support = fine domain): the
+ * reconstruction rect extends 2.5 mm beyond the fine domain per side.
+ * Inside the fine domain, trilinear sampling of the packed field equals
+ * the mean of the eight `sampleTransportMeanAt` phase samplers (0
+ * outside a phase rect, edge-clamped inside it) up to float roundoff.
+ * In the outer 2.5 mm shell the packed sampler interpolates edge
+ * centres formed with those samplers, while a direct eight-field
+ * sampler zeroes a phase outside its rect — divergence only there.
+ * Outside the reconstruction rect both return 0.
+ */
+export function solveSharedTransportField(args: SolveSharedTransportArgs): SharedTransportField {
+  const t0 = performance.now();
+  const { grid: fineGrid, densityKappa: kappaFine } = args;
+  if (fineGrid.nx * fineGrid.ny * fineGrid.nz !== kappaFine.length) {
+    fail(`fine kappa length ${kappaFine.length} != grid cells ${fineGrid.nx * fineGrid.ny * fineGrid.nz}`);
+  }
+  if (!Number.isFinite(fineGrid.cell) || !(fineGrid.cell > 0)) fail(`fine grid cell ${String(fineGrid.cell)} invalid`);
+  const mode: TransportReconstructionMode = args.reconstructionMode
+    ?? (args.cellM !== undefined && Math.abs(args.cellM - PHASE8_FINE_CELL_M) < 1e-12 ? "single5" : "single10");
+  const shift: [number, number, number] = [
+    args.originShiftM?.[0] ?? 0, args.originShiftM?.[1] ?? 0, args.originShiftM?.[2] ?? 0,
+  ];
+  for (let a = 0; a < 3; a++) if (!Number.isFinite(shift[a] as number)) fail(`originShiftM[${a}] invalid`);
+  const intFine = integratedKappaVolumeOf(kappaFine, fineGrid.cell);
+  const relErr = (v: number): number => (intFine > 0 ? Math.abs(v - intFine) / intFine : Math.abs(v));
+  const solveArgs = (kappa: Float32Array, grid: DensityGridSpec) => ({
+    densityKappa: kappa, grid, boundaryRadianceAxes: args.boundaryRadianceAxes,
+    albedo: args.albedo, material: args.material, transmissionOn: args.transmissionOn, orders: args.orders,
+  });
+
+  if (mode !== "phase8") {
+    const wantCell = mode === "single5" ? PHASE8_FINE_CELL_M : PHASE8_COARSE_CELL_M;
+    if (args.cellM !== undefined && Math.abs(args.cellM - wantCell) > 1e-12) {
+      fail(`reconstruction mode ${mode} refuses cellM ${args.cellM} (want ${wantCell}) — refusing a misnamed grid`);
+    }
+    const coarse = regridKappaField(kappaFine, fineGrid, wantCell, shift);
+    const field = solveMultipleScattering(solveArgs(coarse.kappa, coarse.grid));
+    const imb = energyImbalanceRel(field.energy);
+    if (Math.max(...imb) > 0.01) fail(`single-mode energy imbalance ${Math.max(...imb)} > 1% — refusing`);
+    const intK = integratedKappaVolumeOf(coarse.kappa, coarse.grid.cell);
+    return {
+      mode, originShiftM: [...shift] as [number, number, number], grid: field.grid, indirectMean: field.indirectMean, uncollidedMean: field.uncollidedMean,
+      totalMean: field.totalMean, albedo: field.albedo, orders: field.orders, energy: field.energy,
+      orderStats: field.orderStats,
+      phases: [{
+        index: 0, shiftM: [...shift] as [number, number, number], grid: field.grid,
+        integratedKappaVolume: intK, integratedKappaRelErrVsFine: relErr(intK),
+        energy: field.energy, energyImbalanceRel: imb, energyImbalanceMaxRel: Math.max(...imb),
+        indirectMeanY: field.stats.indirectMeanY, elapsedMs: field.stats.elapsedMs,
+      }],
+      integratedKappaVolume: intK, integratedKappaRelErrVsFine: relErr(intK),
+      constantIndirectRgbFromField: meanOverNonzeroCells(field),
+      stats: {
+        cells: field.stats.cells, nonzeroDensityCellsWeightedMean: field.stats.nonzeroDensityCells,
+        integratedKappaVolume: intK, indirectMeanY: field.stats.indirectMeanY,
+        indirectMeanMax: field.stats.indirectMeanMax, elapsedMs: performance.now() - t0,
+      },
+    };
+  }
+
+  if (Math.abs(fineGrid.cell - PHASE8_FINE_CELL_M) > 1e-12) {
+    fail(`phase8 requires the 5 mm fine density grid (got cell ${fineGrid.cell}) — refusing a packing that is not exact`);
+  }
+  if (args.cellM !== undefined && Math.abs(args.cellM - PHASE8_COARSE_CELL_M) > 1e-12) {
+    fail(`phase8 refuses cellM ${args.cellM} (its phases are 10 mm by construction)`);
+  }
+  for (let a = 0; a < 3; a++) {
+    const v = shift[a] as number;
+    const units = v / -PHASE8_FINE_CELL_M;
+    if (!Number.isFinite(v) || Math.abs(units - Math.round(units)) > 1e-9 || units < -1e-9 || units > 2 + 1e-9) {
+      fail(`phase8 anchor originShiftM[${a}]=${v} must be 0, -5mm or -10mm (permutation of the same phase family) — refusing`);
+    }
+  }
+  const recGrid: DensityGridSpec = {
+    min: [(fineGrid.min[0] as number) - PHASE8_FINE_CELL_M / 2, (fineGrid.min[1] as number) - PHASE8_FINE_CELL_M / 2, (fineGrid.min[2] as number) - PHASE8_FINE_CELL_M / 2],
+    cell: PHASE8_FINE_CELL_M,
+    nx: fineGrid.nx + 1, ny: fineGrid.ny + 1, nz: fineGrid.nz + 1,
+  };
+  const recCells = recGrid.nx * recGrid.ny * recGrid.nz;
+  const accInd = new Float64Array(recCells * 3);
+  const accUnc = new Float64Array(recCells * 3);
+  const phases: TransportPhaseAccount[] = [];
+  const energyMean: TransportEnergy = { injected: [0, 0, 0], absorbed: [0, 0, 0], escaped: [0, 0, 0], remaining: [0, 0, 0], residual: [0, 0, 0] };
+  const constAcc: [number, number, number] = [0, 0, 0];
+  let constCount = 0;
+  let intSum = 0;
+  let nonzeroSum = 0;
+  let albedoOut: [number, number, number] | null = null;
+  let orderStats: TransportOrderStat[] | null = null;
+
+  for (let p = 0; p < 8; p++) {
+    const base = PHASE8_SHIFTS_M[p] as readonly [number, number, number];
+    const phaseShift: [number, number, number] = [
+      (base[0] as number) + (shift[0] as number), (base[1] as number) + (shift[1] as number), (base[2] as number) + (shift[2] as number),
+    ];
+    const coarse = regridKappaField(kappaFine, fineGrid, PHASE8_COARSE_CELL_M, phaseShift);
+    const intK = integratedKappaVolumeOf(coarse.kappa, coarse.grid.cell);
+    const err = relErr(intK);
+    if (err > 1e-5) fail(`phase8 phase ${p} integrated extinction rel err ${err} > 1e-5 (dropped mass) — refusing`);
+    const field = solveMultipleScattering(solveArgs(coarse.kappa, coarse.grid));
+    if (albedoOut === null) albedoOut = [...field.albedo] as [number, number, number];
+    const imb = energyImbalanceRel(field.energy);
+    if (Math.max(...imb) > 0.01) fail(`phase8 phase ${p} energy imbalance ${Math.max(...imb)} > 1% — refusing`);
+    for (let i = 0; i < recCells; i++) {
+      const ix = i % recGrid.nx;
+      const iy = Math.floor(i / recGrid.nx) % recGrid.ny;
+      const iz = Math.floor(i / (recGrid.nx * recGrid.ny));
+      // Centre positions as fineMin + i*5mm (the exact union breakpoints);
+      // samplePhaseCentre clamps uvw so fp-edge centres cannot zero phases.
+      const pos: [number, number, number] = [
+        (fineGrid.min[0] as number) + ix * PHASE8_FINE_CELL_M,
+        (fineGrid.min[1] as number) + iy * PHASE8_FINE_CELL_M,
+        (fineGrid.min[2] as number) + iz * PHASE8_FINE_CELL_M,
+      ];
+      const si = samplePhaseCentre(field, field.indirectMean, pos);
+      const su = samplePhaseCentre(field, field.uncollidedMean, pos);
+      for (let c = 0; c < 3; c++) {
+        accInd[i * 3 + c] = (accInd[i * 3 + c] as number) + (si[c] as number) / 8;
+        accUnc[i * 3 + c] = (accUnc[i * 3 + c] as number) + (su[c] as number) / 8;
+      }
+    }
+    const cm = meanOverNonzeroCells(field);
+    if (cm) { constCount++; for (let c = 0; c < 3; c++) constAcc[c] = (constAcc[c] as number) + (cm[c] as number); }
+    intSum += intK;
+    nonzeroSum += field.stats.nonzeroDensityCells;
+    for (let c = 0; c < 3; c++) {
+      (energyMean.injected as number[])[c] = ((energyMean.injected as number[])[c] as number) + (field.energy.injected[c] as number) / 8;
+      (energyMean.absorbed as number[])[c] = ((energyMean.absorbed as number[])[c] as number) + (field.energy.absorbed[c] as number) / 8;
+      (energyMean.escaped as number[])[c] = ((energyMean.escaped as number[])[c] as number) + (field.energy.escaped[c] as number) / 8;
+      (energyMean.remaining as number[])[c] = ((energyMean.remaining as number[])[c] as number) + (field.energy.remaining[c] as number) / 8;
+      (energyMean.residual as number[])[c] = ((energyMean.residual as number[])[c] as number) + (field.energy.residual[c] as number) / 8;
+    }
+    if (orderStats === null) {
+      orderStats = field.orderStats.map((s) => ({
+        order: s.order,
+        meanRadiance: s.meanRadiance.map((v) => v / 8) as [number, number, number],
+        maxRadiance: s.maxRadiance.map((v) => v / 8) as [number, number, number],
+        generatedPower: s.generatedPower.map((v) => v / 8) as [number, number, number],
+      }));
+    } else {
+      for (let o = 0; o < orderStats.length; o++) {
+        const src = field.orderStats[o] as TransportOrderStat;
+        const dst = orderStats[o] as TransportOrderStat;
+        for (let c = 0; c < 3; c++) {
+          (dst.meanRadiance as number[])[c] = ((dst.meanRadiance as number[])[c] as number) + ((src.meanRadiance[c] as number) / 8);
+          (dst.maxRadiance as number[])[c] = ((dst.maxRadiance as number[])[c] as number) + ((src.maxRadiance[c] as number) / 8);
+          (dst.generatedPower as number[])[c] = ((dst.generatedPower as number[])[c] as number) + ((src.generatedPower[c] as number) / 8);
+        }
+      }
+    }
+    phases.push({
+      index: p, shiftM: phaseShift, grid: field.grid,
+      integratedKappaVolume: intK, integratedKappaRelErrVsFine: err,
+      energy: field.energy, energyImbalanceRel: imb, energyImbalanceMaxRel: Math.max(...imb),
+      indirectMeanY: field.stats.indirectMeanY, elapsedMs: field.stats.elapsedMs,
+    });
+    // field/coarse go out of scope: next phase allocates fresh arrays.
+  }
+  const indirectMean = new Float32Array(accInd);
+  const uncollidedMean = new Float32Array(accUnc);
+  const totalMean = new Float32Array(recCells * 3);
+  let indMeanY = 0, indMaxY = 0;
+  for (let i = 0; i < recCells; i++) {
+    for (let c = 0; c < 3; c++) {
+      if (!Number.isFinite(indirectMean[i * 3 + c] as number)) fail(`phase8 packed field non-finite at cell ${i}`);
+      totalMean[i * 3 + c] = (indirectMean[i * 3 + c] as number) + (uncollidedMean[i * 3 + c] as number);
+    }
+    const y = 0.2126 * (indirectMean[i * 3] as number) + 0.7152 * (indirectMean[i * 3 + 1] as number) + 0.0722 * (indirectMean[i * 3 + 2] as number);
+    indMeanY += y / Math.max(1, recCells);
+    if (y > indMaxY) indMaxY = y;
+  }
+  const intMean = intSum / 8;
+  return {
+    mode, originShiftM: [...shift] as [number, number, number], grid: recGrid, indirectMean, uncollidedMean, totalMean,
+    albedo: albedoOut as [number, number, number],
+    orders: args.orders ?? DEFAULT_TRANSPORT_ORDERS,
+    energy: energyMean, orderStats: orderStats ?? [],
+    phases, integratedKappaVolume: intMean, integratedKappaRelErrVsFine: relErr(intMean),
+    constantIndirectRgbFromField: constCount > 0 ? [constAcc[0] / constCount, constAcc[1] / constCount, constAcc[2] / constCount] : null,
+    stats: {
+      cells: recCells, nonzeroDensityCellsWeightedMean: nonzeroSum / 8,
+      integratedKappaVolume: intMean, indirectMeanY: indMeanY, indirectMeanMax: indMaxY,
+      elapsedMs: performance.now() - t0,
+    },
+  };
+}
+
+/** CPU trilinear sample of a shared (possibly packed) indirect field. */
+export function sampleSharedTransportAt(shared: SharedTransportField, pos: readonly [number, number, number]): [number, number, number] {
+  return sampleTransportMeanAt({ grid: shared.grid } as TransportField, shared.indirectMean, pos);
+}
+
 /**
  * Cache key for a baked indirect field: guide identity + material + lighting
  * signature + groom transform signature + solver configuration. Any change
@@ -581,12 +943,21 @@ export function transportFieldCacheKey(args: {
   /** A36: DO grid cell (m) and origin shift relative to the fine grid. */
   cellM?: number | undefined;
   originShiftM?: readonly [number, number, number] | undefined;
+  /** A37: reconstruction mode (single10/single5/phase8) + phase anchor. */
+  reconstructionMode?: TransportReconstructionMode | undefined;
+  phaseAnchorShiftM?: readonly [number, number, number] | undefined;
   /** A36 capture-only constant indirect field (RGB), when active. */
   constantIndirectRgb?: readonly [number, number, number] | undefined;
 }): string {
   if (!args.guideSha1 || !args.materialHash) fail("cache key needs guideSha1 and materialHash");
   const cellM = args.cellM ?? TRANSPORT_CELL_M;
   if (!Number.isFinite(cellM) || !(cellM > 0)) fail(`cache key cellM ${String(args.cellM)} invalid`);
+  const reconMode: TransportReconstructionMode = args.reconstructionMode
+    ?? (Math.abs(cellM - PHASE8_FINE_CELL_M) < 1e-12 ? "single5" : "single10");
+  const anchor = args.phaseAnchorShiftM ?? [0, 0, 0];
+  for (let a = 0; a < 3; a++) {
+    if (!Number.isFinite(anchor[a] as number)) fail(`cache key phaseAnchorShiftM[${a}] invalid`);
+  }
   const shift = args.originShiftM ?? [0, 0, 0];
   for (let a = 0; a < 3; a++) {
     if (!Number.isFinite(shift[a] as number)) fail(`cache key originShiftM[${a}] invalid`);
@@ -602,6 +973,9 @@ export function transportFieldCacheKey(args: {
     `transmission=${args.transmissionOn === false ? 0 : 1}`,
     `cell=${cellM}`,
     `shift=${shift.map((v) => (v as number).toFixed(6)).join(",")}`,
+    `recon=${reconMode}`,
+    `phases=${reconMode === "phase8" ? "8x10mm@0,-5mm" : "1"}`,
+    `anchor=${anchor.map((v) => (v as number).toFixed(6)).join(",")}`,
   ];
   if (args.constantIndirectRgb !== undefined) {
     for (let c = 0; c < 3; c++) {
