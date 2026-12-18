@@ -307,7 +307,7 @@ describe("the seed is derived from five case inputs", () => {
     const variation = await loadVariation();
     const compiler = await loadCompiler();
 
-    const mod = (await import("../../scenario-fixtures/src/adult-abdominal-pain.js")) as Record<string, unknown>;
+    const mod = (await import("@openclinxr/scenario-fixtures")) as Record<string, unknown>;
     const scenario = mod["adultAbdominalPainScenario"] as {
       scenarioId: string;
       actors: { actorId: string; bodyMechanics?: { touchResponses?: { region: string; responseKind: string; forceThreshold: number; emotionEventId: string; emotion: string; responseClip: string; dialogueLine: string; traceTag: string }[] } }[];

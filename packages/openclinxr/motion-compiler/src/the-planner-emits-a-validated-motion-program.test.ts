@@ -300,7 +300,7 @@ type TouchResponseRow = {
  * vitest and resolves correctly.
  */
 async function shippedGuardingRow(): Promise<{ scenarioId: string; actorId: string; row: TouchResponseRow }> {
-  const mod = (await import("../../scenario-fixtures/src/adult-abdominal-pain.js")) as Record<string, unknown>;
+  const mod = (await import("@openclinxr/scenario-fixtures")) as Record<string, unknown>;
   const scenario = mod["adultAbdominalPainScenario"] as {
     scenarioId: string;
     actors: { actorId: string; bodyMechanics?: { touchResponses?: TouchResponseRow[] } }[];

@@ -53,6 +53,10 @@
     "entrypoint": ".",
     "names": [
       {
+        "name": "adultAbdominalPainScenario",
+        "kind": "runtime"
+      },
+      {
         "name": "edChestPainDialogueSeeds",
         "kind": "runtime",
         "via": "path-reach"

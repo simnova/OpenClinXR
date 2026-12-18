@@ -1,9 +1,9 @@
 {
   "entrypoints": {
     ".": [
-      "AuthoredStagingCamera",
       "AuthoredUtteranceRecord",
       "DialogueFixtureSeed",
+      "adultAbdominalPainScenario",
       "affectForAuthoredRecord",
       "authoredStagingCameraForScenario",
       "buildDynamicEncounterFactoryPlanningProjection",

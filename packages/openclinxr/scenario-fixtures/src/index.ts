@@ -14,6 +14,9 @@ export {
   keywordAffectFallbackFromText,
 } from "./authored-utterance-record-mod.js";
 export {
+  adultAbdominalPainScenario,
+} from "./adult-abdominal-pain.js";
+export {
   clinicKneePainScenario,
 } from "./clinic-knee-pain.js";
 export type {
@@ -34,9 +37,6 @@ export {
   evaluateScenarioBankMaturity,
   variantScenarioBank,
 } from "./scenario-bank-maturity.js";
-export type {
-  AuthoredStagingCamera,
-} from "./staging-solver-authored.js";
 export {
   authoredStagingCameraForScenario,
 } from "./staging-solver-authored.js";
