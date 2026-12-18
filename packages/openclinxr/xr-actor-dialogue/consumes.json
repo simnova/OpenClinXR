@@ -71,10 +71,6 @@
         "kind": "runtime"
       },
       {
-        "name": "createActorAudioRuntime",
-        "kind": "type"
-      },
-      {
         "name": "initialDialogueTextForScenario",
         "kind": "runtime"
       },
@@ -93,6 +89,16 @@
       {
         "name": "visemesForText",
         "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/xr-dialogue",
+    "entrypoint": "./actor-audio-runtime",
+    "names": [
+      {
+        "name": "createActorAudioRuntime",
+        "kind": "type"
       }
     ]
   },

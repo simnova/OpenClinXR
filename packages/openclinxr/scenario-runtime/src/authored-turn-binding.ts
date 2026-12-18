@@ -2,9 +2,11 @@ import {
   affectForAuthoredRecord,
   type AuthoredUtteranceRecord,
   keywordAffectFallbackFromText,
+} from "@openclinxr/scenario-fixtures";
+import {
   PEDS_ASTHMA_SCENARIO_ID,
   resolveAuthoredUtteranceRecord,
-} from "@openclinxr/scenario-fixtures";
+} from "@openclinxr/scenario-fixtures/authored-utterance-record";
 import type { InteractionEmotion } from "@openclinxr/shared-schemas";
 import type { ScenarioRuntimeActorTurn } from "./runtime-types.js";
 

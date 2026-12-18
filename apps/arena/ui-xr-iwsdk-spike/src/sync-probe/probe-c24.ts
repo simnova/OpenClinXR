@@ -1,5 +1,5 @@
 /** C24 authored affect script: each asked actor's emotion and tint after its topic answer, SERVER values only. */
-import type { IntentKind } from "@openclinxr/xr-sync-client/headset";
+import type { IntentKind } from "@openclinxr/xr-sync-client";
 import { createC17Evidence, observedCaptionOf, renderC17Panel, type C17CaptionView } from "./probe-c17.js";
 import { resolveActorTint } from "./probe-state.js";
 

@@ -1,4 +1,4 @@
-import type { ProductionStationId } from "@openclinxr/factory-station-core/runner";
+import type { ProductionStationId } from "@openclinxr/factory-station-core/catalog";
 import type { StationRunner } from "@openclinxr/factory-station-core/runner";
 import { bodyParamRunner } from "./body_param/run.js";
 import { clothingConsumeRunner } from "./clothing_consume/run.js";

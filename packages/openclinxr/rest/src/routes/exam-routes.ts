@@ -9,8 +9,8 @@ import {
   STEP2CS_STATION_COUNT,
   selectExamStationScenarios,
 } from "@openclinxr/exam-assembly";
-import { routeById } from "@openclinxr/rest";
-import { edChestPainScenario } from "@openclinxr/scenario-fixtures";
+import { routeById } from "@openclinxr/rest/route-catalog";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import type { Hono } from "hono";
 import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";

@@ -11,32 +11,22 @@
  * from what the tree actually consumes, then proved by `pnpm packages:typecheck:agent`.
  */
 
-export type { LiveActorTurnConsumption } from "./actor-turn-plan-consumption.js";
-/** The emotion label the UI-XR expression weights derive from. */
-export type { UiXrExpressionEmotion } from "./actor-turn-plan-consumption.js";
-/** Per-emotion expression weights for the UI-XR face rig. */
-export type { UiXrExpressionWeights } from "./actor-turn-plan-consumption.js";
 export {
   consumeLiveActorTurn,
   emotionForDialogueText,
-  expressionWeightsForEmotion,
   LIVE_ACTOR_TURN_CONSUMPTION_SEAM,
   liveActorTurnFromPayload,
   liveCaptionFromPlan,
   registerLiveActorTurn,
   resetLiveActorTurnRegistry,
-  resolveLiveActorTurnForTrace,
 } from "./actor-turn-plan-consumption.js";
 export type {
   ActorTurnLiveSlot,
-  ActorTurnPlayback,
   ActorTurnPlaybackAdapters,
-  ActorTurnPlaybackStartContext,
 } from "./actor-turn-playback.js";
 export {
   ACTOR_TURN_PLAYBACK_SEAM,
   playFrozenActorTurn,
-  playFrozenActorTurnOnSlot,
   resetActorTurnPlaybackStarts,
 } from "./actor-turn-playback.js";
 export type {
@@ -60,17 +50,7 @@ export {
   formatHumanoidSpeechAffectEvidence,
 } from "./speech-hud-formatting.js";
 export {
-  attachBakedCuesToSpeech,
   loadBakedMouthCuesForUtterance,
   mouthCuesToPhonemeCues,
 } from "./viseme-baked-cues.js";
-export { applyNamedSpeechVisemes, applyGeneratedScalarVisemeToRoot } from "./viseme-runtime-wire.js";
-/** The minimal speech-slot surface the viseme wire drives. */
-export type { SpeechSlotLike } from "./viseme-runtime-wire.js";
-/** A phoneme with its timing cue for the viseme timeline drive. */
-export type { PhonemeCue } from "./viseme-timeline-drive.js";
-export { MOUTH_OPEN_CAP, collectResolvedMorphTargets, resolveMorphIndex } from "./viseme-morph-apply.js";
-export { applyBlinkClosureToRoot } from "./blink-runtime-wire.js";
-export { applyGazeToHumanoid } from "./gaze-drives-eyes.js";
-export { initialDialogueTextForScenario } from "./initial-dialogue-text.js";
-export { phonemesForText, visemesForText } from "./dialogue-visemes.js";
+export { resolveMorphIndex } from "./viseme-morph-apply.js";

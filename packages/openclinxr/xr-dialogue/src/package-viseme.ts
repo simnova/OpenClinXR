@@ -29,9 +29,6 @@ export {
 export type { SpeechSlotLike } from "./viseme-runtime-wire.js";
 export {
   applyGeneratedScalarVisemeToRoot,
-  applyJawOpenToRoot,
   applyNamedSpeechVisemes,
-  JAW_TEETH_GAIN,
 } from "./viseme-runtime-wire.js";
 export type { PhonemeCue } from "./viseme-timeline-drive.js";
-export { jawOpenRadiansForPhoneme } from "./viseme-timeline-drive.js";

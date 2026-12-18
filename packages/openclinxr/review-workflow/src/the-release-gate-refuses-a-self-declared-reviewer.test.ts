@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 // workspace dependency here; the relative form reached a file this package's tsconfig does not list
 // and failed `pnpm typecheck` with TS6307 while `npx tsc --noEmit` reported clean. I ran the check I
 // chose instead of the one the package defines.
-import { edChestPainScenario } from "@openclinxr/scenario-fixtures";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { evaluateScenarioPublicationReadiness } from "./scenario-publication.js";
 import type { EvaluateScenarioPublicationReadinessInput, ReviewerEvidence } from "./scenario-publication.js";
 

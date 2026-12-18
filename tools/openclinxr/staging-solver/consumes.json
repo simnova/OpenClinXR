@@ -1,15 +1,5 @@
 [
   {
-    "provider": "@openclinxr/scenario-fixtures",
-    "entrypoint": ".",
-    "names": [
-      {
-        "name": "scenarioBank",
-        "kind": "runtime"
-      }
-    ]
-  },
-  {
     "provider": "@openclinxr/xr-runtime-state",
     "entrypoint": ".",
     "names": [
@@ -25,6 +15,16 @@
     "names": [
       {
         "name": "buildStationEnvironment",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/scenario-fixtures",
+    "entrypoint": "./scenario-bank",
+    "names": [
+      {
+        "name": "scenarioBank",
         "kind": "runtime"
       }
     ]

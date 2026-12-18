@@ -1,4 +1,4 @@
-import { edChestPainScenario } from "@openclinxr/scenario-fixtures";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { findUnsafeClaimLanguage } from "@openclinxr/domain/claim-language";
 import { validateScenario } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";

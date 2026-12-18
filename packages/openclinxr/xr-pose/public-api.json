@@ -22,7 +22,6 @@
       "readBackSectionPlane",
       "readSupineTorsoWorldDeg",
       "reapplySupineHeadToStoredPillow",
-      "resolveEffectiveVerticalOffsetMeters",
       "sanitiseBoneName",
       "seatedRoleClipIsPlayable",
       "settleSupineOntoBackSection",

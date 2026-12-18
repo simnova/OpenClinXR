@@ -1,6 +1,6 @@
 import { existsSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { factoryStationSchemas } from "@openclinxr/factory-station-core/runner";
+import { factoryStationSchemas } from "@openclinxr/factory-station-core/catalog";
 import { repoRoot } from "@openclinxr/factory-station-core/runner";
 import type { StationPlanResult, StationRunner } from "@openclinxr/factory-station-core/runner";
 import { spawnBlenderProcess } from "@openclinxr/factory-station-core/runner";

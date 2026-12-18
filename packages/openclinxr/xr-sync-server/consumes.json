@@ -42,11 +42,23 @@
       {
         "name": "DialogueFixtureSeed",
         "kind": "type"
-      },
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/scenario-fixtures",
+    "entrypoint": "./ed-chest-pain",
+    "names": [
       {
         "name": "edChestPainScenario",
         "kind": "runtime"
-      },
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/scenario-fixtures",
+    "entrypoint": "./scenario-bank",
+    "names": [
       {
         "name": "scenarioBank",
         "kind": "runtime"

@@ -5,7 +5,10 @@ import {
   validateScenario,
 } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";
-import { buildDynamicEncounterFactoryPlanningProjection, buildDynamicEncounterFactoryProjectionArtifact, buildScenarioBankExamSequenceProjection, createLearnerScenarioView, edChestPainScenario, edChestPainScenarioV2, edChestPainScenarioV3, evaluateScenarioBankMaturity, pediatricAsthmaScenario, scenarioBank, scenarioDialogueSeedBank, variantScenarioBank } from "./index.js";
+import { buildDynamicEncounterFactoryPlanningProjection, buildDynamicEncounterFactoryProjectionArtifact, buildScenarioBankExamSequenceProjection, createLearnerScenarioView, edChestPainScenarioV3, evaluateScenarioBankMaturity, variantScenarioBank } from "./index.js";
+import { edChestPainScenario, edChestPainScenarioV2 } from "./ed-chest-pain.js";
+import { pediatricAsthmaScenario } from "./pediatric-asthma.js";
+import { scenarioBank, scenarioDialogueSeedBank } from "./scenario-bank.js";
 import { pediatricAsthmaDialogueSeeds } from "./pediatric-asthma.js";
 import { abdominalPainInterpreterScenario } from "./abdominal-pain-interpreter.js";
 import { obPreeclampsiaDialogueSeeds, obPreeclampsiaScenario } from "./ob-preeclampsia.js";

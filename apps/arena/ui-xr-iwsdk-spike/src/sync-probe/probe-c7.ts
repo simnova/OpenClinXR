@@ -7,7 +7,7 @@
  * in station 2, finish when station 2 closes. Every export derives from
  * SERVER state only; no page-local timing enters.
  */
-import type { IntentKind } from "@openclinxr/xr-sync-client/headset";
+import type { IntentKind } from "@openclinxr/xr-sync-client";
 import * as THREE from "three";
 import { observedPhaseFrom, observedTurnFrom, runC3TurnScript } from "./probe-c6.js";
 import { DYNAMIC_ACTOR_SCRIPTS, LOBBY_SCRIPTS, type ProbeScript } from "./probe-scripts.js";

@@ -1,5 +1,5 @@
 import type { AssembledExamReviewPacket } from "@openclinxr/review-workflow";
-import { scenarioBank } from "@openclinxr/scenario-fixtures";
+import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import type {
   ApiFacultyAssessmentEvidenceCite,
   ApiFacultyCriterionObservation,

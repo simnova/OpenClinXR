@@ -24,11 +24,6 @@
         "via": "own-test"
       },
       {
-        "name": "findUnsafeClaimLanguage",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "transitionStation",
         "kind": "runtime",
         "via": "own-test"
@@ -56,6 +51,11 @@
       },
       {
         "name": "validationStageCopy",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "findUnsafeClaimLanguage",
         "kind": "runtime",
         "via": "own-test"
       }

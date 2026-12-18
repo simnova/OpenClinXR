@@ -1,4 +1,4 @@
-import { routeById } from "@openclinxr/rest";
+import { routeById } from "@openclinxr/rest/route-catalog";
 import { type Scenario, validateScenario } from "@openclinxr/shared-schemas";
 import type { Hono } from "hono";
 import { readJsonBody } from "../json-body.js";

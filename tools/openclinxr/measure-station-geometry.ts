@@ -28,7 +28,7 @@ import { join } from "node:path";
 import { type Document, NodeIO } from "@gltf-transform/core";
 import { ED_CHEST_PAIN_SCENARIO_ID } from "@openclinxr/asset-registry";
 import { resolveScenarioActorCast } from "@openclinxr/asset-registry/runtime-bundles";
-import { glbGeometryDigest } from "@openclinxr/factory-station-core/runner";
+import { glbGeometryDigest } from "@openclinxr/factory-station-core/glb-geometry-digest";
 
 /**
  * The production join for the ED station (mirrors runtime-bundles.ts:710-712 edModel calls).

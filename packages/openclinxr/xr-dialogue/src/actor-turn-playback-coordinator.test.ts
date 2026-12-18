@@ -21,11 +21,11 @@ import {
 } from "./actor-turn-playback-coordinator.js";
 import {
   digestActorTurnPlan,
-  expressionWeightsForEmotion,
   playIdentityBoundActorTurn,
   type ActorTurnExecutionArtifacts,
   type IdentityBoundRef,
 } from "./index.js";
+import { expressionWeightsForEmotion } from "./package-viseme.js";
 type GazeTargetKind = "learner_camera" | "actor" | "environment";
 
 /**

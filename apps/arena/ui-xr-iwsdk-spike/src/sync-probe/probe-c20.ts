@@ -15,7 +15,7 @@
  * toggled set (which the harness checks against the sent items).
  */
 
-import type { IntentKind } from "@openclinxr/xr-sync-client/headset";
+import type { IntentKind } from "@openclinxr/xr-sync-client";
 import * as THREE from "three";
 import type { AimPose } from "./probe-c7.js";
 import { handleLobbyTrigger } from "./probe-c12.js";

@@ -3,7 +3,7 @@
  * `world_affordance.executed` / `world_affordance.refused`); existing cases without a graph
  * stay empty via startSession (scenario-runtime.ts).
  */
-import { edChestPainScenario } from "@openclinxr/scenario-fixtures";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createDefaultScenarioRuntime } from "../index.js";
 

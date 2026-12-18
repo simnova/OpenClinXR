@@ -85,17 +85,7 @@
         "via": "own-test"
       },
       {
-        "name": "applyNamedSpeechVisemes",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "digestActorTurnPlan",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "expressionWeightsForEmotion",
         "kind": "runtime",
         "via": "own-test"
       },
@@ -143,6 +133,16 @@
     "names": [
       {
         "name": "applyGazeToHumanoid",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "applyNamedSpeechVisemes",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "expressionWeightsForEmotion",
         "kind": "runtime",
         "via": "own-test"
       }

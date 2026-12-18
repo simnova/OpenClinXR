@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { factoryStationSchemas, PRODUCTION_STATION_IDS, type ProductionStationId } from "./index.js";
+import { PRODUCTION_STATION_IDS } from "./index.js";
+import { factoryStationSchemas, type ProductionStationId } from "./catalog.js";
 import { stationRunners } from "./station-runners.js";
 
 /**

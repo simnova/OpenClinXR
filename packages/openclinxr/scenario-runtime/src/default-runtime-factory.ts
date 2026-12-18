@@ -2,7 +2,7 @@ import { InMemoryTraceLedger } from "@cellix/trace-ledger";
 import { createScenarioPlaceholderManifests, InMemoryAssetRegistry } from "@openclinxr/asset-registry";
 import { createDefaultConversationPolicy } from "@openclinxr/conversation-policy";
 import { createActorDialogueModelGateway } from "@openclinxr/model-gateway";
-import { edChestPainScenario } from "@openclinxr/scenario-fixtures";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import {
   createDefaultVoiceGateway,
   LocalVoiceProviderAdapter,

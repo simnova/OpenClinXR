@@ -11,7 +11,7 @@
  */
 
 import type * as THREE from "three";
-import type { IntentKind } from "@openclinxr/xr-sync-client/headset";
+import type { IntentKind } from "@openclinxr/xr-sync-client";
 import { createC3ScriptHelpers } from "./probe-c6.js";
 import { createAimAndTrigger, runC7Script, type AimPose } from "./probe-c7.js";
 import { runC10Script } from "./probe-c10.js";

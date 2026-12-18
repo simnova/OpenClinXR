@@ -5,7 +5,7 @@ import {
   LocalModelProviderAdapter,
   MockModelProviderAdapter,
 } from "@openclinxr/model-gateway";
-import { edChestPainScenario } from "@openclinxr/scenario-fixtures";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import {
   createDefaultVoiceGateway,
   LocalVoiceProviderAdapter,

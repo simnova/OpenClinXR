@@ -1,4 +1,5 @@
-import { edChestPainScenario, pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
+import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures/pediatric-asthma";
 import { describe, expect, it } from "vitest";
 import { evaluateScenarioPublicationReadiness, type ReviewerAttestationVerifier, type ReviewerEvidence } from "./index.js";
 

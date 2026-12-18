@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import { findUnsafeClaimLanguage } from "@openclinxr/domain/claim-language";
-import { edChestPainScenario } from "@openclinxr/scenario-fixtures";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { validateScenario } from "@openclinxr/shared-schemas";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { Form } from "antd";

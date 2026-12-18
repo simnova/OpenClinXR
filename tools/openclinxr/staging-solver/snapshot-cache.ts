@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { scenarioBank } from "@openclinxr/scenario-fixtures";
+import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { INFINIGEN_ENVIRONMENT_ASSETS } from "@openclinxr/xr-runtime-state";
 import type { Page } from "playwright";
 import { collectSweepScene } from "../evidence/station-capture/camera-sweep-scene.js";

@@ -44,19 +44,7 @@
         "kind": "type"
       },
       {
-        "name": "factoryStationSchemas",
-        "kind": "runtime"
-      },
-      {
         "name": "PRODUCTION_STATION_IDS",
-        "kind": "runtime"
-      },
-      {
-        "name": "ProductionStationId",
-        "kind": "type"
-      },
-      {
-        "name": "productionStationIds",
         "kind": "runtime"
       },
       {
@@ -74,6 +62,24 @@
       {
         "name": "StationPropertySchema",
         "kind": "type"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/factory-stations",
+    "entrypoint": "./catalog",
+    "names": [
+      {
+        "name": "factoryStationSchemas",
+        "kind": "runtime"
+      },
+      {
+        "name": "ProductionStationId",
+        "kind": "type"
+      },
+      {
+        "name": "productionStationIds",
+        "kind": "runtime"
       }
     ]
   },

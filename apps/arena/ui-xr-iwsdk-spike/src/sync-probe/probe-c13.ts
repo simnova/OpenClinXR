@@ -12,7 +12,7 @@
  * page-local toggled set (which the harness checks against the sent items).
  */
 import * as THREE from "three";
-import type { IntentKind } from "@openclinxr/xr-sync-client/headset";
+import type { IntentKind } from "@openclinxr/xr-sync-client";
 import { handleLobbyTrigger, type C12LobbyEvidence } from "./probe-c12.js";
 import type { AimPose } from "./probe-c7.js";
 

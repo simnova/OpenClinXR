@@ -1,4 +1,5 @@
-import { edChestPainScenario, scenarioBank, scenarioDialogueSeedBank } from "@openclinxr/scenario-fixtures";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
+import { scenarioBank, scenarioDialogueSeedBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import type {
   Scenario,
   ExamBlueprint as SharedExamBlueprint,

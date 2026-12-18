@@ -1,5 +1,5 @@
 import { resolveSessionLearnerId } from "@openclinxr/auth";
-import { routeById } from "@openclinxr/rest";
+import { routeById } from "@openclinxr/rest/route-catalog";
 import {
   type AssembledStationContext,
   createDefaultScenarioRuntime,

@@ -46,11 +46,6 @@
     "entrypoint": "./evidence-png",
     "names": [
       {
-        "name": "decodePng",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "regionLuminance",
         "kind": "runtime",
         "via": "own-test"

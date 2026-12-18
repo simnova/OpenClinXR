@@ -6,7 +6,6 @@
       "MESHMOTION_WALK_JOINTS",
       "MPFB_WALK_JOINTS",
       "PRODUCTION_STATION_IDS",
-      "ProductionStationId",
       "ROOM_ALBEDO_REL",
       "ROOM_OCCLUSION_REL",
       "StandardIssue",
@@ -17,14 +16,12 @@
       "WalkGateReport",
       "applyStationPayloadToCompileSpec",
       "evaluateWalkSymmetry",
-      "factoryStationSchemas",
       "findEquipmentSubject",
       "planBodyParam",
       "planClothingConsume",
       "planEquipmentGenerate",
       "planMotionRetarget",
       "planRoomGenerate",
-      "productionStationIds",
       "runBodyParam",
       "runClothingConsume",
       "runClothingGenerate",
@@ -37,7 +34,10 @@
       "sampleWalkClip",
       "writeLipSyncFixtureWav"
     ],
-    "./room-chain": ["ROOM_CHAIN_RECIPES", "runRoomChain"],
+    "./room-chain": [
+      "ROOM_CHAIN_RECIPES",
+      "runRoomChain"
+    ],
     "./catalog": [
       "ProductionStationId",
       "factoryStationSchemas",

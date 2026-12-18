@@ -8,7 +8,7 @@ import {
   createBunServerConfig,
   createOpenClinXrApiProtocolPostureFromEnvironment,
   readApiBunWebSocketRuntimeVerifiedFromEnvironment,toAdminGraphqlScenario, } from "@openclinxr/rest";
-import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures";
+import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures/pediatric-asthma";
 import { describe, expect, it } from "vitest";
 import {
   createNodeServerConfig,

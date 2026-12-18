@@ -28,6 +28,16 @@ import { checkerExportSets, REPO_ROOT } from "./entrypoint-imports-resolve.js";
  * an entry does not break inference while its origin module still exports it, and the
  * package build/typecheck gates are what prove that); runtime string references to export
  * names; and `export *` chains are counted exactly as the checker resolves them.
+ *
+ * ONE ENTRY PER NAME (surface S8, 2026-12-18). The ceiling above sums entries, so the same
+ * name published by two entries counts twice — but nothing refused the duplication itself.
+ * Measured from each package's `public-api.json` (55 names) and again from this checker
+ * (61 names; `public-api.json` is stale — see the S8 RESULT): two import paths for one name
+ * let consumers bind whichever entry they found first, so neither entry can be narrowed
+ * later. `duplicateExportedNames` below refuses every name a package publishes from more
+ * than one `exports` entry. `@openclinxr/xr-scene` is exempt (dated 2026-12-18): that
+ * package belongs to the hair lane, which S8 must not touch; it measured zero duplicates
+ * when the exemption was added, and the exemption exists so that lane is never blocked here.
  */
 
 /** Workspace roots that hold packages, mirroring `pnpm-workspace.yaml`. */
@@ -78,6 +88,8 @@ export type WorkspacePackage = {
   dir: string;
   /** Source file per `exports` entry, in declared order (duplicates kept). */
   entryFiles: string[];
+  /** `exports` key (`.` or `./subpath`) beside its source file, in declared order. */
+  entries: { key: string; file: string }[];
 };
 
 export function workspacePackages(repoRoot: string = REPO_ROOT): WorkspacePackage[] {
@@ -98,12 +110,16 @@ export function workspacePackages(repoRoot: string = REPO_ROOT): WorkspacePackag
       }
       if (typeof parsed.name !== "string" || parsed.name === "") continue;
       const entryFiles: string[] = [];
-      for (const exportsEntry of Object.values(parsed.exports ?? {})) {
+      const entries: { key: string; file: string }[] = [];
+      for (const [key, exportsEntry] of Object.entries(parsed.exports ?? {})) {
         const target = entryTarget(exportsEntry);
         const source = target === null ? null : sourceFileFor(dir, target);
-        if (source !== null) entryFiles.push(source);
+        if (source !== null) {
+          entryFiles.push(source);
+          entries.push({ key, file: source });
+        }
       }
-      packages.push({ name: parsed.name, dir, entryFiles });
+      packages.push({ name: parsed.name, dir, entryFiles, entries });
     }
   }
   return packages.sort((a, b) => a.name.localeCompare(b.name));
@@ -141,4 +157,65 @@ export function exportSurfaceViolations(
     }
   }
   return violations;
+}
+
+/**
+ * Packages exempt from the one-entry-per-name rule. Dated 2026-12-18 (surface S8):
+ * `@openclinxr/xr-scene` belongs to the hair lane, which S8 must not touch; it measured
+ * zero duplicate names when this exemption was added.
+ */
+export const DUPLICATE_NAME_EXEMPT_PACKAGES: ReadonlySet<string> = new Set(["@openclinxr/xr-scene"]);
+
+export type DuplicateExportedName = {
+  packageName: string;
+  symbol: string;
+  /** `exports` keys publishing the name, in declared order. */
+  entries: string[];
+};
+
+/**
+ * Names published from more than one entry of the same package, from checker export sets
+ * keyed by entry. Pure, so the rule is fixture-testable without a TS program. Sorted by
+ * package, then symbol.
+ */
+export function findDuplicateExportedNames(
+  packages: readonly { name: string; entries: readonly { key: string; names: ReadonlySet<string> }[] }[],
+  exempt: ReadonlySet<string> = DUPLICATE_NAME_EXEMPT_PACKAGES,
+): DuplicateExportedName[] {
+  const found: DuplicateExportedName[] = [];
+  for (const p of packages) {
+    if (exempt.has(p.name)) continue;
+    const where = new Map<string, string[]>();
+    for (const entry of p.entries) {
+      for (const symbol of entry.names) {
+        const keys = where.get(symbol) ?? [];
+        keys.push(entry.key);
+        where.set(symbol, keys);
+      }
+    }
+    for (const [symbol, entries] of [...where.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+      if (entries.length > 1) found.push({ packageName: p.name, symbol, entries });
+    }
+  }
+  return found.sort((a, b) => a.packageName.localeCompare(b.packageName) || a.symbol.localeCompare(b.symbol));
+}
+
+/** One line per duplicate: `package: "symbol" is published by ".", "./subpath"`. */
+export function formatDuplicateExportedNames(duplicates: readonly DuplicateExportedName[]): string[] {
+  return duplicates.map(
+    (d) => `${d.packageName}: ${JSON.stringify(d.symbol)} is published by ${d.entries.map((e) => JSON.stringify(e)).join(", ")}`,
+  );
+}
+
+/** Every name a workspace package publishes from more than one entry, checker-measured. */
+export function duplicateExportedNames(repoRoot: string = REPO_ROOT): DuplicateExportedName[] {
+  const packages = workspacePackages(repoRoot);
+  const uniqueFiles = [...new Set(packages.flatMap((p) => p.entryFiles))].sort();
+  const sets = checkerExportSets(uniqueFiles, repoRoot);
+  return findDuplicateExportedNames(
+    packages.map((p) => ({
+      name: p.name,
+      entries: p.entries.map((e) => ({ key: e.key, names: sets.get(e.file) ?? new Set<string>() })),
+    })),
+  );
 }

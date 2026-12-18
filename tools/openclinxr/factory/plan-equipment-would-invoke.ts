@@ -1,4 +1,5 @@
-import { factoryStationSchemas, findEquipmentSubject } from "@openclinxr/factory-stations";
+import { findEquipmentSubject } from "@openclinxr/factory-stations";
+import { factoryStationSchemas } from "@openclinxr/factory-stations/catalog";
 import type { CompileGraphNode } from "./encounter-materialization-evidence.js";
 
 export type EquipmentWouldInvokePlan = {

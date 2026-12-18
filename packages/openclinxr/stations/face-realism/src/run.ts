@@ -13,7 +13,7 @@
 // weights, input paths) is read from that record at runtime.
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import { factoryStationSchemas } from "@openclinxr/factory-station-core/runner";
+import { factoryStationSchemas } from "@openclinxr/factory-station-core/catalog";
 import { repoRoot } from "@openclinxr/factory-station-core/runner";
 import type { StationPlanResult, StationRunner } from "@openclinxr/factory-station-core/runner";
 import {

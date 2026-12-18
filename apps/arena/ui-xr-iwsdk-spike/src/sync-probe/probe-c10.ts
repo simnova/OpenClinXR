@@ -9,7 +9,7 @@
  * snapshot / last change timestamps the harness uses for the duration check.
  * Every export derives from SERVER state only; no page-local timing enters.
  */
-import type { IntentKind } from "@openclinxr/xr-sync-client/headset";
+import type { IntentKind } from "@openclinxr/xr-sync-client";
 
 /** One replayed turn, as the RED observes it. */
 export interface C10ReplayTurn {

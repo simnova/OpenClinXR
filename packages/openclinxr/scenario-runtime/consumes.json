@@ -342,17 +342,35 @@
         "kind": "runtime"
       },
       {
-        "name": "edChestPainScenario",
-        "kind": "runtime"
-      },
-      {
         "name": "keywordAffectFallbackFromText",
         "kind": "runtime"
-      },
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/scenario-fixtures",
+    "entrypoint": "./ed-chest-pain",
+    "names": [
+      {
+        "name": "edChestPainScenario",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/scenario-fixtures",
+    "entrypoint": "./pediatric-asthma",
+    "names": [
       {
         "name": "pediatricAsthmaScenario",
         "kind": "runtime"
-      },
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/scenario-fixtures",
+    "entrypoint": "./authored-utterance-record",
+    "names": [
       {
         "name": "PEDS_ASTHMA_SCENARIO_ID",
         "kind": "runtime"
@@ -360,7 +378,13 @@
       {
         "name": "resolveAuthoredUtteranceRecord",
         "kind": "runtime"
-      },
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/scenario-fixtures",
+    "entrypoint": "./scenario-bank",
+    "names": [
       {
         "name": "scenarioBank",
         "kind": "runtime"

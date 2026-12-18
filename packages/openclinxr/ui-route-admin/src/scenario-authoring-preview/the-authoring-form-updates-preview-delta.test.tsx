@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { edChestPainScenario } from "@openclinxr/scenario-fixtures";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { CaseAuthoringWorkbench } from "../case-authoring-workbench.js";

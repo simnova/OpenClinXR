@@ -13,7 +13,7 @@
  * never from fields this module invents at inspect time.
  */
 
-import { scenarioBank } from "@openclinxr/scenario-fixtures";
+import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { type CaseScenarioSource, caseScenarioDocument } from "./case-actor-placements-mod.js";
 
 export type { CaseScenarioSource } from "./case-actor-placements-mod.js";

@@ -153,15 +153,21 @@
         "kind": "runtime"
       },
       {
-        "name": "factoryStationSchemas",
-        "kind": "runtime"
-      },
-      {
         "name": "findEquipmentSubject",
         "kind": "runtime"
       },
       {
         "name": "runDialogueRuntime",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/factory-stations",
+    "entrypoint": "./catalog",
+    "names": [
+      {
+        "name": "factoryStationSchemas",
         "kind": "runtime"
       }
     ]
@@ -181,27 +187,7 @@
         "via": "path-reach"
       },
       {
-        "name": "edChestPainScenario",
-        "kind": "runtime",
-        "via": "path-reach"
-      },
-      {
-        "name": "edChestPainScenarioV2",
-        "kind": "runtime",
-        "via": "path-reach"
-      },
-      {
         "name": "edChestPainScenarioV3",
-        "kind": "runtime",
-        "via": "path-reach"
-      },
-      {
-        "name": "pediatricAsthmaScenario",
-        "kind": "runtime",
-        "via": "path-reach"
-      },
-      {
-        "name": "scenarioBank",
         "kind": "runtime",
         "via": "path-reach"
       },
@@ -234,6 +220,22 @@
       },
       {
         "name": "scenarioBank",
+        "kind": "runtime",
+        "via": "path-reach"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/scenario-fixtures",
+    "entrypoint": "./ed-chest-pain",
+    "names": [
+      {
+        "name": "edChestPainScenario",
+        "kind": "runtime",
+        "via": "path-reach"
+      },
+      {
+        "name": "edChestPainScenarioV2",
         "kind": "runtime",
         "via": "path-reach"
       }

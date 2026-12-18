@@ -1,14 +1,15 @@
 import { describe, expect, it } from "vitest";
+import * as root from "./index.js";
 import * as entry from "./route-catalog-entry.js";
 import {
-  buildSessionRoutePath as rootBuild,
-  FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PATH as rootPromo,
-  FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PREVIEW_PATH as rootPromoPreview,
-  routeById as rootById,
-} from "./index.js";
+  buildSessionRoutePath as originBuild,
+  FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PATH as originPromo,
+  FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PREVIEW_PATH as originPromoPreview,
+  routeById as originById,
+} from "./route-catalog.js";
 
 describe("REST route-catalog public subpath", () => {
-  it("exposes exactly the four externally bound names with root identities", () => {
+  it("exposes exactly the four externally bound names with origin identities, and root publishes none of them (S8)", () => {
     expect(Object.keys(entry).sort()).toEqual(
       [
         "FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PATH",
@@ -17,10 +18,14 @@ describe("REST route-catalog public subpath", () => {
         "routeById",
       ].sort(),
     );
-    expect(entry.buildSessionRoutePath).toBe(rootBuild);
-    expect(entry.routeById).toBe(rootById);
-    expect(entry.FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PATH).toBe(rootPromo);
-    expect(entry.FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PREVIEW_PATH).toBe(rootPromoPreview);
+    expect(entry.buildSessionRoutePath).toBe(originBuild);
+    expect(entry.routeById).toBe(originById);
+    expect(entry.FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PATH).toBe(originPromo);
+    expect(entry.FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PREVIEW_PATH).toBe(originPromoPreview);
+    expect("buildSessionRoutePath" in root).toBe(false);
+    expect("routeById" in root).toBe(false);
+    expect("FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PATH" in root).toBe(false);
+    expect("FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PREVIEW_PATH" in root).toBe(false);
     expect(entry.FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PATH).toBe("/faculty/encounter-bundle-promotion");
     expect(entry.FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PREVIEW_PATH).toBe("/faculty/encounter-bundle-promotion/preview");
   });

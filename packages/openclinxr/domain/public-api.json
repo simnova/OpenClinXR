@@ -16,7 +16,6 @@
       "createScenarioBankDraft",
       "createStationRun",
       "evaluateRequiredTraceTags",
-      "findUnsafeClaimLanguage",
       "forkDraftFromImmutableVersion",
       "getScheduledEventsDue",
       "markScenarioBankReviewReady",

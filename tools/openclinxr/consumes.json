@@ -52,27 +52,6 @@
     ]
   },
   {
-    "provider": "@openclinxr/factory-station-core",
-    "entrypoint": "./runner",
-    "names": [
-      {
-        "name": "glbGeometryDigest",
-        "kind": "runtime"
-      }
-    ]
-  },
-  {
-    "provider": "@openclinxr/scenario-fixtures",
-    "entrypoint": ".",
-    "names": [
-      {
-        "name": "edChestPainScenario",
-        "kind": "runtime",
-        "via": "path-reach"
-      }
-    ]
-  },
-  {
     "provider": "@openclinxr/scenario-runtime",
     "entrypoint": ".",
     "names": [
@@ -120,6 +99,27 @@
       {
         "name": "ReviewPacket",
         "kind": "type",
+        "via": "path-reach"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/factory-station-core",
+    "entrypoint": "./glb-geometry-digest",
+    "names": [
+      {
+        "name": "glbGeometryDigest",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/scenario-fixtures",
+    "entrypoint": "./ed-chest-pain",
+    "names": [
+      {
+        "name": "edChestPainScenario",
+        "kind": "runtime",
         "via": "path-reach"
       }
     ]

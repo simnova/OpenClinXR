@@ -4,12 +4,14 @@
  */
 export {
   PRODUCTION_STATION_IDS,
-  factoryStationSchemas,
-  productionStationIds,
   type FactoryStationSchema,
-  type ProductionStationId,
   type StandardIssue,
   type StandardResult,
   type StationJsonSchema,
   type StationPropertySchema,
 } from "@openclinxr/factory-stations";
+export {
+  factoryStationSchemas,
+  productionStationIds,
+  type ProductionStationId,
+} from "@openclinxr/factory-stations/catalog";

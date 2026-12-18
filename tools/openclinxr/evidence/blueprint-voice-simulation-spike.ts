@@ -3,7 +3,7 @@ import { pathToFileURL } from "node:url";
 import { createScenarioPlaceholderManifests } from "@openclinxr/asset-registry";
 import { createStep2CsStyleSeedBlueprint, type ExamBlueprint } from "@openclinxr/exam-assembly";
 import { createDefaultModelGateway, MockModelProviderAdapter } from "@openclinxr/model-gateway";
-import { scenarioBank } from "@openclinxr/scenario-fixtures";
+import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import type { GenerateRoutedActorResponseResult } from "@openclinxr/scenario-runtime";
 import {
   createDefaultScenarioRuntime,

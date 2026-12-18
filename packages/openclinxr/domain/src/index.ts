@@ -11,9 +11,6 @@ export {
   authoredContentIdentityEvidenceRef,
   authoredContentIdentityFromEvidenceRefs,
 } from "./authored-content-identity.js";
-export {
-  findUnsafeClaimLanguage,
-} from "./claim-language.js";
 export type {
   CompletedHumanReview,
   ScenarioBankRevision,

@@ -8,7 +8,7 @@
  * from SERVER state only; no page-local timing enters.
  */
 import * as THREE from "three";
-import type { IntentKind } from "@openclinxr/xr-sync-client/headset";
+import type { IntentKind } from "@openclinxr/xr-sync-client";
 import { BASE_TURN_COLOUR } from "./probe-state.js";
 
 /** Minimal server snapshot surface the turn script reads. */

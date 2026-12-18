@@ -2,17 +2,16 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { ActorTurnExecution, ActorTurnPlan } from "@openclinxr/shared-schemas";
 import {
-  attachBakedCuesToSpeech,
   LIVE_ACTOR_TURN_CONSUMPTION_SEAM,
   consumeLiveActorTurn,
   emotionForDialogueText,
-  expressionWeightsForEmotion,
   liveActorTurnFromPayload,
   liveCaptionFromPlan,
   registerLiveActorTurn,
   resetLiveActorTurnRegistry,
-  resolveLiveActorTurnForTrace,
 } from "@openclinxr/xr-dialogue";
+import { attachBakedCuesToSpeech, resolveLiveActorTurnForTrace } from "@openclinxr/xr-dialogue/package-actor-turn";
+import { expressionWeightsForEmotion } from "@openclinxr/xr-dialogue/package-viseme";
 
 /**
  * OBSERVABLE: live UI-XR FACE inferred emotion from actor-line keywords

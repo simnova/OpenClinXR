@@ -12,8 +12,6 @@ export type {
 export {
   affectForAuthoredRecord,
   keywordAffectFallbackFromText,
-  PEDS_ASTHMA_SCENARIO_ID,
-  resolveAuthoredUtteranceRecord,
 } from "./authored-utterance-record-mod.js";
 export {
   clinicKneePainScenario,
@@ -23,17 +21,8 @@ export type {
 } from "./ed-chest-pain-mod.js";
 export {
   edChestPainDialogueSeeds,
-  edChestPainScenario,
-  edChestPainScenarioV2,
   edChestPainScenarioV3,
 } from "./ed-chest-pain-mod.js";
-export {
-  pediatricAsthmaScenario,
-} from "./pediatric-asthma.js";
-export {
-  scenarioBank,
-  scenarioDialogueSeedBank,
-} from "./scenario-bank.js";
 export type {
   DynamicEncounterFactoryPlanningScenario,
 } from "./scenario-bank-maturity.js";
@@ -51,4 +40,4 @@ export type {
 export {
   authoredStagingCameraForScenario,
 } from "./staging-solver-authored.js";
-export { responseClipForBodyRegion } from "./touch-response-clip.js";
+

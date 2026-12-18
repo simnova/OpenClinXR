@@ -7,7 +7,6 @@
  */
 export {
   describeRuntimeBundleScenarioMatch,
-  resolveEffectiveVerticalOffsetMeters,
 } from "./actor-floor-composition-mod.js";
 export type { OwnedChain } from "./chain-ownership.js";
 // The chain-ownership seam a motion executor declares against. Named, not a star: this file's

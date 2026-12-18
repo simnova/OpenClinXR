@@ -7,7 +7,7 @@
  * connection. The poll-until wait helper lives here too (moved from
  * sync-probe.ts): the queue's settle waits build on it.
  */
-import type { IntentKind, SyncConnection } from "@openclinxr/xr-sync-client/headset";
+import type { IntentKind, SyncConnection } from "@openclinxr/xr-sync-client";
 
 /** Poll-until helper: resolves when condition holds, throws past the deadline. */
 export async function waitFor(

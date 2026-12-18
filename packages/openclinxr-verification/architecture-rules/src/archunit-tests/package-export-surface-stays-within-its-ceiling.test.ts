@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { REPO_ROOT } from "../checks/entrypoint-imports-resolve.js";
 import {
+  duplicateExportedNames,
   exportSurfaceViolations,
+  findDuplicateExportedNames,
+  formatDuplicateExportedNames,
   packageExportSurface,
 } from "../checks/package-export-surface.js";
 
@@ -26,11 +29,24 @@ import {
  * ceiling 12. Surface S6 (2026-12-18) split xr-humanoid-animation's evidence writers
  * (3 names) into `@openclinxr/xr-humanoid-animation-evidence` (ceiling 4) and lowered
  * xr-humanoid-animation 40 → 38 (the `HumanoidAnimationObserver` port type replaces them).
+ * Surface S8 (2026-12-18) then removed every name published by more than one entry
+ * (61 checker-measured duplicates; the one-entry-per-name test below was RED on that
+ * tree listing all 61). Ceilings lowered by exactly the removed duplicate
+ * publications: config-vitest 9 → 4, domain 26 → 25, factory-station-core 43 → 39,
+ * factory-stations 45 → 42, png-measure 3 → 2, rest 87 → 83, scenario-fixtures
+ * 38 → 30, ui-route-shared 12 → 11, ui-shared 45 → 42, xr-dialogue 110 → 76,
+ * xr-pose 31 → 30, xr-sync-client 23 → 19.
  *
  * PROBED 2026-12-18. Appended `export const s3ProbeDummyExport = 1;` to
  * `packages/openclinxr/telemetry/src/index.ts`: this test failed with
  * `@openclinxr/telemetry: 12 exported name(s) exceeds its ceiling of 11`. Reverted
  * (file restored byte-for-byte): green again, 3/3.
+ *
+ * PROBED 2026-12-18 (S8). Re-added `export { decodePng } from "./decode-png.js";` to
+ * `packages/openclinxr/png-measure/src/evidence-png.ts` (a second entry): the
+ * one-entry-per-name test failed listing
+ * `@openclinxr/png-measure: "decodePng" is published by ".", "./evidence-png"`.
+ * Reverted: green again, 5/5.
  *
  * NOT TESTED: whether a published name has a consumer (the ceiling only refuses growth;
  * S3's removal pass is what tied the counts to actual external use), names reached only
@@ -40,7 +56,7 @@ import {
 /** Measured 2026-12-18 after surface S3 (see header). SHRINK ONLY. */
 const CEILINGS: Readonly<Record<string, number>> = {
   "@cellix/config-typescript": 0,
-  "@cellix/config-vitest": 9,
+  "@cellix/config-vitest": 4,
   "@cellix/provider-contracts": 11,
   "@cellix/server-mongodb-memory-mock": 3,
   "@cellix/trace-ledger": 1,
@@ -57,10 +73,10 @@ const CEILINGS: Readonly<Record<string, number>> = {
   "@openclinxr/conversation-policy": 27,
   "@openclinxr/data-mongodb": 4,
   "@openclinxr/data-sources-mongoose-models": 3,
-  "@openclinxr/domain": 26,
+  "@openclinxr/domain": 25,
   "@openclinxr/exam-assembly": 34,
-  "@openclinxr/factory-station-core": 43,
-  "@openclinxr/factory-stations": 45,
+  "@openclinxr/factory-station-core": 39,
+  "@openclinxr/factory-stations": 42,
   "@openclinxr/graphql": 38,
   "@openclinxr/iwsdk-spike": 50,
   "@openclinxr/mock-realtime-voice-server": 5,
@@ -71,11 +87,11 @@ const CEILINGS: Readonly<Record<string, number>> = {
   "@openclinxr/multi-actor-state-spike": 10,
   "@openclinxr/physics-touch-artifacts": 1,
   "@openclinxr/physics-touch-contract": 14,
-  "@openclinxr/png-measure": 3,
-  "@openclinxr/rest": 87,
+  "@openclinxr/png-measure": 2,
+  "@openclinxr/rest": 83,
   "@openclinxr/rest-promotion-harness": 12,
   "@openclinxr/review-workflow": 38,
-  "@openclinxr/scenario-fixtures": 38,
+  "@openclinxr/scenario-fixtures": 30,
   "@openclinxr/scenario-runtime": 22,
   "@openclinxr/service-local-compute": 1,
   "@openclinxr/session-state": 34,
@@ -92,8 +108,8 @@ const CEILINGS: Readonly<Record<string, number>> = {
   "@openclinxr/test-harness": 0,
   "@openclinxr/ui-admin": 0,
   "@openclinxr/ui-route-admin": 32,
-  "@openclinxr/ui-route-shared": 12,
-  "@openclinxr/ui-shared": 45,
+  "@openclinxr/ui-route-shared": 11,
+  "@openclinxr/ui-shared": 42,
   "@openclinxr/ui-xr": 0,
   "@openclinxr/ui-xr-iwsdk-spike": 0,
   "@openclinxr/voice-gateway": 15,
@@ -101,19 +117,19 @@ const CEILINGS: Readonly<Record<string, number>> = {
   "@openclinxr/xr-asset-loading": 26,
   "@openclinxr/xr-capacity": 14,
   "@openclinxr/xr-capture-evidence": 29,
-  "@openclinxr/xr-dialogue": 110,
+  "@openclinxr/xr-dialogue": 76,
   "@openclinxr/xr-exam-flow": 16,
   "@openclinxr/xr-humanoid-animation": 38,
   "@openclinxr/xr-humanoid-animation-evidence": 4,
   "@openclinxr/xr-locomotion": 25,
-  "@openclinxr/xr-pose": 31,
+  "@openclinxr/xr-pose": 30,
   "@openclinxr/xr-runtime-state": 118,
   "@openclinxr/xr-runtime-wiring": 12,
   "@openclinxr/xr-scene": 44,
   "@openclinxr/xr-scene-cues": 38,
   "@openclinxr/xr-station": 47,
   "@openclinxr/xr-station-room": 14,
-  "@openclinxr/xr-sync-client": 23,
+  "@openclinxr/xr-sync-client": 19,
   "@openclinxr/xr-sync-server": 3,
   "@openclinxr/xr-trace-readiness": 27,
   "physics-clinical-touch": 0,
@@ -137,6 +153,42 @@ describe("package export surface stays within its ceiling", () => {
     expect(violations).toEqual([
       "@openclinxr/telemetry: 12 exported name(s) exceeds its ceiling of 11",
     ]);
+  });
+
+  it("every workspace package publishes each name from exactly one entry (S8, 2026-12-18)", () => {
+    const duplicates = duplicateExportedNames(REPO_ROOT);
+    const lines = formatDuplicateExportedNames(duplicates);
+    expect(
+      lines,
+      `A name is published by more than one entry of its package; pick the canonical entry\n` +
+        `(the subpath whose module family it belongs to, else root), remove it from the others,\n` +
+        `and repoint importers to the canonical entry.\n  ${lines.join("\n  ")}`,
+    ).toEqual([]);
+  });
+
+  it("finds a planted name published by two entries, and honours the exemption", () => {
+    const fixture = [
+      {
+        name: "@openclinxr/telemetry",
+        entries: [
+          { key: ".", names: new Set(["log", "span"]) },
+          { key: "./span", names: new Set(["span"]) },
+        ],
+      },
+      {
+        name: "@openclinxr/xr-scene",
+        entries: [
+          { key: ".", names: new Set(["mesh"]) },
+          { key: "./lod", names: new Set(["mesh"]) },
+        ],
+      },
+    ];
+    expect(formatDuplicateExportedNames(findDuplicateExportedNames(fixture))).toEqual([
+      '@openclinxr/telemetry: "span" is published by ".", "./span"',
+    ]);
+    expect(
+      findDuplicateExportedNames(fixture, new Set(["@openclinxr/telemetry", "@openclinxr/xr-scene"])),
+    ).toEqual([]);
   });
 
   it("reports a package missing from the ceiling map", () => {

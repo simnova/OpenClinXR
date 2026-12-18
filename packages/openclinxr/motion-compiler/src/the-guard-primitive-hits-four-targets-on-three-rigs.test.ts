@@ -447,7 +447,7 @@ async function loadRegistry(): Promise<RegistryModule | undefined> {
 
 /** The bank, loaded by path so this file needs no cross-package manifest dependency. */
 async function loadScenarioBank(): Promise<Record<string, unknown>[]> {
-  const mod = (await import("../../scenario-fixtures/src/index.js").catch(() => undefined)) as
+  const mod = (await import("../../scenario-fixtures/src/scenario-bank.js").catch(() => undefined)) as
     | { scenarioBank?: Record<string, unknown>[] }
     | undefined;
   expect(Array.isArray(mod?.scenarioBank), "scenario-fixtures scenarioBank must load").toBe(true);

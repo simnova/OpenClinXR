@@ -1,6 +1,7 @@
 import { validateScenario } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";
-import { edChestPainDialogueSeeds, edChestPainScenario } from "./index.js";
+import { edChestPainDialogueSeeds } from "./index.js";
+import { edChestPainScenario } from "./ed-chest-pain.js";
 import { responseClipForBodyRegion } from "./scenario-bank.js";
 
 describe("ED chest pain fixture", () => {

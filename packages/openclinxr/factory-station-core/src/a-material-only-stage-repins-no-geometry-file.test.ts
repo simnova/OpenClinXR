@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { glbGeometryDigest } from "@openclinxr/factory-station-core/runner";
+import { glbGeometryDigest } from "@openclinxr/factory-station-core/glb-geometry-digest";
 import { describe, expect, it } from "vitest";
 
 /**

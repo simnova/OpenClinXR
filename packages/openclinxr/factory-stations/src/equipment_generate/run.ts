@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { withComputeSlotSync } from "@openclinxr/compute-slots/slots";
-import { factoryStationSchemas } from "@openclinxr/factory-station-core/runner";
+import { factoryStationSchemas } from "@openclinxr/factory-station-core/catalog";
 import type { StationPlan, StationRunner } from "@openclinxr/factory-station-core/runner";
 import {
   findEquipmentSubject,

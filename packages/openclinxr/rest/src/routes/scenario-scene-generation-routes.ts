@@ -1,6 +1,8 @@
 import { buildEncounterDynamicBehaviorCoverageSummary, buildEncounterFactorySummaryContracts, buildEncounterRuntimeBundlePublicationMetadata, createEdChestPainLocalLearnerRuntimeAssetBundle, ENCOUNTER_HUMANOID_RUNTIME_REQUIRED_SIGNAL_IDS, evaluateEncounterRuntimeLearnerUseGate } from "@openclinxr/asset-registry/runtime-bundles";
-import { routeById } from "@openclinxr/rest";
-import { buildScenarioBankExamSequenceProjection, createLearnerScenarioView, edChestPainScenario, evaluateScenarioBankMaturity, scenarioBank } from "@openclinxr/scenario-fixtures";
+import { routeById } from "@openclinxr/rest/route-catalog";
+import { buildScenarioBankExamSequenceProjection, createLearnerScenarioView, evaluateScenarioBankMaturity } from "@openclinxr/scenario-fixtures";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
+import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import type { Hono } from "hono";
 import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";

@@ -426,39 +426,31 @@
     ]
   },
   {
-    "provider": "@openclinxr/factory-station-core",
-    "entrypoint": "./runner",
-    "names": [
-      {
-        "name": "glbGeometryDigest",
-        "kind": "runtime"
-      }
-    ]
-  },
-  {
-    "provider": "@openclinxr/scenario-fixtures",
-    "entrypoint": ".",
-    "names": [
-      {
-        "name": "edChestPainScenario",
-        "kind": "runtime"
-      },
-      {
-        "name": "pediatricAsthmaScenario",
-        "kind": "runtime"
-      },
-      {
-        "name": "scenarioBank",
-        "kind": "runtime"
-      }
-    ]
-  },
-  {
     "provider": "@openclinxr/scenario-fixtures",
     "entrypoint": "./scenario-bank",
     "names": [
       {
         "name": "scenarioBank",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/scenario-fixtures",
+    "entrypoint": "./ed-chest-pain",
+    "names": [
+      {
+        "name": "edChestPainScenario",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/scenario-fixtures",
+    "entrypoint": "./pediatric-asthma",
+    "names": [
+      {
+        "name": "pediatricAsthmaScenario",
         "kind": "runtime"
       }
     ]
@@ -490,6 +482,16 @@
       {
         "name": "ValidationResult",
         "kind": "type"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/factory-station-core",
+    "entrypoint": "./glb-geometry-digest",
+    "names": [
+      {
+        "name": "glbGeometryDigest",
+        "kind": "runtime"
       }
     ]
   }

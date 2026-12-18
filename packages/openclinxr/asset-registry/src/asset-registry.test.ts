@@ -14,7 +14,9 @@ import {
   resolveScenarioActorCast,
   toLearnerRuntimeAssetBundle,
 } from "@openclinxr/asset-registry/runtime-bundles";
-import { edChestPainScenario, pediatricAsthmaScenario, scenarioBank } from "@openclinxr/scenario-fixtures";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
+import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures/pediatric-asthma";
+import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { describe, expect, it } from "vitest";import {
   resolveRuntimeAssetBlobUrl,
 } from "./runtime-bundles.js";

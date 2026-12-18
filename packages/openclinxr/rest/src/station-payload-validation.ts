@@ -7,9 +7,11 @@
 
 import {
   PRODUCTION_STATION_IDS,
+} from "@openclinxr/factory-stations";
+import {
   factoryStationSchemas,
   type ProductionStationId,
-} from "@openclinxr/factory-stations";
+} from "@openclinxr/factory-stations/catalog";
 
 export function parseStationPayloads(raw: unknown):
   | { ok: true; value: Record<string, Record<string, unknown>> | undefined }

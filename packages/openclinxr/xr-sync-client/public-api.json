@@ -13,13 +13,9 @@
       "connect"
     ],
     "./headset": [
-      "connect",
       "ConnectOptions",
-      "EncounterSnapshot",
       "EncounterSyncEvidence",
-      "IntentKind",
       "startEncounterSyncFromUrl",
-      "SyncConnection",
       "UtteranceBoxDeps",
       "formatSyncedTopicsLabel",
       "isEncounterSyncSearch",

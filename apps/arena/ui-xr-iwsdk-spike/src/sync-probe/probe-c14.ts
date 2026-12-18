@@ -12,7 +12,7 @@
  * page-local sent flags (which the harness checks against the sent intents).
  */
 import * as THREE from "three";
-import type { IntentKind } from "@openclinxr/xr-sync-client/headset";
+import type { IntentKind } from "@openclinxr/xr-sync-client";
 import { handleC13Trigger, type C13Evidence } from "./probe-c13.js";
 import type { C12LobbyEvidence } from "./probe-c12.js";
 import type { AimPose } from "./probe-c7.js";

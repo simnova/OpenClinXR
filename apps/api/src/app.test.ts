@@ -15,7 +15,8 @@ import type {
   ApiStationRunQueueSnapshot,
 } from "@openclinxr/rest";
 import { createOpenClinXrApiProtocolPosture } from "@openclinxr/rest";
-import { edChestPainScenario, pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
+import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures/pediatric-asthma";
 import {
   createDefaultScenarioRuntime,
   type ScenarioRuntime,

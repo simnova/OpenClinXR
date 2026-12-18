@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   affectForAuthoredRecord,
   keywordAffectFallbackFromText,
+} from "./index.js";
+import {
   PEDS_ASTHMA_SCENARIO_ID,
   resolveAuthoredUtteranceRecord,
-} from "./index.js";
+} from "./authored-utterance-record.js";
 import { pediatricAsthmaDialogueSeeds, pediatricAsthmaScenario } from "./pediatric-asthma.js";
 
 describe("pediatric asthma authored actor floor", () => {

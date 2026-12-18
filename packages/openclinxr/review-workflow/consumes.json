@@ -123,20 +123,6 @@
     ]
   },
   {
-    "provider": "@openclinxr/scenario-fixtures",
-    "entrypoint": ".",
-    "names": [
-      {
-        "name": "edChestPainScenario",
-        "kind": "runtime"
-      },
-      {
-        "name": "pediatricAsthmaScenario",
-        "kind": "runtime"
-      }
-    ]
-  },
-  {
     "provider": "@openclinxr/shared-schemas",
     "entrypoint": ".",
     "names": [
@@ -162,6 +148,26 @@
       },
       {
         "name": "validateReviewPacket",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/scenario-fixtures",
+    "entrypoint": "./ed-chest-pain",
+    "names": [
+      {
+        "name": "edChestPainScenario",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/scenario-fixtures",
+    "entrypoint": "./pediatric-asthma",
+    "names": [
+      {
+        "name": "pediatricAsthmaScenario",
         "kind": "runtime"
       }
     ]

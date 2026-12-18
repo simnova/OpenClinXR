@@ -3,7 +3,7 @@ import {
   AdminGraphqlScenarioStatus,
 } from "@openclinxr/graphql";
 import type { ApiPersistenceSink, ApiScenarioReviewDecisionRecord } from "@openclinxr/rest";
-import { scenarioBank } from "@openclinxr/scenario-fixtures";
+import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import type { Scenario } from "@openclinxr/shared-schemas";
 import { toAdminGraphqlScenario } from "./admin-scenario-listing.js";
 

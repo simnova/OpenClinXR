@@ -39,8 +39,6 @@
       "ApiUiXrRuntimeEvidenceConsumerWorkflowSummary",
       "FACTORY_RUN_ROLLUP_REL",
       "FACULTY_COMPILE_LOCKS_DIR",
-      "FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PATH",
-      "FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PREVIEW_PATH",
       "MISSING_AUTHORED_SCENARIO_REVIEW_IDENTITY_ERROR",
       "OpenClinXrApiProtocolPosture",
       "OpenClinXrApiProtocolSupport",
@@ -48,7 +46,6 @@
       "RuntimeTraceEvents",
       "STALE_AUTHORED_SCENARIO_REVIEW_IDENTITY_ERROR",
       "authoredScenarioContentIdentity",
-      "buildSessionRoutePath",
       "compileLocksPathFor",
       "createBunRealtimeVoiceGatewayPostureInputFromEnvironment",
       "createBunServerConfig",
@@ -79,7 +76,6 @@
       "registerSessionRoutes",
       "registerWorldCompileRoutes",
       "resolveApiStartupFromEnvironment",
-      "routeById",
       "toAdminGraphqlScenario"
     ],
     "./route-catalog": [

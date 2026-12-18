@@ -11,7 +11,7 @@
  * hard-coding ids, since the blueprint's slot ids come from the factory.
  * Every export derives from SERVER state only; no page-local timing enters.
  */
-import type { IntentKind } from "@openclinxr/xr-sync-client/headset";
+import type { IntentKind } from "@openclinxr/xr-sync-client";
 import { observedPhaseFrom, observedTurnFrom, runC3TurnScript } from "./probe-c6.js";
 import { observedStationFrom } from "./probe-c7.js";
 

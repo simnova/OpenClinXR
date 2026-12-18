@@ -1,7 +1,7 @@
 import {
   edChestPainDialogueSeeds,
-  edChestPainScenario,
 } from "@openclinxr/scenario-fixtures";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { describe, expect, it } from "vitest";
 import { motionBodyRegionForComplianceRegion } from "./motion-body-region.js";
 import { validateMotionProgram } from "./motion-program.js";

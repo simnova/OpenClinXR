@@ -12,7 +12,7 @@
  * The tracker also renders noteStatus/noteChars from server state into the
  * visible #sync-probe-note label.
  */
-import type { IntentKind } from "@openclinxr/xr-sync-client/headset";
+import type { IntentKind } from "@openclinxr/xr-sync-client";
 import { observedTurnFrom, runC3TurnScript } from "./probe-c6.js";
 
 /** C11 accepted note texts (fixed harness-known strings; lengths are the evidence). */

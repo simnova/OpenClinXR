@@ -5,8 +5,6 @@
       "decodePng"
     ],
     "./evidence-capture": [],
-    "./evidence-png": [
-      "decodePng"
-    ]
+    "./evidence-png": []
   }
 }

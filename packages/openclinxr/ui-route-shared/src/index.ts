@@ -7,7 +7,6 @@ export type {
 } from "./index-mod.js";
 export {
   buildAdminGraphqlEndpoint,
-  compileEncounterWorld,
   createAdminControlPlaneClient,
   createRouteManifest,
   findRouteByPath,

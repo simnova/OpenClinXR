@@ -1,6 +1,6 @@
 /** C22 cast-station topic menu renderer and learner history-topic script. */
 import * as THREE from "three";
-import type { IntentKind } from "@openclinxr/xr-sync-client/headset";
+import type { IntentKind } from "@openclinxr/xr-sync-client";
 
 export interface C22AskedTopic {
   actorId: string;

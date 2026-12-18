@@ -1,4 +1,4 @@
-import { scenarioDialogueSeedBank } from "@openclinxr/scenario-fixtures";
+import { scenarioDialogueSeedBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { beforeEach, describe, expect, it } from "vitest";
 import { runEdChestPainSimulation } from "./station-simulation.js";
 

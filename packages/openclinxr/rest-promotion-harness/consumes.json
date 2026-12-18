@@ -46,22 +46,22 @@
     ]
   },
   {
-    "provider": "@openclinxr/scenario-fixtures",
-    "entrypoint": ".",
-    "names": [
-      {
-        "name": "scenarioBank",
-        "kind": "runtime"
-      }
-    ]
-  },
-  {
     "provider": "@openclinxr/shared-schemas",
     "entrypoint": ".",
     "names": [
       {
         "name": "Scenario",
         "kind": "type"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/scenario-fixtures",
+    "entrypoint": "./scenario-bank",
+    "names": [
+      {
+        "name": "scenarioBank",
+        "kind": "runtime"
       }
     ]
   }

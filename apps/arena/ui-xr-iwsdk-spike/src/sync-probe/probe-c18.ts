@@ -11,7 +11,7 @@
  * records every (stationId, actorId, replyId, emotion) it rendered. Every
  * export derives from SERVER state only; no page-local timing enters.
  */
-import type { IntentKind } from "@openclinxr/xr-sync-client/headset";
+import type { IntentKind } from "@openclinxr/xr-sync-client";
 
 /** One rendered replayed turn (SERVER values only, page clock). */
 export interface C18RenderedEvent {

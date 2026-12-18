@@ -6,7 +6,13 @@
       {
         "name": "nodeConfig",
         "kind": "runtime"
-      },
+      }
+    ]
+  },
+  {
+    "provider": "@cellix/config-vitest",
+    "entrypoint": "./worktree-excludes",
+    "names": [
       {
         "name": "worktreeExcludePatterns",
         "kind": "runtime"

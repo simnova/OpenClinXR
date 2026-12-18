@@ -1,4 +1,4 @@
-import type { createActorAudioRuntime } from "@openclinxr/xr-dialogue/package-actor-turn";
+import type { createActorAudioRuntime } from "@openclinxr/xr-dialogue/actor-audio-runtime";
 import type {
   EncounterRuntimeDialogueTurn,
   LearnerRuntimeAssetBundle,

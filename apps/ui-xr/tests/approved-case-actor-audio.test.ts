@@ -2,7 +2,8 @@
 import { createHash } from "node:crypto";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ActorTurnPlan, ActorTurnExecution } from "@openclinxr/shared-schemas";
-import { playFrozenActorTurnOnSlot, playIdentityBoundActorTurn, digestActorTurnPlan, type ActorTurnExecutionArtifacts } from "@openclinxr/xr-dialogue";
+import { playIdentityBoundActorTurn, digestActorTurnPlan, type ActorTurnExecutionArtifacts } from "@openclinxr/xr-dialogue";
+import { playFrozenActorTurnOnSlot } from "@openclinxr/xr-dialogue/package-actor-turn";
 import { createEdChestPainLocalLearnerRuntimeAssetBundle } from "@openclinxr/asset-registry/runtime-bundles";
 import { createActorAudioRuntime } from "@openclinxr/xr-dialogue/actor-audio-runtime";
 const hash = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");

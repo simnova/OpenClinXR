@@ -1,4 +1,5 @@
-import { edChestPainScenario, scenarioBank } from "@openclinxr/scenario-fixtures";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
+import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { describe, expect, it } from "vitest";
 import { advanceExamFormRunStation, assembleExamForm, createDefaultClinicalSkillsBlueprint, createExamFormRun, createExamStationRunQueue, createExamStationRunQueueSnapshot, createExamTimingPlan, createStep2CsStyleSeedBlueprint, currentExamFormRunStation, evaluateBlueprintScenarioReadiness, evaluateScenarioVersionDrift, nextExamFormRunStation, persistExamStationRunQueueSnapshot, startExamFormRun, tickExamFormRunClock, type ExamAssemblyPersistenceSink, type ExamStationRunQueueSnapshot } from "./index.js";
 

@@ -1,5 +1,5 @@
 /** C23 authored topic-answer script: four turns on slot-a's first cast actor. */
-import type { IntentKind } from "@openclinxr/xr-sync-client/headset";
+import type { IntentKind } from "@openclinxr/xr-sync-client";
 import { createC17Evidence, observedCaptionOf, renderC17Panel, type C17CaptionView } from "./probe-c17.js";
 
 export interface C23Evidence {

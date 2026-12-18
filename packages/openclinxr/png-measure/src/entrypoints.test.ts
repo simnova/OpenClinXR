@@ -5,8 +5,9 @@ import { classifyCaptureFrame, regionLuminance, UNIFORM_SD_CEILING } from "./png
 
 /**
  * Entrypoint wiring: every published symbol resolves. A name missing from an entrypoint
- * index fails only at runtime ("is not a function"), so this pins the dual-entrypoint
- * split without re-asserting any contract threshold.
+ * index fails only at runtime ("is not a function"), so this pins the entrypoint split
+ * without re-asserting any contract threshold. Since surface S8 (2026-12-18) each name
+ * is published by exactly one entry: `decodePng` lives on "." only.
  */
 describe("png-measure entrypoints", () => {
   it("publishes general measurement on '.'", () => {
@@ -19,8 +20,8 @@ describe("png-measure entrypoints", () => {
     expect(UNIFORM_SD_CEILING).toBe(9.22);
   });
 
-  it("publishes the sidecar-test measurement on './evidence-png'", () => {
-    expect(evidencePng.decodePng).toBe(decodePng);
+  it("publishes no duplicate on './evidence-png' (S8 one entry per name)", () => {
+    expect("decodePng" in evidencePng).toBe(false);
   });
 
   it("rejects non-PNG bytes without throwing", () => {

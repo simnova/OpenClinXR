@@ -15,8 +15,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { factoryStationSchemas } from "@openclinxr/factory-station-core/catalog";
+import type { ProductionStationId } from "@openclinxr/factory-station-core/catalog";
 import type {
-  ProductionStationId,
   StationJsonSchema,
 } from "@openclinxr/factory-station-core/runner";
 import { findEquipmentSubject, planEquipmentGenerate, resolveExistingViewPaths } from "@openclinxr/factory-stations";

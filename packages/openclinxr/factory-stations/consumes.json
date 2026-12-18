@@ -72,23 +72,11 @@
         "kind": "type"
       },
       {
-        "name": "factoryStationSchemas",
-        "kind": "runtime"
-      },
-      {
         "name": "planFromCatalog",
         "kind": "runtime"
       },
       {
         "name": "PRODUCTION_STATION_IDS",
-        "kind": "runtime"
-      },
-      {
-        "name": "ProductionStationId",
-        "kind": "type"
-      },
-      {
-        "name": "productionStationIds",
         "kind": "runtime"
       },
       {
@@ -143,11 +131,6 @@
         "via": "own-test"
       },
       {
-        "name": "factoryStationSchemas",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "planBodyParam",
         "kind": "runtime",
         "via": "own-test"
@@ -174,16 +157,6 @@
       },
       {
         "name": "PRODUCTION_STATION_IDS",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "ProductionStationId",
-        "kind": "type",
-        "via": "own-test"
-      },
-      {
-        "name": "productionStationIds",
         "kind": "runtime",
         "via": "own-test"
       },

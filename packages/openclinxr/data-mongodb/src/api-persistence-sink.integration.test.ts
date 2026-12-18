@@ -2,7 +2,7 @@ import { createMongoMemoryTestContext, type MongoMemoryTestContext } from "@cell
 import { createApiApp } from "@openclinxr/api";
 import { createEdChestPainLocalLearnerRuntimeAssetBundle } from "@openclinxr/asset-registry/runtime-bundles";
 import { adminGraphqlDocumentByOperationName } from "@openclinxr/graphql/documents";
-import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures";
+import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures/pediatric-asthma";
 import type { AsyncDurableMultiActorSessionStore } from "@openclinxr/session-state";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createMongoApiPersistenceSink } from "./index.js";

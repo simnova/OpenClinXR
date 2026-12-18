@@ -14,10 +14,6 @@
     "entrypoint": "./runner",
     "names": [
       {
-        "name": "factoryStationSchemas",
-        "kind": "runtime"
-      },
-      {
         "name": "repoRoot",
         "kind": "runtime"
       },
@@ -28,6 +24,16 @@
       {
         "name": "StationRunner",
         "kind": "type"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/factory-station-core",
+    "entrypoint": "./catalog",
+    "names": [
+      {
+        "name": "factoryStationSchemas",
+        "kind": "runtime"
       }
     ]
   }

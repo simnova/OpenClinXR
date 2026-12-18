@@ -44,16 +44,6 @@
         "via": "own-test"
       },
       {
-        "name": "edChestPainScenario",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "edChestPainScenarioV2",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "edChestPainScenarioV3",
         "kind": "runtime",
         "via": "own-test"
@@ -65,31 +55,6 @@
       },
       {
         "name": "keywordAffectFallbackFromText",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "pediatricAsthmaScenario",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "PEDS_ASTHMA_SCENARIO_ID",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "resolveAuthoredUtteranceRecord",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "scenarioBank",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "scenarioDialogueSeedBank",
         "kind": "runtime",
         "via": "own-test"
       },
@@ -106,6 +71,11 @@
     "names": [
       {
         "name": "edChestPainScenario",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "edChestPainScenarioV2",
         "kind": "runtime",
         "via": "own-test"
       }
@@ -143,6 +113,27 @@
       },
       {
         "name": "scenarioBank",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "scenarioDialogueSeedBank",
+        "kind": "runtime",
+        "via": "own-test"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/scenario-fixtures",
+    "entrypoint": "./authored-utterance-record",
+    "names": [
+      {
+        "name": "PEDS_ASTHMA_SCENARIO_ID",
+        "kind": "runtime",
+        "via": "own-test"
+      },
+      {
+        "name": "resolveAuthoredUtteranceRecord",
         "kind": "runtime",
         "via": "own-test"
       }

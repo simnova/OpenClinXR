@@ -326,11 +326,17 @@
     "entrypoint": ".",
     "names": [
       {
-        "name": "factoryStationSchemas",
-        "kind": "runtime"
-      },
-      {
         "name": "PRODUCTION_STATION_IDS",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/factory-stations",
+    "entrypoint": "./catalog",
+    "names": [
+      {
+        "name": "factoryStationSchemas",
         "kind": "runtime"
       },
       {
@@ -466,21 +472,6 @@
         "via": "own-test"
       },
       {
-        "name": "FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PATH",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PREVIEW_PATH",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "buildSessionRoutePath",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
         "name": "matchOpenClinXrRestRoute",
         "kind": "runtime"
       },
@@ -531,15 +522,6 @@
       },
       {
         "name": "registerExamRoutes",
-        "kind": "runtime",
-        "via": "own-test"
-      },
-      {
-        "name": "routeById",
-        "kind": "runtime"
-      },
-      {
-        "name": "routeById",
         "kind": "runtime",
         "via": "own-test"
       },
@@ -646,13 +628,25 @@
         "kind": "runtime"
       },
       {
-        "name": "edChestPainScenario",
-        "kind": "runtime"
-      },
-      {
         "name": "evaluateScenarioBankMaturity",
         "kind": "runtime"
-      },
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/scenario-fixtures",
+    "entrypoint": "./ed-chest-pain",
+    "names": [
+      {
+        "name": "edChestPainScenario",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/scenario-fixtures",
+    "entrypoint": "./scenario-bank",
+    "names": [
       {
         "name": "scenarioBank",
         "kind": "runtime"

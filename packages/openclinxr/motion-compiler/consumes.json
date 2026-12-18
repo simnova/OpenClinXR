@@ -56,11 +56,6 @@
         "name": "edChestPainDialogueSeeds",
         "kind": "runtime",
         "via": "path-reach"
-      },
-      {
-        "name": "edChestPainScenario",
-        "kind": "runtime",
-        "via": "path-reach"
       }
     ]
   },

@@ -1,7 +1,7 @@
 /**
  * Acknowledgement is appended at context-channel/runtime.ts:100 (`appendTrace` `context_channel.acknowledged`); doorway phase for authored cases without channels is proven at this file:96 via `startSession` `phase` (scenario-runtime.ts:129).
  */
-import { edChestPainScenario } from "@openclinxr/scenario-fixtures";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createDefaultScenarioRuntime } from "../index.js";
 

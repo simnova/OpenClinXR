@@ -1,9 +1,6 @@
 {
   "entrypoints": {
     ".": [
-      "ActorTurnReplayPanel",
-      "EmissionReplayBindPanel",
-      "FacultyDispositionPanel",
       "adminWorkbenchCapabilityTags",
       "capabilityTagColor",
       "clampedScoreFromWorkbenchInput",

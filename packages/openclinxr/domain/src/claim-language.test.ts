@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildScenarioGovernanceCopy, safeUserFacingClaimLanguage, scoreUseCopy, validationStageCopy } from "./claim-language.js";
-import { findUnsafeClaimLanguage } from "./index.js";
+import { findUnsafeClaimLanguage } from "./claim-language.js";
 
 describe("safe claim language", () => {
   it("keeps approved user-facing copy free of exam, licensure, diagnosis, and score-use overclaims", () => {

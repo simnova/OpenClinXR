@@ -75,15 +75,15 @@ import {
   shouldSuppressGeneratedEquipmentModel as shouldPackageSuppressGeneratedEquipmentModel,
   shouldUseLearnerRuntimeAssetBundle,
 } from "@openclinxr/xr-capture-evidence";
-import { type ActorTurnPlayback, applyNamedSpeechVisemes, attachBakedCuesToSpeech, consumeLiveActorTurn,
+import { consumeLiveActorTurn,
   formatActiveActorRealismRequirementLines,
   formatHumanoidSpeechAffectEvidence, initSpeakFixtureBridge,
-  type LiveActorTurnConsumption,
-  liveActorTurnFromPayload,loadBakedMouthCuesForUtterance, playFrozenActorTurnOnSlot,
-  registerLiveActorTurn,
-  resolveLiveActorTurnForTrace } from "@openclinxr/xr-dialogue";
+  liveActorTurnFromPayload, loadBakedMouthCuesForUtterance,
+  registerLiveActorTurn } from "@openclinxr/xr-dialogue";
 import { createActorAudioRuntime } from "@openclinxr/xr-dialogue/actor-audio-runtime";
-import { requestUnscriptedLiveTurn } from "@openclinxr/xr-dialogue/package-actor-turn";
+import { requestUnscriptedLiveTurn, type ActorTurnPlayback, attachBakedCuesToSpeech,
+  type LiveActorTurnConsumption, playFrozenActorTurnOnSlot, resolveLiveActorTurnForTrace } from "@openclinxr/xr-dialogue/package-actor-turn";
+import { applyNamedSpeechVisemes } from "@openclinxr/xr-dialogue/package-viseme";
 import {
   advanceFormRunClock as advancePackageFormRunClock,
   buildExamFlowEvidence as buildPackageExamFlowEvidence,
@@ -163,9 +163,9 @@ import {
 import {animatedTranslationBoneNames, 
   applyAndPlantSupineOnDeck, 
   applyGeneratedHumanoidClinicalIdlePosture,applyPosturePose, applySupinePose, 
-  describeRuntimeBundleScenarioMatch,plantSeatedPelvisOnSeat, 
-  resolveEffectiveVerticalOffsetMeters,seatedRoleClipIsPlayable 
+  describeRuntimeBundleScenarioMatch,plantSeatedPelvisOnSeat,seatedRoleClipIsPlayable 
 } from "@openclinxr/xr-pose";
+import { resolveEffectiveVerticalOffsetMeters } from "@openclinxr/xr-pose/actor-floor-composition";
 import {
   type ActorPlayerRuntimeMetadataSummary,
   actorIdForTraceTag,

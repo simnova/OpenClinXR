@@ -10,7 +10,7 @@ import type {
   FacultyScoreDraft,
   ReviewDecisionDraft,
 } from "@openclinxr/review-workflow";
-import type { scenarioBank } from "@openclinxr/scenario-fixtures";
+import type { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import type { ScenarioRuntime, ScenarioRuntimeActorTurn } from "@openclinxr/scenario-runtime";
 import type { Scenario } from "@openclinxr/shared-schemas";
 import type { TelemetryRecorder } from "@openclinxr/telemetry";

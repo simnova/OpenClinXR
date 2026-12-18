@@ -1,7 +1,9 @@
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { clinicKneePainScenario, type DialogueFixtureSeed, edChestPainScenario, scenarioDialogueSeedBank } from "@openclinxr/scenario-fixtures";
+import { clinicKneePainScenario, type DialogueFixtureSeed } from "@openclinxr/scenario-fixtures";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
+import { scenarioDialogueSeedBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { connect, type SyncConnection } from "@openclinxr/xr-sync-client";
 import { afterEach, describe, expect, it } from "vitest";
 import { createEncounterServer, type EncounterServer } from "./index.js";import type { TopicAffect } from "./topic-answers.js";

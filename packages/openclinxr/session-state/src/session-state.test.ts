@@ -1,4 +1,4 @@
-import { edChestPainScenario } from "@openclinxr/scenario-fixtures";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { describe, expect, it } from "vitest";
 import { buildActorModelContext, createMultiActorClinicalSession, createPersistenceSpikeStores, type DurableClinicalEventRecord, evaluateMultiActorPersistencePhase2Strategy, persistLatestInteractionTurn, projectDurableClinicalEventForReview, recordClinicalAction, rehydrateRealtimeCacheFromDurableState, routeActorInteraction, updateActorSpatialState, writeRealtimeCacheSnapshot } from "./index.js";
 import { createActorInteractionRoutedMessage, createActorInteractionRouteMessage, createSessionStateClinicalEventMessage, createSessionStateSnapshotMessage, createSpatialActorTransformMessage, evaluateSessionStateWebSocketMessageDesign } from "./session-messaging.js";

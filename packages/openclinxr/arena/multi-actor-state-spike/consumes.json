@@ -71,16 +71,6 @@
     ]
   },
   {
-    "provider": "@openclinxr/scenario-fixtures",
-    "entrypoint": ".",
-    "names": [
-      {
-        "name": "edChestPainScenario",
-        "kind": "runtime"
-      }
-    ]
-  },
-  {
     "provider": "@openclinxr/shared-schemas",
     "entrypoint": ".",
     "names": [
@@ -91,6 +81,16 @@
       {
         "name": "Scenario",
         "kind": "type"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/scenario-fixtures",
+    "entrypoint": "./ed-chest-pain",
+    "names": [
+      {
+        "name": "edChestPainScenario",
+        "kind": "runtime"
       }
     ]
   }

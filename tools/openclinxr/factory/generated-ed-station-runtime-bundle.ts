@@ -14,7 +14,8 @@ import {
   resolveRuntimeAssetStoreConfig,
   toLearnerRuntimeAssetBundle,
 } from "@openclinxr/asset-registry/runtime-bundles";
-import { edChestPainScenarioV2, scenarioBank } from "@openclinxr/scenario-fixtures";
+import { edChestPainScenarioV2 } from "@openclinxr/scenario-fixtures/ed-chest-pain";
+import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { buildEnvironmentRuntimeAssetReference, defaultEnvironmentArtifactsReportPath, type EnvironmentArtifactsReport } from "../evidence/environment-artifacts.js";
 import { buildMedicalEquipmentRuntimeAssetReferences, defaultMedicalEquipmentReportPath, type MedicalEquipmentArtifactsReport } from "../evidence/medical-equipment-artifacts.js";
 import { buildGeneratedHumanRiggingRuntimeAssetReference, defaultGeneratedHumanRiggingReportPath, type GeneratedHumanRiggingReport } from "./generated-human-rigging-artifacts.js";

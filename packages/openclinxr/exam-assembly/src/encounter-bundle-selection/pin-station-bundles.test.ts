@@ -1,4 +1,4 @@
-import { edChestPainScenario } from "@openclinxr/scenario-fixtures";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { describe, expect, it } from "vitest";
 import { assembleExamFormWithPinnedEncounterBundles } from "./assemble-exam-form-with-pinned-bundles.js";
 import { pinExamStationEncounterBundles } from "./pin-station-bundles.js";

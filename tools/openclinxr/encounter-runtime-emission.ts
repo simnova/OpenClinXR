@@ -15,7 +15,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { ModelGateway } from "@openclinxr/model-gateway";
-import { edChestPainScenario } from "@openclinxr/scenario-fixtures";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import {
   createScenarioRuntimeWithPersistenceHooks,
   type DurableStorePersistenceHooks,

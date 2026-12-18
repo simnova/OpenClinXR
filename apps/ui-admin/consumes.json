@@ -206,10 +206,6 @@
         "kind": "runtime"
       },
       {
-        "name": "compileEncounterWorld",
-        "kind": "runtime"
-      },
-      {
         "name": "createAdminControlPlaneClient",
         "kind": "runtime"
       }
@@ -230,6 +226,16 @@
       {
         "name": "AdminScenarioReviewDecision",
         "kind": "type"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/ui-route-shared",
+    "entrypoint": "./compile-encounter-world",
+    "names": [
+      {
+        "name": "compileEncounterWorld",
+        "kind": "runtime"
       }
     ]
   },

@@ -17,7 +17,8 @@ import {
   type ModelCapability,
   type ModelProviderAdapter,
 } from "@openclinxr/model-gateway";
-import { edChestPainDialogueSeeds, edChestPainScenario } from "@openclinxr/scenario-fixtures";
+import { edChestPainDialogueSeeds } from "@openclinxr/scenario-fixtures";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { createMultiActorClinicalSession } from "@openclinxr/session-state";
 import type { TraceEvent } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";

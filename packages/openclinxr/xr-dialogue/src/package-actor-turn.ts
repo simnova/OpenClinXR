@@ -6,7 +6,6 @@
  * Apps/ui-xr keeps "."; tools and evidence use their own entrypoints.
  */
 
-export { createActorAudioRuntime } from "./actor-audio-runtime.js";
 export type { LiveActorTurnConsumption } from "./actor-turn-plan-consumption.js";
 export { resolveLiveActorTurnForTrace } from "./actor-turn-plan-consumption.js";
 export type { ActorTurnPlayback, ActorTurnPlaybackStartContext } from "./actor-turn-playback.js";

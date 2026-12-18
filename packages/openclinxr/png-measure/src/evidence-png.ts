@@ -1,10 +1,6 @@
 /**
- * Sidecar-test subpath: the PNG measurement the station evidence sidecars bind (class
- * "package"). The tools/openclinxr/evidence re-export shims bind "." (class "evidence"),
- * so each entrypoint serves one consumer class (precedent: xr-dialogue "./evidence-viseme").
+ * Sidecar-test subpath. No exports since surface S8 (2026-12-18): `decodePng` is
+ * published only by the root entry (one entry per name), so evidence consumers
+ * bind "." like the tools/openclinxr/evidence re-export shims.
  */
-
-/** Decode an 8-bit non-interlaced PNG into per-pixel luminance and channels; null when undecodable. */
-export { decodePng } from "./decode-png.js";
-/** Summarise luminance over a rectangular region of an 8-bit PNG; null when undecodable. */
 

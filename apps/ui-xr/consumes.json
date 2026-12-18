@@ -697,15 +697,7 @@
         "kind": "type"
       },
       {
-        "name": "ActorTurnPlayback",
-        "kind": "type"
-      },
-      {
         "name": "ActorTurnPlaybackAdapters",
-        "kind": "type"
-      },
-      {
-        "name": "ActorTurnPlaybackStartContext",
         "kind": "type"
       },
       {
@@ -721,30 +713,6 @@
         "kind": "type"
       },
       {
-        "name": "applyBlinkClosureToRoot",
-        "kind": "runtime"
-      },
-      {
-        "name": "applyGazeToHumanoid",
-        "kind": "runtime"
-      },
-      {
-        "name": "applyGeneratedScalarVisemeToRoot",
-        "kind": "runtime"
-      },
-      {
-        "name": "applyNamedSpeechVisemes",
-        "kind": "runtime"
-      },
-      {
-        "name": "attachBakedCuesToSpeech",
-        "kind": "runtime"
-      },
-      {
-        "name": "collectResolvedMorphTargets",
-        "kind": "runtime"
-      },
-      {
         "name": "consumeLiveActorTurn",
         "kind": "runtime"
       },
@@ -754,10 +722,6 @@
       },
       {
         "name": "emotionForDialogueText",
-        "kind": "runtime"
-      },
-      {
-        "name": "expressionWeightsForEmotion",
         "kind": "runtime"
       },
       {
@@ -773,10 +737,6 @@
         "kind": "type"
       },
       {
-        "name": "initialDialogueTextForScenario",
-        "kind": "runtime"
-      },
-      {
         "name": "initSpeakFixtureBridge",
         "kind": "runtime"
       },
@@ -787,10 +747,6 @@
       {
         "name": "LIVE_ACTOR_TURN_CONSUMPTION_SEAM",
         "kind": "runtime"
-      },
-      {
-        "name": "LiveActorTurnConsumption",
-        "kind": "type"
       },
       {
         "name": "liveActorTurnFromPayload",
@@ -805,27 +761,11 @@
         "kind": "runtime"
       },
       {
-        "name": "MOUTH_OPEN_CAP",
-        "kind": "runtime"
-      },
-      {
         "name": "mouthCuesToPhonemeCues",
         "kind": "runtime"
       },
       {
-        "name": "PhonemeCue",
-        "kind": "type"
-      },
-      {
-        "name": "phonemesForText",
-        "kind": "runtime"
-      },
-      {
         "name": "playFrozenActorTurn",
-        "kind": "runtime"
-      },
-      {
-        "name": "playFrozenActorTurnOnSlot",
         "kind": "runtime"
       },
       {
@@ -845,27 +785,7 @@
         "kind": "runtime"
       },
       {
-        "name": "resolveLiveActorTurnForTrace",
-        "kind": "runtime"
-      },
-      {
         "name": "resolveMorphIndex",
-        "kind": "runtime"
-      },
-      {
-        "name": "SpeechSlotLike",
-        "kind": "type"
-      },
-      {
-        "name": "UiXrExpressionEmotion",
-        "kind": "type"
-      },
-      {
-        "name": "UiXrExpressionWeights",
-        "kind": "type"
-      },
-      {
-        "name": "visemesForText",
         "kind": "runtime"
       }
     ]
@@ -899,6 +819,92 @@
       {
         "name": "requestUnscriptedLiveTurn",
         "kind": "runtime"
+      },
+      {
+        "name": "ActorTurnPlayback",
+        "kind": "type"
+      },
+      {
+        "name": "ActorTurnPlaybackStartContext",
+        "kind": "type"
+      },
+      {
+        "name": "attachBakedCuesToSpeech",
+        "kind": "runtime"
+      },
+      {
+        "name": "initialDialogueTextForScenario",
+        "kind": "runtime"
+      },
+      {
+        "name": "LiveActorTurnConsumption",
+        "kind": "type"
+      },
+      {
+        "name": "phonemesForText",
+        "kind": "runtime"
+      },
+      {
+        "name": "playFrozenActorTurnOnSlot",
+        "kind": "runtime"
+      },
+      {
+        "name": "resolveLiveActorTurnForTrace",
+        "kind": "runtime"
+      },
+      {
+        "name": "visemesForText",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/xr-dialogue",
+    "entrypoint": "./package-viseme",
+    "names": [
+      {
+        "name": "applyBlinkClosureToRoot",
+        "kind": "runtime"
+      },
+      {
+        "name": "applyGazeToHumanoid",
+        "kind": "runtime"
+      },
+      {
+        "name": "applyGeneratedScalarVisemeToRoot",
+        "kind": "runtime"
+      },
+      {
+        "name": "applyNamedSpeechVisemes",
+        "kind": "runtime"
+      },
+      {
+        "name": "collectResolvedMorphTargets",
+        "kind": "runtime"
+      },
+      {
+        "name": "expressionWeightsForEmotion",
+        "kind": "runtime"
+      },
+      {
+        "name": "MOUTH_OPEN_CAP",
+        "kind": "runtime"
+      },
+      {
+        "name": "PhonemeCue",
+        "kind": "type"
+      },
+      {
+        "name": "SpeechSlotLike",
+        "kind": "type"
+      },
+      {
+        "name": "UiXrExpressionEmotion",
+        "kind": "type"
+      },
+      {
+        "name": "UiXrExpressionWeights",
+        "kind": "type"
       }
     ]
   },
@@ -1316,10 +1322,6 @@
       },
       {
         "name": "reapplySupineHeadToStoredPillow",
-        "kind": "runtime"
-      },
-      {
-        "name": "resolveEffectiveVerticalOffsetMeters",
         "kind": "runtime"
       },
       {
@@ -2151,24 +2153,12 @@
         "kind": "type"
       },
       {
-        "name": "EncounterSnapshot",
-        "kind": "type"
-      },
-      {
         "name": "EncounterSyncEvidence",
-        "kind": "type"
-      },
-      {
-        "name": "IntentKind",
         "kind": "type"
       },
       {
         "name": "startEncounterSyncFromUrl",
         "kind": "runtime"
-      },
-      {
-        "name": "SyncConnection",
-        "kind": "type"
       },
       {
         "name": "UtteranceBoxDeps",
@@ -2185,6 +2175,24 @@
       {
         "name": "writeSyncedDoorwayEyebrow",
         "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/xr-sync-client",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "EncounterSnapshot",
+        "kind": "type"
+      },
+      {
+        "name": "IntentKind",
+        "kind": "type"
+      },
+      {
+        "name": "SyncConnection",
+        "kind": "type"
       }
     ]
   },

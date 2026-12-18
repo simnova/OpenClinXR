@@ -1,4 +1,4 @@
-import { factoryStationSchemas } from "@openclinxr/factory-station-core/runner";
+import { factoryStationSchemas } from "@openclinxr/factory-station-core/catalog";
 import { planFromCatalog, type StationPlanResult, type StationRunner } from "@openclinxr/factory-station-core/runner";
 
 export function planDialogueRuntime(input: unknown): StationPlanResult {

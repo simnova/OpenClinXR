@@ -408,7 +408,7 @@ describe("encounter factory summary contracts", () => {
 });
 
 import { createEdChestPainRuntimeSceneManifest } from "@openclinxr/asset-registry/runtime-bundles";
-import { scenarioBank } from "@openclinxr/scenario-fixtures";
+import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { validateScenario } from "@openclinxr/shared-schemas";
 
 function cloneBankCase(source74ScenarioId: string) {

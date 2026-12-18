@@ -1,0 +1,19 @@
+{
+  "entrypoints": {
+    ".": [],
+    "./base": [
+      "baseConfig"
+    ],
+    "./node": [
+      "nodeConfig"
+    ],
+    "./arch": [
+      "archConfig"
+    ],
+    "./worktree-excludes": [
+      "worktreeExcludePatterns"
+    ],
+    "./storybook": [],
+    "./dirname": []
+  }
+}

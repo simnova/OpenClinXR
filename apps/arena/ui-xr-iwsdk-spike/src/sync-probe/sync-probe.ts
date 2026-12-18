@@ -17,7 +17,8 @@
  *   observed server state).
  */
 
-import { type ConnectOptions, connect, type EncounterSnapshot, type SyncConnection } from "@openclinxr/xr-sync-client/headset";
+import type { ConnectOptions } from "@openclinxr/xr-sync-client/headset";
+import { connect, type EncounterSnapshot, type SyncConnection } from "@openclinxr/xr-sync-client";
 import * as THREE from "three";
 import { C4MouthRender, type SyncProbeCueObservation } from "./probe-c4.js";
 import { createPhaseRing, runC6PreEncounterProbe } from "./probe-c6.js";

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { edChestPainScenario } from "@openclinxr/scenario-fixtures";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import * as sharedSchemas from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";
 import { createDefaultClinicalSkillsBlueprint, createExamTimingPlan } from "./index.js";

@@ -57,13 +57,6 @@ export {
 } from "./protocol-posture-readers.js";
 export type { OpenClinXrApiProtocolPosture, OpenClinXrApiProtocolSupport } from "./protocol-support.js";
 export { createOpenClinXrApiProtocolPosture } from "./protocol-support.js";
-export {
-  buildSessionRoutePath,
-  FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PATH,
-  FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PREVIEW_PATH,
-  routeById,
-} from "./route-catalog.js";
-
 export { registerAdminGraphqlRoutes } from "./routes/admin-graphql-routes.js";
 export { registerAssembledExamDispositionRoutes } from "./routes/assembled-exam-disposition-routes.js";
 export { registerAssembledExamReviewRoutes } from "./routes/assembled-exam-review-routes.js";

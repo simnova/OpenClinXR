@@ -5,11 +5,11 @@ import { adminWorkbenchCapabilityTags, openClinXrAdminTheme } from "@openclinxr/
 import "@xyflow/react/dist/style.css";
 import { CaseAuthoringWorkbench } from "@openclinxr/ui-route-admin/case-authoring-workbench";
 import type { FacultyCompileLockClient } from "@openclinxr/ui-route-admin/faculty-compile-lock-types";
-import { type AdminControlPlaneClient, buildAdminGraphqlEndpoint, compileEncounterWorld, createAdminControlPlaneClient } from "@openclinxr/ui-route-shared";
+import { type AdminControlPlaneClient, buildAdminGraphqlEndpoint, createAdminControlPlaneClient } from "@openclinxr/ui-route-shared";
+import { compileEncounterWorld } from "@openclinxr/ui-route-shared/compile-encounter-world";
 import { ConfigProvider, Layout, Space, Tag, Typography } from "antd";
 import { lazy, Suspense, useMemo } from "react";
 import { BrowserRouter, Link, MemoryRouter, Route, Routes } from "react-router";
-
 const { Content, Sider } = Layout;
 
 const RecipeGraphRoute = lazy(() =>

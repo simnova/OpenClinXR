@@ -13,7 +13,7 @@
  * server-side (the harness reads them from server state). Every export
  * derives from SERVER state only; no page-local timing enters.
  */
-import type { IntentKind } from "@openclinxr/xr-sync-client/headset";
+import type { IntentKind } from "@openclinxr/xr-sync-client";
 import { observedPhaseFrom } from "./probe-c6.js";
 import { observedStationFrom } from "./probe-c7.js";
 import { observedCastOf, type C16CastView } from "./probe-c16.js";

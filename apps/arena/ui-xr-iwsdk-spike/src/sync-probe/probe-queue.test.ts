@@ -3,7 +3,7 @@
  *
  * Pre-fix record: C1/C2 fail because IntentQueueProbe has no ackServerTsBySeq.
  */
-import type { SyncConnection } from "@openclinxr/xr-sync-client/headset";
+import type { SyncConnection } from "@openclinxr/xr-sync-client";
 import { describe, expect, it } from "vitest";
 import { createIntentQueue, type IntentQueueProbe } from "./probe-queue.js";
 

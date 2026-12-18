@@ -1,7 +1,8 @@
 import { unrealizableEquipmentDecisions } from "@openclinxr/asset-registry/case-runtime-equipment";
 import { buildGuardedRuntimeSelectorDisabledDecision, createEdChestPainLocalLearnerRuntimeAssetBundle } from "@openclinxr/asset-registry/runtime-bundles";
-import { routeById } from "@openclinxr/rest";
-import { buildDynamicEncounterFactoryPlanningProjection, scenarioBank } from "@openclinxr/scenario-fixtures";
+import { routeById } from "@openclinxr/rest/route-catalog";
+import { buildDynamicEncounterFactoryPlanningProjection } from "@openclinxr/scenario-fixtures";
+import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { resolveScenarioById, type ScenarioCatalogPort } from "@openclinxr/scenario-runtime";
 import { createRealtimeVoiceGatewayPosture, selectRealtimeVoiceProtocol } from "@openclinxr/voice-gateway";
 import type { Hono } from "hono";

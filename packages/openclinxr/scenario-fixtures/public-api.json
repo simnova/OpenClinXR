@@ -4,7 +4,6 @@
       "AuthoredStagingCamera",
       "AuthoredUtteranceRecord",
       "DialogueFixtureSeed",
-      "PEDS_ASTHMA_SCENARIO_ID",
       "affectForAuthoredRecord",
       "authoredStagingCameraForScenario",
       "buildDynamicEncounterFactoryPlanningProjection",
@@ -13,15 +12,9 @@
       "clinicKneePainScenario",
       "createLearnerScenarioView",
       "edChestPainDialogueSeeds",
-      "edChestPainScenario",
-      "edChestPainScenarioV2",
       "edChestPainScenarioV3",
       "evaluateScenarioBankMaturity",
       "keywordAffectFallbackFromText",
-      "pediatricAsthmaScenario",
-      "resolveAuthoredUtteranceRecord",
-      "scenarioBank",
-      "scenarioDialogueSeedBank",
       "variantScenarioBank"
     ],
     "./authored-utterance-record": [

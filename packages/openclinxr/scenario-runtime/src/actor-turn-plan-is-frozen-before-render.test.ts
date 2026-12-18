@@ -7,7 +7,8 @@ import {
   type ModelCapability,
   type ModelProviderAdapter,
 } from "@openclinxr/model-gateway";
-import { edChestPainScenario, pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
+import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures/pediatric-asthma";
 import type { ActorTurnExecution, ActorTurnPlan } from "@openclinxr/shared-schemas";
 import { createDefaultVoiceGateway, MockVoiceProviderAdapter } from "@openclinxr/voice-gateway";
 import { beforeEach, describe, expect, it } from "vitest";

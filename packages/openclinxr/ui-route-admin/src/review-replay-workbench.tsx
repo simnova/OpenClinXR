@@ -1,9 +1,7 @@
 import { buildFacultyReviewPath } from "@openclinxr/review-workflow";
-import {
-  ActorTurnReplayPanel,
-  EmissionReplayBindPanel,
-  FacultyDispositionPanel,
-} from "@openclinxr/ui-shared";
+import { ActorTurnReplayPanel } from "@openclinxr/ui-shared/actor-turn-replay-panel";
+import { EmissionReplayBindPanel } from "@openclinxr/ui-shared/emission-replay-bind-panel";
+import { FacultyDispositionPanel } from "@openclinxr/ui-shared/faculty-disposition-panel";
 import { Alert, Button, Input, Space, Spin, Tag, Typography } from "antd";
 import { createContext, type ReactElement, useContext, useEffect, useState } from "react";
 import { useSearchParams } from "react-router";

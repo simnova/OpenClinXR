@@ -1,7 +1,7 @@
 import { hasFacultyAccess } from "@openclinxr/auth";
 import { createGraphqlCodegenPlan, executeAdminGraphql, openClinXrAdminSchemaSdl } from "@openclinxr/graphql";
 import { adminGraphqlDocuments } from "@openclinxr/graphql/documents";
-import { routeById } from "@openclinxr/rest";
+import { routeById } from "@openclinxr/rest/route-catalog";
 import type { Hono } from "hono";
 import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";

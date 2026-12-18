@@ -6,7 +6,6 @@
       "POST_EXPORT_STAGE_REGISTRY",
       "PRODUCTION_STATION_IDS",
       "PostExportStage",
-      "ProductionStationId",
       "StandardFailureResult",
       "StandardIssue",
       "StandardResult",
@@ -17,11 +16,8 @@
       "StationRunner",
       "applyStationPayloadToCompileSpec",
       "assertLineageContinuity",
-      "factoryStationSchemas",
-      "glbGeometryDigest",
       "planFromCatalog",
       "postExportLevelPreserves",
-      "productionStationIds",
       "repoRoot",
       "spawnBlenderProcess"
     ],
@@ -46,6 +42,10 @@
       "RecipeRunStatusResponse",
       "RecipeScenarioSummary",
       "RecipeStepDef"
+    ],
+    "./glb-geometry-digest": [
+      "glbGeometryDigest",
+      "glbGeometryDigestExcludingJoints"
     ]
   }
 }

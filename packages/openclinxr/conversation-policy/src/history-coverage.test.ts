@@ -1,4 +1,5 @@
-import { pediatricAsthmaScenario, edChestPainScenario } from "@openclinxr/scenario-fixtures";
+import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures/pediatric-asthma";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { describe, expect, it } from "vitest";
 import {
   buildHistoryTakingCoverageSpec,

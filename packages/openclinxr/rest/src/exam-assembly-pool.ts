@@ -1,5 +1,5 @@
 import type { ApiPersistenceSink } from "@openclinxr/rest";
-import { scenarioBank } from "@openclinxr/scenario-fixtures";
+import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import type { Scenario } from "@openclinxr/shared-schemas";
 
 /**

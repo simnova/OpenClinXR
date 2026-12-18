@@ -2,8 +2,6 @@ import { defaultExclude, defineConfig, mergeConfig } from "vitest/config";
 import { worktreeExcludePatterns } from "../worktree-excludes.ts";
 import { baseConfig, createDefaultTypecheckConfig, defaultTestIncludePatterns } from "./base.config.ts";
 
-export { worktreeExcludePatterns };
-
 // A job runner that shares the machine with other jobs sets CELLIX_VITEST_MAX_WORKERS;
 // unset or invalid leaves vitest's own default.
 const envMaxWorkers = Number(process.env["CELLIX_VITEST_MAX_WORKERS"]);

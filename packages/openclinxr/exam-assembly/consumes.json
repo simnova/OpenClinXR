@@ -111,24 +111,6 @@
     ]
   },
   {
-    "provider": "@openclinxr/scenario-fixtures",
-    "entrypoint": ".",
-    "names": [
-      {
-        "name": "edChestPainScenario",
-        "kind": "runtime"
-      },
-      {
-        "name": "scenarioBank",
-        "kind": "runtime"
-      },
-      {
-        "name": "scenarioDialogueSeedBank",
-        "kind": "runtime"
-      }
-    ]
-  },
-  {
     "provider": "@openclinxr/shared-schemas",
     "entrypoint": ".",
     "names": [
@@ -151,6 +133,30 @@
       {
         "name": "Scenario",
         "kind": "type"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/scenario-fixtures",
+    "entrypoint": "./ed-chest-pain",
+    "names": [
+      {
+        "name": "edChestPainScenario",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/scenario-fixtures",
+    "entrypoint": "./scenario-bank",
+    "names": [
+      {
+        "name": "scenarioBank",
+        "kind": "runtime"
+      },
+      {
+        "name": "scenarioDialogueSeedBank",
+        "kind": "runtime"
       }
     ]
   }

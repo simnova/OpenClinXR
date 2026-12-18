@@ -294,7 +294,13 @@
       {
         "name": "createLearnerScenarioView",
         "kind": "runtime"
-      },
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/scenario-fixtures",
+    "entrypoint": "./ed-chest-pain",
+    "names": [
       {
         "name": "edChestPainScenario",
         "kind": "runtime"
@@ -395,10 +401,6 @@
     "entrypoint": ".",
     "names": [
       {
-        "name": "ActorTurnReplayPanel",
-        "kind": "runtime"
-      },
-      {
         "name": "capabilityTagColor",
         "kind": "runtime"
       },
@@ -408,14 +410,6 @@
       },
       {
         "name": "countActorCommunicationProfiles",
-        "kind": "runtime"
-      },
-      {
-        "name": "EmissionReplayBindPanel",
-        "kind": "runtime"
-      },
-      {
-        "name": "FacultyDispositionPanel",
         "kind": "runtime"
       },
       {
@@ -550,6 +544,36 @@
       },
       {
         "name": "fetchFactoryRunTable",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/ui-shared",
+    "entrypoint": "./actor-turn-replay-panel",
+    "names": [
+      {
+        "name": "ActorTurnReplayPanel",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/ui-shared",
+    "entrypoint": "./emission-replay-bind-panel",
+    "names": [
+      {
+        "name": "EmissionReplayBindPanel",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/ui-shared",
+    "entrypoint": "./faculty-disposition-panel",
+    "names": [
+      {
+        "name": "FacultyDispositionPanel",
         "kind": "runtime"
       }
     ]

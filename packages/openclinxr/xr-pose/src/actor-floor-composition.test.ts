@@ -147,7 +147,7 @@ describe("actors stand on the floor of the room they are in (#72)", () => {
   });
 
   it("elevated sub-unity-scale slots re-solve ED vertical offsets onto the floor (#105)", async () => {
-    const mod = await load();
+    const mod = (await import("./actor-floor-composition.js")) as unknown as Record<string, unknown>;
     const resolve = mod["resolveEffectiveVerticalOffsetMeters"] as
       | ((input: {
           slotLocalY: number;

@@ -325,14 +325,6 @@
         "kind": "runtime"
       },
       {
-        "name": "FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PATH",
-        "kind": "runtime"
-      },
-      {
-        "name": "FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PREVIEW_PATH",
-        "kind": "runtime"
-      },
-      {
         "name": "isApiFetchRequestLike",
         "kind": "runtime"
       },
@@ -459,6 +451,20 @@
     ]
   },
   {
+    "provider": "@openclinxr/rest",
+    "entrypoint": "./route-catalog",
+    "names": [
+      {
+        "name": "FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PATH",
+        "kind": "runtime"
+      },
+      {
+        "name": "FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PREVIEW_PATH",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
     "provider": "@openclinxr/rest-promotion-harness",
     "entrypoint": ".",
     "names": [
@@ -508,24 +514,6 @@
       },
       {
         "name": "writePreFixArtifact",
-        "kind": "runtime"
-      }
-    ]
-  },
-  {
-    "provider": "@openclinxr/scenario-fixtures",
-    "entrypoint": ".",
-    "names": [
-      {
-        "name": "edChestPainScenario",
-        "kind": "runtime"
-      },
-      {
-        "name": "pediatricAsthmaScenario",
-        "kind": "runtime"
-      },
-      {
-        "name": "scenarioBank",
         "kind": "runtime"
       }
     ]
@@ -587,6 +575,36 @@
       {
         "name": "RealtimeVoiceGatewayPostureInput",
         "kind": "type"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/scenario-fixtures",
+    "entrypoint": "./ed-chest-pain",
+    "names": [
+      {
+        "name": "edChestPainScenario",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/scenario-fixtures",
+    "entrypoint": "./pediatric-asthma",
+    "names": [
+      {
+        "name": "pediatricAsthmaScenario",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/scenario-fixtures",
+    "entrypoint": "./scenario-bank",
+    "names": [
+      {
+        "name": "scenarioBank",
+        "kind": "runtime"
       }
     ]
   }

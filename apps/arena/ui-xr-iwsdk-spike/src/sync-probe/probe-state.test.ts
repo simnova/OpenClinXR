@@ -7,7 +7,7 @@
  * - resolveActorColour is a pure function of the server speaking flag.
  */
 import { Client } from "@colyseus/sdk";
-import { connect, type EncounterSnapshot, type SyncConnection } from "@openclinxr/xr-sync-client/headset";
+import { connect, type EncounterSnapshot, type SyncConnection } from "@openclinxr/xr-sync-client";
 import {
   createEncounterServer,
   type EncounterServer,

@@ -1,4 +1,4 @@
-import { scenarioBank } from "@openclinxr/scenario-fixtures";
+import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import type { AssembledExamReviewPacket } from "@openclinxr/review-workflow";
 import type { ApiFacultyAssessmentRecord } from "../../runtime-durable-store.js";
 

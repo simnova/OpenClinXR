@@ -1,5 +1,5 @@
 import { hasFacultyAccess } from "@openclinxr/auth";
-import { routeById } from "@openclinxr/rest";
+import { routeById } from "@openclinxr/rest/route-catalog";
 import { buildFacultyScoreDraft, buildReviewDecisionDraft, FACULTY_SCORE_DRAFT_NOT_EVIDENCE_FOR } from "@openclinxr/review-workflow";
 import type { Hono } from "hono";
 import { readJsonBody } from "../json-body.js";

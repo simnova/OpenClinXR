@@ -42,8 +42,8 @@ import {
 } from "@openclinxr/review-workflow";
 import {
   buildDynamicEncounterFactoryPlanningProjection,
-  scenarioBank,
 } from "@openclinxr/scenario-fixtures";
+import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import type {
   PublicationTargetUse,
   ReviewerEvidence,

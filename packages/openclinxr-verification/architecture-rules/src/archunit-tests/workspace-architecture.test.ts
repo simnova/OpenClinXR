@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, relative, sep } from "node:path";
 import { buildOpenClinXrCapabilityRoutingMatrix, evaluateCapabilityRoutingMatrix } from "@openclinxr/capability-gateway";
-import { findUnsafeClaimLanguage } from "@openclinxr/domain";
+import { findUnsafeClaimLanguage } from "@openclinxr/domain/claim-language";
 import { projectFiles } from "archunit";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";

@@ -10,7 +10,7 @@
  * renderers record the replayed turns/ends/emotions/noteChars.
  */
 import * as THREE from "three";
-import type { IntentKind } from "@openclinxr/xr-sync-client/headset";
+import type { IntentKind } from "@openclinxr/xr-sync-client";
 import type { AimPose } from "./probe-c7.js";
 
 /** One lobby tile, copied from the server lobbyStations entry. */

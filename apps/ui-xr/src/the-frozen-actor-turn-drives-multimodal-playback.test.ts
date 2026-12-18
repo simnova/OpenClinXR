@@ -3,13 +3,15 @@ import type { ActorTurnExecution, ActorTurnPlan } from "@openclinxr/shared-schem
 import {
   ACTOR_TURN_PLAYBACK_SEAM,
   playFrozenActorTurn,
-  playFrozenActorTurnOnSlot,
   resetActorTurnPlaybackStarts,
   type ActorTurnLiveSlot,
   type ActorTurnPlaybackAdapters,
-  type ActorTurnPlaybackStartContext,
 } from "@openclinxr/xr-dialogue";
-import { expressionWeightsForEmotion } from "@openclinxr/xr-dialogue";
+import {
+  playFrozenActorTurnOnSlot,
+  type ActorTurnPlaybackStartContext,
+} from "@openclinxr/xr-dialogue/package-actor-turn";
+import { expressionWeightsForEmotion } from "@openclinxr/xr-dialogue/package-viseme";
 
 /**
  * Frozen ActorTurnPlan must start voice/viseme/affect/gaze/motion through

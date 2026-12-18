@@ -6,7 +6,7 @@
  * rotation; observer presence follows the SERVER only (pure functions of
  * stationId/observerCount, recorded read-only for the harness).
  */
-import type { SyncConnection } from "@openclinxr/xr-sync-client/headset";
+import type { SyncConnection } from "@openclinxr/xr-sync-client";
 import { nextStationObservation } from "./probe-c7.js";
 
 /** C8 rotation-failed evidence entry (client-surfaced, page clock). */

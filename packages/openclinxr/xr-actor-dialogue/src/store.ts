@@ -1,7 +1,8 @@
 import type { LearnerRuntimeAssetBundle } from "@openclinxr/asset-registry/runtime-bundles";
 import type { 
-  ActorTurnPlayback,createActorAudioRuntime, 
+  ActorTurnPlayback, 
   LiveActorTurnConsumption,} from "@openclinxr/xr-dialogue/package-actor-turn";
+import type { createActorAudioRuntime } from "@openclinxr/xr-dialogue/actor-audio-runtime";
 import { phonemesForText } from "@openclinxr/xr-dialogue/package-actor-turn";
 import type {
   HumanoidDialogueEmotionContext,

@@ -1,5 +1,5 @@
 import type { Scenario } from "@openclinxr/shared-schemas";
-import { scenarioBank } from "@openclinxr/scenario-fixtures";
+import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 
 /**
  * Catalog-source discriminant for admin listing and runtime loading.

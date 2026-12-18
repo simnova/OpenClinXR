@@ -4,13 +4,12 @@ import path from "node:path";
 import { buildEncounterFactorySummaryContracts } from "@openclinxr/asset-registry/runtime-bundles";
 import {
   buildDynamicEncounterFactoryProjectionArtifact,
-  edChestPainScenario,
-  edChestPainScenarioV2,
   edChestPainScenarioV3,
-  pediatricAsthmaScenario,
-  scenarioBank,
   variantScenarioBank,
 } from "@openclinxr/scenario-fixtures";
+import { edChestPainScenario, edChestPainScenarioV2 } from "@openclinxr/scenario-fixtures/ed-chest-pain";
+import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures/pediatric-asthma";
+import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { describe, expect, it } from "vitest";
 import type { VisualQaRemediationWorkOrderRef } from "../evidence/visual-qa-evidence-check.js";
 import { buildEncounterAssetGenerationQueueReport } from "./encounter-asset-generation-queue.js";

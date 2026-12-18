@@ -5,7 +5,7 @@ import {
   authoredScenarioContentIdentity,
   MISSING_AUTHORED_SCENARIO_REVIEW_IDENTITY_ERROR,
   STALE_AUTHORED_SCENARIO_REVIEW_IDENTITY_ERROR,toAdminGraphqlScenario, } from "@openclinxr/rest";
-import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures";
+import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures/pediatric-asthma";
 import type { Scenario } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";
 import { createApiApp } from "./index.js";
