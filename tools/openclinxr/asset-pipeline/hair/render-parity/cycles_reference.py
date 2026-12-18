@@ -40,18 +40,39 @@ from pathlib import Path
 import bpy
 from mathutils import Matrix, Vector
 
+# A24 S1: NO per-subject pigment constants here. Pigment comes only from the
+# shared fibre-material record (--fibre-material, fibre_material.py), resolved
+# from the strand-hair.json attachment colour. Subject keys below name only
+# the body materials needed for mask categorisation / card-hair hiding.
 SUBJECTS = {
     "nurse": {
         "skin": "mpfb_skin_ed_chest_pain_nurse_adult",
         "cardhair": "openclinxr_fitted_hair_toigo_blunt_bob_mpfb_ed_chest_pain_nurse_adult_mat",
-        "sigma": (0.0448, 0.0773, 0.1383),
     },
     "robert": {
         "skin": "mpfb_skin_robert_reference",
         "cardhair": "openclinxr_fitted_hair_toigo_blunt_bob_with_bangs_mpfb_robert_reference_mat",
-        "sigma": (0.0541, 0.0693, 0.0878),
     },
 }
+
+
+def load_fibre_material_module():
+    """Load the sibling fibre_material.py resolver (Blender may not put the
+    script dir on sys.path)."""
+    candidates = []
+    try:
+        candidates.append(Path(__file__).resolve().parent / "fibre_material.py")
+    except NameError:
+        pass
+    candidates.append(Path.cwd() / "tools/openclinxr/asset-pipeline/hair/render-parity/fibre_material.py")
+    for c in candidates:
+        if c.exists():
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("a24_fibre_material", str(c))
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return mod
+    raise FileNotFoundError(f"fibre_material.py not found in {candidates}")
 
 
 def log(m):
@@ -132,10 +153,8 @@ def main():
     p.add_argument("--samples", type=int, default=128)
     p.add_argument("--seeds", default="0")
     p.add_argument("--cameras-list", default="", help="comma list; default all")
-    p.add_argument("--absorption", default="", help="r,g,b override (else subject r4 derivation)")
-    p.add_argument("--roughness", type=float, default=0.3)
-    p.add_argument("--radial-roughness", type=float, default=0.3)
-    p.add_argument("--ior", type=float, default=1.55)
+    p.add_argument("--fibre-material", required=True,
+                   help="A24 shared fibre-material record JSON (fibre_material.py output); the ONLY pigment source — validated by hash before use")
     p.add_argument("--device", choices=["cpu"], default="cpu")
     p.add_argument("--skip-masks", action="store_true")
     p.add_argument("--coverage-only", action="store_true", help="A23 rerun helper: skip beauty renders (files already exist)")
@@ -147,7 +166,21 @@ def main():
     for sub in ("beauty", "masks"):
         (out / sub).mkdir(parents=True, exist_ok=True)
     subject = args.subject or ("nurse" if "nurse" in args.glb else "robert")
-    sigma = tuple(float(x) for x in args.absorption.split(",")) if args.absorption else SUBJECTS[subject]["sigma"]
+    # A24 S1: shared material record, validated (hash + recomputed sigmaA).
+    fm = load_fibre_material_module()
+    fibre_record = fm.validate_record(json.load(open(args.fibre_material)))
+    glb_base = Path(args.glb).name
+    if fibre_record["glbKey"] != glb_base:
+        raise ValueError(
+            f"fibre-material glbKey {fibre_record['glbKey']!r} != GLB basename {glb_base!r} — refusing mismatched material")
+    sigma = tuple(float(x) for x in fibre_record["absorptionSigmaA"])
+    roughness_long = float(fibre_record["roughnessLongitudinal"])
+    roughness_rad = float(fibre_record["roughnessAzimuthal"])
+    ior_val = float(fibre_record["ior"])
+    tilt_rad = float(fibre_record["cuticleTiltRad"])
+    coat_val = float(fibre_record["coat"])
+    log(f"FIBRE_MATERIAL hash={fibre_record['materialHash']} glbKey={fibre_record['glbKey']} "
+        f"color={fibre_record['authoredSrgbHex']} sigma={sigma}")
 
     cams_doc = json.load(open(args.cameras))
     cam_names = [c.strip() for c in args.cameras_list.split(",") if c.strip()] or list(cams_doc["cameras"].keys())
@@ -246,11 +279,51 @@ def main():
                 i.default_value = val; return
         raise KeyError(name)
     set_in(hb, "Absorption Coefficient", (sigma[0], sigma[1], sigma[2]))
-    set_in(hb, "Roughness", float(args.roughness))
-    set_in(hb, "Radial Roughness", float(args.radial_roughness))
-    set_in(hb, "Coat", 0.0); set_in(hb, "IOR", float(args.ior))
-    set_in(hb, "Aspect Ratio", 0.85); set_in(hb, "Offset", 0.03490658476948738)
+    set_in(hb, "Roughness", roughness_long)
+    set_in(hb, "Radial Roughness", roughness_rad)
+    set_in(hb, "Coat", coat_val); set_in(hb, "IOR", ior_val)
+    set_in(hb, "Aspect Ratio", 0.85); set_in(hb, "Offset", tilt_rad)
+    # A24: no unmatched per-fibre random variation on either consumer.
+    for opt_name, opt_val in (("Random Color", 0.0), ("Random Roughness", 0.0), ("Random", 0.0)):
+        try:
+            set_in(hb, opt_name, opt_val)
+        except KeyError:
+            pass
+    try:
+        set_in(hb, "Tint", (1.0, 1.0, 1.0, 1.0))
+    except Exception:
+        pass
     hnt.links.new(hb.outputs["BSDF"], outn.inputs["Surface"])
+    # A24 S1 readback: actual bound node parameters + active sockets, checked
+    # against the shared record before any render (G1/G2 consumer agreement).
+    def get_in(node, name):
+        for i in node.inputs:
+            if i.name == name:
+                v = i.default_value
+                return [float(x) for x in v] if hasattr(v, "__len__") else float(v)
+        raise KeyError(name)
+    node_readback = {
+        "model": hb.model, "parametrization": hb.parametrization,
+        "absorptionCoefficient": get_in(hb, "Absorption Coefficient"),
+        "roughness": get_in(hb, "Roughness"),
+        "radialRoughness": get_in(hb, "Radial Roughness"),
+        "ior": get_in(hb, "IOR"), "offsetRad": get_in(hb, "Offset"),
+        "coat": get_in(hb, "Coat"), "aspectRatio": get_in(hb, "Aspect Ratio"),
+    }
+    log(f"HAIR_NODE_READBACK {node_readback}")
+    assert hb.model == "CHIANG" and hb.parametrization == "ABSORPTION", "Chiang absorption sockets not active"
+    for got, want, tol, label in (
+        (node_readback["absorptionCoefficient"], list(sigma), 1e-6, "absorption"),
+        (node_readback["roughness"], roughness_long, 1e-6, "roughness"),
+        (node_readback["radialRoughness"], roughness_rad, 1e-6, "radialRoughness"),
+        (node_readback["ior"], ior_val, 1e-6, "ior"),
+        (node_readback["offsetRad"], tilt_rad, 1e-6, "offset"),
+        (node_readback["coat"], coat_val, 1e-6, "coat"),
+    ):
+        if isinstance(want, list):
+            assert all(abs(float(g) - float(w)) <= tol for g, w in zip(got, want)), f"{label} readback {got} != record {want}"
+        else:
+            assert abs(float(got) - float(want)) <= tol, f"{label} readback {got} != record {want}"
     # A23: native hair curves (same construction as
     # tools/openclinxr/hair-groom/strands/_blender_render.py:build_strand_hair).
     cu = bpy.data.hair_curves.new("A23_STRAND_HAIR")
@@ -446,9 +519,12 @@ def main():
         "adaptiveSampling": False, "simplify": "off (best effort attrs)",
         "viewTransform": "AgX", "exposure": 0.0,
         "hairMaterial": {"node": "PrincipledHair", "model": "CHIANG", "parametrisation": "ABSORPTION",
-                         "absorptionCoefficient": list(sigma), "roughness": float(args.roughness),
-                         "radialRoughness": float(args.radial_roughness), "ior": float(args.ior),
-                         "aspectRatio": 0.85, "offsetRad": 0.03490658476948738, "coat": 0.0},
+                         "absorptionCoefficient": list(sigma), "roughness": roughness_long,
+                         "radialRoughness": roughness_rad, "ior": ior_val,
+                         "aspectRatio": 0.85, "offsetRad": tilt_rad, "coat": coat_val,
+                         "fibreMaterialRecord": fibre_record,
+                         "fibreMaterialHash": fibre_record["materialHash"],
+                         "nodeReadback": node_readback},
         "cameras": cam_records, "hiddenCardhair": hidden_cards,
         "hairObjectVerification": hair_verify,
         "coveragePass": "A23 matched: white emission fibres, black opaque retained body/clothing, black bg, brows/lashes/cardhair hidden, 64spp Gaussian1.5 seed0, linear EXR + cov.npy (top-origin, Render Result R flipped)",

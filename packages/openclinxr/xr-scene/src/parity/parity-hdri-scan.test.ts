@@ -7,7 +7,10 @@ import { DataUtils } from "three";
 import { describe, expect, it } from "vitest";
 import {
   brightestFromLuminance,
+  buildEnvDirectionSamples,
+  halton,
   hdrLuminanceHalfRgba,
+  hdrRgbHalfRgba,
   keyLightFromLuminance,
 } from "./parity-hdri-scan.js";
 import { brightestDirection } from "./parity-hdri.js";
@@ -60,5 +63,61 @@ describe("A23 HDRI RGBA stride-4 scan", () => {
   it("luminance helpers refuse mismatched lengths", () => {
     expect(() => brightestFromLuminance(new Float32Array(3), 2, 2)).toThrow(/refusing/);
     expect(() => keyLightFromLuminance(new Float32Array(3), 2, 2)).toThrow(/refusing/);
+  });
+});
+
+describe("A24 deterministic HDRI directional samples", () => {
+  function uniformRgb(width: number, height: number, r: number, g: number, b: number): Float32Array {
+    const rgb = new Float32Array(width * height * 3);
+    for (let i = 0; i < width * height; i++) {
+      rgb[i * 3] = r; rgb[i * 3 + 1] = g; rgb[i * 3 + 2] = b;
+    }
+    return rgb;
+  }
+
+  it("halton sequence is deterministic and in (0,1)", () => {
+    expect(halton(1, 2)).toBeCloseTo(0.5, 12);
+    expect(halton(2, 2)).toBeCloseTo(0.25, 12);
+    expect(halton(3, 2)).toBeCloseTo(0.75, 12);
+    for (let i = 1; i < 200; i++) {
+      const v = halton(i, 3);
+      expect(v).toBeGreaterThan(0);
+      expect(v).toBeLessThan(1);
+    }
+  });
+
+  it("uniform env: per-channel weight sums conserve the integrated radiance", () => {
+    const w = 64, h = 32;
+    const rgb = uniformRgb(w, h, 2, 1, 0.5);
+    const samples = buildEnvDirectionSamples(rgb, w, h, 32, 4);
+    expect(samples.count).toBe(32);
+    expect(samples.clusterDirs).toHaveLength(4);
+    // Solid-angle sum over texel rows is ~4pi; per-channel integrals:
+    // sum_s weights = integral_c (importance estimator with L_c/L_lum ratio).
+    const dLon = (2 * Math.PI) / w, dLat = Math.PI / h;
+    let saTotal = 0;
+    for (let row = 0; row < h; row++) {
+      const lat = Math.PI / 2 - ((row + 0.5) / h) * Math.PI;
+      saTotal += w * dLon * dLat * Math.max(Math.cos(lat), 0);
+    }
+    const want = [2, 1, 0.5].map((c) => c * saTotal);
+    for (let c = 0; c < 3; c++) {
+      let sum = 0;
+      for (let s = 0; s < samples.count; s++) sum += samples.weightsRgb[s * 3 + c] as number;
+      expect(sum / (want[c] as number)).toBeCloseTo(1, 1);
+    }
+    for (let s = 0; s < samples.count; s++) {
+      const len = Math.hypot(samples.dirs[s * 3] as number, samples.dirs[s * 3 + 1] as number, samples.dirs[s * 3 + 2] as number);
+      expect(len).toBeCloseTo(1, 5);
+    }
+    for (const d of samples.clusterDirs) {
+      expect(Math.hypot(d[0], d[1], d[2])).toBeCloseTo(1, 5);
+    }
+  });
+
+  it("rgb decode validates stride-4 length like the luminance scan", () => {
+    expect(() => hdrRgbHalfRgba(new Uint16Array(12), 2, 2)).toThrow(/refusing/);
+    const ok = hdrRgbHalfRgba(new Uint16Array(2 * 2 * 4), 2, 2);
+    expect(ok).toHaveLength(12);
   });
 });
