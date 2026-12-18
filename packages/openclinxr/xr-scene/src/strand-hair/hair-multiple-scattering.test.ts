@@ -173,7 +173,7 @@ describe("A33 B1 mirrored slab propagation (directions toward sources)", () => {
     (boundary[litDir] as number[])[0] = 1; (boundary[litDir] as number[])[1] = 1; (boundary[litDir] as number[])[2] = 1;
     const f = solveMultipleScattering({ densityKappa: kappa, grid, boundaryRadianceAxes: boundary, albedo: [0, 0, 0], orders: 0, retainDirections: true });
     const idxAt = (coord: number): number => {
-      const c = [0, 0, 0]; c[axis] = coord;
+      const c: [number, number, number] = [0, 0, 0]; c[axis] = coord;
       return ((c[2] * dims[1] + c[1]) * dims[0] + c[0]) * 3;
     };
     // Positive axes (+X,+Y,+Z = dirs 0,2,4) enter at max index; negative at min.
