@@ -26,6 +26,7 @@ rec = {
     "guidesSha1": sha1,
     "groomMatrixWorld": cap["groomMatrixWorld"],
     "capsulesPacked": packed,
+    "bodyProjection": cap.get("bodyProjection"),
 }
 pathlib.Path(out_path).write_text(json.dumps(rec, indent=1) + "\n")
 print(f"wrote {out_path} guidesSha1={sha1} capsules=6 bodyProjection={cap.get('bodyProjection')}")

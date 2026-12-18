@@ -344,6 +344,8 @@ export type ParitySpecExtension = {
       guidesSha1: string;
       groomMatrixWorld: number[];
       capsulesPacked: number[];
+      /** A29: recorded capsule-projection flag from the freeze export. */
+      bodyProjection?: number;
     };
   };
 };

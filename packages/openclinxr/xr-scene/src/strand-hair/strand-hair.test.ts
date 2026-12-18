@@ -16,6 +16,7 @@ import {
 import { describe, expect, it } from "vitest";
 import { distanceForProjectedPx } from "../lod/select-lod-tier.js";
 import {
+  analyticCapsuleVisibility,
   analyticSkullVisibility,
   BODY_OCCLUSION_FLOOR,
   directionalAmbientTerm,
@@ -30,6 +31,7 @@ import {
   maxRestGuideArcM,
   ROOT_AO_FLOOR,
   rootCoverage,
+  sha1HexSync,
   SCALP_BOUND_MAX_GUIDE_ARC_M,
 } from "./strand-hair.js";
 import { resolveFibreMaterialFromPigment } from "./fibre-material.js";
@@ -253,11 +255,26 @@ describe("createStrandHair", () => {
     const s = scalps[0] as unknown as {
       castShadow: boolean; receiveShadow: boolean;
       geometry: { getAttribute: (n: string) => { count: number; getX: (i: number) => number } | null };
-      material: { alphaToCoverage: boolean; roughness: number };
+      material: {
+        alphaToCoverage: boolean; roughness: number; transparent: boolean; depthWrite: boolean;
+        onBeforeCompile: (shader: { uniforms: Record<string, unknown>; vertexShader: string; fragmentShader: string }) => void;
+      };
     };
     expect(s.castShadow).toBe(false);
     expect(s.receiveShadow).toBe(true);
-    expect(s.material.alphaToCoverage).toBe(true);
+    // A29: the resolved target is non-MSAA, so alpha-to-coverage cannot
+    // reject zero-coverage scalp fragments there (A28 face-corruption bug).
+    // Explicit fractional-alpha blending + zero-alpha discard replaces it.
+    expect(s.material.alphaToCoverage).toBe(false);
+    expect(s.material.transparent).toBe(true);
+    expect(s.material.depthWrite).toBe(false);
+    const scalpShader = {
+      uniforms: {},
+      vertexShader: "#include <beginnormal_vertex>\n#include <begin_vertex>\n#include <project_vertex>",
+      fragmentShader: "#include <alphamap_fragment>",
+    };
+    s.material.onBeforeCompile(scalpShader);
+    expect(scalpShader.fragmentShader).toContain("if (diffuseColor.a <= 0.0) discard;");
     expect(s.material.roughness).toBe(0.9);
     // The triangle under the chin is dropped.
     expect(s.geometry.getAttribute("position")?.count).toBe(3);
@@ -971,7 +988,7 @@ describe("A27 directional ambient visibility (numeric mirror of the GLSL)", () =
     const hair = advancedHair();
     const f = (lodMeshesOf(hair)[0] as never as { material: { fragmentShader: string } }).material.fragmentShader;
     expect(f).toContain("advHemiRadiance(axes[a])");
-    expect(f).toContain("advVisibility(axes[a])");
+    expect(f).toContain("advVisibility(axes[a], 3.0)");
     expect(f).toContain("sumApAmb * avgLV");
     expect(f).not.toContain("advSkullSky");
     expect(f).not.toContain("LhUp");
@@ -1039,5 +1056,112 @@ describe("A27 directional ambient visibility (numeric mirror of the GLSL)", () =
     const hair = advancedHair();
     expect(hair.diagnostics().resolvedSampling).toBe(false);
     hair.dispose();
+  });
+});
+
+describe("A29 frozen snapshot install + density provenance", () => {
+  const pigmentRecord = () => resolveFibreMaterialFromPigment({
+    actorId: "nurse_maria_alvarez_v1",
+    glbKey: "mpfb-clinical-nurse-adult.glb",
+    pigment: {
+      model: "principled-melanin-v1", melanin: 0.35, melanin_redness: 0.6,
+      selection_seed: "a29-test-2026-12-18", selection_note: "test choice",
+    },
+  });
+
+  it("sha1HexSync matches known FIPS vectors", () => {
+    const enc = new TextEncoder();
+    expect(sha1HexSync(enc.encode(""))).toBe("da39a3ee5e6b4b0d3255bfef95601890afd80709");
+    expect(sha1HexSync(enc.encode("abc"))).toBe("a9993e364706816aba3e25717850c26c9cd0d89d");
+    expect(sha1HexSync(enc.encode("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq")))
+      .toBe("84983e441c3bd26ebaae4aa1f95129e5e54670f1");
+  });
+
+  it("refuses a mismatched hash/length BEFORE mutating state, then installs atomically with matching density provenance", () => {
+    const data = parseStrandHair(tinyFile());
+    const hair = createStrandHair(data, {
+      color: "#927a5e", shading: "advanced", fibreMaterial: pigmentRecord(),
+    });
+    const guides = Float32Array.from(data.guides);
+    guides[0] = (guides[0] as number) + 0.001;
+    const sha = sha1HexSync(new Uint8Array(guides.buffer, guides.byteOffset, guides.byteLength));
+    const before = hair.diagnostics();
+    expect(() => hair.installFrozenGuides({ guides, expectedSha1: "0".repeat(40) })).toThrow(/sha1/);
+    expect(() => hair.installFrozenGuides({ guides: new Float32Array(3) })).toThrow(/length/);
+    expect(() => hair.installFrozenGuides({ guides, capsulesPacked: [0, 0, 0] })).toThrow(/capsulesPacked/);
+    const afterRefusal = hair.diagnostics();
+    expect(afterRefusal.guideRevision).toBe(before.guideRevision);
+    expect(afterRefusal.guideSha1).toBe(before.guideSha1);
+    expect(afterRefusal.frozenGuides).toBe(false);
+
+    const result = hair.installFrozenGuides({
+      guides, expectedSha1: sha,
+      capsulesPacked: [0, 0, 0, 0, 0.1, 0, 0.05],
+      bodyProjection: 0,
+    });
+    expect(result.sha1).toBe(sha);
+    expect(result.densityGuideSha1).toBe(sha);
+    const d = hair.diagnostics();
+    expect(d.guideSha1).toBe(sha);
+    expect(d.densityGuideSha1).toBe(sha);
+    expect(d.guideSha1).toBe(d.densityGuideSha1);
+    expect(d.frozenGuides).toBe(true);
+    expect(d.frozenGuideSha1).toBe(sha);
+    expect(d.densityGuideRevision).toBe(d.guideRevision);
+    expect(d.densityIntegratedWeight).toBeGreaterThan(0);
+    expect(d.densityGrid.cellM).toBeGreaterThan(0);
+
+    // Subsequent updates (physics LOD0) must not replace any part of the snapshot.
+    const camera = new PerspectiveCamera();
+    camera.position.set(0, 0, 0.3);
+    camera.updateMatrixWorld();
+    const head = new Object3D();
+    head.add(hair.object);
+    hair.update(camera, stubRenderer(), 1 / 60, 1 / 60);
+    hair.update(camera, stubRenderer(), 1 / 60, 2 / 60);
+    expect(hair.diagnostics().guideSha1).toBe(sha);
+    expect(hair.diagnostics().densityGuideSha1).toBe(sha);
+
+    hair.clearFrozenGuides();
+    expect(hair.diagnostics().frozenGuides).toBe(false);
+    expect(hair.diagnostics().frozenGuideSha1).toBeNull();
+    hair.dispose();
+  });
+
+  it("advanced fragment raymarches 160 steps and declares body-capsule visibility", () => {
+    const hair = createStrandHair(parseStrandHair(tinyFile()), {
+      color: "#927a5e", shading: "advanced", fibreMaterial: pigmentRecord(),
+    });
+    const f = (lodMeshesOf(hair)[0] as never as { material: { fragmentShader: string } }).material.fragmentShader;
+    expect(f).toContain("for (int i = 0; i < 160; i++)");
+    expect(f).toContain("odLimit");
+    expect(f).toContain("advBodyVisibility");
+    expect(f).toContain("uBodyCapsuleA[6]");
+    hair.dispose();
+  });
+});
+
+describe("A29 analytic capsule visibility (CPU mirror)", () => {
+  // One vertical capsule segment at x=0.1, radius 0.05, from y=0 to y=0.2.
+  const packed = [0.1, 0, 0, 0.1, 0.2, 0, 0.05];
+  it("occludes a ray passing through the capsule", () => {
+    expect(analyticCapsuleVisibility([0, 0.1, 0], [1, 0, 0], packed)).toBeLessThan(0.01);
+  });
+  it("passes a ray missing the capsule", () => {
+    expect(analyticCapsuleVisibility([0, 0.1, 0], [0, 0, 1], packed)).toBe(1);
+    expect(analyticCapsuleVisibility([0, 0.5, 0], [1, 0, 0], packed)).toBe(1);
+  });
+  it("does not occlude from the capsule surface (origin contact)", () => {
+    // Point on the capsule surface, ray pointing away from the axis.
+    expect(analyticCapsuleVisibility([0.05, 0.1, 0], [-1, 0, 0], packed)).toBe(1);
+  });
+  it("respects the finite ray extent (capsule beyond maxDist)", () => {
+    expect(analyticCapsuleVisibility([0, 0.1, 0], [1, 0, 0], packed, 0.03)).toBeGreaterThan(0.99);
+  });
+  it("softens at the penumbra boundary", () => {
+    // Ray line passes exactly one radius from the axis: clearance 0 -> ~0.5.
+    const v = analyticCapsuleVisibility([0, 0.25, 0], [1, -0.0, 0], packed);
+    expect(v).toBeGreaterThan(0.4);
+    expect(v).toBeLessThan(0.6);
   });
 });

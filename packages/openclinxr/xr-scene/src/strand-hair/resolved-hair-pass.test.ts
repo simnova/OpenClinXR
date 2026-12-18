@@ -2,8 +2,10 @@
 import { PerspectiveCamera, Scene, type Vector2, type WebGLRenderer } from "three";
 import { describe, expect, it } from "vitest";
 import {
+  acquireResolvedHairPass,
   disposeResolvedHairPass,
   ensureResolvedHairPass,
+  releaseResolvedHairPass,
   resolvedHairGauss15Taps,
   resolvedHairPassInfo,
 } from "./resolved-hair-pass.js";
@@ -89,5 +91,58 @@ describe("resolved pass render routing", () => {
   it("refuses unsupported scale at install", () => {
     const { renderer } = mockRenderer();
     expect(() => ensureResolvedHairPass(new Scene(), renderer, 6)).toThrow(/scale/);
+  });
+});
+
+describe("A29 resolved pass lifecycle (refcounted acquire/release)", () => {
+  it("two holders share one pass; releasing one preserves the other; the last release restores renderer.render", () => {
+    const { renderer, calls } = mockRenderer();
+    const scene = new Scene();
+    const cam = new PerspectiveCamera();
+    const originalRender = renderer.render;
+    acquireResolvedHairPass(scene, renderer, 4);
+    acquireResolvedHairPass(scene, renderer, 4);
+    expect(resolvedHairPassInfo(scene)?.refs).toBe(2);
+    expect(renderer.render).not.toBe(originalRender);
+    renderer.render(scene, cam);
+    expect(calls.length).toBe(3);
+    expect(resolvedHairPassInfo(scene)?.hiSamples).toBe(0);
+
+    releaseResolvedHairPass(scene);
+    expect(resolvedHairPassInfo(scene)?.refs).toBe(1);
+    expect(renderer.render).not.toBe(originalRender);
+    renderer.render(scene, cam);
+    expect(calls.length).toBe(6);
+
+    releaseResolvedHairPass(scene);
+    expect(resolvedHairPassInfo(scene)).toBeNull();
+    expect(renderer.render).toBe(originalRender);
+    renderer.render(scene, cam);
+    expect(calls.length).toBe(7);
+  });
+
+  it("refuses to replace a held pass with an incompatible scale", () => {
+    const { renderer } = mockRenderer();
+    const scene = new Scene();
+    acquireResolvedHairPass(scene, renderer, 4);
+    expect(() => acquireResolvedHairPass(scene, renderer, 2)).toThrow(/incompatible|held/);
+    releaseResolvedHairPass(scene);
+    expect(resolvedHairPassInfo(scene)).toBeNull();
+    // After release, a different scale installs cleanly.
+    acquireResolvedHairPass(scene, renderer, 2);
+    expect(resolvedHairPassInfo(scene)?.scale).toBe(2);
+    disposeResolvedHairPass(scene);
+  });
+
+  it("release without a pass is a no-op; ensure after dispose reinstalls", () => {
+    const { renderer } = mockRenderer();
+    const scene = new Scene();
+    expect(() => releaseResolvedHairPass(scene)).not.toThrow();
+    ensureResolvedHairPass(scene, renderer, 4);
+    disposeResolvedHairPass(scene);
+    expect(resolvedHairPassInfo(scene)).toBeNull();
+    ensureResolvedHairPass(scene, renderer, 4);
+    expect(resolvedHairPassInfo(scene)?.frames).toBe(0);
+    disposeResolvedHairPass(scene);
   });
 });

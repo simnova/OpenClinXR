@@ -295,11 +295,15 @@ async function renderParitySubject(mount: HTMLElement, spec: ParityLabSpec): Pro
   // r5a2: settle strands in the bind pose at this capture's camera (guides
   // exported for the Cycles port), and the colour-gate Lambert card.
   let strandHairReadback: Awaited<ReturnType<typeof settleParityStrandHair>> | null = null;
+  let frozenSnapshotInstalled = false;
   if (strandAttachment && spec.appAdvancedHair?.clinicReplay) {
-    // A28 clinic-frame replay: inject the exported frozen clinic guides
-    // (sha-verified), place the groom at the exported clinic groom matrix,
-    // and let the freezeGuides wrapper below hold those bytes at draw time.
-    // No lab settle: settling would replace the frozen clinic snapshot.
+    // A28 clinic-frame replay, A29 atomic install: the exported frozen
+    // clinic guides (sha-verified), recorded capsules/projection and the
+    // recorded groom matrix are installed through the runtime's supported
+    // frozen-snapshot operation, which rebuilds the advanced visibility
+    // textures from exactly those bytes before anything draws. The A28
+    // texture-only injection left densityRevision=0 behind stale optical
+    // data. No lab settle: settling would replace the frozen snapshot.
     const replay = spec.appAdvancedHair.clinicReplay;
     const res = await fetch(replay.guidesUrl);
     if (!res.ok) throw new Error(`clinicReplay guides ${replay.guidesUrl} answered ${res.status} — refusing`);
@@ -309,26 +313,21 @@ async function renderParitySubject(mount: HTMLElement, spec: ParityLabSpec): Pro
     if (sha1 !== replay.guidesSha1) {
       throw new Error(`clinicReplay guides sha1 ${sha1} != expected ${replay.guidesSha1} — refusing drifted freeze`);
     }
-    let guideTex: { image: { data: Float32Array }; needsUpdate: boolean } | null = null;
-    strandAttachment.object.traverse((o) => {
-      const mat = (o as Mesh).material as { uniforms?: Record<string, { value?: { image?: { data: Float32Array } } }> } | undefined;
-      const tex = mat?.uniforms?.["uGuideTex"]?.value;
-      if (!guideTex && tex?.image?.data instanceof Float32Array) guideTex = tex as unknown as typeof guideTex;
-    });
-    if (!guideTex) throw new Error("clinicReplay: no guide texture found — refusing");
-    const tex = guideTex as { image: { data: Float32Array }; needsUpdate: boolean };
-    if (bytes.byteLength !== tex.image.data.byteLength) {
-      throw new Error(`clinicReplay guides byteLength ${bytes.byteLength} != texture ${tex.image.data.byteLength} — refusing`);
-    }
-    tex.image.data.set(new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4));
-    tex.needsUpdate = true;
     const bone = strandAttachment.object.parent;
     if (!bone) throw new Error("clinicReplay: strand object has no head-bone parent — refusing");
     bone.updateWorldMatrix(true, false);
-    const groomClinic = new Matrix4().fromArray(replay.groomMatrixWorld);
-    strandAttachment.object.matrix.copy(new Matrix4().copy(bone.matrixWorld).invert().multiply(groomClinic));
-    strandAttachment.object.matrixAutoUpdate = false;
-    strandAttachment.object.updateMatrixWorld(true);
+    if (bytes.byteLength % 4 !== 0) {
+      throw new Error(`clinicReplay guides byteLength ${bytes.byteLength} is not a multiple of 4 — refusing`);
+    }
+    const installed = strandAttachment.hair.installFrozenGuides({
+      guides: new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4),
+      expectedSha1: replay.guidesSha1,
+      capsulesPacked: replay.capsulesPacked,
+      groomMatrixWorld: replay.groomMatrixWorld,
+      bodyProjection: replay.bodyProjection,
+    });
+    frozenSnapshotInstalled = true;
+    (window as unknown as Record<string, unknown>)["__openClinXrFrozenInstall"] = installed;
     root.updateMatrixWorld(true);
   } else if (strandAttachment) {
     strandHairReadback = await settleParityStrandHair({
@@ -350,21 +349,26 @@ async function renderParitySubject(mount: HTMLElement, spec: ParityLabSpec): Pro
       });
     }
     if (appSpec.freezeGuides === true) {
-      let guideTex: { image: { data: Float32Array }; needsUpdate: boolean } | null = null;
-      strandAttachment.object.traverse((o) => {
-        const mat = (o as Mesh).material as { uniforms?: Record<string, { value?: { image?: { data: Float32Array } } }> } | undefined;
-        const tex = mat?.uniforms?.["uGuideTex"]?.value;
-        if (!guideTex && tex?.image?.data instanceof Float32Array) guideTex = tex as unknown as typeof guideTex;
-      });
-      if (!guideTex) throw new Error("appAdvancedHair freezeGuides: no guide texture found — refusing");
-      const snap = new Float32Array((guideTex as { image: { data: Float32Array } }).image.data);
-      const texRef = guideTex as { image: { data: Float32Array }; needsUpdate: boolean };
+      if (!frozenSnapshotInstalled) {
+        // A29: freeze through the runtime operation (guides + immediate
+        // density rebake + provenance) instead of the A28 texture snapshot
+        // that restored guide bytes per frame while density stayed stale.
+        let guideTex: { image: { data: Float32Array }; needsUpdate: boolean } | null = null;
+        strandAttachment.object.traverse((o) => {
+          const mat = (o as Mesh).material as { uniforms?: Record<string, { value?: { image?: { data: Float32Array } } }> } | undefined;
+          const tex = mat?.uniforms?.["uGuideTex"]?.value;
+          if (!guideTex && tex?.image?.data instanceof Float32Array) guideTex = tex as unknown as typeof guideTex;
+        });
+        if (!guideTex) throw new Error("appAdvancedHair freezeGuides: no guide texture found — refusing");
+        const settled = Float32Array.from((guideTex as { image: { data: Float32Array } }).image.data);
+        const installed = strandAttachment.hair.installFrozenGuides({ guides: settled });
+        frozenSnapshotInstalled = true;
+        (window as unknown as Record<string, unknown>)["__openClinXrFrozenInstall"] = installed;
+      }
       const prev = scene.onBeforeRender;
       const strandObj = strandAttachment.object;
       scene.onBeforeRender = function (this: Scene, r, s, c, ...rest) {
         const out = prev?.call(this, r, s, c, ...rest);
-        texRef.image.data.set(snap);
-        texRef.needsUpdate = true;
         // A28: draw-time state record (runs before this frame's objects draw).
         strandObj.updateWorldMatrix(true, false);
         let drawUniforms: Record<string, unknown> = {};
@@ -386,6 +390,8 @@ async function renderParitySubject(mount: HTMLElement, spec: ParityLabSpec): Pro
         (window as unknown as Record<string, unknown>)["__openClinXrAppAdvancedHairDraw"] = {
           groomMatrixWorld: Array.from(strandObj.matrixWorld.elements),
           cameraMatrixWorld: c ? Array.from(c.matrixWorld.elements) : null,
+          // A29: density provenance at draw time (drawn vs density-source hashes).
+          strandDiagnostics: strandAttachment.hair.diagnostics(),
           ...drawUniforms,
         };
         return out;

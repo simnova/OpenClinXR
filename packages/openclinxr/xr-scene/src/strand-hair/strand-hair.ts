@@ -59,7 +59,8 @@ import { bakeHairOcclusion } from "./strand-hair-file.js";
 import { deriveStrandHairLodProjection } from "./strand-hair-lod.js";
 import { createStrandHairMotion } from "./strand-hair-motion.js";
 import {
-  ensureResolvedHairPass,
+  acquireResolvedHairPass,
+  releaseResolvedHairPass,
   resolvedHairPassInfo,
   type ResolvedHairFrameInfo,
 } from "./resolved-hair-pass.js";
@@ -105,6 +106,18 @@ export type StrandHairDiagnostics = {
   densityRevision: number;
   /** A27: guideRevision the current advanced density grid was baked from. */
   densityGuideRevision: number;
+  /** A29: sha1 of the guide buffer currently drawn (the texture the shader samples). */
+  guideSha1: string;
+  /** A29: sha1 of the guide buffer the current density grid was baked from (null until first rebake). */
+  densityGuideSha1: string | null;
+  /** A29: a frozen snapshot installed via installFrozenGuides is holding the guides. */
+  frozenGuides: boolean;
+  /** A29: sha1 of the installed frozen snapshot (null when not frozen). */
+  frozenGuideSha1: string | null;
+  /** A29: sum(densityRaw) * cell^3 — total deposited length*diameter of the current raw grid. */
+  densityIntegratedWeight: number;
+  /** A29: raw raymarch grid geometry (bounds for provenance). */
+  densityGrid: { nx: number; ny: number; nz: number; cellM: number };
   /** A28: resolved subpixel sampling pass active for this hair. */
   resolvedSampling: boolean;
   resolvedScale: number;
@@ -159,12 +172,42 @@ export type StrandHairOptions = {
   createSkinBinding?: (groomObject: Object3D) => StrandHairSkinBinding | null;
 };
 
+/**
+ * A29 atomic frozen-snapshot install: guide bytes (Float32, groom-local,
+ * same layout as the guide texture), optional recorded body capsules
+ * (packed 7 per capsule: Ax,Ay,Az,Bx,By,Bz,radius), optional groom matrix
+ * (three column-major elements, world space) and capsule-projection flag.
+ * Validation (length, finiteness, expectedSha1) happens before any state
+ * changes; on success the guides, capsules and transform are installed
+ * together, the advanced visibility textures are rebuilt immediately from
+ * exactly those guides, and simulation/skin-binding stop replacing parts
+ * of the snapshot until clearFrozenGuides().
+ */
+export type FrozenGuideInstall = {
+  guides: Float32Array;
+  expectedSha1?: string | undefined;
+  capsulesPacked?: ArrayLike<number> | undefined;
+  groomMatrixWorld?: ArrayLike<number> | undefined;
+  bodyProjection?: number | boolean | undefined;
+};
+
+export type FrozenGuideInstallResult = {
+  sha1: string;
+  densityGuideSha1: string | null;
+  guideRevision: number;
+  densityRevision: number;
+};
+
 export type StrandHair = {
   object: Object3D;
   update: (camera: Camera, renderer: WebGLRenderer, dt: number, time: number) => void;
   setLod: (lod: number | "auto") => void;
   dispose: () => void;
   diagnostics: () => StrandHairDiagnostics;
+  /** A29: atomically install a frozen groom snapshot + rebuild visibility from it. */
+  installFrozenGuides: (input: FrozenGuideInstall) => FrozenGuideInstallResult;
+  /** A29: release a frozen snapshot so simulation/skin-binding resume owning the guides. */
+  clearFrozenGuides: () => void;
 };
 
 function glslFloat(v: number): string {
@@ -222,6 +265,101 @@ export function isScalpBoundShortHair(data: StrandHairData): boolean {
 function smoothstep01(x: number): number {
   const t = Math.min(Math.max(x, 0), 1);
   return t * t * (3 - 2 * t);
+}
+
+/**
+ * Synchronous FIPS 180-1 SHA-1 (hex). Guide buffers are ~200 KB, so this is
+ * cheap enough to run inline at frozen-install and density-rebake time,
+ * which keeps the atomic validation/provenance path synchronous. Test
+ * vectors pin it against known digests.
+ */
+export function sha1HexSync(bytes: Uint8Array): string {
+  const bitLenHi = Math.floor(bytes.byteLength / 0x20000000) >>> 0;
+  const bitLenLo = (bytes.byteLength * 8) >>> 0;
+  const withOne = bytes.byteLength + 1;
+  const paddedLen = withOne + ((56 - (withOne % 64) + 64) % 64) + 8;
+  const msg = new Uint8Array(paddedLen);
+  msg.set(bytes);
+  msg[bytes.byteLength] = 0x80;
+  const dv = new DataView(msg.buffer);
+  dv.setUint32(paddedLen - 8, bitLenHi, false);
+  dv.setUint32(paddedLen - 4, bitLenLo, false);
+  let h0 = 0x67452301, h1 = 0xefcdab89, h2 = 0x98badcfe, h3 = 0x10325476, h4 = 0xc3d2e1f0;
+  const w = new Uint32Array(80);
+  const rotl = (x: number, n: number): number => ((x << n) | (x >>> (32 - n))) >>> 0;
+  for (let chunk = 0; chunk < paddedLen; chunk += 64) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(chunk + i * 4, false);
+    for (let i = 16; i < 80; i++) w[i] = rotl((w[i - 3] as number) ^ (w[i - 8] as number) ^ (w[i - 14] as number) ^ (w[i - 16] as number), 1);
+    let a = h0, b = h1, c = h2, d = h3, e = h4;
+    for (let i = 0; i < 80; i++) {
+      let f: number, k: number;
+      if (i < 20) { f = (b & c) | (~b & d); k = 0x5a827999; }
+      else if (i < 40) { f = b ^ c ^ d; k = 0x6ed9eba1; }
+      else if (i < 60) { f = (b & c) | (b & d) | (c & d); k = 0x8f1bbcdc; }
+      else { f = b ^ c ^ d; k = 0xca62c1d6; }
+      const tmp = (rotl(a, 5) + f + e + k + (w[i] as number)) >>> 0;
+      e = d; d = c; c = rotl(b, 30); b = a; a = tmp;
+    }
+    h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0; h4 = (h4 + e) >>> 0;
+  }
+  return [h0, h1, h2, h3, h4].map((h) => h.toString(16).padStart(8, "0")).join("");
+}
+
+/**
+ * A29 CPU mirror of the advanced shader's directional body-capsule
+ * visibility: soft ray/capsule-segment clearance over the fitted body
+ * capsules (packed 7 per capsule: Ax,Ay,Az,Bx,By,Bz,radius),
+ * in groom-local space. A capsule whose closest ray approach is at the
+ * origin (the strand resting on the capsule surface it was projected out
+ * of) does not occlude — only entry deeper than originEps counts.
+ */
+export function analyticCapsuleVisibility(
+  point: readonly [number, number, number],
+  direction: readonly [number, number, number],
+  capsulesPacked: ArrayLike<number>,
+  maxDist = 3,
+  penumbra = SKULL_SHADOW_PENUMBRA_M,
+  originEps = 0.004,
+): number {
+  const dl = Math.hypot(...direction) || 1;
+  const u: [number, number, number] = [direction[0] / dl, direction[1] / dl, direction[2] / dl];
+  const ro: [number, number, number] = [point[0] as number, point[1] as number, point[2] as number];
+  const count = Math.min(6, Math.floor(capsulesPacked.length / 7));
+  let vis = 1;
+  for (let i = 0; i < count; i++) {
+    const o = i * 7;
+    const a: [number, number, number] = [capsulesPacked[o] as number, capsulesPacked[o + 1] as number, capsulesPacked[o + 2] as number];
+    const b: [number, number, number] = [capsulesPacked[o + 3] as number, capsulesPacked[o + 4] as number, capsulesPacked[o + 5] as number];
+    const r = capsulesPacked[o + 6] as number;
+    const v: [number, number, number] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const w0: [number, number, number] = [ro[0] - a[0], ro[1] - a[1], ro[2] - a[2]];
+    const uu: [number, number, number] = [u[0] * maxDist, u[1] * maxDist, u[2] * maxDist];
+    const A = uu[0] * uu[0] + uu[1] * uu[1] + uu[2] * uu[2];
+    const B = uu[0] * v[0] + uu[1] * v[1] + uu[2] * v[2];
+    const C = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
+    const D = uu[0] * w0[0] + uu[1] * w0[1] + uu[2] * w0[2];
+    const E = v[0] * w0[0] + v[1] * w0[1] + v[2] * w0[2];
+    const denom = A * C - B * B;
+    let sRay: number, tSeg: number;
+    if (denom > 1e-12 * Math.max(1, A * C)) {
+      sRay = Math.min(Math.max((B * E - C * D) / denom, 0), 1);
+      tSeg = C > 1e-18 ? (B * sRay + E) / C : 0;
+      if (tSeg < 0) { tSeg = 0; sRay = A > 1e-18 ? Math.min(Math.max(-D / A, 0), 1) : 0; }
+      else if (tSeg > 1) { tSeg = 1; sRay = A > 1e-18 ? Math.min(Math.max((B - D) / A, 0), 1) : 0; }
+    } else {
+      tSeg = C > 1e-18 ? Math.min(Math.max(E / C, 0), 1) : 0;
+      const sp: [number, number, number] = [a[0] + v[0] * tSeg, a[1] + v[1] * tSeg, a[2] + v[2] * tSeg];
+      sRay = Math.min(Math.max(((sp[0] - ro[0]) * u[0] + (sp[1] - ro[1]) * u[1] + (sp[2] - ro[2]) * u[2]) / maxDist, 0), 1);
+      const rp: [number, number, number] = [ro[0] + uu[0] * sRay, ro[1] + uu[1] * sRay, ro[2] + uu[2] * sRay];
+      tSeg = C > 1e-18 ? Math.min(Math.max(((rp[0] - a[0]) * v[0] + (rp[1] - a[1]) * v[1] + (rp[2] - a[2]) * v[2]) / C, 0), 1) : 0;
+    }
+    const pr: [number, number, number] = [ro[0] + uu[0] * sRay, ro[1] + uu[1] * sRay, ro[2] + uu[2] * sRay];
+    const ps: [number, number, number] = [a[0] + v[0] * tSeg, a[1] + v[1] * tSeg, a[2] + v[2] * tSeg];
+    const dist = Math.hypot(pr[0] - ps[0], pr[1] - ps[1], pr[2] - ps[2]);
+    if (sRay * maxDist <= originEps) continue;
+    vis = Math.min(vis, smoothstep01((dist - r + penumbra) / (2 * penumbra)));
+  }
+  return vis;
 }
 
 /** CPU mirror of the shader's directional ray/ellipsoid visibility, used by focused tests. */
@@ -864,13 +1002,25 @@ float gCOd1 = 0.0;
 float gCOd2 = 0.0;
 float gCOd3 = 0.0;
 float advRaymarchOd(vec3 Lh) {
+  // A29: 160 steps (the harness maxSteps) at densityCell — 24 steps at a
+  // ~2.33mm cell spanned only ~56mm, truncating OD for any ray that stays
+  // inside the groom (measured: ~74% of nurse rays capped while still in
+  // grid, OD underestimated ~28%). The loop also breaks once OD saturates
+  // every channel to <1e-4 transmittance (exp(-9.21)) so deep rays stop
+  // early instead of marching the full groom. Without the saturation exit
+  // a rear-view frame took ~17s of GPU time at native resolution
+  // (screenshot buffers captured incomplete). A 2x-cell step variant was
+  // measured and rejected: it moved Robert test-melanin black fraction
+  // 3.0% -> 6.3% (gate <5%) and nurse cluster OD -20% -> -27%.
   float stepLen = max(uDensityCell, 1e-4);
+  float odLimit = clamp(9.21 / max(min(uExtinctionK.x, min(uExtinctionK.y, uExtinctionK.z)), 1e-4), 12.0, 1000.0);
   vec3 p = vHeadPos + Lh * (stepLen * 1.5);
   float od = 0.0;
-  for (int i = 0; i < 24; i++) {
+  for (int i = 0; i < 160; i++) {
     vec3 uvw = (p - uOccMin) / uDensitySize;
     if (any(lessThan(uvw, vec3(0.0))) || any(greaterThan(uvw, vec3(1.0)))) break;
     od += texture(uDensityRaw, uvw).r * stepLen;
+    if (od > odLimit) break;
     p += Lh * stepLen;
   }
   return od;
@@ -899,10 +1049,61 @@ float advSkullVisibility(vec3 q, vec3 Lh) {
   float clearance = (length(closest) - 1.0) * min(uSkullR.x, min(uSkullR.y, uSkullR.z));
   return smoothstep(-${glslFloat(SKULL_SHADOW_PENUMBRA_M)}, ${glslFloat(SKULL_SHADOW_PENUMBRA_M)}, clearance);
 }
-vec3 advVisibility(vec3 wiW) {
+uniform int uBodyCapsuleCount;
+uniform vec4 uBodyCapsuleA[6];
+uniform vec3 uBodyCapsuleB[6];
+// A29: directional body-capsule visibility (groom-local, same fitted
+// capsules the vertex pass projects strands out of). Closest approach
+// between the incident ray (t in [0, maxDist]) and each capsule segment
+// gives a clearance over the capsule radius, softened by the skull
+// penumbra; a closest approach at the origin (strand resting on the
+// capsule surface) does not occlude. Point/spot callers pass the finite
+// distance to the light so geometry beyond the light cannot occlude.
+float advBodyVisibility(vec3 Lh, float maxDist) {
+  float vis = 1.0;
+  vec3 ro = vHeadPos;
+  vec3 uu = Lh * maxDist;
+  for (int i = 0; i < 6; i++) {
+    if (i >= uBodyCapsuleCount) break;
+    vec3 a = uBodyCapsuleA[i].xyz;
+    vec3 v = uBodyCapsuleB[i] - a;
+    float r = uBodyCapsuleA[i].w;
+    vec3 w0 = ro - a;
+    float A = dot(uu, uu);
+    float B = dot(uu, v);
+    float C = dot(v, v);
+    float D = dot(uu, w0);
+    float E = dot(v, w0);
+    float denom = A * C - B * B;
+    float sRay = 0.0;
+    float tSeg = 0.0;
+    if (denom > 1e-12 * max(1.0, A * C)) {
+      sRay = clamp((B * E - C * D) / denom, 0.0, 1.0);
+      tSeg = C > 1e-18 ? (B * sRay + E) / C : 0.0;
+      if (tSeg < 0.0) { tSeg = 0.0; sRay = A > 1e-18 ? clamp(-D / A, 0.0, 1.0) : 0.0; }
+      else if (tSeg > 1.0) { tSeg = 1.0; sRay = A > 1e-18 ? clamp((B - D) / A, 0.0, 1.0) : 0.0; }
+    } else {
+      tSeg = C > 1e-18 ? clamp(E / C, 0.0, 1.0) : 0.0;
+      vec3 sp = a + v * tSeg;
+      sRay = clamp(dot(sp - ro, Lh) / maxDist, 0.0, 1.0);
+      vec3 rp = ro + uu * sRay;
+      tSeg = C > 1e-18 ? clamp(dot(rp - a, v) / C, 0.0, 1.0) : 0.0;
+    }
+    vec3 pr = ro + uu * sRay;
+    vec3 ps = a + v * tSeg;
+    if (sRay * maxDist <= 0.004) continue;
+    float clearance = length(pr - ps) - r;
+    vis = min(vis, smoothstep(-${glslFloat(SKULL_SHADOW_PENUMBRA_M)}, ${glslFloat(SKULL_SHADOW_PENUMBRA_M)}, clearance));
+  }
+  return vis;
+}
+vec3 advVisibility(vec3 wiW, float maxDist) {
   vec3 Lh = normalize(uWorldToHead * wiW);
   vec3 vis = uSelfShadowOn > 0.5 ? exp(-uExtinctionK * advOd(Lh)) : vec3(1.0);
-  if (uSkullOn > 0.5) vis *= advSkullVisibility(vSkullQ, Lh);
+  if (uSkullOn > 0.5) {
+    vis *= advSkullVisibility(vSkullQ, Lh);
+    vis *= advBodyVisibility(Lh, maxDist);
+  }
   return vis;
 }
 // A27: hemisphere/ambient radiance FIELD in a world direction, in the same
@@ -995,7 +1196,7 @@ void main() {
       float pLobe = 0.0;
       vec3 K = advKernel(wi, T, Nf, Bf, sinO, cosO, gammaO, gammaT, ap0, ap1, ap2, ap3,
                          tSin0, tCos0, tSin1, tCos1, tSin2, tCos2, psiO, lobeW, pLobe);
-      vec3 vis = advVisibility(wi);
+      vec3 vis = advVisibility(wi, 3.0);
       float we = 1.0;
       if (uLobeCount > 0) {
         float pEnv = dot(texture2D(uEnvTex, envUv(wi)).rgb, lumw3) / max(uEnvTotalLum, 1e-12);
@@ -1052,7 +1253,7 @@ void main() {
         float pEnv = dot(Lenv, lumw3) / max(uEnvTotalLum, 1e-12);
         float numL = float(uLobeCount) * pLobeS;
         float wl = numL / max(numL + float(uEnvCount) * pEnv, 1e-20);
-        vec3 vis = advVisibility(normalize(omega));
+        vec3 vis = advVisibility(normalize(omega), 3.0);
         Lo += wl * (Lenv / max(pLobeS, 1e-12)) * K * vis / float(uLobeCount);
       }
     }
@@ -1065,8 +1266,9 @@ void main() {
       float pLobe = 0.0;
       vec3 K = advKernel(wiW, T, Nf, Bf, sinO, cosO, gammaO, gammaT, ap0, ap1, ap2, ap3,
                          tSin0, tCos0, tSin1, tCos1, tSin2, tCos2, psiO, lobeW, pLobe);
-      Lo += irr.color * K * advVisibility(wiW);
-      LoDirectR += irr.color * advKernelR(wiW, T, Nf, Bf, ap0, gammaO, psiO, tSin0, tCos0) * advVisibility(wiW);
+      vec3 visD = advVisibility(wiW, 3.0);
+      Lo += irr.color * K * visD;
+      LoDirectR += irr.color * advKernelR(wiW, T, Nf, Bf, ap0, gammaO, psiO, tSin0, tCos0) * visD;
     }
 #endif
 #if NUM_POINT_LIGHTS > 0
@@ -1078,8 +1280,9 @@ void main() {
         float pLobe = 0.0;
         vec3 K = advKernel(wiW, T, Nf, Bf, sinO, cosO, gammaO, gammaT, ap0, ap1, ap2, ap3,
                            tSin0, tCos0, tSin1, tCos1, tSin2, tCos2, psiO, lobeW, pLobe);
-        Lo += irr.color * K * advVisibility(wiW);
-      LoDirectR += irr.color * advKernelR(wiW, T, Nf, Bf, ap0, gammaO, psiO, tSin0, tCos0) * advVisibility(wiW);
+        vec3 visP = advVisibility(wiW, length(pointLights[i].position - vViewPos));
+        Lo += irr.color * K * visP;
+        LoDirectR += irr.color * advKernelR(wiW, T, Nf, Bf, ap0, gammaO, psiO, tSin0, tCos0) * visP;
       }
     }
 #endif
@@ -1092,8 +1295,9 @@ void main() {
         float pLobe = 0.0;
         vec3 K = advKernel(wiW, T, Nf, Bf, sinO, cosO, gammaO, gammaT, ap0, ap1, ap2, ap3,
                            tSin0, tCos0, tSin1, tCos1, tSin2, tCos2, psiO, lobeW, pLobe);
-        Lo += irr.color * K * advVisibility(wiW);
-      LoDirectR += irr.color * advKernelR(wiW, T, Nf, Bf, ap0, gammaO, psiO, tSin0, tCos0) * advVisibility(wiW);
+        vec3 visS = advVisibility(wiW, length(spotLights[i].position - vViewPos));
+        Lo += irr.color * K * visS;
+        LoDirectR += irr.color * advKernelR(wiW, T, Nf, Bf, ap0, gammaO, psiO, tSin0, tCos0) * visS;
       }
     }
 #endif
@@ -1117,7 +1321,7 @@ void main() {
     axes[2] = vec3(0.0, 1.0, 0.0); axes[3] = vec3(0.0, -1.0, 0.0);
     axes[4] = vec3(0.0, 0.0, 1.0); axes[5] = vec3(0.0, 0.0, -1.0);
     for (int a = 0; a < 6; a++) {
-      sumLV += advHemiRadiance(axes[a]) * advVisibility(axes[a]);
+      sumLV += advHemiRadiance(axes[a]) * advVisibility(axes[a], 3.0);
     }
     vec3 avgLV = sumLV / 6.0;
     LoAmb = sumApAmb * avgLV;
@@ -1126,7 +1330,8 @@ void main() {
   // A27 diagnostic component selection (capture-only; 0 = full):
   // 1 direct only, 2 ambient only, 3 reflection only, 4 transmission only,
   // 5 optical-depth map (along view), 6 skull-visibility map (along view),
-  // 7 directionally averaged ambient visibility. In HDRI mode Lo already is
+  // 7 directionally averaged ambient visibility, 8 body-capsule visibility
+  // (along view), 9 skull x body visibility (along view). In HDRI mode Lo already is
   // the full directional integral, so 1/2/3 fall back to it (native-only).
   vec3 LoDirect = Lo;
   vec3 LoFull = uEnvModeAdv == 1 ? Lo : Lo + LoAmb;
@@ -1156,8 +1361,16 @@ void main() {
     axes7[2] = vec3(0.0, 1.0, 0.0); axes7[3] = vec3(0.0, -1.0, 0.0);
     axes7[4] = vec3(0.0, 0.0, 1.0); axes7[5] = vec3(0.0, 0.0, -1.0);
     vec3 sum7 = vec3(0.0);
-    for (int a7 = 0; a7 < 6; a7++) sum7 += advVisibility(axes7[a7]);
+    for (int a7 = 0; a7 < 6; a7++) sum7 += advVisibility(axes7[a7], 3.0);
     LoFinal = sum7 / 6.0;
+  } else if (dbg == 8) {
+    // A29: body-capsule visibility along the view direction (head-local).
+    float bv = advBodyVisibility(normalize(uWorldToHead * V), 3.0);
+    LoFinal = vec3(bv);
+  } else if (dbg == 9) {
+    // A29: combined skull ellipsoid x body capsule visibility along view.
+    vec3 Lh9 = normalize(uWorldToHead * V);
+    LoFinal = vec3(advSkullVisibility(vSkullQ, Lh9) * advBodyVisibility(Lh9, 3.0));
   }
   gl_FragColor = vec4(LoFinal, 1.0);
   #include <tonemapping_fragment>
@@ -1255,8 +1468,17 @@ function buildScalp(data: StrandHairData, albedo: Color, triangles: Float32Array
   geometry.setAttribute("position", new BufferAttribute(new Float32Array(shown), 3));
   if (fromRoots) geometry.setAttribute("rootCoverage", new BufferAttribute(rootCoverage(data, shown), 1));
   geometry.computeBoundingSphere();
+  // A29: explicit fractional-alpha compositing, NOT alpha-to-coverage. The
+  // A28 resolved pass renders into a non-MSAA target, where A2C has no
+  // sample mask to modulate and zero-coverage scalp fragments drew opaque
+  // over the face. Transparent blending at the internal (supersampled)
+  // resolution carries the fractional coverage instead; the fragment chunk
+  // below discards zero-alpha fragments so they contribute neither colour
+  // nor depth, and depthWrite stays off so the scalp never occludes strands
+  // drawn after it in the transparent queue.
   const material = new MeshStandardMaterial({
-    color: albedo.clone().multiplyScalar(0.3), roughness: 0.9, metalness: 0, alphaToCoverage: true,
+    color: albedo.clone().multiplyScalar(0.3), roughness: 0.9, metalness: 0,
+    transparent: true, alphaToCoverage: false, depthWrite: false,
   });
   material.onBeforeCompile = (shader) => {
     shader.uniforms["uSkullCentre"] = { value: new Vector3(cx, cy, cz) };
@@ -1275,7 +1497,8 @@ vec3 skullDir = normalize(vSkullDir);
 float hairBin = (atan(skullDir.x, skullDir.z) + 3.14159265) / 6.2831853 * 16.0 - 0.5;
 int hairBin0 = int(floor(hairBin));
 float hairline = mix(uHairline[(hairBin0 + 16) % 16], uHairline[(hairBin0 + 17) % 16], fract(hairBin));
-diffuseColor.a = smoothstep(hairline, hairline + 0.12, skullDir.y);`)}`;
+diffuseColor.a = smoothstep(hairline, hairline + 0.12, skullDir.y);
+if (diffuseColor.a <= 0.0) discard;`)}`;
     if (!fromRoots) return;
     shader.vertexShader = `attribute float rootCoverage;\nvarying float vRootCoverage;\n${shader.vertexShader
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRootCoverage = rootCoverage;")}`;
@@ -1350,7 +1573,16 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     ? [data.skull.radii[0], data.skull.radii[1], data.skull.radii[2]]
     : [sim.headRadii[0], sim.headRadii[1], sim.headRadii[2]];
 
-  const occ = bakeHairOcclusion(data);
+  // A29: raw-grid deposits follow body projection when a capsule provider
+  // is already available (attach installs its provider after creation, so
+  // the first post-attach rebake is the one that deposits projected raw
+  // density for rig-attached actors; direct callers with a provider get it
+  // from the first bake).
+  const initialCapsules = options.bodyCapsules?.();
+  const occ = bakeHairOcclusion(data, undefined,
+    initialCapsules && initialCapsules.length >= 7
+      ? { capsulesPacked: initialCapsules, enabled: !isScalpBoundShortHair(data) }
+      : undefined);
   const occPlus = new Data3DTexture(encodeHairOcclusionGrid(occ.plus), occ.nx, occ.ny, occ.nz);
   const occMinus = new Data3DTexture(encodeHairOcclusionGrid(occ.minus), occ.nx, occ.ny, occ.nz);
   for (const tex of [occPlus, occMinus]) {
@@ -1452,6 +1684,12 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     physicalWidthOnly,
     densityRevision: 0,
     densityGuideRevision: 0,
+    guideSha1: sha1HexSync(new Uint8Array(guideData.buffer, guideData.byteOffset, guideData.byteLength)),
+    densityGuideSha1: sha1HexSync(new Uint8Array(data.guides.buffer, data.guides.byteOffset, data.guides.byteLength)),
+    frozenGuides: false,
+    frozenGuideSha1: null,
+    densityIntegratedWeight: (() => { let s = 0; for (let i = 0; i < occ.densityRaw.length; i++) s += occ.densityRaw[i] as number; return s * occ.densityCell ** 3; })(),
+    densityGrid: { nx: occ.densityNx, ny: occ.densityNy, nz: occ.densityNz, cellM: occ.densityCell },
     resolvedSampling,
     resolvedScale,
     clusterVisibility: advancedMode && options.clusterVisibility === true && advEnv?.clusterDirs !== undefined && advEnv.clusterDirs.length > 0,
@@ -1690,9 +1928,24 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
   let manual: number | null = null;
   let simulationStarted = false;
   let textureIsRest = true;
+  // A29 frozen snapshot state (see installFrozenGuides).
+  let frozenGuidesActive = false;
+  let frozenCapsules: Float32Array | null = null;
+  let resolvedPassAcquired = false;
+  let resolvedPassScene: Scene | null = null;
+  let cachedGuideSha1 = diag.guideSha1;
+  let cachedGuideSha1Revision = 0;
+  const currentGuideSha1 = (): string => {
+    if (cachedGuideSha1Revision !== diag.guideRevision) {
+      cachedGuideSha1 = sha1HexSync(new Uint8Array(guideData.buffer, guideData.byteOffset, guideData.byteLength));
+      cachedGuideSha1Revision = diag.guideRevision;
+    }
+    diag.guideSha1 = cachedGuideSha1;
+    return cachedGuideSha1;
+  };
   const motion = createStrandHairMotion(data, (positions) => {
     // A distance change may have switched motion off while this step was under way.
-    if (disposed || (active >= 0 && !(slots[active] as LodSlot).physics)) return;
+    if (disposed || frozenGuidesActive || (active >= 0 && !(slots[active] as LodSlot).physics)) return;
     guideData.set(positions);
     guideTex.needsUpdate = true;
     diag.guideRevision++;
@@ -1715,16 +1968,38 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
   // flexed hair instead of sampling a stale rest volume at displaced points.
   // The inclusive legacy grids are untouched.
   function rebakeDensityFromGuides(): void {
-    if (!advancedMode || !occPlusExcl || !occMinusExcl || !occDensityRaw || disposed) return;
-    const fresh = bakeHairOcclusion(data, guideData);
-    occPlusExcl.image.data = encodeHairOcclusionGrid(fresh.plusExcl);
-    occPlusExcl.needsUpdate = true;
-    occMinusExcl.image.data = encodeHairOcclusionGrid(fresh.minusExcl);
-    occMinusExcl.needsUpdate = true;
-    occDensityRaw.image.data = encodeDensityRaw(fresh.densityRaw);
-    occDensityRaw.needsUpdate = true;
+    if (disposed) return;
+    if (advancedMode && (!occPlusExcl || !occMinusExcl || !occDensityRaw)) return;
+    // A29: deposit the raw grid at body-projected midpoints (frozen capsules
+    // when frozen, else the live provider), matching the shader sample
+    // positions and the harness canonical geometry.
+    const rebakeCapsules = frozenGuidesActive && frozenCapsules ? frozenCapsules : options.bodyCapsules?.();
+    const fresh = bakeHairOcclusion(data, guideData,
+      rebakeCapsules && rebakeCapsules.length >= 7
+        ? { capsulesPacked: rebakeCapsules, enabled: (shared["uBodyProjection"] as IUniform<number>).value >= 0.5 }
+        : undefined);
+    if (advancedMode && occPlusExcl && occMinusExcl && occDensityRaw) {
+      occPlusExcl.image.data = encodeHairOcclusionGrid(fresh.plusExcl);
+      occPlusExcl.needsUpdate = true;
+      occMinusExcl.image.data = encodeHairOcclusionGrid(fresh.minusExcl);
+      occMinusExcl.needsUpdate = true;
+      occDensityRaw.image.data = encodeDensityRaw(fresh.densityRaw);
+      occDensityRaw.needsUpdate = true;
+    } else {
+      // A29: frozen install on a legacy hair rebuilds its (inclusive) grids
+      // from the same bytes so no stale optical data survives the install.
+      occPlus.image.data = encodeHairOcclusionGrid(fresh.plus);
+      occPlus.needsUpdate = true;
+      occMinus.image.data = encodeHairOcclusionGrid(fresh.minus);
+      occMinus.needsUpdate = true;
+    }
     diag.densityRevision = (diag.densityRevision ?? 0) + 1;
     diag.densityGuideRevision = diag.guideRevision;
+    // A29 provenance: hash of the exact guide buffer this bake consumed.
+    diag.densityGuideSha1 = currentGuideSha1();
+    let wsum = 0;
+    for (let i = 0; i < fresh.densityRaw.length; i++) wsum += fresh.densityRaw[i] as number;
+    diag.densityIntegratedWeight = wsum * fresh.densityCell ** 3;
   }
 
   function activate(index: number): void {
@@ -1824,7 +2099,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
       }
       const simLod = strandHairSimLod(want, data);
       const nowActive = physicsAllowed && slot.physics && simLod !== null;
-      const capsules = options.bodyCapsules?.();
+      const capsules = frozenGuidesActive && frozenCapsules ? frozenCapsules : options.bodyCapsules?.();
       const capsuleCount = Math.min(Math.floor((capsules?.length ?? 0) / 7), 6);
       (shared["uBodyCapsuleCount"] as IUniform<number>).value = capsuleCount;
       const capsuleA = (shared["uBodyCapsuleA"] as IUniform<Vector4[]>).value;
@@ -1839,7 +2114,16 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
           capsules?.[offset + 3] as number, capsules?.[offset + 4] as number, capsules?.[offset + 5] as number,
         );
       }
-      if (nowActive) {
+      if (frozenGuidesActive) {
+        // A29: an installed frozen snapshot owns the guides/capsules/density.
+        // Simulation, skin-binding and rest-restore must not replace any part
+        // of it (the A28 texture-only injection left stale density behind).
+        simulationAccumulator = 0;
+        simulationFrame = 0;
+        simulationTier = -1;
+        simulationStarted = false;
+        textureIsRest = false;
+      } else if (nowActive) {
         const tierChanged = simulationTier !== want;
         const priorTier = simulationTier;
         if (tierChanged) {
@@ -1887,21 +2171,30 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
         }
       }
       updateCount++;
-      if (advancedMode && diag.guideRevision !== diag.densityGuideRevision && updateCount % 30 === 0) {
+      // A29: a frozen snapshot rebakes immediately (never waits for the
+      // 30-update throttle); live simulation keeps the A27 throttle.
+      if (advancedMode && diag.guideRevision !== diag.densityGuideRevision && (frozenGuidesActive || updateCount % 30 === 0)) {
         rebakeDensityFromGuides();
       }
       // Advanced native ignores scene.environment (the clinic hemisphere/key
       // adapter already represents the room; PMREM CubeUV must not be read as
       // raw equirect). Matched-HDRI mode uses its own raw-equirect samples.
       if (!advancedMode) bindEnvironment(slot.material, slot.uniforms);
-      // A28: install the resolved pass on first update that sees a renderer
-      // (patching renderer.render mid-frame is safe: takes effect next frame).
+      // A28/A29: acquire the shared resolved pass once per scene (refcounted;
+      // released in dispose). Patching renderer.render mid-frame is safe:
+      // it takes effect next frame.
       if (resolvedSampling && !disposed) {
         let root: Object3D = group;
         while (root.parent) root = root.parent;
         if ((root as Scene).isScene) {
-          ensureResolvedHairPass(root as Scene, renderer, resolvedScale);
-          diag.resolvedFrame = resolvedHairPassInfo(root as Scene);
+          const sceneRoot = root as Scene;
+          if (!resolvedPassAcquired || resolvedPassScene !== sceneRoot) {
+            if (resolvedPassAcquired && resolvedPassScene) releaseResolvedHairPass(resolvedPassScene);
+            acquireResolvedHairPass(sceneRoot, renderer, resolvedScale);
+            resolvedPassAcquired = true;
+            resolvedPassScene = sceneRoot;
+          }
+          diag.resolvedFrame = resolvedHairPassInfo(sceneRoot);
         }
       }
     },
@@ -1918,11 +2211,103 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
       manual = advancedMode ? 0 : lod;
       activate(advancedMode ? 0 : lod);
     },
+    installFrozenGuides(input: FrozenGuideInstall): FrozenGuideInstallResult {
+      if (disposed) throw new Error("strand-hair: installFrozenGuides on a disposed hair — refusing");
+      const guides = input.guides;
+      if (!(guides instanceof Float32Array) || guides.length !== guideData.length) {
+        throw new Error(`strand-hair: frozen guides length ${guides?.length} != guide texture ${guideData.length} — refusing`);
+      }
+      for (let i = 0; i < guides.length; i++) {
+        if (!Number.isFinite(guides[i] as number)) {
+          throw new Error(`strand-hair: frozen guides[${i}] is non-finite — refusing`);
+        }
+      }
+      let capsulesCopy: Float32Array | null = null;
+      if (input.capsulesPacked !== undefined) {
+        const packed = input.capsulesPacked;
+        if (packed.length % 7 !== 0 || packed.length > 42) {
+          throw new Error(`strand-hair: frozen capsulesPacked length ${packed.length} is not 7-per-capsule (max 6) — refusing`);
+        }
+        for (let i = 0; i < packed.length; i++) {
+          if (!Number.isFinite(packed[i] as number)) throw new Error(`strand-hair: frozen capsulesPacked[${i}] is non-finite — refusing`);
+        }
+        capsulesCopy = Float32Array.from(packed as ArrayLike<number>);
+      }
+      let groomWorld: Matrix4 | null = null;
+      if (input.groomMatrixWorld !== undefined) {
+        const m = input.groomMatrixWorld;
+        if (m.length !== 16) throw new Error(`strand-hair: frozen groomMatrixWorld needs 16 numbers, got ${m.length} — refusing`);
+        for (let i = 0; i < 16; i++) {
+          if (!Number.isFinite(m[i] as number)) throw new Error(`strand-hair: frozen groomMatrixWorld[${i}] is non-finite — refusing`);
+        }
+        groomWorld = new Matrix4().fromArray(m as ArrayLike<number>);
+      }
+      let projectionValue: number | null = null;
+      if (input.bodyProjection !== undefined) {
+        const p = input.bodyProjection === true ? 1 : input.bodyProjection === false ? 0 : (input.bodyProjection as number);
+        if (p !== 0 && p !== 1) throw new Error(`strand-hair: frozen bodyProjection ${String(input.bodyProjection)} refused (need 0 or 1)`);
+        projectionValue = p;
+      }
+      const sha1 = sha1HexSync(new Uint8Array(guides.buffer, guides.byteOffset, guides.byteLength));
+      if (input.expectedSha1 !== undefined && sha1 !== input.expectedSha1) {
+        throw new Error(`strand-hair: frozen guides sha1 ${sha1} != expected ${input.expectedSha1} — refusing`);
+      }
+      // All validation passed before any mutation: install atomically.
+      if (groomWorld) {
+        group.updateWorldMatrix(true, false);
+        if (group.parent) {
+          const parentWorld = new Matrix4().copy(group.parent.matrixWorld);
+          group.matrix.copy(parentWorld.invert().multiply(groomWorld));
+        } else {
+          group.matrix.copy(groomWorld);
+        }
+        group.matrixAutoUpdate = false;
+        group.updateMatrixWorld(true);
+      }
+      if (projectionValue !== null) {
+        (shared["uBodyProjection"] as IUniform<number>).value = projectionValue;
+      }
+      guideData.set(guides);
+      guideTex.needsUpdate = true;
+      diag.guideRevision++;
+      textureIsRest = false;
+      frozenGuidesActive = true;
+      if (capsulesCopy) frozenCapsules = capsulesCopy;
+      diag.frozenGuides = true;
+      diag.frozenGuideSha1 = sha1;
+      cachedGuideSha1 = sha1;
+      cachedGuideSha1Revision = diag.guideRevision;
+      diag.guideSha1 = sha1;
+      // Rebuild the advanced visibility textures NOW from these exact bytes
+      // (the A28 clinic replay injected the texture and left density stale).
+      rebakeDensityFromGuides();
+      return {
+        sha1,
+        densityGuideSha1: diag.densityGuideSha1,
+        guideRevision: diag.guideRevision,
+        densityRevision: diag.densityRevision,
+      };
+    },
+    clearFrozenGuides() {
+      frozenGuidesActive = false;
+      frozenCapsules = null;
+      diag.frozenGuides = false;
+      diag.frozenGuideSha1 = null;
+      textureIsRest = false;
+    },
     diagnostics() {
-      return { ...diag, pigment: diag.pigment ? { ...diag.pigment } : null, opticalDepthGrid: { ...diag.opticalDepthGrid } };
+      currentGuideSha1();
+      return { ...diag, pigment: diag.pigment ? { ...diag.pigment } : null, opticalDepthGrid: { ...diag.opticalDepthGrid }, densityGrid: { ...diag.densityGrid } };
     },
     dispose() {
       disposed = true;
+      // A29: release this actor's claim on the shared resolved pass; the
+      // final holder restores ordinary rendering (see resolved-hair-pass).
+      if (resolvedPassAcquired && resolvedPassScene) {
+        releaseResolvedHairPass(resolvedPassScene);
+        resolvedPassAcquired = false;
+        resolvedPassScene = null;
+      }
       motion.dispose();
       for (const slot of slots) {
         slot.mesh.customDepthMaterial?.dispose();
@@ -1941,6 +2326,9 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
       group.clear();
     },
   };
+  // A29: capture/replay consumers reach the live handle (installFrozenGuides)
+  // through the strand group, next to the diagnostics record set at creation.
+  (group.userData as Record<string, unknown>)["strandHairApi"] = api;
   activate(0);
   return api;
 }

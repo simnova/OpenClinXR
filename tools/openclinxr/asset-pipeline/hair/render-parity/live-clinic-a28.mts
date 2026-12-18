@@ -98,24 +98,36 @@ try {
         refreshAll();
       };
       const fl=base.map(en=>({bone:en.bone,name:en.name,pos:en.pos,quat:en.quat,scl:en.scl}));
+      // A29 flex fix: record the NEUTRAL head world quaternion, apply the
+      // flex ONCE, then snapshot the FLEXED bone locals. The A28 callback
+      // re-installed the original (neutral) locals every frame before
+      // rendering, so neutral/flex captures had identical head matrices.
+      const neutralHeadQuat=head.getWorldQuaternion(new Q()).toArray();
       applyFlex(fl);
-      window.__flexChain=fl; window.__flexActor=actor; window.__flexDeg=${flexDeg};
+      const flexed=chain.map(b=>({bone:b,name:b.name,pos:b.position.toArray(),quat:b.quaternion.toArray(),scl:b.scale.toArray()}));
+      const flexedHeadQuat=head.getWorldQuaternion(new Q()).toArray();
+      const flexAngleDeg=Math.acos(Math.min(1,Math.abs(flexedHeadQuat[0]*neutralHeadQuat[0]+flexedHeadQuat[1]*neutralHeadQuat[1]+flexedHeadQuat[2]*neutralHeadQuat[2]+flexedHeadQuat[3]*neutralHeadQuat[3])))*2*180/Math.PI;
+      window.__flexChain=flexed; window.__flexActor=actor; window.__flexDeg=${flexDeg};
+      window.__flexNeutralHeadQuat=neutralHeadQuat;
       const scene=window.__openClinXrDebugScene; const prev=scene.onBeforeRender;
       scene.onBeforeRender=function(r,s,c,...rest){
         const f2=globalThis.__flexChain;
         if(f2){ for(const en of f2){ en.bone.position.set(en.pos[0],en.pos[1],en.pos[2]); en.bone.scale.set(en.scl[0],en.scl[1],en.scl[2]); en.bone.quaternion.set(en.quat[0],en.quat[1],en.quat[2],en.quat[3]); }
           const a=globalThis.__flexActor; if(a){ a.updateMatrixWorld(true); a.traverse(o=>{ if(o.isSkinnedMesh){ try{o.skeleton.update();}catch(err){} } }); } }
         return prev&&prev.call(this,r,s,c,...rest); };
-      applyFlex(fl);
-      return {flexDeg:${flexDeg},chain:chain.map(b=>b.name)}; })()`);
+      return {flexDeg:${flexDeg},chain:chain.map(b=>b.name),flexAngleDeg:+flexAngleDeg.toFixed(3),neutralHeadQuat,flexedHeadQuat}; })()`);
     console.log("flex", JSON.stringify(flexInfo));
     if (flexInfo?.error) throw new Error(`flex: ${flexInfo.error}`);
+    // A29: a nominal flex with unchanged head orientation is a failed capture.
+    const fa = Number((flexInfo as any)?.flexAngleDeg);
+    if (!(fa >= 11 && fa <= 13)) throw new Error(`flex: measured head angle ${fa}deg outside 12±1 — refusing nominal capture`);
     for (let i = 0; i < 6; i++) { await page.evaluate(`window.__virtStep(1000/60)`); await page.waitForTimeout(90); }
   }
 
   // Freeze export (guides/capsules/groom matrix) once, before any beauty shot.
   let frozenBin: Buffer | null = null;
   let frozenSha1 = "";
+  let frozenCapsulesInfo: any = null;
   if (process.env.A28_FREEZE_EXPORT === "1" || guidesBinPath) {
     if (process.env.A28_FREEZE_EXPORT !== "1") {
       // injection-only session: snapshot comes from the supplied bin below
@@ -123,6 +135,7 @@ try {
       await recordClinicInfo(page, out);
       frozenBin = await readFile(path.join(out, "guides-clinic.bin"));
       const summary = JSON.parse(await readFile(path.join(out, "guides-clinic.json"), "utf8"));
+      frozenCapsulesInfo = summary.capsulesInfo ?? null;
       frozenSha1 = String(summary.sha1 || "");
       const expect = createHash("sha1").update(frozenBin).digest("hex");
       if (frozenSha1 && expect !== frozenSha1) throw new Error(`frozen bin sha1 ${expect} != recorded ${frozenSha1}`);
@@ -134,37 +147,81 @@ try {
     frozenBin = await readFile(guidesBinPath);
     frozenSha1 = createHash("sha1").update(frozenBin).digest("hex");
     console.log("injecting frozen guides", guidesBinPath, frozenSha1, frozenBin.byteLength);
+    // A29: the recorded capsules/groom/projection beside the bin install with it.
+    const beside = path.join(path.dirname(guidesBinPath), "guides-clinic.json");
+    if (existsSync(beside)) {
+      try {
+        const rec = JSON.parse(readFileSync(beside, "utf8"));
+        if (rec?.sha1 !== frozenSha1) throw new Error(`guides-clinic.json sha1 ${rec?.sha1} != bin ${frozenSha1} — refusing`);
+        frozenCapsulesInfo = rec.capsulesInfo ?? null;
+      } catch (e) {
+        if ((e as Error).message.includes("refusing")) throw e;
+        console.log("guides-clinic.json beside bin unreadable, installing guides only:", String(e).slice(0, 200));
+      }
+    }
   }
 
-  // Install the frozen snapshot: inject the bin (or snapshot the live texture
-  // when no bin was supplied) and restore it after every app strand drive, so
-  // beauty/controls/masks/landmarks all see identical guide bytes.
-  const snapResult: any = await page.evaluate(async (b64: string) => {
-    const strand = (window as any).__h.strand; let mesh: any = null; strand.traverse((o: any) => { if (!mesh && o.isMesh && o.material?.uniforms?.uGuideTex) mesh = o; });
-    if (!mesh) return { error: "no guide mesh" };
-    const tex = mesh.material.uniforms.uGuideTex.value; const data = tex.image.data;
-    if (b64) {
-      const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-      if (bin.byteLength !== data.byteLength) return { error: `guides bin size ${bin.byteLength} != texture ${data.byteLength}` };
-      data.set(new Float32Array(bin.buffer, bin.byteOffset, bin.byteLength / 4));
+  // A29: install the frozen snapshot through the runtime's atomic operation
+  // (guides + capsules + groom transform + immediate density rebake +
+  // provenance). The A28 texture-only injection plus per-frame byte restore
+  // left stale optical density behind (densityRevision=0 in replay evidence).
+  const installArgs = {
+    b64: frozenBin ? frozenBin.toString("base64") : "",
+    expectedSha1: frozenSha1 || undefined,
+    capsulesPacked: frozenCapsulesInfo?.packed ?? null,
+    groomMatrixWorld: frozenCapsulesInfo?.groomMatrixWorld ?? null,
+    bodyProjection: frozenCapsulesInfo?.bodyProjection ?? null,
+  };
+  const snapResult: any = await page.evaluate((args: any) => {
+    const strand = (window as any).__h.strand;
+    const api = strand?.userData?.strandHairApi;
+    if (!api?.installFrozenGuides) return { error: "no strandHairApi.installFrozenGuides on strand group" };
+    let guides: Float32Array;
+    if (args.b64) {
+      const bin = Uint8Array.from(atob(args.b64), (c: string) => c.charCodeAt(0));
+      if (bin.byteLength % 4 !== 0) return { error: `guides bin size ${bin.byteLength} not multiple of 4` };
+      guides = new Float32Array(bin.buffer, bin.byteOffset, bin.byteLength / 4);
+    } else {
+      let mesh: any = null; strand.traverse((o: any) => { if (!mesh && o.isMesh && o.material?.uniforms?.uGuideTex) mesh = o; });
+      if (!mesh) return { error: "no guide mesh" };
+      guides = Float32Array.from(mesh.material.uniforms.uGuideTex.value.image.data);
     }
-    (window as any).__a28Snap = new Float32Array(data); tex.needsUpdate = true;
-    const bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
-    const dig = await crypto.subtle.digest("SHA-1", bytes); const sha1 = Array.from(new Uint8Array(dig)).map((x) => x.toString(16).padStart(2, "0")).join("");
-    const scene = (window as any).__openClinXrDebugScene; const prev = scene.onBeforeRender;
-    scene.onBeforeRender = function (this: any, r: any, s: any, c: any, ...rest: any[]) {
-      const out = prev && prev.call(this, r, s, c, ...rest);
-      const snap = (window as any).__a28Snap;
-      if (snap) { strand.traverse((o: any) => { if (o.isMesh && o.material?.uniforms?.uGuideTex) { const d = o.material.uniforms.uGuideTex.value.image.data; if (d.length === snap.length) { d.set(snap); o.material.uniforms.uGuideTex.value.needsUpdate = true; } } }); }
-      return out;
-    };
-    return { sha1, width: tex.image.width, height: tex.image.height };
-  }, frozenBin ? frozenBin.toString("base64") : "");
-  if ((snapResult as any)?.error) throw new Error(`guide snapshot: ${(snapResult as any).error}`);
-  if (frozenSha1 && snapResult.sha1 !== frozenSha1) throw new Error(`snapshot sha1 ${snapResult.sha1} != frozen bin ${frozenSha1} — refusing drifted freeze`);
+    try {
+      const installed = api.installFrozenGuides({
+        guides,
+        expectedSha1: args.expectedSha1,
+        capsulesPacked: args.capsulesPacked ?? undefined,
+        groomMatrixWorld: args.groomMatrixWorld ?? undefined,
+        bodyProjection: args.bodyProjection ?? undefined,
+      });
+      return { sha1: installed.sha1, densityGuideSha1: installed.densityGuideSha1, guideRevision: installed.guideRevision, densityRevision: installed.densityRevision, diagnostics: api.diagnostics() };
+    } catch (e) {
+      return { error: String((e as Error)?.message ?? e) };
+    }
+  }, installArgs);
+  if ((snapResult as any)?.error) throw new Error(`frozen install: ${(snapResult as any).error}`);
+  if (frozenSha1 && snapResult.sha1 !== frozenSha1) throw new Error(`installed sha1 ${snapResult.sha1} != frozen bin ${frozenSha1} — refusing drifted freeze`);
+  if (snapResult.densityGuideSha1 !== snapResult.sha1) throw new Error(`density provenance mismatch: densityGuideSha1 ${snapResult.densityGuideSha1} != drawn ${snapResult.sha1} — refusing incoherent freeze`);
   frozenSha1 = snapResult.sha1;
-  await writeFile(path.join(out, "frozen-guides.json"), JSON.stringify({ sha1: frozenSha1, source: guidesBinPath || (frozenBin ? "freeze-export" : "live-snapshot"), bytes: frozenBin?.byteLength ?? null }, null, 1));
-  console.log("snapshot", JSON.stringify(snapResult));
+  await writeFile(path.join(out, "frozen-guides.json"), JSON.stringify({ sha1: frozenSha1, source: guidesBinPath || (frozenBin ? "freeze-export" : "live-snapshot"), bytes: frozenBin?.byteLength ?? null, densityGuideSha1: snapResult.densityGuideSha1, guideRevision: snapResult.guideRevision, densityRevision: snapResult.densityRevision, capsulesInstalled: !!installArgs.capsulesPacked, groomInstalled: !!installArgs.groomMatrixWorld }, null, 1));
+  console.log("frozen install", JSON.stringify({ sha1: snapResult.sha1, densityGuideSha1: snapResult.densityGuideSha1, densityRevision: snapResult.densityRevision }));
+
+  // A29 scalp diagnostics (S1 controls): hide the scalp proxy, or show it alone.
+  const hideScalp = process.env.A28_HIDE_SCALP === "1" || process.env.A29_HIDE_SCALP === "1";
+  const scalpOnly = process.env.A28_SCALP_ONLY === "1" || process.env.A29_SCALP_ONLY === "1";
+  if (hideScalp || scalpOnly) {
+    const scalpInfo: any = await page.evaluate(({ hide, only }: { hide: boolean; only: boolean }) => {
+      const strand = (window as any).__h.strand; let scalpHidden = 0, ribbonsHidden = 0, scalpSeen = false;
+      strand.traverse((o: any) => {
+        if (!o.isMesh) return;
+        if (o.name === "strand_hair_scalp") { scalpSeen = true; if (hide) { o.visible = false; scalpHidden++; } }
+        else if (only && o.material?.uniforms?.uGuideTex) { o.visible = false; ribbonsHidden++; }
+      });
+      return { scalpSeen, scalpHidden, ribbonsHidden };
+    }, { hide: hideScalp, only: scalpOnly });
+    console.log("scalp diagnostic", JSON.stringify({ hideScalp, scalpOnly, ...scalpInfo }));
+    await writeFile(path.join(out, "scalp-mode.json"), JSON.stringify({ hideScalp, scalpOnly, ...scalpInfo }, null, 1));
+  }
   if (MATCHED_RT) {
     // Stop the app loop NOW (before per-view camera work): every HDRI canvas
     // frame is a full env-sample strand render; queued canvas frames would
@@ -174,6 +231,15 @@ try {
   }
 
   const shotPNG = async (file: string) => {
+    // A29: drain the GPU queue before screenshot. Advanced rear frames take
+    // seconds of GPU time (probe5: 16.9s native pre saturation-exit, 7.8s
+    // after); a compositor screenshot taken mid-frame captured
+    // black/magenta incomplete buffers even though the rendered pixels were
+    // correct (verified by synchronous readPixels). Stop the RAF loop once
+    // (it otherwise keeps submitting frames that race the screenshot), then
+    // a manual render through the same patched pass + a 1px readback stalls
+    // until presentation.
+    await page.evaluate(`(()=>{const r=window.__h?.r;const scene=window.__openClinXrDebugScene;const cam=window.__openClinXrDebugHoldCamera;if(!r||!scene||!cam)return;try{if(!window.__a29LoopStopped){window.__a29LoopStopped=true;r.setAnimationLoop(null);}r.render(scene,cam);const gl=r.getContext();const px=new Uint8Array(4);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);}catch(e){}})()`);
     await page.screenshot({ path: file, timeout: Number(process.env.A28_SCREENSHOT_TIMEOUT_MS || 60000) });
   };
 
@@ -223,8 +289,13 @@ try {
       return{cam_pos:c.position.toArray().map(x=>+x.toFixed(5)),cam_quat:c.quaternion.toArray().map(x=>+x.toFixed(6)),fov:c.fov,
         cam_matrixWorld:c.matrixWorld.elements.map(x=>+x.toFixed(8)),cam_projection:c.projectionMatrix.elements.map(x=>+x.toFixed(8)),
         diagnostics:(strand.userData?.strandHairDiagnostics??null),advancedFailed:failed,guidesSha1:${JSON.stringify(frozenSha1)},
+        flexAngleDeg:(()=>{const nq=window.__flexNeutralHeadQuat;if(!nq)return null;const Q=h.bone.quaternion.constructor;const cur=h.bone.getWorldQuaternion(new Q());const neu=new Q(nq[0],nq[1],nq[2],nq[3]);return +(cur.angleTo(neu)*180/Math.PI).toFixed(3)})(),
         bone_matrix:b.matrixWorld.elements.map(x=>+(x).toFixed(6)),strand_matrix:strand.matrixWorld.elements.map(x=>+(x).toFixed(6)),lodMeshes:(()=>{const a=[];strand.traverse(o=>{if(o.isMesh&&o.material?.uniforms?.uGuideTex)a.push({visible:o.visible,instanceCount:o.geometry.instanceCount})});return a})(),landmarks:out}})()`);
     res.push({ kind: "strand", d, view, ...shot });
+    if (flexDeg) {
+      const fa = Number((shot as any).flexAngleDeg);
+      if (!(fa >= 11 && fa <= 13)) throw new Error(`flex draw-time head angle ${fa}deg (view ${view}) outside 12±1 — refusing neutral-pose capture`);
+    }
     console.log(JSON.stringify({ view, cam_pos: shot.cam_pos, diag: shot.diagnostics?.activeShading, failed: shot.advancedFailed, densityRev: shot.diagnostics?.densityRevision, densityGuideRev: shot.diagnostics?.densityGuideRevision }));
 
     // App-geometry landmarks for the canonical registration check (root/mid/tip
@@ -369,7 +440,7 @@ try {
       await shotPNG(path.join(out, `d${d}-${view}-strand.png`));
       if (SHADING === "advanced" && CONTROLS !== "none") {
         const ctlList = CONTROLS === "full"
-          ? ["noshadow", "notrans", "noskull", "visoff", "directonly", "ambientonly", "reflectiononly", "transmissiononly", "odmap", "skullmap", "ambvis", "mask"]
+          ? ["noshadow", "notrans", "noskull", "visoff", "directonly", "ambientonly", "reflectiononly", "transmissiononly", "odmap", "skullmap", "ambvis", "bodyvis", "skullbody", "mask"]
           : ["noshadow", "notrans"];
         const ctlCode: Record<string, string> = {
           noshadow: `o.material.uniforms["uSelfShadowOn"].value=0`,
@@ -383,6 +454,8 @@ try {
           odmap: `o.material.uniforms["uDebugModeAdv"].value=5`,
           skullmap: `o.material.uniforms["uDebugModeAdv"].value=6`,
           ambvis: `o.material.uniforms["uDebugModeAdv"].value=7`,
+          bodyvis: `o.material.uniforms["uDebugModeAdv"].value=8`,
+          skullbody: `o.material.uniforms["uDebugModeAdv"].value=9`,
           mask: `o.material.uniforms["uDebugModeAdv"].value=11`,
         };
         const restoreCode: Record<string, string> = {
@@ -397,6 +470,8 @@ try {
           odmap: `o.material.uniforms["uDebugModeAdv"].value=0`,
           skullmap: `o.material.uniforms["uDebugModeAdv"].value=0`,
           ambvis: `o.material.uniforms["uDebugModeAdv"].value=0`,
+          bodyvis: `o.material.uniforms["uDebugModeAdv"].value=0`,
+          skullbody: `o.material.uniforms["uDebugModeAdv"].value=0`,
           mask: `o.material.uniforms["uDebugModeAdv"].value=0`,
         };
         for (const ctl of ctlList) {
@@ -411,16 +486,37 @@ try {
     }
   }
 
-  // A28 S4: consecutive resolved frames during a small camera movement.
+  // A28 S4 / A29 fix: consecutive resolved frames during a small camera
+  // movement. Each offset is applied ABSOLUTELY from the cloned original
+  // transform (A28 accumulated position.x += off, so frames 0/2 collided);
+  // orientation stays fixed and every position is recorded.
   const motionFrames = Number(process.env.A28_MOTION_FRAMES || 0);
   if (motionFrames > 0 && !MATCHED_RT) {
+    const motionRecords: any[] = [];
     for (let i = 0; i < motionFrames; i++) {
       const off = (i - (motionFrames - 1) / 2) * 0.006;
-      await page.evaluate(`(()=>{const c=window.__openClinXrDebugHoldCamera;const o=${off};c.position.x+=o;c.updateMatrixWorld(true);window.__openClinXrDebugHoldCamera=c})()`);
+      const rec: any = await page.evaluate(({ off }: { off: number }) => {
+        const c = window.__openClinXrDebugHoldCamera;
+        if (!window.__a29CamOrig) {
+          const right = new (c.position.constructor)(1, 0, 0).applyQuaternion(c.quaternion);
+          window.__a29CamOrig = { pos: c.position.toArray(), quat: c.quaternion.toArray(), right: right.toArray() };
+        }
+        const o = window.__a29CamOrig;
+        c.position.set(o.pos[0] + o.right[0] * off, o.pos[1] + o.right[1] * off, o.pos[2] + o.right[2] * off);
+        c.quaternion.set(o.quat[0], o.quat[1], o.quat[2], o.quat[3]);
+        c.updateMatrixWorld(true);
+        window.__openClinXrDebugHoldCamera = c;
+        return { position: c.position.toArray(), quaternion: c.quaternion.toArray(), origPosition: o.pos, right: o.right };
+      }, { off });
+      motionRecords.push({ frame: i, offsetM: off, ...rec });
       await page.waitForTimeout(350);
       await shotPNG(path.join(out, `motion-${String(i).padStart(2, "0")}.png`));
-      res.push({ kind: "motion", frame: i, camOffsetX: off } as any);
+      res.push({ kind: "motion", frame: i, camOffsetM: off, camOffsetX: off, camPosition: rec.position, camQuaternion: rec.quaternion } as any);
     }
+    const positions = motionRecords.map((r: any) => r.position.join(","));
+    if (new Set(positions).size !== positions.length) throw new Error(`motion: duplicate camera positions ${JSON.stringify(positions)} — refusing`);
+    await writeFile(path.join(out, "motion.json"), JSON.stringify({ frames: motionRecords, distinctPositions: new Set(positions).size }, null, 1));
+    await page.evaluate(`(()=>{const c=window.__openClinXrDebugHoldCamera;const o=window.__a29CamOrig;if(o){c.position.set(o.pos[0],o.pos[1],o.pos[2]);c.quaternion.set(o.quat[0],o.quat[1],o.quat[2],o.quat[3]);c.updateMatrixWorld(true);}})()`);
   }
   await writeFile(path.join(out, "bench.json"), JSON.stringify(res, null, 1));
   if (!frozen && camPath) await writeFile(camPath, JSON.stringify(recorded, null, 1));

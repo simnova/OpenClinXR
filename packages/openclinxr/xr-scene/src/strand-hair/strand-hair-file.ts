@@ -472,7 +472,59 @@ function blurHairDensity(
  * so its hard surface cannot alias against thin, sleek hair layers. Density is converted to
  * transmittance exp(-k*depth) along six axes with prefix sums in linear time.
  */
-export function bakeHairOcclusion(data: StrandHairData, guidesOverride?: Float32Array): HairOcclusion {
+/**
+ * A29: optional body-capsule projection for the RAW (advanced-only) deposit.
+ * The shader raymarches the raw grid from body-projected strand positions
+ * (hairStrandPoint includes hairProjectBody) and the harness canonical
+ * points are body-projected, so raw deposits land on the projected segment
+ * midpoints. The coarse grids keep their historic unprojected deposits
+ * (legacy path unchanged).
+ */
+export type HairOcclusionRawProjection = {
+  capsulesPacked: ArrayLike<number>;
+  enabled: boolean;
+};
+
+/** Mirror of the shader's hairProjectBody (two passes over <=6 capsules). */
+export function projectPointOutOfCapsules(
+  p: [number, number, number],
+  capsulesPacked: ArrayLike<number>,
+): [number, number, number] {
+  let [x, y, z] = p;
+  const count = Math.min(6, Math.floor(capsulesPacked.length / 7));
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 0; i < count; i++) {
+      const o = i * 7;
+      const ax = capsulesPacked[o] as number, ay = capsulesPacked[o + 1] as number, az = capsulesPacked[o + 2] as number;
+      const bx = capsulesPacked[o + 3] as number, by = capsulesPacked[o + 4] as number, bz = capsulesPacked[o + 5] as number;
+      const radius = capsulesPacked[o + 6] as number;
+      const abx = bx - ax, aby = by - ay, abz = bz - az;
+      const ab2 = abx * abx + aby * aby + abz * abz;
+      const u = ab2 > 1e-12
+        ? Math.min(Math.max(((x - ax) * abx + (y - ay) * aby + (z - az) * abz) / ab2, 0), 1) : 0;
+      const qx = ax + abx * u, qy = ay + aby * u, qz = az + abz * u;
+      let dx = x - qx, dy = y - qy, dz = z - qz;
+      let dl = Math.hypot(dx, dy, dz);
+      if (dl < radius) {
+        if (dl < 1e-8) {
+          if (Math.abs(abx) < Math.abs(aby)) { dx = 0; dy = -abz; dz = aby; }
+          else { dx = -abz; dy = 0; dz = abx; }
+          dl = Math.max(Math.hypot(dx, dy, dz), 1);
+        }
+        x = qx + dx * (radius / dl);
+        y = qy + dy * (radius / dl);
+        z = qz + dz * (radius / dl);
+      }
+    }
+  }
+  return [x, y, z];
+}
+
+export function bakeHairOcclusion(
+  data: StrandHairData,
+  guidesOverride?: Float32Array,
+  rawProjection?: HairOcclusionRawProjection,
+): HairOcclusion {
   if (guidesOverride && guidesOverride.length !== data.guides.length) {
     fail(`guides override length ${guidesOverride.length} != guide floats ${data.guides.length}`);
   }
@@ -494,18 +546,26 @@ export function bakeHairOcclusion(data: StrandHairData, guidesOverride?: Float32
   const volFine = densityCell * densityCell * densityCell;
   const at = (x: number, y: number, z: number): number => (z * ny + y) * nx + x;
   const atFine = (x: number, y: number, z: number): number => (z * fny + y) * fnx + x;
-  const deposit = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, w: number): void => {
+  const deposit = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, w: number, rawW?: number): void => {
     const len = Math.hypot(bx - ax, by - ay, bz - az);
     if (!(len > 0)) return;
     const mx = (ax + bx) / 2;
     const my = (ay + by) / 2;
     const mz = (az + bz) / 2;
     // A27 raw density: full segment weight into the nearest fine cell only.
+    // A29: the raw (advanced-only) grid takes the harness-canonical diameter
+    // (baseWidth * lod0 widthScale * childWidthScale * tip taper, uncapped),
+    // matching build_canonical.py's radius formula; the coarse grid above
+    // keeps its capped constant width so the legacy path is unchanged.
     {
-      const ix = Math.min(fnx - 1, Math.max(0, Math.floor((mx - (min[0] as number)) / densityCell)));
-      const iy = Math.min(fny - 1, Math.max(0, Math.floor((my - (min[1] as number)) / densityCell)));
-      const iz = Math.min(fnz - 1, Math.max(0, Math.floor((mz - (min[2] as number)) / densityCell)));
-      rhoRaw[atFine(ix, iy, iz)] = (rhoRaw[atFine(ix, iy, iz)] as number) + (len * w) / volFine;
+      let rx = mx, ry = my, rz = mz;
+      if (rawProjection?.enabled) {
+        [rx, ry, rz] = projectPointOutOfCapsules([mx, my, mz], rawProjection.capsulesPacked);
+      }
+      const ix = Math.min(fnx - 1, Math.max(0, Math.floor((rx - (min[0] as number)) / densityCell)));
+      const iy = Math.min(fny - 1, Math.max(0, Math.floor((ry - (min[1] as number)) / densityCell)));
+      const iz = Math.min(fnz - 1, Math.max(0, Math.floor((rz - (min[2] as number)) / densityCell)));
+      rhoRaw[atFine(ix, iy, iz)] = (rhoRaw[atFine(ix, iy, iz)] as number) + (len * (rawW ?? w)) / volFine;
     }
     // Trilinear splat about cell centres: nearest-cell binning of segments
     // thinner than a cell aliases into concentric light/dark bands on a sleek
@@ -543,38 +603,52 @@ export function bakeHairOcclusion(data: StrandHairData, guidesOverride?: Float32
     const n = Math.min(total, OCCLUSION_SAMPLES);
     const scale = total / Math.max(n, 1);
     const step = Math.max(1, Math.floor(data.pointsPerGuide / 32));
+    const rawBase = data.baseWidth * (lod0 ? lod0.widthScale : 1);
     for (let s = 0; s < n; s++) {
       const g = Math.min(total - 1, Math.floor((s * total) / n));
       let px = 0;
       let py = 0;
       let pz = 0;
+      let pi = 0;
       let first = true;
       for (let i = 0; i < data.pointsPerGuide; i += step) {
         const b = (g * data.pointsPerGuide + i) * 4;
         const x = garr[b] as number;
         const y = garr[b + 1] as number;
         const z = garr[b + 2] as number;
-        if (!first) deposit(px, py, pz, x, y, z, width * scale);
+        if (!first) {
+          const tMid = ((pi + i) / 2) / Math.max(1, data.pointsPerGuide - 1);
+          const taper = 1 + (data.tipWidth - 1) * tMid;
+          deposit(px, py, pz, x, y, z, width * scale, rawBase * taper * scale);
+        }
         px = x;
         py = y;
         pz = z;
+        pi = i;
         first = false;
       }
       const b = (g * data.pointsPerGuide + data.pointsPerGuide - 1) * 4;
-      deposit(px, py, pz, garr[b] as number, garr[b + 1] as number, garr[b + 2] as number, width * scale);
+      const tTail = ((pi + data.pointsPerGuide - 1) / 2) / Math.max(1, data.pointsPerGuide - 1);
+      deposit(px, py, pz, garr[b] as number, garr[b + 1] as number, garr[b + 2] as number, width * scale,
+        rawBase * (1 + (data.tipWidth - 1) * tTail) * scale);
     }
   } else {
     const total = lod0.strands;
     const n = Math.min(data.childCount, OCCLUSION_SAMPLES);
     const scale = total / Math.max(n, 1);
+    const rawBase = data.baseWidth * lod0.widthScale;
     for (let s = 0; s < n; s++) {
       const c = Math.min(data.childCount - 1, Math.floor((s * data.childCount) / n));
+      const childW = data.childWidthScale?.[c] ?? 1;
       let prev = childPoint(data, c, 0, guidesOverride);
       for (let i = 1; i <= OCCLUSION_STRAND_SAMPLES; i++) {
         const cur = childPoint(data, c, i / OCCLUSION_STRAND_SAMPLES, guidesOverride);
         // Per-child width scales deposits: finer baby hairs extinct less.
+        // Raw grid: harness-canonical tapered diameter at the segment midpoint.
+        const tMid = (i - 0.5) / OCCLUSION_STRAND_SAMPLES;
+        const taper = 1 + (data.tipWidth - 1) * tMid;
         deposit(prev[0], prev[1], prev[2], cur[0], cur[1], cur[2],
-          width * scale * (data.childWidthScale?.[c] ?? 1));
+          width * scale * childW, rawBase * childW * taper * scale);
         prev = cur;
       }
     }

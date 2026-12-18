@@ -13,6 +13,18 @@
  * and other scenes pass through untouched. Framebuffer incompleteness
  * disables the pass permanently (fail-visible in diagnostics, normal
  * rendering continues) rather than drawing a black quad.
+ *
+ * A29: the hi-res target is deliberately NON-multisampled (`samples: 0`,
+ * recorded in diagnostics) — subpixel coverage comes from the Gaussian
+ * resolve, not MSAA. Materials that relied on alpha-to-coverage against the
+ * canvas MSAA buffer therefore must not use it here (see the scalp mesh in
+ * strand-hair.ts, which now composites explicit fractional alpha and
+ * discards zero-coverage fragments). Lifecycle is refcounted: actors
+ * acquire/release through `acquireResolvedHairPass` /
+ * `releaseResolvedHairPass`; the last release restores the original
+ * `renderer.render` and disposes targets, materials and quad geometry.
+ * `ensureResolvedHairPass` remains the idempotent get-or-create used per
+ * frame and by tests.
  */
 
 import {
@@ -35,6 +47,10 @@ export type ResolvedHairFrameInfo = {
   scale: number;
   internalSize: [number, number];
   outputSize: [number, number];
+  /** MSAA samples on the hi-res target (0 by design — see header). */
+  hiSamples: number;
+  /** Live acquire() holders sharing this pass. */
+  refs: number;
   drawCalls: number;
   triangles: number;
   framebufferComplete: boolean | null;
@@ -82,15 +98,18 @@ type PassInner = {
   patched: boolean;
   inPass: boolean;
   disabled: boolean;
+  refs: number;
   hiRT: WebGLRenderTarget | null;
   linRT: WebGLRenderTarget | null;
   hiW: number; hiH: number; outW: number; outH: number;
   kernelScene: Scene | null;
   kernelCam: OrthographicCamera | null;
   kernelMat: ShaderMaterial | null;
+  kernelGeo: PlaneGeometry | null;
   screenScene: Scene | null;
   screenCam: OrthographicCamera | null;
   screenMat: MeshBasicMaterial | null;
+  screenGeo: PlaneGeometry | null;
   info: ResolvedHairFrameInfo;
 };
 
@@ -127,12 +146,14 @@ ${acc}
     depthWrite: false,
   });
   const quadScene = new Scene();
-  const quad = new Mesh(new PlaneGeometry(2, 2), mat);
+  const geo = new PlaneGeometry(2, 2);
+  const quad = new Mesh(geo, mat);
   quad.frustumCulled = false;
   quadScene.add(quad);
   pass.kernelScene = quadScene;
   pass.kernelCam = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   pass.kernelMat = mat;
+  pass.kernelGeo = geo;
 }
 
 function ensureTargets(pass: PassInner, outW: number, outH: number): void {
@@ -142,16 +163,24 @@ function ensureTargets(pass: PassInner, outW: number, outH: number): void {
   pass.hiRT?.dispose();
   pass.linRT?.dispose();
   pass.kernelMat?.dispose();
+  pass.kernelGeo?.dispose();
   pass.screenMat?.dispose();
-  pass.hiRT = new WebGLRenderTarget(hiW, hiH, { type: HalfFloatType });
+  pass.screenGeo?.dispose();
+  // samples: 0 explicit — the Gaussian resolve, not MSAA, carries subpixel
+  // coverage (A29 scalp regression: alpha-to-coverage materials must not
+  // depend on canvas MSAA sample masks against this target).
+  pass.hiRT = new WebGLRenderTarget(hiW, hiH, { type: HalfFloatType, samples: 0 });
   pass.hiRT.texture.minFilter = LinearFilter;
   pass.hiRT.texture.magFilter = LinearFilter;
-  pass.linRT = new WebGLRenderTarget(outW, outH, { type: HalfFloatType });
+  pass.linRT = new WebGLRenderTarget(outW, outH, { type: HalfFloatType, samples: 0 });
+  pass.info.hiSamples = pass.hiRT.samples;
   buildKernel(pass, outW, outH);
   pass.screenMat = new MeshBasicMaterial({ map: pass.linRT.texture });
   pass.screenScene = new Scene();
-  const quad = new Mesh(new PlaneGeometry(2, 2), pass.screenMat);
+  const screenGeo = new PlaneGeometry(2, 2);
+  const quad = new Mesh(screenGeo, pass.screenMat);
   quad.frustumCulled = false;
+  pass.screenGeo = screenGeo;
   pass.screenScene.add(quad);
   pass.screenCam = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   pass.hiW = hiW; pass.hiH = hiH; pass.outW = outW; pass.outH = outH;
@@ -159,23 +188,18 @@ function ensureTargets(pass: PassInner, outW: number, outH: number): void {
   pass.info.outputSize = [outW, outH];
 }
 
-/** Install (or return) the resolved pass for this scene+renderer. Idempotent. */
-export function ensureResolvedHairPass(scene: Scene, renderer: WebGLRenderer, scale: number): ResolvedHairPassState {
-  if (scale !== 2 && scale !== 3 && scale !== 4) {
-    throw new Error(`resolved hair: scale=${String(scale)} refused (need 2, 3 or 4) — refusing`);
-  }
-  let pass = passes.get(scene);
-  if (pass && pass.renderer === renderer && pass.scale === scale) return pass;
-  if (pass) disposeResolvedHairPass(scene);
-  pass = {
+function createPass(scene: Scene, renderer: WebGLRenderer, scale: number): PassInner {
+  const pass: PassInner = {
     scene, scale, renderer,
-    originalRender: renderer.render.bind(renderer),
-    patched: false, inPass: false, disabled: false,
+    // Unbound reference (restored verbatim on final release); every call
+    // site invokes it with .call(renderer, ...) to preserve `this`.
+    originalRender: renderer.render,
+    patched: false, inPass: false, disabled: false, refs: 0,
     hiRT: null, linRT: null, hiW: 0, hiH: 0, outW: 0, outH: 0,
-    kernelScene: null, kernelCam: null, kernelMat: null,
-    screenScene: null, screenCam: null, screenMat: null,
+    kernelScene: null, kernelCam: null, kernelMat: null, kernelGeo: null,
+    screenScene: null, screenCam: null, screenMat: null, screenGeo: null,
     info: {
-      scale, internalSize: [0, 0], outputSize: [0, 0], drawCalls: 0, triangles: 0,
+      scale, internalSize: [0, 0], outputSize: [0, 0], hiSamples: 0, refs: 0, drawCalls: 0, triangles: 0,
       framebufferComplete: null, glError: null, frames: 0, disabledReason: null,
     },
   };
@@ -232,12 +256,59 @@ export function ensureResolvedHairPass(scene: Scene, renderer: WebGLRenderer, sc
   return state;
 }
 
+function assertScale(scale: number): void {
+  if (scale !== 2 && scale !== 3 && scale !== 4) {
+    throw new Error(`resolved hair: scale=${String(scale)} refused (need 2, 3 or 4) — refusing`);
+  }
+}
+
+/**
+ * Install (or return) the resolved pass for this scene+renderer. Idempotent,
+ * does not change the refcount (per-frame calls and legacy/test callers).
+ * An incompatible existing pass with no holders is replaced; with holders
+ * it is refused rather than silently swapping another actor's pass.
+ */
+export function ensureResolvedHairPass(scene: Scene, renderer: WebGLRenderer, scale: number): ResolvedHairPassState {
+  assertScale(scale);
+  const existing = passes.get(scene);
+  if (existing && existing.renderer === renderer && existing.scale === scale) return existing;
+  if (existing && existing.refs > 0) {
+    throw new Error("resolved hair: incompatible pass already held for this scene (renderer/scale differ) — refusing to replace a held pass");
+  }
+  if (existing) disposeResolvedHairPass(scene);
+  const pass = createPass(scene, renderer, scale);
+  passes.set(scene, pass);
+  return pass;
+}
+
+/**
+ * A29 lifecycle: one holder's claim on the scene pass. Multiple advanced
+ * actors in one scene share the single compatible pass; each release
+ * decrements, and the final release restores ordinary rendering.
+ */
+export function acquireResolvedHairPass(scene: Scene, renderer: WebGLRenderer, scale: number): ResolvedHairPassState {
+  const pass = ensureResolvedHairPass(scene, renderer, scale) as PassInner;
+  pass.refs += 1;
+  pass.info.refs = pass.refs;
+  return pass;
+}
+
+/** Release one acquire() claim; the last release disposes the pass. */
+export function releaseResolvedHairPass(scene: Scene): void {
+  const pass = passes.get(scene);
+  if (!pass) return;
+  pass.refs = Math.max(0, pass.refs - 1);
+  pass.info.refs = pass.refs;
+  if (pass.refs === 0) disposeResolvedHairPass(scene);
+}
+
 /** Last-frame info for a scene's resolved pass, or null when none is installed. */
 export function resolvedHairPassInfo(scene: Scene): ResolvedHairFrameInfo | null {
   const pass = passes.get(scene);
   return pass ? { ...pass.info, internalSize: [...pass.info.internalSize] as [number, number], outputSize: [...pass.info.outputSize] as [number, number] } : null;
 }
 
+/** Force-dispose a scene's pass regardless of holders (tests, renderer teardown). */
 export function disposeResolvedHairPass(scene: Scene): void {
   const pass = passes.get(scene);
   if (!pass) return;
@@ -246,5 +317,7 @@ export function disposeResolvedHairPass(scene: Scene): void {
   pass.hiRT?.dispose();
   pass.linRT?.dispose();
   pass.kernelMat?.dispose();
+  pass.kernelGeo?.dispose();
   pass.screenMat?.dispose();
+  pass.screenGeo?.dispose();
 }
