@@ -1,11 +1,11 @@
 
+import type { DurableAcceptedScenePlanRecord } from "./accepted-scene-plan-record.js";
 import {
   acknowledgmentBindsPlan,
   compareScenePlanEvidence,
-  type DurableAcceptedScenePlanRecord,
   type ObservedScenePlanEvidence,
   type ScenePlanEvidenceConflict,
-} from "./accepted-scene-plan-evidence-mod.js";
+} from "./scene-plan-admission-comparison.js";
 import type { ObservedApproachGeometry } from "./case-approach-intent-mod.js";
 import type { MeasuredObstacle } from "./bedside-clearance.js";
 import {
@@ -200,7 +200,7 @@ export function reopenFrozenScene(
   // (`@openclinxr/session-state/accepted-scene-plan`) turns an untrusted candidate into one of
   // absent / malformed / wrong_schema / ok, and only an `ok` record reaches here. That is not a
   // convenience: this module cannot import that package (see the note on the pinned record type in
-  // `accepted-scene-plan-evidence.ts`), and re-implementing the validation here would be the second
+  // `accepted-scene-plan-record.ts`), and re-implementing the validation here would be the second
   // declaration of a contract that already has an owner.
   //
   // What is NOT delegated is the pair of properties a permissive validator could wave through and

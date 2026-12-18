@@ -1,4 +1,4 @@
-import type { DurableAcceptedScenePlanRecord } from "./accepted-scene-plan-evidence-mod.js";
+import type { DurableAcceptedScenePlanRecord } from "./accepted-scene-plan-record.js";
 import { geometryRevisionDigest, type ObservedApproachGeometry } from "./case-approach-intent-mod.js";
 import { CASE_FROZEN_SCENE_PLANS } from "./case-frozen-scene-plans.js";
 import { observedRoomIsReadyToJudge, observedRoomLoadFailure } from "./encounter-bundle-admission-observed-room-mod.js";
@@ -51,9 +51,11 @@ import type { LearnerRuntimeAssetBundle } from "./runtime-bundles.js";
  * take "the runtime reopens the plan" to mean the runtime re-verified the bytes. It did not.
  *
  * VERIFIED, NOT VOUCHED. A consumer that claims these bytes match disk is asserting something this
- * path never measured. Use `verifyCommittedScenePlanAgainstDisk` (below), which rehashes the four
- * selected GLBs off disk, before claiming the committed record's digests describe the files. The
- * behavior test drives that check, so a committed record that drifted from its own assets fails.
+ * path never measured. Use `verifyCommittedScenePlanAgainstDisk`
+ * (`@openclinxr/asset-registry/scene-plan-disk-verification`, the verification remainder surface
+ * S6 split out of this entry), which rehashes the four selected GLBs off disk, before claiming the
+ * committed record's digests describe the files. The behavior test drives that check, so a
+ * committed record that drifted from its own assets fails.
  *
  * claimScope: admission of one frozen plan against one bundle and, when observed, one room.
  * notEvidenceFor: byte identity of the bound assets in a browser, clinical validity, or that the
@@ -241,11 +243,6 @@ export {
   inspectPinnedBundleIdentity,
   inspectBundleEligibility,
 } from "./bundle-inspection.js";
-
-export {
-  verifyCommittedScenePlanAgainstDisk,
-  type CommittedScenePlanDiskCheck,
-} from "./scene-plan-disk-verification.js";
 
 /**
  * The call the SHIPPED FRAME LOOP makes, once per unresolved plan.

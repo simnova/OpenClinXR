@@ -31,8 +31,8 @@ import {
   admitFrozenScenePlanForObservedScene,
   carriedAcceptedScenePlan,
   stationIdForSceneClosureScenario,
-  verifyCommittedScenePlanAgainstDisk,
 } from "@openclinxr/asset-registry/encounter-bundle-admission";
+import { verifyCommittedScenePlanAgainstDisk } from "@openclinxr/asset-registry/scene-plan-disk-verification";
 import { reopenFrozenScene } from "@openclinxr/asset-registry/frozen-scene-replay";
 import { resolveBedsideLayoutFromSeed } from "@openclinxr/asset-registry/layout-solve";
 import { createEdChestPainLocalLearnerRuntimeAssetBundle, createEdChestPainRuntimeSceneManifest } from "@openclinxr/asset-registry/runtime-bundles";
@@ -770,7 +770,7 @@ describe("the normal consumer replays and invalidates the frozen scene", () => {
       readFileSync(repoPath("packages/openclinxr/session-state/src/accepted-scene-plan-mod.ts"), "utf8"),
     );
     const pinnedFields = declaredFields(
-      readFileSync(repoPath("packages/openclinxr/asset-registry/src/accepted-scene-plan-evidence-mod.ts"), "utf8"),
+      readFileSync(repoPath("packages/openclinxr/asset-registry/src/accepted-scene-plan-record.ts"), "utf8"),
     );
     expect(durableFields.length).toBeGreaterThanOrEqual(14);
     expect(pinnedFields).toEqual(durableFields);

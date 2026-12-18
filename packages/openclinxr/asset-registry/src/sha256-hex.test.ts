@@ -19,7 +19,7 @@
  */
 import { createHash, randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { verifyCommittedScenePlanAgainstDisk } from "./encounter-bundle-admission.js";
+import { verifyCommittedScenePlanAgainstDisk } from "./scene-plan-disk-verification.js";
 
 const NIST = [
   ["", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"],

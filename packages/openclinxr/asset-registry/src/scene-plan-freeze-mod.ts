@@ -1,9 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
-import type {
-  DurableAcceptedScenePlanRecord,
-  ObservedScenePlanEvidence,
-} from "./accepted-scene-plan-evidence-mod.js";
+import type { DurableAcceptedScenePlanRecord } from "./accepted-scene-plan-record.js";
+import type { ObservedScenePlanEvidence } from "./scene-plan-admission-comparison.js";
 import { canonicalJson } from "./canonical-json.js";
 import { ACCEPTED_SCENE_PLAN_SCHEMA_VERSION } from "./frozen-scene-replay-mod.js";
 
@@ -93,7 +91,7 @@ export type FreezeScenePlanInput = {
    * `acceptedScenePlanProblems` from `@openclinxr/session-state/accepted-scene-plan`.
    *
    * REQUIRED, not optional, and that is the whole design of it. This package cannot import the
-   * durable owner (see the pinned record type in `accepted-scene-plan-evidence.ts`), and a freeze
+   * durable owner (see the pinned record type in `accepted-scene-plan-record.ts`), and a freeze
    * that graded its own output against its own idea of well-formed would be the producer marking its
    * own work. Making the parameter mandatory forces every caller to wire the durable boundary in,
    * so the record that gets persisted has been judged by the module that owns persistence.

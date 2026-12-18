@@ -8,5 +8,4 @@ export {
   inspectPinnedBundleIdentity,
   type ScenePlanAdmission,
   stationIdForSceneClosureScenario,
-  verifyCommittedScenePlanAgainstDisk,
 } from "./encounter-bundle-admission-mod.js";

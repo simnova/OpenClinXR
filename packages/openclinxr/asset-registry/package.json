@@ -129,6 +129,11 @@
       "types": "./dist/encounter-bundle-admission.d.ts",
       "default": "./dist/encounter-bundle-admission.js"
     },
+    "./scene-plan-disk-verification": {
+      "openclinxr-source": "./src/scene-plan-disk-verification-entry.ts",
+      "types": "./dist/scene-plan-disk-verification-entry.d.ts",
+      "default": "./dist/scene-plan-disk-verification-entry.js"
+    },
     "./case-frozen-scene-plans": {
       "openclinxr-source": "./src/case-frozen-scene-plans.ts",
       "types": "./dist/case-frozen-scene-plans.d.ts",

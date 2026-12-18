@@ -1,4 +1,4 @@
-import type { DurableAcceptedScenePlanRecord } from "./accepted-scene-plan-evidence-mod.js";
+import type { DurableAcceptedScenePlanRecord } from "./accepted-scene-plan-record.js";
 import { canonicalJson } from "./canonical-json.js";
 import type { ObservedApproachGeometry } from "./case-approach-intent-mod.js";
 import { resolveCaseOwnedScenePlan } from "./case-owned-scene-plan-mod.js";

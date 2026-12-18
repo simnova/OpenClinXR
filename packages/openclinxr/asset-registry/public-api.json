@@ -109,8 +109,7 @@
       "carriedAcceptedScenePlan",
       "inspectBundleEligibility",
       "inspectPinnedBundleIdentity",
-      "stationIdForSceneClosureScenario",
-      "verifyCommittedScenePlanAgainstDisk"
+      "stationIdForSceneClosureScenario"
     ],
     "./environment-zone-templates": [
       "FAMILY_CHAIR",
@@ -191,6 +190,9 @@
       "canonicalJson",
       "freezeAcceptedScenePlan",
       "observeScenePlanEvidence"
+    ],
+    "./scene-plan-disk-verification": [
+      "verifyCommittedScenePlanAgainstDisk"
     ]
   }
 }

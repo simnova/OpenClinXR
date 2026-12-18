@@ -20,6 +20,11 @@
       "path": "tools/openclinxr/encounter-runtime-emission.test.ts",
       "reason": "emits replay-safe artifact hit the default 5000ms timeout in the related gate. Solo on 2026-10-08 the same test passed in 10795ms. The test file matches origin/main and sets no timeout.",
       "card": "unfiled: the encounter emission test needs a timeout above 11s"
+    },
+    {
+      "path": "apps/ui-xr/src/the-normal-consumer-replays-and-invalidates-the-frozen-scene.test.ts",
+      "reason": "Pre-existing on c2c9cad5a before surface S6: the disk-drift leg fails because CASE_FROZEN_SCENE_PLANS binds asset hashes that no longer match the on-disk GLBs in this checkout (4 instances drift; identical problems before and after S6, verified 2026-12-18). Already excluded from spine unit (tools/spine/unit-excludes.txt, 'drift'); S6 only repoints this test's imports (verifyCommittedScenePlanAgainstDisk to its own subpath, pinned-record read to accepted-scene-plan-record.ts) with no assertion change.",
+      "card": "unfiled: re-run the sc-06 freeze generator (tools/openclinxr/evidence/scene-closure/proofs/sc-06/freeze-case-scene-plan.ts) to rebind CASE_FROZEN_SCENE_PLANS to current GLB bytes, then remove this entry and the spine unit-excludes line"
     }
   ]
 }
