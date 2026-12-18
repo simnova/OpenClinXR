@@ -313,6 +313,9 @@
     "apps/ui-xr": {
       "ignoreDependencies": ["@openclinxr/xr-capacity"]
     },
+    "packages/openclinxr/stations/face-realism": {
+      "entry": ["src/run-case.ts"]
+    },
     "packages/openclinxr/stations/humanoid-lod": {
       "entry": ["build.mjs", "asset/build.mjs", "room/build.mjs", "room/cast-profile.mjs", "room/rebuild-shipped.mjs", "bench/render-bench.mjs"]
     },
