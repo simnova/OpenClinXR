@@ -26,11 +26,32 @@ def gate(name, ok, detail, required=True):
 def crown_gate(p95, bin8, p95_limit, bin8_limit):
     return bool(p95 is not None and bin8 is not None and p95 <= p95_limit and bin8 <= bin8_limit)
 
-def decide_candidate(crown_png):
-    """Return (candidateId, rationale). C1 only on a clinic crown pass."""
+def preservation_regressions(studio, a35_measure):
+    """Regions passing in A35 G3 that fail in the candidate studio measure."""
+    regs = []
+    a35g3 = (a35_measure or {}).get("G3", {})
+    candg3 = (studio or {}).get("G3", {})
+    for key, g in a35g3.items():
+        cg = candg3.get(key)
+        if not cg:
+            regs.append(f"{key}:missing-in-candidate")
+            continue
+        for rn, rg in (g.get("regionalGates") or {}).items():
+            if rg.get("pass") and not (cg.get("regionalGates", {}).get(rn) or {}).get("pass"):
+                regs.append(f"{key}:{rn} ratioY A35={rg.get('ratioY')} cand={(cg.get('regionalGates', {}).get(rn) or {}).get('ratioY')}")
+    return regs
+
+def decide_candidate(crown_png, studio=None, a35_measure=None):
+    """Return (candidateId, rationale). C1 only on a clinic crown pass AND
+    preserved A35-passing G3 regions (pre-registered retention rule)."""
     c1 = crown_png.get("c1")
     if c1 and crown_gate(c1.get("p95AbsRowDiff"), c1.get("bin8Amplitude"), 1.50, 0.40):
-        return "c1", "C1 clinic crown passes original gate (P95<=1.50, bin8<=0.40)"
+        if studio is None:
+            return "c1", "C1 clinic crown passes original gate; studio preservation evidence pending"
+        regs = preservation_regressions(studio, a35_measure)
+        if regs:
+            return "c0", f"C1 crown passes but FAILS preservation rule ({'; '.join(regs)}); A35 production retained, C1 rejected"
+        return "c1", "C1 clinic crown passes original gate and preserves all A35-passing G3 regions"
     return "c0", "C1 does not pass the original crown gate (or absent); A35 production transport retained"
 
 def rel_le(value, limit):
@@ -47,8 +68,23 @@ def main():
     verdicts = {}
 
     crown_png = M.get("crownPng", {})
-    candidate, rationale = decide_candidate(crown_png)
+    studio = None
+    studio_path0 = E / "measure-a36-studio.json"
+    if studio_path0.exists():
+        studio = json.load(open(studio_path0))
+    a35_measure = None
+    if (R35 / "measure-a35.json").exists():
+        a35_measure = json.load(open(R35 / "measure-a35.json"))
+    candidate, rationale = decide_candidate(crown_png, studio, a35_measure)
     verdicts["candidate"] = {"id": candidate, "rationale": rationale}
+    if studio is not None and a35_measure is not None:
+        verdicts["candidatePreservationRegressions"] = preservation_regressions(studio, a35_measure)
+        # Required only when a correction is actually retained: when the
+        # regression correctly rejects it (candidate c0), this records the
+        # rejection evidence without double-counting it as a failure.
+        gates.append(gate("candidate.preservation", not verdicts["candidatePreservationRegressions"],
+                          verdicts["candidatePreservationRegressions"] or "all A35-passing G3 regions preserved at full precision",
+                          required=(candidate == "c1")))
 
     # --- rendered attribution ---
     recon = M.get("reconstruction", {})
@@ -91,11 +127,12 @@ def main():
 
     # --- source accounting ---
     src = M.get("sourceAccounting", {})
+    srccoll = M.get("sourceCollector", {})
     if src.get("missing"):
         gates.append(gate("sourceReconstruction", False, "missing source-accounting-a36.json"))
     else:
-        coll_ok = rel_le(src.get("sourceCollector", {}).get("maxAbsDiffVsProduction"), 1e-6)
-        gates.append(gate("source.collectorReplication", coll_ok, src.get("sourceCollector")))
+        coll_ok = rel_le(srccoll.get("maxAbsDiffVsProduction"), 1e-6)
+        gates.append(gate("source.collectorReplication", coll_ok, srccoll))
         for gl in ("c0", "c1"):
             g = src.get(gl)
             if not g:
@@ -112,8 +149,8 @@ def main():
             imb = (g.get("combinedEnergy") or {}).get("imbalanceRel") or []
             gates.append(gate(f"source.{gl}.combinedEnergy<=1%", bool(imb) and max(imb) <= 0.01, imb))
             nlight = len(g.get("perLight") or [])
-            gates.append(gate(f"source.{gl}.allLightsPresent", nlight == (src.get("sourceCollector") or {}).get("effective"),
-                              {"solved": nlight, "effective": (src.get("sourceCollector") or {}).get("effective")}))
+            gates.append(gate(f"source.{gl}.allLightsPresent", nlight == srccoll.get("effective"),
+                              {"solved": nlight, "effective": srccoll.get("effective")}))
 
     # --- OD evaluator (carried A35 by hash) + live correspondence (unverified) ---
     a35acc_path = R35 / "acceptance-a35.json"
@@ -162,7 +199,10 @@ def main():
                           {"a35DarkP95": (a35dark or {}).get("p95AbsRowDiff"), "a35DarkBin8": (a35dark or {}).get("bin8Amplitude"),
                            "measureSha256": carried.get("a35MeasureSha256")}))
     else:
-        gates.append(gate("crown.dark.candidate", False, "candidate dark clinic capture missing — required evidence"))
+        cd = M.get("crownCandidateDark") or {}
+        gates.append(gate("crown.dark.candidate", crown_gate(cd.get("p95AbsRowDiff"), cd.get("bin8Amplitude"), 3.75, 0.70),
+                          {"p95": cd.get("p95AbsRowDiff"), "bin8": cd.get("bin8Amplitude"),
+                           "note": "candidate dark from clinic-nurse-a36cand-dark (5mm default)" if cd else "candidate dark clinic capture missing — required evidence"}))
     bin8_cand = cand_crown.get("bin8Amplitude")
     red = (1 - bin8_cand / 1.70) if bin8_cand is not None else None
     gates.append(gate("periodicity.reduction>=70%vsA32bin8_1.70", rel_le(0.70, red) if red is not None else False,

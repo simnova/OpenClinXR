@@ -265,7 +265,7 @@ describe("A31 field coarsening and binning", () => {
     const base = { guideSha1: "g1", materialHash: "m1", lightingSignature: "l1", transformSignature: "t1" };
     const k = transportFieldCacheKey(base);
     expect(transportFieldCacheKey({ ...base })).toBe(k);
-    expect(transportFieldCacheKey({ ...base, cellM: 0.01 })).not.toBe(k);
+    expect(transportFieldCacheKey({ ...base, cellM: 0.005 })).not.toBe(k);
     expect(transportFieldCacheKey({ ...base, originShiftM: [-0.005, 0, 0] as [number, number, number] })).not.toBe(k);
     expect(transportFieldCacheKey({ ...base, originShiftM: [0, -0.005, 0] as [number, number, number] })).not.toBe(k);
     expect(transportFieldCacheKey({ ...base, originShiftM: [0, 0, -0.005] as [number, number, number] })).not.toBe(k);

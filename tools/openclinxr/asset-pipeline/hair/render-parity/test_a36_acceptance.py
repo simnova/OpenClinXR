@@ -29,6 +29,20 @@ def test_candidate_decision():
     assert cand == "c0"
 
 
+def test_preservation_rule_rejects_whorl_regression():
+    crown = {"c1": {"p95AbsRowDiff": 1.022, "bin8Amplitude": 0.183}}
+    a35 = {"G3": {"robert-runtimeVsCyclesStudio": {"regionalGates": {
+        "whorl": {"pass": True, "ratioY": 0.80020}, "lower": {"pass": True, "ratioY": 0.80228}}}}}
+    cand_bad = {"G3": {"robert-runtimeVsCyclesStudio": {"regionalGates": {
+        "whorl": {"pass": False, "ratioY": 0.79492}, "lower": {"pass": True, "ratioY": 0.80977}}}}}
+    cand, why = ACC.decide_candidate(crown, cand_bad, a35)
+    assert cand == "c0" and "preservation" in why
+    cand_ok = {"G3": {"robert-runtimeVsCyclesStudio": {"regionalGates": {
+        "whorl": {"pass": True, "ratioY": 0.801}, "lower": {"pass": True, "ratioY": 0.81}}}}}
+    cand, why = ACC.decide_candidate(crown, cand_ok, a35)
+    assert cand == "c1"
+
+
 def test_reconstruction_negative_detection():
     # Incorrect secondary reconstruction must be detected (>1% fails).
     assert ACC.rel_le(0.005, 0.01) is True

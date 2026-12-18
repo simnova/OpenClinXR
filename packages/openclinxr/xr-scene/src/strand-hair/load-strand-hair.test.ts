@@ -2,7 +2,8 @@ import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain
 import { describe, expect, it } from "vitest";
 import { resolveFibreMaterialFromPigment, selectSeededPigment } from "./fibre-material.js";
 import { requestedHairShading } from "./hair-shading-request.js";
-import { caseHairPigmentForActor, hostDrawsStrandHair, parseTransportCellParam, parseTransportShiftParam } from "./load-strand-hair.js";
+import { parseTransportCellParam, parseTransportShiftParam } from "./hair-shading-request.js";
+import { caseHairPigmentForActor, hostDrawsStrandHair } from "./load-strand-hair.js";
 
 const gpu = () => "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max)";
 const serverGpu = () => "NVIDIA GeForce RTX 4090/PCIe/SSE2";

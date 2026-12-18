@@ -222,7 +222,7 @@ export type StrandHairOptions = {
   /** A31: DO orders (default shared 8). */
   transportOrders?: number | undefined;
   /** A36: DO grid cell in metres sourced from the 5 mm fine field by
-   * conservative regridding (default TRANSPORT_CELL_M = 5 mm, A36). Ever
+   * conservative regridding (default TRANSPORT_CELL_M = 10 mm). Ever
    * other value must go through transportFieldCacheKey (stale guard). */
   transportCellM?: number | undefined;
   /** A36: DO grid origin shift in metres relative to the fine-grid origin
@@ -1827,7 +1827,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     throw new Error(`strand-hair: transportOrders ${String(transportOrders)} refused (need integer 0..64)`);
   }
   // A36: configured DO grid (cell + origin shift). Defaults preserve A35
-  // production exactly (5 mm, fine origin, A36); validated here so a bad
+  // production exactly (10 mm, fine origin); validated here so a bad
   // configuration fails at creation, and included in every cache key.
   const configuredTransportCellM = options.transportCellM ?? TRANSPORT_CELL_M;
   if (!Number.isFinite(configuredTransportCellM) || !(configuredTransportCellM > 0)) {
@@ -2006,7 +2006,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
   // A31: shared multiple-scattering field (advanced only). The DO solve runs
   // on the density grid baked by bakeHairOcclusion (5 mm shared convention,
   // world-metre deposits when a groom transform is supplied), coarsened to
-  // the configured transport grid (5 mm default, A36). Boundary radiance: HDRI env samples binned
+  // the configured transport grid (10 mm default). Boundary radiance: HDRI env samples binned
   // onto DO axes in env mode; otherwise the scene lights traversed at bake
   // time (ambient/hemisphere per axis; directional/point/spot impulses
   // binned by direction from the groom centre, E/Omega_bin). The field is

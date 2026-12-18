@@ -251,6 +251,32 @@ if REPEAT is not None and (REPEAT / "png/c0-combined.png").exists():
 else:
     result["repeatNoise"] = {"missing": True}
 
+# ---------- dark repeat noise (A35 production dark vs explicit-10mm repeat) ----------
+dark_rep_a = STORE / "r35/clinic-nurse-a35final-dark/d0.75-profile_p-strand.png"
+dark_rep_b = E / "clinic-nurse-a36-dark-c0/d0.75-profile_p-strand.png"
+if dark_rep_a.exists() and dark_rep_b.exists():
+    La, _ = A32.load_png_lum(dark_rep_a); Lb, _ = A32.load_png_lum(dark_rep_b)
+    dd = np.abs(La - Lb)
+    result["darkRepeatNoise"] = {
+        "a35DarkSha256": sha256(dark_rep_a), "repeatDarkSha256": sha256(dark_rep_b),
+        "denseMedian": float(np.median(dd[dense0])), "denseP95": float(np.percentile(dd[dense0], 95)),
+        "denseP99": float(np.percentile(dd[dense0], 99)), "denseMax": float(dd[dense0].max()),
+        "crownMedian": float(np.median(dd[crown_box & dense0])), "crownP95": float(np.percentile(dd[crown_box & dense0], 95)),
+        "crownP99": float(np.percentile(dd[crown_box & dense0], 99)), "crownMax": float(dd[crown_box & dense0].max()),
+        "fracBelow2A35": float((La[dense0] < 2).mean()), "fracBelow2Repeat": float((Lb[dense0] < 2).mean()),
+        "medianYa35": float(np.median(La[dense0])), "medianYRepeat": float(np.median(Lb[dense0])),
+    }
+    print("darkRepeat dense median/P95/max", result["darkRepeatNoise"]["denseMedian"], result["darkRepeatNoise"]["denseP95"], result["darkRepeatNoise"]["denseMax"])
+else:
+    result["darkRepeatNoise"] = {"missing": True, "a35": str(dark_rep_a), "repeat": str(dark_rep_b)}
+
+# candidate dark crown (5mm default runs) when present
+cand_dark = E / "clinic-nurse-a36cand-dark/d0.75-profile_p-strand.png"
+if cand_dark.exists():
+    cm = crown_metrics_png(cand_dark, "candidateDark")
+    result["crownCandidateDark"] = cm
+    print("candidateDark P95", cm["p95AbsRowDiff"], "bin8", cm["bin8Amplitude"])
+
 # ---------- source accounting (fragment sampling) ----------
 src_path = E / "source-accounting-a36.json"
 def sample_field(field_f32, grid, pos):
