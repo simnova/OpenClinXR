@@ -158,7 +158,7 @@ describe("The factory resolves actor placement from the case, not from the actor
     // and return them when present, ignoring the index-derived position.
 
     // This import will fail until the function signature is extended with case input
-    const mod = await import("../../../packages/openclinxr/asset-registry/src/actor-placement.js");
+    const mod = await import("@openclinxr/asset-registry/actor-placement");
     const fn = (mod as Record<string, unknown>)["generatedActorPlacement"] as Loose;
     expect(typeof fn).toBe("function");
 
@@ -385,7 +385,7 @@ describe("The factory resolves actor placement from the case, not from the actor
   });
 
   it("(4) headingRadians is populated when the case authors a facing, undefined when absent (never 0)", async () => {
-    const mod = await import("../../../packages/openclinxr/asset-registry/src/actor-placement.js");
+    const mod = await import("@openclinxr/asset-registry/actor-placement");
     const fn = (mod as Record<string, unknown>)["generatedActorPlacement"] as Loose;
     expect(typeof fn).toBe("function");
 

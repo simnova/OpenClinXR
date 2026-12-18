@@ -1,21 +1,19 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-
+import type {
+  ComplianceRegion,
+  GuardingTriggerEntry,
+  Habitus,
+  HabitusBodyRegion,
+  HabitusJoint,
+  JointLimit,
+} from "@openclinxr/physics-touch-contract";
 import {
   generatePhysicsConfigFromPhenotype,
   type PhenotypeBodyMechanics,
   type PhysicsConfigPhenotypeInput,
   type PhysicsConfigV1,
-} from "../../../packages/openclinxr/arena/physics-touch-contract/src/factory/physics-config-v1.js";
-
-import type {
-  Habitus,
-  ComplianceRegion,
-  GuardingTriggerEntry,
-  HabitusBodyRegion,
-  HabitusJoint,
-  JointLimit,
-} from "../../../packages/openclinxr/arena/physics-touch-contract/src/factory/habitus-tables.js";
+} from "@openclinxr/physics-touch-contract";
 
 // ---------------------------------------------------------------------------
 // Constants (mirror generated-human-rigging-artifacts.ts patterns)

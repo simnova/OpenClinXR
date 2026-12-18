@@ -6,6 +6,10 @@ import { cuesAdmissible, decodePcm16MonoWav as decodePcm16MonoWavPure, hasPrepar
 import type { Host, LiveSlot, OwnedSession, PreparedActorStartContext, PreparedEntry, PreparedIdentity } from "./actor-audio-types.js";
 import { mapRhubarbTrack } from "./viseme-cue-track.js";
 import { applyNamedSpeechVisemes } from "./viseme-runtime-wire.js";
+
+export { createAudioSpeechClock, createPlayback } from "./actor-audio-playback-clock.js";
+export { convertRhubarb, cuesAdmissible, decodePcm16MonoWav } from "./actor-audio-prepared-data.js";
+
 export function createActorAudioRuntime(options: { developmentFixture?: boolean; fixtureSearch?: string; caseAudio?: CaseAudioOptions } = {}) {
 const host: Host = {};
 const prepared = new Map<string, PreparedEntry>();

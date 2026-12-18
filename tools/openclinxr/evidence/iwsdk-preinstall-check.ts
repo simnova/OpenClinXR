@@ -8,7 +8,7 @@ import {
   evaluateIwsdkPreInstallPackageSelection,
   type IwsdkPackageSelection,
   type IwsdkPreInstallPackagePolicy,
-} from "../../../packages/openclinxr/arena/iwsdk-spike/src/index.js";
+} from "@openclinxr/iwsdk-spike";
 
 type CliOptions = {
   proposalPath?: string;

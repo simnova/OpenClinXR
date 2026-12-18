@@ -34,6 +34,16 @@ export type {
   PipelineCandidateIndex,
   PromotionRecord,
 } from "./pipeline-candidate.js";
+export {
+  buildCandidateId,
+  buildPipelineCandidateIndex,
+  deriveCandidateRole,
+  deriveManifestId,
+  joinPromotionStatus,
+  joinVisionScore,
+  PIPELINE_CANDIDATE_NOT_EVIDENCE_FOR,
+  summarizeRigging,
+} from "./pipeline-candidate.js";
 export type {
   AnnyLikePreflightReport,
   ModelVettingCandidate,

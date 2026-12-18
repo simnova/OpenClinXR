@@ -1,6 +1,7 @@
 import { createActorAudioRuntime } from "@openclinxr/xr-dialogue/actor-audio-runtime";
-export { createPlayback, createAudioSpeechClock } from "../../../packages/openclinxr/xr-dialogue/src/actor-audio-playback-clock.js";
-export { convertRhubarb, decodePcm16MonoWav, cuesAdmissible } from "../../../packages/openclinxr/xr-dialogue/src/actor-audio-prepared-data.js";
+
+export { convertRhubarb, createAudioSpeechClock, createPlayback, cuesAdmissible, decodePcm16MonoWav } from "@openclinxr/xr-dialogue/actor-audio-runtime";
+
 const environment = import.meta as ImportMeta & { env?: { DEV?: boolean } };
 let runtime = createActorAudioRuntime({ developmentFixture: environment.env?.DEV === true, fixtureSearch: "?openclinxrSpeakFixture=1" });
 export const installPreparedActorAudioRuntime = (input: Parameters<typeof runtime.diagnostics.installRuntime>[0]) => {

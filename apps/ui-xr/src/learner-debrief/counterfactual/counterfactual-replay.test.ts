@@ -1,4 +1,3 @@
-import { describe, expect, it } from "vitest";
 import {
   buildCounterfactualCheckpoint,
   buildCounterfactualDebrief,
@@ -7,7 +6,8 @@ import {
   type CounterfactualReleaseGate,
   type LearnerAttemptRecord,
   type ReviewedAlternative,
-} from "../../../../../packages/openclinxr/review-workflow/src/counterfactual-debrief/counterfactual-debrief.js";
+} from "@openclinxr/review-workflow/counterfactual-debrief";
+import { describe, expect, it } from "vitest";
 
 /**
  * Consumer-side tests for counterfactual replay in the learner debrief context.

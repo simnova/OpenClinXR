@@ -26,6 +26,7 @@ export {
   type EncounterRuntimeRoomProp,
   type EncounterRuntimeSceneManifest,
   evaluateEncounterRuntimeLearnerUseGate,
+  type GuardedRuntimeSelectorDisabledDecision,
   type LearnerRuntimeAssetBundle,
   type PedsHumanoidMaterializationHandoff,
   type RuntimeAssetKind,

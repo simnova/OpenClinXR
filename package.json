@@ -186,6 +186,7 @@
     "@openclinxr/mock-realtime-voice-server": "workspace:*",
     "@openclinxr/model-gateway": "workspace:*",
     "@openclinxr/model-vetting": "workspace:*",
+    "@openclinxr/physics-touch-contract": "workspace:*",
     "@openclinxr/png-measure": "workspace:*",
     "@openclinxr/rest": "workspace:*",
     "@openclinxr/scenario-fixtures": "workspace:*",

@@ -2,8 +2,14 @@ import { readFileSync } from "node:fs";
 import { mouthCuesToPhonemeCues } from "@openclinxr/xr-dialogue";
 import ts from "typescript";
 import { expect, it } from "vitest";
-import { preparedActorTurnAudioAvailable, startActorTurnSpeech } from "../../../../apps/ui-xr/src/ordinary-actor-turn-speech.js";
-import { convertRhubarb, installPreparedActorAudioRuntime, startPreparedActorTurnAudio, syncPreparedActorAudio } from "../../../../apps/ui-xr/src/prepared-actor-audio.js";
+import {
+  convertRhubarb,
+  installPreparedActorAudioRuntime,
+  preparedActorTurnAudioAvailable,
+  startActorTurnSpeech,
+  startPreparedActorTurnAudio,
+  syncPreparedActorAudio,
+} from "./actor-audio-compat.js";
 
 // OWNER PLANT: ordinary turns must not disappear when prepared audio is absent.
 function fixture(actorId = "prepared-actor") {
@@ -52,7 +58,7 @@ it("app preparation uses the existing canonical Rhubarb semantics for all nine s
 });
 
 function invokeActualFrozenTurnHost(actorId: string, spokenText: string, f: ReturnType<typeof fixture>, fallback: () => void): unknown {
-  const main = readFileSync(new URL("../../../../apps/ui-xr/src/main.ts", import.meta.url), "utf8");
+  const main = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
   const begin = main.indexOf("function playLiveFrozenActorTurn(");
   const end = main.indexOf("function hasAuthoredClinicalIdlePoseClip(", begin);
   const body = ts.transpileModule(main.slice(begin, end), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;

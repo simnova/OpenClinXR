@@ -1,1 +1,1 @@
-export { createPlayback } from "../../../../apps/ui-xr/src/prepared-actor-audio.ts";
+export { createPlayback } from "@openclinxr/xr-dialogue/actor-audio-runtime";

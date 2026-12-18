@@ -13,6 +13,11 @@
       "openclinxr-source": "./src/accepted-scene-plan-review.ts",
       "types": "./dist/accepted-scene-plan-review.d.ts",
       "default": "./dist/accepted-scene-plan-review.js"
+    },
+    "./counterfactual-debrief": {
+      "openclinxr-source": "./src/counterfactual-debrief-entry.ts",
+      "types": "./dist/counterfactual-debrief-entry.d.ts",
+      "default": "./dist/counterfactual-debrief-entry.js"
     }
   },
   "scripts": {

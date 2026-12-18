@@ -146,6 +146,9 @@ importers:
       '@openclinxr/model-vetting':
         specifier: workspace:*
         version: link:packages/openclinxr/arena/model-vetting
+      '@openclinxr/physics-touch-contract':
+        specifier: workspace:*
+        version: link:packages/openclinxr/arena/physics-touch-contract
       '@openclinxr/png-measure':
         specifier: workspace:*
         version: link:packages/openclinxr/png-measure
@@ -628,6 +631,9 @@ importers:
       '@openclinxr/exam-assembly':
         specifier: workspace:*
         version: link:../../packages/openclinxr/exam-assembly
+      '@openclinxr/review-workflow':
+        specifier: workspace:*
+        version: link:../../packages/openclinxr/review-workflow
       '@openclinxr/scenario-fixtures':
         specifier: workspace:*
         version: link:../../packages/openclinxr/scenario-fixtures

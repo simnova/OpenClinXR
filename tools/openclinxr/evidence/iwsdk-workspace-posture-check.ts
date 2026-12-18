@@ -13,7 +13,7 @@ import {
   type IwsdkWorkspaceScriptReference,
   type IwsdkWorkspaceSidecarProductionUiCoupling,
   type IwsdkWorkspaceSourceReference,
-} from "../../../packages/openclinxr/arena/iwsdk-spike/src/index.js";
+} from "@openclinxr/iwsdk-spike";
 
 type CliOptions = {
   workspaceRoot?: string;

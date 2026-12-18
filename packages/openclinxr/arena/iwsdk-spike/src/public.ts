@@ -3,12 +3,48 @@
  *
  * Named lists, not `export *`. Implementation remains in ./index.ts.
  */
+
+
+export type {
+  IwsdkAgentToolingEvidence,
+  IwsdkAgentToolingEvidenceReadiness,
+  IwsdkAgentToolingLocalPreflightReadiness,
+  IwsdkCompatibilityContract,
+  IwsdkCompatibilityEvidence,
+  IwsdkCompatibilityReadiness,
+  IwsdkMcpToolCategory,
+  IwsdkOperatorApprovalContract,
+  IwsdkOperatorSteeringBlocker,
+  IwsdkPackageMetadataDriftEvidence,
+  IwsdkPackageMetadataDriftPolicy,
+  IwsdkPackageMetadataDriftReadiness,
+  IwsdkPackageSelection,
+  IwsdkPreInstallPackagePolicy,
+  IwsdkPreInstallPackageSelectionResult,
+  IwsdkSidecarReadinessContract,
+  IwsdkSpikeGateEvidence,
+  IwsdkSpikeMetricReadiness,
+  IwsdkSpikeMetrics,
+  IwsdkUiXrStationParityContract,
+  IwsdkVerificationToolSelectionContract,
+  IwsdkViteAiDevConfigContract,
+  IwsdkWorkspaceDependency,
+  IwsdkWorkspaceDependencyField,
+  IwsdkWorkspacePackageManagerControls,
+  IwsdkWorkspacePackageManagerReference,
+  IwsdkWorkspacePostureReadiness,
+  IwsdkWorkspaceScriptReference,
+  IwsdkWorkspaceSidecarProductionUiCoupling,
+  IwsdkWorkspaceSourceReference,
+} from "./index.js";
 export {
   buildIwsdkAgentVerificationRunbook,
   buildIwsdkAiModeProfiles,
   buildIwsdkCodexMcpAdapterTemplate,
   buildIwsdkCommittedSpikeSequence,
   buildIwsdkCompatibilityContract,
+  buildIwsdkCoreRequiredTransitivePackageNames,
+  buildIwsdkCoreTransitivePackageLicenseEvidence,
   buildIwsdkManagedBrowserEvidenceContract,
   buildIwsdkMcpToolCoverage,
   buildIwsdkMcpToolInventory,
@@ -16,6 +52,7 @@ export {
   buildIwsdkOperatorApprovalContract,
   buildIwsdkOperatorSteeringBlockers,
   buildIwsdkOptionalMcpServerPolicy,
+  buildIwsdkPackageManagedMcpCommand,
   buildIwsdkPackageMetadataDriftPolicies,
   buildIwsdkPreInstallPackagePolicy,
   buildIwsdkSidecarReadinessContract,
@@ -35,10 +72,4 @@ export {
   evaluateIwsdkSpikeReadiness,
   evaluateIwsdkWorkspacePosture,
   selectIwsdkVerificationToolsForClaim,
-} from "./index.js";
-
-export type {
-  IwsdkAgentToolingEvidence,
-  IwsdkSpikeGateEvidence,
-  IwsdkSpikeMetrics,
 } from "./index.js";

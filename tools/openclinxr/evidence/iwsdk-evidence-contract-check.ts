@@ -1,7 +1,6 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { glob } from "tinyglobby";
 import {
   buildIwsdkCompatibilityContract,
   buildIwsdkCoreRequiredTransitivePackageNames,
@@ -41,7 +40,8 @@ import {
   type IwsdkUiXrStationParityContract,
   type IwsdkVerificationToolSelectionContract,
   type IwsdkViteAiDevConfigContract,
-} from "../../../packages/openclinxr/arena/iwsdk-spike/src/index.js";
+} from "@openclinxr/iwsdk-spike";
+import { glob } from "tinyglobby";
 import type { IwerSidecarEmulationEvidence } from "./iwer-sidecar-emulation-evidence-check.js";
 import type { IwsdkMcpInventoryEvidenceReport } from "./iwsdk-mcp-inventory-evidence.js";
 

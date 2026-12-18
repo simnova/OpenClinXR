@@ -12,7 +12,7 @@ import {
   type IwsdkAgentToolingEvidenceReadiness,
   type IwsdkAgentToolingLocalPreflightReadiness,
   type IwsdkMcpToolCategory,
-} from "../../../packages/openclinxr/arena/iwsdk-spike/src/index.js";
+} from "@openclinxr/iwsdk-spike";
 
 type CliOptions = {
   outputPath?: string;

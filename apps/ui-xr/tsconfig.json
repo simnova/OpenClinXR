@@ -30,6 +30,9 @@
       "path": "../../packages/openclinxr/shared-schemas"
     },
     {
+      "path": "../../packages/openclinxr/review-workflow"
+    },
+    {
       "path": "../../packages/openclinxr/xr-dialogue"
     },
     {

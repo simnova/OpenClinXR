@@ -262,7 +262,7 @@ describe("compileRecipeGraph (real OB case, no fixture graph)", () => {
     // Equipment probe: the OB case's free-text strings match no registered
     // subject under the factory's own exact-match rule, so no node attaches.
     const { scenarioBank } = await import(
-      "../../../packages/openclinxr/scenario-fixtures/src/scenario-bank.js"
+      "@openclinxr/scenario-fixtures/scenario-bank"
     ) as unknown as { scenarioBank: Array<Record<string, unknown>> };
     const ob = scenarioBank.find((s) => s["scenarioId"] === SCENARIO) as Record<string, unknown>;
     const { matched, unmatched } = resolveScenarioEquipment(ob);

@@ -984,13 +984,13 @@ export function resolveScenarioEquipment(scenario: Record<string, unknown>): {
 
 export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptions): Promise<RecipeGraph> {
   const runDir = opts?.runDir ?? `/Volumes/files/openclinxr-assets/store/recipe-runs/${scenarioId}`;
-  const { scenarioBank } = (await import("../../../packages/openclinxr/scenario-fixtures/src/scenario-bank.js")) as unknown as {
+  const { scenarioBank } = (await import("@openclinxr/scenario-fixtures/scenario-bank")) as unknown as {
     scenarioBank: Array<Record<string, unknown>>;
   };
   const scenario = scenarioBank.find((s) => s["scenarioId"] === scenarioId) as Record<string, unknown> | undefined;
   if (!scenario) fail(`unknown scenario ${JSON.stringify(scenarioId)}`);
   const { buildActorPhenotypeExport } = (await import(
-    "../../../packages/openclinxr/scenario-fixtures/src/actor-phenotype-export.js"
+    "@openclinxr/scenario-fixtures/actor-phenotype-export"
   )) as { buildActorPhenotypeExport: () => { entries: Record<string, Record<string, { phenotype: Record<string, unknown> }>> } };
   const phenoEntries = buildActorPhenotypeExport().entries[scenarioId] ?? {};
 

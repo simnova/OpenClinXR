@@ -71,3 +71,21 @@ export {
   buildPalpationInputLog,
 } from "./scenarios/palpation.js";
 import "./inspection/scenario-inspection.js";
+
+export type {
+  ComplianceRegion,
+  GuardingTriggerEntry,
+  Habitus,
+  HabitusBodyRegion,
+  HabitusJoint,
+  JointLimit,
+} from "./factory/habitus-tables.js";
+export type {
+  PhenotypeBodyMechanics,
+  PhysicsConfigPhenotypeInput,
+  PhysicsConfigV1,
+} from "./factory/physics-config-v1.js";
+// Factory physics-config generation, consumed by tools factory artifact generation.
+export {
+  generatePhysicsConfigFromPhenotype,
+} from "./factory/physics-config-v1.js";

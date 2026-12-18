@@ -13,8 +13,8 @@
  *     VISION_SCORE_REPORT=docs/openclinxr/humanoid-vision-score-2026-08-03.json tsx ...
  */
 
-import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import type { Dirent } from "node:fs";
+import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -25,9 +25,9 @@ import {
   joinPromotionStatus,
   joinVisionScore,
   PIPELINE_CANDIDATE_NOT_EVIDENCE_FOR,
-  summarizeRigging,
   type PipelineCandidate,
-} from "../../../packages/openclinxr/arena/model-vetting/src/pipeline-candidate.js";
+  summarizeRigging,
+} from "@openclinxr/model-vetting";
 
 const REPO_ROOT = process.cwd();
 const ANNY_ROOT =

@@ -30,8 +30,8 @@ import { packageInternalsImports } from "../checks/package-internals-imports.js"
  * `apps/`, `packages/` and `tools/`.
  */
 
-/** Measured 2026-12-17. SHRINK ONLY. */
-const CEILING = 98;
+/** Measured 2026-12-17 (surface S2: 61 TSV internal rows resolved D1/D2, 3 D3, plus 5 same-file bonus conversions): 32. SHRINK ONLY. */
+const CEILING = 32;
 
 const isTestFile = (file: string): boolean => /\.(?:test|spec)\.[cm]?tsx?$/u.test(file) || /(?:^|\/)tests?\//u.test(file);
 
