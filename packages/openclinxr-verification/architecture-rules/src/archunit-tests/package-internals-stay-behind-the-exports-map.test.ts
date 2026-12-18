@@ -26,13 +26,17 @@ import { packageInternalsImports } from "../checks/package-internals-imports.js"
  * named the file, the specifier and `packages/openclinxr/asset-registry`, and clause 2 failed at
  * 33 > 32 (the planted row over the `CEILING` below). Reverted: both green.
  *
+ * PROBED 2026-12-18 (surface S9). Same plant back into `region-anchors.ts`: clause 1 failed
+ * naming the file, the specifier and `packages/openclinxr/asset-registry`, and clause 2 failed
+ * at 21 > 20 (the planted row over the `CEILING` below). Reverted: both green.
+ *
  * NOT TESTED: imports through a `paths` alias or a bare specifier (TypeScript and Node enforce
  * the exports map there), a specifier built at runtime, a `require()` call, and files outside
  * `apps/`, `packages/` and `tools/`.
  */
 
-/** Measured 2026-12-17 (surface S2: 61 TSV internal rows resolved D1/D2, 3 D3, plus 5 same-file bonus conversions): 32. SHRINK ONLY. */
-const CEILING = 32;
+/** Measured 2026-12-18 (surface S9: 12 of the 15 non-hair rows resolved — 7 BYPASS, 2 PROMOTE rows on one promotion, 3 RELOCATE rows on one test move; 3 KEEP rows remain with reasons in the S9 RESULT): 20. SHRINK ONLY. */
+const CEILING = 20;
 
 const isTestFile = (file: string): boolean => /\.(?:test|spec)\.[cm]?tsx?$/u.test(file) || /(?:^|\/)tests?\//u.test(file);
 
@@ -52,7 +56,7 @@ describe("package internals stay behind the exports map", () => {
   it("does not grow the number of relative imports across package boundaries", () => {
     expect(
       rows.length,
-      `Relative imports into another package rose above the ${CEILING} recorded on 2026-12-17.\n` +
+      `Relative imports into another package rose above the ${CEILING} recorded on 2026-12-18.\n` +
         `Use the package name and its exports map.\n  ${show(rows.slice(0, 40))}`,
     ).toBeLessThanOrEqual(CEILING);
   });
