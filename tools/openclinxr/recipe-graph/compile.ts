@@ -14,13 +14,13 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { globSync } from "tinyglobby";
+import { factoryStationSchemas } from "@openclinxr/factory-station-core/catalog";
 import type {
   ProductionStationId,
   StationJsonSchema,
-} from "../../../packages/openclinxr/factory-station-core/src/catalog-mod.js";
-import { factoryStationSchemas } from "../../../packages/openclinxr/factory-station-core/src/catalog-mod.js";
-import { planEquipmentGenerate } from "../../../packages/openclinxr/factory-stations/src/equipment_generate/run.js";
+} from "@openclinxr/factory-station-core/runner";
+import { planEquipmentGenerate } from "@openclinxr/factory-stations";
+import { globSync } from "tinyglobby";
 import { findEquipmentSubject, resolveExistingViewPaths } from "../../../packages/openclinxr/factory-stations/src/equipment_generate/subjects.js";
 import { occlusionExcludesParam, roomChainRecipeFor } from "../../../packages/openclinxr/factory-stations/src/room_chain/recipes.js";
 import { equipmentGeneratePayloadFromSpec } from "../factory/plan-equipment-would-invoke.js";

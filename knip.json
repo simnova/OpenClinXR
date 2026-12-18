@@ -368,6 +368,7 @@
     "@openclinxr/station-mouth-registry",
     "@openclinxr/xr-humanoid-animation",
     "@openclinxr/xr-pose",
+    "@openclinxr/xr-station-room",
     "@openclinxr/xr-sync-server"
   ],
   "ignoreBinaries": ["agent-browser", "blender", "gh", "portless", "python3"],

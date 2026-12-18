@@ -1,9 +1,8 @@
-import { describe, expect, it } from "vitest";
-
 import {
   edChestPainDialogueSeeds,
   edChestPainScenario,
-} from "../../scenario-fixtures/src/index.js";
+} from "@openclinxr/scenario-fixtures";
+import { describe, expect, it } from "vitest";
 import { motionBodyRegionForComplianceRegion } from "./motion-body-region.js";
 import { validateMotionProgram } from "./motion-program.js";
 import { RESPONSE_KIND_TO_PRIMITIVE } from "./program/compile-scenario-motion.js";

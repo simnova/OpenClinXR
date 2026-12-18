@@ -104,33 +104,78 @@ importers:
       '@knip/language-server':
         specifier: 3.0.5
         version: 3.0.5
+      '@openclinxr/api':
+        specifier: workspace:*
+        version: link:apps/api
       '@openclinxr/asset-registry':
         specifier: workspace:*
         version: link:packages/openclinxr/asset-registry
+      '@openclinxr/capability-gateway':
+        specifier: workspace:*
+        version: link:packages/openclinxr/capability-gateway
       '@openclinxr/compute-slots':
         specifier: workspace:*
         version: link:packages/openclinxr/compute-slots
+      '@openclinxr/data-mongodb':
+        specifier: workspace:*
+        version: link:packages/openclinxr/data-mongodb
+      '@openclinxr/data-sources-mongoose-models':
+        specifier: workspace:*
+        version: link:packages/openclinxr/data-sources-mongoose-models
+      '@openclinxr/exam-assembly':
+        specifier: workspace:*
+        version: link:packages/openclinxr/exam-assembly
       '@openclinxr/factory-station-core':
         specifier: workspace:*
         version: link:packages/openclinxr/factory-station-core
       '@openclinxr/factory-stations':
         specifier: workspace:*
         version: link:packages/openclinxr/factory-stations
+      '@openclinxr/iwsdk-spike':
+        specifier: workspace:*
+        version: link:packages/openclinxr/arena/iwsdk-spike
+      '@openclinxr/mock-realtime-voice-server':
+        specifier: workspace:*
+        version: link:apps/arena/mock-realtime-voice-server
+      '@openclinxr/model-gateway':
+        specifier: workspace:*
+        version: link:packages/openclinxr/model-gateway
+      '@openclinxr/model-vetting':
+        specifier: workspace:*
+        version: link:packages/openclinxr/arena/model-vetting
       '@openclinxr/png-measure':
         specifier: workspace:*
         version: link:packages/openclinxr/png-measure
+      '@openclinxr/rest':
+        specifier: workspace:*
+        version: link:packages/openclinxr/rest
       '@openclinxr/scenario-fixtures':
         specifier: workspace:*
         version: link:packages/openclinxr/scenario-fixtures
+      '@openclinxr/scenario-runtime':
+        specifier: workspace:*
+        version: link:packages/openclinxr/scenario-runtime
       '@openclinxr/service-local-compute':
         specifier: workspace:*
         version: link:packages/openclinxr/service-local-compute
+      '@openclinxr/session-state':
+        specifier: workspace:*
+        version: link:packages/openclinxr/session-state
+      '@openclinxr/shared-schemas':
+        specifier: workspace:*
+        version: link:packages/openclinxr/shared-schemas
       '@openclinxr/station-mouth-registry':
         specifier: workspace:*
         version: link:packages/openclinxr/stations/mouth-registry
       '@openclinxr/station-mouth-verifier':
         specifier: workspace:*
         version: link:packages/openclinxr/stations/mouth-verifier
+      '@openclinxr/telemetry':
+        specifier: workspace:*
+        version: link:packages/openclinxr/telemetry
+      '@openclinxr/voice-gateway':
+        specifier: workspace:*
+        version: link:packages/openclinxr/voice-gateway
       '@openclinxr/xr-asset-loading':
         specifier: workspace:*
         version: link:packages/openclinxr/xr-asset-loading
@@ -161,6 +206,12 @@ importers:
       '@openclinxr/xr-station':
         specifier: workspace:*
         version: link:packages/openclinxr/xr-station
+      '@openclinxr/xr-station-room':
+        specifier: workspace:*
+        version: link:packages/openclinxr/xr-station-room
+      '@openclinxr/xr-sync-client':
+        specifier: workspace:*
+        version: link:packages/openclinxr/xr-sync-client
       '@openclinxr/xr-sync-server':
         specifier: workspace:*
         version: link:packages/openclinxr/xr-sync-server
@@ -1245,6 +1296,9 @@ importers:
       '@openclinxr/asset-registry':
         specifier: workspace:*
         version: link:../asset-registry
+      '@openclinxr/review-workflow':
+        specifier: workspace:*
+        version: link:../review-workflow
       '@openclinxr/scenario-fixtures':
         specifier: workspace:*
         version: link:../scenario-fixtures

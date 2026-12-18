@@ -1,13 +1,13 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { MockModelProviderAdapter, ModelGateway } from "@openclinxr/model-gateway";
 import { afterEach, describe, expect, it } from "vitest";
-import { ModelGateway, MockModelProviderAdapter } from "../../packages/openclinxr/model-gateway/dist/index.js";
 import {
+  type EncounterRuntimeEmissionArtifact,
   runEncounterRuntimeEmission,
   summarizeReviewPacket,
   uniqueTraceEventTypes,
-  type EncounterRuntimeEmissionArtifact,
 } from "./encounter-runtime-emission.js";
 
 const tempDirs: string[] = [];

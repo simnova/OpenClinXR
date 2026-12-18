@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { resolveScenarioActorCast } from "@openclinxr/asset-registry/runtime-bundles";
 import { resolveHumanoidVariantOrCastPath } from "@openclinxr/xr-scene";
 import { describe, expect, it } from "vitest";
-import { resolveScenarioActorCast } from "../../../packages/openclinxr/asset-registry/src/actor-casting.js";
 
 /**
  * #710: the speech-affect / actor-realism HUD formatting moved out of main.ts (shrink-only

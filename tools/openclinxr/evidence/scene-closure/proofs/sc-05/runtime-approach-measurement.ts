@@ -1,5 +1,41 @@
 import { appendFileSync } from "node:fs";
 import { NodeIO } from "@gltf-transform/core";
+import { headingRadiansToward } from "@openclinxr/asset-registry";
+import {
+  composeSupportedActorWorldPosition,
+  supineActorWorldPosition,
+} from "@openclinxr/asset-registry/actor-posture";
+// DECLARING SUBPATHS where one exists. Three symbols below are only exported from their
+// package root, so those barrels ride along; the tools-relaxed config now carries the `dom`
+// lib those surfaces need (measured: without it they took `pnpm typecheck:relaxed` from 0
+// errors to 19, against a shrink-only ceiling of 0).
+import { FOOT_CONTACT_HEIGHT_METERS } from "@openclinxr/asset-registry/approach-executor";
+import {
+  geometryRevisionDigest,
+  type ObservedApproachGeometry,
+  type ResolvedBedsideApproach,
+  resolveBedsideApproachIntent,
+} from "@openclinxr/asset-registry/case-approach-intent";
+import type { EncounterRuntimeActorPlacement } from "@openclinxr/asset-registry/runtime-bundles";
+import { createEdChestPainRuntimeSceneManifest } from "@openclinxr/asset-registry/runtime-bundles";
+import { STOP_CROSSFADE_SECONDS } from "@openclinxr/xr-humanoid-animation";
+import {
+  advanceCaseOwnedBedsideApproach,
+  applyCaseOwnedStanceLock,
+  type CaseOwnedApproachFrame,
+  createCaseOwnedBedsideApproach,
+  measureStanceGroundAdvance,
+} from "@openclinxr/xr-humanoid-animation/case-owned-approach-runtime";
+import { observeMountedApproachGeometry } from "@openclinxr/xr-humanoid-animation/mounted-approach-geometry";
+import { resolveEffectiveVerticalOffsetMeters } from "@openclinxr/xr-pose/actor-floor-composition";
+import { supportedActorPlacementPosition } from "@openclinxr/xr-runtime-state";
+import {
+  SETTLING_FADE_SETTLE_SECONDS,
+  SETTLING_LEG_WEIGHT_TARGET,
+} from "@openclinxr/xr-runtime-state/bedside-approach-execution";
+import { applyCleanEncounterVisualReviewActorFraming } from "@openclinxr/xr-scene";
+import { buildStationEnvironment } from "@openclinxr/xr-station";
+import { observeMountedSupportInstances } from "@openclinxr/xr-station-room";
 import {
   AnimationClip,
   AnimationMixer,
@@ -11,44 +47,6 @@ import {
   Scene,
   VectorKeyframeTrack,
 } from "three";
-import {
-  composeSupportedActorWorldPosition,
-  supineActorWorldPosition,
-} from "../../../../../../packages/openclinxr/asset-registry/src/actor-posture.js";
-// DECLARING MODULES, not package barrels. Importing `xr-scene/src/index.js`,
-// `xr-station-room/src/index.js` or `xr-runtime-state/src/index.js` from here pulls their whole
-// surface into the tools-relaxed TypeScript program, and that surface includes DOM-using files —
-// isolated-subject-lab.ts and station-interaction.ts — which the tools config has no `dom` lib
-// for. Measured: the barrels took `pnpm typecheck:relaxed` from 0 errors to 19, against a
-// shrink-only ceiling of 0. The narrow paths import the same symbols and drag nothing.
-import { FOOT_CONTACT_HEIGHT_METERS } from "../../../../../../packages/openclinxr/asset-registry/src/approach-executor.js";
-import {
-  geometryRevisionDigest,
-  type ObservedApproachGeometry,
-  type ResolvedBedsideApproach,
-  resolveBedsideApproachIntent,
-} from "../../../../../../packages/openclinxr/asset-registry/src/case-approach-intent.js";
-import { headingRadiansToward } from "../../../../../../packages/openclinxr/asset-registry/src/index.js";
-import type { EncounterRuntimeActorPlacement } from "../../../../../../packages/openclinxr/asset-registry/src/runtime-bundles.js";
-import { createEdChestPainRuntimeSceneManifest } from "../../../../../../packages/openclinxr/asset-registry/src/runtime-bundles-entry.js";
-import {
-  advanceCaseOwnedBedsideApproach,
-  applyCaseOwnedStanceLock,
-  type CaseOwnedApproachFrame,
-  createCaseOwnedBedsideApproach,
-  measureStanceGroundAdvance,
-} from "../../../../../../packages/openclinxr/xr-humanoid-animation/src/case-owned-approach-runtime.js";
-import { STOP_CROSSFADE_SECONDS } from "@openclinxr/xr-humanoid-animation";
-import {
-  SETTLING_FADE_SETTLE_SECONDS,
-  SETTLING_LEG_WEIGHT_TARGET,
-} from "@openclinxr/xr-runtime-state/bedside-approach-execution";
-import { observeMountedApproachGeometry } from "../../../../../../packages/openclinxr/xr-humanoid-animation/src/mounted-approach-geometry.js";
-import { resolveEffectiveVerticalOffsetMeters } from "../../../../../../packages/openclinxr/xr-pose/src/actor-floor-composition.js";
-import { supportedActorPlacementPosition } from "../../../../../../packages/openclinxr/xr-runtime-state/src/supported-actor-placement.js";
-import { applyCleanEncounterVisualReviewActorFraming } from "../../../../../../packages/openclinxr/xr-scene/src/encounter-actor-framing.js";
-import { buildStationEnvironment } from "../../../../../../packages/openclinxr/xr-station/src/index.js";
-import { observeMountedSupportInstances } from "../../../../../../packages/openclinxr/xr-station-room/src/mounted-support-observation.js";
 import { sceneClosureCaseDocument } from "../../../../factory/scene-closure-case-source.js";
 import {
   gradeMotionMeasurement,

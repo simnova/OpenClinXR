@@ -50,7 +50,7 @@ export const factoryTableCheck: Check = {
   },
   plant: async () => {
     // Planted break (PLAN Stage 1): the input file is gone, so the table is empty.
-    const { registerFactoryRunTableRoutes } = await import("../../../packages/openclinxr/rest/dist/index.js");
+    const { registerFactoryRunTableRoutes } = await import("@openclinxr/rest");
     type Handler = (context: { json: (body: unknown) => Response }) => Promise<Response> | Response;
     // Throwing default (not null): TS 6 narrows a closure-assigned nullable to never after
     // the check, so there is no nullable to check. The message is unchanged.

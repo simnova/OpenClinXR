@@ -16,19 +16,19 @@
  * three.js GLTFLoader scene-graph AABB (sourceMeshAabbMeters, pre-normalize).
  */
 
-import { spawn, type ChildProcess } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { NodeIO, type Document, type Node as GltfNode } from "@gltf-transform/core";
-import { chromium, type Browser, type Page } from "./lib/slotted-playwright.js";
+import { type Document, type Node as GltfNode, NodeIO } from "@gltf-transform/core";
 import {
-  validateModelVettingReport,
   type ModelVettingCandidate,
   type ModelVettingReport,
-} from "../../../packages/openclinxr/arena/model-vetting/src/index.js";
+  validateModelVettingReport,
+} from "@openclinxr/model-vetting";
 import { computeMeasurementTreeStamp, type MeasurementTreeStamp } from "./lib/measurement-tree-stamp.js";
+import { type Browser, chromium, type Page } from "./lib/slotted-playwright.js";
 
 // ---------------------------------------------------------------------------
 // Pure exports (planted contracts)

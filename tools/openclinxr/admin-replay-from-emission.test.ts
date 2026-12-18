@@ -1,16 +1,16 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { MockModelProviderAdapter, ModelGateway } from "@openclinxr/model-gateway";
 import { afterEach, describe, expect, it } from "vitest";
-import { ModelGateway, MockModelProviderAdapter } from "../../packages/openclinxr/model-gateway/dist/index.js";
 import {
+  type AdminReplayFromEmissionProjection,
+  type EmissionActorTurn,
   mapActorTurnsToRefs,
   mapActorTurnsToTimeline,
   mapEmissionToAdminReplayProjection,
   mapEmissionToAdminReplayProps,
   runAdminReplayFromEmission,
-  type EmissionActorTurn,
-  type AdminReplayFromEmissionProjection,
 } from "./admin-replay-from-emission.js";
 import type { EncounterRuntimeEmissionArtifact } from "./encounter-runtime-emission.js";
 

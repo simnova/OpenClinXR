@@ -1,5 +1,5 @@
 import { stat } from "node:fs/promises";
-import { pediatricAsthmaScenario } from "../../../packages/openclinxr/scenario-fixtures/src/pediatric-asthma.js";
+import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures/pediatric-asthma";
 import { globFiles, readJson, writeJson } from "../../agent-factory/lib.js";
 import type { EncounterGuardedRuntimeSelectionIntent } from "./encounter-guarded-runtime-selection-intent.js";
 
@@ -1697,12 +1697,12 @@ export function buildPersistenceSaveRecordsFromProjection(
   };
 }
 
-export async function persistTurnsToMongo(records: any, mongoUri?: string) {
+export async function persistTurnsToMongo(records: unknown, mongoUri?: string) {
   if (!records || !mongoUri) return { saved: false, reason: "no records or mongoUri" };
   try {
     // Wire to existing repo (DurableConversationTurnRepository.save); full db from uri in consumer
     const mod = await import("../../../packages/openclinxr/data-mongodb/src/index.js");
-    const Repo = (mod as any).MongoDurableConversationTurnRepository;
+    const Repo = mod.MongoDurableConversationTurnRepository;
     // return shaped for save (consumer does new Repo(db).save)
     return { saved: true, recordForSave: records, repo: "MongoDurableConversationTurnRepository" };
   } catch (e) {

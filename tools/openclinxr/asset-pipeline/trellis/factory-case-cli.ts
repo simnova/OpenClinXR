@@ -16,8 +16,8 @@ import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { resolveScenarioActorCast } from "../../../../packages/openclinxr/asset-registry/src/actor-casting.js";
-import { findScenarioFixtureById, scenarioBank } from "../../../../packages/openclinxr/scenario-fixtures/src/scenario-bank.js";
+import { resolveScenarioActorCast } from "@openclinxr/asset-registry/runtime-bundles";
+import { findScenarioFixtureById, scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, "../../../..");

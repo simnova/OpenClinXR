@@ -1,7 +1,7 @@
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
-import { realtimeVoiceProtocol } from "../../../packages/openclinxr/voice-gateway/src/index.js";
+import { realtimeVoiceProtocol } from "@openclinxr/voice-gateway";
 import { globFiles, readJson, writeJson } from "../../agent-factory/lib.js";
 import type { LocalQwenTtsRuntimeSmokeReport } from "./local-qwen-tts-runtime-smoke.js";
 

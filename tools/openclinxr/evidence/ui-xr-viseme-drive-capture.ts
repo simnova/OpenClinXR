@@ -39,10 +39,10 @@ import path from "node:path";
 import {
   createDefaultModelGateway,
   MockModelProviderAdapter,
-} from "../../../packages/openclinxr/model-gateway/src/index.js";
-import { scenarioBank } from "../../../packages/openclinxr/scenario-fixtures/src/index.js";
-import { createDefaultScenarioRuntime, type ScenarioRuntime } from "../../../packages/openclinxr/scenario-runtime/src/index.js";
-import type { Scenario } from "../../../packages/openclinxr/shared-schemas/src/index.js";
+} from "@openclinxr/model-gateway";
+import { scenarioBank } from "@openclinxr/scenario-fixtures";
+import { createDefaultScenarioRuntime, type ScenarioRuntime } from "@openclinxr/scenario-runtime";
+import type { Scenario } from "@openclinxr/shared-schemas";
 import { type PortlessDevServer, spawnPortlessDevServer, stopPortlessDevServer } from "./lib/portless-server.js";
 import { chromium, type Page } from "./lib/slotted-playwright.js";
 import { buildVisemeProfileEvidence } from "./viseme-drive/epoch-profile-evidence.js";

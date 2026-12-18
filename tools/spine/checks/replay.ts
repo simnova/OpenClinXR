@@ -1,18 +1,18 @@
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { SyncConnection } from "../../../packages/openclinxr/xr-sync-client/dist/index.js";
-import type { EncounterServer } from "../../../packages/openclinxr/xr-sync-server/dist/index.js";
+import type { SyncConnection } from "@openclinxr/xr-sync-client";
+import type { EncounterServer } from "@openclinxr/xr-sync-server";
 import { type Check, fail } from "../lib.js";
 
 /** Dist only exists after the build check runs: resolve the live modules lazily. */
 async function loadReplayModules(): Promise<{
-  connect: typeof import("../../../packages/openclinxr/xr-sync-client/dist/index.js").connect;
-  createEncounterServer: typeof import("../../../packages/openclinxr/xr-sync-server/dist/index.js").createEncounterServer;
+  connect: typeof import("@openclinxr/xr-sync-client").connect;
+  createEncounterServer: typeof import("@openclinxr/xr-sync-server").createEncounterServer;
 }> {
   const [client, server] = await Promise.all([
-    import("../../../packages/openclinxr/xr-sync-client/dist/index.js"),
-    import("../../../packages/openclinxr/xr-sync-server/dist/index.js"),
+    import("@openclinxr/xr-sync-client"),
+    import("@openclinxr/xr-sync-server"),
   ]);
   return { connect: client.connect, createEncounterServer: server.createEncounterServer };
 }

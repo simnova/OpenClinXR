@@ -1,23 +1,23 @@
 import { writeFileSync } from "node:fs";
-import { type Object3D, Scene } from "three";
 import {
   composeSupportedActorWorldPosition,
   supineActorWorldPosition,
-} from "../../../../../../packages/openclinxr/asset-registry/src/actor-posture.js";
-import { geometryRevisionDigest } from "../../../../../../packages/openclinxr/asset-registry/src/case-approach-intent.js";
+} from "@openclinxr/asset-registry/actor-posture";
+import { geometryRevisionDigest } from "@openclinxr/asset-registry/case-approach-intent";
 import {
   createEdChestPainLocalLearnerRuntimeAssetBundle,
   createEdChestPainRuntimeSceneManifest,
-} from "../../../../../../packages/openclinxr/asset-registry/src/runtime-bundles-entry.js";
+} from "@openclinxr/asset-registry/runtime-bundles";
 import {
   type FreezeScenePlanInput,
   freezeAcceptedScenePlan,
-} from "../../../../../../packages/openclinxr/asset-registry/src/scene-plan-freeze.js";
-import { acceptedScenePlanProblems } from "../../../../../../packages/openclinxr/session-state/src/accepted-scene-plan.js";
-import { observeMountedApproachGeometry } from "../../../../../../packages/openclinxr/xr-humanoid-animation/src/mounted-approach-geometry.js";
+} from "@openclinxr/asset-registry/scene-plan-freeze";
+import { acceptedScenePlanProblems } from "@openclinxr/session-state/accepted-scene-plan";
+import { observeMountedApproachGeometry } from "@openclinxr/xr-humanoid-animation/mounted-approach-geometry";
 import {
   buildStationEnvironment,
-} from "../../../../../../packages/openclinxr/xr-station/src/index.js";
+} from "@openclinxr/xr-station";
+import { type Object3D, Scene } from "three";
 import { mountBundleDeclaredContent } from "../../../../factory/mount-bundle-declared-content.js";
 import {
   SCENE_CLOSURE_CASE_ID,

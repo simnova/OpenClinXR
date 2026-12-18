@@ -1,13 +1,12 @@
-import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { listShippedCastScenarioIds } from "@openclinxr/asset-registry";
+import { resolveScenarioActorCast } from "@openclinxr/asset-registry/runtime-bundles";
+import { describe, expect, it } from "vitest";
 import {
   checkRuntimeHumanoidReachability, liveCastAssetPaths, NON_CAST_RUNTIME_ROLES,
 } from "./runtime-humanoid-reachability.js";
-import {
-  listShippedCastScenarioIds, resolveScenarioActorCast,
-} from "../../../packages/openclinxr/asset-registry/src/actor-casting.js";
 
 /**
  * OBSERVABLE: four commits on 2026-08-24 improved a published humanoid that nothing loads, and five

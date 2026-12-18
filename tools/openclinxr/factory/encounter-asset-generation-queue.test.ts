@@ -2,13 +2,12 @@ import { createHash } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
-import { buildDynamicEncounterFactoryProjectionArtifact, edChestPainScenario, edChestPainScenarioV2, edChestPainScenarioV3, variantScenarioBank } from "../../../packages/openclinxr/scenario-fixtures/src/index.js";
 import {
   buildEncounterAssetGenerationPlan,
   createEncounterAssetGenerationQueueMessage,
-} from "../../../packages/openclinxr/capability-gateway/src/index.js";
-import { compileEncounterMaterialization } from "./encounter-materialization-compile.js";
+} from "@openclinxr/capability-gateway";
+import { buildDynamicEncounterFactoryProjectionArtifact, edChestPainScenario, edChestPainScenarioV2, edChestPainScenarioV3, variantScenarioBank } from "@openclinxr/scenario-fixtures";
+import { describe, expect, it } from "vitest";
 import {
   buildEncounterAssetGenerationQueueReport,
   buildEncounterAssetGenerationRequestForScenario,
@@ -17,6 +16,7 @@ import {
   sha256ContentHashOfArtifactAt,
   validateEncounterAssetGenerationQueueReport,
 } from "./encounter-asset-generation-queue.js";
+import { compileEncounterMaterialization } from "./encounter-materialization-compile.js";
 import type { GeneratedEdStationRuntimeBundleReport } from "./generated-ed-station-runtime-bundle.js";
 
 const requireFixtureValue = <T>(value: T | null | undefined, label: string): T => {

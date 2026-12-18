@@ -31,11 +31,9 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  listShippedCastScenarioIds,
-  resolveScenarioActorCast,
-} from "../../../packages/openclinxr/asset-registry/src/actor-casting.js";
-import { scenarioBank } from "../../../packages/openclinxr/scenario-fixtures/src/scenario-bank.js";
+import { listShippedCastScenarioIds } from "@openclinxr/asset-registry";
+import { resolveScenarioActorCast } from "@openclinxr/asset-registry/runtime-bundles";
+import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import {
   type MeasurementTreeStamp,
   tryReadStampedArtifact,

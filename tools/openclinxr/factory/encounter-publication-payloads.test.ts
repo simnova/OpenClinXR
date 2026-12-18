@@ -1,8 +1,7 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
-import { buildEncounterFactorySummaryContracts } from "../../../packages/openclinxr/asset-registry/src/runtime-bundles-entry.js";
+import { buildEncounterFactorySummaryContracts } from "@openclinxr/asset-registry/runtime-bundles";
 import {
   buildDynamicEncounterFactoryProjectionArtifact,
   edChestPainScenario,
@@ -11,7 +10,8 @@ import {
   pediatricAsthmaScenario,
   scenarioBank,
   variantScenarioBank,
-} from "../../../packages/openclinxr/scenario-fixtures/src/index.js";
+} from "@openclinxr/scenario-fixtures";
+import { describe, expect, it } from "vitest";
 import type { VisualQaRemediationWorkOrderRef } from "../evidence/visual-qa-evidence-check.js";
 import { buildEncounterAssetGenerationQueueReport } from "./encounter-asset-generation-queue.js";
 import type { EncounterMaterializationEvidenceReport } from "./encounter-materialization-evidence.js";

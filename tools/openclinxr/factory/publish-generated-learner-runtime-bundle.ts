@@ -2,7 +2,7 @@ import {
   buildEncounterRuntimeBundlePublicationMetadata,
   createEdChestPainLocalLearnerRuntimeAssetBundle,
   type LearnerRuntimeAssetBundle,
-} from "../../../packages/openclinxr/asset-registry/src/runtime-bundles-entry.js";
+} from "@openclinxr/asset-registry/runtime-bundles";
 import { globFiles, readJson, writeJson } from "../../agent-factory/lib.js";
 import type { GeneratedEdStationRuntimeBundleReport } from "./generated-ed-station-runtime-bundle.js";
 

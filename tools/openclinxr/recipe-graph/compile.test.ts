@@ -1,11 +1,11 @@
-import { existsSync, mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import type { ProductionStationId } from "@openclinxr/factory-station-core/catalog";
+import { factoryStationSchemas } from "@openclinxr/factory-station-core/catalog";
 import { describe, expect, it } from "vitest";
-import type { ProductionStationId } from "../../../packages/openclinxr/factory-station-core/src/catalog-mod.js";
-import { factoryStationSchemas } from "../../../packages/openclinxr/factory-station-core/src/catalog-mod.js";
 import { buildActorPhenotypeExport } from "../../../packages/openclinxr/scenario-fixtures/src/actor-phenotype-export.js";
-import { assertBindDests, applyChoicesFrom, choicesFromDisk, compileRecipeGraph, recordedArgvValues, resolveScenarioEquipment } from "./compile.js";
+import { applyChoicesFrom, assertBindDests, choicesFromDisk, compileRecipeGraph, recordedArgvValues, resolveScenarioEquipment } from "./compile.js";
 import { describeTool } from "./describe.js";
 import { equipmentGenerateStep } from "./steps/equipment-generate.js";
 import { mpfbBakeStep } from "./steps/mpfb-bake.js";

@@ -14,14 +14,14 @@
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { edChestPainScenario } from "../../packages/openclinxr/scenario-fixtures/src/index.js";
+import type { ModelGateway } from "@openclinxr/model-gateway";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures";
 import {
   createScenarioRuntimeWithPersistenceHooks,
   type DurableStorePersistenceHooks,
   type ScenarioRuntimeActorTurn,
-} from "../../packages/openclinxr/scenario-runtime/src/index.js";
-import type { ModelGateway } from "../../packages/openclinxr/model-gateway/dist/index.js";
-import type { ReviewPacket } from "../../packages/openclinxr/shared-schemas/src/index.js";
+} from "@openclinxr/scenario-runtime";
+import type { ReviewPacket } from "@openclinxr/shared-schemas";
 
 export type EncounterRuntimeEmissionReviewPacketSummary = {
   stationRunId: string;

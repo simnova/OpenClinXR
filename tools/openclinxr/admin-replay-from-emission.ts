@@ -17,13 +17,13 @@
  */
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import type { ModelGateway } from "@openclinxr/model-gateway";
 import {
-  runEncounterRuntimeEmission,
   type EncounterRuntimeEmissionArtifact,
   type EncounterRuntimeEmissionClinicalTouchEvent,
   type EncounterRuntimeEmissionReviewPacketSummary,
+  runEncounterRuntimeEmission,
 } from "./encounter-runtime-emission.js";
-import type { ModelGateway } from "../../packages/openclinxr/model-gateway/dist/index.js";
 
 /** Minimal actor-turn shape accepted from emission (real durable-store turns). */
 export type EmissionActorTurn = {

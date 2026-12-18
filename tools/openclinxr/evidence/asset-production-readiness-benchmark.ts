@@ -1,7 +1,6 @@
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { NodeIO } from "@gltf-transform/core";
-import { createEdChestPainLocalEncounterRuntimeAssetBundle } from "../../../packages/openclinxr/asset-registry/src/runtime-bundles-entry.js";
 import {
   type AssetManifest,
   createEdChestPainLocalAssetEvidenceFixtureManifests,
@@ -12,7 +11,8 @@ import {
   type ScenarioAssetBudget,
   type ScenarioGenerationEvidence,
   type ScenarioOptimizationEvidence,
-} from "../../../packages/openclinxr/asset-registry/src/index.js";
+} from "@openclinxr/asset-registry";
+import { createEdChestPainLocalEncounterRuntimeAssetBundle } from "@openclinxr/asset-registry/runtime-bundles";
 import { globFiles, readJson, writeJson } from "../../agent-factory/lib.js";
 import { validateBlenderBakeSmokeReport } from "./blender-asset-bake-smoke.js";
 import { validateGltfPipelineSmokeReport } from "./gltf-pipeline-smoke.js";

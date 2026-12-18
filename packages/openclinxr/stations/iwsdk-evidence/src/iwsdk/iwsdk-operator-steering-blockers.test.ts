@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
 import { repoRoot } from "@openclinxr/factory-station-core/runner";
-import { buildIwsdkOperatorSteeringBlockers } from "../../../../../../packages/openclinxr/arena/iwsdk-spike/src/index.js";
+import { buildIwsdkOperatorSteeringBlockers } from "@openclinxr/iwsdk-spike";
+import { describe, expect, it } from "vitest";
 
 describe("IWSDK operator steering blockers", () => {
   it("keeps human approval blockers mirrored in the operator steering file", async () => {

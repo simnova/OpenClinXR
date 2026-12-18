@@ -3,7 +3,7 @@ import {
   collectVoiceStream,
   createDefaultVoiceGateway,
   MockVoiceProviderAdapter,
-} from "../../../packages/openclinxr/voice-gateway/src/index.js";
+} from "@openclinxr/voice-gateway";
 import { globFiles, readJson, writeJson } from "../../agent-factory/lib.js";
 
 type CliOptions = {

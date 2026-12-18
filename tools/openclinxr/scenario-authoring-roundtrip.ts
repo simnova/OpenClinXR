@@ -12,14 +12,14 @@
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { edChestPainScenario } from "../../packages/openclinxr/scenario-fixtures/src/index.js";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures";
 import {
   createDefaultScenarioRuntime,
   type ScenarioRuntime,
   type ScenarioRuntimeActorTurn,
   type ScenarioRuntimeDurableStore,
-} from "../../packages/openclinxr/scenario-runtime/src/index.js";
-import type { ReviewPacket } from "../../packages/openclinxr/shared-schemas/src/index.js";
+} from "@openclinxr/scenario-runtime";
+import type { ReviewPacket } from "@openclinxr/shared-schemas";
 
 export type ScenarioAuthoringRoundtripArtifact = {
   schemaVersion: "openclinxr.scenario-authoring-roundtrip.v1";

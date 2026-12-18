@@ -3,13 +3,13 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
-import { createOpenClinXrApiProtocolPosture, type OpenClinXrApiProtocolPosture } from "../../../apps/api/src/index.js";
+import { createOpenClinXrApiProtocolPosture, type OpenClinXrApiProtocolPosture } from "@openclinxr/api";
 import {
   runRealtimeVoiceProxyHarness,
   startPythonCompatibleVoiceBackendFixture,
   startRealtimeVoiceGatewayServer,
-} from "../../../apps/arena/mock-realtime-voice-server/src/index.js";
-import { realtimeVoiceProtocol } from "../../../packages/openclinxr/voice-gateway/src/index.js";
+} from "@openclinxr/mock-realtime-voice-server";
+import { realtimeVoiceProtocol } from "@openclinxr/voice-gateway";
 import { globFiles, readJson, writeJson } from "../../agent-factory/lib.js";
 import type { LocalQwenTtsRuntimeSmokeReport } from "./local-qwen-tts-runtime-smoke.js";
 
@@ -903,8 +903,8 @@ function buildQuestClientSourceContract(input: {
   const client = readWorkspaceText(join(appPath, "src/RealtimeVoiceClient.gd"));
   const readme = readWorkspaceText(join(appPath, "README.md"));
   const scene = readWorkspaceText(join(appPath, "scenes/realtime_voice_spike.tscn"));
-  const main = readWorkspaceText(join(appPath, "src/Main.gd"));
-  const allSidecarText = [readme, project, scene, main, client].join("\n");
+  const mainGd = readWorkspaceText(join(appPath, "src/Main.gd"));
+  const allSidecarText = [readme, project, scene, mainGd, client].join("\n");
 
   const dependencyFreeSidecar = !existsSync(join(process.cwd(), appPath, "package.json"));
   const websocketPeerObserved = client.includes("WebSocketPeer.new()")

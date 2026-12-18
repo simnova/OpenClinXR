@@ -18,12 +18,12 @@
  * Old Anny cagematch / docs/openclinxr report defaults are forbidden.
  */
 
-import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
+import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Accessor, type Node as GltfNode, NodeIO } from "@gltf-transform/core";
+import { resolvePoseBone } from "@openclinxr/asset-registry";
 import { PropertyBinding } from "three";
-import { resolvePoseBone } from "../../../packages/openclinxr/asset-registry/src/pose-bone-resolver.js";
 
 const ANIMATION_NAME = "openclinxr_role_patient_guard_withdraw_rlq";
 /** Legacy clip name disposed on inject so renames do not leave dual clips. */

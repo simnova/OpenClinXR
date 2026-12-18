@@ -31,7 +31,7 @@
 
 import {
   FOOT_CONTACT_HEIGHT_METERS,
-} from "../../../../../../packages/openclinxr/asset-registry/src/approach-executor.js";
+} from "@openclinxr/asset-registry/approach-executor";
 import {
   STANDING_BODY_HEIGHT_METERS,
   STANDING_FOOTPRINT_RADIUS_METERS,

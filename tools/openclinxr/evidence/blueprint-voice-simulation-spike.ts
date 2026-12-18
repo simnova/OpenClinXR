@@ -1,28 +1,28 @@
 import { existsSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { createScenarioPlaceholderManifests } from "../../../packages/openclinxr/asset-registry/src/index.js";
-import { createStep2CsStyleSeedBlueprint, type ExamBlueprint } from "../../../packages/openclinxr/exam-assembly/src/index.js";
-import { createDefaultModelGateway, MockModelProviderAdapter } from "../../../packages/openclinxr/model-gateway/src/index.js";
-import { scenarioBank } from "../../../packages/openclinxr/scenario-fixtures/src/index.js";
+import { createScenarioPlaceholderManifests } from "@openclinxr/asset-registry";
+import { createStep2CsStyleSeedBlueprint, type ExamBlueprint } from "@openclinxr/exam-assembly";
+import { createDefaultModelGateway, MockModelProviderAdapter } from "@openclinxr/model-gateway";
+import { scenarioBank } from "@openclinxr/scenario-fixtures";
 import {
   createDefaultScenarioRuntime,
   type ScenarioRuntime,
-} from "../../../packages/openclinxr/scenario-runtime/src/index.js";
-import type { GenerateRoutedActorResponseResult } from "../../../packages/openclinxr/scenario-runtime/src/runtime-types.js";
-import type { InteractionRoutingReason } from "../../../packages/openclinxr/session-state/src/index.js";
-import type { Scenario, TraceEvent } from "../../../packages/openclinxr/shared-schemas/src/index.js";
+} from "@openclinxr/scenario-runtime";
+import type { InteractionRoutingReason } from "@openclinxr/session-state";
+import type { Scenario, TraceEvent } from "@openclinxr/shared-schemas";
 import {
   createInMemoryTelemetryRecorder,
   openClinXrSpanNames,
-  telemetryRouteAttributes,
   summarizeTelemetrySpans,
-} from "../../../packages/openclinxr/telemetry/src/index.js";
+  telemetryRouteAttributes,
+} from "@openclinxr/telemetry";
 import {
   collectVoiceStream,
   createDefaultVoiceGateway,
   MockVoiceProviderAdapter,
   type VoiceGateway,
-} from "../../../packages/openclinxr/voice-gateway/src/index.js";
+} from "@openclinxr/voice-gateway";
+import type { GenerateRoutedActorResponseResult } from "../../../packages/openclinxr/scenario-runtime/src/runtime-types.js";
 import type { TranscriptEvent } from "../../../packages/openclinxr/voice-gateway/src/types.js";
 import { globFiles, readJson, writeJson } from "../../agent-factory/lib.js";
 

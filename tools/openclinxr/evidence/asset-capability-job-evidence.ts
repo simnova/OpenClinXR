@@ -3,7 +3,7 @@ import { pathToFileURL } from "node:url";
 import {
   AssetGenerationCapabilityFacade,
   type AssetGenerationCapabilityId,
-} from "../../../packages/openclinxr/capability-gateway/src/index.js";
+} from "@openclinxr/capability-gateway";
 import type {
   AssetGenerationArtifactKind,
   AssetGenerationJobRecord,

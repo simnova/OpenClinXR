@@ -1,12 +1,12 @@
 import { stat } from "node:fs/promises";
+import { buildDynamicEncounterFactoryPlanningProjection } from "@openclinxr/scenario-fixtures";
 import {
   buildGuardedRuntimeSelectorDisabledDecision,
   type GuardedRuntimeSelectorDisabledDecision,
 } from "../../../packages/openclinxr/asset-registry/src/runtime-bundles.js";
-import { buildDynamicEncounterFactoryPlanningProjection } from "../../../packages/openclinxr/scenario-fixtures/src/index.js";
 import { globFiles, readJson, writeJson } from "../../agent-factory/lib.js";
-import type { EncounterLocalLaunchSelectionReport } from "./encounter-local-launch-selection.js";
 import type { CaseDefinedActorRealismRequirement } from "../evidence/humanoid-realism-gate.js";
+import type { EncounterLocalLaunchSelectionReport } from "./encounter-local-launch-selection.js";
 
 type CliOptions = {
   launchSelectionPath?: string;

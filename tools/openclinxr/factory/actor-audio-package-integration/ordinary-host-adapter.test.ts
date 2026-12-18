@@ -1,5 +1,6 @@
+import { createActorAudioRuntime } from "@openclinxr/xr-dialogue/actor-audio-runtime";
 import { expect, it } from "vitest";
-import { createActorAudioRuntime } from "../../../../packages/openclinxr/xr-dialogue/src/actor-audio-runtime.js";
+
 let runtime = createActorAudioRuntime();
 const startActorTurnSpeech = (...args: Parameters<typeof runtime.startActorTurnSpeech>) => runtime.startActorTurnSpeech(...args);
 const startPreparedActorTurnAudio = (...args: Parameters<typeof runtime.startPreparedActorTurnAudio>) => runtime.startPreparedActorTurnAudio(...args);

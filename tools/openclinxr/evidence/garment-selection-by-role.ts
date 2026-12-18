@@ -22,26 +22,26 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { NodeIO } from "@gltf-transform/core";
-import {
-  listShippedCastScenarioIds,
-  resolveScenarioActorCast,
-} from "../../../packages/openclinxr/asset-registry/src/actor-casting.js";
+import { listShippedCastScenarioIds } from "@openclinxr/asset-registry";
+import { resolveScenarioActorCast } from "@openclinxr/asset-registry/runtime-bundles";
+
 // Re-exported for the co-located RETIRED tests (#275/#219): they must reach these symbols
 // without adding a cross-boundary edge of their own — this file's actor-casting.js edge is
 // already in the shrink-only freeze, so re-exporting through it adds zero new reaches.
 export {
-  listShippedCastScenarioIds,
-  resolveScenarioActorCast,
   LIBRARY_ADULT_HEAVY_MALE_GLB,
   LIBRARY_ADULT_LEAN_FEMALE_GLB,
+  listShippedCastScenarioIds,
+  resolveScenarioActorCast,
 } from "../../../packages/openclinxr/asset-registry/src/actor-casting.js";
-import { isUpperMeshName } from "./lib/garment-mesh-class.js";
+
 import {
+  type Hm08UpperGarmentSpec,
   hm08BodyClassCastRoles,
   resolveAnnyGarmentLayers,
   resolveHm08UpperGarment,
-  type Hm08UpperGarmentSpec,
 } from "../asset-pipeline/makeclothes/garment-selection-by-role.js";
+import { isUpperMeshName } from "./lib/garment-mesh-class.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(HERE, "../../..");

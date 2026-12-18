@@ -1,5 +1,5 @@
 import {Box3, Color, DirectionalLight, HemisphereLight, PerspectiveCamera, PropertyBinding, Quaternion, Scene, Vector3, WebGLRenderer} from "three";
-import {isFittedHairMeshName} from "../../../../packages/openclinxr/xr-scene/dist/index.js";
+import {isFittedHairMeshName} from "@openclinxr/xr-scene";
 import {createObservedRowOverlay} from "./observed-row-overlay.mjs";
 
 const components = ["getX", "getY", "getZ", "getW"];

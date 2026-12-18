@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "@openclinxr/asset-registry": "workspace:*",
+    "@openclinxr/review-workflow": "workspace:*",
     "@openclinxr/scenario-fixtures": "workspace:*"
   }
 }

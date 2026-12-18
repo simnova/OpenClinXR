@@ -1,10 +1,9 @@
-import { describe, expect, it } from "vitest";
-
 import {
   evaluateScenarioPublicationReadiness,
   type ReviewerAttestationVerifier,
-} from "../../review-workflow/src/scenario-publication.js";
-import { edChestPainScenario } from "../../scenario-fixtures/src/ed-chest-pain.js";
+} from "@openclinxr/review-workflow";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
+import { describe, expect, it } from "vitest";
 // M5 (tsk_fe21a528321bd6bb): the semantic admission gate is a LANDED module by the time
 // these clauses run, so it is imported statically (knip traces static imports; the dynamic
 // imports above stay dynamic because the original RED clauses predate the modules they name).

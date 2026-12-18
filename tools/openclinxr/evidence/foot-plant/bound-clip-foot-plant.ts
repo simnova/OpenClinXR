@@ -1,19 +1,19 @@
 import { createHash } from "node:crypto";
-import { writeFile, mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { planBedsideApproach } from "../../../../packages/openclinxr/asset-registry/src/bedside-approach-path.js";
 import {
-  ED_STRETCHER_DECK_BOUNDS,
   bedsideTargetForClinician,
-} from "../../../../packages/openclinxr/asset-registry/src/index.js";
+  ED_STRETCHER_DECK_BOUNDS,
+} from "@openclinxr/asset-registry";
 import {
   CLINICIAN_WALK_SPEED_MPS,
   FOOT_CONTACT_HEIGHT_METERS,
   footSlideMeters,
   stepBedsideApproach,
-} from "../../../../packages/openclinxr/asset-registry/src/approach-executor.js";
-import { boundClipJointTrack } from "./bound-clip-foot-track.js";
+} from "@openclinxr/asset-registry/approach-executor";
+import { planBedsideApproach } from "@openclinxr/asset-registry/bedside-approach-path";
 import { resolveInputBytes } from "../asset-store/resolve-store-ref.js";
+import { boundClipJointTrack } from "./bound-clip-foot-track.js";
 
 /**
  * Does the bound walk clip plant its feet on the rig that would ship?

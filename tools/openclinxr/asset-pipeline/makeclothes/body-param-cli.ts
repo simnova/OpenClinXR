@@ -17,6 +17,7 @@
  */
 
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   copyFileSync,
   existsSync,
@@ -27,37 +28,9 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createHash } from "node:crypto";
+import { listShippedCastScenarioIds } from "@openclinxr/asset-registry";
+import { resolveScenarioActorCast } from "@openclinxr/asset-registry/runtime-bundles";
 import { withComputeSlot } from "@openclinxr/compute-slots/slots";
-import {
-  examineLowerGarmentCandidates,
-  isPermittedGarmentLicense,
-  LIBRARY_LOWER_GARMENT_ID,
-  LIBRARY_LOWER_MESH_PREFIX,
-  readMhcloLicense,
-  resolveGarmentLicense,
-  type ExaminedLowerGarment,
-} from "./fit-cli.js";
-import {
-  packSlugFromPath,
-} from "./makehuman-catalogue.js";
-import {
-  classifyHairStyle,
-  HAIR_HELPER_STRIP_THRESHOLD,
-  HAIR_PACK_DIR,
-  readHairLicenceLine,
-} from "./hair-licence-classify.js";
-import {
-  HM08_UPPER_GARMENT_FALLBACK_ID,
-  HM08_UPPER_GARMENT_FALLBACK_MESH_PREFIX,
-  HM08_TOIGO_T_SHIRT_ID,
-  hm08BodyClassCastRoles,
-  resolveHm08UpperGarment,
-} from "./garment-selection-by-role.js";
-import {
-  listShippedCastScenarioIds,
-  resolveScenarioActorCast,
-} from "../../../../packages/openclinxr/asset-registry/src/actor-casting.js";
 import { planBodyParam, runBodyParam } from "@openclinxr/factory-stations";
 import {
   BAKE_FINISH_STEP,
@@ -67,6 +40,31 @@ import {
   DECIMATE_FINISH_STEP,
   decimateProducedHumanoid,
 } from "../trellis/decimate-produced-humanoid.js";
+import {
+  type ExaminedLowerGarment,
+  examineLowerGarmentCandidates,
+  isPermittedGarmentLicense,
+  LIBRARY_LOWER_GARMENT_ID,
+  LIBRARY_LOWER_MESH_PREFIX,
+  readMhcloLicense,
+  resolveGarmentLicense,
+} from "./fit-cli.js";
+import {
+  HM08_TOIGO_T_SHIRT_ID,
+  HM08_UPPER_GARMENT_FALLBACK_ID,
+  HM08_UPPER_GARMENT_FALLBACK_MESH_PREFIX,
+  hm08BodyClassCastRoles,
+  resolveHm08UpperGarment,
+} from "./garment-selection-by-role.js";
+import {
+  classifyHairStyle,
+  HAIR_HELPER_STRIP_THRESHOLD,
+  HAIR_PACK_DIR,
+  readHairLicenceLine,
+} from "./hair-licence-classify.js";
+import {
+  packSlugFromPath,
+} from "./makehuman-catalogue.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, "../../../..");

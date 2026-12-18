@@ -1,11 +1,9 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { spawnBlenderProcess } from "../../../packages/openclinxr/factory-station-core/src/spawn-blender.js";
-import { planBodyParam } from "../../../packages/openclinxr/factory-stations/src/body_param/run.js";
-import {
+import { spawnBlenderProcess } from "@openclinxr/factory-station-core/runner";
+import { planBodyParam, 
   planEquipmentGenerate,
-  runEquipmentGenerate,
-} from "../../../packages/openclinxr/factory-stations/src/equipment_generate/run.js";
+  runEquipmentGenerate,} from "@openclinxr/factory-stations";
 import { buildActorPhenotypeExport } from "../../../packages/openclinxr/scenario-fixtures/src/actor-phenotype-export.js";
 import { type Check, fail, REPO, readGlbJson, tmpDir } from "../lib.js";
 

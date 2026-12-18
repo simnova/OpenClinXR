@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { RuntimeAssetReviewDecision } from "../../../packages/openclinxr/asset-registry/src/runtime-asset-review.js";
+import type { RuntimeAssetReviewDecision } from "@openclinxr/asset-registry/runtime-asset-review";
 
 export type SceneGenerationReviewDecisionExportReport = {
   schemaVersion: "openclinxr.scene-generation-review-decision-export.v1";

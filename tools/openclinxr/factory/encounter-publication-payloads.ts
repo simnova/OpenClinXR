@@ -5,29 +5,30 @@ import type {
   EncounterFactoryDryRunSummary,
   EncounterRuntimeSceneManifest,
   LearnerRuntimeAssetBundle,
-} from "../../../packages/openclinxr/asset-registry/src/runtime-bundles.js";
+} from "@openclinxr/asset-registry/runtime-bundles";
 import {
   buildEncounterDynamicBehaviorCoverageSummary,
   buildEncounterFactoryDryRunSummary,
   buildEncounterFactorySummaryContracts,
   ENCOUNTER_HUMANOID_RUNTIME_REQUIRED_SIGNAL_IDS,
-} from "../../../packages/openclinxr/asset-registry/src/runtime-bundles.js";
-import type { EncounterHumanoidRealismRequirements } from "../../../packages/openclinxr/capability-gateway/src/index.js";
-import { buildEncounterAssetGenerationPublicationTargets } from "../../../packages/openclinxr/capability-gateway/src/index.js";
+} from "@openclinxr/asset-registry/runtime-bundles";
+import type { EncounterHumanoidRealismRequirements } from "@openclinxr/capability-gateway";
+import { buildEncounterAssetGenerationPublicationTargets } from "@openclinxr/capability-gateway";
+import type { DynamicEncounterFactoryProjectionArtifact } from "@openclinxr/shared-schemas";
+import { validateDynamicEncounterFactoryProjectionArtifact } from "@openclinxr/shared-schemas";
 import type {
   EncounterAssetGenerationPublicationTargets,
   EncounterGenerationWorkOrder,
   EncounterWorkerMaterializationPlan,
 } from "../../../packages/openclinxr/capability-gateway/src/asset-generation-jobs.js";
 import { buildEncounterWorkerMaterializationPlan } from "../../../packages/openclinxr/capability-gateway/src/asset-generation-jobs.js";
-import type { DynamicEncounterFactoryProjectionArtifact } from "../../../packages/openclinxr/shared-schemas/src/index.js";
-import { validateDynamicEncounterFactoryProjectionArtifact } from "../../../packages/openclinxr/shared-schemas/src/index.js";
 import { globFiles, readJson, writeJson } from "../../agent-factory/lib.js";
 import {
   buildEncounterOperationalBoundaryNotes,
   type EncounterOperationalBoundaryNotes,
   validateEncounterOperationalBoundaryNotes,
 } from "../evidence/provider-boundary-notes.js";
+import type { VisualQaRemediationWorkOrderRef } from "../evidence/visual-qa-evidence-check.js";
 import type { EncounterAssetGenerationQueueReport } from "./encounter-asset-generation-queue.js";
 import { buildEncounterAssetGenerationQueueReport } from "./encounter-asset-generation-queue.js";
 import type {
@@ -36,7 +37,6 @@ import type {
 import type { EncounterMaterializationEvidenceReport } from "./encounter-materialization-evidence.js";
 import type { EncounterMaterializationEvidenceAttachmentRecords } from "./encounter-materialization-evidence-attachments.js";
 import type { GeneratedEdStationRuntimeBundleReport } from "./generated-ed-station-runtime-bundle.js";
-import type { VisualQaRemediationWorkOrderRef } from "../evidence/visual-qa-evidence-check.js";
 
 type CliOptions = {
   queueReportPath?: string;

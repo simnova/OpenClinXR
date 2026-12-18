@@ -22,6 +22,9 @@
       "path": "../asset-registry"
     },
     {
+      "path": "../review-workflow"
+    },
+    {
       "path": "../scenario-fixtures"
     }
   ]

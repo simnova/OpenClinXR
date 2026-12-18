@@ -5,7 +5,7 @@ import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
-import { realtimeVoiceProtocol } from "../../../packages/openclinxr/voice-gateway/src/index.js";
+import { realtimeVoiceProtocol } from "@openclinxr/voice-gateway";
 import { globFiles, readJson, writeJson } from "../../agent-factory/lib.js";
 
 const execFileAsync = promisify(execFile);

@@ -3,7 +3,7 @@ import {
   type ActorResponseRequest,
   createDefaultModelGateway,
   MockModelProviderAdapter,
-} from "../../../packages/openclinxr/model-gateway/src/index.js";
+} from "@openclinxr/model-gateway";
 import { globFiles, readJson, writeJson } from "../../agent-factory/lib.js";
 import type {
   ActorPolicyProbeId,

@@ -7,8 +7,8 @@ import { readFile, stat } from "node:fs/promises";
 import { isAbsolute, join, normalize, sep } from "node:path";
 
 import { RunManager, readLogTail, runLogPath } from "./run-nodes.js";
-import { StillStore, isStillView } from "./stills.js";
 import type { RenderStillFn } from "./stills.js";
+import { isStillView, StillStore } from "./stills.js";
 import type { RecipeGraph, RecipeParamDryRunResponse } from "./types.js";
 import {
   planCaseParam,
@@ -143,7 +143,7 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
         if (st === undefined || !st.isFile()) return json({ error: "not found" }, 404);
         try {
           const still = await stills.getStill(p, viewRaw);
-          return new Response(still.bytes, {
+          return new Response(new Uint8Array(still.bytes), {
             headers: {
               "content-type": "image/png",
               "content-length": String(still.bytes.length),

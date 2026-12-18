@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { NodeIO } from "@gltf-transform/core";
-import { resolveScenarioActorCast } from "../../../../packages/openclinxr/asset-registry/src/runtime-bundles-entry.js";
+import { resolveScenarioActorCast } from "@openclinxr/asset-registry/runtime-bundles";
 import { FABRIC_IMAGE_PREFIX, FABRIC_SCAN_CLEARANCE } from "../../asset-pipeline/makeclothes/fabric-scan-clearance.js";
 import {
   SCENE_CLOSURE_CASE_ID,

@@ -1,10 +1,10 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { chromium } from "../../../lib/slotted-playwright.js";
-import { createEdChestPainLocalLearnerRuntimeAssetBundle } from "../../../../../../packages/openclinxr/asset-registry/src/runtime-bundles.js";
+import { createEdChestPainLocalLearnerRuntimeAssetBundle } from "@openclinxr/asset-registry/runtime-bundles";
 import { sceneClosureCaseDocument } from "../../../../factory/scene-closure-case-source.js";
 import { newEvidencePage } from "../../../lib/evidence-page.js";
 import { spawnPortlessDevServer, stopPortlessDevServer } from "../../../lib/portless-server.js";
+import { chromium } from "../../../lib/slotted-playwright.js";
 
 /**
  * The normal UI-XR workflow, in a real browser, measured on the frames it actually drew.

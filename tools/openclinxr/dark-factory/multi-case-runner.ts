@@ -44,44 +44,12 @@
 
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { access, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
-
-import type { EncounterRuntimeActorAsset } from "../../../packages/openclinxr/asset-registry/src/runtime-bundles.js";
-import {
-  runtimeHumanoidVariantAssetPath,
-  type AssetLoadingContext,
-} from "@openclinxr/xr-asset-loading";
-import { resolveHumanoidVariantOrCastPath } from "@openclinxr/xr-scene";
-import { resolveScenarioActorCast } from "../../../packages/openclinxr/asset-registry/src/actor-casting.js";
-import { generatedActorPlacement } from "../../../packages/openclinxr/asset-registry/src/actor-placement.js";
-import { scenarioBank } from "../../../packages/openclinxr/scenario-fixtures/src/scenario-bank.js";
-import { edChestPainScenarioV2 } from "../../../packages/openclinxr/scenario-fixtures/src/ed-chest-pain.js";
-import { SCENE_CLOSURE_CASE_ID, sceneClosureCaseDocument } from "../factory/scene-closure-case-source.js";
-import type { Scenario } from "../../../packages/openclinxr/shared-schemas/src/index.js";
-import { buildStationEnvironment } from "@openclinxr/xr-station";
-import { buildDeclaredEquipmentGeometry } from "@openclinxr/xr-station";
-import {
-  resolveAnnyGarmentLayers,
-  resolveHm08UpperGarment,
-} from "../asset-pipeline/makeclothes/garment-selection-by-role.js";
-import { captureStationEnvironmentRooms } from "../evidence/ui-xr-environment-room-capture.js";
-import { classifyRenderCapture } from "./render-capture-classification.js";
-import { spawnPortlessDevServer, stopPortlessDevServer, type PortlessDevServer } from "../evidence/lib/portless-server.js";
-import { runBlenderExec } from "./process-helpers.js";
-import {
-  compileEncounterMaterialization,
-  type CompilePlanNode,
-} from "../factory/encounter-materialization-compile.js";
-import {
-  buildEncounterAssetGenerationQueueReport,
-  buildEncounterAssetGenerationRequestForScenario,
-} from "../factory/encounter-asset-generation-queue.js";
-import * as plannedBakers from "../factory/invoke-planned-world-compile-bakers.js";
-import { equipmentGeneratePayloadFromSpec } from "../factory/plan-equipment-would-invoke.js";
+import { promisify } from "node:util";
+import { resolveScenarioActorCast } from "@openclinxr/asset-registry/runtime-bundles";
 import {
   planEquipmentGenerate,
   runEquipmentGenerate,
@@ -90,6 +58,36 @@ import {
   writeLipSyncFixtureWav,
 } from "@openclinxr/factory-stations";
 import { ROOM_CHAIN_RECIPES, runRoomChain } from "@openclinxr/factory-stations/room-chain";
+import { edChestPainScenarioV2 } from "@openclinxr/scenario-fixtures/ed-chest-pain";
+import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
+import type { Scenario } from "@openclinxr/shared-schemas";
+import {
+  type AssetLoadingContext,
+  runtimeHumanoidVariantAssetPath,
+} from "@openclinxr/xr-asset-loading";
+import { resolveHumanoidVariantOrCastPath } from "@openclinxr/xr-scene";
+import { buildDeclaredEquipmentGeometry, buildStationEnvironment } from "@openclinxr/xr-station";
+import { generatedActorPlacement } from "../../../packages/openclinxr/asset-registry/src/actor-placement.js";
+import type { EncounterRuntimeActorAsset } from "../../../packages/openclinxr/asset-registry/src/runtime-bundles.js";
+import {
+  resolveAnnyGarmentLayers,
+  resolveHm08UpperGarment,
+} from "../asset-pipeline/makeclothes/garment-selection-by-role.js";
+import { type PortlessDevServer, spawnPortlessDevServer, stopPortlessDevServer } from "../evidence/lib/portless-server.js";
+import { captureStationEnvironmentRooms } from "../evidence/ui-xr-environment-room-capture.js";
+import {
+  buildEncounterAssetGenerationQueueReport,
+  buildEncounterAssetGenerationRequestForScenario,
+} from "../factory/encounter-asset-generation-queue.js";
+import {
+  type CompilePlanNode,
+  compileEncounterMaterialization,
+} from "../factory/encounter-materialization-compile.js";
+import * as plannedBakers from "../factory/invoke-planned-world-compile-bakers.js";
+import { equipmentGeneratePayloadFromSpec } from "../factory/plan-equipment-would-invoke.js";
+import { SCENE_CLOSURE_CASE_ID, sceneClosureCaseDocument } from "../factory/scene-closure-case-source.js";
+import { runBlenderExec } from "./process-helpers.js";
+import { classifyRenderCapture } from "./render-capture-classification.js";
 
 const execFileAsync = promisify(execFile);
 

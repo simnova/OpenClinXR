@@ -14,14 +14,14 @@
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures";
 import {
   createDefaultScenarioRuntime,
   createDurableStoreFromPersistenceHooks,
   type DurableStorePersistenceHooks,
   type ScenarioRuntimeActorTurn,
-} from "../../packages/openclinxr/scenario-runtime/src/index.js";
-import type { ReviewPacket } from "../../packages/openclinxr/shared-schemas/src/index.js";
-import { edChestPainScenario } from "../../packages/openclinxr/scenario-fixtures/src/index.js";
+} from "@openclinxr/scenario-runtime";
+import type { ReviewPacket } from "@openclinxr/shared-schemas";
 
 export type WireApiDurableStoreConsumerArtifact = {
   schemaVersion: "openclinxr.wire-api-durable-store-consumer.v1";

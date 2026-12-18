@@ -6,17 +6,18 @@ import { packageInternalsImports } from "../checks/package-internals-imports.js"
  * A workspace package is consumed through its name and `exports` map, never by a relative path
  * into its files. See `package-internals-imports.ts` for what is counted and why.
  *
- * MEASURED 2026-12-17 (main da6ec9412 plus this change): 241 relative imports cross into another
- * package. 224 are in `tools/`, which has no package.json of its own. The other 17 are in
- * package and app tests (`*.test.*`, `tests/`). Package and app source outside tests has 0. It
+ * MEASURED 2026-12-17 (surface S1: 142 bypass rows converted by name, plus the factory-table
+ * `rest/dist` dynamic import): 98 relative imports cross into another package. 90 are in
+ * `tools/`, which has no package.json of its own. The other 8 are in package and app tests
+ * (`*.test.*`, `tests/`). Package and app source outside tests has 0. It
  * had 3 before this change, all in `motion-compiler`: two imports of `asset-registry`'s
  * `pose-bone-resolver.ts`, which the package already exported from its root, and one of
  * `scenario-fixtures`' `touch-response-clip.ts`, which the package did not export, from a package
  * `motion-compiler` did not declare as a dependency.
  *
  * Clause 1 is a zero: production code in one package cannot bind to another package's private
- * files. Clause 2 is a shrink-only ratchet on the total (tests and tools), because 241 sites
- * cannot move in one change. Lower the ceiling when a change removes some.
+ * files. Clause 2 is a shrink-only ratchet on the total (tests and tools), because the
+ * remaining sites cannot move in one change. Lower the ceiling when a change removes some.
  *
  * PROBED 2026-12-17. Planted
  * `import { resolvePoseBone } from "../../../asset-registry/src/pose-bone-resolver.js";` back
@@ -30,7 +31,7 @@ import { packageInternalsImports } from "../checks/package-internals-imports.js"
  */
 
 /** Measured 2026-12-17. SHRINK ONLY. */
-const CEILING = 241;
+const CEILING = 98;
 
 const isTestFile = (file: string): boolean => /\.(?:test|spec)\.[cm]?tsx?$/u.test(file) || /(?:^|\/)tests?\//u.test(file);
 

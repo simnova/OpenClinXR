@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { scenarioBank } from "../../../../packages/openclinxr/scenario-fixtures/src/scenario-bank.ts";
+import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import {
   defaultBuilderSymbol,
   defaultLaneFor,

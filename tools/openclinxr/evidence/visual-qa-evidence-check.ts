@@ -2,7 +2,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import type { AssetGenerationCapabilityId } from "../../../packages/openclinxr/capability-gateway/src/index.js";
+import type { AssetGenerationCapabilityId } from "@openclinxr/capability-gateway";
 import type { EncounterGenerationWorkOrderTargetKind } from "../../../packages/openclinxr/capability-gateway/src/asset-generation-jobs.js";
 import { globFiles } from "../../agent-factory/lib.js";
 import { requiredRuntimeRealismSignalIds } from "./runtime-realism-evidence-check.js";

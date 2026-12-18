@@ -11,7 +11,7 @@
 
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { listShippedCastScenarioIds } from "../../../packages/openclinxr/asset-registry/src/actor-casting.js";
+import { listShippedCastScenarioIds } from "@openclinxr/asset-registry";
 import { waitForSceneAssetsSettled } from "./declared-actors-rendered.js";
 import {
   type MeasurementTreeStamp,

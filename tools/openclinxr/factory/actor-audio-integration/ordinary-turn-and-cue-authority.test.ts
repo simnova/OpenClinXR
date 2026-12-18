@@ -1,9 +1,9 @@
-import { it, expect } from "vitest";
-import ts from "typescript";
 import { readFileSync } from "node:fs";
-import { startActorTurnSpeech, preparedActorTurnAudioAvailable } from "../../../../apps/ui-xr/src/ordinary-actor-turn-speech.js";
-import { installPreparedActorAudioRuntime, startPreparedActorTurnAudio, convertRhubarb, syncPreparedActorAudio } from "../../../../apps/ui-xr/src/prepared-actor-audio.js";
-import { mouthCuesToPhonemeCues } from "../../../../packages/openclinxr/xr-dialogue/dist/index.js";
+import { mouthCuesToPhonemeCues } from "@openclinxr/xr-dialogue";
+import ts from "typescript";
+import { expect, it } from "vitest";
+import { preparedActorTurnAudioAvailable, startActorTurnSpeech } from "../../../../apps/ui-xr/src/ordinary-actor-turn-speech.js";
+import { convertRhubarb, installPreparedActorAudioRuntime, startPreparedActorTurnAudio, syncPreparedActorAudio } from "../../../../apps/ui-xr/src/prepared-actor-audio.js";
 
 // OWNER PLANT: ordinary turns must not disappear when prepared audio is absent.
 function fixture(actorId = "prepared-actor") {

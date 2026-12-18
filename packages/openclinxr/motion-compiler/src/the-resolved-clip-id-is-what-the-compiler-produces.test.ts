@@ -1,9 +1,7 @@
+// By package name through scenario-fixtures' exports map (the package declares the dependency
+// for these plants): the plants read the shipped bank, the compiler must not.
+import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { describe, expect, it } from "vitest";
-
-// Relative, matching `the-llm-planner-cannot-emit-bone-tracks.test.ts`. This package does not depend
-// on scenario-fixtures and should not start doing so for a test: the plants read the shipped bank,
-// the compiler must not.
-import { scenarioBank } from "../../scenario-fixtures/src/scenario-bank.js";
 
 import type {
   CompiledMotionFragment,
@@ -151,7 +149,7 @@ async function loadRegionMapper(): Promise<((region: string) => string) | undefi
 }
 
 async function loadResolver(): Promise<((region: string) => string) | undefined> {
-  const mod = (await import("../../scenario-fixtures/src/scenario-bank.js")) as Record<string, unknown>;
+  const mod = (await import("@openclinxr/scenario-fixtures/scenario-bank")) as Record<string, unknown>;
   return mod["responseClipForBodyRegion"] as ((region: string) => string) | undefined;
 }
 

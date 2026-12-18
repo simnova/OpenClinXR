@@ -1,32 +1,32 @@
 import { stat } from "node:fs/promises";
 import nodePath from "node:path";
-import { Mongoose } from "mongoose";
 import {
   decodeAzureStorageQueueMessage,
   type EncounterAssetGenerationQueueClient,
   type EncounterAssetGenerationQueueMessageEnvelope,
   type EncounterAssetGenerationWorkerExecution,
   processNextEncounterAssetGenerationQueueMessage,
-} from "../../../packages/openclinxr/capability-gateway/src/index.js";
-import {
-  createAzureStorageEncounterAssetGenerationQueueClientFromConnectionString,
-} from "../../../packages/openclinxr/capability-gateway/src/azure-storage-queue-client.js";
-import type { EncounterAssetGenerationQueueProcessingResult } from "../../../packages/openclinxr/capability-gateway/src/asset-generation-jobs.js";
+} from "@openclinxr/capability-gateway";
 import {
   createEncounterAssetGenerationJobModel,
   EncounterAssetGenerationJobMongooseRepository,
-} from "../../../packages/openclinxr/data-sources-mongoose-models/src/index.js";
+} from "@openclinxr/data-sources-mongoose-models";
+import { Mongoose } from "mongoose";
+import type { EncounterAssetGenerationQueueProcessingResult } from "../../../packages/openclinxr/capability-gateway/src/asset-generation-jobs.js";
+import {
+  createAzureStorageEncounterAssetGenerationQueueClientFromConnectionString,
+} from "../../../packages/openclinxr/capability-gateway/src/azure-storage-queue-client.js";
 import { globFiles, readJson, writeJson } from "../../agent-factory/lib.js";
 import {
   buildEncounterOperationalBoundaryNotes,
   type EncounterOperationalBoundaryNotes,
   validateEncounterOperationalBoundaryNotes,
 } from "../evidence/provider-boundary-notes.js";
+import type { VisualQaRemediationWorkOrderRef } from "../evidence/visual-qa-evidence-check.js";
 import type { EncounterAssetGenerationQueueReport } from "./encounter-asset-generation-queue.js";
 import type { EncounterMaterializationAttachmentPlan } from "./encounter-materialization-attachment-plan.js";
 import type { EncounterMaterializationEvidenceAttachmentRecords } from "./encounter-materialization-evidence-attachments.js";
 import type { EncounterMaterializationInputManifest } from "./encounter-materialization-input-manifest.js";
-import type { VisualQaRemediationWorkOrderRef } from "../evidence/visual-qa-evidence-check.js";
 
 type CliOptions = {
   queueReportPath?: string;

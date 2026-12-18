@@ -1,9 +1,10 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import type { RuntimeAssetReviewDecision } from "@openclinxr/asset-registry/runtime-asset-review";
+import { edChestPainScenarioV2, scenarioBank } from "@openclinxr/scenario-fixtures";
 import { writeEncounterRuntimeAssetBundle } from "../../../packages/openclinxr/asset-registry/src/asset-writer-mod.js";
 import { createAzuriteAssetObjectStore } from "../../../packages/openclinxr/asset-registry/src/object-store-mod.js";
-import type { RuntimeAssetReviewDecision } from "../../../packages/openclinxr/asset-registry/src/runtime-asset-review.js";
 import {
   buildEncounterRuntimeAssetBundle,
   createEdChestPainLocalLearnerRuntimeAssetBundle,
@@ -14,7 +15,6 @@ import {
   resolveRuntimeAssetStoreConfig,
   toLearnerRuntimeAssetBundle,
 } from "../../../packages/openclinxr/asset-registry/src/runtime-bundles.js";
-import { edChestPainScenarioV2, scenarioBank } from "../../../packages/openclinxr/scenario-fixtures/src/index.js";
 import { buildEnvironmentRuntimeAssetReference, defaultEnvironmentArtifactsReportPath, type EnvironmentArtifactsReport } from "../evidence/environment-artifacts.js";
 import { buildMedicalEquipmentRuntimeAssetReferences, defaultMedicalEquipmentReportPath, type MedicalEquipmentArtifactsReport } from "../evidence/medical-equipment-artifacts.js";
 import { buildGeneratedHumanRiggingRuntimeAssetReference, defaultGeneratedHumanRiggingReportPath, type GeneratedHumanRiggingReport } from "./generated-human-rigging-artifacts.js";

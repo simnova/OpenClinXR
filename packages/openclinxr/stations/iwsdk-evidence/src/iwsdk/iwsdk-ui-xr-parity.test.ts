@@ -1,12 +1,12 @@
-import { describe, expect, it } from "vitest";
+import {
+  buildIwsdkUiXrStationParityContract,
+  evaluateIwsdkSpikeMetrics,
+} from "@openclinxr/iwsdk-spike";
 import {
   buildIwsdkStationMcpSmokePlan,
   iwsdkStationMcpSmokePlanHash,
 } from "@openclinxr/xr-runtime-state";
-import {
-  buildIwsdkUiXrStationParityContract,
-  evaluateIwsdkSpikeMetrics,
-} from "../../../../../../packages/openclinxr/arena/iwsdk-spike/src/index.js";
+import { describe, expect, it } from "vitest";
 
 describe("IWSDK UI-XR parity contract", () => {
   it("keeps the sidecar readiness contract aligned with the production XR smoke semantics", () => {

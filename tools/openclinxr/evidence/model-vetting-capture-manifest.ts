@@ -1,10 +1,10 @@
 import { access, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import {
-  validateModelVettingReport,
   type ModelVettingCandidate,
   type ModelVettingReport,
-} from "../../../packages/openclinxr/arena/model-vetting/src/index.js";
+  validateModelVettingReport,
+} from "@openclinxr/model-vetting";
 import { globFiles, readJson } from "../../agent-factory/lib.js";
 
 const defaultOutputPath = `docs/openclinxr/model-vetting-capture-manifest-peds-asthma-parent-anxiety-${new Date().toISOString().slice(0, 10)}.json`;
@@ -89,7 +89,7 @@ export async function buildModelVettingCaptureManifest(input: {
   const slotArtifacts = buildSlotArtifactLookup(input.slotArtifacts);
   await assertSlotArtifactsExist(slotArtifacts);
   const candidates = await Promise.all(input.sourceReport.candidates.map((candidate) => buildManifestCandidate(candidate, slotArtifacts)));
-  const isolatedLabCaptureComplete = candidates.every((candidate) => candidate.slots.every((slot) => slot.status === "captured"));
+  const isolatedLabCaptureComplete = candidates.every((candidate) => candidate.slots.every((manifestSlot) => manifestSlot.status === "captured"));
 
   return {
     schemaVersion: "openclinxr.model-vetting-capture-manifest.v1",
@@ -218,10 +218,10 @@ function slot(
   };
 }
 
-function validateManifestCandidate(value: unknown, path: string, errors: string[]): void {
-  requireRecord(value, path, errors);
+function validateManifestCandidate(value: unknown, jsonPath: string, errors: string[]): void {
+  requireRecord(value, jsonPath, errors);
   if (!isRecord(value)) return;
-  requireString(value["candidateId"], `${path}/candidateId`, errors);
+  requireString(value["candidateId"], `${jsonPath}/candidateId`, errors);
   const slots = value["slots"];
   const requiredSlotIds: ModelVettingCaptureManifestSlot["slotId"][] = [
     "front_screenshot",
@@ -231,35 +231,35 @@ function validateManifestCandidate(value: unknown, path: string, errors: string[
     "viseme_timeline_video",
     "emotion_transition_video",
   ];
-  if (!Array.isArray(slots) || slots.length !== requiredSlotIds.length) errors.push(`${path}/slots must include exactly six capture slots`);
+  if (!Array.isArray(slots) || slots.length !== requiredSlotIds.length) errors.push(`${jsonPath}/slots must include exactly six capture slots`);
   if (Array.isArray(slots)) {
     const slotIds = slots.map((candidateSlot) => isRecord(candidateSlot) ? String(candidateSlot["slotId"]) : "");
     for (const slotId of requiredSlotIds) {
-      if (!slotIds.includes(slotId)) errors.push(`${path}/slots must include ${slotId}`);
+      if (!slotIds.includes(slotId)) errors.push(`${jsonPath}/slots must include ${slotId}`);
     }
     for (const [slotIndex, candidateSlot] of slots.entries()) {
       if (!isRecord(candidateSlot)) {
-        errors.push(`${path}/slots/${slotIndex} must be object`);
+        errors.push(`${jsonPath}/slots/${slotIndex} must be object`);
         continue;
       }
-      if (!["missing", "captured"].includes(String(candidateSlot["status"]))) errors.push(`${path}/slots/${slotIndex}/status must be missing or captured`);
-      if (candidateSlot["status"] === "missing") requireLiteral(candidateSlot["artifactPath"], null, `${path}/slots/${slotIndex}/artifactPath`, errors);
-      if (candidateSlot["status"] === "missing") requireLiteral(candidateSlot["evidenceClaim"], "not_captured", `${path}/slots/${slotIndex}/evidenceClaim`, errors);
+      if (!["missing", "captured"].includes(String(candidateSlot["status"]))) errors.push(`${jsonPath}/slots/${slotIndex}/status must be missing or captured`);
+      if (candidateSlot["status"] === "missing") requireLiteral(candidateSlot["artifactPath"], null, `${jsonPath}/slots/${slotIndex}/artifactPath`, errors);
+      if (candidateSlot["status"] === "missing") requireLiteral(candidateSlot["evidenceClaim"], "not_captured", `${jsonPath}/slots/${slotIndex}/evidenceClaim`, errors);
     }
   }
 }
 
-function validateProviderBoundary(value: unknown, path: string, errors: string[]): void {
-  requireRecord(value, path, errors);
+function validateProviderBoundary(value: unknown, jsonPath: string, errors: string[]): void {
+  requireRecord(value, jsonPath, errors);
   if (!isRecord(value)) return;
-  requireLiteral(value["providerId"], "anny_local_or_anny_compatible_import", `${path}/providerId`, errors);
-  requireLiteral(value["policyMode"], "local_metadata_only", `${path}/policyMode`, errors);
-  requireLiteral(value["approvalStatus"], "not_required_for_metadata_only", `${path}/approvalStatus`, errors);
-  requireLiteral(value["localOnly"], true, `${path}/localOnly`, errors);
-  requireLiteral(value["providerExecutionEnabled"], false, `${path}/providerExecutionEnabled`, errors);
-  requireLiteral(value["externalNetworkUsed"], false, `${path}/externalNetworkUsed`, errors);
-  requireLiteral(value["paidApiUsed"], false, `${path}/paidApiUsed`, errors);
-  requireLiteral(value["credentialsRequired"], false, `${path}/credentialsRequired`, errors);
+  requireLiteral(value["providerId"], "anny_local_or_anny_compatible_import", `${jsonPath}/providerId`, errors);
+  requireLiteral(value["policyMode"], "local_metadata_only", `${jsonPath}/policyMode`, errors);
+  requireLiteral(value["approvalStatus"], "not_required_for_metadata_only", `${jsonPath}/approvalStatus`, errors);
+  requireLiteral(value["localOnly"], true, `${jsonPath}/localOnly`, errors);
+  requireLiteral(value["providerExecutionEnabled"], false, `${jsonPath}/providerExecutionEnabled`, errors);
+  requireLiteral(value["externalNetworkUsed"], false, `${jsonPath}/externalNetworkUsed`, errors);
+  requireLiteral(value["paidApiUsed"], false, `${jsonPath}/paidApiUsed`, errors);
+  requireLiteral(value["credentialsRequired"], false, `${jsonPath}/credentialsRequired`, errors);
 }
 
 function parseArgs(args: string[]): CliOptions {
@@ -321,21 +321,21 @@ function slotKey(candidateId: string, slotId: ModelVettingCaptureManifestSlot["s
   return `${candidateId}:${slotId}`;
 }
 
-function requireRecord(value: unknown, path: string, errors: string[]): void {
-  if (!isRecord(value)) errors.push(`${path} must be object`);
+function requireRecord(value: unknown, jsonPath: string, errors: string[]): void {
+  if (!isRecord(value)) errors.push(`${jsonPath} must be object`);
 }
 
-function requireString(value: unknown, path: string, errors: string[]): void {
-  if (typeof value !== "string" || value.length === 0) errors.push(`${path} must be nonempty string`);
+function requireString(value: unknown, jsonPath: string, errors: string[]): void {
+  if (typeof value !== "string" || value.length === 0) errors.push(`${jsonPath} must be nonempty string`);
 }
 
-function requireLiteral<T extends boolean | string | null>(value: unknown, expected: T, path: string, errors: string[]): void {
-  if (value !== expected) errors.push(`${path} must be ${String(expected)}`);
+function requireLiteral<T extends boolean | string | null>(value: unknown, expected: T, jsonPath: string, errors: string[]): void {
+  if (value !== expected) errors.push(`${jsonPath} must be ${String(expected)}`);
 }
 
-function requireStringArrayIncludes(value: unknown, expected: string, path: string, errors: string[]): void {
+function requireStringArrayIncludes(value: unknown, expected: string, jsonPath: string, errors: string[]): void {
   if (!Array.isArray(value) || !value.every((item) => typeof item === "string") || !value.includes(expected)) {
-    errors.push(`${path} must include ${expected}`);
+    errors.push(`${jsonPath} must include ${expected}`);
   }
 }
 

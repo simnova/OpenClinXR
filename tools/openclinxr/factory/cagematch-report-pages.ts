@@ -1,11 +1,11 @@
+import type { CagematchReportPage } from "@openclinxr/model-vetting";
+import type { HumanoidSourcePath } from "./humanoid-source-decision-tree.js";
 import {
   decideHumanoidSourcePath,
-  PEDS_ASTHMA_PATIENT_DECISION_INPUT,
-  PEDS_ASTHMA_PARENT_MPFB_COMPARE_INPUT,
   type HumanoidSourceDecision,
+  PEDS_ASTHMA_PARENT_MPFB_COMPARE_INPUT,
+  PEDS_ASTHMA_PATIENT_DECISION_INPUT,
 } from "./humanoid-source-decision-tree.js";
-import type { CagematchReportPage } from "../../../packages/openclinxr/arena/model-vetting/src/cagematch-report.js";
-import type { HumanoidSourcePath } from "./humanoid-source-decision-tree.js";
 
 /** Map the decision tree's blocked literal onto the report-page branch vocabulary. */
 function toBranchChoose(path: HumanoidSourcePath): CagematchReportPage["decisionBranches"][number]["choose"] {

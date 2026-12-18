@@ -24,7 +24,7 @@ import {
   type PipelineCandidateIndex,
   type PromotionRecord,
   validatePipelineCandidateIndex,
-} from "../../../packages/openclinxr/arena/model-vetting/src/pipeline-candidate.js";
+} from "@openclinxr/model-vetting";
 
 const REPO_ROOT = process.cwd();
 const INDEX_PATH =

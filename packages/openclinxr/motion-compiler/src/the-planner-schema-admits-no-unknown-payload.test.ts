@@ -1,6 +1,5 @@
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { describe, expect, it } from "vitest";
-
-import { edChestPainScenario } from "../../scenario-fixtures/src/ed-chest-pain.js";
 import { motionBodyRegionForComplianceRegion } from "./motion-body-region.js";
 import {
   canonicalMotionProgramHash,

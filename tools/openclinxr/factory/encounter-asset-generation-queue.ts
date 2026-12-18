@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { stat } from "node:fs/promises";
-import { buildEncounterAssetNeedsReadinessManifest } from "../../../packages/openclinxr/asset-registry/src/index.js";
-import { ENCOUNTER_HUMANOID_RUNTIME_REQUIRED_SIGNAL_IDS } from "../../../packages/openclinxr/asset-registry/src/runtime-bundles.js";
+import { buildEncounterAssetNeedsReadinessManifest } from "@openclinxr/asset-registry";
+import { ENCOUNTER_HUMANOID_RUNTIME_REQUIRED_SIGNAL_IDS } from "@openclinxr/asset-registry/runtime-bundles";
 import {
   buildEncounterAssetGenerationPlan,
   createEncounterAssetGenerationQueueMessage,
@@ -10,17 +10,17 @@ import {
   type EncounterExecutableAssetGenerationRequest,
   type EncounterHumanoidRealismRequirements,
   encodeAzureStorageQueueMessage,
-} from "../../../packages/openclinxr/capability-gateway/src/index.js";
-import { findScenarioFixtureById } from "../../../packages/openclinxr/scenario-fixtures/src/scenario-bank.js";
+} from "@openclinxr/capability-gateway";
+import { findScenarioFixtureById } from "@openclinxr/scenario-fixtures/scenario-bank";
+import type { Scenario } from "@openclinxr/shared-schemas";
+import {
+  type DynamicEncounterFactoryProjectionArtifact,
+  validateDynamicEncounterFactoryProjectionArtifact,
+} from "@openclinxr/shared-schemas";
 import {
   buildDynamicEncounterFactoryPlanningProjection,
   type DynamicEncounterFactoryPlanningScenario,
 } from "../../../packages/openclinxr/scenario-fixtures/src/scenario-bank-maturity.js";
-import type { Scenario } from "../../../packages/openclinxr/shared-schemas/src/index.js";
-import {
-  type DynamicEncounterFactoryProjectionArtifact,
-  validateDynamicEncounterFactoryProjectionArtifact,
-} from "../../../packages/openclinxr/shared-schemas/src/index.js";
 import { globFiles, readJson, writeJson } from "../../agent-factory/lib.js";
 import type { CompileGraphNode } from "./encounter-materialization-evidence.js";
 import { recipeCacheKeysFromCompileNodes } from "./recipe-cache-keys-from-compile.js";

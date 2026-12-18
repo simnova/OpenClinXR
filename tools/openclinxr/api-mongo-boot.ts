@@ -14,11 +14,11 @@ import {
   createOpenClinXrApiStartup,
   type OpenClinXrApiStartupOptions,
   type StartedOpenClinXrApi,
-} from "../../apps/api/src/index.js";
+} from "@openclinxr/api";
 import {
   createMongoApiPersistenceSink,
   MongoClient,
-} from "../../packages/openclinxr/data-mongodb/src/index.js";
+} from "@openclinxr/data-mongodb";
 
 export const apiMongoBootClaimScope = {
   notEvidenceFor: [

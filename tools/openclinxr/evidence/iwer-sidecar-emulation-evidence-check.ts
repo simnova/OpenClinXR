@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { buildIwsdkMcpToolInventory } from "../../../packages/openclinxr/arena/iwsdk-spike/src/index.js";
+import { buildIwsdkMcpToolInventory } from "@openclinxr/iwsdk-spike";
 import { globFiles } from "../../agent-factory/lib.js";
 import {
   type AdversarialVisualQaEvidence,

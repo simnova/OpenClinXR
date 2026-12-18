@@ -1,6 +1,6 @@
+import { validateCagematchReportPage } from "@openclinxr/model-vetting";
 import { describe, expect, it } from "vitest";
 import { buildHumanoidSourceSideBySideReportPage } from "./cagematch-report-pages.js";
-import { validateCagematchReportPage } from "../../../packages/openclinxr/arena/model-vetting/src/cagematch-report.js";
 
 describe("cagematch report page factory", () => {
   it("builds a valid humanoid source side-by-side report", () => {
