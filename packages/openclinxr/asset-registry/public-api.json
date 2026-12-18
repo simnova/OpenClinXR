@@ -134,7 +134,6 @@
     "./measured-station-geometry-freshness": [
       "freshMeasuredTriangleCounts"
     ],
-    "./nurse-chest-stage": [],
     "./runtime-asset-review": [
       "EncounterBundleFactoryMember",
       "EncounterBundleFactoryMemberKind",
