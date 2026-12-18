@@ -174,6 +174,88 @@ def lookup(cache_dir, record):
     validate_entry(entry)
     return entry
 
+# ---------------------------------------------------------------------------
+# A32 clinic references: separate identities (geometry, camera, pose,
+# material, lighting, opaque geometry, renderer settings, implementation
+# version). Changing a blocker hash, a light, or the camera changes the key.
+CLINIC_IMPL_VERSION = "a32-cycles-clinic-v1"
+
+
+def build_clinic_record(cycles_manifest, export_manifest, slug, view, mode, impl_sha256):
+    """Pure assembly from already-loaded manifests (testable without files)."""
+    hm = cycles_manifest["hairMaterial"]
+    cam = cycles_manifest["cameras"][view]
+    eff_lights = (export_manifest.get("lights") or {}).get("effective") or []
+    opaque_id = cycles_manifest.get("opaqueIdentity")
+    record = {
+        "clinicMode": mode,
+        "implementation": {"version": CLINIC_IMPL_VERSION, "cyclesReferencePySha256": impl_sha256},
+        "subject": slug, "view": view,
+        "canonicalSha256": cycles_manifest.get("canonicalSha256"),
+        "canonicalBytes": cycles_manifest.get("canonicalBytes"),
+        "childCount": cycles_manifest.get("childCount"),
+        "camera": {"threePosition": cam.get("threePosition"), "threeTarget": cam.get("threeTarget"),
+                   "vfovDeg": cam.get("vfovDeg"), "resolution": cam.get("resolution"),
+                   "blenderMatrixWorld": cam.get("blenderMatrixWorld")},
+        "materialHash": hm.get("fibreMaterialHash"),
+        "material": {"absorption": hm.get("absorptionCoefficient"), "roughness": hm.get("roughness"),
+                     "radialRoughness": hm.get("radialRoughness"), "ior": hm.get("ior"),
+                     "aspectRatio": hm.get("aspectRatio"), "offsetRad": hm.get("offsetRad"),
+                     "fibreRecord": hm.get("fibreMaterialRecord")},
+        "transportMode": cycles_manifest.get("transportMode"),
+        "pose": {"guidesSha1": export_manifest.get("guidesSha1"),
+                 "groomMatrixWorld": (export_manifest.get("groom") or {}).get("strandMatrixWorld"),
+                 "capsulesPackedSha256": hashlib.sha256(canon((export_manifest.get("groom") or {}).get("capsulesPacked")).encode()).hexdigest(),
+                 "bodyProjection": (export_manifest.get("groom") or {}).get("bodyProjection")},
+        "lighting": {"effectiveLights": eff_lights,
+                     "effectiveLightsSha256": hashlib.sha256(canon(eff_lights).encode()).hexdigest(),
+                     "conversion": cycles_manifest.get("clinicLightConversion"),
+                     "clinicSpecSha256": (cycles_manifest.get("clinicSpec") or {}).get("sha256"),
+                     "hdriSha256": cycles_manifest.get("hdriSha256")},
+        "opaqueGeometry": opaque_id,
+        "bodyPolicy": {"hideBody": cycles_manifest.get("hideBody"),
+                       "hiddenBindBody": cycles_manifest.get("hiddenBindBody")},
+        "resolution": cam.get("resolution"), "border": cycles_manifest.get("border"),
+        "borderRect": (cycles_manifest.get("borderRects") or {}).get(view),
+        "rendererVersion": cycles_manifest.get("blenderVersion"), "device": cycles_manifest.get("device"),
+        "sampling": {"samples": cycles_manifest.get("samples"), "seeds": cycles_manifest.get("seeds"),
+                     "denoiser": cycles_manifest.get("denoiser"),
+                     "adaptiveSampling": cycles_manifest.get("adaptiveSampling"),
+                     "coverageScale": cycles_manifest.get("coverageScale")},
+    }
+    return record
+
+
+def import_clinic_entry(cache_dir, cycles_dir, export_dir, slug, view, mode):
+    cdir = pathlib.Path(cache_dir)
+    cycles_dir = pathlib.Path(cycles_dir); export_dir = pathlib.Path(export_dir)
+    cman = json.loads((cycles_dir / "manifest.json").read_text())
+    eman = json.loads((export_dir / "export-manifest.json").read_text())
+    impl = pathlib.Path(__file__).resolve().parent / "cycles_reference.py"
+    record = build_clinic_record(cman, eman, slug, view, mode, sha256_file(impl))
+    key = cache_key(record)
+    cov = np.load(cycles_dir / "masks" / f"{view}-cov.npy")
+    seeds = []
+    for s in record["sampling"]["seeds"]:
+        p = cycles_dir / "beauty" / f"{view}-s{s}.exr"
+        info = validate_beauty_seed(p, record["resolution"], cov)
+        seeds.append({"path": str(p), "sha256": sha256_file(p), "seed": s, **info})
+    man_path = cycles_dir / "manifest.json"
+    entry = {"key": key, "record": record, "seeds": seeds,
+             "coveragePath": str(cycles_dir / "masks" / f"{view}-cov.npy"),
+             "coverageSha256": sha256_file(cycles_dir / "masks" / f"{view}-cov.npy"),
+             "manifestPath": str(man_path), "manifestSha256": sha256_file(man_path),
+             "importedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    dest = cdir / "entries" / key
+    if dest.exists():
+        return entry, False
+    tmp = cdir / "entries" / (".tmp-" + key)
+    tmp.mkdir(parents=True, exist_ok=True)
+    (tmp / "entry.json").write_text(json.dumps(entry, indent=1) + "\n")
+    tmp.rename(dest)
+    _update_index(cdir, key, entry)
+    return entry, True
+
 def main():
     cmd = sys.argv[1]
     if cmd == "import-a27":
@@ -185,6 +267,16 @@ def main():
                          "seeds": [s["path"] for s in entry["seeds"]]}
             print(slug, view, "key", entry["key"], "published", new)
         print(json.dumps(out, indent=1))
+    elif cmd == "import-a32-clinic":
+        # reference-cache.py import-a32-clinic CACHE_DIR STORE_ROOT(r32 parent store)
+        cache, store = sys.argv[2], pathlib.Path(sys.argv[3])
+        E = store / "r32"
+        for slug, view in [("nurse", "profile_p"), ("robert", "rear34")]:
+            for mode in ("clinic-isolation", "clinic-reference"):
+                entry, new = import_clinic_entry(
+                    cache, E / f"cycles-{mode}-{slug}-a32",
+                    E / f"clinic-{slug}-a32" / f"a32-export-{view}", slug, view, mode)
+                print(slug, mode, "key", entry["key"], "published", new)
     elif cmd == "lookup":
         entry = lookup(sys.argv[2], json.load(open(sys.argv[3])))
         print("HIT", entry["key"], [s["path"] for s in entry["seeds"]])

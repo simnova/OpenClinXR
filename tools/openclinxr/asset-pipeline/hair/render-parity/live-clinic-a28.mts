@@ -34,6 +34,10 @@ const VW = MATCHED_RT ? MW : VW0, VH = MATCHED_RT ? MH : VH0;
 const SHADING = process.env.A28_SHADING || process.env.A26_SHADING || "legacy";
 const EXTRA_QS = process.env.A28_EXTRA_QS || process.env.A26_EXTRA_QS || "";
 const CONTROLS = process.env.A28_CONTROLS || "basic";
+// A32 S1 frozen-scene exporter + S3 native depth mask (diagnostic hooks only;
+// default off preserves every pre-A32 capture path byte-for-byte).
+const A32_EXPORT = process.env.A32_EXPORT === "1";
+const A32_DEPTH_MASK = process.env.A32_DEPTH_MASK === "1";
 
 const W = process.cwd();
 const { chromium } = await import(path.join(W, "tools/openclinxr/evidence/lib/slotted-playwright.ts"));
@@ -356,6 +360,145 @@ try {
       else await writeFile(path.join(out, `landmarks-app-${view}.json`), JSON.stringify({ view, guidesSha1: frozenSha1, ...lmApp }, null, 1));
     }
 
+    // A32 S1: frozen-scene export at the actual strand draw (same frozen
+    // guides + frozen camera as the beauty/landmark shots in this loop).
+    // Exports camera matrices, an independent effective-light audit
+    // (ancestor visibility + camera layers vs the naive traverse collector),
+    // groom/density provenance, and evaluated opaque triangles (skinned
+    // posed vertices via getVertexPosition + matrixWorld) with per-triangle
+    // material records. Strand ribbons and the scalp proxy are categorised
+    // and excluded from the opaque payload.
+    if (A32_EXPORT) {
+      const expDir = path.join(out, `a32-export-${view}`);
+      await mkdir(expDir, { recursive: true });
+      const payload: any = await page.evaluate(`(()=>{
+        const scene=window.__openClinXrDebugScene, cam=window.__openClinXrDebugHoldCamera, strand=window.__h.strand;
+        scene.updateMatrixWorld(true);
+        const V=cam.position.constructor;
+        const tmp=new V();
+        const ancVisible=(o)=>{ for(let n=o;n;n=n.parent){ if(!n.visible) return false; } return true; };
+        const chainName=(o)=>{ const p=[]; for(let n=o;n;n=n.parent) p.unshift(n.name||n.type); return p.join("/"); };
+        const camLayerMask=(cam.layers?cam.layers.mask:null);
+        const lightRec=(o)=>{
+          const e={type:o.type,name:o.name||"",intensity:o.intensity,visible:o.visible,
+            ancestorVisible:ancVisible(o),layersMask:(o.layers?o.layers.mask:null),
+            layersTestCamera: camLayerMask===null?null:!!o.layers.test(cam.layers),
+            path:chainName(o)};
+          try{ e.color=o.color.toArray(); }catch(err){}
+          try{ e.hex=o.color.getHexString(); }catch(err){}
+          try{ const p=new V(); o.getWorldPosition(p); e.worldPosition=p.toArray(); }catch(err){}
+          if(o.target){ try{ const t=new V(); o.target.getWorldPosition(t); e.targetWorldPosition=t.toArray(); }catch(err){} }
+          if(o.groundColor){ try{ e.groundColor=o.groundColor.toArray(); }catch(err){} try{ e.groundHex=o.groundColor.getHexString(); }catch(err){} }
+          if("distance" in o) e.distance=o.distance;
+          if("decay" in o) e.decay=o.decay;
+          if("angle" in o) e.angle=o.angle;
+          if("penumbra" in o) e.penumbra=o.penumbra;
+          if(o.shadow) e.castShadow=!!o.shadow.castShadow;
+          return e;
+        };
+        const naive=[], effective=[];
+        scene.traverse(o=>{ if(o.isLight){ const r=lightRec(o); naive.push(r); if(r.visible&&r.ancestorVisible&&r.layersTestCamera!==false) effective.push(r); }});
+        let ribbon=null; strand.traverse(o=>{ if(!ribbon&&o.isMesh&&o.material?.uniforms?.uGuideTex) ribbon=o; });
+        const u=ribbon?ribbon.material.uniforms:{};
+        const capCount=u.uBodyCapsuleCount?.value??0;
+        const capA=(u.uBodyCapsuleA?.value||[]).map(v=>v.toArray());
+        const capB=(u.uBodyCapsuleB?.value||[]).map(v=>v.toArray());
+        const packed=[]; for(let i=0;i<capCount;i++) packed.push(capA[i][0],capA[i][1],capA[i][2],capB[i][0],capB[i][1],capB[i][2],capA[i][3]);
+        const lods=[]; strand.traverse(o=>{ if(o.isMesh&&o.material?.uniforms?.uGuideTex) lods.push({visible:o.visible,instanceCount:o.geometry.instanceCount}); });
+        const b64=(arr)=>{ const bytes=new Uint8Array(arr.buffer,arr.byteOffset,arr.byteLength); let s=""; for(let i=0;i<bytes.length;i+=32768) s+=String.fromCharCode(...bytes.subarray(i,i+32768)); return s; };
+        const matRec=(m)=>{
+          if(!m) return {name:null};
+          const r={name:m.name||"",type:m.type,transparent:!!m.transparent,opacity:(m.opacity??1),alphaTest:(m.alphaTest??0),side:(m.side??null),depthWrite:(m.depthWrite??null),hasMap:!!m.map};
+          try{ if(m.color) r.color=m.color.toArray(); }catch(err){}
+          if("roughness" in m) r.roughness=m.roughness;
+          if("metalness" in m) r.metalness=m.metalness;
+          return r;
+        };
+        const meshes=[]; const excluded=[];
+        scene.traverse(o=>{
+          if(!o.isMesh) return;
+          const mats=Array.isArray(o.material)?o.material:[o.material];
+          const matNames=mats.map(m=>m?m.name||"":"");
+          let inStrand=false, isRibbon=false;
+          for(let n=o;n;n=n.parent){ if(n.name==="strand_hair"){ inStrand=true; break; } }
+          isRibbon=inStrand && !!o.material?.uniforms?.uGuideTex;
+          const isScalp=o.name==="strand_hair_scalp";
+          const isBrowLash=/eyebrow|eyelash|fitted_hair_toigo/i.test(o.name+" "+matNames.join(" "));
+          const onlineVisible=ancVisible(o) && (camLayerMask===null || o.layers.test(cam.layers));
+          const meta={name:o.name||"",path:chainName(o),uuid:o.uuid,isSkinnedMesh:!!o.isSkinnedMesh,
+            visible:o.visible,ancestorVisible:ancVisible(o),layersMask:(o.layers?o.layers.mask:null),
+            layersTestCamera:(camLayerMask===null?null:!!o.layers.test(cam.layers)),
+            effectiveVisible:onlineVisible,category:(isRibbon?"strand_ribbon":isScalp?"scalp_proxy":isBrowLash?"brow_lash_card":"opaque"),
+            morphInfluences:(o.morphTargetInfluences?o.morphTargetInfluences.length:0),
+            morphAttrKeys:(o.geometry?.morphAttributes?Object.keys(o.geometry.morphAttributes):[]),
+            matrixWorld:(o.matrixWorld?o.matrixWorld.elements.map(x=>+x.toFixed(8)):null),
+            materials:mats.map(matRec), castShadow:!!o.castShadow, receiveShadow:!!o.receiveShadow};
+          if(isRibbon||isScalp){ meta.excludedReason=isRibbon?"strand ribbon (hair itself is exported via the canonical)":"scalp proxy shell (not opaque encounter geometry)"; excluded.push(meta); return; }
+          if(!onlineVisible){ meta.excludedReason="not effectively visible (ancestor/layer test)"; excluded.push(meta); return; }
+          try{ if(o.isSkinnedMesh&&o.skeleton) o.skeleton.update(); }catch(err){}
+          const geo=o.geometry; const posAttr=geo.getAttribute("position"); if(!posAttr){ meta.excludedReason="no position attribute"; excluded.push(meta); return; }
+          const nv=posAttr.count;
+          const posed=new Float32Array(nv*3);
+          const tmp2=new V();
+          for(let i=0;i<nv;i++){
+            if(o.isSkinnedMesh&&o.getVertexPosition){ o.getVertexPosition(i,tmp2); tmp2.applyMatrix4(o.matrixWorld); }
+            else { tmp2.fromBufferAttribute(posAttr,i).applyMatrix4(o.matrixWorld); }
+            posed[i*3]=tmp2.x; posed[i*3+1]=tmp2.y; posed[i*3+2]=tmp2.z;
+          }
+          let rest=null;
+          if(o.isSkinnedMesh){ rest=new Float32Array(nv*3); for(let i=0;i<nv;i++){ tmp2.fromBufferAttribute(posAttr,i); rest[i*3]=tmp2.x; rest[i*3+1]=tmp2.y; rest[i*3+2]=tmp2.z; } }
+          const idxAttr=geo.getIndex();
+          const nIdx=idxAttr?idxAttr.count:nv;
+          const indices=new Uint32Array(nIdx);
+          for(let i=0;i<nIdx;i++) indices[i]=idxAttr?idxAttr.getX(i):i;
+          const nTri=Math.floor(nIdx/3);
+          const triMat=new Int32Array(nTri).fill(-1);
+          const groups=geo.groups||[];
+          if(groups.length){
+            for(const g of groups){
+              for(let e=g.start;e<g.start+g.count;e++){ const t=Math.floor(e/3); if(t<nTri) triMat[t]=g.materialIndex; }
+            }
+          } else if(mats.length===1){ triMat.fill(0); }
+          meta.vertexCount=nv; meta.indexCount=nIdx; meta.triangleCount=nTri;
+          meta.hiddenMaterialTriangles=0;
+          for(let t=0;t<nTri;t++){ const mi=triMat[t]; const mn=mi>=0?(matNames[mi]||""):""; if(mn.startsWith("openclinxr_hidden_")) meta.hiddenMaterialTriangles++; }
+          meshes.push({...meta, posedB64:b64(posed), restB64:rest?b64(rest):null, idxB64:b64(indices), triMatB64:b64(triMat)});
+        });
+        return {
+          camera:{position:cam.position.toArray().map(x=>+x.toFixed(8)),quaternion:cam.quaternion.toArray().map(x=>+x.toFixed(8)),
+            matrixWorld:cam.matrixWorld.elements.map(x=>+x.toFixed(8)),projectionMatrix:cam.projectionMatrix.elements.map(x=>+x.toFixed(8)),
+            fov:cam.fov,near:cam.near,far:cam.far,aspect:cam.aspect,layersMask:camLayerMask,
+            viewport:[${VW0},${VH0}],render5120:[${MW},${MH}]},
+          lights:{naive,effective},
+          groom:{strandName:strand.name||"strand_hair",strandMatrixWorld:Array.from(strand.matrixWorld.elements),
+            capsulesPacked:packed,capsuleCount:capCount,bodyProjection:(u.uBodyProjection?.value??null),
+            lods,diagnostics:(strand.userData?.strandHairDiagnostics??null),segments:(u.uSegments?.value??null)},
+          meshes, excluded,
+          renderer:{toneMapping:null,note:"filled node-side from __h.r if present"},
+        };
+      })()`);
+      if ((payload as any)?.error) throw new Error(`a32 export: ${(payload as any).error}`);
+      const p: any = payload;
+      const meshFiles: any[] = [];
+      for (let i = 0; i < p.meshes.length; i++) {
+        const m = p.meshes[i];
+        const stem = `mesh-${String(i).padStart(3, "0")}`;
+        await writeFile(path.join(expDir, `${stem}.posed.bin`), Buffer.from(m.posedB64, "latin1"));
+        await writeFile(path.join(expDir, `${stem}.idx.bin`), Buffer.from(m.idxB64, "latin1"));
+        await writeFile(path.join(expDir, `${stem}.trimat.bin`), Buffer.from(m.triMatB64, "latin1"));
+        if (m.restB64) await writeFile(path.join(expDir, `${stem}.rest.bin`), Buffer.from(m.restB64, "latin1"));
+        const { posedB64, idxB64, triMatB64, restB64, ...meta } = m;
+        meshFiles.push({ ...meta, fileStem: stem, posedBytes: Buffer.from(m.posedB64, "latin1").byteLength, idxBytes: Buffer.from(m.idxB64, "latin1").byteLength, triMatBytes: Buffer.from(m.triMatB64, "latin1").byteLength, restBytes: m.restB64 ? Buffer.from(m.restB64, "latin1").byteLength : 0 });
+      }
+      const expManifest = {
+        view, guidesSha1: frozenSha1, coordinateConvention: "three.js world metres, Y-up, right-handed; evaluated (skinned posed) positions",
+        camera: p.camera, lights: p.lights, groom: p.groom, meshes: meshFiles, excluded: p.excluded,
+        rendererNote: p.renderer?.note ?? null,
+      };
+      await writeFile(path.join(expDir, "export-manifest.json"), JSON.stringify(expManifest, null, 1));
+      console.log("a32 export", view, "meshes", meshFiles.length, "excluded", p.excluded.length, "lights effective", p.lights.effective.length, "/", p.lights.naive.length);
+    }
+
     if (MATCHED_RT) {
       // Explicit linear render-target capture of the real app mesh (hair-only).
       const setup: any = await page.evaluate(`(async()=>{
@@ -372,13 +515,27 @@ try {
           if(!window.__a28Three) return {error:"no three module for WebGLRenderTarget: "+lastErr+" tried "+urls.join(",")};
         }
         const THREE=window.__a28Three;
-        // Hair-only: hide every mesh that is not a strand ribbon under strand_hair.
-        let hidden=0;
+        const DEPTH_MASK=${A32_DEPTH_MASK};
+        // A32 depth mask: white unlit fibres (uDebugModeAdv=11 below) RETAINING
+        // black opaque depth blockers (encounter geometry swapped to black,
+        // scalp proxy included as a blocker); brow/lash/card hair hidden.
+        // Pre-A32 hair-only path (DEPTH_MASK=false) hides every non-ribbon.
+        let hidden=0, blackSwapped=0, browHidden=0;
+        const blackMat=new THREE.MeshBasicMaterial({color:0x000000}); blackMat.name="a32_depth_blocker_black"; blackMat.toneMapped=false;
         scene.traverse(o=>{ if(o.isMesh){ let inStrand=false; for(let n=o;n;n=n.parent){ if(n.name==="strand_hair"){inStrand=true;break;} }
           const isRibbon=inStrand && o.material?.uniforms?.uGuideTex;
           const isScalp=o.name==="strand_hair_scalp";
+          if(DEPTH_MASK){
+            if(isRibbon) return;
+            const mats=Array.isArray(o.material)?o.material:[o.material];
+            const isBrow=/eyebrow|eyelash|fitted_hair_toigo/i.test(o.name+" "+mats.map(m=>m?m.name||"":"").join(" "));
+            if(isBrow){ if(o.visible){o.visible=false; browHidden++;} return; }
+            if(o.visible){ o.material=blackMat; blackSwapped++; }
+            return;
+          }
           if(!isRibbon || isScalp){ if(o.visible){o.visible=false; hidden++;} } }});
-        scene.background=null;
+        scene.background=DEPTH_MASK?new THREE.Color(0x000000):null;
+        if(DEPTH_MASK){ strand.traverse(o=>{ if(o.isMesh&&o.material?.uniforms?.uGuideTex){ o.material.uniforms.uDebugModeAdv.value=11; }}); }
         // Stop the app RAF loop: in HDRI mode every canvas frame is a full
         // 1024+128-sample strand render; leaving the loop running buries the
         // RT draw under minutes of queued canvas frames (measured A27).
@@ -390,7 +547,7 @@ try {
           rt.texture.minFilter=THREE.NearestFilter; rt.texture.magFilter=THREE.NearestFilter;
           window.__a28RT=rt;
         }
-        return {rt:[window.__a28RT.width,window.__a28RT.height],hidden};
+        return {rt:[window.__a28RT.width,window.__a28RT.height],hidden,blackSwapped,browHidden,depthMask:DEPTH_MASK};
       })()`);
       console.log("matched RT setup", JSON.stringify(setup));
       if (setup?.error) throw new Error(`matched RT setup: ${setup.error}`);
@@ -433,7 +590,7 @@ try {
       const expectBytes = MW * MH * 4 * 2;
       if (hi.byteLength !== expectBytes) throw new Error(`matched RT byte mismatch ${hi.byteLength} != ${expectBytes}`);
       await writeFile(hiPath, hi);
-      await writeFile(hiPath + ".json", JSON.stringify({ width: MW, height: MH, format: "RGBA half-float bits, BOTTOM-origin rows, scene-linear (NoToneMapping, RT), hair-only on black", sha256: createHash("sha256").update(hi).digest("hex"), guidesSha1: frozenSha1, view, ...renderRes }, null, 1));
+      await writeFile(hiPath + ".json", JSON.stringify({ width: MW, height: MH, format: A32_DEPTH_MASK ? "RGBA half-float bits, BOTTOM-origin rows, scene-linear (NoToneMapping, RT), A32 native depth mask: white debug fibres (uDebugModeAdv=11) with black opaque encounter blockers retained, brow/lash/cardhair hidden" : "RGBA half-float bits, BOTTOM-origin rows, scene-linear (NoToneMapping, RT), hair-only on black", depthMask: A32_DEPTH_MASK, sha256: createHash("sha256").update(hi).digest("hex"), guidesSha1: frozenSha1, view, ...renderRes }, null, 1));
       console.log("matched RT", view, hi.byteLength, createHash("sha256").update(hi).digest("hex").slice(0, 16));
       res.push({ kind: "matched-rt", view, file: path.basename(hiPath), bytes: hi.byteLength });
     } else {
