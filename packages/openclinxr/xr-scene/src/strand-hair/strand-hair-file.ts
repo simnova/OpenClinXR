@@ -11,10 +11,15 @@
  */
 
 import {
-  depositSegmentConservative,
+  buildConservativeDensity,
   type ConservativeDensityStats,
-  type DensityGridSpec,
 } from "./hair-optical-depth.js";
+import {
+  identityTransportFrame,
+  transformLocalPointToFrame,
+  transportFrameFromMatrix4,
+  type TransportFrame,
+} from "./hair-transport-frame.js";
 
 const MAGIC = "CXRH";
 const VERSION = 1;
@@ -471,11 +476,14 @@ export type HairOcclusion = {
    */
   densityRaw: Float32Array;
   /**
-   * A30: fine raymarch grid geometry. Cell = coarse cell / 3, but the grid
-   * bounds are the padded bbox of the actual projected drawn points (not the
-   * coarse grid's corner/dims): deposits outside the asset bounds are no
-   * longer clamped into boundary cells (escaped weight is reported in
-   * densityRawStats instead). Consumers must use densityMin/densityCell.
+   * A34 S1: fine raymarch grid geometry IN THE SHARED PHYSICAL TRANSPORT
+   * FRAME (hair-transport-frame.ts): bounds are the padded bbox of the
+   * actual projected drawn points after the local->frame transform, cell
+   * is physical metres, kappa is deposited weight / frame cell volume.
+   * The world integral is sum(densityRaw)*cell^3 (no determinant factor —
+   * the frame already carries the groom's physical scale/rotation).
+   * Deposits outside the asset bounds are never clamped into boundary
+   * cells (escaped weight is reported in densityRawStats).
    */
   densityNx: number;
   densityNy: number;
@@ -485,9 +493,14 @@ export type HairOcclusion = {
   /** A30: conservative accounting for the raw grid (m^2 length*diameter). */
   densityRawStats: ConservativeDensityStats;
   /**
-   * A31 S1: |det(groom 3x3)| used to convert deposited world-metre weights
-   * into stored kappa (1 / (vol_local*det)); 1 when no groom transform was
-   * supplied (legacy local bake). World integral = sum(densityRaw)*cell^3*det.
+   * A34: the transport frame this bake deposited into (identity when no
+   * groom transform was supplied — the legacy local bake).
+   */
+  transportFrame: TransportFrame;
+  /**
+   * Informational |det(groom 3x3)| of the supplied groom matrix (1 for a
+   * frame-less bake). Retained for diagnostics only; A34 accounting does
+   * NOT multiply by it (frame coordinates are already physical).
    */
   densityWorldDet: number;
 };
@@ -622,7 +635,11 @@ export function bakeHairOcclusion(
   data: StrandHairData,
   guidesOverride?: Float32Array,
   rawProjection?: HairOcclusionRawProjection,
-  opts?: { groomMatrixWorld?: ArrayLike<number> | undefined },
+  opts?: {
+    groomMatrixWorld?: ArrayLike<number> | undefined;
+    /** A34: explicit shared transport frame (takes precedence over groomMatrixWorld). */
+    transportFrame?: TransportFrame | undefined;
+  },
 ): HairOcclusion {
   if (guidesOverride && guidesOverride.length !== data.guides.length) {
     fail(`guides override length ${guidesOverride.length} != guide floats ${data.guides.length}`);
@@ -740,7 +757,7 @@ export function bakeHairOcclusion(
   // geometry). Deposition is the shared conservative midpoint routine on a
   // grid padded around the projected-point bbox — nothing is clamped into
   // boundary cells and escaped weight is reported in densityRawStats.
-  const rawStats: ConservativeDensityStats = {
+  let rawStats: ConservativeDensityStats = {
     rawWeight: 0, depositedWeight: 0, escapedWeight: 0,
     segmentCount: 0, subintervalCount: 0, childrenDeposited: 0,
   };
@@ -748,6 +765,12 @@ export function bakeHairOcclusion(
   let densityMin: [number, number, number] = [min[0] as number, min[1] as number, min[2] as number];
   let fnx = 1, fny = 1, fnz = 1;
   let densityWorldDet = 1;
+  // A34 S1: resolve the shared physical transport frame. An explicit frame
+  // wins; a supplied groom matrix derives its polar frame (validating
+  // handedness/degeneracy); neither means the identity (local) frame.
+  const transportFrame: TransportFrame = opts?.transportFrame
+    ?? (opts?.groomMatrixWorld ? transportFrameFromMatrix4(opts.groomMatrixWorld) : identityTransportFrame());
+  densityWorldDet = Math.abs(transportFrame.det);
   {
     const guideSource = !lod0 || lod0.source === 1;
     const rawStrands = guideSource ? data.guideCount : lod0.strands;
@@ -763,9 +786,11 @@ export function bakeHairOcclusion(
     };
     if (rawStrands > 0 && rawSegments > 0) {
       const ptsPer = rawSegments + 1;
-      const cache = new Float32Array(rawStrands * ptsPer * 3);
-      let bMinX = Infinity, bMinY = Infinity, bMinZ = Infinity;
-      let bMaxX = -Infinity, bMaxY = -Infinity, bMaxZ = -Infinity;
+      // A34: cache FRAME points (body projection in groom-local space first,
+      // then local->frame; physical diameters are applied exactly once by
+      // the shared builder — no segment-ratio or determinant rescaling).
+      const frameCache = new Float32Array(rawStrands * ptsPer * 3);
+      const frameDiameters = new Float32Array(rawStrands * ptsPer);
       for (let c = 0; c < rawStrands; c++) {
         for (let k = 0; k < ptsPer; k++) {
           const t = k / rawSegments;
@@ -774,84 +799,28 @@ export function bakeHairOcclusion(
             : childPointDrawn(data, c, t, guidesOverride);
           const p = projectRaw(raw);
           for (const v of p) if (!Number.isFinite(v)) fail(`raw density point child ${c} k ${k} is not finite`);
+          const pf = transformLocalPointToFrame(transportFrame, p);
           const o = (c * ptsPer + k) * 3;
-          cache[o] = p[0] as number; cache[o + 1] = p[1] as number; cache[o + 2] = p[2] as number;
-          if ((p[0] as number) < bMinX) bMinX = p[0] as number;
-          if ((p[0] as number) > bMaxX) bMaxX = p[0] as number;
-          if ((p[1] as number) < bMinY) bMinY = p[1] as number;
-          if ((p[1] as number) > bMaxY) bMaxY = p[1] as number;
-          if ((p[2] as number) < bMinZ) bMinZ = p[2] as number;
-          if ((p[2] as number) > bMaxZ) bMaxZ = p[2] as number;
+          frameCache[o] = pf[0]; frameCache[o + 1] = pf[1]; frameCache[o + 2] = pf[2];
+          frameDiameters[c * ptsPer + k] = diameterAt(c, t);
         }
       }
-      // Grow the shared cell only to respect the same 4M-cell cap the shared
-      // density builder uses (never for the shipped grooms).
-      for (;;) {
-        fnx = Math.max(1, Math.ceil((bMaxX - bMinX) / densityCell) + 1 + DENSITY_RAW_PAD_CELLS * 2);
-        fny = Math.max(1, Math.ceil((bMaxY - bMinY) / densityCell) + 1 + DENSITY_RAW_PAD_CELLS * 2);
-        fnz = Math.max(1, Math.ceil((bMaxZ - bMinZ) / densityCell) + 1 + DENSITY_RAW_PAD_CELLS * 2);
-        if (fnx * fny * fnz <= 4_000_000) break;
-        densityCell *= 1.25;
-      }
+      // A34: ONE shared bounds/padding/origin/subdivision/deposition
+      // implementation (buildConservativeDensity) over the frame points —
+      // the same builder the harness uses on frame-transformed canonical
+      // curves. Cell grows (x1.25) only to respect the 4M-cell cap.
+      const built = buildConservativeDensity({
+        childCount: rawStrands, pointsPerChild: ptsPer,
+        points: frameCache, diameters: frameDiameters,
+        cellM: densityCell, padCells: DENSITY_RAW_PAD_CELLS, maxCells: 4_000_000,
+      });
+      densityCell = built.grid.cell;
+      densityMin = [...built.grid.min] as [number, number, number];
+      fnx = built.grid.nx; fny = built.grid.ny; fnz = built.grid.nz;
       volFine = densityCell * densityCell * densityCell;
-      const pad = DENSITY_RAW_PAD_CELLS * densityCell;
-      densityMin = [bMinX - pad, bMinY - pad, bMinZ - pad];
       rhoRaw = new Float32Array(fnx * fny * fnz);
-      const gridSpec: DensityGridSpec = { min: densityMin, cell: densityCell, nx: fnx, ny: fny, nz: fnz };
-      // A31 S1: with a groom transform, positions are deposited in the local
-      // grid cells but LENGTHS are world-metre (|M*d|) and diameters are the
-      // canonical-export diameters — exactly the harness world deposition.
-      // Stored kappa = world weight / (local cell volume * |det M|) is the
-      // world-frame kappa of the corresponding world cell; the shader
-      // integrates it over world step lengths (|M*Lh| * local step).
-      let worldDet = 1;
-      let m3: number[] | null = null;
-      if (opts?.groomMatrixWorld) {
-        const m = opts.groomMatrixWorld;
-        if (m.length !== 16) fail(`groomMatrixWorld length ${m.length} != 16 — refusing`);
-        for (let i = 0; i < 16; i++) if (!Number.isFinite(m[i] as number)) fail(`groomMatrixWorld[${i}] not finite — refusing`);
-        m3 = [m[0] as number, m[1] as number, m[2] as number, m[4] as number, m[5] as number, m[6] as number, m[8] as number, m[9] as number, m[10] as number];
-        const det = (m3[0] as number) * ((m3[4] as number) * (m3[8] as number) - (m3[5] as number) * (m3[7] as number))
-          - (m3[3] as number) * ((m3[1] as number) * (m3[8] as number) - (m3[2] as number) * (m3[7] as number))
-          + (m3[6] as number) * ((m3[1] as number) * (m3[5] as number) - (m3[2] as number) * (m3[4] as number));
-        if (!Number.isFinite(det) || Math.abs(det) < 1e-12) fail(`groomMatrixWorld determinant ${String(det)} degenerate — refusing`);
-        worldDet = Math.abs(det);
-        densityWorldDet = worldDet;
-      }
-      for (let c = 0; c < rawStrands; c++) {
-        for (let k = 0; k < rawSegments; k++) {
-          const oa = (c * ptsPer + k) * 3;
-          const ob = oa + 3;
-          let dA = diameterAt(c, k / rawSegments);
-          let dB = diameterAt(c, (k + 1) / rawSegments);
-          let valueScale = 1 / volFine;
-          if (m3) {
-            const dx = (cache[ob] as number) - (cache[oa] as number);
-            const dy = (cache[ob + 1] as number) - (cache[oa + 1] as number);
-            const dz = (cache[ob + 2] as number) - (cache[oa + 2] as number);
-            const lenL = Math.hypot(dx, dy, dz);
-            if (lenL > 0) {
-              const wx = (m3[0] as number) * dx + (m3[3] as number) * dy + (m3[6] as number) * dz;
-              const wy = (m3[1] as number) * dx + (m3[4] as number) * dy + (m3[7] as number) * dz;
-              const wz = (m3[2] as number) * dx + (m3[5] as number) * dy + (m3[8] as number) * dz;
-              const ratio = Math.hypot(wx, wy, wz) / lenL;
-              dA *= ratio; dB *= ratio;
-            }
-            valueScale = 1 / (volFine * worldDet);
-          }
-          const res = depositSegmentConservative(rhoRaw, gridSpec,
-            [cache[oa] as number, cache[oa + 1] as number, cache[oa + 2] as number],
-            [cache[ob] as number, cache[ob + 1] as number, cache[ob + 2] as number],
-            dA, dB,
-            { sampleStep: densityCell * 0.5, valueScale });
-          rawStats.rawWeight += res.rawWeight;
-          rawStats.depositedWeight += res.depositedWeight;
-          rawStats.escapedWeight += res.escapedWeight;
-          rawStats.segmentCount += 1;
-          rawStats.subintervalCount += res.steps;
-        }
-        rawStats.childrenDeposited += 1;
-      }
+      for (let i = 0; i < built.values.length; i++) rhoRaw[i] = (built.values[i] as number) / volFine;
+      rawStats = built.stats;
     }
   }
 
@@ -918,5 +887,5 @@ export function bakeHairOcclusion(
   }
   return { nx, ny, nz, min, cell, plus, minus, plusExcl, minusExcl, densityRaw: rhoRaw,
     densityNx: fnx, densityNy: fny, densityNz: fnz, densityCell, densityMin, densityRawStats: rawStats,
-    densityWorldDet };
+    transportFrame, densityWorldDet };
 }

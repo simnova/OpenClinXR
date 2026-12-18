@@ -341,20 +341,27 @@ describe("bakeHairOcclusion", () => {
     expect(Math.abs(sum * occ.densityCell ** 3 - occ.densityRawStats.depositedWeight)).toBeLessThan(1e-9);
   });
 
-  it("A31 S1: groom-transform bake deposits world-metre lengths (det-scaled kappa)", () => {
+  it("A34 S1: groom-transform bake deposits in the physical transport frame", () => {
     const data = ballData();
     const local = bakeHairOcclusion(data);
-    // Uniform scale 0.8 + translation: world lengths scale by 0.8, det 0.512.
+    // Uniform scale 0.8 + translation: frame points are 0.8x local, det 0.512.
     const m = new Float32Array([0.8, 0, 0, 0, 0, 0.8, 0, 0, 0, 0, 0.8, 0, 0.3, -0.2, 0.1, 1]);
     const world = bakeHairOcclusion(data, undefined, undefined, { groomMatrixWorld: m });
     expect(world.densityWorldDet).toBeCloseTo(0.512, 6);
-    // Accounting weight is the world-metre integral (0.8x the local one).
+    expect(world.transportFrame.det).toBeCloseTo(0.512, 6);
+    expect(world.transportFrame.singularValues[0]).toBeCloseTo(0.8, 6);
+    // Accounting weight is the physical (frame-metre) integral (0.8x local).
     expect(world.densityRawStats.depositedWeight).toBeCloseTo(local.densityRawStats.depositedWeight * 0.8, 9);
-    // Stored grid: sum(kappa)*cell^3*det == world deposited weight.
+    // Stored grid is already physical: sum(kappa)*cell^3 == deposited weight
+    // (no determinant factor — the frame carries the scale).
     let sum = 0;
     for (const v of world.densityRaw) sum += v;
-    expect(Math.abs(sum * world.densityCell ** 3 * world.densityWorldDet - world.densityRawStats.depositedWeight))
+    expect(Math.abs(sum * world.densityCell ** 3 - world.densityRawStats.depositedWeight))
       .toBeLessThan(1e-9);
+    // Frame grid origin follows the scaled points: 0.8*bboxMin - pad.
+    for (let ax = 0; ax < 3; ax++) {
+      expect(world.densityMin[ax]).toBeCloseTo(((local.densityMin[ax] as number) + 0.005) * 0.8 - 0.005, 6);
+    }
     expect(world.densityRawStats.escapedWeight).toBe(0);
   });
 

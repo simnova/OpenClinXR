@@ -48,6 +48,7 @@ import {
   GLSL3,
   Group,
   LinearFilter,
+  Matrix3,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -99,6 +100,14 @@ import {
   SHARED_OD_STEP_FRACTION,
   type DensityGridSpec,
 } from "../strand-hair/hair-optical-depth.js";
+import {
+  identityTransportFrame,
+  transformWorldDirToFrame,
+  transformWorldPointToFrame,
+  transposeMat3RowMajor,
+  transportFrameFromMatrix4,
+  type TransportFrame,
+} from "../strand-hair/hair-transport-frame.js";
 import { Data3DTexture, DataUtils, HalfFloatType } from "three";
 
 export type AdvancedHairSpec = {
@@ -150,6 +159,15 @@ export type AdvancedHairSpec = {
   hdriUrl?: string;
   /** A23 synthetic-fixture control: build ribbons in reverse child order (draw-order stability probe). */
   reverseOrder?: boolean;
+  /**
+   * A34 S1: frozen groom matrix (column-major 16, three layout) the
+   * canonical world curves were posed under. The shared physical transport
+   * frame (polar rotation R, origin = matrix translation) is derived from
+   * it and canonical points are mapped into that frame for density/OD/
+   * secondary transport — the same frame the runtime derives from its live
+   * groom matrix. Absent = identity world frame (synthetic bundles).
+   */
+  transportGroomMatrix?: number[] | undefined;
 };
 
 export type AdvancedHairReadback = {
@@ -193,6 +211,16 @@ export type AdvancedHairReadback = {
     extinctionPerCrossing: [number, number, number];
     odPerCluster: { odMin: number; odMax: number; odMean: number }[];
     mode: string;
+  };
+  /** A34 S1: shared physical transport frame the density/transport were built in. */
+  transportFrame: {
+    signature: string;
+    singularValues: [number, number, number];
+    det: number;
+    originWorld: [number, number, number];
+    rotation: number[];
+    localToFrame: number[];
+    source: string;
   };
   /** A33 B2 shared evaluator identity + sampled truncation accounting. */
   sharedOd: {
@@ -298,6 +326,12 @@ uniform vec3 uDensityMin;
 uniform vec3 uDensitySize;
 uniform float uDensityCell;
 uniform float uOdStepFraction;
+// A34: physical transport frame (world -> frame rotation R^T + origin) and
+// the cluster directions expressed in that frame for OD integration.
+// uClusterDirs itself stays world-space for the (orthonormal) selection dot.
+uniform mat3 uFrameRotT;
+uniform vec3 uFrameOrigin;
+uniform vec3 uClusterDirsFrame[4];
 uniform float uFlatHair;
 uniform sampler2D uEnvTex;
 uniform float uEnvTotalLum;
@@ -339,8 +373,10 @@ void main() {
   }
   vec3 T = normalize(vTangentW);
   vec3 V = normalize(vViewDirW);
+  // A34: shading position in the shared physical transport frame.
+  vec3 framePos = uFrameRotT * (vWorldPos - uFrameOrigin);
   if (uOdViewDebug > 0.5) {
-    float odV = sharedOdIntegrate(uDensityTex, vWorldPos, normalize(V), uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
+    float odV = sharedOdIntegrate(uDensityTex, framePos, normalize(uFrameRotT * V), uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
     pc_fragColor = vec4(vec3(1.0 - exp(-odV * 0.35)), 1.0);
     return;
   }
@@ -373,10 +409,10 @@ void main() {
   // A33 B2: per-fragment cluster ODs through the shared evaluator (the
   // runtime consumer computes the identical quantities per fragment).
   if (uSelfShadowOn > 0.5) {
-    gHOd0 = sharedOdIntegrate(uDensityTex, vWorldPos, uClusterDirs[0], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
-    gHOd1 = sharedOdIntegrate(uDensityTex, vWorldPos, uClusterDirs[1], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
-    gHOd2 = sharedOdIntegrate(uDensityTex, vWorldPos, uClusterDirs[2], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
-    gHOd3 = sharedOdIntegrate(uDensityTex, vWorldPos, uClusterDirs[3], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
+    gHOd0 = sharedOdIntegrate(uDensityTex, framePos, uClusterDirsFrame[0], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
+    gHOd1 = sharedOdIntegrate(uDensityTex, framePos, uClusterDirsFrame[1], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
+    gHOd2 = sharedOdIntegrate(uDensityTex, framePos, uClusterDirsFrame[2], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
+    gHOd3 = sharedOdIntegrate(uDensityTex, framePos, uClusterDirsFrame[3], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
   }
   if (uOdRawDebug > 1.5) {
     // Dir-3-only probe in R (alpha is overwritten by the SSAA resolve).
@@ -473,7 +509,7 @@ void main() {
   vec3 LoSec = vec3(0.0);
   if (transportHasSecondary() > 0.5 && uIndirectOn > 0.5) {
     vec3 sumApSec = uTransmissionOn > 0.5 ? (ap0 + ap1 + ap2 + ap3) : ap0;
-    LoSec = secondaryOutgoing(sampleIndirectRadiance(vWorldPos), sumApSec);
+    LoSec = secondaryOutgoing(sampleIndirectRadiance(framePos), sumApSec);
   }
   pc_fragColor = vec4(Lo + LoSec, 1.0);
 }
@@ -509,6 +545,15 @@ export function createAdvancedHairMaterial(): ShaderMaterial {
 
 export const ADVANCED_HAIR_VERTEX_SRC = VERTEX;
 export const ADVANCED_HAIR_FRAGMENT_SRC = FRAGMENT;
+
+/** Set a THREE Matrix3 from row-major 3x3 entries. */
+function setMatrix3FromRowMajor(target: { set: (...a: number[]) => unknown }, m: readonly number[]): void {
+  target.set(
+    m[0] as number, m[1] as number, m[2] as number,
+    m[3] as number, m[4] as number, m[5] as number,
+    m[6] as number, m[7] as number, m[8] as number,
+  );
+}
 
 function envDataTexture(samples: Float32Array, count: number): DataTexture {
   const packed = new Float32Array(count * 4);
@@ -613,25 +658,58 @@ export async function installAdvancedHair(args: {
     ? parseTransportMode(spec.transportMode)
     : spec.geometricVisibility === true ? "geometric" : "forward";
   const transportOrders = spec.transportOrders ?? DEFAULT_TRANSPORT_ORDERS;
+  // A34 S1: shared physical transport frame from the frozen groom matrix
+  // (validated polar decomposition). Canonical WORLD points are mapped into
+  // the frame with R^T(p - origin) — an independent transform of the
+  // canonical curves; no canonical field is ever handed to runtime.
+  if (spec.transportGroomMatrix !== undefined) {
+    const gm = spec.transportGroomMatrix;
+    if (!Array.isArray(gm) || gm.length !== 16 || gm.some((entry) => !Number.isFinite(entry))) {
+      throw new Error("advancedHair: transportGroomMatrix must be 16 finite numbers — refusing");
+    }
+  }
+  const transportFrame: TransportFrame = spec.transportGroomMatrix !== undefined
+    ? transportFrameFromMatrix4(spec.transportGroomMatrix)
+    : identityTransportFrame();
+  const clusterDirsFrame: [number, number, number][] = clusterDirs.map((d) => {
+    const f = transformWorldDirToFrame(transportFrame, d);
+    const l = Math.hypot(f[0], f[1], f[2]) || 1;
+    return [f[0] / l, f[1] / l, f[2] / l] as [number, number, number];
+  });
   const canNpts = hair.childCount * hair.pointsPerChild;
   const canPoints = new Float32Array(canNpts * 3);
+  const canPointsFrame = new Float32Array(canNpts * 3);
   const canDiameters = new Float32Array(canNpts);
   for (let i = 0; i < canNpts; i++) {
     const b = i * 5;
-    canPoints[i * 3] = hair.records[b] as number;
-    canPoints[i * 3 + 1] = hair.records[b + 1] as number;
-    canPoints[i * 3 + 2] = hair.records[b + 2] as number;
+    const pw: [number, number, number] = [
+      hair.records[b] as number, hair.records[b + 1] as number, hair.records[b + 2] as number,
+    ];
+    canPoints[i * 3] = pw[0]; canPoints[i * 3 + 1] = pw[1]; canPoints[i * 3 + 2] = pw[2];
+    const pf = transformWorldPointToFrame(transportFrame, pw);
+    canPointsFrame[i * 3] = pf[0]; canPointsFrame[i * 3 + 1] = pf[1]; canPointsFrame[i * 3 + 2] = pf[2];
     canDiameters[i] = 2 * (hair.records[b + 3] as number);
   }
   const densityField = buildConservativeDensity({
     childCount: hair.childCount, pointsPerChild: hair.pointsPerChild,
-    points: canPoints, diameters: canDiameters, cellM: 0.005,
+    points: canPointsFrame, diameters: canDiameters, cellM: 0.005,
   });
   const kappaFineCellVol = densityField.grid.cell ** 3;
   const kappaFine = new Float32Array(densityField.values.length);
   for (let i = 0; i < kappaFine.length; i++) kappaFine[i] = (densityField.values[i] as number) / kappaFineCellVol;
   const coarseKappa = coarsenKappaField(kappaFine, densityField.grid, TRANSPORT_CELL_M);
-  const boundaryAxes = binDirectionalSamplesToAxes(envSamples.dirs, envSamples.weightsRgb, envSamples.count);
+  // A34 S3: HDRI samples binned in the same physical frame as runtime
+  // (frame dirs = R^T * world dirs; identical sample-to-axis assignment).
+  const envDirsFrame = new Float32Array(envSamples.dirs.length);
+  for (let sIdx = 0; sIdx < envSamples.count; sIdx++) {
+    const f = transformWorldDirToFrame(transportFrame, [
+      envSamples.dirs[sIdx * 3] as number, envSamples.dirs[sIdx * 3 + 1] as number, envSamples.dirs[sIdx * 3 + 2] as number,
+    ]);
+    const l = Math.hypot(f[0], f[1], f[2]);
+    const inv = l > 1e-12 ? 1 / l : 0;
+    envDirsFrame[sIdx * 3] = f[0] * inv; envDirsFrame[sIdx * 3 + 1] = f[1] * inv; envDirsFrame[sIdx * 3 + 2] = f[2] * inv;
+  }
+  const boundaryAxes = binDirectionalSamplesToAxes(envDirsFrame, envSamples.weightsRgb, envSamples.count);
   const transportField = solveMultipleScattering({
     densityKappa: coarseKappa.kappa, grid: coarseKappa.grid,
     boundaryRadianceAxes: boundaryAxes, material: fibreMaterial,
@@ -668,14 +746,14 @@ export async function installAdvancedHair(args: {
   const odSettings: { effectiveCellM: number; qext: number } = { effectiveCellM: densityField.grid.cell, qext: 1 };
   const odTruncatedSampled = { count: 0, maxStepsRequired: 0 };
   if (selfShadowOn) {
-    for (const dir of clusterDirs) {
+    for (const dir of clusterDirsFrame) {
       let mn = Infinity, mx = -Infinity, sum = 0, n = 0;
       for (let c = 0; c < hair.childCount; c += 20) {
         for (let j = 0; j < hair.pointsPerChild; j++) {
           const idx = c * hair.pointsPerChild + j;
           const r = integrateOpticalDepth({
             kappa: kappaFine, grid: densityField.grid,
-            origin: [canPoints[idx * 3] as number, canPoints[idx * 3 + 1] as number, canPoints[idx * 3 + 2] as number],
+            origin: [canPointsFrame[idx * 3] as number, canPointsFrame[idx * 3 + 1] as number, canPointsFrame[idx * 3 + 2] as number],
             dir, stepFraction: SHARED_OD_STEP_FRACTION,
           });
           if (r.truncated) odTruncatedSampled.count++;
@@ -802,6 +880,13 @@ export async function installAdvancedHair(args: {
   };
   material.uniforms["uDensityCell"] = { value: densityField.grid.cell };
   material.uniforms["uOdStepFraction"] = { value: SHARED_OD_STEP_FRACTION };
+  {
+    const rotT = new Matrix3();
+    setMatrix3FromRowMajor(rotT, transposeMat3RowMajor(transportFrame.rotation));
+    material.uniforms["uFrameRotT"] = { value: rotT };
+  }
+  material.uniforms["uFrameOrigin"] = { value: new Vector3(...transportFrame.originWorld) };
+  material.uniforms["uClusterDirsFrame"] = { value: clusterDirsFrame.map((d) => new Vector3(...d)) };
   material.uniforms["uTransmissionOn"] = { value: spec.transmission === false ? 0 : 1 };
   material.uniforms["uFlatHair"] = { value: spec.flatHair === true ? 1 : 0 };
   // A25 S2 MIS: full HDRI as a float texture (row 0 = file top) for env
@@ -927,8 +1012,17 @@ export async function installAdvancedHair(args: {
       extinctionPerCrossing: extinctionK,
       odPerCluster: odStats,
       mode: selfShadowOn
-        ? "A33 B2 per-fragment shared-evaluator OD toward 4 dominant dirs (trilinear 5mm density, quarter-cell midpoint, slab exit), transmittance via shared transport visibility; hard nearest-cluster assignment per env sample; odPerCluster stats are the same CPU evaluator sampled every 20th child"
+        ? "A34 per-fragment shared-evaluator OD toward 4 dominant dirs in the physical transport frame (trilinear 5mm frame density, quarter-cell midpoint, slab exit), transmittance via shared transport visibility; hard nearest-cluster assignment per env sample in the orthonormal (world=frame) metric; odPerCluster stats are the same CPU evaluator in frame coordinates sampled every 20th child"
         : "off (ablation or flat mask)",
+    },
+    transportFrame: {
+      signature: transportFrame.signature,
+      singularValues: [...transportFrame.singularValues] as [number, number, number],
+      det: transportFrame.det,
+      originWorld: [...transportFrame.originWorld] as [number, number, number],
+      rotation: [...transportFrame.rotation],
+      localToFrame: [...transportFrame.localToFrame],
+      source: spec.transportGroomMatrix !== undefined ? "spec.transportGroomMatrix (frozen groom matrix)" : "identity-world (no groom matrix supplied)",
     },
     sharedOd: {
       stepFraction: SHARED_OD_STEP_FRACTION, interpolation: "trilinear", integration: "midpoint",

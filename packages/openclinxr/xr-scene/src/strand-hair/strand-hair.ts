@@ -67,6 +67,11 @@ import {
   type TransportMode,
 } from "./hair-multiple-scattering.js";
 import { SHARED_OD_GLSL, SHARED_OD_STEP_FRACTION } from "./hair-optical-depth.js";
+import {
+  transposeMat3RowMajor,
+  transportFrameFromMatrix4,
+  type TransportFrame,
+} from "./hair-transport-frame.js";
 import type { StrandHairCapsuleProvider } from "./strand-hair-colliders.js";
 import type { StrandHairData } from "./strand-hair-file.js";
 import { bakeHairOcclusion } from "./strand-hair-file.js";
@@ -150,10 +155,21 @@ export type StrandHairDiagnostics = {
   transportAlbedo: [number, number, number] | null;
   transportEnergy: TransportEnergy | null;
   transportCacheKey: string | null;
-  /** A31: coarse DO grid geometry in groom-local metres (texture frame). */
+  /** A34: coarse DO grid geometry in physical transport-frame metres. */
   indirectGrid: { nx: number; ny: number; nz: number; cellM: number; min: [number, number, number] } | null;
   indirectMeanY: number;
   indirectElapsedMs: number;
+  /** A34 S1/S2: shared physical transport frame identity + geometry. */
+  transportFrame: {
+    signature: string;
+    singularValues: [number, number, number];
+    det: number;
+    originWorld: [number, number, number];
+    rotation: number[];
+    localToFrame: number[];
+  } | null;
+  /** A34 S3: frame-axis boundary radiances the DO solve actually used. */
+  transportBoundaryAxes: [number, number, number][] | null;
   /** A28: last resolved-pass frame evidence (null until the pass draws). */
   resolvedFrame: ResolvedHairFrameInfo | null;
   /** A33 B2: shared optical-depth evaluator step fraction (of the 5mm cell). */
@@ -250,6 +266,15 @@ export type StrandHair = {
   /** A29: release a frozen snapshot so simulation/skin-binding resume owning the guides. */
   clearFrozenGuides: () => void;
 };
+
+/** Set a THREE Matrix3 from row-major 3x3 entries (Matrix3.set arg order). */
+function setMatrix3FromRowMajor(target: Matrix3, m: readonly number[]): void {
+  target.set(
+    m[0] as number, m[1] as number, m[2] as number,
+    m[3] as number, m[4] as number, m[5] as number,
+    m[6] as number, m[7] as number, m[8] as number,
+  );
+}
 
 function glslFloat(v: number): string {
   const s = String(v);
@@ -1026,8 +1051,14 @@ uniform vec3 uIndirectMin;
 uniform vec3 uIndirectSize;
 uniform float uTransportMode;
 uniform float uIndirectOn;
-// A31 S1: groom-local -> world 3x3 (world step length per local step).
+// A31 S1: groom-local -> world 3x3 (legacy diagnostics; A34 transport
+// integration uses the physical frame uniforms below).
 uniform mat3 uHeadToWorld;
+// A34 S1: shared orthonormal physical transport frame (hair-transport-frame.ts).
+// uLocalToFrame maps groom-local positions/directions to frame metres
+// (distances preserved); uWorldToFrame is R^T (world dir -> frame dir).
+uniform mat3 uLocalToFrame;
+uniform mat3 uWorldToFrame;
 uniform vec3 uOccMin;
 uniform vec3 uOccSize;
 uniform float uOccCell;
@@ -1066,26 +1097,30 @@ float gCOd1 = 0.0;
 float gCOd2 = 0.0;
 float gCOd3 = 0.0;
 float advRaymarchOd(vec3 Lh) {
-  // A33 B2: the shared evaluator (SHARED_OD_GLSL). Lh is a unit direction in
-  // groom-local (grid) frame at every call site (advVisibility/cluster/dbg
-  // paths normalise). Stored kappa is world kappa (world-metre deposits /
-  // det-scaled local volume), so grid-frame intervals contribute
-  // kappa * (world step length) via worldStepScale=|M*Lh|. The integration
-  // runs to the slab exit (partial final interval) with NO saturation
-  // early-out: raw OD must not truncate (bounded by the 512-step loop;
-  // groom grid diagonals/step are asserted in diagnostics).
-  float worldStepScale = length(uHeadToWorld * Lh);
-  return sharedOdIntegrate(uDensityRaw, vHeadPos, normalize(Lh), uDensityMin, uDensitySize, max(uDensityCell, 1e-4), uOdStepFraction, worldStepScale);
+  // A33 B2 shared evaluator in the A34 physical transport frame: the density
+  // texture lives in frame metres on an orthonormal grid, so origin =
+  // uLocalToFrame * vHeadPos, dir = normalize(uLocalToFrame * Lh) (frame
+  // length equals world length), and step lengths are frame metres
+  // (worldStepScale = 1). Lh is a unit groom-local direction at every call
+  // site. Integration runs to the slab exit (partial final interval) with
+  // NO saturation early-out (512-step loop; diagonals asserted in tooling).
+  vec3 posF = uLocalToFrame * vHeadPos;
+  vec3 dirF = normalize(uLocalToFrame * Lh);
+  return sharedOdIntegrate(uDensityRaw, posF, dirF, uDensityMin, uDensitySize, max(uDensityCell, 1e-4), uOdStepFraction, 1.0);
 }
 float advOd(vec3 Lh) {
   if (uEnvModeAdv > 0) {
     if (uClusterOdOn > 0.5) {
+      // A34: cluster assignment in the orthonormal frame metric (equal to
+      // the world metric by rotation invariance; identical assignments to
+      // the harness). gCDir* hold frame-space cluster dirs.
+      vec3 Lf = normalize(uLocalToFrame * Lh);
       float best = -2.0;
       float od = gCOd0;
-      float d0 = dot(Lh, gCDir0); if (d0 > best) { best = d0; od = gCOd0; }
-      float d1 = dot(Lh, gCDir1); if (d1 > best) { best = d1; od = gCOd1; }
-      float d2 = dot(Lh, gCDir2); if (d2 > best) { best = d2; od = gCOd2; }
-      float d3 = dot(Lh, gCDir3); if (d3 > best) { best = d3; od = gCOd3; }
+      float d0 = dot(Lf, gCDir0); if (d0 > best) { best = d0; od = gCOd0; }
+      float d1 = dot(Lf, gCDir1); if (d1 > best) { best = d1; od = gCOd1; }
+      float d2 = dot(Lf, gCDir2); if (d2 > best) { best = d2; od = gCOd2; }
+      float d3 = dot(Lf, gCDir3); if (d3 > best) { best = d3; od = gCOd3; }
       return od;
     }
     return -log(max(advTransmit(Lh, vOccP, vOccM), 1e-6));
@@ -1232,10 +1267,11 @@ void main() {
   vec3 LoAmb = vec3(0.0);
   vec3 LoAmbR = vec3(0.0);
   if (uEnvModeAdv == 1 && uClusterOdOn > 0.5) {
-    gCDir0 = normalize(uWorldToHead * uClusterDirs[0]);
-    gCDir1 = normalize(uWorldToHead * uClusterDirs[1]);
-    gCDir2 = normalize(uWorldToHead * uClusterDirs[2]);
-    gCDir3 = normalize(uWorldToHead * uClusterDirs[3]);
+    // A34: cluster dirs in the physical frame (R^T * world dir).
+    gCDir0 = normalize(uWorldToFrame * uClusterDirs[0]);
+    gCDir1 = normalize(uWorldToFrame * uClusterDirs[1]);
+    gCDir2 = normalize(uWorldToFrame * uClusterDirs[2]);
+    gCDir3 = normalize(uWorldToFrame * uClusterDirs[3]);
     gCOd0 = advRaymarchOd(gCDir0);
     gCOd1 = advRaymarchOd(gCDir1);
     gCOd2 = advRaymarchOd(gCDir2);
@@ -1388,13 +1424,13 @@ void main() {
   // the full directional integral, so 1/2/3 fall back to it (native-only).
   vec3 LoDirect = Lo;
   // A31: secondary transport outgoing term (modes 2/3). J_ind is sampled in
-  // groom-local space (the grid frame); isotropic incident radiance
+  // the A34 physical transport frame; isotropic incident radiance
   // integrates the Chiang kernel to sum(Ap). Excluded from the A27
   // component-isolation debug modes below (they report direct/ambient).
   vec3 LoSecAdv = vec3(0.0);
   if (transportHasSecondary() > 0.5 && uIndirectOn > 0.5) {
     vec3 sumApAdv = uTransmissionOn > 0.5 ? (ap0 + ap1 + ap2 + ap3) : ap0;
-    LoSecAdv = secondaryOutgoing(sampleIndirectRadiance(vHeadPos), sumApAdv);
+    LoSecAdv = secondaryOutgoing(sampleIndirectRadiance(uLocalToFrame * vHeadPos), sumApAdv);
   }
   vec3 LoFull = (uEnvModeAdv == 1 ? Lo : Lo + LoAmb) + LoSecAdv;
   vec3 LoFinal = LoFull;
@@ -1791,7 +1827,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     densityGuideSha1: sha1HexSync(new Uint8Array(data.guides.buffer, data.guides.byteOffset, data.guides.byteLength)),
     frozenGuides: false,
     frozenGuideSha1: null,
-    densityIntegratedWeight: (() => { let s = 0; for (let i = 0; i < occ.densityRaw.length; i++) s += occ.densityRaw[i] as number; return s * occ.densityCell ** 3 * (occ.densityWorldDet || 1); })(),
+    densityIntegratedWeight: (() => { let s = 0; for (let i = 0; i < occ.densityRaw.length; i++) s += occ.densityRaw[i] as number; return s * occ.densityCell ** 3; })(),
     densityGrid: { nx: occ.densityNx, ny: occ.densityNy, nz: occ.densityNz, cellM: occ.densityCell, min: [...occ.densityMin] as [number, number, number] },
     densityRawWeight: occ.densityRawStats.rawWeight,
     densityEscapedWeight: occ.densityRawStats.escapedWeight,
@@ -1808,6 +1844,8 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     indirectGrid: null,
     indirectMeanY: 0,
     indirectElapsedMs: 0,
+    transportFrame: null,
+    transportBoundaryAxes: null,
     sharedOdStepFraction: SHARED_OD_STEP_FRACTION,
   };
   group.userData["strandHairDiagnostics"] = diag;
@@ -1823,6 +1861,8 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     uViewToHead: { value: new Matrix3() },
     uWorldToHead: { value: new Matrix3() },
     uHeadToWorld: { value: new Matrix3() },
+    uLocalToFrame: { value: new Matrix3() },
+    uWorldToFrame: { value: new Matrix3() },
     uIndirectTex: { value: null },
     uIndirectMin: { value: new Vector3() },
     uIndirectSize: { value: new Vector3(1, 1, 1) },
@@ -1877,23 +1917,38 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
   const TRANSPORT_AXES_LOCAL: ReadonlyArray<readonly [number, number, number]> = [
     [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1],
   ];
-  const currentTransformSignature = (): string =>
-    Array.from(group.matrixWorld.elements).map((v) => (v as number).toFixed(5)).join(",");
+  // A34: frame-relative signatures. currentFrameSignature() is invariant
+  // under rigid world motion of the groom (it encodes L2F only); the
+  // boundary signature encodes the frame-binned boundary radiance itself,
+  // i.e. illumination RELATIVE to the groom — rigid groom+light motion
+  // preserves both, rotating illumination relative to the groom changes
+  // the boundary signature and invalidates the cached field.
+  const frameFromGroup = (): TransportFrame => transportFrameFromMatrix4(group.matrixWorld.elements);
+  const currentFrameSignature = (): string => {
+    group.updateWorldMatrix(true, false);
+    return frameFromGroup().signature;
+  };
+  const boundarySignature = (boundary: readonly (readonly number[])[]): string =>
+    `bnd:${boundary.map((ax) => ax.map((v) => v.toFixed(5)).join(",")).join(";")}`;
   const collectEnvBoundary = (): { boundary: [number, number, number][]; signature: string } => {
     const dirsW = advEnv?.sampleDirs as Float32Array;
     const weights = advEnv?.sampleWeightsRgb as Float32Array;
-    const worldToHead = new Matrix3().setFromMatrix4(new Matrix4().copy(group.matrixWorld).invert());
-    const localDirs = new Float32Array(dirsW.length);
+    group.updateWorldMatrix(true, false);
+    const frame = frameFromGroup();
+    const worldToFrame = new Matrix3();
+    setMatrix3FromRowMajor(worldToFrame, transposeMat3RowMajor(frame.rotation));
+    const frameDirs = new Float32Array(dirsW.length);
     const tmp = new Vector3();
     for (let s = 0; s < (advEnv?.envCount ?? 0); s++) {
-      tmp.set(dirsW[s * 3] as number, dirsW[s * 3 + 1] as number, dirsW[s * 3 + 2] as number).applyMatrix3(worldToHead);
+      tmp.set(dirsW[s * 3] as number, dirsW[s * 3 + 1] as number, dirsW[s * 3 + 2] as number).applyMatrix3(worldToFrame);
       const l = tmp.length();
       if (l > 1e-9) tmp.divideScalar(l); else tmp.set(dirsW[s * 3] as number, dirsW[s * 3 + 1] as number, dirsW[s * 3 + 2] as number);
-      localDirs[s * 3] = tmp.x; localDirs[s * 3 + 1] = tmp.y; localDirs[s * 3 + 2] = tmp.z;
+      frameDirs[s * 3] = tmp.x; frameDirs[s * 3 + 1] = tmp.y; frameDirs[s * 3 + 2] = tmp.z;
     }
+    const boundary = binDirectionalSamplesToAxes(frameDirs, weights, advEnv?.envCount ?? 0);
     return {
-      boundary: binDirectionalSamplesToAxes(localDirs, weights, advEnv?.envCount ?? 0),
-      signature: `hdri:${advEnv?.envCount ?? 0}:${advEnv?.seed ?? 0}:${(advEnv?.totalLuminanceIntegral ?? 0).toFixed(6)}`,
+      boundary,
+      signature: `${boundarySignature(boundary)}:hdri:${advEnv?.envCount ?? 0}:${advEnv?.seed ?? 0}:${(advEnv?.totalLuminanceIntegral ?? 0).toFixed(6)}`,
     };
   };
   type LightLike = {
@@ -1908,14 +1963,18 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     while (sceneNode && !(sceneNode as Scene).isScene) sceneNode = sceneNode.parent;
     if (!sceneNode) return { boundary, signature: "no-scene" };
     group.updateWorldMatrix(true, false);
-    const worldToHead = new Matrix3().setFromMatrix4(new Matrix4().copy(group.matrixWorld).invert());
-    const headToWorld = new Matrix3().setFromMatrix4(group.matrixWorld);
+    // A34: impulses are binned in the physical transport frame (R^T * world).
+    const frame = frameFromGroup();
+    const worldToFrame = new Matrix3();
+    setMatrix3FromRowMajor(worldToFrame, transposeMat3RowMajor(frame.rotation));
+    const frameToWorld = new Matrix3();
+    setMatrix3FromRowMajor(frameToWorld, frame.rotation);
     const centreW = boundCenter.clone().applyMatrix4(group.matrixWorld);
     const omegaBin = (4 * Math.PI) / 6;
     const sig: string[] = [];
     const tmpA = new Vector3(), tmpB = new Vector3(), tmpC = new Vector3();
     const addImpulse = (wiWorld: Vector3, eRgb: readonly [number, number, number]): void => {
-      tmpC.copy(wiWorld).applyMatrix3(worldToHead);
+      tmpC.copy(wiWorld).applyMatrix3(worldToFrame);
       const l = tmpC.length();
       if (!(l > 1e-9)) return;
       tmpC.divideScalar(l);
@@ -1944,7 +2003,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
         const ground: [number, number, number] = [l.groundColor.r, l.groundColor.g, l.groundColor.b];
         for (let b = 0; b < 6; b++) {
           const a = TRANSPORT_AXES_LOCAL[b] as readonly [number, number, number];
-          tmpA.set(a[0], a[1], a[2]).applyMatrix3(headToWorld).normalize();
+          tmpA.set(a[0], a[1], a[2]).applyMatrix3(frameToWorld).normalize();
           const rad = hemisphereRadianceForDirection({ sky, ground, intensity, wiWorld: [tmpA.x, tmpA.y, tmpA.z] });
           const bb = boundary[b] as [number, number, number];
           bb[0] = (bb[0] as number) + (rad[0] as number);
@@ -1986,7 +2045,8 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
         sig.push(`${l.isDirectionalLight ? "dir" : l.isSpotLight ? "spot" : "point"}:${l.color.r.toFixed(4)},${l.color.g.toFixed(4)},${l.color.b.toFixed(4)}:${eScale.toFixed(5)}:${wiSig}`);
       }
     });
-    return { boundary, signature: sig.length ? sig.join(";") : "no-lights" };
+    void sig;
+    return { boundary, signature: boundarySignature(boundary) };
   };
   const collectBoundary = (): { boundary: [number, number, number][]; signature: string } =>
     advEnv?.sampleDirs && advEnv?.sampleWeightsRgb ? collectEnvBoundary() : collectSceneBoundary();
@@ -2012,21 +2072,24 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
   type OccLike = ReturnType<typeof bakeHairOcclusion>;
   const solveTransportForOcc = (
     occLike: OccLike, boundary: [number, number, number][],
-  ): { field: ReturnType<typeof solveMultipleScattering>; coarseGrid: OccLike["densityMin"] extends never ? never : { min: [number, number, number]; cell: number; nx: number; ny: number; nz: number } } => {
-    const gridLocal = { min: [...occLike.densityMin] as [number, number, number], cell: occLike.densityCell, nx: occLike.densityNx, ny: occLike.densityNy, nz: occLike.densityNz };
-    const coarse = coarsenKappaField(occLike.densityRaw, gridLocal, TRANSPORT_CELL_M);
-    const det = occLike.densityWorldDet || 1;
-    const sAvg = Math.cbrt(det);
-    const solverGrid = {
-      min: coarse.grid.min.map((v) => v * sAvg) as [number, number, number],
-      cell: coarse.grid.cell * sAvg, nx: coarse.grid.nx, ny: coarse.grid.ny, nz: coarse.grid.nz,
-    };
+  ): {
+    field: ReturnType<typeof solveMultipleScattering>;
+    coarseGrid: { min: [number, number, number]; cell: number; nx: number; ny: number; nz: number };
+    frame: TransportFrame;
+    boundaryAxes: [number, number, number][];
+  } => {
+    // A34: the raw grid already lives in the physical transport frame
+    // (5 mm frame cells); the DO grid coarsens it in place (same origin,
+    // 10 mm frame cells). The A33 cbrt(det) isotropic-scale approximation
+    // is gone — no directional scale information is lost.
+    const gridFrame = { min: [...occLike.densityMin] as [number, number, number], cell: occLike.densityCell, nx: occLike.densityNx, ny: occLike.densityNy, nz: occLike.densityNz };
+    const coarse = coarsenKappaField(occLike.densityRaw, gridFrame, TRANSPORT_CELL_M);
     const field = solveMultipleScattering({
-      densityKappa: coarse.kappa, grid: solverGrid, boundaryRadianceAxes: boundary,
+      densityKappa: coarse.kappa, grid: coarse.grid, boundaryRadianceAxes: boundary,
       material: fibreMaterial as FibreMaterialRecord, transmissionOn: options.transmission !== false,
       orders: transportOrders,
     });
-    return { field, coarseGrid: coarse.grid };
+    return { field, coarseGrid: coarse.grid, frame: occLike.transportFrame, boundaryAxes: boundary };
   };
   const applyTransportField = (
     result: ReturnType<typeof solveTransportForOcc>, key: string, lightingSignature: string, transformSignature: string,
@@ -2057,6 +2120,15 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     diag.transportAlbedo = field.albedo;
     diag.transportEnergy = field.energy;
     diag.transportCacheKey = key;
+    diag.transportBoundaryAxes = result.boundaryAxes.map((ax) => [...ax] as [number, number, number]);
+    diag.transportFrame = {
+      signature: result.frame.signature,
+      singularValues: [...result.frame.singularValues] as [number, number, number],
+      det: result.frame.det,
+      originWorld: [...result.frame.originWorld] as [number, number, number],
+      rotation: [...result.frame.rotation],
+      localToFrame: [...result.frame.localToFrame],
+    };
     diag.indirectGrid = { nx: coarseGrid.nx, ny: coarseGrid.ny, nz: coarseGrid.nz, cellM: coarseGrid.cell, min: [...coarseGrid.min] as [number, number, number] };
     diag.indirectMeanY = field.stats.indirectMeanY;
     diag.indirectElapsedMs = field.stats.elapsedMs;
@@ -2070,10 +2142,10 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     group.updateWorldMatrix(true, false);
     const { boundary, signature } = collectBoundary();
     const result = solveTransportForOcc(occ, boundary);
-    const tSig = currentTransformSignature();
+    const tSig = result.frame.signature;
     const key = transportFieldCacheKey({
       guideSha1: diag.guideSha1, materialHash: fibreMaterial.materialHash,
-      lightingSignature: signature, transformSignature: tSig,
+      lightingSignature: signature, transformSignature: tSig, frameSignature: tSig,
       orders: transportOrders, transmissionOn: options.transmission !== false,
     });
     applyTransportField(result, key, signature, tSig);
@@ -2177,6 +2249,8 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
         uRngSeed: { value: advEnv?.seed ?? 0 },
         uCdfMinusPi: { value: cdfMinusPi },
         uPhysicalWidthOnly: { value: physicalWidthOnly ? 1 : 0 },
+        uLocalToFrame: { value: new Matrix3() },
+        uWorldToFrame: { value: new Matrix3() },
         uOdStepFraction: { value: SHARED_OD_STEP_FRACTION },
         uClusterOdOn: { value: diag.clusterVisibility ? 1 : 0 },
         uClusterDirs: {
@@ -2249,6 +2323,15 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
           // World->groom rotation for directional OD/skull lookup as the head moves.
           (uniforms["uWorldToHead"]?.value as Matrix3).setFromMatrix4(worldToHead.copy(group.matrixWorld).invert());
           (uniforms["uHeadToWorld"]?.value as Matrix3)?.setFromMatrix4(group.matrixWorld);
+          // A34: physical transport frame from the CURRENT groom matrix.
+          // Under rigid head motion L2F is invariant (the baked frame grid
+          // stays registered); scale/deformation changes L2F and is paired
+          // with a density rebake on the 30-update beat.
+          {
+            const frameNow = transportFrameFromMatrix4(group.matrixWorld.elements);
+            if (uniforms["uLocalToFrame"]?.value) setMatrix3FromRowMajor(uniforms["uLocalToFrame"].value as Matrix3, frameNow.localToFrame);
+            if (uniforms["uWorldToFrame"]?.value) setMatrix3FromRowMajor(uniforms["uWorldToFrame"].value as Matrix3, transposeMat3RowMajor(frameNow.rotation));
+          }
         }
       }
     };
@@ -2386,7 +2469,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     diag.densityGuideSha1 = currentGuideSha1();
     let wsum = 0;
     for (let i = 0; i < fresh.densityRaw.length; i++) wsum += fresh.densityRaw[i] as number;
-    diag.densityIntegratedWeight = wsum * fresh.densityCell ** 3 * (fresh.densityWorldDet || 1);
+    diag.densityIntegratedWeight = wsum * fresh.densityCell ** 3;
     diag.densityRawWeight = fresh.densityRawStats.rawWeight;
     diag.densityEscapedWeight = fresh.densityRawStats.escapedWeight;
     diag.densityChildrenDeposited = fresh.densityRawStats.childrenDeposited;
@@ -2396,10 +2479,10 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     if (advancedMode && fibreMaterial && transportMode) {
       group.updateWorldMatrix(true, false);
       const { boundary, signature } = collectBoundary();
-      const tSig = currentTransformSignature();
+      const tSig = fresh.transportFrame.signature;
       const key = transportFieldCacheKey({
         guideSha1: currentGuideSha1(), materialHash: fibreMaterial.materialHash,
-        lightingSignature: signature, transformSignature: tSig,
+        lightingSignature: signature, transformSignature: tSig, frameSignature: tSig,
         orders: transportOrders, transmissionOn: options.transmission !== false,
       });
       if (key !== transportCacheKeyCurrent || !occIndirectTex) {
@@ -2595,7 +2678,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
       if (advancedMode && transportMode && occIndirectTex && updateCount % 30 === 0) {
         group.updateWorldMatrix(true, false);
         const { signature } = collectBoundary();
-        if (signature !== transportLightingSignature || currentTransformSignature() !== transportTransformSignature) {
+        if (signature !== transportLightingSignature || currentFrameSignature() !== transportTransformSignature) {
           rebakeDensityFromGuides();
         }
       }

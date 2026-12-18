@@ -57,7 +57,7 @@ describe("A24 advanced hair visibility + fibre response", () => {
     // (matching the runtime debug-5 map), not a shading term. A33: the
     // probe ray itself goes through the shared evaluator toward V.
     expect(f).toContain("1.0 - exp(-odV * 0.35)");
-    expect(f).toContain("sharedOdIntegrate(uDensityTex, vWorldPos, normalize(V)");
+    expect(f).toContain("sharedOdIntegrate(uDensityTex, framePos, normalize(uFrameRotT * V)");
   });
 
   it("A24 response is present: shared sigma, env integration, cluster visibility", () => {
@@ -70,7 +70,8 @@ describe("A24 advanced hair visibility + fibre response", () => {
     // exp(-K*OD) is mode 0 inside it; geometric/secondary/combined are 1/2/3).
     expect(f).toContain("transportVisibility(clusterOd(wi), uExtinctionK)");
     expect(f).toContain("exp(-extinctionK * od)");
-    expect(f).toContain("sampleIndirectRadiance(vWorldPos)");
+    expect(f).toContain("sampleIndirectRadiance(framePos)");
+    expect(f).toContain("uFrameRotT * (vWorldPos - uFrameOrigin)");
     expect(f).toContain("secondaryOutgoing");
     expect(f).toContain("longitudinalMp");
     expect(f).toContain("azimuthalNp");
