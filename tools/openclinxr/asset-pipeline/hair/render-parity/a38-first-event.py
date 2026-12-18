@@ -144,6 +144,15 @@ def component_deficits(cfull_mean, cfirst_mean, csec_mean, t_direct_mean, t_seco
     }
 
 
+def direct_deficit_recovery(cfirst_y, v0_direct_y, v1_direct_y):
+    """Fraction of the measured direct Y deficit recovered by V1:
+    (V1-V0)/(Cfirst-V0). Negative when V1 loses ground; >1 overshoots."""
+    deficit = cfirst_y - v0_direct_y
+    if deficit == 0:
+        return None
+    return (v1_direct_y - v0_direct_y) / deficit
+
+
 def verify_manifest_identity(store):
     """Fail closed unless r30 first-event and r27 full manifests agree."""
     out = {}

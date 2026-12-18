@@ -15,7 +15,7 @@ import { buildAdvancedEnvData } from "./advanced-env.js";
 import { attachStrandHair, type StrandHairAttachment } from "./attach-strand-hair.js";
 import { sha256Hex, validateHairPigment } from "./fibre-material.js";
 import { parseTransportMode } from "./hair-multiple-scattering.js";
-import { parseTransportAnchorParam, parseTransportCellParam, parseTransportReconstructionParam, parseTransportShiftParam, requestedHairShading } from "./hair-shading-request.js";
+import { parseDirectExtinctionParam, parseTransportAnchorParam, parseTransportCellParam, parseTransportReconstructionParam, parseTransportShiftParam, requestedHairShading } from "./hair-shading-request.js";
 import type { AdvancedEnvData, StrandHairShading } from "./strand-hair.js";
 
 const INDEX_URL = "/generated-humanoids/strand-hair.json";
@@ -146,6 +146,10 @@ export async function loadStrandHair(
       // A37: ?hairTransportGrid=single10|single5|phase8 & ?hairTransportAnchorMm=x,y,z.
       transportReconstructionMode: parseTransportReconstructionParam(search),
       transportPhaseAnchorShiftM: parseTransportAnchorParam(search),
+      // A38: ?hairDirectExtinction=projected4 is honoured only on the
+      // registered 4-cluster env path (clinic loader sets no cluster
+      // visibility, so native clinic stays scalar by construction).
+      directExtinctionMode: parseDirectExtinctionParam(search),
       actorId: options.actorId,
       glbKey: actorFile,
       pigment,

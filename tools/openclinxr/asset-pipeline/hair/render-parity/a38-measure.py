@@ -162,7 +162,7 @@ def main():
         a = display_png(tag_a); b = display_png(tag_b)
         if a is None or b is None:
             return None
-        if a.shape != mask_full_or_crop.shape[:2] or b.shape != mask_full_or_crop.shape[:2]:
+        if a.shape[:2] != mask_full_or_crop.shape[:2] or b.shape[:2] != mask_full_or_crop.shape[:2]:
             return None
         d = np.abs(a - b).mean(axis=2) if a.ndim == 3 else np.abs(a - b)
         return float(np.median(d[mask_full_or_crop])) if mask_full_or_crop.any() else None
