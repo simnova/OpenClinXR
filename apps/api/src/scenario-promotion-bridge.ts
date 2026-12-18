@@ -1,4 +1,3 @@
-import { fileURLToPath } from "node:url";
 import type { Hono } from "hono";
 import { createApiFetchTransport } from "./api-fetch-transport.js";
 import type { ApiAppVariables, ApiPersistenceSink } from "@openclinxr/rest";
@@ -7,18 +6,19 @@ import {
   type HonoLikeApp,
   type LearnerScenarioResolver,
 } from "@openclinxr/rest-promotion-harness";
-import { createApiApp } from "./index.js";
+import { createApiApp, repoRoot } from "./app.js";
 
 export type { HonoLikeApp };
-
-/** Repo root computed from this module's location (apps/api/src → ../../..). */
-export function repoRoot(): string {
-  return fileURLToPath(new URL("../../..", import.meta.url));
-}
+/** Re-exported for existing proof imports; production code uses `./app.js`. */
+export { repoRoot };
 
 type BridgeApp = Hono<{ Variables: ApiAppVariables }> & HonoLikeApp;
 
-/** The harness context the moved promotion modules take as their first parameter. */
+/**
+ * The harness context the moved promotion modules take as their first parameter.
+ * Built only where promotion proofs run (tests, proof scripts) — the production
+ * app in `./app.js` never imports this module (surface S7 side-car boundary).
+ */
 export function createApiAppHarnessBridge(): {
   repoRoot: () => string;
   createApp: (persistence?: ApiPersistenceSink) => HonoLikeApp;

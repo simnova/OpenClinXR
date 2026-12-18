@@ -5,7 +5,7 @@ import { Hono } from "hono";
 import { FACTORY_RUN_ROLLUP_REL, parseFactoryRunRollup, registerFactoryRunTableRoutes } from "@openclinxr/rest";
 import { describe, expect, it } from "vitest";
 import { createApiApp } from "./index.js";
-import { repoRoot } from "./scenario-promotion-bridge.js";
+import { repoRoot } from "./app.js";
 
 /**
  * OBSERVABLE: the only artifact that records per-station run outcomes has no

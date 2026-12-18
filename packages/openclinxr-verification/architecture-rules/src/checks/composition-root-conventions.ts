@@ -44,9 +44,10 @@ export const COMPOSITION_ROOT_APP_BUDGETS: readonly CompositionRootAppBudget[] =
   {
     app: "apps/api",
     maxFiles: 7,
-    maxLines: 796,
+    // 796 -> 791 on 2026-12-18 (S7): the harness-free repoRoot provider landed in app.ts itself (no new file), paid for by collapsing the accidental 17-line EOF blank run in app.ts (no code or comment content removed) and merging the bridge's duplicate app import.
+    maxLines: 791,
     reason:
-      "frozen at the 2026-09-07 measurement; ratchet toward CellixJs apps/api (15 files / 686 lines, registers infrastructure services and sets context, nothing else); 815 -> 796 on 2026-12-15 when env-selected persistence startup resolution moved from the Node and Bun entrypoints to @openclinxr/rest",
+      "frozen at the 2026-09-07 measurement; ratchet toward CellixJs apps/api (15 files / 686 lines, registers infrastructure services and sets context, nothing else); 815 -> 796 on 2026-12-15 when env-selected persistence startup resolution moved from the Node and Bun entrypoints to @openclinxr/rest; 796 -> 791 on 2026-12-18 (S7) when the production app stopped importing the promotion harness bridge (repoRoot now comes from app.ts's own provider) and the EOF blank run was collapsed",
   },
   {
     app: "apps/ui-admin",

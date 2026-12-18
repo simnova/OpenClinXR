@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync, type Dirent } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { REPO_ROOT } from "../checks/entrypoint-imports-resolve.js";
@@ -24,12 +24,22 @@ import { REPO_ROOT } from "../checks/entrypoint-imports-resolve.js";
  * exports key of rest. (3) Rest does not depend on the harness: not in rest's manifest
  * dependencies (any field), not in rest's tsconfig references, and no rest source/test file
  * imports the harness name — together with (2) that is the no-cycle clause for the pair.
- * (4) Rest's root index no longer exports the moved modules.
+ * (4) Rest's root index no longer exports the moved modules. (5, S7) The API production
+ * entry's static import graph — server entries plus `apps/api/src/app.ts`, following
+ * relative and workspace (`openclinxr-source`) imports and excluding `*.test.ts` — does
+ * not reach the harness: only promotion proof/test code may load it, so a route needing
+ * only `repoRoot` must take that from a harness-free module, never the harness bridge.
  *
  * PROBED 2026-12-18 (S4). RED before the move: clause (1) failed with the package missing.
  * Destructive probe after GREEN: planted a relative import of a rest internal into the harness
  * (`../../rest/src/scenario-review-promotion.js`) — clause (2) failed naming the file/specifier;
  * reverted, green again. See RESULT.md in the S4 store for the diff.
+ *
+ * PROBED 2026-12-18 (S7). RED before the fix: clause (5) named
+ * `apps/api/src/app.ts -> apps/api/src/scenario-promotion-bridge.ts ->
+ * @openclinxr/rest-promotion-harness`. Destructive probe after GREEN: re-added the
+ * bridge import to `app.ts` — clause (5) failed naming the same chain; reverted
+ * (byte-identical to the intended file), green again. See RESULT.md in the S7 store.
  *
  * NOT TESTED: transitive cycles through third packages (only the rest↔harness pair is this
  * split's boundary), `paths`-alias imports, and runtime string specifiers.
@@ -73,6 +83,125 @@ function specifiersOf(file: string): string[] {
 
 function readJson(path: string): Record<string, unknown> {
   return JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
+}
+
+const API_DIR = join(REPO_ROOT, "apps/api");
+
+function isTestFile(file: string): boolean {
+  return /\.test\.tsx?$/.test(file);
+}
+
+function resolveAsSourceFile(base: string): string | undefined {
+  const candidates = [
+    base,
+    base.replace(/\.(?:js|mjs|cjs)$/u, ".ts"),
+    base.replace(/\.(?:js|mjs|cjs)$/u, ".tsx"),
+    `${base}.ts`,
+    `${base}.tsx`,
+    join(base, "index.ts"),
+    join(base, "index.tsx"),
+  ];
+  for (const candidate of candidates) {
+    try {
+      if (statSync(candidate).isFile()) return candidate;
+    } catch {
+      // Try the next candidate spelling.
+    }
+  }
+  return undefined;
+}
+
+function workspacePackageDirs(): Map<string, string> {
+  const byName = new Map<string, string>();
+  const visit = (dir: string, depth: number): void => {
+    if (depth > 4) return;
+    const manifestPath = join(dir, "package.json");
+    if (existsSync(manifestPath)) {
+      try {
+        const name = readJson(manifestPath)["name"];
+        if (typeof name === "string" && !byName.has(name)) byName.set(name, dir);
+      } catch {
+        // A malformed manifest elsewhere in the tree is not this clause's concern.
+      }
+    }
+    let entries: Dirent[];
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (!entry.isDirectory() || SKIP.has(entry.name) || entry.name.startsWith(".")) continue;
+      visit(join(dir, entry.name), depth + 1);
+    }
+  };
+  visit(REPO_ROOT, 0);
+  return byName;
+}
+
+function exportsTarget(pkgDir: string, key: string): string | undefined {
+  let manifest: Record<string, unknown>;
+  try {
+    manifest = readJson(join(pkgDir, "package.json"));
+  } catch {
+    return undefined;
+  }
+  const exportsField = manifest["exports"];
+  let entry: unknown;
+  if (typeof exportsField === "string" && key === ".") {
+    entry = exportsField;
+  } else if (exportsField !== null && typeof exportsField === "object") {
+    const map = exportsField as Record<string, unknown>;
+    entry = map[key];
+    if (entry === undefined) {
+      for (const [pattern, value] of Object.entries(map)) {
+        if (!pattern.includes("*")) continue;
+        const [prefix, suffix] = pattern.split("*") as [string, string];
+        if (key.startsWith(prefix) && key.endsWith(suffix)) {
+          entry = typeof value === "string" ? value.replace("*", key.slice(prefix.length, key.length - suffix.length)) : value;
+          break;
+        }
+      }
+    }
+  }
+  if (typeof entry === "string") return entry.endsWith(".d.ts") ? undefined : entry;
+  if (entry !== null && typeof entry === "object") {
+    const conditions = entry as Record<string, unknown>;
+    for (const condition of ["openclinxr-source", "import", "default", "module"] as const) {
+      const value = conditions[condition];
+      if (typeof value === "string") return value.endsWith(".d.ts") ? undefined : value;
+    }
+  }
+  return undefined;
+}
+
+function resolveSpecifier(
+  fromFile: string,
+  specifier: string,
+  pkgDirs: Map<string, string>,
+): string | undefined {
+  if (specifier.startsWith(".")) {
+    return resolveAsSourceFile(resolve(dirname(fromFile), specifier));
+  }
+  const parts = specifier.split("/");
+  const scoped = specifier.startsWith("@");
+  const nameParts = scoped ? 2 : 1;
+  const pkgName = parts.slice(0, nameParts).join("/");
+  const pkgDir = pkgDirs.get(pkgName);
+  if (!pkgDir) return undefined;
+  const rest = parts.slice(nameParts);
+  const key = rest.length > 0 ? `./${rest.join("/")}` : ".";
+  const target = exportsTarget(pkgDir, key);
+  if (target !== undefined) {
+    const resolved = resolveAsSourceFile(resolve(pkgDir, target));
+    // Built output is a leaf: the clause follows the source graph, not dist bundles.
+    if (resolved && !resolved.startsWith(`${join(pkgDir, "dist")}/`)) return resolved;
+    return undefined;
+  }
+  if (key === ".") {
+    return resolveAsSourceFile(join(pkgDir, "src/index.ts")) ?? resolveAsSourceFile(join(pkgDir, "index.ts"));
+  }
+  return resolveAsSourceFile(join(pkgDir, "src", ...rest));
 }
 
 describe("rest-promotion-harness is a verification side-car of rest", () => {
@@ -129,6 +258,48 @@ describe("rest-promotion-harness is a verification side-car of rest", () => {
     expect(
       importers.map((f) => relative(REPO_ROOT, f)),
       "rest sources/tests must not import the harness (that would invert the side-car)",
+    ).toEqual([]);
+  });
+
+  it("api production entry does not reach the harness in its static import graph", () => {
+    const entries = [
+      join(API_DIR, "src/server.ts"),
+      join(API_DIR, "src/bun-server.ts"),
+      join(API_DIR, "src/app.ts"),
+    ].filter((file) => existsSync(file));
+    const pkgDirs = workspacePackageDirs();
+    const parent = new Map<string, string | undefined>();
+    const queue: string[] = [];
+    for (const entry of entries) {
+      if (!parent.has(entry)) {
+        parent.set(entry, undefined);
+        queue.push(entry);
+      }
+    }
+    const violations: string[] = [];
+    for (let index = 0; index < queue.length; index += 1) {
+      const file = queue[index] as string;
+      for (const specifier of specifiersOf(file)) {
+        if (specifier === HARNESS || specifier.startsWith(`${HARNESS}/`)) {
+          const chain: string[] = [];
+          let current: string | undefined = file;
+          while (current !== undefined) {
+            chain.unshift(relative(REPO_ROOT, current));
+            current = parent.get(current);
+          }
+          violations.push(`${chain.join(" -> ")} -> ${specifier}`);
+          continue;
+        }
+        const resolved = resolveSpecifier(file, specifier, pkgDirs);
+        if (resolved && !isTestFile(resolved) && !parent.has(resolved)) {
+          parent.set(resolved, file);
+          queue.push(resolved);
+        }
+      }
+    }
+    expect(
+      violations,
+      `api production import graph must not reach ${HARNESS} (visited ${parent.size} files):\n${violations.join("\n")}`,
     ).toEqual([]);
   });
 
