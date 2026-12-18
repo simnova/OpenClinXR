@@ -62,7 +62,7 @@ export const unitCheck: Check = {
       ["exec", "vitest", "run", ...changedArgs, "--maxWorkers", String(workers), "--fileParallelism", "--testTimeout", "30000", "--hookTimeout", "60000", ...files],
       { timeoutMs: 900_000 },
     );
-    const selected = /Test Files\s+(\d+)\s+(?:passed|failed)/.exec(result.output)?.[1];
+    const selected = /Affected\s+(\d+)\s+of\s+\d+/.exec(result.output)?.[1] ?? /Test Files\s+(?:\d+ failed \|\s*)?(\d+) passed/.exec(result.output)?.[1];
     console.log(`unit: mode=${mode} includedFiles=${files.length} selectedTestFiles=${selected ?? "unknown"}`);
     if (result.code !== 0) {
       const names = failingTestNames(result.output);
