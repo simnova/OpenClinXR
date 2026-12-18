@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
-import { type Check, fail, runCmd, tailOf, tmpDir } from "../lib.js";
+import { affectedBase, changedFilesSince, type Check, fail, runCmd, tailOf, tmpDir, touchesRootConfig } from "../lib.js";
 
 const EXCLUDES_FILE = "tools/spine/unit-excludes.txt";
 
@@ -44,15 +44,30 @@ export const unitCheck: Check = {
     const files = includedTestFiles();
     if (files.length < 100) fail(`suspiciously few test files listed: ${files.length}`);
     const workers = unitMaxWorkers();
+    const base = affectedBase();
+    let changedArgs: string[] = [];
+    let mode = "full";
+    if (base !== undefined) {
+      const changed = changedFilesSince(base);
+      if (touchesRootConfig(changed)) {
+        console.log(`unit: SPINE_AFFECTED_BASE=${base} touches a root config (${changed.filter((f) => touchesRootConfig([f])).join(", ")}); running the full ${files.length} files`);
+      } else {
+        changedArgs = ["--changed", base];
+        mode = `affected base=${base} changedFiles=${changed.length}`;
+        console.log(`unit: ${mode}; vitest --changed selects from the same ${files.length} included files`);
+      }
+    }
     const result = await runCmd(
       "pnpm",
-      ["exec", "vitest", "run", "--maxWorkers", String(workers), "--fileParallelism", "--testTimeout", "30000", "--hookTimeout", "60000", ...files],
+      ["exec", "vitest", "run", ...changedArgs, "--maxWorkers", String(workers), "--fileParallelism", "--testTimeout", "30000", "--hookTimeout", "60000", ...files],
       { timeoutMs: 900_000 },
     );
+    const selected = /Test Files\s+(\d+)\s+(?:passed|failed)/.exec(result.output)?.[1];
+    console.log(`unit: mode=${mode} includedFiles=${files.length} selectedTestFiles=${selected ?? "unknown"}`);
     if (result.code !== 0) {
       const names = failingTestNames(result.output);
       fail(
-        `vitest exited ${result.code} over ${files.length} files (maxWorkers=${workers})\n` +
+        `vitest exited ${result.code} over ${files.length} included files (mode=${mode}, maxWorkers=${workers})\n` +
           `failing tests:\n${names.length > 0 ? names.join("\n") : "(no FAIL lines captured)"}\n` +
           `last 60 lines:\n${tailOf(result.output, 60)}`,
       );

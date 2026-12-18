@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -56,6 +57,32 @@ export function runCmd(
 
 export function tailOf(output: string, lines = 25): string {
   return output.split("\n").slice(-lines).join("\n");
+}
+
+/**
+ * Affected mode: when SPINE_AFFECTED_BASE is set (pre-push), checks run only
+ * what the diff since that ref can affect. A diff touching a root config
+ * falls back to the full run, because everything reads those files.
+ * No env (CI on main) means full runs, unchanged.
+ */
+export const ROOT_CONFIG_FILES = ["vitest.config.ts", "tsconfig.base.json", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"];
+
+export function affectedBase(): string | undefined {
+  const base = process.env["SPINE_AFFECTED_BASE"]?.trim();
+  return base ? base : undefined;
+}
+
+/** Tracked files differing from `base` (committed branch diff plus working tree). Fails closed on a bad ref. */
+export function changedFilesSince(base: string): string[] {
+  try {
+    return execFileSync("git", ["diff", "--name-only", "-z", base], { encoding: "utf8" }).split("\0").filter(Boolean);
+  } catch {
+    fail(`SPINE_AFFECTED_BASE=${base} is not a usable git ref (git diff failed); refusing affected mode`);
+  }
+}
+
+export function touchesRootConfig(files: string[]): boolean {
+  return files.some((file) => ROOT_CONFIG_FILES.includes(file));
 }
 
 /** Read a .glb JSON chunk without any three.js dependency. */

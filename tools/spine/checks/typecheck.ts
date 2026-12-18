@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type Check, fail, runCmd, tailOf, tmpDir } from "../lib.js";
+import { affectedBase, changedFilesSince, type Check, fail, runCmd, tailOf, tmpDir, touchesRootConfig } from "../lib.js";
 
 function nonEvidenceTypecheckFilters(): string[] {
   const out = execFileSync("git", ["ls-files", "packages/*/package.json", "apps/*/package.json"], {
@@ -25,6 +25,22 @@ export const typecheckCheck: Check = {
   name: "typecheck",
   risk: "A change in one package breaks another package that uses it.",
   run: async () => {
+    const base = affectedBase();
+    if (base !== undefined && !touchesRootConfig(changedFilesSince(base))) {
+      console.log(`typecheck: SPINE_AFFECTED_BASE=${base}; running packages:typecheck:affected`);
+      const affected = await runCmd("pnpm", ["packages:typecheck:affected"], {
+        timeoutMs: 1_200_000,
+        env: {
+          TURBO_TELEMETRY_DISABLED: "1",
+          DO_NOT_TRACK: "1",
+          TURBO_SCM_BASE: base,
+          TURBO_CACHE_DIR: `${process.env["HOME"] ?? ""}/.cache/openclinxr/turbo`,
+        },
+      });
+      if (affected.code !== 0) fail(`packages:typecheck:affected exited ${affected.code}\n${tailOf(affected.output)}`);
+      return;
+    }
+    if (base !== undefined) console.log(`typecheck: SPINE_AFFECTED_BASE=${base} touches a root config; running the full typecheck`);
     const result = await runCmd(
       "pnpm",
       ["exec", "turbo", "run", "typecheck", ...nonEvidenceTypecheckFilters()],
