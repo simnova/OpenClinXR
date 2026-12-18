@@ -150,3 +150,20 @@ def test_clinic_key_sensitivity():
     ):
         r = copy.deepcopy(base); mutate(r)
         assert rc.cache_key(r) != k0
+
+
+if __name__ == "__main__":
+    import inspect, sys, tempfile
+    failed = 0
+    for name, fn in sorted((n, f) for n, f in globals().items() if n.startswith("test_") and callable(f)):
+        try:
+            if "tmp_path" in inspect.signature(fn).parameters:
+                with tempfile.TemporaryDirectory() as d:
+                    fn(Path(d))
+            else:
+                fn()
+            print(f"PASS {name}")
+        except Exception as e:
+            failed += 1
+            print(f"FAIL {name}: {type(e).__name__}: {e}")
+    sys.exit(1 if failed else 0)

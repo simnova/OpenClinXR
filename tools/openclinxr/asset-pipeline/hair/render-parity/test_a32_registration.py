@@ -3,10 +3,22 @@
 missing masks must fail the Stage A gate (measure exits nonzero via gate)."""
 import importlib.util
 from pathlib import Path
+import re
+from contextlib import contextmanager
 import numpy as np
-import pytest
 
 HERE = Path(__file__).parent
+
+
+@contextmanager
+def raises(exc, match=None):
+    try:
+        yield
+    except exc as e:
+        if match is not None and not re.search(match, str(e)):
+            raise AssertionError(f"{exc.__name__} raised but {match!r} not in {e}")
+        return
+    raise AssertionError(f"{exc.__name__} not raised")
 spec = importlib.util.spec_from_file_location("a32_measure", HERE / "a32-measure.py")
 M = importlib.util.module_from_spec(spec); spec.loader.exec_module(M)
 
@@ -63,11 +75,28 @@ def test_wrong_guide_identity_fails():
 
 
 def test_missing_mask_fails_closed(tmp_path):
-    with pytest.raises(AssertionError, match="MISSING"):
+    with raises(AssertionError, match="MISSING"):
         M.need(tmp_path / "nope.npy", "test-mask")
 
 
 def test_nonfinite_coverage_rejected():
     a = blob_mask(0); b = blob_mask(0); b[10, 10] = np.nan
-    with pytest.raises(AssertionError):
+    with raises(AssertionError):
         M.coverage_metrics(a, b)
+
+
+if __name__ == "__main__":
+    import inspect, sys, tempfile
+    failed = 0
+    for name, fn in sorted((n, f) for n, f in globals().items() if n.startswith("test_") and callable(f)):
+        try:
+            if "tmp_path" in inspect.signature(fn).parameters:
+                with tempfile.TemporaryDirectory() as d:
+                    fn(Path(d))
+            else:
+                fn()
+            print(f"PASS {name}")
+        except Exception as e:
+            failed += 1
+            print(f"FAIL {name}: {type(e).__name__}: {e}")
+    sys.exit(1 if failed else 0)
