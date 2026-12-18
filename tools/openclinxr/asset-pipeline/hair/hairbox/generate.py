@@ -41,7 +41,13 @@ growth field itself (hair_groom PART_TRANSITION): inside a bounded strip
 around the posterior part endpoint -> whorl-centre segment the lateral part
 force is diminished and the tangent field rotates into posterior fall plus a
 near-centre whorl swirl, with eleven staggered transition roots on the segment.
-The short family is unchanged.
+The short family is unchanged by that straight-only mechanism.
+
+Since generate-8 the short family crown core is coherent (short_cut CROWN):
+roots within 8 mm of the fitted whorl (the anatomical reference projected
+onto the actor's own scalp) comb along one crossing stream instead of
+radially away from the centre, blending into tangential flow and back to
+the original outer comb by 30 mm. Straight recipes are unchanged.
 
 Long straight hair records drape=back in the resolved recipe: the existing
 style front rows at Y>=0 and back rows above Y=-0.10 are kept, and the generic
@@ -109,7 +115,7 @@ import interpret as interp_mod  # noqa: E402
 import ship_strand_hair as ship  # noqa: E402
 import short_cut as sc  # noqa: E402
 
-GENERATOR_VERSION = "generate-7"
+GENERATOR_VERSION = "generate-8"
 CROP_DESCRIPTION = "short tapered crop with close sides and a short nape"
 
 # Coils composition (A9): the tracked playbook tight-curl parameters are applied
@@ -639,6 +645,7 @@ def resolve_recipe(request):
             "hairline_bins": [-2.0] * 16,
             "finishing": {"smooth": 0, "clearance_m": 0.0004, "frizz": cut["frizz"]},
             "taper": dict(sc.TAPER),
+            "crown": copy.deepcopy(sc.CROWN),
         })
         if curl_spec is not None:
             recipe["curl"] = curl_spec

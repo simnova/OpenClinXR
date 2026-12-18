@@ -288,6 +288,107 @@ def unit(v):
     return v / np.maximum(np.linalg.norm(v, axis=1), 1e-9)[:, None]
 
 
+# A21 crown core (generate-8): one shared, actor-independent whorl field for
+# the short family. The legacy comb projects roots away from a fixed airborne
+# reference point, a radial field whose divergence (1/r) sends neighbouring
+# strands apart fastest exactly at the whorl, opening radial scalp streaks.
+# The fitted whorl is that same anatomical reference projected onto the
+# actor's own scalp triangles. At the centre every root combs along one
+# coherent crossing stream (the anatomical posterior tangent direction,
+# groom -Z projected on the root tangent plane), so neighbours stay parallel
+# through the centre instead of opposing each other. The comb angle (from
+# that crossing direction, in each root's tangent plane) then blends in two
+# stages, both angle interpolations wrapped to (-pi, pi]: crossing -> the
+# tangential vortex around the whorl by the core radius (a vortex field is
+# divergence-free, so strand spacing is preserved instead of dilating), then
+# vortex -> the ORIGINAL outer comb (radial from the reference plus its
+# exp-decayed swirl) by the outer radius, verbatim beyond it. Angle
+# interpolation is unit by construction, so it cannot cancel where crossing
+# and vortex are antipodal; the only branch line is inside the core disc
+# (where the vortex angle wraps), shrinking to nothing at both the centre
+# and the core radius. No RNG is consumed, so guide sampling, turn/lift
+# noise draws, children, widths and lengths are exactly as before; only
+# roots within the outer radius comb differently.
+WHORL_REFERENCE = [0.010, 0.088, -0.048]
+CROWN = {
+    "whorl_reference_m": list(WHORL_REFERENCE),
+    "core_full_m": 0.008,
+    "outer_full_m": 0.030,
+    "crossing_direction": "anatomical posterior tangent direction: groom -Z projected "
+                          "onto each root's tangent plane (one coherent stream through the centre)",
+    "rule": ("fitted whorl = closest scalp-triangle point to whorl_reference_m; "
+             "comb angle from the crossing direction blends crossing -> tangential vortex "
+             "around the fitted whorl over 0..core_full_m, then vortex -> original outer comb "
+             "(tangent-projected radial from whorl_reference_m plus 0.45*exp(-r/0.03) swirl) "
+             "over core_full_m..outer_full_m, verbatim beyond; wrapped angle interpolation, "
+             "unit by construction; no RNG consumed"),
+}
+
+
+def fitted_whorl(triangles, reference=None):
+    """The whorl on the fitted scalp: closest triangle point to the anatomical reference."""
+    ref = np.array(WHORL_REFERENCE if reference is None else reference, float)
+    hit, _n, _signed = closest(ref[None, :], np.asarray(triangles, float))
+    return hit[0]
+
+
+def _tangent_unit(v, normals):
+    return unit(v - np.einsum("ij,ij->i", v, normals)[:, None] * normals)
+
+
+def crown_outer_comb(roots, normals, reference=None):
+    """The original (pre-A21) comb: tangent radial from the reference plus swirl."""
+    ref = np.array(WHORL_REFERENCE if reference is None else reference, float)
+    along = roots - ref
+    radial = _tangent_unit(along, normals)
+    swirl = np.cross(normals, radial) * (0.45 * np.exp(-np.linalg.norm(along, axis=1) / 0.03))[:, None]
+    return radial + swirl
+
+
+def _wrap_angle(a):
+    return (a + np.pi) % (2 * np.pi) - np.pi
+
+
+def crown_comb(roots, normals, whorl, reference=None):
+    """Unit tangent comb before the front sweep and turn noise (A21 crown field).
+
+    `whorl` is the fitted scalp whorl (see fitted_whorl); `reference` is the
+    legacy airborne centre the outer comb is measured from. Angles are
+    measured from the crossing (posterior) direction in each root's tangent
+    plane: at the centre the comb is that crossing direction, by
+    CROWN['core_full_m'] it is the tangential vortex around the whorl, and
+    by CROWN['outer_full_m'] it is exactly the unit outer comb (returned
+    verbatim beyond, bit-identical to the legacy field there).
+    """
+    roots = np.asarray(roots, float)
+    normals = np.asarray(normals, float)
+    whorl = np.asarray(whorl, float)
+    rel = roots - whorl
+    r = np.linalg.norm(rel, axis=1)
+    back = np.array([0.0, 0.0, -1.0])
+    # Per-root tangent basis: e1 = crossing (posterior) direction, e2 = n x e1.
+    e1 = _tangent_unit(np.tile(back, (len(roots), 1)), normals)
+    e2 = np.cross(normals, e1)
+    radial = _tangent_unit(rel, normals)
+    alpha = np.arctan2(np.einsum("ij,ij->i", radial, e2), np.einsum("ij,ij->i", radial, e1))
+    outer = crown_outer_comb(roots, normals, reference)
+    outer = unit(outer - np.einsum("ij,ij->i", outer, normals)[:, None] * normals)
+    theta_outer = np.arctan2(np.einsum("ij,ij->i", outer, e2), np.einsum("ij,ij->i", outer, e1))
+    vortex = alpha + np.pi / 2
+    v = smoothstep(0.0, CROWN["core_full_m"], r)
+    w = smoothstep(CROWN["core_full_m"], CROWN["outer_full_m"], r)
+    theta = v * _wrap_angle(vortex) + w * _wrap_angle(theta_outer - vortex)
+    comb = np.cos(theta)[:, None] * e1 + np.sin(theta)[:, None] * e2
+    return np.where((w >= 1.0)[:, None], outer, comb)
+
+
+def crown_record(triangles):
+    """JSON-safe resolved crown record for manifests (fitted whorl per actor)."""
+    rec = dict(CROWN)
+    rec["whorl_fitted_m"] = [float(v) for v in fitted_whorl(triangles)]
+    return rec
+
+
 def lengths(p, edge, cut, line, ear_top, ear_low):
     up = smoothstep(ear_top + 0.004, ear_top + 0.062, p[:, 1])
     down = smoothstep(ear_top, ear_low, p[:, 1])
@@ -309,12 +410,11 @@ def waves(p, rng, octave):
 
 
 def grow(roots, normals, length, cut, triangles, rng, edge=None):
-    whorl = np.array([0.010, 0.088, -0.048])
-    along = roots - whorl
+    # A21: coherent crown core around the fitted whorl (see CROWN); the outer
+    # comb, front sweep, turn and lift below are the legacy field verbatim.
+    whorl = fitted_whorl(triangles)
     front = smoothstep(0.0, 0.075, roots[:, 2]) * smoothstep(0.035, 0.065, roots[:, 1])
-    along = unit(along - np.einsum("ij,ij->i", along, normals)[:, None] * normals)
-    swirl = np.cross(normals, along) * (0.45 * np.exp(-np.linalg.norm(roots - whorl, axis=1) / 0.03))[:, None]
-    comb = along + swirl + cut["sweep"] * front[:, None] * np.array([1.0, 0.1, -0.25])
+    comb = crown_comb(roots, normals, whorl) + cut["sweep"] * front[:, None] * np.array([1.0, 0.1, -0.25])
     turn = np.radians(16 * waves(roots, rng, 70) + rng.normal(0, 6, len(roots)))
     comb = unit(comb - np.einsum("ij,ij->i", comb, normals)[:, None] * normals)
     comb = comb * np.cos(turn)[:, None] + np.cross(normals, comb) * np.sin(turn)[:, None]
@@ -416,6 +516,7 @@ def build_crop(glb, triangles, head_to_model, cut, rng, line=None, frontal=None)
             "ear_high": [float(v) for v in ear_high], "guides": int(len(roots)),
             "children": int(len(pick)), "bald_mm": float(bald * 1000),
             "taper": dict(TAPER),
+            "crown": crown_record(triangles),
             "width_distribution": width_distribution(child_roots, widths),
             "frontal": frontal,
             "outline_frontal": [[float(a), float(y)] for a, y in line.T if a <= 58],

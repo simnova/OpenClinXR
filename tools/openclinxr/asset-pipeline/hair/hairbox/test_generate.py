@@ -477,7 +477,7 @@ def test_short_frontal_scale():
     ear-relative rows from 63 deg unchanged, adults resolve to exactly 1.0."""
     import inspect as _insp2
 
-    check(gen.GENERATOR_VERSION == "generate-7", "A16: generator version is generate-7")
+    check(gen.GENERATOR_VERSION == "generate-8", "A16/A21: generator version is generate-8")
     check(sc.TAPER.get("frontal_reference_offset_m") == 0.071
           and abs(sc.TAPER.get("frontal_vault_fraction", 0) - 2 / 3) < 1e-15
           and sc.TAPER.get("frontal_angles_deg") == [0, 14, 28, 40, 50, 58]
@@ -560,7 +560,7 @@ def test_short_frontal_scale():
 def test_short_taper():
     """A10 shared ear-to-nape taper: one record on every short recipe, ear-relative
     posterior outline, edge-coupled lengths, opt-in surface with unchanged default."""
-    check(gen.GENERATOR_VERSION == "generate-7", "generator version bumped to generate-7 (A16)")
+    check(gen.GENERATOR_VERSION == "generate-8", "generator version bumped to generate-8 (A21; A16 taper mechanism unchanged)")
     tapers = []
     for reqd in (CROP, SIDE_SWEPT, COILS):
         recipe = gen.resolve_recipe(dict(reqd))
@@ -606,7 +606,7 @@ def test_short_child_width_taper():
     import math
     import struct
 
-    check(gen.GENERATOR_VERSION == "generate-7", "A15/A16: generator version is generate-7")
+    check(gen.GENERATOR_VERSION == "generate-8", "A15/A16/A21: generator version is generate-8")
     check(sc.TAPER.get("width_min_scale") == 0.18
           and sc.TAPER.get("width_gap_m") == [0.0, 0.018]
           and sc.TAPER.get("width_neck_smooth_deg") == [94.0, 128.0]
@@ -704,7 +704,7 @@ def test_part_endpoint_transition():
     capsule in comb_direction plus staggered transition roots. Both part
     configurations, endpoint support, flow continuity, partless/short unchanged."""
     hg.HAIRLINE_K = 1.0
-    check(gen.GENERATOR_VERSION == "generate-7", "A20: generator version is generate-7")
+    check(gen.GENERATOR_VERSION == "generate-8", "A20/A21: generator version is generate-8 (A20 straight mechanism unchanged)")
     trans = hg.PART_TRANSITION
     check(trans["lateral_full_m"] == 0.014 and trans["lateral_zero_m"] == 0.026
           and trans["roots"] == 11 and 1.0 in trans["centreline_t"],
@@ -820,6 +820,101 @@ def test_part_endpoint_transition():
           "A20: partless groom intent carries no transition (unchanged)")
 
 
+def test_short_crown_field():
+    """A21 generate-8: coherent crown core for the short family.
+
+    On a synthetic spherical scalp the comb must be the crossing direction at
+    the centre, tangential (not radial) through the core ring, finite/unit/
+    tangent everywhere, neighbour-continuous outside the tiny in-core branch
+    ray, and bit-identical to the legacy outer comb beyond the outer radius.
+    Recipes carry the actor-independent CROWN record; straight recipes do not.
+    """
+    import inspect as _insp3
+
+    check(gen.GENERATOR_VERSION == "generate-8", "A21: generator version is generate-8")
+    check(sc.CROWN["core_full_m"] == 0.008 and sc.CROWN["outer_full_m"] == 0.030
+          and sc.CROWN["whorl_reference_m"] == sc.WHORL_REFERENCE == [0.010, 0.088, -0.048]
+          and "crossing" in sc.CROWN["rule"] and "vortex" in sc.CROWN["rule"],
+          "A21: CROWN records 8mm core, 30mm outer, anatomical reference, crossing->vortex->outer rule")
+    json.dumps(sc.CROWN, allow_nan=False)
+    check(True, "A21: CROWN record is JSON-safe")
+
+    uw = np.array([0.1, 0.85, -0.45]); uw = uw / np.linalg.norm(uw)
+    W = 0.09 * uw
+    ref = W + 0.005 * uw
+    e1w = np.array([0.0, 0.0, -1.0]); e1w = e1w - (e1w @ uw) * uw; e1w /= np.linalg.norm(e1w)
+    e2w = np.cross(uw, e1w)
+    xs = np.arange(-0.040, 0.0401, 0.002)
+    gx, gy = np.meshgrid(xs, xs)
+    pts = W[None, :] + gx.ravel()[:, None] * e2w[None, :] + gy.ravel()[:, None] * e1w[None, :]
+    roots = pts / np.linalg.norm(pts, axis=1)[:, None] * 0.09
+    normals = roots / 0.09
+    comb = sc.crown_comb(roots, normals, W, reference=ref)
+    r = np.linalg.norm(roots - W, axis=1)
+    check(np.isfinite(comb).all(), "A21: crown comb finite everywhere incl. the whorl centre")
+    dev = np.abs(np.linalg.norm(comb, axis=1) - 1.0).max()
+    tang = np.abs(np.einsum("ij,ij->i", comb, normals)).max()
+    check(dev < 1e-9 and tang < 1e-9, f"A21: crown comb unit and tangent (dev {dev:.2e}, tang {tang:.2e})")
+    cen = int(np.argmin(r))
+    check(float(comb[cen] @ e1w) > 0.999, "A21: comb at the fitted whorl is the crossing direction")
+    back = np.array([0.0, 0.0, -1.0])
+    e1 = back[None, :] - np.einsum("ij,ij->i", np.tile(back, (len(roots), 1)), normals)[:, None] * normals
+    e1 = e1 / np.maximum(np.linalg.norm(e1, axis=1), 1e-12)[:, None]
+    core_dot = np.einsum("ij,ij->i", comb, e1)
+    check(float(core_dot[r <= 0.002].min()) > 0.85,
+          "A21: within 2mm of the whorl the comb stays on the crossing stream (no opposing neighbours)")
+    rel = roots - W
+    radial = rel - np.einsum("ij,ij->i", rel, normals)[:, None] * normals
+    radial = radial / np.maximum(np.linalg.norm(radial, axis=1), 1e-12)[:, None]
+    rad_new = np.einsum("ij,ij->i", comb, radial)
+    old = sc.crown_outer_comb(roots, normals, reference=ref)
+    old = old / np.linalg.norm(old, axis=1)[:, None]
+    rad_old = np.einsum("ij,ij->i", old, radial)
+    band = (r >= 0.0005) & (r < 0.010)
+    check(float(np.abs(rad_new[band]).mean()) < 0.35 and float(rad_old[band].mean()) > 0.85,
+          f"A21: radial divergence removed in 0-10mm (new |radial| {np.abs(rad_new[band]).mean():.3f} "
+          f"vs legacy {rad_old[band].mean():.3f})")
+    ring = (r >= 0.007) & (r <= 0.009)
+    check(float(np.abs(rad_new[ring]).mean()) < 0.40,
+          "A21: comb is tangential (vortex), not radial, at the 8mm core ring")
+    outer_m = r >= sc.CROWN["outer_full_m"]
+    check(np.abs(comb[outer_m] - old[outer_m]).max() < 1e-12,
+          "A21: comb is bit-identical to the legacy outer comb beyond 30mm (bounded influence)")
+    C = comb.reshape(len(xs), len(xs), 3)
+    dots = []
+    for a, b in ((C[:, :-1], C[:, 1:]), (C[:-1], C[1:])):
+        dots.append(np.einsum("ijk,ijk->ij", a, b))
+    rr = r.reshape(len(xs), len(xs))
+    far_ok = np.ones_like(dots[0], bool)
+    pairs_r = []
+    pairs_r.append(0.5 * (rr[:, :-1] + rr[:, 1:]))
+    pairs_r.append(0.5 * (rr[:-1] + rr[1:]))
+    far = [p >= 0.006 for p in pairs_r]
+    mind = min(float(d[f].min()) for d, f in zip(dots, far))
+    check(mind > 0.3, f"A21: neighbour continuity beyond 6mm from the whorl (min dot {mind:.3f} on 2mm grid)")
+    check(np.array_equal(comb, sc.crown_comb(roots, normals, W, reference=ref)),
+          "A21: crown comb replay is deterministic")
+    # Fitted whorl: closest scalp point to the anatomical reference.
+    tris = np.array([[[-0.1, 0.0, -0.1], [-0.1, 0.0, 0.1], [0.1, 0.0, 0.1]],
+                     [[-0.1, 0.0, -0.1], [0.1, 0.0, 0.1], [0.1, 0.0, -0.1]]], float)
+    fw = sc.fitted_whorl(tris)
+    check(abs(float(fw[1])) < 1e-12 and np.allclose(fw, [0.010, 0.0, -0.048], atol=1e-9),
+          "A21: fitted whorl is the reference projected onto the scalp triangles")
+    rec = sc.crown_record(tris)
+    json.dumps(rec, allow_nan=False)
+    check(rec["whorl_fitted_m"] == [float(v) for v in fw] and rec["core_full_m"] == 0.008,
+          "A21: crown_record carries the fitted whorl for the manifest, JSON-safe")
+    check("fitted_whorl" in _insp3.getsource(sc.grow) and "crown_record" in _insp3.getsource(sc.build_crop),
+          "A21 wiring: grow fits the whorl, build_crop records the crown")
+    for reqd in (CROP, SIDE_SWEPT, COILS):
+        recipe = gen.resolve_recipe(dict(reqd))
+        check(recipe.get("crown") == sc.CROWN and "whorl_fitted_m" not in recipe["crown"],
+              f"A21 {recipe['cut']}: recipe carries the actor-independent CROWN record (no fitted whorl)")
+    straight = gen.resolve_recipe(dict(SS))
+    check("crown" not in straight and "whorl_fitted" not in json.dumps(straight),
+          "A21: straight recipe unchanged (no crown record leaked in)")
+
+
 def main():
     test_short_frontal_scale()
     test_short_child_width_taper()
@@ -835,6 +930,7 @@ def main():
     test_independence_from_hairbox_state()
     test_shared_writer_and_json_encoding()
     test_part_endpoint_transition()
+    test_short_crown_field()
     test_deterministic_small_builds()
     if FAILS:
         print(f"\n{len(FAILS)} check(s) failed")
