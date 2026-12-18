@@ -23,7 +23,7 @@ assertCaptureOutputWiring(readFileSync(resolve(tree,"tools/openclinxr/evidence/a
 function run(binary,argv,env=process.env){execFileSync(binary,argv,{cwd:tree,env,stdio:"inherit"});}
 run("node",["tools/openclinxr/factory/actor-audio-integration/verify-regression-plant.mjs","--fixed"]);
 run("node",["tools/openclinxr/evidence/audible-lip-sync-proof/verify-plant.mjs"]);
-run("pnpm",["exec","vitest","run","tools/openclinxr/evidence/audible-lip-sync-proof","tools/openclinxr/factory/actor-audio-integration/ordinary-turn-and-cue-authority.test.ts","--exclude","tools/openclinxr/evidence/audible-lip-sync-proof/capture.test.mjs"],{...process.env,NODE_ENV:"test"});
+run("pnpm",["exec","vitest","run","tools/openclinxr/evidence/audible-lip-sync-proof","apps/ui-xr/tests/ordinary-turn-and-cue-authority.test.ts","--exclude","tools/openclinxr/evidence/audible-lip-sync-proof/capture.test.mjs"],{...process.env,NODE_ENV:"test"});
 const report=requireLipSyncFixture(fixture.factoryProofReportPath,"factory-proof-report");
 if(!existsSync(report)) throw new Error("fresh retained factory AV report missing");
 assertNotUnderHomeDocs(report,"factory-proof-report");
