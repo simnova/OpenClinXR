@@ -80,7 +80,7 @@
     "hygiene:e18e:analyze": "e18e-cli analyze --log-level error",
     "hooks:install": "git config core.hooksPath .githooks",
     "hooks:pre-commit": "tsx tools/openclinxr/openclaw/heavy-slot.ts pre-commit -- tsx tools/openclinxr/openclaw/agentic-hook-runner.ts --profile pre-commit",
-    "hooks:pre-push": "git fetch -q origin main || { echo \"pre-push: fetch origin/main failed; refusing push\" >&2; exit 1; } && tsx tools/thinning/check-thinning.ts --base origin/main && pnpm security:licenses",
+    "hooks:pre-push": "git fetch -q origin main || { echo \"pre-push: fetch origin/main failed; refusing push\" >&2; exit 1; } && tsx tools/thinning/check-thinning.ts --base origin/main && pnpm security:licenses && tsx tools/openclinxr/openclaw/heavy-slot.ts spine-unit-affected -- env SPINE_AFFECTED_BASE=origin/main pnpm spine --only unit",
     "hooks:strict": "tsx tools/openclinxr/openclaw/agentic-hook-runner.ts --profile strict",
     "hooks:local-exam": "tsx tools/openclinxr/openclaw/agentic-hook-runner.ts --profile local-exam",
     "codex:hook": "tsx tools/openclinxr/openclaw/codex-lifecycle-hook.ts",

@@ -161,12 +161,13 @@ describe("workspace architecture rules", () => {
     const prePushHook = readFileSync(join(workspaceRoot, ".githooks/pre-push"), "utf8");
 
     // Commit hook runs inside the machine-wide heavy-job slot (heavy-slot.ts), still on the hook runner.
-    // Push hook is the fast thinning + licences gate (THIN-C2); it must stay free of the heavy slot and hook runner.
+    // Push hook is the thinning + licences gate (THIN-C2) plus the spine unit check in affected
+    // mode (base origin/main), itself wrapped in the heavy slot; no hook runner on push.
     expect(rootPackage.scripts?.["hooks:pre-commit"]).toBe(
       "tsx tools/openclinxr/openclaw/heavy-slot.ts pre-commit -- tsx tools/openclinxr/openclaw/agentic-hook-runner.ts --profile pre-commit",
     );
     expect(rootPackage.scripts?.["hooks:pre-push"]).toBe(
-      "git fetch -q origin main || { echo \"pre-push: fetch origin/main failed; refusing push\" >&2; exit 1; } && tsx tools/thinning/check-thinning.ts --base origin/main && pnpm security:licenses",
+      "git fetch -q origin main || { echo \"pre-push: fetch origin/main failed; refusing push\" >&2; exit 1; } && tsx tools/thinning/check-thinning.ts --base origin/main && pnpm security:licenses && tsx tools/openclinxr/openclaw/heavy-slot.ts spine-unit-affected -- env SPINE_AFFECTED_BASE=origin/main pnpm spine --only unit",
     );
     expect(rootPackage.scripts?.["hooks:strict"]).toBe("tsx tools/openclinxr/openclaw/agentic-hook-runner.ts --profile strict");
     expect(rootPackage.scripts?.["hooks:local-exam"]).toBe("tsx tools/openclinxr/openclaw/agentic-hook-runner.ts --profile local-exam");
