@@ -115,6 +115,38 @@ describe("A24 deterministic HDRI directional samples", () => {
     }
   });
 
+  it("A25 stratified sampler: deterministic at fixed seed, independent scramble at another seed, counts beyond 256", () => {
+    const w = 64, h = 32;
+    const rgb = uniformRgb(w, h, 2, 1, 0.5);
+    const a1 = buildEnvDirectionSamples(rgb, w, h, 64, 4, { seed: 0 });
+    const a2 = buildEnvDirectionSamples(rgb, w, h, 64, 4, { seed: 0 });
+    expect(Array.from(a1.dirs)).toEqual(Array.from(a2.dirs));
+    expect(Array.from(a1.weightsRgb)).toEqual(Array.from(a2.weightsRgb));
+    const b = buildEnvDirectionSamples(rgb, w, h, 64, 4, { seed: 7 });
+    expect(b.seed).toBe(7);
+    let maxDiff = 0;
+    for (let i = 0; i < a1.dirs.length; i++) {
+      maxDiff = Math.max(maxDiff, Math.abs((a1.dirs[i] as number) - (b.dirs[i] as number)));
+    }
+    expect(maxDiff).toBeGreaterThan(1e-4);
+    // Not a reused prefix: the N=64 sequence is not the N=32 sequence extended.
+    const small = buildEnvDirectionSamples(rgb, w, h, 32, 4, { seed: 0 });
+    let prefixEqual = true;
+    for (let i = 0; i < small.dirs.length; i++) {
+      if (small.dirs[i] !== a1.dirs[i]) { prefixEqual = false; break; }
+    }
+    expect(prefixEqual).toBe(false);
+    // Counts beyond the old 256 cap build finite unit directions.
+    const big = buildEnvDirectionSamples(rgb, w, h, 1024, 4, { seed: 3 });
+    expect(big.count).toBe(1024);
+    for (let i = 0; i < big.dirs.length; i++) expect(Number.isFinite(big.dirs[i] as number)).toBe(true);
+    for (let s = 0; s < big.count; s += 257) {
+      const len = Math.hypot(big.dirs[s * 3] as number, big.dirs[s * 3 + 1] as number, big.dirs[s * 3 + 2] as number);
+      expect(len).toBeCloseTo(1, 5);
+    }
+    expect(() => buildEnvDirectionSamples(rgb, w, h, 16, 4, { seed: -1 })).toThrow(/bad seed/);
+  });
+
   it("rgb decode validates stride-4 length like the luminance scan", () => {
     expect(() => hdrRgbHalfRgba(new Uint16Array(12), 2, 2)).toThrow(/refusing/);
     const ok = hdrRgbHalfRgba(new Uint16Array(2 * 2 * 4), 2, 2);

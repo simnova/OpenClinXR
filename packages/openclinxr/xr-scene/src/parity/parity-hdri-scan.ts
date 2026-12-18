@@ -82,6 +82,8 @@ export type EnvDirectionSamples = {
   weightsRgb: Float32Array;
   totalLuminanceIntegral: number;
   clusterDirs: [number, number, number][];
+  /** Stratified-sampler scramble seed actually used (A25 S2). */
+  seed: number;
 };
 
 function dirFromUv(u: number, v: number): [number, number, number] {
@@ -92,21 +94,36 @@ function dirFromUv(u: number, v: number): [number, number, number] {
 }
 
 /**
- * A24 S3: deterministic importance-sampled directional representation of
- * the HDRI. Directions are drawn from the luminance distribution
- * (Halton-mapped through the texel CDF, jittered within the texel), each
- * carrying weight L_c/p/N per channel, so integrating the fibre kernel
- * against these samples conserves HDR energy and counts every source
- * exactly once (the A23 separate key-light term double-counted the bright
- * region; it is gone). clusterDirs are deterministic dominant directions
- * (bright + far greedy) for per-incident-direction visibility clusters.
+ * A24 S3 / A25 S2: deterministic stratified importance-sampled directional
+ * representation of the HDRI. The luminance CDF is partitioned into
+ * `count` equal-probability strata and exactly one jittered sample is
+ * drawn per stratum (Halton jitter within the stratum, texel-jittered
+ * direction), each carrying weight L_c/p/N per channel, so integrating
+ * the fibre kernel against these samples conserves HDR energy and counts
+ * every source exactly once (the A23 separate key-light term
+ * double-counted the bright region; it is gone). A24 used a plain Halton
+ * prefix through the CDF: doubling N merely extended the same prefix and
+ * Robert's crown kept drifting (+11.9%, then +5.8% per doubling at
+ * 64/128/256). Stratification removes the clustering that left whole
+ * CDF intervals unsampled at small N; `seed` applies a Cranley-Patterson
+ * rotation to the jitter for independent-scramble replicates at fixed N.
+ * clusterDirs are deterministic dominant directions (bright + far greedy)
+ * for per-incident-direction visibility clusters.
  */
+export type EnvSampleOptions = {
+  /** Deterministic scramble seed (Cranley-Patterson rotation of the
+   *  stratified jitter). Same seed + count reproduces identical samples;
+   *  a different seed is an independent scramble of the same strata. */
+  seed?: number | undefined;
+};
+
 export function buildEnvDirectionSamples(
   rgb: Float32Array,
   width: number,
   height: number,
   count: number,
   clusterCount = 4,
+  opts?: EnvSampleOptions,
 ): EnvDirectionSamples {
   if (rgb.length !== width * height * 3) {
     throw new Error(`hdri samples: rgb length ${rgb.length} != ${width}*${height}*3 — refusing`);
@@ -135,10 +152,19 @@ export function buildEnvDirectionSamples(
     acc += texelWeight[i] as number;
     cdf[i] = acc / total;
   }
+  const seed = opts?.seed ?? 0;
+  if (!Number.isInteger(seed) || seed < 0) throw new Error(`hdri samples: bad seed ${String(seed)} — refusing`);
+  const frac = (x: number): number => x - Math.floor(x);
+  const shiftU = seed === 0 ? 0 : frac(halton(seed + 1, 11) + seed * 0.6180339887498949);
+  const shiftJu = seed === 0 ? 0 : frac(halton(seed + 1, 13) + seed * 0.3819660112501051);
+  const shiftJv = seed === 0 ? 0 : frac(halton(seed + 1, 17) + seed * 0.7548776662466927);
   const dirs = new Float32Array(count * 3);
   const weightsRgb = new Float32Array(count * 3);
   for (let s = 0; s < count; s++) {
-    const u = halton(s + 1, 2);
+    // One sample per equal-probability CDF stratum (strata are repartitioned
+    // at each N; samples are never a reused prefix masquerading as more
+    // integration).
+    const u = (s + frac(halton(s + 1, 2) + shiftU)) / count;
     let lo = 0;
     let hi = nTex - 1;
     while (lo < hi) {
@@ -148,8 +174,8 @@ export function buildEnvDirectionSamples(
     const tex = lo;
     const col = tex % width;
     const row = Math.floor(tex / width);
-    const ju = halton(s + 1, 5) - 0.5;
-    const jv = halton(s + 1, 7) - 0.5;
+    const ju = frac(halton(s + 1, 5) + shiftJu) - 0.5;
+    const jv = frac(halton(s + 1, 7) + shiftJv) - 0.5;
     const d = dirFromUv((col + 0.5 + ju) / width, 1 - (row + 0.5 + jv) / height);
     dirs[s * 3] = d[0]; dirs[s * 3 + 1] = d[1]; dirs[s * 3 + 2] = d[2];
     const r = rgb[tex * 3] as number, g = rgb[tex * 3 + 1] as number, b = rgb[tex * 3 + 2] as number;
@@ -194,7 +220,7 @@ export function buildEnvDirectionSamples(
     if (bestI < 0) break;
     chosen.push(bestI);
   }
-  return { count, dirs, weightsRgb, totalLuminanceIntegral: total, clusterDirs: chosen.map((i) => texDir(i)) };
+  return { count, dirs, weightsRgb, totalLuminanceIntegral: total, clusterDirs: chosen.map((i) => texDir(i)), seed };
 }
 
 export type HdriBrightest = {

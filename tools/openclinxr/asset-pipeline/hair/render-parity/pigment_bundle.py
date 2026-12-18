@@ -153,6 +153,14 @@ def main():
     p.add_argument("--samples", type=int, default=192)
     p.add_argument("--seeds", default="0")
     p.add_argument("--size", type=int, default=512)
+    # A25 matched-bundle controls (defaults preserve A24 behaviour).
+    p.add_argument("--no-sun", action="store_true", help="omit the fixed neutral Sun control")
+    p.add_argument("--hide-card", action="store_true", help="hide the diffuse colour card in beauty renders")
+    p.add_argument("--backing-no-shadow", action="store_true",
+                   help="backing plane casts no shadow (visible to camera, transparent to shadow rays) so it cannot occlude the HDRI for the fibres")
+    p.add_argument("--abs-only", action="store_true", help="render ABSORPTION parametrisation only")
+    p.add_argument("--fibre-stride", type=int, default=1, help="take every Nth fibre (single-layer fixture)")
+    p.add_argument("--fibre-offset", type=int, default=0)
     args = p.parse_args(argv)
     import numpy as np
 
@@ -166,6 +174,11 @@ def main():
         records[item["name"]] = fm.validate_record(item["record"])
     pts = np.load(args.bundle_points).astype(np.float64)
     rad = np.load(args.bundle_radius).astype(np.float64)
+    if args.fibre_stride > 1 or args.fibre_offset:
+        if not (0 <= args.fibre_offset < args.fibre_stride):
+            raise ValueError("--fibre-offset must be in [0, --fibre-stride)")
+        pts = pts[args.fibre_offset::args.fibre_stride]
+        rad = rad[args.fibre_offset::args.fibre_stride]
     n_fib, n_pts = pts.shape[0], pts.shape[1]
 
     bpy.ops.object.select_all(action="SELECT")
@@ -202,17 +215,20 @@ def main():
     sc.render.resolution_percentage = 100
 
     # Fixed neutral illumination control (in addition to the HDRI world).
-    sun_data = bpy.data.lights.new("A24_NEUTRAL_SUN", "SUN")
-    sun_data.energy = 2.0
-    sun_data.angle = math.radians(5.0)
-    sun_data.color = (1.0, 1.0, 1.0)
-    sun = bpy.data.objects.new("A24_NEUTRAL_SUN", sun_data)
-    sc.collection.objects.link(sun)
-    sun.location = (-0.25, -0.35, 0.45)
-    sun.rotation_euler = (math.radians(50.0), math.radians(8.0), math.radians(-25.0))
+    if not args.no_sun:
+        sun_data = bpy.data.lights.new("A24_NEUTRAL_SUN", "SUN")
+        sun_data.energy = 2.0
+        sun_data.angle = math.radians(5.0)
+        sun_data.color = (1.0, 1.0, 1.0)
+        sun = bpy.data.objects.new("A24_NEUTRAL_SUN", sun_data)
+        sc.collection.objects.link(sun)
+        sun.location = (-0.25, -0.35, 0.45)
+        sun.rotation_euler = (math.radians(50.0), math.radians(8.0), math.radians(-25.0))
 
     # Matte neutral backing + diffuse colour card on it (bottom strip).
     backing = plane("BACKING", 0.4, (0.0, 0.016, 0.0), (math.pi / 2, 0, 0))
+    if args.backing_no_shadow:
+        backing.visible_shadow = False
     backing.data.materials.append(diffuse_material("BACKING_MAT", (0.18, 0.18, 0.18)))
     card = plane("CARD", 1.0, (-0.045, 0.015, -0.062), (math.pi / 2, 0, 0))
     card.scale = (0.055, 0.022, 1.0)
@@ -318,8 +334,11 @@ def main():
     backing.data.materials.clear()
     backing.data.materials.append(diffuse_material("BACKING_MAT2", (0.18, 0.18, 0.18)))
 
+    if args.hide_card:
+        card.hide_render = True
     for name, rec in records.items():
-        for mode, tag_mode in (("ABSORPTION", "abs"), ("COLOR", "col")):
+        mode_list = (("ABSORPTION", "abs"),) if args.abs_only else (("ABSORPTION", "abs"), ("COLOR", "col"))
+        for mode, tag_mode in mode_list:
             hm, rb = hair_material(f"HAIR_{name}_{tag_mode}", mode, rec)
             readbacks[f"{name}-{tag_mode}"] = rb
             cu.materials.clear()
@@ -330,9 +349,10 @@ def main():
             for seed in seeds:
                 render(f"{name}-{tag_mode}-s{seed}", args.samples, seed)
             # Card-only context render (bundle hidden).
-            hair_obj.hide_render = True
-            render(f"{name}-card-s{seeds[0]}", 64, seeds[0])
-            hair_obj.hide_render = False
+            if not args.hide_card:
+                hair_obj.hide_render = True
+                render(f"{name}-card-s{seeds[0]}", 64, seeds[0])
+                hair_obj.hide_render = False
         log(f"DONE {name} hash={rec['materialHash']}")
 
     manifest = {
@@ -343,7 +363,9 @@ def main():
         "bundlePointsSha256": hashlib.sha256(Path(args.bundle_points).read_bytes()).hexdigest(),
         "fibres": n_fib, "pointsPerFibre": n_pts,
         "radiusMeanM": float(rad.mean()), "radiusRootMeanM": float(rad[:, 0].mean()),
-        "lighting": "studio HDRI world strength 1 + fixed neutral SUN energy 2 angle 5deg at (-0.25,-0.35,0.45) rot(50,8,-25)deg",
+        "lighting": "studio HDRI world strength 1" + (" (no Sun, A25 matched bundle)" if args.no_sun else " + fixed neutral SUN energy 2 angle 5deg at (-0.25,-0.35,0.45) rot(50,8,-25)deg"),
+        "fibreStrideOffset": [args.fibre_stride, args.fibre_offset], "absOnly": args.abs_only, "hideCard": args.hide_card,
+        "backingNoShadow": args.backing_no_shadow,
         "backing": "matte neutral linear 0.18 plane y=+0.016",
         "timingsSeconds": timings,
         "blenderVersion": bpy.app.version_string,

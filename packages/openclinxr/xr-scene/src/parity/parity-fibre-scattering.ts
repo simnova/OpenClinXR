@@ -16,8 +16,26 @@
  * ribbon-facing direction Nf = normalize(V - T (V.T)) (the outgoing perp
  * direction, so psi_o = 0 whenever V is not parallel to T) toward
  * Bf = normalize(T x Nf). h in [-1,1] is the across-width coordinate of
- * the fragment (sin(gamma_o), gamma_o = angle from Nf to the cylinder
- * surface normal at the fragment).
+ * the fragment (sin(gamma_o)).
+ *
+ * A25 S3 coordinate mapping to the installed Blender 5.2.2 Chiang closure
+ * (read for verification; equations re-derived, no code copied). Blender's
+ * local frame is X = T (dPdu, root->tip, same sense as here), Yb =
+ * normalize(T x V) = Bf, Zb = normalize(X x Yb) = -Nf. A fragment at
+ * ribbon coordinate h is displaced along the screen-space perp direction,
+ * whose 3D direction is -Bf (perp in NDC = cross(V,T) direction), so its
+ * cylinder normal is cos(gamma_o) Nf - sin(gamma_o) Bf. Substituting into
+ * Blender's round-curve h = dot(cross(Ng,X),Zb) gives h_Blender = h here
+ * (gamma_o, gamma_t therefore carry over unchanged), while Blender's
+ * azimuth phi_b(w) = atan2(w.Zb, w.Yb) = psi(w) - pi/2, so azimuthal
+ * differences coincide: a lobe peaking at phi_i-phi_o = delta_phi in
+ * Blender peaks at psi_i-psi_o = delta_phi here (physical check, R lobe:
+ * mirroring Vperp about the cylinder normal at angle -gamma_o in the
+ * (Nf,Bf) plane puts the specular azimuth at -2 gamma_o). Blender negates
+ * the supplied cuticle angle at closure setup (alpha_b = -alpha_supplied)
+ * and its hair_alpha_angles then shift sin(theta_o) by +2a (R), -a (TT)
+ * and -4a (TRT) for a positive supplied tilt a; the rotations below are
+ * that effective convention, including the fourth-angle TRT shift.
  *
  * Kernel K(wi, wo) = sum_p Ap_p * Mp_p(theta_i, theta_o'_p) * Np_p(dpsi),
  * p = 0..3 (R, TT, TRT, residual sum). Integrated against solid angle
@@ -27,11 +45,12 @@
  * Fresnel at cos(theta_o)cos(gamma_o) and Beer-Lambert segment
  * transmittance T_r = exp(-sigmaA * 2 cos(gamma_t)/cos(theta_t)) with the
  * Snell-refracted gamma_t/theta_t (Cycles convention, dimensionless path
- * in fibre diameters). Cuticle tilt shifts theta_o per lobe (R: -2a,
- * TT: +a, TRT: +2a in the sin/cos rotation below; residual unshifted).
+ * in fibre diameters). Cuticle tilt shifts theta_o per lobe with the
+ * Blender-effective (negated-alpha) convention (R: +2a, TT: -a,
+ * TRT: -4a in the sin/cos rotations below; residual unshifted).
  * Azimuthal centres use the specular deflection Phi_p = 2p*gamma_t -
- * 2*gamma_o + p*pi converted to this frame (psi_o = 0 ribbon frame:
- * centre difference = -Phi_p, generalised as -Phi_p - 2 psi_o).
+ * 2*gamma_o + p*pi directly: psi_i-psi_o peaks at Phi_p (see mapping
+ * above; psi_o cancels).
  *
  * Approximations (documented, per brief): p >= 4 folded into the residual
  * term with uniform azimuthal distribution; the residual longitudinal
@@ -165,14 +184,17 @@ export function fibreKernel(input: FibreKernelInput): FibreKernelResult {
     return (av * tf) / Math.max(1 - tf, 1e-9);
   }) as [number, number, number];
   const attenuation: FibreKernelResult["attenuation"] = [ap0, ap1, ap2, ap3];
-  // Cuticle-tilt rotations of theta_o per lobe.
+  // Cuticle-tilt rotations of theta_o per lobe (Blender-effective
+  // negated-alpha convention): R sin(theta+2a), TT sin(theta-a),
+  // TRT sin(theta-4a), residual unshifted.
   const tilt = input.tiltRad;
   const s1 = Math.sin(tilt), c1 = Math.cos(tilt);
   const s2 = 2 * s1 * c1, c2 = c1 * c1 - s1 * s1;
+  const s4 = 2 * s2 * c2, c4 = c2 * c2 - s2 * s2;
   const tilted: [number, number][] = [
-    [sinO * c2 - cosO * s2, Math.abs(cosO * c2 + sinO * s2)],
-    [sinO * c1 + cosO * s1, Math.abs(cosO * c1 - sinO * s1)],
     [sinO * c2 + cosO * s2, Math.abs(cosO * c2 - sinO * s2)],
+    [sinO * c1 - cosO * s1, Math.abs(cosO * c1 + sinO * s1)],
+    [sinO * c4 - cosO * s4, Math.abs(cosO * c4 + sinO * s4)],
     [sinO, cosO],
   ];
   const v0 = input.longitudinalVariance;
@@ -185,8 +207,10 @@ export function fibreKernel(input: FibreKernelInput): FibreKernelResult {
     const mp = longitudinalMp(sinI, cosI, so, co, variances[p] as number);
     let np: number;
     if (p < 3) {
+      // Blender delta_phi peaks at phi_i-phi_o = Phi_p; azimuthal
+      // differences are frame-invariant under the mapping above.
       const phiP = 2 * p * gammaT - 2 * gammaO + p * Math.PI;
-      const centrePsiDiff = -phiP - 2 * psiO;
+      const centrePsiDiff = phiP;
       np = azimuthalNp(wrapAnglePi(psiDiff - centrePsiDiff), input.azimuthalScale);
     } else {
       np = 1 / (2 * Math.PI);

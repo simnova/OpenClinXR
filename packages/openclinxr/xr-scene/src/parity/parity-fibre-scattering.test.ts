@@ -128,8 +128,10 @@ describe("A24 fibre scattering kernel (G3)", () => {
       if (r > bestR) { bestR = r; argR = psi; }
       if (tt > bestTT) { bestTT = tt; argTT = psi; }
     }
-    // R specular azimuth (ribbon frame): psi_i = 2*gamma_o (psi_o = 0).
-    const wantR = 2 * gammaO;
+    // R specular azimuth (ribbon frame, A25 mapping): psi_i = -2*gamma_o
+    // (psi_o = 0); the cylinder normal sits at angle -gamma_o in the
+    // (Nf,Bf) plane because +h displaces toward -Bf on screen.
+    const wantR = -2 * gammaO;
     const wrapDiff = (a: number, b: number) => {
       let d = (a - b) % (2 * Math.PI);
       if (d > Math.PI) d -= 2 * Math.PI;
@@ -137,12 +139,16 @@ describe("A24 fibre scattering kernel (G3)", () => {
       return Math.abs(d);
     };
     expect(wrapDiff(argR, wantR)).toBeLessThan(0.15);
-    // TT peak sits opposite-ish (centre psi = 2*gamma_o - 2*gamma_t - pi).
-    expect(wrapDiff(argTT, Math.PI)).toBeLessThan(0.6);
+    // TT peak centre psi = 2*gamma_t - 2*gamma_o + pi (Blender delta_phi).
+    const etap = Math.sqrt(nurse.ior * nurse.ior - sinO * sinO) / Math.sqrt(1 - sinO * sinO);
+    const gammaT = Math.asin(h / etap);
+    expect(wrapDiff(argTT, 2 * gammaT - 2 * gammaO + Math.PI)).toBeLessThan(0.3);
     expect(argTT).not.toBeCloseTo(argR, 0);
   });
 
-  it("longitudinal R peak follows the specular condition sin(theta_i) ~= sin(2a - theta_o)", () => {
+  it("longitudinal R peak follows the specular condition sin(theta_i) ~= -sin(theta_o + 2a)", () => {
+    // Mp peaks near sin(theta_i) = -sin(theta_o') with the Blender-effective
+    // negated-alpha R tilt theta_o' = theta_o + 2a (A25 S3).
     const sinO = 0.3;
     const thetaO = Math.asin(sinO);
     let best = -1, argSin = 0;
@@ -151,7 +157,60 @@ describe("A24 fibre scattering kernel (G3)", () => {
       const r = (k.lobes[0] as number[]).reduce((a, b) => a + b, 0);
       if (r > best) { best = r; argSin = si; }
     }
-    const want = Math.sin(2 * nurse.cuticleTiltRad - thetaO);
-    expect(Math.abs(argSin - want)).toBeLessThan(0.12);
+    const want = -Math.sin(thetaO + 2 * nurse.cuticleTiltRad);
+    expect(Math.abs(argSin - want)).toBeLessThan(0.08);
+  });
+
+  it("A25: TRT longitudinal shift is the fourth angle with negated-alpha sign", () => {
+    // theta_o = 0, tilt a = 0.2 rad: Blender-effective TRT sin(theta_o')
+    // = sin(-4a), so the TRT Mp peak sits at positive sin(theta_i) near
+    // +sin(4a). The A24 second-angle/+a convention peaked near -sin(2a).
+    const a = 0.2;
+    let best = -1, argSin = 0;
+    for (let si = -1; si <= 1; si += 0.005) {
+      const k = fibreKernel({
+        sigmaA: nurse.absorptionSigmaA, ior: nurse.ior, tiltRad: a,
+        longitudinalVariance: nurse.longitudinalVariance, azimuthalScale: nurse.azimuthalScale,
+        sinThetaO: 0, h: 0, sinThetaI: si, psiI: 0,
+      });
+      const v = (k.lobes[2] as number[]).reduce((x, y) => x + y, 0);
+      if (v > best) { best = v; argSin = si; }
+    }
+    expect(argSin).toBeGreaterThan(0.4);
+    expect(argSin).toBeLessThan(1.0);
+  });
+
+  it("A25: opposite across-width signs mirror the R azimuthal peak; reversed tilt reverses the R longitudinal peak", () => {
+    const wrapDiff = (x: number, y: number): number => {
+      let d = (x - y) % (2 * Math.PI);
+      if (d > Math.PI) d -= 2 * Math.PI;
+      if (d < -Math.PI) d += 2 * Math.PI;
+      return Math.abs(d);
+    };
+    const rPeakPsi = (h: number): number => {
+      let best = -1, arg = 0;
+      for (let psi = 0; psi < Math.PI * 2; psi += 0.01) {
+        const k = kernel(nurse, 0.3, h, 0, psi);
+        const v = (k.lobes[0] as number[]).reduce((x, y) => x + y, 0);
+        if (v > best) { best = v; arg = psi; }
+      }
+      return arg;
+    };
+    expect(wrapDiff(rPeakPsi(0.4), -2 * Math.asin(0.4))).toBeLessThan(0.08);
+    expect(wrapDiff(rPeakPsi(-0.4), 2 * Math.asin(0.4))).toBeLessThan(0.08);
+    const rPeakSin = (tilt: number): number => {
+      let best = -1, arg = 0;
+      for (let si = -1; si <= 1; si += 0.005) {
+        const k = fibreKernel({
+          sigmaA: nurse.absorptionSigmaA, ior: nurse.ior, tiltRad: tilt,
+          longitudinalVariance: nurse.longitudinalVariance, azimuthalScale: nurse.azimuthalScale,
+          sinThetaO: 0.3, h: 0, sinThetaI: si, psiI: 0,
+        });
+        const v = (k.lobes[0] as number[]).reduce((x, y) => x + y, 0);
+        if (v > best) { best = v; arg = si; }
+      }
+      return arg;
+    };
+    expect(rPeakSin(0.2)).toBeLessThan(rPeakSin(-0.2));
   });
 });

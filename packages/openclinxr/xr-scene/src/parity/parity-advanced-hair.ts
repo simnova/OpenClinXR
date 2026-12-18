@@ -45,7 +45,9 @@ import {
   LinearFilter,
   Mesh,
   MeshBasicMaterial,
+  MeshStandardMaterial,
   NearestFilter,
+  PlaneGeometry,
   RGBAFormat,
   RepeatWrapping,
   ShaderMaterial,
@@ -90,8 +92,17 @@ export type AdvancedHairSpec = {
    * material is resolved from the served strand-hair.json attachment.
    */
   fibreMaterial?: FibreMaterialRecord;
-  /** Deterministic HDRI directional sample count (default 64 — A24 convergence-tested vs 128, max 256). */
+  /** Deterministic HDRI directional sample count (A25: stratified sampler, max 4096; final policy set by the N/2N convergence ladder). */
   envSampleCount?: number;
+  /** Stratified HDRI sampler scramble seed (default 0; fixed seed = repeatable). */
+  envScrambleSeed?: number;
+  /** A25 S2: per-fragment Chiang lobe samples combined with the env
+   *  samples by multiple importance sampling (balance heuristic). 0 = env-only. */
+  lobeSampleCount?: number;
+  /** A25 bundle-fixture control: hide the subject body entirely (matched bundle has no head/body). */
+  hideBody?: boolean;
+  /** A25 bundle-fixture control: matte neutral (linear 0.18) backing plane at `center` (three coords), facing +Z, `size` metres square. Skipped in flat-mask mode. */
+  backingPlane?: { center: [number, number, number]; size: number } | undefined;
   /** Equirect HDRI URL; defaults to rigOverride.hdri.url. */
   hdriUrl?: string;
   /** A23 synthetic-fixture control: build ribbons in reverse child order (draw-order stability probe). */
@@ -111,7 +122,7 @@ export type AdvancedHairReadback = {
   flatHair: boolean;
   fibreMaterial: FibreMaterialRecord;
   materialHash: string;
-  envSamples: { count: number; totalLuminanceIntegral: number };
+  envSamples: { count: number; totalLuminanceIntegral: number; seed: number };
   visibilityClusters: {
     count: number;
     dirs: [number, number, number][];
@@ -125,7 +136,7 @@ export type AdvancedHairReadback = {
   opticalDepth: {
     cellM: number; qext: number; odMin: number; odMax: number; odMean: number;
   };
-  directionalSamples: { envSamples: number; clusters: number };
+  directionalSamples: { envSamples: number; clusters: number; lobeSamples: number };
   keyIntensity: number;
   keySolidAngleSr: number;
   vertexCount: number;
@@ -204,6 +215,11 @@ uniform float uNpTrimScale;
 uniform float uSelfShadowOn;
 uniform float uTransmissionOn;
 uniform float uFlatHair;
+uniform sampler2D uEnvTex;
+uniform float uEnvTotalLum;
+uniform int uLobeCount;
+uniform int uRngSeed;
+uniform float uCdfMinusPi;
 in vec3 vWorldPos;
 in vec3 vTangentW;
 in vec3 vViewDirW;
@@ -251,9 +267,45 @@ float fresnelDielectric(float cosI) {
   float sin2t = (1.0 - c * c) / (uIor * uIor);
   if (sin2t >= 1.0) return 1.0;
   float cosT = sqrt(1.0 - sin2t);
-  float rs = pow((c - uIor * cosT) / (c + uIor * cosT), 2.0);
-  float rp = pow((uIor * c - cosT) / (uIor * c + cosT), 2.0);
+  float rsn = (c - uIor * cosT) / (c + uIor * cosT);
+  float rs = rsn * rsn;
+  float rpn = (uIor * c - cosT) / (uIor * c + cosT);
+  float rp = rpn * rpn;
   return 0.5 * (rs + rp);
+}
+// A25 S2 MIS helpers. fibreK evaluates the RGB kernel and the scalar
+// lobe-mixture pdf (per steradian) at one incident direction.
+vec3 fibreK(vec3 ap0, vec3 ap1, vec3 ap2, vec3 ap3,
+            float tSin0, float tCos0, float tSin1, float tCos1, float tSin2, float tCos2,
+            float sinO, float cosO, float gammaO, float gammaT, vec4 lobeW,
+            float sinI, float cosI, float psiDiff, out float lobePdf) {
+  float v0 = uV0;
+  float t0 = longitudinalMp(sinI, cosI, tSin0, tCos0, v0)
+    * azimuthalNp(wrapPi(psiDiff - (-2.0 * gammaO)));
+  vec3 K = ap0 * t0;
+  lobePdf = lobeW.x * t0;
+  if (uTransmissionOn > 0.5) {
+    float t1 = longitudinalMp(sinI, cosI, tSin1, tCos1, 0.25 * v0)
+      * azimuthalNp(wrapPi(psiDiff - (2.0 * gammaT - 2.0 * gammaO + 3.14159265359)));
+    float t2 = longitudinalMp(sinI, cosI, tSin2, tCos2, 4.0 * v0)
+      * azimuthalNp(wrapPi(psiDiff - (4.0 * gammaT - 2.0 * gammaO + 6.28318530718)));
+    float t3 = longitudinalMp(sinI, cosI, sinO, cosO, 4.0 * v0) * 0.15915494309;
+    K += ap1 * t1 + ap2 * t2 + ap3 * t3;
+    lobePdf += lobeW.y * t1 + lobeW.z * t2 + lobeW.w * t3;
+  }
+  return K;
+}
+vec2 envUv(vec3 d) {
+  float u = atan(d.z, d.x) * 0.15915494309 + 0.5;
+  float v = 0.5 - asin(clamp(d.y, -1.0, 1.0)) * 0.31830988618;
+  return vec2(u, v);
+}
+uint hash32(uint x) {
+  x ^= x >> 16; x *= 2246822519u; x ^= x >> 13; x *= 3266489917u; x ^= x >> 16;
+  return x;
+}
+float randf(uint seed) {
+  return float(hash32(seed)) * (1.0 / 4294967296.0);
 }
 float clusterOd(vec3 wi) {
   float best = -2.0;
@@ -301,18 +353,25 @@ void main() {
   vec3 ap1 = (1.0 - f) * (1.0 - f) * segT;
   vec3 ap2 = ap1 * segT * f;
   vec3 ap3 = ap2 * segT * f / max(vec3(1.0) - segT * f, vec3(1e-9));
+  // Blender-effective (negated-alpha) tilt: R +2a, TT -a, TRT -4a.
   float a = uTiltRad;
   float s1 = sin(a), c1 = cos(a);
   float s2 = 2.0 * s1 * c1, c2 = c1 * c1 - s1 * s1;
-  float tSin0 = sinO * c2 - cosO * s2;
-  float tCos0 = abs(cosO * c2 + sinO * s2);
-  float tSin1 = sinO * c1 + cosO * s1;
-  float tCos1 = abs(cosO * c1 - sinO * s1);
-  float tSin2 = sinO * c2 + cosO * s2;
-  float tCos2 = abs(cosO * c2 - sinO * s2);
+  float s4 = 2.0 * s2 * c2, c4 = c2 * c2 - s2 * s2;
+  float tSin0 = sinO * c2 + cosO * s2;
+  float tCos0 = abs(cosO * c2 - sinO * s2);
+  float tSin1 = sinO * c1 - cosO * s1;
+  float tCos1 = abs(cosO * c1 + sinO * s1);
+  float tSin2 = sinO * c4 - cosO * s4;
+  float tCos2 = abs(cosO * c4 + sinO * s4);
   float v0 = uV0;
+  vec3 lumw3 = vec3(0.2126, 0.7152, 0.0722);
+  vec4 apE = vec4(f, dot(ap1, lumw3), dot(ap2, lumw3), dot(ap3, lumw3));
+  vec4 lobeW = uTransmissionOn > 0.5
+    ? apE / max(apE.x + apE.y + apE.z + apE.w, 1e-12)
+    : vec4(1.0, 0.0, 0.0, 0.0);
   vec3 Lo = vec3(0.0);
-  for (int s = 0; s < 256; s++) {
+  for (int s = 0; s < 4096; s++) {
     if (s >= uEnvCount) break;
     vec3 wi = texelFetch(uEnvDirTex, ivec2(s, 0), 0).xyz;
     vec3 wgt = texelFetch(uEnvWeightTex, ivec2(s, 0), 0).rgb;
@@ -320,17 +379,75 @@ void main() {
     float cosI = sqrt(max(0.0, 1.0 - sinI * sinI));
     float psiI = cosI > 1e-4 ? atan(dot(wi, Bf), dot(wi, Nf)) : 0.0;
     float psiDiff = wrapPi(psiI - psiO);
-    vec3 K = ap0 * longitudinalMp(sinI, cosI, tSin0, tCos0, v0)
-      * azimuthalNp(wrapPi(psiDiff - (2.0 * gammaO - 2.0 * psiO)));
-    if (uTransmissionOn > 0.5) {
-      K += ap1 * longitudinalMp(sinI, cosI, tSin1, tCos1, 0.25 * v0)
-        * azimuthalNp(wrapPi(psiDiff - (-(2.0 * gammaT - 2.0 * gammaO + 3.14159265359) - 2.0 * psiO)));
-      K += ap2 * longitudinalMp(sinI, cosI, tSin2, tCos2, 4.0 * v0)
-        * azimuthalNp(wrapPi(psiDiff - (-(4.0 * gammaT - 2.0 * gammaO + 6.28318530718) - 2.0 * psiO)));
-      K += ap3 * longitudinalMp(sinI, cosI, sinO, cosO, 4.0 * v0) * 0.15915494309;
-    }
+    float pLobe = 0.0;
+    vec3 K = fibreK(ap0, ap1, ap2, ap3, tSin0, tCos0, tSin1, tCos1, tSin2, tCos2,
+                    sinO, cosO, gammaO, gammaT, lobeW, sinI, cosI, psiDiff, pLobe);
     vec3 vis = uSelfShadowOn > 0.5 ? exp(-uExtinctionK * clusterOd(wi)) : vec3(1.0);
-    Lo += wgt * K * vis;
+    float we = 1.0;
+    if (uLobeCount > 0) {
+      float pEnv = dot(texture2D(uEnvTex, envUv(wi)).rgb, lumw3) / max(uEnvTotalLum, 1e-12);
+      float num = float(uEnvCount) * pEnv;
+      we = num / max(num + float(uLobeCount) * pLobe, 1e-20);
+    }
+    Lo += we * wgt * K * vis;
+  }
+  // A25 S2 lobe-proposal samples (Chiang et al. sampling: lobe choice by
+  // Ap-energy luminance weights, longitudinal inverse-CDF for
+  // sin(theta_i) at the lobe's tilted theta_o', trimmed-logistic azimuth
+  // about delta_phi; residual uniform). Per-fragment integer-hash RNG makes
+  // the sequence deterministic at fixed seed/resolution and decorrelated
+  // across fragments. Balance-heuristic MIS against the env proposal.
+  if (uLobeCount > 0) {
+    uint baseSeed = uint(gl_FragCoord.x) * 374761393u + uint(gl_FragCoord.y) * 668265263u
+      + uint(uRngSeed) * 1442695041u + 1u;
+    float tSins[4]; float tCoss[4]; float vrs[4]; float centres[4];
+    tSins[0] = tSin0; tCoss[0] = tCos0; vrs[0] = v0; centres[0] = -2.0 * gammaO;
+    tSins[1] = tSin1; tCoss[1] = tCos1; vrs[1] = 0.25 * v0;
+    centres[1] = 2.0 * gammaT - 2.0 * gammaO + 3.14159265359;
+    tSins[2] = tSin2; tCoss[2] = tCos2; vrs[2] = 4.0 * v0;
+    centres[2] = 4.0 * gammaT - 2.0 * gammaO + 6.28318530718;
+    tSins[3] = sinO; tCoss[3] = cosO; vrs[3] = 4.0 * v0; centres[3] = 0.0;
+    float lw[4];
+    lw[0] = lobeW.x; lw[1] = lobeW.y; lw[2] = lobeW.z; lw[3] = lobeW.w;
+    float azS = max(uAzimuthalScale, 1e-4);
+    for (int j = 0; j < 512; j++) {
+      if (j >= uLobeCount) break;
+      uint js = baseSeed + uint(j) * 2654435761u;
+      float uPick = randf(js ^ 0x9e3779b9u);
+      float u1 = randf(js ^ 0x85ebca6bu);
+      float u2 = randf(js ^ 0xc2b2ae35u);
+      float u3 = randf(js ^ 0x27d4eb2fu);
+      int p = 3;
+      float cum = 0.0;
+      for (int q = 0; q < 4; q++) {
+        cum += lw[q];
+        if (uPick < cum) { p = q; break; }
+      }
+      float vp = max(vrs[p], 1e-4);
+      float fac = clamp(1.0 + vp * log(max(u1 + (1.0 - u1) * exp(-2.0 / vp), 1e-12)), -1.0, 1.0);
+      float sinIp = clamp(-fac * tSins[p]
+        + sqrt(max(0.0, 1.0 - fac * fac)) * cos(6.28318530718 * u2) * tCoss[p], -1.0, 1.0);
+      float cosIp = sqrt(max(0.0, 1.0 - sinIp * sinIp));
+      float psiDiffS;
+      if (p < 3) {
+        float denom = u3 * (1.0 - 2.0 * uCdfMinusPi) + uCdfMinusPi;
+        float samp = clamp(-azS * log(1.0 / max(denom, 1e-9) - 1.0), -3.14159265359, 3.14159265359);
+        psiDiffS = centres[p] + samp;
+      } else {
+        psiDiffS = 6.28318530718 * u3;
+      }
+      float psiIW = psiO + psiDiffS;
+      vec3 omega = T * sinIp + Nf * (cosIp * cos(psiIW)) + Bf * (cosIp * sin(psiIW));
+      float pLobeS = 0.0;
+      vec3 K = fibreK(ap0, ap1, ap2, ap3, tSin0, tCos0, tSin1, tCos1, tSin2, tCos2,
+                      sinO, cosO, gammaO, gammaT, lobeW, sinIp, cosIp, wrapPi(psiDiffS), pLobeS);
+      vec3 Lenv = texture2D(uEnvTex, envUv(normalize(omega))).rgb;
+      float pEnv = dot(Lenv, lumw3) / max(uEnvTotalLum, 1e-12);
+      float numL = float(uLobeCount) * pLobeS;
+      float wl = numL / max(numL + float(uEnvCount) * pEnv, 1e-20);
+      vec3 vis = uSelfShadowOn > 0.5 ? exp(-uExtinctionK * clusterOd(omega)) : vec3(1.0);
+      Lo += wl * (Lenv / max(pLobeS, 1e-12)) * K * vis / float(uLobeCount);
+    }
   }
   pc_fragColor = vec4(Lo, 1.0);
 }
@@ -406,8 +523,12 @@ export async function installAdvancedHair(args: {
     }
   }
   const envCount = spec.envSampleCount ?? 64;
-  if (!Number.isInteger(envCount) || envCount < 1 || envCount > 256) {
-    throw new Error(`advancedHair: envSampleCount ${envCount} out of range 1..256 — refusing`);
+  if (!Number.isInteger(envCount) || envCount < 1 || envCount > 4096) {
+    throw new Error(`advancedHair: envSampleCount ${envCount} out of range 1..4096 — refusing`);
+  }
+  const lobeCount = spec.lobeSampleCount ?? 0;
+  if (!Number.isInteger(lobeCount) || lobeCount < 0 || lobeCount > 512) {
+    throw new Error(`advancedHair: lobeSampleCount ${lobeCount} out of range 0..512 — refusing`);
   }
 
   const canRes = await fetch(spec.canonicalUrl);
@@ -445,7 +566,9 @@ export async function installAdvancedHair(args: {
   if (!hdrData.data) throw new Error("advancedHair: HDRI decoded without pixel data — refusing");
   const key = keyLightFromHdr(hdrData.data, hdrData.width, hdrData.height);
   const rgb = hdrRgbHalfRgba(hdrData.data, hdrData.width, hdrData.height);
-  const envSamples = buildEnvDirectionSamples(rgb, hdrData.width, hdrData.height, envCount, 4);
+  const envSamples = buildEnvDirectionSamples(rgb, hdrData.width, hdrData.height, envCount, 4, {
+    seed: spec.envScrambleSeed ?? 0,
+  });
   const clusterDirs: [number, number, number][] = [];
   for (let i = 0; i < 4; i++) {
     const d = envSamples.clusterDirs[Math.min(i, envSamples.clusterDirs.length - 1)] ?? key.brightestDir;
@@ -545,6 +668,30 @@ export async function installAdvancedHair(args: {
   material.uniforms["uSelfShadowOn"] = { value: selfShadowOn ? 1 : 0 };
   material.uniforms["uTransmissionOn"] = { value: spec.transmission === false ? 0 : 1 };
   material.uniforms["uFlatHair"] = { value: spec.flatHair === true ? 1 : 0 };
+  // A25 S2 MIS: full HDRI as a float texture (row 0 = file top) for env
+  // radiance/pdf evaluation at lobe-sampled and env-sampled directions.
+  material.uniforms["uEnvTotalLum"] = { value: envSamples.totalLuminanceIntegral };
+  material.uniforms["uLobeCount"] = { value: lobeCount };
+  material.uniforms["uRngSeed"] = { value: spec.envScrambleSeed ?? 0 };
+  material.uniforms["uCdfMinusPi"] = { value: cdfMinusPi };
+  {
+    const ew = hdrData.width, eh = hdrData.height;
+    const packedEnv = new Float32Array(ew * eh * 4);
+    for (let i = 0; i < ew * eh; i++) {
+      packedEnv[i * 4] = rgb[i * 3] as number;
+      packedEnv[i * 4 + 1] = rgb[i * 3 + 1] as number;
+      packedEnv[i * 4 + 2] = rgb[i * 3 + 2] as number;
+      packedEnv[i * 4 + 3] = 1;
+    }
+    const envTex = new DataTexture(packedEnv, ew, eh, RGBAFormat, FloatType);
+    envTex.minFilter = NearestFilter;
+    envTex.magFilter = NearestFilter;
+    envTex.wrapS = RepeatWrapping;
+    envTex.wrapT = ClampToEdgeWrapping;
+    envTex.flipY = false;
+    envTex.needsUpdate = true;
+    material.uniforms["uEnvTex"] = { value: envTex };
+  }
 
   const mesh = new Mesh(geometry, material);
   mesh.name = "parity_advanced_hair_mesh";
@@ -568,6 +715,21 @@ export async function installAdvancedHair(args: {
 
   if (strandObject) {
     strandObject.traverse((o) => { if ((o as Mesh).isMesh) o.visible = false; });
+  }
+  if (spec.hideBody === true) {
+    // A25 matched-bundle fixture: no head/body in frame (root meshes only;
+    // the advanced group lives directly on the scene).
+    root.traverse((o) => { if ((o as Mesh).isMesh) o.visible = false; });
+  }
+  if (spec.backingPlane && spec.flatHair !== true) {
+    const bp = spec.backingPlane;
+    const bpMat = new MeshStandardMaterial({ roughness: 1, metalness: 0 });
+    bpMat.color.setRGB(0.18, 0.18, 0.18); // numeric setRGB = working (linear) space
+    bpMat.name = "parity_advanced_bundle_backing";
+    const bpMesh = new Mesh(new PlaneGeometry(bp.size, bp.size), bpMat);
+    bpMesh.name = "parity_advanced_bundle_backing_mesh";
+    bpMesh.position.set(bp.center[0], bp.center[1], bp.center[2]);
+    scene.add(bpMesh);
   }
   if (spec.flatHair === true) {
     const black = new MeshBasicMaterial({ color: 0x000000, toneMapped: false });
@@ -603,7 +765,7 @@ export async function installAdvancedHair(args: {
     flatHair: spec.flatHair === true,
     fibreMaterial,
     materialHash: fibreMaterial.materialHash,
-    envSamples: { count: envSamples.count, totalLuminanceIntegral: envSamples.totalLuminanceIntegral },
+    envSamples: { count: envSamples.count, totalLuminanceIntegral: envSamples.totalLuminanceIntegral, seed: envSamples.seed },
     visibilityClusters: {
       count: clusterDirs.length,
       dirs: clusterDirs,
@@ -620,10 +782,10 @@ export async function installAdvancedHair(args: {
       cellM: odSettings.effectiveCellM, qext: odSettings.qext,
       odMin: odStats[0]?.odMin ?? 0, odMax: odStats[0]?.odMax ?? 0, odMean: odStats[0]?.odMean ?? 0,
     },
-    directionalSamples: { envSamples: envSamples.count, clusters: clusterDirs.length },
+    directionalSamples: { envSamples: envSamples.count, clusters: clusterDirs.length, lobeSamples: lobeCount },
     keyIntensity: key.intensity, keySolidAngleSr: key.solidAngleSr,
     vertexCount: vertCount, indexCount: indices.length,
-    displayTransform: "A24 common OCIO AgX applied offline to both scene-linear exports (Blender OCIO, AgX/None/exposure 0); canvas preview is the parity screen pass",
+    displayTransform: "A25 common OCIO AgX applied offline to both scene-linear exports (Blender OCIO AgX/None/exposure 0 via common_display.py scene-linear path; canvas preview is the parity screen pass)",
     drawSizePx,
     occupancy: "opaque-depth-tested",
     keyBrightestCol: key.brightestCol,
