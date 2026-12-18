@@ -24,7 +24,7 @@
  * are preserved exactly: |p_frame(a) - p_frame(b)| = |M3 (a-b)| = world
  * distance. Grid axes are the columns of R in world space; both consumers
  * deposit physical curve positions (diameter applied exactly once) into the
- * same 5 mm / 10 mm frame grids with the shared conservative builder
+ * same 5 mm frame grids with the shared conservative builder
  * (hair-optical-depth.ts), so corresponding fields coincide up to
  * floating-point representation. A rigid world transform of the whole groom
  * leaves L2F (and therefore the frame-relative density) unchanged; a scale

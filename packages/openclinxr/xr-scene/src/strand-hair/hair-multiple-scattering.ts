@@ -37,12 +37,16 @@
  *     exp(-K*OD) is a labelled control mode only and is never summed with
  *     secondary radiance (that would double-count, A30 finding 2).
  *
- * Grid convention (shared with S1): transport solves on a 10 mm grid
- * coarsened by conservation from the 5 mm density grid both consumers now
- * use. A34: both grids live in the shared orthonormal physical transport
- * frame (hair-transport-frame.ts) — same origin, spacing, axes and
- * boundary binning in both consumers. kappa is averaged
- * (integral-preserving) onto the coarse grid.
+ * Grid convention (shared with S1): transport solves on the 5 mm density
+ * grid itself (A36: the 10 mm coarsened grid's trilinear breakpoints cut a
+ * broad false transition across the nurse crown — constant-field control
+ * P95 0.288 vs production 2.054, phase shifts move the trough; the 5 mm
+ * solve passes the crown gate at P95 1.022 with energy conserved and
+ * detail preserved). A34: both grids live in the shared orthonormal
+ * physical transport frame (hair-transport-frame.ts) — same origin,
+ * spacing, axes and boundary binning in both consumers. kappa is
+ * regridded (integral-preserving) whenever a non-default cell/shift is
+ * configured.
  */
 import type { FibreMaterialRecord } from "./fibre-material.js";
 import { fibreKernel } from "./fibre-scattering.js";
@@ -68,8 +72,8 @@ export function parseTransportMode(value: unknown): TransportMode {
   throw new Error(`multiple scattering: transport mode ${String(value)} unsupported — refusing`);
 }
 
-/** Coarse DO grid cell (m), coarsened conservatively from the 5 mm density grid. */
-export const TRANSPORT_CELL_M = 0.01;
+/** DO grid cell (m): the 5 mm density grid itself by default (A36, see header). */
+export const TRANSPORT_CELL_M = 0.005;
 /**
  * Common scattering-order count for both consumers. A31 diagnostic on the
  * frozen grooms: order means decay geometrically (~0.75x/order); at order 8

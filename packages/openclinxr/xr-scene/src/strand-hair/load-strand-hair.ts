@@ -85,7 +85,8 @@ export function parseTransportShiftParam(search: string): [number, number, numbe
   if (parts.length !== 3 || parts.some((v) => !Number.isFinite(v) || Math.abs(v) > 20)) {
     throw new Error(`strand hair: hairTransportShiftMm=${raw} needs x,y,z within ±20mm — refusing`);
   }
-  return [parts[0]! / 1000, parts[1]! / 1000, parts[2]! / 1000];
+  const [x, y, z] = parts as [number, number, number];
+  return [x / 1000, y / 1000, z / 1000];
 }
 
 function parseCountParam(search: string, name: string, fallback: number, min: number, max: number): number {

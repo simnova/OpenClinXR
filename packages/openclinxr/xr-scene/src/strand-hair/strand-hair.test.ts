@@ -1215,13 +1215,13 @@ describe("A29 frozen snapshot install + density provenance", () => {
     const d0 = hair.diagnostics();
     const r0 = d0.transportRevision;
     const g0 = d0.indirectGrid as { cellM: number; nx: number };
-    expect(g0.cellM).toBeCloseTo(0.01, 12);
-    // 5 mm variant: finer grid, revision bump, slot uniforms repointed.
-    const r1 = api!({ cellM: 0.005 });
+    expect(g0.cellM).toBeCloseTo(0.005, 12); // A36 production default is the 5 mm grid
+    // 10 mm variant: coarser grid, revision bump, slot uniforms repointed.
+    const r1 = api!({ cellM: 0.01 });
     expect(r1.revision).toBeGreaterThan(r0);
     expect(hair.diagnostics().transportRevision).toBe(r1.revision);
-    expect(r1.grid.cellM).toBeCloseTo(0.005, 12);
-    expect(r1.grid.nx).toBeGreaterThan(g0.nx);
+    expect(r1.grid.cellM).toBeCloseTo(0.01, 12);
+    expect(r1.grid.nx).toBeLessThan(g0.nx);
     const mat1 = (lodMeshesOf(hair)[0] as never as { material: { uniforms: Record<string, { value: { image: { width: number } } }> } }).material;
     expect(mat1.uniforms["uIndirectTex"]?.value.image.width).toBe(r1.grid.nx);
     // Energy still balances on the variant solve.
@@ -1244,7 +1244,7 @@ describe("A29 frozen snapshot install + density provenance", () => {
     expect(hair.diagnostics().transportRevision).toBe(revNow);
     // Reset restores the production grid/key shape and clears the constant.
     const r4 = api!(null);
-    expect(r4.grid.cellM).toBeCloseTo(0.01, 12);
+    expect(r4.grid.cellM).toBeCloseTo(0.005, 12);
     expect(r4.constantIndirectRgb).toBeNull();
     expect(hair.diagnostics().transportConstantIndirectRgb).toBeNull();
     expect(hair.diagnostics().transportRevision).toBeGreaterThan(revNow);

@@ -656,7 +656,7 @@ export async function installAdvancedHair(args: {
 
   // A31 S1/S2: shared transport field on the conservative density built from
   // the SAME canonical points/diameters the cluster OD uses (5 mm cell,
-  // pad 1, midpoint deposition), coarsened to the 10 mm DO grid. Boundary
+  // pad 1, midpoint deposition), regridded to the configured DO grid (5 mm default, A36). Boundary
   // radiance is the 1024-sample HDRI integral binned onto the six DO axes
   // with the shared binning rule. Built for every mode (forward/geometric
   // controls record it; only secondary/combined sample it in the shader).
