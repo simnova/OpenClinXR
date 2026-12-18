@@ -10,13 +10,13 @@
 import { adminGraphqlDocumentByOperationName } from "@openclinxr/graphql/documents";
 import { scenarioBank } from "@openclinxr/scenario-fixtures";
 import type { Scenario } from "@openclinxr/shared-schemas";
-import { toAdminGraphqlScenario } from "./admin-scenario-listing.js";
-import type { ApiPersistenceSink, ApiScenarioReviewDecisionRecord } from "./api-types.js";
+import { toAdminGraphqlScenario } from "@openclinxr/rest";
+import type { ApiPersistenceSink, ApiScenarioReviewDecisionRecord } from "@openclinxr/rest";
 import { isRecord, reviewStatesFromRecord } from "./promotion-io-validation.js";
 import {
   AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX,
   authoredScenarioContentIdentity,
-} from "./scenario-review-promotion.js";
+} from "@openclinxr/rest";
 
 export const BLUEPRINT_ID = "step2cs-seed";
 export const IN_PROCESS_ORIGIN = "http://in-process.openclinxr.local";

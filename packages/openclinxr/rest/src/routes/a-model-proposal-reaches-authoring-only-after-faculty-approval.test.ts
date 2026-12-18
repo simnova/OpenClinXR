@@ -40,7 +40,7 @@ import {
   ApiApplication,
   type ApiPersistenceSink,
   type ApiScenarioReviewDecisionRecord,
-  PROMOTION_REVIEW_GATES,
+  type ApiScenarioReviewerRole,
   authoredScenarioContentIdentity,
   registerAdminGraphqlRoutes,
   registerAuthoringRoutes,
@@ -49,6 +49,15 @@ import {
   toAdminGraphqlScenario,
 } from "../index.js";
 
+// The four reviewer roles this test submits. The canonical harness copy lives in
+// `@openclinxr/rest-promotion-harness` (surface S4); rest must not depend on its
+// verification side-car, so the test restates the same four `ApiScenarioReviewerRole` values.
+const PROMOTION_REVIEW_GATES: readonly ApiScenarioReviewerRole[] = [
+  "clinical",
+  "psychometric",
+  "legal",
+  "simulationQa",
+];
 const PROPOSALS_PATH = "/internal/scenario-proposals";
 const SCENARIO_ID = "model_proposal_knee_staging_v1";
 const TITLE_PATH = "title";

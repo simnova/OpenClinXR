@@ -31,6 +31,7 @@
     "@openclinxr/graphql": "workspace:*",
     "@openclinxr/model-gateway": "workspace:*",
     "@openclinxr/rest": "workspace:*",
+    "@openclinxr/rest-promotion-harness": "workspace:*",
     "@openclinxr/scenario-fixtures": "workspace:*",
     "@openclinxr/scenario-runtime": "workspace:*",
     "@openclinxr/shared-schemas": "workspace:*",

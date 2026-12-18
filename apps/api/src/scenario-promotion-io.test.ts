@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ApiFetchTransport } from "./api-fetch-transport.js";
 import { createInProcessFetch, type HonoLikeApp } from "./scenario-promotion-bridge.js";
-import { PROMOTION_IN_PROCESS_ORIGIN as IN_PROCESS_ORIGIN } from "@openclinxr/rest";
+import { PROMOTION_IN_PROCESS_ORIGIN as IN_PROCESS_ORIGIN } from "@openclinxr/rest-promotion-harness";
 
 function recordingApp(
   calls: Array<{ path: string; init?: { method?: string; headers?: unknown; body?: unknown } }>,

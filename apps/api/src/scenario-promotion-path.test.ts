@@ -10,7 +10,7 @@ import {
   inspectStageZeroStaysBlocking,
   measureBankBaseline,
   PRE_FIX_ARTIFACT_RELATIVE_PATH,
-} from "@openclinxr/rest";
+} from "@openclinxr/rest-promotion-harness";
 import { createApiFetchTransport } from "./api-fetch-transport.js";
 import {
   createApiAppHarnessBridge,

@@ -21,6 +21,9 @@ import {
  * force, and lowering one when a removal lands keeps the ratchet tight.
  * `@openclinxr/xr-scene` keeps today's count (44) untouched: that package belongs to
  * another lane (FORBID in the S3 brief), so no name was removed from it here.
+ * Surface S4 (2026-12-18) then split rest's scenario-promotion harness (12 names, 756 src
+ * lines) into the new `@openclinxr/rest-promotion-harness` side-car: rest 99 → 87, harness
+ * ceiling 12. No other ceiling changed.
  *
  * PROBED 2026-12-18. Appended `export const s3ProbeDummyExport = 1;` to
  * `packages/openclinxr/telemetry/src/index.ts`: this test failed with
@@ -67,7 +70,8 @@ const CEILINGS: Readonly<Record<string, number>> = {
   "@openclinxr/physics-touch-artifacts": 1,
   "@openclinxr/physics-touch-contract": 14,
   "@openclinxr/png-measure": 3,
-  "@openclinxr/rest": 99,
+  "@openclinxr/rest": 87,
+  "@openclinxr/rest-promotion-harness": 12,
   "@openclinxr/review-workflow": 38,
   "@openclinxr/scenario-fixtures": 38,
   "@openclinxr/scenario-runtime": 22,

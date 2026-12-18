@@ -9,7 +9,7 @@
  */
 
 import { createApiFetchTransport } from "../src/api-fetch-transport.js";
-import { writePreFixArtifact } from "@openclinxr/rest";
+import { writePreFixArtifact } from "@openclinxr/rest-promotion-harness";
 import {
   createApiAppHarnessBridge,
   loadLearnerScenarioResolver,

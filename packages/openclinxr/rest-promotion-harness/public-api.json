@@ -1,0 +1,18 @@
+{
+  "entrypoints": {
+    ".": [
+      "CONTROL_SCENARIO_ID",
+      "HonoLikeApp",
+      "LearnerScenarioResolver",
+      "PRE_FIX_ARTIFACT_RELATIVE_PATH",
+      "PROMOTED_SCENARIO_ID",
+      "PROMOTION_IN_PROCESS_ORIGIN",
+      "PROMOTION_REVIEW_GATES",
+      "createInProcessDispatcher",
+      "inspectScenarioPromotionPath",
+      "inspectStageZeroStaysBlocking",
+      "measureBankBaseline",
+      "writePreFixArtifact"
+    ]
+  }
+}

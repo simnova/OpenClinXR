@@ -297,19 +297,11 @@
         "kind": "runtime"
       },
       {
-        "name": "CONTROL_SCENARIO_ID",
-        "kind": "runtime"
-      },
-      {
         "name": "createBunRealtimeVoiceGatewayPostureInputFromEnvironment",
         "kind": "runtime"
       },
       {
         "name": "createBunServerConfig",
-        "kind": "runtime"
-      },
-      {
-        "name": "createInProcessDispatcher",
         "kind": "runtime"
       },
       {
@@ -341,27 +333,7 @@
         "kind": "runtime"
       },
       {
-        "name": "HonoLikeApp",
-        "kind": "type"
-      },
-      {
-        "name": "inspectScenarioPromotionPath",
-        "kind": "runtime"
-      },
-      {
-        "name": "inspectStageZeroStaysBlocking",
-        "kind": "runtime"
-      },
-      {
         "name": "isApiFetchRequestLike",
-        "kind": "runtime"
-      },
-      {
-        "name": "LearnerScenarioResolver",
-        "kind": "type"
-      },
-      {
-        "name": "measureBankBaseline",
         "kind": "runtime"
       },
       {
@@ -382,22 +354,6 @@
       },
       {
         "name": "parseStationPayloads",
-        "kind": "runtime"
-      },
-      {
-        "name": "PRE_FIX_ARTIFACT_RELATIVE_PATH",
-        "kind": "runtime"
-      },
-      {
-        "name": "PROMOTED_SCENARIO_ID",
-        "kind": "runtime"
-      },
-      {
-        "name": "PROMOTION_IN_PROCESS_ORIGIN",
-        "kind": "runtime"
-      },
-      {
-        "name": "PROMOTION_REVIEW_GATES",
         "kind": "runtime"
       },
       {
@@ -498,6 +454,56 @@
       },
       {
         "name": "toAdminGraphqlScenario",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/rest-promotion-harness",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "CONTROL_SCENARIO_ID",
+        "kind": "runtime"
+      },
+      {
+        "name": "createInProcessDispatcher",
+        "kind": "runtime"
+      },
+      {
+        "name": "HonoLikeApp",
+        "kind": "type"
+      },
+      {
+        "name": "inspectScenarioPromotionPath",
+        "kind": "runtime"
+      },
+      {
+        "name": "inspectStageZeroStaysBlocking",
+        "kind": "runtime"
+      },
+      {
+        "name": "LearnerScenarioResolver",
+        "kind": "type"
+      },
+      {
+        "name": "measureBankBaseline",
+        "kind": "runtime"
+      },
+      {
+        "name": "PRE_FIX_ARTIFACT_RELATIVE_PATH",
+        "kind": "runtime"
+      },
+      {
+        "name": "PROMOTED_SCENARIO_ID",
+        "kind": "runtime"
+      },
+      {
+        "name": "PROMOTION_IN_PROCESS_ORIGIN",
+        "kind": "runtime"
+      },
+      {
+        "name": "PROMOTION_REVIEW_GATES",
         "kind": "runtime"
       },
       {

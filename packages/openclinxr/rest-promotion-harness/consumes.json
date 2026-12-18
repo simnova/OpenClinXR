@@ -1,0 +1,68 @@
+[
+  {
+    "provider": "@cellix/config-vitest",
+    "entrypoint": "./node",
+    "names": [
+      {
+        "name": "nodeConfig",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/graphql",
+    "entrypoint": "./documents",
+    "names": [
+      {
+        "name": "adminGraphqlDocumentByOperationName",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/rest",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX",
+        "kind": "runtime"
+      },
+      {
+        "name": "ApiPersistenceSink",
+        "kind": "type"
+      },
+      {
+        "name": "ApiScenarioReviewDecisionRecord",
+        "kind": "type"
+      },
+      {
+        "name": "authoredScenarioContentIdentity",
+        "kind": "runtime"
+      },
+      {
+        "name": "toAdminGraphqlScenario",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/scenario-fixtures",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "scenarioBank",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/shared-schemas",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "Scenario",
+        "kind": "type"
+      }
+    ]
+  }
+]

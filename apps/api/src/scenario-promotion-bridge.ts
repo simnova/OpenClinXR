@@ -6,7 +6,7 @@ import {
   createInProcessDispatcher,
   type HonoLikeApp,
   type LearnerScenarioResolver,
-} from "@openclinxr/rest";
+} from "@openclinxr/rest-promotion-harness";
 import { createApiApp } from "./index.js";
 
 export type { HonoLikeApp };

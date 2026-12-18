@@ -91,23 +91,6 @@ export {
   createScenarioRuntimeDurableStoreFromApiPersistence,
 } from "./runtime-durable-store.js";
 export {
-  measureBankBaseline,
-  PRE_FIX_ARTIFACT_RELATIVE_PATH,
-  writePreFixArtifact,
-} from "./scenario-promotion-baseline.js";
-export type { HonoLikeApp, LearnerScenarioResolver } from "./scenario-promotion-io.js";
-export {
-  createInProcessDispatcher,
-  IN_PROCESS_ORIGIN as PROMOTION_IN_PROCESS_ORIGIN,
-  REVIEW_GATES as PROMOTION_REVIEW_GATES,
-} from "./scenario-promotion-io.js";
-export {
-  CONTROL_SCENARIO_ID,
-  inspectScenarioPromotionPath,
-  inspectStageZeroStaysBlocking,
-  PROMOTED_SCENARIO_ID,
-} from "./scenario-promotion-path.js";
-export {
   AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX,
   authoredScenarioContentIdentity,
   MISSING_AUTHORED_SCENARIO_REVIEW_IDENTITY_ERROR,

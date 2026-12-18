@@ -33,6 +33,9 @@
       "path": "../../packages/openclinxr/rest"
     },
     {
+      "path": "../../packages/openclinxr/rest-promotion-harness"
+    },
+    {
       "path": "../../packages/openclinxr/review-workflow"
     },
     {
