@@ -154,11 +154,12 @@ def main():
 
     # Sheet 6: secondary live-frozen clinic controls + OB shoulder control pair
     R20 = "/Volumes/files/openclinxr-assets/store/hair-astra-2026-12-17/r20"
+    FULL = (0, 0, 1280, 1000)
     row_sheet([
-        ((330, 250, 950, 950), [(str(E / "clinic-nurse" / "d0.75-rear34-strand.png"), "CLINIC nurse rear34 (live-frozen, new-N)"),
-                                (str(E / "clinic-nurse" / "d0.75-profile_p-strand.png"), "CLINIC nurse profile_p (live-frozen, new-N)")]),
-        ((330, 250, 950, 950), [(str(E / "clinic-robert" / "d0.75-rear34-strand.png"), "CLINIC robert rear34 adj3 (live-frozen, new-R)"),
-                                (f"{R20}/cap-NEW-obaisha-clinic/d0.75-rear34-strand.png", "OB Aisha NEW rear34 (r20 control)")]),
+        (FULL, [(str(E / "clinic-nurse-adj" / "d0.75-rear34-strand.png"), "CLINIC nurse rear34 adj2 (live-frozen, new-N)"),
+                (str(E / "clinic-nurse" / "d0.75-profile_p-strand.png"), "CLINIC nurse profile_p (live-frozen, new-N)")]),
+        (FULL, [(str(E / "clinic-robert" / "d0.75-rear34-strand.png"), "CLINIC robert rear34 adj3 (live-frozen, new-R)"),
+                (f"{R20}/cap-NEW-obaisha-clinic/d0.75-rear34-strand.png", "OB Aisha NEW rear34 (r20 control)")]),
         ((430, 620, 880, 800), [(f"{R20}/cap-SHIPPED-obaisha-clinic/d0.75-rear34-strand.png", "OB shoulder band SHIPPED rear34"),
                                 (f"{R20}/cap-NEW-obaisha-clinic/d0.75-rear34-strand.png", "OB shoulder band NEW rear34")]),
     ], O / "sheet-6-clinic-controls.png")
