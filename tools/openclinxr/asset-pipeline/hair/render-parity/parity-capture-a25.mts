@@ -57,6 +57,11 @@ const TRANSPORT_ANCHOR: [number, number, number] | undefined = TRANSPORT_ANCHOR_
     return [parts[0]! / 1000, parts[1]! / 1000, parts[2]! / 1000] as [number, number, number];
   })();
 if (TRANSPORT_ANCHOR && TRANSPORT_GRID !== "phase8") throw new Error("A37_TRANSPORT_ANCHOR_MM requires A37_TRANSPORT_GRID=phase8 — refusing");
+// A38: direct-extinction diagnostic (fail closed on unknown values).
+const DIRECT_RAW = process.env.A38_DIRECT_EXTINCTION || "";
+const DIRECT_MODE: string | undefined = DIRECT_RAW === "" ? undefined
+  : (["scalar", "projected4"].includes(DIRECT_RAW) ? DIRECT_RAW : (() => { throw new Error(`A38_DIRECT_EXTINCTION=${DIRECT_RAW} unsupported (scalar|projected4) — refusing`); })());
+if (DIRECT_MODE === "projected4" && TRANSPORT_GRID === "phase8") throw new Error("A38 projected4 with A37 phase8 secondary is not a registered A38 configuration — refusing (single10 only)");
 const BUNDLE_FIXTURE = process.env.A25_BUNDLE_FIXTURE === "1";
 const HIDE_BODY_ONLY = process.env.A27_HIDE_BODY_ONLY === "1";
 const BLACK_BG = process.env.A27_BLACK_BG === "1";
@@ -88,7 +93,7 @@ try {
     const tag = `${label}-${camName}`;
     const outDir = path.join(outRoot, `cap-${tag}`);
     await mkdir(outDir, { recursive: true });
-    await writeFile(path.join(outDir, `camera-${camName}.json`), JSON.stringify({ glb, mode: MODE, cameraOverride, transportGrid: TRANSPORT_GRID ?? null, transportAnchorMm: TRANSPORT_ANCHOR_RAW || null }, null, 1));
+    await writeFile(path.join(outDir, `camera-${camName}.json`), JSON.stringify({ glb, mode: MODE, cameraOverride, transportGrid: TRANSPORT_GRID ?? null, transportAnchorMm: TRANSPORT_ANCHOR_RAW || null, directExtinction: DIRECT_MODE ?? null }, null, 1));
     const isCalib = MODE.startsWith("calib");
     const spec: Record<string, unknown> = {
       subjectId: `a24-${label}`, subjectKind: "glb",
@@ -133,6 +138,7 @@ try {
         ...(TRANSPORT_MODE ? { transportMode: TRANSPORT_MODE } : {}),
         ...(TRANSPORT_GRID ? { transportReconstructionMode: TRANSPORT_GRID } : {}),
         ...(TRANSPORT_ANCHOR ? { transportPhaseAnchorShiftM: TRANSPORT_ANCHOR } : {}),
+        ...(DIRECT_MODE ? { directExtinctionMode: DIRECT_MODE } : {}),
         hideBody: HIDE_BODY_ONLY || BUNDLE_FIXTURE,
         blackBackground: BLACK_BG,
         freezeGuides: true,
@@ -166,6 +172,7 @@ try {
         ...(TRANSPORT_MODE ? { transportMode: TRANSPORT_MODE } : {}),
         ...(TRANSPORT_GRID ? { transportReconstructionMode: TRANSPORT_GRID } : {}),
         ...(TRANSPORT_ANCHOR ? { transportPhaseAnchorShiftM: TRANSPORT_ANCHOR } : {}),
+        ...(DIRECT_MODE ? { directExtinctionMode: DIRECT_MODE } : {}),
         odViewDebug: MODE.includes("odprobe"),
         flatHair: MODE.includes("mask"),
         reverseOrder: MODE.includes("reverse"),

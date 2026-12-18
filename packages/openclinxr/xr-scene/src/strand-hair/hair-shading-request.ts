@@ -37,6 +37,14 @@ export function parseTransportAnchorParam(search: string): [number, number, numb
   return [x / 1000, y / 1000, z / 1000];
 }
 
+/** A38: ?hairDirectExtinction=scalar|projected4 (opt-in diagnostic; default scalar). */
+export function parseDirectExtinctionParam(search: string): "scalar" | "projected4" | undefined {
+  const raw = new URLSearchParams(search).get("hairDirectExtinction");
+  if (raw === null) return undefined;
+  if (raw === "scalar" || raw === "projected4") return raw;
+  throw new Error(`strand hair: hairDirectExtinction=${raw} unsupported (scalar|projected4) — refusing`);
+}
+
 /** A36: ?hairTransportShiftMm=x,y,z in millimetres relative to the fine grid origin. */
 export function parseTransportShiftParam(search: string): [number, number, number] | undefined {
   const raw = new URLSearchParams(search).get("hairTransportShiftMm");

@@ -948,6 +948,13 @@ export function transportFieldCacheKey(args: {
   phaseAnchorShiftM?: readonly [number, number, number] | undefined;
   /** A36 capture-only constant indirect field (RGB), when active. */
   constantIndirectRgb?: readonly [number, number, number] | undefined;
+  /**
+   * A38: direct-extinction identity. Omitted (scalar production) leaves
+   * the key byte-identical to pre-A38; supplied projected4 keys embed the
+   * full directExtinctionCacheKey so mode/field order/frame/guide/revision
+   * participate in every cache comparison.
+   */
+  directExtinctionKey?: string | undefined;
 }): string {
   if (!args.guideSha1 || !args.materialHash) fail("cache key needs guideSha1 and materialHash");
   const cellM = args.cellM ?? TRANSPORT_CELL_M;
@@ -984,6 +991,10 @@ export function transportFieldCacheKey(args: {
       }
     }
     parts.push(`constant=${args.constantIndirectRgb.map((v) => (v as number).toFixed(8)).join(",")}`);
+  }
+  if (args.directExtinctionKey !== undefined) {
+    if (!args.directExtinctionKey) fail(`cache key directExtinctionKey empty — refusing`);
+    parts.push(`direct=${args.directExtinctionKey}`);
   }
   return parts.join("|");
 }

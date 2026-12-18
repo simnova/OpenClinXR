@@ -336,6 +336,8 @@ export type ParitySpecExtension = {
     transportOriginShiftM?: [number, number, number];
     /** A37: named reconstruction mode for the app branch. */
     transportReconstructionMode?: "single10" | "single5" | "phase8";
+    /** A38: direct-extinction mode for the app branch (projected4 only honoured on the 4-cluster path). */
+    directExtinctionMode?: "scalar" | "projected4";
     transportPhaseAnchorShiftM?: [number, number, number];
     hideBody?: boolean;
     blackBackground?: boolean;

@@ -17,6 +17,7 @@ import {
 import {
   identityTransportFrame,
   transformLocalPointToFrame,
+  transformWorldDirToFrame,
   transportFrameFromMatrix4,
   type TransportFrame,
 } from "./hair-transport-frame.js";
@@ -503,6 +504,17 @@ export type HairOcclusion = {
    * NOT multiply by it (frame coordinates are already physical).
    */
   densityWorldDet: number;
+  /**
+   * A38 projected4: kappa (weight/cell volume) per registered cluster
+   * direction, same grid as densityRaw, present iff the bake was given
+   * projectedClusterDirsWorld (exactly 4). Order = channel order in the
+   * projected texture. `densityProjectedDirsFrame` holds the unit frame
+   * dirs those fields were built for (world dirs transformed once).
+   */
+  densityProjectedRaw?: Float32Array[] | undefined;
+  densityProjectedStats?: ConservativeDensityStats[] | undefined;
+  densityProjectedDirsFrame?: [number, number, number][] | undefined;
+  densityProjectedDirsWorld?: [number, number, number][] | undefined;
 };
 
 /** Beer-Lambert extinction scale applied to the baked occlusion volume. */
@@ -639,6 +651,12 @@ export function bakeHairOcclusion(
     groomMatrixWorld?: ArrayLike<number> | undefined;
     /** A34: explicit shared transport frame (takes precedence over groomMatrixWorld). */
     transportFrame?: TransportFrame | undefined;
+    /**
+     * A38: exactly 4 registered WORLD cluster directions. Transformed to
+     * the bake's physical frame once (R^T) and used as the projected4
+     * directions. Absent = scalar-only bake (production unchanged).
+     */
+    projectedClusterDirsWorld?: ReadonlyArray<readonly [number, number, number]> | undefined;
   },
 ): HairOcclusion {
   if (guidesOverride && guidesOverride.length !== data.guides.length) {
@@ -771,6 +789,28 @@ export function bakeHairOcclusion(
   const transportFrame: TransportFrame = opts?.transportFrame
     ?? (opts?.groomMatrixWorld ? transportFrameFromMatrix4(opts.groomMatrixWorld) : identityTransportFrame());
   densityWorldDet = Math.abs(transportFrame.det);
+  // A38: world cluster dirs -> frame dirs exactly once (R^T, normalised by
+  // the shared builder). Validated here so a misconfigured bake fails
+  // before any deposit rather than after texture upload.
+  let projectedDirsFrame: [number, number, number][] | undefined;
+  let projectedDirsWorldNorm: [number, number, number][] | undefined;
+  if (opts?.projectedClusterDirsWorld !== undefined) {
+    const dirsW = opts.projectedClusterDirsWorld;
+    if (dirsW.length !== 4) fail(`projectedClusterDirsWorld needs exactly 4 dirs (got ${dirsW.length}) — refusing`);
+    projectedDirsWorldNorm = dirsW.map((d, i) => {
+      for (let a = 0; a < 3; a++) if (!Number.isFinite(d[a] as number)) fail(`projectedClusterDirsWorld[${i}][${a}] not finite`);
+      const l = Math.hypot(d[0] as number, d[1] as number, d[2] as number);
+      if (!(l > 0)) fail(`projectedClusterDirsWorld[${i}] is zero — refusing`);
+      return [(d[0] as number) / l, (d[1] as number) / l, (d[2] as number) / l] as [number, number, number];
+    });
+    projectedDirsFrame = projectedDirsWorldNorm.map((d) => {
+      const f = transformWorldDirToFrame(transportFrame, d);
+      const l = Math.hypot(f[0], f[1], f[2]);
+      return [f[0] / l, f[1] / l, f[2] / l] as [number, number, number];
+    });
+  }
+  let densityProjectedRaw: Float32Array[] | undefined;
+  let densityProjectedStats: ConservativeDensityStats[] | undefined;
   {
     const guideSource = !lod0 || lod0.source === 1;
     const rawStrands = guideSource ? data.guideCount : lod0.strands;
@@ -813,6 +853,7 @@ export function bakeHairOcclusion(
         childCount: rawStrands, pointsPerChild: ptsPer,
         points: frameCache, diameters: frameDiameters,
         cellM: densityCell, padCells: DENSITY_RAW_PAD_CELLS, maxCells: 4_000_000,
+        ...(projectedDirsFrame !== undefined ? { projectedDirs: projectedDirsFrame } : {}),
       });
       densityCell = built.grid.cell;
       densityMin = [...built.grid.min] as [number, number, number];
@@ -821,6 +862,14 @@ export function bakeHairOcclusion(
       rhoRaw = new Float32Array(fnx * fny * fnz);
       for (let i = 0; i < built.values.length; i++) rhoRaw[i] = (built.values[i] as number) / volFine;
       rawStats = built.stats;
+      if (built.projectedValues !== undefined) {
+        densityProjectedRaw = built.projectedValues.map((pv) => {
+          const kappa = new Float32Array(pv.length);
+          for (let i = 0; i < pv.length; i++) kappa[i] = (pv[i] as number) / volFine;
+          return kappa;
+        });
+        densityProjectedStats = built.projectedStats;
+      }
     }
   }
 
@@ -887,5 +936,9 @@ export function bakeHairOcclusion(
   }
   return { nx, ny, nz, min, cell, plus, minus, plusExcl, minusExcl, densityRaw: rhoRaw,
     densityNx: fnx, densityNy: fny, densityNz: fnz, densityCell, densityMin, densityRawStats: rawStats,
-    transportFrame, densityWorldDet };
+    transportFrame, densityWorldDet,
+    ...(densityProjectedRaw !== undefined ? {
+      densityProjectedRaw, densityProjectedStats,
+      densityProjectedDirsFrame: projectedDirsFrame, densityProjectedDirsWorld: projectedDirsWorldNorm,
+    } : {}) };
 }

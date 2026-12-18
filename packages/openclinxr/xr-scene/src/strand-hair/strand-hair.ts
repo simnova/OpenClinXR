@@ -69,7 +69,13 @@ import {
   type TransportPhaseAccount,
   type TransportReconstructionMode,
 } from "./hair-multiple-scattering.js";
-import { SHARED_OD_GLSL, SHARED_OD_STEP_FRACTION } from "./hair-optical-depth.js";
+import {
+  directExtinctionCacheKey,
+  parseDirectExtinctionMode,
+  SHARED_OD_GLSL,
+  SHARED_OD_STEP_FRACTION,
+  type DirectExtinctionMode,
+} from "./hair-optical-depth.js";
 import {
   transposeMat3RowMajor,
   transportFrameFromMatrix4,
@@ -190,6 +196,19 @@ export type StrandHairDiagnostics = {
   resolvedFrame: ResolvedHairFrameInfo | null;
   /** A33 B2: shared optical-depth evaluator step fraction (of the 5mm cell). */
   sharedOdStepFraction: number;
+  /**
+   * A38: requested vs effective direct-extinction mode. Effective is
+   * "projected4" only in the registered 4-cluster env path; every other
+   * path (native clinic lights, axis-mix, no cluster dirs) stays scalar.
+   */
+  directExtinctionRequestedMode: DirectExtinctionMode;
+  directExtinctionMode: DirectExtinctionMode;
+  directExtinctionCacheKey: string | null;
+  directProjectedIntegralsM2: number[] | null;
+  directProjectedEscapedM2: number[] | null;
+  directClusterDirsWorld: [number, number, number][] | null;
+  directClusterDirsFrame: [number, number, number][] | null;
+  directBakeElapsedMs: number;
 };
 
 export type StrandHairOptions = {
@@ -243,6 +262,14 @@ export type StrandHairOptions = {
   transportReconstructionMode?: TransportReconstructionMode | undefined;
   /** A37: phase8 anchor shift (m, components 0/-5/-10 mm); default [0,0,0]. */
   transportPhaseAnchorShiftM?: readonly [number, number, number] | undefined;
+  /**
+   * A38: direct-extinction mode. "projected4" (opt-in diagnostic) is
+   * honoured ONLY in the registered 4-cluster env path
+   * (clusterVisibility + advancedEnv.clusterDirs with exactly 4 dirs);
+   * all native/arbitrary-direction paths keep the scalar field/geometry.
+   * Default "scalar" (production unchanged).
+   */
+  directExtinctionMode?: DirectExtinctionMode | undefined;
   actorId?: string | undefined;
   physics?: boolean;
   /** Deterministic capture: simulate on every update regardless of LOD cadence. */
@@ -1147,6 +1174,8 @@ ${MULTIPLE_SCATTERING_GLSL}
 uniform float uClusterOdOn;
 uniform float uOdStepFraction;
 uniform vec3 uClusterDirs[4];
+uniform sampler3D uDensityProjectedRaw;
+uniform float uProjected4On;
 // A33 B2: shared optical-depth evaluator (hair-optical-depth.ts mirror):
 // trilinear density (LinearFilter texture), quarter-cell midpoint steps,
 // slab-bounded exit with partial final interval, no saturation truncation.
@@ -1174,6 +1203,10 @@ float gCOd3 = 0.0;
 float advRaymarchOdFrame(vec3 dirF) {
   vec3 posF = uLocalToFrame * vHeadPos;
   return sharedOdIntegrateFrame(uDensityRaw, posF, dirF, uDensityMin, uDensitySize, max(uDensityCell, 1e-4), uOdStepFraction, 1.0);
+}
+float advRaymarchOdFrameProjected(vec3 dirF, int channel) {
+  vec3 posF = uLocalToFrame * vHeadPos;
+  return sharedOdIntegrateProjectedFrame(uDensityProjectedRaw, posF, dirF, uDensityMin, uDensitySize, max(uDensityCell, 1e-4), uOdStepFraction, 1.0, channel);
 }
 float advRaymarchOdLocal(vec3 Lh) {
   return sharedOdIntegrateLocal(uDensityRaw, vHeadPos, Lh, uLocalToFrame, uDensityMin, uDensitySize, max(uDensityCell, 1e-4), uOdStepFraction, 1.0);
@@ -1347,10 +1380,18 @@ void main() {
     gCDir2 = normalize(uWorldToFrame * uClusterDirs[2]);
     gCDir3 = normalize(uWorldToFrame * uClusterDirs[3]);
     // A35: gCDir* are frame-space; use the frame entry (no second conversion).
-    gCOd0 = advRaymarchOdFrame(gCDir0);
-    gCOd1 = advRaymarchOdFrame(gCDir1);
-    gCOd2 = advRaymarchOdFrame(gCDir2);
-    gCOd3 = advRaymarchOdFrame(gCDir3);
+    // A38 projected4 (cluster env path only): channel i = cluster i field.
+    if (uProjected4On > 0.5) {
+      gCOd0 = advRaymarchOdFrameProjected(gCDir0, 0);
+      gCOd1 = advRaymarchOdFrameProjected(gCDir1, 1);
+      gCOd2 = advRaymarchOdFrameProjected(gCDir2, 2);
+      gCOd3 = advRaymarchOdFrameProjected(gCDir3, 3);
+    } else {
+      gCOd0 = advRaymarchOdFrame(gCDir0);
+      gCOd1 = advRaymarchOdFrame(gCDir1);
+      gCOd2 = advRaymarchOdFrame(gCDir2);
+      gCOd3 = advRaymarchOdFrame(gCDir3);
+    }
   }
   if (uEnvModeAdv == 1) {
     for (int s = 0; s < 4096; s++) {
@@ -1811,11 +1852,32 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
   // the first post-attach rebake is the one that deposits projected raw
   // density for rig-attached actors; direct callers with a provider get it
   // from the first bake).
+  // A38: direct-extinction eligibility is decided from the OPTIONS alone
+  // (before the first bake): projected4 is honoured only in the registered
+  // 4-cluster env path; a cluster-labelled request without exactly 4 dirs
+  // fails closed instead of silently rendering scalar under a projected label.
+  const requestedDirectMode: DirectExtinctionMode = options.directExtinctionMode !== undefined
+    ? parseDirectExtinctionMode(options.directExtinctionMode) : "scalar";
+  const clusterDirsWorldOpt = options.advancedEnv?.clusterDirs;
+  const directEligibleClusterPath = options.shading === "advanced"
+    && options.clusterVisibility === true
+    && clusterDirsWorldOpt !== undefined && clusterDirsWorldOpt.length === 4;
+  if (requestedDirectMode === "projected4" && options.shading === "advanced" && options.clusterVisibility === true
+      && !directEligibleClusterPath) {
+    throw new Error(`strand-hair: projected4 needs exactly 4 advancedEnv cluster dirs (got ${clusterDirsWorldOpt?.length ?? 0}) — refusing a mislabelled scalar capture`);
+  }
+  const effectiveDirectMode: DirectExtinctionMode = requestedDirectMode === "projected4" && directEligibleClusterPath
+    ? "projected4" : "scalar";
+  const projectedDirsWorldForBake = effectiveDirectMode === "projected4" ? clusterDirsWorldOpt : undefined;
+  let directBakeElapsedMs = 0;
   const initialCapsules = options.bodyCapsules?.();
+  const occBakeT0 = performance.now();
   const occ = bakeHairOcclusion(data, undefined,
     initialCapsules && initialCapsules.length >= 7
       ? { capsulesPacked: initialCapsules, enabled: !isScalpBoundShortHair(data) }
-      : undefined);
+      : undefined,
+    projectedDirsWorldForBake !== undefined ? { projectedClusterDirsWorld: projectedDirsWorldForBake } : undefined);
+  if (effectiveDirectMode === "projected4") directBakeElapsedMs = performance.now() - occBakeT0;
   const occPlus = new Data3DTexture(encodeHairOcclusionGrid(occ.plus), occ.nx, occ.ny, occ.nz);
   const occMinus = new Data3DTexture(encodeHairOcclusionGrid(occ.minus), occ.nx, occ.ny, occ.nz);
   for (const tex of [occPlus, occMinus]) {
@@ -1910,9 +1972,23 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
   let occPlusExcl: Data3DTexture | null = null;
   let occMinusExcl: Data3DTexture | null = null;
   let occDensityRaw: Data3DTexture | null = null;
+  let occDensityProjectedRaw: Data3DTexture | null = null;
   const encodeDensityRaw = (density: Float32Array): Uint16Array => {
     const rgba = new Float32Array(density.length * 4);
     for (let i = 0; i < density.length; i++) { rgba[i * 4] = density[i] as number; rgba[i * 4 + 3] = 1; }
+    return encodeHairOcclusionGrid(rgba);
+  };
+  // A38: RGBA packing channel i = cluster i projected kappa (A is data here).
+  const encodeDensityProjectedRaw = (fields: Float32Array[]): Uint16Array => {
+    if (fields.length !== 4) throw new Error(`strand-hair: projected4 encode needs 4 fields (got ${fields.length}) — refusing`);
+    const n = (fields[0] as Float32Array).length;
+    const rgba = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) {
+      rgba[i * 4] = fields[0]![i] as number;
+      rgba[i * 4 + 1] = fields[1]![i] as number;
+      rgba[i * 4 + 2] = fields[2]![i] as number;
+      rgba[i * 4 + 3] = fields[3]![i] as number;
+    }
     return encodeHairOcclusionGrid(rgba);
   };
   if (advancedMode) {
@@ -1934,6 +2010,12 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     // (trilinear) filtering — the shared evaluator samples the trilinear
     // field in both consumers. Replaces the B0 nearest-cell convention.
     occDensityRaw = makeOccTex(encodeDensityRaw(occ.densityRaw), occ.densityNx, occ.densityNy, occ.densityNz, LinearFilter);
+    if (effectiveDirectMode === "projected4") {
+      if (occ.densityProjectedRaw === undefined || occ.densityProjectedRaw.length !== 4) {
+        throw new Error("strand-hair: projected4 requested but the initial bake produced no 4-field projected density — refusing");
+      }
+      occDensityProjectedRaw = makeOccTex(encodeDensityProjectedRaw(occ.densityProjectedRaw), occ.densityNx, occ.densityNy, occ.densityNz, LinearFilter);
+    }
   }
   let odGridMean = 0;
   let odGridMax = 0;
@@ -2002,6 +2084,14 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     transportFrame: null,
     transportBoundaryAxes: null,
     sharedOdStepFraction: SHARED_OD_STEP_FRACTION,
+    directExtinctionRequestedMode: requestedDirectMode,
+    directExtinctionMode: effectiveDirectMode,
+    directExtinctionCacheKey: null,
+    directProjectedIntegralsM2: occ.densityProjectedStats !== undefined ? occ.densityProjectedStats.map((s) => s.depositedWeight) : null,
+    directProjectedEscapedM2: occ.densityProjectedStats !== undefined ? occ.densityProjectedStats.map((s) => s.escapedWeight) : null,
+    directClusterDirsWorld: occ.densityProjectedDirsWorld !== undefined ? occ.densityProjectedDirsWorld.map((d) => [...d] as [number, number, number]) : null,
+    directClusterDirsFrame: occ.densityProjectedDirsFrame !== undefined ? occ.densityProjectedDirsFrame.map((d) => [...d] as [number, number, number]) : null,
+    directBakeElapsedMs,
   };
   group.userData["strandHairDiagnostics"] = diag;
 
@@ -2030,6 +2120,8 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     uOccPlusExcl: { value: occPlusExcl },
     uOccMinusExcl: { value: occMinusExcl },
     uDensityRaw: { value: occDensityRaw },
+    uDensityProjectedRaw: { value: occDensityProjectedRaw },
+    uProjected4On: { value: effectiveDirectMode === "projected4" ? 1 : 0 },
     uOdStepFraction: { value: SHARED_OD_STEP_FRACTION },
     uOccCell: { value: occ.cell },
     uDensityCell: { value: occ.densityCell },
@@ -2321,6 +2413,18 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     (shared["uIndirectOn"] as IUniform<number>).value = 1;
     return dimsChanged;
   };
+  // A38: direct-extinction cache identity (mode/order/frame/guide/revision).
+  const directKeyFor = (
+    dirsFrame: ReadonlyArray<readonly [number, number, number]> | undefined,
+    frameSig: string, guideSha: string, rev: number,
+  ): string | undefined => {
+    if (effectiveDirectMode !== "projected4") return undefined;
+    return directExtinctionCacheKey({
+      mode: "projected4", dirsFrame: dirsFrame as [number, number, number][] | undefined,
+      frameSignature: frameSig, guideSha1: guideSha, densityRevision: rev,
+    });
+  };
+  diag.directExtinctionCacheKey = directKeyFor(occ.densityProjectedDirsFrame, occ.transportFrame.signature, diag.guideSha1, 0) ?? null;
   if (advancedMode && fibreMaterial && transportMode) {
     group.updateWorldMatrix(true, false);
     const { boundary, signature } = collectBoundary();
@@ -2332,6 +2436,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
       orders: transportOrders, transmissionOn: options.transmission !== false,
       cellM: configuredTransportCellM, originShiftM: configuredTransportMode === "phase8" ? configuredPhaseAnchorM : configuredTransportShiftM,
       reconstructionMode: configuredTransportMode, phaseAnchorShiftM: configuredPhaseAnchorM,
+      directExtinctionKey: directKeyFor(occ.densityProjectedDirsFrame, tSig, diag.guideSha1, 0),
     });
     diag.transportOriginShiftM = [...configuredTransportShiftM] as [number, number, number];
     applyTransportField(result, key, signature, tSig);
@@ -2449,6 +2554,8 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
         uOccPlusExcl: { value: occPlusExcl },
         uOccMinusExcl: { value: occMinusExcl },
         uDensityRaw: { value: occDensityRaw },
+        uDensityProjectedRaw: { value: occDensityProjectedRaw },
+        uProjected4On: { value: effectiveDirectMode === "projected4" ? 1 : 0 },
         uIndirectTex: { value: occIndirectTex },
         uIndirectMin: { value: new Vector3(...indirectMinLocal) },
         uIndirectSize: { value: new Vector3(...indirectSizeLocal) },
@@ -2599,11 +2706,22 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     // (frozen installs set group.matrix from the recorded groom matrix
     // before calling this; live poses read the updated matrixWorld).
     if (advancedMode) group.updateWorldMatrix(true, false);
+    const rebakeT0 = performance.now();
     const fresh = bakeHairOcclusion(data, guideData,
       rebakeCapsules && rebakeCapsules.length >= 7
         ? { capsulesPacked: rebakeCapsules, enabled: (shared["uBodyProjection"] as IUniform<number>).value >= 0.5 }
         : undefined,
-      advancedMode ? { groomMatrixWorld: group.matrixWorld.elements } : undefined);
+      advancedMode ? {
+          groomMatrixWorld: group.matrixWorld.elements,
+          ...(projectedDirsWorldForBake !== undefined ? { projectedClusterDirsWorld: projectedDirsWorldForBake } : {}),
+        } : undefined);
+    if (effectiveDirectMode === "projected4") {
+      directBakeElapsedMs = performance.now() - rebakeT0;
+      diag.directBakeElapsedMs = directBakeElapsedMs;
+      if (fresh.densityProjectedRaw === undefined || fresh.densityProjectedRaw.length !== 4) {
+        throw new Error("strand-hair: projected4 rebake produced no 4-field projected density — refusing stale scalar texture");
+      }
+    }
     if (advancedMode && occPlusExcl && occMinusExcl && occDensityRaw) {
       occPlusExcl.image.data = encodeHairOcclusionGrid(fresh.plusExcl);
       occPlusExcl.needsUpdate = true;
@@ -2639,6 +2757,34 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
         occDensityRaw.image.data = encodeDensityRaw(fresh.densityRaw);
         occDensityRaw.needsUpdate = true;
       }
+      // A38: projected texture follows the same dims/repoint rules as scalar.
+      if (effectiveDirectMode === "projected4") {
+        const encodedProj = encodeDensityProjectedRaw(fresh.densityProjectedRaw as Float32Array[]);
+        const pimg = occDensityProjectedRaw?.image as { width: number; height: number; depth?: number; data: Uint16Array } | undefined;
+        if (!occDensityProjectedRaw || !pimg || pimg.width !== fresh.densityNx || pimg.height !== fresh.densityNy || (pimg.depth ?? 0) !== fresh.densityNz) {
+          const oldPTex = occDensityProjectedRaw;
+          const ptex = new Data3DTexture(encodedProj, fresh.densityNx, fresh.densityNy, fresh.densityNz);
+          ptex.format = RGBAFormat;
+          ptex.type = HAIR_OCCLUSION_TEXEL_TYPE;
+          ptex.minFilter = LinearFilter;
+          ptex.magFilter = LinearFilter;
+          ptex.wrapS = ClampToEdgeWrapping;
+          ptex.wrapT = ClampToEdgeWrapping;
+          ptex.wrapR = ClampToEdgeWrapping;
+          ptex.needsUpdate = true;
+          occDensityProjectedRaw = ptex;
+          if (oldPTex) oldPTex.dispose();
+          (shared["uDensityProjectedRaw"] as IUniform).value = ptex;
+          for (const slot of slots) {
+            const u = (slot.material as ShaderMaterial).uniforms;
+            if (u["uDensityProjectedRaw"]) u["uDensityProjectedRaw"].value = ptex;
+            if (u["uProjected4On"]) u["uProjected4On"].value = 1;
+          }
+        } else {
+          occDensityProjectedRaw.image.data = encodedProj;
+          occDensityProjectedRaw.needsUpdate = true;
+        }
+      }
       (shared["uDensitySize"] as IUniform<Vector3>).value.set(fresh.densityNx * fresh.densityCell, fresh.densityNy * fresh.densityCell, fresh.densityNz * fresh.densityCell);
       (shared["uDensityMin"] as IUniform<Vector3>).value.set(...fresh.densityMin);
     } else {
@@ -2660,6 +2806,13 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     diag.densityEscapedWeight = fresh.densityRawStats.escapedWeight;
     diag.densityChildrenDeposited = fresh.densityRawStats.childrenDeposited;
     diag.densityGrid = { nx: fresh.densityNx, ny: fresh.densityNy, nz: fresh.densityNz, cellM: fresh.densityCell, min: [...fresh.densityMin] as [number, number, number] };
+    if (effectiveDirectMode === "projected4") {
+      diag.directProjectedIntegralsM2 = fresh.densityProjectedStats?.map((s) => s.depositedWeight) ?? null;
+      diag.directProjectedEscapedM2 = fresh.densityProjectedStats?.map((s) => s.escapedWeight) ?? null;
+      diag.directClusterDirsWorld = fresh.densityProjectedDirsWorld !== undefined ? fresh.densityProjectedDirsWorld.map((d) => [...d] as [number, number, number]) : null;
+      diag.directClusterDirsFrame = fresh.densityProjectedDirsFrame !== undefined ? fresh.densityProjectedDirsFrame.map((d) => [...d] as [number, number, number]) : null;
+      diag.directExtinctionCacheKey = directKeyFor(fresh.densityProjectedDirsFrame, fresh.transportFrame.signature, diag.densityGuideSha1 ?? "", diag.densityRevision ?? 0) ?? null;
+    }
     // A31: rebuild the DO indirect field iff guide/material/lighting/
     // transform changed (cache key); texture recreation repoints slots.
     if (advancedMode && fibreMaterial && transportMode) {
@@ -2672,6 +2825,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
         orders: transportOrders, transmissionOn: options.transmission !== false,
         cellM: configuredTransportCellM, originShiftM: configuredTransportMode === "phase8" ? configuredPhaseAnchorM : configuredTransportShiftM,
         reconstructionMode: configuredTransportMode, phaseAnchorShiftM: configuredPhaseAnchorM,
+        directExtinctionKey: directKeyFor(fresh.densityProjectedDirsFrame, tSig, currentGuideSha1(), diag.densityRevision ?? 0),
       });
       if (pinnedTransportVariant && reapplyPinnedVariant) {
         // A36: a pinned capture variant survives rebakes (re-solved from
@@ -2857,6 +3011,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
       orders: transportOrders, transmissionOn: options.transmission !== false,
       cellM, originShiftM: shift, reconstructionMode: mode, phaseAnchorShiftM: anchor,
       constantIndirectRgb: constantRgb ?? undefined,
+      directExtinctionKey: directKeyFor(lastTransportOcc.densityProjectedDirsFrame, tSig, currentGuideSha1(), diag.densityRevision ?? 0),
     });
     applyTransportField(override ? { ...result, indirectMeanOverride: override } : result, key, lightingSignature, tSig, constantRgb);
     for (const slot of slots) {
@@ -3167,6 +3322,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
       occPlusExcl?.dispose();
       occMinusExcl?.dispose();
       occDensityRaw?.dispose();
+      occDensityProjectedRaw?.dispose();
       occIndirectTex?.dispose();
       group.clear();
     },

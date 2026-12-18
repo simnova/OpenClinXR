@@ -88,7 +88,98 @@ export type ConservativeDensityField = {
   values: Float32Array;
   grid: DensityGridSpec;
   stats: ConservativeDensityStats;
+  /**
+   * A38 projected4: one directional field per supplied projectedDir, in the
+   * same grid/frame as `values`, holding deposited |v x w| * diameter_a
+   * (kappa numerator, same units as `values`). Present iff the build was
+   * given projectedDirs. Scalar `values` is unchanged (secondary transport
+   * and the scalar direct control keep consuming it).
+   */
+  projectedValues?: Float32Array[] | undefined;
+  projectedStats?: ConservativeDensityStats[] | undefined;
+  /** Unit directions (normalised copies) the projected fields were built for, in order. */
+  projectedDirs?: [number, number, number][] | undefined;
 };
+
+/**
+ * A38 direct-extinction modes. `scalar` is the retained production/A35
+ * path (weight |v| * davg). `projected4` is the opt-in four-cluster
+ * diagnostic: weight |v x w| * davg per registered cluster direction.
+ * The slender-fibre approximation counts only Lateral projected area and
+ * omits end caps (a fibre pointing at the light still intercepts via its
+ * tip disc in reality; that term is deliberately not modelled here).
+ */
+export type DirectExtinctionMode = "scalar" | "projected4";
+
+export function parseDirectExtinctionMode(value: unknown): DirectExtinctionMode {
+  if (value === "scalar" || value === "projected4") return value;
+  throw new Error(`optical depth: direct extinction mode ${String(value)} unsupported (scalar|projected4) — refusing`);
+}
+
+/** Normalise a direction, failing closed on zero/non-finite. */
+export function normalizeDirUnit(dir: readonly [number, number, number], label = "direction"): [number, number, number] {
+  assertFinitePoint(dir, label);
+  const l = Math.hypot(dir[0] as number, dir[1] as number, dir[2] as number);
+  if (!(l > 0) || !Number.isFinite(l)) fail(`${label} is zero/non-finite — refusing`);
+  return [(dir[0] as number) / l, (dir[1] as number) / l, (dir[2] as number) / l];
+}
+
+/**
+ * A38 projected-area factor: |v x w| / |v| for unit w (= sin of the angle
+ * between segment and ray). 0 parallel, 1 perpendicular, invariant under
+ * direction reversal and joint rigid rotation. Returns 0 for a zero segment.
+ */
+export function projectedWeightFactor(
+  v: readonly [number, number, number],
+  w: readonly [number, number, number],
+): number {
+  assertFinitePoint(v, "segment vector");
+  const u = normalizeDirUnit(w, "projected weight direction");
+  const len = Math.hypot(v[0] as number, v[1] as number, v[2] as number);
+  if (!(len > 0)) return 0;
+  const cx = (v[1] as number) * u[2] - (v[2] as number) * u[1];
+  const cy = (v[2] as number) * u[0] - (v[0] as number) * u[2];
+  const cz = (v[0] as number) * u[1] - (v[1] as number) * u[0];
+  const f = Math.hypot(cx, cy, cz) / len;
+  return Math.min(1, Math.max(0, f));
+}
+
+/** A38 projected segment weight |v x w| * (dA+dB)/2 (scalar when w omitted via factor 1). */
+export function projectedSegmentWeight(
+  a: readonly [number, number, number],
+  b: readonly [number, number, number],
+  w: readonly [number, number, number],
+  diameterA: number,
+  diameterB: number,
+): number {
+  const v: [number, number, number] = [(b[0] as number) - (a[0] as number), (b[1] as number) - (a[1] as number), (b[2] as number) - (a[2] as number)];
+  const len = Math.hypot(v[0], v[1], v[2]);
+  return len * ((diameterA + diameterB) / 2) * projectedWeightFactor(v, w);
+}
+
+/**
+ * A38 cache identity for a directional direct-extinction field. Mode,
+ * direction ORDER (channels are positional), frame signature, guide
+ * identity and density revision all participate; a permutation, a stale
+ * direction set or a rebake under a new guide/frame changes the key.
+ */
+export function directExtinctionCacheKey(args: {
+  mode: DirectExtinctionMode;
+  dirsFrame?: ReadonlyArray<readonly [number, number, number]> | undefined;
+  frameSignature?: string | undefined;
+  guideSha1?: string | undefined;
+  densityRevision?: number | undefined;
+}): string {
+  const mode = parseDirectExtinctionMode(args.mode);
+  if (mode === "scalar") {
+    return `a38-direct-v1:mode=scalar:frame=${args.frameSignature ?? "none"}:guide=${args.guideSha1 ?? "none"}:rev=${args.densityRevision ?? 0}`;
+  }
+  const dirs = args.dirsFrame ?? [];
+  if (dirs.length !== 4) fail(`projected4 cache key needs exactly 4 cluster dirs (got ${dirs.length}) — refusing`);
+  const norm = dirs.map((d, i) => normalizeDirUnit(d as [number, number, number], `cluster dir ${i}`));
+  const dirStr = norm.map((d) => d.map((v) => v.toFixed(9)).join(",")).join(";");
+  return `a38-direct-v1:mode=projected4:dirs=${dirStr}:frame=${args.frameSignature ?? "none"}:guide=${args.guideSha1 ?? "none"}:rev=${args.densityRevision ?? 0}`;
+}
 
 function fail(message: string): never {
   throw new Error(`optical depth: ${message}`);
@@ -125,7 +216,7 @@ export function depositSegmentConservative(
   b: readonly [number, number, number],
   diameterA: number,
   diameterB: number,
-  opts?: { sampleStep?: number; valueScale?: number },
+  opts?: { sampleStep?: number; valueScale?: number; projectedDir?: readonly [number, number, number] | undefined },
 ): SegmentDepositResult {
   assertGrid(grid, values.length);
   assertFinitePoint(a, "segment start");
@@ -143,7 +234,13 @@ export function depositSegmentConservative(
   const len = Math.hypot(dx, dy, dz);
   if (!(len > 0)) return { rawWeight: 0, depositedWeight: 0, escapedWeight: 0, steps: 0 };
   const steps = Math.max(1, Math.ceil(len / sampleStep));
-  const rawWeight = len * ((diameterA + diameterB) / 2);
+  // A38: optional orientation-aware fibre extinction. The factor is
+  // constant along a straight segment, so tapered midpoint quadrature
+  // preserves the projected integral exactly as in the scalar case.
+  const projFactor = opts?.projectedDir !== undefined
+    ? projectedWeightFactor([dx, dy, dz], opts.projectedDir)
+    : 1;
+  const rawWeight = len * ((diameterA + diameterB) / 2) * projFactor;
   const subLen = len / steps;
   let depositedWeight = 0;
   let escapedWeight = 0;
@@ -151,7 +248,7 @@ export function depositSegmentConservative(
   for (let s = 0; s < steps; s++) {
     const f = (s + 0.5) / steps;
     const d = diameterA + (diameterB - diameterA) * f;
-    const w = subLen * d;
+    const w = subLen * d * projFactor;
     const x = (a[0] as number) + dx * f;
     const y = (a[1] as number) + dy * f;
     const z = (a[2] as number) + dz * f;
@@ -182,6 +279,14 @@ export type BuildConservativeDensityArgs = {
   maxCells?: number;
   /** Applied to every endpoint BEFORE length computation. */
   projectPoint?: (x: number, y: number, z: number) => [number, number, number];
+  /**
+   * A38: optional directional (projected-area) fields, one per unit
+   * direction, built in the SAME grid/frame with the SAME tapered
+   * midpoint deposition as the scalar field. Directions are in the
+   * caller's (projected-point) frame — both consumers pass physical-frame
+   * cluster dirs with frame-space points.
+   */
+  projectedDirs?: ReadonlyArray<readonly [number, number, number]> | undefined;
 };
 
 /**
@@ -222,11 +327,24 @@ export function buildConservativeDensity(args: BuildConservativeDensityArgs): Co
     if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
   }
 
+  const projectedDirsNorm: [number, number, number][] | undefined = args.projectedDirs !== undefined
+    ? args.projectedDirs.map((d, i) => normalizeDirUnit(d as [number, number, number], `projectedDirs[${i}]`))
+    : undefined;
+  if (projectedDirsNorm !== undefined && projectedDirsNorm.length === 0) {
+    fail(`projectedDirs must be non-empty when supplied — refusing an empty directional field`);
+  }
+
   if (nPts === 0 || pointsPerChild < 2) {
+    const zeroStats: ConservativeDensityStats = { rawWeight: 0, depositedWeight: 0, escapedWeight: 0, segmentCount: 0, subintervalCount: 0, childrenDeposited: childCount };
     return {
       values: new Float32Array(1),
       grid: { min: [0, 0, 0], cell: args.cellM, nx: 1, ny: 1, nz: 1 },
-      stats: { rawWeight: 0, depositedWeight: 0, escapedWeight: 0, segmentCount: 0, subintervalCount: 0, childrenDeposited: childCount },
+      stats: zeroStats,
+      ...(projectedDirsNorm !== undefined ? {
+        projectedValues: projectedDirsNorm.map(() => new Float32Array(1)),
+        projectedStats: projectedDirsNorm.map(() => ({ ...zeroStats })),
+        projectedDirs: projectedDirsNorm,
+      } : {}),
     };
   }
 
@@ -250,26 +368,49 @@ export function buildConservativeDensity(args: BuildConservativeDensityArgs): Co
   if (!Number.isFinite(sampleStep) || !(sampleStep > 0)) fail(`sampleStepM ${String(sampleStep)} must be positive finite`);
   let rawWeight = 0, depositedWeight = 0, escapedWeight = 0;
   let segmentCount = 0, subintervalCount = 0;
+  // A38: directional arrays share the grid; the scalar loop below is the
+  // reference path (bit-identical when no projectedDirs are supplied).
+  const projectedValues: Float32Array[] | undefined = projectedDirsNorm !== undefined
+    ? projectedDirsNorm.map(() => new Float32Array(nx * ny * nz)) : undefined;
+  const projectedStatsAcc: { rawWeight: number; depositedWeight: number; escapedWeight: number }[] | undefined = projectedDirsNorm !== undefined
+    ? projectedDirsNorm.map(() => ({ rawWeight: 0, depositedWeight: 0, escapedWeight: 0 })) : undefined;
   for (let c = 0; c < childCount; c++) {
     for (let j = 0; j < pointsPerChild - 1; j++) {
       const aIdx = (c * pointsPerChild + j) * 3;
       const bIdx = aIdx + 3;
-      const res = depositSegmentConservative(values, grid,
-        [proj[aIdx] as number, proj[aIdx + 1] as number, proj[aIdx + 2] as number],
-        [proj[bIdx] as number, proj[bIdx + 1] as number, proj[bIdx + 2] as number],
-        diameters[c * pointsPerChild + j] as number,
-        diameters[c * pointsPerChild + j + 1] as number,
-        { sampleStep });
+      const aPt: [number, number, number] = [proj[aIdx] as number, proj[aIdx + 1] as number, proj[aIdx + 2] as number];
+      const bPt: [number, number, number] = [proj[bIdx] as number, proj[bIdx + 1] as number, proj[bIdx + 2] as number];
+      const dA = diameters[c * pointsPerChild + j] as number;
+      const dB = diameters[c * pointsPerChild + j + 1] as number;
+      const res = depositSegmentConservative(values, grid, aPt, bPt, dA, dB, { sampleStep });
       rawWeight += res.rawWeight;
       depositedWeight += res.depositedWeight;
       escapedWeight += res.escapedWeight;
       segmentCount += 1;
       subintervalCount += res.steps;
+      if (projectedValues !== undefined && projectedStatsAcc !== undefined && projectedDirsNorm !== undefined) {
+        for (let pIdx = 0; pIdx < projectedDirsNorm.length; pIdx++) {
+          const pres = depositSegmentConservative(projectedValues[pIdx] as Float32Array, grid, aPt, bPt, dA, dB,
+            { sampleStep, projectedDir: projectedDirsNorm[pIdx] as [number, number, number] });
+          const acc = projectedStatsAcc[pIdx] as { rawWeight: number; depositedWeight: number; escapedWeight: number };
+          acc.rawWeight += pres.rawWeight;
+          acc.depositedWeight += pres.depositedWeight;
+          acc.escapedWeight += pres.escapedWeight;
+        }
+      }
     }
   }
   return {
     values, grid,
     stats: { rawWeight, depositedWeight, escapedWeight, segmentCount, subintervalCount, childrenDeposited: childCount },
+    ...(projectedValues !== undefined && projectedStatsAcc !== undefined && projectedDirsNorm !== undefined ? {
+      projectedValues,
+      projectedStats: projectedStatsAcc.map((acc) => ({
+        rawWeight: acc.rawWeight, depositedWeight: acc.depositedWeight, escapedWeight: acc.escapedWeight,
+        segmentCount, subintervalCount, childrenDeposited: childCount,
+      })),
+      projectedDirs: projectedDirsNorm,
+    } : {}),
   };
 }
 
@@ -550,6 +691,39 @@ vec3 sharedOdDirLocal(vec3 dirLocal, mat3 localToFrame) {
 }
 float sharedOdIntegrateFrame(sampler3D tex, vec3 originFrame, vec3 dirFrame, vec3 gridMin, vec3 gridSize, float cell, float stepFraction, float worldStepScale) {
   return sharedOdIntegrate(tex, originFrame, sharedOdDirFrame(dirFrame), gridMin, gridSize, cell, stepFraction, worldStepScale);
+}
+// A38 projected4: RGBA texels pack the four directional kappa fields
+// (channel = cluster index, in registered order). Same quarter-cell
+// midpoint / slab-exit integration as sharedOdIntegrate, selecting one
+// channel per step. Channel must be 0..3.
+float sharedOdChannel(vec4 v, int channel) {
+  if (channel == 0) return v.r;
+  if (channel == 1) return v.g;
+  if (channel == 2) return v.b;
+  return v.a;
+}
+float sharedOdIntegrateProjected(sampler3D tex, vec3 origin, vec3 dirUnit, vec3 gridMin, vec3 gridSize, float cell, float stepFraction, float worldStepScale, int channel) {
+  float tExit = sharedOdRayExit(origin, dirUnit, gridMin, gridSize);
+  if (!(tExit > 0.0)) return 0.0;
+  float stepM = max(cell * stepFraction, 1e-6);
+  float nFullF = floor(tExit / stepM);
+  float rem = tExit - nFullF * stepM;
+  int nFull = int(nFullF);
+  float od = 0.0;
+  for (int k = 0; k < ${SHARED_OD_GLSL_MAX_STEPS}; k++) {
+    bool isPartial = (k == nFull);
+    if (k > nFull) break;
+    if (isPartial && !(rem > 1e-12)) break;
+    float len = isPartial ? rem : stepM;
+    float s = float(k) * stepM + len * 0.5;
+    vec3 p = origin + dirUnit * s;
+    vec3 uvw = (p - gridMin) / gridSize;
+    od += sharedOdChannel(texture(tex, uvw), channel) * len;
+  }
+  return od * worldStepScale;
+}
+float sharedOdIntegrateProjectedFrame(sampler3D tex, vec3 originFrame, vec3 dirFrame, vec3 gridMin, vec3 gridSize, float cell, float stepFraction, float worldStepScale, int channel) {
+  return sharedOdIntegrateProjected(tex, originFrame, sharedOdDirFrame(dirFrame), gridMin, gridSize, cell, stepFraction, worldStepScale, channel);
 }
 float sharedOdIntegrateLocal(sampler3D tex, vec3 originLocal, vec3 dirLocal, mat3 localToFrame, vec3 gridMin, vec3 gridSize, float cell, float stepFraction, float worldStepScale) {
   vec3 originFrame = localToFrame * originLocal;

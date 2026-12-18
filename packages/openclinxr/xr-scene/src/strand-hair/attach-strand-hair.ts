@@ -81,6 +81,8 @@ export type AttachStrandHairOptions = {
   /** A37: named reconstruction mode passthrough (default single10). */
   transportReconstructionMode?: import("./hair-multiple-scattering.js").TransportReconstructionMode | undefined;
   transportPhaseAnchorShiftM?: readonly [number, number, number] | undefined;
+  /** A38: direct-extinction mode passthrough (default scalar production). */
+  directExtinctionMode?: import("./hair-optical-depth.js").DirectExtinctionMode | undefined;
   /** A28: explicit body-capsule provider (clinic replay); replaces the fitted rig provider. */
   bodyCapsulesOverride?: StrandHairCapsuleProvider | undefined;
   actorId?: string | undefined;
@@ -157,6 +159,7 @@ export function attachStrandHair(
     transportOriginShiftM: options.transportOriginShiftM,
     transportReconstructionMode: options.transportReconstructionMode,
     transportPhaseAnchorShiftM: options.transportPhaseAnchorShiftM,
+    directExtinctionMode: options.directExtinctionMode,
     actorId: options.actorId,
     headTriangles: headTriangles(skin, attachment.headBone, groomToBone.clone().invert()),
     bodyCapsules: () => bodyCapsules(),

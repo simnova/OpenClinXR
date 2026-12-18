@@ -97,10 +97,13 @@ import {
 } from "../strand-hair/hair-multiple-scattering.js";
 import {
   buildConservativeDensity,
+  directExtinctionCacheKey,
   integrateOpticalDepth,
+  parseDirectExtinctionMode,
   SHARED_OD_GLSL,
   SHARED_OD_STEP_FRACTION,
   type DensityGridSpec,
+  type DirectExtinctionMode,
 } from "../strand-hair/hair-optical-depth.js";
 import {
   identityTransportFrame,
@@ -143,6 +146,12 @@ export type AdvancedHairSpec = {
   transportReconstructionMode?: TransportReconstructionMode;
   /** A37: phase8 anchor shift (m); originShiftM also accepted as anchor alias when this is absent. */
   transportPhaseAnchorShiftM?: readonly [number, number, number];
+  /**
+   * A38: direct-extinction mode for the 4-cluster OD raymarch.
+   * "scalar" (default, A35 production) or "projected4" (opt-in
+   * orientation-aware |v x w| fields; scalar secondary density unchanged).
+   */
+  directExtinctionMode?: DirectExtinctionMode;
   /** A31 S1 diagnostic: output 1-exp(-clusterOD(view)*0.35) greyscale (GPU OD probe). */
   odViewDebug?: boolean;
   /** Flat white hair-ID over a black body (hair-only coverage mask). */
@@ -235,6 +244,19 @@ export type AdvancedHairReadback = {
     rotation: number[];
     localToFrame: number[];
     source: string;
+  };
+  /** A38: direct-extinction mode + projected-field accounting (scalar = unchanged A35 path). */
+  directExtinction: {
+    requestedMode: DirectExtinctionMode;
+    effectiveMode: DirectExtinctionMode;
+    cacheKey: string;
+    dirsWorld: [number, number, number][];
+    dirsFrame: [number, number, number][];
+    projectedIntegralsM2: number[] | null;
+    projectedEscapedM2: number[] | null;
+    scalarIntegralM2: number;
+    bakeElapsedMs: number;
+    textureBytes: number;
   };
   /** A33 B2 shared evaluator identity + sampled truncation accounting. */
   sharedOd: {
@@ -336,6 +358,8 @@ uniform float uIndirectOn;
 uniform float uOdViewDebug;
 uniform float uOdRawDebug;
 uniform sampler3D uDensityTex;
+uniform sampler3D uDensityProjectedTex;
+uniform float uProjected4On;
 uniform vec3 uDensityMin;
 uniform vec3 uDensitySize;
 uniform float uDensityCell;
@@ -424,10 +448,20 @@ void main() {
   // runtime consumer computes the identical quantities per fragment).
   if (uSelfShadowOn > 0.5) {
     // A35: cluster dirs are already frame-space (uClusterDirsFrame); frame entry only.
-    gHOd0 = sharedOdIntegrateFrame(uDensityTex, framePos, uClusterDirsFrame[0], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
-    gHOd1 = sharedOdIntegrateFrame(uDensityTex, framePos, uClusterDirsFrame[1], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
-    gHOd2 = sharedOdIntegrateFrame(uDensityTex, framePos, uClusterDirsFrame[2], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
-    gHOd3 = sharedOdIntegrateFrame(uDensityTex, framePos, uClusterDirsFrame[3], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
+    // A38 projected4: channel i of uDensityProjectedTex is cluster i's
+    // orientation-aware field (same frame/grid/dirs, built by the shared
+    // builder); the scalar texture above remains the odViewDebug path.
+    if (uProjected4On > 0.5) {
+      gHOd0 = sharedOdIntegrateProjectedFrame(uDensityProjectedTex, framePos, uClusterDirsFrame[0], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0, 0);
+      gHOd1 = sharedOdIntegrateProjectedFrame(uDensityProjectedTex, framePos, uClusterDirsFrame[1], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0, 1);
+      gHOd2 = sharedOdIntegrateProjectedFrame(uDensityProjectedTex, framePos, uClusterDirsFrame[2], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0, 2);
+      gHOd3 = sharedOdIntegrateProjectedFrame(uDensityProjectedTex, framePos, uClusterDirsFrame[3], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0, 3);
+    } else {
+      gHOd0 = sharedOdIntegrateFrame(uDensityTex, framePos, uClusterDirsFrame[0], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
+      gHOd1 = sharedOdIntegrateFrame(uDensityTex, framePos, uClusterDirsFrame[1], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
+      gHOd2 = sharedOdIntegrateFrame(uDensityTex, framePos, uClusterDirsFrame[2], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
+      gHOd3 = sharedOdIntegrateFrame(uDensityTex, framePos, uClusterDirsFrame[3], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
+    }
   }
   if (uOdRawDebug > 1.5) {
     // Dir-3-only probe in R (alpha is overwritten by the SSAA resolve).
@@ -705,13 +739,38 @@ export async function installAdvancedHair(args: {
     canPointsFrame[i * 3] = pf[0]; canPointsFrame[i * 3 + 1] = pf[1]; canPointsFrame[i * 3 + 2] = pf[2];
     canDiameters[i] = 2 * (hair.records[b + 3] as number);
   }
+  // A38: opt-in projected4 direct extinction (default scalar, production).
+  const requestedDirectMode: DirectExtinctionMode = spec.directExtinctionMode !== undefined
+    ? parseDirectExtinctionMode(spec.directExtinctionMode) : "scalar";
+  if (requestedDirectMode === "projected4" && clusterDirsFrame.length !== 4) {
+    throw new Error(`advancedHair: projected4 needs exactly 4 cluster dirs (got ${clusterDirsFrame.length}) — refusing`);
+  }
+  const directBakeT0 = performance.now();
   const densityField = buildConservativeDensity({
     childCount: hair.childCount, pointsPerChild: hair.pointsPerChild,
     points: canPointsFrame, diameters: canDiameters, cellM: 0.005,
+    ...(requestedDirectMode === "projected4" ? { projectedDirs: clusterDirsFrame } : {}),
   });
+  const directBakeElapsedMs = performance.now() - directBakeT0;
   const kappaFineCellVol = densityField.grid.cell ** 3;
   const kappaFine = new Float32Array(densityField.values.length);
-  for (let i = 0; i < kappaFine.length; i++) kappaFine[i] = (densityField.values[i] as number) / kappaFineCellVol;
+  for (let i = 0; i < densityField.values.length; i++) kappaFine[i] = (densityField.values[i] as number) / kappaFineCellVol;
+  const kappaProjectedFine: Float32Array[] | null = densityField.projectedValues !== undefined
+    ? densityField.projectedValues.map((pv) => {
+      const k = new Float32Array(pv.length);
+      for (let i = 0; i < pv.length; i++) k[i] = (pv[i] as number) / kappaFineCellVol;
+      return k;
+    }) : null;
+  if (requestedDirectMode === "projected4" && (kappaProjectedFine === null || kappaProjectedFine.length !== 4)) {
+    throw new Error("advancedHair: projected4 requested but the density build produced no 4-channel projected fields — refusing");
+  }
+  const directExtinctionEffective: DirectExtinctionMode = requestedDirectMode;
+  const directCacheKey = directExtinctionCacheKey({
+    mode: directExtinctionEffective,
+    dirsFrame: directExtinctionEffective === "projected4" ? clusterDirsFrame : undefined,
+    frameSignature: transportFrame.signature,
+    guideSha1: undefined, densityRevision: 0,
+  });
   // A37: shared reconstruction (single10 default production; phase8
   // packs eight 10 mm phase solves — identical solver both consumers).
   const transportReconstructionMode: TransportReconstructionMode = spec.transportReconstructionMode !== undefined
@@ -774,13 +833,16 @@ export async function installAdvancedHair(args: {
   const odSettings: { effectiveCellM: number; qext: number } = { effectiveCellM: densityField.grid.cell, qext: 1 };
   const odTruncatedSampled = { count: 0, maxStepsRequired: 0 };
   if (selfShadowOn) {
-    for (const dir of clusterDirsFrame) {
+    for (let clusterIdx = 0; clusterIdx < clusterDirsFrame.length; clusterIdx++) {
+      const dir = clusterDirsFrame[clusterIdx] as [number, number, number];
+      const kappaForDir = directExtinctionEffective === "projected4" && kappaProjectedFine !== null
+        ? kappaProjectedFine[clusterIdx] as Float32Array : kappaFine;
       let mn = Infinity, mx = -Infinity, sum = 0, n = 0;
       for (let c = 0; c < hair.childCount; c += 20) {
         for (let j = 0; j < hair.pointsPerChild; j++) {
           const idx = c * hair.pointsPerChild + j;
           const r = integrateOpticalDepth({
-            kappa: kappaFine, grid: densityField.grid,
+            kappa: kappaForDir, grid: densityField.grid,
             origin: [canPointsFrame[idx * 3] as number, canPointsFrame[idx * 3 + 1] as number, canPointsFrame[idx * 3 + 2] as number],
             dir, stepFraction: SHARED_OD_STEP_FRACTION,
           });
@@ -813,6 +875,29 @@ export async function installAdvancedHair(args: {
     tex.needsUpdate = true;
     return tex;
   };
+  const makeDensityProjectedTexture = (): Data3DTexture | null => {
+    if (kappaProjectedFine === null) return null;
+    const g = densityField.grid;
+    const cells = g.nx * g.ny * g.nz;
+    const packed = new Uint16Array(cells * 4);
+    for (let i = 0; i < cells; i++) {
+      packed[i * 4] = DataUtils.toHalfFloat(kappaProjectedFine[0]![i] as number);
+      packed[i * 4 + 1] = DataUtils.toHalfFloat(kappaProjectedFine[1]![i] as number);
+      packed[i * 4 + 2] = DataUtils.toHalfFloat(kappaProjectedFine[2]![i] as number);
+      packed[i * 4 + 3] = DataUtils.toHalfFloat(kappaProjectedFine[3]![i] as number);
+    }
+    const tex = new Data3DTexture(packed, g.nx, g.ny, g.nz);
+    tex.format = RGBAFormat;
+    tex.type = HalfFloatType;
+    tex.minFilter = LinearFilter;
+    tex.magFilter = LinearFilter;
+    tex.wrapS = ClampToEdgeWrapping;
+    tex.wrapT = ClampToEdgeWrapping;
+    tex.wrapR = ClampToEdgeWrapping;
+    tex.needsUpdate = true;
+    return tex;
+  };
+  const densityProjectedTex = makeDensityProjectedTexture();
   const { childCount, pointsPerChild } = hair;
   const vertCount = childCount * (pointsPerChild - 1) * 4;
   const positions = new Float32Array(vertCount * 3);
@@ -898,6 +983,8 @@ export async function installAdvancedHair(args: {
   material.uniforms["uOdViewDebug"] = { value: spec.odViewDebug === true ? 1 : 0 };
   material.uniforms["uOdRawDebug"] = { value: 0 };
   material.uniforms["uDensityTex"] = { value: makeDensityTexture() };
+  material.uniforms["uDensityProjectedTex"] = { value: densityProjectedTex };
+  material.uniforms["uProjected4On"] = { value: directExtinctionEffective === "projected4" ? 1 : 0 };
   material.uniforms["uDensityMin"] = { value: new Vector3(...densityField.grid.min) };
   material.uniforms["uDensitySize"] = {
     value: new Vector3(
@@ -1054,6 +1141,21 @@ export async function installAdvancedHair(args: {
       rotation: [...transportFrame.rotation],
       localToFrame: [...transportFrame.localToFrame],
       source: spec.transportGroomMatrix !== undefined ? "spec.transportGroomMatrix (frozen groom matrix)" : "identity-world (no groom matrix supplied)",
+    },
+    directExtinction: {
+      requestedMode: requestedDirectMode,
+      effectiveMode: directExtinctionEffective,
+      cacheKey: directCacheKey,
+      dirsWorld: clusterDirs.map((d) => [...d] as [number, number, number]),
+      dirsFrame: clusterDirsFrame.map((d) => [...d] as [number, number, number]),
+      projectedIntegralsM2: densityField.projectedStats !== undefined
+        ? densityField.projectedStats.map((s) => s.depositedWeight) : null,
+      projectedEscapedM2: densityField.projectedStats !== undefined
+        ? densityField.projectedStats.map((s) => s.escapedWeight) : null,
+      scalarIntegralM2: densityField.stats.depositedWeight,
+      bakeElapsedMs: directBakeElapsedMs,
+      textureBytes: densityProjectedTex !== null
+        ? densityField.grid.nx * densityField.grid.ny * densityField.grid.nz * 8 : 0,
     },
     sharedOd: {
       stepFraction: SHARED_OD_STEP_FRACTION, interpolation: "trilinear", integration: "midpoint",

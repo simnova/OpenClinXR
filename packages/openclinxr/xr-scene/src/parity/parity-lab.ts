@@ -216,6 +216,7 @@ async function renderParitySubject(mount: HTMLElement, spec: ParityLabSpec): Pro
         transportOriginShiftM: appSpec.transportOriginShiftM,
         transportReconstructionMode: appSpec.transportReconstructionMode,
         transportPhaseAnchorShiftM: appSpec.transportPhaseAnchorShiftM,
+        directExtinctionMode: appSpec.directExtinctionMode,
         physicalWidthOnly: true,
         bodyCapsulesOverride: replayCapsules
           ? () => new Float32Array(replayCapsules)

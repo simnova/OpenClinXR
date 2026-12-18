@@ -4,13 +4,17 @@ import {
   buildConservativeDensity,
   computePointOpticalDepth,
   depositSegmentConservative,
+  directExtinctionCacheKey,
   frameFinalDirection,
   integrateOpticalDepth,
   integrateOpticalDepthFrame,
   integrateOpticalDepthLocal,
   localFinalDirection,
+  projectedSegmentWeight,
+  projectedWeightFactor,
   rayExitDistance,
   sampleDensityTrilinear,
+  SHARED_OD_GLSL,
   SHARED_OD_STEP_FRACTION,
   type DensityGridSpec,
 } from "./hair-optical-depth.js";
@@ -222,6 +226,88 @@ describe("A30 conservative deposition", () => {
     expect(r.density.escapedWeight).toBe(0);
     expect(r.grid.nx).toBeGreaterThan(1);
     expect(Number.isFinite(r.odMean)).toBe(true);
+  });
+});
+
+// A38 S2: orientation-aware projected fibre extinction.
+describe("A38 projected fibre extinction", () => {
+  const grid: DensityGridSpec = { min: [-0.02, -0.02, -0.02], cell: 0.005, nx: 24, ny: 16, nz: 16 };
+  it("parallel segment gives zero lateral projected weight; perpendicular reproduces scalar", () => {
+    const a: [number, number, number] = [0, 0, 0];
+    const b: [number, number, number] = [0.08, 0, 0];
+    expect(projectedSegmentWeight(a, b, [1, 0, 0], 0.0004, 0.0004)).toBeCloseTo(0, 15);
+    expect(projectedSegmentWeight(a, b, [0, 1, 0], 0.0004, 0.0004)).toBeCloseTo(0.08 * 0.0004, 15);
+    expect(projectedWeightFactor([0.08, 0, 0], [1, 0, 0])).toBeCloseTo(0, 15);
+    expect(projectedWeightFactor([0.08, 0, 0], [0, 1, 0])).toBeCloseTo(1, 15);
+  });
+  it("oblique segment matches analytical cross product; reversal and rigid rotation preserve weight", () => {
+    const a: [number, number, number] = [0, 0, 0];
+    const b: [number, number, number] = [0.06, 0.08, 0];
+    const w: [number, number, number] = [0.6, 0, 0.8];
+    const expected = Math.hypot(0.08 * 0.8 - 0 * 0, 0 * 0.6 - 0.06 * 0.8, 0 * 0 - 0.08 * 0.6) * 0.0003;
+    expect(projectedSegmentWeight(a, b, w, 0.0003, 0.0003)).toBeCloseTo(expected, 15);
+    expect(projectedSegmentWeight(b, a, w, 0.0003, 0.0003)).toBeCloseTo(expected, 15);
+    expect(projectedSegmentWeight(a, b, [-0.6, 0, -0.8], 0.0003, 0.0003)).toBeCloseTo(expected, 15);
+    // Joint rotation by 90deg about Z: (x,y,z)->(-y,x,z) for segment and direction.
+    const rot = (p: readonly number[]): [number, number, number] => [-(p[1] as number), p[0] as number, p[2] as number];
+    expect(projectedSegmentWeight(rot(a), rot(b), rot(w), 0.0003, 0.0003)).toBeCloseTo(expected, 15);
+  });
+  it("tapered subdivision preserves projected integral; deposit conserves; escaped zero in-domain", () => {
+    const a: [number, number, number] = [0, 0, 0];
+    const b: [number, number, number] = [0.07, 0.03, 0.01];
+    const w: [number, number, number] = [0.2, 0.3, 0.9327379053088174];
+    const expected = projectedSegmentWeight(a, b, w, 0.001, 0.0002);
+    for (const steps of [1, 2, 4, 16]) {
+      const values = new Float32Array(grid.nx * grid.ny * grid.nz);
+      const res = depositSegmentConservative(values, grid, a, b, 0.001, 0.0002, { sampleStep: Math.hypot(0.07, 0.03, 0.01) / steps, projectedDir: w });
+      expect(relErr(res.depositedWeight, expected)).toBeLessThanOrEqual(0.001);
+      expect(res.escapedWeight).toBe(0);
+      let sum = 0; for (const v of values) sum += v;
+      expect(relErr(sum, expected)).toBeLessThanOrEqual(0.001);
+    }
+  });
+  it("buildConservativeDensity projected fields are nonnegative and bounded by scalar cellwise", () => {
+    const pts = new Float32Array([0, 0, 0, 0.05, 0.02, 0.01, 0.09, 0.05, 0.02]);
+    const diams = new Float32Array([0.001, 0.0007, 0.0004]);
+    const dirs: [number, number, number][] = [[1, 0, 0], [0.6, 0.48, 0.64], [0, 1, 0], [0.3, -0.5, 0.8124038404635961]];
+    const r = buildConservativeDensity({ childCount: 1, pointsPerChild: 3, points: pts, diameters: diams, cellM: 0.005, projectedDirs: dirs });
+    expect(r.projectedValues?.length).toBe(4);
+    expect(r.projectedStats?.length).toBe(4);
+    for (let p = 0; p < 4; p++) {
+      const pv = r.projectedValues![p] as Float32Array;
+      let sum = 0;
+      for (let i = 0; i < pv.length; i++) {
+        expect(pv[i] as number).toBeGreaterThanOrEqual(0);
+        expect(pv[i] as number).toBeLessThanOrEqual((r.values[i] as number) * (1 + 1e-6) + 1e-30);
+        sum += pv[i] as number;
+      }
+      expect(relErr(sum, (r.projectedStats![p] as { depositedWeight: number }).depositedWeight)).toBeLessThanOrEqual(0.001);
+      expect((r.projectedStats![p] as { escapedWeight: number }).escapedWeight).toBe(0);
+      expect((r.projectedStats![p] as { depositedWeight: number }).depositedWeight)
+        .toBeLessThanOrEqual(r.stats.depositedWeight * (1 + 1e-9));
+    }
+    // Parallel-to-X first segment dips the X field below scalar.
+    expect((r.projectedStats![0] as { depositedWeight: number }).depositedWeight).toBeLessThan(r.stats.depositedWeight);
+  });
+  it("cache key: mode, direction order, frame, guide and revision participate (permutation negative control)", () => {
+    const dirs: [number, number, number][] = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [-1, 0, 0]];
+    const base = { mode: "projected4" as const, dirsFrame: dirs, frameSignature: "f1", guideSha1: "g1", densityRevision: 3 };
+    const k = directExtinctionCacheKey(base);
+    expect(directExtinctionCacheKey(base)).toBe(k);
+    expect(directExtinctionCacheKey({ ...base, dirsFrame: [dirs[1]!, dirs[0]!, dirs[2]!, dirs[3]!] })).not.toBe(k);
+    expect(directExtinctionCacheKey({ ...base, frameSignature: "f2" })).not.toBe(k);
+    expect(directExtinctionCacheKey({ ...base, guideSha1: "g2" })).not.toBe(k);
+    expect(directExtinctionCacheKey({ ...base, densityRevision: 4 })).not.toBe(k);
+    expect(directExtinctionCacheKey({ mode: "scalar", frameSignature: "f1", guideSha1: "g1", densityRevision: 3 })).not.toBe(k);
+    expect(() => directExtinctionCacheKey({ mode: "projected4", dirsFrame: dirs.slice(0, 3) })).toThrow(/exactly 4/);
+    expect(() => buildConservativeDensity({
+      childCount: 1, pointsPerChild: 2, points: new Float32Array([0, 0, 0, 0.05, 0, 0]),
+      diameters: new Float32Array([0.001, 0.001]), cellM: 0.005, projectedDirs: [[0, 0, 0]],
+    })).toThrow();
+  });
+  it("GLSL projected integrator is present with channel selection", () => {
+    expect(SHARED_OD_GLSL).toContain("sharedOdIntegrateProjectedFrame");
+    expect(SHARED_OD_GLSL).toContain("sharedOdChannel");
   });
 });
 
