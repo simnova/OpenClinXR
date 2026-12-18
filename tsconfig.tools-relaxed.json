@@ -19,7 +19,9 @@
         "./apps/ui-xr/node_modules/@types/three/examples/jsm/exporters/GLTFExporter.d.ts"
       ]
     },
-    "types": ["node"]
+    "types": ["node"],
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "customConditions": ["openclinxr-source"]
   },
   "include": ["tools/**/*.ts"]
 }

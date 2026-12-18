@@ -5,10 +5,12 @@
   "type": "module",
   "exports": {
     ".": {
+      "openclinxr-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./claim-language": {
+      "openclinxr-source": "./src/claim-language.ts",
       "types": "./dist/claim-language.d.ts",
       "default": "./dist/claim-language.js"
     }

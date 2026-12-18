@@ -5,10 +5,12 @@
   "type": "module",
   "exports": {
     ".": {
+      "openclinxr-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./accepted-scene-plan-review": {
+      "openclinxr-source": "./src/accepted-scene-plan-review.ts",
       "types": "./dist/accepted-scene-plan-review.d.ts",
       "default": "./dist/accepted-scene-plan-review.js"
     }

@@ -5,14 +5,17 @@
   "type": "module",
   "exports": {
     ".": {
+      "openclinxr-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./bedside-approach-execution": {
+      "openclinxr-source": "./src/bedside-approach-execution.ts",
       "types": "./dist/bedside-approach-execution.d.ts",
       "default": "./dist/bedside-approach-execution.js"
     },
     "./composed-body-direction": {
+      "openclinxr-source": "./src/composed-body-direction.ts",
       "types": "./dist/composed-body-direction.d.ts",
       "default": "./dist/composed-body-direction.js"
     }

@@ -5,18 +5,22 @@
   "type": "module",
   "exports": {
     ".": {
+      "openclinxr-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./skin-shade-loader": {
+      "openclinxr-source": "./src/skin-shader/skin-shade-loader.ts",
       "types": "./dist/skin-shader/skin-shade-loader.d.ts",
       "default": "./dist/skin-shader/skin-shade-loader.js"
     },
     "./strand-hair": {
+      "openclinxr-source": "./src/strand-hair/load-strand-hair.ts",
       "types": "./dist/strand-hair/load-strand-hair.d.ts",
       "default": "./dist/strand-hair/load-strand-hair.js"
     },
     "./lod": {
+      "openclinxr-source": "./src/lod/select-lod-tier.ts",
       "types": "./dist/lod/select-lod-tier.d.ts",
       "default": "./dist/lod/select-lod-tier.js"
     }

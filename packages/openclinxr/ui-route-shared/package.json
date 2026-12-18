@@ -5,14 +5,17 @@
   "type": "module",
   "exports": {
     ".": {
+      "openclinxr-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./admin-api-client-types": {
+      "openclinxr-source": "./src/admin-api-client-types-entry.ts",
       "types": "./dist/admin-api-client-types-entry.d.ts",
       "default": "./dist/admin-api-client-types-entry.js"
     },
     "./compile-encounter-world": {
+      "openclinxr-source": "./src/compile-encounter-world.ts",
       "types": "./dist/compile-encounter-world.d.ts",
       "default": "./dist/compile-encounter-world.js"
     }

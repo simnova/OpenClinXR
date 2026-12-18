@@ -5,10 +5,12 @@
   "type": "module",
   "exports": {
     ".": {
+      "openclinxr-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./route-catalog": {
+      "openclinxr-source": "./src/route-catalog-entry.ts",
       "types": "./dist/route-catalog-entry.d.ts",
       "default": "./dist/route-catalog-entry.js"
     }

@@ -5,10 +5,12 @@
   "type": "module",
   "exports": {
     ".": {
+      "openclinxr-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./conversation-replay": {
+      "openclinxr-source": "./src/conversation-replay.ts",
       "types": "./dist/conversation-replay.d.ts",
       "default": "./dist/conversation-replay.js"
     }

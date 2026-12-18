@@ -5,10 +5,12 @@
   "type": "module",
   "exports": {
     ".": {
+      "openclinxr-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./headset": {
+      "openclinxr-source": "./src/headset.ts",
       "types": "./dist/headset.d.ts",
       "default": "./dist/headset.js"
     }

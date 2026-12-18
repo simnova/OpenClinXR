@@ -5,10 +5,12 @@
   "type": "module",
   "exports": {
     ".": {
+      "openclinxr-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./station-environment-affect-cue": {
+      "openclinxr-source": "./src/station-environment-affect-cue.ts",
       "types": "./dist/station-environment-affect-cue.d.ts",
       "default": "./dist/station-environment-affect-cue.js"
     }

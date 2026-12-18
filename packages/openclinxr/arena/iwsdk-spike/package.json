@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": {
+      "openclinxr-source": "./src/public.ts",
       "types": "./dist/public.d.ts",
       "default": "./dist/public.js"
     }

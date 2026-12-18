@@ -5,14 +5,17 @@
   "type": "module",
   "exports": {
     ".": {
+      "openclinxr-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./room-chain": {
+      "openclinxr-source": "./src/room-chain.ts",
       "types": "./dist/room-chain.d.ts",
       "default": "./dist/room-chain.js"
     },
     "./catalog": {
+      "openclinxr-source": "./src/catalog.ts",
       "types": "./dist/catalog.d.ts",
       "default": "./dist/catalog.js"
     }

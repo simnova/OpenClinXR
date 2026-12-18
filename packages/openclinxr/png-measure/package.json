@@ -5,14 +5,17 @@
   "type": "module",
   "exports": {
     ".": {
+      "openclinxr-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./evidence-capture": {
+      "openclinxr-source": "./src/evidence-capture.ts",
       "types": "./dist/evidence-capture.d.ts",
       "default": "./dist/evidence-capture.js"
     },
     "./evidence-png": {
+      "openclinxr-source": "./src/evidence-png.ts",
       "types": "./dist/evidence-png.d.ts",
       "default": "./dist/evidence-png.js"
     }

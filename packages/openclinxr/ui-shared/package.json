@@ -5,58 +5,72 @@
   "type": "module",
   "exports": {
     ".": {
+      "openclinxr-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./admin-workbench-format": {
+      "openclinxr-source": "./src/admin-workbench-format.ts",
       "types": "./dist/admin-workbench-format.d.ts",
       "default": "./dist/admin-workbench-format.js"
     },
     "./admin-runtime-posture": {
+      "openclinxr-source": "./src/admin-runtime-posture.ts",
       "types": "./dist/admin-runtime-posture.d.ts",
       "default": "./dist/admin-runtime-posture.js"
     },
     "./actor-turn-replay-panel": {
+      "openclinxr-source": "./src/actor-turn-replay-panel.tsx",
       "types": "./dist/actor-turn-replay-panel.d.ts",
       "default": "./dist/actor-turn-replay-panel.js"
     },
     "./assembled-exam-replay-timeline": {
+      "openclinxr-source": "./src/assembled-exam-replay-timeline.tsx",
       "types": "./dist/assembled-exam-replay-timeline.d.ts",
       "default": "./dist/assembled-exam-replay-timeline.js"
     },
     "./emission-replay-bind-panel": {
+      "openclinxr-source": "./src/emission-replay-bind-panel-entry.tsx",
       "types": "./dist/emission-replay-bind-panel-entry.d.ts",
       "default": "./dist/emission-replay-bind-panel-entry.js"
     },
     "./faculty-disposition-panel": {
+      "openclinxr-source": "./src/faculty-disposition-panel.tsx",
       "types": "./dist/faculty-disposition-panel.d.ts",
       "default": "./dist/faculty-disposition-panel.js"
     },
     "./admin-string-list-field": {
+      "openclinxr-source": "./src/admin-string-list-field.tsx",
       "types": "./dist/admin-string-list-field.d.ts",
       "default": "./dist/admin-string-list-field.js"
     },
     "./admin-factory-station-cards": {
+      "openclinxr-source": "./src/admin-factory-station-cards.tsx",
       "types": "./dist/admin-factory-station-cards.d.ts",
       "default": "./dist/admin-factory-station-cards.js"
     },
     "./factory-run-progress-panel": {
+      "openclinxr-source": "./src/factory-run-progress-panel.tsx",
       "types": "./dist/factory-run-progress-panel.d.ts",
       "default": "./dist/factory-run-progress-panel.js"
     },
     "./admin-compile-graph-canvas": {
+      "openclinxr-source": "./src/admin-compile-graph-canvas.tsx",
       "types": "./dist/admin-compile-graph-canvas.d.ts",
       "default": "./dist/admin-compile-graph-canvas.js"
     },
     "./faculty-disposition-codec": {
+      "openclinxr-source": "./src/faculty-disposition-codec.ts",
       "types": "./dist/faculty-disposition-codec.d.ts",
       "default": "./dist/faculty-disposition-codec.js"
     },
     "./faculty-disposition-record": {
+      "openclinxr-source": "./src/faculty-disposition-record.ts",
       "types": "./dist/faculty-disposition-record.d.ts",
       "default": "./dist/faculty-disposition-record.js"
     },
     "./factory-run-table-client": {
+      "openclinxr-source": "./src/factory-run-table-client.ts",
       "types": "./dist/factory-run-table-client.d.ts",
       "default": "./dist/factory-run-table-client.js"
     }

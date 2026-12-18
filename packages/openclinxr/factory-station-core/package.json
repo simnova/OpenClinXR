@@ -5,18 +5,22 @@
   "type": "module",
   "exports": {
     ".": {
+      "openclinxr-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./runner": {
+      "openclinxr-source": "./src/runner.ts",
       "types": "./dist/runner.d.ts",
       "default": "./dist/runner.js"
     },
     "./catalog": {
+      "openclinxr-source": "./src/catalog.ts",
       "types": "./dist/catalog.d.ts",
       "default": "./dist/catalog.js"
     },
     "./recipe-graph": {
+      "openclinxr-source": "./src/recipe-graph-types.ts",
       "types": "./dist/recipe-graph-types.d.ts",
       "default": "./dist/recipe-graph-types.js"
     }

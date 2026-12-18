@@ -30,6 +30,13 @@ _.path = [
 ]
 # Optional local env (gitignored). Prefer secrets in .env.local, not .envrc.
 _.file = [".env", ".env.local"]
+# Workspace packages export `openclinxr-source` -> `src/` next to their `dist/`
+# targets. tsx (and Node) only honour it when the condition is active, and
+# tsconfig `customConditions` does not reach tsx — so activated shells carry it
+# for every `pnpm exec tsx tools/...` and hook invocation, children included.
+# Production bundles resolve through Vite/Rolldown configs, which ignore this
+# process condition and keep their `dist/` targets.
+NODE_OPTIONS = "--conditions=openclinxr-source"
 
 # Do NOT use postinstall = corepack enable — mise manages pnpm@11.18.0.
 # corepack rewires node/pnpm and fights the project pin.

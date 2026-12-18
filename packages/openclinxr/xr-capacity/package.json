@@ -5,22 +5,27 @@
   "type": "module",
   "exports": {
     ".": {
+      "openclinxr-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./browser": {
+      "openclinxr-source": "./src/browser/index.ts",
       "types": "./dist/browser/index.d.ts",
       "default": "./dist/browser/index.js"
     },
     "./browser/bootstrap": {
+      "openclinxr-source": "./src/browser/bootstrap.ts",
       "types": "./dist/browser/bootstrap.d.ts",
       "default": "./dist/browser/bootstrap.js"
     },
     "./stage1/grading": {
+      "openclinxr-source": "./src/stage1/grading/index.ts",
       "types": "./dist/stage1/grading/index.d.ts",
       "default": "./dist/stage1/grading/index.js"
     },
     "./stage1-witnessed/grading": {
+      "openclinxr-source": "./src/stage1-witnessed/grading/index.ts",
       "types": "./dist/stage1-witnessed/grading/index.d.ts",
       "default": "./dist/stage1-witnessed/grading/index.js"
     }

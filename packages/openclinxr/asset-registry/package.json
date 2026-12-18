@@ -5,106 +5,132 @@
   "type": "module",
   "exports": {
     ".": {
+      "openclinxr-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./case-approach-intent": {
+      "openclinxr-source": "./src/case-approach-intent.ts",
       "types": "./dist/case-approach-intent.d.ts",
       "default": "./dist/case-approach-intent.js"
     },
     "./runtime-bundles": {
+      "openclinxr-source": "./src/runtime-bundles-entry.ts",
       "types": "./dist/runtime-bundles-entry.d.ts",
       "default": "./dist/runtime-bundles-entry.js"
     },
     "./runtime-bundle-lookups": {
+      "openclinxr-source": "./src/runtime-bundle-lookups.ts",
       "types": "./dist/runtime-bundle-lookups.d.ts",
       "default": "./dist/runtime-bundle-lookups.js"
     },
     "./object-store": {
+      "openclinxr-source": "./src/object-store.ts",
       "types": "./dist/object-store.d.ts",
       "default": "./dist/object-store.js"
     },
     "./asset-writer": {
+      "openclinxr-source": "./src/asset-writer.ts",
       "types": "./dist/asset-writer.d.ts",
       "default": "./dist/asset-writer.js"
     },
     "./runtime-asset-review": {
+      "openclinxr-source": "./src/runtime-asset-review.ts",
       "types": "./dist/runtime-asset-review.d.ts",
       "default": "./dist/runtime-asset-review.js"
     },
     "./actor-posture": {
+      "openclinxr-source": "./src/actor-posture.ts",
       "types": "./dist/actor-posture.d.ts",
       "default": "./dist/actor-posture.js"
     },
     "./cast-asset-constants": {
+      "openclinxr-source": "./src/cast-asset-constants.ts",
       "types": "./dist/cast-asset-constants.d.ts",
       "default": "./dist/cast-asset-constants.js"
     },
     "./environment-zone-templates": {
+      "openclinxr-source": "./src/environment-zone-templates.ts",
       "types": "./dist/environment-zone-templates.d.ts",
       "default": "./dist/environment-zone-templates.js"
     },
     "./fixture-wall-mounting": {
+      "openclinxr-source": "./src/fixture-wall-mounting.ts",
       "types": "./dist/fixture-wall-mounting.d.ts",
       "default": "./dist/fixture-wall-mounting.js"
     },
     "./measured-station-geometry-freshness": {
+      "openclinxr-source": "./src/measured-station-geometry-freshness.ts",
       "types": "./dist/measured-station-geometry-freshness.d.ts",
       "default": "./dist/measured-station-geometry-freshness.js"
     },
     "./layout-variation": {
+      "openclinxr-source": "./src/layout-variation.ts",
       "types": "./dist/layout-variation.d.ts",
       "default": "./dist/layout-variation.js"
     },
     "./case-runtime-equipment": {
+      "openclinxr-source": "./src/case-runtime-equipment.ts",
       "types": "./dist/case-runtime-equipment.d.ts",
       "default": "./dist/case-runtime-equipment.js"
     },
     "./case-actor-placements": {
+      "openclinxr-source": "./src/case-actor-placements.ts",
       "types": "./dist/case-actor-placements.d.ts",
       "default": "./dist/case-actor-placements.js"
     },
     "./initial-scene-contents": {
+      "openclinxr-source": "./src/initial-scene-contents.ts",
       "types": "./dist/initial-scene-contents.d.ts",
       "default": "./dist/initial-scene-contents.js"
     },
     "./bedside-approach-path": {
+      "openclinxr-source": "./src/bedside-approach-path.ts",
       "types": "./dist/bedside-approach-path.d.ts",
       "default": "./dist/bedside-approach-path.js"
     },
     "./approach-executor": {
+      "openclinxr-source": "./src/approach-executor.ts",
       "types": "./dist/approach-executor.d.ts",
       "default": "./dist/approach-executor.js"
     },
     "./layout-solve": {
+      "openclinxr-source": "./src/layout-solve.ts",
       "types": "./dist/layout-solve.d.ts",
       "default": "./dist/layout-solve.js"
     },
     "./case-owned-scene-plan": {
+      "openclinxr-source": "./src/case-owned-scene-plan.ts",
       "types": "./dist/case-owned-scene-plan.d.ts",
       "default": "./dist/case-owned-scene-plan.js"
     },
     "./frozen-scene-replay": {
+      "openclinxr-source": "./src/frozen-scene-replay.ts",
       "types": "./dist/frozen-scene-replay.d.ts",
       "default": "./dist/frozen-scene-replay.js"
     },
     "./scene-plan-freeze": {
+      "openclinxr-source": "./src/scene-plan-freeze.ts",
       "types": "./dist/scene-plan-freeze.d.ts",
       "default": "./dist/scene-plan-freeze.js"
     },
     "./accepted-scene-plan-evidence": {
+      "openclinxr-source": "./src/accepted-scene-plan-evidence.ts",
       "types": "./dist/accepted-scene-plan-evidence.d.ts",
       "default": "./dist/accepted-scene-plan-evidence.js"
     },
     "./encounter-bundle-admission": {
+      "openclinxr-source": "./src/encounter-bundle-admission.ts",
       "types": "./dist/encounter-bundle-admission.d.ts",
       "default": "./dist/encounter-bundle-admission.js"
     },
     "./case-frozen-scene-plans": {
+      "openclinxr-source": "./src/case-frozen-scene-plans.ts",
       "types": "./dist/case-frozen-scene-plans.d.ts",
       "default": "./dist/case-frozen-scene-plans.js"
     },
     "./nurse-chest-stage": {
+      "openclinxr-source": "./src/nurse-chest-stage.ts",
       "types": "./dist/nurse-chest-stage.d.ts",
       "default": "./dist/nurse-chest-stage.js"
     }

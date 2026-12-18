@@ -5,10 +5,12 @@
   "type": "module",
   "exports": {
     ".": {
+      "openclinxr-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./actor-floor-composition": {
+      "openclinxr-source": "./src/actor-floor-composition.ts",
       "types": "./dist/actor-floor-composition.d.ts",
       "default": "./dist/actor-floor-composition.js"
     }

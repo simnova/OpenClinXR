@@ -5,30 +5,37 @@
   "type": "module",
   "exports": {
     ".": {
+      "openclinxr-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./case-owned-approach-runtime": {
+      "openclinxr-source": "./src/case-owned-approach-runtime.ts",
       "types": "./dist/case-owned-approach-runtime.d.ts",
       "default": "./dist/case-owned-approach-runtime.js"
     },
     "./mounted-approach-geometry": {
+      "openclinxr-source": "./src/mounted-approach-geometry.ts",
       "types": "./dist/mounted-approach-geometry.d.ts",
       "default": "./dist/mounted-approach-geometry.js"
     },
     "./station-bedside-approach": {
+      "openclinxr-source": "./src/station-bedside-approach.ts",
       "types": "./dist/station-bedside-approach.d.ts",
       "default": "./dist/station-bedside-approach.js"
     },
     "./fixed-timestep-clock": {
+      "openclinxr-source": "./src/fixed-timestep-clock.ts",
       "types": "./dist/fixed-timestep-clock.d.ts",
       "default": "./dist/fixed-timestep-clock.js"
     },
     "./locomotion-clip-playback": {
+      "openclinxr-source": "./src/locomotion-clip-playback.ts",
       "types": "./dist/locomotion-clip-playback.d.ts",
       "default": "./dist/locomotion-clip-playback.js"
     },
     "./manifest-motion-clip-playback": {
+      "openclinxr-source": "./src/manifest-motion-clip-playback.ts",
       "types": "./dist/manifest-motion-clip-playback.d.ts",
       "default": "./dist/manifest-motion-clip-playback.js"
     }

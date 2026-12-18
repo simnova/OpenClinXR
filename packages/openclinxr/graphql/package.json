@@ -5,14 +5,17 @@
   "type": "module",
   "exports": {
     ".": {
+      "openclinxr-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./client": {
+      "openclinxr-source": "./src/client.ts",
       "types": "./dist/client.d.ts",
       "default": "./dist/client.js"
     },
     "./documents": {
+      "openclinxr-source": "./src/documents.ts",
       "types": "./dist/documents.d.ts",
       "default": "./dist/documents.js"
     }

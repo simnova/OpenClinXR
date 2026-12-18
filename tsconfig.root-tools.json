@@ -3,6 +3,7 @@
   "compilerOptions": {
     "types": ["node"],
     "allowImportingTsExtensions": true,
+    "customConditions": ["openclinxr-source"],
     "noEmit": true
   },
   "include": [

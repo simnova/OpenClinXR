@@ -5,10 +5,12 @@
   "type": "module",
   "exports": {
     ".": {
+      "openclinxr-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./local": {
+      "openclinxr-source": "./src/local.ts",
       "types": "./dist/local.d.ts",
       "default": "./dist/local.js"
     }
