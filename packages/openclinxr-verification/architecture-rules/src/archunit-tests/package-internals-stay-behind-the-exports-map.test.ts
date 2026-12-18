@@ -19,11 +19,12 @@ import { packageInternalsImports } from "../checks/package-internals-imports.js"
  * files. Clause 2 is a shrink-only ratchet on the total (tests and tools), because the
  * remaining sites cannot move in one change. Lower the ceiling when a change removes some.
  *
- * PROBED 2026-12-17. Planted
+ * PROBED 2026-12-18 (surface S3 re-probe; the 2026-12-17 probe's 242 > 241 numbers predated
+ * the S1/S2 conversions that brought the count to the current ceiling). Planted
  * `import { resolvePoseBone } from "../../../asset-registry/src/pose-bone-resolver.js";` back
  * into `packages/openclinxr/motion-compiler/src/regions/region-anchors.ts`: clause 1 failed and
  * named the file, the specifier and `packages/openclinxr/asset-registry`, and clause 2 failed at
- * 242 > 241. Reverted: both green.
+ * 33 > 32 (the planted row over the `CEILING` below). Reverted: both green.
  *
  * NOT TESTED: imports through a `paths` alias or a bare specifier (TypeScript and Node enforce
  * the exports map there), a specifier built at runtime, a `require()` call, and files outside
