@@ -42,8 +42,7 @@
     "pnpm-workspace.yaml",
     "tsconfig.base.json",
     "tsconfig.archunit.json",
-    "tsconfig.ide.json",
-    "vitest.config.ts"
+    "tsconfig.ide.json"
   ],
   "globalEnv": [
     "CI",
@@ -133,6 +132,15 @@
     "dev": {
       "cache": false,
       "persistent": true
+    },
+    "//#test": {
+      "description": "Root-level tests (tools + spine unit) read the ROOT vitest.config.ts; package test tasks use their package-local configs, so the root config is an input here only, never global.",
+      "cache": false,
+      "inputs": [
+        "$TURBO_ROOT$/vitest.config.ts",
+        "$TURBO_ROOT$/tools/**"
+      ],
+      "outputs": []
     },
     "//#gen": {
       "description": "Runs @openclinxr/graphql generate (static SDL artifacts + graphql-codegen resolvers/client)",
