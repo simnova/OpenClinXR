@@ -26,7 +26,6 @@ export {
   parsePortalPreviewStart,
   updateExamineeLocomotionTrail,
   updatePortalTransitionEvidence,
-  updateReusableExteriorAnteroomVisibility,
 } from "./portal-trail.js";
 export {
   applyGeneratedHumanoidRoleSpecificPosture,

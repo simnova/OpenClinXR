@@ -62,7 +62,6 @@
       "JAW_TEETH_GAIN",
       "jawOpenRadiansForPhoneme",
       "MOUTH_OPEN_CAP",
-      "mapDialoguePhonemesToCues",
       "phonemesForText",
       "resolveMorphIndex"
     ],
@@ -70,7 +69,6 @@
       "ActorTurnPlayback",
       "ActorTurnPlaybackStartContext",
       "attachBakedCuesToSpeech",
-      "bakeLiveSttCueTrack",
       "buildPhonePlan",
       "createActorAudioRuntime",
       "initialDialogueTextForScenario",
@@ -91,7 +89,6 @@
       "applyGeneratedScalarVisemeToRoot",
       "applyJawOpenToRoot",
       "applyLipBoneRoundingToRoot",
-      "applyLipPurseToRoot",
       "applyNamedSpeechVisemes",
       "collectResolvedMorphTargets",
       "expressionWeightsForEmotion",

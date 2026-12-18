@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { connect, type SyncConnection } from "@openclinxr/xr-sync-client";
 import { afterEach, describe, expect, it } from "vitest";
-import { createEncounterServer, DEFAULT_READY_TIMEOUT_SECONDS, type EncounterServer } from "./index.js";
+import { createEncounterServer, type EncounterServer } from "./index.js";import { DEFAULT_READY_TIMEOUT_SECONDS } from "./phase-clock.js";
 
 // C15 RED (planted by root, 2026-10-30): the live exam session boots from the factory's exam blueprint.
 // Contract (names are the spec):

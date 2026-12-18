@@ -2,10 +2,10 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { Client } from "@colyseus/sdk";
 import {
-  connect,
   type AckResult,
-  type EncounterSnapshot,
   type IntentKind as ClientIntentKind,
+  connect,
+  type EncounterSnapshot,
   type IntentPayload,
   type IntentResult,
   type RejectResult,
@@ -15,15 +15,18 @@ import {
 } from "@openclinxr/xr-sync-client";
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  ENCOUNTER_ROOM_NAME,
   createEncounterServer,
-  type AckMessage,
   type EncounterServer,
-  type EncounterServerOptions,
   type IntentKind as ServerIntentKind,
+} from "./index.js";import {
+  type AckMessage,
+  ENCOUNTER_ROOM_NAME,
   type IntentMessage,
   type RejectMessage,
-} from "./index.js";
+} from "./room.js";
+import type {
+  EncounterServerOptions,
+} from "./server.js";
 
 // C1 HOST-ONLY tests: server in-process on port 0, real @openclinxr/xr-sync-client
 // over real websockets. No headset, no browser, no IWSDK.

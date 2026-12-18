@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { RecipeArtifactViewer } from "./recipe-graph-entry.js";
+import { RecipeArtifactViewer } from "./recipe-graph-viewer.js";
 
 const canvasMocks = vi.hoisted(() => ({ dispose: vi.fn() }));
 

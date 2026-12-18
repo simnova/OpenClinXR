@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stationPhaseOrder } from "./index.js";
+import { stationPhaseOrder } from "./phase-clock.js";
 
 // run-14: the station-0 encounter wait first polled a state that had already
 // rotated on (station 1 doorway at mark-ch1 end, station 2 closed at timeout).

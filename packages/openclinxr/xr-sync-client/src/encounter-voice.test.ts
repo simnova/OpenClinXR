@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { VoiceEngine, VoiceSink, VoiceSlot } from "./headset.js";
+import type { VoiceEngine, VoiceSink, VoiceSlot } from "./actor-voice.js";
 import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "./headset.js";
 
 // C30 RED: startEncounterSyncFromUrl speaks each captioned server turn through deps.voice AFTER the shell's play(),

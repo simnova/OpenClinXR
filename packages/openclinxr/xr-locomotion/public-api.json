@@ -25,8 +25,7 @@
       "recordHandSelectTraceLatency",
       "sampleRoomScalePose",
       "updateExamineeLocomotionTrail",
-      "updatePortalTransitionEvidence",
-      "updateReusableExteriorAnteroomVisibility"
+      "updatePortalTransitionEvidence"
     ]
   }
 }

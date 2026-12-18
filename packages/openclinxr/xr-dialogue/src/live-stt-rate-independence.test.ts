@@ -1,10 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
-import { bakeLiveSttCueTrack, type SttWord } from "./package-actor-turn.js";
+import { describe, expect, it } from "vitest";import { bakeLiveSttCueTrack } from "./live-stt-plan.js";
+import type { SttWord } from "./package-actor-turn.js";
 
 /**
  * Decode-rate independence (card tsk_9e638e9b4448672e).

@@ -1,7 +1,7 @@
 import { Mesh, PerspectiveCamera } from "three";
 import { beforeEach, describe, expect, it } from "vitest";
 import { wireStationPointerInteraction } from "./index.js";
-import type { StationClinicalTouchSource } from "./index.js";
+import type { StationClinicalTouchSource } from "./index-mod.js";
 
 /**
  * The desktop pointer ray is the path a HEADLESS capture drives, so a defect here is invisible in

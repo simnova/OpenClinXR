@@ -1,13 +1,14 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import type { StopClipPlaybackState } from "./index.js";
 import {
-  blendStopClipPlayback,
-  startStopClipPlayback,
   STOP_CROSSFADE_SECONDS,
-  STOP_PLAYING_FLAG,
-  updateStopPlayback,
 } from "./index.js";
+import type { StopClipPlaybackState } from "./stop-clip-playback-mod.js";import {
+  blendStopClipPlayback,
+  STOP_PLAYING_FLAG,
+  startStopClipPlayback,
+  updateStopPlayback,
+} from "./stop-clip-playback-mod.js";
 
 /**
  * The stop action is distance-driven: it starts at the entry clip time with timeScale 0, so

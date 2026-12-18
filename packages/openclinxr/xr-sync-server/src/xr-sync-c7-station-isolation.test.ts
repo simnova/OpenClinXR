@@ -1,11 +1,11 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Client } from "@colyseus/sdk";
 import { matchMaker } from "@colyseus/core";
+import { Client } from "@colyseus/sdk";
 import { connect, type SyncConnection } from "@openclinxr/xr-sync-client";
 import { afterEach, describe, expect, it } from "vitest";
-import { ENCOUNTER_ROOM_NAME, createEncounterServer, type EncounterServer } from "./index.js";
+import { createEncounterServer, type EncounterServer } from "./index.js";import { ENCOUNTER_ROOM_NAME } from "./room.js";
 
 // C7 isolation (authored by the C7 worker, 2026-10-30): a client join that
 // targets a non-first station without a server-issued reservation lands in

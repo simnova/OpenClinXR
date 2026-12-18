@@ -9,9 +9,6 @@
       "addReusableExteriorPreEncounterRoom",
       "addRoleSpecificHumanoidVisuals",
       "addScenarioSpecificClinicalSetDressing",
-      "addScenarioSpecificClinicalTeamCue",
-      "addScenarioSpecificFamilyCue",
-      "addScenarioSpecificPatientCue",
       "clinicalTouchResponseClipNamesForActor",
       "comparatorCaptureSubjectActorId",
       "configureSemanticRolePoseOverlay",
@@ -26,7 +23,6 @@
       "roleAnimationClipNamesForActor",
       "runtimeHumanoidVariantAssetPath",
       "selectedHumanoidSourceComparator",
-      "shouldShowProceduralHumanoidDetailCues",
       "suppressRuntimeDiagnosticOverlaysForSourceComparator",
       "tintGeneratedSceneMaterials"
     ]

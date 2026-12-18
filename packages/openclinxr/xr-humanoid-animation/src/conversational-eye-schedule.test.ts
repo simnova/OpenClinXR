@@ -1,10 +1,11 @@
 import {
   humanoidBlinkIntervalMs,
-  humanoidGazeBoutDurationMs,
   sampleHumanoidBlinkSchedule,
-  sampleHumanoidGazeBout,
 } from "@openclinxr/xr-humanoid-animation";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";import {
+  humanoidGazeBoutDurationMs,
+  sampleHumanoidGazeBout,
+} from "./conversational-eye-schedule.js";
 
 type HumanoidConversationEyeState = "talking" | "listening" | "rest";
 type HumanoidGazeBoutKind = "mutual" | "away";

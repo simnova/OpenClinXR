@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { runBrowserProbe } from "@openclinxr/xr-capacity/browser";
+import { runBrowserProbe } from "./probes.js";
+
 afterEach(() => vi.unstubAllGlobals());
 async function observe(value: string | null) {
   vi.stubGlobal("document", value === null ? undefined : { getElementById: () => ({ textContent: value }) });

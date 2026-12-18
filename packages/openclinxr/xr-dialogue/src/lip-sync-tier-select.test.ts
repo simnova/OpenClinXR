@@ -1,17 +1,18 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
 import type { ActorTurnPlan } from "@openclinxr/shared-schemas";
+import { describe, expect, it } from "vitest";
 import {
+  type ActorTurnExecutionArtifacts,
   digestActorTurnPlan,
   playIdentityBoundActorTurn,
-  type ActorTurnExecutionArtifacts,
-} from "./index.js";
-import {
+} from "./index.js";import {
   bakeLiveSttCueTrack,
+} from "./live-stt-plan.js";
+import {
   buildPhonePlan,
   type SttWord,
 } from "./package-actor-turn.js";

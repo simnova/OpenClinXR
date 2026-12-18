@@ -1,11 +1,13 @@
 import { createRecord } from '../../stage0/record.js';
 import type { Admission } from '../../stage0/shell.js';
 import type { DuplexAudioHandle, DuplexAudioOwnership, DuplexAudioRecord, PrepareDuplexAudioOptions } from '../audio/types.js';
-import { gradeStage1Run, normalizeAudioSettings } from '../grading/index.js';
+import { normalizeAudioSettings } from '../grading/audio.js';
+import { gradeStage1Run } from '../grading/run.js';
 import type { Stage1Record } from '../grading/types.js';
 import { attachBoundaries } from './boundary.js';
-import { createXrLifecycle } from './xr.js';
 import type { MediaAdmission, Stage1Configuration, Stage1Metadata } from './types.js';
+import { createXrLifecycle } from './xr.js';
+
 type Prepare = (options: PrepareDuplexAudioOptions) => Promise<DuplexAudioHandle>;
 const emptyOwnership = (): DuplexAudioOwnership => ({ factoryInvoked: false, created: { tracks: 0, contexts: 0, nodes: 0, ports: 0, oscillators: 0 }, remaining: { tracks: 0, contexts: 0, nodes: 0, ports: 0, oscillators: 0 } });
 export function createStage1(metadata: Stage1Metadata, purpose: 'readiness' | 'cohort', canvas: HTMLCanvasElement, prepareAudio: Prepare, onClosed: () => void = () => {}) {

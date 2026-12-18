@@ -1,21 +1,10 @@
 {
   "entrypoints": {
     ".": [
-      "AckMessage",
-      "DEFAULT_READY_TIMEOUT_SECONDS",
-      "ENCOUNTER_ROOM_NAME",
       "EncounterServer",
-      "EncounterServerOptions",
       "IntentKind",
-      "IntentMessage",
-      "RejectMessage",
-      "TopicAffect",
-      "createEncounterServer",
-      "stationPhaseOrder"
+      "createEncounterServer"
     ],
-    "./conversation-replay": [
-      "createReplayCaptionBank",
-      "replayConversationTrace"
-    ]
+    "./conversation-replay": []
   }
 }

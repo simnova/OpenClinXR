@@ -1,18 +1,17 @@
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { edChestPainScenario, scenarioDialogueSeedBank } from "@openclinxr/scenario-fixtures";
 import { connect, type SyncConnection } from "@openclinxr/xr-sync-client";
 import { afterEach, describe, expect, it } from "vitest";
-import { createEncounterServer, type EncounterServer } from "./index.js";
-import { C3_REPLY_TABLE } from "./room.js";
-import { CONVERSATION_TRACE_SCHEMA, replayConversationTrace } from "./conversation-trace.js";
 // Relative own-test binding (precedent: own-package tests bind through ./,
 // never the specifier): the website MN2 recompute is the sole specifier
 // consumer of the published ./conversation-replay subpath, so the entrypoint
 // stays single-class (evidence) and out of the mixed-class ceiling.
-import { replayConversationTrace as replayViaPublishedSubpath } from "./conversation-replay.js";
-import { createReplayCaptionBank as createBankViaPublishedSubpath } from "./conversation-replay.js";
-import { edChestPainScenario, scenarioDialogueSeedBank } from "@openclinxr/scenario-fixtures";
+import { CONVERSATION_TRACE_SCHEMA, replayConversationTrace, replayConversationTrace as replayViaPublishedSubpath } from "./conversation-trace.js";
+import { createEncounterServer, type EncounterServer } from "./index.js";
+import { createReplayCaptionBank as createBankViaPublishedSubpath } from "./replay-captions.js";
+import { C3_REPLY_TABLE } from "./room.js";
 
 // C4 RED (planted by root, 2026-10-30): each actor turn carries renderable
 // conversation content (cueId for audio/viseme playback, an emotion

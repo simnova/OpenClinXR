@@ -1,8 +1,8 @@
 import { Bone, BoxGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh } from "three";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readSelectedHumanoidSourceComparator, rebindHeadLockedTeeth } from "./generated-loaders.js";
-import { type AssetLoadingContext, addActorSpecificIdentityVariantCue, addRoleSpecificHumanoidVisuals, addScenarioSpecificClinicalTeamCue, addScenarioSpecificFamilyCue, addScenarioSpecificPatientCue, configureSemanticRolePoseOverlay, loadGeneratedEquipmentIntoSceneSlot, runtimeHumanoidVariantAssetPath, shouldShowProceduralHumanoidDetailCues, tintGeneratedSceneMaterials } from "./index.js";
-import { tintGeneratedMaterial } from "./material-tint.js";
+import { type AssetLoadingContext, addActorSpecificIdentityVariantCue, addRoleSpecificHumanoidVisuals, configureSemanticRolePoseOverlay, loadGeneratedEquipmentIntoSceneSlot, runtimeHumanoidVariantAssetPath, tintGeneratedSceneMaterials } from "./index.js";
+import { tintGeneratedMaterial } from "./material-tint.js";import { addScenarioSpecificClinicalTeamCue, addScenarioSpecificFamilyCue, addScenarioSpecificPatientCue, shouldShowProceduralHumanoidDetailCues } from "./role-visuals.js";
 
 type LoadSceneSlotOptions = Parameters<typeof loadGeneratedEquipmentIntoSceneSlot>[2];
 

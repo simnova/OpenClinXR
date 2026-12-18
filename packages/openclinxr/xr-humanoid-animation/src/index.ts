@@ -10,19 +10,14 @@ export {
   updateGeneratedHumanoidAnimations,
 } from "./animation-loop.js";
 export {
+  humanoidBlinkIntervalMs,
+} from "./conversational-eye-schedule.js";
+export {
   applyHumanoidMorphTargetCue,
   createHumanoidEmotionExpressionState,
   startHumanoidEmotionTransition,
   updateHumanoidEmotionExpression,
 } from "./face-rig.js";
-export {
-  humanoidBlinkIntervalMs,
-  humanoidGazeBoutDurationMs,
-  sampleHumanoidGazeBout,
-} from "./conversational-eye-schedule.js";
-export {
-  sampleHumanoidBlinkSchedule,
-} from "./isolated-eye-motion-entry.js";
 export {
   buildHumanoidSpeechEvidence,
   humanoidDialogueDurationMs,
@@ -31,6 +26,9 @@ export {
   orientHumanoidTowardGazeTarget,
   resolveHumanoidGazeTargetWorld,
 } from "./gaze-evidence.js";
+export {
+  sampleHumanoidBlinkSchedule,
+} from "./isolated-eye-motion-entry.js";
 export type {
   MouthGazePoseComparatorEvidenceRecord,
   RuntimeHumanoidActingCueEvidenceRecord,
@@ -40,12 +38,7 @@ export type {
  * (distance-driven, never mixer-integrated), morph the walk/stop weights across the entry
  * crossfade, and manage stopping entry, crossfade, exits, and the settle-blend.
  */
-export {
-  blendStopClipPlayback,
-  startStopClipPlayback,
-  STOP_PLAYING_FLAG,
-  updateStopPlayback,
-} from "./stop-clip-playback-mod.js";
+
 /** Walk-to-stop crossfade window in seconds: walk fades 1 to 0 while the stop fades 0 to 1. */
 export {
   STOP_CROSSFADE_SECONDS,
@@ -55,9 +48,7 @@ export {
  * approach type, which the frozen surface review keeps off the public surface: tests
  * fabricate exactly this.
  */
-export type {
-  StopClipPlaybackState,
-} from "./stop-clip-playback-mod.js";
+
 export type {
   GeneratedHumanoidAnimationSlot,
   HumanoidActingCueRecord,

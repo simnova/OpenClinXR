@@ -2,7 +2,6 @@
   "entrypoints": {
     ".": [
       "OwnedChain",
-      "SharedAttributeCarrier",
       "animatedTranslationBoneNames",
       "applyAndPlantSupineOnDeck",
       "applyGeneratedHumanoidClinicalIdlePosture",
@@ -19,13 +18,11 @@
       "measureHeadPillowGapMeters",
       "measurePelvisOnSeat",
       "measureSeatClearanceMeters",
-      "mpfbForearmIdleEuler",
       "plantSeatedPelvisOnSeat",
       "readBackSectionPlane",
       "readSupineTorsoWorldDeg",
       "reapplySupineHeadToStoredPillow",
       "resolveEffectiveVerticalOffsetMeters",
-      "resolveSharedAttributeRows",
       "sanitiseBoneName",
       "seatedRoleClipIsPlayable",
       "settleSupineOntoBackSection",

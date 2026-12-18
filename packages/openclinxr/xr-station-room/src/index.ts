@@ -1,10 +1,8 @@
 /** Public entry: keep-only re-exports. Implementation: ./index-mod.js */
 
-
 export type {
   StationActorSlotKind,
   StationActorStagingContext,
-  StationClinicalTouchSource,
 } from "./index-mod.js";
 export {
   actorNameplateLabel,

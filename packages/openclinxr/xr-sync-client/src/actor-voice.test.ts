@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createActorVoice, createEnvelopeCueBuilder, MESM_VOICE_IDS, resolveActorVoice, speechTextFromCaption, type VoiceEngine, type VoiceSink, type VoiceSlot } from "./headset.js";
+import { createActorVoice, createEnvelopeCueBuilder, MESM_VOICE_IDS, resolveActorVoice, speechTextFromCaption, type VoiceEngine, type VoiceSink, type VoiceSlot } from "./actor-voice.js";
 
 // C30 RED (lane manager, 2026-11-05): pure contract of the on-device actor voice (mesm-tts Heart in the shell).
 // Names are the spec. Cue shape matches the shell's PhonemeCue: { phoneme, atSecond, durationSeconds }.

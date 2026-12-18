@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  contactAtClipTime,
+} from "./fixed-timestep-clock.js";import {
   clampFrameDtSeconds,
   consumeFrameTime,
-  contactAtClipTime,
   createFixedTimestepClock,
   FIXED_SUBSTEP_SECONDS,
   interpolateSimScalar,
   isSingleSupportContact,
   MAX_SUBSTEPS_PER_FRAME,
   substepsForSchedule,
-} from "./fixed-timestep-clock.js";
+} from "./fixed-timestep-clock-mod.js";
 
 /**
  * Fixed-timestep actor-simulation clock, through the public entrypoint.

@@ -1,8 +1,8 @@
-import { compareRuns, evaluateRun, runFixtureCampaign, summarizeMetric, validateRunRecord } from "../index.js";
+import { compareRuns, evaluateRun, runFixtureCampaign, summarizeMetric } from "../index.js";import { validateRunRecord } from "../schema.js";
 import type { CapacityRun } from "../types.js";
-import { collectCapabilities, hashManifest, runAudioProbe, runBrowserProbe, type BrowserSuite, type CapabilityManifest } from "./probes.js";
+import { type CampaignPanel, mountCampaignPanel } from "./campaign-lab.js";
 import { browserIdentity } from "./identity.js";
-import { mountCampaignPanel, type CampaignPanel } from "./campaign-lab.js";
+import { type BrowserSuite, type CapabilityManifest, collectCapabilities, hashManifest, runAudioProbe, runBrowserProbe } from "./probes.js";
 import { labStyles } from "./styles.js";
 
 export const MAX_IMPORT_BYTES = 1024 * 1024;

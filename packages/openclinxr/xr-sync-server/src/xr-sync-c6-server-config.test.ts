@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { Client, type Room } from "@colyseus/sdk";
 import { connect, type SyncConnection } from "@openclinxr/xr-sync-client";
 import { afterEach, describe, expect, it } from "vitest";
-import { createEncounterServer, ENCOUNTER_ROOM_NAME, type EncounterServer } from "./index.js";
+import { createEncounterServer, type EncounterServer } from "./index.js";import { ENCOUNTER_ROOM_NAME } from "./room.js";
 
 // C6 server-config follow-up (2026-10-30): station timing and the trace
 // directory are PER-SERVER config, never client roomOptions. The room reads

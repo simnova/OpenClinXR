@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { gradeStage1Cohort, gradeStage1Run, normalizeAudioSettings, parseStage1Record } from "@openclinxr/xr-capacity/stage1/grading";
+import { normalizeAudioSettings } from "./audio.js";
+import { gradeStage1Cohort } from "./cohort.js";
 import { recordFixture, releaseFixture } from "./fixtures.test-support.js";
+import { parseStage1Record } from "./parse.js";
+import { gradeStage1Run } from "./run.js";
 
 describe("Stage1 pure scalar fixtures (no browser or hardware qualification)", () => {
   it("composes unchanged Stage0 policy with full causally broader audio proof", () => {

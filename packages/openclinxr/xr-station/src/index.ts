@@ -19,11 +19,8 @@ export {
   roomPropSuppressedByFixtureOwnership,
   stampSuppressedDeclaredEquipmentOntoFixtures,
 } from "./fixture-role-ownership.js";
-export type {
-  RoomPropClass,
-} from "./room-prop-classification.js";
+
 export {
-  classifyRoomProp,
   stampRoomPropAliasesOnEquipmentRoot,
 } from "./room-prop-classification.js";
 export type {
@@ -32,16 +29,12 @@ export type {
 export {
   buildRoomPropGroup,
 } from "./room-prop-geometry.js";
-export type {
-  RoomPropColourInput,
-} from "./room-prop-materials.js";
+
 export {
-  buildRoomPropMaterialColours,
   roomPropColourNumbers,
 } from "./room-prop-materials.js";
 export type {
   AssembledStationApiClient,
-  RemoteAssembledPhaseSyncResult,
 } from "./station-api-client.js";
 export {
   buildAssembledStationStartSessionInput,
@@ -53,7 +46,6 @@ export {
 } from "./station-architecture-fixtures.js";
 export {
   buildPatientChair,
-  isPatientChairSlotId,
   PATIENT_CHAIR_SEAT_HEIGHT_METERS,
 } from "./station-chair.js";
 export type {
@@ -72,25 +64,14 @@ export {
 } from "./station-environment.js";
 export {
   buildDeclaredEquipmentGeometry,
-  buildGenericClinicalEquipmentFallback,
   buildGltfEquipmentPlaceholderSlot,
   collectDeclaredEquipmentEvidenceFromScene,
   countEquipmentGeometry,
-  listDeclaredEquipmentBuilderArms,
   normalizeGltfEquipmentMount,
-  parametricEquipmentKindCount,
   planStationEquipmentMounts,
   REAL_EQUIPMENT_GLTF_BY_ID,
 } from "./station-equipment.js";
-export type {
-  ParametricCompositeMeasure,
-} from "./station-equipment-composite-measure.js";
-export {
-  measureParametricComposite,
-} from "./station-equipment-composite-measure.js";
-export {
-  inspectStationFixtureVocabulary,
-} from "./station-fixture-vocabulary-inspect.js";
+
 export type {
   StationInteriorLightingApplyResult,
   StationInteriorLightingVariantId,
@@ -113,9 +94,4 @@ export {
   STRETCHER_LENGTH_METERS,
   setStretcherInclineDegrees,
 } from "./station-stretcher.js";
-export type {
-  InitialVitalsValueClass,
-} from "./station-vitals.js";
-export {
-  classifyInitialVitalsRaw,
-} from "./station-vitals.js";
+

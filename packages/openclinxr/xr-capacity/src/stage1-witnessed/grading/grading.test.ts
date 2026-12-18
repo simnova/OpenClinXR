@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { recordFixture as oldRecord } from "../../stage1/grading/fixtures.test-support.js";
-import { gradeWitnessedCohort, gradeWitnessedRun, parseWitnessedStage1Record } from "@openclinxr/xr-capacity/stage1-witnessed/grading";
+import { gradeWitnessedCohort } from "./cohort.js";
 import { witnessedRecordFixture, witnessedReleaseFixture } from "./fixtures.test-support.js";
-import type { WitnessedStage1Record } from "@openclinxr/xr-capacity/stage1-witnessed/grading";
+import { parseWitnessedStage1Record } from "./parse.js";
+import { gradeWitnessedRun } from "./run.js";
+import type { WitnessedStage1Record } from "./types.js";
 
 function shiftTargets(r: WitnessedStage1Record, offset: number) {
   const a = r.audio!;

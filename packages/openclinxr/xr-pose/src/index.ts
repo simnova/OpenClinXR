@@ -16,7 +16,6 @@ export { boneIsOwned } from "./chain-ownership.js";
 export {
   applyGeneratedHumanoidClinicalIdlePosture,
   applyHumanoidJointRotationsByAlias,
-  mpfbForearmIdleEuler,
 } from "./clinical-idle-posture.js";
 export {
   holdSupinePlantFrame,
@@ -35,18 +34,12 @@ export {
   findBonesBySanitisedName,
   sanitiseBoneName,
 } from "./pose-bone-runtime.js";
+export type { RigIndex } from "./rig-index.js";
 export {
-  resolvePoseBoneCached,
   rigIndex,
   withRigIndex,
 } from "./rig-index.js";
-export type { RigIndex } from "./rig-index.js";
-export {
-  resolveSharedAttributeRows,
-} from "./shared-attribute-index-union.js";
-export type {
-  SharedAttributeCarrier,
-} from "./shared-attribute-index-union.js";
+
 export {
   applyPosturePose,
   plantSeatedPelvisOnSeat,

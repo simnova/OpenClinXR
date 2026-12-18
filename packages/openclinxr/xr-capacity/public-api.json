@@ -1,44 +1,25 @@
 {
   "entrypoints": {
     ".": [
-      "CAPACITY_LIMITS",
       "CapacityMetric",
       "CapacityRun",
-      "EvaluationContext",
       "HOST_LIMITS",
       "compareRuns",
       "evaluateRun",
-      "evaluateStopRules",
-      "makeFixtureCampaign",
       "makeMetric",
       "makeRun",
       "parseRunRecord",
       "planCampaign",
       "runFixtureCampaign",
       "runHostWorkloads",
-      "summarizeMetric",
-      "validateRunRecord"
+      "summarizeMetric"
     ],
     "./browser": [
-      "MAX_IMPORT_BYTES",
       "campaignOverlap",
-      "collectCapabilities",
-      "importCampaignJson",
-      "importRunJson",
-      "runBrowserProbe"
+      "importCampaignJson"
     ],
     "./browser/bootstrap": [],
-    "./stage1/grading": [
-      "gradeStage1Cohort",
-      "gradeStage1Run",
-      "normalizeAudioSettings",
-      "parseStage1Record"
-    ],
-    "./stage1-witnessed/grading": [
-      "WitnessedStage1Record",
-      "gradeWitnessedCohort",
-      "gradeWitnessedRun",
-      "parseWitnessedStage1Record"
-    ]
+    "./stage1/grading": [],
+    "./stage1-witnessed/grading": []
   }
 }

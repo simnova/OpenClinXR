@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { CAPACITY_LIMITS, HOST_LIMITS, compareRuns, evaluateRun, evaluateStopRules, makeFixtureCampaign, makeMetric, makeRun, parseRunRecord, planCampaign, runFixtureCampaign, runHostWorkloads, summarizeMetric, validateRunRecord } from "./index.js";
-import type { CapacityRun, EvaluationContext } from "./index.js";
+import { makeFixtureCampaign } from "./fixtures.js";
+import type { CapacityRun } from "./index.js";
+import { compareRuns, evaluateRun, HOST_LIMITS, makeMetric, makeRun, parseRunRecord, planCampaign, runFixtureCampaign, runHostWorkloads, summarizeMetric } from "./index.js";
+import { evaluateStopRules } from "./reducers.js";import { CAPACITY_LIMITS, validateRunRecord } from "./schema.js";import type { EvaluationContext } from "./types.js";
 
 function observedHost(): CapacityRun {
 	// Positive reducer-control only. Actual host execution is independently tested below.

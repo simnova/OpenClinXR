@@ -20,20 +20,21 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Group, MeshBasicMaterial, SkinnedMesh, Vector3, type Matrix4 } from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { buildPatientStretcher } from "@openclinxr/xr-station";
+import { Group, type Matrix4, MeshBasicMaterial, SkinnedMesh, Vector3 } from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { describe, expect, it } from "vitest";
-import {
-  applyAndPlantSupineOnDeck,
-  measureBackToDeckGap,
-  reapplySupineHeadToStoredPillow,
-  resolveSharedAttributeRows,
-} from "./index.js";
 import {
   buildPair,
   type RowXYZ,
 } from "./__fixtures__/shared-accessor-rows.js";
+import {
+  applyAndPlantSupineOnDeck,
+  measureBackToDeckGap,
+  reapplySupineHeadToStoredPillow,
+} from "./index.js";import {
+  resolveSharedAttributeRows,
+} from "./shared-attribute-index-union.js";
 
 const GARMENT_A = "openclinxr_real_garment_test_gown_A";
 const GARMENT_B = "openclinxr_real_garment_test_gown_B";

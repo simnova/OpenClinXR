@@ -8,5 +8,4 @@
  * runs production code, never a reimplementation. The root entrypoint is
  * unchanged (root export delta 0).
  */
-export { replayConversationTrace } from "./conversation-trace.js";
-export { createReplayCaptionBank } from "./replay-captions.js";
+

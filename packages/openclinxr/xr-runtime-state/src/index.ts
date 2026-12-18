@@ -6,11 +6,6 @@
  * from what the tree actually consumes, then proved by `pnpm packages:typecheck:agent`.
  */
 
-export {
-  bodyDirectionWithinAllowance,
-  composedIdleBodyHeading,
-  IDLE_BODY_DIRECTION_ALLOWANCE_RADIANS,
-} from "./composed-body-direction-mod.js";
 export type {
   GeneratedDriveScalarInput,
   GeneratedDriveScalarValue,
@@ -135,14 +130,7 @@ export {
   viewLearnerCanonicalExamPhase,
   xrExperienceModeEvidence,
 } from "./runtime-state.js";
-export {
-  authoredSafetyCriticalTraceTagsForScenario,
-  authoredTraceTagsForScenario,
-  deriveRuntimeTraceActionTagsFromBundle,
-  deriveScenarioTraceActionTags,
-  resolveRemoteActorTurnForTraceTag,
-  scenarioActorIdsForScenario,
-} from "./scenario-conversation-surface.js";
+
 export {
   supportedActorPlacementPosition,
 } from "./supported-actor-placement.js";

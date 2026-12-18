@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
 import {
   resolveSharedAttributeRows,
   type SharedAttributeCarrier,
-} from "./index.js";
+} from "./shared-attribute-index-union.js";
 
 function carrier(
   set: unknown,

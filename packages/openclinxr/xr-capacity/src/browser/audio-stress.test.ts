@@ -1,6 +1,6 @@
-import { runBrowserProbe } from "@openclinxr/xr-capacity/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { startAudioStress } from "../entrypoints/browser-probes.js";
+import { runBrowserProbe } from "./probes.js";
 
 function report(overrides: Record<string, unknown> = {}) {
   return { type: "window", blocks: 32, frames: 4096, windowBlocks: 32, windowFrames: 4096, sampleRate: 48000, renderFrame: 3968, renderTime: 3968 / 48000, discontinuities: 0, maxGapFrames: 0, minQuantum: 128, maxQuantum: 128, energy: 1, ...overrides };
@@ -173,7 +173,6 @@ describe("AudioWorklet counters and evidence grain", () => {
     await handle.stop();
   });
 });
-
 
 describe("microphone setup deadline", () => {
   it("bounds an ignored permission request and releases its eventual grant", async () => {

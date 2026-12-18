@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  IDLE_BODY_DIRECTION_ALLOWANCE_RADIANS,
   bodyDirectionWithinAllowance,
   composedIdleBodyHeading,
-} from "./index.js";
+  IDLE_BODY_DIRECTION_ALLOWANCE_RADIANS,
+} from "./composed-body-direction-mod.js";
 
 /**
  * The defect: `actor.rotation.y = Math.sin(now / 900) * 0.12` (apps/ui-xr/src/main.ts:3485).

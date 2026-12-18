@@ -1,7 +1,7 @@
 import { Client } from "@colyseus/sdk";
 import { connect, type SyncConnection } from "@openclinxr/xr-sync-client";
 import { afterEach, describe, expect, it } from "vitest";
-import { ENCOUNTER_ROOM_NAME, createEncounterServer, type EncounterServer } from "./index.js";
+import { createEncounterServer, type EncounterServer } from "./index.js";import { ENCOUNTER_ROOM_NAME } from "./room.js";
 
 // C3 RED (planted by root, 2026-10-30): the server drives the actor's turn.
 // Learner utterance-start/utterance-end are the only turn inputs. On

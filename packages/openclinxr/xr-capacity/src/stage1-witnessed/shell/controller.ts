@@ -1,12 +1,13 @@
 import { createRecord } from '../../stage0/record.js';
 import type { Admission } from '../../stage0/shell.js';
-import type { WitnessedAudioHandle, DuplexAudioOwnership, WitnessedAudioRecord, PrepareWitnessedAudioOptions } from '../audio/types.js';
-import { gradeWitnessedRun } from '../grading/index.js';
 import { normalizeAudioSettings } from '../../stage1/grading/audio.js';
-import type { WitnessedStage1Record } from '../grading/types.js';
 import { attachBoundaries } from '../../stage1/shell/boundary.js';
 import { createXrLifecycle } from '../../stage1/shell/xr.js';
+import type { DuplexAudioOwnership, PrepareWitnessedAudioOptions, WitnessedAudioHandle, WitnessedAudioRecord } from '../audio/types.js';
+import { gradeWitnessedRun } from '../grading/run.js';
+import type { WitnessedStage1Record } from '../grading/types.js';
 import type { MediaAdmission, WitnessedStage1Configuration, WitnessedStage1Metadata } from './types.js';
+
 type Prepare = (options: PrepareWitnessedAudioOptions) => Promise<WitnessedAudioHandle>;
 const emptyOwnership = (): DuplexAudioOwnership => ({ factoryInvoked: false, created: { tracks: 0, contexts: 0, nodes: 0, ports: 0, oscillators: 0 }, remaining: { tracks: 0, contexts: 0, nodes: 0, ports: 0, oscillators: 0 } });
 export function createWitnessedStage1(metadata: WitnessedStage1Metadata, purpose: 'readiness' | 'cohort', canvas: HTMLCanvasElement, prepareAudio: Prepare, onClosed: () => void = () => {}) {

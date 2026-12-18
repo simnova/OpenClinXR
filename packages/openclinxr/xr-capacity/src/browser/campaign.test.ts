@@ -1,9 +1,11 @@
-import { describe, expect, it } from "vitest";
-import { evaluateRun, makeRun, makeMetric, parseRunRecord } from "../index.js";
-import { afterEach, vi } from "vitest";
-import { runBrowserProbe } from "@openclinxr/xr-capacity/browser";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { evaluateRun, makeMetric, makeRun, parseRunRecord } from "../index.js";
+import { runBrowserProbe } from "./probes.js";
+
 afterEach(() => vi.unstubAllGlobals());
-import { importCampaignJson, campaignOverlap } from "@openclinxr/xr-capacity/browser";
+
+import { campaignOverlap, importCampaignJson } from "@openclinxr/xr-capacity/browser";
+
 type SecureCampaign = ReturnType<typeof importCampaignJson>;
 function fixture(): SecureCampaign {
   const metric = (id: string, values: [number, number][], semantic: "cpu-duration" | "audio-software" | "asset-duration" | "network-rtt" | "counter" = "counter", kind: "measured" | "proxy" = "measured") => makeMetric({ id, semantic, kind, unit: semantic === "counter" ? "count" : "ms", samples: values.map(([at, value]) => ({ at, value, valid: true })), clockDomain: "browser-monotonic", granularity: id.startsWith("audio.") ? "aggregate-window" : id === "campaign.render-cpu-submission" ? "per-frame" : "event", windowMs: id.startsWith("audio.") ? 85 : null, transportState: semantic === "network-rtt" ? "connected" : "not-applicable", source: { tool: id.startsWith("audio.") ? "AudioWorkletProcessor.currentFrame-window" : id.startsWith("transport.") ? "capacity-browser-transport" : "capacity-campaign-scene", version: "1", processId: "page" } });

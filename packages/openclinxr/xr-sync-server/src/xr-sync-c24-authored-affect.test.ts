@@ -1,10 +1,10 @@
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { clinicKneePainScenario, edChestPainScenario, scenarioDialogueSeedBank, type DialogueFixtureSeed } from "@openclinxr/scenario-fixtures";
+import { clinicKneePainScenario, type DialogueFixtureSeed, edChestPainScenario, scenarioDialogueSeedBank } from "@openclinxr/scenario-fixtures";
 import { connect, type SyncConnection } from "@openclinxr/xr-sync-client";
 import { afterEach, describe, expect, it } from "vitest";
-import { createEncounterServer, type EncounterServer, type TopicAffect } from "./index.js";
+import { createEncounterServer, type EncounterServer } from "./index.js";import type { TopicAffect } from "./topic-answers.js";
 
 // C24 RED (planted by the lane manager, 2026-11-05): a seed's authored `affect` sets the answering actor's emotion.
 // Contract (names are the spec):

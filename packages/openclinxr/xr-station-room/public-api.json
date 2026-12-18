@@ -3,7 +3,6 @@
     ".": [
       "StationActorSlotKind",
       "StationActorStagingContext",
-      "StationClinicalTouchSource",
       "StationRoomResult",
       "actorNameplateLabel",
       "applyStagedPatientRootTransform",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GazeView } from "./addressed-actor.js";
-import { downsampleToPcm16, pcmRms, type EncounterSyncEvidence, startEncounterSyncFromUrl } from "./headset.js";
+import { type EncounterSyncEvidence, startEncounterSyncFromUrl } from "./headset.js";import { downsampleToPcm16, pcmRms } from "./speech-pcm.js";
 
 // C33 RED: the learner speaks into the headset. Contract (names are the spec):
 //   headset.ts exports downsampleToPcm16(chunks: Float32Array[], sourceRate: number): Int16Array  (16 kHz mono, linear resample by

@@ -2,10 +2,11 @@ import { Client } from "@colyseus/sdk";
 import { connect, type EncounterSnapshot, type SyncConnection } from "@openclinxr/xr-sync-client";
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  ENCOUNTER_ROOM_NAME,
   createEncounterServer,
   type EncounterServer,
-} from "./index.js";
+} from "./index.js";import {
+  ENCOUNTER_ROOM_NAME,
+} from "./room.js";
 
 // C2 probe coverage: roomOptions actor provisioning and read-only probe stats.
 // Additive to C1; C1 defaults (no options) are unchanged and covered by the C1 suite.

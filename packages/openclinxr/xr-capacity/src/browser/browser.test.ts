@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { evaluateRun, makeMetric, makeRun } from "../index.js";
-import { collectCapabilities, importRunJson, MAX_IMPORT_BYTES, runBrowserProbe } from "@openclinxr/xr-capacity/browser";
+import { importRunJson, MAX_IMPORT_BYTES } from "./lab.js";
+import { collectCapabilities, runBrowserProbe } from "./probes.js";
 
 function graphics() {
   const noop = vi.fn(); const dispose = vi.fn(); const draw = vi.fn();
