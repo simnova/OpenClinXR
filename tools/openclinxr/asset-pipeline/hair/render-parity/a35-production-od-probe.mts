@@ -473,8 +473,11 @@ const runOd = async (fieldId: string, originId: string, grid: Grid, dir: V3, opt
   return out;
 };
 const angleDeg = (a: V3, b: V3): number => {
-  const d = Math.min(1, Math.max(-1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]));
-  return (Math.acos(d) * 180) / Math.PI;
+  // atan2 form: acos(dot) near 1 amplifies float32 length error into ~0.02deg noise.
+  const cx = a[1] * b[2] - a[2] * b[1], cy = a[2] * b[0] - a[0] * b[2], cz = a[0] * b[1] - a[1] * b[0];
+  const cross = Math.hypot(cx, cy, cz);
+  const dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  return (Math.atan2(cross, dot) * 180) / Math.PI;
 };
 
 for (const a of actors) {
@@ -535,10 +538,15 @@ for (const a of actors) {
     const dirRFixedRgba = await runPassRgba(`${a.slug}-runtime`, `${a.slug}-runtime`, a.gridR, dirF, { entry: 0, outDir: true, float32: true });
     const dirRBrokenRgba = await runPassRgba(`${a.slug}-runtime`, `${a.slug}-runtime-local`, a.gridR, dirF, { entry: 1, outDir: true, l2f, float32: true });
     const finalDirAt = (rgba: number[], k: number): V3 => [rgba[k * 4] as number, rgba[k * 4 + 1] as number, rgba[k * 4 + 2] as number];
+    // GPU uniforms are float32: the production-expected dir is the float32
+    // rounding of dirF (renormalised), not the float64 CPU value.
+    const dirF32raw: V3 = [Math.fround(dirF[0]), Math.fround(dirF[1]), Math.fround(dirF[2])];
+    const l32 = Math.hypot(dirF32raw[0], dirF32raw[1], dirF32raw[2]) || 1;
+    const dirF32: V3 = [dirF32raw[0] / l32, dirF32raw[1] / l32, dirF32raw[2] / l32];
     const angStats = (rgba: number[]): { max: number; median: number; p95: number; worstK: number; worstDir: V3 } => {
       const errs: number[] = [];
       let wk = -1;
-      for (let k = 0; k < SAMPLES; k++) { const e = angleDeg(finalDirAt(rgba, k), dirF); errs.push(e); if (wk < 0 || e > errs[wk]!) wk = k; }
+      for (let k = 0; k < SAMPLES; k++) { const e = angleDeg(finalDirAt(rgba, k), dirF32); errs.push(e); if (wk < 0 || e > errs[wk]!) wk = k; }
       const s = [...errs].sort((x, y) => x - y);
       const q = (f: number): number => s[Math.min(s.length - 1, Math.max(0, Math.ceil(f * s.length) - 1))] as number;
       return { max: q(1), median: q(0.5), p95: q(0.95), worstK: wk, worstDir: finalDirAt(rgba, wk) };
@@ -551,7 +559,7 @@ for (const a of actors) {
     const truncH = truncatedCount(a, a.gridH, a.originsH, dirF);
     const truncR = truncatedCount(a, a.gridR, a.originsR, dirF);
     perDir[`cluster${di}`] = {
-      dirWorld: a.dirsW[di], dirFrame: dirF, dirLocalEquivalent: dirLx, n: SAMPLES, finite,
+      dirWorld: a.dirsW[di], dirFrame: dirF, dirFrameFloat32: dirF32, dirLocalEquivalent: dirLx, n: SAMPLES, finite,
       finalDirAngularErrDeg: {
         harnessFrameEntryMax: angH, runtimeFixedMax: angRF, runtimeBrokenMax: angRB,
         runtimeProductionMax: MODE === "broken" ? angRB : angRF, limit: 0.01,
