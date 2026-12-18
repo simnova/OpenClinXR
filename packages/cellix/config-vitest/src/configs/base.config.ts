@@ -21,6 +21,10 @@ export function createDefaultTypecheckConfig() {
 
 export const baseConfig = defineConfig({
   test: {
+    // Vitest 5 defaults clearMocks on (v4: off). This suite was written under
+    // v4 semantics (mock history may span tests in a file); keep the previous
+    // behaviour explicitly rather than rewriting hundreds of tests.
+    clearMocks: false,
     coverage: {
       provider: "v8",
       reporter: ["text", "lcov"],
