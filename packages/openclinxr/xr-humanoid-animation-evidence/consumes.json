@@ -1,0 +1,78 @@
+[
+  {
+    "provider": "@cellix/config-vitest",
+    "entrypoint": "./node",
+    "names": [
+      {
+        "name": "nodeConfig",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/xr-humanoid-animation",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "GeneratedHumanoidAnimationSlot",
+        "kind": "type"
+      },
+      {
+        "name": "HumanoidActingCueRecord",
+        "kind": "type"
+      },
+      {
+        "name": "HumanoidAnimationObserver",
+        "kind": "type"
+      },
+      {
+        "name": "HumanoidAnimationRuntimeContext",
+        "kind": "type"
+      },
+      {
+        "name": "HumanoidDialogueEmotionContext",
+        "kind": "type"
+      },
+      {
+        "name": "HumanoidDialogueGazeTarget",
+        "kind": "type"
+      },
+      {
+        "name": "HumanoidEmotionExpressionState",
+        "kind": "type"
+      },
+      {
+        "name": "HumanoidExpressionWeights",
+        "kind": "type"
+      },
+      {
+        "name": "HumanoidSpeechPlayback",
+        "kind": "type"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/xr-runtime-state",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "HumanoidSpeechEvidence",
+        "kind": "type"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/xr-scene",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "applyRealGarmentEvidenceSurfaces",
+        "kind": "runtime"
+      },
+      {
+        "name": "sleeveDeformCueForAssetPath",
+        "kind": "runtime"
+      }
+    ]
+  }
+]

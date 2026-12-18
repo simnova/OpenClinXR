@@ -52,7 +52,6 @@
     "@openclinxr/xr-dialogue": "workspace:*",
     "@openclinxr/xr-pose": "workspace:*",
     "@openclinxr/xr-runtime-state": "workspace:*",
-    "@openclinxr/xr-scene": "workspace:*",
     "three": "catalog:"
   },
   "devDependencies": {

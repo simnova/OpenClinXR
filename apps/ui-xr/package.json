@@ -24,6 +24,7 @@
     "@openclinxr/xr-dialogue": "workspace:*",
     "@openclinxr/xr-exam-flow": "workspace:*",
     "@openclinxr/xr-humanoid-animation": "workspace:*",
+    "@openclinxr/xr-humanoid-animation-evidence": "workspace:*",
     "@openclinxr/xr-locomotion": "workspace:*",
     "@openclinxr/xr-pose": "workspace:*",
     "@openclinxr/xr-runtime-state": "workspace:*",

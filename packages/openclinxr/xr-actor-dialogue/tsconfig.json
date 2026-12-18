@@ -40,6 +40,9 @@
       "path": "../xr-humanoid-animation"
     },
     {
+      "path": "../xr-humanoid-animation-evidence"
+    },
+    {
       "path": "../xr-runtime-state"
     },
     {

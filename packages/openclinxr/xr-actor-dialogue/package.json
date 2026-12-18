@@ -22,6 +22,7 @@
     "@openclinxr/scenario-fixtures": "workspace:*",
     "@openclinxr/xr-dialogue": "workspace:*",
     "@openclinxr/xr-humanoid-animation": "workspace:*",
+    "@openclinxr/xr-humanoid-animation-evidence": "workspace:*",
     "@openclinxr/xr-runtime-state": "workspace:*",
     "@openclinxr/xr-trace-readiness": "workspace:*"
   },

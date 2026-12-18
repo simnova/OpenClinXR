@@ -180,7 +180,13 @@
       {
         "name": "stationIdForSceneClosureScenario",
         "kind": "runtime"
-      },
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/asset-registry",
+    "entrypoint": "./scene-plan-disk-verification",
+    "names": [
       {
         "name": "verifyCommittedScenePlanAgainstDisk",
         "kind": "runtime"
@@ -975,10 +981,6 @@
         "kind": "runtime"
       },
       {
-        "name": "buildHumanoidSpeechEvidence",
-        "kind": "runtime"
-      },
-      {
         "name": "createHumanoidEmotionExpressionState",
         "kind": "runtime"
       },
@@ -1027,10 +1029,6 @@
         "kind": "runtime"
       },
       {
-        "name": "MouthGazePoseComparatorEvidenceRecord",
-        "kind": "type"
-      },
-      {
         "name": "orientHumanoidEyeFocusCue",
         "kind": "runtime"
       },
@@ -1041,10 +1039,6 @@
       {
         "name": "resolveHumanoidGazeTargetWorld",
         "kind": "runtime"
-      },
-      {
-        "name": "RuntimeHumanoidActingCueEvidenceRecord",
-        "kind": "type"
       },
       {
         "name": "sampleHumanoidBlinkSchedule",
@@ -1061,6 +1055,28 @@
       {
         "name": "updateHumanoidEmotionExpression",
         "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/xr-humanoid-animation-evidence",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "buildHumanoidSpeechEvidence",
+        "kind": "runtime"
+      },
+      {
+        "name": "createHumanoidAnimationEvidenceObserver",
+        "kind": "runtime"
+      },
+      {
+        "name": "MouthGazePoseComparatorEvidenceRecord",
+        "kind": "type"
+      },
+      {
+        "name": "RuntimeHumanoidActingCueEvidenceRecord",
+        "kind": "type"
       }
     ]
   },

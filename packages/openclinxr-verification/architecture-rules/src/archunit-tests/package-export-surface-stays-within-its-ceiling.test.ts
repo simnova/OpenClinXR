@@ -23,7 +23,9 @@ import {
  * another lane (FORBID in the S3 brief), so no name was removed from it here.
  * Surface S4 (2026-12-18) then split rest's scenario-promotion harness (12 names, 756 src
  * lines) into the new `@openclinxr/rest-promotion-harness` side-car: rest 99 → 87, harness
- * ceiling 12. No other ceiling changed.
+ * ceiling 12. Surface S6 (2026-12-18) split xr-humanoid-animation's evidence writers
+ * (3 names) into `@openclinxr/xr-humanoid-animation-evidence` (ceiling 4) and lowered
+ * xr-humanoid-animation 40 → 38 (the `HumanoidAnimationObserver` port type replaces them).
  *
  * PROBED 2026-12-18. Appended `export const s3ProbeDummyExport = 1;` to
  * `packages/openclinxr/telemetry/src/index.ts`: this test failed with
@@ -101,7 +103,8 @@ const CEILINGS: Readonly<Record<string, number>> = {
   "@openclinxr/xr-capture-evidence": 29,
   "@openclinxr/xr-dialogue": 110,
   "@openclinxr/xr-exam-flow": 16,
-  "@openclinxr/xr-humanoid-animation": 40,
+  "@openclinxr/xr-humanoid-animation": 38,
+  "@openclinxr/xr-humanoid-animation-evidence": 4,
   "@openclinxr/xr-locomotion": 25,
   "@openclinxr/xr-pose": 31,
   "@openclinxr/xr-runtime-state": 118,

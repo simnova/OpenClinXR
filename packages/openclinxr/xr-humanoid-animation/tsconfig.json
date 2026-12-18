@@ -34,9 +34,6 @@
     },
     {
       "path": "../xr-runtime-state"
-    },
-    {
-      "path": "../xr-scene"
     }
   ]
 }

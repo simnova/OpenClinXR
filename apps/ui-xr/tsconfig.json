@@ -66,6 +66,9 @@
       "path": "../../packages/openclinxr/xr-humanoid-animation"
     },
     {
+      "path": "../../packages/openclinxr/xr-humanoid-animation-evidence"
+    },
+    {
       "path": "../../packages/openclinxr/xr-locomotion"
     },
     {

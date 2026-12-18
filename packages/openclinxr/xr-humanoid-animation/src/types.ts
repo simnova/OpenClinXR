@@ -197,4 +197,43 @@ export type HumanoidAnimationRuntimeContext = {
   recordActingCueEvidence: (actorCues: HumanoidActingCueRecord[]) => void;
   writeActingCueEvidence?: ((record: Record<string, unknown>) => void) | undefined;
   writeComparatorEvidenceRecord?: ((record: Record<string, unknown>) => void) | undefined;
+  /**
+   * Optional evidence observer port (surface S6). Core calls it at the exact
+   * points where it used to call the evidence writers directly; the
+   * `@openclinxr/xr-humanoid-animation-evidence` side-car implements it.
+   * Absent means no evidence writes — the animation runtime is unchanged.
+   */
+  animationObserver?: HumanoidAnimationObserver | undefined;
+};
+
+/**
+ * The port core owns for speech/comparator EVIDENCE (surface S6). Samples carry
+ * exactly what the former in-core evidence writers received, so an observer
+ * implementation reproduces the same window records and capture-mode garment
+ * tagging where a composition root registers it. Core never imports the
+ * implementation; verification depends on core, never the reverse.
+ */
+export type HumanoidAnimationObserver = {
+  onSpeechFrame?: (sample: {
+    speech: HumanoidSpeechPlayback;
+    viseme: string;
+    openness: number;
+    expressionState: HumanoidEmotionExpressionState;
+    eyeMotion: HumanoidEyeMotionMetrics;
+    effWeights: HumanoidExpressionWeights;
+    activeDialogueTurnRef: unknown;
+    liveSource: "live_blueprint_dialogue_emotion_source" | undefined;
+    nowMs: number;
+    roundWeights: (weights: HumanoidExpressionWeights) => HumanoidExpressionWeights;
+  }) => void;
+  onMouthGazePoseComparator?: (sample: {
+    ctx: HumanoidAnimationRuntimeContext;
+    slot: GeneratedHumanoidAnimationSlot;
+    speech: HumanoidSpeechPlayback;
+    viseme: string;
+    openness: number;
+    expressionState: HumanoidEmotionExpressionState;
+    nowMs: number;
+    roundWeights: (weights: HumanoidExpressionWeights) => HumanoidExpressionWeights;
+  }) => void;
 };

@@ -104,7 +104,6 @@ import {
 } from "@openclinxr/xr-exam-flow";
 import {
   applyHumanoidMorphTargetCue as applyPackageHumanoidMorphTargetCue,
-  buildHumanoidSpeechEvidence as buildPackageHumanoidSpeechEvidence,
   createHumanoidEmotionExpressionState as createPackageHumanoidEmotionExpressionState,
   isGeneratedRuntimeDrive as isPackageGeneratedRuntimeDrive,
   orientHumanoidEyeFocusCue as orientPackageHumanoidEyeFocusCue,
@@ -118,13 +117,17 @@ import {
   type HumanoidExpressionEmotion as PackageHumanoidExpressionEmotion,
   type HumanoidExpressionWeights as PackageHumanoidExpressionWeights,
   type HumanoidSpeechPlayback as PackageHumanoidSpeechPlayback,
-  type MouthGazePoseComparatorEvidenceRecord as PackageMouthGazePoseComparatorEvidenceRecord,
-  type RuntimeHumanoidActingCueEvidenceRecord as PackageRuntimeHumanoidActingCueEvidenceRecord,
   resolveHumanoidGazeTargetWorld as resolvePackageHumanoidGazeTargetWorld,
   startHumanoidEmotionTransition as startPackageHumanoidEmotionTransition,
   updateGeneratedHumanoidAnimations as updatePackageGeneratedHumanoidAnimations,
   updateHumanoidEmotionExpression as updatePackageHumanoidEmotionExpression,
 } from "@openclinxr/xr-humanoid-animation";
+import {
+  buildHumanoidSpeechEvidence as buildPackageHumanoidSpeechEvidence,
+  createHumanoidAnimationEvidenceObserver as createPackageHumanoidAnimationEvidenceObserver,
+  type MouthGazePoseComparatorEvidenceRecord as PackageMouthGazePoseComparatorEvidenceRecord,
+  type RuntimeHumanoidActingCueEvidenceRecord as PackageRuntimeHumanoidActingCueEvidenceRecord,
+} from "@openclinxr/xr-humanoid-animation-evidence";
 import { createFixedClockFrameState, stepFixedClockFrame } from "@openclinxr/xr-humanoid-animation/fixed-timestep-clock";
 import { playManifestMotionClip } from "./motion-manifest-motion-address.js";
 
@@ -1277,6 +1280,7 @@ const humanoidAnimationContext: PackageHumanoidAnimationRuntimeContext = {
   visemeTimelineComparatorEvidencePresent: (slot: PackageGeneratedHumanoidAnimationSlot) => Boolean(slot.root.userData["openClinXrVisemeTimelineComparatorEvidence"]),
   emotionTransitionCuePresent: (slot: PackageGeneratedHumanoidAnimationSlot) => Boolean(slot.root.userData["openClinXrEmotionExpressionTransitionCue"]),
   currentSpeechEvidence: () => window.__openClinXrHumanoidSpeechEvidence ?? undefined,
+  animationObserver: createPackageHumanoidAnimationEvidenceObserver(),
   recordActingCueEvidence: (actorCues: PackageHumanoidActingCueRecord[]) => {
     window.__openClinXrRuntimeHumanoidActingCueEvidence = {
       source: "window.__openClinXrRuntimeHumanoidActingCueEvidence",
@@ -1307,7 +1311,13 @@ const actorDialogueStore = createActorDialogueStore({
   speechEvidence: () => window.__openClinXrHumanoidSpeechEvidence ?? undefined,
   writeSpeechEvidence: (evidence) => { window.__openClinXrHumanoidSpeechEvidence = evidence; },
   ensureMissingActorSpeechEvidence: () => {
-    window.__openClinXrHumanoidSpeechEvidence ??= buildHumanoidSpeechEvidence(null, null, null, [], [], null);
+    window.__openClinXrHumanoidSpeechEvidence ??= buildPackageTraceHumanoidSpeechEvidence(
+      {
+        buildEvidence: (a, b, c, d, e, f, g, h) =>
+          buildPackageHumanoidSpeechEvidence(a, b, c, d, e, f, g as unknown as PackageHumanoidDialogueEmotionContext | undefined, h),
+      },
+      null, null, null, [], [], null,
+    );
   },
   writeAdaptiveEvidence: (evidence) => { window.__openClinXrPedsAdaptiveDialogueEvidence = evidence; },
   fallbackTurns: () => pedsActorPlayerRuntimeTurns(),
@@ -4662,41 +4672,6 @@ if (isEncounterSyncSearch(window.location.search)) void import("@openclinxr/xr-s
   register: (payload, tag) => { const parsed = liveActorTurnFromPayload(payload); return parsed ? registerLiveActorTurn(parsed.plan, parsed.execution, tag) : undefined; },
   play: (actorId, caption, emotion) => { dialogueLine.textContent = caption; triggerHumanoidDialogue(actorId, caption, { kind: "learner_camera", actorId: null }, emotion as HumanoidExpressionEmotion, undefined, "plan.dialogueEmotionTo"); },
 }));
-function buildHumanoidSpeechEvidence(
-  actorId: string | null,
-  assetId: string | null,
-  text: string | null,
-  phonemeSequence: string[],
-  visemeSequence: string[],
-  gazeTarget: HumanoidDialogueGazeTarget | null,
-  emotionContext?: HumanoidDialogueEmotionContext,
-  actorRuntimeRealismRequirement?: HumanoidSpeechEvidence["activeActorRuntimeRealismRequirement"],
-): HumanoidSpeechEvidence {
-  return buildPackageTraceHumanoidSpeechEvidence(
-    {
-      buildEvidence: (a, b, c, d, e, f, g, h) =>
-        buildPackageHumanoidSpeechEvidence(
-          a,
-          b,
-          c,
-          d,
-          e,
-          f,
-          g as unknown as PackageHumanoidDialogueEmotionContext | undefined,
-          h,
-        ),
-    },
-    actorId,
-    assetId,
-    text,
-    phonemeSequence,
-    visemeSequence,
-    gazeTarget,
-    emotionContext,
-    actorRuntimeRealismRequirement,
-  );
-}
-
 async function bootStationScene(): Promise<void> {
   await initializeLearnerRuntimeAssetBundle(stationApi);
   refreshStationContextFromRuntimeBundle();

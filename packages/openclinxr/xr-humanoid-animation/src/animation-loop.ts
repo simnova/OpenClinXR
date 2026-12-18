@@ -19,13 +19,12 @@ import {
   computeAffectRampIntensity, computeHumanoidEyeMotionMetrics, normalizeHumanoidAnimationAngle,
   resetHumanoidFaceRigControls, roundHumanoidExpressionWeights, updateHumanoidEmotionExpression, visemeOpenness,
 } from "./face-rig.js";
-import { buildHumanoidSpeechEvidence, isSupineSupportedFrame, resolveHumanoidGazeTargetWorld, updateHumanoidGazeCue, updateVirtualDeviceActorSpeechPulses } from "./gaze-evidence.js";
 import { snapshotLocoGroundTap } from "./loco-ground-tap-mod.js";
 import { driveSlotLocomotion } from "./locomotion-clip-playback-mod.js";
 import { resolveIdleLifePhaseSeconds } from "./locomotion-drive-clock-mod.js";
 import { applyLocomotionOrderStanceLocks, createLocomotionOrderRegistry, stepLocomotionOrders } from "./locomotion-order-mod.js";
-import { recordMouthGazePoseComparatorEvidence } from "./mouth-gaze-pose-comparator-evidence.js";
-import { syncHumanoidSpeechEpochClock, writeHumanoidSpeechFrameEvidence } from "./speech-evidence.js";
+import { isSupineSupportedFrame, resolveHumanoidGazeTargetWorld, updateHumanoidGazeCue, updateVirtualDeviceActorSpeechPulses } from "./speech-gaze-drive.js";
+import { stampHumanoidSpeechEpoch, syncHumanoidSpeechEpochClock } from "./speech-epoch-clock.js";
 import { resolveConversationEyeFrame } from "./conversation-eye-runtime-state.js";
 import type { HumanoidConversationEyeState } from "./conversational-eye-schedule.js";
 import type {
@@ -498,22 +497,8 @@ export function updateHumanoidSpeechCue(
       applyHumanoidMorphTargetCue(entry, entryOpenness, entryViseme, entryWeights, applyNamedSpeechVisemes),
     suppressProceduralGaze,
   );
-  const existingSpeechEvidence = ctx.currentSpeechEvidence();
-  if (!existingSpeechEvidence) {
-    buildHumanoidSpeechEvidence(
-      speech.actorId,
-      speech.assetId,
-      speech.text,
-      speech.phonemeSequence,
-      speech.visemeSequence,
-      { kind: speech.gazeTargetKind, actorId: speech.gazeTargetActorId },
-      speech.emotionContext,
-      speech.actorRuntimeRealismRequirement,
-    );
-  }
-  writeHumanoidSpeechFrameEvidence(
-    ctx,
-    slot,
+  stampHumanoidSpeechEpoch(slot, speech, viseme, openness, nowMs, activeDialogueTurnRef);
+  ctx.animationObserver?.onSpeechFrame?.({
     speech,
     viseme,
     openness,
@@ -523,11 +508,17 @@ export function updateHumanoidSpeechCue(
     activeDialogueTurnRef,
     liveSource,
     nowMs,
-    buildHumanoidSpeechEvidence,
-    roundHumanoidExpressionWeights,
-  );
-  recordMouthGazePoseComparatorEvidence(ctx, slot, speech, viseme, openness, expressionState, nowMs);
+    roundWeights: roundHumanoidExpressionWeights,
+  });
+  ctx.animationObserver?.onMouthGazePoseComparator?.({
+    ctx,
+    slot,
+    speech,
+    viseme,
+    openness,
+    expressionState,
+    nowMs,
+    roundWeights: roundHumanoidExpressionWeights,
+  });
   updateHumanoidGazeCue(ctx, slot, speech, camera);
 }
-
-export { recordMouthGazePoseComparatorEvidence } from "./mouth-gaze-pose-comparator-evidence.js";

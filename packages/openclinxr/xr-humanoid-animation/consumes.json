@@ -504,19 +504,5 @@
         "kind": "runtime"
       }
     ]
-  },
-  {
-    "provider": "@openclinxr/xr-scene",
-    "entrypoint": ".",
-    "names": [
-      {
-        "name": "applyRealGarmentEvidenceSurfaces",
-        "kind": "runtime"
-      },
-      {
-        "name": "sleeveDeformCueForAssetPath",
-        "kind": "runtime"
-      }
-    ]
   }
 ]

@@ -19,20 +19,15 @@ export {
   updateHumanoidEmotionExpression,
 } from "./face-rig.js";
 export {
-  buildHumanoidSpeechEvidence,
   humanoidDialogueDurationMs,
   isGeneratedRuntimeDrive,
   orientHumanoidEyeFocusCue,
   orientHumanoidTowardGazeTarget,
   resolveHumanoidGazeTargetWorld,
-} from "./gaze-evidence.js";
+} from "./speech-gaze-drive.js";
 export {
   sampleHumanoidBlinkSchedule,
 } from "./isolated-eye-motion-entry.js";
-export type {
-  MouthGazePoseComparatorEvidenceRecord,
-  RuntimeHumanoidActingCueEvidenceRecord,
-} from "./speech-evidence.js";
 /**
  * Distance-indexed stop-take playback: start the root-removed take at the entry clip time
  * (distance-driven, never mixer-integrated), morph the walk/stop weights across the entry
@@ -52,6 +47,7 @@ export {
 export type {
   GeneratedHumanoidAnimationSlot,
   HumanoidActingCueRecord,
+  HumanoidAnimationObserver,
   HumanoidAnimationRuntimeContext,
   HumanoidDialogueEmotionContext,
   HumanoidDialogueGazeTarget,

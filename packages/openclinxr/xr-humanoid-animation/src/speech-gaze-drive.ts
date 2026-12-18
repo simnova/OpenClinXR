@@ -1,65 +1,19 @@
-import type { HumanoidSpeechEvidence } from "@openclinxr/xr-runtime-state";
 import { Vector3 } from "three";
 import { clampDialogueFacingYaw, normalizeHumanoidAnimationAngle } from "./face-rig.js";
 import type {
   GeneratedHumanoidAnimationSlot,
   HumanoidAnimationRuntimeContext,
-  HumanoidDialogueEmotionContext,
-  HumanoidDialogueGazeTarget,
   HumanoidSpeechPlayback,
 } from "./types.js";
 
-export function buildHumanoidSpeechEvidence(
-  actorId: string | null,
-  assetId: string | null,
-  text: string | null,
-  phonemeSequence: string[],
-  visemeSequence: string[],
-  gazeTarget: HumanoidDialogueGazeTarget | null,
-  emotionContext?: HumanoidDialogueEmotionContext,
-  actorRuntimeRealismRequirement?: HumanoidSpeechEvidence["activeActorRuntimeRealismRequirement"],
-): HumanoidSpeechEvidence {
-  return {
-    source: "local_dialogue_phoneme_viseme_mapping",
-    activeActorId: actorId,
-    activeAssetId: assetId,
-    lastText: text,
-    phonemeSequence,
-    visemeSequence,
-    emotionSource: emotionContext?.source,
-    scenarioBaselineMood: emotionContext?.baselineMood,
-    scenarioEmotionCueIds: emotionContext?.cueIds,
-    activeActorRuntimeRealismRequirement: actorRuntimeRealismRequirement,
-    activeActorRealismLaunchBadge: actorRuntimeRealismRequirement
-      ? buildRuntimeActorRealismLaunchBadge(actorRuntimeRealismRequirement)
-      : undefined,
-    gazeTargetKind: gazeTarget?.kind ?? null,
-    gazeTargetActorId: gazeTarget?.actorId ?? null,
-    notEvidenceFor: [
-      "clinical_speech_quality",
-      "production_lip_sync",
-      "production_eye_tracking",
-      "scoring_validity",
-    ],
-  };
-}
-
-export function buildRuntimeActorRealismLaunchBadge(
-  requirement: NonNullable<HumanoidSpeechEvidence["activeActorRuntimeRealismRequirement"]>,
-): NonNullable<HumanoidSpeechEvidence["activeActorRealismLaunchBadge"]> {
-  return {
-    actorId: requirement.actorId,
-    actorRole: requirement.role,
-    status: "realismBlocked",
-    blockers: [
-      "actor_specific_humanoid_realism_gate_not_attached",
-      "runtime_realism_evidence_not_attached_to_actor_badge",
-      "humanoid_visual_qa_evidence_not_attached_to_actor_badge",
-    ],
-    claimBoundary: "case_defined_actor_realism_launch_badge_metadata_only",
-  };
-}
-
+/**
+ * Runtime gaze/speech drives, moved out of `gaze-evidence.ts` in surface S6.
+ * These are core BEHAVIOUR, not evidence: they mutate slots/devices every frame
+ * or feed the dialogue scheduler, so they stay in core under a name that says
+ * what they do. The evidence builders that shared the old file
+ * (`buildHumanoidSpeechEvidence`, the realism badge) moved to the
+ * `@openclinxr/xr-humanoid-animation-evidence` side-car.
+ */
 export function humanoidDialogueDurationMs(phonemeCount: number, reviewCaptureMode: boolean): number {
   const baseDurationMs = Math.max(900, Math.min(4800, phonemeCount * 90));
   return reviewCaptureMode ? Math.max(baseDurationMs, 45_000) : baseDurationMs;

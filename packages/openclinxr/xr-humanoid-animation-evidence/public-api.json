@@ -1,0 +1,10 @@
+{
+  "entrypoints": {
+    ".": [
+      "MouthGazePoseComparatorEvidenceRecord",
+      "RuntimeHumanoidActingCueEvidenceRecord",
+      "buildHumanoidSpeechEvidence",
+      "createHumanoidAnimationEvidenceObserver"
+    ]
+  }
+}

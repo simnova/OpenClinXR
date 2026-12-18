@@ -1,25 +1,34 @@
 /**
- * Mouth/gaze/pose comparator evidence, split out of animation-loop.ts (500-line zone budget).
- * Behaviour unchanged — this is a module move, not a rewrite.
+ * Mouth/gaze/pose comparator evidence, moved out of
+ * `@openclinxr/xr-humanoid-animation` in surface S6. Core reaches this code only
+ * through the `HumanoidAnimationObserver.onMouthGazePoseComparator` port; the
+ * sample core hands the observer is exactly the argument list this function
+ * took in core, so the capture-mode gating, garment tagging and record are
+ * unchanged where the composition root wires the observer.
  */
-import { applyRealGarmentEvidenceSurfaces, sleeveDeformCueForAssetPath } from "@openclinxr/xr-scene";
-import { roundHumanoidExpressionWeights } from "./face-rig.js";
-import type { updateHumanoidEmotionExpression } from "./face-rig.js";
-import { writeMouthGazePoseComparatorEvidence } from "./speech-evidence.js";
 import type {
   GeneratedHumanoidAnimationSlot,
   HumanoidAnimationRuntimeContext,
-} from "./types.js";
+  HumanoidEmotionExpressionState,
+  HumanoidExpressionWeights,
+  HumanoidSpeechPlayback,
+} from "@openclinxr/xr-humanoid-animation";
+import { applyRealGarmentEvidenceSurfaces, sleeveDeformCueForAssetPath } from "@openclinxr/xr-scene";
+import { writeMouthGazePoseComparatorEvidence } from "./speech-evidence.js";
 
-export function recordMouthGazePoseComparatorEvidence(
-  ctx: HumanoidAnimationRuntimeContext,
-  slot: GeneratedHumanoidAnimationSlot,
-  speech: import("./types.js").HumanoidSpeechPlayback,
-  viseme: string,
-  openness: number,
-  expressionState: ReturnType<typeof updateHumanoidEmotionExpression>,
-  nowMs: number,
-): void {
+export type MouthGazePoseComparatorSample = {
+  ctx: HumanoidAnimationRuntimeContext;
+  slot: GeneratedHumanoidAnimationSlot;
+  speech: HumanoidSpeechPlayback;
+  viseme: string;
+  openness: number;
+  expressionState: HumanoidEmotionExpressionState;
+  nowMs: number;
+  roundWeights: (weights: HumanoidExpressionWeights) => HumanoidExpressionWeights;
+};
+
+export function recordMouthGazePoseComparatorEvidence(sample: MouthGazePoseComparatorSample): void {
+  const { ctx, slot, speech, viseme, openness, expressionState, nowMs, roundWeights } = sample;
   if (!ctx.isMouthGazePoseReviewCaptureMode()) {
     return;
   }
@@ -76,7 +85,7 @@ export function recordMouthGazePoseComparatorEvidence(
     expressionState,
     nowMs,
     garmentGeometry,
-    roundHumanoidExpressionWeights,
+    roundWeights,
     ctx.writeComparatorEvidenceRecord,
   );
 }

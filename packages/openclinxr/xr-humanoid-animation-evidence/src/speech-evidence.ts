@@ -1,13 +1,23 @@
-import type { HumanoidSpeechEvidence } from "@openclinxr/xr-runtime-state";
-import type { updateHumanoidEmotionExpression } from "./face-rig.js";
 import type {
   GeneratedHumanoidAnimationSlot,
   HumanoidActingCueRecord,
   HumanoidAnimationRuntimeContext,
+  HumanoidEmotionExpressionState,
   HumanoidExpressionWeights,
   HumanoidSpeechPlayback,
-} from "./types.js";
+} from "@openclinxr/xr-humanoid-animation";
+import type { HumanoidSpeechEvidence } from "@openclinxr/xr-runtime-state";
+import { buildHumanoidSpeechEvidence } from "./gaze-evidence.js";
 
+/**
+ * Window speech/acting-cue evidence writers, moved out of
+ * `@openclinxr/xr-humanoid-animation` in surface S6. Core reaches this code only
+ * through the `HumanoidAnimationObserver` port core owns (`types.ts` there);
+ * the observer implementation is `createHumanoidAnimationEvidenceObserver`.
+ * The speech-epoch/clock stamps that used to precede the window write here are
+ * runtime-owned slot state and stayed in core (`speech-epoch-clock.ts` there):
+ * `lip-seal-drive` and the dialogue speech clock read them every frame.
+ */
 declare global {
   // Window evidence surfaces owned by the app composition root; this package
   // only writes them through the extracted recorder functions below.
@@ -73,46 +83,24 @@ export function recordRuntimeHumanoidActingCueEvidence(
 }
 
 export function writeHumanoidSpeechFrameEvidence(
-  ctx: HumanoidAnimationRuntimeContext,
-  slot: GeneratedHumanoidAnimationSlot,
   speech: HumanoidSpeechPlayback,
   viseme: string,
   openness: number,
-  expressionState: ReturnType<typeof updateHumanoidEmotionExpression>,
+  expressionState: HumanoidEmotionExpressionState,
   eyeMotion: { blinkIntensity: number; microSaccadeYaw: number; microSaccadePitch: number },
   effWeights: HumanoidExpressionWeights,
   activeDialogueTurnRef: unknown,
   liveSource: "live_blueprint_dialogue_emotion_source" | undefined,
   nowMs: number,
-  buildEvidence: (
-    actorId: string | null,
-    assetId: string | null,
-    text: string | null,
-    phonemeSequence: string[],
-    visemeSequence: string[],
-    gazeTarget: { kind: "learner_camera" | "actor"; actorId: string | null } | null,
-    emotionContext?: import("./types.js").HumanoidDialogueEmotionContext,
-    requirement?: HumanoidSpeechPlayback["actorRuntimeRealismRequirement"],
-  ) => HumanoidSpeechEvidence,
   roundWeights: (weights: HumanoidExpressionWeights) => HumanoidExpressionWeights,
 ): void {
-  slot.root.userData["openClinXrCurrentSpeechEpoch"] = {
-    actorId: slot.actorId,
-    speechActorId: speech.actorId,
-    startedAtMs: speech.startedAtMs,
-    durationMs: speech.durationMs,
-    nowMs,
-    currentViseme: viseme,
-    currentMouthOpenness: Number(openness.toFixed(3)),
-    turnRef: (activeDialogueTurnRef as unknown) ?? undefined,
-  };
   const browserGlobal = globalThis as unknown as { window?: unknown };
   if (typeof browserGlobal.window === "undefined") {
     return;
   }
   globalThis.__openClinXrHumanoidSpeechEvidence = {
     ...(globalThis.__openClinXrHumanoidSpeechEvidence ??
-      buildEvidence(
+      buildHumanoidSpeechEvidence(
         speech.actorId,
         speech.assetId,
         speech.text,
@@ -153,19 +141,6 @@ export function writeHumanoidSpeechFrameEvidence(
     activeDialogueTurnRef: activeDialogueTurnRef as HumanoidSpeechEvidence["activeDialogueTurnRef"],
     liveSource,
   };
-  void ctx;
-  void slot;
-}
-
-export function syncHumanoidSpeechEpochClock(slot: GeneratedHumanoidAnimationSlot, nowMs: number): void {
-  slot.root.userData["openClinXrSpeechNowMs"] = nowMs;
-  const speech = slot.activeSpeech;
-  if (!speech || (nowMs - speech.startedAtMs) >= speech.durationMs) {
-    delete slot.root.userData["openClinXrCurrentSpeechEpoch"];
-    return;
-  }
-  const epoch = slot.root.userData["openClinXrCurrentSpeechEpoch"] as { startedAtMs?: unknown } | undefined;
-  if (epoch && epoch.startedAtMs !== speech.startedAtMs) delete slot.root.userData["openClinXrCurrentSpeechEpoch"];
 }
 
 export function writeMouthGazePoseComparatorEvidence(
@@ -174,7 +149,7 @@ export function writeMouthGazePoseComparatorEvidence(
   speech: HumanoidSpeechPlayback,
   viseme: string,
   openness: number,
-  expressionState: ReturnType<typeof updateHumanoidEmotionExpression>,
+  expressionState: HumanoidEmotionExpressionState,
   nowMs: number,
   garmentGeometry: {
     name: string;

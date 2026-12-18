@@ -5,12 +5,12 @@ import {
   visemesForText,
 } from "@openclinxr/xr-dialogue/package-actor-turn";
 import {
-  buildHumanoidSpeechEvidence as buildPackageHumanoidSpeechEvidence,
   type HumanoidDialogueEmotionContext,
   type HumanoidDialogueGazeTarget,
   type HumanoidExpressionEmotion,
   startHumanoidEmotionTransition as startPackageHumanoidEmotionTransition,
 } from "@openclinxr/xr-humanoid-animation";
+import { buildHumanoidSpeechEvidence as buildPackageHumanoidSpeechEvidence } from "@openclinxr/xr-humanoid-animation-evidence";
 import type { HumanoidSpeechEvidence } from "@openclinxr/xr-runtime-state";
 import {
   localDialogueActorIdForTraceTag,
