@@ -14,7 +14,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -80,6 +80,14 @@ export function loadProducerPreimage(
   expectedBytes: number,
   searchDepth = 32,
 ): string {
+  // The 2026-12-16 history shrink moved large GLBs to the asset store and stripped their blobs
+  // from history, so the store is read first, by the receipt's sha256.
+  const storeDir = process.env["OPENCLINXR_ASSET_STORE"]?.trim() || "/Volumes/files/openclinxr-assets/store";
+  const stored = path.join(storeDir, "sha256", expectedSha256, path.posix.basename(glbRel));
+  if (existsSync(stored)) {
+    const bytes = readFileSync(stored);
+    if (sha256(bytes) === expectedSha256) return writePreimage(bytes, expectedBytes);
+  }
   const revisions = execFileSync("git", ["log", "--follow", "--format=%H", "HEAD", "--", glbRel], {
     cwd: repoRoot,
     encoding: "utf8",
@@ -89,19 +97,27 @@ export function loadProducerPreimage(
     .filter((line) => line.length > 0)
     .slice(0, searchDepth);
   for (const revision of revisions) {
-    const bytes = execFileSync("git", ["show", `${revision}:${glbRel}`], {
-      cwd: repoRoot,
-      maxBuffer: 128 * 1024 * 1024,
-    }) as Buffer;
-    if (sha256(bytes) === expectedSha256) {
-      if (bytes.length !== expectedBytes) {
-        throw new Error(`pre-image byte count moved: ${bytes.length} vs receipt ${expectedBytes}`);
-      }
-      const dir = mkdtempSync(path.join(tmpdir(), "producer-preimage-"));
-      const out = path.join(dir, "preimage.glb");
-      writeFileSync(out, bytes);
-      return out;
+    let bytes: Buffer;
+    try {
+      bytes = execFileSync("git", ["show", `${revision}:${glbRel}`], {
+        cwd: repoRoot,
+        maxBuffer: 128 * 1024 * 1024,
+        stdio: ["ignore", "pipe", "ignore"],
+      }) as Buffer;
+    } catch {
+      continue; // the revision that deleted the path (moved to the asset store)
     }
+    if (sha256(bytes) === expectedSha256) return writePreimage(bytes, expectedBytes);
   }
   throw new Error(`no revision in the last ${searchDepth} matches preImageSha256 ${expectedSha256}`);
+}
+
+function writePreimage(bytes: Buffer, expectedBytes: number): string {
+  if (bytes.length !== expectedBytes) {
+    throw new Error(`pre-image byte count moved: ${bytes.length} vs receipt ${expectedBytes}`);
+  }
+  const dir = mkdtempSync(path.join(tmpdir(), "producer-preimage-"));
+  const out = path.join(dir, "preimage.glb");
+  writeFileSync(out, bytes);
+  return out;
 }

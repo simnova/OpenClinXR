@@ -1183,7 +1183,13 @@
   "outputBytes": 18883952,
   "recordedAt": "2026-11-06",
   "resolutionNote": "st-vitbody3 r4b: records the post-weave skin-shade carrier as its own replayable stage; supersedes the r2 same-commit pin that incorrectly rewrote the predecessor.",
-  "claimScope": "post-export skin-shade images + material extension only"
+  "claimScope": "post-export skin-shade images + material extension only",
+  "producerSourceRevision": "0cc168ae7c28dec0adf93def77423b6c7dc1dcd5",
+  "producerSources": [
+   "tools/openclinxr/evidence/blender/materialize_mpfb_humanoid_candidate.py",
+   "tools/openclinxr/asset-pipeline/skin/maps/skin-shade-actors.json"
+  ],
+  "producerSourcesNote": "2026-12-17: the tool execs patch_glb_skin_shade from the producer source and reads the actor table. ca92a4514 (buffer byteLength fix) and 75256ce81 (child strengths) changed those files after this stage was recorded, so the replay runs them as at producerSourceRevision, which reproduces outputSha256."
  },
  "lashFollowR8": {
   "tool": "tools/openclinxr/asset-pipeline/makeclothes/eye-lash/repack_lash_follow.py",

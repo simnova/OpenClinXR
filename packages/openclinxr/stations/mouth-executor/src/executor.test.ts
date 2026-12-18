@@ -30,7 +30,7 @@
  */
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -39,6 +39,59 @@ import type { Solution } from "@openclinxr/station-mouth-objective";
 import { apply } from "./apply.js";
 import { buildProblem } from "./problem.js";
 import { loadProducerPreimage, readProducerReceipt } from "./producer-preimage.js";
+
+/**
+ * A past revision's bytes, authenticated by sha256. The 2026-12-16 history shrink stripped large
+ * blobs (git show then returns an earlier version); each was ingested into the asset store first.
+ */
+function historyBytes(repo: string, rev: string, relPath: string, sha: string): Buffer {
+  const storeDir = process.env["OPENCLINXR_ASSET_STORE"]?.trim() || "/Volumes/files/openclinxr-assets/store";
+  const stored = path.join(storeDir, "sha256", sha, path.posix.basename(relPath));
+  if (existsSync(stored)) {
+    const bytes = readFileSync(stored);
+    if (sha256(bytes) === sha) return bytes;
+  }
+  return execFileSync("git", ["show", `${rev}:${relPath}`], { cwd: repo, maxBuffer: 1024 * 1024 * 512 });
+}
+
+/**
+ * A file's bytes as a receipt pinned them, found by sha256 among the file's past revisions.
+ * A receipt replays the code that produced it; a later edit (c5ee7b852 added the chest rebind,
+ * ca92a4514 fixed the skin-shade buffer length) records its own byteLineage correction and must
+ * not move the replayed stage.
+ */
+function pinnedBytes(repo: string, relPath: string, sha: string): Buffer {
+  const current = readFileSync(path.join(repo, relPath));
+  if (sha256(current) === sha) return current;
+  const revisions = execFileSync("git", ["log", "--format=%H", "HEAD", "--", relPath], { cwd: repo, encoding: "utf8" })
+    .split("\n")
+    .filter((line) => line.length > 0);
+  for (const revision of revisions) {
+    const bytes = historyBytes(repo, revision, relPath, sha);
+    if (sha256(bytes) === sha) return bytes;
+  }
+  throw new Error(`no revision of ${relPath} matches sha256 ${sha}`);
+}
+
+type LineageLevel = {
+  outputSha256: string;
+  outputBytes: number;
+  byteLineage?: { preImageSha256?: string; recordedBefore: LineageLevel };
+};
+
+/**
+ * Walks byteLineage down from the receipt top to the level whose output is `sha` (the replayed
+ * stage chain), checking that every correction above it starts from the level below.
+ */
+function stageRecordedTop(top: LineageLevel, sha: string): LineageLevel {
+  let level = top;
+  while (level.outputSha256 !== sha && level.byteLineage) {
+    const { preImageSha256, recordedBefore } = level.byteLineage;
+    if (preImageSha256 !== undefined) expect(preImageSha256).toBe(recordedBefore.outputSha256);
+    level = recordedBefore;
+  }
+  return level;
+}
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, "..", "..", "..", "..", "..");
@@ -84,7 +137,7 @@ const PRUNE_FLAGS = ["--keep-attributes", "true", "--keep-indices", "true"] as c
 // Exact known hair restore tool (mesh-defects 2026-10-31). Hash asserted via the
 // receipt's own hairPositionRestore.toolSha256 below.
 const HAIR_TOOL = "tools/openclinxr/asset-pipeline/makeclothes/restore-mesh-positions.ts";
-// st-weld2 D1 (4716d0bfd): post-export garment topology weld, replayed from the
+// st-weld2 D1 (ff4972a7b): post-export garment topology weld, replayed from the
 // receipt's garmentTopologyWeld stage after the hair restore.
 const WELD_TOOL = "tools/openclinxr/asset-pipeline/makeclothes/garment_topology_weld.py";
 // st-palette R9: sRGB-correct weave fold (post-export byte stage, not a rebake),
@@ -248,6 +301,8 @@ describe("mouth executor", () => {
         inputBytes: number;
         outputSha256: string;
         outputBytes: number;
+        producerSourceRevision?: string;
+        producerSources?: string[];
       };
     };
     const stamp = pre.garmentProvenanceStamp;
@@ -377,7 +432,13 @@ describe("mouth executor", () => {
           throw new Error("receipt chestAnchorReseparation missing fields");
         }
         expect(chest.tool).toBe(CHEST_TOOL);
-        expect(sha256(readFileSync(path.join(REPO, CHEST_TOOL)))).toBe(chest.toolSha256);
+        // Replayed from the pinned bytes; resolved beside the root node_modules for its imports.
+        const chestToolBytes = pinnedBytes(REPO, CHEST_TOOL, chest.toolSha256);
+        expect(sha256(chestToolBytes)).toBe(chest.toolSha256);
+        const chestToolDir = path.join(REPO, "node_modules", ".cache", "mouth-executor-pinned-tools");
+        mkdirSync(chestToolDir, { recursive: true });
+        const chestToolPath = path.join(chestToolDir, `${chest.toolSha256}.mjs`);
+        writeFileSync(chestToolPath, chestToolBytes);
         expect(chest.inputSha256).toBe(sha256(replayBytes));
         expect(chest.inputBytes).toBe(replayBytes.length);
         const chestIn = path.join(dir, "chest-in.glb");
@@ -385,7 +446,7 @@ describe("mouth executor", () => {
         writeFileSync(chestIn, Buffer.from(replayBytes));
         execFileSync(
           "node",
-          [path.join(REPO, CHEST_TOOL), "--input", chestIn, "--output", chestOut, "--report", path.join(dir, "chest-report.json"), "--half-span-m", String(chest.halfSpanM)],
+          [chestToolPath, "--input", chestIn, "--output", chestOut, "--report", path.join(dir, "chest-report.json"), "--half-span-m", String(chest.halfSpanM)],
           { cwd: REPO, stdio: "pipe", timeout: 300_000 },
         );
         const chestBytes = readFileSync(chestOut);
@@ -435,7 +496,8 @@ describe("mouth executor", () => {
         expect(sha256(readFileSync(path.join(REPO, HAIR_TOOL)))).toBe(hair.toolSha256);
         expect(hair.inputSha256).toBe(sha256(replayBytes));
         expect(hair.inputBytes).toBe(replayBytes.length);
-        const source = execFileSync("git", ["show", hair.sourceRevision], { cwd: REPO, maxBuffer: 1024 * 1024 * 512 });
+        const [sourceRev, sourcePath] = hair.sourceRevision.split(/:(.*)/s) as [string, string];
+        const source = historyBytes(REPO, sourceRev, sourcePath, hair.sourceSha256);
         expect(sha256(source)).toBe(hair.sourceSha256);
         const hairSrc = path.join(dir, "hair-source.glb");
         const hairGlb = path.join(dir, "hair.glb");
@@ -521,14 +583,29 @@ describe("mouth executor", () => {
         ) {
           throw new Error("receipt skinShadeCarrier missing fields");
         }
-        expect(sha256(readFileSync(path.join(REPO, carrier.tool)))).toBe(carrier.toolSha256);
+        // The tool resolves its producer source from its own path (parents[5]), so the pinned
+        // tool and the producerSources at producerSourceRevision are laid out under one root.
+        const carrierRoot = path.join(dir, "carrier-root");
+        const toolBytes = pinnedBytes(REPO, carrier.tool, carrier.toolSha256);
+        expect(sha256(toolBytes)).toBe(carrier.toolSha256);
+        const rooted: [string, Buffer][] = [[carrier.tool, toolBytes]];
+        const sourceRevision = carrier.producerSourceRevision;
+        if (carrier.producerSources && !sourceRevision) throw new Error("receipt producerSources without producerSourceRevision");
+        for (const rel of carrier.producerSources ?? []) {
+          rooted.push([rel, execFileSync("git", ["show", `${sourceRevision}:${rel}`], { cwd: REPO, maxBuffer: 64 * 1024 * 1024 })]);
+        }
+        for (const [rel, bytes] of rooted) {
+          mkdirSync(path.dirname(path.join(carrierRoot, rel)), { recursive: true });
+          writeFileSync(path.join(carrierRoot, rel), bytes);
+        }
+        const carrierTool = carrier.producerSources ? path.join(carrierRoot, carrier.tool) : path.join(REPO, carrier.tool);
         expect(carrier.inputSha256).toBe(sha256(replayBytes));
         expect(carrier.inputBytes).toBe(replayBytes.length);
         const carrierGlb = path.join(dir, "skin-shade.glb");
         writeFileSync(carrierGlb, Buffer.from(replayBytes));
         execFileSync(
           "mise",
-          ["exec", "--", "python3", path.join(REPO, carrier.tool), carrierGlb, "--reference", carrier.reference],
+          ["exec", "--", "python3", carrierTool, carrierGlb, "--reference", carrier.reference],
           { cwd: REPO, stdio: "pipe", timeout: 300_000 },
         );
         const carrierBytes = readFileSync(carrierGlb);
@@ -558,10 +635,13 @@ describe("mouth executor", () => {
         );
         replayBytes = readFileSync(lashGlb);
       }
-      // Final top linkage: the receipt top must equal the last recorded stage output.
-      expect(sha256(replayBytes)).toBe(pre.outputSha256);
-      expect(replayBytes.length).toBe(pre.outputBytes);
-      if (!albedo && pre.outputSha256 !== (phys ? phys.outputSha256 : stamp.outputSha256)) {
+      // Final top linkage: the last recorded stage output is the receipt top, or the level a
+      // byteLineage correction recorded before itself; each correction from there to the top
+      // must name the bytes it started from (corrections are recorded, not replayed here).
+      const stageTop = stageRecordedTop(pre as unknown as LineageLevel, sha256(replayBytes));
+      expect(sha256(replayBytes)).toBe(stageTop.outputSha256);
+      expect(replayBytes.length).toBe(stageTop.outputBytes);
+      if (!albedo && stageTop.outputSha256 !== (phys ? phys.outputSha256 : stamp.outputSha256)) {
         throw new Error("receipt top outputSha256 does not match the last recorded stage and no albedoRepair stage is present");
       }
     } finally {
