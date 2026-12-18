@@ -18,7 +18,7 @@
  * sufficient; what binds is what the worker is actually handed.
  *
  * THE BUDGET IS THE HARD PART — measured spawn-prompt lengths against the 4500 cap enforced by
- * role-harness-policy.test.ts:477:
+ * role-harness-policy.test.ts:
  *
  *   chief-coordinator              3108   headroom 1392
  *   asset-pipeline-lead            4251   headroom  249   <- tightest
@@ -50,7 +50,7 @@
  * ## FIXED (#511) — 2026-08-21
  *
  * `it.fails` flipped. A fifth directive, WORKER_PLANTED_CONTRACT_DIRECTIVE, is baked into the
- * composition array in buildRepoAgentSpawnPrompt (grok-repo-agent-spawn.ts:243) and imported
+ * composition array in buildRepoAgentSpawnPrompt (grok-repo-agent-spawn.ts) and imported
  * from worker-directives.ts, so every dispatched worker is handed the three planted-contract
  * rules verbatim: headers IMMUTABLE, flip it.fails -> it + ## FIXED (#N), and a rejection
  * verdict still flips (the clause asserts the REPORT, not the outcome). Room was funded without
