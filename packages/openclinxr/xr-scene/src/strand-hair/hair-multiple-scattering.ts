@@ -39,8 +39,10 @@
  *
  * Grid convention (shared with S1): transport solves on a 10 mm grid
  * coarsened by conservation from the 5 mm density grid both consumers now
- * use (same cell, pad, sample step, nearest-cell raymarch, 1-step origin).
- * kappa is averaged (integral-preserving) onto the coarse grid.
+ * use. A34: both grids live in the shared orthonormal physical transport
+ * frame (hair-transport-frame.ts) — same origin, spacing, axes and
+ * boundary binning in both consumers. kappa is averaged
+ * (integral-preserving) onto the coarse grid.
  */
 import type { FibreMaterialRecord } from "./fibre-material.js";
 import { fibreKernel } from "./fibre-scattering.js";
@@ -533,16 +535,19 @@ export function transportFieldCacheKey(args: {
   materialHash: string;
   lightingSignature: string;
   transformSignature: string;
+  /** A34: physical transport-frame identity (L2F/singular values). */
+  frameSignature?: string | undefined;
   orders?: number | undefined;
   transmissionOn?: boolean | undefined;
 }): string {
   if (!args.guideSha1 || !args.materialHash) fail("cache key needs guideSha1 and materialHash");
   return [
-    "a33-transport-v2",
+    "a34-transport-v3",
     `guide=${args.guideSha1}`,
     `material=${args.materialHash}`,
     `lighting=${args.lightingSignature}`,
     `transform=${args.transformSignature}`,
+    `frame=${args.frameSignature ?? "none"}`,
     `orders=${args.orders ?? DEFAULT_TRANSPORT_ORDERS}`,
     `transmission=${args.transmissionOn === false ? 0 : 1}`,
   ].join("|");

@@ -1228,7 +1228,11 @@ describe("A29 frozen snapshot install + density provenance", () => {
     expect(fnAt).toBeGreaterThan(declAt);
     expect(f.indexOf("uniform sampler3D uIndirectTex;")).toBeLessThan(f.indexOf("vec3 sampleIndirectRadiance"));
     expect(f).toContain("transportVisibility(advOd(Lh), uExtinctionK)");
-    expect(f).toContain("sampleIndirectRadiance(vHeadPos)");
+    // A34: indirect + OD are evaluated in the physical transport frame.
+    expect(f).toContain("sampleIndirectRadiance(uLocalToFrame * vHeadPos)");
+    expect(f).toContain("uLocalToFrame * vHeadPos");
+    expect(f).toContain("normalize(uLocalToFrame * Lh)");
+    expect(f).toContain("normalize(uWorldToFrame * uClusterDirs[0])");
     hair.dispose();
   });
 });

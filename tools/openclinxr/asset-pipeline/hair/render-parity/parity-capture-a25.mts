@@ -52,6 +52,13 @@ const fibreRecord = FIBRE_RECORD_PATH ? JSON.parse(await readFile(FIBRE_RECORD_P
 const RELATIVE_CAMERAS = process.env.A27_RELATIVE_JSON ? JSON.parse(await readFile(process.env.A27_RELATIVE_JSON, "utf8")) : null;
 // A28: frozen clinic-frame replay record (guidesUrl/sha1/groomMatrixWorld/capsulesPacked).
 const CLINIC_REPLAY = process.env.A28_CLINIC_REPLAY_JSON ? JSON.parse(await readFile(process.env.A28_CLINIC_REPLAY_JSON, "utf8")) : null;
+// A34: frozen groom matrix for the harness transport frame (guides-clinic.json
+// shape {capsulesInfo:{groomMatrixWorld}} or {groomMatrixWorld:[...]}).
+const GROOM_JSON = process.env.A34_GROOM_JSON ? JSON.parse(await readFile(process.env.A34_GROOM_JSON, "utf8")) : null;
+const TRANSPORT_GROOM: number[] | null = GROOM_JSON ? (GROOM_JSON.capsulesInfo?.groomMatrixWorld ?? GROOM_JSON.groomMatrixWorld ?? null) : null;
+if (MODE.startsWith("advanced") && process.env.A34_REQUIRE_GROOM === "1" && !TRANSPORT_GROOM) {
+  throw new Error("A34_REQUIRE_GROOM=1 but A34_GROOM_JSON has no groomMatrixWorld — refusing unframed harness capture");
+}
 const camData = JSON.parse(await readFile(camJsonPath, "utf8"));
 const camList = camsCsv.split(",").map((s: string) => s.trim()).filter(Boolean);
 
@@ -146,6 +153,7 @@ try {
         odViewDebug: MODE.includes("odprobe"),
         flatHair: MODE.includes("mask"),
         reverseOrder: MODE.includes("reverse"),
+        ...(TRANSPORT_GROOM ? { transportGroomMatrix: TRANSPORT_GROOM } : {}),
       };
     }
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
@@ -216,7 +224,8 @@ try {
       if (appDraw) (evidence as Record<string, unknown>)["appAdvancedHairDraw"] = appDraw;
       await writeFile(path.join(outDir, `${tag}-evidence.json`), JSON.stringify(evidence, null, 1));
       if (MODE.startsWith("appmask")) {
-        await page.evaluate(`(()=>{const root=window.__openClinXrIsolatedSceneRoot;root.traverse(o=>{if(o.isMesh&&o.material?.uniforms?.uDebugModeAdv)o.material.uniforms.uDebugModeAdv.value=11})})()`);
+        const maskSet: unknown = await page.evaluate(`(()=>{const root=window.__openClinXrIsolatedSceneRoot;let seen=-1,n=0;root.traverse(o=>{if(o.isMesh&&o.material?.uniforms?.uDebugModeAdv){o.material.uniforms.uDebugModeAdv.value=11;seen=o.material.uniforms.uDebugModeAdv.value;n++}});window.__openClinXrIsolatedRenderFrame?.();let seen2=-1;root.traverse(o=>{if(o.isMesh&&o.material?.uniforms?.uDebugModeAdv)seen2=o.material.uniforms.uDebugModeAdv.value});return{seen,seenAfterRender:seen2,n}})()`);
+        console.log("appmask dbg11 set", tag, JSON.stringify(maskSet));
       }
       if (MODE.includes("odprobe")) {
         // A31 S1 GPU OD probe: runtime debug mode 5 = 1-exp(-advOd(view)*0.35).
@@ -226,7 +235,7 @@ try {
         await page.evaluate(`(()=>{const root=window.__openClinXrIsolatedSceneRoot;const top=root.parent??root;top.traverse(o=>{if(o.isMesh&&o.material?.uniforms?.uDebugModeAdv)o.material.uniforms.uDebugModeAdv.value=18})})()`);
       }
       if (MODE.includes("odraw3probe")) {
-        const od3Set: unknown = await page.evaluate(`(()=>{const root=window.__openClinXrIsolatedSceneRoot;const top=root.parent??root;let seen=-1;top.traverse(o=>{if(o.isMesh&&o.material?.uniforms?.uDebugModeAdv){o.material.uniforms.uDebugModeAdv.value=17; seen=o.material.uniforms.uDebugModeAdv.value} if(o.isMesh&&o.material?.uniforms?.uOdRawDebug)o.material.uniforms.uOdRawDebug.value=2});return{seen}})()`);
+        const od3Set: unknown = await page.evaluate(`(()=>{const root=window.__openClinXrIsolatedSceneRoot;const top=root.parent??root;let seen=-1;top.traverse(o=>{if(o.isMesh&&o.material?.uniforms?.uDebugModeAdv){o.material.uniforms.uDebugModeAdv.value=17; seen=o.material.uniforms.uDebugModeAdv.value} if(o.isMesh&&o.material?.uniforms?.uOdRawDebug)o.material.uniforms.uOdRawDebug.value=2});window.__openClinXrIsolatedRenderFrame?.();let seenAfter=-1;top.traverse(o=>{if(o.isMesh&&o.material?.uniforms?.uDebugModeAdv)seenAfter=o.material.uniforms.uDebugModeAdv.value});window.__openClinXrIsolatedRenderFrame?.();return{seen,seenAfterRender:seenAfter}})()`);
         console.log("odraw3probe uniforms set", tag, JSON.stringify(od3Set));
       }
       if (MODE.includes("odrawprobe") && !MODE.includes("odraw3probe")) {

@@ -48,6 +48,7 @@ cat "$E/provenance-harness-${SLUG}-${MODE}.txt"
 LABEL="${MODE}-${SLUG}-a27${A27_LABEL_SUFFIX:-}"
 if [ -n "${A27_FIBRE_RECORD:-}" ]; then export A25_FIBRE_RECORD="$A27_FIBRE_RECORD"; LABEL="${LABEL}-$(basename "$A27_FIBRE_RECORD" .json)"; fi
 ISO_CAMJSON="$CAMJSON" A24_MODE="$MODE" A24_CANONICAL_URL="/generated-humanoids/a27-canonical-${SLUG}-$$.bin" \
+  A34_GROOM_JSON="${A34_GROOM_JSON:-}" A34_REQUIRE_GROOM="${A34_REQUIRE_GROOM:-}" \
   A25_ENV_SEED="${A25_ENV_SEED:-0}" A25_LOBE_COUNT="${A27_LOBE_COUNT:-128}" \
   A27_HIDE_BODY_ONLY="${A27_HIDE_BODY_ONLY:-1}" A27_BLACK_BG="${A27_BLACK_BG:-1}" A27_RELATIVE_JSON="${A27_RELATIVE_JSON:-}" \
   pnpm exec tsx tools/openclinxr/openclaw/heavy-slot.ts "a27-harness-${SLUG}-${MODE}" -- \
