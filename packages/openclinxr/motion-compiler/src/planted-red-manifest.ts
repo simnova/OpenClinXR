@@ -34,7 +34,7 @@
  */
 import { derivePlantedEntries, RESIDUAL_FINGERPRINTS } from "./planted-red-discovery.js";
 
-export { derivePlantedEntries, discoverPlantedClauses } from "./planted-red-discovery.js";
+export { discoverPlantedClauses } from "./planted-red-discovery.js";
 
 type PlantedRed = {
   file: string;

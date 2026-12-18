@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { RapierCandidateAdapter } from "../adapters/rapier.js";
 import {
   buildDeterministicInputLog,
-  buildPalpationInputLog,
   replayFromSnapshot,
   replayInputLog,
-} from "../index.js";
-import { RapierCandidateAdapter } from "../adapters/rapier.js";
+} from "../replay.js";
 import type { PalpationConfig } from "../scenarios/palpation.js";
-import { DEFAULT_PALPATION_SITES } from "../scenarios/palpation.js";
+import {
+  buildPalpationInputLog,DEFAULT_PALPATION_SITES 
+} from "../scenarios/palpation.js";
 
 // ---------------------------------------------------------------------------
 // RapierCandidateAdapter — basic behaviour

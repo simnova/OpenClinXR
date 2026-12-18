@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  type ActorResponseRequest,
+import type {
+  ActorResponseRequest,
+} from "./index.js";import {
   OpenAiCompatibleModelProviderAdapter,
-} from "./index.js";
+} from "./openai-compatible-adapter.js";
 
 /**
  * OBSERVABLE: OpenAiCompatibleModelProviderAdapter.generateActorResponse POSTs

@@ -15,7 +15,6 @@ export {
   applyMorphTargetEmotionCue,
   applyMorphTargetVisemeCue,
   batchScorePipelineIndex,
-  buildModelVettingReportFromAnnyPreflight,
   buildPedsAsthmaPatientEmotionTransitionTimeline,
   buildPromotionRecord,
   buildVisemeTimelineFromDialogue,
@@ -45,9 +44,7 @@ export {
   summarizeRigging,
 } from "./pipeline-candidate.js";
 export type {
-  AnnyLikePreflightReport,
   ModelVettingCandidate,
-  ModelVettingCaptureArtifacts,
   ModelVettingReport,
 } from "./types.js";
 

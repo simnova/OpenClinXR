@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { decodePng, regionLuminance } from "./index.js";
-import { UNIFORM_SD_CEILING, classifyCaptureFrame } from "./evidence-capture.js";
 import * as evidencePng from "./evidence-png.js";
+import { decodePng } from "./index.js";
+import { classifyCaptureFrame, regionLuminance, UNIFORM_SD_CEILING } from "./png-region-luminance.js";
 
 /**
  * Entrypoint wiring: every published symbol resolves. A name missing from an entrypoint
@@ -21,7 +21,6 @@ describe("png-measure entrypoints", () => {
 
   it("publishes the sidecar-test measurement on './evidence-png'", () => {
     expect(evidencePng.decodePng).toBe(decodePng);
-    expect(evidencePng.regionLuminance).toBe(regionLuminance);
   });
 
   it("rejects non-PNG bytes without throwing", () => {

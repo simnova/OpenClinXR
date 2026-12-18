@@ -4,7 +4,6 @@
  * Named lists, not `export *`. Implementation remains in ./index.ts.
  */
 
-
 export type {
   IwsdkAgentToolingEvidence,
   IwsdkAgentToolingEvidenceReadiness,
@@ -22,7 +21,6 @@ export type {
   IwsdkPreInstallPackagePolicy,
   IwsdkPreInstallPackageSelectionResult,
   IwsdkSidecarReadinessContract,
-  IwsdkSpikeGateEvidence,
   IwsdkSpikeMetricReadiness,
   IwsdkSpikeMetrics,
   IwsdkUiXrStationParityContract,
@@ -38,38 +36,25 @@ export type {
   IwsdkWorkspaceSourceReference,
 } from "./index.js";
 export {
-  buildIwsdkAgentVerificationRunbook,
-  buildIwsdkAiModeProfiles,
-  buildIwsdkCodexMcpAdapterTemplate,
-  buildIwsdkCommittedSpikeSequence,
   buildIwsdkCompatibilityContract,
   buildIwsdkCoreRequiredTransitivePackageNames,
   buildIwsdkCoreTransitivePackageLicenseEvidence,
-  buildIwsdkManagedBrowserEvidenceContract,
-  buildIwsdkMcpToolCoverage,
   buildIwsdkMcpToolInventory,
   buildIwsdkMcpToolInventoryRequirement,
   buildIwsdkOperatorApprovalContract,
   buildIwsdkOperatorSteeringBlockers,
-  buildIwsdkOptionalMcpServerPolicy,
   buildIwsdkPackageManagedMcpCommand,
   buildIwsdkPackageMetadataDriftPolicies,
   buildIwsdkPreInstallPackagePolicy,
   buildIwsdkSidecarReadinessContract,
-  buildIwsdkSourceRecordIdContract,
-  buildIwsdkSpikeMetricThresholds,
-  buildIwsdkSpikePlan,
   buildIwsdkUiXrStationParityContract,
   buildIwsdkVerificationToolSelectionContract,
   buildIwsdkViteAiDevConfigContract,
   evaluateIwsdkAgentToolingEvidence,
   evaluateIwsdkAgentToolingLocalPreflightEvidence,
   evaluateIwsdkCompatibilityEvidence,
-  evaluateIwsdkManagedBrowserEvidence,
   evaluateIwsdkPackageMetadataDriftEvidence,
   evaluateIwsdkPreInstallPackageSelection,
   evaluateIwsdkSpikeMetrics,
-  evaluateIwsdkSpikeReadiness,
   evaluateIwsdkWorkspacePosture,
-  selectIwsdkVerificationToolsForClaim,
 } from "./index.js";

@@ -1,13 +1,13 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
-
 import {
-  derivePlantedEntries,
   discoverPlantedClauses,
   PLANTED_REDS,
 } from "@openclinxr/motion-compiler/planted-red-manifest";
+import { describe, expect, it } from "vitest";import {
+  derivePlantedEntries,
+} from "../planted-red-discovery.js";
 
 /**
  * Retained literal, inlined: the hand-maintained PLANTED_REDS this derivation replaces, as

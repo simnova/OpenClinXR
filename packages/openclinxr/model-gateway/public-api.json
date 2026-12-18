@@ -9,15 +9,9 @@
       "ModelGateway",
       "ModelProviderAdapter",
       "ModelRequestPolicy",
-      "OpenAiCompatibleModelProviderAdapter",
-      "buildActorCommunicationProfilePromptContext",
-      "buildActorResponseProviderPromptInput",
       "buildActorResponseRequestsForDialogueSeeds",
       "createActorDialogueModelGateway",
-      "createDefaultModelGateway",
-      "createLlamaCppModelProviderAdapter",
-      "createMlxModelProviderAdapter",
-      "createOllamaModelProviderAdapter"
+      "createDefaultModelGateway"
     ]
   }
 }

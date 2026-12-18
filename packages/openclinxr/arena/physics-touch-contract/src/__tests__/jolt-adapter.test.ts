@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { JoltCandidateAdapter } from "../adapters/jolt.js";
 import {
   buildDeterministicInputLog,
-  buildPalpationInputLog,
   replayFromSnapshot,
   replayInputLog,
-} from "../index.js";
-import { JoltCandidateAdapter } from "../adapters/jolt.js";
+} from "../replay.js";
 import type { PalpationConfig } from "../scenarios/palpation.js";
-import { DEFAULT_PALPATION_SITES } from "../scenarios/palpation.js";
+import {
+  buildPalpationInputLog,DEFAULT_PALPATION_SITES 
+} from "../scenarios/palpation.js";
 
 // ---------------------------------------------------------------------------
 // JoltCandidateAdapter — basic behaviour

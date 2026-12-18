@@ -13,46 +13,22 @@
  * C7: Physics output is not scoring evidence
  */
 
-
 // Fixed step (C1)
 export {
-  accumulateFrameTime,
-  consumeTick,
-  createFixedStepAccumulator,
   currentTick,
-  FIXED_DT,
 } from "./fixed-step.js";
 // Input log (C2)
-export {
-  appendTickInput,
-  createInputLog,
-  getTickInput,
-  inputLogLength,
-  listTickInputs,
-} from "./input-log.js";
+
 // Replay (C6)
-export {
-  buildDeterministicInputLog,
-  replayFromSnapshot,
-  replayInputLog,
-} from "./replay.js";
 
 // Snapshot hash (C3)
+
 export {
-  computeSnapshotHash,
-  hashState,
-  serializeState,
-} from "./snapshot-hash.js";
-export {
-  createStubPhysicsArtifactMeta,
   defaultNotEvidenceFor,
 } from "./types.js";
 
 // Adapter contract
 
-export {
-  StubPhysicsAdapter,
-} from "./adapters/stub.js";
 // Three-way cagematch (Havok vs Rapier vs Jolt)
 export {
   runThreeWayCagematch,
@@ -60,16 +36,9 @@ export {
 export {
   runMeasuredMetrics,
 } from "./metrics/measure.js";
-export type {
-  PhysicsCagematchReport,
-} from "./metrics/report.js";
+
 // Cagematch metrics
-export {
-  buildPhysicsCagematchReport,
-} from "./metrics/report.js";
-export {
-  buildPalpationInputLog,
-} from "./scenarios/palpation.js";
+
 import "./inspection/scenario-inspection.js";
 
 export type {

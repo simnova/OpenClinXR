@@ -1,10 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { matchOpenClinXrRestRoute } from "@openclinxr/rest";
 import { openClinXrSpanNames, type RealTelemetryRecorder, summarizeTelemetrySpans, type TelemetryRecorder, type TelemetryRunCounters, type TelemetrySnapshot, type TelemetrySpanRecord, telemetryRouteAttributes } from "@openclinxr/telemetry";
 import type { RealtimeVoiceGatewayPostureInput, RealtimeVoiceProtocolLaneId } from "@openclinxr/voice-gateway";
 import type { ApiMaterializationInputReviewDecision, ApiMaterializationInputReviewDecisionRecord, ApiRuntimeRealismEvidenceAttachmentSummary, ApiRuntimeRealismEvidenceInputReviewDecision, ApiRuntimeRealismEvidenceInputReviewDecisionRecord, ApiRuntimeVisualEvidenceAttachment, ApiRuntimeVisualEvidenceAttachmentActionPacket, ApiRuntimeVisualEvidenceAttachmentRecord } from "./api-types.js";
-
+import { matchOpenClinXrRestRoute } from "./route-catalog.js";
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -16,7 +15,6 @@ export function readGeneratedJsonIfExists(relativePath: string): unknown | null 
   return JSON.parse(readFileSync(absolutePath, "utf8")) as unknown;
 }
 
-
 export function readRepoGeneratedJsonIfExists(relativePath: string): unknown | null {
   const direct = readGeneratedJsonIfExists(relativePath);
   if (direct) return direct;
@@ -24,7 +22,6 @@ export function readRepoGeneratedJsonIfExists(relativePath: string): unknown | n
   if (!existsSync(repoRootPath)) return null;
   return JSON.parse(readFileSync(repoRootPath, "utf8")) as unknown;
 }
-
 
 export function readMaterializationInputManifestSummaryForScenario(scenarioId: string): unknown | undefined {
   const workerReport = readRepoGeneratedJsonIfExists(
@@ -38,7 +35,6 @@ export function readMaterializationInputManifestSummaryForScenario(scenarioId: s
   return summary;
 }
 
-
 export function readPedsHumanoidMaterializationHandoffForScenario(scenarioId: string): unknown | undefined {
   if (scenarioId !== "peds_asthma_parent_anxiety_v1") return undefined;
   const bundle = readRepoGeneratedJsonIfExists(
@@ -47,7 +43,6 @@ export function readPedsHumanoidMaterializationHandoffForScenario(scenarioId: st
   if (!isRecord(bundle)) return undefined;
   return bundle["pedsHumanoidMaterializationHandoff"];
 }
-
 
 export function attachPedsHumanoidMaterializationHandoff(packet: unknown): unknown {
   if (!isRecord(packet)) return packet;
@@ -65,7 +60,6 @@ export function attachPedsHumanoidMaterializationHandoff(packet: unknown): unkno
   };
 }
 
-
 export function readMaterializationAttachmentPlanSummaryForScenario(scenarioId: string): unknown | undefined {
   const workerReport = readRepoGeneratedJsonIfExists(
     "docs/openclinxr/encounter-asset-generation-worker-peds-asthma-parent-anxiety-2026-05-28.json",
@@ -77,7 +71,6 @@ export function readMaterializationAttachmentPlanSummaryForScenario(scenarioId: 
   if (typeof summaryScenarioId === "string" && summaryScenarioId !== scenarioId) return undefined;
   return summary;
 }
-
 
 export function readMaterializationEvidenceAttachmentSummaryForScenario(scenarioId: string): unknown | undefined {
   const workerReport = readRepoGeneratedJsonIfExists(
@@ -91,7 +84,6 @@ export function readMaterializationEvidenceAttachmentSummaryForScenario(scenario
   return summary;
 }
 
-
 export function readRuntimeEvidenceCaptureScaffoldForScenario(scenarioId: string): unknown | undefined {
   const scaffold = readRepoGeneratedJsonIfExists(
     "docs/openclinxr/encounter-runtime-evidence-capture-scaffold-peds-asthma-parent-anxiety-2026-05-28.json",
@@ -101,7 +93,6 @@ export function readRuntimeEvidenceCaptureScaffoldForScenario(scenarioId: string
   if (typeof scaffoldScenarioId === "string" && scaffoldScenarioId !== scenarioId) return undefined;
   return scaffold;
 }
-
 
 export function readRuntimeRealismEvidenceInputDraftForScenario(scenarioId: string): unknown | undefined {
   const draft = readRepoGeneratedJsonIfExists(
@@ -113,7 +104,6 @@ export function readRuntimeRealismEvidenceInputDraftForScenario(scenarioId: stri
   return draft;
 }
 
-
 export function attachMaterializationInputManifestSummary(packet: unknown): unknown {
   if (!isRecord(packet)) return packet;
   if (packet['materializationInputManifestSummary']) return packet;
@@ -122,7 +112,6 @@ export function attachMaterializationInputManifestSummary(packet: unknown): unkn
   const materializationInputManifestSummary = readMaterializationInputManifestSummaryForScenario(selectedScenarioId);
   return materializationInputManifestSummary ? { ...packet, materializationInputManifestSummary } : packet;
 }
-
 
 export function attachMaterializationAttachmentPlanSummary(packet: unknown): unknown {
   if (!isRecord(packet)) return packet;
@@ -133,7 +122,6 @@ export function attachMaterializationAttachmentPlanSummary(packet: unknown): unk
   return materializationAttachmentPlanSummary ? { ...packet, materializationAttachmentPlanSummary } : packet;
 }
 
-
 export function attachMaterializationEvidenceAttachmentSummary(packet: unknown): unknown {
   if (!isRecord(packet)) return packet;
   if (packet['materializationEvidenceAttachmentSummary']) return packet;
@@ -143,7 +131,6 @@ export function attachMaterializationEvidenceAttachmentSummary(packet: unknown):
   return materializationEvidenceAttachmentSummary ? { ...packet, materializationEvidenceAttachmentSummary } : packet;
 }
 
-
 export function attachRuntimeRealismEvidenceInputDraft(packet: unknown): unknown {
   if (!isRecord(packet)) return packet;
   if (packet['runtimeRealismEvidenceInputDraft']) return packet;
@@ -152,7 +139,6 @@ export function attachRuntimeRealismEvidenceInputDraft(packet: unknown): unknown
   const runtimeRealismEvidenceInputDraft = readRuntimeRealismEvidenceInputDraftForScenario(selectedScenarioId);
   return runtimeRealismEvidenceInputDraft ? { ...packet, runtimeRealismEvidenceInputDraft } : packet;
 }
-
 
 export function attachRuntimeRealismEvidenceInputReviewDecisionRecord(
   packet: unknown,
@@ -164,7 +150,6 @@ export function attachRuntimeRealismEvidenceInputReviewDecisionRecord(
   if (typeof selectedScenarioId === "string" && selectedScenarioId !== decisionRecord['scenarioId']) return packet;
   return { ...packet, runtimeRealismEvidenceInputReviewDecisionRecord: decisionRecord };
 }
-
 
 export function attachRuntimeVisualEvidenceAttachmentSummary(
   packet: unknown,
@@ -178,7 +163,6 @@ export function attachRuntimeVisualEvidenceAttachmentSummary(
   const summary = buildRuntimeRealismEvidenceAttachmentSummary(decisionRecord, attachmentRecord);
   return summary ? { ...packet, runtimeVisualEvidenceAttachmentSummary: summary } : packet;
 }
-
 
 export function attachRuntimeVisualEvidenceAttachmentActionPacket(
   packet: unknown,
@@ -194,7 +178,6 @@ export function attachRuntimeVisualEvidenceAttachmentActionPacket(
   return actionPacket ? { ...packet, runtimeVisualEvidenceAttachmentActionPacket: actionPacket } : packet;
 }
 
-
 export function attachRuntimeVisualEvidenceAttachmentRecord(
   packet: unknown,
   attachmentRecord: ApiRuntimeVisualEvidenceAttachmentRecord | undefined,
@@ -206,7 +189,6 @@ export function attachRuntimeVisualEvidenceAttachmentRecord(
   return { ...packet, runtimeVisualEvidenceAttachmentRecord: attachmentRecord };
 }
 
-
 export function attachRuntimeEvidenceCaptureScaffold(packet: unknown): unknown {
   if (!isRecord(packet)) return packet;
   if (packet["runtimeEvidenceCaptureScaffold"]) return packet;
@@ -215,7 +197,6 @@ export function attachRuntimeEvidenceCaptureScaffold(packet: unknown): unknown {
   const scaffold = readRuntimeEvidenceCaptureScaffoldForScenario(scenarioId);
   return scaffold ? { ...packet, runtimeEvidenceCaptureScaffold: scaffold } : packet;
 }
-
 
 export function attachMaterializationInputReviewDecisionRecord(
   packet: unknown,
@@ -227,7 +208,6 @@ export function attachMaterializationInputReviewDecisionRecord(
   if (typeof selectedScenarioId === "string" && selectedScenarioId !== decisionRecord['scenarioId']) return packet;
   return { ...packet, materializationInputReviewDecisionRecord: decisionRecord };
 }
-
 
 export function buildMaterializationInputReviewActionPacket(summary: unknown, notEvidenceFor: readonly string[]): unknown | undefined {
   if (!isRecord(summary)) return undefined;
@@ -292,7 +272,6 @@ export function buildMaterializationInputReviewActionPacket(summary: unknown, no
   };
 }
 
-
 export function buildMaterializationInputReviewDecisionRecord(input: {
   requestId: string;
   scenarioId: string;
@@ -315,7 +294,6 @@ export function buildMaterializationInputReviewDecisionRecord(input: {
     notEvidenceFor: ["provider_availability", "runtime_readiness", "production_asset_readiness", "quest_readiness", "clinical_validity", "scoring_validity", "learner_launch_readiness"],
   };
 }
-
 
 export function buildRuntimeRealismEvidenceInputReviewDecisionRecord(input: {
   scenarioId: string;
@@ -340,7 +318,6 @@ export function buildRuntimeRealismEvidenceInputReviewDecisionRecord(input: {
     notEvidenceFor: ["provider_availability", "runtime_readiness", "production_asset_readiness", "quest_readiness", "clinical_validity", "scoring_validity", "learner_launch_readiness"],
   };
 }
-
 
 export function buildRuntimeRealismEvidenceAttachmentSummary(
   decisionRecord: ApiRuntimeRealismEvidenceInputReviewDecisionRecord | undefined,
@@ -381,7 +358,6 @@ export function buildRuntimeRealismEvidenceAttachmentSummary(
   };
 }
 
-
 export function buildRuntimeVisualEvidenceAttachmentRecord(input: {
   scenarioId: string;
   attachments: ApiRuntimeVisualEvidenceAttachment[];
@@ -405,7 +381,6 @@ export function buildRuntimeVisualEvidenceAttachmentRecord(input: {
     notEvidenceFor: ["provider_availability", "runtime_readiness", "production_asset_readiness", "quest_readiness", "clinical_validity", "scoring_validity", "learner_launch_readiness"],
   };
 }
-
 
 export function buildRuntimeVisualEvidenceAttachmentActionPacket(
   summary: ApiRuntimeRealismEvidenceAttachmentSummary | undefined,
@@ -463,7 +438,6 @@ export function buildRuntimeVisualEvidenceAttachmentActionPacket(
     notEvidenceFor: [...summary.notEvidenceFor],
   };
 }
-
 
 export const realtimeVoiceProtocolPreference: RealtimeVoiceProtocolLaneId[] = [
   "web3-identity-signaling",

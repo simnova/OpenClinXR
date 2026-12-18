@@ -1,25 +1,36 @@
 import { describe, expect, it } from "vitest";
 import {
+  StubPhysicsAdapter,
+} from "./adapters/stub.js";import {
   accumulateFrameTime,
-  appendTickInput,
-  buildDeterministicInputLog,
-  computeSnapshotHash,
   consumeTick,
   createFixedStepAccumulator,
-  createInputLog,
-  createStubPhysicsArtifactMeta,
+  FIXED_DT,
+} from "./fixed-step.js";
+import {
   currentTick,
   defaultNotEvidenceFor,
-  FIXED_DT,
+} from "./index.js";
+import {
+  appendTickInput,
+  createInputLog,
   getTickInput,
-  hashState,
   inputLogLength,
   listTickInputs,
+} from "./input-log.js";
+import {
+  buildDeterministicInputLog,
   replayFromSnapshot,
   replayInputLog,
+} from "./replay.js";
+import {
+  computeSnapshotHash,
+  hashState,
   serializeState,
-  StubPhysicsAdapter,
-} from "./index.js";
+} from "./snapshot-hash.js";
+import {
+  createStubPhysicsArtifactMeta,
+} from "./types.js";
 
 // ---------------------------------------------------------------------------
 // C1 — Fixed step

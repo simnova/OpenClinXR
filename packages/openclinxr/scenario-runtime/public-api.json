@@ -8,7 +8,6 @@
       "DurableStorePersistenceHooks",
       "ProviderHealthSnapshot",
       "PublicationTargetUse",
-      "REQUIRED_STATE_OUTCOMES",
       "ReviewerEvidence",
       "RouteRuntimeActorInteractionInput",
       "ScenarioCatalogPort",
@@ -21,7 +20,6 @@
       "createDurableStoreFromPersistenceHooks",
       "createScenarioRuntimeWithPersistenceHooks",
       "initialSceneSpecPermitsPromotion",
-      "requiredStateOutcomePromotes",
       "resolveScenarioById",
       "resumeAssembledExam"
     ]

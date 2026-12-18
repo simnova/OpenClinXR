@@ -160,7 +160,7 @@ describe("One encounter produces a reviewable initial scene specification", () =
     // A boolean collapses pending and unknown into false and loses exactly the distinction the
     // brief asks for: "still loading" and "never looked" are different facts, and only one of
     // them can become satisfied by waiting. This RED's first draft used a boolean.
-    const mod = await import("@openclinxr/scenario-runtime");
+    const mod = await import("./initial-scene-spec.js");
     const outcomes = (mod as Record<string, unknown>)["REQUIRED_STATE_OUTCOMES"] as
       undefined | readonly string[];
     expect(Array.isArray(outcomes)).toBe(true);

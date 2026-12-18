@@ -2,19 +2,11 @@
   "entrypoints": {
     ".": [
       "DecodedPng",
-      "RegionFractions",
-      "RegionLuminance",
-      "decodePng",
-      "regionLuminance"
+      "decodePng"
     ],
-    "./evidence-capture": [
-      "CaptureFrameClass",
-      "UNIFORM_SD_CEILING",
-      "classifyCaptureFrame"
-    ],
+    "./evidence-capture": [],
     "./evidence-png": [
-      "decodePng",
-      "regionLuminance"
+      "decodePng"
     ]
   }
 }

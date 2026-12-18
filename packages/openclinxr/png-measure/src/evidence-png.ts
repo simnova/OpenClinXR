@@ -7,4 +7,4 @@
 /** Decode an 8-bit non-interlaced PNG into per-pixel luminance and channels; null when undecodable. */
 export { decodePng } from "./decode-png.js";
 /** Summarise luminance over a rectangular region of an 8-bit PNG; null when undecodable. */
-export { regionLuminance } from "./png-region-luminance.js";
+

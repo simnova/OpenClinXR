@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { HavokCandidateAdapter } from "../adapters/havok.js";
 import {
   buildDeterministicInputLog,
-  buildPalpationInputLog,
   replayFromSnapshot,
   replayInputLog,
-} from "../index.js";
-import { HavokCandidateAdapter } from "../adapters/havok.js";
+} from "../replay.js";
 import type { PalpationConfig } from "../scenarios/palpation.js";
-import { DEFAULT_PALPATION_SITES } from "../scenarios/palpation.js";
+import {
+  buildPalpationInputLog,DEFAULT_PALPATION_SITES 
+} from "../scenarios/palpation.js";
 
 // ---------------------------------------------------------------------------
 // HavokCandidateAdapter — basic behaviour
@@ -101,7 +102,7 @@ describe("HavokCandidateAdapter", () => {
     adapter.reset(77);
     const afterReset = adapter.takeSnapshotBytes();
 
-    const stateBefore = JSON.parse(new TextDecoder().decode(beforeReset));
+    const _stateBefore = JSON.parse(new TextDecoder().decode(beforeReset));
     const stateAfter = JSON.parse(new TextDecoder().decode(afterReset));
 
     // After reset, stepCount should be 0

@@ -1,11 +1,12 @@
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";import {
+  evaluateMultiActorStateOptions,
+} from "./functions.js";
 import {
   buildActorModelContext,
   createMultiActorClinicalSession,
   createPersistenceSpikeStores,
   evaluateMultiActorPersistencePhase2Strategy,
-  evaluateMultiActorStateOptions,
   persistLatestInteractionTurn,
   recordClinicalAction,
   rehydrateRealtimeCacheFromDurableState,

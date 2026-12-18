@@ -1,41 +1,42 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
-import {
+import { describe, expect, it } from "vitest";import {
   buildIwsdkAgentVerificationRunbook,
   buildIwsdkAiModeProfiles,
   buildIwsdkCodexMcpAdapterTemplate,
   buildIwsdkCommittedSpikeSequence,
-  buildIwsdkCompatibilityContract,
   buildIwsdkManagedBrowserEvidenceContract,
   buildIwsdkMcpToolCoverage,
+  buildIwsdkOptionalMcpServerPolicy,
+  buildIwsdkSourceRecordIdContract,
+  buildIwsdkSpikeMetricThresholds,
+  buildIwsdkSpikePlan,
+  evaluateIwsdkManagedBrowserEvidence,
+  evaluateIwsdkSpikeReadiness,
+  type IwsdkSpikeGateEvidence,
+  selectIwsdkVerificationToolsForClaim,
+} from "./index.js";
+import {
+  buildIwsdkCompatibilityContract,
   buildIwsdkMcpToolInventory,
   buildIwsdkMcpToolInventoryRequirement,
   buildIwsdkOperatorApprovalContract,
   buildIwsdkOperatorSteeringBlockers,
-  buildIwsdkOptionalMcpServerPolicy,
   buildIwsdkPackageMetadataDriftPolicies,
   buildIwsdkPreInstallPackagePolicy,
   buildIwsdkSidecarReadinessContract,
-  buildIwsdkSourceRecordIdContract,
-  buildIwsdkSpikeMetricThresholds,
-  buildIwsdkSpikePlan,
   buildIwsdkUiXrStationParityContract,
   buildIwsdkVerificationToolSelectionContract,
   buildIwsdkViteAiDevConfigContract,
   evaluateIwsdkAgentToolingEvidence,
   evaluateIwsdkAgentToolingLocalPreflightEvidence,
   evaluateIwsdkCompatibilityEvidence,
-  evaluateIwsdkManagedBrowserEvidence,
   evaluateIwsdkPackageMetadataDriftEvidence,
   evaluateIwsdkPreInstallPackageSelection,
   evaluateIwsdkSpikeMetrics,
-  evaluateIwsdkSpikeReadiness,
   evaluateIwsdkWorkspacePosture,
   type IwsdkAgentToolingEvidence,
-  type IwsdkSpikeGateEvidence,
-  selectIwsdkVerificationToolsForClaim,
 } from "./public.js";
 
 describe("IWSDK spike plan", () => {

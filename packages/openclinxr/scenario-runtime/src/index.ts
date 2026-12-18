@@ -6,7 +6,6 @@
  * from what the tree actually consumes, then proved by `pnpm packages:typecheck:agent`.
  */
 
-
 export type {
   PublicationTargetUse,
   ReviewerEvidence,
@@ -27,8 +26,6 @@ export {
 export {
   buildInitialSceneSpec,
   initialSceneSpecPermitsPromotion,
-  REQUIRED_STATE_OUTCOMES,
-  requiredStateOutcomePromotes,
 } from "./initial-scene-spec.js";
 export {
   createDurableStoreFromPersistenceHooks,

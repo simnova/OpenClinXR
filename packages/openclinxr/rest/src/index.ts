@@ -1,25 +1,16 @@
 
-export {
-  buildSessionRoutePath,
-  FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PATH,
-  FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PREVIEW_PATH,
-  matchOpenClinXrRestRoute,
-  openClinXrRestRouteIds,
-  openClinXrRestRoutes,
-  routeById,
-} from "./route-catalog.js";
 export { toAdminGraphqlScenario } from "./admin-scenario-listing.js";
 export type { ApiAppContext } from "./api-app-context.js";
 export type { ApiApp, ComposedApiApp } from "./api-application.js";
-export { ApiApplication, shutdownApiApp } from "./api-application.js";
-export type { ApiStartupResolutionOptions } from "./api-startup-resolution.js";
-export { resolveApiStartupFromEnvironment } from "./api-startup-resolution.js";
+export { ApiApplication } from "./api-application.js";
 export {
   type ApiFetchBody,
   type ApiFetchHeaders,
   type ApiFetchInput,
   isApiFetchRequestLike,
 } from "./api-fetch-request-validation.js";
+
+export { resolveApiStartupFromEnvironment } from "./api-startup-resolution.js";
 export type {
   ApiAppOptions,
   ApiAppVariables,
@@ -57,6 +48,8 @@ export {
   FACULTY_COMPILE_LOCKS_DIR,
   readFacultyCompileLocksRecord,
 } from "./faculty-compile-lock-store.js";
+export { parsePort } from "./port.js";
+export { registerApiSignalHandlers } from "./process-lifecycle.js";
 export {
   createBunRealtimeVoiceGatewayPostureInputFromEnvironment,
   createOpenClinXrApiProtocolPostureFromEnvironment,
@@ -64,9 +57,13 @@ export {
 } from "./protocol-posture-readers.js";
 export type { OpenClinXrApiProtocolPosture, OpenClinXrApiProtocolSupport } from "./protocol-support.js";
 export { createOpenClinXrApiProtocolPosture } from "./protocol-support.js";
-export { parsePort } from "./port.js";
-export { registerApiSignalHandlers } from "./process-lifecycle.js";
-export type { ApiProcess, ApiSignalHandlerOptions } from "./process-lifecycle.js";
+export {
+  buildSessionRoutePath,
+  FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PATH,
+  FACULTY_ENCOUNTER_BUNDLE_PROMOTION_PREVIEW_PATH,
+  routeById,
+} from "./route-catalog.js";
+
 export { registerAdminGraphqlRoutes } from "./routes/admin-graphql-routes.js";
 export { registerAssembledExamDispositionRoutes } from "./routes/assembled-exam-disposition-routes.js";
 export { registerAssembledExamReviewRoutes } from "./routes/assembled-exam-review-routes.js";

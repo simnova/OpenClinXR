@@ -9,7 +9,6 @@ export {
   createMultiActorClinicalSession,
   createPersistenceSpikeStores,
   evaluateMultiActorPersistencePhase2Strategy,
-  evaluateMultiActorStateOptions,
   persistLatestInteractionTurn,
   recordClinicalAction,
   rehydrateRealtimeCacheFromDurableState,

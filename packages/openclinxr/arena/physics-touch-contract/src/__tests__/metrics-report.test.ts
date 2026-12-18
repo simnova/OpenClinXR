@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildPhysicsCagematchReport,
   type PhysicsCagematchReport,
-} from "../index.js";
+} from "../metrics/report.js";
 
 // ---------------------------------------------------------------------------
 // Physics cagematch report

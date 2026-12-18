@@ -14,15 +14,16 @@
  * absent, the test FAILS — it does not fall back to a candidate and pass."
  */
 
-import { describe, expect, it, beforeAll } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { initRapier, isRapierInitialized, RapierRealAdapter } from "../adapters/rapier-real.js";
 import {
   buildDeterministicInputLog,
-  buildPalpationInputLog,
   replayFromSnapshot,
   replayInputLog,
-} from "../index.js";
-import { RapierRealAdapter, initRapier, isRapierInitialized } from "../adapters/rapier-real.js";
-import { DEFAULT_PALPATION_SITES } from "../scenarios/palpation.js";
+} from "../replay.js";
+import {
+  buildPalpationInputLog,DEFAULT_PALPATION_SITES 
+} from "../scenarios/palpation.js";
 
 // ---------------------------------------------------------------------------
 // Suite: requires Rapier WASM to be loaded

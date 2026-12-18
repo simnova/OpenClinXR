@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
-import {
-  buildDeterministicInputLog,
-  buildPalpationInputLog,
-  runThreeWayCagematch,
-} from "../index.js";
 import type { ThreeWayCagematchReport } from "../cagematch/three-way.js";
+import {
+  runThreeWayCagematch,
+} from "../index.js";import {
+  buildDeterministicInputLog,
+} from "../replay.js";
+import {
+  buildPalpationInputLog,
+} from "../scenarios/palpation.js";
 
 // ---------------------------------------------------------------------------
 // Three-way cagematch

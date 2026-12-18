@@ -1,12 +1,10 @@
 {
   "entrypoints": {
     ".": [
-      "AnnyLikePreflightReport",
       "CagematchFeasibilityCriterion",
       "CagematchReportPage",
       "CagematchReportRegistry",
       "ModelVettingCandidate",
-      "ModelVettingCaptureArtifacts",
       "ModelVettingReport",
       "PEDS_ASTHMA_PATIENT_VISeme_DIALOGUE_UTTERANCE",
       "PipelineCandidate",
@@ -17,7 +15,6 @@
       "applyMorphTargetEmotionCue",
       "applyMorphTargetVisemeCue",
       "batchScorePipelineIndex",
-      "buildModelVettingReportFromAnnyPreflight",
       "buildPedsAsthmaPatientEmotionTransitionTimeline",
       "buildPromotionRecord",
       "buildVisemeTimelineFromDialogue",
