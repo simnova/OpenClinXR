@@ -28,7 +28,7 @@ import { REPO_ROOT } from "../checks/entrypoint-imports-resolve.js";
  *
  * PROBED 2026-12-18 (S4). RED before the move: clause (1) failed with the package missing.
  * Destructive probe after GREEN: planted a relative import of a rest internal into the harness
- * (`../rest/src/scenario-review-promotion.js`) — clause (2) failed naming the file/specifier;
+ * (`../../rest/src/scenario-review-promotion.js`) — clause (2) failed naming the file/specifier;
  * reverted, green again. See RESULT.md in the S4 store for the diff.
  *
  * NOT TESTED: transitive cycles through third packages (only the rest↔harness pair is this
