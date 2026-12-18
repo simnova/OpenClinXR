@@ -76,7 +76,11 @@ export const TRANSPORT_CELL_M = 0.01;
  */
 export const DEFAULT_TRANSPORT_ORDERS = 12;
 
-/** DO axis directions in boundary-array order: +X, -X, +Y, -Y, +Z, -Z (grid frame). */
+/**
+ * DO axis directions TOWARD their sources, in boundary-array order:
+ * +X, -X, +Y, -Y, +Z, -Z (grid frame). Propagation enters at the source-side
+ * face and traverses opposite each direction (A33 B1).
+ */
 export const TRANSPORT_DIRECTIONS: ReadonlyArray<readonly [number, number, number]> = [
   [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1],
 ];
@@ -343,22 +347,27 @@ export function solveMultipleScattering(args: SolveTransportArgs): TransportFiel
       for (let c = 0; c < 3; c++) (energy.escaped[c] as number) += binFlux * (exit[c] as number);
     };
     let lastExit: [number, number, number] = [0, 0, 0];
+    // A33 B1: boundary/direction axes point TOWARD their sources (hdri-scan
+    // sample dirs, collectSceneBoundary impulses). Propagation therefore
+    // enters at the face on the source side and traverses AWAY from it:
+    // +X enters at max X, -X at min X, etc. (pre-A33 sweeps entered at the
+    // opposite face, mirroring the illumination; energy still balanced).
     if (dir === 0 || dir === 1) {
-      const xs = dir === 0 ? Array.from({ length: nx }, (_, i) => i) : Array.from({ length: nx }, (_, i) => nx - 1 - i);
+      const xs = dir === 0 ? Array.from({ length: nx }, (_, i) => nx - 1 - i) : Array.from({ length: nx }, (_, i) => i);
       for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) {
         let enter = enterRow();
         for (const x of xs) enter = step((z * ny + y) * nx + x, enter);
         finishRow(enter); lastExit = enter;
       }
     } else if (dir === 2 || dir === 3) {
-      const ys = dir === 2 ? Array.from({ length: ny }, (_, i) => i) : Array.from({ length: ny }, (_, i) => ny - 1 - i);
+      const ys = dir === 2 ? Array.from({ length: ny }, (_, i) => ny - 1 - i) : Array.from({ length: ny }, (_, i) => i);
       for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) {
         let enter = enterRow();
         for (const y of ys) enter = step((z * ny + y) * nx + x, enter);
         finishRow(enter); lastExit = enter;
       }
     } else {
-      const zs = dir === 4 ? Array.from({ length: nz }, (_, i) => i) : Array.from({ length: nz }, (_, i) => nz - 1 - i);
+      const zs = dir === 4 ? Array.from({ length: nz }, (_, i) => nz - 1 - i) : Array.from({ length: nz }, (_, i) => i);
       for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
         let enter = enterRow();
         for (const z of zs) enter = step((z * ny + y) * nx + x, enter);
@@ -529,7 +538,7 @@ export function transportFieldCacheKey(args: {
 }): string {
   if (!args.guideSha1 || !args.materialHash) fail("cache key needs guideSha1 and materialHash");
   return [
-    "a31-transport-v1",
+    "a33-transport-v2",
     `guide=${args.guideSha1}`,
     `material=${args.materialHash}`,
     `lighting=${args.lightingSignature}`,

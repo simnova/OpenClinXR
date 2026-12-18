@@ -222,6 +222,19 @@ try {
         // A31 S1 GPU OD probe: runtime debug mode 5 = 1-exp(-advOd(view)*0.35).
         await page.evaluate(`(()=>{const root=window.__openClinXrIsolatedSceneRoot;root.traverse(o=>{if(o.isMesh&&o.material?.uniforms?.uDebugModeAdv)o.material.uniforms.uDebugModeAdv.value=5})})()`);
       }
+      if (MODE.includes("oddirprobe")) {
+        await page.evaluate(`(()=>{const root=window.__openClinXrIsolatedSceneRoot;const top=root.parent??root;top.traverse(o=>{if(o.isMesh&&o.material?.uniforms?.uDebugModeAdv)o.material.uniforms.uDebugModeAdv.value=18})})()`);
+      }
+      if (MODE.includes("odraw3probe")) {
+        const od3Set: unknown = await page.evaluate(`(()=>{const root=window.__openClinXrIsolatedSceneRoot;const top=root.parent??root;let seen=-1;top.traverse(o=>{if(o.isMesh&&o.material?.uniforms?.uDebugModeAdv){o.material.uniforms.uDebugModeAdv.value=17; seen=o.material.uniforms.uDebugModeAdv.value} if(o.isMesh&&o.material?.uniforms?.uOdRawDebug)o.material.uniforms.uOdRawDebug.value=2});return{seen}})()`);
+        console.log("odraw3probe uniforms set", tag, JSON.stringify(od3Set));
+      }
+      if (MODE.includes("odrawprobe") && !MODE.includes("odraw3probe")) {
+        // A33 B2 raw cluster OD: runtime dbg16 / harness uOdRawDebug output
+        // RGBA = raw OD toward cluster dirs 0..3 before attenuation.
+        const odRawSet: unknown = await page.evaluate(`(()=>{const root=window.__openClinXrIsolatedSceneRoot;const top=root.parent??root;let seen=-1,dbg=-1;top.traverse(o=>{if(o.isMesh&&o.material?.uniforms?.uDebugModeAdv)o.material.uniforms.uDebugModeAdv.value=16; if(o.isMesh&&o.material?.uniforms?.uOdRawDebug){o.material.uniforms.uOdRawDebug.value=1; seen=o.material.uniforms.uOdRawDebug.value; dbg=o.material.uniforms.uOdStepFraction?.value??-1}});return{seen,stepFraction:dbg}})()`);
+        console.log("odrawprobe uniforms set", tag, JSON.stringify(odRawSet));
+      }
       if (MODE.startsWith("advanced") || MODE.startsWith("appadvanced") || MODE.startsWith("appmask") || MODE === "calib-card") {
         // A23: scene-linear half frame (pre-AgX native reconstruction target).
         const linear = await page.evaluate(`(()=>{
@@ -237,7 +250,7 @@ try {
         await writeFile(path.join(outDir, `linear-${tag}.json`), JSON.stringify({ width: linear.width, height: linear.height, byteLength: linear.byteLength, format: "RGBA half-float bits, top-origin rows, scene-linear pre-AgX", sha256: createHash("sha256").update(bytes).digest("hex") }, null, 1));
         console.log("linear", tag, linear.width, linear.height, linear.byteLength);
         if (MODE.startsWith("appmask") || MODE.includes("odprobe")) {
-          await page.evaluate(`(()=>{const root=window.__openClinXrIsolatedSceneRoot;root.traverse(o=>{if(o.isMesh&&o.material?.uniforms?.uDebugModeAdv)o.material.uniforms.uDebugModeAdv.value=0});window.__openClinXrIsolatedRenderFrame?.()})()`);
+          await page.evaluate(`(()=>{const root=window.__openClinXrIsolatedSceneRoot;root.traverse(o=>{if(o.isMesh&&o.material?.uniforms?.uDebugModeAdv)o.material.uniforms.uDebugModeAdv.value=0; if(o.isMesh&&o.material?.uniforms?.uOdRawDebug)o.material.uniforms.uOdRawDebug.value=0});window.__openClinXrIsolatedRenderFrame?.()})()`);
         }
       }
       console.log("parity", tag, JSON.stringify({ pipeline: evidence?.parity?.pipeline, advancedHair: evidence?.parity?.advancedHair?.childCount ?? null, strand: evidence?.parity?.strandHair?.shownLod ?? null }));

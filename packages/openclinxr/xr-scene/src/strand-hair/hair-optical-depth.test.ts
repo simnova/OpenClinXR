@@ -4,6 +4,10 @@ import {
   buildConservativeDensity,
   computePointOpticalDepth,
   depositSegmentConservative,
+  integrateOpticalDepth,
+  rayExitDistance,
+  sampleDensityTrilinear,
+  SHARED_OD_STEP_FRACTION,
   type DensityGridSpec,
 } from "./hair-optical-depth.js";
 
@@ -150,6 +154,50 @@ describe("A30 conservative deposition", () => {
       childCount: 1, pointsPerChild: 2, points: new Float32Array([0, 0, 0, 0.1, 0, 0]),
       diameters: new Float32Array([0.001, 0.001]), lightDir: [0, 0, 0],
     })).toThrow();
+  });
+
+  it("A33 shared evaluator: trilinear centres, uniform-field exactness, partial endpoint", () => {
+    const grid: DensityGridSpec = { min: [0, 0, 0], cell: 0.01, nx: 4, ny: 3, nz: 2 };
+    const kappa = new Float32Array(grid.nx * grid.ny * grid.nz);
+    for (let i = 0; i < kappa.length; i++) kappa[i] = i + 1;
+    // at a cell centre trilinear returns that cell's value exactly
+    expect(sampleDensityTrilinear(kappa, grid, [0.015, 0.015, 0.015])).toBeCloseTo(kappa[(1 * 3 + 1) * 4 + 1] as number, 12);
+    // uniform kappa: midpoint integration is exact incl. partial last interval
+    const uni = new Float32Array(kappa.length).fill(37);
+    const origin: [number, number, number] = [0.0037, 0.011, 0.005];
+    const dir: [number, number, number] = [0.6, 0.48, 0.64]; // norm 1 (36+23.04+40.96=100 -> /10)
+    const tExit = rayExitDistance(grid, origin, dir);
+    expect(tExit).toBeGreaterThan(0);
+    const r = integrateOpticalDepth({ kappa: uni, grid, origin, dir });
+    expect(Math.abs(r.od - 37 * tExit)).toBeLessThanOrEqual(1e-9);
+    expect(r.truncated).toBe(false);
+    expect(r.stepM).toBeCloseTo(grid.cell * SHARED_OD_STEP_FRACTION, 15);
+    // world step scale folds in exactly
+    const r2 = integrateOpticalDepth({ kappa: uni, grid, origin, dir, worldStepScale: 2.5 });
+    expect(r2.od).toBeCloseTo(r.od * 2.5, 9);
+    // truncation is reported when maxSteps cannot reach the exit
+    const rt = integrateOpticalDepth({ kappa: uni, grid, origin, dir, maxSteps: 2 });
+    expect(rt.truncated).toBe(true);
+    expect(rt.steps).toBe(2);
+    expect(rt.od).toBeLessThan(r.od);
+    // origin outside the grid integrates zero
+    expect(integrateOpticalDepth({ kappa: uni, grid, origin: [-1, 0, 0], dir }).od).toBe(0);
+  });
+
+  it("A33 shared evaluator converges under step refinement on a non-uniform field", () => {
+    const grid: DensityGridSpec = { min: [0, 0, 0], cell: 0.005, nx: 24, ny: 20, nz: 18 };
+    const kappa = new Float32Array(grid.nx * grid.ny * grid.nz);
+    for (let i = 0; i < kappa.length; i++) kappa[i] = 120 + 90 * Math.sin(i * 0.37) + 60 * Math.cos(i * 0.11);
+    const origin: [number, number, number] = [0.02, 0.03, 0.015];
+    const dir: [number, number, number] = [0.5, 0.7, 0.51];
+    const fine16 = integrateOpticalDepth({ kappa, grid, origin, dir, stepFraction: 1 / 16 });
+    const fine32 = integrateOpticalDepth({ kappa, grid, origin, dir, stepFraction: 1 / 32 });
+    // successive refinement converged: h/16 vs h/32 agree tightly
+    expect(Math.abs(fine16.od - fine32.od)).toBeLessThanOrEqual(0.02);
+    const shared = integrateOpticalDepth({ kappa, grid, origin, dir });
+    expect(Math.abs(shared.od - fine32.od)).toBeLessThanOrEqual(0.2);
+    const coarseCell = integrateOpticalDepth({ kappa, grid, origin, dir, stepFraction: 1 });
+    expect(Math.abs(coarseCell.od - fine32.od)).toBeGreaterThanOrEqual(Math.abs(shared.od - fine32.od) * 0.5);
   });
 
   it("computePointOpticalDepth reports conserved density accounting", () => {

@@ -36,10 +36,26 @@ export type OpticalDepthSettings = {
   qext: number;
   stepFraction: number;
   maxSteps: number;
+  /** A33 B2: density interpolation ("trilinear" shared default; "nearest" is the B0 control). */
+  interpolation?: "trilinear" | "nearest" | undefined;
+  /** A33 B2: ray integration ("midpoint" shared default; "forward" is the B0 control). */
+  integration?: "midpoint" | "forward" | undefined;
 };
 
+/**
+ * A33 B2 shared evaluator step: quarter of a density cell (midpoint
+ * samples). Half-cell steps measured nurse P95 OD error 0.24 vs the
+ * h/32 fine reference (gate 0.20); quarter-cell is the first rung that
+ * satisfies the gate (diagnostic in $E/od-diagnostic.json). Grid
+ * diagonals at this step fit the 512-step GLSL loop (asserted there).
+ */
+export const SHARED_OD_STEP_FRACTION = 0.25;
+/** A33 B2: GLSL loop bound; CPU diagnostics assert grid diagonal/step fits. */
+export const SHARED_OD_GLSL_MAX_STEPS = 512;
+
 export const DEFAULT_OPTICAL_DEPTH: OpticalDepthSettings = {
-  cellM: 0.005, qext: 1.0, stepFraction: 1.0, maxSteps: 160,
+  cellM: 0.005, qext: 1.0, stepFraction: SHARED_OD_STEP_FRACTION, maxSteps: 4096,
+  interpolation: "trilinear", integration: "midpoint",
 };
 
 export type DensityGridSpec = {
@@ -257,6 +273,195 @@ export function buildConservativeDensity(args: BuildConservativeDensityArgs): Co
   };
 }
 
+/**
+ * A33 B2 shared optical-depth evaluator (one definition, CPU + GLSL mirror).
+ *
+ * Grid convention (physical metres, grid frame): cell (i,j,k) occupies
+ * [min + i*cell, min + (i+1)*cell) per axis; its centre is at
+ * min + (i+0.5)*cell. `kappa` holds extinction per metre in the GRID frame
+ * (deposited weight / cell volume, converted by callers under a groom
+ * transform exactly as in bakeHairOcclusion). Trilinear sampling uses
+ * centre coordinates c=(p-min)/cell-0.5 clamped to [0,n-1] per axis — the
+ * same field GPU LinearFilter+ClampToEdge samples from uvw=(p-min)/size.
+ * Ray: origin in grid frame, dir toward the light (any nonzero vector,
+ * normalised internally). Integration partitions [0,tExit] into steps of
+ * cell*stepFraction (shared default quarter-cell), samples each interval at its
+ * midpoint, and the final interval is partial (length tExit - k*step,
+ * sampled at its own midpoint) — bounded ray exit, no sample past the
+ * grid faces. `worldStepScale` converts grid-frame step lengths to world
+ * metres under a groom transform (runtime: |M*Lh| for unit local Lh;
+ * harness world frame: 1). Self-bias: integration starts AT the shading
+ * position (t=0), so the origin cell contributes its first half-step
+ * interval; there is no 1-step skip. OD is multiplied by qext.
+ * Truncation is reported, never silent: if maxSteps is below the steps
+ * needed to reach tExit, integration stops and truncated=true.
+ */
+export type SharedOpticalDepthResult = {
+  od: number;
+  steps: number;
+  truncated: boolean;
+  tExitM: number;
+  stepM: number;
+};
+
+export function sampleDensityTrilinear(kappa: Float32Array, grid: DensityGridSpec, p: readonly [number, number, number]): number {
+  assertGrid(grid, kappa.length);
+  const dims = [grid.nx, grid.ny, grid.nz];
+  const c = [0, 1, 2].map((a) => {
+    const v = ((p[a] as number) - (grid.min[a] as number)) / grid.cell - 0.5;
+    return Math.min(Math.max(v, 0), (dims[a] as number) - 1);
+  });
+  const lo = c.map((v) => Math.floor(v));
+  const frac = c.map((v, a) => ((dims[a] as number) > 1 ? v - (lo[a] as number) : 0));
+  let out = 0;
+  for (let dz = 0; dz <= 1; dz++) for (let dy = 0; dy <= 1; dy++) for (let dx = 0; dx <= 1; dx++) {
+    const ix = Math.min((dims[0] as number) - 1, (lo[0] as number) + dx);
+    const iy = Math.min((dims[1] as number) - 1, (lo[1] as number) + dy);
+    const iz = Math.min((dims[2] as number) - 1, (lo[2] as number) + dz);
+    const w = (dx ? (frac[0] as number) : 1 - (frac[0] as number))
+      * (dy ? (frac[1] as number) : 1 - (frac[1] as number))
+      * (dz ? (frac[2] as number) : 1 - (frac[2] as number));
+    if (w > 0) out += w * (kappa[(iz * (dims[1] as number) + iy) * (dims[0] as number) + ix] as number);
+  }
+  return out;
+}
+
+export function sampleDensityNearest(kappa: Float32Array, grid: DensityGridSpec, p: readonly [number, number, number]): number {
+  assertGrid(grid, kappa.length);
+  const ix = Math.floor(((p[0] as number) - (grid.min[0] as number)) / grid.cell);
+  const iy = Math.floor(((p[1] as number) - (grid.min[1] as number)) / grid.cell);
+  const iz = Math.floor(((p[2] as number) - (grid.min[2] as number)) / grid.cell);
+  if (ix < 0 || iy < 0 || iz < 0 || ix >= grid.nx || iy >= grid.ny || iz >= grid.nz) return 0;
+  return kappa[(iz * grid.ny + iy) * grid.nx + ix] as number;
+}
+
+/** Distance from an in-grid origin to the grid faces along a unit dir (slab exit). */
+export function rayExitDistance(grid: DensityGridSpec, origin: readonly [number, number, number], dirUnit: readonly [number, number, number]): number {
+  const dims = [grid.nx, grid.ny, grid.nz];
+  let tExit = Infinity;
+  for (let a = 0; a < 3; a++) {
+    const o = origin[a] as number;
+    const lo = grid.min[a] as number;
+    const hi = lo + (dims[a] as number) * grid.cell;
+    if (o < lo || o > hi) return 0;
+    const d = dirUnit[a] as number;
+    if (Math.abs(d) < 1e-12) continue;
+    const face = d > 0 ? hi : lo;
+    tExit = Math.min(tExit, (face - o) / d);
+  }
+  return Number.isFinite(tExit) ? Math.max(tExit, 0) : 0;
+}
+
+export function integrateOpticalDepth(args: {
+  kappa: Float32Array;
+  grid: DensityGridSpec;
+  origin: readonly [number, number, number];
+  dir: readonly [number, number, number];
+  stepFraction?: number | undefined;
+  interpolation?: "trilinear" | "nearest" | undefined;
+  integration?: "midpoint" | "forward" | undefined;
+  qext?: number | undefined;
+  worldStepScale?: number | undefined;
+  maxSteps?: number | undefined;
+}): SharedOpticalDepthResult {
+  const { grid, kappa } = args;
+  assertGrid(grid, kappa.length);
+  assertFinitePoint(args.origin, "od origin");
+  assertFinitePoint(args.dir, "od dir");
+  const stepFraction = args.stepFraction ?? SHARED_OD_STEP_FRACTION;
+  if (!Number.isFinite(stepFraction) || !(stepFraction > 0)) fail(`stepFraction ${String(stepFraction)} invalid`);
+  const qext = args.qext ?? 1;
+  if (!Number.isFinite(qext) || qext < 0) fail(`qext ${String(qext)} invalid`);
+  const worldStepScale = args.worldStepScale ?? 1;
+  if (!Number.isFinite(worldStepScale) || !(worldStepScale > 0)) fail(`worldStepScale ${String(worldStepScale)} invalid`);
+  const interpolation = args.interpolation ?? "trilinear";
+  const integration = args.integration ?? "midpoint";
+  const L = Math.hypot(args.dir[0] as number, args.dir[1] as number, args.dir[2] as number);
+  if (!(L > 0) || !Number.isFinite(L)) fail("zero optical-depth direction");
+  const dir: [number, number, number] = [(args.dir[0] as number) / L, (args.dir[1] as number) / L, (args.dir[2] as number) / L];
+  const sample = interpolation === "nearest"
+    ? (p: readonly [number, number, number]): number => sampleDensityNearest(kappa, grid, p)
+    : (p: readonly [number, number, number]): number => sampleDensityTrilinear(kappa, grid, p);
+  const stepM = grid.cell * stepFraction;
+  const tExit = rayExitDistance(grid, args.origin, dir);
+  const maxSteps = args.maxSteps ?? Number.MAX_SAFE_INTEGER;
+  if (!Number.isInteger(maxSteps) || maxSteps < 0) fail(`maxSteps ${String(maxSteps)} invalid`);
+  const at = (s: number): [number, number, number] => [
+    (args.origin[0] as number) + (dir[0] as number) * s,
+    (args.origin[1] as number) + (dir[1] as number) * s,
+    (args.origin[2] as number) + (dir[2] as number) * s,
+  ];
+  let od = 0;
+  let steps = 0;
+  let truncated = false;
+  if (integration === "midpoint") {
+    const nFull = Math.floor(tExit / stepM);
+    const rem = tExit - nFull * stepM;
+    const needed = nFull + (rem > 1e-12 ? 1 : 0);
+    const take = Math.min(needed, maxSteps);
+    truncated = take < needed;
+    for (let k = 0; k < take; k++) {
+      const len = k < nFull ? stepM : rem;
+      const s = k * stepM + len / 2;
+      od += sample(at(s)) * len;
+      steps++;
+    }
+  } else {
+    // B0 control: sample at whole steps (s=stepM, 2*stepM, ... strictly
+    // inside the grid), each contributing a full step length.
+    for (let k = 1; ; k++) {
+      if (steps >= maxSteps) { truncated = k * stepM < tExit; break; }
+      const s = k * stepM;
+      if (!(s < tExit)) break;
+      od += sample(at(s)) * stepM;
+      steps++;
+    }
+  }
+  return { od: od * qext * worldStepScale, steps, truncated, tExitM: tExit, stepM };
+}
+
+/**
+ * Shared GLSL mirror of integrateOpticalDepth (midpoint, partial endpoint,
+ * slab-bounded exit). Consumers declare their sampler/uniforms first and
+ * texture the density with LinearFilter+ClampToEdge (trilinear). Loop bound
+ * is SHARED_OD_GLSL_MAX_STEPS full steps; diagnostics assert the groom
+ * grids' diagonal/step fits so no ray truncates silently.
+ * Signature: sharedOdIntegrate(tex, origin, dirUnit, gridMin, gridSize,
+ * cell, stepFraction, worldStepScale) -> od (qext folded into stored kappa
+ * by the caller convention of both consumers, qext=1).
+ */
+export const SHARED_OD_GLSL = /* glsl */ `
+float sharedOdRayExit(vec3 origin, vec3 dirUnit, vec3 gridMin, vec3 gridSize) {
+  vec3 hi = gridMin + gridSize;
+  if (any(lessThan(origin, gridMin)) || any(greaterThan(origin, hi))) return 0.0;
+  float tExit = 1e9;
+  if (abs(dirUnit.x) > 1e-12) tExit = min(tExit, ((dirUnit.x > 0.0 ? hi.x : gridMin.x) - origin.x) / dirUnit.x);
+  if (abs(dirUnit.y) > 1e-12) tExit = min(tExit, ((dirUnit.y > 0.0 ? hi.y : gridMin.y) - origin.y) / dirUnit.y);
+  if (abs(dirUnit.z) > 1e-12) tExit = min(tExit, ((dirUnit.z > 0.0 ? hi.z : gridMin.z) - origin.z) / dirUnit.z);
+  return max(tExit, 0.0);
+}
+float sharedOdIntegrate(sampler3D tex, vec3 origin, vec3 dirUnit, vec3 gridMin, vec3 gridSize, float cell, float stepFraction, float worldStepScale) {
+  float tExit = sharedOdRayExit(origin, dirUnit, gridMin, gridSize);
+  if (!(tExit > 0.0)) return 0.0;
+  float stepM = max(cell * stepFraction, 1e-6);
+  float nFullF = floor(tExit / stepM);
+  float rem = tExit - nFullF * stepM;
+  int nFull = int(nFullF);
+  float od = 0.0;
+  for (int k = 0; k < ${SHARED_OD_GLSL_MAX_STEPS}; k++) {
+    bool isPartial = (k == nFull);
+    if (k > nFull) break;
+    if (isPartial && !(rem > 1e-12)) break;
+    float len = isPartial ? rem : stepM;
+    float s = float(k) * stepM + len * 0.5;
+    vec3 p = origin + dirUnit * s;
+    vec3 uvw = (p - gridMin) / gridSize;
+    od += texture(tex, uvw).r * len;
+  }
+  return od * worldStepScale;
+}
+`;
+
 export type PointOpticalDepthResult = {
   od: Float32Array;
   settings: OpticalDepthSettings & { effectiveCellM: number };
@@ -271,6 +476,10 @@ export type PointOpticalDepthResult = {
     odP05: number; odP50: number; odP95: number;
     transmittanceP05: number; transmittanceP50: number; transmittanceP95: number;
   };
+  /** A33 B2: rays truncated by maxSteps (must be 0 for gate-grade runs). */
+  odTruncatedCount: number;
+  /** A33 B2: largest step count any ray needed to reach its grid exit. */
+  odMaxStepsRequired: number;
 };
 
 function quantile(sorted: number[], f: number): number {
@@ -306,23 +515,27 @@ export function computePointOpticalDepth(args: {
   });
   const { values: kappaNum, grid } = built;
   const cell = grid.cell;
-  const [minX, minY, minZ] = grid.min;
-  const { nx, ny, nz } = grid;
   const cellVol = cell * cell * cell;
-  const stepLen = cell * settings.stepFraction;
+  // A33 B2: evaluate through the shared evaluator on kappa = weight/volume.
+  // Default settings are trilinear+midpoint at quarter-cell steps; the B0
+  // control passes interpolation:"nearest", integration:"forward".
+  const kappa = new Float32Array(kappaNum.length);
+  for (let i = 0; i < kappaNum.length; i++) kappa[i] = (kappaNum[i] as number) / cellVol;
   const od = new Float32Array(nPts);
   let odMin = Infinity, odMax = -Infinity, odSum = 0;
+  let odTruncatedCount = 0, odMaxStepsRequired = 0;
   for (let i = 0; i < nPts; i++) {
     const b = i * 3;
-    let x = rec[b] as number, y = rec[b + 1] as number, z = rec[b + 2] as number;
-    let acc = 0;
-    for (let s = 0; s < settings.maxSteps; s++) {
-      x += (ld[0] as number) * stepLen; y += (ld[1] as number) * stepLen; z += (ld[2] as number) * stepLen;
-      const ix = Math.floor((x - minX) / cell), iy = Math.floor((y - minY) / cell), iz = Math.floor((z - minZ) / cell);
-      if (ix < 0 || iy < 0 || iz < 0 || ix >= nx || iy >= ny || iz >= nz) break;
-      const idx = (iz * ny + iy) * nx + ix;
-      acc += ((kappaNum[idx] as number) / cellVol) * settings.qext * stepLen;
-    }
+    const origin: [number, number, number] = [rec[b] as number, rec[b + 1] as number, rec[b + 2] as number];
+    const r = integrateOpticalDepth({
+      kappa, grid, origin, dir: ld,
+      stepFraction: settings.stepFraction, interpolation: settings.interpolation ?? "trilinear",
+      integration: settings.integration ?? "midpoint", qext: settings.qext,
+      maxSteps: settings.maxSteps,
+    });
+    const acc = r.od;
+    if (r.truncated) odTruncatedCount++;
+    if (r.steps > odMaxStepsRequired) odMaxStepsRequired = r.steps;
     od[i] = acc;
     odMin = Math.min(odMin, acc); odMax = Math.max(odMax, acc); odSum += acc;
   }
@@ -338,5 +551,6 @@ export function computePointOpticalDepth(args: {
       odP05, odP50, odP95,
       transmittanceP05: Math.exp(-odP95), transmittanceP50: Math.exp(-odP50), transmittanceP95: Math.exp(-odP05),
     },
+    odTruncatedCount, odMaxStepsRequired,
   };
 }

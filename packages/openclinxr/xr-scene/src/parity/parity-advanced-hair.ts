@@ -64,7 +64,6 @@ import {
 } from "three";
 import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
 import {
-  computeOpticalDepth,
   parseCanonicalHair,
 } from "./parity-canonical.js";
 import {
@@ -95,6 +94,9 @@ import {
 } from "../strand-hair/hair-multiple-scattering.js";
 import {
   buildConservativeDensity,
+  integrateOpticalDepth,
+  SHARED_OD_GLSL,
+  SHARED_OD_STEP_FRACTION,
   type DensityGridSpec,
 } from "../strand-hair/hair-optical-depth.js";
 import { Data3DTexture, DataUtils, HalfFloatType } from "three";
@@ -192,6 +194,13 @@ export type AdvancedHairReadback = {
     odPerCluster: { odMin: number; odMax: number; odMean: number }[];
     mode: string;
   };
+  /** A33 B2 shared evaluator identity + sampled truncation accounting. */
+  sharedOd: {
+    stepFraction: number; interpolation: string; integration: string;
+    grid: DensityGridSpec; densityIntegralM2: number; densityEscapedWeight: number;
+    sampledTruncatedCount: number; sampledMaxStepsRequired: number;
+    sampledChildStride: number;
+  };
   ior: number;
   roughnessLongitudinal: number;
   roughnessAzimuthal: number;
@@ -283,6 +292,12 @@ uniform vec3 uIndirectSize;
 uniform float uTransportMode;
 uniform float uIndirectOn;
 uniform float uOdViewDebug;
+uniform float uOdRawDebug;
+uniform sampler3D uDensityTex;
+uniform vec3 uDensityMin;
+uniform vec3 uDensitySize;
+uniform float uDensityCell;
+uniform float uOdStepFraction;
 uniform float uFlatHair;
 uniform sampler2D uEnvTex;
 uniform float uEnvTotalLum;
@@ -300,13 +315,21 @@ in float vOd2;
 in float vOd3;
 ${FIBRE_GLSL_COMMON}
 ${MULTIPLE_SCATTERING_GLSL}
+// A33 B2: shared optical-depth evaluator — per-fragment trilinear density,
+// quarter-cell midpoint steps, slab-bounded exit (same GLSL as the runtime
+// consumer; replaces B0 per-vertex nearest-cell CPU OD interpolation).
+${SHARED_OD_GLSL}
+float gHOd0 = 0.0;
+float gHOd1 = 0.0;
+float gHOd2 = 0.0;
+float gHOd3 = 0.0;
 float clusterOd(vec3 wi) {
   float best = -2.0;
-  float od = vOd0;
-  float d0 = dot(wi, uClusterDirs[0]); if (d0 > best) { best = d0; od = vOd0; }
-  float d1 = dot(wi, uClusterDirs[1]); if (d1 > best) { best = d1; od = vOd1; }
-  float d2 = dot(wi, uClusterDirs[2]); if (d2 > best) { best = d2; od = vOd2; }
-  float d3 = dot(wi, uClusterDirs[3]); if (d3 > best) { best = d3; od = vOd3; }
+  float od = gHOd0;
+  float d0 = dot(wi, uClusterDirs[0]); if (d0 > best) { best = d0; od = gHOd0; }
+  float d1 = dot(wi, uClusterDirs[1]); if (d1 > best) { best = d1; od = gHOd1; }
+  float d2 = dot(wi, uClusterDirs[2]); if (d2 > best) { best = d2; od = gHOd2; }
+  float d3 = dot(wi, uClusterDirs[3]); if (d3 > best) { best = d3; od = gHOd3; }
   return od;
 }
 void main() {
@@ -317,7 +340,8 @@ void main() {
   vec3 T = normalize(vTangentW);
   vec3 V = normalize(vViewDirW);
   if (uOdViewDebug > 0.5) {
-    pc_fragColor = vec4(vec3(1.0 - exp(-clusterOd(normalize(V)) * 0.35)), 1.0);
+    float odV = sharedOdIntegrate(uDensityTex, vWorldPos, normalize(V), uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
+    pc_fragColor = vec4(vec3(1.0 - exp(-odV * 0.35)), 1.0);
     return;
   }
   // Ribbon-facing normal from the view perp component (psi_o = 0 frame).
@@ -346,6 +370,24 @@ void main() {
   vec4 lobeW = uTransmissionOn > 0.5
     ? apE / max(apE.x + apE.y + apE.z + apE.w, 1e-12)
     : vec4(1.0, 0.0, 0.0, 0.0);
+  // A33 B2: per-fragment cluster ODs through the shared evaluator (the
+  // runtime consumer computes the identical quantities per fragment).
+  if (uSelfShadowOn > 0.5) {
+    gHOd0 = sharedOdIntegrate(uDensityTex, vWorldPos, uClusterDirs[0], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
+    gHOd1 = sharedOdIntegrate(uDensityTex, vWorldPos, uClusterDirs[1], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
+    gHOd2 = sharedOdIntegrate(uDensityTex, vWorldPos, uClusterDirs[2], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
+    gHOd3 = sharedOdIntegrate(uDensityTex, vWorldPos, uClusterDirs[3], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
+  }
+  if (uOdRawDebug > 1.5) {
+    // Dir-3-only probe in R (alpha is overwritten by the SSAA resolve).
+    pc_fragColor = vec4(gHOd3, gHOd3, gHOd3, 1.0);
+    return;
+  }
+  if (uOdRawDebug > 0.5) {
+    // Raw OD toward cluster dirs 0..3 in RGBA, before attenuation/saturation.
+    pc_fragColor = vec4(gHOd0, gHOd1, gHOd2, gHOd3);
+    return;
+  }
   vec3 Lo = vec3(0.0);
   for (int s = 0; s < 4096; s++) {
     if (s >= uEnvCount) break;
@@ -617,25 +659,54 @@ export async function installAdvancedHair(args: {
     return tex;
   };
 
-  // Per-cluster optical depth over the shared density field (skipped when
-  // self-shadowing is ablated or in flat mask mode).
-  const nPts = hair.childCount * hair.pointsPerChild;
-  const odClusters: Float32Array[] = [];
+  // A33 B2: shading OD is per-fragment through the shared evaluator over
+  // the 5 mm density texture (below). Per-vertex aOd attributes are kept
+  // (zero-filled, unused by the fragment) for geometry-layout compatibility.
+  // Readback cluster stats come from the SAME shared CPU evaluator sampled
+  // at every 20th child (labelled sampled; shading does not use them).
   const odStats: { odMin: number; odMax: number; odMean: number }[] = [];
-  let odSettings: { effectiveCellM: number; qext: number } = { effectiveCellM: 0, qext: 1 };
+  const odSettings: { effectiveCellM: number; qext: number } = { effectiveCellM: densityField.grid.cell, qext: 1 };
+  const odTruncatedSampled = { count: 0, maxStepsRequired: 0 };
   if (selfShadowOn) {
     for (const dir of clusterDirs) {
-      const res = computeOpticalDepth(hair, dir);
-      odClusters.push(res.od);
-      odStats.push({ odMin: res.odMin, odMax: res.odMax, odMean: res.odMean });
-      odSettings = { effectiveCellM: res.settings.effectiveCellM, qext: res.settings.qext };
+      let mn = Infinity, mx = -Infinity, sum = 0, n = 0;
+      for (let c = 0; c < hair.childCount; c += 20) {
+        for (let j = 0; j < hair.pointsPerChild; j++) {
+          const idx = c * hair.pointsPerChild + j;
+          const r = integrateOpticalDepth({
+            kappa: kappaFine, grid: densityField.grid,
+            origin: [canPoints[idx * 3] as number, canPoints[idx * 3 + 1] as number, canPoints[idx * 3 + 2] as number],
+            dir, stepFraction: SHARED_OD_STEP_FRACTION,
+          });
+          if (r.truncated) odTruncatedSampled.count++;
+          if (r.steps > odTruncatedSampled.maxStepsRequired) odTruncatedSampled.maxStepsRequired = r.steps;
+          mn = Math.min(mn, r.od); mx = Math.max(mx, r.od); sum += r.od; n++;
+        }
+      }
+      odStats.push({ odMin: n ? mn : 0, odMax: n ? mx : 0, odMean: n ? sum / n : 0 });
     }
   } else {
-    for (let i = 0; i < 4; i++) {
-      odClusters.push(new Float32Array(nPts));
-      odStats.push({ odMin: 0, odMax: 0, odMean: 0 });
-    }
+    for (let i = 0; i < 4; i++) odStats.push({ odMin: 0, odMax: 0, odMean: 0 });
   }
+  const makeDensityTexture = (): Data3DTexture => {
+    const g = densityField.grid;
+    const cells = g.nx * g.ny * g.nz;
+    const packed = new Uint16Array(cells * 4);
+    for (let i = 0; i < cells; i++) {
+      packed[i * 4] = DataUtils.toHalfFloat(kappaFine[i] as number);
+      packed[i * 4 + 3] = DataUtils.toHalfFloat(1);
+    }
+    const tex = new Data3DTexture(packed, g.nx, g.ny, g.nz);
+    tex.format = RGBAFormat;
+    tex.type = HalfFloatType;
+    tex.minFilter = LinearFilter;
+    tex.magFilter = LinearFilter;
+    tex.wrapS = ClampToEdgeWrapping;
+    tex.wrapT = ClampToEdgeWrapping;
+    tex.wrapR = ClampToEdgeWrapping;
+    tex.needsUpdate = true;
+    return tex;
+  };
   const { childCount, pointsPerChild } = hair;
   const vertCount = childCount * (pointsPerChild - 1) * 4;
   const positions = new Float32Array(vertCount * 3);
@@ -669,7 +740,7 @@ export async function installAdvancedHair(args: {
           radiusAttr[v] = rec[rb + 3] as number;
           tAttr[v] = pointsPerChild > 1 ? jj / (pointsPerChild - 1) : 0;
           hAttr[v] = sIdx === 0 ? -1 : 1;
-          for (let ci = 0; ci < 4; ci++) (odAttrs[ci] as Float32Array)[v] = odClusters[ci]?.[c * pointsPerChild + jj] as number;
+          for (let ci = 0; ci < 4; ci++) (odAttrs[ci] as Float32Array)[v] = 0;
           v += 1;
         }
       }
@@ -719,6 +790,18 @@ export async function installAdvancedHair(args: {
   material.uniforms["uTransportMode"] = { value: transportModeId(transportMode) };
   material.uniforms["uIndirectOn"] = { value: 1 };
   material.uniforms["uOdViewDebug"] = { value: spec.odViewDebug === true ? 1 : 0 };
+  material.uniforms["uOdRawDebug"] = { value: 0 };
+  material.uniforms["uDensityTex"] = { value: makeDensityTexture() };
+  material.uniforms["uDensityMin"] = { value: new Vector3(...densityField.grid.min) };
+  material.uniforms["uDensitySize"] = {
+    value: new Vector3(
+      densityField.grid.nx * densityField.grid.cell,
+      densityField.grid.ny * densityField.grid.cell,
+      densityField.grid.nz * densityField.grid.cell,
+    ),
+  };
+  material.uniforms["uDensityCell"] = { value: densityField.grid.cell };
+  material.uniforms["uOdStepFraction"] = { value: SHARED_OD_STEP_FRACTION };
   material.uniforms["uTransmissionOn"] = { value: spec.transmission === false ? 0 : 1 };
   material.uniforms["uFlatHair"] = { value: spec.flatHair === true ? 1 : 0 };
   // A25 S2 MIS: full HDRI as a float texture (row 0 = file top) for env
@@ -844,8 +927,16 @@ export async function installAdvancedHair(args: {
       extinctionPerCrossing: extinctionK,
       odPerCluster: odStats,
       mode: selfShadowOn
-        ? "per-cluster OD (density field toward 4 dominant dirs), transmittance exp(-K*OD) with K from shared sigmaA; hard nearest-cluster assignment per env sample"
+        ? "A33 B2 per-fragment shared-evaluator OD toward 4 dominant dirs (trilinear 5mm density, quarter-cell midpoint, slab exit), transmittance via shared transport visibility; hard nearest-cluster assignment per env sample; odPerCluster stats are the same CPU evaluator sampled every 20th child"
         : "off (ablation or flat mask)",
+    },
+    sharedOd: {
+      stepFraction: SHARED_OD_STEP_FRACTION, interpolation: "trilinear", integration: "midpoint",
+      grid: densityField.grid, densityIntegralM2: densityField.stats.depositedWeight,
+      densityEscapedWeight: densityField.stats.escapedWeight,
+      sampledTruncatedCount: odTruncatedSampled.count,
+      sampledMaxStepsRequired: odTruncatedSampled.maxStepsRequired,
+      sampledChildStride: 20,
     },
     ior: fibreMaterial.ior,
     roughnessLongitudinal: fibreMaterial.roughnessLongitudinal,
