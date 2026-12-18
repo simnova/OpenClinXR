@@ -82,5 +82,42 @@ class TestFibreMaterial(unittest.TestCase):
             self.assertLess(abs(got - want), 1e-6)
 
 
+class TestMelaninMaterial(unittest.TestCase):
+    def test_sigma_matches_ts_vectors(self):
+        cases = [
+            (0.0, 0.0, [0, 0, 0]),
+            (1.0, 0.0, [4.660432228219948, 7.745896252831969, 15.224692634876629]),
+            (1.0, 1.0, [3.1591467475878305, 6.751179492658541, 17.720694875682174]),
+            (0.65, 0.35, [0.4713176427936815, 0.8432171303973381, 1.8349316003050142]),
+        ]
+        for melanin, redness, want in cases:
+            got = fm.sigma_a_from_melanin(melanin, redness)
+            for g, w in zip(got, want):
+                self.assertLess(abs(g - w), 1e-6, f"{melanin}/{redness}: {got} vs {want}")
+
+    def test_melanin_record_hash_and_validation(self):
+        pig = {"model": "principled-melanin-v1", "melanin": 0.65, "melanin_redness": 0.35,
+               "selection_seed": "a26-test-robert-2026-12-18",
+               "selection_note": "test choice: explicit candidate index via sha256(seed) uint64be mod 4 (demonstration only, not shipped identity)"}
+        rec = fm.resolve_melanin("patient_robert_hayes_v1", "mpfb-gown-ed-robert-hayes.glb", pig)
+        # Byte-identical canonical hash to fibre-material.ts (pinned in parity-fibre-material.test.ts).
+        self.assertEqual(rec["materialHash"], "fe87e8cb591a25d85da95216fa7f7babed5ec8e47f840db0551e6dfdbecbf33e")
+        fm.validate_record(rec)
+        other = fm.resolve_melanin("nurse_maria_alvarez_v1", "mpfb-gown-ed-robert-hayes.glb",
+                                   {"model": "principled-melanin-v1", "melanin": 0.35, "melanin_redness": 0.6})
+        self.assertNotEqual(other["materialHash"], rec["materialHash"])
+        tampered = dict(rec, absorptionSigmaA=[0.1, 0.1, 0.1])
+        with self.assertRaises(ValueError):
+            fm.validate_record(tampered)
+
+    def test_invalid_pigment_rejected(self):
+        with self.assertRaises(ValueError):
+            fm.validate_pigment({"model": "principled-melanin-v1", "melanin": 1.5, "melanin_redness": 0.5})
+        with self.assertRaises(ValueError):
+            fm.validate_pigment({"model": "principled-melanin-v1", "melanin": 0.5, "melanin_redness": 0.5, "selection_seed": "s"})
+        with self.assertRaises(ValueError):
+            fm.validate_pigment({"model": "other", "melanin": 0.5, "melanin_redness": 0.5})
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

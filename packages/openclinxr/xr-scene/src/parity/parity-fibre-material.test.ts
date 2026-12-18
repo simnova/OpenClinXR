@@ -11,10 +11,14 @@ import { describe, expect, it } from "vitest";
 import {
   fibreExtinctionPerCrossing,
   resolveFibreMaterial,
+  resolveFibreMaterialFromPigment,
+  selectSeededPigment,
   sha256Hex,
   sigmaAFromLinearReflectance,
+  sigmaAFromMelanin,
   srgbChannelToLinear,
   validateFibreMaterialRecord,
+  validateHairPigment,
 } from "./parity-fibre-material.js";
 
 const HASH_A = "a".repeat(64);
@@ -136,5 +140,76 @@ describe("A24 fibre material resolution (G1)", () => {
     });
     const kd = fibreExtinctionPerCrossing(dark.absorptionSigmaA, dark.ior);
     for (let i = 0; i < 3; i++) expect(kd[i] as number).toBeGreaterThan(k[i] as number);
+  });
+});
+
+describe("A26 case-melanin records (S3/G2)", () => {
+  const robertPigment = {
+    model: "principled-melanin-v1" as const,
+    melanin: 0.65,
+    melanin_redness: 0.35,
+    selection_seed: "a26-test-robert-2026-12-18",
+    selection_note: "test choice: explicit candidate index via sha256(seed) uint64be mod 4 (demonstration only, not shipped identity)",
+  };
+
+  it("TS sigmaA matches the independent Python Blender-equation values within 1e-6 (endpoints + mixed)", () => {
+    const cases: Array<[number, number, number[]]> = [
+      [0.0, 0.0, [0, 0, 0]],
+      [1.0, 0.0, [4.660432228219948, 7.745896252831969, 15.224692634876629]],
+      [1.0, 1.0, [3.1591467475878305, 6.751179492658541, 17.720694875682174]],
+      [0.65, 0.35, [0.4713176427936815, 0.8432171303973381, 1.8349316003050142]],
+      [0.85, 0.15, [0.9135581287217961, 1.5647445635338748, 3.2130572624019726]],
+    ];
+    for (const [melanin, redness, want] of cases) {
+      const got = sigmaAFromMelanin(melanin, redness);
+      got.forEach((v, i) => expect(Math.abs(v - (want[i] as number))).toBeLessThan(1e-6));
+    }
+  });
+
+  it("melanin record hash matches fibre_material.py and validates; same groom + different actor pigments differ", () => {
+    const robert = resolveFibreMaterialFromPigment({
+      actorId: "patient_robert_hayes_v1",
+      glbKey: "mpfb-gown-ed-robert-hayes.glb",
+      pigment: robertPigment,
+    });
+    expect(robert.materialHash).toBe("fe87e8cb591a25d85da95216fa7f7babed5ec8e47f840db0551e6dfdbecbf33e");
+    expect(() => validateFibreMaterialRecord(robert)).not.toThrow();
+    const nurseSameGroom = resolveFibreMaterialFromPigment({
+      actorId: "nurse_maria_alvarez_v1",
+      glbKey: "mpfb-gown-ed-robert-hayes.glb",
+      pigment: { model: "principled-melanin-v1", melanin: 0.35, melanin_redness: 0.6 },
+    });
+    expect(nurseSameGroom.materialHash).not.toBe(robert.materialHash);
+    expect(nurseSameGroom.absorptionSigmaA[0]).toBeLessThan(robert.absorptionSigmaA[0] as number);
+    // Repeat resolution is identical (no runtime randomness).
+    const again = resolveFibreMaterialFromPigment({
+      actorId: "patient_robert_hayes_v1", glbKey: "mpfb-gown-ed-robert-hayes.glb", pigment: robertPigment,
+    });
+    expect(again.materialHash).toBe(robert.materialHash);
+    // Tampered sigma is refused.
+    expect(() => validateFibreMaterialRecord({ ...robert, absorptionSigmaA: [0.1, 0.1, 0.1] })).toThrow(/refusing/);
+  });
+
+  it("invalid pigment parameters and seeded choices without provenance are rejected", () => {
+    expect(() => validateHairPigment({ model: "principled-melanin-v1", melanin: 1.5, melanin_redness: 0.5 })).toThrow(/refusing/);
+    expect(() => validateHairPigment({ model: "principled-melanin-v1", melanin: Number.NaN, melanin_redness: 0.5 })).toThrow(/refusing/);
+    expect(() => validateHairPigment({ model: "other", melanin: 0.5, melanin_redness: 0.5 })).toThrow(/refusing/);
+    expect(() => validateHairPigment({ model: "principled-melanin-v1", melanin: 0.5, melanin_redness: 0.5, selection_seed: "s" })).toThrow(/provenance/);
+    expect(() => validateHairPigment({ model: "principled-melanin-v1", melanin: 0.5, melanin_redness: 0.5, extra: 1 })).toThrow(/unknown field/);
+  });
+
+  it("D13 seeded selection is deterministic, provenance-stamped and reproducible", () => {
+    const candidates = [
+      { melanin: 0.2, melanin_redness: 0.8 },
+      { melanin: 0.65, melanin_redness: 0.35 },
+      { melanin: 0.9, melanin_redness: 0.1 },
+    ];
+    const a = selectSeededPigment({ seed: "a26-fixture-v1", note: "test fixture candidate pick", candidates });
+    const b = selectSeededPigment({ seed: "a26-fixture-v1", note: "test fixture candidate pick", candidates });
+    expect(a).toEqual(b);
+    expect(a.selection_seed).toBe("a26-fixture-v1");
+    expect(() => validateHairPigment(a)).not.toThrow();
+    expect(() => selectSeededPigment({ seed: "", note: "x", candidates })).toThrow(/provenance/);
+    expect(() => selectSeededPigment({ seed: "s", note: "n", candidates: [] })).toThrow(/candidate/);
   });
 });

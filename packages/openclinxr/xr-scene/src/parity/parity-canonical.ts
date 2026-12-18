@@ -8,9 +8,11 @@
  * lod0WidthScale, clump, frizz), then childCount * pointsPerChild records of
  * 5 x f32: x, y, z (three-space WORLD), radius, bodyOcc. Built offline by
  * tools/openclinxr/asset-pipeline/hair/render-parity/build_canonical.py.
- * This module is parity-capture-only; nothing here touches production
- * strand shading.
+ * A26 S1: canonical-file parsing and capture layout stay parity-only here;
+ * the deep-opacity raymarch itself is the shared runtime-owned
+ * strand-hair/hair-optical-depth.ts (computeOpticalDepth below delegates).
  */
+import { computePointOpticalDepth, type OpticalDepthSettings } from "../strand-hair/hair-optical-depth.js";
 
 export type CanonicalHair = {
   childCount: number;
@@ -77,109 +79,33 @@ export function threeToBlenderPoint(p: readonly [number, number, number]): [numb
   return [p[0] as number, -(p[2] as number), p[1] as number];
 }
 
-export type OpticalDepthSettings = {
-  /** Density-grid cell edge (m). */
-  cellM: number;
-  /** Extinction efficiency multiplier on geometric projected area (1 = cylinders block their diameter). */
-  qext: number;
-  /** Raymarch step divisor: step = cellM * stepFraction. */
-  stepFraction: number;
-  /** Hard cap on raymarch steps per point (bbox exit usually stops earlier). */
-  maxSteps: number;
-};
-
-export const DEFAULT_OPTICAL_DEPTH: OpticalDepthSettings = {
-  cellM: 0.005, qext: 1.0, stepFraction: 1.0, maxSteps: 160,
-};
-
-export type OpticalDepthResult = {
-  /** Per-point optical depth toward the light direction (>= 0). */
-  od: Float32Array;
-  settings: OpticalDepthSettings & { effectiveCellM: number };
-  odMin: number; odMax: number; odMean: number;
-};
+export type { OpticalDepthSettings, PointOpticalDepthResult as OpticalDepthResult } from "../strand-hair/hair-optical-depth.js";
+export { DEFAULT_OPTICAL_DEPTH } from "../strand-hair/hair-optical-depth.js";
 
 /**
- * Directional deep opacity: accumulate fibre length density * diameter
- * (extinction coefficient kappa, 1/m) in a 3D grid over the frozen points,
- * then raymarch each point toward `lightDir` (unit, pointing FROM the point
- * TOWARD the light). OD is a sum of non-negative terms along the ray, so it
- * is monotone non-decreasing as the sample moves away from the light along
- * any straight line through the volume (tested). Transmittance = exp(-OD).
+ * Directional deep opacity over the frozen canonical points. Delegates to
+ * the shared runtime-owned raymarch (strand-hair/hair-optical-depth.ts);
+ * the stride-5 canonical records are unpacked to points + diameters here.
+ * Transmittance = exp(-OD).
  */
 export function computeOpticalDepth(
   hair: CanonicalHair, lightDir: readonly [number, number, number],
-  settings: OpticalDepthSettings = DEFAULT_OPTICAL_DEPTH,
-): OpticalDepthResult {
-  const rec = hair.records;
+  settings: OpticalDepthSettings = { cellM: 0.005, qext: 1.0, stepFraction: 1.0, maxSteps: 160 },
+): { od: Float32Array; settings: OpticalDepthSettings & { effectiveCellM: number }; odMin: number; odMax: number; odMean: number } {
   const nPts = hair.childCount * hair.pointsPerChild;
-  const L = Math.hypot(lightDir[0], lightDir[1], lightDir[2]);
-  if (!(L > 0)) throw new Error("optical depth: zero light direction");
-  const ld: [number, number, number] = [lightDir[0] / L, lightDir[1] / L, lightDir[2] / L];
-  let cell = settings.cellM;
-  // bbox
-  let minX = Infinity, minY = Infinity, minZ = Infinity, maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  const points = new Float32Array(nPts * 3);
+  const diameters = new Float32Array(nPts);
   for (let i = 0; i < nPts; i++) {
     const b = i * STRIDE;
-    minX = Math.min(minX, rec[b] as number); maxX = Math.max(maxX, rec[b] as number);
-    minY = Math.min(minY, rec[b + 1] as number); maxY = Math.max(maxY, rec[b + 1] as number);
-    minZ = Math.min(minZ, rec[b + 2] as number); maxZ = Math.max(maxZ, rec[b + 2] as number);
+    points[i * 3] = hair.records[b] as number;
+    points[i * 3 + 1] = hair.records[b + 1] as number;
+    points[i * 3 + 2] = hair.records[b + 2] as number;
+    diameters[i] = 2 * (hair.records[b + 3] as number);
   }
-  let nx = Math.max(1, Math.ceil((maxX - minX) / cell) + 1);
-  let ny = Math.max(1, Math.ceil((maxY - minY) / cell) + 1);
-  let nz = Math.max(1, Math.ceil((maxZ - minZ) / cell) + 1);
-  while (nx * ny * nz > 4_000_000) {
-    cell *= 1.25;
-    nx = Math.max(1, Math.ceil((maxX - minX) / cell) + 1);
-    ny = Math.max(1, Math.ceil((maxY - minY) / cell) + 1);
-    nz = Math.max(1, Math.ceil((maxZ - minZ) / cell) + 1);
-  }
-  const cellVol = cell * cell * cell;
-  // kappa numerator per cell: sum over fibre samples of (2*radius * sampleLength)
-  const kappaNum = new Float32Array(nx * ny * nz);
-  const sampleStep = cell * 0.5;
-  const addSample = (x: number, y: number, z: number, w: number): void => {
-    const ix = Math.floor((x - minX) / cell), iy = Math.floor((y - minY) / cell), iz = Math.floor((z - minZ) / cell);
-    if (ix < 0 || iy < 0 || iz < 0 || ix >= nx || iy >= ny || iz >= nz) return;
-    kappaNum[(iz * ny + iy) * nx + ix] = (kappaNum[(iz * ny + iy) * nx + ix] as number) + w;
-  };
-  for (let c = 0; c < hair.childCount; c++) {
-    for (let j = 0; j < hair.pointsPerChild - 1; j++) {
-      const a = (c * hair.pointsPerChild + j) * STRIDE;
-      const b = a + STRIDE;
-      const ax = rec[a] as number, ay = rec[a + 1] as number, az = rec[a + 2] as number;
-      const bx = rec[b] as number, by = rec[b + 1] as number, bz = rec[b + 2] as number;
-      const len = Math.hypot(bx - ax, by - ay, bz - az);
-      const steps = Math.max(1, Math.ceil(len / sampleStep));
-      const w = ((rec[a + 3] as number) + (rec[b + 3] as number)) * len / steps; // diameter * sample length (x2r * ds)
-      for (let s = 0; s <= steps; s++) {
-        const f = s / steps;
-        addSample(ax + (bx - ax) * f, ay + (by - ay) * f, az + (bz - az) * f, w * 0.5);
-      }
-    }
-  }
-  const stepLen = cell * settings.stepFraction;
-  const od = new Float32Array(nPts);
-  let odMin = Infinity, odMax = -Infinity, odSum = 0;
-  for (let i = 0; i < nPts; i++) {
-    const b = i * STRIDE;
-    let x = rec[b] as number, y = rec[b + 1] as number, z = rec[b + 2] as number;
-    let acc = 0;
-    for (let s = 0; s < settings.maxSteps; s++) {
-      x += (ld[0] as number) * stepLen; y += (ld[1] as number) * stepLen; z += (ld[2] as number) * stepLen;
-      const ix = Math.floor((x - minX) / cell), iy = Math.floor((y - minY) / cell), iz = Math.floor((z - minZ) / cell);
-      if (ix < 0 || iy < 0 || iz < 0 || ix >= nx || iy >= ny || iz >= nz) break;
-      const idx = (iz * ny + iy) * nx + ix;
-      acc += ((kappaNum[idx] as number) / cellVol) * settings.qext * stepLen;
-    }
-    od[i] = acc;
-    odMin = Math.min(odMin, acc); odMax = Math.max(odMax, acc); odSum += acc;
-  }
-  return {
-    od,
-    settings: { ...settings, effectiveCellM: cell },
-    odMin: odMin === Infinity ? 0 : odMin, odMax, odMean: odSum / Math.max(nPts, 1),
-  };
+  return computePointOpticalDepth({
+    childCount: hair.childCount, pointsPerChild: hair.pointsPerChild,
+    points, diameters, lightDir, settings,
+  });
 }
 
 /** Beer-Lambert transmittance from an optical-depth array. */

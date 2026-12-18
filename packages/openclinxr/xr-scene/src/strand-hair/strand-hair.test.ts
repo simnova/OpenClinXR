@@ -29,6 +29,7 @@ import {
   rootCoverage,
   SCALP_BOUND_MAX_GUIDE_ARC_M,
 } from "./strand-hair.js";
+import { resolveFibreMaterialFromPigment } from "./fibre-material.js";
 import { parseStrandHair } from "./strand-hair-file.js";
 import { deriveStrandHairLodProjection } from "./strand-hair-lod.js";
 
@@ -779,6 +780,115 @@ describe("skin binding integration (A12)", () => {
     for (let i = 0; i < data.guides.length; i += 4) {
       expect(tex[i]).toBeCloseTo(data.guides[i] as number, 7);
     }
+    hair.dispose();
+  });
+});
+
+describe("createStrandHair advanced shading (A26 S1/S2)", () => {
+  const pigmentRecord = () => resolveFibreMaterialFromPigment({
+    actorId: "nurse_maria_alvarez_v1",
+    glbKey: "mpfb-clinical-nurse-adult.glb",
+    pigment: {
+      model: "principled-melanin-v1", melanin: 0.35, melanin_redness: 0.6,
+      selection_seed: "a26-test-strand-2026-12-18",
+      selection_note: "test choice (demonstration only)",
+    },
+  });
+
+  function advancedHair(extra: Record<string, unknown> = {}) {
+    return createStrandHair(parseStrandHair(tinyFile()), {
+      color: "#927a5e",
+      shading: "advanced",
+      fibreMaterial: pigmentRecord(),
+      ...extra,
+    } as never);
+  }
+
+  it("records requested/active shader, material hash, pigment and guide diagnostics", () => {
+    const hair = advancedHair();
+    const d = hair.diagnostics();
+    expect(d.requestedShading).toBe("advanced");
+    expect(d.activeShading).toBe("advanced");
+    expect(d.materialHash).toBe(pigmentRecord().materialHash);
+    expect(d.pigment?.melanin).toBe(0.35);
+    expect(d.lightingSource).toBe("scene-lights");
+    expect(d.childCount).toBe(6);
+    expect(d.lodForcedFullDetail).toBe(true);
+    expect(d.opticalDepthGrid.odMean).toBeGreaterThanOrEqual(0);
+    expect((hair.object.userData as { strandHairDiagnostics?: unknown }).strandHairDiagnostics).toBeDefined();
+    hair.dispose();
+  });
+
+  it("forces full-detail LOD0 in advanced mode (setLod and distance cannot drop strands)", () => {
+    const hair = advancedHair();
+    hair.setLod(1);
+    expect(hair.object.children.findIndex((m) => (m as { visible: boolean }).visible)).toBe(0);
+    const camera = new PerspectiveCamera();
+    camera.position.set(0, 0, 50);
+    camera.updateMatrixWorld();
+    const head = new Object3D();
+    head.add(hair.object);
+    hair.update(camera, stubRenderer(), 1 / 60, 0);
+    expect(hair.object.children.findIndex((m) => (m as { visible: boolean }).visible)).toBe(0);
+    expect(hair.diagnostics().drawnChildCount).toBe(6);
+    hair.dispose();
+    expect(hair.object.children.length).toBe(0);
+  });
+
+  it("advanced shaders reuse live guide addressing and the shared Chiang GLSL, without legacy lobes", () => {
+    const hair = advancedHair();
+    const meshes = lodMeshesOf(hair);
+    for (const mesh of meshes) {
+      expect(mesh.material.vertexShader).toContain("hairStrandPoint");
+      expect(mesh.material.vertexShader).toContain("out vec3 vTangentW");
+      const f = mesh.material.fragmentShader;
+      expect(f).toContain("fibreK(");
+      expect(f).toContain("exp(-uSigmaA * pathLen)");
+      expect(f).toContain("fibreAttenuation");
+      expect(f).not.toContain("hairKk");
+      expect(f).not.toContain("uAlbedo");
+      expect((mesh.material.uniforms["uSigmaA"] as { value: { x: number } }).value.x).toBeCloseTo(
+        pigmentRecord().absorptionSigmaA[0] as number, 12);
+    }
+    hair.dispose();
+  });
+
+  it("refuses advanced mode without a validated fibre record", () => {
+    expect(() => createStrandHair(parseStrandHair(tinyFile()), {
+      color: "#927a5e", shading: "advanced",
+    } as never)).toThrow(/fibreMaterial/);
+  });
+
+  it("records HDRI matched mode and ablation uniforms", () => {
+    const fakeTex = () => new (class {})() as never;
+    const hair = advancedHair({
+      selfShadow: false,
+      transmission: false,
+      advancedEnv: {
+        dirTex: fakeTex(), weightTex: fakeTex(), envTex: fakeTex(),
+        envCount: 1024, lobeCount: 128, totalLuminanceIntegral: 42, seed: 0,
+      },
+    });
+    const d = hair.diagnostics();
+    expect(d.lightingSource).toBe("hdri-env");
+    expect(d.envSamples).toBe(1024);
+    expect(d.lobeSamples).toBe(128);
+    expect(d.selfShadow).toBe(false);
+    expect(d.transmission).toBe(false);
+    const mesh = lodMeshesOf(hair)[0] as never as { material: { uniforms: Record<string, { value: unknown }> } };
+    expect(mesh.material.uniforms["uEnvModeAdv"]?.value).toBe(1);
+    expect(mesh.material.uniforms["uSelfShadowOn"]?.value).toBe(0);
+    expect(mesh.material.uniforms["uTransmissionOn"]?.value).toBe(0);
+    expect(mesh.material.uniforms["uSkullOn"]?.value).toBe(0);
+    hair.dispose();
+  });
+
+  it("legacy path reports legacy diagnostics unchanged", () => {
+    const hair = createStrandHair(parseStrandHair(tinyFile()), { color: "#3b2a1e" });
+    const d = hair.diagnostics();
+    expect(d.activeShading).toBe("legacy");
+    expect(d.materialHash).toBeNull();
+    expect(d.lightingSource).toBe("legacy-lights");
     hair.dispose();
   });
 });

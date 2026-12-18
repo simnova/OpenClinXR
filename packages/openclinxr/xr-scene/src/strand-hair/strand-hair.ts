@@ -46,6 +46,13 @@ import {
   type WebGLRenderer,
 } from "three";
 import { distanceForProjectedPx, selectLodTier } from "../lod/select-lod-tier.js";
+import {
+  fibreExtinctionPerCrossing,
+  validateFibreMaterialRecord,
+  type FibreMaterialRecord,
+  type HairPigmentRecord,
+} from "./fibre-material.js";
+import { FIBRE_GLSL_COMMON } from "./fibre-glsl.js";
 import type { StrandHairCapsuleProvider } from "./strand-hair-colliders.js";
 import type { StrandHairData } from "./strand-hair-file.js";
 import { bakeHairOcclusion } from "./strand-hair-file.js";
@@ -55,9 +62,51 @@ import { StrandHairSim } from "./strand-hair-sim.js";
 import type { StrandHairSkinBinding } from "./strand-hair-skin-binding.js";
 import { strandHairSimLod, strandHairSimTopology } from "./strand-hair-sim-lod.js";
 
+export type StrandHairShading = "legacy" | "advanced";
+
+/** Raw-equirect HDRI directional data for the matched advanced experiment (never PMREM CubeUV). */
+export type AdvancedEnvData = {
+  dirTex: Texture;
+  weightTex: Texture;
+  envTex: Texture;
+  envCount: number;
+  lobeCount: number;
+  totalLuminanceIntegral: number;
+  seed: number;
+};
+
+/** Inspectable evidence for capture scripts (A26 S2): requested vs active shader, material, lights, counts. */
+export type StrandHairDiagnostics = {
+  requestedShading: StrandHairShading;
+  activeShading: StrandHairShading;
+  actorId: string | null;
+  childCount: number;
+  drawnChildCount: number;
+  materialHash: string | null;
+  pigment: HairPigmentRecord | null;
+  lightingSource: "legacy-lights" | "scene-lights" | "hdri-env";
+  envSamples: number;
+  lobeSamples: number;
+  selfShadow: boolean;
+  transmission: boolean;
+  guideRevision: number;
+  lodForcedFullDetail: boolean;
+  opticalDepthGrid: { odMean: number; odMax: number };
+};
+
 export type StrandHairOptions = {
   color: ColorRepresentation;
   specular?: number;
+  /** A26: "advanced" selects the shared Chiang branch inside createStrandHair; absent = legacy. */
+  shading?: StrandHairShading;
+  /** A26: validated shared fibre record for advanced mode (legacy reflectance or case melanin). */
+  fibreMaterial?: FibreMaterialRecord | undefined;
+  /** A26 matched experiment: same linear studio HDRI the parity harness samples. */
+  advancedEnv?: AdvancedEnvData | undefined;
+  /** A26 ablation controls (diagnostics record the active values). */
+  selfShadow?: boolean | undefined;
+  transmission?: boolean | undefined;
+  actorId?: string | undefined;
   physics?: boolean;
   /** Deterministic capture: simulate on every update regardless of LOD cadence. */
   deterministicCapture?: boolean;
@@ -77,6 +126,7 @@ export type StrandHair = {
   update: (camera: Camera, renderer: WebGLRenderer, dt: number, time: number) => void;
   setLod: (lod: number | "auto") => void;
   dispose: () => void;
+  diagnostics: () => StrandHairDiagnostics;
 };
 
 function glslFloat(v: number): string {
@@ -550,6 +600,301 @@ void main() {
 }
 `;
 
+const advancedRenderVertex = /* glsl */ `${strandGLSL}
+uniform vec2 uDrawSize;
+uniform float uWidthRoot;
+uniform float uWidthTip;
+uniform vec3 uSkullC;
+uniform vec3 uSkullR;
+uniform sampler3D uOccPlus;
+uniform sampler3D uOccMinus;
+uniform vec3 uOccMin;
+uniform vec3 uOccSize;
+out vec3 vWorldPos;
+out vec3 vTangentW;
+out vec3 vViewDirW;
+out vec3 vViewPos;
+out vec3 vHeadPos;
+out vec3 vSkullQ;
+out vec3 vOccP;
+out vec3 vOccM;
+out float vH;
+#include <fog_pars_vertex>
+void main() {
+  float t = position.y / uSegments;
+  vec3 p = hairStrandPoint(t);
+  vec3 pA = hairStrandPoint(max(position.y - 1.0, 0.0) / uSegments);
+  vec3 pB = hairStrandPoint(min(position.y + 1.0, uSegments) / uSegments);
+  vec3 T = pB - pA;
+  float tl = length(T);
+  T = tl > 1e-8 ? T / tl : vec3(0.0, -1.0, 0.0);
+  vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
+  vViewPos = mvPosition.xyz;
+  vec4 worldPos = modelMatrix * vec4(p, 1.0);
+  vWorldPos = worldPos.xyz;
+  vTangentW = normalize(mat3(modelMatrix) * T);
+  vViewDirW = normalize(cameraPosition - worldPos.xyz);
+  vec3 radial = p - uSkullC + vec3(0.0, 1e-7, 0.0);
+  vSkullQ = radial / uSkullR;
+  vHeadPos = p;
+  vec3 uvw = clamp((p - uOccMin) / uOccSize, 0.0, 1.0);
+  vOccP = texture(uOccPlus, uvw).rgb;
+  vOccM = texture(uOccMinus, uvw).rgb;
+  vH = position.x;
+  vec4 clipC = projectionMatrix * mvPosition;
+  vec4 clipA = projectionMatrix * (modelViewMatrix * vec4(pA, 1.0));
+  vec4 clipB = projectionMatrix * (modelViewMatrix * vec4(pB, 1.0));
+  vec2 sA = clipA.xy / max(clipA.w, 1e-4) * uDrawSize;
+  vec2 sB = clipB.xy / max(clipB.w, 1e-4) * uDrawSize;
+  vec2 dir = sB - sA;
+  float dl = length(dir);
+  dir = dl > 1e-6 ? dir / dl : vec2(0.0, 1.0);
+  vec2 perp = vec2(-dir.y, dir.x);
+  float focalPx = projectionMatrix[1][1] * 0.5 * uDrawSize.y;
+  float worldW = uWidthRoot * aWidthScale * mix(1.0, uWidthTip, t);
+  float denom = projectionMatrix[3][3] == 1.0 ? 1.0 : max(-mvPosition.z, 1e-4);
+  float px = worldW * focalPx / denom;
+  float drawPx = max(px, 1.0);
+  clipC.xy += perp * (position.x * (drawPx / uDrawSize)) * clipC.w;
+  vec4 nearer = projectionMatrix * vec4(mvPosition.xy, mvPosition.z + 0.004, 1.0);
+  clipC.z = nearer.z / nearer.w * clipC.w;
+  gl_Position = clipC;
+  #include <fog_vertex>
+}
+`;
+
+const advancedRenderFragment = /* glsl */ `
+layout(location = 0) out highp vec4 pc_fragColor;
+#define gl_FragColor pc_fragColor
+uniform vec3 uSigmaA;
+uniform float uIor;
+uniform float uTiltRad;
+uniform float uV0;
+uniform float uAzimuthalScale;
+uniform float uNpTrimScale;
+uniform float uTransmissionOn;
+uniform float uSelfShadowOn;
+uniform float uSkullOn;
+uniform vec3 uExtinctionK;
+uniform mat3 uWorldToHead;
+uniform vec3 uSkullR;
+uniform int uEnvModeAdv;
+uniform sampler2D uEnvDirTex;
+uniform sampler2D uEnvWeightTex;
+uniform int uEnvCount;
+uniform sampler2D uEnvTex;
+uniform float uEnvTotalLum;
+uniform int uLobeCount;
+uniform int uRngSeed;
+uniform float uCdfMinusPi;
+in vec3 vWorldPos;
+in vec3 vTangentW;
+in vec3 vViewDirW;
+in vec3 vViewPos;
+in vec3 vHeadPos;
+in vec3 vSkullQ;
+in vec3 vOccP;
+in vec3 vOccM;
+in float vH;
+#include <common>
+#include <lights_pars_begin>
+#include <fog_pars_fragment>
+${FIBRE_GLSL_COMMON}
+float advTransmit(vec3 Lh, vec3 occP, vec3 occM) {
+  vec3 pick = mix(occM, occP, step(vec3(0.0), Lh));
+  vec3 w = Lh * Lh;
+  return dot(w, pick);
+}
+float advOd(vec3 Lh) {
+  return -log(max(advTransmit(Lh, vOccP, vOccM), 1e-6));
+}
+float advSkullVisibility(vec3 q, vec3 Lh) {
+  vec3 d = Lh / uSkullR;
+  float a = dot(d, d);
+  float b = dot(q, d);
+  if (a <= 1e-12 || b >= 0.0) return 1.0;
+  vec3 closest = q + d * (-b / a);
+  float clearance = (length(closest) - 1.0) * min(uSkullR.x, min(uSkullR.y, uSkullR.z));
+  return smoothstep(-${glslFloat(SKULL_SHADOW_PENUMBRA_M)}, ${glslFloat(SKULL_SHADOW_PENUMBRA_M)}, clearance);
+}
+float advSkullSky(vec3 q) {
+  float distance2 = max(dot(q, q), 1.0);
+  float sky = ${glslFloat(SKULL_AMBIENT_COMPENSATION)} * (1.0 - 0.5 / distance2);
+  return q.y < 0.0 ? min(sky, ${glslFloat(SKULL_AMBIENT_COMPENSATION)} * 0.5) : sky;
+}
+vec3 advVisibility(vec3 wiW) {
+  vec3 Lh = normalize(uWorldToHead * wiW);
+  vec3 vis = uSelfShadowOn > 0.5 ? exp(-uExtinctionK * advOd(Lh)) : vec3(1.0);
+  if (uSkullOn > 0.5) vis *= advSkullVisibility(vSkullQ, Lh);
+  return vis;
+}
+vec3 advKernel(vec3 wi, vec3 T, vec3 Nf, vec3 Bf,
+               float sinO, float cosO, float gammaO, float gammaT,
+               vec3 ap0, vec3 ap1, vec3 ap2, vec3 ap3,
+               float tSin0, float tCos0, float tSin1, float tCos1, float tSin2, float tCos2,
+               float psiO, vec4 lobeW, out float lobePdf) {
+  float sinI = clamp(dot(wi, T), -1.0, 1.0);
+  float cosI = sqrt(max(0.0, 1.0 - sinI * sinI));
+  float psiI = cosI > 1e-4 ? atan(dot(wi, Bf), dot(wi, Nf)) : 0.0;
+  float psiDiff = wrapPi(psiI - psiO);
+  return fibreK(ap0, ap1, ap2, ap3, tSin0, tCos0, tSin1, tCos1, tSin2, tCos2,
+                sinO, cosO, gammaO, gammaT, lobeW, sinI, cosI, psiDiff, lobePdf);
+}
+void main() {
+  vec3 T = normalize(vTangentW);
+  vec3 V = normalize(vViewDirW);
+  vec3 Nf = V - T * dot(V, T);
+  float nfl = length(Nf);
+  if (nfl > 1e-4) {
+    Nf /= nfl;
+  } else {
+    vec3 helper = abs(T.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+    Nf = normalize(helper - T * dot(helper, T));
+  }
+  vec3 Bf = normalize(cross(T, Nf));
+  float sinO = clamp(dot(V, T), -1.0, 1.0);
+  float cosO = sqrt(max(0.0, 1.0 - sinO * sinO));
+  float psiO = atan(dot(V, Bf), dot(V, Nf));
+  float h = clamp(vH, -1.0, 1.0);
+  vec3 ap0, ap1, ap2, ap3;
+  float gammaO, gammaT;
+  fibreAttenuation(sinO, cosO, h, ap0, ap1, ap2, ap3, gammaO, gammaT);
+  float tSin0, tCos0, tSin1, tCos1, tSin2, tCos2;
+  fibreTilted(sinO, cosO, tSin0, tCos0, tSin1, tCos1, tSin2, tCos2);
+  vec3 lumw3 = vec3(0.2126, 0.7152, 0.0722);
+  vec4 apE = vec4(ap0.x, dot(ap1, lumw3), dot(ap2, lumw3), dot(ap3, lumw3));
+  vec4 lobeW = uTransmissionOn > 0.5
+    ? apE / max(apE.x + apE.y + apE.z + apE.w, 1e-12)
+    : vec4(1.0, 0.0, 0.0, 0.0);
+  vec3 Lo = vec3(0.0);
+  if (uEnvModeAdv == 1) {
+    for (int s = 0; s < 4096; s++) {
+      if (s >= uEnvCount) break;
+      vec3 wi = texelFetch(uEnvDirTex, ivec2(s, 0), 0).xyz;
+      vec3 wgt = texelFetch(uEnvWeightTex, ivec2(s, 0), 0).rgb;
+      float pLobe = 0.0;
+      vec3 K = advKernel(wi, T, Nf, Bf, sinO, cosO, gammaO, gammaT, ap0, ap1, ap2, ap3,
+                         tSin0, tCos0, tSin1, tCos1, tSin2, tCos2, psiO, lobeW, pLobe);
+      vec3 vis = advVisibility(wi);
+      float we = 1.0;
+      if (uLobeCount > 0) {
+        float pEnv = dot(texture2D(uEnvTex, envUv(wi)).rgb, lumw3) / max(uEnvTotalLum, 1e-12);
+        float num = float(uEnvCount) * pEnv;
+        we = num / max(num + float(uLobeCount) * pLobe, 1e-20);
+      }
+      Lo += we * wgt * K * vis;
+    }
+    if (uLobeCount > 0) {
+      uint baseSeed = uint(gl_FragCoord.x) * 374761393u + uint(gl_FragCoord.y) * 668265263u
+        + uint(uRngSeed) * 1442695041u + 1u;
+      float tSins[4]; float tCoss[4]; float vrs[4]; float centres[4];
+      tSins[0] = tSin0; tCoss[0] = tCos0; vrs[0] = uV0; centres[0] = -2.0 * gammaO;
+      tSins[1] = tSin1; tCoss[1] = tCos1; vrs[1] = 0.25 * uV0;
+      centres[1] = 2.0 * gammaT - 2.0 * gammaO + 3.14159265359;
+      tSins[2] = tSin2; tCoss[2] = tCos2; vrs[2] = 4.0 * uV0;
+      centres[2] = 4.0 * gammaT - 2.0 * gammaO + 6.28318530718;
+      tSins[3] = sinO; tCoss[3] = cosO; vrs[3] = 4.0 * uV0; centres[3] = 0.0;
+      float lw[4];
+      lw[0] = lobeW.x; lw[1] = lobeW.y; lw[2] = lobeW.z; lw[3] = lobeW.w;
+      float azS = max(uAzimuthalScale, 1e-4);
+      for (int j = 0; j < 512; j++) {
+        if (j >= uLobeCount) break;
+        uint js = baseSeed + uint(j) * 2654435761u;
+        float uPick = randf(js ^ 0x9e3779b9u);
+        float u1 = randf(js ^ 0x85ebca6bu);
+        float u2 = randf(js ^ 0xc2b2ae35u);
+        float u3 = randf(js ^ 0x27d4eb2fu);
+        int p = 3;
+        float cum = 0.0;
+        for (int q = 0; q < 4; q++) {
+          cum += lw[q];
+          if (uPick < cum) { p = q; break; }
+        }
+        float vp = max(vrs[p], 1e-4);
+        float fac = clamp(1.0 + vp * log(max(u1 + (1.0 - u1) * exp(-2.0 / vp), 1e-12)), -1.0, 1.0);
+        float sinIp = clamp(-fac * tSins[p]
+          + sqrt(max(0.0, 1.0 - fac * fac)) * cos(6.28318530718 * u2) * tCoss[p], -1.0, 1.0);
+        float cosIp = sqrt(max(0.0, 1.0 - sinIp * sinIp));
+        float psiDiffS;
+        if (p < 3) {
+          float denom = u3 * (1.0 - 2.0 * uCdfMinusPi) + uCdfMinusPi;
+          float samp = clamp(-azS * log(1.0 / max(denom, 1e-9) - 1.0), -3.14159265359, 3.14159265359);
+          psiDiffS = centres[p] + samp;
+        } else {
+          psiDiffS = 6.28318530718 * u3;
+        }
+        float psiIW = psiO + psiDiffS;
+        vec3 omega = T * sinIp + Nf * (cosIp * cos(psiIW)) + Bf * (cosIp * sin(psiIW));
+        float pLobeS = 0.0;
+        vec3 K = fibreK(ap0, ap1, ap2, ap3, tSin0, tCos0, tSin1, tCos1, tSin2, tCos2,
+                        sinO, cosO, gammaO, gammaT, lobeW, sinIp, cosIp, wrapPi(psiDiffS), pLobeS);
+        vec3 Lenv = texture2D(uEnvTex, envUv(normalize(omega))).rgb;
+        float pEnv = dot(Lenv, lumw3) / max(uEnvTotalLum, 1e-12);
+        float numL = float(uLobeCount) * pLobeS;
+        float wl = numL / max(numL + float(uEnvCount) * pEnv, 1e-20);
+        vec3 vis = advVisibility(normalize(omega));
+        Lo += wl * (Lenv / max(pLobeS, 1e-12)) * K * vis / float(uLobeCount);
+      }
+    }
+  } else {
+#if NUM_DIR_LIGHTS > 0
+    for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
+      IncidentLight irr;
+      getDirectionalLightInfo(directionalLights[i], irr);
+      vec3 wiW = normalize(inverseTransformDirection(irr.direction, viewMatrix));
+      float pLobe = 0.0;
+      vec3 K = advKernel(wiW, T, Nf, Bf, sinO, cosO, gammaO, gammaT, ap0, ap1, ap2, ap3,
+                         tSin0, tCos0, tSin1, tCos1, tSin2, tCos2, psiO, lobeW, pLobe);
+      Lo += irr.color * K * advVisibility(wiW);
+    }
+#endif
+#if NUM_POINT_LIGHTS > 0
+    for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
+      IncidentLight irr;
+      getPointLightInfo(pointLights[i], vViewPos, irr);
+      if (irr.visible) {
+        vec3 wiW = normalize(inverseTransformDirection(irr.direction, viewMatrix));
+        float pLobe = 0.0;
+        vec3 K = advKernel(wiW, T, Nf, Bf, sinO, cosO, gammaO, gammaT, ap0, ap1, ap2, ap3,
+                           tSin0, tCos0, tSin1, tCos1, tSin2, tCos2, psiO, lobeW, pLobe);
+        Lo += irr.color * K * advVisibility(wiW);
+      }
+    }
+#endif
+#if NUM_SPOT_LIGHTS > 0
+    for (int i = 0; i < NUM_SPOT_LIGHTS; i++) {
+      IncidentLight irr;
+      getSpotLightInfo(spotLights[i], vViewPos, irr);
+      if (irr.visible) {
+        vec3 wiW = normalize(inverseTransformDirection(irr.direction, viewMatrix));
+        float pLobe = 0.0;
+        vec3 K = advKernel(wiW, T, Nf, Bf, sinO, cosO, gammaO, gammaT, ap0, ap1, ap2, ap3,
+                           tSin0, tCos0, tSin1, tCos1, tSin2, tCos2, psiO, lobeW, pLobe);
+        Lo += irr.color * K * advVisibility(wiW);
+      }
+    }
+#endif
+    vec3 sumAp = uTransmissionOn > 0.5 ? (ap0 + ap1 + ap2 + ap3) : ap0;
+    vec3 Nv = transformDirection(Nf, viewMatrix);
+    vec3 hemiIrrad = vec3(0.0);
+#if NUM_HEMI_LIGHTS > 0
+    for (int i = 0; i < NUM_HEMI_LIGHTS; i++) {
+      hemiIrrad += getHemisphereLightIrradiance(hemisphereLights[i], Nv);
+    }
+#endif
+    hemiIrrad += getAmbientLightIrradiance(ambientLightColor);
+    vec3 LhUp = normalize(uWorldToHead * vec3(0.0, 1.0, 0.0));
+    vec3 visAmb = uSelfShadowOn > 0.5 ? exp(-uExtinctionK * advOd(LhUp)) : vec3(1.0);
+    if (uSkullOn > 0.5) visAmb *= advSkullVisibility(vSkullQ, LhUp);
+    Lo += sumAp * (hemiIrrad * RECIPROCAL_PI) * visAmb * (uSkullOn > 0.5 ? advSkullSky(vSkullQ) : 1.0);
+  }
+  gl_FragColor = vec4(Lo, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}
+`;
+
 type LodSlot = {
   mesh: Mesh;
   material: ShaderMaterial;
@@ -748,6 +1093,52 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     tex.needsUpdate = true;
   }
 
+  // A26: advanced branch resolution. A validated shared fibre record is
+  // required — there is no silent fallback to attachment colour shading.
+  const requestedShading: StrandHairShading = options.shading ?? "legacy";
+  const advancedMode = requestedShading === "advanced";
+  const fibreMaterial: FibreMaterialRecord | null = advancedMode
+    ? validateFibreMaterialRecord(
+      options.fibreMaterial ?? (() => { throw new Error("strand-hair: advanced shading requires a validated fibreMaterial record — refusing"); })(),
+    )
+    : null;
+  const advEnv = advancedMode ? options.advancedEnv ?? null : null;
+  let odGridMean = 0;
+  let odGridMax = 0;
+  {
+    let sum = 0;
+    let count = 0;
+    for (const arr of [occ.plus, occ.minus]) {
+      for (let i = 0; i < arr.length; i += 4) {
+        for (let c = 0; c < 3; c++) {
+          const od = -Math.log(Math.max(arr[i + c] as number, 1e-6));
+          sum += od;
+          count++;
+          if (od > odGridMax) odGridMax = od;
+        }
+      }
+    }
+    odGridMean = count > 0 ? sum / count : 0;
+  }
+  const diag: StrandHairDiagnostics = {
+    requestedShading,
+    activeShading: advancedMode ? "advanced" : "legacy",
+    actorId: options.actorId ?? null,
+    childCount: data.childCount,
+    drawnChildCount: 0,
+    materialHash: fibreMaterial?.materialHash ?? null,
+    pigment: fibreMaterial?.pigment ? { ...fibreMaterial.pigment } : null,
+    lightingSource: !advancedMode ? "legacy-lights" : advEnv ? "hdri-env" : "scene-lights",
+    envSamples: advEnv ? advEnv.envCount : 0,
+    lobeSamples: advEnv ? advEnv.lobeCount : 0,
+    selfShadow: options.selfShadow !== false,
+    transmission: options.transmission !== false,
+    guideRevision: 0,
+    lodForcedFullDetail: advancedMode,
+    opticalDepthGrid: { odMean: odGridMean, odMax: odGridMax },
+  };
+  group.userData["strandHairDiagnostics"] = diag;
+
   const scalpBoundShortHair = isScalpBoundShortHair(data);
   const skinBinding: StrandHairSkinBinding | undefined =
     scalpBoundShortHair ? options.createSkinBinding?.(group) ?? undefined : undefined;
@@ -757,6 +1148,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     uGuideTex: { value: guideTex },
     uDrawSize: { value: new Vector2(2, 2) },
     uViewToHead: { value: new Matrix3() },
+    uWorldToHead: { value: new Matrix3() },
     uSkullC: { value: new Vector3(...skullC) },
     uSkullR: { value: new Vector3(...skullR) },
     uOccPlus: { value: occPlus },
@@ -851,6 +1243,33 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     geometry.instanceCount = strands;
     geometry.boundingSphere = new Sphere(boundCenter.clone(), boundRadius);
 
+    const advUniforms: Record<string, IUniform> = {};
+    if (advancedMode && fibreMaterial) {
+      const cdfMinusPi = 1 / (1 + Math.exp(Math.PI / Math.max(fibreMaterial.azimuthalScale, 1e-4)));
+      Object.assign(advUniforms, {
+        uSigmaA: { value: new Vector3(...fibreMaterial.absorptionSigmaA) },
+        uIor: { value: fibreMaterial.ior },
+        uTiltRad: { value: fibreMaterial.cuticleTiltRad },
+        uV0: { value: fibreMaterial.longitudinalVariance },
+        uAzimuthalScale: { value: fibreMaterial.azimuthalScale },
+        uNpTrimScale: { value: 1 / Math.max(1 - 2 * cdfMinusPi, 1e-12) },
+        uTransmissionOn: { value: options.transmission === false ? 0 : 1 },
+        uSelfShadowOn: { value: options.selfShadow === false ? 0 : 1 },
+        // Matched-HDRI mode mirrors the harness visibility model (no skull
+        // term); native clinic mode keeps the analytic skull soft shadow.
+        uSkullOn: { value: advEnv ? 0 : 1 },
+        uExtinctionK: { value: new Vector3(...fibreExtinctionPerCrossing(fibreMaterial.absorptionSigmaA, fibreMaterial.ior)) },
+        uEnvModeAdv: { value: advEnv ? 1 : 0 },
+        uEnvDirTex: { value: advEnv?.dirTex ?? null },
+        uEnvWeightTex: { value: advEnv?.weightTex ?? null },
+        uEnvCount: { value: advEnv?.envCount ?? 0 },
+        uEnvTex: { value: advEnv?.envTex ?? null },
+        uEnvTotalLum: { value: advEnv?.totalLuminanceIntegral ?? 1 },
+        uLobeCount: { value: advEnv?.lobeCount ?? 0 },
+        uRngSeed: { value: advEnv?.seed ?? 0 },
+        uCdfMinusPi: { value: cdfMinusPi },
+      });
+    }
     const uniforms: Record<string, IUniform> = Object.assign(
       UniformsUtils.merge([UniformsLib.lights, UniformsLib.fog]),
       shared,
@@ -865,11 +1284,12 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
         uAlbedo: { value: albedo },
         uSpecular: { value: options.specular ?? 1 },
       },
+      advUniforms,
     );
     const material = new ShaderMaterial({
       uniforms,
-      vertexShader: renderVertex,
-      fragmentShader: renderFragment,
+      vertexShader: advancedMode ? advancedRenderVertex : renderVertex,
+      fragmentShader: advancedMode ? advancedRenderFragment : renderFragment,
       glslVersion: GLSL3,
       lights: true,
       fog: true,
@@ -895,6 +1315,10 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
       if (camera) {
         viewToHead.copy(group.matrixWorld).invert().multiply(camera.matrixWorld);
         (uniforms["uViewToHead"]?.value as Matrix3).setFromMatrix4(viewToHead);
+        if (advancedMode) {
+          // World->groom rotation for directional OD/skull lookup as the head moves.
+          (uniforms["uWorldToHead"]?.value as Matrix3).setFromMatrix4(worldToHead.copy(group.matrixWorld).invert());
+        }
       }
     };
     // During the shadow pass the draw size is the bound shadow map, so ribbons
@@ -930,12 +1354,14 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     if (disposed || (active >= 0 && !(slots[active] as LodSlot).physics)) return;
     guideData.set(positions);
     guideTex.needsUpdate = true;
+    diag.guideRevision++;
     textureIsRest = false;
   });
   let disposed = false;
   const boundW = new Vector3();
   const camW = new Vector3();
   const viewToHead = new Matrix4();
+  const worldToHead = new Matrix4();
   const tmpQ = new Quaternion();
   const tmpS = new Vector3();
   let simulationAccumulator = 0;
@@ -947,6 +1373,8 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     for (let i = 0; i < slots.length; i++) {
       (slots[i] as LodSlot).mesh.visible = i === index;
     }
+    const slot = slots[index] as LodSlot | undefined;
+    diag.drawnChildCount = slot ? (slot.mesh.geometry as InstancedBufferGeometry).instanceCount : 0;
   }
 
   function bindEnvironment(material: ShaderMaterial, uniforms: Record<string, IUniform>): void {
@@ -1028,6 +1456,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
           ));
         want = selectLodTier(distance, thresholdsM, active);
       }
+      if (advancedMode) want = 0;
       if (want < 0) want = 0;
       if (want >= slots.length) want = slots.length - 1;
       const slot = slots[want] as LodSlot;
@@ -1088,26 +1517,36 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
           // Always recomputed from the immutable rest guides: no accumulation.
           if (skinBinding.apply(guideData, sim.restHeadLocal)) {
             guideTex.needsUpdate = true;
+            diag.guideRevision++;
           }
           textureIsRest = false;
         } else if (!textureIsRest) {
           guideData.set(sim.restHeadLocal);
           guideTex.needsUpdate = true;
+          diag.guideRevision++;
           textureIsRest = true;
         }
       }
-      bindEnvironment(slot.material, slot.uniforms);
+      // Advanced native ignores scene.environment (the clinic hemisphere/key
+      // adapter already represents the room; PMREM CubeUV must not be read as
+      // raw equirect). Matched-HDRI mode uses its own raw-equirect samples.
+      if (!advancedMode) bindEnvironment(slot.material, slot.uniforms);
     },
     setLod(lod) {
       if (lod === "auto") {
-        manual = null;
+        manual = advancedMode ? 0 : null;
+        if (advancedMode) activate(0);
         return;
       }
       if (!Number.isInteger(lod) || lod < 0 || lod >= slots.length) {
         throw new Error(`strand-hair: lod ${lod} out of range`);
       }
-      manual = lod;
-      activate(lod);
+      // A26: advanced mode forces full-detail strands throughout the assessment.
+      manual = advancedMode ? 0 : lod;
+      activate(advancedMode ? 0 : lod);
+    },
+    diagnostics() {
+      return { ...diag, pigment: diag.pigment ? { ...diag.pigment } : null, opticalDepthGrid: { ...diag.opticalDepthGrid } };
     },
     dispose() {
       disposed = true;

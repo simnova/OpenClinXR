@@ -1,7 +1,14 @@
 /** Replace an actor's card hair with strands on hosts that can draw them. */
 
 import { type Camera, type Material, Matrix4, type Object3D, type Scene, type SkinnedMesh, Vector3, type WebGLRenderer } from "three";
-import { createStrandHair, type StrandHair } from "./strand-hair.js";
+import {
+  resolveFibreMaterial,
+  resolveFibreMaterialFromPigment,
+  validateHairPigment,
+  type FibreMaterialRecord,
+  type HairPigmentRecord,
+} from "./fibre-material.js";
+import { createStrandHair, type AdvancedEnvData, type StrandHair, type StrandHairShading } from "./strand-hair.js";
 import {
   createStrandHairCapsuleProvider,
   fitStrandHairBodyCapsules,
@@ -53,8 +60,28 @@ function headTriangles(meshes: SkinnedMesh[], headBone: string, boneToGroom: Mat
   return new Float32Array(out);
 }
 
+export type AttachStrandHairOptions = {
+  shading?: StrandHairShading;
+  fibreMaterial?: FibreMaterialRecord | undefined;
+  advancedEnv?: AdvancedEnvData | undefined;
+  selfShadow?: boolean | undefined;
+  transmission?: boolean | undefined;
+  actorId?: string | undefined;
+  glbKey?: string | undefined;
+  /** Raw case pigment (validated here); authoritative over attachment colour when present. */
+  pigment?: unknown;
+  /** sha256 of the served strand-hair.json bytes (legacy material record provenance). */
+  sourceAttachmentSha256?: string | undefined;
+  sourceAttachmentPath?: string | undefined;
+};
+
 /** Hang strands on the actor's head bone and hide its card hair. Throws before changing anything. */
-export function attachStrandHair(actor: Object3D, bytes: ArrayBuffer, attachment: StrandHairAttachment): StrandHair {
+export function attachStrandHair(
+  actor: Object3D,
+  bytes: ArrayBuffer,
+  attachment: StrandHairAttachment,
+  options: AttachStrandHairOptions = {},
+): StrandHair {
   const skinned: SkinnedMesh[] = [];
   actor.traverse((o) => {
     if ((o as SkinnedMesh).isSkinnedMesh) skinned.push(o as SkinnedMesh);
@@ -70,8 +97,40 @@ export function attachStrandHair(actor: Object3D, bytes: ArrayBuffer, attachment
   const data = parseStrandHair(bytes);
   const deterministicCapture = typeof globalThis.location !== "undefined"
     && new URLSearchParams(globalThis.location.search).get("openclinxrDeterministicCapture") === "1";
+  const shading: StrandHairShading = options.shading ?? "legacy";
+  let fibreMaterial: FibreMaterialRecord | undefined = options.fibreMaterial;
+  let pigment: HairPigmentRecord | undefined;
+  if (options.pigment !== undefined) pigment = validateHairPigment(options.pigment);
+  if (shading === "advanced" && !fibreMaterial) {
+    if (pigment) {
+      if (!options.actorId) throw new Error("strand hair: case pigment requires the case actor id — refusing");
+      fibreMaterial = resolveFibreMaterialFromPigment({
+        actorId: options.actorId,
+        glbKey: options.glbKey ?? attachment.file,
+        pigment,
+        sourceAttachmentPath: options.sourceAttachmentPath ?? "/generated-humanoids/strand-hair.json",
+        sourceAttachmentSha256: options.sourceAttachmentSha256,
+      });
+    } else {
+      if (!options.sourceAttachmentSha256) {
+        throw new Error("strand hair: advanced legacy-colour material requires the strand-hair.json sha256 — refusing");
+      }
+      fibreMaterial = resolveFibreMaterial({
+        sourceAttachmentPath: options.sourceAttachmentPath ?? "/generated-humanoids/strand-hair.json",
+        sourceAttachmentSha256: options.sourceAttachmentSha256,
+        glbKey: options.glbKey ?? attachment.file,
+        colorHex: attachment.color,
+      });
+    }
+  }
   const hair = createStrandHair(data, {
     color: attachment.color,
+    shading,
+    fibreMaterial,
+    advancedEnv: options.advancedEnv,
+    selfShadow: options.selfShadow,
+    transmission: options.transmission,
+    actorId: options.actorId,
     headTriangles: headTriangles(skin, attachment.headBone, groomToBone.clone().invert()),
     bodyCapsules: () => bodyCapsules(),
     // A13: sparse skin attachment, created only for scalp-bound short hair

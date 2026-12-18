@@ -28,8 +28,13 @@
  * canonical bodyOcc factor is recorded in the canonical/readback but not
  * applied as a shading multiplier, as Cycles has no such factor);
  * multiple scattering between fibres omitted (the K*OD term attenuates
- * the direct beam only). This path runs only from a parity spec carrying
- * `advancedHair`; production strand-hair.ts is untouched.
+ * the direct beam only). A26 S1: the fibre material, Chiang kernel/GLSL,
+ * HDRI sampler and optical-depth extinction below are the shared
+ * runtime-owned modules under strand-hair/ (this file keeps only the
+ * parity-specific canonical geometry, scene setup and captures). The
+ * production advanced branch in strand-hair.ts consumes the same shared
+ * implementation; this harness path still runs only from a parity spec
+ * carrying `advancedHair`.
  */
 
 import {
@@ -68,14 +73,15 @@ import {
   validateFibreMaterialRecord,
   fibreExtinctionPerCrossing,
   type FibreMaterialRecord,
-} from "./parity-fibre-material.js";
+} from "../strand-hair/fibre-material.js";
+import { FIBRE_GLSL_COMMON } from "../strand-hair/fibre-glsl.js";
 import {
   brightestFromLuminance,
   buildEnvDirectionSamples,
   hdrLuminanceHalfRgba,
   hdrRgbHalfRgba,
   keyLightFromLuminance,
-} from "./parity-hdri-scan.js";
+} from "../strand-hair/hdri-scan.js";
 
 export type AdvancedHairSpec = {
   /** URL of the canonical CXRC binary (served beside the app, temp file). */
@@ -229,84 +235,7 @@ in float vOd0;
 in float vOd1;
 in float vOd2;
 in float vOd3;
-float wrapPi(float a) {
-  float x = mod(a + 3.14159265359, 6.28318530718);
-  return (x < 0.0 ? x + 6.28318530718 : x) - 3.14159265359;
-}
-float logI0(float x) {
-  float ax = abs(x);
-  if (ax > 12.0) {
-    return ax - 0.5 * log(6.28318530718 * ax) + log(1.0 + 1.0 / (8.0 * ax) + 9.0 / (128.0 * ax * ax));
-  }
-  float x2 = ax * ax * 0.25;
-  float sum = 1.0;
-  float term = 1.0;
-  for (int k = 1; k < 24; k++) {
-    term *= x2 / float(k * k);
-    sum += term;
-    if (term < sum * 1e-7) break;
-  }
-  return log(sum);
-}
-float longitudinalMp(float sinI, float cosI, float sinO, float cosO, float vIn) {
-  float v = max(vIn, 1e-4);
-  float a = cosI * cosO / v;
-  float b = sinI * sinO / v;
-  if (v <= 0.1) {
-    return exp(logI0(a) - b - 1.0 / v + 0.6931471805599453 - log(2.0 * v));
-  }
-  return exp(-b + logI0(a)) / (sinh(1.0 / v) * 2.0 * v);
-}
-float azimuthalNp(float dphi) {
-  float s = max(uAzimuthalScale, 1e-4);
-  float e = exp(-abs(dphi) / s);
-  return (e / (s * (1.0 + e) * (1.0 + e))) * uNpTrimScale;
-}
-float fresnelDielectric(float cosI) {
-  float c = clamp(cosI, 0.0, 1.0);
-  float sin2t = (1.0 - c * c) / (uIor * uIor);
-  if (sin2t >= 1.0) return 1.0;
-  float cosT = sqrt(1.0 - sin2t);
-  float rsn = (c - uIor * cosT) / (c + uIor * cosT);
-  float rs = rsn * rsn;
-  float rpn = (uIor * c - cosT) / (uIor * c + cosT);
-  float rp = rpn * rpn;
-  return 0.5 * (rs + rp);
-}
-// A25 S2 MIS helpers. fibreK evaluates the RGB kernel and the scalar
-// lobe-mixture pdf (per steradian) at one incident direction.
-vec3 fibreK(vec3 ap0, vec3 ap1, vec3 ap2, vec3 ap3,
-            float tSin0, float tCos0, float tSin1, float tCos1, float tSin2, float tCos2,
-            float sinO, float cosO, float gammaO, float gammaT, vec4 lobeW,
-            float sinI, float cosI, float psiDiff, out float lobePdf) {
-  float v0 = uV0;
-  float t0 = longitudinalMp(sinI, cosI, tSin0, tCos0, v0)
-    * azimuthalNp(wrapPi(psiDiff - (-2.0 * gammaO)));
-  vec3 K = ap0 * t0;
-  lobePdf = lobeW.x * t0;
-  if (uTransmissionOn > 0.5) {
-    float t1 = longitudinalMp(sinI, cosI, tSin1, tCos1, 0.25 * v0)
-      * azimuthalNp(wrapPi(psiDiff - (2.0 * gammaT - 2.0 * gammaO + 3.14159265359)));
-    float t2 = longitudinalMp(sinI, cosI, tSin2, tCos2, 4.0 * v0)
-      * azimuthalNp(wrapPi(psiDiff - (4.0 * gammaT - 2.0 * gammaO + 6.28318530718)));
-    float t3 = longitudinalMp(sinI, cosI, sinO, cosO, 4.0 * v0) * 0.15915494309;
-    K += ap1 * t1 + ap2 * t2 + ap3 * t3;
-    lobePdf += lobeW.y * t1 + lobeW.z * t2 + lobeW.w * t3;
-  }
-  return K;
-}
-vec2 envUv(vec3 d) {
-  float u = atan(d.z, d.x) * 0.15915494309 + 0.5;
-  float v = 0.5 - asin(clamp(d.y, -1.0, 1.0)) * 0.31830988618;
-  return vec2(u, v);
-}
-uint hash32(uint x) {
-  x ^= x >> 16; x *= 2246822519u; x ^= x >> 13; x *= 3266489917u; x ^= x >> 16;
-  return x;
-}
-float randf(uint seed) {
-  return float(hash32(seed)) * (1.0 / 4294967296.0);
-}
+${FIBRE_GLSL_COMMON}
 float clusterOd(vec3 wi) {
   float best = -2.0;
   float od = vOd0;
@@ -338,35 +267,14 @@ void main() {
   float cosO = sqrt(max(0.0, 1.0 - sinO * sinO));
   float psiO = atan(dot(V, Bf), dot(V, Nf));
   float h = clamp(vH, -1.0, 1.0);
-  float gammaO = asin(h);
-  float cosGammaO = sqrt(max(0.0, 1.0 - h * h));
-  float sinThetaT = sinO / uIor;
-  float cosThetaT = sqrt(max(0.0, 1.0 - sinThetaT * sinThetaT));
-  float etap = cosO > 1e-6 ? sqrt(max(uIor * uIor - sinO * sinO, 1e-12)) / cosO : uIor;
-  float sinGammaT = clamp(h / etap, -1.0, 1.0);
-  float cosGammaT = sqrt(max(0.0, 1.0 - sinGammaT * sinGammaT));
-  float gammaT = asin(sinGammaT);
-  float pathLen = 2.0 * cosGammaT / max(cosThetaT, 1e-6);
-  vec3 segT = exp(-uSigmaA * pathLen);
-  float f = fresnelDielectric(cosO * cosGammaO);
-  vec3 ap0 = vec3(f);
-  vec3 ap1 = (1.0 - f) * (1.0 - f) * segT;
-  vec3 ap2 = ap1 * segT * f;
-  vec3 ap3 = ap2 * segT * f / max(vec3(1.0) - segT * f, vec3(1e-9));
-  // Blender-effective (negated-alpha) tilt: R +2a, TT -a, TRT -4a.
-  float a = uTiltRad;
-  float s1 = sin(a), c1 = cos(a);
-  float s2 = 2.0 * s1 * c1, c2 = c1 * c1 - s1 * s1;
-  float s4 = 2.0 * s2 * c2, c4 = c2 * c2 - s2 * s2;
-  float tSin0 = sinO * c2 + cosO * s2;
-  float tCos0 = abs(cosO * c2 - sinO * s2);
-  float tSin1 = sinO * c1 - cosO * s1;
-  float tCos1 = abs(cosO * c1 + sinO * s1);
-  float tSin2 = sinO * c4 - cosO * s4;
-  float tCos2 = abs(cosO * c4 + sinO * s4);
+  vec3 ap0, ap1, ap2, ap3;
+  float gammaO, gammaT;
+  fibreAttenuation(sinO, cosO, h, ap0, ap1, ap2, ap3, gammaO, gammaT);
+  float tSin0, tCos0, tSin1, tCos1, tSin2, tCos2;
+  fibreTilted(sinO, cosO, tSin0, tCos0, tSin1, tCos1, tSin2, tCos2);
   float v0 = uV0;
   vec3 lumw3 = vec3(0.2126, 0.7152, 0.0722);
-  vec4 apE = vec4(f, dot(ap1, lumw3), dot(ap2, lumw3), dot(ap3, lumw3));
+  vec4 apE = vec4(ap0.x, dot(ap1, lumw3), dot(ap2, lumw3), dot(ap3, lumw3));
   vec4 lobeW = uTransmissionOn > 0.5
     ? apE / max(apE.x + apE.y + apE.z + apE.w, 1e-12)
     : vec4(1.0, 0.0, 0.0, 0.0);

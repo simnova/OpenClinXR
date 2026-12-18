@@ -28,6 +28,25 @@ export const ActorPhenotypeSchema = Type.Object(
     skin_tone_selection_seed: Type.Optional(Type.String()),
     skin_tone_selection_note: Type.Optional(Type.String()),
     hair_color: Type.Optional(Type.String()),
+    /**
+     * A26 S3: case-authored physical hair pigment (principled-melanin-v1).
+     * Authoritative for fibre absorption when present; `hair_color` above
+     * remains the descriptive identity for existing consumers. Seeded
+     * authoring selections carry selection_seed + selection_note provenance
+     * (D13); runtime validation rejects invalid values.
+     */
+    hair_pigment: Type.Optional(
+      Type.Object(
+        {
+          model: Type.Literal("principled-melanin-v1"),
+          melanin: Type.Number({ minimum: 0, maximum: 1 }),
+          melanin_redness: Type.Number({ minimum: 0, maximum: 1 }),
+          selection_seed: Type.Optional(Type.String()),
+          selection_note: Type.Optional(Type.String()),
+        },
+        { additionalProperties: false },
+      ),
+    ),
     eye_color: Type.Optional(Type.String()),
     gender_presentation: Type.Optional(Type.String()),
     height_cm: Type.Optional(Type.Number()),

@@ -10,6 +10,7 @@ import {
 } from "three";
 import { afterEach, describe, expect, it } from "vitest";
 import { attachStrandHair, strandHairDtSeconds } from "./attach-strand-hair.js";
+import { resolveFibreMaterialFromPigment } from "./fibre-material.js";
 
 /**
  * Frame-dt quantisation (extracted from `driveFromScene`, behaviour identical):
@@ -179,5 +180,61 @@ describe("attachStrandHair skin binding (A12)", () => {
     const hair = attachStrandHair(actor, tinyBytes([4, 1], 0.05), attachment);
     expect((hair.object.userData as { skinBindingStats?: unknown }).skinBindingStats).toBeUndefined();
     hair.dispose();
+  });
+});
+
+
+describe("attachStrandHair advanced shading (A26 S2/S3)", () => {
+  afterEach(() => {
+    delete (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame;
+  });
+
+  const pigment = {
+    model: "principled-melanin-v1" as const,
+    melanin: 0.65,
+    melanin_redness: 0.35,
+    selection_seed: "a26-test-attach-2026-12-18",
+    selection_note: "test choice (demonstration only)",
+  };
+
+  it("case pigment resolves on the real attach path with the shared material hash", () => {
+    (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = () => 0;
+    const { actor, cards } = buildAttachActor();
+    const hair = attachStrandHair(actor, tinyBytes([1, 1]), attachment, {
+      shading: "advanced",
+      actorId: "patient_robert_hayes_v1",
+      glbKey: "mpfb-gown-ed-robert-hayes.glb",
+      pigment,
+    });
+    const expected = resolveFibreMaterialFromPigment({
+      actorId: "patient_robert_hayes_v1", glbKey: "mpfb-gown-ed-robert-hayes.glb", pigment,
+    });
+    const d = hair.diagnostics();
+    expect(d.activeShading).toBe("advanced");
+    expect(d.materialHash).toBe(expected.materialHash);
+    expect(d.pigment?.melanin).toBe(0.65);
+    expect(cards.visible).toBe(false);
+    hair.dispose();
+  });
+
+  it("invalid case pigment is rejected before anything changes", () => {
+    (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = () => 0;
+    const { actor, cards } = buildAttachActor();
+    expect(() => attachStrandHair(actor, tinyBytes([1, 1]), attachment, {
+      shading: "advanced",
+      actorId: "patient_robert_hayes_v1",
+      glbKey: "mpfb-gown-ed-robert-hayes.glb",
+      pigment: { model: "principled-melanin-v1", melanin: 2, melanin_redness: 0.5 },
+    })).toThrow(/refusing/);
+    expect(cards.visible).toBe(true);
+  });
+
+  it("advanced legacy-colour resolution requires the attachment sha256 provenance", () => {
+    (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = () => 0;
+    const { actor } = buildAttachActor();
+    expect(() => attachStrandHair(actor, tinyBytes([1, 1]), attachment, {
+      shading: "advanced",
+      glbKey: "mpfb-clinical-nurse-adult.glb",
+    })).toThrow(/sha256/);
   });
 });
