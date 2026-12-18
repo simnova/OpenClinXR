@@ -41,7 +41,10 @@ if (!Number.isInteger(ENV_SEED) || ENV_SEED < 0) throw new Error("A25_ENV_SEED m
 const LOBE_COUNT = process.env.A25_LOBE_COUNT ? parseInt(process.env.A25_LOBE_COUNT, 10) : 0;
 if (!Number.isInteger(LOBE_COUNT) || LOBE_COUNT < 0) throw new Error("A25_LOBE_COUNT must be a non-negative integer");
 const BUNDLE_FIXTURE = process.env.A25_BUNDLE_FIXTURE === "1";
+const HIDE_BODY_ONLY = process.env.A27_HIDE_BODY_ONLY === "1";
+const BLACK_BG = process.env.A27_BLACK_BG === "1";
 const fibreRecord = FIBRE_RECORD_PATH ? JSON.parse(await readFile(FIBRE_RECORD_PATH, "utf8")) : null;
+const RELATIVE_CAMERAS = process.env.A27_RELATIVE_JSON ? JSON.parse(await readFile(process.env.A27_RELATIVE_JSON, "utf8")) : null;
 const camData = JSON.parse(await readFile(camJsonPath, "utf8"));
 const camList = camsCsv.split(",").map((s: string) => s.trim()).filter(Boolean);
 
@@ -91,6 +94,22 @@ try {
       delete spec["rigOverride"];
     } else if (MODE === "legacy") {
       spec["parity"] = { toneMapping: "ACESFilmic", exposure: 1 };
+    } else if (MODE.startsWith("appadvanced") || MODE.startsWith("appmask")) {
+      // A27: REAL app branch (createStrandHair advanced + HDRI env) in the lab.
+      spec["parity"] = { toneMapping: "AgX", exposure: 1, aa: "ssaa", ssaa: { scale: 4, filter: "gauss15" } };
+      const rel = RELATIVE_CAMERAS?.[camName];
+      if (!rel?.boneMatrix || !rel?.camMatrix) throw new Error(`A27_RELATIVE_JSON has no bone/cam matrix for ${camName} — refusing unregistered app capture`);
+      spec["appAdvancedHair"] = {
+        ...(() => { const m = /env(\d+)/.exec(MODE); return m ? { envSampleCount: parseInt(m[1] as string, 10) } : {}; })(),
+        envScrambleSeed: ENV_SEED,
+        lobeSampleCount: LOBE_COUNT,
+        selfShadow: !MODE.includes("noshadow"),
+        transmission: !MODE.includes("notrans"),
+        hideBody: HIDE_BODY_ONLY || BUNDLE_FIXTURE,
+        blackBackground: BLACK_BG,
+        freezeGuides: true,
+        cameraRelative: { clinicBoneMatrix: rel.boneMatrix, clinicCameraMatrix: rel.camMatrix },
+      };
     } else if (MODE.startsWith("advanced")) {
       spec["parity"] = { toneMapping: "AgX", exposure: 1, aa: "ssaa", ssaa: { scale: 4, filter: "gauss15" } };
       spec["advancedHair"] = {
@@ -99,7 +118,8 @@ try {
         ...(() => { const m = /env(\d+)/.exec(MODE); return m ? { envSampleCount: parseInt(m[1] as string, 10) } : {}; })(),
         envScrambleSeed: ENV_SEED,
         lobeSampleCount: LOBE_COUNT,
-        ...(BUNDLE_FIXTURE ? { hideBody: true, backingPlane: { center: [0, 0, -0.016], size: 0.4 } } : {}),
+        ...(HIDE_BODY_ONLY ? { hideBody: true } : BUNDLE_FIXTURE ? { hideBody: true, backingPlane: { center: [0, 0, -0.016], size: 0.4 } } : {}),
+        ...(BLACK_BG ? { blackBackground: true } : {}),
         selfShadow: !MODE.includes("noshadow"),
         transmission: !MODE.includes("notrans"),
         flatHair: MODE.includes("mask"),
@@ -168,8 +188,13 @@ try {
       await writeFile(path.join(outDir, `guides-${tag}.json`), JSON.stringify(giCopy, null, 1));
       }
       const evidence = await page.evaluate(`window.__openClinXrIsolatedSubjectEvidence`);
+      const appAdv: unknown = await page.evaluate(`window.__openClinXrAppAdvancedHair ?? null`);
+      if (appAdv) (evidence as Record<string, unknown>)["appAdvancedHair"] = appAdv;
       await writeFile(path.join(outDir, `${tag}-evidence.json`), JSON.stringify(evidence, null, 1));
-      if (MODE.startsWith("advanced") || MODE === "calib-card") {
+      if (MODE.startsWith("appmask")) {
+        await page.evaluate(`(()=>{const root=window.__openClinXrIsolatedSceneRoot;root.traverse(o=>{if(o.isMesh&&o.material?.uniforms?.uDebugModeAdv)o.material.uniforms.uDebugModeAdv.value=11})})()`);
+      }
+      if (MODE.startsWith("advanced") || MODE.startsWith("appadvanced") || MODE.startsWith("appmask") || MODE === "calib-card") {
         // A23: scene-linear half frame (pre-AgX native reconstruction target).
         const linear = await page.evaluate(`(()=>{
           const render = window.__openClinXrIsolatedRenderFrame;
@@ -183,6 +208,9 @@ try {
         await writeFile(path.join(outDir, `linear-${tag}.halfbin`), bytes);
         await writeFile(path.join(outDir, `linear-${tag}.json`), JSON.stringify({ width: linear.width, height: linear.height, byteLength: linear.byteLength, format: "RGBA half-float bits, top-origin rows, scene-linear pre-AgX", sha256: createHash("sha256").update(bytes).digest("hex") }, null, 1));
         console.log("linear", tag, linear.width, linear.height, linear.byteLength);
+        if (MODE.startsWith("appmask")) {
+          await page.evaluate(`(()=>{const root=window.__openClinXrIsolatedSceneRoot;root.traverse(o=>{if(o.isMesh&&o.material?.uniforms?.uDebugModeAdv)o.material.uniforms.uDebugModeAdv.value=0});window.__openClinXrIsolatedRenderFrame?.()})()`);
+        }
       }
       console.log("parity", tag, JSON.stringify({ pipeline: evidence?.parity?.pipeline, advancedHair: evidence?.parity?.advancedHair?.childCount ?? null, strand: evidence?.parity?.strandHair?.shownLod ?? null }));
       const canvas = page.locator("#isolated-subject-capture-canvas");

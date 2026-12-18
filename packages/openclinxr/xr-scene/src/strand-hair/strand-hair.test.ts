@@ -18,6 +18,9 @@ import { distanceForProjectedPx } from "../lod/select-lod-tier.js";
 import {
   analyticSkullVisibility,
   BODY_OCCLUSION_FLOOR,
+  directionalAmbientTerm,
+  hemisphereRadianceForDirection,
+  lobeCentreDirection,
   createStrandHair,
   encodeHairOcclusionGrid,
   HAIR_OCCLUSION_TEXEL_TYPE,
@@ -668,9 +671,9 @@ describe("scalp-bound short-hair body projection (A11)", () => {
     expect(uniforms["uBodyCapsuleCount"]?.value).toBe(2);
     const capsuleA = (uniforms["uBodyCapsuleA"]?.value as Vector4[]).map((v) => v.toArray());
     const capsuleB = (uniforms["uBodyCapsuleB"]?.value as Array<{ toArray: () => number[] }>).map((v) => v.toArray());
-    capsuleA[0]?.forEach((v, i) => expect(v).toBeCloseTo([0, -0.15, -0.05, 0.084][i] as number, 6));
-    capsuleA[1]?.forEach((v, i) => expect(v).toBeCloseTo([0.1, -0.2, 0, 0.07][i] as number, 6));
-    capsuleB[0]?.forEach((v, i) => expect(v).toBeCloseTo([0, -0.06, -0.05][i] as number, 6));
+    capsuleA[0]?.forEach((v, i) => { expect(v).toBeCloseTo([0, -0.15, -0.05, 0.084][i] as number, 6); });
+    capsuleA[1]?.forEach((v, i) => { expect(v).toBeCloseTo([0.1, -0.2, 0, 0.07][i] as number, 6); });
+    capsuleB[0]?.forEach((v, i) => { expect(v).toBeCloseTo([0, -0.06, -0.05][i] as number, 6); });
     hair.dispose();
   });
 });
@@ -890,5 +893,109 @@ describe("createStrandHair advanced shading (A26 S1/S2)", () => {
     expect(d.materialHash).toBeNull();
     expect(d.lightingSource).toBe("legacy-lights");
     hair.dispose();
+  });
+});
+
+describe("A27 directional ambient visibility (numeric mirror of the GLSL)", () => {
+  const advancedHair = (extra: Record<string, unknown> = {}) => createStrandHair(parseStrandHair(tinyFile()), {
+    color: "#927a5e",
+    shading: "advanced",
+    fibreMaterial: resolveFibreMaterialFromPigment({
+      actorId: "nurse_maria_alvarez_v1", glbKey: "mpfb-clinical-nurse-adult.glb",
+      pigment: {
+        model: "principled-melanin-v1", melanin: 0.35, melanin_redness: 0.6,
+        selection_seed: "a27-test-strand-2026-12-18", selection_note: "test choice (demonstration only)",
+      },
+    }),
+    ...extra,
+  } as never);
+  const sky: [number, number, number] = [0.9, 0.88, 0.84];
+  const ground: [number, number, number] = [0.7, 0.7, 0.7];
+  const intensity = 2.5;
+  const aps: Array<[number, number, number]> = [[0.05, 0.05, 0.05], [0.2, 0.1, 0.01], [0.05, 0.02, 0.001]];
+  const dirs: Array<[number, number, number]> = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+
+  it("uniform field with no occluders returns (sum Ap) * L exactly", () => {
+    const L = hemisphereRadianceForDirection({ sky, ground, intensity, wiWorld: [0, 0, 1] });
+    // sky==ground gives a direction-independent field.
+    const uni = hemisphereRadianceForDirection({
+      sky: [0.8, 0.8, 0.8], ground: [0.8, 0.8, 0.8], intensity, wiWorld: [0, 1, 0],
+    });
+    const out = directionalAmbientTerm({
+      attenuations: aps, axisDirs: dirs,
+      radianceAt: () => uni, visibilityAt: () => [1, 1, 1],
+    });
+    const sumAp = aps.map((ap) => ap[0] as number).reduce((a, b) => a + b, 0);
+    expect(out[0]).toBeCloseTo(sumAp * (uni[0] as number), 12);
+    expect(L[1]).toBeGreaterThan(0);
+  });
+
+  it("a blocked upward direction no longer extinguishes the whole field", () => {
+    const radianceAt = (wi: readonly [number, number, number]) =>
+      hemisphereRadianceForDirection({ sky, ground, intensity, wiWorld: [wi[0] as number, wi[1] as number, wi[2] as number] });
+    // Synthetic nape-point visibility: straight up is fully blocked by
+    // skull+hair, every other axis direction is open. The A26 model
+    // multiplied the whole ambient term by vis(up) = 0.
+    const visibilityAt = (wi: readonly [number, number, number]) =>
+      (Math.abs((wi[1] as number) - 1) < 1e-9 ? [0, 0, 0] : [1, 1, 1]) as [number, number, number];
+    const full = directionalAmbientTerm({ attenuations: aps, axisDirs: dirs, radianceAt, visibilityAt: () => [1, 1, 1] });
+    const blockedUp = directionalAmbientTerm({ attenuations: aps, axisDirs: dirs, radianceAt, visibilityAt });
+    expect(blockedUp[0]).toBeGreaterThan(0);
+    // Exactly the upward axis share (1/6 of sumAp * L(up)) is removed.
+    const sumAp0 = aps.map((ap) => ap[0] as number).reduce((a, b) => a + b, 0);
+    const upShare = sumAp0 * (radianceAt([0, 1, 0])[0] as number) / 6;
+    expect(full[0] as number - (blockedUp[0] as number)).toBeCloseTo(upShare, 12);
+  });
+
+  it("skull visibility along the reflection direction survives at a rotated nape point", () => {
+    // Point on the skull at the nape (head-local, centre origin, unit radii):
+    // a straight-up ray passes through the ellipsoid, a backward-outward ray
+    // (the reflection direction for a rear camera) does not.
+    const point: [number, number, number] = [0, -0.9, -0.44];
+    const up = analyticSkullVisibility(point, [0, 1, 0], [0, 0, 0], [1, 1, 1]);
+    const back = analyticSkullVisibility(point, [0, 0.35, -1], [0, 0, 0], [1, 1, 1]);
+    expect(up).toBeLessThan(0.05);
+    expect(back).toBeGreaterThan(0.95);
+  });
+
+  it("lobe centre directions follow the Chiang azimuthal peaks", () => {
+    const w = lobeCentreDirection({
+      tangent: [1, 0, 0], normal: [0, 1, 0], binormal: [0, 0, 1],
+      sinI: 0, psiDiff: Math.PI / 2,
+    });
+    expect(Math.hypot(...w)).toBeCloseTo(1, 12);
+    expect(w[2]).toBeCloseTo(1, 12);
+  });
+
+  it("advanced fragment integrates per-lobe visibility and drops advSkullSky / single-up ambient", () => {
+    const hair = advancedHair();
+    const f = (lodMeshesOf(hair)[0] as never as { material: { fragmentShader: string } }).material.fragmentShader;
+    expect(f).toContain("advHemiRadiance(axes[a])");
+    expect(f).toContain("advVisibility(axes[a])");
+    expect(f).toContain("sumApAmb * avgLV");
+    expect(f).not.toContain("advSkullSky");
+    expect(f).not.toContain("LhUp");
+    expect(f).not.toContain("uWorldToHead * vec3(0.0, 1.0, 0.0)"); // no single-up visibility ray
+    hair.dispose();
+  });
+
+  it("physical width: matched mode is the default with env, native defaults to occupancy", () => {
+    const fakeTex = () => new (class {})() as never;
+    const native = advancedHair();
+    expect(native.diagnostics().physicalWidthOnly).toBe(false);
+    const meshN = lodMeshesOf(native)[0] as never as { material: { uniforms: Record<string, { value: unknown }>; vertexShader: string } };
+    expect(meshN.material.uniforms["uPhysicalWidthOnly"]?.value).toBe(0);
+    expect(meshN.material.vertexShader).toContain("uPhysicalWidthOnly");
+    expect(meshN.material.vertexShader).not.toContain("mvPosition.z + 0.004");
+    native.dispose();
+    const matched = advancedHair({
+      advancedEnv: {
+        dirTex: fakeTex(), weightTex: fakeTex(), envTex: fakeTex(),
+        envCount: 4, lobeCount: 0, totalLuminanceIntegral: 1, seed: 0,
+      },
+    });
+    expect(matched.diagnostics().physicalWidthOnly).toBe(true);
+    expect(matched.diagnostics().densityRevision).toBe(0);
+    matched.dispose();
   });
 });

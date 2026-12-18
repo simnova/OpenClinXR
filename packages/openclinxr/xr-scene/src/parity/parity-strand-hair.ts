@@ -24,6 +24,7 @@ import {
   type WebGLRenderer,
 } from "three";
 import { attachStrandHair, type StrandHairAttachment } from "../strand-hair/attach-strand-hair.js";
+import { sha256Hex } from "../strand-hair/fibre-material.js";
 import type { StrandHair } from "../strand-hair/strand-hair.js";
 import type { StrandHairReadback } from "./parity-types.js";
 
@@ -32,14 +33,25 @@ export const PARITY_STRAND_SETTLE_STEP_MS = 50;
 
 const INDEX_URL = "/generated-humanoids/strand-hair.json";
 
+export type ParityStrandAttachOptions = {
+  shading?: "legacy" | "advanced" | undefined;
+  advancedEnv?: import("../strand-hair/strand-hair.js").AdvancedEnvData | undefined;
+  fibreMaterial?: import("../strand-hair/fibre-material.js").FibreMaterialRecord | undefined;
+  selfShadow?: boolean | undefined;
+  transmission?: boolean | undefined;
+  physicalWidthOnly?: boolean | undefined;
+};
+
 /** Attach strands by the shipped loader's index resolution, returning the live handle. Throws on any miss. */
 export async function attachParityStrandHair(
   root: Object3D,
   bodyGlb: string,
+  options: ParityStrandAttachOptions = {},
 ): Promise<{ hair: StrandHair; object: Object3D }> {
   const indexRes = await fetch(INDEX_URL);
   if (!indexRes.ok) throw new Error(`parity strandHair: ${INDEX_URL} answered ${indexRes.status} — refusing`);
-  const index = (await indexRes.json()) as Record<string, StrandHairAttachment>;
+  const indexBytes = new Uint8Array(await indexRes.arrayBuffer());
+  const index = JSON.parse(new TextDecoder().decode(indexBytes)) as Record<string, StrandHairAttachment>;
   // A motion variant is the same actor with other clips, so it wears the same hair.
   const actorFile = (bodyGlb.split("/").pop() ?? "").replace(".motion-bind.glb", ".glb");
   const attachment = index[actorFile];
@@ -51,7 +63,20 @@ export async function attachParityStrandHair(
   if (!fileRes.ok) throw new Error(`parity strandHair: ${fileUrl} answered ${fileRes.status} — refusing`);
   const bytes = await fileRes.arrayBuffer();
   // Shipped attachment: hides the card hair, parents strands on the head bone.
-  const hair = attachStrandHair(root, bytes, attachment);
+  // A27: advanced options pass through to the real createStrandHair (the app
+  // branch under test in the lab); legacy colour material provenance uses the
+  // served index sha256 exactly like loadStrandHair.
+  const hair = attachStrandHair(root, bytes, attachment, {
+    shading: options.shading,
+    fibreMaterial: options.fibreMaterial,
+    advancedEnv: options.advancedEnv,
+    selfShadow: options.selfShadow,
+    transmission: options.transmission,
+    physicalWidthOnly: options.physicalWidthOnly,
+    glbKey: actorFile,
+    sourceAttachmentSha256: sha256Hex(indexBytes),
+    sourceAttachmentPath: INDEX_URL,
+  });
   return { hair, object: hair.object };
 }
 

@@ -117,6 +117,27 @@ def hairline_density(d, idx):
     return np.where(z <= 0, 1.0, out)
 
 
+def validate_export_protocol(export, guides_sha1, expect_capsules=-1, expect_projection=-1, require_browser=False):
+    """A27: fail closed on the A26 defect classes (flat capsules sidecar,
+    sha mismatch, missing browser matrix). Returns capsulesInfo."""
+    ci = (export or {}).get("capsulesInfo") or {}
+    packed = ci.get("packed") or []
+    assert ci, "export has no nested capsulesInfo — pass guides-clinic.json (nested), not capsules-clinic.json"
+    assert len(packed) == 7 * int(ci.get("count") or 0), \
+        f"capsulesInfo.packed length {len(packed)} != 7*count {ci.get('count')}"
+    if "sha1" in export:
+        assert guides_sha1 == export["sha1"], f"guides sha1 {guides_sha1} != export sha1 {export['sha1']} — refusing mismatched freeze"
+    if expect_capsules >= 0:
+        assert int(ci.get("count") or 0) == expect_capsules, \
+            f"capsulesInfo.count {ci.get('count')} != expected {expect_capsules}"
+    if expect_projection >= 0:
+        assert int(float(ci.get("bodyProjection") or 0)) == expect_projection, \
+            f"bodyProjection {ci.get('bodyProjection')} != expected {expect_projection}"
+    if require_browser:
+        assert ci.get("groomMatrixWorld"), "no browser groomMatrixWorld in capsulesInfo — refusing computed fallback"
+    return ci
+
+
 def glb_head_world_three(glb_path):
     raw = open(glb_path, "rb").read()
     ln = struct.unpack_from("<I", raw, 12)[0]
@@ -173,6 +194,12 @@ def main():
     ap.add_argument("--glb-key", default="")
     ap.add_argument("--cameras", default="")
     ap.add_argument("--out", required=True, help="output prefix (writes PREFIX.bin + PREFIX.json)")
+    ap.add_argument("--require-browser-matrix", action="store_true",
+                    help="A27 protocol: fail unless export capsulesInfo carries groomMatrixWorld (no computed-glb fallback) and the guides sha1 matches")
+    ap.add_argument("--expect-capsules", type=int, default=-1,
+                    help="A27 protocol: required capsulesInfo.count (e.g. 6 for nurse clinic)")
+    ap.add_argument("--expect-projection", type=int, default=-1,
+                    help="A27 protocol: required bodyProjection flag 0/1")
     args = ap.parse_args()
 
     d = parse_cxrhair(args.cxrhair)
@@ -203,6 +230,13 @@ def main():
     capsules_info = export.get("capsulesInfo") or {}
     packed = capsules_info.get("packed") or []
     body_projection = float(capsules_info.get("bodyProjection") or 0)
+    # A27 protocol validation (fail closed): the browser export must be the
+    # nested capsulesInfo record (guides-clinic.json), not the flat
+    # capsules-clinic.json sidecar (which carries no capsulesInfo and would
+    # silently disable body projection — the A26 canonical defect).
+    if args.require_browser_matrix or args.expect_capsules >= 0 or args.expect_projection >= 0:
+        validate_export_protocol(export, guides_sha1, args.expect_capsules,
+                                 args.expect_projection, args.require_browser_matrix)
     use_capsules = body_projection >= 0.5 and len(packed) >= 7
     capsule_list = []
     if use_capsules:
@@ -304,6 +338,7 @@ def main():
     groom_matrix = capsules_info.get("groomMatrixWorld")
     matrix_source = "browser-strand-matrixWorld"
     if not groom_matrix:
+        assert not args.require_browser_matrix, "require-browser-matrix: no groomMatrixWorld — refusing computed-glb fallback"
         # fallback: attachment headLocalToBone (row-major) conjugated with GLB head world
         assert args.attachment and args.glb and args.glb_key, "need --export-json matrix or attachment+glb"
         att = json.load(open(args.attachment))[args.glb_key]

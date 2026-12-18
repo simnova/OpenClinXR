@@ -114,6 +114,31 @@ def parse_canonical(path):
             "sha256": hashlib.sha256(b).hexdigest(), "bytes": len(b)}
 
 
+def projected_border_rect(xyz_three, cam_rec, res, pad_px):
+    """Projected hair extent (top-origin px) for a Cycles render border."""
+    import numpy as np
+    pts = np.asarray(xyz_three, dtype=np.float64).reshape(-1, 3)
+    pos = np.array(cam_rec["position"], dtype=np.float64)
+    tgt = np.array(cam_rec["target"], dtype=np.float64)
+    up = np.array(cam_rec.get("up", [0, 1, 0]), dtype=np.float64)
+    fwd = tgt - pos; fwd /= np.linalg.norm(fwd)
+    right = np.cross(fwd, up); right /= np.linalg.norm(right)
+    true_up = np.cross(right, fwd)
+    w, h = int(res[0]), int(res[1])
+    focal = (h / 2.0) / math.tan(math.radians(float(cam_rec["vfovDeg"])) / 2.0)
+    d = pts - pos
+    cz = d @ fwd; cx = d @ right; cy = d @ true_up
+    valid = cz > 0.02
+    assert valid.any(), "no canonical points in front of camera"
+    u = w / 2.0 + focal * cx[valid] / cz[valid]
+    v = h / 2.0 - focal * cy[valid] / cz[valid]
+    x0 = max(0, int(math.floor(float(u.min()))) - pad_px)
+    x1 = min(w, int(math.ceil(float(u.max()))) + pad_px + 1)
+    y0 = max(0, int(math.floor(float(v.min()))) - pad_px)
+    y1 = min(h, int(math.ceil(float(v.max()))) + pad_px + 1)
+    return [x0, y0, x1, y1]
+
+
 def mask_category(subject, mat_name):
     s = SUBJECTS[subject]
     if mat_name is None:
@@ -155,7 +180,17 @@ def main():
     p.add_argument("--cameras-list", default="", help="comma list; default all")
     p.add_argument("--fibre-material", required=True,
                    help="A24 shared fibre-material record JSON (fibre_material.py output); the ONLY pigment source — validated by hash before use")
-    p.add_argument("--device", choices=["cpu"], default="cpu")
+    p.add_argument("--device", choices=["cpu", "gpu"], default="cpu",
+                   help="gpu = Metal if the build enables it (A27: verified or recorded as failed)")
+    p.add_argument("--hide-body", action="store_true",
+                   help="A27 hair-only control: hide all imported body meshes (bind-pose body must never be compared against a clinic-pose groom)")
+    p.add_argument("--black-background", action="store_true",
+                   help="A27 hair-only control: black world instead of the HDRI backdrop (identical background for all three consumers)")
+    p.add_argument("--border", action="store_true",
+                   help="A27: render only the projected-hair border at full camera resolution (pad px), stitch to the full frame")
+    p.add_argument("--border-pad-px", type=int, default=32)
+    p.add_argument("--coverage-scale", type=float, default=1.0,
+                   help="scale for the A23 coverage pass resolution (0.25 maps 5120 -> native 1280)")
     p.add_argument("--skip-masks", action="store_true")
     p.add_argument("--coverage-only", action="store_true", help="A23 rerun helper: skip beauty renders (files already exist)")
     args = p.parse_args(argv)
@@ -210,17 +245,41 @@ def main():
         if any(m == SUBJECTS[subject]["cardhair"] for m in mats):
             o.hide_render = True; hidden_cards.append(o.name)
     log(f"HIDDEN_CARDHAIR {hidden_cards}")
+    if args.hide_body:
+        hidden_body = []
+        for o in imported:
+            if o.type == "MESH":
+                o.hide_render = True; hidden_body.append(o.name)
+        log(f"HIDDEN_BODY {hidden_body}")
 
     sc = bpy.context.scene
     world = bpy.data.worlds.new("A22_WORLD"); sc.world = world; world.use_nodes = True
     nt = world.node_tree; bg = nt.nodes.get("Background")
-    tex = nt.nodes.new("ShaderNodeTexEnvironment")
-    tex.image = bpy.data.images.load(str(args.hdri))
-    coord = nt.nodes.new("ShaderNodeTexCoord"); mapping = nt.nodes.new("ShaderNodeMapping")
-    mapping.inputs["Rotation"].default_value = (0, 0, 0)
-    nt.links.new(coord.outputs["Generated"], mapping.inputs["Vector"])
-    nt.links.new(mapping.outputs["Vector"], tex.inputs["Vector"])
-    nt.links.new(tex.outputs["Color"], bg.inputs["Color"]); bg.inputs["Strength"].default_value = 1.0
+    tex = None
+    if args.black_background:
+        # A27 fix: black only for CAMERA rays (visible backdrop), HDRI for all
+        # illumination paths — a plain black world removes every light.
+        tex = nt.nodes.new("ShaderNodeTexEnvironment")
+        tex.image = bpy.data.images.load(str(args.hdri))
+        coord = nt.nodes.new("ShaderNodeTexCoord"); mapping = nt.nodes.new("ShaderNodeMapping")
+        mapping.inputs["Rotation"].default_value = (0, 0, 0)
+        nt.links.new(coord.outputs["Generated"], mapping.inputs["Vector"])
+        nt.links.new(mapping.outputs["Vector"], tex.inputs["Vector"])
+        lp = nt.nodes.new("ShaderNodeLightPath")
+        mix = nt.nodes.new("ShaderNodeMixRGB")
+        mix.inputs["Color2"].default_value = (0, 0, 0, 1)
+        nt.links.new(tex.outputs["Color"], mix.inputs["Color1"])
+        nt.links.new(lp.outputs["Is Camera Ray"], mix.inputs["Fac"])
+        nt.links.new(mix.outputs["Color"], bg.inputs["Color"]); bg.inputs["Strength"].default_value = 1.0
+        log("BLACK_BACKGROUND camera-only via LightPath mix (HDRI illumination retained)")
+    else:
+        tex = nt.nodes.new("ShaderNodeTexEnvironment")
+        tex.image = bpy.data.images.load(str(args.hdri))
+        coord = nt.nodes.new("ShaderNodeTexCoord"); mapping = nt.nodes.new("ShaderNodeMapping")
+        mapping.inputs["Rotation"].default_value = (0, 0, 0)
+        nt.links.new(coord.outputs["Generated"], mapping.inputs["Vector"])
+        nt.links.new(mapping.outputs["Vector"], tex.inputs["Vector"])
+        nt.links.new(tex.outputs["Color"], bg.inputs["Color"]); bg.inputs["Strength"].default_value = 1.0
 
     # brightest texel direction (Blender world), for the manifest/orientation record
     brightest = {}
@@ -238,7 +297,24 @@ def main():
         brightest = {"error": repr(e)}
 
     sc.render.engine = "CYCLES"
-    sc.cycles.device = "CPU"
+    device_record = {"requested": args.device, "computeDeviceType": None, "enabledDevices": []}
+    if args.device == "gpu":
+        try:
+            cyc_prefs = bpy.context.preferences.addons["cycles"].preferences
+            cyc_prefs.compute_device_type = "METAL"
+            device_record["computeDeviceType"] = cyc_prefs.compute_device_type
+            for d in cyc_prefs.devices:
+                d.use = True
+                device_record["enabledDevices"].append(f"{d.type}:{d.name}")
+            sc.cycles.device = "GPU"
+            log(f"GPU_DEVICE {device_record}")
+            if not device_record["enabledDevices"]:
+                raise RuntimeError("no Metal devices enabled — refusing silent CPU fallback")
+        except Exception as e:
+            log(f"GPU_DEVICE_FAILED {e!r} — refusing (no silent fallback)")
+            raise
+    else:
+        sc.cycles.device = "CPU"
     sc.cycles.use_adaptive_sampling = False
     sc.cycles.use_denoising = False
     sc.render.film_transparent = False
@@ -373,15 +449,57 @@ def main():
             sc.render.image_settings.file_format = "OPEN_EXR"; sc.render.image_settings.color_depth = "32"
             bpy.data.images["Render Result"].save_render(str(exr_path))
 
+    border_rects = {}
     for seed in ([] if args.coverage_only else seeds):
         sc.cycles.samples = int(args.samples); sc.cycles.seed = int(seed)
         for name in cam_names:
             rec = cams_doc["cameras"][name]; w, h = rec.get("resolution", [1280, 1000])
             sc.render.resolution_x, sc.render.resolution_y = w, h; sc.render.resolution_percentage = 100
             sc.camera = cam_objs[name]; bpy.context.view_layer.update()
+            rect = None
+            if args.border:
+                rect = projected_border_rect(can["xyz"], rec, [w, h], int(args.border_pad_px))
+                border_rects[name] = {"rectTopOriginPx": rect, "padPx": int(args.border_pad_px),
+                                      "resolution": [w, h]}
+                x0, y0t, x1, y1t = rect
+                sc.render.use_border = True
+                sc.render.border_min_x = x0 / w; sc.render.border_max_x = x1 / w
+                sc.render.border_min_y = 1.0 - y1t / h; sc.render.border_max_y = 1.0 - y0t / h
+                log(f"BORDER {name} rect={rect} frac=({x0/w:.4f},{1.0-y1t/h:.4f})-({x1/w:.4f},{1.0-y0t/h:.4f})")
             t0 = time.time(); bpy.ops.render.render(); dt = time.time() - t0
             timings[f"beauty_{name}_s{seed}"] = dt
-            save_views(out / "beauty" / f"{name}-s{seed}.png", out / "beauty" / f"{name}-s{seed}.exr")
+            png_path = out / "beauty" / f"{name}-s{seed}.png"
+            exr_path = out / "beauty" / f"{name}-s{seed}.exr"
+            save_views(png_path, exr_path)
+            if args.border and rect is not None:
+                sc.render.use_border = False
+                # Stitch the bordered crop into the exact full frame at the
+                # recorded coordinates (Blender saves the crop only).
+                x0, y0t, x1, y1t = rect
+                bw, bh = x1 - x0, y1t - y0t
+                chk = bpy.data.images.load(str(exr_path))
+                cw, ch = int(chk.size[0]), int(chk.size[1])
+                if (cw, ch) != (w, h):
+                    assert (cw, ch) == (bw, bh), f"border EXR size {(cw, ch)} != rect {(bw, bh)}"
+                    crop = np.array(chk.pixels[:], dtype=np.float32).reshape(bh, bw, 4).copy()
+                    cs_name = chk.colorspace_settings.name
+                    bpy.data.images.remove(chk)
+                    full = np.zeros((h, w, 4), dtype=np.float32)
+                    y0b = h - y1t  # bottom-origin row of the crop's first row
+                    full[y0b:y0b + bh, x0:x1] = crop
+                    full_img = bpy.data.images.new(f"A27_STITCH_{name}_{seed}", w, h, alpha=True, float_buffer=True)
+                    full_img.colorspace_settings.name = cs_name
+                    full_img.pixels.foreach_set(full.ravel().tolist())
+                    full_img.update()
+                    sc.render.image_settings.file_format = "PNG"; sc.render.image_settings.color_mode = "RGB"; sc.render.image_settings.color_depth = "16"
+                    full_img.save_render(str(png_path))
+                    sc.render.image_settings.file_format = "OPEN_EXR"; sc.render.image_settings.color_depth = "32"
+                    full_img.save_render(str(exr_path))
+                    bpy.data.images.remove(full_img)
+                    log(f"BORDER_STITCH {name} seed={seed} crop {(bw, bh)} -> full {(w, h)} at {(x0, y0b)}")
+                else:
+                    bpy.data.images.remove(chk)
+                    log(f"BORDER_FULL {name} seed={seed} (Blender saved full frame despite border)")
             log(f"BEAUTY {name} seed={seed} {dt:.1f}s")
 
     mask_counts = {}
@@ -474,7 +592,8 @@ def main():
         vs.view_transform = "Standard"; sc.world = black
         cov_stats = {}
         for name in cam_names:
-            rec = cams_doc["cameras"][name]; w, h = rec.get("resolution", [1280, 1000])
+            rec = cams_doc["cameras"][name]; w0, h0 = rec.get("resolution", [1280, 1000])
+            w, h = int(round(w0 * args.coverage_scale)), int(round(h0 * args.coverage_scale))
             sc.render.resolution_x, sc.render.resolution_y = w, h; sc.render.resolution_percentage = 100
             sc.camera = cam_objs[name]; bpy.context.view_layer.update()
             t0 = time.time(); bpy.ops.render.render(); dt = time.time() - t0
@@ -515,7 +634,11 @@ def main():
         "canonical": str(args.canonical), "canonicalSha256": can["sha256"], "canonicalBytes": can["bytes"],
         "childCount": can["childCount"], "pointsPerChild": can["pointsPerChild"], "segments": can["segments"],
         "baseWidth": can["baseWidth"], "tipWidth": can["tipWidth"],
-        "device": "CPU", "samples": int(args.samples), "seeds": seeds, "denoiser": "off",
+        "device": args.device, "deviceRecord": device_record,
+        "hideBody": bool(args.hide_body), "blackBackground": bool(args.black_background),
+        "border": bool(args.border), "borderRects": border_rects,
+        "coverageScale": float(args.coverage_scale),
+        "samples": int(args.samples), "seeds": seeds, "denoiser": "off",
         "adaptiveSampling": False, "simplify": "off (best effort attrs)",
         "viewTransform": "AgX", "exposure": 0.0,
         "hairMaterial": {"node": "PrincipledHair", "model": "CHIANG", "parametrisation": "ABSORPTION",

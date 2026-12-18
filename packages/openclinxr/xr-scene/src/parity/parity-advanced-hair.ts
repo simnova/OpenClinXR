@@ -107,6 +107,8 @@ export type AdvancedHairSpec = {
   lobeSampleCount?: number;
   /** A25 bundle-fixture control: hide the subject body entirely (matched bundle has no head/body). */
   hideBody?: boolean;
+  /** A27 hair-only control: force a pure black scene background (identical backdrop for app/harness/Cycles). */
+  blackBackground?: boolean;
   /** A25 bundle-fixture control: matte neutral (linear 0.18) backing plane at `center` (three coords), facing +Z, `size` metres square. Skipped in flat-mask mode. */
   backingPlane?: { center: [number, number, number]; size: number } | undefined;
   /** Equirect HDRI URL; defaults to rigOverride.hdri.url. */
@@ -126,6 +128,7 @@ export type AdvancedHairReadback = {
   selfShadow: boolean;
   transmission: boolean;
   flatHair: boolean;
+  blackBackground: boolean;
   fibreMaterial: FibreMaterialRecord;
   materialHash: string;
   envSamples: { count: number; totalLuminanceIntegral: number; seed: number };
@@ -639,6 +642,9 @@ export async function installAdvancedHair(args: {
     bpMesh.position.set(bp.center[0], bp.center[1], bp.center[2]);
     scene.add(bpMesh);
   }
+  if (spec.blackBackground === true && spec.flatHair !== true) {
+    scene.background = new Color(0x000000);
+  }
   if (spec.flatHair === true) {
     const black = new MeshBasicMaterial({ color: 0x000000, toneMapped: false });
     black.name = "parity_advanced_mask_body";
@@ -671,6 +677,7 @@ export async function installAdvancedHair(args: {
     selfShadow: selfShadowOn,
     transmission: spec.transmission !== false,
     flatHair: spec.flatHair === true,
+    blackBackground: spec.blackBackground === true,
     fibreMaterial,
     materialHash: fibreMaterial.materialHash,
     envSamples: { count: envSamples.count, totalLuminanceIntegral: envSamples.totalLuminanceIntegral, seed: envSamples.seed },

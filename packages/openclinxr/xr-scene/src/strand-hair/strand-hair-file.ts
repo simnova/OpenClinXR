@@ -267,13 +267,13 @@ function rand01(seed: number, k: number): number {
   return pcgHash((seed ^ Math.imul(k, 0x9E3779B9)) >>> 0) / 4294967296;
 }
 
-function guideAt(data: StrandHairData, guide: number, s: number): [number, number, number] {
+function guideAt(data: StrandHairData, guide: number, s: number, guidesOverride?: Float32Array): [number, number, number] {
   const p = data.pointsPerGuide;
   const x = Math.min(Math.max(s, 0), 1) * (p - 1);
   const i = Math.min(Math.floor(x), p - 2);
   const f = x - i;
   const base = (guide * p + i) * 4;
-  const g = data.guides;
+  const g = guidesOverride ?? data.guides;
   return [
     (g[base] as number) * (1 - f) + (g[base + 4] as number) * f,
     (g[base + 1] as number) * (1 - f) + (g[base + 5] as number) * f,
@@ -285,7 +285,7 @@ function guideAt(data: StrandHairData, guide: number, s: number): [number, numbe
  * Reference reconstruction of child `c` at `t` in [0,1]; mirrors
  * internal/hair.ChildPoint and the vertex shader's hairStrandPoint.
  */
-export function childPoint(data: StrandHairData, child: number, t: number): [number, number, number] {
+export function childPoint(data: StrandHairData, child: number, t: number, guidesOverride?: Float32Array): [number, number, number] {
   if (!Number.isInteger(child) || child < 0 || child >= data.childCount) fail(`child ${child} out of range`);
   const w0 = data.childW0[child] as number;
   const w1 = data.childW1[child] as number;
@@ -294,9 +294,9 @@ export function childPoint(data: StrandHairData, child: number, t: number): [num
   const guides = [
     data.childG0[child] as number, data.childG1[child] as number, data.childG2[child] as number];
   const weights = [w0, w1, w2];
-  const gp0 = guideAt(data, guides[0] as number, s);
-  const gp1 = guideAt(data, guides[1] as number, s);
-  const gp2 = guideAt(data, guides[2] as number, s);
+  const gp0 = guideAt(data, guides[0] as number, s, guidesOverride);
+  const gp1 = guideAt(data, guides[1] as number, s, guidesOverride);
+  const gp2 = guideAt(data, guides[2] as number, s, guidesOverride);
   const gps = [gp0, gp1, gp2];
   const p: [number, number, number] = [0, 0, 0];
   for (let j = 0; j < 3; j++) {
@@ -379,6 +379,27 @@ export type HairOcclusion = {
   plus: Float32Array;
   /** RGBA float: -x/-y/-z transmittance in RGB, 1 in A. */
   minus: Float32Array;
+  /**
+   * A27: same six-axis transmittances EXCLUDING the centre cell's own density
+   * (prefix accumulated before adding the sampled cell). The advanced physical
+   * path samples these so a fibre's own cell does not self-extinguish its
+   * reflection lobe — the inclusive grids above remain the legacy path's.
+   */
+  plusExcl: Float32Array;
+  minusExcl: Float32Array;
+  /**
+   * A27: raw (unblurred, nearest-cell) length-density per cell, for the
+   * advanced native directional raymarch. The blurred density behind
+   * plus/minus spreads a ~2-cell halo outside the groom surface, which makes
+   * every outward ray look optically thick; the raw grid keeps the surface
+   * where the strands actually are (the Cycles/harness shadow-ray analogue).
+   */
+  densityRaw: Float32Array;
+  /** Fine raymarch grid geometry (cell = coarse cell / 3, same min corner). */
+  densityNx: number;
+  densityNy: number;
+  densityNz: number;
+  densityCell: number;
 };
 
 /** Beer-Lambert extinction scale applied to the baked occlusion volume. */
@@ -451,7 +472,10 @@ function blurHairDensity(
  * so its hard surface cannot alias against thin, sleek hair layers. Density is converted to
  * transmittance exp(-k*depth) along six axes with prefix sums in linear time.
  */
-export function bakeHairOcclusion(data: StrandHairData): HairOcclusion {
+export function bakeHairOcclusion(data: StrandHairData, guidesOverride?: Float32Array): HairOcclusion {
+  if (guidesOverride && guidesOverride.length !== data.guides.length) {
+    fail(`guides override length ${guidesOverride.length} != guide floats ${data.guides.length}`);
+  }
   const min: [number, number, number] = [data.boundsMin[0], data.boundsMin[1], data.boundsMin[2]];
   const ext = [0, 1, 2].map((d) => Math.max(1e-6, data.boundsMax[d] as number - (min[d] as number)));
   const longest = Math.max(ext[0] as number, ext[1] as number, ext[2] as number);
@@ -460,14 +484,29 @@ export function bakeHairOcclusion(data: StrandHairData): HairOcclusion {
   const ny = Math.max(1, Math.ceil((ext[1] as number) / cell));
   const nz = Math.max(1, Math.ceil((ext[2] as number) / cell));
   const rho = new Float64Array(nx * ny * nz);
+  // A27 fine raymarch density grid (cell/3): the coarse 7mm grid smears the
+  // groom surface over a full cell under trilinear sampling, spuriously
+  // extinguishing surface strands; the fine grid keeps the surface honest.
+  const densityCell = cell / 3;
+  const fnx = nx * 3, fny = ny * 3, fnz = nz * 3;
+  const rhoRaw = new Float32Array(fnx * fny * fnz);
   const vol = cell * cell * cell;
+  const volFine = densityCell * densityCell * densityCell;
   const at = (x: number, y: number, z: number): number => (z * ny + y) * nx + x;
+  const atFine = (x: number, y: number, z: number): number => (z * fny + y) * fnx + x;
   const deposit = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, w: number): void => {
     const len = Math.hypot(bx - ax, by - ay, bz - az);
     if (!(len > 0)) return;
     const mx = (ax + bx) / 2;
     const my = (ay + by) / 2;
     const mz = (az + bz) / 2;
+    // A27 raw density: full segment weight into the nearest fine cell only.
+    {
+      const ix = Math.min(fnx - 1, Math.max(0, Math.floor((mx - (min[0] as number)) / densityCell)));
+      const iy = Math.min(fny - 1, Math.max(0, Math.floor((my - (min[1] as number)) / densityCell)));
+      const iz = Math.min(fnz - 1, Math.max(0, Math.floor((mz - (min[2] as number)) / densityCell)));
+      rhoRaw[atFine(ix, iy, iz)] = (rhoRaw[atFine(ix, iy, iz)] as number) + (len * w) / volFine;
+    }
     // Trilinear splat about cell centres: nearest-cell binning of segments
     // thinner than a cell aliases into concentric light/dark bands on a sleek
     // layer (pony-d2 ring amplitude 0.0026 -> 0.0002 offline).
@@ -498,6 +537,7 @@ export function bakeHairOcclusion(data: StrandHairData): HairOcclusion {
     data.baseWidth * (lod0 ? lod0.widthScale : 1),
     OCCLUSION_FIBER_DIAMETER_M,
   );
+  const garr = guidesOverride ?? data.guides;
   if (!lod0 || lod0.source === 1) {
     const total = data.guideCount;
     const n = Math.min(total, OCCLUSION_SAMPLES);
@@ -511,9 +551,9 @@ export function bakeHairOcclusion(data: StrandHairData): HairOcclusion {
       let first = true;
       for (let i = 0; i < data.pointsPerGuide; i += step) {
         const b = (g * data.pointsPerGuide + i) * 4;
-        const x = data.guides[b] as number;
-        const y = data.guides[b + 1] as number;
-        const z = data.guides[b + 2] as number;
+        const x = garr[b] as number;
+        const y = garr[b + 1] as number;
+        const z = garr[b + 2] as number;
         if (!first) deposit(px, py, pz, x, y, z, width * scale);
         px = x;
         py = y;
@@ -521,7 +561,7 @@ export function bakeHairOcclusion(data: StrandHairData): HairOcclusion {
         first = false;
       }
       const b = (g * data.pointsPerGuide + data.pointsPerGuide - 1) * 4;
-      deposit(px, py, pz, data.guides[b] as number, data.guides[b + 1] as number, data.guides[b + 2] as number, width * scale);
+      deposit(px, py, pz, garr[b] as number, garr[b + 1] as number, garr[b + 2] as number, width * scale);
     }
   } else {
     const total = lod0.strands;
@@ -529,9 +569,9 @@ export function bakeHairOcclusion(data: StrandHairData): HairOcclusion {
     const scale = total / Math.max(n, 1);
     for (let s = 0; s < n; s++) {
       const c = Math.min(data.childCount - 1, Math.floor((s * data.childCount) / n));
-      let prev = childPoint(data, c, 0);
+      let prev = childPoint(data, c, 0, guidesOverride);
       for (let i = 1; i <= OCCLUSION_STRAND_SAMPLES; i++) {
-        const cur = childPoint(data, c, i / OCCLUSION_STRAND_SAMPLES);
+        const cur = childPoint(data, c, i / OCCLUSION_STRAND_SAMPLES, guidesOverride);
         // Per-child width scales deposits: finer baby hairs extinct less.
         deposit(prev[0], prev[1], prev[2], cur[0], cur[1], cur[2],
           width * scale * (data.childWidthScale?.[c] ?? 1));
@@ -544,20 +584,26 @@ export function bakeHairOcclusion(data: StrandHairData): HairOcclusion {
   const count = nx * ny * nz;
   const plus = new Float32Array(count * 4);
   const minus = new Float32Array(count * 4);
+  const plusExcl = new Float32Array(count * 4);
+  const minusExcl = new Float32Array(count * 4);
   const transmit = (acc: number): number => Math.min(1, Math.exp(-OCCLUSION_K * acc));
   for (let i = 0; i < count; i++) {
     plus[i * 4 + 3] = 1;
     minus[i * 4 + 3] = 1;
+    plusExcl[i * 4 + 3] = 1;
+    minusExcl[i * 4 + 3] = 1;
   }
   for (let z = 0; z < nz; z++) {
     for (let y = 0; y < ny; y++) {
       let acc = 0;
       for (let x = nx - 1; x >= 0; x--) {
+        plusExcl[at(x, y, z) * 4] = transmit(acc);
         acc += (density[at(x, y, z)] as number) * cell;
         plus[at(x, y, z) * 4] = transmit(acc);
       }
       acc = 0;
       for (let x = 0; x < nx; x++) {
+        minusExcl[at(x, y, z) * 4] = transmit(acc);
         acc += (density[at(x, y, z)] as number) * cell;
         minus[at(x, y, z) * 4] = transmit(acc);
       }
@@ -567,11 +613,13 @@ export function bakeHairOcclusion(data: StrandHairData): HairOcclusion {
     for (let x = 0; x < nx; x++) {
       let acc = 0;
       for (let y = ny - 1; y >= 0; y--) {
+        plusExcl[at(x, y, z) * 4 + 1] = transmit(acc);
         acc += (density[at(x, y, z)] as number) * cell;
         plus[at(x, y, z) * 4 + 1] = transmit(acc);
       }
       acc = 0;
       for (let y = 0; y < ny; y++) {
+        minusExcl[at(x, y, z) * 4 + 1] = transmit(acc);
         acc += (density[at(x, y, z)] as number) * cell;
         minus[at(x, y, z) * 4 + 1] = transmit(acc);
       }
@@ -581,15 +629,18 @@ export function bakeHairOcclusion(data: StrandHairData): HairOcclusion {
     for (let x = 0; x < nx; x++) {
       let acc = 0;
       for (let z = nz - 1; z >= 0; z--) {
+        plusExcl[at(x, y, z) * 4 + 2] = transmit(acc);
         acc += (density[at(x, y, z)] as number) * cell;
         plus[at(x, y, z) * 4 + 2] = transmit(acc);
       }
       acc = 0;
       for (let z = 0; z < nz; z++) {
+        minusExcl[at(x, y, z) * 4 + 2] = transmit(acc);
         acc += (density[at(x, y, z)] as number) * cell;
         minus[at(x, y, z) * 4 + 2] = transmit(acc);
       }
     }
   }
-  return { nx, ny, nz, min, cell, plus, minus };
+  return { nx, ny, nz, min, cell, plus, minus, plusExcl, minusExcl, densityRaw: rhoRaw,
+    densityNx: fnx, densityNy: fny, densityNz: fnz, densityCell };
 }

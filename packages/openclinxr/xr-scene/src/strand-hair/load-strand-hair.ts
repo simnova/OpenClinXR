@@ -105,13 +105,14 @@ function parseCountParam(search: string, name: string, fallback: number, min: nu
   return n;
 }
 
-/** Load + sample the studio HDRI once (raw equirect samples, never PMREM). */
-async function loadStudioEnv(search: string): Promise<AdvancedEnvData> {
-  const envCount = parseCountParam(search, "hairEnvSamples", 1024, 1, 4096);
-  const lobeCount = parseCountParam(search, "hairLobeSamples", 128, 0, 512);
-  const seed = parseCountParam(search, "hairEnvSeed", 0, 0, 1_000_000);
+/** A27: build AdvancedEnvData from any equirect HDRI URL (shared by the app studio mode and the parity lab app branch). */
+export async function buildAdvancedEnvData(
+  url: string,
+  opts: { envCount: number; lobeCount: number; seed: number },
+): Promise<AdvancedEnvData> {
+  const { envCount, lobeCount, seed } = opts;
   const { HDRLoader } = await import("three/addons/loaders/HDRLoader.js");
-  const hdrTexture = await new HDRLoader().loadAsync(STUDIO_HDRI_URL);
+  const hdrTexture = await new HDRLoader().loadAsync(url);
   hdrTexture.flipY = false;
   hdrTexture.minFilter = LinearFilter;
   hdrTexture.magFilter = LinearFilter;
@@ -147,6 +148,15 @@ async function loadStudioEnv(search: string): Promise<AdvancedEnvData> {
     totalLuminanceIntegral: samples.totalLuminanceIntegral,
     seed,
   };
+}
+
+/** Load + sample the studio HDRI once (raw equirect samples, never PMREM). */
+async function loadStudioEnv(search: string): Promise<AdvancedEnvData> {
+  return buildAdvancedEnvData(STUDIO_HDRI_URL, {
+    envCount: parseCountParam(search, "hairEnvSamples", 1024, 1, 4096),
+    lobeCount: parseCountParam(search, "hairLobeSamples", 128, 0, 512),
+    seed: parseCountParam(search, "hairEnvSeed", 0, 0, 1_000_000),
+  });
 }
 
 /** Give a loaded actor its strands when this host can draw them; any failure leaves the card hair showing. */
@@ -187,6 +197,8 @@ export async function loadStrandHair(
       advancedEnv,
       selfShadow: params.get("hairSelfShadow") === "0" ? false : undefined,
       transmission: params.get("hairTransmission") === "0" ? false : undefined,
+      physicalWidthOnly: params.get("hairPhysicalWidth") === "1" ? true
+        : params.get("hairPhysicalWidth") === "0" ? false : undefined,
       actorId: options.actorId,
       glbKey: actorFile,
       pigment,

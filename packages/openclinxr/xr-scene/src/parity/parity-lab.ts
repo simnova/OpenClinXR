@@ -16,14 +16,18 @@ import {
   AmbientLight,
   Color,
   DirectionalLight,
+  Matrix4,
   Mesh,
   MeshStandardMaterial,
+  type Object3D,
   PerspectiveCamera,
   PlaneGeometry,
+  Quaternion,
   Scene,
   Vector3,
   WebGLRenderer,
 } from "three";
+import { buildAdvancedEnvData } from "../strand-hair/load-strand-hair.js";
 import { computeMeshBounds } from "../camera-fit-to-bounds.js";
 import { buildSubjectRoot } from "../isolated-subject-assembly.js";
 import {
@@ -92,7 +96,7 @@ async function renderParitySubject(mount: HTMLElement, spec: ParityLabSpec): Pro
   const { masksMode, calibMode, parityScene } = resolveParityScene(spec);
   assertParityProductRigRefusal({ masksMode, calibMode, parityScene, productEnvironmentId: spec.productEnvironmentId });
 
-  const renderer = new WebGLRenderer({ antialias: masksMode ? false : true, canvas, preserveDrawingBuffer: true });
+  const renderer = new WebGLRenderer({ antialias: !masksMode, canvas, preserveDrawingBuffer: true });
   // Product rig call order per apps/ui-xr/src/main.ts: ACES first, right after
   // renderer creation, so the rig exposure value takes effect.
   if (spec.productEnvironmentId) {
@@ -186,12 +190,31 @@ async function renderParitySubject(mount: HTMLElement, spec: ParityLabSpec): Pro
       throw new Error("parity strandHair refuses swatchCard — one capture mode at a time");
     }
     const bodyGlb = spec.bodyGlb ?? "generated-humanoids/mpfb-gown-adult-patient.glb";
-    strandAttachment = await attachParityStrandHair(root, bodyGlb);
+    if (spec.appAdvancedHair != null) {
+      const hdriUrl = spec.rigOverride?.hdri?.url ?? null;
+      if (!hdriUrl) throw new Error("appAdvancedHair requires rigOverride.hdri.url — refusing");
+      const appSpec = spec.appAdvancedHair;
+      const advancedEnv = await buildAdvancedEnvData(hdriUrl, {
+        envCount: appSpec.envSampleCount ?? 1024,
+        lobeCount: appSpec.lobeSampleCount ?? 128,
+        seed: appSpec.envScrambleSeed ?? 0,
+      });
+      strandAttachment = await attachParityStrandHair(root, bodyGlb, {
+        shading: "advanced",
+        advancedEnv,
+        selfShadow: appSpec.selfShadow,
+        transmission: appSpec.transmission,
+        physicalWidthOnly: true,
+      });
+    } else {
+      strandAttachment = await attachParityStrandHair(root, bodyGlb);
+    }
     root.updateMatrixWorld(true);
   }
 
   // P2 test-harness modes: flat P1a-table masks, or calib spheres (needs HDRI + cameraOverride).
   const { maskReadback, calibReadback, hdriReadback } = await applyParitySceneModes(renderer, scene, root, spec, masksMode);
+  if (spec.appAdvancedHair?.blackBackground === true) scene.background = new Color(0x000000);
 
   if (humanoid && (spec.subjectKind === "runtime_posture" || spec.subjectKind === "posture_on_furniture")) {
     window.__openClinXrSupineJointDump = dumpSupineJointState(
@@ -226,6 +249,27 @@ async function renderParitySubject(mount: HTMLElement, spec: ParityLabSpec): Pro
     // Aisha-parity: exactly the P1a camera — no auto framing.
     applyParityCameraOverride(camera, spec.cameraOverride);
   }
+  if (spec.appAdvancedHair?.cameraRelative && strandAttachment) {
+    // A27: transplant the frozen clinic camera into this bind-pose lab by
+    // the head-bone-relative transform (same relative view of the groom).
+    const bone = strandAttachment.object.parent;
+    if (!bone) throw new Error("appAdvancedHair cameraRelative: strand object has no head-bone parent — refusing");
+    bone.updateWorldMatrix(true, false);
+    const rel = spec.appAdvancedHair.cameraRelative;
+    const m = new Matrix4().copy(bone.matrixWorld)
+      .multiply(new Matrix4().fromArray(rel.clinicBoneMatrix).invert())
+      .multiply(new Matrix4().fromArray(rel.clinicCameraMatrix));
+    const pos = new Vector3(); const quat = new Quaternion(); const scl = new Vector3();
+    m.decompose(pos, quat, scl);
+    camera.position.copy(pos);
+    camera.quaternion.copy(quat);
+    if (spec.cameraOverride) {
+      camera.fov = spec.cameraOverride.vfovDeg;
+      camera.aspect = spec.cameraOverride.width / spec.cameraOverride.height;
+    }
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld(true);
+  }
   const { focusRegion, frameBounds, frameSpanFraction, portrait } = frameLabCamera({
     camera, spec, root, bounds, renderer,
   });
@@ -247,6 +291,43 @@ async function renderParitySubject(mount: HTMLElement, spec: ParityLabSpec): Pro
       camera,
       renderer,
     });
+  }
+  if (spec.appAdvancedHair != null && strandAttachment) {
+    const appSpec = spec.appAdvancedHair;
+    if (appSpec.hideBody === true) {
+      root.traverse((o) => {
+        const meshObj = o as Mesh;
+        if (!(meshObj as { isMesh?: boolean }).isMesh) return;
+        let inStrand = false;
+        for (let n: Object3D | null = o; n; n = n.parent) if (n === strandAttachment.object) { inStrand = true; break; }
+        if (!inStrand || o.name === "strand_hair_scalp") meshObj.visible = false;
+      });
+    }
+    if (appSpec.freezeGuides === true) {
+      let guideTex: { image: { data: Float32Array }; needsUpdate: boolean } | null = null;
+      strandAttachment.object.traverse((o) => {
+        const mat = (o as Mesh).material as { uniforms?: Record<string, { value?: { image?: { data: Float32Array } } }> } | undefined;
+        const tex = mat?.uniforms?.["uGuideTex"]?.value;
+        if (!guideTex && tex?.image?.data instanceof Float32Array) guideTex = tex as unknown as typeof guideTex;
+      });
+      if (!guideTex) throw new Error("appAdvancedHair freezeGuides: no guide texture found — refusing");
+      const snap = new Float32Array((guideTex as { image: { data: Float32Array } }).image.data);
+      const texRef = guideTex as { image: { data: Float32Array }; needsUpdate: boolean };
+      const prev = scene.onBeforeRender;
+      scene.onBeforeRender = function (this: Scene, r, s, c, ...rest) {
+        const out = prev?.call(this, r, s, c, ...rest);
+        texRef.image.data.set(snap);
+        texRef.needsUpdate = true;
+        return out;
+      };
+    }
+    (window as unknown as Record<string, unknown>)["__openClinXrAppAdvancedHair"] = {
+      diagnostics: strandAttachment.hair.diagnostics(),
+      freezeGuides: appSpec.freezeGuides === true,
+      hideBody: appSpec.hideBody === true,
+      blackBackground: appSpec.blackBackground === true,
+      cameraRelativeApplied: appSpec.cameraRelative != null,
+    };
   }
   // A22: capture-only advanced hair over frozen canonical children. The
   // shipped strand attachment (settled above) is hidden by the install.

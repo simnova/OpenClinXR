@@ -92,6 +92,12 @@ export type StrandHairDiagnostics = {
   guideRevision: number;
   lodForcedFullDetail: boolean;
   opticalDepthGrid: { odMean: number; odMax: number };
+  /** A27: physicalWidthOnly=true draws the true projected diameter (matched SSAA); false uses stochastic subpixel occupancy at native size. */
+  physicalWidthOnly: boolean;
+  /** A27: number of deformed-guide density rebakes after the initial rest bake. */
+  densityRevision: number;
+  /** A27: guideRevision the current advanced density grid was baked from. */
+  densityGuideRevision: number;
 };
 
 export type StrandHairOptions = {
@@ -106,6 +112,13 @@ export type StrandHairOptions = {
   /** A26 ablation controls (diagnostics record the active values). */
   selfShadow?: boolean | undefined;
   transmission?: boolean | undefined;
+  /**
+   * A27: draw ribbons at the true physical projected diameter with no
+   * subpixel discard (matched SSAA comparison, like the parity harness).
+   * Defaults to true when advancedEnv is present (matched mode) and false
+   * for native rendering (stochastic occupancy preserves area coverage).
+   */
+  physicalWidthOnly?: boolean | undefined;
   actorId?: string | undefined;
   physics?: boolean;
   /** Deterministic capture: simulate on every update regardless of LOD cadence. */
@@ -207,6 +220,74 @@ export function analyticSkullVisibility(
   const minRadius = Math.min(...radii);
   const clearance = (unitDistance - 1) * minRadius;
   return smoothstep01((clearance + penumbra) / (2 * penumbra));
+}
+
+/**
+ * A27 CPU mirror of the advanced shader's directionally integrated ambient
+ * field (advHemiRadiance + per-lobe-centre visibility in
+ * advancedRenderFragment). Radiance convention: three's hemisphere
+ * irradiance E equals pi*L0 for a uniform field, so L(wi) = E(wi)/pi with
+ * E(wi) = intensity * mix(ground, sky, wi.y*0.5+0.5) (wi world Y; the shader
+ * evaluates the same mix in view space, where the hemisphere up vector sits).
+ */
+export function hemisphereRadianceForDirection(args: {
+  sky: readonly [number, number, number];
+  ground: readonly [number, number, number];
+  intensity: number;
+  wiWorld: readonly [number, number, number];
+}): [number, number, number] {
+  const l = Math.hypot(...args.wiWorld) || 1;
+  const wy = (args.wiWorld[1] as number) / l;
+  const f = wy * 0.5 + 0.5;
+  return [0, 1, 2].map((c) => {
+    const e = (args.ground[c] as number) * (1 - f) + (args.sky[c] as number) * f;
+    return (e * args.intensity) / Math.PI;
+  }) as [number, number, number];
+}
+
+/** Lobe-centre incident direction for Chiang lobe p (shader mirror). */
+export function lobeCentreDirection(args: {
+  tangent: readonly [number, number, number];
+  normal: readonly [number, number, number];
+  binormal: readonly [number, number, number];
+  sinI: number;
+  psiDiff: number;
+  psiO?: number | undefined;
+}): [number, number, number] {
+  const sinI = Math.min(Math.max(args.sinI, -1), 1);
+  const cosI = Math.sqrt(Math.max(0, 1 - sinI * sinI));
+  const psiW = (args.psiO ?? 0) + args.psiDiff;
+  const v: [number, number, number] = [0, 1, 2].map((c) =>
+    (args.tangent[c] as number) * sinI
+    + (args.normal[c] as number) * cosI * Math.cos(psiW)
+    + (args.binormal[c] as number) * cosI * Math.sin(psiW)) as [number, number, number];
+  const l = Math.hypot(...v) || 1;
+  return v.map((x) => x / l) as [number, number, number];
+}
+
+/**
+ * A27 ambient term (dual-scattering): (sum_p Ap_p) * <L * Vis> averaged over
+ * the given axis directions, each with its own radiance and visibility. With
+ * a uniform field (Vis=1, L constant) this returns (sum Ap) * L exactly —
+ * the kernel normalisation — while a single blocked direction removes only
+ * its own 1/N share of the average.
+ */
+export function directionalAmbientTerm(args: {
+  attenuations: ReadonlyArray<readonly [number, number, number]>;
+  axisDirs: ReadonlyArray<readonly [number, number, number]>;
+  radianceAt: (wi: readonly [number, number, number]) => readonly [number, number, number];
+  visibilityAt: (wi: readonly [number, number, number]) => readonly [number, number, number];
+}): [number, number, number] {
+  const sumAp: [number, number, number] = [0, 0, 0];
+  for (const ap of args.attenuations) for (let c = 0; c < 3; c++) sumAp[c] = (sumAp[c] as number) + (ap[c] as number);
+  const avgLV: [number, number, number] = [0, 0, 0];
+  for (const wi of args.axisDirs) {
+    const rad = args.radianceAt(wi);
+    const vis = args.visibilityAt(wi);
+    for (let c = 0; c < 3; c++) avgLV[c] = (avgLV[c] as number) + (rad[c] as number) * (vis[c] as number);
+  }
+  const n = Math.max(1, args.axisDirs.length);
+  return avgLV.map((v, c) => (sumAp[c] as number) * (v / n)) as [number, number, number];
 }
 
 // Child reconstruction shared by the render and depth vertex shaders; the guide
@@ -604,10 +685,11 @@ const advancedRenderVertex = /* glsl */ `${strandGLSL}
 uniform vec2 uDrawSize;
 uniform float uWidthRoot;
 uniform float uWidthTip;
+uniform float uPhysicalWidthOnly;
 uniform vec3 uSkullC;
 uniform vec3 uSkullR;
-uniform sampler3D uOccPlus;
-uniform sampler3D uOccMinus;
+uniform sampler3D uOccPlusExcl;
+uniform sampler3D uOccMinusExcl;
 uniform vec3 uOccMin;
 uniform vec3 uOccSize;
 out vec3 vWorldPos;
@@ -619,6 +701,9 @@ out vec3 vSkullQ;
 out vec3 vOccP;
 out vec3 vOccM;
 out float vH;
+out float vCoverage;
+out float vCoverageThreshold;
+out float vPxWidth;
 #include <fog_pars_vertex>
 void main() {
   float t = position.y / uSegments;
@@ -638,9 +723,13 @@ void main() {
   vSkullQ = radial / uSkullR;
   vHeadPos = p;
   vec3 uvw = clamp((p - uOccMin) / uOccSize, 0.0, 1.0);
-  vOccP = texture(uOccPlus, uvw).rgb;
-  vOccM = texture(uOccMinus, uvw).rgb;
+  // A27: own-cell-excluded transmittance (the visible fibre does not
+  // extinguish its own reflection); density is rebaked from deformed guides.
+  vOccP = texture(uOccPlusExcl, uvw).rgb;
+  vOccM = texture(uOccMinusExcl, uvw).rgb;
   vH = position.x;
+  uint coverageSeed = aSeed ^ (uint(gl_InstanceID) * 747796405u) ^ 0xA511E9B3u;
+  vCoverageThreshold = hairRand(coverageSeed, 19u);
   vec4 clipC = projectionMatrix * mvPosition;
   vec4 clipA = projectionMatrix * (modelViewMatrix * vec4(pA, 1.0));
   vec4 clipB = projectionMatrix * (modelViewMatrix * vec4(pB, 1.0));
@@ -654,10 +743,22 @@ void main() {
   float worldW = uWidthRoot * aWidthScale * mix(1.0, uWidthTip, t);
   float denom = projectionMatrix[3][3] == 1.0 ? 1.0 : max(-mvPosition.z, 1e-4);
   float px = worldW * focalPx / denom;
-  float drawPx = max(px, 1.0);
+  vPxWidth = px;
+  // A27: matched mode draws the TRUE physical diameter (no 1px clamp, no
+  // discard — supersampling reconstructs coverage, exactly like the parity
+  // harness). Native mode draws a 1px ribbon only to generate fragments and
+  // discards stochastically, so the enlarged ribbon does not claim opaque
+  // coverage it does not have. The native pass probability is the true
+  // projected width boosted 3x, the shipped legacy occupancy model
+  // (ribbonGLSL): with opaque nearest-strand compositing a pixel is covered
+  // when ANY strand crossing it passes its stable threshold, so the
+  // per-strand probability must exceed the single-strand area fraction or
+  // the outer layer leaks at most pixels (measured A27: unboosted coverage
+  // renders hanging lengths as a sparse veil at 1280px). No camera-facing
+  // depth shift in either mode.
+  float drawPx = uPhysicalWidthOnly > 0.5 ? px : max(px, 1.0);
+  vCoverage = uPhysicalWidthOnly > 0.5 ? 1.0 : clamp(3.0 * px / max(drawPx, 1e-6), 0.0, 1.0);
   clipC.xy += perp * (position.x * (drawPx / uDrawSize)) * clipC.w;
-  vec4 nearer = projectionMatrix * vec4(mvPosition.xy, mvPosition.z + 0.004, 1.0);
-  clipC.z = nearer.z / nearer.w * clipC.w;
   gl_Position = clipC;
   #include <fog_vertex>
 }
@@ -687,6 +788,7 @@ uniform float uEnvTotalLum;
 uniform int uLobeCount;
 uniform int uRngSeed;
 uniform float uCdfMinusPi;
+uniform float uDebugModeAdv;
 in vec3 vWorldPos;
 in vec3 vTangentW;
 in vec3 vViewDirW;
@@ -696,6 +798,9 @@ in vec3 vSkullQ;
 in vec3 vOccP;
 in vec3 vOccM;
 in float vH;
+in float vCoverage;
+in float vCoverageThreshold;
+in float vPxWidth;
 #include <common>
 #include <lights_pars_begin>
 #include <fog_pars_fragment>
@@ -705,8 +810,33 @@ float advTransmit(vec3 Lh, vec3 occP, vec3 occM) {
   vec3 w = Lh * Lh;
   return dot(w, pick);
 }
+uniform sampler3D uDensityRaw;
+uniform vec3 uOccMin;
+uniform vec3 uOccSize;
+uniform float uOccCell;
+uniform float uDensityCell;
+uniform vec3 uDensitySize;
+// A27: native mode raymarches the raw nearest-cell density along Lh (the
+// harness/Cycles shadow-ray analogue: first sample three-quarters of a cell
+// out, so a surface strand's own layer cell does not self-extinguish it, and
+// the unblurred surface is where the strands actually are). HDRI matched
+// mode keeps the six-axis transmittance mix (per-sample raymarching there
+// would be 1024x the cost at 5120x4000; the harness cluster OD is the
+// matched reference for that path).
 float advOd(vec3 Lh) {
-  return -log(max(advTransmit(Lh, vOccP, vOccM), 1e-6));
+  if (uEnvModeAdv > 0) {
+    return -log(max(advTransmit(Lh, vOccP, vOccM), 1e-6));
+  }
+  float stepLen = max(uDensityCell, 1e-4);
+  vec3 p = vHeadPos + Lh * (stepLen * 1.5);
+  float od = 0.0;
+  for (int i = 0; i < 24; i++) {
+    vec3 uvw = (p - uOccMin) / uDensitySize;
+    if (any(lessThan(uvw, vec3(0.0))) || any(greaterThan(uvw, vec3(1.0)))) break;
+    od += texture(uDensityRaw, uvw).r * stepLen;
+    p += Lh * stepLen;
+  }
+  return od;
 }
 float advSkullVisibility(vec3 q, vec3 Lh) {
   vec3 d = Lh / uSkullR;
@@ -717,16 +847,37 @@ float advSkullVisibility(vec3 q, vec3 Lh) {
   float clearance = (length(closest) - 1.0) * min(uSkullR.x, min(uSkullR.y, uSkullR.z));
   return smoothstep(-${glslFloat(SKULL_SHADOW_PENUMBRA_M)}, ${glslFloat(SKULL_SHADOW_PENUMBRA_M)}, clearance);
 }
-float advSkullSky(vec3 q) {
-  float distance2 = max(dot(q, q), 1.0);
-  float sky = ${glslFloat(SKULL_AMBIENT_COMPENSATION)} * (1.0 - 0.5 / distance2);
-  return q.y < 0.0 ? min(sky, ${glslFloat(SKULL_AMBIENT_COMPENSATION)} * 0.5) : sky;
-}
 vec3 advVisibility(vec3 wiW) {
   vec3 Lh = normalize(uWorldToHead * wiW);
   vec3 vis = uSelfShadowOn > 0.5 ? exp(-uExtinctionK * advOd(Lh)) : vec3(1.0);
   if (uSkullOn > 0.5) vis *= advSkullVisibility(vSkullQ, Lh);
   return vis;
+}
+// A27: hemisphere/ambient radiance FIELD in a world direction, in the same
+// units as a uniform radiance L0 (three's hemisphere irradiance E = pi*L0 for
+// a uniform field, hence the RECIPROCAL_PI). Evaluated per incident direction
+// — never as a single irradiance at the fibre normal.
+vec3 advHemiRadiance(vec3 wiW) {
+  vec3 wiV = transformDirection(normalize(wiW), viewMatrix);
+  vec3 e = vec3(0.0);
+#if NUM_HEMI_LIGHTS > 0
+  for (int i = 0; i < NUM_HEMI_LIGHTS; i++) {
+    e += getHemisphereLightIrradiance(hemisphereLights[i], wiV);
+  }
+#endif
+  e += getAmbientLightIrradiance(ambientLightColor);
+  return e * RECIPROCAL_PI;
+}
+// Reflection-lobe kernel value at wi (for the reflection-only diagnostic and
+// transmission-only isolation; the full path always uses fibreK).
+vec3 advKernelR(vec3 wi, vec3 T, vec3 Nf, vec3 Bf, vec3 ap0,
+                float gammaO, float psiO, float tSin0, float tCos0) {
+  float sinI = clamp(dot(wi, T), -1.0, 1.0);
+  float cosI = sqrt(max(0.0, 1.0 - sinI * sinI));
+  float psiI = cosI > 1e-4 ? atan(dot(wi, Bf), dot(wi, Nf)) : 0.0;
+  float t0 = longitudinalMp(sinI, cosI, tSin0, tCos0, uV0)
+    * azimuthalNp(wrapPi(wrapPi(psiI - psiO) - (-2.0 * gammaO)));
+  return ap0 * t0;
 }
 vec3 advKernel(vec3 wi, vec3 T, vec3 Nf, vec3 Bf,
                float sinO, float cosO, float gammaO, float gammaT,
@@ -766,7 +917,14 @@ void main() {
   vec4 lobeW = uTransmissionOn > 0.5
     ? apE / max(apE.x + apE.y + apE.z + apE.w, 1e-12)
     : vec4(1.0, 0.0, 0.0, 0.0);
+  // A27 native subpixel occupancy: the 1px ribbon only generates fragments;
+  // a strand segment survives with probability = its true projected width.
+  // In physical-width (matched SSAA) mode vCoverage is 1 and this never fires.
+  if (vCoverageThreshold >= vCoverage) discard;
   vec3 Lo = vec3(0.0);
+  vec3 LoDirectR = vec3(0.0);
+  vec3 LoAmb = vec3(0.0);
+  vec3 LoAmbR = vec3(0.0);
   if (uEnvModeAdv == 1) {
     for (int s = 0; s < 4096; s++) {
       if (s >= uEnvCount) break;
@@ -846,6 +1004,7 @@ void main() {
       vec3 K = advKernel(wiW, T, Nf, Bf, sinO, cosO, gammaO, gammaT, ap0, ap1, ap2, ap3,
                          tSin0, tCos0, tSin1, tCos1, tSin2, tCos2, psiO, lobeW, pLobe);
       Lo += irr.color * K * advVisibility(wiW);
+      LoDirectR += irr.color * advKernelR(wiW, T, Nf, Bf, ap0, gammaO, psiO, tSin0, tCos0) * advVisibility(wiW);
     }
 #endif
 #if NUM_POINT_LIGHTS > 0
@@ -858,6 +1017,7 @@ void main() {
         vec3 K = advKernel(wiW, T, Nf, Bf, sinO, cosO, gammaO, gammaT, ap0, ap1, ap2, ap3,
                            tSin0, tCos0, tSin1, tCos1, tSin2, tCos2, psiO, lobeW, pLobe);
         Lo += irr.color * K * advVisibility(wiW);
+      LoDirectR += irr.color * advKernelR(wiW, T, Nf, Bf, ap0, gammaO, psiO, tSin0, tCos0) * advVisibility(wiW);
       }
     }
 #endif
@@ -871,24 +1031,73 @@ void main() {
         vec3 K = advKernel(wiW, T, Nf, Bf, sinO, cosO, gammaO, gammaT, ap0, ap1, ap2, ap3,
                            tSin0, tCos0, tSin1, tCos1, tSin2, tCos2, psiO, lobeW, pLobe);
         Lo += irr.color * K * advVisibility(wiW);
+      LoDirectR += irr.color * advKernelR(wiW, T, Nf, Bf, ap0, gammaO, psiO, tSin0, tCos0) * advVisibility(wiW);
       }
     }
 #endif
-    vec3 sumAp = uTransmissionOn > 0.5 ? (ap0 + ap1 + ap2 + ap3) : ap0;
-    vec3 Nv = transformDirection(Nf, viewMatrix);
-    vec3 hemiIrrad = vec3(0.0);
-#if NUM_HEMI_LIGHTS > 0
-    for (int i = 0; i < NUM_HEMI_LIGHTS; i++) {
-      hemiIrrad += getHemisphereLightIrradiance(hemisphereLights[i], Nv);
+    // A27: directionally integrated hemisphere/ambient field (dual-scattering
+    // ambient): LoAmb = (sum_p Ap_p) * <L * Vis>_sphere, where the average is
+    // over six axis directions (world ±X/±Y/±Z), each evaluated with its own
+    // radiance and its own hair+skull visibility along that direction. No
+    // single direction can extinguish the whole field, and the artistic
+    // skull-sky compensation is gone. This is the Marschner/Zinke ambient
+    // approximation: for diffuse environment light the kernel's own angular
+    // integral is sum(Ap) (fibre-scattering.ts normalisation), and the
+    // directionally averaged transmittance stands in for the multiple
+    // scattering that fills single-scatter shadow boundaries (a per-lobe
+    // centre evaluation leaves a hard TT shadow edge at the skull exit —
+    // measured A27 on the nurse profile, both components). Uniform-field
+    // check: L constant, Vis=1 gives (sum Ap) * L exactly.
+    vec3 sumApAmb = uTransmissionOn > 0.5 ? (ap0 + ap1 + ap2 + ap3) : ap0;
+    vec3 sumLV = vec3(0.0);
+    vec3 axes[6];
+    axes[0] = vec3(1.0, 0.0, 0.0); axes[1] = vec3(-1.0, 0.0, 0.0);
+    axes[2] = vec3(0.0, 1.0, 0.0); axes[3] = vec3(0.0, -1.0, 0.0);
+    axes[4] = vec3(0.0, 0.0, 1.0); axes[5] = vec3(0.0, 0.0, -1.0);
+    for (int a = 0; a < 6; a++) {
+      sumLV += advHemiRadiance(axes[a]) * advVisibility(axes[a]);
     }
-#endif
-    hemiIrrad += getAmbientLightIrradiance(ambientLightColor);
-    vec3 LhUp = normalize(uWorldToHead * vec3(0.0, 1.0, 0.0));
-    vec3 visAmb = uSelfShadowOn > 0.5 ? exp(-uExtinctionK * advOd(LhUp)) : vec3(1.0);
-    if (uSkullOn > 0.5) visAmb *= advSkullVisibility(vSkullQ, LhUp);
-    Lo += sumAp * (hemiIrrad * RECIPROCAL_PI) * visAmb * (uSkullOn > 0.5 ? advSkullSky(vSkullQ) : 1.0);
+    vec3 avgLV = sumLV / 6.0;
+    LoAmb = sumApAmb * avgLV;
+    LoAmbR = ap0 * avgLV;
   }
-  gl_FragColor = vec4(Lo, 1.0);
+  // A27 diagnostic component selection (capture-only; 0 = full):
+  // 1 direct only, 2 ambient only, 3 reflection only, 4 transmission only,
+  // 5 optical-depth map (along view), 6 skull-visibility map (along view),
+  // 7 directionally averaged ambient visibility. In HDRI mode Lo already is
+  // the full directional integral, so 1/2/3 fall back to it (native-only).
+  vec3 LoDirect = Lo;
+  vec3 LoFull = uEnvModeAdv == 1 ? Lo : Lo + LoAmb;
+  vec3 LoFinal = LoFull;
+  int dbg = int(uDebugModeAdv + 0.5);
+  if (dbg == 1) {
+    LoFinal = LoDirect;
+  } else if (dbg == 2) {
+    LoFinal = uEnvModeAdv == 1 ? Lo : LoAmb;
+  } else if (dbg == 3) {
+    LoFinal = uEnvModeAdv == 1 ? Lo : LoDirectR + LoAmbR;
+  } else if (dbg == 4) {
+    LoFinal = uEnvModeAdv == 1 ? Lo : (LoDirect - LoDirectR) + (LoAmb - LoAmbR);
+  } else if (dbg == 5) {
+    float odView = advOd(normalize(uWorldToHead * V));
+    float g5 = 1.0 - exp(-odView * 0.35);
+    LoFinal = vec3(g5);
+  } else if (dbg == 6) {
+    float sv = advSkullVisibility(vSkullQ, normalize(uWorldToHead * V));
+    LoFinal = vec3(sv);
+  } else if (dbg == 11) {
+    // A27 flat coverage mask (lab app-branch capture): opaque white hair.
+    LoFinal = vec3(1.0);
+  } else if (dbg == 7) {
+    vec3 axes7[6];
+    axes7[0] = vec3(1.0, 0.0, 0.0); axes7[1] = vec3(-1.0, 0.0, 0.0);
+    axes7[2] = vec3(0.0, 1.0, 0.0); axes7[3] = vec3(0.0, -1.0, 0.0);
+    axes7[4] = vec3(0.0, 0.0, 1.0); axes7[5] = vec3(0.0, 0.0, -1.0);
+    vec3 sum7 = vec3(0.0);
+    for (int a7 = 0; a7 < 6; a7++) sum7 += advVisibility(axes7[a7]);
+    LoFinal = sum7 / 6.0;
+  }
+  gl_FragColor = vec4(LoFinal, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -1103,6 +1312,40 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     )
     : null;
   const advEnv = advancedMode ? options.advancedEnv ?? null : null;
+  // A27: matched-HDRI mode defaults to true physical ribbon width (the
+  // supersampled reconstruction carries coverage); native mode defaults to
+  // stochastic subpixel occupancy. Explicit option always wins.
+  const physicalWidthOnly = advancedMode
+    ? (options.physicalWidthOnly ?? (advEnv !== null))
+    : false;
+  // A27: own-cell-excluded occlusion textures for the advanced path only.
+  let occPlusExcl: Data3DTexture | null = null;
+  let occMinusExcl: Data3DTexture | null = null;
+  let occDensityRaw: Data3DTexture | null = null;
+  const encodeDensityRaw = (density: Float32Array): Uint16Array => {
+    const rgba = new Float32Array(density.length * 4);
+    for (let i = 0; i < density.length; i++) { rgba[i * 4] = density[i] as number; rgba[i * 4 + 3] = 1; }
+    return encodeHairOcclusionGrid(rgba);
+  };
+  if (advancedMode) {
+    const makeOccTex = (texData: Uint16Array, tw = occ.nx, th = occ.ny, dpt = occ.nz): Data3DTexture => {
+      const tex = new Data3DTexture(texData, tw, th, dpt);
+      tex.format = RGBAFormat;
+      tex.type = HAIR_OCCLUSION_TEXEL_TYPE;
+      tex.minFilter = LinearFilter;
+      tex.magFilter = LinearFilter;
+      tex.wrapS = ClampToEdgeWrapping;
+      tex.wrapT = ClampToEdgeWrapping;
+      tex.wrapR = ClampToEdgeWrapping;
+      tex.needsUpdate = true;
+      return tex;
+    };
+    occPlusExcl = makeOccTex(encodeHairOcclusionGrid(occ.plusExcl));
+    occMinusExcl = makeOccTex(encodeHairOcclusionGrid(occ.minusExcl));
+    // Fine-grid (cell/3) raymarch density, trilinear: the surface transition
+    // is ~2.3mm instead of the coarse grid's 7mm smear.
+    occDensityRaw = makeOccTex(encodeDensityRaw(occ.densityRaw), occ.densityNx, occ.densityNy, occ.densityNz);
+  }
   let odGridMean = 0;
   let odGridMax = 0;
   {
@@ -1136,6 +1379,9 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     guideRevision: 0,
     lodForcedFullDetail: advancedMode,
     opticalDepthGrid: { odMean: odGridMean, odMax: odGridMax },
+    physicalWidthOnly,
+    densityRevision: 0,
+    densityGuideRevision: 0,
   };
   group.userData["strandHairDiagnostics"] = diag;
 
@@ -1153,6 +1399,12 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     uSkullR: { value: new Vector3(...skullR) },
     uOccPlus: { value: occPlus },
     uOccMinus: { value: occMinus },
+    uOccPlusExcl: { value: occPlusExcl },
+    uOccMinusExcl: { value: occMinusExcl },
+    uDensityRaw: { value: occDensityRaw },
+    uOccCell: { value: occ.cell },
+    uDensityCell: { value: occ.densityCell },
+    uDensitySize: { value: new Vector3(occ.densityNx * occ.densityCell, occ.densityNy * occ.densityCell, occ.densityNz * occ.densityCell) },
     uOccMin: { value: new Vector3(...occ.min) },
     uOccSize: {
       value: new Vector3(occ.nx * occ.cell, occ.ny * occ.cell, occ.nz * occ.cell),
@@ -1268,6 +1520,14 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
         uLobeCount: { value: advEnv?.lobeCount ?? 0 },
         uRngSeed: { value: advEnv?.seed ?? 0 },
         uCdfMinusPi: { value: cdfMinusPi },
+        uPhysicalWidthOnly: { value: physicalWidthOnly ? 1 : 0 },
+        uDebugModeAdv: { value: 0 },
+        uOccPlusExcl: { value: occPlusExcl },
+        uOccMinusExcl: { value: occMinusExcl },
+        uDensityRaw: { value: occDensityRaw },
+        uOccCell: { value: occ.cell },
+        uDensityCell: { value: occ.densityCell },
+        uDensitySize: { value: new Vector3(occ.densityNx * occ.densityCell, occ.densityNy * occ.densityCell, occ.densityNz * occ.densityCell) },
       });
     }
     const uniforms: Record<string, IUniform> = Object.assign(
@@ -1367,6 +1627,24 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
   let simulationAccumulator = 0;
   let simulationFrame = 0;
   let simulationTier = -1;
+  let updateCount = 0;
+
+  // A27: rebake the advanced density grid from the CURRENT deformed guide
+  // texture (throttled to every 30th update) so visibility follows settled /
+  // flexed hair instead of sampling a stale rest volume at displaced points.
+  // The inclusive legacy grids are untouched.
+  function rebakeDensityFromGuides(): void {
+    if (!advancedMode || !occPlusExcl || !occMinusExcl || !occDensityRaw || disposed) return;
+    const fresh = bakeHairOcclusion(data, guideData);
+    occPlusExcl.image.data = encodeHairOcclusionGrid(fresh.plusExcl);
+    occPlusExcl.needsUpdate = true;
+    occMinusExcl.image.data = encodeHairOcclusionGrid(fresh.minusExcl);
+    occMinusExcl.needsUpdate = true;
+    occDensityRaw.image.data = encodeDensityRaw(fresh.densityRaw);
+    occDensityRaw.needsUpdate = true;
+    diag.densityRevision = (diag.densityRevision ?? 0) + 1;
+    diag.densityGuideRevision = diag.guideRevision;
+  }
 
   function activate(index: number): void {
     active = index;
@@ -1527,6 +1805,10 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
           textureIsRest = true;
         }
       }
+      updateCount++;
+      if (advancedMode && diag.guideRevision !== diag.densityGuideRevision && updateCount % 30 === 0) {
+        rebakeDensityFromGuides();
+      }
       // Advanced native ignores scene.environment (the clinic hemisphere/key
       // adapter already represents the room; PMREM CubeUV must not be read as
       // raw equirect). Matched-HDRI mode uses its own raw-equirect samples.
@@ -1562,6 +1844,9 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
       guideTex.dispose();
       occPlus.dispose();
       occMinus.dispose();
+      occPlusExcl?.dispose();
+      occMinusExcl?.dispose();
+      occDensityRaw?.dispose();
       group.clear();
     },
   };

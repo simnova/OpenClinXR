@@ -104,7 +104,7 @@ function buildFile(over: {
     for (let i = 0; i < 32; i++) view.setFloat32(offset + 12 + i * 4, over.shellK, true);
     offset += 12 + 128;
   }
-  (over.trailing ?? []).forEach((b, i) => view.setUint8(offset + i, b));
+  (over.trailing ?? []).forEach((b, i) => { view.setUint8(offset + i, b); });
   over.patch?.(view);
   return buffer;
 }
@@ -288,6 +288,38 @@ describe("bakeHairOcclusion", () => {
     expect(sum(fine)).toBeGreaterThan(sum(wide));
     expect(bakeHairOcclusion(withWidth(1)).plus).toEqual(wide.plus);
   });
+
+  it("A27: own-cell-excluded grids are >= inclusive everywhere and differ inside the groom", () => {
+    const occ = bakeHairOcclusion(ballData());
+    expect(occ.plusExcl.length).toBe(occ.plus.length);
+    expect(occ.minusExcl.length).toBe(occ.minus.length);
+    let differ = 0;
+    for (let i = 0; i < occ.plus.length; i++) {
+      expect(occ.plusExcl[i] as number).toBeGreaterThanOrEqual(occ.plus[i] as number);
+      expect(occ.minusExcl[i] as number).toBeGreaterThanOrEqual(occ.minus[i] as number);
+      if ((occ.plusExcl[i] as number) !== (occ.plus[i] as number)) differ++;
+    }
+    expect(differ).toBeGreaterThan(0);
+    expect(occ.densityRaw.length).toBe(occ.densityNx * occ.densityNy * occ.densityNz);
+    expect(occ.densityNx).toBe(occ.nx * 3);
+    expect(occ.densityCell).toBeCloseTo(occ.cell / 3, 12);
+    expect(occ.densityRaw.some((v) => v > 0)).toBe(true);
+    // Raw density is unblurred: at least one cell outside the groom stays 0.
+    expect(occ.densityRaw[0]).toBe(0);
+  });
+
+  it("A27: bake from deformed guide override moves density and rejects length mismatch", () => {
+    const data = ballData();
+    const moved = new Float32Array(data.guides);
+    for (let i = 0; i < moved.length; i += 4) moved[i] = (moved[i] as number) + 0.05;
+    const occ = bakeHairOcclusion(data, moved);
+    const occRest = bakeHairOcclusion(data);
+    expect(occ.plus).not.toEqual(occRest.plus);
+    expect(() => bakeHairOcclusion(data, new Float32Array(4))).toThrow(/guides override/);
+    // childPoint with the override follows the moved guides exactly.
+    const p = childPoint({ ...data, childCount: 1, childG0: new Uint16Array([0]), childG1: new Uint16Array([0]), childG2: new Uint16Array([0]), childW0: new Float32Array([1]), childW1: new Float32Array([0]), childSeed: new Uint32Array([0]), childLengthScale: new Float32Array([1]) }, 0, 0, moved);
+    expect(p[0]).toBeCloseTo((moved[0] as number), 6);
+  });
 });
 
 describe("childPoint", () => {
@@ -322,7 +354,7 @@ describe("childPoint", () => {
       0.05561648681759834, -0.03948008269071579, -0.06134483590722084,
       0.05344177410006523, -0.055848557502031326, -0.06131666898727417,
       0.05302111431956291, -0.07238700240850449, -0.061322178691625595,
-      0.052941180705627815, -0.08893173933029175, -0.06132322549819946,
+      0.05294118070562782, -0.08893173933029175, -0.06132322549819946,
       0.052925996482372284, -0.10547670722007751, -0.06132342666387558,
       0.052923109382390976, -0.12202168256044388, -0.061323463916778564,
       0.0529225617647171, -0.13856665790081024, -0.06132347136735916,
@@ -330,7 +362,7 @@ describe("childPoint", () => {
       0.05292243883013725, -0.17165660858154297, -0.06132347136735916],
     [0.06063595041632652, 0.03135218843817711, 0.04929075762629509,
       0.06720341742038727, 0.02766471356153488, 0.039323993027210236,
-      0.0736301839351654, 0.023670528085039688, 0.02937130630016327,
+      0.0736301839351654, 0.023670528085039687, 0.02937130630016327,
       0.07796622067689896, 0.0188902635127306, 0.018692731857299805,
       0.07984596490859985, 0.01362693589180708, 0.007502724416553974,
       0.080451101064682, 0.008281273767352104, -0.0037887936923652887,

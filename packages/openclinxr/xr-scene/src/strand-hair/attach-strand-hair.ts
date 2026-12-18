@@ -61,11 +61,12 @@ function headTriangles(meshes: SkinnedMesh[], headBone: string, boneToGroom: Mat
 }
 
 export type AttachStrandHairOptions = {
-  shading?: StrandHairShading;
+  shading?: StrandHairShading | undefined;
   fibreMaterial?: FibreMaterialRecord | undefined;
   advancedEnv?: AdvancedEnvData | undefined;
   selfShadow?: boolean | undefined;
   transmission?: boolean | undefined;
+  physicalWidthOnly?: boolean | undefined;
   actorId?: string | undefined;
   glbKey?: string | undefined;
   /** Raw case pigment (validated here); authoritative over attachment colour when present. */
@@ -130,6 +131,7 @@ export function attachStrandHair(
     advancedEnv: options.advancedEnv,
     selfShadow: options.selfShadow,
     transmission: options.transmission,
+    physicalWidthOnly: options.physicalWidthOnly,
     actorId: options.actorId,
     headTriangles: headTriangles(skin, attachment.headBone, groomToBone.clone().invert()),
     bodyCapsules: () => bodyCapsules(),

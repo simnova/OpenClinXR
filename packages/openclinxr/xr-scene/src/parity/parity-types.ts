@@ -315,6 +315,23 @@ export type ParitySpecExtension = {
    * children. Off by default; only the parity boot reads this key.
    */
   advancedHair?: AdvancedHairSpec;
+  /**
+   * A27 capture-only REAL app branch: attach createStrandHair in advanced
+   * mode (studio HDRI env samples) inside the parity lab, so the parity
+   * pipeline's linear SSAA readback captures the shipped material/geometry.
+   */
+  appAdvancedHair?: {
+    envSampleCount?: number;
+    lobeSampleCount?: number;
+    envScrambleSeed?: number;
+    selfShadow?: boolean;
+    transmission?: boolean;
+    hideBody?: boolean;
+    blackBackground?: boolean;
+    freezeGuides?: boolean;
+    /** Clinic frozen head-bone + camera matrices (column-major): lab camera = boneLab * inv(boneClinic) * camClinic. */
+    cameraRelative?: { clinicBoneMatrix: number[]; clinicCameraMatrix: number[] };
+  };
 };
 
 /** Live readback for one parity strand-hair attach + settle. */
