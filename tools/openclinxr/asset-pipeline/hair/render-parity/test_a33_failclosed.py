@@ -51,3 +51,20 @@ def test_depth_mask_swap_is_per_slot_faithful():
     assert 'if(isScalp){ if(o.visible){o.visible=false; scalpHidden++;} return; }' in src
     # array length preserved (per-slot assignment, not whole-array replace)
     assert 'o.material=Array.isArray(o.material)?mats:mats[0];' in src
+
+
+if __name__ == "__main__":
+    import inspect, sys, tempfile
+    failed = 0
+    for name, fn in sorted((n, f) for n, f in globals().items() if n.startswith("test_") and callable(f)):
+        try:
+            if "tmp_path" in inspect.signature(fn).parameters:
+                with tempfile.TemporaryDirectory() as d:
+                    fn(pathlib.Path(d))
+            else:
+                fn()
+            print(f"PASS {name}")
+        except Exception as e:
+            failed += 1
+            print(f"FAIL {name}: {type(e).__name__}: {e}")
+    sys.exit(1 if failed else 0)
