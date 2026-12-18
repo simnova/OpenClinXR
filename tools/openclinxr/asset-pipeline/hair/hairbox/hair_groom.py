@@ -403,6 +403,110 @@ def build_shell(V, F, radii, centre=(0.0, 0.0, 0.0), n_az=72, n_el=36, margin=0.
     return ShellSkull(radii, centre, np.clip(k, 0.3, 2.0))
 
 
+# Part-to-whorl transition (A20, generate-7): the dense part banks end at the
+# posterior endpoint (unit zu = crown zu + 0.10, xu = part_x) while the whorl
+# centre is the normalized crown direction. Between them the old field kept
+# opposing lateral part forces and let the whorl away+swirl term flip roots
+# east/forward across the part line, so hull triangles there were rejected and
+# a scalp wedge stayed exposed. Inside a bounded capsule around the
+# endpoint->whorl segment (full within 14 mm of the segment line, zero beyond
+# 26 mm; rising from 18 mm anterior to the endpoint to just posterior of it,
+# falling away past the whorl) the lateral part force is smoothly diminished
+# by blending toward the posterior fall field (plus a swirl that only acts
+# within 18 mm of the whorl centre). Neighbouring roots in the capsule then
+# comb the same way, so child triangles across the old seam are accepted.
+PART_TRANSITION = {
+    "lateral_full_m": 0.014,
+    "lateral_zero_m": 0.026,
+    "rise_m": [-0.018, 0.004],
+    "fall_beyond_whorl_m": [0.012, 0.034],
+    "swirl_full_m": 0.004,
+    "swirl_zero_m": 0.018,
+    "posterior_down": 1.2,
+    "posterior_back": 0.7,
+    "swirl_weight": 0.9,
+    "centreline_t": [0.16, 0.38, 0.60, 0.82, 1.0],
+    "lateral_t": [0.29, 0.52, 0.74],
+    "lateral_offset_m": 0.007,
+    "roots": 11,
+}
+
+
+def _part_transition_geometry(sk, st):
+    """Endpoint/whorl segment on the fitted ellipsoid, or None for partless styles."""
+    if st.get("part_x") is None or st.get("crown") is None:
+        return None
+    crown_raw = np.asarray(st["crown"], float)
+    nrm = float(np.linalg.norm(crown_raw))
+    if nrm < 1e-12:
+        return None
+    whorl_u = crown_raw / nrm
+    zu_e = float(crown_raw[2] + 0.10)
+    xu_e = float(st["part_x"])
+    yy = 1.0 - xu_e * xu_e - zu_e * zu_e
+    if yy <= 0:
+        return None
+    end_u = np.array([xu_e, np.sqrt(yy), zu_e])
+    end_u = end_u / np.linalg.norm(end_u)
+    endpoint = sk.c + end_u * sk.r
+    whorl = sk.c + whorl_u * sk.r
+    seg = whorl - endpoint
+    seg_len = float(np.linalg.norm(seg))
+    if seg_len < 1e-9:
+        return None
+    return {"endpoint_unit": end_u, "whorl_unit": whorl_u, "endpoint": endpoint,
+            "whorl": whorl, "seg_dir": seg / seg_len, "seg_len": seg_len}
+
+
+def _part_transition_intent(sk, st):
+    """JSON-safe manifest record of the resolved endpoint/whorl transition, or None."""
+    geom = _part_transition_geometry(sk, st)
+    if geom is None:
+        return None
+    rec = dict(PART_TRANSITION)
+    rec["endpoint_unit"] = [float(v) for v in geom["endpoint_unit"]]
+    rec["whorl_unit"] = [float(v) for v in geom["whorl_unit"]]
+    rec["endpoint_m"] = [float(v) for v in geom["endpoint"]]
+    rec["whorl_m"] = [float(v) for v in geom["whorl"]]
+    rec["segment_length_m"] = float(geom["seg_len"])
+    return rec
+
+
+def _part_transition_roots(sk, st):
+    """Deterministic staggered roots through the endpoint->whorl transition.
+
+    Centreline roots at fixed segment fractions (including the whorl centre
+    itself) interleaved with +/-7 mm lateral pairs at offset fractions, all
+    projected back onto the ellipsoid surface. Eleven roots, part styles only;
+    the anterior part banks and the whorl rings are untouched."""
+    geom = _part_transition_geometry(sk, st)
+    if geom is None:
+        return np.empty((0, 3), float)
+    end_u, whorl_u = geom["endpoint_unit"], geom["whorl_unit"]
+    mid_u = end_u + whorl_u
+    mid_u = mid_u / (np.linalg.norm(mid_u) + 1e-12)
+    normal = mid_u / sk.r
+    normal = normal / (np.linalg.norm(normal) + 1e-12)
+    lat = np.cross(geom["seg_dir"], normal)
+    ln = float(np.linalg.norm(lat))
+    if ln < 1e-9:
+        return np.empty((0, 3), float)
+    lat = lat / ln
+    endpoint, whorl = geom["endpoint"], geom["whorl"]
+
+    def surf(p):
+        u = (np.asarray(p, float) - sk.c) / sk.r
+        u = u / (np.linalg.norm(u) + 1e-12)
+        return sk.c + u * sk.r
+
+    pts = [surf(endpoint + (whorl - endpoint) * t) for t in PART_TRANSITION["centreline_t"]]
+    for t in PART_TRANSITION["lateral_t"]:
+        base = endpoint + (whorl - endpoint) * t
+        for sgn in (-1.0, 1.0):
+            pts.append(surf(base + lat * (sgn * PART_TRANSITION["lateral_offset_m"])))
+    return np.asarray(pts, float)
+
+
 def comb_direction(sk, st, p):
     """Style comb field at a scalp point: unit tangent the hair is combed toward."""
     q, n = sk.project(p)
@@ -448,6 +552,30 @@ def comb_direction(sk, st, p):
     behind = (w_whorl * (0.8 * away + 0.9 * swirl) + (1 - w_whorl) * (1.2 * DOWN + centre))
     f += behind * (1 - front_of_crown)
     f += DOWN * 0.35
+    # A20 part-to-whorl transition: inside the endpoint->whorl capsule, blend
+    # the whole field (whose lateral part term is thereby diminished) toward
+    # posterior fall, with only a near-centre swirl from the existing whorl.
+    geom = _part_transition_geometry(sk, st)
+    if geom is not None:
+        rel = q - geom["endpoint"]
+        s_along = float(np.dot(rel, geom["seg_dir"]))
+        d_lat = float(np.linalg.norm(rel - s_along * geom["seg_dir"]))
+        wl = smoothstep(PART_TRANSITION["rise_m"][0], PART_TRANSITION["rise_m"][1], s_along) * \
+            (1.0 - smoothstep(geom["seg_len"] + PART_TRANSITION["fall_beyond_whorl_m"][0],
+                              geom["seg_len"] + PART_TRANSITION["fall_beyond_whorl_m"][1], s_along))
+        wt = 1.0 - smoothstep(PART_TRANSITION["lateral_full_m"], PART_TRANSITION["lateral_zero_m"], d_lat)
+        w_trans = wl * wt
+        if w_trans > 1e-9:
+            post = PART_TRANSITION["posterior_down"] * DOWN + \
+                np.array([0.0, 0.0, -PART_TRANSITION["posterior_back"]]) + centre
+            away_w = q - geom["whorl"]
+            dist_w = float(np.linalg.norm(away_w))
+            if dist_w > 1e-9:
+                ww = 1.0 - smoothstep(PART_TRANSITION["swirl_full_m"],
+                                      PART_TRANSITION["swirl_zero_m"], dist_w)
+                if ww > 0.0:
+                    post = post + np.cross(n, away_w / dist_w) * (PART_TRANSITION["swirl_weight"] * ww)
+            f = (1.0 - w_trans) * f + w_trans * post
     f -= n * np.dot(f, n)
     nf = np.linalg.norm(f)
     return f / nf if nf > 1e-9 else np.cross(n, [1.0, 0, 0])
@@ -583,6 +711,10 @@ def feature_roots(sk, st, hairline_margin=0.02):
             th = 2 * np.pi * (k + 0.5 * (ring > 0.01)) / count
             u = crown * np.cos(a) + np.sin(a) * (np.cos(th) * t1 + np.sin(th) * t2)
             out.append(sk.c + u / np.linalg.norm(u) * R)
+    # A20: staggered transition roots along the part endpoint -> whorl segment
+    # (appended last, so every existing root keeps its order and RNG draws).
+    for p in _part_transition_roots(sk, st):
+        out.append(p)
     return np.asarray(out)
 
 
@@ -1026,6 +1158,7 @@ def groom(style="swept-back", n_guides=500, seed=7, points=48, envelope=None, ov
             "lift": st.get("lift", 0.0),
             "curl": dict(st["curl"]) if st.get("curl") else None,
             "hairline_k": HAIRLINE_K,
+            "part_whorl_transition": _part_transition_intent(sk, st),
         }
         # Share of strands whose style silhouette drove them deep into a mesh head: the mesh and
         # the ellipsoid-relative tables disagree, and the caller may prefer the ellipsoid.

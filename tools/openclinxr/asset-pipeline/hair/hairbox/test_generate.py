@@ -477,7 +477,7 @@ def test_short_frontal_scale():
     ear-relative rows from 63 deg unchanged, adults resolve to exactly 1.0."""
     import inspect as _insp2
 
-    check(gen.GENERATOR_VERSION == "generate-6", "A16: generator version is generate-6")
+    check(gen.GENERATOR_VERSION == "generate-7", "A16: generator version is generate-7")
     check(sc.TAPER.get("frontal_reference_offset_m") == 0.071
           and abs(sc.TAPER.get("frontal_vault_fraction", 0) - 2 / 3) < 1e-15
           and sc.TAPER.get("frontal_angles_deg") == [0, 14, 28, 40, 50, 58]
@@ -560,7 +560,7 @@ def test_short_frontal_scale():
 def test_short_taper():
     """A10 shared ear-to-nape taper: one record on every short recipe, ear-relative
     posterior outline, edge-coupled lengths, opt-in surface with unchanged default."""
-    check(gen.GENERATOR_VERSION == "generate-6", "generator version bumped to generate-6 (A16)")
+    check(gen.GENERATOR_VERSION == "generate-7", "generator version bumped to generate-7 (A16)")
     tapers = []
     for reqd in (CROP, SIDE_SWEPT, COILS):
         recipe = gen.resolve_recipe(dict(reqd))
@@ -606,7 +606,7 @@ def test_short_child_width_taper():
     import math
     import struct
 
-    check(gen.GENERATOR_VERSION == "generate-6", "A15/A16: generator version is generate-6")
+    check(gen.GENERATOR_VERSION == "generate-7", "A15/A16: generator version is generate-7")
     check(sc.TAPER.get("width_min_scale") == 0.18
           and sc.TAPER.get("width_gap_m") == [0.0, 0.018]
           and sc.TAPER.get("width_neck_smooth_deg") == [94.0, 128.0]
@@ -699,6 +699,127 @@ def test_short_child_width_taper():
               "A15 width-pad: written child records carry the decoded width scales")
 
 
+def test_part_endpoint_transition():
+    """A20 generate-7: part banks close into the whorl through one bounded
+    capsule in comb_direction plus staggered transition roots. Both part
+    configurations, endpoint support, flow continuity, partless/short unchanged."""
+    hg.HAIRLINE_K = 1.0
+    check(gen.GENERATOR_VERSION == "generate-7", "A20: generator version is generate-7")
+    trans = hg.PART_TRANSITION
+    check(trans["lateral_full_m"] == 0.014 and trans["lateral_zero_m"] == 0.026
+          and trans["roots"] == 11 and 1.0 in trans["centreline_t"],
+          "A20: transition constants (14/26mm capsule, 11 roots incl. whorl centre)")
+    sk = hg.Skull()
+    # Recipes: every straight recipe carries the record; short recipes do not.
+    for label, request in MATRIX.items():
+        recipe = gen.resolve_recipe(dict(request))
+        rec = recipe.get("part_endpoint_transition")
+        check(rec is not None and rec["lateral_full_m"] == trans["lateral_full_m"]
+              and rec["roots"] == 11 and "endpoint" in rec["mechanism"],
+              f"A20 {label}: straight recipe records the part-endpoint transition")
+        check(abs(rec["endpoint_unit"][2] - (hg.STYLES[recipe["style"]]["crown"][2] + 0.10)) < 1e-12
+              and abs(rec["endpoint_unit"][0] - hg.STYLES[recipe["style"]]["part_x"]) < 1e-12,
+              f"A20 {label}: recipe endpoint is xu=part_x, zu=crown_z+0.10 from the style")
+    for request in (CROP, SIDE_SWEPT, COILS):
+        recipe = gen.resolve_recipe(dict(request))
+        check("part_endpoint_transition" not in recipe and recipe["kind"] == "short",
+              f"A20 {recipe['cut']}: short recipe unchanged (no part transition record)")
+    check(gen.resolve_recipe(dict(SS)) == gen.resolve_recipe(dict(SS)),
+          "A20: straight recipe with transition record is deterministic")
+
+    for style, want_feat in (("side-part", 277), ("center-part", 280)):
+        st = dict(hg.STYLES[style])
+        geom = hg._part_transition_geometry(sk, st)
+        check(geom is not None and 0.015 < geom["seg_len"] < 0.025,
+              f"A20 {style}: endpoint->whorl segment derived from style+skull (15-25mm)")
+        crown_raw = np.asarray(st["crown"], float)
+        check(np.allclose(geom["whorl_unit"], crown_raw / np.linalg.norm(crown_raw)),
+              f"A20 {style}: whorl centre is the normalized crown direction")
+        # Transition roots: count, determinism, surface, support along the segment.
+        roots = hg._part_transition_roots(sk, st)
+        check(len(roots) == 11 and np.array_equal(roots, hg._part_transition_roots(sk, st)),
+              f"A20 {style}: 11 deterministic staggered transition roots")
+        unit_norms = np.linalg.norm(roots / sk.r, axis=1)
+        check(np.allclose(unit_norms, 1.0, atol=1e-9),
+              f"A20 {style}: transition roots lie on the ellipsoid surface")
+        check(any(np.allclose(p, geom["whorl"], atol=1e-12) for p in roots),
+              f"A20 {style}: a transition root sits exactly at the whorl centre")
+        d_end = np.linalg.norm(roots - geom["endpoint"], axis=1)
+        mid = (geom["endpoint"] + geom["whorl"]) / 2
+        d_mid = np.linalg.norm(roots - mid, axis=1)
+        check(float(d_end.min()) < 0.005 and float(d_mid.min()) < 0.008,
+              f"A20 {style}: transition roots support the endpoint (<5mm) and segment midpoint (<8mm)")
+        rel = roots - geom["endpoint"]
+        s_along = rel @ geom["seg_dir"]
+        d_lat = np.linalg.norm(rel - np.outer(s_along, geom["seg_dir"]), axis=1)
+        check(bool((s_along >= -0.001).all()) and bool((s_along <= geom["seg_len"] + 0.001).all())
+              and float(d_lat.max()) <= 0.0085,
+              f"A20 {style}: transition roots stay on the segment (lateral <=8.5mm incl. 7mm offsets)")
+        feat = hg.feature_roots(sk, dict(st))
+        check(len(feat) == want_feat,
+              f"A20 {style}: canonical feature-root count is {want_feat} (banks/whorl unchanged + 11)")
+        check(all(float(np.linalg.norm(feat - p, axis=1).min()) < 1e-9 for p in roots),
+              f"A20 {style}: feature_roots includes every transition root")
+        sampled = hg.sample_roots(sk, 300, np.random.default_rng(7))
+        check(len(roots) / (len(sampled) + len(feat)) <= 0.03,
+              f"A20 {style}: transition roots are within the 3% guide budget")
+        # Comb field: anterior part preserved, transition parallel posterior.
+        def comb(p_unit, side):
+            st2 = dict(st); st2["_side"] = side; st2["_mode"] = None
+            return hg.comb_direction(sk, st2, np.asarray(p_unit, float) * sk.r)
+        px = st["part_x"]
+        for dx, side in ((-0.15, -1.0), (0.15, 1.0)):
+            xu = px + dx; zu = 0.0; yu = float(np.sqrt(1 - xu * xu - zu * zu))
+            f = comb([xu, yu, zu], side)
+            check(side * f[0] > 0.6,
+                  f"A20 {style}: anterior part divergence preserved at dx={dx:+.2f} (fx={f[0]:+.2f})")
+        mu = mid / sk.r; mu = mu / np.linalg.norm(mu)
+        normal = mu / sk.r; normal = normal / np.linalg.norm(normal)
+        lat = np.cross(geom["seg_dir"], normal); lat = lat / np.linalg.norm(lat)
+        f_west = hg.comb_direction(sk, dict(st, _side=-1.0, _mode=None), mid - lat * 0.010)
+        f_east = hg.comb_direction(sk, dict(st, _side=1.0, _mode=None), mid + lat * 0.010)
+        check(float(f_west @ f_east) > 0.75,
+              f"A20 {style}: west/east combing converges at the segment midpoint (dot={float(f_west @ f_east):.2f})")
+        for nm, pt in (("endpoint", geom["endpoint"]), ("segmid", mid), ("whorl", geom["whorl"])):
+            for off in (-0.010, 0.010):
+                side = 1.0 if ((pt + lat * off) / sk.r)[0] >= px else -1.0
+                f = hg.comb_direction(sk, dict(st, _side=side, _mode=None), pt + lat * off)
+                check(f[2] < -0.4 and f[1] < -0.3 and abs(f[0]) < 0.55,
+                      f"A20 {style}: {nm} off={off*1000:+.0f}mm combs posterior, not lateral/forward ({np.round(f, 2)})")
+        # At full capsule weight the _side (part bank) no longer matters.
+        p_mid_off = mid + lat * 0.010
+        f_neg = hg.comb_direction(sk, dict(st, _side=-1.0, _mode=None), p_mid_off)
+        f_pos = hg.comb_direction(sk, dict(st, _side=1.0, _mode=None), p_mid_off)
+        check(float(f_neg @ f_pos) > 0.99,
+              f"A20 {style}: lateral part force is diminished inside the capsule (side-invariant comb)")
+        # Directional continuity after surface snapping (radial offsets project back).
+        q, n = sk.project(p_mid_off)
+        f0 = hg.comb_direction(sk, dict(st, _side=1.0, _mode=None), p_mid_off)
+        for d in (-0.003, 0.003):
+            f1 = hg.comb_direction(sk, dict(st, _side=1.0, _mode=None), p_mid_off + n * d)
+            check(float(f0 @ f1) > 0.98,
+                  f"A20 {style}: comb direction is snap-invariant at segmid+10mm (offset {d*1000:+.0f}mm)")
+        # Manifest intent propagation through a canonical groom.
+        info = {}
+        hg.groom(style, 60, seed=7, info=info)
+        intent = info["intent"]["part_whorl_transition"]
+        check(intent is not None and intent["roots"] == 11
+              and abs(intent["segment_length_m"] - geom["seg_len"]) < 1e-12
+              and np.allclose(intent["endpoint_unit"], geom["endpoint_unit"]),
+              f"A20 {style}: groom intent records the fitted transition for the manifest")
+        json.dumps(intent, allow_nan=False)
+        check(True, f"A20 {style}: transition intent is JSON-safe under allow_nan=False")
+    # Partless styles: no geometry, no roots, intent None (short family path untouched).
+    for style in ("swept-back", "crop"):
+        check(hg._part_transition_geometry(sk, dict(hg.STYLES[style])) is None
+              and len(hg._part_transition_roots(sk, dict(hg.STYLES[style]))) == 0,
+              f"A20: partless style {style!r} has no part transition")
+    info = {}
+    hg.groom("swept-back", 60, seed=7, info=info)
+    check(info["intent"]["part_whorl_transition"] is None,
+          "A20: partless groom intent carries no transition (unchanged)")
+
+
 def main():
     test_short_frontal_scale()
     test_short_child_width_taper()
@@ -713,6 +834,7 @@ def main():
     test_unsupported_rejected()
     test_independence_from_hairbox_state()
     test_shared_writer_and_json_encoding()
+    test_part_endpoint_transition()
     test_deterministic_small_builds()
     if FAILS:
         print(f"\n{len(FAILS)} check(s) failed")

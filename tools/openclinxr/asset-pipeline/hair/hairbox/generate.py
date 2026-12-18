@@ -36,6 +36,13 @@ Missing or contradictory colour/cut/texture axes, mixed long/short requests,
 unsupported modifiers (fringe, fade, volume, part, swept-back) and gathered
 styles are rejected with a ValueError.
 
+Since generate-7 the straight part styles close the part at the crown in the
+growth field itself (hair_groom PART_TRANSITION): inside a bounded strip
+around the posterior part endpoint -> whorl-centre segment the lateral part
+force is diminished and the tangent field rotates into posterior fall plus a
+near-centre whorl swirl, with eleven staggered transition roots on the segment.
+The short family is unchanged.
+
 Long straight hair records drape=back in the resolved recipe: the existing
 style front rows at Y>=0 and back rows above Y=-0.10 are kept, and the generic
 canonical front_below_equator / back_below_nape silhouette rows below are
@@ -102,7 +109,7 @@ import interpret as interp_mod  # noqa: E402
 import ship_strand_hair as ship  # noqa: E402
 import short_cut as sc  # noqa: E402
 
-GENERATOR_VERSION = "generate-6"
+GENERATOR_VERSION = "generate-7"
 CROP_DESCRIPTION = "short tapered crop with close sides and a short nape"
 
 # Coils composition (A9): the tracked playbook tight-curl parameters are applied
@@ -553,6 +560,25 @@ def _compile_short(description, playbook, color_override):
     return cut_key, colour, colour_source
 
 
+def _part_transition_recipe(style):
+    """Actor-independent part->whorl transition record for a straight style.
+
+    Constants come from hair_groom.PART_TRANSITION; endpoint/whorl are the
+    unit-skull directions derived from the resolved style alone (the fitted
+    skull positions are recorded per build in the manifest intent)."""
+    geom = hg._part_transition_geometry(hg.Skull(), hg.STYLES[style])
+    if geom is None:
+        return None
+    rec = dict(hg.PART_TRANSITION)
+    rec["endpoint_unit"] = [float(v) for v in geom["endpoint_unit"]]
+    rec["whorl_unit"] = [float(v) for v in geom["whorl_unit"]]
+    rec["mechanism"] = (
+        "bounded strip around posterior part endpoint (zu=crown_z+0.10, xu=part_x) to "
+        "whorl centre (normalized crown): lateral part force blended out, tangent "
+        "rotated to posterior fall plus near-centre swirl; staggered transition roots")
+    return rec
+
+
 def resolve_recipe(request):
     """Request -> deterministic resolved recipe. The tracked playbook is the only file read."""
     if not isinstance(request, dict):
@@ -641,6 +667,7 @@ def resolve_recipe(request):
         "prior_used": False,
         "playbook": "playbook.json (tracked beside generate.py; HAIRBOX_STATE ignored)",
         "generic_defaults": "A1 shipped-bob effective parameters, actor-independent",
+        "part_endpoint_transition": _part_transition_recipe(style),
     })
     return recipe
 
