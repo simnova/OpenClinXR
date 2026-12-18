@@ -147,6 +147,7 @@ export async function buildAdvancedEnvData(
     lobeCount,
     totalLuminanceIntegral: samples.totalLuminanceIntegral,
     seed,
+    clusterDirs: samples.clusterDirs.slice(0, 4) as [number, number, number][],
   };
 }
 
@@ -192,6 +193,11 @@ export async function loadStrandHair(
     }
     const params = new URLSearchParams(search);
     const bytes = await (await fetched(new URL(attachment.file, new URL(INDEX_URL, location.href)).href)).arrayBuffer();
+    // A28: the opt-in advanced encounter path resolves subpixel coverage at
+    // 4x by default. hairResolved=0 restores the A27 native occupancy path
+    // (diagnostic comparison); hairResolvedScale=2|3|4 picks the scale.
+    const resolvedSampling = shading === "advanced" && params.get("hairResolved") !== "0";
+    const resolvedScale = parseCountParam(search, "hairResolvedScale", 4, 2, 4);
     attachStrandHair(actor, bytes, attachment, {
       shading,
       advancedEnv,
@@ -199,6 +205,8 @@ export async function loadStrandHair(
       transmission: params.get("hairTransmission") === "0" ? false : undefined,
       physicalWidthOnly: params.get("hairPhysicalWidth") === "1" ? true
         : params.get("hairPhysicalWidth") === "0" ? false : undefined,
+      resolvedSampling,
+      resolvedScale,
       actorId: options.actorId,
       glbKey: actorFile,
       pigment,

@@ -1,0 +1,93 @@
+/** A28 S2: gauss15 tap parity with the parity pipeline + render patch routing (mock renderer). */
+import { PerspectiveCamera, Scene, type Vector2, type WebGLRenderer } from "three";
+import { describe, expect, it } from "vitest";
+import {
+  disposeResolvedHairPass,
+  ensureResolvedHairPass,
+  resolvedHairGauss15Taps,
+  resolvedHairPassInfo,
+} from "./resolved-hair-pass.js";
+
+describe("resolved hair gauss15 kernel", () => {
+  it("taps are normalized and match the parity-pipeline geometry at scale 4", () => {
+    const taps = resolvedHairGauss15Taps(4);
+    const sum = taps.reduce((a, t) => a + t.w, 0);
+    expect(sum).toBeCloseTo(1, 12);
+    // Independent recomputation of the parity pipeline tap rule.
+    const R = Math.ceil(0.75 * 4);
+    let count = 0;
+    let wsum = 0;
+    for (let dy = -R; dy <= R; dy += 1) {
+      for (let dx = -R; dx <= R; dx += 1) {
+        const dn = Math.hypot(dx, dy) / 4;
+        if (dn > 0.75) continue;
+        count += 1;
+        wsum += Math.exp(-0.5 * (dn / 0.37) ** 2);
+      }
+    }
+    expect(taps.length).toBe(count);
+    const centre = taps.find((t) => t.dx === 0 && t.dy === 0);
+    expect(centre?.w).toBeCloseTo(1 / wsum, 12);
+  });
+
+  it("refuses unsupported scales", () => {
+    expect(() => resolvedHairGauss15Taps(5)).toThrow(/scale/);
+    expect(() => resolvedHairGauss15Taps(1)).toThrow(/scale/);
+  });
+});
+
+function mockRenderer() {
+  const calls: Scene[] = [];
+  let target: unknown = null;
+  const gl = {
+    FRAMEBUFFER: 36160,
+    FRAMEBUFFER_COMPLETE: 36053,
+    NO_ERROR: 0,
+    checkFramebufferStatus: () => 36053,
+    getError: () => 0,
+  };
+  const renderer = {
+    info: { render: { calls: 7, triangles: 12345 } },
+    xr: { isPresenting: false },
+    getRenderTarget: () => target,
+    setRenderTarget: (t: unknown) => { target = t; },
+    getDrawingBufferSize: (v: Vector2) => v.set(320, 250),
+    getContext: () => gl,
+    render: (scene: Scene) => { calls.push(scene); },
+  } as unknown as WebGLRenderer & { render: (s: Scene, c: PerspectiveCamera) => void };
+  return { renderer, calls, setTarget: (t: unknown) => { target = t; } };
+}
+
+describe("resolved pass render routing", () => {
+  it("direct canvas render of the scene takes hi-res + kernel + screen route", () => {
+    const { renderer, calls, setTarget } = mockRenderer();
+    const scene = new Scene();
+    const other = new Scene();
+    const cam = new PerspectiveCamera();
+    ensureResolvedHairPass(scene, renderer, 4);
+    renderer.render(scene, cam);
+    expect(calls.length).toBe(3);
+    expect(calls[0]).toBe(scene);
+    expect(calls[1]).not.toBe(scene);
+    expect(calls[2]).not.toBe(calls[1]);
+    const info = resolvedHairPassInfo(scene);
+    expect(info?.frames).toBe(1);
+    expect(info?.internalSize).toEqual([1280, 1000]);
+    expect(info?.outputSize).toEqual([320, 250]);
+    expect(info?.drawCalls).toBe(7);
+    expect(info?.framebufferComplete).toBe(true);
+    // Other scenes and explicit-target renders pass through untouched.
+    renderer.render(other, cam);
+    expect(calls.length).toBe(4);
+    setTarget({});
+    renderer.render(scene, cam);
+    expect(calls.length).toBe(5);
+    disposeResolvedHairPass(scene);
+    expect(resolvedHairPassInfo(scene)).toBeNull();
+  });
+
+  it("refuses unsupported scale at install", () => {
+    const { renderer } = mockRenderer();
+    expect(() => ensureResolvedHairPass(new Scene(), renderer, 6)).toThrow(/scale/);
+  });
+});

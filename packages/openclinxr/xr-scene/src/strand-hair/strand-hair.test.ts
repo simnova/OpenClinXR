@@ -998,4 +998,46 @@ describe("A27 directional ambient visibility (numeric mirror of the GLSL)", () =
     expect(matched.diagnostics().densityRevision).toBe(0);
     matched.dispose();
   });
+
+  it("A28 resolved sampling forces physical width and records diagnostics without env", () => {
+    const hair = advancedHair({ resolvedSampling: true });
+    const d = hair.diagnostics();
+    expect(d.resolvedSampling).toBe(true);
+    expect(d.resolvedScale).toBe(4);
+    expect(d.physicalWidthOnly).toBe(true);
+    expect(d.resolvedFrame).toBeNull();
+    const mesh = lodMeshesOf(hair)[0] as never as { material: { uniforms: Record<string, { value: unknown }> } };
+    expect(mesh.material.uniforms["uPhysicalWidthOnly"]?.value).toBe(1);
+    hair.dispose();
+  });
+
+  it("A28 resolved sampling refuses an unsupported scale", () => {
+    expect(() => advancedHair({ resolvedSampling: true, resolvedScale: 5 })).toThrow(/resolvedScale/);
+  });
+
+  it("A28 cluster visibility requires env cluster dirs and sets the uniform", () => {
+    const fakeTex = () => new (class {})() as never;
+    const env = {
+      dirTex: fakeTex(), weightTex: fakeTex(), envTex: fakeTex(),
+      envCount: 4, lobeCount: 0, totalLuminanceIntegral: 1, seed: 0,
+      clusterDirs: [[0, 1, 0], [1, 0, 0], [0, 0, 1], [-1, 0, 0]] as [number, number, number][],
+    };
+    const on = advancedHair({ advancedEnv: env, clusterVisibility: true });
+    expect(on.diagnostics().clusterVisibility).toBe(true);
+    const meshOn = lodMeshesOf(on)[0] as never as { material: { uniforms: Record<string, { value: unknown }> } };
+    expect(meshOn.material.uniforms["uClusterOdOn"]?.value).toBe(1);
+    on.dispose();
+    const off = advancedHair({ advancedEnv: env });
+    expect(off.diagnostics().clusterVisibility).toBe(false);
+    off.dispose();
+    const noDirs = advancedHair({ clusterVisibility: true });
+    expect(noDirs.diagnostics().clusterVisibility).toBe(false);
+    noDirs.dispose();
+  });
+
+  it("A28 non-resolved native advanced keeps A27 occupancy diagnostics", () => {
+    const hair = advancedHair();
+    expect(hair.diagnostics().resolvedSampling).toBe(false);
+    hair.dispose();
+  });
 });

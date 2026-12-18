@@ -45,6 +45,8 @@ const HIDE_BODY_ONLY = process.env.A27_HIDE_BODY_ONLY === "1";
 const BLACK_BG = process.env.A27_BLACK_BG === "1";
 const fibreRecord = FIBRE_RECORD_PATH ? JSON.parse(await readFile(FIBRE_RECORD_PATH, "utf8")) : null;
 const RELATIVE_CAMERAS = process.env.A27_RELATIVE_JSON ? JSON.parse(await readFile(process.env.A27_RELATIVE_JSON, "utf8")) : null;
+// A28: frozen clinic-frame replay record (guidesUrl/sha1/groomMatrixWorld/capsulesPacked).
+const CLINIC_REPLAY = process.env.A28_CLINIC_REPLAY_JSON ? JSON.parse(await readFile(process.env.A28_CLINIC_REPLAY_JSON, "utf8")) : null;
 const camData = JSON.parse(await readFile(camJsonPath, "utf8"));
 const camList = camsCsv.split(",").map((s: string) => s.trim()).filter(Boolean);
 
@@ -97,19 +99,30 @@ try {
     } else if (MODE.startsWith("appadvanced") || MODE.startsWith("appmask")) {
       // A27: REAL app branch (createStrandHair advanced + HDRI env) in the lab.
       spec["parity"] = { toneMapping: "AgX", exposure: 1, aa: "ssaa", ssaa: { scale: 4, filter: "gauss15" } };
-      const rel = RELATIVE_CAMERAS?.[camName];
-      if (!rel?.boneMatrix || !rel?.camMatrix) throw new Error(`A27_RELATIVE_JSON has no bone/cam matrix for ${camName} — refusing unregistered app capture`);
-      spec["appAdvancedHair"] = {
+      const appHead = {
         ...(() => { const m = /env(\d+)/.exec(MODE); return m ? { envSampleCount: parseInt(m[1] as string, 10) } : {}; })(),
         envScrambleSeed: ENV_SEED,
         lobeSampleCount: LOBE_COUNT,
         selfShadow: !MODE.includes("noshadow"),
         transmission: !MODE.includes("notrans"),
+        clusterVisibility: MODE.includes("cluster"),
         hideBody: HIDE_BODY_ONLY || BUNDLE_FIXTURE,
         blackBackground: BLACK_BG,
         freezeGuides: true,
-        cameraRelative: { clinicBoneMatrix: rel.boneMatrix, clinicCameraMatrix: rel.camMatrix },
       };
+      if (CLINIC_REPLAY) {
+        // A28: replay the actual frozen clinic snapshot under the clinic
+        // cameraOverride record from ISO_CAMJSON — no lab settle, no
+        // camera transplant.
+        if (!CLINIC_REPLAY.guidesUrl || !CLINIC_REPLAY.guidesSha1 || !CLINIC_REPLAY.groomMatrixWorld || !CLINIC_REPLAY.capsulesPacked) {
+          throw new Error("A28_CLINIC_REPLAY_JSON missing guidesUrl/guidesSha1/groomMatrixWorld/capsulesPacked — refusing");
+        }
+        spec["appAdvancedHair"] = { ...appHead, clinicReplay: CLINIC_REPLAY };
+      } else {
+        const rel = RELATIVE_CAMERAS?.[camName];
+        if (!rel?.boneMatrix || !rel?.camMatrix) throw new Error(`A27_RELATIVE_JSON has no bone/cam matrix for ${camName} — refusing unregistered app capture`);
+        spec["appAdvancedHair"] = { ...appHead, cameraRelative: { clinicBoneMatrix: rel.boneMatrix, clinicCameraMatrix: rel.camMatrix } };
+      }
     } else if (MODE.startsWith("advanced")) {
       spec["parity"] = { toneMapping: "AgX", exposure: 1, aa: "ssaa", ssaa: { scale: 4, filter: "gauss15" } };
       spec["advancedHair"] = {
@@ -190,6 +203,8 @@ try {
       const evidence = await page.evaluate(`window.__openClinXrIsolatedSubjectEvidence`);
       const appAdv: unknown = await page.evaluate(`window.__openClinXrAppAdvancedHair ?? null`);
       if (appAdv) (evidence as Record<string, unknown>)["appAdvancedHair"] = appAdv;
+      const appDraw: unknown = await page.evaluate(`window.__openClinXrAppAdvancedHairDraw ?? null`);
+      if (appDraw) (evidence as Record<string, unknown>)["appAdvancedHairDraw"] = appDraw;
       await writeFile(path.join(outDir, `${tag}-evidence.json`), JSON.stringify(evidence, null, 1));
       if (MODE.startsWith("appmask")) {
         await page.evaluate(`(()=>{const root=window.__openClinXrIsolatedSceneRoot;root.traverse(o=>{if(o.isMesh&&o.material?.uniforms?.uDebugModeAdv)o.material.uniforms.uDebugModeAdv.value=11})})()`);

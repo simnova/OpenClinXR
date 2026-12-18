@@ -199,12 +199,23 @@ async function renderParitySubject(mount: HTMLElement, spec: ParityLabSpec): Pro
         lobeCount: appSpec.lobeSampleCount ?? 128,
         seed: appSpec.envScrambleSeed ?? 0,
       });
+      if (appSpec.clinicReplay && appSpec.cameraRelative) {
+        throw new Error("appAdvancedHair clinicReplay and cameraRelative are mutually exclusive — refusing");
+      }
+      const replayCapsules = appSpec.clinicReplay?.capsulesPacked;
+      if (replayCapsules && replayCapsules.length % 7 !== 0) {
+        throw new Error(`appAdvancedHair clinicReplay capsulesPacked length ${replayCapsules.length} is not a multiple of 7 — refusing`);
+      }
       strandAttachment = await attachParityStrandHair(root, bodyGlb, {
         shading: "advanced",
         advancedEnv,
         selfShadow: appSpec.selfShadow,
         transmission: appSpec.transmission,
+        clusterVisibility: appSpec.clusterVisibility,
         physicalWidthOnly: true,
+        bodyCapsulesOverride: replayCapsules
+          ? () => new Float32Array(replayCapsules)
+          : undefined,
       });
     } else {
       strandAttachment = await attachParityStrandHair(root, bodyGlb);
@@ -284,7 +295,42 @@ async function renderParitySubject(mount: HTMLElement, spec: ParityLabSpec): Pro
   // r5a2: settle strands in the bind pose at this capture's camera (guides
   // exported for the Cycles port), and the colour-gate Lambert card.
   let strandHairReadback: Awaited<ReturnType<typeof settleParityStrandHair>> | null = null;
-  if (strandAttachment) {
+  if (strandAttachment && spec.appAdvancedHair?.clinicReplay) {
+    // A28 clinic-frame replay: inject the exported frozen clinic guides
+    // (sha-verified), place the groom at the exported clinic groom matrix,
+    // and let the freezeGuides wrapper below hold those bytes at draw time.
+    // No lab settle: settling would replace the frozen clinic snapshot.
+    const replay = spec.appAdvancedHair.clinicReplay;
+    const res = await fetch(replay.guidesUrl);
+    if (!res.ok) throw new Error(`clinicReplay guides ${replay.guidesUrl} answered ${res.status} — refusing`);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    const digest = await crypto.subtle.digest("SHA-1", bytes as BufferSource);
+    const sha1 = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    if (sha1 !== replay.guidesSha1) {
+      throw new Error(`clinicReplay guides sha1 ${sha1} != expected ${replay.guidesSha1} — refusing drifted freeze`);
+    }
+    let guideTex: { image: { data: Float32Array }; needsUpdate: boolean } | null = null;
+    strandAttachment.object.traverse((o) => {
+      const mat = (o as Mesh).material as { uniforms?: Record<string, { value?: { image?: { data: Float32Array } } }> } | undefined;
+      const tex = mat?.uniforms?.["uGuideTex"]?.value;
+      if (!guideTex && tex?.image?.data instanceof Float32Array) guideTex = tex as unknown as typeof guideTex;
+    });
+    if (!guideTex) throw new Error("clinicReplay: no guide texture found — refusing");
+    const tex = guideTex as { image: { data: Float32Array }; needsUpdate: boolean };
+    if (bytes.byteLength !== tex.image.data.byteLength) {
+      throw new Error(`clinicReplay guides byteLength ${bytes.byteLength} != texture ${tex.image.data.byteLength} — refusing`);
+    }
+    tex.image.data.set(new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4));
+    tex.needsUpdate = true;
+    const bone = strandAttachment.object.parent;
+    if (!bone) throw new Error("clinicReplay: strand object has no head-bone parent — refusing");
+    bone.updateWorldMatrix(true, false);
+    const groomClinic = new Matrix4().fromArray(replay.groomMatrixWorld);
+    strandAttachment.object.matrix.copy(new Matrix4().copy(bone.matrixWorld).invert().multiply(groomClinic));
+    strandAttachment.object.matrixAutoUpdate = false;
+    strandAttachment.object.updateMatrixWorld(true);
+    root.updateMatrixWorld(true);
+  } else if (strandAttachment) {
     strandHairReadback = await settleParityStrandHair({
       hair: strandAttachment.hair,
       object: strandAttachment.object,
@@ -314,10 +360,34 @@ async function renderParitySubject(mount: HTMLElement, spec: ParityLabSpec): Pro
       const snap = new Float32Array((guideTex as { image: { data: Float32Array } }).image.data);
       const texRef = guideTex as { image: { data: Float32Array }; needsUpdate: boolean };
       const prev = scene.onBeforeRender;
+      const strandObj = strandAttachment.object;
       scene.onBeforeRender = function (this: Scene, r, s, c, ...rest) {
         const out = prev?.call(this, r, s, c, ...rest);
         texRef.image.data.set(snap);
         texRef.needsUpdate = true;
+        // A28: draw-time state record (runs before this frame's objects draw).
+        strandObj.updateWorldMatrix(true, false);
+        let drawUniforms: Record<string, unknown> = {};
+        strandObj.traverse((o) => {
+          const mat = (o as Mesh).material as { uniforms?: Record<string, { value?: unknown }> } | undefined;
+          const u = mat?.uniforms;
+          if (u?.["uBodyCapsuleCount"] && Object.keys(drawUniforms).length === 0) {
+            const capA = (u["uBodyCapsuleA"]?.value ?? []) as Array<{ toArray: () => number[] }>;
+            const capB = (u["uBodyCapsuleB"]?.value ?? []) as Array<{ toArray: () => number[] }>;
+            drawUniforms = {
+              uBodyCapsuleCount: (u["uBodyCapsuleCount"] as { value: unknown }).value,
+              uBodyProjection: (u["uBodyProjection"] as { value: unknown } | undefined)?.value ?? null,
+              capsulesA: capA.map((v) => v.toArray()),
+              capsulesB: capB.map((v) => v.toArray()),
+              uPhysicalWidthOnly: (u["uPhysicalWidthOnly"] as { value: unknown } | undefined)?.value ?? null,
+            };
+          }
+        });
+        (window as unknown as Record<string, unknown>)["__openClinXrAppAdvancedHairDraw"] = {
+          groomMatrixWorld: Array.from(strandObj.matrixWorld.elements),
+          cameraMatrixWorld: c ? Array.from(c.matrixWorld.elements) : null,
+          ...drawUniforms,
+        };
         return out;
       };
     }
@@ -327,6 +397,12 @@ async function renderParitySubject(mount: HTMLElement, spec: ParityLabSpec): Pro
       hideBody: appSpec.hideBody === true,
       blackBackground: appSpec.blackBackground === true,
       cameraRelativeApplied: appSpec.cameraRelative != null,
+      clinicReplay: appSpec.clinicReplay ? {
+        guidesUrl: appSpec.clinicReplay.guidesUrl,
+        guidesSha1: appSpec.clinicReplay.guidesSha1,
+        groomMatrixWorld: appSpec.clinicReplay.groomMatrixWorld,
+        capsulesPacked: appSpec.clinicReplay.capsulesPacked,
+      } : null,
     };
   }
   // A22: capture-only advanced hair over frozen canonical children. The

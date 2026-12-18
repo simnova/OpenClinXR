@@ -326,11 +326,25 @@ export type ParitySpecExtension = {
     envScrambleSeed?: number;
     selfShadow?: boolean;
     transmission?: boolean;
+    /** A28: shared cluster-direction OD in env mode (matched route). */
+    clusterVisibility?: boolean;
     hideBody?: boolean;
     blackBackground?: boolean;
     freezeGuides?: boolean;
     /** Clinic frozen head-bone + camera matrices (column-major): lab camera = boneLab * inv(boneClinic) * camClinic. */
     cameraRelative?: { clinicBoneMatrix: number[]; clinicCameraMatrix: number[] };
+    /**
+     * A28 clinic-frame replay: inject the exported frozen clinic guides,
+     * place the groom at the exported clinic groomMatrixWorld, override the
+     * body capsules with the exported clinic packed capsules, and freeze.
+     * The camera must come from cameraOverride (clinic camera record).
+     */
+    clinicReplay?: {
+      guidesUrl: string;
+      guidesSha1: string;
+      groomMatrixWorld: number[];
+      capsulesPacked: number[];
+    };
   };
 };
 

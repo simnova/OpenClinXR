@@ -40,6 +40,12 @@ export type ParityStrandAttachOptions = {
   selfShadow?: boolean | undefined;
   transmission?: boolean | undefined;
   physicalWidthOnly?: boolean | undefined;
+  /** A28: resolved sampling passthrough (lab grading uses the SSAA pipeline; default off). */
+  resolvedSampling?: boolean | undefined;
+  resolvedScale?: number | undefined;
+  clusterVisibility?: boolean | undefined;
+  /** A28: explicit body-capsule provider (clinic replay). */
+  bodyCapsulesOverride?: import("../strand-hair/strand-hair-colliders.js").StrandHairCapsuleProvider | undefined;
 };
 
 /** Attach strands by the shipped loader's index resolution, returning the live handle. Throws on any miss. */
@@ -73,6 +79,10 @@ export async function attachParityStrandHair(
     selfShadow: options.selfShadow,
     transmission: options.transmission,
     physicalWidthOnly: options.physicalWidthOnly,
+    resolvedSampling: options.resolvedSampling,
+    resolvedScale: options.resolvedScale,
+    clusterVisibility: options.clusterVisibility,
+    bodyCapsulesOverride: options.bodyCapsulesOverride,
     glbKey: actorFile,
     sourceAttachmentSha256: sha256Hex(indexBytes),
     sourceAttachmentPath: INDEX_URL,

@@ -67,6 +67,13 @@ export type AttachStrandHairOptions = {
   selfShadow?: boolean | undefined;
   transmission?: boolean | undefined;
   physicalWidthOnly?: boolean | undefined;
+  /** A28: resolved subpixel sampling (advanced only; forces physical width). */
+  resolvedSampling?: boolean | undefined;
+  resolvedScale?: number | undefined;
+  /** A28: matched env-mode cluster-direction OD. */
+  clusterVisibility?: boolean | undefined;
+  /** A28: explicit body-capsule provider (clinic replay); replaces the fitted rig provider. */
+  bodyCapsulesOverride?: StrandHairCapsuleProvider | undefined;
   actorId?: string | undefined;
   glbKey?: string | undefined;
   /** Raw case pigment (validated here); authoritative over attachment colour when present. */
@@ -132,6 +139,9 @@ export function attachStrandHair(
     selfShadow: options.selfShadow,
     transmission: options.transmission,
     physicalWidthOnly: options.physicalWidthOnly,
+    resolvedSampling: options.resolvedSampling,
+    resolvedScale: options.resolvedScale,
+    clusterVisibility: options.clusterVisibility,
     actorId: options.actorId,
     headTriangles: headTriangles(skin, attachment.headBone, groomToBone.clone().invert()),
     bodyCapsules: () => bodyCapsules(),
@@ -151,7 +161,8 @@ export function attachStrandHair(
   hair.object.matrix.copy(groomToBone);
   bone.add(hair.object);
   const childClearance = data.frizz * 2 * Math.sqrt(3) + data.baseWidth;
-  bodyCapsules = createStrandHairCapsuleProvider(capsuleBindings, hair.object, childClearance);
+  bodyCapsules = options.bodyCapsulesOverride
+    ?? createStrandHairCapsuleProvider(capsuleBindings, hair.object, childClearance);
   for (const mesh of cards) mesh.visible = false;
   driveFromScene(hair, bone);
   return hair;

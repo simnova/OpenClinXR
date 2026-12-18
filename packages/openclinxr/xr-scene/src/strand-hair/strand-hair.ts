@@ -58,6 +58,11 @@ import type { StrandHairData } from "./strand-hair-file.js";
 import { bakeHairOcclusion } from "./strand-hair-file.js";
 import { deriveStrandHairLodProjection } from "./strand-hair-lod.js";
 import { createStrandHairMotion } from "./strand-hair-motion.js";
+import {
+  ensureResolvedHairPass,
+  resolvedHairPassInfo,
+  type ResolvedHairFrameInfo,
+} from "./resolved-hair-pass.js";
 import { StrandHairSim } from "./strand-hair-sim.js";
 import type { StrandHairSkinBinding } from "./strand-hair-skin-binding.js";
 import { strandHairSimLod, strandHairSimTopology } from "./strand-hair-sim-lod.js";
@@ -73,6 +78,8 @@ export type AdvancedEnvData = {
   lobeCount: number;
   totalLuminanceIntegral: number;
   seed: number;
+  /** A28: dominant cluster directions (world) from the same deterministic greedy scan the harness uses. */
+  clusterDirs?: [number, number, number][] | undefined;
 };
 
 /** Inspectable evidence for capture scripts (A26 S2): requested vs active shader, material, lights, counts. */
@@ -98,6 +105,13 @@ export type StrandHairDiagnostics = {
   densityRevision: number;
   /** A27: guideRevision the current advanced density grid was baked from. */
   densityGuideRevision: number;
+  /** A28: resolved subpixel sampling pass active for this hair. */
+  resolvedSampling: boolean;
+  resolvedScale: number;
+  /** A28: cluster-direction OD active in env mode. */
+  clusterVisibility: boolean;
+  /** A28: last resolved-pass frame evidence (null until the pass draws). */
+  resolvedFrame: ResolvedHairFrameInfo | null;
 };
 
 export type StrandHairOptions = {
@@ -119,6 +133,17 @@ export type StrandHairOptions = {
    * for native rendering (stochastic occupancy preserves area coverage).
    */
   physicalWidthOnly?: boolean | undefined;
+  /**
+   * A28: physically resolved subpixel sampling in the encounter. Installs
+   * the scale-x linear render + Gaussian resolve pass (resolved-hair-pass)
+   * and forces true physical ribbon width (no boost/occupancy). Advanced
+   * opt-in only; legacy shading ignores it.
+   */
+  resolvedSampling?: boolean | undefined;
+  /** A28: linear supersample scale for resolvedSampling (2, 3 or 4; default 4). */
+  resolvedScale?: number | undefined;
+  /** A28: matched env-mode cluster-direction OD (requires advancedEnv.clusterDirs); default off (A27 axis-mix). */
+  clusterVisibility?: boolean | undefined;
   actorId?: string | undefined;
   physics?: boolean;
   /** Deterministic capture: simulate on every update regardless of LOD cadence. */
@@ -823,10 +848,22 @@ uniform vec3 uDensitySize;
 // mode keeps the six-axis transmittance mix (per-sample raymarching there
 // would be 1024x the cost at 5120x4000; the harness cluster OD is the
 // matched reference for that path).
-float advOd(vec3 Lh) {
-  if (uEnvModeAdv > 0) {
-    return -log(max(advTransmit(Lh, vOccP, vOccM), 1e-6));
-  }
+uniform float uClusterOdOn;
+uniform vec3 uClusterDirs[4];
+// A28 matched cluster visibility: per-fragment OD toward the 4 harness
+// cluster directions, raymarched once per fragment over the same raw
+// density grid the native path uses; each env sample inherits the OD of
+// its nearest cluster (the harness hard-assignment rule). Globals are set
+// at the top of main() before the env loop; uClusterOdOn=0 keeps A27.
+vec3 gCDir0 = vec3(0.0, 1.0, 0.0);
+vec3 gCDir1 = vec3(0.0, 1.0, 0.0);
+vec3 gCDir2 = vec3(0.0, 1.0, 0.0);
+vec3 gCDir3 = vec3(0.0, 1.0, 0.0);
+float gCOd0 = 0.0;
+float gCOd1 = 0.0;
+float gCOd2 = 0.0;
+float gCOd3 = 0.0;
+float advRaymarchOd(vec3 Lh) {
   float stepLen = max(uDensityCell, 1e-4);
   vec3 p = vHeadPos + Lh * (stepLen * 1.5);
   float od = 0.0;
@@ -837,6 +874,21 @@ float advOd(vec3 Lh) {
     p += Lh * stepLen;
   }
   return od;
+}
+float advOd(vec3 Lh) {
+  if (uEnvModeAdv > 0) {
+    if (uClusterOdOn > 0.5) {
+      float best = -2.0;
+      float od = gCOd0;
+      float d0 = dot(Lh, gCDir0); if (d0 > best) { best = d0; od = gCOd0; }
+      float d1 = dot(Lh, gCDir1); if (d1 > best) { best = d1; od = gCOd1; }
+      float d2 = dot(Lh, gCDir2); if (d2 > best) { best = d2; od = gCOd2; }
+      float d3 = dot(Lh, gCDir3); if (d3 > best) { best = d3; od = gCOd3; }
+      return od;
+    }
+    return -log(max(advTransmit(Lh, vOccP, vOccM), 1e-6));
+  }
+  return advRaymarchOd(Lh);
 }
 float advSkullVisibility(vec3 q, vec3 Lh) {
   vec3 d = Lh / uSkullR;
@@ -925,6 +977,16 @@ void main() {
   vec3 LoDirectR = vec3(0.0);
   vec3 LoAmb = vec3(0.0);
   vec3 LoAmbR = vec3(0.0);
+  if (uEnvModeAdv == 1 && uClusterOdOn > 0.5) {
+    gCDir0 = normalize(uWorldToHead * uClusterDirs[0]);
+    gCDir1 = normalize(uWorldToHead * uClusterDirs[1]);
+    gCDir2 = normalize(uWorldToHead * uClusterDirs[2]);
+    gCDir3 = normalize(uWorldToHead * uClusterDirs[3]);
+    gCOd0 = advRaymarchOd(gCDir0);
+    gCOd1 = advRaymarchOd(gCDir1);
+    gCOd2 = advRaymarchOd(gCDir2);
+    gCOd3 = advRaymarchOd(gCDir3);
+  }
   if (uEnvModeAdv == 1) {
     for (int s = 0; s < 4096; s++) {
       if (s >= uEnvCount) break;
@@ -1315,8 +1377,16 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
   // A27: matched-HDRI mode defaults to true physical ribbon width (the
   // supersampled reconstruction carries coverage); native mode defaults to
   // stochastic subpixel occupancy. Explicit option always wins.
+  // A28: resolved sampling renders the whole scene at scale-x, so ribbons
+  // must draw at their true physical diameter (reconstruction carries
+  // coverage) — this overrides the A27 native occupancy default.
+  const resolvedSampling = advancedMode && options.resolvedSampling === true;
+  const resolvedScale = options.resolvedScale ?? 4;
+  if (resolvedSampling && resolvedScale !== 2 && resolvedScale !== 3 && resolvedScale !== 4) {
+    throw new Error(`strand-hair: resolvedScale=${String(resolvedScale)} refused (need 2, 3 or 4) — refusing`);
+  }
   const physicalWidthOnly = advancedMode
-    ? (options.physicalWidthOnly ?? (advEnv !== null))
+    ? (resolvedSampling ? true : (options.physicalWidthOnly ?? (advEnv !== null)))
     : false;
   // A27: own-cell-excluded occlusion textures for the advanced path only.
   let occPlusExcl: Data3DTexture | null = null;
@@ -1382,6 +1452,10 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     physicalWidthOnly,
     densityRevision: 0,
     densityGuideRevision: 0,
+    resolvedSampling,
+    resolvedScale,
+    clusterVisibility: advancedMode && options.clusterVisibility === true && advEnv?.clusterDirs !== undefined && advEnv.clusterDirs.length > 0,
+    resolvedFrame: null,
   };
   group.userData["strandHairDiagnostics"] = diag;
 
@@ -1521,6 +1595,13 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
         uRngSeed: { value: advEnv?.seed ?? 0 },
         uCdfMinusPi: { value: cdfMinusPi },
         uPhysicalWidthOnly: { value: physicalWidthOnly ? 1 : 0 },
+        uClusterOdOn: { value: diag.clusterVisibility ? 1 : 0 },
+        uClusterDirs: {
+          value: [0, 1, 2, 3].map((i) => {
+            const d = advEnv?.clusterDirs?.[Math.min(i, (advEnv.clusterDirs.length || 1) - 1)];
+            return d ? new Vector3(...d).normalize() : new Vector3(0, 1, 0);
+          }),
+        },
         uDebugModeAdv: { value: 0 },
         uOccPlusExcl: { value: occPlusExcl },
         uOccMinusExcl: { value: occMinusExcl },
@@ -1813,6 +1894,16 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
       // adapter already represents the room; PMREM CubeUV must not be read as
       // raw equirect). Matched-HDRI mode uses its own raw-equirect samples.
       if (!advancedMode) bindEnvironment(slot.material, slot.uniforms);
+      // A28: install the resolved pass on first update that sees a renderer
+      // (patching renderer.render mid-frame is safe: takes effect next frame).
+      if (resolvedSampling && !disposed) {
+        let root: Object3D = group;
+        while (root.parent) root = root.parent;
+        if ((root as Scene).isScene) {
+          ensureResolvedHairPass(root as Scene, renderer, resolvedScale);
+          diag.resolvedFrame = resolvedHairPassInfo(root as Scene);
+        }
+      }
     },
     setLod(lod) {
       if (lod === "auto") {
