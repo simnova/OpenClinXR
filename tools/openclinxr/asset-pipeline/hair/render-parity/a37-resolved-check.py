@@ -42,26 +42,54 @@ def load_rt(path, h=1000, w=1280):
     return np.flipud(img).copy()
 
 
-def gauss15_kernel(scale=4):
+def gauss15_taps(scale=4):
     sigma, cutoff = 0.37, 0.75
     R = int(np.ceil(cutoff * scale))
-    k = np.zeros((2 * R + 1, 2 * R + 1))
+    taps = []
+    total = 0.0
     for dy in range(-R, R + 1):
         for dx in range(-R, R + 1):
             dn = np.hypot(dx, dy) / scale
             if dn <= cutoff:
-                k[dy + R, dx + R] = np.exp(-0.5 * (dn / sigma) ** 2)
-    return k / k.sum()
+                w = float(np.exp(-0.5 * (dn / sigma) ** 2))
+                taps.append((dx, dy, w))
+                total += w
+    return [(dx, dy, w / total) for dx, dy, w in taps]
 
 
+def gauss15_resolve(hi, scale=4):
+    """Exact resolved-hair-pass kernel: native pixel centre at hi index
+    4i+1.5 (GL LinearFilter), taps at integer hi-texel offsets, each tap
+    bilinearly sampled (centre fraction .5 in both axes). hi: (H,W,4)."""
+    taps = gauss15_taps(scale)
+    nh, nw = hi.shape[0] // scale, hi.shape[1] // scale
+    # padded hi image (replicate) so tap neighbourhoods at tile borders read halo correctly enough
+    R = max(abs(dx) for dx, _, _ in taps) + 2
+    pad = np.pad(hi, ((R, R), (R, R), (0, 0)), mode="edge")
+    acc = np.zeros((nh, nw, hi.shape[2]), dtype=np.float64)
+    rows = (np.arange(nh) * scale + 1)[:, None]  # floor(centre) hi row in padded coords (+R offset below)
+    cols = (np.arange(nw) * scale + 1)[None, :]
+    for dx, dy, w in taps:
+        r = rows + R + dy
+        c = cols + R + dx
+        # bilinear at exact .5 frac: mean of pixels (r,c),(r+1,c),(r,c+1),(r+1,c+1)
+        acc += w * 0.25 * (pad[r, c] + pad[r + 1, c] + pad[r, c + 1] + pad[r + 1, c + 1])
+    return acc
+
+
+# Exact three.js r184 ACESFilmicToneMapping chunk (tonemapping_pars_fragment):
+# exposure/0.6, ACESInputMat (column-major constructor), RRTAndODTFit,
+# ACESOutputMat, saturate; then sRGB OETF (linearToOutputTexel for sRGB).
 ACES_IN = np.array([[0.59719, 0.35458, 0.04823], [0.07600, 0.90834, 0.01566], [0.02840, 0.13383, 0.83777]])
-ACES_OUT = np.array([[1.60475, -0.10208, -0.00327], [-0.53108, 1.10813, -0.07276], [-0.07367, -0.00605, 1.07602]])
+ACES_OUT = np.array([[1.60475, -0.53108, -0.07367], [-0.10208, 1.10813, -0.00605], [-0.00327, -0.07276, 1.07602]])
 
 
-def aces_srgb(lin):
-    x = np.clip(lin @ ACES_IN.T, 0, None)
-    y = np.clip((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0, 1)
-    z = np.clip(y @ ACES_OUT.T, 0, None)
+def aces_srgb(lin, exposure=1.0):
+    x = (lin * (exposure / 0.6)) @ ACES_IN.T
+    a = x * (x + 0.0245786) - 0.000090537
+    b = x * (0.983729 * x + 0.4329510) + 0.238081
+    y = np.clip(a / b, 0, 1)
+    z = np.clip(y @ ACES_OUT.T, 0, 1)
     return np.where(z <= 0.0031308, 12.92 * z, 1.055 * np.power(z, 1.0 / 2.4) - 0.055)
 
 
@@ -96,18 +124,15 @@ crown_box[327:423, 540:700] = True
 out = {"benchHires": {k: {"file": v.get("file"), "sha256": v.get("sha256"), "tile": v.get("tile")} for k, v in hires.items()},
        "kernel": "gauss15 sigma0.37 cutoff0.75 scale4 (resolved-hair-pass taps), centre alignment 4i+1.5 hi px",
        "variants": {}}
-kernel = gauss15_kernel(4)
 for vid, info in hires.items():
     tile = info["tile"]
     raw = np.fromfile(CLINIC / "rt" / info["file"], dtype=np.uint16)
     img = raw.view(np.float16).reshape(tile["h"], tile["w"], 4).astype(np.float32)
     img = np.flipud(img).copy()  # tile rows bottom-origin -> top-origin
-    # Gaussian filter hi-res linear RGB (alpha carried separately), then
-    # sample at native block centres (4i+2 with the 1.5-centre convention
-    # approximated by filtering + stride sampling at offset 2).
-    filt = cv2.filter2D(img[:, :, :3], -1, kernel, borderType=cv2.BORDER_REPLICATE)
     native_h, native_w = tile["h"] // 4, tile["w"] // 4
-    lin_native = filt[2::4, 2::4][:native_h, :native_w]
+    resolved = gauss15_resolve(img.astype(np.float64))
+    lin_native = resolved[:, :, :3]
+    alpha_native = resolved[:, :, 3]
     recon255 = np.clip(aces_srgb(lin_native) * 255.0, 0, 255)
     png_path = CLINIC / "png" / f"{vid}-combined.png"
     if not png_path.exists():
@@ -123,12 +148,15 @@ for vid, info in hires.items():
     tile_png = png_rgb[y0:y0 + native_h, x0:x0 + native_w]
     tile_dense = dense[y0:y0 + native_h, x0:x0 + native_w]
     tile_crown = crown_box[y0:y0 + native_h, x0:x0 + native_w]
+    alpha98 = alpha_native >= 0.98
     out["variants"][vid] = {
         "sha256Tile": info.get("sha256"), "sha256Png": sha256(png_path),
         "denseCrownDiffLevels": diff_stats(recon255, tile_png, tile_dense & tile_crown),
+        "denseCrownAlpha98DiffLevels": diff_stats(recon255, tile_png, tile_dense & tile_crown & alpha98),
         "denseTileDiffLevels": diff_stats(recon255, tile_png, tile_dense),
         "crownBoxDiffLevels": diff_stats(recon255, tile_png, tile_crown),
-        "note": "hair-only linear tile (black bg, alpha-to-coverage off) vs full-scene native resolved PNG; dense-crown restriction isolates reconstruction+ACES from background leakage",
+        "alpha98FracInDenseCrown": float((tile_dense & tile_crown & alpha98).sum() / max(int((tile_dense & tile_crown).sum()), 1)),
+        "note": "hair-only linear tile (black bg, alpha-to-coverage off) vs full-scene native resolved PNG; exact GL tap sampling (fractional centres). Alpha>=0.98 subset isolates reconstruction+ACES; full dense-crown diff includes skin-background leakage through subpixel gaps (measured explanation, not identical rendering)",
     }
     print(vid, out["variants"][vid]["denseCrownDiffLevels"])
 

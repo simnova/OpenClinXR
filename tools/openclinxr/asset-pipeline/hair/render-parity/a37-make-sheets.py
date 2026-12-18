@@ -65,6 +65,24 @@ def panel(label, img, w=None):
     return canvas
 
 
+def panel_scaled(label, img, scale=1):
+    if img is not None and scale != 1:
+        img = img.resize((img.width * scale, img.height * scale), Image.NEAREST)
+        label = f"{label} x{scale}NEAREST"
+    return panel(label, img)
+
+
+def side_stack(panels):
+    width = max(p.width for p in panels)
+    height = sum(p.height for p in panels)
+    canvas = Image.new("RGB", (width, height), (0, 0, 0))
+    y = 0
+    for p in panels:
+        canvas.paste(p, (0, y))
+        y += p.height
+    return canvas
+
+
 def stack_rows(rows):
     """rows: list of list of panel Images (each row horizontally joined)."""
     joined = []
@@ -124,12 +142,15 @@ for vid in ("single10", "single5", "phase8", "constant"):
     img = png_img(CLINIC / f"png/{vid}-combined.png")
     m = ((M.get("crownPng") or {}).get(vid) or {})
     box = m.get("box") or {}
-    label = f"{vid} full  P95={m.get('p95AbsRowDiff')} bin8={m.get('bin8Amplitude')} troughValid={box.get('troughRowSmoothedValidEndpoints')}"
-    rows.append([
-        panel(label, img),
-        panel(f"{vid} crown x540:700 y327:423", crop(img, 540, 700, 327, 423)),
-        panel(f"{vid} temple x460:620 y340:500", crop(img, 460, 620, 340, 500)),
+    def fmt(v, nd=3):
+        return f"{v:.{nd}f}" if isinstance(v, (int, float)) else str(v)
+    label = f"{vid} P95={fmt(m.get('p95AbsRowDiff'))} bin8={fmt(m.get('bin8Amplitude'))} trough={box.get('troughRowSmoothedValidEndpoints')}"
+    side = side_stack([
+        panel_scaled(f"{vid} crown x540:700 y327:423", crop(img, 540, 700, 327, 423), 3),
+        panel_scaled(f"{vid} temple x460:620 y340:460", crop(img, 460, 620, 340, 460), 3),
+        panel_scaled(f"{vid} forehead x540:700 y423:520", crop(img, 540, 700, 423, 520), 3),
     ])
+    rows.append([panel(label, img), side])
 sheet1 = stack_rows(rows)
 sheet1.save(OUT / "sheet-1-nurse-clinic-ladder.png")
 print("sheet1", sheet1.size)
@@ -210,24 +231,28 @@ for si, slug in enumerate(("nurse", "robert"), start=3):
     rows = []
     for who, path in disp.items():
         img = png_img(path)
-        crops = [panel(f"{slug} {who} full", img)]
+        side_panels = []
         for rn, (x0, x1, y0, y1) in REGIONS[slug].items():
-            crops.append(panel(f"{slug} {who} {rn} crop x{x0}:{x1} y{y0}:{y1}", crop(img, x0, x1, y0, y1)))
-        rows.append(crops)
+            side_panels.append(panel_scaled(f"{who} {rn} x{x0}:{x1} y{y0}:{y1}", crop(img, x0, x1, y0, y1), 4))
+        rows.append([panel(f"{slug} {who} full", img), side_stack(side_panels)])
     # photometry table panel
     lines = [f"{slug} G3 regions (ratioY): Cycles=1.0 ref"]
     for who in ("harnessVsCyclesStudio", "runtimeVsCyclesStudio"):
         g3 = ((S.get("G3") or {}).get(f"{slug}-{who}") or {})
         regs = g3.get("regions") or {}
         for rn, rv in regs.items():
-            lines.append(f"{who.split('Vs')[0]} {rn}: ratioY={rv.get('ratioY')} disp={((g3.get('regionalGates') or {}).get(rn) or {}).get('displayMedianVsCycles')}")
+            def _f(v, nd=5):
+                return f"{v:.{nd}f}" if isinstance(v, (int, float)) else str(v)
+            lines.append(f"{who.split('Vs')[0]} {rn}: ratioY={_f(rv.get('ratioY'))} disp={_f(((g3.get('regionalGates') or {}).get(rn) or {}).get('displayMedianVsCycles'), 2)}")
         ph = g3.get("denseVsCycles") or {}
         if ph.get("refMeanY"):
-            lines.append(f"{who.split('Vs')[0]} aggregate ratioY={ph.get('otherMeanY') / ph['refMeanY']}")
+            lines.append(f"{who.split('Vs')[0]} aggregate ratioY={ph.get('otherMeanY') / ph['refMeanY']:.5f}")
     fg = ((S.get("fibreGradientsVsCycles") or {}).get(slug) or {})
     for who, rmap in fg.items():
         for rn, fv in rmap.items():
-            lines.append(f"{who} {rn} fibre alongRatio={fv.get('alongRatioVsRef')} acrossRatio={fv.get('acrossRatioVsRef')}")
+            def _f3(v):
+                return f"{v:.3f}" if isinstance(v, (int, float)) else str(v)
+            lines.append(f"{who} {rn} fibre along={_f3(fv.get('alongRatioVsRef'))} across={_f3(fv.get('acrossRatioVsRef'))}")
     rows.append([panel(f"{slug} photometry (measure-a37-studio.json)", text_panel(lines, width=1000))])
     sheet = stack_rows(rows)
     name = "sheet-3-nurse-studio.png" if slug == "nurse" else "sheet-4-robert-studio.png"
@@ -245,9 +270,17 @@ nurse_dark = clinic_png("clinic-nurse-a37phase8-dark/d0.75-profile_p-strand.png"
 rear = E / "clinic-nurse-a37-rear34/png"
 rows5.append([
     panel("nurse original phase8 (wrapper)", nurse_orig),
-    panel("nurse original phase8 crown", crop(nurse_orig, 540, 700, 327, 423)),
+    side_stack([
+        panel_scaled("orig crown x540:700 y327:423", crop(nurse_orig, 540, 700, 327, 423), 3),
+        panel_scaled("orig temple x460:620 y340:460", crop(nurse_orig, 460, 620, 340, 460), 3),
+        panel_scaled("orig forehead x540:700 y423:520", crop(nurse_orig, 540, 700, 423, 520), 3),
+    ]),
     panel("nurse exact-dark phase8 (wrapper)", nurse_dark),
-    panel("nurse exact-dark crown", crop(nurse_dark, 540, 700, 327, 423)),
+    side_stack([
+        panel_scaled("dark crown x540:700 y327:423", crop(nurse_dark, 540, 700, 327, 423), 3),
+        panel_scaled("dark temple x460:620 y340:460", crop(nurse_dark, 460, 620, 340, 460), 3),
+        panel_scaled("dark forehead x540:700 y423:520", crop(nurse_dark, 540, 700, 423, 520), 3),
+    ]),
 ])
 rows5.append([
     panel("nurse rear34 single10 (held-out)", png_img(rear / "single10-combined.png")),
@@ -271,10 +304,16 @@ rob_scalp = clinic_png("clinic-robert-a37phase8-scalphidden/d0.75-rear34-strand.
 # nape crop: lower-rear region of the rear34 frame (groove band area)
 rows6 = [[
     panel("robert original phase8", rob_orig),
-    panel("robert original nape crop", crop(rob_orig, 560, 800, 560, 840)),
+    side_stack([
+        panel_scaled("orig nape x560:800 y560:840", crop(rob_orig, 560, 800, 560, 840), 3),
+        panel_scaled("orig whorl x620:760 y380:500", crop(rob_orig, 620, 760, 380, 500), 3),
+    ]),
     panel("robert exact-dark phase8", rob_dark),
     panel("robert scalp-hidden control", rob_scalp),
-    panel("robert scalp-hidden nape crop", crop(rob_scalp, 560, 800, 560, 840)),
+    side_stack([
+        panel_scaled("scalphidden nape x560:800 y560:840", crop(rob_scalp, 560, 800, 560, 840), 3),
+        panel_scaled("scalphidden whorl x620:760 y380:500", crop(rob_scalp, 620, 760, 380, 500), 3),
+    ]),
 ]]
 cost_lines = ["Transport CPU solve (node wall-clock, warmed median of 5):"]
 for slug in ("nurse", "robert"):
