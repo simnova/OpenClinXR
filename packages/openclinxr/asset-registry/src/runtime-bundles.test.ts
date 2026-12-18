@@ -1,7 +1,6 @@
 import {
   buildEncounterDynamicBehaviorCoverageSummary,
   buildEncounterFactoryDryRunSummary,
-  buildEncounterFactoryInputPlanningSummary,
   buildEncounterFactorySummaryContracts,
   buildEncounterRuntimeAssetBundle,
   buildGuardedRuntimeSelectorDisabledDecision,
@@ -9,7 +8,9 @@ import {
   type EncounterRuntimeAsset,
   type RuntimeAssetKind,
 } from "@openclinxr/asset-registry/runtime-bundles";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";import {
+  buildEncounterFactoryInputPlanningSummary,
+} from "./runtime-bundles.js";
 
 function testRuntimeAsset(
   input: {

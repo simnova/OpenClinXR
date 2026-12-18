@@ -23,8 +23,6 @@
       "buildEncounterAssetGenerationPlan",
       "buildEncounterAssetGenerationPublicationTargets",
       "buildOpenClinXrCapabilityRoutingMatrix",
-      "buildVisualQaRemediationWorkOrderPlans",
-      "createDeterministicAssetGenerationAdapter",
       "createDeterministicDialogueAdapter",
       "createEncounterAssetGenerationQueueMessage",
       "decodeAzureStorageQueueMessage",

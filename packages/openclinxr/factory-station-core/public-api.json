@@ -2,10 +2,7 @@
   "entrypoints": {
     ".": [],
     "./runner": [
-      "ByteLineageLevel",
       "FactoryStationSchema",
-      "NeckChainSidecar",
-      "P2E_CHAIN_SCRIPT",
       "POST_EXPORT_STAGE_REGISTRY",
       "PRODUCTION_STATION_IDS",
       "PostExportStage",
@@ -18,19 +15,15 @@
       "StationPlanResult",
       "StationPropertySchema",
       "StationRunner",
-      "TeethSwapBlock",
       "applyStationPayloadToCompileSpec",
       "assertLineageContinuity",
       "factoryStationSchemas",
       "glbGeometryDigest",
-      "lineageLevels",
       "planFromCatalog",
       "postExportLevelPreserves",
-      "postExportLevelStages",
       "productionStationIds",
       "repoRoot",
-      "spawnBlenderProcess",
-      "validateT3LineageChain"
+      "spawnBlenderProcess"
     ],
     "./catalog": [
       "ProductionStationId",

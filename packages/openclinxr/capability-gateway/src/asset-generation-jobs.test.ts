@@ -1,8 +1,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { AssetGenerationCapabilityFacade, buildEncounterAssetGenerationPlan, buildEncounterAssetGenerationPublicationTargets, buildVisualQaRemediationWorkOrderPlans, createDeterministicAssetGenerationAdapter, createEncounterAssetGenerationQueueMessage, decodeAzureStorageQueueMessage, type EncounterAssetGenerationQueueClient, type EncounterExecutableAssetGenerationRequest, type EncounterHumanoidRealismRequirements, encodeAzureStorageQueueMessage, processEncounterAssetGenerationQueueMessage, processNextEncounterAssetGenerationQueueMessage } from "./index.js";
-import { type AssetGenerationJobRequest, type AssetGenerationWorkerAdapter, buildDefaultHumanoidRemediationLoopInputs, buildEncounterAssetGenerationEvidenceGateRefs, type CommandRunner, type AssetGenerationWorkerResult } from "./asset-generation-jobs.js";
+import { type AssetGenerationJobRequest, type AssetGenerationWorkerAdapter, type AssetGenerationWorkerResult, buildDefaultHumanoidRemediationLoopInputs, buildEncounterAssetGenerationEvidenceGateRefs, buildVisualQaRemediationWorkOrderPlans, type CommandRunner, createDeterministicAssetGenerationAdapter } from "./asset-generation-jobs.js";
+import { AssetGenerationCapabilityFacade, buildEncounterAssetGenerationPlan, buildEncounterAssetGenerationPublicationTargets, createEncounterAssetGenerationQueueMessage, decodeAzureStorageQueueMessage, type EncounterAssetGenerationQueueClient, type EncounterExecutableAssetGenerationRequest, type EncounterHumanoidRealismRequirements, encodeAzureStorageQueueMessage, processEncounterAssetGenerationQueueMessage, processNextEncounterAssetGenerationQueueMessage } from "./index.js";
 
 describe("asset-generation job facade", () => {
   it("creates Azure Storage Queue messages for long-running executable encounter generation", () => {

@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   bedsideClearanceViolations,
   bedsideTargetForClinician,
-  ED_MONITOR_BOUNDS,
   ED_STRETCHER_DECK_BOUNDS,
   monitorVisibilityFrom,
+} from "./index.js";import {
+  ED_MONITOR_BOUNDS,
   screenNormal,
-} from "./index.js";
+} from "./monitor-visibility.js";
 
 const PATIENT = { x: -0.9, y: 0, z: -0.1 };
 const ROOM_CENTRE = { x: 0, y: 1.2, z: 0 };

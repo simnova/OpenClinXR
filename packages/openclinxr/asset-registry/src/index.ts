@@ -2776,5 +2776,5 @@ export {
 } from "./bedside-target.js";
 // Published because the architecture gate requires package tests to route through the
 // entrypoint, and every-cast-actor-is-staged-or-reported.test.ts enumerates the shipped casts.
-export { unstagedCastActors } from "./cast-actor-ids.js";
-export { ED_MONITOR_BOUNDS, monitorVisibilityFrom, screenNormal } from "./monitor-visibility.js";
+
+export { monitorVisibilityFrom } from "./monitor-visibility.js";

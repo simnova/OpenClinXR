@@ -14,12 +14,12 @@
   ],
   "exports": {
     ".": "./src/index.ts",
-    "./base": "./src/configs/base.config.ts",
+    "./base": "./src/configs/base-entry.ts",
     "./node": "./src/configs/node.config.ts",
     "./arch": "./src/configs/arch.config.ts",
     "./worktree-excludes": "./src/worktree-excludes.ts",
-    "./storybook": "./src/configs/storybook.config.ts",
-    "./dirname": "./src/utils/dirname.ts"
+    "./storybook": "./src/configs/storybook-entry.ts",
+    "./dirname": "./src/utils/dirname-entry.ts"
   },
   "scripts": {
     "lint": "biome lint --no-errors-on-unmatched .",

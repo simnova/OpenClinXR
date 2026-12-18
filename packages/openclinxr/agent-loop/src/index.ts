@@ -6,16 +6,3 @@
  * from what the tree actually consumes, then proved by `pnpm packages:typecheck:agent`.
  */
 
-export {
-  recommendBackgroundAgentModel,
-} from "./model-recommendation.js";
-
-export {
-  createAgentDispatchPackets,
-  createAgentLoopPlan,
-  normalizeLegacyScorecard,
-  serializeAgentLoopPlan,
-} from "./plan.js";
-export type {
-  AgentMemoryEntry,
-} from "./types.js";

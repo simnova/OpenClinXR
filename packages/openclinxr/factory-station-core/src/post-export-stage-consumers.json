@@ -643,12 +643,6 @@
       "reader": "no"
     },
     {
-      "file": "packages/openclinxr/asset-registry/src/nurse-chest-stage.ts",
-      "field": "(file)",
-      "proposed_pin": "keep-sha",
-      "reader": "no"
-    },
-    {
       "file": "packages/openclinxr/asset-registry/src/scene-plan-freeze-mod.ts",
       "field": "assetSha256",
       "proposed_pin": "keep-sha",

@@ -28,8 +28,6 @@ export {
   buildEncounterAssetGenerationPlan,
   buildEncounterAssetGenerationPublicationTargets,
   buildEncounterWorkerMaterializationPlan,
-  buildVisualQaRemediationWorkOrderPlans,
-  createDeterministicAssetGenerationAdapter,
   createEncounterAssetGenerationQueueMessage,
   decodeAzureStorageQueueMessage,
   encodeAzureStorageQueueMessage,

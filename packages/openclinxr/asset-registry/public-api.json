@@ -2,7 +2,6 @@
   "entrypoints": {
     ".": [
       "AssetManifest",
-      "ED_MONITOR_BOUNDS",
       "ED_STRETCHER_DECK_BOUNDS",
       "ENVIRONMENT_SHELL_DESCRIPTORS",
       "EnvironmentGenerationPacket",
@@ -47,9 +46,7 @@
       "resolveEnvironmentShellDescriptor",
       "resolveMorphTarget",
       "resolvePoseBone",
-      "screenNormal",
       "selectAssetPipelineToolsForLane",
-      "unstagedCastActors",
       "validateAssetManifestStructure"
     ],
     "./accepted-scene-plan-evidence": [
@@ -137,12 +134,7 @@
     "./measured-station-geometry-freshness": [
       "freshMeasuredTriangleCounts"
     ],
-    "./nurse-chest-stage": [
-      "NURSE_CHEST_STAGE_ACTOR",
-      "NURSE_CHEST_STAGE_INDICES_SHA256",
-      "NURSE_CHEST_STAGE_KEPT_INDICES_SHA256",
-      "isNurseChestStageSplit"
-    ],
+    "./nurse-chest-stage": [],
     "./runtime-asset-review": [
       "EncounterBundleFactoryMember",
       "EncounterBundleFactoryMemberKind",
@@ -157,7 +149,6 @@
     ],
     "./runtime-bundle-lookups": [
       "findRuntimeActorAsset",
-      "findRuntimeActorAssetByRole",
       "findRuntimeEquipmentAsset",
       "resolveStartupRuntimeCast"
     ],
@@ -182,7 +173,6 @@
       "RuntimeAssetStoreKind",
       "buildEncounterDynamicBehaviorCoverageSummary",
       "buildEncounterFactoryDryRunSummary",
-      "buildEncounterFactoryInputPlanningSummary",
       "buildEncounterFactorySummaryContracts",
       "buildEncounterRuntimeAssetBundle",
       "buildEncounterRuntimeBundlePublicationMetadata",
@@ -192,7 +182,6 @@
       "createEdChestPainRuntimeSceneManifest",
       "evaluateEncounterRuntimeLearnerUseGate",
       "registerGeneratedRuntimeAssetReference",
-      "resolveRuntimeAssetBlobUrl",
       "resolveRuntimeAssetStoreConfig",
       "resolveRuntimeAssetUrl",
       "resolveScenarioActorCast",

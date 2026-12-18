@@ -9,14 +9,15 @@ import {
   createEdChestPainLocalLearnerRuntimeAssetBundle,
   evaluateEncounterRuntimeLearnerUseGate,
   registerGeneratedRuntimeAssetReference,
-  resolveRuntimeAssetBlobUrl,
   resolveRuntimeAssetStoreConfig,
   resolveRuntimeAssetUrl,
   resolveScenarioActorCast,
   toLearnerRuntimeAssetBundle,
 } from "@openclinxr/asset-registry/runtime-bundles";
 import { edChestPainScenario, pediatricAsthmaScenario, scenarioBank } from "@openclinxr/scenario-fixtures";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";import {
+  resolveRuntimeAssetBlobUrl,
+} from "./runtime-bundles.js";
 
 const MPFB_FAMILY_PARTNER_ADULT_GLB = "mpfb-family-partner-adult.glb";
 

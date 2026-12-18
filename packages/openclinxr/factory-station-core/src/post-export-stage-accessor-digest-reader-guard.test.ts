@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { assessDataRow, assessReader, assessReaderCompares, mapProblem, REASON_BYTES, REASON_EMPTY_MAP, REASON_LANGUAGE, REASON_PIN, REASON_SIDECAR, type ReaderTraceFS } from "./index.js";
 import { nodeDiskFS, resolveDiskRelative } from "./reader-trace/test-fs.js";
+import { assessDataRow, assessReader, assessReaderCompares, mapProblem, REASON_BYTES, REASON_EMPTY_MAP, REASON_LANGUAGE, REASON_PIN, REASON_SIDECAR, type ReaderTraceFS } from "./reader-trace/trace.js";
 
 /** Post-export-stage accessor-digest reader guard (G1, binding-traced).
  * MISLABELLED iff a comparison pairs a LIVE whole-GLB value with a STORED pin.

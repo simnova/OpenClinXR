@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { type AgentMemoryEntry, createAgentDispatchPackets, createAgentLoopPlan, normalizeLegacyScorecard, recommendBackgroundAgentModel, serializeAgentLoopPlan } from "./index.js";
-import { recommendAgentModelForWorkOrder, recommendWorkflowSkillsForWorkOrder } from "./model-recommendation.js";
-import { buildAgentMemoryIndex, evaluateMaturityDelta } from "./plan.js";
+import { recommendAgentModelForWorkOrder, recommendBackgroundAgentModel, recommendWorkflowSkillsForWorkOrder } from "./model-recommendation.js";
+import { buildAgentMemoryIndex, createAgentDispatchPackets, createAgentLoopPlan, evaluateMaturityDelta, normalizeLegacyScorecard, serializeAgentLoopPlan } from "./plan.js";
 import { defaultAgentLoopRoster } from "./roster.js";
-import type { IterationScorecard } from "./types.js";
+import type { AgentMemoryEntry, IterationScorecard } from "./types.js";
 
 function scorecard(overrides: Partial<IterationScorecard> = {}): IterationScorecard {
   return {

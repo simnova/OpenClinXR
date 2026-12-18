@@ -10,9 +10,9 @@
       "default": "./dist/index.js"
     },
     "./runner": {
-      "openclinxr-source": "./src/runner.ts",
-      "types": "./dist/runner.d.ts",
-      "default": "./dist/runner.js"
+      "openclinxr-source": "./src/runner-entry.ts",
+      "types": "./dist/runner-entry.d.ts",
+      "default": "./dist/runner-entry.js"
     },
     "./catalog": {
       "openclinxr-source": "./src/catalog.ts",

@@ -135,9 +135,9 @@
       "default": "./dist/case-frozen-scene-plans.js"
     },
     "./nurse-chest-stage": {
-      "openclinxr-source": "./src/nurse-chest-stage.ts",
-      "types": "./dist/nurse-chest-stage.d.ts",
-      "default": "./dist/nurse-chest-stage.js"
+      "openclinxr-source": "./src/nurse-chest-stage-entry.ts",
+      "types": "./dist/nurse-chest-stage-entry.d.ts",
+      "default": "./dist/nurse-chest-stage-entry.js"
     }
   },
   "scripts": {

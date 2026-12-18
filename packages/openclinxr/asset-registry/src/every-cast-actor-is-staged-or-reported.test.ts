@@ -2,10 +2,11 @@ import {
   createEdChestPainLocalLearnerRuntimeAssetBundle,
   resolveScenarioActorCast,
 } from "@openclinxr/asset-registry/runtime-bundles";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";import {
+  unstagedCastActors,
+} from "./cast-actor-ids.js";
 import {
   listShippedCastScenarioIds,
-  unstagedCastActors,
 } from "./index.js";
 
 /**

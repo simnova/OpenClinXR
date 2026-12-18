@@ -14,28 +14,39 @@ import type {
 } from "@openclinxr/session-state";
 import type { ReviewPacket, Scenario, TraceEvent } from "@openclinxr/shared-schemas";
 import type { Document } from "mongodb";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";import {
+  createMongoDurableMultiActorSessionStore,
+  MongoDurableClinicalEventRepository,
+  MongoDurableEmotionalStateTimelineRepository,
+} from "./conversation-repositories.js";
+import {
+  MongoEncounterMaterializationEvidenceRepository,
+} from "./encounter-materialization-evidence-repositories.js";
+import {
+  MongoExamFormRepository,
+  MongoRuntimeAssetBundleRepository,
+  MongoStationRunQueueRepository,
+  saveLearnerRuntimeAssetBundleFromGeneratedReport,
+} from "./exam-repositories.js";
+import {
+  MongoFacultyScoreDraftRepository,
+} from "./faculty-repositories.js";
 import {
   createMongoApiPersistenceSink,
-  createMongoDurableMultiActorSessionStore,
+  MongoDurableConversationTurnRepository,
+  type ScenarioReviewDecisionRecord,
+} from "./index.js";
+import {
   durableActorTurnPersistenceScope,
   durableClinicalEventPersistenceScope,
   type EncounterMaterializationEvidenceRecord,
-  MongoDurableClinicalEventRepository,
-  MongoDurableConversationTurnRepository,
-  MongoDurableEmotionalStateTimelineRepository,
-  MongoEncounterMaterializationEvidenceRepository,
-  MongoExamFormRepository,
-  MongoFacultyScoreDraftRepository,
+} from "./records.js";
+import {
   MongoReviewPacketRepository,
-  MongoRuntimeAssetBundleRepository,
   MongoScenarioRepository,
   MongoScenarioReviewDecisionRepository,
-  MongoStationRunQueueRepository,
   MongoTraceRepository,
-  type ScenarioReviewDecisionRecord,
-  saveLearnerRuntimeAssetBundleFromGeneratedReport,
-} from "./index.js";
+} from "./scenario-repositories.js";
 
 const scenario: Scenario = {
   scenarioId: "ed_chest_pain_priority_v1",

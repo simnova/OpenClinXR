@@ -3,7 +3,6 @@
 export {
   buildEncounterDynamicBehaviorCoverageSummary,
   buildEncounterFactoryDryRunSummary,
-  buildEncounterFactoryInputPlanningSummary,
   buildEncounterFactorySummaryContracts,
   buildEncounterRuntimeAssetBundle,
   buildEncounterRuntimeBundlePublicationMetadata,
@@ -34,7 +33,6 @@ export {
   type RuntimeAssetStoreConfig,
   type RuntimeAssetStoreKind,
   registerGeneratedRuntimeAssetReference,
-  resolveRuntimeAssetBlobUrl,
   resolveRuntimeAssetStoreConfig,
   resolveRuntimeAssetUrl,
   resolveScenarioActorCast,
