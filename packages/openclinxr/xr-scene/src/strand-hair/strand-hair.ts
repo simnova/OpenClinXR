@@ -2777,7 +2777,8 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     if (mode === "phase8" && spec.cellM !== undefined && Math.abs(spec.cellM - TRANSPORT_CELL_M) > 1e-12) {
       throw new Error(`strand-hair: transport variant mode phase8 refuses cellM ${spec.cellM} (phases are 10 mm)`);
     }
-    const cellM = mode === "phase8" ? TRANSPORT_CELL_M : (spec.cellM ?? configuredTransportCellM);
+    const cellM = mode === "phase8" ? TRANSPORT_CELL_M
+      : (spec.cellM ?? (mode === "single5" ? 0.005 : mode === "single10" ? TRANSPORT_CELL_M : configuredTransportCellM));
     if (!Number.isFinite(cellM) || !(cellM > 0)) {
       throw new Error(`strand-hair: transport variant cellM ${String(spec.cellM)} refused (need finite > 0)`);
     }

@@ -1291,6 +1291,9 @@ describe("A29 frozen snapshot install + density provenance", () => {
     const mat = (lodMeshesOf(hair)[0] as never as { material: { uniforms: Record<string, { value: { image: { width: number; height: number; depth?: number } } }> } }).material;
     const img = mat.uniforms["uIndirectTex"]?.value.image as { width: number; height: number; depth?: number };
     expect([img.width, img.height, img.depth]).toEqual([r8.grid.nx, r8.grid.ny, r8.grid.nz]);
+    const r5 = api!({ reconstructionMode: "single5" });
+    expect(r5.reconstructionMode).toBe("single5");
+    expect(r5.grid.cellM).toBeCloseTo(0.005, 12);
     expect(() => api!({ reconstructionMode: "phase8", cellM: 0.005 })).toThrow(/phase8|cellM/);
     expect(() => api!({ reconstructionMode: "single10", cellM: 0.005 })).toThrow(/single10|misnamed/);
     expect(() => api!({ reconstructionMode: "phase8", phaseAnchorShiftM: [0.005, 0, 0] })).toThrow(/anchor/);
