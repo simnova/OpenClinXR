@@ -53,3 +53,48 @@ export function gazedActorId(
   }
   return best?.actorId;
 }
+
+/** Spoken words a learner uses to address an actor of this role ("Nurse, ...", "Mom, ..."). */
+export function addressTermsForRole(role: string): string[] {
+  switch (role) {
+    case "nurse":
+    case "nurse_observer":
+      return ["nurse"];
+    case "parent":
+      return ["mom", "mum", "mother", "dad", "father"];
+    case "physician":
+      return ["doctor", "doc", "physician"];
+    case "consultant":
+      return ["doctor", "consultant"];
+    case "respiratory_therapist":
+      return ["respiratory therapist", "therapist"];
+    case "family_member":
+      return ["family member"];
+    case "other":
+      return [];
+    default:
+      return [role.replaceAll("_", " ")];
+  }
+}
+
+const ADDRESS_LEAD = String.raw`^\s*(?:(?:hey|ok|okay|so|now|excuse me)\s+)?`;
+const escapeTerm = (term: string): string => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, String.raw`\s+`);
+
+/**
+ * The actor a role word addresses: leading ("Nurse, ...", "hey nurse what ...") or trailing
+ * ("... vitals nurse?", as speech recognition drops the comma). A mid-sentence mention is discussion
+ * and addresses nobody; a term two actors share addresses nobody. Ported from OpenCloudXR's
+ * clinical-exam-demo explicitAddressee.
+ */
+export function vocativeActorId(text: string, cast: ReadonlyArray<{ actorId: string; terms: readonly string[] }>): string | undefined {
+  const matched = new Set<string>();
+  for (const actor of cast) {
+    for (const term of actor.terms) {
+      const t = escapeTerm(term);
+      if (new RegExp(`${ADDRESS_LEAD}${t}\\b`, "i").test(text) || new RegExp(String.raw`\b${t}\s*[.?!]*\s*$`, "i").test(text)) {
+        matched.add(actor.actorId);
+      }
+    }
+  }
+  return matched.size === 1 ? [...matched][0] : undefined;
+}

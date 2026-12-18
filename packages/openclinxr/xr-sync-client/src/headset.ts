@@ -17,5 +17,6 @@ export { startEncounterSyncFromUrl } from "./encounter-turns.js";
 export { formatSyncedTopicsLabel, isEncounterSyncSearch, writeSyncedDoorwayEyebrow } from "./encounter-sync-flags.js";
 export type { EncounterSyncEvidence, UtteranceBoxDeps } from "./encounter-turns.js";
 export { downsampleToPcm16, pcmRms } from "./speech-pcm.js";
+export { addressTermsForRole } from "./addressed-actor.js";
 export { createActorVoice, createEnvelopeCueBuilder, MESM_VOICE_IDS, resolveActorVoice, speechTextFromCaption } from "./actor-voice.js";
 export type { VoiceEngine, VoiceSink, VoiceSlot } from "./actor-voice.js";

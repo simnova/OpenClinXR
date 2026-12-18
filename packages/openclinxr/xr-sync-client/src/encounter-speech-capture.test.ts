@@ -32,7 +32,7 @@ class FakeElement {
 const fakeDoc = { createElement: (tag: string) => new FakeElement(tag) };
 const tone = (n: number, rate: number, amp = 0.5): Float32Array => Float32Array.from({ length: n }, (_, i) => amp * Math.sin((2 * Math.PI * 440 * i) / rate));
 
-async function joined(opts: { transcript?: { text: string; confidence: number } | "reject"; seconds?: number; mic?: "ok" | Error; gazeView?: () => GazeView | undefined } = {}) {
+async function joined(opts: { transcript?: { text: string; confidence: number } | "reject"; seconds?: number; mic?: "ok" | Error; gazeView?: () => GazeView | undefined; addressTerms?: Array<{ actorId: string; terms: string[] }> } = {}) {
   const sent: Sent[] = [];
   const published: EncounterSyncEvidence[] = [];
   const parent = new FakeElement("div");
@@ -54,6 +54,7 @@ async function joined(opts: { transcript?: { text: string; confidence: number } 
     utteranceBox: { doc: fakeDoc, parent },
     speech: { recorder, xrSession: () => session },
     ...(opts.gazeView === undefined ? {} : { gazeView: opts.gazeView }),
+    ...(opts.addressTerms === undefined ? {} : { actorAddressTerms: () => opts.addressTerms }),
     connectFn: async () => ({
       sessionId: "s",
       sendIntent: async (kind: string, payload?: unknown) => {
@@ -134,6 +135,32 @@ describe("learner speech capture over the room (C33)", () => {
     await press();
     tick(900);
     await release();
+    expect(sent.find((entry) => entry[0] === "select-actor")?.[1]).toEqual({ actorId: "q" });
+  });
+  // Vocative addressee (OpenCloudXR clinical-exam-demo): "Nurse, ..." goes to the nurse though the learner faces the patient.
+  const facingP = () => ({ eye: { x: 0, y: 1.6, z: 0 }, forward: { x: 0, y: 0, z: -1 }, actors: [{ actorId: "p", x: 0, y: 1.6, z: -2 }, { actorId: "q", x: 2, y: 1.6, z: 0 }] });
+  const terms = [{ actorId: "p", terms: ["patient"] }, { actorId: "q", terms: ["nurse"] }];
+  it("a spoken vocative routes to the named role over gaze at press", async () => {
+    const { sent, press, release, tick } = await joined({ gazeView: facingP, addressTerms: terms, transcript: { text: "what are his vitals nurse", confidence: 0.8 } });
+    await press();
+    tick(900);
+    await release();
+    expect(sent.find((entry) => entry[0] === "select-actor")?.[1]).toEqual({ actorId: "q" });
+  });
+  it("a mid-sentence role mention keeps the gazed actor", async () => {
+    const { sent, press, release, tick } = await joined({ gazeView: facingP, addressTerms: terms, transcript: { text: "what did the nurse say about my pain", confidence: 0.8 } });
+    await press();
+    tick(900);
+    await release();
+    expect(sent.find((entry) => entry[0] === "select-actor")?.[1]).toEqual({ actorId: "p" });
+  });
+  it("a typed vocative routes to the named role over gaze", async () => {
+    const { sent, parent } = await joined({ gazeView: facingP, addressTerms: terms });
+    const input = parent.find("utterance-input");
+    if (input === undefined) throw new Error("no utterance input");
+    input.value = "Nurse, can you get a blood pressure";
+    parent.find("utterance-send")?.fire("click");
+    await new Promise((r) => setTimeout(r, 20));
     expect(sent.find((entry) => entry[0] === "select-actor")?.[1]).toEqual({ actorId: "q" });
   });
   it("under 0.1 s of audio sends nothing", async () => {

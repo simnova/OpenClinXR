@@ -9,7 +9,7 @@
  */
 import { type ActorVoice, createActorVoice, type SpokenTurnRecord, type VoiceEngine, type VoiceSink, type VoiceSlot } from "./actor-voice.js";
 import { createBrowserVoiceParts } from "./actor-voice-browser.js";
-import { type GazeView, gazedActorId, pickAddressedActor } from "./addressed-actor.js";
+import { type GazeView, gazedActorId, pickAddressedActor, vocativeActorId } from "./addressed-actor.js";
 import { createLobbyPicker, type LobbyEvidence } from "./encounter-lobby.js";
 import { mountRoomPanel, type RoomPanel } from "./encounter-room-panel.js";
 import { createBreakAnnouncer, createPhaseAnnouncer, createStationAnnouncer, createTopicMenuAnnouncer, encounterSyncUrl } from "./encounter-sync-flags.js";
@@ -329,6 +329,8 @@ export interface StartEncounterSyncDeps {
   connectFn?: JoinEncounterRoomOptions["connectFn"];
   /** C28: the learner's eye, view axis and the cast's head positions right now; the typed-text box addresses the actor in view first. */
   gazeView?(): GazeView | undefined;
+  /** Spoken words that address each cast actor (addressTermsForRole); enables vocative routing ("Nurse, ..."). */
+  actorAddressTerms?(): ReadonlyArray<{ actorId: string; terms: readonly string[] }>;
   /** C27 learner free-text box mount; unset mounts nothing. */
   utteranceBox?: UtteranceBoxDeps;
   noteText?(): string; // C41 the shell's patient-note text; unset mounts no note control.
@@ -387,6 +389,11 @@ export async function startEncounterSyncFromUrl(deps: StartEncounterSyncDeps): P
   }
   if (deps.utteranceBox !== undefined && !isReplayRoom && !isLobby) evidence.repeatPrompts = [];
   deps.publish(evidence);
+  /** The cast actor the text addresses by role word, if exactly one; only cast ids count. */
+  const vocativeNow = (text: string): string | undefined => {
+    const actor = deps.actorAddressTerms === undefined ? undefined : vocativeActorId(text, deps.actorAddressTerms());
+    return actor !== undefined && deps.actorIds().includes(actor) ? actor : undefined;
+  };
   const gazedNow = (): string | undefined => {
     const view = deps.gazeView?.();
     return view === undefined ? undefined : gazedActorId(view.eye, view.forward, view.actors);
@@ -472,7 +479,7 @@ export async function startEncounterSyncFromUrl(deps: StartEncounterSyncDeps): P
         const text = input.value ?? "";
         if (text.trim() === "" || text.trim().length > 500) return;
         input.value = "";
-        const actorId = pickAddressedActor({ actorIds: deps.actorIds(), gazedActorId: gazedNow(), lastSpokeActorId, lastAddressedActorId });
+        const actorId = vocativeNow(text) ?? pickAddressedActor({ actorIds: deps.actorIds(), gazedActorId: gazedNow(), lastSpokeActorId, lastAddressedActorId });
         if (actorId === undefined || actorId === "") return;
         lastAddressedActorId = actorId;
         setCaption(text);
@@ -492,6 +499,7 @@ export async function startEncounterSyncFromUrl(deps: StartEncounterSyncDeps): P
         speechEvidence = mountSpeechCapture({ box: deps.utteranceBox, speech: { recorder, ...xr }, nowMs: deps.nowMs,
           sendAudio: (pcm): Promise<{ status: string; reason?: string; transcript?: { text: string; confidence: number } }> => handle.sendIntent("speech-audio", { pcm, sampleRate: 16000 }).then((r): { status: string; reason?: string; transcript?: { text: string; confidence: number } } => (r.status === "ack" ? (r.transcript === undefined ? { status: r.status } : { status: r.status, transcript: r.transcript }) : { status: r.status, reason: r.reason })),
           pickActor: () => { const actor = pickAddressedActor({ actorIds: deps.actorIds(), gazedActorId: gazedNow(), lastSpokeActorId, lastAddressedActorId }); if (actor !== undefined) lastAddressedActorId = actor; return actor; },
+          vocativeActor: (text) => { const actor = vocativeNow(text); if (actor !== undefined) lastAddressedActorId = actor; return actor; },
           sendSpeech: (a, t, c) => evidence.sendSpeech!(a, t, c) });
         speechEvidence.setServerSpeech(serverSpeechSeen);
         evidence.speech = speechEvidence;

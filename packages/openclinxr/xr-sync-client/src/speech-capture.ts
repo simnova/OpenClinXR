@@ -44,6 +44,8 @@ export function mountSpeechCapture(deps: {
   nowMs(): number;
   sendAudio(pcm: Uint8Array): Promise<{ status: string; reason?: string; transcript?: { text: string; confidence: number } }>;
   pickActor(): string | undefined;
+  /** The actor the transcript addresses by role word ("Nurse, ..."); outranks the actor faced at press. */
+  vocativeActor?(text: string): string | undefined;
   sendSpeech(actorId: string | undefined, text: string, confidence: number): Promise<void>;
   setLearnerCaption?: never;
 }): SpeechEvidence {
@@ -171,7 +173,7 @@ export function mountSpeechCapture(deps: {
       statusEl.textContent = "";
       return;
     }
-    const sent = deps.sendSpeech(addressedAtPress, text, confidence);
+    const sent = deps.sendSpeech(deps.vocativeActor?.(text) ?? addressedAtPress, text, confidence);
     const captionAt = deps.nowMs();
     try {
       await sent;
