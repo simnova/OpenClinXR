@@ -3,8 +3,8 @@ import { createHash } from "node:crypto";
 import { appendFileSync, copyFileSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { glbGeometryDigest, glbGeometryDigestExcludingJoints } from "@openclinxr/factory-station-core/glb-geometry-digest";
 import { describe, expect, it } from "vitest";
-import { glbGeometryDigest, glbGeometryDigestExcludingJoints } from "../../../../packages/openclinxr/factory-station-core/src/glb-geometry-digest.js";
 import { applyF1, movePositionToSecondBuffer, nudgeAccessor, nudgeNodeField, probe, remapDoc, renameNode, setInterp, shareOutput, structuralDiff } from "./finalize-rig-stage-fixtures.js";
 
 const FINALIZE = "tools/openclinxr/asset-pipeline/makeclothes/finalize_post_export_stage.py";

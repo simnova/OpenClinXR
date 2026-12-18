@@ -22,6 +22,7 @@ export type {
   RealtimeVoiceGatewayPosture,
   RealtimeVoiceGatewayPostureInput,
   RealtimeVoiceProtocolLaneId,
+  TranscriptEvent,
   VoiceProviderAdapter,
   VoiceRequestPolicy,
 } from "./types.js";

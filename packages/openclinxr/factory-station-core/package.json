@@ -23,6 +23,11 @@
       "openclinxr-source": "./src/recipe-graph-types.ts",
       "types": "./dist/recipe-graph-types.d.ts",
       "default": "./dist/recipe-graph-types.js"
+    },
+    "./glb-geometry-digest": {
+      "openclinxr-source": "./src/glb-geometry-digest.ts",
+      "types": "./dist/glb-geometry-digest.d.ts",
+      "default": "./dist/glb-geometry-digest.js"
     }
   },
   "scripts": {

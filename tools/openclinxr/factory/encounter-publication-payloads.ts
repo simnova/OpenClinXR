@@ -12,16 +12,13 @@ import {
   buildEncounterFactorySummaryContracts,
   ENCOUNTER_HUMANOID_RUNTIME_REQUIRED_SIGNAL_IDS,
 } from "@openclinxr/asset-registry/runtime-bundles";
-import type { EncounterHumanoidRealismRequirements } from "@openclinxr/capability-gateway";
-import { buildEncounterAssetGenerationPublicationTargets } from "@openclinxr/capability-gateway";
+import type { 
+  EncounterAssetGenerationPublicationTargets,
+  EncounterGenerationWorkOrder,EncounterHumanoidRealismRequirements, 
+  EncounterWorkerMaterializationPlan,} from "@openclinxr/capability-gateway";
+import { buildEncounterAssetGenerationPublicationTargets, buildEncounterWorkerMaterializationPlan } from "@openclinxr/capability-gateway";
 import type { DynamicEncounterFactoryProjectionArtifact } from "@openclinxr/shared-schemas";
 import { validateDynamicEncounterFactoryProjectionArtifact } from "@openclinxr/shared-schemas";
-import type {
-  EncounterAssetGenerationPublicationTargets,
-  EncounterGenerationWorkOrder,
-  EncounterWorkerMaterializationPlan,
-} from "../../../packages/openclinxr/capability-gateway/src/asset-generation-jobs.js";
-import { buildEncounterWorkerMaterializationPlan } from "../../../packages/openclinxr/capability-gateway/src/asset-generation-jobs.js";
 import { globFiles, readJson, writeJson } from "../../agent-factory/lib.js";
 import {
   buildEncounterOperationalBoundaryNotes,

@@ -11,16 +11,16 @@ import {
   type EncounterHumanoidRealismRequirements,
   encodeAzureStorageQueueMessage,
 } from "@openclinxr/capability-gateway";
+import {
+  buildDynamicEncounterFactoryPlanningProjection,
+  type DynamicEncounterFactoryPlanningScenario,
+} from "@openclinxr/scenario-fixtures";
 import { findScenarioFixtureById } from "@openclinxr/scenario-fixtures/scenario-bank";
 import type { Scenario } from "@openclinxr/shared-schemas";
 import {
   type DynamicEncounterFactoryProjectionArtifact,
   validateDynamicEncounterFactoryProjectionArtifact,
 } from "@openclinxr/shared-schemas";
-import {
-  buildDynamicEncounterFactoryPlanningProjection,
-  type DynamicEncounterFactoryPlanningScenario,
-} from "../../../packages/openclinxr/scenario-fixtures/src/scenario-bank-maturity.js";
 import { globFiles, readJson, writeJson } from "../../agent-factory/lib.js";
 import type { CompileGraphNode } from "./encounter-materialization-evidence.js";
 import { recipeCacheKeysFromCompileNodes } from "./recipe-cache-keys-from-compile.js";

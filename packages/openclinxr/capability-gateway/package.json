@@ -8,6 +8,11 @@
       "openclinxr-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./azure-storage-queue-client": {
+      "openclinxr-source": "./src/azure-storage-queue-client-entry.ts",
+      "types": "./dist/azure-storage-queue-client-entry.d.ts",
+      "default": "./dist/azure-storage-queue-client-entry.js"
     }
   },
   "scripts": {

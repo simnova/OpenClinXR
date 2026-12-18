@@ -1,5 +1,6 @@
 import { stat } from "node:fs/promises";
 import nodePath from "node:path";
+import type { EncounterAssetGenerationQueueProcessingResult } from "@openclinxr/capability-gateway";
 import {
   decodeAzureStorageQueueMessage,
   type EncounterAssetGenerationQueueClient,
@@ -8,14 +9,13 @@ import {
   processNextEncounterAssetGenerationQueueMessage,
 } from "@openclinxr/capability-gateway";
 import {
+  createAzureStorageEncounterAssetGenerationQueueClientFromConnectionString,
+} from "@openclinxr/capability-gateway/azure-storage-queue-client";
+import {
   createEncounterAssetGenerationJobModel,
   EncounterAssetGenerationJobMongooseRepository,
 } from "@openclinxr/data-sources-mongoose-models";
 import { Mongoose } from "mongoose";
-import type { EncounterAssetGenerationQueueProcessingResult } from "../../../packages/openclinxr/capability-gateway/src/asset-generation-jobs.js";
-import {
-  createAzureStorageEncounterAssetGenerationQueueClientFromConnectionString,
-} from "../../../packages/openclinxr/capability-gateway/src/azure-storage-queue-client.js";
 import { globFiles, readJson, writeJson } from "../../agent-factory/lib.js";
 import {
   buildEncounterOperationalBoundaryNotes,

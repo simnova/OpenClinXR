@@ -4,7 +4,7 @@ import { spawnBlenderProcess } from "@openclinxr/factory-station-core/runner";
 import { planBodyParam, 
   planEquipmentGenerate,
   runEquipmentGenerate,} from "@openclinxr/factory-stations";
-import { buildActorPhenotypeExport } from "../../../packages/openclinxr/scenario-fixtures/src/actor-phenotype-export.js";
+import { buildActorPhenotypeExport } from "@openclinxr/scenario-fixtures/actor-phenotype-export";
 import { type Check, fail, REPO, readGlbJson, tmpDir } from "../lib.js";
 
 // Mac-only spine row (PLAN Stage 1): one actor with an authored height and the

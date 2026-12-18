@@ -28,6 +28,11 @@
       "openclinxr-source": "./src/authored-utterance-record.ts",
       "types": "./dist/authored-utterance-record.d.ts",
       "default": "./dist/authored-utterance-record.js"
+    },
+    "./actor-phenotype-export": {
+      "openclinxr-source": "./src/actor-phenotype-export-entry.ts",
+      "types": "./dist/actor-phenotype-export-entry.d.ts",
+      "default": "./dist/actor-phenotype-export-entry.js"
     }
   },
   "scripts": {

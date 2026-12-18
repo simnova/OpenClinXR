@@ -1,13 +1,13 @@
 import { existsSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import type {
+  AssetGenerationArtifactKind,
+  AssetGenerationJobRecord,
+} from "@openclinxr/capability-gateway";
 import {
   AssetGenerationCapabilityFacade,
   type AssetGenerationCapabilityId,
 } from "@openclinxr/capability-gateway";
-import type {
-  AssetGenerationArtifactKind,
-  AssetGenerationJobRecord,
-} from "../../../packages/openclinxr/capability-gateway/src/asset-generation-jobs.js";
 import { globFiles, readJson, writeJson } from "../../agent-factory/lib.js";
 
 type CliOptions = {

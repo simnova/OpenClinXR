@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import {
   buildActorPhenotypeExport,
   serializeActorPhenotypeExport,
-} from "../../../packages/openclinxr/scenario-fixtures/src/actor-phenotype-export.js";
+} from "@openclinxr/scenario-fixtures/actor-phenotype-export";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, "..", "..", "..");

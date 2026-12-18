@@ -36,6 +36,7 @@ export {
 export type {
   AssembledStationContext,
   DurableStorePersistenceHooks,
+  GenerateRoutedActorResponseResult,
   ProviderHealthSnapshot,
   RouteRuntimeActorInteractionInput,
   ScenarioRuntimeActorTurn,

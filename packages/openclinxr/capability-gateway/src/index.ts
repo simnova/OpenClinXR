@@ -7,19 +7,27 @@
  */
 
 export type {
+  AssetGenerationArtifactKind,
   AssetGenerationCapabilityId,
   AssetGenerationJobPolicyInput,
+  AssetGenerationJobRecord,
   AzureStorageQueueEncounterAssetMessage,
+  EncounterAssetGenerationPublicationTargets,
   EncounterAssetGenerationQueueClient,
   EncounterAssetGenerationQueueMessageEnvelope,
+  EncounterAssetGenerationQueueProcessingResult,
   EncounterAssetGenerationWorkerExecution,
   EncounterExecutableAssetGenerationRequest,
+  EncounterGenerationWorkOrder,
+  EncounterGenerationWorkOrderTargetKind,
   EncounterHumanoidRealismRequirements,
+  EncounterWorkerMaterializationPlan,
 } from "./asset-generation-jobs.js";
 export {
   AssetGenerationCapabilityFacade,
   buildEncounterAssetGenerationPlan,
   buildEncounterAssetGenerationPublicationTargets,
+  buildEncounterWorkerMaterializationPlan,
   buildVisualQaRemediationWorkOrderPlans,
   createDeterministicAssetGenerationAdapter,
   createEncounterAssetGenerationQueueMessage,

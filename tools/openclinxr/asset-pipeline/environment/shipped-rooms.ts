@@ -1,12 +1,12 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { repoRoot } from "@openclinxr/factory-station-core/runner";
-import { INFINIGEN_ENVIRONMENT_ASSETS } from "@openclinxr/xr-runtime-state";
 import {
   type RoomChainEnvironmentId,
   type RoomChainRecipe,
   roomChainRecipeFor,
-} from "../../../../packages/openclinxr/factory-stations/src/room_chain/recipes.js";
+} from "@openclinxr/factory-stations/room-chain";
+import { INFINIGEN_ENVIRONMENT_ASSETS } from "@openclinxr/xr-runtime-state";
 
 export type ShippedRoomEnvironment = {
   environmentId: RoomChainEnvironmentId;

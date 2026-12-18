@@ -19,10 +19,9 @@ import type {
   ProductionStationId,
   StationJsonSchema,
 } from "@openclinxr/factory-station-core/runner";
-import { planEquipmentGenerate } from "@openclinxr/factory-stations";
+import { findEquipmentSubject, planEquipmentGenerate, resolveExistingViewPaths } from "@openclinxr/factory-stations";
+import { occlusionExcludesParam, roomChainRecipeFor } from "@openclinxr/factory-stations/room-chain";
 import { globSync } from "tinyglobby";
-import { findEquipmentSubject, resolveExistingViewPaths } from "../../../packages/openclinxr/factory-stations/src/equipment_generate/subjects.js";
-import { occlusionExcludesParam, roomChainRecipeFor } from "../../../packages/openclinxr/factory-stations/src/room_chain/recipes.js";
 import { equipmentGeneratePayloadFromSpec } from "../factory/plan-equipment-would-invoke.js";
 import { describeTool, REPO } from "./describe.js";
 import { annotateNodeStates, type Stamp } from "./node-state.js";

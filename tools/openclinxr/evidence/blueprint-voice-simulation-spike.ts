@@ -4,6 +4,7 @@ import { createScenarioPlaceholderManifests } from "@openclinxr/asset-registry";
 import { createStep2CsStyleSeedBlueprint, type ExamBlueprint } from "@openclinxr/exam-assembly";
 import { createDefaultModelGateway, MockModelProviderAdapter } from "@openclinxr/model-gateway";
 import { scenarioBank } from "@openclinxr/scenario-fixtures";
+import type { GenerateRoutedActorResponseResult } from "@openclinxr/scenario-runtime";
 import {
   createDefaultScenarioRuntime,
   type ScenarioRuntime,
@@ -16,14 +17,13 @@ import {
   summarizeTelemetrySpans,
   telemetryRouteAttributes,
 } from "@openclinxr/telemetry";
+import type { TranscriptEvent } from "@openclinxr/voice-gateway";
 import {
   collectVoiceStream,
   createDefaultVoiceGateway,
   MockVoiceProviderAdapter,
   type VoiceGateway,
 } from "@openclinxr/voice-gateway";
-import type { GenerateRoutedActorResponseResult } from "../../../packages/openclinxr/scenario-runtime/src/runtime-types.js";
-import type { TranscriptEvent } from "../../../packages/openclinxr/voice-gateway/src/types.js";
 import { globFiles, readJson, writeJson } from "../../agent-factory/lib.js";
 
 type CliOptions = {

@@ -7,14 +7,6 @@
  */
 
 
-/** Persist a validated station payload onto a compile-node spec. No baker spawn. */
-export {
-  applyStationPayloadToCompileSpec,
-} from "@openclinxr/factory-station-core/runner";
-export {
-  planBodyParam,
-  runBodyParam,
-} from "./body_param/run.js";
 /**
  * The shape of one production station's contract: its id, its Standard Schema validator,
  * and the JSON Schemas admin cards are derived from.
@@ -27,15 +19,21 @@ export type {
   StationJsonSchema,
   StationPropertySchema,
 } from "@openclinxr/factory-station-core/runner";
+/** Persist a validated station payload onto a compile-node spec. No baker spawn. */
 /**
  * The catalog itself: every production station id, the schema record keyed by id,
  * and the id list in catalog order.
  */
 export {
+  applyStationPayloadToCompileSpec,
   factoryStationSchemas,
   PRODUCTION_STATION_IDS,
   productionStationIds,
 } from "@openclinxr/factory-station-core/runner";
+export {
+  planBodyParam,
+  runBodyParam,
+} from "./body_param/run.js";
 export {
   planClothingConsume,
   runClothingConsume,
@@ -52,6 +50,7 @@ export {
 } from "./equipment_generate/run.js";
 export {
   findEquipmentSubject,
+  resolveExistingViewPaths,
 } from "./equipment_generate/subjects.js";
 export {
   writeLipSyncFixtureWav,
@@ -63,16 +62,16 @@ export {
   planMotionRetarget,
   runMotionRetarget,
 } from "./motion_retarget/run.js";
+export type {
+  WalkGateJoints,
+  WalkGateReport,
+} from "./motion_retarget/walk_symmetry_gate.js";
 export {
   evaluateWalkSymmetry,
   GATE_BARS,
   MESHMOTION_WALK_JOINTS,
   MPFB_WALK_JOINTS,
   sampleWalkClip,
-} from "./motion_retarget/walk_symmetry_gate.js";
-export type {
-  WalkGateJoints,
-  WalkGateReport,
 } from "./motion_retarget/walk_symmetry_gate.js";
 export {
   planRoomGenerate,
