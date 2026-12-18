@@ -4,13 +4,13 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
-import { withComputeSlot } from "@openclinxr/compute-slots/slots";
 import {
   type EncounterRuntimeAsset,
   type RuntimeAssetStoreConfig,
   registerGeneratedRuntimeAssetReference,
   resolveRuntimeAssetStoreConfig,
-} from "../../../packages/openclinxr/asset-registry/src/runtime-bundles.js";
+} from "@openclinxr/asset-registry/runtime-bundles";
+import { withComputeSlot } from "@openclinxr/compute-slots/slots";
 
 const execFileAsync = promisify(execFile);
 

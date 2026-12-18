@@ -37,8 +37,8 @@ import { fileURLToPath } from "node:url";
 import {
   ENVIRONMENT_SHELL_DESCRIPTORS,
   type EnvironmentShellDescriptor,
-} from "../../../packages/openclinxr/asset-registry/src/environment-descriptors.js";
-import { DOOR_WALL_INSET_METERS } from "../../../packages/openclinxr/asset-registry/src/environment-zone-templates-mod.js";
+} from "@openclinxr/asset-registry";
+import { DOOR_WALL_INSET_METERS } from "@openclinxr/asset-registry/environment-zone-templates";
 
 export type CameraVerdict = {
   environmentId: string;

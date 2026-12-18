@@ -2,6 +2,7 @@ import { type Scenario, type ValidationResult, validateAssetManifest as validate
 
 export {
   ENVIRONMENT_SHELL_DESCRIPTORS,
+  type EnvironmentShellDescriptor,
   resolveEnvironmentShellDescriptor,
 } from "./environment-descriptors.js";
 export { resolveMorphTarget } from "./morph-target-resolver.js";
@@ -2758,11 +2759,15 @@ function hasProductionLimitingQuestQaStatus(status: AssetQuestQaStatus | undefin
   }) ?? false;
 }
 
-export { listShippedCastScenarioIds } from "./actor-casting.js";
+export { ED_CHEST_PAIN_SCENARIO_ID, listShippedCastScenarioIds } from "./actor-casting.js";
 // layout-variation.js is node-only (node:crypto for the seed digest) and must not be
 // value-reachable from the "." client entry — browsers cannot resolve node: builtins.
 // Node consumers import "@openclinxr/asset-registry/layout-variation".
-export { bedsideClearanceViolations } from "./bedside-clearance.js";
+export {
+  bedsideClearanceViolations,
+  STANDING_BODY_HEIGHT_METERS,
+  STANDING_FOOTPRINT_RADIUS_METERS,
+} from "./bedside-clearance.js";
 export {
   bedsideTargetForClinician,
   ED_STRETCHER_DECK_BOUNDS,

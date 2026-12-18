@@ -19,6 +19,11 @@
       "types": "./dist/runtime-bundles-entry.d.ts",
       "default": "./dist/runtime-bundles-entry.js"
     },
+    "./actor-placement": {
+      "openclinxr-source": "./src/actor-placement-entry.ts",
+      "types": "./dist/actor-placement-entry.d.ts",
+      "default": "./dist/actor-placement-entry.js"
+    },
     "./runtime-bundle-lookups": {
       "openclinxr-source": "./src/runtime-bundle-lookups.ts",
       "types": "./dist/runtime-bundle-lookups.d.ts",

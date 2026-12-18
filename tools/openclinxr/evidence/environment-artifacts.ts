@@ -2,14 +2,14 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { ROOM_ALBEDO_REL, ROOM_OCCLUSION_REL, runRoomGenerate } from "@openclinxr/factory-stations";
-import { createLocalComputeServices } from "@openclinxr/service-local-compute/local";
 import {
   type EncounterRuntimeAsset,
   type RuntimeAssetStoreConfig,
   registerGeneratedRuntimeAssetReference,
   resolveRuntimeAssetStoreConfig,
-} from "../../../packages/openclinxr/asset-registry/src/runtime-bundles.js";
+} from "@openclinxr/asset-registry/runtime-bundles";
+import { ROOM_ALBEDO_REL, ROOM_OCCLUSION_REL, runRoomGenerate } from "@openclinxr/factory-stations";
+import { createLocalComputeServices } from "@openclinxr/service-local-compute/local";
 import { prepareBlenderReadableGlb } from "./environment-artifacts/prepare-blender-input.js";
 
 export const ENVIRONMENT_ARTIFACTS_SCHEMA_VERSION = "openclinxr.environment-artifacts.v1";

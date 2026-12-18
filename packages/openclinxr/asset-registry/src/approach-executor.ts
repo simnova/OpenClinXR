@@ -3,6 +3,7 @@
 export {
   CLINICIAN_WALK_SPEED_MPS,
   FOOT_CONTACT_HEIGHT_METERS,
+  type FootSample,
   footSlideMeters,
   stepBedsideApproach,
 } from "./approach-executor-mod.js";

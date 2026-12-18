@@ -56,7 +56,7 @@ type Loose = any;
  * one; unauthored stations keep their hardcoded defaults.
  */
 
-import type { EncounterRuntimeActorAsset } from "../../../packages/openclinxr/asset-registry/src/runtime-bundles.js";
+import type { EncounterRuntimeActorAsset } from "@openclinxr/asset-registry/runtime-bundles";
 
 // CONTRACTED: generatedActorPlacement gains a case input carrying per-actor authored offsets.
 // Current signature: generatedActorPlacement(actor, index, { scenarioId })
@@ -433,7 +433,7 @@ describe("The factory resolves actor placement from the case, not from the actor
     // Z is the discriminator because the default stretcher Z is -0.1, not 0, and the
     // clinic-knee-pain patient authored z: 0 would move it if leaked.
 
-    const { createEdChestPainRuntimeSceneManifest } = await import("../../../packages/openclinxr/asset-registry/src/runtime-bundles.js");
+    const { createEdChestPainRuntimeSceneManifest } = await import("@openclinxr/asset-registry/runtime-bundles");
     const manifest = createEdChestPainRuntimeSceneManifest({ scenarioId: "ed_chest_pain_priority_v1" });
 
     const edPatientPlacement = manifest.actorPlacements["patient_robert_hayes_v1"];

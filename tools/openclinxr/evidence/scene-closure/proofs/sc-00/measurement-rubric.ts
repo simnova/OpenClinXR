@@ -30,12 +30,12 @@
  */
 
 import {
-  FOOT_CONTACT_HEIGHT_METERS,
-} from "@openclinxr/asset-registry/approach-executor";
-import {
   STANDING_BODY_HEIGHT_METERS,
   STANDING_FOOTPRINT_RADIUS_METERS,
-} from "../../../../../../packages/openclinxr/asset-registry/src/bedside-clearance.js";
+} from "@openclinxr/asset-registry";
+import {
+  FOOT_CONTACT_HEIGHT_METERS,
+} from "@openclinxr/asset-registry/approach-executor";
 
 export const SCENE_CLOSURE_MEASUREMENT_RUBRIC_VERSION =
   "openclinxr.scene-closure-measurement-rubric.v1";

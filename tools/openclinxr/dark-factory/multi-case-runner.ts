@@ -49,6 +49,8 @@ import { access, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { generatedActorPlacement } from "@openclinxr/asset-registry/actor-placement";
+import type { EncounterRuntimeActorAsset } from "@openclinxr/asset-registry/runtime-bundles";
 import { resolveScenarioActorCast } from "@openclinxr/asset-registry/runtime-bundles";
 import {
   planEquipmentGenerate,
@@ -67,8 +69,6 @@ import {
 } from "@openclinxr/xr-asset-loading";
 import { resolveHumanoidVariantOrCastPath } from "@openclinxr/xr-scene";
 import { buildDeclaredEquipmentGeometry, buildStationEnvironment } from "@openclinxr/xr-station";
-import { generatedActorPlacement } from "../../../packages/openclinxr/asset-registry/src/actor-placement.js";
-import type { EncounterRuntimeActorAsset } from "../../../packages/openclinxr/asset-registry/src/runtime-bundles.js";
 import {
   resolveAnnyGarmentLayers,
   resolveHm08UpperGarment,
