@@ -28,13 +28,13 @@ import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { chromium, type Page } from "./lib/slotted-playwright.js";
-import { estimateUsdFromSplit } from "../../../packages/openclinxr/agent-loop/src/model-pricing.js";
+import { estimateUsdFromSplit } from "@openclinxr/agent-loop/model-pricing";
 import {
+  type PortlessDevServer,
   spawnPortlessDevServer,
   stopPortlessDevServer,
-  type PortlessDevServer,
 } from "./lib/portless-server.js";
+import { chromium, type Page } from "./lib/slotted-playwright.js";
 
 /** Identical to apps/ui-xr/public/_humanoid-studio/index.html MANIFEST (ids + glb). */
 const DEFAULT_MANIFEST = Object.freeze([

@@ -1,20 +1,20 @@
-import { existsSync, readFileSync } from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { gitEnvWithoutInheritedRepoVars } from "./worktree-base-freshness.js";
-import { sliceBriefPath } from "../../../packages/openclinxr/agent-loop/src/slice-team.js";
-import { selectNextBoardCard } from "./board-next-selector.js";
-import type { BoardIssue, BriefResult } from "./board-brief.js";
+import { sliceBriefPath } from "@openclinxr/agent-loop/slice-team";
 import {
+  type BothyFetch,
+  type BothyTokenStore,
   bothyBriefFromSlice,
   bothyDequeueEnabled,
   bothyTaskIdFromSliceId,
   selectNextBothyCard,
-  type BothyFetch,
-  type BothyTokenStore,
 } from "./board-bothy-dequeue.js";
+import type { BoardIssue, BriefResult } from "./board-brief.js";
+import { selectNextBoardCard } from "./board-next-selector.js";
+import { gitEnvWithoutInheritedRepoVars } from "./worktree-base-freshness.js";
 
 export const DEFAULT_OPENCLAW_RUN_NEXT_REPORT_PATH = ".openclinxr/openclaw/run-next-report.json";
 const DEFAULT_WATCHDOG_IDLE_MINUTES = 60;
@@ -340,8 +340,8 @@ function shellQuote(value: string): string {
   return `'${value.replace(/'/gu, "'\\''")}'`;
 }
 
-function isCleanGitStatus(gitStatusShort: string): boolean {
-  return gitStatusShort
+function isCleanGitStatus(gitStatusShortText: string): boolean {
+  return gitStatusShortText
     .split(/\r?\n/u)
     .map((line) => line.trim())
     .filter(Boolean)

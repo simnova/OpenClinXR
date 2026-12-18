@@ -104,6 +104,9 @@ importers:
       '@knip/language-server':
         specifier: 3.0.5
         version: 3.0.5
+      '@openclinxr/agent-loop':
+        specifier: workspace:*
+        version: link:packages/openclinxr/agent-loop
       '@openclinxr/api':
         specifier: workspace:*
         version: link:apps/api

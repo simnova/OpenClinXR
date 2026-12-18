@@ -13,6 +13,7 @@
  *   1 — hard errors (missing worktree/policy, git/copy failure)
  */
 
+import { execFileSync } from "node:child_process";
 import {
   copyFileSync,
   existsSync,
@@ -23,14 +24,13 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
-import { gitEnvWithoutInheritedRepoVars } from "./worktree-base-freshness.js";
-import { managedWorktreeRoot } from "./worktree-roots.js";
 import {
   getRepoRoleHarnessPolicy,
   pathMatchesAnyGlob,
-} from "../../../packages/openclinxr/agent-loop/src/role-harness-policy.js";
+} from "@openclinxr/agent-loop/role-harness-policy";
+import { gitEnvWithoutInheritedRepoVars } from "./worktree-base-freshness.js";
+import { managedWorktreeRoot } from "./worktree-roots.js";
 
 export const WORKTREE_PROMOTE_SCHEMA = "openclinxr.worktree-promote.v1" as const;
 

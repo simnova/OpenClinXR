@@ -172,6 +172,7 @@
     "@gltf-transform/extensions": "4.3.0",
     "@gltf-transform/functions": "4.3.0",
     "@knip/language-server": "3.0.5",
+    "@openclinxr/agent-loop": "workspace:*",
     "@openclinxr/api": "workspace:*",
     "@openclinxr/asset-registry": "workspace:*",
     "@openclinxr/capability-gateway": "workspace:*",

@@ -18,44 +18,44 @@
 
 import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, type Dirent } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { appendFileSync, type Dirent, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildRepoAgentSpawnPrompt } from "../../../packages/openclinxr/agent-loop/src/grok-repo-agent-spawn.js";
+import {
+  DONE_WHEN_RULE_VOCABULARY,
+  type DoneWhenEvalOptions,
+  evaluateDoneWhenRule,
+  isKnownDoneWhenRule,
+  partitionDoneWhen,
+  writeBaselineHashes,
+} from "@openclinxr/agent-loop/done-when-rules";
+import { buildRepoAgentSpawnPrompt } from "@openclinxr/agent-loop/grok-repo-agent-spawn";
 import {
   GROK_WORKER_FALLBACK_MODEL,
   GROK_WORKER_MODEL,
   getRepoRoleHarnessPolicy,
   resolveHarnessModelSpec,
-} from "../../../packages/openclinxr/agent-loop/src/role-harness-policy.js";
-import {
-  DONE_WHEN_RULE_VOCABULARY,
-  evaluateDoneWhenRule,
-  isKnownDoneWhenRule,
-  partitionDoneWhen,
-  writeBaselineHashes,
-  type DoneWhenEvalOptions,
-} from "../../../packages/openclinxr/agent-loop/src/done-when-rules.js";
-import type { DoneWhenCheck } from "../../../packages/openclinxr/agent-loop/src/slice-team.js";
-import { resolveSharedCoordinationPath } from "./coordination-root.js";
-import { sessionTimeSplit } from "./unified-time-split.js";
-import { shouldRefuseDispatch, type BreakerRow } from "./retry-circuit-breaker.js";
-import { classifyDeath } from "./death-reason.js";
-import { deriveHandoffState } from "./worker-handoff-state.js";
-import { commitWriteRoots } from "./commit-write-roots.js";
-import { assertLoopNotPaused } from "./loop-pause.js";
-import { assertProductLaneNotStarved, assertPulseMeasurementAlive } from "./product-lane-gate.js";
+} from "@openclinxr/agent-loop/role-harness-policy";
+import type { DoneWhenCheck } from "@openclinxr/agent-loop/slice-team";
+import { bothyTaskIdFromSliceId } from "./board-bothy-dequeue.js";
 import { setFactoryField } from "./board-cli.js";
-import { evaluateProofTargetsBeforeDispatch } from "./proof-target-preflight.js";
-import { provisionWorktreeAssetsSync } from "./worktree-asset-provisioning.js";
-import { ensureWorktreeBaseFresh, gitEnvWithoutInheritedRepoVars } from "./worktree-base-freshness.js";
-import { managedWorktreeRoot, resolveBaseRef } from "./worktree-roots.js";
 import {
   announceBothyClaimPresence as announceBothyDispatchPresence,
   startBothyClaimRenewal,
 } from "./bothy-claim-renewal.js";
-import { bothyTaskIdFromSliceId } from "./board-bothy-dequeue.js";
+import { commitWriteRoots } from "./commit-write-roots.js";
+import { resolveSharedCoordinationPath } from "./coordination-root.js";
+import { classifyDeath } from "./death-reason.js";
+import { assertLoopNotPaused } from "./loop-pause.js";
+import { assertProductLaneNotStarved, assertPulseMeasurementAlive } from "./product-lane-gate.js";
+import { evaluateProofTargetsBeforeDispatch } from "./proof-target-preflight.js";
+import { type BreakerRow, shouldRefuseDispatch } from "./retry-circuit-breaker.js";
+import { sessionTimeSplit } from "./unified-time-split.js";
+import { deriveHandoffState } from "./worker-handoff-state.js";
+import { provisionWorktreeAssetsSync } from "./worktree-asset-provisioning.js";
+import { ensureWorktreeBaseFresh, gitEnvWithoutInheritedRepoVars } from "./worktree-base-freshness.js";
+import { managedWorktreeRoot, resolveBaseRef } from "./worktree-roots.js";
 
 /**
  * Derives the bare taskId for BothyBoard calls from a slice id.
@@ -1506,8 +1506,7 @@ function pidAlive(pid: number): boolean {
  * Claim renewal lives in bothy-claim-renewal.ts so harness-native spawns can run it without
  * dispatch(). dispatch keeps the historic name working via this re-export.
  */
-export { announceBothyClaimPresence as announceBothyDispatchPresence } from "./bothy-claim-renewal.js";
-export { startBothyClaimRenewal } from "./bothy-claim-renewal.js";
+export { announceBothyClaimPresence as announceBothyDispatchPresence, startBothyClaimRenewal } from "./bothy-claim-renewal.js";
 
 export async function dispatch(repoRoot: string, options: DispatchOptions): Promise<DispatchLedgerEntry> {
   assertSafeEnvironment(process.env);

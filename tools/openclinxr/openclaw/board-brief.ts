@@ -1,4 +1,4 @@
-import { parseRunArgv, partitionDoneWhen } from "../../../packages/openclinxr/agent-loop/src/done-when-rules.js";
+import { parseRunArgv, partitionDoneWhen } from "@openclinxr/agent-loop/done-when-rules";
 
 /**
  * Board → brief: the missing direction.
@@ -295,8 +295,8 @@ export function malformedPathTargets(rules: readonly string[]): string[] {
   return bad;
 }
 
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join, isAbsolute, relative } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { isAbsolute, join, relative } from "node:path";
 
 
 /**

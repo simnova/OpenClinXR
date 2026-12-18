@@ -1,30 +1,30 @@
-import { access, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { access, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import {
   buildGrokRepoAgentSpawnSpec,
   resolveGrokSpawnSurfaceForPolicy,
-} from "../../../packages/openclinxr/agent-loop/src/grok-repo-agent-spawn.js";
-import { getRepoRoleHarnessPolicy } from "../../../packages/openclinxr/agent-loop/src/role-harness-policy.js";
-import {
-  assertWriterIsolation,
-  buildParentSpawnChecklist,
-} from "../../../packages/openclinxr/agent-loop/src/spawn-isolation.js";
+} from "@openclinxr/agent-loop/grok-repo-agent-spawn";
+import { getRepoRoleHarnessPolicy } from "@openclinxr/agent-loop/role-harness-policy";
 import {
   buildTeamSpawnReport,
   formatTeamSpawnBrief,
   materializeBriefFromTemplate,
+  type SliceBrief,
+  type SliceHandoff,
+  type SliceTeamTemplate,
   sliceBriefPath,
   sliceHandoffPath,
   sliceRootDir,
   verifySliceBrief,
-  type SliceBrief,
-  type SliceHandoff,
-  type SliceTeamTemplate,
-} from "../../../packages/openclinxr/agent-loop/src/slice-team.js";
+} from "@openclinxr/agent-loop/slice-team";
 import {
-  DEFAULT_BOARD_REPO,
+  assertWriterIsolation,
+  buildParentSpawnChecklist,
+} from "@openclinxr/agent-loop/spawn-isolation";
+import {
   appendBoardStatusDirective,
   cmdSliceOpen,
+  DEFAULT_BOARD_REPO,
 } from "./board-cli.js";
 
 const repoRoot = process.cwd();

@@ -8,6 +8,36 @@
       "openclinxr-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./done-when-rules": {
+      "openclinxr-source": "./src/done-when-rules-entry.ts",
+      "types": "./dist/done-when-rules-entry.d.ts",
+      "default": "./dist/done-when-rules-entry.js"
+    },
+    "./slice-team": {
+      "openclinxr-source": "./src/slice-team-entry.ts",
+      "types": "./dist/slice-team-entry.d.ts",
+      "default": "./dist/slice-team-entry.js"
+    },
+    "./role-harness-policy": {
+      "openclinxr-source": "./src/role-harness-policy-entry.ts",
+      "types": "./dist/role-harness-policy-entry.d.ts",
+      "default": "./dist/role-harness-policy-entry.js"
+    },
+    "./grok-repo-agent-spawn": {
+      "openclinxr-source": "./src/grok-repo-agent-spawn-entry.ts",
+      "types": "./dist/grok-repo-agent-spawn-entry.d.ts",
+      "default": "./dist/grok-repo-agent-spawn-entry.js"
+    },
+    "./spawn-isolation": {
+      "openclinxr-source": "./src/spawn-isolation-entry.ts",
+      "types": "./dist/spawn-isolation-entry.d.ts",
+      "default": "./dist/spawn-isolation-entry.js"
+    },
+    "./model-pricing": {
+      "openclinxr-source": "./src/model-pricing-entry.ts",
+      "types": "./dist/model-pricing-entry.d.ts",
+      "default": "./dist/model-pricing-entry.js"
     }
   },
   "scripts": {

@@ -1,23 +1,23 @@
 #!/usr/bin/env tsx
 import { execFileSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
-import { acquireIntegrationLock, releaseIntegrationLock, renewIntegrationLock } from "./integration-lock.js";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { resolveSharedCoordinationPath } from "./coordination-root.js";
-import { gitEnvWithoutInheritedRepoVars } from "./worktree-base-freshness.js";
-import { loadTrustedBrief, readSessions, trustedSliceDir } from "./dispatch-worker.js";
+import { parseRunArgv } from "@openclinxr/agent-loop/done-when-rules";
 import {
   DEFAULT_BOARD_REPO,
   defaultGhRunner,
+  type GhCommandRunner,
   resolveIssueNumberForSlice,
   setFactoryField,
   stripAnsi,
-  type GhCommandRunner,
 } from "./board-cli.js";
-import { stagedTreeHash, writeGateReport } from "./integrate-gate.js";
-import { runMergeKill, type KillFinding, type MergeKillReport } from "./merge-kill.js";
+import { resolveSharedCoordinationPath } from "./coordination-root.js";
 import { classifyDiff } from "./diff-class-policy.js";
-import { parseRunArgv } from "../../../packages/openclinxr/agent-loop/src/done-when-rules.js";
+import { loadTrustedBrief, readSessions, trustedSliceDir } from "./dispatch-worker.js";
+import { stagedTreeHash, writeGateReport } from "./integrate-gate.js";
+import { acquireIntegrationLock, releaseIntegrationLock, renewIntegrationLock } from "./integration-lock.js";
+import { type KillFinding, type MergeKillReport, runMergeKill } from "./merge-kill.js";
+import { gitEnvWithoutInheritedRepoVars } from "./worktree-base-freshness.js";
 
 /**
  * The land boundary — the only supported way work reaches main.

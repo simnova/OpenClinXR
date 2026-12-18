@@ -19,14 +19,14 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { gitEnvWithoutInheritedRepoVars } from "./worktree-base-freshness.js";
 import {
   evaluateDoneWhenRule,
   partitionDoneWhen,
-} from "../../../packages/openclinxr/agent-loop/src/done-when-rules.js";
-import type { DoneWhenCheck } from "../../../packages/openclinxr/agent-loop/src/slice-team.js";
+} from "@openclinxr/agent-loop/done-when-rules";
+import type { DoneWhenCheck } from "@openclinxr/agent-loop/slice-team";
 import { resolveSharedCoordinationPath } from "./coordination-root.js";
 import { loadTrustedBrief, trustedSliceDir } from "./dispatch-worker.js";
+import { gitEnvWithoutInheritedRepoVars } from "./worktree-base-freshness.js";
 
 export type ContractVerifyReport = {
   schemaVersion: "openclinxr.contract-verify.v1";

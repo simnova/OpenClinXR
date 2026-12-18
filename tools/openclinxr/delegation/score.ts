@@ -15,7 +15,7 @@
 import { appendFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { estimateUsdFromSplit } from "../../../packages/openclinxr/agent-loop/src/model-pricing.js";
+import { estimateUsdFromSplit } from "@openclinxr/agent-loop/model-pricing";
 
 const LEDGER = ".openclinxr/delegation/delegation-ledger.jsonl";
 
