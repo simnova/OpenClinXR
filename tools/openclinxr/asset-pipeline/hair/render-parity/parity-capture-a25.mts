@@ -40,6 +40,11 @@ const ENV_SEED = process.env.A25_ENV_SEED ? parseInt(process.env.A25_ENV_SEED, 1
 if (!Number.isInteger(ENV_SEED) || ENV_SEED < 0) throw new Error("A25_ENV_SEED must be a non-negative integer");
 const LOBE_COUNT = process.env.A25_LOBE_COUNT ? parseInt(process.env.A25_LOBE_COUNT, 10) : 0;
 if (!Number.isInteger(LOBE_COUNT) || LOBE_COUNT < 0) throw new Error("A25_LOBE_COUNT must be a non-negative integer");
+// A31: transport mode tokens in MODE (a31combined|a31secondary|a31geometric|a31forward).
+const TRANSPORT_MODE: string | undefined = MODE.includes("a31combined") ? "combined"
+  : MODE.includes("a31secondary") ? "secondary-only"
+  : MODE.includes("a31geometric") ? "geometric"
+  : MODE.includes("a31forward") ? "forward" : undefined;
 const BUNDLE_FIXTURE = process.env.A25_BUNDLE_FIXTURE === "1";
 const HIDE_BODY_ONLY = process.env.A27_HIDE_BODY_ONLY === "1";
 const BLACK_BG = process.env.A27_BLACK_BG === "1";
@@ -106,6 +111,7 @@ try {
         selfShadow: !MODE.includes("noshadow"),
         transmission: !MODE.includes("notrans"),
         clusterVisibility: MODE.includes("cluster"),
+        ...(TRANSPORT_MODE ? { transportMode: TRANSPORT_MODE } : {}),
         hideBody: HIDE_BODY_ONLY || BUNDLE_FIXTURE,
         blackBackground: BLACK_BG,
         freezeGuides: true,
@@ -136,6 +142,8 @@ try {
         selfShadow: !MODE.includes("noshadow"),
         transmission: !MODE.includes("notrans"),
         geometricVisibility: MODE.includes("geometric"),
+        ...(TRANSPORT_MODE ? { transportMode: TRANSPORT_MODE } : {}),
+        odViewDebug: MODE.includes("odprobe"),
         flatHair: MODE.includes("mask"),
         reverseOrder: MODE.includes("reverse"),
       };
@@ -210,6 +218,10 @@ try {
       if (MODE.startsWith("appmask")) {
         await page.evaluate(`(()=>{const root=window.__openClinXrIsolatedSceneRoot;root.traverse(o=>{if(o.isMesh&&o.material?.uniforms?.uDebugModeAdv)o.material.uniforms.uDebugModeAdv.value=11})})()`);
       }
+      if (MODE.includes("odprobe")) {
+        // A31 S1 GPU OD probe: runtime debug mode 5 = 1-exp(-advOd(view)*0.35).
+        await page.evaluate(`(()=>{const root=window.__openClinXrIsolatedSceneRoot;root.traverse(o=>{if(o.isMesh&&o.material?.uniforms?.uDebugModeAdv)o.material.uniforms.uDebugModeAdv.value=5})})()`);
+      }
       if (MODE.startsWith("advanced") || MODE.startsWith("appadvanced") || MODE.startsWith("appmask") || MODE === "calib-card") {
         // A23: scene-linear half frame (pre-AgX native reconstruction target).
         const linear = await page.evaluate(`(()=>{
@@ -224,7 +236,7 @@ try {
         await writeFile(path.join(outDir, `linear-${tag}.halfbin`), bytes);
         await writeFile(path.join(outDir, `linear-${tag}.json`), JSON.stringify({ width: linear.width, height: linear.height, byteLength: linear.byteLength, format: "RGBA half-float bits, top-origin rows, scene-linear pre-AgX", sha256: createHash("sha256").update(bytes).digest("hex") }, null, 1));
         console.log("linear", tag, linear.width, linear.height, linear.byteLength);
-        if (MODE.startsWith("appmask")) {
+        if (MODE.startsWith("appmask") || MODE.includes("odprobe")) {
           await page.evaluate(`(()=>{const root=window.__openClinXrIsolatedSceneRoot;root.traverse(o=>{if(o.isMesh&&o.material?.uniforms?.uDebugModeAdv)o.material.uniforms.uDebugModeAdv.value=0});window.__openClinXrIsolatedRenderFrame?.()})()`);
         }
       }

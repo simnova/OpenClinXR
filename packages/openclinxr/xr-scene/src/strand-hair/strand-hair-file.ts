@@ -484,6 +484,12 @@ export type HairOcclusion = {
   densityMin: [number, number, number];
   /** A30: conservative accounting for the raw grid (m^2 length*diameter). */
   densityRawStats: ConservativeDensityStats;
+  /**
+   * A31 S1: |det(groom 3x3)| used to convert deposited world-metre weights
+   * into stored kappa (1 / (vol_local*det)); 1 when no groom transform was
+   * supplied (legacy local bake). World integral = sum(densityRaw)*cell^3*det.
+   */
+  densityWorldDet: number;
 };
 
 /** Beer-Lambert extinction scale applied to the baked occlusion volume. */
@@ -503,7 +509,10 @@ export const OCCLUSION_MAX_CELLS = 160;
  */
 export const OCCLUSION_SAMPLES = 12000;
 /** A30: padding (fine cells) around the projected drawn-point bbox of the raw grid. */
-export const DENSITY_RAW_PAD_CELLS = 3;
+/** A31 S1: padding is now ONE 5 mm cell, the shared convention with the harness density grid (cellM 0.005, pad 1). */
+export const DENSITY_RAW_PAD_CELLS = 1;
+/** A31 S1: shared raw density cell (m) in the consumer frame — harness and runtime identical. */
+export const DENSITY_RAW_CELL_M = 0.005;
 /** Segments sampled per strand when accumulating optical density. */
 const OCCLUSION_STRAND_SAMPLES = 64;
 /** Visual ribbons may be wider than a physical fibre; do not turn that styling width into extra extinction. */
@@ -613,6 +622,7 @@ export function bakeHairOcclusion(
   data: StrandHairData,
   guidesOverride?: Float32Array,
   rawProjection?: HairOcclusionRawProjection,
+  opts?: { groomMatrixWorld?: ArrayLike<number> | undefined },
 ): HairOcclusion {
   if (guidesOverride && guidesOverride.length !== data.guides.length) {
     fail(`guides override length ${guidesOverride.length} != guide floats ${data.guides.length}`);
@@ -631,9 +641,13 @@ export function bakeHairOcclusion(
   // A30: the raw grid is filled by a SEPARATE pass below (conservative
   // deposition of every drawn strand at its LOD0 nodes, projected endpoints,
   // padded bbox) — the legacy coarse deposit here is unchanged.
-  const densityCell = cell / 3;
+  // A31 S1: the raw grid now uses the SHARED 5 mm convention (harness
+  // computePointOpticalDepth cellM) instead of cell/3, so both consumers
+  // raymarch the same cell/step/origin/filter field. `cell` above remains
+  // the legacy coarse-grid cell only.
+  let densityCell = DENSITY_RAW_CELL_M;
   const vol = cell * cell * cell;
-  const volFine = densityCell * densityCell * densityCell;
+  let volFine = densityCell * densityCell * densityCell;
   const at = (x: number, y: number, z: number): number => (z * ny + y) * nx + x;
   const deposit = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, w: number): void => {
     const len = Math.hypot(bx - ax, by - ay, bz - az);
@@ -733,6 +747,7 @@ export function bakeHairOcclusion(
   let rhoRaw = new Float32Array(1);
   let densityMin: [number, number, number] = [min[0] as number, min[1] as number, min[2] as number];
   let fnx = 1, fny = 1, fnz = 1;
+  let densityWorldDet = 1;
   {
     const guideSource = !lod0 || lod0.source === 1;
     const rawStrands = guideSource ? data.guideCount : lod0.strands;
@@ -769,22 +784,66 @@ export function bakeHairOcclusion(
           if ((p[2] as number) > bMaxZ) bMaxZ = p[2] as number;
         }
       }
+      // Grow the shared cell only to respect the same 4M-cell cap the shared
+      // density builder uses (never for the shipped grooms).
+      for (;;) {
+        fnx = Math.max(1, Math.ceil((bMaxX - bMinX) / densityCell) + 1 + DENSITY_RAW_PAD_CELLS * 2);
+        fny = Math.max(1, Math.ceil((bMaxY - bMinY) / densityCell) + 1 + DENSITY_RAW_PAD_CELLS * 2);
+        fnz = Math.max(1, Math.ceil((bMaxZ - bMinZ) / densityCell) + 1 + DENSITY_RAW_PAD_CELLS * 2);
+        if (fnx * fny * fnz <= 4_000_000) break;
+        densityCell *= 1.25;
+      }
+      volFine = densityCell * densityCell * densityCell;
       const pad = DENSITY_RAW_PAD_CELLS * densityCell;
       densityMin = [bMinX - pad, bMinY - pad, bMinZ - pad];
-      fnx = Math.max(1, Math.ceil((bMaxX - bMinX) / densityCell) + 1 + DENSITY_RAW_PAD_CELLS * 2);
-      fny = Math.max(1, Math.ceil((bMaxY - bMinY) / densityCell) + 1 + DENSITY_RAW_PAD_CELLS * 2);
-      fnz = Math.max(1, Math.ceil((bMaxZ - bMinZ) / densityCell) + 1 + DENSITY_RAW_PAD_CELLS * 2);
       rhoRaw = new Float32Array(fnx * fny * fnz);
       const gridSpec: DensityGridSpec = { min: densityMin, cell: densityCell, nx: fnx, ny: fny, nz: fnz };
+      // A31 S1: with a groom transform, positions are deposited in the local
+      // grid cells but LENGTHS are world-metre (|M*d|) and diameters are the
+      // canonical-export diameters — exactly the harness world deposition.
+      // Stored kappa = world weight / (local cell volume * |det M|) is the
+      // world-frame kappa of the corresponding world cell; the shader
+      // integrates it over world step lengths (|M*Lh| * local step).
+      let worldDet = 1;
+      let m3: number[] | null = null;
+      if (opts?.groomMatrixWorld) {
+        const m = opts.groomMatrixWorld;
+        if (m.length !== 16) fail(`groomMatrixWorld length ${m.length} != 16 — refusing`);
+        for (let i = 0; i < 16; i++) if (!Number.isFinite(m[i] as number)) fail(`groomMatrixWorld[${i}] not finite — refusing`);
+        m3 = [m[0] as number, m[1] as number, m[2] as number, m[4] as number, m[5] as number, m[6] as number, m[8] as number, m[9] as number, m[10] as number];
+        const det = (m3[0] as number) * ((m3[4] as number) * (m3[8] as number) - (m3[5] as number) * (m3[7] as number))
+          - (m3[3] as number) * ((m3[1] as number) * (m3[8] as number) - (m3[2] as number) * (m3[7] as number))
+          + (m3[6] as number) * ((m3[1] as number) * (m3[5] as number) - (m3[2] as number) * (m3[4] as number));
+        if (!Number.isFinite(det) || Math.abs(det) < 1e-12) fail(`groomMatrixWorld determinant ${String(det)} degenerate — refusing`);
+        worldDet = Math.abs(det);
+        densityWorldDet = worldDet;
+      }
       for (let c = 0; c < rawStrands; c++) {
         for (let k = 0; k < rawSegments; k++) {
           const oa = (c * ptsPer + k) * 3;
           const ob = oa + 3;
+          let dA = diameterAt(c, k / rawSegments);
+          let dB = diameterAt(c, (k + 1) / rawSegments);
+          let valueScale = 1 / volFine;
+          if (m3) {
+            const dx = (cache[ob] as number) - (cache[oa] as number);
+            const dy = (cache[ob + 1] as number) - (cache[oa + 1] as number);
+            const dz = (cache[ob + 2] as number) - (cache[oa + 2] as number);
+            const lenL = Math.hypot(dx, dy, dz);
+            if (lenL > 0) {
+              const wx = (m3[0] as number) * dx + (m3[3] as number) * dy + (m3[6] as number) * dz;
+              const wy = (m3[1] as number) * dx + (m3[4] as number) * dy + (m3[7] as number) * dz;
+              const wz = (m3[2] as number) * dx + (m3[5] as number) * dy + (m3[8] as number) * dz;
+              const ratio = Math.hypot(wx, wy, wz) / lenL;
+              dA *= ratio; dB *= ratio;
+            }
+            valueScale = 1 / (volFine * worldDet);
+          }
           const res = depositSegmentConservative(rhoRaw, gridSpec,
             [cache[oa] as number, cache[oa + 1] as number, cache[oa + 2] as number],
             [cache[ob] as number, cache[ob + 1] as number, cache[ob + 2] as number],
-            diameterAt(c, k / rawSegments), diameterAt(c, (k + 1) / rawSegments),
-            { sampleStep: densityCell * 0.5, valueScale: 1 / volFine });
+            dA, dB,
+            { sampleStep: densityCell * 0.5, valueScale });
           rawStats.rawWeight += res.rawWeight;
           rawStats.depositedWeight += res.depositedWeight;
           rawStats.escapedWeight += res.escapedWeight;
@@ -858,5 +917,6 @@ export function bakeHairOcclusion(
     }
   }
   return { nx, ny, nz, min, cell, plus, minus, plusExcl, minusExcl, densityRaw: rhoRaw,
-    densityNx: fnx, densityNy: fny, densityNz: fnz, densityCell, densityMin, densityRawStats: rawStats };
+    densityNx: fnx, densityNy: fny, densityNz: fnz, densityCell, densityMin, densityRawStats: rawStats,
+    densityWorldDet };
 }

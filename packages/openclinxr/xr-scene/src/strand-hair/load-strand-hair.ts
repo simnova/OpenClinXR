@@ -14,6 +14,7 @@ import type { Object3D, Texture } from "three";
 import { buildAdvancedEnvData } from "./advanced-env.js";
 import { attachStrandHair, type StrandHairAttachment } from "./attach-strand-hair.js";
 import { sha256Hex, validateHairPigment } from "./fibre-material.js";
+import { parseTransportMode } from "./hair-multiple-scattering.js";
 import { requestedHairShading } from "./hair-shading-request.js";
 import type { AdvancedEnvData, StrandHairShading } from "./strand-hair.js";
 
@@ -131,6 +132,11 @@ export async function loadStrandHair(
         : params.get("hairPhysicalWidth") === "0" ? false : undefined,
       resolvedSampling,
       resolvedScale,
+      // A31: ?hairTransport=forward|geometric|secondary-only|combined
+      // (default combined in advanced; absent param = undefined default).
+      transportMode: params.get("hairTransport") !== null
+        ? parseTransportMode(params.get("hairTransport"))
+        : undefined,
       actorId: options.actorId,
       glbKey: actorFile,
       pigment,

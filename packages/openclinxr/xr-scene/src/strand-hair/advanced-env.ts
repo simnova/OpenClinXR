@@ -72,5 +72,7 @@ export async function buildAdvancedEnvData(
     totalLuminanceIntegral: samples.totalLuminanceIntegral,
     seed,
     clusterDirs: samples.clusterDirs.slice(0, 4) as [number, number, number][],
+    sampleDirs: samples.dirs,
+    sampleWeightsRgb: samples.weightsRgb,
   };
 }
