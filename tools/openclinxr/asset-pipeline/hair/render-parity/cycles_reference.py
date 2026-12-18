@@ -9,11 +9,15 @@ parity format ({"cameras": {name: {position, target, up, vfovDeg,
 resolution, near, far}}} in three-space), canonical CXRC binary.
 
 Outputs per camera: AgX beauty PNG16 + scene-linear EXR (per seed), flat-ID
-mask PNG (1 spp, BOX) and hair-only coverage mask PNG (64 spp, Gaussian
-1.5, body meshes hidden, hair curves backface/occlusion depth-tested
-against nothing else — body occlusion for the mask is carried by the
-flat-ID pass where the body is present). Plus manifest.json with hashes,
-camera matrices, settings and timings.
+mask PNG (1 spp, BOX) and matched linear coverage (A23: 64 spp, Gaussian
+1.5, white unlit fibres over a BLACK OPAQUE retained body/clothing with
+body depth, black background; brows/lashes/card hair/scalp excluded by
+hiding; saved as linear EXR + float .npy from the Render Result).
+Plus manifest.json with hashes, camera matrices, settings and timings.
+
+A23: hair geometry is native Blender hair curves (bpy.data.hair_curves,
+point positions + point radii set explicitly), not beveled CURVE tubes.
+The canonical segment nodes are the curve points verbatim.
 
 Differences from the three.js advanced model (documented, not fitted):
 Cycles does full path-traced scattering + self-shadowing + shadowing of
@@ -134,6 +138,7 @@ def main():
     p.add_argument("--ior", type=float, default=1.55)
     p.add_argument("--device", choices=["cpu"], default="cpu")
     p.add_argument("--skip-masks", action="store_true")
+    p.add_argument("--coverage-only", action="store_true", help="A23 rerun helper: skip beauty renders (files already exist)")
     args = p.parse_args(argv)
     import numpy as np
 
@@ -246,21 +251,41 @@ def main():
     set_in(hb, "Coat", 0.0); set_in(hb, "IOR", float(args.ior))
     set_in(hb, "Aspect Ratio", 0.85); set_in(hb, "Offset", 0.03490658476948738)
     hnt.links.new(hb.outputs["BSDF"], outn.inputs["Surface"])
-    cu = bpy.data.curves.new("A22_STRAND_HAIR", "CURVE")
-    cu.dimensions = "3D"; cu.resolution_u = 1; cu.bevel_depth = 1.0; cu.bevel_resolution = 2
-    cu.use_fill_caps = True
-    if hasattr(cu, "radius_min"):
-        cu.radius_min = 0.0
+    # A23: native hair curves (same construction as
+    # tools/openclinxr/hair-groom/strands/_blender_render.py:build_strand_hair).
+    cu = bpy.data.hair_curves.new("A23_STRAND_HAIR")
     NP = can["pointsPerChild"]
+    NC = int(pts_b.shape[0])
     t0 = time.time()
-    for s in range(pts_b.shape[0]):
-        sp = cu.splines.new("POLY"); sp.points.add(NP - 1)
-        co = np.ones((NP, 4)); co[:, :3] = pts_b[s]
-        sp.points.foreach_set("co", co.ravel().tolist())
-        sp.points.foreach_set("radius", can["radius"][s].tolist())
-    log(f"CURVES_BUILT {pts_b.shape[0]} splines x {NP} pts in {time.time()-t0:.1f}s")
-    hair_obj = bpy.data.objects.new("A22_STRAND_HAIR", cu); sc.collection.objects.link(hair_obj)
+    cu.add_curves([NP] * NC)
+    cu.attributes["position"].data.foreach_set(
+        "vector", np.ascontiguousarray(pts_b, dtype=np.float32).ravel())
+    if "radius" in cu.attributes:
+        cu.attributes["radius"].data.foreach_set(
+            "value", np.ascontiguousarray(can["radius"], dtype=np.float32).ravel())
+    else:
+        rattr = cu.attributes.new("radius", "FLOAT", "POINT")
+        rattr.data.foreach_set(
+            "value", np.ascontiguousarray(can["radius"], dtype=np.float32).ravel())
+    hair_obj = bpy.data.objects.new("A23_STRAND_HAIR", cu); sc.collection.objects.link(hair_obj)
     cu.materials.append(mat)
+    # verify object type / curve count / point attributes (A23 G2)
+    _pos = cu.attributes["position"].data
+    _rad = cu.attributes["radius"].data
+    hair_verify = {
+        "objectType": hair_obj.type,
+        "dataType": type(cu).__name__,
+        "curveCount": int(len(cu.curves)) if hasattr(cu, "curves") else -1,
+        "pointsPerCurveExpected": int(NP),
+        "positionPointCount": int(len(_pos)),
+        "radiusPointCount": int(len(_rad)),
+        "radiusFirst": float(_rad[0].value),
+        "radiusMean": float(np.mean(can["radius"])),
+        "positionFirst": [float(v) for v in _pos[0].vector],
+        "canonicalFirstPointBlender": [float(v) for v in pts_b[0, 0]],
+    }
+    log(f"HAIR_VERIFY {hair_verify}")
+    log(f"CURVES_BUILT {NC} native hair curves x {NP} pts in {time.time()-t0:.1f}s")
     if getattr(cu, "render_cycles", None) is not None:
         rc = cu.render_cycles
         for attr, val in (("use_simplify_subdivision", False), ("use_simplify_bevel", False), ("use_simplify_caps", False)):
@@ -275,7 +300,7 @@ def main():
             sc.render.image_settings.file_format = "OPEN_EXR"; sc.render.image_settings.color_depth = "32"
             bpy.data.images["Render Result"].save_render(str(exr_path))
 
-    for seed in seeds:
+    for seed in ([] if args.coverage_only else seeds):
         sc.cycles.samples = int(args.samples); sc.cycles.seed = int(seed)
         for name in cam_names:
             rec = cams_doc["cameras"][name]; w, h = rec.get("resolution", [1280, 1000])
@@ -298,7 +323,7 @@ def main():
             nt2.links.new(em.outputs["Emission"], nt2.nodes.get("Material Output").inputs["Surface"])
             emit[cat] = m
         swap = []
-        for o in [x for x in bpy.data.objects if x.type in ("MESH", "CURVE")]:
+        for o in [x for x in bpy.data.objects if x.type in ("MESH", "CURVE", "CURVES")]:
             if o.hide_render and o is not hair_obj:
                 continue
             for slot in o.material_slots:
@@ -334,34 +359,76 @@ def main():
         for slot, m in swap:
             slot.material = m
         sc.world = world; vs.view_transform = "AgX"
-        # hair-only coverage (white emission, body hidden, default Gaussian filter)
-        white = bpy.data.materials.new("A22_COV_WHITE"); white.use_nodes = True
-        nt3 = white.node_tree; b3 = nt3.nodes.get("Principled BSDF")
-        if b3:
-            nt3.nodes.remove(b3)
-        e3 = nt3.nodes.new("ShaderNodeEmission"); e3.inputs["Color"].default_value = (1, 1, 1, 1); e3.inputs["Strength"].default_value = 1.0
-        nt3.links.new(e3.outputs["Emission"], nt3.nodes.get("Material Output").inputs["Surface"])
+        # A23 matched coverage: white unlit fibres, BLACK OPAQUE retained
+        # body/clothing (body depth occludes strands behind it, as in
+        # three.js), black background; brows/lashes/card hair excluded by
+        # hiding. Same canonical geometry + camera as beauty. Linear float
+        # coverage preserved (EXR + Render Result .npy), no display-space
+        # thresholding anywhere downstream.
+        def emission_mat(name, rgb):
+            m = bpy.data.materials.new(name); m.use_nodes = True
+            nt = m.node_tree; b = nt.nodes.get("Principled BSDF")
+            if b:
+                nt.nodes.remove(b)
+            e = nt.nodes.new("ShaderNodeEmission")
+            e.inputs["Color"].default_value = (rgb[0], rgb[1], rgb[2], 1.0)
+            e.inputs["Strength"].default_value = 1.0
+            nt.links.new(e.outputs["Emission"], nt.nodes.get("Material Output").inputs["Surface"])
+            return m
+        white = emission_mat("A23_COV_WHITE", (1, 1, 1))
+        blackm = emission_mat("A23_COV_BLACKBODY", (0, 0, 0))
         saved = hair_obj.data.materials[0] if hair_obj.data.materials else None
         hair_obj.data.materials.clear(); hair_obj.data.materials.append(white)
         hidden_now = []
+        body_swap = []
+        cov_hidden_names = []
         for o in imported:
-            if o.type == "MESH" and not o.hide_render:
-                o.hide_render = True; hidden_now.append(o)
+            if o.type != "MESH" or o.hide_render:
+                continue
+            mats = [s.material.name if s.material else "" for s in o.material_slots]
+            if any(("eyebrow" in m or "eyelash" in m or m == SUBJECTS[subject]["cardhair"]) for m in mats) or "eyebrow" in o.name.lower() or "eyelash" in o.name.lower():
+                o.hide_render = True; hidden_now.append(o); cov_hidden_names.append(o.name)
+                continue
+            for slot in o.material_slots:
+                body_swap.append((slot, slot.material)); slot.material = blackm
         for co in cam_objs.values():
             co.hide_render = True
         sc.cycles.samples = 64; sc.cycles.seed = 0; sc.cycles.use_denoising = False
+        sc.cycles.use_adaptive_sampling = False
         if hasattr(sc.cycles, "filter_width"):
             sc.cycles.filter_width = 1.5
         sc.cycles.pixel_filter_type = "GAUSSIAN"
         vs.view_transform = "Standard"; sc.world = black
+        cov_stats = {}
         for name in cam_names:
             rec = cams_doc["cameras"][name]; w, h = rec.get("resolution", [1280, 1000])
             sc.render.resolution_x, sc.render.resolution_y = w, h; sc.render.resolution_percentage = 100
             sc.camera = cam_objs[name]; bpy.context.view_layer.update()
-            bpy.ops.render.render()
+            t0 = time.time(); bpy.ops.render.render(); dt = time.time() - t0
+            timings[f"coverage_{name}"] = dt
             sc.render.image_settings.file_format = "PNG"; sc.render.image_settings.color_mode = "RGB"; sc.render.image_settings.color_depth = "16"
             cp = out / "masks" / f"{name}-cov.png"; bpy.data.images["Render Result"].save_render(str(cp))
-            log(f"COV {cp}")
+            sc.render.image_settings.file_format = "OPEN_EXR"; sc.render.image_settings.color_depth = "32"
+            ep = out / "masks" / f"{name}-cov.exr"; bpy.data.images["Render Result"].save_render(str(ep))
+            # A23 fix: Render Result .pixels is empty in this Blender build
+            # after render() (observed size 0); reload the just-written EXR
+            # (verified readable) and take scene-linear pixels from it.
+            # Blender image pixels are bottom-up -> flip to top-origin .npy.
+            chk = bpy.data.images.load(str(ep))
+            px = np.array(chk.pixels[:], dtype=np.float64).reshape(h, w, 4)
+            bpy.data.images.remove(chk)
+            cov = np.flipud(px[:, :, 0]).astype(np.float32)
+            np.save(str(out / "masks" / f"{name}-cov.npy"), cov)
+            cov_stats[name] = {
+                "integrated": float(cov.sum()), "mean": float(cov.mean()),
+                "max": float(cov.max()), "fracGt0.5": float((cov > 0.5).mean()),
+                "exrPxMeanR": float(px[:, :, 0].mean()),
+                "seconds": float(dt),
+            }
+            log(f"COV {name} {cov_stats[name]}")
+            log(f"COV_FILES {cp} {ep}")
+        for slot, m in body_swap:
+            slot.material = m
         for o in hidden_now:
             o.hide_render = False
         hair_obj.data.materials.clear()
@@ -383,6 +450,10 @@ def main():
                          "radialRoughness": float(args.radial_roughness), "ior": float(args.ior),
                          "aspectRatio": 0.85, "offsetRad": 0.03490658476948738, "coat": 0.0},
         "cameras": cam_records, "hiddenCardhair": hidden_cards,
+        "hairObjectVerification": hair_verify,
+        "coveragePass": "A23 matched: white emission fibres, black opaque retained body/clothing, black bg, brows/lashes/cardhair hidden, 64spp Gaussian1.5 seed0, linear EXR + cov.npy (top-origin, Render Result R flipped)",
+        "coverageStats": cov_stats if not args.skip_masks else {},
+        "coverageHiddenMeshes": cov_hidden_names if not args.skip_masks else [],
         "hdriBrightest": brightest, "maskPixelCounts": mask_counts,
         "timingsSeconds": timings, "totalWallSeconds": time.time() - t_all,
         "blenderVersion": bpy.app.version_string,

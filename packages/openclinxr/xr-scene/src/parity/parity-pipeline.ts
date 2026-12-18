@@ -49,7 +49,31 @@ export type ParityPipeline = {
   renderFrame: () => void;
   readback: PipelineReadback;
   dispose: () => void;
+  /**
+   * A23: scene-linear half-float frame (top-origin rows, RGBA uint16 half
+   * bits) from the last SSAA reconstruction target — the native-resolution
+   * linear image before the AgX screen pass. Null for pipelines without an
+   * offscreen linear target (direct/composer paths).
+   */
+  readLinearHalfFrame?: () => { width: number; height: number; data: Uint16Array } | null;
 };
+
+function readHalfTargetTopOrigin(
+  renderer: WebGLRenderer,
+  target: WebGLRenderTarget,
+): { width: number; height: number; data: Uint16Array } {
+  const w = target.width;
+  const h = target.height;
+  const raw = new Uint16Array(w * h * 4);
+  renderer.readRenderTargetPixels(target, 0, 0, w, h, raw);
+  // GL rows are bottom-origin; flip to top-origin to match canvas screenshots.
+  const flipped = new Uint16Array(w * h * 4);
+  const rowFloats = w * 4;
+  for (let y = 0; y < h; y++) {
+    flipped.set(raw.subarray((h - 1 - y) * rowFloats, (h - y) * rowFloats), y * rowFloats);
+  }
+  return { width: w, height: h, data: flipped };
+}
 
 /** Exact 2x2 box downsample (linear in, linear out, no tone mapping here). */
 function makeBoxDownsampler(srcTexelX: number, srcTexelY: number): {
@@ -214,6 +238,7 @@ function buildSsaaKernel(
       renderer.setRenderTarget(null);
       renderer.render(screenScene, screenCam);
     },
+    readLinearHalfFrame: () => readHalfTargetTopOrigin(renderer, kernel.target),
     readback: {
       mode: "ssaa-kernel",
       gtao: null,
@@ -276,6 +301,7 @@ function buildSsaaKernelAo(
       renderer.setRenderTarget(null);
       renderer.render(screenScene, screenCam);
     },
+    readLinearHalfFrame: () => readHalfTargetTopOrigin(renderer, kernel.target),
     readback: {
       mode: "ssaa-kernel",
       gtao: { radius: gtao.radius, blendIntensity: gtao.intensity },
@@ -319,6 +345,7 @@ function buildSsaaBox2x(
       renderer.setRenderTarget(null);
       renderer.render(screenScene, screenCam);
     },
+    readLinearHalfFrame: () => readHalfTargetTopOrigin(renderer, rt1),
     readback: {
       mode: "ssaa-box2x",
       gtao: null,

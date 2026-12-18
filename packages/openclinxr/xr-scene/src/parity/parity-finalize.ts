@@ -43,11 +43,7 @@ import {
   type ParitySceneSpec,
   readBindPoseState,
 } from "./parity-scene.js";
-import type {
-  CameraOverride,
-  ParityReadback,
-  ParitySpecExtension,
-} from "./parity-types.js";
+import type { ParityReadback } from "./parity-types.js";
 
 /** Portrait frame record (matches the lab evidence/live-debug shape). */
 export type LabPortraitFrame = {
@@ -119,7 +115,11 @@ export function frameLabCamera(args: {
  * lab (the boot/render/evidence split the size-freeze entry asked for).
  */
 export async function finalizeIsolatedSubjectCapture(args: {
-  pipeline: { renderFrame: () => void; readback: ParityReadback["pipeline"] };
+  pipeline: {
+    renderFrame: () => void;
+    readback: ParityReadback["pipeline"];
+    readLinearHalfFrame?: () => { width: number; height: number; data: Uint16Array } | null;
+  };
   root: Object3D;
   camera: PerspectiveCamera;
   renderer: WebGLRenderer;
@@ -163,6 +163,18 @@ export async function finalizeIsolatedSubjectCapture(args: {
 }): Promise<ParityCaptureEvidence> {
   const { pipeline, root, camera, renderer, scene, spec } = args;
   window.__openClinXrIsolatedRenderFrame = () => { pipeline.renderFrame(); };
+  // A23: scene-linear (pre-AgX) native frame as chunk-safe base64 half bits,
+  // for matched linear coverage/photometry against the Cycles EXR.
+  (window as unknown as Record<string, unknown>)["__openClinXrParityLinearHalfFrame"] = () => {
+    const frame = pipeline.readLinearHalfFrame?.() ?? null;
+    if (!frame) return null;
+    const bytes = new Uint8Array(frame.data.buffer, frame.data.byteOffset, frame.data.byteLength);
+    let b64 = "";
+    for (let i = 0; i < bytes.length; i += 32766) {
+      b64 += btoa(String.fromCharCode(...bytes.subarray(i, i + 32766)));
+    }
+    return { width: frame.width, height: frame.height, b64, byteLength: bytes.byteLength };
+  };
 
   const framesAdvanced = await advanceCaptureFrames(
     pipeline,

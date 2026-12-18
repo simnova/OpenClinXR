@@ -42,6 +42,11 @@ import {
   parseCanonicalHair,
   transmittanceFromOd,
 } from "./parity-canonical.js";
+import {
+  brightestFromLuminance,
+  hdrLuminanceHalfRgba,
+  keyLightFromLuminance,
+} from "./parity-hdri-scan.js";
 
 export type AdvancedHairSpec = {
   /** URL of the canonical CXRC binary (served beside the app, temp file). */
@@ -60,6 +65,8 @@ export type AdvancedHairSpec = {
   roughnessLongitudinal?: number;
   /** Azimuthal roughness (beta_v, rad). */
   roughnessAzimuthal?: number;
+  /** A23 synthetic-fixture control: build ribbons in reverse child order (draw-order stability probe). */
+  reverseOrder?: boolean;
 };
 
 export type AdvancedHairReadback = {
@@ -86,6 +93,13 @@ export type AdvancedHairReadback = {
   vertexCount: number;
   indexCount: number;
   displayTransform: "AgX (parity SSAA screen pass, exposure from spec)";
+  /** A23: active render-target size actually used for pixel-space ribbon widths (5120x4000 in the SSAA pass). */
+  drawSizePx: [number, number];
+  /** A23: opaque geometric occupancy (no projected-width alpha, depth-tested + depth-writing). */
+  occupancy: "opaque-depth-tested";
+  keyBrightestCol: number;
+  keyBrightestRowTop: number;
+  keyBrightestDir: [number, number, number];
 };
 
 const VERTEX = /* glsl */ `
@@ -104,7 +118,6 @@ out float vT;
 out float vShadowT;
 out float vBodyOcc;
 out float vTint;
-out float vCoverage;
 void main() {
   vec3 p = position;
   vec3 tw = normalize(aTangent);
@@ -121,7 +134,9 @@ void main() {
   float focalPx = projectionMatrix[1][1] * 0.5 * uDrawSize.y;
   float denom = max(-mvPosition.z, 1e-4);
   float pxWidth = (2.0 * aRadius) * focalPx / denom;
-  vCoverage = clamp(pxWidth, 0.0, 1.0);
+  // A23: pxWidth sizes the ribbon GEOMETRY only. It must not also become the
+  // blending alpha (A22 double-applied coverage: true-width ribbons blended
+  // at ~native-px width as alpha). Occupancy is opaque + depth-tested.
   clipC.xy += perp * (aSide * (pxWidth / uDrawSize)) * clipC.w;
   vWorldPos = p;
   vTangentW = tw;
@@ -153,7 +168,6 @@ in float vT;
 in float vShadowT;
 in float vBodyOcc;
 in float vTint;
-in float vCoverage;
 vec3 envSample(vec3 dir) {
   vec2 euv = vec2(atan(dir.z, dir.x) * 0.15915494309 + 0.5,
                   0.5 - asin(clamp(dir.y, -1.0, 1.0)) * 0.31830988618);
@@ -165,7 +179,10 @@ float gaussLobe(float theta, float shift, float beta) {
 }
 void main() {
   if (uFlatHair > 0.5) {
-    pc_fragColor = vec4(vec3(1.0, 1.0, 0.0), vCoverage);
+    // A23 matched coverage: white unlit fibres, alpha 1 (linear coverage
+    // is the rasterized occupancy after SSAA reconstruction, not a
+    // display-space yellow extraction).
+    pc_fragColor = vec4(vec3(1.0, 1.0, 1.0), 1.0);
     return;
   }
   vec3 T = normalize(vTangentW);
@@ -207,43 +224,49 @@ void main() {
   vec3 keySpec = uKeyIntensity * (fres * lobeR + uTransmissionOn * lobeTT * transTint) * azim * selfT * 0.25;
   float rootAO = mix(0.75, 1.0, smoothstep(0.0, 0.35, vT));
   vec3 rgb = (diffuse * 0.31831 + R * 0.31831 + TT * 0.31831 + TRT * 0.31831 + keySpec * 0.31831) * rootAO;
-  pc_fragColor = vec4(rgb, vCoverage);
+  // A23: opaque occupancy — transmission stays inside the fibre scattering
+  // terms above (TT/TRT lobes), separate from geometric coverage.
+  pc_fragColor = vec4(rgb, 1.0);
 }
 `;
 
-function halfToFloat(h: number): number {
-  const s = (h & 0x8000) >> 15;
-  const e = (h & 0x7c00) >> 10;
-  const f = h & 0x03ff;
-  if (e === 0) return (s ? -1 : 1) * 2 ** -14 * (f / 1024);
-  if (e === 31) return f === 0 ? (s ? -Infinity : Infinity) : NaN;
-  return (s ? -1 : 1) * 2 ** (e - 15) * (1 + f / 1024);
+/** HDRI bright-region solid angle + key intensity (radiance x solid angle), measured from texels. A23: shared RGBA-stride-4 scan. */
+export function keyLightFromHdr(data: Uint16Array, width: number, height: number): { intensity: number; solidAngleSr: number; brightestLum: number; brightestCol: number; brightestRowTop: number; brightestDir: [number, number, number] } {
+  const lums = hdrLuminanceHalfRgba(data, width, height);
+  const bright = brightestFromLuminance(lums, width, height);
+  const key = keyLightFromLuminance(lums, width, height);
+  return { ...key, brightestCol: bright.col, brightestRowTop: bright.rowTop, brightestDir: bright.dir };
 }
 
-/** HDRI bright-region solid angle + key intensity (radiance x solid angle), measured from texels. */
-export function keyLightFromHdr(data: Uint16Array, width: number, height: number): { intensity: number; solidAngleSr: number; brightestLum: number } {
-  let maxLum = 0;
-  const lums = new Float32Array(width * height);
-  for (let i = 0; i < width * height; i++) {
-    const lum = 0.2126 * halfToFloat(data[i * 3] ?? 0) + 0.7152 * halfToFloat(data[i * 3 + 1] ?? 0) + 0.0722 * halfToFloat(data[i * 3 + 2] ?? 0);
-    lums[i] = lum;
-    if (lum > maxLum) maxLum = lum;
-  }
-  const thresh = 0.25 * maxLum;
-  let sa = 0;
-  let weighted = 0;
-  const dLon = (2 * Math.PI) / width;
-  const dLat = Math.PI / height;
-  for (let row = 0; row < height; row++) {
-    const lat = Math.PI / 2 - ((row + 0.5) / height) * Math.PI;
-    const texelSa = dLon * dLat * Math.max(Math.cos(lat), 0);
-    for (let col = 0; col < width; col++) {
-      const lum = lums[row * width + col] as number;
-      if (lum > thresh) { sa += texelSa; weighted += lum * texelSa; }
-    }
-  }
-  return { intensity: sa > 0 ? weighted : maxLum * 0.05, solidAngleSr: sa, brightestLum: maxLum };
+/**
+ * A23: pixel-space draw size from the ACTIVE render target (the 5120x4000
+ * SSAA hires target), falling back to the drawing buffer only for direct
+ * canvas renders. A22 used getDrawingBufferSize() unconditionally, i.e.
+ * the 1280x1000 canvas during the hires pass — wrong by the SSAA scale.
+ */
+export function resolveDrawSizePx(
+  renderTargetSize: { width: number; height: number } | null,
+  drawingBufferSize: { width: number; height: number },
+): [number, number] {
+  const s = renderTargetSize ?? drawingBufferSize;
+  return [Math.max(1, Math.round(s.width)), Math.max(1, Math.round(s.height))];
 }
+
+/** A23 material factory (exported for the regression test): opaque, depth-tested, depth-writing. */
+export function createAdvancedHairMaterial(): ShaderMaterial {
+  return new ShaderMaterial({
+    vertexShader: VERTEX,
+    fragmentShader: FRAGMENT,
+    glslVersion: GLSL3,
+    transparent: false,
+    depthWrite: true,
+    depthTest: true,
+    side: DoubleSide,
+  });
+}
+
+export const ADVANCED_HAIR_VERTEX_SRC = VERTEX;
+export const ADVANCED_HAIR_FRAGMENT_SRC = FRAGMENT;
 
 export async function installAdvancedHair(args: {
   scene: Scene;
@@ -282,7 +305,7 @@ export async function installAdvancedHair(args: {
   hdrTexture.wrapT = ClampToEdgeWrapping;
   hdrTexture.needsUpdate = true;
   const hdrData = (hdrTexture.image as { data?: Uint16Array; width: number; height: number });
-  const key = hdrData.data ? keyLightFromHdr(hdrData.data, hdrData.width, hdrData.height) : { intensity: 1, solidAngleSr: 0, brightestLum: 0 };
+  const key = hdrData.data ? keyLightFromHdr(hdrData.data, hdrData.width, hdrData.height) : { intensity: 1, solidAngleSr: 0, brightestLum: 0, brightestCol: -1, brightestRowTop: -1, brightestDir: args.brightestDir };
 
   const odResult = computeOpticalDepth(hair, args.brightestDir);
   const shadowT = transmittanceFromOd(odResult.od, 1);
@@ -308,7 +331,8 @@ export async function installAdvancedHair(args: {
   };
   const pa: [number, number, number] = [0, 0, 0], pb: [number, number, number] = [0, 3 - 3, 0];
   let v = 0; let ii = 0;
-  for (let c = 0; c < childCount; c++) {
+  const childOrder = Array.from({ length: childCount }, (_, i) => (spec.reverseOrder === true ? childCount - 1 - i : i));
+  for (const c of childOrder) {
     const tint = (((c + 1) * 2654435761) >>> 0) / 4294967296;
     for (let j = 0; j < pointsPerChild - 1; j++) {
       const base = v;
@@ -348,14 +372,7 @@ export async function installAdvancedHair(args: {
   geometry.setIndex(new BufferAttribute(indices, 1));
   geometry.computeBoundingSphere();
 
-  const material = new ShaderMaterial({
-    vertexShader: VERTEX,
-    fragmentShader: FRAGMENT,
-    glslVersion: GLSL3,
-    transparent: true,
-    depthWrite: false,
-    side: DoubleSide,
-  });
+  const material = createAdvancedHairMaterial();
   material.name = "parity_advanced_hair";
   const albedo = new Color(colorHex);
   material.uniforms["uDrawSize"] = { value: new Vector2(2, 2) };
@@ -374,9 +391,18 @@ export async function installAdvancedHair(args: {
   mesh.name = "parity_advanced_hair_mesh";
   mesh.frustumCulled = false;
   const drawSize = material.uniforms["uDrawSize"]?.value as Vector2;
+  const drawSizePx: [number, number] = [2, 2];
   mesh.onBeforeRender = (renderer) => {
-    const size = renderer.getDrawingBufferSize(new Vector2());
-    drawSize.set(Math.max(size.x, 1), Math.max(size.y, 1));
+    // A23: active render-target dimensions (SSAA hires 5120x4000), not the
+    // 1280x1000 canvas drawing buffer.
+    const rt = renderer.getRenderTarget();
+    const db = renderer.getDrawingBufferSize(new Vector2());
+    const [w, h] = resolveDrawSizePx(
+      rt ? { width: rt.width, height: rt.height } : null,
+      { width: db.x, height: db.y },
+    );
+    drawSize.set(w, h);
+    drawSizePx[0] = w; drawSizePx[1] = h;
   };
   const group = new Group();
   group.name = "parity_advanced_hair";
@@ -388,8 +414,20 @@ export async function installAdvancedHair(args: {
     strandObject.traverse((o) => { if ((o as Mesh).isMesh) o.visible = false; });
   }
   if (spec.flatHair === true) {
+    // A23 matched coverage: white unlit fibres over a black OPAQUE body
+    // (body depth retained so strands behind the body are occluded exactly
+    // as in Cycles); brows, lashes, card hair and scalp tint are EXCLUDED
+    // (hidden, not blackened occluders).
     const black = new MeshBasicMaterial({ color: 0x000000, toneMapped: false });
     black.name = "parity_advanced_mask_body";
+    scene.background = new Color(0x000000);
+    const excluded = (m: { name?: string } | undefined): boolean =>
+      !!m?.name && (/eyebrow|eyelash/i.test(m.name) || /fitted_hair_toigo/i.test(m.name));
+    const excludedMesh = (o: Object3D): boolean => {
+      const meshObj = o as Mesh;
+      const mats = Array.isArray(meshObj.material) ? meshObj.material : [meshObj.material];
+      return mats.some((m) => excluded(m as { name?: string })) || /eyebrow|eyelash/i.test(o.name);
+    };
     root.traverse((o) => {
       if (!(o as Mesh).isMesh) return;
       // Skip the hidden shipped strand group: recompiling its material would
@@ -397,7 +435,9 @@ export async function installAdvancedHair(args: {
       let anc: Object3D | null = o.parent;
       let inStrand = false;
       while (anc) { if (anc.name === "strand_hair") { inStrand = true; break; } anc = anc.parent; }
-      if (!inStrand) (o as Mesh).material = black;
+      if (inStrand) return;
+      if (excludedMesh(o)) { o.visible = false; return; }
+      (o as Mesh).material = black;
     });
   }
 
@@ -423,6 +463,11 @@ export async function installAdvancedHair(args: {
     keyIntensity: key.intensity, keySolidAngleSr: key.solidAngleSr,
     vertexCount: vertCount, indexCount: indices.length,
     displayTransform: "AgX (parity SSAA screen pass, exposure from spec)",
+    drawSizePx,
+    occupancy: "opaque-depth-tested",
+    keyBrightestCol: key.brightestCol,
+    keyBrightestRowTop: key.brightestRowTop,
+    keyBrightestDir: [key.brightestDir[0] as number, key.brightestDir[1] as number, key.brightestDir[2] as number],
   };
   group.userData["advancedHairReadback"] = readback;
   void nPts;

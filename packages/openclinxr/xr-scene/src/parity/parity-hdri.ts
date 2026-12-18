@@ -11,6 +11,7 @@ import type { Scene, WebGLRenderer } from "three";
 import { EquirectangularReflectionMapping, Euler, PMREMGenerator } from "three";
 import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
 import type { HdriRig } from "./parity-types.js";
+import { brightestFromLuminance, hdrLuminanceHalfRgba } from "./parity-hdri-scan.js";
 
 export type HdriReadback = {
   url: string;
@@ -23,56 +24,22 @@ export type HdriReadback = {
   brightestUv: [number, number];
   brightestDir: [number, number, number];
   brightestLum: number;
+  brightestCol: number;
+  brightestRowTop: number;
   envMapPresent: boolean;
 };
 
-/** IEEE-754 binary16 -> float32 (for the brightest-texel scan). */
-function halfToFloat(h: number): number {
-  const s = (h & 0x8000) >> 15;
-  const e = (h & 0x7c00) >> 10;
-  const f = h & 0x03ff;
-  if (e === 0) return (s ? -1 : 1) * 2 ** -14 * (f / 1024);
-  if (e === 31) return f === 0 ? (s ? -Infinity : Infinity) : NaN;
-  return (s ? -1 : 1) * 2 ** (e - 15) * (1 + f / 1024);
-}
-
 /**
- * Brightest equirect texel -> three-space direction, inverting three's
- * equirectUv (u = atan(z,x)/2pi + 0.5, v = asin(y)/pi + 0.5) with the
- * HDRLoader layout (flipY=true, file rows run top-to-bottom).
+ * Brightest equirect texel -> three-space direction. A23: delegates to the
+ * shared RGBA-stride-4 scan (parity-hdri-scan.ts); the A22 stride-3 indexing
+ * here was wrong for HDRLoader's RGBA output and is gone.
  */
 export function brightestDirection(
   data: Uint16Array,
   width: number,
   height: number,
-): { uv: [number, number]; dir: [number, number, number]; lum: number } {
-  let best = -1;
-  let bestLum = -Infinity;
-  for (let i = 0; i < width * height; i += 1) {
-    const r = halfToFloat(data[i * 3] ?? 0);
-    const g = halfToFloat(data[i * 3 + 1] ?? 0);
-    const b = halfToFloat(data[i * 3 + 2] ?? 0);
-    const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    if (lum > bestLum) {
-      bestLum = lum;
-      best = i;
-    }
-  }
-  const col = best % width;
-  const row = Math.floor(best / width);
-  // flipY: memory row 0 (file top) is v=1.
-  const u = (col + 0.5) / width;
-  const v = 1 - (row + 0.5) / height;
-  const theta = (u - 0.5) * Math.PI * 2; // atan(z,x)
-  const phi = (v - 0.5) * Math.PI; // asin(y)
-  const y = Math.sin(phi);
-  const rc = Math.cos(phi);
-  const dir: [number, number, number] = [
-    rc * Math.cos(theta),
-    y,
-    rc * Math.sin(theta),
-  ];
-  return { uv: [u, v], dir, lum: bestLum };
+): { uv: [number, number]; dir: [number, number, number]; lum: number; col: number; rowTop: number } {
+  return brightestFromLuminance(hdrLuminanceHalfRgba(data, width, height), width, height);
 }
 
 export async function loadParityHdri(
@@ -118,6 +85,8 @@ export async function loadParityHdri(
       Math.round(bright.dir[2] * 1e5) / 1e5,
     ],
     brightestLum: Math.round(bright.lum * 1000) / 1000,
+    brightestCol: bright.col,
+    brightestRowTop: bright.rowTop,
     envMapPresent: scene.environment != null,
   };
 }

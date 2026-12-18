@@ -105,7 +105,14 @@ def hairline_density(d, idx):
     binv = (np.arctan2(x, z) + np.pi) / (2 * np.pi) * 16 - 0.5
     low = np.floor(binv).astype(int)
     line = hl[(low + 16) % 16] * (1 - binv + low) + hl[(low + 17) % 16] * (binv - low)
-    above = (y / np.hypot(x, y, z) - line - 0.02) / 0.16
+    # A23: np.hypot(x, y, z) is WRONG here — numpy's third positional arg is
+    # the output buffer, so it computed a 2-D norm and overwrote z (which the
+    # z<=0 front/back test below then read corrupted). Use the true 3-D norm,
+    # preserving z, with the production `|| 1` zero guard
+    # (strand-hair.ts hairlineDensity).
+    norm = np.sqrt(x * x + y * y + z * z)
+    norm = np.where(norm == 0.0, 1.0, norm)
+    above = (y / norm - line - 0.02) / 0.16
     out = np.clip(above, 0.1, 1.0)
     return np.where(z <= 0, 1.0, out)
 
@@ -209,8 +216,15 @@ def main():
     ts = np.linspace(0, 1, npts)
 
     def guide_at(gidx, s):
+        # Shader hairGuideAt semantics (strand-hair.ts): fi=floor(x) BEFORE
+        # clamping i0 to P-2, and f=x-fi. At the s=1 endpoint x=P-1, so
+        # fi=P-1, i0=P-2, f=0 and the sample is the SECOND-LAST guide point —
+        # the production renderer's actual endpoint. (The A22 port used
+        # f=x-i0, returning the last point at s=1; that disagrees with the
+        # runtime centreline by one guide segment at full-length tips.)
         x = np.clip(s, 0, 1) * (P - 1)
-        i0 = np.minimum(np.floor(x).astype(int), P - 2); f = x - i0
+        fi = np.floor(x)
+        i0 = np.minimum(fi.astype(int), P - 2); f = x - fi
         a = guides[gidx, i0]; b = guides[gidx, np.minimum(i0 + 1, P - 1)]
         return a * (1 - f)[:, None] + b * f[:, None]
 
@@ -249,6 +263,18 @@ def main():
                 dv = flat - q; dl = np.linalg.norm(dv, axis=1)
                 inside = dl < r
                 if inside.any():
+                    # Shader fallback (hairProjectBody): a centreline point
+                    # essentially ON the capsule axis (dl<1e-8) is pushed out
+                    # along a fixed axis-perpendicular direction, not along dv.
+                    tiny = inside & (dl < 1e-8)
+                    if tiny.any():
+                        if abs(ab[0]) < abs(ab[1]):
+                            perp = np.array([0.0, -ab[2], ab[1]])
+                        else:
+                            perp = np.array([-ab[2], 0.0, ab[0]])
+                        pl = max(float(np.linalg.norm(perp)), 1.0)
+                        dv[tiny] = perp  # dl:=max(|perp|,1) below, as in the shader
+                        dl = dl.copy(); dl[tiny] = pl
                     safe = np.where(dl < 1e-8, 1.0, dl)
                     flat[inside] = q[inside] + dv[inside] * (r / safe[inside])[:, None]
         proj_max_disp = float(np.linalg.norm(flat - orig, axis=1).max()) if len(flat) else 0.0
@@ -352,6 +378,9 @@ def main():
         "canonicalSha256": sha256_file(out_bin), "canonicalBytes": out_bin.stat().st_size,
         "skullPresent": d["skull"] is not None,
         "lengthOverrideFrac": float((keep_len != d["lengthScale"][:nstr]).mean()),
+        "lengthOverrideCount": int((keep_len != d["lengthScale"][:nstr]).sum()),
+        "keepLenSha256": hashlib.sha256(keep_len.astype("<f8").tobytes()).hexdigest(),
+        "guideSampling": "shader hairGuideAt semantics: i0=min(floor(x),P-2), f=x-floor(x) (s=1 -> second-last point)",
     }
     json.dump(manifest, open(out_json, "w"), indent=1)
     print(json.dumps({k: manifest[k] for k in ("childCount", "pointsPerChild", "segments",

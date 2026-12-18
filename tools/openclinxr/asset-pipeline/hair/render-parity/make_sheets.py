@@ -1,7 +1,13 @@
 #!/usr/bin/env python3
-"""A22 sheets: native crops only (no resizing, no per-panel exposure).
+"""A23 sheets: native crops only (no resizing, no per-panel exposure).
 Identical crop rectangle across every column of a row; panels are cropped
-from the native 1280x1000 captures and concatenated with a 24px label bar.
+from native 1280x1000 captures and concatenated with a 24px label bar.
+Columns: A22 ADVANCED / A23 THREE / A23 CYCLES (sheets 1-4).
+Sheet 5 visualizes the matched LINEAR coverage arrays (three halfbin vs
+Cycles cov.npy): coverage grey, |coverage difference| x3, and the
+reference-dense leakage map (red = Cycles cov>=0.98 & three cov<0.5).
+Sheet 6: calibration pairs (diffuse card, chrome/grey spheres), synthetic
+visibility controls, and secondary live-frozen clinic captures (r22).
 Usage: make_sheets.py --evidence-dir E --out-dir DIR
 """
 import argparse
@@ -12,20 +18,11 @@ from PIL import Image, ImageDraw
 BAR = 24
 BG = (24, 24, 24)
 FG = (235, 235, 235)
+A22 = "/Volumes/files/openclinxr-assets/store/hair-astra-2026-12-17/r22"
 
 
 def load(p):
     return Image.open(p).convert("RGB")
-
-
-def cov_bbox_rect(mask_path, margin=50, fixed=None):
-    if fixed:
-        return fixed
-    m = np.asarray(Image.open(mask_path).convert("L")) > 128
-    ys, xs = np.where(m)
-    x0 = max(int(xs.min()) - margin, 0); x1 = min(int(xs.max()) + margin, 1280)
-    y0 = max(int(ys.min()) - margin, 0); y1 = min(int(ys.max()) + margin, 1000)
-    return (x0, y0, x1, y1)
 
 
 def panel(img, rect, label):
@@ -38,7 +35,6 @@ def panel(img, rect, label):
 
 
 def row_sheet(rows, out_path):
-    """rows: list of (rect, [(image_path,label),...]) with equal rects per row."""
     widths = []
     total_h = 0
     rendered = []
@@ -62,12 +58,34 @@ def row_sheet(rows, out_path):
     print(f"WROTE {out_path} {sheet.size}")
 
 
-def diff_image(a_path, b_path, rect, gain=2.0):
-    # Full-frame difference; the row panel applies the shared crop rect.
-    a = np.asarray(load(a_path)).astype(np.float64)
-    b = np.asarray(load(b_path)).astype(np.float64)
-    d = np.clip(np.abs(a - b) * gain, 0, 255).astype(np.uint8)
-    return Image.fromarray(d)
+def load_halfbin(E, slug, cam, mask=False):
+    kind = "advanced-mask" if mask else "advanced"
+    files = list((E / f"cap-{kind}-{slug}-{cam}").glob("linear-*.halfbin"))
+    assert files, slug + cam
+    return np.fromfile(files[0], dtype="<f2").reshape(1000, 1280, 4).astype(np.float64)
+
+
+def cov_bbox(E, slug, cam, margin=40):
+    c = np.load(E / f"cycles-{slug}" / "masks" / f"{cam}-cov.npy")
+    ys, xs = np.where(c > 0.5)
+    return (max(int(xs.min()) - margin, 0), max(int(ys.min()) - margin, 0),
+            min(int(xs.max()) + margin, 1280), min(int(ys.max()) + margin, 1000))
+
+
+def cov_viz(E, slug, cam):
+    """Return (threeGrey, cyclesGrey, absDiffX3, leakageMap) PIL images full-frame."""
+    t = np.clip(load_halfbin(E, slug, cam, mask=True)[:, :, 0], 0, 1)
+    c = np.clip(np.load(E / f"cycles-{slug}" / "masks" / f"{cam}-cov.npy").astype(np.float64), 0, 1)
+    def grey(a):
+        return Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8), "L").convert("RGB")
+    diff = grey(np.abs(t - c) * 3)
+    leak = np.zeros((1000, 1280, 3), dtype=np.uint8)
+    leak[:, :] = (c[:, :, None] * 90).astype(np.uint8)  # dim reference coverage base
+    m = (c >= 0.98) & (t < 0.5)
+    leak[m] = (255, 30, 30)
+    ok = (c >= 0.98) & (t >= 0.5)
+    leak[ok] = (235, 235, 235)
+    return grey(t), grey(c), diff, Image.fromarray(leak)
 
 
 def main():
@@ -77,92 +95,79 @@ def main():
     args = ap.parse_args()
     E = Path(args.evidence_dir); O = Path(args.out_dir); O.mkdir(parents=True, exist_ok=True)
 
-    def leg(slug, cam): return str(E / f"cap-legacy-{slug}-{cam}" / f"legacy-{slug}-{cam}.png")
+    def a22adv(slug, cam): return f"{A22}/cap-advanced-{slug}-{cam}" + f"/advanced-{slug}-{cam}.png"
     def adv(slug, cam): return str(E / f"cap-advanced-{slug}-{cam}" / f"advanced-{slug}-{cam}.png")
     def cyc(slug, cam): return str(E / f"cycles-{slug}" / "beauty" / f"{cam}-s0.png")
-    def advm(slug, cam): return str(E / f"cap-advanced-mask-{slug}-{cam}" / f"advanced-mask-{slug}-{cam}.png")
-    def cov(slug, cam): return str(E / f"cycles-{slug}" / "masks" / f"{cam}-cov.png")
 
-    # Sheet 1: nurse rear34 + profile, LEGACY / ADVANCED / CYCLES
-    r_rear = cov_bbox_rect(cov("nurse", "head_rear34"))
-    r_prof = cov_bbox_rect(cov("nurse", "profile_p"))
+    def cols(slug, cam, tag):
+        return [(a22adv(slug, cam), f"A22 ADVANCED {tag}"),
+                (adv(slug, cam), f"A23 THREE {tag}"),
+                (cyc(slug, cam), f"A23 CYCLES {tag}")]
+
+    r_n_rear = cov_bbox(E, "nurse", "head_rear34")
+    r_n_prof = cov_bbox(E, "nurse", "profile_p")
+    r_r_crown = cov_bbox(E, "robert", "crown")
+    r_r_rear = cov_bbox(E, "robert", "head_rear34")
+
     row_sheet([
-        (r_rear, [(leg("nurse", "head_rear34"), "LEGACY nurse head_rear34"),
-                 (adv("nurse", "head_rear34"), "ADVANCED nurse head_rear34"),
-                 (cyc("nurse", "head_rear34"), "CYCLES nurse head_rear34")]),
-        (r_prof, [(leg("nurse", "profile_p"), "LEGACY nurse profile_p"),
-                 (adv("nurse", "profile_p"), "ADVANCED nurse profile_p"),
-                 (cyc("nurse", "profile_p"), "CYCLES nurse profile_p")]),
+        (r_n_rear, cols("nurse", "head_rear34", "nurse head_rear34")),
+        (r_n_prof, cols("nurse", "profile_p", "nurse profile_p")),
     ], O / "sheet-1-nurse-rear-profile.png")
 
-    # Sheet 2: robert crown + rear34
-    r_crown = cov_bbox_rect(cov("robert", "crown"))
-    r_r34 = cov_bbox_rect(cov("robert", "head_rear34"))
     row_sheet([
-        (r_crown, [(leg("robert", "crown"), "LEGACY robert crown"),
-                   (adv("robert", "crown"), "ADVANCED robert crown"),
-                   (cyc("robert", "crown"), "CYCLES robert crown")]),
-        (r_r34, [(leg("robert", "head_rear34"), "LEGACY robert head_rear34"),
-                 (adv("robert", "head_rear34"), "ADVANCED robert head_rear34"),
-                 (cyc("robert", "head_rear34"), "CYCLES robert head_rear34")]),
+        (r_r_crown, cols("robert", "crown", "robert crown")),
+        (r_r_rear, cols("robert", "head_rear34", "robert head_rear34")),
     ], O / "sheet-2-robert-crown-rear34.png")
 
-    # Sheet 3: nurse detail crops (crown/part from rear34, shoulder/silhouette from profile)
-    d_crown = (r_rear[0] + 60, r_rear[1] + 10, r_rear[0] + 360, r_rear[1] + 310)
-    d_shoulder = (r_prof[0] + 180, r_prof[1] + 420, r_prof[0] + 480, r_prof[1] + 720)
     row_sheet([
-        (d_crown, [(leg("nurse", "head_rear34"), "LEGACY nurse crown/part detail"),
-                   (adv("nurse", "head_rear34"), "ADVANCED nurse crown/part detail"),
-                   (cyc("nurse", "head_rear34"), "CYCLES nurse crown/part detail")]),
-        (d_shoulder, [(leg("nurse", "profile_p"), "LEGACY nurse shoulder detail"),
-                      (adv("nurse", "profile_p"), "ADVANCED nurse shoulder detail"),
-                      (cyc("nurse", "profile_p"), "CYCLES nurse shoulder detail")]),
+        ((r_n_rear[0] + 40, r_n_rear[1], min(r_n_rear[0] + 340, 1280), r_n_rear[1] + 300),
+         cols("nurse", "head_rear34", "nurse crown/part")),
+        ((405, 470, 740, 900), cols("nurse", "head_rear34", "nurse ear/neck")),
+        ((500, 700, 850, 990), cols("nurse", "profile_p", "nurse shoulder")),
     ], O / "sheet-3-nurse-detail.png")
 
-    # Sheet 4: robert whorl / fibre / rear texture details
-    d_whorl = (r_crown[0] + 120, r_crown[1] + 40, r_crown[0] + 420, r_crown[1] + 340)
-    d_rear = (r_r34[0] + 80, r_r34[1] + 120, r_r34[0] + 400, r_r34[1] + 440)
     row_sheet([
-        (d_whorl, [(leg("robert", "crown"), "LEGACY robert whorl detail"),
-                   (adv("robert", "crown"), "ADVANCED robert whorl detail"),
-                   (cyc("robert", "crown"), "CYCLES robert whorl detail")]),
-        (d_rear, [(leg("robert", "head_rear34"), "LEGACY robert rear texture"),
-                  (adv("robert", "head_rear34"), "ADVANCED robert rear texture"),
-                  (cyc("robert", "head_rear34"), "CYCLES robert rear texture")]),
+        ((r_r_crown[0] + 100, r_r_crown[1] + 30, min(r_r_crown[0] + 400, 1280), r_r_crown[1] + 330),
+         cols("robert", "crown", "robert whorl")),
+        ((520, 300, 760, 560), cols("robert", "crown", "robert reflection patches")),
+        ((380, 440, 700, 680), cols("robert", "head_rear34", "robert temple")),
+        ((420, 540, 860, 680), cols("robert", "head_rear34", "robert rear perimeter")),
     ], O / "sheet-4-robert-detail.png")
 
-    # Sheet 5: ablations + masks + difference (nurse rear34 primary, robert crown)
-    def noshadow(slug, cam): return str(E / f"cap-advanced-noshadow-{slug}-{cam}" / f"advanced-noshadow-{slug}-{cam}.png")
-    def notrans(slug, cam): return str(E / f"cap-advanced-notrans-{slug}-{cam}" / f"advanced-notrans-{slug}-{cam}.png")
-    tmp = O / "_diff-nurse.png"; diff_image(adv("nurse", "head_rear34"), cyc("nurse", "head_rear34"), r_rear).save(tmp)
-    tmp2 = O / "_diff-robert.png"; diff_image(adv("robert", "crown"), cyc("robert", "crown"), r_crown).save(tmp2)
-    row_sheet([
-        (r_rear, [(adv("nurse", "head_rear34"), "ADVANCED nurse rear34"),
-                  (noshadow("nurse", "head_rear34"), "ADV NO-SELF-SHADOW nurse rear34"),
-                  (notrans("nurse", "head_rear34"), "ADV NO-TRANSMISSION nurse rear34"),
-                  (cyc("nurse", "head_rear34"), "CYCLES nurse rear34")]),
-        (r_crown, [(adv("robert", "crown"), "ADVANCED robert crown"),
-                   (noshadow("robert", "crown"), "ADV NO-SELF-SHADOW robert crown"),
-                   (notrans("robert", "crown"), "ADV NO-TRANSMISSION robert crown"),
-                   (cyc("robert", "crown"), "CYCLES robert crown")]),
-        (r_rear, [(advm("nurse", "head_rear34"), "ADV MASK nurse rear34"),
-                  (cov("nurse", "head_rear34"), "CYCLES COV MASK nurse rear34"),
-                  (str(tmp), "|ADV-CYCLES| x2 nurse rear34"),
-                  (leg("nurse", "head_rear34"), "LEGACY nurse rear34 (ref)")]),
-    ], O / "sheet-5-ablations-masks-diff.png")
-    tmp.unlink(); tmp2.unlink()
+    # Sheet 5: linear coverage visualizations (temp full-frame PNGs, then native crops)
+    viz_paths = {}
+    for slug, cam in [("nurse", "head_rear34"), ("nurse", "profile_p"), ("robert", "crown"), ("robert", "head_rear34")]:
+        tg, cg, df, lk = cov_viz(E, slug, cam)
+        for name, im in [("three", tg), ("cycles", cg), ("diff", df), ("leak", lk)]:
+            p = O / f"_cov-{slug}-{cam}-{name}.png"; im.save(p); viz_paths[(slug, cam, name)] = str(p)
+    def rect_for(slug, cam):
+        return {"nurse": {"head_rear34": r_n_rear, "profile_p": r_n_prof},
+                "robert": {"crown": r_r_crown, "head_rear34": r_r_rear}}[slug][cam]
+    rows5 = []
+    for slug, cam in [("nurse", "head_rear34"), ("robert", "crown"), ("nurse", "profile_p"), ("robert", "head_rear34")]:
+        rows5.append((rect_for(slug, cam), [
+            (viz_paths[(slug, cam, "three")], f"THREE linear cov {slug} {cam}"),
+            (viz_paths[(slug, cam, "cycles")], f"CYCLES linear cov {slug} {cam}"),
+            (viz_paths[(slug, cam, "diff")], f"|three-cycles| x3 {slug} {cam}"),
+            (viz_paths[(slug, cam, "leak")], f"dense-ref leakage (red) {slug} {cam}"),
+        ]))
+    row_sheet(rows5, O / "sheet-5-linear-coverage.png")
+    for p in viz_paths.values():
+        Path(p).unlink()
 
-    # Sheet 6: secondary live-frozen clinic controls + OB shoulder control pair
-    R20 = "/Volumes/files/openclinxr-assets/store/hair-astra-2026-12-17/r20"
+    # Sheet 6: calibration pairs + synthetic + clinic secondaries
     FULL = (0, 0, 1280, 1000)
+    synth = str(E / "cap-advanced-mask-synthetic-nurse-head_rear34" / "advanced-mask-synthetic-nurse-head_rear34.png")
     row_sheet([
-        (FULL, [(str(E / "clinic-nurse-adj" / "d0.75-rear34-strand.png"), "CLINIC nurse rear34 adj2 (live-frozen, new-N)"),
-                (str(E / "clinic-nurse" / "d0.75-profile_p-strand.png"), "CLINIC nurse profile_p (live-frozen, new-N)")]),
-        (FULL, [(str(E / "clinic-robert" / "d0.75-rear34-strand.png"), "CLINIC robert rear34 adj3 (live-frozen, new-R)"),
-                (f"{R20}/cap-NEW-obaisha-clinic/d0.75-rear34-strand.png", "OB Aisha NEW rear34 (r20 control)")]),
-        ((430, 620, 880, 800), [(f"{R20}/cap-SHIPPED-obaisha-clinic/d0.75-rear34-strand.png", "OB shoulder band SHIPPED rear34"),
-                                (f"{R20}/cap-NEW-obaisha-clinic/d0.75-rear34-strand.png", "OB shoulder band NEW rear34")]),
-    ], O / "sheet-6-clinic-controls.png")
+        (FULL, [(str(E / "cap-calib-card-nurse-head_rear34" / "calib-card-nurse-head_rear34.png"), "CALIB diffuse card THREE (AgX)"),
+                (str(E / "calib-cycles" / "card.png"), "CALIB diffuse card CYCLES (AgX)")]),
+        (FULL, [(str(E / "cap-calib-spheres-nurse-head_rear34" / "calib-spheres-nurse-head_rear34.png"), "CALIB chrome/grey spheres THREE"),
+                (str(E / "calib-cycles" / "spheres.png"), "CALIB chrome/grey spheres CYCLES")]),
+        ((60, 170, 1080, 610), [(synth, "SYNTHETIC fibres THREE linear-cov mask (display)"),
+                                (str(E / "cap-advanced-mask-synthetic-reverse-nurse-head_rear34" / "advanced-mask-synthetic-reverse-nurse-head_rear34.png"), "SYNTHETIC reverse-order (identical)")]),
+        (FULL, [(str(E / "clinic-nurse" / "d0.75-profile_p-strand.png"), "CLINIC nurse profile_p live-frozen FRESH (unchanged app)"),
+                (str(E / "clinic-robert" / "d0.75-rear34-strand.png"), "CLINIC robert rear34 elevated live-frozen FRESH")]),
+    ], O / "sheet-6-calibration-synthetic-clinic.png")
     print("ALL_SHEETS_DONE")
 
 

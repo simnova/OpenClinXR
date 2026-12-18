@@ -1,208 +1,129 @@
 #!/usr/bin/env python3
-"""A22 S4: compare legacy three / advanced three / Cycles on identical
-camera rectangles. Masks are each engine's own hair-only coverage
-(Cycles cov>0.5 primary; flat-ID hair secondary; legacy shipped flat-ID;
-advanced flat yellow through AgX). Interior photometry uses the
-intersection of the compared engine's mask with the Cycles coverage mask,
-so missing fibres cannot improve the colour score (coverage reported
-separately). Display-space PNG bytes (AgX for advanced+Cycles; legacy is
-the r21 ACESFilmic control — noted in output).
+"""A23 S4 matched-measurement: linear coverage + scene-linear photometry.
 
-Usage: measure_matches.py --evidence-dir E --out OUT.json
+three.js coverage/beauty = native linear halfbin (pre-AgX SSAA target).
+Cycles coverage = cov.npy (Render Result linear R, top-origin) cross-checked
+against cov.exr; beauty = EXR linear (cv2 BGR reversed to RGB).
+All thresholds are on linear fractional coverage. Fixed anatomical
+rectangles (x0,x1,y0,y1) below were set from the A22 reference framing /
+landmark bboxes before this measurement was run on the A23 renders.
 """
 import argparse, json
 from pathlib import Path
+import cv2
 import numpy as np
 from PIL import Image
 
-E_DEFAULT = "/Volumes/files/openclinxr-assets/store/hair-astra-2026-12-17/r22"
+REGIONS = {
+    ("nurse", "head_rear34"): {
+        "ear": (405, 485, 470, 590), "neck": (520, 740, 740, 900),
+        "shoulder": (480, 820, 890, 985), "crown": (430, 860, 280, 520)},
+    ("nurse", "profile_p"): {
+        "ear": (560, 660, 480, 620), "neck": (540, 700, 720, 900),
+        "shoulder": (500, 850, 880, 990), "frontal_scalp": (380, 560, 380, 520)},
+    ("robert", "crown"): {
+        "frontal_scalp": (500, 780, 560, 680), "crown": (520, 760, 300, 560),
+        "rear_perimeter": (450, 830, 600, 700)},
+    ("robert", "head_rear34"): {
+        "temple_perimeter": (380, 470, 440, 610), "crown": (480, 800, 280, 520),
+        "rear_perimeter": (420, 860, 540, 680)},
+}
+
+VIEWS = [("nurse", "head_rear34"), ("nurse", "profile_p"),
+         ("robert", "crown"), ("robert", "head_rear34")]
 
 
-def load(p):
-    return np.asarray(Image.open(p).convert("RGB")).astype(np.float64)
+def load_halfbin(p):
+    import glob
+    files = glob.glob(str(p))
+    assert files, p
+    return np.fromfile(files[0], dtype="<f2").reshape(1000, 1280, 4).astype(np.float64)
+
+
+def load_exr_rgb(path):
+    img = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
+    assert img is not None, path
+    if img.ndim == 3 and img.shape[2] >= 3:
+        img = img[:, :, [2, 1, 0] + list(range(3, img.shape[2]))]
+    return img.astype(np.float64)
 
 
 def lum(rgb):
-    return 0.2126 * rgb[:, :, 0] + 0.7152 * rgb[:, :, 1] + 0.0722 * rgb[:, :, 2]
-
-
-def adv_mask(rgb):
-    r, g, b = rgb[:, :, 0], rgb[:, :, 1], rgb[:, :, 2]
-    return (g > 50) & (((r + g) / 2 - b) > 25)
-
-
-def legacy_mask(rgb):
-    r, g, b = rgb[:, :, 0], rgb[:, :, 1], rgb[:, :, 2]
-    return (r > 180) & (g > 180) & (b < 90)
-
-
-def cyc_cov(rgb):
-    return rgb[:, :, 0] > 128
-
-
-def cyc_id_hair(rgb):
-    return (rgb[:, :, 0] > 200) & (rgb[:, :, 1] > 200) & (rgb[:, :, 2] < 100)
-
-
-def iou_ratio(a, m):
-    inter = int((a & m).sum()); union = int((a | m).sum())
-    return {"px": int(a.sum()), "refPx": int(m.sum()),
-            "coverageRatio": float(a.sum() / max(m.sum(), 1)),
-            "iou": float(inter / max(union, 1))}
-
-
-def stats(rgb, mask):
-    if mask.sum() < 10:
-        return {"n": int(mask.sum())}
-    L = lum(rgb)[mask]
-    C = rgb[mask].mean(axis=0)
-    return {"n": int(mask.sum()),
-            "lumP10": float(np.percentile(L, 10)), "lumP50": float(np.percentile(L, 50)),
-            "lumP90": float(np.percentile(L, 90)),
-            "meanRGB": [float(v) for v in C],
-            "blackClipFrac": float((L < 8).mean()),
-            "highlightClipFrac": float((L > 248).mean())}
-
-
-def colour_error(rgb, ref, mask):
-    if mask.sum() < 10:
-        return {}
-    d = rgb[mask] - ref[mask]
-    return {"rmsePerChannel": [float(np.sqrt((d[:, k] ** 2).mean())) for k in range(3)],
-            "meanAbsPerChannel": [float(np.abs(d[:, k]).mean()) for k in range(3)],
-            "meanLumDiff": float(lum(rgb)[mask].mean() - lum(ref)[mask].mean())}
-
-
-def erode(m, iters=2):
-    out = m.copy()
-    for _ in range(iters):
-        p = np.pad(out, 1)
-        out = p[1:-1, 1:-1] & p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:]
-    return out
-
-
-def dilate(m, iters=2):
-    out = m.copy()
-    for _ in range(iters):
-        p = np.pad(out, 1)
-        out = p[1:-1, 1:-1] | p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]
-    return out
-
-
-def pair(E, slug, cam, cyc_dir):
-    out = {"subject": slug, "camera": cam}
-    cyc = load(f"{E}/{cyc_dir}/beauty/{cam}-s0.png")
-    cov = cyc_cov(load(f"{E}/{cyc_dir}/masks/{cam}-cov.png"))
-    idh = cyc_id_hair(load(f"{E}/{cyc_dir}/masks/{cam}-id.png"))
-    adv = load(f"{E}/cap-advanced-{slug}-{cam}/advanced-{slug}-{cam}.png")
-    advm = adv_mask(load(f"{E}/cap-advanced-mask-{slug}-{cam}/advanced-mask-{slug}-{cam}.png"))
-    leg = load(f"{E}/cap-legacy-{slug}-{cam}/legacy-{slug}-{cam}.png")
-    legm_path = Path(f"{E}/cap-legacy-mask-{slug}-{cam}/legacy-mask-{slug}-{cam}.png")
-    out["cyclesCovPx"] = int(cov.sum()); out["cyclesIdHairPx"] = int(idh.sum())
-    out["advancedVsCov"] = iou_ratio(advm, cov)
-    out["advancedVsId"] = iou_ratio(advm, idh)
-    inter_a = advm & cov
-    out["advancedInterior"] = stats(adv, inter_a)
-    out["advancedColourVsCycles"] = colour_error(adv, cyc, inter_a)
-    out["cyclesInteriorOnAdvInter"] = stats(cyc, inter_a)
-    if legm_path.exists():
-        legm = legacy_mask(load(legm_path))
-        out["legacyVsCov"] = iou_ratio(legm, cov)
-        out["legacyVsId"] = iou_ratio(legm, idh)
-        inter_l = legm & cov
-        out["legacyInterior"] = stats(leg, inter_l)
-        out["legacyColourVsCycles"] = colour_error(leg, cyc, inter_l)
-        out["cyclesInteriorOnLegInter"] = stats(cyc, inter_l)
-    # regions from cov bbox: crown top quartile rows, lower quartile, silhouette ring
-    ys, xs = np.where(cov)
-    y0, y1 = ys.min(), ys.max()
-    crown = cov.copy(); crown[int(y0 + 0.25 * (y1 - y0)):, :] = False
-    lower = cov.copy(); lower[:int(y1 - 0.25 * (y1 - y0)), :] = False
-    ring = dilate(cov, 3) & ~erode(cov, 3)
-    for rname, rmask in (("crown", crown), ("lower", lower), ("silhouetteRing", ring)):
-        m = rmask & advm
-        out[f"region_{rname}"] = {
-            "advancedMeanLum": float(lum(adv)[m].mean()) if m.sum() > 10 else None,
-            "cyclesMeanLum": float(lum(cyc)[m].mean()) if m.sum() > 10 else None,
-            "legacyMeanLum": float(lum(leg)[m].mean()) if m.sum() > 10 else None,
-            "n": int(m.sum())}
-    # non-hair calibration on flat-ID skin/clothing eroded (advanced vs cycles; legacy ACES noted)
-    idrgb = load(f"{E}/{cyc_dir}/masks/{cam}-id.png")
-    skin = erode((idrgb[:, :, 0] > 200) & (idrgb[:, :, 1] < 100) & (idrgb[:, :, 2] < 100))
-    cloth = erode((idrgb[:, :, 2] > 200) & (idrgb[:, :, 0] < 100))
-    out["calibration"] = {}
-    for nm, mm in (("skin", skin), ("clothing", cloth)):
-        if mm.sum() > 100:
-            out["calibration"][nm] = {
-                "cyclesMeanLum": float(lum(cyc)[mm].mean()),
-                "advancedMeanLum": float(lum(adv)[mm].mean()),
-                "advancedRatio": float(lum(adv)[mm].mean() / lum(cyc)[mm].mean()),
-                "legacyMeanLum": float(lum(leg)[mm].mean()),
-                "legacyRatio": float(lum(leg)[mm].mean() / lum(cyc)[mm].mean()),
-                "n": int(mm.sum())}
-    return out
-
-
-def ablation(E, slug, cam, cyc_dir):
-    cov = cyc_cov(load(f"{E}/{cyc_dir}/masks/{cam}-cov.png"))
-    advm = adv_mask(load(f"{E}/cap-advanced-mask-{slug}-{cam}/advanced-mask-{slug}-{cam}.png"))
-    inter = advm & cov
-    base = load(f"{E}/cap-advanced-{slug}-{cam}/advanced-{slug}-{cam}.png")
-    res = {"subject": slug, "camera": cam, "nInterior": int(inter.sum()),
-           "baseMeanLum": float(lum(base)[inter].mean())}
-    for mode in ("advanced-noshadow", "advanced-notrans"):
-        p = Path(f"{E}/cap-{mode}-{slug}-{cam}/{mode}-{slug}-{cam}.png")
-        if not p.exists():
-            continue
-        img = load(p)
-        d = lum(img)[inter] - lum(base)[inter]
-        res[mode] = {"meanLum": float(lum(img)[inter].mean()),
-                     "meanDeltaVsBase": float(d.mean()),
-                     "fracChangedGt10": float((np.abs(d) > 10).mean())}
-    return res
-
-
-def seed_check(E, slug, cam, cyc_dir, cyc1_dir):
-    cov = cyc_cov(load(f"{E}/{cyc_dir}/masks/{cam}-cov.png"))
-    ys, xs = np.where(cov)
-    # representative crop: central hair bbox quadrant
-    y0, y1, x0, x1 = ys.min(), ys.max(), xs.min(), xs.max()
-    cy, cx = (y0 + y1) // 2, (x0 + x1) // 2
-    crop = np.s_[max(cy - 100, 0):cy + 100, max(cx - 100, 0):cx + 100]
-    a = load(f"{E}/{cyc_dir}/beauty/{cam}-s0.png")[crop]
-    b = load(f"{E}/{cyc1_dir}/beauty/{cam}-s1.png")[crop]
-    return {"subject": slug, "camera": cam, "crop": [int(cy - 100), int(cx - 100)],
-            "meanLumS0": float(lum(a).mean()), "meanLumS1": float(lum(b).mean()),
-            "relDiffPct": float(100 * abs(lum(a).mean() - lum(b).mean()) / lum(a).mean()),
-            "rmse": float(np.sqrt(((a - b) ** 2).mean()))}
+    return rgb[..., 0] * 0.2126 + rgb[..., 1] * 0.7152 + rgb[..., 2] * 0.0722
 
 
 def main():
+    global E
     ap = argparse.ArgumentParser()
-    ap.add_argument("--evidence-dir", default=E_DEFAULT)
+    ap.add_argument("--evidence-dir", required=True)
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
-    E = args.evidence_dir
-    pairs = [
-        ("nurse", "head_rear34", "cycles-nurse"),
-        ("nurse", "profile_p", "cycles-nurse"),
-        ("robert", "crown", "cycles-robert"),
-        ("robert", "head_rear34", "cycles-robert"),
-    ]
-    result = {"pairs": [pair(E, s, c, d) for s, c, d in pairs],
-              "ablations": [ablation(E, "nurse", "head_rear34", "cycles-nurse"),
-                            ablation(E, "robert", "crown", "cycles-robert")],
-              "seedConvergence": [seed_check(E, "nurse", "head_rear34", "cycles-nurse", "cycles-nurse-s1"),
-                                  seed_check(E, "robert", "crown", "cycles-robert", "cycles-robert-s1")]}
-    json.dump(result, open(args.out, "w"), indent=1)
-    for p in result["pairs"]:
-        a = p["advancedVsCov"]; l = p.get("legacyVsCov", {})
-        ai = p["advancedInterior"]; ci = p.get("cyclesInteriorOnAdvInter", {})
-        print(f"{p['subject']}/{p['camera']}: advIoU={a['iou']:.4f} advRatio={a['coverageRatio']:.4f} "
-              f"legIoU={l.get('iou', float('nan')):.4f} legRatio={l.get('coverageRatio', float('nan')):.4f} "
-              f"advLumP50={ai.get('lumP50')} cycLumP50={ci.get('lumP50')}")
-    print("ablations", json.dumps(result["ablations"], indent=1))
-    print("seeds", json.dumps(result["seedConvergence"], indent=1))
+    E = Path(args.evidence_dir)
+    results = {}
+    for slug, cam in VIEWS:
+        three_mask = load_halfbin(E / f"cap-advanced-mask-{slug}-{cam}" / "linear-*.halfbin")[:, :, 0]
+        three_beauty = load_halfbin(E / f"cap-advanced-{slug}-{cam}" / "linear-*.halfbin")
+        cyc_cov = np.load(E / f"cycles-{slug}" / "masks" / f"{cam}-cov.npy").astype(np.float64)
+        # cross-check cov.npy orientation/values vs cov.exr (linear)
+        cyc_cov_exr = load_exr_rgb(E / f"cycles-{slug}" / "masks" / f"{cam}-cov.exr")[:, :, 0]
+        cov_exr_corr = float(np.corrcoef(cyc_cov.ravel(), cyc_cov_exr.ravel())[0, 1])
+        cov_exr_mae = float(np.abs(cyc_cov - cyc_cov_exr).mean())
+        cyc_beauty = load_exr_rgb(E / f"cycles-{slug}" / "beauty" / f"{cam}-s0.exr")
+        t = np.clip(three_mask, 0, 1); c = np.clip(cyc_cov, 0, 1)
+        entry = {"threeCovMax": float(three_mask.max()), "cyclesCovMax": float(cyc_cov.max()),
+                 "covNpyVsExrCorr": cov_exr_corr, "covNpyVsExrMAE": cov_exr_mae}
+        for thr in (0.1, 0.5, 0.9):
+            A = t >= thr; B = c >= thr
+            inter = float((A & B).sum()); union = float((A | B).sum())
+            entry[f"IoU@{thr}"] = inter / union if union else 0.0
+        union5 = (t >= 0.5) | (c >= 0.5)
+        entry["integratedRatioOverall"] = float(t.sum() / c.sum())
+        entry["integratedRatioUnion0.5"] = float(t[union5].sum() / c[union5].sum())
+        entry["integratedThree"] = float(t.sum()); entry["integratedCycles"] = float(c.sum())
+        entry["maeCoverageUnion0.5"] = float(np.abs(t - c)[union5].mean())
+        dense = c >= 0.98
+        entry["denseRefPixels"] = int(dense.sum())
+        entry["leakageDenseRefThreeLt0.5Frac"] = float((t[dense] < 0.5).mean()) if dense.any() else 0.0
+        # scene-linear photometry on common hair interior @0.5
+        interior = (t >= 0.5) & (c >= 0.5)
+        tl = lum(three_beauty); cl = lum(cyc_beauty[:, :, :3])
+        entry["linearInterior"] = {
+            "n": int(interior.sum()),
+            "threeMeanRgb": [float(v) for v in three_beauty[interior][:, :3].mean(axis=0)],
+            "cyclesMeanRgb": [float(v) for v in cyc_beauty[interior][:, :3].mean(axis=0)],
+            "threeMeanLum": float(tl[interior].mean()), "cyclesMeanLum": float(cl[interior].mean()),
+            "lumRatioThreeOverCycles": float(tl[interior].mean() / cl[interior].mean()),
+            "rgbRMSE": [float(v) for v in np.sqrt((((three_beauty[:, :, :3] - cyc_beauty[:, :, :3])[interior]) ** 2).mean(axis=0))],
+            "threeP50Lum": float(np.percentile(tl[interior], 50)),
+            "cyclesP50Lum": float(np.percentile(cl[interior], 50)),
+        }
+        # display-space P50 for A22 comparability (AgX PNGs)
+        tp = np.asarray(Image.open(E / f"cap-advanced-{slug}-{cam}" / f"advanced-{slug}-{cam}.png").convert("RGB")).astype(np.float64)
+        cp = np.asarray(Image.open(E / f"cycles-{slug}" / "beauty" / f"{cam}-s0.png").convert("RGB")).astype(np.float64)
+        tpl = lum(tp); cpl = lum(cp)
+        entry["displayInterior"] = {"threeP50": float(np.percentile(tpl[interior], 50)),
+                                    "cyclesP50": float(np.percentile(cpl[interior], 50)),
+                                    "threeP10": float(np.percentile(tpl[interior], 10)),
+                                    "cyclesP10": float(np.percentile(cpl[interior], 10)),
+                                    "threeBlackClipFrac": float((tpl[interior] < 2).mean()),
+                                    "cyclesBlackClipFrac": float((cpl[interior] < 2).mean())}
+        # fixed anatomical rectangles
+        regs = {}
+        for rname, (x0, x1, y0, y1) in REGIONS[(slug, cam)].items():
+            tt = t[y0:y1 + 1, x0:x1 + 1]; cc = c[y0:y1 + 1, x0:x1 + 1]
+            dn = cc >= 0.98
+            regs[rname] = {"rect": [x0, x1, y0, y1],
+                           "meanThreeCov": float(tt.mean()), "meanCyclesCov": float(cc.mean()),
+                           "integratedRatio": float(tt.sum() / cc.sum()) if cc.sum() > 0 else None,
+                           "denseCyclesPx": int(dn.sum()),
+                           "leakageDenseFracThreeLt0.5": float((tt[dn] < 0.5).mean()) if dn.any() else None,
+                           "maeUnion0.5": float(np.abs(tt - cc)[(tt >= 0.5) | (cc >= 0.5)].mean()) if ((tt >= 0.5) | (cc >= 0.5)).any() else None}
+        entry["regions"] = regs
+        results[f"{slug}-{cam}"] = entry
+        print(f"{slug}-{cam}: IoU@0.5={entry['IoU@0.5']:.4f} intRatio={entry['integratedRatioOverall']:.4f} "
+              f"MAEunion={entry['maeCoverageUnion0.5']:.4f} leak={entry['leakageDenseRefThreeLt0.5Frac']:.4f} "
+              f"linLumRatio={entry['linearInterior']['lumRatioThreeOverCycles']:.3f} covCorr={cov_exr_corr:.4f}")
+    json.dump(results, open(args.out, "w"), indent=1)
     print(f"WROTE {args.out}")
 
 
