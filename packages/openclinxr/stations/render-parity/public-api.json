@@ -1,1 +1,8 @@
-{"entrypoints": {".": ["CaptureCli", "parseCaptureArgs", "resolveLevers", "runRuntimeCapture"]}}
+{
+  "entrypoints": {
+    ".": [
+      "parseCaptureArgs",
+      "runRuntimeCapture"
+    ]
+  }
+}

@@ -11,9 +11,5 @@ export {
   DY_GATE_BIAS_PX,
   DY_GATE_DETRENDED_MEDIAN_PX,
   DY_GATE_MAX_PX,
-  PENETRATION_FRAMES_MAX,
-  RIM_BAND_MM,
-  RIM_TARGET_MM,
-  UPPER_DISPLACEMENT_BOUND_MM,
 } from "./thresholds.js";
-export type { Problem, Solution, SolutionFrame, SolverModule } from "./types.js";
+export type { Problem, Solution, SolverModule } from "./types.js";

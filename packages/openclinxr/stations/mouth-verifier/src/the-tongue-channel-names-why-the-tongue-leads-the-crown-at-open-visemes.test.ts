@@ -1,23 +1,26 @@
 import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
 import { applyNamedSpeechVisemes } from "@openclinxr/xr-dialogue/package-viseme";
+import { describe, expect, it } from "vitest";
 import {
-  AA_MECHANISM_POSES,
-  jawAngleVsBindQuat,
+  type HeadlessScene,
   loadHeadlessScene,
-  measureTeethAaContribution,
-  poseAndMeasureTongue,
-  probeTongueAaMechanism,
+} from "./index.js";import {
+  AA_MECHANISM_POSES,
   type AaMechanismPose,
   type AaMechanismPoseRow,
   type AaMechanismReport,
-  type HeadlessScene,
   type JointWeight,
+  jawAngleVsBindQuat,
+  measureTeethAaContribution,
+  probeTongueAaMechanism,
   type TeethAaContribution,
   type Vec3Mm,
-} from "./index.js";
+} from "./tongue-aa-mechanism.js";
+import {
+  poseAndMeasureTongue,
+} from "./tongue-channel.js";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..");
 const GLBS: Record<string, string> = {

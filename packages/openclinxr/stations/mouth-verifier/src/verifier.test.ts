@@ -1,10 +1,10 @@
-import { describe, expect, it } from "vitest";
 import {
   DY_GATE_BIAS_PX,
   DY_GATE_DETRENDED_MEDIAN_PX,
   DY_GATE_MAX_PX,
 } from "@openclinxr/station-mouth-objective";
-import { DY_GATE_RULE, assertGroundTruthDyGate, evaluate, probePremise, readEvaluatorTrack } from "./index.js";
+import { describe, expect, it } from "vitest";import { assertGroundTruthDyGate, DY_GATE_RULE } from "./gates.js";
+import { evaluate, probePremise, readEvaluatorTrack } from "./index.js";
 
 describe("mouth verifier gate", () => {
   it("bounds match the objective thresholds", () => {

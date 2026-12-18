@@ -1,15 +1,16 @@
-import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { Matrix3, Matrix4, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import {
+  type HeadlessScene,
   loadHeadlessScene,
+} from "./index.js";import {
   lowerArchIndices,
   poseAndMeasureTongue,
-  type HeadlessScene,
   type TonguePose,
   type TonguePoseRow,
-} from "./index.js";
+} from "./tongue-channel.js";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..");
 const GLBS: Record<string, string> = {

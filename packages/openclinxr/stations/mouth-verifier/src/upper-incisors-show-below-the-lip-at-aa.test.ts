@@ -1,8 +1,8 @@
-import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { fileURLToPath } from "node:url";
 import { applyNamedSpeechVisemes } from "@openclinxr/xr-dialogue/package-viseme";
-import { loadHeadlessScene, measureUpperIncisorDisplay } from "./index.js";
+import { describe, expect, it } from "vitest";
+import { loadHeadlessScene } from "./index.js";import { measureUpperIncisorDisplay } from "./upper-incisor-display.js";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..");
 const GLBS: Record<string, string> = {

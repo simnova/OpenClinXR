@@ -1,10 +1,18 @@
-import { describe, expect, it, vi } from "vitest";
 import { Group, Mesh, MeshStandardMaterial } from "three";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
+import { describe, expect, it, vi } from "vitest";
 import {
-  applyRegionalUpgrade, loadHumanoidLodCatalog, parseHumanoidLodCatalog, resolveHumanoidLodSelection,
-  type HumanoidLodCatalog, type HumanoidLodTier, type RegionalPreparation,
-} from "./index.js";
+  parseHumanoidLodCatalog,
+} from "./catalog.js";
+import {
+  type HumanoidLodCatalog,
+  type HumanoidLodTier,
+  loadHumanoidLodCatalog,
+  resolveHumanoidLodSelection,
+} from "./index.js";import {
+  applyRegionalUpgrade,
+  type RegionalPreparation,
+} from "./upgrade.js";
 
 const url = "https://example.test/actors/an-actor/manifest.json";
 const sha256 = "b".repeat(64);

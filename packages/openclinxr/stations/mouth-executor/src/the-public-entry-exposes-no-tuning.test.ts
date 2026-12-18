@@ -26,15 +26,7 @@ describe("the public entry exposes no tuning", () => {
     const api = JSON.parse(
       readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "public-api.json"), "utf8"),
     ) as { entrypoints: { ".": string[] } };
-    expect([...api.entrypoints["."]].sort()).toEqual([
-      "ApplyProvenance",
-      "ApplyResult",
-      "BuildProblemOptions",
-      "Problem",
-      "Solution",
-      "apply",
-      "buildProblem",
-    ]);
+    expect([...api.entrypoints["."]].sort()).toEqual(["Problem", "Solution", "apply", "buildProblem"]);
     for (const name of api.entrypoints["."]) {
       expect(name, name).not.toMatch(BANNED);
     }

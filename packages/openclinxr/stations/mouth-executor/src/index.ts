@@ -8,9 +8,8 @@
  * the old tools CLI, which re-exports the executor's seat modules.
  */
 
-export { buildProblem, type BuildProblemOptions } from "./problem.js";
-export { apply, type ApplyProvenance, type ApplyResult } from "./apply.js";
 /** Solver input: the unseated asset and the cue track it must satisfy. */
-export type { Problem } from "@openclinxr/station-mouth-objective";
 /** Solver output: scored frames plus the provenance the receipt records. */
-export type { Solution } from "@openclinxr/station-mouth-objective";
+export type { Problem, Solution } from "@openclinxr/station-mouth-objective";
+export { apply } from "./apply.js";
+export { buildProblem } from "./problem.js";

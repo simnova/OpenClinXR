@@ -1,20 +1,21 @@
 import { describe, expect, it } from "vitest";
 import {
+  centroidPacked,
+  countPenetratingVerts,
   DY_GATE_BIAS_PX,
   DY_GATE_DETRENDED_MEDIAN_PX,
   DY_GATE_MAX_PX,
+  meanRimGapMm,
+  type Problem,
+  type Solution,
+  type SolverModule,
+  upperDisplacementMm,
+} from "./index.js";import {
   PENETRATION_FRAMES_MAX,
   RIM_BAND_MM,
   RIM_TARGET_MM,
   UPPER_DISPLACEMENT_BOUND_MM,
-  centroidPacked,
-  countPenetratingVerts,
-  meanRimGapMm,
-  upperDisplacementMm,
-  type Problem,
-  type Solution,
-  type SolverModule,
-} from "./index.js";
+} from "./thresholds.js";
 
 describe("mouth objective measures", () => {
   it("centroidPacked means packed xyz triples", () => {

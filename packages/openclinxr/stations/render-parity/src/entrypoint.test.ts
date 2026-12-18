@@ -3,8 +3,8 @@ import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { parseCaptureArgs, resolveLevers, runRuntimeCapture } from "./index.js";
-import type { CaptureCli } from "./index.js";
+import type { CaptureCli } from "./capture-args.js";import { resolveLevers } from "./capture-args.js";
+import { parseCaptureArgs, runRuntimeCapture } from "./index.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -52,13 +52,12 @@ describe("entrypoint: the thin-CLI + dist contract", () => {
       execSync(`tar -xzf ${path.join(work, tgz!)} -C ${work}`, { stdio: "pipe", timeout: 120_000 });
       const pkgDir = path.join(work, "package");
       const loadPacked = async () =>
-        (await import(pathToFileURL(path.join(pkgDir, "dist", "index.js")).href)) as {
-          resolveLevers: (spec: string) => Promise<{ name: string; levers: Record<string, unknown> }>;
-        };
+        (await import(pathToFileURL(path.join(pkgDir, "dist", "index.js")).href)) as Record<string, unknown>;
       const loadPackedArgs = async () =>
         (await import(pathToFileURL(path.join(pkgDir, "dist", "capture-args.js")).href)) as {
           driversDir: () => string;
           captureArgsModuleUrl: string;
+          resolveLevers: (spec: string) => Promise<{ name: string; levers: Record<string, unknown> }>;
         };
       let mod = await loadPacked();
       let modArgs = await loadPackedArgs();
@@ -77,7 +76,8 @@ describe("entrypoint: the thin-CLI + dist contract", () => {
       expect(pathToFileURL(pkgDir).href).toContain(".pack-test");
       expect(modArgs.captureArgsModuleUrl).toContain(".pack-test");
       expect(modArgs.captureArgsModuleUrl).toContain(".pack-test/package/dist/");
-      const { name, levers } = await mod.resolveLevers("p2b-e2");
+      expect(mod).toBeTypeOf("object");
+      const { name, levers } = await modArgs.resolveLevers("p2b-e2");
       expect(name).toBe("p2b-e2");
       expect(levers["exposure"]).toBe(0.87);
       const drivers = modArgs.driversDir();

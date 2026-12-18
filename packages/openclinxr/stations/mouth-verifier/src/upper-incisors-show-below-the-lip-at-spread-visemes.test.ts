@@ -2,7 +2,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { applyNamedSpeechVisemes } from "@openclinxr/xr-dialogue/package-viseme";
 import { describe, expect, it } from "vitest";
-import { loadHeadlessScene, measureUpperIncisorDisplay } from "./index.js";
+import { loadHeadlessScene } from "./index.js";import { measureUpperIncisorDisplay } from "./upper-incisor-display.js";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..");
 const CAST_DIR = process.env["OPENCLINXR_CAST_DIR"] ?? join(REPO_ROOT, "apps/ui-xr/public/generated-humanoids");

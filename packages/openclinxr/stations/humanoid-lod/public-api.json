@@ -3,10 +3,7 @@
     ".": [
       "HumanoidLodCatalog",
       "HumanoidLodTier",
-      "RegionalPreparation",
-      "applyRegionalUpgrade",
       "loadHumanoidLodCatalog",
-      "parseHumanoidLodCatalog",
       "resolveHumanoidLodSelection"
     ]
   }

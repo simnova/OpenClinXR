@@ -81,16 +81,6 @@ describe("the pin is checked before solve", () => {
     const api = JSON.parse(
       readFileSync(path.join(HERE, "..", "public-api.json"), "utf8"),
     ) as { entrypoints: { ".": string[] } };
-    expect([...api.entrypoints["."]].sort()).toEqual([
-      "Problem",
-      "RegistryPin",
-      "RunOptions",
-      "RunResult",
-      "Solution",
-      "loadPin",
-      "loadPinnedSolver",
-      "run",
-      "verifySolution",
-    ]);
+    expect([...api.entrypoints["."]].sort()).toEqual(["Problem", "RunResult", "Solution", "run"]);
   });
 });

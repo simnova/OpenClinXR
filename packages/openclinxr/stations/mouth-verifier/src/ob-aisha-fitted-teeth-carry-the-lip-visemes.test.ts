@@ -21,15 +21,17 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isDeepStrictEqual } from "node:util";
 import { applyNamedSpeechVisemes } from "@openclinxr/xr-dialogue/package-viseme";
 import { describe, expect, it } from "vitest";
 import {
   loadHeadlessScene,
-  lowerArchIndices,
-  measureTeethAaContribution,
 } from "./index.js";
-import { tongueTipMinusIncisor } from "./tongue-channel.js";
+import {
+  measureTeethAaContribution,
+} from "./tongue-aa-mechanism.js";
+import {
+  lowerArchIndices,tongueTipMinusIncisor 
+} from "./tongue-channel.js";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..");
 const AISHA_GLB = join(REPO_ROOT, "apps/ui-xr/public/generated-humanoids/mpfb-ob-patient-aisha.glb");
