@@ -328,6 +328,9 @@ export type ParitySpecExtension = {
     transmission?: boolean;
     /** A28: shared cluster-direction OD in env mode (matched route). */
     clusterVisibility?: boolean;
+    /** A31: shared transport mode for the app advanced branch. */
+    transportMode?: "forward" | "geometric" | "secondary-only" | "combined";
+    transportOrders?: number;
     hideBody?: boolean;
     blackBackground?: boolean;
     freezeGuides?: boolean;

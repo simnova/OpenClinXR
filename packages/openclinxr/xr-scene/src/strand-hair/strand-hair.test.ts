@@ -2,6 +2,7 @@
 
 import type { WebGLRenderer } from "three";
 import {
+  AmbientLight,
   Color,
   type Data3DTexture,
   type DataTexture,
@@ -9,6 +10,7 @@ import {
   HalfFloatType,
   Object3D,
   PerspectiveCamera,
+  Scene,
   UnsignedByteType,
   type Vector2,
   type Vector4,
@@ -1154,6 +1156,55 @@ describe("A29 frozen snapshot install + density provenance", () => {
     expect(tex.image.data.length).toBe(d.densityGrid.nx * d.densityGrid.ny * d.densityGrid.nz * 4);
     expect(d.densityEscapedWeight).toBe(0);
     expect(d.densityChildrenDeposited).toBeGreaterThan(0);
+    // A31: the indirect transport texture is recreated/repointed with the
+    // same rebake (dims follow the coarsened density grid).
+    const itex = mat.uniforms["uIndirectTex"]?.value as unknown as { image: { width: number; height: number; depth?: number } };
+    expect(itex).toBeTruthy();
+    expect(d.indirectGrid).not.toBeNull();
+    expect(itex.image.width).toBe(d.indirectGrid?.nx);
+    expect(itex.image.height).toBe(d.indirectGrid?.ny);
+    expect(itex.image.depth).toBe(d.indirectGrid?.nz);
+    hair.dispose();
+  });
+
+  it("A31: advanced defaults to combined transport; scene-ambient boundary conserves energy", () => {
+    const data = parseStrandHair(tinyFile());
+    const hair = createStrandHair(data, {
+      color: "#927a5e", shading: "advanced", fibreMaterial: pigmentRecord(),
+    });
+    const scene = new Scene();
+    scene.add(new AmbientLight(new Color(1, 1, 1), 2));
+    const head = new Object3D();
+    head.add(hair.object);
+    scene.add(head);
+    scene.updateMatrixWorld(true);
+    const d0 = hair.diagnostics();
+    expect(d0.transportMode).toBe("combined");
+    expect(d0.transportCacheKey).not.toBeNull();
+    // Frozen install rebakes with the scene boundary present.
+    hair.installFrozenGuides({ guides: Float32Array.from(data.guides), bodyProjection: 0 });
+    const d = hair.diagnostics();
+    expect(d.transportEnergy).not.toBeNull();
+    const e = d.transportEnergy as { injected: number[]; residual: number[]; absorbed: number[]; escaped: number[]; remaining: number[] };
+    for (let c = 0; c < 3; c++) {
+      expect(e.injected[c] as number).toBeGreaterThan(0);
+      expect(Math.abs((e.residual[c] as number) / (e.injected[c] as number))).toBeLessThanOrEqual(0.01);
+      expect(e.absorbed[c] as number).toBeGreaterThanOrEqual(0);
+      expect(e.escaped[c] as number).toBeGreaterThanOrEqual(0);
+      expect(e.remaining[c] as number).toBeGreaterThanOrEqual(0);
+    }
+    expect(d.indirectMeanY).toBeGreaterThan(0);
+    expect(d.transportAlbedo?.every((v) => v > 0 && v <= 1)).toBe(true);
+    hair.dispose();
+  });
+
+  it("A31: forward transport mode is recorded as the A30 control", () => {
+    const hair = createStrandHair(parseStrandHair(tinyFile()), {
+      color: "#927a5e", shading: "advanced", fibreMaterial: pigmentRecord(), transportMode: "forward",
+    });
+    expect(hair.diagnostics().transportMode).toBe("forward");
+    const f = (lodMeshesOf(hair)[0] as never as { material: { uniforms: Record<string, { value: number }> } }).material.uniforms;
+    expect(f["uTransportMode"]?.value).toBe(0);
     hair.dispose();
   });
 
@@ -1166,6 +1217,15 @@ describe("A29 frozen snapshot install + density provenance", () => {
     expect(f).toContain("odLimit");
     expect(f).toContain("advBodyVisibility");
     expect(f).toContain("uBodyCapsuleA[6]");
+    // A31 regression: transport uniforms must be declared BEFORE the shared
+    // transport GLSL functions use them (a compile error blacked the runtime).
+    const declAt = f.indexOf("uniform float uTransportMode;");
+    const fnAt = f.indexOf("vec3 transportDirectVis");
+    expect(declAt).toBeGreaterThan(-1);
+    expect(fnAt).toBeGreaterThan(declAt);
+    expect(f.indexOf("uniform sampler3D uIndirectTex;")).toBeLessThan(f.indexOf("vec3 sampleIndirectRadiance"));
+    expect(f).toContain("transportVisibility(advOd(Lh), uExtinctionK)");
+    expect(f).toContain("sampleIndirectRadiance(vHeadPos)");
     hair.dispose();
   });
 });

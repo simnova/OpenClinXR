@@ -24,7 +24,7 @@ describe("A24 advanced hair visibility + fibre response", () => {
   });
 
   it("fragment writes opaque occupancy; flat hair is white, never yellow-alpha", () => {
-    expect(ADVANCED_HAIR_FRAGMENT_SRC).toContain("vec4(Lo, 1.0)");
+    expect(ADVANCED_HAIR_FRAGMENT_SRC).toContain("vec4(Lo + LoSec, 1.0)");
     expect(ADVANCED_HAIR_FRAGMENT_SRC).toContain("vec4(vec3(1.0, 1.0, 1.0), 1.0)");
     expect(ADVANCED_HAIR_FRAGMENT_SRC).not.toContain("vCoverage");
     expect(ADVANCED_HAIR_FRAGMENT_SRC).not.toContain("vec3(1.0, 1.0, 0.0)");
@@ -53,7 +53,9 @@ describe("A24 advanced hair visibility + fibre response", () => {
     expect(f).not.toContain("keySpec");
     // No empirical diffuse/key boosts or root darkening floors.
     expect(f).not.toContain("rootAO");
-    expect(f).not.toContain("0.35");
+    // The only 0.35 in the shader is the A31 OD-probe encoding constant
+    // (matching the runtime debug-5 map), not a shading term.
+    expect(f).toContain("1.0 - exp(-clusterOd(normalize(V)) * 0.35)");
   });
 
   it("A24 response is present: shared sigma, env integration, cluster visibility", () => {
@@ -62,7 +64,12 @@ describe("A24 advanced hair visibility + fibre response", () => {
     expect(f).toContain("texelFetch(uEnvDirTex");
     expect(f).toContain("texelFetch(uEnvWeightTex");
     expect(f).toContain("exp(-uSigmaA * pathLen)");
-    expect(f).toContain("exp(-uExtinctionK * clusterOd(wi))");
+    // A31: visibility goes through the shared transport evaluator (forward
+    // exp(-K*OD) is mode 0 inside it; geometric/secondary/combined are 1/2/3).
+    expect(f).toContain("transportVisibility(clusterOd(wi), uExtinctionK)");
+    expect(f).toContain("exp(-extinctionK * od)");
+    expect(f).toContain("sampleIndirectRadiance(vWorldPos)");
+    expect(f).toContain("secondaryOutgoing");
     expect(f).toContain("longitudinalMp");
     expect(f).toContain("azimuthalNp");
     expect(f).toContain("fresnelDielectric");

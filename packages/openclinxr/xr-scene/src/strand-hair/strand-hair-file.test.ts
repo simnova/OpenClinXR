@@ -311,7 +311,8 @@ describe("bakeHairOcclusion", () => {
     // A30: raw grid bounds are the padded projected-point bbox, no longer nx*3.
     expect(occ.densityNx).toBeGreaterThan(0);
     expect(occ.densityMin).toHaveLength(3);
-    expect(occ.densityCell).toBeCloseTo(occ.cell / 3, 12);
+    // A31 S1: shared 5 mm raw-cell convention (was coarse cell/3 in A30).
+    expect(occ.densityCell).toBeCloseTo(0.005, 12);
     expect(occ.densityRaw.some((v) => v > 0)).toBe(true);
     // Raw density is unblurred: at least one cell outside the groom stays 0.
     expect(occ.densityRaw[0]).toBe(0);
@@ -338,6 +339,23 @@ describe("bakeHairOcclusion", () => {
     let sum = 0;
     for (const v of occ.densityRaw) sum += v;
     expect(Math.abs(sum * occ.densityCell ** 3 - occ.densityRawStats.depositedWeight)).toBeLessThan(1e-9);
+  });
+
+  it("A31 S1: groom-transform bake deposits world-metre lengths (det-scaled kappa)", () => {
+    const data = ballData();
+    const local = bakeHairOcclusion(data);
+    // Uniform scale 0.8 + translation: world lengths scale by 0.8, det 0.512.
+    const m = new Float32Array([0.8, 0, 0, 0, 0, 0.8, 0, 0, 0, 0, 0.8, 0, 0.3, -0.2, 0.1, 1]);
+    const world = bakeHairOcclusion(data, undefined, undefined, { groomMatrixWorld: m });
+    expect(world.densityWorldDet).toBeCloseTo(0.512, 6);
+    // Accounting weight is the world-metre integral (0.8x the local one).
+    expect(world.densityRawStats.depositedWeight).toBeCloseTo(local.densityRawStats.depositedWeight * 0.8, 9);
+    // Stored grid: sum(kappa)*cell^3*det == world deposited weight.
+    let sum = 0;
+    for (const v of world.densityRaw) sum += v;
+    expect(Math.abs(sum * world.densityCell ** 3 * world.densityWorldDet - world.densityRawStats.depositedWeight))
+      .toBeLessThan(1e-9);
+    expect(world.densityRawStats.escapedWeight).toBe(0);
   });
 
   it("A30: raw grid deposits every drawn child at LOD0 nodes (child source)", () => {

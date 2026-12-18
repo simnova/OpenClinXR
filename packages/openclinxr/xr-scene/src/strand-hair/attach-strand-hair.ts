@@ -72,6 +72,9 @@ export type AttachStrandHairOptions = {
   resolvedScale?: number | undefined;
   /** A28: matched env-mode cluster-direction OD. */
   clusterVisibility?: boolean | undefined;
+  /** A31: shared transport mode (advanced only). */
+  transportMode?: import("./hair-multiple-scattering.js").TransportMode | undefined;
+  transportOrders?: number | undefined;
   /** A28: explicit body-capsule provider (clinic replay); replaces the fitted rig provider. */
   bodyCapsulesOverride?: StrandHairCapsuleProvider | undefined;
   actorId?: string | undefined;
@@ -142,6 +145,8 @@ export function attachStrandHair(
     resolvedSampling: options.resolvedSampling,
     resolvedScale: options.resolvedScale,
     clusterVisibility: options.clusterVisibility,
+    transportMode: options.transportMode,
+    transportOrders: options.transportOrders,
     actorId: options.actorId,
     headTriangles: headTriangles(skin, attachment.headBone, groomToBone.clone().invert()),
     bodyCapsules: () => bodyCapsules(),

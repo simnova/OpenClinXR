@@ -82,6 +82,22 @@ import {
   hdrRgbHalfRgba,
   keyLightFromLuminance,
 } from "../strand-hair/hdri-scan.js";
+import {
+  DEFAULT_TRANSPORT_ORDERS,
+  MULTIPLE_SCATTERING_GLSL,
+  TRANSPORT_CELL_M,
+  binDirectionalSamplesToAxes,
+  coarsenKappaField,
+  parseTransportMode,
+  solveMultipleScattering,
+  transportModeId,
+  type TransportMode,
+} from "../strand-hair/hair-multiple-scattering.js";
+import {
+  buildConservativeDensity,
+  type DensityGridSpec,
+} from "../strand-hair/hair-optical-depth.js";
+import { Data3DTexture, DataUtils, HalfFloatType } from "three";
 
 export type AdvancedHairSpec = {
   /** URL of the canonical CXRC binary (served beside the app, temp file). */
@@ -96,6 +112,17 @@ export type AdvancedHairSpec = {
    * readback; never the default grading path.
    */
   geometricVisibility?: boolean;
+  /**
+   * A31: shared multiple-scattering transport mode. "forward" (A30
+   * exp(-K*OD) control, default when neither field is set), "geometric"
+   * (exp(-OD) direct only), "secondary-only", "combined" (geometric direct
+   * + DO secondary). `geometricVisibility: true` maps to "geometric".
+   */
+  transportMode?: TransportMode;
+  /** A31: DO source-iteration order count (default shared 8). */
+  transportOrders?: number;
+  /** A31 S1 diagnostic: output 1-exp(-clusterOD(view)*0.35) greyscale (GPU OD probe). */
+  odViewDebug?: boolean;
   /** Flat white hair-ID over a black body (hair-only coverage mask). */
   flatHair?: boolean;
   /**
@@ -135,6 +162,24 @@ export type AdvancedHairReadback = {
   transmission: boolean;
   /** A30 S2: exp(-OD) geometric survival diagnostic active (not grading). */
   geometricVisibility: boolean;
+  /** A31: resolved shared transport mode + DO field accounting. */
+  transportMode: TransportMode;
+  transport: {
+    albedo: [number, number, number];
+    orders: number;
+    grid: DensityGridSpec;
+    densityIntegralM2: number;
+    integratedKappaVolume: number;
+    indirectMeanY: number;
+    indirectMeanMax: number;
+    energy: {
+      injected: [number, number, number]; absorbed: [number, number, number];
+      escaped: [number, number, number]; remaining: [number, number, number]; residual: [number, number, number];
+    };
+    orderStats: { order: number; meanRadiance: [number, number, number]; maxRadiance: [number, number, number] }[];
+    boundaryRadianceAxes: [number, number, number][];
+    elapsedMs: number;
+  };
   flatHair: boolean;
   blackBackground: boolean;
   fibreMaterial: FibreMaterialRecord;
@@ -232,6 +277,12 @@ uniform float uNpTrimScale;
 uniform float uSelfShadowOn;
 uniform float uGeometricVis;
 uniform float uTransmissionOn;
+uniform sampler3D uIndirectTex;
+uniform vec3 uIndirectMin;
+uniform vec3 uIndirectSize;
+uniform float uTransportMode;
+uniform float uIndirectOn;
+uniform float uOdViewDebug;
 uniform float uFlatHair;
 uniform sampler2D uEnvTex;
 uniform float uEnvTotalLum;
@@ -248,6 +299,7 @@ in float vOd1;
 in float vOd2;
 in float vOd3;
 ${FIBRE_GLSL_COMMON}
+${MULTIPLE_SCATTERING_GLSL}
 float clusterOd(vec3 wi) {
   float best = -2.0;
   float od = vOd0;
@@ -264,6 +316,10 @@ void main() {
   }
   vec3 T = normalize(vTangentW);
   vec3 V = normalize(vViewDirW);
+  if (uOdViewDebug > 0.5) {
+    pc_fragColor = vec4(vec3(1.0 - exp(-clusterOd(normalize(V)) * 0.35)), 1.0);
+    return;
+  }
   // Ribbon-facing normal from the view perp component (psi_o = 0 frame).
   // Degenerate only when V is parallel to T: fall back to any tangent perp.
   vec3 Nf = V - T * dot(V, T);
@@ -302,7 +358,7 @@ void main() {
     float pLobe = 0.0;
     vec3 K = fibreK(ap0, ap1, ap2, ap3, tSin0, tCos0, tSin1, tCos1, tSin2, tCos2,
                     sinO, cosO, gammaO, gammaT, lobeW, sinI, cosI, psiDiff, pLobe);
-    vec3 vis = uSelfShadowOn > 0.5 ? (uGeometricVis > 0.5 ? vec3(exp(-clusterOd(wi))) : exp(-uExtinctionK * clusterOd(wi))) : vec3(1.0);
+    vec3 vis = transportVisibility(clusterOd(wi), uExtinctionK);
     float we = 1.0;
     if (uLobeCount > 0) {
       float pEnv = dot(texture2D(uEnvTex, envUv(wi)).rgb, lumw3) / max(uEnvTotalLum, 1e-12);
@@ -365,11 +421,19 @@ void main() {
       float pEnv = dot(Lenv, lumw3) / max(uEnvTotalLum, 1e-12);
       float numL = float(uLobeCount) * pLobeS;
       float wl = numL / max(numL + float(uEnvCount) * pEnv, 1e-20);
-      vec3 vis = uSelfShadowOn > 0.5 ? (uGeometricVis > 0.5 ? vec3(exp(-clusterOd(omega))) : exp(-uExtinctionK * clusterOd(omega))) : vec3(1.0);
+      vec3 vis = transportVisibility(clusterOd(omega), uExtinctionK);
       Lo += wl * (Lenv / max(pLobeS, 1e-12)) * K * vis / float(uLobeCount);
     }
   }
-  pc_fragColor = vec4(Lo, 1.0);
+  // A31: secondary inter-fibre transport. J_ind(x) is the DO mean secondary
+  // radiance; isotropic incident radiance integrates the Chiang kernel to
+  // sum(Ap), exactly the fibre-scattering normalisation. Modes 2/3 only.
+  vec3 LoSec = vec3(0.0);
+  if (transportHasSecondary() > 0.5 && uIndirectOn > 0.5) {
+    vec3 sumApSec = uTransmissionOn > 0.5 ? (ap0 + ap1 + ap2 + ap3) : ap0;
+    LoSec = secondaryOutgoing(sampleIndirectRadiance(vWorldPos), sumApSec);
+  }
+  pc_fragColor = vec4(Lo + LoSec, 1.0);
 }
 `;
 
@@ -497,6 +561,62 @@ export async function installAdvancedHair(args: {
   const extinctionK = fibreExtinctionPerCrossing(fibreMaterial.absorptionSigmaA, fibreMaterial.ior);
   const selfShadowOn = spec.selfShadow !== false && spec.flatHair !== true;
 
+  // A31 S1/S2: shared transport field on the conservative density built from
+  // the SAME canonical points/diameters the cluster OD uses (5 mm cell,
+  // pad 1, midpoint deposition), coarsened to the 10 mm DO grid. Boundary
+  // radiance is the 1024-sample HDRI integral binned onto the six DO axes
+  // with the shared binning rule. Built for every mode (forward/geometric
+  // controls record it; only secondary/combined sample it in the shader).
+  const transportMode: TransportMode = spec.transportMode !== undefined
+    ? parseTransportMode(spec.transportMode)
+    : spec.geometricVisibility === true ? "geometric" : "forward";
+  const transportOrders = spec.transportOrders ?? DEFAULT_TRANSPORT_ORDERS;
+  const canNpts = hair.childCount * hair.pointsPerChild;
+  const canPoints = new Float32Array(canNpts * 3);
+  const canDiameters = new Float32Array(canNpts);
+  for (let i = 0; i < canNpts; i++) {
+    const b = i * 5;
+    canPoints[i * 3] = hair.records[b] as number;
+    canPoints[i * 3 + 1] = hair.records[b + 1] as number;
+    canPoints[i * 3 + 2] = hair.records[b + 2] as number;
+    canDiameters[i] = 2 * (hair.records[b + 3] as number);
+  }
+  const densityField = buildConservativeDensity({
+    childCount: hair.childCount, pointsPerChild: hair.pointsPerChild,
+    points: canPoints, diameters: canDiameters, cellM: 0.005,
+  });
+  const kappaFineCellVol = densityField.grid.cell ** 3;
+  const kappaFine = new Float32Array(densityField.values.length);
+  for (let i = 0; i < kappaFine.length; i++) kappaFine[i] = (densityField.values[i] as number) / kappaFineCellVol;
+  const coarseKappa = coarsenKappaField(kappaFine, densityField.grid, TRANSPORT_CELL_M);
+  const boundaryAxes = binDirectionalSamplesToAxes(envSamples.dirs, envSamples.weightsRgb, envSamples.count);
+  const transportField = solveMultipleScattering({
+    densityKappa: coarseKappa.kappa, grid: coarseKappa.grid,
+    boundaryRadianceAxes: boundaryAxes, material: fibreMaterial,
+    transmissionOn: spec.transmission !== false, orders: transportOrders,
+  });
+  const makeIndirectTexture = (): Data3DTexture => {
+    const g = transportField.grid;
+    const cells = g.nx * g.ny * g.nz;
+    const packed = new Uint16Array(cells * 4);
+    for (let i = 0; i < cells; i++) {
+      packed[i * 4] = DataUtils.toHalfFloat(transportField.indirectMean[i * 3] as number);
+      packed[i * 4 + 1] = DataUtils.toHalfFloat(transportField.indirectMean[i * 3 + 1] as number);
+      packed[i * 4 + 2] = DataUtils.toHalfFloat(transportField.indirectMean[i * 3 + 2] as number);
+      packed[i * 4 + 3] = DataUtils.toHalfFloat(1);
+    }
+    const tex = new Data3DTexture(packed, g.nx, g.ny, g.nz);
+    tex.format = RGBAFormat;
+    tex.type = HalfFloatType;
+    tex.minFilter = LinearFilter;
+    tex.magFilter = LinearFilter;
+    tex.wrapS = ClampToEdgeWrapping;
+    tex.wrapT = ClampToEdgeWrapping;
+    tex.wrapR = ClampToEdgeWrapping;
+    tex.needsUpdate = true;
+    return tex;
+  };
+
   // Per-cluster optical depth over the shared density field (skipped when
   // self-shadowing is ablated or in flat mask mode).
   const nPts = hair.childCount * hair.pointsPerChild;
@@ -586,7 +706,19 @@ export async function installAdvancedHair(args: {
   material.uniforms["uAzimuthalScale"] = { value: fibreMaterial.azimuthalScale };
   material.uniforms["uNpTrimScale"] = { value: 1 / Math.max(1 - 2 * cdfMinusPi, 1e-12) };
   material.uniforms["uSelfShadowOn"] = { value: selfShadowOn ? 1 : 0 };
-  material.uniforms["uGeometricVis"] = { value: spec.geometricVisibility === true ? 1 : 0 };
+  material.uniforms["uGeometricVis"] = { value: transportMode === "geometric" ? 1 : 0 };
+  material.uniforms["uIndirectTex"] = { value: makeIndirectTexture() };
+  material.uniforms["uIndirectMin"] = { value: new Vector3(...transportField.grid.min) };
+  material.uniforms["uIndirectSize"] = {
+    value: new Vector3(
+      transportField.grid.nx * transportField.grid.cell,
+      transportField.grid.ny * transportField.grid.cell,
+      transportField.grid.nz * transportField.grid.cell,
+    ),
+  };
+  material.uniforms["uTransportMode"] = { value: transportModeId(transportMode) };
+  material.uniforms["uIndirectOn"] = { value: 1 };
+  material.uniforms["uOdViewDebug"] = { value: spec.odViewDebug === true ? 1 : 0 };
   material.uniforms["uTransmissionOn"] = { value: spec.transmission === false ? 0 : 1 };
   material.uniforms["uFlatHair"] = { value: spec.flatHair === true ? 1 : 0 };
   // A25 S2 MIS: full HDRI as a float texture (row 0 = file top) for env
@@ -686,7 +818,21 @@ export async function installAdvancedHair(args: {
     radiusMinM: rMin, radiusMaxM: rMax,
     selfShadow: selfShadowOn,
     transmission: spec.transmission !== false,
-    geometricVisibility: spec.geometricVisibility === true,
+    geometricVisibility: transportMode === "geometric",
+    transportMode,
+    transport: {
+      albedo: transportField.albedo,
+      orders: transportField.orders,
+      grid: transportField.grid,
+      densityIntegralM2: densityField.stats.depositedWeight,
+      integratedKappaVolume: transportField.stats.integratedKappaVolume,
+      indirectMeanY: transportField.stats.indirectMeanY,
+      indirectMeanMax: transportField.stats.indirectMeanMax,
+      energy: transportField.energy,
+      orderStats: transportField.orderStats.map((s) => ({ order: s.order, meanRadiance: s.meanRadiance, maxRadiance: s.maxRadiance })),
+      boundaryRadianceAxes: boundaryAxes,
+      elapsedMs: transportField.stats.elapsedMs,
+    },
     flatHair: spec.flatHair === true,
     blackBackground: spec.blackBackground === true,
     fibreMaterial,
