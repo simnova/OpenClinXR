@@ -270,17 +270,29 @@ function factoryRecipeSemanticErrors(value: unknown): string[] {
     const field = factoryRecipeCaseField(pick.stepId, pick.param);
     let held: unknown;
     if (actor !== undefined) {
-      held = field === "role"
-        ? actor["role"]
-        : (actor["phenotype"] as Record<string, unknown> | undefined)?.[field];
+      const phenotype = actor["phenotype"] as Record<string, unknown> | undefined;
+      held = field === "role" ? actor["role"] : phenotype?.[field];
+      // F2b-2 one home: a garment dest pick fills clothes only while the
+      // case holds no garment layers of its own.
+      if (
+        held === undefined &&
+        pick.stepId === "mpfb_bake" &&
+        ["upper_mhclo", "lower_mhclo", "shoe_mhclo"].includes(pick.param) &&
+        Array.isArray(phenotype?.["garmentLayers"]) &&
+        (phenotype["garmentLayers"] as unknown[]).length > 0
+      ) {
+        held = phenotype["garmentLayers"];
+      }
     } else if (isRoom) {
       held = scenario.environment?.[field];
     } else if (pick.param === "subjectId") {
       held = (scenario.equipment ?? []).includes(pick.value as string) ? pick.value : undefined;
     }
-    if (held !== undefined && held === pick.value) {
+    // F2b-2: one home is about the field, not the value — any pick for a
+    // field the case already holds (even a different value) is refused.
+    if (held !== undefined && held !== null && held !== "") {
       errors.push(
-        `factoryRecipe pick ${key} repeats a value the case already holds (${field}: ${JSON.stringify(pick.value)}); change the case field instead`,
+        `factoryRecipe pick ${key} is for a value the case already holds (${field}: ${JSON.stringify(held)}); change the case field instead`,
       );
     }
   }

@@ -48,30 +48,37 @@ const pick = (over: Record<string, unknown>) => ({
 
 describe("factoryRecipe on a case (F1)", () => {
   it("accepts a pick that fills a station param the case does not hold", () => {
-    const result = validateScenario(scenarioWith({ factoryRecipe: { version: 1, picks: [pick({})] } }));
-    expect(result).toEqual({ ok: true });
+    const filled = scenarioWith({ factoryRecipe: { version: 1, picks: [pick({})] } });
+    // One home (F2b-2): the case must not hold eye_color for this pick.
+    delete (((filled.actors as Array<Record<string, unknown>>)[0] as Record<string, unknown>)["phenotype"] as Record<
+      string,
+      unknown
+    >)["eye_color"];
+    expect(validateScenario(filled)).toEqual({ ok: true });
   });
 
   it("accepts a recorded AI draft record beside the picks (F2)", () => {
-    const result = validateScenario(
-      scenarioWith({
-        factoryRecipe: {
-          version: 1,
-          picks: [pick({ source: "ai" })],
-          drafts: [
-            {
-              seed: "seed-1",
-              model: "test-model",
-              templateVersion: "recipe-draft-v1",
-              inputIdentity: "input-1",
-              catalogIdentity: "catalog-1",
-              picks: [{ targetId: "patient_v1", stepId: "eye_texture", param: "colour", value: "green" }],
-            },
-          ],
-        },
-      }),
-    );
-    expect(result).toEqual({ ok: true });
+    const filled = scenarioWith({
+      factoryRecipe: {
+        version: 1,
+        picks: [pick({ source: "ai" })],
+        drafts: [
+          {
+            seed: "seed-1",
+            model: "test-model",
+            templateVersion: "recipe-draft-v1",
+            inputIdentity: "input-1",
+            catalogIdentity: "catalog-1",
+            picks: [{ targetId: "patient_v1", stepId: "eye_texture", param: "colour", value: "green" }],
+          },
+        ],
+      },
+    });
+    delete (((filled.actors as Array<Record<string, unknown>>)[0] as Record<string, unknown>)["phenotype"] as Record<
+      string,
+      unknown
+    >)["eye_color"];
+    expect(validateScenario(filled)).toEqual({ ok: true });
   });
 
   it("accepts a case with no factoryRecipe, exactly as before", () => {
@@ -109,15 +116,45 @@ describe("factoryRecipe on a case (F1)", () => {
     if (!result.ok) expect(result.errors.join(" ")).toContain("already holds");
   });
 
-  it("allows the same eye colour word when it is not the case-held eye colour", () => {
-    // hair_color is dark_brown; an eye pick for "brown" repeats eye_color (above),
-    // while a strand-hair hex does not repeat the hair_color token (below).
+  it("F2b-2: refuses a hair colour pick for any value when the case already holds hair colour", () => {
+    // hair_color is dark_brown; a strand-hair hex pick is still a pick for a
+    // value the case holds (one home), even though the token differs.
     const result = validateScenario(
       scenarioWith({
         factoryRecipe: { version: 1, picks: [pick({ stepId: "strand_hair", param: "colour", value: "#5a4233" })] },
       }),
     );
-    expect(result).toEqual({ ok: true });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors.join(" ")).toContain("already holds");
+  });
+
+  it("F2b-2: refuses a skin tone pick with a different value than the case-held skin tone", () => {
+    const result = validateScenario(
+      scenarioWith({
+        factoryRecipe: {
+          version: 1,
+          picks: [pick({ stepId: "mpfb_bake", param: "skin_tone", value: "deep_warm", source: "ai" })],
+        },
+      }),
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors.join(" ")).toContain("skin_tone");
+  });
+
+  it("F2b-2: refuses a garment pick when the case already holds garment layers", () => {
+    const withLayers = scenarioWith({});
+    (((withLayers.actors as Array<Record<string, unknown>>)[0] as Record<string, unknown>)["phenotype"] as Record<string, unknown>)[
+      "garmentLayers"
+    ] = ["scrub_top"];
+    const result = validateScenario({
+      ...withLayers,
+      factoryRecipe: {
+        version: 1,
+        picks: [pick({ stepId: "mpfb_bake", param: "upper_mhclo", value: "Scrub_Shirt", source: "ai" })],
+      },
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors.join(" ")).toContain("already holds");
   });
 
   it("refuses a room pick that repeats the case environmentId", () => {

@@ -16,6 +16,8 @@ import {
   asScenario,
   findFactoryPick,
   picksOf,
+  removePick,
+  removePicksForCaseFields,
   scenarioIdentityOf,
   targetIdForNode,
 } from "./factory-recipe.js";
@@ -237,6 +239,23 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
       } else if (casePointer !== undefined && (param.origin === "case" || param.source.from === "case")) {
         if (casePointer !== "/phenotype") validateParamValue(param, value);
         edited = applyCasePointerEdit(saved, node.actorId, casePointer, value);
+        // F2b-2 one home: a case value set here replaces any pick for the
+        // same field, so the saved case never carries both.
+        if (casePointer === "/phenotype" && node.actorId !== undefined) {
+          const actor = ((edited["actors"] as Array<Record<string, unknown>>) ?? []).find(
+            (candidate) => candidate["actorId"] === node.actorId,
+          );
+          const phenotype = (actor?.["phenotype"] as Record<string, unknown> | undefined) ?? {};
+          const fields = Object.keys(phenotype).filter(
+            (field) => phenotype[field] !== undefined && phenotype[field] !== null && phenotype[field] !== "",
+          );
+          edited = removePicksForCaseFields(edited, targetId, fields);
+        } else if (casePointer.startsWith("/phenotype/") && node.actorId !== undefined) {
+          edited = removePicksForCaseFields(edited, targetId, [casePointer.slice("/phenotype/".length)]);
+        } else if (casePointer.startsWith("$/environment/") && targetId === "room") {
+          edited = removePick(edited, "room", node.stepId, casePointer.slice("$/environment/".length));
+        }
+        edited = removePick(edited, targetId, node.stepId, dest);
         kind = "case";
         pointer = casePointer;
       } else if (param.editable) {
@@ -463,12 +482,27 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
         const nodeId = rec["nodeId"];
         const dest = rec["dest"];
         if (deps.savedCase !== undefined) {
-          // A failing admin API must not break a built-in write either
-          // (F2-0.1): on load failure, fall through to the built-in path,
-          // which itself fails plainly for a genuinely saved-only id.
-          const saved = await deps.savedCase.load(scenarioId).catch(() => undefined);
-          if (saved !== undefined) {
-            return handleSavedParam(scenarioId, saved, rec, nodeId, dest);
+          // F2b-1e: a built-in id writes through the built-in path even
+          // when the admin API fails. For any other id, a load failure
+          // other than "not found" is a plain error with nothing written —
+          // it must never fall through to the built-in writer.
+          const builtinIds = await deps
+            .listScenarios()
+            .then((list) => new Set(list.map((entry) => entry.scenarioId)))
+            .catch(() => new Set<string>());
+          if (!builtinIds.has(scenarioId)) {
+            let saved: Record<string, unknown> | undefined;
+            try {
+              saved = await deps.savedCase.load(scenarioId);
+            } catch (loadErr) {
+              if (!isUnknownScenario(loadErr)) {
+                return json({ error: messageOf(loadErr) }, statusOf(loadErr));
+              }
+              saved = undefined;
+            }
+            if (saved !== undefined) {
+              return handleSavedParam(scenarioId, saved, rec, nodeId, dest);
+            }
           }
         }
         if (!("value" in rec)) {

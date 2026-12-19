@@ -425,6 +425,11 @@ describe("recipe server saved-case writes (F1)", () => {
         ...testNode(runDir, "n-eye", ["node", "-e", "1"], [
           paramView({ dest: "colour", source: { from: "param" }, value: (eyePick?.["value"] as string) ?? "brown", choices: ["brown", "green", "blue"] }),
           paramView({ dest: "skin_tone", source: { from: "param" }, value: phenotype["skin_tone"] ?? null }),
+          paramView({
+            dest: "params",
+            source: { from: "case", pointer: "/phenotype" },
+            value: { actor_role: "patient", phenotype },
+          }),
           // F2 point 3 shape: shown from a pick, yet carrying a case pointer/source.
           paramView({ dest: "dual_colour", source: { from: "case", pointer: "/phenotype/eye_color" }, value: (dualPick?.["value"] as string) ?? "brown", choices: ["brown", "green", "blue"] }),
         ]),
@@ -441,7 +446,10 @@ describe("recipe server saved-case writes (F1)", () => {
       const skin = node.params[1] as RecipeParamView;
       skin.origin = "case";
       skin.casePointer = "/phenotype/skin_tone";
-      const dual = node.params[2] as RecipeParamView;
+      const annyParams = node.params[2] as RecipeParamView;
+      annyParams.origin = "case";
+      annyParams.casePointer = "/phenotype";
+      const dual = node.params[3] as RecipeParamView;
       dual.casePointer = "/phenotype/eye_color";
       if (dualPick !== undefined) {
         dual.origin = "override";
@@ -578,6 +586,53 @@ describe("recipe server saved-case writes (F1)", () => {
     expect(phenotype["eye_color"]).toBeUndefined();
   });
 
+  it("F2b-2: writing a pick for a case-held value is refused (different value too), nothing saved", async () => {
+    const initial = savedScenario({
+      factoryRecipe: {
+        version: 1,
+        picks: [{ targetId: PATIENT, stepId: "eye_texture", param: "skin_tone", value: "deep_warm", source: "ai", kept: false }],
+      },
+    });
+    const { putParam, latest } = makeSavedFixture(initial);
+    // phenotype.skin_tone is warm_light (case holds it); a pick edit to any
+    // other value must be refused, not saved over the case field.
+    const res = await putParam({
+      nodeId: "n-eye",
+      dest: "skin_tone",
+      value: "medium_warm",
+      baseIdentity: scenarioIdentityOf(initial),
+    });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toContain("already holds");
+    const saved = latest(SAVED_ID) as Record<string, unknown>;
+    const phenotype = ((saved["actors"] as Array<Record<string, unknown>>)[0]?.["phenotype"] ?? {}) as Record<string, unknown>;
+    expect(phenotype["skin_tone"]).toBe("warm_light");
+  });
+
+  it("F2b-2: setting a case value removes the pick for that field", async () => {
+    const initial = savedScenario({
+      factoryRecipe: {
+        version: 1,
+        picks: [{ targetId: PATIENT, stepId: "mpfb_bake", param: "skin_tone", value: "deep_warm", source: "ai", kept: false }],
+      },
+    });
+    const { putParam, latest } = makeSavedFixture(initial);
+    // The anny params edit is the case home for phenotype fields; setting
+    // skin_tone there must drop the mpfb skin pick it replaces.
+    const res = await putParam({
+      nodeId: "n-eye",
+      dest: "params",
+      value: JSON.stringify({ actor_role: "patient", phenotype: { skin_tone: "medium_warm", hair_color: "black" } }),
+      baseIdentity: scenarioIdentityOf(initial),
+    });
+    expect(res.status).toBe(200);
+    const saved = latest(SAVED_ID) as Record<string, unknown>;
+    const phenotype = ((saved["actors"] as Array<Record<string, unknown>>)[0]?.["phenotype"] ?? {}) as Record<string, unknown>;
+    expect(phenotype["skin_tone"]).toBe("medium_warm");
+    const picks = (saved["factoryRecipe"] as { picks: unknown[] }).picks;
+    expect(picks).toEqual([]);
+  });
+
   it("anny params JSON carrying a different actor_role is refused, not half-applied (F2-0.5)", () => {
     const scenario = savedScenario();
     expect(() =>
@@ -635,6 +690,85 @@ describe("recipe server built-in fallback when the admin API fails (F2-0.1)", ()
     expect(res.status).toBe(200);
     const body = (await res.json()) as RecipeGraph;
     expect(body.scenarioId).toBe("builtin_case");
+  });
+
+  it("F2b-1e: a param PUT for a non-built-in id with a failing saved-case load gives a plain error and writes nothing", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "rg-f2b-put-load-"));
+    const runDir = join(tmp, "run");
+    mkdirSync(runDir, { recursive: true });
+    let compileCalls = 0;
+    let saveCalls = 0;
+    const node = testNode(runDir, "n-seed", ["node", "-e", "1"], [
+      paramView({ dest: "seed", type: "integer", source: { from: "param" }, value: 3 }),
+    ]);
+    const handler = createRecipeServer({
+      compile: async (id: string) => {
+        compileCalls += 1;
+        return { schema: "openclinxr.recipe-graph.v1", scenarioId: id, runDir, nodes: [node], edges: [] };
+      },
+      scenarioFile: () => join(tmp, "unused.ts"),
+      overridesFile: (id: string) => join(tmp, `${id}.recipe.json`),
+      listScenarios: async () => [],
+      repoRoot: tmp,
+      savedCase: {
+        load: async () => {
+          throw new WriteBackError(502, "saved case request failed (401)");
+        },
+        save: async () => {
+          saveCalls += 1;
+          throw new Error("save must not be called");
+        },
+      },
+    });
+    const res = await handler(
+      new Request("http://x/api/recipe/saved_only_case_v1/param", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ nodeId: "n-seed", dest: "seed", value: 9 }),
+      }),
+    );
+    expect(res.status).toBe(502);
+    expect(((await res.json()) as { error: string }).error).toContain("401");
+    expect(compileCalls).toBe(0);
+    expect(saveCalls).toBe(0);
+    expect(existsSync(join(tmp, "saved_only_case_v1.recipe.json"))).toBe(false);
+  });
+
+  it("F2b-1e: a param PUT for a built-in id still writes through the built-in path when the load fails", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "rg-f2b-put-builtin-"));
+    const runDir = join(tmp, "run");
+    mkdirSync(runDir, { recursive: true });
+    const node = testNode(runDir, "n-seed", ["node", "-e", "1"], [
+      paramView({ dest: "seed", type: "integer", source: { from: "param" }, value: 3 }),
+    ]);
+    const graph: RecipeGraph = { schema: "openclinxr.recipe-graph.v1", scenarioId: "builtin_case", runDir, nodes: [node], edges: [] };
+    const handler = createRecipeServer({
+      compile: async (id: string, scenario?: Record<string, unknown>) => {
+        if (scenario !== undefined) throw new WriteBackError(404, `unknown scenario ${id}`);
+        return graph;
+      },
+      scenarioFile: () => join(tmp, "unused.ts"),
+      overridesFile: (id: string) => join(tmp, `${id}.recipe.json`),
+      listScenarios: async () => [{ scenarioId: "builtin_case", title: "Built in" }],
+      repoRoot: tmp,
+      savedCase: {
+        load: async () => {
+          throw new WriteBackError(502, "saved case request failed (401)");
+        },
+        save: async () => {
+          throw new Error("save must not be called");
+        },
+      },
+    });
+    const res = await handler(
+      new Request("http://x/api/recipe/builtin_case/param", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ nodeId: "n-seed", dest: "seed", value: 9 }),
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(existsSync(join(tmp, "builtin_case.recipe.json"))).toBe(true);
   });
 });
 
