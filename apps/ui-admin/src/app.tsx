@@ -21,6 +21,10 @@ const RecipeScenarioPickerRoute = lazy(() =>
   import("@openclinxr/ui-route-admin/recipe-graph").then((module) => ({ default: module.RecipeScenarioPickerRoute })),
 );
 
+const RecipeChecklistRoute = lazy(() =>
+  import("@openclinxr/ui-route-admin/recipe-graph").then((module) => ({ default: module.RecipeChecklistRoute })),
+);
+
 type AdminAppProps = {
   router?: "browser" | "memory";
   initialPath?: string;
@@ -79,6 +83,11 @@ export function AdminApp({ router = "memory", initialPath = "/", controlPlaneCli
                 <Route path="/recipe" element={
                   <Suspense fallback={<div>Loading recipe graph…</div>}>
                     <RecipeScenarioPickerRoute />
+                  </Suspense>
+                } />
+                <Route path="/recipe/:scenarioId/check" element={
+                  <Suspense fallback={<div>Loading recipe…</div>}>
+                    <RecipeChecklistRoute />
                   </Suspense>
                 } />
                 <Route path="/recipe/:scenarioId" element={

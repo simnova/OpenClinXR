@@ -1984,7 +1984,7 @@ function SavedCaseView({
             </Typography.Paragraph>
           ) : null}
           <Typography.Paragraph>
-            <Link to={`/recipe/${scenario.scenarioId}`}>Open the recipe</Link>
+            <Link to={`/recipe/${scenario.scenarioId}/check`}>Check the recipe</Link>
           </Typography.Paragraph>
           {showTryAfterReviewLine ? (
             <Typography.Paragraph type="secondary">You can try this case in the room after faculty review.</Typography.Paragraph>

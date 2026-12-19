@@ -527,7 +527,7 @@ export function ScenarioDetailWorkbenchUI({ xrBaseUrl }: { xrBaseUrl?: string | 
           </Typography.Paragraph>
         )}
         <Typography.Paragraph>
-          <Link to={`/recipe/${scenario.scenarioId}`}>Open the recipe</Link>
+          <Link to={`/recipe/${scenario.scenarioId}/check`}>Check the recipe</Link>
         </Typography.Paragraph>
       </section>
 
