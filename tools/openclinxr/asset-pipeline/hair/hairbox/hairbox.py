@@ -267,7 +267,8 @@ def build(p, req, head, path, envelope=None):
     # style keeps the original 0.15, gathered styles included.
     _loose = bool(p.get("coherent_fields", hg.STYLES[p["style"]].get("coherent_fields")))
     kids = bh.build_children(guides, children, rng, 0.10 if _loose else 0.15, part_dot=part_dot,
-                             layout=p.get("child_layout", "hull"), centre=(0.0, 0.0, 0.0))
+                             layout=p.get("child_layout", "hull"), centre=(0.0, 0.0, 0.0),
+                             length_compat=float(p.get("length_compat", 0.0)))
     lods = lod_table(lods_req, children, len(guides))
     if p.get("curl"):
         # Nearest LOD resolves the curls, coarser ones less -- within the per-eye vertex budget
@@ -289,7 +290,20 @@ def build(p, req, head, path, envelope=None):
     budget_comp = float(np.clip(REF_CHILDREN / children, 1.0, 2.5))
     width = 0.00012 * area_ratio * budget_comp * p.get("width_mul", 1.0)
     sk = shell if shell is not None else hg.Skull(radii, (0.0, 0.0, 0.0))
-    hl = hg.hairline_bins(sk, guides[:, 0], margin=hg.STYLES[p["style"]].get("tint_margin", 0.03))
+    tint_margin = hg.STYLES[p["style"]].get("tint_margin", 0.03)
+    hl = hg.hairline_bins(sk, guides[:, 0], margin=tint_margin)
+    if p.get("tie_u"):
+        # Front tint band (tied styles only): hairline_bins takes the lowest root
+        # in each bin window, so sideburn-extension roots at az~62 deg drag the
+        # +-56 deg bins far below the forehead hairline curve, and linear
+        # interpolation between bin centres then paints tint ~12 mm below the
+        # actual roots at az~45 deg -- a pale headband strip along the temple
+        # diagonal where no strands cover. Clamp the front bins (|centre| <=
+        # 67.5 deg) to the hairline curve itself: tint then stops at the roots.
+        for b in range(len(hl)):
+            centre = -np.pi + (b + 0.5) * 2 * np.pi / len(hl)
+            if abs(np.degrees(centre)) <= 67.5:
+                hl[b] = max(hl[b], float(hg.hairline_at(centre)) + 0.02 - tint_margin)
     fd = p.get("fade") or {}
     if fd.get("kind") in ("skin", "bald") or fd.get("min_len", 1.0) <= 0.0015:
         # Skin fade: bare skin at the bottom. Start the scalp tint halfway up the fade, so the

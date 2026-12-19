@@ -49,7 +49,11 @@ onto the actor's own scalp) comb along one crossing stream instead of
 radially away from the centre, blending into tangential flow and back to
 the original outer comb by 30 mm. Straight recipes are unchanged.
 
-Since generate-9 the gathered styles route through the same straight build
+Since generate-10 the gathered defaults carry the H4 cost budget and edge
+fixes (under 2,000 guides, nape extension roots, jittered rim rows and edge
+wisps, pressed rounded bun coil, back-hugging tapered tail, front tint
+clamp); see GATHERED_OVERRIDES. Since generate-9 the gathered styles route
+through the same straight build
 path (hb.build + ship.finish, same request/seed/colour/manifest format):
   * ponytail (hg.STYLES["ponytail"], grow_ponytail) with tie height high /
     mid / low from the playbook tie lexicon (bare "ponytail" uses the style
@@ -59,9 +63,10 @@ path (hb.build + ship.finish, same request/seed/colour/manifest format):
     mid / low (bare "bun" uses the style's high tie, "top knot" is high),
     e.g. "long straight light brown hair in a low bun"
 Gathered defaults are the researched sleek parameters (pony-d2, adjusted
-after nurse renders: volume 0.0035, frizz 0.0012, clump 0.12, 48 points,
-hairline_mul 0.55, hairline_density 3.0, cover_full scalp coverage with
-a deterministic temple/ear lattice, rim/side/sleek scalp hug). Texture
+after nurse renders and the H4 cost budget: volume 0.0035, frizz 0.0012,
+clump 0.12, 28 points, hairline_mul 0.55, hairline_density 0.8, cover_full
+scalp coverage, rim/side/sleek scalp hug; under 2,000 guides, under 2 MB).
+Texture
 defaults to straight and length defaults to long when unstated (the
 adjustment interpret.py already makes for these styles); a stated part,
 fringe, fade, curl/wave texture, volume word, braid/updo, short/chin
@@ -140,7 +145,7 @@ import interpret as interp_mod  # noqa: E402
 import ship_strand_hair as ship  # noqa: E402
 import short_cut as sc  # noqa: E402
 
-GENERATOR_VERSION = "generate-9"
+GENERATOR_VERSION = "generate-10"
 CROP_DESCRIPTION = "short tapered crop with close sides and a short nape"
 
 # Coils composition (A9): the tracked playbook tight-curl parameters are applied
@@ -229,29 +234,32 @@ STRAIGHT_OVERRIDES = {
 }
 
 # Gathered styles (generate-9): the researched sleek-ponytail parameters
-# (hw2d pony-d2 request), actor-independent. The scalp run needs both a low
-# layer volume (sleek hug) and dense full-scalp roots (cover_full plus the
-# deterministic temple/ear lattice), 48 guide points so the gather arc into
-# a low tie stays smooth, and low frizz so the pinned gather does not fuzz
-# off the scalp. Two adjustments from the first nurse renders (attempt 1
-# showed the historic bare-temple diagonal): hairline_mul 0.55 instead of
-# 0.7 lowers the forehead/temple hairline, and hairline_density 3.0 densifies
-# the hairline rows that form the visible edge; volume/frizz rise slightly
-# (0.0035 / 0.0012) so that edge has mass instead of a razor line. The bun
-# shares them and adds the ponytail style's width multiplier explicitly.
-# Finishing: ponytail tails smooth like the straight family; the bun coil
-# keeps its grown shape (smooth 0).
+# (hw2d pony-d2 request), actor-independent. The scalp run needs a low layer
+# volume (sleek hug), full-scalp roots (cover_full), and low frizz so the
+# pinned gather does not fuzz off the scalp. hairline_mul 0.55 (instead of
+# 0.7) lowers the forehead/temple hairline; volume/frizz (0.0035 / 0.0012)
+# give that edge mass instead of a razor line. The bun shares them and adds
+# the ponytail style's width multiplier explicitly.
+# Cost budget (H4): the generate-9 defaults (7,500 guides x 48 points) cost
+# 19 minutes, almost all of it ship.finish's per-point closest-triangle lift
+# (~3.4 ms per guide point). The budget here caps the groom at under 2,000
+# guides x 28 points (under 2 MB): uniform cover_full roots plus three rim rows at
+# hairline_density 0.8, no coverage lattice (cover_grid_density 0), so the
+# guide count stays in the shipped styles' range while 40k children carry
+# the density. Finishing: ponytail tails smooth like the straight family;
+# the bun coil keeps its grown shape (smooth 0).
 GATHERED_OVERRIDES = {
     "clump": 0.12,
-    "cover_extra": 1800,
+    "cover_extra": 550,
     "cover_full": True,
-    "cover_grid_density": 3,
+    "cover_grid_density": 0,
     "frizz": 0.0012,
     "guides": 300,
-    "hairline_density": 3.0,
+    "hairline_density": 0.8,
     "hairline_mul": 0.55,
+    "part_dot": 0.5,
     "part_half": 0.0008,
-    "points": 48,
+    "points": 28,
     "rim_hug": True,
     "rim_join": True,
     "side_hug": True,

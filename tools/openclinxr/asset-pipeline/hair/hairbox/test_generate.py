@@ -476,7 +476,7 @@ def test_short_frontal_scale():
     ear-relative rows from 63 deg unchanged, adults resolve to exactly 1.0."""
     import inspect as _insp2
 
-    check(gen.GENERATOR_VERSION == "generate-9", "A16/A21: generator version is generate-9")
+    check(gen.GENERATOR_VERSION == "generate-10", "A16/A21: generator version is generate-10")
     check(sc.TAPER.get("frontal_reference_offset_m") == 0.071
           and abs(sc.TAPER.get("frontal_vault_fraction", 0) - 2 / 3) < 1e-15
           and sc.TAPER.get("frontal_angles_deg") == [0, 14, 28, 40, 50, 58]
@@ -559,7 +559,7 @@ def test_short_frontal_scale():
 def test_short_taper():
     """A10 shared ear-to-nape taper: one record on every short recipe, ear-relative
     posterior outline, edge-coupled lengths, opt-in surface with unchanged default."""
-    check(gen.GENERATOR_VERSION == "generate-9", "generator version bumped to generate-9 (A21; A16 taper mechanism unchanged)")
+    check(gen.GENERATOR_VERSION == "generate-10", "generator version bumped to generate-10 (A21; A16 taper mechanism unchanged)")
     tapers = []
     for reqd in (CROP, SIDE_SWEPT, COILS):
         recipe = gen.resolve_recipe(dict(reqd))
@@ -605,7 +605,7 @@ def test_short_child_width_taper():
     import math
     import struct
 
-    check(gen.GENERATOR_VERSION == "generate-9", "A15/A16/A21: generator version is generate-9")
+    check(gen.GENERATOR_VERSION == "generate-10", "A15/A16/A21: generator version is generate-10")
     check(sc.TAPER.get("width_min_scale") == 0.18
           and sc.TAPER.get("width_gap_m") == [0.0, 0.018]
           and sc.TAPER.get("width_neck_smooth_deg") == [94.0, 128.0]
@@ -703,7 +703,7 @@ def test_part_endpoint_transition():
     capsule in comb_direction plus staggered transition roots. Both part
     configurations, endpoint support, flow continuity, partless/short unchanged."""
     hg.HAIRLINE_K = 1.0
-    check(gen.GENERATOR_VERSION == "generate-9", "A20/A21: generator version is generate-9 (A20 straight mechanism unchanged)")
+    check(gen.GENERATOR_VERSION == "generate-10", "A20/A21: generator version is generate-10 (A20 straight mechanism unchanged)")
     trans = hg.PART_TRANSITION
     check(trans["lateral_full_m"] == 0.020 and trans["lateral_zero_m"] == 0.044
           and trans["roots"] == 11 and 1.0 in trans["centreline_t"],
@@ -830,7 +830,7 @@ def test_short_crown_field():
     """
     import inspect as _insp3
 
-    check(gen.GENERATOR_VERSION == "generate-9", "A21: generator version is generate-9")
+    check(gen.GENERATOR_VERSION == "generate-10", "A21: generator version is generate-10")
     check(sc.CROWN["core_full_m"] == 0.008 and sc.CROWN["outer_full_m"] == 0.030
           and sc.CROWN["whorl_reference_m"] == sc.WHORL_REFERENCE == [0.010, 0.088, -0.048]
           and "crossing" in sc.CROWN["rule"] and "vortex" in sc.CROWN["rule"],
@@ -1077,10 +1077,10 @@ def _small_gathered_build(description):
 
 
 def test_gathered_family():
-    """generate-9 gathered styles: ponytail/bun request acceptance, tie
+    """generate-9/10 gathered styles: ponytail/bun request acceptance, tie
     heights, deterministic small builds, scalp-region root coverage, tie
     touch (validate_gathered) and the broken-groom refusal."""
-    check(gen.GENERATOR_VERSION == "generate-9", "gathered: generator version is generate-9")
+    check(gen.GENERATOR_VERSION == "generate-10", "gathered: generator version is generate-10")
     hg.HAIRLINE_K = 1.0
     cases = [
         # (description, style, tie_height, tie_u, length)
@@ -1133,7 +1133,7 @@ def test_gathered_family():
     recipe = gen.resolve_recipe(req(cases[0][0], seed=11))
     p, _i, _k, had_prior = gen.bob_params(recipe, pb, {})
     check(not had_prior and p["style"] == "ponytail" and list(p["tie_u"]) == recipe["tie_u"]
-          and p["seed"] == 11 and p["color"] == "#927a5e" and p["points"] == 48
+          and p["seed"] == 11 and p["color"] == "#927a5e" and p["points"] == 28
           and p["cover_full"] is True and p["sleek_hug"] is True,
           "gathered bob_params: recipe tie/style/seed/colour reach the build, no prior")
     # Rejections: contradictory or unsupported gathered axes.
@@ -1197,6 +1197,61 @@ def test_gathered_family():
         check(False, "gathered broken groom (tail shifted 5 cm from tie) fails validate_gathered")
     except ValueError:
         check(True, "gathered broken groom (tail shifted 5 cm from tie) fails validate_gathered")
+
+    # H4 (generate-10): nape depth, front tint clamp, tail hug/taper, bun coil
+    # extents and the guide-count cost budget.
+    hg.HAIRLINE_K = 1.0
+    for label, cx in (("ponytail", pony_cx), ("bun", bun_cx)):
+        g = cx["guides"]
+        u = (g[:, 0] - cx["skull"]["c"]) / cx["skull"]["r"]
+        un = u / np.linalg.norm(u, axis=1, keepdims=True)
+        az = np.abs(np.degrees(np.arctan2(un[:, 0], un[:, 2])))
+        check(float(un[az >= 165, 1].min()) <= -0.82,
+              f"gathered {label}: lowest centre-nape root reaches unit y <= -0.82 "
+              f"(got {float(un[az >= 165, 1].min()):.3f}; nurse: 4.25 cm below the ear canal)")
+        bins = cx["skull"]["hairline"]
+        tint_margin = hg.STYLES[label if label == "ponytail" else "bun"].get("tint_margin", 0.002)
+        centres = -180.0 + (np.arange(len(bins)) + 0.5) * 360.0 / len(bins)
+        margin_ok = all(float(bins[b]) >= float(hg.hairline_at(np.radians(centres[b]))) + 0.02 - tint_margin - 0.002
+                        for b in range(len(bins)) if abs(centres[b]) <= 67.5)
+        check(margin_ok, f"gathered {label}: front tint bins clamped to the hairline curve (no headband band)")
+    g = pony_cx["guides"]
+    fr = pony_cx["free"]
+    mid = g[(fr >= 0.3) & (fr < 0.5)]
+    end = g[fr > 0.85]
+    tail = g[fr > 0.3]
+    check(float(np.median(tail[:, 2])) >= -0.15 and float(np.abs(tail[:, 0]).max()) <= 0.045
+          and float(np.ptp(end[:, 0])) < float(np.ptp(mid[:, 0])),
+          f"gathered ponytail: tail hugs the back (z median {float(np.median(tail[:, 2])):.3f} m), "
+          f"stays within +-45 mm of the neck axis and tapers "
+          f"(x ptp mid {float(np.ptp(mid[:, 0])) * 1000:.0f} -> end {float(np.ptp(end[:, 0])) * 1000:.0f} mm)")
+    rng = np.random.default_rng(7)
+    T = np.array([0.0, 0.0, -0.09])
+    nT = np.array([0.0, -0.37, -0.93])
+    nT = nT / np.linalg.norm(nT)
+    e1 = np.cross(nT, [1.0, 0, 0])
+    e1 = e1 / np.linalg.norm(e1)
+    e2 = np.cross(nT, e1)
+    coil = []
+    for _k in range(40):
+        coil += hg._bun_coil(T, nT, rng.uniform(0, 2 * np.pi), rng.uniform(0.14, 0.22), rng)
+    rel = np.array(coil) - T
+    width = max(float(np.ptp(rel @ e1)), float(np.ptp(rel @ e2)))
+    depth = float(np.ptp(rel @ nT))
+    check(0.055 <= width <= 0.085 and 0.035 <= depth <= 0.055 and depth < width,
+          f"gathered bun coil: rounded volume width {width * 1000:.0f} mm, depth {depth * 1000:.0f} mm "
+          f"(depth < width, pressed not disc-on-edge)")
+    sk = hg.Skull()
+    hg.HAIRLINE_K = 0.55
+    ov = dict(gen.GATHERED_OVERRIDES)
+    st = dict(hg.STYLES["ponytail"])
+    st.update(ov)
+    st["tie"] = (0.0, 0.31, -0.95)
+    rng = np.random.default_rng(7)
+    n_roots = (len(hg.sample_roots(sk, ov["guides"], rng)) + len(hg.feature_roots(sk, st))
+               + len(hg.sample_roots(sk, ov["cover_extra"], rng, margin=0.0)))
+    check(n_roots <= 2000 and ov["points"] <= 32,
+          f"gathered cost budget: {n_roots} roots (<=2000) x {ov['points']} points")
 
 
 def main():

@@ -39,7 +39,7 @@ The request fields with the largest visible effect are:
 - Sleek low ponytail: the bob fields plus `clump`, `cover_full`, `cover_extra`,
   `cover_grid_density`, `rim_hug`, `rim_join`, `side_hug`, `sleek_hug`, and `sleek_rel`.
 
-## Gathered styles via generate.py (generate-9)
+## Gathered styles via generate.py (generate-9, cost/edge pass generate-10)
 
 `generate.py` also accepts ponytail and bun requests in the same
 version/avatar/description/seed/color format, e.g.
@@ -51,7 +51,11 @@ The sleek gathered parameters, the sideburn/temple root rows in
 `hair_groom.feature_roots`, and the tie-touch validator
 (`generate.validate_gathered`, recorded in the manifest) are documented in
 `generate.py`. The format has no hair-tie object: the bundle every guide
-passes through at the tie covers the gather point.
+passes through at the tie covers the gather point. Generate-10 keeps the
+groom under 2,000 guides / 2 MB / 4 minutes (the generate-9 defaults were
+7,500 guides and ~19 minutes, dominated by the finisher's per-point lift)
+and adds nape extension roots, jittered rim rows with edge wisps, a pressed
+rounded bun coil, a back-hugging tapered tail, and a front tint clamp.
 
 ## Tracked requests
 

@@ -281,7 +281,7 @@ def children_points(guides, children, ts, clump, frizz):
     return out
 
 
-def build_children(guides, count, rng, length_jitter, part_dot=0.15, layout="neighbours", centre=None):
+def build_children(guides, count, rng, length_jitter, part_dot=0.15, layout="neighbours", centre=None, length_compat=0.0):
     """Children as (g0, g1, g2, w0, w1, seed, lengthScale).
 
     layout "neighbours" (default): each child blends its primary guide with that guide's two
@@ -292,7 +292,7 @@ def build_children(guides, count, rng, length_jitter, part_dot=0.15, layout="nei
     Triangles whose guides are combed > ~80 deg apart (a part line) do not blend.
     """
     if layout == "hull":
-        return _children_hull(guides, count, rng, length_jitter, part_dot, centre)
+        return _children_hull(guides, count, rng, length_jitter, part_dot, centre, length_compat)
     from scipy.spatial import cKDTree
 
     G = guides.shape[0]
@@ -353,9 +353,12 @@ def build_children(guides, count, rng, length_jitter, part_dot=0.15, layout="nei
 
 
 # Optional gate: children never blend guides whose lengths differ by more than this ratio
-# (shortest / longest). Off (0): it cost tapers coverage where clipped sides meet the long top
-# (side-part taper needed a second iteration at 0.2 and at 0.12), and the bun penetration it
-# targeted is handled by hairbox.lift_guides_off_mesh (MakeHuman bun 0.0004 without it).
+# (shortest / longest). Off (0) by default: it cost tapers coverage where clipped sides meet
+# the long top (side-part taper needed a second iteration at 0.2 and at 0.12), and the bun
+# penetration it targeted is handled by hairbox.lift_guides_off_mesh (MakeHuman bun 0.0004
+# without it). A per-build opt-in exists (length_compat param, hull layout only); the
+# gathered styles tried 0.5 and 0.8 against crown-back child smear with no visible effect
+# on the nurse (neighbouring roots already have similar lengths), so they do not enable it.
 LENGTH_COMPAT = 0.0
 
 
@@ -363,7 +366,7 @@ def guide_lengths(guides):
     return np.linalg.norm(np.diff(guides, axis=1), axis=2).sum(axis=1)
 
 
-def _children_hull(guides, count, rng, length_jitter, part_dot, centre):
+def _children_hull(guides, count, rng, length_jitter, part_dot, centre, length_compat=0.0):
     from scipy.spatial import ConvexHull
 
     G = guides.shape[0]
@@ -389,7 +392,7 @@ def _children_hull(guides, count, rng, length_jitter, part_dot, centre):
     ok &= e < 4.0 * np.median(e)
     L = guide_lengths(guides)
     lt = L[tris]
-    ok &= lt.min(axis=1) >= LENGTH_COMPAT * lt.max(axis=1)
+    ok &= lt.min(axis=1) >= length_compat * lt.max(axis=1)
     tris = tris[ok]
     # Per-guide share, spread over its triangles: weight(tri) = sum over its corners 1/degree.
     deg = np.bincount(tris.ravel(), minlength=G).astype(float)
