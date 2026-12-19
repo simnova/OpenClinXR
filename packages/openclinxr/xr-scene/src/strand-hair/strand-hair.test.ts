@@ -28,6 +28,7 @@ import {
   encodeHairOcclusionGrid,
   HAIR_OCCLUSION_TEXEL_TYPE,
   HAIR_TRANSMITTANCE_CAP,
+  PROXIMAL_TRANSMITTANCE_CAP,
   hairlineDensity,
   isScalpBoundShortHair,
   maxRestGuideArcM,
@@ -538,6 +539,7 @@ describe("tip lighting constants (t1 ablation gate)", () => {
   // (0.02) alone brought it to 1.33, so transmittance must not saturate at sparse tips.
   it("caps distance-grown transmittance and keeps body/sky terms in the shader", () => {
     expect(HAIR_TRANSMITTANCE_CAP).toBe(0.38);
+    expect(PROXIMAL_TRANSMITTANCE_CAP).toBeLessThan(HAIR_TRANSMITTANCE_CAP);
     expect(ROOT_AO_FLOOR).toBe(0.7);
     expect(BODY_OCCLUSION_FLOOR).toBe(0.5);
     const hair = createStrandHair(parseStrandHair(tinyFile()), { color: "#3b2a1e" });

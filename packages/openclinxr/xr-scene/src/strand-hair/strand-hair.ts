@@ -287,6 +287,8 @@ export const SKULL_SHADOW_PENUMBRA_M = 0.0035;
 export const SKULL_AMBIENT_COMPENSATION = 1.3;
 /** Transmittance cap: one visual surface layer cannot exceed this escape probability; sparse tips do not saturate to 1. */
 export const HAIR_TRANSMITTANCE_CAP = 0.38;
+/** Proximal (near-scalp) transmittance cap (H7): see hairTransmittanceCap in the fragment shader. */
+export const PROXIMAL_TRANSMITTANCE_CAP = 0.02;
 /** Root darkening floor: proximal strands are shadowed by scalp mass (see occlusion term), rootAO only adds the contact gradient. */
 export const ROOT_AO_FLOOR = 0.7;
 /** Ambient/multi-scatter floor next to the body (neck/shoulder capsules); full value 5 cm clear of the body. */
@@ -825,7 +827,18 @@ float hairSkullSky(vec3 q) {
 // hanging tips the grid saturates toward 1 while clump neighbours still occlude.
 float hairTransmittanceCap() {
   float d2 = max(dot(vSkullQ, vSkullQ), 1.0);
-  return ${glslFloat(HAIR_TRANSMITTANCE_CAP)} / pow(d2, 0.75);
+  // H7: near the scalp the cap drops to PROXIMAL_TRANSMITTANCE_CAP. Hairline
+  // strands are exposed to the light (their neighbours toward the crown are
+  // dense, but toward the light there is no hair), so their escape
+  // transmittance saturates at the full cap while crown strands sit far
+  // below it in the baked grid: the band reads as a bright stripe. Capping
+  // the proximal layer (within ~3-12% of a skull radius above the surface)
+  // brings the band down to crown level while lifted/tip hair keeps the
+  // shipped cap. Applied to every groom, not per style.
+  float surfDist = sqrt(d2) - 1.0;
+  float prox = 1.0 - smoothstep(0.03, 0.12, surfDist);
+  float cap0 = mix(${glslFloat(HAIR_TRANSMITTANCE_CAP)}, ${glslFloat(PROXIMAL_TRANSMITTANCE_CAP)}, prox);
+  return cap0 / pow(d2, 0.75);
 }
 
 // Ambient and volume scatter next to the neck and shoulders is blocked by the body;
