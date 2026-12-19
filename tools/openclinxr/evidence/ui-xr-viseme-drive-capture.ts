@@ -1801,8 +1801,8 @@ export async function runVisemeCapture(): Promise<void> {
 }
 
 /**
- * #710 — the deterministic mock-only runner (mirrors blueprint-voice-simulation-spike.ts
- * `createScenarioRuntime`): the actor response the fixture speaks comes from #709's runner
+ * #710 — the deterministic mock-only runner (mirrors the retired blueprint voice
+ * simulation spike's `createScenarioRuntime`): the actor response the fixture speaks comes from #709's runner
  * path (scenario-runtime `generateRoutedActorResponse`), never from a UI literal. An explicit
  * mock-only model gateway keeps the run deterministic offline.
  */

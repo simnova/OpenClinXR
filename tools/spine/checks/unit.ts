@@ -6,6 +6,9 @@ import { affectedBase, changedFilesSince, type Check, fail, runCmd, tailOf, tmpD
 
 const EXCLUDES_FILE = "tools/spine/unit-excludes.txt";
 
+/** Self-contained tools tests admitted to unit: temp-dir git/store fixtures, offline, no local asset store. */
+const TOOLS_TESTS_IN_UNIT = new Set(["tools/openclinxr/asset-store/runtime-assets.test.ts"]);
+
 function includedTestFiles(): string[] {
   const out = execFileSync("git", ["ls-files"], { encoding: "utf8" });
   const excluded = new Map<string, string>();
@@ -18,7 +21,7 @@ function includedTestFiles(): string[] {
   return out
     .split("\n")
     .filter((file) => file.endsWith(".test.ts"))
-    .filter((file) => file.startsWith("packages/") || file.startsWith("apps/"))
+    .filter((file) => file.startsWith("packages/") || file.startsWith("apps/") || TOOLS_TESTS_IN_UNIT.has(file))
     .filter((file) => !file.includes("tools/openclinxr/evidence/"))
     .filter((file) => !/stations\/[^/]*-evidence\//.test(file))
     .filter((file) => !excluded.has(file));

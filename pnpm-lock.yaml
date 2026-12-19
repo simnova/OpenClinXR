@@ -192,9 +192,6 @@ importers:
       '@openclinxr/data-sources-mongoose-models':
         specifier: workspace:*
         version: link:packages/openclinxr/data-sources-mongoose-models
-      '@openclinxr/exam-assembly':
-        specifier: workspace:*
-        version: link:packages/openclinxr/exam-assembly
       '@openclinxr/factory-station-core':
         specifier: workspace:*
         version: link:packages/openclinxr/factory-station-core
@@ -204,9 +201,6 @@ importers:
       '@openclinxr/iwsdk-spike':
         specifier: workspace:*
         version: link:packages/openclinxr/arena/iwsdk-spike
-      '@openclinxr/mock-realtime-voice-server':
-        specifier: workspace:*
-        version: link:apps/arena/mock-realtime-voice-server
       '@openclinxr/model-gateway':
         specifier: workspace:*
         version: link:packages/openclinxr/model-gateway
@@ -243,12 +237,6 @@ importers:
       '@openclinxr/station-mouth-verifier':
         specifier: workspace:*
         version: link:packages/openclinxr/stations/mouth-verifier
-      '@openclinxr/telemetry':
-        specifier: workspace:*
-        version: link:packages/openclinxr/telemetry
-      '@openclinxr/voice-gateway':
-        specifier: workspace:*
-        version: link:packages/openclinxr/voice-gateway
       '@openclinxr/xr-asset-loading':
         specifier: workspace:*
         version: link:packages/openclinxr/xr-asset-loading
