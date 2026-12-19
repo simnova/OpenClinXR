@@ -290,4 +290,4 @@ pnpm pages:validate        # public site (docs/) consistency
 pnpm --filter @openclinxr/api test -- app.test.ts -t "name"
 ```
 
-Run `pnpm spine` before pushing: it builds, type-checks, runs the product tests and drives the app (about 5 minutes). Use focused filters while working. See [docs/TOOLING.md](docs/TOOLING.md) for turbo agent vs human scripts and known tooling constraints.
+Run `pnpm spine` before pushing: it builds, type-checks, runs the product tests (including the admin `.test.tsx` suites) and drives the app (about 8 minutes locally). Use focused filters while working. See [docs/TOOLING.md](docs/TOOLING.md) for turbo agent vs human scripts and known tooling constraints.
