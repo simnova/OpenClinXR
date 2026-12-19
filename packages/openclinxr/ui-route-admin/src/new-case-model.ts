@@ -173,8 +173,9 @@ function cloneJson<T>(value: T): T {
  * optional list coming back as an empty array, a habitus-only actor gaining
  * an empty touch list, the patient's unshown voice/profile/body fields) are
  * restored from the base, so an unchanged answer set returns the loaded
- * case unchanged. Only fields present in `answers` change; `age` follows
- * key presence, so an explicitly cleared age removes just the age.
+ * case unchanged. Only fields present in `answers` change; `age` and the
+ * room follow key presence, so an explicitly cleared age removes just the
+ * age and a cleared room removes the loaded environment.
  *
  * Identity: a case that is still a draft keeps its loaded version, status
  * and review state. A case that is not a draft (approved, retired, or with
@@ -196,8 +197,11 @@ export function applyNewCaseAnswersToScenario(base: Scenario, answers: NewCaseAn
 
   const baseEnvironmentId = base.environment?.environmentId ?? "";
   const requestedEnvironmentId = answers.environmentId?.trim() ?? "";
-  const environmentChanged = answers.environmentId !== undefined && requestedEnvironmentId !== baseEnvironmentId;
-  if (answers.environmentId !== undefined) {
+  // Key presence, not value: an explicitly cleared room (undefined or blank)
+  // is an answer that removes the room, never "never asked".
+  const hasEnvironmentAnswer = "environmentId" in answers;
+  const environmentChanged = hasEnvironmentAnswer && requestedEnvironmentId !== baseEnvironmentId;
+  if (hasEnvironmentAnswer) {
     values.environmentId = answers.environmentId;
     if (environmentChanged) {
       // A new room must not inherit the old room's authored name/description.
@@ -262,6 +266,10 @@ export function applyNewCaseAnswersToScenario(base: Scenario, answers: NewCaseAn
     } else {
       delete merged.environment;
     }
+  } else if (requestedEnvironmentId.length === 0) {
+    // A cleared room stays cleared: the merge keeps the base environment on
+    // an empty id, so the removal must happen here.
+    delete merged.environment;
   }
 
   // Actors the flow does not touch (everyone but the patient) come back

@@ -301,6 +301,18 @@ describe("new case model", () => {
     expect(nurse).toEqual(loaded.actors.find((actor) => actor.role === "nurse"));
   });
 
+  it("clearing the room on a reopened case removes the old room and counts as missing", () => {
+    const loaded = loadedEdDraft();
+    const edited = applyNewCaseAnswersToScenario(
+      loaded,
+      answersFromLoaded(loaded, { environmentId: undefined }),
+    );
+
+    expect(edited.environment).toBeUndefined();
+    expect(listMissingNewCaseRequirements(edited)).toContain("Choose a registered room for this case");
+    expect({ ...edited, environment: loaded.environment }).toEqual(loaded);
+  });
+
   it("changing the patient's age keeps the rest of the patient's phenotype", () => {
     const loaded = loadedEdDraft();
     const patient = loaded.actors.find((actor) => actor.role === "patient");

@@ -192,7 +192,8 @@ type DraftEntry = { scenarioId: string; version: number; label: string };
 type PendingConfirmation =
   | { kind: "navigate"; destination: string }
   | { kind: "open-draft"; scenarioId: string }
-  | { kind: "new-case" };
+  | { kind: "new-case" }
+  | { kind: "back" };
 
 function shortIdTail(scenarioId: string): string {
   const parts = scenarioId.split("_").filter((part) => part.length > 0);
@@ -271,11 +272,18 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
   // Monotonic token: a slow response for an earlier choice must never
   // replace a later one.
   const openSequenceRef = useRef(0);
+  // Monotonic token for saved-case list requests: a list that started before
+  // a save must never replace the list fetched after that save.
+  const draftsListSequenceRef = useRef(0);
+  const dirtyRef = useRef(false);
+  const leaveConfirmedRef = useRef(false);
+  const backGuardArmedRef = useRef(false);
 
   const dirty = useMemo(
     () => JSON.stringify(answers) !== JSON.stringify(baselineRef.current),
     [answers],
   );
+  dirtyRef.current = dirty;
 
   const previousStepRef = useRef(0);
   useEffect(() => {
@@ -298,6 +306,52 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
+
+  // Browser Back guard: while entries are unsaved, a duplicate history entry
+  // (the guard sentinel) sits on top of this page's entry. Back pops the
+  // sentinel and lands on this page again, so the flow stays mounted, asks
+  // first, and re-arms the sentinel. Confirming the leave goes back two
+  // entries (sentinel + this page) to the page before this one.
+  useEffect(() => {
+    if (!dirty) {
+      if (backGuardArmedRef.current) {
+        backGuardArmedRef.current = false;
+        try {
+          window.history.back();
+        } catch {
+          // No history to pop; the popstate handler ignores a clean page.
+        }
+      }
+      return;
+    }
+    if (backGuardArmedRef.current) {
+      return;
+    }
+    try {
+      window.history.pushState({ newCaseBackGuard: true }, "", window.location.href);
+      backGuardArmedRef.current = true;
+    } catch {
+      backGuardArmedRef.current = false;
+    }
+  }, [dirty]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      if (leaveConfirmedRef.current || !dirtyRef.current) {
+        return;
+      }
+      backGuardArmedRef.current = false;
+      try {
+        window.history.pushState({ newCaseBackGuard: true }, "", window.location.href);
+        backGuardArmedRef.current = true;
+      } catch {
+        backGuardArmedRef.current = false;
+      }
+      setPendingConfirmation({ kind: "back" });
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   // Warn before in-app navigation to another page while entries are unsaved.
   useEffect(() => {
@@ -336,22 +390,24 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
       return;
     }
     let active = true;
+    const sequence = ++draftsListSequenceRef.current;
     setDraftsLoading(true);
     apiClient
       .listAuthoredScenarios()
       .then((raw) => {
-        if (!active) {
+        if (!active || sequence !== draftsListSequenceRef.current) {
           return;
         }
         setDrafts(draftEntriesFrom(raw));
+        setDraftsError(null);
       })
       .catch(() => {
-        if (active) {
+        if (active && sequence === draftsListSequenceRef.current) {
           setDraftsError("Your saved cases could not be loaded. You can still start a new one.");
         }
       })
       .finally(() => {
-        if (active) {
+        if (active && sequence === draftsListSequenceRef.current) {
           setDraftsLoading(false);
         }
       });
@@ -462,13 +518,28 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
     }
   };
 
+  const cancelPending = () => {
+    leaveConfirmedRef.current = false;
+    setPendingConfirmation(null);
+  };
+
   const confirmPending = () => {
     const pending = pendingConfirmation;
     setPendingConfirmation(null);
     if (!pending) {
       return;
     }
-    if (pending.kind === "navigate") {
+    if (pending.kind === "back") {
+      leaveConfirmedRef.current = true;
+      const wasArmed = backGuardArmedRef.current;
+      backGuardArmedRef.current = false;
+      if (wasArmed) {
+        window.history.go(-2);
+      } else {
+        navigate(-1);
+      }
+    } else if (pending.kind === "navigate") {
+      leaveConfirmedRef.current = true;
       navigate(pending.destination);
     } else if (pending.kind === "new-case") {
       resetFlow();
@@ -496,6 +567,9 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
       setSaveError(validation.errors.join(" "));
       return;
     }
+    // Any list request that started before this save is now stale, even if
+    // it resolves while the save is in flight.
+    draftsListSequenceRef.current += 1;
     setSaving(true);
     try {
       const receipt: unknown = await apiClient.saveAuthoredScenario(scenario);
@@ -530,10 +604,21 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
       setScenarioId(reloaded.scenarioId);
       setSavedScenario(reloaded);
       // The draft picker should now offer the case that was just saved.
+      const listSequence = ++draftsListSequenceRef.current;
       void apiClient
         .listAuthoredScenarios()
-        .then((listRaw) => setDrafts(draftEntriesFrom(listRaw)))
-        .catch(() => undefined);
+        .then((listRaw) => {
+          if (listSequence !== draftsListSequenceRef.current) {
+            return;
+          }
+          setDrafts(draftEntriesFrom(listRaw));
+          setDraftsError(null);
+        })
+        .catch(() => {
+          if (listSequence === draftsListSequenceRef.current) {
+            setDraftsError("Your saved cases could not be loaded. You can still start a new one.");
+          }
+        });
     } catch (error: unknown) {
       setSaveError(error instanceof Error ? error.message : "Saving did not work. Your entries are still here.");
     } finally {
@@ -579,6 +664,11 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
           </h3>
           {step === 0 ? (
             <div>
+              {draftsError ? (
+                <Typography.Text type="danger" role="alert" className="new-case-error">
+                  {draftsError}
+                </Typography.Text>
+              ) : null}
               {drafts.length > 0 ? (
                 <div className="new-case-draft-row">
                   <label className="new-case-label" htmlFor="new-case-open-draft">
@@ -600,11 +690,6 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
                     <Button type="text" size="small" onClick={requestNewCase} disabled={saving}>
                       New case
                     </Button>
-                  ) : null}
-                  {draftsError ? (
-                    <Typography.Text type="danger" role="alert" className="new-case-error">
-                      {draftsError}
-                    </Typography.Text>
                   ) : null}
                 </div>
               ) : null}
@@ -972,9 +1057,9 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
       <Modal
         title="Leave without saving?"
         open={pendingConfirmation !== null}
-        onCancel={() => setPendingConfirmation(null)}
+        onCancel={cancelPending}
         footer={[
-          <Button key="stay" onClick={() => setPendingConfirmation(null)}>
+          <Button key="stay" onClick={cancelPending}>
             Stay here
           </Button>,
           <Button key="leave" type="primary" danger onClick={confirmPending}>

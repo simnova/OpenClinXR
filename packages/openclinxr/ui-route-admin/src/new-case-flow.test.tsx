@@ -2,7 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import type { Scenario } from "@openclinxr/shared-schemas";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router";
+import { BrowserRouter, MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { CaseAuthoringApiClient } from "./case-authoring-workbench.js";
 import { CaseAuthoringWorkbench } from "./case-authoring-workbench.js";
@@ -627,6 +627,101 @@ describe("NewCaseFlow", () => {
     expect(await screen.findByTestId("advanced-target")).toHaveTextContent(
       "62-year-old man with chest pain:actors",
     );
+  });
+
+  it("shows the saved-cases error on step one even when no cases loaded", async () => {
+    const client = fakeClient();
+    (client.listAuthoredScenarios as ReturnType<typeof vi.fn>).mockRejectedValue(new Error("list failed"));
+    renderFlow(client);
+
+    expect(await screen.findByText(/saved cases could not be loaded/i)).toBeInTheDocument();
+  });
+
+  it("does not let a list request from before a save replace the newer list", async () => {
+    const client = fakeClient();
+    let resolveEarlyList: (value: unknown) => void = () => undefined;
+    const earlyList = new Promise<unknown>((resolve) => {
+      resolveEarlyList = resolve;
+    });
+    let listCalls = 0;
+    const realList = client.listAuthoredScenarios;
+    client.listAuthoredScenarios = vi.fn(async () => {
+      listCalls += 1;
+      return listCalls === 1 ? earlyList : realList();
+    });
+    renderFlow(client);
+    await completeAllSteps();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "New case" }));
+    expect(await screen.findByLabelText("Open a saved draft")).toBeInTheDocument();
+
+    await act(async () => {
+      resolveEarlyList({ scenarios: [] });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(screen.getByLabelText("Open a saved draft")).toBeInTheDocument();
+  });
+
+  it("asks before browser Back leaves with unsaved entries, as links do", async () => {
+    window.history.pushState({}, "", "/elsewhere");
+    window.history.pushState({}, "", "/authoring/new");
+    const client = fakeClient();
+    render(
+      <BrowserRouter>
+        <Routes>
+          <Route path="/authoring/new" element={<NewCaseFlow apiClient={client} />} />
+          <Route path="/elsewhere" element={<p>Elsewhere page</p>} />
+        </Routes>
+      </BrowserRouter>,
+    );
+
+    fireEvent.change(screen.getByLabelText("Case title"), { target: { value: "Unsaved work" } });
+    await act(async () => {
+      window.history.back();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+    expect(await screen.findByText("Leave without saving?")).toBeInTheDocument();
+    expect(screen.getByLabelText("Case title")).toHaveValue("Unsaved work");
+    fireEvent.click(screen.getByRole("button", { name: "Stay here" }));
+    expect(window.location.pathname).toBe("/authoring/new");
+    expect(screen.getByLabelText("Case title")).toHaveValue("Unsaved work");
+
+    await act(async () => {
+      window.history.back();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(await screen.findByText("Leave without saving?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Leave without saving" }));
+    expect(await screen.findByText("Elsewhere page")).toBeInTheDocument();
+  });
+
+  it("blocks Save when the room is cleared on a reopened case", async () => {
+    const saved = completeDraft("Kept draft title", "Anna Hayes", "clearroom1");
+    const client = fakeClient([saved]);
+    renderFlow(client);
+
+    await selectDraftOption(/Kept draft title/);
+    await waitFor(() => {
+      expect(screen.getByLabelText("Case title")).toHaveValue("Kept draft title");
+    });
+
+    const room = screen.getByLabelText("Room");
+    const clearIcon = room.closest(".ant-select")?.querySelector(".ant-select-clear");
+    expect(clearIcon).not.toBeNull();
+    fireEvent.mouseDown(clearIcon as Element);
+    fireEvent.click(clearIcon as Element);
+
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    const summary = screen.getByLabelText("Case summary");
+    expect(within(summary).getByText("Not chosen yet")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save draft" })).toBeDisabled();
+    expect(screen.getByLabelText("What is still missing")).toHaveTextContent(/room/i);
   });
 
   it("uses plain clinical words and no snake_case identifiers anywhere in the flow", async () => {
