@@ -1105,6 +1105,27 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
                           </span>
                         );
                       }}
+                      labelRender={(props) => {
+                        const swatch = PATIENT_SKIN_TONE_OPTIONS.find((tone) => tone.value === props.value)?.swatch;
+                        return (
+                          <span>
+                            <span
+                              aria-hidden="true"
+                              style={{
+                                display: "inline-block",
+                                width: 14,
+                                height: 14,
+                                borderRadius: 3,
+                                border: "1px solid rgba(0,0,0,0.25)",
+                                backgroundColor: swatch,
+                                marginRight: 8,
+                                verticalAlign: "-2px",
+                              }}
+                            />
+                            {props.label}
+                          </span>
+                        );
+                      }}
                       onChange={(value: string | undefined) =>
                         update({ skinTone: value, skinToneChosenAtRandom: false })
                       }
@@ -1566,11 +1587,23 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
   );
 }
 
-function AppearanceFactRows({ phenotype }: { phenotype: Scenario["actors"][number]["phenotype"] }): ReactElement {
+function AppearanceFactRows({
+  phenotype,
+  heading = false,
+}: {
+  phenotype: Scenario["actors"][number]["phenotype"];
+  heading?: boolean;
+}): ReactElement {
   const facts = appearanceFactsOf(phenotype);
   return (
     <div className="new-case-summary-row">
-      <Typography.Text strong>What the patient looks like</Typography.Text>
+      {heading ? (
+        <Typography.Title level={4} style={{ margin: "4px 0 8px" }}>
+          What the patient looks like
+        </Typography.Title>
+      ) : (
+        <Typography.Text strong>What the patient looks like</Typography.Text>
+      )}
       <ul className="new-case-summary-list">
         {facts.map((fact) => (
           <li key={fact.label}>
@@ -1705,8 +1738,8 @@ function SavedCaseView({
 
       <Card size="small" style={{ marginBottom: 16 }}>
         <section aria-label="What the patient looks like">
-          <Typography.Title level={4}>What the patient looks like</Typography.Title>
           <AppearanceFactRows
+            heading
             phenotype={scenario.actors.find((actor) => actor.role === "patient")?.phenotype}
           />
           {typeof scenario.actors.find((actor) => actor.role === "patient")?.phenotype?.skin_tone_selection_seed ===
