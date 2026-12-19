@@ -7,7 +7,6 @@ import { Form } from "antd";
 import { useState } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { ActorPhenotypeFields } from "./actor-phenotype-fields.js";
-import { CaseAuthoringWorkbench } from "./case-authoring-workbench.js";
 import {
   exportScenarioJson,
   mergeFormValuesIntoScenario,
@@ -15,6 +14,7 @@ import {
   type ScenarioFormValues,
   scenarioToFormValues,
 } from "./case-authoring-model.js";
+import { CaseAuthoringWorkbench } from "./case-authoring-workbench.js";
 
 function PhenotypeExportHarness() {
   const initialValues = scenarioToFormValues(edChestPainScenario);
@@ -81,6 +81,16 @@ describe("CaseAuthoringWorkbench", () => {
 
     const region = screen.getByLabelText("Encounter case authoring");
     expect(findUnsafeClaimLanguage(region.textContent ?? "")).toEqual([]);
+  });
+
+  it("focuses the requested section when opened from the guided flow", async () => {
+    render(<CaseAuthoringWorkbench initialScenario={edChestPainScenario} initialSection="equipment" />);
+
+    const section = document.getElementById("authoring-section-equipment");
+    expect(section).not.toBeNull();
+    await waitFor(() => {
+      expect(document.activeElement).toBe(section);
+    });
   });
 
   it("opens with a fresh identity in each session, never the shared placeholder", () => {

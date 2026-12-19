@@ -7,11 +7,13 @@ import type { Scenario } from "@openclinxr/shared-schemas";
 import { Alert, Button, Card, Input, InputNumber, Modal, Select, Space, Steps, Typography } from "antd";
 import { type ReactElement, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { scenarioToFormValues, validateScenarioDraft } from "./case-authoring-model.js";
 import { extractScenario, extractScenarioList } from "./case-authoring-io.js";
+import { scenarioToFormValues, validateScenarioDraft } from "./case-authoring-model.js";
 import type { CaseAuthoringApiClient } from "./case-authoring-workbench.js";
 import {
+  applyNewCaseAnswersToScenario,
   buildNewCaseScenario,
+  caseNeedsNewDraftVersion,
   generateNewCaseScenarioId,
   listMissingNewCaseRequirements,
   NEW_CASE_PLACEHOLDER_PATIENT_NAME,
@@ -59,16 +61,28 @@ const MISSING_FIELDS: Readonly<Record<string, MissingField>> = {
   "Add a unique case ID": { label: "Add a case title", step: 0, fieldId: "new-case-title" },
 };
 
-/** Plain wording for the preparation checks that come back from the factory planning view. */
-const PLAIN_STILL_NEEDED: Readonly<Record<string, string>> = {
-  multi_actor_metadata_missing: "Add the other people who should be in the room, such as a nurse or a family member.",
-  dialogue_seed_metadata_missing:
-    "Write what the patient says next, and how the case responds to the learner's questions.",
-  traceability_metadata_incomplete: "Check that the patient's opening is covered in the marking guide.",
-  environment_metadata_missing: "Choose a room for this case.",
-  equipment_metadata_missing: "Add the equipment that should be in the room.",
-  character_asset_need_missing: "The patient's appearance still needs to be prepared.",
-  environment_asset_need_missing: "The room still needs to be prepared.",
+type NextStep = { text: string; section?: "actors" | "equipment" | "environment" | "rubric" };
+
+/**
+ * Plain wording for the preparation checks from the factory planning view.
+ * Steps the advanced editor can do carry its section; the rest are done by
+ * the team later and stay plain text. Nothing here promises the case runs
+ * anywhere once the listed steps are done.
+ */
+const NEXT_STEP_BY_BLOCKER: Readonly<Record<string, NextStep>> = {
+  multi_actor_metadata_missing: {
+    text: "Add the other people who should be in the room, such as a nurse or a family member.",
+    section: "actors",
+  },
+  dialogue_seed_metadata_missing: { text: "Write what the patient says next.", section: "actors" },
+  traceability_metadata_incomplete: {
+    text: "Check that the patient's opening is covered in the marking guide.",
+    section: "rubric",
+  },
+  environment_metadata_missing: { text: "Choose a room for this case.", section: "environment" },
+  equipment_metadata_missing: { text: "Add the equipment that should be in the room.", section: "equipment" },
+  character_asset_need_missing: { text: "The patient's appearance still needs to be prepared." },
+  environment_asset_need_missing: { text: "The room still needs to be prepared." },
 };
 
 const roomOptions = Object.values(ENVIRONMENT_SHELL_DESCRIPTORS).map((descriptor) => ({
@@ -87,6 +101,44 @@ function roomFactLine(environmentId: string | undefined): string | null {
   return `${descriptor.displayName} — ${descriptor.roomWidthMeters} m wide by ${descriptor.roomDepthMeters} m deep`;
 }
 
+function roomNameLine(environmentId: string | undefined): string | null {
+  if (!environmentId) {
+    return null;
+  }
+  return ENVIRONMENT_SHELL_DESCRIPTORS[environmentId]?.displayName ?? environmentId;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** The server confirms a save only by returning the id and version that were sent. */
+function receiptMatches(receipt: unknown, scenario: Scenario): boolean {
+  return (
+    isRecord(receipt) &&
+    receipt["scenarioId"] === scenario.scenarioId &&
+    receipt["version"] === scenario.version
+  );
+}
+
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => canonicalJson(item)).join(",")}]`;
+  }
+  if (isRecord(value)) {
+    const parts = Object.keys(value)
+      .sort()
+      .filter((key) => value[key] !== undefined)
+      .map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`);
+    return `{${parts.join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+
+function sameScenarioContent(a: Scenario, b: Scenario): boolean {
+  return canonicalJson(a) === canonicalJson(b);
+}
+
 function blankAnswers(): FlowAnswers {
   return {
     title: "",
@@ -103,7 +155,8 @@ function blankAnswers(): FlowAnswers {
 
 function answersFromScenario(scenario: Scenario): FlowAnswers {
   const values = scenarioToFormValues(scenario);
-  const patient = values.actors[0];
+  // The patient is the actor with role patient, wherever they sit in the cast.
+  const patient = values.actors.find((actor) => actor.role === "patient");
   const patientName = patient?.displayName ?? "";
   return {
     title: values.title === NEW_CASE_PLACEHOLDER_TITLE ? "" : values.title,
@@ -119,12 +172,14 @@ function answersFromScenario(scenario: Scenario): FlowAnswers {
 }
 
 function toNewCaseAnswers(answers: FlowAnswers): NewCaseAnswers {
+  // Every key present, values possibly undefined: cleared room/age must be
+  // visible to the edit merge as a clearing, not as "never asked".
   return {
     title: answers.title,
     clinicalObjectives: answers.objectives,
-    ...(answers.environmentId ? { environmentId: answers.environmentId } : {}),
+    environmentId: answers.environmentId,
     patientName: answers.patientName,
-    ...(typeof answers.age === "number" ? { age: answers.age } : {}),
+    age: answers.age,
     demeanor: answers.demeanor,
     openingSentence: answers.openingSentence,
     hiddenFacts: answers.hiddenFacts,
@@ -134,18 +189,61 @@ function toNewCaseAnswers(answers: FlowAnswers): NewCaseAnswers {
 
 type DraftEntry = { scenarioId: string; version: number; label: string };
 
-/** Latest version per case only: keep the highest version seen for each id. */
+type PendingConfirmation =
+  | { kind: "navigate"; destination: string }
+  | { kind: "open-draft"; scenarioId: string }
+  | { kind: "new-case" };
+
+function shortIdTail(scenarioId: string): string {
+  const parts = scenarioId.split("_").filter((part) => part.length > 0);
+  if (parts.length >= 3) {
+    return parts[parts.length - 2] ?? scenarioId;
+  }
+  return scenarioId.slice(-6);
+}
+
+/**
+ * Latest version per case only. Two drafts can share a title, so the label
+ * also carries the patient name and the last-saved time when the list has
+ * them, otherwise the version number; labels that still collide get a
+ * short id tail so every row can be told apart.
+ */
 function draftEntriesFrom(raw: unknown): DraftEntry[] {
   const byId = new Map<string, DraftEntry>();
   for (const entry of extractScenarioList(raw)) {
-    const label =
-      entry.title && entry.title.trim().length > 0 ? entry.title : `Untitled case, version ${entry.version}`;
     const current = byId.get(entry.scenarioId);
     if (!current || entry.version >= current.version) {
+      let label = entry.title ?? `Untitled case, version ${entry.version}`;
+      if (entry.patientName) {
+        label += ` — ${entry.patientName}`;
+      }
+      if (entry.savedAt) {
+        label += ` — saved ${entry.savedAt}`;
+      } else if (!entry.patientName) {
+        label += `, version ${entry.version}`;
+      }
       byId.set(entry.scenarioId, { scenarioId: entry.scenarioId, version: entry.version, label });
     }
   }
-  return [...byId.values()];
+  const entries = [...byId.values()];
+  const counts = new Map<string, number>();
+  for (const entry of entries) {
+    counts.set(entry.label, (counts.get(entry.label) ?? 0) + 1);
+  }
+  const disambiguated = new Set<string>();
+  return entries.map((entry) => {
+    if ((counts.get(entry.label) ?? 0) <= 1) {
+      return entry;
+    }
+    let label = `${entry.label} (${shortIdTail(entry.scenarioId)})`;
+    let counter = 2;
+    while (disambiguated.has(label)) {
+      label = `${entry.label} (${shortIdTail(entry.scenarioId)} ${counter})`;
+      counter += 1;
+    }
+    disambiguated.add(label);
+    return { ...entry, label };
+  });
 }
 
 export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): ReactElement {
@@ -166,8 +264,13 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
   const [draftsLoading, setDraftsLoading] = useState(false);
   const [draftsError, setDraftsError] = useState<string | null>(null);
   const [openDraftId, setOpenDraftId] = useState<string | undefined>(undefined);
-  const [pendingLeave, setPendingLeave] = useState<string | null>(null);
+  const [pendingConfirmation, setPendingConfirmation] = useState<PendingConfirmation | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
+  // The loaded case is the base every save edits; null means a brand-new case.
+  const [loadedScenario, setLoadedScenario] = useState<Scenario | null>(() => initialScenario ?? null);
+  // Monotonic token: a slow response for an earlier choice must never
+  // replace a later one.
+  const openSequenceRef = useRef(0);
 
   const dirty = useMemo(
     () => JSON.stringify(answers) !== JSON.stringify(baselineRef.current),
@@ -222,7 +325,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
       }
       event.preventDefault();
       event.stopPropagation();
-      setPendingLeave(`${url.pathname}${url.search}${url.hash}`);
+      setPendingConfirmation({ kind: "navigate", destination: `${url.pathname}${url.search}${url.hash}` });
     };
     document.addEventListener("click", intercept, true);
     return () => document.removeEventListener("click", intercept, true);
@@ -257,10 +360,14 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
     };
   }, [apiClient]);
 
-  const builtScenario = useMemo(
-    () => buildNewCaseScenario(toNewCaseAnswers(answers), { scenarioId }),
-    [answers, scenarioId],
-  );
+  // A reopened case saves as an edit of the loaded scenario; a new case
+  // builds from the plain answers with its minted identity.
+  const builtScenario = useMemo(() => {
+    const plainAnswers = toNewCaseAnswers(answers);
+    return loadedScenario
+      ? applyNewCaseAnswersToScenario(loadedScenario, plainAnswers)
+      : buildNewCaseScenario(plainAnswers, { scenarioId });
+  }, [answers, scenarioId, loadedScenario]);
   const missing: MissingField[] = useMemo(
     () =>
       listMissingNewCaseRequirements(builtScenario).map(
@@ -268,6 +375,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
       ),
     [builtScenario],
   );
+  const loadedNeedsNewVersion = loadedScenario !== null && caseNeedsNewDraftVersion(loadedScenario);
 
   const update = (patch: Partial<FlowAnswers>) => setAnswers((current) => ({ ...current, ...patch }));
 
@@ -284,9 +392,13 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
     });
 
   const populateFromScenario = (scenario: Scenario) => {
+    // No sequence bump here: this runs as the successful end of the open
+    // that holds the current sequence, whose finally must still clear the
+    // picker selection — otherwise re-choosing the same draft never fires.
     const next = answersFromScenario(scenario);
     setAnswers(next);
     baselineRef.current = next;
+    setLoadedScenario(scenario);
     setScenarioId(scenario.scenarioId);
     setSavedScenario(null);
     setSaveError(null);
@@ -295,9 +407,11 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
   };
 
   const resetFlow = () => {
+    openSequenceRef.current += 1;
     const next = blankAnswers();
     setAnswers(next);
     baselineRef.current = next;
+    setLoadedScenario(null);
     setScenarioId(generateNewCaseScenarioId(""));
     setSavedScenario(null);
     setSaveError(null);
@@ -305,23 +419,61 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
     setStep(0);
   };
 
-  const openDraft = async (draftScenarioId: string | undefined) => {
-    if (!apiClient || !draftScenarioId) {
+  const requestNewCase = () => {
+    if (saving) {
       return;
     }
+    if (dirty) {
+      setPendingConfirmation({ kind: "new-case" });
+      return;
+    }
+    resetFlow();
+  };
+
+  const openDraft = async (draftScenarioId: string | undefined, options?: { confirmed?: boolean }) => {
+    if (!apiClient || !draftScenarioId || saving) {
+      return;
+    }
+    if (dirty && !options?.confirmed) {
+      setPendingConfirmation({ kind: "open-draft", scenarioId: draftScenarioId });
+      return;
+    }
+    const sequence = ++openSequenceRef.current;
     setOpenDraftId(draftScenarioId);
     setDraftsError(null);
     try {
       const raw = await apiClient.getAuthoredScenario(draftScenarioId);
+      if (sequence !== openSequenceRef.current) {
+        return;
+      }
       const scenario = extractScenario(raw);
       if (!scenario) {
         throw new Error("not_found");
       }
       populateFromScenario(scenario);
     } catch {
-      setDraftsError("That saved case could not be opened. Your current entries are still here.");
+      if (sequence === openSequenceRef.current) {
+        setDraftsError("That saved case could not be opened. Your current entries are still here.");
+      }
     } finally {
-      setOpenDraftId(undefined);
+      if (sequence === openSequenceRef.current) {
+        setOpenDraftId(undefined);
+      }
+    }
+  };
+
+  const confirmPending = () => {
+    const pending = pendingConfirmation;
+    setPendingConfirmation(null);
+    if (!pending) {
+      return;
+    }
+    if (pending.kind === "navigate") {
+      navigate(pending.destination);
+    } else if (pending.kind === "new-case") {
+      resetFlow();
+    } else {
+      void openDraft(pending.scenarioId, { confirmed: true });
     }
   };
 
@@ -338,7 +490,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
     if (!apiClient || missing.length > 0 || saving) {
       return;
     }
-    const scenario = buildNewCaseScenario(toNewCaseAnswers(answers), { scenarioId });
+    const scenario = builtScenario;
     const validation = validateScenarioDraft(scenario);
     if (!validation.ok) {
       setSaveError(validation.errors.join(" "));
@@ -346,7 +498,15 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
     }
     setSaving(true);
     try {
-      await apiClient.saveAuthoredScenario(scenario);
+      const receipt: unknown = await apiClient.saveAuthoredScenario(scenario);
+      if (!receiptMatches(receipt, scenario)) {
+        const returned = isRecord(receipt)
+          ? `${typeof receipt["scenarioId"] === "string" ? receipt["scenarioId"] : "another case"} version ${String(receipt["version"] ?? "?")}`
+          : "no confirmation";
+        throw new Error(
+          `Saving was not confirmed: the server returned ${returned} instead of case ${scenario.scenarioId} version ${scenario.version}. Your entries are still here.`,
+        );
+      }
       const raw = await apiClient.getAuthoredScenario(scenario.scenarioId);
       const reloaded = extractScenario(raw);
       if (!reloaded) {
@@ -354,12 +514,22 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
           "The case was saved, but the server did not return it, so it cannot be shown here yet. Your entries are still here.",
         );
       }
+      if (
+        reloaded.scenarioId !== scenario.scenarioId ||
+        reloaded.version !== scenario.version ||
+        !sameScenarioContent(reloaded, scenario)
+      ) {
+        throw new Error(
+          "The case saved on the server does not match what was sent, so it is not shown as saved. Your entries are still here.",
+        );
+      }
       const reloadedAnswers = answersFromScenario(reloaded);
       setAnswers(reloadedAnswers);
       baselineRef.current = reloadedAnswers;
+      setLoadedScenario(reloaded);
       setScenarioId(reloaded.scenarioId);
       setSavedScenario(reloaded);
-      // The picker at the top should now offer the case that was just saved.
+      // The draft picker should now offer the case that was just saved.
       void apiClient
         .listAuthoredScenarios()
         .then((listRaw) => setDrafts(draftEntriesFrom(listRaw)))
@@ -381,53 +551,27 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
           <Typography.Title level={3} style={{ margin: "4px 0 0" }}>
             New case
           </Typography.Title>
-          <Typography.Paragraph type="secondary" style={{ margin: "6px 0 0", maxWidth: 640 }}>
-            Three short steps. Nothing leaves this page until you choose Save draft.
-          </Typography.Paragraph>
+          <Typography.Text type="secondary" style={{ display: "block", marginTop: 6, fontSize: 13 }}>
+            These cases are synthetic, made for teaching and practice, and are not validated for grading learners.
+          </Typography.Text>
+          {loadedNeedsNewVersion && loadedScenario ? (
+            <Typography.Text type="secondary" style={{ display: "block", marginTop: 4, fontSize: 13 }}>
+              This saved case is {loadedScenario.status === "draft" ? "in review" : loadedScenario.status}, so
+              saving here starts a new draft version. The saved version stays unchanged.
+            </Typography.Text>
+          ) : null}
         </div>
       </div>
-
-      <Alert
-        type="info"
-        showIcon
-        style={{ marginBottom: 16 }}
-        message="About these cases"
-        description="These cases are synthetic, made for teaching and practice, and are not validated for grading learners."
-      />
-
-      <Card title="Open a saved draft" size="small" style={{ marginBottom: 16 }}>
-        <div className="new-case-field">
-          <label className="new-case-label" htmlFor="new-case-open-draft">
-            Saved cases
-          </label>
-          <Select
-            id="new-case-open-draft"
-            aria-label="Open a saved draft"
-            showSearch
-            optionFilterProp="label"
-            placeholder={draftsLoading ? "Loading saved cases…" : "Choose a saved case by title"}
-            style={{ width: "100%", maxWidth: 480 }}
-            value={openDraftId}
-            options={drafts.map((draft) => ({ label: draft.label, value: draft.scenarioId }))}
-            onChange={(value: string | undefined) => void openDraft(value)}
-            disabled={!apiClient || draftsLoading || drafts.length === 0}
-            allowClear
-          />
-          <Typography.Text type="secondary" className="new-case-help">
-            {draftsError ?? "Only the latest version of each saved case is listed."}
-          </Typography.Text>
-        </div>
-      </Card>
 
       <Steps
         size="small"
         style={{ marginBottom: 20 }}
         current={savedScenario ? 2 : step}
-        items={stepTitles.map((title) => ({ title }))}
+        items={stepTitles.map((title) => ({ title, disabled: saving }))}
       />
 
       {savedScenario ? (
-        <SavedCaseView scenario={savedScenario} onNewCase={resetFlow} />
+        <SavedCaseView scenario={savedScenario} onNewCase={requestNewCase} />
       ) : (
         <Card size="small">
           <h3 className="new-case-step-title" tabIndex={-1} ref={headingRef}>
@@ -435,6 +579,35 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
           </h3>
           {step === 0 ? (
             <div>
+              {drafts.length > 0 ? (
+                <div className="new-case-draft-row">
+                  <label className="new-case-label" htmlFor="new-case-open-draft">
+                    Open a saved draft
+                  </label>
+                  <Select
+                    id="new-case-open-draft"
+                    aria-label="Open a saved draft"
+                    showSearch
+                    optionFilterProp="label"
+                    placeholder={draftsLoading ? "Loading saved cases…" : "Choose a saved case by title"}
+                    value={openDraftId ?? null}
+                    options={drafts.map((draft) => ({ label: draft.label, value: draft.scenarioId }))}
+                    onChange={(value: string | undefined) => void openDraft(value)}
+                    disabled={!apiClient || draftsLoading || drafts.length === 0 || saving}
+                    allowClear
+                  />
+                  {loadedScenario ? (
+                    <Button type="text" size="small" onClick={requestNewCase} disabled={saving}>
+                      New case
+                    </Button>
+                  ) : null}
+                  {draftsError ? (
+                    <Typography.Text type="danger" role="alert" className="new-case-error">
+                      {draftsError}
+                    </Typography.Text>
+                  ) : null}
+                </div>
+              ) : null}
               <div className="new-case-field">
                 <label className="new-case-label" htmlFor="new-case-title">
                   Case title
@@ -443,6 +616,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
                   id="new-case-title"
                   aria-label="Case title"
                   value={answers.title}
+                  disabled={saving}
                   onChange={(event) => update({ title: event.target.value })}
                   placeholder="For example: 62-year-old man with chest pain"
                 />
@@ -469,15 +643,18 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
                       id={index === 0 ? "new-case-objectives" : undefined}
                       aria-label="Objective"
                       value={value}
+                      disabled={saving}
                       onChange={(event) => updateListItem("objectives", index, event.target.value)}
                       placeholder="For example: Take a focused chest pain history"
                     />
-                    <Button size="small" danger onClick={() => removeListItem("objectives", index)}>
-                      Remove
-                    </Button>
+                    {!(answers.objectives.length === 1 && value.trim().length === 0) ? (
+                      <Button type="text" size="small" disabled={saving} onClick={() => removeListItem("objectives", index)}>
+                        Remove
+                      </Button>
+                    ) : null}
                   </div>
                 ))}
-                <Button type="dashed" onClick={() => update({ objectives: [...answers.objectives, ""] })}>
+                <Button type="dashed" disabled={saving} onClick={() => update({ objectives: [...answers.objectives, ""] })}>
                   Add another objective
                 </Button>
                 {attempted[0] && answers.objectives.every((item) => item.trim().length === 0) ? (
@@ -498,6 +675,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
                   showSearch
                   optionFilterProp="label"
                   allowClear
+                  disabled={saving}
                   style={{ width: "100%", maxWidth: 480 }}
                   value={answers.environmentId}
                   options={roomOptions}
@@ -531,6 +709,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
                   id="new-case-patient-name"
                   aria-label="Patient name"
                   value={answers.patientName}
+                  disabled={saving}
                   onChange={(event) => update({ patientName: event.target.value })}
                   placeholder="For example: Robert Hayes"
                 />
@@ -548,6 +727,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
                 <InputNumber
                   id="new-case-age"
                   aria-label="Age"
+                  disabled={saving}
                   min={0}
                   max={130}
                   value={answers.age ?? null}
@@ -568,6 +748,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
                   id="new-case-demeanor"
                   aria-label="How they come across"
                   value={answers.demeanor}
+                  disabled={saving}
                   onChange={(event) => update({ demeanor: event.target.value })}
                   placeholder="For example: anxious, protective of his chest"
                 />
@@ -585,6 +766,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
                   aria-label="First sentence they say"
                   rows={3}
                   value={answers.openingSentence}
+                  disabled={saving}
                   onChange={(event) => update({ openingSentence: event.target.value })}
                   placeholder="For example: It hurts right here when I breathe in."
                 />
@@ -612,15 +794,18 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
                       id={index === 0 ? "new-case-hidden-facts" : undefined}
                       aria-label="Hidden fact"
                       value={value}
+                      disabled={saving}
                       onChange={(event) => updateListItem("hiddenFacts", index, event.target.value)}
                       placeholder="For example: The pain started while walking upstairs."
                     />
-                    <Button size="small" danger onClick={() => removeListItem("hiddenFacts", index)}>
-                      Remove
-                    </Button>
+                    {!(answers.hiddenFacts.length === 1 && value.trim().length === 0) ? (
+                      <Button type="text" size="small" disabled={saving} onClick={() => removeListItem("hiddenFacts", index)}>
+                        Remove
+                      </Button>
+                    ) : null}
                   </div>
                 ))}
-                <Button type="dashed" onClick={() => update({ hiddenFacts: [...answers.hiddenFacts, ""] })}>
+                <Button type="dashed" disabled={saving} onClick={() => update({ hiddenFacts: [...answers.hiddenFacts, ""] })}>
                   Add a hidden fact
                 </Button>
               </div>
@@ -635,6 +820,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
                   mode="tags"
                   tokenSeparators={[","]}
                   placeholder="Type equipment and press Enter"
+                  disabled={saving}
                   style={{ width: "100%" }}
                   value={answers.equipment}
                   onChange={(value: string[]) => update({ equipment: value })}
@@ -665,7 +851,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
                     <Typography.Paragraph type="secondary">Not added yet</Typography.Paragraph>
                   )}
                 </div>
-                <SummaryRow label="Room" value={roomFact ?? "Not chosen yet"} />
+                <SummaryRow label="Room" value={roomNameLine(answers.environmentId) ?? "Not chosen yet"} />
                 <SummaryRow
                   label="Patient"
                   value={
@@ -713,9 +899,12 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
                       <li key={item.label}>
                         <a
                           href={`#${item.fieldId}`}
+                          aria-disabled={saving || undefined}
                           onClick={(event) => {
                             event.preventDefault();
-                            jumpToField(item);
+                            if (!saving) {
+                              jumpToField(item);
+                            }
                           }}
                         >
                           {item.label}
@@ -751,11 +940,14 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
 
           <Space wrap style={{ marginTop: 20 }}>
             {step > 0 ? (
-              <Button onClick={() => setStep(step - 1)}>Back</Button>
+              <Button disabled={saving} onClick={() => setStep(step - 1)}>
+                Back
+              </Button>
             ) : null}
             {step < 2 ? (
               <Button
                 type="primary"
+                disabled={saving}
                 onClick={() => {
                   setAttempted((current) => current.map((value, index) => (index === step ? true : value)));
                   setStep(step + 1);
@@ -779,24 +971,13 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
 
       <Modal
         title="Leave without saving?"
-        open={pendingLeave !== null}
-        onCancel={() => setPendingLeave(null)}
+        open={pendingConfirmation !== null}
+        onCancel={() => setPendingConfirmation(null)}
         footer={[
-          <Button key="stay" onClick={() => setPendingLeave(null)}>
+          <Button key="stay" onClick={() => setPendingConfirmation(null)}>
             Stay here
           </Button>,
-          <Button
-            key="leave"
-            type="primary"
-            danger
-            onClick={() => {
-              const destination = pendingLeave;
-              setPendingLeave(null);
-              if (destination) {
-                navigate(destination);
-              }
-            }}
-          >
+          <Button key="leave" type="primary" danger onClick={confirmPending}>
             Leave without saving
           </Button>,
         ]}
@@ -826,23 +1007,35 @@ function SavedCaseView({
   onNewCase: () => void;
 }): ReactElement {
   const learner = useMemo(() => createLearnerScenarioView(scenario), [scenario]);
-  const patient = learner.actors.find((actor) => actor.role === "patient") ?? learner.actors[0];
-  const roomFact = roomFactLine(learner.environment?.environmentId) ?? learner.environment?.name ?? "Room to be chosen";
+  const patient = learner.actors.find((actor) => actor.role === "patient");
+  const roomName =
+    roomNameLine(learner.environment?.environmentId) ?? learner.environment?.name ?? "Room to be chosen";
   const equipment = learner.equipment ?? [];
 
-  const stillNeeded = useMemo((): string[] => {
+  const nextSteps = useMemo((): { links: NextStep[]; team: string[] } => {
     const row = buildDynamicEncounterFactoryPlanningProjection([scenario], scenario.scenarioId).scenarios[0];
-    const items: string[] = [];
+    const links: NextStep[] = [];
+    const team: string[] = [];
     for (const blocker of row?.factoryPlanningMetadataBlockers ?? []) {
-      const plain = PLAIN_STILL_NEEDED[blocker] ?? "More preparation is needed before this case can run in VR.";
-      if (!items.includes(plain)) {
-        items.push(plain);
+      const step = NEXT_STEP_BY_BLOCKER[blocker];
+      if (step?.section) {
+        if (!links.some((item) => item.text === step.text)) {
+          links.push(step);
+        }
+      } else {
+        const plain = step?.text ?? "More preparation is needed for this case.";
+        if (!team.includes(plain)) {
+          team.push(plain);
+        }
       }
     }
     if (scenario.status !== "approved") {
-      items.push("This case is a draft. It needs faculty review and approval before learners use it.");
+      const plain = "This case is a draft. It needs faculty review and approval before learners use it.";
+      if (!team.includes(plain)) {
+        team.push(plain);
+      }
     }
-    return items.length > 0 ? items : ["Nothing from this check is outstanding."];
+    return { links, team };
   }, [scenario]);
 
   return (
@@ -860,7 +1053,7 @@ function SavedCaseView({
           <Typography.Title level={4}>What the learner meets</Typography.Title>
           <div className="new-case-summary-row">
             <Typography.Text strong>Room</Typography.Text>
-            <Typography.Paragraph>{roomFact}</Typography.Paragraph>
+            <Typography.Paragraph>{roomName}</Typography.Paragraph>
           </div>
           <div className="new-case-summary-row">
             <Typography.Text strong>The patient</Typography.Text>
@@ -886,25 +1079,44 @@ function SavedCaseView({
             </div>
           ) : null}
           <Typography.Paragraph type="secondary">
-            Facts the patient only tells when asked are not shown here. The learner hears them only by asking.
+            Facts the patient only tells when asked are not shown here. Kept out of the learner&apos;s view.
           </Typography.Paragraph>
         </section>
       </Card>
 
       <Card size="small" style={{ marginBottom: 16 }}>
-        <section aria-label="Still needed before this can run in VR">
-          <Typography.Title level={4}>Still needed before this can run in VR</Typography.Title>
-          <ul className="new-case-summary-list">
-            {stillNeeded.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
+        <section aria-label="Next steps for this case">
+          <Typography.Title level={4}>Next steps for this case</Typography.Title>
+          {nextSteps.links.length > 0 ? (
+            <ul className="new-case-summary-list">
+              {nextSteps.links.map((item) => (
+                <li key={item.text}>
+                  <Link to="/authoring" state={{ scenario, section: item.section }}>
+                    {item.text}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {nextSteps.team.length > 0 ? (
+            <>
+              <Typography.Text strong>Done by the team later</Typography.Text>
+              <ul className="new-case-summary-list">
+                {nextSteps.team.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+          {nextSteps.links.length === 0 && nextSteps.team.length === 0 ? (
+            <Typography.Paragraph type="secondary">Nothing from this check is outstanding.</Typography.Paragraph>
+          ) : null}
         </section>
       </Card>
 
       <Space wrap>
         <Link to="/authoring" state={{ scenario }}>
-          <Button type="primary">Edit details</Button>
+          <Button type="primary">Add more detail</Button>
         </Link>
         <Button onClick={onNewCase}>New case</Button>
       </Space>

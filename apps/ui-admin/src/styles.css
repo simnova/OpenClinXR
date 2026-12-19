@@ -100,6 +100,23 @@ a {
   margin-bottom: 22px;
 }
 
+.new-case-draft-row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 22px;
+}
+
+.new-case-draft-row .ant-select {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.new-case-draft-row .new-case-error {
+  flex-basis: 100%;
+}
+
 .new-case-label {
   color: #17211f;
   font-size: 14px;

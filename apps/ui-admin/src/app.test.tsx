@@ -2266,7 +2266,7 @@ function fakeControlPlaneClient(): AdminControlPlaneClient & FacultyCompileLockC
       claimBoundary: "publication_readiness_not_learner_bundle_persistence",
       notEvidenceFor: ["provider_availability", "runtime_readiness", "production_asset_readiness", "quest_readiness", "clinical_validity", "scoring_validity", "learner_launch_readiness"],
     }),
-    saveAuthoredScenario: async () => ({ saved: true }),
+    saveAuthoredScenario: async (scenario) => ({ saved: true, scenarioId: scenario.scenarioId, version: scenario.version }),
     listAuthoredScenarios: async () => ({ scenarios: [] }),
     getAuthoredScenario: async () => ({ scenario: undefined }),
     previewFacultyEncounterBundlePromotion: async () => ({

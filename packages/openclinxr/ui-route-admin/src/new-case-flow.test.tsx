@@ -1,30 +1,53 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { useLocation } from "react-router";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
+import type { Scenario } from "@openclinxr/shared-schemas";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { CaseAuthoringWorkbench } from "./case-authoring-workbench.js";
 import type { CaseAuthoringApiClient } from "./case-authoring-workbench.js";
-import { buildNewCaseScenario } from "./new-case-model.js";
+import { CaseAuthoringWorkbench } from "./case-authoring-workbench.js";
 import { NewCaseFlow } from "./new-case-flow.js";
+import { buildNewCaseScenario } from "./new-case-model.js";
 
 const HIDDEN_MARKER = "CANARY-HIDDEN-FACT-47Q";
 
-function fakeClient(initialScenario?: ReturnType<typeof buildNewCaseScenario>): CaseAuthoringApiClient & {
-  stored: () => ReturnType<typeof buildNewCaseScenario> | undefined;
+/**
+ * Versioned fake store mirroring the real API: documents keyed by
+ * scenarioId::version, get returns the latest version, save returns the
+ * {saved, scenarioId, version} receipt the authoring route sends.
+ */
+function fakeClient(initial?: Scenario | Scenario[]): CaseAuthoringApiClient & {
+  stored: () => Scenario | undefined;
+  storedAt: (scenarioId: string, version: number) => Scenario | undefined;
 } {
-  let stored = initialScenario;
+  const byKey = new Map<string, Scenario>();
+  for (const scenario of initial === undefined ? [] : Array.isArray(initial) ? initial : [initial]) {
+    byKey.set(`${scenario.scenarioId}::${scenario.version}`, scenario);
+  }
+  const latestOf = (scenarioId: string) =>
+    [...byKey.values()]
+      .filter((scenario) => scenario.scenarioId === scenarioId)
+      .sort((a, b) => b.version - a.version)[0];
   return {
-    stored: () => stored,
-    saveAuthoredScenario: vi.fn(async (scenario: ReturnType<typeof buildNewCaseScenario>) => {
-      stored = scenario;
-      return { saved: true };
+    stored: () =>
+      [...byKey.values()].sort((a, b) => b.version - a.version)[0],
+    storedAt: (scenarioId: string, version: number) => byKey.get(`${scenarioId}::${version}`),
+    saveAuthoredScenario: vi.fn(async (scenario: Scenario) => {
+      byKey.set(`${scenario.scenarioId}::${scenario.version}`, scenario);
+      return { saved: true, scenarioId: scenario.scenarioId, version: scenario.version };
     }),
-    listAuthoredScenarios: vi.fn(async () => ({
-      scenarios: stored ? [{ scenarioId: stored.scenarioId, version: stored.version, title: stored.title }] : [],
-    })),
-    getAuthoredScenario: vi.fn(async () => ({ scenario: stored })),
+    listAuthoredScenarios: vi.fn(async () => ({ scenarios: [...byKey.values()] })),
+    getAuthoredScenario: vi.fn(async (scenarioId: string) => ({ scenario: latestOf(scenarioId) })),
   };
+}
+
+async function selectDraftOption(optionText: RegExp) {
+  const draftPicker = await screen.findByLabelText("Open a saved draft");
+  fireEvent.mouseDown(draftPicker.closest(".ant-select-selector") ?? draftPicker);
+  fireEvent.focus(draftPicker);
+  fireEvent.keyDown(draftPicker, { key: "ArrowDown", code: "ArrowDown", keyCode: 40 });
+  const option = await screen.findByText(optionText);
+  fireEvent.click(option.closest(".ant-select-item-option") ?? option);
 }
 
 function renderFlow(client: CaseAuthoringApiClient) {
@@ -187,12 +210,15 @@ describe("NewCaseFlow", () => {
     expect(within(preview).getByText(/sitting on my chest/)).toBeInTheDocument();
     expect(within(preview).queryByText(new RegExp(HIDDEN_MARKER))).not.toBeInTheDocument();
     expect(screen.queryByText(new RegExp(HIDDEN_MARKER))).not.toBeInTheDocument();
+    // Room dimensions stay beside the room picker; the saved view shows the room name only.
+    expect(within(preview).queryByText(/m wide/)).not.toBeInTheDocument();
+    expect(within(preview).getByText(/Kept out of the learner's view\./)).toBeInTheDocument();
 
-    const stillNeeded = screen.getByLabelText("Still needed before this can run in VR");
-    expect(within(stillNeeded).getByText(/draft/i)).toBeInTheDocument();
+    const nextSteps = screen.getByLabelText("Next steps for this case");
+    expect(within(nextSteps).getByText(/draft/i)).toBeInTheDocument();
   }, 30_000);
 
-  it("opens the advanced editor from Edit details with every value kept", async () => {
+  it("opens the advanced editor from Add more detail with every value kept", async () => {
     const client = fakeClient();
     function AdvancedEditorHarness() {
       const location = useLocation();
@@ -211,7 +237,7 @@ describe("NewCaseFlow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
     expect(await screen.findByText("Saved")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("link", { name: "Edit details" }));
+    fireEvent.click(screen.getByRole("link", { name: "Add more detail" }));
 
     expect(await screen.findByLabelText("Case title")).toHaveValue("62-year-old man with chest pain");
     const exportField = screen.getByLabelText<HTMLTextAreaElement>("Exported scenario JSON");
@@ -234,12 +260,7 @@ describe("NewCaseFlow", () => {
     const client = fakeClient(saved);
     renderFlow(client);
 
-    const draftPicker = await screen.findByLabelText("Open a saved draft");
-    fireEvent.mouseDown(draftPicker.closest(".ant-select-selector") ?? draftPicker);
-    fireEvent.focus(draftPicker);
-    fireEvent.keyDown(draftPicker, { key: "ArrowDown", code: "ArrowDown", keyCode: 40 });
-    const optionText = await screen.findByText("Kept draft title");
-    fireEvent.click(optionText.closest(".ant-select-item-option") ?? optionText);
+    await selectDraftOption(/Kept draft title/);
 
     await waitFor(() => {
       expect(screen.getByLabelText("Case title")).toHaveValue("Kept draft title");
@@ -269,6 +290,344 @@ describe("NewCaseFlow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Leave without saving" }));
     expect(await screen.findByText("Elsewhere page")).toBeInTheDocument();
   }, 30_000);
+
+  function loadedEdCase(overrides: Partial<Scenario> = {}): Scenario {
+    const patient = edChestPainScenario.actors.find((actor) => actor.role === "patient");
+    const nurse = edChestPainScenario.actors.find((actor) => actor.role === "nurse");
+    const family = edChestPainScenario.actors.find((actor) => actor.role === "family");
+    if (!patient || !nurse || !family) {
+      throw new Error("ED fixture must carry patient, nurse and family actors");
+    }
+    return {
+      ...edChestPainScenario,
+      version: 2,
+      status: "draft",
+      review: { clinical: "draft", psychometric: "draft", legal: "rejected", simulationQa: "draft" },
+      actors: [nurse, patient, family],
+      ...overrides,
+    };
+  }
+
+  function completeDraft(title: string, patientName: string, randomSuffix: string): Scenario {
+    return buildNewCaseScenario(
+      {
+        title,
+        clinicalObjectives: ["Review the follow-up plan with the patient"],
+        environmentId: "ed_exam_bay_v1",
+        patientName,
+        openingSentence: "I wanted to check how the recovery is going.",
+      },
+      { randomSuffix },
+    );
+  }
+
+  it("reopening a draft and changing only the title saves everything else unchanged", async () => {
+    const loaded = loadedEdCase();
+    const client = fakeClient([loaded]);
+    renderFlow(client);
+
+    await selectDraftOption(/ED Chest Pain With Nurse/);
+    await waitFor(() => {
+      expect(screen.getByLabelText("Case title")).toHaveValue(loaded.title);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    // The patient is the actor with role patient, even though the nurse is first.
+    expect(screen.getByLabelText("Patient name")).toHaveValue("Robert Hayes");
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+
+    fireEvent.change(screen.getByLabelText("Case title"), {
+      target: { value: "ED chest pain, retitled for teaching" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+    expect(screen.getByText(/version 2/)).toBeInTheDocument();
+    const sent = (client.saveAuthoredScenario as ReturnType<typeof vi.fn>).mock.calls[0]?.[0] as Scenario;
+    expect(sent).toEqual({ ...loaded, title: "ED chest pain, retitled for teaching" });
+    expect(client.storedAt(loaded.scenarioId, 2)).toEqual(sent);
+  });
+
+  it("forks a new draft version instead of saving over an approved case", async () => {
+    const loaded = loadedEdCase({
+      version: 1,
+      status: "approved",
+      review: { clinical: "approved", psychometric: "approved", legal: "approved", simulationQa: "approved" },
+    });
+    const client = fakeClient([loaded]);
+    renderFlow(client);
+
+    await selectDraftOption(/ED Chest Pain With Nurse/);
+    await waitFor(() => {
+      expect(screen.getByLabelText("Case title")).toHaveValue(loaded.title);
+    });
+    fireEvent.change(screen.getByLabelText("Case title"), {
+      target: { value: "ED chest pain, new draft from approved" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+    expect(screen.getByText(/version 2/)).toBeInTheDocument();
+    const sent = (client.saveAuthoredScenario as ReturnType<typeof vi.fn>).mock.calls[0]?.[0] as Scenario;
+    expect(sent).toEqual({
+      ...loaded,
+      title: "ED chest pain, new draft from approved",
+      version: 2,
+      status: "draft",
+      review: { clinical: "draft", psychometric: "draft", legal: "draft", simulationQa: "draft" },
+    });
+    expect(client.storedAt(loaded.scenarioId, 1)).toEqual(loaded);
+  });
+
+  it("shows a lasting error and keeps input when the server confirms a different case", async () => {
+    const client = fakeClient();
+    (client.saveAuthoredScenario as ReturnType<typeof vi.fn>).mockResolvedValue({
+      saved: true,
+      scenarioId: "some_other_case_v1",
+      version: 7,
+    });
+    renderFlow(client);
+    await completeAllSteps();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+
+    expect(await screen.findByText(/Saving was not confirmed/)).toBeInTheDocument();
+    expect(screen.queryByText("Saved")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Case summary")).toHaveTextContent("62-year-old man with chest pain");
+
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByLabelText("First sentence they say")).toHaveValue(
+      "It feels heavy, like someone is sitting on my chest.",
+    );
+  });
+
+  it("shows a lasting error and keeps input when the reloaded case differs from what was sent", async () => {
+    const client = fakeClient();
+    (client.getAuthoredScenario as ReturnType<typeof vi.fn>).mockImplementation(async () => {
+      const sent = (client.saveAuthoredScenario as ReturnType<typeof vi.fn>).mock.calls[0]?.[0] as Scenario;
+      return { scenario: { ...sent, title: "A different title on the server" } };
+    });
+    renderFlow(client);
+    await completeAllSteps();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+
+    expect(await screen.findByText(/does not match what was sent/)).toBeInTheDocument();
+    expect(screen.queryByText("Saved")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Case summary")).toHaveTextContent("62-year-old man with chest pain");
+  });
+
+  it("disables Back and Save while a save is in flight", async () => {
+    const client = fakeClient();
+    let releaseSave: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      releaseSave = resolve;
+    });
+    const originalSave = client.saveAuthoredScenario;
+    client.saveAuthoredScenario = vi.fn(async (scenario: Scenario) => {
+      const receipt = await originalSave(scenario);
+      await gate;
+      return receipt;
+    });
+    renderFlow(client);
+    await completeAllSteps();
+
+    const saveButton = screen.getByRole("button", { name: "Save draft" });
+    fireEvent.click(saveButton);
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Back" })).toBeDisabled();
+    });
+    expect(saveButton).toBeDisabled();
+
+    releaseSave();
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+  });
+
+  it("asks before opening another draft with unsaved entries and cancel keeps everything", async () => {
+    const draftA = completeDraft("Asthma follow-up draft", "Anna Hayes", "switcha001");
+    const draftB = completeDraft("Wound review draft", "Peter Ellis", "switchb002");
+    const client = fakeClient([draftA, draftB]);
+    renderFlow(client);
+    await screen.findByLabelText("Open a saved draft");
+
+    fireEvent.change(screen.getByLabelText("Case title"), { target: { value: "Unsaved title change" } });
+    await selectDraftOption(/Wound review draft/);
+
+    expect(await screen.findByText("Leave without saving?")).toBeInTheDocument();
+    expect(screen.getByLabelText("Case title")).toHaveValue("Unsaved title change");
+
+    fireEvent.click(screen.getByRole("button", { name: "Stay here" }));
+    expect(screen.getByLabelText("Case title")).toHaveValue("Unsaved title change");
+
+    await selectDraftOption(/Wound review draft/);
+    fireEvent.click(await screen.findByRole("button", { name: "Leave without saving" }));
+    await waitFor(() => {
+      expect(screen.getByLabelText("Case title")).toHaveValue("Wound review draft");
+    });
+  });
+
+  it("asks before New case with unsaved entries and cancel keeps everything", async () => {
+    const draftA = completeDraft("Asthma follow-up draft", "Anna Hayes", "newcase001");
+    const client = fakeClient([draftA]);
+    renderFlow(client);
+
+    await selectDraftOption(/Asthma follow-up draft/);
+    await waitFor(() => {
+      expect(screen.getByLabelText("Case title")).toHaveValue("Asthma follow-up draft");
+    });
+    fireEvent.change(screen.getByLabelText("Case title"), { target: { value: "Edited draft title" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "New case" }));
+    expect(await screen.findByText("Leave without saving?")).toBeInTheDocument();
+    expect(screen.getByLabelText("Case title")).toHaveValue("Edited draft title");
+
+    fireEvent.click(screen.getByRole("button", { name: "Stay here" }));
+    expect(screen.getByLabelText("Case title")).toHaveValue("Edited draft title");
+
+    fireEvent.click(screen.getByRole("button", { name: "New case" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Leave without saving" }));
+    await waitFor(() => {
+      expect(screen.getByLabelText("Case title")).toHaveValue("");
+    });
+  });
+
+  it("does not let a slow response for an earlier draft choice replace a later one", async () => {
+    const draftA = completeDraft("Asthma follow-up draft", "Anna Hayes", "slowdraft1");
+    const draftB = completeDraft("Wound review draft", "Peter Ellis", "fastdraft2");
+    const client = fakeClient([draftA, draftB]);
+    let resolveSlowA: (value: unknown) => void = () => undefined;
+    const slowA = new Promise<unknown>((resolve) => {
+      resolveSlowA = resolve;
+    });
+    client.getAuthoredScenario = vi.fn(async (scenarioId: string) =>
+      scenarioId === draftA.scenarioId ? slowA : { scenario: draftB },
+    );
+    renderFlow(client);
+    await screen.findByLabelText("Open a saved draft");
+
+    await selectDraftOption(/Asthma follow-up draft/);
+    await selectDraftOption(/Wound review draft/);
+    await waitFor(() => {
+      expect(screen.getByLabelText("Case title")).toHaveValue("Wound review draft");
+    });
+
+    await act(async () => {
+      resolveSlowA({ scenario: draftA });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(screen.getByLabelText("Case title")).toHaveValue("Wound review draft");
+  });
+
+  it("can reopen the same draft again after New case", async () => {
+    const draftA = completeDraft("Asthma follow-up draft", "Anna Hayes", "reopenagain1");
+    renderFlow(fakeClient([draftA]));
+
+    await selectDraftOption(/Asthma follow-up draft/);
+    await waitFor(() => {
+      expect(screen.getByLabelText("Case title")).toHaveValue("Asthma follow-up draft");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "New case" }));
+    await waitFor(() => {
+      expect(screen.getByLabelText("Case title")).toHaveValue("");
+    });
+
+    await selectDraftOption(/Asthma follow-up draft/);
+    await waitFor(() => {
+      expect(screen.getByLabelText("Case title")).toHaveValue("Asthma follow-up draft");
+    });
+  });
+
+  it("tells two drafts with the same title apart in the list", async () => {
+    const first = completeDraft("Chest pain review", "Robert Hayes", "duptitle01");
+    const second = completeDraft("Chest pain review", "Margaret Ellis", "duptitle02");
+    const third = completeDraft("Chest pain review", "Robert Hayes", "duptitle03");
+    renderFlow(fakeClient([first, second, third]));
+
+    const draftPicker = await screen.findByLabelText("Open a saved draft");
+    fireEvent.mouseDown(draftPicker.closest(".ant-select-selector") ?? draftPicker);
+    fireEvent.focus(draftPicker);
+    fireEvent.keyDown(draftPicker, { key: "ArrowDown", code: "ArrowDown", keyCode: 40 });
+    expect(await screen.findAllByText(/Chest pain review — Robert Hayes/)).toHaveLength(2);
+    expect(await screen.findByText(/Chest pain review — Margaret Ellis/)).toBeInTheDocument();
+
+    const optionTexts = [...document.querySelectorAll(".ant-select-item-option-content")].map(
+      (element) => element.textContent ?? "",
+    );
+    expect(optionTexts).toHaveLength(3);
+    expect(new Set(optionTexts).size).toBe(3);
+    expect(optionTexts.every((text) => text.includes("Chest pain review"))).toBe(true);
+  });
+
+  it("shows one small line under the heading and the draft picker only on step one", async () => {
+    const saved = completeDraft("Kept draft title", "Anna Hayes", "smalline001");
+    renderFlow(fakeClient([saved]));
+
+    expect(screen.queryByText("About these cases")).not.toBeInTheDocument();
+    expect(screen.getByText(/not validated for grading learners/)).toBeInTheDocument();
+    expect(await screen.findByLabelText("Open a saved draft")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByText(/not validated for grading learners/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Open a saved draft")).not.toBeInTheDocument();
+  });
+
+  it("hides Remove for a single empty line and shows a quiet text button otherwise", async () => {
+    renderFlow(fakeClient());
+
+    expect(screen.queryByRole("button", { name: "Remove" })).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getAllByLabelText("Objective")[0] as HTMLElement, {
+      target: { value: "Take a focused history" },
+    });
+    const remove = screen.getByRole("button", { name: "Remove" });
+    expect(remove.className).not.toContain("ant-btn-dangerous");
+
+    fireEvent.click(screen.getByRole("button", { name: "Add another objective" }));
+    expect(screen.getAllByRole("button", { name: "Remove" })).toHaveLength(2);
+  });
+
+  it("lists next steps with advanced-editor links and team items as plain text", async () => {
+    const client = fakeClient();
+    function AdvancedTarget() {
+      const location = useLocation();
+      const state = location.state as { scenario?: Scenario; section?: string } | null;
+      return (
+        <div data-testid="advanced-target">
+          {state?.scenario?.title ?? "none"}:{state?.section ?? "none"}
+        </div>
+      );
+    }
+    render(
+      <MemoryRouter initialEntries={["/authoring/new"]}>
+        <Routes>
+          <Route path="/authoring/new" element={<NewCaseFlow apiClient={client} />} />
+          <Route path="/authoring" element={<AdvancedTarget />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await completeAllSteps();
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+
+    const nextSteps = screen.getByLabelText("Next steps for this case");
+    const peopleLink = within(nextSteps).getByRole("link", { name: /other people/ });
+    expect(within(nextSteps).getByRole("link", { name: /what the patient says next/ })).toBeInTheDocument();
+    expect(within(nextSteps).getByText("Done by the team later")).toBeInTheDocument();
+    expect(within(nextSteps).getByText(/needs faculty review and approval/)).toBeInTheDocument();
+    expect(within(nextSteps).queryByRole("link", { name: /faculty review/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Still needed before this can run in VR/)).not.toBeInTheDocument();
+
+    fireEvent.click(peopleLink);
+    expect(await screen.findByTestId("advanced-target")).toHaveTextContent(
+      "62-year-old man with chest pain:actors",
+    );
+  });
 
   it("uses plain clinical words and no snake_case identifiers anywhere in the flow", async () => {
     renderFlow(fakeClient());

@@ -103,9 +103,9 @@ export function AdminApp({ router = "memory", initialPath = "/", controlPlaneCli
 
 /** Advanced editor at /authoring; opens the case handed over from the guided flow, when any. */
 function AdvancedAuthoringRoute({ apiClient }: { apiClient: AdminControlPlaneClient & FacultyCompileLockClient }): React.ReactElement {
-  const location = useLocation();
-  const scenario = (location.state as { scenario?: React.ComponentProps<typeof CaseAuthoringWorkbench>["initialScenario"] } | null)?.scenario;
-  return <CaseAuthoringWorkbench key={scenario?.scenarioId ?? "advanced-editor"} apiClient={apiClient} {...(scenario ? { initialScenario: scenario } : {})} />;
+  const state = useLocation().state as { scenario?: React.ComponentProps<typeof CaseAuthoringWorkbench>["initialScenario"]; section?: unknown } | null;
+  const section = (["actors", "dialogue", "equipment", "environment", "rubric"] as const).find((candidate) => candidate === state?.section);
+  return <CaseAuthoringWorkbench key={state?.scenario?.scenarioId ?? "advanced-editor"} apiClient={apiClient} {...(state?.scenario ? { initialScenario: state.scenario } : {})} {...(section ? { initialSection: section } : {})} />;
 }
 
 function AdminRouter({

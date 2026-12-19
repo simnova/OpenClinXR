@@ -1,5 +1,6 @@
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import type { Scenario } from "@openclinxr/shared-schemas";
+import { StringListField } from "@openclinxr/ui-shared/admin-string-list-field";
 import {
   Alert,
   Button,
@@ -17,6 +18,10 @@ import {
   Typography,
 } from "antd";
 import { type ReactElement, useCallback, useEffect, useMemo, useState } from "react";
+import { ActorPhenotypeFields } from "./actor-phenotype-fields.js";
+import { ActorTouchResponseFields } from "./actor-touch-response-fields.js";
+import { AssetNeedsPanel } from "./asset-needs-panel.js";
+import { actorFormFromDraft, extractScenario, extractScenarioList, structuredCloneScenario } from "./case-authoring-io.js";
 import {
   actorRoleOptions,
   caseAuthoringClaimBoundary,
@@ -24,23 +29,18 @@ import {
   createActorDraft,
   exportScenarioJson,
   habitusOptions,
-  supportSurfaceOptions,
   mergeFormValuesIntoScenario,
   type ScenarioFormValues,
   scenarioStatusOptions,
   scenarioToFormValues,
+  supportSurfaceOptions,
   validateScenarioDraft,
 } from "./case-authoring-model.js";
-import { EncounterEnvironmentPanel } from "./encounter-environment-panel.js";
-import { ActorPhenotypeFields } from "./actor-phenotype-fields.js";
-import { ActorTouchResponseFields } from "./actor-touch-response-fields.js";
-import { AssetNeedsPanel } from "./asset-needs-panel.js";
 import { EmotionPolicyPanel } from "./emotion-policy-panel.js";
+import { EncounterEnvironmentPanel } from "./encounter-environment-panel.js";
 import { EquipmentPanel } from "./equipment-panel.js";
-import { StringListField } from "@openclinxr/ui-shared/admin-string-list-field";
-import { actorFormFromDraft, extractScenario, extractScenarioList, structuredCloneScenario } from "./case-authoring-io.js";
-import { LiveAuthoringPreview } from "./scenario-authoring-preview/live-authoring-preview.js";
 import { buildNewCaseScenario } from "./new-case-model.js";
+import { LiveAuthoringPreview } from "./scenario-authoring-preview/live-authoring-preview.js";
 
 const { TextArea } = Input;
 
@@ -76,6 +76,8 @@ export type CaseAuthoringWorkbenchProps = {
   initialScenario?: Scenario;
   /** Server client for save/list/load; when absent the server section is inert. */
   apiClient?: CaseAuthoringApiClient;
+  /** Section to scroll to and focus on open, handed over from the guided flow. */
+  initialSection?: "actors" | "dialogue" | "equipment" | "environment" | "rubric";
 };
 
 /**
@@ -86,7 +88,7 @@ export type CaseAuthoringWorkbenchProps = {
  * This surface produces case *definitions* only. It is notEvidenceFor clinical
  * validity, exam equivalence, scoring, or learner readiness.
  */
-export function CaseAuthoringWorkbench({ initialScenario, apiClient }: CaseAuthoringWorkbenchProps): ReactElement {
+export function CaseAuthoringWorkbench({ initialScenario, apiClient, initialSection }: CaseAuthoringWorkbenchProps): ReactElement {
   const [form] = Form.useForm<ScenarioFormValues>();
   // A fresh session mints a fresh case identity (never the shared placeholder
   // draft id), so two sessions cannot overwrite each other's save. Every
@@ -112,6 +114,21 @@ export function CaseAuthoringWorkbench({ initialScenario, apiClient }: CaseAutho
   useEffect(() => {
     form.setFieldsValue(scenarioToFormValues(baseDraft));
   }, [baseDraft, form, formKey]);
+
+  // Open at the section the guided flow linked to ("dialogue" has no card of
+  // its own here; the patient's spoken lines live in the actors section).
+  useEffect(() => {
+    if (!initialSection) {
+      return;
+    }
+    const sectionId = initialSection === "dialogue" ? "actors" : initialSection;
+    const element = document.getElementById(`authoring-section-${sectionId}`);
+    if (!element) {
+      return;
+    }
+    element.scrollIntoView?.({ block: "start" });
+    element.focus({ preventScroll: true });
+  }, [initialSection]);
 
   const recompute = useCallback(() => {
     const values = form.getFieldsValue(true) as ScenarioFormValues;
@@ -392,11 +409,15 @@ export function CaseAuthoringWorkbench({ initialScenario, apiClient }: CaseAutho
             itemLabel="Trace tag"
           />
         </Card>
-        <EncounterEnvironmentPanel environmentId={baseDraft.environment?.environmentId} />
-        <EquipmentPanel />
+        <div id="authoring-section-environment" tabIndex={-1}>
+          <EncounterEnvironmentPanel environmentId={baseDraft.environment?.environmentId} />
+        </div>
+        <div id="authoring-section-equipment" tabIndex={-1}>
+          <EquipmentPanel />
+        </div>
         <EmotionPolicyPanel /* W10: transitions Form.List lives in this panel */ />
         <AssetNeedsPanel />
-        <Card title="Governance & review rubric" size="small" style={{ marginBottom: 16 }}>
+        <Card id="authoring-section-rubric" tabIndex={-1} title="Governance & review rubric" size="small" style={{ marginBottom: 16 }}>
           <Alert
             type="info"
             showIcon
@@ -473,7 +494,7 @@ export function CaseAuthoringWorkbench({ initialScenario, apiClient }: CaseAutho
             )}
           </Form.List>
         </Card>
-        <Card title="Actors & interactions" size="small" style={{ marginBottom: 16 }}>
+        <Card id="authoring-section-actors" tabIndex={-1} title="Actors & interactions" size="small" style={{ marginBottom: 16 }}>
           <Form.List name="actors">
             {(fields, { add, remove }) => (
               <div>

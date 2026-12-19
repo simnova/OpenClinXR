@@ -32,9 +32,17 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export function extractScenarioList(
-  raw: unknown,
-): Array<{ scenarioId: string; version: number; title?: string }> {
+export type ScenarioListEntry = {
+  scenarioId: string;
+  version: number;
+  title?: string;
+  /** Patient display name (role patient) when the list carries full scenarios. */
+  patientName?: string;
+  /** Last-saved timestamp label when the list carries one. */
+  savedAt?: string;
+};
+
+export function extractScenarioList(raw: unknown): ScenarioListEntry[] {
   if (!isRecord(raw)) {
     return [];
   }
@@ -48,7 +56,31 @@ export function extractScenarioList(
       const scenarioId = typeof entry["scenarioId"] === "string" ? entry["scenarioId"] : "";
       const version = typeof entry["version"] === "number" ? entry["version"] : 0;
       const title = typeof entry["title"] === "string" && entry["title"].trim().length > 0 ? entry["title"] : undefined;
-      return { scenarioId, version, ...(title ? { title } : {}) };
+      let patientName: string | undefined;
+      if (typeof entry["patientName"] === "string" && entry["patientName"].trim().length > 0) {
+        patientName = entry["patientName"];
+      } else if (Array.isArray(entry["actors"])) {
+        for (const actor of entry["actors"]) {
+          if (
+            isRecord(actor) &&
+            actor["role"] === "patient" &&
+            typeof actor["displayName"] === "string" &&
+            actor["displayName"].trim().length > 0
+          ) {
+            patientName = actor["displayName"];
+            break;
+          }
+        }
+      }
+      const savedAtRaw = entry["savedAt"] ?? entry["updatedAt"] ?? entry["lastSavedAt"];
+      const savedAt = typeof savedAtRaw === "string" && savedAtRaw.trim().length > 0 ? savedAtRaw : undefined;
+      return {
+        scenarioId,
+        version,
+        ...(title ? { title } : {}),
+        ...(patientName ? { patientName } : {}),
+        ...(savedAt ? { savedAt } : {}),
+      };
     })
     .filter((entry) => entry.scenarioId.length > 0);
 }
