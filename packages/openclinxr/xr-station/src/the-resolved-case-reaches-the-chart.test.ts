@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { stationContextForScenario } from "./station-context.js";
 import { resolveChartFieldsForScenario } from "./station-chart.js";
+import { stationContextForScenario } from "./station-context.js";
 
 /**
  * U7 — one resolved case object reaches every chart/title reader.
@@ -91,6 +91,50 @@ describe("the resolved case reaches the chart (U7)", () => {
     expect(context.chiefConcernAuthorship).toBe("unauthored");
     expect(context.initialVitals).toBe("Not charted — obtain vitals during the encounter");
     expect(context.presentedAsChartedVitals).toBe(false);
+  });
+
+  it("U7b: a resolved authored case shows its own room name and setting, never the scenario-bank sentence", () => {
+    const context = stationContextForScenario({
+      scenarioId: AUTHORED_ID,
+      scenario: {
+        ...resolvedCase,
+        environment: { name: "Respiratory clinic room", description: "A quiet clinic room with space for a nebuliser." },
+      },
+      bundleMismatch: true,
+    });
+    expect(context.subtitle).toBe("Respiratory clinic room — A quiet clinic room with space for a nebuliser.");
+    expect(context.subtitle).not.toContain("Scenario-bank generated encounter");
+  });
+
+  it("U7b: a resolved authored case with no room leaves the subtitle out", () => {
+    const context = stationContextForScenario({
+      scenarioId: AUTHORED_ID,
+      scenario: resolvedCase,
+      bundleMismatch: true,
+    });
+    expect(context.subtitle).toBe("");
+  });
+
+  it("U7b: built-in cases get a plain sentence instead of the scenario-bank text, in both branches", () => {
+    const mismatched = stationContextForScenario({
+      scenarioId: AUTHORED_ID,
+      bundleMismatch: true,
+    });
+    expect(mismatched.subtitle).toBe("This encounter uses a generated room.");
+
+    const matched = stationContextForScenario({
+      scenarioId: "ed_chest_pain_priority_v1",
+      runtimeContext: {
+        title: "ED Chest Pain With Nurse Interruption And Family Pressure",
+        subtitle: "Scenario-bank generated encounter with actor, room prop, equipment, and dialogue evidence selected by runtime bundle.",
+        chiefConcern: "runtime chest text must not pass through",
+        interruption: "runtime interruption must not pass through",
+        stageAriaLabel: "stage",
+        canvasAriaLabel: "canvas",
+      },
+      bundleMismatch: false,
+    });
+    expect(matched.subtitle).toBe("This encounter uses a generated room.");
   });
 
   it("resolveChartFieldsForScenario reads the passed case's patient opening instead of the bank", () => {

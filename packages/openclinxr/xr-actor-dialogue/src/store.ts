@@ -1,9 +1,9 @@
 import type { LearnerRuntimeAssetBundle } from "@openclinxr/asset-registry/runtime-bundles";
+import type { createActorAudioRuntime } from "@openclinxr/xr-dialogue/actor-audio-runtime";
 import type {
   ActorTurnPlayback,
   InitialDialogueScenarioInput,
   LiveActorTurnConsumption,} from "@openclinxr/xr-dialogue/package-actor-turn";
-import type { createActorAudioRuntime } from "@openclinxr/xr-dialogue/actor-audio-runtime";
 import { phonemesForText } from "@openclinxr/xr-dialogue/package-actor-turn";
 import type {
   HumanoidDialogueEmotionContext,
@@ -58,6 +58,8 @@ export type ActorDialogueStoreOptions = {
   selectedScenarioId: () => string;
   /** U7: the one resolved case for the selected scenario, when the app holds it. */
   resolvedScenario?: (() => InitialDialogueScenarioInput | null | undefined) | undefined;
+  /** U7b: loading line while the app's explicit case is still arriving; empty/undefined otherwise. */
+  explicitCaseLoadingText?: (() => string | undefined) | undefined;
   selectedHumanoidSourceComparator: () => string | null;
   runtimePatientActorId: () => string;
   runtimeClinicalTeamActorId: () => string;

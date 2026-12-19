@@ -6,12 +6,12 @@
  * arrive as parameters; the package owns no module state.
  */
 
-import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
-import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import type {
   EncounterRuntimeAsset,
   LearnerRuntimeAssetBundle,
 } from "@openclinxr/asset-registry/runtime-bundles";
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
+import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import type {
   CaseDefinedHumanoidPerformanceContractEvidence,
   CaseDefinedHumanoidRuntimeHandoffEvidence,
@@ -74,6 +74,17 @@ export type RuntimeSceneManifestEvidenceInput = {
   selectedScenarioId: string;
   selectedScenarioMatchesBundle: boolean;
   actorEmbodimentFor: (bundle: LearnerRuntimeAssetBundle, actorId: string) => LearnerRuntimeAssetBundle["actors"][number]["embodiment"] | undefined;
+  /**
+   * U7b: the resolved case's own station-context lines when the bundle does
+   * not belong to the selected case. Without this, the evidence JSON carried
+   * the placeholder bundle's title/chief concern and dialogue tags into the
+   * debrief of an authored case.
+   */
+  authoredStationContext?: {
+    title?: string | null | undefined;
+    chiefConcern?: string | null | undefined;
+    dialogueTraceTags?: readonly string[] | undefined;
+  } | null | undefined;
 };
 
 export function buildRuntimeSceneManifestEvidence(input: RuntimeSceneManifestEvidenceInput): RuntimeSceneManifestEvidence {
@@ -125,15 +136,17 @@ export function buildRuntimeSceneManifestEvidence(input: RuntimeSceneManifestEvi
     bundleScenarioId: bundle.scenarioId,
     selectedScenarioMatchesBundle: input.selectedScenarioMatchesBundle,
     stationId: bundle.stationId,
-    stationContextTitle: bundle.sceneManifest.stationContext?.title ?? null,
-    stationContextChiefConcern: bundle.sceneManifest.stationContext?.chiefConcern ?? null,
+    stationContextTitle: input.authoredStationContext?.title ?? bundle.sceneManifest.stationContext?.title ?? null,
+    stationContextChiefConcern: input.authoredStationContext?.chiefConcern ?? bundle.sceneManifest.stationContext?.chiefConcern ?? null,
     actorRoster: bundle.actors.map((actor) => ({
       actorId: actor.actorId,
       role: actor.role,
       embodiment: actor.embodiment,
     })),
     equipmentIds: bundle.equipment.map((equipment) => equipment.equipmentId),
-    dialogueTraceTags: (bundle.sceneManifest.dialogueTurns ?? []).map((turn) => turn.traceTag),
+    dialogueTraceTags: input.authoredStationContext?.dialogueTraceTags
+      ? [...input.authoredStationContext.dialogueTraceTags]
+      : (bundle.sceneManifest.dialogueTurns ?? []).map((turn) => turn.traceTag),
     roomPropCount: bundle.sceneManifest.roomProps.length,
     semanticRoomPropCount: bundle.sceneManifest.roomProps.filter((prop) => Boolean(prop.semanticRole && prop.evidenceCue)).length,
     actorPlacementCount: Object.keys(bundle.sceneManifest.actorPlacements ?? {}).length,

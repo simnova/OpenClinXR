@@ -1014,7 +1014,7 @@ function runtimeStationContextForScenario(
   };
   const base = contexts[scenarioId] ?? {
     title: fallbackTitle,
-    subtitle: "Scenario-bank generated encounter with actor, room prop, equipment, and dialogue evidence selected by runtime bundle.",
+    subtitle: "This encounter uses a generated room.",
     stageAriaLabel: `${fallbackTitle} station scene`,
     canvasAriaLabel: `3D ${fallbackTitle} preview`,
     initialDialogueText: "Patient: I am ready to begin this encounter.",

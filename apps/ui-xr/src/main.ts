@@ -865,8 +865,9 @@ function buildAppRuntimeSceneManifestEvidence(bundle: LearnerRuntimeAssetBundle)
   return buildPackageRuntimeSceneManifestEvidence({
     bundle,
     selectedScenarioId: selectedScenarioId(),
-    selectedScenarioMatchesBundle: runtimeBundleMatchesSelectedScenario(bundle),
+    selectedScenarioMatchesBundle: !explicitLearnerCase.bundleMismatch(),
     actorEmbodimentFor: runtimeActorEmbodimentImpl,
+    authoredStationContext: explicitLearnerCase.manifestEvidenceOverride(),
   });
 }
 
@@ -1295,9 +1296,10 @@ const actorDialogueStore = createActorDialogueStore({
   encounterBundle: () => encounterRuntimeAssetBundle,
   initialDialogueText: () => initialDialogueText,
   isPediatricAsthmaRuntimeScenario: () => isPediatricAsthmaRuntimeScenario(),
-  isSelectedScenarioRuntimeBundleMismatch: () => isSelectedScenarioRuntimeBundleMismatch(),
+  isSelectedScenarioRuntimeBundleMismatch: () => explicitLearnerCase.bundleMismatch(),
   selectedScenarioId: () => selectedScenarioId(),
   resolvedScenario: () => explicitLearnerCase.scenarioForContext() as InitialDialogueScenarioInput | undefined,
+  explicitCaseLoadingText: () => explicitLearnerCase.loadingMessage() || undefined,
   selectedHumanoidSourceComparator: () => selectedHumanoidSourceComparator(),
   runtimePatientActorId: () => runtimePatientActorId(),
   runtimeClinicalTeamActorId: () => runtimeClinicalTeamActorId(),
@@ -1402,7 +1404,7 @@ function formatUnknownError(error: unknown): string {
 
 recordPackageXrEntryEvidence("not_requested");
 
-let state: XrRuntimeState = createInitialRuntimeState();
+let state: XrRuntimeState = explicitLearnerCase.authoredTraceTags() ? { ...createInitialRuntimeState(), requiredTraceTags: explicitLearnerCase.authoredTraceTags() as string[] } : createInitialRuntimeState();
 /** Deterministic conversation tooling state for HUD (local, not scored). */
 let conversationCurrentTurn = 0;
 let conversationLastActorId: string | null = null;
@@ -1541,7 +1543,7 @@ app.innerHTML = `
       </div>
       <div class="status-strip">
         <span id="xr-status">WebXR checking</span>
-        <span id="trace-summary">Trace 0/${state.requiredTraceTags.length}</span>
+        <span id="trace-summary">${state.requiredTraceTags.length > 0 ? `Trace 0/${state.requiredTraceTags.length}` : ""}</span>
         <button id="enter-xr-button" class="xr-entry-button" type="button" data-vr-button disabled>Enter Full VR</button>
       </div>
     </section>
@@ -1633,10 +1635,12 @@ function refreshStationContextFromRuntimeBundle(): void {
   state = createRuntimeStateFromBundle(encounterRuntimeAssetBundle, state, selectedScenarioId());
   const resolvedTitle = explicitLearnerCase.resolvedTitle();
   if (resolvedTitle) state = { ...state, title: resolvedTitle };
+  if (explicitLearnerCase.authoredTraceTags()) state = { ...state, requiredTraceTags: explicitLearnerCase.authoredTraceTags() as string[] };
   window.__openClinXrCaseDefinedHumanoidPerformanceContractEvidence =
     buildPackageCaseDefinedHumanoidPerformanceContractEvidence(selectedScenarioId());
   window.__openClinXrActorPlayerRuntimeMetadataSummary =
     buildActorPlayerRuntimeMetadataSummary(encounterRuntimeAssetBundle.scenarioId);
+  window.__openClinXrRuntimeSceneManifestEvidence = buildAppRuntimeSceneManifestEvidence(encounterRuntimeAssetBundle);
   initialDialogueText = initialDialogueTextForSelectedScenario();
   // #722: warm the served cue cache so the opening line's baked timeline attaches the instant its
   // dialogue fires — the cue fetch must not queue behind the actor GLBs on a cold boot.
@@ -1767,7 +1771,7 @@ function renderControls(): void {
   for (const tag of state.requiredTraceTags) {
     const button = document.createElement("button");
     button.type = "button";
-    button.textContent = tag.replaceAll("_", " ");
+    button.textContent = explicitLearnerCase.traceTagLabel(tag);
     button.className = state.completedTraceTags.includes(tag) ? "trace-button complete" : "trace-button";
     button.addEventListener("click", () => completeTraceActionFromInput(tag, "dom_click_trace_button"));
     traceActions.append(button);
@@ -2169,7 +2173,7 @@ function sceneCueNamingEvidence(): SceneCueNamingEvidenceContext {
   return {
     scenarioId: encounterRuntimeAssetBundle.scenarioId,
     selectedScenarioId: selectedScenarioId(),
-    selectedScenarioMatchesBundle: !isSelectedScenarioRuntimeBundleMismatch(),
+    selectedScenarioMatchesBundle: !explicitLearnerCase.bundleMismatch(),
     stableIwsdkObjectNames: iwsdkStationSceneObjectNames,
     scenarioObjectPrefix: sceneCueScenarioPrefix(),
   };
@@ -2394,6 +2398,7 @@ function updateReadiness(): void {
 }
 
 function dialogueFor(tag: string): string {
+  const authoredAnswer = explicitLearnerCase.answerLineForTraceTag(tag); if (authoredAnswer !== undefined) return authoredAnswer;
   const runtimeTurn = runtimeDialogueTurnForTraceTag(tag);
   if (runtimeTurn) return runtimeTurn.text;
   const scenarioId = selectedScenarioId();
@@ -3042,6 +3047,7 @@ async function createStationScene(): Promise<StationSceneRuntime> {
       applyActorFraming: (actor, actorId) => { applyCleanEncounterVisualReviewActorFraming(actor, actorId); },
       createVirtualDeviceActorAffordance: (actorId) => createVirtualDeviceActorAffordance(actorId),
       scenarioRuntimeMismatch: () => selectedScenarioRuntimeMismatch,
+      resolvedCaseActorName: (slotKind) => explicitLearnerCase.actorNameForSlot(slotKind),
       cleanComparatorCapture: () => cleanHumanoidSourceComparatorCapture,
       readActorSlotAssignment: () => window.__openClinXrActorSlotAssignment,
     },
@@ -3080,7 +3086,7 @@ async function createStationScene(): Promise<StationSceneRuntime> {
   const dialoguePanel = createReadableVrTextPanel({
     name: iwsdkStationSceneObjects.dialoguePanel,
     title: "Live Dialogue",
-    lines: [initialDialogueText, `Trace 0/${state.requiredTraceTags.length}`],
+    lines: [initialDialogueText, ...(state.requiredTraceTags.length > 0 ? [`Trace 0/${state.requiredTraceTags.length}`] : [])],
     widthMeters: 1.85,
     heightMeters: 0.95,
     background: "#fff8e5",
@@ -3639,7 +3645,7 @@ async function createStationScene(): Promise<StationSceneRuntime> {
     clinicalPanel.update(clinicalPanelLinesForSelectedStation());
     dialoguePanel.update([
       dialogueText,
-      `Trace ${summary.observedCount}/${state.requiredTraceTags.length}; missing ${summary.missingCount}`,
+      ...(state.requiredTraceTags.length > 0 ? [`Trace ${summary.observedCount}/${state.requiredTraceTags.length}; missing ${summary.missingCount}`] : []),
     ]);
     actorRealismPanel.update(formatActiveActorRealismRequirementLines(window.__openClinXrHumanoidSpeechEvidence ?? null));
     actorRealismPanel.mesh.visible = shouldShowActorRealismRequirementPanel(window.__openClinXrHumanoidSpeechEvidence ?? null);
@@ -3758,6 +3764,8 @@ function createClinicalPanel(): ReadableVrTextPanel {
 }
 
 function clinicalPanelLinesForSelectedStation(): string[] {
+  const authoredScenario = explicitLearnerCase.scenarioForContext();
+  const authoredActors = Array.isArray(authoredScenario?.["actors"]) ? (authoredScenario["actors"] as Array<Record<string, unknown>>) : undefined;
   return clinicalPackagePanelLinesForBundle({
     chiefConcern: selectedStationContext.chiefConcern,
     initialVitals: selectedStationContext.initialVitals,
@@ -3765,14 +3773,16 @@ function clinicalPanelLinesForSelectedStation(): string[] {
     title: selectedStationContext.title,
     bundleScenarioId: encounterRuntimeAssetBundle.scenarioId,
     selectedScenarioId: selectedScenarioId(),
-    selectedScenarioMatchesBundle: !isSelectedScenarioRuntimeBundleMismatch(),
-    stationContextTitle: encounterRuntimeAssetBundle.sceneManifest.stationContext?.title,
-    actorRoster:
-      encounterRuntimeAssetBundle.actors.map((actor) => `${actor.actorId}:${actor.role}`).join(", ") || "none",
+    selectedScenarioMatchesBundle: !explicitLearnerCase.bundleMismatch(),
+    stationContextTitle: authoredScenario ? selectedStationContext.title : encounterRuntimeAssetBundle.sceneManifest.stationContext?.title,
+    actorRoster: authoredActors
+      ? authoredActors.map((actor) => `${String(actor["actorId"] ?? "")}:${String(actor["role"] ?? "")}`).join(", ") || "none"
+      : encounterRuntimeAssetBundle.actors.map((actor) => `${actor.actorId}:${actor.role}`).join(", ") || "none",
     equipmentIds:
       encounterRuntimeAssetBundle.equipment.map((equipment) => equipment.equipmentId).join(", ") || "none",
-    dialogueTurns:
-      (encounterRuntimeAssetBundle.sceneManifest.dialogueTurns ?? []).map((turn) => `${turn.traceTag}->${turn.actorId}`).join(", ") || "none",
+    dialogueTurns: authoredScenario
+      ? (explicitLearnerCase.authoredTraceTags() ?? []).join(", ") || "none"
+      : (encounterRuntimeAssetBundle.sceneManifest.dialogueTurns ?? []).map((turn) => `${turn.traceTag}->${turn.actorId}`).join(", ") || "none",
     roomProps: encounterRuntimeAssetBundle.sceneManifest.roomProps.map((prop) => prop.propId).join(", ") || "none",
   });
 }

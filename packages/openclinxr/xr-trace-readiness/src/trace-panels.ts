@@ -147,7 +147,7 @@ export function formatTraceInteractionEvidenceSummary(summary: Pick<
 export function updateTraceReadiness(ctx: TraceReadinessContext): void {
   const summary = ctx.summarizeTraceReadiness(ctx.runtimeState());
   const requiredCount = ctx.runtimeState().requiredTraceTags.length;
-  ctx.panels.traceSummary.textContent = `Trace ${summary.observedCount}/${requiredCount}`;
+  ctx.panels.traceSummary.textContent = requiredCount > 0 ? `Trace ${summary.observedCount}/${requiredCount}` : "";
   updateRuntimePosturePanel(ctx, ctx.captureSummary());
 }
 

@@ -8,11 +8,15 @@ import { initialDialogueTextForSelectedScenario } from "./initial-dialogue.js";
  * spoken for an authored case. Without a resolved case the bank/bundle
  * behaviour is unchanged.
  */
-const bundle = createEdChestPainLocalLearnerRuntimeAssetBundle();
-const deps = (resolvedScenario?: () => unknown) => ({
+// U7b production wiring: the startup bundle stamps the asked id, so the raw
+// bundle-match fact is false; the app feeds the dialogue store the effective
+// bundleMismatch() fact plus the loading text from the same xr-scene context.
+const bundle = createEdChestPainLocalLearnerRuntimeAssetBundle({ scenarioId: "authored_breathlessness_v1" });
+const deps = (resolvedScenario?: () => unknown, loadingText?: () => string | undefined) => ({
   encounterBundle: () => bundle,
   selectedScenarioId: () => "authored_breathlessness_v1",
-  isSelectedScenarioRuntimeBundleMismatch: () => true,
+  isSelectedScenarioRuntimeBundleMismatch: () => false,
+  explicitCaseLoadingText: loadingText ?? (() => "Loading this case..."),
   ...(resolvedScenario ? { resolvedScenario: resolvedScenario as never } : {}),
 });
 
@@ -31,12 +35,10 @@ describe("the resolved case speaks first through the dialogue store (U7)", () =>
     expect(text).toBe("James Okafor: Doctor, I have been wheezing all night");
   });
 
-  it("while the case is still arriving (slow API), no wrong line is spoken; the late case then speaks", () => {
+  it("while the case is still arriving (slow API, false bundle stamp), the loading text is spoken; the late case then speaks", () => {
     let resolved: unknown;
     const slowDeps = deps(() => resolved);
-    // Bundle mismatch is the effective fact the app passes while an
-    // explicit non-bank case is in flight (xr-scene context helper).
-    expect(initialDialogueTextForSelectedScenario(slowDeps)).toBe("Patient: [missing patient opening utterance]");
+    expect(initialDialogueTextForSelectedScenario(slowDeps)).toBe("Loading this case...");
     resolved = {
       actors: [
         {
@@ -54,7 +56,7 @@ describe("the resolved case speaks first through the dialogue store (U7)", () =>
 
   it("with no resolved case held, behaviour is the pre-U7 bank/bundle resolution", () => {
     const text = initialDialogueTextForSelectedScenario({
-      ...deps(),
+      ...deps(undefined, () => ""),
       selectedScenarioId: () => "ed_chest_pain_priority_v1",
       isSelectedScenarioRuntimeBundleMismatch: () => false,
     });

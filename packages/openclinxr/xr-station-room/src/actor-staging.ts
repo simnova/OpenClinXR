@@ -81,6 +81,12 @@ export type StationActorStagingContext = {
   applyActorFraming: (actor: Group, actorId: string) => void;
   createVirtualDeviceActorAffordance: (actorId: string) => Group;
   scenarioRuntimeMismatch: () => boolean;
+  /**
+   * U7b: display name for a slot from the resolved case the app holds — a name
+   * replaces the bundle-derived label, null means the case has no such actor
+   * (no nameplate), undefined keeps the bundle-derived label exactly as before.
+   */
+  resolvedCaseActorName?: ((slotKind: string) => string | null | undefined) | undefined;
   cleanComparatorCapture: () => boolean;
   readActorSlotAssignment: () => StationActorSlotAssignment;
 };
@@ -93,6 +99,22 @@ export type StationActorStagingResult = {
 /** Pure label helper moved from main.ts; main.ts imports it back. */
 export function actorNameplateLabel(prefix: string, actorId: string): string {
   return `${prefix}: ${actorId.replace(/_v\d+$/u, "").replaceAll("_", " ")}`;
+}
+
+/** U7b: the resolved case's own name for a slot when the app holds one; undefined keeps the bundle-derived label. */
+function nameplateLabelForSlot(
+  ctx: StationActorStagingContext,
+  slotKind: string,
+  prefix: string,
+  actorId: string,
+): string | undefined {
+  const resolvedName = ctx.resolvedCaseActorName?.(slotKind);
+  if (resolvedName === null) {
+    return undefined;
+  }
+  return typeof resolvedName === "string" && resolvedName.length > 0
+    ? `${prefix}: ${resolvedName}`
+    : actorNameplateLabel(prefix, actorId);
 }
 
 /** Pure scene-object-name helper moved from main.ts; main.ts imports it back. */
@@ -167,7 +189,8 @@ export function stageStationActors(ctx: StationActorStagingContext, scene: Scene
       : "hidden_for_clean_humanoid_source_comparator_capture_non_named_actor";
   }
   if (patientActorId) {
-    patient.add(ctx.createActorNameplate(actorNameplateLabel(patientPlacement.labelPrefix, patientActorId), 0x286b54));
+    const patientLabel = nameplateLabelForSlot(ctx, "primary_patient", patientPlacement.labelPrefix, patientActorId);
+    if (patientLabel !== undefined) patient.add(ctx.createActorNameplate(patientLabel, 0x286b54));
   }
   scene.add(patient);
   // #83/#136: canonical slot kind on the root BEFORE load (never placement.slotKind — stale family tags collide).
@@ -234,7 +257,8 @@ export function stageStationActors(ctx: StationActorStagingContext, scene: Scene
   stampAuthoredFramingIntent(nurse, nursePlacement);
   if (clinicalActorId) ctx.applyActorFraming(nurse, clinicalActorId);
   if (clinicalActorId) {
-    nurse.add(ctx.createActorNameplate(actorNameplateLabel(nursePlacement.labelPrefix, clinicalActorId), 0x2f65a7));
+    const nurseLabel = nameplateLabelForSlot(ctx, "clinical_team", nursePlacement.labelPrefix, clinicalActorId);
+    if (nurseLabel !== undefined) nurse.add(ctx.createActorNameplate(nurseLabel, 0x2f65a7));
   }
   scene.add(nurse);
   stampSupportAcceptance(nurse, nursePlacement);
@@ -302,7 +326,8 @@ export function stageStationActors(ctx: StationActorStagingContext, scene: Scene
   stampSupportAcceptance(spouse, spousePlacement);
   consumeAuthoredHeading(spouse, spousePlacement, familyActorId);
   if (familyActorId) {
-    spouse.add(ctx.createActorNameplate(actorNameplateLabel(spousePlacement.labelPrefix, familyActorId), 0x9b642d));
+    const spouseLabel = nameplateLabelForSlot(ctx, "family_or_observer", spousePlacement.labelPrefix, familyActorId);
+    if (spouseLabel !== undefined) spouse.add(ctx.createActorNameplate(spouseLabel, 0x9b642d));
   }
   scene.add(spouse);
   if (familyActorId) {
@@ -356,7 +381,8 @@ export function stageStationActors(ctx: StationActorStagingContext, scene: Scene
   stampSupportAcceptance(additional, additionalPlacement);
   consumeAuthoredHeading(additional, additionalPlacement, additionalActorId);
   if (additionalActorId) {
-    additional.add(ctx.createActorNameplate(actorNameplateLabel(additionalPlacement.labelPrefix, additionalActorId), 0x5b4a9a));
+    const additionalLabel = nameplateLabelForSlot(ctx, "additional_cast", additionalPlacement.labelPrefix, additionalActorId);
+    if (additionalLabel !== undefined) additional.add(ctx.createActorNameplate(additionalLabel, 0x5b4a9a));
   }
   scene.add(additional);
   if (additionalActorId) {

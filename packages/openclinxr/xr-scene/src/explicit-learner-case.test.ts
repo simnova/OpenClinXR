@@ -237,6 +237,128 @@ describe("explicit learner case resolution (U7)", () => {
     expect(JSON.stringify(ctx.stationContext())).not.toContain("Robert Hayes");
   });
 
+  it("U7b: while an authored case is still arriving it says loading, carries no tags or answers yet", async () => {
+    let release!: (value: Response) => void;
+    const slowFetch = (async () =>
+      new Promise<Response>((resolve) => {
+        release = resolve;
+      })) as unknown as typeof fetch;
+    const ctx = contextFor({ requestedId: AUTHORED_ID, explicitId: AUTHORED_ID });
+    const pending = ctx.resolve("http://localhost:8787", slowFetch);
+    // The startup bundle stamps the asked id, so the raw match fact is false
+    // (contextFor passes bundleMismatch: false by default); the effective
+    // one-fact bundleMismatch() is what every reader must consume.
+    expect(ctx.bundleMismatch()).toBe(true);
+    expect(ctx.loadingMessage()).toBe("Loading this case...");
+    expect(ctx.message()).toBe("Loading this case...");
+    expect(ctx.authoredTraceTags()).toEqual([]);
+    expect(ctx.answerLineForTraceTag("encounter_opening")).toBeUndefined();
+    expect(ctx.actorNameForSlot("primary_patient")).toBeUndefined();
+    release({
+      ok: true,
+      status: 200,
+      json: async () => ({ scenario: authoredLearnerView }),
+    } as Response);
+    await pending;
+    expect(ctx.loadingMessage()).toBe("");
+  });
+
+  it("U7b: a resolved authored case drives its own trace tags, button labels and answer lines", async () => {
+    const authoredWithAnswers = {
+      ...authoredLearnerView,
+      actors: [
+        {
+          actorId: "patient_james_okafor_v1",
+          role: "patient",
+          displayName: "James Okafor",
+          openingUtterance: "Doctor, I have been wheezing all night",
+        },
+        {
+          actorId: "nurse_sarah_linden_v1",
+          role: "nurse",
+          displayName: "Sarah Linden",
+          openingUtterance: "Observations are running, James — your breathing still sounds tight.",
+        },
+      ],
+      requiredTraceTags: ["encounter_opening", "observation_update", "unmapped_tag"],
+      reviewRubric: [
+        { rubricId: "encounter_opening", label: "Patient opening", requiredTraceTags: ["encounter_opening"] },
+        { rubricId: "observation", label: "Hear the nurse observation update", requiredTraceTags: ["observation_update"] },
+      ],
+      eventSchedule: [
+        { eventId: "nurse_observation", atSecond: 60, actorId: "nurse_sarah_linden_v1", tag: "observation_update" },
+      ],
+    };
+    const ctx = contextFor({ requestedId: AUTHORED_ID, explicitId: AUTHORED_ID });
+    await ctx.resolve("http://localhost:8787", fetchReturning(() => ({ body: { scenario: authoredWithAnswers } })));
+
+    expect(ctx.authoredTraceTags()).toEqual(["encounter_opening", "observation_update", "unmapped_tag"]);
+    expect(ctx.traceTagLabel("observation_update")).toBe("Hear the nurse observation update");
+    expect(ctx.traceTagLabel("unmapped_tag")).toBe("unmapped tag");
+    expect(ctx.answerLineForTraceTag("encounter_opening")).toBe(
+      "James Okafor: Doctor, I have been wheezing all night",
+    );
+    expect(ctx.answerLineForTraceTag("observation_update")).toBe(
+      "Sarah Linden: Observations are running, James — your breathing still sounds tight.",
+    );
+    expect(ctx.answerLineForTraceTag("unmapped_tag")).toBe("No answer is written for this yet");
+    expect(ctx.actorNameForSlot("primary_patient")).toBe("James Okafor");
+    expect(ctx.actorNameForSlot("clinical_team")).toBe("Sarah Linden");
+    expect(ctx.actorNameForSlot("family_or_observer")).toBeNull();
+    expect(ctx.actorNameForSlot("additional_cast")).toBeNull();
+    const serialized = JSON.stringify({
+      tags: ctx.authoredTraceTags(),
+      answers: ["encounter_opening", "observation_update", "unmapped_tag"].map((tag) => ctx.answerLineForTraceTag(tag)),
+    });
+    expect(serialized).not.toContain("Robert Hayes");
+    expect(serialized).not.toContain("Alvarez");
+    expect(serialized).not.toContain("sitting on my chest");
+  });
+
+  it("U7b: a refused authored case carries no tags and no answers; a built-in case is not authored mode", async () => {
+    const refused = contextFor({ requestedId: AUTHORED_ID, explicitId: AUTHORED_ID });
+    await refused.resolve(
+      "http://localhost:8787",
+      fetchReturning(() => ({ ok: false, status: 404, body: { error: "authored_scenario_not_approved", reason: "not_approved" } })),
+    );
+    expect(refused.loadingMessage()).toBe("");
+    expect(refused.authoredTraceTags()).toEqual([]);
+    expect(refused.answerLineForTraceTag("encounter_opening")).toBeUndefined();
+
+    const builtIn = contextFor({ requestedId: "ed_chest_pain_priority_v1", explicitId: "ed_chest_pain_priority_v1" });
+    await builtIn.resolve(
+      "http://localhost:8787",
+      fetchReturning(() => ({ ok: false, status: 404, body: { error: "authored_scenario_not_found" } })),
+    );
+    expect(builtIn.loadingMessage()).toBe("");
+    expect(builtIn.authoredTraceTags()).toBeUndefined();
+    expect(builtIn.answerLineForTraceTag("history_opqrst")).toBeUndefined();
+    expect(builtIn.traceTagLabel("history_opqrst")).toBe("history opqrst");
+    expect(builtIn.actorNameForSlot("primary_patient")).toBeUndefined();
+  });
+
+  it("U7b: manifest evidence override carries the case's own lines in authored mode only", async () => {
+    const pendingCtx = contextFor({ requestedId: AUTHORED_ID, explicitId: AUTHORED_ID });
+    expect(pendingCtx.manifestEvidenceOverride()).toEqual({
+      title: "Authored Breathlessness",
+      chiefConcern: "Not charted — obtain chief concern during the encounter",
+      dialogueTraceTags: [],
+    });
+
+    const ctx = contextFor({ requestedId: AUTHORED_ID, explicitId: AUTHORED_ID });
+    await ctx.resolve("http://localhost:8787", fetchReturning(() => ({ body: { scenario: authoredLearnerView } })));
+    expect(ctx.manifestEvidenceOverride()?.title).toBe("67-year-old man with acute breathlessness");
+    expect(ctx.manifestEvidenceOverride()?.chiefConcern).toBe("Doctor, I have been wheezing all night");
+
+    const builtIn = contextFor({ requestedId: "ed_chest_pain_priority_v1", explicitId: "ed_chest_pain_priority_v1" });
+    expect(builtIn.manifestEvidenceOverride()).toBeUndefined();
+  });
+
+  it("U7b: asLearnerRecord is not part of the module surface (no caller outside its own module)", async () => {
+    const sourceModule = await import("./learner-exam-scenario-source.js");
+    expect("asLearnerRecord" in sourceModule).toBe(false);
+  });
+
   it("validateExplicitCaseBody refuses thin and malformed bodies", () => {
     expect(validateExplicitCaseBody({ scenario: { scenarioId: AUTHORED_ID, status: "approved" } }, AUTHORED_ID).ok).toBe(false);
     expect(

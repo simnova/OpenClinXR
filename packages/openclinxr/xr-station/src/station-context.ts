@@ -7,18 +7,37 @@
  * resolveChartFieldsForScenario — never scoring objectives or event-schedule tags.
  */
 
-import {
-  resolveChartFieldsForScenario,
-  type ChartFieldAuthorshipStatus,
-} from "./station-chart.js";
 import type { ApprovedClinicalCaseInput } from "@openclinxr/scenario-fixtures/scenario-bank";
 import {
-  resolveInitialVitalsForScenario,
+  type ChartFieldAuthorshipStatus,
+  resolveChartFieldsForScenario,
+} from "./station-chart.js";
+import {
   type InitialVitalsAuthorshipStatus,
+  resolveInitialVitalsForScenario,
 } from "./station-vitals.js";
 
 /** U7: shown on the room's own panel when the loaded bundle does not belong to the case. */
 export const BUNDLE_PLACEHOLDER_NOTE = "Room and people are placeholders for this case";
+
+/** U7b: the factory sentence a student was shown instead of a plain setting line. */
+const SCENARIO_BANK_SUBTITLE =
+  "Scenario-bank generated encounter with actor, room prop, equipment, and dialogue evidence selected by runtime bundle.";
+/** U7b: plain replacement wherever the scenario-bank sentence would have been shown. */
+const PLAIN_GENERATED_ROOM_SUBTITLE = "This encounter uses a generated room.";
+
+function plainSubtitleForRuntime(runtimeSubtitle: string): string {
+  return runtimeSubtitle === SCENARIO_BANK_SUBTITLE ? PLAIN_GENERATED_ROOM_SUBTITLE : runtimeSubtitle;
+}
+
+function subtitleForResolvedCase(scenario: ApprovedClinicalCaseInput | null | undefined): string {
+  const name = scenario?.environment?.name?.trim() ?? "";
+  if (name.length === 0) {
+    return "";
+  }
+  const description = scenario?.environment?.description?.trim() ?? "";
+  return description.length > 0 && description !== name ? `${name} — ${description}` : name;
+}
 
 export type StationContextView = {
   title: string;
@@ -78,7 +97,7 @@ export function stationContextForScenario(input: {
   if (!input.bundleMismatch && runtime) {
     return {
       title: runtime.title,
-      subtitle: runtime.subtitle,
+      subtitle: plainSubtitleForRuntime(runtime.subtitle),
       // #127: never pass through shipped chiefConcern / interruption — they may print the test.
       chiefConcern: chart.chiefConcern,
       chiefConcernAuthorship: chart.chiefConcernAuthorship,
@@ -100,8 +119,9 @@ export function stationContextForScenario(input: {
   return {
     title,
     ...(input.bundleMismatch ? { bundlePlaceholderNote: BUNDLE_PLACEHOLDER_NOTE } : {}),
-    subtitle:
-      "Scenario-bank generated encounter with actor, room prop, equipment, and dialogue evidence selected by runtime bundle.",
+    // U7b: a resolved case shows its own room in plain words (nothing when it
+    // has none); with no case held, built-ins get the plain generated-room line.
+    subtitle: input.scenario ? subtitleForResolvedCase(input.scenario) : PLAIN_GENERATED_ROOM_SUBTITLE,
     chiefConcern: chart.chiefConcern,
     chiefConcernAuthorship: chart.chiefConcernAuthorship,
     chiefConcernEhrRowLabel: chart.chiefConcernEhrRowLabel,

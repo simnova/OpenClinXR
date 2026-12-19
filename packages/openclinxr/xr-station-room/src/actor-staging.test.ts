@@ -46,6 +46,7 @@ function buildCtx(overrides: Partial<{
   scenarioId: string;
   subjectActorId: string;
   applyActorFraming: StationActorStagingContext["applyActorFraming"];
+  resolvedCaseActorName: StationActorStagingContext["resolvedCaseActorName"];
 }> = {}): StationActorStagingContext {
   const actors = overrides.actors ?? SLOT_ACTORS;
   const placements = overrides.placements ?? {};
@@ -134,6 +135,7 @@ function buildCtx(overrides: Partial<{
     applyActorFraming: overrides.applyActorFraming ?? (() => {}),
     createVirtualDeviceActorAffordance: () => new Group(),
     scenarioRuntimeMismatch: () => overrides.mismatch ?? false,
+    resolvedCaseActorName: overrides.resolvedCaseActorName,
     cleanComparatorCapture: () => overrides.cleanComparatorCapture ?? false,
     readActorSlotAssignment: () => null,
   };
@@ -252,6 +254,23 @@ describe("stageStationActors", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it("U7b: nameplates over placeholder bodies carry the resolved case's own actor names, and none where the case has no such actor", () => {
+    const labels: string[] = [];
+    const ctx = buildCtx({
+      resolvedCaseActorName: (slotKind) =>
+        slotKind === "primary_patient" ? "James Okafor" : slotKind === "clinical_team" ? "Sarah Linden" : null,
+    });
+    vi.spyOn(ctx, "createActorNameplate").mockImplementation((label: string) => {
+      labels.push(label);
+      return new Mesh(new PlaneGeometry(0.95, 0.24), new MeshBasicMaterial());
+    });
+    stageStationActors(ctx, new Scene());
+    expect(labels).toEqual(["Patient: James Okafor", "Team: Sarah Linden"]);
+    expect(labels.join(" ")).not.toContain("robert hayes");
+    expect(labels.join(" ")).not.toContain("alvarez");
+    expect(labels.join(" ")).not.toContain("anna hayes");
   });
 
   it("exports stageStationActors", async () => {

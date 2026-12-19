@@ -929,9 +929,10 @@ describe("static browser assets", () => {
     expect(runtimeActorPlacementSource.match(/position: \{ x: -0\.72, y: 1\.06, z: -0\.12 \}/gu)).toHaveLength(1);
     expect(mainSource).toContain("ctx.actorPlacement(clinicalActorId");
     expect(mainSource).toContain("ctx.actorPlacement(familyActorId");
-    expect(mainSource).toContain("actorNameplateLabel(patientPlacement.labelPrefix, patientActorId)");
-    expect(mainSource).toContain("actorNameplateLabel(nursePlacement.labelPrefix, clinicalActorId)");
-    expect(mainSource).toContain("actorNameplateLabel(spousePlacement.labelPrefix, familyActorId)");
+    expect(mainSource).toContain('nameplateLabelForSlot(ctx, "primary_patient", patientPlacement.labelPrefix, patientActorId)');
+    expect(mainSource).toContain('nameplateLabelForSlot(ctx, "clinical_team", nursePlacement.labelPrefix, clinicalActorId)');
+    expect(mainSource).toContain('nameplateLabelForSlot(ctx, "family_or_observer", spousePlacement.labelPrefix, familyActorId)');
+    expect(mainSource).toContain("resolvedCaseActorName");
     // Nameplate naming lives in @openclinxr/xr-scene-cues nameplates.ts (shrink extract).
     expect(mainSource).toContain('.actor-nameplate.');
     // #140 — equipment labels come from plan items / equipmentDisplayLabel, not hardcoded ED assets.

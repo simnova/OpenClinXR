@@ -44,7 +44,12 @@ export function initialDialogueTextForScenario(input: {
   scenario?: InitialDialogueScenarioInput | null | undefined;
   runtimeInitialDialogueText?: string | null | undefined;
   bundleMismatch?: boolean | undefined;
+  /** U7b: text shown while the caller's explicit case is still arriving (no speech from any other case). */
+  loadingText?: string | null | undefined;
 }): string {
+  if (!input.scenario && input.loadingText) {
+    return input.loadingText;
+  }
   if (input.scenario) {
     const resolvedPatient = patientOf(input.scenario);
     const resolvedOpening = resolvedPatient?.openingUtterance?.trim() ?? "";

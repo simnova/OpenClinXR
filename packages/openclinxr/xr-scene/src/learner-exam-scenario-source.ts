@@ -75,7 +75,7 @@ export function withoutClinicalBlock<T extends object>(record: T): T {
  * Bodies already in learner-view shape keep their identity; actors are
  * only rebuilt when a `hiddenFacts` key is actually present.
  */
-export function asLearnerRecord(candidate: Record<string, unknown>): LearnerExamScenarioRecord {
+function asLearnerRecord(candidate: Record<string, unknown>): LearnerExamScenarioRecord {
   const withoutClinical = withoutClinicalBlock(candidate);
   const actors = withoutClinical["actors"];
   if (!Array.isArray(actors)) {

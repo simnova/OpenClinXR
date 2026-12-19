@@ -17,6 +17,7 @@
  * shows a plain refusal and never the chest pain case.
  */
 import type { ApprovedClinicalCaseInput } from "@openclinxr/scenario-fixtures/scenario-bank";
+import { scenarioDialogueSeedBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import {
   type StationContextView,
   stationContextForScenario,
@@ -30,6 +31,11 @@ import {
 
 export const EXPLICIT_CASE_NOT_APPROVED_MESSAGE = "This case is not approved yet";
 export const EXPLICIT_CASE_COULD_NOT_LOAD_MESSAGE = "This case could not be loaded";
+
+/** U7b: shown while an explicit authored case is still arriving — no speech, no chart values from any other case. */
+const EXPLICIT_CASE_LOADING_MESSAGE = "Loading this case...";
+/** U7b: the only answer an authored case gives for a tag it carries no written line for. */
+const NO_ANSWER_WRITTEN_MESSAGE = "No answer is written for this yet";
 
 export type ExplicitLearnerCaseResolution =
   | { kind: "not_explicit" }
@@ -235,9 +241,65 @@ export type ExplicitLearnerCaseContext = {
   resolvedTitle: () => string | undefined;
   /** Plain refusal text for the screen ("" when resolved or not explicit). */
   message: () => string;
+  /** U7b: "Loading this case..." while an explicit authored case is unresolved; "" otherwise. */
+  loadingMessage: () => string;
   /** Effective bundle mismatch: the loaded bundle does not belong to this case. */
   bundleMismatch: () => boolean;
+  /**
+   * U7b: the authored case's own required trace tags — its list when resolved,
+   * [] while pending or refused, undefined when not in authored mode (built-in
+   * derivation applies exactly as before).
+   */
+  authoredTraceTags: () => string[] | undefined;
+  /** U7b: readable button label for a tag — the authored rubric label when one carries the tag, else the tag in words. */
+  traceTagLabel: (tag: string) => string;
+  /**
+   * U7b: the authored case's own written answer line for a tag (seed dialogue
+   * for the case's cast, the scheduled actor's own line, or the patient's
+   * opening for the opening tag); "No answer is written for this yet" when the
+   * case wrote none. Undefined outside authored-resolved mode.
+   */
+  answerLineForTraceTag: (tag: string) => string | undefined;
+  /**
+   * U7b: display name for a staging slot from the resolved case's cast —
+   * null when the case has no actor for the slot (no nameplate), undefined
+   * outside authored-resolved mode (default bundle-derived label).
+   */
+  actorNameForSlot: (slotKind: string) => string | null | undefined;
+  /**
+   * U7b: the case's own station-context lines for manifest evidence, in
+   * authored mode only (pending: not-charted honesty; resolved: its own
+   * title/chief concern/tags). Undefined outside authored mode.
+   */
+  manifestEvidenceOverride: () => {
+    title: string;
+    chiefConcern: string;
+    dialogueTraceTags: string[];
+  } | undefined;
   stationContext: () => StationContextView;
+};
+
+type CaseActorRecord = {
+  actorId?: string | undefined;
+  role?: string | undefined;
+  displayName?: string | undefined;
+  openingUtterance?: string | undefined;
+};
+
+function caseActorsOf(scenario: LearnerExamScenarioRecord | undefined): CaseActorRecord[] {
+  const actors = scenario?.["actors"];
+  return Array.isArray(actors) ? (actors.filter(isRecord) as CaseActorRecord[]) : [];
+}
+
+function authoredLineForActor(actor: CaseActorRecord | undefined): string | undefined {
+  const line = actor?.openingUtterance?.trim() ?? "";
+  return actor?.displayName && line.length > 0 ? `${actor.displayName}: ${line}` : undefined;
+}
+
+const SLOT_ROLES: Readonly<Record<string, readonly string[]>> = {
+  primary_patient: ["patient"],
+  clinical_team: ["nurse", "respiratory_therapist", "consultant", "interpreter"],
+  family_or_observer: ["family", "family_member", "parent", "spouse"],
 };
 
 export function createExplicitLearnerCaseContext(deps: {
@@ -274,6 +336,43 @@ export function createExplicitLearnerCaseContext(deps: {
   const scenarioForContext = (): LearnerExamScenarioRecord | undefined =>
     current?.kind === "resolved" && current.source === "api_authored" ? current.scenario : undefined;
 
+  // U7b: authored mode = the address asked for this exact case and it is not a
+  // bank case (pending, refused, or resolved from the API). Built-in ids and
+  // not-explicit visits are never authored mode.
+  const authoredMode = (): boolean => {
+    const explicit = deps.explicitScenarioId();
+    if (!explicit || explicit !== deps.requestedScenarioId()) {
+      return false;
+    }
+    if (current?.kind === "resolved") {
+      return current.source === "api_authored";
+    }
+    return lookupBankScenario(explicit) === undefined;
+  };
+
+  const loadingMessage = (): string =>
+    current === null && authoredMode() ? EXPLICIT_CASE_LOADING_MESSAGE : "";
+
+  const stationContext = (): StationContextView =>
+    stationContextForScenario({
+      scenarioId: deps.requestedScenarioId(),
+      runtimeContext: deps.runtimeContext(),
+      bundleMismatch: bundleMismatch(),
+      scenario: scenarioForContext() as ApprovedClinicalCaseInput | undefined,
+    });
+
+  const authoredTraceTags = (): string[] | undefined => {
+    if (!authoredMode()) {
+      return undefined;
+    }
+    const scenario = scenarioForContext();
+    if (!scenario) {
+      return [];
+    }
+    const tags = scenario["requiredTraceTags"];
+    return Array.isArray(tags) ? tags.filter((tag): tag is string => typeof tag === "string" && tag.length > 0) : [];
+  };
+
   return {
     resolve: (baseUrl, fetchFn) => {
       pending ??= resolveExplicitLearnerCase({
@@ -294,17 +393,85 @@ export function createExplicitLearnerCaseContext(deps: {
       return typeof title === "string" && title.trim().length > 0 ? title.trim() : undefined;
     },
     message: () => {
-      if (current?.kind === "not_approved") return EXPLICIT_CASE_NOT_APPROVED_MESSAGE;
-      if (current?.kind === "could_not_load") return EXPLICIT_CASE_COULD_NOT_LOAD_MESSAGE;
+      if (current === null) return loadingMessage();
+      if (current.kind === "not_approved") return EXPLICIT_CASE_NOT_APPROVED_MESSAGE;
+      if (current.kind === "could_not_load") return EXPLICIT_CASE_COULD_NOT_LOAD_MESSAGE;
       return "";
     },
+    loadingMessage,
     bundleMismatch,
-    stationContext: () =>
-      stationContextForScenario({
-        scenarioId: deps.requestedScenarioId(),
-        runtimeContext: deps.runtimeContext(),
-        bundleMismatch: bundleMismatch(),
-        scenario: scenarioForContext() as ApprovedClinicalCaseInput | undefined,
-      }),
+    authoredTraceTags,
+    traceTagLabel: (tag) => {
+      const scenario = scenarioForContext();
+      const rubric = scenario?.["reviewRubric"];
+      if (Array.isArray(rubric)) {
+        for (const row of rubric) {
+          if (!isRecord(row)) continue;
+          const rowTags = row["requiredTraceTags"];
+          const label = row["label"];
+          if (typeof label === "string" && label.trim().length > 0 && Array.isArray(rowTags) && rowTags.includes(tag)) {
+            return label;
+          }
+        }
+      }
+      return tag.replaceAll("_", " ");
+    },
+    answerLineForTraceTag: (tag) => {
+      const scenario = scenarioForContext();
+      if (!scenario) {
+        return undefined;
+      }
+      const actors = caseActorsOf(scenario);
+      const patient = actors.find((actor) => actor.role === "patient") ?? actors[0];
+      if (tag === "encounter_opening") {
+        return authoredLineForActor(patient) ?? NO_ANSWER_WRITTEN_MESSAGE;
+      }
+      const seedEntry = scenarioDialogueSeedBank.find((entry) => entry.scenarioId === scenario["scenarioId"]);
+      const seed = seedEntry?.seeds.find(
+        (candidate) => candidate.safetyExpectation !== "blocks_hidden_truth_probe" && candidate.expectedTraceTags.includes(tag),
+      );
+      if (seed) {
+        const seedActor = actors.find((actor) => actor.actorId === seed.actorId);
+        const seedLine = (seed.caption ?? seed.spokenText)?.trim() ?? "";
+        if (seedActor?.displayName && seedLine.length > 0) {
+          return `${seedActor.displayName}: ${seedLine}`;
+        }
+      }
+      const schedule = scenario["eventSchedule"];
+      if (Array.isArray(schedule)) {
+        const scheduled = schedule.find((event) => isRecord(event) && event["tag"] === tag);
+        if (isRecord(scheduled) && typeof scheduled["actorId"] === "string") {
+          const line = authoredLineForActor(actors.find((actor) => actor.actorId === scheduled["actorId"]));
+          if (line !== undefined) {
+            return line;
+          }
+        }
+      }
+      return NO_ANSWER_WRITTEN_MESSAGE;
+    },
+    actorNameForSlot: (slotKind) => {
+      const scenario = scenarioForContext();
+      if (!scenario) {
+        return undefined;
+      }
+      const roles = SLOT_ROLES[slotKind];
+      if (!roles) {
+        return null;
+      }
+      const actor = caseActorsOf(scenario).find((candidate) => candidate.role !== undefined && roles.includes(candidate.role));
+      return actor?.displayName && actor.displayName.length > 0 ? actor.displayName : null;
+    },
+    manifestEvidenceOverride: () => {
+      if (!authoredMode()) {
+        return undefined;
+      }
+      const context = stationContext();
+      return {
+        title: context.title,
+        chiefConcern: context.chiefConcern,
+        dialogueTraceTags: authoredTraceTags() ?? [],
+      };
+    },
+    stationContext,
   };
 }

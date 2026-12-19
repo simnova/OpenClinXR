@@ -74,6 +74,28 @@ describe("the resolved case speaks first (U7)", () => {
     expect(text).toBe(RUNTIME_CHEST_LINE);
   });
 
+  it("U7b: with the false bundle stamp and no case yet, the production loading text is spoken — not the chest line", () => {
+    const text = initialDialogueTextForScenario({
+      scenarioId: AUTHORED_ID,
+      bundleMismatch: false,
+      runtimeInitialDialogueText: RUNTIME_CHEST_LINE,
+      loadingText: "Loading this case...",
+    });
+    expect(text).toBe("Loading this case...");
+    expect(text).not.toContain("Robert Hayes");
+  });
+
+  it("U7b: a resolved case wins over the loading text", () => {
+    const text = initialDialogueTextForScenario({
+      scenarioId: AUTHORED_ID,
+      scenario: resolvedCase,
+      bundleMismatch: false,
+      runtimeInitialDialogueText: RUNTIME_CHEST_LINE,
+      loadingText: "Loading this case...",
+    });
+    expect(text).toBe("James Okafor: Doctor, I have been wheezing all night");
+  });
+
   it("the patient display name comes from the resolved case when one is passed", () => {
     expect(bankPatientDisplayNameForScenario(AUTHORED_ID, resolvedCase)).toBe("James Okafor");
     expect(bankPatientDisplayNameForScenario("ed_chest_pain_priority_v1")).toBe("Robert Hayes");

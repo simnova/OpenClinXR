@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { createTraceSelectLatencyRecorder, formatTraceInteractionEvidenceSummary } from "./trace-panels.js";
 import {
-  ROOM_ENVIRONMENTAL_REALISM_CUE_IDS,
   formatEnvironmentRoomSummary,
+  ROOM_ENVIRONMENTAL_REALISM_CUE_IDS,
   updateEnvironmentStateForTrace,
 } from "./environment-trace.js";
 import {
@@ -12,9 +11,36 @@ import {
   pedsActorPlayerRuntimeTurns,
   recordPedsActorPlayerRuntimePlaybackEvidence,
 } from "./peds-actor-playback.js";
-import { formatMaterializationAttachmentSummary, formatRemainingRuntimeBlockerReasons } from "./trace-panels.js";
+import { createTraceSelectLatencyRecorder, formatMaterializationAttachmentSummary, formatRemainingRuntimeBlockerReasons, formatTraceInteractionEvidenceSummary, updateTraceReadiness } from "./trace-panels.js";
 
 describe("xr-trace-readiness recorders", () => {
+  it("U7b: a case with zero required trace tags shows no Trace 0/0 summary", () => {
+    const panel = () => ({ textContent: "Trace 0/0" });
+    const traceSummary = panel();
+    const stub = panel();
+    const ctx = {
+      runtimeState: () => ({ scenarioId: "authored_v1", title: "Authored", elapsedSecond: 0, requiredTraceTags: [], completedTraceTags: [] }),
+      summarizeTraceReadiness: () => ({ observedCount: 0, missingCount: 0, missingTraceTags: [] }),
+      panels: {
+        traceSummary, postureSummary: stub, postureModel: stub, postureVoice: stub,
+        postureQuest: stub, postureMr: stub, postureBundleGate: stub, postureLaunch: stub,
+      },
+      captureSummary: () => null,
+      buildRuntimeEvidencePosture: () => ({ lanes: [], summary: "stub" }),
+      buildReadinessDecision: () => ({}),
+      formatPostureLane: () => "",
+      formatLearnerRuntimeUseGate: () => "",
+      formatReadinessDecision: () => "",
+      webXrSupportEvidence: () => null,
+      handoffEvidence: () => null,
+      latestRuntimeInteractionEvidence: () => null,
+      learnerRuntimeUseGateEvidence: () => null,
+      postureWritten: () => {},
+    } as never;
+    updateTraceReadiness(ctx);
+    expect(traceSummary.textContent).toBe("");
+  });
+
   it("records select latency with a fixed clock", () => {
     const recorder = createTraceSelectLatencyRecorder({ nowMs: () => 1200 });
     expect(recorder.recordLatency(1150, "vitals_review", "dom_click_trace_button")).toBe(50);

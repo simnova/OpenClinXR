@@ -23,6 +23,11 @@ export type ApprovedClinicalCaseInput = {
   status?: string | null | undefined;
   /** U7: the resolved case's own title, when a caller holds the case. */
   title?: string | null | undefined;
+  /** U7b: the resolved case's own room (learner-view shape), for the plain-words subtitle. */
+  environment?: {
+    name?: string | null | undefined;
+    description?: string | null | undefined;
+  } | null | undefined;
   /** U7: the resolved case's actors (learner-view shape), for chart/dialogue readers. */
   actors?: ReadonlyArray<{
     role?: string | null | undefined;
