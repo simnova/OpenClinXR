@@ -1081,6 +1081,51 @@ describe("NewCaseFlow", () => {
     expect(screen.queryByText(/Chosen at random: skin tone, build/)).not.toBeInTheDocument();
   }, 60_000);
 
+  // U9b item 6: the patient's name is in the form when the button is clicked
+  // (passed into the choosing function through the form) and changes nothing.
+  it("the name in the form does not change what Choose the rest for me picks (U9b)", async () => {
+    const filledAnswersForName = async (patientName: string) => {
+      const loaded = buildNewCaseScenario(
+        {
+          title: "Seeded choice name check",
+          clinicalObjectives: ["Review the follow-up"],
+          environmentId: "ed_exam_bay_v1",
+          patientName,
+          age: 40,
+          openingSentence: "I wanted to check how it is going.",
+        },
+        { scenarioId: "seed_name_case_v1" },
+      );
+      render(
+        <MemoryRouter initialEntries={["/authoring/new"]}>
+          <NewCaseFlow apiClient={fakeClient()} initialScenario={loaded} />
+        </MemoryRouter>,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+      expect(screen.getByLabelText("Patient name")).toHaveValue(patientName);
+      fireEvent.click(screen.getByRole("button", { name: "Choose the rest for me" }));
+      const selectText = (label: string) =>
+        screen.getByLabelText(label).closest(".ant-select")?.textContent ?? "";
+      const picked = {
+        sex: selectText("Sex"),
+        build: selectText("Build"),
+        skinTone: selectText("Skin tone"),
+        hairColour: selectText("Hair colour"),
+        hairStyle: selectText("Hair style"),
+        height: (screen.getByLabelText("Height") as HTMLInputElement).value,
+        clothes: selectText("Clothes"),
+      };
+      cleanup();
+      return picked;
+    };
+
+    const robert = await filledAnswersForName("Robert Hayes");
+    const aisha = await filledAnswersForName("Aisha Khan");
+    expect(aisha).toEqual(robert);
+    expect(robert.build).not.toBe("Not described yet");
+    expect(robert.height).not.toBe("");
+  }, 60_000);
+
   it("saving with appearance left open still works and names what is missing (U9)", async () => {
     const client = fakeClient();
     renderFlow(client);

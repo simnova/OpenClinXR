@@ -613,6 +613,15 @@ describe("new case model", () => {
     expect(first.skinToneChosenAtRandom).toBe(true);
 
     const names = ["Robert Hayes", "Aisha Khan", "James Okafor", "Wei Chen"];
+    // U9b item 6: the name goes INTO the choosing function (as the form
+    // passes it), not only through the later save — and changes nothing.
+    const fillsByName = names.map((patientName) =>
+      fillAppearanceAnswersFromSeed({ age: 40, appearance: { sex: "male" }, patientName }, "seed_case_v1"),
+    );
+    for (const filledByName of fillsByName.slice(1)) {
+      expect(filledByName).toEqual(fillsByName[0]);
+    }
+    expect(fillsByName[0]).toEqual(first);
     const phenotypes = names.map((patientName) => {
       const scenario = buildNewCaseScenario(
         { ...completeAnswers, patientName, age: 40, appearance: first },
@@ -881,11 +890,14 @@ describe("new case model", () => {
     const loaded = loadedEdDraft();
     const noAge: Scenario = {
       ...loaded,
-      actors: loaded.actors.map((actor) =>
-        actor.role === "patient" && actor.phenotype
-          ? { ...actor, phenotype: { ...actor.phenotype, age: undefined } }
-          : actor,
-      ),
+      actors: loaded.actors.map((actor) => {
+        if (actor.role !== "patient" || !actor.phenotype) {
+          return actor;
+        }
+        const { age: _droppedAge, ...withoutAge } = actor.phenotype;
+        void _droppedAge;
+        return { ...actor, phenotype: withoutAge };
+      }),
     };
     const patient = noAge.actors.find((actor) => actor.role === "patient");
     const edited = applyNewCaseAnswersToScenario(noAge, {

@@ -668,6 +668,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
     const filled = fillAppearanceAnswersFromSeed(
       {
         age: answers.age,
+        patientName: answers.patientName,
         appearance: {
           sex: answers.appearanceSex,
           build: answers.appearanceBuild,

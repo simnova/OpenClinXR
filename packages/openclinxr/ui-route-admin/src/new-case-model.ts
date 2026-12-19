@@ -942,9 +942,19 @@ function seededHeightCm(scenarioId: string, sex: AppearanceSexAnswer, age: numbe
  * and no ancestry fields are set.
  */
 export function fillAppearanceAnswersFromSeed(
-  current: { age?: number | undefined; appearance?: NewCaseAppearanceAnswers | undefined },
+  current: {
+    age?: number | undefined;
+    appearance?: NewCaseAppearanceAnswers | undefined;
+    /**
+     * The patient's name as typed in the form. Accepted so the form passes
+     * what it holds into the choosing function (U9b item 6) — and never read:
+     * the seed is the scenario id only, so a name can never steer the picks.
+     */
+    patientName?: string | undefined;
+  },
   scenarioId: string,
 ): NewCaseAppearanceAnswers {
+  void current.patientName;
   const band = appearanceAgeBand(current.age);
   const existing = current.appearance ?? {};
   const sex = existing.sex ?? seededPick(scenarioId, "sex", ["female", "male"] as const);
