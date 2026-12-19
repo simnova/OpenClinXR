@@ -1,5 +1,6 @@
 import { type Db, MongoClient } from "mongodb";
 import { MongoMemoryServer } from "mongodb-memory-server";
+import { createMongoMemoryServerWithPortRetry } from "./port-retry.js";
 
 export const mongoMemoryServerTestOptions = {
   binary: {
@@ -18,7 +19,9 @@ export type MongoMemoryTestContext = {
 };
 
 export async function createMongoMemoryTestContext(databaseName = "test_db"): Promise<MongoMemoryTestContext> {
-  const server = await MongoMemoryServer.create(mongoMemoryServerTestOptions);
+  const server = await createMongoMemoryServerWithPortRetry(() =>
+    MongoMemoryServer.create(mongoMemoryServerTestOptions)
+  );
   const client = new MongoClient(server.getUri());
   await client.connect();
   const db = client.db(databaseName);

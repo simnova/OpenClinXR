@@ -1,14 +1,8 @@
-import { MongoMemoryServer } from "mongodb-memory-server";
+import { createMongoMemoryTestContext, mongoMemoryServerTestOptions } from "@cellix/server-mongodb-memory-mock";
+import type { MongoMemoryServer } from "mongodb-memory-server";
 import { Mongoose } from "mongoose";
 
-export const mongoMemoryServerTestOptions = {
-  binary: {
-    version: "7.0.24",
-  },
-  instance: {
-    launchTimeout: 60_000,
-  },
-};
+export { mongoMemoryServerTestOptions };
 
 export type MongooseMemoryTestContext = {
   server: MongoMemoryServer;
@@ -17,16 +11,23 @@ export type MongooseMemoryTestContext = {
 };
 
 export async function createMongooseMemoryTestContext(): Promise<MongooseMemoryTestContext> {
-  const server = await MongoMemoryServer.create(mongoMemoryServerTestOptions);
+  // Delegates to the shared cellix harness, which retries startup when the
+  // port mongodb-memory-server probed is taken before mongod binds it.
+  const context = await createMongoMemoryTestContext();
   const mongoose = new Mongoose();
-  await mongoose.connect(server.getUri());
+  try {
+    await mongoose.connect(context.server.getUri());
+  } catch (error) {
+    await context.close();
+    throw error;
+  }
 
   return {
-    server,
+    server: context.server,
     mongoose,
     close: async () => {
       await mongoose.disconnect();
-      await server.stop();
+      await context.close();
     },
   };
 }

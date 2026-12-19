@@ -1192,6 +1192,9 @@ importers:
       '@cellix/config-vitest':
         specifier: workspace:*
         version: link:../../cellix/config-vitest
+      '@cellix/server-mongodb-memory-mock':
+        specifier: workspace:*
+        version: link:../../cellix/server-mongodb-memory-mock
       mongodb-memory-server:
         specifier: 'catalog:'
         version: 11.1.0(supports-color@7.2.0)
