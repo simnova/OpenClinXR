@@ -20,6 +20,7 @@ import { distanceForProjectedPx } from "../lod/select-lod-tier.js";
 import {
   analyticCapsuleVisibility,
   analyticSkullVisibility,
+  analyticTransmittanceCap,
   BODY_OCCLUSION_FLOOR,
   directionalAmbientTerm,
   hemisphereRadianceForDirection,
@@ -531,6 +532,48 @@ describe("analyticSkullVisibility", () => {
     expect(edge).toBeGreaterThan(0);
     expect(edge).toBeLessThan(1);
     expect(edge).toBeLessThan(lit);
+  });
+});
+
+describe("proximal transmittance cap gated to tied-flat grooms (H8)", () => {
+  it("equals the pre-H7 cap formula when the groom has no tied flat section", () => {
+    for (const d2 of [1, 1.1, 1.2544, 2, 4]) {
+      expect(analyticTransmittanceCap(d2, false)).toBe(HAIR_TRANSMITTANCE_CAP / Math.pow(Math.max(d2, 1), 0.75));
+    }
+  });
+
+  it("drops to the proximal cap at the surface for tied-flat grooms and ramps back by 12% of a skull radius", () => {
+    expect(analyticTransmittanceCap(1, true)).toBeCloseTo(PROXIMAL_TRANSMITTANCE_CAP, 12);
+    const mid = analyticTransmittanceCap(1.075 ** 2, true);
+    expect(mid).toBeCloseTo(((HAIR_TRANSMITTANCE_CAP + PROXIMAL_TRANSMITTANCE_CAP) / 2) / Math.pow(1.075 ** 2, 0.75), 12);
+    expect(analyticTransmittanceCap(1.12 ** 2, true))
+      .toBeCloseTo(HAIR_TRANSMITTANCE_CAP / Math.pow(1.12 ** 2, 0.75), 12);
+    expect(analyticTransmittanceCap(0.5, true)).toBeCloseTo(PROXIMAL_TRANSMITTANCE_CAP, 12);
+  });
+
+  it("feeds hasTiedFlatSection as uTiedFlatSection: 0 for a loose groom, 1 for a tied-flat groom", () => {
+    const loose = parseStrandHair(tinyFile());
+    const hairLoose = createStrandHair(loose, { color: "#3b2a1e" });
+    const meshLoose = hairLoose.object.children.find((child) => (
+      child as { geometry?: { isInstancedBufferGeometry?: boolean } }).geometry?.isInstancedBufferGeometry) as
+      unknown as { material: { fragmentShader: string; uniforms: Record<string, { value: unknown }> } };
+    expect(meshLoose.material.uniforms["uTiedFlatSection"]?.value).toBe(0);
+    expect(meshLoose.material.fragmentShader).toContain("uTiedFlatSection");
+    hairLoose.dispose();
+
+    const tiedData = parseStrandHair(tinyFile());
+    for (let g = 0; g < tiedData.guideCount; g++) {
+      const profile = [0, 0, 0, 1];
+      for (let i = 0; i < tiedData.pointsPerGuide; i++) {
+        tiedData.guides[(g * tiedData.pointsPerGuide + i) * 4 + 3] = profile[i] as number;
+      }
+    }
+    const hairTied = createStrandHair(tiedData, { color: "#3b2a1e" });
+    const meshTied = hairTied.object.children.find((child) => (
+      child as { geometry?: { isInstancedBufferGeometry?: boolean } }).geometry?.isInstancedBufferGeometry) as
+      unknown as { material: { uniforms: Record<string, { value: unknown }> } };
+    expect(meshTied.material.uniforms["uTiedFlatSection"]?.value).toBe(1);
+    hairTied.dispose();
   });
 });
 

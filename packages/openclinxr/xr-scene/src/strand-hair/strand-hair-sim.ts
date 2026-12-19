@@ -2,7 +2,7 @@
 
 import { Matrix4 } from "three";
 import type { StrandHairData } from "./strand-hair-file.js";
-import { fitSphere } from "./strand-hair-file.js";
+import { fitSphere, hairBodyProjectionWeight } from "./strand-hair-file.js";
 
 const SUBSTEP = 1 / 180;
 const KEEP = 0.985;
@@ -837,6 +837,12 @@ export class StrandHairSim {
           lz = (ie[2] as number) * hx + (ie[6] as number) * hy + (ie[10] as number) * hz + (ie[14] as number);
         }
         let bodyContact = false;
+        // H8: blend the capsule push by the same free-parameter weight the
+        // renderer uses (hairBodyProjectionWeight), so a transition point
+        // (0 < w < 0.15) is not ejected the full capsule depth in one step.
+        const preCapsuleX = lx;
+        const preCapsuleY = ly;
+        const preCapsuleZ = lz;
         if (capsules) {
           for (let c = 0; c + 6 < capsules.length; c += 7) {
             const ax = capsules[c] as number;
@@ -877,6 +883,12 @@ export class StrandHairSim {
           }
         }
         if (bodyContact) {
+          const capsuleWeight = hairBodyProjectionWeight(rest[(gb + i) * 4 + 3] as number);
+          if (capsuleWeight < 1) {
+            lx = preCapsuleX + (lx - preCapsuleX) * capsuleWeight;
+            ly = preCapsuleY + (ly - preCapsuleY) * capsuleWeight;
+            lz = preCapsuleZ + (lz - preCapsuleZ) * capsuleWeight;
+          }
           hx = (me[0] as number) * lx + (me[4] as number) * ly + (me[8] as number) * lz + (me[12] as number);
           hy = (me[1] as number) * lx + (me[5] as number) * ly + (me[9] as number) * lz + (me[13] as number);
           hz = (me[2] as number) * lx + (me[6] as number) * ly + (me[10] as number) * lz + (me[14] as number);

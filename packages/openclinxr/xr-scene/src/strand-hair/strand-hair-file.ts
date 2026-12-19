@@ -611,6 +611,33 @@ export function hairBodyProjectionWeight(free: number): number {
   return t * t * (3 - 2 * t);
 }
 
+/**
+ * Tied-flat groom (H8): a majority of guides pin at least a quarter of
+ * their arc at w == 0 (root to tie). Loose grooms pin only the root point
+ * (pinned arc 0); gathered grooms pin the whole scalp section.
+ */
+export function hasTiedFlatSection(data: StrandHairData): boolean {
+  const p = data.pointsPerGuide;
+  if (data.guideCount <= 0 || p < 2) return false;
+  let tiedGuides = 0;
+  for (let g = 0; g < data.guideCount; g++) {
+    let total = 0;
+    let pinned = 0;
+    for (let i = 1; i < p; i++) {
+      const b = (g * p + i) * 4;
+      const len = Math.hypot(
+        (data.guides[b] as number) - (data.guides[b - 4] as number),
+        (data.guides[b + 1] as number) - (data.guides[b - 3] as number),
+        (data.guides[b + 2] as number) - (data.guides[b - 2] as number),
+      );
+      total += len;
+      if ((data.guides[b - 1] as number) <= 0 && (data.guides[b + 3] as number) <= 0) pinned += len;
+    }
+    if (total > 0 && pinned / total > 0.25) tiedGuides++;
+  }
+  return tiedGuides * 2 > data.guideCount;
+}
+
 /** Mirror of the shader's hairProjectBody (two passes over <=6 capsules).
  * With `free` given, the displacement is scaled by hairBodyProjectionWeight:
  * pinned points (free 0) do not move, free points move fully. */

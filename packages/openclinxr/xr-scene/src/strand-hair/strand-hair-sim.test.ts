@@ -261,6 +261,81 @@ describe("StrandHairSim", () => {
     }
   });
 
+  it("blends the body-capsule push by the free weight across the transition (H8)", () => {
+    // Three straight guides hanging along -y at z = 0.10; the middle guide
+    // lies on the capsule axis (x = 0, z = 0.10), so a capsule push there is
+    // perpendicular to the strand. Points 0-3 are pinned (w 0), point 4 is
+    // in the 0..0.15 transition (w 0.05, blend weight ~0.26), then free.
+    const g3 = 3;
+    const p8 = 8;
+    const guides = new Float32Array(g3 * p8 * 4);
+    const profile = [0, 0, 0, 0, 0.05, 0.15, 0.5, 1];
+    for (let g = 0; g < g3; g++) {
+      for (let i = 0; i < p8; i++) {
+        const b = (g * p8 + i) * 4;
+        guides[b] = (g - 1) * 0.05;
+        guides[b + 1] = 0.03 - 0.035 * i;
+        guides[b + 2] = 0.1;
+        guides[b + 3] = profile[i] as number;
+      }
+    }
+    const data: StrandHairData = {
+      guideCount: g3,
+      pointsPerGuide: p8,
+      childCount: 0,
+      baseWidth: 0.0002,
+      tipWidth: 0.3,
+      clump: 0.35,
+      frizz: 0,
+      boundsMin: [-0.2, -0.4, -0.2],
+      boundsMax: [0.2, 0.2, 0.2],
+      guides,
+      childG0: new Uint16Array(0),
+      childG1: new Uint16Array(0),
+      childG2: new Uint16Array(0),
+      childW0: new Float32Array(0),
+      childW1: new Float32Array(0),
+      childSeed: new Uint32Array(0),
+      childLengthScale: new Float32Array(0),
+      childWidthScale: new Float32Array(0),
+      lods: [],
+      skull: {
+        centre: [0, -0.02, 0],
+        radii: [0.09, 0.11, 0.09],
+        hairline: new Float32Array(16),
+        tint: 0.5,
+        shell: null,
+      },
+    };
+    const sim = new StrandHairSim(data, { wind: 0, gravity: false });
+    const head = new Matrix4();
+    const capsule = new Float32Array([0, -0.4, 0.1, 0, 0.02, 0.1, 0.03]);
+    for (let f = 0; f < 30; f++) sim.step(head, 1 / 60, f / 60, capsule);
+    const out = new Float32Array(g3 * p8 * 4);
+    sim.writeHeadLocal(out);
+    // Largest step change along any strand and the transition point's own
+    // displacement from rest. Before the weighted push this fixture measured
+    // max step increase 5.01 mm and point-4 displacement 31.19 mm (full push
+    // to the capsule surface); blending loads only ~26% of the push per
+    // substep, so the strand slides around the capsule instead of stretching.
+    let maxStepIncrease = 0;
+    for (let g = 0; g < g3; g++) {
+      const lens = segmentLengths(out, g, p8);
+      const restLens = segmentLengths(data.guides, g, p8);
+      for (let i = 0; i < lens.length; i++) {
+        const increase = (lens[i] as number) - (restLens[i] as number);
+        if (increase > maxStepIncrease) maxStepIncrease = increase;
+      }
+    }
+    const b = (1 * p8 + 4) * 4;
+    const transitionDisplacement = Math.hypot(
+      (out[b] as number) - (data.guides[b] as number),
+      (out[b + 1] as number) - (data.guides[b + 1] as number),
+      (out[b + 2] as number) - (data.guides[b + 2] as number));
+    expect(maxStepIncrease).toBeLessThan(0.0025);
+    expect(transitionDisplacement).toBeLessThan(0.025);
+  });
+
   it("preserves the source free parameter w through writeHeadLocal (H7)", () => {
     const data = simData();
     const pinnedProfile = [0, 0, 0, 0, 0.25, 0.5, 0.75, 1];

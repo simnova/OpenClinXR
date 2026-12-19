@@ -74,7 +74,7 @@ import {
 } from "./hair-transport-frame.js";
 import type { StrandHairCapsuleProvider } from "./strand-hair-colliders.js";
 import type { StrandHairData } from "./strand-hair-file.js";
-import { bakeHairOcclusion, HAIR_BODY_PROJECTION_FREE_WIDTH } from "./strand-hair-file.js";
+import { bakeHairOcclusion, HAIR_BODY_PROJECTION_FREE_WIDTH, hasTiedFlatSection } from "./strand-hair-file.js";
 import { deriveStrandHairLodProjection } from "./strand-hair-lod.js";
 import { createStrandHairMotion } from "./strand-hair-motion.js";
 import {
@@ -287,7 +287,7 @@ export const SKULL_SHADOW_PENUMBRA_M = 0.0035;
 export const SKULL_AMBIENT_COMPENSATION = 1.3;
 /** Transmittance cap: one visual surface layer cannot exceed this escape probability; sparse tips do not saturate to 1. */
 export const HAIR_TRANSMITTANCE_CAP = 0.38;
-/** Proximal (near-scalp) transmittance cap (H7): see hairTransmittanceCap in the fragment shader. */
+/** Proximal (near-scalp) transmittance cap (H7, tied-flat grooms only from H8): see hairTransmittanceCap in the fragment shader. */
 export const PROXIMAL_TRANSMITTANCE_CAP = 0.02;
 /** Root darkening floor: proximal strands are shadowed by scalp mass (see occlusion term), rootAO only adds the contact gradient. */
 export const ROOT_AO_FLOOR = 0.7;
@@ -458,6 +458,22 @@ export function analyticSkullVisibility(
   const qLen = Math.hypot(...q);
   const cosang = qLen > 1e-12 ? b / (qLen * Math.sqrt(a)) : 0;
   return below + (1 - below) * smoothstep01((cosang + 0.1) / 0.2);
+}
+
+/**
+ * CPU mirror of the legacy shader's hairTransmittanceCap (H8): `d2` is the
+ * squared normalised skull distance. Without a tied flat section this is
+ * exactly the pre-H7 cap; tied-flat grooms drop to
+ * PROXIMAL_TRANSMITTANCE_CAP at the surface, ramping back by 12% of a skull
+ * radius above it. Used by focused tests.
+ */
+export function analyticTransmittanceCap(d2: number, tiedFlatSection: boolean): number {
+  const clamped = Math.max(d2, 1);
+  if (!tiedFlatSection) return HAIR_TRANSMITTANCE_CAP / Math.pow(clamped, 0.75);
+  const surfDist = Math.sqrt(clamped) - 1;
+  const prox = 1 - smoothstep01((surfDist - 0.03) / (0.12 - 0.03));
+  const cap0 = HAIR_TRANSMITTANCE_CAP + (PROXIMAL_TRANSMITTANCE_CAP - HAIR_TRANSMITTANCE_CAP) * prox;
+  return cap0 / Math.pow(clamped, 0.75);
 }
 
 /**
@@ -761,6 +777,7 @@ uniform samplerCube uEnvCube;
 uniform int uEnvMode;
 uniform float uEnvIntensity;
 uniform vec3 uSkullR;
+uniform float uTiedFlatSection;
 uniform int uBodyCapsuleCount;
 uniform vec4 uBodyCapsuleA[6];
 uniform vec3 uBodyCapsuleB[6];
@@ -823,14 +840,17 @@ float hairSkullSky(vec3 q) {
 // hanging tips the grid saturates toward 1 while clump neighbours still occlude.
 float hairTransmittanceCap() {
   float d2 = max(dot(vSkullQ, vSkullQ), 1.0);
-  // H7: near the scalp the cap drops to PROXIMAL_TRANSMITTANCE_CAP. Hairline
-  // strands are exposed to the light (their neighbours toward the crown are
-  // dense, but toward the light there is no hair), so their escape
-  // transmittance saturates at the full cap while crown strands sit far
-  // below it in the baked grid: the band reads as a bright stripe. Capping
-  // the proximal layer (within ~3-12% of a skull radius above the surface)
-  // brings the band down to crown level while lifted/tip hair keeps the
-  // shipped cap. Applied to every groom, not per style.
+  // H8: the proximal cap applies only to tied-flat grooms (uTiedFlatSection,
+  // from the file's free parameters). Every other groom keeps the pre-H7 cap
+  // below exactly. On tied-flat grooms (H7): near the scalp the cap drops to
+  // PROXIMAL_TRANSMITTANCE_CAP. Hairline strands are exposed to the light
+  // (their neighbours toward the crown are dense, but toward the light there
+  // is no hair), so their escape transmittance saturates at the full cap
+  // while crown strands sit far below it in the baked grid: the band reads
+  // as a bright stripe. Capping the proximal layer (within ~3-12% of a skull
+  // radius above the surface) brings the band down to crown level while
+  // lifted/tip hair keeps the shipped cap.
+  if (uTiedFlatSection < 0.5) return ${glslFloat(HAIR_TRANSMITTANCE_CAP)} / pow(d2, 0.75);
   float surfDist = sqrt(d2) - 1.0;
   float prox = 1.0 - smoothstep(0.03, 0.12, surfDist);
   float cap0 = mix(${glslFloat(HAIR_TRANSMITTANCE_CAP)}, ${glslFloat(PROXIMAL_TRANSMITTANCE_CAP)}, prox);
@@ -1907,6 +1927,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     scalpBoundShortHair ? options.createSkinBinding?.(group) ?? undefined : undefined;
   if (skinBinding) group.userData["skinBindingStats"] = skinBinding.stats;
   const shared: Record<string, IUniform> = {
+    uTiedFlatSection: { value: hasTiedFlatSection(data) ? 1 : 0 },
     uBodyProjection: { value: scalpBoundShortHair ? 0 : 1 },
     uGuideTex: { value: guideTex },
     uDrawSize: { value: new Vector2(2, 2) },

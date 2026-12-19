@@ -1,5 +1,6 @@
 /** Parser round trip, rejection cases, and childPoint parity with the Metal/Go reference. */
 
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { StrandHairData } from "./strand-hair-file.js";
 import {
@@ -9,6 +10,7 @@ import {
   effectiveChildLengthScale,
   HAIR_BODY_PROJECTION_FREE_WIDTH,
   hairBodyProjectionWeight,
+  hasTiedFlatSection,
   parseStrandHair,
   projectPointOutOfCapsules,
 } from "./strand-hair-file.js";
@@ -238,6 +240,88 @@ describe("body projection free-weight ramp (H7)", () => {
       const w = hairBodyProjectionWeight((i / 20) * HAIR_BODY_PROJECTION_FREE_WIDTH);
       expect(w).toBeGreaterThanOrEqual(prev);
       prev = w;
+    }
+  });
+});
+
+describe("hasTiedFlatSection (H8)", () => {
+  // Minimal groom: equally spaced points along -y, per-guide free profiles.
+  const dataWithProfiles = (profiles: number[][]): StrandHairData => {
+    const p = profiles[0]?.length ?? 0;
+    const guides = new Float32Array(profiles.length * p * 4);
+    profiles.forEach((profile, g) => {
+      for (let i = 0; i < p; i++) {
+        const b = (g * p + i) * 4;
+        guides[b] = 0.01 * g;
+        guides[b + 1] = -0.01 * i;
+        guides[b + 2] = 0.1;
+        guides[b + 3] = profile[i] as number;
+      }
+    });
+    return {
+      guideCount: profiles.length,
+      pointsPerGuide: p,
+      childCount: 0,
+      baseWidth: 0.0002,
+      tipWidth: 0.3,
+      clump: 0.35,
+      frizz: 0,
+      boundsMin: [-0.1, -0.2, -0.1],
+      boundsMax: [0.1, 0.1, 0.2],
+      guides,
+      childG0: new Uint16Array(0),
+      childG1: new Uint16Array(0),
+      childG2: new Uint16Array(0),
+      childW0: new Float32Array(0),
+      childW1: new Float32Array(0),
+      childSeed: new Uint32Array(0),
+      childLengthScale: new Float32Array(0),
+      childWidthScale: new Float32Array(0),
+      lods: [],
+      skull: null,
+    };
+  };
+  const loose = (p: number): number[] => Array.from({ length: p }, (_, i) => i / (p - 1));
+  const tied = (p: number, pinnedPoints: number): number[] =>
+    Array.from({ length: p }, (_, i) => (i < pinnedPoints ? 0 : (i - pinnedPoints + 1) / (p - pinnedPoints)));
+
+  it("is false for loose guides whose only zero w is the root point", () => {
+    expect(hasTiedFlatSection(dataWithProfiles([loose(10), loose(10), loose(10)]))).toBe(false);
+    expect(hasTiedFlatSection(dataWithProfiles([loose(28)]))).toBe(false);
+  });
+
+  it("is true when a majority of guides pin a quarter or more of their arc", () => {
+    expect(hasTiedFlatSection(dataWithProfiles([tied(10, 5), tied(10, 5), tied(10, 5)]))).toBe(true);
+    expect(hasTiedFlatSection(dataWithProfiles([tied(28, 14)]))).toBe(true);
+  });
+
+  it("is false when only a minority of guides are pinned flat", () => {
+    expect(hasTiedFlatSection(dataWithProfiles([tied(10, 5), loose(10), loose(10), loose(10)]))).toBe(false);
+    expect(hasTiedFlatSection(dataWithProfiles([tied(10, 5), tied(10, 5), loose(10), loose(10)]))).toBe(false);
+  });
+
+  it("is false for a short pinned prefix below a quarter of the arc", () => {
+    // 10 points / 9 segments: two pinned segments are 2/9 of the arc, three are 3/9.
+    expect(hasTiedFlatSection(dataWithProfiles([tied(10, 3)]))).toBe(false);
+    expect(hasTiedFlatSection(dataWithProfiles([tied(10, 4)]))).toBe(true);
+  });
+
+  it("is false for every shipped head file", () => {
+    const stems = [
+      "mpfb-clinical-nurse-adult",
+      "mpfb-clinical-physician-adult",
+      "mpfb-gown-ed-robert-hayes",
+      "mpfb-peds-nurse-kevin",
+      "mpfb-ob-patient-aisha",
+      "mpfb-peds-parent-aisha",
+      "mpfb-street-adult-male",
+      "mpfb-gown-adult-patient",
+    ];
+    for (const stem of stems) {
+      const url = new URL(`../../../../../apps/ui-xr/public/generated-humanoids/${stem}.cxrhair`, import.meta.url);
+      const bytes = readFileSync(url);
+      const data = parseStrandHair(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
+      expect(hasTiedFlatSection(data), stem).toBe(false);
     }
   });
 });
