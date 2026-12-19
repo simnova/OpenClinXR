@@ -36,6 +36,7 @@ HAIRLINE_DEG = [(0, 0.56), (25, 0.50), (50, 0.26), (75, 0.06), (95, -0.02),
 STYLES = {
     "swept-back": dict(
         part_x=None, pull_back=0.85, crown=(0.0, 0.62, -0.72), length=(0.20, 0.27), volume=0.010,
+        coherent_fields=True,
         # Front / side silhouettes: (y, value) pairs in head metres.
         half_width=[(0.12, 0.070), (0.04, 0.094), (-0.05, 0.090), (-0.15, 0.078), (-0.35, 0.065)],
         front=[(0.12, 0.115), (0.03, 0.085), (0.0, -0.005), (-0.35, -0.02)],
@@ -43,12 +44,14 @@ STYLES = {
     ),
     "side-part": dict(
         part_x=0.32, pull_back=0.25, crown=(0.08, 0.66, -0.70), length=(0.22, 0.30), volume=0.013,
+        coherent_fields=True,
         half_width=[(0.12, 0.075), (0.04, 0.102), (-0.05, 0.106), (-0.20, 0.112), (-0.35, 0.112)],
         front=[(0.12, 0.120), (0.03, 0.100), (0.0, 0.055), (-0.35, 0.045)],
         back=[(0.12, -0.130), (0.0, -0.138), (-0.20, -0.132), (-0.35, -0.122)],
     ),
     "center-part": dict(
         part_x=0.0, pull_back=0.30, crown=(0.0, 0.66, -0.70), length=(0.22, 0.30), volume=0.012,
+        coherent_fields=True,
         half_width=[(0.12, 0.074), (0.04, 0.100), (-0.05, 0.104), (-0.20, 0.110), (-0.35, 0.110)],
         front=[(0.12, 0.118), (0.03, 0.098), (0.0, 0.050), (-0.35, 0.042)],
         back=[(0.12, -0.130), (0.0, -0.138), (-0.20, -0.132), (-0.35, -0.122)],
@@ -1086,14 +1089,18 @@ def groom(style="swept-back", n_guides=500, seed=7, points=48, envelope=None, ov
     # jumping guide-to-guide: independent draws made locks with hard edges,
     # shelf steps at the silhouette and single-wisp tips at the hem. The draws
     # still happen (in bulk, up front); only their assignment is coherent.
-    # Long hair only: short styles keep the original per-guide draws verbatim.
-    _coherent = float(st["length"][1]) > 0.15
+    # Loose straight styles only (explicit coherent_fields setting on the style):
+    # every other family - gathered ponytail/bun included, however long - keeps
+    # the original per-guide draws verbatim, so its random stream is unchanged.
+    _coherent = bool(st.get("coherent_fields"))
     _len_f = _rag_f = _lay_f = None
     if _coherent:
         _n = len(roots)
         _len_f = rng.uniform(*st["length"], size=_n)
         _rag_f = np.abs(rng.normal(0.0, st.get("hem_ragged", 0.012), size=_n))
         _lay_f = rng.random(_n) ** 0.8
+        _lay_raw = _lay_f.copy()
+        _len_raw = _len_f.copy()
         if _n > 4:
             from scipy.spatial import cKDTree as _KD
             _nb = _KD(snapped).query(snapped, k=min(9, _n))[1][:, 1:]
@@ -1108,7 +1115,15 @@ def groom(style="swept-back", n_guides=500, seed=7, points=48, envelope=None, ov
         hl = hairline_at(az)
         # Shorter at the front hairline and nape so edges don't look chopped.
         edge = smoothstep(0.0, 0.25, u[1] - hl)
-        length = (float(_len_f[_gi]) if _coherent else rng.uniform(*st["length"])) * (0.75 + 0.25 * edge)
+        if _coherent:
+            # Crown band keeps its own length draw: smoothed lengths align the
+            # crown-west sheet edge on one straight chord (the crown dent);
+            # independent lengths stagger it along the ellipsoid curve.
+            _lw = smoothstep(0.45, 0.65, u[1])
+            _len = (1.0 - _lw) * float(_len_f[_gi]) + _lw * float(_len_raw[_gi])
+        else:
+            _len = rng.uniform(*st["length"])
+        length = _len * (0.75 + 0.25 * edge)
         if fade and abs(math.degrees(az)) > 45:
             top = hl + fade["width"] if "width" in fade else fade["top"]
             if fade.get("hard"):
@@ -1128,13 +1143,47 @@ def groom(style="swept-back", n_guides=500, seed=7, points=48, envelope=None, ov
             # Lift the front, fading out towards the temples (lifted temples stick out sideways).
             st["_lift_h"] = st["lift"] * smoothstep(0.15, 0.75, u[2]) * (1.0 - smoothstep(0.35, 0.65, abs(u[0]))) \
                 * rng.uniform(0.75, 1.1)
-        layer = 0.0012 + st["volume"] * (float(_lay_f[_gi]) if _coherent else rng.random() ** 0.8)
+        if _coherent:
+            # Crown and face-side bands keep their own layer draw (smoothing
+            # regresses the maxima that set the crown silhouette and raises the
+            # minima that set the face-side inner edge beside the ears); the
+            # face-side band then hugs the head, so the hair beside the face
+            # lies close enough to cover the temple/ear skin from the front.
+            _lf = float(_lay_f[_gi])
+            _top = smoothstep(0.42, 0.65, u[1])
+            _low = 1.0 - smoothstep(0.35, 0.55, u[1])
+            _face = _low * max(smoothstep(20.0, 45.0, abs(math.degrees(az))),
+                               smoothstep(0.30, 0.60, u[2]))
+            _raw_w = max(_top, _face)
+            _lf = (1.0 - _raw_w) * _lf + _raw_w * float(_lay_raw[_gi])
+            # Crown band: one uniform layer, so the crown sheet lies on a
+            # constant-offset ellipsoid and its outline stays one convex curve
+            # (varying layer - smoothed or drawn - lets single guides sink
+            # below the chord between their neighbours: the crown dent).
+            _lf = (1.0 - _top) * _lf + _top * 0.72
+            # Side band (outer silhouette temple-to-jaw): one uniform layer, so
+            # the side sheet lies on a constant-offset surface instead of
+            # scalloping guide-to-guide.
+            _side = smoothstep(65.0, 85.0, abs(math.degrees(az))) * (1.0 - smoothstep(0.45, 0.65, u[1]))
+            _lf = (1.0 - _side) * _lf + _side * 0.55
+            # Face band: flat, low layer - uniform enough for a smooth inner
+            # edge, low enough that the hair covers the temple/ear skin.
+            _lf = (1.0 - _face) * _lf + _face * _lf * 0.12
+            layer = 0.0012 + st["volume"] * _lf
+        else:
+            layer = 0.0012 + st["volume"] * (rng.random() ** 0.8)
         st["_phase"] = rng.uniform(0, 2 * np.pi) * 0.3
         # Natural hem: a soft U (hair from the front and sides ends higher than the back)
         # plus ragged tips, instead of every strand stopping at one blunt line.
         back = 0.5 * (1.0 - math.cos(az))          # 1 at the back, 0 at the front
         st["_floor_off"] = st.get("hem", 0.05) * (1.0 - back) + (
             float(_rag_f[_gi]) if _coherent else abs(rng.normal(0.0, st.get("hem_ragged", 0.012))))
+        if _coherent:
+            # Front hem taper: front guides end longest near 45 degrees azimuth
+            # and up to 10 mm shorter towards the face centre and the sides, so
+            # the front ends taper and vary instead of stopping in one calm line.
+            _azd = abs(math.degrees(az))
+            st["_floor_off"] += 0.010 * smoothstep(0.15, 0.45, float(u[2])) * min(abs(_azd - 45.0) / 45.0, 1.0)
         st["_mode"], st["_stop_y"] = None, None
         if fringe and u[2] > FRINGE_Z and abs(u[0]) < FRINGE_X and u[1] > hl:
             st["_mode"] = "fringe"

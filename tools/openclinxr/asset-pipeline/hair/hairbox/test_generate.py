@@ -949,6 +949,111 @@ def test_straight_outline_smoothness():
               f"H5 outline {side}: children silhouette second-diff mean {sd.mean():.2f} mm max {sd.max():.2f} mm (limits 1.35/4.0)")
 
 
+def test_straight_generated_metrics():
+    """H5b: a generated loose-straight groom (generator functions, real nurse
+    head) must hold coverage, outline smoothness, garment resting and tip
+    shape together. Limits bracket the shipped files (full-build measures):
+    skin coverage OLD 0.805 / H5 0.669 -> limit 0.74; front outline mean/p95
+    OLD 1.85/4.89, H5 0.76/1.67 -> 1.35/3.2 (p95, not max: single-bin spikes
+    from sparse child sampling are not silhouette roughness at full count);
+    side outline max OLD 5.75, H5 14.73 -> 10.0; garment-inside share OLD
+    0.286, H5 0.004 -> 0.12; tip bend (last segment) OLD max 32 deg, H5
+    70 deg -> 30 deg. The H5 groom fails coverage here; the pre-H5 groom
+    fails front outline (mean and p95)."""
+    import struct as _struct
+    import avatar as _av
+    import hairbox as _hb
+    import ship_strand_hair as _ship
+    root = os.path.abspath(os.path.join(HERE, *[".."] * 5))
+    avatar_path = os.path.join(root, SS["avatar"])
+    check(os.path.exists(avatar_path), "H5b metrics: nurse avatar exists")
+    if not os.path.exists(avatar_path):
+        return
+    pb = gen._load_tracked_playbook()
+    recipe = gen.resolve_recipe(dict(SS))
+    p, _interp, _key, _prior = gen.bob_params(recipe, pb, {})
+    p["children"] = 40000
+    req_hb = {"description": SS["description"], "avatar": avatar_path,
+              "lods": [{"max_distance_m": 0.6, "strands": 40000, "physics": True, "gravity": True},
+                       {"max_distance_m": None, "strands": 2000, "physics": False}],
+              "overrides": dict(recipe["overrides"])}
+    head = _av.intake(avatar_path)
+    with tempfile.TemporaryDirectory() as tmp:
+        raw_path = os.path.join(tmp, "raw.cxrhair")
+        _hb.build(dict(p), req_hb, head, raw_path)
+        glb = _ship.Glb(avatar_path)
+        head_to_model = np.array(_hb._attach(head)["head_local_to_glb"], float)
+        _bone, _bind, triangles = _ship.head_of(glb, head_to_model)
+        garment = _ship.garment_triangles(glb, head_to_model)
+        fin = recipe["finishing"]
+        data, _lifted = _ship.finish(open(raw_path, "rb").read(), triangles,
+                                     fin["frizz"], fin["smooth"], fin["clearance_m"],
+                                     garment=garment if len(garment) else None)
+    _magic, _ver, G, P, N, _L, _w, _tip, clump, frizz = _struct.unpack_from("<4s5I4f", data, 0)
+    guides = np.frombuffer(data, "<f4", G * P * 4, offset=64).reshape(G, P, 4)[:, :, :3].astype(float)
+    off = 64 + G * P * 16
+    children = []
+    for i in range(N):
+        c = _struct.unpack_from("<4H2fIf", data, off + i * 24)
+        children.append((c[0], c[1], c[2], c[4], c[5], c[6], c[7]))
+    pts = bh.children_points(guides, children, np.linspace(0, 1, P), float(clump), float(frizz)).reshape(-1, 3)
+
+    def _sd_backmost(profile):
+        profile = np.asarray(profile, float)
+        profile = profile[~np.isnan(profile)]
+        return np.abs(np.diff(profile, n=2)) * 1000.0
+
+    # Front outline smoothness (H5 test's profile, on generated children).
+    for side, sgn in (("R", 1), ("L", -1)):
+        prof = []
+        for y in np.arange(0.03, -0.221, -0.005):
+            m = (pts[:, 1] <= y) & (pts[:, 1] > y - 0.005) & (pts[:, 2] > -0.03) & (sgn * pts[:, 0] > 0.03)
+            prof.append((pts[m, 0].max() if sgn > 0 else pts[m, 0].min()) if m.any() else np.nan)
+        sd = _sd_backmost(prof)
+        check(float(sd.mean()) <= 1.35 and float(np.percentile(sd, 95)) <= 3.2,
+              f"H5b generated front outline {side}: mean {sd.mean():.2f} mm p95 {np.percentile(sd, 95):.2f} mm (limits 1.35/3.2)")
+    # Side outline smoothness: backmost z per height bin.
+    prof = []
+    for y in np.arange(0.09, -0.221, -0.005):
+        m = (pts[:, 1] <= y) & (pts[:, 1] > y - 0.005) & (np.abs(pts[:, 0]) > 0.03)
+        prof.append(pts[m, 2].min() if m.any() else np.nan)
+    sd = _sd_backmost(prof)
+    check(float(sd.mean()) <= 2.0 and float(sd.max()) <= 10.0,
+          f"H5b generated side outline: mean {sd.mean():.2f} mm max {sd.max():.2f} mm (limits 2.0/10.0)")
+    # Coverage of the ear/temple skin band from a front camera (orthographic
+    # +Z at 0.75 m: a skin vertex is hidden when a child point in its 3 mm
+    # cell sits in front of it).
+    verts = np.unique(triangles.reshape(-1, 3), axis=0)
+    skin = verts[(np.abs(verts[:, 0]) > 0.055) & (verts[:, 1] > -0.075) & (verts[:, 1] < 0.025)]
+    cell = 0.003
+    zmax = {}
+    for (kx, ky), z in zip(map(tuple, np.round(pts[:, :2] / cell).astype(int)), pts[:, 2]):
+        if z > zmax.get((kx, ky), -9e9):
+            zmax[(kx, ky)] = z
+    hidden = np.array([zmax.get(tuple(np.round(s[:2] / cell).astype(int)), -9e9) > s[2] + 0.001 for s in skin])
+    check(float(hidden.mean()) >= 0.74,
+          f"H5b generated face-side coverage: {hidden.mean():.3f} of {len(skin)} skin verts hidden (limit 0.74)")
+    # Share of below-neck guide points inside the garment shell.
+    flat = guides.reshape(-1, 3)
+    below = flat[flat[:, 1] < -0.12]
+    hit, normal, _signed = _ship.closest(below, garment)
+    centre = np.array([0.0, -0.25, 0.0])
+    flip = np.einsum("ij,ij->i", normal, hit - centre) < 0
+    normal = np.where(flip[:, None], -normal, normal)
+    signed = np.einsum("ij,ij->i", below - hit, normal)
+    dist = np.linalg.norm(below - hit, axis=1)
+    inside = float(((signed < 0) & (dist < 0.025)).mean()) if len(below) else 0.0
+    check(inside <= 0.12,
+          f"H5b generated garment inside share: {inside:.3f} (limit 0.12)")
+    # Biggest bend at the last segment (tip kink guard).
+    v1 = guides[:, -1] - guides[:, -2]
+    v2 = guides[:, -2] - guides[:, -3]
+    cosang = np.einsum("ij,ij->i", v1, v2) / (np.linalg.norm(v1, axis=1) * np.linalg.norm(v2, axis=1) + 1e-12)
+    bend = np.degrees(np.arccos(np.clip(cosang, -1, 1)))
+    check(float(bend.max()) <= 30.0,
+          f"H5b generated tip bend: max {bend.max():.1f} deg, p95 {np.percentile(bend, 95):.1f} deg (limit 30)")
+
+
 def main():
     test_short_frontal_scale()
     test_short_child_width_taper()
@@ -965,6 +1070,7 @@ def main():
     test_shared_writer_and_json_encoding()
     test_part_endpoint_transition()
     test_straight_outline_smoothness()
+    test_straight_generated_metrics()
     test_short_crown_field()
     test_deterministic_small_builds()
     if FAILS:

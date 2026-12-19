@@ -248,6 +248,65 @@ def lift_garment(points, triangles, clearance, near_m, below_y):
     return out, int(move.sum())
 
 
+def _smooth_along(points_disp):
+    """Spread a per-point displacement along each strand ([1,2,3,2,1]/9, twice).
+
+    The garment settle moves strands, not isolated points: a point projected
+    onto the garment drags its neighbours with it, so the drape from the neck
+    down has no kinked last point and no step where the strand meets cloth.
+    Tips carry their neighbours' smoothed displacement, never a snap of their
+    own. Roots (index 0) never move."""
+    disp = points_disp.copy()
+    for _ in range(2):
+        pad = np.pad(disp, ((0, 0), (2, 2), (0, 0)), mode="edge")
+        disp = sum(w * pad[:, o:o + disp.shape[1]] for o, w in enumerate((1.0, 2.0, 3.0, 2.0, 1.0))) / 9.0
+    disp[:, 0] = 0.0
+    return disp
+
+
+def settle_garment(points, triangles, clearance, near_m, below_y, steps=(0.025, 0.025, 0.015, 0.012),
+                   max_step=0.010):
+    """Rest below-neck points on the garment by smoothed strand displacement.
+
+    Each step computes the wanted offset (surface point at `clearance` minus
+    the point) for points inside or grazing the cloth within `near_m`, spreads
+    those offsets along the strand, caps them, and applies them. Points whose
+    nearest cloth is farther than `near_m` (across the collar opening, say)
+    are left alone; deep points creep in `max_step` increments over the steps
+    instead of being projected onto a distant collar edge in one jump. No
+    step snaps a point directly: the last point of a strand moves only by the
+    smoothed field, so nothing kinks at the tip or shelves at the shoulder."""
+    points = points.copy()
+    moved_total = 0
+    for near in steps:
+        flat = points.reshape(-1, 3)
+        rows = np.flatnonzero(flat[:, 1] < below_y)
+        if not len(rows) or not len(triangles):
+            break
+        hit, normal, _signed = closest(flat[rows], triangles)
+        centre = np.array([0.0, -0.25, 0.0])
+        outward = hit - centre
+        flip = np.einsum("ij,ij->i", normal, outward) < 0
+        normal = np.where(flip[:, None], -normal, normal)
+        signed = np.einsum("ij,ij->i", flat[rows] - hit, normal)
+        dist = np.linalg.norm(flat[rows] - hit, axis=1)
+        want = (signed < clearance) & (dist < near)
+        if not want.any():
+            continue
+        disp = np.zeros_like(points)
+        flat_disp = disp.reshape(-1, 3)
+        target = hit + normal * clearance
+        flat_disp[rows[want]] = target[want] - flat[rows[want]]
+        disp = _smooth_along(disp)
+        mag = np.linalg.norm(disp, axis=2, keepdims=True)
+        disp = disp * np.minimum(1.0, max_step / np.maximum(mag, 1e-12))
+        if np.max(np.linalg.norm(disp, axis=2)) < 1e-9:
+            continue
+        points = points + disp
+        moved_total += int(want.sum())
+    return points, moved_total
+
+
 def lift(points, triangles, clearance):
     """Move points that dip under (or graze) the skin out to the clearance; roots stay."""
     flat = points[:, 1:].reshape(-1, 3).copy()
@@ -277,16 +336,13 @@ def finish(data, triangles, frizz, passes, clearance=CLEARANCE, garment=None,
     points, lifted = lift(smooth(rows[:, :, :3], free, passes), triangles, clearance)
     if garment is not None and len(garment):
         gc = clearance if garment_clearance is None else garment_clearance
-        # Rest deep points first, then settle: a point whose nearest garment
-        # triangle is far away (across the neck opening, say) must not be
-        # projected tens of millimetres onto it in one jump.
-        for _ in range(2):
-            points = smooth(points, free, 3)
-            points, moved = lift_garment(points, garment, gc, garment_near, garment_below_y)
+        # Settle onto the cloth by strand-smoothed displacement (see
+        # settle_garment): gentle guide smoothing between steps, and the
+        # search radius shrinks so the final settle only grazes nearby cloth.
+        for near in (garment_near, garment_near, 0.015, 0.012):
+            points, moved = settle_garment(points, garment, gc, near, garment_below_y, steps=(near,))
             lifted += moved
-        points = smooth(points, free, 5)
-        points, moved = lift_garment(points, garment, gc, min(garment_near, 0.012), garment_below_y)
-        lifted += moved
+            points = smooth(points, free, 2)
     rows[:, :, :3] = points
     data[HEADER : HEADER + guides * count * 16] = rows.astype("<f4").tobytes()
     data[36:40] = struct.pack("<f", frizz)

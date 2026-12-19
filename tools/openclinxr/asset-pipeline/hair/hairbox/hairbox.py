@@ -262,8 +262,12 @@ def build(p, req, head, path, envelope=None):
     # real part. Short cuts with no part fan out from the whorl in every direction, and the same
     # rule leaves radial "partings" there: let them blend across wider angles.
     part_dot = p.get("part_dot", 0.15 if (p.get("part_x") is not None or not p.get("short_style")) else -0.3)
-    kids = bh.build_children(guides, children, rng, 0.06, part_dot=part_dot, layout=p.get("child_layout", "hull"),
-                             centre=(0.0, 0.0, 0.0))
+    # Child length jitter: the calm 0.10 applies to the loose straight family only
+    # (the same explicit coherent_fields setting hair_groom uses); every other
+    # style keeps the original 0.15, gathered styles included.
+    _loose = bool(p.get("coherent_fields", hg.STYLES[p["style"]].get("coherent_fields")))
+    kids = bh.build_children(guides, children, rng, 0.10 if _loose else 0.15, part_dot=part_dot,
+                             layout=p.get("child_layout", "hull"), centre=(0.0, 0.0, 0.0))
     lods = lod_table(lods_req, children, len(guides))
     if p.get("curl"):
         # Nearest LOD resolves the curls, coarser ones less -- within the per-eye vertex budget
@@ -302,7 +306,8 @@ def build(p, req, head, path, envelope=None):
     frizz = float(p.get("frizz", 0.004)) * scale.mean()
     if surface is not None:
         guides, nlift = lift_guides_off_mesh(guides, kids, p.get("clump", 0.35), frizz,
-                                             head.head_vertices, head.head_triangles, head.neck_y)
+                                             head.head_vertices, head.head_triangles, head.neck_y,
+                                             face_radius=0.040 if _loose else 0.010)
         intent["child_lift_points"] = nlift
     bh.write_cxrhair(path, guides, kids, lods, width, 0.3, p.get("clump", 0.35), frizz, (sk, hl, 0.9), free=free)
     no_hem = short or hg.STYLES[p["style"]].get("bun")      # a bun has no hem: length is wound up
@@ -314,7 +319,7 @@ CHILD_CLEARANCE = -0.0035   # metres a child strand may sit inside the head mesh
 CHILD_LIFT_MAX = 0.006
 
 
-def lift_guides_off_mesh(guides, kids, clump, frizz, V, F, neck_y=None, iters=6):
+def lift_guides_off_mesh(guides, kids, clump, frizz, V, F, neck_y=None, iters=6, face_radius=0.010):
     """Frizz (and clump) displace children by a few millimetres in any direction, ignoring the
     head: a sleek strand grown 1 mm off the skin gets its frizz pushed into the scalp. Lift the
     guide points under any child point inside the head mesh, along the mesh normal, until its
@@ -337,7 +342,14 @@ def lift_guides_off_mesh(guides, kids, clump, frizz, V, F, neck_y=None, iters=6)
         # sign is meaningless (a hanging point beside the neck sits in some vertex's
         # back half-space while being in free air), and lifting those points along
         # unrelated normals is what put isolated spikes into the hanging hair.
+        # Exception (loose family, `face_radius`): points in front of the face
+        # sides keep the old 40 mm acceptance - their lift along the cheek
+        # normals is what lays the front hair over the temple/ear skin; behind
+        # the ears the strict 10 mm rule stands.
         near = (d < 0.010) & (flat[:, 1] > ymin)
+        if face_radius > 0.010:
+            face = (flat[:, 2] > 0.0) & (flat[:, 1] > -0.09) & (flat[:, 1] < 0.03) & (np.abs(flat[:, 0]) > 0.04)
+            near |= (d < face_radius) & face & (flat[:, 1] > ymin)
         sd = np.einsum("ij,ij->i", flat - V[j], nv[j])
         need = np.where(near, CHILD_CLEARANCE - sd, 0.0).reshape(len(kids), len(ts))
         if need.max() <= 0.0:
