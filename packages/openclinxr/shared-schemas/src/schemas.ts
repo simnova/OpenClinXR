@@ -470,9 +470,31 @@ export const FactoryRecipePickSchema = Type.Object({
   kept: Type.Boolean(),
 });
 
+/**
+ * F2: one recorded AI draft run. `picks` are the model's picks exactly as
+ * validated (targetId/stepId/param/value); replaying the case needs no
+ * model because the picks themselves live in `factoryRecipe.picks`.
+ */
+export const FactoryRecipeDraftPickSchema = Type.Object({
+  targetId: Type.String({ minLength: 1 }),
+  stepId: Type.String({ minLength: 1 }),
+  param: Type.String({ minLength: 1 }),
+  value: Type.Union([Type.String(), Type.Number(), Type.Boolean()]),
+});
+
+export const FactoryRecipeDraftSchema = Type.Object({
+  seed: Type.String({ minLength: 1 }),
+  model: Type.String({ minLength: 1 }),
+  templateVersion: Type.String({ minLength: 1 }),
+  inputIdentity: Type.String({ minLength: 1 }),
+  catalogIdentity: Type.String({ minLength: 1 }),
+  picks: Type.Array(FactoryRecipeDraftPickSchema),
+});
+
 export const FactoryRecipeSchema = Type.Object({
   version: Type.Integer({ minimum: 1 }),
   picks: Type.Array(FactoryRecipePickSchema),
+  drafts: Type.Optional(Type.Array(FactoryRecipeDraftSchema)),
 });
 
 export const ScenarioSchema = Type.Object({

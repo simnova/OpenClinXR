@@ -8,6 +8,7 @@ import { isAbsolute, join, normalize, sep } from "node:path";
 
 import { caseNeedsNewDraftVersion, forkScenarioAsNextDraft, validateScenario } from "@openclinxr/shared-schemas";
 
+import { DRAFT_REFUSAL_MESSAGE, performRecipeDraft, type DraftCompleteFn } from "./draft.js";
 import {
   applyCasePointerEdit,
   applyKeptEdit,
@@ -49,6 +50,12 @@ export interface RecipeServerDeps {
     save: (scenario: Record<string, unknown>) => Promise<{ scenarioId: string; version: number }>;
   };
   listSavedScenarios?: () => Promise<Array<{ scenarioId: string; title: string }>>;
+  /**
+   * F2: the AI recipe-draft operation. Absent (or not configured): the
+   * draft status says AI drafting is not set up and everything else —
+   * graph, edits, the plain list — keeps working.
+   */
+  recipeDraft?: { configured: boolean; model: string; complete: DraftCompleteFn };
 }
 
 export type RecipeFetchHandler = (req: Request) => Promise<Response>;
@@ -280,6 +287,60 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
     return json({ wrote: { file: `saved case ${scenarioId} v${savedResult?.version ?? String(toSave["version"])}`, kind, pointer }, graph: fresh });
   };
 
+  /**
+   * F2 draft run on a saved case: same identity rule as a param write
+   * (no baseIdentity, or a stale one, saves nothing), then the draft
+   * service fills only missing allow-listed looks. The applied picks
+   * and the draft record land in the case's own factoryRecipe, through
+   * the same save (and approved-fork) as every other recipe edit.
+   */
+  const handleSavedDraft = async (
+    scenarioId: string,
+    saved: Record<string, unknown>,
+    rec: Record<string, unknown>,
+  ): Promise<Response> => {
+    const baseIdentity = typeof rec["baseIdentity"] === "string" ? rec["baseIdentity"] : undefined;
+    if (baseIdentity === undefined || scenarioIdentityOf(saved) !== baseIdentity) {
+      return json(
+        { error: "This case changed since you opened its recipe, so nothing was saved. Reload the recipe and make the change again." },
+        409,
+      );
+    }
+    if (deps.recipeDraft === undefined || !deps.recipeDraft.configured) {
+      return json({ error: "AI drafting is not set up. You can fill in the list yourself." }, 503);
+    }
+    const graph = await deps.compile(scenarioId, saved);
+    knownRunDirs.add(normalize(graph.runDir));
+    let result;
+    try {
+      result = await performRecipeDraft({
+        scenario: saved,
+        graph,
+        complete: deps.recipeDraft.complete,
+        model: deps.recipeDraft.model,
+      });
+    } catch {
+      return json({ error: DRAFT_REFUSAL_MESSAGE }, 422);
+    }
+    if (result.record === null) {
+      return json({ applied: 0, draft: null, graph });
+    }
+    const toSave = (
+      caseNeedsNewDraftVersion(asScenario(saved))
+        ? forkScenarioAsNextDraft(asScenario(result.scenario))
+        : result.scenario
+    ) as unknown as Record<string, unknown>;
+    const validation = validateScenario(toSave);
+    if (!validation.ok) {
+      return json({ error: DRAFT_REFUSAL_MESSAGE }, 422);
+    }
+    await deps.savedCase?.save(toSave);
+    const freshSaved = await deps.savedCase?.load(scenarioId);
+    const fresh = await deps.compile(scenarioId, freshSaved ?? toSave);
+    knownRunDirs.add(normalize(fresh.runDir));
+    return json({ applied: result.applied, draft: result.record, graph: fresh });
+  };
+
   return async function handler(req: Request): Promise<Response> {
     try {
       const url = new URL(req.url);
@@ -358,6 +419,28 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
         const graph = await compileFor(scenarioId);
         knownRunDirs.add(normalize(graph.runDir));
         return json(graph);
+      }
+
+      if (rest.length === 2 && rest[1] === "draft" && req.method === "GET") {
+        if (deps.recipeDraft !== undefined && deps.recipeDraft.configured) {
+          return json({ configured: true, model: deps.recipeDraft.model });
+        }
+        return json({ configured: false });
+      }
+
+      if (rest.length === 2 && rest[1] === "draft" && req.method === "POST") {
+        const scenarioId = decodeURIComponent(rest[0] as string);
+        let body: unknown;
+        try {
+          body = await req.json();
+        } catch {
+          body = {};
+        }
+        const rec = (body !== null && typeof body === "object" ? body : {}) as Record<string, unknown>;
+        if (deps.savedCase === undefined) return json({ error: "AI drafting works on a saved case. You can fill in the list yourself." }, 400);
+        const saved = await deps.savedCase.load(scenarioId);
+        if (saved === undefined) return json({ error: `unknown saved case "${scenarioId}"` }, 404);
+        return handleSavedDraft(scenarioId, saved, rec);
       }
 
       if (rest.length === 2 && rest[1] === "param" && req.method === "PUT") {
@@ -503,7 +586,7 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
 
       if (
         (rest.length === 1 && req.method !== "GET") ||
-        (rest.length === 2 && (rest[1] === "graph" || rest[1] === "param" || rest[1] === "run"))
+        (rest.length === 2 && (rest[1] === "graph" || rest[1] === "param" || rest[1] === "run" || rest[1] === "draft"))
       ) {
         return json({ error: "method not allowed" }, 405);
       }

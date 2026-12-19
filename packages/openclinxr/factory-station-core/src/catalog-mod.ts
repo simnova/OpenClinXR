@@ -55,6 +55,8 @@ export type StandardResult<Output = Record<string, unknown>> =
 export type StationPropertySchema = {
   type: "string" | "number" | "boolean" | "object";
   description?: string;
+  /** Closed value set for enum fields (F2: was dropped from the JSON schema). */
+  enum?: readonly string[];
   /** Present only for vector3 fields: marks the object as {x,y,z}. A bare
    * "object" without format is a free-form payload (JSON edited). */
   format?: "vector3";
@@ -107,6 +109,7 @@ function defineStation(stationId: ProductionStationId, fields: Record<string, Fi
     properties[name] = {
       type: jsonType,
       ...(def.type === "vector3" ? { format: "vector3" as const } : {}),
+      ...(def.type === "enum" && def.values !== undefined ? { enum: [...def.values] } : {}),
       ...(def.description ? { description: def.description } : {}),
     };
   }

@@ -856,7 +856,9 @@ function catalogArgs(step: RecipeStepDef, recipeValues: Record<string, unknown>)
       // is never dropped by default-equality. Unmapped fields show the
       // recipe value as their default and are view-only (no CLI flag).
       default: mapped ? null : (recipeValues[dest] ?? null),
-      choices: null,
+      // F2: enum values from the station schema (catalog-mod used to drop
+      // them at about line 104); free fields keep choices null.
+      choices: prop.enum !== undefined ? [...prop.enum] : null,
       nargs: null,
       repeatable: false,
       help: prop.description ?? null,

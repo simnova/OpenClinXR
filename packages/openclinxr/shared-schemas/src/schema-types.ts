@@ -34,6 +34,8 @@ import {
   type ScenarioSchema,
   type FactoryRecipeSchema,
   type FactoryRecipePickSchema,
+  type FactoryRecipeDraftSchema,
+  type FactoryRecipeDraftPickSchema,
 } from "./schemas.js";
 import {
   type SharedAssetLibraryRefsSchema,
@@ -80,6 +82,8 @@ export type AssetManifest = Static<typeof AssetManifestSchema>;
 export type Scenario = Static<typeof ScenarioSchema>;
 export type FactoryRecipe = Static<typeof FactoryRecipeSchema>;
 export type FactoryRecipePick = Static<typeof FactoryRecipePickSchema>;
+export type FactoryRecipeDraft = Static<typeof FactoryRecipeDraftSchema>;
+export type FactoryRecipeDraftPick = Static<typeof FactoryRecipeDraftPickSchema>;
 export type ClinicalBlock = NonNullable<Scenario["clinical"]>;
 export type ClinicalInitialVitals = NonNullable<ClinicalBlock["initialVitals"]>;
 export type SharedAssetLibraryRefs = Static<typeof SharedAssetLibraryRefsSchema>;

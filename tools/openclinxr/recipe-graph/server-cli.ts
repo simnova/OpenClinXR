@@ -23,6 +23,7 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { createOpenAiDraftClient, draftProvidersFromEnv } from "./draft.js";
 import { createRecipeServer } from "./server.js";
 import type { RecipeFetchHandler } from "./server.js";
 import { defaultRenderStill } from "./stills.js";
@@ -289,6 +290,17 @@ function main(): void {
   const rawPort = process.env["RECIPE_PORT"] ?? "8787";
   const parsed = Number(rawPort);
   const port = Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 8787;
+  // F2 draft provider: same env settings as the model gateway. Only the
+  // provider ids and model names are ever printed — never a key, never
+  // a prompt or the facts in it.
+  const draftProviders = draftProvidersFromEnv(process.env);
+  const draftClient = createOpenAiDraftClient({ providers: draftProviders });
+  for (const provider of draftProviders) {
+    console.log(`[recipe:server] recipe draft provider ${provider.providerId} model ${provider.model}`);
+  }
+  if (draftProviders.length === 0) {
+    console.log("[recipe:server] recipe draft not configured (no model key in env); the plain list still works");
+  }
   const handler = createRecipeServer({
     compile: compileScenario,
     scenarioFile: findScenarioFile,
@@ -298,6 +310,11 @@ function main(): void {
     renderStill: (glb, outDir) => defaultRenderStill(glb, outDir),
     savedCase: { load: fetchSavedScenario, save: saveSavedScenario },
     listSavedScenarios,
+    recipeDraft: {
+      configured: draftProviders.length > 0,
+      model: draftProviders[0]?.model ?? "",
+      complete: draftClient.complete,
+    },
   });
   const server = createServer((httpReq, httpRes) => {
     void handleOne(httpReq, httpRes, handler);

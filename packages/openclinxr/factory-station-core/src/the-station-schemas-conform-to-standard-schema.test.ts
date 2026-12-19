@@ -74,4 +74,11 @@ describe("the station schemas conform to Standard Schema V1", () => {
       }
     }
   });
+
+  it("(5) enum field values survive into the JSON schema (F2 catalog fix)", () => {
+    const staging = factoryStationSchemas["staging"].jsonSchema.input().properties["supportSurface"];
+    expect(staging).toMatchObject({ type: "string", enum: ["stretcher", "bed", "exam_table", "chair", "none"] });
+    const equipment = factoryStationSchemas["equipment_generate"].jsonSchema.input().properties["exportTreatment"];
+    expect(equipment).toMatchObject({ type: "string", enum: ["r5-best"] });
+  });
 });

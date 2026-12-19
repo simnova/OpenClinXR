@@ -52,6 +52,28 @@ describe("factoryRecipe on a case (F1)", () => {
     expect(result).toEqual({ ok: true });
   });
 
+  it("accepts a recorded AI draft record beside the picks (F2)", () => {
+    const result = validateScenario(
+      scenarioWith({
+        factoryRecipe: {
+          version: 1,
+          picks: [pick({ source: "ai" })],
+          drafts: [
+            {
+              seed: "seed-1",
+              model: "test-model",
+              templateVersion: "recipe-draft-v1",
+              inputIdentity: "input-1",
+              catalogIdentity: "catalog-1",
+              picks: [{ targetId: "patient_v1", stepId: "eye_texture", param: "colour", value: "green" }],
+            },
+          ],
+        },
+      }),
+    );
+    expect(result).toEqual({ ok: true });
+  });
+
   it("accepts a case with no factoryRecipe, exactly as before", () => {
     expect(validateScenario(scenarioWith({}))).toEqual({ ok: true });
   });
