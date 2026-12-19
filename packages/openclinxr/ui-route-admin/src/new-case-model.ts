@@ -983,7 +983,17 @@ function phenotypeFromAppearanceAnswers(
   if (sex !== undefined) {
     phenotype["gender_presentation"] = canonicalGenderPresentation(sex, age);
   }
-  if (sex !== undefined || appearanceAgeBand(age) !== "unknown") {
+  // U9b item 4: an age with no appearance answer writes NO body_profile —
+  // the case keeps its pre-U9 identity (the age alone).
+  const hasAppearanceAnswer =
+    sex !== undefined ||
+    appearance.build !== undefined ||
+    cleanAppearanceToken(appearance.skinTone) !== undefined ||
+    cleanAppearanceToken(appearance.hairColor) !== undefined ||
+    cleanAppearanceToken(appearance.hairStyle) !== undefined ||
+    appearance.heightCm !== undefined ||
+    appearance.clothes !== undefined;
+  if (hasAppearanceAnswer && (sex !== undefined || appearanceAgeBand(age) !== "unknown")) {
     phenotype["body_profile"] = canonicalBodyProfile(age, sex);
   }
   if (appearance.build !== undefined) {
@@ -1242,7 +1252,19 @@ function applyAppearanceToPhenotype(
     appearanceAgeBand(resolvedAge) !== "unknown" &&
     appearanceAgeBand(baseAge) !== "unknown" &&
     appearanceAgeBand(resolvedAge) !== appearanceAgeBand(baseAge);
-  if (record["body_profile"] === undefined || bandChanged) {
+  // U9b item 4: an age with no appearance answer (and no stored profile)
+  // gains no body_profile on edit either.
+  const hasShownAppearance = [
+    "gender_presentation",
+    "build",
+    "skin_tone",
+    "hair_color",
+    "hair_style",
+    "height_cm",
+    "clothing_style",
+    "garmentLayers",
+  ].some((key) => record[key] !== undefined);
+  if ((record["body_profile"] === undefined && hasShownAppearance) || (bandChanged && record["body_profile"] !== undefined)) {
     const sexForProfile = appearance.sex ?? baseSex;
     if (sexForProfile !== undefined || appearanceAgeBand(resolvedAge) !== "unknown") {
       record["body_profile"] = canonicalBodyProfile(resolvedAge, sexForProfile);

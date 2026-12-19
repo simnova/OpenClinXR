@@ -975,6 +975,33 @@ describe("new case model", () => {
     expect(builtRecord["skin_tone_selection_note"]).toBeUndefined();
   });
 
+  // U9b item 4 — an age with no appearance answer writes NO body_profile;
+  // such a case keeps its pre-U9 identity (the age alone).
+  it("age without any appearance answer writes no body_profile (U9b)", () => {
+    const adult = buildNewCaseScenario({ ...completeAnswers, age: 62 }, { randomSuffix: "abc12345" });
+    expect(adult.actors[0]?.phenotype).toEqual({ age: 62 });
+
+    const child = buildNewCaseScenario({ ...completeAnswers, age: 8 }, { randomSuffix: "abc12345" });
+    expect(child.actors[0]?.phenotype).toEqual({ age: 8 });
+
+    // With an appearance answer, the derived profile is written as before.
+    const withSkin = buildNewCaseScenario(
+      { ...completeAnswers, age: 8, appearance: { skinTone: "warm_light" } },
+      { randomSuffix: "abc12345" },
+    );
+    const withSkinRecord = withSkin.actors[0]?.phenotype as unknown as Record<string, unknown>;
+    expect(withSkinRecord["body_profile"]).toBe("pediatric_school_age");
+    expect(withSkinRecord["skin_tone"]).toBe("warm_light");
+
+    // Edit path: a loaded age-only case gains no profile when only the age moves.
+    const edited = applyNewCaseAnswersToScenario(adult, {
+      ...completeAnswers,
+      age: 63,
+      appearance: {},
+    });
+    expect(edited.actors[0]?.phenotype).toEqual({ age: 63 });
+  });
+
   it("reports only the items still missing for a partial case", () => {
     const scenario = buildNewCaseScenario(
       { ...completeAnswers, clinicalObjectives: [], openingSentence: " " },
