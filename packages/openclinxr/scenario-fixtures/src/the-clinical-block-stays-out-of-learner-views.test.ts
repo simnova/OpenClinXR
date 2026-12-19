@@ -138,6 +138,17 @@ describe("the clinical block stays out of learner views (U6 secrecy)", () => {
     expect(JSON.stringify(learner)).not.toContain("CANARY-U6C-FORGED-CHART");
   });
 
+  it("an approved case charts its own vitals, never a chart text field sent with it", () => {
+    const forged = {
+      ...scenarioWithClinicalMarkers(),
+      status: "approved" as const,
+      chartInitialVitalsText: "CANARY-FORGED-ON-APPROVED",
+    };
+    const learner = createLearnerScenarioView(forged as never);
+    expect(learner.chartInitialVitalsText).toContain("HR ");
+    expect(JSON.stringify(learner)).not.toContain("CANARY-FORGED-ON-APPROVED");
+  });
+
   it("an approved case with no clinical block carries no chart vitals text (U6b)", () => {
     const approved = { ...edChestPainScenario, status: "approved" as const };
     const learner = createLearnerScenarioView(approved);

@@ -247,7 +247,9 @@ export function reconcileGoodPerformanceRubric(
     }
   }
   let editIndex = -1;
-  if (changedPositions.length === 1) {
+  // A shorter list means a line was deleted, so the one difference may be a
+  // neighbour that moved up rather than an edit: no tags are carried over.
+  if (changedPositions.length === 1 && lines.length >= loadedLabels.length) {
     const candidate = changedPositions[0] as number;
     const before = loadedLabels[candidate] as string;
     const after = lines[candidate] as string;

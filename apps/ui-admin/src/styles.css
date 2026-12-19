@@ -157,7 +157,6 @@ a {
   /* U6b: reserve two label lines for every field so the inputs line up in a
      row — "Heart rate (bpm)" is one line where the blood-pressure labels
      wrap to two, which used to leave its input higher than its neighbours. */
-  grid-template-rows: minmax(3.2em, auto) auto;
   grid-template-rows: minmax(2lh, auto) auto;
   min-width: 0;
 }

@@ -25,6 +25,10 @@ export function registerAuthoringRoutes(app: Hono<{ Variables: ApiAppVariables }
   registerScenarioProposalRoutes(app, ctx);
 
   const saveAuthoredScenario = async (context: Context<{ Variables: ApiAppVariables }>) => {
+    // Writing a case is author work on both addresses: a learner token may not.
+    if (!hasFacultyAccess(context.get("identity"))) {
+      return forbidden(context);
+    }
     const body = (await readJsonBody(context)) as { scenario?: unknown };
     const validation = validateScenario(body.scenario);
     if (!validation.ok) {

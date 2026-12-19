@@ -274,6 +274,21 @@ describe("the authored-scenario routes hide secrets from learners (U6b/U6c)", ()
     }
   });
 
+  it("a learner token cannot save a case on either address", async () => {
+    const app = compose(memorySink());
+    await saveCase(app, caseVersion(1));
+    for (const path of [LEGACY_LIST, CATALOG_LIST]) {
+      const response = await app.request(path, {
+        method: "POST",
+        headers: { "content-type": "application/json", ...headersFor("learner") },
+        body: JSON.stringify({ scenario: { ...caseVersion(1), title: "Overwritten by a learner" } }),
+      });
+      expect(response.status, path).toBe(403);
+    }
+    const kept = await getSingle(app, CATALOG_GET, CASE_ID);
+    expect(kept.text).not.toContain("Overwritten by a learner");
+  });
+
   it("the admin address refuses a learner token with 403 on list and single", async () => {
     const app = compose(memorySink());
     await saveCase(app, caseVersion(1));
@@ -321,6 +336,7 @@ describe("the authored-scenario routes hide secrets from learners (U6b/U6c)", ()
 
     const single = await getSingle(app, CATALOG_GET, CASE_ID);
     expect(single.status).toBe(401);
+    expect((await getSingle(app, LEGACY_GET, CASE_ID)).status).toBe(401);
     expectNoSecrets(single.text);
   });
 

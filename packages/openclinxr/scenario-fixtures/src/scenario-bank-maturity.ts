@@ -659,11 +659,11 @@ export function createLearnerScenarioView(scenario: Scenario): LearnerScenarioVi
   // objective label for a trace tag). A chart text field already sitting on
   // the input is dropped first: only the server-made field below (approved
   // cases only) may ride along, so a forged field on a draft leaks nothing.
-  const { clinical: _clinical, actors, reviewRubric, ...rest } = scenario as Scenario & {
+  const { clinical, actors, reviewRubric, ...rest } = scenario as Scenario & {
     chartInitialVitalsText?: string;
   };
   delete rest.chartInitialVitalsText;
-  const chartInitialVitalsText = approvedClinicalInitialVitalsText(scenario);
+  const chartInitialVitalsText = approvedClinicalInitialVitalsText({ status: scenario.status, clinical });
   return JSON.parse(JSON.stringify({
     ...rest,
     ...(chartInitialVitalsText !== undefined ? { chartInitialVitalsText } : {}),

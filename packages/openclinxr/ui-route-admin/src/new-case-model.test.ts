@@ -10,6 +10,7 @@ import {
   listMissingNewCaseRequirements,
   NEW_CASE_OPENING_TRACE_TAG,
   type NewCaseAnswers,
+  reconcileGoodPerformanceRubric,
 } from "./new-case-model.js";
 
 const completeAnswers = {
@@ -441,6 +442,18 @@ describe("new case model", () => {
     // Safety-critical and required tags are never touched by free text.
     expect(edited.requiredTraceTags).toEqual(loaded.requiredTraceTags);
     expect(edited.governance.safetyCriticalTraceTags).toEqual(loaded.governance.safetyCriticalTraceTags);
+  });
+
+  it("tags do not move when a deleted line's neighbour moves up and is reworded", () => {
+    const loaded: Scenario = {
+      ...loadedEdDraft(),
+      reviewRubric: [
+        { rubricId: "ecg_row", label: "Request an ECG", requiredTraceTags: ["ecg_request"] },
+        { rubricId: "today_row", label: "Request an ECG today", requiredTraceTags: ["other_tag"] },
+      ],
+    };
+    const edited = reconcileGoodPerformanceRubric(loaded.reviewRubric, ["Request an ECG tomorrow"]);
+    expect(edited.map((row) => row.requiredTraceTags)).toEqual([[]]);
   });
 
   it("tags do not move: deleting an auto-scored line and adding a new line gives the new row no tags (U6c)", () => {
