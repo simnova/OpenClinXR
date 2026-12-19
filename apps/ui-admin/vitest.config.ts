@@ -7,7 +7,8 @@ export default mergeConfig(
   defineConfig({
     test: {
       environment: "jsdom",
-      testTimeout: 20_000,
+      // Full-page renders that take seconds here take several times longer on a CI runner.
+      testTimeout: 60_000,
       maxWorkers: Math.max(1, Math.min(2, Math.floor(availableParallelism() / 2))),
     },
   }),

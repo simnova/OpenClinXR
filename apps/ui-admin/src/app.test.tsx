@@ -40,7 +40,7 @@ describe("AdminApp", () => {
     expect(screen.getByText("Apollo Client")).toBeInTheDocument();
     expect(screen.getByText("ProComponents v3")).toBeInTheDocument();
     expect(screen.getByText("Clinical, psychometric, legal, and simulation QA gates")).toBeInTheDocument();
-  }, 10_000);
+  });
 
   it("renders seed exam readiness on the exam forms route", async () => {
     const client = fakeControlPlaneClient();
@@ -194,7 +194,7 @@ describe("AdminApp", () => {
 
     const governanceNotice = screen.getByLabelText("Seed exam governance notice");
     expect(findUnsafeClaimLanguage(governanceNotice.textContent ?? "")).toEqual([]);
-  }, 10_000);
+  });
 
   it("wires faculty encounter-bundle promotion: preview blockers, one submit, opaque launch identity", async () => {
     const client = fakeControlPlaneClient();
@@ -240,7 +240,7 @@ describe("AdminApp", () => {
     expect(launch).toHaveTextContent("bdl_0123456789abcdef0123456789abcdef");
     expect(launch).toHaveAttribute("href", "/runtime/asset-bundles/bdl_0123456789abcdef0123456789abcdef");
     expect(readyPanel.textContent).not.toMatch(/tenantId|examRunId|encounterId/u);
-  }, 10_000);
+  });
 
   it("renders the generated ScenarioBank operation on the scenarios route", async () => {
     render(<AdminApp initialPath="/scenarios" controlPlaneClient={fakeControlPlaneClient()} />);

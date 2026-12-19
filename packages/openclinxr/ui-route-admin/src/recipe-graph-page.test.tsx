@@ -405,7 +405,7 @@ describe("RecipeGraphDetail", () => {
       const refreshed = document.querySelector('img[src*="/api/recipe/still?path="]') as HTMLImageElement | null;
       expect(refreshed?.getAttribute("src")).toContain("v=run-1");
     });
-  }, 15_000);
+  });
 
   it("uses node titles in a single-row run bar and truncates failed detail with a full tooltip", async () => {
     runFails = true;
@@ -425,7 +425,7 @@ describe("RecipeGraphDetail", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Dismiss run summary" }));
     expect(screen.queryByTestId("run-summary-bar")).not.toBeInTheDocument();
-  }, 15_000);
+  });
 
   it("keeps a successful node log collapsed after the run finishes", async () => {
     renderDetail();
@@ -435,7 +435,7 @@ describe("RecipeGraphDetail", () => {
     expect(await screen.findByText("run ok", {}, { timeout: 5000 })).toBeInTheDocument();
     const okLog = within(buildNode).getByText("Log (1 lines)").closest("details");
     expect(okLog).not.toHaveAttribute("open");
-  }, 15_000);
+  });
 
   it("renders cached, stale, missing and failed state pills with failed log detail", async () => {
     const [cached, stale, failed] = graph.nodes;
