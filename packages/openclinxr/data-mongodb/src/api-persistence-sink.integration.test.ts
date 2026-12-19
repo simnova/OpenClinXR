@@ -248,4 +248,94 @@ describe("Mongo-backed API persistence sink", () => {
     ]);
     expect(JSON.stringify(await restartedSink.listClinicalEventReviewProjections(stationRunId))).not.toContain("Recent cocaine use");
   });
+
+  it("U8: keeps validationStageBasis in Mongo and all four approvals current after promotion and app recreation", async () => {
+    const sink = createMongoApiPersistenceSink(context.db);
+    await sink.ensureIndexes();
+
+    const caseId = "u8_mongo_approval_survives_v1";
+    const authored = {
+      ...pediatricAsthmaScenario,
+      scenarioId: caseId,
+      status: "draft" as const,
+      review: { clinical: "draft" as const, psychometric: "draft" as const, legal: "draft" as const, simulationQa: "draft" as const },
+      governance: { ...pediatricAsthmaScenario.governance, validationStage: "stage_0_synthetic_draft" as const },
+    };
+    const identity = authoredContentIdentity(authored);
+
+    const app = createApiApp(undefined, sink);
+    const saveResponse = await app.request("/scenarios", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ scenario: authored }),
+    });
+    expect(saveResponse.status).toBe(201);
+
+    const submitDocument = adminGraphqlDocumentByOperationName("SubmitScenarioReview");
+    for (const reviewerRole of ["clinical", "psychometric", "legal", "simulationQa"]) {
+      const response = await app.request("/admin/graphql", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          query: submitDocument.source,
+          operationName: "SubmitScenarioReview",
+          variables: {
+            input: {
+              scenarioId: caseId,
+              version: 1,
+              reviewerRole,
+              reviewerId: `reviewer_${reviewerRole}`,
+              decision: "APPROVED",
+              comments: `${reviewerRole} gate read for formative practice.`,
+              evidenceRefs: [`authoredContentIdentity:${identity}`, `evidence:u8-mongo:${reviewerRole}`],
+            },
+          },
+        }),
+      });
+      expect(response.status).toBe(200);
+      const body = await json(response) as { errors?: Array<{ message: string }> };
+      expect(body.errors).toBeUndefined();
+    }
+
+    // Mongo keeps the server-written basis (no schema stripping on save).
+    const storedInMongo = (await sink.listAuthoredScenarios()).find((s) => s.scenarioId === caseId) as
+      | (typeof authored & { governance: { validationStage: string; validationStageBasis?: unknown } })
+      | undefined;
+    expect(storedInMongo?.governance.validationStage).toBe("stage_1_expert_reviewed");
+    expect(storedInMongo?.governance.validationStageBasis).toBeDefined();
+    expect(JSON.stringify(storedInMongo?.governance.validationStageBasis ?? "")).toContain("reviewer_clinical");
+    // The promotion write must not move the identity the approvals bound to.
+    expect(authoredContentIdentity(storedInMongo)).toBe(identity);
+
+    const restartedSink = createMongoApiPersistenceSink(context.db);
+    await restartedSink.ensureIndexes();
+    const restartedApp = createApiApp(undefined, restartedSink);
+    const detailDocument = adminGraphqlDocumentByOperationName("ScenarioDetail");
+    const detailResponse = await restartedApp.request("/admin/graphql", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        query: detailDocument.source,
+        operationName: "ScenarioDetail",
+        variables: { scenarioId: caseId, version: 1 },
+      }),
+    });
+    const detail = await json(detailResponse) as {
+      errors?: Array<{ message: string }>;
+      data?: {
+        scenario?: {
+          authoredContentIdentity?: string | null;
+          review?: Record<string, string>;
+        } | null;
+      };
+    };
+    expect(detail.errors).toBeUndefined();
+    expect(detail.data?.scenario?.authoredContentIdentity).toBe(identity);
+    expect(detail.data?.scenario?.review).toEqual({
+      clinical: "approved",
+      psychometric: "approved",
+      legal: "approved",
+      simulationQa: "approved",
+    });
+  });
 });

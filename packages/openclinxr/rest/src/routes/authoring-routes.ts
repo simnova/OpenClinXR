@@ -6,7 +6,7 @@ import type { Context, Hono } from "hono";
 import type { ApiAppContext } from "../api-app-context.js";
 import type { ApiAppVariables } from "../api-types.js";
 import { readJsonBody } from "../json-body.js";
-import { coerceAuthoredScenarioWrite } from "../scenario-review-promotion.js";
+import { coerceAuthoredScenarioWriteAgainstStore } from "../scenario-review-promotion.js";
 import { registerScenarioProposalRoutes } from "./scenario-proposal/index.js";
 
 /**
@@ -35,7 +35,10 @@ export function registerAuthoringRoutes(app: Hono<{ Variables: ApiAppVariables }
       return context.json({ error: "invalid_scenario", details: validation.errors }, 400);
     }
     // #39: client cannot self-assert exam-pool approval; review submit path alone promotes.
-    const scenario = coerceAuthoredScenarioWrite(body.scenario as Scenario);
+    // U8: the validation-stage basis is server-owned — a client-sent basis or
+    // above-stage_0 stage saves without the basis, at the stage the store
+    // already holds for exactly this content, else stage_0.
+    const scenario = await coerceAuthoredScenarioWriteAgainstStore(persistence, body.scenario as Scenario);
     if (!persistence.saveAuthoredScenario) {
       return context.json({ error: "authored_scenario_persistence_unavailable" }, 503);
     }

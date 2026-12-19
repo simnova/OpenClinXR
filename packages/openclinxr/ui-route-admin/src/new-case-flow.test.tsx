@@ -630,6 +630,10 @@ describe("NewCaseFlow", () => {
     expect(within(nextSteps).getByText("Done by the team later")).toBeInTheDocument();
     const reviewLink = within(nextSteps).getByRole("link", { name: "Send to faculty review" });
     expect(within(nextSteps).getByText(/needs faculty review and approval/)).toBeInTheDocument();
+    // U8: the saved view says the order plainly.
+    expect(within(nextSteps).getByText("Faculty review.")).toBeInTheDocument();
+    expect(within(nextSteps).getByText("The team prepares the patient's appearance and the room.")).toBeInTheDocument();
+    expect(within(nextSteps).getByText("Students can use it.")).toBeInTheDocument();
     expect(screen.queryByText(/Still needed before this can run in VR/)).not.toBeInTheDocument();
 
     const savedId = client.stored()?.scenarioId;

@@ -373,7 +373,7 @@ describe("AdminApp", () => {
     expect(screen.getByText("Release-ladder evidence supports faculty/operator review only; it does not establish Quest runtime readiness or learner launch.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Behavior Profile Review" })).toBeInTheDocument();
     expect(screen.getByText("3 of 3 actors include behavior profiles for faculty review.")).toBeInTheDocument();
-    expect(screen.getByText("Supports faculty review of synthetic actor behavior; scenario status and score-use gates still control learner use.")).toBeInTheDocument();
+    expect(screen.getByText("Supports faculty review of synthetic actor behavior; scenario status and score-use decisions still control learner use.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Publication Blocker Visibility" })).toBeInTheDocument();
     expect(screen.getByText("target use: local_formative")).toBeInTheDocument();
     expect(screen.getByText("publication_blocker_visibility_not_readiness_claim")).toBeInTheDocument();

@@ -376,6 +376,17 @@ export async function persistAuthoredScenarioReviewPromotion(
   return identityBoundScenario;
 }
 
+function clientValidationStageBasis(scenario: Scenario): unknown {
+  return (scenario.governance as ScenarioGovernanceWithBasis).validationStageBasis;
+}
+
+function clientClaimsValidationStage(scenario: Scenario): boolean {
+  return (
+    clientValidationStageBasis(scenario) !== undefined
+    || scenario.governance.validationStage !== "stage_0_synthetic_draft"
+  );
+}
+
 /**
  * Authoring POST must not admit client-asserted approval into the exam pool.
  *
@@ -385,14 +396,69 @@ export async function persistAuthoredScenarioReviewPromotion(
  * approvals are server-owned and written only by the submit path (plus listing seed neutralize
  * for documents already stored with asserted gates).
  *
+ * U8: the stage_1 basis is server-owned too. A case sent with a
+ * `validationStageBasis`, or with a `validationStage` above
+ * `stage_0_synthetic_draft`, is saved without the basis and at the stage the
+ * server already holds for exactly this content (`heldValidationStage`),
+ * else `stage_0_synthetic_draft`. A client therefore cannot fake a basis to
+ * keep old approvals after editing content or the stage: edited content has
+ * no held stage, so it saves at stage_0 with no basis and a new identity.
+ *
  * Promotion is exclusive to submitScenarioReview → persistAuthoredScenarioReviewPromotion.
- * Does not touch governance.validationStage (tracked separately).
  */
-export function coerceAuthoredScenarioWrite(scenario: Scenario): Scenario {
+export function coerceAuthoredScenarioWrite(
+  scenario: Scenario,
+  heldValidationStage?: Scenario["governance"]["validationStage"],
+): Scenario {
   const status = scenario.status === "approved" ? "draft" : scenario.status;
   const review = neutralizeClientAssertedApprovedGates(scenario.review);
-  if (status === scenario.status && review === scenario.review) return scenario;
-  return { ...scenario, status, review };
+  let governance = scenario.governance;
+  if (clientClaimsValidationStage(scenario)) {
+    const nextGovernance: ScenarioGovernanceWithBasis = { ...scenario.governance };
+    delete nextGovernance.validationStageBasis;
+    nextGovernance.validationStage = heldValidationStage ?? "stage_0_synthetic_draft";
+    governance = nextGovernance;
+  }
+  if (status === scenario.status && review === scenario.review && governance === scenario.governance) {
+    return scenario;
+  }
+  return { ...scenario, status, review, governance };
+}
+
+/**
+ * Identity of a case with the validation claim removed: no basis and still
+ * at stage_0, whatever stage or basis either copy carries. Two cases have
+ * "exactly this content" for U8 purposes when these identities match (the
+ * hash still covers every other authored field; root `review`/`status`
+ * stay omitted as in `authoredContentIdentity`).
+ */
+function identityIgnoringValidationClaim(scenario: Scenario): string {
+  const governance: ScenarioGovernanceWithBasis = { ...scenario.governance };
+  delete governance.validationStageBasis;
+  governance.validationStage = "stage_0_synthetic_draft";
+  return authoredContentIdentity({ ...scenario, governance });
+}
+
+/**
+ * `coerceAuthoredScenarioWrite` against the store the write is about to
+ * replace: the held stage is the stored (or bank-fixture) stage only when
+ * that copy is exactly this content once the validation claim is removed.
+ */
+export async function coerceAuthoredScenarioWriteAgainstStore(
+  persistence: Pick<ApiPersistenceSink, "listAuthoredScenarios" | "getAuthoredScenario">,
+  scenario: Scenario,
+): Promise<Scenario> {
+  if (!clientClaimsValidationStage(scenario)) {
+    return coerceAuthoredScenarioWrite(scenario);
+  }
+  const held =
+    (await findAuthoredScenarioDocument(persistence, scenario.scenarioId, scenario.version))
+    ?? findBankFixtureScenario(scenario.scenarioId, scenario.version);
+  const heldValidationStage = held !== undefined
+    && identityIgnoringValidationClaim(held) === identityIgnoringValidationClaim(scenario)
+    ? held.governance.validationStage
+    : undefined;
+  return coerceAuthoredScenarioWrite(scenario, heldValidationStage);
 }
 
 /** Demote only the dangerous claim (`approved`); leave draft/in_review/rejected intact. */

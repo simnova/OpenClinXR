@@ -73,6 +73,63 @@ describe("canonical authored-content identity", () => {
       .not.toBe(authoredContentIdentity(persisted));
   });
 
+  it("keeps the pre-U8 identities of cases without a basis (fixed values computed before the change)", () => {
+    // Computed with the identity function before the U8 basis handling was
+    // added. Cases without a validationStageBasis must hash identically
+    // forever, so decisions recorded under these values stay valid.
+    const at = (validationStage: string) => ({
+      scenarioId: "case_v1",
+      version: 1,
+      title: "Chest pain",
+      governance: { validationStage, sourceIds: ["src-a"] },
+    });
+    expect(authoredContentIdentity(at("stage_0_synthetic_draft"))).toBe("00cc23e9");
+    expect(authoredContentIdentity(at("stage_1_expert_reviewed"))).toBe("242d6085");
+    expect(authoredContentIdentity(at("stage_2_pilot_ready"))).toBe("f1c3c74c");
+    expect(authoredContentIdentity({ scenarioId: "case_v1", version: 1, title: "Chest pain" })).toBe("d5c5e516");
+  });
+
+  it("hashes a case with a server basis as if it had no basis and were still at stage_0", () => {
+    const prePromotion = {
+      scenarioId: "case_v1",
+      version: 1,
+      title: "Chest pain",
+      governance: { validationStage: "stage_0_synthetic_draft", sourceIds: ["src-a"] },
+    };
+    const promoted = {
+      ...prePromotion,
+      governance: {
+        validationStage: "stage_1_expert_reviewed",
+        sourceIds: ["src-a"],
+        validationStageBasis: { kind: "derived_from_review_gate_approvals", derivedAt: "2026-01-01T00:00:00.000Z" },
+      },
+    };
+    // The fourth approval's own promotion must not move the identity.
+    expect(authoredContentIdentity(promoted)).toBe(authoredContentIdentity(prePromotion));
+    expect(authoredContentIdentity(promoted)).toBe("00cc23e9");
+
+    // Any stage with a basis hashes as stage_0 without one.
+    const promotedFurther = {
+      ...promoted,
+      governance: { ...promoted.governance, validationStage: "stage_2_pilot_ready" },
+    };
+    expect(authoredContentIdentity(promotedFurther)).toBe("00cc23e9");
+
+    // An undefined basis value is not a basis: the case hashes as written.
+    const undefinedBasis = {
+      ...prePromotion,
+      governance: { ...prePromotion.governance, validationStage: "stage_1_expert_reviewed", validationStageBasis: undefined },
+    };
+    expect(authoredContentIdentity(undefinedBasis)).toBe("242d6085");
+
+    // A real edit under a basis still moves the identity.
+    const editedPromoted = {
+      ...promoted,
+      hiddenFacts: ["Pain started while carrying shopping upstairs"],
+    };
+    expect(authoredContentIdentity(editedPromoted)).not.toBe(authoredContentIdentity(promoted));
+  });
+
   it("round-trips identity through evidence refs", () => {
     const identity = authoredContentIdentity({ scenarioId: "case_v1", title: "Chest pain" });
     const ref = authoredContentIdentityEvidenceRef(identity);

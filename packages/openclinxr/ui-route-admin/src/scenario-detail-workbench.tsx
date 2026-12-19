@@ -153,7 +153,7 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
 
     const requestedVersion = Number.isFinite(version) ? version : 1;
     // The complete case (opening words, hidden facts, rubric, schedule,
-    // touch responses) comes only from the faculty-gated query. If it does
+    // what happens when the student touches the patient) comes only from the faculty-gated query. If it does
     // not load — network error, refusal, null, or an identity that differs
     // from the detail payload — the page says so in "The case" and the
     // decision forms stay disabled. A reviewer must never approve content
@@ -443,7 +443,7 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
             )}
           </CaseFact>
 
-          <CaseFact label="Touch responses">
+          <CaseFact label="What happens when the student touches the patient">
             {touchLines.length === 0 ? (
               <NotWrittenYet />
             ) : (
@@ -463,7 +463,7 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
           <Typography.Paragraph>
             The patient&apos;s appearance has not been prepared yet, and the room has not been prepared yet.
             Preparing them is separate work for the team later. It does not stop you reviewing the case content
-            now, and there is no measured asset readiness to report for this case.
+            now.
           </Typography.Paragraph>
         ) : null}
         {readinessCouldNotBeRead ? (
@@ -473,8 +473,8 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
           <Typography.Paragraph>{facultyCaseError.reason}</Typography.Paragraph>
         ) : (
           <Typography.Paragraph>
-            What you should do: read the case, then record a decision for each of the four gates below (clinical,
-            psychometric, legal, simulation QA). Your decision binds to this exact saved version; if the case is
+            What you should do: read the case, then record the four decisions below (clinical, psychometric, legal,
+            simulation QA). Your decision binds to this exact saved version; if the case is
             edited afterwards, a decision recorded for the earlier version no longer counts for the edited case.
           </Typography.Paragraph>
         )}
@@ -489,6 +489,7 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
 
       <ScenarioReviewGatePanel
         scenario={scenario}
+        assetsNotPrepared={assetsNotPrepared}
         {...(facultyCaseError !== undefined ? { decisionFormsDisabledReason: facultyCaseError.reason } : {})}
         submitScenarioReview={(input) => controlPlaneClient.submitScenarioReview(input)}
         listScenarioReviewDecisions={(input) => controlPlaneClient.listScenarioReviewDecisions(input)}
@@ -559,7 +560,7 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
           <Typography.Title level={4}>Behavior Profile Review</Typography.Title>
           <Typography.Paragraph>{formatActorCommunicationProfileCoverage(scenario.actors)}</Typography.Paragraph>
           <Typography.Paragraph type="secondary">
-            Supports faculty review of synthetic actor behavior; scenario status and score-use gates still control learner use.
+            Supports faculty review of synthetic actor behavior; scenario status and score-use decisions still control learner use.
           </Typography.Paragraph>
           <ol className="compact-list">
             {scenario.actors.map((actor) => (

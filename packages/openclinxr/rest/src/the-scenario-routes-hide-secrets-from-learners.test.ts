@@ -280,7 +280,7 @@ describe("the authored-scenario routes hide secrets from learners (U6b/U6c)", ()
     for (const path of [LEGACY_LIST, CATALOG_LIST]) {
       const response = await app.request(path, {
         method: "POST",
-        headers: { "content-type": "application/json", ...headersFor("learner") },
+        headers: { ...headersFor("learner") },
         body: JSON.stringify({ scenario: { ...caseVersion(1), title: "Overwritten by a learner" } }),
       });
       expect(response.status, path).toBe(403);

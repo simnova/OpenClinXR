@@ -276,7 +276,7 @@ describe("the scenario edit invalidates stale faculty approval", () => {
       expect(screen.getByText("Simulation QA: stale")).toBeInTheDocument();
     });
     expect(screen.getByLabelText("Ready for learners to practice with")).toHaveTextContent(
-      "Ready for learners to practice with: not yet — stale or pending decisions must be recorded again first.",
+      "Faculty review not complete: Clinical, Psychometric, Legal, Simulation QA.",
     );
     // No decision records exist for v2 and the gates carry approved labels,
     // so the notice is the built-in wording, not an edited-after claim.
@@ -328,7 +328,7 @@ describe("the scenario edit invalidates stale faculty approval", () => {
       expect(screen.getByText("Clinical: stale")).toBeInTheDocument();
     });
     expect(screen.getByLabelText("Ready for learners to practice with")).toHaveTextContent(
-      "Ready for learners to practice with: not yet — stale or pending decisions must be recorded again first.",
+      "Faculty review not complete: Clinical, Psychometric, Legal, Simulation QA.",
     );
     expect(screen.getByText(/The case was edited after these decisions were recorded/)).toBeInTheDocument();
 
@@ -354,8 +354,10 @@ describe("the scenario edit invalidates stale faculty approval", () => {
     expect(screen.getByText("Psychometric: stale")).toBeInTheDocument();
     expect(screen.getByText("Legal: stale")).toBeInTheDocument();
     expect(screen.getByText("Simulation QA: stale")).toBeInTheDocument();
+    // Clinical was re-recorded under the edited identity above; the other
+    // three decisions are still outdated.
     expect(screen.getByLabelText("Ready for learners to practice with")).toHaveTextContent(
-      "Ready for learners to practice with: not yet — stale or pending decisions must be recorded again first.",
+      "Faculty review not complete: Psychometric, Legal, Simulation QA.",
     );
   });
 

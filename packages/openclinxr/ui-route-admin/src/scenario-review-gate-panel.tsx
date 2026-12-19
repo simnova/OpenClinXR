@@ -36,7 +36,7 @@ const DIMENSION_GUIDANCE: Record<ScenarioReviewDimension, string> = {
   legal:
     "Judge whether using this synthetic case causes any legal, privacy or consent problem.",
   simulationQa:
-    "Judge whether the case can run as a simulation: the actors, timing, touch responses and equipment work together.",
+    "Judge whether the case can run as a simulation: the actors, the timing, what happens when the student touches the patient, and the equipment work together.",
 };
 
 const DEFAULT_REVIEWER_IDS: Record<ScenarioReviewDimension, string> = {
@@ -55,6 +55,12 @@ export type ScenarioReviewGatePanelProps = {
   }) => Promise<AdminScenarioReviewDecision[]>;
   onScenarioUpdated?: (scenario: AdminScenarioReviewResult) => void;
   decisionFormsDisabledReason?: string;
+  /**
+   * U8: readiness fact supplied by the page that already knows it. When the
+   * patient's appearance and the room are not prepared, a complete faculty
+   * review still does not mean students can meet this patient yet.
+   */
+  assetsNotPrepared?: boolean;
 };
 
 type FormState = Record<ScenarioReviewDimension, { rationale: string; decision: "APPROVED" | "CHANGES_REQUESTED" }>;
@@ -163,6 +169,7 @@ export function ScenarioReviewGatePanel({
   listScenarioReviewDecisions,
   onScenarioUpdated,
   decisionFormsDisabledReason,
+  assetsNotPrepared,
 }: ScenarioReviewGatePanelProps): ReactElement {
   const [form, setForm] = useState<FormState>(emptyForm);
   const [saveState, setSaveState] = useState<SaveState>({ status: "idle" });
@@ -358,16 +365,32 @@ export function ScenarioReviewGatePanel({
           }
         : null;
 
+  // U8: four current approvals mean faculty review is complete — they do not
+  // by themselves mean a student can play the case. The second sentence is
+  // said only when the page's readiness facts say the assets are not ready.
+  const gateDisplays = Object.fromEntries(
+    SCENARIO_REVIEW_RECORDABLE_DIMENSIONS.map((dimension) => [dimension, gateDisplayFor(dimension)]),
+  ) as Record<ScenarioReviewDimension, string>;
+  const facultyReviewComplete = scenarioReviewGatesAllowLearnerUse(gateDisplays);
+  const openDecisionNames = SCENARIO_REVIEW_RECORDABLE_DIMENSIONS
+    .filter((dimension) => gateDisplays[dimension] !== "approved")
+    .map((dimension) => formatPlainLabel(dimension));
+  const facultyReviewStatusText = facultyReviewComplete
+    ? assetsNotPrepared === true
+      ? "Faculty review complete. The patient's appearance and the room still have to be prepared by the team before students can meet this patient."
+      : "Faculty review complete."
+    : `Faculty review not complete: ${openDecisionNames.join(", ")}.`;
+
   return (
     <section className="workbench-panel" aria-label="Scenario review decision panel">
       <Typography.Title level={4}>Scenario review decisions</Typography.Title>
       <Typography.Paragraph type="secondary">
-        Read the case above first. Then record one decision for each gate: the clinical decision comes first, and
-        the other three open when you are ready. All four decisions are required before learners can practice with
-        this case. Rationale (required) is free text supplied by the reviewer.
+        Read the case above first. Then record the four decisions: the clinical decision comes first, and
+        the other three open when you are ready. All four decisions are required for faculty review to be
+        complete. Rationale (required) is free text supplied by the reviewer.
       </Typography.Paragraph>
 
-      <div className="tag-row" aria-label="Review gate status summary">
+      <div className="tag-row" aria-label="Review decision status summary">
         {SCENARIO_REVIEW_RECORDABLE_DIMENSIONS.map((dimension) => {
           const display = gateDisplayFor(dimension);
           return (
@@ -387,20 +410,14 @@ export function ScenarioReviewGatePanel({
         />
       ) : null}
       <Typography.Paragraph aria-label="Ready for learners to practice with">
-        {scenarioReviewGatesAllowLearnerUse(
-          Object.fromEntries(
-            SCENARIO_REVIEW_RECORDABLE_DIMENSIONS.map((dimension) => [dimension, gateDisplayFor(dimension)]),
-          ) as Record<ScenarioReviewDimension, string>,
-        )
-          ? "Ready for learners to practice with: yes — all four decisions are current. This case is still synthetic and for formative practice only, not for grading."
-          : "Ready for learners to practice with: not yet — stale or pending decisions must be recorded again first."}
+        {facultyReviewStatusText}
       </Typography.Paragraph>
 
       {saveState.status === "saved" ? (
         <Alert
           type="success"
           title="Review decision recorded"
-          description={`${formatPlainLabel(saveState.dimension)} gate updated`}
+          description={`${formatPlainLabel(saveState.dimension)} decision updated`}
           showIcon
         />
       ) : null}

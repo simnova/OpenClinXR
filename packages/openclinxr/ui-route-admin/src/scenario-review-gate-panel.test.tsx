@@ -5,6 +5,7 @@ import {
   SCENARIO_REVIEW_RATIONALE_IS_CALLER_SUPPLIED,
   SCENARIO_REVIEW_RECORDABLE_DIMENSIONS,
   ScenarioReviewGatePanel,
+  scenarioReviewGatesAllowLearnerUse,
 } from "./scenario-review-gate-panel.js";
 import type { AdminScenario } from "./admin-review-types.js";
 
@@ -164,6 +165,110 @@ describe("ScenarioReviewGatePanel", () => {
     fireEvent.change(screen.getByLabelText("Clinical rationale"), { target: { value: "Trying to record without a server identity." } });
     fireEvent.click(screen.getByRole("button", { name: "Submit clinical decision" }));
     expect(submitScenarioReview).not.toHaveBeenCalled();
+  });
+
+  it("says faculty review is complete, and assets still have to be prepared, when all four decisions are current and assets are not ready", async () => {
+    expect(
+      scenarioReviewGatesAllowLearnerUse({
+        clinical: "approved",
+        psychometric: "approved",
+        legal: "approved",
+        simulationQa: "approved",
+      }),
+    ).toBe(true);
+
+    const complete = {
+      ...baseScenario,
+      review: { clinical: "approved", psychometric: "approved", legal: "approved", simulationQa: "approved" },
+    } as unknown as AdminScenario;
+    const history = vi.fn(async () => [
+      "clinical",
+      "psychometric",
+      "legal",
+      "simulationQa",
+    ].map((reviewerRole) => ({
+      scenarioId: complete.scenarioId,
+      version: 1,
+      reviewerRole,
+      reviewerId: `admin_${reviewerRole}_reviewer`,
+      decision: "APPROVED",
+      comments: `${reviewerRole} decision recorded.`,
+      evidenceRefs: ["authoredContentIdentity:serveridentity1"],
+      reviewedAt: "2026-05-04T09:00:00.000Z",
+    })));
+    render(
+      <ScenarioReviewGatePanel
+        scenario={complete}
+        assetsNotPrepared
+        submitScenarioReview={vi.fn() as never}
+        listScenarioReviewDecisions={history as never}
+      />,
+    );
+
+    expect(await screen.findByText(
+      "Faculty review complete. The patient's appearance and the room still have to be prepared by the team before students can meet this patient.",
+    )).toBeInTheDocument();
+  });
+
+  it("says only that faculty review is complete when all four decisions are current and assets are ready", async () => {
+    const complete = {
+      ...baseScenario,
+      review: { clinical: "approved", psychometric: "approved", legal: "approved", simulationQa: "approved" },
+    } as unknown as AdminScenario;
+    const history = vi.fn(async () => [
+      "clinical",
+      "psychometric",
+      "legal",
+      "simulationQa",
+    ].map((reviewerRole) => ({
+      scenarioId: complete.scenarioId,
+      version: 1,
+      reviewerRole,
+      reviewerId: `admin_${reviewerRole}_reviewer`,
+      decision: "APPROVED",
+      comments: `${reviewerRole} decision recorded.`,
+      evidenceRefs: ["authoredContentIdentity:serveridentity1"],
+      reviewedAt: "2026-05-04T09:00:00.000Z",
+    })));
+    render(
+      <ScenarioReviewGatePanel
+        scenario={complete}
+        assetsNotPrepared={false}
+        submitScenarioReview={vi.fn() as never}
+        listScenarioReviewDecisions={history as never}
+      />,
+    );
+
+    expect(await screen.findByText("Faculty review complete.")).toBeInTheDocument();
+    expect(screen.queryByText(/still have to be prepared by the team/)).not.toBeInTheDocument();
+  });
+
+  it("names the open decisions when faculty review is not complete", async () => {
+    const partial = {
+      ...baseScenario,
+      review: { clinical: "approved", psychometric: "draft", legal: "draft", simulationQa: "draft" },
+    } as unknown as AdminScenario;
+    const history = vi.fn(async () => [{
+      scenarioId: partial.scenarioId,
+      version: 1,
+      reviewerRole: "clinical",
+      reviewerId: "admin_clinical_reviewer",
+      decision: "APPROVED",
+      comments: "Clinical decision recorded.",
+      evidenceRefs: ["authoredContentIdentity:serveridentity1"],
+      reviewedAt: "2026-05-04T09:00:00.000Z",
+    }]);
+    render(
+      <ScenarioReviewGatePanel
+        scenario={partial}
+        assetsNotPrepared
+        submitScenarioReview={vi.fn() as never}
+        listScenarioReviewDecisions={history as never}
+      />,
+    );
+
+    expect(await screen.findByText("Faculty review not complete: Psychometric, Legal, Simulation QA.")).toBeInTheDocument();
+    expect(screen.queryByText(/Faculty review complete\./)).not.toBeInTheDocument();
   });
 
   it("says approvals have no recorded decision when gates are approved but no decision record exists", async () => {

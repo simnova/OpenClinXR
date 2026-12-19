@@ -1445,6 +1445,11 @@ function SavedCaseView({
       <Card size="small" style={{ marginBottom: 16 }}>
         <section aria-label="Next steps for this case">
           <Typography.Title level={4}>Next steps for this case</Typography.Title>
+          <ol className="new-case-summary-list">
+            <li>Faculty review.</li>
+            <li>The team prepares the patient&apos;s appearance and the room.</li>
+            <li>Students can use it.</li>
+          </ol>
           {nextSteps.links.length > 0 || nextSteps.reviewHref ? (
             <ul className="new-case-summary-list">
               {nextSteps.links.map((item) => (

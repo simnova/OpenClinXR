@@ -81,6 +81,13 @@ const CATALOG_SOURCE_MARKER_PREFIX = "catalog_source:";
  * content, so the persisted document and its dressed listing copy must hash
  * identically. Everything else — hidden facts, rubric, schedule, and every
  * other persisted field — is hashed.
+ *
+ * U8: the server's own promotion writes are also not authored content. When
+ * `governance.validationStageBasis` is present, the case hashes as if it had
+ * no basis and were still at `stage_0_synthetic_draft` — exactly the content
+ * the four approvals bound to. Without that, the fourth approval's own
+ * promotion (stage_1 + basis) moved the identity and cancelled all four.
+ * Cases without a basis hash exactly as before.
  */
 function withoutNonAuthoredDressing(content: unknown): unknown {
   if (typeof content !== "object" || content === null || Array.isArray(content)) {
@@ -91,15 +98,21 @@ function withoutNonAuthoredDressing(content: unknown): unknown {
   const governance = record["governance"];
   if (typeof governance === "object" && governance !== null && !Array.isArray(governance)) {
     const governanceRecord = governance as Record<string, unknown>;
+    const nextGovernance: Record<string, unknown> = { ...governanceRecord };
+    if (
+      Object.prototype.hasOwnProperty.call(governanceRecord, "validationStageBasis")
+      && governanceRecord["validationStageBasis"] !== undefined
+    ) {
+      delete nextGovernance["validationStageBasis"];
+      nextGovernance["validationStage"] = "stage_0_synthetic_draft";
+    }
     const sourceIds = governanceRecord["sourceIds"];
     if (Array.isArray(sourceIds)) {
-      record["governance"] = {
-        ...governanceRecord,
-        sourceIds: sourceIds.filter(
-          (id) => !(typeof id === "string" && id.startsWith(CATALOG_SOURCE_MARKER_PREFIX)),
-        ),
-      };
+      nextGovernance["sourceIds"] = sourceIds.filter(
+        (id) => !(typeof id === "string" && id.startsWith(CATALOG_SOURCE_MARKER_PREFIX)),
+      );
     }
+    record["governance"] = nextGovernance;
   }
   return record;
 }
