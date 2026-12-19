@@ -50,7 +50,7 @@ export const CASE_FROZEN_SCENE_PLANS: Readonly<Record<string, DurableAcceptedSce
         "caseId": "scene_closure_supine_bedside_v1",
         "caseVersion": 2,
         "caseSourceVersion": "openclinxr.scene-closure-case-source.v2",
-        "caseContentSha256": "1b36d9562b773ee693bb1aba0a474afdacd8a998d5492b2955c1b7cb91e2f82d",
+        "caseContentSha256": "a6015bc5e6c7c70ad78972ed29b0e240c4668e21e9c0b23e936220a8c61f0dec",
         "stationId": "scene_closure_supine_bedside_station_v1",
         "environmentId": "inpatient_ward_room_v1",
         "walkerRole": "physician"
@@ -70,32 +70,32 @@ export const CASE_FROZEN_SCENE_PLANS: Readonly<Record<string, DurableAcceptedSce
           "kind": "actor",
           "contentId": "patient_margaret_ellis_v1",
           "assetPath": "apps/ui-xr/public/generated-humanoids/mpfb-gown-adult-patient.glb",
-          "assetSha256": "4945e0740346ce29e2137194010f04b060643ad37d2a439dce6241edc845cf4b",
-          "byteCount": 10369932
+          "assetSha256": "8700a2f4363f603aad2ee289aed769c4a7c5c4a0f2b03ac929bda87589b7e0d5",
+          "byteCount": 36074788
         },
         {
           "instanceId": "scene_closure_supine_bedside_station_v1:senior_resident_ward_v1",
           "kind": "actor",
           "contentId": "senior_resident_ward_v1",
           "assetPath": "apps/ui-xr/public/generated-humanoids/mpfb-clinical-physician-adult.glb",
-          "assetSha256": "e2d3153add10d5977e484164c542f3200b4f97127ecc8883af2514562a437984",
-          "byteCount": 12563880
+          "assetSha256": "00b743bcc73cd7ee045bbbaeefee36153138a4cf3b0726fafdbf3fb30779cd21",
+          "byteCount": 46372692
         },
         {
           "instanceId": "scene_closure_supine_bedside_station_v1:ward_nurse_patel_v1",
           "kind": "actor",
           "contentId": "ward_nurse_patel_v1",
           "assetPath": "apps/ui-xr/public/generated-humanoids/mpfb-clinical-nurse-adult.glb",
-          "assetSha256": "315466a4ae7468b19ac712811ee70062686389237d3ebddf89b2f2f1f15d9076",
-          "byteCount": 12469880
+          "assetSha256": "df788a62c1d64a7a0d3a3575cad4bc37ce52e1d2808fea6850495ba227dd2618",
+          "byteCount": 86230476
         },
         {
           "instanceId": "scene_closure_supine_bedside_station_v1:daughter_lena_ellis_v1",
           "kind": "actor",
           "contentId": "daughter_lena_ellis_v1",
           "assetPath": "apps/ui-xr/public/generated-humanoids/mpfb-family-partner-adult.glb",
-          "assetSha256": "b8bf4466dabdbf85b53e2c2e1f73d4d02ad00068e5db468b1e276335a4746ca4",
-          "byteCount": 33145212
+          "assetSha256": "072016dec1462fe78a4336a7411224bb2f5575a87099081f9b8ad04f2036a80a",
+          "byteCount": 95995136
         }
       ],
       "revisions": {
@@ -167,11 +167,11 @@ export const CASE_FROZEN_SCENE_PLANS: Readonly<Record<string, DurableAcceptedSce
       "dialogueTurnIds": [
         "turn-001"
       ],
-      "planRevision": "plan-v1-bf01a2314938850d2303e062f196313d",
+      "planRevision": "plan-v1-ba5c4b484ec9168f3631842cbe3ce643",
       "acknowledgment": {
         "acknowledgedBy": "scene_closure_build_time_freeze",
         "acknowledgedAtIso": "2026-09-10T00:05:00.000Z",
-        "acknowledgedPlanRevision": "plan-v1-bf01a2314938850d2303e062f196313d"
+        "acknowledgedPlanRevision": "plan-v1-ba5c4b484ec9168f3631842cbe3ce643"
       }
     }
   } as Record<string, DurableAcceptedScenePlanRecord>);
