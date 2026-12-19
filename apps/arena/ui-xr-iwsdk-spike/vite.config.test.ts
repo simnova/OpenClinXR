@@ -28,8 +28,8 @@ describe("IWSDK sidecar Vite config", () => {
   });
 
   it("enables approved IWER Quest 3 agent-mode emulation only in the sidecar Vite app", () => {
-    // Pinned to the 1.1.0-rc.2 licensed surface (MIT, reviewed 2026-10-30 per
-    // operator Q1): `emulator` + `ai` + `workspace` + `https: false` + `verbose`.
+    // Pinned to the 1.2.0 licensed surface (MIT; same options as the
+    // 1.1.0-rc.2 surface reviewed 2026-10-30): `emulator` + `ai` + `workspace` + `https: false` + `verbose`.
     // `ai.tools` is not in upstream AiOptions, so the sidecar keeps its local
     // extension; `workspace.open: false` keeps agent mode from launching a
     // desktop browser; `https: false` opts out of self-signed cert generation.
@@ -71,7 +71,7 @@ describe("IWSDK sidecar Vite config", () => {
     // would give Quest Browser a self-signed cert privacy interstitial over adb reverse.
     expect(resolved.server?.https ?? false, "server.https must not enable TLS").toBe(false);
     expect(resolved.server?.hmr).toMatchObject({ overlay: false });
-    // The 1.1.0-rc.2 plugin defaults `https` to self-signed cert generation,
+    // The 1.2.0 plugin defaults `https` to self-signed cert generation,
     // so the sidecar opts out explicitly with `https: false` — that plus the
     // omitted Vite `server.https` guarantees cert-free HTTP for adb reverse.
     expect(openClinXrIwsdkSpikeDevPluginOptions.https).toBe(false);

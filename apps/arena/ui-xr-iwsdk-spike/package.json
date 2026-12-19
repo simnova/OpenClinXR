@@ -13,9 +13,9 @@
     "test": "vitest run --root ."
   },
   "dependencies": {
-    "@iwsdk/core": "1.1.0-rc.2",
-    "@iwsdk/scene-composition": "1.1.0-rc.2",
-    "@iwsdk/xr-input": "1.1.0-rc.2",
+    "@iwsdk/core": "1.2.0",
+    "@iwsdk/scene-composition": "1.2.0",
+    "@iwsdk/xr-input": "1.2.0",
     "@openclinxr/iwsdk-spike": "workspace:*",
     "@openclinxr/scenario-fixtures": "workspace:*",
     "@openclinxr/xr-sync-client": "workspace:*",
@@ -25,13 +25,13 @@
     "@cellix/config-typescript": "workspace:*",
     "@cellix/config-vitest": "workspace:*",
     "@colyseus/sdk": "0.18.8",
-    "@iwsdk/vite-plugin-dev": "1.1.0-rc.2",
+    "@iwsdk/vite-plugin-dev": "1.2.0",
     "@iwsdk/vite-plugin-uikitml": "0.4.2",
     "@openclinxr/xr-sync-server": "workspace:*",
     "@pmndrs/uikit": "1.0.74",
     "@pmndrs/uikitml": "0.1.12",
     "@types/three": "catalog:",
-    "iwer": "2.3.0",
+    "iwer": "2.9.2",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

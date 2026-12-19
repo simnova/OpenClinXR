@@ -1467,12 +1467,12 @@ describe("workspace architecture rules", () => {
     const catalogVersion = (_dep: string, fallback: string) =>
       expect.stringMatching(new RegExp(`^(?:${fallback.replace(/\./g, "\\.")}|catalog:)$`));
     expect(manifest.dependencies).toMatchObject({
-      "@iwsdk/core": "1.1.0-rc.2",
-      "@iwsdk/xr-input": "1.1.0-rc.2",
+      "@iwsdk/core": "1.2.0",
+      "@iwsdk/xr-input": "1.2.0",
       "three": catalogVersion("three", "0.184.0"),
     });
     expect(manifest.devDependencies).toMatchObject({
-      "@iwsdk/vite-plugin-dev": "1.1.0-rc.2",
+      "@iwsdk/vite-plugin-dev": "1.2.0",
       "@iwsdk/vite-plugin-uikitml": "0.4.2",
       "@types/three": catalogVersion("@types/three", "0.184.0"),
       "typescript": catalogVersion("typescript", "6.0.3"),
@@ -1481,7 +1481,7 @@ describe("workspace architecture rules", () => {
     });
     expect(manifest.devDependencies?.["vite"]).toMatch(/^(?:8\.|catalog:)/);
     expect(manifest.dependencies?.["@iwsdk/vite-plugin-dev"]).toBeUndefined();
-    // Licensed IWSDK 1.1.0-rc.2 route (operator Q1 2026-10-30, all MIT):
+    // Licensed IWSDK route (operator Q1 2026-10-30, all MIT; 1.2.0 since 2026-12-19):
     // scene-composition is installed again — ee9084c89 dropped it without review.
     // Allow-list entry kept for resolver stability.
     expect(Object.keys({ ...manifest.dependencies, ...manifest.devDependencies }).filter((dependency) =>

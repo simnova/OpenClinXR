@@ -489,14 +489,14 @@ importers:
   apps/arena/ui-xr-iwsdk-spike:
     dependencies:
       '@iwsdk/core':
-        specifier: 1.1.0-rc.2
-        version: 1.1.0-rc.2(@opentelemetry/core@2.12.0(@opentelemetry/api@1.9.1))(@types/react@19.2.14)(react@19.2.8)(supports-color@7.2.0)
+        specifier: 1.2.0
+        version: 1.2.0(@opentelemetry/core@2.12.0(@opentelemetry/api@1.9.1))(@types/react@19.2.14)(react@19.2.8)(supports-color@7.2.0)
       '@iwsdk/scene-composition':
-        specifier: 1.1.0-rc.2
-        version: 1.1.0-rc.2
+        specifier: 1.2.0
+        version: 1.2.0
       '@iwsdk/xr-input':
-        specifier: 1.1.0-rc.2
-        version: 1.1.0-rc.2(three@0.184.0)
+        specifier: 1.2.0
+        version: 1.2.0(three@0.184.0)
       '@openclinxr/iwsdk-spike':
         specifier: workspace:*
         version: link:../../../packages/openclinxr/arena/iwsdk-spike
@@ -520,8 +520,8 @@ importers:
         specifier: 0.18.8
         version: 0.18.8(@colyseus/core@0.18.10)(typescript@6.0.3)(zod@4.6.6)
       '@iwsdk/vite-plugin-dev':
-        specifier: 1.1.0-rc.2
-        version: 1.1.0-rc.2(@opentelemetry/core@2.12.0(@opentelemetry/api@1.9.1))(@pmndrs/uikit@1.0.74(three@0.184.0))(@types/node@25.6.0)(@types/react@19.2.14)(iwer@2.3.0)(react@19.2.8)(supports-color@7.2.0)(use-sync-external-store@1.6.0(react@19.2.8))(vite@8.4.4(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
+        specifier: 1.2.0
+        version: 1.2.0(@opentelemetry/core@2.12.0(@opentelemetry/api@1.9.1))(@pmndrs/uikit@1.0.74(three@0.184.0))(@types/node@25.6.0)(@types/react@19.2.14)(iwer@2.9.2)(react@19.2.8)(supports-color@7.2.0)(use-sync-external-store@1.6.0(react@19.2.8))(vite@8.4.4(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
       '@iwsdk/vite-plugin-uikitml':
         specifier: 0.4.2
         version: 0.4.2(three@0.184.0)(vite@8.4.4(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
@@ -538,8 +538,8 @@ importers:
         specifier: 'catalog:'
         version: 0.184.0
       iwer:
-        specifier: 2.3.0
-        version: 2.3.0
+        specifier: 2.9.2
+        version: 2.9.2
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -4093,28 +4093,28 @@ packages:
     resolution: {integrity: sha512-O8jcjabXaleOG9DQ0+ARXWZBTfnP4WNAqzuiJK7ll44AmxGKv/J2M4TPjxjY3znBCfvBXFzucm1twdyFybFqEA==}
     engines: {node: '>=12'}
 
-  '@iwer/devui@2.7.0':
-    resolution: {integrity: sha512-ilEXc/h+6SSlJiX6No9OKPekeO1lAAsXDHfaGZ6jFCuMUAxKopwDySYYn8Ld9vql8dh0QK39IpXdOKUiIMoGCw==}
+  '@iwer/devui@2.9.2':
+    resolution: {integrity: sha512-1/Bcs6eECItoRr0BN7/XMfR/uhbxYPTlexuhaoaj6mXQCtHB01j0kNRG93KGJARtBB2j5QvaGPC4fdOuv3gEbA==}
     peerDependencies:
       iwer: ^2.7.0
 
-  '@iwsdk/core@1.1.0-rc.2':
-    resolution: {integrity: sha512-ZFJG++4/NE2JKswn+5iZpaBhgGEqDBaRxwkuEk0Y7nS48Z4vMj9l6slCj967QNE3Orj4JeSghqRjFHNuE0FPzw==}
+  '@iwsdk/core@1.2.0':
+    resolution: {integrity: sha512-6UnB7UDJkcheeH4JbQq1OrgvBJstHJQUqHt9eLLMtPgZBcpAlKk1MWposi3KefBf5+mB8RHXgqE9ABd6MvH8BA==}
     engines: {node: '>=20.19.0 <21.0.0-0 || >=22.12.0 <23.0.0-0 || >=24.0.0'}
 
-  '@iwsdk/locomotor@1.1.0-rc.2':
-    resolution: {integrity: sha512-za6D8m1dUC0dbbhOQYBqacx0v26OCbOCV/SCxU7ghZ3wgFCJ3wutqi2sT/pNS6D/6q0ihmBTTQpsGj9ntyea7w==}
+  '@iwsdk/locomotor@1.2.0':
+    resolution: {integrity: sha512-QkNXmQc3dl8N8unvKRv5tBY959PUZ+kluRn7Csf0kg0pBRPAAfRy6rJK+Kxse/X9T6HklCm0sMR+D3uEIx2h5Q==}
     engines: {node: '>=20.19.0 <21.0.0-0 || >=22.12.0 <23.0.0-0 || >=24.0.0'}
     peerDependencies:
       three: 0.184.0
       three-mesh-bvh: '>=0.9.1'
 
-  '@iwsdk/scene-composition@1.1.0-rc.2':
-    resolution: {integrity: sha512-Zci3oFt/MELdiaid1KBLTZ2bwnJIYR14R5sKA1CWEOpngglNvpIe0+IHqf8V50UmY+LEDrZ+bJFzWd03vCMrzQ==}
+  '@iwsdk/scene-composition@1.2.0':
+    resolution: {integrity: sha512-D3zfsLDoAQRKxZZ/9Hs8W3RPPBbVrZC0yA0/sUEbuZU9Qc57NdvsJ8GWMQgNBrZcleMYKJeYvnlvR6AhIBpPiQ==}
     engines: {node: '>=20.19.0 <21.0.0-0 || >=22.12.0 <23.0.0-0 || >=24.0.0'}
 
-  '@iwsdk/vite-plugin-dev@1.1.0-rc.2':
-    resolution: {integrity: sha512-bizStvo+SsV9/UqsA/mwfywjoVFS0/YwAS6exBt8K1sCZXlJuzGdWx6AzzlWDE9AbJmCP7wrku+UiIjmlopmug==}
+  '@iwsdk/vite-plugin-dev@1.2.0':
+    resolution: {integrity: sha512-1Iv6+aFwiR/Ezk81gh6oLBfcAYZqKs++UeI34TZ80rcJlM4z1UoN4y3wxdSVtU2IQoRmaO9oiVmFpmbSE19O4g==}
     engines: {node: '>=20.19.0 <21.0.0-0 || >=22.12.0 <23.0.0-0 || >=24.0.0'}
     peerDependencies:
       vite: 8.4.4
@@ -4125,8 +4125,8 @@ packages:
     peerDependencies:
       vite: 8.4.4
 
-  '@iwsdk/xr-input@1.1.0-rc.2':
-    resolution: {integrity: sha512-XNccPPdsCqaKPdvNFPSNvaDpVXwThgiwFO/3MxeFEWrziHoYIqSJHZkfKuVHJgCaTNvRcwlFEITZ8wYAT0v6ug==}
+  '@iwsdk/xr-input@1.2.0':
+    resolution: {integrity: sha512-E5MGqYCsKclSIjgiz2WONY0pbgffcjDRNb7h0cKjI90HpBTztlp2Ci1Iw9I6+uFK+0heAqfYOxpxcfDWfFfuCQ==}
     engines: {node: '>=20.19.0 <21.0.0-0 || >=22.12.0 <23.0.0-0 || >=24.0.0'}
     peerDependencies:
       three: 0.184.0
@@ -6878,8 +6878,8 @@ packages:
     peerDependencies:
       ws: 8.21.1
 
-  iwer@2.3.0:
-    resolution: {integrity: sha512-+aY/BXVIjztCtS4F1hAO2rQy0P1/0JbJ6Jq5QHVscUBBlv8xJlTkkyeg+uSiD9RQ7i5B6k1Blpcx84FQaI7Myw==}
+  iwer@2.9.2:
+    resolution: {integrity: sha512-ngrwYolOHNKu+vALVqSNK9IjRe2OjWgvsYB3GUmMybzcy8fxa3i40Y6qb44CkR0rvSok7wSjuFZBFgL3G4+3Lw==}
 
   jackspeak@3.4.3:
     resolution: {integrity: sha512-OGlZQpz2yfahA/Rd1Y8Cd9SIEsqvXkLVoSw/cgwhnhFMDbsQFeZYoJJ7bIZBS9BcamUW96asq/npPWugM+RQBw==}
@@ -7611,6 +7611,11 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
+  playwright-core@1.65.1:
+    resolution: {integrity: sha512-hqPpz7blSMPxWVdoeE1yiBSzXsKiVOd2k+kjCvmUywD2GPO2Dd9HfcWnq9NN0GHbNZDFgZ9JfBFr+X5/BLo0qw==}
+    engines: {node: '>=20'}
+    hasBin: true
+
   playwright@1.59.1:
     resolution: {integrity: sha512-C8oWjPR3F81yljW9o5OxcWzfh6avkVwDD2VYdwIGqTkl+OGFISgypqzfu7dOe4QNLL2aqcWBmI3PMtLIK233lw==}
     engines: {node: '>=18'}
@@ -7618,6 +7623,11 @@ packages:
 
   playwright@1.64.1:
     resolution: {integrity: sha512-HCrVhHr5QQuwYoswEUGTb7gGp522yflbv/ST8nF4sFWGuLjQCt17Q/EubpGGSNKYn1tsTCPZxqHhHCfVURu7UA==}
+    engines: {node: '>=20'}
+    hasBin: true
+
+  playwright@1.65.1:
+    resolution: {integrity: sha512-vJ1FuoOrNwOKHUIVEvSt3jT1L+wjjDpwhwIstKtfvTh8XIG4FG4bIFuvNdMxi81LGfAhUgUZleVFaOLY4RIUUw==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -10285,11 +10295,11 @@ snapshots:
       wrap-ansi: 8.1.0
       wrap-ansi-cjs: wrap-ansi@7.0.0
 
-  '@iwer/devui@2.7.0(@types/react@19.2.14)(iwer@2.3.0)(use-sync-external-store@1.6.0(react@19.2.8))':
+  '@iwer/devui@2.9.2(@types/react@19.2.14)(iwer@2.9.2)(use-sync-external-store@1.6.0(react@19.2.8))':
     dependencies:
       '@pmndrs/handle': 6.6.30(@types/react@19.2.14)(react@19.2.8)
       '@pmndrs/pointer-events': 6.6.30
-      iwer: 2.3.0
+      iwer: 2.9.2
       lucide-react: 1.28.0(react@19.2.8)
       react: 19.2.8
       react-dom: 19.2.8(react@19.2.8)
@@ -10303,13 +10313,13 @@ snapshots:
       - react-native
       - use-sync-external-store
 
-  '@iwsdk/core@1.1.0-rc.2(@opentelemetry/core@2.12.0(@opentelemetry/api@1.9.1))(@types/react@19.2.14)(react@19.2.8)(supports-color@7.2.0)':
+  '@iwsdk/core@1.2.0(@opentelemetry/core@2.12.0(@opentelemetry/api@1.9.1))(@types/react@19.2.14)(react@19.2.8)(supports-color@7.2.0)':
     dependencies:
       '@babylonjs/havok': 1.3.14
       '@drawcall/uikitml': 0.1.10(@opentelemetry/core@2.12.0(@opentelemetry/api@1.9.1))(@pmndrs/uikit@1.0.74(three@0.184.0))(supports-color@7.2.0)(three@0.184.0)
-      '@iwsdk/locomotor': 1.1.0-rc.2(three-mesh-bvh@0.9.14(three@0.184.0))(three@0.184.0)
-      '@iwsdk/scene-composition': 1.1.0-rc.2
-      '@iwsdk/xr-input': 1.1.0-rc.2(three@0.184.0)
+      '@iwsdk/locomotor': 1.2.0(three-mesh-bvh@0.9.14(three@0.184.0))(three@0.184.0)
+      '@iwsdk/scene-composition': 1.2.0
+      '@iwsdk/xr-input': 1.2.0(three@0.184.0)
       '@pmndrs/handle': 6.6.30(@types/react@19.2.14)(react@19.2.8)
       '@pmndrs/pointer-events': 6.6.30
       '@pmndrs/uikit': 1.0.74(three@0.184.0)
@@ -10327,24 +10337,24 @@ snapshots:
       - react
       - supports-color
 
-  '@iwsdk/locomotor@1.1.0-rc.2(three-mesh-bvh@0.9.14(three@0.184.0))(three@0.184.0)':
+  '@iwsdk/locomotor@1.2.0(three-mesh-bvh@0.9.14(three@0.184.0))(three@0.184.0)':
     dependencies:
       three: 0.184.0
       three-mesh-bvh: 0.9.14(three@0.184.0)
 
-  '@iwsdk/scene-composition@1.1.0-rc.2': {}
+  '@iwsdk/scene-composition@1.2.0': {}
 
-  '@iwsdk/vite-plugin-dev@1.1.0-rc.2(@opentelemetry/core@2.12.0(@opentelemetry/api@1.9.1))(@pmndrs/uikit@1.0.74(three@0.184.0))(@types/node@25.6.0)(@types/react@19.2.14)(iwer@2.3.0)(react@19.2.8)(supports-color@7.2.0)(use-sync-external-store@1.6.0(react@19.2.8))(vite@8.4.4(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))':
+  '@iwsdk/vite-plugin-dev@1.2.0(@opentelemetry/core@2.12.0(@opentelemetry/api@1.9.1))(@pmndrs/uikit@1.0.74(three@0.184.0))(@types/node@25.6.0)(@types/react@19.2.14)(iwer@2.9.2)(react@19.2.8)(supports-color@7.2.0)(use-sync-external-store@1.6.0(react@19.2.8))(vite@8.4.4(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))':
     dependencies:
       '@drawcall/uikitml': 0.1.10(@opentelemetry/core@2.12.0(@opentelemetry/api@1.9.1))(@pmndrs/uikit@1.0.74(three@0.184.0))(supports-color@7.2.0)(three@0.184.0)
-      '@iwer/devui': 2.7.0(@types/react@19.2.14)(iwer@2.3.0)(use-sync-external-store@1.6.0(react@19.2.8))
-      '@iwsdk/core': 1.1.0-rc.2(@opentelemetry/core@2.12.0(@opentelemetry/api@1.9.1))(@types/react@19.2.14)(react@19.2.8)(supports-color@7.2.0)
-      '@iwsdk/scene-composition': 1.1.0-rc.2
+      '@iwer/devui': 2.9.2(@types/react@19.2.14)(iwer@2.9.2)(use-sync-external-store@1.6.0(react@19.2.8))
+      '@iwsdk/core': 1.2.0(@opentelemetry/core@2.12.0(@opentelemetry/api@1.9.1))(@types/react@19.2.14)(react@19.2.8)(supports-color@7.2.0)
+      '@iwsdk/scene-composition': 1.2.0
       '@preact/signals-core': 1.14.4
       '@vitejs/plugin-basic-ssl': 2.3.0(vite@8.4.4(@types/node@25.6.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.0))
       lucide: 0.468.0
       open: 10.2.0
-      playwright: 1.59.1
+      playwright: 1.65.1
       preact: 10.29.8
       sharp: 0.35.5(@types/node@25.6.0)
       three: 0.184.0
@@ -10378,7 +10388,7 @@ snapshots:
     transitivePeerDependencies:
       - three
 
-  '@iwsdk/xr-input@1.1.0-rc.2(three@0.184.0)':
+  '@iwsdk/xr-input@1.2.0(three@0.184.0)':
     dependencies:
       '@pmndrs/pointer-events': 6.6.30
       '@preact/signals-core': 1.14.4
@@ -12885,7 +12895,7 @@ snapshots:
     dependencies:
       ws: 8.21.1
 
-  iwer@2.3.0:
+  iwer@2.9.2:
     dependencies:
       gl-matrix: 3.4.4
       webxr-layers-polyfill: 1.1.0
@@ -13721,6 +13731,8 @@ snapshots:
 
   playwright-core@1.64.1: {}
 
+  playwright-core@1.65.1: {}
+
   playwright@1.59.1:
     dependencies:
       playwright-core: 1.59.1
@@ -13730,6 +13742,10 @@ snapshots:
   playwright@1.64.1:
     dependencies:
       playwright-core: 1.64.1
+
+  playwright@1.65.1:
+    dependencies:
+      playwright-core: 1.65.1
 
   postcss@8.5.35:
     dependencies:

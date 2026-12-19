@@ -130,3 +130,6 @@ tools/openclinxr/evidence/realism-head/eyes/geometric-eye-g6-child-head.glb
 /docs/openclinxr/asset-cagematch/image-to-3dlab-ecg-cart-2026-10-01/raw/pixal3d/run1/ecg-cart.glb
 /docs/openclinxr/asset-cagematch/image-to-3dlab-ecg-cart-2026-10-01/raw/pixal3d/run2/ecg-cart.glb
 # <<< asset-store <<<
+
+# IWSDK dev plugin runtime state (holds a local command credential)
+.iwsdk/

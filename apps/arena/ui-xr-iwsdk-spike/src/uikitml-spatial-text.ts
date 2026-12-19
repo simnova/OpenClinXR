@@ -125,7 +125,7 @@ export async function createUikitmlSpatialTextPanel(): Promise<UikitmlSpatialTex
     throw new Error("UIKitML interpret returned no root component");
   }
 
-  // IWSDK 1.1.0-rc.2 (licensed MIT pin) moved to three npm:super-three@0.185.0
+  // IWSDK 1.2.0 (licensed MIT pin) uses three npm:super-three@0.185.0
   // (@types/three ^0.185.0) while the repo catalog is three/@types/three 0.184.0,
   // so core's UIKitDocument is no longer assignable to the catalog Group — a cast
   // here would trip the fabricated-stand-in freeze, so the document is hosted in

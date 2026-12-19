@@ -27,7 +27,7 @@ These paths stay registered across regeneration even though no scannedRoot+gener
 - ignore-local-cache: 2787
 - keep-compatibility-input: 24
 - keep-current: 252
-- keep-evidence: 1974
+- keep-evidence: 1975
 - keep-template: 17
 - superseded-record: 4
 
@@ -3747,6 +3747,7 @@ These paths stay registered across regeneration even though no scannedRoot+gener
 - `docs/openclinxr/iwsdk-npm-metadata-snapshot-2026-08-19.json` - keep-evidence; keep; Generated OpenClinXR evidence artifact; keep unless a later explicit stale pattern supersedes it.
 - `docs/openclinxr/iwsdk-npm-metadata-snapshot-2026-10-30.json` - keep-evidence; keep; Generated OpenClinXR evidence artifact; keep unless a later explicit stale pattern supersedes it.
 - `docs/openclinxr/iwsdk-npm-metadata-snapshot-2026-11-13.json` - keep-evidence; keep; Generated OpenClinXR evidence artifact; keep unless a later explicit stale pattern supersedes it.
+- `docs/openclinxr/iwsdk-npm-metadata-snapshot-2026-12-19.json` - keep-evidence; keep; Generated OpenClinXR evidence artifact; keep unless a later explicit stale pattern supersedes it.
 - `docs/openclinxr/lipsync-speech/per-case.json` - keep-evidence; keep; Generated OpenClinXR evidence artifact; keep unless a later explicit stale pattern supersedes it.
 - `docs/openclinxr/lipsync-speech/README.md` - keep-evidence; keep; Generated OpenClinXR evidence artifact; keep unless a later explicit stale pattern supersedes it.
 - `docs/openclinxr/lipsync-speech/samples/peds-asthma-af_heart.mouth-cues.json` - keep-evidence; keep; Generated OpenClinXR evidence artifact; keep unless a later explicit stale pattern supersedes it.

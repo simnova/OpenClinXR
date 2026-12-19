@@ -58,7 +58,7 @@
     }
   ],
   "counts": {
-    "keep-evidence": 1974,
+    "keep-evidence": 1975,
     "ignore-local-cache": 2787,
     "keep-current": 254,
     "keep-template": 17,
@@ -25800,6 +25800,13 @@
     },
     {
       "path": "docs/openclinxr/iwsdk-npm-metadata-snapshot-2026-11-13.json",
+      "authority": "keep-evidence",
+      "tracked": true,
+      "action": "keep",
+      "rationale": "Generated OpenClinXR evidence artifact; keep unless a later explicit stale pattern supersedes it."
+    },
+    {
+      "path": "docs/openclinxr/iwsdk-npm-metadata-snapshot-2026-12-19.json",
       "authority": "keep-evidence",
       "tracked": true,
       "action": "keep",

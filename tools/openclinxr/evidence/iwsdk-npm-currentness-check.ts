@@ -139,14 +139,14 @@ export function resolveRepoViteVersion(manifestVersion: string): string {
 }
 
 const expectedPackages: ExpectedIwsdkPackage[] = [
-  { name: "@iwsdk/core", latestVersion: "1.1.0-rc.2", license: "MIT" },
-  { name: "@iwsdk/xr-input", latestVersion: "1.1.0-rc.2", license: "MIT" },
-  { name: "@iwsdk/scene-composition", latestVersion: "1.1.0-rc.2", license: "MIT" },
-  { name: "@iwsdk/locomotor", latestVersion: "1.1.0-rc.2", license: "MIT" },
+  { name: "@iwsdk/core", latestVersion: "1.2.0", license: "MIT" },
+  { name: "@iwsdk/xr-input", latestVersion: "1.2.0", license: "MIT" },
+  { name: "@iwsdk/scene-composition", latestVersion: "1.2.0", license: "MIT" },
+  { name: "@iwsdk/locomotor", latestVersion: "1.2.0", license: "MIT" },
   { name: "@iwsdk/glxf", latestVersion: "0.4.2", license: "MIT" },
   {
     name: "@iwsdk/vite-plugin-dev",
-    latestVersion: "1.1.0-rc.2",
+    latestVersion: "1.2.0",
     license: "MIT",
     expectedPeerDependencies: { vite: "^7.0.0" },
   },
@@ -168,10 +168,10 @@ const expectedPackages: ExpectedIwsdkPackage[] = [
     license: "MIT",
     expectedPeerDependencies: { vite: "^7.0.0" },
   },
-  { name: "@iwsdk/reference", latestVersion: "1.1.0-rc.2", license: "MIT" },
+  { name: "@iwsdk/reference", latestVersion: "1.2.0", license: "MIT" },
   {
     name: "@meta-quest/hzdb",
-    latestVersion: "1.10.0",
+    latestVersion: "1.12.1",
     license: "Meta Platform Technologies SDK License",
   },
 ];

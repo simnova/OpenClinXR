@@ -4,10 +4,10 @@ import { type CompileUIKitOptions, compileUIKit } from "@iwsdk/vite-plugin-uikit
 import { defineConfig } from "vitest/config";
 
 /**
- * IWSDK 1.1.0-rc.2 (licensed MIT pin) types `ai` as `{ mode, screenshotSize }`
+ * IWSDK 1.2.0 (licensed MIT pin) types `ai` as `{ mode, screenshotSize }`
  * only — `tools` is not in `AiOptions` (same as 0.5.x, which dropped it; 0.3.1
  * had it natively). The sidecar passes `tools: ["codex"]` at runtime, so the
- * local extension is restored. `workspace` and `https` exist in 1.1.0-rc.2.
+ * local extension is restored. `workspace` and `https` exist in 1.2.0.
  */
 type OpenClinXrIwsdkSpikeDevPluginOptions = DevPluginOptions & {
   ai?: NonNullable<DevPluginOptions["ai"]> & {
@@ -19,7 +19,7 @@ type OpenClinXrIwsdkSpikeDevPluginOptions = DevPluginOptions & {
  * Quest-friendly portless defaults:
  * - `https: false` so Quest Browser via `adb reverse` can load `http://localhost:<port>`
  *   without a self-signed-cert "Privacy error" (localhost is a secure context for WebXR).
- * - IWSDK 1.1.0-rc.2 defaults https:true for self-signed certs; that works for managed
+ * - IWSDK 1.2.0 defaults https:true for self-signed certs; that works for managed
  *   Playwright (auto-accepts cert) but blocks Quest Browser shell smoke.
  * - `workspace.open: false` avoids auto-launching a desktop browser on every portless start.
  */
