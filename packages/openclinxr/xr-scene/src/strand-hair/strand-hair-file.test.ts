@@ -7,6 +7,8 @@ import {
   childPoint,
   childPointDrawn,
   effectiveChildLengthScale,
+  HAIR_BODY_PROJECTION_FREE_WIDTH,
+  hairBodyProjectionWeight,
   parseStrandHair,
   projectPointOutOfCapsules,
 } from "./strand-hair-file.js";
@@ -195,6 +197,48 @@ describe("parseStrandHair", () => {
   it("rejects truncation and trailing bytes", () => {
     expect(() => parseStrandHair(buildFile().slice(0, 100))).toThrow();
     expect(() => parseStrandHair(buildFile({ trailing: [0] }))).toThrow();
+  });
+});
+
+describe("body projection free-weight ramp (H7)", () => {
+  const packed = [0, -0.2, 0, 0, 0.2, 0, 0.09];
+
+  it("moves no pinned point, fully moves a free point, and blends between", () => {
+    const p: [number, number, number] = [0.03, 0, 0];
+    const pinned = projectPointOutOfCapsules(p, packed, 0);
+    expect(pinned).toEqual(p);
+    const full = projectPointOutOfCapsules(p, packed, 1);
+    expect(Math.hypot(full[0], full[1], full[2])).toBeCloseTo(0.09, 9);
+    const half = projectPointOutOfCapsules(p, packed, HAIR_BODY_PROJECTION_FREE_WIDTH / 2);
+    expect(half[0]).toBeCloseTo(0.03 + (full[0] - 0.03) * 0.5, 9);
+    // No free argument keeps the historic full projection (legacy callers).
+    expect(projectPointOutOfCapsules(p, packed)).toEqual(full);
+  });
+
+  it("pinned nape points move 0 mm (count over 6 mm is 0)", () => {
+    let over6 = 0;
+    for (let i = 0; i < 64; i++) {
+      const p: [number, number, number] = [-0.08 + i * 0.0025, -0.1 + (i % 8) * 0.01, -0.05];
+      const q = projectPointOutOfCapsules(p, packed, 0);
+      const movedMm = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) * 1000;
+      if (movedMm > 6) over6++;
+      expect(movedMm).toBe(0);
+    }
+    expect(over6).toBe(0);
+  });
+
+  it("hairBodyProjectionWeight is 0 at pinned, 1 at and beyond the width, smooth between", () => {
+    expect(hairBodyProjectionWeight(0)).toBe(0);
+    expect(hairBodyProjectionWeight(-0.5)).toBe(0);
+    expect(hairBodyProjectionWeight(HAIR_BODY_PROJECTION_FREE_WIDTH)).toBe(1);
+    expect(hairBodyProjectionWeight(1)).toBe(1);
+    expect(hairBodyProjectionWeight(HAIR_BODY_PROJECTION_FREE_WIDTH / 2)).toBeCloseTo(0.5, 12);
+    let prev = 0;
+    for (let i = 1; i <= 20; i++) {
+      const w = hairBodyProjectionWeight((i / 20) * HAIR_BODY_PROJECTION_FREE_WIDTH);
+      expect(w).toBeGreaterThanOrEqual(prev);
+      prev = w;
+    }
   });
 });
 
@@ -419,8 +463,10 @@ describe("bakeHairOcclusion", () => {
       for (let k = 0; k < 5; k++) {
         const pa0 = [0, 1, 2].map((a) => data.guides[(g * data.pointsPerGuide + k) * 4 + a] as number) as [number, number, number];
         const pb0 = [0, 1, 2].map((a) => data.guides[(g * data.pointsPerGuide + k + 1) * 4 + a] as number) as [number, number, number];
-        const pa = projectPointOutOfCapsules(pa0, packed);
-        const pb = projectPointOutOfCapsules(pb0, packed);
+        // Guide-source LOD: free parameter at segment ends is k/5 and (k+1)/5
+        // (H7 weighted projection; the root end at k=0 is pinned, unmoved).
+        const pa = projectPointOutOfCapsules(pa0, packed, k / 5);
+        const pb = projectPointOutOfCapsules(pb0, packed, (k + 1) / 5);
         const len = Math.hypot(pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]);
         const dA = data.baseWidth * (1 + (data.tipWidth - 1) * (k / 5));
         const dB = data.baseWidth * (1 + (data.tipWidth - 1) * ((k + 1) / 5));

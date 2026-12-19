@@ -505,6 +505,23 @@ describe("analyticSkullVisibility", () => {
     expect(analyticSkullVisibility([0.1, 0, 0], [1, 0, 0], centre, radii)).toBe(1);
   });
 
+  it("is continuous across the terminator angle for a point inside the ellipsoid (H7)", () => {
+    // Point inside the ellipsoid (|q| = 0.75): the old `b >= 0 -> 1` branch
+    // stepped visibility from ~0 to 1 in one sample as the light direction
+    // crossed b = 0. Sweep the direction through that plane in fine steps.
+    const point: [number, number, number] = [0, 0, 0.06];
+    let prev = analyticSkullVisibility(point, [0, 0, 1], centre, radii);
+    let maxStep = 0;
+    for (let i = 1; i <= 2000; i++) {
+      const a = (i / 2000) * Math.PI;
+      const dir: [number, number, number] = [0, Math.sin(a), Math.cos(a)];
+      const v = analyticSkullVisibility(point, dir, centre, radii);
+      maxStep = Math.max(maxStep, Math.abs(v - prev));
+      prev = v;
+    }
+    expect(maxStep).toBeLessThan(0.05);
+  });
+
   it("has a continuous millimetre-scale penumbra around a tangent ray", () => {
     const shadow = analyticSkullVisibility([0.085, 0, 0.09], [0, 0, -1], centre, radii);
     const edge = analyticSkullVisibility([0.09, 0, 0.09], [0, 0, -1], centre, radii);
@@ -599,8 +616,8 @@ describe("scalp-bound short-hair body projection (A11)", () => {
       expect((mesh.material.uniforms["uBodyProjection"] as { value: number }).value).toBe(0);
       expect(mesh.material.vertexShader).toContain("uniform float uBodyProjection;");
       expect(mesh.material.vertexShader).toContain("if (uBodyProjection < 0.5) return p;");
-      expect(mesh.material.vertexShader).toContain("hairProjectBody(hairGuideAt(aGuide.x, t))");
-      expect(mesh.material.vertexShader).toContain("return hairProjectBody(p);");
+      expect(mesh.material.vertexShader).toContain("hairProjectBodyWeighted(gp, hairGuideFreeAt(aGuide.x, t))");
+      expect(mesh.material.vertexShader).toContain("return hairProjectBodyWeighted(p, free);");
     }
     hair.dispose();
   });

@@ -74,7 +74,7 @@ import {
 } from "./hair-transport-frame.js";
 import type { StrandHairCapsuleProvider } from "./strand-hair-colliders.js";
 import type { StrandHairData } from "./strand-hair-file.js";
-import { bakeHairOcclusion } from "./strand-hair-file.js";
+import { bakeHairOcclusion, HAIR_BODY_PROJECTION_FREE_WIDTH } from "./strand-hair-file.js";
 import { deriveStrandHairLodProjection } from "./strand-hair-lod.js";
 import { createStrandHairMotion } from "./strand-hair-motion.js";
 import {
@@ -442,13 +442,20 @@ export function analyticSkullVisibility(
   const b = (q[0] as number) * (d[0] as number)
     + (q[1] as number) * (d[1] as number)
     + (q[2] as number) * (d[2] as number);
-  if (!(a > 0) || b >= 0) return 1;
+  if (!(a > 0)) return 1;
   const t = -b / a;
   const closest = q.map((v, i) => v + t * (d[i] as number));
   const unitDistance = Math.hypot(...closest);
   const minRadius = Math.min(...radii);
   const clearance = (unitDistance - 1) * minRadius;
-  return smoothstep01((clearance + penumbra) / (2 * penumbra));
+  const below = smoothstep01((clearance + penumbra) / (2 * penumbra));
+  // Feather the outward branch (H7): the old `b >= 0 -> 1` step made a hard
+  // light edge where the ray grazes the ellipsoid terminator. Blend to 1
+  // over cos angle [-0.1, 0.1] between the surface normal (q) and the light
+  // direction in ellipsoid space; at b = 0 the blend is 0.5 from both sides.
+  const qLen = Math.hypot(...q);
+  const cosang = qLen > 1e-12 ? b / (qLen * Math.sqrt(a)) : 0;
+  return below + (1 - below) * smoothstep01((cosang + 0.1) / 0.2);
 }
 
 /**
@@ -561,6 +568,16 @@ vec3 hairGuideAt(float g, float s) {
   return mix(a, b, f);
 }
 
+float hairGuideFreeAt(float g, float s) {
+  float x = clamp(s, 0.0, 1.0) * float(uPoints - 1);
+  float fi = floor(x);
+  uint i0 = uint(min(fi, float(uPoints - 2)));
+  float f = x - fi;
+  float a = texelFetch(uGuideTex, ivec2(int(i0), int(g + 0.5)), 0).w;
+  float b = texelFetch(uGuideTex, ivec2(int(i0) + 1, int(g + 0.5)), 0).w;
+  return mix(a, b, f);
+}
+
 vec3 hairProjectBody(vec3 p) {
   if (uBodyProjection < 0.5) return p;
   for (int pass = 0; pass < 2; pass++) {
@@ -587,9 +604,25 @@ vec3 hairProjectBody(vec3 p) {
   return p;
 }
 
+// H7: pinned scalp sections (free w == 0, e.g. a gathered strand from root
+// to its tie) must not be moved by the neck/body capsules: the capsule
+// sphere around the neck extends into the nape hairline and projected
+// every nape root ~30 mm off the skin, reading as a fan of apparent tips.
+// Blend the projection in with a smoothstep over the first
+// HAIR_BODY_PROJECTION_FREE_WIDTH of the free parameter so the transition
+// at the tie (or near the root for loose hair) has no kink; fully free
+// points collide exactly as before.
+vec3 hairProjectBodyWeighted(vec3 p, float free) {
+  float w = smoothstep(0.0, ${glslFloat(HAIR_BODY_PROJECTION_FREE_WIDTH)}, free);
+  if (w <= 0.0) return p;
+  vec3 q = hairProjectBody(p);
+  return w >= 1.0 ? q : mix(p, q, w);
+}
+
 vec3 hairStrandPoint(float t) {
   if (uSource > 0.5) {
-    return hairProjectBody(hairGuideAt(aGuide.x, t));
+    vec3 gp = hairGuideAt(aGuide.x, t);
+    return hairProjectBodyWeighted(gp, hairGuideFreeAt(aGuide.x, t));
   }
   float w0 = aWeight.x;
   float w1 = aWeight.y;
@@ -609,7 +642,9 @@ vec3 hairStrandPoint(float t) {
     float cb = cos(6.28318530718 * (freq * t + hairRand(sd, 1u)));
     p += uFrizz * t * (sa * av + cb * bv);
   }
-  return hairProjectBody(p);
+  float free = w0 * hairGuideFreeAt(aGuide.x, s) + w1 * hairGuideFreeAt(aGuide.y, s)
+    + w2 * hairGuideFreeAt(aGuide.z, s);
+  return hairProjectBodyWeighted(p, free);
 }
 `;
 
@@ -763,11 +798,16 @@ float hairTransmit(vec3 Lh, vec3 occP, vec3 occM) {
 float hairSkullVisibility(vec3 q, vec3 Lh) {
   vec3 d = Lh / uSkullR;
   float a = dot(d, d);
+  if (a <= 1e-12) return 1.0;
   float b = dot(q, d);
-  if (a <= 1e-12 || b >= 0.0) return 1.0;
   vec3 closest = q + d * (-b / a);
   float clearance = (length(closest) - 1.0) * min(uSkullR.x, min(uSkullR.y, uSkullR.z));
-  return smoothstep(-${glslFloat(SKULL_SHADOW_PENUMBRA_M)}, ${glslFloat(SKULL_SHADOW_PENUMBRA_M)}, clearance);
+  float below = smoothstep(-${glslFloat(SKULL_SHADOW_PENUMBRA_M)}, ${glslFloat(SKULL_SHADOW_PENUMBRA_M)}, clearance);
+  // H7 feather of the outward branch: blend to 1 over cos(q, Lh) in
+  // [-0.1, 0.1] instead of stepping to 1 at b >= 0 (hard light edge).
+  float ql = length(q);
+  float cosang = ql > 1e-12 ? b / (ql * sqrt(a)) : 0.0;
+  return mix(below, 1.0, smoothstep(-0.1, 0.1, cosang));
 }
 
 // Cosine-weighted full-sky visibility of the normalised ellipsoid. The skull
@@ -1130,11 +1170,14 @@ float advOd(vec3 Lh) {
 float advSkullVisibility(vec3 q, vec3 Lh) {
   vec3 d = Lh / uSkullR;
   float a = dot(d, d);
+  if (a <= 1e-12) return 1.0;
   float b = dot(q, d);
-  if (a <= 1e-12 || b >= 0.0) return 1.0;
   vec3 closest = q + d * (-b / a);
   float clearance = (length(closest) - 1.0) * min(uSkullR.x, min(uSkullR.y, uSkullR.z));
-  return smoothstep(-${glslFloat(SKULL_SHADOW_PENUMBRA_M)}, ${glslFloat(SKULL_SHADOW_PENUMBRA_M)}, clearance);
+  float below = smoothstep(-${glslFloat(SKULL_SHADOW_PENUMBRA_M)}, ${glslFloat(SKULL_SHADOW_PENUMBRA_M)}, clearance);
+  float ql = length(q);
+  float cosang = ql > 1e-12 ? b / (ql * sqrt(a)) : 0.0;
+  return mix(below, 1.0, smoothstep(-0.1, 0.1, cosang));
 }
 uniform int uBodyCapsuleCount;
 uniform vec4 uBodyCapsuleA[6];

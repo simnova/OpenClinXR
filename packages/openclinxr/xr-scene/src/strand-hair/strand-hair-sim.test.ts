@@ -261,6 +261,24 @@ describe("StrandHairSim", () => {
     }
   });
 
+  it("preserves the source free parameter w through writeHeadLocal (H7)", () => {
+    const data = simData();
+    const pinnedProfile = [0, 0, 0, 0, 0.25, 0.5, 0.75, 1];
+    for (let g = 0; g < G; g++) {
+      for (let i = 0; i < P; i++) data.guides[(g * P + i) * 4 + 3] = pinnedProfile[i] as number;
+    }
+    for (const opts of [{ wind: 0, gravity: false }, { wind: 0, gravity: false, maxSimPoints: 4 }]) {
+      const sim = new StrandHairSim(data, opts);
+      const head = new Matrix4();
+      for (let f = 0; f < 5; f++) sim.step(head, 1 / 60, f / 60);
+      const out = new Float32Array(G * P * 4);
+      sim.writeHeadLocal(out);
+      for (let i = 0; i < G * P; i++) {
+        expect(out[i * 4 + 3]).toBe(data.guides[i * 4 + 3]);
+      }
+    }
+  });
+
   it("reset restores the posed rest shape", () => {
     const sim = new StrandHairSim(simData(), { wind: 0, gravity: false });
     const head = new Matrix4().makeTranslation(0.1, 0.2, 0.3);

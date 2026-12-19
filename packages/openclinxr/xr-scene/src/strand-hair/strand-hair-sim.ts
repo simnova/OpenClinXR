@@ -566,7 +566,10 @@ export class StrandHairSim {
     this.headInv.copy(this.headCurr).invert();
   }
 
-  /** Write head-local guide positions into RGBA texel data (w set to 1). */
+  /** Write head-local guide positions into RGBA texel data, preserving each
+   * guide point's free parameter w from the source file (H7: the shader
+   * needs w to exempt pinned scalp sections from body-capsule projection;
+   * overwriting it with 1 made every simulated point fully free). */
   writeHeadLocal(out: Float32Array): void {
     const e = this.headInv.elements;
     const sg = this.simGuideCount;
@@ -582,7 +585,7 @@ export class StrandHairSim {
           out[o] = (e[0] as number) * x + (e[4] as number) * y + (e[8] as number) * z + (e[12] as number);
           out[o + 1] = (e[1] as number) * x + (e[5] as number) * y + (e[9] as number) * z + (e[13] as number);
           out[o + 2] = (e[2] as number) * x + (e[6] as number) * y + (e[10] as number) * z + (e[14] as number);
-          out[o + 3] = 1;
+          out[o + 3] = this.rest[o + 3] as number;
         }
       }
       return;
@@ -616,7 +619,7 @@ export class StrandHairSim {
           out[o + axis] = (this.sourceGuides[o + axis] as number)
             + lowerDelta + (upperDelta - lowerDelta) * mix;
         }
-        out[o + 3] = 1;
+        out[o + 3] = this.sourceGuides[o + 3] as number;
       }
     }
   }

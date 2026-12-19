@@ -596,11 +596,30 @@ export type HairOcclusionRawProjection = {
   enabled: boolean;
 };
 
-/** Mirror of the shader's hairProjectBody (two passes over <=6 capsules). */
+/**
+ * Free-parameter width over which body-capsule projection ramps in (H7):
+ * guide points with free `w == 0` are pinned to the scalp section and are
+ * not moved by neck/body capsules at all; the projection blends in with a
+ * smoothstep over `0 <= w <= HAIR_BODY_PROJECTION_FREE_WIDTH` and is full
+ * beyond it. Mirrored in strand-hair.ts (strandGLSL) and the parity tools.
+ */
+export const HAIR_BODY_PROJECTION_FREE_WIDTH = 0.15;
+
+/** Blend weight (0..1) of body-capsule projection for a guide free parameter. */
+export function hairBodyProjectionWeight(free: number): number {
+  const t = Math.min(Math.max(free / HAIR_BODY_PROJECTION_FREE_WIDTH, 0), 1);
+  return t * t * (3 - 2 * t);
+}
+
+/** Mirror of the shader's hairProjectBody (two passes over <=6 capsules).
+ * With `free` given, the displacement is scaled by hairBodyProjectionWeight:
+ * pinned points (free 0) do not move, free points move fully. */
 export function projectPointOutOfCapsules(
   p: [number, number, number],
   capsulesPacked: ArrayLike<number>,
+  free?: number,
 ): [number, number, number] {
+  const orig: [number, number, number] = [p[0], p[1], p[2]];
   let [x, y, z] = p;
   const count = Math.min(6, Math.floor(capsulesPacked.length / 7));
   for (let pass = 0; pass < 2; pass++) {
@@ -628,7 +647,40 @@ export function projectPointOutOfCapsules(
       }
     }
   }
+  if (free !== undefined) {
+    const w = hairBodyProjectionWeight(free);
+    if (w <= 0) return orig;
+    if (w < 1) return [orig[0] + (x - orig[0]) * w, orig[1] + (y - orig[1]) * w, orig[2] + (z - orig[2]) * w];
+  }
   return [x, y, z];
+}
+
+/** Guide free parameter at normalized arclength s (mirror of the shader's hairGuideFreeAt). */
+export function guideFreeAt(
+  data: StrandHairData, guide: number, s: number, guidesOverride?: Float32Array,
+): number {
+  const p = data.pointsPerGuide;
+  const x = Math.min(Math.max(s, 0), 1) * (p - 1);
+  const i = Math.min(Math.floor(x), p - 2);
+  const f = x - i;
+  const base = (guide * p + i) * 4;
+  const g = guidesOverride ?? data.guides;
+  return (g[base + 3] as number) * (1 - f) + (g[base + 7] as number) * f;
+}
+
+/** Child free parameter at t: the parent-weight blend of the guides' w at
+ * s=t*aLen, where aLen is the drawn (effective) length scale the vertex
+ * shader samples its guides at. */
+export function childFreeParameter(
+  data: StrandHairData, child: number, t: number, guidesOverride?: Float32Array,
+): number {
+  if (!Number.isInteger(child) || child < 0 || child >= data.childCount) fail(`child ${child} out of range`);
+  const w0 = data.childW0[child] as number;
+  const w1 = data.childW1[child] as number;
+  const s = t * effectiveChildLengthScale(data, child);
+  return w0 * guideFreeAt(data, data.childG0[child] as number, s, guidesOverride)
+    + w1 * guideFreeAt(data, data.childG1[child] as number, s, guidesOverride)
+    + (1 - w0 - w1) * guideFreeAt(data, data.childG2[child] as number, s, guidesOverride);
 }
 
 export function bakeHairOcclusion(
@@ -778,8 +830,8 @@ export function bakeHairOcclusion(
       ? (lod0?.segments ?? Math.max(1, data.pointsPerGuide - 1))
       : lod0.segments;
     const rawBase = data.baseWidth * (lod0 ? lod0.widthScale : 1);
-    const projectRaw = (p: [number, number, number]): [number, number, number] =>
-      rawProjection?.enabled ? projectPointOutOfCapsules(p, rawProjection.capsulesPacked) : p;
+    const projectRaw = (p: [number, number, number], free: number): [number, number, number] =>
+      rawProjection?.enabled ? projectPointOutOfCapsules(p, rawProjection.capsulesPacked, free) : p;
     const diameterAt = (c: number, t: number): number => {
       const childW = guideSource ? 1 : (data.childWidthScale?.[c] ?? 1);
       return rawBase * childW * (1 + (data.tipWidth - 1) * t);
@@ -797,7 +849,10 @@ export function bakeHairOcclusion(
           const raw = guideSource
             ? guideAt(data, c, t, guidesOverride)
             : childPointDrawn(data, c, t, guidesOverride);
-          const p = projectRaw(raw);
+          const freeRaw = guideSource
+            ? guideFreeAt(data, c, t, guidesOverride)
+            : childFreeParameter(data, c, t, guidesOverride);
+          const p = projectRaw(raw, freeRaw);
           for (const v of p) if (!Number.isFinite(v)) fail(`raw density point child ${c} k ${k} is not finite`);
           const pf = transformLocalPointToFrame(transportFrame, p);
           const o = (c * ptsPer + k) * 3;
