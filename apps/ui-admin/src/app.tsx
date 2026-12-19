@@ -35,12 +35,8 @@ const adminApolloClient = new ApolloClient({
 export function AdminApp({ router = "memory", initialPath = "/", controlPlaneClient }: AdminAppProps): React.ReactElement {
   const client = useMemo(() => controlPlaneClient ?? createAdminControlPlaneClient({ apolloClient: adminApolloClient }), [controlPlaneClient]);
   const factoryRunTableBaseUrl = import.meta.env["VITE_OPENCLINXR_API_BASE_URL"] ?? "";
-  // U10: room app address for "Try this case in the room". The dev
-  // server defaults to the ui-xr dev port (5173, see README "Run apps");
-  // a production build without the setting passes no address, so no
-  // link is shown.
-  const configuredXrBaseUrl = import.meta.env["VITE_OPENCLINXR_XR_BASE_URL"] ?? "";
-  const xrBaseUrl = configuredXrBaseUrl.trim().length > 0 ? configuredXrBaseUrl : import.meta.env.DEV ? "http://localhost:5173" : "";
+  // U10 room address for "Try this case in the room": dev defaults to the ui-xr dev port (5173), production without the setting passes "".
+  const xrBaseUrl = (import.meta.env["VITE_OPENCLINXR_XR_BASE_URL"] ?? "").trim() || (import.meta.env.DEV ? "http://localhost:5173" : "");
 
   return (
     <ConfigProvider theme={openClinXrAdminTheme}>
@@ -90,9 +86,7 @@ export function AdminApp({ router = "memory", initialPath = "/", controlPlaneCli
                     <RecipeGraphRoute />
                   </Suspense>
                 } />
-                {/* SeedBlueprintWorkbench owns its own factory-run fetch, world-compile wiring,
-                    SeedWorldviewQueue, and snapshot UI. The composition root passes only the
-                    client surface and env-derived config. */}
+                {/* SeedBlueprintWorkbench owns its fetch, wiring and UI; the shell passes client + env config. */}
                 <Route path="/exam-forms" element={
                   <SeedBlueprintWorkbenchProvider controlPlaneClient={client} compileEncounterWorld={compileEncounterWorld} factoryRunTableBaseUrl={factoryRunTableBaseUrl}>
                     <SeedBlueprintWorkbenchUI />
