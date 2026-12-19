@@ -431,6 +431,22 @@ describe("Check the recipe list (F2)", () => {
     renderPage();
     expect((await screen.findAllByText("Test Patient (Patient)")).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("Nurse Joy (Nurse)").length).toBeGreaterThanOrEqual(1);
+    // The nurse's skin param is case-bound but valueless: it reads Not set yet, never blank
+    // (face section unset lines: nurse skin tone + nurse eye colour = 2).
+    const face = screen.getByLabelText("Face and skin");
+    expect(face.textContent?.match(/Not set yet/g)).toHaveLength(2);
+  });
+
+  it("F2b-4: a garment pick resolved to a file path still shows its plain name in the box", async () => {
+    graph = buildGraph({ filled: true });
+    const mpfb = graph.nodes.find((n) => n.stepId === "mpfb_bake")!;
+    const upper = mpfb.params.find((p) => p.dest === "upper_mhclo")!;
+    upper.value = "/cache/garments/toigo_basic_tucked_t-shirt.mhclo";
+    renderPage();
+    await screen.findAllByText("Filled in by AI");
+    await screen.findByLabelText("Edit Top");
+    // Shown value text and the box's selected label are the same words (twice).
+    expect((await screen.findAllByText("Basic tucked t shirt")).length).toBeGreaterThanOrEqual(2);
   });
 
   it("without a model key the button says AI drafting is not set up", async () => {

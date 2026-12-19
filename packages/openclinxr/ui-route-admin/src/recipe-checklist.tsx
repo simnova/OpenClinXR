@@ -152,7 +152,11 @@ function sourceWord(param: RecipeParamView | undefined): string | undefined {
 }
 
 function isSetFromCaseOrPick(param: RecipeParamView | undefined): boolean {
-  return param !== undefined && (param.pick !== undefined || param.origin === "case");
+  if (param === undefined) return false;
+  if (param.pick !== undefined) return true;
+  // A case-bound param whose case value is absent (origin "case", value
+  // null) is NOT set: it must read "Not set yet", never blank.
+  return param.origin === "case" && param.value !== null && param.value !== undefined && param.value !== "";
 }
 
 /** F2b-5: the actor's display name from the compiled graph, when the case carries one. */
@@ -556,22 +560,27 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
     options: ChoiceOption[];
     current: unknown;
     showCurrent?: boolean;
-  }): React.ReactElement => (
-    <Select
-      aria-label={`Edit ${input.label}`}
-      placeholder={`Change ${input.label.toLowerCase()}`}
-      style={{ minWidth: 210 }}
-      // A station default is not a choice anyone made: until the case or
-      // a pick sets this param, the control stays on its placeholder.
-      value={
-        input.showCurrent === true && input.options.some((option) => option.value === input.current)
-          ? (input.current as string)
-          : null
-      }
-      options={dedupeLabels(input.options).map((option) => ({ label: option.label, value: option.value }))}
-      onChange={(value: string) => void writeParam(input.nodeId, input.dest, value)}
-    />
-  );
+  }): React.ReactElement => {
+    // F2b-4: a garment pick the compile resolved to a file path still shows
+    // its plain-name choice in the box (same label as the shown value).
+    const tokenOf = (value: unknown): string | undefined =>
+      typeof value === "string" ? value.split("/").filter((part) => part.length > 0).at(-1)?.replace(/\.mhclo$/i, "") : undefined;
+    const matched =
+      input.options.find((option) => option.value === input.current) ??
+      input.options.find((option) => option.value === tokenOf(input.current));
+    return (
+      <Select
+        aria-label={`Edit ${input.label}`}
+        placeholder={`Change ${input.label.toLowerCase()}`}
+        style={{ minWidth: 210 }}
+        // A station default is not a choice anyone made: until the case or
+        // a pick sets this param, the control stays on its placeholder.
+        value={input.showCurrent === true && matched !== undefined ? (matched.value as string) : null}
+        options={dedupeLabels(input.options).map((option) => ({ label: option.label, value: option.value }))}
+        onChange={(value: string) => void writeParam(input.nodeId, input.dest, value)}
+      />
+    );
+  };
 
   const keepSwitch = (label: string, node: RecipeNode, param: RecipeParamView): React.ReactElement => (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
