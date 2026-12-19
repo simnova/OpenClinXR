@@ -6,7 +6,7 @@
   "counts": {
     "agent-methodology": 118,
     "current-reference": 206,
-    "archive-candidate": 159,
+    "archive-candidate": 160,
     "evidence": 229,
     "temporary": 54,
     "protected-policy": 10,
@@ -5569,6 +5569,13 @@
     },
     {
       "path": "tools/openclinxr/asset-pipeline/hair/hairbox/corpus/NOTICE.md",
+      "authority": "archive-candidate",
+      "agentInstructionWeight": "none",
+      "action": "summarize-before-use",
+      "rationale": "Unclassified Markdown; review before using as instruction."
+    },
+    {
+      "path": "tools/openclinxr/asset-pipeline/hair/render-parity/README.md",
       "authority": "archive-candidate",
       "agentInstructionWeight": "none",
       "action": "summarize-before-use",

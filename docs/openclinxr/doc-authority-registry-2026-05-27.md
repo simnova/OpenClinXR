@@ -12,7 +12,7 @@ Protected-policy files are off-limits to routine agents: do not delete, weaken, 
 
 - agent-memory: 34
 - agent-methodology: 118
-- archive-candidate: 159
+- archive-candidate: 160
 - current-reference: 206
 - decision-record: 53
 - evidence: 229
@@ -433,6 +433,7 @@ These files should be summarized, archived, or explicitly marked historical befo
 - `tools/openclinxr/asset-pipeline/anny/README-rest-skeleton.md` - archive-candidate; Unclassified Markdown; review before using as instruction.
 - `tools/openclinxr/asset-pipeline/hair/hairbox/README.md` - archive-candidate; Unclassified Markdown; review before using as instruction.
 - `tools/openclinxr/asset-pipeline/hair/hairbox/corpus/NOTICE.md` - archive-candidate; Unclassified Markdown; review before using as instruction.
+- `tools/openclinxr/asset-pipeline/hair/render-parity/README.md` - archive-candidate; Unclassified Markdown; review before using as instruction.
 - `tools/openclinxr/asset-pipeline/skin/coherent-normal/README.md` - archive-candidate; Unclassified Markdown; review before using as instruction.
 - `tools/openclinxr/asset-pipeline/trellis/MULTIVIEW-GROK-PACKS.md` - archive-candidate; Unclassified Markdown; review before using as instruction.
 - `tools/openclinxr/hair-groom-2/DESIGN-realism.md` - archive-candidate; Unclassified Markdown; review before using as instruction.
