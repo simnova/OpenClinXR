@@ -48,7 +48,6 @@ type LicensePolicyReport = {
 
 type LicensePolicyContext = {
   iwsdkSharpLibvipsExceptionAllowed?: boolean;
-  iwsdkUikitmlExceptionAllowed?: boolean;
 };
 
 export type LicenceBomPackage = {
@@ -263,24 +262,6 @@ const licenseOverrides: LicenseOverride[] = [
       "node_modules/.pnpm/@pmndrs+uikit-lucide@1.0.78_three@0.184.0/node_modules/@pmndrs/uikit-lucide/LICENSE",
       "https://github.com/pmndrs/uikit/blob/main/LICENSE",
     ],
-  },
-  {
-    // Time-boxed operator exception 2026-11-18 ("Time-boxed exception"): the IWSDK
-    // 1.1.0-rc.2 line pulls @drawcall/uikitml@0.1.8, which carries no licence in npm
-    // metadata, the tarball, the repo, or the GitHub API. Scope is the sidecar only
-    // (via @iwsdk/core / @iwsdk/vite-plugin-dev); remedy is to pin the sidecar back
-    // to the all-MIT 0.4.2 line or replace the dependency. Expires 2026-12-18.
-    name: "@drawcall/uikitml",
-    versions: ["0.1.8"],
-    reportedLicense: "Unknown",
-    effectiveLicense: "APPROVED-SIDECAR-EXCEPTION",
-    reason: "Operator 2026-11-18, asked what should happen: \"Time-boxed exception\". No licence in npm metadata/tarball/repo/GitHub API; pulled by IWSDK 1.1.0-rc.2 (via @iwsdk/core and @iwsdk/vite-plugin-dev) since f0638c7a0. Scope: apps/arena/ui-xr-iwsdk-spike sidecar only, not production. Remedy: pin the sidecar back to the all-MIT 0.4.2 line or replace the dependency. Expires 2026-12-18.",
-    evidence: [
-      "apps/arena/ui-xr-iwsdk-spike/package.json (@iwsdk/core 1.1.0-rc.2, @iwsdk/vite-plugin-dev 1.1.0-rc.2)",
-      "pnpm-lock.yaml (@iwsdk/core@1.1.0-rc.2 and @iwsdk/vite-plugin-dev@1.1.0-rc.2 depend on @drawcall/uikitml 0.1.8)",
-      "https://github.com/drawcall-ai/uikitml/issues/5 (operator's upstream MIT licence request, 2026-11-18)",
-    ],
-    expires: "2026-12-18",
   },
   {
     // Approved 2026-10-20 extension: libvips 1.3.0 only, inside the pre-existing
@@ -501,17 +482,10 @@ async function buildLicensePolicyContext(workspaceRoot: string): Promise<License
   // exception scope itself (same @img/sharp-libvips-* name prefix, same pinned
   // versions, same LGPL-3.0-or-later reported license) is unchanged below.
   const sidecarDevtoolVersion = sidecarPackageJson?.devDependencies?.["@iwsdk/vite-plugin-dev"];
-  const sidecarCoreVersion = sidecarPackageJson?.dependencies?.["@iwsdk/core"];
 
   return {
     iwsdkSharpLibvipsExceptionAllowed:
       typeof sidecarDevtoolVersion === "string" && sidecarDevtoolVersion.length > 0,
-    // Time-boxed uikitml scope: the exception covers uikitml pulled only by the
-    // sidecar's @iwsdk/core / @iwsdk/vite-plugin-dev line, never production use.
-    // Matched by presence; the exact-version pin (0.1.8) does the real scoping.
-    iwsdkUikitmlExceptionAllowed:
-      (typeof sidecarCoreVersion === "string" && sidecarCoreVersion.length > 0)
-      || (typeof sidecarDevtoolVersion === "string" && sidecarDevtoolVersion.length > 0),
   };
 }
 
@@ -539,17 +513,7 @@ function findLicenseOverride(
     && override.reportedLicense === reportedLicense
     && arrayEquals(override.versions, dependency.versions)
     && !isLicenseOverrideExpired(override, now)
-    && timeBoxedScopeAllows(override, context)
   );
-}
-
-// Time-boxed, scope-pinned exceptions (expires set) additionally require their
-// context gate: the exception is recorded for one consumer, not the world.
-function timeBoxedScopeAllows(override: LicenseOverride, context: LicensePolicyContext): boolean {
-  if (override.name === "@drawcall/uikitml") {
-    return context.iwsdkUikitmlExceptionAllowed === true;
-  }
-  return true;
 }
 
 export function isLicenseOverrideExpired(override: LicenseOverride, now: Date): boolean {
