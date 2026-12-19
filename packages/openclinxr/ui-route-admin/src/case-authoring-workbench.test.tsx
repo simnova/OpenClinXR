@@ -166,7 +166,7 @@ describe("CaseAuthoringWorkbench", () => {
     });
     const exportField = screen.getByLabelText<HTMLTextAreaElement>("Exported scenario JSON");
     expect(exportField.value).toContain("Unsaved Proof Title");
-  }, 15_000);
+  });
 
   it("surfaces authored touch-response trace tags for review", () => {
     render(<CaseAuthoringWorkbench initialScenario={edChestPainScenario} />);
