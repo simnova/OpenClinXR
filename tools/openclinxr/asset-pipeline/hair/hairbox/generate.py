@@ -66,6 +66,15 @@ other styles keep the historical lift byte-identical.
   * bun with tie height high / mid / low (bare "bun" uses the style's
     high tie, "top knot" is high), e.g. "long straight light brown hair
     in a low bun"
+Since generate-12 (H6c edges) the gathered guide set drops the generate-11
+short/single fringe guides and instead appends long edge guides rooted in
+the empirical hairline band, the tapered sideburn wedge and the nape edge,
+all running to the tie; guides/children crossing the ear zone are dropped,
+bun children standing off the coil are capped, and the scalp-tint bins
+follow the lowest roots (no canonical-curve clamp). The 1,500 paired
+guides keep their generate-11 points (frozen-grown lift), so crown and
+tail guides are byte-identical to generate-11 for retained guides.
+
 Gathered writer defaults: clump 0.12, frizz 0.0012, 28 points, part_dot
 0.5, width_mul 2.5; under 2,000 guides, under 2 MB. Texture defaults to
 straight and length defaults to long when unstated (the adjustment
@@ -149,7 +158,7 @@ import interpret as interp_mod  # noqa: E402
 import ship_strand_hair as ship  # noqa: E402
 import short_cut as sc  # noqa: E402
 
-GENERATOR_VERSION = "generate-11"
+GENERATOR_VERSION = "generate-12"
 CROP_DESCRIPTION = "short tapered crop with close sides and a short nape"
 
 # Coils composition (A9): the tracked playbook tight-curl parameters are applied
@@ -263,6 +272,23 @@ GATHERED_FINISHING = {
     "ponytail": {"smooth": 25, "clearance_m": 0.0025, "frizz": 0.0012},
     "bun": {"smooth": 0, "clearance_m": 0.0025, "frizz": 0.0012},
 }
+# H6c edge guides (generate-12): additional LONG scalp->tie guides rooted in
+# the hairline band (empirical dh in mm over the pool's own per-azimuth edge,
+# |phi|<=72 deg), the tapered sideburn wedge and the nape edge. They replace
+# the H6b short/single fringe population (5-20 mm flakes that rendered pale,
+# thick and patchy): front-band strands now start at the real hairline and
+# run to the tie like the crown, so their children shade and occlude like
+# the crown beside them. The 1,500 paired guides keep their H6b points
+# (frozen lift, see build_gathered_cxrhair); edge guides are appended.
+GATHERED_EDGE_BANDS = ((0.0, 6.0, 30), (6.0, 14.0, 30), (14.0, 24.0, 20), (24.0, 36.0, 10))
+GATHERED_SIDEBURN_GUIDES = 40
+GATHERED_NAPE_GUIDES = 60
+# Extended short-children guides (generate-12 round 3): evaluated strands
+# from the short controls (roots at the true hairline, tips mid-scalp),
+# extended to the tie like the short controls. Stratified by dh_true (mm
+# over the all-strand root edge): (lo, hi, quota).
+GATHERED_EXTCHILD_BANDS = ((0.0, 5.0, 100), (5.0, 11.0, 80), (11.0, 22.0, 40))
+GATHERED_EAR_CELL_M = 0.003
 _GATHERED_FILLER = {"gathered", "pull", "into", "up"}
 _GATHERED_UNSUPPORTED_TOKENS = {"braid", "braids", "braided", "plait", "plaits", "updo"}
 # Playbook tie kinds per gathered style: kind -> height label.
@@ -1012,7 +1038,10 @@ def resolve_recipe(request):
             "builder": "blender_gathered_nodes",
             "blender_script": "gathered_nodes.py",
             "guide_budget": {"max_guides": GATHERED_MAX_GUIDES, "paired_guides": GATHERED_PAIRED_GUIDES,
-                             "centre_quota": GATHERED_CENTRE_QUOTA, "edge_quota": GATHERED_EDGE_QUOTA},
+                             "centre_quota": GATHERED_CENTRE_QUOTA, "edge_quota": GATHERED_EDGE_QUOTA,
+                             "edge_bands_mm": [list(b) for b in GATHERED_EDGE_BANDS],
+                             "sideburn_guides": GATHERED_SIDEBURN_GUIDES,
+                             "nape_guides": GATHERED_NAPE_GUIDES},
             "child_lift_cap_m": GATHERED_LIFT_CAP_M,
             "hair_tie": "none: the .cxrhair format has no tie object; the bundle every guide "
                         "passes through at the tie disc covers the gather point",
@@ -1169,6 +1198,122 @@ def _strands(pos, off):
             if int(off[i + 1]) - int(off[i]) >= 2]
 
 
+def _ear_zone(triangles, vertices=None):
+    """Ear map in hairbox head-local coords (origin = skull centre, +z front).
+
+    Port of groom.ear_landmarks' excess rule to this frame: 3 mm cells over
+    (y up, z front-back) of max |x| on the head surface; per y-row the skull
+    reference is linear in z between the front (z 30..45 mm) and back
+    (z -36..-24 mm) strips; a cell is ear when it exceeds the reference by
+    >5 mm. `triangles` may be coordinate triangles (N,3,3) or index triangles
+    (N,3) into `vertices` (avatar.intake form). Returns None when there are
+    no triangles (mannequin). The zone records, per side, the ear-cell mask,
+    the reference surface and the ear bbox (y/z edges, metres, relative to
+    the skull centre)."""
+    tris = np.asarray(triangles)
+    if tris.size == 0:
+        return None
+    if tris.ndim == 2:
+        if vertices is None:
+            return None
+        tris = np.asarray(vertices, float)[tris.astype(int)]
+    else:
+        tris = tris.reshape(-1, 3, 3).astype(float)
+    # Barycentric lattice (step 1/4) surface samples, as groom's ear map.
+    lat = [(i / 4.0, j / 4.0) for i in range(5) for j in range(5 - i)]
+    w = np.array([[1.0 - u - v, u, v] for u, v in lat])
+    samples = np.einsum("kj,fjd->fkd", w, tris).reshape(-1, 3)
+    cell = GATHERED_EAR_CELL_M
+    y0, z0 = -0.075, -0.045
+    ny, nz = 32, 32                      # y to +21 mm, z to +51 mm
+    ys = y0 + cell * np.arange(ny)
+    zs = z0 + cell * np.arange(nz)
+    sides = {}
+    for name, sgn in (("L", 1.0), ("R", -1.0)):
+        P = samples[samples[:, 0] * sgn >= 0.040]
+        M = np.full((ny, nz), -np.inf)
+        iy = np.floor((P[:, 1] - y0) / cell).astype(int)
+        iz = np.floor((P[:, 2] - z0) / cell).astype(int)
+        ok = (iy >= 0) & (iy < ny) & (iz >= 0) & (iz < nz)
+        np.maximum.at(M, (iy[ok], iz[ok]), np.abs(P[ok, 0]))
+        zc = zs + cell / 2.0
+        front = (zc >= 0.030) & (zc < 0.045)
+        back = (zc >= -0.036) & (zc < -0.024)
+        fr = np.max(M[:, front], axis=1) if front.any() else np.full(ny, np.nan)
+        bk = np.max(M[:, back], axis=1) if back.any() else np.full(ny, np.nan)
+        zf, zb = float(zc[front].mean()), float(zc[back].mean())
+        with np.errstate(invalid="ignore"):
+            ref = fr[:, None] + (bk - fr)[:, None] * (zc[None, :] - zf) / (zb - zf)
+        row_ok = (ys >= -0.072) & (ys < 0.006)
+        col_ok = (zc >= -0.030) & (zc < 0.024)
+        E = (M - ref > 0.005) & row_ok[:, None] & col_ok[None, :]
+        yy, zz = np.where(E)
+        if len(yy):
+            bbox = (float(ys[yy.min()]), float(ys[yy.max()] + cell),
+                    float(zs[zz.min()]), float(zs[zz.max()] + cell))
+        else:
+            bbox = (0.0, 0.0, 0.0, 0.0)
+        sides[name] = {"E": E, "ref": ref, "bbox": bbox, "sgn": sgn}
+    return {"sides": sides, "ys": ys, "zs": zs, "y0": y0, "z0": z0, "cell": cell}
+
+
+def _dilate(mask, steps=1):
+    for _ in range(steps):
+        out = mask.copy()
+        out[1:, :] |= mask[:-1, :]
+        out[:-1, :] |= mask[1:, :]
+        out[:, 1:] |= mask[:, :-1]
+        out[:, :-1] |= mask[:, 1:]
+        mask = out
+    return mask
+
+
+def _ear_points_mask(points, zone, dilate=1, margin_m=0.003):
+    """True where a point lies in (dilated) ear cells at or beyond the skull
+    reference surface + margin: hair over/in front of the pinna, as opposed
+    to hair on the skull side medial to it."""
+    P = np.asarray(points, float).reshape(-1, 3)
+    out = np.zeros(len(P), bool)
+    if zone is None or len(P) == 0:
+        return out
+    cell = zone["cell"]
+    iy = np.floor((P[:, 1] - zone["y0"]) / cell).astype(int)
+    iz = np.floor((P[:, 2] - zone["z0"]) / cell).astype(int)
+    in_grid = (iy >= 0) & (iy < len(zone["ys"])) & (iz >= 0) & (iz < len(zone["zs"]))
+    for side in zone["sides"].values():
+        E = _dilate(side["E"], dilate) if dilate else side["E"]
+        m = in_grid & (P[:, 0] * side["sgn"] >= 0.040)
+        idx = np.flatnonzero(m)
+        if not len(idx):
+            continue
+        ref = side["ref"][iy[idx], iz[idx]]
+        out[idx] |= E[iy[idx], iz[idx]] & (np.abs(P[idx, 0]) >= ref + margin_m)
+    return out
+
+
+def _sideburn_low_y(z_rel, side):
+    """Lowest allowed sideburn root y (rel skull centre) at front-back z:
+    a diagonal from 6 mm above the ear top at the ear's front edge down to
+    a soft point 28 mm below the ear top, 16 mm in front of that edge."""
+    _y0, y1, _z0, z1 = side["bbox"]
+    t = np.clip((np.asarray(z_rel, float) - z1) / 0.016, 0.0, 1.0)
+    return y1 + 0.006 - 0.034 * t
+
+
+def _sideburn_drop_mask(roots, zone):
+    """Roots in the sideburn block below the tapered diagonal (square tab)."""
+    roots = np.asarray(roots, float).reshape(-1, 3)
+    out = np.zeros(len(roots), bool)
+    if zone is None:
+        return out
+    for side in zone["sides"].values():
+        _y0, y1, _z0, z1 = side["bbox"]
+        m = (roots[:, 0] * side["sgn"] > 0.042) & (roots[:, 2] > z1 - 0.006) \
+            & (roots[:, 2] < z1 + 0.024) & (roots[:, 1] < y1 + 0.004)
+        out |= m & (roots[:, 1] < _sideburn_low_y(roots[:, 2], side) - 0.001)
+    return out
+
+
 def build_gathered_guides(data, head, recipe):
     """Select guides from Blender evaluated strands (pure python, deterministic).
 
@@ -1250,37 +1395,332 @@ def build_gathered_guides(data, head, recipe):
         full = np.vstack([sc, tail[int(tail_pick[c_i])][1:]])
         guides.append(bh.resample(full, points))
         free.append(bh.guide_free_param(full, points, tie_arc))
-    # Short hairline guides legitimately end before the tie; keep their share
-    # of the guide set under the validator's 10% allowance while preserving
-    # azimuth coverage (evenly spaced subset of the shuffled edge pool).
+    n_paired = len(guides)
+    # H6b frozen set (paired + short subset + singles, exactly as generate-11
+    # assembled it): used only to reproduce the generate-11 child lift for the
+    # paired guides, so retained crown/tail guide points stay byte-identical
+    # after finishing. Short/single strands are no longer written as guides.
     short_pool = len(shorts)
+    shorts_all = list(shorts)   # full edge-rooted short controls (extended below)
     if len(shorts) > 90:
         keep_idx = np.linspace(0, len(shorts) - 1, 90).round().astype(int)
         shorts = [shorts[i] for i in sorted(set(int(i) for i in keep_idx))]
+    frozen_guides = list(guides)
+    frozen_free = list(free)
     for extra in (shorts, singles):
         for s in extra:
-            guides.append(bh.resample(s, points))
-            free.append(bh.guide_free_param(s, points, None))
+            frozen_guides.append(bh.resample(s, points))
+            frozen_free.append(bh.guide_free_param(s, points, None))
+    frozen = {"guides": np.array(frozen_guides, dtype=np.float64),
+              "free": np.array(frozen_free, dtype=np.float64),
+              "paired_count": int(n_paired)}
+
+    # --- H6c long edge guides (generate-12) ---
+    # Empirical hairline: per 5-degree azimuth bin, the pool roots' 5th
+    # percentile elevation. dh_emp is metres-over-that-edge along the skull
+    # (x r_y), so the front band is measured against the actor's own roots,
+    # not the canonical curve (whose quota pool was empty on real heads).
+    zone = _ear_zone(getattr(head, "head_triangles", None), getattr(head, "head_vertices", None))
+    bin_idx = np.clip(np.floor((phi + 180.0) / 5.0).astype(int), 0, 71)
+    edge_y = np.full(72, np.nan)
+    for b in range(72):
+        m = bin_idx == b
+        if m.sum() >= 10:
+            edge_y[b] = float(np.percentile(un[m, 1], 5))
+    if np.isnan(edge_y).any():
+        good = np.flatnonzero(~np.isnan(edge_y))
+        edge_y = np.interp(np.arange(72), good, edge_y[good], period=72) \
+            if len(good) else np.zeros(72)
+    dh_emp = (un[:, 1] - edge_y[bin_idx]) * radii[1] * 1000.0
+    # True edge (all evaluated strand roots, 2nd percentile per bin): the
+    # pool strands that end at the tie stop ~20 mm behind it at the front
+    # and short of it at the nape, so dh_true measures against every root.
+    roots_all_st = np.array([s[0] for s in scalp_all]) if scalp_all else np.zeros((0, 3))
+    if len(roots_all_st):
+        u_st0 = roots_all_st / radii
+        un_st0 = u_st0 / np.maximum(np.linalg.norm(u_st0, axis=1, keepdims=True), 1e-12)
+        phi_st0 = np.degrees(np.arctan2(un_st0[:, 0], un_st0[:, 2]))
+        bin_st0 = np.clip(np.floor((phi_st0 + 180.0) / 5.0).astype(int), 0, 71)
+        edge_true = np.full(72, np.nan)
+        for b in range(72):
+            m = bin_st0 == b
+            if m.sum() >= 20:
+                edge_true[b] = float(np.percentile(un_st0[m, 1], 2))
+        if np.isnan(edge_true).any():
+            good = np.flatnonzero(~np.isnan(edge_true))
+            edge_true = np.interp(np.arange(72), good, edge_true[good], period=72) \
+                if len(good) else np.zeros(72)
+    else:
+        edge_true = edge_y.copy()
+    dh_true_pool = (un[:, 1] - edge_true[bin_idx]) * radii[1] * 1000.0
+    chosen_set = set(int(i) for i in chosen)
+    sb_pool_bad = _sideburn_drop_mask(roots, zone)
+    rng_edge = np.random.default_rng(seed + 900002)
+    edge_stats = {"front_bands": {}, "sideburn": 0, "nape": 0, "pool_front_band0_36": 0}
+
+    def _ear_bad_strand(i):
+        return zone is not None and bool(_ear_points_mask(scalp[i], zone).any())
+
+    def _take(cand, quota):
+        cand = [int(i) for i in cand if int(i) not in chosen_set and int(i) not in edge_set]
+        if quota <= 0 or not cand:
+            return []
+        take = rng_edge.choice(np.array(cand), size=min(quota, len(cand)), replace=False)
+        out = [int(i) for i in take]
+        edge_set.update(out)
+        return out
+
+    edge_set = set()
+    edge_picks = []
+    front_pool = np.flatnonzero((np.abs(phi) <= 72.0) & (dh_emp >= 0.0) & (dh_emp < 36.0)
+                                & ~sb_pool_bad)
+    edge_stats["pool_front_band0_36"] = int(len([i for i in front_pool if int(i) not in chosen_set]))
+    for lo, hi, quota in GATHERED_EDGE_BANDS:
+        cand = [int(i) for i in front_pool if lo <= dh_emp[i] < hi and not _ear_bad_strand(int(i))]
+        got = _take(cand, quota)
+        edge_picks.extend(got)
+        edge_stats["front_bands"][f"{lo:g}-{hi:g}mm"] = int(len(got))
+    if zone is not None:
+        cand = []
+        for i in range(len(scalp)):
+            if int(i) in chosen_set or int(i) in edge_set or sb_pool_bad[i]:
+                continue
+            x, y, z = roots[i]
+            for side in zone["sides"].values():
+                _y0, y1, _z0, z1 = side["bbox"]
+                if x * side["sgn"] > 0.042 and z1 - 0.006 < z < z1 + 0.024 and y < y1 + 0.004:
+                    cand.append(i)
+                    break
+        cand = [i for i in cand if not _ear_bad_strand(i)]
+        got = _take(cand, GATHERED_SIDEBURN_GUIDES)
+        edge_picks.extend(got)
+        edge_stats["sideburn"] = int(len(got))
+    cand = [int(i) for i in np.flatnonzero((np.abs(phi) >= 135.0) & (dh_true_pool >= 0.0) & (dh_true_pool < 12.0))
+            if not sb_pool_bad[i] and not _ear_bad_strand(int(i))]
+    got = _take(cand, GATHERED_NAPE_GUIDES)
+    edge_picks.extend(got)
+    edge_stats["nape"] = int(len(got))
+    # Pair edge scalp strands to tail strands the paired selection did not use.
+    if edge_picks:
+        unused_tail = np.array([i for i in range(len(tail)) if i not in set(int(t) for t in tail_pick)],
+                               dtype=np.int64)
+        if not len(unused_tail):
+            raise ValueError("gathered edge guides: no unused tail strands to pair with")
+        e_ends = np.array([scalp[i][-1] for i in edge_picks])
+        e_troots = np.array([tail[i][0] for i in unused_tail])
+        e_cost = np.linalg.norm(e_ends[:, None, :] - e_troots[None, :, :], axis=2)
+        eri, eci = linear_sum_assignment(e_cost)
+        for r_i, c_i in zip(eri, eci):
+            sc = scalp[edge_picks[r_i]]
+            seg = np.linalg.norm(np.diff(sc, axis=0), axis=1)
+            full = np.vstack([sc, tail[int(unused_tail[c_i])][1:]])
+            guides.append(bh.resample(full, points))
+            free.append(bh.guide_free_param(full, points, float(seg.sum())))
+        used_tail = set(int(t) for t in tail_pick) | set(int(unused_tail[c]) for c in eci)
+    else:
+        used_tail = set(int(t) for t in tail_pick)
+
+    # Extended short-control edge guides: the pool strands that end at the
+    # tie stop ~20 mm behind the true hairline (edge-band children follow
+    # the short controls in Blender and end mid-scalp), so the true edge
+    # roots live on the short control strands themselves. Extend each to
+    # the tie along the same slerp Blender used, projected onto the head
+    # mesh, and pair to a spare tail strand. Front-centre candidates first
+    # in case the guide budget truncates the tail of the list.
+    _proj = None
+    if len(getattr(head, "head_vertices", [])) and len(getattr(head, "head_triangles", [])):
+        from scipy.spatial import cKDTree as _KD
+        import evaluate as _ev
+        _V = np.asarray(head.head_vertices, float)
+        _nv = _ev._vertex_normals(_V, np.asarray(head.head_triangles))
+        _tree = _KD(_V)
+
+        def _project(P):
+            _d, _j = _tree.query(P)
+            return _V[_j] + _nv[_j] * 0.0018
+
+    def _extend_short(s):
+        root = s[0]
+        u0 = root / radii
+        n0v = float(np.linalg.norm(u0))
+        if n0v < 1e-9:
+            return None
+        d0 = u0 / n0v
+        tuv = tie_c / radii
+        tu = tuv / np.linalg.norm(tuv)
+        ang = float(np.arccos(np.clip(d0 @ tu, -1.0, 1.0)))
+        if ang < 0.05:
+            return None
+        dt = s[-1] / radii
+        dt = dt / max(float(np.linalg.norm(dt)), 1e-12)
+        t_tip = float(np.clip(np.arccos(np.clip(d0 @ dt, -1.0, 1.0)) / ang, 0.0, 0.9))
+        rem = ang * (1.0 - t_tip) * float(np.mean(radii))
+        nn = int(np.clip(rem / 0.008, 2, 40))
+        ts = np.linspace(t_tip, 1.0, nn + 1)[1:]
+        dirs = (np.sin((1 - ts)[:, None] * ang) * d0 + np.sin(ts[:, None] * ang) * tu) / math.sin(ang)
+        pts = dirs * radii * n0v
+        if _proj is not None:
+            pts = _project(pts)
+        return np.vstack([s, pts])
+
+    ext_cands = []
+    for s in shorts_all:
+        sp = s[0] / radii
+        spn = sp / max(float(np.linalg.norm(sp)), 1e-12)
+        sph = float(np.degrees(np.arctan2(spn[0], spn[2])))
+        if abs(sph) > 115.0:
+            continue
+        if zone is not None and bool(_sideburn_drop_mask(s[0][None, :], zone)[0]):
+            continue
+        ext = _extend_short(s)
+        if ext is None:
+            continue
+        if zone is not None and bool(_ear_points_mask(ext, zone).any()):
+            continue
+        ext_cands.append((abs(sph), ext))
+    ext_cands.sort(key=lambda t: t[0])
+    ext_stats = {"extended_shorts": 0, "front72": 0}
+    spare_tail = np.array([i for i in range(len(tail)) if i not in used_tail], dtype=np.int64)
+    if ext_cands and len(spare_tail):
+        ext_fulls = [e for _p, e in ext_cands]
+        x_ends = np.array([e[-1] for e in ext_fulls])
+        x_troots = np.array([tail[i][0] for i in spare_tail])
+        x_cost = np.linalg.norm(x_ends[:, None, :] - x_troots[None, :, :], axis=2)
+        xri, xci = linear_sum_assignment(x_cost)
+        n_ext = 0
+        for r_i, c_i in zip(xri, xci):
+            if len(guides) >= GATHERED_MAX_GUIDES:
+                break
+            ext = ext_fulls[r_i]
+            seg = np.linalg.norm(np.diff(ext, axis=0), axis=1)
+            full = np.vstack([ext, tail[int(spare_tail[c_i])][1:]])
+            guides.append(bh.resample(full, points))
+            free.append(bh.guide_free_param(full, points, float(seg.sum())))
+            n_ext += 1
+        used_tail.update(int(spare_tail[c]) for c in xci)
+        ext_stats["extended_shorts"] = int(n_ext)
+        ext_stats["front72"] = int(sum(1 for p, _e in ext_cands[:n_ext] if p <= 72.0))
+    edge_stats["extended"] = ext_stats
+
+    # Extended short-children guides: evaluated children of the short
+    # controls root at the true hairline but end mid-scalp. Extend a
+    # stratified sample (by dh over the all-strand root edge) to the tie so
+    # the true front band carries shipped-density roots, like the shipped
+    # nurse's hairline guides. Appended after the short controls; the
+    # 2,000-guide budget truncates from the end of this list first.
+    extc_stats = {"extended_children": 0, "bands": {}}
+    roots_st = np.array([s[0] for s in scalp_all]) if scalp_all else np.zeros((0, 3))
+    if len(roots_st):
+        u_st = roots_st / radii
+        un_st = u_st / np.maximum(np.linalg.norm(u_st, axis=1, keepdims=True), 1e-12)
+        phi_st = np.degrees(np.arctan2(un_st[:, 0], un_st[:, 2]))
+        bin_st = np.clip(np.floor((phi_st + 180.0) / 5.0).astype(int), 0, 71)
+        edge_true = np.full(72, np.nan)
+        for b in range(72):
+            m = bin_st == b
+            if m.sum() >= 20:
+                edge_true[b] = float(np.percentile(un_st[m, 1], 2))
+        if np.isnan(edge_true).any():
+            good = np.flatnonzero(~np.isnan(edge_true))
+            edge_true = np.interp(np.arange(72), good, edge_true[good], period=72) \
+                if len(good) else np.zeros(72)
+        dh_true = (un_st[:, 1] - edge_true[bin_st]) * radii[1] * 1000.0
+        sb_st_bad = _sideburn_drop_mask(roots_st, zone)
+        is_short_child = np.array([np.linalg.norm(s[-1] - tie_c) > 0.030 for s in scalp_all])
+        extc_cands = []
+        for lo, hi, quota in GATHERED_EXTCHILD_BANDS:
+            cand = [int(i) for i in np.flatnonzero(is_short_child & (np.abs(phi_st) <= 80.0)
+                                                   & (dh_true >= lo) & (dh_true < hi) & ~sb_st_bad)]
+            if cand and quota > 0:
+                take = rng_edge.choice(np.array(cand), size=min(quota, len(cand)), replace=False)
+                got = [int(i) for i in take]
+            else:
+                got = []
+            extc_stats["bands"][f"{lo:g}-{hi:g}mm"] = int(len(got))
+            extc_cands.extend(got)
+        extc_fulls = []
+        for i in extc_cands:
+            ext = _extend_short(scalp_all[i])
+            if ext is None:
+                continue
+            if zone is not None and bool(_ear_points_mask(ext, zone).any()):
+                continue
+            extc_fulls.append(ext)
+        spare_tail = np.array([i for i in range(len(tail)) if i not in used_tail], dtype=np.int64)
+        if extc_fulls and len(spare_tail):
+            x_ends = np.array([e[-1] for e in extc_fulls])
+            x_troots = np.array([tail[i][0] for i in spare_tail])
+            x_cost = np.linalg.norm(x_ends[:, None, :] - x_troots[None, :, :], axis=2)
+            xri, xci = linear_sum_assignment(x_cost)
+            for r_i, c_i in zip(xri, xci):
+                if len(guides) >= GATHERED_MAX_GUIDES:
+                    break
+                ext = extc_fulls[r_i]
+                seg = np.linalg.norm(np.diff(ext, axis=0), axis=1)
+                full = np.vstack([ext, tail[int(spare_tail[c_i])][1:]])
+                guides.append(bh.resample(full, points))
+                free.append(bh.guide_free_param(full, points, float(seg.sum())))
+                extc_stats["extended_children"] += 1
+    edge_stats["extended_children"] = extc_stats
     guides = np.array(guides, dtype=np.float64)
     free = np.array(free, dtype=np.float64)
+
+    # Drop paired/edge guides whose resampled path crosses the ear zone,
+    # whose root sits in the square sideburn block below the taper diagonal,
+    # or whose nape root hangs more than 3 mm below the true nape edge
+    # (the protruding root segments that read as a pale nape fringe).
+    dropped_ear = dropped_sideburn = dropped_nape = 0
+    retained_paired = list(range(n_paired))
+    if zone is not None and len(guides):
+        ear_hit = _ear_points_mask(guides.reshape(-1, 3), zone, dilate=4, margin_m=0.0015).reshape(len(guides), -1).any(axis=1)
+        sb_hit = _sideburn_drop_mask(guides[:, 0], zone)
+        gu = guides[:, 0] / radii
+        gun = gu / np.maximum(np.linalg.norm(gu, axis=1, keepdims=True), 1e-12)
+        gphi = np.degrees(np.arctan2(gun[:, 0], gun[:, 2]))
+        gbin = np.clip(np.floor((gphi + 180.0) / 5.0).astype(int), 0, 71)
+        gdh_true = (gun[:, 1] - edge_true[gbin]) * radii[1] * 1000.0
+        nape_hit = (np.abs(gphi) > 115.0) & (gdh_true < -3.0)
+        drop = ear_hit | sb_hit | nape_hit
+        dropped_ear = int((ear_hit & (np.arange(len(guides)) < n_paired)).sum())
+        dropped_sideburn = int((sb_hit & ~ear_hit & (np.arange(len(guides)) < n_paired)).sum())
+        dropped_nape = int((nape_hit & ~ear_hit & ~sb_hit & (np.arange(len(guides)) < n_paired)).sum())
+        retained_paired = [i for i in range(n_paired) if not drop[i]]
+        guides = guides[~drop]
+        free = free[~drop]
+    frozen["paired_indices"] = np.array(retained_paired, dtype=np.int64)
     stats = {
         "scalp_pool": int(len(scalp_all)), "scalp_pool_full": int(scalp_pool_full),
         "tail_pool": int(len(tail)),
-        "short_guides": int(len(shorts)), "short_pool": int(short_pool),
-        "single_guides": int(len(singles)),
+        "short_guides": 0, "short_pool": int(short_pool),
+        "single_guides": 0,
         "paired_guides": int(len(ri)), "total_guides": int(len(guides)),
         "centre_quota_pool": int(len(centre_pool)), "edge_quota_pool": int(len(edge_pool)),
         "pair_dist_mm_median": float(np.median(pair_dist) * 1000.0),
         "pair_dist_mm_p90": float(np.percentile(pair_dist, 90) * 1000.0),
         "points": int(points),
+        "edge_guides": edge_stats,
+        "dropped_ear_paired": int(dropped_ear),
+        "dropped_sideburn_paired": int(dropped_sideburn),
+        "dropped_nape_low_paired": int(dropped_nape),
+        "retained_paired": int(len(retained_paired)),
+        "frozen_guides": int(len(frozen["guides"])),
     }
     if len(guides) > GATHERED_MAX_GUIDES:
         raise ValueError(f"gathered guides {len(guides)} exceed budget {GATHERED_MAX_GUIDES}")
-    return guides, free, stats
+    return guides, free, stats, frozen
 
 
-def build_gathered_cxrhair(recipe, head, path, guides, free):
-    """Write a gathered .cxrhair from selected guides (shared writer, capped lift)."""
+def build_gathered_cxrhair(recipe, head, path, guides, free, frozen=None):
+    """Write a gathered .cxrhair from selected guides (shared writer, capped lift).
+
+    `guides` are the final guides (retained paired first, then edge guides).
+    When `frozen` (the generate-11 guide set from build_gathered_guides) is
+    given, the capped child lift for the retained paired guides is recomputed
+    from the frozen set and its generate-11 children, so those guide points
+    are byte-identical to the generate-11 build after finishing; edge-guide
+    rows take the lift computed against the final children. Children whose
+    reconstructed points cross the ear zone (or, for the bun, stand off the
+    coil surface) are dropped before writing."""
     clump = float(recipe["overrides"].get("clump", 0.12))
     frizz_base = float(recipe["overrides"].get("frizz", 0.0012))
     width_mul = float(recipe["overrides"].get("width_mul", 1.0))
@@ -1288,6 +1728,7 @@ def build_gathered_cxrhair(recipe, head, path, guides, free):
     radii = np.asarray(head.radii, float)
     canon = hg.SKULL_RADII
     scale = radii / canon
+    frizz = frizz_base * float(scale.mean())
     children = max(int(l["strands"]) for l in recipe["lods"] if not l.get("guides_only"))
     rng = np.random.default_rng(int(recipe["seed"]))
     # Bun tips must stay tucked inside the coil: full length jitter puts
@@ -1296,7 +1737,37 @@ def build_gathered_cxrhair(recipe, head, path, guides, free):
     _lj = 0.05 if recipe["style"] == "bun" else 0.15
     kids = bh.build_children(guides, children, rng, _lj, part_dot=part_dot,
                              layout="hull", centre=(0.0, 0.0, 0.0))
-    lods = hb.lod_table(recipe["lods"], children, len(guides))
+    edge_filter = {"children_in": int(len(kids)), "dropped_ear": 0, "dropped_bun_flyaway": 0}
+    zone = _ear_zone(getattr(head, "head_triangles", None), getattr(head, "head_vertices", None))
+    child_pts = None
+    if zone is not None and kids:
+        child_pts = bh.children_points(guides, kids, np.linspace(0.0, 1.0, 17), clump, frizz)
+        # Stronger than the guide test (dilate 5, margin 1.5 mm beyond the
+        # skull reference): finishing (smooth + skin lift) moves guide
+        # points by up to ~2.5 mm after this, and hair on the pinna sits
+        # 5+ mm beyond the reference, so a small margin catches it.
+        bad = _ear_points_mask(child_pts.reshape(-1, 3), zone, dilate=5, margin_m=0.0015).reshape(len(kids), -1).any(axis=1)
+        edge_filter["dropped_ear"] = int(bad.sum())
+        kids = [k for k, b in zip(kids, bad) if not b]
+        child_pts = child_pts[~bad] if len(child_pts) else child_pts
+    if recipe["style"] == "bun" and kids:
+        tail_mask = np.asarray(free) > 0.02
+        tail_pts = guides[tail_mask]
+        if len(tail_pts):
+            bun_centre = np.median(tail_pts, axis=0)
+            bun_r = float(np.percentile(np.linalg.norm(tail_pts - bun_centre, axis=1), 99.0)) + 0.004
+            if child_pts is None:
+                child_pts = bh.children_points(guides, kids, np.linspace(0.0, 1.0, 17), clump, frizz)
+            d = np.linalg.norm(child_pts - bun_centre, axis=2)
+            # t>=0.8125 only: earlier samples are still on the scalp arc
+            # from front roots, legitimately far from the bun centre.
+            bad = (d[:, 13:] > bun_r).any(axis=1)
+            edge_filter["dropped_bun_flyaway"] = int(bad.sum())
+            edge_filter["bun_centre_m"] = [float(v) for v in bun_centre]
+            edge_filter["bun_radius_cap_m"] = float(bun_r)
+            kids = [k for k, b in zip(kids, bad) if not b]
+    edge_filter["children_out"] = int(len(kids))
+    lods = hb.lod_table(recipe["lods"], len(kids), len(guides))
     area_ratio = (radii[0] * radii[1] + radii[1] * radii[2] + radii[0] * radii[2]) / \
                  (canon[0] * canon[1] + canon[1] * canon[2] + canon[0] * canon[2])
     budget_comp = float(np.clip(40000.0 / children, 1.0, 2.5))
@@ -1310,21 +1781,32 @@ def build_gathered_cxrhair(recipe, head, path, guides, free):
         hg.HAIRLINE_K = float(np.clip(canon[1] / radii[1], 0.7, 1.45))
     else:
         hg.HAIRLINE_K = 1.0
-    tint_margin = hg.STYLES[recipe["style"]].get("tint_margin", 0.03)
-    hl = hg.hairline_bins(sk, guides[:, 0], margin=tint_margin)
-    # No tint shading without strands: clamp front+temple+behind-ear bins to
-    # the hairline curve (tint then stops at the roots; cf. the H4 front clamp).
-    for b in range(len(hl)):
-        centre = -np.pi + (b + 0.5) * 2 * np.pi / len(hl)
-        if abs(np.degrees(centre)) <= 120.0:
-            hl[b] = max(hl[b], float(hg.hairline_at(centre)) + 0.02 - tint_margin)
-    frizz = frizz_base * float(scale.mean())
+    # Scalp-tint sentinel (generate-12 round 3): hl = -2 in every bin, the
+    # shipped short-family convention. The renderer then (a) shades the
+    # scalp from the roots themselves (rootCoverage tint reaches exactly
+    # the grown roots, no forehead band and no untinted root band) and
+    # (b) hairlineDensity = 1 everywhere, so front-band children draw at
+    # full length instead of 6% stubs: the generate-11 clamped bins sat
+    # above this actor's roots and truncated the whole front band to
+    # pale, sparse stubs. Long edge guides now cover the band like the
+    # crown, so full-length children are the wanted draw.
+    hl = np.full(16, -2.0)
     lift_stats = {"points_lifted": 0}
     if len(head.head_triangles):
         before = guides.copy()
         guides, nlift = hb.lift_guides_off_mesh(
             guides, kids, clump, frizz, head.head_vertices, head.head_triangles, head.neck_y,
             max_total_lift_m=GATHERED_LIFT_CAP_M, spread="mean")
+        if frozen is not None:
+            rng0 = np.random.default_rng(int(recipe["seed"]))
+            kids0 = bh.build_children(frozen["guides"], children, rng0, _lj, part_dot=part_dot,
+                                      layout="hull", centre=(0.0, 0.0, 0.0))
+            lifted0, _nl0 = hb.lift_guides_off_mesh(
+                frozen["guides"].copy(), kids0, clump, frizz, head.head_vertices,
+                head.head_triangles, head.neck_y,
+                max_total_lift_m=GATHERED_LIFT_CAP_M, spread="mean")
+            keep_rows = lifted0[np.asarray(frozen["paired_indices"], dtype=np.int64)]
+            guides[:len(keep_rows)] = keep_rows
         disp = np.linalg.norm(guides - before, axis=2) * 1000.0
         crown = (before[:, :, 1] > 0.03) & (before[:, :, 2] > 0.0)
         cd = disp[crown] if crown.any() else disp.reshape(-1)
@@ -1336,8 +1818,8 @@ def build_gathered_cxrhair(recipe, head, path, guides, free):
     bh.write_cxrhair(path, guides, kids, lods, width, 0.3, clump, frizz, (sk, hl, 0.9), free=free)
     intent = {"style": recipe["style"], "tie_u": list(recipe["tie_u"]),
               "bun": recipe["style"] == "bun", "builder": "blender_gathered_nodes"}
-    return {"guides": int(len(guides)), "children": int(children), "lods": lods,
-            "radii": radii, "intent": intent, "lift": lift_stats}
+    return {"guides": int(len(guides)), "children": int(len(kids)), "lods": lods,
+            "radii": radii, "intent": intent, "lift": lift_stats, "edge_filter": edge_filter}
 
 
 def generate(request_path, out_dir):
@@ -1372,11 +1854,12 @@ def generate(request_path, out_dir):
             with tempfile.TemporaryDirectory(prefix="gathered-blender-") as workdir:
                 _npz, meta, blog = _run_gathered_blender(recipe, avatar_path, workdir, head=head)
                 gdata = np.load(_npz)
-                guides, free, gstats = build_gathered_guides(gdata, head, recipe)
-                built = build_gathered_cxrhair(recipe, head, raw_path, guides, free)
+                guides, free, gstats, frozen = build_gathered_guides(gdata, head, recipe)
+                built = build_gathered_cxrhair(recipe, head, raw_path, guides, free, frozen=frozen)
             build_params = {"builder": "blender_gathered_nodes", "blender_meta": _jsonable(meta),
                             "blender_log": blog, "guide_selection": _jsonable(gstats),
                             "lift": _jsonable(built.get("lift")),
+                            "edge_filter": _jsonable(built.get("edge_filter")),
                             "built_radii_m": _jsonable(built["radii"]),
                             "intent": _jsonable(built.get("intent"))}
             # Fail closed before finishing if the tail/coil does not
