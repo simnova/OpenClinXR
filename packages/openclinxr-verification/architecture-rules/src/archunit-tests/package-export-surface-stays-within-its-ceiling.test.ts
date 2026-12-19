@@ -27,6 +27,9 @@ import {
  * Hair landing (2026-12-18) raised xr-scene 44 → 45 for `caseHairPigmentForActor` on
  * `./strand-hair`, imported by `@openclinxr/xr-asset-loading` (generated-loaders.ts) to pass
  * the case's hair pigment to the strand loader.
+ * S1 hair station (2026-12-19) raised factory-stations 42 → 44 for `planHairGenerate` +
+ * `runHairGenerate`, imported by `tools/openclinxr/asset-pipeline/hair/hair-station-cli.ts`
+ * (outside the package) as the one-command hair_generate CLI.
  * Surface S4 (2026-12-18) then split rest's scenario-promotion harness (12 names, 756 src
  * lines) into the new `@openclinxr/rest-promotion-harness` side-car: rest 99 → 87, harness
  * ceiling 12. Surface S6 (2026-12-18) split xr-humanoid-animation's evidence writers
@@ -82,7 +85,7 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // ./recipe-graph, consumed outside the package by the recipe tools
   // (tools/openclinxr/recipe-graph/types.ts) for saved-case pick metadata.
   "@openclinxr/factory-station-core": 40,
-  "@openclinxr/factory-stations": 42,
+  "@openclinxr/factory-stations": 44,
   // 38 -> 41 on 2026-12-19 (U5): FacultyScenarioCaseDocument + Query/Variables
   // published from ./client, consumed outside the package by
   // @openclinxr/ui-route-shared's admin client (getFacultyScenarioCase).
