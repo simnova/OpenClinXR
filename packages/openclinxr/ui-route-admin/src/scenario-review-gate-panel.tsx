@@ -386,12 +386,13 @@ export function ScenarioReviewGatePanel({
   const openDecisionNames = SCENARIO_REVIEW_RECORDABLE_DIMENSIONS
     .filter((dimension) => gateDisplays[dimension] !== "approved")
     .map((dimension) => formatPlainLabel(dimension));
-  const tryCaseInRoomUrl = facultyReviewComplete ? buildTryCaseInRoomUrl(xrBaseUrl, scenario.scenarioId) : null;
+  // The labels alone do not prove current decisions: wait for the history.
+  const tryCaseInRoomUrl = facultyReviewComplete && history !== null ? buildTryCaseInRoomUrl(xrBaseUrl, scenario.scenarioId) : null;
   const facultyReviewStatusText = facultyReviewComplete
     ? assetsNotPrepared === true
       ? tryCaseInRoomUrl !== null
         ? "Faculty review complete. You can try the case now with a stand-in patient and room; the team still has to prepare the real ones."
-        : "Faculty review complete. The team still has to prepare the real ones."
+        : "Faculty review complete. The team still has to prepare the patient's appearance and the room."
       : "Faculty review complete."
     : `Faculty review not complete: ${openDecisionNames.join(", ")}.`;
 

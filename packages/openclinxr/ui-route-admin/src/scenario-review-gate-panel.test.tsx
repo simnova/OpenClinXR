@@ -206,7 +206,7 @@ describe("ScenarioReviewGatePanel", () => {
     );
 
     expect(await screen.findByText(
-      "Faculty review complete. The team still has to prepare the real ones.",
+      "Faculty review complete. The team still has to prepare the patient's appearance and the room.",
     )).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Try this case in the room" })).not.toBeInTheDocument();
     expect(screen.queryByText(/VITE_/)).not.toBeInTheDocument();
@@ -281,7 +281,7 @@ describe("ScenarioReviewGatePanel", () => {
       />,
     );
 
-    expect(await screen.findByText("Faculty review complete. The team still has to prepare the real ones.")).toBeInTheDocument();
+    expect(await screen.findByText("Faculty review complete. The team still has to prepare the patient's appearance and the room.")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Try this case in the room" })).not.toBeInTheDocument();
     expect(screen.queryByText(/You can try the case now/)).not.toBeInTheDocument();
   });

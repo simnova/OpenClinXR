@@ -245,14 +245,17 @@ function sameScenarioContent(a: Scenario, b: Scenario): boolean {
 
 /**
  * U10: a reopened approved case saves as a new draft version (new
- * version number, draft status, decisions reset) even when nothing
+ * version number, draft status, decisions and stage reset) even when nothing
  * changed. The saved fork counts as the same case only when every
  * other field is unchanged.
  */
 function sameScenarioContentExceptFork(a: Scenario, b: Scenario): boolean {
   const withoutForkFields = (scenario: Scenario): Record<string, unknown> => {
-    const { version: _version, status: _status, review: _review, ...rest } = scenario;
-    return rest;
+    const { version: _version, status: _status, review: _review, governance, ...rest } = scenario;
+    const governanceFacts: Record<string, unknown> = { ...governance };
+    delete governanceFacts["validationStage"];
+    delete governanceFacts["validationStageBasis"];
+    return { ...rest, governance: governanceFacts };
   };
   return canonicalJson(withoutForkFields(a)) === canonicalJson(withoutForkFields(b));
 }

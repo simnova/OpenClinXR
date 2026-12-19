@@ -251,6 +251,22 @@ describe("new case model", () => {
     expect(edited.review).toEqual(loaded.review);
   });
 
+  it("starts the new draft at stage 0, without the approved version's basis", () => {
+    const base = loadedEdDraft();
+    const loaded = {
+      ...base,
+      version: 1,
+      status: "approved",
+      review: { clinical: "approved", psychometric: "approved", legal: "approved", simulationQa: "approved" },
+      governance: { ...base.governance, validationStage: "stage_1_expert_reviewed", validationStageBasis: { from: "reviews" } },
+    } as unknown as Scenario;
+    const edited = applyNewCaseAnswersToScenario(loaded, answersFromLoaded(loaded, {}));
+
+    expect(edited.governance.validationStage).toBe("stage_0_synthetic_draft");
+    expect(edited.governance).not.toHaveProperty("validationStageBasis");
+    expect(loaded.governance.validationStage).toBe("stage_1_expert_reviewed");
+  });
+
   it("starts a new draft version instead of saving over an approved case", () => {
     const loaded: Scenario = {
       ...loadedEdDraft(),
@@ -267,6 +283,7 @@ describe("new case model", () => {
     expect(edited).toEqual({
       ...loaded,
       title: "New draft from the approved case",
+      governance: { ...loaded.governance, validationStage: "stage_0_synthetic_draft" },
       version: 2,
       status: "draft",
       review: { clinical: "draft", psychometric: "draft", legal: "draft", simulationQa: "draft" },

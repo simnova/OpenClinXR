@@ -1582,6 +1582,12 @@ export function applyNewCaseAnswersToScenario(base: Scenario, answers: NewCaseAn
     merged.version = base.version + 1;
     merged.status = "draft";
     merged.review = { clinical: "draft", psychometric: "draft", legal: "draft", simulationQa: "draft" };
+    // The stage and its basis were earned by the approved version. The server
+    // strips them from a new draft, so sending them reads as a failed save.
+    const governance: Scenario["governance"] & { validationStageBasis?: unknown } = { ...merged.governance };
+    delete governance.validationStageBasis;
+    governance.validationStage = "stage_0_synthetic_draft";
+    merged.governance = governance;
   } else {
     merged.version = base.version;
     merged.status = base.status;

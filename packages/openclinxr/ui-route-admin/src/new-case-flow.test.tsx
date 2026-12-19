@@ -394,6 +394,7 @@ describe("NewCaseFlow", () => {
     expect(sent).toEqual({
       ...loaded,
       title: "ED chest pain, new draft from approved",
+      governance: { ...loaded.governance, validationStage: "stage_0_synthetic_draft" },
       version: 2,
       status: "draft",
       review: { clinical: "draft", psychometric: "draft", legal: "draft", simulationQa: "draft" },
