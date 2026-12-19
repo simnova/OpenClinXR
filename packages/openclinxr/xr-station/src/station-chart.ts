@@ -58,7 +58,7 @@ export type ResolvedChartFields = {
  */
 /** U7: the resolved case a caller already holds; its patient opening is the chart's chief concern. */
 export type ChartScenarioInput = {
-  actors?: ReadonlyArray<{ role?: string | null | undefined; openingUtterance?: string | null | undefined }> | null | undefined;
+  actors?: ReadonlyArray<{ actorId?: string | null | undefined; role?: string | null | undefined; displayName?: string | null | undefined; openingUtterance?: string | null | undefined }> | null | undefined;
 };
 
 export function resolveChartFieldsForScenario(
