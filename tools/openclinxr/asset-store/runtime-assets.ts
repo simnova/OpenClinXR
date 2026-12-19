@@ -124,13 +124,19 @@ export function gitBlobOf(bytes: Buffer): string {
   return createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
 }
 
+/** `repo` names the repository, so drop the GIT_DIR and index a git hook exports for another one. */
+function envOutsideHook(): NodeJS.ProcessEnv {
+  const { GIT_DIR: _dir, GIT_WORK_TREE: _tree, GIT_INDEX_FILE: _index, GIT_PREFIX: _prefix, ...rest } = process.env;
+  return rest;
+}
+
 function git(repo: string, args: string[], opts: { env?: NodeJS.ProcessEnv; input?: string } = {}): Buffer {
   return execFileSync("git", args, {
     cwd: repo,
     maxBuffer: 1 << 30,
     stdio: ["pipe", "pipe", "pipe"],
     ...(opts.input === undefined ? {} : { input: opts.input }),
-    env: { ...process.env, ...opts.env },
+    env: { ...envOutsideHook(), ...opts.env },
   });
 }
 
