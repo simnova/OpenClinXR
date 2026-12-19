@@ -206,8 +206,84 @@ describe("ScenarioReviewGatePanel", () => {
     );
 
     expect(await screen.findByText(
-      "Faculty review complete. The patient's appearance and the room still have to be prepared by the team before students can meet this patient.",
+      "Faculty review complete. The team still has to prepare the real ones.",
     )).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Try this case in the room" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/VITE_/)).not.toBeInTheDocument();
+  });
+
+  it("links to the room and says the case can be tried with stand-ins when review is complete and a room address is set", async () => {
+    const complete = {
+      ...baseScenario,
+      review: { clinical: "approved", psychometric: "approved", legal: "approved", simulationQa: "approved" },
+    } as unknown as AdminScenario;
+    const history = vi.fn(async () => [
+      "clinical",
+      "psychometric",
+      "legal",
+      "simulationQa",
+    ].map((reviewerRole) => ({
+      scenarioId: complete.scenarioId,
+      version: 1,
+      reviewerRole,
+      reviewerId: `admin_${reviewerRole}_reviewer`,
+      decision: "APPROVED",
+      comments: `${reviewerRole} decision recorded.`,
+      evidenceRefs: ["authoredContentIdentity:serveridentity1"],
+      reviewedAt: "2026-05-04T09:00:00.000Z",
+    })));
+    render(
+      <ScenarioReviewGatePanel
+        scenario={complete}
+        assetsNotPrepared
+        xrBaseUrl="http://localhost:5173"
+        submitScenarioReview={vi.fn() as never}
+        listScenarioReviewDecisions={history as never}
+      />,
+    );
+
+    expect(await screen.findByText(
+      "Faculty review complete. You can try the case now with a stand-in patient and room; the team still has to prepare the real ones.",
+    )).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: "Try this case in the room" });
+    expect(link).toHaveAttribute("href", "http://localhost:5173/?scenarioId=peds_asthma_parent_anxiety_v1");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link.getAttribute("rel")).toContain("noopener");
+  });
+
+  it("shows no room link and leaves out the trying sentence when the room address is not http or https", async () => {
+    const complete = {
+      ...baseScenario,
+      review: { clinical: "approved", psychometric: "approved", legal: "approved", simulationQa: "approved" },
+    } as unknown as AdminScenario;
+    const history = vi.fn(async () => [
+      "clinical",
+      "psychometric",
+      "legal",
+      "simulationQa",
+    ].map((reviewerRole) => ({
+      scenarioId: complete.scenarioId,
+      version: 1,
+      reviewerRole,
+      reviewerId: `admin_${reviewerRole}_reviewer`,
+      decision: "APPROVED",
+      comments: `${reviewerRole} decision recorded.`,
+      evidenceRefs: ["authoredContentIdentity:serveridentity1"],
+      reviewedAt: "2026-05-04T09:00:00.000Z",
+    })));
+    render(
+      <ScenarioReviewGatePanel
+        scenario={complete}
+        assetsNotPrepared
+        xrBaseUrl="ftp://rooms.example.org"
+        submitScenarioReview={vi.fn() as never}
+        listScenarioReviewDecisions={history as never}
+      />,
+    );
+
+    expect(await screen.findByText("Faculty review complete. The team still has to prepare the real ones.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Try this case in the room" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/You can try the case now/)).not.toBeInTheDocument();
   });
 
   it("says only that faculty review is complete when all four decisions are current and assets are ready", async () => {
@@ -241,6 +317,44 @@ describe("ScenarioReviewGatePanel", () => {
 
     expect(await screen.findByText("Faculty review complete.")).toBeInTheDocument();
     expect(screen.queryByText(/still have to be prepared by the team/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Try this case in the room" })).not.toBeInTheDocument();
+  });
+
+  it("links to the room when review is complete even though the real assets are ready", async () => {
+    const complete = {
+      ...baseScenario,
+      review: { clinical: "approved", psychometric: "approved", legal: "approved", simulationQa: "approved" },
+    } as unknown as AdminScenario;
+    const history = vi.fn(async () => [
+      "clinical",
+      "psychometric",
+      "legal",
+      "simulationQa",
+    ].map((reviewerRole) => ({
+      scenarioId: complete.scenarioId,
+      version: 1,
+      reviewerRole,
+      reviewerId: `admin_${reviewerRole}_reviewer`,
+      decision: "APPROVED",
+      comments: `${reviewerRole} decision recorded.`,
+      evidenceRefs: ["authoredContentIdentity:serveridentity1"],
+      reviewedAt: "2026-05-04T09:00:00.000Z",
+    })));
+    render(
+      <ScenarioReviewGatePanel
+        scenario={complete}
+        assetsNotPrepared={false}
+        xrBaseUrl="https://rooms.example.org/xr/"
+        submitScenarioReview={vi.fn() as never}
+        listScenarioReviewDecisions={history as never}
+      />,
+    );
+
+    expect(await screen.findByText("Faculty review complete.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Try this case in the room" })).toHaveAttribute(
+      "href",
+      "https://rooms.example.org/xr/?scenarioId=peds_asthma_parent_anxiety_v1",
+    );
   });
 
   it("names the open decisions when faculty review is not complete", async () => {
@@ -269,6 +383,8 @@ describe("ScenarioReviewGatePanel", () => {
 
     expect(await screen.findByText("Faculty review not complete: Psychometric, Legal, Simulation QA.")).toBeInTheDocument();
     expect(screen.queryByText(/Faculty review complete\./)).not.toBeInTheDocument();
+    expect(screen.getByText("You can try this case in the room after faculty review.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Try this case in the room" })).not.toBeInTheDocument();
   });
 
   it("says approvals have no recorded decision when gates are approved but no decision record exists", async () => {

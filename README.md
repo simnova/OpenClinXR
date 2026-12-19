@@ -107,6 +107,8 @@ pnpm --filter @openclinxr/ui-admin dev:portless   # default port 5174
 pnpm --filter @openclinxr/ui-xr dev:portless      # default port 5173
 ```
 
+`VITE_OPENCLINXR_XR_BASE_URL` sets the room address behind “Try this case in the room” in admin (http/https only, case id appended as `?scenarioId=`); without it the admin dev server uses `http://localhost:5173` and a production build shows no link — set it the same way as `VITE_OPENCLINXR_API_BASE_URL`.
+
 Arena / tooling (optional):
 
 ```bash

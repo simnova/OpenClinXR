@@ -35,6 +35,12 @@ const adminApolloClient = new ApolloClient({
 export function AdminApp({ router = "memory", initialPath = "/", controlPlaneClient }: AdminAppProps): React.ReactElement {
   const client = useMemo(() => controlPlaneClient ?? createAdminControlPlaneClient({ apolloClient: adminApolloClient }), [controlPlaneClient]);
   const factoryRunTableBaseUrl = import.meta.env["VITE_OPENCLINXR_API_BASE_URL"] ?? "";
+  // U10: room app address for "Try this case in the room". The dev
+  // server defaults to the ui-xr dev port (5173, see README "Run apps");
+  // a production build without the setting passes no address, so no
+  // link is shown.
+  const configuredXrBaseUrl = import.meta.env["VITE_OPENCLINXR_XR_BASE_URL"] ?? "";
+  const xrBaseUrl = configuredXrBaseUrl.trim().length > 0 ? configuredXrBaseUrl : import.meta.env.DEV ? "http://localhost:5173" : "";
 
   return (
     <ConfigProvider theme={openClinXrAdminTheme}>
@@ -56,7 +62,7 @@ export function AdminApp({ router = "memory", initialPath = "/", controlPlaneCli
             <Content className="admin-content">
               <Routes>
                 <Route path="/" element={<WorkbenchOverview routes={adminWorkbenchRoutes} gates={adminPublicationGates} />} />
-                <Route path="/authoring/new" element={<NewCaseFlow apiClient={client} />} />
+                <Route path="/authoring/new" element={<NewCaseFlow apiClient={client} xrBaseUrl={xrBaseUrl} />} />
                 <Route path="/authoring" element={<AdvancedAuthoringRoute apiClient={client} />} />
                 <Route path="/scenarios" element={
                   <ScenarioBankWorkbenchProvider controlPlaneClient={client}>
@@ -65,7 +71,7 @@ export function AdminApp({ router = "memory", initialPath = "/", controlPlaneCli
                 } />
                 <Route path="/scenarios/:scenarioId" element={
                   <ScenarioDetailWorkbenchProvider controlPlaneClient={client}>
-                    <ScenarioDetailWorkbenchUI />
+                    <ScenarioDetailWorkbenchUI xrBaseUrl={xrBaseUrl} />
                   </ScenarioDetailWorkbenchProvider>
                 } />
                 <Route path="/reviews" element={

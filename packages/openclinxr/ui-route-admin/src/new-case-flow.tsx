@@ -8,6 +8,7 @@ import type { Scenario } from "@openclinxr/shared-schemas";
 import { Alert, Button, Card, Input, InputNumber, Modal, Select, Space, Steps, Typography } from "antd";
 import { type ReactElement, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { buildTryCaseInRoomUrl, isApprovedAndCompleteScenario } from "./try-case-in-room.js";
 import { extractScenario, extractScenarioList } from "./case-authoring-io.js";
 import { scenarioToFormValues, validateScenarioDraft } from "./case-authoring-model.js";
 import type { CaseAuthoringApiClient } from "./case-authoring-workbench.js";
@@ -52,6 +53,12 @@ export type NewCaseFlowProps = {
   apiClient?: CaseAuthoringApiClient;
   /** Optional case to start from (for example a resumed draft). */
   initialScenario?: Scenario;
+  /**
+   * U10: room app address supplied by the app shell (apps/ui-admin reads
+   * the setting). The saved-case view links to the room only for a case
+   * that is approved and complete.
+   */
+  xrBaseUrl?: string | undefined;
 };
 
 type FlowAnswers = {
@@ -234,6 +241,20 @@ function canonicalJson(value: unknown): string {
 
 function sameScenarioContent(a: Scenario, b: Scenario): boolean {
   return canonicalJson(a) === canonicalJson(b);
+}
+
+/**
+ * U10: a reopened approved case saves as a new draft version (new
+ * version number, draft status, decisions reset) even when nothing
+ * changed. The saved fork counts as the same case only when every
+ * other field is unchanged.
+ */
+function sameScenarioContentExceptFork(a: Scenario, b: Scenario): boolean {
+  const withoutForkFields = (scenario: Scenario): Record<string, unknown> => {
+    const { version: _version, status: _status, review: _review, ...rest } = scenario;
+    return rest;
+  };
+  return canonicalJson(withoutForkFields(a)) === canonicalJson(withoutForkFields(b));
 }
 
 function blankAnswers(): FlowAnswers {
@@ -427,7 +448,7 @@ function draftEntriesFrom(raw: unknown): DraftEntry[] {
   });
 }
 
-export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): ReactElement {
+export function NewCaseFlow({ apiClient, initialScenario, xrBaseUrl }: NewCaseFlowProps): ReactElement {
   const navigate = useNavigate();
   const [answers, setAnswers] = useState<FlowAnswers>(() =>
     initialScenario ? answersFromScenario(initialScenario) : blankAnswers(),
@@ -441,6 +462,11 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [savedScenario, setSavedScenario] = useState<Scenario | null>(null);
+  // U10: the case this save started from, when one was reopened. Saving
+  // an approved case starts a new draft version, so the saved view
+  // needs the reopened case to tell an unchanged re-save of an
+  // approved case from a genuinely new draft.
+  const [savedFromScenario, setSavedFromScenario] = useState<Scenario | null>(null);
   const [drafts, setDrafts] = useState<DraftEntry[]>([]);
   const [draftsLoading, setDraftsLoading] = useState(false);
   const [draftsError, setDraftsError] = useState<string | null>(null);
@@ -747,6 +773,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
     setLoadedScenario(scenario);
     setScenarioId(scenario.scenarioId);
     setSavedScenario(null);
+    setSavedFromScenario(null);
     setSaveError(null);
     setAgeClearedNotice(false);
     setAttempted([false, false, false, false]);
@@ -762,6 +789,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
     setLoadedScenario(null);
     setScenarioId(generateNewCaseScenarioId(""));
     setSavedScenario(null);
+    setSavedFromScenario(null);
     setSaveError(null);
     setAgeClearedNotice(false);
     setAttempted([false, false, false, false]);
@@ -894,6 +922,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
       setAnswers(reloadedAnswers);
       baselineRef.current = reloadedAnswers;
       setRandomFields(randomFieldsOfScenario(reloaded));
+      setSavedFromScenario(loadedScenario);
       setLoadedScenario(reloaded);
       setScenarioId(reloaded.scenarioId);
       setSavedScenario(reloaded);
@@ -955,7 +984,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
       />
 
       {savedScenario ? (
-        <SavedCaseView scenario={savedScenario} onNewCase={requestNewCase} />
+        <SavedCaseView scenario={savedScenario} reopenedScenario={savedFromScenario} xrBaseUrl={xrBaseUrl} onNewCase={requestNewCase} />
       ) : (
         <Card size="small">
           <h3 className="new-case-step-title" tabIndex={-1} ref={headingRef}>
@@ -1788,9 +1817,14 @@ function SummaryListRow({ label, items }: { label: string; items: readonly strin
 
 function SavedCaseView({
   scenario,
+  reopenedScenario,
+  xrBaseUrl,
   onNewCase,
 }: {
   scenario: Scenario;
+  /** U10: the case reopened to make this save, when there was one. */
+  reopenedScenario?: Scenario | null;
+  xrBaseUrl?: string | undefined;
   onNewCase: () => void;
 }): ReactElement {
   const learner = useMemo(() => createLearnerScenarioView(scenario), [scenario]);
@@ -1798,6 +1832,22 @@ function SavedCaseView({
   const roomName =
     roomNameLine(learner.environment?.environmentId) ?? learner.environment?.name ?? "Room to be chosen";
   const equipment = learner.equipment ?? [];
+
+  // U10: the room link is for an approved, complete case. Saving a
+  // reopened approved case starts a new draft version, so an unchanged
+  // re-save of that approved case keeps the link too — the room opens
+  // the approved version of the same case.
+  const savedApprovedComplete = isApprovedAndCompleteScenario(scenario);
+  const reopenedApprovedCompleteUnchanged =
+    reopenedScenario != null &&
+    reopenedScenario.scenarioId === scenario.scenarioId &&
+    isApprovedAndCompleteScenario(reopenedScenario) &&
+    sameScenarioContentExceptFork(reopenedScenario, scenario);
+  const tryCaseInRoomUrl =
+    savedApprovedComplete || reopenedApprovedCompleteUnchanged
+      ? buildTryCaseInRoomUrl(xrBaseUrl, scenario.scenarioId)
+      : null;
+  const showTryAfterReviewLine = !savedApprovedComplete && !reopenedApprovedCompleteUnchanged;
 
   const nextSteps = useMemo((): { links: NextStep[]; team: string[]; reviewHref: string | null } => {
     const row = buildDynamicEncounterFactoryPlanningProjection([scenario], scenario.scenarioId).scenarios[0];
@@ -1923,6 +1973,16 @@ function SavedCaseView({
             <li>The team prepares the patient&apos;s appearance and the room.</li>
             <li>Students can use it.</li>
           </ol>
+          {tryCaseInRoomUrl !== null ? (
+            <Typography.Paragraph>
+              <a href={tryCaseInRoomUrl} target="_blank" rel="noopener">
+                Try this case in the room
+              </a>
+            </Typography.Paragraph>
+          ) : null}
+          {showTryAfterReviewLine ? (
+            <Typography.Paragraph type="secondary">You can try this case in the room after faculty review.</Typography.Paragraph>
+          ) : null}
           {nextSteps.links.length > 0 || nextSteps.reviewHref ? (
             <ul className="new-case-summary-list">
               {nextSteps.links.map((item) => (

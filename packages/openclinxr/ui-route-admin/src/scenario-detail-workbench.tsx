@@ -137,7 +137,7 @@ function StringListOrNotWritten({ items }: { items: readonly string[] }): ReactE
   );
 }
 
-export function ScenarioDetailWorkbenchUI(): ReactElement {
+export function ScenarioDetailWorkbenchUI({ xrBaseUrl }: { xrBaseUrl?: string | undefined } = {}): ReactElement {
   const {
     state: { state },
     actions: { setState },
@@ -538,6 +538,7 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
       <ScenarioReviewGatePanel
         scenario={scenario}
         assetsNotPrepared={assetsNotPrepared}
+        xrBaseUrl={xrBaseUrl}
         {...(facultyCaseError !== undefined ? { decisionFormsDisabledReason: facultyCaseError.reason } : {})}
         submitScenarioReview={(input) => controlPlaneClient.submitScenarioReview(input)}
         listScenarioReviewDecisions={(input) => controlPlaneClient.listScenarioReviewDecisions(input)}

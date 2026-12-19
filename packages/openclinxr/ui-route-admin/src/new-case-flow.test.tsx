@@ -50,10 +50,10 @@ async function selectDraftOption(optionText: RegExp) {
   fireEvent.click(option.closest(".ant-select-item-option") ?? option);
 }
 
-function renderFlow(client: CaseAuthoringApiClient) {
+function renderFlow(client: CaseAuthoringApiClient, xrBaseUrl?: string) {
   return render(
     <MemoryRouter initialEntries={["/authoring/new"]}>
-      <NewCaseFlow apiClient={client} />
+      <NewCaseFlow apiClient={client} {...(xrBaseUrl === undefined ? {} : { xrBaseUrl })} />
     </MemoryRouter>,
   );
 }
@@ -652,6 +652,93 @@ describe("NewCaseFlow", () => {
       `/scenarios/${savedId}?version=1#faculty-review`,
     );
   });
+
+  it("shows no room link for a new draft, only the line that it can be tried after faculty review", async () => {
+    const client = fakeClient();
+    renderFlow(client, "http://localhost:5173");
+    await completeAllSteps();
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+
+    expect(screen.queryByRole("link", { name: "Try this case in the room" })).not.toBeInTheDocument();
+    expect(screen.getByText("You can try this case in the room after faculty review.")).toBeInTheDocument();
+    expect(client.stored()?.status).toBe("draft");
+  }, 30_000);
+
+  it("links to the room in the saved view when a reopened approved case is saved unchanged", async () => {
+    const loaded = loadedEdCase({
+      version: 1,
+      status: "approved",
+      review: { clinical: "approved", psychometric: "approved", legal: "approved", simulationQa: "approved" },
+    });
+    const client = fakeClient([loaded]);
+    renderFlow(client, "https://rooms.example.org/xr/");
+    await selectDraftOption(/ED Chest Pain With Nurse/);
+    await waitFor(() => {
+      expect(screen.getByLabelText("Case title")).toHaveValue(loaded.title);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: "Try this case in the room" });
+    expect(link).toHaveAttribute("href", `https://rooms.example.org/xr/?scenarioId=${loaded.scenarioId}`);
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link.getAttribute("rel")).toContain("noopener");
+    expect(screen.queryByText("You can try this case in the room after faculty review.")).not.toBeInTheDocument();
+  }, 30_000);
+
+  it("shows no room link when a reopened approved case is edited into a new draft", async () => {
+    const loaded = loadedEdCase({
+      version: 1,
+      status: "approved",
+      review: { clinical: "approved", psychometric: "approved", legal: "approved", simulationQa: "approved" },
+    });
+    const client = fakeClient([loaded]);
+    renderFlow(client, "https://rooms.example.org/xr/");
+    await selectDraftOption(/ED Chest Pain With Nurse/);
+    await waitFor(() => {
+      expect(screen.getByLabelText("Case title")).toHaveValue(loaded.title);
+    });
+    fireEvent.change(screen.getByLabelText("Case title"), {
+      target: { value: "ED chest pain, changed draft" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Try this case in the room" })).not.toBeInTheDocument();
+    expect(screen.getByText("You can try this case in the room after faculty review.")).toBeInTheDocument();
+  }, 30_000);
+
+  it("shows no room link in the saved view when no room address is set", async () => {
+    const loaded = loadedEdCase({
+      version: 1,
+      status: "approved",
+      review: { clinical: "approved", psychometric: "approved", legal: "approved", simulationQa: "approved" },
+    });
+    const client = fakeClient([loaded]);
+    renderFlow(client);
+    await selectDraftOption(/ED Chest Pain With Nurse/);
+    await waitFor(() => {
+      expect(screen.getByLabelText("Case title")).toHaveValue(loaded.title);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Try this case in the room" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/VITE_/)).not.toBeInTheDocument();
+  }, 30_000);
 
   it("opens the advanced editor from a next-steps link", async () => {
     const client = fakeClient();

@@ -21,6 +21,7 @@ import {
   SCENARIO_REVIEW_UNMADE_DECISION_DISPLAY,
   type ScenarioReviewDimension,
 } from "./scenario-review-gate-constants.js";
+import { buildTryCaseInRoomUrl } from "./try-case-in-room.js";
 export {
   SCENARIO_REVIEW_RECORDABLE_DIMENSIONS,
   SCENARIO_REVIEW_RATIONALE_IS_CALLER_SUPPLIED,
@@ -61,6 +62,13 @@ export type ScenarioReviewGatePanelProps = {
    * review still does not mean students can meet this patient yet.
    */
   assetsNotPrepared?: boolean;
+  /**
+   * U10: room app address supplied by the app shell (apps/ui-admin reads
+   * the setting). When faculty review is complete and the address is a
+   * usable http/https address, the page links to the room where the case
+   * can be tried with stand-in people and room.
+   */
+  xrBaseUrl?: string | undefined;
 };
 
 type FormState = Record<ScenarioReviewDimension, { rationale: string; decision: "APPROVED" | "CHANGES_REQUESTED" }>;
@@ -170,6 +178,7 @@ export function ScenarioReviewGatePanel({
   onScenarioUpdated,
   decisionFormsDisabledReason,
   assetsNotPrepared,
+  xrBaseUrl,
 }: ScenarioReviewGatePanelProps): ReactElement {
   const [form, setForm] = useState<FormState>(emptyForm);
   const [saveState, setSaveState] = useState<SaveState>({ status: "idle" });
@@ -365,9 +374,11 @@ export function ScenarioReviewGatePanel({
           }
         : null;
 
-  // U8: four current approvals mean faculty review is complete — they do not
-  // by themselves mean a student can play the case. The second sentence is
-  // said only when the page's readiness facts say the assets are not ready.
+  // U8/U10: four current approvals mean faculty review is complete. The
+  // case can then be tried in the room with stand-in people and room,
+  // even before the team prepares the real ones — the trying sentence is
+  // said only when the room link is shown, and the assets sentence only
+  // when the page's readiness facts say the assets are not ready.
   const gateDisplays = Object.fromEntries(
     SCENARIO_REVIEW_RECORDABLE_DIMENSIONS.map((dimension) => [dimension, gateDisplayFor(dimension)]),
   ) as Record<ScenarioReviewDimension, string>;
@@ -375,9 +386,12 @@ export function ScenarioReviewGatePanel({
   const openDecisionNames = SCENARIO_REVIEW_RECORDABLE_DIMENSIONS
     .filter((dimension) => gateDisplays[dimension] !== "approved")
     .map((dimension) => formatPlainLabel(dimension));
+  const tryCaseInRoomUrl = facultyReviewComplete ? buildTryCaseInRoomUrl(xrBaseUrl, scenario.scenarioId) : null;
   const facultyReviewStatusText = facultyReviewComplete
     ? assetsNotPrepared === true
-      ? "Faculty review complete. The patient's appearance and the room still have to be prepared by the team before students can meet this patient."
+      ? tryCaseInRoomUrl !== null
+        ? "Faculty review complete. You can try the case now with a stand-in patient and room; the team still has to prepare the real ones."
+        : "Faculty review complete. The team still has to prepare the real ones."
       : "Faculty review complete."
     : `Faculty review not complete: ${openDecisionNames.join(", ")}.`;
 
@@ -412,6 +426,16 @@ export function ScenarioReviewGatePanel({
       <Typography.Paragraph aria-label="Ready for learners to practice with">
         {facultyReviewStatusText}
       </Typography.Paragraph>
+      {tryCaseInRoomUrl !== null ? (
+        <Typography.Paragraph>
+          <a href={tryCaseInRoomUrl} target="_blank" rel="noopener">
+            Try this case in the room
+          </a>
+        </Typography.Paragraph>
+      ) : null}
+      {!facultyReviewComplete ? (
+        <Typography.Paragraph type="secondary">You can try this case in the room after faculty review.</Typography.Paragraph>
+      ) : null}
 
       {saveState.status === "saved" ? (
         <Alert
