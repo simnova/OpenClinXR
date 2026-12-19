@@ -393,6 +393,28 @@ describe("MongoDB memory repositories", () => {
     await expect(repository.approved()).resolves.toHaveLength(1);
   });
 
+  it("replaces the whole scenario so a cleared optional field does not come back", async () => {
+    const repository = new MongoScenarioRepository(context.db);
+    await repository.ensureIndexes();
+    const withEquipment: Scenario = {
+      ...scenario,
+      scenarioId: "cleared_equipment_case_v1",
+      equipment: ["12-lead ECG machine"],
+    };
+    await repository.save(withEquipment);
+    await expect(repository.findByIdAndVersion(withEquipment.scenarioId, withEquipment.version)).resolves.toMatchObject({
+      equipment: ["12-lead ECG machine"],
+    });
+
+    const cleared: Scenario = { ...withEquipment };
+    delete cleared.equipment;
+    await repository.save(cleared);
+
+    const stored = await repository.findByIdAndVersion(withEquipment.scenarioId, withEquipment.version);
+    expect(stored?.equipment).toBeUndefined();
+    expect(stored?.title).toBe(withEquipment.title);
+  });
+
   it("rejects invalid scenarios before Mongo upsert", async () => {
     const repository = new MongoScenarioRepository(context.db);
     await repository.ensureIndexes();

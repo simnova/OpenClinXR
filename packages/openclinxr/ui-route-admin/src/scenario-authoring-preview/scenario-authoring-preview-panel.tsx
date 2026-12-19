@@ -34,13 +34,18 @@ export function ScenarioAuthoringPreviewPanel({
   );
   const promotionAllowed = preview.promotion.allowed;
   const reasons = preview.promotion.allowed ? [] : preview.promotion.reasons;
+  // The baseline is only an "approved revision" when it really is approved;
+  // a loaded draft must be called what it is.
+  const baselineIsApproved =
+    typeof approved === "object" && approved !== null && (approved as { status?: unknown }).status === "approved";
+  const baselineLabel = baselineIsApproved ? "approved revision" : "loaded case";
 
   return (
     <section aria-label="Authoring preview">
       <Typography.Title level={3}>Authoring preview</Typography.Title>
       <Typography.Paragraph>
         Compiles this draft through production encounter contracts and shows the exact
-        actor, dialogue, emotion, and asset delta versus the currently approved revision.
+        actor, dialogue, emotion, and asset delta versus the currently {baselineLabel}.
       </Typography.Paragraph>
       <Space wrap>
         {preview.notEvidenceFor.map((flag) => (
@@ -60,7 +65,7 @@ export function ScenarioAuthoringPreviewPanel({
       ) : null}
       <List
         aria-label="Reviewed runtime delta"
-        locale={{ emptyText: "No actor, dialogue, emotion, or asset changes versus the approved revision." }}
+        locale={{ emptyText: `No actor, dialogue, emotion, or asset changes versus the ${baselineLabel}.` }}
         dataSource={[...preview.changes]}
         renderItem={(change) => (
           <List.Item>

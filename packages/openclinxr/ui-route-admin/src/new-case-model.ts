@@ -1,6 +1,12 @@
 import { ENVIRONMENT_SHELL_DESCRIPTORS } from "@openclinxr/asset-registry";
-import type { Scenario } from "@openclinxr/shared-schemas";
-import { authoredEnvironment, createActorDraft, createEmptyScenarioDraft } from "./case-authoring-model.js";
+import type { ActorCard, Scenario } from "@openclinxr/shared-schemas";
+import {
+  authoredEnvironment,
+  createActorDraft,
+  createEmptyScenarioDraft,
+  mergeFormValuesIntoScenario,
+  scenarioToFormValues,
+} from "./case-authoring-model.js";
 
 /**
  * Plain-answers builder for a brand-new case.
@@ -35,11 +41,11 @@ export type NewCaseAnswers = {
   /** Teaching objectives, one string per objective. Blank entries are dropped. */
   clinicalObjectives?: readonly string[];
   /** Registered environment shell id (the picker's value, e.g. "ed_exam_bay_v1"). */
-  environmentId?: string;
+  environmentId?: string | undefined;
   /** Patient display name. Blank keeps the placeholder name. */
   patientName?: string;
   /** Patient age in years, stored on the patient phenotype. Optional. */
-  age?: number;
+  age?: number | undefined;
   /** How the patient comes across (stage direction, not spoken words). */
   demeanor?: string;
   /** The patient's first spoken sentence. */
@@ -131,6 +137,189 @@ export function buildNewCaseScenario(answers: NewCaseAnswers = {}, options: NewC
     ...(equipment.length > 0 ? { equipment } : {}),
   };
   return scenario;
+}
+
+/** The patient is the actor whose role is patient — never simply the first actor. */
+export function patientActorOf(scenario: Scenario): ActorCard | undefined {
+  return scenario.actors.find((actor) => actor.role === "patient");
+}
+
+/**
+ * True when the loaded case may no longer be saved over in place: it is
+ * approved or retired, or any review gate is approved or in review. Saving
+ * such a case starts a new draft version instead (see
+ * {@link applyNewCaseAnswersToScenario}), mirroring the lifecycle rule that
+ * sealed versions are immutable and edits fork a new draft.
+ */
+export function caseNeedsNewDraftVersion(scenario: Scenario): boolean {
+  if (scenario.status !== "draft") {
+    return true;
+  }
+  return Object.values(scenario.review).some((gate) => gate === "approved" || gate === "in_review");
+}
+
+function cloneJson<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+/**
+ * Save an EDIT of a loaded scenario from the guided flow's plain answers.
+ *
+ * The loaded scenario stays the base: the answers are laid over the form
+ * values derived from it and merged back with the advanced editor's own
+ * merge (`mergeFormValuesIntoScenario`), so everything the guided flow does
+ * not show — other actors, voices, interactions, event schedule, rubric,
+ * governance — survives untouched. Members the merge normalises (an absent
+ * optional list coming back as an empty array, a habitus-only actor gaining
+ * an empty touch list, the patient's unshown voice/profile/body fields) are
+ * restored from the base, so an unchanged answer set returns the loaded
+ * case unchanged. Only fields present in `answers` change; `age` follows
+ * key presence, so an explicitly cleared age removes just the age.
+ *
+ * Identity: a case that is still a draft keeps its loaded version, status
+ * and review state. A case that is not a draft (approved, retired, or with
+ * a gate approved/in review) is never saved over: the edit becomes a new
+ * draft version (version + 1, status draft, every review gate back to
+ * draft), because review decisions bind to one version and promotion to
+ * approved happens only through the review submit path — the loaded
+ * version stays exactly as it was for that review.
+ */
+export function applyNewCaseAnswersToScenario(base: Scenario, answers: NewCaseAnswers = {}): Scenario {
+  const values = scenarioToFormValues(base);
+
+  if (answers.title !== undefined) {
+    values.title = answers.title.trim();
+  }
+  if (answers.clinicalObjectives !== undefined) {
+    values.clinicalObjectives = [...answers.clinicalObjectives];
+  }
+
+  const baseEnvironmentId = base.environment?.environmentId ?? "";
+  const requestedEnvironmentId = answers.environmentId?.trim() ?? "";
+  const environmentChanged = answers.environmentId !== undefined && requestedEnvironmentId !== baseEnvironmentId;
+  if (answers.environmentId !== undefined) {
+    values.environmentId = answers.environmentId;
+    if (environmentChanged) {
+      // A new room must not inherit the old room's authored name/description.
+      values.environmentName = undefined;
+      values.environmentDescription = undefined;
+      values.infinigenSeed = undefined;
+    }
+  }
+
+  if (answers.equipment !== undefined) {
+    values.equipment = [...answers.equipment];
+  }
+
+  let patientValue = values.actors.find((actor) => actor.role === "patient");
+  if (!patientValue && patientActorOf(base) === undefined) {
+    const draft = createActorDraft(1, "patient");
+    patientValue = { actorId: draft.actorId, role: draft.role, displayName: draft.displayName, demeanor: "", hiddenFacts: [], touchResponses: [] };
+    values.actors.push(patientValue);
+  }
+  if (patientValue) {
+    if (answers.patientName !== undefined) {
+      patientValue.displayName = answers.patientName.trim();
+    }
+    if (answers.demeanor !== undefined) {
+      patientValue.demeanor = answers.demeanor;
+    }
+    if (answers.openingSentence !== undefined) {
+      patientValue.openingUtterance = answers.openingSentence;
+    }
+    if (answers.hiddenFacts !== undefined) {
+      patientValue.hiddenFacts = [...answers.hiddenFacts];
+    }
+    if ("age" in answers) {
+      const phenotype = { ...(patientValue.phenotype ?? {}) };
+      if (typeof answers.age === "number" && Number.isFinite(answers.age)) {
+        phenotype.age = answers.age;
+      } else {
+        delete phenotype.age;
+      }
+      patientValue.phenotype = phenotype;
+    }
+  }
+
+  const merged = mergeFormValuesIntoScenario(base, values);
+
+  // Absence restoration: the merge always emits arrays for equipment and
+  // asset needs; an absent optional list must stay absent, and equipment
+  // the author cleared is removed rather than stored as an empty list.
+  if (answers.equipment !== undefined && cleanStrings(answers.equipment).length === 0) {
+    delete merged.equipment;
+  } else if (base.equipment === undefined && (merged.equipment?.length ?? 0) === 0) {
+    delete merged.equipment;
+  }
+  if (base.assetNeeds === undefined && (merged.assetNeeds?.length ?? 0) === 0) {
+    delete merged.assetNeeds;
+  }
+
+  // An unchanged room keeps the loaded environment object exactly.
+  if (!environmentChanged) {
+    if (base.environment) {
+      merged.environment = cloneJson(base.environment);
+    } else {
+      delete merged.environment;
+    }
+  }
+
+  // Actors the flow does not touch (everyone but the patient) come back
+  // exactly as loaded; the patient's unshown members are restored too,
+  // with only age taken from the merged result.
+  merged.actors = merged.actors.map((actor) => {
+    const baseActor = base.actors.find((candidate) => candidate.actorId === actor.actorId);
+    if (!baseActor) {
+      return actor;
+    }
+    if (actor.role !== "patient") {
+      return cloneJson(baseActor);
+    }
+    const restored: ActorCard = { ...actor };
+    if (baseActor.ttsVoice) {
+      restored.ttsVoice = baseActor.ttsVoice;
+    } else {
+      delete restored.ttsVoice;
+    }
+    if (baseActor.communicationProfile) {
+      restored.communicationProfile = cloneJson(baseActor.communicationProfile);
+    } else {
+      delete restored.communicationProfile;
+    }
+    if (baseActor.bodyMechanics) {
+      restored.bodyMechanics = cloneJson(baseActor.bodyMechanics);
+    } else {
+      delete restored.bodyMechanics;
+    }
+    if (baseActor.placement) {
+      restored.placement = cloneJson(baseActor.placement);
+    } else {
+      delete restored.placement;
+    }
+    const phenotype = baseActor.phenotype ? { ...baseActor.phenotype } : {};
+    if (typeof actor.phenotype?.age === "number") {
+      phenotype.age = actor.phenotype.age;
+    } else {
+      delete phenotype.age;
+    }
+    if (Object.keys(phenotype).length > 0) {
+      restored.phenotype = phenotype;
+    } else {
+      delete restored.phenotype;
+    }
+    return restored;
+  });
+
+  if (caseNeedsNewDraftVersion(base)) {
+    merged.version = base.version + 1;
+    merged.status = "draft";
+    merged.review = { clinical: "draft", psychometric: "draft", legal: "draft", simulationQa: "draft" };
+  } else {
+    merged.version = base.version;
+    merged.status = base.status;
+    merged.review = { ...base.review };
+  }
+  return merged;
 }
 
 /**

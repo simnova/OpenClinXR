@@ -68,6 +68,15 @@ describe("authoring preview panel consumes the ui-route-admin contract", () => {
     expect(screen.getByRole("button", { name: "Promote scenario" })).toBeDisabled();
   });
 
+  it("does not call a loaded draft the approved revision", () => {
+    const loadedDraft: Scenario = { ...clinicKneePainScenario, status: "draft" };
+    render(<ScenarioAuthoringPreviewPanel draft={loadedDraft} approved={loadedDraft} />);
+
+    const preview = screen.getByLabelText("Authoring preview");
+    expect(preview.textContent).not.toContain("approved revision");
+    expect(preview.textContent).toContain("loaded case");
+  });
+
   it("disables promote while review identity is stale and enables it when identity matches", () => {
     const approved = clinicKneePainScenario;
     const onPromote = vi.fn();

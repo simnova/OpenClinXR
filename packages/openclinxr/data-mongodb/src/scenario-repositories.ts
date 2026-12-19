@@ -1,5 +1,5 @@
-import type { Collection, Db } from "mongodb";
 import { type ReviewPacket, type Scenario, type TraceEvent, validateReviewPacket, validateScenario } from "@openclinxr/shared-schemas";
+import type { Collection, Db } from "mongodb";
 import {
   assertValidScenarioReviewDecision,
   assertValidTraceEvent,
@@ -28,9 +28,12 @@ export class MongoScenarioRepository {
       throw new Error(`Invalid scenario: ${validation.errors.join("; ")}`);
     }
 
-    await this.collection.updateOne(
+    // Replace the whole document: $set would keep omitted optional fields
+    // (e.g. cleared equipment) alive in the stored copy. Every caller
+    // passes a complete Scenario (authoring POST, review promotion).
+    await this.collection.replaceOne(
       { scenarioId: scenario.scenarioId, version: scenario.version },
-      { $set: scenario },
+      scenario,
       { upsert: true },
     );
   }

@@ -1,11 +1,15 @@
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
+import type { Scenario } from "@openclinxr/shared-schemas";
 import { validateScenario } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";
 import { createEmptyScenarioDraft } from "./case-authoring-model.js";
 import {
+  applyNewCaseAnswersToScenario,
   buildNewCaseScenario,
   generateNewCaseScenarioId,
   listMissingNewCaseRequirements,
   NEW_CASE_OPENING_TRACE_TAG,
+  type NewCaseAnswers,
 } from "./new-case-model.js";
 
 const completeAnswers = {
@@ -177,6 +181,134 @@ describe("new case model", () => {
     const scenario = buildNewCaseScenario(completeAnswers, { randomSuffix: "abc12345" });
 
     expect(listMissingNewCaseRequirements(scenario)).toEqual([]);
+  });
+
+  // ED bank fixture as a reopened draft: nurse first, patient second, so any
+  // actor-zero shortcut reads the nurse's answers instead of the patient's.
+  function loadedEdDraft(): Scenario {
+    const patient = edChestPainScenario.actors.find((actor) => actor.role === "patient");
+    const nurse = edChestPainScenario.actors.find((actor) => actor.role === "nurse");
+    const family = edChestPainScenario.actors.find((actor) => actor.role === "family");
+    if (!patient || !nurse || !family) {
+      throw new Error("ED fixture must carry patient, nurse and family actors");
+    }
+    return {
+      ...edChestPainScenario,
+      version: 2,
+      status: "draft",
+      review: { clinical: "draft", psychometric: "draft", legal: "rejected", simulationQa: "draft" },
+      actors: [nurse, patient, family],
+    };
+  }
+
+  function answersFromLoaded(loaded: Scenario, overrides: Partial<NewCaseAnswers> = {}): NewCaseAnswers {
+    const patient = loaded.actors.find((actor) => actor.role === "patient");
+    if (!patient || !loaded.environment) {
+      throw new Error("loaded case must carry a patient and a room");
+    }
+    return {
+      title: loaded.title,
+      clinicalObjectives: [...loaded.clinicalObjectives],
+      environmentId: loaded.environment.environmentId,
+      patientName: patient.displayName,
+      ...(typeof patient.phenotype?.age === "number" ? { age: patient.phenotype.age } : {}),
+      demeanor: patient.demeanor ?? "",
+      openingSentence: patient.openingUtterance ?? "",
+      hiddenFacts: [...(patient.hiddenFacts ?? [])],
+      equipment: [...(loaded.equipment ?? [])],
+      ...overrides,
+    };
+  }
+
+  it("editing a reopened draft changes only the fields the author changed", () => {
+    const loaded = loadedEdDraft();
+    const edited = applyNewCaseAnswersToScenario(
+      loaded,
+      answersFromLoaded(loaded, { title: "ED chest pain, retitled for teaching" }),
+    );
+
+    expect(validateScenario(edited)).toEqual({ ok: true });
+    expect(edited).toEqual({ ...loaded, title: "ED chest pain, retitled for teaching" });
+  });
+
+  it("keeps the loaded version and review state when the case is still a draft", () => {
+    const loaded = loadedEdDraft();
+    const edited = applyNewCaseAnswersToScenario(
+      loaded,
+      answersFromLoaded(loaded, { title: "Still the same draft version" }),
+    );
+
+    expect(edited.version).toBe(2);
+    expect(edited.status).toBe("draft");
+    expect(edited.review).toEqual(loaded.review);
+  });
+
+  it("starts a new draft version instead of saving over an approved case", () => {
+    const loaded: Scenario = {
+      ...loadedEdDraft(),
+      version: 1,
+      status: "approved",
+      review: { clinical: "approved", psychometric: "approved", legal: "approved", simulationQa: "approved" },
+    };
+    const edited = applyNewCaseAnswersToScenario(
+      loaded,
+      answersFromLoaded(loaded, { title: "New draft from the approved case" }),
+    );
+
+    expect(validateScenario(edited)).toEqual({ ok: true });
+    expect(edited).toEqual({
+      ...loaded,
+      title: "New draft from the approved case",
+      version: 2,
+      status: "draft",
+      review: { clinical: "draft", psychometric: "draft", legal: "draft", simulationQa: "draft" },
+    });
+  });
+
+  it("starts a new draft version instead of saving over a case in review", () => {
+    const loaded: Scenario = {
+      ...loadedEdDraft(),
+      status: "draft",
+      review: { clinical: "in_review", psychometric: "draft", legal: "draft", simulationQa: "draft" },
+    };
+    const edited = applyNewCaseAnswersToScenario(
+      loaded,
+      answersFromLoaded(loaded, { title: "New draft from the case in review" }),
+    );
+
+    expect(edited.version).toBe(3);
+    expect(edited.status).toBe("draft");
+    expect(edited.review).toEqual({
+      clinical: "draft",
+      psychometric: "draft",
+      legal: "draft",
+      simulationQa: "draft",
+    });
+    expect(edited.title).toBe("New draft from the case in review");
+  });
+
+  it("clearing equipment and hidden facts in an edit removes them, changing nothing else", () => {
+    const loaded = loadedEdDraft();
+    const edited = applyNewCaseAnswersToScenario(
+      loaded,
+      answersFromLoaded(loaded, { equipment: [], hiddenFacts: [] }),
+    );
+
+    expect(edited.equipment).toBeUndefined();
+    const patient = edited.actors.find((actor) => actor.role === "patient");
+    expect(patient?.hiddenFacts).toBeUndefined();
+    const nurse = edited.actors.find((actor) => actor.role === "nurse");
+    expect(nurse).toEqual(loaded.actors.find((actor) => actor.role === "nurse"));
+  });
+
+  it("changing the patient's age keeps the rest of the patient's phenotype", () => {
+    const loaded = loadedEdDraft();
+    const patient = loaded.actors.find((actor) => actor.role === "patient");
+    const edited = applyNewCaseAnswersToScenario(loaded, answersFromLoaded(loaded, { age: 63 }));
+
+    const editedPatient = edited.actors.find((actor) => actor.role === "patient");
+    expect(editedPatient?.phenotype).toEqual({ ...(patient?.phenotype ?? {}), age: 63 });
+    expect(editedPatient?.ttsVoice).toBe(patient?.ttsVoice);
   });
 
   it("reports only the items still missing for a partial case", () => {
