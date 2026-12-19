@@ -281,7 +281,7 @@ def children_points(guides, children, ts, clump, frizz):
     return out
 
 
-def build_children(guides, count, rng, length_jitter, part_dot=0.15, layout="neighbours", centre=None, length_compat=0.0):
+def build_children(guides, count, rng, length_jitter, part_dot=0.15, layout="neighbours", centre=None):
     """Children as (g0, g1, g2, w0, w1, seed, lengthScale).
 
     layout "neighbours" (default): each child blends its primary guide with that guide's two
@@ -292,7 +292,7 @@ def build_children(guides, count, rng, length_jitter, part_dot=0.15, layout="nei
     Triangles whose guides are combed > ~80 deg apart (a part line) do not blend.
     """
     if layout == "hull":
-        return _children_hull(guides, count, rng, length_jitter, part_dot, centre, length_compat)
+        return _children_hull(guides, count, rng, length_jitter, part_dot, centre)
     from scipy.spatial import cKDTree
 
     G = guides.shape[0]
@@ -305,7 +305,6 @@ def build_children(guides, count, rng, length_jitter, part_dot=0.15, layout="nei
     head = guides[:, min(3, guides.shape[1] - 1), :] - roots
     head /= np.linalg.norm(head, axis=1, keepdims=True) + 1e-12
     k = min(3, G)
-    L = guide_lengths(guides)
     nn = np.zeros((G, 3), dtype=np.int64)
     nvalid = np.ones(G, dtype=np.int64)
     for g in range(G):
@@ -316,8 +315,7 @@ def build_children(guides, count, rng, length_jitter, part_dot=0.15, layout="nei
                 break
             # > ~80 deg apart = a part line (opposite combing): never blend across it. Closer
             # directions (a whorl, a sweep) do blend, so children fill in between the guides.
-            if head[o] @ head[g] > part_dot and dist[g, j] < 3.0 * max(dist[g, 1], 1e-6) and \
-                    min(L[o], L[g]) >= LENGTH_COMPAT * max(L[o], L[g]):
+            if head[o] @ head[g] > part_dot and dist[g, j] < 3.0 * max(dist[g, 1], 1e-6):
                 picked.append(o)
         nvalid[g] = len(picked)
         nn[g] = picked + [g] * (3 - len(picked))
@@ -352,21 +350,15 @@ def build_children(guides, count, rng, length_jitter, part_dot=0.15, layout="nei
     return children  # already in random order -> every prefix is a uniform subset
 
 
-# Optional gate: children never blend guides whose lengths differ by more than this ratio
-# (shortest / longest). Off (0) by default: it cost tapers coverage where clipped sides meet
+# No guide-length compatibility gate: it cost tapers coverage where clipped sides meet
 # the long top (side-part taper needed a second iteration at 0.2 and at 0.12), and the bun
 # penetration it targeted is handled by hairbox.lift_guides_off_mesh (MakeHuman bun 0.0004
-# without it). A per-build opt-in exists (length_compat param, hull layout only); the
-# gathered styles tried 0.5 and 0.8 against crown-back child smear with no visible effect
-# on the nurse (neighbouring roots already have similar lengths), so they do not enable it.
-LENGTH_COMPAT = 0.0
+# without it). The gathered styles tried 0.5 and 0.8 against crown-back child smear with
+# no visible effect on the nurse (neighbouring roots already have similar lengths), so
+# the always-off gate was removed (H7).
 
 
-def guide_lengths(guides):
-    return np.linalg.norm(np.diff(guides, axis=1), axis=2).sum(axis=1)
-
-
-def _children_hull(guides, count, rng, length_jitter, part_dot, centre, length_compat=0.0):
+def _children_hull(guides, count, rng, length_jitter, part_dot, centre):
     from scipy.spatial import ConvexHull
 
     G = guides.shape[0]
@@ -390,9 +382,6 @@ def _children_hull(guides, count, rng, length_jitter, part_dot, centre, length_c
     e = np.maximum.reduce([np.linalg.norm(roots[a] - roots[b], axis=1), np.linalg.norm(roots[b] - roots[cc], axis=1),
                            np.linalg.norm(roots[a] - roots[cc], axis=1)])
     ok &= e < 4.0 * np.median(e)
-    L = guide_lengths(guides)
-    lt = L[tris]
-    ok &= lt.min(axis=1) >= length_compat * lt.max(axis=1)
     tris = tris[ok]
     # Per-guide share, spread over its triangles: weight(tri) = sum over its corners 1/degree.
     deg = np.bincount(tris.ravel(), minlength=G).astype(float)

@@ -36,26 +36,29 @@ The request fields with the largest visible effect are:
 - `description`: selects style, length, texture, part, colour, and (for `pony-d2`) the low tie.
 - `lods`: strand counts, switch distances, gravity, and physics policy.
 - Bob/shoulder styles: `volume`, `hairline_mul`, `part_half`, `guides`, `points`, and `frizz`.
-- Sleek low ponytail: the bob fields plus `clump`, `cover_full`, `cover_extra`,
-  `cover_grid_density`, `rim_hug`, `rim_join`, `side_hug`, `sleek_hug`, and `sleek_rel`.
 
-## Gathered styles via generate.py (generate-9, cost/edge pass generate-10)
+## Gathered styles via generate.py (Blender path, generate-14)
 
 `generate.py` also accepts ponytail and bun requests in the same
 version/avatar/description/seed/color format, e.g.
 `"long straight light brown hair pulled back into a mid-height ponytail"` or
 `"long straight light brown hair in a low bun"` (tie heights high/mid/low from
 the playbook tie lexicon; a bare ponytail/bun uses the `hair_groom` style
-default tie). Texture defaults to straight and length to long when unstated.
-The sleek gathered parameters, the sideburn/temple root rows in
-`hair_groom.feature_roots`, and the tie-touch validator
-(`generate.validate_gathered`, recorded in the manifest) are documented in
-`generate.py`. The format has no hair-tie object: the bundle every guide
-passes through at the tie covers the gather point. Generate-10 keeps the
-groom under 2,000 guides / 2 MB / 4 minutes (the generate-9 defaults were
-7,500 guides and ~19 minutes, dominated by the finisher's per-point lift)
-and adds nape extension roots, jittered rim rows with edge wisps, a pressed
-rounded bun coil, a back-hugging tapered tail, and a front tint clamp.
+default tie). The selectable style names `low_ponytail` and `low_bun` may be
+given as `request.style` instead (seed required; a description, if given,
+must agree). Texture defaults to straight and length to long when unstated.
+Gathered styles are grown only by the Blender `gathered_nodes.py` path
+through `generate.py`; the python groom (`hair_groom.groom`, `hairbox.build`)
+refuses them and its refusal names that path. The tie-touch validator
+(`generate.validate_gathered`, recorded in the manifest) and the guide
+budget are documented in `generate.py`. The format has no hair-tie object:
+the bundle every guide passes through at the tie covers the gather point.
+The groom stays under 2,000 guides / 2 MB / 4 minutes: 1,500 scalp+tail
+paired guides (frozen points for retained guides) plus long hairline-band,
+sideburn, nape-edge and extended-short edge guides running root-to-tie, with
+ear/sideburn/nape-low guides dropped and scalp-tint bins following the
+lowest roots. Points between root and tie carry free parameter `w == 0`
+(pinned to the scalp section in the renderer).
 
 ## Tracked requests
 

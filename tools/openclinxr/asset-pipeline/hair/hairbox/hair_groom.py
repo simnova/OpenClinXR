@@ -814,8 +814,9 @@ def groom(style="swept-back", n_guides=500, seed=7, points=48, envelope=None, ov
         raise SystemExit(f"hair_groom: unknown style {style!r} (choose {', '.join(STYLES)})")
     if style in ("ponytail", "bun", "low_ponytail", "low_bun"):
         raise SystemExit(
-            f"hair_groom: style {style!r} is grown by Blender gathered_nodes.py "
-            "through generate.py (generate-11), not by this python groom")
+            f"hair_groom: style {style!r} is grown by the Blender gathered_nodes.py "
+            f"path through generate.py (request.style={style!r} with a seed, or a "
+            "ponytail/bun description), not by this python groom")
     st = dict(STYLES[style])
     if envelope:
         for k in ("half_width", "front", "back"):

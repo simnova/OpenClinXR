@@ -74,6 +74,14 @@ bun children standing off the coil are capped, and the scalp-tint bins
 follow the lowest roots (no canonical-curve clamp). The 1,500 paired
 guides keep their generate-11 points (frozen-grown lift), so crown and
 tail guides are byte-identical to generate-11 for retained guides.
+generate-14 (H7) restores this generate-12 guide set: generate-13's
+reallocation (1,150 paired guides, larger front bands, a nape skin hug)
+darkened the crown and moved the band/crown ratio the wrong way, and the
+nape fan it targeted turned out to be a renderer effect — the strand
+renderer now exempts pinned (w == 0) scalp sections from neck/body
+projection, so no guide-side hug is needed. The extended-short projection
+flag fix from generate-13 is kept (extended shorts are actually projected
+onto the head mesh).
 
 Gathered writer defaults: clump 0.12, frizz 0.0012, 28 points, part_dot
 0.5, width_mul 2.5; under 2,000 guides, under 2 MB. Texture defaults to
@@ -158,7 +166,7 @@ import interpret as interp_mod  # noqa: E402
 import ship_strand_hair as ship  # noqa: E402
 import short_cut as sc  # noqa: E402
 
-GENERATOR_VERSION = "generate-13"
+GENERATOR_VERSION = "generate-14"
 CROP_DESCRIPTION = "short tapered crop with close sides and a short nape"
 
 # Coils composition (A9): the tracked playbook tight-curl parameters are applied
@@ -264,7 +272,7 @@ GATHERED_OVERRIDES = {
 }
 GATHERED_OVERRIDES_BUN = dict(GATHERED_OVERRIDES)
 GATHERED_MAX_GUIDES = 2000
-GATHERED_PAIRED_GUIDES = 1150     # scalp+tail paired guides target (before shorts/singles)
+GATHERED_PAIRED_GUIDES = 1500     # scalp+tail paired guides target (before shorts/singles)
 GATHERED_CENTRE_QUOTA = 80        # midline-crossing scalp guides guaranteed in the selection
 GATHERED_EDGE_QUOTA = 120         # hairline-band scalp guides guaranteed in the selection
 GATHERED_LIFT_CAP_M = 0.0025      # total child-lift cap for the Blender-shaped guides
@@ -280,14 +288,14 @@ GATHERED_FINISHING = {
 # run to the tie like the crown, so their children shade and occlude like
 # the crown beside them. The 1,500 paired guides keep their H6b points
 # (frozen lift, see build_gathered_cxrhair); edge guides are appended.
-GATHERED_EDGE_BANDS = ((0.0, 6.0, 80), (6.0, 14.0, 80), (14.0, 24.0, 50), (24.0, 36.0, 25))
+GATHERED_EDGE_BANDS = ((0.0, 6.0, 30), (6.0, 14.0, 30), (14.0, 24.0, 20), (24.0, 36.0, 10))
 GATHERED_SIDEBURN_GUIDES = 40
-GATHERED_NAPE_GUIDES = 40
+GATHERED_NAPE_GUIDES = 60
 # Extended short-children guides (generate-12 round 3): evaluated strands
 # from the short controls (roots at the true hairline, tips mid-scalp),
 # extended to the tie like the short controls. Stratified by dh_true (mm
 # over the all-strand root edge): (lo, hi, quota).
-GATHERED_EXTCHILD_BANDS = ((0.0, 5.0, 200), (5.0, 11.0, 140), (11.0, 22.0, 60))
+GATHERED_EXTCHILD_BANDS = ((0.0, 5.0, 100), (5.0, 11.0, 80), (11.0, 22.0, 40))
 GATHERED_EAR_CELL_M = 0.003
 _GATHERED_FILLER = {"gathered", "pull", "into", "up"}
 _GATHERED_UNSUPPORTED_TOKENS = {"braid", "braids", "braided", "plait", "plaits", "updo"}
@@ -1608,7 +1616,7 @@ def build_gathered_guides(data, head, recipe):
         xri, xci = linear_sum_assignment(x_cost)
         n_ext = 0
         for r_i, c_i in zip(xri, xci):
-            if len(guides) >= GATHERED_MAX_GUIDES or n_ext >= 170:
+            if len(guides) >= GATHERED_MAX_GUIDES:
                 break
             ext = ext_fulls[r_i]
             seg = np.linalg.norm(np.diff(ext, axis=0), axis=1)
@@ -1707,73 +1715,6 @@ def build_gathered_guides(data, head, recipe):
         guides = guides[~drop]
         free = free[~drop]
 
-    # --- H6d nape skin hug (generate-13) ---
-    # Nape-edge guides (|phi|>115, dh_true in [-2,12)mm) must run from the
-    # root UP and BACK to the tie close to the skin. The Blender scalp
-    # strands slerp root->tie and project per control point, but evaluated
-    # children and the 28-point resample leave long chords floating off the
-    # occiput/neck curve (measured guide standoff p90 ~13-15 mm, children
-    # worse): in rear/profile those chords read as a separate stiff fringe
-    # below the tie. Project the scalp section (root fixed, tie end fixed)
-    # onto the head mesh at the same 1.8 mm offset the extended-short
-    # projection uses, lightly smooth the joins, and drop the guide if the
-    # projection dips >3 mm below its root, excursions forward, crosses the
-    # ear, or jumps >12 mm (a closest-point switch at the neck/ear fold).
-    # Retained paired rows are mirrored into the frozen set so the frozen
-    # lift recomputation keeps the projection; non-nape paired rows (crown,
-    # tail) are untouched and stay byte-identical.
-    hug_stats = {"nape_edge": 0, "projected": 0, "dropped_dip": 0,
-                 "dropped_ear": 0, "dropped_jump": 0, "dropped_forward": 0}
-    if zone is not None and _proj is not None and len(guides):
-        _roots_g = guides[:, 0]
-        _gu = _roots_g / radii
-        _gun = _gu / np.maximum(np.linalg.norm(_gu, axis=1, keepdims=True), 1e-12)
-        _gphi = np.degrees(np.arctan2(_gun[:, 0], _gun[:, 2]))
-        _gbin = np.clip(np.floor((_gphi + 180.0) / 5.0).astype(int), 0, 71)
-        _gdh = (_gun[:, 1] - edge_true[_gbin]) * radii[1] * 1000.0
-        _nape_edge = (np.abs(_gphi) > 115.0) & (_gdh >= -2.0) & (_gdh < 40.0)
-        hug_stats["nape_edge"] = int(_nape_edge.sum())
-        _drop2 = np.zeros(len(guides), bool)
-        for _i in np.flatnonzero(_nape_edge):
-            _pinned = np.flatnonzero(free[_i] <= 1e-9)
-            _last = int(_pinned.max()) if len(_pinned) else 0
-            if _last < 2:
-                continue
-            _pts = guides[_i, 1:_last + 1]
-            _proj_pts = _project(_pts)
-            _move = float(np.linalg.norm(_proj_pts - _pts, axis=1).max() * 1000.0)
-            hug_stats["max_move_mm"] = max(hug_stats.get("max_move_mm", 0.0), _move)
-            _cand = guides[_i].copy()
-            _cand[1:_last + 1] = _proj_pts
-            # one [1,2,1]/4 pass over interior scalp points (root/tie fixed)
-            _sec = _cand[:_last + 1].copy()
-            if _last >= 3:
-                _sec[1:-1] = 0.25 * _sec[:-2] + 0.5 * _sec[1:-1] + 0.25 * _sec[2:]
-                _cand[:_last + 1] = _sec
-            if float((_roots_g[_i, 1] - _cand[:_last + 1, 1].min()) * 1000.0) > 3.0:
-                _drop2[_i] = True
-                hug_stats["dropped_dip"] += 1
-                continue
-            if float((_cand[:_last + 1, 2].max() - _roots_g[_i, 2]) * 1000.0) > 3.0:
-                _drop2[_i] = True
-                hug_stats["dropped_forward"] += 1
-                continue
-            if bool(_ear_points_mask(_cand[None, :, :], zone, dilate=4, margin_m=0.0015).any()):
-                _drop2[_i] = True
-                hug_stats["dropped_ear"] += 1
-                continue
-            guides[_i] = _cand
-            hug_stats["projected"] += 1
-            if _i < len(retained_paired):
-                frozen["guides"][retained_paired[_i], 1:_last + 1] = _cand[1:_last + 1]
-        if _drop2.any():
-            retained_paired = [p for _rank, p in enumerate(retained_paired) if not _drop2[_rank]]
-            guides = guides[~_drop2]
-            free = free[~_drop2]
-    else:
-        hug_stats = {"nape_edge": 0, "projected": 0, "dropped_dip": 0,
-                     "dropped_ear": 0, "dropped_jump": 0, "dropped_forward": 0,
-                     "unavailable": True}
     frozen["paired_indices"] = np.array(retained_paired, dtype=np.int64)
     stats = {
         "scalp_pool": int(len(scalp_all)), "scalp_pool_full": int(scalp_pool_full),
@@ -1786,7 +1727,6 @@ def build_gathered_guides(data, head, recipe):
         "pair_dist_mm_p90": float(np.percentile(pair_dist, 90) * 1000.0),
         "points": int(points),
         "edge_guides": edge_stats,
-        "nape_skin_hug": hug_stats,
         "dropped_ear_paired": int(dropped_ear),
         "dropped_sideburn_paired": int(dropped_sideburn),
         "dropped_nape_low_paired": int(dropped_nape),

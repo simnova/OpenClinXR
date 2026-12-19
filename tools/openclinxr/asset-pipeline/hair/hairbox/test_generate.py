@@ -477,7 +477,7 @@ def test_short_frontal_scale():
     ear-relative rows from 63 deg unchanged, adults resolve to exactly 1.0."""
     import inspect as _insp2
 
-    check(gen.GENERATOR_VERSION == "generate-13", "A16/A21: generator version is generate-13")
+    check(gen.GENERATOR_VERSION == "generate-14", "A16/A21: generator version is generate-14")
     check(sc.TAPER.get("frontal_reference_offset_m") == 0.071
           and abs(sc.TAPER.get("frontal_vault_fraction", 0) - 2 / 3) < 1e-15
           and sc.TAPER.get("frontal_angles_deg") == [0, 14, 28, 40, 50, 58]
@@ -560,7 +560,7 @@ def test_short_frontal_scale():
 def test_short_taper():
     """A10 shared ear-to-nape taper: one record on every short recipe, ear-relative
     posterior outline, edge-coupled lengths, opt-in surface with unchanged default."""
-    check(gen.GENERATOR_VERSION == "generate-13", "generator version bumped to generate-13 (A21; A16 taper mechanism unchanged)")
+    check(gen.GENERATOR_VERSION == "generate-14", "generator version bumped to generate-14 (A21; A16 taper mechanism unchanged)")
     tapers = []
     for reqd in (CROP, SIDE_SWEPT, COILS):
         recipe = gen.resolve_recipe(dict(reqd))
@@ -606,7 +606,7 @@ def test_short_child_width_taper():
     import math
     import struct
 
-    check(gen.GENERATOR_VERSION == "generate-13", "A15/A16/A21: generator version is generate-13")
+    check(gen.GENERATOR_VERSION == "generate-14", "A15/A16/A21: generator version is generate-14")
     check(sc.TAPER.get("width_min_scale") == 0.18
           and sc.TAPER.get("width_gap_m") == [0.0, 0.018]
           and sc.TAPER.get("width_neck_smooth_deg") == [94.0, 128.0]
@@ -704,7 +704,7 @@ def test_part_endpoint_transition():
     capsule in comb_direction plus staggered transition roots. Both part
     configurations, endpoint support, flow continuity, partless/short unchanged."""
     hg.HAIRLINE_K = 1.0
-    check(gen.GENERATOR_VERSION == "generate-13", "A20/A21: generator version is generate-13 (A20 straight mechanism unchanged)")
+    check(gen.GENERATOR_VERSION == "generate-14", "A20/A21: generator version is generate-14 (A20 straight mechanism unchanged)")
     trans = hg.PART_TRANSITION
     check(trans["lateral_full_m"] == 0.020 and trans["lateral_zero_m"] == 0.044
           and trans["roots"] == 11 and 1.0 in trans["centreline_t"],
@@ -831,7 +831,7 @@ def test_short_crown_field():
     """
     import inspect as _insp3
 
-    check(gen.GENERATOR_VERSION == "generate-13", "A21: generator version is generate-13")
+    check(gen.GENERATOR_VERSION == "generate-14", "A21: generator version is generate-14")
     check(sc.CROWN["core_full_m"] == 0.008 and sc.CROWN["outer_full_m"] == 0.030
           and sc.CROWN["whorl_reference_m"] == sc.WHORL_REFERENCE == [0.010, 0.088, -0.048]
           and "crossing" in sc.CROWN["rule"] and "vortex" in sc.CROWN["rule"],
@@ -1169,7 +1169,7 @@ def test_gathered_family():
     """generate-9/10 gathered styles: ponytail/bun request acceptance, tie
     heights, deterministic small builds, scalp-region root coverage, tie
     touch (validate_gathered) and the broken-groom refusal."""
-    check(gen.GENERATOR_VERSION == "generate-13", "gathered: generator version is generate-13")
+    check(gen.GENERATOR_VERSION == "generate-14", "gathered: generator version is generate-14")
     hg.HAIRLINE_K = 1.0
     cases = [
         # (description, style, tie_height, tie_u, length)
@@ -1367,7 +1367,7 @@ def _small_gathered_build_req(request):
 
 
 def test_gathered_style_names():
-    """generate-13: low_ponytail/low_bun are selectable by style name + seed
+    """generate-14 (styles added in generate-13): low_ponytail/low_bun are selectable by style name + seed
     (no description needed), agree-checked against any description, build
     byte-identically twice, and are off for every shipped actor."""
     check(hg.STYLES["low_ponytail"]["tie"] == (0.0, -0.10, -0.99)

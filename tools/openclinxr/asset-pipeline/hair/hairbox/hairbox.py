@@ -260,8 +260,7 @@ def build(p, req, head, path, envelope=None):
     # style keeps the original 0.15, gathered styles included.
     _loose = bool(p.get("coherent_fields", hg.STYLES[p["style"]].get("coherent_fields")))
     kids = bh.build_children(guides, children, rng, 0.10 if _loose else 0.15, part_dot=part_dot,
-                             layout=p.get("child_layout", "hull"), centre=(0.0, 0.0, 0.0),
-                             length_compat=float(p.get("length_compat", 0.0)))
+                             layout=p.get("child_layout", "hull"), centre=(0.0, 0.0, 0.0))
     lods = lod_table(lods_req, children, len(guides))
     if p.get("curl"):
         # Nearest LOD resolves the curls, coarser ones less -- within the per-eye vertex budget
