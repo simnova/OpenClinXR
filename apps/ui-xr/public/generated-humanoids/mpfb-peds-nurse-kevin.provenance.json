@@ -7125,9 +7125,9 @@
   "store": "/Volumes/files/openclinxr-assets/store/cast-age-fix-2026-12-15",
   "droppedStages": "the rebuild replays only the stages above; earlier size-only stages (meshopt simplify, teeth decimate, face-preserving decimation) and stages whose defect the new bake does not carry (collar/V-neck unhide, facelock graft, chest-anchor separation and rebind) are not replayed; neckline, collar, face seam and mouth were graded against the previous shipped GLB",
   "strandHair": {
-   "groom": "/Volumes/files/openclinxr-assets/store/cast-age-fix-2026-12-15/groom/kevin",
+   "groom": "/Volumes/files/openclinxr-assets/store/cleanup-2026-12-19/h2/regen-kevin",
    "colour": "#5a4534",
-   "cxrhairBytes": 1190452
+   "cxrhairBytes": 1194772
   }
  }
 }

@@ -4,24 +4,24 @@
     "color": "#927a5e",
     "headBone": "head",
     "headLocalToBone": [
-      0.999968,
+      0.999989,
       0.0,
-      -0.007978,
+      -0.0047,
       6.7e-05,
-      -0.0004,
-      0.998742,
-      -0.050139,
-      0.060205,
-      0.007968,
-      0.050141,
-      0.99871,
-      0.009354,
+      -0.000235,
+      0.998744,
+      -0.050103,
+      0.059156,
+      0.004694,
+      0.050104,
+      0.998733,
+      0.009598,
       0.0,
       0.0,
       0.0,
       1.0
     ],
-    "source": "hairbox (procedural, CPU) from the text request: shoulder-length straight light brown hair with a side part"
+    "source": "generate.py (generate-8) straight compiled from the text request: shoulder-length straight light brown hair with a side part"
   },
   "mpfb-peds-parent-aisha.glb": {
     "file": "mpfb-peds-parent-aisha.cxrhair",
@@ -124,48 +124,48 @@
     "color": "#5a4534",
     "headBone": "head",
     "headLocalToBone": [
-      0.999984,
+      1.0,
       -0.0,
-      0.00563,
-      -4.3e-05,
-      0.000147,
-      0.999663,
-      -0.026183,
-      0.060968,
-      -0.005628,
-      0.026183,
-      0.999641,
-      0.006612,
+      0.0,
+      -0.0,
+      0.0,
+      0.999333,
+      -0.036954,
+      0.060747,
+      -0.0,
+      0.036953,
+      0.999317,
+      0.006643,
       0.0,
       0.0,
       0.0,
       1.0
     ],
-    "source": "short_cut.py side-swept, grown on the actor's own head"
+    "source": "generate.py (generate-8) short_cut.py side-swept, grown on the actor's own head"
   },
   "mpfb-clinical-physician-adult.glb": {
     "file": "mpfb-clinical-physician-adult.cxrhair",
     "color": "#6b6560",
     "headBone": "head",
     "headLocalToBone": [
-      0.999997,
+      0.99999,
       -0.0,
-      -0.002607,
-      -5e-06,
-      -6.1e-05,
+      -0.00441,
+      4e-06,
+      -0.000103,
       0.999724,
       -0.023386,
       0.060128,
-      0.002606,
+      0.004409,
       0.023386,
-      0.999724,
-      0.005547,
+      0.999717,
+      0.005548,
       0.0,
       0.0,
       0.0,
       1.0
     ],
-    "source": "short_cut.py coils, grown on the actor's own head"
+    "source": "generate.py (generate-8) short_cut.py coils, grown on the actor's own head"
   },
   "mpfb-gown-ed-robert-hayes.glb": {
     "file": "mpfb-gown-ed-robert-hayes.cxrhair",
@@ -189,6 +189,6 @@
       0.0,
       1.0
     ],
-    "source": "hairbox/generate.py (generate-6) short_cut.py crop, grown on the actor's own head; request tools/openclinxr/asset-pipeline/hair/hairbox/requests/robert-crop.json seed 7"
+    "source": "generate.py (generate-8) short_cut.py crop, grown on the actor's own head"
   }
 }
