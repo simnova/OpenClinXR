@@ -392,16 +392,31 @@ export async function performRecipeDraft(input: {
   let retryError: string | undefined;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const answer = await input.complete({
+      const raw = await input.complete({
         facts,
         candidates,
         schema,
         ...(retryError !== undefined ? { retryError } : {}),
       });
+      // The real client wraps its answer with the provider that actually
+      // answered (failover may have moved past the first configured
+      // provider); test fakes return the bare answer. The draft record
+      // must name the answering model, not the configured first choice.
+      const wrapped = recordOf(raw);
+      const isWrapped =
+        wrapped !== undefined &&
+        "answer" in wrapped &&
+        "modelUsed" in wrapped &&
+        Object.keys(wrapped).every((key) => key === "answer" || key === "modelUsed");
+      const answer = isWrapped ? wrapped["answer"] : raw;
+      const modelUsed =
+        isWrapped && typeof wrapped["modelUsed"] === "string" && (wrapped["modelUsed"] as string).length > 0
+          ? (wrapped["modelUsed"] as string)
+          : input.model;
       const picks = validateDraftAnswer(answer, candidates);
       const record: DraftRecord = {
-        seed: sha256(`${inputIdentity}:${catalogIdentity}:${input.model}`).slice(0, 16),
-        model: input.model,
+        seed: sha256(`${inputIdentity}:${catalogIdentity}:${modelUsed}`).slice(0, 16),
+        model: modelUsed,
         templateVersion: RECIPE_DRAFT_TEMPLATE_VERSION,
         inputIdentity,
         catalogIdentity,
@@ -506,7 +521,7 @@ export function createOpenAiDraftClient(input: {
         if (!response.ok) {
           throw new Error(`model provider ${provider.providerId} failed with status ${response.status}`);
         }
-        return extractContent(await response.json());
+        return { answer: extractContent(await response.json()), modelUsed: provider.model };
       } catch (err) {
         lastError = err;
       }

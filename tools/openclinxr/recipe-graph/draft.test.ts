@@ -185,7 +185,7 @@ describe("draft facts (F2-1)", () => {
       fetchImpl,
     });
     const answer = await client.complete({ facts: buildDraftFacts(s), candidates, schema: client.schemaFor(candidates) });
-    expect(answer).toEqual({ picks: [] });
+    expect(answer).toEqual({ answer: { picks: [] }, modelUsed: "test-model" });
     expect(seenAuth).toBe("Bearer SECRETKEY123");
     expect(seenBody).not.toContain("SECRETKEY123");
     for (const sentinel of ["SENTINELNAME", "SENTINELHIDDEN", "SENTINELOPENING", "SENTINELCLINICAL", "SENTINELDEMEANOR"]) {
@@ -303,6 +303,16 @@ describe("applying a draft (F2-4)", () => {
     const after = result.scenario["factoryRecipe"] as { picks: Array<Record<string, unknown>> };
     expect(after.picks[1]).toMatchObject({ value: "green", source: "ai" });
     expect(after.picks[0]).toMatchObject({ value: "#111111", source: "person", kept: true });
+  });
+
+  it("the draft record names the provider that actually answered, not the configured first (F2-4)", async () => {
+    const s = scenario();
+    const wrapped: DraftCompleteFn = async () => ({
+      answer: { picks: [{ targetId: PATIENT, stepId: "eye_texture", param: "colour", value: "green" }] },
+      modelUsed: "fallback-model",
+    });
+    const result = await performRecipeDraft({ scenario: s, graph: graphFor(s), complete: wrapped, model: "first-configured-model" });
+    expect(result.record?.model).toBe("fallback-model");
   });
 
   it("replaying the saved case needs no model: compile resolves the ai picks (F2-4)", { timeout: 60000 }, async () => {
