@@ -57,6 +57,7 @@ export const adminUiCheck: Check = {
     const base = affectedBase();
     let selected: AdminPackage[] = [...PACKAGES];
     let mode = "full";
+    let everyPackage = true;
     if (base !== undefined) {
       const changed = changedFilesSince(base);
       if (touchesRootConfig(changed)) {
@@ -70,13 +71,19 @@ export const adminUiCheck: Check = {
           console.log("admin-ui: no admin-ui package affected; skipping .test.tsx files");
           return;
         }
+        everyPackage = false;
       }
+    }
+    if (base !== undefined) {
+      // Pre-push runs this check alone; the suites import workspace dist, so build it (cached) first.
+      const build = await runCmd("pnpm", ["packages:build"], { timeoutMs: 900_000 });
+      if (build.code !== 0) fail(`packages:build failed before admin-ui\n${tailOf(build.output, 30)}`);
     }
     const plan = selected
       .map((pkg) => ({ pkg, files: tsxFiles(pkg.dir) }))
       .filter((entry) => entry.files.length > 0);
     const expected = plan.reduce((sum, entry) => sum + entry.files.length, 0);
-    if (expected < 50 && mode === "full") {
+    if (expected < 50 && everyPackage) {
       fail(`suspiciously few .test.tsx files listed: ${expected} (full mode needs at least 50)`);
     }
     let totalRan = 0;
@@ -90,7 +97,7 @@ export const adminUiCheck: Check = {
         failures.push(`${pkg.name} vitest exited ${result.code} over ${files.length} .test.tsx files\n${tailOf(clean(result.output), 60)}`);
       }
     }
-    if (mode === "full" && totalRan < 50) {
+    if (everyPackage && totalRan < 50) {
       failures.push(`only ${totalRan} .test.tsx files ran (full mode needs at least 50); an empty selection cannot pass`);
     }
     if (totalRan !== expected) {
