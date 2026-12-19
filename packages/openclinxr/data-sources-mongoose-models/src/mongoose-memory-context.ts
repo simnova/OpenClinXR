@@ -26,8 +26,11 @@ export async function createMongooseMemoryTestContext(): Promise<MongooseMemoryT
     server: context.server,
     mongoose,
     close: async () => {
-      await mongoose.disconnect();
-      await context.close();
+      try {
+        await mongoose.disconnect();
+      } finally {
+        await context.close();
+      }
     },
   };
 }

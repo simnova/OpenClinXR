@@ -23,7 +23,12 @@ export async function createMongoMemoryTestContext(databaseName = "test_db"): Pr
     MongoMemoryServer.create(mongoMemoryServerTestOptions)
   );
   const client = new MongoClient(server.getUri());
-  await client.connect();
+  try {
+    await client.connect();
+  } catch (error) {
+    await server.stop();
+    throw error;
+  }
   const db = client.db(databaseName);
 
   return {
