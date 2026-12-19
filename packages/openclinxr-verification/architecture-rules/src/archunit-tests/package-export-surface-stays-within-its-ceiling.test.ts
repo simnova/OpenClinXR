@@ -132,7 +132,11 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // 33 -> 34 on 2026-12-19 (U9b): assessPatientAppearance published from
   // ./new-case-flow, consumed outside the package by the ui-admin cross-check
   // against the factory's real planBodyParam.
-  "@openclinxr/ui-route-admin": 34,
+  // 34 -> 35 on 2026-12-19 (F2b-1d): SeedWorldviewQueue restored on
+  // ./seed-worldview-queue so Compile this encounter sends its pre-F2
+  // compileNodes/facultyLocks/stationPayloads again; consumed outside the
+  // package by apps/ui-admin (consumes.json + worldview queue tests).
+  "@openclinxr/ui-route-admin": 35,
   "@openclinxr/ui-route-shared": 11,
   "@openclinxr/ui-shared": 42,
   "@openclinxr/ui-xr": 0,
