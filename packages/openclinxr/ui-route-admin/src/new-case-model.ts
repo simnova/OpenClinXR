@@ -1,4 +1,5 @@
 import { ENVIRONMENT_SHELL_DESCRIPTORS } from "@openclinxr/asset-registry";
+import { factoryStationSchemas } from "@openclinxr/factory-station-core/catalog";
 import type { ActorCard, Scenario } from "@openclinxr/shared-schemas";
 import {
   authoredEnvironment,
@@ -78,7 +79,7 @@ export type NewCaseAnswers = {
   appearance?: NewCaseAppearanceAnswers;
 };
 
-export type AppearanceSexAnswer = "female" | "male" | "child";
+export type AppearanceSexAnswer = "female" | "male";
 export type AppearanceBuildAnswer = "slim" | "average" | "athletic" | "heavy";
 export type AppearanceClothesAnswer = "gown" | "exam_tshirt" | "casual";
 
@@ -394,7 +395,6 @@ export function generateNewCaseScenarioId(title: string, randomSuffix?: string):
 export const APPEARANCE_SEX_OPTIONS: ReadonlyArray<{ value: AppearanceSexAnswer; label: string }> = [
   { value: "female", label: "Female" },
   { value: "male", label: "Male" },
-  { value: "child", label: "Child — sex not shown" },
 ];
 
 export const APPEARANCE_BUILD_OPTIONS: ReadonlyArray<{ value: AppearanceBuildAnswer; label: string }> = [
@@ -458,8 +458,11 @@ export function appearanceAgeBand(age: number | undefined): AppearanceAgeBand {
   return age < 18 ? "child" : "adult";
 }
 
-function isChildBand(age: number | undefined, sex: AppearanceSexAnswer | undefined): boolean {
-  return sex === "child" || appearanceAgeBand(age) === "child";
+/** The age alone decides the band (U9b): a sex answer never makes a case a
+ *  child case, and a loaded "child" gender token carries no band either. */
+function isChildBand(age: number | undefined, _sex?: AppearanceSexAnswer | undefined): boolean {
+  void _sex;
+  return appearanceAgeBand(age) === "child";
 }
 
 /** Canonical gender_presentation token. Both factory rails substring-parse
@@ -467,9 +470,6 @@ function isChildBand(age: number | undefined, sex: AppearanceSexAnswer | undefin
  *  "child" carries no sex signal there — the child band keeps the sex word
  *  so a girl/boy patient is not erased. */
 function canonicalGenderPresentation(sex: AppearanceSexAnswer, age: number | undefined): string {
-  if (sex === "child") {
-    return "child";
-  }
   if (appearanceAgeBand(age) === "child") {
     return sex === "female" ? "child_female" : "child_male";
   }
@@ -504,7 +504,10 @@ function sexAnswerOfToken(token: unknown): AppearanceSexAnswer | undefined {
   if (text.includes("male")) {
     return "male";
   }
-  return text === "child" ? "child" : undefined;
+  // "child" (and any token without a female/male signal) is not a sex answer:
+  // the factory derives no sex from it, so the guided Sex question stays open
+  // while an unchanged save keeps the stored token (see the edit overlay).
+  return undefined;
 }
 
 function buildAnswerOfToken(token: unknown): AppearanceBuildAnswer | undefined {
@@ -623,22 +626,59 @@ export function assessPatientAppearance(
       ? record.height_cm
       : undefined;
   const sex = sexAnswerOfToken(record.gender_presentation);
-  const hasSex = typeof record.gender_presentation === "string" && record.gender_presentation.trim().length > 0;
-  const hasClothes =
-    (typeof record.clothing_style === "string" && record.clothing_style.trim().length > 0) ||
-    (Array.isArray(record.garmentLayers) && record.garmentLayers.length > 0);
+  const garmentLayers =
+    Array.isArray(record.garmentLayers) && record.garmentLayers.length > 0
+      ? record.garmentLayers
+          .filter((layer): layer is string => typeof layer === "string" && layer.trim().length > 0)
+          .join(",") || undefined
+      : typeof record.clothing_style === "string" && record.clothing_style.trim().length > 0
+        ? record.clothing_style
+        : undefined;
+  const hasClothes = garmentLayers !== undefined;
+
+  // U9b: the plan half of "described" is the factory's own body_param schema,
+  // shared with planBodyParam (which validates through this catalog via
+  // planFromCatalog in factory-station-core). The actor id is present on every
+  // exported actor entry, so the phenotype-side inputs are age, the sex the
+  // factory derives from gender_presentation, height and a garment token.
+  const planInput: Record<string, unknown> = { actorId: "patient" };
+  if (age !== undefined) {
+    planInput["ageYears"] = age;
+  }
+  if (sex !== undefined) {
+    planInput["sex"] = sex;
+  }
+  if (heightCm !== undefined) {
+    planInput["heightCm"] = heightCm;
+  }
+  if (garmentLayers !== undefined) {
+    planInput["garmentLayers"] = garmentLayers;
+  }
+  const planResult = factoryStationSchemas.body_param["~standard"].validate(planInput);
+  const planMissing = new Set<string>();
+  if (planResult.issues !== undefined) {
+    for (const issue of planResult.issues) {
+      const field = issue.path?.[0];
+      if (typeof field === "string") {
+        planMissing.add(field);
+      } else if (issue.message.startsWith("missing ")) {
+        planMissing.add(issue.message.slice("missing ".length));
+      }
+    }
+  }
+  const planAccepted = planResult.issues === undefined && heightCm !== undefined;
 
   const missingEntryItems: string[] = [];
-  if (age === undefined) {
+  if (age === undefined || planMissing.has("ageYears")) {
     missingEntryItems.push("the patient's age");
   }
-  if (heightCm === undefined) {
+  if (heightCm === undefined || planMissing.has("heightCm")) {
     missingEntryItems.push("a height");
   }
-  if (!hasSex) {
+  if (sex === undefined || planMissing.has("sex")) {
     missingEntryItems.push("the patient's sex");
   }
-  if (!hasClothes) {
+  if (!hasClothes || planMissing.has("garmentLayers")) {
     missingEntryItems.push("clothes");
   }
 
@@ -670,7 +710,7 @@ export function assessPatientAppearance(
   }
 
   return {
-    accepted: hasPhenotype && hasBodyShape && missingEntryItems.length === 0,
+    accepted: hasPhenotype && hasBodyShape && planAccepted && missingEntryItems.length === 0,
     missingEntryItems,
     openAnswers,
   };
@@ -708,9 +748,12 @@ export function appearanceFactsOf(
       label: "Sex",
       value:
         sex === undefined
-          ? typeof record.gender_presentation === "string" && record.gender_presentation.trim().length > 0
-            ? humaniseToken(record.gender_presentation)
-            : "Not described yet"
+          ? typeof record.gender_presentation === "string" &&
+              record.gender_presentation.trim().toLowerCase() === "child"
+            ? "Not described yet"
+            : typeof record.gender_presentation === "string" && record.gender_presentation.trim().length > 0
+              ? humaniseToken(record.gender_presentation)
+              : "Not described yet"
           : (APPEARANCE_SEX_OPTIONS.find((option) => option.value === sex)?.label ?? "Not described yet"),
     },
     {
@@ -789,9 +832,8 @@ export function fillAppearanceAnswersFromSeed(
 ): NewCaseAppearanceAnswers {
   const band = appearanceAgeBand(current.age);
   const existing = current.appearance ?? {};
-  const sex =
-    existing.sex ?? seededPick(scenarioId, "sex", band === "adult" ? (["female", "male"] as const) : (["female", "male", "child"] as const));
-  const child = sex === "child" || band === "child";
+  const sex = existing.sex ?? seededPick(scenarioId, "sex", ["female", "male"] as const);
+  const child = band === "child";
   const skinOptions =
     band === "child"
       ? ["warm_light_child", "warm_light"]
@@ -1101,8 +1143,7 @@ function applyAppearanceToPhenotype(
     appearanceAgeBand(resolvedAge) !== "unknown" &&
     appearanceAgeBand(baseAge) !== "unknown" &&
     appearanceAgeBand(resolvedAge) !== appearanceAgeBand(baseAge);
-  const childCategoryChanged = (appearance.sex === "child") !== (baseSex === "child");
-  if (record["body_profile"] === undefined || bandChanged || childCategoryChanged) {
+  if (record["body_profile"] === undefined || bandChanged) {
     const sexForProfile = appearance.sex ?? baseSex;
     if (sexForProfile !== undefined || appearanceAgeBand(resolvedAge) !== "unknown") {
       record["body_profile"] = canonicalBodyProfile(resolvedAge, sexForProfile);

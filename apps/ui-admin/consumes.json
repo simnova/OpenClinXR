@@ -21,6 +21,16 @@
   },
   {
     "provider": "@openclinxr/factory-stations",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "planBodyParam",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/factory-stations",
     "entrypoint": "./catalog",
     "names": [
       {
@@ -99,6 +109,10 @@
     "names": [
       {
         "name": "NewCaseFlow",
+        "kind": "runtime"
+      },
+      {
+        "name": "assessPatientAppearance",
         "kind": "runtime"
       }
     ]

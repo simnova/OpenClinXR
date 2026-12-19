@@ -133,6 +133,16 @@
   },
   {
     "provider": "@openclinxr/factory-station-core",
+    "entrypoint": "./catalog",
+    "names": [
+      {
+        "name": "factoryStationSchemas",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/factory-station-core",
     "entrypoint": "./recipe-graph",
     "names": [
       {

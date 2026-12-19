@@ -121,7 +121,10 @@ const CEILINGS: Readonly<Record<string, number>> = {
   "@openclinxr/ui-admin": 0,
   // 32 -> 33 on 2026-12-19 (U2): NewCaseFlow published from ./new-case-flow, consumed
   // outside the package by apps/ui-admin/src/app.tsx (/authoring/new route).
-  "@openclinxr/ui-route-admin": 33,
+  // 33 -> 34 on 2026-12-19 (U9b): assessPatientAppearance published from
+  // ./new-case-flow, consumed outside the package by the ui-admin cross-check
+  // against the factory's real planBodyParam.
+  "@openclinxr/ui-route-admin": 34,
   "@openclinxr/ui-route-shared": 11,
   "@openclinxr/ui-shared": 42,
   "@openclinxr/ui-xr": 0,

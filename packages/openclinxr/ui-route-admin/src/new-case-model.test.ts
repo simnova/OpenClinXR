@@ -2,9 +2,12 @@ import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain
 import type { Scenario } from "@openclinxr/shared-schemas";
 import { validateScenario } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";
+import { factoryStationSchemas } from "@openclinxr/factory-station-core/catalog";
 import { createEmptyScenarioDraft } from "./case-authoring-model.js";
 import {
+  APPEARANCE_SEX_OPTIONS,
   appearanceAnswersOfPhenotype,
+  appearanceFactsOf,
   applyNewCaseAnswersToScenario,
   assessPatientAppearance,
   buildNewCaseScenario,
@@ -515,6 +518,43 @@ describe("new case model", () => {
     expect(rewritten?.rubricId.startsWith("good_performance_")).toBe(true);
   });
 
+  // U9b item 1 — Sex offers only Female and Male; a loaded "child" token is
+  // kept on an unchanged save but the page assessor says sex is still open,
+  // because the factory derives no sex from it.
+  it("offers only Female and Male for Sex, and a loaded child token stays open but is preserved", () => {
+    expect(APPEARANCE_SEX_OPTIONS).toEqual([
+      { value: "female", label: "Female" },
+      { value: "male", label: "Male" },
+    ]);
+
+    const loaded = loadedEdDraft();
+    const childToken: Scenario = {
+      ...loaded,
+      actors: loaded.actors.map((actor) =>
+        actor.role === "patient" && actor.phenotype
+          ? { ...actor, phenotype: { ...actor.phenotype, gender_presentation: "child" } }
+          : actor,
+      ),
+    };
+    const patient = childToken.actors.find((actor) => actor.role === "patient");
+    expect(appearanceAnswersOfPhenotype(patient?.phenotype).sex).toBeUndefined();
+    const assessment = assessPatientAppearance(patient?.phenotype);
+    expect(assessment.accepted).toBe(false);
+    expect(assessment.missingEntryItems).toContain("the patient's sex");
+    expect(assessment.openAnswers).toContain("the patient's sex");
+    expect(appearanceFactsOf(patient?.phenotype).find((fact) => fact.label === "Sex")?.value).toBe(
+      "Not described yet",
+    );
+
+    const saved = applyNewCaseAnswersToScenario(childToken, {
+      ...answersFromLoaded(childToken),
+      appearance: appearanceAnswersOfPhenotype(patient?.phenotype),
+    });
+    const savedPatient = saved.actors.find((actor) => actor.role === "patient")
+      ?.phenotype as unknown as Record<string, unknown>;
+    expect(savedPatient["gender_presentation"]).toBe("child");
+  });
+
   // U9 — "What the patient looks like".
   const appearanceAnswers = {
     sex: "female",
@@ -602,6 +642,61 @@ describe("new case model", () => {
     expect(none.accepted).toBe(false);
     expect(none.missingEntryItems).toContain("the patient's age");
     expect(none.openAnswers).toContain("a skin tone");
+  });
+
+  it("the described check matches the factory body_param plan validation on the same phenotypes (U9b)", () => {
+    // Independent plan-input derivation, following the factory's own rule
+    // (phenotype_macros.py: female before male; "child" carries no sex):
+    // a phenotype is factory-described only when the real body_param schema
+    // accepts age, derived sex, a positive height and a garment token.
+    const planInputOf = (phenotype: Record<string, unknown> | undefined) => {
+      const token = typeof phenotype?.["gender_presentation"] === "string" ? phenotype["gender_presentation"].toLowerCase() : "";
+      const sex = token.includes("female") ? "female" : token.includes("male") ? "male" : undefined;
+      const layers = Array.isArray(phenotype?.["garmentLayers"])
+        ? phenotype["garmentLayers"].filter((layer): layer is string => typeof layer === "string" && layer.length > 0)
+        : [];
+      const garmentLayers =
+        layers[0] ??
+        (typeof phenotype?.["clothing_style"] === "string" && phenotype["clothing_style"].length > 0
+          ? phenotype["clothing_style"]
+          : undefined);
+      return {
+        actorId: "actor_patient_1_v1",
+        ...(typeof phenotype?.["age"] === "number" ? { ageYears: phenotype["age"] } : {}),
+        ...(sex !== undefined ? { sex } : {}),
+        ...(typeof phenotype?.["height_cm"] === "number" ? { heightCm: phenotype["height_cm"] } : {}),
+        ...(garmentLayers !== undefined ? { garmentLayers } : {}),
+      };
+    };
+    const factoryAccepts = (phenotype: Record<string, unknown> | undefined) => {
+      const height = phenotype?.["height_cm"];
+      return (
+        phenotype !== undefined &&
+        Object.keys(phenotype).length > 0 &&
+        typeof height === "number" &&
+        height > 0 &&
+        factoryStationSchemas.body_param["~standard"].validate(planInputOf(phenotype)).issues === undefined
+      );
+    };
+
+    const full = buildNewCaseScenario(
+      { ...completeAnswers, appearance: appearanceAnswers },
+      { randomSuffix: "abc12345" },
+    ).actors[0]?.phenotype as unknown as Record<string, unknown>;
+    const cases: Array<Record<string, unknown> | undefined> = [
+      full,
+      { ...full, gender_presentation: "child" },
+      { ...full, gender_presentation: "adult_female_parent" },
+      { ...full, height_cm: 0 },
+      { ...full, height_cm: undefined },
+      { age: 62 },
+      { age: 62, height_cm: 170, gender_presentation: "adult_male" },
+      undefined,
+      {},
+    ];
+    for (const phenotype of cases) {
+      expect(assessPatientAppearance(phenotype as never).accepted).toBe(factoryAccepts(phenotype));
+    }
   });
 
   it("reopening with appearance answers derived from the loaded case changes nothing else", () => {

@@ -32,7 +32,8 @@
       "FacultyCompileLockClient"
     ],
     "./new-case-flow": [
-      "NewCaseFlow"
+      "NewCaseFlow",
+      "assessPatientAppearance"
     ],
     "./recipe-graph": [
       "RecipeGraphRoute",
