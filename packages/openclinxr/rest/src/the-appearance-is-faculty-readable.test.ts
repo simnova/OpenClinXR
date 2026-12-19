@@ -59,7 +59,7 @@ function caseWithAppearance(): Scenario {
               height_cm: 170,
               clothing_style: "clinical_exam_tshirt_chest_pain",
               garmentLayers: ["hospital_gown"],
-            } as Scenario["actors"][number]["phenotype"],
+            } as unknown as NonNullable<Scenario["actors"][number]["phenotype"]>,
           }
         : actor,
     ),
@@ -159,9 +159,13 @@ describe("the patient appearance in faculty review (U9)", () => {
     const app = compose(memorySink());
     const scenario: Scenario = {
       ...caseWithAppearance(),
-      actors: caseWithAppearance().actors.map((actor) =>
-        actor.role === "patient" ? { ...actor, phenotype: undefined } : actor,
-      ),
+      actors: caseWithAppearance().actors.map((actor) => {
+        if (actor.role !== "patient") {
+          return actor;
+        }
+        const { phenotype: _phenotype, ...rest } = actor;
+        return rest;
+      }),
     };
     const save = await app.request(routeById("save-authored-scenario").path, {
       method: "POST",
