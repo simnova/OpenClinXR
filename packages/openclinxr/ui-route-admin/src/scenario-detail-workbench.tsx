@@ -1,7 +1,7 @@
 import { createContext, useContext, type ReactElement, useEffect, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { Alert, Space, Spin, Tag, Typography } from "antd";
-import type { AdminControlPlaneClient, AdminScenarioDetail, AdminScenarioPublicationReadiness } from "./admin-review-types.js";
+import type { AdminControlPlaneClient, AdminFacultyScenarioCase, AdminScenarioDetail, AdminScenarioPublicationReadiness } from "./admin-review-types.js";
 import {
   countActorCommunicationProfiles,
   formatActorCommunicationProfileCoverage,
@@ -16,7 +16,12 @@ import { ScenarioReviewGatePanel } from "./scenario-review-gate-panel.js";
 export type ScenarioDetailWorkbenchState =
   | { status: "loading" }
   | { status: "error"; message: string }
-  | { status: "ready"; detail: AdminScenarioDetail; publicationReadiness?: AdminScenarioPublicationReadiness };
+  | {
+      status: "ready";
+      detail: AdminScenarioDetail;
+      facultyCase?: AdminFacultyScenarioCase | null;
+      publicationReadiness?: AdminScenarioPublicationReadiness;
+    };
 
 export interface ScenarioDetailWorkbenchContextState {
   state: ScenarioDetailWorkbenchState;
@@ -68,6 +73,45 @@ export function ScenarioDetailWorkbenchProvider({
   return <ScenarioDetailWorkbenchContext.Provider value={contextValue}>{children}</ScenarioDetailWorkbenchContext.Provider>;
 }
 
+function formatAtSecond(atSecond: number): string {
+  if (atSecond === 60) return "At 1 minute";
+  if (atSecond % 60 === 0) return `At ${atSecond / 60} minutes`;
+  return `At ${atSecond} seconds`;
+}
+
+function ageFromTitle(title: string): number | undefined {
+  const match = /(\d+)[- ]year[- ]old/i.exec(title);
+  if (!match?.[1]) return undefined;
+  const age = Number.parseInt(match[1], 10);
+  return Number.isFinite(age) ? age : undefined;
+}
+
+function NotWrittenYet(): ReactElement {
+  return <Typography.Text type="secondary">Not written yet</Typography.Text>;
+}
+
+function CaseFact({ label, children }: { label: string; children: React.ReactNode }): ReactElement {
+  return (
+    <div className="case-fact">
+      <Typography.Text strong>{label}</Typography.Text>
+      <div>{children}</div>
+    </div>
+  );
+}
+
+function StringListOrNotWritten({ items }: { items: readonly string[] }): ReactElement {
+  if (items.length === 0) return <NotWrittenYet />;
+  return (
+    <ol className="compact-list">
+      {items.map((item) => (
+        <li key={item}>
+          <Typography.Text>{item}</Typography.Text>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export function ScenarioDetailWorkbenchUI(): ReactElement {
   const {
     state: { state },
@@ -82,15 +126,30 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
   useEffect(() => {
     let active = true;
 
+    const requestedVersion = Number.isFinite(version) ? version : 1;
+    // The complete case (opening words, hidden facts, rubric, schedule,
+    // touch responses) comes only from the faculty-gated query. Clients
+    // without it — and identities it refuses — leave those parts unwritten
+    // here rather than failing the whole detail page.
+    const facultyCasePromise = typeof controlPlaneClient.getFacultyScenarioCase === "function"
+      ? controlPlaneClient.getFacultyScenarioCase({ scenarioId, version: requestedVersion }).catch(() => null)
+      : Promise.resolve(null);
+
     Promise.all([
-      controlPlaneClient.getScenarioDetail({ scenarioId, version: Number.isFinite(version) ? version : 1 }),
+      controlPlaneClient.getScenarioDetail({ scenarioId, version: requestedVersion }),
+      facultyCasePromise,
       scenarioId === "ed_chest_pain_priority_v1"
         ? controlPlaneClient.getEdChestPainPublicationReadiness({ targetUse: "local_formative", reviewerEvidence: [] }).catch(() => undefined)
         : Promise.resolve(undefined),
     ])
-      .then(([detail, fetchedPublicationReadiness]) => {
+      .then(([detail, facultyScenarioCase, fetchedPublicationReadiness]) => {
         if (active) {
-          setState(fetchedPublicationReadiness ? { status: "ready", detail, publicationReadiness: fetchedPublicationReadiness } : { status: "ready", detail });
+          setState({
+            status: "ready",
+            detail,
+            ...(facultyScenarioCase ? { facultyCase: facultyScenarioCase } : {}),
+            ...(fetchedPublicationReadiness ? { publicationReadiness: fetchedPublicationReadiness } : {}),
+          });
         }
       })
       .catch((error: unknown) => {
@@ -104,7 +163,7 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
     };
   }, [controlPlaneClient, scenarioId, version, setState]);
 
-  // A link from the guided flow lands here at the review form (#faculty-review).
+  // A link from the guided flow lands here at the top of "The case" (#faculty-review).
   useEffect(() => {
     if (state.status === "ready" && location.hash === "#faculty-review") {
       document.getElementById("faculty-review")?.scrollIntoView({ block: "start" });
@@ -150,6 +209,28 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
   const blockedProductionAssetCount = productionReadinessLadder?.blockedAssetIds.length ?? 0;
   const productionLadderBlockerCount = productionReadinessLadder?.blockers.length ?? 0;
   const patientActor = scenario?.actors.find((actor) => actor.role === "patient");
+  const facultyCase = state.facultyCase ?? undefined;
+  // Complete-case actors when the faculty query answered; otherwise the
+  // ordinary detail actors (names/roles only — the rest reads as unwritten).
+  const caseActors = facultyCase?.actors ?? scenario?.actors.map((actor) => ({
+    actorId: actor.actorId,
+    role: actor.role,
+    displayName: actor.displayName,
+    demeanor: actor.demeanor ?? null,
+    age: null as number | null,
+    openingUtterance: null as string | null,
+    hiddenFacts: [] as string[],
+    touchResponses: [] as AdminFacultyScenarioCase["actors"][number]["touchResponses"],
+  }));
+  const casePatient = caseActors?.find((actor) => actor.role === "patient");
+  const caseOthers = (caseActors ?? []).filter((actor) => actor.role !== "patient");
+  const patientAge = casePatient?.age ?? (scenario ? ageFromTitle(scenario.title) : undefined);
+  const touchLines = (caseActors ?? []).flatMap((actor) =>
+    actor.touchResponses.map((touch) => ({
+      key: `${actor.actorId}:${touch.region}:${touch.traceTag}`,
+      text: `${actor.role === "patient" ? "" : `${actor.displayName}: `}${touch.region.replaceAll("_", " ")} — “${touch.dialogueLine}”`,
+    })),
+  );
   const statusLabel = (scenario?.status ?? "").toLowerCase().replaceAll("_", " ");
 
   if (!scenario) {
@@ -170,7 +251,7 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
         <div>
           <Link to="/scenarios">Back to Scenario Bank</Link>
           <Typography.Text className="eyebrow" style={{ display: "block", marginTop: 8 }}>
-            Generated ScenarioDetail
+            Faculty review
           </Typography.Text>
           <Typography.Title id="scenario-detail-title" level={3}>
             {scenario.title}
@@ -192,18 +273,102 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
         </Space>
       </div>
 
-      <section className="workbench-panel" aria-label="Case summary for reviewer">
-        <Typography.Title level={4}>Case summary for the reviewer</Typography.Title>
+      <section className="workbench-panel case-for-review" id="faculty-review" aria-label="The case">
+        <Typography.Title level={4}>The case</Typography.Title>
         <Typography.Paragraph>
           {`Patient: ${patientActor?.displayName ?? "not named yet"}${patientActor?.demeanor ? `, ${patientActor.demeanor}` : ""}. `}
           {`Room: ${scenario.environment?.name ?? "not chosen yet"}. `}
           {`Status: ${statusLabel}, version ${scenario.version}.`}
         </Typography.Paragraph>
-        <Typography.Paragraph>
-          {scenario.clinicalObjectives.length > 0
-            ? `Learning objectives: ${scenario.clinicalObjectives.join("; ")}.`
-            : "No learning objectives are listed for this case yet."}
-        </Typography.Paragraph>
+
+        <div className="case-facts">
+          <CaseFact label="Learning objectives">
+            <StringListOrNotWritten items={scenario.clinicalObjectives} />
+          </CaseFact>
+
+          <CaseFact label="Patient">
+            {casePatient ? (
+              <Typography.Text>
+                {`${casePatient.displayName}${patientAge !== undefined ? `, age ${patientAge}` : ", age not written yet"}${casePatient.demeanor ? ` — ${casePatient.demeanor}` : ""}`}
+              </Typography.Text>
+            ) : (
+              <NotWrittenYet />
+            )}
+          </CaseFact>
+
+          <CaseFact label="Patient's first words">
+            {casePatient?.openingUtterance ? (
+              <Typography.Text>{`“${casePatient.openingUtterance}”`}</Typography.Text>
+            ) : (
+              <NotWrittenYet />
+            )}
+          </CaseFact>
+
+          <CaseFact label="Facts the patient tells only when asked (not shown to learners)">
+            <StringListOrNotWritten items={casePatient?.hiddenFacts ?? []} />
+          </CaseFact>
+
+          <CaseFact label="Other people in the case">
+            {caseOthers.length === 0 ? (
+              <NotWrittenYet />
+            ) : (
+              <ol className="compact-list">
+                {caseOthers.map((actor) => (
+                  <li key={actor.actorId}>
+                    <Typography.Text strong>{`${actor.displayName} (${actor.role})`}</Typography.Text>
+                    {actor.demeanor ? <Typography.Text type="secondary">{` — ${actor.demeanor}`}</Typography.Text> : null}
+                    {actor.hiddenFacts.length > 0 ? (
+                      <span>
+                        <StringListOrNotWritten items={actor.hiddenFacts} />
+                        <Typography.Text type="secondary">Facts they tell only when asked (not shown to learners)</Typography.Text>
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </CaseFact>
+
+          <CaseFact label="Equipment">
+            <StringListOrNotWritten items={facultyCase?.equipment ?? scenario.equipment} />
+          </CaseFact>
+
+          <CaseFact label="What is assessed">
+            <StringListOrNotWritten items={(facultyCase?.reviewRubric ?? []).map((row) => row.label)} />
+          </CaseFact>
+
+          <CaseFact label="Timed events">
+            {(facultyCase?.eventSchedule ?? []).length === 0 ? (
+              <NotWrittenYet />
+            ) : (
+              <ol className="compact-list">
+                {(facultyCase?.eventSchedule ?? []).map((event) => {
+                  const actor = caseActors?.find((candidate) => candidate.actorId === event.actorId);
+                  return (
+                    <li key={event.eventId}>
+                      <Typography.Text>{`${formatAtSecond(event.atSecond)}: ${event.tag}${actor ? ` (${actor.displayName})` : ""}`}</Typography.Text>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </CaseFact>
+
+          <CaseFact label="Touch responses">
+            {touchLines.length === 0 ? (
+              <NotWrittenYet />
+            ) : (
+              <ol className="compact-list">
+                {touchLines.map((line) => (
+                  <li key={line.key}>
+                    <Typography.Text>{line.text}</Typography.Text>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </CaseFact>
+        </div>
+
         {assetsNotPrepared ? (
           <Typography.Paragraph>
             The patient&apos;s appearance has not been prepared yet, and the room has not been prepared yet.
@@ -220,8 +385,8 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
 
       <Alert
         type="info"
-        title="Governance posture"
-        description={formatScenarioGovernanceNotice(scenario)}
+        title="Formative practice only"
+        description={`${formatScenarioGovernanceNotice(scenario)} Not for grading.`}
         showIcon
       />
 
@@ -237,6 +402,9 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
           );
         }}
       />
+
+      <details className="workbench-panel technical-details">
+        <summary>Technical details</summary>
 
       <div className="readiness-strip scenario-bank-strip">
         <ReadinessMetric label={`${scenario.clinicalObjectives.length} objectives`} detail={`${scenario.requiredTraceTags.length} required trace tags`} />
@@ -405,6 +573,7 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
           )}
         </section>
       </div>
+      </details>
     </section>
   );
 }

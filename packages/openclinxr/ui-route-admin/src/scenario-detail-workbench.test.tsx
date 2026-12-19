@@ -39,6 +39,13 @@ function notPreparedDetail() {
           demeanor: "anxious, speaking in short sentences",
           communicationProfile: null,
         },
+        {
+          actorId: "actor_nurse_1_v1",
+          role: "nurse",
+          displayName: "Priya Shah",
+          demeanor: "calm and brisk",
+          communicationProfile: null,
+        },
       ],
       assetNeeds: [],
     },
@@ -55,9 +62,51 @@ function notPreparedDetail() {
   };
 }
 
+function facultyCase() {
+  return {
+    scenarioId: FRESH_ID,
+    version: 1,
+    title: "74-year-old woman with a wheeze that will not settle",
+    authoredContentIdentity: "a1b2c3d4",
+    clinicalObjectives: ["Assess breathlessness and ask about triggers, inhalers and allergy history"],
+    equipment: ["peak flow meter"],
+    actors: [
+      {
+        actorId: "actor_patient_1_v1",
+        role: "patient",
+        displayName: "Margaret Ellis",
+        demeanor: "anxious, speaking in short sentences",
+        age: 74,
+        openingUtterance: "I have been wheezing all night and my blue inhaler is not touching it.",
+        hiddenFacts: ["She stopped her preventer inhaler two weeks ago."],
+        touchResponses: [
+          { region: "chest_R", responseKind: "guarding", emotion: "pain", dialogueLine: "Careful — that side is tight.", traceTag: "clinical_touch_guard_chest_r" },
+        ],
+      },
+      {
+        actorId: "actor_nurse_1_v1",
+        role: "nurse",
+        displayName: "Priya Shah",
+        demeanor: "calm and brisk",
+        age: null,
+        openingUtterance: null,
+        hiddenFacts: ["She has already called for a nebuliser."],
+        touchResponses: [],
+      },
+    ],
+    reviewRubric: [
+      { rubricId: "recognise_severity", label: "Recognise severe asthma", requiredTraceTags: ["peak_flow_request"] },
+    ],
+    eventSchedule: [
+      { eventId: "nurse_update", atSecond: 420, actorId: "actor_nurse_1_v1", tag: "vitals_review" },
+    ],
+  };
+}
+
 function fakeClient() {
   return {
     getScenarioDetail: vi.fn(async () => notPreparedDetail()),
+    getFacultyScenarioCase: vi.fn(async () => facultyCase()),
     listScenarioReviewDecisions: vi.fn(async () => []),
     submitScenarioReview: vi.fn(async () => notPreparedDetail().scenario),
     getEdChestPainPublicationReadiness: vi.fn(async () => undefined),
@@ -81,15 +130,17 @@ describe("ScenarioDetailWorkbenchUI for a newly saved case", () => {
       unobserve = vi.fn();
       disconnect = vi.fn();
     });
+    // jsdom has no scrollIntoView; the #faculty-review effect calls it.
+    Element.prototype.scrollIntoView = vi.fn();
   });
 
   afterEach(() => {
     cleanup();
   });
 
-  it("shows the saved case, its status, the not-prepared assets in plain words, and the review form", async () => {
-    render(
-      <MemoryRouter initialEntries={[`/scenarios/${FRESH_ID}?version=1`]}>
+  it("shows the whole case above the decisions, in plain words, with technical detail closed at the bottom", async () => {
+    const { container } = render(
+      <MemoryRouter initialEntries={[`/scenarios/${FRESH_ID}?version=1#faculty-review`]}>
         <Routes>
           <Route
             path="/scenarios/:scenarioId"
@@ -106,18 +157,50 @@ describe("ScenarioDetailWorkbenchUI for a newly saved case", () => {
     expect(
       await screen.findByRole("heading", { name: "74-year-old woman with a wheeze that will not settle" }),
     ).toBeInTheDocument();
-    // The top of the page says what the case is and what the reviewer should do.
-    const summary = screen.getByLabelText("Case summary for reviewer");
-    expect(within(summary).getByText(/Patient: Margaret Ellis/)).toBeInTheDocument();
-    expect(within(summary).getByText(/Room: Emergency department exam bay/)).toBeInTheDocument();
-    expect(within(summary).getByText(/What you should do:/)).toBeInTheDocument();
+    // Plain-word chrome: none of the old generated/governance labels remain.
+    expect(screen.queryByText(/Generated ScenarioDetail/i)).not.toBeInTheDocument();
+    expect(screen.queryByText("Governance posture")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Compile\/learner-use readiness/i)).not.toBeInTheDocument();
+    // Claim limits stay visible in plain words.
+    expect(screen.getByText(/formative practice only/i)).toBeInTheDocument();
+    expect(screen.getByText(/not for grading/i)).toBeInTheDocument();
+
+    // "The case" carries the whole case and is where #faculty-review lands.
+    const theCase = screen.getByLabelText("The case");
+    expect(document.getElementById("faculty-review")).toBe(theCase);
+    expect(within(theCase).getByText(/Assess breathlessness and ask about triggers/)).toBeInTheDocument();
+    expect(within(theCase).getByText(/Patient:/)).toBeInTheDocument();
+    expect(within(theCase).getByText(/Margaret Ellis, age 74/)).toBeInTheDocument();
+    expect(within(theCase).getByText(/age 74 — anxious, speaking in short sentences/)).toBeInTheDocument();
+    expect(within(theCase).getByText(/Room: Emergency department exam bay/)).toBeInTheDocument();
+    expect(within(theCase).getByText(/I have been wheezing all night/)).toBeInTheDocument();
+    expect(within(theCase).getByText(/She stopped her preventer inhaler two weeks ago/)).toBeInTheDocument();
+    expect(within(theCase).getByText(/Facts the patient tells only when asked \(not shown to learners\)/)).toBeInTheDocument();
+    expect(within(theCase).getByText(/Priya Shah \(nurse\)/)).toBeInTheDocument();
+    expect(within(theCase).getByText(/She has already called for a nebuliser/)).toBeInTheDocument();
+    expect(within(theCase).getByText(/peak flow meter/)).toBeInTheDocument();
+    expect(within(theCase).getByText(/Recognise severe asthma/)).toBeInTheDocument();
+    expect(within(theCase).getByText(/vitals_review/)).toBeInTheDocument();
+    expect(within(theCase).getByText(/Careful — that side is tight/)).toBeInTheDocument();
+    expect(within(theCase).getByText(/What you should do:/)).toBeInTheDocument();
     expect(screen.getAllByText(/draft/i).length).toBeGreaterThan(0);
     // No prepared assets exist for this case: plain words, not invented readiness.
     expect(screen.getAllByText(/patient's appearance has not been prepared yet/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/room has not been prepared yet/i).length).toBeGreaterThan(0);
-    // The review form renders for this exact version.
+
+    // The case sits above the decision forms; clinical is first and expanded.
+    expect(theCase.compareDocumentPosition(screen.getByLabelText("Scenario review decision panel")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByLabelText("Clinical rationale")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Submit clinical decision" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Legal review dimension")).toBeInTheDocument();
+    // The legal gate follows collapsed, with its plain guidance sentence.
+    expect(screen.getByRole("button", { name: /Legal decision/ })).toBeInTheDocument();
+    expect(screen.getByText(/legal, privacy or consent problem/)).toBeInTheDocument();
+
+    // Technical cards live in one closed section at the bottom.
+    const technical = container.querySelector("details.technical-details");
+    expect(technical).not.toBeNull();
+    expect(technical?.querySelector("summary")?.textContent).toContain("Technical details");
+    expect(technical?.hasAttribute("open")).toBe(false);
+    expect(within(technical as HTMLElement).getByText("Asset Needs")).toBeInTheDocument();
   });
 });

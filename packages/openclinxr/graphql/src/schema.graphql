@@ -24,6 +24,7 @@ type Query {
   traceEvents(stationRunId: ID!): [TraceEvent!]!
   assetReadiness(scenarioId: ID!, version: Int!): AssetReadiness!
   assembledExamFacultyDisposition(examRunId: ID!): FacultyDispositionTrail
+  facultyScenarioCase(scenarioId: ID!, version: Int!): FacultyScenarioCase
 }
 
 type Mutation {
@@ -56,6 +57,56 @@ type Actor {
   displayName: String!
   demeanor: String
   communicationProfile: CommunicationProfile
+}
+
+"""
+Complete case content for faculty review of one exact version: opening
+words, hidden facts, rubric, timed events and touch responses. Ordinary
+Scenario fields never select these. The REST route gate refuses this query
+to identities without faculty access (the same gate as submitScenarioReview).
+"""
+type FacultyScenarioCase {
+  scenarioId: ID!
+  version: Int!
+  title: String!
+  authoredContentIdentity: String
+  clinicalObjectives: [String!]!
+  equipment: [String!]!
+  actors: [FacultyActorCase!]!
+  reviewRubric: [FacultyRubricItem!]!
+  eventSchedule: [FacultyScheduledEvent!]!
+}
+
+type FacultyActorCase {
+  actorId: ID!
+  role: String!
+  displayName: String!
+  demeanor: String
+  age: Float
+  openingUtterance: String
+  hiddenFacts: [String!]!
+  touchResponses: [FacultyTouchResponse!]!
+}
+
+type FacultyTouchResponse {
+  region: String!
+  responseKind: String!
+  emotion: String!
+  dialogueLine: String!
+  traceTag: String!
+}
+
+type FacultyRubricItem {
+  rubricId: ID!
+  label: String!
+  requiredTraceTags: [String!]!
+}
+
+type FacultyScheduledEvent {
+  eventId: ID!
+  atSecond: Int!
+  actorId: ID!
+  tag: String!
 }
 
 type CommunicationProfile {

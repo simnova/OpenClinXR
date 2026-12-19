@@ -84,7 +84,7 @@ import {
   facultyDispositionStores,
   readAssembledExamFacultyDisposition,
 } from "./routes/faculty-disposition-service/index.js";
-import { bindScenarioReviewDecisionToAuthoredIdentity, persistAuthoredScenarioReviewPromotion } from "./scenario-review-promotion.js";
+import { authoredScenarioContentIdentity, bindScenarioReviewDecisionToAuthoredIdentity, persistAuthoredScenarioReviewPromotion } from "./scenario-review-promotion.js";
 
 /** Route-level helpers shared by the per-domain route modules (composition-root migration). */
 
@@ -766,6 +766,64 @@ export function checklist(
   return { checkId, status: "required_before_runtime_wiring" as const, blockerIds };
 }
 
+/**
+ * Complete persisted case for faculty review (U5): the authored document of
+ * the exact version when one exists, else the built-in bank fixture of that
+ * exact version. The faculty-only route gate (same check as
+ * submitScenarioReview) is what keeps this behind reviewer roles; ordinary
+ * Scenario fields never select these contents.
+ */
+async function findCompleteScenarioForFacultyCase(
+  persistence: ApiPersistenceSink,
+  scenarioId: string,
+  version: number,
+): Promise<Scenario | undefined> {
+  const listed = (await Promise.resolve(persistence.listAuthoredScenarios?.() ?? [])) as Scenario[];
+  const exact = listed.find((candidate) => candidate.scenarioId === scenarioId && candidate.version === version);
+  if (exact) return exact;
+  const latest = await Promise.resolve(persistence.getAuthoredScenario?.(scenarioId));
+  if (latest && latest.version === version) return latest;
+  return scenarioBank.find((candidate) => candidate.scenarioId === scenarioId && candidate.version === version);
+}
+
+function projectFacultyScenarioCase(scenario: Scenario) {
+  return {
+    scenarioId: scenario.scenarioId,
+    version: scenario.version,
+    title: scenario.title,
+    authoredContentIdentity: authoredScenarioContentIdentity(scenario),
+    clinicalObjectives: scenario.clinicalObjectives,
+    equipment: [...(scenario.equipment ?? [])],
+    actors: scenario.actors.map((actor) => ({
+      actorId: actor.actorId,
+      role: actor.role,
+      displayName: actor.displayName,
+      demeanor: actor.demeanor ?? null,
+      age: actor.phenotype?.age ?? null,
+      openingUtterance: actor.openingUtterance ?? null,
+      hiddenFacts: [...(actor.hiddenFacts ?? [])],
+      touchResponses: (actor.bodyMechanics?.touchResponses ?? []).map((touch) => ({
+        region: touch.region,
+        responseKind: touch.responseKind,
+        emotion: touch.emotion,
+        dialogueLine: touch.dialogueLine,
+        traceTag: touch.traceTag,
+      })),
+    })),
+    reviewRubric: scenario.reviewRubric.map((row) => ({
+      rubricId: row.rubricId,
+      label: row.label,
+      requiredTraceTags: [...row.requiredTraceTags],
+    })),
+    eventSchedule: scenario.eventSchedule.map((event) => ({
+      eventId: event.eventId,
+      atSecond: event.atSecond,
+      actorId: event.actorId,
+      tag: event.tag,
+    })),
+  };
+}
+
 export function createAdminGraphqlRoot(
   runtime: ScenarioRuntime,
   persistence: ApiPersistenceSink,
@@ -811,6 +869,10 @@ export function createAdminGraphqlRoot(
     scenarioReviewDecisions: async ({ scenarioId, version }) =>
       (await listScenarioReviewDecisionRecords(persistence))
         .filter((decision) => decision.scenarioId === String(scenarioId) && decision.version === version),
+    facultyScenarioCase: async ({ scenarioId, version }) => {
+      const complete = await findCompleteScenarioForFacultyCase(persistence, String(scenarioId), version);
+      return complete === undefined ? null : projectFacultyScenarioCase(complete);
+    },
     reviewPacket: ({ stationRunId }) => runtime.reviewPacket(String(stationRunId)),
     clinicalEventReviewSummary: async ({ stationRunId }) =>
       summarizeClinicalEventReviewProjections(
@@ -911,7 +973,8 @@ export function isFacultyOnlyGraphqlOperation(operationName: string, query: stri
   return /\bsaveFacultyScoreDraft\b/.test(query)
     || /\bsubmitScenarioReview\b/.test(query)
     || /\bappendAssembledExamFacultyDisposition\b/.test(query)
-    || /\bassembledExamFacultyDisposition\b/.test(query);
+    || /\bassembledExamFacultyDisposition\b/.test(query)
+    || /\bfacultyScenarioCase\b/.test(query);
 }
 
 export function isMaterializationInputReviewDecision(value: unknown): value is ApiMaterializationInputReviewDecision {
@@ -1019,6 +1082,7 @@ export const FACULTY_ONLY_GRAPHQL_OPERATIONS = new Set([
   "SubmitScenarioReview",
   "AssembledExamFacultyDisposition",
   "AppendAssembledExamFacultyDisposition",
+  "FacultyScenarioCase",
 ]);
 
 export function applyScenarioReviewDecision(

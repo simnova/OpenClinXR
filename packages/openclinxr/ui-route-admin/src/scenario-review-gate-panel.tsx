@@ -6,7 +6,7 @@
  */
 
 import { authoredContentIdentity, authoredContentIdentityFromEvidenceRefs as domainAuthoredContentIdentityFromEvidenceRefs } from "@openclinxr/domain";
-import { Alert, Button, Input, Space, Tag, Typography } from "antd";
+import { Alert, Button, Collapse, Input, Space, Tag, Typography } from "antd";
 import { type ReactElement, useCallback, useEffect, useState } from "react";
 import type {
   AdminScenario,
@@ -32,6 +32,17 @@ const DIMENSION_LABELS: Record<ScenarioReviewDimension, string> = {
   psychometric: "Psychometric",
   legal: "Legal",
   simulationQa: "Simulation QA",
+};
+
+const DIMENSION_GUIDANCE: Record<ScenarioReviewDimension, string> = {
+  clinical:
+    "Judge whether the case content — the patient, their history and findings, and what learners are expected to do — is right for formative practice.",
+  psychometric:
+    "Judge whether what is assessed matches the learning objectives and treats learners fairly.",
+  legal:
+    "Judge whether using this synthetic case causes any legal, privacy or consent problem.",
+  simulationQa:
+    "Judge whether the case can run as a simulation: the actors, timing, touch responses and equipment work together.",
 };
 
 const DEFAULT_REVIEWER_IDS: Record<ScenarioReviewDimension, string> = {
@@ -298,11 +309,12 @@ export function ScenarioReviewGatePanel({
   };
 
   return (
-    <section className="workbench-panel" id="faculty-review" aria-label="Scenario review decision panel">
+    <section className="workbench-panel" aria-label="Scenario review decision panel">
       <Typography.Title level={4}>Scenario review decisions</Typography.Title>
       <Typography.Paragraph type="secondary">
-        Record a decision for each governance dimension. Rationale (required) is free text supplied by the reviewer.
-        Unmade gates show as pending. Per-dimension authorization is not enforced here (faculty/admin may submit any dimension).
+        Read the case above first. Then record one decision for each gate: the clinical decision comes first, and
+        the other three open when you are ready. All four decisions are required before learners can practice with
+        this case. Rationale (required) is free text supplied by the reviewer.
       </Typography.Paragraph>
 
       <div className="tag-row" aria-label="Review gate status summary">
@@ -322,18 +334,18 @@ export function ScenarioReviewGatePanel({
         <Alert
           type="warning"
           title="Prior faculty approvals are stale"
-          description="Scenario version or authored content changed. Compile and learner-use readiness are refused until each governance dimension is recorded again. Unchanged labels are not a reapproval."
+          description="The case was edited after these decisions were recorded, so they no longer count for the edited case. Record each decision again; unchanged labels are not a reapproval."
           showIcon
         />
       ) : null}
-      <Typography.Paragraph aria-label="Compile learner-use readiness">
+      <Typography.Paragraph aria-label="Ready for learners to practice with">
         {scenarioReviewGatesAllowLearnerUse(
           Object.fromEntries(
             SCENARIO_REVIEW_RECORDABLE_DIMENSIONS.map((dimension) => [dimension, gateDisplayFor(dimension)]),
           ) as Record<ScenarioReviewDimension, string>,
         )
-          ? "Compile/learner-use readiness: review gates current (not a production or exam-equivalence claim)"
-          : "Compile/learner-use readiness: refused until stale or pending gates are recorded again"}
+          ? "Ready for learners to practice with: yes — all four decisions are current. This case is still synthetic and for formative practice only, not for grading."
+          : "Ready for learners to practice with: not yet — stale or pending decisions must be recorded again first."}
       </Typography.Paragraph>
 
       {saveState.status === "saved" ? (
@@ -348,13 +360,24 @@ export function ScenarioReviewGatePanel({
         <Alert type="error" title="Review decision failed" description={saveState.message} showIcon />
       ) : null}
 
-      <div className="scenario-review-gate-forms">
-        {SCENARIO_REVIEW_RECORDABLE_DIMENSIONS.map((dimension) => {
+      <Collapse
+        className="scenario-review-gate-forms"
+        defaultActiveKey={["clinical"]}
+        items={SCENARIO_REVIEW_RECORDABLE_DIMENSIONS.map((dimension) => {
           const display = gateDisplayFor(dimension);
           const saving = saveState.status === "saving" && saveState.dimension === dimension;
-          return (
+          return {
+            key: dimension,
+            label: (
+              <span>
+                <Typography.Text strong>{`${DIMENSION_LABELS[dimension]} decision`}</Typography.Text>
+                <Typography.Text type="secondary" style={{ display: "block" }}>
+                  {DIMENSION_GUIDANCE[dimension]}
+                </Typography.Text>
+              </span>
+            ),
+            children: (
             <div
-              key={dimension}
               className="scenario-review-gate-form"
               aria-label={`${DIMENSION_LABELS[dimension]} review dimension`}
             >
@@ -416,9 +439,10 @@ export function ScenarioReviewGatePanel({
                 {`Submit ${DIMENSION_LABELS[dimension].toLowerCase()} decision`}
               </Button>
             </div>
-          );
+            ),
+          };
         })}
-      </div>
+      />
 
       <section aria-label="Scenario review decision history" style={{ marginTop: 16 }}>
         <Typography.Title level={5}>Decision history</Typography.Title>

@@ -5,6 +5,9 @@ import type { BlueprintScenarioReadiness, ExamBlueprint, ExamStationRunQueue, Ex
 import {
   CreateStationRunQueueSnapshotDocument,
   type CreateStationRunQueueSnapshotMutation,
+  FacultyScenarioCaseDocument,
+  type FacultyScenarioCaseQuery,
+  type FacultyScenarioCaseQueryVariables,
   type CreateStationRunQueueSnapshotMutationVariables,
   ReviewPacketReplayDocument,
   type ReviewPacketReplayQuery,
@@ -115,6 +118,7 @@ const stationRunQueueSnapshotsDocument = print(StationRunQueueSnapshotsDocument)
 const createStationRunQueueSnapshotDocument = print(CreateStationRunQueueSnapshotDocument);
 const scenarioBankDocument = print(ScenarioBankDocument);
 const scenarioDetailDocument = print(ScenarioDetailDocument);
+const facultyScenarioCaseDocument = print(FacultyScenarioCaseDocument);
 const scenarioReviewDecisionsDocument = print(ScenarioReviewDecisionsDocument);
 const reviewPacketReplayDocument = print(ReviewPacketReplayDocument);
 const submitScenarioReviewDocument = print(SubmitScenarioReviewDocument);
@@ -227,6 +231,33 @@ export function createAdminControlPlaneClient(options: AdminControlPlaneClientOp
         variables,
         await authHeaders(),
       );
+    },
+    getFacultyScenarioCase: async (input) => {
+      const variables: FacultyScenarioCaseQueryVariables = {
+        scenarioId: input.scenarioId,
+        version: input.version,
+      };
+      if (apolloClient) {
+        const { data } = await apolloClient.query<FacultyScenarioCaseQuery, FacultyScenarioCaseQueryVariables>({
+          query: FacultyScenarioCaseDocument,
+          variables,
+          fetchPolicy: "network-only",
+        });
+        if (!data) {
+          throw new Error("OpenClinXR admin GraphQL request failed: FacultyScenarioCase missing_data");
+        }
+        return data.facultyScenarioCase;
+      }
+
+      const data = await graphql<FacultyScenarioCaseQuery>(
+        fetcher,
+        baseUrl,
+        "FacultyScenarioCase",
+        facultyScenarioCaseDocument,
+        variables,
+        await authHeaders(),
+      );
+      return data.facultyScenarioCase;
     },
     listScenarioReviewDecisions: async (input) => {
       const variables: ScenarioReviewDecisionsQueryVariables = {

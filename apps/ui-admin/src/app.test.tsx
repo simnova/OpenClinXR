@@ -402,9 +402,10 @@ describe("AdminApp", () => {
     expect(await screen.findByRole("heading", { name: "Pediatric Asthma With Parent Anxiety" })).toBeInTheDocument();
     // Unmade gates render as pending (#176).
     expect(screen.getByText("clinical: pending")).toBeInTheDocument();
-    expect(screen.getByLabelText("Psychometric review dimension")).toBeInTheDocument();
-    expect(screen.getByLabelText("Legal review dimension")).toBeInTheDocument();
-    expect(screen.getByLabelText("Simulation QA review dimension")).toBeInTheDocument();
+    // The three non-clinical gates follow collapsed with plain guidance.
+    expect(screen.getByRole("button", { name: /Psychometric decision/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Legal decision/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Simulation QA decision/ })).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Clinical rationale"), {
       target: { value: "Clinical rationale from faculty reviewer for local formative only." },
@@ -437,6 +438,8 @@ describe("AdminApp", () => {
     render(<AdminApp initialPath="/scenarios/peds_asthma_parent_anxiety_v1?version=1" controlPlaneClient={client} />);
 
     expect(await screen.findByRole("heading", { name: "Pediatric Asthma With Parent Anxiety" })).toBeInTheDocument();
+    // The legal gate starts collapsed; open it before submitting.
+    fireEvent.click(screen.getByRole("button", { name: /Legal decision/ }));
     const submitLegal = screen.getByRole("button", { name: "Submit legal decision" });
     expect(submitLegal).toBeDisabled();
     fireEvent.click(submitLegal);

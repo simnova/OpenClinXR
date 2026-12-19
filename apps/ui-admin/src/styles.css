@@ -354,6 +354,42 @@ a {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+/* Review page: cards never touch; facts read as compact labelled lines. */
+.scenario-detail-workbench {
+  align-content: start;
+  display: grid;
+  gap: 16px;
+}
+
+.case-facts {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.case-fact {
+  display: grid;
+  gap: 4px;
+}
+
+.technical-details summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.technical-details[open] summary {
+  margin-bottom: 14px;
+}
+
+.scenario-review-gate-forms {
+  margin-top: 16px;
+}
+
+.scenario-review-gate-form {
+  display: grid;
+  gap: 10px;
+}
+
 .review-replay-strip {
   grid-template-columns: repeat(4, minmax(170px, 1fr));
 }

@@ -1,5 +1,16 @@
 [
   {
+    "provider": "@openclinxr/domain",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "authoredContentIdentity",
+        "kind": "runtime",
+        "via": "own-test"
+      }
+    ]
+  },
+  {
     "provider": "@cellix/config-vitest",
     "entrypoint": "./node",
     "names": [

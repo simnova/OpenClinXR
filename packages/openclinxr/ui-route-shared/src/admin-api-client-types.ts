@@ -5,6 +5,9 @@ import type { BlueprintScenarioReadiness, ExamBlueprint, ExamStationRunQueue, Ex
 import {
   CreateStationRunQueueSnapshotDocument,
   type CreateStationRunQueueSnapshotMutation,
+  FacultyScenarioCaseDocument,
+  type FacultyScenarioCaseQuery,
+  type FacultyScenarioCaseQueryVariables,
   type CreateStationRunQueueSnapshotMutationVariables,
   ReviewPacketReplayDocument,
   type ReviewPacketReplayQuery,
@@ -132,6 +135,7 @@ export type AdminControlPlaneClient = {
   createLocalReviewReplaySeed(input?: CreateLocalReviewReplaySeedInput): Promise<CreateLocalReviewReplaySeedResult>;
   listScenarios(input?: ListScenariosInput): Promise<AdminScenario[]>;
   getScenarioDetail(input: GetScenarioDetailInput): Promise<AdminScenarioDetail>;
+  getFacultyScenarioCase?(input: GetScenarioDetailInput): Promise<AdminFacultyScenarioCase | null>;
   listScenarioReviewDecisions(input: ListScenarioReviewDecisionsInput): Promise<AdminScenarioReviewDecision[]>;
   getReviewPacketReplay(input: GetReviewPacketReplayInput): Promise<AdminReviewPacketReplay>;
   getReviewReplayReadinessSummary(input: GetReviewPacketReplayInput): Promise<AdminReviewReplayReadinessSummary>;
@@ -1343,6 +1347,9 @@ export type AdminFacultyReviewDecisionRecord = {
 
 export type AdminScenario = ScenarioBankQuery["scenarios"][number];
 export type AdminScenarioDetail = ScenarioDetailQuery;
+
+export type AdminFacultyScenarioCase = NonNullable<FacultyScenarioCaseQuery["facultyScenarioCase"]>;
+export type { FacultyScenarioCaseQuery, FacultyScenarioCaseQueryVariables };
 export type AdminScenarioReviewDecision = ScenarioReviewDecisionsQuery["scenarioReviewDecisions"][number];
 export type AdminScenarioReviewResult = SubmitScenarioReviewMutation["submitScenarioReview"];
 export type AdminReviewPacket = SaveFacultyScoreDraftMutation["saveFacultyScoreDraft"];

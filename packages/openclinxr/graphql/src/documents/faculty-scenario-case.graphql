@@ -1,0 +1,37 @@
+query FacultyScenarioCase($scenarioId: ID!, $version: Int!) {
+  facultyScenarioCase(scenarioId: $scenarioId, version: $version) {
+    scenarioId
+    version
+    title
+    authoredContentIdentity
+    clinicalObjectives
+    equipment
+    actors {
+      actorId
+      role
+      displayName
+      demeanor
+      age
+      openingUtterance
+      hiddenFacts
+      touchResponses {
+        region
+        responseKind
+        emotion
+        dialogueLine
+        traceTag
+      }
+    }
+    reviewRubric {
+      rubricId
+      label
+      requiredTraceTags
+    }
+    eventSchedule {
+      eventId
+      atSecond
+      actorId
+      tag
+    }
+  }
+}

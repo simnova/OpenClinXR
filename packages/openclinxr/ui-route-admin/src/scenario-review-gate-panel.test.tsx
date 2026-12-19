@@ -89,12 +89,19 @@ describe("ScenarioReviewGatePanel", () => {
       />,
     );
 
+    // Clinical is first and expanded; the other three start collapsed with
+    // one plain sentence each on what the reviewer judges.
     expect(screen.getByLabelText("Clinical review dimension")).toBeInTheDocument();
-    expect(screen.getByLabelText("Psychometric review dimension")).toBeInTheDocument();
-    expect(screen.getByLabelText("Legal review dimension")).toBeInTheDocument();
-    expect(screen.getByLabelText("Simulation QA review dimension")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Psychometric decision/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Legal decision/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Simulation QA decision/ })).toBeInTheDocument();
+    expect(screen.getByText(/what is assessed matches the learning objectives/)).toBeInTheDocument();
+    expect(screen.getByText(/legal, privacy or consent problem/)).toBeInTheDocument();
+    expect(screen.getByText(/can run as a simulation/)).toBeInTheDocument();
     expect(screen.getByText("clinical: pending")).toBeInTheDocument();
 
+    // The psychometric gate starts collapsed; open it before recording.
+    fireEvent.click(screen.getByRole("button", { name: /Psychometric decision/ }));
     fireEvent.change(screen.getByLabelText("Psychometric rationale"), {
       target: { value: "Psychometric rationale from reviewer for local formative only." },
     });
@@ -125,6 +132,8 @@ describe("ScenarioReviewGatePanel", () => {
       />,
     );
 
+    // The legal gate starts collapsed; open it, then try to submit empty.
+    fireEvent.click(screen.getByRole("button", { name: /Legal decision/ }));
     fireEvent.click(screen.getByRole("button", { name: "Submit legal decision" }));
     expect(submitScenarioReview).not.toHaveBeenCalled();
   });

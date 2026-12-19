@@ -1155,6 +1155,9 @@ importers:
       '@openclinxr/api':
         specifier: workspace:*
         version: link:../../../apps/api
+      '@openclinxr/domain':
+        specifier: workspace:*
+        version: link:../domain
       '@openclinxr/graphql':
         specifier: workspace:*
         version: link:../graphql

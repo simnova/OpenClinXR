@@ -162,6 +162,18 @@ export type ExamTimingWindow = {
   startsAtSecond: Scalars['Int']['output'];
 };
 
+export type FacultyActorCase = {
+  __typename?: 'FacultyActorCase';
+  actorId: Scalars['ID']['output'];
+  age?: Maybe<Scalars['Float']['output']>;
+  demeanor?: Maybe<Scalars['String']['output']>;
+  displayName: Scalars['String']['output'];
+  hiddenFacts: Array<Scalars['String']['output']>;
+  openingUtterance?: Maybe<Scalars['String']['output']>;
+  role: Scalars['String']['output'];
+  touchResponses: Array<FacultyTouchResponse>;
+};
+
 export type FacultyDispositionDecision = {
   __typename?: 'FacultyDispositionDecision';
   attestedAt: Scalars['String']['output'];
@@ -260,6 +272,40 @@ export enum FacultyDispositionValue {
   NeedsRevision = 'needs_revision'
 }
 
+export type FacultyRubricItem = {
+  __typename?: 'FacultyRubricItem';
+  label: Scalars['String']['output'];
+  requiredTraceTags: Array<Scalars['String']['output']>;
+  rubricId: Scalars['ID']['output'];
+};
+
+/**
+ * Complete case content for faculty review of one exact version: opening
+ * words, hidden facts, rubric, timed events and touch responses. Ordinary
+ * Scenario fields never select these. The REST route gate refuses this query
+ * to identities without faculty access (the same gate as submitScenarioReview).
+ */
+export type FacultyScenarioCase = {
+  __typename?: 'FacultyScenarioCase';
+  actors: Array<FacultyActorCase>;
+  authoredContentIdentity?: Maybe<Scalars['String']['output']>;
+  clinicalObjectives: Array<Scalars['String']['output']>;
+  equipment: Array<Scalars['String']['output']>;
+  eventSchedule: Array<FacultyScheduledEvent>;
+  reviewRubric: Array<FacultyRubricItem>;
+  scenarioId: Scalars['ID']['output'];
+  title: Scalars['String']['output'];
+  version: Scalars['Int']['output'];
+};
+
+export type FacultyScheduledEvent = {
+  __typename?: 'FacultyScheduledEvent';
+  actorId: Scalars['ID']['output'];
+  atSecond: Scalars['Int']['output'];
+  eventId: Scalars['ID']['output'];
+  tag: Scalars['String']['output'];
+};
+
 export type FacultyScoreDraft = {
   __typename?: 'FacultyScoreDraft';
   comments: Scalars['String']['output'];
@@ -272,6 +318,15 @@ export type FacultyScoreDraftInput = {
   reviewerId: Scalars['ID']['input'];
   rubricScores: Scalars['JSON']['input'];
   stationRunId: Scalars['ID']['input'];
+};
+
+export type FacultyTouchResponse = {
+  __typename?: 'FacultyTouchResponse';
+  dialogueLine: Scalars['String']['output'];
+  emotion: Scalars['String']['output'];
+  region: Scalars['String']['output'];
+  responseKind: Scalars['String']['output'];
+  traceTag: Scalars['String']['output'];
 };
 
 export type HiddenFactPolicy = {
@@ -327,6 +382,7 @@ export type Query = {
   assetReadiness: AssetReadiness;
   clinicalEventReviewSummary: DurableClinicalEventReviewSummary;
   examForm?: Maybe<ExamForm>;
+  facultyScenarioCase?: Maybe<FacultyScenarioCase>;
   reviewPacket?: Maybe<ReviewPacket>;
   reviewReplayReadinessSummary: ReviewReplayReadinessSummary;
   scenario?: Maybe<Scenario>;
@@ -355,6 +411,12 @@ export type QueryClinicalEventReviewSummaryArgs = {
 
 export type QueryExamFormArgs = {
   examFormId: Scalars['ID']['input'];
+};
+
+
+export type QueryFacultyScenarioCaseArgs = {
+  scenarioId: Scalars['ID']['input'];
+  version: Scalars['Int']['input'];
 };
 
 
@@ -859,6 +921,7 @@ export type ResolversTypes = {
   ExamForm: ResolverTypeWrapper<ExamForm>;
   ExamStationTimingWindow: ResolverTypeWrapper<ExamStationTimingWindow>;
   ExamTimingWindow: ResolverTypeWrapper<ExamTimingWindow>;
+  FacultyActorCase: ResolverTypeWrapper<FacultyActorCase>;
   FacultyDispositionDecision: ResolverTypeWrapper<FacultyDispositionDecision>;
   FacultyDispositionIdentityMutation: ResolverTypeWrapper<FacultyDispositionIdentityMutation>;
   FacultyDispositionOverwriteRefused: ResolverTypeWrapper<FacultyDispositionOverwriteRefused>;
@@ -870,8 +933,12 @@ export type ResolversTypes = {
   FacultyDispositionStatus: FacultyDispositionStatus;
   FacultyDispositionTrail: ResolverTypeWrapper<FacultyDispositionTrail>;
   FacultyDispositionValue: FacultyDispositionValue;
+  FacultyRubricItem: ResolverTypeWrapper<FacultyRubricItem>;
+  FacultyScenarioCase: ResolverTypeWrapper<FacultyScenarioCase>;
+  FacultyScheduledEvent: ResolverTypeWrapper<FacultyScheduledEvent>;
   FacultyScoreDraft: ResolverTypeWrapper<FacultyScoreDraft>;
   FacultyScoreDraftInput: FacultyScoreDraftInput;
+  FacultyTouchResponse: ResolverTypeWrapper<FacultyTouchResponse>;
   Float: ResolverTypeWrapper<Scalars['Float']['output']>;
   HiddenFactPolicy: ResolverTypeWrapper<HiddenFactPolicy>;
   ID: ResolverTypeWrapper<Scalars['ID']['output']>;
@@ -933,6 +1000,7 @@ export type ResolversParentTypes = {
   ExamForm: ExamForm;
   ExamStationTimingWindow: ExamStationTimingWindow;
   ExamTimingWindow: ExamTimingWindow;
+  FacultyActorCase: FacultyActorCase;
   FacultyDispositionDecision: FacultyDispositionDecision;
   FacultyDispositionIdentityMutation: FacultyDispositionIdentityMutation;
   FacultyDispositionOverwriteRefused: FacultyDispositionOverwriteRefused;
@@ -941,8 +1009,12 @@ export type ResolversParentTypes = {
   FacultyDispositionRefusal: ResolversInterfaceTypes<ResolversParentTypes>['FacultyDispositionRefusal'];
   FacultyDispositionStaleDigest: FacultyDispositionStaleDigest;
   FacultyDispositionTrail: FacultyDispositionTrail;
+  FacultyRubricItem: FacultyRubricItem;
+  FacultyScenarioCase: FacultyScenarioCase;
+  FacultyScheduledEvent: FacultyScheduledEvent;
   FacultyScoreDraft: FacultyScoreDraft;
   FacultyScoreDraftInput: FacultyScoreDraftInput;
+  FacultyTouchResponse: FacultyTouchResponse;
   Float: Scalars['Float']['output'];
   HiddenFactPolicy: HiddenFactPolicy;
   ID: Scalars['ID']['output'];
@@ -1092,6 +1164,17 @@ export type ExamTimingWindowResolvers<ContextType = any, ParentType extends Reso
   startsAtSecond?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
 };
 
+export type FacultyActorCaseResolvers<ContextType = any, ParentType extends ResolversParentTypes['FacultyActorCase'] = ResolversParentTypes['FacultyActorCase']> = {
+  actorId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  age?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
+  demeanor?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  displayName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  hiddenFacts?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
+  openingUtterance?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  role?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  touchResponses?: Resolver<Array<ResolversTypes['FacultyTouchResponse']>, ParentType, ContextType>;
+};
+
 export type FacultyDispositionDecisionResolvers<ContextType = any, ParentType extends ResolversParentTypes['FacultyDispositionDecision'] = ResolversParentTypes['FacultyDispositionDecision']> = {
   attestedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   decisionId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
@@ -1166,10 +1249,43 @@ export type FacultyDispositionTrailResolvers<ContextType = any, ParentType exten
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
+export type FacultyRubricItemResolvers<ContextType = any, ParentType extends ResolversParentTypes['FacultyRubricItem'] = ResolversParentTypes['FacultyRubricItem']> = {
+  label?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  requiredTraceTags?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
+  rubricId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+};
+
+export type FacultyScenarioCaseResolvers<ContextType = any, ParentType extends ResolversParentTypes['FacultyScenarioCase'] = ResolversParentTypes['FacultyScenarioCase']> = {
+  actors?: Resolver<Array<ResolversTypes['FacultyActorCase']>, ParentType, ContextType>;
+  authoredContentIdentity?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  clinicalObjectives?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
+  equipment?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
+  eventSchedule?: Resolver<Array<ResolversTypes['FacultyScheduledEvent']>, ParentType, ContextType>;
+  reviewRubric?: Resolver<Array<ResolversTypes['FacultyRubricItem']>, ParentType, ContextType>;
+  scenarioId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  title?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  version?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+};
+
+export type FacultyScheduledEventResolvers<ContextType = any, ParentType extends ResolversParentTypes['FacultyScheduledEvent'] = ResolversParentTypes['FacultyScheduledEvent']> = {
+  actorId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  atSecond?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  eventId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  tag?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+};
+
 export type FacultyScoreDraftResolvers<ContextType = any, ParentType extends ResolversParentTypes['FacultyScoreDraft'] = ResolversParentTypes['FacultyScoreDraft']> = {
   comments?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   reviewerId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   status?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+};
+
+export type FacultyTouchResponseResolvers<ContextType = any, ParentType extends ResolversParentTypes['FacultyTouchResponse'] = ResolversParentTypes['FacultyTouchResponse']> = {
+  dialogueLine?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  emotion?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  region?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  responseKind?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  traceTag?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
 };
 
 export type HiddenFactPolicyResolvers<ContextType = any, ParentType extends ResolversParentTypes['HiddenFactPolicy'] = ResolversParentTypes['HiddenFactPolicy']> = {
@@ -1200,6 +1316,7 @@ export type QueryResolvers<ContextType = any, ParentType extends ResolversParent
   assetReadiness?: Resolver<ResolversTypes['AssetReadiness'], ParentType, ContextType, RequireFields<QueryAssetReadinessArgs, 'scenarioId' | 'version'>>;
   clinicalEventReviewSummary?: Resolver<ResolversTypes['DurableClinicalEventReviewSummary'], ParentType, ContextType, RequireFields<QueryClinicalEventReviewSummaryArgs, 'stationRunId'>>;
   examForm?: Resolver<Maybe<ResolversTypes['ExamForm']>, ParentType, ContextType, RequireFields<QueryExamFormArgs, 'examFormId'>>;
+  facultyScenarioCase?: Resolver<Maybe<ResolversTypes['FacultyScenarioCase']>, ParentType, ContextType, RequireFields<QueryFacultyScenarioCaseArgs, 'scenarioId' | 'version'>>;
   reviewPacket?: Resolver<Maybe<ResolversTypes['ReviewPacket']>, ParentType, ContextType, RequireFields<QueryReviewPacketArgs, 'stationRunId'>>;
   reviewReplayReadinessSummary?: Resolver<ResolversTypes['ReviewReplayReadinessSummary'], ParentType, ContextType, RequireFields<QueryReviewReplayReadinessSummaryArgs, 'stationRunId'>>;
   scenario?: Resolver<Maybe<ResolversTypes['Scenario']>, ParentType, ContextType, RequireFields<QueryScenarioArgs, 'scenarioId'>>;
@@ -1502,6 +1619,7 @@ export type Resolvers<ContextType = any> = {
   ExamForm?: ExamFormResolvers<ContextType>;
   ExamStationTimingWindow?: ExamStationTimingWindowResolvers<ContextType>;
   ExamTimingWindow?: ExamTimingWindowResolvers<ContextType>;
+  FacultyActorCase?: FacultyActorCaseResolvers<ContextType>;
   FacultyDispositionDecision?: FacultyDispositionDecisionResolvers<ContextType>;
   FacultyDispositionIdentityMutation?: FacultyDispositionIdentityMutationResolvers<ContextType>;
   FacultyDispositionOverwriteRefused?: FacultyDispositionOverwriteRefusedResolvers<ContextType>;
@@ -1510,7 +1628,11 @@ export type Resolvers<ContextType = any> = {
   FacultyDispositionRefusal?: FacultyDispositionRefusalResolvers<ContextType>;
   FacultyDispositionStaleDigest?: FacultyDispositionStaleDigestResolvers<ContextType>;
   FacultyDispositionTrail?: FacultyDispositionTrailResolvers<ContextType>;
+  FacultyRubricItem?: FacultyRubricItemResolvers<ContextType>;
+  FacultyScenarioCase?: FacultyScenarioCaseResolvers<ContextType>;
+  FacultyScheduledEvent?: FacultyScheduledEventResolvers<ContextType>;
   FacultyScoreDraft?: FacultyScoreDraftResolvers<ContextType>;
+  FacultyTouchResponse?: FacultyTouchResponseResolvers<ContextType>;
   HiddenFactPolicy?: HiddenFactPolicyResolvers<ContextType>;
   JSON?: GraphQLScalarType;
   Mutation?: MutationResolvers<ContextType>;

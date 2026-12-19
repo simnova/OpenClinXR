@@ -80,7 +80,10 @@ const CEILINGS: Readonly<Record<string, number>> = {
   "@openclinxr/exam-assembly": 34,
   "@openclinxr/factory-station-core": 39,
   "@openclinxr/factory-stations": 42,
-  "@openclinxr/graphql": 38,
+  // 38 -> 41 on 2026-12-19 (U5): FacultyScenarioCaseDocument + Query/Variables
+  // published from ./client, consumed outside the package by
+  // @openclinxr/ui-route-shared's admin client (getFacultyScenarioCase).
+  "@openclinxr/graphql": 41,
   "@openclinxr/iwsdk-spike": 50,
   "@openclinxr/mock-realtime-voice-server": 5,
   "@openclinxr/model-gateway": 11,

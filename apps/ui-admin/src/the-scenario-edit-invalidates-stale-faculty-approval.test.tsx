@@ -270,8 +270,8 @@ describe("the scenario edit invalidates stale faculty approval", () => {
       expect(screen.getByText("legal: stale")).toBeInTheDocument();
       expect(screen.getByText("simulationQa: stale")).toBeInTheDocument();
     });
-    expect(screen.getByLabelText("Compile learner-use readiness")).toHaveTextContent(
-      "Compile/learner-use readiness: refused until stale or pending gates are recorded again",
+    expect(screen.getByLabelText("Ready for learners to practice with")).toHaveTextContent(
+      "Ready for learners to practice with: not yet — stale or pending decisions must be recorded again first.",
     );
     expect(screen.getByText("Prior faculty approvals are stale")).toBeInTheDocument();
   });
@@ -315,7 +315,9 @@ describe("the scenario edit invalidates stale faculty approval", () => {
     await waitFor(() => {
       expect(screen.getByText("clinical: stale")).toBeInTheDocument();
     });
-    expect(screen.getByLabelText("Compile learner-use readiness")).toHaveTextContent("refused");
+    expect(screen.getByLabelText("Ready for learners to practice with")).toHaveTextContent(
+      "Ready for learners to practice with: not yet — stale or pending decisions must be recorded again first.",
+    );
 
     fireEvent.change(screen.getByLabelText("Clinical rationale"), {
       target: { value: "Re-reviewed edited stem for local formative only." },
@@ -339,7 +341,9 @@ describe("the scenario edit invalidates stale faculty approval", () => {
     expect(screen.getByText("psychometric: stale")).toBeInTheDocument();
     expect(screen.getByText("legal: stale")).toBeInTheDocument();
     expect(screen.getByText("simulationQa: stale")).toBeInTheDocument();
-    expect(screen.getByLabelText("Compile learner-use readiness")).toHaveTextContent("refused");
+    expect(screen.getByLabelText("Ready for learners to practice with")).toHaveTextContent(
+      "Ready for learners to practice with: not yet — stale or pending decisions must be recorded again first.",
+    );
   });
 
   it("marks a faculty compile lock stale when compile-node contentHash moves and refuses compile", () => {

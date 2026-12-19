@@ -1,5 +1,6 @@
 import { createMongoMemoryTestContext, type MongoMemoryTestContext } from "@cellix/server-mongodb-memory-mock";
 import { createApiApp } from "@openclinxr/api";
+import { authoredContentIdentity } from "@openclinxr/domain";
 import { createEdChestPainLocalLearnerRuntimeAssetBundle } from "@openclinxr/asset-registry/runtime-bundles";
 import { adminGraphqlDocumentByOperationName } from "@openclinxr/graphql/documents";
 import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures/pediatric-asthma";
@@ -11,26 +12,8 @@ async function json(response: Response): Promise<unknown> {
   return response.json() as Promise<unknown>;
 }
 
-function authoredContentIdentity(value: unknown): string {
-  const canonicalize = (input: unknown, atRoot: boolean): unknown => {
-    if (input === null || typeof input !== "object") return input;
-    if (Array.isArray(input)) return input.map((item) => canonicalize(item, false));
-    const record = input as Record<string, unknown>;
-    return Object.fromEntries(
-      Object.keys(record)
-        .filter((key) => record[key] !== undefined && key !== "__typename" && (!atRoot || (key !== "review" && key !== "status")))
-        .sort()
-        .map((key) => [key, canonicalize(record[key], false)]),
-    );
-  };
-  const serialized = JSON.stringify(canonicalize(value, true));
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < serialized.length; index += 1) {
-    hash ^= serialized.charCodeAt(index);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return (hash >>> 0).toString(16).padStart(8, "0");
-}
+// U5: the one shared identity over the complete persisted scenario; the
+// local stripped-projection copy this file used to carry is gone.
 
 describe("Mongo-backed API persistence sink", () => {
   let context: MongoMemoryTestContext;
@@ -51,22 +34,7 @@ describe("Mongo-backed API persistence sink", () => {
     const scenarioReviewDecisionsDocument = adminGraphqlDocumentByOperationName("ScenarioReviewDecisions");
     const scenarioDetailDocument = adminGraphqlDocumentByOperationName("ScenarioDetail");
     const app = createApiApp(undefined, sink);
-    const currentAuthoredContentIdentity = authoredContentIdentity({
-      scenarioId: pediatricAsthmaScenario.scenarioId,
-      version: pediatricAsthmaScenario.version,
-      title: pediatricAsthmaScenario.title,
-      status: pediatricAsthmaScenario.status,
-      clinicalObjectives: pediatricAsthmaScenario.clinicalObjectives,
-      actors: pediatricAsthmaScenario.actors.map(({ hiddenFacts: _hiddenFacts, ...actor }) => actor),
-      requiredTraceTags: pediatricAsthmaScenario.requiredTraceTags,
-      review: pediatricAsthmaScenario.review,
-      governance: pediatricAsthmaScenario.governance,
-      equipment: [...(pediatricAsthmaScenario.equipment ?? [])],
-      assetNeeds: [...(pediatricAsthmaScenario.assetNeeds ?? [])],
-      ...(pediatricAsthmaScenario.environment === undefined
-        ? {}
-        : { environment: pediatricAsthmaScenario.environment }),
-    });
+    const currentAuthoredContentIdentity = authoredContentIdentity(pediatricAsthmaScenario);
     const reviewResponse = await app.request("/admin/graphql", {
       method: "POST",
       headers: { "content-type": "application/json" },

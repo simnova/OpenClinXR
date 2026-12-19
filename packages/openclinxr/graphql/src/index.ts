@@ -10,9 +10,11 @@ import type {
   MutationCreateStationRunQueueSnapshotArgs,
   MutationSaveFacultyScoreDraftArgs,
   MutationSubmitScenarioReviewArgs,
+  FacultyScenarioCase,
   QueryAssembledExamFacultyDispositionArgs,
   QueryAssetReadinessArgs,
   QueryClinicalEventReviewSummaryArgs,
+  QueryFacultyScenarioCaseArgs,
   QueryReviewPacketArgs,
   QueryReviewReplayReadinessSummaryArgs,
   QueryScenarioArgs,
@@ -97,6 +99,9 @@ export type AdminGraphqlRootValue = {
   appendAssembledExamFacultyDisposition?: (
     args: MutationAppendAssembledExamFacultyDispositionArgs,
   ) => Promise<Record<string, unknown>> | Record<string, unknown>;
+  facultyScenarioCase?: (
+    args: QueryFacultyScenarioCaseArgs,
+  ) => Promise<FacultyScenarioCase | null> | FacultyScenarioCase | null;
 };
 
 export function executeAdminGraphql(input: AdminGraphqlExecutionInput, rootValue: AdminGraphqlRootValue): Promise<ExecutionResult> {

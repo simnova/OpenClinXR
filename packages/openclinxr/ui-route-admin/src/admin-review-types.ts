@@ -2,6 +2,7 @@ import type { EnvironmentGenerationQueue, EnvironmentGenerationWorkOrderQueue, S
 import type { EncounterDynamicBehaviorCoverageSummary, EncounterFactoryDryRunSummary, EncounterFactoryInputPlanningSummary } from "@openclinxr/asset-registry/runtime-bundles";
 import type { BlueprintScenarioReadiness, ExamBlueprint, ExamStationRunQueue, ExamTimingPlan } from "@openclinxr/exam-assembly";
 import type {
+  FacultyScenarioCaseQuery,
   ReviewPacketReplayQuery,
   SaveFacultyScoreDraftMutation,
   SaveFacultyScoreDraftMutationVariables,
@@ -35,6 +36,7 @@ export type AdminControlPlaneClient = {
   createLocalReviewReplaySeed(input?: CreateLocalReviewReplaySeedInput): Promise<CreateLocalReviewReplaySeedResult>;
   listScenarios(input?: ListScenariosInput): Promise<AdminScenario[]>;
   getScenarioDetail(input: GetScenarioDetailInput): Promise<AdminScenarioDetail>;
+  getFacultyScenarioCase?(input: GetScenarioDetailInput): Promise<AdminFacultyScenarioCase | null>;
   listScenarioReviewDecisions(input: ListScenarioReviewDecisionsInput): Promise<AdminScenarioReviewDecision[]>;
   getReviewPacketReplay(input: GetReviewPacketReplayInput): Promise<AdminReviewPacketReplay>;
   getReviewReplayReadinessSummary(input: GetReviewPacketReplayInput): Promise<AdminReviewReplayReadinessSummary>;
@@ -1213,6 +1215,8 @@ export type SaveFacultyScoreDraftInput = SaveFacultyScoreDraftMutationVariables[
 export type AdminScenario = ScenarioBankQuery["scenarios"][number];
 
 export type AdminScenarioDetail = ScenarioDetailQuery;
+
+export type AdminFacultyScenarioCase = NonNullable<FacultyScenarioCaseQuery["facultyScenarioCase"]>;
 
 export type AdminScenarioReviewDecision = ScenarioReviewDecisionsQuery["scenarioReviewDecisions"][number];
 
