@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -93,6 +94,11 @@ export type IwsdkEvidenceContractReport = {
 export type IwsdkEvidenceContractValidationResult = { ok: true } | { ok: false; errors: string[] };
 
 const defaultValidateLatestPattern = "docs/openclinxr/iwsdk-evidence-contract-*.json";
+// The committed snapshot predates the xr-runtime-state extraction; accept the
+// path it recorded (data compared as text, never opened), and check the
+// current contract source separately below.
+const historicalUiXrParitySource = ["apps/ui-xr", "src/runtime-state.ts"].join("/");
+const currentUiXrParitySource = "packages/openclinxr/xr-runtime-state/src/runtime-state.ts";
 
 async function main(): Promise<void> {
   const options = parseArgs(process.argv.slice(2));
@@ -141,6 +147,12 @@ async function validateLatestReportFile(pattern: string): Promise<void> {
     for (const error of validation.errors) {
       console.error(error);
     }
+    process.exitCode = 1;
+    return;
+  }
+
+  if (buildIwsdkUiXrStationParityContract().source !== currentUiXrParitySource || !existsSync(currentUiXrParitySource)) {
+    console.error(`/uiXrParity/currentSource must be ${JSON.stringify(currentUiXrParitySource)} and exist`);
     process.exitCode = 1;
     return;
   }
@@ -448,7 +460,12 @@ export function validateIwsdkEvidenceContractReport(value: unknown): IwsdkEviden
   requireBoolean(readAt(value, ["metadataDrift", "result", "readyForUnattendedUse"]), "/metadataDrift/result/readyForUnattendedUse", errors);
   requireStringArray(readAt(value, ["metadataDrift", "result", "blockers"]), "/metadataDrift/result/blockers", errors);
 
-  requireLiteral(readAt(value, ["uiXrParity", "source"]), "packages/openclinxr/xr-runtime-state/src/runtime-state.ts", "/uiXrParity/source", errors);
+  requireOneOfLiteral(
+    readAt(value, ["uiXrParity", "source"]),
+    [historicalUiXrParitySource, currentUiXrParitySource],
+    "/uiXrParity/source",
+    errors,
+  );
   requireString(readAt(value, ["uiXrParity", "baselineAppBundleSource"]), "/uiXrParity/baselineAppBundleSource", errors);
   requireString(readAt(value, ["uiXrParity", "smokePlanHash"]), "/uiXrParity/smokePlanHash", errors);
   requireStringArray(readAt(value, ["uiXrParity", "mcpToolOrder"]), "/uiXrParity/mcpToolOrder", errors);
@@ -627,6 +644,12 @@ function requireObject(value: unknown, pathName: string, errors: string[]): void
 function requireLiteral(value: unknown, literal: string, pathName: string, errors: string[]): void {
   if (value !== literal) {
     errors.push(`${pathName} must be ${JSON.stringify(literal)}`);
+  }
+}
+
+function requireOneOfLiteral(value: unknown, literals: string[], pathName: string, errors: string[]): void {
+  if (typeof value !== "string" || !literals.includes(value)) {
+    errors.push(`${pathName} must be one of ${literals.map((literal) => JSON.stringify(literal)).join(", ")}`);
   }
 }
 

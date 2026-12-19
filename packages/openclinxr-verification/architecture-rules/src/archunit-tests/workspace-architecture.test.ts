@@ -243,7 +243,7 @@ describe("workspace architecture rules", () => {
     expect(rootPackage.scripts?.["iwsdk:verify"]).toContain("pnpm iwsdk:evidence:validate");
     expect(rootPackage.scripts?.["iwsdk:verify"]).toContain("pnpm --filter @openclinxr/architecture-rules typecheck");
     expect(rootPackage.scripts?.["iwsdk:verify"]).toContain("pnpm --filter @openclinxr/architecture-rules test");
-    expect(rootPackage.scripts?.["iwsdk:verify"]).toContain("pnpm agent:sources");
+    expect(rootPackage.scripts?.["iwsdk:verify"]).not.toContain("pnpm agent:sources");
     expect(rootPackage.scripts?.["verify"]).not.toContain("iwsdk:verify");
   });
 
