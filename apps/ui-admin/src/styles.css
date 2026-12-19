@@ -145,6 +145,23 @@ a {
   min-width: 0;
 }
 
+/* U9: appearance questions on "The patient" step — two columns where they
+   fit, one column at narrow widths, labels aligned by the field grid. */
+.new-case-appearance {
+  margin-bottom: 22px;
+}
+
+.new-case-appearance-grid {
+  display: grid;
+  gap: 0 16px;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+.new-case-appearance-grid .new-case-field {
+  margin-bottom: 16px;
+  min-width: 0;
+}
+
 .new-case-vitals-grid {
   display: grid;
   gap: 12px;

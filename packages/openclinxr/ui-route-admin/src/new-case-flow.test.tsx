@@ -82,6 +82,15 @@ async function fillStep1() {
   await chooseRoom();
 }
 
+async function selectAppearanceOption(label: string, optionText: RegExp) {
+  const select = screen.getByLabelText(label);
+  fireEvent.mouseDown(select.closest(".ant-select-selector") ?? select);
+  fireEvent.focus(select);
+  fireEvent.keyDown(select, { key: "ArrowDown", code: "ArrowDown", keyCode: 40 });
+  const option = await screen.findByText(optionText);
+  fireEvent.click(option.closest(".ant-select-item-option") ?? option);
+}
+
 function fillStep2() {
   fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: "Robert Hayes" } });
   fireEvent.change(screen.getByLabelText("Age"), { target: { value: "62" } });
@@ -897,6 +906,77 @@ describe("NewCaseFlow", () => {
     expect(within(learnerPreview).queryByText(/138\/84/)).not.toBeInTheDocument();
     expect(within(learnerPreview).queryByText(/Asks about inhaler/)).not.toBeInTheDocument();
   }, 30_000);
+
+  it("fills the rest from the case seed, saves a factory-ready phenotype, and keeps the random note out of the learner preview (U9)", async () => {
+    const client = fakeClient();
+    renderFlow(client);
+    await fillStep1();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fillStep2();
+
+    // The author answers one question by hand; the rest stay open.
+    await selectAppearanceOption("Sex", /^Female$/);
+    fireEvent.click(screen.getByRole("button", { name: "Choose the rest for me" }));
+
+    // The filled answers are visible before saving, including the random note.
+    expect(screen.getByLabelText("Sex").closest(".ant-select")).toHaveTextContent("Female");
+    expect(screen.getByLabelText("Build").closest(".ant-select")).not.toHaveTextContent("Not described yet");
+    expect(screen.getByText(/Skin tone was chosen at random/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    const summary = screen.getByLabelText("Case summary");
+    expect(within(summary).getByText(/What the patient looks like/)).toBeInTheDocument();
+    expect(within(summary).getByText(/Skin tone: .*warm/)).toBeInTheDocument();
+    expect(within(summary).getByText(/Height: \d+ cm/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+
+    const sent = (client.saveAuthoredScenario as ReturnType<typeof vi.fn>).mock.calls[0]?.[0] as Scenario;
+    const phenotype = sent.actors.find((actor) => actor.role === "patient")?.phenotype as unknown as Record<
+      string,
+      unknown
+    >;
+    expect(phenotype["gender_presentation"]).toBe("adult_female");
+    expect(["warm_light", "warm_medium", "medium_warm", "deep_warm"]).toContain(phenotype["skin_tone"]);
+    expect(phenotype["skin_tone_selection_seed"]).toBe(sent.scenarioId);
+    expect(phenotype["skin_tone_selection_note"]).toBe("chosen at random");
+    expect(phenotype["height_cm"]).toBeGreaterThan(0);
+    expect(phenotype["clothing_style"]).toBeTruthy();
+    expect(phenotype["age"]).toBe(62);
+
+    const authorView = screen.getByLabelText("What the patient looks like");
+    expect(within(authorView).getByText(/Sex: Female/)).toBeInTheDocument();
+    expect(within(authorView).getByText(/Skin tone was chosen at random\./)).toBeInTheDocument();
+
+    const nextSteps = screen.getByLabelText("Next steps for this case");
+    expect(
+      within(nextSteps).getByText("The patient's appearance is described; the team still has to build it"),
+    ).toBeInTheDocument();
+
+    const learnerPreview = screen.getByLabelText("Learner preview");
+    expect(within(learnerPreview).queryByText(/chosen at random/)).not.toBeInTheDocument();
+  }, 60_000);
+
+  it("saving with appearance left open still works and names what is missing (U9)", async () => {
+    const client = fakeClient();
+    renderFlow(client);
+    await completeAllSteps();
+
+    const summary = screen.getByLabelText("Case summary");
+    expect(within(summary).getByText(/Skin tone: Not described yet/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+
+    const nextSteps = screen.getByLabelText("Next steps for this case");
+    expect(within(nextSteps).getByText(/still needs to be described: missing/)).toBeInTheDocument();
+    expect(within(nextSteps).getByText(/a height/)).toBeInTheDocument();
+    expect(within(nextSteps).getByText(/the patient's sex/)).toBeInTheDocument();
+    expect(within(nextSteps).getByText(/clothes/)).toBeInTheDocument();
+  }, 60_000);
 
   it("shows Not written yet for empty clinical parts in the summary and the saved view, and still saves", async () => {
     const client = fakeClient();

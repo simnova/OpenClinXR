@@ -162,10 +162,32 @@ export type ExamTimingWindow = {
   startsAtSecond: Scalars['Int']['output'];
 };
 
+export type FacultyActorAppearance = {
+  __typename?: 'FacultyActorAppearance';
+  bodyProfile?: Maybe<Scalars['String']['output']>;
+  build?: Maybe<Scalars['String']['output']>;
+  clothingStyle?: Maybe<Scalars['String']['output']>;
+  garmentLayers: Array<Scalars['String']['output']>;
+  genderPresentation?: Maybe<Scalars['String']['output']>;
+  hairColor?: Maybe<Scalars['String']['output']>;
+  hairStyle?: Maybe<Scalars['String']['output']>;
+  heightCm?: Maybe<Scalars['Float']['output']>;
+  skinTone?: Maybe<Scalars['String']['output']>;
+  skinToneChosenAtRandom: Scalars['Boolean']['output'];
+};
+
 export type FacultyActorCase = {
   __typename?: 'FacultyActorCase';
   actorId: Scalars['ID']['output'];
   age?: Maybe<Scalars['Float']['output']>;
+  /**
+   * The author's description of how this actor looks (U9): the factory-facing
+   * phenotype fields in plain structured form, faculty-only with this query.
+   * Null when the case authors no phenotype for this actor. The random-once
+   * seed/note values themselves never ride along — only whether the skin tone
+   * was chosen at random.
+   */
+  appearance?: Maybe<FacultyActorAppearance>;
   demeanor?: Maybe<Scalars['String']['output']>;
   displayName: Scalars['String']['output'];
   hiddenFacts: Array<Scalars['String']['output']>;
@@ -948,6 +970,7 @@ export type ResolversTypes = {
   ExamForm: ResolverTypeWrapper<ExamForm>;
   ExamStationTimingWindow: ResolverTypeWrapper<ExamStationTimingWindow>;
   ExamTimingWindow: ResolverTypeWrapper<ExamTimingWindow>;
+  FacultyActorAppearance: ResolverTypeWrapper<FacultyActorAppearance>;
   FacultyActorCase: ResolverTypeWrapper<FacultyActorCase>;
   FacultyClinicalBlock: ResolverTypeWrapper<FacultyClinicalBlock>;
   FacultyClinicalInitialVitals: ResolverTypeWrapper<FacultyClinicalInitialVitals>;
@@ -1029,6 +1052,7 @@ export type ResolversParentTypes = {
   ExamForm: ExamForm;
   ExamStationTimingWindow: ExamStationTimingWindow;
   ExamTimingWindow: ExamTimingWindow;
+  FacultyActorAppearance: FacultyActorAppearance;
   FacultyActorCase: FacultyActorCase;
   FacultyClinicalBlock: FacultyClinicalBlock;
   FacultyClinicalInitialVitals: FacultyClinicalInitialVitals;
@@ -1195,9 +1219,23 @@ export type ExamTimingWindowResolvers<ContextType = any, ParentType extends Reso
   startsAtSecond?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
 };
 
+export type FacultyActorAppearanceResolvers<ContextType = any, ParentType extends ResolversParentTypes['FacultyActorAppearance'] = ResolversParentTypes['FacultyActorAppearance']> = {
+  bodyProfile?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  build?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  clothingStyle?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  garmentLayers?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
+  genderPresentation?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  hairColor?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  hairStyle?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  heightCm?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
+  skinTone?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  skinToneChosenAtRandom?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+};
+
 export type FacultyActorCaseResolvers<ContextType = any, ParentType extends ResolversParentTypes['FacultyActorCase'] = ResolversParentTypes['FacultyActorCase']> = {
   actorId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   age?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
+  appearance?: Resolver<Maybe<ResolversTypes['FacultyActorAppearance']>, ParentType, ContextType>;
   demeanor?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   displayName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   hiddenFacts?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
@@ -1669,6 +1707,7 @@ export type Resolvers<ContextType = any> = {
   ExamForm?: ExamFormResolvers<ContextType>;
   ExamStationTimingWindow?: ExamStationTimingWindowResolvers<ContextType>;
   ExamTimingWindow?: ExamTimingWindowResolvers<ContextType>;
+  FacultyActorAppearance?: FacultyActorAppearanceResolvers<ContextType>;
   FacultyActorCase?: FacultyActorCaseResolvers<ContextType>;
   FacultyClinicalBlock?: FacultyClinicalBlockResolvers<ContextType>;
   FacultyClinicalInitialVitals?: FacultyClinicalInitialVitalsResolvers<ContextType>;

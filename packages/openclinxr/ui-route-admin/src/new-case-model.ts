@@ -806,7 +806,8 @@ export function fillAppearanceAnswersFromSeed(
       existing.build ??
       seededPick(scenarioId, "build", ["slim", "average", "athletic", "heavy"] as const),
     skinTone,
-    skinToneChosenAtRandom: existing.skinToneChosenAtRandom ?? (existing.skinTone === undefined ? true : undefined),
+    skinToneChosenAtRandom:
+      existing.skinTone === undefined ? true : existing.skinToneChosenAtRandom === true,
     hairColor:
       existing.hairColor ??
       seededPick(

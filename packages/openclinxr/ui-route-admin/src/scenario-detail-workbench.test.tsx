@@ -83,6 +83,18 @@ function facultyCase() {
           { region: "chest_R", responseKind: "guarding", emotion: "pain", dialogueLine: "Careful — that side is tight.", traceTag: "clinical_touch_guard_chest_r" },
           { region: "abdomen_rlq", responseKind: "guarding", emotion: "pain", dialogueLine: "Ow — do not press there.", traceTag: "clinical_touch_guard_abdomen_rlq" },
         ],
+        appearance: {
+          genderPresentation: "adult_female",
+          bodyProfile: "adult_standard",
+          build: "average_adult",
+          skinTone: "deep_warm",
+          hairColor: "black",
+          hairStyle: "toigo_blunt_bob",
+          heightCm: 170,
+          clothingStyle: "clinical_exam_tshirt_chest_pain",
+          garmentLayers: ["hospital_gown"],
+          skinToneChosenAtRandom: true,
+        },
       },
       {
         actorId: "actor_nurse_1_v1",
@@ -93,6 +105,7 @@ function facultyCase() {
         openingUtterance: null,
         hiddenFacts: ["She has already called for a nebuliser."],
         touchResponses: [],
+        appearance: null,
       },
     ],
     reviewRubric: [
@@ -226,6 +239,13 @@ describe("ScenarioDetailWorkbenchUI for a newly saved case", () => {
     expect(within(theCase).getByText(/Room: Emergency department exam bay/)).toBeInTheDocument();
     expect(within(theCase).getByText(/I have been wheezing all night/)).toBeInTheDocument();
     expect(within(theCase).getByText(/She stopped her preventer inhaler two weeks ago/)).toBeInTheDocument();
+    // U9: what the patient looks like, in the same plain words as the author flow.
+    expect(within(theCase).getByText("What the patient looks like")).toBeInTheDocument();
+    expect(within(theCase).getByText(/Sex: Female/)).toBeInTheDocument();
+    expect(within(theCase).getByText(/Build: Average/)).toBeInTheDocument();
+    expect(within(theCase).getByText(/Skin tone: Deep warm/)).toBeInTheDocument();
+    expect(within(theCase).getByText(/Skin tone chosen at random\./)).toBeInTheDocument();
+    expect(within(theCase).getByText(/Height: 170 cm/)).toBeInTheDocument();
     expect(within(theCase).getByText(/Facts the patient tells only when asked \(not shown to learners\)/)).toBeInTheDocument();
     // The clinician's clinical block follows the patient's words and facts.
     expect(within(theCase).getByText("History")).toBeInTheDocument();

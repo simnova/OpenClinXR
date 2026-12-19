@@ -809,6 +809,34 @@ function projectFacultyScenarioCase(scenario: Scenario) {
         dialogueLine: touch.dialogueLine,
         traceTag: touch.traceTag,
       })),
+      // U9: the author's appearance description for the reviewer page.
+      // Structured factory tokens only; the selection seed/note values never
+      // ride along, only whether the skin tone was chosen at random.
+      appearance:
+        actor.phenotype === undefined
+          ? null
+          : {
+              genderPresentation:
+                typeof actor.phenotype.gender_presentation === "string"
+                  ? actor.phenotype.gender_presentation
+                  : null,
+              bodyProfile:
+                typeof actor.phenotype.body_profile === "string" ? actor.phenotype.body_profile : null,
+              build: typeof actor.phenotype.build === "string" ? actor.phenotype.build : null,
+              skinTone: typeof actor.phenotype.skin_tone === "string" ? actor.phenotype.skin_tone : null,
+              hairColor: typeof actor.phenotype.hair_color === "string" ? actor.phenotype.hair_color : null,
+              hairStyle:
+                typeof (actor.phenotype as unknown as Record<string, unknown>)["hair_style"] === "string"
+                  ? ((actor.phenotype as unknown as Record<string, unknown>)["hair_style"] as string)
+                  : null,
+              heightCm: typeof actor.phenotype.height_cm === "number" ? actor.phenotype.height_cm : null,
+              clothingStyle:
+                typeof actor.phenotype.clothing_style === "string" ? actor.phenotype.clothing_style : null,
+              garmentLayers: [...(actor.phenotype.garmentLayers ?? [])],
+              skinToneChosenAtRandom:
+                typeof actor.phenotype.skin_tone_selection_seed === "string" &&
+                actor.phenotype.skin_tone_selection_seed.length > 0,
+            },
     })),
     reviewRubric: scenario.reviewRubric.map((row) => ({
       rubricId: row.rubricId,

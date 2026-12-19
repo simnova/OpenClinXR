@@ -12,14 +12,28 @@ import { extractScenario, extractScenarioList } from "./case-authoring-io.js";
 import { scenarioToFormValues, validateScenarioDraft } from "./case-authoring-model.js";
 import type { CaseAuthoringApiClient } from "./case-authoring-workbench.js";
 import {
+  APPEARANCE_BUILD_OPTIONS,
+  APPEARANCE_CLOTHES_OPTIONS,
+  APPEARANCE_SEX_OPTIONS,
+  appearanceAgeBand,
+  appearanceAnswersOfPhenotype,
+  appearanceFactsOf,
   applyNewCaseAnswersToScenario,
+  assessPatientAppearance,
   buildNewCaseScenario,
   caseNeedsNewDraftVersion,
+  fillAppearanceAnswersFromSeed,
   generateNewCaseScenarioId,
   goodPerformanceLinesOf,
   listMissingNewCaseRequirements,
   NEW_CASE_PLACEHOLDER_PATIENT_NAME,
   NEW_CASE_PLACEHOLDER_TITLE,
+  PATIENT_HAIR_COLOR_OPTIONS,
+  PATIENT_HAIR_STYLE_OPTIONS,
+  PATIENT_SKIN_TONE_OPTIONS,
+  type AppearanceBuildAnswer,
+  type AppearanceClothesAnswer,
+  type AppearanceSexAnswer,
   type NewCaseAnswers,
   removedAutoScoredGoodPerformanceLabels,
 } from "./new-case-model.js";
@@ -44,6 +58,14 @@ type FlowAnswers = {
   environmentId: string | undefined;
   patientName: string;
   age: number | undefined;
+  appearanceSex: AppearanceSexAnswer | undefined;
+  appearanceBuild: AppearanceBuildAnswer | undefined;
+  skinTone: string | undefined;
+  hairColor: string | undefined;
+  hairStyle: string | undefined;
+  heightCm: number | undefined;
+  clothes: AppearanceClothesAnswer | undefined;
+  skinToneChosenAtRandom: boolean;
   demeanor: string;
   openingSentence: string;
   hiddenFacts: string[];
@@ -179,6 +201,14 @@ function blankAnswers(): FlowAnswers {
     environmentId: undefined,
     patientName: "",
     age: undefined,
+    appearanceSex: undefined,
+    appearanceBuild: undefined,
+    skinTone: undefined,
+    hairColor: undefined,
+    hairStyle: undefined,
+    heightCm: undefined,
+    clothes: undefined,
+    skinToneChosenAtRandom: false,
     demeanor: "",
     openingSentence: "",
     hiddenFacts: [""],
@@ -205,6 +235,7 @@ function answersFromScenario(scenario: Scenario): FlowAnswers {
   const patient = values.actors.find((actor) => actor.role === "patient");
   const patientName = patient?.displayName ?? "";
   const clinical = scenario.clinical;
+  const appearance = appearanceAnswersOfPhenotype(patient?.phenotype);
   return {
     title: values.title === NEW_CASE_PLACEHOLDER_TITLE ? "" : values.title,
     objectives: values.clinicalObjectives.length > 0 ? [...values.clinicalObjectives] : [""],
@@ -212,6 +243,14 @@ function answersFromScenario(scenario: Scenario): FlowAnswers {
     environmentId: values.environmentId,
     patientName: patientName === NEW_CASE_PLACEHOLDER_PATIENT_NAME ? "" : patientName,
     age: patient?.phenotype?.age,
+    appearanceSex: appearance.sex,
+    appearanceBuild: appearance.build,
+    skinTone: appearance.skinTone,
+    hairColor: appearance.hairColor,
+    hairStyle: appearance.hairStyle,
+    heightCm: appearance.heightCm,
+    clothes: appearance.clothes,
+    skinToneChosenAtRandom: appearance.skinToneChosenAtRandom === true,
     demeanor: patient?.demeanor ?? "",
     openingSentence: patient?.openingUtterance ?? "",
     hiddenFacts: patient?.hiddenFacts && patient.hiddenFacts.length > 0 ? [...patient.hiddenFacts] : [""],
@@ -260,6 +299,16 @@ function toNewCaseAnswers(answers: FlowAnswers): NewCaseAnswers {
     environmentId: answers.environmentId,
     patientName: answers.patientName,
     age: answers.age,
+    appearance: {
+      sex: answers.appearanceSex,
+      build: answers.appearanceBuild,
+      skinTone: answers.skinTone,
+      hairColor: answers.hairColor,
+      hairStyle: answers.hairStyle,
+      heightCm: answers.heightCm,
+      clothes: answers.clothes,
+      skinToneChosenAtRandom: answers.skinToneChosenAtRandom,
+    },
     demeanor: answers.demeanor,
     openingSentence: answers.openingSentence,
     hiddenFacts: answers.hiddenFacts,
@@ -527,6 +576,38 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
     : [];
 
   const update = (patch: Partial<FlowAnswers>) => setAnswers((current) => ({ ...current, ...patch }));
+
+  // U9: fill every still-empty appearance answer from the scenario-id seed.
+  // Answers already given are never overwritten, and the choices fit the
+  // age already entered (see fillAppearanceAnswersFromSeed).
+  const chooseRestForMe = () => {
+    const filled = fillAppearanceAnswersFromSeed(
+      {
+        age: answers.age,
+        appearance: {
+          sex: answers.appearanceSex,
+          build: answers.appearanceBuild,
+          skinTone: answers.skinTone,
+          hairColor: answers.hairColor,
+          hairStyle: answers.hairStyle,
+          heightCm: answers.heightCm,
+          clothes: answers.clothes,
+          skinToneChosenAtRandom: answers.skinToneChosenAtRandom,
+        },
+      },
+      scenarioId,
+    );
+    update({
+      appearanceSex: filled.sex,
+      appearanceBuild: filled.build,
+      skinTone: filled.skinTone,
+      hairColor: filled.hairColor,
+      hairStyle: filled.hairStyle,
+      heightCm: filled.heightCm,
+      clothes: filled.clothes,
+      skinToneChosenAtRandom: filled.skinToneChosenAtRandom === true,
+    });
+  };
 
   const updateListItem = (key: "objectives" | "hiddenFacts", index: number, value: string) =>
     setAnswers((current) => ({
@@ -941,6 +1022,179 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
                 </Typography.Text>
               </div>
 
+              <section aria-label="What the patient looks like" className="new-case-appearance">
+                <Typography.Title level={4} style={{ margin: "4px 0 8px" }}>
+                  What the patient looks like
+                </Typography.Title>
+                <Typography.Text type="secondary" className="new-case-help" style={{ marginBottom: 12 }}>
+                  Everything here is optional. Anything you leave blank stays open — you can still save, and the
+                  case will say what is still open.
+                </Typography.Text>
+                <div className="new-case-appearance-grid">
+                  <div className="new-case-field">
+                    <label className="new-case-label" htmlFor="new-case-sex">
+                      Sex (as the student sees the patient)
+                    </label>
+                    <Select
+                      id="new-case-sex"
+                      aria-label="Sex"
+                      placeholder="Not described yet"
+                      allowClear
+                      disabled={saving}
+                      style={{ width: "100%" }}
+                      value={answers.appearanceSex}
+                      options={[...APPEARANCE_SEX_OPTIONS]}
+                      onChange={(value: AppearanceSexAnswer | undefined) => update({ appearanceSex: value })}
+                    />
+                  </div>
+
+                  <div className="new-case-field">
+                    <label className="new-case-label" htmlFor="new-case-build">
+                      Build
+                    </label>
+                    <Select
+                      id="new-case-build"
+                      aria-label="Build"
+                      placeholder="Not described yet"
+                      allowClear
+                      disabled={saving}
+                      style={{ width: "100%" }}
+                      value={answers.appearanceBuild}
+                      options={[...APPEARANCE_BUILD_OPTIONS]}
+                      onChange={(value: AppearanceBuildAnswer | undefined) => update({ appearanceBuild: value })}
+                    />
+                  </div>
+
+                  <div className="new-case-field">
+                    <label className="new-case-label" htmlFor="new-case-skin-tone">
+                      Skin tone
+                    </label>
+                    <Select
+                      id="new-case-skin-tone"
+                      aria-label="Skin tone"
+                      placeholder="Not described yet"
+                      allowClear
+                      disabled={saving}
+                      style={{ width: "100%" }}
+                      value={answers.skinTone}
+                      options={PATIENT_SKIN_TONE_OPTIONS.filter((option) =>
+                        appearanceAgeBand(answers.age) === "adult"
+                          ? option.value !== "warm_light_child"
+                          : appearanceAgeBand(answers.age) === "child"
+                            ? option.value === "warm_light_child" || option.value === "warm_light"
+                            : true,
+                      ).map((option) => ({ value: option.value, label: option.label }))}
+                      optionRender={(option) => {
+                        const swatch = PATIENT_SKIN_TONE_OPTIONS.find((tone) => tone.value === option.value)?.swatch;
+                        return (
+                          <span>
+                            <span
+                              aria-hidden="true"
+                              style={{
+                                display: "inline-block",
+                                width: 14,
+                                height: 14,
+                                borderRadius: 3,
+                                border: "1px solid rgba(0,0,0,0.25)",
+                                backgroundColor: swatch,
+                                marginRight: 8,
+                                verticalAlign: "-2px",
+                              }}
+                            />
+                            {option.label}
+                          </span>
+                        );
+                      }}
+                      onChange={(value: string | undefined) =>
+                        update({ skinTone: value, skinToneChosenAtRandom: false })
+                      }
+                    />
+                  </div>
+
+                  <div className="new-case-field">
+                    <label className="new-case-label" htmlFor="new-case-hair-color">
+                      Hair colour
+                    </label>
+                    <Select
+                      id="new-case-hair-color"
+                      aria-label="Hair colour"
+                      placeholder="Not described yet"
+                      allowClear
+                      disabled={saving}
+                      style={{ width: "100%" }}
+                      value={answers.hairColor}
+                      options={[...PATIENT_HAIR_COLOR_OPTIONS]}
+                      onChange={(value: string | undefined) => update({ hairColor: value })}
+                    />
+                  </div>
+
+                  <div className="new-case-field">
+                    <label className="new-case-label" htmlFor="new-case-hair-style">
+                      Hair style
+                    </label>
+                    <Select
+                      id="new-case-hair-style"
+                      aria-label="Hair style"
+                      placeholder="Not described yet"
+                      allowClear
+                      disabled={saving}
+                      style={{ width: "100%" }}
+                      value={answers.hairStyle}
+                      options={[...PATIENT_HAIR_STYLE_OPTIONS]}
+                      onChange={(value: string | undefined) => update({ hairStyle: value })}
+                    />
+                  </div>
+
+                  <div className="new-case-field">
+                    <label className="new-case-label" htmlFor="new-case-height">
+                      Height (cm)
+                    </label>
+                    <InputNumber
+                      id="new-case-height"
+                      aria-label="Height"
+                      disabled={saving}
+                      min={0}
+                      max={250}
+                      value={answers.heightCm ?? null}
+                      onChange={(value) => update({ heightCm: typeof value === "number" ? value : undefined })}
+                      placeholder="Height in centimetres"
+                      style={{ width: "100%" }}
+                    />
+                  </div>
+
+                  <div className="new-case-field">
+                    <label className="new-case-label" htmlFor="new-case-clothes">
+                      Clothes
+                    </label>
+                    <Select
+                      id="new-case-clothes"
+                      aria-label="Clothes"
+                      placeholder="Not described yet"
+                      allowClear
+                      disabled={saving}
+                      style={{ width: "100%" }}
+                      value={answers.clothes}
+                      options={APPEARANCE_CLOTHES_OPTIONS.filter((option) =>
+                        appearanceAgeBand(answers.age) === "child"
+                          ? option.value !== "gown"
+                          : appearanceAgeBand(answers.age) === "adult"
+                            ? option.value !== "exam_tshirt"
+                            : true,
+                      )}
+                      onChange={(value: AppearanceClothesAnswer | undefined) => update({ clothes: value })}
+                    />
+                  </div>
+                </div>
+                <Space wrap>
+                  <Button disabled={saving} onClick={chooseRestForMe}>
+                    Choose the rest for me
+                  </Button>
+                  {answers.skinToneChosenAtRandom ? (
+                    <Typography.Text type="secondary">Skin tone was chosen at random.</Typography.Text>
+                  ) : null}
+                </Space>
+              </section>
+
               <div className="new-case-field">
                 <label className="new-case-label" htmlFor="new-case-demeanor">
                   How they come across
@@ -1166,6 +1420,9 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
                       : "Not added yet"
                   }
                 />
+                <AppearanceFactRows
+                  phenotype={builtScenario.actors.find((actor) => actor.role === "patient")?.phenotype}
+                />
                 <SummaryRow
                   label="How they come across"
                   value={answers.demeanor.trim().length > 0 ? answers.demeanor : "Not added yet"}
@@ -1309,6 +1566,22 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
   );
 }
 
+function AppearanceFactRows({ phenotype }: { phenotype: Scenario["actors"][number]["phenotype"] }): ReactElement {
+  const facts = appearanceFactsOf(phenotype);
+  return (
+    <div className="new-case-summary-row">
+      <Typography.Text strong>What the patient looks like</Typography.Text>
+      <ul className="new-case-summary-list">
+        {facts.map((fact) => (
+          <li key={fact.label}>
+            {fact.label}: {fact.value}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function SummaryRow({ label, value }: { label: string; value: string }): ReactElement {
   return (
     <div className="new-case-summary-row">
@@ -1354,6 +1627,11 @@ function SavedCaseView({
     const links: NextStep[] = [];
     const team: string[] = [];
     for (const blocker of row?.factoryPlanningMetadataBlockers ?? []) {
+      // U9: the appearance line below is worded from the factory entry
+      // assessment of the saved phenotype, not from the asset-need blocker.
+      if (blocker === "character_asset_need_missing") {
+        continue;
+      }
       const step = NEXT_STEP_BY_BLOCKER[blocker];
       if (step?.section) {
         if (!links.some((item) => item.text === step.text)) {
@@ -1370,7 +1648,12 @@ function SavedCaseView({
       scenario.status !== "approved"
         ? `/scenarios/${scenario.scenarioId}?version=${scenario.version}#faculty-review`
         : null;
-    return { links, team, reviewHref };
+    const savedPatient = scenario.actors.find((actor) => actor.role === "patient");
+    const appearanceAssessment = assessPatientAppearance(savedPatient?.phenotype);
+    const appearanceLine = appearanceAssessment.accepted
+      ? "The patient's appearance is described; the team still has to build it"
+      : `The patient's appearance still needs to be described: missing ${appearanceAssessment.missingEntryItems.join(", ")}.`;
+    return { links, team: [appearanceLine, ...team], reviewHref };
   }, [scenario]);
 
   return (
@@ -1417,6 +1700,19 @@ function SavedCaseView({
             Facts the patient only tells when asked are not shown here. Kept out of the learner&apos;s view. The
             clinical details below are also kept out of the learner&apos;s view.
           </Typography.Paragraph>
+        </section>
+      </Card>
+
+      <Card size="small" style={{ marginBottom: 16 }}>
+        <section aria-label="What the patient looks like">
+          <Typography.Title level={4}>What the patient looks like</Typography.Title>
+          <AppearanceFactRows
+            phenotype={scenario.actors.find((actor) => actor.role === "patient")?.phenotype}
+          />
+          {typeof scenario.actors.find((actor) => actor.role === "patient")?.phenotype?.skin_tone_selection_seed ===
+          "string" ? (
+            <Typography.Paragraph type="secondary">Skin tone was chosen at random.</Typography.Paragraph>
+          ) : null}
         </section>
       </Card>
 

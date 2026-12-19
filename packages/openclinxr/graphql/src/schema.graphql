@@ -111,6 +111,27 @@ type FacultyActorCase {
   openingUtterance: String
   hiddenFacts: [String!]!
   touchResponses: [FacultyTouchResponse!]!
+  """
+  The author's description of how this actor looks (U9): the factory-facing
+  phenotype fields in plain structured form, faculty-only with this query.
+  Null when the case authors no phenotype for this actor. The random-once
+  seed/note values themselves never ride along — only whether the skin tone
+  was chosen at random.
+  """
+  appearance: FacultyActorAppearance
+}
+
+type FacultyActorAppearance {
+  genderPresentation: String
+  bodyProfile: String
+  build: String
+  skinTone: String
+  hairColor: String
+  hairStyle: String
+  heightCm: Float
+  clothingStyle: String
+  garmentLayers: [String!]!
+  skinToneChosenAtRandom: Boolean!
 }
 
 type FacultyTouchResponse {

@@ -21,6 +21,18 @@ query FacultyScenarioCase($scenarioId: ID!, $version: Int!) {
         dialogueLine
         traceTag
       }
+      appearance {
+        genderPresentation
+        bodyProfile
+        build
+        skinTone
+        hairColor
+        hairStyle
+        heightCm
+        clothingStyle
+        garmentLayers
+        skinToneChosenAtRandom
+      }
     }
     reviewRubric {
       rubricId

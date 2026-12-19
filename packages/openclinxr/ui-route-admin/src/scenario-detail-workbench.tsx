@@ -13,6 +13,7 @@ import {
   scenarioStatusColor,
 } from "./scenario-bank-maturity-panel.js";
 import { ReadinessMetric } from "./status-view-model.js";
+import { appearanceFactsOf, assessPatientAppearance } from "./new-case-model.js";
 import { ScenarioReviewGatePanel } from "./scenario-review-gate-panel.js";
 
 export type FacultyCaseLoadError = {
@@ -270,6 +271,23 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
       text: `${actor.role === "patient" ? "" : `${actor.displayName}: `}${formatPlainLabel(touch.region)} — “${touch.dialogueLine}”`,
     })),
   );
+  const patientAppearancePhenotype = {
+    age: casePatient?.age ?? undefined,
+    gender_presentation: casePatient?.appearance?.genderPresentation ?? undefined,
+    body_profile: casePatient?.appearance?.bodyProfile ?? undefined,
+    build: casePatient?.appearance?.build ?? undefined,
+    skin_tone: casePatient?.appearance?.skinTone ?? undefined,
+    hair_color: casePatient?.appearance?.hairColor ?? undefined,
+    hair_style: casePatient?.appearance?.hairStyle ?? undefined,
+    height_cm: casePatient?.appearance?.heightCm ?? undefined,
+    clothing_style: casePatient?.appearance?.clothingStyle ?? undefined,
+    garmentLayers: casePatient?.appearance?.garmentLayers ?? undefined,
+  } as Parameters<typeof appearanceFactsOf>[0];
+  const patientAppearanceFacts = appearanceFactsOf(patientAppearancePhenotype).filter(
+    (fact) => fact.value !== "Not described yet",
+  );
+  const patientAppearanceOpen = assessPatientAppearance(patientAppearancePhenotype).openAnswers;
+  const patientSkinToneChosenAtRandom = casePatient?.appearance?.skinToneChosenAtRandom === true;
   const statusLabel = (scenario?.status ?? "").toLowerCase().replaceAll("_", " ");
   const clinicalVitalsText = clinicalInitialVitalsText(facultyCase?.clinical?.initialVitals);
 
@@ -348,6 +366,36 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
               <Typography.Text>
                 {`${casePatient.displayName}${patientAge !== undefined ? `, age ${patientAge}` : ", age not given"}${casePatient.demeanor ? ` — ${casePatient.demeanor}` : ""}`}
               </Typography.Text>
+            ) : (
+              <NotWrittenYet />
+            )}
+          </CaseFact>
+
+          <CaseFact label="What the patient looks like">
+            {casePatient ? (
+              <>
+                {patientAppearanceFacts.length > 0 ? (
+                  <ol className="compact-list">
+                    {patientAppearanceFacts.map((fact) => (
+                      <li key={fact.label}>
+                        <Typography.Text>{`${fact.label}: ${fact.value}`}</Typography.Text>
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <NotWrittenYet />
+                )}
+                {patientAppearanceOpen.length > 0 ? (
+                  <Typography.Text type="secondary" style={{ display: "block" }}>
+                    {`Still open: ${patientAppearanceOpen.join(", ")}.`}
+                  </Typography.Text>
+                ) : null}
+                {patientSkinToneChosenAtRandom ? (
+                  <Typography.Text type="secondary" style={{ display: "block" }}>
+                    Skin tone chosen at random.
+                  </Typography.Text>
+                ) : null}
+              </>
             ) : (
               <NotWrittenYet />
             )}
