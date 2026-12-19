@@ -684,6 +684,7 @@ export function createSeedBankAssetReadiness(doc?: unknown) {
     // MEASURED_STATION_GEOMETRY (measured-station-geometry.json); scenarios whose assets are not
     // in it fail closed with station_triangle_measurements_incomplete via #700's seam.
     ...registry.evaluateScenarioReadiness(scenario, triangles),
+    preparationStatus: "prepared" as const,
     productionReadinessLadder: registry.evaluateScenarioProductionReadinessLadder(scenario),
   }));
 }
@@ -775,7 +776,32 @@ export function createAdminGraphqlRoot(
   } = {},
 ): AdminGraphqlRootValue {
   return {
-    assetReadiness: ({ scenarioId, version }) => findSeedBankAssetReadiness(String(scenarioId), version),
+    assetReadiness: async ({ scenarioId, version }) => {
+      const id = String(scenarioId);
+      // Built-in cases keep their measured readiness and its errors: the seed
+      // lookup runs uncaught, so a bank case whose readiness cannot be built
+      // still fails loudly instead of being reported as merely unprepared.
+      if (scenarioBank.some((scenario) => scenario.scenarioId === id && scenario.version === version)) {
+        return { ...findSeedBankAssetReadiness(id, version), preparationStatus: "prepared" as const };
+      }
+      const scenarios = await listAdminGraphqlScenarios(persistence, scenarioOverrides);
+      if (!scenarios.some((scenario) => scenario.scenarioId === id && scenario.version === version)) {
+        throw new Error(`Scenario not found: ${id} v${version}`);
+      }
+      // An authored case exists, but no assets were prepared for it. Say so
+      // explicitly with null readiness values rather than inventing a
+      // measured-looking readiness for assets that were never prepared.
+      return {
+        scenarioId: id,
+        preparationStatus: "not_prepared" as const,
+        devReady: null,
+        productionReady: null,
+        missingRequiredAssetIds: null,
+        blockedAssets: null,
+        productionBlockedAssets: null,
+        productionReadinessLadder: null,
+      };
+    },
     scenario: async ({ scenarioId, version }) =>
       (await listAdminGraphqlScenarios(persistence, scenarioOverrides)).find((scenario) =>
         scenario.scenarioId === scenarioId && (version === undefined || scenario.version === version)

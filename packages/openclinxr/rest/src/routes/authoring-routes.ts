@@ -32,6 +32,11 @@ export function registerAuthoringRoutes(app: Hono<{ Variables: ApiAppVariables }
       return context.json({ error: "authored_scenario_persistence_unavailable" }, 503);
     }
     await persistence.saveAuthoredScenario(scenario);
+    // An edit supersedes any in-memory review override for this version: the
+    // listing must derive from the edited document (plus recorded decisions,
+    // which the panel then shows as stale by content identity) instead of
+    // the pre-edit scenario the submit path left behind.
+    ctx.adminScenarioOverrides?.delete(`${scenario.scenarioId}:${scenario.version}`);
     return context.json({ saved: true, scenarioId: scenario.scenarioId, version: scenario.version }, 201);
   };
 

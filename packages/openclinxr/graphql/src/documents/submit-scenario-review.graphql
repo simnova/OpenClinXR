@@ -4,6 +4,7 @@ mutation SubmitScenarioReview($input: ScenarioReviewDecisionInput!) {
     version
     title
     status
+    authoredContentIdentity
     clinicalObjectives
     requiredTraceTags
     review {

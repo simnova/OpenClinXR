@@ -594,6 +594,44 @@ describe("NewCaseFlow", () => {
 
   it("lists next steps with advanced-editor links and team items as plain text", async () => {
     const client = fakeClient();
+    function DetailTarget() {
+      const location = useLocation();
+      return (
+        <div data-testid="detail-target">
+          {`${location.pathname}${location.search}${location.hash}`}
+        </div>
+      );
+    }
+    render(
+      <MemoryRouter initialEntries={["/authoring/new"]}>
+        <Routes>
+          <Route path="/authoring/new" element={<NewCaseFlow apiClient={client} />} />
+          <Route path="/scenarios/:scenarioId" element={<DetailTarget />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await completeAllSteps();
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+
+    const nextSteps = screen.getByLabelText("Next steps for this case");
+    expect(within(nextSteps).getByRole("link", { name: /other people/ })).toBeInTheDocument();
+    expect(within(nextSteps).getByRole("link", { name: /what the patient says next/ })).toBeInTheDocument();
+    expect(within(nextSteps).getByText("Done by the team later")).toBeInTheDocument();
+    const reviewLink = within(nextSteps).getByRole("link", { name: "Send to faculty review" });
+    expect(within(nextSteps).getByText(/needs faculty review and approval/)).toBeInTheDocument();
+    expect(screen.queryByText(/Still needed before this can run in VR/)).not.toBeInTheDocument();
+
+    const savedId = client.stored()?.scenarioId;
+    expect(reviewLink).toHaveAttribute("href", `/scenarios/${savedId}?version=1#faculty-review`);
+    fireEvent.click(reviewLink);
+    expect(await screen.findByTestId("detail-target")).toHaveTextContent(
+      `/scenarios/${savedId}?version=1#faculty-review`,
+    );
+  });
+
+  it("opens the advanced editor from a next-steps link", async () => {
+    const client = fakeClient();
     function AdvancedTarget() {
       const location = useLocation();
       const state = location.state as { scenario?: Scenario; section?: string } | null;
@@ -617,11 +655,6 @@ describe("NewCaseFlow", () => {
 
     const nextSteps = screen.getByLabelText("Next steps for this case");
     const peopleLink = within(nextSteps).getByRole("link", { name: /other people/ });
-    expect(within(nextSteps).getByRole("link", { name: /what the patient says next/ })).toBeInTheDocument();
-    expect(within(nextSteps).getByText("Done by the team later")).toBeInTheDocument();
-    expect(within(nextSteps).getByText(/needs faculty review and approval/)).toBeInTheDocument();
-    expect(within(nextSteps).queryByRole("link", { name: /faculty review/ })).not.toBeInTheDocument();
-    expect(screen.queryByText(/Still needed before this can run in VR/)).not.toBeInTheDocument();
 
     fireEvent.click(peopleLink);
     expect(await screen.findByTestId("advanced-target")).toHaveTextContent(

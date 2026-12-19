@@ -89,12 +89,62 @@ export function projectReviewPacketActorTurnLayers(source: unknown): ReviewPacke
   };
 }
 
+/**
+ * Canonical authored-content identity, matching the rest review-promotion
+ * binding exactly: sorted keys, undefined omitted, `__typename` omitted
+ * everywhere, and the root `review`/`status` workflow keys omitted. The
+ * GraphQL layer issues this identity for the scenario it resolved so a
+ * reviewer binds a decision to the exact version shown; the submit path
+ * still recomputes it from the persisted scenario and refuses a stale one.
+ */
+function canonicalizeAuthoredValue(value: unknown, atRoot: boolean): unknown {
+  if (value === null || typeof value !== "object") {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => canonicalizeAuthoredValue(item, false));
+  }
+  const record = value as Record<string, unknown>;
+  const keys = Object.keys(record)
+    .filter((key) => {
+      if (record[key] === undefined) {
+        return false;
+      }
+      if (key === "__typename") {
+        return false;
+      }
+      if (atRoot && (key === "review" || key === "status" || key === "authoredContentIdentity")) {
+        return false;
+      }
+      return true;
+    })
+    .sort();
+  const canonical: Record<string, unknown> = {};
+  for (const key of keys) {
+    canonical[key] = canonicalizeAuthoredValue(record[key], false);
+  }
+  return canonical;
+}
+
+function authoredContentIdentityOf(source: unknown): string {
+  const text = JSON.stringify(canonicalizeAuthoredValue(source, true));
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, "0");
+}
+
 export const adminGraphqlFieldResolver: GraphQLFieldResolver<unknown, unknown> = (
   source,
   args,
   context,
   info,
 ) => {
+  if (info.parentType.name === "Scenario" && info.fieldName === "authoredContentIdentity") {
+    return authoredContentIdentityOf(source);
+  }
   if (info.parentType.name === "ReviewPacket") {
     const layers = projectReviewPacketActorTurnLayers(source);
     if (info.fieldName === "actorTurns") {

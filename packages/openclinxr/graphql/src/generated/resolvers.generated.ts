@@ -87,12 +87,13 @@ export type AssetProductionReadinessStep = {
 
 export type AssetReadiness = {
   __typename?: 'AssetReadiness';
-  blockedAssets: Array<AssetBlocker>;
-  devReady: Scalars['Boolean']['output'];
-  missingRequiredAssetIds: Array<Scalars['ID']['output']>;
-  productionBlockedAssets: Array<AssetBlocker>;
-  productionReadinessLadder: ScenarioAssetProductionReadinessLadder;
-  productionReady: Scalars['Boolean']['output'];
+  blockedAssets?: Maybe<Array<AssetBlocker>>;
+  devReady?: Maybe<Scalars['Boolean']['output']>;
+  missingRequiredAssetIds?: Maybe<Array<Scalars['ID']['output']>>;
+  preparationStatus: Scalars['String']['output'];
+  productionBlockedAssets?: Maybe<Array<AssetBlocker>>;
+  productionReadinessLadder?: Maybe<ScenarioAssetProductionReadinessLadder>;
+  productionReady?: Maybe<Scalars['Boolean']['output']>;
   scenarioId: Scalars['ID']['output'];
 };
 
@@ -541,6 +542,7 @@ export type Scenario = {
   __typename?: 'Scenario';
   actors: Array<Actor>;
   assetNeeds: Array<AssetNeed>;
+  authoredContentIdentity?: Maybe<Scalars['String']['output']>;
   clinicalObjectives: Array<Scalars['String']['output']>;
   environment?: Maybe<ScenarioEnvironment>;
   equipment: Array<Scalars['String']['output']>;
@@ -1027,12 +1029,13 @@ export type AssetProductionReadinessStepResolvers<ContextType = any, ParentType 
 };
 
 export type AssetReadinessResolvers<ContextType = any, ParentType extends ResolversParentTypes['AssetReadiness'] = ResolversParentTypes['AssetReadiness']> = {
-  blockedAssets?: Resolver<Array<ResolversTypes['AssetBlocker']>, ParentType, ContextType>;
-  devReady?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
-  missingRequiredAssetIds?: Resolver<Array<ResolversTypes['ID']>, ParentType, ContextType>;
-  productionBlockedAssets?: Resolver<Array<ResolversTypes['AssetBlocker']>, ParentType, ContextType>;
-  productionReadinessLadder?: Resolver<ResolversTypes['ScenarioAssetProductionReadinessLadder'], ParentType, ContextType>;
-  productionReady?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  blockedAssets?: Resolver<Maybe<Array<ResolversTypes['AssetBlocker']>>, ParentType, ContextType>;
+  devReady?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType>;
+  missingRequiredAssetIds?: Resolver<Maybe<Array<ResolversTypes['ID']>>, ParentType, ContextType>;
+  preparationStatus?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  productionBlockedAssets?: Resolver<Maybe<Array<ResolversTypes['AssetBlocker']>>, ParentType, ContextType>;
+  productionReadinessLadder?: Resolver<Maybe<ResolversTypes['ScenarioAssetProductionReadinessLadder']>, ParentType, ContextType>;
+  productionReady?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType>;
   scenarioId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
 };
 
@@ -1316,6 +1319,7 @@ export type RuntimeVisualEvidenceReplayProjectionResolvers<ContextType = any, Pa
 export type ScenarioResolvers<ContextType = any, ParentType extends ResolversParentTypes['Scenario'] = ResolversParentTypes['Scenario']> = {
   actors?: Resolver<Array<ResolversTypes['Actor']>, ParentType, ContextType>;
   assetNeeds?: Resolver<Array<ResolversTypes['AssetNeed']>, ParentType, ContextType>;
+  authoredContentIdentity?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   clinicalObjectives?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
   environment?: Resolver<Maybe<ResolversTypes['ScenarioEnvironment']>, ParentType, ContextType>;
   equipment?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;

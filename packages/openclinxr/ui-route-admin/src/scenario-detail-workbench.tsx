@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactElement, useEffect, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
+import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { Alert, Space, Spin, Tag, Typography } from "antd";
 import type { AdminControlPlaneClient, AdminScenarioDetail, AdminScenarioPublicationReadiness } from "./admin-review-types.js";
 import {
@@ -75,6 +75,7 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
     meta: { controlPlaneClient },
   } = useScenarioDetailWorkbenchContext();
   const { scenarioId = "" } = useParams();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const version = Number.parseInt(searchParams.get("version") ?? "1", 10);
 
@@ -103,6 +104,13 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
     };
   }, [controlPlaneClient, scenarioId, version, setState]);
 
+  // A link from the guided flow lands here at the review form (#faculty-review).
+  useEffect(() => {
+    if (state.status === "ready" && location.hash === "#faculty-review") {
+      document.getElementById("faculty-review")?.scrollIntoView({ block: "start" });
+    }
+  }, [state.status, location.hash]);
+
   if (state.status === "loading") {
     return (
       <section className="scenario-detail-workbench" aria-labelledby="scenario-detail-title">
@@ -130,8 +138,19 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
   const { scenario, assetReadiness } = state.detail;
   const publicationReadiness = state.publicationReadiness;
   const productionReadinessLadder = assetReadiness.productionReadinessLadder;
-  const blockedProductionAssetCount = productionReadinessLadder.blockedAssetIds.length;
-  const productionLadderBlockerCount = productionReadinessLadder.blockers.length;
+  // Explicit not-prepared state: no assets were prepared for this case, so
+  // there is no measured readiness to report (the API returns nulls, and
+  // older payloads without preparationStatus are read the same way).
+  const assetsNotPrepared =
+    assetReadiness.preparationStatus === "not_prepared"
+    || productionReadinessLadder === null
+    || productionReadinessLadder === undefined
+    || assetReadiness.devReady === null
+    || assetReadiness.devReady === undefined;
+  const blockedProductionAssetCount = productionReadinessLadder?.blockedAssetIds.length ?? 0;
+  const productionLadderBlockerCount = productionReadinessLadder?.blockers.length ?? 0;
+  const patientActor = scenario?.actors.find((actor) => actor.role === "patient");
+  const statusLabel = (scenario?.status ?? "").toLowerCase().replaceAll("_", " ");
 
   if (!scenario) {
     return (
@@ -150,7 +169,9 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
       <div className="workbench-title-row">
         <div>
           <Link to="/scenarios">Back to Scenario Bank</Link>
-          <Typography.Text className="eyebrow">Generated ScenarioDetail</Typography.Text>
+          <Typography.Text className="eyebrow" style={{ display: "block", marginTop: 8 }}>
+            Generated ScenarioDetail
+          </Typography.Text>
           <Typography.Title id="scenario-detail-title" level={3}>
             {scenario.title}
           </Typography.Title>
@@ -158,12 +179,44 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
         </div>
         <Space wrap>
           <Tag color={scenarioStatusColor(scenario.status)}>{scenario.status.toLowerCase().replaceAll("_", " ")}</Tag>
-          <Tag color={assetReadiness.devReady ? "green" : "red"}>Dev-ready assets</Tag>
-          <Tag color={assetReadiness.productionReady ? "green" : "gold"}>
-            {assetReadiness.productionReady ? "Production ready" : "Production blocked"}
-          </Tag>
+          {assetsNotPrepared ? (
+            <Tag color="gold">Assets not prepared yet</Tag>
+          ) : (
+            <>
+              <Tag color={assetReadiness.devReady ? "green" : "red"}>Dev-ready assets</Tag>
+              <Tag color={assetReadiness.productionReady ? "green" : "gold"}>
+                {assetReadiness.productionReady ? "Production ready" : "Production blocked"}
+              </Tag>
+            </>
+          )}
         </Space>
       </div>
+
+      <section className="workbench-panel" aria-label="Case summary for reviewer">
+        <Typography.Title level={4}>Case summary for the reviewer</Typography.Title>
+        <Typography.Paragraph>
+          {`Patient: ${patientActor?.displayName ?? "not named yet"}${patientActor?.demeanor ? `, ${patientActor.demeanor}` : ""}. `}
+          {`Room: ${scenario.environment?.name ?? "not chosen yet"}. `}
+          {`Status: ${statusLabel}, version ${scenario.version}.`}
+        </Typography.Paragraph>
+        <Typography.Paragraph>
+          {scenario.clinicalObjectives.length > 0
+            ? `Learning objectives: ${scenario.clinicalObjectives.join("; ")}.`
+            : "No learning objectives are listed for this case yet."}
+        </Typography.Paragraph>
+        {assetsNotPrepared ? (
+          <Typography.Paragraph>
+            The patient&apos;s appearance has not been prepared yet, and the room has not been prepared yet.
+            Preparing them is separate work for the team later. It does not stop you reviewing the case content
+            now, and there is no measured asset readiness to report for this case.
+          </Typography.Paragraph>
+        ) : null}
+        <Typography.Paragraph>
+          What you should do: read the case, then record a decision for each of the four gates below (clinical,
+          psychometric, legal, simulation QA). Your decision binds to this exact saved version; if the case is
+          edited afterwards, a decision recorded for the earlier version no longer counts for the edited case.
+        </Typography.Paragraph>
+      </section>
 
       <Alert
         type="info"
@@ -187,9 +240,19 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
 
       <div className="readiness-strip scenario-bank-strip">
         <ReadinessMetric label={`${scenario.clinicalObjectives.length} objectives`} detail={`${scenario.requiredTraceTags.length} required trace tags`} />
-        <ReadinessMetric label={`${scenario.actors.length} actors`} detail={`${countActorCommunicationProfiles(scenario.actors)} behavior profiles`} />
-        <ReadinessMetric label={`${scenario.assetNeeds.length} asset needs`} detail={`${assetReadiness.productionBlockedAssets.length} production blockers`} />
-        <ReadinessMetric label={`${productionReadinessLadder.assetCount} release-ladder assets`} detail={`${blockedProductionAssetCount} blocked for release`} />
+        <ReadinessMetric label={`${scenario.actors.length} ${scenario.actors.length === 1 ? "actor" : "actors"}`} detail={`${countActorCommunicationProfiles(scenario.actors)} behavior profiles`} />
+        <ReadinessMetric
+          label={`${scenario.assetNeeds.length} asset needs`}
+          detail={
+            assetsNotPrepared
+              ? "assets not prepared yet"
+              : `${assetReadiness.productionBlockedAssets?.length ?? 0} production blockers`
+          }
+        />
+        <ReadinessMetric
+          label={assetsNotPrepared ? "Assets not prepared yet" : `${productionReadinessLadder?.assetCount ?? 0} release-ladder assets`}
+          detail={assetsNotPrepared ? "patient and room not prepared yet" : `${blockedProductionAssetCount} blocked for release`}
+        />
         <ReadinessMetric label={scenario.environment?.name ?? "Environment pending"} detail={`${scenario.equipment.length} equipment items`} />
       </div>
 
@@ -279,11 +342,20 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
 
         <section className="workbench-panel" aria-label="Scenario production blockers">
           <Typography.Title level={4}>Production Blockers</Typography.Title>
-          {assetReadiness.productionBlockedAssets.length === 0 ? (
+          {assetsNotPrepared ? (
+            <>
+              <Typography.Paragraph>The patient&apos;s appearance has not been prepared yet.</Typography.Paragraph>
+              <Typography.Paragraph>The room has not been prepared yet.</Typography.Paragraph>
+              <Typography.Paragraph type="secondary">
+                No assets were prepared for this case, so there is no measured list of production blockers to
+                show. This does not block faculty review of the case content.
+              </Typography.Paragraph>
+            </>
+          ) : (assetReadiness.productionBlockedAssets?.length ?? 0) === 0 ? (
             <Typography.Paragraph className="empty-panel-note">No production blockers recorded.</Typography.Paragraph>
           ) : (
             <ol className="compact-list">
-              {assetReadiness.productionBlockedAssets.map((asset) => (
+              {(assetReadiness.productionBlockedAssets ?? []).map((asset) => (
                 <li key={asset.assetId}>
                   <Typography.Text>{asset.assetId}</Typography.Text>
                   <Typography.Text type="secondary">{asset.blockers.join(", ")}</Typography.Text>
@@ -295,6 +367,16 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
 
         <section className="workbench-panel" aria-label="Scenario production readiness ladder">
           <Typography.Title level={4}>Production Readiness Ladder</Typography.Title>
+          {assetsNotPrepared || !productionReadinessLadder ? (
+            <>
+              <Typography.Paragraph>Assets not prepared yet.</Typography.Paragraph>
+              <Typography.Paragraph type="secondary">
+                The patient&apos;s appearance and the room still need to be prepared for this case. Until then
+                there is no production readiness ladder to report.
+              </Typography.Paragraph>
+            </>
+          ) : (
+            <>
           <Typography.Paragraph>{`${productionReadinessLadder.assetCount} station assets in ladder; ${productionLadderBlockerCount} evidence blockers remain.`}</Typography.Paragraph>
           <Typography.Paragraph type="secondary">
             Release-ladder evidence supports faculty/operator review only; it does not establish Quest runtime readiness or learner launch.
@@ -319,6 +401,8 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
               );
             })}
           </ol>
+            </>
+          )}
         </section>
       </div>
     </section>

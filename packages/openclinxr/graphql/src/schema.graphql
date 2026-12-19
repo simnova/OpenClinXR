@@ -39,6 +39,7 @@ type Scenario {
   version: Int!
   title: String!
   status: ScenarioStatus!
+  authoredContentIdentity: String
   clinicalObjectives: [String!]!
   actors: [Actor!]!
   requiredTraceTags: [String!]!
@@ -119,12 +120,13 @@ type AssetNeed {
 
 type AssetReadiness {
   scenarioId: ID!
-  devReady: Boolean!
-  productionReady: Boolean!
-  missingRequiredAssetIds: [ID!]!
-  blockedAssets: [AssetBlocker!]!
-  productionBlockedAssets: [AssetBlocker!]!
-  productionReadinessLadder: ScenarioAssetProductionReadinessLadder!
+  preparationStatus: String!
+  devReady: Boolean
+  productionReady: Boolean
+  missingRequiredAssetIds: [ID!]
+  blockedAssets: [AssetBlocker!]
+  productionBlockedAssets: [AssetBlocker!]
+  productionReadinessLadder: ScenarioAssetProductionReadinessLadder
 }
 
 type AssetBlocker {

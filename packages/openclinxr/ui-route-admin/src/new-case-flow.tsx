@@ -1097,7 +1097,7 @@ function SavedCaseView({
     roomNameLine(learner.environment?.environmentId) ?? learner.environment?.name ?? "Room to be chosen";
   const equipment = learner.equipment ?? [];
 
-  const nextSteps = useMemo((): { links: NextStep[]; team: string[] } => {
+  const nextSteps = useMemo((): { links: NextStep[]; team: string[]; reviewHref: string | null } => {
     const row = buildDynamicEncounterFactoryPlanningProjection([scenario], scenario.scenarioId).scenarios[0];
     const links: NextStep[] = [];
     const team: string[] = [];
@@ -1114,13 +1114,11 @@ function SavedCaseView({
         }
       }
     }
-    if (scenario.status !== "approved") {
-      const plain = "This case is a draft. It needs faculty review and approval before learners use it.";
-      if (!team.includes(plain)) {
-        team.push(plain);
-      }
-    }
-    return { links, team };
+    const reviewHref =
+      scenario.status !== "approved"
+        ? `/scenarios/${scenario.scenarioId}?version=${scenario.version}#faculty-review`
+        : null;
+    return { links, team, reviewHref };
   }, [scenario]);
 
   return (
@@ -1172,7 +1170,7 @@ function SavedCaseView({
       <Card size="small" style={{ marginBottom: 16 }}>
         <section aria-label="Next steps for this case">
           <Typography.Title level={4}>Next steps for this case</Typography.Title>
-          {nextSteps.links.length > 0 ? (
+          {nextSteps.links.length > 0 || nextSteps.reviewHref ? (
             <ul className="new-case-summary-list">
               {nextSteps.links.map((item) => (
                 <li key={item.text}>
@@ -1181,6 +1179,12 @@ function SavedCaseView({
                   </Link>
                 </li>
               ))}
+              {nextSteps.reviewHref ? (
+                <li>
+                  <Link to={nextSteps.reviewHref}>Send to faculty review</Link>
+                  {" — this case is a draft and needs faculty review and approval before learners use it."}
+                </li>
+              ) : null}
             </ul>
           ) : null}
           {nextSteps.team.length > 0 ? (
@@ -1193,7 +1197,7 @@ function SavedCaseView({
               </ul>
             </>
           ) : null}
-          {nextSteps.links.length === 0 && nextSteps.team.length === 0 ? (
+          {nextSteps.links.length === 0 && nextSteps.team.length === 0 && !nextSteps.reviewHref ? (
             <Typography.Paragraph type="secondary">Nothing from this check is outstanding.</Typography.Paragraph>
           ) : null}
         </section>

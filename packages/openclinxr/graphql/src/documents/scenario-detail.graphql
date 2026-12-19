@@ -4,6 +4,7 @@ query ScenarioDetail($scenarioId: ID!, $version: Int!) {
     version
     title
     status
+    authoredContentIdentity
     clinicalObjectives
     requiredTraceTags
     review {
@@ -52,6 +53,7 @@ query ScenarioDetail($scenarioId: ID!, $version: Int!) {
   }
   assetReadiness(scenarioId: $scenarioId, version: $version) {
     scenarioId
+    preparationStatus
     devReady
     productionReady
     missingRequiredAssetIds

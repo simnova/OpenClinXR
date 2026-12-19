@@ -199,7 +199,16 @@ export function ScenarioReviewGatePanel({
     key: string;
     values: Partial<Record<ScenarioReviewDimension, string>>;
   }>({ key: scenarioIdentityKey, values: {} });
-  const currentAuthoredContentIdentity = authoredScenarioContentIdentity(scenario);
+  // The server issues the identity of the exact persisted version on the
+  // scenario itself; prefer it. The locally computed hash remains the
+  // fallback for payloads that carry no server identity.
+  const serverAuthoredContentIdentity = (
+    scenario as unknown as { authoredContentIdentity?: string | null }
+  ).authoredContentIdentity;
+  const currentAuthoredContentIdentity =
+    typeof serverAuthoredContentIdentity === "string" && serverAuthoredContentIdentity.length > 0
+      ? serverAuthoredContentIdentity
+      : authoredScenarioContentIdentity(scenario);
   const boundValues = boundIdentities.key === scenarioIdentityKey ? boundIdentities.values : {};
 
   const gateDisplayFor = (dimension: ScenarioReviewDimension): string => {
@@ -323,7 +332,7 @@ export function ScenarioReviewGatePanel({
   };
 
   return (
-    <section className="workbench-panel" aria-label="Scenario review decision panel">
+    <section className="workbench-panel" id="faculty-review" aria-label="Scenario review decision panel">
       <Typography.Title level={4}>Scenario review decisions</Typography.Title>
       <Typography.Paragraph type="secondary">
         Record a decision for each governance dimension. Rationale (required) is free text supplied by the reviewer.
