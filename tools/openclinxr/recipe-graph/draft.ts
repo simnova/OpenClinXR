@@ -17,7 +17,11 @@
  * logged, and neither is the prompt.
  */
 import { createHash } from "node:crypto";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 
+import { resolveLicencePrecedence } from "../asset-pipeline/makeclothes/licence-precedence.js";
+import { packSlugFromPath } from "../asset-pipeline/makeclothes/makehuman-catalogue.js";
 import { findFactoryPick, picksOf, targetIdForNode } from "./factory-recipe.js";
 import type { RecipeGraph } from "./types.js";
 
@@ -76,31 +80,162 @@ export type DraftCompleteRequest = {
 export type DraftCompleteFn = (req: DraftCompleteRequest) => Promise<unknown>;
 
 /**
- * The one allow-list (F2-2). A model may choose ONLY these station params,
- * and only when the case does not already hold the value and no pick
- * (kept, person, or earlier AI) fills it. Choices always come from the
- * compiled graph param (station parser / disk choices / catalog enum).
+ * The one allow-list (F2-2, extended F2b-3). A model may choose ONLY these
+ * station params, and only when the case does not already hold the value
+ * and no pick (kept, person, or earlier AI) fills it. Choices always come
+ * from the compiled graph param (station parser / disk choices / catalog
+ * enum), filtered for clothes by garment reality, licence, sex, age, role.
  *
- * Brief categories with no closed-choice station param in today's graph
- * are deliberately absent, so they are never offered: clothes (the
- * mpfb garment dests carry no choices in their param view), light mood
- * (lighting_design mood is closed in its own runner but no graph node
- * exposes it as a param), build if empty (build is a case phenotype
- * field the AI must never set), and decorative room variant
- * (layoutVariant is one recipe string, not a closed set). Room seed is
- * the numeric entry.
+ * Measured compiled params (list-graph run on the OB case, F2b): skin_tone
+ * is the mpfb parser dest (closed choices in its argparse); build is the
+ * phenotype field compile surfaces on the bake node; the mpfb garment
+ * dests carry plain garment names from the provider cache; room mood and
+ * finish preset ride the room_chain node (lighting_design / clinic-finish
+ * closed enums). layoutVariant is deliberately absent: every registered
+ * room recipe carries the single value "default".
  */
 const DRAFT_ALLOWLIST: Array<{
   stepId: string;
   param: string;
   caseField: string;
   numeric?: { min: number; max: number };
+  garment?: "upper" | "lower" | "shoe";
 }> = [
   { stepId: "eye_texture", param: "colour", caseField: "eye_color" },
   { stepId: "strand_hair", param: "colour", caseField: "hair_color" },
   { stepId: "mpfb_bake", param: "hair_style", caseField: "hair_style" },
+  { stepId: "mpfb_bake", param: "skin_tone", caseField: "skin_tone" },
+  { stepId: "mpfb_bake", param: "build", caseField: "build" },
+  { stepId: "mpfb_bake", param: "upper_mhclo", caseField: "garmentLayers", garment: "upper" },
+  { stepId: "mpfb_bake", param: "lower_mhclo", caseField: "garmentLayers", garment: "lower" },
+  { stepId: "mpfb_bake", param: "shoe_mhclo", caseField: "garmentLayers", garment: "shoe" },
   { stepId: "room_chain", param: "seed", caseField: "seed", numeric: { min: 0, max: 999_999 } },
+  { stepId: "room_chain", param: "lightingMood", caseField: "lightingMood" },
+  { stepId: "room_chain", param: "finishPreset", caseField: "finishPreset" },
 ];
+
+/** Injectable garment reality for tests; the defaults read the provider cache. */
+export type GarmentDraftDeps = {
+  garmentPathForToken?: (token: string) => string | undefined;
+  garmentLicencePermitted?: (path: string) => boolean;
+};
+
+const GARMENT_CACHE_DIR = ".openclinxr-local/provider-cache/garments/sources";
+
+function findGarmentFile(token: string): string | undefined {
+  const root = join(process.cwd(), GARMENT_CACHE_DIR);
+  if (!existsSync(root)) return undefined;
+  const wanted = `${token}.mhclo`;
+  const stack: string[] = [root];
+  while (stack.length > 0) {
+    const dir = stack.pop() as string;
+    let entries: Array<{ name: string; isDirectory(): boolean }>;
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return undefined;
+    }
+    for (const entry of entries) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) stack.push(full);
+      else if (entry.name === wanted) return full;
+    }
+  }
+  return undefined;
+}
+
+/** Licence rule (makeclothes precedence): more permissive of catalogue vs file, CC0/CC-BY only. */
+function garmentLicencePermittedDefault(path: string): boolean {
+  let header = "";
+  try {
+    header = readFileSync(path, "utf8").slice(0, 1600);
+  } catch {
+    return false;
+  }
+  const colon = /^#\s*license:\s*(.+)$/im.exec(header)?.[1]?.trim();
+  const space = /^#\s*license\s+(CC0|CC-?0|CC-?BY[^\n]*)/im.exec(header)?.[1]?.trim();
+  const anyCc = /\b(CC0|CC-?0|CC-?BY(?:\s*[0-9.]+)?|public\s+domain)\b/i.exec(header)?.[1]?.trim();
+  const declared = colon ?? space ?? anyCc ?? null;
+  const permitted = declared !== null && /cc0|cc-?0|cc-?by|public\s*domain/i.test(declared) && !/agpl|gpl/i.test(declared);
+  const result = resolveLicencePrecedence({
+    packSlug: packSlugFromPath(path),
+    file: {
+      declared,
+      permitted,
+      attributionRequired: declared !== null && /cc[\s_-]*by/i.test(declared),
+      refusalReason: declared === null ? "no licence line in the .mhclo header" : permitted ? null : `licence "${declared}" is not CC0/CC-BY`,
+    },
+  });
+  return result.permitted;
+}
+
+type GarmentKind = "upper" | "lower" | "shoe" | "dress" | "other";
+
+function garmentKindOf(token: string): GarmentKind {
+  const name = token.toLowerCase();
+  if (name.includes("shoe") || name.includes("boot") || name.includes("flat")) return "shoe";
+  if (name.includes("gown") || name.includes("dress")) return "dress";
+  if (name.includes("pant") || name.includes("trouser") || name.includes("jean") || name.includes("cargo")) return "lower";
+  if (name.includes("shirt") || name.includes("sweater") || name.includes("polo") || name.includes("labcoat") || name.includes("top")) {
+    return "upper";
+  }
+  return "other";
+}
+
+const STAFF_ROLES = new Set([
+  "nurse",
+  "doctor",
+  "physician",
+  "clinician",
+  "resident",
+  "surgeon",
+  "midwife",
+  "paramedic",
+  "radiographer",
+  "pharmacist",
+]);
+
+/**
+ * F2b clothes fitting: plain garment names the repo really has (a file in
+ * the provider cache), passing the licence rule, fitting sex, age and role
+ * — patient: everyday clothes or gown; staff: scrubs. No child garments
+ * exist in the cache, so a child actor is offered no clothes (honest empty)
+ * rather than an adult garment.
+ */
+function filterGarmentChoices(
+  tokens: string[],
+  destKind: "upper" | "lower" | "shoe",
+  actor: Record<string, unknown> | undefined,
+  deps: GarmentDraftDeps,
+): string[] {
+  const phenotype = (actor?.["phenotype"] as Record<string, unknown> | undefined) ?? {};
+  const age = typeof phenotype["age"] === "number" ? phenotype["age"] : undefined;
+  if (age !== undefined && age < 13) return [];
+  const role = typeof actor?.["role"] === "string" ? (actor["role"] as string).toLowerCase() : "";
+  const sex = sexOf(phenotype);
+  const isStaff = STAFF_ROLES.has(role);
+  const isPatient = role === "patient";
+  const pathFor = deps.garmentPathForToken ?? findGarmentFile;
+  const permitted = deps.garmentLicencePermitted ?? garmentLicencePermittedDefault;
+  return tokens.filter((token) => {
+    if (typeof token !== "string") return false;
+    const lower = token.toLowerCase();
+    const kind = garmentKindOf(token);
+    if (destKind === "upper" && kind !== "upper" && !(isPatient && kind === "dress")) return false;
+    if (destKind === "lower" && kind !== "lower" && kind !== "dress") return false;
+    if (destKind === "shoe" && kind !== "shoe") return false;
+    if (lower.includes("female") && sex !== "female") return false;
+    if (!lower.includes("female") && lower.includes("male") && sex !== "male") return false;
+    if (isStaff) {
+      if (destKind !== "shoe" && !lower.includes("scrub")) return false;
+    } else {
+      if (lower.includes("scrub") || lower.includes("labcoat")) return false;
+      if (kind === "dress" && !isPatient) return false;
+    }
+    const path = pathFor(token);
+    return path !== undefined && permitted(path);
+  });
+}
 
 function recordOf(value: unknown): Record<string, unknown> | undefined {
   return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -184,15 +319,21 @@ function caseHeldValue(
 export function buildDraftCandidates(
   scenario: Record<string, unknown>,
   graph: RecipeGraph,
+  garmentDeps: GarmentDraftDeps = {},
 ): DraftCandidate[] {
   const picks = picksOf(scenario);
   const candidates: DraftCandidate[] = [];
+  const actors = (scenario["actors"] as Array<Record<string, unknown>> | undefined) ?? [];
   for (const node of graph.nodes) {
     for (const entry of DRAFT_ALLOWLIST) {
       if (entry.stepId !== node.stepId) continue;
       const param = node.params.find((candidate) => candidate.dest === entry.param);
-      if (param === undefined || param.source.from !== "param") continue;
-      if (param.origin === "case" || param.origin === "override") continue;
+      // The synthetic build view is param-sourced like the rest; a
+      // case-bound param whose case value is absent (skin tone on a case
+      // that does not hold it) is still a missing look worth offering.
+      if (param === undefined) continue;
+      const hasValue = param.value !== null && param.value !== undefined && param.value !== "";
+      if ((param.origin === "case" || param.origin === "override") && hasValue) continue;
       if (param.pick !== undefined) continue;
       let targetId: string;
       try {
@@ -201,7 +342,7 @@ export function buildDraftCandidates(
         continue;
       }
       const held = caseHeldValue(scenario, targetId, entry.caseField);
-      if (held !== undefined && held !== null && held !== "") continue;
+      if (held !== undefined && held !== null && held !== "" && !(Array.isArray(held) && held.length === 0)) continue;
       const existing = findFactoryPick(picks, [targetId], [node.stepId], entry.param);
       if (existing !== undefined) continue;
       if (entry.numeric !== undefined) {
@@ -211,6 +352,18 @@ export function buildDraftCandidates(
       const choices = param.choices;
       if (!Array.isArray(choices) || choices.length === 0) continue;
       if (!choices.every((choice) => typeof choice === "string" || typeof choice === "number" || typeof choice === "boolean")) continue;
+      if (entry.garment !== undefined) {
+        const actor = actors.find((candidate) => candidate["actorId"] === targetId);
+        const filtered = filterGarmentChoices(
+          choices.filter((choice): choice is string => typeof choice === "string"),
+          entry.garment,
+          actor,
+          garmentDeps,
+        );
+        if (filtered.length === 0) continue;
+        candidates.push({ targetId, stepId: node.stepId, param: entry.param, choices: filtered });
+        continue;
+      }
       candidates.push({ targetId, stepId: node.stepId, param: entry.param, choices: [...choices] });
     }
   }
@@ -380,8 +533,9 @@ export async function performRecipeDraft(input: {
   graph: RecipeGraph;
   complete: DraftCompleteFn;
   model: string;
+  garmentDeps?: GarmentDraftDeps;
 }): Promise<RecipeDraftResult> {
-  const candidates = buildDraftCandidates(input.scenario, input.graph);
+  const candidates = buildDraftCandidates(input.scenario, input.graph, input.garmentDeps ?? {});
   if (candidates.length === 0) {
     return { scenario: clone(input.scenario), applied: 0, record: null, candidates };
   }
@@ -438,9 +592,11 @@ export type DraftProvider = {
   apiKey?: string;
 };
 
-const DRAFT_SYSTEM_PROMPT = [
+export const DRAFT_SYSTEM_PROMPT = [
   "You fill in missing presentation details for a clinical teaching case.",
+  "Fill every candidate listed, exactly once each.",
   "Choose only from the candidates listed, using each candidate's exact targetId, stepId, param and one of its choices (or a number inside its numeric range).",
+  "Do not derive skin tone, build, or hair colour or style from the illness or the role; vary them by the seed (the facts given), not by the diagnosis or the job.",
   "Return only JSON of the form {\"picks\":[{\"targetId\":\"...\",\"stepId\":\"...\",\"param\":\"...\",\"value\":...}]} matching the schema. No other keys, no prose.",
   "Never choose age, sex, a name, anatomy, signs of illness, findings, equipment, spoken text, a file path or a command — those params are never listed.",
 ].join("\n");
@@ -537,23 +693,16 @@ export function createOpenAiDraftClient(input: {
  * name comes from OPENCLINXR_RECIPE_DRAFT_MODEL when set, else the
  * cheapest model the gateway config already names first:
  * meta/muse-spark-1.3-contributor on OpenRouter (DEFAULT_MUSE_MODEL in
- * model-gateway/src/index.ts). OPENCLINXR_RECIPE_DRAFT_BASE_URL, when
- * set, names one sole OpenAI-compatible endpoint (local/proof use).
+ * model-gateway/src/index.ts).
+ *
+ * F2b-6: there is no second recipe-draft key or base URL. F2's
+ * OPENCLINXR_RECIPE_DRAFT_API_KEY / OPENCLINXR_RECIPE_DRAFT_BASE_URL
+ * override (a sole local endpoint for the fake-provider proof) is
+ * removed — the gateway key is enough, and tests inject a fake client
+ * instead of a fake endpoint.
  */
 export function draftProvidersFromEnv(env: Record<string, string | undefined>): DraftProvider[] {
   const overrideModel = env["OPENCLINXR_RECIPE_DRAFT_MODEL"]?.trim();
-  const baseOverride = env["OPENCLINXR_RECIPE_DRAFT_BASE_URL"]?.trim();
-  if (baseOverride !== undefined && baseOverride.length > 0) {
-    const key = env["OPENCLINXR_RECIPE_DRAFT_API_KEY"]?.trim();
-    return [
-      {
-        providerId: "recipe-draft",
-        baseUrl: baseOverride,
-        model: overrideModel !== undefined && overrideModel.length > 0 ? overrideModel : "recipe-draft-model",
-        ...(key !== undefined && key.length > 0 ? { apiKey: key } : {}),
-      },
-    ];
-  }
   const providers: DraftProvider[] = [];
   const openRouterKey = env["OPENROUTER_API_KEY"]?.trim();
   if (openRouterKey !== undefined && openRouterKey.length > 0) {

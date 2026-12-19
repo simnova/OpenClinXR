@@ -14,6 +14,8 @@ import {
   buildDraftFacts,
   createOpenAiDraftClient,
   DRAFT_REFUSAL_MESSAGE,
+  DRAFT_SYSTEM_PROMPT,
+  draftProvidersFromEnv,
   performRecipeDraft,
   validateDraftAnswer,
   type DraftCompleteFn,
@@ -138,10 +140,31 @@ function graphFor(s: Record<string, unknown>): RecipeGraph {
       actorNode(PATIENT, "mpfb_bake", [
         param({ dest: "hair_style", choices: ["toigo_blunt_bob", "mhair02"], value: "toigo_blunt_bob", origin: "table" }),
         param({ dest: "age", type: "number", value: 41, origin: "case", source: { from: "case", pointer: "/phenotype/age" } }),
+        param({ dest: "skin_tone", choices: ["warm_light", "deep_warm"], value: "warm_light", origin: "case", casePointer: "/phenotype/skin_tone" }),
+        param({ dest: "build", choices: ["slender", "average", "athletic", "heavy"], value: null, origin: "default" }),
+        param({ dest: "upper_mhclo", choices: ["Scrub_Shirt", "toigo_basic_tucked_t-shirt", "crudegown", "elvs_crude_t-shirt_male"], value: null, origin: "default" }),
+        param({ dest: "lower_mhclo", choices: ["Scrub_Pants", "cargo_pants", "punkduck_female_tight_jeans", "punkduck_male_classic_jeans"], value: "/some/pants.mhclo", origin: "recorded" }),
+        param({ dest: "shoe_mhclo", choices: ["toigo_mj_cloth_shoes", "culturalibre_male_boots"], value: "toigo_mj_cloth_shoes", origin: "table" }),
+      ]),
+      actorNode(NURSE, "mpfb_bake", [
+        param({ dest: "skin_tone", choices: ["warm_light", "deep_warm"], value: null, origin: "case" }),
+        param({ dest: "build", choices: ["slender", "average", "athletic", "heavy"], value: null, origin: "default" }),
+        param({ dest: "upper_mhclo", choices: ["Scrub_Shirt", "toigo_basic_tucked_t-shirt"], value: null, origin: "default" }),
+        param({ dest: "lower_mhclo", choices: ["Scrub_Pants", "cargo_pants"], value: null, origin: "default" }),
+        param({ dest: "shoe_mhclo", choices: ["toigo_mj_cloth_shoes", "culturalibre_male_boots"], value: null, origin: "default" }),
       ]),
       actorNode(NURSE, "eye_texture", [param({ dest: "colour", choices: ["brown", "green", "blue"], value: "blue", origin: "case", casePointer: "/phenotype/eye_color" })]),
       actorNode(NURSE, "strand_hair", [param({ dest: "colour", choices: ["#111111", "#5a4233"], value: "#111111", origin: "bind" })]),
-      node({ nodeId: "room__room_chain", stepId: "room_chain", family: "room", params: [roomSeed] }),
+      node({
+        nodeId: "room__room_chain",
+        stepId: "room_chain",
+        family: "room",
+        params: [
+          roomSeed,
+          param({ dest: "lightingMood", choices: ["ed_exam_bright", "clinic_day", "evening_calm"], value: "clinic_day", origin: "default" }),
+          param({ dest: "finishPreset", choices: ["peds_calm", "clinic_day", "evening_calm", "ward_photo"], value: "peds_calm", origin: "default" }),
+        ],
+      }),
     ],
     edges: [],
   };
@@ -212,6 +235,49 @@ describe("draft candidates and answer contract (F2-2, F2-3)", () => {
     expect(keys).not.toContain(`${NURSE}/eye_texture/colour`);
     expect(keys.some((key) => key.includes("age"))).toBe(false);
     expect(keys.some((key) => key.includes("groom"))).toBe(false);
+  });
+
+  it("F2b: candidates cover skin tone, build, clothes, mood and finish when missing, filtered by role/sex/licence", () => {
+    const s = scenario();
+    const deps = {
+      garmentPathForToken: (token: string) => `/cache/garments/${token}.mhclo`,
+      garmentLicencePermitted: (path: string) => !path.includes("cargo_pants"),
+    };
+    const candidates = buildDraftCandidates(s, graphFor(s), deps);
+    const byKey = new Map(candidates.map((c) => [`${c.targetId}/${c.stepId}/${c.param}`, c]));
+    // Nurse has no skin tone or build in her case; patient build is missing too.
+    expect(byKey.get(`${NURSE}/mpfb_bake/skin_tone`)?.choices).toContain("deep_warm");
+    expect(byKey.has(`${PATIENT}/mpfb_bake/skin_tone`)).toBe(false);
+    expect(byKey.get(`${PATIENT}/mpfb_bake/build`)?.choices).toEqual(["slender", "average", "athletic", "heavy"]);
+    // Patient (female): everyday top or gown, trousers/dress, shoes — no scrubs, no male garments, no licence-refused cargo pants.
+    expect(byKey.get(`${PATIENT}/mpfb_bake/upper_mhclo`)?.choices).toEqual(["toigo_basic_tucked_t-shirt", "crudegown"]);
+    expect(byKey.get(`${PATIENT}/mpfb_bake/lower_mhclo`)?.choices).toEqual(["punkduck_female_tight_jeans"]);
+    expect(byKey.get(`${PATIENT}/mpfb_bake/shoe_mhclo`)?.choices).toEqual(["toigo_mj_cloth_shoes"]);
+    // Nurse (male staff): scrubs only.
+    expect(byKey.get(`${NURSE}/mpfb_bake/upper_mhclo`)?.choices).toEqual(["Scrub_Shirt"]);
+    expect(byKey.get(`${NURSE}/mpfb_bake/lower_mhclo`)?.choices).toEqual(["Scrub_Pants"]);
+    expect(byKey.get(`${NURSE}/mpfb_bake/shoe_mhclo`)?.choices).toContain("culturalibre_male_boots");
+    // Room light mood and decorative finish.
+    expect(byKey.get("room/room_chain/lightingMood")?.choices).toContain("evening_calm");
+    expect(byKey.get("room/room_chain/finishPreset")?.choices).toContain("ward_photo");
+  });
+
+  it("F2b: the model instruction forbids deriving skin tone, build or hair from illness or role", () => {
+    expect(DRAFT_SYSTEM_PROMPT).toMatch(/do not derive skin tone, build/i);
+    expect(DRAFT_SYSTEM_PROMPT).toMatch(/from the illness/i);
+    expect(DRAFT_SYSTEM_PROMPT).toMatch(/vary them by the seed/i);
+  });
+
+  it("F2b-6: no second recipe-draft key or base URL override — gateway env only", () => {
+    expect(
+      draftProvidersFromEnv({
+        OPENCLINXR_RECIPE_DRAFT_API_KEY: "second-key",
+        OPENCLINXR_RECIPE_DRAFT_BASE_URL: "http://localhost:9999/v1",
+      }),
+    ).toEqual([]);
+    const providers = draftProvidersFromEnv({ OPENROUTER_API_KEY: "gateway-key" });
+    expect(providers).toHaveLength(1);
+    expect(providers[0]).toMatchObject({ baseUrl: "https://openrouter.ai/api/v1", apiKey: "gateway-key" });
   });
 
   it("refuses the whole answer for age, a path, an unknown key, a bad choice, a filled param or a duplicate", () => {
