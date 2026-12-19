@@ -187,10 +187,12 @@ def scale_cxrhair_bytes(data, factor):
     arr[g_off : g_off + g_count * 4] = g.astype("<f4").tobytes()
     lod_off = g_off + g_count * 4 + children_n * 24
     for i in range(lods_n):
+        # LOD_FMT "<3I3f": src, n, seg (12 bytes), width_scale, max_distance, dynamics.
+        # Only max_distance (a metre quantity) scales; dynamics is an enum float.
         rec = lod_off + i * 24
-        dist = struct.unpack_from("<f", arr, rec + 20)[0]
+        dist = struct.unpack_from("<f", arr, rec + 16)[0]
         if np.isfinite(dist):
-            struct.pack_into("<f", arr, rec + 20, dist * factor)
+            struct.pack_into("<f", arr, rec + 16, dist * factor)
     skul_off = lod_off + lods_n * 24
     if bytes(arr[skul_off : skul_off + 4]) == b"SKUL":
         # SKUL: "SKUL", centre xyz, radii xyz, hairline(16), tint

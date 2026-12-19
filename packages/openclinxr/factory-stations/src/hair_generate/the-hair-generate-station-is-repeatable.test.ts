@@ -285,4 +285,59 @@ describe("hair_generate station (S1)", () => {
   }, 600_000);
 });
 
+describe("stage.py cxrhair rescale (S1)", () => {
+  it("(12) scales metre fields and leaves LOD dynamics untouched", () => {
+    const stageDir = import.meta.dirname;
+    const script = [
+      "import sys, struct, types",
+      "sys.path.insert(0, sys.argv[1])",
+      "sys.path.insert(0, sys.argv[2])",
+      "import numpy as np, bake_hair, stage",
+      "guides = np.array([[[0.0,0.1,0.0],[0.01,0.0,0.0],[0.02,-0.1,0.0]],[[0.05,0.1,0.0],[0.06,0.0,0.0],[0.07,-0.1,0.0]]])",
+      "children = [(0, 1, 0, 0.5, 0.25, 7, 0.0)]",
+      "lods = [(0, 1, 9, 1.0, 0.6, 4.0), (0, 1, 6, 2.0, float('inf'), 2.0)]",
+      "sk = types.SimpleNamespace(c=np.zeros(3), r=np.array([0.08, 0.1, 0.09]))",
+      "bh_path = sys.argv[3]",
+      "bake_hair.write_cxrhair(bh_path, guides, children, lods, 0.0002, 0.3, 0.1, 0.0012, skull=(sk, np.zeros(16), 0.9))",
+      "data = open(bh_path, 'rb').read()",
+      "out = stage.scale_cxrhair_bytes(data, 0.5)",
+      "hdr = struct.unpack_from('<4s5I10f', out, 0)",
+      "lod0 = struct.unpack_from('<3I3f', out, 64 + 2*3*4*4 + 1*24)",
+      "lod1 = struct.unpack_from('<3I3f', out, 64 + 2*3*4*4 + 1*24 + 24)",
+      "skul = struct.unpack_from('<4s6f', out, 64 + 2*3*4*4 + 1*24 + 2*24)",
+      "g0 = struct.unpack_from('<4f', out, 64)",
+      "import json; print(json.dumps({'base_width': hdr[6], 'frizz': hdr[9], 'lod0': list(lod0), 'lod1dist': ('inf' if lod1[4] != lod1[4] or abs(lod1[4]) == float('inf') else lod1[4]), 'lod1dyn': lod1[5], 'skul_r': list(skul[4:7]), 'g0': list(g0)}))",
+    ].join("\n");
+    const work = mkdtempSync(path.join(tmpdir(), `s1-hair-rescale-${process.pid}-`));
+    try {
+      const stdout = execFileSync(
+        "mise",
+        ["exec", "--", "python3", "-c", script, stageDir, path.join(REPO, "tools/openclinxr/asset-pipeline/hair/hairbox"), path.join(work, "tiny.cxrhair")],
+        { cwd: REPO, encoding: "utf8", timeout: 180_000 },
+      );
+      const got = JSON.parse(stdout.trim().split("\n").pop() ?? "{}") as {
+        base_width: number;
+        frizz: number;
+        lod0: number[];
+        lod1dist: number | string;
+        lod1dyn: number;
+        skul_r: number[];
+        g0: number[];
+      };
+      expect(got["base_width"]).toBeCloseTo(0.0001, 10);
+      expect(got["frizz"]).toBeCloseTo(0.0006, 10);
+      expect(got["lod0"][4]).toBeCloseTo(0.3, 6); // switch distance halved
+      expect(got["lod0"][5]).toBe(4.0); // dynamics untouched
+      expect(got["lod1dyn"]).toBe(2.0);
+      expect(got["lod1dist"]).toBe("inf"); // unbounded distance stays unbounded
+      expect(got["skul_r"][0]).toBeCloseTo(0.04, 6);
+      expect(got["g0"][0]).toBe(0);
+      expect(got["g0"][1]).toBeCloseTo(0.05, 6);
+      expect(got["g0"][3]).toBe(0); // free parameter untouched
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  }, 240_000);
+});
+
 // NOT TESTED: live run() builds (proof builds in S1 RESULT); rendered look; Quest.
