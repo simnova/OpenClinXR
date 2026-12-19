@@ -137,11 +137,23 @@ const requiredPackageManagerOverrideColumns = [
 
 async function main(): Promise<void> {
   const options = parseArgs(process.argv.slice(2));
-  const [rootPackageJson, workspaceYaml, exceptionsMarkdown, auditJson] = await Promise.all([
+  let auditJson: PnpmAuditJson | undefined;
+  if (options.auditJsonPath) {
+    try {
+      auditJson = await readAuditJsonFile(options.auditJsonPath);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      console.error(
+        `security:audit-policy: audit JSON at ${options.auditJsonPath} is empty or malformed (registry unreachable or truncated output?): ${detail}`,
+      );
+      process.exitCode = 1;
+      return;
+    }
+  }
+  const [rootPackageJson, workspaceYaml, exceptionsMarkdown] = await Promise.all([
     readJsonFile<PackageJson>("package.json"),
     readFile("pnpm-workspace.yaml", "utf8"),
     readFile("docs/openclinxr/security-audit-exceptions.md", "utf8"),
-    options.auditJsonPath ? readJsonFile<PnpmAuditJson>(options.auditJsonPath) : undefined,
   ]);
   const report = buildSecurityAuditPolicyReport({
     rootPackageJson,
@@ -584,6 +596,26 @@ function escapeRegExp(value: string): string {
 
 async function readJsonFile<T>(filePath: string): Promise<T> {
   return JSON.parse(await readFile(filePath, "utf8")) as T;
+}
+
+async function readAuditJsonFile(filePath: string): Promise<PnpmAuditJson> {
+  const raw = await readFile(filePath, "utf8");
+  if (raw.trim().length === 0) {
+    throw new Error("file is empty");
+  }
+  const parsed: unknown = JSON.parse(raw);
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    throw new Error("top-level JSON is not an object");
+  }
+  const candidate = parsed as { advisories?: unknown };
+  if (
+    typeof candidate.advisories !== "object"
+    || candidate.advisories === null
+    || Array.isArray(candidate.advisories)
+  ) {
+    throw new Error("missing advisories object (not pnpm audit --json output)");
+  }
+  return parsed as PnpmAuditJson;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

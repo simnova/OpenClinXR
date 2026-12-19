@@ -100,4 +100,24 @@ jobs:
         run: pnpm spine
 
       - name: Security audit policy
-        run: pnpm security:audit-policy
+        # pnpm audit exits non-zero when it finds anything; capture that
+        # status without letting it hide or replace the policy result.
+        # Empty/malformed JSON (e.g. registry unreachable) fails closed
+        # here and again in the policy script.
+        run: |
+          AUDIT_JSON="$(mktemp)"
+          trap 'rm -f "$AUDIT_JSON"' EXIT
+          set +e
+          pnpm audit --json > "$AUDIT_JSON"
+          AUDIT_STATUS=$?
+          set -e
+          if [ ! -s "$AUDIT_JSON" ]; then
+            echo "::error::pnpm audit produced no JSON output (exit $AUDIT_STATUS); registry may be unreachable" >&2
+            exit 1
+          fi
+          if ! node -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' "$AUDIT_JSON"; then
+            echo "::error::pnpm audit JSON is malformed (exit $AUDIT_STATUS); refusing to pass an unchecked audit" >&2
+            exit 1
+          fi
+          echo "pnpm audit exit $AUDIT_STATUS (non-zero when findings exist); policy script decides blocking high/critical findings"
+          pnpm security:audit-policy -- --audit-json "$AUDIT_JSON"
