@@ -117,12 +117,41 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
   const knownRunDirs = new Set<string>();
   const stills = new StillStore({ storeDir: deps.stillsDir, renderStill: deps.renderStill });
 
-  /** Compile a saved case from its object when the REST store holds one; built-ins as before. */
+  const isUnknownScenario = (err: unknown): boolean =>
+    statusOf(err) === 404 || messageOf(err).includes("unknown scenario");
+
+  /**
+   * Compile a saved case from its object when the REST store holds one;
+   * built-ins as before. A built-in id is tried first (F2-0.1): a failing
+   * admin API must never break opening a built-in recipe. Only when the
+   * id is not built-in (or the built-in compile says unknown) does the
+   * saved-case load run; if that load fails, a built-in compile is still
+   * attempted before the load error surfaces.
+   */
   const compileFor = async (scenarioId: string): Promise<RecipeGraph> => {
-    if (deps.savedCase !== undefined) {
-      const saved = await deps.savedCase.load(scenarioId);
-      if (saved !== undefined) return deps.compile(scenarioId, saved);
+    if (deps.savedCase === undefined) return deps.compile(scenarioId);
+    const builtinIds = await deps
+      .listScenarios()
+      .then((list) => new Set(list.map((entry) => entry.scenarioId)))
+      .catch(() => new Set<string>());
+    if (builtinIds.has(scenarioId)) {
+      try {
+        return await deps.compile(scenarioId);
+      } catch (err) {
+        if (!isUnknownScenario(err)) throw err;
+      }
     }
+    let saved: Record<string, unknown> | undefined;
+    try {
+      saved = await deps.savedCase.load(scenarioId);
+    } catch (loadErr) {
+      try {
+        return await deps.compile(scenarioId);
+      } catch {
+        throw loadErr;
+      }
+    }
+    if (saved !== undefined) return deps.compile(scenarioId, saved);
     return deps.compile(scenarioId);
   };
 
@@ -142,7 +171,15 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
     dest: string,
   ): Promise<Response> => {
     const baseIdentity = typeof rec["baseIdentity"] === "string" ? rec["baseIdentity"] : undefined;
-    if (baseIdentity !== undefined && scenarioIdentityOf(saved) !== baseIdentity) {
+    // F2-0.2: a saved-case write without the version identity it was based
+    // on is refused — it could silently overwrite a newer edit.
+    if (baseIdentity === undefined) {
+      return json(
+        { error: "Nothing was saved: this change did not say which version of the case it was based on. Reload the recipe and make the change again." },
+        409,
+      );
+    }
+    if (scenarioIdentityOf(saved) !== baseIdentity) {
       return json(
         { error: "This case changed since you opened its recipe, so nothing was saved. Reload the recipe and make the change again." },
         409,
@@ -169,7 +206,28 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
     } else {
       const value = rec["value"];
       const casePointer = param.casePointer;
-      if (casePointer !== undefined && (param.origin === "case" || param.source.from === "case")) {
+      // One home (F2-0.3): a param shown from a pick (its pick view, or a
+      // pick on the case for this target/step/param) edits that pick —
+      // never the case field beneath it, even if the view also carries a
+      // case pointer or a case source.
+      const existingPick = findFactoryPick(picksOf(saved), [targetId], [node.stepId], dest);
+      const shownFromPick = param.pick !== undefined || existingPick !== undefined;
+      if (shownFromPick) {
+        validateParamValue(param, value);
+        if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") {
+          return json({ error: "a recipe pick value must be text, a number, or true/false; nothing was saved" }, 400);
+        }
+        edited = applyPickEdit(saved, {
+          targetId,
+          stepId: node.stepId,
+          param: dest,
+          value,
+          source: "person",
+          kept: existingPick?.kept ?? param.pick?.kept ?? false,
+        });
+        kind = "pick";
+        pointer = pickPointer;
+      } else if (casePointer !== undefined && (param.origin === "case" || param.source.from === "case")) {
         if (casePointer !== "/phenotype") validateParamValue(param, value);
         edited = applyCasePointerEdit(saved, node.actorId, casePointer, value);
         kind = "case";
@@ -179,14 +237,13 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
         if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") {
           return json({ error: "a recipe pick value must be text, a number, or true/false; nothing was saved" }, 400);
         }
-        const existing = findFactoryPick(picksOf(saved), [targetId], [node.stepId], dest);
         edited = applyPickEdit(saved, {
           targetId,
           stepId: node.stepId,
           param: dest,
           value,
           source: "person",
-          kept: existing?.kept ?? false,
+          kept: false,
         });
         kind = "pick";
         pointer = pickPointer;
@@ -323,7 +380,10 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
         const nodeId = rec["nodeId"];
         const dest = rec["dest"];
         if (deps.savedCase !== undefined) {
-          const saved = await deps.savedCase.load(scenarioId);
+          // A failing admin API must not break a built-in write either
+          // (F2-0.1): on load failure, fall through to the built-in path,
+          // which itself fails plainly for a genuinely saved-only id.
+          const saved = await deps.savedCase.load(scenarioId).catch(() => undefined);
           if (saved !== undefined) {
             return handleSavedParam(scenarioId, saved, rec, nodeId, dest);
           }

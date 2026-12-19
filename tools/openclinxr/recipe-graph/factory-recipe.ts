@@ -70,6 +70,29 @@ export function resolveRecipeOverrides(
   return out;
 }
 
+/**
+ * The one override OBJECT for a target/step, chosen object-level (first
+ * step key present wins, whole object). Post-export lookup uses this so a
+ * built-in recipe that sets both a stage id and its name keeps the old
+ * `overrides[id] ?? overrides[name]` result: name-only params stay hidden
+ * behind the id object. The full post-export key is a later fallback, so
+ * saved-case picks (keyed by that full stepId) still apply when no id or
+ * name object exists.
+ */
+export function overrideObject(
+  overrides: RecipeOverridesMap,
+  targetKeys: readonly string[],
+  stepKeys: readonly string[],
+): Record<string, unknown> | undefined {
+  for (const target of targetKeys) {
+    for (const step of stepKeys) {
+      const obj = overrides[target]?.[step];
+      if (obj !== undefined) return obj;
+    }
+  }
+  return undefined;
+}
+
 /** One read of the override map, shared by registry, catalog and post-export nodes. */
 export function overrideValue(
   overrides: RecipeOverridesMap,
@@ -163,7 +186,7 @@ function setPointer(root: Record<string, unknown>, segs: string[], value: unknow
  * "/phenotype". An edit of that param (JSON text from the UI, or an
  * object) writes the phenotype object back to the actor.
  */
-function phenotypeFromParamValue(value: unknown): Record<string, unknown> {
+function phenotypeFromParamValue(value: unknown): { phenotype: Record<string, unknown>; actorRole: unknown } {
   let parsed: unknown = value;
   if (typeof value === "string") {
     try {
@@ -178,9 +201,9 @@ function phenotypeFromParamValue(value: unknown): Record<string, unknown> {
   const record = parsed as Record<string, unknown>;
   const inner = record["phenotype"];
   if (inner !== null && typeof inner === "object" && !Array.isArray(inner)) {
-    return inner as Record<string, unknown>;
+    return { phenotype: inner as Record<string, unknown>, actorRole: record["actor_role"] };
   }
-  return record;
+  return { phenotype: record, actorRole: record["actor_role"] };
 }
 
 /**
@@ -209,7 +232,20 @@ export function applyCasePointerEdit(
     throw new WriteBackError(404, `actor "${actorId}" is not in this case`);
   }
   if (pointer === "/phenotype") {
-    actor["phenotype"] = phenotypeFromParamValue(value);
+    const { phenotype, actorRole } = phenotypeFromParamValue(value);
+    // The anny params JSON also carries actor_role, whose home is the
+    // actor's role, not the phenotype. A differing actor_role is refused
+    // outright (nothing saved) rather than silently dropped while the
+    // phenotype half applies; an equal one is consistent and stripped.
+    if (actorRole !== undefined && actorRole !== actor["role"]) {
+      throw new WriteBackError(
+        400,
+        `the actor_role in that JSON ("${String(actorRole)}") does not match this actor's role ("${String(actor["role"])}"); nothing was saved. Change the role in the case itself.`,
+      );
+    }
+    const clean = { ...phenotype };
+    delete clean["actor_role"];
+    actor["phenotype"] = clean;
     return edited;
   }
   if (pointer.startsWith("/phenotype/")) {

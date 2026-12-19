@@ -24,7 +24,7 @@ import { occlusionExcludesParam, roomChainRecipeFor } from "@openclinxr/factory-
 import { globSync } from "tinyglobby";
 import { equipmentGeneratePayloadFromSpec } from "../factory/plan-equipment-would-invoke.js";
 import { describeTool, REPO } from "./describe.js";
-import { findFactoryPick, overrideValue, picksOf, resolveRecipeOverrides, scenarioIdentityOf } from "./factory-recipe.js";
+import { findFactoryPick, overrideObject, overrideValue, picksOf, resolveRecipeOverrides, scenarioIdentityOf } from "./factory-recipe.js";
 import type { FactoryRecipePick } from "@openclinxr/shared-schemas";
 import { annotateNodeStates, type Stamp } from "./node-state.js";
 import { annyGuideStep } from "./steps/anny-guide.js";
@@ -510,12 +510,20 @@ function buildRegistryNode(
         }
       }
     }
-    const casePointerView =
-      src.from === "case" ? src.pointer : origin === "case" ? step.paramCaseRead?.[a.dest] : undefined;
     const pickView =
       ctx.savedMode && origin === "override"
         ? findFactoryPick(ctx.picks, [actor.actorId], [step.stepId], a.dest)
         : undefined;
+    // One home (F2-0.3): a param shown from a pick never also exposes the
+    // case pointer beneath it, so an edit cannot land in both places.
+    const casePointerView =
+      pickView !== undefined
+        ? undefined
+        : src.from === "case"
+          ? src.pointer
+          : origin === "case"
+            ? step.paramCaseRead?.[a.dest]
+            : undefined;
     params.push({
       ...a,
       source: src,
@@ -693,6 +701,10 @@ function buildPostExportNode(ctx: Ctx, actor: ActorRecord, stem: string, stage: 
     const desc = describeTool(stage.tool.split("#")[0] as string);
     toolSha256 = desc.toolSha256;
     const stepKeys = [stage.id, stage.name, `post_export_${stage.id}_${stage.name}`];
+    // Object-level lookup (F2-0.4): the old built-in result chose one whole
+    // override object (`overrides[id] ?? overrides[name]`); per-dest lookup
+    // across keys would newly apply name-only params it hid.
+    const stepOverride = overrideObject(ctx.overrides, [actor.actorId], stepKeys);
     const substituted = stage.argv.map((a) => stagePlaceholders(a, vars));
     const flagValues = new Map<string, string>();
     const positionals: string[] = [];
@@ -717,7 +729,7 @@ function buildPostExportNode(ctx: Ctx, actor: ActorRecord, stem: string, stage: 
     }
     const positionalArgs = desc.args.filter((a) => a.positional);
     params = desc.args.map((a) => {
-      const override = overrideValue(ctx.overrides, [actor.actorId], stepKeys, a.dest);
+      const override = stepOverride?.[a.dest];
       if (override !== undefined) {
         const pickView = ctx.savedMode ? findFactoryPick(ctx.picks, [actor.actorId], stepKeys, a.dest) : undefined;
         return {
@@ -983,7 +995,8 @@ function buildCatalogNode(ctx: Ctx, step: RecipeStepDef, key: CatalogNodeKey): R
       value: value ?? null,
       origin,
       editable: src.from === "case" || src.from === "param",
-      ...(src.from === "case" ? { casePointer: src.pointer } : {}),
+      // One home (F2-0.3): shown from a pick, never also case-pointed.
+      ...(src.from === "case" && pickView === undefined ? { casePointer: src.pointer } : {}),
       ...(pickView !== undefined
         ? { pick: { targetId: pickView.targetId, stepId: pickView.stepId, param: pickView.param, source: pickView.source, kept: pickView.kept } }
         : {}),

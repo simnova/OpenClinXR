@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { scenarioIdentityOf } from "./factory-recipe.js";
+import { applyCasePointerEdit, overrideObject, scenarioIdentityOf } from "./factory-recipe.js";
 import { runLogPath, runStatePath } from "./run-nodes.js";
 import { createRecipeServer } from "./server.js";
 import type { RecipeFetchHandler } from "./server.js";
@@ -420,10 +420,13 @@ describe("recipe server saved-case writes (F1)", () => {
       const phenotype = (actor["phenotype"] ?? {}) as Record<string, unknown>;
       const picks = ((scenario["factoryRecipe"] as { picks?: Array<Record<string, unknown>> } | undefined)?.picks ?? []);
       const eyePick = picks.find((p) => p["stepId"] === "eye_texture" && p["param"] === "colour");
+      const dualPick = picks.find((p) => p["stepId"] === "eye_texture" && p["param"] === "dual_colour");
       const node: RecipeNode = {
         ...testNode(runDir, "n-eye", ["node", "-e", "1"], [
           paramView({ dest: "colour", source: { from: "param" }, value: (eyePick?.["value"] as string) ?? "brown", choices: ["brown", "green", "blue"] }),
           paramView({ dest: "skin_tone", source: { from: "param" }, value: phenotype["skin_tone"] ?? null }),
+          // F2 point 3 shape: shown from a pick, yet carrying a case pointer/source.
+          paramView({ dest: "dual_colour", source: { from: "case", pointer: "/phenotype/eye_color" }, value: (dualPick?.["value"] as string) ?? "brown", choices: ["brown", "green", "blue"] }),
         ]),
         stepId: "eye_texture",
         actorId: PATIENT,
@@ -438,6 +441,12 @@ describe("recipe server saved-case writes (F1)", () => {
       const skin = node.params[1] as RecipeParamView;
       skin.origin = "case";
       skin.casePointer = "/phenotype/skin_tone";
+      const dual = node.params[2] as RecipeParamView;
+      dual.casePointer = "/phenotype/eye_color";
+      if (dualPick !== undefined) {
+        dual.origin = "override";
+        dual.pick = { targetId: PATIENT, stepId: "eye_texture", param: "dual_colour", source: dualPick["source"] as "person", kept: dualPick["kept"] as boolean };
+      }
       return { schema: "openclinxr.recipe-graph.v1", scenarioId: id, runDir, nodes: [node], edges: [], savedCase: true, scenarioVersion: scenario["version"] as number, scenarioIdentity: scenarioIdentityOf(scenario) };
     };
     const handler = createRecipeServer({
@@ -529,13 +538,103 @@ describe("recipe server saved-case writes (F1)", () => {
         hiddenFactPolicy: { learnerView: "redact_hidden_facts", disclosureRequiresTrigger: true },
       },
     });
-    const { putParam, latest } = makeSavedFixture(approved);
+    const { putParam, latest, store } = makeSavedFixture(approved);
     const put = await putParam({ nodeId: "n-eye", dest: "colour", value: "green", baseIdentity: scenarioIdentityOf(approved) });
     expect(put.status).toBe(200);
     const forked = latest(SAVED_ID) as Record<string, unknown>;
     expect(forked["version"]).toBe(2);
     expect(forked["status"]).toBe("draft");
     expect((forked["factoryRecipe"] as { picks: unknown[] }).picks.length).toBe(1);
+    // The sealed approved v1 itself is still stored, unchanged (F1 review 3).
+    const v1 = store.get(`${SAVED_ID}:1`);
+    expect(v1?.["status"]).toBe("approved");
+    expect(v1?.["factoryRecipe"]).toBeUndefined();
+  });
+
+  it("a saved-case write without baseIdentity is refused and saves nothing (F2-0.2)", async () => {
+    const { putParam, latest } = makeSavedFixture(savedScenario());
+    const res = await putParam({ nodeId: "n-eye", dest: "colour", value: "green" });
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: string }).error).toContain("Reload");
+    expect(latest(SAVED_ID)?.["factoryRecipe"]).toBeUndefined();
+  });
+
+  it("editing a param shown from a pick changes the pick, never the case field beneath (F2-0.3)", async () => {
+    const initial = savedScenario({
+      factoryRecipe: {
+        version: 1,
+        picks: [{ targetId: PATIENT, stepId: "eye_texture", param: "dual_colour", value: "green", source: "person", kept: false }],
+      },
+    });
+    const { putParam, latest } = makeSavedFixture(initial);
+    const res = await putParam({ nodeId: "n-eye", dest: "dual_colour", value: "blue", baseIdentity: scenarioIdentityOf(initial) });
+    expect(res.status).toBe(200);
+    const saved = latest(SAVED_ID) as Record<string, unknown>;
+    const picks = (saved["factoryRecipe"] as { picks: Array<Record<string, unknown>> }).picks;
+    expect(picks).toEqual([
+      { targetId: PATIENT, stepId: "eye_texture", param: "dual_colour", value: "blue", source: "person", kept: false },
+    ]);
+    const phenotype = ((saved["actors"] as Array<Record<string, unknown>>)[0]?.["phenotype"] ?? {}) as Record<string, unknown>;
+    expect(phenotype["eye_color"]).toBeUndefined();
+  });
+
+  it("anny params JSON carrying a different actor_role is refused, not half-applied (F2-0.5)", () => {
+    const scenario = savedScenario();
+    expect(() =>
+      applyCasePointerEdit(scenario, PATIENT, "/phenotype", JSON.stringify({ actor_role: "nurse", phenotype: { skin_tone: "deep_warm" } })),
+    ).toThrow(/actor_role/);
+    const same = applyCasePointerEdit(scenario, PATIENT, "/phenotype", JSON.stringify({ actor_role: "patient", phenotype: { skin_tone: "deep_warm" } }));
+    const actor = (same["actors"] as Array<Record<string, unknown>>)[0] as Record<string, unknown>;
+    expect(actor["role"]).toBe("patient");
+    expect((actor["phenotype"] as Record<string, unknown>)["skin_tone"]).toBe("deep_warm");
+  });
+
+  it("post-export override lookup keeps the old object-level result for built-ins (F2-0.4)", () => {
+    const overrides = {
+      a: {
+        stageid: { x: 1 },
+        stagename: { x: 2, y: 3 },
+        post_export_stageid_stagename: { z: 4 },
+      },
+    };
+    // Both id and name objects present: name-only y and full-key z stay hidden, as before.
+    expect(overrideObject(overrides, ["a"], ["stageid", "stagename", "post_export_stageid_stagename"])).toEqual({ x: 1 });
+    // Only the full post-export key present (a saved-case pick): it applies.
+    expect(overrideObject({ a: { post_export_stageid_stagename: { z: 4 } } }, ["a"], ["stageid", "stagename", "post_export_stageid_stagename"])).toEqual({ z: 4 });
+    // Only the name object present: it applies.
+    expect(overrideObject({ a: { stagename: { x: 2, y: 3 } } }, ["a"], ["stageid", "stagename", "post_export_stageid_stagename"])).toEqual({ x: 2, y: 3 });
+  });
+});
+
+describe("recipe server built-in fallback when the admin API fails (F2-0.1)", () => {
+  it("a failing saved-case load does not break a built-in recipe open", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "rg-f2-builtin-"));
+    const runDir = join(tmp, "run");
+    mkdirSync(runDir, { recursive: true });
+    const builtin = chainGraph(runDir, "builtin_case", writeOutCommand(runDir, "n2"));
+    const handler = createRecipeServer({
+      compile: async (id: string, scenario?: Record<string, unknown>) => {
+        if (scenario !== undefined) throw new WriteBackError(404, `unknown scenario ${id}`);
+        if (id !== "builtin_case") throw new WriteBackError(404, `unknown scenario ${id}`);
+        return builtin;
+      },
+      scenarioFile: () => join(tmp, "unused.ts"),
+      overridesFile: (id: string) => join(tmp, `${id}.recipe.json`),
+      listScenarios: async () => [{ scenarioId: "builtin_case", title: "Built in" }],
+      repoRoot: tmp,
+      savedCase: {
+        load: async () => {
+          throw new WriteBackError(502, "saved case request failed (401)");
+        },
+        save: async () => {
+          throw new Error("save must not be called");
+        },
+      },
+    });
+    const res = await handler(new Request("http://x/api/recipe/builtin_case/graph"));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as RecipeGraph;
+    expect(body.scenarioId).toBe("builtin_case");
   });
 });
 
