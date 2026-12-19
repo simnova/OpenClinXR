@@ -54,8 +54,8 @@ trap cleanup EXIT INT TERM
 
 ensure_hdri() {
   if [ -e "$HDRI_REL" ]; then return 0; fi
-  SRC=${CAPTURE_HDRI_SRC:-/Volumes/files/src/openclinxr/.claude/worktrees/hair-r5/apps/ui-xr/public/cagematch/kevin-parity/studio_small_09_2k.hdr}
-  [ -s "$SRC" ] || fail "studio HDRI missing at $HDRI_REL and no readable CAPTURE_HDRI_SRC ($SRC)"
+  SRC=${CAPTURE_HDRI_SRC:-}
+  [ -s "$SRC" ] || fail "studio HDRI missing: set CAPTURE_HDRI_SRC to studio_small_09_2k.hdr (Poly Haven, CC0)"
   mkdir -p "apps/ui-xr/public/cagematch/kevin-parity" || fail "cannot create HDRI dir"
   cp "$SRC" "$HDRI_REL" || fail "cannot stage HDRI from $SRC"
   CREATED_HDRI=1

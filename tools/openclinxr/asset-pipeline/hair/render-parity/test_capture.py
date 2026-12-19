@@ -110,7 +110,7 @@ def test_make_sheets_native_crop_and_missing_fails():
             raise AssertionError("missing sheet input must fail closed")
 
 
-def test_stale_cache_record_rejected():
+def test_cache_key_changes_with_camera_and_canonical():
     spec = importlib.util.spec_from_file_location("reference_cache", HERE / "reference-cache.py")
     rc = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(rc)

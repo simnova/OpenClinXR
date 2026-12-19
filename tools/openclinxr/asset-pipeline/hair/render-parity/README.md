@@ -11,7 +11,8 @@ cached reference entries (stale records are refused); `common_display.py` +
 Capture (shipped groom, shipped default shading unless a mode says otherwise):
 
 - Studio: `capture.sh studio nurse head_front,profile_p,profile_m,head_rear,crown <outDir>`
-  (env `CAPTURE_CAMJSON=<cameras.json>`; default mode `legacy`).
+  (env `CAPTURE_CAMJSON=<cameras.json>`, `CAPTURE_HDRI_SRC=<studio_small_09_2k.hdr>`
+  from Poly Haven, CC0; default mode `legacy`).
 - Clinic: `capture.sh clinic nurse front,profile_p,rear <outDir> [distanceM]`
   (env `LANDMARKS_JSON=<points.json>`; cameras are generated at the distance,
   or read from `CLINIC_CAMJSON` when that file already exists).
