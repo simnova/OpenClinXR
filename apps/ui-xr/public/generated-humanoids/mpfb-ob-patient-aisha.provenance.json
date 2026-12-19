@@ -7235,37 +7235,14 @@
   ],
   "strandHair": {
    "request": {
+    "version": 1,
+    "avatar": "apps/ui-xr/public/generated-humanoids/mpfb-ob-patient-aisha.glb",
     "description": "shoulder-length straight dark brown hair with a center part",
-    "avatar": "/Volumes/files/openclinxr-assets/store/aisha-anny-2026-12-14/w8/b1.48/chain/06-garment-refit.glb",
-    "lods": [
-     {
-      "max_distance_m": 0.6,
-      "strands": 80000,
-      "physics": true,
-      "gravity": true
-     },
-     {
-      "max_distance_m": 2,
-      "strands": 40000,
-      "physics": true,
-      "gravity": false
-     },
-     {
-      "max_distance_m": null,
-      "strands": 10000,
-      "physics": false
-     }
-    ],
-    "overrides": {
-     "points": 20,
-     "volume": 0.008,
-     "guides": 300,
-     "frizz": 0.0012,
-     "hairline_mul": 0.7,
-     "part_half": 0.0008
-    }
+    "seed": 7,
+    "color": "#5a4233"
    },
-   "cxrhairBytes": 1299316,
+   "groom": "/Volumes/files/openclinxr-assets/store/cleanup-2026-12-19/h5b/regen-ob-v5",
+   "cxrhairBytes": 1160372,
    "colour": "#5a4233"
   },
   "annyRouteFieldsAsIn": "apps/ui-xr/public/generated-humanoids/mpfb-clinical-nurse-adult.provenance.json",

@@ -69,7 +69,7 @@
       0.0,
       1.0
     ],
-    "source": "hairbox (procedural, CPU) from the text request: shoulder-length straight dark brown hair with a center part"
+    "source": "generate.py (generate-8) straight compiled from the text request: shoulder-length straight dark brown hair with a center part"
   },
   "mpfb-street-adult-male.glb": {
     "file": "mpfb-street-adult-male.cxrhair",
