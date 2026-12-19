@@ -617,8 +617,10 @@ describe("the mounted support controls the posed patient", () => {
     expect(placementTs, "the live caller passes the OBSERVED mounted set").toContain(
       "mountedSupportInstanceIds: input.mountedSupportInstanceIds,",
     );
+    // U7c: the computed supportInstanceId (placement's own, or the room
+    // support surface for an authored placeholder patient) is what passes.
     expect(placementTs, "the live caller passes the required support instance").toContain(
-      "{ supportInstanceId: placement.supportInstanceId }",
+      "{ supportInstanceId }",
     );
     expect(placementTs, "the live caller passes the PERSISTED authored offset").toContain(
       "{ authoredOffsetMeters: placement.plantOffsetMeters }",

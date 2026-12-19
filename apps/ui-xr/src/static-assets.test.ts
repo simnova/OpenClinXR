@@ -1235,7 +1235,8 @@ describe("static browser assets", () => {
     // Actor placement normalization is shared through xr-station-room; equipment placements
     // moved to planStationEquipmentMounts in station-equipment.ts (#140).
     expect(mainSource).toContain("return resolveRuntimeActorPlacement({");
-    expect(mainSource).toContain("const position = hasVector3(placement?.position) ? placement.position : input.fallback.position");
+    // U7c: room-support position wins for an authored placeholder patient; the fallback expression is unchanged below it.
+    expect(mainSource).toContain("hasVector3(placement?.position) ? placement.position : input.fallback.position");
     expect(mainSource).toContain("scale: hasVector3(placement?.scale) ? placement.scale : input.fallback.scale");
     expect(mainSource).toContain("planStationEquipmentMounts");
     expect(mainSource).toContain("fallbackPositions[propIndex % fallbackPositions.length]");
