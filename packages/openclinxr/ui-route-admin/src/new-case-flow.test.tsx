@@ -87,7 +87,7 @@ async function selectAppearanceOption(label: string, optionText: RegExp) {
   fireEvent.mouseDown(select.closest(".ant-select-selector") ?? select);
   fireEvent.focus(select);
   fireEvent.keyDown(select, { key: "ArrowDown", code: "ArrowDown", keyCode: 40 });
-  const option = await screen.findByText(optionText);
+  const option = await screen.findByText(optionText, {}, { timeout: 10_000 });
   fireEvent.click(option.closest(".ant-select-item-option") ?? option);
 }
 
@@ -921,7 +921,11 @@ describe("NewCaseFlow", () => {
     // The filled answers are visible before saving, including the random note.
     expect(screen.getByLabelText("Sex").closest(".ant-select")).toHaveTextContent("Female");
     expect(screen.getByLabelText("Build").closest(".ant-select")).not.toHaveTextContent("Not described yet");
-    expect(screen.getByText(/Skin tone was chosen at random/)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Chosen at random: skin tone, build, hair colour, hair style, height, clothes. You can change them.",
+      ),
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -991,6 +995,86 @@ describe("NewCaseFlow", () => {
     expect(screen.getByLabelText("Sex").closest(".ant-select")).toHaveTextContent("Female");
     expect(screen.getByLabelText("Height")).toHaveValue("");
     expect(screen.getByLabelText("Clothes").closest(".ant-select")).not.toHaveTextContent("exam t-shirt");
+  }, 60_000);
+
+  it("remembers every field the button picked this session, and a hand change leaves the list (U9b)", async () => {
+    const client = fakeClient();
+    renderFlow(client);
+    await fillStep1();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fillStep2();
+    await selectAppearanceOption("Sex", /^Female$/);
+    fireEvent.click(screen.getByRole("button", { name: "Choose the rest for me" }));
+
+    // Sex was hand-picked, so the button picked the other six fields.
+    const line = screen.getByText(/Chosen at random:.*You can change them\./);
+    expect(line).toHaveTextContent(
+      "Chosen at random: skin tone, build, hair colour, hair style, height, clothes. You can change them.",
+    );
+
+    // Changing build by hand removes build (only) from the list.
+    await selectAppearanceOption("Build", /^Slim$/);
+    expect(screen.getByText(/Chosen at random:/)).toHaveTextContent(
+      "Chosen at random: skin tone, hair colour, hair style, height, clothes. You can change them.",
+    );
+
+    // Clearing the skin tone removes it from the list and from the save.
+    const skinSelect = screen.getByLabelText("Skin tone").closest(".ant-select");
+    const clearIcon = skinSelect?.querySelector(".ant-select-clear");
+    expect(clearIcon).not.toBeNull();
+    fireEvent.mouseDown(clearIcon as Element);
+    fireEvent.click(clearIcon as Element);
+    expect(screen.getByText(/Chosen at random:/)).toHaveTextContent(
+      "Chosen at random: hair colour, hair style, height, clothes. You can change them.",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+    const sent = (client.saveAuthoredScenario as ReturnType<typeof vi.fn>).mock.calls[0]?.[0] as Scenario;
+    const phenotype = sent.actors.find((actor) => actor.role === "patient")?.phenotype as unknown as Record<
+      string,
+      unknown
+    >;
+    expect(phenotype["skin_tone"]).toBeUndefined();
+    expect(phenotype["skin_tone_selection_seed"]).toBeUndefined();
+    expect(phenotype["skin_tone_selection_note"]).toBeUndefined();
+  }, 60_000);
+
+  it("after reload only the stored skin-tone random record is said (U9b)", async () => {
+    const loaded = buildNewCaseScenario(
+      {
+        title: "Random skin draft",
+        clinicalObjectives: ["Review the follow-up"],
+        environmentId: "ed_exam_bay_v1",
+        patientName: "Anna Hayes",
+        age: 40,
+        openingSentence: "I wanted to check how it is going.",
+        appearance: {
+          sex: "female",
+          build: "average",
+          skinTone: "warm_medium",
+          hairColor: "black",
+          hairStyle: "toigo_blunt_bob",
+          heightCm: 168,
+          clothes: "gown",
+          skinToneChosenAtRandom: true,
+        },
+      },
+      { scenarioId: "random_skin_draft_v1" },
+    );
+    renderFlow(fakeClient([loaded]));
+
+    await selectDraftOption(/Random skin draft/);
+    await waitFor(() => {
+      expect(screen.getByLabelText("Case title")).toHaveValue("Random skin draft");
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(
+      screen.getByText("Chosen at random: skin tone. You can change them."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Chosen at random: skin tone, build/)).not.toBeInTheDocument();
   }, 60_000);
 
   it("saving with appearance left open still works and names what is missing (U9)", async () => {

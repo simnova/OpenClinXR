@@ -1326,7 +1326,13 @@ function applyAppearanceToPhenotype(
   if (appearance.skinToneChosenAtRandom === true && typeof record["skin_tone"] === "string") {
     record["skin_tone_selection_seed"] = scenarioId;
     record["skin_tone_selection_note"] = "chosen at random";
-  } else if (incomingSkin !== undefined && incomingSkin !== basePhenotype["skin_tone"]) {
+  } else if (
+    (incomingSkin === undefined &&
+      knownOptionValue(PATIENT_SKIN_TONE_OPTIONS, basePhenotype["skin_tone"]) !== undefined) ||
+    (incomingSkin !== undefined && incomingSkin !== basePhenotype["skin_tone"])
+  ) {
+    // U9b item 3: clearing the tone (or choosing a different one by hand)
+    // removes the random-selection record with it.
     delete record["skin_tone_selection_seed"];
     delete record["skin_tone_selection_note"];
   }

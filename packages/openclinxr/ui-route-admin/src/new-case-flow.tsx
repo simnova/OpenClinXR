@@ -32,6 +32,7 @@ import {
   PATIENT_HAIR_STYLE_OPTIONS,
   PATIENT_SKIN_TONE_OPTIONS,
   reconcileAppearanceForAgeChange,
+  type AppearanceAnswerField,
   type AppearanceBuildAnswer,
   type AppearanceClothesAnswer,
   type AppearanceSexAnswer,
@@ -85,6 +86,46 @@ type FlowAnswers = {
     spo2Percent: number | undefined;
   };
 };
+
+/**
+ * U9b item 3: fields the "Choose the rest for me" button picked in this
+ * session. Display order follows the brief's example (skin tone first).
+ */
+const RANDOM_FIELD_ORDER: readonly AppearanceAnswerField[] = [
+  "skinTone",
+  "build",
+  "hairColor",
+  "sex",
+  "hairStyle",
+  "heightCm",
+  "clothes",
+];
+const RANDOM_FIELD_LABELS: Readonly<Record<AppearanceAnswerField, string>> = {
+  sex: "sex",
+  build: "build",
+  skinTone: "skin tone",
+  hairColor: "hair colour",
+  hairStyle: "hair style",
+  heightCm: "height",
+  clothes: "clothes",
+};
+
+function randomAppearanceLine(fields: readonly AppearanceAnswerField[]): string | null {
+  const ordered = RANDOM_FIELD_ORDER.filter((field) => fields.includes(field));
+  return ordered.length > 0
+    ? `Chosen at random: ${ordered.map((field) => RANDOM_FIELD_LABELS[field]).join(", ")}. You can change them.`
+    : null;
+}
+
+/** After a reload only what the case stores is said: the skin-tone record. */
+function randomFieldsOfScenario(scenario: Scenario): AppearanceAnswerField[] {
+  const patient = scenario.actors.find((actor) => actor.role === "patient");
+  const phenotype = patient?.phenotype as unknown as Record<string, unknown> | undefined;
+  return typeof phenotype?.["skin_tone_selection_seed"] === "string" &&
+    phenotype["skin_tone_selection_seed"].length > 0
+    ? ["skinTone"]
+    : [];
+}
 
 type ClinicalTextField =
   | "clinicalHistoryText"
@@ -405,6 +446,11 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
   const [openDraftId, setOpenDraftId] = useState<string | undefined>(undefined);
   const [pendingConfirmation, setPendingConfirmation] = useState<PendingConfirmation | null>(null);
   const [ageClearedNotice, setAgeClearedNotice] = useState(false);
+  const [randomFields, setRandomFields] = useState<AppearanceAnswerField[]>(() =>
+    initialScenario ? randomFieldsOfScenario(initialScenario) : [],
+  );
+  const forgetRandomField = (field: AppearanceAnswerField) =>
+    setRandomFields((current) => current.filter((candidate) => candidate !== field));
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   // The loaded case is the base every save edits; null means a brand-new case.
   const [loadedScenario, setLoadedScenario] = useState<Scenario | null>(() => initialScenario ?? null);
@@ -594,6 +640,11 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
       skinToneChosenAtRandom: answers.skinToneChosenAtRandom,
     });
     setAgeClearedNotice(reconciled.clearedFields.length > 0);
+    if (reconciled.clearedFields.length > 0) {
+      setRandomFields((current) =>
+        current.filter((field) => !(reconciled.clearedFields as readonly string[]).includes(field)),
+      );
+    }
     const fitted = reconciled.appearance;
     setAnswers((current) => ({
       ...current,
@@ -640,6 +691,23 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
       clothes: filled.clothes,
       skinToneChosenAtRandom: filled.skinToneChosenAtRandom === true,
     });
+    // U9b item 3: remember every field this click actually picked (the ones
+    // that were empty); a field the author later changes leaves the list.
+    const wasEmpty: ReadonlyArray<readonly [AppearanceAnswerField, unknown, unknown]> = [
+      ["sex", answers.appearanceSex, filled.sex],
+      ["build", answers.appearanceBuild, filled.build],
+      ["skinTone", answers.skinTone, filled.skinTone],
+      ["hairColor", answers.hairColor, filled.hairColor],
+      ["hairStyle", answers.hairStyle, filled.hairStyle],
+      ["heightCm", answers.heightCm, filled.heightCm],
+      ["clothes", answers.clothes, filled.clothes],
+    ];
+    const picked = wasEmpty
+      .filter(([, before, after]) => before === undefined && after !== undefined)
+      .map(([field]) => field);
+    if (picked.length > 0) {
+      setRandomFields((current) => [...new Set([...current, ...picked])]);
+    }
   };
 
   const updateListItem = (key: "objectives" | "hiddenFacts", index: number, value: string) =>
@@ -661,6 +729,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
     const next = answersFromScenario(scenario);
     setAnswers(next);
     baselineRef.current = next;
+    setRandomFields(randomFieldsOfScenario(scenario));
     setLoadedScenario(scenario);
     setScenarioId(scenario.scenarioId);
     setSavedScenario(null);
@@ -675,6 +744,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
     const next = blankAnswers();
     setAnswers(next);
     baselineRef.current = next;
+    setRandomFields([]);
     setLoadedScenario(null);
     setScenarioId(generateNewCaseScenarioId(""));
     setSavedScenario(null);
@@ -809,6 +879,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
       const reloadedAnswers = answersFromScenario(reloaded);
       setAnswers(reloadedAnswers);
       baselineRef.current = reloadedAnswers;
+      setRandomFields(randomFieldsOfScenario(reloaded));
       setLoadedScenario(reloaded);
       setScenarioId(reloaded.scenarioId);
       setSavedScenario(reloaded);
@@ -1089,7 +1160,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
                       style={{ width: "100%" }}
                       value={answers.appearanceSex}
                       options={[...APPEARANCE_SEX_OPTIONS]}
-                      onChange={(value: AppearanceSexAnswer | undefined) => update({ appearanceSex: value })}
+                      onChange={(value: AppearanceSexAnswer | undefined) => { forgetRandomField("sex"); update({ appearanceSex: value }); }}
                     />
                     {loadedChildSexOpen ? (
                       <Typography.Text type="secondary" className="new-case-help">
@@ -1111,7 +1182,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
                       style={{ width: "100%" }}
                       value={answers.appearanceBuild}
                       options={[...APPEARANCE_BUILD_OPTIONS]}
-                      onChange={(value: AppearanceBuildAnswer | undefined) => update({ appearanceBuild: value })}
+                      onChange={(value: AppearanceBuildAnswer | undefined) => { forgetRandomField("build"); update({ appearanceBuild: value }); }}
                     />
                   </div>
 
@@ -1176,9 +1247,10 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
                           </span>
                         );
                       }}
-                      onChange={(value: string | undefined) =>
-                        update({ skinTone: value, skinToneChosenAtRandom: false })
-                      }
+                      onChange={(value: string | undefined) => {
+                        forgetRandomField("skinTone");
+                        update({ skinTone: value, skinToneChosenAtRandom: false });
+                      }}
                     />
                   </div>
 
@@ -1195,7 +1267,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
                       style={{ width: "100%" }}
                       value={answers.hairColor}
                       options={[...PATIENT_HAIR_COLOR_OPTIONS]}
-                      onChange={(value: string | undefined) => update({ hairColor: value })}
+                      onChange={(value: string | undefined) => { forgetRandomField("hairColor"); update({ hairColor: value }); }}
                     />
                   </div>
 
@@ -1212,7 +1284,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
                       style={{ width: "100%" }}
                       value={answers.hairStyle}
                       options={[...PATIENT_HAIR_STYLE_OPTIONS]}
-                      onChange={(value: string | undefined) => update({ hairStyle: value })}
+                      onChange={(value: string | undefined) => { forgetRandomField("hairStyle"); update({ hairStyle: value }); }}
                     />
                   </div>
 
@@ -1227,7 +1299,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
                       min={0}
                       max={250}
                       value={answers.heightCm ?? null}
-                      onChange={(value) => update({ heightCm: typeof value === "number" ? value : undefined })}
+                      onChange={(value) => { forgetRandomField("heightCm"); update({ heightCm: typeof value === "number" ? value : undefined }); }}
                       placeholder="Height in centimetres"
                       style={{ width: "100%" }}
                     />
@@ -1252,7 +1324,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
                             ? option.value !== "exam_tshirt"
                             : true,
                       )}
-                      onChange={(value: AppearanceClothesAnswer | undefined) => update({ clothes: value })}
+                      onChange={(value: AppearanceClothesAnswer | undefined) => { forgetRandomField("clothes"); update({ clothes: value }); }}
                     />
                   </div>
                 </div>
@@ -1260,7 +1332,9 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
                   <Button disabled={saving} onClick={chooseRestForMe}>
                     Choose the rest for me
                   </Button>
-                  {answers.skinToneChosenAtRandom ? (
+                  {randomAppearanceLine(randomFields) ? (
+                    <Typography.Text type="secondary">{randomAppearanceLine(randomFields)}</Typography.Text>
+                  ) : answers.skinToneChosenAtRandom ? (
                     <Typography.Text type="secondary">Skin tone was chosen at random.</Typography.Text>
                   ) : null}
                 </Space>

@@ -926,6 +926,55 @@ describe("new case model", () => {
     expect(phenotype["hair_style"]).toBe("toigo_blunt_bob_with_bangs");
   });
 
+  // U9b item 3 — clearing a random skin tone removes its seed and note.
+  it("clearing a random skin tone removes the selection seed and note (U9b)", () => {
+    const loaded = loadedEdDraft();
+    const withRandomSkin: Scenario = {
+      ...loaded,
+      actors: loaded.actors.map((actor) =>
+        actor.role === "patient" && actor.phenotype
+          ? {
+              ...actor,
+              phenotype: {
+                ...actor.phenotype,
+                skin_tone: "warm_medium",
+                skin_tone_selection_seed: loaded.scenarioId,
+                skin_tone_selection_note: "chosen at random",
+              },
+            }
+          : actor,
+      ),
+    };
+    const patient = withRandomSkin.actors.find((actor) => actor.role === "patient");
+    const derived = appearanceAnswersOfPhenotype(patient?.phenotype);
+    expect(derived.skinToneChosenAtRandom).toBe(true);
+
+    const cleared = applyNewCaseAnswersToScenario(withRandomSkin, {
+      ...answersFromLoaded(withRandomSkin),
+      appearance: { ...derived, skinTone: undefined, skinToneChosenAtRandom: false },
+    });
+    const clearedRecord = cleared.actors.find((actor) => actor.role === "patient")?.phenotype as unknown as Record<
+      string,
+      unknown
+    >;
+    expect(clearedRecord["skin_tone"]).toBeUndefined();
+    expect(clearedRecord["skin_tone_selection_seed"]).toBeUndefined();
+    expect(clearedRecord["skin_tone_selection_note"]).toBeUndefined();
+
+    // A new case built with a cleared tone writes no seed either.
+    const built = buildNewCaseScenario(
+      {
+        ...completeAnswers,
+        appearance: { ...appearanceAnswers, skinTone: undefined, skinToneChosenAtRandom: true },
+      },
+      { randomSuffix: "abc12345" },
+    );
+    const builtRecord = built.actors[0]?.phenotype as unknown as Record<string, unknown>;
+    expect(builtRecord["skin_tone"]).toBeUndefined();
+    expect(builtRecord["skin_tone_selection_seed"]).toBeUndefined();
+    expect(builtRecord["skin_tone_selection_note"]).toBeUndefined();
+  });
+
   it("reports only the items still missing for a partial case", () => {
     const scenario = buildNewCaseScenario(
       { ...completeAnswers, clinicalObjectives: [], openingSentence: " " },
