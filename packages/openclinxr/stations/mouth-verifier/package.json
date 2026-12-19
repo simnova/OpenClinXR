@@ -18,7 +18,7 @@
     "clean": "rm -rf dist *.tsbuildinfo"
   },
   "dependencies": {
-    "@gltf-transform/core": "^4.3.0",
+    "@gltf-transform/core": "catalog:",
     "@openclinxr/station-mouth-objective": "workspace:*",
     "@openclinxr/xr-dialogue": "workspace:*",
     "@openclinxr/xr-scene": "workspace:*",

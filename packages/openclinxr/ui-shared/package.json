@@ -85,17 +85,17 @@
   "dependencies": {
     "@openclinxr/factory-stations": "workspace:*",
     "@openclinxr/graphql": "workspace:*",
-    "@xyflow/react": "^12.11.5",
+    "@xyflow/react": "catalog:",
     "antd": "catalog:",
-    "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "react": "catalog:",
+    "react-dom": "catalog:"
   },
   "devDependencies": {
     "@cellix/config-typescript": "workspace:*",
     "@cellix/config-vitest": "workspace:*",
-    "@types/react": "19.2.14",
-    "@types/react-dom": "19.2.3",
-    "jsdom": "29.1.1",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "jsdom": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },

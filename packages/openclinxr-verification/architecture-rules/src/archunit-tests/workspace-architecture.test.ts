@@ -386,7 +386,7 @@ describe("workspace architecture rules", () => {
     const bunServer = readFileSync(join(workspaceRoot, "apps/api/src/bun-server.ts"), "utf8");
     const nodeServer = readFileSync(join(workspaceRoot, "apps/api/src/server.ts"), "utf8");
 
-    expect(apiPackage.dependencies?.["hono"]).toMatch(/^\d+\.\d+\.\d+/);
+    expect(resolveManifestVersion(apiPackage.dependencies?.["hono"], "hono")).toMatch(/^\d+\.\d+\.\d+/);
     expect(apiPackage.dependencies?.["@hono/node-server"]).toMatch(/^\d+\.\d+\.\d+/);
     expect(apiPackage.scripts?.["dev"]).toBe("tsx src/server.ts");
     expect(apiPackage.scripts?.["dev:node"]).toBe("tsx src/server.ts");
@@ -501,11 +501,9 @@ describe("workspace architecture rules", () => {
     );
 
     expect({ ...apiPackage.dependencies, ...apiPackage.devDependencies }).not.toHaveProperty("ws");
-    expect(mockPackage.dependencies).toMatchObject({
-      hono: apiPackage.dependencies?.["hono"],
-      ws: mockPackage.dependencies?.["ws"] ?? "8.21.1",
-    });
-    expect(mockPackage.dependencies?.["ws"]).toMatch(/^8\./);
+    expect(resolveManifestVersion(mockPackage.dependencies?.["hono"], "hono"))
+      .toBe(resolveManifestVersion(apiPackage.dependencies?.["hono"], "hono"));
+    expect(resolveManifestVersion(mockPackage.dependencies?.["ws"], "ws") ?? "8.21.1").toMatch(/^8\./);
     expect(apiSourceViolations).toEqual([]);
   });
 
@@ -1832,6 +1830,34 @@ function findEnvKeyReferences(files: string[], envKeys: string[]): Array<{ fileP
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Version a bare `catalog:` reference resolves to in the pnpm-workspace.yaml catalog block. */
+function catalogVersionFor(packageName: string): string {
+  const lines = readFileSync(join(workspaceRoot, "pnpm-workspace.yaml"), "utf8").split("\n");
+  const start = lines.findIndex((line) => line.trim() === "catalog:");
+  if (start < 0) {
+    throw new Error("pnpm-workspace.yaml has no catalog block to resolve `catalog:` against");
+  }
+  const blockLines: string[] = [];
+  for (let index = start + 1; index < lines.length; index += 1) {
+    const line = lines[index] ?? "";
+    if (/^\S/.test(line)) {
+      break;
+    }
+    blockLines.push(line);
+  }
+  const escaped = escapeRegExp(packageName);
+  const match = new RegExp(`^\\s+(?:"${escaped}"|${escaped}):\\s*"([^"]+)"`, "m").exec(blockLines.join("\n"));
+  if (!match?.[1]) {
+    throw new Error(`pnpm-workspace.yaml catalog has no ${packageName} version to resolve \`catalog:\` against`);
+  }
+  return match[1];
+}
+
+/** Resolve a manifest version specifier, expanding `catalog:` via pnpm-workspace.yaml. */
+function resolveManifestVersion(version: string | undefined, packageName: string): string | undefined {
+  return version === "catalog:" ? catalogVersionFor(packageName) : version;
 }
 
 function lockfileContainsDependency(lockfileText: string, dependency: string): boolean {

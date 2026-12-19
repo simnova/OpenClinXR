@@ -33,7 +33,7 @@
     "@openclinxr/shared-schemas": "workspace:*"
   },
   "devDependencies": {
-    "@colyseus/sdk": "0.18.8",
+    "@colyseus/sdk": "catalog:",
     "@openclinxr/xr-sync-client": "workspace:*",
     "typescript": "catalog:",
     "vitest": "catalog:",

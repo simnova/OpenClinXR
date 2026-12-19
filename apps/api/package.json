@@ -37,7 +37,7 @@
     "@openclinxr/telemetry": "workspace:*",
     "@openclinxr/voice-gateway": "workspace:*",
     "@openclinxr/xr-scene": "workspace:*",
-    "hono": "4.12.33",
+    "hono": "catalog:",
     "tsx": "catalog:"
   },
   "devDependencies": {

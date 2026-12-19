@@ -20,7 +20,7 @@
   "dependencies": {
     "@sinclair/typebox": "catalog:",
     "ajv": "catalog:",
-    "ajv-formats": "3.0.1",
+    "ajv-formats": "catalog:",
     "@cellix/provider-contracts": "workspace:*",
     "@openclinxr/factory-stations": "workspace:*"
   },

@@ -17,9 +17,9 @@
     "test": "vitest run --root . && node --test room/*.test.mjs"
   },
   "dependencies": {
-    "meshoptimizer": "1.0.1",
+    "meshoptimizer": "catalog:",
     "sharp": "0.35.5",
-    "three": "0.184.0"
+    "three": "catalog:"
   },
   "devDependencies": {
     "@cellix/config-typescript": "workspace:*",

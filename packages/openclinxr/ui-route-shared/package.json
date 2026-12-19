@@ -28,7 +28,7 @@
     "clean": "rm -rf dist *.tsbuildinfo"
   },
   "dependencies": {
-    "@apollo/client": "4.1.9",
+    "@apollo/client": "catalog:",
     "@openclinxr/asset-registry": "workspace:*",
     "@openclinxr/exam-assembly": "workspace:*",
     "@openclinxr/graphql": "workspace:*",

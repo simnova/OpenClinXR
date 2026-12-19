@@ -23,7 +23,7 @@
     "clean": "rm -rf dist *.tsbuildinfo"
   },
   "dependencies": {
-    "@colyseus/sdk": "0.18.8"
+    "@colyseus/sdk": "catalog:"
   },
   "devDependencies": {
     "typescript": "catalog:",
