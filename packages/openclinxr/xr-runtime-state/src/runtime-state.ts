@@ -984,8 +984,16 @@ export type RuntimeSceneManifestEvidence = {
   actorRoster: Array<{
     actorId: string;
     role: string;
-    embodiment: LearnerRuntimeAssetBundle["actors"][number]["embodiment"];
+    embodiment: LearnerRuntimeAssetBundle["actors"][number]["embodiment"] | "placeholder_humanoid";
   }>;
+  /**
+   * U7c: evidence fields still sourced from the placeholder bundle when the
+   * selected case is authored (its own roster/equipment/title/tags above are
+   * the case's). Empty for a built-in case the bundle belongs to. One field
+   * naming them is the disclosure; the values under those names are bundle
+   * facts, not facts of the selected case.
+   */
+  placeholderBundleFields: string[];
   equipmentIds: string[];
   dialogueTraceTags: string[];
   roomPropCount: number;

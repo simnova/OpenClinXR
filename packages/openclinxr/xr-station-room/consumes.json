@@ -29,6 +29,26 @@
   },
   {
     "provider": "@openclinxr/asset-registry",
+    "entrypoint": ".",
+    "names": [
+      {
+        "name": "resolveEnvironmentShellDescriptor",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/asset-registry",
+    "entrypoint": "./environment-zone-templates",
+    "names": [
+      {
+        "name": "resolveFixtureSlotPosition",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/asset-registry",
     "entrypoint": "./runtime-bundles",
     "names": [
       {

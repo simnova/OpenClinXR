@@ -84,8 +84,40 @@ export type RuntimeSceneManifestEvidenceInput = {
     title?: string | null | undefined;
     chiefConcern?: string | null | undefined;
     dialogueTraceTags?: readonly string[] | undefined;
+    /** U7c: the authored case's own people; embodiment names the placeholder body. */
+    actorRoster?: RuntimeSceneManifestEvidence["actorRoster"] | undefined;
+    /** U7c: the authored case's own equipment list. */
+    equipmentIds?: readonly string[] | undefined;
   } | null | undefined;
 };
+
+/**
+ * U7c: the evidence fields this builder still sources from the placeholder
+ * bundle when an authored override is present. Named in the one
+ * `placeholderBundleFields` evidence field so bundle facts are never read as
+ * facts of the selected case; overridden fields (title, chief concern,
+ * roster, equipment, dialogue tags) are not listed.
+ */
+const PLACEHOLDER_BUNDLE_FIELDS: readonly string[] = [
+  "manifestId",
+  "schemaVersion",
+  "bundleScenarioId",
+  "stationId",
+  "roomPropCount",
+  "semanticRoomPropCount",
+  "actorPlacementCount",
+  "equipmentPlacementCount",
+  "dialogueTurnCount",
+  "virtualDeviceActorCount",
+  "virtualDeviceDialogueRoutedCount",
+  "generatedBySceneManifestCount",
+  "propIds",
+  "caseDefinedHumanoidRuntimeHandoffCount",
+  "caseDefinedHumanoidRuntimeHandoffActorRoles",
+  "caseDefinedHumanoidRuntimeHandoffRequiredSignalIds",
+  "caseDefinedHumanoidRuntimeHandoff",
+  "storageBackedBundle",
+];
 
 export function buildRuntimeSceneManifestEvidence(input: RuntimeSceneManifestEvidenceInput): RuntimeSceneManifestEvidence {
   const { bundle } = input;
@@ -138,12 +170,17 @@ export function buildRuntimeSceneManifestEvidence(input: RuntimeSceneManifestEvi
     stationId: bundle.stationId,
     stationContextTitle: input.authoredStationContext?.title ?? bundle.sceneManifest.stationContext?.title ?? null,
     stationContextChiefConcern: input.authoredStationContext?.chiefConcern ?? bundle.sceneManifest.stationContext?.chiefConcern ?? null,
-    actorRoster: bundle.actors.map((actor) => ({
-      actorId: actor.actorId,
-      role: actor.role,
-      embodiment: actor.embodiment,
-    })),
-    equipmentIds: bundle.equipment.map((equipment) => equipment.equipmentId),
+    actorRoster: input.authoredStationContext?.actorRoster
+      ? input.authoredStationContext.actorRoster.map((actor) => ({ ...actor }))
+      : bundle.actors.map((actor) => ({
+          actorId: actor.actorId,
+          role: actor.role,
+          embodiment: actor.embodiment,
+        })),
+    placeholderBundleFields: input.authoredStationContext ? [...PLACEHOLDER_BUNDLE_FIELDS] : [],
+    equipmentIds: input.authoredStationContext?.equipmentIds !== undefined
+      ? [...input.authoredStationContext.equipmentIds]
+      : bundle.equipment.map((equipment) => equipment.equipmentId),
     dialogueTraceTags: input.authoredStationContext?.dialogueTraceTags
       ? [...input.authoredStationContext.dialogueTraceTags]
       : (bundle.sceneManifest.dialogueTurns ?? []).map((turn) => turn.traceTag),

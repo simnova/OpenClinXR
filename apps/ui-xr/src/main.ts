@@ -853,6 +853,7 @@ function runtimeActorPlacement(actorId: string, fallback: LearnerRuntimeAssetBun
     scenarioId: selectedScenarioId(),
     environmentId: resolveActiveEnvironmentId(),
     patientChairSeatHeightMeters: PATIENT_CHAIR_SEAT_HEIGHT_METERS,
+    authoredPlaceholderPatient: explicitLearnerCase.scenarioForContext() !== undefined,
     onRefusalReason: (reason) => console.warn(`[actor-placement] ${actorId}: ${reason}`),
   });
 }
@@ -3074,7 +3075,7 @@ async function createStationScene(): Promise<StationSceneRuntime> {
     clockMesh.userData["openClinXrDynamicScenePolicy"] = "hidden_in_generated_encounter_scene_unless_fallback_debug_capture";
   }
   scene.add(clockMesh);
-  const clinicalPanel = createClinicalPanel();
+  const clinicalPanel = createPackageClinicalPanel(sceneCueClinicalPanel());
   if (cleanHumanoidSourceComparatorCapture) {
     clinicalPanel.mesh.visible = false;
     clinicalPanel.mesh.userData["openClinXrComparatorVisibilityPolicy"] = "hidden_for_clean_humanoid_source_comparator_capture";
@@ -3759,13 +3760,12 @@ function addScenarioExpectationPanel(scene: Scene, stationContext: ReturnType<ty
   }
 }
 
-function createClinicalPanel(): ReadableVrTextPanel {
-  return createPackageClinicalPanel(sceneCueClinicalPanel());
-}
-
 function clinicalPanelLinesForSelectedStation(): string[] {
+  const placeholderMessage = explicitLearnerCase.clinicalPanelPlaceholderMessage();
+  if (placeholderMessage) return [placeholderMessage];
   const authoredScenario = explicitLearnerCase.scenarioForContext();
   const authoredActors = Array.isArray(authoredScenario?.["actors"]) ? (authoredScenario["actors"] as Array<Record<string, unknown>>) : undefined;
+  const authoredEquipmentLine = explicitLearnerCase.authoredEquipmentLine();
   return clinicalPackagePanelLinesForBundle({
     chiefConcern: selectedStationContext.chiefConcern,
     initialVitals: selectedStationContext.initialVitals,
@@ -3779,11 +3779,11 @@ function clinicalPanelLinesForSelectedStation(): string[] {
       ? authoredActors.map((actor) => `${String(actor["actorId"] ?? "")}:${String(actor["role"] ?? "")}`).join(", ") || "none"
       : encounterRuntimeAssetBundle.actors.map((actor) => `${actor.actorId}:${actor.role}`).join(", ") || "none",
     equipmentIds:
-      encounterRuntimeAssetBundle.equipment.map((equipment) => equipment.equipmentId).join(", ") || "none",
+      authoredEquipmentLine ?? (encounterRuntimeAssetBundle.equipment.map((equipment) => equipment.equipmentId).join(", ") || "none"),
     dialogueTurns: authoredScenario
       ? (explicitLearnerCase.authoredTraceTags() ?? []).join(", ") || "none"
       : (encounterRuntimeAssetBundle.sceneManifest.dialogueTurns ?? []).map((turn) => `${turn.traceTag}->${turn.actorId}`).join(", ") || "none",
-    roomProps: encounterRuntimeAssetBundle.sceneManifest.roomProps.map((prop) => prop.propId).join(", ") || "none",
+    roomProps: authoredEquipmentLine ?? (encounterRuntimeAssetBundle.sceneManifest.roomProps.map((prop) => prop.propId).join(", ") || "none"),
   });
 }
 

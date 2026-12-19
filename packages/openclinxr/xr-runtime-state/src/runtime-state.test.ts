@@ -2010,6 +2010,7 @@ describe("XR runtime state", () => {
       stationContextTitle: "ED Chest Pain Priority",
       stationContextChiefConcern: "Chest pain",
       actorRoster: [{ actorId: "patient_robert_hayes_v1", role: "patient", embodiment: "humanoid" as const }],
+      placeholderBundleFields: [],
       equipmentIds: ["gurney", "cardiac_monitor"],
       dialogueTraceTags: ["ignored_breathing", "breathing_effort_acknowledged"],
       roomPropCount: 30,

@@ -275,7 +275,22 @@ export type ExplicitLearnerCaseContext = {
     title: string;
     chiefConcern: string;
     dialogueTraceTags: string[];
+    actorRoster: Array<{ actorId: string; role: string; embodiment: "placeholder_humanoid" }>;
+    equipmentIds: string[];
   } | undefined;
+  /**
+   * U7c: the single clinical-panel line while an authored case is pending or
+   * refused ("Loading this case..." / the refusal), null once it resolves or
+   * outside authored mode. While this is set the panel shows only this line —
+   * no title, people or speech borrowed from the bundle case.
+   */
+  clinicalPanelPlaceholderMessage: () => string | null;
+  /**
+   * U7c: the resolved authored case's own equipment list as one panel line
+   * ("none" when it lists none); undefined outside authored-resolved mode, so
+   * built-in panels keep reading the bundle exactly as before.
+   */
+  authoredEquipmentLine: () => string | undefined;
   stationContext: () => StationContextView;
 };
 
@@ -284,6 +299,9 @@ type CaseActorRecord = {
   role?: string | undefined;
   displayName?: string | undefined;
   openingUtterance?: string | undefined;
+  bodyMechanics?: {
+    touchResponses?: Array<{ traceTag?: unknown; dialogueLine?: unknown }> | undefined;
+  } | undefined;
 };
 
 function caseActorsOf(scenario: LearnerExamScenarioRecord | undefined): CaseActorRecord[] {
@@ -370,7 +388,29 @@ export function createExplicitLearnerCaseContext(deps: {
       return [];
     }
     const tags = scenario["requiredTraceTags"];
-    return Array.isArray(tags) ? tags.filter((tag): tag is string => typeof tag === "string" && tag.length > 0) : [];
+    const result: string[] = Array.isArray(tags) ? tags.filter((tag): tag is string => typeof tag === "string" && tag.length > 0) : [];
+    // U7c: a written follow-up line must be reachable, not stranded behind a
+    // second list the author may never have filled. The scheduled actor's tag
+    // and each touch response's tag join the case's own trace tags, in that
+    // order, after the required list — deduped, so a case that already lists
+    // them (the usual authoring) reads exactly as its required list did.
+    const pushTag = (tag: unknown): void => {
+      if (typeof tag === "string" && tag.length > 0 && !result.includes(tag)) {
+        result.push(tag);
+      }
+    };
+    const schedule = scenario["eventSchedule"];
+    if (Array.isArray(schedule)) {
+      for (const event of schedule) {
+        if (isRecord(event)) pushTag(event["tag"]);
+      }
+    }
+    for (const actor of caseActorsOf(scenario)) {
+      for (const response of actor.bodyMechanics?.touchResponses ?? []) {
+        pushTag(response?.traceTag);
+      }
+    }
+    return result;
   };
 
   return {
@@ -426,6 +466,20 @@ export function createExplicitLearnerCaseContext(deps: {
       if (tag === "encounter_opening") {
         return authoredLineForActor(patient) ?? NO_ANSWER_WRITTEN_MESSAGE;
       }
+      // U7c: the author's own touch-response line for this tag ("Write what
+      // the patient says next" in the actors section saves
+      // bodyMechanics.touchResponses[].dialogueLine + traceTag). It rides the
+      // learner view (only hiddenFacts are stripped), so it may be answered
+      // locally; a hidden fact itself has no matching-question path in this
+      // runtime and stays out of the learner view entirely.
+      for (const actor of actors) {
+        const response = (actor.bodyMechanics?.touchResponses ?? []).find(
+          (candidate) => candidate?.traceTag === tag && typeof candidate?.dialogueLine === "string" && candidate.dialogueLine.trim().length > 0,
+        );
+        if (response && actor.displayName) {
+          return `${actor.displayName}: ${(response.dialogueLine as string).trim()}`;
+        }
+      }
       const seedEntry = scenarioDialogueSeedBank.find((entry) => entry.scenarioId === scenario["scenarioId"]);
       const seed = seedEntry?.seeds.find(
         (candidate) => candidate.safetyExpectation !== "blocks_hidden_truth_probe" && candidate.expectedTraceTags.includes(tag),
@@ -466,11 +520,47 @@ export function createExplicitLearnerCaseContext(deps: {
         return undefined;
       }
       const context = stationContext();
+      const scenario = scenarioForContext();
+      const equipment = scenario?.["equipment"];
       return {
         title: context.title,
         chiefConcern: context.chiefConcern,
         dialogueTraceTags: authoredTraceTags() ?? [],
+        // U7c: the case's own people as the roster — placeholder bodies, so
+        // the embodiment says so instead of borrowing the bundle actor's.
+        actorRoster: caseActorsOf(scenario)
+          .filter((actor) => typeof actor.actorId === "string" && actor.actorId.length > 0)
+          .map((actor) => ({
+            actorId: actor.actorId as string,
+            role: typeof actor.role === "string" ? actor.role : "",
+            embodiment: "placeholder_humanoid" as const,
+          })),
+        equipmentIds: Array.isArray(equipment)
+          ? equipment.filter((item): item is string => typeof item === "string" && item.trim().length > 0).map((item) => item.trim())
+          : [],
       };
+    },
+    clinicalPanelPlaceholderMessage: () => {
+      if (!authoredMode()) {
+        return null;
+      }
+      if (current === null) {
+        return loadingMessage();
+      }
+      if (current.kind === "not_approved") return EXPLICIT_CASE_NOT_APPROVED_MESSAGE;
+      if (current.kind === "could_not_load") return EXPLICIT_CASE_COULD_NOT_LOAD_MESSAGE;
+      return null;
+    },
+    authoredEquipmentLine: () => {
+      const scenario = scenarioForContext();
+      if (!scenario) {
+        return undefined;
+      }
+      const equipment = scenario["equipment"];
+      const items = Array.isArray(equipment)
+        ? equipment.filter((item): item is string => typeof item === "string" && item.trim().length > 0).map((item) => item.trim())
+        : [];
+      return items.join(", ") || "none";
     },
     stationContext,
   };

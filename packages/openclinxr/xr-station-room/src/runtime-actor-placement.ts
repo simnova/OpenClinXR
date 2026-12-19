@@ -3,6 +3,8 @@ import {
   seatedVerticalOffsetForSeatHeight,
   supineVerticalOffsetSeed,
 } from "@openclinxr/asset-registry/actor-posture";
+import { resolveEnvironmentShellDescriptor } from "@openclinxr/asset-registry";
+import { resolveFixtureSlotPosition } from "@openclinxr/asset-registry/environment-zone-templates";
 import type {
   EncounterRuntimeActorPlacement,
   LearnerRuntimeAssetBundle,
@@ -25,6 +27,65 @@ function hasVector3(value: unknown): value is { x: number; y: number; z: number 
   return typeof vector.x === "number" && typeof vector.y === "number" && typeof vector.z === "number";
 }
 
+type RoomPatientSupport = {
+  posture: "standing" | "seated" | "supine";
+  position: { x: number; y: number; z: number };
+  supportInstanceId: string | undefined;
+};
+
+/**
+ * U7c: the surface this room itself mounts that can carry the patient — its
+ * stretcher slot, else its exam-surface slot, else its patient chair — read
+ * from the shared environment descriptor (the same slot table the shell
+ * builder mounts), never from case or bundle data. Null posture is standing
+ * on the fallback plant when the room mounts none of the three.
+ */
+function roomPatientSupportSurface(environmentId: string, fallback: EncounterRuntimeActorPlacement): RoomPatientSupport {
+  const resolved = resolveEnvironmentShellDescriptor(environmentId);
+  const room = {
+    widthMeters: resolved.descriptor.roomWidthMeters,
+    depthMeters: resolved.descriptor.roomDepthMeters,
+    heightMeters: resolved.descriptor.roomHeightMeters,
+  };
+  const slot = (slotId: string) =>
+    resolved.descriptor.fixtureSlots.find((candidate) => candidate.slotId === slotId);
+  const stretcher = slot("stretcher");
+  if (stretcher) {
+    return {
+      posture: "supine",
+      position: resolveFixtureSlotPosition(stretcher, room, room),
+      supportInstanceId: `${environmentId}:stretcher`,
+    };
+  }
+  const examSurface = slot("exam_surface");
+  if (examSurface) {
+    return {
+      posture: "supine",
+      position: resolveFixtureSlotPosition(examSurface, room, room),
+      supportInstanceId: `${environmentId}:exam_surface`,
+    };
+  }
+  const patientChair = slot("patient_chair");
+  if (patientChair) {
+    return {
+      posture: "seated",
+      position: resolveFixtureSlotPosition(patientChair, room, room),
+      supportInstanceId: `${environmentId}:patient_chair`,
+    };
+  }
+  return { posture: "standing", position: fallback.position, supportInstanceId: undefined };
+}
+
+function namedSupportSlotMounted(environmentId: string, supportInstanceId: string | undefined): boolean {
+  if (!supportInstanceId?.startsWith(`${environmentId}:`)) {
+    return false;
+  }
+  const slotId = supportInstanceId.slice(environmentId.length + 1);
+  return resolveEnvironmentShellDescriptor(environmentId).descriptor.fixtureSlots.some(
+    (candidate) => candidate.slotId === slotId,
+  );
+}
+
 /**
  * The app's actor-placement decision, extracted so the station runtime and
  * isolated product-rig bridge consume one contract.
@@ -38,21 +99,45 @@ export function resolveRuntimeActorPlacement(input: {
   environmentId: string;
   patientChairSeatHeightMeters: number;
   onRefusalReason?: (reason: string) => void;
+  /**
+   * U7c: true only when the app holds a resolved authored case and this slot
+   * is its placeholder patient. The bundle placement behind that patient is
+   * the ED manifest builder's fallback (supine on a stretcher this room may
+   * not mount), so the room's own carrying surface decides posture, anchor
+   * and named support instead — unless the case itself authored a placement
+   * whose named support this room does mount, which stands untouched.
+   * Absent/false keeps every built-in resolution byte-identical.
+   */
+  authoredPlaceholderPatient?: boolean | undefined;
 }): EncounterRuntimeActorPlacement {
   const placement = input.bundle.sceneManifest.actorPlacements?.[input.actorId];
   const slotKind = placement?.slotKind ?? input.fallback.slotKind;
-  const posture = resolveActorPosture({
+  const declaredPosture = resolveActorPosture({
     declared: placement?.posture ?? input.fallback.posture,
     scenarioId: input.scenarioId,
     environmentId: input.environmentId,
     slotKind,
   });
+  const authoredIntent = placement?.placementProvenance === "authored_intent";
+  const useRoomSupport = input.authoredPlaceholderPatient === true
+    && slotKind === "primary_patient"
+    && (!authoredIntent
+      || (declaredPosture !== "standing"
+        && !namedSupportSlotMounted(input.environmentId, placement?.supportInstanceId)));
+  const roomSupport = useRoomSupport
+    ? roomPatientSupportSurface(input.environmentId, input.fallback)
+    : undefined;
+  const posture = roomSupport?.posture ?? declaredPosture;
   const verticalOffsetMeters = posture === "seated"
     ? seatedVerticalOffsetForSeatHeight(input.patientChairSeatHeightMeters)
     : posture === "supine"
       ? supineVerticalOffsetSeed()
-      : (placement?.verticalOffsetMeters ?? input.fallback.verticalOffsetMeters);
-  const position = hasVector3(placement?.position) ? placement.position : input.fallback.position;
+      : roomSupport
+        ? input.fallback.verticalOffsetMeters
+        : (placement?.verticalOffsetMeters ?? input.fallback.verticalOffsetMeters);
+  const position = roomSupport?.position
+    ?? (hasVector3(placement?.position) ? placement.position : input.fallback.position);
+  const supportInstanceId = roomSupport ? roomSupport.supportInstanceId : placement?.supportInstanceId;
   const supported = supportedActorPlacementPosition({
     posture,
     actorId: input.actorId,
@@ -61,7 +146,7 @@ export function resolveRuntimeActorPlacement(input: {
     scenarioId: input.scenarioId,
     environmentId: input.environmentId,
     resolvedPosition: position,
-    ...(placement?.supportInstanceId ? { supportInstanceId: placement.supportInstanceId } : {}),
+    ...(supportInstanceId ? { supportInstanceId } : {}),
     ...(placement?.plantOffsetMeters ? { authoredOffsetMeters: placement.plantOffsetMeters } : {}),
     ...(posture === "standing" && placement?.plantOffsetMeters
       ? { floorFrame: { frameId: `${input.environmentId}:floor`, originY: 0, originXz: { x: 0, z: 0 } } }
@@ -72,7 +157,8 @@ export function resolveRuntimeActorPlacement(input: {
     ...input.fallback,
     ...placement,
     position: supported.position,
-    placementProvenance: placement?.placementProvenance ?? supported.provenance,
+    supportInstanceId,
+    placementProvenance: roomSupport ? supported.provenance : (placement?.placementProvenance ?? supported.provenance),
     scale: hasVector3(placement?.scale) ? placement.scale : input.fallback.scale,
     supportAcceptance: supported.supportAcceptance,
     verticalOffsetMeters,

@@ -343,6 +343,8 @@ describe("explicit learner case resolution (U7)", () => {
       title: "Authored Breathlessness",
       chiefConcern: "Not charted — obtain chief concern during the encounter",
       dialogueTraceTags: [],
+      actorRoster: [],
+      equipmentIds: [],
     });
 
     const ctx = contextFor({ requestedId: AUTHORED_ID, explicitId: AUTHORED_ID });
@@ -357,6 +359,96 @@ describe("explicit learner case resolution (U7)", () => {
   it("U7b: asLearnerRecord is not part of the module surface (no caller outside its own module)", async () => {
     const sourceModule = await import("./learner-exam-scenario-source.js");
     expect("asLearnerRecord" in sourceModule).toBe(false);
+  });
+
+  it("U7c: panel placeholder is only the loading/refusal line while an authored case is pending or refused; equipment line is the case's own after resolve", async () => {
+    let release!: (value: Response) => void;
+    const slowFetch = (async () =>
+      new Promise<Response>((resolve) => {
+        release = resolve;
+      })) as unknown as typeof fetch;
+    const pendingCtx = contextFor({ requestedId: AUTHORED_ID, explicitId: AUTHORED_ID });
+    const pending = pendingCtx.resolve("http://localhost:8787", slowFetch);
+    expect(pendingCtx.clinicalPanelPlaceholderMessage()).toBe("Loading this case...");
+    expect(pendingCtx.authoredEquipmentLine()).toBeUndefined();
+    release({
+      ok: true,
+      status: 200,
+      json: async () => ({ scenario: { ...authoredLearnerView, equipment: ["ECG machine", "Pulse oximeter"] } }),
+    } as Response);
+    await pending;
+    expect(pendingCtx.clinicalPanelPlaceholderMessage()).toBeNull();
+    expect(pendingCtx.authoredEquipmentLine()).toBe("ECG machine, Pulse oximeter");
+
+    const refused = contextFor({ requestedId: AUTHORED_ID, explicitId: AUTHORED_ID });
+    await refused.resolve(
+      "http://localhost:8787",
+      fetchReturning(() => ({ ok: false, status: 404, body: { error: "authored_scenario_not_approved", reason: "not_approved" } })),
+    );
+    expect(refused.clinicalPanelPlaceholderMessage()).toBe("This case is not approved yet");
+    expect(refused.authoredEquipmentLine()).toBeUndefined();
+
+    const noEquipment = contextFor({ requestedId: AUTHORED_ID, explicitId: AUTHORED_ID });
+    await noEquipment.resolve("http://localhost:8787", fetchReturning(() => ({ body: { scenario: { ...authoredLearnerView, equipment: [] } } })));
+    expect(noEquipment.authoredEquipmentLine()).toBe("none");
+
+    const builtIn = contextFor({ requestedId: "ed_chest_pain_priority_v1", explicitId: "ed_chest_pain_priority_v1" });
+    expect(builtIn.clinicalPanelPlaceholderMessage()).toBeNull();
+    expect(builtIn.authoredEquipmentLine()).toBeUndefined();
+  });
+
+  it("U7c: a touch-response line the author wrote is reachable by its button label and answer text; scheduled and touch tags join the buttons", async () => {
+    const authoredWithTouch = {
+      ...authoredLearnerView,
+      actors: [
+        {
+          actorId: "patient_james_okafor_v1",
+          role: "patient",
+          displayName: "James Okafor",
+          openingUtterance: "Doctor, I have been wheezing all night",
+          bodyMechanics: {
+            touchResponses: [
+              {
+                region: "chest_L",
+                responseKind: "guarding",
+                forceThreshold: 0.4,
+                emotionEventId: "touch_chest_l_v1",
+                emotion: "pain",
+                responseClip: "openclinxr_role_touch_chest_L",
+                dialogueLine: "Ow — that pressure hurts.",
+                traceTag: "patient_pressed_chest",
+              },
+            ],
+          },
+        },
+        {
+          actorId: "nurse_sarah_linden_v1",
+          role: "nurse",
+          displayName: "Sarah Linden",
+          openingUtterance: "Observations are running, James — your breathing still sounds tight.",
+        },
+      ],
+      requiredTraceTags: ["encounter_opening"],
+      equipment: ["ECG machine"],
+      reviewRubric: [
+        { rubricId: "encounter_opening", label: "Patient opening", requiredTraceTags: ["encounter_opening"] },
+        { rubricId: "touch", label: "Press the sore spot", requiredTraceTags: ["patient_pressed_chest"] },
+        { rubricId: "nurse_obs", label: "Hear the nurse observation update", requiredTraceTags: ["observation_update"] },
+      ],
+      eventSchedule: [
+        { eventId: "nurse_observation", atSecond: 60, actorId: "nurse_sarah_linden_v1", tag: "observation_update" },
+      ],
+    };
+    const ctx = contextFor({ requestedId: AUTHORED_ID, explicitId: AUTHORED_ID });
+    await ctx.resolve("http://localhost:8787", fetchReturning(() => ({ body: { scenario: authoredWithTouch } })));
+    expect(ctx.authoredTraceTags()).toEqual(["encounter_opening", "observation_update", "patient_pressed_chest"]);
+    expect(ctx.traceTagLabel("patient_pressed_chest")).toBe("Press the sore spot");
+    expect(ctx.traceTagLabel("observation_update")).toBe("Hear the nurse observation update");
+    expect(ctx.answerLineForTraceTag("patient_pressed_chest")).toBe("James Okafor: Ow — that pressure hurts.");
+    expect(ctx.answerLineForTraceTag("observation_update")).toBe(
+      "Sarah Linden: Observations are running, James — your breathing still sounds tight.",
+    );
+    expect(ctx.authoredEquipmentLine()).toBe("ECG machine");
   });
 
   it("validateExplicitCaseBody refuses thin and malformed bodies", () => {
