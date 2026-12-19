@@ -78,7 +78,10 @@ const CEILINGS: Readonly<Record<string, number>> = {
   "@openclinxr/data-sources-mongoose-models": 3,
   "@openclinxr/domain": 25,
   "@openclinxr/exam-assembly": 34,
-  "@openclinxr/factory-station-core": 39,
+  // 39 -> 40 on 2026-12-19 (F1): RecipeParamPickView published from
+  // ./recipe-graph, consumed outside the package by the recipe tools
+  // (tools/openclinxr/recipe-graph/types.ts) for saved-case pick metadata.
+  "@openclinxr/factory-station-core": 40,
   "@openclinxr/factory-stations": 42,
   // 38 -> 41 on 2026-12-19 (U5): FacultyScenarioCaseDocument + Query/Variables
   // published from ./client, consumed outside the package by
@@ -107,7 +110,12 @@ const CEILINGS: Readonly<Record<string, number>> = {
   "@openclinxr/scenario-runtime": 22,
   "@openclinxr/service-local-compute": 1,
   "@openclinxr/session-state": 34,
-  "@openclinxr/shared-schemas": 41,
+  // 41 -> 45 on 2026-12-19 (F1): FactoryRecipe + FactoryRecipePick types and
+  // caseNeedsNewDraftVersion + forkScenarioAsNextDraft published from ".",
+  // consumed outside the package by @openclinxr/ui-route-admin's new-case
+  // model (the shared draft-fork rule) and the recipe tools' saved-case
+  // writes (tools/openclinxr/recipe-graph).
+  "@openclinxr/shared-schemas": 45,
   "@openclinxr/station-face-realism": 3,
   "@openclinxr/station-humanoid-lod": 4,
   "@openclinxr/station-mouth-executor": 4,

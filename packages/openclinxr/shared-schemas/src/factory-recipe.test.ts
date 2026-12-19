@@ -162,7 +162,7 @@ describe("forking an approved case for a new draft (shared save rule)", () => {
   it("an approved case and a case with an approved or in-review gate need a new draft version", () => {
     expect(caseNeedsNewDraftVersion(approved() as never)).toBe(true);
     const inReview = scenarioWith({});
-    (inReview.review as Record<string, string>).clinical = "in_review";
+    (inReview.review as Record<string, string>)["clinical"] = "in_review";
     expect(caseNeedsNewDraftVersion(inReview as never)).toBe(true);
     expect(caseNeedsNewDraftVersion(scenarioWith({}) as never)).toBe(false);
   });
