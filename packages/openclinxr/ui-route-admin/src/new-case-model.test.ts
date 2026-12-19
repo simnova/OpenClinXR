@@ -407,8 +407,9 @@ describe("new case model", () => {
     const lines = [
       // Unchanged lines keep their loaded rows exactly.
       loaded.reviewRubric[0]?.label as string,
-      // Edited line (was urgent_recognition) keeps id + tags, new label.
-      "Recognise possible ACS and escalate immediately",
+      // Edited line at the same position (was urgent_recognition): at least
+      // half of its words are the same, so it keeps id + tags, new label.
+      "Urgent recognition and immediate escalation",
       loaded.reviewRubric[2]?.label as string,
       loaded.reviewRubric[3]?.label as string,
       // New line mints a manual row with no tags.
@@ -421,7 +422,7 @@ describe("new case model", () => {
     expect(validateScenario(edited)).toEqual({ ok: true });
     expect(edited.reviewRubric).toEqual([
       loaded.reviewRubric[0],
-      { ...loaded.reviewRubric[1], label: "Recognise possible ACS and escalate immediately" },
+      { ...loaded.reviewRubric[1], label: "Urgent recognition and immediate escalation" },
       loaded.reviewRubric[2],
       loaded.reviewRubric[3],
       {
@@ -440,6 +441,62 @@ describe("new case model", () => {
     // Safety-critical and required tags are never touched by free text.
     expect(edited.requiredTraceTags).toEqual(loaded.requiredTraceTags);
     expect(edited.governance.safetyCriticalTraceTags).toEqual(loaded.governance.safetyCriticalTraceTags);
+  });
+
+  it("tags do not move: deleting an auto-scored line and adding a new line gives the new row no tags (U6c)", () => {
+    const loaded: Scenario = {
+      ...loadedEdDraft(),
+      reviewRubric: [
+        { rubricId: "encounter_opening", label: "Patient opening", requiredTraceTags: ["encounter_opening"] },
+        { rubricId: "ecg_row", label: "Request an ECG", requiredTraceTags: ["ecg_request"] },
+        { rubricId: "explain_row", label: "Explain the plan", requiredTraceTags: ["explain_plan"] },
+      ],
+    };
+    // The author deletes "Request an ECG" and adds "Check inhaler technique".
+    for (const lines of [
+      ["Explain the plan", "Check inhaler technique"],
+      ["Check inhaler technique", "Explain the plan"],
+    ] as const) {
+      const edited = applyNewCaseAnswersToScenario(
+        loaded,
+        answersFromLoaded(loaded, { goodPerformance: [...lines] }),
+      );
+      expect(validateScenario(edited)).toEqual({ ok: true });
+      const byLabel = new Map(edited.reviewRubric.map((row) => [row.label, row]));
+      // The unchanged line keeps its loaded row exactly, wherever it sits.
+      expect(byLabel.get("Explain the plan")).toEqual({
+        rubricId: "explain_row",
+        label: "Explain the plan",
+        requiredTraceTags: ["explain_plan"],
+      });
+      // The old auto-scored row is gone; it did not move onto the new line.
+      expect(byLabel.has("Request an ECG")).toBe(false);
+      expect(edited.reviewRubric.some((row) => row.rubricId === "ecg_row")).toBe(false);
+      expect(byLabel.get("Check inhaler technique")).toEqual({
+        rubricId: "good_performance_check_inhaler_technique",
+        label: "Check inhaler technique",
+        requiredTraceTags: [],
+      });
+    }
+  });
+
+  it("a same-position rewrite sharing fewer than half its words loses the loaded row and its tags (U6c)", () => {
+    const loaded = loadedEdDraft();
+    const lines = [
+      loaded.reviewRubric[0]?.label as string,
+      // Was "Urgent recognition and escalation": only "and" survives.
+      "Recognise possible ACS and escalate immediately",
+      loaded.reviewRubric[2]?.label as string,
+      loaded.reviewRubric[3]?.label as string,
+    ];
+    const edited = applyNewCaseAnswersToScenario(
+      loaded,
+      answersFromLoaded(loaded, { goodPerformance: lines }),
+    );
+    expect(edited.reviewRubric.some((row) => row.rubricId === "urgent_recognition")).toBe(false);
+    const rewritten = edited.reviewRubric.find((row) => row.label === lines[1]);
+    expect(rewritten?.requiredTraceTags).toEqual([]);
+    expect(rewritten?.rubricId.startsWith("good_performance_")).toBe(true);
   });
 
   it("reports only the items still missing for a partial case", () => {

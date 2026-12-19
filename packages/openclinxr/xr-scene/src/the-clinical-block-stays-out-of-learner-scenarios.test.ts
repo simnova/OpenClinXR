@@ -1,4 +1,5 @@
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
+import { stationContextForScenario } from "@openclinxr/xr-station";
 import { describe, expect, it } from "vitest";
 import { resolveLearnerExamScenarios, scenariosFromFixtureSequence } from "./learner-exam-scenario-source.js";
 
@@ -57,6 +58,39 @@ describe("the clinical block stays out of learner scenario copies (U6 secrecy)",
     }
     expect(serialized).not.toContain("247");
     expect(serialized).not.toContain("41.7");
+  });
+
+  it("a server learner-view body is accepted as authored and its chart text reaches the station context (U6b)", async () => {
+    // The exact body shape the API now serves learner/no-role callers: no
+    // clinical block, actors without hiddenFacts, one ready chart text field.
+    const { clinical: _clinical, actors, ...rest } = scenarioWithClinical;
+    const learnerViewBody = {
+      ...rest,
+      actors: actors.map(({ hiddenFacts: _hiddenFacts, ...actor }) => actor),
+      chartInitialVitalsText: "HR 112 bpm",
+    };
+    const result = await resolveLearnerExamScenarios({
+      baseUrl: "http://localhost:8787",
+      blueprintId: "step2cs-seed",
+      fetch: fetchReturning((url) =>
+        url.includes("/station-run-queue")
+          ? { stationQueue: [{ scenarioId: "authored_clinical_case_v1" }] }
+          : { scenario: learnerViewBody },
+      ),
+    });
+
+    const record = result.scenarios.find((candidate) => candidate.scenarioId === "authored_clinical_case_v1");
+    expect(record).toBeDefined();
+    expect(record?.bodySource).toBe("api_authored");
+    expect(record?.["chartInitialVitalsText"]).toBe("HR 112 bpm");
+    expect(JSON.stringify(result.scenarios)).not.toContain("CANARY-U6");
+
+    const context = stationContextForScenario({
+      scenarioId: "authored_clinical_case_v1",
+      scenario: record as { status: string; chartInitialVitalsText?: string },
+    });
+    expect(context.initialVitals).toBe("HR 112 bpm");
+    expect(context.presentedAsChartedVitals).toBe(true);
   });
 
   it("fixture-sequence copies carry no clinical block", () => {

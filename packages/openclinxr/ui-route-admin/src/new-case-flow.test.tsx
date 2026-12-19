@@ -768,6 +768,28 @@ describe("NewCaseFlow", () => {
     expect(screen.getByLabelText("What is still missing")).toHaveTextContent(/room/i);
   });
 
+  it("says in one plain sentence when a line with automatic scoring is removed (U6c)", async () => {
+    const loaded = loadedEdCase({
+      reviewRubric: [
+        { rubricId: "ecg_row", label: "Request an ECG", requiredTraceTags: ["ecg_request"] },
+        { rubricId: "explain_row", label: "Explain the plan", requiredTraceTags: ["explain_plan"] },
+      ],
+    });
+    renderFlow(fakeClient([loaded]));
+
+    await selectDraftOption(/ED Chest Pain With Nurse/);
+    await waitFor(() => {
+      expect(screen.getByLabelText("Case title")).toHaveValue(loaded.title);
+    });
+    expect(screen.queryByText(/automatic scoring was removed/)).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("What does a good performance include?"), {
+      target: { value: "Explain the plan\nCheck inhaler technique" },
+    });
+    expect(screen.getByText("A line with automatic scoring was removed, so its marking tags are gone."))
+      .toBeInTheDocument();
+  }, 30_000);
+
   it("uses plain clinical words and no snake_case identifiers anywhere in the flow", async () => {
     renderFlow(fakeClient());
     await fillStep1();
@@ -808,6 +830,10 @@ describe("NewCaseFlow", () => {
 
     // The new Clinical details step, after the patient step.
     expect(screen.getByRole("heading", { name: "Clinical details" })).toBeInTheDocument();
+    // U6c: the room does not show an authored case's vital signs yet, so the
+    // step must not promise otherwise.
+    expect(screen.getByText(/Learners do not see these details\./)).toBeInTheDocument();
+    expect(screen.queryByText(/ready chart text/)).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("History"), {
       target: { value: "Wheeze overnight; blue inhaler not helping\nSecond history line" },
     });

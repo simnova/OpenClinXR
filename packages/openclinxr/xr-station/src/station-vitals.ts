@@ -13,8 +13,8 @@
  */
 
 import {
-  approvedClinicalInitialVitalsText,
   type ApprovedClinicalCaseInput,
+  approvedClinicalInitialVitalsText,
   findScenarioFixtureById,
 } from "@openclinxr/scenario-fixtures/scenario-bank";
 
@@ -91,6 +91,10 @@ const ENVIRONMENT_PROSE_PATTERNS = [
  * be passed by the caller (a persisted authored case) or found in the
  * fixture bank by id. A draft's clinical vitals are never charted here —
  * behaviour is exactly as before the clinical block existed.
+ * U6b: a learner view's server-made `chartInitialVitalsText` is honoured by
+ * the same shared function (approved cases only), so callers holding only
+ * the learner view — the shape the API serves learner callers — chart the
+ * approved vitals without ever receiving the clinical block.
  */
 export function resolveInitialVitalsForScenario(
   scenarioId: string,

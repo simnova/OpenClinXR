@@ -1,4 +1,6 @@
+import { hasFacultyAccess } from "@openclinxr/auth";
 import { routeById } from "@openclinxr/rest/route-catalog";
+import { createLearnerScenarioView } from "@openclinxr/scenario-fixtures";
 import { type Scenario, validateScenario } from "@openclinxr/shared-schemas";
 import type { Context, Hono } from "hono";
 import type { ApiAppContext } from "../api-app-context.js";
@@ -8,9 +10,11 @@ import { coerceAuthoredScenarioWrite } from "../scenario-review-promotion.js";
 import { registerScenarioProposalRoutes } from "./scenario-proposal/index.js";
 
 /**
- * Legacy authored-scenario paths. The admin SPA now calls the catalog paths
- * (/admin/authored-scenarios) because /scenarios is also an SPA page route;
- * these mounts keep existing API consumers working unchanged.
+ * Learner-address paths (U6c). `/scenarios` is also an SPA page route in the
+ * admin app, and the XR learner fetch reads authored cases here, so these
+ * GET mounts ALWAYS serve the learner view (see below). The admin SPA calls
+ * the catalog paths (/admin/authored-scenarios) for the full case. POST save
+ * keeps both mounts, as before.
  */
 const legacySaveAuthoredScenarioPath = "/scenarios";
 const legacyGetAuthoredScenarioPath = "/scenarios/:scenarioId";
@@ -40,24 +44,52 @@ export function registerAuthoringRoutes(app: Hono<{ Variables: ApiAppVariables }
     return context.json({ saved: true, scenarioId: scenario.scenarioId, version: scenario.version }, 201);
   };
 
-  const listAuthoredScenarios = async (context: Context<{ Variables: ApiAppVariables }>) => {
-    const scenarios = (await persistence.listAuthoredScenarios?.()) ?? [];
-    return context.json({ scenarios });
-  };
+  // U6c secrecy by ADDRESS, not by token presence. The full case (clinical
+  // block and hidden facts included) is faculty/author content:
+  // - LEARNER address (/scenarios, /scenarios/:id): ALWAYS the shared learner
+  //   view (`createLearnerScenarioView`: no clinical block, no hidden facts,
+  //   no manual rubric rows, plus the approved chart vitals text), for every
+  //   role — a faculty token here still gets the learner view.
+  // - ADMIN address (/admin/authored-scenarios, /:id): the full case when
+  //   `hasFacultyAccess(identity)`. The local default identity counts, as on
+  //   every other admin route, so a tokenless caller in the default
+  //   configuration gets the full case; a learner token gets 403. (No token
+  //   is baked into any website — U6b's shipped dev admin token is gone.)
+  // With the dev default identity disabled, tokenless requests are refused
+  // by the middleware (401) before reaching either address.
+  const forbidden = (context: Context<{ Variables: ApiAppVariables }>) =>
+    context.json({ error: "forbidden", reason: "faculty_role_required" }, 403);
 
-  const getAuthoredScenario = async (context: Context<{ Variables: ApiAppVariables }>) => {
-    const scenarioId = context.req.param("scenarioId") ?? "";
-    const scenario = await persistence.getAuthoredScenario?.(scenarioId);
-    if (!scenario) {
-      return context.json({ error: "authored_scenario_not_found" }, 404);
-    }
-    return context.json({ scenario });
-  };
+  const listAuthoredScenarios =
+    (address: "learner" | "admin") => async (context: Context<{ Variables: ApiAppVariables }>) => {
+      if (address === "admin" && !hasFacultyAccess(context.get("identity"))) {
+        return forbidden(context);
+      }
+      const scenarios = (await persistence.listAuthoredScenarios?.()) ?? [];
+      return context.json({
+        scenarios: address === "admin" ? scenarios : scenarios.map(createLearnerScenarioView),
+      });
+    };
+
+  const getAuthoredScenario =
+    (address: "learner" | "admin") => async (context: Context<{ Variables: ApiAppVariables }>) => {
+      if (address === "admin" && !hasFacultyAccess(context.get("identity"))) {
+        return forbidden(context);
+      }
+      const scenarioId = context.req.param("scenarioId") ?? "";
+      const scenario = await persistence.getAuthoredScenario?.(scenarioId);
+      if (!scenario) {
+        return context.json({ error: "authored_scenario_not_found" }, 404);
+      }
+      return context.json({
+        scenario: address === "admin" ? scenario : createLearnerScenarioView(scenario),
+      });
+    };
 
   app.post(routeById("save-authored-scenario").path, saveAuthoredScenario);
   app.post(legacySaveAuthoredScenarioPath, saveAuthoredScenario);
-  app.get(routeById("list-authored-scenarios").path, listAuthoredScenarios);
-  app.get(legacySaveAuthoredScenarioPath, listAuthoredScenarios);
-  app.get(routeById("get-authored-scenario").path, getAuthoredScenario);
-  app.get(legacyGetAuthoredScenarioPath, getAuthoredScenario);
+  app.get(routeById("list-authored-scenarios").path, listAuthoredScenarios("admin"));
+  app.get(legacySaveAuthoredScenarioPath, listAuthoredScenarios("learner"));
+  app.get(routeById("get-authored-scenario").path, getAuthoredScenario("admin"));
+  app.get(legacyGetAuthoredScenarioPath, getAuthoredScenario("learner"));
 }

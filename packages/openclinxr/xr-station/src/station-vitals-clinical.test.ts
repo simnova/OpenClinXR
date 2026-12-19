@@ -58,6 +58,36 @@ describe("chart vitals from the clinical block (U6)", () => {
     expect(resolved.authorshipStatus).toBe("legacy_hardcoded_unreviewed");
   });
 
+  it("a learner view's ready chart text charts for an approved case (U6b)", () => {
+    const resolved = resolveInitialVitalsForScenario("authored_breathlessness_v1", {
+      status: "approved",
+      chartInitialVitalsText: "HR 112 bpm",
+    });
+    expect(resolved.rawValue).toBe("HR 112 bpm");
+    expect(resolved.authorshipStatus).toBe("authored_reviewed");
+    expect(resolved.presentedAsChartedVitals).toBe(true);
+  });
+
+  it("a learner view's chart text is ignored for a draft case (U6b)", () => {
+    const resolved = resolveInitialVitalsForScenario("authored_breathlessness_v1", {
+      status: "draft",
+      chartInitialVitalsText: "HR 112 bpm",
+    });
+    expect(resolved.rawValue).toBe("Not charted — obtain vitals during the encounter");
+    expect(resolved.presentedAsChartedVitals).toBe(false);
+  });
+
+  it("the station context carries the learner view's chart text end to end (U6b)", () => {
+    const context = stationContextForScenario({
+      scenarioId: "authored_breathlessness_v1",
+      scenario: { status: "approved", chartInitialVitalsText: "HR 112 bpm" },
+    });
+    expect(context.initialVitals).toBe("HR 112 bpm");
+    expect(context.initialVitalsAuthorship).toBe("authored_reviewed");
+    expect(context.presentedAsChartedVitals).toBe(true);
+    expect(context.vitalsEhrRowLabel).toBe("Initial vitals");
+  });
+
   it("the station context the learner reads in the room carries the approved vitals", () => {
     const context = stationContextForScenario({
       scenarioId: "authored_breathlessness_v1",

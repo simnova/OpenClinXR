@@ -56,6 +56,24 @@ describe("factory chart vitals from the clinical block (U6)", () => {
     expect(none.initialVitals).toBe("Not charted — obtain vitals during the encounter");
   });
 
+  it("a learner view's ready chart text charts for an approved case (U6b)", () => {
+    const resolved = factoryResolveInitialVitals("authored_breathlessness_v1", {
+      status: "approved",
+      chartInitialVitalsText: "HR 112 bpm",
+    });
+    expect(resolved.initialVitals).toBe("HR 112 bpm");
+    expect(resolved.initialVitalsAuthorship).toBe("authored_reviewed");
+  });
+
+  it("a learner view's chart text is ignored for a draft case (U6b)", () => {
+    const resolved = factoryResolveInitialVitals("authored_breathlessness_v1", {
+      status: "draft",
+      chartInitialVitalsText: "HR 112 bpm",
+    });
+    expect(resolved.initialVitals).toBe("Not charted — obtain vitals during the encounter");
+    expect(resolved.initialVitalsAuthorship).toBe("unauthored");
+  });
+
   it("legacy hardcoded readings keep their exact behaviour", () => {
     expect(factoryResolveInitialVitals("ed_chest_pain_priority_v1").initialVitals).toBe(
       "BP 152/92, HR 104, RR 20, SpO2 96%",

@@ -2427,6 +2427,32 @@ describe("admin control-plane API client", () => {
       { url: "http://localhost:8787/admin/authored-scenarios/proof_case_one_v1", method: "GET" },
     ]);
   });
+
+  it("authored-scenario calls send only a configured token, and no token by default (U6c)", async () => {
+    const seen: Array<{ authorization?: string } | undefined> = [];
+    const fetchWithHeaders = (async (_input: string, init?: RequestInit) => {
+      seen.push(init?.headers as { authorization?: string } | undefined);
+      return new Response(JSON.stringify({ scenarios: [] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }) as typeof fetch;
+
+    // No token is baked into the website (U6c): a default client sends no
+    // Authorization header at all. The full case still reaches the admin UI
+    // because the ADMIN address counts the API's local default identity.
+    const defaultClient = createAdminControlPlaneClient({ baseUrl: "http://localhost:8787/", fetch: fetchWithHeaders });
+    await defaultClient.listAuthoredScenarios();
+    expect(seen[0]?.authorization).toBeUndefined();
+
+    const configuredClient = createAdminControlPlaneClient({
+      baseUrl: "http://localhost:8787/",
+      fetch: fetchWithHeaders,
+      accessToken: "configured-token",
+    });
+    await configuredClient.getAuthoredScenario("proof_case_one_v1");
+    expect(seen[1]?.authorization).toBe("Bearer configured-token");
+  });
 });
 
 type RecordedRequest = {

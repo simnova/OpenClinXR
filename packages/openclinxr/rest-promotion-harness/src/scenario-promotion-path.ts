@@ -39,11 +39,11 @@ export type PromotionHop = {
   responseReviewStates: Record<string, string>;
   /** Persisted decision-record count in the sink after this hop. */
   decisionRecordCount: number;
-  /** Persisted status read back from GET /scenarios/:id (null = no authored document). */
+  /** Persisted status read back from GET /admin/authored-scenarios/:id (null = no authored document). */
   persistedStatus: string | null;
-  /** Persisted review gates read back from GET /scenarios/:id. */
+  /** Persisted review gates read back from GET /admin/authored-scenarios/:id. */
   persistedReview: Record<string, string>;
-  /** Persisted validationStage read back from GET /scenarios/:id. */
+  /** Persisted validationStage read back from GET /admin/authored-scenarios/:id. */
   persistedValidationStage: string | null;
   /** Queue slot status after this hop ("activation_ready" | "draft_blocked" | "governance_blocked"). */
   queueStatus: string;
@@ -53,7 +53,7 @@ export type PromotionHop = {
 export type PromotionPathRun = {
   scenarioId: string;
   version: number;
-  /** GET /scenarios/:id before any decision — null proves the scenario was NOT already authored. */
+  /** GET /admin/authored-scenarios/:id before any decision — null proves the scenario was NOT already authored. */
   beforeAuthored: ScenarioGateState | null;
   beforeQueueStatus: string;
   beforeQueueBlockers: string[];

@@ -164,15 +164,50 @@ function goodPerformanceRow(label: string, taken: ReadonlySet<string>): Scenario
   return { rubricId: mintGoodPerformanceRubricId(label, taken), label, requiredTraceTags: [] };
 }
 
+function rubricWords(line: string): string[] {
+  return line.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+}
+
+/**
+ * True when at least half of the words match in both directions: the shared
+ * words (counted with multiplicity) are at least half of the loaded line's
+ * words AND at least half of the new line's words. "Request an ECG" ->
+ * "Request an ECG urgently" passes; "Request an ECG" -> "Check inhaler
+ * technique" (nothing shared) does not.
+ */
+function atLeastHalfWordsShared(before: string, after: string): boolean {
+  const beforeWords = rubricWords(before);
+  const afterWords = rubricWords(after);
+  if (beforeWords.length === 0 || afterWords.length === 0) {
+    return false;
+  }
+  const remaining = new Map<string, number>();
+  for (const word of beforeWords) {
+    remaining.set(word, (remaining.get(word) ?? 0) + 1);
+  }
+  let shared = 0;
+  for (const word of afterWords) {
+    const count = remaining.get(word) ?? 0;
+    if (count > 0) {
+      shared += 1;
+      remaining.set(word, count - 1);
+    }
+  }
+  return shared * 2 >= beforeWords.length && shared * 2 >= afterWords.length;
+}
+
 /**
  * Reconcile "What does a good performance include?" lines against a loaded
  * case's rubric. Opening rows (the encounter_opening row the builder owns)
- * are preserved untouched. Every other loaded row is matched to its line:
- * an unchanged line keeps the row exactly (id, label, tags); an edited
- * line keeps the row's id and requiredTraceTags and takes the author's new
- * words as label — tags are never derived from free text; a removed line
- * removes its row; a brand-new line mints a manual row with an empty tag
- * list. Row order of loaded rows is preserved; new rows are appended.
+ * are preserved untouched. Tags never move to a different line (U6c): a
+ * loaded row keeps its id and requiredTraceTags only while its line is
+ * unchanged, or when exactly one line changed at the same position, all
+ * others are unchanged and at least half of its words are the same (see
+ * {@link atLeastHalfWordsShared}). Otherwise the old row goes and the new
+ * line is a new row without tags — tags are never derived from free text,
+ * and a new line is never bound to the first unused loaded row. A removed
+ * line removes its row; a brand-new line mints a manual row with an empty
+ * tag list. Row order of loaded rows is preserved; new rows are appended.
  */
 export function reconcileGoodPerformanceRubric(
   baseRubric: Scenario["reviewRubric"],
@@ -195,23 +230,35 @@ export function reconcileGoodPerformanceRubric(
       usedSources.add(sourceIndex);
     }
   });
-  // Pass 2: remaining lines are edits of the remaining rows (same position
-  // first, then the first unused row): id and tags kept, label replaced.
-  lines.forEach((line, lineIndex) => {
-    if (assignedSource.has(lineIndex)) {
-      return;
+  // Pass 2 (U6c): the ONLY edit that keeps a loaded row's id and tags is a
+  // single line changed at the same position, with every other overlapping
+  // line unchanged, neither side of the change appearing as an exact line
+  // elsewhere, and at least half of its words the same. Every other
+  // unmatched line is a new row without tags (pass 1's exact matches and
+  // trailing appends included) — there is no first-unused-row fallback, so
+  // deleting "Request an ECG" and adding "Check inhaler technique" can
+  // never move `ecg_request` onto the new sentence.
+  const loadedLabels = otherRows.map((row) => row.label);
+  const overlap = Math.min(lines.length, loadedLabels.length);
+  const changedPositions: number[] = [];
+  for (let index = 0; index < overlap; index += 1) {
+    if (lines[index] !== loadedLabels[index]) {
+      changedPositions.push(index);
     }
-    let sourceIndex = -1;
-    if (otherRows[lineIndex] !== undefined && !usedSources.has(lineIndex)) {
-      sourceIndex = lineIndex;
-    } else {
-      sourceIndex = otherRows.findIndex((_row, index) => !usedSources.has(index));
+  }
+  let editIndex = -1;
+  if (changedPositions.length === 1) {
+    const candidate = changedPositions[0] as number;
+    const before = loadedLabels[candidate] as string;
+    const after = lines[candidate] as string;
+    if (!lines.includes(before) && !loadedLabels.includes(after) && atLeastHalfWordsShared(before, after)) {
+      editIndex = candidate;
     }
-    if (sourceIndex >= 0) {
-      assignedSource.set(lineIndex, sourceIndex);
-      usedSources.add(sourceIndex);
-    }
-  });
+  }
+  if (editIndex >= 0 && !assignedSource.has(editIndex) && !usedSources.has(editIndex)) {
+    assignedSource.set(editIndex, editIndex);
+    usedSources.add(editIndex);
+  }
 
   const reconciledBySource = new Map<number, Scenario["reviewRubric"][number]>();
   const appended: Scenario["reviewRubric"][number][] = [];
@@ -266,6 +313,28 @@ function goodPerformanceRowsForLines(
 export function goodPerformanceLinesOf(scenario: Scenario): string[] {
   return scenario.reviewRubric
     .filter((row) => row.rubricId !== NEW_CASE_OPENING_TRACE_TAG)
+    .map((row) => row.label);
+}
+
+/**
+ * Labels of loaded good-performance rows that carried automatic scoring
+ * (a non-empty requiredTraceTags list) and no longer survive in the next
+ * rubric — the author removed the line, or rewrote it past the keep-tags
+ * rule in {@link reconcileGoodPerformanceRubric}. The builder-owned opening
+ * row is not a good-performance line, so it never counts here.
+ */
+export function removedAutoScoredGoodPerformanceLabels(
+  baseRubric: Scenario["reviewRubric"],
+  nextRubric: Scenario["reviewRubric"],
+): string[] {
+  const survivingIds = new Set(nextRubric.map((row) => row.rubricId));
+  return baseRubric
+    .filter(
+      (row) =>
+        row.rubricId !== NEW_CASE_OPENING_TRACE_TAG &&
+        row.requiredTraceTags.length > 0 &&
+        !survivingIds.has(row.rubricId),
+    )
     .map((row) => row.label);
 }
 

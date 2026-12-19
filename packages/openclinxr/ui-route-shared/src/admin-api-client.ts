@@ -606,6 +606,11 @@ async function resolveAuthorizationHeaders(
   return {};
 }
 
+// U6c: no token is baked into the website. Authored-scenario calls carry
+// only the token this client was configured with (resolveAuthorizationHeaders
+// above), as before U6b. The admin address itself counts the API's local
+// default identity, so the admin UI reopens the full case with no token.
+
 function normalizeBaseUrl(baseUrl: string): string {
   return baseUrl.replace(/\/$/, "");
 }

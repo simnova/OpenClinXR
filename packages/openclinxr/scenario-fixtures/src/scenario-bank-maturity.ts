@@ -3,6 +3,7 @@ import type {
   Scenario,
 } from "@openclinxr/shared-schemas";
 import type { LearnerScenarioView } from "./builders.js";
+import { approvedClinicalInitialVitalsText } from "./clinical-vitals.js";
 import { type DialogueFixtureSeed, edChestPainScenario, edChestPainScenarioV2, edChestPainScenarioV3 } from "./ed-chest-pain-mod.js";
 import { type ScenarioDialogueSeedBankEntry, scenarioBank, scenarioDialogueSeedBank } from "./scenario-bank-mod.js";
 
@@ -647,9 +648,26 @@ export function createLearnerScenarioView(scenario: Scenario): LearnerScenarioVi
   // U6 secrecy: the clinician's clinical block is faculty content. The old
   // whole-scenario spread (`...scenario`) carried it straight to learners;
   // both hidden facts and the clinical block are stripped here.
-  const { clinical: _clinical, actors, ...rest } = scenario;
+  // U6b: an APPROVED case's first vitals ride along as one ready chart text
+  // field (the shared formatter above), so learner-side chart resolvers
+  // never need the block. Timed events and trace lines stay — learner code
+  // reads them (exam-assembly tag coverage, xr-runtime-state scheduled-actor
+  // lookup).
+  // U6c: rubric rows with an empty requiredTraceTags list (the author's
+  // manual "good performance" lines) are left out — they would give away the
+  // marking. Rows WITH tags stay because xr-runtime-state reads them (the
+  // objective label for a trace tag). A chart text field already sitting on
+  // the input is dropped first: only the server-made field below (approved
+  // cases only) may ride along, so a forged field on a draft leaks nothing.
+  const { clinical: _clinical, actors, reviewRubric, ...rest } = scenario as Scenario & {
+    chartInitialVitalsText?: string;
+  };
+  delete rest.chartInitialVitalsText;
+  const chartInitialVitalsText = approvedClinicalInitialVitalsText(scenario);
   return JSON.parse(JSON.stringify({
     ...rest,
+    ...(chartInitialVitalsText !== undefined ? { chartInitialVitalsText } : {}),
+    reviewRubric: reviewRubric.filter((row) => row.requiredTraceTags.length > 0),
     actors: actors.map(({ hiddenFacts: _hiddenFacts, ...actor }) => actor),
   })) as LearnerScenarioView;
 }

@@ -14,10 +14,11 @@ import {
   resolveRuntimeAssetStoreConfig,
   toLearnerRuntimeAssetBundle,
 } from "@openclinxr/asset-registry/runtime-bundles";
+import { createLearnerScenarioView } from "@openclinxr/scenario-fixtures";
 import { edChestPainScenarioV2 } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import {
-  approvedClinicalInitialVitalsText,
   type ApprovedClinicalCaseInput,
+  approvedClinicalInitialVitalsText,
   scenarioBank,
 } from "@openclinxr/scenario-fixtures/scenario-bank";
 import { buildEnvironmentRuntimeAssetReference, defaultEnvironmentArtifactsReportPath, type EnvironmentArtifactsReport } from "../evidence/environment-artifacts.js";
@@ -784,7 +785,9 @@ export function factoryInitialDialogueTextForScenario(scenarioId: string): strin
  * formatted by the one shared function in @openclinxr/scenario-fixtures —
  * the same function the xr-station EHR resolver calls, so the factory
  * bundle and the room chart can never disagree. A draft's clinical vitals
- * are never charted here.
+ * are never charted here. U6b: a learner view's ready `chartInitialVitalsText`
+ * (server-made for approved cases) is honoured by the same shared function,
+ * so callers holding only the learner view chart identically.
  *
  * Rejected: inventing BP/HR for the other stations; marking legacy as authored_reviewed;
  * leaving environment-cue prose in the vitals slot (nothing consumed it — pure drift).
@@ -896,9 +899,18 @@ function runtimeStationContextForScenario(
   scenarioId: string,
   fallbackTitle: string,
 ): EncounterRuntimeAssetBundle["sceneManifest"]["stationContext"] {
-  const vitals = factoryResolveInitialVitals(scenarioId);
-  const chart = factoryResolveChartFields(scenarioId);
   const scenario = scenarioBank.find((candidate) => candidate.scenarioId === scenarioId);
+  // U6b: chart vitals resolve from the learner view's ready chart text field
+  // (approved cases only), never from the clinical block — the same view the
+  // API serves learner callers. Factory bundle generation is bank-driven
+  // (the CLI takes a scenario id), so for bank cases this is a no-op today;
+  // it keeps the factory on the learner-visible shape if a bank case ever
+  // carries approved clinical vitals.
+  const vitals = factoryResolveInitialVitals(
+    scenarioId,
+    scenario ? createLearnerScenarioView(scenario) : undefined,
+  );
+  const chart = factoryResolveChartFields(scenarioId);
   if (scenario) {
     const patient = scenario.actors.find((actor) => actor.role === "patient") ?? scenario.actors[0];
     return {

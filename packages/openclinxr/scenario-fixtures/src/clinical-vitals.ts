@@ -27,6 +27,14 @@ export type ApprovedClinicalCaseInput = {
       }
     | null
     | undefined;
+  /**
+   * U6b: ready chart text made on the server for an approved case and
+   * carried on the learner view (`createLearnerScenarioView`). Learner-side
+   * resolvers consume this instead of the clinical block, which learners
+   * never receive. Honoured only together with `status: "approved"`, so a
+   * forged field on a draft body charts nothing.
+   */
+  chartInitialVitalsText?: string | null | undefined;
 };
 
 function finiteNumber(value: number | null | undefined): number | undefined {
@@ -76,13 +84,19 @@ export function clinicalInitialVitalsText(
 
 /**
  * Chart text for an approved case's first vitals, or undefined when the
- * case is not approved or no vital sign was written.
+ * case is not approved or no vital sign was written. A learner view's
+ * server-made `chartInitialVitalsText` (U6b) is returned as-is; a full
+ * case's clinical block is formatted here as before.
  */
 export function approvedClinicalInitialVitalsText(
   input: ApprovedClinicalCaseInput | null | undefined,
 ): string | undefined {
-  if (!input || input.status !== "approved") {
+  if (input?.status !== "approved") {
     return undefined;
+  }
+  const ready = input.chartInitialVitalsText?.trim();
+  if (ready) {
+    return ready;
   }
   return clinicalInitialVitalsText(input.clinical?.initialVitals);
 }

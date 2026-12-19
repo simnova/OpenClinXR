@@ -61,7 +61,7 @@ function baselineContext(): Parameters<typeof measureBankBaseline>[0] {
  *
  * | seam | how this suite sees it |
  * |---|---|
- * | review apply mutates the wrong field, or does not persist | hop's `persistedReview` read back via `GET /scenarios/:id` (the sink, not the GraphQL override map) stays `draft` |
+ * | review apply mutates the wrong field, or does not persist | hop's `persistedReview` read back via `GET /admin/authored-scenarios/:id` (the sink, not the GraphQL override map) stays `draft` |
  * | stage stays `stage_0` after the status flip | final `validationStage` ≠ `stage_1_expert_reviewed` → queue `governance_blocked` |
  * | the selection pool excludes the scenario | scenario never appears in the queue / readiness `activationEligibleScenarioIds` |
  * | `GET /scenarios/:id` returns bank residual only | learner `bodySource` stays `bank_residual`, never `api_authored` |
@@ -140,7 +140,7 @@ describe("a real bank draft is promoted by real review decisions, per hop (#166)
       expect(hop.responseReviewStates[hop.reviewerRole], `${label}: mutation response did not apply review.${hop.reviewerRole}`)
         .toBe("approved");
 
-      // The authored store (GET /scenarios/:id) reflects it — this is the persistence proof.
+      // The authored store (GET /admin/authored-scenarios/:id) reflects it — this is the persistence proof.
       expect(hop.decisionRecordCount, `${label}: decision record not persisted`).toBe(index + 1);
       expect(hop.persistedStatus, `${label}: no persisted status (clone-on-first-review failed)`).not.toBeNull();
       expect(hop.persistedValidationStage, `${label}: no persisted validationStage`).not.toBeNull();
@@ -194,6 +194,9 @@ describe("a real bank draft is promoted by real review decisions, per hop (#166)
     // --- TRANSPORT PROOF: real routes were used; nothing was poked in a store. ------------------
     expect(run.requestedPaths).toContain("/admin/graphql");
     expect(run.requestedPaths).toContain("/exam-blueprints/step2cs-seed/station-run-queue");
+    // The gate-state reader uses the admin address (full case, U6c); the learner
+    // resolver in the same run still reads the learner address.
+    expect(run.requestedPaths).toContain(`/admin/authored-scenarios/${encodeURIComponent(PROMOTED_SCENARIO_ID)}`);
     expect(run.requestedPaths).toContain(`/scenarios/${encodeURIComponent(PROMOTED_SCENARIO_ID)}`);
     expect(run.devServerBoots, "isolated proof — no dev server").toBe(0);
     expect(run.browserLaunches, "isolated proof — no browser").toBe(0);

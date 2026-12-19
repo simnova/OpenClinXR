@@ -45,9 +45,16 @@ describe("the clinical block stays out of learner views (U6 secrecy)", () => {
     for (const marker of Object.values(CLINICAL_MARKERS)) {
       expect(serialized).not.toContain(marker);
     }
-    expect(serialized).not.toContain("241");
-    expect(serialized).not.toContain("247");
-    expect(serialized).not.toContain("41.7");
+    // U6b: this fixture is APPROVED, so its canary vitals are released as the
+    // one ready chart text field — and nowhere else in the view.
+    expect(learner.chartInitialVitalsText).toBe(
+      "BP 241/147 mmHg, HR 247 bpm, RR 61 breaths/min, Temp 41.7 °C, SpO2 83%",
+    );
+    const { chartInitialVitalsText: _chartText, ...withoutChartText } = learner;
+    const withoutChartSerialized = JSON.stringify(withoutChartText);
+    expect(withoutChartSerialized).not.toContain("241");
+    expect(withoutChartSerialized).not.toContain("247");
+    expect(withoutChartSerialized).not.toContain("41.7");
     expect(serialized).not.toContain('"clinical":{');
     expect("clinical" in learner).toBe(false);
     // The learner view still carries the ordinary case content.
@@ -62,6 +69,79 @@ describe("the clinical block stays out of learner views (U6 secrecy)", () => {
       expect(serialized).not.toContain(marker);
     }
     expect(serialized).not.toContain("247");
+  });
+
+  it("an approved case's learner view carries ready chart vitals text and never the block (U6b)", () => {
+    const approved = {
+      ...scenarioWithClinicalMarkers(),
+      status: "approved" as const,
+      clinical: { initialVitals: { heartRateBpm: 112 } },
+    };
+    expect(validateScenario(approved)).toEqual({ ok: true });
+
+    const learner = createLearnerScenarioView(approved);
+    expect(learner.chartInitialVitalsText).toBe("HR 112 bpm");
+    expect("clinical" in learner).toBe(false);
+    expect(JSON.stringify(learner)).not.toContain("CANARY-U6");
+    for (const actor of learner.actors) {
+      expect("hiddenFacts" in actor).toBe(false);
+    }
+    // Rubric, timed events and trace lines stay: learner code reads them
+    // (exam-assembly tag coverage, xr-runtime-state objective/scheduled actor).
+    expect(learner.reviewRubric).toEqual(approved.reviewRubric);
+    expect(learner.eventSchedule).toEqual(approved.eventSchedule);
+    expect(learner.requiredTraceTags).toEqual(approved.requiredTraceTags);
+  });
+
+  it("a draft case's learner view carries no chart vitals text (U6b)", () => {
+    const draft = {
+      ...scenarioWithClinicalMarkers(),
+      status: "draft" as const,
+      clinical: { initialVitals: { heartRateBpm: 112 } },
+    };
+    const learner = createLearnerScenarioView(draft);
+    expect("chartInitialVitalsText" in learner).toBe(false);
+    expect(JSON.stringify(learner)).not.toContain("112");
+  });
+
+  it("manual rubric rows are left out of the learner view; tagged rows stay (U6c)", () => {
+    const marked = {
+      ...scenarioWithClinicalMarkers(),
+      status: "draft" as const,
+      reviewRubric: [
+        ...edChestPainScenario.reviewRubric,
+        { rubricId: "canary_manual_row", label: "CANARY-U6C-RUBRIC-MANUAL-77", requiredTraceTags: [] },
+        {
+          rubricId: "canary_tagged_row",
+          label: "CANARY-U6C-RUBRIC-TAGGED-88",
+          requiredTraceTags: [edChestPainScenario.reviewRubric[0]?.requiredTraceTags[0] ?? "ecg_request"],
+        },
+      ],
+    };
+    expect(validateScenario(marked)).toEqual({ ok: true });
+
+    const learner = createLearnerScenarioView(marked);
+    const serialized = JSON.stringify(learner);
+    expect(serialized).not.toContain("CANARY-U6C-RUBRIC-MANUAL-77");
+    expect(serialized).toContain("CANARY-U6C-RUBRIC-TAGGED-88");
+    expect(learner.reviewRubric).toEqual(marked.reviewRubric.filter((row) => row.requiredTraceTags.length > 0));
+  });
+
+  it("a draft carrying a forged chart text field does not leak it (U6c)", () => {
+    const forged = {
+      ...scenarioWithClinicalMarkers(),
+      status: "draft" as const,
+      chartInitialVitalsText: "CANARY-U6C-FORGED-CHART",
+    };
+    const learner = createLearnerScenarioView(forged as never);
+    expect("chartInitialVitalsText" in learner).toBe(false);
+    expect(JSON.stringify(learner)).not.toContain("CANARY-U6C-FORGED-CHART");
+  });
+
+  it("an approved case with no clinical block carries no chart vitals text (U6b)", () => {
+    const approved = { ...edChestPainScenario, status: "approved" as const };
+    const learner = createLearnerScenarioView(approved);
+    expect("chartInitialVitalsText" in learner).toBe(false);
   });
 
   it("every built-in bank scenario stays valid and authors no clinical block", () => {

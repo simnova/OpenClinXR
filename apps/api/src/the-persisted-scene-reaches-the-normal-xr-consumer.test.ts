@@ -1,6 +1,7 @@
 import { authoredCasePlacements } from "@openclinxr/asset-registry/case-actor-placements";
 import { bindInitialSceneContents } from "@openclinxr/asset-registry/initial-scene-contents";
 import { createEdChestPainLocalLearnerRuntimeAssetBundle, resolveScenarioActorCast } from "@openclinxr/asset-registry/runtime-bundles";
+import { DEFAULT_DEV_AUTH_SECRET, signAuthToken } from "@openclinxr/auth";
 import { adminGraphqlDocumentByOperationName } from "@openclinxr/graphql/documents";
 import type { ApiPersistenceSink, ApiScenarioReviewDecisionRecord } from "@openclinxr/rest";
 import {
@@ -43,7 +44,8 @@ import { createApiApp } from "./index.js";
  *
  * The production boundary: the case is SAVED through `POST /scenarios`, APPROVED through the real
  * `SubmitScenarioReview` admin GraphQL mutation with a content-identity-bound evidence ref, READ
- * BACK through `GET /scenarios/:id`, and only then requested through
+ * BACK through `GET /admin/authored-scenarios/:id` (U6c: the full case lives at the admin
+ * address; `/scenarios/:id` always serves the learner view), and only then requested through
  * `GET /runtime/asset-bundles/:bundleId`, the route that resolves the authored scenario through the
  * existing `ScenarioCatalogPort`/`resolveScenarioById` and hands it to
  * `createEdChestPainLocalLearnerRuntimeAssetBundle` — the SAME constructor
@@ -163,7 +165,18 @@ async function saveCase(app: ApiApp, document: unknown): Promise<Response> {
 }
 
 async function readCase(app: ApiApp, scenarioId: string): Promise<Scenario> {
-  const response = await app.request(`/scenarios/${encodeURIComponent(scenarioId)}`);
+  // U6c: this helper drives the faculty review path and needs the FULL
+  // persisted case (the identity bind in approveEveryGate hashes it), so it
+  // reads the ADMIN address with a faculty token. The learner address
+  // (/scenarios/:id) would return the learner view for every role.
+  const response = await app.request(`/admin/authored-scenarios/${encodeURIComponent(scenarioId)}`, {
+    headers: {
+      authorization: `Bearer ${signAuthToken({
+        identity: { subject: "faculty_reviewer_001", role: "faculty" },
+        secret: DEFAULT_DEV_AUTH_SECRET,
+      })}`,
+    },
+  });
   expect(response.status).toBe(200);
   const body = (await response.json()) as { scenario: Scenario };
   return body.scenario;

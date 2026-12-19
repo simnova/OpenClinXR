@@ -13,7 +13,7 @@
 import { parseExamStationRunQueueScenarioIds } from "@openclinxr/exam-assembly";
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
-import { validateScenario, type Scenario } from "@openclinxr/shared-schemas";
+import { type Scenario, validateScenario } from "@openclinxr/shared-schemas";
 
 /**
  * Where a single resolved record's BODY came from (#88) — not where the queue came from.
@@ -63,6 +63,37 @@ function withoutClinicalBlock<T extends object>(record: T): T {
   }
   const { clinical: _clinical, ...rest } = record as Record<string, unknown>;
   return rest as T;
+}
+
+/**
+ * U6b: learner-copy normalization for HTTP bodies. The server now serves
+ * learner callers the shared learner view (no clinical block, no hidden
+ * facts, plus the approved chart vitals text field), so this is defence in
+ * depth for any body that still carries secrets: drop `clinical` and every
+ * actor's `hiddenFacts`, keep everything else — including
+ * `chartInitialVitalsText`, which the station-context resolver consumes.
+ * Bodies already in learner-view shape keep their identity; actors are
+ * only rebuilt when a `hiddenFacts` key is actually present.
+ */
+function asLearnerRecord(candidate: Record<string, unknown>): LearnerExamScenarioRecord {
+  const withoutClinical = withoutClinicalBlock(candidate);
+  const actors = withoutClinical["actors"];
+  if (!Array.isArray(actors)) {
+    return withoutClinical as LearnerExamScenarioRecord;
+  }
+  let strippedAny = false;
+  const nextActors = actors.map((actor) => {
+    if (!isRecord(actor) || !("hiddenFacts" in actor)) {
+      return actor;
+    }
+    strippedAny = true;
+    const { hiddenFacts: _hiddenFacts, ...rest } = actor;
+    return rest;
+  });
+  if (!strippedAny) {
+    return withoutClinical as LearnerExamScenarioRecord;
+  }
+  return { ...(withoutClinical as Record<string, unknown>), actors: nextActors } as unknown as LearnerExamScenarioRecord;
 }
 
 function lookupBankScenario(scenarioId: string): Scenario | undefined {
@@ -179,7 +210,7 @@ function acceptHttpScenarioBody(body: unknown): LearnerExamScenarioRecord | null
 
   const validation = validateScenario(candidate);
   if (validation.ok) {
-    return withoutClinicalBlock(candidate) as LearnerExamScenarioRecord;
+    return asLearnerRecord(candidate);
   }
 
   const keys = Object.keys(candidate);
@@ -202,7 +233,7 @@ function acceptHttpScenarioBody(body: unknown): LearnerExamScenarioRecord | null
   }
 
   // Incomplete authored body with non-schema extras (markers) — still an API body (#88).
-  return withoutClinicalBlock(candidate) as LearnerExamScenarioRecord;
+  return asLearnerRecord(candidate);
 }
 
 async function getJson(fetcher: typeof fetch, url: string): Promise<unknown> {

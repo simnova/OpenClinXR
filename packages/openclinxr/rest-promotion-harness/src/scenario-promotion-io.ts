@@ -184,14 +184,21 @@ export async function readReadiness(
  * Read the scenario's gate state from the REAL authored route (the persistence sink), or null on
  * 404. Never the GraphQL override map: the override reflects applied decisions even when the
  * authored document was never saved, which is exactly the "no persist" seam this read exists to
- * catch.
+ * catch. U6c: this reader needs the persisted full case, so it reads the ADMIN address
+ * (`/admin/authored-scenarios/:id`); the learner address (`/scenarios/:id`) always serves
+ * the learner view now, whatever role presents.
  */
 export async function readAuthoredGateState(
   app: HonoLikeApp,
   scenarioId: string,
   requestedPaths: string[],
 ): Promise<ScenarioGateState | null> {
-  const getRes = await requestApp(app, `/scenarios/${encodeURIComponent(scenarioId)}`, undefined, requestedPaths);
+  const getRes = await requestApp(
+    app,
+    `/admin/authored-scenarios/${encodeURIComponent(scenarioId)}`,
+    undefined,
+    requestedPaths,
+  );
   if (getRes.status !== 200) {
     return null;
   }

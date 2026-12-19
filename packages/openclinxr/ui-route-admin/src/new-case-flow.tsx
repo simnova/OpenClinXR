@@ -21,6 +21,7 @@ import {
   NEW_CASE_PLACEHOLDER_PATIENT_NAME,
   NEW_CASE_PLACEHOLDER_TITLE,
   type NewCaseAnswers,
+  removedAutoScoredGoodPerformanceLabels,
 } from "./new-case-model.js";
 
 /**
@@ -519,6 +520,11 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
     [builtScenario],
   );
   const loadedNeedsNewVersion = loadedScenario !== null && caseNeedsNewDraftVersion(loadedScenario);
+  // U6c: say so in one plain sentence when editing removes a line that carried
+  // automatic scoring — its marking tags go with the loaded row.
+  const removedAutoScoredLabels = loadedScenario
+    ? removedAutoScoredGoodPerformanceLabels(loadedScenario.reviewRubric, builtScenario.reviewRubric)
+    : [];
 
   const update = (patch: Partial<FlowAnswers>) => setAnswers((current) => ({ ...current, ...patch }));
 
@@ -852,6 +858,11 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
                   onChange={(event) => update({ goodPerformanceText: event.target.value })}
                   placeholder={"For example: Asks about inhaler use and triggers\nRequests a peak flow and acts on the result"}
                 />
+                {removedAutoScoredLabels.length > 0 ? (
+                  <Typography.Text type="warning" role="status" className="new-case-help">
+                    A line with automatic scoring was removed, so its marking tags are gone.
+                  </Typography.Text>
+                ) : null}
               </div>
 
               <div className="new-case-field">
@@ -1027,8 +1038,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
               <Typography.Paragraph type="secondary">
                 The clinical content a reviewer reads before approving this case. Everything here is optional —
                 leave blank anything you have not written yet, and nothing on this step stops you saving.
-                Learners do not see these details; an approved case&apos;s first vital signs are the only part
-                that reaches the chart in the room.
+                Learners do not see these details.
               </Typography.Paragraph>
               {(
                 [

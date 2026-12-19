@@ -2,6 +2,13 @@ import type { Scenario } from "@openclinxr/shared-schemas";
 
 export type LearnerScenarioView = Omit<Scenario, "actors" | "clinical"> & {
   actors: Array<Omit<Scenario["actors"][number], "hiddenFacts">>;
+  /**
+   * U6b: ready chart text for an APPROVED case's first vital signs, made by
+   * the shared approved-vitals formatter on the server. Absent for drafts
+   * and for cases with no written vitals. The clinical block itself is
+   * never part of this view.
+   */
+  chartInitialVitalsText?: string;
 };
 
 type DraftScenarioInput = {
