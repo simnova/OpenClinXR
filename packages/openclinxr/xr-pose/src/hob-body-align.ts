@@ -263,8 +263,14 @@ export function centerSupineBodyOnDeck(
   const bodyCz = (minZ + maxZ) / 2;
   const deltaX = deckCenter.x - bodyCx;
   const deltaZ = deckCenter.z - bodyCz;
-  humanoidRoot.position.x += deltaX;
-  humanoidRoot.position.z += deltaZ;
+  // U7c: the delta is world-space (the bind vertices were measured in world
+  // XZ), so it must be applied in world space — adding it to the root's
+  // local position lands it rotated under a yawed slot (exam-table heading,
+  // case-authored heading), leaving the body centred beside the deck.
+  if (!applyWorldDisplacement(humanoidRoot, new Vector3(deltaX, 0, deltaZ))) {
+    humanoidRoot.position.x += deltaX;
+    humanoidRoot.position.z += deltaZ;
+  }
   humanoidRoot.updateMatrixWorld?.(true);
   return { deltaX, deltaZ };
 }

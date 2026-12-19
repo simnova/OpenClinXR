@@ -4,6 +4,13 @@
  * __fixtures__/supine-plant-pose-before.json (taken on base ebe98e0a5 before any src edit).
  * Tolerance 1e-4 m is the plantSupineBodyOnDeck convergence tolerance (`Math.abs(deltaY) < 1e-4`).
  *
+ * U7c: regenerated after the centering world-displacement fix. Bones and root
+ * pose are identical to the base fixture in all 12 cases; only
+ * openClinXrSupineHeadAlignDeltaX moved in the 8 stretcher cases (their
+ * yawed/scaled parent is exactly where the old local-space centering delta
+ * landed rotated, so the head-align step recorded a different correction to
+ * reach the same final pose). Bedless cases are unchanged.
+ *
  * Destructive probe (run by hand, results in the C52b handback): in the fixture, add 2e-4 to one bone
  * world coordinate -> this file fails on that case; revert -> passes. The "comparator" case below runs
  * the same substitution in memory on every run so the comparator itself cannot go slack.
