@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactElement, useEffect, useState } from "react";
 import { Link } from "react-router";
-import { Alert, Space, Spin, Tag, Typography } from "antd";
+import { Alert, Button, Space, Spin, Tag, Typography } from "antd";
 import type { AdminControlPlaneClient, AdminScenario, AdminScenarioBankMaturityReport, AdminScenarioBankExamSequenceProjection, AdminDynamicEncounterFactoryPlanningProjection } from "./admin-review-types.js";
 import { countActorCommunicationProfiles, formatActorCommunicationProfileCoverage, formatScenarioGovernanceNotice, uniqueValues } from "./formatters.js";
 import { scenarioReviewGateEntries, scenarioStatusColor, reviewGateColor } from "./scenario-bank-maturity-panel.js";
@@ -135,6 +135,9 @@ export function ScenarioBankWorkbenchUI(): ReactElement {
           </Typography.Title>
         </div>
         <Space wrap>
+          <Link to="/authoring/new">
+            <Button type="primary">New case</Button>
+          </Link>
           <Tag color="green">{`${approvedCount} approved`}</Tag>
           <Tag color="gold">{`${draftCount} draft`}</Tag>
           <Tag color="blue">{`${readyForReviewCount} ready for review`}</Tag>

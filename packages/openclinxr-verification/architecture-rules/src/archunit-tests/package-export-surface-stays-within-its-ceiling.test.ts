@@ -110,7 +110,9 @@ const CEILINGS: Readonly<Record<string, number>> = {
   "@openclinxr/telemetry": 11,
   "@openclinxr/test-harness": 0,
   "@openclinxr/ui-admin": 0,
-  "@openclinxr/ui-route-admin": 32,
+  // 32 -> 33 on 2026-12-19 (U2): NewCaseFlow published from ./new-case-flow, consumed
+  // outside the package by apps/ui-admin/src/app.tsx (/authoring/new route).
+  "@openclinxr/ui-route-admin": 33,
   "@openclinxr/ui-route-shared": 11,
   "@openclinxr/ui-shared": 42,
   "@openclinxr/ui-xr": 0,

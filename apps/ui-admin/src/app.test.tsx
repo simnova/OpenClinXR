@@ -216,6 +216,23 @@ describe("AdminApp", () => {
     });
   });
 
+  it("keeps the technology badges and pilot header on the overview page only", async () => {
+    render(<AdminApp initialPath="/authoring/new" controlPlaneClient={fakeControlPlaneClient()} />);
+
+    expect(await screen.findByRole("heading", { name: "New case" })).toBeInTheDocument();
+    expect(screen.queryByText("GraphQL Codegen")).not.toBeInTheDocument();
+    expect(screen.queryByText("Single-user pilot control plane")).not.toBeInTheDocument();
+    expect(screen.queryByText("Scenario governance workbench")).not.toBeInTheDocument();
+  });
+
+  it("offers New case on the Scenario Bank route", async () => {
+    render(<AdminApp initialPath="/scenarios" controlPlaneClient={fakeControlPlaneClient()} />);
+
+    expect((await screen.findAllByText("1 approved")).length).toBeGreaterThan(0);
+    expect(screen.getByRole("link", { name: "New case" })).toHaveAttribute("href", "/authoring/new");
+    expect(screen.queryByText("GraphQL Codegen")).not.toBeInTheDocument();
+  });
+
   it("wires faculty encounter-bundle promotion: preview blockers, one submit, opaque launch identity", async () => {
     const client = fakeControlPlaneClient();
     const previewFacultyEncounterBundlePromotion = vi.fn(async () => ({

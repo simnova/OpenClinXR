@@ -296,6 +296,9 @@ export function CaseAuthoringWorkbench({ initialScenario, apiClient }: CaseAutho
             Load ED Chest Pain example
           </Button>
           <Button onClick={() => loadScenario(buildNewCaseScenario())}>New empty case</Button>
+          <Button href="/authoring/new" type="primary">
+            New case
+          </Button>
         </Space>
         <Form.Item
           label="Import scenario JSON"

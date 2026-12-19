@@ -401,6 +401,10 @@
     "entrypoint": ".",
     "names": [
       {
+        "name": "adminWorkbenchCapabilityTags",
+        "kind": "runtime"
+      },
+      {
         "name": "capabilityTagColor",
         "kind": "runtime"
       },

@@ -29,6 +29,11 @@
       "types": "./dist/faculty-compile-lock-types-entry.d.ts",
       "default": "./dist/faculty-compile-lock-types-entry.js"
     },
+    "./new-case-flow": {
+      "openclinxr-source": "./src/new-case-flow-entry.ts",
+      "types": "./dist/new-case-flow-entry.d.ts",
+      "default": "./dist/new-case-flow-entry.js"
+    },
     "./recipe-graph": {
       "openclinxr-source": "./src/recipe-graph-entry.ts",
       "types": "./dist/recipe-graph-entry.d.ts",

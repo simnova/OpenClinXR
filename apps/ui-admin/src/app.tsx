@@ -1,15 +1,16 @@
 import { ApolloClient, HttpLink, InMemoryCache } from "@apollo/client";
 import { ApolloProvider } from "@apollo/client/react";
-import { adminPublicationGates, adminWorkbenchRoutes, capabilityTagColor, FacultyReviewRoute, ReviewReplayWorkbenchProvider, ReviewReplayWorkbenchUI, ScenarioBankWorkbenchProvider, ScenarioBankWorkbenchUI, ScenarioDetailWorkbenchProvider, ScenarioDetailWorkbenchUI, SeedBlueprintWorkbenchProvider, SeedBlueprintWorkbenchUI, WorkbenchOverview } from "@openclinxr/ui-route-admin";
-import { adminWorkbenchCapabilityTags, openClinXrAdminTheme } from "@openclinxr/ui-shared";
+import { adminPublicationGates, adminWorkbenchRoutes, FacultyReviewRoute, ReviewReplayWorkbenchProvider, ReviewReplayWorkbenchUI, ScenarioBankWorkbenchProvider, ScenarioBankWorkbenchUI, ScenarioDetailWorkbenchProvider, ScenarioDetailWorkbenchUI, SeedBlueprintWorkbenchProvider, SeedBlueprintWorkbenchUI, WorkbenchOverview } from "@openclinxr/ui-route-admin";
+import { openClinXrAdminTheme } from "@openclinxr/ui-shared";
 import "@xyflow/react/dist/style.css";
 import { CaseAuthoringWorkbench } from "@openclinxr/ui-route-admin/case-authoring-workbench";
 import type { FacultyCompileLockClient } from "@openclinxr/ui-route-admin/faculty-compile-lock-types";
+import { NewCaseFlow } from "@openclinxr/ui-route-admin/new-case-flow";
 import { type AdminControlPlaneClient, buildAdminGraphqlEndpoint, createAdminControlPlaneClient } from "@openclinxr/ui-route-shared";
 import { compileEncounterWorld } from "@openclinxr/ui-route-shared/compile-encounter-world";
-import { ConfigProvider, Layout, Space, Tag, Typography } from "antd";
+import { ConfigProvider, Layout, Typography } from "antd";
 import { lazy, Suspense, useMemo } from "react";
-import { BrowserRouter, Link, MemoryRouter, Route, Routes } from "react-router";
+import { BrowserRouter, Link, MemoryRouter, Route, Routes, useLocation } from "react-router";
 const { Content, Sider } = Layout;
 
 const RecipeGraphRoute = lazy(() =>
@@ -53,27 +54,10 @@ export function AdminApp({ router = "memory", initialPath = "/", controlPlaneCli
               </nav>
             </Sider>
             <Content className="admin-content">
-              <section className="admin-heading" aria-labelledby="admin-overview-title">
-                <Typography.Text className="eyebrow">Single-user pilot control plane</Typography.Text>
-                <Typography.Title id="admin-overview-title" level={2}>
-                  Scenario governance workbench
-                </Typography.Title>
-                <Typography.Paragraph>
-                  <Typography.Text strong>Clinical, psychometric, legal, and simulation QA gates</Typography.Text>
-                  {" stay visible before a scenario can feed a learner-facing XR station."}
-                </Typography.Paragraph>
-                <Space wrap>
-                  {adminWorkbenchCapabilityTags.map((tag) => (
-                    <Tag key={tag} color={capabilityTagColor(tag)}>
-                      {tag}
-                    </Tag>
-                  ))}
-                </Space>
-              </section>
-
               <Routes>
                 <Route path="/" element={<WorkbenchOverview routes={adminWorkbenchRoutes} gates={adminPublicationGates} />} />
-                <Route path="/authoring" element={<CaseAuthoringWorkbench apiClient={client} />} />
+                <Route path="/authoring/new" element={<NewCaseFlow apiClient={client} />} />
+                <Route path="/authoring" element={<AdvancedAuthoringRoute apiClient={client} />} />
                 <Route path="/scenarios" element={
                   <ScenarioBankWorkbenchProvider controlPlaneClient={client}>
                     <ScenarioBankWorkbenchUI />
@@ -115,6 +99,13 @@ export function AdminApp({ router = "memory", initialPath = "/", controlPlaneCli
       </ApolloProvider>
     </ConfigProvider>
   );
+}
+
+/** Advanced editor at /authoring; opens the case handed over from the guided flow, when any. */
+function AdvancedAuthoringRoute({ apiClient }: { apiClient: AdminControlPlaneClient & FacultyCompileLockClient }): React.ReactElement {
+  const location = useLocation();
+  const scenario = (location.state as { scenario?: React.ComponentProps<typeof CaseAuthoringWorkbench>["initialScenario"] } | null)?.scenario;
+  return <CaseAuthoringWorkbench key={scenario?.scenarioId ?? "advanced-editor"} apiClient={apiClient} {...(scenario ? { initialScenario: scenario } : {})} />;
 }
 
 function AdminRouter({

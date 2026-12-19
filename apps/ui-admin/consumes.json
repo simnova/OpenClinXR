@@ -42,10 +42,6 @@
         "kind": "runtime"
       },
       {
-        "name": "capabilityTagColor",
-        "kind": "runtime"
-      },
-      {
         "name": "FacultyReviewRoute",
         "kind": "runtime"
       },
@@ -93,6 +89,16 @@
     "names": [
       {
         "name": "CaseAuthoringWorkbench",
+        "kind": "runtime"
+      }
+    ]
+  },
+  {
+    "provider": "@openclinxr/ui-route-admin",
+    "entrypoint": "./new-case-flow",
+    "names": [
+      {
+        "name": "NewCaseFlow",
         "kind": "runtime"
       }
     ]
@@ -243,10 +249,6 @@
     "provider": "@openclinxr/ui-shared",
     "entrypoint": ".",
     "names": [
-      {
-        "name": "adminWorkbenchCapabilityTags",
-        "kind": "runtime"
-      },
       {
         "name": "openClinXrAdminTheme",
         "kind": "runtime"

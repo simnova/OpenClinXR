@@ -31,6 +31,9 @@
     "./faculty-compile-lock-types": [
       "FacultyCompileLockClient"
     ],
+    "./new-case-flow": [
+      "NewCaseFlow"
+    ],
     "./recipe-graph": [
       "RecipeGraphRoute",
       "RecipeScenarioPickerRoute"

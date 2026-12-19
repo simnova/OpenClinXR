@@ -54,7 +54,10 @@ export const COMPOSITION_ROOT_APP_BUDGETS: readonly CompositionRootAppBudget[] =
     maxFiles: 4,
     // 239 -> 217 on 2026-11-12: WorkbenchOverview moved to @openclinxr/ui-route-admin (card tsk_d5504a82031e71b7, super-ceo-cap21 ruling A3).
     // 217 -> 235 on 2026-12-15: recipe graph route wiring; page lives in @openclinxr/ui-route-admin/recipe-graph.
-    maxLines: 235,
+    // 235 -> 226 on 2026-12-19 (U2): the pilot heading and technology badges moved into
+    // WorkbenchOverview in @openclinxr/ui-route-admin (overview page only); the guided
+    // new-case route wiring added lines, net shrink measured by measureAppSource.
+    maxLines: 226,
     reason:
       "frozen at the 2026-09-07 measurement; ratchet toward the CellixJs largest app (ui-community, 19 files / 1,506 lines) — behaviour moves to packages",
   },

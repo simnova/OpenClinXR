@@ -32,7 +32,9 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export function extractScenarioList(raw: unknown): Array<{ scenarioId: string; version: number }> {
+export function extractScenarioList(
+  raw: unknown,
+): Array<{ scenarioId: string; version: number; title?: string }> {
   if (!isRecord(raw)) {
     return [];
   }
@@ -45,7 +47,8 @@ export function extractScenarioList(raw: unknown): Array<{ scenarioId: string; v
     .map((entry) => {
       const scenarioId = typeof entry["scenarioId"] === "string" ? entry["scenarioId"] : "";
       const version = typeof entry["version"] === "number" ? entry["version"] : 0;
-      return { scenarioId, version };
+      const title = typeof entry["title"] === "string" && entry["title"].trim().length > 0 ? entry["title"] : undefined;
+      return { scenarioId, version, ...(title ? { title } : {}) };
     })
     .filter((entry) => entry.scenarioId.length > 0);
 }
