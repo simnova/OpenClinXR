@@ -62,7 +62,8 @@ const EXPECTED_MENU: Record<string, { kind: string; style?: string; cut?: string
 };
 
 function offeredTo(entry: HairStyleMenuEntry, group: string): boolean {
-  return entry.offeredTo.includes(group as (typeof entry.offeredTo)[number]);
+  const g = group as (typeof entry.offeredTo)[number];
+  return entry.offeredTo.includes(g) && entry.notOffered?.[g] === undefined;
 }
 
 describe("hair_generate station (S1)", () => {

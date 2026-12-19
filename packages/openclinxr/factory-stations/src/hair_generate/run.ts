@@ -275,7 +275,7 @@ export async function runHairGenerate(
       seconds: Math.round(((Date.now() - started) / 1000) * 10) / 10,
       headScaleUp: prepared["scaleUp"],
       headRadii: prepared["radii"],
-      headScalingApplied: prepared["applied"] === true,
+      headScalingApplied: finished["headScalingApplied"] === true,
       headBone: finished["headBone"],
       installed: finished["installed"] === true,
       installPath: finished["installFile"] ?? null,

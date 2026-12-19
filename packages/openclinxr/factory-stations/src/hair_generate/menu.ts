@@ -24,6 +24,11 @@ export type HairStyleMenuEntry = {
   readonly notOffered?: Partial<Record<HairAudienceGroup, string>>;
 };
 
+export const GATHERED_CHILD_REASON =
+  "S1 native captures on the MPFB child body: gathered scalp coverage fails on a child head " +
+  "(front and side bare; ponytail-mid and bun-low measured) — not offered to children until " +
+  "the generator gathered path supports child heads";
+
 export const HAIR_STYLE_MENU: readonly HairStyleMenuEntry[] = [
   {
     id: "straight-shoulder-side-part",
@@ -88,6 +93,7 @@ export const HAIR_STYLE_MENU: readonly HairStyleMenuEntry[] = [
     lengthClass: "long",
     physics: true,
     offeredTo: ["adult-female", "girl"],
+    notOffered: { girl: GATHERED_CHILD_REASON, boy: GATHERED_CHILD_REASON },
   },
   {
     id: "ponytail-mid",
@@ -96,6 +102,7 @@ export const HAIR_STYLE_MENU: readonly HairStyleMenuEntry[] = [
     lengthClass: "long",
     physics: true,
     offeredTo: ["adult-female", "adult-male", "girl", "boy"],
+    notOffered: { girl: GATHERED_CHILD_REASON, boy: GATHERED_CHILD_REASON },
   },
   {
     id: "ponytail-low",
@@ -104,6 +111,7 @@ export const HAIR_STYLE_MENU: readonly HairStyleMenuEntry[] = [
     lengthClass: "long",
     physics: true,
     offeredTo: ["adult-female", "adult-male", "girl", "boy"],
+    notOffered: { girl: GATHERED_CHILD_REASON, boy: GATHERED_CHILD_REASON },
   },
   {
     id: "bun-high",
@@ -112,6 +120,7 @@ export const HAIR_STYLE_MENU: readonly HairStyleMenuEntry[] = [
     lengthClass: "long",
     physics: true,
     offeredTo: ["adult-female", "adult-male", "girl"],
+    notOffered: { girl: GATHERED_CHILD_REASON, boy: GATHERED_CHILD_REASON },
   },
   {
     id: "bun-mid",
@@ -120,6 +129,7 @@ export const HAIR_STYLE_MENU: readonly HairStyleMenuEntry[] = [
     lengthClass: "long",
     physics: true,
     offeredTo: ["adult-female", "adult-male", "girl", "boy"],
+    notOffered: { girl: GATHERED_CHILD_REASON, boy: GATHERED_CHILD_REASON },
   },
   {
     id: "bun-low",
@@ -128,6 +138,7 @@ export const HAIR_STYLE_MENU: readonly HairStyleMenuEntry[] = [
     lengthClass: "long",
     physics: true,
     offeredTo: ["adult-female", "adult-male", "girl", "boy"],
+    notOffered: { girl: GATHERED_CHILD_REASON, boy: GATHERED_CHILD_REASON },
   },
 ];
 
