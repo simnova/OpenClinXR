@@ -960,6 +960,39 @@ describe("NewCaseFlow", () => {
     expect(within(learnerPreview).queryByText(/chosen at random/)).not.toBeInTheDocument();
   }, 60_000);
 
+  it("changing the age across the border clears answers that no longer fit, both ways (U9b)", async () => {
+    renderFlow(fakeClient());
+    await fillStep1();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fillStep2();
+
+    await selectAppearanceOption("Sex", /^Female$/);
+    await selectAppearanceOption("Build", /^Average$/);
+    await selectAppearanceOption("Clothes", /hospital gown/);
+    await selectAppearanceOption("Hair style", /^Bob$/);
+    await selectAppearanceOption("Skin tone", /^Medium warm$/);
+    fireEvent.change(screen.getByLabelText("Height"), { target: { value: "168" } });
+    expect(screen.queryByText("Some answers were cleared because the age changed.")).not.toBeInTheDocument();
+
+    // 62 -> 8: sex and build plain answers stay; clothes, height, skin tone
+    // and the adult bob no longer fit a child and are cleared.
+    fireEvent.change(screen.getByLabelText("Age"), { target: { value: "8" } });
+    expect(screen.getByText("Some answers were cleared because the age changed.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Sex").closest(".ant-select")).toHaveTextContent("Female");
+    expect(screen.getByLabelText("Build").closest(".ant-select")).toHaveTextContent("Average");
+    expect(screen.getByLabelText("Clothes").closest(".ant-select")).not.toHaveTextContent("hospital gown");
+    expect(screen.getByLabelText("Height")).toHaveValue("");
+
+    // Child answers entered at 8, then 8 -> 62 clears the child-only ones.
+    fireEvent.change(screen.getByLabelText("Height"), { target: { value: "125" } });
+    await selectAppearanceOption("Clothes", /exam t-shirt/);
+    fireEvent.change(screen.getByLabelText("Age"), { target: { value: "62" } });
+    expect(screen.getByText("Some answers were cleared because the age changed.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Sex").closest(".ant-select")).toHaveTextContent("Female");
+    expect(screen.getByLabelText("Height")).toHaveValue("");
+    expect(screen.getByLabelText("Clothes").closest(".ant-select")).not.toHaveTextContent("exam t-shirt");
+  }, 60_000);
+
   it("saving with appearance left open still works and names what is missing (U9)", async () => {
     const client = fakeClient();
     renderFlow(client);

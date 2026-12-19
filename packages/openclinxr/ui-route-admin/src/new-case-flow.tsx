@@ -31,6 +31,7 @@ import {
   PATIENT_HAIR_COLOR_OPTIONS,
   PATIENT_HAIR_STYLE_OPTIONS,
   PATIENT_SKIN_TONE_OPTIONS,
+  reconcileAppearanceForAgeChange,
   type AppearanceBuildAnswer,
   type AppearanceClothesAnswer,
   type AppearanceSexAnswer,
@@ -403,6 +404,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
   const [draftsError, setDraftsError] = useState<string | null>(null);
   const [openDraftId, setOpenDraftId] = useState<string | undefined>(undefined);
   const [pendingConfirmation, setPendingConfirmation] = useState<PendingConfirmation | null>(null);
+  const [ageClearedNotice, setAgeClearedNotice] = useState(false);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   // The loaded case is the base every save edits; null means a brand-new case.
   const [loadedScenario, setLoadedScenario] = useState<Scenario | null>(() => initialScenario ?? null);
@@ -577,6 +579,37 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
 
   const update = (patch: Partial<FlowAnswers>) => setAnswers((current) => ({ ...current, ...patch }));
 
+  // U9b item 2: the age alone decides child or adult. Crossing the border
+  // (or adding an age) clears plain answers that no longer fit; sex and
+  // build plain answers stay and their stored tokens are re-derived at save.
+  const updateAge = (nextAge: number | undefined) => {
+    const reconciled = reconcileAppearanceForAgeChange(answers.age, nextAge, {
+      sex: answers.appearanceSex,
+      build: answers.appearanceBuild,
+      skinTone: answers.skinTone,
+      hairColor: answers.hairColor,
+      hairStyle: answers.hairStyle,
+      heightCm: answers.heightCm,
+      clothes: answers.clothes,
+      skinToneChosenAtRandom: answers.skinToneChosenAtRandom,
+    });
+    setAgeClearedNotice(reconciled.clearedFields.length > 0);
+    const fitted = reconciled.appearance;
+    setAnswers((current) => ({
+      ...current,
+      age: nextAge,
+      appearanceSex: fitted.sex,
+      appearanceBuild: fitted.build,
+      skinTone: fitted.skinTone,
+      hairColor: fitted.hairColor,
+      hairStyle: fitted.hairStyle,
+      heightCm: fitted.heightCm,
+      clothes: fitted.clothes,
+      skinToneChosenAtRandom:
+        fitted.skinTone === undefined ? false : current.skinToneChosenAtRandom,
+    }));
+  };
+
   // U9: fill every still-empty appearance answer from the scenario-id seed.
   // Answers already given are never overwritten, and the choices fit the
   // age already entered (see fillAppearanceAnswersFromSeed).
@@ -632,6 +665,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
     setScenarioId(scenario.scenarioId);
     setSavedScenario(null);
     setSaveError(null);
+    setAgeClearedNotice(false);
     setAttempted([false, false, false, false]);
     setStep(0);
   };
@@ -645,6 +679,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
     setScenarioId(generateNewCaseScenarioId(""));
     setSavedScenario(null);
     setSaveError(null);
+    setAgeClearedNotice(false);
     setAttempted([false, false, false, false]);
     setStep(0);
   };
@@ -800,6 +835,11 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
     }
   };
 
+  const loadedChildSexOpen =
+    answers.appearanceSex === undefined &&
+    ((loadedScenario?.actors.find((actor) => actor.role === "patient")?.phenotype as unknown as
+      | Record<string, unknown>
+      | undefined)?.["gender_presentation"] as string | undefined)?.trim().toLowerCase() === "child";
   const roomFact = roomFactLine(answers.environmentId);
   const stepTitles = ["Why this case", "The patient", "Clinical details", "Check and save"];
 
@@ -1013,13 +1053,18 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
                   min={0}
                   max={130}
                   value={answers.age ?? null}
-                  onChange={(value) => update({ age: typeof value === "number" ? value : undefined })}
+                  onChange={(value) => updateAge(typeof value === "number" ? value : undefined)}
                   placeholder="Age in years, if it matters for this case"
                   style={{ width: "100%", maxWidth: 320 }}
                 />
                 <Typography.Text type="secondary" className="new-case-help">
                   Optional.
                 </Typography.Text>
+                {ageClearedNotice ? (
+                  <Typography.Text type="warning" role="status" className="new-case-help">
+                    Some answers were cleared because the age changed.
+                  </Typography.Text>
+                ) : null}
               </div>
 
               <section aria-label="What the patient looks like" className="new-case-appearance">
@@ -1046,6 +1091,11 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
                       options={[...APPEARANCE_SEX_OPTIONS]}
                       onChange={(value: AppearanceSexAnswer | undefined) => update({ appearanceSex: value })}
                     />
+                    {loadedChildSexOpen ? (
+                      <Typography.Text type="secondary" className="new-case-help">
+                        Sex is still open for this case.
+                      </Typography.Text>
+                    ) : null}
                   </div>
 
                   <div className="new-case-field">

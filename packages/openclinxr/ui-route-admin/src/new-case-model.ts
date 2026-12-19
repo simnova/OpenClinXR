@@ -442,6 +442,110 @@ export const APPEARANCE_CLOTHES_OPTIONS: ReadonlyArray<{ value: AppearanceClothe
   { value: "casual", label: "Casual top and cardigan" },
 ];
 
+/** Plausible height ranges per band (cm); a height outside the range for the
+ *  entered age no longer fits and is cleared when the age crosses the border. */
+export const CHILD_HEIGHT_RANGE_CM: readonly [number, number] = [85, 160];
+export const ADULT_HEIGHT_RANGE_CM: readonly [number, number] = [140, 210];
+
+const CHILD_SKIN_TONES: readonly string[] = ["warm_light_child", "warm_light"];
+const ADULT_SKIN_TONES: readonly string[] = ["warm_light", "warm_medium", "medium_warm", "deep_warm"];
+
+const FEMALE_HAIR_STYLES = [
+  "toigo_blunt_bob_with_bangs",
+  "toigo_blunt_bob",
+  "toigo_curled_under_bob_with_bangs",
+  "toigo_curled_under_bob",
+] as const;
+const MALE_HAIR_STYLES = ["mhair02", "cortu_short_messy_hair"] as const;
+/** Child girls take the bob-with-bangs styles (subset of the female styles). */
+const CHILD_HAIR_STYLES = ["toigo_curled_under_bob_with_bangs", "toigo_blunt_bob_with_bangs"] as const;
+
+function hairStyleFitsAgeBand(
+  style: string,
+  sex: AppearanceSexAnswer | undefined,
+  band: AppearanceAgeBand,
+): boolean {
+  if (band === "unknown") {
+    return true;
+  }
+  if (sex === "female") {
+    return (band === "child" ? CHILD_HAIR_STYLES : FEMALE_HAIR_STYLES).includes(style as never);
+  }
+  if (sex === "male") {
+    return (MALE_HAIR_STYLES as readonly string[]).includes(style);
+  }
+  return band === "child"
+    ? ([...CHILD_HAIR_STYLES, ...MALE_HAIR_STYLES] as readonly string[]).includes(style)
+    : PATIENT_HAIR_STYLE_OPTIONS.some((option) => option.value === style);
+}
+
+function heightFitsAgeBand(heightCm: number, band: AppearanceAgeBand): boolean {
+  if (band === "unknown") {
+    return true;
+  }
+  const [min, max] = band === "child" ? CHILD_HEIGHT_RANGE_CM : ADULT_HEIGHT_RANGE_CM;
+  return heightCm >= min && heightCm <= max;
+}
+
+export type AppearanceAnswerField = "sex" | "build" | "skinTone" | "hairColor" | "hairStyle" | "heightCm" | "clothes";
+
+/**
+ * U9b item 2: fit plain appearance answers to an age. The age alone decides
+ * child or adult. Sex and build plain answers always still make sense (their
+ * stored tokens are re-derived at save); skin tone, hair style, height and
+ * clothes that no longer fit the band are cleared and named in clearedFields.
+ */
+export function fitAppearanceAnswersToAge(
+  appearance: NewCaseAppearanceAnswers,
+  age: number | undefined,
+): { appearance: NewCaseAppearanceAnswers; clearedFields: AppearanceAnswerField[] } {
+  const band = appearanceAgeBand(age);
+  const fitted: NewCaseAppearanceAnswers = { ...appearance };
+  const clearedFields: AppearanceAnswerField[] = [];
+  if (band === "unknown") {
+    return { appearance: fitted, clearedFields };
+  }
+  const allowedSkin = band === "child" ? CHILD_SKIN_TONES : ADULT_SKIN_TONES;
+  if (fitted.skinTone !== undefined && !allowedSkin.includes(fitted.skinTone)) {
+    fitted.skinTone = undefined;
+    clearedFields.push("skinTone");
+  }
+  if (fitted.hairStyle !== undefined && !hairStyleFitsAgeBand(fitted.hairStyle, fitted.sex, band)) {
+    fitted.hairStyle = undefined;
+    clearedFields.push("hairStyle");
+  }
+  if (fitted.heightCm !== undefined && !heightFitsAgeBand(fitted.heightCm, band)) {
+    fitted.heightCm = undefined;
+    clearedFields.push("heightCm");
+  }
+  if (
+    fitted.clothes !== undefined &&
+    ((band === "child" && fitted.clothes === "gown") || (band === "adult" && fitted.clothes === "exam_tshirt"))
+  ) {
+    fitted.clothes = undefined;
+    clearedFields.push("clothes");
+  }
+  return { appearance: fitted, clearedFields };
+}
+
+/**
+ * Reconcile plain answers after an age change. A band change includes adding
+ * an age where none was (unknown -> child/adult); within one band, or when
+ * the age is cleared to unknown, nothing is cleared.
+ */
+export function reconcileAppearanceForAgeChange(
+  previousAge: number | undefined,
+  nextAge: number | undefined,
+  appearance: NewCaseAppearanceAnswers,
+): { appearance: NewCaseAppearanceAnswers; clearedFields: AppearanceAnswerField[]; bandChanged: boolean } {
+  const bandChanged = appearanceAgeBand(previousAge) !== appearanceAgeBand(nextAge);
+  if (!bandChanged) {
+    return { appearance: { ...appearance }, clearedFields: [], bandChanged: false };
+  }
+  const fitted = fitAppearanceAnswersToAge(appearance, nextAge);
+  return { ...fitted, bandChanged: true };
+}
+
 /** Authored bank bundles: clothing_style + garmentLayers per clothes answer. */
 const CLOTHES_BUNDLES: Record<AppearanceClothesAnswer, { clothingStyle: string; garmentLayers: string[] }> = {
   gown: { clothingStyle: "clinical_exam_tshirt_chest_pain", garmentLayers: ["hospital_gown"] },
@@ -809,15 +913,6 @@ function seededPick<T>(scenarioId: string, field: string, options: readonly T[])
 const ADULT_HEIGHTS_CM = [166, 172, 176, 178] as const;
 const CHILD_HEIGHTS_CM = [125] as const;
 
-const FEMALE_HAIR_STYLES = [
-  "toigo_blunt_bob_with_bangs",
-  "toigo_blunt_bob",
-  "toigo_curled_under_bob_with_bangs",
-  "toigo_curled_under_bob",
-] as const;
-const MALE_HAIR_STYLES = ["mhair02", "cortu_short_messy_hair"] as const;
-const CHILD_HAIR_STYLES = ["toigo_curled_under_bob_with_bangs", "toigo_blunt_bob_with_bangs"] as const;
-
 /**
  * "Choose the rest for me": fill every EMPTY appearance answer from the
  * scenario-id seed. Existing answers are never overwritten, choices fit the
@@ -882,6 +977,8 @@ function phenotypeFromAppearanceAnswers(
   if (typeof age === "number" && Number.isFinite(age)) {
     phenotype["age"] = age;
   }
+  // U9b: answers that no longer fit the age band are not stored at all.
+  appearance = fitAppearanceAnswersToAge(appearance, age).appearance;
   const sex = appearance.sex;
   if (sex !== undefined) {
     phenotype["gender_presentation"] = canonicalGenderPresentation(sex, age);
@@ -1053,7 +1150,9 @@ const SHOWN_APPEARANCE_KEYS = [
  * verbatim when the answer is empty, so reopening and saving unchanged
  * keeps every field; a token the screen DOES show is cleared when its
  * answer is cleared, and kept verbatim (never re-canonicalised) while its
- * answer is unchanged. Fields the screen does not show are never touched.
+ * answer is unchanged — unless it no longer fits the resolved age band, in
+ * which case U9b re-derives or clears it (see the post-fit below). Fields
+ * the screen does not show are never touched.
  */
 function applyAppearanceToPhenotype(
   basePhenotype: Record<string, unknown>,
@@ -1147,6 +1246,77 @@ function applyAppearanceToPhenotype(
     const sexForProfile = appearance.sex ?? baseSex;
     if (sexForProfile !== undefined || appearanceAgeBand(resolvedAge) !== "unknown") {
       record["body_profile"] = canonicalBodyProfile(resolvedAge, sexForProfile);
+    }
+  }
+
+  // U9b item 2: the age alone decides the band. Tokens that mismatch the
+  // resolved age are re-derived from the plain answers (Female stays Female,
+  // Average stays Average); known answers that no longer fit are cleared.
+  // Unknown stored tokens the screen cannot show are left alone.
+  const resolvedBand = appearanceAgeBand(resolvedAge);
+  if (resolvedBand !== "unknown") {
+    const plainSex = appearance.sex ?? baseSex;
+    const genderToken = record["gender_presentation"];
+    if (typeof genderToken === "string" && plainSex !== undefined) {
+      const lowered = genderToken.trim().toLowerCase();
+      const wrongPrefix = resolvedBand === "child" ? "adult_" : "child_";
+      if (lowered.startsWith(wrongPrefix)) {
+        record["gender_presentation"] = canonicalGenderPresentation(plainSex, resolvedAge);
+      }
+    }
+    const plainBuild = appearance.build ?? baseBuild;
+    const buildToken = record["build"];
+    if (typeof buildToken === "string" && plainBuild !== undefined) {
+      const lowered = buildToken.trim().toLowerCase();
+      if (
+        (resolvedBand === "child" && lowered.endsWith("_adult")) ||
+        (resolvedBand === "adult" && lowered.endsWith("_child"))
+      ) {
+        record["build"] = canonicalBuild(plainBuild, resolvedAge);
+      }
+    }
+    const profile = record["body_profile"];
+    if (typeof profile === "string") {
+      if (resolvedBand === "child" && profile.startsWith("adult_")) {
+        record["body_profile"] = "pediatric_school_age";
+      } else if (resolvedBand === "adult" && profile === "pediatric_school_age") {
+        record["body_profile"] = "adult_standard";
+      }
+    }
+    const currentHeight = record["height_cm"];
+    if (typeof currentHeight === "number" && !heightFitsAgeBand(currentHeight, resolvedBand)) {
+      delete record["height_cm"];
+    }
+    const layers = Array.isArray(record["garmentLayers"])
+      ? record["garmentLayers"].filter((layer): layer is string => typeof layer === "string")
+      : [];
+    const currentClothes =
+      clothesAnswerOfStyle(record["clothing_style"]) ??
+      (layers.includes("hospital_gown")
+        ? "gown"
+        : layers.includes("short_sleeve_exam_tshirt")
+          ? "exam_tshirt"
+          : layers.includes("casual_top")
+            ? "casual"
+            : undefined);
+    if (
+      currentClothes !== undefined &&
+      ((resolvedBand === "child" && currentClothes === "gown") ||
+        (resolvedBand === "adult" && currentClothes === "exam_tshirt"))
+    ) {
+      delete record["clothing_style"];
+      delete record["garmentLayers"];
+    }
+    const knownSkin = knownOptionValue(PATIENT_SKIN_TONE_OPTIONS, record["skin_tone"]);
+    const allowedSkin = resolvedBand === "child" ? CHILD_SKIN_TONES : ADULT_SKIN_TONES;
+    if (knownSkin !== undefined && !allowedSkin.includes(knownSkin)) {
+      delete record["skin_tone"];
+      delete record["skin_tone_selection_seed"];
+      delete record["skin_tone_selection_note"];
+    }
+    const knownHairStyle = knownOptionValue(PATIENT_HAIR_STYLE_OPTIONS, record["hair_style"]);
+    if (knownHairStyle !== undefined && !hairStyleFitsAgeBand(knownHairStyle, plainSex, resolvedBand)) {
+      delete record["hair_style"];
     }
   }
 

@@ -16,6 +16,7 @@ import {
   listMissingNewCaseRequirements,
   NEW_CASE_OPENING_TRACE_TAG,
   type NewCaseAnswers,
+  reconcileAppearanceForAgeChange,
   reconcileGoodPerformanceRubric,
 } from "./new-case-model.js";
 
@@ -763,6 +764,166 @@ describe("new case model", () => {
     >;
     expect(childPatient["body_profile"]).toBe("pediatric_school_age");
     expect(childPatient["age"]).toBe(10);
+  });
+
+  // U9b item 2 — the age alone decides child or adult. Crossing the border
+  // (in either direction, or adding an age) re-derives sex/build/body-profile
+  // tokens from the plain answers that still make sense, and clears the
+  // answers that no longer fit (clothes, height, skin tone, hair style).
+  const adultAppearance = {
+    sex: "female",
+    build: "average",
+    skinTone: "warm_medium",
+    hairColor: "dark_brown",
+    hairStyle: "toigo_blunt_bob",
+    heightCm: 168,
+    clothes: "gown",
+  } as const;
+  const childAppearance = {
+    sex: "female",
+    build: "average",
+    skinTone: "warm_light_child",
+    hairColor: "dark_brown",
+    hairStyle: "toigo_blunt_bob_with_bangs",
+    heightCm: 125,
+    clothes: "exam_tshirt",
+  } as const;
+
+  it("reconciles every appearance field across the age border, both ways and from empty (U9b)", () => {
+    const toChild = reconcileAppearanceForAgeChange(62, 8, { ...adultAppearance });
+    expect(toChild.bandChanged).toBe(true);
+    expect(toChild.clearedFields).toEqual(["skinTone", "hairStyle", "heightCm", "clothes"]);
+    expect(toChild.appearance).toEqual({
+      sex: "female",
+      build: "average",
+      hairColor: "dark_brown",
+    });
+
+    const toAdult = reconcileAppearanceForAgeChange(8, 62, { ...childAppearance });
+    expect(toAdult.bandChanged).toBe(true);
+    expect(toAdult.clearedFields).toEqual(["skinTone", "heightCm", "clothes"]);
+    expect(toAdult.appearance).toEqual({
+      sex: "female",
+      build: "average",
+      hairColor: "dark_brown",
+      hairStyle: "toigo_blunt_bob_with_bangs",
+    });
+
+    const fromEmpty = reconcileAppearanceForAgeChange(undefined, 8, { ...adultAppearance });
+    expect(fromEmpty.bandChanged).toBe(true);
+    expect(fromEmpty.clearedFields).toEqual(["skinTone", "hairStyle", "heightCm", "clothes"]);
+    expect(fromEmpty.appearance).toEqual(toChild.appearance);
+
+    const sameBand = reconcileAppearanceForAgeChange(62, 70, { ...adultAppearance });
+    expect(sameBand.bandChanged).toBe(false);
+    expect(sameBand.clearedFields).toEqual([]);
+    expect(sameBand.appearance).toEqual({ ...adultAppearance });
+  });
+
+  it("a child age never stores the adult gown bundle, adult height, or adult tokens (U9b)", () => {
+    const scenario = buildNewCaseScenario(
+      { ...completeAnswers, age: 8, appearance: { ...adultAppearance } },
+      { randomSuffix: "abc12345" },
+    );
+    const phenotype = scenario.actors[0]?.phenotype as unknown as Record<string, unknown>;
+    expect(phenotype["gender_presentation"]).toBe("child_female");
+    expect(phenotype["build"]).toBe("average_child");
+    expect(phenotype["body_profile"]).toBe("pediatric_school_age");
+    expect(phenotype["clothing_style"]).toBeUndefined();
+    expect(phenotype["garmentLayers"]).toBeUndefined();
+    expect(phenotype["height_cm"]).toBeUndefined();
+    expect(phenotype["skin_tone"]).toBeUndefined();
+    expect(phenotype["hair_style"]).toBeUndefined();
+    expect(phenotype["hair_color"]).toBe("dark_brown");
+    expect(validateScenario(scenario)).toEqual({ ok: true });
+  });
+
+  it("a 62-year-old never stores the pediatric profile, 125 cm, or a child clothes bundle (U9b)", () => {
+    const scenario = buildNewCaseScenario(
+      { ...completeAnswers, age: 62, appearance: { ...childAppearance } },
+      { randomSuffix: "abc12345" },
+    );
+    const phenotype = scenario.actors[0]?.phenotype as unknown as Record<string, unknown>;
+    expect(phenotype["gender_presentation"]).toBe("adult_female");
+    expect(phenotype["build"]).toBe("average_adult");
+    expect(phenotype["body_profile"]).toBe("adult_standard");
+    expect(phenotype["clothing_style"]).toBeUndefined();
+    expect(phenotype["garmentLayers"]).toBeUndefined();
+    expect(phenotype["height_cm"]).toBeUndefined();
+    expect(phenotype["skin_tone"]).toBeUndefined();
+    expect(phenotype["hair_style"]).toBe("toigo_blunt_bob_with_bangs");
+  });
+
+  it("editing a loaded adult case down to a child age re-derives tokens and clears the rest (U9b)", () => {
+    const loaded = loadedEdDraft();
+    const patient = loaded.actors.find((actor) => actor.role === "patient");
+    const edited = applyNewCaseAnswersToScenario(loaded, {
+      ...answersFromLoaded(loaded, { age: 10 }),
+      appearance: appearanceAnswersOfPhenotype(patient?.phenotype),
+    });
+    const phenotype = edited.actors.find((actor) => actor.role === "patient")?.phenotype as unknown as Record<
+      string,
+      unknown
+    >;
+    expect(phenotype["age"]).toBe(10);
+    expect(phenotype["gender_presentation"]).toBe("child_male");
+    expect(phenotype["build"]).toBe("average_child");
+    expect(phenotype["body_profile"]).toBe("pediatric_school_age");
+    expect(phenotype["height_cm"]).toBeUndefined();
+    expect(phenotype["clothing_style"]).toBeUndefined();
+    expect(phenotype["garmentLayers"]).toBeUndefined();
+    expect(phenotype["skin_tone"]).toBeUndefined();
+  });
+
+  it("editing a loaded case with no age to age 8 fits every field to a child (U9b)", () => {
+    const loaded = loadedEdDraft();
+    const noAge: Scenario = {
+      ...loaded,
+      actors: loaded.actors.map((actor) =>
+        actor.role === "patient" && actor.phenotype
+          ? { ...actor, phenotype: { ...actor.phenotype, age: undefined } }
+          : actor,
+      ),
+    };
+    const patient = noAge.actors.find((actor) => actor.role === "patient");
+    const edited = applyNewCaseAnswersToScenario(noAge, {
+      ...answersFromLoaded(noAge, { age: 8 }),
+      appearance: appearanceAnswersOfPhenotype(patient?.phenotype),
+    });
+    const phenotype = edited.actors.find((actor) => actor.role === "patient")?.phenotype as unknown as Record<
+      string,
+      unknown
+    >;
+    expect(phenotype["gender_presentation"]).toBe("child_male");
+    expect(phenotype["build"]).toBe("average_child");
+    expect(phenotype["body_profile"]).toBe("pediatric_school_age");
+    expect(phenotype["height_cm"]).toBeUndefined();
+    expect(phenotype["clothing_style"]).toBeUndefined();
+    expect(phenotype["skin_tone"]).toBeUndefined();
+  });
+
+  it("editing a loaded child case up to 62 re-derives tokens and clears child-only answers (U9b)", () => {
+    const child = buildNewCaseScenario(
+      { ...completeAnswers, age: 8, appearance: { ...childAppearance } },
+      { scenarioId: "child_case_62_v1" },
+    );
+    const patient = child.actors[0];
+    const edited = applyNewCaseAnswersToScenario(child, {
+      ...completeAnswers,
+      age: 62,
+      appearance: appearanceAnswersOfPhenotype(patient?.phenotype),
+    });
+    const phenotype = edited.actors.find((actor) => actor.role === "patient")?.phenotype as unknown as Record<
+      string,
+      unknown
+    >;
+    expect(phenotype["gender_presentation"]).toBe("adult_female");
+    expect(phenotype["build"]).toBe("average_adult");
+    expect(phenotype["body_profile"]).toBe("adult_standard");
+    expect(phenotype["height_cm"]).toBeUndefined();
+    expect(phenotype["clothing_style"]).toBeUndefined();
+    expect(phenotype["skin_tone"]).toBeUndefined();
+    expect(phenotype["hair_style"]).toBe("toigo_blunt_bob_with_bangs");
   });
 
   it("reports only the items still missing for a partial case", () => {
