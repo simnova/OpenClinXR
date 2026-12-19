@@ -323,6 +323,125 @@ describe("new case model", () => {
     expect(editedPatient?.ttsVoice).toBe(patient?.ttsVoice);
   });
 
+  const FULL_CLINICAL = {
+    history: ["Wheeze overnight; blue inhaler not helping", ""],
+    medications: ["Salbutamol reliever, used twice last night"],
+    allergies: ["Penicillin — rash"],
+    initialVitals: { systolicMmHg: 138, diastolicMmHg: 84, heartRateBpm: 112, respiratoryRateBpm: 26, temperatureC: 37.8, spo2Percent: 92 },
+    examination: ["Fine crackles at both bases"],
+    investigations: ["ECG requested — sinus tachycardia"],
+  } as const;
+
+  it("builds the clinical block from plain answers, cleaned, and it validates", () => {
+    const scenario = buildNewCaseScenario(
+      { ...completeAnswers, clinical: FULL_CLINICAL },
+      { randomSuffix: "abc12345" },
+    );
+    expect(validateScenario(scenario)).toEqual({ ok: true });
+    expect(scenario.clinical?.history).toEqual(["Wheeze overnight; blue inhaler not helping"]);
+    expect(scenario.clinical?.medications).toEqual(["Salbutamol reliever, used twice last night"]);
+    expect(scenario.clinical?.allergies).toEqual(["Penicillin — rash"]);
+    expect(scenario.clinical?.initialVitals).toEqual({
+      systolicMmHg: 138, diastolicMmHg: 84, heartRateBpm: 112, respiratoryRateBpm: 26, temperatureC: 37.8, spo2Percent: 92,
+    });
+    expect(scenario.clinical?.examination).toEqual(["Fine crackles at both bases"]);
+    expect(scenario.clinical?.investigations).toEqual(["ECG requested — sinus tachycardia"]);
+  });
+
+  it("omits the clinical block entirely when nothing clinical was written", () => {
+    const scenario = buildNewCaseScenario(
+      { ...completeAnswers, clinical: { history: ["", "  "], initialVitals: {} } },
+      { randomSuffix: "abc12345" },
+    );
+    expect(scenario.clinical).toBeUndefined();
+    expect(validateScenario(scenario)).toEqual({ ok: true });
+  });
+
+  it("turns each good-performance line into a manual rubric row with a stable id and no tags", () => {
+    const scenario = buildNewCaseScenario(
+      {
+        ...completeAnswers,
+        goodPerformance: ["Ask about inhaler use and triggers", "Request an ECG urgently", "Ask about inhaler use and triggers"],
+      },
+      { randomSuffix: "abc12345" },
+    );
+    expect(validateScenario(scenario)).toEqual({ ok: true });
+    const manual = scenario.reviewRubric.filter((row) => row.rubricId.startsWith("good_performance_"));
+    expect(manual).toEqual([
+      { rubricId: "good_performance_ask_about_inhaler_use_and_triggers", label: "Ask about inhaler use and triggers", requiredTraceTags: [] },
+      { rubricId: "good_performance_request_an_ecg_urgently", label: "Request an ECG urgently", requiredTraceTags: [] },
+      { rubricId: "good_performance_ask_about_inhaler_use_and_triggers_2", label: "Ask about inhaler use and triggers", requiredTraceTags: [] },
+    ]);
+    // Free text never becomes a required or safety-critical tag.
+    expect(scenario.requiredTraceTags).toEqual([NEW_CASE_OPENING_TRACE_TAG]);
+    expect(scenario.governance.safetyCriticalTraceTags).toEqual([NEW_CASE_OPENING_TRACE_TAG]);
+  });
+
+  it("editing a reopened case writes and clears the clinical block exactly", () => {
+    const loaded = loadedEdDraft();
+    const edited = applyNewCaseAnswersToScenario(
+      loaded,
+      answersFromLoaded(loaded, { clinical: FULL_CLINICAL }),
+    );
+    expect(validateScenario(edited)).toEqual({ ok: true });
+    expect(edited.clinical?.initialVitals?.heartRateBpm).toBe(112);
+
+    const cleared = applyNewCaseAnswersToScenario(edited, answersFromLoaded(edited, { clinical: {} }));
+    expect(cleared.clinical).toBeUndefined();
+    expect(validateScenario(cleared)).toEqual({ ok: true });
+  });
+
+  it("an edit that omits clinical and good performance leaves the loaded block and rubric untouched", () => {
+    const loaded = loadedEdDraft();
+    const withClinical: Scenario = { ...loaded, clinical: { history: ["Wheeze overnight"] } };
+    const edited = applyNewCaseAnswersToScenario(
+      withClinical,
+      answersFromLoaded(withClinical, { title: "Only the title changed" }),
+    );
+    expect(edited.clinical).toEqual({ history: ["Wheeze overnight"] });
+    expect(edited.reviewRubric).toEqual(loaded.reviewRubric);
+  });
+
+  it("good-performance reconciliation keeps loaded ids and tags, edits labels, removes and appends", () => {
+    const loaded = loadedEdDraft();
+    const lines = [
+      // Unchanged lines keep their loaded rows exactly.
+      loaded.reviewRubric[0]?.label as string,
+      // Edited line (was urgent_recognition) keeps id + tags, new label.
+      "Recognise possible ACS and escalate immediately",
+      loaded.reviewRubric[2]?.label as string,
+      loaded.reviewRubric[3]?.label as string,
+      // New line mints a manual row with no tags.
+      "Explain the plan to the family in plain words",
+    ];
+    const edited = applyNewCaseAnswersToScenario(
+      loaded,
+      answersFromLoaded(loaded, { goodPerformance: lines }),
+    );
+    expect(validateScenario(edited)).toEqual({ ok: true });
+    expect(edited.reviewRubric).toEqual([
+      loaded.reviewRubric[0],
+      { ...loaded.reviewRubric[1], label: "Recognise possible ACS and escalate immediately" },
+      loaded.reviewRubric[2],
+      loaded.reviewRubric[3],
+      {
+        rubricId: "good_performance_explain_the_plan_to_the_family_in_plain_words",
+        label: "Explain the plan to the family in plain words",
+        requiredTraceTags: [],
+      },
+    ]);
+
+    // A line the author removed removes its row; the kept row is untouched.
+    const removed = applyNewCaseAnswersToScenario(
+      loaded,
+      answersFromLoaded(loaded, { goodPerformance: [loaded.reviewRubric[0]?.label as string] }),
+    );
+    expect(removed.reviewRubric).toEqual([loaded.reviewRubric[0]]);
+    // Safety-critical and required tags are never touched by free text.
+    expect(edited.requiredTraceTags).toEqual(loaded.requiredTraceTags);
+    expect(edited.governance.safetyCriticalTraceTags).toEqual(loaded.governance.safetyCriticalTraceTags);
+  });
+
   it("reports only the items still missing for a partial case", () => {
     const scenario = buildNewCaseScenario(
       { ...completeAnswers, clinicalObjectives: [], openingSentence: " " },

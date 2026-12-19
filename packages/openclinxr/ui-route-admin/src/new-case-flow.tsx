@@ -3,6 +3,7 @@ import {
   buildDynamicEncounterFactoryPlanningProjection,
   createLearnerScenarioView,
 } from "@openclinxr/scenario-fixtures";
+import { clinicalInitialVitalsText } from "@openclinxr/scenario-fixtures/scenario-bank";
 import type { Scenario } from "@openclinxr/shared-schemas";
 import { Alert, Button, Card, Input, InputNumber, Modal, Select, Space, Steps, Typography } from "antd";
 import { type ReactElement, useEffect, useMemo, useRef, useState } from "react";
@@ -15,6 +16,7 @@ import {
   buildNewCaseScenario,
   caseNeedsNewDraftVersion,
   generateNewCaseScenarioId,
+  goodPerformanceLinesOf,
   listMissingNewCaseRequirements,
   NEW_CASE_PLACEHOLDER_PATIENT_NAME,
   NEW_CASE_PLACEHOLDER_TITLE,
@@ -37,6 +39,7 @@ export type NewCaseFlowProps = {
 type FlowAnswers = {
   title: string;
   objectives: string[];
+  goodPerformanceText: string;
   environmentId: string | undefined;
   patientName: string;
   age: number | undefined;
@@ -44,7 +47,35 @@ type FlowAnswers = {
   openingSentence: string;
   hiddenFacts: string[];
   equipment: string[];
+  clinicalHistoryText: string;
+  clinicalMedicationsText: string;
+  clinicalAllergiesText: string;
+  clinicalExaminationText: string;
+  clinicalInvestigationsText: string;
+  initialVitals: {
+    systolicMmHg: number | undefined;
+    diastolicMmHg: number | undefined;
+    heartRateBpm: number | undefined;
+    respiratoryRateBpm: number | undefined;
+    temperatureC: number | undefined;
+    spo2Percent: number | undefined;
+  };
 };
+
+type ClinicalTextField =
+  | "clinicalHistoryText"
+  | "clinicalMedicationsText"
+  | "clinicalAllergiesText"
+  | "clinicalExaminationText"
+  | "clinicalInvestigationsText";
+
+function linesFromText(text: string): string[] {
+  return text.split("\n").map((line) => line.trim()).filter((line) => line.length > 0);
+}
+
+function textFromLines(lines: readonly string[] | undefined): string {
+  return (lines ?? []).join("\n");
+}
 
 type MissingField = { label: string; step: number; fieldId: string };
 
@@ -143,6 +174,7 @@ function blankAnswers(): FlowAnswers {
   return {
     title: "",
     objectives: [""],
+    goodPerformanceText: "",
     environmentId: undefined,
     patientName: "",
     age: undefined,
@@ -150,6 +182,19 @@ function blankAnswers(): FlowAnswers {
     openingSentence: "",
     hiddenFacts: [""],
     equipment: [],
+    clinicalHistoryText: "",
+    clinicalMedicationsText: "",
+    clinicalAllergiesText: "",
+    clinicalExaminationText: "",
+    clinicalInvestigationsText: "",
+    initialVitals: {
+      systolicMmHg: undefined,
+      diastolicMmHg: undefined,
+      heartRateBpm: undefined,
+      respiratoryRateBpm: undefined,
+      temperatureC: undefined,
+      spo2Percent: undefined,
+    },
   };
 }
 
@@ -158,9 +203,11 @@ function answersFromScenario(scenario: Scenario): FlowAnswers {
   // The patient is the actor with role patient, wherever they sit in the cast.
   const patient = values.actors.find((actor) => actor.role === "patient");
   const patientName = patient?.displayName ?? "";
+  const clinical = scenario.clinical;
   return {
     title: values.title === NEW_CASE_PLACEHOLDER_TITLE ? "" : values.title,
     objectives: values.clinicalObjectives.length > 0 ? [...values.clinicalObjectives] : [""],
+    goodPerformanceText: goodPerformanceLinesOf(scenario).join("\n"),
     environmentId: values.environmentId,
     patientName: patientName === NEW_CASE_PLACEHOLDER_PATIENT_NAME ? "" : patientName,
     age: patient?.phenotype?.age,
@@ -168,7 +215,38 @@ function answersFromScenario(scenario: Scenario): FlowAnswers {
     openingSentence: patient?.openingUtterance ?? "",
     hiddenFacts: patient?.hiddenFacts && patient.hiddenFacts.length > 0 ? [...patient.hiddenFacts] : [""],
     equipment: [...values.equipment],
+    clinicalHistoryText: textFromLines(clinical?.history),
+    clinicalMedicationsText: textFromLines(clinical?.medications),
+    clinicalAllergiesText: textFromLines(clinical?.allergies),
+    clinicalExaminationText: textFromLines(clinical?.examination),
+    clinicalInvestigationsText: textFromLines(clinical?.investigations),
+    initialVitals: {
+      systolicMmHg: clinical?.initialVitals?.systolicMmHg,
+      diastolicMmHg: clinical?.initialVitals?.diastolicMmHg,
+      heartRateBpm: clinical?.initialVitals?.heartRateBpm,
+      respiratoryRateBpm: clinical?.initialVitals?.respiratoryRateBpm,
+      temperatureC: clinical?.initialVitals?.temperatureC,
+      spo2Percent: clinical?.initialVitals?.spo2Percent,
+    },
   };
+}
+
+function flowInitialVitals(answers: FlowAnswers): NonNullable<NonNullable<Scenario["clinical"]>["initialVitals"]> {
+  const vitals: NonNullable<NonNullable<Scenario["clinical"]>["initialVitals"]> = {};
+  for (const field of [
+    "systolicMmHg",
+    "diastolicMmHg",
+    "heartRateBpm",
+    "respiratoryRateBpm",
+    "temperatureC",
+    "spo2Percent",
+  ] as const) {
+    const value = answers.initialVitals[field];
+    if (typeof value === "number") {
+      vitals[field] = value;
+    }
+  }
+  return vitals;
 }
 
 function toNewCaseAnswers(answers: FlowAnswers): NewCaseAnswers {
@@ -177,6 +255,7 @@ function toNewCaseAnswers(answers: FlowAnswers): NewCaseAnswers {
   return {
     title: answers.title,
     clinicalObjectives: answers.objectives,
+    goodPerformance: linesFromText(answers.goodPerformanceText),
     environmentId: answers.environmentId,
     patientName: answers.patientName,
     age: answers.age,
@@ -184,6 +263,14 @@ function toNewCaseAnswers(answers: FlowAnswers): NewCaseAnswers {
     openingSentence: answers.openingSentence,
     hiddenFacts: answers.hiddenFacts,
     equipment: answers.equipment,
+    clinical: {
+      history: linesFromText(answers.clinicalHistoryText),
+      medications: linesFromText(answers.clinicalMedicationsText),
+      allergies: linesFromText(answers.clinicalAllergiesText),
+      examination: linesFromText(answers.clinicalExaminationText),
+      investigations: linesFromText(answers.clinicalInvestigationsText),
+      initialVitals: flowInitialVitals(answers),
+    },
   };
 }
 
@@ -257,7 +344,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
   );
   const baselineRef = useRef<FlowAnswers>(answers);
   const [step, setStep] = useState(0);
-  const [attempted, setAttempted] = useState<boolean[]>([false, false, false]);
+  const [attempted, setAttempted] = useState<boolean[]>([false, false, false, false]);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [savedScenario, setSavedScenario] = useState<Scenario | null>(null);
@@ -458,7 +545,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
     setScenarioId(scenario.scenarioId);
     setSavedScenario(null);
     setSaveError(null);
-    setAttempted([false, false, false]);
+    setAttempted([false, false, false, false]);
     setStep(0);
   };
 
@@ -471,7 +558,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
     setScenarioId(generateNewCaseScenarioId(""));
     setSavedScenario(null);
     setSaveError(null);
-    setAttempted([false, false, false]);
+    setAttempted([false, false, false, false]);
     setStep(0);
   };
 
@@ -627,7 +714,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
   };
 
   const roomFact = roomFactLine(answers.environmentId);
-  const stepTitles = ["Why this case", "The patient", "Check and save"];
+  const stepTitles = ["Why this case", "The patient", "Clinical details", "Check and save"];
 
   return (
     <section className="case-authoring-workbench new-case-flow" aria-label="New case">
@@ -651,7 +738,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
       <Steps
         size="small"
         style={{ marginBottom: 20 }}
-        current={savedScenario ? 2 : step}
+        current={savedScenario ? 3 : step}
         items={stepTitles.map((title) => ({ title, disabled: saving }))}
       />
 
@@ -747,6 +834,24 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
                     Add at least one learning objective
                   </Typography.Text>
                 ) : null}
+              </div>
+
+              <div className="new-case-field">
+                <label className="new-case-label" htmlFor="new-case-good-performance">
+                  What does a good performance include?
+                </label>
+                <Typography.Text type="secondary" className="new-case-help">
+                  One thing per line, in your own words. A reviewer scores these by hand. Optional.
+                </Typography.Text>
+                <Input.TextArea
+                  id="new-case-good-performance"
+                  aria-label="What does a good performance include?"
+                  rows={3}
+                  value={answers.goodPerformanceText}
+                  disabled={saving}
+                  onChange={(event) => update({ goodPerformanceText: event.target.value })}
+                  placeholder={"For example: Asks about inhaler use and triggers\nRequests a peak flow and acts on the result"}
+                />
               </div>
 
               <div className="new-case-field">
@@ -919,6 +1024,112 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
 
           {step === 2 ? (
             <div>
+              <Typography.Paragraph type="secondary">
+                The clinical content a reviewer reads before approving this case. Everything here is optional —
+                leave blank anything you have not written yet, and nothing on this step stops you saving.
+                Learners do not see these details; an approved case&apos;s first vital signs are the only part
+                that reaches the chart in the room.
+              </Typography.Paragraph>
+              {(
+                [
+                  ["clinicalHistoryText", "History", "new-case-clinical-history", "For example: Wheeze overnight; blue inhaler not helping"],
+                  ["clinicalMedicationsText", "Medicines", "new-case-clinical-medications", "For example: Salbutamol reliever inhaler, used twice last night"],
+                  ["clinicalAllergiesText", "Allergies", "new-case-clinical-allergies", "For example: Penicillin — rash"],
+                ] as const
+              ).map(([field, label, fieldId, placeholder]) => (
+                <div className="new-case-field" key={field}>
+                  <label className="new-case-label" htmlFor={fieldId}>
+                    {label}
+                  </label>
+                  <Typography.Text type="secondary" className="new-case-help">
+                    One item per line. Optional.
+                  </Typography.Text>
+                  <Input.TextArea
+                    id={fieldId}
+                    aria-label={label}
+                    rows={3}
+                    value={answers[field as ClinicalTextField]}
+                    disabled={saving}
+                    onChange={(event) => update({ [field]: event.target.value } as Partial<FlowAnswers>)}
+                    placeholder={placeholder}
+                  />
+                </div>
+              ))}
+
+              <div className="new-case-field">
+                <Typography.Text strong className="new-case-label">
+                  First vital signs
+                </Typography.Text>
+                <Typography.Text type="secondary" className="new-case-help">
+                  The first set of observations, if you have them. Each field is optional — anything left blank
+                  stays “not charted”.
+                </Typography.Text>
+                <div className="new-case-vitals-grid">
+                  {(
+                    [
+                      ["systolicMmHg", "Systolic blood pressure (mmHg)", "new-case-systolic"],
+                      ["diastolicMmHg", "Diastolic blood pressure (mmHg)", "new-case-diastolic"],
+                      ["heartRateBpm", "Heart rate (bpm)", "new-case-heart-rate"],
+                      ["respiratoryRateBpm", "Breathing rate (breaths/min)", "new-case-breathing-rate"],
+                      ["temperatureC", "Temperature (°C)", "new-case-temperature"],
+                      ["spo2Percent", "Oxygen saturation (%)", "new-case-spo2"],
+                    ] as const
+                  ).map(([field, label, fieldId]) => (
+                    <div className="new-case-vital-field" key={field}>
+                      <label className="new-case-label" htmlFor={fieldId}>
+                        {label}
+                      </label>
+                      <InputNumber
+                        id={fieldId}
+                        aria-label={label}
+                        disabled={saving}
+                        min={0}
+                        step={field === "temperatureC" ? 0.1 : 1}
+                        value={answers.initialVitals[field] ?? null}
+                        onChange={(value) =>
+                          update({
+                            initialVitals: {
+                              ...answers.initialVitals,
+                              [field]: typeof value === "number" ? value : undefined,
+                            },
+                          })
+                        }
+                        style={{ width: "100%" }}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {(
+                [
+                  ["clinicalExaminationText", "Examination findings", "new-case-clinical-examination", "For example: Fine crackles at both bases"],
+                  ["clinicalInvestigationsText", "Test results", "new-case-clinical-investigations", "For example: ECG requested — sinus tachycardia"],
+                ] as const
+              ).map(([field, label, fieldId, placeholder]) => (
+                <div className="new-case-field" key={field}>
+                  <label className="new-case-label" htmlFor={fieldId}>
+                    {label}
+                  </label>
+                  <Typography.Text type="secondary" className="new-case-help">
+                    One item per line. Optional.
+                  </Typography.Text>
+                  <Input.TextArea
+                    id={fieldId}
+                    aria-label={label}
+                    rows={3}
+                    value={answers[field as ClinicalTextField]}
+                    disabled={saving}
+                    onChange={(event) => update({ [field]: event.target.value } as Partial<FlowAnswers>)}
+                    placeholder={placeholder}
+                  />
+                </div>
+              ))}
+            </div>
+          ) : null}
+
+          {step === 3 ? (
+            <div>
               <section aria-label="Case summary" className="new-case-summary">
                 <Typography.Title level={4}>Case summary</Typography.Title>
                 <SummaryRow label="Case title" value={answers.title.trim().length > 0 ? answers.title : "Not added yet"} />
@@ -970,6 +1181,19 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
                 <SummaryRow
                   label="Equipment in the room"
                   value={answers.equipment.length > 0 ? answers.equipment.join(", ") : "None added"}
+                />
+                <SummaryListRow label="History" items={builtScenario.clinical?.history} />
+                <SummaryListRow label="Medicines" items={builtScenario.clinical?.medications} />
+                <SummaryListRow label="Allergies" items={builtScenario.clinical?.allergies} />
+                <SummaryRow
+                  label="First vital signs"
+                  value={clinicalInitialVitalsText(builtScenario.clinical?.initialVitals) ?? "Not written yet"}
+                />
+                <SummaryListRow label="Examination findings" items={builtScenario.clinical?.examination} />
+                <SummaryListRow label="Test results" items={builtScenario.clinical?.investigations} />
+                <SummaryListRow
+                  label="What does a good performance include?"
+                  items={goodPerformanceLinesOf(builtScenario)}
                 />
               </section>
 
@@ -1029,7 +1253,7 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
                 Back
               </Button>
             ) : null}
-            {step < 2 ? (
+            {step < 3 ? (
               <Button
                 type="primary"
                 disabled={saving}
@@ -1080,6 +1304,24 @@ function SummaryRow({ label, value }: { label: string; value: string }): ReactEl
     <div className="new-case-summary-row">
       <Typography.Text strong>{label}</Typography.Text>
       <Typography.Paragraph>{value}</Typography.Paragraph>
+    </div>
+  );
+}
+
+function SummaryListRow({ label, items }: { label: string; items: readonly string[] | undefined }): ReactElement {
+  const present = (items ?? []).filter((item) => item.trim().length > 0);
+  return (
+    <div className="new-case-summary-row">
+      <Typography.Text strong>{label}</Typography.Text>
+      {present.length > 0 ? (
+        <ul className="new-case-summary-list">
+          {present.map((item, index) => (
+            <li key={index}>{item}</li>
+          ))}
+        </ul>
+      ) : (
+        <Typography.Paragraph type="secondary">Not written yet</Typography.Paragraph>
+      )}
     </div>
   );
 }
@@ -1162,8 +1404,31 @@ function SavedCaseView({
             </div>
           ) : null}
           <Typography.Paragraph type="secondary">
-            Facts the patient only tells when asked are not shown here. Kept out of the learner&apos;s view.
+            Facts the patient only tells when asked are not shown here. Kept out of the learner&apos;s view. The
+            clinical details below are also kept out of the learner&apos;s view.
           </Typography.Paragraph>
+        </section>
+      </Card>
+
+      <Card size="small" style={{ marginBottom: 16 }}>
+        <section aria-label="Clinical details and good performance">
+          <Typography.Title level={4}>Clinical details and good performance</Typography.Title>
+          <Typography.Paragraph type="secondary">
+            For you and the reviewer — not part of what the learner meets above.
+          </Typography.Paragraph>
+          <SummaryListRow label="History" items={scenario.clinical?.history} />
+          <SummaryListRow label="Medicines" items={scenario.clinical?.medications} />
+          <SummaryListRow label="Allergies" items={scenario.clinical?.allergies} />
+          <SummaryRow
+            label="First vital signs"
+            value={clinicalInitialVitalsText(scenario.clinical?.initialVitals) ?? "Not written yet"}
+          />
+          <SummaryListRow label="Examination findings" items={scenario.clinical?.examination} />
+          <SummaryListRow label="Test results" items={scenario.clinical?.investigations} />
+          <SummaryListRow
+            label="What does a good performance include?"
+            items={goodPerformanceLinesOf(scenario)}
+          />
         </section>
       </Card>
 

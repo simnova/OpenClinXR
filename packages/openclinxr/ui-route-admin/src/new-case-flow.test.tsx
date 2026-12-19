@@ -104,6 +104,8 @@ async function completeAllSteps() {
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   fillStep2();
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  // Clinical details step (U6): all optional, continue straight through.
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 }
 
 describe("NewCaseFlow", () => {
@@ -139,6 +141,9 @@ describe("NewCaseFlow", () => {
     expect(within(summary).getByText(/sitting on my chest/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByLabelText("History")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.getByLabelText("First sentence they say")).toHaveValue(
       "It feels heavy, like someone is sitting on my chest.",
     );
@@ -155,6 +160,7 @@ describe("NewCaseFlow", () => {
     const client = fakeClient();
     renderFlow(client);
 
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
@@ -186,6 +192,7 @@ describe("NewCaseFlow", () => {
     expect(await screen.findByText(/admin API request failed/)).toBeInTheDocument();
     expect(screen.getByLabelText("Case summary")).toHaveTextContent("62-year-old man with chest pain");
 
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.getByLabelText("First sentence they say")).toHaveValue(
       "It feels heavy, like someone is sitting on my chest.",
@@ -341,6 +348,7 @@ describe("NewCaseFlow", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
 
     expect(await screen.findByText("Saved")).toBeInTheDocument();
@@ -366,6 +374,7 @@ describe("NewCaseFlow", () => {
     fireEvent.change(screen.getByLabelText("Case title"), {
       target: { value: "ED chest pain, new draft from approved" },
     });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
@@ -399,6 +408,7 @@ describe("NewCaseFlow", () => {
     expect(screen.queryByText("Saved")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Case summary")).toHaveTextContent("62-year-old man with chest pain");
 
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.getByLabelText("First sentence they say")).toHaveValue(
       "It feels heavy, like someone is sitting on my chest.",
@@ -750,6 +760,7 @@ describe("NewCaseFlow", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
     const summary = screen.getByLabelText("Case summary");
     expect(within(summary).getByText("Not chosen yet")).toBeInTheDocument();
@@ -780,5 +791,96 @@ describe("NewCaseFlow", () => {
       expect(text.toLowerCase()).not.toContain(banned.toLowerCase());
     }
     expect(text).not.toMatch(/\b[a-z]+_[a-z]+_[a-z0-9_]+\b/);
+  }, 30_000);
+
+  it("writes the clinical details and good performance, lists them in the summary and the saved view, and keeps them out of the learner preview", async () => {
+    const client = fakeClient();
+    renderFlow(client);
+    await fillStep1();
+
+    fireEvent.change(screen.getByLabelText("What does a good performance include?"), {
+      target: { value: "Asks about inhaler use and triggers\nRequests peak flow and acts on the result" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fillStep2();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    // The new Clinical details step, after the patient step.
+    expect(screen.getByRole("heading", { name: "Clinical details" })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("History"), {
+      target: { value: "Wheeze overnight; blue inhaler not helping\nSecond history line" },
+    });
+    fireEvent.change(screen.getByLabelText("Medicines"), {
+      target: { value: "Salbutamol reliever inhaler" },
+    });
+    fireEvent.change(screen.getByLabelText("Allergies"), {
+      target: { value: "Penicillin — rash" },
+    });
+    fireEvent.change(screen.getByLabelText("Systolic blood pressure (mmHg)"), { target: { value: "138" } });
+    fireEvent.change(screen.getByLabelText("Diastolic blood pressure (mmHg)"), { target: { value: "84" } });
+    fireEvent.change(screen.getByLabelText("Heart rate (bpm)"), { target: { value: "112" } });
+    fireEvent.change(screen.getByLabelText("Breathing rate (breaths/min)"), { target: { value: "26" } });
+    fireEvent.change(screen.getByLabelText("Temperature (°C)"), { target: { value: "37.8" } });
+    fireEvent.change(screen.getByLabelText("Oxygen saturation (%)"), { target: { value: "92" } });
+    fireEvent.change(screen.getByLabelText("Examination findings"), {
+      target: { value: "Fine crackles at both bases" },
+    });
+    fireEvent.change(screen.getByLabelText("Test results"), {
+      target: { value: "ECG requested — sinus tachycardia" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    const summary = screen.getByLabelText("Case summary");
+    expect(within(summary).getByText("History")).toBeInTheDocument();
+    expect(within(summary).getByText("Wheeze overnight; blue inhaler not helping")).toBeInTheDocument();
+    expect(within(summary).getByText("Salbutamol reliever inhaler")).toBeInTheDocument();
+    expect(within(summary).getByText("Penicillin — rash")).toBeInTheDocument();
+    expect(within(summary).getByText(/138\/84 mmHg/)).toBeInTheDocument();
+    expect(within(summary).getByText("Fine crackles at both bases")).toBeInTheDocument();
+    expect(within(summary).getByText("ECG requested — sinus tachycardia")).toBeInTheDocument();
+    expect(within(summary).getByText("Asks about inhaler use and triggers")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+
+    const sent = (client.saveAuthoredScenario as ReturnType<typeof vi.fn>).mock.calls[0]?.[0] as Scenario;
+    expect(sent.clinical?.history).toEqual(["Wheeze overnight; blue inhaler not helping", "Second history line"]);
+    expect(sent.clinical?.initialVitals).toEqual({
+      systolicMmHg: 138, diastolicMmHg: 84, heartRateBpm: 112, respiratoryRateBpm: 26, temperatureC: 37.8, spo2Percent: 92,
+    });
+    const manualRows = sent.reviewRubric.filter((row) => row.rubricId.startsWith("good_performance_"));
+    expect(manualRows.map((row) => row.label)).toEqual([
+      "Asks about inhaler use and triggers",
+      "Requests peak flow and acts on the result",
+    ]);
+    expect(manualRows.every((row) => row.requiredTraceTags.length === 0)).toBe(true);
+
+    // Save view lists the new parts for the author...
+    const authorView = screen.getByLabelText("Clinical details and good performance");
+    expect(within(authorView).getByText("Wheeze overnight; blue inhaler not helping")).toBeInTheDocument();
+    expect(within(authorView).getByText(/138\/84 mmHg/)).toBeInTheDocument();
+    // ...and the learner preview carries none of it.
+    const learnerPreview = screen.getByLabelText("Learner preview");
+    expect(within(learnerPreview).queryByText(/Wheeze overnight/)).not.toBeInTheDocument();
+    expect(within(learnerPreview).queryByText(/138\/84/)).not.toBeInTheDocument();
+    expect(within(learnerPreview).queryByText(/Asks about inhaler/)).not.toBeInTheDocument();
+  }, 30_000);
+
+  it("shows Not written yet for empty clinical parts in the summary and the saved view, and still saves", async () => {
+    const client = fakeClient();
+    renderFlow(client);
+    await completeAllSteps();
+
+    const summary = screen.getByLabelText("Case summary");
+    expect(within(summary).getAllByText("Not written yet").length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+    const authorView = screen.getByLabelText("Clinical details and good performance");
+    expect(within(authorView).getAllByText("Not written yet").length).toBeGreaterThan(0);
+    const sent = (client.saveAuthoredScenario as ReturnType<typeof vi.fn>).mock.calls[0]?.[0] as Scenario;
+    expect(sent.clinical).toBeUndefined();
   }, 30_000);
 });

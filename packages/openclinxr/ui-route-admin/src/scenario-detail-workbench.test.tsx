@@ -101,6 +101,21 @@ function facultyCase() {
     eventSchedule: [
       { eventId: "nurse_update", atSecond: 420, actorId: "actor_nurse_1_v1", tag: "vitals_review" },
     ],
+    clinical: {
+      history: ["Wheeze worsening over three nights"],
+      medications: ["Salbutamol reliever inhaler"],
+      allergies: ["Penicillin — rash"],
+      initialVitals: {
+        systolicMmHg: 138,
+        diastolicMmHg: 84,
+        heartRateBpm: 112,
+        respiratoryRateBpm: 26,
+        temperatureC: 37.8,
+        spo2Percent: 92,
+      },
+      examination: ["Audible wheeze, speaking in short phrases"],
+      investigations: ["Peak flow requested"],
+    },
   };
 }
 
@@ -212,6 +227,25 @@ describe("ScenarioDetailWorkbenchUI for a newly saved case", () => {
     expect(within(theCase).getByText(/I have been wheezing all night/)).toBeInTheDocument();
     expect(within(theCase).getByText(/She stopped her preventer inhaler two weeks ago/)).toBeInTheDocument();
     expect(within(theCase).getByText(/Facts the patient tells only when asked \(not shown to learners\)/)).toBeInTheDocument();
+    // The clinician's clinical block follows the patient's words and facts.
+    expect(within(theCase).getByText("History")).toBeInTheDocument();
+    expect(within(theCase).getByText(/Wheeze worsening over three nights/)).toBeInTheDocument();
+    expect(within(theCase).getByText("Medicines")).toBeInTheDocument();
+    expect(within(theCase).getByText(/Salbutamol reliever inhaler/)).toBeInTheDocument();
+    expect(within(theCase).getByText("Allergies")).toBeInTheDocument();
+    expect(within(theCase).getByText(/Penicillin — rash/)).toBeInTheDocument();
+    expect(within(theCase).getByText("First vital signs")).toBeInTheDocument();
+    expect(within(theCase).getByText(/138\/84 mmHg/)).toBeInTheDocument();
+    expect(within(theCase).getByText(/112 bpm/)).toBeInTheDocument();
+    expect(within(theCase).getByText(/37\.8 °C/)).toBeInTheDocument();
+    expect(within(theCase).getByText(/92%/)).toBeInTheDocument();
+    expect(within(theCase).getByText("Examination findings")).toBeInTheDocument();
+    expect(within(theCase).getByText(/Audible wheeze, speaking in short phrases/)).toBeInTheDocument();
+    expect(within(theCase).getByText("Test results")).toBeInTheDocument();
+    expect(within(theCase).getByText(/Peak flow requested/)).toBeInTheDocument();
+    // ...and they sit after the asked-only facts, before the other people.
+    const historyPosition = within(theCase).getByText(/Wheeze worsening over three nights/).compareDocumentPosition(within(theCase).getByText(/She has already called for a nebuliser/));
+    expect(historyPosition & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(theCase).getByText(/Priya Shah \(nurse\)/)).toBeInTheDocument();
     expect(within(theCase).getByText(/She has already called for a nebuliser/)).toBeInTheDocument();
     expect(within(theCase).getByText(/peak flow meter/)).toBeInTheDocument();

@@ -1,6 +1,7 @@
 import { createContext, useContext, type ReactElement, useEffect, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { Alert, Button, Space, Spin, Tag, Typography } from "antd";
+import { clinicalInitialVitalsText } from "@openclinxr/scenario-fixtures/scenario-bank";
 import type { AdminControlPlaneClient, AdminFacultyScenarioCase, AdminScenarioDetail, AdminScenarioPublicationReadiness } from "./admin-review-types.js";
 import {
   countActorCommunicationProfiles,
@@ -270,6 +271,7 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
     })),
   );
   const statusLabel = (scenario?.status ?? "").toLowerCase().replaceAll("_", " ");
+  const clinicalVitalsText = clinicalInitialVitalsText(facultyCase?.clinical?.initialVitals);
 
   if (!scenario) {
     return (
@@ -361,6 +363,34 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
 
           <CaseFact label="Facts the patient tells only when asked (not shown to learners)">
             <StringListOrNotWritten items={casePatient?.hiddenFacts ?? []} />
+          </CaseFact>
+
+          <CaseFact label="History">
+            <StringListOrNotWritten items={facultyCase?.clinical?.history ?? []} />
+          </CaseFact>
+
+          <CaseFact label="Medicines">
+            <StringListOrNotWritten items={facultyCase?.clinical?.medications ?? []} />
+          </CaseFact>
+
+          <CaseFact label="Allergies">
+            <StringListOrNotWritten items={facultyCase?.clinical?.allergies ?? []} />
+          </CaseFact>
+
+          <CaseFact label="First vital signs">
+            {clinicalVitalsText ? (
+              <Typography.Text>{clinicalVitalsText}</Typography.Text>
+            ) : (
+              <NotWrittenYet />
+            )}
+          </CaseFact>
+
+          <CaseFact label="Examination findings">
+            <StringListOrNotWritten items={facultyCase?.clinical?.examination ?? []} />
+          </CaseFact>
+
+          <CaseFact label="Test results">
+            <StringListOrNotWritten items={facultyCase?.clinical?.investigations ?? []} />
           </CaseFact>
 
           <CaseFact label="Other people in the case">

@@ -54,6 +54,38 @@ export type NewCaseAnswers = {
   hiddenFacts?: readonly string[];
   /** Equipment names needed in the room. */
   equipment?: readonly string[];
+  /**
+   * The clinician's clinical block (U6). Key presence matters on an edit:
+   * passing the key (even with an empty block) replaces/clears the loaded
+   * case's block; omitting it leaves the loaded block untouched.
+   */
+  clinical?: NewCaseClinicalAnswers;
+  /**
+   * "What does a good performance include?" — one line per item. Each line
+   * becomes (or edits) a reviewRubric row a reviewer scores by hand. On an
+   * edit, loaded rows keep their id and requiredTraceTags. When given (even
+   * empty), lines the author removed remove their rows.
+   */
+  goodPerformance?: readonly string[];
+};
+
+/** Clinical answers in the same shape as the stored block, lists readonly-friendly. */
+export type NewCaseClinicalAnswers = {
+  history?: readonly string[] | undefined;
+  medications?: readonly string[] | undefined;
+  allergies?: readonly string[] | undefined;
+  initialVitals?:
+    | {
+        systolicMmHg?: number | undefined;
+        diastolicMmHg?: number | undefined;
+        heartRateBpm?: number | undefined;
+        respiratoryRateBpm?: number | undefined;
+        temperatureC?: number | undefined;
+        spo2Percent?: number | undefined;
+      }
+    | undefined;
+  examination?: readonly string[] | undefined;
+  investigations?: readonly string[] | undefined;
 };
 
 export type NewCaseBuildOptions = {
@@ -72,6 +104,171 @@ export type NewCaseBuildOptions = {
  * Shape follows the bank convention (`<snake_case>_v1`) and satisfies the
  * shared ScenarioSchema id rule (a non-empty string).
  */
+/** Prefix for rubric rows minted from "What does a good performance include?" lines. */
+export const GOOD_PERFORMANCE_RUBRIC_ID_PREFIX = "good_performance_";
+
+/**
+ * Clean a clinician's clinical block for storage: trim list entries, drop
+ * blanks, keep only finite vital signs. An all-empty block cleans to
+ * undefined — absent means not written, so clearing every field removes
+ * the block rather than storing empty husks. Range checking stays with
+ * validateScenario (plain-word messages), never silently clamped here.
+ */
+export function cleanClinicalBlock(clinical: NewCaseClinicalAnswers | undefined): Scenario["clinical"] {
+  if (clinical === undefined || clinical === null) {
+    return undefined;
+  }
+  const block: NonNullable<Scenario["clinical"]> = {};
+  for (const field of ["history", "medications", "allergies", "examination", "investigations"] as const) {
+    const entries = cleanStrings(clinical[field]);
+    if (entries.length > 0) {
+      block[field] = entries;
+    }
+  }
+  const vitals = clinical.initialVitals;
+  if (vitals) {
+    const cleaned: NonNullable<NonNullable<Scenario["clinical"]>["initialVitals"]> = {};
+    for (const field of [
+      "systolicMmHg",
+      "diastolicMmHg",
+      "heartRateBpm",
+      "respiratoryRateBpm",
+      "temperatureC",
+      "spo2Percent",
+    ] as const) {
+      const value = vitals[field];
+      if (typeof value === "number" && Number.isFinite(value)) {
+        cleaned[field] = value;
+      }
+    }
+    if (Object.keys(cleaned).length > 0) {
+      block.initialVitals = cleaned;
+    }
+  }
+  return Object.keys(block).length > 0 ? block : undefined;
+}
+
+function mintGoodPerformanceRubricId(label: string, taken: ReadonlySet<string>): string {
+  const slug = cleanIdPart(label).slice(0, 48).replace(/_+$/, "") || "row";
+  const base = `${GOOD_PERFORMANCE_RUBRIC_ID_PREFIX}${slug}`;
+  let candidate = base;
+  let suffix = 2;
+  while (taken.has(candidate)) {
+    candidate = `${base}_${suffix}`;
+    suffix += 1;
+  }
+  return candidate;
+}
+
+function goodPerformanceRow(label: string, taken: ReadonlySet<string>): Scenario["reviewRubric"][number] {
+  return { rubricId: mintGoodPerformanceRubricId(label, taken), label, requiredTraceTags: [] };
+}
+
+/**
+ * Reconcile "What does a good performance include?" lines against a loaded
+ * case's rubric. Opening rows (the encounter_opening row the builder owns)
+ * are preserved untouched. Every other loaded row is matched to its line:
+ * an unchanged line keeps the row exactly (id, label, tags); an edited
+ * line keeps the row's id and requiredTraceTags and takes the author's new
+ * words as label — tags are never derived from free text; a removed line
+ * removes its row; a brand-new line mints a manual row with an empty tag
+ * list. Row order of loaded rows is preserved; new rows are appended.
+ */
+export function reconcileGoodPerformanceRubric(
+  baseRubric: Scenario["reviewRubric"],
+  linesInput: readonly string[],
+): Scenario["reviewRubric"] {
+  const lines = cleanStrings(linesInput);
+  const openingRows = baseRubric.filter((row) => row.rubricId === NEW_CASE_OPENING_TRACE_TAG);
+  const otherRows = baseRubric.filter((row) => row.rubricId !== NEW_CASE_OPENING_TRACE_TAG);
+  const taken = new Set([
+    ...baseRubric.map((row) => row.rubricId),
+  ]);
+  const assignedSource = new Map<number, number>(); // line index -> otherRows index
+  const usedSources = new Set<number>();
+
+  // Pass 1: exact label matches keep their row.
+  lines.forEach((line, lineIndex) => {
+    const sourceIndex = otherRows.findIndex((row, index) => !usedSources.has(index) && row.label === line);
+    if (sourceIndex >= 0) {
+      assignedSource.set(lineIndex, sourceIndex);
+      usedSources.add(sourceIndex);
+    }
+  });
+  // Pass 2: remaining lines are edits of the remaining rows (same position
+  // first, then the first unused row): id and tags kept, label replaced.
+  lines.forEach((line, lineIndex) => {
+    if (assignedSource.has(lineIndex)) {
+      return;
+    }
+    let sourceIndex = -1;
+    if (otherRows[lineIndex] !== undefined && !usedSources.has(lineIndex)) {
+      sourceIndex = lineIndex;
+    } else {
+      sourceIndex = otherRows.findIndex((_row, index) => !usedSources.has(index));
+    }
+    if (sourceIndex >= 0) {
+      assignedSource.set(lineIndex, sourceIndex);
+      usedSources.add(sourceIndex);
+    }
+  });
+
+  const reconciledBySource = new Map<number, Scenario["reviewRubric"][number]>();
+  const appended: Scenario["reviewRubric"][number][] = [];
+  lines.forEach((line, lineIndex) => {
+    const sourceIndex = assignedSource.get(lineIndex);
+    if (sourceIndex === undefined) {
+      const row = goodPerformanceRow(line, taken);
+      taken.add(row.rubricId);
+      appended.push(row);
+      return;
+    }
+    const source = otherRows[sourceIndex] as Scenario["reviewRubric"][number];
+    reconciledBySource.set(sourceIndex, {
+      rubricId: source.rubricId,
+      label: line,
+      requiredTraceTags: [...source.requiredTraceTags],
+    });
+  });
+
+  const result: Scenario["reviewRubric"] = [];
+  let otherIndex = 0;
+  for (const row of baseRubric) {
+    if (row.rubricId === NEW_CASE_OPENING_TRACE_TAG) {
+      result.push({ ...row, requiredTraceTags: [...row.requiredTraceTags] });
+    } else {
+      const reconciled = reconciledBySource.get(otherIndex);
+      if (reconciled) {
+        result.push(reconciled);
+      }
+      otherIndex += 1;
+    }
+  }
+  result.push(...appended);
+  return result;
+}
+
+function goodPerformanceRowsForLines(
+  linesInput: readonly string[] | undefined,
+): Scenario["reviewRubric"] {
+  const taken = new Set([NEW_CASE_OPENING_TRACE_TAG]);
+  return cleanStrings(linesInput).map((line) => {
+    const row = goodPerformanceRow(line, taken);
+    taken.add(row.rubricId);
+    return row;
+  });
+}
+
+/**
+ * The good-performance lines a loaded case shows in the guided flow: every
+ * rubric row except the builder-owned opening row, in case order.
+ */
+export function goodPerformanceLinesOf(scenario: Scenario): string[] {
+  return scenario.reviewRubric
+    .filter((row) => row.rubricId !== NEW_CASE_OPENING_TRACE_TAG)
+    .map((row) => row.label);
+}
+
 export function generateNewCaseScenarioId(title: string, randomSuffix?: string): string {
   const suffix = cleanIdPart(randomSuffix) || randomSuffixPart();
   const slug = cleanIdPart(title).slice(0, 48).replace(/_+$/, "");
@@ -112,6 +309,7 @@ export function buildNewCaseScenario(answers: NewCaseAnswers = {}, options: NewC
 
   const environmentId = answers.environmentId?.trim() ?? "";
   const equipment = cleanStrings(answers.equipment);
+  const clinical = "clinical" in answers ? cleanClinicalBlock(answers.clinical) : undefined;
 
   const scenario: Scenario = {
     ...draft,
@@ -132,9 +330,11 @@ export function buildNewCaseScenario(answers: NewCaseAnswers = {}, options: NewC
         label: "Patient opening",
         requiredTraceTags: [NEW_CASE_OPENING_TRACE_TAG],
       },
+      ...goodPerformanceRowsForLines(answers.goodPerformance),
     ],
     ...(environmentId.length > 0 ? { environment: authoredEnvironment(environmentId) } : {}),
     ...(equipment.length > 0 ? { equipment } : {}),
+    ...(clinical ? { clinical } : {}),
   };
   return scenario;
 }
@@ -257,6 +457,26 @@ export function applyNewCaseAnswersToScenario(base: Scenario, answers: NewCaseAn
   }
   if (base.assetNeeds === undefined && (merged.assetNeeds?.length ?? 0) === 0) {
     delete merged.assetNeeds;
+  }
+
+  // U6 clinical block: key presence decides. Given (even empty), the cleaned
+  // block replaces the loaded one — clearing every field removes it. Omitted
+  // leaves the loaded block exactly as it was (the merge spread already
+  // carried it, and an unchanged answer set returns the loaded case intact).
+  if ("clinical" in answers) {
+    const clinical = cleanClinicalBlock(answers.clinical);
+    if (clinical === undefined) {
+      delete merged.clinical;
+    } else {
+      merged.clinical = clinical;
+    }
+  }
+
+  // U6 good performance: given lines reconcile against the loaded rubric
+  // (loaded rows keep id/tags unless their line was edited or removed);
+  // omitted leaves the loaded rubric untouched.
+  if (answers.goodPerformance !== undefined) {
+    merged.reviewRubric = reconcileGoodPerformanceRubric(base.reviewRubric, answers.goodPerformance);
   }
 
   // An unchanged room keeps the loaded environment object exactly.

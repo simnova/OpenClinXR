@@ -145,6 +145,18 @@ a {
   min-width: 0;
 }
 
+.new-case-vitals-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+.new-case-vital-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
 .new-case-room-facts {
   background: #e7f1ef;
   border-radius: 6px;
