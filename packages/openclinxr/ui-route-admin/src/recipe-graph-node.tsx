@@ -304,7 +304,7 @@ function ParamRow({
   param: RecipeParamView;
   saving: boolean;
   onSaveParam: (nodeId: string, dest: string, value: unknown) => Promise<void>;
-  onToggleKeepParam?: (nodeId: string, dest: string, kept: boolean) => Promise<void>;
+  onToggleKeepParam?: ((nodeId: string, dest: string, kept: boolean) => Promise<void>) | undefined;
 }): React.ReactElement {
   const [editing, setEditing] = useState(false);
   const origin = originOf(param);

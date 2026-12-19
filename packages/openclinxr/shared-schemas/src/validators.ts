@@ -258,7 +258,7 @@ function factoryRecipeSemanticErrors(value: unknown): string[] {
       continue;
     }
     seen.add(key);
-    const actor = (scenario.actors ?? []).find((candidate) => candidate.actorId === pick.targetId);
+    const actor = (scenario.actors ?? []).find((candidate) => candidate["actorId"] === pick.targetId);
     const isRoom = pick.targetId === "room";
     const isEquipment = (scenario.equipment ?? []).includes(pick.targetId);
     if (actor === undefined && !isRoom && !isEquipment) {
@@ -271,8 +271,8 @@ function factoryRecipeSemanticErrors(value: unknown): string[] {
     let held: unknown;
     if (actor !== undefined) {
       held = field === "role"
-        ? actor.role
-        : (actor.phenotype as Record<string, unknown> | undefined)?.[field];
+        ? actor["role"]
+        : (actor["phenotype"] as Record<string, unknown> | undefined)?.[field];
     } else if (isRoom) {
       held = scenario.environment?.[field];
     } else if (pick.param === "subjectId") {
