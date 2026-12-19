@@ -354,7 +354,7 @@ export function ScenarioReviewGatePanel({
         ? {
             title: "Approvals have no recorded decision",
             description:
-              "These approvals came with the built-in case and have no recorded decision. Record each decision before learners practise with it.",
+              "These approvals have no recorded decision for this version. Record each decision before learners practise with it.",
           }
         : null;
 

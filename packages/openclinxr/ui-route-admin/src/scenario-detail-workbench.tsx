@@ -302,9 +302,13 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
             <Tag color="gold">Assets not prepared yet</Tag>
           ) : (
             <>
-              <Tag color={assetReadiness.devReady ? "green" : "red"}>Dev-ready assets</Tag>
+              {assetReadiness.devReady == null ? null : (
+                <Tag color={assetReadiness.devReady ? "green" : "red"}>{assetReadiness.devReady ? "Dev-ready assets" : "Assets not dev-ready"}</Tag>
+              )}
               <Tag color={assetReadiness.productionReady ? "green" : "gold"}>
-                {assetReadiness.productionReady ? "Production ready" : "Production blocked"}
+                {assetReadiness.productionReady == null
+                  ? "Readiness could not be read"
+                  : assetReadiness.productionReady ? "Production ready" : "Production blocked"}
               </Tag>
             </>
           )}

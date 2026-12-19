@@ -166,7 +166,7 @@ describe("ScenarioReviewGatePanel", () => {
     expect(submitScenarioReview).not.toHaveBeenCalled();
   });
 
-  it("says approvals came with the built-in case when gates are approved but no decision record exists", async () => {
+  it("says approvals have no recorded decision when gates are approved but no decision record exists", async () => {
     const builtIn = {
       ...baseScenario,
       review: { clinical: "approved", psychometric: "approved", legal: "approved", simulationQa: "approved" },
@@ -179,7 +179,7 @@ describe("ScenarioReviewGatePanel", () => {
       />,
     );
 
-    expect(await screen.findByText(/These approvals came with the built-in case and have no recorded decision\. Record each decision before learners practise with it\./)).toBeInTheDocument();
+    expect(await screen.findByText(/These approvals have no recorded decision for this version\. Record each decision before learners practise with it\./)).toBeInTheDocument();
     expect(screen.queryByText(/The case was edited after these decisions were recorded/)).not.toBeInTheDocument();
     expect(screen.getByText("Simulation QA: stale")).toBeInTheDocument();
   });
@@ -209,7 +209,7 @@ describe("ScenarioReviewGatePanel", () => {
     );
 
     expect(await screen.findByText(/The case was edited after these decisions were recorded/)).toBeInTheDocument();
-    expect(screen.queryByText(/These approvals came with the built-in case/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/These approvals have no recorded decision for this version/)).not.toBeInTheDocument();
     expect(await screen.findByText(/Simulation QA: APPROVED — Approved the earlier wording\./)).toBeInTheDocument();
     expect(screen.queryByText(/simulationQa:/)).not.toBeInTheDocument();
   });
