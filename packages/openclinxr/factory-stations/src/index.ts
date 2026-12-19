@@ -79,3 +79,20 @@ export {
 export {
   runStaging,
 } from "./staging/run.js";
+export {
+  planHairGenerate,
+  runHairGenerate,
+} from "./hair_generate/run.js";
+export {
+  HAIR_COLOURS,
+  HAIR_STYLE_MENU,
+  chooseHair,
+  hairStyleById,
+  resolveHairColour,
+} from "./hair_generate/menu.js";
+export type {
+  HairAudienceGroup,
+  HairChoice,
+  HairColour,
+  HairStyleMenuEntry,
+} from "./hair_generate/menu.js";

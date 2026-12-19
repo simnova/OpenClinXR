@@ -2,8 +2,9 @@
 
 Hairbox is OpenClinXR's deterministic CPU strand-groom generator. It turns a text-and-avatar
 request into `hair.cxrhair`, `manifest.json`, and a contact-sheet preview. This vendored copy
-contains the import closure needed by `hairbox.py`, `evaluate.py`, `regress.py`, and their tests;
-it deliberately excludes prompt, Blender, TRELLIS, shell-wrapper, and cache files.
+contains the import closure needed by `hairbox.py`, `generate.py` (including the Blender
+`gathered_nodes.py` path for ponytails and buns), `evaluate.py`, `regress.py`, and their tests;
+it deliberately excludes prompt, TRELLIS, shell-wrapper, and cache files.
 
 ## Provenance and licence
 
@@ -13,6 +14,22 @@ it deliberately excludes prompt, Blender, TRELLIS, shell-wrapper, and cache file
 - Code licence: MIT, copyright 2026 Simnova / OpenCloudXR Contributors; see [LICENSE](LICENSE).
 - The corpus combines a CC0 MakeHuman fixture and MIT meshoptimizer fixtures. Exact credits and
   source revisions are in [corpus/NOTICE.md](corpus/NOTICE.md).
+
+## Use as a station
+
+The repeatable factory station is `hair_generate`
+(`packages/openclinxr/factory-stations/src/hair_generate/`): one style menu
+(`menu.ts`, the only place listing the 13 styles), plan-time refusals for an
+unknown style, a missing GLB or an unsupported rig, and install beside the
+actor GLB. One command builds a groom (add `--plan` for the dry run):
+
+```sh
+pnpm exec tsx tools/openclinxr/asset-pipeline/hair/hair-station-cli.ts \
+  --actor-id nurse_a \
+  --glb apps/ui-xr/public/generated-humanoids/mpfb-clinical-nurse-adult.glb \
+  --style-id straight-long-side-part --colour "dark brown" --seed 7 \
+  --out /tmp/openclinxr-hair-station-nurse
+```
 
 ## Generate a groom
 
@@ -81,7 +98,8 @@ tracked actor is intentionally the only dependency.
 
 ## Ship into UI-XR
 
-The generator output is the input directory for the adjacent finishing tool:
+A `hairbox.py` groom directory is the input directory for the adjacent finishing tool
+(`generate.py` and station outputs are already finished by the generator itself):
 
 ```sh
 mise exec -- python3 \
