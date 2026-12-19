@@ -1,13 +1,13 @@
 #!/bin/sh
 # Capture driver (fail-closed): studio or clinic hair captures.
-#   capture.sh studio <nurse|robert|kevin|physician> <viewsCsv> <outDir> [mode]
+#   capture.sh studio <nurse|robert|kevin|physician|obaisha> <viewsCsv> <outDir> [mode]
 #     mode: legacy (default, shipped groom + shipped shading) | legacy-mask |
 #           advanced[-mask] | appadvanced[-env<N>] | appmask[-env<N>]
 #     env: CAPTURE_CAMJSON (required), CAPTURE_CANONICAL_BIN (advanced modes:
 #          copied to a temp served file, removed on exit), CAPTURE_HDRI_SRC,
 #          CAPTURE_HIDE_BODY, CAPTURE_BLACK_BG, CAPTURE_LOBE_COUNT,
 #          CAPTURE_CLINIC_REPLAY_JSON, CAPTURE_RELATIVE_JSON
-#   capture.sh clinic <nurse|robert|kevin|physician> <viewsCsv> <outDir> [distanceM]
+#   capture.sh clinic <nurse|robert|kevin|physician|obaisha> <viewsCsv> <outDir> [distanceM]
 #     env: LANDMARKS_JSON or CAPTURE_LANDMARKS_JSON (required),
 #          CLINIC_CAMJSON/CAPTURE_CAMJSON (frozen cameras file, optional;
 #          generated cameras are written there when the file is new),
@@ -24,8 +24,8 @@ ROOT=$(git -C "$DIR" rev-parse --show-toplevel 2>/dev/null) || fail "not in a gi
 cd "$ROOT" || fail "cannot cd to repo root $ROOT"
 
 usage() {
-  echo "usage: capture.sh studio <nurse|robert|kevin|physician> <viewsCsv> <outDir> [mode]" >&2
-  echo "       capture.sh clinic <nurse|robert|kevin|physician> <viewsCsv> <outDir> [distanceM]" >&2
+  echo "usage: capture.sh studio <nurse|robert|kevin|physician|obaisha> <viewsCsv> <outDir> [mode]" >&2
+  echo "       capture.sh clinic <nurse|robert|kevin|physician|obaisha> <viewsCsv> <outDir> [distanceM]" >&2
   exit 2
 }
 
@@ -36,7 +36,8 @@ case "$SLUG" in
   robert) GLB=mpfb-gown-ed-robert-hayes.glb; STEM=mpfb-gown-ed-robert-hayes; SCEN=ed_chest_pain_priority_v1 ;;
   kevin) GLB=mpfb-peds-nurse-kevin.glb; STEM=mpfb-peds-nurse-kevin; SCEN=peds_asthma_parent_anxiety_v1 ;;
   physician) GLB=mpfb-clinical-physician-adult.glb; STEM=mpfb-clinical-physician-adult; SCEN=ward_delirium_med_rec_v1 ;;
-  *) echo "bad slug $SLUG (want nurse|robert|kevin|physician)" >&2; exit 2 ;;
+  obaisha) GLB=mpfb-ob-patient-aisha.glb; STEM=mpfb-ob-patient-aisha; SCEN=ob_headache_preeclampsia_triage_v1 ;;
+  *) echo "bad slug $SLUG (want nurse|robert|kevin|physician|obaisha)" >&2; exit 2 ;;
 esac
 [ -n "$VIEWS" ] && [ -n "$OUT" ] || usage
 mkdir -p "$OUT" || fail "cannot create out dir $OUT"

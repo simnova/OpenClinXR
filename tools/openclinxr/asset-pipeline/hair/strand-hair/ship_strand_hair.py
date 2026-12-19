@@ -191,6 +191,63 @@ def smooth(points, free, passes):
     return points
 
 
+def garment_triangles(glb, head_to_model, min_y=-0.35):
+    """Garment (shirt/dress/gown) triangles in groom space, torso near the head only.
+
+    Straight hair hangs onto the torso garment; the head-only finish cannot see it,
+    so hanging guides pass through the shirt and the visible hair ends where the
+    garment surface cuts it. Selecting by material keeps skin/hair/eyes out; the
+    y floor drops the lower torso no strand can reach."""
+    words = ("shirt", "dress", "gown", "blouse")
+    to_groom = np.linalg.inv(head_to_model)
+    kept = []
+    for node in glb.json["nodes"]:
+        if "mesh" not in node:
+            continue
+        for prim in glb.json["meshes"][node["mesh"]]["primitives"]:
+            mat = glb.json["materials"][prim["material"]]["name"].lower()
+            if not any(w in mat for w in words):
+                continue
+            at = prim["attributes"]
+            points = glb.accessor(at["POSITION"]).astype(float)
+            index = glb.accessor(prim["indices"]).reshape(-1, 3).astype(int)
+            groom = (np.c_[points, np.ones(len(points))] @ to_groom.T)[:, :3]
+            tri = groom[index]
+            kept.append(tri[tri.mean(axis=1)[:, 1] > min_y])
+    if not kept:
+        return np.empty((0, 3, 3))
+    return np.concatenate(kept)
+
+
+def lift_garment(points, triangles, clearance, near_m, below_y):
+    """Rest points below `below_y` on the garment surface at `clearance`.
+
+    Points already outside are untouched; points inside (or grazing) the garment
+    shell move to the nearest surface point offset along its normal, so hair lies
+    on the shirt instead of being cut by it. Only points within `near_m` of the
+    surface move, so free-hanging hair in front of the body is not vacuumed in."""
+    flat = points.reshape(-1, 3)
+    rows = np.flatnonzero(flat[:, 1] < below_y)
+    if not len(rows) or not len(triangles):
+        return points, 0
+    hit, normal, _signed = closest(flat[rows], triangles)
+    # Garment winding is not consistent (double-sided cloth), so the raw signed
+    # distance flips triangle to triangle. Orient each normal away from the
+    # torso centre instead: the sign is then inside/outside of the body volume.
+    centre = np.array([0.0, -0.25, 0.0])
+    outward = hit - centre
+    flip = np.einsum("ij,ij->i", normal, outward) < 0
+    normal = np.where(flip[:, None], -normal, normal)
+    signed = np.einsum("ij,ij->i", flat[rows] - hit, normal)
+    move = (signed < clearance) & (np.linalg.norm(flat[rows] - hit, axis=1) < near_m)
+    if not move.any():
+        return points, 0
+    out = points.copy()
+    flat_out = out.reshape(-1, 3)
+    flat_out[rows[move]] = hit[move] + normal[move] * clearance
+    return out, int(move.sum())
+
+
 def lift(points, triangles, clearance):
     """Move points that dip under (or graze) the skin out to the clearance; roots stay."""
     flat = points[:, 1:].reshape(-1, 3).copy()
@@ -202,8 +259,14 @@ def lift(points, triangles, clearance):
     return out, int(near.sum())
 
 
-def finish(data, triangles, frizz, passes, clearance=CLEARANCE):
-    """Return the `.cxrhair` bytes with finished guides, and how many points were lifted."""
+def finish(data, triangles, frizz, passes, clearance=CLEARANCE, garment=None,
+           garment_clearance=None, garment_below_y=-0.12, garment_near=0.025):
+    """Return the `.cxrhair` bytes with finished guides, and how many points were lifted.
+
+    With `garment` triangles (straight styles only), hanging points below
+    `garment_below_y` are additionally rested on the garment surface, smoothed
+    between projections so the drape has no kinks. Without it the bytes are
+    exactly the head-only finish (short family unchanged)."""
     data = bytearray(data)
     if data[:4] != b"CXRH":
         raise SystemExit("not a .cxrhair file")
@@ -212,6 +275,18 @@ def finish(data, triangles, frizz, passes, clearance=CLEARANCE):
     free = rows[:, :, 3] > 0
     free[:, 0] = free[:, -1] = False
     points, lifted = lift(smooth(rows[:, :, :3], free, passes), triangles, clearance)
+    if garment is not None and len(garment):
+        gc = clearance if garment_clearance is None else garment_clearance
+        # Rest deep points first, then settle: a point whose nearest garment
+        # triangle is far away (across the neck opening, say) must not be
+        # projected tens of millimetres onto it in one jump.
+        for _ in range(2):
+            points = smooth(points, free, 3)
+            points, moved = lift_garment(points, garment, gc, garment_near, garment_below_y)
+            lifted += moved
+        points = smooth(points, free, 5)
+        points, moved = lift_garment(points, garment, gc, min(garment_near, 0.012), garment_below_y)
+        lifted += moved
     rows[:, :, :3] = points
     data[HEADER : HEADER + guides * count * 16] = rows.astype("<f4").tobytes()
     data[36:40] = struct.pack("<f", frizz)

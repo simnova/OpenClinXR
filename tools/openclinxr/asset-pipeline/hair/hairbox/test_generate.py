@@ -706,9 +706,9 @@ def test_part_endpoint_transition():
     hg.HAIRLINE_K = 1.0
     check(gen.GENERATOR_VERSION == "generate-8", "A20/A21: generator version is generate-8 (A20 straight mechanism unchanged)")
     trans = hg.PART_TRANSITION
-    check(trans["lateral_full_m"] == 0.014 and trans["lateral_zero_m"] == 0.026
+    check(trans["lateral_full_m"] == 0.020 and trans["lateral_zero_m"] == 0.044
           and trans["roots"] == 11 and 1.0 in trans["centreline_t"],
-          "A20: transition constants (14/26mm capsule, 11 roots incl. whorl centre)")
+          "A20/H5: transition constants (20/44mm capsule falloff, 11 roots incl. whorl centre)")
     sk = hg.Skull()
     # Recipes: every straight recipe carries the record; short recipes do not.
     for label, request in MATRIX.items():
@@ -915,6 +915,40 @@ def test_short_crown_field():
           "A21: straight recipe unchanged (no crown record leaked in)")
 
 
+def test_straight_outline_smoothness():
+    """H5: the shipped straight groom's front silhouette (ear to shoulder) must
+    be smooth. Measured on the deployed nurse groom's children (the strands
+    actually rendered): per 5 mm height bin, the outermost child x on each
+    side; roughness is the mean/max absolute second difference of that
+    profile. The pre-H5 shipped groom measured mean 1.85/1.48 mm and max
+    14.2/5.2 mm (R/L) and fails; the H5 groom measures 0.76/1.12 and 2.0/2.8."""
+    import struct as _struct
+    root = os.path.abspath(os.path.join(HERE, *[".."] * 5))
+    path = os.path.join(root, "apps/ui-xr/public/generated-humanoids/mpfb-clinical-nurse-adult.cxrhair")
+    check(os.path.exists(path), "H5 outline: deployed nurse groom exists")
+    if not os.path.exists(path):
+        return
+    data = open(path, "rb").read()
+    _magic, _ver, G, P, N, _L, _w, _tip, clump, frizz = _struct.unpack_from("<4s5I4f", data, 0)
+    guides = np.frombuffer(data, "<f4", G * P * 4, offset=64).reshape(G, P, 4)[:, :, :3].astype(float)
+    off = 64 + G * P * 16
+    children = []
+    for i in range(N):
+        c = _struct.unpack_from("<4H2fIf", data, off + i * 24)
+        children.append((c[0], c[1], c[2], c[4], c[5], c[6], c[7]))
+    pts = bh.children_points(guides, children, np.linspace(0, 1, P), float(clump), float(frizz)).reshape(-1, 3)
+    for side, sgn in (("R", 1), ("L", -1)):
+        prof = []
+        for y in np.arange(0.03, -0.221, -0.005):
+            m = (pts[:, 1] <= y) & (pts[:, 1] > y - 0.005) & (pts[:, 2] > -0.03) & (sgn * pts[:, 0] > 0.03)
+            prof.append((pts[m, 0].max() if sgn > 0 else pts[m, 0].min()) if m.any() else np.nan)
+        prof = np.array(prof)
+        prof = prof[~np.isnan(prof)]
+        sd = np.abs(np.diff(prof, n=2)) * 1000.0
+        check(float(sd.mean()) <= 1.35 and float(sd.max()) <= 4.0,
+              f"H5 outline {side}: children silhouette second-diff mean {sd.mean():.2f} mm max {sd.max():.2f} mm (limits 1.35/4.0)")
+
+
 def main():
     test_short_frontal_scale()
     test_short_child_width_taper()
@@ -930,6 +964,7 @@ def main():
     test_independence_from_hairbox_state()
     test_shared_writer_and_json_encoding()
     test_part_endpoint_transition()
+    test_straight_outline_smoothness()
     test_short_crown_field()
     test_deterministic_small_builds()
     if FAILS:

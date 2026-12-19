@@ -416,8 +416,13 @@ def build_shell(V, F, radii, centre=(0.0, 0.0, 0.0), n_az=72, n_el=36, margin=0.
 # within 18 mm of the whorl centre). Neighbouring roots in the capsule then
 # comb the same way, so child triangles across the old seam are accepted.
 PART_TRANSITION = {
-    "lateral_full_m": 0.014,
-    "lateral_zero_m": 0.026,
+    # Lateral falloff widened (full 20 mm, zero 44 mm; was 14/26): the westward
+    # part flow rotated to posterior fall over only 12 mm at the capsule edge,
+    # and that rotation line read as a hard-edged lighter lock in rear views.
+    # The full-weight core still covers the endpoint->whorl segment, so the
+    # crown closure is unchanged; the rotation is now spread over 24 mm.
+    "lateral_full_m": 0.020,
+    "lateral_zero_m": 0.044,
     "rise_m": [-0.018, 0.004],
     "fall_beyond_whorl_m": [0.012, 0.034],
     "swirl_full_m": 0.004,
@@ -1075,7 +1080,27 @@ def groom(style="swept-back", n_guides=500, seed=7, points=48, envelope=None, ov
     tie_arcs = []
     n_fringe = 0
     n_conflict = 0
-    for r, rs in zip(roots, snapped):
+    # Per-guide scalar fields (strand length, hem raggedness, layer height) are
+    # drawn as before but smoothed over each root's nearest neighbours on the
+    # scalp, so neighbouring guides share their length/hem/layer instead of
+    # jumping guide-to-guide: independent draws made locks with hard edges,
+    # shelf steps at the silhouette and single-wisp tips at the hem. The draws
+    # still happen (in bulk, up front); only their assignment is coherent.
+    # Long hair only: short styles keep the original per-guide draws verbatim.
+    _coherent = float(st["length"][1]) > 0.15
+    _len_f = _rag_f = _lay_f = None
+    if _coherent:
+        _n = len(roots)
+        _len_f = rng.uniform(*st["length"], size=_n)
+        _rag_f = np.abs(rng.normal(0.0, st.get("hem_ragged", 0.012), size=_n))
+        _lay_f = rng.random(_n) ** 0.8
+        if _n > 4:
+            from scipy.spatial import cKDTree as _KD
+            _nb = _KD(snapped).query(snapped, k=min(9, _n))[1][:, 1:]
+            for _arr in (_len_f, _rag_f, _lay_f):
+                for _ in range(2):
+                    _arr[:] = 0.45 * _arr + 0.55 * _arr[_nb].mean(axis=1)
+    for _gi, (r, rs) in enumerate(zip(roots, snapped)):
         u = sk.unit(r)
         # Snapping to the head can carry a root over the part line: it still combs its own way.
         st["_side"] = None if st.get("part_x") is None else (1.0 if u[0] >= st["part_x"] else -1.0)
@@ -1083,7 +1108,7 @@ def groom(style="swept-back", n_guides=500, seed=7, points=48, envelope=None, ov
         hl = hairline_at(az)
         # Shorter at the front hairline and nape so edges don't look chopped.
         edge = smoothstep(0.0, 0.25, u[1] - hl)
-        length = rng.uniform(*st["length"]) * (0.75 + 0.25 * edge)
+        length = (float(_len_f[_gi]) if _coherent else rng.uniform(*st["length"])) * (0.75 + 0.25 * edge)
         if fade and abs(math.degrees(az)) > 45:
             top = hl + fade["width"] if "width" in fade else fade["top"]
             if fade.get("hard"):
@@ -1103,12 +1128,13 @@ def groom(style="swept-back", n_guides=500, seed=7, points=48, envelope=None, ov
             # Lift the front, fading out towards the temples (lifted temples stick out sideways).
             st["_lift_h"] = st["lift"] * smoothstep(0.15, 0.75, u[2]) * (1.0 - smoothstep(0.35, 0.65, abs(u[0]))) \
                 * rng.uniform(0.75, 1.1)
-        layer = 0.0012 + st["volume"] * rng.random() ** 0.8
+        layer = 0.0012 + st["volume"] * (float(_lay_f[_gi]) if _coherent else rng.random() ** 0.8)
         st["_phase"] = rng.uniform(0, 2 * np.pi) * 0.3
         # Natural hem: a soft U (hair from the front and sides ends higher than the back)
         # plus ragged tips, instead of every strand stopping at one blunt line.
         back = 0.5 * (1.0 - math.cos(az))          # 1 at the back, 0 at the front
-        st["_floor_off"] = st.get("hem", 0.05) * (1.0 - back) + abs(rng.normal(0.0, st.get("hem_ragged", 0.012)))
+        st["_floor_off"] = st.get("hem", 0.05) * (1.0 - back) + (
+            float(_rag_f[_gi]) if _coherent else abs(rng.normal(0.0, st.get("hem_ragged", 0.012))))
         st["_mode"], st["_stop_y"] = None, None
         if fringe and u[2] > FRINGE_Z and abs(u[0]) < FRINGE_X and u[1] > hl:
             st["_mode"] = "fringe"

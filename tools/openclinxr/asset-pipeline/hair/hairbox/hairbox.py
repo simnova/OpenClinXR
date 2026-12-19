@@ -262,7 +262,7 @@ def build(p, req, head, path, envelope=None):
     # real part. Short cuts with no part fan out from the whorl in every direction, and the same
     # rule leaves radial "partings" there: let them blend across wider angles.
     part_dot = p.get("part_dot", 0.15 if (p.get("part_x") is not None or not p.get("short_style")) else -0.3)
-    kids = bh.build_children(guides, children, rng, 0.15, part_dot=part_dot, layout=p.get("child_layout", "hull"),
+    kids = bh.build_children(guides, children, rng, 0.06, part_dot=part_dot, layout=p.get("child_layout", "hull"),
                              centre=(0.0, 0.0, 0.0))
     lods = lod_table(lods_req, children, len(guides))
     if p.get("curl"):
@@ -314,7 +314,7 @@ CHILD_CLEARANCE = -0.0035   # metres a child strand may sit inside the head mesh
 CHILD_LIFT_MAX = 0.006
 
 
-def lift_guides_off_mesh(guides, kids, clump, frizz, V, F, neck_y=None, iters=3):
+def lift_guides_off_mesh(guides, kids, clump, frizz, V, F, neck_y=None, iters=6):
     """Frizz (and clump) displace children by a few millimetres in any direction, ignoring the
     head: a sleek strand grown 1 mm off the skin gets its frizz pushed into the scalp. Lift the
     guide points under any child point inside the head mesh, along the mesh normal, until its
@@ -333,7 +333,11 @@ def lift_guides_off_mesh(guides, kids, clump, frizz, V, F, neck_y=None, iters=3)
     for _ in range(iters):
         flat = bh.children_points(guides, kids, ts, clump, frizz).reshape(-1, 3)
         d, j = tree.query(flat)
-        near = (d < 0.04) & (flat[:, 1] > ymin)
+        # Only points within 10 mm of a vertex: farther away the nearest-vertex plane
+        # sign is meaningless (a hanging point beside the neck sits in some vertex's
+        # back half-space while being in free air), and lifting those points along
+        # unrelated normals is what put isolated spikes into the hanging hair.
+        near = (d < 0.010) & (flat[:, 1] > ymin)
         sd = np.einsum("ij,ij->i", flat - V[j], nv[j])
         need = np.where(near, CHILD_CLEARANCE - sd, 0.0).reshape(len(kids), len(ts))
         if need.max() <= 0.0:
@@ -346,12 +350,20 @@ def lift_guides_off_mesh(guides, kids, clump, frizz, V, F, neck_y=None, iters=3)
         for k in range(3):
             for i in (i0, i0 + 1):
                 np.maximum.at(lift, (gi[ci, k], i), need[ci, ti])
-        # Smooth along each strand (a lifted point must not kink the guide); roots stay put.
-        pad = np.pad(lift, ((0, 0), (2, 2)), mode="edge")
-        lift = np.max(np.stack([pad[:, o:o + P] for o in range(5)]), axis=0)
-        lift[:, 0] = 0.0
+        # Smooth the displacement *vectors* along each strand (a lifted point must
+        # not kink the guide, and neighbouring points must not jump between vertex
+        # normals); roots stay put. The old max-dilation turned every need into a
+        # flat plateau with abrupt edges, which read as sawtooth bumps at the
+        # silhouette. Iterations above top the lift back up after smoothing.
         _, jg = tree.query(guides.reshape(-1, 3))
-        guides = guides + (lift.reshape(-1, 1) * nv[jg]).reshape(G, P, 3)
+        disp = (lift.reshape(-1, 1) * nv[jg]).reshape(G, P, 3)
+        for _ in range(2):
+            pad = np.pad(disp, ((0, 0), (2, 2), (0, 0)), mode="edge")
+            disp = sum(w * pad[:, o:o + P] for o, w in enumerate((1.0, 2.0, 3.0, 2.0, 1.0))) / 9.0
+        disp[:, 0] = 0.0
+        mag = np.linalg.norm(disp, axis=2, keepdims=True)
+        disp = disp * np.minimum(1.0, CHILD_LIFT_MAX / np.maximum(mag, 1e-12))
+        guides = guides + disp
         lifted |= lift > 0
     return guides, int(lifted.sum())
 

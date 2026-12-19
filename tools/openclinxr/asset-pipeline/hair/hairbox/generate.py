@@ -781,8 +781,12 @@ def generate(request_path, out_dir):
             counts = {"guides": int(built["guides"]), "children": int(built["children"]),
                       "lods": _jsonable(built["lods"])}
             fin = recipe["finishing"]
+            # Straight hair hangs onto the torso: finish against the head and
+            # rest below-neck points on the actor's garment surface.
+            garment = ship.garment_triangles(glb, head_to_model)
             data, lifted = ship.finish(open(raw_path, "rb").read(), triangles,
-                                        fin["frizz"], fin["smooth"], fin["clearance_m"])
+                                        fin["frizz"], fin["smooth"], fin["clearance_m"],
+                                        garment=garment if len(garment) else None)
         else:
             cut = dict(recipe["cut_params"])
             rng = np.random.default_rng(int(recipe["seed"]))
