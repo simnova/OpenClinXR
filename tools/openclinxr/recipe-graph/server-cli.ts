@@ -18,8 +18,8 @@
 import { execFile } from "node:child_process";
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { accessSync, constants, readdirSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { accessSync, constants, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -38,19 +38,23 @@ function escapeRegExp(s: string): string {
 }
 
 function runCompileCli(scenarioId: string, scenario?: Record<string, unknown>): Promise<string> {
+  // Stdin does not survive the `pnpm exec` spawn, so a saved case object
+  // travels via a per-compile temp file (removed when the compile ends).
+  let tempDir: string | undefined;
+  const args = ["exec", "tsx", "tools/openclinxr/recipe-graph/compile-cli.ts", scenarioId];
+  if (scenario !== undefined) {
+    tempDir = mkdtempSync(join(tmpdir(), "openclinxr-recipe-case-"));
+    const scenarioFile = join(tempDir, "scenario.json");
+    writeFileSync(scenarioFile, JSON.stringify(scenario));
+    args.push("--scenario-file", scenarioFile);
+  }
   return new Promise((resolve, reject) => {
-    const args = ["exec", "tsx", "tools/openclinxr/recipe-graph/compile-cli.ts", scenarioId];
-    if (scenario !== undefined) args.push("--from-object");
     execFile(
       "pnpm",
       args,
-      {
-        cwd: REPO_ROOT,
-        maxBuffer: 64 * 1024 * 1024,
-        timeout: 180000,
-        ...(scenario !== undefined ? { input: JSON.stringify(scenario) } : {}),
-      },
+      { cwd: REPO_ROOT, maxBuffer: 64 * 1024 * 1024, timeout: 180000 },
       (err, stdout, stderr) => {
+        if (tempDir !== undefined) rmSync(tempDir, { recursive: true, force: true });
         if (err !== null) {
           const tail = String(stderr).slice(-2000);
           reject(new WriteBackError(500, `compile of "${scenarioId}" failed: ${tail || String(err)}`));

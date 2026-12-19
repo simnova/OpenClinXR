@@ -5,11 +5,15 @@
  *
  *   pnpm exec tsx tools/openclinxr/recipe-graph/compile-cli.ts <scenarioId> [--run-dir d]
  *   pnpm exec tsx tools/openclinxr/recipe-graph/compile-cli.ts <scenarioId> --from-object < case.json
+ *   pnpm exec tsx tools/openclinxr/recipe-graph/compile-cli.ts <scenarioId> --scenario-file case.json
  *
- * --from-object (F1): the case object arrives on stdin (fetched by the
- * server through the admin REST routes); compile works on the object,
- * never on a fixture file path.
+ * --from-object / --scenario-file (F1): the case object arrives on stdin
+ * or from a file (fetched by the server through the admin REST routes);
+ * compile works on the object, never on a fixture file path. The server
+ * uses --scenario-file: stdin does not survive its `pnpm exec` spawn.
  */
+import { readFileSync } from "node:fs";
+
 import { compileRecipeGraph } from "./compile.js";
 
 function usage(): never {
@@ -23,9 +27,19 @@ const runDirFlag = process.argv.indexOf("--run-dir");
 const runDir = runDirFlag >= 0 ? process.argv[runDirFlag + 1] : undefined;
 if (runDirFlag >= 0 && !runDir) usage();
 const fromObject = process.argv.includes("--from-object");
+const scenarioFileFlag = process.argv.indexOf("--scenario-file");
+const scenarioFile = scenarioFileFlag >= 0 ? process.argv[scenarioFileFlag + 1] : undefined;
+if (scenarioFileFlag >= 0 && !scenarioFile) usage();
 
 let scenario: Record<string, unknown> | undefined;
-if (fromObject) {
+if (scenarioFile !== undefined) {
+  try {
+    scenario = JSON.parse(readFileSync(scenarioFile, "utf8")) as Record<string, unknown>;
+  } catch {
+    process.stderr.write("compile-cli: --scenario-file is not valid JSON\n");
+    process.exit(2);
+  }
+} else if (fromObject) {
   const chunks: Buffer[] = [];
   for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
   const text = Buffer.concat(chunks).toString("utf8");
