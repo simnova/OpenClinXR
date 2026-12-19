@@ -80,6 +80,9 @@ jobs:
       - name: Security licenses
         run: pnpm security:licenses
 
+      - name: Install zsh (hair capture drivers are zsh scripts)
+        run: sudo apt-get update -q && sudo apt-get install -y -q zsh
+
       - name: Install Playwright chromium (actor check drives a real browser)
         run: pnpm exec playwright install chromium
 

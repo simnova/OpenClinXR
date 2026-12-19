@@ -1,0 +1,26 @@
+{
+  "mpfb-clinical-nurse-adult.glb": {
+    "file": "hair.cxrhair",
+    "color": "#927a5e",
+    "headBone": "head",
+    "headLocalToBone": [
+      0.999989,
+      0.0,
+      -0.0047,
+      6.7e-05,
+      -0.000235,
+      0.998744,
+      -0.050103,
+      0.059156,
+      0.004694,
+      0.050104,
+      0.998733,
+      0.009598,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "source": "generate.py (generate-7) straight compiled from the text request: shoulder-length straight light brown hair with a side part"
+  }
+}

@@ -1,16 +1,26 @@
 #!/usr/bin/env python3
 """A28 S1 cache tests: hit validation, corruption, changed camera/geometry/material rejection."""
-import copy, hashlib, importlib.util, json, pathlib, tempfile
+import copy, hashlib, importlib.util, json, pathlib, re, tempfile
 import cv2
 import numpy as np
 
 spec = importlib.util.spec_from_file_location("reference_cache", pathlib.Path(__file__).with_name("reference-cache.py"))
 rc = importlib.util.module_from_spec(spec); spec.loader.exec_module(rc)
 
+# The Linux opencv wheel (CI) is built without OpenEXR. The cache rules under test
+# do not depend on the codec, so there the seeds are .npy bytes under .exr names.
+HAS_EXR = re.search(r"OpenEXR:\s+NO", cv2.getBuildInformation()) is None
+if not HAS_EXR:
+    rc.load_exr_rgb = lambda path: np.load(path).astype(np.float64)
+
 def make_exr(path, wh=(8, 6), value=0.5):
     w, h = wh
     img = np.full((h, w, 3), value, dtype=np.float32)
-    assert cv2.imwrite(str(path), img[:, :, ::-1])
+    if HAS_EXR:
+        assert cv2.imwrite(str(path), img[:, :, ::-1])
+    else:
+        with open(path, "wb") as f:
+            np.save(f, img)
     return path
 
 def expect_raise(fn, label):

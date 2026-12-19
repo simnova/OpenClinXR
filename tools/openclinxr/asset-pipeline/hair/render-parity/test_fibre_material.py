@@ -71,9 +71,9 @@ class TestFibreMaterial(unittest.TestCase):
 
     def test_candidate_attachments_match_expected_colours(self):
         # The locked A24 candidates must resolve with the A23-recorded colours.
-        p = Path("/Volumes/files/openclinxr-assets/store/hair-astra-2026-12-17")
-        nurse = fm.resolve_from_attachment(p / "r20/new-N/strand-hair.json", "mpfb-clinical-nurse-adult.glb")
-        robert = fm.resolve_from_attachment(p / "r21/new-R/strand-hair.json", "mpfb-gown-ed-robert-hayes.glb")
+        p = Path(__file__).resolve().parent / "fixtures"
+        nurse = fm.resolve_from_attachment(p / "a24-nurse-strand-hair.json", "mpfb-clinical-nurse-adult.glb")
+        robert = fm.resolve_from_attachment(p / "a24-robert-strand-hair.json", "mpfb-gown-ed-robert-hayes.glb")
         self.assertEqual(nurse["authoredSrgbHex"], "#927a5e")
         self.assertEqual(robert["authoredSrgbHex"], "#8a7f74")
         for got, want in zip(nurse["absorptionSigmaA"], [0.044828, 0.077259, 0.138304]):
