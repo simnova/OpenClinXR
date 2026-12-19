@@ -42,6 +42,7 @@ LIBRARY = {
     "toigo_mj_cloth_shoes": "makehuman-shoes01/toigo_mj_cloth_shoes/toigo_mj_cloth_shoes",
     "culturalibre_male_boots": "makehuman-shoes01/culturalibre_male_boots/culturalibre_male_boots",
     "toigo_flats": "makehuman-shoes01/toigo_flats/toigo_flats",
+    "gown": "makehuman-community-crude-gown/crudegown",
 }
 SKIP = ("hair", "eye", "teeth", "tongue", "brow", "lash", "_body", "declared")
 IBM_TOL = 1e-3  # m; float32 round-trip of a 4x4 is ~1e-6

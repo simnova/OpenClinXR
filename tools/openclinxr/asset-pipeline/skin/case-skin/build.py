@@ -93,25 +93,40 @@ def main() -> None:
     ap.add_argument("--output-provenance", default=None, help="where to write the output sidecar")
     ap.add_argument("--work", default=None, help="run stages dir (default: fresh temp dir)")
     ap.add_argument("--actor", default=None, help="cast.json actorByGlb key; defaults to the input basename (chain replay passes it because intermediate outputs are not named for the actor)")
+    ap.add_argument("--phenotype", default=None,
+                    help="supplied phenotype JSON for an unregistered person; cast.json membership is not consulted")
+    ap.add_argument("--base-skin", default=None, help="base-skins.json id (phenotype route; cast route reads it from cast.json)")
     a = ap.parse_args()
     if bool(a.provenance) != bool(a.output_provenance):
         fail("--provenance and --output-provenance must be given together")
     in_glb, out_glb = Path(a.glb), Path(a.out)
     base = a.actor or (in_glb.name[:-4] if in_glb.name.endswith(".glb") else in_glb.name)
-    cast = json.loads(CAST.read_text()).get("actorByGlb", {})
-    if base not in cast:
-        fail(f"{base} is not in cast.json actorByGlb; refusing")
-    entry = cast[base]
-    work = Path(a.work) if a.work else Path(tempfile.mkdtemp(prefix="case-skin-"))
-    run = work / "run"
     py = sys.executable
     cenv = {"PYTHONPATH": str(HERE)}
-
-    overrides = [f"{k}={v}" for k, v in (entry.get("overrides") or {}).items()]
-    sh([py, "-m", "pipeline.plan_from_case", "--case", entry["caseId"],
-        "--actor", entry["actorId"], "--run", run, *(x for o in overrides for x in ("--override", o)),
-        *(("--base-skin", entry["baseSkin"]) if "baseSkin" in entry else ())],
-       HERE, cenv)
+    if a.phenotype:
+        entry = {"caseId": "factory_person", "actorId": base, "overrides": {}}
+        ph_doc = json.loads(Path(a.phenotype).read_text())
+        if isinstance(ph_doc, dict):
+            entry["caseId"] = ph_doc.get("caseId") or entry["caseId"]
+            entry["actorId"] = ph_doc.get("actorId") or ph_doc.get("id") or base
+        work = Path(a.work) if a.work else Path(tempfile.mkdtemp(prefix="case-skin-"))
+        run = work / "run"
+        sh([py, "-m", "pipeline.plan_from_case", "--phenotype-json", a.phenotype,
+            "--actor", entry["actorId"], "--run", run,
+            *(("--base-skin", a.base_skin) if a.base_skin else ())],
+           HERE, cenv)
+    else:
+        cast = json.loads(CAST.read_text()).get("actorByGlb", {})
+        if base not in cast:
+            fail(f"{base} is not in cast.json actorByGlb; refusing")
+        entry = cast[base]
+        work = Path(a.work) if a.work else Path(tempfile.mkdtemp(prefix="case-skin-"))
+        run = work / "run"
+        overrides = [f"{k}={v}" for k, v in (entry.get("overrides") or {}).items()]
+        sh([py, "-m", "pipeline.plan_from_case", "--case", entry["caseId"],
+            "--actor", entry["actorId"], "--run", run, *(x for o in overrides for x in ("--override", o)),
+            *(("--base-skin", entry["baseSkin"]) if "baseSkin" in entry else ())],
+           HERE, cenv)
     sh([blender_bin(), "--background", "--factory-startup",
         "--python", HERE / "blender" / "base_body.py", "--",
         "--phenotype", run / "base" / "phenotype.json", "--out", run / "base"], REPO_ROOT)
@@ -126,9 +141,11 @@ def main() -> None:
     if not redit_steps:
         fail("redit_chain produced no step dirs")
     final_skin = redit_steps[-1]
-    sh([py, HERE / "embed_skin_glb.py", "--glb", in_glb, "--skin", final_skin,
-        "--out", out_glb, "--size", "2048", "--maps", "albedo,normal,roughness",
-        "--cast", CAST, "--actor", base], REPO_ROOT)
+    embed_args = [py, HERE / "embed_skin_glb.py", "--glb", in_glb, "--skin", final_skin,
+                  "--out", out_glb, "--size", "2048", "--maps", "albedo,normal,roughness",
+                  "--actor", base]
+    embed_args += ["--skip-cast-check"] if a.phenotype else ["--cast", CAST]
+    sh(embed_args, REPO_ROOT)
 
     pick = json.loads((run / "base" / "base-pick.json").read_text())
     cc0 = [{"id": pick["id"], "png": pick["png"], "sha256": pick["sha256"],

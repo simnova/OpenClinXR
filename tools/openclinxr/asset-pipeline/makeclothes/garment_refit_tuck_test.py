@@ -41,5 +41,39 @@ class TuckTest(unittest.TestCase):
             self.assertLess(jump, 0.001, f"ring {ring}: {jump * 1000:.2f} mm step between neighbouring vertices")
 
 
+class PosesKeyTest(unittest.TestCase):
+    """A poses file with no entry for this actor refuses plainly (F3a), naming
+    the available keys instead of a numpy KeyError traceback."""
+
+    def test_missing_poses_key_refuses_plainly(self):
+        import json as _json
+        import struct as _struct
+        import tempfile as _tf
+        from pathlib import Path as _P
+
+        doc = {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0]}],
+               "nodes": [{"mesh": 0, "skin": 0}, {"name": "root"}],
+               "skins": [{"joints": [1], "inverseBindMatrices": 0}],
+               "meshes": [{"name": "mpfb_test_body", "primitives": []}],
+               "accessors": [{"count": 16, "componentType": 5126, "type": "MAT4"}],
+               "bufferViews": [{"buffer": 0, "byteOffset": 0, "byteLength": 256}],
+               "buffers": [{"byteLength": 256}]}
+        jb = _json.dumps(doc).encode()
+        jb += b" " * (-len(jb) % 4)
+        blob = b"\x00" * 256
+        glb = (b"glTF" + _struct.pack("<II", 2, 12 + 8 + len(jb) + 8 + len(blob))
+               + _struct.pack("<I", len(jb)) + _struct.pack("<I", 0x4E4F534A) + jb
+               + _struct.pack("<I", len(blob)) + _struct.pack("<I", 0x004E4942) + blob)
+        with _tf.TemporaryDirectory() as tmp:
+            glb_path = _P(tmp) / "person_x.glb"
+            glb_path.write_bytes(glb)
+            poses = _P(tmp) / "poses.npz"
+            np.savez(poses, other_actor=np.zeros((1, 1, 3, 4)))
+            a = types.SimpleNamespace(glb=glb_path, poses=poses, actor=None, pose_fixture=None)
+            with self.assertRaises(SystemExit) as cm:
+                gr.run(a)
+            self.assertIn("no entry for 'person_x'", str(cm.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

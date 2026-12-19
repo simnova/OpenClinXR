@@ -788,13 +788,30 @@ def _anny_manifest_for(manifest_id):
     return staged if staged.is_file() else None
 
 
+# F3a (factory-person): a supplied phenotype (--phenotype-json) for a person in
+# no manifest. When set, the phenotype_* helpers below read it instead of a
+# tracked .anny_manifest.json. None on every legacy path (byte-stable).
+_SUPPLIED_PHENOTYPE = None
+
+
+def _supplied_phenotype_value(key):
+    if _SUPPLIED_PHENOTYPE is None:
+        return None
+    value = _SUPPLIED_PHENOTYPE.get(key)
+    return value if value else None
+
+
 def phenotype_skin_tone(reference_id):
     """Read the reference's declared skin_tone from its tracked anny manifest.
 
     The manifest lives beside the .anny_base.obj the macro solve already reads
     (`input_params.phenotype.skin_tone`). None/absent -> the "default" tone (aisha
     has no manifest and no declared phenotype in the ob-preeclampsia fixture).
+    A supplied phenotype (--phenotype-json) wins over the manifest.
     """
+    supplied = _supplied_phenotype_value("skin_tone")
+    if supplied:
+        return supplied
     if not reference_id:
         return "default"
     manifest = _anny_manifest_for(reference_id)
@@ -810,6 +827,9 @@ def phenotype_skin_tone(reference_id):
 
 def phenotype_hair_color(reference_id):
     """Read an authored input_params.phenotype.hair_color token, else None."""
+    supplied = _supplied_phenotype_value("hair_color")
+    if supplied:
+        return str(supplied)
     if not reference_id:
         return None
     manifest = _anny_manifest_for(reference_id)
@@ -830,6 +850,9 @@ def phenotype_fabric_palette(reference_id):
     thread-through is a no-op for the default-macro body (aisha path) and the
     pre-#400 role fallback keeps the shipped bytes.
     """
+    supplied = _supplied_phenotype_value("fabricPalette")
+    if supplied:
+        return supplied
     if not reference_id:
         return ""
     manifest = _anny_manifest_for(reference_id)
@@ -851,6 +874,9 @@ def phenotype_eye_colour(reference_id):
     (e.g. the bank's "hazel") is passed through verbatim so the selector REFUSES it loudly
     rather than this materializer silently swallowing it into the role default.
     """
+    supplied = _supplied_phenotype_value("eye_color")
+    if supplied:
+        return supplied
     if not reference_id:
         return ""
     manifest = _anny_manifest_for(reference_id)
@@ -876,6 +902,12 @@ def phenotype_numeric_block(manifest_id):
     and MPFB's own macro application refuse loudly rather than this materializer
     silently clamping (the iris_palette.py posture).
     """
+    if _SUPPLIED_PHENOTYPE is not None:
+        return {
+            k: _SUPPLIED_PHENOTYPE[k]
+            for k in ("height_cm", "bmi", "build", "gender_presentation", "gender", "age", "muscle", "weight", "proportions", "cupsize", "firmness")
+            if k in _SUPPLIED_PHENOTYPE
+        }
     if not manifest_id:
         return {}
     manifest = _anny_manifest_for(manifest_id)
@@ -2853,6 +2885,26 @@ def parse_args():
             "phenotype_skin_tone(args.reference) so the albedo reads the CASE "
             "actor, not the borrowed nurse reference. Omit to keep the "
             "reference-manifest behavior."
+        ),
+    )
+    parser.add_argument(
+        "--phenotype-json",
+        default=None,
+        help=(
+            "F3a: supplied phenotype JSON for a person in no manifest (flat phenotype "
+            "dict, or {phenotype:{...}}). The phenotype_* helpers read it instead of a "
+            "tracked .anny_manifest.json, and the numeric block drives the macros. "
+            "Requires --eye-colour-reference as the subject identity; refuses with "
+            "--reference (pick one identity source)."
+        ),
+    )
+    parser.add_argument(
+        "--eye-diameter-mm",
+        type=float,
+        default=None,
+        help=(
+            "F3a: anatomical eye axial length (mm) for an output stem with no "
+            "EYE_DIAMETER_TARGET_MM row (adult 24.0). Omit keeps the table/refusal."
         ),
     )
     parser.add_argument(
@@ -7177,16 +7229,24 @@ def _child_eye_target_mm_for_stem(stem):
     return pal.axial_length_mm_for_case_actor(case_id, actor_id, entries)
 
 
-def _eye_target_for_output_stem(stem):
+def _eye_target_for_output_stem(stem, override_mm=None):
     """#377 anatomical eye target for an output GLB stem, or a loud refusal.
 
     Single source of truth for the guard: the bake calls this mid-run and
     --verify-eye-stem calls it standalone, so a test can prove that an
     unregistered stem refuses BEFORE any bake work. Child stems resolve
     through the case phenotype age (handback 1); static adult rows stay in
-    EYE_DIAMETER_TARGET_MM.
+    EYE_DIAMETER_TARGET_MM. An explicit --eye-diameter-mm (override_mm) wins
+    for a stem the table does not know; it never overrides a table row.
     """
     target = EYE_DIAMETER_TARGET_MM.get(stem)
+    if target is None and override_mm is not None:
+        if not (10.0 <= float(override_mm) <= 40.0):
+            raise RuntimeError(
+                f"#377: --eye-diameter-mm {override_mm!r} is outside the anatomical "
+                "range 10..40 mm; refusing"
+            )
+        return {"stem": stem, "targetDiameterMm": float(override_mm)}
     if target is None:
         if stem in _CHILD_STEM_TO_SUBJECT_ID:
             target = _child_eye_target_mm_for_stem(stem)
@@ -7200,6 +7260,28 @@ def _eye_target_for_output_stem(stem):
 
 def main():
     args = parse_args()
+    global _SUPPLIED_PHENOTYPE
+    if getattr(args, "phenotype_json", None):
+        if args.reference:
+            raise RuntimeError(
+                "refusing: --phenotype-json and --reference both set (pick one identity source)"
+            )
+        _ph_path = pathlib.Path(args.phenotype_json)
+        if not _ph_path.is_file():
+            raise RuntimeError(f"refusing: --phenotype-json {args.phenotype_json!r} not found")
+        _ph_doc = json.loads(_ph_path.read_text(encoding="utf-8"))
+        _SUPPLIED_PHENOTYPE = _ph_doc.get("phenotype") if isinstance(_ph_doc, dict) else None
+        if not isinstance(_SUPPLIED_PHENOTYPE, dict):
+            _SUPPLIED_PHENOTYPE = _ph_doc if isinstance(_ph_doc, dict) else {}
+        _required = ("age", "gender_presentation", "skin_tone", "eye_color", "height_cm", "bmi", "build")
+        _missing = [k for k in _required if _SUPPLIED_PHENOTYPE.get(k) in (None, "")]
+        if _missing:
+            raise RuntimeError(
+                f"refusing: --phenotype-json {args.phenotype_json!r} carries no value for "
+                f"{_missing}; every required phenotype field must be supplied (no invented defaults)"
+            )
+        print("SUPPLIED_PHENOTYPE " + json.dumps(
+            {"path": str(_ph_path), "keys": sorted(_SUPPLIED_PHENOTYPE)}))
     if args.skin_recipe_id or args.skin_job_root or args.skin_attempt_dir:
         if not (args.skin_recipe_id and args.skin_job_root and args.skin_attempt_dir):
             raise RuntimeError("skin recipe, job root, and attempt dir must be passed together")
@@ -7242,7 +7324,7 @@ def main():
         return
     if args.verify_eye_stem is not None:
         print("EYE_STEM_OK " + json.dumps(
-            _eye_target_for_output_stem(args.verify_eye_stem)))
+            _eye_target_for_output_stem(args.verify_eye_stem, args.eye_diameter_mm)))
         return
     # #687 — D13: a bake must say who it is baking. The naming identity comes from
     # --reference (measured-reference path) or --eye-colour-reference (the manifest-id
@@ -7641,6 +7723,11 @@ def main():
                     "via": "skins01 catalogue",
                 }
             )
+        )
+    if (args.skin_tone or _SUPPLIED_PHENOTYPE is not None) and _skin_tone not in SKIN_TONE_RGB and _family_albedo is None:
+        raise RuntimeError(
+            f"refusing: skin tone {_skin_tone!r} has no SKIN_TONE_RGB row and no family "
+            f"albedo; known tones are {sorted(SKIN_TONE_RGB)} (no silent default tint)"
         )
     _skin_rgb = SKIN_TONE_RGB.get(_skin_tone, SKIN_TONE_RGB["default"])
     _master_color = next(
@@ -8064,7 +8151,7 @@ def main():
     # below so the scalp unpaint, forehead plane and hairline all use the FINAL
     # eye geometry — the eye area is unpainted where the shipped eye actually sits.
     _eye_target_mm = _eye_target_for_output_stem(
-        pathlib.Path(args.output).stem)["targetDiameterMm"]
+        pathlib.Path(args.output).stem, args.eye_diameter_mm)["targetDiameterMm"]
     _eye_armature = next((o for o in bpy.context.scene.objects if o.type == "ARMATURE"), None)
     # Eyeglobe fit (tsk_55d4f55390439822): per-stem globe scale + forward seat
     # behind --eye-asset high-poly; absent stem = identity (byte-stable).
@@ -8863,6 +8950,10 @@ def main():
     garment_mhclo = pathlib.Path(args.upper_mhclo) if args.upper_mhclo else garment_mhclo
     if args.upper_mhclo:
         garment_obj, _garment_dir = _garment_delete_group("obj", mhclo_path=garment_mhclo), garment_mhclo.parent
+        # Name an override asset for what it is (the mesh name is the classifier
+        # garment_refit/cast_bind_check key on): the crude gown is a gown, not a t-shirt.
+        if garment_mhclo.name == "crudegown.mhclo":
+            _upper_lib_name, _upper_kind = "makeclothes_library_gown", "gown"
 
     pants = None
     _stem_lower = LOWER_GARMENT_BY_OUTPUT_STEM.get(pathlib.Path(args.output).stem)
@@ -8912,13 +9003,17 @@ def main():
         # no --lower-mhclo and keeps its mapped name byte-stable.
         if pathlib.Path(args.lower_mhclo).name == "elvs_jeans_bootcut.mhclo":
             _lower_lib_name = "makeclothes_library_bootcut_jeans_pants"
+        elif pathlib.Path(args.lower_mhclo).name == "punkduck_female_tight_jeans.mhclo":
+            _lower_lib_name = "makeclothes_library_female_tight_jeans_pants"
+        elif pathlib.Path(args.lower_mhclo).name == "cargo_pants.mhclo":
+            _lower_lib_name = "makeclothes_library_cargo_pants"
 
     shoe_kind = SHOE_BY_REFERENCE.get(args.reference)
-    if shoe_kind is None:
+    if shoe_kind is None and not args.shoe_mhclo:
         raise RuntimeError(f"#333: no footwear mapped for reference {args.reference!r}")
     _shoes_dir = pathlib.Path(
         f"garments/sources/makehuman-shoes01/{shoe_kind}"
-    )
+    ) if shoe_kind is not None else pathlib.Path(args.shoe_mhclo).parent
     shoe_mhclo = (
         pathlib.Path(args.shoe_mhclo)
         if args.shoe_mhclo

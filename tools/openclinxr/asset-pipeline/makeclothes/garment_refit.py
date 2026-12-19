@@ -769,12 +769,20 @@ def skin_to_draw(body: Surface, garments, poses, head, was):
 def run(a) -> dict:
     doc, blob = read_glb(str(a.glb))
     out = bytearray(blob)
-    stored = np.load(a.poses)
     key = re.sub(r"\.glb$", "", a.glb.name if a.actor is None else a.actor)
     body = next(m for m in doc["meshes"] if m.get("name", "").endswith("_body"))
     node = next(n for n in doc["nodes"] if "mesh" in n and doc["meshes"][n["mesh"]] is body)
     joints = doc["skins"][node["skin"]]["joints"]
-    poses = [np.eye(4)[None, :3].repeat(stored[key].shape[1], 0), *stored[key].astype(float)]
+    if a.poses:
+        stored = np.load(a.poses)
+        if key not in stored.files:
+            raise SystemExit(
+                f"garment_refit: poses file {a.poses} has no entry for {key!r} "
+                f"(keys: {', '.join(stored.files)}); pass --actor <key in the file> or "
+                "omit --poses and supply --pose-fixture instead")
+        poses = [np.eye(4)[None, :3].repeat(stored[key].shape[1], 0), *stored[key].astype(float)]
+    else:
+        poses = [np.eye(4)[None, :3].repeat(len(joints), 0)]
     if a.pose_fixture:
         poses += fixture_poses(doc, blob, doc["skins"][node["skin"]], a.pose_fixture, key)
     skin = Surface(doc, blob, body["primitives"], len(joints))
@@ -888,8 +896,10 @@ def run(a) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    for flag in ("--glb", "--out", "--poses"):
+    for flag in ("--glb", "--out"):
         ap.add_argument(flag, required=True, type=Path)
+    ap.add_argument("--poses", type=Path, default=None,
+                    help="pose skin-matrices npz keyed by actor stem; omit to fit bind pose plus --pose-fixture poses only")
     ap.add_argument("--library", action="append", default=[])
     ap.add_argument("--actor", help="pose key, when the file name differs from it")
     ap.add_argument("--pose-fixture", type=Path, help="local joint rotations, composed with this GLB's rest translations")
@@ -899,7 +909,7 @@ def main() -> None:
     pre = a.glb.read_bytes()
     report = run(a)
     if a.provenance:
-        args = ["--poses", str(a.poses)]
+        args = ["--poses", str(a.poses)] if a.poses else []
         if a.pose_fixture:
             args += ["--pose-fixture", str(a.pose_fixture)]
         args += [x for v in a.library for x in ("--library", v)] + (["--actor", a.actor] if a.actor else [])
