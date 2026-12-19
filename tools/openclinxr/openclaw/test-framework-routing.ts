@@ -17,7 +17,7 @@
  *   must therefore exclude non-Vitest files from the `related` invocation.
  * - `vitest list --help` offers `--filesOnly` (+ `--exclude`): glob-only
  *   discovery that never executes test bodies. Candidates are enumerated here.
- * - `playwright test --help` (1.59.1) takes positional `[test-filter...]`,
+ * - `playwright test --help` (1.66.1) takes positional `[test-filter...]`,
  *   offers `--list` (collect without running) and `--pass-with-no-tests`.
  *   The repo has no root `playwright.config.*`; the assembled spec
  *   self-bootstraps a local API + file sink, so `playwright test <paths>`
@@ -585,7 +585,7 @@ export function buildVitestRelatedArgs(sourcesRel: readonly string[], excludesRe
 
 /**
  * Playwright execution args. Verified against `playwright test --help`
- * (1.59.1): positional `[test-filter...]` selects files; no `-c` flag is
+ * (1.66.1): positional `[test-filter...]` selects files; no `-c` flag is
  * passed (the repo carries no root playwright config and config edits are
  * out of scope — the assembled spec self-bootstraps).
  */
