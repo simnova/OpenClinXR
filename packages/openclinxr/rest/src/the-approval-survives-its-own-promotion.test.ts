@@ -300,7 +300,7 @@ describe("an approval must not cancel itself", () => {
     expect((await detail(app, CASE_ID)).authoredContentIdentity).not.toBe(identity);
   });
 
-  it("does not let a client-sent basis keep old approvals after a stage edit", async () => {
+  it("keeps the approvals when the approved case is saved again unchanged", async () => {
     const sink = memorySink();
     const app = compose(sink);
     await saveCase(app, baseCase());
@@ -308,19 +308,39 @@ describe("an approval must not cancel itself", () => {
     await approveFour(app, CASE_ID, identity);
     const promoted = sink.stored.get(`${CASE_ID}::1`) as StoredWithBasis;
 
-    // Only the stage is edited; the basis is re-attached to try to make the
-    // identity ignore the edit. The server saves no client basis, at the
-    // stage it already holds for this exact content (stage_1).
+    const withoutBasis: StoredWithBasis = { ...promoted, governance: { ...promoted.governance } };
+    delete (withoutBasis.governance as { validationStageBasis?: unknown }).validationStageBasis;
+    for (const resaved of [promoted, withoutBasis]) {
+      await saveCase(app, resaved);
+      const stored = sink.stored.get(`${CASE_ID}::1`) as StoredWithBasis;
+      expect(stored.governance).toEqual(promoted.governance);
+      expect((await detail(app, CASE_ID)).authoredContentIdentity).toBe(identity);
+    }
+  });
+
+  it("ignores a client's stage and basis edit: the server's own stage and basis stay", async () => {
+    const sink = memorySink();
+    const app = compose(sink);
+    await saveCase(app, baseCase());
+    const identity = (await detail(app, CASE_ID)).authoredContentIdentity as string;
+    await approveFour(app, CASE_ID, identity);
+    const promoted = sink.stored.get(`${CASE_ID}::1`) as StoredWithBasis;
+
+    // Only the stage and the basis are edited. Neither is the client's to
+    // write, so the stored case is still exactly what reviewers approved.
     const attacked: StoredWithBasis = {
       ...promoted,
-      governance: { ...promoted.governance, validationStage: "stage_2_pilot_ready" },
+      governance: {
+        ...promoted.governance,
+        validationStage: "stage_2_pilot_ready",
+        validationStageBasis: { kind: "derived_from_review_gate_approvals", justifyingDecisions: [] },
+      } as StoredWithBasis["governance"],
     };
     await saveCase(app, attacked);
 
     const stored = sink.stored.get(`${CASE_ID}::1`) as StoredWithBasis;
-    expect(stored.governance).not.toHaveProperty("validationStageBasis");
-    expect(stored.governance.validationStage).toBe("stage_1_expert_reviewed");
-    expect((await detail(app, CASE_ID)).authoredContentIdentity).not.toBe(identity);
+    expect(stored.governance).toEqual(promoted.governance);
+    expect((await detail(app, CASE_ID)).authoredContentIdentity).toBe(identity);
   });
 
   it("strips a client-asserted basis and above-stage_0 stage from a brand-new case", async () => {

@@ -398,9 +398,10 @@ function clientClaimsValidationStage(scenario: Scenario): boolean {
  *
  * U8: the stage_1 basis is server-owned too. A case sent with a
  * `validationStageBasis`, or with a `validationStage` above
- * `stage_0_synthetic_draft`, is saved without the basis and at the stage the
- * server already holds for exactly this content (`heldValidationStage`),
- * else `stage_0_synthetic_draft`. A client therefore cannot fake a basis to
+ * `stage_0_synthetic_draft`, is saved with the stage and basis the server
+ * already holds for exactly this content (`heldGovernance`), else without a
+ * basis at `stage_0_synthetic_draft`. Saving an approved case unchanged
+ * therefore keeps its approvals, and a client cannot fake a basis to
  * keep old approvals after editing content or the stage: edited content has
  * no held stage, so it saves at stage_0 with no basis and a new identity.
  *
@@ -408,7 +409,7 @@ function clientClaimsValidationStage(scenario: Scenario): boolean {
  */
 export function coerceAuthoredScenarioWrite(
   scenario: Scenario,
-  heldValidationStage?: Scenario["governance"]["validationStage"],
+  heldGovernance?: ScenarioGovernanceWithBasis,
 ): Scenario {
   const status = scenario.status === "approved" ? "draft" : scenario.status;
   const review = neutralizeClientAssertedApprovedGates(scenario.review);
@@ -416,7 +417,10 @@ export function coerceAuthoredScenarioWrite(
   if (clientClaimsValidationStage(scenario)) {
     const nextGovernance: ScenarioGovernanceWithBasis = { ...scenario.governance };
     delete nextGovernance.validationStageBasis;
-    nextGovernance.validationStage = heldValidationStage ?? "stage_0_synthetic_draft";
+    nextGovernance.validationStage = heldGovernance?.validationStage ?? "stage_0_synthetic_draft";
+    if (heldGovernance?.validationStageBasis !== undefined) {
+      nextGovernance.validationStageBasis = heldGovernance.validationStageBasis;
+    }
     governance = nextGovernance;
   }
   if (status === scenario.status && review === scenario.review && governance === scenario.governance) {
@@ -441,7 +445,7 @@ function identityIgnoringValidationClaim(scenario: Scenario): string {
 
 /**
  * `coerceAuthoredScenarioWrite` against the store the write is about to
- * replace: the held stage is the stored (or bank-fixture) stage only when
+ * replace: the held stage and basis are the stored (or bank-fixture) ones only when
  * that copy is exactly this content once the validation claim is removed.
  */
 export async function coerceAuthoredScenarioWriteAgainstStore(
@@ -454,11 +458,11 @@ export async function coerceAuthoredScenarioWriteAgainstStore(
   const held =
     (await findAuthoredScenarioDocument(persistence, scenario.scenarioId, scenario.version))
     ?? findBankFixtureScenario(scenario.scenarioId, scenario.version);
-  const heldValidationStage = held !== undefined
+  const heldGovernance = held !== undefined
     && identityIgnoringValidationClaim(held) === identityIgnoringValidationClaim(scenario)
-    ? held.governance.validationStage
+    ? held.governance as ScenarioGovernanceWithBasis
     : undefined;
-  return coerceAuthoredScenarioWrite(scenario, heldValidationStage);
+  return coerceAuthoredScenarioWrite(scenario, heldGovernance);
 }
 
 /** Demote only the dangerous claim (`approved`); leave draft/in_review/rejected intact. */
