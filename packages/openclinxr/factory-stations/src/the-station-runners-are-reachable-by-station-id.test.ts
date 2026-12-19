@@ -58,6 +58,7 @@ const NAMED_EXPORT_BY_STATION: Record<ProductionStationId, string> = {
   dialogue_runtime: "dialogueRuntimeRunner",
   lighting_design: "lightingDesignRunner",
   hair_editor: "hairEditorRunner",
+  hair_generate: "hairGenerateRunner",
   face_realism: "faceRealismRunner",
 };
 

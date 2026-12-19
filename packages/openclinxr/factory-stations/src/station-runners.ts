@@ -8,6 +8,7 @@ import { equipmentGenerateRunner } from "./equipment_generate/run.js";
 import { faceRealismRunner } from "@openclinxr/station-face-realism/runner";
 import { lightingDesignRunner } from "./lighting_design/run.js";
 import { hairEditorRunner } from "./hair_editor/run.js";
+import { hairGenerateRunner } from "./hair_generate/run.js";
 import { lipSyncRunner } from "./lip_sync/run.js";
 import { motionRetargetRunner } from "./motion_retarget/run.js";
 import { roomGenerateRunner } from "./room_generate/run.js";
@@ -25,5 +26,6 @@ export const stationRunners: Record<ProductionStationId, StationRunner> = {
   dialogue_runtime: dialogueRuntimeRunner,
   lighting_design: lightingDesignRunner,
   hair_editor: hairEditorRunner,
+  hair_generate: hairGenerateRunner,
   face_realism: faceRealismRunner,
 };

@@ -18,6 +18,7 @@ export const PRODUCTION_STATION_IDS = [
   "dialogue_runtime",
   "lighting_design",
   "hair_editor",
+  "hair_generate",
   "face_realism",
 ] as const;
 
@@ -287,6 +288,15 @@ export const factoryStationSchemas: Record<ProductionStationId, FactoryStationSc
     hairAsset: { type: "string", required: true },
     targetReadJson: { type: "string", required: true },
     round: { type: "number", required: true },
+  }),
+  hair_generate: defineStation("hair_generate", {
+    actorId: { type: "string", required: true },
+    glbPath: { type: "string", required: true, description: "actor humanoid GLB path (repo-relative or absolute)" },
+    styleId: { type: "string", required: true, description: "hair style menu id; unknown ids are refused at plan time" },
+    colour: { type: "string", required: true, description: "playbook colour name or #rrggbb hex" },
+    seed: { type: "number", required: true, description: "nonnegative integer seed (checked at plan time)" },
+    outDir: { type: "string", required: true, description: "groom output dir (hair.cxrhair, manifest.json, strand-hair.json)" },
+    install: { type: "boolean", required: false, description: "also write the groom beside the GLB and update strand-hair.json there" },
   }),
   face_realism: defineStation("face_realism", {
     actorId: { type: "string", required: true },

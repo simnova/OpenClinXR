@@ -75,6 +75,14 @@ const VALID: Record<ProductionStationId, Record<string, unknown>> = {
     actorId: "actor_aisha",
     recordPath: "tools/openclinxr/asset-pipeline/reference-set/manifest.json",
   },
+  hair_generate: {
+    actorId: "actor_a",
+    glbPath: "apps/ui-xr/public/generated-humanoids/mpfb-clinical-nurse-adult.glb",
+    styleId: "straight-long-side-part",
+    colour: "dark brown",
+    seed: 7,
+    outDir: "/tmp/s1-hair-out",
+  },
 };
 
 describe("the factory station schemas validate", () => {
