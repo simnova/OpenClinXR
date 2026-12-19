@@ -196,9 +196,12 @@ def test_meshopt_glb():
 def test_mens_conformance():
     import evaluate as ev
     pb = hb._load("playbook.json", {})
+    # generate-11: bun is a Blender-path gathered style (generate.py); the
+    # python hb.build path refuses it fail-closed (checked below), so the
+    # conformance cases here are the remaining python-groomed mens styles.
     for d, checks in (("black curly top with a low taper fade", ("fade", "curl")),
                       ("dark brown quiff with a high taper", ("fade", "lift")),
-                      ("dark brown man bun with an undercut", ("fade", "bun"))):
+                      ("dark brown slicked back hair with an undercut", ("fade",))):
         req = {"description": d, "lods": [{"max_distance_m": None, "strands": 6000, "physics": False}]}
         it = interpret.interpret(d, pb)
         p, _, _ = hb.initial_params(req, pb, {}, it)
@@ -212,29 +215,87 @@ def test_mens_conformance():
               f"({ {k: c.get(k, {}).get('value') for k in checks} })")
 
 
+def _synthetic_gathered_cx(style, tie_u, n_guides=120, points=28, seed=7):
+    """Canonical-skull gathered guides (root -> tie -> tail/coil) written
+    through the shared writer, with tie_arc free params from bake_hair.
+    Stands in for the Blender-path guides (generate-11) in physics checks."""
+    import bake_hair as bh
+    import hair_groom as hg
+    rng = np.random.default_rng(seed)
+    radii = hg.SKULL_RADII.copy()
+    tu = np.array(tie_u, float)
+    tu = tu / np.linalg.norm(tu)
+    tie_surf = tu * radii
+    n = tu / radii; n = n / np.linalg.norm(n)
+    e1 = np.cross(n, [1.0, 0, 0]); e1 /= np.linalg.norm(e1)
+    e2 = np.cross(n, e1)
+    guides, frees = [], []
+    for _i in range(n_guides):
+        phi = rng.uniform(-math.pi, math.pi)
+        el = rng.uniform(-0.4, 1.35)
+        d0 = np.array([math.sin(phi) * math.cos(el), math.sin(el), math.cos(phi) * math.cos(el)])
+        d0 = d0 / np.linalg.norm(d0)
+        root = d0 * radii * 1.003
+        ang = math.acos(float(np.clip(d0 @ tu, -1, 1)))
+        scalp = []
+        for t in np.linspace(0, 1, 10):
+            dd = (math.sin((1 - t) * ang) * d0 + math.sin(t * ang) * tu) / max(math.sin(ang), 1e-9) \
+                if ang > 1e-6 else d0
+            scalp.append(dd * radii * 1.003)
+        scalp[0] = root
+        scalp = np.array(scalp)
+        tie_arc = float(np.linalg.norm(np.diff(scalp, axis=0), axis=1).sum())
+        a_disc = rng.uniform(0, 2 * math.pi)
+        rr = 0.007 * math.sqrt(rng.random())
+        disc_root = tie_surf + n * 0.010 + (math.cos(a_disc) * e1 + math.sin(a_disc) * e2) * rr
+        post = []
+        if style == "bun":
+            for k in range(1, 9):
+                f = k / 8
+                th = a_disc + f * 9.0
+                rad = 0.006 + 0.020 * math.sin(math.pi * f)
+                post.append(tie_surf + n * (0.008 + 0.028 * math.sin(math.pi * f))
+                            + rad * (math.cos(th) * e1 + math.sin(th) * e2))
+        else:
+            for k in range(1, 9):
+                f = k / 8
+                post.append(disc_root + np.array([0.004 * math.cos(a_disc) * f,
+                                                  -0.20 * f, -0.05 * f]) + n * (0.015 * f))
+        full = np.vstack([scalp, np.array(post)])
+        guides.append(bh.resample(full, points))
+        frees.append(bh.guide_free_param(full, points, tie_arc))
+    guides = np.array(guides)
+    sk = hg.Skull(radii, (0.0, 0.0, 0.0))
+    kids = bh.build_children(guides, 3000, np.random.default_rng(seed), 0.15,
+                             part_dot=0.5, layout="hull", centre=(0.0, 0.0, 0.0))
+    lods = [[bh.LOD_SOURCE_CHILDREN, 3000, 15, 1.0, float("inf"), 4.0]]
+    path = os.path.join(tempfile.gettempdir(), "hb_tie_synth.cxrhair")
+    bh.write_cxrhair(path, guides, kids, lods, 0.0003, 0.3, 0.12, 0.0012,
+                     (sk, hg.hairline_bins(sk, guides[:, 0]), 0.9), free=np.array(frees))
+    return path
+
+
 def test_hair_tie_pins_the_gather():
     """Ponytail / bun: guide w is 0 from the root to the tie and the simulation holds those points
-    to the head, while the tail after the tie still swings (legacy linspace w lets the tie drift)."""
+    to the head, while the tail after the tie still swings (legacy linspace w lets the tie drift).
+    generate-11: exercised on synthetic gathered guides with the same free-param
+    contract the Blender path writes (hb.build no longer grows gathered styles)."""
     import evaluate as ev
-    pb = hb._load("playbook.json", {})
-    for d, tail_min in (("brown hair in a high ponytail", 0.008), ("dark brown man bun with an undercut", 0.004)):
-        req = {"description": d, "lods": [{"max_distance_m": None, "strands": 3000, "physics": True, "gravity": True}]}
-        it = interpret.interpret(d, pb)
-        p, _, _ = hb.initial_params(req, pb, {}, it)
-        p["guides"] = 120
-        path = os.path.join(tempfile.gettempdir(), "hb_tie.cxrhair")
-        hb.build(p, req, hb.MannequinHead(), path)
+    for label, tie_u, tail_min in (("high ponytail", [0.0, 0.62, -0.78], 0.008),
+                                   ("bun", [0.0, -0.38, -0.925], 0.004)):
+        style = "bun" if label == "bun" else "ponytail"
+        path = _synthetic_gathered_cx(style, tie_u)
         a = ev.hrr.load_cxrhair(path)
         w = a["free"]
         check(w[:, 0].max() == 0 and (np.diff(w, axis=1) >= 0).all() and w.max() <= 1.0 and w[:, -1].min() > 0.99,
-              f"'{d}': guide w is 0 at the root, non-decreasing, 1 at the tip")
+              f"'{label}': guide w is 0 at the root, non-decreasing, 1 at the tip")
         npin = int((w[:, 1:] <= 0).sum())
-        check(npin > 0, f"'{d}': points up to the tie are pinned ({npin} points)")
+        check(npin > 0, f"'{label}': points up to the tie are pinned ({npin} points)")
         ph = ev._physics_check(a, gravity=True)
-        check(ph["tie_drift"] < 0.002, f"'{d}': tie stays put under the head sway ({ph['tie_drift'] * 1000:.3f} mm)")
-        check(ph["tail_motion"] > tail_min, f"'{d}': the tail still moves ({ph['tail_motion'] * 1000:.1f} mm)")
+        check(ph["tie_drift"] < 0.002, f"'{label}': tie stays put under the head sway ({ph['tie_drift'] * 1000:.3f} mm)")
+        check(ph["tail_motion"] > tail_min, f"'{label}': the tail still moves ({ph['tail_motion'] * 1000:.1f} mm)")
         old = ev._physics_check(a, gravity=True, legacy=True)
-        check(ph["stretch"] < 0.02 and ph["stretch"] <= old["stretch"] + 0.005, f"'{d}': inextensible ({ph['stretch']:.4f})")
+        check(ph["stretch"] < 0.02 and ph["stretch"] <= old["stretch"] + 0.005, f"'{label}': inextensible ({ph['stretch']:.4f})")
         print(f"      tie drift {old['tie_drift'] * 1000:.1f} mm before, {ph['tie_drift'] * 1000:.3f} mm after")
 
 

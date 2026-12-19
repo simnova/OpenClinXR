@@ -62,10 +62,9 @@ STYLES = {
         tie=(0.0, 0.20, -0.98), tint_margin=0.002, width_mul=2.5, hairline_density=2.0,
         half_width=[(0.12, 0.070), (0.04, 0.092), (-0.05, 0.090), (-0.15, 0.080), (-0.60, 0.080)],
         front=[(0.12, 0.115), (0.03, 0.085), (0.0, -0.005), (-0.60, -0.02)],
-        # Back hug plane for the hanging tail (grow_ponytail pulls soft toward
-        # back+10 mm): ~2-3 cm behind the head/neck skin, settling against the
-        # back -- not the -0.30 m the old table allowed, which let the tail stand
-        # ~13 cm behind the head on its exit heading.
+        # Back hug plane for the hanging tail: ~2-3 cm behind the head/neck
+        # skin, settling against the back (kept for the style record; the
+        # Blender gathered path lays its own tail on the back surface).
         back=[(0.12, -0.120), (0.0, -0.108), (-0.10, -0.100), (-0.30, -0.115), (-0.60, -0.120)],
     ),
     # Short textured crop: short strands combed forward over a short fringe.
@@ -921,151 +920,6 @@ def grow(sk, st, root, length, layer, rng, points=48):
     return np.asarray(pts)
 
 
-def grow_ponytail(sk, st, root, layer, rng, rim=False, side=False):
-    """Gather: lie on the scalp, sleek, heading for the tie. Tail: from a small bundle at the tie,
-    out from the head, then hanging, fanning out a little, down to this strand's hem.
-
-    `rim` marks front-hairline guides (round-2 rim hug); `side` marks temple/ear/nape
-    guides when the `side_hug` override is on. Both hold the strand near the scalp
-    along its tangent run into the tie; the tie pin itself (w == 0 root -> tie) is set
-    by the caller from the returned tie arc and is unaffected by hug heights."""
-    T, nT = sk.project(np.asarray(st["tie"]) * sk.r + sk.c)
-    pts = [root.copy()]
-    p = root.copy()
-    step = 0.006
-    travelled = 0.0
-    for _ in range(120):
-        q, n = sk.project(p)
-        t = T - q
-        if np.linalg.norm(t) < 0.012:
-            break
-        dist = float(np.linalg.norm(t))
-        t -= n * np.dot(t, n)
-        p = q + t / (np.linalg.norm(t) + 1e-12) * step
-        travelled += step
-        q, n = sk.project(p)
-        use_layer = layer
-        if rim and st.get("rim_hug"):
-            # The first 30 mm of a pulled-back edge follows the scalp tangent.  Hold it near
-            # the scalp, then blend back to the ordinary layered field rather than making a
-            # crest. The hold height keeps a per-guide share of the strand's own layer
-            # (0.3x + 0.3 mm) instead of one flat cap, so neighbouring edge strands sit at
-            # varied heights and the border breaks up instead of reading as a moulded rim.
-            low = min(layer, 0.0003 + 0.30 * layer)
-            use_layer = low + (layer - low) * smoothstep(0.030, 0.060, travelled)
-        if rim and st.get("rim_clamp"):
-            use_layer = min(use_layer, 0.0012)
-        if not rim and st.get("sleek_hug"):
-            # Sleek gather: hold near the scalp until close to the tie, then rise
-            # smoothly into it. The climb happens at low skull elevation near the
-            # tie, so the top run stays flat instead of ballooning to the full
-            # layer height midway and diving back down (an S-bend that reads as a
-            # puffy crown and resamples into sharp corners). sleek_rel widens the
-            # release window; the occiput approach below the ear band rounds over
-            # a longer arc instead of kinking into the tie.
-            cap = min(layer, st.get("sleek_cap", 0.002))
-            lo, hi = st.get("sleek_rel", (0.015, 0.060))
-            near = 1.0 - smoothstep(lo, hi, dist)
-            use_layer = cap + (layer - cap) * near
-        elif side and st.get("side_hug"):
-            # Side/nape hair runs up and back along the scalp into the tie (a longer run
-            # than the front edge makes, so a longer hold).  Hold at or below 1 mm for
-            # the first 40 mm, then blend to the ordinary layer by 80 mm.
-            low = min(layer, 0.0010)
-            use_layer = low + (layer - low) * smoothstep(0.040, 0.080, travelled)
-        p = q + n * use_layer               # layered, not pinned: overlapping heights cover the scalp
-        pts.append(p.copy())
-    # Light Laplacian smoothing of the gather run (root and tie end kept): the
-    # 6 mm projected steps kink where the surface samples jump, and children
-    # inheriting those kinks read as wiry stray strands over the crown/back in
-    # closeup. Two [0.25, 0.5, 0.25] passes; sag vs the surface is ~0.1 mm.
-    for _ in range(2):
-        if len(pts) > 3:
-            pts = [pts[0]] + [0.25 * pts[i - 1] + 0.5 * pts[i] + 0.25 * pts[i + 1]
-                              for i in range(1, len(pts) - 1)] + [pts[-1]]
-    # Bundle: offset in the plane across the tail (7 mm by default; an elastic-tight gather).
-    a = rng.uniform(0, 2 * np.pi)
-    rad = st.get("tie_radius", 0.007) * np.sqrt(rng.random())
-    e1 = np.cross(nT, [1.0, 0, 0]); e1 /= np.linalg.norm(e1)
-    e2 = np.cross(nT, e1)
-    spread = np.cos(a) * e1 + np.sin(a) * e2
-    B = T + nT * 0.006 + spread * rad
-    if st.get("sleek_hug") and not st.get("bun"):
-        # (Bun: no exit arc -- the coil below starts back at the tie, so an arc
-        # out into free flight would teleport the guide back to T.)
-        # Exit arc: swing from the scalp tangent into the hanging tail over ~40 mm
-        # of free flight, so the ~85 deg gather turn spreads over four 10 mm
-        # segments instead of one sharp bundle corner (which
-        # resamples into >25 deg joints and renders as a kink at every tie).
-        # The arc stays in the low-elevation tie zone, so the top run is
-        # unaffected; the tie pin covers the whole arc (tie_idx at its far end).
-        A = pts[-1]
-        u1 = B - A
-        u1 /= np.linalg.norm(u1) + 1e-12
-        e = 0.4 * nT + DOWN
-        e /= np.linalg.norm(e)
-        pts.append(B.copy())
-        p = B.copy()
-        for k in range(1, 5):
-            w_ = k / 4.0
-            w_ = w_ * w_ * (3 - 2 * w_)  # smoothstep ease into the tail heading
-            d_ = (1 - w_) * u1 + w_ * e
-            d_ /= np.linalg.norm(d_) + 1e-12
-            p = p + d_ * 0.010
-            pts.append(p.copy())
-    else:
-        p = B.copy()
-        pts.append(p.copy())
-    st["_tie_idx"] = len(pts) - 1           # the hair tie: everything up to here stays on the head
-    if st.get("bun"):
-        # Coil phase coherent over the scalp (smooth function of the root's unit
-        # direction, as the curl phase is): neighbouring guides then wind round
-        # the bun in step, so children blending them trace the coil surface
-        # instead of chord-smearing between unrelated random phases.
-        u_root = sk.unit(root)
-        u_root = u_root / (np.linalg.norm(u_root) + 1e-12)
-        phase = 2 * np.pi * ((0.9 * u_root[0] + 0.7 * u_root[2] + 0.5 * u_root[1]) % 1.0)
-        pts += _bun_coil(T, nT, phase, rng.uniform(0.14, 0.22), rng)
-        return np.asarray(pts)
-    d = 0.4 * nT + DOWN
-    d /= np.linalg.norm(d)
-    stop = st.get("_stop_y", st.get("floor", -0.36))
-    fan = 0.0
-    for _ in range(80):
-        d = 0.65 * d + 0.35 * DOWN
-        d /= np.linalg.norm(d)
-        drift = spread * 0.0012 if fan < 0.010 else 0.0
-        fan += 0.0012 if fan < 0.010 else 0.0
-        p = p + d * 0.012 + drift
-        q, n = sk.project(p)
-        if np.dot(p - q, n) < 0.003:
-            p = q + n * 0.003
-        # Back hug: soft pull toward the style back plane (+10 mm) so the tail
-        # settles close behind the neck/back under gravity instead of standing
-        # out on its exit heading; the pull is partial per step (no hard sheet).
-        z_min = _profile(st["back"], p[1] - sk.c[1])
-        hug_z = z_min + 0.010
-        rel_z = p[2] - sk.c[2]
-        if rel_z < hug_z:
-            p[2] = sk.c[2] + hug_z + (rel_z - hug_z) * 0.4
-        # Soft taper near the hem: converge toward the bundle axis over the last
-        # ~9 cm so the end narrows instead of finishing as a broom of stiff
-        # separate strands (the fan drift above is already capped at 10 mm).
-        rem = (p[1] - sk.c[1]) - stop
-        if 0.0 < rem < 0.09:
-            p[0] += (B[0] - p[0]) * 0.10 * (1.0 - rem / 0.09)
-        if p[1] - sk.c[1] < stop:
-            break
-        pts.append(p.copy())
-    if st.get("sleek_hug") and len(pts) > 4:
-        # Ease the root corner: the first step leaves the offset root seed while the
-        # second already follows the projected scalp tangent; on short nape runs the
-        # two meet at >25 deg. One Laplacian pass over the first interior points
-        # (the root itself is kept: M1 and the scalp attachment are unchanged).
-        pts = [p.copy() for p in pts]
-        pts[1] = (pts[0] + 2 * pts[1] + pts[2]) / 4.0
-        pts[2] = (pts[1] + 2 * pts[2] + pts[3]) / 4.0
-    return np.asarray(pts)
 
 
 def apply_curl(sk, c, radius, period, phase):
@@ -1096,36 +950,6 @@ def apply_curl(sk, c, radius, period, phase):
     return out
 
 
-def _bun_coil(T, nT, spread_angle, length, rng):
-    """From the tie, wind round the bun axis (outward normal at the tie) as a pressed,
-    rounded volume: the coil radius grows to the bun's (30-38 mm, so 6-8 cm wide with
-    per-guide variation breaking a perfect disc edge), bulges out along the axis to
-    30-40 mm deep at mid-coil and returns toward the head, and the strand end tucks
-    back in near the axis -- tips end inside the coil mass instead of ringing its rim
-    as loose frizz. Pooled over guides the bun is ~6.5-8 cm wide and ~4-5 cm deep,
-    pressed against the head at the tie, with strands visibly spiralling round it."""
-    e1 = np.cross(nT, [1.0, 0, 0]); e1 /= np.linalg.norm(e1)
-    e2 = np.cross(nT, e1)
-    R = 0.032 + 0.004 * rng.random()
-    depth = 0.034 + 0.006 * rng.random()
-    base = 0.005 + 0.002 * rng.random()
-    pts, th, s_, step = [], spread_angle, 0.0, 0.006
-    while s_ < length:
-        f = min(1.0, s_ / length)
-        r = 0.005 + (R - 0.005) * smoothstep(0.0, 0.35, f) * (1.0 - 0.78 * smoothstep(0.55, 1.0, f))
-        h = base + depth * (math.sin(math.pi * f) ** 0.75)
-        th += step / max(r, 0.005)
-        # Bend the coil axis toward the head on its upper side: e1 points
-        # down-forward in the profile plane, so -cos(th) is the up-component.
-        # Pulling upper wraps ~20 mm back along nT presses the bun top against
-        # the occiput (a flat tangent-plane coil leaves a background notch
-        # between bun top and head hair in profile).
-        h_adj = h - 0.020 * max(0.0, -math.cos(th)) * (r / R)
-        pts.append(T + nT * h_adj + r * (np.cos(th) * e1 + np.sin(th) * e2))
-        s_ += step
-    return pts
-
-
 def _arc_len(c):
     return float(np.linalg.norm(np.diff(c, axis=0), axis=1).sum())
 
@@ -1146,6 +970,10 @@ def groom(style="swept-back", n_guides=500, seed=7, points=48, envelope=None, ov
     not stretched by the head's proportions."""
     if style not in STYLES:
         raise SystemExit(f"hair_groom: unknown style {style!r} (choose {', '.join(STYLES)})")
+    if style in ("ponytail", "bun"):
+        raise SystemExit(
+            f"hair_groom: style {style!r} is grown by Blender gathered_nodes.py "
+            "through generate.py (generate-11), not by this python groom")
     st = dict(STYLES[style])
     if envelope:
         for k in ("half_width", "front", "back"):
@@ -1330,18 +1158,12 @@ def groom(style="swept-back", n_guides=500, seed=7, points=48, envelope=None, ov
             st["_stop_y"] = cut * sk.r[1] + (rng.normal(0.0, pc) if fringe == "blunt" else abs(rng.normal(0.0, pc)))
             length = max(length, 0.16)
             n_fringe += 1
-        if st.get("tie") is not None and st["_mode"] is None and length > 0.02:
-            st["_stop_y"] = st.get("floor", -0.36) + abs(rng.normal(0.0, st.get("hem_ragged", 0.03)))
-            st["_tie_idx"] = None
-            rim = abs(math.degrees(az)) <= 100.0 and (u[1] - hl) * sk.r[1] <= 0.008
-            side = bool(st.get("side_hug")) and not rim and abs(math.degrees(az)) > 50.0
-            c = grow_ponytail(sk, st, rs + 0.0004 * sk.project(rs)[1], layer, rng, rim=rim, side=side)
-            tie_idx = st["_tie_idx"]
-        else:
-            tie_idx = None
-            st["_conflict"] = False
-            c = grow(sk, st, rs + 0.0004 * sk.project(rs)[1], length, layer, rng, points)
-            n_conflict += bool(st["_conflict"])
+        # Gathered styles (tie not None) never reach here: groom() refuses
+        # ponytail/bun above (Blender path owns them, generate-11).
+        tie_idx = None
+        st["_conflict"] = False
+        c = grow(sk, st, rs + 0.0004 * sk.project(rs)[1], length, layer, rng, points)
+        n_conflict += bool(st["_conflict"])
         if len(c) >= 4:            # roots at or below the target's lowest hair grow nothing
             if st.get("curl") and _arc_len(c) > 0.015:
                 cu = st["curl"]

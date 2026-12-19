@@ -49,33 +49,34 @@ onto the actor's own scalp) comb along one crossing stream instead of
 radially away from the centre, blending into tangential flow and back to
 the original outer comb by 30 mm. Straight recipes are unchanged.
 
-Since generate-10 the gathered defaults carry the H4 cost budget and edge
-fixes (under 2,000 guides, nape extension roots, jittered rim rows and edge
-wisps, pressed rounded bun coil, back-hugging tapered tail, front tint
-clamp); see GATHERED_OVERRIDES. Since generate-9 the gathered styles route
-through the same straight build
-path (hb.build + ship.finish, same request/seed/colour/manifest format):
-  * ponytail (hg.STYLES["ponytail"], grow_ponytail) with tie height high /
-    mid / low from the playbook tie lexicon (bare "ponytail" uses the style
-    default tie), e.g. "long straight light brown hair pulled back into a
-    mid-height ponytail"
-  * bun (hg.STYLES["bun"], grow_ponytail + _bun_coil) with tie height high /
-    mid / low (bare "bun" uses the style's high tie, "top knot" is high),
-    e.g. "long straight light brown hair in a low bun"
-Gathered defaults are the researched sleek parameters (pony-d2, adjusted
-after nurse renders and the H4 cost budget: volume 0.0035, frizz 0.0012,
-clump 0.12, 28 points, hairline_mul 0.55, hairline_density 0.8, cover_full
-scalp coverage, rim/side/sleek scalp hug; under 2,000 guides, under 2 MB).
-Texture
-defaults to straight and length defaults to long when unstated (the
-adjustment interpret.py already makes for these styles); a stated part,
-fringe, fade, curl/wave texture, volume word, braid/updo, short/chin
-length or a second gathered style is rejected. The .cxrhair format has no
+Since generate-11 the gathered styles are built by Blender's own hair
+nodes (gathered_nodes.py, found by the shared OPENCLINXR_BLENDER lookup)
+and exported through the same writer/finisher: scalp guides slerp from
+their roots to one tie point on the head, the tail (or bun, rolled with
+the bundled Roll Hair Curves) is filled by Interpolate/Clump Hair Curves
+on a disc at the tie, and this module selects which evaluated strands
+become guides (paired scalp+tail strands at the tie, plus the short
+hairline and single-front guides), resamples them, and writes the
+.cxrhair. The child-collision lift for this family is capped (2.5 mm
+total per point, mean-spread) so the Blender shape survives finishing;
+other styles keep the historical lift byte-identical.
+  * ponytail with tie height high / mid / low from the playbook tie
+    lexicon (bare "ponytail" uses the style default tie), e.g. "long
+    straight light brown hair pulled back into a mid-height ponytail"
+  * bun with tie height high / mid / low (bare "bun" uses the style's
+    high tie, "top knot" is high), e.g. "long straight light brown hair
+    in a low bun"
+Gathered writer defaults: clump 0.12, frizz 0.0012, 28 points, part_dot
+0.5, width_mul 2.5; under 2,000 guides, under 2 MB. Texture defaults to
+straight and length defaults to long when unstated (the adjustment
+interpret.py already makes for these styles); a stated part, fringe,
+fade, curl/wave texture, volume word, braid/updo, short/chin length or
+a second gathered style is rejected. The .cxrhair format has no
 hair-tie object: the gather point is covered by the tight bundle every
-guide passes through at the tie (grow_ponytail tie_radius), and the tail
-or coil starts at that bundle. Every gathered build is validated before
-finishing (validate_gathered): at least 90% of guides must pass within
-30 mm of the tie point immediately after their tie point, or the build is
+guide passes through at the tie, and the tail or coil starts at that
+bundle. Every gathered build is validated before finishing
+(validate_gathered): at least 90% of guides must pass within 30 mm of
+the tie point immediately after their tie point, or the build is
 refused. Straight and short recipes are unchanged by this family.
 
 Long straight hair records drape=back in the resolved recipe: the existing
@@ -124,7 +125,10 @@ import json
 import math
 import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -145,7 +149,7 @@ import interpret as interp_mod  # noqa: E402
 import ship_strand_hair as ship  # noqa: E402
 import short_cut as sc  # noqa: E402
 
-GENERATOR_VERSION = "generate-10"
+GENERATOR_VERSION = "generate-11"
 CROP_DESCRIPTION = "short tapered crop with close sides and a short nape"
 
 # Coils composition (A9): the tracked playbook tight-curl parameters are applied
@@ -233,41 +237,28 @@ STRAIGHT_OVERRIDES = {
     "volume": 0.008,
 }
 
-# Gathered styles (generate-9): the researched sleek-ponytail parameters
-# (hw2d pony-d2 request), actor-independent. The scalp run needs a low layer
-# volume (sleek hug), full-scalp roots (cover_full), and low frizz so the
-# pinned gather does not fuzz off the scalp. hairline_mul 0.55 (instead of
-# 0.7) lowers the forehead/temple hairline; volume/frizz (0.0035 / 0.0012)
-# give that edge mass instead of a razor line. The bun shares them and adds
-# the ponytail style's width multiplier explicitly.
-# Cost budget (H4): the generate-9 defaults (7,500 guides x 48 points) cost
-# 19 minutes, almost all of it ship.finish's per-point closest-triangle lift
-# (~3.4 ms per guide point). The budget here caps the groom at under 2,000
-# guides x 28 points (under 2 MB): uniform cover_full roots plus three rim rows at
-# hairline_density 0.8, no coverage lattice (cover_grid_density 0), so the
-# guide count stays in the shipped styles' range while 40k children carry
-# the density. Finishing: ponytail tails smooth like the straight family;
-# the bun coil keeps its grown shape (smooth 0).
+# Gathered styles (generate-11): Blender builds the strands
+# (gathered_nodes.py); this module selects guides from the evaluated
+# strands and writes them with the shared writer. These are the writer
+# parameters only (children/width/frizz/points), actor-independent.
+# Budget: at most GATHERED_MAX_GUIDES guides x 28 points (under 2 MB
+# with the standard 40k/10k/2.5k LOD children). Finishing: ponytail
+# tails smooth like the straight family; the bun keeps its rolled shape
+# (smooth 0). The child lift is capped for this family (see
+# build_gathered_cxrhair) so the Blender shape survives.
 GATHERED_OVERRIDES = {
     "clump": 0.12,
-    "cover_extra": 550,
-    "cover_full": True,
-    "cover_grid_density": 0,
     "frizz": 0.0012,
-    "guides": 300,
-    "hairline_density": 0.8,
-    "hairline_mul": 0.55,
     "part_dot": 0.5,
-    "part_half": 0.0008,
     "points": 28,
-    "rim_hug": True,
-    "rim_join": True,
-    "side_hug": True,
-    "sleek_hug": True,
-    "sleek_rel": [0.02, 0.12],
-    "volume": 0.0035,
+    "width_mul": 2.5,
 }
-GATHERED_OVERRIDES_BUN = dict(GATHERED_OVERRIDES, width_mul=2.5)
+GATHERED_OVERRIDES_BUN = dict(GATHERED_OVERRIDES)
+GATHERED_MAX_GUIDES = 2000
+GATHERED_PAIRED_GUIDES = 1500     # scalp+tail paired guides target (before shorts/singles)
+GATHERED_CENTRE_QUOTA = 80        # midline-crossing scalp guides guaranteed in the selection
+GATHERED_EDGE_QUOTA = 120         # hairline-band scalp guides guaranteed in the selection
+GATHERED_LIFT_CAP_M = 0.0025      # total child-lift cap for the Blender-shaped guides
 GATHERED_FINISHING = {
     "ponytail": {"smooth": 25, "clearance_m": 0.0025, "frizz": 0.0012},
     "bun": {"smooth": 0, "clearance_m": 0.0025, "frizz": 0.0012},
@@ -1017,9 +1008,14 @@ def resolve_recipe(request):
             "learning": False,
             "prior_used": False,
             "playbook": "playbook.json (tracked beside generate.py; HAIRBOX_STATE ignored)",
-            "generic_defaults": "sleek gathered parameters (hw2d pony-d2 research), actor-independent",
+            "generic_defaults": "Blender gathered_nodes strands + shared writer parameters, actor-independent",
+            "builder": "blender_gathered_nodes",
+            "blender_script": "gathered_nodes.py",
+            "guide_budget": {"max_guides": GATHERED_MAX_GUIDES, "paired_guides": GATHERED_PAIRED_GUIDES,
+                             "centre_quota": GATHERED_CENTRE_QUOTA, "edge_quota": GATHERED_EDGE_QUOTA},
+            "child_lift_cap_m": GATHERED_LIFT_CAP_M,
             "hair_tie": "none: the .cxrhair format has no tie object; the bundle every guide "
-                        "passes through at the tie (hair_groom tie_radius) covers the gather point",
+                        "passes through at the tie disc covers the gather point",
         })
         return recipe
     axes, style = _compile_straight_axes(str(description), playbook, interp, color_override)
@@ -1114,6 +1110,236 @@ def _apply_coherent_curl(points, shell, spec, rng):
     return out, eligible
 
 
+def resolve_blender():
+    """Find Blender by the shared station lookup: OPENCLINXR_BLENDER if it
+    exists, else /opt/homebrew/bin/blender, else `blender` on PATH, else the
+    macOS app bundles the hair stations use. Raises SystemExit if none exist."""
+    env = os.environ.get("OPENCLINXR_BLENDER")
+    if env and os.path.isfile(env):
+        return env
+    if os.path.isfile("/opt/homebrew/bin/blender"):
+        return "/opt/homebrew/bin/blender"
+    found = shutil.which("blender")
+    if found:
+        return found
+    for cand in ("/Applications/Blender.app/Contents/MacOS/Blender",
+                 os.path.join(os.path.expanduser("~"), "Applications",
+                              "Blender-5.2.2.app", "Contents", "MacOS", "Blender")):
+        if os.path.isfile(cand):
+            return cand
+    raise SystemExit("Blender not found: set OPENCLINXR_BLENDER to the Blender binary "
+                     "(same lookup the other Blender stations use)")
+
+
+def _run_gathered_blender(recipe, avatar_path, workdir, head=None):
+    """Run gathered_nodes.py headless; return (npz path, meta dict, log lines)."""
+    blender = resolve_blender()
+    script = os.path.join(HERE, "gathered_nodes.py")
+    export_path = os.path.join(workdir, "evaluated.npz")
+    tie_u = ",".join(repr(float(v)) for v in recipe["tie_u"])
+    # --threads 1: parallel hair interpolation is not byte-deterministic
+    # (strand counts varied run to run); single-threaded evaluation is.
+    cmd = [blender, "--threads", "1", "--background", "--factory-startup", "--python", script, "--",
+           "--body", os.path.abspath(avatar_path), "--out-dir", workdir,
+           "--style", recipe["style"], "--tie-u", tie_u,
+           "--tie-height", recipe["tie_height"] or "mid",
+           "--length", recipe["length"], "--seed", str(int(recipe["seed"])),
+           "--views", "", "--export", export_path]
+    if head is not None:
+        tu = np.asarray(recipe["tie_u"], float)
+        tu = tu / np.linalg.norm(tu)
+        tie_gltf = head.to_glb(tu * np.asarray(head.radii, float))
+        cmd += ["--tie-point-gltf", ",".join(repr(float(v)) for v in tie_gltf)]
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=1200)
+    lines = [ln for ln in (proc.stdout + proc.stderr).splitlines()
+             if any(k in ln for k in ("WAVY_HAIRLINE", "STRAND_FILTER", "MEASURE", "EXPORT_META",
+                                      "EXPORT_DONE", "GATHERED_DONE", "SCALP_EVAL", "TAIL_EVAL",
+                                      "TIE local_mm", "CENTRE_ROOTS", "SHORT_GUIDES", "SINGLE_GUIDES"))]
+    if proc.returncode != 0 or not os.path.isfile(export_path):
+        raise SystemExit("gathered Blender stage failed (rc=%d):\n%s"
+                         % (proc.returncode, "\n".join((proc.stdout + proc.stderr).splitlines()[-40:])))
+    data = np.load(export_path)
+    meta = json.loads(str(data["meta_json"]))
+    meta["blender_path"] = blender
+    return export_path, meta, lines
+
+
+def _strands(pos, off):
+    return [np.asarray(pos[int(off[i]):int(off[i + 1])], float) for i in range(len(off) - 1)
+            if int(off[i + 1]) - int(off[i]) >= 2]
+
+
+def build_gathered_guides(data, head, recipe):
+    """Select guides from Blender evaluated strands (pure python, deterministic).
+
+    Blender world (Z-up) -> glTF (x, z, -y) -> hairbox head-local. Scalp
+    strands are sampled with centre-strip and hairline-band quotas, tail/bun
+    strands are sampled uniformly (preserving disc density, hence bundle
+    thickness), and the two sets are paired one-to-one by tie-point proximity
+    (linear assignment on endpoint/root distance) into continuous
+    root -> tie -> tip guides. Short hairline and single-front control
+    strands become guides of their own. Returns (guides, free, stats)."""
+    from scipy.optimize import linear_sum_assignment
+
+    points = int(recipe["overrides"].get("points", 28))
+    seed = int(recipe["seed"])
+    rng = np.random.default_rng(seed + 900001)
+
+    def to_local(P):
+        P = np.asarray(P, float)
+        if len(P) == 0:
+            return P.reshape(0, 3)
+        g = np.c_[P[:, 0], P[:, 2], -P[:, 1]]          # Blender world -> glTF
+        return (g @ head.R.T) - head.centre           # glTF -> hairbox head-local
+
+    scalp_all = [to_local(s) for s in _strands(data["scalp_pos"], data["scalp_off"])]
+    tail = [to_local(s) for s in _strands(data["tail_pos"], data["tail_off"])]
+    # Pairing pool: only full gather strands (endpoint at the tie disc).
+    # Children of the short hairline guides end mid-scalp and must not be
+    # paired to a tail root across the head; shorts/singles are guides of
+    # their own below.
+    tie_c = to_local(np.asarray(data["tie_centre"], float).reshape(1, 3))[0] \
+        if "tie_centre" in data else np.median(tail[0], axis=0)
+    scalp = [s for s in scalp_all if np.linalg.norm(s[-1] - tie_c) <= 0.030]
+    scalp_pool_full = len(scalp)
+    scalp = scalp or scalp_all
+    shorts = [to_local(s) for s in _strands(data["short_pos"], data["short_off"])] \
+        if "short_pos" in data else []
+    singles = [to_local(s) for s in _strands(data["single_pos"], data["single_off"])] \
+        if "single_pos" in data else []
+    if not scalp or not tail:
+        raise ValueError("gathered Blender export has no scalp/tail strands")
+    n_pair = int(min(GATHERED_PAIRED_GUIDES, GATHERED_MAX_GUIDES - len(shorts) - len(singles),
+                     len(scalp), len(tail)))
+    if n_pair <= 0:
+        raise ValueError("gathered guide budget exhausted by short/single guides")
+
+    roots = np.array([s[0] for s in scalp])
+    radii = np.asarray(head.radii, float)
+    u = roots / radii
+    un = u / np.maximum(np.linalg.norm(u, axis=1, keepdims=True), 1e-12)
+    phi = np.degrees(np.arctan2(un[:, 0], un[:, 2]))            # 0 front, +-180 back (hairbox)
+    # quotas: midline strip (front/crown) and the hairline band (8 mm over the curve)
+    centre_pool = np.flatnonzero((np.abs(roots[:, 0]) < 0.004) & (roots[:, 2] > 0.0))
+    hl_sin = np.array([float(hg.hairline_at(math.radians(p))) for p in phi])
+    dh_mm = (un[:, 1] - hl_sin) * radii[1] * 1000.0
+    edge_pool = np.flatnonzero((np.abs(phi) < 75.0) & (dh_mm >= 0.0) & (dh_mm < 8.0))
+    chosen = []
+    for pool, quota in ((centre_pool, GATHERED_CENTRE_QUOTA), (edge_pool, GATHERED_EDGE_QUOTA)):
+        if len(pool):
+            take = rng.choice(pool, size=min(quota, len(pool)), replace=False)
+            chosen.extend(int(i) for i in take if int(i) not in chosen)
+    rest = np.array([i for i in range(len(scalp)) if i not in set(chosen)], dtype=np.int64)
+    if len(chosen) < n_pair and len(rest):
+        chosen.extend(int(i) for i in rng.choice(rest, size=min(n_pair - len(chosen), len(rest)),
+                                                 replace=False))
+    chosen = np.array(chosen[:n_pair], dtype=np.int64)
+    tail_pick = rng.choice(len(tail), size=n_pair, replace=False)
+
+    ends = np.array([scalp[i][-1] for i in chosen])
+    troots = np.array([tail[i][0] for i in tail_pick])
+    cost = np.linalg.norm(ends[:, None, :] - troots[None, :, :], axis=2)
+    ri, ci = linear_sum_assignment(cost)
+    pair_dist = cost[ri, ci]
+
+    guides, free = [], []
+    for r_i, c_i in zip(ri, ci):
+        sc = scalp[int(chosen[r_i])]
+        seg = np.linalg.norm(np.diff(sc, axis=0), axis=1)
+        tie_arc = float(seg.sum())
+        full = np.vstack([sc, tail[int(tail_pick[c_i])][1:]])
+        guides.append(bh.resample(full, points))
+        free.append(bh.guide_free_param(full, points, tie_arc))
+    # Short hairline guides legitimately end before the tie; keep their share
+    # of the guide set under the validator's 10% allowance while preserving
+    # azimuth coverage (evenly spaced subset of the shuffled edge pool).
+    short_pool = len(shorts)
+    if len(shorts) > 90:
+        keep_idx = np.linspace(0, len(shorts) - 1, 90).round().astype(int)
+        shorts = [shorts[i] for i in sorted(set(int(i) for i in keep_idx))]
+    for extra in (shorts, singles):
+        for s in extra:
+            guides.append(bh.resample(s, points))
+            free.append(bh.guide_free_param(s, points, None))
+    guides = np.array(guides, dtype=np.float64)
+    free = np.array(free, dtype=np.float64)
+    stats = {
+        "scalp_pool": int(len(scalp_all)), "scalp_pool_full": int(scalp_pool_full),
+        "tail_pool": int(len(tail)),
+        "short_guides": int(len(shorts)), "short_pool": int(short_pool),
+        "single_guides": int(len(singles)),
+        "paired_guides": int(len(ri)), "total_guides": int(len(guides)),
+        "centre_quota_pool": int(len(centre_pool)), "edge_quota_pool": int(len(edge_pool)),
+        "pair_dist_mm_median": float(np.median(pair_dist) * 1000.0),
+        "pair_dist_mm_p90": float(np.percentile(pair_dist, 90) * 1000.0),
+        "points": int(points),
+    }
+    if len(guides) > GATHERED_MAX_GUIDES:
+        raise ValueError(f"gathered guides {len(guides)} exceed budget {GATHERED_MAX_GUIDES}")
+    return guides, free, stats
+
+
+def build_gathered_cxrhair(recipe, head, path, guides, free):
+    """Write a gathered .cxrhair from selected guides (shared writer, capped lift)."""
+    clump = float(recipe["overrides"].get("clump", 0.12))
+    frizz_base = float(recipe["overrides"].get("frizz", 0.0012))
+    width_mul = float(recipe["overrides"].get("width_mul", 1.0))
+    part_dot = float(recipe["overrides"].get("part_dot", 0.5))
+    radii = np.asarray(head.radii, float)
+    canon = hg.SKULL_RADII
+    scale = radii / canon
+    children = max(int(l["strands"]) for l in recipe["lods"] if not l.get("guides_only"))
+    rng = np.random.default_rng(int(recipe["seed"]))
+    # Bun tips must stay tucked inside the coil: full length jitter puts
+    # child tips all over the ball surface (fuzzy halo). Ponytail keeps the
+    # standard jitter (uneven tail ends are wanted there).
+    _lj = 0.05 if recipe["style"] == "bun" else 0.15
+    kids = bh.build_children(guides, children, rng, _lj, part_dot=part_dot,
+                             layout="hull", centre=(0.0, 0.0, 0.0))
+    lods = hb.lod_table(recipe["lods"], children, len(guides))
+    area_ratio = (radii[0] * radii[1] + radii[1] * radii[2] + radii[0] * radii[2]) / \
+                 (canon[0] * canon[1] + canon[1] * canon[2] + canon[0] * canon[2])
+    budget_comp = float(np.clip(40000.0 / children, 1.0, 2.5))
+    width = 0.00012 * area_ratio * budget_comp * width_mul
+    shell = None
+    if len(head.head_triangles):
+        shell = hg.build_shell(head.head_vertices, head.head_triangles, radii, (0.0, 0.0, 0.0),
+                               inset=hb.SHELL_INSET)
+    sk = shell if shell is not None else hg.Skull(radii, (0.0, 0.0, 0.0))
+    if str(getattr(head, "sources", {}).get("skull", "")).startswith("cap("):
+        hg.HAIRLINE_K = float(np.clip(canon[1] / radii[1], 0.7, 1.45))
+    else:
+        hg.HAIRLINE_K = 1.0
+    tint_margin = hg.STYLES[recipe["style"]].get("tint_margin", 0.03)
+    hl = hg.hairline_bins(sk, guides[:, 0], margin=tint_margin)
+    # No tint shading without strands: clamp front+temple+behind-ear bins to
+    # the hairline curve (tint then stops at the roots; cf. the H4 front clamp).
+    for b in range(len(hl)):
+        centre = -np.pi + (b + 0.5) * 2 * np.pi / len(hl)
+        if abs(np.degrees(centre)) <= 120.0:
+            hl[b] = max(hl[b], float(hg.hairline_at(centre)) + 0.02 - tint_margin)
+    frizz = frizz_base * float(scale.mean())
+    lift_stats = {"points_lifted": 0}
+    if len(head.head_triangles):
+        before = guides.copy()
+        guides, nlift = hb.lift_guides_off_mesh(
+            guides, kids, clump, frizz, head.head_vertices, head.head_triangles, head.neck_y,
+            max_total_lift_m=GATHERED_LIFT_CAP_M, spread="mean")
+        disp = np.linalg.norm(guides - before, axis=2) * 1000.0
+        crown = (before[:, :, 1] > 0.03) & (before[:, :, 2] > 0.0)
+        cd = disp[crown] if crown.any() else disp.reshape(-1)
+        lift_stats = {
+            "points_lifted": int(nlift), "cap_m": GATHERED_LIFT_CAP_M,
+            "disp_mm_max": float(disp.max()), "disp_mm_p99": float(np.percentile(disp, 99)),
+            "crown_disp_mm_max": float(cd.max()), "crown_disp_mm_p99": float(np.percentile(cd, 99)),
+        }
+    bh.write_cxrhair(path, guides, kids, lods, width, 0.3, clump, frizz, (sk, hl, 0.9), free=free)
+    intent = {"style": recipe["style"], "tie_u": list(recipe["tie_u"]),
+              "bun": recipe["style"] == "bun", "builder": "blender_gathered_nodes"}
+    return {"guides": int(len(guides)), "children": int(children), "lods": lods,
+            "radii": radii, "intent": intent, "lift": lift_stats}
+
+
 def generate(request_path, out_dir):
     t0 = time.time()
     # Deterministic build regardless of shell env used for hairbox A/B experiments.
@@ -1140,7 +1366,31 @@ def generate(request_path, out_dir):
     counts = {}
     lifted = None
     try:
-        if recipe["kind"] in ("straight", "bob", "gathered"):
+        if recipe["kind"] == "gathered":
+            # Blender-path gathered build (generate-11): Blender strands ->
+            # selected guides -> shared writer -> ship.finish (same format).
+            with tempfile.TemporaryDirectory(prefix="gathered-blender-") as workdir:
+                _npz, meta, blog = _run_gathered_blender(recipe, avatar_path, workdir, head=head)
+                gdata = np.load(_npz)
+                guides, free, gstats = build_gathered_guides(gdata, head, recipe)
+                built = build_gathered_cxrhair(recipe, head, raw_path, guides, free)
+            build_params = {"builder": "blender_gathered_nodes", "blender_meta": _jsonable(meta),
+                            "blender_log": blog, "guide_selection": _jsonable(gstats),
+                            "lift": _jsonable(built.get("lift")),
+                            "built_radii_m": _jsonable(built["radii"]),
+                            "intent": _jsonable(built.get("intent"))}
+            # Fail closed before finishing if the tail/coil does not
+            # start at the tie; the metrics are recorded in the manifest.
+            raw = hrr.load_cxrhair(raw_path)
+            build_params["gathered_validation"] = _jsonable(validate_gathered(
+                raw["guides"], raw["free"], raw["skull"]["c"], raw["skull"]["r"],
+                recipe["tie_u"]))
+            counts = {"guides": int(built["guides"]), "children": int(built["children"]),
+                      "lods": _jsonable(built["lods"])}
+            fin = recipe["finishing"]
+            data, lifted = ship.finish(open(raw_path, "rb").read(), triangles,
+                                        fin["frizz"], fin["smooth"], fin["clearance_m"])
+        elif recipe["kind"] in ("straight", "bob"):
             playbook = _load_tracked_playbook()
             p, interp, prior_key, had_prior = bob_params(recipe, playbook, {})
             if recipe.get("color"):
@@ -1154,13 +1404,6 @@ def generate(request_path, out_dir):
                             "interpretation": _jsonable(interp), "prior_key": prior_key,
                             "prior_used": bool(had_prior), "built_radii_m": _jsonable(built["radii"]),
                             "intent": _jsonable(built.get("intent"))}
-            if recipe["kind"] == "gathered":
-                # Fail closed before finishing if the tail/coil does not
-                # start at the tie; the metrics are recorded in the manifest.
-                raw = hrr.load_cxrhair(raw_path)
-                build_params["gathered_validation"] = _jsonable(validate_gathered(
-                    raw["guides"], raw["free"], raw["skull"]["c"], raw["skull"]["r"],
-                    recipe["tie_u"]))
             counts = {"guides": int(built["guides"]), "children": int(built["children"]),
                       "lods": _jsonable(built["lods"])}
             fin = recipe["finishing"]

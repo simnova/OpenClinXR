@@ -100,7 +100,7 @@ def load_body(glb):
             hidden.append(o.name)
     if not any(LIB_HAIR_TAG in h for h in hidden):
         raise RuntimeError("no library hair mesh found to hide")
-    body = [o for o in objs if o.type == "MESH" and o.name.endswith("_body")]
+    body = [o for o in objs if o.type == "MESH" and (o.name.endswith("_body") or o.name.endswith("_body_mesh"))]
     if len(body) != 1:
         raise RuntimeError("expected one *_body mesh, got %s" % [o.name for o in body])
     garments = [o for o in objs if o.type == "MESH" and not o.hide_render

@@ -2,8 +2,8 @@
 """Focused hw2c checks (fast: no 80 s variant generations, no rendering).
 
 Covers the tool-side hw2c work: the M1 root-cover metric, the M3 crest metric,
-the ponytail full-scalp coverage + side-hug levers (round-2 behaviour unchanged
-by default), the hairbox request passthrough, and the metric CLI/reporting.
+the coverage lattice spans, the generate-11 gathered fail-closed contract
+(ponytail/bun belong to the Blender path), and the metric CLI/reporting.
 
   mise exec -- python3 tools/openclinxr/asset-pipeline/hair/hairbox/test_hw2c.py
 
@@ -114,19 +114,22 @@ def test_m3_real():
               f"{name} M3 in gate range ({rep['crest_share']}, {rep['rim_guides']} rim guides)")
 
 
-def test_cover_full_adds_field_roots_and_keeps_tie():
+def test_gathered_styles_fail_closed_in_groom():
+    """generate-11: ponytail/bun are grown by Blender (gathered_nodes.py via
+    generate.py), not by hair_groom. The python groom must refuse them
+    fail-closed instead of silently growing the old gathered shape."""
     import hair_groom as hg
-    kw = dict(seed=7)
-    base, _ = hg.groom("ponytail", 60, envelope=None, overrides={}, info={}, **kw)
-    info = {}
-    full, _ = hg.groom("ponytail", 60, envelope=None,
-                       overrides={"cover_full": True, "side_hug": True}, info=info, **kw)
-    check(len(full) > len(base) + 40,
-          f"cover_full adds field roots ({len(base)} -> {len(full)} guides)")
-    check(info.get("tie_arc") is not None and all(a is not None for a in info["tie_arc"]),
-          "every cover_full guide still gathers through the tie (w==0 pin path intact)")
-    # Round-2 defaults are untouched: no cover_full/side_hug keys, same rim rule.
-    check(all(a is not None for a in info["tie_arc"]), "tie arcs recorded for all guides")
+    for style in ("ponytail", "bun"):
+        try:
+            hg.groom(style, 60, seed=7)
+            check(False, f"groom({style!r}) fails closed (Blender path owns gathered styles)")
+        except SystemExit as e:
+            check("gathered_nodes" in str(e),
+                  f"groom({style!r}) fails closed pointing at gathered_nodes ({e})")
+
+
+def test_coverage_lattice_spans_scalp():
+    import hair_groom as hg
     grid = hg.coverage_grid_roots(hg.Skull(), 2)
     unit = grid / hg.SKULL_RADII
     az = np.degrees(np.arctan2(unit[:, 0], unit[:, 2]))
@@ -137,33 +140,9 @@ def test_cover_full_adds_field_roots_and_keeps_tie():
           "coverage lattice repeats are sub-cell offsets, not coincident roots")
 
 
-def test_side_hug_holds_nape_to_scalp():
-    import hair_groom as hg
-    N = 60
-    curves = {}
-    for name, ov in (("off", {}), ("on", {"side_hug": True})):
-        cs, sk = hg.groom("ponytail", N, seed=11, envelope=None, overrides=ov)
-        worst = []
-        for c in cs:
-            u = sk.unit(c[0])
-            if abs(math.degrees(math.atan2(u[0], u[2]))) <= 50.0:
-                continue
-            seg = np.linalg.norm(np.diff(c, axis=0), axis=1)
-            s = np.r_[0.0, np.cumsum(seg)] * 1000.0
-            j = np.nonzero(s <= 40.0)[0]
-            if len(j) < 2:
-                continue
-            sub = c[:j[-1] + 1]
-            h = np.array([np.dot(p - q, n_) for p, (q, n_) in
-                          zip(sub, [sk.project(p) for p in sub])]) * 1000.0
-            worst.append(float(h[1:].max()))
-        curves[name] = float(np.median(worst)) if worst else float("nan")
-    check(curves["on"] <= 1.5, f"side_hug holds side hair near the scalp ({curves['on']:.2f} mm)")
-    check(curves["off"] > curves["on"],
-          f"side_hug off keeps round-2 lift ({curves['off']:.2f} vs {curves['on']:.2f} mm)")
-
-
 def test_hairbox_passthrough():
+    """hb.build refuses gathered styles (generate.py Blender path owns them);
+    straight builds through hb.build are covered by test_hairbox."""
     import hairbox as hb
     pb = hb._load("playbook.json", {})
     req = {"description": "long straight light brown hair pulled back into a low ponytail",
@@ -175,14 +154,11 @@ def test_hairbox_passthrough():
     tmp = tempfile.mkdtemp(prefix="hw2c_pass_")
     try:
         p0, _, _ = hb.initial_params(req, pb, priors, interp)
-        b0 = hb.build(p0, req, hb.MannequinHead(), os.path.join(tmp, "base.cxrhair"))
-        req2 = dict(req, overrides=dict(req["overrides"], cover_full=True,
-                                        cover_extra=60, cover_grid_density=1, side_hug=True))
-        p1, _, _ = hb.initial_params(req2, pb, priors, interp)
-        b1 = hb.build(p1, req2, hb.MannequinHead(), os.path.join(tmp, "full.cxrhair"))
-        check(os.path.exists(os.path.join(tmp, "full.cxrhair")), "hairbox builds with hw2c controls")
-        check(b1["guides"] > b0["guides"] + 40,
-              f"cover_full/side_hug reach the groom ({b0['guides']} -> {b1['guides']} guides)")
+        try:
+            hb.build(p0, req, hb.MannequinHead(), os.path.join(tmp, "base.cxrhair"))
+            check(False, "hb.build ponytail fails closed (use generate.py Blender path)")
+        except SystemExit as e:
+            check("gathered_nodes" in str(e), f"hb.build ponytail fails closed ({e})")
     finally:
         import shutil
         shutil.rmtree(tmp, ignore_errors=True)
@@ -203,8 +179,8 @@ def main():
     if refs:
         test_m3_real()
     if not args.fast:
-        test_cover_full_adds_field_roots_and_keeps_tie()
-        test_side_hug_holds_nape_to_scalp()
+        test_gathered_styles_fail_closed_in_groom()
+        test_coverage_lattice_spans_scalp()
         test_hairbox_passthrough()
     if FAILS:
         print(f"\n{len(FAILS)} check(s) failed")

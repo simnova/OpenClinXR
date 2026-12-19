@@ -333,11 +333,23 @@ CHILD_CLEARANCE = -0.0035   # metres a child strand may sit inside the head mesh
 CHILD_LIFT_MAX = 0.006
 
 
-def lift_guides_off_mesh(guides, kids, clump, frizz, V, F, neck_y=None, iters=6, face_radius=0.010):
+def lift_guides_off_mesh(guides, kids, clump, frizz, V, F, neck_y=None, iters=None,
+                         face_radius=0.010, max_total_lift_m=None, spread="vector"):
+    # Defaults preserve both lineages: shipped styles take main's vector-smoothed
+    # lift (iters=6); the gathered caller passes spread="mean" and takes the
+    # H6b scalar-mean lift capped in total (iters=3).
     """Frizz (and clump) displace children by a few millimetres in any direction, ignoring the
     head: a sleek strand grown 1 mm off the skin gets its frizz pushed into the scalp. Lift the
     guide points under any child point inside the head mesh, along the mesh normal, until its
-    children clear it. Roots never move (the scalp attachment). Returns guides, points lifted."""
+    children clear it. Roots never move (the scalp attachment). Returns guides, points lifted.
+
+    Optional gathered-style correction (generate.py Blender path only; the default
+    is the historical behaviour other styles keep byte-identical): cap the TOTAL
+    lift any guide point receives over all iterations at `max_total_lift_m`, so a
+    sleek groom already lying 2 mm off the skin is not walked centimetres off
+    the crown by repeated frizz-penetration iterations, and spread each lift
+    along the strand by a 3-point mean instead of a 5-point max (the max spread
+    propagated one deep point's lift to its neighbours)."""
     from scipy.spatial import cKDTree
     V, F = np.asarray(V, float), np.asarray(F)
     nv = ev._vertex_normals(V, F)
@@ -348,7 +360,10 @@ def lift_guides_off_mesh(guides, kids, clump, frizz, V, F, neck_y=None, iters=6,
     ls = np.asarray([c[6] for c in kids])
     ts = np.linspace(0.0, 1.0, 2 * P - 1)
     lifted = np.zeros((G, P), bool)
+    cum_lift = np.zeros((G, P))
     ymin = -1e9 if neck_y is None else neck_y
+    if iters is None:
+        iters = 3 if spread in ("mean", "max") else 6
     for _ in range(iters):
         flat = bh.children_points(guides, kids, ts, clump, frizz).reshape(-1, 3)
         d, j = tree.query(flat)
@@ -360,8 +375,9 @@ def lift_guides_off_mesh(guides, kids, clump, frizz, V, F, neck_y=None, iters=6,
         # sides keep the old 40 mm acceptance - their lift along the cheek
         # normals is what lays the front hair over the temple/ear skin; behind
         # the ears the strict 10 mm rule stands.
-        near = (d < 0.010) & (flat[:, 1] > ymin)
-        if face_radius > 0.010:
+        # Gathered path kept its H6b 40 mm acceptance; shipped styles keep main's rule.
+        near = ((d < 0.04) if spread in ("mean", "max") else (d < 0.010)) & (flat[:, 1] > ymin)
+        if spread not in ("mean", "max") and face_radius > 0.010:
             face = (flat[:, 2] > 0.0) & (flat[:, 1] > -0.09) & (flat[:, 1] < 0.03) & (np.abs(flat[:, 0]) > 0.04)
             near |= (d < face_radius) & face & (flat[:, 1] > ymin)
         sd = np.einsum("ij,ij->i", flat - V[j], nv[j])
@@ -376,6 +392,22 @@ def lift_guides_off_mesh(guides, kids, clump, frizz, V, F, neck_y=None, iters=6,
         for k in range(3):
             for i in (i0, i0 + 1):
                 np.maximum.at(lift, (gi[ci, k], i), need[ci, ti])
+        if spread in ("mean", "max"):
+            # Scalar spread (H6b gathered path): mean/max along the strand, total cap, direct add.
+            if spread == "mean":
+                pad = np.pad(lift, ((0, 0), (1, 1)), mode="edge")
+                lift = (pad[:, :-2] + pad[:, 1:-1] + pad[:, 2:]) / 3.0
+            else:
+                pad = np.pad(lift, ((0, 0), (2, 2)), mode="edge")
+                lift = np.max(np.stack([pad[:, o:o + P] for o in range(5)]), axis=0)
+            lift[:, 0] = 0.0
+            if max_total_lift_m is not None:
+                lift = np.minimum(lift, np.clip(max_total_lift_m - cum_lift, 0.0, None))
+                cum_lift = cum_lift + lift
+            _, jg = tree.query(guides.reshape(-1, 3))
+            guides = guides + (lift.reshape(-1, 1) * nv[jg]).reshape(G, P, 3)
+            lifted |= lift > 0
+            continue
         # Smooth the displacement *vectors* along each strand (a lifted point must
         # not kink the guide, and neighbouring points must not jump between vertex
         # normals); roots stay put. The old max-dilation turned every need into a
