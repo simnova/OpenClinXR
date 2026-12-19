@@ -43,6 +43,8 @@ export type RecipeFlowNodeData = {
   cacheBuster: string;
   saving: boolean;
   onSaveParam: (nodeId: string, dest: string, value: unknown) => Promise<void>;
+  /** F1: lock/unlock a saved-case pick ("Keep this"). */
+  onToggleKeepParam?: (nodeId: string, dest: string, kept: boolean) => Promise<void>;
   onRunFromHere: (nodeId: string) => void;
   runStarting: boolean;
   openLog: boolean;
@@ -81,7 +83,7 @@ const STATUS_COLORS: Record<string, string> = {
 const NODE_STATE_PRESENTATION: Record<RecipeNode["state"]["kind"], { color: string; label: string }> = {
   cached: { color: "#389e0d", label: "cached" },
   stale: { color: "#d48806", label: "stale" },
-  missing: { color: "#8c8c8c", label: "not built" },
+  missing: { color: "#8c8c8c", label: "not built yet" },
   failed: { color: "#cf1322", label: "failed" },
 };
 
@@ -103,6 +105,20 @@ export function formatRecipeValue(value: unknown): string {
 /** Resolution origin for a param: case | override | recorded | table | default | bind. */
 function originOf(param: RecipeParamView): string {
   return param.origin;
+}
+
+/**
+ * F1 plain-words source for a param's effective value, shown on the
+ * recipe page. A kept pick reads "Kept"; otherwise its recorded source
+ * (AI fill, person set, case-held) or its resolution origin decides.
+ */
+function sourceLabelOf(param: RecipeParamView): { text: string; color: string } | null {
+  if (param.pick?.kept === true) return { text: "Kept", color: "green" };
+  if (param.pick?.source === "ai") return { text: "Filled in by AI", color: "purple" };
+  if (param.pick?.source === "person") return { text: "You set this", color: "blue" };
+  if (param.origin === "case" || param.pick?.source === "case") return { text: "From your case", color: "gold" };
+  if (param.origin === "override") return { text: "You set this", color: "blue" };
+  return null;
 }
 
 function readOnlyReason(param: RecipeParamView): string {
@@ -282,15 +298,19 @@ function ParamRow({
   param,
   saving,
   onSaveParam,
+  onToggleKeepParam,
 }: {
   nodeId: string;
   param: RecipeParamView;
   saving: boolean;
   onSaveParam: (nodeId: string, dest: string, value: unknown) => Promise<void>;
+  onToggleKeepParam?: (nodeId: string, dest: string, kept: boolean) => Promise<void>;
 }): React.ReactElement {
   const [editing, setEditing] = useState(false);
   const origin = originOf(param);
+  const sourceLabel = sourceLabelOf(param);
   const valueText = formatRecipeValue(param.value);
+  const isObjectValue = typeof param.value === "object" && param.value !== null;
 
   return (
     <div
@@ -315,7 +335,12 @@ function ParamRow({
         ) : (
           <span style={{ display: "flex", gap: 6, alignItems: "center", minWidth: 0 }}>
             <Typography.Text
-              style={{ ...ellipsis, fontSize: 12, flex: "1 1 auto", ...(param.suppressedBy ? { textDecoration: "line-through", color: "#8c8c8c" } : {}) }}
+              style={{
+                ...(isObjectValue ? { whiteSpace: "normal", wordBreak: "break-all" } : ellipsis),
+                fontSize: 12,
+                flex: "1 1 auto",
+                ...(param.suppressedBy ? { textDecoration: "line-through", color: "#8c8c8c" } : {}),
+              }}
               title={param.suppressedBy ? `${valueText} (not passed: the tool refuses it with ${param.suppressedBy})` : valueText}
             >
               {valueText === "" ? <span style={{ color: "#bfbfbf" }}>—</span> : valueText}
@@ -332,15 +357,35 @@ function ParamRow({
           </span>
         )}
       </span>
-      <span style={{ display: "flex", gap: 2, flexShrink: 0 }}>
-        {param.suppressedBy ? (
-          <Tag title={`not passed: the tool refuses it together with ${param.suppressedBy}`} style={{ margin: 0, fontSize: 10, lineHeight: "18px" }}>
-            off
-          </Tag>
+      <span style={{ display: "flex", flexDirection: "column", gap: 2, flexShrink: 0, alignItems: "flex-end" }}>
+        <span style={{ display: "flex", gap: 2 }}>
+          {param.suppressedBy ? (
+            <Tag title={`not passed: the tool refuses it together with ${param.suppressedBy}`} style={{ margin: 0, fontSize: 10, lineHeight: "18px" }}>
+              off
+            </Tag>
+          ) : null}
+          {sourceLabel !== null ? (
+            <Tag color={sourceLabel.color} style={{ margin: 0, fontSize: 10, lineHeight: "18px" }}>
+              {sourceLabel.text}
+            </Tag>
+          ) : (
+            <Tag title={`resolved from ${origin}`} color={ORIGIN_COLORS[origin] ?? "default"} style={{ margin: 0, fontSize: 10, lineHeight: "18px" }}>
+              {origin}
+            </Tag>
+          )}
+        </span>
+        {param.pick !== undefined && onToggleKeepParam !== undefined ? (
+          <span style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 11 }}>
+            <Switch
+              className="nodrag nopan nowheel"
+              aria-label={`Keep this ${param.dest}`}
+              size="small"
+              checked={param.pick.kept}
+              onChange={(checked) => void onToggleKeepParam(nodeId, param.dest, checked)}
+            />
+            Keep this
+          </span>
         ) : null}
-        <Tag title={`resolved from ${origin}`} color={ORIGIN_COLORS[origin] ?? "default"} style={{ margin: 0, fontSize: 10, lineHeight: "18px" }}>
-          {origin}
-        </Tag>
       </span>
     </div>
   );
@@ -432,6 +477,7 @@ export function RecipeNodeView(props: NodeProps<RecipeFlowNode>): React.ReactEle
     cacheBuster,
     saving,
     onSaveParam,
+    onToggleKeepParam,
     onRunFromHere,
     runStarting,
     openLog,
@@ -613,7 +659,7 @@ export function RecipeNodeView(props: NodeProps<RecipeFlowNode>): React.ReactEle
         <Typography.Text strong style={{ fontSize: 12 }}>Parameters</Typography.Text>
         <div style={{ marginTop: 2 }}>
           {visible.map((param) => (
-            <ParamRow key={param.dest} nodeId={node.nodeId} param={param} saving={saving} onSaveParam={onSaveParam} />
+            <ParamRow key={param.dest} nodeId={node.nodeId} param={param} saving={saving} onSaveParam={onSaveParam} onToggleKeepParam={onToggleKeepParam} />
           ))}
           {hidden.length > 0 && (
             <details style={{ marginTop: 4 }}>
@@ -622,7 +668,7 @@ export function RecipeNodeView(props: NodeProps<RecipeFlowNode>): React.ReactEle
               </summary>
               <div style={{ marginTop: 2 }}>
                 {hidden.map((param) => (
-                  <ParamRow key={param.dest} nodeId={node.nodeId} param={param} saving={saving} onSaveParam={onSaveParam} />
+                  <ParamRow key={param.dest} nodeId={node.nodeId} param={param} saving={saving} onSaveParam={onSaveParam} onToggleKeepParam={onToggleKeepParam} />
                 ))}
               </div>
             </details>

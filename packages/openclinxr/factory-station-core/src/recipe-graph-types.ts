@@ -163,6 +163,19 @@ export type RecipeStepDef = {
   identityWhen?: { report: string; pointer: string; equals: unknown; input: string; output: string };
 };
 
+/**
+ * F1: the factoryRecipe pick behind a param's effective value, when the
+ * value came from a pick on the case (saved cases). Absent for built-in
+ * cases and for params resolved from case/table/default/recorded values.
+ */
+export type RecipeParamPickView = {
+  targetId: string;
+  stepId: string;
+  param: string;
+  source: "case" | "ai" | "person";
+  kept: boolean;
+};
+
 /** A param as the UI sees it: the parser's declaration plus its binding and current value. */
 export type RecipeParamView = ArgparseParam & {
   source: ParamSource;
@@ -178,6 +191,14 @@ export type RecipeParamView = ArgparseParam & {
   origin: "case" | "override" | "recorded" | "table" | "default" | "bind";
   /** True when a user edit is written back (case field or recipe override). */
   editable: boolean;
+  /**
+   * F1: the case pointer this param's value is read from, when the case
+   * holds the value (a `case` bind, or a paramCaseRead hit). Absent when
+   * the case holds no value for this param — an edit then becomes a pick.
+   */
+  casePointer?: string;
+  /** F1: set when the effective value came from a factoryRecipe pick. */
+  pick?: RecipeParamPickView;
   /** Set when an exclusive-group sibling is emitted instead: that sibling's dest. */
   suppressedBy?: string;
 };
@@ -246,6 +267,15 @@ export type RecipeGraph = {
   runDir: string;
   nodes: RecipeNode[];
   edges: RecipeEdge[];
+  /**
+   * F1: set when compiled from a saved case object (through the admin REST
+   * routes) rather than a built-in fixture. `scenarioIdentity` is the
+   * authored-content identity of the exact case object compiled, so a
+   * write based on an outdated version is refused.
+   */
+  savedCase?: boolean;
+  scenarioVersion?: number;
+  scenarioIdentity?: string;
 };
 
 export type RecipeScenarioSummary = {
@@ -284,7 +314,8 @@ export type RecipeRunStatusResponse = {
 export type RecipeParamDryRunResponse = {
   dryRun: true;
   file: string;
-  kind: "case" | "override";
+  /** "pick" (F1): the write lands as a factoryRecipe pick on a saved case. */
+  kind: "case" | "override" | "pick";
   pointer: string;
   before: unknown;
   after: unknown;

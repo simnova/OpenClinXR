@@ -6,6 +6,18 @@
 import { readFile, stat } from "node:fs/promises";
 import { isAbsolute, join, normalize, sep } from "node:path";
 
+import { caseNeedsNewDraftVersion, forkScenarioAsNextDraft, validateScenario } from "@openclinxr/shared-schemas";
+
+import {
+  applyCasePointerEdit,
+  applyKeptEdit,
+  applyPickEdit,
+  asScenario,
+  findFactoryPick,
+  picksOf,
+  scenarioIdentityOf,
+  targetIdForNode,
+} from "./factory-recipe.js";
 import { RunManager, readLogTail, runLogPath } from "./run-nodes.js";
 import type { RenderStillFn } from "./stills.js";
 import { isStillView, StillStore } from "./stills.js";
@@ -20,13 +32,23 @@ import {
 } from "./write-back.js";
 
 export interface RecipeServerDeps {
-  compile: (scenarioId: string) => Promise<RecipeGraph>;
+  compile: (scenarioId: string, scenario?: Record<string, unknown>) => Promise<RecipeGraph>;
   scenarioFile: (scenarioId: string) => string;
   overridesFile: (scenarioId: string) => string;
   listScenarios: () => Promise<Array<{ scenarioId: string; title: string }>>;
   repoRoot?: string;
   renderStill?: RenderStillFn;
   stillsDir?: string;
+  /**
+   * F1: saved-case access through the existing admin REST routes
+   * (/admin/authored-scenarios) — never Mongo directly, never a second
+   * store. Absent: built-in fixtures only, as before.
+   */
+  savedCase?: {
+    load: (scenarioId: string) => Promise<Record<string, unknown> | undefined>;
+    save: (scenario: Record<string, unknown>) => Promise<{ scenarioId: string; version: number }>;
+  };
+  listSavedScenarios?: () => Promise<Array<{ scenarioId: string; title: string }>>;
 }
 
 export type RecipeFetchHandler = (req: Request) => Promise<Response>;
@@ -95,6 +117,112 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
   const knownRunDirs = new Set<string>();
   const stills = new StillStore({ storeDir: deps.stillsDir, renderStill: deps.renderStill });
 
+  /** Compile a saved case from its object when the REST store holds one; built-ins as before. */
+  const compileFor = async (scenarioId: string): Promise<RecipeGraph> => {
+    if (deps.savedCase !== undefined) {
+      const saved = await deps.savedCase.load(scenarioId);
+      if (saved !== undefined) return deps.compile(scenarioId, saved);
+    }
+    return deps.compile(scenarioId);
+  };
+
+  /**
+   * F1 saved-case param write: a value the case holds edits that case
+   * field; anything else becomes a factoryRecipe pick (source "person").
+   * Saved through the same admin REST route as the case form, with the
+   * shared fork rule (an approved case gets a new draft version; the
+   * approved one stays playable). A write based on an outdated case
+   * identity is refused and saves nothing.
+   */
+  const handleSavedParam = async (
+    scenarioId: string,
+    saved: Record<string, unknown>,
+    rec: Record<string, unknown>,
+    nodeId: string,
+    dest: string,
+  ): Promise<Response> => {
+    const baseIdentity = typeof rec["baseIdentity"] === "string" ? rec["baseIdentity"] : undefined;
+    if (baseIdentity !== undefined && scenarioIdentityOf(saved) !== baseIdentity) {
+      return json(
+        { error: "This case changed since you opened its recipe, so nothing was saved. Reload the recipe and make the change again." },
+        409,
+      );
+    }
+    const graph = await deps.compile(scenarioId, saved);
+    knownRunDirs.add(normalize(graph.runDir));
+    const node = graph.nodes.find((n) => n.nodeId === nodeId);
+    if (node === undefined) return json({ error: `unknown node "${nodeId}"` }, 404);
+    const param = node.params.find((p) => p.dest === dest);
+    if (param === undefined) return json({ error: `unknown param "${dest}" on node "${nodeId}"` }, 404);
+    const targetId = targetIdForNode(node);
+    const hasValue = "value" in rec;
+    const kept = typeof rec["kept"] === "boolean" ? rec["kept"] : undefined;
+    const dryRun = rec["dryRun"] === true;
+    const pickPointer = `/factoryRecipe/picks/${targetId}/${node.stepId}/${dest}`;
+    let edited: Record<string, unknown>;
+    let kind: "case" | "pick";
+    let pointer: string;
+    if (kept !== undefined && !hasValue) {
+      edited = applyKeptEdit(saved, targetId, node.stepId, dest, kept, param.value);
+      kind = "pick";
+      pointer = pickPointer;
+    } else {
+      const value = rec["value"];
+      const casePointer = param.casePointer;
+      if (casePointer !== undefined && (param.origin === "case" || param.source.from === "case")) {
+        if (casePointer !== "/phenotype") validateParamValue(param, value);
+        edited = applyCasePointerEdit(saved, node.actorId, casePointer, value);
+        kind = "case";
+        pointer = casePointer;
+      } else if (param.editable) {
+        validateParamValue(param, value);
+        if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") {
+          return json({ error: "a recipe pick value must be text, a number, or true/false; nothing was saved" }, 400);
+        }
+        const existing = findFactoryPick(picksOf(saved), [targetId], [node.stepId], dest);
+        edited = applyPickEdit(saved, {
+          targetId,
+          stepId: node.stepId,
+          param: dest,
+          value,
+          source: "person",
+          kept: existing?.kept ?? false,
+        });
+        kind = "pick";
+        pointer = pickPointer;
+      } else {
+        return json({ error: `param "${dest}" is not editable (source ${param.source.from})` }, 400);
+      }
+    }
+    const toSave = (
+      caseNeedsNewDraftVersion(asScenario(saved))
+        ? forkScenarioAsNextDraft(asScenario(edited))
+        : edited
+    ) as unknown as Record<string, unknown>;
+    const validation = validateScenario(toSave);
+    if (!validation.ok) {
+      return json({ error: validation.errors.join("; ") }, 400);
+    }
+    const file = `saved case ${scenarioId} v${String(toSave["version"])}`;
+    if (dryRun) {
+      const response: RecipeParamDryRunResponse = {
+        dryRun: true,
+        file,
+        kind,
+        pointer,
+        before: param.value,
+        after: hasValue ? rec["value"] : param.value,
+        unified: unifiedDiff(file, `${JSON.stringify(saved, null, 2)}\n`, `${JSON.stringify(toSave, null, 2)}\n`),
+      };
+      return json(response);
+    }
+    const savedResult = await deps.savedCase?.save(toSave);
+    const freshSaved = await deps.savedCase?.load(scenarioId);
+    const fresh = await deps.compile(scenarioId, freshSaved ?? toSave);
+    knownRunDirs.add(normalize(fresh.runDir));
+    return json({ wrote: { file: `saved case ${scenarioId} v${savedResult?.version ?? String(toSave["version"])}`, kind, pointer }, graph: fresh });
+  };
+
   return async function handler(req: Request): Promise<Response> {
     try {
       const url = new URL(req.url);
@@ -105,7 +233,12 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
       const rest = parts.slice(2);
 
       if (rest.length === 1 && rest[0] === "scenarios" && req.method === "GET") {
-        return json(await deps.listScenarios());
+        const builtIn = await deps.listScenarios();
+        if (deps.listSavedScenarios === undefined) return json(builtIn);
+        const savedList = await deps.listSavedScenarios().catch(() => []);
+        const byId = new Map(builtIn.map((s) => [s.scenarioId, s]));
+        for (const s of savedList) byId.set(s.scenarioId, s);
+        return json([...byId.values()].sort((a, b) => (a.scenarioId < b.scenarioId ? -1 : a.scenarioId > b.scenarioId ? 1 : 0)));
       }
 
       if (rest.length === 1 && rest[0] === "file" && req.method === "GET") {
@@ -165,7 +298,7 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
 
       if (rest.length === 2 && rest[1] === "graph" && req.method === "GET") {
         const scenarioId = decodeURIComponent(rest[0] as string);
-        const graph = await deps.compile(scenarioId);
+        const graph = await compileFor(scenarioId);
         knownRunDirs.add(normalize(graph.runDir));
         return json(graph);
       }
@@ -180,11 +313,24 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
         }
         if (body === null || typeof body !== "object") return json({ error: "body must be an object" }, 400);
         const rec = body as Record<string, unknown>;
-        if (typeof rec["nodeId"] !== "string" || typeof rec["dest"] !== "string" || !("value" in rec)) {
+        if (
+          typeof rec["nodeId"] !== "string" ||
+          typeof rec["dest"] !== "string" ||
+          (!("value" in rec) && typeof rec["kept"] !== "boolean")
+        ) {
           return json({ error: "body needs {nodeId: string, dest: string, value: unknown}" }, 400);
         }
         const nodeId = rec["nodeId"];
         const dest = rec["dest"];
+        if (deps.savedCase !== undefined) {
+          const saved = await deps.savedCase.load(scenarioId);
+          if (saved !== undefined) {
+            return handleSavedParam(scenarioId, saved, rec, nodeId, dest);
+          }
+        }
+        if (!("value" in rec)) {
+          return json({ error: "body needs {nodeId: string, dest: string, value: unknown}" }, 400);
+        }
         const value = rec["value"];
         const dryRun = rec["dryRun"] === true;
         const graph = await deps.compile(scenarioId);
@@ -271,9 +417,9 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
           return json({ error: "body needs {nodeId: string}" }, 400);
         }
         const entryNodeId = (body as Record<string, unknown>)["nodeId"] as string;
-        const graph = await deps.compile(scenarioId);
+        const graph = await compileFor(scenarioId);
         knownRunDirs.add(normalize(graph.runDir));
-        const started = runs.startRun(scenarioId, graph, entryNodeId, () => deps.compile(scenarioId));
+        const started = runs.startRun(scenarioId, graph, entryNodeId, () => compileFor(scenarioId));
         return json(started);
       }
 

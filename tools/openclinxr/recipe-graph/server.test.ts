@@ -9,6 +9,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { scenarioIdentityOf } from "./factory-recipe.js";
 import { runLogPath, runStatePath } from "./run-nodes.js";
 import { createRecipeServer } from "./server.js";
 import type { RecipeFetchHandler } from "./server.js";
@@ -361,6 +362,180 @@ describe("recipe server", () => {
     );
     expect(pub.status).toBe(200);
     expect(await pub.text()).toBe("public-hello");
+  });
+});
+
+describe("recipe server saved-case writes (F1)", () => {
+  const SAVED_ID = "f1_server_saved_case_v1";
+  const PATIENT = "patient_f1_server_v1";
+
+  function savedScenario(over: Record<string, unknown> = {}): Record<string, unknown> {
+    return {
+      scenarioId: SAVED_ID,
+      version: 1,
+      title: "F1 server saved case",
+      status: "draft",
+      review: { clinical: "draft", psychometric: "draft", legal: "draft", simulationQa: "draft" },
+      clinicalObjectives: ["Assess"],
+      actors: [
+        {
+          actorId: PATIENT,
+          role: "patient",
+          displayName: "Server Patient",
+          phenotype: { skin_tone: "warm_light", hair_color: "black" },
+        },
+      ],
+      requiredTraceTags: ["encounter_opening"],
+      eventSchedule: [],
+      reviewRubric: [{ rubricId: "encounter_opening", label: "Patient opening", requiredTraceTags: ["encounter_opening"] }],
+      governance: {
+        scoreUseLabel: "formative_local_only",
+        syntheticCaseDisclosure: "Synthetic",
+        validationStage: "stage_0_synthetic_draft",
+        validationLimitations: ["x"],
+        requiredReviewerRoles: ["clinician"],
+        sourceIds: ["src-test"],
+        safetyCriticalTraceTags: ["encounter_opening"],
+        hiddenFactPolicy: { learnerView: "redact_hidden_facts", disclosureRequiresTrigger: true },
+      },
+      ...over,
+    };
+  }
+
+  function makeSavedFixture(initial: Record<string, unknown>) {
+    const tmp = mkdtempSync(join(tmpdir(), "rg-f1-"));
+    const runDir = join(tmp, "run");
+    mkdirSync(runDir, { recursive: true });
+    const store = new Map<string, Record<string, unknown>>();
+    const put = (scenario: Record<string, unknown>) =>
+      store.set(`${scenario["scenarioId"]}:${scenario["version"]}`, JSON.parse(JSON.stringify(scenario)) as Record<string, unknown>);
+    put(initial);
+    const latest = (id: string) =>
+      [...store.values()]
+        .filter((s) => s["scenarioId"] === id)
+        .sort((a, b) => (b["version"] as number) - (a["version"] as number))[0];
+    const compile = async (id: string, scenario?: Record<string, unknown>): Promise<RecipeGraph> => {
+      if (scenario === undefined) throw new WriteBackError(404, `unknown scenario ${id}`);
+      const actor = (scenario["actors"] as Array<Record<string, unknown>>)[0] as Record<string, unknown>;
+      const phenotype = (actor["phenotype"] ?? {}) as Record<string, unknown>;
+      const picks = ((scenario["factoryRecipe"] as { picks?: Array<Record<string, unknown>> } | undefined)?.picks ?? []);
+      const eyePick = picks.find((p) => p["stepId"] === "eye_texture" && p["param"] === "colour");
+      const node: RecipeNode = {
+        ...testNode(runDir, "n-eye", ["node", "-e", "1"], [
+          paramView({ dest: "colour", source: { from: "param" }, value: (eyePick?.["value"] as string) ?? "brown", choices: ["brown", "green", "blue"] }),
+          paramView({ dest: "skin_tone", source: { from: "param" }, value: phenotype["skin_tone"] ?? null }),
+        ]),
+        stepId: "eye_texture",
+        actorId: PATIENT,
+      };
+      // Mirror compile.ts: a case-held paramCaseRead hit is origin case with its pointer;
+      // a pick hit is origin override carrying the pick.
+      const colour = node.params[0] as RecipeParamView;
+      if (eyePick !== undefined) {
+        colour.origin = "override";
+        colour.pick = { targetId: PATIENT, stepId: "eye_texture", param: "colour", source: eyePick["source"] as "person", kept: eyePick["kept"] as boolean };
+      }
+      const skin = node.params[1] as RecipeParamView;
+      skin.origin = "case";
+      skin.casePointer = "/phenotype/skin_tone";
+      return { schema: "openclinxr.recipe-graph.v1", scenarioId: id, runDir, nodes: [node], edges: [], savedCase: true, scenarioVersion: scenario["version"] as number, scenarioIdentity: scenarioIdentityOf(scenario) };
+    };
+    const handler = createRecipeServer({
+      compile,
+      scenarioFile: () => join(tmp, "unused.ts"),
+      overridesFile: (id: string) => join(tmp, `${id}.recipe.json`),
+      listScenarios: async () => [],
+      repoRoot: tmp,
+      listSavedScenarios: async () => [{ scenarioId: SAVED_ID, title: "F1 server saved case" }],
+      savedCase: {
+        load: async (id: string) => {
+          const found = latest(id);
+          return found === undefined ? undefined : (JSON.parse(JSON.stringify(found)) as Record<string, unknown>);
+        },
+        save: async (scenario: Record<string, unknown>) => {
+          put(scenario);
+          return { scenarioId: scenario["scenarioId"] as string, version: scenario["version"] as number };
+        },
+      },
+    });
+    const putParam = async (body: Record<string, unknown>) =>
+      handler(new Request(`http://x/api/recipe/${SAVED_ID}/param`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      }));
+    return { handler, store, latest, putParam, put };
+  }
+
+  it("a case-held param edits the case field; dry-run saves nothing", async () => {
+    const { putParam, latest } = makeSavedFixture(savedScenario());
+    const identity = scenarioIdentityOf(savedScenario());
+    const dry = await putParam({ nodeId: "n-eye", dest: "skin_tone", value: "deep_warm", dryRun: true, baseIdentity: identity });
+    expect(dry.status).toBe(200);
+    const dryBody = (await dry.json()) as { dryRun: boolean; kind: string; unified: string };
+    expect(dryBody.dryRun).toBe(true);
+    expect(dryBody.kind).toBe("case");
+    expect(dryBody.unified).toContain("deep_warm");
+    expect(((latest(SAVED_ID)?.["actors"] as Array<Record<string, unknown>>)[0]?.["phenotype"] as Record<string, unknown>)["skin_tone"]).toBe("warm_light");
+
+    const put = await putParam({ nodeId: "n-eye", dest: "skin_tone", value: "deep_warm", baseIdentity: identity });
+    expect(put.status).toBe(200);
+    const body = (await put.json()) as { wrote: { kind: string } };
+    expect(body.wrote.kind).toBe("case");
+    expect(((latest(SAVED_ID)?.["actors"] as Array<Record<string, unknown>>)[0]?.["phenotype"] as Record<string, unknown>)["skin_tone"]).toBe("deep_warm");
+  });
+
+  it("a station param becomes a person pick; Keep locks it", async () => {
+    const { putParam, latest } = makeSavedFixture(savedScenario());
+    const identity = scenarioIdentityOf(savedScenario());
+    const put = await putParam({ nodeId: "n-eye", dest: "colour", value: "green", baseIdentity: identity });
+    expect(put.status).toBe(200);
+    expect(((await put.json()) as { wrote: { kind: string } }).wrote.kind).toBe("pick");
+    let picks = (latest(SAVED_ID)?.["factoryRecipe"] as { picks: Array<Record<string, unknown>> }).picks;
+    expect(picks).toEqual([
+      { targetId: PATIENT, stepId: "eye_texture", param: "colour", value: "green", source: "person", kept: false },
+    ]);
+
+    const kept = await putParam({ nodeId: "n-eye", dest: "colour", kept: true, baseIdentity: scenarioIdentityOf(latest(SAVED_ID) as Record<string, unknown>) });
+    expect(kept.status).toBe(200);
+    picks = (latest(SAVED_ID)?.["factoryRecipe"] as { picks: Array<Record<string, unknown>> }).picks;
+    expect(picks[0]?.["kept"]).toBe(true);
+  });
+
+  it("a write based on an outdated version is refused and saves nothing", async () => {
+    const { putParam, latest, put } = makeSavedFixture(savedScenario());
+    const staleIdentity = scenarioIdentityOf(savedScenario());
+    const changed = savedScenario();
+    (((changed["actors"] as Array<Record<string, unknown>>)[0] as Record<string, unknown>)["phenotype"] as Record<string, unknown>)["skin_tone"] = "deep_warm";
+    put(changed);
+    const refused = await putParam({ nodeId: "n-eye", dest: "colour", value: "green", baseIdentity: staleIdentity });
+    expect(refused.status).toBe(409);
+    expect(((await refused.json()) as { error: string }).error).toContain("changed since");
+    expect(latest(SAVED_ID)?.["factoryRecipe"]).toBeUndefined();
+  });
+
+  it("editing an approved case forks a new draft; the approved version stays", async () => {
+    const approved = savedScenario({
+      status: "approved",
+      review: { clinical: "approved", psychometric: "approved", legal: "approved", simulationQa: "approved" },
+      governance: {
+        scoreUseLabel: "formative_local_only",
+        syntheticCaseDisclosure: "Synthetic",
+        validationStage: "stage_1_expert_reviewed",
+        validationLimitations: ["x"],
+        requiredReviewerRoles: ["clinician"],
+        sourceIds: ["src-test"],
+        safetyCriticalTraceTags: ["encounter_opening"],
+        hiddenFactPolicy: { learnerView: "redact_hidden_facts", disclosureRequiresTrigger: true },
+      },
+    });
+    const { putParam, latest } = makeSavedFixture(approved);
+    const put = await putParam({ nodeId: "n-eye", dest: "colour", value: "green", baseIdentity: scenarioIdentityOf(approved) });
+    expect(put.status).toBe(200);
+    const forked = latest(SAVED_ID) as Record<string, unknown>;
+    expect(forked["version"]).toBe(2);
+    expect(forked["status"]).toBe("draft");
+    expect((forked["factoryRecipe"] as { picks: unknown[] }).picks.length).toBe(1);
   });
 });
 

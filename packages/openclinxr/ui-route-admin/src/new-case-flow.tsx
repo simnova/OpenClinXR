@@ -1983,6 +1983,9 @@ function SavedCaseView({
               </a>
             </Typography.Paragraph>
           ) : null}
+          <Typography.Paragraph>
+            <Link to={`/recipe/${scenario.scenarioId}`}>Open the recipe</Link>
+          </Typography.Paragraph>
           {showTryAfterReviewLine ? (
             <Typography.Paragraph type="secondary">You can try this case in the room after faculty review.</Typography.Paragraph>
           ) : null}

@@ -201,7 +201,14 @@ export function fallbackPreviewFor(
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
   if (!response.ok) {
-    throw new Error(`request failed: ${url} (${response.status})`);
+    // Surface the server's plain reason (e.g. a stale-version refusal) so
+    // the operator reads what to do, not just a status code.
+    const body: unknown = await response.json().catch(() => undefined);
+    const serverMessage =
+      body !== null && typeof body === "object" ? (body as Record<string, unknown>)["error"] : undefined;
+    throw new Error(
+      typeof serverMessage === "string" && serverMessage.length > 0 ? serverMessage : `request failed: ${url} (${response.status})`,
+    );
   }
   return (await response.json()) as T;
 }
@@ -421,7 +428,12 @@ export function RecipeGraphDetail({
     const body = await fetchJson<RecipeParamWriteResponse>(`/api/recipe/${scenarioId}/param`, {
       method: "PUT",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ nodeId, dest, value }),
+      body: JSON.stringify({
+        nodeId,
+        dest,
+        value,
+        ...(graphRef.current?.scenarioIdentity !== undefined ? { baseIdentity: graphRef.current.scenarioIdentity } : {}),
+      }),
     });
     replaceGraph(body.graph);
     return body;
@@ -436,13 +448,42 @@ export function RecipeGraphDetail({
     }
   }, []);
 
+  /** F1: lock/unlock a saved-case pick. The server refuses a stale write with a plain reason. */
+  const handleToggleKeep = useCallback(async (nodeId: string, dest: string, kept: boolean): Promise<void> => {
+    setSavingNodeId(nodeId);
+    try {
+      const body = await fetchJson<RecipeParamWriteResponse>(`/api/recipe/${scenarioId}/param`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          nodeId,
+          dest,
+          kept,
+          ...(graphRef.current?.scenarioIdentity !== undefined ? { baseIdentity: graphRef.current.scenarioIdentity } : {}),
+        }),
+      });
+      replaceGraph(body.graph);
+      announceWrite(kept ? `Kept ${dest}` : `Unkept ${dest}`);
+    } catch (err: unknown) {
+      setWriteError(`Write failed: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setSavingNodeId(null);
+    }
+  }, [scenarioId, replaceGraph, announceWrite]);
+
   const handleSaveParam = useCallback(async (nodeId: string, dest: string, value: unknown): Promise<void> => {
     setSavingNodeId(nodeId);
     try {
       const dryRun = await fetchJson<RecipeParamDryRunResponse>(`/api/recipe/${scenarioId}/param`, {
         method: "PUT",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ nodeId, dest, value, dryRun: true }),
+        body: JSON.stringify({
+          nodeId,
+          dest,
+          value,
+          dryRun: true,
+          ...(graphRef.current?.scenarioIdentity !== undefined ? { baseIdentity: graphRef.current.scenarioIdentity } : {}),
+        }),
       });
       if ((dryRun as { dryRun?: unknown }).dryRun !== true) {
         // An older recipe server ignores dryRun and writes; never show a confirm for a write that already happened.
@@ -683,6 +724,7 @@ export function RecipeGraphDetail({
           cacheBuster,
           saving: savingNodeId === flowNode.id,
           onSaveParam: handleSaveParam,
+          onToggleKeepParam: handleToggleKeep,
           onRunFromHere: (nodeId: string) => void handleRunFromHere(nodeId),
           runStarting,
           openLog: openLogNodeId === flowNode.id,
@@ -691,7 +733,7 @@ export function RecipeGraphDetail({
       };
       return recipeFlowNode;
     });
-  }, [graph, layoutNodes, measured, runNodes, flashNodeId, cacheBuster, savingNodeId, handleSaveParam, handleRunFromHere, runStarting, openLogNodeId]);
+  }, [graph, layoutNodes, measured, runNodes, flashNodeId, cacheBuster, savingNodeId, handleSaveParam, handleToggleKeep, handleRunFromHere, runStarting, openLogNodeId]);
 
   if (error !== null) {
     return (
@@ -941,7 +983,13 @@ export function RecipeGraphDetail({
               {(() => {
                 const node = graph.nodes.find((candidate) => candidate.nodeId === pendingWrite.nodeId);
                 const actor = node?.actorId ?? node?.stem ?? "scenario";
-                return `${actor} · ${node?.title ?? pendingWrite.nodeId} · ${pendingWrite.dest}: ${formatRecipeValue(pendingWrite.dryRun.before)} → ${formatRecipeValue(pendingWrite.dryRun.after)} · writes 1 file (${pendingWrite.dryRun.kind})`;
+                const where =
+                  pendingWrite.dryRun.kind === "pick"
+                    ? "saved as a recipe pick in the case"
+                    : pendingWrite.dryRun.kind === "case" && graph.savedCase === true
+                      ? "saved to the case"
+                      : `writes 1 file (${pendingWrite.dryRun.kind})`;
+                return `${actor} · ${node?.title ?? pendingWrite.nodeId} · ${pendingWrite.dest}: ${formatRecipeValue(pendingWrite.dryRun.before)} → ${formatRecipeValue(pendingWrite.dryRun.after)} · ${where}`;
               })()}
             </Typography.Paragraph>
             <div style={{ display: "flex", alignItems: "flex-start", gap: 8, marginBottom: 10 }}>

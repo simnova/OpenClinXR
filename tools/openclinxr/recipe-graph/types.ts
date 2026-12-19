@@ -13,6 +13,7 @@ export type {
   RecipeOutputDef,
   RecipeOutputKind,
   RecipeParamDryRunResponse,
+  RecipeParamPickView,
   RecipeParamView,
   RecipeParamWriteResponse,
   RecipeRunNodeStatus,

@@ -526,6 +526,9 @@ export function ScenarioDetailWorkbenchUI({ xrBaseUrl }: { xrBaseUrl?: string | 
             edited afterwards, a decision recorded for the earlier version no longer counts for the edited case.
           </Typography.Paragraph>
         )}
+        <Typography.Paragraph>
+          <Link to={`/recipe/${scenario.scenarioId}`}>Open the recipe</Link>
+        </Typography.Paragraph>
       </section>
 
       <Alert

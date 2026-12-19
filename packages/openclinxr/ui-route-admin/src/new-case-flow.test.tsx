@@ -647,6 +647,7 @@ describe("NewCaseFlow", () => {
     expect(screen.queryByText(/Still needed before this can run in VR/)).not.toBeInTheDocument();
 
     const savedId = client.stored()?.scenarioId;
+    expect(within(nextSteps).getByRole("link", { name: "Open the recipe" })).toHaveAttribute("href", `/recipe/${savedId}`);
     expect(reviewLink).toHaveAttribute("href", `/scenarios/${savedId}?version=1#faculty-review`);
     fireEvent.click(reviewLink);
     expect(await screen.findByTestId("detail-target")).toHaveTextContent(

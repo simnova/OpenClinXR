@@ -387,6 +387,102 @@ describe("mpfb_bake keeps the seated-rest motion bind inside the run dir", () =>
   });
 });
 
+describe("compileRecipeGraph on a saved case object (F1)", () => {
+  const SAVED_ID = "f1_unknown_saved_case_v1";
+  const ACTOR = "patient_f1_unknown_v1";
+
+  function savedScenario(): Record<string, unknown> {
+    return {
+      scenarioId: SAVED_ID,
+      version: 1,
+      title: "F1 unknown saved case",
+      status: "draft",
+      review: { clinical: "draft", psychometric: "draft", legal: "draft", simulationQa: "draft" },
+      clinicalObjectives: ["Assess"],
+      actors: [
+        {
+          actorId: ACTOR,
+          role: "patient",
+          displayName: "Unknown Patient",
+          phenotype: { skin_tone: "warm_light", hair_color: "black", eye_color: "hazel", age: 41 },
+        },
+      ],
+      requiredTraceTags: [],
+      eventSchedule: [],
+      reviewRubric: [],
+      governance: {
+        scoreUseLabel: "formative_local_only",
+        syntheticCaseDisclosure: "Synthetic",
+        validationStage: "stage_0_synthetic_draft",
+        validationLimitations: [],
+        requiredReviewerRoles: ["clinician"],
+        sourceIds: ["src-test"],
+        safetyCriticalTraceTags: [],
+        hiddenFactPolicy: { learnerView: "redact_hidden_facts", disclosureRequiresTrigger: true },
+      },
+      environment: { environmentId: "ob_triage_room_v1", name: "OB triage", description: "Room" },
+      equipment: [],
+      factoryRecipe: {
+        version: 1,
+        picks: [
+          { targetId: ACTOR, stepId: "eye_texture", param: "colour", value: "green", source: "person", kept: true },
+          { targetId: "room", stepId: "room_chain", param: "seed", value: 4242, source: "ai", kept: false },
+        ],
+      },
+    };
+  }
+
+  it("shows the full station chain for an uncast saved actor, with picks and case values resolved", { timeout: 60000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-f1-saved-"));
+    const graph = await compileRecipeGraph(SAVED_ID, { runDir, scenario: savedScenario() });
+
+    expect(graph.savedCase).toBe(true);
+    expect(graph.scenarioVersion).toBe(1);
+    expect(typeof graph.scenarioIdentity).toBe("string");
+    expect(graph.scenarioIdentity!.length).toBeGreaterThan(0);
+
+    const actorNodes = graph.nodes.filter((n) => n.actorId === ACTOR);
+    const stepIds = new Set(actorNodes.map((n) => n.stepId));
+    for (const stepId of ACTOR_STEPS) {
+      expect(stepIds.has(stepId), stepId).toBe(true);
+    }
+    expect(graph.nodes.some((n) => n.stepId === "uncast")).toBe(false);
+    // Not built yet: no outputs exist under a fresh run dir.
+    for (const node of actorNodes) {
+      expect(node.state.kind, node.nodeId).toBe("missing");
+    }
+
+    const eye = actorNodes.find((n) => n.stepId === "eye_texture")!;
+    const eyeColour = eye.params.find((p) => p.dest === "colour")!;
+    expect(eyeColour.value).toBe("green");
+    expect(eyeColour.origin).toBe("override");
+    expect(eyeColour.pick).toEqual({ targetId: ACTOR, stepId: "eye_texture", param: "colour", source: "person", kept: true });
+
+    const mpfb = actorNodes.find((n) => n.stepId === "mpfb_bake")!;
+    const skinTone = mpfb.params.find((p) => p.dest === "skin_tone")!;
+    expect(skinTone.value).toBe("warm_light");
+    expect(skinTone.origin).toBe("case");
+    expect(skinTone.casePointer).toBe("/phenotype/skin_tone");
+
+    const room = graph.nodes.find((n) => n.stepId === "room_chain")!;
+    expect(room).toBeDefined();
+    const seed = room.params.find((p) => p.dest === "seed")!;
+    expect(seed.value).toBe(4242);
+    expect(seed.pick).toEqual({ targetId: "room", stepId: "room_chain", param: "seed", source: "ai", kept: false });
+  });
+
+  it("editing the recipe (kept flip) moves the identity; the same case object keeps it", { timeout: 60000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-f1-saved-id-"));
+    const first = await compileRecipeGraph(SAVED_ID, { runDir, scenario: savedScenario() });
+    const again = await compileRecipeGraph(SAVED_ID, { runDir, scenario: savedScenario() });
+    expect(again.scenarioIdentity).toBe(first.scenarioIdentity);
+    const edited = savedScenario();
+    (edited["factoryRecipe"] as { picks: Array<Record<string, unknown>> }).picks[0]!.kept = false;
+    const changed = await compileRecipeGraph(SAVED_ID, { runDir, scenario: edited });
+    expect(changed.scenarioIdentity).not.toBe(first.scenarioIdentity);
+  });
+});
+
 describe("recordedArgvValues (shipped provenance argv)", () => {
   it("reads Aisha's recorded bake argv; the graph emits it", { timeout: 60000 }, async () => {
     const graph = await compileRecipeGraph(SCENARIO, {

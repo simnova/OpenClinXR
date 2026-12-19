@@ -247,6 +247,7 @@ describe("ScenarioDetailWorkbenchUI for a newly saved case", () => {
     expect(within(theCase).getByText(/Skin tone chosen at random\./)).toBeInTheDocument();
     expect(within(theCase).getByText(/Height: 170 cm/)).toBeInTheDocument();
     expect(within(theCase).getByText(/Facts the patient tells only when asked \(not shown to learners\)/)).toBeInTheDocument();
+    expect(within(theCase).getByRole("link", { name: "Open the recipe" })).toHaveAttribute("href", `/recipe/${FRESH_ID}`);
     // The clinician's clinical block follows the patient's words and facts.
     expect(within(theCase).getByText("History")).toBeInTheDocument();
     expect(within(theCase).getByText(/Wheeze worsening over three nights/)).toBeInTheDocument();

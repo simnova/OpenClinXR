@@ -6,6 +6,14 @@
  * request (fresh process, so case edits are visible on the next compile);
  * scenarioFile greps the fixture sources for `scenarioId: "<id>"`;
  * overridesFile is the per-scenario recipe JSON next to the fixtures.
+ * Saved cases (F1) resolve through the same admin REST routes the admin
+ * app uses (/admin/authored-scenarios) at the same API address the admin
+ * dev server proxies to (OPENCLINXR_API_PROXY_TARGET, else
+ * VITE_OPENCLINXR_API_BASE_URL, else http://localhost:3000). Identity is
+ * the API's local dev default, exactly as in the admin UI: no token is
+ * baked in; OPENCLINXR_API_ACCESS_TOKEN, when set in this process's env,
+ * is sent as a header only and never logged, put in an address, or shown
+ * on a page.
  */
 import { execFile } from "node:child_process";
 import { createServer } from "node:http";
@@ -29,12 +37,19 @@ function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function runCompileCli(scenarioId: string): Promise<string> {
+function runCompileCli(scenarioId: string, scenario?: Record<string, unknown>): Promise<string> {
   return new Promise((resolve, reject) => {
+    const args = ["exec", "tsx", "tools/openclinxr/recipe-graph/compile-cli.ts", scenarioId];
+    if (scenario !== undefined) args.push("--from-object");
     execFile(
       "pnpm",
-      ["exec", "tsx", "tools/openclinxr/recipe-graph/compile-cli.ts", scenarioId],
-      { cwd: REPO_ROOT, maxBuffer: 64 * 1024 * 1024, timeout: 180000 },
+      args,
+      {
+        cwd: REPO_ROOT,
+        maxBuffer: 64 * 1024 * 1024,
+        timeout: 180000,
+        ...(scenario !== undefined ? { input: JSON.stringify(scenario) } : {}),
+      },
       (err, stdout, stderr) => {
         if (err !== null) {
           const tail = String(stderr).slice(-2000);
@@ -47,13 +62,112 @@ function runCompileCli(scenarioId: string): Promise<string> {
   });
 }
 
-async function compileScenario(scenarioId: string): Promise<RecipeGraph> {
-  const stdout = await runCompileCli(scenarioId);
+async function compileScenario(scenarioId: string, scenario?: Record<string, unknown>): Promise<RecipeGraph> {
+  const stdout = await runCompileCli(scenarioId, scenario);
   try {
     return JSON.parse(stdout) as RecipeGraph;
   } catch {
     throw new WriteBackError(500, `compile of "${scenarioId}" did not print JSON`);
   }
+}
+
+const ADMIN_API_BASE_URL = (
+  process.env["OPENCLINXR_API_PROXY_TARGET"] ??
+  process.env["VITE_OPENCLINXR_API_BASE_URL"] ??
+  "http://localhost:3000"
+).replace(/\/$/, "");
+
+function adminApiHeaders(): Record<string, string> {
+  const token = process.env["OPENCLINXR_API_ACCESS_TOKEN"]?.trim();
+  return {
+    accept: "application/json",
+    "content-type": "application/json",
+    ...(token !== undefined && token.length > 0 ? { authorization: `Bearer ${token}` } : {}),
+  };
+}
+
+function plainApiError(status: number, body: unknown): string {
+  if (body !== null && typeof body === "object") {
+    const record = body as Record<string, unknown>;
+    const details = Array.isArray(record["details"]) ? record["details"].filter((d) => typeof d === "string") : [];
+    const parts = [record["error"], record["reason"], ...details].filter(
+      (part): part is string => typeof part === "string" && part.length > 0,
+    );
+    if (parts.length > 0) return parts.join("; ");
+  }
+  return `saved case request failed (${status})`;
+}
+
+async function fetchSavedScenario(scenarioId: string): Promise<Record<string, unknown> | undefined> {
+  let response: Response;
+  try {
+    response = await fetch(
+      `${ADMIN_API_BASE_URL}/admin/authored-scenarios/${encodeURIComponent(scenarioId)}`,
+      { headers: adminApiHeaders() },
+    );
+  } catch {
+    // No store reachable: fall back to the built-in path. A saved-case
+    // write then finds no fixture file and saves nothing; a save that
+    // reaches this client through a loaded case still fails plainly below.
+    return undefined;
+  }
+  if (response.status === 404) return undefined;
+  const body: unknown = await response.json().catch(() => undefined);
+  if (!response.ok) {
+    throw new WriteBackError(502, plainApiError(response.status, body));
+  }
+  const scenario = (body as { scenario?: unknown } | undefined)?.scenario;
+  return scenario !== null && typeof scenario === "object" ? (scenario as Record<string, unknown>) : undefined;
+}
+
+async function saveSavedScenario(
+  scenario: Record<string, unknown>,
+): Promise<{ scenarioId: string; version: number }> {
+  let response: Response;
+  try {
+    response = await fetch(`${ADMIN_API_BASE_URL}/admin/authored-scenarios`, {
+      method: "POST",
+      headers: adminApiHeaders(),
+      body: JSON.stringify({ scenario }),
+    });
+  } catch {
+    throw new WriteBackError(502, "the saved-case store is unreachable; nothing was saved");
+  }
+  const body: unknown = await response.json().catch(() => undefined);
+  if (!response.ok) {
+    const status = response.status >= 400 && response.status < 600 ? response.status : 502;
+    throw new WriteBackError(status, plainApiError(response.status, body));
+  }
+  const record = body as { scenarioId?: unknown; version?: unknown };
+  return {
+    scenarioId: typeof record.scenarioId === "string" ? record.scenarioId : String(scenario["scenarioId"]),
+    version: typeof record.version === "number" ? record.version : Number(scenario["version"]),
+  };
+}
+
+async function listSavedScenarios(): Promise<Array<{ scenarioId: string; title: string }>> {
+  let response: Response;
+  try {
+    response = await fetch(`${ADMIN_API_BASE_URL}/admin/authored-scenarios`, { headers: adminApiHeaders() });
+  } catch {
+    return [];
+  }
+  if (!response.ok) return [];
+  const body: unknown = await response.json().catch(() => undefined);
+  const scenarios = (body as { scenarios?: unknown } | undefined)?.scenarios;
+  if (!Array.isArray(scenarios)) return [];
+  const out: Array<{ scenarioId: string; title: string }> = [];
+  for (const entry of scenarios) {
+    if (entry === null || typeof entry !== "object") continue;
+    const record = entry as Record<string, unknown>;
+    if (typeof record["scenarioId"] === "string") {
+      out.push({
+        scenarioId: record["scenarioId"],
+        title: typeof record["title"] === "string" ? record["title"] : record["scenarioId"],
+      });
+    }
+  }
+  return out;
 }
 
 function findScenarioFile(scenarioId: string): string {
@@ -178,6 +292,8 @@ function main(): void {
     listScenarios: listScenariosFromGrep,
     repoRoot: REPO_ROOT,
     renderStill: (glb, outDir) => defaultRenderStill(glb, outDir),
+    savedCase: { load: fetchSavedScenario, save: saveSavedScenario },
+    listSavedScenarios,
   });
   const server = createServer((httpReq, httpRes) => {
     void handleOne(httpReq, httpRes, handler);

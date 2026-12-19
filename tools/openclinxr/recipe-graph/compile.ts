@@ -24,6 +24,8 @@ import { occlusionExcludesParam, roomChainRecipeFor } from "@openclinxr/factory-
 import { globSync } from "tinyglobby";
 import { equipmentGeneratePayloadFromSpec } from "../factory/plan-equipment-would-invoke.js";
 import { describeTool, REPO } from "./describe.js";
+import { findFactoryPick, overrideValue, picksOf, resolveRecipeOverrides, scenarioIdentityOf } from "./factory-recipe.js";
+import type { FactoryRecipePick } from "@openclinxr/shared-schemas";
 import { annotateNodeStates, type Stamp } from "./node-state.js";
 import { annyGuideStep } from "./steps/anny-guide.js";
 import { caseSkinStep } from "./steps/case-skin.js";
@@ -56,6 +58,13 @@ export type RecipeOverrides = {
 export type CompileOptions = {
   runDir?: string;
   overrides?: RecipeOverrides;
+  /**
+   * F1: a saved case object (fetched through the admin REST routes).
+   * Compiles the case as given — its actor phenotypes, environment and
+   * factoryRecipe picks — instead of looking the id up in the fixture
+   * bank. Absent: the built-in fixture path, unchanged.
+   */
+  scenario?: Record<string, unknown>;
 };
 
 /** Registry steps in pipeline order: each consumes the previous GLB. */
@@ -145,6 +154,10 @@ type Ctx = {
   lastGlb: { nodeId: string; output: string; path: string } | null;
   /** stem -> shipped GLB path (published runtime artifact, exists on disk). */
   shippedByStem: Map<string, string>;
+  /** F1: true when compiling a saved case object rather than a fixture. */
+  savedMode: boolean;
+  /** F1: picks on the saved case (empty on the built-in path). */
+  picks: FactoryRecipePick[];
 };
 
 function substituteVars(template: string, vars: Record<string, string>): string {
@@ -383,7 +396,7 @@ function buildRegistryNode(
   };
   const recorded = recordedArgvValues(step, desc, baseVars);
   // Resolve the reference-family value first: table defaults key off it.
-  const refOverride = ctx.overrides[actor.actorId]?.[step.stepId]?.["reference"];
+  const refOverride = overrideValue(ctx.overrides, [actor.actorId], [step.stepId], "reference");
   const refDesc = desc.args.find((a) => a.dest === "reference");
   const reference = refOverride ?? recorded.get("reference") ?? refDesc?.default ?? null;
 
@@ -471,7 +484,7 @@ function buildRegistryNode(
       // stays override-routed), recorded step default, tool table, parser
       // default. Overrides and recorded defaults are emitted; table and
       // parser defaults are shown but left for the tool to resolve.
-      const override = ctx.overrides[actor.actorId]?.[step.stepId]?.[a.dest];
+      const override = overrideValue(ctx.overrides, [actor.actorId], [step.stepId], a.dest);
       const casePointer = step.paramCaseRead?.[a.dest];
       const cased = casePointer !== undefined ? resolveCasePointer(actor, ctx.scenario, phenotype, casePointer) : undefined;
       if (override !== undefined) {
@@ -497,7 +510,23 @@ function buildRegistryNode(
         }
       }
     }
-    params.push({ ...a, source: src, value: value ?? null, origin, editable: src.from === "case" || src.from === "param" });
+    const casePointerView =
+      src.from === "case" ? src.pointer : origin === "case" ? step.paramCaseRead?.[a.dest] : undefined;
+    const pickView =
+      ctx.savedMode && origin === "override"
+        ? findFactoryPick(ctx.picks, [actor.actorId], [step.stepId], a.dest)
+        : undefined;
+    params.push({
+      ...a,
+      source: src,
+      value: value ?? null,
+      origin,
+      editable: src.from === "case" || src.from === "param",
+      ...(casePointerView !== undefined ? { casePointer: casePointerView } : {}),
+      ...(pickView !== undefined
+        ? { pick: { targetId: pickView.targetId, stepId: pickView.stepId, param: pickView.param, source: pickView.source, kept: pickView.kept } }
+        : {}),
+    });
   }
 
   applyChoicesFrom(step, params);
@@ -663,7 +692,7 @@ function buildPostExportNode(ctx: Ctx, actor: ActorRecord, stem: string, stage: 
   try {
     const desc = describeTool(stage.tool.split("#")[0] as string);
     toolSha256 = desc.toolSha256;
-    const stepOverride: Record<string, unknown> = ctx.overrides[actor.actorId]?.[stage.id] ?? ctx.overrides[actor.actorId]?.[stage.name] ?? {};
+    const stepKeys = [stage.id, stage.name, `post_export_${stage.id}_${stage.name}`];
     const substituted = stage.argv.map((a) => stagePlaceholders(a, vars));
     const flagValues = new Map<string, string>();
     const positionals: string[] = [];
@@ -688,13 +717,18 @@ function buildPostExportNode(ctx: Ctx, actor: ActorRecord, stem: string, stage: 
     }
     const positionalArgs = desc.args.filter((a) => a.positional);
     params = desc.args.map((a) => {
-      if (stepOverride[a.dest] !== undefined) {
+      const override = overrideValue(ctx.overrides, [actor.actorId], stepKeys, a.dest);
+      if (override !== undefined) {
+        const pickView = ctx.savedMode ? findFactoryPick(ctx.picks, [actor.actorId], stepKeys, a.dest) : undefined;
         return {
           ...a,
           source: { from: "param" as const },
-          value: stepOverride[a.dest],
+          value: override,
           origin: "override" as RecipeParamView["origin"],
           editable: true,
+          ...(pickView !== undefined
+            ? { pick: { targetId: pickView.targetId, stepId: pickView.stepId, param: pickView.param, source: pickView.source, kept: pickView.kept } }
+            : {}),
         };
       }
       const flag = a.flags.find((f) => flagValues.has(f));
@@ -928,7 +962,7 @@ function buildCatalogNode(ctx: Ctx, step: RecipeStepDef, key: CatalogNodeKey): R
       value = src.value;
       origin = "bind";
     } else {
-      const override = ctx.overrides[overrideKey]?.[step.stepId]?.[a.dest];
+      const override = overrideValue(ctx.overrides, [overrideKey], [step.stepId], a.dest);
       if (override !== undefined) {
         value = override;
         origin = "override";
@@ -939,7 +973,21 @@ function buildCatalogNode(ctx: Ctx, step: RecipeStepDef, key: CatalogNodeKey): R
         origin = "default";
       }
     }
-    params.push({ ...a, source: src, value: value ?? null, origin, editable: src.from === "case" || src.from === "param" });
+    const pickView =
+      ctx.savedMode && origin === "override"
+        ? findFactoryPick(ctx.picks, [key.kind === "room" ? "room" : key.subjectId], [step.stepId], a.dest)
+        : undefined;
+    params.push({
+      ...a,
+      source: src,
+      value: value ?? null,
+      origin,
+      editable: src.from === "case" || src.from === "param",
+      ...(src.from === "case" ? { casePointer: src.pointer } : {}),
+      ...(pickView !== undefined
+        ? { pick: { targetId: pickView.targetId, stepId: pickView.stepId, param: pickView.param, source: pickView.source, kept: pickView.kept } }
+        : {}),
+    });
   }
 
   const command = commandFor(step.runKind, toolAbs, args.filter((a) => !step.hide?.includes(a.dest)), params);
@@ -984,18 +1032,25 @@ export function resolveScenarioEquipment(scenario: Record<string, unknown>): {
 
 export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptions): Promise<RecipeGraph> {
   const runDir = opts?.runDir ?? `/Volumes/files/openclinxr-assets/store/recipe-runs/${scenarioId}`;
-  const { scenarioBank } = (await import("@openclinxr/scenario-fixtures/scenario-bank")) as unknown as {
-    scenarioBank: Array<Record<string, unknown>>;
-  };
-  const scenario = scenarioBank.find((s) => s["scenarioId"] === scenarioId) as Record<string, unknown> | undefined;
+  const savedMode = opts?.scenario !== undefined;
+  let scenario: Record<string, unknown> | undefined = opts?.scenario;
+  if (!savedMode) {
+    const { scenarioBank } = (await import("@openclinxr/scenario-fixtures/scenario-bank")) as unknown as {
+      scenarioBank: Array<Record<string, unknown>>;
+    };
+    scenario = scenarioBank.find((s) => s["scenarioId"] === scenarioId) as Record<string, unknown> | undefined;
+  }
   if (!scenario) fail(`unknown scenario ${JSON.stringify(scenarioId)}`);
+  if (scenario["scenarioId"] !== scenarioId) {
+    fail(`saved case object names scenario ${JSON.stringify(scenario["scenarioId"])} (want ${JSON.stringify(scenarioId)})`);
+  }
   const { buildActorPhenotypeExport } = (await import(
     "@openclinxr/scenario-fixtures/actor-phenotype-export"
   )) as { buildActorPhenotypeExport: () => { entries: Record<string, Record<string, { phenotype: Record<string, unknown> }>> } };
   const phenoEntries = buildActorPhenotypeExport().entries[scenarioId] ?? {};
 
   let overrides = opts?.overrides;
-  if (!overrides) {
+  if (!overrides && !savedMode) {
     const recipePath = join(REPO, "packages/openclinxr/scenario-fixtures/src/recipes", `${scenarioId}.recipe.json`);
     if (existsSync(recipePath)) {
       const raw = JSON.parse(readFileSync(recipePath, "utf8")) as RecipeOverrides;
@@ -1003,6 +1058,9 @@ export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptio
       overrides = raw;
     }
   }
+  // F1: one resolution for both sources — a saved case's picks map into
+  // the same override shape the built-in recipe file provides.
+  const resolvedOverrides = resolveRecipeOverrides(scenario, overrides?.actors);
 
   const castRaw = JSON.parse(
     readFileSync(join(REPO, "tools/openclinxr/asset-pipeline/skin/case-skin/cast.json"), "utf8"),
@@ -1024,12 +1082,14 @@ export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptio
     scenario: scenario as Record<string, unknown>,
     scenarioId,
     runDir,
-    overrides: overrides?.actors ?? {},
+    overrides: resolvedOverrides,
     nodes: [],
     edges: [],
     byStep: new Map(),
     lastGlb: null,
     shippedByStem,
+    savedMode,
+    picks: savedMode ? picksOf(scenario) : [],
   };
 
   const actors = ((scenario as Record<string, unknown>)["actors"] ?? []) as ActorRecord[];
@@ -1037,7 +1097,21 @@ export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptio
     ctx.byStep = new Map();
     ctx.lastGlb = null;
     const stem = stemByActor.get(actor.actorId) ?? null;
-    const phenotype = phenoEntries[actor.actorId]?.phenotype ?? {};
+    // A saved case carries its phenotypes on its actors; the built-in path
+    // keeps reading the generated phenotype export, as today.
+    const phenotype = savedMode
+      ? ((actor["phenotype"] as Record<string, unknown> | undefined) ?? phenoEntries[actor.actorId]?.phenotype ?? {})
+      : (phenoEntries[actor.actorId]?.phenotype ?? {});
+    if (!stem && savedMode) {
+      // F1 display only: a saved case's actor has no cast stem yet, so show
+      // the same station chain with its params (every output missing, so
+      // every node reads not built) instead of one uncast node. Building
+      // the chain is a later card.
+      for (const step of ACTOR_STEPS) {
+        buildRegistryNode(ctx, step, actor, phenotype, actor.actorId);
+      }
+      continue;
+    }
     if (!stem) {
       // No stem wired for this actor: one `uncast` node carrying the
       // would-be anny params, so the OB partner and nurse stay visible.
@@ -1090,7 +1164,20 @@ export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptio
     buildCatalogNode(ctx, equipmentGenerateStep, { kind: "equipment", subjectId: m.subjectId, equipmentIndex: m.index });
   }
 
-  const graph: RecipeGraph = { schema: "openclinxr.recipe-graph.v1", scenarioId, runDir, nodes: ctx.nodes, edges: ctx.edges };
+  const graph: RecipeGraph = {
+    schema: "openclinxr.recipe-graph.v1",
+    scenarioId,
+    runDir,
+    nodes: ctx.nodes,
+    edges: ctx.edges,
+    ...(savedMode
+      ? {
+          savedCase: true,
+          scenarioVersion: scenario["version"] as number,
+          scenarioIdentity: scenarioIdentityOf(scenario),
+        }
+      : {}),
+  };
   return annotateNodeStates(graph, (nodeId): Stamp | undefined => {
     try {
       const stamp = JSON.parse(readFileSync(join(runDir, "stamps", `${nodeId}.json`), "utf8")) as Partial<Stamp>;

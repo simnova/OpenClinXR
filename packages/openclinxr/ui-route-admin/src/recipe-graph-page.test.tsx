@@ -455,7 +455,7 @@ describe("RecipeGraphDetail", () => {
     expect(await screen.findByTestId("node-state-fetch-case")).toHaveTextContent("cached");
     expect(screen.getByTestId("node-state-build-body")).toHaveTextContent("stale");
     expect(screen.getByTestId("node-state-bake-preview")).toHaveTextContent("failed");
-    expect(screen.getByTestId("node-state-not-built")).toHaveTextContent("not built");
+    expect(screen.getByTestId("node-state-not-built")).toHaveTextContent("not built yet");
     expect(screen.getByTestId("node-state-build-body")).toHaveAttribute("title", "upstream changed");
     expect(screen.getByTestId("node-log-bake-preview")).toHaveTextContent("boom");
     expect(screen.getByTestId("node-log-bake-preview").closest("details")).toHaveAttribute("open");
@@ -512,6 +512,49 @@ describe("RecipeGraphDetail", () => {
       .filter((body) => body["dryRun"] !== true);
     expect(realBodies.at(-1)).toEqual({ nodeId: "build-body", dest: "label", value: "body-a" });
     expect(screen.getByRole("button", { name: "Redo parameter change" })).toBeEnabled();
+  });
+
+  it("saved-case params read From your case / You set this, and Keep this locks a pick (F1)", async () => {
+    graph = {
+      ...graph,
+      savedCase: true,
+      scenarioVersion: 1,
+      scenarioIdentity: "identity-1",
+      nodes: graph.nodes.map((node) =>
+        node.nodeId !== "build-body"
+          ? node
+          : {
+              ...node,
+              params: node.params.map((param) => {
+                if (param.dest === "label") {
+                  return {
+                    ...param,
+                    origin: "override" as const,
+                    pick: { targetId: "patient", stepId: "build-body", param: "label", source: "person" as const, kept: false },
+                  };
+                }
+                if (param.dest === "height") {
+                  return { ...param, origin: "case" as const, casePointer: "/phenotype/height_cm" };
+                }
+                return param;
+              }),
+            },
+      ),
+    };
+    renderDetail();
+    const buildNode = await screen.findByTestId("recipe-node-build-body");
+    expect(within(buildNode).getByText("You set this")).toBeInTheDocument();
+    expect(within(buildNode).getByText("From your case")).toBeInTheDocument();
+    expect(within(buildNode).getByText("Keep this")).toBeInTheDocument();
+    const keepSwitch = buildNode.querySelector('button[aria-label="Keep this label"]');
+    expect(keepSwitch).not.toBeNull();
+    fireEvent.click(keepSwitch as HTMLButtonElement);
+    await waitFor(() => {
+      const bodies = fetchMock.mock.calls
+        .filter((call) => (call[0] as string).endsWith("/param"))
+        .map((call) => JSON.parse(call[1]?.body as string) as Record<string, unknown>);
+      expect(bodies).toEqual([expect.objectContaining({ nodeId: "build-body", dest: "label", kept: true, baseIdentity: "identity-1" })]);
+    });
   });
 
   it("selecting a parameter search result fits exactly its owning node", async () => {
