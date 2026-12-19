@@ -166,7 +166,9 @@ export function resolveRuntimeActorPlacement(input: {
   };
   if (supportInstanceId !== undefined) {
     result.supportInstanceId = supportInstanceId;
-  } else {
+  } else if (roomSupport) {
+    // Standing: the bundle's named support does not apply. Built-in cases
+    // keep the fallback's support through the spread above.
     delete result.supportInstanceId;
   }
   // The exam table's long axis is Z while a supine body's axis is X: turn the

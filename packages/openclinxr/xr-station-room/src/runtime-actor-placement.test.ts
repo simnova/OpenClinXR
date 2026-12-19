@@ -117,4 +117,18 @@ describe("authored placeholder patient rests on the room's own surface (U7c)", (
     expect(placed.position.x).toBeCloseTo(0.15, 6); expect(placed.position.z).toBeCloseTo(-0.9, 6);
     expect(placed.supportAcceptance?.requiredSupportInstanceId).toBe("primary_care_clinic_room_v1:exam_surface");
   });
+
+  it("built-in control: a placement that names no support keeps the fallback's", () => {
+    const bundle = bundleFor("ed_exam_bay_v1") as unknown as { sceneManifest: { actorPlacements: { placeholder_patient: Record<string, unknown> } } };
+    delete bundle.sceneManifest.actorPlacements.placeholder_patient["supportInstanceId"];
+    const placed = resolveRuntimeActorPlacement({
+      bundle: bundle as never,
+      actorId: "placeholder_patient",
+      fallback: { ...defaultPatientActorPlacement, supportInstanceId: "ed_exam_bay_v1:stretcher" },
+      scenarioId: "ed_chest_pain_priority_v1",
+      environmentId: "ed_exam_bay_v1",
+      patientChairSeatHeightMeters: 0.45,
+    });
+    expect(placed.supportInstanceId).toBe("ed_exam_bay_v1:stretcher");
+  });
 });
