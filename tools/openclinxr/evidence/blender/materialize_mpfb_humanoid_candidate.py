@@ -11174,15 +11174,17 @@ def main():
             # (DIAG2), so the sha-verified family PNG is downsampled to the
             # bake size and wired straight through; the normal bake below is
             # unchanged (vitfacet recipe).
-            from PIL import Image as _FamilyPILImage  # noqa: E402
-
-            _fam_src = _FamilyPILImage.open(str(_family_albedo[0])).convert("RGB")
-            _fam_size = list(_fam_src.size)
+            # Blender-native load/scale/save: Blender's python has no PIL on
+            # this install (measured F3a deep_warm bake: ModuleNotFoundError).
+            _fam_img = bpy.data.images.load(str(_family_albedo[0]), check_existing=False)
+            _fam_size = list(_fam_img.size)
             _bake_size = [1024, 1024]
             if _fam_size != _bake_size:
-                _fam_src = _fam_src.resize((_bake_size[0], _bake_size[1]), _FamilyPILImage.LANCZOS)
-            _fam_src.save(str(bake_png))
-            baked_img = bpy.data.images.load(str(bake_png), check_existing=False)
+                _fam_img.scale(_bake_size[0], _bake_size[1])
+            _fam_img.filepath_raw = str(bake_png)
+            _fam_img.file_format = "PNG"
+            _fam_img.save()
+            baked_img = _fam_img
             try:
                 baked_img.colorspace_settings.name = "sRGB"
             except TypeError:
