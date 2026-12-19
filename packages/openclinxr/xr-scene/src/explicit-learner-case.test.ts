@@ -1,10 +1,13 @@
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { describe, expect, it } from "vitest";
 import {
+  applyStationContextToDocument,
   createExplicitLearnerCaseContext,
   explicitScenarioIdFromSearch,
+  learnerRuntimeAssetBundleIdFromLocation,
   resolveExplicitLearnerCase,
   selectedScenarioIdFromLocation,
+  selectedStationIdFromLocation,
   validateExplicitCaseBody,
 } from "./explicit-learner-case.js";
 
@@ -102,6 +105,7 @@ describe("explicit learner case resolution (U7)", () => {
     expect(station.chiefConcern).toBe("Doctor, I have been wheezing all night");
     expect(station.initialVitals).toBe("HR 112 bpm");
     expect(station.bundlePlaceholderNote).toBe("Room and people are placeholders for this case");
+    expect(ctx.resolvedTitle()).toBe("67-year-old man with acute breathlessness");
     expect(ctx.scenarioForContext()?.["actors"]).toEqual(expect.arrayContaining([expect.objectContaining({ displayName: "James Okafor", openingUtterance: "Doctor, I have been wheezing all night" })]));
     expect(ctx.message()).toBe("");
     const serialized = JSON.stringify({ station, scenario: ctx.scenarioForContext() });
@@ -253,5 +257,49 @@ describe("explicit learner case resolution (U7)", () => {
     expect(selectedScenarioIdFromLocation({ search: "?scenarioId=q_v1", storedId: "s_v1", fallbackId: "d_v1" })).toBe("q_v1");
     expect(selectedScenarioIdFromLocation({ search: "", storedId: "s_v1", fallbackId: "d_v1" })).toBe("s_v1");
     expect(selectedScenarioIdFromLocation({ search: "", storedId: null, fallbackId: "d_v1" })).toBe("d_v1");
+  });
+
+  it("choosing helpers moved from main keep their exact rules", () => {
+    expect(selectedStationIdFromLocation({ search: "?stationId= s1 ", storedId: "s0" })).toBe("s1");
+    expect(selectedStationIdFromLocation({ search: "", storedId: " s0 " })).toBe("s0");
+    expect(selectedStationIdFromLocation({ search: "", storedId: null })).toBeNull();
+    expect(learnerRuntimeAssetBundleIdFromLocation({ search: "?runtimeAssetBundleId=b1", storedId: "b0" })).toEqual({
+      bundleId: "b1",
+      fromQuery: true,
+    });
+    expect(learnerRuntimeAssetBundleIdFromLocation({ search: "", storedId: "b0" })).toEqual({ bundleId: "b0", fromQuery: false });
+    expect(learnerRuntimeAssetBundleIdFromLocation({ search: "", storedId: null })).toEqual({
+      bundleId: "ed_chest_pain_local_encounter",
+      fromQuery: false,
+    });
+  });
+
+  it("applyStationContextToDocument writes title, chart, dialogue, refusal and placeholder note", async () => {
+    const sinks = new Map<string, { textContent: string; dataset: Record<string, string>; setAttribute: (k: string, v: string) => void }>();
+    const makeSink = (key: string) => {
+      const sink = { textContent: "", dataset: {} as Record<string, string>, setAttribute: () => {} };
+      sinks.set(key, sink);
+      return sink;
+    };
+    const ehr = [makeSink("ehr0"), makeSink("ehr1"), makeSink("ehr2")];
+    const fakeDocument = {
+      querySelector: (selector: string) => sinks.get(selector) ?? makeSink(selector),
+      querySelectorAll: (selector: string) => (selector === ".ehr-panel dd" ? ehr : []),
+    };
+    const ctx = contextFor({ requestedId: AUTHORED_ID, explicitId: AUTHORED_ID });
+    await ctx.resolve("http://localhost:8787", fetchReturning(() => ({ body: { scenario: authoredLearnerView } })));
+    applyStationContextToDocument({
+      document: fakeDocument as never,
+      stationContext: ctx.stationContext(),
+      initialDialogueText: "James Okafor: Doctor, I have been wheezing all night",
+      message: ctx.message(),
+    });
+    expect(sinks.get("header h1")?.textContent).toBe("67-year-old man with acute breathlessness");
+    expect(ehr[0]?.textContent).toBe("Doctor, I have been wheezing all night");
+    expect(ehr[1]?.textContent).toBe("HR 112 bpm");
+    expect(sinks.get("#dialogue-line")?.textContent).toBe("James Okafor: Doctor, I have been wheezing all night");
+    expect(sinks.get("#room-placeholder-note")?.textContent).toBe("Room and people are placeholders for this case");
+    expect(sinks.get("#explicit-case-message")?.textContent).toBe("");
+    expect(sinks.get("[data-ehr-vitals-charted]")?.dataset["ehrVitalsCharted"]).toBe("true");
   });
 });

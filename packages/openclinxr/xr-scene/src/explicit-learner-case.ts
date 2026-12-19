@@ -18,8 +18,8 @@
  */
 import type { ApprovedClinicalCaseInput } from "@openclinxr/scenario-fixtures/scenario-bank";
 import {
-  stationContextForScenario,
   type StationContextView,
+  stationContextForScenario,
 } from "@openclinxr/xr-station";
 import {
   acceptHttpScenarioBody,
@@ -54,6 +54,60 @@ export function explicitScenarioIdFromSearch(search: string): string | null {
   const params = new URLSearchParams(search);
   const queried = params.get("scenarioId")?.trim() ?? params.get("openclinxrScenarioId")?.trim() ?? "";
   return queried.length > 0 ? queried : null;
+}
+
+/** The app's existing station-id rule, moved here: query trimmed, then stored trimmed, else null. */
+export function selectedStationIdFromLocation(input: { search: string; storedId: string | null }): string | null {
+  const params = new URLSearchParams(input.search);
+  return params.get("stationId")?.trim() ?? input.storedId?.trim() ?? null;
+}
+
+/** The app's existing runtime-bundle-id rule, moved here (blank query value preserved as before). */
+export function learnerRuntimeAssetBundleIdFromLocation(input: {
+  search: string;
+  storedId: string | null;
+}): { bundleId: string; fromQuery: boolean } {
+  const queried = new URLSearchParams(input.search).get("runtimeAssetBundleId")?.trim();
+  return {
+    bundleId: queried ?? input.storedId ?? "ed_chest_pain_local_encounter",
+    fromQuery: queried !== undefined,
+  };
+}
+
+/**
+ * Write the station context, opening line and explicit-case messages
+ * into the room page (moved from main.ts refresh). Selectors are the
+ * page's own; absent elements are skipped exactly as the inline code did.
+ */
+export function applyStationContextToDocument(input: {
+  document: Document;
+  stationContext: StationContextView;
+  initialDialogueText: string;
+  message: string;
+}): void {
+  const { stationContext } = input;
+  input.document.querySelector<HTMLElement>(".stage")?.setAttribute("aria-label", stationContext.stageAriaLabel);
+  input.document.querySelector<HTMLElement>("#station-canvas")?.setAttribute("aria-label", stationContext.canvasAriaLabel);
+  const title = input.document.querySelector<HTMLElement>("header h1");
+  if (title) title.textContent = stationContext.title;
+  const subtitle = input.document.querySelector<HTMLElement>("header .subtle");
+  if (subtitle) subtitle.textContent = stationContext.subtitle;
+  const ehrValues = input.document.querySelectorAll<HTMLElement>(".ehr-panel dd");
+  if (ehrValues[0]) ehrValues[0].textContent = stationContext.chiefConcern;
+  if (ehrValues[1]) ehrValues[1].textContent = stationContext.initialVitals;
+  if (ehrValues[2]) ehrValues[2].textContent = stationContext.interruption;
+  const vitalsLabel = input.document.querySelector<HTMLElement>("#ehr-vitals-label");
+  if (vitalsLabel) vitalsLabel.textContent = stationContext.vitalsEhrRowLabel;
+  const vitalsRow = input.document.querySelector<HTMLElement>("[data-ehr-vitals-charted]");
+  if (vitalsRow) {
+    vitalsRow.dataset["ehrVitalsCharted"] = stationContext.presentedAsChartedVitals ? "true" : "false";
+  }
+  const dialogue = input.document.querySelector<HTMLElement>("#dialogue-line");
+  if (dialogue) dialogue.textContent = input.initialDialogueText;
+  const message = input.document.querySelector<HTMLElement>("#explicit-case-message");
+  if (message) message.textContent = input.message;
+  const placeholder = input.document.querySelector<HTMLElement>("#room-placeholder-note");
+  if (placeholder) placeholder.textContent = stationContext.bundlePlaceholderNote ?? "";
 }
 
 /** The app's existing selection rule, moved here: query, then stored, then default. */
@@ -177,6 +231,8 @@ export type ExplicitLearnerCaseContext = {
   resolution: () => ExplicitLearnerCaseResolution | null;
   /** The resolved API-authored case for chart/dialogue readers; bank cases read from the bank as before. */
   scenarioForContext: () => LearnerExamScenarioRecord | undefined;
+  /** The resolved case's own title (state-title readers); undefined unless an authored case resolved. */
+  resolvedTitle: () => string | undefined;
   /** Plain refusal text for the screen ("" when resolved or not explicit). */
   message: () => string;
   /** Effective bundle mismatch: the loaded bundle does not belong to this case. */
@@ -233,6 +289,10 @@ export function createExplicitLearnerCaseContext(deps: {
     whenResolved: () => pending ?? Promise.resolve<ExplicitLearnerCaseResolution>({ kind: "not_explicit" }),
     resolution: () => current,
     scenarioForContext,
+    resolvedTitle: () => {
+      const title = scenarioForContext()?.["title"];
+      return typeof title === "string" && title.trim().length > 0 ? title.trim() : undefined;
+    },
     message: () => {
       if (current?.kind === "not_approved") return EXPLICIT_CASE_NOT_APPROVED_MESSAGE;
       if (current?.kind === "could_not_load") return EXPLICIT_CASE_COULD_NOT_LOAD_MESSAGE;

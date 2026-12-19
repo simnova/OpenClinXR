@@ -81,8 +81,8 @@ import { consumeLiveActorTurn,
   liveActorTurnFromPayload, loadBakedMouthCuesForUtterance,
   registerLiveActorTurn } from "@openclinxr/xr-dialogue";
 import { createActorAudioRuntime } from "@openclinxr/xr-dialogue/actor-audio-runtime";
-import { requestUnscriptedLiveTurn, type ActorTurnPlayback, attachBakedCuesToSpeech,
-  type LiveActorTurnConsumption, playFrozenActorTurnOnSlot, resolveLiveActorTurnForTrace } from "@openclinxr/xr-dialogue/package-actor-turn";
+import { type ActorTurnPlayback, attachBakedCuesToSpeech,
+  type InitialDialogueScenarioInput, type LiveActorTurnConsumption, playFrozenActorTurnOnSlot, requestUnscriptedLiveTurn, resolveLiveActorTurnForTrace } from "@openclinxr/xr-dialogue/package-actor-turn";
 import { applyNamedSpeechVisemes } from "@openclinxr/xr-dialogue/package-viseme";
 import {
   advanceFormRunClock as advancePackageFormRunClock,
@@ -122,13 +122,13 @@ import {
   updateGeneratedHumanoidAnimations as updatePackageGeneratedHumanoidAnimations,
   updateHumanoidEmotionExpression as updatePackageHumanoidEmotionExpression,
 } from "@openclinxr/xr-humanoid-animation";
+import { createFixedClockFrameState, stepFixedClockFrame } from "@openclinxr/xr-humanoid-animation/fixed-timestep-clock";
 import {
   buildHumanoidSpeechEvidence as buildPackageHumanoidSpeechEvidence,
   createHumanoidAnimationEvidenceObserver as createPackageHumanoidAnimationEvidenceObserver,
   type MouthGazePoseComparatorEvidenceRecord as PackageMouthGazePoseComparatorEvidenceRecord,
   type RuntimeHumanoidActingCueEvidenceRecord as PackageRuntimeHumanoidActingCueEvidenceRecord,
 } from "@openclinxr/xr-humanoid-animation-evidence";
-import { createFixedClockFrameState, stepFixedClockFrame } from "@openclinxr/xr-humanoid-animation/fixed-timestep-clock";
 import { playManifestMotionClip } from "./motion-manifest-motion-address.js";
 
 const { caseAudio, initPreparedActorAudioBridge, startPreparedActorTurnAudio, syncPreparedActorAudio, preparedActorTurnAudioAvailable, startActorTurnSpeech } = createActorAudioRuntime({ developmentFixture: import.meta.env.DEV === true });
@@ -248,10 +248,10 @@ import {
 import {
   addGeneratedHumanoidRoleContinuityWardrobeCue,
   applyCleanEncounterVisualReviewActorFraming as applyEncounterActorFraming,applyRealGarmentEvidenceSurfaces,
-  bootLearnerExamFormFromApi,createVirtualDeviceActorAffordance as buildVirtualDeviceActorAffordance,
-  deriveInteriorPreviewCamera,enableStationXrAtFullQuality,installStationLayoutView, 
+  applyStationContextToDocument,bootLearnerExamFormFromApi,createVirtualDeviceActorAffordance as buildVirtualDeviceActorAffordance,createExplicitLearnerCaseContext,
+  deriveInteriorPreviewCamera,enableStationXrAtFullQuality,explicitScenarioIdFromSearch,installStationLayoutView, learnerRuntimeAssetBundleIdFromLocation,
   resolveHumanoidVariantOrCastPath,
-  resolveLocalHumanoidRuntimeAssetUrl, sleeveDeformCueForAssetPath
+  resolveLocalHumanoidRuntimeAssetUrl, selectedScenarioIdFromLocation,selectedStationIdFromLocation,sleeveDeformCueForAssetPath
 } from "@openclinxr/xr-scene";
 import {
   addPediatricRespiratoryEquipmentCues as addPackagePediatricRespiratoryEquipmentCues,
@@ -308,7 +308,7 @@ import {
   roomPropSuppressedByFixtureOwnership,STRETCHER_DECK_TOP_METERS, 
   type AssembledStationApiClient as StationApiClient,
   stampRoomPropAliasesOnEquipmentRoot,
-  stampSuppressedDeclaredEquipmentOntoFixtures,stationContextForScenario, 
+  stampSuppressedDeclaredEquipmentOntoFixtures,
   syncRemoteAssembledPhase,} from "@openclinxr/xr-station";
 import {
   assembleStationScene,
@@ -316,7 +316,7 @@ import {
   actorNameplateLabel as packageActorNameplateLabel,
   runtimeGeneratedSceneObjectName as packageRuntimeGeneratedSceneObjectName,
   resolveRuntimeActorPlacement,
-  type StationRoomResult,
+  type StationRoomResolvedScenario, type StationRoomResult,
   stageStationActors,
   wireStationPointerInteraction,
 } from "@openclinxr/xr-station-room";
@@ -1019,24 +1019,19 @@ function staticGeneratedLearnerRuntimeAssetBundlePath(): string {
 }
 
 function selectedScenarioId(): string {
-  const params = new URLSearchParams(window.location.search);
-  const queryScenarioId = params.get("scenarioId")?.trim()
-    ?? params.get("openclinxrScenarioId")?.trim()
-    ?? "";
-  return queryScenarioId.length > 0
-    ? queryScenarioId
-    : window.localStorage.getItem("openclinxr.scenarioId")
-    ?? defaultStaticGeneratedLearnerRuntimeAssetBundleScenarioId;
+  return selectedScenarioIdFromLocation({
+    search: window.location.search,
+    storedId: window.localStorage.getItem("openclinxr.scenarioId"),
+    fallbackId: defaultStaticGeneratedLearnerRuntimeAssetBundleScenarioId,
+  });
 }
 
 function selectedStationId(): string | null {
-  const params = new URLSearchParams(window.location.search);
-  const selected = params.get("stationId")?.trim()
-    ?? window.localStorage.getItem("openclinxr.stationId")?.trim()
-    ?? null;
-  if (selected) {
-    window.localStorage.setItem("openclinxr.stationId", selected);
-  }
+  const selected = selectedStationIdFromLocation({
+    search: window.location.search,
+    storedId: window.localStorage.getItem("openclinxr.stationId"),
+  });
+  if (selected) window.localStorage.setItem("openclinxr.stationId", selected);
   return selected;
 }
 function selectedCaptureMode(): string {
@@ -1194,22 +1189,26 @@ function booleanQueryParam(name: string, fallback: boolean): boolean {
 function configuredExamRunId(): string {
   return examFlowConfiguredExamRunId();
 }
+// U7: choosing + context live in xr-scene (explicit-learner-case); this
+// app only supplies the live getters and holds the resolved case.
+const explicitLearnerCase = createExplicitLearnerCaseContext({
+  requestedScenarioId: () => selectedScenarioId(),
+  explicitScenarioId: () => explicitScenarioIdFromSearch(window.location.search),
+  runtimeContext: () => encounterRuntimeAssetBundle.sceneManifest.stationContext,
+  isBundleMismatch: () => isSelectedScenarioRuntimeBundleMismatch(),
+});
 function stationContextForSelectedScenario() {
-  // #115: vitals always resolved via station-context (honest unauthored / legacy numeric).
-  // Removed the per-scenario vitals/prose table (main.ts:1433-1533) — pure drift, nothing consumed it.
-  return stationContextForScenario({
-    scenarioId: selectedScenarioId(),
-    runtimeContext: encounterRuntimeAssetBundle.sceneManifest.stationContext,
-    bundleMismatch: isSelectedScenarioRuntimeBundleMismatch(),
-  });
+  return explicitLearnerCase.stationContext();
 }
 
 function learnerRuntimeAssetBundleId(): string {
-  const urlBundleId = new URLSearchParams(window.location.search).get("runtimeAssetBundleId")?.trim();
-  const selectedBundleId = urlBundleId ?? window.localStorage.getItem("openclinxr.runtimeAssetBundleId") ?? "ed_chest_pain_local_encounter";
-  if (urlBundleId) window.localStorage.setItem("openclinxr.runtimeAssetBundleId", urlBundleId);
-  window.__openClinXrSelectedRuntimeAssetBundleId = selectedBundleId;
-  return selectedBundleId;
+  const { bundleId, fromQuery } = learnerRuntimeAssetBundleIdFromLocation({
+    search: window.location.search,
+    storedId: window.localStorage.getItem("openclinxr.runtimeAssetBundleId"),
+  });
+  if (fromQuery && bundleId) window.localStorage.setItem("openclinxr.runtimeAssetBundleId", bundleId);
+  window.__openClinXrSelectedRuntimeAssetBundleId = bundleId;
+  return bundleId;
 }
 type GeneratedHumanoidAnimationSlot = PackageGeneratedHumanoidAnimationSlot;
 type HumanoidExpressionEmotion = PackageHumanoidExpressionEmotion;
@@ -1298,6 +1297,7 @@ const actorDialogueStore = createActorDialogueStore({
   isPediatricAsthmaRuntimeScenario: () => isPediatricAsthmaRuntimeScenario(),
   isSelectedScenarioRuntimeBundleMismatch: () => isSelectedScenarioRuntimeBundleMismatch(),
   selectedScenarioId: () => selectedScenarioId(),
+  resolvedScenario: () => explicitLearnerCase.scenarioForContext() as InitialDialogueScenarioInput | undefined,
   selectedHumanoidSourceComparator: () => selectedHumanoidSourceComparator(),
   runtimePatientActorId: () => runtimePatientActorId(),
   runtimeClinicalTeamActorId: () => runtimeClinicalTeamActorId(),
@@ -1551,6 +1551,7 @@ app.innerHTML = `
         <p class="label" id="doorway-station"></p>
         <h1>${selectedStationContext.title}</h1>
         <p class="subtle">${selectedStationContext.subtitle}</p>
+        <p id="explicit-case-message" role="status"></p><p id="room-placeholder-note" class="subtle">${selectedStationContext.bundlePlaceholderNote ?? ""}</p>
       </header>
       <div class="timer-row">
         <span id="station-clock-label">${isEncounterSyncSearch(window.location.search) ? "Doorway" : "Encounter"}</span>
@@ -1630,6 +1631,8 @@ app.innerHTML = `
 function refreshStationContextFromRuntimeBundle(): void {
   // #114: pass selectedScenarioId so a foreign ED fallback cannot poison Trace Actions.
   state = createRuntimeStateFromBundle(encounterRuntimeAssetBundle, state, selectedScenarioId());
+  const resolvedTitle = explicitLearnerCase.resolvedTitle();
+  if (resolvedTitle) state = { ...state, title: resolvedTitle };
   window.__openClinXrCaseDefinedHumanoidPerformanceContractEvidence =
     buildPackageCaseDefinedHumanoidPerformanceContractEvidence(selectedScenarioId());
   window.__openClinXrActorPlayerRuntimeMetadataSummary =
@@ -1639,24 +1642,12 @@ function refreshStationContextFromRuntimeBundle(): void {
   // dialogue fires — the cue fetch must not queue behind the actor GLBs on a cold boot.
   void loadBakedMouthCuesForUtterance(selectedScenarioId(), initialDialogueText);
   selectedStationContext = stationContextForSelectedScenario();
-  document.querySelector<HTMLElement>(".stage")?.setAttribute("aria-label", selectedStationContext.stageAriaLabel);
-  document.querySelector<HTMLElement>("#station-canvas")?.setAttribute("aria-label", selectedStationContext.canvasAriaLabel);
-  const title = document.querySelector<HTMLElement>("header h1");
-  if (title) title.textContent = selectedStationContext.title;
-  const subtitle = document.querySelector<HTMLElement>("header .subtle");
-  if (subtitle) subtitle.textContent = selectedStationContext.subtitle;
-  const ehrValues = document.querySelectorAll<HTMLElement>(".ehr-panel dd");
-  if (ehrValues[0]) ehrValues[0].textContent = selectedStationContext.chiefConcern;
-  if (ehrValues[1]) ehrValues[1].textContent = selectedStationContext.initialVitals;
-  if (ehrValues[2]) ehrValues[2].textContent = selectedStationContext.interruption;
-  const vitalsLabel = document.querySelector<HTMLElement>("#ehr-vitals-label");
-  if (vitalsLabel) vitalsLabel.textContent = selectedStationContext.vitalsEhrRowLabel;
-  const vitalsRow = document.querySelector<HTMLElement>("[data-ehr-vitals-charted]");
-  if (vitalsRow) {
-    vitalsRow.dataset["ehrVitalsCharted"] = selectedStationContext.presentedAsChartedVitals ? "true" : "false";
-  }
-  const dialogue = document.querySelector<HTMLElement>("#dialogue-line");
-  if (dialogue) dialogue.textContent = initialDialogueText;
+  applyStationContextToDocument({
+    document,
+    stationContext: selectedStationContext,
+    initialDialogueText,
+    message: explicitLearnerCase.message(),
+  });
 }
 
 const canvas = requireElement<HTMLCanvasElement>("#station-canvas");
@@ -1674,6 +1665,9 @@ const examFlowTimer = requireElement<HTMLElement>("#exam-flow-timer");
 const examFlowAdvance = requireElement<HTMLElement>("#exam-flow-advance");
 const stationClockLabel = requireElement<HTMLElement>("#station-clock-label");
 void (async () => {
+  // U7: resolve the explicit case in parallel; on arrival repaint the
+  // room panel (a slow API must not leave the previous text behind).
+  void explicitLearnerCase.resolve(configuredApiBaseUrl).then(() => refreshStationContextFromRuntimeBundle());
   await initializeRemoteTraceSession(stationApi);
   await bootLearnerExamFormFromApi({
     baseUrl: configuredApiBaseUrl,
@@ -2889,6 +2883,8 @@ async function createStationScene(): Promise<StationSceneRuntime> {
       hideRoomForCleanCapture: () => hideRoomForCleanCapture,
       edBayVisibleCapture: () => edBayVisibleCapture,
       selectedScenarioRuntimeMismatch: () => selectedScenarioRuntimeMismatch,
+      resolvedScenario: () => explicitLearnerCase.scenarioForContext() as unknown as StationRoomResolvedScenario | undefined,
+      bundlePlaceholderMismatch: () => explicitLearnerCase.bundleMismatch(),
       activeEnvironmentId: () => resolveActiveEnvironmentId(),
       stationInteriorLightingVariantId: () => resolveStationInteriorLightingVariantId(new URLSearchParams(window.location.search).get("stationLighting")),
       runtimeSceneObjectPrefix: () => runtimeSceneObjectPrefix(),
@@ -3733,6 +3729,7 @@ function addScenarioExpectationPanel(scene: Scene, stationContext: ReturnType<ty
     name: `${runtimeSceneObjectPrefix()}.scenario-expectation-visual-review-panel`,
     title: stationContext.title,
     lines: [
+      ...(stationContext.bundlePlaceholderNote ? [stationContext.bundlePlaceholderNote] : []),
       stationContext.chiefConcern,
       stationContext.initialVitals,
       stationContext.interruption,
@@ -4673,6 +4670,7 @@ if (isEncounterSyncSearch(window.location.search)) void import("@openclinxr/xr-s
   play: (actorId, caption, emotion) => { dialogueLine.textContent = caption; triggerHumanoidDialogue(actorId, caption, { kind: "learner_camera", actorId: null }, emotion as HumanoidExpressionEmotion, undefined, "plan.dialogueEmotionTo"); },
 }));
 async function bootStationScene(): Promise<void> {
+  await explicitLearnerCase.whenResolved();
   await initializeLearnerRuntimeAssetBundle(stationApi);
   refreshStationContextFromRuntimeBundle();
   renderControls();

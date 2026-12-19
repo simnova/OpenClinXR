@@ -34,6 +34,18 @@ export type ApplyStationInteriorLightingForEnvironment = (input: {
   fetchImpl?: typeof globalThis.fetch;
 }) => Promise<StationInteriorLightingApplyResult & { rigApplied: boolean }>;
 
+/** U7: the one resolved case the app holds for the selected scenario (learner-view shape). */
+export type StationRoomResolvedScenario = {
+  status?: string | undefined;
+  title?: string | undefined;
+  chartInitialVitalsText?: string | undefined;
+  actors?: ReadonlyArray<{
+    role?: string | undefined;
+    displayName?: string | undefined;
+    openingUtterance?: string | undefined;
+  }> | undefined;
+};
+
 export type StationRoomContext = {
   scenarioId: () => string;
   encounterBundle: () => LearnerRuntimeAssetBundle;
@@ -44,6 +56,10 @@ export type StationRoomContext = {
   hideRoomForCleanCapture: () => boolean;
   edBayVisibleCapture: () => boolean;
   selectedScenarioRuntimeMismatch: () => boolean;
+  /** U7: the resolved case for station-context readers; absent keeps bank behaviour. */
+  resolvedScenario?: (() => StationRoomResolvedScenario | undefined) | undefined;
+  /** U7: effective bundle mismatch for the placeholder note (resolved authored case over a built-in bundle). */
+  bundlePlaceholderMismatch?: (() => boolean) | undefined;
   activeEnvironmentId: () => string;
   stationInteriorLightingVariantId: () => StationInteriorLightingVariantId;
   runtimeSceneObjectPrefix: () => string;

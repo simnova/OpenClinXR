@@ -13,6 +13,7 @@ export {
   observeMountedSupportInstances,
   resolveRuntimeActorPlacement,
   runtimeGeneratedSceneObjectName,
+  StationRoomResolvedScenario,
   StationRoomResult,
   stageStationActors,
   wireStationPointerInteraction,

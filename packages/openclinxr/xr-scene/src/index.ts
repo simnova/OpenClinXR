@@ -65,12 +65,15 @@ export {
   scenariosFromFixtureSequence,
 } from "./learner-exam-scenario-source.js";
 export {
+  applyStationContextToDocument,
   createExplicitLearnerCaseContext,
   EXPLICIT_CASE_COULD_NOT_LOAD_MESSAGE,
   EXPLICIT_CASE_NOT_APPROVED_MESSAGE,
   explicitScenarioIdFromSearch,
+  learnerRuntimeAssetBundleIdFromLocation,
   resolveExplicitLearnerCase,
   selectedScenarioIdFromLocation,
+  selectedStationIdFromLocation,
   validateExplicitCaseBody,
 } from "./explicit-learner-case.js";
 export type {

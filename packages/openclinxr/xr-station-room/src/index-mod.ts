@@ -24,6 +24,7 @@ import type { EncounterRuntimeAsset } from "@openclinxr/asset-registry/runtime-b
 import type {
   ApplyStationInteriorLightingForEnvironment,
   StationRoomContext,
+  StationRoomResolvedScenario,
   StationRoomResult,
   StationRoomScenarioTheme,
 } from "./types.js";
@@ -45,7 +46,7 @@ export {
 } from "./runtime-actor-placement.js";
 // The context and result types are the package's contract with main.ts, which declares its
 // own local variables against them. Re-export them.
-export type { ApplyStationInteriorLightingForEnvironment, StationRoomContext, StationRoomResult, StationRoomScenarioTheme };
+export type { ApplyStationInteriorLightingForEnvironment, StationRoomContext, StationRoomResolvedScenario, StationRoomResult, StationRoomScenarioTheme };
 
 // Direct imports of functions previously passed through context
 import { addReusableExteriorPreEncounterRoom as addPackageReusableExteriorPreEncounterRoom, addScenarioSpecificClinicalSetDressing as addPackageScenarioSpecificClinicalSetDressing, loadGeneratedEnvironmentIntoSceneSlot as loadPackageGeneratedEnvironmentIntoSceneSlot } from "@openclinxr/xr-asset-loading";
@@ -87,6 +88,8 @@ export async function buildStationRoomShell(
     hideRoomForCleanCapture,
     edBayVisibleCapture,
     selectedScenarioRuntimeMismatch,
+    resolvedScenario,
+    bundlePlaceholderMismatch,
     activeEnvironmentId,
     stationInteriorLightingVariantId,
     runtimeSceneObjectPrefix,
@@ -275,7 +278,7 @@ export async function buildStationRoomShell(
       clinicalPanelCtx,
       {
         name: `${prefix}.scenario-specific-3d-pending-panel`,
-        title: `${stationContextForScenario({ scenarioId: bundle.scenarioId, bundleMismatch: true }).title} 3D Pending`,
+        title: `${stationContextForScenario({ scenarioId: bundle.scenarioId, bundleMismatch: true, scenario: resolvedScenario?.() }).title} 3D Pending`,
         lines: [
           "Scenario-specific 3D bundle is not loaded yet.",
           `Selected: ${scenarioId()}`,
@@ -293,7 +296,14 @@ export async function buildStationRoomShell(
       "selected_scenario_specific_3d_pending_ed_fallback_hidden_to_prevent_false_realism_evidence";
     scene.add(mismatchPanel.mesh);
   } else if (!hideRoomForCleanCapture()) {
-    addScenarioExpectationPanel(scene, stationContextForScenario({ scenarioId: bundle.scenarioId }));
+    // U7: the panel reads the one resolved case; a resolved authored case
+    // over the built-in bundle is a placeholder mismatch even when the
+    // bundle's stamped scenarioId matches the requested id.
+    addScenarioExpectationPanel(scene, stationContextForScenario({
+      scenarioId: bundle.scenarioId,
+      scenario: resolvedScenario?.(),
+      bundleMismatch: bundlePlaceholderMismatch?.() ?? false,
+    }));
   }
 
   // Environment shell
