@@ -238,6 +238,9 @@ export type RoomChainRunOptions = {
   passTimeoutMs?: number;
   noCache?: boolean;
   finishOverride?: RoomFinishFeatures;
+  /** F2b: recipe-graph pick overrides for the chain's lighting mood / finish preset. */
+  lightingMood?: string;
+  finishPreset?: string;
 };
 
 export type RoomChainRunResult = {
@@ -258,6 +261,8 @@ export async function runRoomChain(options: RoomChainRunOptions): Promise<RoomCh
   if (recipe === undefined) throw new Error(`No room-chain recipe for environmentId ${options.environmentId}`);
   const seed = options.seed ?? recipe.defaultSeed;
   if (!Number.isFinite(seed)) throw new Error("room-chain seed must be finite");
+  const lightingMood = options.lightingMood ?? recipe.lightingMood;
+  const finishPreset = options.finishPreset ?? recipe.finishPreset;
   const outDirArg = options.outDir ?? WARD_CHAIN_OUT_DIR;
   const passTimeoutMs = options.passTimeoutMs ?? WARD_CHAIN_PASS_TIMEOUT_MS;
   const noCache = options.noCache ?? false;
@@ -404,10 +409,10 @@ export async function runRoomChain(options: RoomChainRunOptions): Promise<RoomCh
   // Stage 2: finish compose in place (via the decompressed bridge).
   process.stdout.write(`[ward-chain] decompress meshopt bridge ...\n`);
   await decompressWorkGlb(workGlb);
-  process.stdout.write(`[ward-chain] stage 2 room_clinic_finish preset=${recipe.finishPreset} ...\n`);
+  process.stdout.write(`[ward-chain] stage 2 room_clinic_finish preset=${finishPreset} ...\n`);
   const finishInput = {
     environmentId: recipe.environmentId,
-    preset: recipe.finishPreset,
+    preset: finishPreset,
     seed,
     ...(effectiveFinish === undefined ? {} : { finish: effectiveFinish }),
     // Ward door furniture: hinge plates mount on this jamb; the lite
@@ -448,10 +453,10 @@ export async function runRoomChain(options: RoomChainRunOptions): Promise<RoomCh
     roomGlbPath: workGlb,
     bboxJson: JSON.stringify(bbox),
     castJson: JSON.stringify([{ actorId: "patient", position: [0, 0.5, 1.0] }]),
-    mood: recipe.lightingMood,
+    mood: lightingMood,
     seed,
   };
-  process.stdout.write(`[ward-chain] stage 3 lighting_design mood=${recipe.lightingMood} ...\n`);
+  process.stdout.write(`[ward-chain] stage 3 lighting_design mood=${lightingMood} ...\n`);
   const lightResult = await runCachedStage(
     "lighting_design",
     collectKey("lighting_design", scrubLightingKeyInput(lightInput), workGlb, finishKey),
@@ -477,9 +482,9 @@ export async function runRoomChain(options: RoomChainRunOptions): Promise<RoomCh
     seed,
     footprintMeters: recipe.footprintMeters,
     door: recipe.door,
-    preset: recipe.finishPreset,
+    preset: finishPreset,
     finish: effectiveFinish,
-    mood: recipe.lightingMood,
+    mood: lightingMood,
     cache: cacheStatus,
     workGlb,
     stages: {

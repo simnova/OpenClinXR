@@ -276,7 +276,9 @@ export const factoryStationSchemas: Record<ProductionStationId, FactoryStationSc
     // castJson: non-empty [{actorId, position:[x,y,z]}].
     castJson: { type: "string", required: true, description: "cast positions JSON" },
     // Closed mood enum (plan-time refusal on unknown values): ed_exam_bright, clinic_day, evening_calm.
-    mood: { type: "string", required: true, description: "scenario mood (closed enum)" },
+    // F2b: the choice list lives here, in the station schema, so the recipe
+    // graph and the AI draft read the same closed set.
+    mood: { type: "enum", values: ["ed_exam_bright", "clinic_day", "evening_calm"], required: true, description: "scenario mood (closed enum)" },
     seed: { type: "number", required: true },
   }),
   hair_editor: defineStation("hair_editor", {

@@ -7,7 +7,7 @@ import { ROOM_CHAIN_RECIPES, runRoomChain } from "@openclinxr/factory-stations/r
 import { decodePng } from "../../evidence/decode-png.js";
 import { writeRoomEvidencePoses } from "./derive-room-evidence-poses.js";
 
-export const ROOM_PROMOTE_HELP = `Usage: pnpm factory:room:promote -- --environment <id> [--seed <n>] [--out-dir <dir>] [--publication-root <dir>] [--no-cache]`;
+export const ROOM_PROMOTE_HELP = `Usage: pnpm factory:room:promote -- --environment <id> [--seed <n>] [--out-dir <dir>] [--publication-root <dir>] [--lighting-mood <mood>] [--finish-preset <preset>] [--no-cache]`;
 
 const RUNTIME_PATHS: Record<string, { glb: string; rig: string; provenanceOut?: string }> = {
   ed_exam_bay_v1: { glb: "apps/ui-xr/public/xr-assets/environment/infinigen-ed-exam-bay.glb", rig: "apps/ui-xr/public/xr-assets/lighting/ed_exam_bay_v1.rig.json" },
@@ -101,24 +101,44 @@ export function roomGlbContentEqual(leftFile: string, rightFile: string): boolea
   });
 }
 
-export function parseRoomPromoteArgs(args: readonly string[]): { environmentId: string; seed?: number; outDir: string; noCache: boolean; publicationRoot?: string } {
+export function parseRoomPromoteArgs(args: readonly string[]): {
+  environmentId: string;
+  seed?: number;
+  outDir: string;
+  noCache: boolean;
+  publicationRoot?: string;
+  lightingMood?: string;
+  finishPreset?: string;
+} {
   let environmentId = "";
   let seed: number | undefined;
   let outDir = ".openclinxr/evidence/ward-finish-chain";
   let noCache = false;
   let publicationRoot: string | undefined;
+  let lightingMood: string | undefined;
+  let finishPreset: string | undefined;
   for (let i = 0; i < args.length; i += 1) {
     if (args[i] === "--environment") environmentId = String(args[++i] ?? "");
     else if (args[i] === "--seed") seed = Number(args[++i]);
     else if (args[i] === "--out-dir") outDir = String(args[++i] ?? "");
     else if (args[i] === "--publication-root") publicationRoot = String(args[++i] ?? "");
     else if (args[i] === "--no-cache") noCache = true;
+    else if (args[i] === "--lighting-mood") lightingMood = String(args[++i] ?? "");
+    else if (args[i] === "--finish-preset") finishPreset = String(args[++i] ?? "");
   }
   if (!environmentId) throw new Error("--environment is required");
   if (seed !== undefined && !Number.isFinite(seed)) throw new Error("--seed must be finite");
   if (!outDir) throw new Error("--out-dir requires a directory");
   if (publicationRoot !== undefined && !publicationRoot) throw new Error("--publication-root requires a directory");
-  return seed === undefined ? { environmentId, outDir, noCache, publicationRoot } : { environmentId, seed, outDir, noCache, publicationRoot };
+  return {
+    environmentId,
+    ...(seed === undefined ? {} : { seed }),
+    outDir,
+    noCache,
+    ...(publicationRoot === undefined ? {} : { publicationRoot }),
+    ...(lightingMood === undefined ? {} : { lightingMood }),
+    ...(finishPreset === undefined ? {} : { finishPreset }),
+  };
 }
 
 export type PromoteRoomDependencies = {
@@ -135,7 +155,7 @@ export async function promoteRoom(args = process.argv.slice(2), dependencies: Pr
     process.stdout.write(`${ROOM_PROMOTE_HELP}\n`);
     return;
   }
-  const { environmentId, seed: requestedSeed, outDir, noCache, publicationRoot: cliPublicationRoot } = parseRoomPromoteArgs(args);
+  const { environmentId, seed: requestedSeed, outDir, noCache, publicationRoot: cliPublicationRoot, lightingMood, finishPreset } = parseRoomPromoteArgs(args);
   const runChain = dependencies.runChain ?? runRoomChain;
   const repositoryRoot = path.resolve(dependencies.repositoryRoot ?? process.env["ROOM_PROMOTE_REPOSITORY_ROOT"] ?? process.cwd());
   const publicationTargetRoot = path.resolve(dependencies.publicationTargetRoot ?? cliPublicationRoot ?? process.env["ROOM_PROMOTE_PUBLICATION_ROOT"] ?? repositoryRoot);
@@ -153,6 +173,8 @@ export async function promoteRoom(args = process.argv.slice(2), dependencies: Pr
     seed,
     outDir,
     noCache,
+    ...(lightingMood === undefined ? {} : { lightingMood }),
+    ...(finishPreset === undefined ? {} : { finishPreset }),
   });
   const preservedShippedGlbContent = existsSync(glbTarget)
     && digest(chain.finalGlb) !== digest(glbTarget)

@@ -2846,6 +2846,7 @@ def parse_args():
     parser.add_argument(
         "--skin-tone",
         default=None,
+        choices=["warm_light_child", "warm_light", "warm_medium", "medium_warm", "deep_warm"],
         help=(
             "st-vitphys: the CASE actor's authored skin_tone token (e.g. the "
             "ward-delirium senior_resident_ward_v1 deep_warm). Wins over "

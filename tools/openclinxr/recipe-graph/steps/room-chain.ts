@@ -41,6 +41,34 @@ export const roomChainStep: RecipeStepDef = {
   catalog: {
     stationId: "room_generate",
     flags: { environmentId: "--environment", seed: "--seed", out_dir: "--out-dir" },
-    extraArgs: [outDirArg],
+    // F2b: the chain's lighting stage takes a closed mood and its finish
+    // stage a closed preset; both ride the room node so a pick can set them.
+    extraArgs: [
+      outDirArg,
+      {
+        dest: "lightingMood",
+        flags: ["--lighting-mood"],
+        positional: false,
+        type: "string",
+        required: false,
+        default: null,
+        choices: ["ed_exam_bright", "clinic_day", "evening_calm"],
+        nargs: null,
+        repeatable: false,
+        help: "lighting_design mood for this room (closed enum)",
+      },
+      {
+        dest: "finishPreset",
+        flags: ["--finish-preset"],
+        positional: false,
+        type: "string",
+        required: false,
+        default: null,
+        choices: ["peds_calm", "clinic_day", "evening_calm", "ward_photo"],
+        nargs: null,
+        repeatable: false,
+        help: "room_clinic_finish decorative preset for this room (closed enum)",
+      },
+    ],
   },
 };

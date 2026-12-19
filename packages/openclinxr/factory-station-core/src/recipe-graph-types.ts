@@ -209,6 +209,8 @@ export type RecipeNode = {
   title: string;
   family: RecipeStepDef["family"];
   actorId?: string;
+  /** F2b-5: the actor's display name from the case, for plain group headings. */
+  actorName?: string;
   stem?: string;
   tool: string;
   toolSha256: string;

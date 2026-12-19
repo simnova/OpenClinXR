@@ -65,6 +65,9 @@ describe("compileRecipeGraph (real OB case, no fixture graph)", () => {
         }
         const desc = describeTool(node.tool);
         const known = new Set(desc.args.map((a) => a.dest));
+        // F2b: mpfb_bake carries one view-only phenotype param (build) that
+        // reaches the tools through the phenotype, not argv.
+        if (node.stepId === "mpfb_bake") known.add("build");
         for (const p of node.params) {
           expect(known.has(p.dest)).toBe(true);
         }
@@ -469,6 +472,58 @@ describe("compileRecipeGraph on a saved case object (F1)", () => {
     const seed = room.params.find((p) => p.dest === "seed")!;
     expect(seed.value).toBe(4242);
     expect(seed.pick).toEqual({ targetId: "room", stepId: "room_chain", param: "seed", source: "ai", kept: false });
+  });
+
+  it("F2b: phenotype, garment, mood and finish picks resolve into the values stations read", { timeout: 60000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-f2b-saved-"));
+    const scenario = savedScenario();
+    const actor = (scenario["actors"] as Array<Record<string, unknown>>)[0] as Record<string, unknown>;
+    actor["phenotype"] = { hair_color: "black", eye_color: "hazel", age: 41 };
+    (scenario["factoryRecipe"] as { picks: Array<Record<string, unknown>> }).picks = [
+      { targetId: ACTOR, stepId: "mpfb_bake", param: "skin_tone", value: "deep_warm", source: "ai", kept: false },
+      { targetId: ACTOR, stepId: "mpfb_bake", param: "build", value: "athletic", source: "ai", kept: false },
+      { targetId: ACTOR, stepId: "mpfb_bake", param: "upper_mhclo", value: "toigo_basic_tucked_t-shirt", source: "ai", kept: false },
+      { targetId: "room", stepId: "room_chain", param: "lightingMood", value: "evening_calm", source: "ai", kept: false },
+      { targetId: "room", stepId: "room_chain", param: "finishPreset", value: "ward_photo", source: "ai", kept: false },
+    ];
+    const graph = await compileRecipeGraph(SAVED_ID, { runDir, scenario });
+    const actorNodes = graph.nodes.filter((n) => n.actorId === ACTOR);
+    expect(actorNodes[0]?.actorName).toBe("Unknown Patient");
+
+    const mpfb = actorNodes.find((n) => n.stepId === "mpfb_bake")!;
+    const skinTone = mpfb.params.find((p) => p.dest === "skin_tone")!;
+    expect(skinTone.value).toBe("deep_warm");
+    expect(skinTone.origin).toBe("override");
+    expect(skinTone.pick).toMatchObject({ source: "ai", param: "skin_tone" });
+    expect(skinTone.casePointer).toBeUndefined();
+    expect(skinTone.choices).toContain("deep_warm");
+
+    const build = mpfb.params.find((p) => p.dest === "build")!;
+    expect(build).toBeDefined();
+    expect(build.value).toBe("athletic");
+    expect(build.pick).toMatchObject({ source: "ai", param: "build" });
+
+    const anny = actorNodes.find((n) => n.stepId === "anny_guide")!;
+    const annyRaw = anny.params.find((p) => p.dest === "params")!.value;
+    const annyParams = (typeof annyRaw === "string" ? JSON.parse(annyRaw) : annyRaw) as {
+      phenotype: Record<string, unknown>;
+    };
+    expect(annyParams.phenotype["skin_tone"]).toBe("deep_warm");
+    expect(annyParams.phenotype["build"]).toBe("athletic");
+
+    const upper = mpfb.params.find((p) => p.dest === "upper_mhclo")!;
+    expect(String(upper.value)).toMatch(/toigo_basic_tucked_t-shirt\.mhclo$/);
+    expect(upper.pick).toMatchObject({ source: "ai", param: "upper_mhclo" });
+    expect(upper.choices).toContain("toigo_basic_tucked_t-shirt");
+
+    const room = graph.nodes.find((n) => n.stepId === "room_chain")!;
+    const mood = room.params.find((p) => p.dest === "lightingMood")!;
+    expect(mood.value).toBe("evening_calm");
+    expect(mood.pick).toMatchObject({ source: "ai" });
+    expect(mood.choices).toContain("clinic_day");
+    const finish = room.params.find((p) => p.dest === "finishPreset")!;
+    expect(finish.value).toBe("ward_photo");
+    expect(finish.choices).toContain("peds_calm");
   });
 
   it("editing the recipe (kept flip) moves the identity; the same case object keeps it", { timeout: 60000 }, async () => {

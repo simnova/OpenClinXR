@@ -53,6 +53,22 @@ export const mpfbBakeStep: RecipeStepDef = {
       glob: ".openclinxr-local/provider-cache/hair/sources/{makehuman-hair01/extracted/hair,makehuman-community-male}/*/*.mhclo",
       capture: "/([^/]+)/\\1\\.mhclo$",
     },
+    // F2b clothes: plain garment names (the .mhclo basename) the repo really
+    // has in its provider cache. Picks store the plain name; compile
+    // resolves it back to the garment file for the bake argv. The AI draft
+    // filters these by licence, sex, age and role before offering them.
+    upper_mhclo: {
+      glob: ".openclinxr-local/provider-cache/garments/sources/{makehuman-shirts01,makehuman-community-scrub-shirt,makehuman-community-crude-gown,makehuman-community-crude-labcoat-female,makehuman-community-crude-labcoat-male}/**/*.mhclo",
+      capture: "/([^/]+)\\.mhclo$",
+    },
+    lower_mhclo: {
+      glob: ".openclinxr-local/provider-cache/garments/sources/{makehuman-pants01,makehuman-pants02,makehuman-community-scrub-pants,makehuman-community-crude-gown}/**/*.mhclo",
+      capture: "/([^/]+)\\.mhclo$",
+    },
+    shoe_mhclo: {
+      glob: ".openclinxr-local/provider-cache/garments/sources/makehuman-shoes01/**/*.mhclo",
+      capture: "/([^/]+)\\.mhclo$",
+    },
   },
   // --print-bake-device only prints which bake device would be used.
   hide: ["print_bake_device"],

@@ -347,6 +347,15 @@ function identityFor(
   return { identityWhen: { report, pointer: rule.pointer, equals: rule.equals, from, to } };
 }
 
+/** F2b: a plain garment name (`.mhclo` basename) to its cached file; shortest path wins. */
+export function resolveGarmentToken(token: string): string | undefined {
+  const matches = globSync(`.openclinxr-local/provider-cache/garments/sources/**/${token}.mhclo`, {
+    cwd: REPO,
+    absolute: true,
+  }).sort((a, b) => a.length - b.length);
+  return matches[0];
+}
+
 /** Marks every emitted dest after the first in each `exclusive` group as suppressed. */
 export function applyExclusive(step: RecipeStepDef, params: RecipeParamView[]): void {
   for (const group of step.exclusive ?? []) {
@@ -455,8 +464,20 @@ function buildRegistryNode(
     let value: unknown;
     let origin: RecipeParamView["origin"];
     if (src.from === "case") {
-      value = src.pointer === "/phenotype" ? annyParamsFor(actor, phenotype) : resolveCasePointer(actor, ctx.scenario, phenotype, src.pointer);
-      origin = "case";
+      // F2b: on a saved case, a factoryRecipe pick for this dest wins over
+      // the case field beneath it (one home: the pick is how the value is
+      // shown and edited until a person sets the case field itself).
+      const savedPick =
+        ctx.savedMode && src.pointer !== "/phenotype"
+          ? findFactoryPick(ctx.picks, [actor.actorId], [step.stepId], a.dest)
+          : undefined;
+      if (savedPick !== undefined) {
+        value = savedPick.value;
+        origin = "override";
+      } else {
+        value = src.pointer === "/phenotype" ? annyParamsFor(actor, phenotype) : resolveCasePointer(actor, ctx.scenario, phenotype, src.pointer);
+        origin = "case";
+      }
       // G1: a recorded fallback (provenance sidecar, tool docstring, repo
       // data file) fills required args the case does not author. The value
       // is emitted (origin bind), never invented.
@@ -540,6 +561,55 @@ function buildRegistryNode(
   applyChoicesFrom(step, params);
   applyExclusive(step, params);
 
+  // F2b: build is a phenotype field with no mpfb parser dest of its own.
+  // Show it as a param view on the bake node (view only: the value reaches
+  // the tools through the merged phenotype above, never through argv).
+  if (step.stepId === "mpfb_bake" && !params.some((candidate) => candidate.dest === "build")) {
+    const buildPick = ctx.savedMode ? findFactoryPick(ctx.picks, [actor.actorId], ["mpfb_bake"], "build") : undefined;
+    const buildValue = buildPick !== undefined ? buildPick.value : (phenotype["build"] ?? null);
+    params.push({
+      dest: "build",
+      flags: [],
+      positional: false,
+      type: "string",
+      required: false,
+      default: null,
+      choices: ["slender", "average", "athletic", "heavy"],
+      nargs: null,
+      repeatable: false,
+      help: "phenotype build (case field; draft fills it as a pick)",
+      source: { from: "param" },
+      value: buildValue,
+      origin: buildPick !== undefined ? "override" : buildValue !== null && buildValue !== undefined ? "case" : "default",
+      editable: true,
+      ...(buildPick === undefined && buildValue !== null && buildValue !== undefined
+        ? { casePointer: "/phenotype/build" }
+        : {}),
+      ...(buildPick !== undefined
+        ? {
+            pick: {
+              targetId: buildPick.targetId,
+              stepId: buildPick.stepId,
+              param: buildPick.param,
+              source: buildPick.source,
+              kept: buildPick.kept,
+            },
+          }
+        : {}),
+    });
+  }
+
+  // F2b clothes: picks store plain garment names; the bake argv needs the
+  // real .mhclo file. Resolve a plain name to its cached file here.
+  if (step.stepId === "mpfb_bake") {
+    for (const dest of ["upper_mhclo", "lower_mhclo", "shoe_mhclo"]) {
+      const view = params.find((candidate) => candidate.dest === dest);
+      if (view === undefined || typeof view.value !== "string" || view.value.includes("/")) continue;
+      const resolved = resolveGarmentToken(view.value);
+      if (resolved !== undefined) view.value = resolved;
+    }
+  }
+
   const toolAbs = resolve(REPO, step.tool);
   const command = commandFor(step.runKind, toolAbs, desc.args.filter((a) => !step.hide?.includes(a.dest)), params);
 
@@ -549,6 +619,9 @@ function buildRegistryNode(
     title: step.title,
     family: step.family,
     actorId: String(actor.actorId),
+    ...(typeof actor["displayName"] === "string" && (actor["displayName"] as string).length > 0
+      ? { actorName: actor["displayName"] as string }
+      : {}),
     ...(stem ? { stem } : {}),
     tool: step.tool,
     toolSha256: desc.toolSha256,
@@ -900,6 +973,8 @@ function buildCatalogNode(ctx: Ctx, step: RecipeStepDef, key: CatalogNodeKey): R
       layoutVariant: recipe.layoutVariant,
       footprintMeters: recipe.footprintMeters,
       door: recipe.door,
+      lightingMood: recipe.lightingMood,
+      finishPreset: recipe.finishPreset,
       ...occlusionExcludesParam(recipe.finish),
     };
     nodeId = `room__${recipe.environmentId}__${step.stepId}`;
@@ -1114,9 +1189,20 @@ export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptio
     const stem = stemByActor.get(actor.actorId) ?? null;
     // A saved case carries its phenotypes on its actors; the built-in path
     // keeps reading the generated phenotype export, as today.
-    const phenotype = savedMode
+    const casePhenotype = savedMode
       ? ((actor["phenotype"] as Record<string, unknown> | undefined) ?? phenoEntries[actor.actorId]?.phenotype ?? {})
       : (phenoEntries[actor.actorId]?.phenotype ?? {});
+    // F2b: skin tone and build live in the case phenotype, but the draft
+    // writes them as picks. Merge those picks into the phenotype copy the
+    // stations read (anny params, case pointers) so a pick resolves to the
+    // same value a case field would carry — without mutating the case.
+    const phenotype: Record<string, unknown> = savedMode ? { ...casePhenotype } : casePhenotype;
+    if (savedMode) {
+      for (const pick of ctx.picks) {
+        if (pick.targetId !== actor.actorId || pick.stepId !== "mpfb_bake") continue;
+        if (pick.param === "skin_tone" || pick.param === "build") phenotype[pick.param] = pick.value;
+      }
+    }
     if (!stem && savedMode) {
       // F1 display only: a saved case's actor has no cast stem yet, so show
       // the same station chain with its params (every output missing, so
