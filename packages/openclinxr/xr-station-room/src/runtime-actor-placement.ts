@@ -153,11 +153,10 @@ export function resolveRuntimeActorPlacement(input: {
       : {}),
   });
   if (supported.refusalReason) input.onRefusalReason?.(supported.refusalReason);
-  return {
+  const result: EncounterRuntimeActorPlacement = {
     ...input.fallback,
     ...placement,
     position: supported.position,
-    supportInstanceId,
     placementProvenance: roomSupport ? supported.provenance : (placement?.placementProvenance ?? supported.provenance),
     scale: hasVector3(placement?.scale) ? placement.scale : input.fallback.scale,
     supportAcceptance: supported.supportAcceptance,
@@ -165,6 +164,12 @@ export function resolveRuntimeActorPlacement(input: {
     labelPrefix: placement?.labelPrefix ?? input.fallback.labelPrefix,
     posture,
   };
+  if (supportInstanceId !== undefined) {
+    result.supportInstanceId = supportInstanceId;
+  } else {
+    delete result.supportInstanceId;
+  }
+  return result;
 }
 
 /** Stamp whether authored framing owns the resolved patient position. */
