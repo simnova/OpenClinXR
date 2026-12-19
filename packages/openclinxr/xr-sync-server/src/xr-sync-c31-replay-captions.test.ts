@@ -49,8 +49,14 @@ async function say(server: EncounterServer, learner: SyncConnection, text: strin
   await waitFor(() => state().actors[patient.actorId]?.speaking !== true, 8000, "reply end");
 }
 
-/** Record a live trace: opening, onset answer, unmatched fallback. Returns the trace dir. */
-async function record(): Promise<string> {
+/** Record a live trace: opening, onset answer, unmatched fallback. Returns the trace dir.
+ * Memoized: every test replays the same recording; the one test that forges the trace file restores its bytes. */
+let recordedTrace: Promise<string> | null = null;
+function record(): Promise<string> {
+  recordedTrace ??= recordOnce();
+  return recordedTrace;
+}
+async function recordOnce(): Promise<string> {
   const traceDir = mkdtempSync(join(tmpdir(), "xr-sync-c31-"));
   const server = await boot({ examBlueprint: blueprint, scenarios: [CHEST], dialogueSeeds: scenarioDialogueSeedBank, traceDir });
   const learner = await connect(server.url, { roomOptions: { actors: [patient.actorId] } });

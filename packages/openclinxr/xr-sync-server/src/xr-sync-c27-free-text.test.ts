@@ -121,7 +121,6 @@ async function say(server: EncounterServer, learner: SyncConnection, payload: Re
   await waitFor(() => live(server).actors[actorId]?.speaking === true, 3000, "reply");
   const reply = live(server).actors[actorId];
   // let the reply finish so the next learner turn starts clean
-  await waitFor(() => live(server).actors[actorId]?.speaking !== true, 8000, "reply end");
   return { replyId: reply?.replyId ?? "", caption: reply?.caption ?? "" };
 }
 

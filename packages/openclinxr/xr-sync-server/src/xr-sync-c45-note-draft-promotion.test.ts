@@ -16,7 +16,7 @@ import { createEncounterServer, type EncounterServer } from "./index.js";
 //   an accepted note-submit sets noteSource "explicit", traces source "explicit", and disables promotion for the station.
 //   neither the draft nor the note text enters the trace or the synced state.
 
-const TIMING = { doorwaySeconds: 1, encounterSeconds: 1, noteSeconds: 3 };
+const TIMING = { doorwaySeconds: 0, encounterSeconds: 1, noteSeconds: 3 };
 const NOTE_MAX = 60;
 const DRAFT = "HPI: 2h chest pressure, radiating to left arm.";
 const DRAFT_B = "HPI: 2h chest pressure. PE: lungs clear.";
@@ -196,7 +196,7 @@ describe("xr-sync-server C45 note draft promotion", () => {
 
   it("a rotation to a second station promotes that station's own draft once: each station trace holds exactly one note-submitted with its own chars", async () => {
     const traceDir = mkdtempSync(join(tmpdir(), "xr-sync-c45-rot-"));
-    const server = await boot({ timing: { doorwaySeconds: 1, encounterSeconds: 1, noteSeconds: 3 }, noteMaxChars: NOTE_MAX, traceDir, stations: ["station-1", "station-2"] });
+    const server = await boot({ timing: { doorwaySeconds: 0, encounterSeconds: 1, noteSeconds: 3 }, noteMaxChars: NOTE_MAX, traceDir, stations: ["station-1", "station-2"] });
     const { c, last } = await joinRoom(server);
     await waitFor(() => last()?.stationId === "station-1" && last()?.phase === "note", PHASE_TIMEOUT_MS, "station-1 note");
     expect(await draft(c, DRAFT)).toMatchObject({ status: "ack" });

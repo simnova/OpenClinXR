@@ -103,28 +103,44 @@ function skinMatrices(gltf: Gltf, inverse: number[][], joints: number[], rotatio
   return joints.map((j, k) => multiply(at(j), inverse[k] as Mat4));
 }
 
-const sub = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const dot = (a: Vec, b: Vec): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-
 function closest(p: Vec, a: Vec, b: Vec, c: Vec): number {
-  const ab = sub(b, a), ac = sub(c, a), ap = sub(p, a);
-  const d1 = dot(ab, ap), d2 = dot(ac, ap);
-  const at = (q: Vec) => Math.hypot(...sub(p, q));
-  const lerp = (o: Vec, e: Vec, t: number): Vec => [o[0] + e[0] * t, o[1] + e[1] * t, o[2] + e[2] * t];
-  if (d1 <= 0 && d2 <= 0) return at(a);
-  const bp = sub(p, b), d3 = dot(ab, bp), d4 = dot(ac, bp);
-  if (d3 >= 0 && d4 <= d3) return at(b);
+  const px = p[0] as number, py = p[1] as number, pz = p[2] as number;
+  const ax = a[0] as number, ay = a[1] as number, az = a[2] as number;
+  const bx = b[0] as number, by = b[1] as number, bz = b[2] as number;
+  const cx = c[0] as number, cy = c[1] as number, cz = c[2] as number;
+  const abx = bx - ax, aby = by - ay, abz = bz - az;
+  const acx = cx - ax, acy = cy - ay, acz = cz - az;
+  const apx = px - ax, apy = py - ay, apz = pz - az;
+  const d1 = abx * apx + aby * apy + abz * apz;
+  const d2 = acx * apx + acy * apy + acz * apz;
+  const at = (qx: number, qy: number, qz: number): number => Math.hypot(px - qx, py - qy, pz - qz);
+  if (d1 <= 0 && d2 <= 0) return at(ax, ay, az);
+  const bpx = px - bx, bpy = py - by, bpz = pz - bz;
+  const d3 = abx * bpx + aby * bpy + abz * bpz;
+  const d4 = acx * bpx + acy * bpy + acz * bpz;
+  if (d3 >= 0 && d4 <= d3) return at(bx, by, bz);
   const vc = d1 * d4 - d3 * d2;
-  if (vc <= 0 && d1 >= 0 && d3 <= 0) return at(lerp(a, ab, d1 / (d1 - d3)));
-  const cp = sub(p, c), d5 = dot(ab, cp), d6 = dot(ac, cp);
-  if (d6 >= 0 && d5 <= d6) return at(c);
+  if (vc <= 0 && d1 >= 0 && d3 <= 0) {
+    const t = d1 / (d1 - d3);
+    return at(ax + abx * t, ay + aby * t, az + abz * t);
+  }
+  const cpx = px - cx, cpy = py - cy, cpz = pz - cz;
+  const d5 = abx * cpx + aby * cpy + abz * cpz;
+  const d6 = acx * cpx + acy * cpy + acz * cpz;
+  if (d6 >= 0 && d5 <= d6) return at(cx, cy, cz);
   const vb = d5 * d2 - d1 * d6;
-  if (vb <= 0 && d2 >= 0 && d6 <= 0) return at(lerp(a, ac, d2 / (d2 - d6)));
+  if (vb <= 0 && d2 >= 0 && d6 <= 0) {
+    const t = d2 / (d2 - d6);
+    return at(ax + acx * t, ay + acy * t, az + acz * t);
+  }
   const va = d3 * d6 - d5 * d4;
-  if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) return at(lerp(b, sub(c, b), (d4 - d3) / ((d4 - d3) + (d5 - d6))));
+  if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) {
+    const t = (d4 - d3) / ((d4 - d3) + (d5 - d6));
+    return at(bx + (cx - bx) * t, by + (cy - by) * t, bz + (cz - bz) * t);
+  }
   const den = 1 / (va + vb + vc);
-  return at(lerp(lerp(a, ab, vb * den), ac, vc * den));
+  const tab = vb * den, tac = vc * den;
+  return at(ax + abx * tab + acx * tac, ay + aby * tab + acy * tac, az + abz * tab + acz * tac);
 }
 
 type Body = { rest: Vec[]; joints: number[][]; weights: number[][]; tri: Array<[number, number, number]>; label: number[]; triLabel: number[] };
@@ -190,50 +206,74 @@ function posed(b: Body, m: Mat4[]): Vec[] {
 
 /** Deepest vertex of one segment inside another, in mm, and the segment pair. */
 function deepest(b: Body, P: Vec[]): { mm: number; pair: string } {
-  const normal: Vec[] = P.map(() => [0, 0, 0]);
-  const faceN = b.tri.map(([i, j, k]) => cross(sub(P[j] as Vec, P[i] as Vec), sub(P[k] as Vec, P[i] as Vec)));
-  b.tri.forEach((t, f) => t.forEach((v) => { const n = normal[v] as Vec, q = faceN[f] as Vec; n[0] += q[0]; n[1] += q[1]; n[2] += q[2]; }));
+  const normal = new Float64Array(P.length * 3);
+  const faceN = new Float64Array(b.tri.length * 3);
+  b.tri.forEach(([i, j, k], f) => {
+    const pi = P[i] as Vec, pj = P[j] as Vec, pk = P[k] as Vec;
+    const e1x = (pj[0] as number) - (pi[0] as number), e1y = (pj[1] as number) - (pi[1] as number), e1z = (pj[2] as number) - (pi[2] as number);
+    const e2x = (pk[0] as number) - (pi[0] as number), e2y = (pk[1] as number) - (pi[1] as number), e2z = (pk[2] as number) - (pi[2] as number);
+    const nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
+    faceN[f * 3] = nx; faceN[f * 3 + 1] = ny; faceN[f * 3 + 2] = nz;
+    normal[i * 3] = (normal[i * 3] as number) + nx; normal[i * 3 + 1] = (normal[i * 3 + 1] as number) + ny; normal[i * 3 + 2] = (normal[i * 3 + 2] as number) + nz;
+    normal[j * 3] = (normal[j * 3] as number) + nx; normal[j * 3 + 1] = (normal[j * 3 + 1] as number) + ny; normal[j * 3 + 2] = (normal[j * 3 + 2] as number) + nz;
+    normal[k * 3] = (normal[k * 3] as number) + nx; normal[k * 3 + 1] = (normal[k * 3 + 1] as number) + ny; normal[k * 3 + 2] = (normal[k * 3 + 2] as number) + nz;
+  });
   const cell = 0.03;
-  const grid = new Map<string, number[]>();
-  const k3 = (x: number, y: number, z: number) => `${x},${y},${z}`;
-  b.tri.forEach((t, f) => {
-    const q = t.map((v) => P[v] as Vec);
-    const lo = [0, 1, 2].map((a) => Math.floor(Math.min(...q.map((r) => r[a] as number)) / cell));
-    const hi = [0, 1, 2].map((a) => Math.floor(Math.max(...q.map((r) => r[a] as number)) / cell));
-    for (let x = lo[0] as number; x <= (hi[0] as number); x++) for (let y = lo[1] as number; y <= (hi[1] as number); y++) for (let z = lo[2] as number; z <= (hi[2] as number); z++) {
+  const grid = new Map<number, number[]>();
+  const k3 = (x: number, y: number, z: number): number => (x + 2048) * 16777216 + (y + 2048) * 4096 + (z + 2048);
+  b.tri.forEach(([i, j, k], f) => {
+    const pa = P[i] as Vec, pb = P[j] as Vec, pc = P[k] as Vec;
+    const loX = Math.floor(Math.min(pa[0] as number, pb[0] as number, pc[0] as number) / cell);
+    const hiX = Math.floor(Math.max(pa[0] as number, pb[0] as number, pc[0] as number) / cell);
+    const loY = Math.floor(Math.min(pa[1] as number, pb[1] as number, pc[1] as number) / cell);
+    const hiY = Math.floor(Math.max(pa[1] as number, pb[1] as number, pc[1] as number) / cell);
+    const loZ = Math.floor(Math.min(pa[2] as number, pb[2] as number, pc[2] as number) / cell);
+    const hiZ = Math.floor(Math.max(pa[2] as number, pb[2] as number, pc[2] as number) / cell);
+    for (let x = loX; x <= hiX; x++) for (let y = loY; y <= hiY; y++) for (let z = loZ; z <= hiZ; z++) {
       const key = k3(x, y, z); const bucket = grid.get(key); if (bucket) bucket.push(f); else grid.set(key, [f]);
     }
   });
   // Exact voxel walk (Amanatides-Woo) along the ray: sampling the ray at fixed steps skips the
   // cells it only clips at a corner, misses the true first face and reports a far exit face as
   // "inside" (nurse 0.1 vs 35 mm between two poses that differ by a breath).
-  const firstFace = (o: Vec, d: Vec): number => {
+  const seenStamp = new Int32Array(b.tri.length);
+  let stampMark = 0;
+  const firstFace = (ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number => {
     let best = REACH_M, face = -1;
-    const seen = new Set<number>();
-    const c = o.map((v) => Math.floor(v / cell)) as Vec;
-    const step = d.map((v) => (v > 0 ? 1 : v < 0 ? -1 : 0)) as Vec;
-    const tMax = [0, 1, 2].map((a) => (step[a] === 0 ? Infinity : (((c[a] as number) + ((step[a] as number) > 0 ? 1 : 0)) * cell - (o[a] as number)) / (d[a] as number)));
-    const tDelta = [0, 1, 2].map((a) => (step[a] === 0 ? Infinity : cell / Math.abs(d[a] as number)));
+    stampMark += 1;
+    if (stampMark >= 2147483647) { seenStamp.fill(0); stampMark = 1; }
+    let cx = Math.floor(ox / cell), cy = Math.floor(oy / cell), cz = Math.floor(oz / cell);
+    const sx = dx > 0 ? 1 : dx < 0 ? -1 : 0, sy = dy > 0 ? 1 : dy < 0 ? -1 : 0, sz = dz > 0 ? 1 : dz < 0 ? -1 : 0;
+    let t0 = sx === 0 ? Infinity : ((cx + (sx > 0 ? 1 : 0)) * cell - ox) / dx;
+    let t1 = sy === 0 ? Infinity : ((cy + (sy > 0 ? 1 : 0)) * cell - oy) / dy;
+    let t2 = sz === 0 ? Infinity : ((cz + (sz > 0 ? 1 : 0)) * cell - oz) / dz;
+    const dt0 = sx === 0 ? Infinity : cell / Math.abs(dx);
+    const dt1 = sy === 0 ? Infinity : cell / Math.abs(dy);
+    const dt2 = sz === 0 ? Infinity : cell / Math.abs(dz);
     let entry = 0;
     while (entry <= best) {
-      for (const f of grid.get(k3(c[0], c[1], c[2])) ?? []) {
-        if (seen.has(f)) continue;
-        seen.add(f);
+      for (const f of grid.get(k3(cx, cy, cz)) ?? []) {
+        if (seenStamp[f] === stampMark) continue;
+        seenStamp[f] = stampMark;
         const [i, j, k] = b.tri[f] as [number, number, number];
-        const a = P[i] as Vec, e1 = sub(P[j] as Vec, a), e2 = sub(P[k] as Vec, a);
-        const h = cross(d, e2), det = dot(e1, h);
+        const a = P[i] as Vec, pj = P[j] as Vec, pk = P[k] as Vec;
+        const e1x = (pj[0] as number) - (a[0] as number), e1y = (pj[1] as number) - (a[1] as number), e1z = (pj[2] as number) - (a[2] as number);
+        const e2x = (pk[0] as number) - (a[0] as number), e2y = (pk[1] as number) - (a[1] as number), e2z = (pk[2] as number) - (a[2] as number);
+        const hx = dy * e2z - dz * e2y, hy = dz * e2x - dx * e2z, hz = dx * e2y - dy * e2x;
+        const det = e1x * hx + e1y * hy + e1z * hz;
         if (Math.abs(det) < 1e-14) continue;
-        const sv = sub(o, a), u = dot(sv, h) / det;
+        const svx = ox - (a[0] as number), svy = oy - (a[1] as number), svz = oz - (a[2] as number);
+        const u = (svx * hx + svy * hy + svz * hz) / det;
         if (u < 0 || u > 1) continue;
-        const qv = cross(sv, e1), v = dot(d, qv) / det;
+        const qx = svy * e1z - svz * e1y, qy = svz * e1x - svx * e1z, qz = svx * e1y - svy * e1x;
+        const v = (dx * qx + dy * qy + dz * qz) / det;
         if (v < 0 || u + v > 1) continue;
-        const t = dot(e2, qv) / det;
+        const t = (e2x * qx + e2y * qy + e2z * qz) / det;
         if (t > 0 && t < best) { best = t; face = f; }
       }
-      const axis = (tMax[0] as number) < (tMax[1] as number) ? ((tMax[0] as number) < (tMax[2] as number) ? 0 : 2) : ((tMax[1] as number) < (tMax[2] as number) ? 1 : 2);
-      entry = tMax[axis] as number;
-      c[axis] = (c[axis] as number) + (step[axis] as number);
-      tMax[axis] = (tMax[axis] as number) + (tDelta[axis] as number);
+      if (t0 < t1) {
+        if (t0 < t2) { entry = t0; cx += sx; t0 += dt0; } else { entry = t2; cz += sz; t2 += dt2; }
+      } else if (t1 < t2) { entry = t1; cy += sy; t1 += dt1; } else { entry = t2; cz += sz; t2 += dt2; }
     }
     return face;
   };
@@ -255,11 +295,12 @@ function deepest(b: Body, P: Vec[]): { mm: number; pair: string } {
   };
   let worst = { mm: 0, pair: "" };
   P.forEach((p, v) => {
-    const n = normal[v] as Vec, len = Math.hypot(...n);
+    const nx = normal[v * 3] as number, ny = normal[v * 3 + 1] as number, nz = normal[v * 3 + 2] as number;
+    const len = Math.hypot(nx, ny, nz);
     if (len < 1e-12) return;
-    const d: Vec = [n[0] / len, n[1] / len, n[2] / len];
-    const f = firstFace([p[0] + d[0] * OFFSET_M, p[1] + d[1] * OFFSET_M, p[2] + d[2] * OFFSET_M], d);
-    if (f < 0 || dot(faceN[f] as Vec, d) <= 0) return;
+    const dx = nx / len, dy = ny / len, dz = nz / len;
+    const f = firstFace((p[0] as number) + dx * OFFSET_M, (p[1] as number) + dy * OFFSET_M, (p[2] as number) + dz * OFFSET_M, dx, dy, dz);
+    if (f < 0 || (faceN[f * 3] as number) * dx + (faceN[f * 3 + 1] as number) * dy + (faceN[f * 3 + 2] as number) * dz <= 0) return;
     const own = b.label[v] as number;
     if (b.triLabel[f] === own) return;
     const mm = nearOther(p, own) * 1000;

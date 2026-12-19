@@ -48,7 +48,8 @@ const ASSISTANT = seedOf("clinic_knee_assistant_swelling_notes");
 const PARENT_TOPIC = "return_to_play_counseling";
 const ASSISTANT_TOPIC = "swelling_timeline_question";
 
-function blueprint(): Record<string, unknown> {
+const SHORT_TIMING = { ...TIMING, encounterSeconds: 2 };
+function blueprint(timing: typeof TIMING = TIMING): Record<string, unknown> {
   return {
     blueprintId: "bp-fixture-c24",
     title: "Fixture two-station form",
@@ -56,7 +57,7 @@ function blueprint(): Record<string, unknown> {
       { slotId: "slot-a", order: 1, label: "Fixture label A", requiredEnvironmentIds: [], requiredTraceTags: [] },
       { slotId: "slot-b", order: 2, label: "Fixture label B", requiredEnvironmentIds: [], requiredTraceTags: [] },
     ],
-    timing: TIMING,
+    timing,
     requiredTraceTags: [],
     requiredSafetyCriticalTraceTags: [],
   };
@@ -154,7 +155,7 @@ describe("xr-sync-server C24 authored affect", () => {
 
   it("the persisted trace records the affect, and replay recomputes the same emotions", async () => {
     const traceDir = mkdtempSync(join(tmpdir(), "xr-sync-c24-"));
-    const { server, learner } = await castSession({ dialogueSeeds: scenarioDialogueSeedBank, traceDir });
+    const { server, learner } = await castSession({ examBlueprint: blueprint(SHORT_TIMING), dialogueSeeds: scenarioDialogueSeedBank, traceDir });
     await ask(server, learner, PARENT.actorId, {});
     await ask(server, learner, PARENT.actorId, { topicTag: PARENT_TOPIC });
     // A third ask interrupts the affect turn: the interruption transition starts from the authored affect.
@@ -188,7 +189,7 @@ describe("xr-sync-server C24 authored affect", () => {
 
   it("replay refuses a recorded selector whose affect is not a dialogue emotion; the unmutated trace replays", async () => {
     const traceDir = mkdtempSync(join(tmpdir(), "xr-sync-c24r-"));
-    const { server, learner } = await castSession({ dialogueSeeds: scenarioDialogueSeedBank, traceDir });
+    const { server, learner } = await castSession({ examBlueprint: blueprint(SHORT_TIMING), dialogueSeeds: scenarioDialogueSeedBank, traceDir });
     await ask(server, learner, PARENT.actorId, {});
     await ask(server, learner, PARENT.actorId, { topicTag: PARENT_TOPIC });
     await waitFor(() => readdirSync(traceDir).includes("exam-session.review-index.json"), 30000, "review index");

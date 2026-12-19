@@ -23,8 +23,8 @@ import { createEncounterServer, type EncounterServer } from "./index.js";
 //   text, and a low-confidence speech turn (even when its text would match). asked is false at the start of a new session and
 //   survives a reconnect and a second join into the same room. asked turns true on a typed turn and a matched speech turn.
 
-const TIMING = { doorwaySeconds: 1, encounterSeconds: 40, noteSeconds: 1, breakAfterStationOrders: [] };
-const SCHEDULE_AT = 25;
+const TIMING = { doorwaySeconds: 1, encounterSeconds: 10, noteSeconds: 1, breakAfterStationOrders: [] };
+const SCHEDULE_AT = 5;
 const CHEST = { ...edChestPainScenario, status: "approved" as const, eventSchedule: edChestPainScenario.eventSchedule.map((entry) => ({ ...entry, atSecond: SCHEDULE_AT })) };
 const SCHEDULED_TAGS = [...new Set(CHEST.eventSchedule.map((entry) => entry.tag))];
 const NOTE_TAG = "patient_note_submitted";

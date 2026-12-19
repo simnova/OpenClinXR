@@ -13,7 +13,7 @@ import { createEncounterServer, type EncounterServer } from "./index.js";
 // (e) each tag appears once. The authored-answer cases run through a room with an injected seed (public entrypoint only).
 
 
-const TIMING = { doorwaySeconds: 1, encounterSeconds: 20, noteSeconds: 1, breakAfterStationOrders: [] };
+const TIMING = { doorwaySeconds: 1, encounterSeconds: 6, noteSeconds: 1, breakAfterStationOrders: [] };
 const CHEST = { ...edChestPainScenario, status: "approved" as const };
 const NOTE_TAG = "patient_note_submitted";
 const INDEX_FILE = "exam-session.review-index.json";

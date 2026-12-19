@@ -50,7 +50,7 @@ async function lobbyRows(dir: string, count: number): Promise<Row[]> {
   return rows;
 }
 
-const TIMING = { doorwaySeconds: 1, encounterSeconds: 1, noteSeconds: 3 };
+const TIMING = { doorwaySeconds: 0, encounterSeconds: 1, noteSeconds: 3 };
 const PHASE_TIMEOUT_MS = 10000;
 const SPACING_MS = 70;
 const NOTE = "HPI: 2h chest pressure, radiating to left arm.";

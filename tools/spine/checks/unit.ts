@@ -27,9 +27,9 @@ function includedTestFiles(): string[] {
     .filter((file) => !excluded.has(file));
 }
 
-/** Slow-runner-safe worker count: all local cores up to 8. */
+/** Worker count: all local cores (10 on the dev Mac, 4 on the GitHub runner). */
 export function unitMaxWorkers(): number {
-  return Math.max(1, Math.min(8, availableParallelism()));
+  return Math.max(1, Math.min(16, availableParallelism()));
 }
 
 function failingTestNames(output: string): string[] {

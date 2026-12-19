@@ -16,7 +16,7 @@ import { createEncounterServer, type EncounterServer } from "./index.js";import 
 // Behaviour under test (stated once): LANDS IN stations[0] for joinOrCreate;
 // REFUSED for joinById.
 
-const TIMING = { doorwaySeconds: 1, encounterSeconds: 1, noteSeconds: 1 };
+const TIMING = { doorwaySeconds: 0, encounterSeconds: 1, noteSeconds: 1 };
 const STATIONS = ["station-1", "station-2"];
 const SESSION_TIMEOUT_MS = 15000;
 

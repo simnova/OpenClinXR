@@ -27,14 +27,14 @@ import { createEncounterServer, type EncounterServer } from "./index.js";
 // to atSecond 6 = the encounter length, so it never fires (C19 clause 3). A note is submitted at slot-a only.
 // Timings are illustrative test values.
 
-const TIMING = { doorwaySeconds: 1, encounterSeconds: 6, noteSeconds: 2, breakAfterStationOrders: [] };
+const TIMING = { doorwaySeconds: 1, encounterSeconds: 4, noteSeconds: 2, breakAfterStationOrders: [] };
 const withSchedule = <T extends { eventSchedule: Array<{ atSecond: number }> }>(scenario: T, atSecond: number): T => ({
   ...scenario,
   status: "approved",
   eventSchedule: scenario.eventSchedule.map((entry) => ({ ...entry, atSecond })),
 });
 const CHEST_SOON = withSchedule(edChestPainScenario, 2);
-const KNEE_LATE = withSchedule(clinicKneePainScenario, 6);
+const KNEE_LATE = withSchedule(clinicKneePainScenario, 4);
 const INDEX_FILE = "exam-session.review-index.json";
 const TRACE_SUFFIX = ".conversation-trace.json";
 const NOTE_TAG = "patient_note_submitted";
@@ -150,7 +150,7 @@ async function replayCoverage(options: Record<string, unknown>, stationId: strin
 describe("xr-sync-server C21 required trace tag coverage", () => {
   it("known-good: off a cast station the review index entry carries no tag coverage fields", async () => {
     const traceDir = mkdtempSync(join(tmpdir(), "xr-sync-c21-plain-"));
-    const server = await boot({ stations: ["s1"], timing: { doorwaySeconds: 1, encounterSeconds: 2, noteSeconds: 1 }, traceDir });
+    const server = await boot({ stations: ["s1"], timing: { doorwaySeconds: 0, encounterSeconds: 2, noteSeconds: 1 }, traceDir });
     await joinRoom(server, { actors: ["a1"] });
     await waitFor(() => readdirSync(traceDir).includes(INDEX_FILE), 20000, "review index");
     const index = JSON.parse(readFileSync(join(traceDir, INDEX_FILE), "utf8")) as { stations: Entry[] };

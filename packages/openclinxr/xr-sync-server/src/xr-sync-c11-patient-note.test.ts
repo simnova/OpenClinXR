@@ -24,7 +24,7 @@ import { createEncounterServer, type EncounterServer } from "./index.js";
 //     for THAT station only; other stations in the same replayDir still replay (validation is per station, not per dir)
 // Timings, the 40-char limit and note texts are illustrative test values, not product values.
 
-const TIMING = { doorwaySeconds: 1, encounterSeconds: 1, noteSeconds: 3 };
+const TIMING = { doorwaySeconds: 0, encounterSeconds: 1, noteSeconds: 3 };
 const NOTE_MAX = 40;
 const NOTE_A = "HPI: 2h chest pain, no radiation.";
 const NOTE_B = "HPI: 2h chest pain. PE: clear lungs.";

@@ -14,8 +14,8 @@ import { createEncounterServer, type EncounterServer } from "./index.js";
 //   A station that resolves is available=true and select launches its replay as before.
 // Part A: replayed captions are "" whenever an actor is not speaking (phase / interrupt / completion clear them);
 //   a recorded scheduled interjection is a valid silent turn (replyId scheduled:*, caption "") and its station is available.
-const TIMING = { doorwaySeconds: 1, encounterSeconds: 10, noteSeconds: 1, breakAfterStationOrders: [] };
-const SCHEDULED_AT = 4;
+const TIMING = { doorwaySeconds: 1, encounterSeconds: 5, noteSeconds: 1, breakAfterStationOrders: [] };
+const SCHEDULED_AT = 2;
 const CHEST = { ...edChestPainScenario, status: "approved", eventSchedule: edChestPainScenario.eventSchedule.map((e) => ({ ...e, atSecond: SCHEDULED_AT })) };
 const entry = scenarioDialogueSeedBank.find((e) => e.scenarioId === CHEST.scenarioId) as unknown as { seeds: Array<{ seedId: string; actorId: string }> };
 const patientId = entry.seeds.find((s) => s.seedId === "patient_onset_history")!.actorId;
@@ -41,8 +41,14 @@ async function waitFor(condition: () => boolean, timeoutMs: number, label: strin
   }
 }
 
-/** Record a live station (opening, one learner turn, the scheduled interjection) and add a forged second station. */
-async function recordTwoStations(): Promise<string> {
+/** Record a live station (opening, one learner turn, the scheduled interjection) and add a forged second station.
+ * Memoized: both lobby tests replay the same recording and neither writes into its traceDir. */
+let recordedTwo: Promise<string> | null = null;
+function recordTwoStations(): Promise<string> {
+  recordedTwo ??= recordTwoStationsOnce();
+  return recordedTwo;
+}
+async function recordTwoStationsOnce(): Promise<string> {
   const traceDir = mkdtempSync(join(tmpdir(), "xr-sync-c32-"));
   const server = await boot({ examBlueprint: blueprint, scenarios: [CHEST], dialogueSeeds: scenarioDialogueSeedBank, traceDir });
   const learner = await connect(server.url, { roomOptions: { actors: [patientId] } });

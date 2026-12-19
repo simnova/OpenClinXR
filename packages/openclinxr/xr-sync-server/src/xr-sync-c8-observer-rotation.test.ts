@@ -17,7 +17,7 @@ import { createEncounterServer, type EncounterServer } from "./index.js";
 //     every phase, C6): no reject from the client's own room-left path, no 5 s timeout
 // Illustrative test timing (1/1/1 s) keeps the suite short; it is not a product value.
 
-const TIMING = { doorwaySeconds: 1, encounterSeconds: 1, noteSeconds: 1 };
+const TIMING = { doorwaySeconds: 0, encounterSeconds: 1, noteSeconds: 1 };
 const STATIONS = ["station-1", "station-2"];
 // Two 3 s stations plus rotation; 15 s bounds it on a loaded host (C7 RED provenance).
 const SESSION_TIMEOUT_MS = 15000;

@@ -81,7 +81,6 @@ async function say(server: EncounterServer, learner: SyncConnection, payload: Re
   expect(ended, JSON.stringify(payload)).toMatchObject({ status: "ack" });
   await waitFor(() => live(server).actors[actorId]?.speaking === true, 3000, "reply");
   const reply = live(server).actors[actorId];
-  await waitFor(() => live(server).actors[actorId]?.speaking !== true, 8000, "reply end");
   return { replyId: reply?.replyId ?? "", caption: reply?.caption ?? "" };
 }
 async function session(options: Record<string, unknown> = {}) {

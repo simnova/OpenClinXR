@@ -71,7 +71,6 @@ async function say(server: EncounterServer, learner: SyncConnection, actorId: st
   expect(await learner.sendIntent("utterance-end", { text })).toMatchObject({ status: "ack" });
   await waitFor(() => live(server).actors[actorId]?.speaking === true, 3000, "reply");
   const reply = live(server).actors[actorId];
-  await waitFor(() => live(server).actors[actorId]?.speaking !== true, 8000, "reply end");
   return { replyId: reply?.replyId ?? "", caption: reply?.caption ?? "" };
 }
 

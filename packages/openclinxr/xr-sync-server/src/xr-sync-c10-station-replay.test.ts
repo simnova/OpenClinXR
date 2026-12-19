@@ -209,7 +209,7 @@ describe("xr-sync-server C10 station replay from trace", () => {
     const traceDir = mkdtempSync(join(tmpdir(), "xr-sync-c10-c9-"));
     const server = await boot({
       traceDir,
-      timing: { doorwaySeconds: 1, encounterSeconds: 1, noteSeconds: 1 },
+      timing: { doorwaySeconds: 0, encounterSeconds: 1, noteSeconds: 1 },
       stations: ["station-1", "station-2"],
       rotationFaults: { failNextStationCreate: 1 },
     });
@@ -224,7 +224,7 @@ describe("xr-sync-server C10 station replay from trace", () => {
   it("C9 carry-over without traceDir: a station createRoom throw is contained (no unhandled rejection, server keeps serving)", async () => {
     // Root, after review of 361b2f911: driveRoomRotation now rethrows; the no-traceDir branch must catch it.
     const server = await boot({
-      timing: { doorwaySeconds: 1, encounterSeconds: 1, noteSeconds: 1 },
+      timing: { doorwaySeconds: 0, encounterSeconds: 1, noteSeconds: 1 },
       stations: ["station-1", "station-2"],
       rotationFaults: { failNextStationCreate: 1 },
     });

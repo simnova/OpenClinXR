@@ -20,7 +20,7 @@ import { createEncounterServer, type EncounterServer } from "./index.js";
 // learner or observer; the branch is a defensive race guard). The behaviour
 // is kept (observer.rejectNotJoined + room.ts gate); see RESULT NOT_TESTED.
 
-const TIMING = { doorwaySeconds: 1, encounterSeconds: 1, noteSeconds: 1 };
+const TIMING = { doorwaySeconds: 0, encounterSeconds: 1, noteSeconds: 1 };
 const STATIONS = ["station-1", "station-2"];
 const SESSION_TIMEOUT_MS = 15000;
 

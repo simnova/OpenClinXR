@@ -20,7 +20,7 @@ import { createEncounterServer, type EncounterServer } from "./index.js";
 // Fixture: both schedules copied to atSecond = the encounter length so they never fire (C19 clause 3), which leaves
 // the learner as the only tag source. Timings are illustrative test values.
 
-const TIMING = { doorwaySeconds: 1, encounterSeconds: 5, noteSeconds: 1, breakAfterStationOrders: [] };
+const TIMING = { doorwaySeconds: 1, encounterSeconds: 3, noteSeconds: 1, breakAfterStationOrders: [] };
 const neverFires = <T extends { eventSchedule: Array<{ atSecond: number }> }>(scenario: T): T => ({
   ...scenario,
   status: "approved",
@@ -106,7 +106,7 @@ const utteranceEnds = (trace: Trace | undefined) => (trace?.events ?? []).filter
 describe("xr-sync-server C22 learner topic tags", () => {
   it("known-good: off a cast station a topicTag is ignored and the trace carries no tag", async () => {
     const traceDir = mkdtempSync(join(tmpdir(), "xr-sync-c22-plain-"));
-    const server = await boot({ timing: { doorwaySeconds: 1, encounterSeconds: 4, noteSeconds: 1 }, traceDir });
+    const server = await boot({ timing: { doorwaySeconds: 0, encounterSeconds: 4, noteSeconds: 1 }, traceDir });
     const learner = await joinRoom(server);
     await waitFor(() => live(server).phase === "encounter", 5000, "encounter");
     expect(await ask(learner, "a1", { topicTag: "history_opqrst" })).toMatchObject({ status: "ack" });
