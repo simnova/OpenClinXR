@@ -24,13 +24,22 @@ function param(over: Partial<RecipeParamView> & { dest: string }): RecipeParamVi
   } as RecipeParamView;
 }
 
-function buildGraph(): RecipeGraph {
-  const node = (stepId: string, params: RecipeParamView[]) => ({
-    nodeId: `patient_v1__${stepId}`,
+function buildGraph(opts: { filled?: boolean; emptyRoom?: boolean; twoActors?: boolean } = {}): RecipeGraph {
+  const filled = opts.filled === true;
+  const aiPick = (stepId: string, pickParam: string) => ({
+    targetId: "patient_v1",
+    stepId,
+    param: pickParam,
+    source: "ai" as const,
+    kept: false,
+  });
+  const node = (stepId: string, params: RecipeParamView[], actorId = "patient_v1", actorName?: string) => ({
+    nodeId: `${actorId}__${stepId}`,
     stepId,
     title: stepId,
     family: "actor" as const,
-    actorId: "patient_v1",
+    actorId,
+    ...(actorName !== undefined ? { actorName } : {}),
     tool: "test-tool",
     toolSha256: "test",
     runKind: "python" as const,
@@ -53,14 +62,56 @@ function buildGraph(): RecipeGraph {
           source: { from: "case", pointer: "/phenotype" },
           origin: "case",
           casePointer: "/phenotype",
-          value: { actor_role: "patient", phenotype: { age: 41, gender_presentation: "adult_female", skin_tone: "warm_light" }, age: 41 },
+          value: {
+            actor_role: "patient",
+            phenotype: {
+              age: 41,
+              gender_presentation: "adult_female",
+              skin_tone: "warm_light",
+              ...(filled ? { build: "average" } : {}),
+            },
+            age: 41,
+          },
         }),
-      ]),
+      ], "patient_v1", "Test Patient"),
       node("mpfb_bake", [
-        param({ dest: "skin_tone", origin: "case", casePointer: "/phenotype/skin_tone", value: "warm_light", source: { from: "case", pointer: "/phenotype/skin_tone" } }),
-        param({ dest: "hair_style", choices: ["toigo_blunt_bob", "mhair02"], value: "toigo_blunt_bob", origin: "table" }),
-        param({ dest: "lower_mhclo", value: null, origin: "default" }),
-      ]),
+        param({ dest: "skin_tone", origin: "case", casePointer: "/phenotype/skin_tone", value: "warm_light", choices: ["warm_light_child", "warm_light", "deep_warm"], source: { from: "case", pointer: "/phenotype/skin_tone" } }),
+        param({
+          dest: "build",
+          choices: ["slender", "average", "athletic", "heavy"],
+          value: filled ? "average" : null,
+          origin: filled ? "case" : "default",
+          ...(filled ? { casePointer: "/phenotype/build" } : {}),
+        }),
+        param({
+          dest: "hair_style",
+          choices: ["toigo_blunt_bob", "mhair02"],
+          value: "toigo_blunt_bob",
+          origin: filled ? "override" : "table",
+          ...(filled ? { pick: aiPick("mpfb_bake", "hair_style") } : {}),
+        }),
+        param({
+          dest: "upper_mhclo",
+          choices: ["toigo_basic_tucked_t-shirt", "Scrub_Shirt", "crudegown"],
+          value: filled ? "toigo_basic_tucked_t-shirt" : "/cache/garments/toigo_basic_tucked_t-shirt.mhclo",
+          origin: filled ? "override" : "recorded",
+          ...(filled ? { pick: aiPick("mpfb_bake", "upper_mhclo") } : {}),
+        }),
+        param({
+          dest: "lower_mhclo",
+          choices: ["cargo_pants", "punkduck_female_tight_jeans"],
+          value: filled ? "cargo_pants" : "/cache/garments/elvs_jeans_bootcut.mhclo",
+          origin: filled ? "override" : "recorded",
+          ...(filled ? { pick: aiPick("mpfb_bake", "lower_mhclo") } : {}),
+        }),
+        param({
+          dest: "shoe_mhclo",
+          choices: ["toigo_mj_cloth_shoes", "toigo_flats"],
+          value: filled ? "toigo_mj_cloth_shoes" : "toigo_mj_cloth_shoes",
+          origin: filled ? "override" : "table",
+          ...(filled ? { pick: aiPick("mpfb_bake", "shoe_mhclo") } : {}),
+        }),
+      ], "patient_v1", "Test Patient"),
       node("eye_texture", [
         param({
           dest: "colour",
@@ -73,14 +124,41 @@ function buildGraph(): RecipeGraph {
       node("strand_hair", [
         param({
           dest: "colour",
-          choices: ["#111111", "#5a4233"],
+          choices: ["#111111", "#54402f", "#5a4233", "#927a5e"],
           value: "#5a4233",
           origin: "override",
           pick: { targetId: "patient_v1", stepId: "strand_hair", param: "colour", source: "ai", kept: false },
         }),
         param({ dest: "groom", type: "path", choices: ["/store/groom/ob2"], value: "/store/groom/ob2", origin: "bind" }),
-      ]),
-      node("garment_refit", []),
+      ], "patient_v1", "Test Patient"),
+      node("garment_refit", [], "patient_v1", "Test Patient"),
+      ...(opts.twoActors === true
+        ? [
+            node("anny_guide", [
+              param({
+                dest: "params",
+                source: { from: "case", pointer: "/phenotype" },
+                origin: "case",
+                casePointer: "/phenotype",
+                value: { actor_role: "nurse", phenotype: { age: 35, gender_presentation: "adult_male" }, age: 35 },
+              }),
+            ], "nurse_v1", "Nurse Joy"),
+            node("mpfb_bake", [
+              param({ dest: "skin_tone", choices: ["warm_light", "deep_warm"], value: null, origin: "case" }),
+              param({ dest: "build", choices: ["slender", "average"], value: null, origin: "default" }),
+              param({ dest: "hair_style", choices: ["mhair02"], value: "mhair02", origin: "table" }),
+              param({ dest: "upper_mhclo", choices: ["Scrub_Shirt"], value: null, origin: "default" }),
+              param({ dest: "lower_mhclo", choices: ["Scrub_Pants"], value: null, origin: "default" }),
+              param({ dest: "shoe_mhclo", choices: ["toigo_mj_cloth_shoes"], value: null, origin: "table" }),
+            ], "nurse_v1", "Nurse Joy"),
+            node("eye_texture", [
+              param({ dest: "colour", choices: ["brown", "blue"], value: "brown", origin: "default" }),
+            ], "nurse_v1", "Nurse Joy"),
+            node("strand_hair", [
+              param({ dest: "colour", choices: ["#111111"], value: "#111111", origin: "default" }),
+            ], "nurse_v1", "Nurse Joy"),
+          ]
+        : []),
       {
         nodeId: "room__ob_triage_room_v1__room_chain",
         stepId: "room_chain",
@@ -90,13 +168,33 @@ function buildGraph(): RecipeGraph {
         toolSha256: "test",
         runKind: "node",
         params: [
-          param({ dest: "environmentId", origin: "case", casePointer: "$/environment/environmentId", value: "ob_triage_room_v1", source: { from: "case", pointer: "$/environment/environmentId" } }),
+          param({
+            dest: "environmentId",
+            origin: "case",
+            casePointer: "$/environment/environmentId",
+            value: opts.emptyRoom === true ? "" : "ob_triage_room_v1",
+            source: { from: "case", pointer: "$/environment/environmentId" },
+          }),
           param({
             dest: "seed",
             type: "number",
             value: 4242,
             origin: "override",
             pick: { targetId: "room", stepId: "room_chain", param: "seed", source: "ai", kept: false },
+          }),
+          param({
+            dest: "lightingMood",
+            choices: ["ed_exam_bright", "clinic_day", "evening_calm"],
+            value: filled ? "evening_calm" : "clinic_day",
+            origin: filled ? "override" : "default",
+            ...(filled ? { pick: { targetId: "room", stepId: "room_chain", param: "lightingMood", source: "ai" as const, kept: false } } : {}),
+          }),
+          param({
+            dest: "finishPreset",
+            choices: ["peds_calm", "clinic_day", "evening_calm", "ward_photo"],
+            value: filled ? "ward_photo" : "peds_calm",
+            origin: filled ? "override" : "default",
+            ...(filled ? { pick: { targetId: "room", stepId: "room_chain", param: "finishPreset", source: "ai" as const, kept: false } } : {}),
           }),
         ],
         outputs: [{ name: "glb", kind: "glb", path: "{runDir}/room.glb", resolvedPath: "/runs/room.glb", exists: false }],
@@ -117,6 +215,7 @@ describe("Check the recipe list (F2)", () => {
   let fetchMock: ReturnType<typeof vi.fn>;
   let draftConfigured: boolean;
   let draftRefused: boolean;
+  let draftDelay: boolean;
 
   beforeEach(() => {
     vi.stubGlobal("matchMedia", () => ({
@@ -133,6 +232,7 @@ describe("Check the recipe list (F2)", () => {
     graph = buildGraph();
     draftConfigured = true;
     draftRefused = false;
+    draftDelay = false;
     fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       const method = init?.method ?? "GET";
       if (url === "/api/recipe/demo/graph" && method === "GET") return jsonResponse(graph);
@@ -140,6 +240,7 @@ describe("Check the recipe list (F2)", () => {
         return jsonResponse(draftConfigured ? { configured: true, model: "test-model" } : { configured: false });
       }
       if (url === "/api/recipe/demo/draft" && method === "POST") {
+        if (draftDelay) return new Promise<Response>(() => undefined);
         if (draftRefused) return jsonResponse({ error: "The AI draft did not work. You can fill in the list yourself." }, 422);
         return jsonResponse({ applied: 1, draft: null, graph });
       }
@@ -241,6 +342,95 @@ describe("Check the recipe list (F2)", () => {
     draftRefused = true;
     fireEvent.click(screen.getByRole("button", { name: "Let AI fill in the rest" }));
     expect(await screen.findByText("The AI draft did not work. You can fill in the list yourself.")).toBeInTheDocument();
+  });
+
+  function paramPuts(): Array<Record<string, unknown>> {
+    return fetchMock.mock.calls
+      .filter((call) => (call[0] as string).endsWith("/param"))
+      .map((call) => JSON.parse((call[1] as RequestInit).body as string) as Record<string, unknown>);
+  }
+
+  it("F2b-1a: room variation shows the current value; blur/Enter on empty or unchanged saves nothing", async () => {
+    renderPage();
+    const input = (await screen.findByLabelText("Edit Room variation")) as HTMLInputElement;
+    expect(input.value).toBe("4242");
+    // Tabbing through: focus then blur with no change must not PUT seed 0 (or anything).
+    fireEvent.focus(input);
+    fireEvent.blur(input);
+    expect(paramPuts()).toEqual([]);
+    // Clearing the field and blurring must not PUT either, and the value comes back.
+    fireEvent.change(input, { target: { value: "" } });
+    fireEvent.blur(input);
+    expect(paramPuts()).toEqual([]);
+    expect(input.value).toBe("4242");
+    // A real new whole number in range saves on blur.
+    fireEvent.change(input, { target: { value: "777" } });
+    fireEvent.blur(input);
+    await waitFor(() => expect(paramPuts()).toHaveLength(1));
+    expect(paramPuts()[0]).toMatchObject({ dest: "seed", value: 777 });
+  });
+
+  it("F2b-1b: clothes that are only tool defaults or paths read Not set yet, with no source", async () => {
+    renderPage();
+    await screen.findByText("Check the recipe");
+    const clothes = screen.getByLabelText("Clothes");
+    expect(clothes.textContent).toContain("Top");
+    expect(clothes.textContent).toContain("Trousers or dress");
+    expect(clothes.textContent).toContain("Shoes");
+    expect(clothes.textContent).not.toContain("bootcut");
+    expect(clothes.textContent).not.toContain("mhclo");
+    const notSet = [...clothes.querySelectorAll("*")].filter((el) => el.childElementCount === 0 && el.textContent === "Not set yet");
+    expect(notSet.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("F2b-1c: an empty room type has no From your case tag", async () => {
+    graph = buildGraph({ emptyRoom: true });
+    renderPage();
+    await screen.findByText("Check the recipe");
+    const room = screen.getByLabelText("Room");
+    expect(room.textContent).toContain("Room type");
+    expect(room.textContent).not.toContain("From your case");
+  });
+
+  it("F2b-4: the shown hair colour words are the same label the box offers for that choice", async () => {
+    renderPage();
+    // #5a4233 ranks lightest among the two hexes labelled plain "Brown".
+    expect((await screen.findAllByText("Brown, lightest")).length).toBeGreaterThanOrEqual(1);
+    const select = await screen.findByLabelText("Edit Hair colour");
+    fireEvent.mouseDown(select);
+    expect((await screen.findAllByText("Brown, lightest")).length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText("Brown", { exact: true })).toBeNull();
+  });
+
+  it("F2b-4: while drafting the button says Filling in..., then AI filled in N things", async () => {
+    renderPage();
+    await screen.findAllByText("Filled in by AI");
+    draftDelay = true;
+    fireEvent.click(screen.getByRole("button", { name: "Let AI fill in the rest" }));
+    const busy = await screen.findByRole("button", { name: "Filling in..." });
+    expect(busy).toBeDisabled();
+  });
+
+  it("F2b-4: a finished draft line says how many things were filled in", async () => {
+    renderPage();
+    await screen.findAllByText("Filled in by AI");
+    fireEvent.click(screen.getByRole("button", { name: "Let AI fill in the rest" }));
+    expect(await screen.findByText("AI filled in 1 things. Check them.")).toBeInTheDocument();
+  });
+
+  it("F2b-4: the draft button is disabled only when nothing is left, with the reason in words", async () => {
+    graph = buildGraph({ filled: true });
+    renderPage();
+    const button = await screen.findByRole("button", { name: "Let AI fill in the rest" });
+    expect(button).toBeDisabled();
+    expect(screen.getByText("Everything is filled in")).toBeInTheDocument();
+  });
+
+  it("F2b-5: with two people, each gets a group headed by name and role", async () => {
+    graph = buildGraph({ twoActors: true });
+    renderPage();
+    expect((await screen.findAllByText("Test Patient (Patient)")).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Nurse Joy (Nurse)").length).toBeGreaterThanOrEqual(1);
   });
 
   it("without a model key the button says AI drafting is not set up", async () => {

@@ -43,7 +43,7 @@ const HAIR_STYLE_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
 ];
 
 const BUILD_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
-  { value: "slim", label: "Slim" },
+  { value: "slender", label: "Slim" },
   { value: "average", label: "Average" },
   { value: "athletic", label: "Athletic" },
   { value: "heavy", label: "Heavy" },
@@ -153,6 +153,11 @@ function sourceWord(param: RecipeParamView | undefined): string | undefined {
 
 function isSetFromCaseOrPick(param: RecipeParamView | undefined): boolean {
   return param !== undefined && (param.pick !== undefined || param.origin === "case");
+}
+
+/** F2b-5: the actor's display name from the compiled graph, when the case carries one. */
+function actorNameOf(graph: RecipeGraph, actorId: string): string | undefined {
+  return graph.nodes.find((candidate) => candidate.actorId === actorId && candidate.actorName !== undefined)?.actorName;
 }
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -266,6 +271,103 @@ function dedupeLabels(options: ChoiceOption[]): ChoiceOption[] {
   });
 }
 
+type ChoiceOptionLike = { value: string | number | boolean; label: string };
+
+/**
+ * F2b-4: one label per choice, shared by the shown value and the edit box.
+ * The value text is looked up through the same deduped option list the box
+ * offers, so "Brown" can never sit beside a box that reads "Brown, lighter".
+ */
+function labelForChoice(options: readonly ChoiceOptionLike[], value: unknown): string | undefined {
+  return dedupeLabels([...options]).find((option) => option.value === value)?.label;
+}
+
+function shownChoiceText(
+  param: RecipeParamView | undefined,
+  options: readonly ChoiceOptionLike[],
+): string {
+  if (!isSetFromCaseOrPick(param)) return "Not set yet";
+  return labelForChoice(options, param?.value) ?? plainWords(param?.value);
+}
+
+/**
+ * F2b-1a: the room-variation box shows the current value and saves only a
+ * real new whole number in range. Empty, unchanged, or out-of-range text
+ * on blur/Enter saves nothing (tabbing through must never overwrite the
+ * seed with 0). Remounted by the parent (key) whenever the saved value moves.
+ */
+function RoomVariationInput({
+  current,
+  onSave,
+}: {
+  current: number | null;
+  onSave: (value: number) => void;
+}): React.ReactElement {
+  const [text, setText] = useState<number | null>(current);
+  const committed = useRef(false);
+  const commit = (): void => {
+    if (committed.current) return;
+    if (text === null || !Number.isInteger(text) || text < 0 || text > 999999) {
+      setText(current);
+      return;
+    }
+    if (current !== null && text === current) return;
+    committed.current = true;
+    onSave(text);
+  };
+  return (
+    <InputNumber
+      aria-label="Edit Room variation"
+      placeholder="Variation number"
+      style={{ width: 170 }}
+      min={0}
+      max={999999}
+      precision={0}
+      step={1}
+      value={text}
+      onChange={(value) => {
+        committed.current = false;
+        setText(value);
+      }}
+      onPressEnter={commit}
+      onBlur={commit}
+    />
+  );
+}
+
+/** F2b-4: looks the list itself shows as "Not set yet" (station params that exist). */
+function countUnfilledLooks(graph: RecipeGraph, actorIds: readonly string[]): number {
+  let unfilled = 0;
+  const isUnfilled = (param: RecipeParamView | undefined): boolean =>
+    param !== undefined && !isSetFromCaseOrPick(param);
+  for (const actorId of actorIds) {
+    const phenotype = phenotypeOf(graph, actorId);
+    if (isUnfilled(paramOf(graph, actorId, "mpfb_bake", "skin_tone"))) unfilled += 1;
+    const buildParam = paramOf(graph, actorId, "mpfb_bake", "build");
+    if (buildParam?.pick === undefined && typeof phenotype["build"] !== "string") unfilled += 1;
+    if (isUnfilled(paramOf(graph, actorId, "eye_texture", "colour"))) unfilled += 1;
+    const styleParam = paramOf(graph, actorId, "mpfb_bake", "hair_style");
+    const styleSet =
+      (typeof phenotype["hair_style"] === "string" && styleParam?.pick === undefined) || isSetFromCaseOrPick(styleParam);
+    if (styleParam !== undefined && !styleSet) unfilled += 1;
+    const colourParam = paramOf(graph, actorId, "strand_hair", "colour");
+    const colourSet =
+      colourParam?.pick !== undefined || typeof phenotype["hair_color"] === "string" || isSetFromCaseOrPick(colourParam);
+    if (colourParam !== undefined && !colourSet) unfilled += 1;
+    for (const dest of ["upper_mhclo", "lower_mhclo", "shoe_mhclo"]) {
+      if (isUnfilled(paramOf(graph, actorId, "mpfb_bake", dest))) unfilled += 1;
+    }
+  }
+  const roomSeed = paramOf(graph, "room", "room_chain", "seed") ?? graph.nodes.find((n) => n.family === "room")?.params.find((p) => p.dest === "seed");
+  if (roomSeed !== undefined && roomSeed.pick === undefined) unfilled += 1;
+  const roomNode = graph.nodes.find((n) => n.family === "room");
+  for (const dest of ["lightingMood", "finishPreset"]) {
+    const param = roomNode?.params.find((candidate) => candidate.dest === dest);
+    if (isUnfilled(param)) unfilled += 1;
+  }
+  return unfilled;
+}
+
 function Line({
   label,
   valueText,
@@ -315,6 +417,8 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
   const [draftError, setDraftError] = useState<string | null>(null);
   const [draftConfigured, setDraftConfigured] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
+  const [drafting, setDrafting] = useState(false);
+  const [draftApplied, setDraftApplied] = useState<number | null>(null);
   const graphRef = useRef<RecipeGraph | null>(null);
 
   const replaceGraph = useCallback((next: RecipeGraph): void => {
@@ -370,6 +474,8 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
 
   const runDraft = useCallback(async (): Promise<void> => {
     setBusy(true);
+    setDrafting(true);
+    setDraftApplied(null);
     setDraftError(null);
     try {
       const body = await fetchJson<{ applied: number; graph: RecipeGraph }>(`/api/recipe/${scenarioId}/draft`, {
@@ -380,10 +486,12 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
         }),
       });
       replaceGraph(body.graph);
+      setDraftApplied(body.applied);
     } catch (err: unknown) {
       setDraftError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
+      setDrafting(false);
     }
   }, [scenarioId, replaceGraph]);
 
@@ -425,7 +533,21 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
     if (candidate.actorId !== undefined && !actorIds.includes(candidate.actorId)) actorIds.push(candidate.actorId);
   }
   const multiActor = actorIds.length > 1;
-  const prefixFor = (actorId: string): string => (multiActor ? `${roleWordOf(graph, actorId)} — ` : "");
+  // F2b-5: each person gets a group headed by name and role when there is
+  // more than one; aria labels carry the same group words.
+  const groupWordOf = (actorId: string): string => {
+    const name = actorNameOf(graph, actorId);
+    const role = roleWordOf(graph, actorId);
+    return name !== undefined ? `${name} (${role})` : role;
+  };
+  const prefixFor = (actorId: string): string => (multiActor ? `${groupWordOf(actorId)} ` : "");
+  const groupHeading = (actorId: string): React.ReactElement | null =>
+    multiActor ? (
+      <Typography.Text strong style={{ display: "block", marginTop: 8 }}>
+        {groupWordOf(actorId)}
+      </Typography.Text>
+    ) : null;
+  const nothingLeftToFill = countUnfilledLooks(graph, actorIds) === 0;
 
   const choiceSelect = (input: {
     label: string;
@@ -477,12 +599,24 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
         {draftConfigured === false ? (
           <Button disabled>AI drafting is not set up</Button>
         ) : (
-          <Button type="primary" disabled={busy || draftConfigured === null} onClick={() => void runDraft()}>
-            Let AI fill in the rest
+          <Button
+            type="primary"
+            disabled={busy || draftConfigured === null || nothingLeftToFill}
+            onClick={() => void runDraft()}
+          >
+            {drafting ? "Filling in..." : "Let AI fill in the rest"}
           </Button>
         )}
+        {draftConfigured !== false && nothingLeftToFill ? (
+          <Typography.Text type="secondary">Everything is filled in</Typography.Text>
+        ) : null}
         <Link to={`/recipe/${scenarioId}`}>Open the detailed graph</Link>
       </div>
+      {draftApplied !== null ? (
+        <div role="status" style={{ marginBottom: 12 }}>
+          <Typography.Text>{`AI filled in ${draftApplied} things. Check them.`}</Typography.Text>
+        </div>
+      ) : null}
       {draftError !== null ? (
         <div role="alert" style={{ marginBottom: 12 }}>
           <Typography.Text type="danger">{draftError}</Typography.Text>
@@ -494,31 +628,56 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
           const phenotype = phenotypeOf(graph, actorId);
           const age = phenotype["age"];
           const buildNode = nodeOf(graph, actorId, "anny_guide");
-          const buildValue = typeof phenotype["build"] === "string" ? phenotype["build"] : undefined;
+          const buildParam = paramOf(graph, actorId, "mpfb_bake", "build");
+          const bakeNode = nodeOf(graph, actorId, "mpfb_bake");
+          const buildValue =
+            typeof phenotype["build"] === "string"
+              ? phenotype["build"]
+              : typeof buildParam?.value === "string"
+                ? buildParam.value
+                : undefined;
+          const buildShown = buildParam?.pick !== undefined || buildValue !== undefined;
           return (
             <div key={actorId}>
+              {groupHeading(actorId)}
               <Line
-                label={`${prefixFor(actorId)}Age`}
+                label="Age"
                 valueText={typeof age === "number" ? `${age} years old` : "Not set yet"}
                 source={typeof age === "number" ? "From your case" : undefined}
               />
               <Line
-                label={`${prefixFor(actorId)}Sex`}
+                label="Sex"
                 valueText={sexWordOf(phenotype) ?? "Not set yet"}
                 source={sexWordOf(phenotype) === undefined ? undefined : "From your case"}
               />
               <Line
-                label={`${prefixFor(actorId)}Build`}
-                valueText={buildValue !== undefined ? plainWords(buildValue) : "Not set yet"}
-                source={buildValue !== undefined ? "From your case" : undefined}
+                label="Build"
+                valueText={
+                  buildShown
+                    ? (labelForChoice(BUILD_OPTIONS, buildValue) ?? plainWords(buildValue))
+                    : "Not set yet"
+                }
+                source={buildParam?.pick !== undefined ? sourceWord(buildParam) : buildValue !== undefined ? "From your case" : undefined}
               >
-                {buildNode !== undefined ? (
+                {buildParam?.pick !== undefined && bakeNode !== undefined ? (
+                  <>
+                    <Select
+                      aria-label={`Edit ${prefixFor(actorId)}Build`}
+                      placeholder="Change build"
+                      style={{ minWidth: 180 }}
+                      value={buildValue ?? null}
+                      options={dedupeLabels([...BUILD_OPTIONS]).map((option) => ({ label: option.label, value: option.value }))}
+                      onChange={(value: string) => void writeParam(bakeNode.nodeId, "build", value)}
+                    />
+                    {keepSwitch(`${prefixFor(actorId)}Build`, bakeNode, buildParam)}
+                  </>
+                ) : buildNode !== undefined ? (
                   <Select
                     aria-label={`Edit ${prefixFor(actorId)}Build`}
                     placeholder="Change build"
                     style={{ minWidth: 180 }}
                     value={buildValue ?? null}
-                    options={BUILD_OPTIONS.map((option) => ({ label: option.label, value: option.value }))}
+                    options={dedupeLabels([...BUILD_OPTIONS]).map((option) => ({ label: option.label, value: option.value }))}
                     onChange={(value: string) => void writePhenotypeField(actorId, "build", value)}
                   />
                 ) : null}
@@ -538,29 +697,33 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
           const eyeParam = paramOf(graph, actorId, "eye_texture", "colour");
           const eyeNode = nodeOf(graph, actorId, "eye_texture");
           const eyeChoices = Array.isArray(eyeParam?.choices) ? (eyeParam?.choices as Array<string | number | boolean>) : [];
+          const skinOptions = SKIN_TONE_OPTIONS.map((option) => ({ value: option.value, label: option.label }));
+          const eyeOptions = eyeChoices.map((choice) => ({ value: choice, label: plainWords(choice) }));
           return (
             <div key={actorId}>
+              {groupHeading(actorId)}
               <Line
-                label={`${prefixFor(actorId)}Skin tone`}
-                valueText={
-                  typeof skinParam?.value === "string" && skinParam.value.length > 0 ? plainWords(skinParam.value) : "Not set yet"
-                }
+                label="Skin tone"
+                valueText={shownChoiceText(skinParam, skinOptions)}
                 source={sourceWord(skinParam)}
               >
                 {skinNode !== undefined && skinParam !== undefined ? (
-                  <Select
-                    aria-label={`Edit ${prefixFor(actorId)}Skin tone`}
-                    placeholder="Change skin tone"
-                    style={{ minWidth: 190 }}
-                    value={typeof skinParam.value === "string" ? skinParam.value : null}
-                    options={SKIN_TONE_OPTIONS.map((option) => ({ label: option.label, value: option.value }))}
-                    onChange={(value: string) => void writeParam(skinNode.nodeId, "skin_tone", value)}
-                  />
+                  <>
+                    <Select
+                      aria-label={`Edit ${prefixFor(actorId)}Skin tone`}
+                      placeholder="Change skin tone"
+                      style={{ minWidth: 190 }}
+                      value={typeof skinParam.value === "string" ? skinParam.value : null}
+                      options={dedupeLabels(skinOptions).map((option) => ({ label: option.label, value: option.value }))}
+                      onChange={(value: string) => void writeParam(skinNode.nodeId, "skin_tone", value)}
+                    />
+                    {skinParam.pick !== undefined ? keepSwitch(`${prefixFor(actorId)}Skin tone`, skinNode, skinParam) : null}
+                  </>
                 ) : null}
               </Line>
               <Line
-                label={`${prefixFor(actorId)}Eye colour`}
-                valueText={isSetFromCaseOrPick(eyeParam) ? plainWords(eyeParam?.value) : "Not set yet"}
+                label="Eye colour"
+                valueText={shownChoiceText(eyeParam, eyeOptions)}
                 source={sourceWord(eyeParam)}
               >
                 {eyeNode !== undefined && eyeParam !== undefined && eyeChoices.length > 0
@@ -598,16 +761,17 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
           const colourShownFromPick = colourParam?.pick !== undefined;
           const styleChoices = Array.isArray(styleParam?.choices) ? (styleParam?.choices as Array<string | number | boolean>) : [];
           const colourChoices = Array.isArray(colourParam?.choices) ? (colourParam?.choices as Array<string | number | boolean>) : [];
+          const styleOptions = styleChoices.map((choice) => ({ value: choice, label: plainWords(choice) }));
+          const colourOptions = colourChoices.map((choice) => ({ value: choice, label: plainWords(choice) }));
           return (
             <div key={actorId}>
+              {groupHeading(actorId)}
               <Line
-                label={`${prefixFor(actorId)}Hair style`}
+                label="Hair style"
                 valueText={
                   caseHairStyle !== undefined && !styleShownFromPick
-                    ? plainWords(caseHairStyle)
-                    : isSetFromCaseOrPick(styleParam)
-                      ? plainWords(styleParam?.value)
-                      : "Not set yet"
+                    ? (labelForChoice(HAIR_STYLE_OPTIONS, caseHairStyle) ?? plainWords(caseHairStyle))
+                    : shownChoiceText(styleParam, styleOptions)
                 }
                 source={caseHairStyle !== undefined && !styleShownFromPick ? "From your case" : sourceWord(styleParam)}
               >
@@ -635,12 +799,12 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
                   : null}
               </Line>
               <Line
-                label={`${prefixFor(actorId)}Hair colour`}
+                label="Hair colour"
                 valueText={
                   colourShownFromPick
-                    ? plainWords(colourParam?.value)
+                    ? shownChoiceText(colourParam, colourOptions)
                     : caseHairColour !== undefined
-                      ? plainWords(caseHairColour)
+                      ? (labelForChoice(HAIR_COLOUR_OPTIONS, caseHairColour) ?? plainWords(caseHairColour))
                       : "Not set yet"
                 }
                 source={colourShownFromPick ? sourceWord(colourParam) : caseHairColour !== undefined ? "From your case" : undefined}
@@ -678,36 +842,43 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
         picture={pictureFor(actorIds.flatMap((actorId) => [nodeOf(graph, actorId, "garment_refit")].filter((n): n is RecipeNode => n !== undefined)))}
       >
         {actorIds.map((actorId) => {
-          const phenotype = phenotypeOf(graph, actorId);
-          const lower = paramOf(graph, actorId, "mpfb_bake", "lower_mhclo");
-          const lowerNode = nodeOf(graph, actorId, "mpfb_bake");
-          const lowerChoices = Array.isArray(lower?.choices) ? (lower?.choices as Array<string | number | boolean>) : [];
-          const clothingStyle = typeof phenotype["clothing_style"] === "string" ? phenotype["clothing_style"] : undefined;
-          const garments = Array.isArray(phenotype["garmentLayers"]) ? (phenotype["garmentLayers"] as unknown[]) : [];
-          const shown =
-            typeof lower?.value === "string" && lower.value.length > 0
-              ? plainWords(lower.value)
-              : clothingStyle !== undefined
-                ? plainWords(clothingStyle)
-                : garments.length > 0
-                  ? plainWords(String(garments[0]))
-                  : "Not set yet";
+          const bakeNode = nodeOf(graph, actorId, "mpfb_bake");
+          const clothesLine = (label: string, dest: string): React.ReactElement => {
+            const garmentParam = paramOf(graph, actorId, "mpfb_bake", dest);
+            const garmentChoices = Array.isArray(garmentParam?.choices)
+              ? (garmentParam.choices as Array<string | number | boolean>)
+              : [];
+            const garmentOptions = garmentChoices.map((choice) => ({ value: choice, label: plainWords(choice) }));
+            return (
+              <Line
+                label={label}
+                valueText={shownChoiceText(garmentParam, garmentOptions)}
+                source={sourceWord(garmentParam)}
+              >
+                {bakeNode !== undefined && garmentParam !== undefined && garmentChoices.length > 0 ? (
+                  <>
+                    {choiceSelect({
+                      label: `${prefixFor(actorId)}${label}`,
+                      nodeId: bakeNode.nodeId,
+                      dest,
+                      options: garmentOptions,
+                      current: garmentParam.value,
+                      showCurrent: isSetFromCaseOrPick(garmentParam),
+                    })}
+                    {garmentParam.pick !== undefined
+                      ? keepSwitch(`${prefixFor(actorId)}${label}`, bakeNode, garmentParam)
+                      : null}
+                  </>
+                ) : null}
+              </Line>
+            );
+          };
           return (
             <div key={actorId}>
-              <Line label={`${prefixFor(actorId)}Clothes`} valueText={shown} source={sourceWord(lower)} />
-              {lowerNode !== undefined && lower !== undefined && lowerChoices.length > 0 ? (
-                <Line label={`${prefixFor(actorId)}Change clothes`} valueText="">
-                  {choiceSelect({
-                    label: `${prefixFor(actorId)}Clothes`,
-                    nodeId: lowerNode.nodeId,
-                    dest: "lower_mhclo",
-                    options: lowerChoices.map((choice) => ({ value: choice, label: plainWords(choice) })),
-                    current: lower.value,
-                    showCurrent: isSetFromCaseOrPick(lower),
-                  })}
-                  {lower.pick !== undefined ? keepSwitch(`${prefixFor(actorId)}Clothes`, lowerNode, lower) : null}
-                </Line>
-              ) : null}
+              {groupHeading(actorId)}
+              {clothesLine("Top", "upper_mhclo")}
+              {clothesLine("Trousers or dress", "lower_mhclo")}
+              {clothesLine("Shoes", "shoe_mhclo")}
             </div>
           );
         })}
@@ -721,41 +892,80 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
             <Line
               label="Room type"
               valueText={plainWords(roomNode.params.find((candidate) => candidate.dest === "environmentId")?.value) || "Not set yet"}
-              source="From your case"
+              source={
+                plainWords(roomNode.params.find((candidate) => candidate.dest === "environmentId")?.value).length > 0
+                  ? "From your case"
+                  : undefined
+              }
             />
             <Line
               label="Room variation"
-              valueText={
-                roomNode.params.find((candidate) => candidate.dest === "seed")?.pick !== undefined
-                  ? plainWords(roomNode.params.find((candidate) => candidate.dest === "seed")?.value)
-                  : "Not set yet"
-              }
+              valueText={shownChoiceText(roomNode.params.find((candidate) => candidate.dest === "seed"), [])}
               source={sourceWord(roomNode.params.find((candidate) => candidate.dest === "seed"))}
             >
-              <InputNumber
-                aria-label="Edit Room variation"
-                placeholder="Variation number"
-                style={{ width: 170 }}
-                min={0}
-                max={999999}
-                onPressEnter={(event) => {
-                  const value = Number((event.target as HTMLInputElement).value);
-                  if (Number.isInteger(value)) void writeParam(roomNode.nodeId, "seed", value);
-                }}
-                onBlur={(event) => {
-                  const value = Number((event.target as HTMLInputElement).value);
-                  const current = roomNode.params.find((candidate) => candidate.dest === "seed")?.value;
-                  if (Number.isInteger(value) && value !== current) void writeParam(roomNode.nodeId, "seed", value);
-                }}
-              />
-              {roomNode.params.find((candidate) => candidate.dest === "seed")?.pick !== undefined
-                ? keepSwitch(
-                    "Room variation",
-                    roomNode,
-                    roomNode.params.find((candidate) => candidate.dest === "seed") as RecipeParamView,
-                  )
-                : null}
+              {(() => {
+                const seedParam = roomNode.params.find((candidate) => candidate.dest === "seed");
+                const current = seedParam?.pick !== undefined && typeof seedParam.value === "number" ? seedParam.value : null;
+                return (
+                  <>
+                    <RoomVariationInput
+                      key={String(current)}
+                      current={current}
+                      onSave={(value) => void writeParam(roomNode.nodeId, "seed", value)}
+                    />
+                    {seedParam?.pick !== undefined ? keepSwitch("Room variation", roomNode, seedParam) : null}
+                  </>
+                );
+              })()}
             </Line>
+            {(() => {
+              const moodParam = roomNode.params.find((candidate) => candidate.dest === "lightingMood");
+              if (moodParam === undefined) return null;
+              const moodChoices = Array.isArray(moodParam.choices) ? (moodParam.choices as Array<string | number | boolean>) : [];
+              const moodOptions = moodChoices.map((choice) => ({ value: choice, label: plainWords(choice) }));
+              return (
+                <Line label="Room light" valueText={shownChoiceText(moodParam, moodOptions)} source={sourceWord(moodParam)}>
+                  {moodChoices.length > 0
+                    ? choiceSelect({
+                        label: "Room light",
+                        nodeId: roomNode.nodeId,
+                        dest: "lightingMood",
+                        options: moodOptions,
+                        current: moodParam.value,
+                        showCurrent: isSetFromCaseOrPick(moodParam),
+                      })
+                    : null}
+                  {moodParam.pick !== undefined ? keepSwitch("Room light", roomNode, moodParam) : null}
+                </Line>
+              );
+            })()}
+            {(() => {
+              const finishParam = roomNode.params.find((candidate) => candidate.dest === "finishPreset");
+              if (finishParam === undefined) return null;
+              const finishChoices = Array.isArray(finishParam.choices)
+                ? (finishParam.choices as Array<string | number | boolean>)
+                : [];
+              const finishOptions = finishChoices.map((choice) => ({ value: choice, label: plainWords(choice) }));
+              return (
+                <Line
+                  label="Decorative variant"
+                  valueText={shownChoiceText(finishParam, finishOptions)}
+                  source={sourceWord(finishParam)}
+                >
+                  {finishChoices.length > 0
+                    ? choiceSelect({
+                        label: "Decorative variant",
+                        nodeId: roomNode.nodeId,
+                        dest: "finishPreset",
+                        options: finishOptions,
+                        current: finishParam.value,
+                        showCurrent: isSetFromCaseOrPick(finishParam),
+                      })
+                    : null}
+                  {finishParam.pick !== undefined ? keepSwitch("Decorative variant", roomNode, finishParam) : null}
+                </Line>
+              );
+            })()}
           </>
         )}
       </Row>
