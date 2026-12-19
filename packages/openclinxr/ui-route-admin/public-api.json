@@ -51,6 +51,9 @@
       "authoredScenarioContentIdentity",
       "resolveScenarioReviewGateDisplay",
       "scenarioReviewGatesAllowLearnerUse"
+    ],
+    "./seed-worldview-queue": [
+      "SeedWorldviewQueue"
     ]
   }
 }

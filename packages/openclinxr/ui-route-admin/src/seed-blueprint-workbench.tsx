@@ -22,7 +22,8 @@ import type {
   AdminRuntimeProtocolPosture,
   AdminRealtimeVoicePosture,
 } from "./admin-review-types.js";
-import { EnvironmentGenerationQueuePanel, type PlacementAuthorValue } from "./environment-generation-queue-panel.js";
+import { SeedWorldviewQueue } from "./seed-worldview-queue.js";
+import type { PlacementAuthorValue } from "./environment-generation-queue-panel.js";
 import { formatDuration } from "./formatters.js";
 import { formatStationQueueBlocker, formatMinutes } from "./scenario-bank-maturity-panel.js";
 import { ReadinessMetric } from "./status-view-model.js";
@@ -30,11 +31,11 @@ import { SeedExamReadinessBoundaryPanel } from "./seed-exam-readiness-boundary-p
 import { RuntimeSelectionReviewPacketPanel } from "./runtime-selection-review-packet-panel.js";
 import { FacultyEncounterBundlePromotionHost } from "./encounter-bundle-promotion/index.js";
 
-/** Optional compile payload a caller may hand to compileEncounter (panel passes none). */
+/** Compile payload the worldview queue hands to compileEncounter (F2b-1d: restored pre-F2 wiring). */
 export type SeedBlueprintCompileGraph = {
-  compileNodes?: unknown[];
-  facultyLocks?: unknown[];
-  stationPayloads?: Partial<Record<string, Record<string, unknown>>>;
+  compileNodes?: unknown[] | undefined;
+  facultyLocks?: unknown[] | undefined;
+  stationPayloads?: Partial<Record<string, Record<string, unknown>>> | undefined;
 };
 import { QueueReviewSnapshotHistory } from "./queue-review-snapshot-history.js";
 import { useFacultyCompileLocks } from "./faculty-compile-lock.js";
@@ -546,7 +547,7 @@ export function SeedBlueprintWorkbenchUI(): ReactElement {
           <FactoryRunProgressPanel cases={factoryRunTable.cases} />
         </section>
 
-        <EnvironmentGenerationQueuePanel
+        <SeedWorldviewQueue
           environmentGenerationQueue={state.environmentGenerationQueue}
           environmentGenerationWorkOrderQueue={state.environmentGenerationWorkOrderQueue}
           sceneGenerationPipelineQueue={state.sceneGenerationPipelineQueue}
@@ -558,7 +559,7 @@ export function SeedBlueprintWorkbenchUI(): ReactElement {
           onFacultyCompileOverrideValueChange={handleFacultyCompileOverrideValueChange}
           compileEdges={compileEdges}
           featuredScenarioId={featuredScenarioId}
-          onCompileEncounter={(scenarioId) => void compileEncounter(scenarioId)}
+          onCompileEncounter={(scenarioId, graph) => void compileEncounter(scenarioId, graph)}
           infinigenPrompt={infinigenPrompt}
           onInfinigenPromptChange={setInfinigenPrompt}
           onInitiateSceneGeneration={(scenarioId) => void initiateSceneGeneration(scenarioId)}
