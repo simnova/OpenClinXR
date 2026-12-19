@@ -179,6 +179,7 @@ try {
         ...(TRANSPORT_GROOM ? { transportGroomMatrix: TRANSPORT_GROOM } : {}),
       };
     }
+    let appmaskBeautySha = "";
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
     page.on("pageerror", (e: Error) => console.log("pageerror", e.message.slice(0, 800)));
     page.on("console", (m: { type: () => string; text: () => string }) => { if (m.type() === "error" || /strand|shader|THREE.WebGLProgram|advanced/i.test(m.text())) console.log("console", m.type(), m.text().slice(0, 900)); });
@@ -247,8 +248,21 @@ try {
       if (appDraw) (evidence as Record<string, unknown>)["appAdvancedHairDraw"] = appDraw;
       await writeFile(path.join(outDir, `${tag}-evidence.json`), JSON.stringify(evidence, null, 1));
       if (MODE.startsWith("appmask")) {
-        const maskSet: unknown = await page.evaluate(`(()=>{const root=window.__openClinXrIsolatedSceneRoot;let seen=-1,n=0;root.traverse(o=>{if(o.isMesh&&o.material?.uniforms?.uDebugModeAdv){o.material.uniforms.uDebugModeAdv.value=11;seen=o.material.uniforms.uDebugModeAdv.value;n++}});window.__openClinXrIsolatedRenderFrame?.();let seen2=-1;root.traverse(o=>{if(o.isMesh&&o.material?.uniforms?.uDebugModeAdv)seen2=o.material.uniforms.uDebugModeAdv.value});return{seen,seenAfterRender:seen2,n}})()`);
-        console.log("appmask dbg11 set", tag, JSON.stringify(maskSet));
+        // A39 repair of the A38 defective nurse mask (dbg11 set but the
+        // linear target held beauty): snapshot the beauty frame first,
+        // set dbg11 on every advanced mesh under the scene top, render
+        // synchronously TWICE, and verify the drawn diagnostics. The
+        // linear pixels themselves are validated in Node below before
+        // the capture is accepted (fail-closed).
+        const beautyLin = await page.evaluate(`(()=>{const fn=window.__openClinXrParityLinearHalfFrame;return fn?fn():null})()`) as { b64?: string } | null;
+        if (beautyLin?.b64) appmaskBeautySha = createHash("sha256").update(Buffer.from(beautyLin.b64, "base64")).digest("hex");
+        const maskSet: unknown = await page.evaluate(`(()=>{const root=window.__openClinXrIsolatedSceneRoot;const top=root.parent??root;let seen=-1,n=0;top.traverse(o=>{if(o.isMesh&&o.material?.uniforms?.uDebugModeAdv){o.material.uniforms.uDebugModeAdv.value=11;seen=o.material.uniforms.uDebugModeAdv.value;n++}});const render=window.__openClinXrIsolatedRenderFrame;if(render){render();render();}let seen2=-1;top.traverse(o=>{if(o.isMesh&&o.material?.uniforms?.uDebugModeAdv)seen2=o.material.uniforms.uDebugModeAdv.value});const diag=window.__openClinXrAppAdvancedHairDraw?.strandDiagnostics??{};return{seen,seenAfterRender:seen2,n,clusterVisibility:diag.clusterVisibility??null,lodForcedFullDetail:diag.lodForcedFullDetail??null,drawnChildCount:diag.drawnChildCount??null,directExtinctionMode:diag.directExtinctionMode??null}})()`);
+        console.log("appmask dbg11 set", tag, JSON.stringify(maskSet), "beautySha", appmaskBeautySha.slice(0, 12));
+        const ms = maskSet as { n?: number; seenAfterRender?: number; clusterVisibility?: boolean | null; lodForcedFullDetail?: boolean | null; drawnChildCount?: number | null };
+        if (!ms.n || ms.n < 1) throw new Error(`appmask ${tag}: no uDebugModeAdv mesh found — refusing`);
+        if (ms.seenAfterRender !== 11) throw new Error(`appmask ${tag}: dbg11 not effective after renders (${JSON.stringify(ms)}) — refusing`);
+        if (MODE.includes("cluster") && ms.clusterVisibility !== true) throw new Error(`appmask ${tag}: cluster-labelled mask but draw clusterVisibility=${String(ms.clusterVisibility)} — refusing`);
+        if (ms.lodForcedFullDetail !== true || ms.drawnChildCount !== 40000) throw new Error(`appmask ${tag}: unexpected drawn LOD (${JSON.stringify(ms)}) — refusing`);
       }
       if (MODE.includes("odprobe")) {
         // A31 S1 GPU OD probe: runtime debug mode 5 = 1-exp(-advOd(view)*0.35).
@@ -285,6 +299,39 @@ try {
         await writeFile(path.join(outDir, `linear-${tag}.halfbin`), bytes);
         await writeFile(path.join(outDir, `linear-${tag}.json`), JSON.stringify({ width: linear.width, height: linear.height, byteLength: linear.byteLength, format: "RGBA half-float bits, top-origin rows, scene-linear pre-AgX", sha256: createHash("sha256").update(bytes).digest("hex") }, null, 1));
         console.log("linear", tag, linear.width, linear.height, linear.byteLength);
+        if (MODE.startsWith("appmask")) {
+          // A39 fail-closed mask validation on the actual linear pixels:
+          // dbg11 output is achromatic (vec3(1) hair on black), so coloured
+          // occupied pixels, an empty frame, or a stale beauty frame
+          // (hash equal to the pre-dbg11 snapshot) all refuse the capture.
+          const halfToFloat = (h: number): number => {
+            const sign = (h >> 15) & 1; const exp = (h >> 10) & 0x1f; const frac = h & 0x3ff;
+            if (exp === 0) return (sign ? -1 : 1) * (frac / 1024) * Math.pow(2, -14);
+            if (exp === 31) return frac === 0 ? (sign ? -Infinity : Infinity) : NaN;
+            return (sign ? -1 : 1) * (1 + frac / 1024) * Math.pow(2, exp - 15);
+          };
+          const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+          const npx = linear.width * linear.height;
+          let occ = 0; let coloured = 0; let sampled = 0; let nonfinite = 0;
+          for (let pxi = 0; pxi < npx; pxi += 613) {
+            const r = halfToFloat(dv.getUint16(pxi * 8, true));
+            const g = halfToFloat(dv.getUint16(pxi * 8 + 2, true));
+            const b = halfToFloat(dv.getUint16(pxi * 8 + 4, true));
+            sampled++;
+            if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) { nonfinite++; continue; }
+            const mean = (r + g + b) / 3;
+            if (mean > 0.5) occ++;
+            if (mean > 0.05 && Math.max(r, g, b) - Math.min(r, g, b) > 0.02) coloured++;
+          }
+          const occFrac = occ / Math.max(1, sampled);
+          const colFrac = coloured / Math.max(1, sampled);
+          const maskSha = createHash("sha256").update(bytes).digest("hex");
+          console.log("appmask validate", tag, JSON.stringify({ occFrac, colFrac, nonfinite, sampled, staleBeauty: appmaskBeautySha !== "" && maskSha === appmaskBeautySha }));
+          if (nonfinite > 0) throw new Error(`appmask ${tag}: non-finite linear pixels — refusing`);
+          if (appmaskBeautySha !== "" && maskSha === appmaskBeautySha) throw new Error(`appmask ${tag}: mask frame is byte-identical to pre-dbg11 beauty (stale) — refusing`);
+          if (occFrac < 0.001 || occFrac > 0.65) throw new Error(`appmask ${tag}: occupied fraction ${occFrac} outside [0.001,0.65] (empty/stale mask) — refusing`);
+          if (colFrac > 0.005) throw new Error(`appmask ${tag}: coloured-pixel fraction ${colFrac} > 0.005 (beauty substituted for mask) — refusing`);
+        }
         if (MODE.startsWith("appmask") || MODE.includes("odprobe")) {
           await page.evaluate(`(()=>{const root=window.__openClinXrIsolatedSceneRoot;root.traverse(o=>{if(o.isMesh&&o.material?.uniforms?.uDebugModeAdv)o.material.uniforms.uDebugModeAdv.value=0; if(o.isMesh&&o.material?.uniforms?.uOdRawDebug)o.material.uniforms.uOdRawDebug.value=0});window.__openClinXrIsolatedRenderFrame?.()})()`);
         }

@@ -119,6 +119,7 @@ export async function finalizeIsolatedSubjectCapture(args: {
     renderFrame: () => void;
     readback: ParityReadback["pipeline"];
     readLinearHalfFrame?: () => { width: number; height: number; data: Uint16Array } | null;
+    readHiresCropFloat?: (xTop: number, yTop: number, w: number, h: number) => { width: number; height: number; data: Float32Array } | null;
   };
   root: Object3D;
   camera: PerspectiveCamera;
@@ -174,6 +175,17 @@ export async function finalizeIsolatedSubjectCapture(args: {
       b64 += btoa(String.fromCharCode(...bytes.subarray(i, i + 32766)));
     }
     return { width: frame.width, height: frame.height, b64, byteLength: bytes.byteLength };
+  };
+  // A39: pre-reconstruction hires float crop (renders once per call).
+  (window as unknown as Record<string, unknown>)["__openClinXrA39HiCrop"] = (xTop: number, yTop: number, w: number, h: number) => {
+    const frame = pipeline.readHiresCropFloat?.(xTop, yTop, w, h) ?? null;
+    if (!frame) return null;
+    const bytes = new Uint8Array(frame.data.buffer, frame.data.byteOffset, frame.data.byteLength);
+    let b64 = "";
+    for (let i = 0; i < bytes.length; i += 32766) {
+      b64 += btoa(String.fromCharCode(...bytes.subarray(i, i + 32766)));
+    }
+    return { width: frame.width, height: frame.height, b64, byteLength: bytes.byteLength, format: "RGBA float32, top-origin rows" };
   };
 
   const framesAdvanced = await advanceCaptureFrames(

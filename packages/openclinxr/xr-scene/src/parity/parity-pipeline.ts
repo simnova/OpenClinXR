@@ -11,8 +11,11 @@
  */
 
 import {
+  ClampToEdgeWrapping,
+  FloatType,
   HalfFloatType,
   LinearFilter,
+  NearestFilter,
   Mesh,
   MeshBasicMaterial,
   NoBlending,
@@ -56,6 +59,13 @@ export type ParityPipeline = {
    * offscreen linear target (direct/composer paths).
    */
   readLinearHalfFrame?: () => { width: number; height: number; data: Uint16Array } | null;
+  /**
+   * A39: render the scene once into a dedicated RGBA32F hires target (the
+   * pre-reconstruction 5120x4000 raster) and read back a top-origin crop.
+   * Only the SSAA-kernel pipeline provides it. Lazily allocates the float
+   * target on first use so normal captures pay nothing.
+   */
+  readHiresCropFloat?: (xTop: number, yTop: number, w: number, h: number) => { width: number; height: number; data: Float32Array } | null;
 };
 
 function readHalfTargetTopOrigin(
@@ -229,6 +239,46 @@ function buildSsaaKernel(
   screenQuad.frustumCulled = false;
   screenScene.add(screenQuad);
   const screenCam = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  let floatHi: WebGLRenderTarget | null = null;
+  const readHiresCropFloat = (xTop: number, yTop: number, w: number, h: number) => {
+    const W = width * scale, H = height * scale;
+    if (xTop < 0 || yTop < 0 || w < 1 || h < 1 || xTop + w > W || yTop + h > H) {
+      throw new Error(`a39 hires crop ${xTop},${yTop},${w}x${h} outside ${W}x${H} — refusing`);
+    }
+    if (!floatHi) {
+      floatHi = new WebGLRenderTarget(W, H, { type: FloatType, depthBuffer: true });
+      floatHi.texture.minFilter = NearestFilter;
+      floatHi.texture.magFilter = NearestFilter;
+      floatHi.texture.wrapS = ClampToEdgeWrapping;
+      floatHi.texture.wrapT = ClampToEdgeWrapping;
+    }
+    // A39: clip fragment work to the crop with the scissor test only
+    // (viewport stays full-frame: projection and gl_FragCoord identical
+    // to the full raster; the rasterizer discards outside the scissor).
+    floatHi.scissor.set(xTop, H - yTop - h, w, h);
+    floatHi.scissorTest = true;
+    renderer.setRenderTarget(floatHi);
+    renderer.render(scene, camera);
+    // A39: ANGLE/Metal readback of this 327MB float target raced the render
+    // (tiles returned the previous pass) in the first nurse capture, and
+    // gl.finish() alone only reduced it. Render twice: any tile the second
+    // read races past still holds the first (same-scene, same-uniform)
+    // render, flushed by the intervening seconds + finish().
+    renderer.getContext().finish();
+    renderer.render(scene, camera);
+    renderer.getContext().finish();
+    floatHi.scissor.set(0, 0, W, H);
+    floatHi.scissorTest = false;
+    const raw = new Float32Array(w * h * 4);
+    renderer.readRenderTargetPixels(floatHi, xTop, H - yTop - h, w, h, raw);
+    renderer.setRenderTarget(null);
+    const flipped = new Float32Array(w * h * 4);
+    const rowFloats = w * 4;
+    for (let y = 0; y < h; y++) {
+      flipped.set(raw.subarray((h - 1 - y) * rowFloats, (h - y) * rowFloats), y * rowFloats);
+    }
+    return { width: w, height: h, data: flipped };
+  };
   return {
     renderFrame: () => {
       renderer.setRenderTarget(rtHi);
@@ -238,6 +288,7 @@ function buildSsaaKernel(
       renderer.setRenderTarget(null);
       renderer.render(screenScene, screenCam);
     },
+    readHiresCropFloat,
     readLinearHalfFrame: () => readHalfTargetTopOrigin(renderer, kernel.target),
     readback: {
       mode: "ssaa-kernel",

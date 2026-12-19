@@ -729,6 +729,33 @@ float sharedOdIntegrateLocal(sampler3D tex, vec3 originLocal, vec3 dirLocal, mat
   vec3 originFrame = localToFrame * originLocal;
   return sharedOdIntegrate(tex, originFrame, sharedOdDirLocal(dirLocal, localToFrame), gridMin, gridSize, cell, stepFraction, worldStepScale);
 }
+// A39: range-restricted integration over [tStart, min(tEnd,tExit)] on the SAME
+// step lattice (intervals [k*step,(k+1)*step] from the origin, midpoint samples,
+// partial final interval at tExit). With tStart a multiple of step (the A39
+// split at one density cell = 4 quarter-cell steps), near+far sums to the full
+// integrator up to float addition order.
+float sharedOdIntegrateRange(sampler3D tex, vec3 origin, vec3 dirUnit, vec3 gridMin, vec3 gridSize, float cell, float stepFraction, float worldStepScale, float tStart, float tEnd) {
+  float tExit = sharedOdRayExit(origin, dirUnit, gridMin, gridSize);
+  float t1 = min(tEnd, tExit);
+  if (!(t1 > tStart)) return 0.0;
+  float stepM = max(cell * stepFraction, 1e-6);
+  float od = 0.0;
+  for (int k = 0; k < ${SHARED_OD_GLSL_MAX_STEPS}; k++) {
+    float s0 = float(k) * stepM;
+    if (s0 >= t1) break;
+    float len = min(stepM, t1 - s0);
+    if (s0 + len <= tStart) continue;
+    float s = s0 + len * 0.5;
+    if (s < tStart) s = tStart + (s0 + len - tStart) * 0.5;
+    vec3 p = origin + dirUnit * s;
+    vec3 uvw = (p - gridMin) / gridSize;
+    od += texture(tex, uvw).r * len;
+  }
+  return od * worldStepScale;
+}
+float sharedOdIntegrateRangeFrame(sampler3D tex, vec3 originFrame, vec3 dirFrame, vec3 gridMin, vec3 gridSize, float cell, float stepFraction, float worldStepScale, float tStart, float tEnd) {
+  return sharedOdIntegrateRange(tex, originFrame, sharedOdDirFrame(dirFrame), gridMin, gridSize, cell, stepFraction, worldStepScale, tStart, tEnd);
+}
 `;
 
 export type PointOpticalDepthResult = {

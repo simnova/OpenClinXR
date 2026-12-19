@@ -154,6 +154,14 @@ export type AdvancedHairSpec = {
   directExtinctionMode?: DirectExtinctionMode;
   /** A31 S1 diagnostic: output 1-exp(-clusterOD(view)*0.35) greyscale (GPU OD probe). */
   odViewDebug?: boolean;
+  /**
+   * A39 diagnostic fragment capture (harness only, default 0=off):
+   * 1 identity(child+1,seg,h,radius) 2 pos(world,depthZ) 3 tangent(tan,tLong)
+   * 4 full OD4 5 near OD4 [0,cell) 6 far OD4 [cell,exit)
+   * 7 unattenuated U of cluster a39Channel 8 secondary-only 9 direct-only.
+   */
+  a39Mode?: number;
+  a39Channel?: number;
   /** Flat white hair-ID over a black body (hair-only coverage mask). */
   flatHair?: boolean;
   /**
@@ -258,6 +266,8 @@ export type AdvancedHairReadback = {
     bakeElapsedMs: number;
     textureBytes: number;
   };
+  /** A39 diagnostic fragment-capture mode actually bound (0 = production path). */
+  a39?: { mode: number; channel: number; splitM: number; gridCellM: number };
   /** A33 B2 shared evaluator identity + sampled truncation accounting. */
   sharedOd: {
     stepFraction: number; interpolation: string; integration: string;
@@ -294,6 +304,8 @@ in float aOd0;
 in float aOd1;
 in float aOd2;
 in float aOd3;
+in float aChild;
+in float aSeg;
 out vec3 vWorldPos;
 out vec3 vTangentW;
 out vec3 vViewDirW;
@@ -303,6 +315,9 @@ out float vOd0;
 out float vOd1;
 out float vOd2;
 out float vOd3;
+out float vChild;
+out float vSeg;
+out float vRadius;
 void main() {
   vec3 p = position;
   vec3 tw = normalize(aTangent);
@@ -330,6 +345,9 @@ void main() {
   vOd1 = aOd1;
   vOd2 = aOd2;
   vOd3 = aOd3;
+  vChild = aChild;
+  vSeg = aSeg;
+  vRadius = aRadius;
   gl_Position = clipC;
 }
 `;
@@ -371,6 +389,9 @@ uniform mat3 uFrameRotT;
 uniform vec3 uFrameOrigin;
 uniform vec3 uClusterDirsFrame[4];
 uniform float uFlatHair;
+uniform float uA39Mode;
+uniform float uA39Channel;
+uniform float uA39SplitM;
 uniform sampler2D uEnvTex;
 uniform float uEnvTotalLum;
 uniform int uLobeCount;
@@ -385,6 +406,9 @@ in float vOd0;
 in float vOd1;
 in float vOd2;
 in float vOd3;
+in float vChild;
+in float vSeg;
+in float vRadius;
 ${FIBRE_GLSL_COMMON}
 ${MULTIPLE_SCATTERING_GLSL}
 // A33 B2: shared optical-depth evaluator — per-fragment trilinear density,
@@ -395,6 +419,33 @@ float gHOd0 = 0.0;
 float gHOd1 = 0.0;
 float gHOd2 = 0.0;
 float gHOd3 = 0.0;
+float gHNear0 = 0.0;
+float gHNear1 = 0.0;
+float gHNear2 = 0.0;
+float gHNear3 = 0.0;
+float gHFar0 = 0.0;
+float gHFar1 = 0.0;
+float gHFar2 = 0.0;
+float gHFar3 = 0.0;
+vec3 gHU0 = vec3(0.0);
+vec3 gHU1 = vec3(0.0);
+vec3 gHU2 = vec3(0.0);
+vec3 gHU3 = vec3(0.0);
+int clusterIndex(vec3 wi) {
+  float best = -2.0;
+  int idx = 0;
+  float d0 = dot(wi, uClusterDirs[0]); if (d0 > best) { best = d0; idx = 0; }
+  float d1 = dot(wi, uClusterDirs[1]); if (d1 > best) { best = d1; idx = 1; }
+  float d2 = dot(wi, uClusterDirs[2]); if (d2 > best) { best = d2; idx = 2; }
+  float d3 = dot(wi, uClusterDirs[3]); if (d3 > best) { best = d3; idx = 3; }
+  return idx;
+}
+void addU(int idx, vec3 contrib) {
+  if (idx == 0) gHU0 += contrib;
+  else if (idx == 1) gHU1 += contrib;
+  else if (idx == 2) gHU2 += contrib;
+  else gHU3 += contrib;
+}
 float clusterOd(vec3 wi) {
   float best = -2.0;
   float od = gHOd0;
@@ -413,6 +464,19 @@ void main() {
   vec3 V = normalize(vViewDirW);
   // A34: shading position in the shared physical transport frame.
   vec3 framePos = uFrameRotT * (vWorldPos - uFrameOrigin);
+  // A39 early diagnostic modes (identity/position/tangent are pure varyings).
+  if (uA39Mode > 0.5 && uA39Mode < 1.5) {
+    pc_fragColor = vec4(vChild + 1.0, vSeg, vH, vRadius);
+    return;
+  }
+  if (uA39Mode > 1.5 && uA39Mode < 2.5) {
+    pc_fragColor = vec4(vWorldPos, gl_FragCoord.z);
+    return;
+  }
+  if (uA39Mode > 2.5 && uA39Mode < 3.5) {
+    pc_fragColor = vec4(T, vT);
+    return;
+  }
   if (uOdViewDebug > 0.5) {
     float odV = sharedOdIntegrateFrame(uDensityTex, framePos, normalize(uFrameRotT * V), uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
     pc_fragColor = vec4(vec3(1.0 - exp(-odV * 0.35)), 1.0);
@@ -463,6 +527,28 @@ void main() {
       gHOd3 = sharedOdIntegrateFrame(uDensityTex, framePos, uClusterDirsFrame[3], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0);
     }
   }
+  // A39 split OD at one density cell (scalar field only; projected4 off in A39 runs).
+  if (uA39Mode > 4.5 && uA39Mode < 6.5) {
+    float tS = (uA39Mode < 5.5) ? 0.0 : uA39SplitM;
+    float tE = (uA39Mode < 5.5) ? uA39SplitM : 1e9;
+    gHNear0 = sharedOdIntegrateRangeFrame(uDensityTex, framePos, uClusterDirsFrame[0], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0, tS, tE);
+    gHNear1 = sharedOdIntegrateRangeFrame(uDensityTex, framePos, uClusterDirsFrame[1], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0, tS, tE);
+    gHNear2 = sharedOdIntegrateRangeFrame(uDensityTex, framePos, uClusterDirsFrame[2], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0, tS, tE);
+    gHNear3 = sharedOdIntegrateRangeFrame(uDensityTex, framePos, uClusterDirsFrame[3], uDensityMin, uDensitySize, uDensityCell, uOdStepFraction, 1.0, tS, tE);
+  }
+  if (uA39Mode > 3.5 && uA39Mode < 4.5) {
+    pc_fragColor = vec4(gHOd0, gHOd1, gHOd2, gHOd3);
+    return;
+  }
+  if (uA39Mode > 4.5 && uA39Mode < 5.5) {
+    pc_fragColor = vec4(gHNear0, gHNear1, gHNear2, gHNear3);
+    return;
+  }
+  if (uA39Mode > 5.5 && uA39Mode < 6.5) {
+    // far range stored in the Near globals by the shared block above
+    pc_fragColor = vec4(gHNear0, gHNear1, gHNear2, gHNear3);
+    return;
+  }
   if (uOdRawDebug > 1.5) {
     // Dir-3-only probe in R (alpha is overwritten by the SSAA resolve).
     pc_fragColor = vec4(gHOd3, gHOd3, gHOd3, 1.0);
@@ -475,6 +561,7 @@ void main() {
   }
   vec3 Lo = vec3(0.0);
   for (int s = 0; s < 4096; s++) {
+    if (uA39Mode > 7.5 && uA39Mode < 8.5) break;
     if (s >= uEnvCount) break;
     vec3 wi = texelFetch(uEnvDirTex, ivec2(s, 0), 0).xyz;
     vec3 wgt = texelFetch(uEnvWeightTex, ivec2(s, 0), 0).rgb;
@@ -492,7 +579,9 @@ void main() {
       float num = float(uEnvCount) * pEnv;
       we = num / max(num + float(uLobeCount) * pLobe, 1e-20);
     }
-    Lo += we * wgt * K * vis;
+    vec3 contribEnv = we * wgt * K;
+    if (uA39Mode > 6.5 && uA39Mode < 7.5) addU(clusterIndex(wi), contribEnv);
+    Lo += contribEnv * vis;
   }
   // A25 S2 lobe-proposal samples (Chiang et al. sampling: lobe choice by
   // Ap-energy luminance weights, longitudinal inverse-CDF for
@@ -514,6 +603,7 @@ void main() {
     lw[0] = lobeW.x; lw[1] = lobeW.y; lw[2] = lobeW.z; lw[3] = lobeW.w;
     float azS = max(uAzimuthalScale, 1e-4);
     for (int j = 0; j < 512; j++) {
+      if (uA39Mode > 7.5 && uA39Mode < 8.5) break;
       if (j >= uLobeCount) break;
       uint js = baseSeed + uint(j) * 2654435761u;
       float uPick = randf(js ^ 0x9e3779b9u);
@@ -549,7 +639,9 @@ void main() {
       float numL = float(uLobeCount) * pLobeS;
       float wl = numL / max(numL + float(uEnvCount) * pEnv, 1e-20);
       vec3 vis = transportVisibility(clusterOd(omega), uExtinctionK);
-      Lo += wl * (Lenv / max(pLobeS, 1e-12)) * K * vis / float(uLobeCount);
+      vec3 contribLobe = wl * (Lenv / max(pLobeS, 1e-12)) * K / float(uLobeCount);
+      if (uA39Mode > 6.5 && uA39Mode < 7.5) addU(clusterIndex(omega), contribLobe);
+      Lo += contribLobe * vis;
     }
   }
   // A31: secondary inter-fibre transport. J_ind(x) is the DO mean secondary
@@ -559,6 +651,23 @@ void main() {
   if (transportHasSecondary() > 0.5 && uIndirectOn > 0.5) {
     vec3 sumApSec = uTransmissionOn > 0.5 ? (ap0 + ap1 + ap2 + ap3) : ap0;
     LoSec = secondaryOutgoing(sampleIndirectRadiance(framePos), sumApSec);
+  }
+  // A39 mode 8: secondary term evaluated directly (geometric capture mode
+  // gates transportHasSecondary off above, so LoSec would otherwise read 0).
+  if (uA39Mode > 7.5 && uA39Mode < 8.5) {
+    vec3 sumApSec8 = uTransmissionOn > 0.5 ? (ap0 + ap1 + ap2 + ap3) : ap0;
+    pc_fragColor = vec4(secondaryOutgoing(sampleIndirectRadiance(framePos), sumApSec8), 1.0);
+    return;
+  }
+  if (uA39Mode > 6.5 && uA39Mode < 7.5) {
+    int ch = int(uA39Channel + 0.5);
+    vec3 uOut = ch == 0 ? gHU0 : ch == 1 ? gHU1 : ch == 2 ? gHU2 : gHU3;
+    pc_fragColor = vec4(uOut, 1.0);
+    return;
+  }
+  if (uA39Mode > 8.5 && uA39Mode < 9.5) {
+    pc_fragColor = vec4(Lo, 1.0);
+    return;
   }
   pc_fragColor = vec4(Lo + LoSec, 1.0);
 }
@@ -649,6 +758,14 @@ export async function installAdvancedHair(args: {
   const lobeCount = spec.lobeSampleCount ?? 0;
   if (!Number.isInteger(lobeCount) || lobeCount < 0 || lobeCount > 512) {
     throw new Error(`advancedHair: lobeSampleCount ${lobeCount} out of range 0..512 — refusing`);
+  }
+  const a39Mode = spec.a39Mode ?? 0;
+  if (!Number.isInteger(a39Mode) || a39Mode < 0 || a39Mode > 9) {
+    throw new Error(`advancedHair: a39Mode ${a39Mode} out of range 0..9 — refusing`);
+  }
+  const a39Channel = spec.a39Channel ?? 0;
+  if (!Number.isInteger(a39Channel) || a39Channel < 0 || a39Channel > 3) {
+    throw new Error(`advancedHair: a39Channel ${a39Channel} out of range 0..3 — refusing`);
   }
 
   const canRes = await fetch(spec.canonicalUrl);
@@ -906,6 +1023,8 @@ export async function installAdvancedHair(args: {
   const tAttr = new Float32Array(vertCount);
   const hAttr = new Float32Array(vertCount);
   const odAttrs = [new Float32Array(vertCount), new Float32Array(vertCount), new Float32Array(vertCount), new Float32Array(vertCount)];
+  const childAttr = new Float32Array(vertCount);
+  const segAttr = new Float32Array(vertCount);
   const indices = new Uint32Array(childCount * (pointsPerChild - 1) * 6);
   const rec = hair.records;
   const pt = (c: number, j: number, out: [number, number, number]): void => {
@@ -931,6 +1050,8 @@ export async function installAdvancedHair(args: {
           radiusAttr[v] = rec[rb + 3] as number;
           tAttr[v] = pointsPerChild > 1 ? jj / (pointsPerChild - 1) : 0;
           hAttr[v] = sIdx === 0 ? -1 : 1;
+          childAttr[v] = c;
+          segAttr[v] = j;
           for (let ci = 0; ci < 4; ci++) (odAttrs[ci] as Float32Array)[v] = 0;
           v += 1;
         }
@@ -949,6 +1070,8 @@ export async function installAdvancedHair(args: {
   geometry.setAttribute("aOd1", new BufferAttribute(odAttrs[1] as Float32Array, 1));
   geometry.setAttribute("aOd2", new BufferAttribute(odAttrs[2] as Float32Array, 1));
   geometry.setAttribute("aOd3", new BufferAttribute(odAttrs[3] as Float32Array, 1));
+  geometry.setAttribute("aChild", new BufferAttribute(childAttr, 1));
+  geometry.setAttribute("aSeg", new BufferAttribute(segAttr, 1));
   geometry.setIndex(new BufferAttribute(indices, 1));
   geometry.computeBoundingSphere();
 
@@ -1004,6 +1127,9 @@ export async function installAdvancedHair(args: {
   material.uniforms["uClusterDirsFrame"] = { value: clusterDirsFrame.map((d) => new Vector3(...d)) };
   material.uniforms["uTransmissionOn"] = { value: spec.transmission === false ? 0 : 1 };
   material.uniforms["uFlatHair"] = { value: spec.flatHair === true ? 1 : 0 };
+  material.uniforms["uA39Mode"] = { value: spec.a39Mode ?? 0 };
+  material.uniforms["uA39Channel"] = { value: spec.a39Channel ?? 0 };
+  material.uniforms["uA39SplitM"] = { value: densityField.grid.cell };
   // A25 S2 MIS: full HDRI as a float texture (row 0 = file top) for env
   // radiance/pdf evaluation at lobe-sampled and env-sampled directions.
   material.uniforms["uEnvTotalLum"] = { value: envSamples.totalLuminanceIntegral };
@@ -1157,6 +1283,7 @@ export async function installAdvancedHair(args: {
       textureBytes: densityProjectedTex !== null
         ? densityField.grid.nx * densityField.grid.ny * densityField.grid.nz * 8 : 0,
     },
+    a39: { mode: spec.a39Mode ?? 0, channel: spec.a39Channel ?? 0, splitM: densityField.grid.cell, gridCellM: densityField.grid.cell },
     sharedOd: {
       stepFraction: SHARED_OD_STEP_FRACTION, interpolation: "trilinear", integration: "midpoint",
       grid: densityField.grid, densityIntegralM2: densityField.stats.depositedWeight,
