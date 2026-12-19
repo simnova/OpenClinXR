@@ -618,7 +618,7 @@ describe("scalp-bound short-hair body projection (A11)", () => {
       expect((mesh.material.uniforms["uBodyProjection"] as { value: number }).value).toBe(0);
       expect(mesh.material.vertexShader).toContain("uniform float uBodyProjection;");
       expect(mesh.material.vertexShader).toContain("if (uBodyProjection < 0.5) return p;");
-      expect(mesh.material.vertexShader).toContain("hairProjectBodyWeighted(gp, hairGuideFreeAt(aGuide.x, t))");
+      expect(mesh.material.vertexShader).toContain("hairProjectBodyWeighted(gp4.xyz, gp4.w)");
       expect(mesh.material.vertexShader).toContain("return hairProjectBodyWeighted(p, free);");
     }
     hair.dispose();

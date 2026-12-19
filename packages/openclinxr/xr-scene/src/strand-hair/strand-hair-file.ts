@@ -655,7 +655,7 @@ export function projectPointOutOfCapsules(
   return [x, y, z];
 }
 
-/** Guide free parameter at normalized arclength s (mirror of the shader's hairGuideFreeAt). */
+/** Guide free parameter at normalized arclength s (mirror of the .w channel of the shader's hairGuideAt4). */
 export function guideFreeAt(
   data: StrandHairData, guide: number, s: number, guidesOverride?: Float32Array,
 ): number {

@@ -265,7 +265,7 @@ def main():
         return a * (1 - f)[:, None] + b * f[:, None]
 
     def guide_free_at(gidx, s):
-        # Shader hairGuideFreeAt: same endpoint semantics as guide_at above.
+        # Shader hairGuideAt4 .w channel: same endpoint semantics as guide_at above.
         x = np.clip(s, 0, 1) * (P - 1)
         fi = np.floor(x)
         i0 = np.minimum(fi.astype(int), P - 2); f = x - fi

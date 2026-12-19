@@ -560,24 +560,18 @@ float hairRand(uint seed, uint k) {
   return float(hairPcg(seed ^ (k * 0x9E3779B9u))) * (1.0 / 4294967296.0);
 }
 
-vec3 hairGuideAt(float g, float s) {
+vec4 hairGuideAt4(float g, float s) {
   float x = clamp(s, 0.0, 1.0) * float(uPoints - 1);
   float fi = floor(x);
   uint i0 = uint(min(fi, float(uPoints - 2)));
   float f = x - fi;
-  vec3 a = texelFetch(uGuideTex, ivec2(int(i0), int(g + 0.5)), 0).xyz;
-  vec3 b = texelFetch(uGuideTex, ivec2(int(i0) + 1, int(g + 0.5)), 0).xyz;
+  vec4 a = texelFetch(uGuideTex, ivec2(int(i0), int(g + 0.5)), 0);
+  vec4 b = texelFetch(uGuideTex, ivec2(int(i0) + 1, int(g + 0.5)), 0);
   return mix(a, b, f);
 }
 
-float hairGuideFreeAt(float g, float s) {
-  float x = clamp(s, 0.0, 1.0) * float(uPoints - 1);
-  float fi = floor(x);
-  uint i0 = uint(min(fi, float(uPoints - 2)));
-  float f = x - fi;
-  float a = texelFetch(uGuideTex, ivec2(int(i0), int(g + 0.5)), 0).w;
-  float b = texelFetch(uGuideTex, ivec2(int(i0) + 1, int(g + 0.5)), 0).w;
-  return mix(a, b, f);
+vec3 hairGuideAt(float g, float s) {
+  return hairGuideAt4(g, s).xyz;
 }
 
 vec3 hairProjectBody(vec3 p) {
@@ -623,16 +617,19 @@ vec3 hairProjectBodyWeighted(vec3 p, float free) {
 
 vec3 hairStrandPoint(float t) {
   if (uSource > 0.5) {
-    vec3 gp = hairGuideAt(aGuide.x, t);
-    return hairProjectBodyWeighted(gp, hairGuideFreeAt(aGuide.x, t));
+    vec4 gp4 = hairGuideAt4(aGuide.x, t);
+    return hairProjectBodyWeighted(gp4.xyz, gp4.w);
   }
   float w0 = aWeight.x;
   float w1 = aWeight.y;
   float w2 = 1.0 - w0 - w1;
   float s = t * aLen;
-  vec3 p0 = hairGuideAt(aGuide.x, s);
-  vec3 p1 = hairGuideAt(aGuide.y, s);
-  vec3 p2 = hairGuideAt(aGuide.z, s);
+  vec4 gp0v = hairGuideAt4(aGuide.x, s);
+  vec4 gp1v = hairGuideAt4(aGuide.y, s);
+  vec4 gp2v = hairGuideAt4(aGuide.z, s);
+  vec3 p0 = gp0v.xyz;
+  vec3 p1 = gp1v.xyz;
+  vec3 p2 = gp2v.xyz;
   vec3 p = w0 * p0 + w1 * p1 + w2 * p2;
   p += (p0 - p) * (uClump * t);
   if (uFrizz > 0.0) {
@@ -644,8 +641,7 @@ vec3 hairStrandPoint(float t) {
     float cb = cos(6.28318530718 * (freq * t + hairRand(sd, 1u)));
     p += uFrizz * t * (sa * av + cb * bv);
   }
-  float free = w0 * hairGuideFreeAt(aGuide.x, s) + w1 * hairGuideFreeAt(aGuide.y, s)
-    + w2 * hairGuideFreeAt(aGuide.z, s);
+  float free = w0 * gp0v.w + w1 * gp1v.w + w2 * gp2v.w;
   return hairProjectBodyWeighted(p, free);
 }
 `;
