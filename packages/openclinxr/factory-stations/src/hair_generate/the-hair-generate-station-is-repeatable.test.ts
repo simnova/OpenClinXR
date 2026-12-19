@@ -165,6 +165,13 @@ describe("hair_generate station (S1)", () => {
 
     const unknownStyle = planHairGenerate({ ...VALID, styleId: "mohawk" });
     expect(unknownStyle.issues?.map((i) => i.message).join(" ")).toMatch(/unknown styleId/);
+    // A choice outside the menu is refused in plain words, never replaced
+    // silently by a near style (wrong case and empty id are outside too).
+    for (const badStyle of ["Ponytail-Mid", "", "ponytail"]) {
+      const refused = planHairGenerate({ ...VALID, styleId: badStyle });
+      expect(refused.issues?.map((i) => i.message).join(" "), badStyle).toMatch(/unknown styleId/);
+      expect(refused.issues, badStyle).toBeDefined();
+    }
 
     const missingGlb = planHairGenerate({ ...VALID, glbPath: "apps/ui-xr/public/generated-humanoids/nope.glb" });
     expect(missingGlb.issues?.map((i) => i.message).join(" ")).toMatch(/missing GLB/);
@@ -264,6 +271,8 @@ describe("hair_generate station (S1)", () => {
       const child = run(CHILD_GLB);
       expect(child["applied"]).toBe(true);
       const scaleUp = Number(child["scaleUp"]);
+      expect(Number(child["measuredScaleUp"])).toBe(scaleUp);
+      expect(Number(child["generateScaleUp"])).toBe(scaleUp);
       expect(scaleUp).toBeGreaterThan(1.05);
       const before = child["radii"] as number[];
       const after = child["scaledRadii"] as number[];
@@ -274,13 +283,19 @@ describe("hair_generate station (S1)", () => {
       }
       const adult = run(NURSE_GLB);
       expect(adult["applied"]).toBe(false);
+      expect(Number(adult["generateScaleUp"])).toBe(1);
       expect(adult["avatarForGenerate"]).toBe(path.join(REPO, NURSE_GLB));
       // Gathered styles: generate on the original GLB (the Blender path refuses
-      // a scaled copy, measured in S1 proof builds); finish scales the groom.
+      // a scaled copy, measured in S1 proof builds). The generation scale is
+      // therefore 1 — finish must NOT scale the groom back (S1b: scaling a
+      // groom-only build by 1/measuredScaleUp buried child roots ~7 mm
+      // inside the skin and rendered front/side bald).
       const groomOnly = run(CHILD_GLB, ["--groom-only"]);
       expect(groomOnly["applied"]).toBe(false);
       expect(groomOnly["groomScaleOnly"]).toBe(true);
       expect(Number(groomOnly["scaleUp"])).toBeGreaterThan(1.05);
+      expect(Number(groomOnly["measuredScaleUp"])).toBeGreaterThan(1.05);
+      expect(Number(groomOnly["generateScaleUp"])).toBe(1);
       expect(groomOnly["avatarForGenerate"]).toBe(path.join(REPO, CHILD_GLB));
     } finally {
       rmSync(work, { recursive: true, force: true });
@@ -343,4 +358,66 @@ describe("stage.py cxrhair rescale (S1)", () => {
   }, 240_000);
 });
 
-// NOT TESTED: live run() builds (proof builds in S1 RESULT); rendered look; Quest.
+describe("stage.py finish generation scale (S1b)", () => {
+  it("(13) finish at generation scale 1 leaves groom bytes untouched (gathered child regression)", () => {
+    const stageDir = import.meta.dirname;
+    const script = [
+      "import sys, json, os, shutil, hashlib, types",
+      "sys.path.insert(0, sys.argv[1])",
+      "sys.path.insert(0, sys.argv[2])",
+      "import numpy as np, bake_hair, stage",
+      "work = sys.argv[4]",
+      "guides = np.array([[[0.0,0.1,0.0],[0.01,0.0,0.0],[0.02,-0.1,0.0]],[[0.05,0.1,0.0],[0.06,0.0,0.0],[0.07,-0.1,0.0]]])",
+      "children = [(0, 1, 0, 0.5, 0.25, 7, 0.0)]",
+      "lods = [(0, 1, 9, 1.0, 0.6, 4.0)]",
+      "sk = types.SimpleNamespace(c=np.zeros(3), r=np.array([0.08, 0.1, 0.09]))",
+      "os.makedirs(work, exist_ok=True)",
+      "src = os.path.join(work, 'tiny.cxrhair')",
+      "bake_hair.write_cxrhair(src, guides, children, lods, 0.0002, 0.3, 0.1, 0.0012, skull=(sk, np.zeros(16), 0.9))",
+      "orig_bytes = open(src,'rb').read()",
+      "class A: pass",
+      "def run_finish(label, gen_scale):",
+      "    out = os.path.join(work, label); os.makedirs(out, exist_ok=True)",
+      "    open(os.path.join(out,'hair.cxrhair'),'wb').write(orig_bytes)",
+      "    json.dump({'seed': 7}, open(os.path.join(out,'manifest.json'),'w'))",
+      "    a = A(); a.out=out; a.glb=sys.argv[3]; a.scale_up=gen_scale; a.measured_scale_up=1.104448914747179; a.colour='#a04a22'; a.install='false'; a.style_id='ponytail-mid'",
+      "    r = stage.finish(a)",
+      "    after = open(os.path.join(out,'hair.cxrhair'),'rb').read()",
+      "    man = json.load(open(os.path.join(out,'manifest.json')))",
+      "    idx = json.load(open(os.path.join(out,'strand-hair.json')))",
+      "    return {'sha_before': hashlib.sha256(orig_bytes).hexdigest(), 'sha_after': hashlib.sha256(after).hexdigest(), 'applied': r['headScalingApplied'], 'gen': r['generationScaleUp'], 'measured': r['measuredScaleUp'], 'station': man['station'], 'entry_colour': list(idx.values())[0]['color']}",
+      "print(json.dumps({'unit': run_finish('unit', 1.0), 'scaled': run_finish('scaled', 1.104448914747179)}))",
+    ].join("\n");
+    const work = mkdtempSync(path.join(tmpdir(), `s1b-hair-finish-${process.pid}-`));
+    try {
+      const stdout = execFileSync(
+        "mise",
+        ["exec", "--", "python3", "-c", script, stageDir, path.join(REPO, "tools/openclinxr/asset-pipeline/hair/hairbox"), path.join(REPO, CHILD_GLB), work],
+        { cwd: REPO, encoding: "utf8", timeout: 300_000 },
+      );
+      const got = JSON.parse(stdout.trim().split("\n").pop() ?? "{}") as {
+        unit: Record<string, unknown>;
+        scaled: Record<string, unknown>;
+      };
+      // Generation scale 1 (gathered child on the original GLB): bytes untouched.
+      expect(got.unit["sha_after"]).toBe(got.unit["sha_before"]);
+      expect(got.unit["applied"]).toBe(false);
+      expect(got.unit["gen"]).toBe(1);
+      expect(Number(got.unit["measured"])).toBeGreaterThan(1.05);
+      // A scaled-copy build at the measured ratio IS scaled back.
+      expect(got.scaled["sha_after"]).not.toBe(got.scaled["sha_before"]);
+      expect(got.scaled["applied"]).toBe(true);
+      // Station output carries the requested colour in its index entry.
+      expect(got.unit["entry_colour"]).toBe("#a04a22");
+      expect(got.scaled["entry_colour"]).toBe("#a04a22");
+      const station = got.unit["station"] as Record<string, unknown>;
+      expect(station["colourHex"]).toBe("#a04a22");
+      expect(station["generationScaleUp"]).toBe(1);
+      expect(Number(station["headScaleUp"])).toBeGreaterThan(1.05);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  }, 300_000);
+});
+
+// NOT TESTED: live run() builds (proof builds in S1/S1b RESULT); rendered look; Quest.

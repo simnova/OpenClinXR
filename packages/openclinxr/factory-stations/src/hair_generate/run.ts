@@ -140,8 +140,9 @@ export function planHairGenerate(input: unknown): StationPlanResult {
       stageScriptRel: HAIR_GENERATE_STAGE_REL,
       processIsolation: "fresh_subprocess",
       headScaling:
-        "stage.py measures head radii at run; a child-sized head (scaleUp>1.05 vs canonical adult mean radii 0.09 m) " +
-        "is generated on a uniformly scaled GLB copy and the groom is scaled back; adult heads are untouched",
+        "stage.py measures head radii at run; a child-sized head (measuredScaleUp>1.05 vs canonical adult mean radii 0.09 m) " +
+        "is generated on a uniformly scaled GLB copy and the groom is scaled back by 1/generateScaleUp; gathered styles " +
+        "generate on the original GLB (generation scale 1, no scale-back); adult heads are untouched",
       outputs: ["hair.cxrhair", "manifest.json", "strand-hair.json"],
     },
   };
@@ -241,7 +242,9 @@ export async function runHairGenerate(
         "--out",
         outDir,
         "--scale-up",
-        String(prepared["scaleUp"]),
+        String(prepared["generateScaleUp"] ?? prepared["scaleUp"]),
+        "--measured-scale-up",
+        String(prepared["measuredScaleUp"] ?? prepared["scaleUp"]),
         "--colour",
         String(plan["colourHex"]),
         "--install",
@@ -273,7 +276,8 @@ export async function runHairGenerate(
       guides: finished["guides"] ?? counts["guides"],
       children: finished["children"] ?? counts["children"],
       seconds: Math.round(((Date.now() - started) / 1000) * 10) / 10,
-      headScaleUp: prepared["scaleUp"],
+      headScaleUp: prepared["measuredScaleUp"] ?? prepared["scaleUp"],
+      generationScaleUp: prepared["generateScaleUp"] ?? finished["generationScaleUp"],
       headRadii: prepared["radii"],
       headScalingApplied: finished["headScalingApplied"] === true,
       headBone: finished["headBone"],

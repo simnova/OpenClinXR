@@ -6,21 +6,28 @@ called as-is. Its sizes are metres for adult heads (floors, ear zones, hairline
 bands, tie disc, lengths). For a child-sized head this helper:
 
   prepare  measures the actor head with hairbox avatar intake, and when the
-           mean skull radius is child-sized (scaleUp = canonical adult mean
-           radius 0.09 m / measured mean radius > 1.05) writes a uniformly
-           scaled-up copy of the GLB (positions, node translations, inverse
-           bind matrices conjugated by the scale, POSITION min/max) for the
-           generator to build on.
-           Adult heads (scaleUp <= 1.05) are returned unchanged: the original
-           GLB path, so adult builds are byte-identical to direct generate.py.
-  finish   after generate.py wrote hair.cxrhair in the (possibly scaled) build
-           space, scales every metre quantity in the .cxrhair back by
-           1/scaleUp (guide xyz, header width/frizz/bounds, LOD switch
-           distances, SKUL centre/radii; dimensionless fields untouched),
+           mean skull radius is child-sized (measuredScaleUp = canonical
+           adult mean radius 0.09 m / measured mean radius > 1.05) writes a
+           uniformly scaled-up copy of the GLB (positions, node translations,
+           inverse bind matrices conjugated by the scale, POSITION min/max)
+           for the generator to build on. Gathered styles instead generate
+           on the ORIGINAL GLB (the Blender gathered path refuses a scaled
+           copy), so their generation scale is 1.
+           Adult heads (measuredScaleUp <= 1.05) are returned unchanged: the
+           original GLB path, so adult builds are byte-identical to direct
+           generate.py. prepare reports generateScaleUp: the scale of the
+           space the generator actually builds in (measuredScaleUp for a
+           scaled copy, 1.0 for the original GLB).
+  finish   after generate.py wrote hair.cxrhair in the generation space,
+           scales every metre quantity in the .cxrhair back by
+           1/generateScaleUp (guide xyz, header width/frizz/bounds, LOD
+           switch distances, SKUL centre/radii; dimensionless fields
+           untouched; a generation scale of 1 leaves the bytes untouched),
            rewrites the manifest avatar/artifact to the original actor, and
            writes the strand-hair.json entry through ship_strand_hair.head_of
-           on the ORIGINAL glb. With --install it also writes the groom beside
-           the GLB and updates the index beside the GLB (ship index format).
+           on the ORIGINAL glb. With --install it installs through
+           ship_strand_hair.install_groom (the one install path: groom file
+           plus index entry beside the GLB, colour included).
 
 ship_strand_hair.py's CLI main() is not used for install: it refuses any GLB
 whose name contains "child" and re-finishes with adult defaults regardless of
@@ -29,8 +36,9 @@ the shipped groom bytes are the generator's own finished output.
 
 Usage:
   stage.py prepare --glb <actor.glb> --work <dir>   -> one JSON line
-  stage.py finish --glb <actor.glb> --out <groomdir> --scale-up <f>
-             --colour <#rrggbb> --install true|false --style-id <id>
+  stage.py finish --glb <actor.glb> --out <groomdir> --scale-up <generation f>
+             [--measured-scale-up <f>] --colour <#rrggbb> --install true|false
+             --style-id <id>
 """
 import argparse
 import hashlib
@@ -208,15 +216,23 @@ def prepare(glb, work, groom_only=False):
     radii = [float(v) for v in head.radii]
     mean_r = float(np.mean(radii))
     scale_up = CANONICAL_ADULT_MEAN_RADIUS_M / mean_r if mean_r > 0 else 1.0
+    # measuredScaleUp is the child/adult size ratio; generateScaleUp is the
+    # scale of the space the generator builds in. They differ for gathered
+    # child builds, which generate on the original GLB (below): finish must
+    # undo generateScaleUp only. (S1 applied 1/scaleUp to groom-only builds
+    # too, shrinking child gathered roots ~7.4 mm inside the skin.)
     if scale_up <= CHILD_SCALE_THRESHOLD:
-        return {"applied": False, "scaleUp": scale_up, "radii": radii, "avatarForGenerate": os.path.abspath(glb)}
+        return {"applied": False, "scaleUp": scale_up, "measuredScaleUp": scale_up,
+                "generateScaleUp": 1.0, "radii": radii, "avatarForGenerate": os.path.abspath(glb)}
     if groom_only:
         # Gathered (Blender) builds refuse a scaled GLB copy (measured: the
         # Blender body import disagrees with the scaled rig and tie
         # validation fails), while the same build on the original GLB
-        # succeeds. Generate on the original actor and let finish scale
-        # the groom back by 1/scaleUp instead.
+        # succeeds. Generate on the original actor in its own metres; the
+        # groom is already in original-head space, so finish applies no
+        # scale-back (generateScaleUp 1.0).
         return {"applied": False, "groomScaleOnly": True, "scaleUp": scale_up,
+                "measuredScaleUp": scale_up, "generateScaleUp": 1.0,
                 "radii": radii, "avatarForGenerate": os.path.abspath(glb)}
     os.makedirs(work, exist_ok=True)
     stem = os.path.splitext(os.path.basename(glb))[0]
@@ -226,6 +242,8 @@ def prepare(glb, work, groom_only=False):
     return {
         "applied": True,
         "scaleUp": scale_up,
+        "measuredScaleUp": scale_up,
+        "generateScaleUp": scale_up,
         "radii": radii,
         "scaledRadii": [float(v) for v in head2.radii],
         "avatarForGenerate": scaled,
@@ -236,12 +254,16 @@ def finish(args):
     out = args.out
     hair_path = os.path.join(out, "hair.cxrhair")
     data = open(hair_path, "rb").read()
-    applied = abs(args.scale_up - 1.0) > 1e-12 and args.scale_up > CHILD_SCALE_THRESHOLD
-    # run.ts only passes scaleUp>1.05 for scaled builds; a scaleUp <= 1.05
-    # means "no scaling was applied" and the bytes stay as generated.
-    if args.scale_up > CHILD_SCALE_THRESHOLD:
+    # --scale-up is the GENERATION scale (prepare.generateScaleUp): 1.0 when
+    # the generator built on the original GLB (adults, and gathered child
+    # builds), measuredScaleUp only for a scaled-copy build. Undo exactly
+    # that; anything else buries or floats the roots off the skin.
+    measured_scale_up = getattr(args, "measured_scale_up", None)
+    if measured_scale_up is None:
+        measured_scale_up = args.scale_up
+    applied = abs(args.scale_up - 1.0) > 1e-12
+    if applied:
         data = scale_cxrhair_bytes(data, 1.0 / args.scale_up)
-        applied = True
         with open(hair_path, "wb") as f:
             f.write(data)
     sha = hashlib.sha256(data).hexdigest()
@@ -261,7 +283,8 @@ def finish(args):
         "styleId": args.style_id,
         "colourHex": args.colour,
         "seed": manifest.get("seed"),
-        "headScaleUp": args.scale_up,
+        "headScaleUp": measured_scale_up,
+        "generationScaleUp": args.scale_up,
         "headScalingApplied": applied,
         "generatorCall": "tools/openclinxr/asset-pipeline/hair/hairbox/generate.py (as-is)",
     }
@@ -290,20 +313,12 @@ def finish(args):
     installed = False
     install_file = None
     if args.install == "true":
-        name = os.path.splitext(os.path.basename(orig))[0] + ".cxrhair"
-        install_path = os.path.join(os.path.dirname(orig), name)
-        with open(install_path, "wb") as f:
-            f.write(data)
-        index_path = os.path.join(os.path.dirname(orig), "strand-hair.json")
-        entries = json.load(open(index_path, encoding="utf-8")) if os.path.exists(index_path) else {}
-        installed_entry = dict(entry)
-        installed_entry["file"] = name
-        entries[os.path.basename(orig)] = installed_entry
-        with open(index_path, "w", encoding="utf-8") as f:
-            json.dump(entries, f, indent=2)
-            f.write("\n")
+        # The one install path (ship.install_groom): groom file plus index
+        # entry beside the GLB, colour included, in the shipped form.
+        ship.install_groom(orig, data, entry)
+        install_file = os.path.join(os.path.dirname(orig),
+                                    os.path.splitext(os.path.basename(orig))[0] + ".cxrhair")
         installed = True
-        install_file = install_path
 
     return {
         "bytes": len(data),
@@ -313,7 +328,9 @@ def finish(args):
         "headBone": bone,
         "installed": installed,
         "installFile": install_file,
-        "scaleUp": args.scale_up,
+        "scaleUp": measured_scale_up,
+        "measuredScaleUp": measured_scale_up,
+        "generationScaleUp": args.scale_up,
         "headScalingApplied": applied,
     }
 
@@ -328,7 +345,10 @@ def main():
     f = sub.add_parser("finish")
     f.add_argument("--glb", required=True)
     f.add_argument("--out", required=True)
-    f.add_argument("--scale-up", type=float, required=True)
+    f.add_argument("--scale-up", type=float, required=True,
+                   help="generation scale to undo (prepare.generateScaleUp)")
+    f.add_argument("--measured-scale-up", type=float, default=None,
+                   help="measured child/adult head ratio, recorded in the manifest")
     f.add_argument("--colour", required=True)
     f.add_argument("--install", choices=["true", "false"], required=True)
     f.add_argument("--style-id", required=True)

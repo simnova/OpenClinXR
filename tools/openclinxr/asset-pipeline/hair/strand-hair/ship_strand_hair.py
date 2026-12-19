@@ -352,6 +352,25 @@ def finish(data, triangles, frizz, passes, clearance=CLEARANCE, garment=None,
     return bytes(data), lifted
 
 
+def install_groom(glb, data, entry):
+    """The one install path: write `<actor>.cxrhair` beside the GLB and set
+    the actor's entry in the `strand-hair.json` beside it (file, colour,
+    headBone, headLocalToBone, source). Every installer (this tool's CLI,
+    the hair_generate station finish, evidence captures) goes through here,
+    so the groom file and its index entry — colour included — always land
+    together, in the shipped form the runtime loader reads."""
+    glb = pathlib.Path(glb)
+    name = glb.stem + ".cxrhair"
+    (glb.parent / name).write_bytes(data)
+    index = glb.parent / "strand-hair.json"
+    entries = json.loads(index.read_text()) if index.exists() else {}
+    installed = dict(entry)
+    installed["file"] = name
+    entries[glb.name] = installed
+    index.write_text(json.dumps(entries, indent=2) + "\n")
+    return {"file": name, "index": str(index)}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("groom", type=pathlib.Path)
@@ -368,18 +387,14 @@ def main():
     bone, bind, triangles = head_of(Glb(a.glb), head_to_model)
     data, lifted = finish((a.groom / "hair.cxrhair").read_bytes(), triangles, a.frizz, a.smooth, a.clearance)
     name = a.glb.stem + ".cxrhair"
-    (a.glb.parent / name).write_bytes(data)
-    index = a.glb.parent / "strand-hair.json"
-    entries = json.loads(index.read_text()) if index.exists() else {}
-    entries[a.glb.name] = {
+    install_groom(a.glb, data, {
         "file": name,
         "color": a.colour,
         "headBone": bone,
         "headLocalToBone": [round(float(x), 6) for x in (bind @ head_to_model).flatten()],
         "source": manifest["request"]["description"] if "short_cut.py" in manifest["request"]["description"]
         else f"hairbox (procedural, CPU) from the text request: {manifest['request']['description']}",
-    }
-    index.write_text(json.dumps(entries, indent=2) + "\n")
+    })
     print(json.dumps({"file": name, "bytes": len(data), "lifted_points": lifted}))
 
 
