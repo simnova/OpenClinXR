@@ -1,5 +1,7 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
+  "cacheMaxSize": "60GB",
+  "cacheMaxAge": "14d",
   "remoteCache": {
     "enabled": true
   },

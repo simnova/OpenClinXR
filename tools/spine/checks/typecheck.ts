@@ -25,6 +25,7 @@ export const typecheckCheck: Check = {
   name: "typecheck",
   risk: "A change in one package breaks another package that uses it.",
   run: async () => {
+    const turboCacheDir = process.env["TURBO_CACHE_DIR"] || `${process.env["HOME"] ?? ""}/.cache/openclinxr/turbo`;
     const base = affectedBase();
     if (base !== undefined && !touchesRootConfig(changedFilesSince(base))) {
       console.log(`typecheck: SPINE_AFFECTED_BASE=${base}; running packages:typecheck:affected`);
@@ -34,7 +35,7 @@ export const typecheckCheck: Check = {
           TURBO_TELEMETRY_DISABLED: "1",
           DO_NOT_TRACK: "1",
           TURBO_SCM_BASE: base,
-          TURBO_CACHE_DIR: `${process.env["HOME"] ?? ""}/.cache/openclinxr/turbo`,
+          TURBO_CACHE_DIR: turboCacheDir,
         },
       });
       if (affected.code !== 0) fail(`packages:typecheck:affected exited ${affected.code}\n${tailOf(affected.output)}`);
@@ -49,7 +50,7 @@ export const typecheckCheck: Check = {
         env: {
           TURBO_TELEMETRY_DISABLED: "1",
           DO_NOT_TRACK: "1",
-          TURBO_CACHE_DIR: `${process.env["HOME"] ?? ""}/.cache/openclinxr/turbo`,
+          TURBO_CACHE_DIR: turboCacheDir,
         },
       },
     );
