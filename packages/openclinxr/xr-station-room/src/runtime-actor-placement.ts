@@ -169,6 +169,12 @@ export function resolveRuntimeActorPlacement(input: {
   } else {
     delete result.supportInstanceId;
   }
+  // The exam table's long axis is Z while a supine body's axis is X: turn the
+  // placeholder body along the table (head −X local → −Z world, the pillow
+  // end) unless the case authored its own heading.
+  if (roomSupport?.supportInstanceId?.endsWith(":exam_surface") && placement?.headingRadians === undefined) {
+    result.headingRadians = -Math.PI / 2;
+  }
   return result;
 }
 

@@ -54,6 +54,9 @@ describe("authored placeholder patient rests on the room's own surface (U7c)", (
     expect(placed.position.x).toBeCloseTo(0.15, 6); expect(placed.position.z).toBeCloseTo(-0.9, 6);
     expect(placed.supportAcceptance?.requiredSupportInstanceId).toBe("primary_care_clinic_room_v1:exam_surface");
     expect(placed.supportAcceptance?.accepted).toBe(true);
+    // The exam table's long axis is Z; the supine body's axis is X, so the
+    // heading turns it along the table instead of across its width.
+    expect(placed.headingRadians).toBeCloseTo(-Math.PI / 2, 6);
   });
 
   it("offset-stretcher room: supine on that room's stretcher slot position", () => {

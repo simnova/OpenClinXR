@@ -254,13 +254,38 @@ export function deriveInteriorPreviewCamera(input: {
     x >= xMinClear && x <= xMaxClear && z >= zMinClear && z <= zMaxClear;
 
   type EyeCandidate = { readonly x: number; readonly z: number };
-  const doorwayAccepted: EyeCandidate[] = [];
-  for (const candidateX of candidateXs) {
-    if (!withinWallClearance(candidateX, eyeZ)) continue;
-    const origin: Vec3Tuple = [candidateX, eyeY, eyeZ];
-    if (lookRayHitsDoorLeaf(origin, look, doorBoxes)) continue;
-    doorwayAccepted.push({ x: candidateX, z: eyeZ });
-  }
+  // U7c: centre-ray clearance alone let the chosen eye stand beside the door
+  // leaf with the leaf covering half the patient (measured in the primary
+  // care room: centre ray misses the leaf by 6 cm, far-corner ray crosses
+  // it). Prefer eyes clear to every cast-box corner; fall back to centre-only
+  // clearance when no eye is fully clear, so the pool is never worse than
+  // the pre-existing selector.
+  const castCorners: readonly Vec3Tuple[] = [
+    [castBox.min.x, castBox.min.y, castBox.min.z],
+    [castBox.min.x, castBox.min.y, castBox.max.z],
+    [castBox.min.x, castBox.max.y, castBox.min.z],
+    [castBox.min.x, castBox.max.y, castBox.max.z],
+    [castBox.max.x, castBox.min.y, castBox.min.z],
+    [castBox.max.x, castBox.min.y, castBox.max.z],
+    [castBox.max.x, castBox.max.y, castBox.min.z],
+    [castBox.max.x, castBox.max.y, castBox.max.z],
+  ];
+  const rowCandidates = (zs: readonly number[]): { centreAccepted: EyeCandidate[]; cornersAccepted: EyeCandidate[] } => {
+    const centreAccepted: EyeCandidate[] = [];
+    const cornersAccepted: EyeCandidate[] = [];
+    for (const candidateZ of zs) {
+      for (const candidateX of candidateXs) {
+        if (!withinWallClearance(candidateX, candidateZ)) continue;
+        const origin: Vec3Tuple = [candidateX, eyeY, candidateZ];
+        if (lookRayHitsDoorLeaf(origin, look, doorBoxes)) continue;
+        centreAccepted.push({ x: candidateX, z: candidateZ });
+        if (castCorners.every((corner) => !lookRayHitsDoorLeaf(origin, corner, doorBoxes))) {
+          cornersAccepted.push({ x: candidateX, z: candidateZ });
+        }
+      }
+    }
+    return { centreAccepted, cornersAccepted };
+  };
 
   const pickFarthestFromActors = (
     pool: readonly EyeCandidate[],
@@ -278,7 +303,8 @@ export function deriveInteriorPreviewCamera(input: {
     return { x: best.x, z: best.z, score: bestScore };
   };
 
-  let chosen = pickFarthestFromActors(doorwayAccepted);
+  const doorway = rowCandidates([eyeZ]);
+  let chosen = pickFarthestFromActors(doorway.cornersAccepted) ?? pickFarthestFromActors(doorway.centreAccepted);
   if (chosen === null) {
     const zBack = zMinClear;
     const zMid = (eyeZ + zBack) / 2;
@@ -287,18 +313,9 @@ export function deriveInteriorPreviewCamera(input: {
       zMid,
       (zMid + zBack) / 2,
       zBack,
-    ];
-    const deeperAccepted: EyeCandidate[] = [];
-    for (const candidateZ of deeperZs) {
-      if (!(candidateZ < eyeZ) || !Number.isFinite(candidateZ)) continue;
-      for (const candidateX of candidateXs) {
-        if (!withinWallClearance(candidateX, candidateZ)) continue;
-        const origin: Vec3Tuple = [candidateX, eyeY, candidateZ];
-        if (lookRayHitsDoorLeaf(origin, look, doorBoxes)) continue;
-        deeperAccepted.push({ x: candidateX, z: candidateZ });
-      }
-    }
-    chosen = pickFarthestFromActors(deeperAccepted);
+    ].filter((candidateZ) => candidateZ < eyeZ && Number.isFinite(candidateZ));
+    const deeper = rowCandidates(deeperZs);
+    chosen = pickFarthestFromActors(deeper.cornersAccepted) ?? pickFarthestFromActors(deeper.centreAccepted);
   }
 
   if (chosen === null) return null;
