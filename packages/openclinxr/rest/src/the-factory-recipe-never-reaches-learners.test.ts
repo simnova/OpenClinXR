@@ -32,6 +32,17 @@ function sentinelCase(): Scenario {
     factoryRecipe: {
       version: 1,
       picks: [{ targetId: "room", stepId: "room_chain", param: "seed", value: SENTINEL, source: "person", kept: true }],
+      // F2: the recorded draft (model, picks as given) is authoring record too.
+      drafts: [
+        {
+          seed: SENTINEL,
+          model: "sentinel-model",
+          templateVersion: "recipe-draft-v1",
+          inputIdentity: SENTINEL,
+          catalogIdentity: SENTINEL,
+          picks: [{ targetId: "room", stepId: "room_chain", param: "seed", value: SENTINEL }],
+        },
+      ],
     },
   } as Scenario;
 }
