@@ -479,6 +479,11 @@ function hairStyleFitsAgeBand(
     : PATIENT_HAIR_STYLE_OPTIONS.some((option) => option.value === style);
 }
 
+/** True when a height can be stored for this age; unknown ages accept any height. */
+export function heightFitsAge(heightCm: number, age: number | undefined): boolean {
+  return heightFitsAgeBand(heightCm, appearanceAgeBand(age));
+}
+
 function heightFitsAgeBand(heightCm: number, band: AppearanceAgeBand): boolean {
   if (band === "unknown") {
     return true;

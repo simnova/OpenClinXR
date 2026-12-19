@@ -25,6 +25,7 @@ import {
   fillAppearanceAnswersFromSeed,
   generateNewCaseScenarioId,
   goodPerformanceLinesOf,
+  heightFitsAge,
   listMissingNewCaseRequirements,
   NEW_CASE_PLACEHOLDER_PATIENT_NAME,
   NEW_CASE_PLACEHOLDER_TITLE,
@@ -456,6 +457,8 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
   const [loadedScenario, setLoadedScenario] = useState<Scenario | null>(() => initialScenario ?? null);
   // Monotonic token: a slow response for an earlier choice must never
   // replace a later one.
+  // The age before the author started typing; null when no age edit is open.
+  const ageBeforeEditRef = useRef<{ age: number | undefined } | null>(null);
   const openSequenceRef = useRef(0);
   // Monotonic token for saved-case list requests: a list that started before
   // a save must never replace the list fetched after that save.
@@ -628,8 +631,19 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
   // U9b item 2: the age alone decides child or adult. Crossing the border
   // (or adding an age) clears plain answers that no longer fit; sex and
   // build plain answers stay and their stored tokens are re-derived at save.
-  const updateAge = (nextAge: number | undefined) => {
-    const reconciled = reconcileAppearanceForAgeChange(answers.age, nextAge, {
+  // Runs when the author leaves the field: while 62 is retyped as 61 the
+  // field passes through 6, which must not clear an adult's answers.
+  const typeAge = (nextAge: number | undefined) => {
+    ageBeforeEditRef.current ??= { age: answers.age };
+    update({ age: nextAge });
+  };
+  const settleAge = () => {
+    const before = ageBeforeEditRef.current;
+    if (before === null) {
+      return;
+    }
+    ageBeforeEditRef.current = null;
+    const reconciled = reconcileAppearanceForAgeChange(before.age, answers.age, {
       sex: answers.appearanceSex,
       build: answers.appearanceBuild,
       skinTone: answers.skinTone,
@@ -648,7 +662,6 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
     const fitted = reconciled.appearance;
     setAnswers((current) => ({
       ...current,
-      age: nextAge,
       appearanceSex: fitted.sex,
       appearanceBuild: fitted.build,
       skinTone: fitted.skinTone,
@@ -1125,7 +1138,8 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
                   min={0}
                   max={130}
                   value={answers.age ?? null}
-                  onChange={(value) => updateAge(typeof value === "number" ? value : undefined)}
+                  onChange={(value) => typeAge(typeof value === "number" ? value : undefined)}
+                  onBlur={settleAge}
                   placeholder="Age in years, if it matters for this case"
                   style={{ width: "100%", maxWidth: 320 }}
                 />
@@ -1304,6 +1318,11 @@ export function NewCaseFlow({ apiClient, initialScenario }: NewCaseFlowProps): R
                       placeholder="Height in centimetres"
                       style={{ width: "100%" }}
                     />
+                    {answers.heightCm !== undefined && !heightFitsAge(answers.heightCm, answers.age) ? (
+                      <Typography.Text type="warning" role="status" className="new-case-help">
+                        This height does not fit the age, so it will not be saved.
+                      </Typography.Text>
+                    ) : null}
                   </div>
 
                   <div className="new-case-field">

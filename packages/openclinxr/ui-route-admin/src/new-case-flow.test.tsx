@@ -980,7 +980,16 @@ describe("NewCaseFlow", () => {
 
     // 62 -> 8: sex and build plain answers stay; clothes, height, skin tone
     // and the adult bob no longer fit a child and are cleared.
+    // Retyping passes through "6": nothing is cleared until the field is left.
+    fireEvent.change(screen.getByLabelText("Age"), { target: { value: "6" } });
+    fireEvent.change(screen.getByLabelText("Age"), { target: { value: "61" } });
+    fireEvent.blur(screen.getByLabelText("Age"));
+    expect(screen.queryByText("Some answers were cleared because the age changed.")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Height")).toHaveValue("168");
+    expect(screen.getByLabelText("Clothes").closest(".ant-select")).toHaveTextContent("hospital gown");
+
     fireEvent.change(screen.getByLabelText("Age"), { target: { value: "8" } });
+    fireEvent.blur(screen.getByLabelText("Age"));
     expect(screen.getByText("Some answers were cleared because the age changed.")).toBeInTheDocument();
     expect(screen.getByLabelText("Sex").closest(".ant-select")).toHaveTextContent("Female");
     expect(screen.getByLabelText("Build").closest(".ant-select")).toHaveTextContent("Average");
@@ -991,10 +1000,17 @@ describe("NewCaseFlow", () => {
     fireEvent.change(screen.getByLabelText("Height"), { target: { value: "125" } });
     await selectAppearanceOption("Clothes", /exam t-shirt/);
     fireEvent.change(screen.getByLabelText("Age"), { target: { value: "62" } });
+    fireEvent.blur(screen.getByLabelText("Age"));
     expect(screen.getByText("Some answers were cleared because the age changed.")).toBeInTheDocument();
     expect(screen.getByLabelText("Sex").closest(".ant-select")).toHaveTextContent("Female");
     expect(screen.getByLabelText("Height")).toHaveValue("");
     expect(screen.getByLabelText("Clothes").closest(".ant-select")).not.toHaveTextContent("exam t-shirt");
+
+    // A height that cannot be saved for this age says so instead of vanishing.
+    fireEvent.change(screen.getByLabelText("Height"), { target: { value: "125" } });
+    expect(screen.getByText("This height does not fit the age, so it will not be saved.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Height"), { target: { value: "170" } });
+    expect(screen.queryByText(/does not fit the age/)).not.toBeInTheDocument();
   }, 60_000);
 
   it("remembers every field the button picked this session, and a hand change leaves the list (U9b)", async () => {
