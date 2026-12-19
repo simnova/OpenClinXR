@@ -2,6 +2,7 @@ import {
   Bone,
   BufferGeometry,
   Float32BufferAttribute,
+  Matrix4,
   MeshBasicMaterial,
   Object3D,
   Skeleton,
@@ -241,6 +242,71 @@ describe("strand hair body capsule fitting", () => {
     const bindings = fitStrandHairBodyCapsules([mesh]);
     expect(bindings.some((b) => b.anchor !== undefined)).toBe(false);
     expect(resolveStrandHairCapsuleSegments(bones).some((s) => s.start === "spine03")).toBe(false);
+  });
+
+  it("fits capsule radii in hair-local units independent of actor scale at fit time (H9)", () => {
+    // Recorded H9 fan: the fit ran while the actor root was still at native
+    // scale (~12x placed scale), so world-unit radii were later divided by
+    // the placed hair scale (~1) and teleported hair ~1 m off the scalp.
+    const { mesh, root } = upperBackRig({ descending: true, posterior: 0.07 });
+    root.scale.setScalar(12);
+    root.updateMatrixWorld(true);
+    const bindings = fitStrandHairBodyCapsules([mesh]);
+    expect(bindings.length).toBeGreaterThan(0);
+    root.scale.setScalar(1);
+    root.updateMatrixWorld(true);
+    const hair = new Object3D();
+    root.add(hair);
+    root.updateMatrixWorld(true);
+    const packed = createStrandHairCapsuleProvider(bindings, hair)();
+    const radii = bindings.map((_, i) => packed[i * STRAND_HAIR_CAPSULE_STRIDE + 6] as number);
+    // Same actor-local radii as a scale-1 fit (transverse 0.08, neck ring 0.03).
+    for (const radius of radii) expect(radius).toBeLessThan(0.15);
+    expect(transverseOf(bindings).radius).toBeCloseTo(0.08, 2);
+  });
+
+  it("fits capsule radii through the groom-to-bone scale when placement scaling is pending (H9)", () => {
+    const { mesh, root } = upperBackRig({ descending: true, posterior: 0.07 });
+    root.scale.setScalar(12);
+    root.updateMatrixWorld(true);
+    const groomToBone = new Matrix4().makeScale(0.5, 0.5, 0.5);
+    const bindings = fitStrandHairBodyCapsules([mesh], groomToBone);
+    expect(bindings.length).toBeGreaterThan(0);
+    root.scale.setScalar(1);
+    root.updateMatrixWorld(true);
+    const hair = new Object3D();
+    hair.matrixAutoUpdate = false;
+    hair.matrix.copy(groomToBone);
+    root.add(hair);
+    root.updateMatrixWorld(true);
+    const packed = createStrandHairCapsuleProvider(bindings, hair)();
+    const radii = bindings.map((_, i) => packed[i * STRAND_HAIR_CAPSULE_STRIDE + 6] as number);
+    // Hair-world scale at fit is 12*0.5=6, so hair-local radii double the
+    // scale-1 fit values (transverse 0.08 -> 0.16) instead of scaling ~12x.
+    expect(transverseOf(bindings).radius).toBeCloseTo(0.16, 2);
+    for (const radius of radii) expect(radius).toBeLessThan(0.3);
+  });
+
+  it("fits from current bone matrices even when placement scaling left them stale (H9)", () => {
+    // Skeleton.update() reads bone.matrixWorld as-is; if placement changed
+    // the actor root after the bones were last updated, a fit that does not
+    // force-update bones mixes stale skinned points with current endpoints.
+    const { mesh, root } = upperBackRig({ descending: true, posterior: 0.07 });
+    root.scale.setScalar(12);
+    root.updateMatrixWorld(true);
+    mesh.skeleton.update();
+    // Placement scale lands on the root only; bone matrices stay at 12x.
+    root.scale.setScalar(1);
+    const bindings = fitStrandHairBodyCapsules([mesh]);
+    expect(bindings.length).toBeGreaterThan(0);
+    root.updateMatrixWorld(true);
+    const hair = new Object3D();
+    root.add(hair);
+    root.updateMatrixWorld(true);
+    const packed = createStrandHairCapsuleProvider(bindings, hair)();
+    const radii = bindings.map((_, i) => packed[i * STRAND_HAIR_CAPSULE_STRIDE + 6] as number);
+    for (const radius of radii) expect(radius).toBeLessThan(0.15);
+    expect(transverseOf(bindings).radius).toBeCloseTo(0.08, 2);
   });
 
   it("serializes current bone endpoints into hair-local coordinates", () => {

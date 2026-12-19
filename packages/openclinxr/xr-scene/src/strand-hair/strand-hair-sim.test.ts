@@ -653,6 +653,68 @@ describe("StrandHairSim", () => {
     expect(settled.worst).toBeLessThan(0.004);
   });
 
+  it("guard resets to the rest pose when mis-scaled capsules teleport points (H9 recorded inputs)", () => {
+    // Recorded H9 fan session (ward scene, background nurse): capsule radii
+    // fitted ~12-22x too large (1.078 m neck radius vs 0.0685 m normally)
+    // because the fit ran before actor placement scaling. Packed below in
+    // the shader/sim order [Ax,Ay,Az,radius,Bx,By,Bz] as recorded from the
+    // live uniforms; converted here to sim order [Ax,Ay,Az,Bx,By,Bz,radius].
+    const recorded = [
+      -0.00013, -0.16657, -0.05697, 1.078, -0.0001, -0.05956, -0.00662,
+      0.03578, -0.23933, -0.05496, 0.95624, 0.16764, -0.23727, -0.10903,
+      0.16764, -0.23727, -0.10903, 1.29252, 0.2248, -0.47201, -0.21393,
+      -0.00965, -0.24499, -0.03833, 1.01049, -0.14209, -0.27584, 0.00436,
+      -0.14209, -0.27584, 0.00436, 1.06855, -0.20034, -0.52495, -0.05829,
+    ];
+    const capsules = new Float32Array(recorded.length);
+    for (let i = 0; i < recorded.length; i += 7) {
+      capsules[i] = recorded[i] as number;
+      capsules[i + 1] = recorded[i + 1] as number;
+      capsules[i + 2] = recorded[i + 2] as number;
+      capsules[i + 3] = recorded[i + 4] as number;
+      capsules[i + 4] = recorded[i + 5] as number;
+      capsules[i + 5] = recorded[i + 6] as number;
+      capsules[i + 6] = recorded[i + 3] as number;
+    }
+    const data = simData();
+    const arcs: number[] = [];
+    for (let g = 0; g < G; g++) {
+      let arc = 0;
+      for (let i = 1; i < P; i++) {
+        const b = (g * P + i) * 4;
+        arc += Math.hypot(
+          (data.guides[b] as number) - (data.guides[b - 4] as number),
+          (data.guides[b + 1] as number) - (data.guides[b - 3] as number),
+          (data.guides[b + 2] as number) - (data.guides[b - 2] as number));
+      }
+      arcs.push(arc);
+    }
+    const sim = new StrandHairSim(data, { wind: 0, gravity: true });
+    const head = new Matrix4();
+    // Recorded sequence shape: dt=0 steps while the capture clock is frozen,
+    // then the first real 1/60 step at 90 Hz (L0) — the fan frame.
+    sim.step(head, 0, 0);
+    sim.reset();
+    const out = new Float32Array(G * P * 4);
+    for (let f = 1; f <= 30; f++) {
+      sim.step(head, 1 / 60, f / 60, capsules, 90);
+      sim.writeHeadLocal(out);
+      for (let g = 0; g < G; g++) {
+        const r0 = g * P * 4;
+        for (let i = 0; i < P; i++) {
+          const b = r0 + i * 4;
+          expect([out[b], out[b + 1], out[b + 2]].every(Number.isFinite)).toBe(true);
+          const dist = Math.hypot(
+            (out[b] as number) - (out[r0] as number),
+            (out[b + 1] as number) - (out[r0 + 1] as number),
+            (out[b + 2] as number) - (out[r0 + 2] as number));
+          expect(dist).toBeLessThanOrEqual(1.5 * (arcs[g] as number) + 1e-9);
+        }
+      }
+    }
+    expect(sim.guardResetCount).toBeGreaterThan(0);
+  });
+
   it("bench: logs one 60 Hz step with 600 guides of 32 points", () => {
     const g = 600;
     const p = 32;

@@ -900,6 +900,7 @@ describe("createStrandHair advanced shading (A26 S1/S2)", () => {
     expect(d.lodForcedFullDetail).toBe(true);
     expect(d.opticalDepthGrid.odMean).toBeGreaterThanOrEqual(0);
     expect((hair.object.userData as { strandHairDiagnostics?: unknown }).strandHairDiagnostics).toBeDefined();
+    expect(d.guardResets).toBe(0);
     hair.dispose();
   });
 

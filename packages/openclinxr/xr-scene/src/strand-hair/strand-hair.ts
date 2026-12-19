@@ -174,6 +174,8 @@ export type StrandHairDiagnostics = {
   resolvedFrame: ResolvedHairFrameInfo | null;
   /** A33 B2: shared optical-depth evaluator step fraction (of the 5mm cell). */
   sharedOdStepFraction: number;
+  /** H9: sim guard resets (bad point forced a rest-pose reset); capture tools read this. */
+  guardResets: number;
 };
 
 export type StrandHairOptions = {
@@ -1919,6 +1921,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
     transportFrame: null,
     transportBoundaryAxes: null,
     sharedOdStepFraction: SHARED_OD_STEP_FRACTION,
+    guardResets: 0,
   };
   group.userData["strandHairDiagnostics"] = diag;
 
@@ -2639,6 +2642,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
   const api: StrandHair = {
     object: group,
     update(camera, renderer, dt, time) {
+      diag.guardResets = motion.guardResetCount();
       group.updateWorldMatrix(true, false);
       camW.setFromMatrixPosition(camera.matrixWorld);
       group.matrixWorld.decompose(boundW, tmpQ, tmpS);
@@ -2875,6 +2879,7 @@ export function createStrandHair(data: StrandHairData, options: StrandHairOption
       textureIsRest = false;
     },
     diagnostics() {
+      diag.guardResets = motion.guardResetCount();
       currentGuideSha1();
       return { ...diag, pigment: diag.pigment ? { ...diag.pigment } : null, opticalDepthGrid: { ...diag.opticalDepthGrid }, densityGrid: { ...diag.densityGrid, min: [...diag.densityGrid.min] as [number, number, number] } };
     },

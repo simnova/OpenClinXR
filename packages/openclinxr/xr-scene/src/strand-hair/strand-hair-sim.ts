@@ -163,6 +163,8 @@ export class StrandHairSim {
   readonly restHeadLocal: Float32Array;
   gravity: boolean;
   wind: number;
+  /** H9 guard: times a bad point (non-finite, or beyond 1.5x its guide's rest arc) forced a rest-pose reset. */
+  guardResetCount = 0;
 
   private readonly pos: Float64Array;
   private readonly prev: Float64Array;
@@ -173,6 +175,7 @@ export class StrandHairSim {
   private readonly contact: Uint8Array;
   private readonly pin: Uint8Array;
   private readonly reach: Float64Array;
+  private readonly arcLen: Float64Array;
   private readonly preload: Float64Array;
   private readonly rest: Float32Array;
   private readonly base: Float32Array;
@@ -227,6 +230,7 @@ export class StrandHairSim {
     this.contact = new Uint8Array(g * p);
     this.pin = new Uint8Array(g * p);
     this.reach = new Float64Array(g * p);
+    this.arcLen = new Float64Array(g);
     for (let guide = 0; guide < g; guide++) {
       for (let i = 0; i < p; i++) {
         const w = this.data.guides[(guide * p + i) * 4 + 3] as number;
@@ -241,6 +245,7 @@ export class StrandHairSim {
         );
         this.reach[guide * p + i] = (this.reach[guide * p + i - 1] as number) + step * SWING;
       }
+      this.arcLen[guide] = p > 1 ? (this.reach[guide * p + p - 1] as number) / SWING : 0;
     }
     if (source.skull) {
       const c = source.skull.centre;
@@ -525,6 +530,44 @@ export class StrandHairSim {
   }
 
   /**
+   * H9 guard: a point that is not finite, or farther than 1.5x its guide's
+   * rest arc from the guide root, means the solve left the groom's reachable
+   * volume (e.g. a mis-scaled capsule teleported it). Reset the whole system
+   * to its rest pose at the current head matrix and count the reset so
+   * capture tooling can read it (via diagnostics guardResets).
+   */
+  private guardCheck(): void {
+    const g = this.simGuideCount;
+    const p = this.simPointsPerGuide;
+    let bad = false;
+    for (let guide = 0; guide < g && !bad; guide++) {
+      const root = guide * p * 3;
+      const rx = this.pos[root] as number;
+      const ry = this.pos[root + 1] as number;
+      const rz = this.pos[root + 2] as number;
+      const arc = this.arcLen[guide] as number;
+      const limit2 = arc > 0 ? (1.5 * arc) * (1.5 * arc) : 0;
+      for (let i = 0; i < p; i++) {
+        const s = (guide * p + i) * 3;
+        const x = this.pos[s] as number;
+        const y = this.pos[s + 1] as number;
+        const z = this.pos[s + 2] as number;
+        if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) { bad = true; break; }
+        if (arc > 0 && i > 0) {
+          const dx = x - rx;
+          const dy = y - ry;
+          const dz = z - rz;
+          if (dx * dx + dy * dy + dz * dz > limit2) { bad = true; break; }
+        }
+      }
+    }
+    if (bad) {
+      this.pose(this.headCurr.elements);
+      this.guardResetCount++;
+    }
+  }
+
+  /**
    * Advance the guides under head motion at the requested fixed rate, at most 4 substeps.
    * Head matrices are interpolated across substeps so fast turns stay smooth.
    */
@@ -563,6 +606,7 @@ export class StrandHairSim {
         capsules,
       );
     }
+    this.guardCheck();
     this.headInv.copy(this.headCurr).invert();
   }
 
@@ -571,6 +615,7 @@ export class StrandHairSim {
    * needs w to exempt pinned scalp sections from body-capsule projection;
    * overwriting it with 1 made every simulated point fully free). */
   writeHeadLocal(out: Float32Array): void {
+    this.guardCheck();
     const e = this.headInv.elements;
     const sg = this.simGuideCount;
     const sp = this.simPointsPerGuide;

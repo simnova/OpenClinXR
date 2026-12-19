@@ -30,6 +30,8 @@ export interface StrandHairMotion {
     substepHz: number,
     capsules?: Float32Array,
   ): void;
+  /** H9: sim guard resets so far (bad points forced a rest-pose reset). */
+  guardResetCount(): number;
   dispose(): void;
 }
 
@@ -64,6 +66,7 @@ export function createStrandHairMotion(data: StrandHairData, publish: (positions
         runStep(sim, head.clone(), step);
         publish(out);
       },
+      guardResetCount() { return sim.guardResetCount; },
       dispose() { /* nothing to stop */ },
     };
   }
@@ -73,8 +76,18 @@ export function createStrandHairMotion(data: StrandHairData, publish: (positions
   let waited = 0;
   let restartPending = false;
   let stale = false;
-  worker.onmessage = (event: MessageEvent<Float32Array<ArrayBuffer>>) => {
-    free = event.data;
+  let guardResets = 0;
+  worker.onmessage = (event: MessageEvent<unknown>) => {
+    const payload = event.data;
+    if (payload instanceof Float32Array) {
+      free = payload as Float32Array<ArrayBuffer>;
+    } else if (payload && typeof payload === "object" && "out" in payload) {
+      const reply = payload as { out: Float32Array<ArrayBuffer>; guardResets?: number };
+      free = reply.out;
+      if (typeof reply.guardResets === "number") guardResets = reply.guardResets;
+    } else {
+      return;
+    }
     if (!stale) publish(free);
     stale = false;
   };
@@ -97,6 +110,7 @@ export function createStrandHairMotion(data: StrandHairData, publish: (positions
       waited = 0;
       restartPending = false;
     },
+    guardResetCount() { return guardResets; },
     dispose() { worker.terminate(); },
   };
 }

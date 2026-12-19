@@ -74,6 +74,39 @@ describe("createStrandHairMotion", () => {
     motion.dispose();
   });
 
+  it("counts guard resets from the in-place sim (H9)", () => {
+    vi.stubGlobal("Worker", undefined);
+    const publish = vi.fn();
+    const motion = createStrandHairMotion(data, publish);
+    // A 1.078 m radius capsule on the guide axis (recorded H9 fan scale):
+    // the single free point is teleported ~1 m from its root, past 1.5x its
+    // 0.05 m rest arc, so the sim guard must reset and count it.
+    const capsules = new Float32Array([0, -1, 0, 0, 1, 0, 1.078]);
+    const head = new Matrix4();
+    motion.step(head, 1 / 60, 1 / 60, false, true, 90, capsules);
+    expect(motion.guardResetCount()).toBeGreaterThan(0);
+    const published = publish.mock.calls.at(-1)?.[0] as Float32Array;
+    expect(Array.from(published).every(Number.isFinite)).toBe(true);
+    const rootDist = Math.hypot(published[4]! - published[0]!, published[5]! - published[1]!, published[6]! - published[2]!);
+    expect(rootDist).toBeLessThanOrEqual(1.5 * 0.05 + 1e-6);
+    motion.dispose();
+  });
+
+  it("carries the guard count back from worker replies (H9)", () => {
+    vi.stubGlobal("Worker", SlowWorker);
+    vi.stubGlobal("location", { search: "" });
+    const publish = vi.fn();
+    const motion = createStrandHairMotion(data, publish);
+    const head = new Matrix4();
+    motion.step(head, 0.01, 0.01, false, true, 60);
+    const worker = SlowWorker.last;
+    const out = new Float32Array(data.guideCount * data.pointsPerGuide * 4);
+    worker.onmessage?.({ data: { out, guardResets: 3 } } as never);
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(motion.guardResetCount()).toBe(3);
+    motion.dispose();
+  });
+
   it("steps synchronously under the deterministic-capture flag even with Worker defined", () => {
     const instances: SlowWorker[] = [];
     class CountingWorker extends SlowWorker {

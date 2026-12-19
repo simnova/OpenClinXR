@@ -7,7 +7,13 @@ export const STRAND_HAIR_CAPSULE_STRIDE = 7;
 export type StrandHairCapsuleBinding = {
   start: Bone;
   end: Bone;
-  /** Radius in actor world units at fit time. */
+  /**
+   * Radius in hair-local (groom) units. Fitted from world-space skin
+   * distances, divided by the hair frame's world scale measured at the
+   * same fit moment, so it stays correct whichever order actor placement
+   * scaling and hair attach happen in (H9: a fit that ran at native actor
+   * scale before placement stored ~1 m radii that later exploded the sim).
+   */
   radius: number;
   names: readonly [string, string];
   /**
@@ -313,12 +319,43 @@ function fitTransverseUpperBack(
  * Fit collision radii from the actor's live skinned surface. A segment with no
  * meaningful skin sample is omitted; there is deliberately no guessed radius.
  */
-export function fitStrandHairBodyCapsules(meshes: readonly SkinnedMesh[]): StrandHairCapsuleBinding[] {
+export function fitStrandHairBodyCapsules(
+  meshes: readonly SkinnedMesh[],
+  groomToBone?: Matrix4,
+): StrandHairCapsuleBinding[] {
   const primary = meshes.find((mesh) => mesh.skeleton.bones.length > 0);
   if (!primary) return [];
   for (const mesh of meshes) {
     mesh.updateWorldMatrix(true, false);
+    // Attached-mode SkinnedMesh refreshes bindMatrixInverse only inside its
+    // recursive updateMatrixWorld(), which a render may not have run since
+    // placement changed the actor root. getVertexPosition() uses that stale
+    // inverse, scaling every fitted distance by the placement ratio (H9 fan:
+    // ~1 m radii). Force the recursive update so bindMatrixInverse, bone
+    // matrices and mesh world all describe the same fit moment.
+    mesh.updateMatrixWorld(true);
+    // Skeleton.update() reads bone.matrixWorld as-is (three does not refresh
+    // it there), and bones may sit outside the mesh subtree, so force every
+    // bone current too before measuring.
+    for (const bone of mesh.skeleton.bones) bone.updateWorldMatrix(true, false);
     mesh.skeleton.update();
+  }
+  // Hair-local units for fitted radii: the hair frame's world scale at this
+  // same fit moment (head bone world * groom-to-bone, or the head bone alone
+  // when no groom transform is supplied). Dividing fit-time world radii by
+  // it makes the stored radius independent of any actor root scaling that
+  // placement applies before or after attach (H9).
+  let hairScaleAtFit = 1;
+  const headBone = exact(primary.skeleton.bones, ["head", "head.x", "mixamorigHead"]);
+  if (headBone) {
+    headBone.updateWorldMatrix(true, false);
+    const hairFit = groomToBone
+      ? headBone.matrixWorld.clone().multiply(groomToBone)
+      : headBone.matrixWorld;
+    const fitScale = new Vector3();
+    hairFit.decompose(new Vector3(), new Quaternion(), fitScale);
+    const avg = (Math.abs(fitScale.x) + Math.abs(fitScale.y) + Math.abs(fitScale.z)) / 3;
+    if (avg > 0 && Number.isFinite(avg)) hairScaleAtFit = avg;
   }
   const segments = resolveStrandHairCapsuleSegments(primary.skeleton.bones);
   const worldA = new Vector3();
@@ -365,10 +402,11 @@ export function fitStrandHairBodyCapsules(meshes: readonly SkinnedMesh[]): Stran
     if (!(radius > 0) || !Number.isFinite(radius)) continue;
     fitted.push({ start, end, radius, names: [segment.start, segment.end] });
   }
+  for (const binding of fitted) binding.radius /= hairScaleAtFit;
   return fitted.slice(0, 6);
 }
 
-/** Bind fitted world-space capsules to a hair object and serialize them head-local each frame. */
+/** Bind fitted capsules (hair-local radii) to a hair object and serialize them head-local each frame. */
 export function createStrandHairCapsuleProvider(
   bindings: readonly StrandHairCapsuleBinding[], hairObject: Object3D, clearance = 0,
 ): StrandHairCapsuleProvider {
@@ -376,14 +414,13 @@ export function createStrandHairCapsuleProvider(
   const inverse = new Matrix4();
   const start = new Vector3();
   const end = new Vector3();
-  const scale = new Vector3();
-  const rotation = new Quaternion();
-  const translation = new Vector3();
   return () => {
     hairObject.updateWorldMatrix(true, false);
     inverse.copy(hairObject.matrixWorld).invert();
-    hairObject.matrixWorld.decompose(translation, rotation, scale);
-    const worldPerLocal = (Math.abs(scale.x) + Math.abs(scale.y) + Math.abs(scale.z)) / 3 || 1;
+    // Binding radii are hair-local units (converted at fit time), and
+    // hair-local coordinates are invariant to actor root scaling, so no
+    // per-frame scale division: dividing by the current world scale was
+    // the H9 fan (fit at native scale, placed at ~1x, radius stayed ~1 m).
     for (let i = 0; i < bindings.length; i++) {
       const binding = bindings[i] as StrandHairCapsuleBinding;
       if (binding.anchor && binding.startOffset && binding.endOffset) {
@@ -404,7 +441,7 @@ export function createStrandHairCapsuleProvider(
       packed[offset + 3] = end.x;
       packed[offset + 4] = end.y;
       packed[offset + 5] = end.z;
-      packed[offset + 6] = binding.radius / worldPerLocal + clearance;
+      packed[offset + 6] = binding.radius + clearance;
     }
     return packed;
   };

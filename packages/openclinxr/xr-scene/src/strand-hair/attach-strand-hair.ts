@@ -103,7 +103,7 @@ export function attachStrandHair(
   if (!bone || cards.length === 0) throw new Error("strand hair: actor has no head bone or no card hair");
   if (attachment.headLocalToBone.length !== 16) throw new Error("strand hair: headLocalToBone needs 16 numbers");
   const groomToBone = new Matrix4().fromArray(attachment.headLocalToBone).transpose();
-  const capsuleBindings = fitStrandHairBodyCapsules(skin);
+  const capsuleBindings = fitStrandHairBodyCapsules(skin, groomToBone);
   let bodyCapsules: StrandHairCapsuleProvider = () => new Float32Array(0);
   const data = parseStrandHair(bytes);
   const deterministicCapture = typeof globalThis.location !== "undefined"
