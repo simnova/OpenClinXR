@@ -159,6 +159,35 @@ const attachment = {
   headLocalToBone: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
 };
 
+describe("attachStrandHair legacy colour (S1b)", () => {
+  afterEach(() => {
+    delete (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame;
+  });
+
+  // The legacy material colour is the strand-hair.json attachment colour:
+  // two station outputs differing only in entry colour must give two
+  // different uAlbedo values at the material (the S1 capture proof kept the
+  // shipped index entry, so requested colours never reached the renderer).
+  it("station entry colour reaches the material albedo (two colours, two albedos)", () => {
+    (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = () => 0;
+    const albedoOf = (color: string): string => {
+      const { actor } = buildAttachActor();
+      const hair = attachStrandHair(actor, tinyBytes([4, 1], 0.05), { ...attachment, color });
+      let hex = "";
+      hair.object.traverse((o) => {
+        if (hex) return;
+        const uniforms = (o as { material?: { uniforms?: Record<string, { value?: { getHexString?: () => string } }> } }).material?.uniforms;
+        hex = uniforms?.["uAlbedo"]?.value?.getHexString?.() ?? "";
+      });
+      hair.dispose();
+      return hex;
+    };
+    expect(albedoOf("#e2d7c1")).toBe("e2d7c1");
+    expect(albedoOf("#1b1716")).toBe("1b1716");
+    expect(albedoOf("#a04a22")).toBe("a04a22");
+  });
+});
+
 describe("attachStrandHair skin binding (A12)", () => {
   afterEach(() => {
     delete (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame;

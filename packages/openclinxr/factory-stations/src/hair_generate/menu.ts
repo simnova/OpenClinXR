@@ -5,12 +5,29 @@
  * against `generate.resolve_recipe` in the station tests.
  *
  * `offeredTo` is who a style is offered to BY DEFAULT in chooseHair; nothing is
- * forbidden — planHairGenerate accepts any menu style for any actor. A style
- * that fails on a body group is marked in `notOffered` with the reason instead
- * of being tuned.
+ * forbidden — planHairGenerate accepts any menu style for any actor, and a
+ * styleId outside this menu is refused at plan time in plain words (never
+ * silently replaced). A style that fails on a body group is marked in
+ * `notOffered` with the reason instead of being tuned.
+ *
+ * Person groups: adult woman (adult-female), adult man (adult-male), girl,
+ * boy, and older person. "Older person" is not a separate style group: at
+ * older ages (chooseHair age >= 70 in the proof counts) the style menu is
+ * the adult menu for that sex, and age changes only the colour pool
+ * (grey-family share rises with age; see greyFamilyShare).
  */
 
 export type HairAudienceGroup = "adult-female" | "adult-male" | "girl" | "boy";
+
+/** Audience group for an age/sex presentation (older adults: adult groups). */
+export function hairAudienceGroupFor(age: number, sex: "female" | "male"): HairAudienceGroup {
+  return age < 18 ? (sex === "female" ? "girl" : "boy") : sex === "female" ? "adult-female" : "adult-male";
+}
+
+/** Styles offered by default to a group (menu minus any notOffered mark). */
+export function hairStylesOfferedTo(group: HairAudienceGroup): readonly HairStyleMenuEntry[] {
+  return HAIR_STYLE_MENU.filter((entry) => entry.offeredTo.includes(group) && entry.notOffered?.[group] === undefined);
+}
 
 export type HairStyleMenuEntry = {
   readonly id: string;
@@ -24,10 +41,13 @@ export type HairStyleMenuEntry = {
   readonly notOffered?: Partial<Record<HairAudienceGroup, string>>;
 };
 
-export const GATHERED_CHILD_REASON =
-  "S1 native captures on the MPFB child body: gathered scalp coverage fails on a child head " +
-  "(front and side bare; ponytail-mid and bun-low measured) — not offered to children until " +
-  "the generator gathered path supports child heads";
+// S1 withheld gathered styles from children after native captures showed
+// bare front/side scalp. S1b found the cause in the station, not the
+// generator: groom-only child gathers were scaled back by 1/measuredScaleUp
+// although generated on the original GLB, burying roots ~7.4 mm inside the
+// skin (signed-distance median -7.4 mm vs 0.0 mm for adults). With the
+// generation-scale fix the same gathers cover front/side/rear like adults,
+// so the withhold marks are gone (see the S1b RESULT).
 
 export const HAIR_STYLE_MENU: readonly HairStyleMenuEntry[] = [
   {
@@ -93,7 +113,6 @@ export const HAIR_STYLE_MENU: readonly HairStyleMenuEntry[] = [
     lengthClass: "long",
     physics: true,
     offeredTo: ["adult-female", "girl"],
-    notOffered: { girl: GATHERED_CHILD_REASON, boy: GATHERED_CHILD_REASON },
   },
   {
     id: "ponytail-mid",
@@ -102,7 +121,6 @@ export const HAIR_STYLE_MENU: readonly HairStyleMenuEntry[] = [
     lengthClass: "long",
     physics: true,
     offeredTo: ["adult-female", "adult-male", "girl", "boy"],
-    notOffered: { girl: GATHERED_CHILD_REASON, boy: GATHERED_CHILD_REASON },
   },
   {
     id: "ponytail-low",
@@ -111,7 +129,6 @@ export const HAIR_STYLE_MENU: readonly HairStyleMenuEntry[] = [
     lengthClass: "long",
     physics: true,
     offeredTo: ["adult-female", "adult-male", "girl", "boy"],
-    notOffered: { girl: GATHERED_CHILD_REASON, boy: GATHERED_CHILD_REASON },
   },
   {
     id: "bun-high",
@@ -120,7 +137,6 @@ export const HAIR_STYLE_MENU: readonly HairStyleMenuEntry[] = [
     lengthClass: "long",
     physics: true,
     offeredTo: ["adult-female", "adult-male", "girl"],
-    notOffered: { girl: GATHERED_CHILD_REASON, boy: GATHERED_CHILD_REASON },
   },
   {
     id: "bun-mid",
@@ -129,7 +145,6 @@ export const HAIR_STYLE_MENU: readonly HairStyleMenuEntry[] = [
     lengthClass: "long",
     physics: true,
     offeredTo: ["adult-female", "adult-male", "girl", "boy"],
-    notOffered: { girl: GATHERED_CHILD_REASON, boy: GATHERED_CHILD_REASON },
   },
   {
     id: "bun-low",
@@ -138,7 +153,6 @@ export const HAIR_STYLE_MENU: readonly HairStyleMenuEntry[] = [
     lengthClass: "long",
     physics: true,
     offeredTo: ["adult-female", "adult-male", "girl", "boy"],
-    notOffered: { girl: GATHERED_CHILD_REASON, boy: GATHERED_CHILD_REASON },
   },
 ];
 
@@ -244,11 +258,8 @@ export function chooseHair(input: { age: number; sex: "female" | "male"; seed: n
   if (!Number.isInteger(input.seed) || input.seed < 0) {
     throw new Error(`chooseHair: seed must be a nonnegative integer, got ${String(input.seed)}`);
   }
-  const group: HairAudienceGroup =
-    input.age < 18 ? (input.sex === "female" ? "girl" : "boy") : input.sex === "female" ? "adult-female" : "adult-male";
-  const offered = HAIR_STYLE_MENU.filter(
-    (entry) => entry.offeredTo.includes(group) && entry.notOffered?.[group] === undefined,
-  );
+  const group = hairAudienceGroupFor(input.age, input.sex);
+  const offered = hairStylesOfferedTo(group);
   const rng = mulberry32(input.seed);
   const style = offered[Math.floor(rng() * offered.length)] as HairStyleMenuEntry;
   const greyDraw = rng();

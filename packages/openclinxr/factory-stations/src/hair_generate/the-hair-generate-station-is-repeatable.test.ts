@@ -9,6 +9,8 @@ import {
   HAIR_COLOURS,
   HAIR_STYLE_MENU,
   chooseHair,
+  hairAudienceGroupFor,
+  hairStylesOfferedTo,
   resolveHairColour,
   type HairStyleMenuEntry,
 } from "./menu.js";
@@ -213,6 +215,29 @@ describe("hair_generate station (S1)", () => {
     // every playbook natural colour is offered
     for (const name of ["jet black", "black", "dark brown", "chestnut", "light brown", "brown", "auburn", "ginger", "red", "strawberry blonde", "platinum", "blonde", "silver", "grey", "gray", "white", "copper"]) {
       expect(HAIR_COLOURS.some((c) => c.name === name), name).toBe(true);
+    }
+  });
+
+  it("(9b) per-person menu: every group (incl. older person) is offered at least 7 styles", () => {
+    expect(hairAudienceGroupFor(30, "female")).toBe("adult-female");
+    expect(hairAudienceGroupFor(30, "male")).toBe("adult-male");
+    expect(hairAudienceGroupFor(8, "female")).toBe("girl");
+    expect(hairAudienceGroupFor(8, "male")).toBe("boy");
+    // Older person: adult style menu for their sex (age moves colour only).
+    expect(hairAudienceGroupFor(70, "female")).toBe("adult-female");
+    expect(hairAudienceGroupFor(70, "male")).toBe("adult-male");
+    for (const group of ["adult-female", "adult-male", "girl", "boy"] as const) {
+      expect(hairStylesOfferedTo(group).length, group).toBeGreaterThanOrEqual(7);
+    }
+    // No withhold marks remain: the S1 child-gathered failure was the
+    // station's erroneous scale-back, fixed in S1b (test 13).
+    for (const entry of HAIR_STYLE_MENU) expect(entry.notOffered, entry.id).toBeUndefined();
+    // Default choice by seed never leaves the person's menu.
+    for (const [age, sex] of [[30, "female"], [30, "male"], [8, "female"], [8, "male"], [70, "female"], [70, "male"]] as const) {
+      const offered = new Set(hairStylesOfferedTo(hairAudienceGroupFor(age, sex)).map((e) => e.id));
+      for (let seed = 0; seed < 200; seed += 1) {
+        expect(offered.has(chooseHair({ age, sex, seed }).styleId), `${age}/${sex}/${seed}`).toBe(true);
+      }
     }
   });
 
