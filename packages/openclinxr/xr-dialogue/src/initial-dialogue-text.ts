@@ -17,6 +17,7 @@ const MISSING_OPENING = "[missing patient opening utterance]";
 export type InitialDialogueScenarioInput = {
   actors?:
     | ReadonlyArray<{
+        actorId?: string | null | undefined;
         role?: string | null | undefined;
         displayName?: string | null | undefined;
         openingUtterance?: string | null | undefined;
