@@ -288,7 +288,8 @@
    "high": {
     "words": [
      "high ponytail",
-     "high pony"
+     "high pony",
+     "high pony tail"
     ],
     "u": [
      0.0,
@@ -296,15 +297,69 @@
      -0.78
     ]
    },
+   "mid": {
+    "words": [
+     "mid ponytail",
+     "mid pony",
+     "mid pony tail",
+     "mid height ponytail",
+     "mid-height ponytail",
+     "mid height pony",
+     "medium ponytail",
+     "medium pony"
+    ],
+    "u": [
+     0.0,
+     0.31,
+     -0.95
+    ]
+   },
    "low": {
     "words": [
      "low ponytail",
-     "low pony"
+     "low pony",
+     "low pony tail"
     ],
     "u": [
      0.0,
      -0.1,
      -0.99
+    ]
+   },
+   "bun-high": {
+    "words": [
+     "high bun",
+     "top bun",
+     "top knot",
+     "topknot"
+    ],
+    "u": [
+     0.0,
+     0.8,
+     -0.6
+    ]
+   },
+   "bun-mid": {
+    "words": [
+     "mid bun",
+     "mid height bun",
+     "mid-height bun",
+     "medium bun"
+    ],
+    "u": [
+     0.0,
+     0.42,
+     -0.91
+    ]
+   },
+   "bun-low": {
+    "words": [
+     "low bun"
+    ],
+    "u": [
+     0.0,
+     -0.38,
+     -0.925
     ]
    }
   },

@@ -39,6 +39,20 @@ The request fields with the largest visible effect are:
 - Sleek low ponytail: the bob fields plus `clump`, `cover_full`, `cover_extra`,
   `cover_grid_density`, `rim_hug`, `rim_join`, `side_hug`, `sleek_hug`, and `sleek_rel`.
 
+## Gathered styles via generate.py (generate-9)
+
+`generate.py` also accepts ponytail and bun requests in the same
+version/avatar/description/seed/color format, e.g.
+`"long straight light brown hair pulled back into a mid-height ponytail"` or
+`"long straight light brown hair in a low bun"` (tie heights high/mid/low from
+the playbook tie lexicon; a bare ponytail/bun uses the `hair_groom` style
+default tie). Texture defaults to straight and length to long when unstated.
+The sleek gathered parameters, the sideburn/temple root rows in
+`hair_groom.feature_roots`, and the tie-touch validator
+(`generate.validate_gathered`, recorded in the manifest) are documented in
+`generate.py`. The format has no hair-tie object: the bundle every guide
+passes through at the tie covers the gather point.
+
 ## Tracked requests
 
 The runtime index and historical manifests identify these long-hair grooms:

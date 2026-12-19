@@ -49,6 +49,30 @@ onto the actor's own scalp) comb along one crossing stream instead of
 radially away from the centre, blending into tangential flow and back to
 the original outer comb by 30 mm. Straight recipes are unchanged.
 
+Since generate-9 the gathered styles route through the same straight build
+path (hb.build + ship.finish, same request/seed/colour/manifest format):
+  * ponytail (hg.STYLES["ponytail"], grow_ponytail) with tie height high /
+    mid / low from the playbook tie lexicon (bare "ponytail" uses the style
+    default tie), e.g. "long straight light brown hair pulled back into a
+    mid-height ponytail"
+  * bun (hg.STYLES["bun"], grow_ponytail + _bun_coil) with tie height high /
+    mid / low (bare "bun" uses the style's high tie, "top knot" is high),
+    e.g. "long straight light brown hair in a low bun"
+Gathered defaults are the researched sleek parameters (pony-d2, adjusted
+after nurse renders: volume 0.0035, frizz 0.0012, clump 0.12, 48 points,
+hairline_mul 0.55, hairline_density 3.0, cover_full scalp coverage with
+a deterministic temple/ear lattice, rim/side/sleek scalp hug). Texture
+defaults to straight and length defaults to long when unstated (the
+adjustment interpret.py already makes for these styles); a stated part,
+fringe, fade, curl/wave texture, volume word, braid/updo, short/chin
+length or a second gathered style is rejected. The .cxrhair format has no
+hair-tie object: the gather point is covered by the tight bundle every
+guide passes through at the tie (grow_ponytail tie_radius), and the tail
+or coil starts at that bundle. Every gathered build is validated before
+finishing (validate_gathered): at least 90% of guides must pass within
+30 mm of the tie point immediately after their tie point, or the build is
+refused. Straight and short recipes are unchanged by this family.
+
 Long straight hair records drape=back in the resolved recipe: the existing
 style front rows at Y>=0 and back rows above Y=-0.10 are kept, and the generic
 canonical front_below_equator / back_below_nape silhouette rows below are
@@ -110,12 +134,13 @@ import numpy as np  # noqa: E402
 import avatar as av_mod  # noqa: E402
 import bake_hair as bh  # noqa: E402
 import hair_groom as hg  # noqa: E402
+import hair_reference_render as hrr  # noqa: E402
 import hairbox as hb  # noqa: E402
 import interpret as interp_mod  # noqa: E402
 import ship_strand_hair as ship  # noqa: E402
 import short_cut as sc  # noqa: E402
 
-GENERATOR_VERSION = "generate-8"
+GENERATOR_VERSION = "generate-9"
 CROP_DESCRIPTION = "short tapered crop with close sides and a short nape"
 
 # Coils composition (A9): the tracked playbook tight-curl parameters are applied
@@ -201,6 +226,50 @@ STRAIGHT_OVERRIDES = {
     "part_half": 0.0008,
     "points": 20,
     "volume": 0.008,
+}
+
+# Gathered styles (generate-9): the researched sleek-ponytail parameters
+# (hw2d pony-d2 request), actor-independent. The scalp run needs both a low
+# layer volume (sleek hug) and dense full-scalp roots (cover_full plus the
+# deterministic temple/ear lattice), 48 guide points so the gather arc into
+# a low tie stays smooth, and low frizz so the pinned gather does not fuzz
+# off the scalp. Two adjustments from the first nurse renders (attempt 1
+# showed the historic bare-temple diagonal): hairline_mul 0.55 instead of
+# 0.7 lowers the forehead/temple hairline, and hairline_density 3.0 densifies
+# the hairline rows that form the visible edge; volume/frizz rise slightly
+# (0.0035 / 0.0012) so that edge has mass instead of a razor line. The bun
+# shares them and adds the ponytail style's width multiplier explicitly.
+# Finishing: ponytail tails smooth like the straight family; the bun coil
+# keeps its grown shape (smooth 0).
+GATHERED_OVERRIDES = {
+    "clump": 0.12,
+    "cover_extra": 1800,
+    "cover_full": True,
+    "cover_grid_density": 3,
+    "frizz": 0.0012,
+    "guides": 300,
+    "hairline_density": 3.0,
+    "hairline_mul": 0.55,
+    "part_half": 0.0008,
+    "points": 48,
+    "rim_hug": True,
+    "rim_join": True,
+    "side_hug": True,
+    "sleek_hug": True,
+    "sleek_rel": [0.02, 0.12],
+    "volume": 0.0035,
+}
+GATHERED_OVERRIDES_BUN = dict(GATHERED_OVERRIDES, width_mul=2.5)
+GATHERED_FINISHING = {
+    "ponytail": {"smooth": 25, "clearance_m": 0.0025, "frizz": 0.0012},
+    "bun": {"smooth": 0, "clearance_m": 0.0025, "frizz": 0.0012},
+}
+_GATHERED_FILLER = {"gathered", "pull", "into", "up"}
+_GATHERED_UNSUPPORTED_TOKENS = {"braid", "braids", "braided", "plait", "plaits", "updo"}
+# Playbook tie kinds per gathered style: kind -> height label.
+_GATHERED_TIE_KINDS = {
+    "ponytail": {"high": "high", "mid": "mid", "low": "low"},
+    "bun": {"bun-high": "high", "bun-mid": "mid", "bun-low": "low"},
 }
 _PLAYBOOK_PATH = os.path.join(HERE, "playbook.json")
 
@@ -566,6 +635,264 @@ def _compile_short(description, playbook, color_override):
     return cut_key, colour, colour_source
 
 
+def _compile_gathered(description, playbook, interp, color_override):
+    """Validate a gathered (ponytail/bun) description and resolve its axes.
+
+    Returns None when no ponytail/bun style phrase is present (the caller then
+    applies the straight compiler unchanged, which keeps rejecting bare
+    tied-back/swept-back and other gathered words). A present gathered style
+    with contradictory or unsupported axes raises ValueError.
+
+    Axes: style (exactly one of ponytail, bun), tie height (high/mid/low from
+    the playbook tie lexicon, else the hair_groom style default), texture
+    (straight; unstated defaults to straight, the only gathered texture),
+    length (shoulder/long/very-long; unstated defaults to long, as the
+    interpreter already does for these styles), colour (mirrors the straight
+    axes). A stated part, fringe, fade, volume word, braid/updo or a second
+    gathered style is rejected.
+    """
+    lex = playbook["lexicon"]
+    text = _norm_text(description)
+    tokens = set(re.findall(r"[a-z]+", text))
+    pony_hits = _phrase_hits(text, lex["style"].get("ponytail", []))
+    bun_hits = _phrase_hits(text, lex["style"].get("bun", []))
+    if not pony_hits and not bun_hits:
+        return None
+    if pony_hits and bun_hits:
+        raise ValueError("contradictory gathered styles: state exactly one of ponytail, bun")
+    style = "ponytail" if pony_hits else "bun"
+    if tokens & _GATHERED_UNSUPPORTED_TOKENS:
+        raise ValueError(
+            f"unsupported gathered modifier {sorted(tokens & _GATHERED_UNSUPPORTED_TOKENS)}: "
+            "braids/updos are not supported (ponytail and bun are)")
+
+    # Texture: straight only (unstated = straight, the gathered default).
+    curl_hits = {kind: _phrase_hits(text, spec["words"]) for kind, spec in lex.get("curl", {}).items()}
+    curl_hits = {k: v for k, v in curl_hits.items() if v}
+    if curl_hits:
+        raise ValueError(f"unsupported curl modifier {sorted(curl_hits)}: only straight texture is supported")
+    other_texture = sorted(name for name in lex.get("texture", {})
+                           if name != "straight" and _phrase_hits(text, [name]))
+    if other_texture:
+        raise ValueError(f"unsupported texture {other_texture}: only straight texture is supported")
+    if interp.get("wave"):
+        raise ValueError("unsupported non-straight texture: only straight texture is supported")
+
+    # Length: shoulder/long/very-long stated, else the long default.
+    length_hits = _category_hits(text, {name: spec["words"] for name, spec in lex["length"].items()})
+    if len(length_hits) > 1:
+        raise ValueError(f"contradictory length axes {sorted(length_hits)}: state at most one length")
+    if length_hits:
+        length = next(iter(length_hits))
+        if length in ("short", "chin"):
+            raise ValueError(f"unsupported length {length!r}: a gathered style needs at least shoulder-length hair")
+    else:
+        length = "long"
+
+    # Part/fringe/fade/volume: gathered hair is pulled back to the tie with
+    # no part or fringe; volume is fixed by the gathered defaults.
+    style_hits = {name: _phrase_hits(text, words) for name, words in lex["style"].items()}
+    part_side_hits = {name: _phrase_hits(text, words) for name, words in lex.get("part_side", {}).items()}
+    if style_hits.get("side-part") or style_hits.get("center-part") or any(part_side_hits.values()):
+        raise ValueError("contradictory part axis: a gathered style is pulled back to one tie and carries no part")
+    if interp.get("fringe"):
+        raise ValueError(f"unsupported fringe modifier {interp['fringe']!r}: fringe/bangs requests are not supported")
+    if interp.get("fade"):
+        raise ValueError("unsupported fade modifier: fade/taper requests are not supported")
+    volume_hits = _phrase_hits(text, list(lex.get("volume", {})))
+    if volume_hits or interp.get("volume") is not None:
+        raise ValueError(f"unsupported volume modifier {volume_hits}: volume is fixed by the gathered defaults")
+
+    # Tie height from the playbook tie lexicon, per style; a tie phrase for
+    # the other gathered style is contradictory.
+    tie_specs = lex.get("tie", {})
+    matched = []
+    for other_style, kinds in _GATHERED_TIE_KINDS.items():
+        for kind, height in kinds.items():
+            if kind not in tie_specs:
+                continue
+            if _phrase_hits(text, tie_specs[kind]["words"]):
+                if other_style != style:
+                    raise ValueError(
+                        f"contradictory gathered styles: tie phrase {kind!r} belongs to {other_style!r}, "
+                        f"not {style!r}")
+                matched.append((kind, height, [float(v) for v in tie_specs[kind]["u"]]))
+    if len({height for _kind, height, _u in matched}) > 1:
+        raise ValueError(f"contradictory tie heights {[k for k, _h, _u in matched]}: state exactly one tie height")
+    if matched:
+        _kind, tie_height, tie_u = matched[0]
+        tie_source = "description"
+    else:
+        tie_height, tie_u, tie_source = None, [float(v) for v in hg.STYLES[style]["tie"]], "style_default"
+
+    # Unrecognized words (hex fragments belong to the colour axis, as in the
+    # straight compiler).
+    hex_codes = re.findall(r"#[0-9a-f]{6}", str(description).lower())
+    unknown = [w for w in interp.get("unknown_words", [])
+               if w not in _GATHERED_FILLER and not any(w in code for code in hex_codes)]
+    if unknown:
+        raise ValueError(f"unsupported or unrecognized words {unknown} in description")
+
+    # Interpreter agreement: the resolved axes are what the build will use.
+    if interp.get("style") != style:
+        raise ValueError(f"gathered style {style!r} does not match the interpreter reading {interp.get('style')!r}")
+    if interp.get("length") != length:
+        raise ValueError(f"length axis {length!r} does not match the interpreter reading {interp.get('length')!r}")
+    spec = lex["length"][length]
+    if interp.get("floor") != spec["floor"] or interp.get("hem") != spec.get("hem", 0.04):
+        raise ValueError("length floor/hem do not match the playbook length specification")
+    if interp.get("tie_u") is not None and [float(v) for v in interp["tie_u"]] != tie_u:
+        raise ValueError(f"tie axis {tie_u!r} does not match the interpreter reading {interp.get('tie_u')!r}")
+
+    # Colour: mirrors the straight axes.
+    desc_hex = re.search(r"#[0-9a-f]{6}", str(description).lower())
+    desc_hex = desc_hex.group(0) if desc_hex else None
+    named = _distinct_colours(text, lex["color"])
+    if len(named) > 1:
+        raise ValueError(f"contradictory colour axes {sorted(named)}: state exactly one colour")
+    named_colour = next(iter(named)) if named else None
+    if desc_hex and named_colour and desc_hex != named_colour and color_override is None:
+        raise ValueError(f"contradictory colour axes: description hex {desc_hex} vs named colour {named_colour}")
+    if color_override is not None:
+        colour, colour_source = color_override, "request_override"
+    elif desc_hex:
+        colour, colour_source = desc_hex, "description_hex"
+    elif named_colour:
+        colour, colour_source = named_colour, "description_colour"
+    else:
+        raise ValueError("missing colour axis: name a colour in the description or set request.color")
+    if not re.fullmatch(r"#[0-9a-f]{6}", colour):
+        raise ValueError(f"resolved colour must be #rrggbb, got {colour!r}")
+
+    return {
+        "style": style,
+        "tie_height": tie_height,
+        "tie_u": tie_u,
+        "tie_source": tie_source,
+        "length": length,
+        "floor": spec["floor"],
+        "hem": spec.get("hem", 0.04),
+        "color": colour,
+        "color_source": colour_source,
+    }
+
+
+def validate_gathered(guides, free, skull_c, skull_r, tie_u, tie_tol_m=0.03):
+    """Check a gathered groom's guides against its tie point and scalp.
+
+    `guides`/`free` are the stored (G, P, 3) / (G, P) arrays in head-local
+    metres; `skull_c`/`skull_r`/`tie_u` locate the tie on the fitted skull
+    (T = c + unit(tie_u) * r). Metrics (JSON-safe):
+
+      * distance of every guide's closest point to the tie, and of the
+        point immediately after it -- the gather must pass through the tie
+        bundle and the tail/coil must leave from there, not jump after a
+        5 cm shift (the last pinned free==0 point is not the bundle: the
+        sleek exit arc pins well past it);
+      * fractions within `tie_tol_m` of the tie point (both must be >= 0.90,
+        else ValueError: the groom does not touch its tie);
+      * guide-root unit-norm stats (roots on the fitted scalp sit at 1.0);
+      * root-region coverage shares on a 15-degree azimuth/elevation grid
+        (temple / above_ear / behind_ear / occiput_low / front / crown),
+        each cell that lies above the hairline and inside the region must
+        hold a root.
+
+    Returns the metrics dict; raises ValueError only for the tie-touch
+    contract, so a shifted tail (the broken-groom test) fails closed while
+    coverage/root stats stay recorded evidence for the caller.
+    """
+    guides = np.asarray(guides, float)
+    free = np.asarray(free, float)
+    if guides.ndim != 3 or guides.shape[0] == 0 or guides.shape[2] != 3:
+        raise ValueError("validate_gathered: guides must be a non-empty (G, P, 3) array")
+    if free.shape != guides.shape[:2]:
+        raise ValueError("validate_gathered: free must match the guides (G, P) shape")
+    c = np.asarray(skull_c, float)
+    r = np.asarray(skull_r, float)
+    tu = np.asarray(tie_u, float)
+    tu = tu / (np.linalg.norm(tu) + 1e-12)
+    tie_point = c + tu * r
+
+    # The tie bundle is each guide's closest point to T (the sleek exit arc
+    # pins free==0 well past it, so the pin end is not the bundle).
+    idx = np.arange(len(guides))
+    dists = np.linalg.norm(guides - tie_point, axis=2)
+    tie_idx = np.argmin(dists, axis=1)
+    d_tie = dists[idx, tie_idx]
+    nxt = np.minimum(tie_idx + 1, guides.shape[1] - 1)
+    d_next = dists[idx, nxt]
+    has_next = tie_idx + 1 < guides.shape[1]
+    frac_tie = float(np.mean(d_tie <= tie_tol_m))
+    frac_next = float(np.mean(d_next[has_next] <= tie_tol_m)) if has_next.any() else 0.0
+
+    roots = guides[:, 0]
+    u = (roots - c) / r
+    norms = np.linalg.norm(u, axis=1)
+    un = u / np.maximum(norms[:, None], 1e-12)
+    az = np.degrees(np.arctan2(un[:, 0], un[:, 2]))
+    el = np.degrees(np.arcsin(np.clip(un[:, 1], -1.0, 1.0)))
+
+    cell = 15.0
+    iaz = np.floor((az + 180.0) / cell).astype(int).clip(0, int(360 / cell) - 1)
+    iel = np.floor((el + 90.0) / cell).astype(int).clip(0, int(180 / cell) - 1)
+    covered_cells = set(zip(iaz.tolist(), iel.tolist()))
+
+    def _region(name, azc, elc):
+        d = abs((azc + 180.0) % 360.0 - 180.0)
+        if name == "temple":
+            return 50.0 <= d <= 110.0 and elc > 10.0
+        if name == "above_ear":
+            return 80.0 <= d <= 110.0 and -10.0 <= elc <= 10.0
+        if name == "behind_ear":
+            return 110.0 <= d <= 140.0 and -15.0 <= elc <= 15.0
+        if name == "occiput_low":
+            return d >= 130.0 and -55.0 <= elc <= -15.0
+        if name == "front":
+            return d <= 45.0 and 15.0 <= elc <= 75.0
+        return 45.0 <= elc <= 75.0  # crown (polar row el>75 excluded: its
+        # azimuth wedges meet at the pole and no finite root set fills each)
+
+    regions = {}
+    for name in ("temple", "above_ear", "behind_ear", "occiput_low", "front", "crown"):
+        expected = []
+        for a in range(int(360 / cell)):
+            azc = -180.0 + (a + 0.5) * cell
+            hl = float(hg.hairline_at(np.radians(azc)))
+            for e in range(int(180 / cell)):
+                elc = -90.0 + (e + 0.5) * cell
+                if _region(name, azc, elc) and np.sin(np.radians(elc)) > hl - 0.15:
+                    expected.append((a, e))
+        hit = sum(1 for cell_key in expected if cell_key in covered_cells)
+        regions[name] = {
+            "cells": len(expected),
+            "covered": hit,
+            "share": float(hit / len(expected)) if expected else 1.0,
+        }
+
+    metrics = {
+        "guides": int(len(guides)),
+        "points": int(guides.shape[1]),
+        "tie_tol_m": float(tie_tol_m),
+        "tie_point_m": [float(v) for v in tie_point],
+        "tie_point_dist_median_m": float(np.median(d_tie)),
+        "tie_point_dist_p90_m": float(np.percentile(d_tie, 90)),
+        "post_tie_dist_median_m": float(np.median(d_next[has_next])) if has_next.any() else 0.0,
+        "post_tie_dist_p90_m": float(np.percentile(d_next[has_next], 90)) if has_next.any() else 0.0,
+        "frac_at_tie_within_tol": frac_tie,
+        "frac_post_tie_within_tol": frac_next,
+        "root_unit_norm_median": float(np.median(norms)),
+        "root_unit_norm_p05": float(np.percentile(norms, 5)),
+        "root_unit_norm_p95": float(np.percentile(norms, 95)),
+        "regions": regions,
+    }
+    if frac_tie < 0.90 or frac_next < 0.90:
+        raise ValueError(
+            f"gathered strands do not touch the tie: frac_at_tie_within_tol={frac_tie:.3f}, "
+            f"frac_post_tie_within_tol={frac_next:.3f} (tol {tie_tol_m} m, "
+            f"post-tie p90 {metrics['post_tie_dist_p90_m']:.3f} m)")
+    return metrics
+
+
 def _part_transition_recipe(style):
     """Actor-independent part->whorl transition record for a straight style.
 
@@ -651,6 +978,42 @@ def resolve_recipe(request):
             recipe["curl"] = curl_spec
         return recipe
     interp = interp_mod.interpret(str(description), playbook)
+    gathered = _compile_gathered(str(description), playbook, interp, color_override)
+    if gathered is not None:
+        gstyle = gathered["style"]
+        recipe = dict(base)
+        recipe.update({
+            "kind": "gathered",
+            "style": gstyle,
+            "axes": {
+                "texture": "straight",
+                "length": gathered["length"],
+                "color": gathered["color"],
+                "color_source": gathered["color_source"],
+                "gathered": gstyle,
+                "tie_height": gathered["tie_height"],
+            },
+            "tie_u": gathered["tie_u"],
+            "tie_height": gathered["tie_height"],
+            "tie_source": gathered["tie_source"],
+            "length": gathered["length"],
+            "floor": gathered["floor"],
+            "hem": gathered["hem"],
+            "color": gathered["color"],
+            "interpretation": _jsonable(interp),
+            "lods": copy.deepcopy(STRAIGHT_LODS),
+            "overrides": dict(GATHERED_OVERRIDES_BUN if gstyle == "bun" else GATHERED_OVERRIDES),
+            "clump": 0.12,
+            "finishing": dict(GATHERED_FINISHING[gstyle]),
+            "iterations": 1,
+            "learning": False,
+            "prior_used": False,
+            "playbook": "playbook.json (tracked beside generate.py; HAIRBOX_STATE ignored)",
+            "generic_defaults": "sleek gathered parameters (hw2d pony-d2 research), actor-independent",
+            "hair_tie": "none: the .cxrhair format has no tie object; the bundle every guide "
+                        "passes through at the tie (hair_groom tie_radius) covers the gather point",
+        })
+        return recipe
     axes, style = _compile_straight_axes(str(description), playbook, interp, color_override)
     envelope = _long_back_envelope(style) if axes.get("drape") == "back" else None
     recipe = dict(base)
@@ -693,6 +1056,11 @@ def bob_params(recipe, playbook, priors=None):
     if recipe.get("color"):
         p["color"] = recipe["color"]
     p["clump"] = float(recipe["clump"])
+    if recipe.get("kind") == "gathered":
+        # The recipe tie is authoritative (the interpreter only carries the
+        # ponytail tie heights natively); hb.build forwards it as the groom tie.
+        p["style"] = recipe["style"]
+        p["tie_u"] = list(recipe["tie_u"])
     p.pop("_budget", None)
     return p, interp, key, False
 
@@ -764,7 +1132,7 @@ def generate(request_path, out_dir):
     counts = {}
     lifted = None
     try:
-        if recipe["kind"] in ("straight", "bob"):
+        if recipe["kind"] in ("straight", "bob", "gathered"):
             playbook = _load_tracked_playbook()
             p, interp, prior_key, had_prior = bob_params(recipe, playbook, {})
             if recipe.get("color"):
@@ -778,6 +1146,13 @@ def generate(request_path, out_dir):
                             "interpretation": _jsonable(interp), "prior_key": prior_key,
                             "prior_used": bool(had_prior), "built_radii_m": _jsonable(built["radii"]),
                             "intent": _jsonable(built.get("intent"))}
+            if recipe["kind"] == "gathered":
+                # Fail closed before finishing if the tail/coil does not
+                # start at the tie; the metrics are recorded in the manifest.
+                raw = hrr.load_cxrhair(raw_path)
+                build_params["gathered_validation"] = _jsonable(validate_gathered(
+                    raw["guides"], raw["free"], raw["skull"]["c"], raw["skull"]["r"],
+                    recipe["tie_u"]))
             counts = {"guides": int(built["guides"]), "children": int(built["children"]),
                       "lods": _jsonable(built["lods"])}
             fin = recipe["finishing"]
@@ -851,14 +1226,21 @@ def generate(request_path, out_dir):
     artifact_sha = hashlib.sha256(data).hexdigest()
     with open(os.path.join(out_dir, "hair.cxrhair"), "wb") as f:
         f.write(data)
+    if recipe["kind"] in ("straight", "bob"):
+        entry_source = (f"generate.py ({GENERATOR_VERSION}) straight compiled from the text request: "
+                        f"{recipe['description']}")
+    elif recipe["kind"] == "gathered":
+        entry_source = (f"generate.py ({GENERATOR_VERSION}) gathered {recipe['style']} compiled from the text "
+                        f"request: {recipe['description']}")
+    else:
+        entry_source = (f"generate.py ({GENERATOR_VERSION}) short_cut.py {recipe['cut']}, "
+                        "grown on the actor's own head")
     entry = {
         "file": "hair.cxrhair",
         "color": recipe.get("color") or build_params.get("params", {}).get("color"),
         "headBone": bone,
         "headLocalToBone": head_local_to_bone,
-        "source": (f"generate.py ({GENERATOR_VERSION}) straight compiled from the text request: {recipe['description']}"
-                   if recipe["kind"] in ("straight", "bob") else
-                   f"generate.py ({GENERATOR_VERSION}) short_cut.py {recipe['cut']}, grown on the actor's own head"),
+        "source": entry_source,
     }
     with open(os.path.join(out_dir, "strand-hair.json"), "w", encoding="utf-8") as f:
         json.dump({os.path.basename(avatar_path): entry}, f, indent=2, allow_nan=False)

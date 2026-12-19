@@ -83,10 +83,13 @@ def interpret(description, playbook):
         out["curl"] = {"radius": spec["radius"], "period": spec["period"], "kind": cu[0]}
         out["notes"].append(f"curl={cu[0]} ('{cu[1]}')")
     out["tie_u"] = None
-    if out["style"] == "ponytail":
+    if out["style"] in ("ponytail", "bun"):
         for kind, spec in lex.get("tie", {}).items():
-            if _find(text, spec["words"]):
+            # Hyphenated phrases match the raw text; spaced phrases match the
+            # normalized text (mirrors the style lookup above).
+            if _find(text_raw, spec["words"]) or _find(text, [x.replace("-", " ") for x in spec["words"]]):
                 out["tie_u"] = spec["u"]
+                out["notes"] = [n for n in out["notes"] if not n.startswith("tie=")]
                 out["notes"].append(f"tie={kind}")
 
     side = None

@@ -324,8 +324,7 @@ def test_unsupported_rejected():
         "long wavy brown hair with a side part",                               # non-straight texture
         "long straight brown hair with a side part and blunt bangs",           # fringe
         "long straight brown hair with a side part and a fringe",              # fringe
-        "long straight brown hair in a ponytail",                              # gathered
-        "long straight brown hair in a bun with a side part",                  # gathered
+        "long straight brown hair in a bun with a side part",                  # gathered + part
         "long straight brown hair tied back with a side part",                 # gathered
         "long straight brown hair with a side part, slightly pulled back",     # swept-back modifier
         "long straight brown hair with a side part and a taper fade",          # fade
@@ -477,7 +476,7 @@ def test_short_frontal_scale():
     ear-relative rows from 63 deg unchanged, adults resolve to exactly 1.0."""
     import inspect as _insp2
 
-    check(gen.GENERATOR_VERSION == "generate-8", "A16/A21: generator version is generate-8")
+    check(gen.GENERATOR_VERSION == "generate-9", "A16/A21: generator version is generate-9")
     check(sc.TAPER.get("frontal_reference_offset_m") == 0.071
           and abs(sc.TAPER.get("frontal_vault_fraction", 0) - 2 / 3) < 1e-15
           and sc.TAPER.get("frontal_angles_deg") == [0, 14, 28, 40, 50, 58]
@@ -560,7 +559,7 @@ def test_short_frontal_scale():
 def test_short_taper():
     """A10 shared ear-to-nape taper: one record on every short recipe, ear-relative
     posterior outline, edge-coupled lengths, opt-in surface with unchanged default."""
-    check(gen.GENERATOR_VERSION == "generate-8", "generator version bumped to generate-8 (A21; A16 taper mechanism unchanged)")
+    check(gen.GENERATOR_VERSION == "generate-9", "generator version bumped to generate-9 (A21; A16 taper mechanism unchanged)")
     tapers = []
     for reqd in (CROP, SIDE_SWEPT, COILS):
         recipe = gen.resolve_recipe(dict(reqd))
@@ -606,7 +605,7 @@ def test_short_child_width_taper():
     import math
     import struct
 
-    check(gen.GENERATOR_VERSION == "generate-8", "A15/A16/A21: generator version is generate-8")
+    check(gen.GENERATOR_VERSION == "generate-9", "A15/A16/A21: generator version is generate-9")
     check(sc.TAPER.get("width_min_scale") == 0.18
           and sc.TAPER.get("width_gap_m") == [0.0, 0.018]
           and sc.TAPER.get("width_neck_smooth_deg") == [94.0, 128.0]
@@ -704,7 +703,7 @@ def test_part_endpoint_transition():
     capsule in comb_direction plus staggered transition roots. Both part
     configurations, endpoint support, flow continuity, partless/short unchanged."""
     hg.HAIRLINE_K = 1.0
-    check(gen.GENERATOR_VERSION == "generate-8", "A20/A21: generator version is generate-8 (A20 straight mechanism unchanged)")
+    check(gen.GENERATOR_VERSION == "generate-9", "A20/A21: generator version is generate-9 (A20 straight mechanism unchanged)")
     trans = hg.PART_TRANSITION
     check(trans["lateral_full_m"] == 0.020 and trans["lateral_zero_m"] == 0.044
           and trans["roots"] == 11 and 1.0 in trans["centreline_t"],
@@ -831,7 +830,7 @@ def test_short_crown_field():
     """
     import inspect as _insp3
 
-    check(gen.GENERATOR_VERSION == "generate-8", "A21: generator version is generate-8")
+    check(gen.GENERATOR_VERSION == "generate-9", "A21: generator version is generate-9")
     check(sc.CROWN["core_full_m"] == 0.008 and sc.CROWN["outer_full_m"] == 0.030
           and sc.CROWN["whorl_reference_m"] == sc.WHORL_REFERENCE == [0.010, 0.088, -0.048]
           and "crossing" in sc.CROWN["rule"] and "vortex" in sc.CROWN["rule"],
@@ -1052,6 +1051,152 @@ def test_straight_generated_metrics():
     bend = np.degrees(np.arccos(np.clip(cosang, -1, 1)))
     check(float(bend.max()) <= 30.0,
           f"H5b generated tip bend: max {bend.max():.1f} deg, p95 {np.percentile(bend, 95):.1f} deg (limit 30)")
+def _small_gathered_build(description):
+    """Mannequin-head build through the production gathered parameters.
+
+    Guides/cover are scaled down for speed (the production recipe value is
+    asserted separately); style, tie, points, hug and coverage levers are
+    the recipe's own, via bob_params. Returns (recipe, cx dict, sha256)."""
+    import hair_reference_render as hrr
+
+    recipe = gen.resolve_recipe(req(description))
+    pb = gen._load_tracked_playbook()
+    p, _interp, _key, _had = gen.bob_params(recipe, pb, {})
+    p["guides"] = 60
+    p["cover_extra"] = 600
+    p["cover_grid_density"] = 2
+    p["points"] = 48
+    req_hb = {"description": description,
+              "lods": [{"max_distance_m": 0.6, "strands": 2000, "physics": True, "gravity": True},
+                       {"max_distance_m": None, "strands": 500, "physics": False}]}
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "hair.cxrhair")
+        hb.build(dict(p), req_hb, hb.MannequinHead(), path)
+        data = open(path, "rb").read()
+        return recipe, hrr.load_cxrhair(path), hashlib.sha256(data).hexdigest()
+
+
+def test_gathered_family():
+    """generate-9 gathered styles: ponytail/bun request acceptance, tie
+    heights, deterministic small builds, scalp-region root coverage, tie
+    touch (validate_gathered) and the broken-groom refusal."""
+    check(gen.GENERATOR_VERSION == "generate-9", "gathered: generator version is generate-9")
+    hg.HAIRLINE_K = 1.0
+    cases = [
+        # (description, style, tie_height, tie_u, length)
+        ("long straight light brown hair pulled back into a mid-height ponytail",
+         "ponytail", "mid", [0.0, 0.31, -0.95], "long"),
+        ("long straight light brown hair pulled back into a low ponytail",
+         "ponytail", "low", [0.0, -0.1, -0.99], "long"),
+        ("long straight light brown hair pulled back into a high ponytail",
+         "ponytail", "high", [0.0, 0.62, -0.78], "long"),
+        ("long straight light brown hair in a ponytail",
+         "ponytail", None, list(hg.STYLES["ponytail"]["tie"]), "long"),
+        ("long straight light brown hair in a low bun",
+         "bun", "low", [0.0, -0.38, -0.925], "long"),
+        ("long straight light brown hair in a bun",
+         "bun", None, list(hg.STYLES["bun"]["tie"]), "long"),
+        ("long straight light brown hair in a top knot",
+         "bun", "high", [0.0, 0.8, -0.6], "long"),
+        ("a mid-height ponytail", "ponytail", "mid", [0.0, 0.31, -0.95], "long"),
+        ("a low bun", "bun", "low", [0.0, -0.38, -0.925], "long"),
+        ("shoulder-length straight light brown hair in a low bun",
+         "bun", "low", [0.0, -0.38, -0.925], "shoulder"),
+    ]
+    for description, style, height, tie_u, length in cases:
+        recipe = gen.resolve_recipe(req(description))
+        check(recipe["kind"] == "gathered" and recipe["style"] == style
+              and recipe["tie_height"] == height and recipe["tie_u"] == tie_u
+              and recipe["length"] == length and recipe["seed"] == 7
+              and recipe["color"] == "#927a5e",
+              f"gathered accepted: {description!r} -> {style}/{height} tie {tie_u}")
+        check(recipe["overrides"] == (gen.GATHERED_OVERRIDES_BUN if style == "bun"
+                                      else gen.GATHERED_OVERRIDES)
+              and recipe["finishing"] == gen.GATHERED_FINISHING[style]
+              and [lod["strands"] for lod in recipe["lods"]] == [40000, 10000, 2500]
+              and recipe["clump"] == 0.12 and recipe["iterations"] == 1
+              and recipe["learning"] is False and recipe.get("taper") is None
+              and "part_endpoint_transition" not in recipe,
+              f"gathered {style}: sleek overrides/finishing/LODs, no short/straight records")
+        spec = gen._load_tracked_playbook()["lexicon"]["length"][length]
+        check(recipe["floor"] == spec["floor"] and recipe["hem"] == spec["hem"],
+              f"gathered {style}: floor/hem from the playbook length")
+    # Colour precedence mirrors the straight axes.
+    recipe = gen.resolve_recipe(req("long straight light brown hair in a low bun", color="#123abc"))
+    check(recipe["color"] == "#123abc" and recipe["axes"]["color_source"] == "request_override",
+          "gathered: request hex overrides a named colour")
+    recipe = gen.resolve_recipe(req("long straight light brown hair in a low bun", color=None))
+    check(recipe["color"] == "#8a6342" and recipe["axes"]["color_source"] == "description_colour",
+          "gathered: tracked named colour resolves without an override")
+    # bob_params carries style/tie/seed/colour into the build parameters.
+    pb = gen._load_tracked_playbook()
+    recipe = gen.resolve_recipe(req(cases[0][0], seed=11))
+    p, _i, _k, had_prior = gen.bob_params(recipe, pb, {})
+    check(not had_prior and p["style"] == "ponytail" and list(p["tie_u"]) == recipe["tie_u"]
+          and p["seed"] == 11 and p["color"] == "#927a5e" and p["points"] == 48
+          and p["cover_full"] is True and p["sleek_hug"] is True,
+          "gathered bob_params: recipe tie/style/seed/colour reach the build, no prior")
+    # Rejections: contradictory or unsupported gathered axes.
+    bad = [
+        (req("long straight brown hair in a high ponytail and a low bun"), "ponytail and bun together"),
+        (req("long straight brown hair in a bun with a side part"), "bun with a part"),
+        (req("long straight brown hair in a ponytail with a center part"), "ponytail with a part"),
+        (req("long straight brown hair in a ponytail with bangs"), "ponytail with fringe"),
+        (req("long straight brown hair in a ponytail with a taper fade"), "ponytail with fade"),
+        (req("long straight thick brown hair in a ponytail"), "ponytail with volume word"),
+        (req("long curly brown hair in a ponytail"), "curly ponytail"),
+        (req("long wavy brown hair in a low bun"), "wavy bun"),
+        (req("short straight brown hair in a ponytail"), "short ponytail"),
+        (req("chin-length straight brown hair in a low bun"), "chin-length bun"),
+        (req("long straight brown hair in a high ponytail low ponytail"), "contradictory tie heights"),
+        (req("long straight brown hair in a braid"), "braid"),
+        (req("a low bun", color=None), "missing colour"),
+        (req("long straight black brown hair in a low bun"), "contradictory colours"),
+    ]
+    for bad_req, label in bad:
+        try:
+            gen.resolve_recipe(bad_req)
+            check(False, f"gathered rejected: {label}")
+        except ValueError:
+            check(True, f"gathered rejected: {label}")
+
+    # Small deterministic builds on the mannequin skull: tie touch, root
+    # regions covered, roots on the scalp.
+    pony_recipe, pony_cx, pony_sha = _small_gathered_build(cases[0][0])
+    _r, _cx, pony_sha2 = _small_gathered_build(cases[0][0])
+    check(pony_sha == pony_sha2, "gathered ponytail: seeded small build is byte-identical across replays")
+    bun_recipe, bun_cx, _bun_sha = _small_gathered_build(cases[4][0])
+    for label, recipe, cx in (("ponytail", pony_recipe, pony_cx), ("bun", bun_recipe, bun_cx)):
+        hg.HAIRLINE_K = 1.0
+        m = gen.validate_gathered(cx["guides"], cx["free"], cx["skull"]["c"], cx["skull"]["r"],
+                                  recipe["tie_u"])
+        check(m["frac_at_tie_within_tol"] >= 0.99 and m["frac_post_tie_within_tol"] >= 0.99
+              and m["tie_point_dist_p90_m"] < 0.02 and m["post_tie_dist_p90_m"] < 0.03,
+              f"gathered {label}: every guide passes through the tie bundle and leaves from it")
+        check(all(m["regions"][r]["share"] == 1.0
+                  for r in ("temple", "above_ear", "behind_ear", "occiput_low")),
+              f"gathered {label}: temple/above-ear/behind-ear/occiput-low root regions fully covered")
+        check(m["regions"]["front"]["share"] >= 0.9 and m["regions"]["crown"]["share"] >= 0.9,
+              f"gathered {label}: front/crown root regions covered (>=90% of cells)")
+        check(0.99 < m["root_unit_norm_median"] < 1.01
+              and 0.99 < m["root_unit_norm_p05"] and m["root_unit_norm_p95"] < 1.02,
+              f"gathered {label}: roots lie on the scalp (unit-norm median {m['root_unit_norm_median']:.4f})")
+        json.dumps(m, allow_nan=False)
+        check(True, f"gathered {label}: validation metrics are JSON-safe")
+    # Broken groom: tail shifted 5 cm away from the tie must fail the check.
+    tu = np.asarray(pony_recipe["tie_u"], float)
+    tu = tu / np.linalg.norm(tu)
+    tie_point = pony_cx["skull"]["c"] + tu * pony_cx["skull"]["r"]
+    broken = pony_cx["guides"].copy()
+    nearest = np.argmin(np.linalg.norm(broken - tie_point, axis=2), axis=1)
+    for i in range(len(broken)):
+        broken[i, nearest[i] + 1:] += np.array([0.0, 0.0, -0.05])
+    try:
+        gen.validate_gathered(broken, pony_cx["free"], pony_cx["skull"]["c"], pony_cx["skull"]["r"],
+                              pony_recipe["tie_u"])
+        check(False, "gathered broken groom (tail shifted 5 cm from tie) fails validate_gathered")
+    except ValueError:
+        check(True, "gathered broken groom (tail shifted 5 cm from tie) fails validate_gathered")
 
 
 def main():
@@ -1062,6 +1207,7 @@ def main():
     test_long_back_envelope()
     test_a1_ss_params_and_crop_preserved()
     test_short_family()
+    test_gathered_family()
     test_coherent_curl_helper()
     test_aliases_and_reordering()
     test_seed_and_colour_propagation()

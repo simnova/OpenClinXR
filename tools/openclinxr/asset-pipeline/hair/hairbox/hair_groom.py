@@ -685,6 +685,30 @@ def feature_roots(sk, st, hairline_margin=0.02):
             ring = np.sqrt(1 - yu * yu)
             u = np.array([np.sin(ph) * ring, yu, np.cos(ph) * ring])
             out.append(sk.c + u * R)
+    if full and not (st.get("fade") and st["fade"].get("hard")):
+        # Sideburn/temple extension (tied styles only): hair-bearing skin in
+        # front of and above the ear extends below the forehead hairline
+        # contour down to tragus height (unit y -0.34 at az 95 deg), tapering
+        # back to the contour at az 55/125 deg. Without roots there, every
+        # strand combs back from the contour above and the temple triangle
+        # in front of the ear stays bare (the historic pc1/pc2 temple
+        # failure); these rows sweep back over it to the tie like the rest
+        # of the gather. An undercut tied style keeps its clipped sides.
+        for sign in (-1.0, 1.0):
+            for az_deg in np.arange(58.0, 124.0, 1.5):
+                bump = math.sin(math.pi * (float(az_deg) - 55.0) / 70.0)
+                depth_max = 0.36 * bump
+                if depth_max < 0.04:
+                    continue
+                ph = sign * math.radians(float(az_deg))
+                hl = hairline_at(ph) + hairline_margin
+                for off in np.arange(0.040, depth_max, 0.040):
+                    yu = hl - float(off)
+                    if yu <= -0.92:
+                        continue
+                    ring = math.sqrt(max(0.0, 1.0 - yu * yu))
+                    u = np.array([math.sin(ph) * ring, yu, math.cos(ph) * ring])
+                    out.append(sk.c + u * R)
     fd = st.get("fade")
     if st.get("tie") is not None and fd and fd.get("hard"):
         # Tied hair over an undercut: the cut line is a hairline the long hair pulls away from,
@@ -890,7 +914,9 @@ def grow_ponytail(sk, st, root, layer, rng, rim=False, side=False):
     e2 = np.cross(nT, e1)
     spread = np.cos(a) * e1 + np.sin(a) * e2
     B = T + nT * 0.006 + spread * rad
-    if st.get("sleek_hug"):
+    if st.get("sleek_hug") and not st.get("bun"):
+        # (Bun: no exit arc -- the coil below starts back at the tie, so an arc
+        # out into free flight would teleport the guide back to T.)
         # Exit arc: swing from the scalp tangent into the hanging tail over ~60 mm
         # of free flight, so the ~85 deg gather turn spreads over five 12 mm
         # segments (~15 deg each) instead of one sharp bundle corner (which
@@ -981,8 +1007,8 @@ def _bun_coil(T, nT, spread_angle, length, rng):
     bun's, rising along the axis, for `length` metres of hair."""
     e1 = np.cross(nT, [1.0, 0, 0]); e1 /= np.linalg.norm(e1)
     e2 = np.cross(nT, e1)
-    R = 0.022 + 0.006 * rng.random()
-    H = 0.035 + 0.01 * rng.random()
+    R = 0.028 + 0.007 * rng.random()
+    H = 0.050 + 0.012 * rng.random()
     pts, th, s_, step = [], spread_angle, 0.0, 0.006
     while s_ < length:
         f = min(1.0, s_ / (0.4 * length))
