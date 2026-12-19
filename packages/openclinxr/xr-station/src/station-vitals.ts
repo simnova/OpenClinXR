@@ -1,13 +1,22 @@
 /**
  * #115 — honest INITIAL VITALS presentation.
  *
- * This module does NOT author clinical vitals. Numeric strings exist only for the two
- * historical hardcodes (ed_chest_pain, peds_asthma) marked legacy_hardcoded_unreviewed —
- * not clinician-reviewed. Do not invent BP/HR/RR/SpO2 for other stations.
+ * This module does NOT author clinical vitals. Beyond the two historical
+ * hardcodes (marked legacy_hardcoded_unreviewed — not clinician-reviewed),
+ * the only numbers charted here are an approved case's authored
+ * `clinical.initialVitals`, formatted by the shared function in
+ * @openclinxr/scenario-fixtures. Do not invent BP/HR/RR/SpO2 for other
+ * stations.
  *
  * claimScope: field honesty / provenance class for the EHR vitals row.
  * notEvidenceFor: clinical validity, exam equivalence, scoring, Quest readiness.
  */
+
+import {
+  approvedClinicalInitialVitalsText,
+  type ApprovedClinicalCaseInput,
+  findScenarioFixtureById,
+} from "@openclinxr/scenario-fixtures/scenario-bank";
 
 /** Learner-facing copy when no reviewed vitals exist. Plain; does not imply data exists elsewhere. */
 export const UNAUTHORED_INITIAL_VITALS_COPY =
@@ -17,7 +26,7 @@ export const UNAUTHORED_INITIAL_VITALS_COPY =
  * Provenance for the vitals string.
  * - unauthored: no charted numbers; show honest copy; not presented as charted data
  * - legacy_hardcoded_unreviewed: historical factory hardcodes (not clinician-reviewed)
- * - authored_reviewed: reserved for a future clinician-authored slice — never set here
+ * - authored_reviewed: an approved case's authored clinical vitals (U6)
  */
 export type InitialVitalsAuthorshipStatus =
   | "unauthored"
@@ -75,8 +84,28 @@ const ENVIRONMENT_PROSE_PATTERNS = [
 
 /**
  * Resolve honest vitals for a station. Default is unauthored — never invent numbers.
+ *
+ * U6: an APPROVED case's authored `clinical.initialVitals` chart first,
+ * formatted by the one shared function in @openclinxr/scenario-fixtures
+ * (the factory bundle resolver calls the same function). The scenario may
+ * be passed by the caller (a persisted authored case) or found in the
+ * fixture bank by id. A draft's clinical vitals are never charted here —
+ * behaviour is exactly as before the clinical block existed.
  */
-export function resolveInitialVitalsForScenario(scenarioId: string): ResolvedInitialVitals {
+export function resolveInitialVitalsForScenario(
+  scenarioId: string,
+  scenario?: ApprovedClinicalCaseInput | null | undefined,
+): ResolvedInitialVitals {
+  const authored = approvedClinicalInitialVitalsText(scenario ?? findScenarioFixtureById(scenarioId));
+  if (authored !== undefined) {
+    return {
+      rawValue: authored,
+      valueClass: "authored_numeric",
+      authorshipStatus: "authored_reviewed",
+      presentedAsChartedVitals: true,
+      ehrRowLabel: "Initial vitals",
+    };
+  }
   const legacy = LEGACY_NUMERIC_VITALS[scenarioId];
   if (legacy) {
     return {

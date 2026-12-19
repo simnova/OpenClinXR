@@ -15,7 +15,11 @@ import {
   toLearnerRuntimeAssetBundle,
 } from "@openclinxr/asset-registry/runtime-bundles";
 import { edChestPainScenarioV2 } from "@openclinxr/scenario-fixtures/ed-chest-pain";
-import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
+import {
+  approvedClinicalInitialVitalsText,
+  type ApprovedClinicalCaseInput,
+  scenarioBank,
+} from "@openclinxr/scenario-fixtures/scenario-bank";
 import { buildEnvironmentRuntimeAssetReference, defaultEnvironmentArtifactsReportPath, type EnvironmentArtifactsReport } from "../evidence/environment-artifacts.js";
 import { buildMedicalEquipmentRuntimeAssetReferences, defaultMedicalEquipmentReportPath, type MedicalEquipmentArtifactsReport } from "../evidence/medical-equipment-artifacts.js";
 import { buildGeneratedHumanRiggingRuntimeAssetReference, defaultGeneratedHumanRiggingReportPath, type GeneratedHumanRiggingReport } from "./generated-human-rigging-artifacts.js";
@@ -774,8 +778,13 @@ export function factoryInitialDialogueTextForScenario(scenarioId: string): strin
 /**
  * #115 — factory-side initial vitals. Does NOT invent clinical numbers.
  * Default is honest unauthored copy. Only two historical hardcodes keep numeric strings,
- * marked legacy_hardcoded_unreviewed (not clinician-reviewed). authored_reviewed is reserved
- * for a future clinician-in-the-loop slice.
+ * marked legacy_hardcoded_unreviewed (not clinician-reviewed).
+ *
+ * U6: an APPROVED case's authored `clinical.initialVitals` chart first,
+ * formatted by the one shared function in @openclinxr/scenario-fixtures —
+ * the same function the xr-station EHR resolver calls, so the factory
+ * bundle and the room chart can never disagree. A draft's clinical vitals
+ * are never charted here.
  *
  * Rejected: inventing BP/HR for the other stations; marking legacy as authored_reviewed;
  * leaving environment-cue prose in the vitals slot (nothing consumed it — pure drift).
@@ -788,10 +797,19 @@ export type FactoryInitialVitalsAuthorship =
   | "legacy_hardcoded_unreviewed"
   | "authored_reviewed";
 
-export function factoryResolveInitialVitals(scenarioId: string): {
+export function factoryResolveInitialVitals(
+  scenarioId: string,
+  scenario?: ApprovedClinicalCaseInput | null | undefined,
+): {
   initialVitals: string;
   initialVitalsAuthorship: FactoryInitialVitalsAuthorship;
 } {
+  const authored = approvedClinicalInitialVitalsText(
+    scenario ?? scenarioBank.find((candidate) => candidate.scenarioId === scenarioId),
+  );
+  if (authored !== undefined) {
+    return { initialVitals: authored, initialVitalsAuthorship: "authored_reviewed" };
+  }
   if (scenarioId === "ed_chest_pain_priority_v1" || scenarioId === "ed_chest_pain_priority_v2") {
     return {
       initialVitals: "BP 152/92, HR 104, RR 20, SpO2 96%",

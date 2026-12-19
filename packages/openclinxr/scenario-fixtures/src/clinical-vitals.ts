@@ -1,0 +1,88 @@
+/**
+ * U6 — the ONE formatter for a case's authored first vital signs.
+ *
+ * Both chart-vitals resolvers (the factory bundle producer in
+ * tools/openclinxr/factory/generated-ed-station-runtime-bundle.ts and the
+ * xr-station EHR resolver) call this function; neither keeps its own copy
+ * of the formatting. Only an APPROVED case releases its vitals to the
+ * chart — for a draft this returns undefined and both resolvers behave
+ * exactly as they did before the clinical block existed. Values that were
+ * not written are omitted, never invented; units ride with every number.
+ */
+
+export type ClinicalInitialVitalsInput = {
+  systolicMmHg?: number | null | undefined;
+  diastolicMmHg?: number | null | undefined;
+  heartRateBpm?: number | null | undefined;
+  respiratoryRateBpm?: number | null | undefined;
+  temperatureC?: number | null | undefined;
+  spo2Percent?: number | null | undefined;
+};
+
+export type ApprovedClinicalCaseInput = {
+  status?: string | null | undefined;
+  clinical?:
+    | {
+        initialVitals?: ClinicalInitialVitalsInput | null | undefined;
+      }
+    | null
+    | undefined;
+};
+
+function finiteNumber(value: number | null | undefined): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+/**
+ * Chart text for a set of authored first vitals (any status), or undefined
+ * when no vital sign was written. Author/review screens use this to show
+ * what the clinician wrote; the chart resolvers use the approved-only
+ * wrapper below so a draft's vitals are never released to learners.
+ */
+export function clinicalInitialVitalsText(
+  vitals: ClinicalInitialVitalsInput | null | undefined,
+): string | undefined {
+  if (!vitals) {
+    return undefined;
+  }
+  const parts: string[] = [];
+  const systolic = finiteNumber(vitals.systolicMmHg);
+  const diastolic = finiteNumber(vitals.diastolicMmHg);
+  if (systolic !== undefined && diastolic !== undefined) {
+    parts.push(`BP ${systolic}/${diastolic} mmHg`);
+  } else if (systolic !== undefined) {
+    parts.push(`Systolic BP ${systolic} mmHg`);
+  } else if (diastolic !== undefined) {
+    parts.push(`Diastolic BP ${diastolic} mmHg`);
+  }
+  const heartRate = finiteNumber(vitals.heartRateBpm);
+  if (heartRate !== undefined) {
+    parts.push(`HR ${heartRate} bpm`);
+  }
+  const respiratoryRate = finiteNumber(vitals.respiratoryRateBpm);
+  if (respiratoryRate !== undefined) {
+    parts.push(`RR ${respiratoryRate} breaths/min`);
+  }
+  const temperature = finiteNumber(vitals.temperatureC);
+  if (temperature !== undefined) {
+    parts.push(`Temp ${temperature} °C`);
+  }
+  const spo2 = finiteNumber(vitals.spo2Percent);
+  if (spo2 !== undefined) {
+    parts.push(`SpO2 ${spo2}%`);
+  }
+  return parts.length > 0 ? parts.join(", ") : undefined;
+}
+
+/**
+ * Chart text for an approved case's first vitals, or undefined when the
+ * case is not approved or no vital sign was written.
+ */
+export function approvedClinicalInitialVitalsText(
+  input: ApprovedClinicalCaseInput | null | undefined,
+): string | undefined {
+  if (!input || input.status !== "approved") {
+    return undefined;
+  }
+  return clinicalInitialVitalsText(input.clinical?.initialVitals);
+}

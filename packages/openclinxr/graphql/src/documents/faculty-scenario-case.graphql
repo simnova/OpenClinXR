@@ -33,5 +33,20 @@ query FacultyScenarioCase($scenarioId: ID!, $version: Int!) {
       actorId
       tag
     }
+    clinical {
+      history
+      medications
+      allergies
+      initialVitals {
+        systolicMmHg
+        diastolicMmHg
+        heartRateBpm
+        respiratoryRateBpm
+        temperatureC
+        spo2Percent
+      }
+      examination
+      investigations
+    }
   }
 }

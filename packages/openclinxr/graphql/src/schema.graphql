@@ -75,6 +75,31 @@ type FacultyScenarioCase {
   actors: [FacultyActorCase!]!
   reviewRubric: [FacultyRubricItem!]!
   eventSchedule: [FacultyScheduledEvent!]!
+  """
+  The clinician's clinical block (U6): history, medicines, allergies, first
+  vital signs, examination findings, test results. Faculty-only — this
+  query is behind the same gate as review submission; ordinary Scenario
+  fields never select it. Null when the author has not written it yet.
+  """
+  clinical: FacultyClinicalBlock
+}
+
+type FacultyClinicalBlock {
+  history: [String!]!
+  medications: [String!]!
+  allergies: [String!]!
+  initialVitals: FacultyClinicalInitialVitals
+  examination: [String!]!
+  investigations: [String!]!
+}
+
+type FacultyClinicalInitialVitals {
+  systolicMmHg: Float
+  diastolicMmHg: Float
+  heartRateBpm: Float
+  respiratoryRateBpm: Float
+  temperatureC: Float
+  spo2Percent: Float
 }
 
 type FacultyActorCase {

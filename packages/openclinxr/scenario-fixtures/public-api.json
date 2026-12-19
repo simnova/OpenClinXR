@@ -32,6 +32,10 @@
       "pediatricAsthmaScenario"
     ],
     "./scenario-bank": [
+      "ApprovedClinicalCaseInput",
+      "ClinicalInitialVitalsInput",
+      "approvedClinicalInitialVitalsText",
+      "clinicalInitialVitalsText",
       "findScenarioFixtureById",
       "responseClipForBodyRegion",
       "scenarioBank",

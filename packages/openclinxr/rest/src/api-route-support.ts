@@ -821,6 +821,23 @@ function projectFacultyScenarioCase(scenario: Scenario) {
       actorId: event.actorId,
       tag: event.tag,
     })),
+    // U6: the clinician's clinical block, faculty-gated with this query.
+    // Absent on the case reads as null ("not written yet"), never invented.
+    clinical: scenario.clinical === undefined ? null : {
+      history: [...(scenario.clinical.history ?? [])],
+      medications: [...(scenario.clinical.medications ?? [])],
+      allergies: [...(scenario.clinical.allergies ?? [])],
+      initialVitals: scenario.clinical.initialVitals === undefined ? null : {
+        systolicMmHg: scenario.clinical.initialVitals.systolicMmHg ?? null,
+        diastolicMmHg: scenario.clinical.initialVitals.diastolicMmHg ?? null,
+        heartRateBpm: scenario.clinical.initialVitals.heartRateBpm ?? null,
+        respiratoryRateBpm: scenario.clinical.initialVitals.respiratoryRateBpm ?? null,
+        temperatureC: scenario.clinical.initialVitals.temperatureC ?? null,
+        spo2Percent: scenario.clinical.initialVitals.spo2Percent ?? null,
+      },
+      examination: [...(scenario.clinical.examination ?? [])],
+      investigations: [...(scenario.clinical.investigations ?? [])],
+    },
   };
 }
 

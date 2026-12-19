@@ -11,6 +11,7 @@ import {
   resolveChartFieldsForScenario,
   type ChartFieldAuthorshipStatus,
 } from "./station-chart.js";
+import type { ApprovedClinicalCaseInput } from "@openclinxr/scenario-fixtures/scenario-bank";
 import {
   resolveInitialVitalsForScenario,
   type InitialVitalsAuthorshipStatus,
@@ -61,8 +62,10 @@ export function stationContextForScenario(input: {
   scenarioId: string;
   runtimeContext?: RuntimeStationContextInput | null | undefined;
   bundleMismatch?: boolean | undefined;
+  /** The resolved case when the caller holds it; an approved case's authored first vitals chart from it (U6). */
+  scenario?: ApprovedClinicalCaseInput | null | undefined;
 }): StationContextView {
-  const vitals = resolveInitialVitalsForScenario(input.scenarioId);
+  const vitals = resolveInitialVitalsForScenario(input.scenarioId, input.scenario);
   const chart = resolveChartFieldsForScenario(input.scenarioId);
   const runtime = input.runtimeContext;
   if (!input.bundleMismatch && runtime) {

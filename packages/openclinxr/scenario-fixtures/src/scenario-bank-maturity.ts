@@ -644,9 +644,13 @@ function normalizeSemanticKey(value: string): string {
 }
 
 export function createLearnerScenarioView(scenario: Scenario): LearnerScenarioView {
+  // U6 secrecy: the clinician's clinical block is faculty content. The old
+  // whole-scenario spread (`...scenario`) carried it straight to learners;
+  // both hidden facts and the clinical block are stripped here.
+  const { clinical: _clinical, actors, ...rest } = scenario;
   return JSON.parse(JSON.stringify({
-    ...scenario,
-    actors: scenario.actors.map(({ hiddenFacts: _hiddenFacts, ...actor }) => actor),
+    ...rest,
+    actors: actors.map(({ hiddenFacts: _hiddenFacts, ...actor }) => actor),
   })) as LearnerScenarioView;
 }
 

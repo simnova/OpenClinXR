@@ -174,6 +174,26 @@ export type FacultyActorCase = {
   touchResponses: Array<FacultyTouchResponse>;
 };
 
+export type FacultyClinicalBlock = {
+  __typename?: 'FacultyClinicalBlock';
+  allergies: Array<Scalars['String']['output']>;
+  examination: Array<Scalars['String']['output']>;
+  history: Array<Scalars['String']['output']>;
+  initialVitals?: Maybe<FacultyClinicalInitialVitals>;
+  investigations: Array<Scalars['String']['output']>;
+  medications: Array<Scalars['String']['output']>;
+};
+
+export type FacultyClinicalInitialVitals = {
+  __typename?: 'FacultyClinicalInitialVitals';
+  diastolicMmHg?: Maybe<Scalars['Float']['output']>;
+  heartRateBpm?: Maybe<Scalars['Float']['output']>;
+  respiratoryRateBpm?: Maybe<Scalars['Float']['output']>;
+  spo2Percent?: Maybe<Scalars['Float']['output']>;
+  systolicMmHg?: Maybe<Scalars['Float']['output']>;
+  temperatureC?: Maybe<Scalars['Float']['output']>;
+};
+
 export type FacultyDispositionDecision = {
   __typename?: 'FacultyDispositionDecision';
   attestedAt: Scalars['String']['output'];
@@ -289,6 +309,13 @@ export type FacultyScenarioCase = {
   __typename?: 'FacultyScenarioCase';
   actors: Array<FacultyActorCase>;
   authoredContentIdentity?: Maybe<Scalars['String']['output']>;
+  /**
+   * The clinician's clinical block (U6): history, medicines, allergies, first
+   * vital signs, examination findings, test results. Faculty-only — this
+   * query is behind the same gate as review submission; ordinary Scenario
+   * fields never select it. Null when the author has not written it yet.
+   */
+  clinical?: Maybe<FacultyClinicalBlock>;
   clinicalObjectives: Array<Scalars['String']['output']>;
   equipment: Array<Scalars['String']['output']>;
   eventSchedule: Array<FacultyScheduledEvent>;
@@ -922,6 +949,8 @@ export type ResolversTypes = {
   ExamStationTimingWindow: ResolverTypeWrapper<ExamStationTimingWindow>;
   ExamTimingWindow: ResolverTypeWrapper<ExamTimingWindow>;
   FacultyActorCase: ResolverTypeWrapper<FacultyActorCase>;
+  FacultyClinicalBlock: ResolverTypeWrapper<FacultyClinicalBlock>;
+  FacultyClinicalInitialVitals: ResolverTypeWrapper<FacultyClinicalInitialVitals>;
   FacultyDispositionDecision: ResolverTypeWrapper<FacultyDispositionDecision>;
   FacultyDispositionIdentityMutation: ResolverTypeWrapper<FacultyDispositionIdentityMutation>;
   FacultyDispositionOverwriteRefused: ResolverTypeWrapper<FacultyDispositionOverwriteRefused>;
@@ -1001,6 +1030,8 @@ export type ResolversParentTypes = {
   ExamStationTimingWindow: ExamStationTimingWindow;
   ExamTimingWindow: ExamTimingWindow;
   FacultyActorCase: FacultyActorCase;
+  FacultyClinicalBlock: FacultyClinicalBlock;
+  FacultyClinicalInitialVitals: FacultyClinicalInitialVitals;
   FacultyDispositionDecision: FacultyDispositionDecision;
   FacultyDispositionIdentityMutation: FacultyDispositionIdentityMutation;
   FacultyDispositionOverwriteRefused: FacultyDispositionOverwriteRefused;
@@ -1175,6 +1206,24 @@ export type FacultyActorCaseResolvers<ContextType = any, ParentType extends Reso
   touchResponses?: Resolver<Array<ResolversTypes['FacultyTouchResponse']>, ParentType, ContextType>;
 };
 
+export type FacultyClinicalBlockResolvers<ContextType = any, ParentType extends ResolversParentTypes['FacultyClinicalBlock'] = ResolversParentTypes['FacultyClinicalBlock']> = {
+  allergies?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
+  examination?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
+  history?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
+  initialVitals?: Resolver<Maybe<ResolversTypes['FacultyClinicalInitialVitals']>, ParentType, ContextType>;
+  investigations?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
+  medications?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
+};
+
+export type FacultyClinicalInitialVitalsResolvers<ContextType = any, ParentType extends ResolversParentTypes['FacultyClinicalInitialVitals'] = ResolversParentTypes['FacultyClinicalInitialVitals']> = {
+  diastolicMmHg?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
+  heartRateBpm?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
+  respiratoryRateBpm?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
+  spo2Percent?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
+  systolicMmHg?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
+  temperatureC?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
+};
+
 export type FacultyDispositionDecisionResolvers<ContextType = any, ParentType extends ResolversParentTypes['FacultyDispositionDecision'] = ResolversParentTypes['FacultyDispositionDecision']> = {
   attestedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   decisionId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
@@ -1258,6 +1307,7 @@ export type FacultyRubricItemResolvers<ContextType = any, ParentType extends Res
 export type FacultyScenarioCaseResolvers<ContextType = any, ParentType extends ResolversParentTypes['FacultyScenarioCase'] = ResolversParentTypes['FacultyScenarioCase']> = {
   actors?: Resolver<Array<ResolversTypes['FacultyActorCase']>, ParentType, ContextType>;
   authoredContentIdentity?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  clinical?: Resolver<Maybe<ResolversTypes['FacultyClinicalBlock']>, ParentType, ContextType>;
   clinicalObjectives?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
   equipment?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
   eventSchedule?: Resolver<Array<ResolversTypes['FacultyScheduledEvent']>, ParentType, ContextType>;
@@ -1620,6 +1670,8 @@ export type Resolvers<ContextType = any> = {
   ExamStationTimingWindow?: ExamStationTimingWindowResolvers<ContextType>;
   ExamTimingWindow?: ExamTimingWindowResolvers<ContextType>;
   FacultyActorCase?: FacultyActorCaseResolvers<ContextType>;
+  FacultyClinicalBlock?: FacultyClinicalBlockResolvers<ContextType>;
+  FacultyClinicalInitialVitals?: FacultyClinicalInitialVitalsResolvers<ContextType>;
   FacultyDispositionDecision?: FacultyDispositionDecisionResolvers<ContextType>;
   FacultyDispositionIdentityMutation?: FacultyDispositionIdentityMutationResolvers<ContextType>;
   FacultyDispositionOverwriteRefused?: FacultyDispositionOverwriteRefusedResolvers<ContextType>;

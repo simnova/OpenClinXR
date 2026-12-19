@@ -1,5 +1,6 @@
 import { Type } from "@sinclair/typebox";
 // Lives in equipment-binding.ts, which exists because this file is at its 500-line zone budget.
+import { ClinicalBlockSchema } from "./clinical-block.js";
 import { SceneEquipmentDecisionsSchema } from "./equipment-binding.js";
 import { SceneStartingRequirementSchema } from "./scene-starting-requirement.js";
 
@@ -486,4 +487,6 @@ export const ScenarioSchema = Type.Object({
     ),
   ),
   startingRequirements: Type.Optional(Type.Array(SceneStartingRequirementSchema)),
+  /** Clinician-authored clinical content (U6). Faculty-only; absence means not written yet. */
+  clinical: Type.Optional(ClinicalBlockSchema),
 });

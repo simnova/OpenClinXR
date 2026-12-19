@@ -1,0 +1,71 @@
+import { describe, expect, it } from "vitest";
+import { stationContextForScenario } from "./station-context.js";
+import { resolveInitialVitalsForScenario } from "./station-vitals.js";
+
+const VITALS = {
+  systolicMmHg: 152,
+  diastolicMmHg: 92,
+  heartRateBpm: 118,
+  respiratoryRateBpm: 28,
+  temperatureC: 38.4,
+  spo2Percent: 89,
+};
+
+describe("chart vitals from the clinical block (U6)", () => {
+  it("an approved case charts its authored first vitals with units", () => {
+    const resolved = resolveInitialVitalsForScenario("authored_breathlessness_v1", {
+      status: "approved",
+      clinical: { initialVitals: VITALS },
+    });
+    expect(resolved.rawValue).toBe(
+      "BP 152/92 mmHg, HR 118 bpm, RR 28 breaths/min, Temp 38.4 °C, SpO2 89%",
+    );
+    expect(resolved.authorshipStatus).toBe("authored_reviewed");
+    expect(resolved.presentedAsChartedVitals).toBe(true);
+    expect(resolved.ehrRowLabel).toBe("Initial vitals");
+  });
+
+  it("a draft case behaves as today: its clinical vitals are not charted", () => {
+    const resolved = resolveInitialVitalsForScenario("authored_breathlessness_v1", {
+      status: "draft",
+      clinical: { initialVitals: VITALS },
+    });
+    expect(resolved.rawValue).toBe("Not charted — obtain vitals during the encounter");
+    expect(resolved.authorshipStatus).toBe("unauthored");
+    expect(resolved.presentedAsChartedVitals).toBe(false);
+  });
+
+  it("missing values stay not charted and nothing is invented for the rest", () => {
+    const resolved = resolveInitialVitalsForScenario("authored_breathlessness_v1", {
+      status: "approved",
+      clinical: { initialVitals: { spo2Percent: 89 } },
+    });
+    expect(resolved.rawValue).toContain("89%");
+    expect(resolved.rawValue).not.toContain("mmHg");
+    expect(resolved.rawValue).not.toContain("bpm");
+
+    const none = resolveInitialVitalsForScenario("authored_breathlessness_v1", {
+      status: "approved",
+      clinical: {},
+    });
+    expect(none.rawValue).toBe("Not charted — obtain vitals during the encounter");
+    expect(none.presentedAsChartedVitals).toBe(false);
+  });
+
+  it("legacy hardcoded readings keep their exact behaviour for bank cases", () => {
+    const resolved = resolveInitialVitalsForScenario("ed_chest_pain_priority_v1");
+    expect(resolved.rawValue).toBe("BP 152/92, HR 104, RR 20, SpO2 96%");
+    expect(resolved.authorshipStatus).toBe("legacy_hardcoded_unreviewed");
+  });
+
+  it("the station context the learner reads in the room carries the approved vitals", () => {
+    const context = stationContextForScenario({
+      scenarioId: "authored_breathlessness_v1",
+      scenario: { status: "approved", clinical: { initialVitals: VITALS } },
+    });
+    expect(context.initialVitals).toContain("152/92 mmHg");
+    expect(context.initialVitalsAuthorship).toBe("authored_reviewed");
+    expect(context.presentedAsChartedVitals).toBe(true);
+    expect(context.vitalsEhrRowLabel).toBe("Initial vitals");
+  });
+});

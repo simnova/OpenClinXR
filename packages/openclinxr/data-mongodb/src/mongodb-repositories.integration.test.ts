@@ -415,6 +415,43 @@ describe("MongoDB memory repositories", () => {
     expect(stored?.title).toBe(withEquipment.title);
   });
 
+  it("stores the clinical block whole and clearing it removes it (U6)", async () => {
+    const repository = new MongoScenarioRepository(context.db);
+    await repository.ensureIndexes();
+    const withClinical: Scenario = {
+      ...scenario,
+      scenarioId: "clinical_block_mongo_case_v1",
+      status: "draft",
+      review: { clinical: "draft", psychometric: "draft", legal: "draft", simulationQa: "draft" },
+      governance: { ...scenario.governance, validationStage: "stage_0_synthetic_draft", safetyCriticalTraceTags: ["ecg_request"] },
+      clinical: {
+        history: ["Wheeze overnight"],
+        medications: ["Salbutamol reliever"],
+        allergies: ["Penicillin"],
+        initialVitals: { systolicMmHg: 138, heartRateBpm: 112, spo2Percent: 92 },
+        examination: ["Fine crackles at both bases"],
+        investigations: ["ECG requested"],
+      },
+    };
+    await repository.save(withClinical);
+    await expect(
+      repository.findByIdAndVersion(withClinical.scenarioId, withClinical.version),
+    ).resolves.toMatchObject({
+      clinical: {
+        history: ["Wheeze overnight"],
+        initialVitals: { heartRateBpm: 112 },
+      },
+    });
+
+    const cleared: Scenario = { ...withClinical };
+    delete cleared.clinical;
+    await repository.save(cleared);
+
+    const stored = await repository.findByIdAndVersion(withClinical.scenarioId, withClinical.version);
+    expect(stored?.clinical).toBeUndefined();
+    expect(stored?.title).toBe(withClinical.title);
+  });
+
   it("rejects invalid scenarios before Mongo upsert", async () => {
     const repository = new MongoScenarioRepository(context.db);
     await repository.ensureIndexes();

@@ -1,6 +1,6 @@
 import type { Scenario } from "@openclinxr/shared-schemas";
 
-export type LearnerScenarioView = Omit<Scenario, "actors"> & {
+export type LearnerScenarioView = Omit<Scenario, "actors" | "clinical"> & {
   actors: Array<Omit<Scenario["actors"][number], "hiddenFacts">>;
 };
 

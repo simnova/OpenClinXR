@@ -1,5 +1,6 @@
 import { Ajv2020, type ErrorObject, type ValidateFunction } from "ajv/dist/2020.js";
 import * as ajvFormatsModule from "ajv-formats";
+import { clinicalBlockSemanticErrors } from "./clinical-block.js";
 import {
   ActorCardSchema,
   AssetManifestSchema,
@@ -129,6 +130,13 @@ export function validateExamBlueprint(value: unknown): ValidationResult {
 }
 
 export function validateScenario(value: unknown): ValidationResult {
+  // U6: plain-word clinical content errors (blank lines, implausible vitals)
+  // are reported before structural schema noise so the author reads a
+  // sentence about the field they typed, not an Ajv path.
+  const clinicalErrors = clinicalBlockSemanticErrors(value);
+  if (clinicalErrors.length > 0) {
+    return { ok: false, errors: clinicalErrors };
+  }
   const structural = validateWith(scenarioValidator, value);
   if (!structural.ok) {
     return structural;

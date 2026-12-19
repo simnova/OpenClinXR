@@ -50,6 +50,21 @@ export type ResolveLearnerExamScenariosResult = {
   fallbackReason?: string;
 };
 
+/**
+ * U6 secrecy: the clinician's clinical block is faculty content and must
+ * not ride a scenario copy into learner form assembly. Records without a
+ * block pass through untouched (identity preserved); records with one are
+ * copied without it. The chart's approved first vitals reach learners
+ * through the xr-station resolver, not through this copy.
+ */
+function withoutClinicalBlock<T extends object>(record: T): T {
+  if (!isRecord(record) || !("clinical" in record)) {
+    return record;
+  }
+  const { clinical: _clinical, ...rest } = record as Record<string, unknown>;
+  return rest as T;
+}
+
 function lookupBankScenario(scenarioId: string): Scenario | undefined {
   return (
     scenarioBank.find((scenario) => scenario.scenarioId === scenarioId)
@@ -61,7 +76,8 @@ function lookupBankScenario(scenarioId: string): Scenario | undefined {
 export function scenariosFromFixtureSequence(sequence: readonly string[]): Scenario[] {
   return sequence
     .map((scenarioId) => lookupBankScenario(scenarioId) ?? null)
-    .filter((scenario): scenario is Scenario => scenario !== null);
+    .filter((scenario): scenario is Scenario => scenario !== null)
+    .map((scenario) => withoutClinicalBlock(scenario));
 }
 
 /**
@@ -78,7 +94,7 @@ export async function resolveLearnerExamScenarios(
 ): Promise<ResolveLearnerExamScenariosResult> {
   if (!input.baseUrl) {
     return {
-      scenarios: [...scenarioBank],
+      scenarios: scenarioBank.map((scenario) => withoutClinicalBlock(scenario)),
       scenarioSource: "fixture_offline",
       fallbackActive: false,
     };
@@ -101,7 +117,7 @@ export async function resolveLearnerExamScenarios(
         ? error.message
         : "station_run_queue_unreachable";
     return {
-      scenarios: [...scenarioBank],
+      scenarios: scenarioBank.map((scenario) => withoutClinicalBlock(scenario)),
       scenarioSource: "fixture_fallback",
       fallbackActive: true,
       fallbackReason: reason,
@@ -129,7 +145,7 @@ export async function resolveLearnerExamScenarios(
 
     const fromBank = lookupBankScenario(scenarioId);
     if (fromBank) {
-      resolved.push({ ...(fromBank as LearnerExamScenarioRecord), bodySource: "bank_residual" });
+      resolved.push({ ...(withoutClinicalBlock(fromBank) as LearnerExamScenarioRecord), bodySource: "bank_residual" });
     }
     // Authored-only id with GET miss and no bank row: skip; do not invent a station.
   }
@@ -163,7 +179,7 @@ function acceptHttpScenarioBody(body: unknown): LearnerExamScenarioRecord | null
 
   const validation = validateScenario(candidate);
   if (validation.ok) {
-    return candidate as LearnerExamScenarioRecord;
+    return withoutClinicalBlock(candidate) as LearnerExamScenarioRecord;
   }
 
   const keys = Object.keys(candidate);
@@ -186,7 +202,7 @@ function acceptHttpScenarioBody(body: unknown): LearnerExamScenarioRecord | null
   }
 
   // Incomplete authored body with non-schema extras (markers) — still an API body (#88).
-  return candidate as LearnerExamScenarioRecord;
+  return withoutClinicalBlock(candidate) as LearnerExamScenarioRecord;
 }
 
 async function getJson(fetcher: typeof fetch, url: string): Promise<unknown> {

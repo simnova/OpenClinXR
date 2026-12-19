@@ -97,7 +97,13 @@ const CEILINGS: Readonly<Record<string, number>> = {
   "@openclinxr/rest": 83,
   "@openclinxr/rest-promotion-harness": 12,
   "@openclinxr/review-workflow": 38,
-  "@openclinxr/scenario-fixtures": 30,
+  // 30 -> 34 on 2026-12-19 (U6): approvedClinicalInitialVitalsText +
+  // clinicalInitialVitalsText and their two input types published from
+  // ./scenario-bank, consumed outside the package by @openclinxr/xr-station's
+  // chart vitals resolver, the factory bundle producer (one shared
+  // approved-vitals format) and @openclinxr/ui-route-admin's author/review
+  // vitals display.
+  "@openclinxr/scenario-fixtures": 34,
   "@openclinxr/scenario-runtime": 22,
   "@openclinxr/service-local-compute": 1,
   "@openclinxr/session-state": 34,
