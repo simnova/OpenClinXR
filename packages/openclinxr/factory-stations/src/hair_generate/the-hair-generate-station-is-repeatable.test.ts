@@ -131,6 +131,7 @@ describe("hair_generate station (S1)", () => {
       const id = String(row["id"]);
       const want = EXPECTED_MENU[id];
       expect(want, id).toBeDefined();
+      if (want === undefined) continue;
       expect(row["kind"], id).toBe(want.kind);
       if (want.style) expect(row["style"], id).toBe(want.style);
       if (want.cut) expect(row["cut"], id).toBe(want.cut);
@@ -267,8 +268,9 @@ describe("hair_generate station (S1)", () => {
       const before = child["radii"] as number[];
       const after = child["scaledRadii"] as number[];
       for (let i = 0; i < 3; i += 1) {
-        expect(after[i] / before[i], `radii[${i}] ratio`).toBeGreaterThan(scaleUp * 0.98);
-        expect(after[i] / before[i], `radii[${i}] ratio`).toBeLessThan(scaleUp * 1.02);
+        const ratio = Number(after[i]) / Number(before[i]);
+        expect(ratio, `radii[${i}] ratio`).toBeGreaterThan(scaleUp * 0.98);
+        expect(ratio, `radii[${i}] ratio`).toBeLessThan(scaleUp * 1.02);
       }
       const adult = run(NURSE_GLB);
       expect(adult["applied"]).toBe(false);
