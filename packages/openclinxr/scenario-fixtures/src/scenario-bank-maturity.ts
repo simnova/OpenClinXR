@@ -668,7 +668,28 @@ export function createLearnerScenarioView(scenario: Scenario): LearnerScenarioVi
     ...rest,
     ...(chartInitialVitalsText !== undefined ? { chartInitialVitalsText } : {}),
     reviewRubric: reviewRubric.filter((row) => row.requiredTraceTags.length > 0),
-    actors: actors.map(({ hiddenFacts: _hiddenFacts, ...actor }) => actor),
+    // U9: random-once selection provenance (seed + note) is authoring
+    // record, not learner content — strip it from the phenotype the learner
+    // view carries. The authored scenario (and its review identity) is
+    // untouched; only this learner copy loses the selection fields.
+    actors: actors.map(({ hiddenFacts: _hiddenFacts, ...actor }) => {
+      if (!actor.phenotype) {
+        return actor;
+      }
+      const {
+        skin_tone_selection_seed: _skinSeed,
+        skin_tone_selection_note: _skinNote,
+        ancestry_selection_seed: _ancestrySeed,
+        ancestry_selection_note: _ancestryNote,
+        hair_pigment: hairPigment,
+        ...phenotype
+      } = actor.phenotype;
+      if (hairPigment === undefined) {
+        return { ...actor, phenotype };
+      }
+      const { selection_seed: _pigmentSeed, selection_note: _pigmentNote, ...pigment } = hairPigment;
+      return { ...actor, phenotype: { ...phenotype, hair_pigment: pigment } };
+    }),
   })) as LearnerScenarioView;
 }
 

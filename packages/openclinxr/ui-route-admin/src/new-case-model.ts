@@ -67,6 +67,39 @@ export type NewCaseAnswers = {
    * empty), lines the author removed remove their rows.
    */
   goodPerformance?: readonly string[];
+  /**
+   * "What the patient looks like" (U9). Key presence matters on an edit:
+   * passing the object replaces the SHOWN appearance fields (an undefined
+   * answer clears a field the stored value maps to an option), while
+   * phenotype fields this screen does not show survive untouched. Omitting
+   * the key leaves the loaded appearance exactly as it was. Age is NOT here:
+   * it stays the one `age` answer above, copied to phenotype.age.
+   */
+  appearance?: NewCaseAppearanceAnswers;
+};
+
+export type AppearanceSexAnswer = "female" | "male" | "child";
+export type AppearanceBuildAnswer = "slim" | "average" | "athletic" | "heavy";
+export type AppearanceClothesAnswer = "gown" | "exam_tshirt" | "casual";
+
+export type NewCaseAppearanceAnswers = {
+  /** Sex as the student sees the patient. */
+  sex?: AppearanceSexAnswer | undefined;
+  build?: AppearanceBuildAnswer | undefined;
+  /** Stored skin_tone token (see PATIENT_SKIN_TONE_OPTIONS). */
+  skinTone?: string | undefined;
+  /** Stored hair_color token. */
+  hairColor?: string | undefined;
+  /** Stored hair_style token (materializer styles that exist today). */
+  hairStyle?: string | undefined;
+  heightCm?: number | undefined;
+  clothes?: AppearanceClothesAnswer | undefined;
+  /**
+   * True only when the "Choose the rest for me" fill picked this case's skin
+   * tone. The model then records the scenario-id seed and the note
+   * "chosen at random" in the existing skin_tone_selection fields.
+   */
+  skinToneChosenAtRandom?: boolean | undefined;
 };
 
 /** Clinical answers in the same shape as the stored block, lists readonly-friendly. */
@@ -348,6 +381,502 @@ export function generateNewCaseScenarioId(title: string, randomSuffix?: string):
 }
 
 /**
+ * U9 — "What the patient looks like" vocabularies. Every value below is one
+ * the asset factory can make today, sourced from the factory's own tables:
+ * skin tones are the SKIN_TONE_RGB keys (materialize_mpfb_humanoid_candidate.py
+ * :700-713, mirrored in refit_materials.py SKIN_TONE_RGBA; the "default"
+ * fallback row is not offered); hair colours are the bank tokens the factory
+ * resolves (embed_library_hair.py authored_hair_color_rgba); hair styles are
+ * the materializer's HAIR_STYLE_BY_REFERENCE / HAIR_STYLE_BY_OUTPUT_STEM
+ * styles; build words are the descriptors phenotype_macros.py maps to muscle
+ * macros; clothes bundles are authored bank patient phenotypes.
+ */
+export const APPEARANCE_SEX_OPTIONS: ReadonlyArray<{ value: AppearanceSexAnswer; label: string }> = [
+  { value: "female", label: "Female" },
+  { value: "male", label: "Male" },
+  { value: "child", label: "Child — sex not shown" },
+];
+
+export const APPEARANCE_BUILD_OPTIONS: ReadonlyArray<{ value: AppearanceBuildAnswer; label: string }> = [
+  { value: "slim", label: "Slim" },
+  { value: "average", label: "Average" },
+  { value: "athletic", label: "Athletic" },
+  { value: "heavy", label: "Heavy" },
+];
+
+/** Swatches are the SKIN_TONE_RGB rows above rendered as CSS rgb(). */
+export const PATIENT_SKIN_TONE_OPTIONS: ReadonlyArray<{ value: string; label: string; swatch: string }> = [
+  { value: "warm_light_child", label: "Very light warm", swatch: "rgb(214,178,153)" },
+  { value: "warm_light", label: "Light warm", swatch: "rgb(199,158,133)" },
+  { value: "warm_medium", label: "Medium warm", swatch: "rgb(168,128,102)" },
+  { value: "medium_warm", label: "Deeper warm", swatch: "rgb(148,112,92)" },
+  { value: "deep_warm", label: "Deep warm", swatch: "rgb(72,43,32)" },
+];
+
+export const PATIENT_HAIR_COLOR_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
+  { value: "black", label: "Black" },
+  { value: "dark_brown", label: "Dark brown" },
+  { value: "brown", label: "Brown" },
+  { value: "light_brown", label: "Light brown" },
+];
+
+/**
+ * Hair styles keyed in the materializer today (HAIR_STYLE_BY_REFERENCE /
+ * HAIR_STYLE_BY_OUTPUT_STEM). The phenotype schema carries no hair_style key
+ * (additionalProperties allows it, and the export spreads authored fields);
+ * the materializer still keys its bake off those tables by reference/stem,
+ * so this records the author's choice in the case for the team.
+ */
+export const PATIENT_HAIR_STYLE_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
+  { value: "toigo_blunt_bob_with_bangs", label: "Bob with a fringe" },
+  { value: "toigo_blunt_bob", label: "Bob" },
+  { value: "toigo_curled_under_bob_with_bangs", label: "Curled-under bob with a fringe" },
+  { value: "toigo_curled_under_bob", label: "Curled-under bob" },
+  { value: "mhair02", label: "Short cut" },
+  { value: "cortu_short_messy_hair", label: "Short messy hair" },
+];
+
+export const APPEARANCE_CLOTHES_OPTIONS: ReadonlyArray<{ value: AppearanceClothesAnswer; label: string }> = [
+  { value: "gown", label: "Exam clothes and hospital gown" },
+  { value: "exam_tshirt", label: "Soft blue exam t-shirt" },
+  { value: "casual", label: "Casual top and cardigan" },
+];
+
+/** Authored bank bundles: clothing_style + garmentLayers per clothes answer. */
+const CLOTHES_BUNDLES: Record<AppearanceClothesAnswer, { clothingStyle: string; garmentLayers: string[] }> = {
+  gown: { clothingStyle: "clinical_exam_tshirt_chest_pain", garmentLayers: ["hospital_gown"] },
+  exam_tshirt: { clothingStyle: "pediatric_soft_blue_exam_tshirt", garmentLayers: ["short_sleeve_exam_tshirt"] },
+  casual: { clothingStyle: "muted_rose_guardian_cardigan", garmentLayers: ["casual_top", "open_cardigan"] },
+};
+
+export type AppearanceAgeBand = "child" | "adult" | "unknown";
+
+export function appearanceAgeBand(age: number | undefined): AppearanceAgeBand {
+  if (typeof age !== "number" || !Number.isFinite(age)) {
+    return "unknown";
+  }
+  return age < 18 ? "child" : "adult";
+}
+
+function isChildBand(age: number | undefined, sex: AppearanceSexAnswer | undefined): boolean {
+  return sex === "child" || appearanceAgeBand(age) === "child";
+}
+
+/** Canonical gender_presentation token. Both factory rails substring-parse
+ *  female/male (phenotype_macros.py:56-60, generate_mesh.py:1544-1549), and
+ *  "child" carries no sex signal there — the child band keeps the sex word
+ *  so a girl/boy patient is not erased. */
+function canonicalGenderPresentation(sex: AppearanceSexAnswer, age: number | undefined): string {
+  if (sex === "child") {
+    return "child";
+  }
+  if (appearanceAgeBand(age) === "child") {
+    return sex === "female" ? "child_female" : "child_male";
+  }
+  return sex === "female" ? "adult_female" : "adult_male";
+}
+
+function canonicalBodyProfile(age: number | undefined, sex: AppearanceSexAnswer | undefined): string {
+  return isChildBand(age, sex) ? "pediatric_school_age" : "adult_standard";
+}
+
+/** Build tokens carry the phenotype_macros.py muscle keywords
+ *  (slender/athletic/heavy), with the bank's average_adult for adults. */
+function canonicalBuild(build: AppearanceBuildAnswer, age: number | undefined): string {
+  const suffix = appearanceAgeBand(age) === "child" ? "child" : "adult";
+  if (build === "average") {
+    return `average_${suffix}`;
+  }
+  if (build === "slim") {
+    return `slender_${suffix}`;
+  }
+  return `${build}_${suffix}`;
+}
+
+function sexAnswerOfToken(token: unknown): AppearanceSexAnswer | undefined {
+  if (typeof token !== "string") {
+    return undefined;
+  }
+  const text = token.trim().toLowerCase();
+  if (text.includes("female")) {
+    return "female";
+  }
+  if (text.includes("male")) {
+    return "male";
+  }
+  return text === "child" ? "child" : undefined;
+}
+
+function buildAnswerOfToken(token: unknown): AppearanceBuildAnswer | undefined {
+  if (typeof token !== "string") {
+    return undefined;
+  }
+  const text = token.trim().toLowerCase();
+  if (["slender", "slim", "lean", "thin", "frail", "asthma"].some((word) => text.includes(word))) {
+    return "slim";
+  }
+  if (["athletic", "muscular", "toned"].some((word) => text.includes(word))) {
+    return "athletic";
+  }
+  if (["heavy", "obese", "large", "stout", "stocky"].some((word) => text.includes(word))) {
+    return "heavy";
+  }
+  if (text.includes("average") || text.includes("standard")) {
+    return "average";
+  }
+  return undefined;
+}
+
+function clothesAnswerOfStyle(style: unknown): AppearanceClothesAnswer | undefined {
+  if (typeof style !== "string") {
+    return undefined;
+  }
+  for (const answer of Object.keys(CLOTHES_BUNDLES) as AppearanceClothesAnswer[]) {
+    if (CLOTHES_BUNDLES[answer].clothingStyle === style) {
+      return answer;
+    }
+  }
+  return undefined;
+}
+
+function knownOptionValue(options: ReadonlyArray<{ value: string }>, token: unknown): string | undefined {
+  return typeof token === "string" && options.some((option) => option.value === token) ? token : undefined;
+}
+
+/**
+ * The plain answers a stored phenotype shows in the guided flow. Unknown
+ * stored tokens map to undefined (the select shows empty); saving unchanged
+ * still preserves them (see applyNewCaseAnswersToScenario).
+ */
+export function appearanceAnswersOfPhenotype(
+  phenotype: Scenario["actors"][number]["phenotype"] | undefined,
+): NewCaseAppearanceAnswers {
+  if (phenotype === undefined) {
+    return {};
+  }
+  const record = phenotype as unknown as Record<string, unknown>;
+  const heightCm = record["height_cm"];
+  return {
+    sex: sexAnswerOfToken(record["gender_presentation"]),
+    build: buildAnswerOfToken(record["build"]),
+    skinTone: knownOptionValue(PATIENT_SKIN_TONE_OPTIONS, record["skin_tone"]),
+    hairColor: knownOptionValue(PATIENT_HAIR_COLOR_OPTIONS, record["hair_color"]),
+    hairStyle: knownOptionValue(PATIENT_HAIR_STYLE_OPTIONS, record["hair_style"]),
+    heightCm: typeof heightCm === "number" && Number.isFinite(heightCm) ? heightCm : undefined,
+    clothes: clothesAnswerOfStyle(record["clothing_style"]),
+    skinToneChosenAtRandom:
+      typeof record["skin_tone_selection_seed"] === "string" && record["skin_tone_selection_seed"].length > 0
+        ? true
+        : undefined,
+  };
+}
+
+type AppearanceLike = {
+  age?: unknown;
+  gender_presentation?: unknown;
+  body_profile?: unknown;
+  build?: unknown;
+  skin_tone?: unknown;
+  hair_color?: unknown;
+  hair_style?: unknown;
+  height_cm?: unknown;
+  clothing_style?: unknown;
+  garmentLayers?: unknown;
+  bmi?: unknown;
+};
+
+/** The body-geometry-driving fields of generate_mesh.py PHENOTYPE_BODY_SHAPE_FIELDS. */
+const BODY_SHAPE_FIELDS = ["age", "height_cm", "build", "bmi", "body_profile", "gender_presentation"] as const;
+
+export type PatientAppearanceAssessment = {
+  /** The factory entry chain accepts this phenotype (see assessPatientAppearance). */
+  accepted: boolean;
+  /** Plain phrases naming what the entry chain still needs. */
+  missingEntryItems: string[];
+  /** Plain phrases naming the still-open guided questions (age included). */
+  openAnswers: string[];
+};
+
+/**
+ * Whether the existing asset factory accepts this phenotype at its entry —
+ * each clause is a real factory check, not a new gate:
+ *  - the export includes only actors with a non-empty authored phenotype
+ *    (actor-phenotype-export.ts: "one entry per actor that authors a
+ *    non-empty phenotype"; absent means the factory refuses the case);
+ *  - orchestrate_character/generate_mesh refuse a phenotype with no
+ *    body-geometry-driving field (phenotype_is_sufficient);
+ *  - the body_param plan requires actorId, ageYears, sex, heightCm and
+ *    garmentLayers (factory-station-core catalog body_param);
+ *  - the spine mac check refuses an export entry with no positive height_cm.
+ * Skin tone, hair and build all have factory fallbacks, so they are reported
+ * as open answers, never as entry refusals.
+ */
+export function assessPatientAppearance(
+  phenotype: Scenario["actors"][number]["phenotype"] | undefined,
+): PatientAppearanceAssessment {
+  const record = (phenotype ?? {}) as unknown as AppearanceLike;
+  const hasPhenotype = Object.keys(record).length > 0;
+  const hasBodyShape = BODY_SHAPE_FIELDS.some((field) => record[field] !== undefined);
+  const age = typeof record.age === "number" && Number.isFinite(record.age) ? record.age : undefined;
+  const heightCm =
+    typeof record.height_cm === "number" && Number.isFinite(record.height_cm) && record.height_cm > 0
+      ? record.height_cm
+      : undefined;
+  const sex = sexAnswerOfToken(record.gender_presentation);
+  const hasSex = typeof record.gender_presentation === "string" && record.gender_presentation.trim().length > 0;
+  const hasClothes =
+    (typeof record.clothing_style === "string" && record.clothing_style.trim().length > 0) ||
+    (Array.isArray(record.garmentLayers) && record.garmentLayers.length > 0);
+
+  const missingEntryItems: string[] = [];
+  if (age === undefined) {
+    missingEntryItems.push("the patient's age");
+  }
+  if (heightCm === undefined) {
+    missingEntryItems.push("a height");
+  }
+  if (!hasSex) {
+    missingEntryItems.push("the patient's sex");
+  }
+  if (!hasClothes) {
+    missingEntryItems.push("clothes");
+  }
+
+  const answers = appearanceAnswersOfPhenotype(phenotype);
+  const openAnswers: string[] = [];
+  if (age === undefined) {
+    openAnswers.push("the patient's age");
+  }
+  if (answers.sex === undefined) {
+    openAnswers.push("the patient's sex");
+  }
+  if (answers.build === undefined) {
+    openAnswers.push("a build");
+  }
+  if (answers.skinTone === undefined) {
+    openAnswers.push("a skin tone");
+  }
+  if (answers.hairColor === undefined) {
+    openAnswers.push("a hair colour");
+  }
+  if (answers.hairStyle === undefined) {
+    openAnswers.push("a hair style");
+  }
+  if (answers.heightCm === undefined) {
+    openAnswers.push("a height");
+  }
+  if (answers.clothes === undefined) {
+    openAnswers.push("clothes");
+  }
+
+  return {
+    accepted: hasPhenotype && hasBodyShape && missingEntryItems.length === 0,
+    missingEntryItems,
+    openAnswers,
+  };
+}
+
+function humaniseToken(token: string): string {
+  const words = token.replace(/_/g, " ").trim();
+  return words.length > 0 ? words[0]!.toUpperCase() + words.slice(1) : words;
+}
+
+function optionLabel(options: ReadonlyArray<{ value: string; label: string }>, token: unknown): string {
+  if (typeof token !== "string" || token.trim().length === 0) {
+    return "Not described yet";
+  }
+  return options.find((option) => option.value === token)?.label ?? humaniseToken(token);
+}
+
+/** The appearance facts in plain words, for the summary, saved view and reviewer page. */
+export function appearanceFactsOf(
+  phenotype: Scenario["actors"][number]["phenotype"] | undefined,
+): Array<{ label: string; value: string }> {
+  const record = (phenotype ?? {}) as unknown as AppearanceLike;
+  const sex = sexAnswerOfToken(record.gender_presentation);
+  const build = buildAnswerOfToken(record.build);
+  const clothes = clothesAnswerOfStyle(record.clothing_style);
+  const layers = Array.isArray(record.garmentLayers)
+    ? record.garmentLayers.filter((layer): layer is string => typeof layer === "string" && layer.length > 0)
+    : [];
+  return [
+    {
+      label: "Age",
+      value: typeof record.age === "number" ? `${record.age} years` : "Not described yet",
+    },
+    {
+      label: "Sex",
+      value:
+        sex === undefined
+          ? typeof record.gender_presentation === "string" && record.gender_presentation.trim().length > 0
+            ? humaniseToken(record.gender_presentation)
+            : "Not described yet"
+          : (APPEARANCE_SEX_OPTIONS.find((option) => option.value === sex)?.label ?? "Not described yet"),
+    },
+    {
+      label: "Build",
+      value:
+        build === undefined
+          ? typeof record.build === "string" && record.build.trim().length > 0
+            ? humaniseToken(record.build)
+            : "Not described yet"
+          : (APPEARANCE_BUILD_OPTIONS.find((option) => option.value === build)?.label ?? "Not described yet"),
+    },
+    { label: "Skin tone", value: optionLabel(PATIENT_SKIN_TONE_OPTIONS, record.skin_tone) },
+    { label: "Hair colour", value: optionLabel(PATIENT_HAIR_COLOR_OPTIONS, record.hair_color) },
+    { label: "Hair style", value: optionLabel(PATIENT_HAIR_STYLE_OPTIONS, record.hair_style) },
+    {
+      label: "Height",
+      value: typeof record.height_cm === "number" ? `${record.height_cm} cm` : "Not described yet",
+    },
+    {
+      label: "Clothes",
+      value:
+        clothes !== undefined
+          ? (APPEARANCE_CLOTHES_OPTIONS.find((option) => option.value === clothes)?.label ?? "Not described yet")
+          : typeof record.clothing_style === "string" && record.clothing_style.trim().length > 0
+            ? humaniseToken(record.clothing_style)
+            : layers.length > 0
+              ? layers.map(humaniseToken).join(", ")
+              : "Not described yet",
+    },
+  ];
+}
+
+/**
+ * The draft adapter's seeded pick (tools/openclinxr/factory/
+ * draft-worldview-from-case.ts pickIndex: fnv1a of the seed key modulo the
+ * option count). That module is tools-only and packages cannot import it, so
+ * the same algorithm and key shape are used here with the scenario id as the
+ * seed — same id, same choice; the patient's name is never an input.
+ */
+function seededPickIndex(seedKey: string, modulo: number): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < seedKey.length; i += 1) {
+    hash ^= seedKey.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0) % modulo;
+}
+
+function seededPick<T>(scenarioId: string, field: string, options: readonly T[]): T {
+  return options[seededPickIndex(`${scenarioId}:appearance:${field}`, options.length)] as T;
+}
+
+const ADULT_HEIGHTS_CM = [166, 172, 176, 178] as const;
+const CHILD_HEIGHTS_CM = [125] as const;
+
+const FEMALE_HAIR_STYLES = [
+  "toigo_blunt_bob_with_bangs",
+  "toigo_blunt_bob",
+  "toigo_curled_under_bob_with_bangs",
+  "toigo_curled_under_bob",
+] as const;
+const MALE_HAIR_STYLES = ["mhair02", "cortu_short_messy_hair"] as const;
+const CHILD_HAIR_STYLES = ["toigo_curled_under_bob_with_bangs", "toigo_blunt_bob_with_bangs"] as const;
+
+/**
+ * "Choose the rest for me": fill every EMPTY appearance answer from the
+ * scenario-id seed. Existing answers are never overwritten, choices fit the
+ * age band (a child is never given an adult body, adult height or adult
+ * clothes bundle) and each other (hair style fits the sex answer). Skin
+ * tone is picked only from the factory's tone table — never from a name,
+ * and no ancestry fields are set.
+ */
+export function fillAppearanceAnswersFromSeed(
+  current: { age?: number | undefined; appearance?: NewCaseAppearanceAnswers | undefined },
+  scenarioId: string,
+): NewCaseAppearanceAnswers {
+  const band = appearanceAgeBand(current.age);
+  const existing = current.appearance ?? {};
+  const sex =
+    existing.sex ?? seededPick(scenarioId, "sex", band === "adult" ? (["female", "male"] as const) : (["female", "male", "child"] as const));
+  const child = sex === "child" || band === "child";
+  const skinOptions =
+    band === "child"
+      ? ["warm_light_child", "warm_light"]
+      : band === "adult"
+        ? ["warm_light", "warm_medium", "medium_warm", "deep_warm"]
+        : PATIENT_SKIN_TONE_OPTIONS.map((option) => option.value);
+  const hairStyles = sex === "female" ? FEMALE_HAIR_STYLES : sex === "male" ? MALE_HAIR_STYLES : CHILD_HAIR_STYLES;
+  const skinTone = existing.skinTone ?? seededPick(scenarioId, "skin_tone", skinOptions);
+  return {
+    sex,
+    build:
+      existing.build ??
+      seededPick(scenarioId, "build", ["slim", "average", "athletic", "heavy"] as const),
+    skinTone,
+    skinToneChosenAtRandom: existing.skinToneChosenAtRandom ?? (existing.skinTone === undefined ? true : undefined),
+    hairColor:
+      existing.hairColor ??
+      seededPick(
+        scenarioId,
+        "hair_color",
+        PATIENT_HAIR_COLOR_OPTIONS.map((option) => option.value),
+      ),
+    hairStyle: existing.hairStyle ?? seededPick(scenarioId, "hair_style", hairStyles),
+    heightCm:
+      existing.heightCm ?? seededPick(scenarioId, "height_cm", child ? CHILD_HEIGHTS_CM : ADULT_HEIGHTS_CM),
+    clothes:
+      existing.clothes ??
+      seededPick(scenarioId, "clothes", child ? (["exam_tshirt", "casual"] as const) : (["gown", "casual"] as const)),
+  };
+}
+
+function cleanAppearanceToken(value: string | undefined): string | undefined {
+  const trimmed = value?.trim() ?? "";
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+/** Write the shown appearance answers onto a phenotype record (new case). */
+function phenotypeFromAppearanceAnswers(
+  answers: NewCaseAnswers,
+  appearance: NewCaseAppearanceAnswers,
+  scenarioId: string,
+): Record<string, unknown> {
+  const phenotype: Record<string, unknown> = {};
+  const age = answers.age;
+  if (typeof age === "number" && Number.isFinite(age)) {
+    phenotype["age"] = age;
+  }
+  const sex = appearance.sex;
+  if (sex !== undefined) {
+    phenotype["gender_presentation"] = canonicalGenderPresentation(sex, age);
+  }
+  if (sex !== undefined || appearanceAgeBand(age) !== "unknown") {
+    phenotype["body_profile"] = canonicalBodyProfile(age, sex);
+  }
+  if (appearance.build !== undefined) {
+    phenotype["build"] = canonicalBuild(appearance.build, age);
+  }
+  const skinTone = cleanAppearanceToken(appearance.skinTone);
+  if (skinTone !== undefined) {
+    phenotype["skin_tone"] = skinTone;
+    if (appearance.skinToneChosenAtRandom === true) {
+      phenotype["skin_tone_selection_seed"] = scenarioId;
+      phenotype["skin_tone_selection_note"] = "chosen at random";
+    }
+  }
+  const hairColor = cleanAppearanceToken(appearance.hairColor);
+  if (hairColor !== undefined) {
+    phenotype["hair_color"] = hairColor;
+  }
+  const hairStyle = cleanAppearanceToken(appearance.hairStyle);
+  if (hairStyle !== undefined) {
+    phenotype["hair_style"] = hairStyle;
+  }
+  if (typeof appearance.heightCm === "number" && Number.isFinite(appearance.heightCm)) {
+    phenotype["height_cm"] = appearance.heightCm;
+  }
+  if (appearance.clothes !== undefined) {
+    const bundle = CLOTHES_BUNDLES[appearance.clothes];
+    phenotype["clothing_style"] = bundle.clothingStyle;
+    phenotype["garmentLayers"] = [...bundle.garmentLayers];
+  }
+  return phenotype;
+}
+
+/**
  * Build a valid draft Scenario from plain answers, reusing the empty-draft
  * governance, disclosure, limitations, reviewer roles, and hidden-fact
  * policy verbatim. Version 1, status draft, one patient actor with a stable
@@ -375,7 +904,12 @@ export function buildNewCaseScenario(answers: NewCaseAnswers = {}, options: NewC
     ...(demeanor.length > 0 ? { demeanor } : {}),
     ...(openingSentence.length > 0 ? { openingUtterance: openingSentence } : {}),
     ...(hiddenFacts.length > 0 ? { hiddenFacts } : {}),
-    ...(typeof age === "number" && Number.isFinite(age) ? { phenotype: { age } } : {}),
+    ...(() => {
+      const phenotype = phenotypeFromAppearanceAnswers(answers, answers.appearance ?? {}, scenarioId);
+      return Object.keys(phenotype).length > 0
+        ? { phenotype: phenotype as NonNullable<Scenario["actors"][number]["phenotype"]> }
+        : {};
+    })(),
   };
 
   const environmentId = answers.environmentId?.trim() ?? "";
@@ -456,6 +990,137 @@ function cloneJson<T>(value: T): T {
  * approved happens only through the review submit path — the loaded
  * version stays exactly as it was for that review.
  */
+const SHOWN_APPEARANCE_KEYS = [
+  "gender_presentation",
+  "body_profile",
+  "build",
+  "skin_tone",
+  "skin_tone_selection_seed",
+  "skin_tone_selection_note",
+  "hair_color",
+  "hair_style",
+  "height_cm",
+  "clothing_style",
+  "garmentLayers",
+] as const;
+
+/**
+ * Lay the shown appearance answers over a loaded phenotype (edit path).
+ * A stored token the screen cannot show (not one of its options) is kept
+ * verbatim when the answer is empty, so reopening and saving unchanged
+ * keeps every field; a token the screen DOES show is cleared when its
+ * answer is cleared, and kept verbatim (never re-canonicalised) while its
+ * answer is unchanged. Fields the screen does not show are never touched.
+ */
+function applyAppearanceToPhenotype(
+  basePhenotype: Record<string, unknown>,
+  appearance: NewCaseAppearanceAnswers,
+  resolvedAge: number | undefined,
+  baseAge: number | undefined,
+  scenarioId: string,
+): Record<string, unknown> {
+  const record: Record<string, unknown> = { ...basePhenotype };
+
+  const overlayToken = (
+    key: string,
+    incoming: string | undefined,
+    reverseOfBase: string | undefined,
+    canonical: string,
+  ) => {
+    if (incoming === undefined) {
+      if (reverseOfBase !== undefined) {
+        delete record[key];
+      }
+      return;
+    }
+    if (reverseOfBase === incoming) {
+      return;
+    }
+    record[key] = canonical;
+  };
+
+  const baseSex = sexAnswerOfToken(record["gender_presentation"]);
+  overlayToken(
+    "gender_presentation",
+    appearance.sex,
+    baseSex,
+    appearance.sex !== undefined ? canonicalGenderPresentation(appearance.sex, resolvedAge) : "",
+  );
+  const baseBuild = buildAnswerOfToken(record["build"]);
+  overlayToken(
+    "build",
+    appearance.build,
+    baseBuild,
+    appearance.build !== undefined ? canonicalBuild(appearance.build, resolvedAge) : "",
+  );
+  overlayToken(
+    "skin_tone",
+    cleanAppearanceToken(appearance.skinTone),
+    knownOptionValue(PATIENT_SKIN_TONE_OPTIONS, record["skin_tone"]),
+    cleanAppearanceToken(appearance.skinTone) ?? "",
+  );
+  overlayToken(
+    "hair_color",
+    cleanAppearanceToken(appearance.hairColor),
+    knownOptionValue(PATIENT_HAIR_COLOR_OPTIONS, record["hair_color"]),
+    cleanAppearanceToken(appearance.hairColor) ?? "",
+  );
+  overlayToken(
+    "hair_style",
+    cleanAppearanceToken(appearance.hairStyle),
+    knownOptionValue(PATIENT_HAIR_STYLE_OPTIONS, record["hair_style"]),
+    cleanAppearanceToken(appearance.hairStyle) ?? "",
+  );
+
+  const baseHeight = typeof record["height_cm"] === "number" ? (record["height_cm"] as number) : undefined;
+  if (appearance.heightCm === undefined) {
+    if (baseHeight !== undefined) {
+      // A stored height is shown (number field): clearing the answer clears it.
+      delete record["height_cm"];
+    }
+  } else if (Number.isFinite(appearance.heightCm)) {
+    record["height_cm"] = appearance.heightCm;
+  }
+
+  const baseClothes = clothesAnswerOfStyle(record["clothing_style"]);
+  if (appearance.clothes === undefined) {
+    if (baseClothes !== undefined) {
+      delete record["clothing_style"];
+      delete record["garmentLayers"];
+    }
+  } else if (baseClothes !== appearance.clothes) {
+    const bundle = CLOTHES_BUNDLES[appearance.clothes];
+    record["clothing_style"] = bundle.clothingStyle;
+    record["garmentLayers"] = [...bundle.garmentLayers];
+  }
+
+  // body_profile is derived, never asked: keep the loaded value unless the
+  // age band or the child/adult sex category actually changed.
+  const bandChanged =
+    appearanceAgeBand(resolvedAge) !== "unknown" &&
+    appearanceAgeBand(baseAge) !== "unknown" &&
+    appearanceAgeBand(resolvedAge) !== appearanceAgeBand(baseAge);
+  const childCategoryChanged = (appearance.sex === "child") !== (baseSex === "child");
+  if (record["body_profile"] === undefined || bandChanged || childCategoryChanged) {
+    const sexForProfile = appearance.sex ?? baseSex;
+    if (sexForProfile !== undefined || appearanceAgeBand(resolvedAge) !== "unknown") {
+      record["body_profile"] = canonicalBodyProfile(resolvedAge, sexForProfile);
+    }
+  }
+
+  // Random-once skin provenance: recorded only for a random-filled tone;
+  // choosing a different tone by hand drops the old random record.
+  const incomingSkin = cleanAppearanceToken(appearance.skinTone);
+  if (appearance.skinToneChosenAtRandom === true && typeof record["skin_tone"] === "string") {
+    record["skin_tone_selection_seed"] = scenarioId;
+    record["skin_tone_selection_note"] = "chosen at random";
+  } else if (incomingSkin !== undefined && incomingSkin !== basePhenotype["skin_tone"]) {
+    delete record["skin_tone_selection_seed"];
+    delete record["skin_tone_selection_note"];
+  }
+  return record;
+}
+
 export function applyNewCaseAnswersToScenario(base: Scenario, answers: NewCaseAnswers = {}): Scenario {
   const values = scenarioToFormValues(base);
 
@@ -513,6 +1178,21 @@ export function applyNewCaseAnswersToScenario(base: Scenario, answers: NewCaseAn
         delete phenotype.age;
       }
       patientValue.phenotype = phenotype;
+    }
+    if ("appearance" in answers && answers.appearance !== undefined) {
+      const basePatient = patientActorOf(base);
+      const basePhenotype = (basePatient?.phenotype ?? {}) as unknown as Record<string, unknown>;
+      const baseAge = typeof basePhenotype["age"] === "number" ? (basePhenotype["age"] as number) : undefined;
+      const current = (patientValue.phenotype ?? {}) as unknown as Record<string, unknown>;
+      const resolvedAge =
+        typeof current["age"] === "number" ? (current["age"] as number) : undefined;
+      patientValue.phenotype = applyAppearanceToPhenotype(
+        current,
+        answers.appearance,
+        resolvedAge,
+        baseAge,
+        base.scenarioId,
+      ) as NonNullable<Scenario["actors"][number]["phenotype"]>;
     }
   }
 
@@ -600,6 +1280,20 @@ export function applyNewCaseAnswersToScenario(base: Scenario, answers: NewCaseAn
       phenotype.age = actor.phenotype.age;
     } else {
       delete phenotype.age;
+    }
+    // U9: the shown appearance fields come from the edited form value;
+    // every other phenotype field stays exactly as loaded.
+    if ("appearance" in answers) {
+      const overlay = phenotype as unknown as Record<string, unknown>;
+      const fromActor = (actor.phenotype ?? {}) as unknown as Record<string, unknown>;
+      for (const key of SHOWN_APPEARANCE_KEYS) {
+        const value = fromActor[key];
+        if (value !== undefined) {
+          overlay[key] = Array.isArray(value) ? [...value] : value;
+        } else {
+          delete overlay[key];
+        }
+      }
     }
     if (Object.keys(phenotype).length > 0) {
       restored.phenotype = phenotype;

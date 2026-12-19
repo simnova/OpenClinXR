@@ -155,6 +155,51 @@ describe("the clinical block stays out of learner views (U6 secrecy)", () => {
     expect("chartInitialVitalsText" in learner).toBe(false);
   });
 
+  it("random-once selection provenance stays out of the learner view (U9)", () => {
+    const marked = {
+      ...edChestPainScenario,
+      actors: edChestPainScenario.actors.map((actor) =>
+        actor.role === "patient"
+          ? {
+              ...actor,
+              phenotype: {
+                ...(actor.phenotype ?? {}),
+                skin_tone_selection_seed: "CANARY-U9-SEED-99",
+                skin_tone_selection_note: "chosen at random",
+                ancestry_selection_seed: "CANARY-U9-ANCESTRY-88",
+                ancestry_selection_note: "CANARY-U9-ANCESTRY-NOTE-77",
+                hair_pigment: {
+                  model: "principled-melanin-v1" as const,
+                  melanin: 0.5,
+                  melanin_redness: 0.5,
+                  selection_seed: "CANARY-U9-PIGMENT-66",
+                  selection_note: "CANARY-U9-PIGMENT-NOTE-55",
+                },
+              },
+            }
+          : actor,
+      ),
+    };
+    expect(validateScenario(marked)).toEqual({ ok: true });
+
+    const learner = createLearnerScenarioView(marked);
+    const serialized = JSON.stringify(learner);
+    for (const canary of ["CANARY-U9-SEED-99", "CANARY-U9-ANCESTRY-88", "CANARY-U9-ANCESTRY-NOTE-77", "CANARY-U9-PIGMENT-66", "CANARY-U9-PIGMENT-NOTE-55", "chosen at random"]) {
+      expect(serialized).not.toContain(canary);
+    }
+    // The appearance itself still rides along; only the provenance is stripped.
+    const patient = learner.actors.find((actor) => actor.role === "patient");
+    expect(patient?.phenotype?.skin_tone).toBe("warm_medium");
+    expect(patient?.phenotype?.hair_pigment).toEqual({
+      model: "principled-melanin-v1",
+      melanin: 0.5,
+      melanin_redness: 0.5,
+    });
+    // The authored scenario is untouched (review identity follows the scenario).
+    const authoredPatient = marked.actors.find((actor) => actor.role === "patient");
+    expect(authoredPatient?.phenotype?.skin_tone_selection_seed).toBe("CANARY-U9-SEED-99");
+  });
+
   it("every built-in bank scenario stays valid and authors no clinical block", () => {
     for (const scenario of scenarioBank) {
       expect(validateScenario(scenario), scenario.scenarioId).toEqual({ ok: true });

@@ -4,8 +4,11 @@ import { validateScenario } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";
 import { createEmptyScenarioDraft } from "./case-authoring-model.js";
 import {
+  appearanceAnswersOfPhenotype,
   applyNewCaseAnswersToScenario,
+  assessPatientAppearance,
   buildNewCaseScenario,
+  fillAppearanceAnswersFromSeed,
   generateNewCaseScenarioId,
   listMissingNewCaseRequirements,
   NEW_CASE_OPENING_TRACE_TAG,
@@ -510,6 +513,161 @@ describe("new case model", () => {
     const rewritten = edited.reviewRubric.find((row) => row.label === lines[1]);
     expect(rewritten?.requiredTraceTags).toEqual([]);
     expect(rewritten?.rubricId.startsWith("good_performance_")).toBe(true);
+  });
+
+  // U9 — "What the patient looks like".
+  const appearanceAnswers = {
+    sex: "female",
+    build: "average",
+    skinTone: "warm_medium",
+    hairColor: "dark_brown",
+    hairStyle: "toigo_blunt_bob",
+    heightCm: 168,
+    clothes: "gown",
+  } as const;
+
+  it("builds the guided appearance onto the phenotype with factory tokens, age copied once", () => {
+    const scenario = buildNewCaseScenario(
+      { ...completeAnswers, appearance: appearanceAnswers },
+      { randomSuffix: "abc12345" },
+    );
+    expect(validateScenario(scenario)).toEqual({ ok: true });
+    expect(scenario.actors[0]?.phenotype).toMatchObject({
+      age: 62,
+      gender_presentation: "adult_female",
+      body_profile: "adult_standard",
+      build: "average_adult",
+      skin_tone: "warm_medium",
+      hair_color: "dark_brown",
+      hair_style: "toigo_blunt_bob",
+      height_cm: 168,
+      clothing_style: "clinical_exam_tshirt_chest_pain",
+      garmentLayers: ["hospital_gown"],
+    });
+    expect(scenario.actors[0]?.phenotype?.skin_tone_selection_seed).toBeUndefined();
+  });
+
+  it("a child age gets a pediatric body profile, never an adult one", () => {
+    const filled = fillAppearanceAnswersFromSeed({ age: 9, appearance: {} }, "child_case_v1");
+    const scenario = buildNewCaseScenario(
+      { ...completeAnswers, age: 9, appearance: filled },
+      { scenarioId: "child_case_v1" },
+    );
+    const phenotype = scenario.actors[0]?.phenotype as unknown as Record<string, unknown>;
+    expect(phenotype["body_profile"]).toBe("pediatric_school_age");
+    expect(phenotype["height_cm"]).toBe(125);
+    expect(phenotype["clothing_style"]).not.toBe("clinical_exam_tshirt_chest_pain");
+    expect(phenotype["gender_presentation"]).not.toContain("adult");
+    expect(phenotype["skin_tone"]).toBe(filled.skinTone);
+    expect(validateScenario(scenario)).toEqual({ ok: true });
+  });
+
+  it("the seeded fill is deterministic, fills only empties, and never reads the patient's name", () => {
+    const first = fillAppearanceAnswersFromSeed({ age: 40, appearance: { sex: "male" } }, "seed_case_v1");
+    const second = fillAppearanceAnswersFromSeed({ age: 40, appearance: { sex: "male" } }, "seed_case_v1");
+    expect(second).toEqual(first);
+    expect(first.sex).toBe("male");
+    expect(first.skinToneChosenAtRandom).toBe(true);
+
+    const names = ["Robert Hayes", "Aisha Khan", "James Okafor", "Wei Chen"];
+    const phenotypes = names.map((patientName) => {
+      const scenario = buildNewCaseScenario(
+        { ...completeAnswers, patientName, age: 40, appearance: first },
+        { scenarioId: "seed_case_v1" },
+      );
+      return scenario.actors[0]?.phenotype;
+    });
+    for (const phenotype of phenotypes.slice(1)) {
+      expect(phenotype).toEqual(phenotypes[0]);
+    }
+    // The random skin tone is recorded in the existing selection fields.
+    const record = phenotypes[0] as unknown as Record<string, unknown>;
+    expect(record["skin_tone_selection_seed"]).toBe("seed_case_v1");
+    expect(record["skin_tone_selection_note"]).toBe("chosen at random");
+  });
+
+  it("the factory entry assessment accepts a full guided appearance and names what is missing otherwise", () => {
+    const full = buildNewCaseScenario(
+      { ...completeAnswers, appearance: appearanceAnswers },
+      { randomSuffix: "abc12345" },
+    );
+    expect(assessPatientAppearance(full.actors[0]?.phenotype).accepted).toBe(true);
+
+    const ageOnly = buildNewCaseScenario(completeAnswers, { randomSuffix: "abc12345" });
+    const refused = assessPatientAppearance(ageOnly.actors[0]?.phenotype);
+    expect(refused.accepted).toBe(false);
+    expect(refused.missingEntryItems).toEqual(["a height", "the patient's sex", "clothes"]);
+
+    const none = assessPatientAppearance(undefined);
+    expect(none.accepted).toBe(false);
+    expect(none.missingEntryItems).toContain("the patient's age");
+    expect(none.openAnswers).toContain("a skin tone");
+  });
+
+  it("reopening with appearance answers derived from the loaded case changes nothing else", () => {
+    const loaded = loadedEdDraft();
+    const patient = loaded.actors.find((actor) => actor.role === "patient");
+    const withAppearance: NewCaseAnswers = {
+      ...answersFromLoaded(loaded, { title: "ED chest pain, retitled for teaching" }),
+      appearance: appearanceAnswersOfPhenotype(patient?.phenotype),
+    };
+    const edited = applyNewCaseAnswersToScenario(loaded, withAppearance);
+    expect(validateScenario(edited)).toEqual({ ok: true });
+    expect(edited).toEqual({ ...loaded, title: "ED chest pain, retitled for teaching" });
+  });
+
+  it("reopening preserves phenotype fields the screen does not show and tokens it cannot show", () => {
+    const loaded = loadedEdDraft();
+    const patient = loaded.actors.find((actor) => actor.role === "patient");
+    if (!patient?.phenotype) {
+      throw new Error("ED patient must carry a phenotype");
+    }
+    const enriched: Scenario = {
+      ...loaded,
+      actors: loaded.actors.map((actor) =>
+        actor.role === "patient"
+          ? {
+              ...actor,
+              phenotype: {
+                ...actor.phenotype,
+                build: "bariatric",
+                hair_density: 0.5,
+                reference_portrait: { path: "p.png", sha256: "abc", licence: "CC0" },
+              },
+            }
+          : actor,
+      ),
+    };
+    const enrichedPatient = enriched.actors.find((actor) => actor.role === "patient");
+    const edited = applyNewCaseAnswersToScenario(enriched, {
+      ...answersFromLoaded(enriched),
+      appearance: appearanceAnswersOfPhenotype(enrichedPatient?.phenotype),
+    });
+    expect(edited.actors.find((actor) => actor.role === "patient")?.phenotype).toEqual(enrichedPatient?.phenotype);
+    expect(validateScenario(edited)).toEqual({ ok: true });
+  });
+
+  it("clearing a shown answer clears only that field; changing the age band re-derives the body profile", () => {
+    const loaded = loadedEdDraft();
+    const patient = loaded.actors.find((actor) => actor.role === "patient");
+    const cleared = applyNewCaseAnswersToScenario(loaded, {
+      ...answersFromLoaded(loaded),
+      appearance: { ...appearanceAnswersOfPhenotype(patient?.phenotype), skinTone: undefined },
+    });
+    const clearedPatient = cleared.actors.find((actor) => actor.role === "patient");
+    expect(clearedPatient?.phenotype?.skin_tone).toBeUndefined();
+    expect(clearedPatient?.phenotype?.height_cm).toBe(patient?.phenotype?.height_cm);
+
+    const childAge = applyNewCaseAnswersToScenario(loaded, {
+      ...answersFromLoaded(loaded, { age: 10 }),
+      appearance: appearanceAnswersOfPhenotype(patient?.phenotype),
+    });
+    const childPatient = childAge.actors.find((actor) => actor.role === "patient")?.phenotype as unknown as Record<
+      string,
+      unknown
+    >;
+    expect(childPatient["body_profile"]).toBe("pediatric_school_age");
+    expect(childPatient["age"]).toBe(10);
   });
 
   it("reports only the items still missing for a partial case", () => {
