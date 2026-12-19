@@ -210,11 +210,13 @@ def main():
     if args.guides_bin:
         raw = np.fromfile(args.guides_bin, dtype="<f4")
         assert raw.size == d["guideCount"] * P * 4, f"guides bin {raw.size} != {d['guideCount']*P*4}"
-        guides = raw.reshape(d["guideCount"], P, 4)[:, :, :3].astype(np.float64)
+        guides4 = raw.reshape(d["guideCount"], P, 4).astype(np.float64)
+        guides = guides4[:, :, :3]
         guides_sha1 = sha1_bytes(open(args.guides_bin, "rb").read())
         guide_source = args.guides_bin
     else:
-        guides = d["guides"][:, :, :3].astype(np.float64)
+        guides4 = d["guides"].astype(np.float64)
+        guides = guides4[:, :, :3]
         guides_sha1 = sha1_bytes(guides.astype("<f4").tobytes())
         guide_source = "cxrhair-file-rest"
 
@@ -262,6 +264,14 @@ def main():
         a = guides[gidx, i0]; b = guides[gidx, np.minimum(i0 + 1, P - 1)]
         return a * (1 - f)[:, None] + b * f[:, None]
 
+    def guide_free_at(gidx, s):
+        # Shader hairGuideFreeAt: same endpoint semantics as guide_at above.
+        x = np.clip(s, 0, 1) * (P - 1)
+        fi = np.floor(x)
+        i0 = np.minimum(fi.astype(int), P - 2); f = x - fi
+        a = guides4[gidx, i0, 3]; b = guides4[gidx, np.minimum(i0 + 1, P - 1), 3]
+        return a * (1 - f) + b * f
+
     seed = d["seed"][:nstr].astype(np.uint32)
     w0 = d["w0"][:nstr]; w1 = d["w1"][:nstr]; w2 = 1 - w0 - w1
     if d["frizz"] > 0:
@@ -270,10 +280,12 @@ def main():
         bv = np.stack([rand01(seed, 5 + a) * 2 - 1 for a in range(3)], axis=1)
         ph0 = rand01(seed, 0); ph1 = rand01(seed, 1)
 
-    pts = np.empty((nstr, npts, 3)); rad = np.empty((nstr, npts))
+    pts = np.empty((nstr, npts, 3)); rad = np.empty((nstr, npts)); free_pts = np.empty((nstr, npts))
     for j, t in enumerate(ts):
         s = t * keep_len
         p0 = guide_at(d["g0"][:nstr], s); p1 = guide_at(d["g1"][:nstr], s); p2 = guide_at(d["g2"][:nstr], s)
+        free_pts[:, j] = (w0 * guide_free_at(d["g0"][:nstr], s) + w1 * guide_free_at(d["g1"][:nstr], s)
+                          + w2 * guide_free_at(d["g2"][:nstr], s))
         p = w0[:, None] * p0 + w1[:, None] * p1 + w2[:, None] * p2
         p = p + (p0 - p) * (d["clump"] * t)
         if d["frizz"] > 0:
@@ -311,6 +323,9 @@ def main():
                         dl = dl.copy(); dl[tiny] = pl
                     safe = np.where(dl < 1e-8, 1.0, dl)
                     flat[inside] = q[inside] + dv[inside] * (r / safe[inside])[:, None]
+        # H7 weighted projection: pinned points (free 0) do not move.
+        _tw = np.clip(free_pts.reshape(-1) / 0.15, 0, 1); _tw = _tw * _tw * (3 - 2 * _tw)
+        flat = orig + (flat - orig) * _tw[:, None]
         proj_max_disp = float(np.linalg.norm(flat - orig, axis=1).max()) if len(flat) else 0.0
         pts = flat.reshape(pts.shape)
 

@@ -194,8 +194,10 @@ function capsuleDepth(point: Vec3, capsules: Float32Array): number {
   return Math.max(deepest, 0);
 }
 
-/** CPU equivalent of the shared render/depth shader's child capsule projection. */
-function projectBody(point: Vec3, capsules: Float32Array): Vec3 {
+/** CPU equivalent of the shared render/depth shader's child capsule projection,
+ * weighted by the guide free parameter (H7: pinned points do not move). */
+function projectBody(point: Vec3, capsules: Float32Array, free = 1): Vec3 {
+  const orig: Vec3 = [point[0], point[1], point[2]];
   const p: Vec3 = [point[0], point[1], point[2]];
   for (let pass = 0; pass < 2; pass++) {
     for (let offset = 0; offset + 6 < capsules.length; offset += STRAND_HAIR_CAPSULE_STRIDE) {
@@ -220,7 +222,21 @@ function projectBody(point: Vec3, capsules: Float32Array): Vec3 {
       p[0] = qx + dx * push; p[1] = qy + dy * push; p[2] = qz + dz * push;
     }
   }
+  let tw = Math.min(Math.max(free / 0.15, 0), 1);
+  tw = tw * tw * (3 - 2 * tw);
+  if (tw <= 0) return orig;
+  if (tw < 1) return [0, 1, 2].map((a) => (orig[a] as number) + ((p[a] as number) - (orig[a] as number)) * tw) as Vec3;
   return p;
+}
+
+function guideFreeAt(points: Float32Array, data: StrandHairData, guide: number, s: number): number {
+  const ppc = data.pointsPerGuide;
+  const x = Math.min(Math.max(s, 0), 1) * (ppc - 1);
+  const fi = Math.floor(x);
+  const i0 = Math.min(fi, ppc - 2);
+  const f = x - fi;
+  const base = (guide * ppc + i0) * 4;
+  return (points[base + 3] as number) * (1 - f) + (points[base + 7] as number) * f;
 }
 
 function guidePoint(points: Float32Array, index: number): Vec3 {
@@ -350,7 +366,7 @@ async function main(): Promise<void> {
         const reconstructed = guidePoint(points, i);
         // The shared render/depth shader projects source guides as well as reconstructed children.
         const p = bodyCollision && collisionCapsules
-          ? projectBody(reconstructed, collisionCapsules) : reconstructed;
+          ? projectBody(reconstructed, collisionCapsules, points[i * 4 + 3] as number) : reconstructed;
         const bodyD = capsuleDepth(p, capsules);
         const headD = headDepth(p, data.skull);
         body.observe(bodyD);
@@ -361,7 +377,12 @@ async function main(): Promise<void> {
         // t=0 is the child interpolation of those same fixed roots.
         for (let segment = 1; segment <= 31; segment++) {
           const reconstructed = runtimeChildPoint(data, points, child, segment / 31);
-          const p = bodyCollision && collisionCapsules ? projectBody(reconstructed, collisionCapsules) : reconstructed;
+          const cs = (segment / 31) * (data.childLengthScale[child] as number);
+          const cw0 = data.childW0[child] as number, cw1 = data.childW1[child] as number;
+          const childFree = cw0 * guideFreeAt(points, data, data.childG0[child] as number, cs)
+            + cw1 * guideFreeAt(points, data, data.childG1[child] as number, cs)
+            + (1 - cw0 - cw1) * guideFreeAt(points, data, data.childG2[child] as number, cs);
+          const p = bodyCollision && collisionCapsules ? projectBody(reconstructed, collisionCapsules, childFree) : reconstructed;
           const bodyD = capsuleDepth(p, capsules);
           const headD = headDepth(p, data.skull);
           body.observe(bodyD);

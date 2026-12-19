@@ -93,7 +93,15 @@ function guideAtShader(guide: number, s: number, guidesArr: Float32Array, ppc: n
     (guidesArr[base + 2] as number) * (1 - f) + (guidesArr[base + 6] as number) * f,
   ];
 }
-function projectBody(pIn: [number, number, number]): [number, number, number] {
+function guideFreeAtShader(guide: number, s: number, guidesArr: Float32Array, ppc: number): number {
+  const x = Math.min(Math.max(s, 0), 1) * (ppc - 1);
+  const fi = Math.floor(x);
+  const i0 = Math.min(fi, ppc - 2);
+  const f = x - fi;
+  const base = (guide * ppc + i0) * 4;
+  return (guidesArr[base + 3] as number) * (1 - f) + (guidesArr[base + 7] as number) * f;
+}
+function projectBody(pIn: [number, number, number], free = 1): [number, number, number] {
   if (!useCapsules) return pIn;
   const p: [number, number, number] = [...pIn];
   for (let pass = 0; pass < 2; pass++) {
@@ -116,6 +124,10 @@ function projectBody(pIn: [number, number, number]): [number, number, number] {
       }
     }
   }
+  let tw = Math.min(Math.max(free / 0.15, 0), 1);
+  tw = tw * tw * (3 - 2 * tw);
+  if (tw <= 0) return [...pIn];
+  if (tw < 1) return [0, 1, 2].map((a) => (pIn[a] as number) + ((p[a] as number) - (pIn[a] as number)) * tw) as [number, number, number];
   return p;
 }
 function strandPointGroom(c: number, t: number): [number, number, number] {
@@ -141,7 +153,10 @@ function strandPointGroom(c: number, t: number): [number, number, number] {
       p[a] = (p[a] as number) + amp * (sa * (rand01(seed, 2 + a) * 2 - 1) + cb * (rand01(seed, 5 + a) * 2 - 1));
     }
   }
-  return projectBody(p);
+  const free = w0 * guideFreeAtShader(data.childG0[c] as number, s, settled, P)
+    + w1 * guideFreeAtShader(data.childG1[c] as number, s, settled, P)
+    + w2 * guideFreeAtShader(data.childG2[c] as number, s, settled, P);
+  return projectBody(p, free);
 }
 function toWorld(p: [number, number, number]): [number, number, number] {
   const m = groomMatrix;

@@ -240,7 +240,10 @@ try {
         const guideAt=(g,s)=>{ const x=Math.min(Math.max(s,0),1)*(P-1); const fi=Math.floor(x); const i0=Math.min(fi,P-2); const f=x-fi;
           const a=(g*Wd+i0)*4, b=(g*Wd+i0+1)*4;
           return [data[a]+(data[b]-data[a])*f, data[a+1]+(data[b+1]-data[a+1])*f, data[a+2]+(data[b+2]-data[a+2])*f]; };
-        const projectBody=(p)=>{ if(!projEnabled) return p; let out=p.slice();
+        const guideFreeAt=(g,s)=>{ const x=Math.min(Math.max(s,0),1)*(P-1); const fi=Math.floor(x); const i0=Math.min(fi,P-2); const f=x-fi;
+          const a=(g*Wd+i0)*4, b=(g*Wd+i0+1)*4;
+          return data[a+3]+(data[b+3]-data[a+3])*f; };
+        const projectBody=(p,free=1)=>{ if(!projEnabled) return p; let out=p.slice(); const orig=p.slice();
           for(let pass=0;pass<2;pass++) for(let i=0;i<capCount;i++){ const a=capA[i], b=capB[i], r=a[3];
             const ab=[b[0]-a[0],b[1]-a[1],b[2]-a[2]]; const ab2=ab[0]*ab[0]+ab[1]*ab[1]+ab[2]*ab[2];
             let uu=ab2>1e-12?Math.min(Math.max(((out[0]-a[0])*ab[0]+(out[1]-a[1])*ab[1]+(out[2]-a[2])*ab[2])/ab2,0),1):0;
@@ -248,9 +251,10 @@ try {
             let dd=[out[0]-q[0],out[1]-q[1],out[2]-q[2]]; let dl=Math.hypot(dd[0],dd[1],dd[2]);
             if(dl<r){ if(dl<1e-8){ dd=Math.abs(ab[0])<Math.abs(ab[1])?[0,-ab[2],ab[1]]:[-ab[2],0,ab[0]]; dl=Math.max(Math.hypot(dd[0],dd[1],dd[2]),1); }
               out=[q[0]+dd[0]*(r/dl),q[1]+dd[1]*(r/dl),q[2]+dd[2]*(r/dl)]; } }
+          { let tw=Math.min(Math.max(free/0.15,0),1); tw=tw*tw*(3-2*tw); if(tw<=0) return orig; if(tw<1) out=orig.map((v,ax)=>v+(out[ax]-v)*tw); }
           return out; };
-        const strandPoint=(c,t)=>{ let p;
-          if(SRC>0.5){ p=guideAt(aGuide.getComponent(c,0),t); }
+        const strandPoint=(c,t)=>{ let p; let free=1;
+          if(SRC>0.5){ p=guideAt(aGuide.getComponent(c,0),t); free=guideFreeAt(aGuide.getComponent(c,0),t); }
           else { const s=t*aLen.getComponent(c,0);
             const gp=[guideAt(aGuide.getComponent(c,0),s),guideAt(aGuide.getComponent(c,1),s),guideAt(aGuide.getComponent(c,2),s)];
             const w0=aWeight.getComponent(c,0), w1=aWeight.getComponent(c,1), w2=1-w0-w1;
@@ -261,8 +265,9 @@ try {
               const bv=[rand(seed,5),rand(seed,6),rand(seed,7)].map(x=>x*2-1);
               const freq=2+3*rand(seed,8);
               const sa=Math.sin(6.28318530718*(freq*t+rand(seed,0))), cb=Math.cos(6.28318530718*(freq*t+rand(seed,1)));
-              p=p.map((v,ax)=>v+FRIZZ*t*(sa*av[ax]+cb*bv[ax])); } }
-          return projectBody(p); };
+              p=p.map((v,ax)=>v+FRIZZ*t*(sa*av[ax]+cb*bv[ax])); }
+            free=w0*guideFreeAt(aGuide.getComponent(c,0),s)+w1*guideFreeAt(aGuide.getComponent(c,1),s)+w2*guideFreeAt(aGuide.getComponent(c,2),s); }
+          return projectBody(p,free); };
         const count=aGuide.count; const picks=new Set();
         for(let i=0;i<34;i++) picks.add(Math.floor(i*(count-1)/33));
         let hanging=0;
