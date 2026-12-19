@@ -199,9 +199,19 @@ export async function runHairGenerate(
   const outDir = String(plan["outDir"]);
   const work = mkdtempSync(path.join(tmpdir(), `hair-generate-${process.pid}-`));
   try {
+    const styleId = String(plan["styleId"]);
+    const gathered = styleId.startsWith("ponytail-") || styleId.startsWith("bun-");
     const prepared = await runPythonJson(
       pythonArgv,
-      [stageScript, "prepare", "--glb", glbAbs, "--work", work],
+      [
+        stageScript,
+        "prepare",
+        "--glb",
+        glbAbs,
+        "--work",
+        work,
+        ...(gathered ? ["--groom-only"] : []),
+      ],
       { cwd, timeoutMs, env },
     );
     const requestPath = path.join(work, "request.json");

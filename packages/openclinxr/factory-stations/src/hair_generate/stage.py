@@ -201,13 +201,21 @@ def scale_cxrhair_bytes(data, factor):
     return bytes(arr)
 
 
-def prepare(glb, work):
+def prepare(glb, work, groom_only=False):
     head = av_mod.intake(glb)
     radii = [float(v) for v in head.radii]
     mean_r = float(np.mean(radii))
     scale_up = CANONICAL_ADULT_MEAN_RADIUS_M / mean_r if mean_r > 0 else 1.0
     if scale_up <= CHILD_SCALE_THRESHOLD:
         return {"applied": False, "scaleUp": scale_up, "radii": radii, "avatarForGenerate": os.path.abspath(glb)}
+    if groom_only:
+        # Gathered (Blender) builds refuse a scaled GLB copy (measured: the
+        # Blender body import disagrees with the scaled rig and tie
+        # validation fails), while the same build on the original GLB
+        # succeeds. Generate on the original actor and let finish scale
+        # the groom back by 1/scaleUp instead.
+        return {"applied": False, "groomScaleOnly": True, "scaleUp": scale_up,
+                "radii": radii, "avatarForGenerate": os.path.abspath(glb)}
     os.makedirs(work, exist_ok=True)
     stem = os.path.splitext(os.path.basename(glb))[0]
     scaled = os.path.join(work, stem + ".scaled.glb")
@@ -314,6 +322,7 @@ def main():
     p = sub.add_parser("prepare")
     p.add_argument("--glb", required=True)
     p.add_argument("--work", required=True)
+    p.add_argument("--groom-only", action="store_true")
     f = sub.add_parser("finish")
     f.add_argument("--glb", required=True)
     f.add_argument("--out", required=True)
@@ -323,7 +332,7 @@ def main():
     f.add_argument("--style-id", required=True)
     args = ap.parse_args()
     if args.cmd == "prepare":
-        print(json.dumps(prepare(args.glb, args.work)))
+        print(json.dumps(prepare(args.glb, args.work, groom_only=args.groom_only)))
     else:
         print(json.dumps(finish(args)))
 

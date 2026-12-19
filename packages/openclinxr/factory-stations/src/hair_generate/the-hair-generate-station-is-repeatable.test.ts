@@ -251,9 +251,9 @@ describe("hair_generate station (S1)", () => {
     expect(existsSync(stage)).toBe(true);
     const work = mkdtempSync(path.join(tmpdir(), `s1-hair-stage-${process.pid}-`));
     try {
-      const run = (glb: string) =>
+      const run = (glb: string, extra: string[] = []) =>
         JSON.parse(
-          execFileSync("mise", ["exec", "--", "python3", stage, "prepare", "--glb", path.join(REPO, glb), "--work", work], {
+          execFileSync("mise", ["exec", "--", "python3", stage, "prepare", "--glb", path.join(REPO, glb), "--work", work, ...extra], {
             cwd: REPO,
             encoding: "utf8",
             timeout: 300_000,
@@ -272,6 +272,13 @@ describe("hair_generate station (S1)", () => {
       const adult = run(NURSE_GLB);
       expect(adult["applied"]).toBe(false);
       expect(adult["avatarForGenerate"]).toBe(path.join(REPO, NURSE_GLB));
+      // Gathered styles: generate on the original GLB (the Blender path refuses
+      // a scaled copy, measured in S1 proof builds); finish scales the groom.
+      const groomOnly = run(CHILD_GLB, ["--groom-only"]);
+      expect(groomOnly["applied"]).toBe(false);
+      expect(groomOnly["groomScaleOnly"]).toBe(true);
+      expect(Number(groomOnly["scaleUp"])).toBeGreaterThan(1.05);
+      expect(groomOnly["avatarForGenerate"]).toBe(path.join(REPO, CHILD_GLB));
     } finally {
       rmSync(work, { recursive: true, force: true });
     }
