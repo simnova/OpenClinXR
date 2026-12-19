@@ -96,7 +96,7 @@ jobs:
       - name: Install python test deps
         run: python -m pip install -r tools/spine/python-requirements.txt
 
-      - name: Spine gate (build, typecheck, unit, python, exam-review, actor, replay, licences, site)
+      - name: Spine gate (build, typecheck, unit, admin-ui, python, exam-review, actor, replay, licences, site)
         run: pnpm spine
 
       - name: Security audit policy

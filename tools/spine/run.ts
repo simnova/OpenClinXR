@@ -1,3 +1,4 @@
+import { adminUiCheck } from "./checks/admin-ui.js";
 import { actorCheck } from "./checks/actor.js";
 import { assetsCheck } from "./checks/assets.js";
 import { buildCheck } from "./checks/build.js";
@@ -24,6 +25,7 @@ const ALL: Check[] = [
   buildCheck,
   typecheckCheck,
   unitCheck,
+  adminUiCheck,
   pythonCheck,
   examReviewCheck,
   actorCheck,
