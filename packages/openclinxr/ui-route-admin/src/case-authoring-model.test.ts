@@ -58,6 +58,31 @@ describe("case authoring model", () => {
     expect(merged.environment).toEqual(edChestPainScenario.environment);
   });
 
+  it("round-trips the full ED fixture through form values and merge without loss", () => {
+    const merged = mergeFormValuesIntoScenario(edChestPainScenario, scenarioToFormValues(edChestPainScenario));
+
+    // The patient carries ttsVoice ("miles"), which no form control edits.
+    // Full-shape equality is the contract: any field the form does not show
+    // must survive the round-trip, not only the fields asserted below.
+    expect(merged).toEqual(edChestPainScenario);
+    expect(merged.actors[0]?.ttsVoice).toBe("miles");
+  });
+
+  it("preserves actor fields the form does not show, including future unknown fields", () => {
+    const withUnknownField = {
+      ...edChestPainScenario,
+      actors: edChestPainScenario.actors.map((actor) =>
+        actor.actorId === "patient_robert_hayes_v1"
+          ? { ...actor, futureUnshownField: "keep-me" }
+          : actor,
+      ),
+    } as unknown as typeof edChestPainScenario;
+
+    const merged = mergeFormValuesIntoScenario(withUnknownField, scenarioToFormValues(withUnknownField));
+
+    expect(merged).toEqual(withUnknownField);
+  });
+
   it("writes faculty environment name, description, and infinigenSeed onto the case", () => {
     const formValues = scenarioToFormValues(edChestPainScenario);
     formValues.environmentName = "Faculty ED bay";

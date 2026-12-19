@@ -196,6 +196,26 @@ describe("AdminApp", () => {
     expect(findUnsafeClaimLanguage(governanceNotice.textContent ?? "")).toEqual([]);
   });
 
+  it("wires the control-plane client into case authoring save", async () => {
+    const client = fakeControlPlaneClient();
+    const saveAuthoredScenario = vi.fn(client.saveAuthoredScenario);
+    client.saveAuthoredScenario = saveAuthoredScenario;
+
+    render(<AdminApp initialPath="/authoring" controlPlaneClient={client} />);
+
+    expect(await screen.findByRole("heading", { name: "Encounter Case Authoring" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Save to server" }));
+
+    await waitFor(() => {
+      expect(saveAuthoredScenario).toHaveBeenCalledTimes(1);
+    });
+    expect(saveAuthoredScenario.mock.calls[0]?.[0]).toMatchObject({
+      scenarioId: expect.any(String),
+      version: 1,
+      status: "draft",
+    });
+  });
+
   it("wires faculty encounter-bundle promotion: preview blockers, one submit, opaque launch identity", async () => {
     const client = fakeControlPlaneClient();
     const previewFacultyEncounterBundlePromotion = vi.fn(async () => ({

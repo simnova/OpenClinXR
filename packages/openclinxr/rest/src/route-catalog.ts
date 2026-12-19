@@ -55,9 +55,13 @@ export const openClinXrRestRoutes = Object.freeze([
   route("admin-graphql-documents", "GET", "/admin/graphql/documents", "admin-graphql"),
   route("admin-graphql-execute", "POST", "/admin/graphql", "admin-graphql"),
   route("learner-scenario", "GET", "/scenarios/ed-chest-pain", "control-plane"),
-  route("save-authored-scenario", "POST", "/scenarios", "control-plane"),
-  route("list-authored-scenarios", "GET", "/scenarios", "control-plane"),
-  route("get-authored-scenario", "GET", "/scenarios/:scenarioId", "control-plane"),
+  // Authored-scenario persistence lives under /admin/authored-scenarios so the
+  // admin SPA can call it same-origin in both dev (Vite /admin proxy) and a
+  // deployed build without colliding with the SPA's own /scenarios pages.
+  // The API also mounts the legacy /scenarios paths for existing consumers.
+  route("save-authored-scenario", "POST", "/admin/authored-scenarios", "control-plane"),
+  route("list-authored-scenarios", "GET", "/admin/authored-scenarios", "control-plane"),
+  route("get-authored-scenario", "GET", "/admin/authored-scenarios/:scenarioId", "control-plane"),
   route("scenario-bank-maturity", "GET", "/scenario-bank/maturity", "control-plane"),
   route("scenario-bank-exam-sequence", "GET", "/scenario-bank/exam-sequence", "control-plane"),
   route("scenario-bank-dynamic-encounter-factory-planning", "GET", "/scenario-bank/dynamic-encounter-factory/planning", "control-plane", false, {

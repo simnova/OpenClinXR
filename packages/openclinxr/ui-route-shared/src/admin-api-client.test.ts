@@ -8,6 +8,7 @@ import {
   StationRunQueueSnapshotsDocument,
   SubmitScenarioReviewDocument,
 } from "@openclinxr/graphql/client";
+import type { Scenario } from "@openclinxr/shared-schemas";
 import { print } from "graphql";
 import { describe, expect, it, vi } from "vitest";
 import { buildAdminGraphqlEndpoint, createAdminControlPlaneClient } from "./index.js";
@@ -2395,6 +2396,35 @@ describe("admin control-plane API client", () => {
           attachments: [attachment],
         },
       },
+    ]);
+  });
+
+  it("saves, lists, and loads authored scenarios through the dedicated admin prefix", async () => {
+    const requests: RecordedRequest[] = [];
+    const scenario = { scenarioId: "proof_case_one_v1", version: 1, title: "Proof Case One" } as unknown as Scenario;
+    const client = createAdminControlPlaneClient({
+      baseUrl: "http://localhost:8787/",
+      fetch: recordingFetch(requests, {
+        "POST /admin/authored-scenarios": { saved: true, scenarioId: "proof_case_one_v1", version: 1 },
+        "GET /admin/authored-scenarios": { scenarios: [scenario] },
+        "GET /admin/authored-scenarios/proof_case_one_v1": { scenario },
+      }),
+    });
+
+    await expect(client.saveAuthoredScenario(scenario)).resolves.toMatchObject({ saved: true });
+    await expect(client.listAuthoredScenarios()).resolves.toMatchObject({ scenarios: [{ scenarioId: "proof_case_one_v1" }] });
+    await expect(client.getAuthoredScenario("proof_case_one_v1")).resolves.toMatchObject({
+      scenario: { scenarioId: "proof_case_one_v1" },
+    });
+
+    expect(requests).toEqual([
+      {
+        url: "http://localhost:8787/admin/authored-scenarios",
+        method: "POST",
+        body: { scenario },
+      },
+      { url: "http://localhost:8787/admin/authored-scenarios", method: "GET" },
+      { url: "http://localhost:8787/admin/authored-scenarios/proof_case_one_v1", method: "GET" },
     ]);
   });
 });

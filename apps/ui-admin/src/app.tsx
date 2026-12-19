@@ -73,7 +73,7 @@ export function AdminApp({ router = "memory", initialPath = "/", controlPlaneCli
 
               <Routes>
                 <Route path="/" element={<WorkbenchOverview routes={adminWorkbenchRoutes} gates={adminPublicationGates} />} />
-                <Route path="/authoring" element={<CaseAuthoringWorkbench />} />
+                <Route path="/authoring" element={<CaseAuthoringWorkbench apiClient={client} />} />
                 <Route path="/scenarios" element={
                   <ScenarioBankWorkbenchProvider controlPlaneClient={client}>
                     <ScenarioBankWorkbenchUI />

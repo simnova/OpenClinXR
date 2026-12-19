@@ -222,6 +222,8 @@ export type ScenarioActorFormValue = {
    * optional fields" survive describes the intent, not the mechanism.
    */
   placement?: ActorCard["placement"];
+  /** Authored TTS voice; carried so a round-trip never drops it. Absent preserves the imported voice. */
+  ttsVoice?: ActorCard["ttsVoice"];
   phenotype?: ActorPhenotype;
   /** Faculty-authored Satir/custom dialogue profile; merged in preference to the imported actor. */
   communicationProfile?: ActorCard["communicationProfile"];
@@ -300,6 +302,7 @@ export function scenarioToFormValues(scenario: Scenario): ScenarioFormValues {
       ...(actor.phenotype ? { phenotype: { ...actor.phenotype } } : {}),
       ...(actor.communicationProfile ? { communicationProfile: { ...actor.communicationProfile } } : {}),
       ...(actor.placement ? { placement: { ...actor.placement } } : {}),
+      ...(actor.ttsVoice ? { ttsVoice: actor.ttsVoice } : {}),
     })),
   };
 }
@@ -365,19 +368,36 @@ function actorFromFormValue(base: Scenario, formActor: ScenarioActorFormValue): 
   const demeanor = formActor.demeanor?.trim() ?? "";
   const openingUtterance = formActor.openingUtterance?.trim() ?? "";
 
+  // Start from the preserved actor so fields the form never shows survive the
+  // round-trip in general — ttsVoice today, any future optional field tomorrow.
+  // Form-owned fields below then override, or delete when the form clears them,
+  // so starting from the preserved actor never resurrects a cleared value.
   const actor: ActorCard = {
+    ...(preserved ?? {}),
     actorId: formActor.actorId,
     role: formActor.role,
     displayName: formActor.displayName,
   };
   if (demeanor.length > 0) {
     actor.demeanor = demeanor;
+  } else {
+    delete actor.demeanor;
   }
   if (openingUtterance.length > 0) {
     actor.openingUtterance = openingUtterance;
+  } else {
+    delete actor.openingUtterance;
   }
   if (hiddenFacts.length > 0) {
     actor.hiddenFacts = hiddenFacts;
+  } else {
+    delete actor.hiddenFacts;
+  }
+  const ttsVoice = formActor.ttsVoice ?? preserved?.ttsVoice;
+  if (ttsVoice) {
+    actor.ttsVoice = ttsVoice;
+  } else {
+    delete actor.ttsVoice;
   }
   const formStyle = formActor.communicationProfile?.style;
   if (formStyle && preserved?.communicationProfile) {
@@ -399,17 +419,25 @@ function actorFromFormValue(base: Scenario, formActor: ScenarioActorFormValue): 
     actor.communicationProfile = preserved.communicationProfile;
   }
   if (touchResponses.length > 0 || formActor.habitus !== undefined) {
-    const bodyMechanics: BodyMechanics = { touchResponses };
+    const bodyMechanics: BodyMechanics = { ...preserved?.bodyMechanics, touchResponses };
     if (formActor.habitus !== undefined) {
       bodyMechanics.habitus = formActor.habitus;
+    } else {
+      delete bodyMechanics.habitus;
     }
     actor.bodyMechanics = bodyMechanics;
+  } else {
+    // When no touch responses or habitus are authored, bodyMechanics is left absent
+    // (optional in ActorCardSchema), so cases without touch interactions stay valid.
+    delete actor.bodyMechanics;
   }
-  // When no touch responses or habitus are authored, bodyMechanics is left absent
-  // (optional in ActorCardSchema), so cases without touch interactions stay valid.
-  const phenotype = cleanPhenotype(formActor.phenotype);
+  // A blind form (no phenotype value at all) preserves the imported phenotype;
+  // a form that clears every phenotype field still clears it.
+  const phenotype = cleanPhenotype(formActor.phenotype ?? preserved?.phenotype);
   if (phenotype) {
     actor.phenotype = phenotype;
+  } else {
+    delete actor.phenotype;
   }
   // Placement round-trip (W11). Prefer the form value; fall back to the imported actor so a
   // form that never surfaced the control cannot silently strip authored staging. Absent stays
@@ -425,6 +453,8 @@ function actorFromFormValue(base: Scenario, formActor: ScenarioActorFormValue): 
   const placement = formActor.placement ?? preserved?.placement;
   if (placement?.supportSurface) {
     actor.placement = { ...placement };
+  } else {
+    delete actor.placement;
   }
   return actor;
 }
@@ -437,7 +467,7 @@ function actorFromFormValue(base: Scenario, formActor: ScenarioActorFormValue): 
  * registry falls back to the id itself rather than inheriting the previous
  * room's prose.
  */
-function authoredEnvironment(
+export function authoredEnvironment(
   environmentId: string,
   values?: Pick<ScenarioFormValues, "environmentName" | "environmentDescription" | "infinigenSeed">,
 ): NonNullable<Scenario["environment"]> {

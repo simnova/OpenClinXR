@@ -12,6 +12,10 @@ export function createOpenClinXrApiProxy(apiTarget = process.env['OPENCLINXR_API
     "/voice": localApiProxyTarget(apiTarget),
     "/admin": localApiProxyTarget(apiTarget),
     "/scenario-bank": localApiProxyTarget(apiTarget),
+    // Authored-scenario persistence: dedicated API prefix, forwarded as-is
+    // (the API mounts /admin/authored-scenarios). /scenarios itself stays an
+    // SPA page route below, so it is deliberately never proxied.
+    "/admin/authored-scenarios": localApiProxyTarget(apiTarget),
     "/exam-blueprints": localApiProxyTarget(apiTarget),
     "/sessions": localApiProxyTarget(apiTarget),
     "/api/recipe": localApiProxyTarget(recipeApiTarget),

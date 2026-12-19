@@ -1,0 +1,116 @@
+import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
+import type { Scenario } from "@openclinxr/shared-schemas";
+import { describe, expect, it } from "vitest";
+import { ApiApplication } from "../api-application.js";
+import type { ApiPersistenceSink } from "../api-types.js";
+import { routeById } from "../route-catalog.js";
+import { registerAuthoringRoutes } from "./authoring-routes.js";
+
+function memoryAuthored(): ApiPersistenceSink & { stored: Map<string, Scenario> } {
+  const stored = new Map<string, Scenario>();
+  return {
+    stored,
+    saveAuthoredScenario: (scenario) => {
+      stored.set(`${scenario.scenarioId}::${scenario.version}`, scenario);
+    },
+    listAuthoredScenarios: () => [...stored.values()],
+    getAuthoredScenario: (scenarioId) => [...stored.values()].find((scenario) => scenario.scenarioId === scenarioId),
+  };
+}
+
+function createApp(persistence: ApiPersistenceSink) {
+  return ApiApplication.create()
+    .withContext(undefined, persistence, { auth: { allowDevDefaultIdentity: true } })
+    .withCoreMiddleware()
+    .withRoutes((app, context) => {
+      registerAuthoringRoutes(app, context);
+    })
+    .build().app;
+}
+
+describe("authoring routes", () => {
+  it("serves authored scenarios under the dedicated /admin/authored-scenarios prefix", async () => {
+    expect(routeById("save-authored-scenario").path).toBe("/admin/authored-scenarios");
+    expect(routeById("list-authored-scenarios").path).toBe("/admin/authored-scenarios");
+    expect(routeById("get-authored-scenario").path).toBe("/admin/authored-scenarios/:scenarioId");
+
+    const persistence = memoryAuthored();
+    const app = createApp(persistence);
+
+    const saved = await app.request(routeById("save-authored-scenario").path, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ scenario: edChestPainScenario }),
+    });
+    expect(saved.status).toBe(201);
+    await expect(saved.json()).resolves.toMatchObject({
+      saved: true,
+      scenarioId: edChestPainScenario.scenarioId,
+      version: edChestPainScenario.version,
+    });
+
+    const listed = await app.request(routeById("list-authored-scenarios").path);
+    expect(listed.status).toBe(200);
+    const listedBody = (await listed.json()) as { scenarios: Scenario[] };
+    expect(listedBody.scenarios.map((scenario) => scenario.scenarioId)).toEqual([edChestPainScenario.scenarioId]);
+
+    const fetched = await app.request(
+      routeById("get-authored-scenario").path.replace(":scenarioId", encodeURIComponent(edChestPainScenario.scenarioId)),
+    );
+    expect(fetched.status).toBe(200);
+    const fetchedBody = (await fetched.json()) as { scenario: Scenario };
+    expect(fetchedBody.scenario.scenarioId).toBe(edChestPainScenario.scenarioId);
+    expect(fetchedBody.scenario.title).toBe(edChestPainScenario.title);
+  });
+
+  it("keeps the legacy /scenarios mount working for existing API consumers", async () => {
+    const persistence = memoryAuthored();
+    const app = createApp(persistence);
+    const secondScenario: Scenario = {
+      ...edChestPainScenario,
+      scenarioId: "legacy_mounted_case_v1",
+      title: "Legacy Mounted Case",
+    };
+
+    const saved = await app.request("/scenarios", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ scenario: secondScenario }),
+    });
+    expect(saved.status).toBe(201);
+
+    const listed = await app.request("/scenarios");
+    expect(listed.status).toBe(200);
+    const listedBody = (await listed.json()) as { scenarios: Scenario[] };
+    expect(listedBody.scenarios.map((scenario) => scenario.scenarioId)).toEqual(["legacy_mounted_case_v1"]);
+
+    const fetched = await app.request("/scenarios/legacy_mounted_case_v1");
+    expect(fetched.status).toBe(200);
+    const fetchedBody = (await fetched.json()) as { scenario: Scenario };
+    expect(fetchedBody.scenario.title).toBe("Legacy Mounted Case");
+  });
+
+  it("stores two cases with distinct ids without overwriting the first", async () => {
+    const persistence = memoryAuthored();
+    const app = createApp(persistence);
+    const first: Scenario = { ...edChestPainScenario, scenarioId: "proof_case_one_v1", title: "Proof Case One" };
+    const second: Scenario = { ...edChestPainScenario, scenarioId: "proof_case_two_v1", title: "Proof Case Two" };
+
+    for (const scenario of [first, second]) {
+      const response = await app.request(routeById("save-authored-scenario").path, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ scenario }),
+      });
+      expect(response.status).toBe(201);
+    }
+
+    const listed = await app.request(routeById("list-authored-scenarios").path);
+    const listedBody = (await listed.json()) as { scenarios: Scenario[] };
+    expect(listedBody.scenarios.map((scenario) => scenario.scenarioId).sort()).toEqual([
+      "proof_case_one_v1",
+      "proof_case_two_v1",
+    ]);
+    expect(persistence.stored.size).toBe(2);
+  });
+});

@@ -41,6 +41,7 @@ import { EquipmentPanel } from "./equipment-panel.js";
 import { StringListField } from "@openclinxr/ui-shared/admin-string-list-field";
 import { actorFormFromDraft, extractScenario, extractScenarioList, structuredCloneScenario } from "./case-authoring-io.js";
 import { LiveAuthoringPreview } from "./scenario-authoring-preview/live-authoring-preview.js";
+import { buildNewCaseScenario } from "./new-case-model.js";
 
 const { TextArea } = Input;
 
@@ -294,7 +295,7 @@ export function CaseAuthoringWorkbench({ initialScenario, apiClient }: CaseAutho
           <Button onClick={() => loadScenario(structuredCloneScenario(edChestPainScenario))}>
             Load ED Chest Pain example
           </Button>
-          <Button onClick={() => loadScenario(createEmptyScenarioDraft())}>New empty case</Button>
+          <Button onClick={() => loadScenario(buildNewCaseScenario())}>New empty case</Button>
         </Space>
         <Form.Item
           label="Import scenario JSON"

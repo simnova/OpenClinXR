@@ -16,6 +16,19 @@ describe("ui-admin Vite local API proxy", () => {
     expect(openClinXrApiProxy).not.toHaveProperty("/scenarios");
   });
 
+  it("proxies authored-scenario persistence under its dedicated prefix, never /scenarios", () => {
+    expect(openClinXrApiProxy).toMatchObject({
+      "/admin/authored-scenarios": { target: "http://localhost:3000", changeOrigin: true },
+    });
+    // The prefixed target has no rewrite and no /scenarios key, so SPA deep
+    // links to /scenarios and /scenarios/:id keep serving the admin app.
+    expect(openClinXrApiProxy["/admin/authored-scenarios"]).not.toHaveProperty("rewrite");
+    expect(openClinXrApiProxy).not.toHaveProperty("/scenarios");
+    expect(createOpenClinXrApiProxy("http://127.0.0.1:3001")).toMatchObject({
+      "/admin/authored-scenarios": { target: "http://127.0.0.1:3001", changeOrigin: true },
+    });
+  });
+
   it("proxies recipe-graph still/file endpoints to the recipe server", () => {
     expect(openClinXrApiProxy).toMatchObject({
       "/api/recipe": { target: "http://127.0.0.1:8787", changeOrigin: true },

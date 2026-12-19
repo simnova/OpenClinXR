@@ -2,7 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { findUnsafeClaimLanguage } from "@openclinxr/domain/claim-language";
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import { validateScenario } from "@openclinxr/shared-schemas";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Form } from "antd";
 import { useState } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -109,6 +109,33 @@ describe("CaseAuthoringWorkbench", () => {
       expect(validateScenario(parsed.scenario)).toEqual({ ok: true });
     }
   });
+
+  it("keeps form edits intact and shows a readable error when server save fails", async () => {
+    const saveAuthoredScenario = vi.fn(async () => {
+      throw new Error("OpenClinXR admin API request failed: POST /admin/authored-scenarios 500 unknown_error");
+    });
+    render(
+      <CaseAuthoringWorkbench
+        apiClient={{
+          saveAuthoredScenario,
+          listAuthoredScenarios: async () => ({ scenarios: [] }),
+          getAuthoredScenario: async () => ({ scenario: undefined }),
+        }}
+      />,
+    );
+
+    const titleInput = screen.getByLabelText<HTMLInputElement>("Case title");
+    fireEvent.change(titleInput, { target: { value: "Unsaved Proof Title" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save to server" }));
+
+    expect(await screen.findByText(/admin API request failed/)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(saveAuthoredScenario).toHaveBeenCalledTimes(1);
+    });
+    expect(titleInput).toHaveValue("Unsaved Proof Title");
+    const exportField = screen.getByLabelText<HTMLTextAreaElement>("Exported scenario JSON");
+    expect(exportField.value).toContain("Unsaved Proof Title");
+  }, 15_000);
 
   it("surfaces authored touch-response trace tags for review", () => {
     render(<CaseAuthoringWorkbench initialScenario={edChestPainScenario} />);
