@@ -503,7 +503,7 @@ describe("workspace architecture rules", () => {
     expect({ ...apiPackage.dependencies, ...apiPackage.devDependencies }).not.toHaveProperty("ws");
     expect(resolveManifestVersion(mockPackage.dependencies?.["hono"], "hono"))
       .toBe(resolveManifestVersion(apiPackage.dependencies?.["hono"], "hono"));
-    expect(resolveManifestVersion(mockPackage.dependencies?.["ws"], "ws") ?? "8.21.1").toMatch(/^8\./);
+    expect(resolveManifestVersion(mockPackage.dependencies?.["ws"], "ws")).toMatch(/^8\./);
     expect(apiSourceViolations).toEqual([]);
   });
 
