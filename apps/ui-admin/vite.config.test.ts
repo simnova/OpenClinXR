@@ -16,17 +16,26 @@ describe("ui-admin Vite local API proxy", () => {
     expect(openClinXrApiProxy).not.toHaveProperty("/scenarios");
   });
 
-  it("proxies authored-scenario persistence under its dedicated prefix, never /scenarios", () => {
-    expect(openClinXrApiProxy).toMatchObject({
-      "/admin/authored-scenarios": { target: "http://localhost:3000", changeOrigin: true },
-    });
-    // The prefixed target has no rewrite and no /scenarios key, so SPA deep
-    // links to /scenarios and /scenarios/:id keep serving the admin app.
-    expect(openClinXrApiProxy["/admin/authored-scenarios"]).not.toHaveProperty("rewrite");
-    expect(openClinXrApiProxy).not.toHaveProperty("/scenarios");
-    expect(createOpenClinXrApiProxy("http://127.0.0.1:3001")).toMatchObject({
-      "/admin/authored-scenarios": { target: "http://127.0.0.1:3001", changeOrigin: true },
-    });
+  it("proxies authored-scenario persistence via the /admin prefix, never /scenarios", () => {
+    const proxy = createOpenClinXrApiProxy("http://127.0.0.1:3001");
+    // No dedicated entry: the "/admin" prefix already matches the whole
+    // authored-scenarios subtree, forwarded as-is (no rewrite).
+    expect(proxy).not.toHaveProperty("/admin/authored-scenarios");
+    expect(proxy["/admin"]).toMatchObject({ target: "http://127.0.0.1:3001", changeOrigin: true });
+    expect(proxy["/admin"]).not.toHaveProperty("rewrite");
+    expect(openClinXrApiProxy["/admin"]).toMatchObject({ target: "http://localhost:3000", changeOrigin: true });
+
+    // Vite proxy matching is by key prefix: a request matches when its path
+    // equals a key or sits under `key/`. State the two paths that matter.
+    const matchesProxy = (requestPath: string) =>
+      Object.keys(proxy).some((key) => requestPath === key || requestPath.startsWith(`${key}/`));
+    expect(matchesProxy("/admin/authored-scenarios")).toBe(true);
+    expect(matchesProxy("/admin/authored-scenarios/some_case_v1")).toBe(true);
+    // /scenarios is deliberately never proxied, so SPA deep links to
+    // /scenarios and /scenarios/:id keep serving the admin app.
+    expect(proxy).not.toHaveProperty("/scenarios");
+    expect(matchesProxy("/scenarios")).toBe(false);
+    expect(matchesProxy("/scenarios/ed_chest_pain_priority_v1")).toBe(false);
   });
 
   it("proxies recipe-graph still/file endpoints to the recipe server", () => {

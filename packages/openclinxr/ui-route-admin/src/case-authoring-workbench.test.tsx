@@ -83,6 +83,19 @@ describe("CaseAuthoringWorkbench", () => {
     expect(findUnsafeClaimLanguage(region.textContent ?? "")).toEqual([]);
   });
 
+  it("opens with a fresh identity in each session, never the shared placeholder", () => {
+    render(<CaseAuthoringWorkbench />);
+    const firstId = screen.getByLabelText<HTMLInputElement>("Scenario ID").value;
+    cleanup();
+
+    render(<CaseAuthoringWorkbench />);
+    const secondId = screen.getByLabelText<HTMLInputElement>("Scenario ID").value;
+
+    expect(firstId).not.toBe("new_case_v1");
+    expect(secondId).not.toBe("new_case_v1");
+    expect(secondId).not.toBe(firstId);
+  });
+
   it("exports the initial case as scenario-bank-shaped JSON that re-validates", () => {
     render(<CaseAuthoringWorkbench initialScenario={edChestPainScenario} />);
 
@@ -111,8 +124,12 @@ describe("CaseAuthoringWorkbench", () => {
   });
 
   it("keeps form edits intact and shows a readable error when server save fails", async () => {
+    let shouldFail = true;
     const saveAuthoredScenario = vi.fn(async () => {
-      throw new Error("OpenClinXR admin API request failed: POST /admin/authored-scenarios 500 unknown_error");
+      if (shouldFail) {
+        throw new Error("OpenClinXR admin API request failed: POST /admin/authored-scenarios 500 unknown_error");
+      }
+      return {};
     });
     render(
       <CaseAuthoringWorkbench
@@ -129,10 +146,24 @@ describe("CaseAuthoringWorkbench", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save to server" }));
 
     expect(await screen.findByText(/admin API request failed/)).toBeInTheDocument();
+    // The error lives on the page itself (inside the workbench section), not
+    // only in a transient toast, and stays until the next save attempt.
+    expect(
+      within(screen.getByLabelText("Encounter case authoring")).getByText(/admin API request failed/),
+    ).toBeInTheDocument();
     await waitFor(() => {
       expect(saveAuthoredScenario).toHaveBeenCalledTimes(1);
     });
     expect(titleInput).toHaveValue("Unsaved Proof Title");
+
+    shouldFail = false;
+    // After one loading cycle the button's accessible name gains an icon
+    // prefix, so target the visible label for the second save.
+    fireEvent.click(await screen.findByText("Save to server"));
+    await waitFor(() => {
+      expect(saveAuthoredScenario).toHaveBeenCalledTimes(2);
+      expect(screen.queryByText(/admin API request failed/)).not.toBeInTheDocument();
+    });
     const exportField = screen.getByLabelText<HTMLTextAreaElement>("Exported scenario JSON");
     expect(exportField.value).toContain("Unsaved Proof Title");
   }, 15_000);

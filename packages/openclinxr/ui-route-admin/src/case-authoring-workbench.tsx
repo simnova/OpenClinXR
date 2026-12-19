@@ -22,7 +22,6 @@ import {
   caseAuthoringClaimBoundary,
   collectTouchResponseTraceTags,
   createActorDraft,
-  createEmptyScenarioDraft,
   exportScenarioJson,
   habitusOptions,
   supportSurfaceOptions,
@@ -89,23 +88,21 @@ export type CaseAuthoringWorkbenchProps = {
  */
 export function CaseAuthoringWorkbench({ initialScenario, apiClient }: CaseAuthoringWorkbenchProps): ReactElement {
   const [form] = Form.useForm<ScenarioFormValues>();
-  const [baseDraft, setBaseDraft] = useState<Scenario>(() => initialScenario ?? createEmptyScenarioDraft());
+  // A fresh session mints a fresh case identity (never the shared placeholder
+  // draft id), so two sessions cannot overwrite each other's save. Every
+  // derived initial state reads the same baseDraft instance.
+  const [baseDraft, setBaseDraft] = useState<Scenario>(() => initialScenario ?? buildNewCaseScenario());
   const [formKey, setFormKey] = useState(0);
-  const [validation, setValidation] = useState<ValidationView>(() =>
-    validateScenarioDraft(initialScenario ?? createEmptyScenarioDraft()),
-  );
-  const [exportJson, setExportJson] = useState<string>(() =>
-    exportScenarioJson(initialScenario ?? createEmptyScenarioDraft()),
-  );
-  const [touchTags, setTouchTags] = useState<string[]>(() =>
-    collectTouchResponseTraceTags(initialScenario ?? createEmptyScenarioDraft()),
-  );
+  const [validation, setValidation] = useState<ValidationView>(() => validateScenarioDraft(baseDraft));
+  const [exportJson, setExportJson] = useState<string>(() => exportScenarioJson(baseDraft));
+  const [touchTags, setTouchTags] = useState<string[]>(() => collectTouchResponseTraceTags(baseDraft));
   const [importText, setImportText] = useState("");
   const [importError, setImportError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [serverList, setServerList] = useState<Array<{ scenarioId: string; version: number; label: string }>>([]);
   const [selectedServerKey, setSelectedServerKey] = useState<string | undefined>(undefined);
   const [serverBusy, setServerBusy] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const client = apiClient;
 
   const initialValues = useMemo(() => scenarioToFormValues(baseDraft), [baseDraft]);
@@ -170,15 +167,18 @@ export function CaseAuthoringWorkbench({ initialScenario, apiClient }: CaseAutho
     URL.revokeObjectURL(url);
   }, [baseDraft, form]);
   const handleSaveToServer = useCallback(async () => {
+    // A failed save's error stays on the page (rendered below) until the next
+    // save attempt replaces it — a fading toast alone loses the reason.
+    setSaveError(null);
     if (!client) {
-      message.error("No server client supplied");
+      setSaveError("No server client supplied");
       return;
     }
     const values = form.getFieldsValue(true) as ScenarioFormValues;
     const merged = mergeFormValuesIntoScenario(baseDraft, values);
     const draftValidation = validateScenarioDraft(merged);
     if (!draftValidation.ok) {
-      message.error("Fix validation issues before saving to server");
+      setSaveError("Fix validation issues before saving to server");
       return;
     }
     setServerBusy(true);
@@ -186,7 +186,7 @@ export function CaseAuthoringWorkbench({ initialScenario, apiClient }: CaseAutho
       await client.saveAuthoredScenario(merged);
       message.success(`Saved ${merged.scenarioId} v${merged.version} to server`);
     } catch (error: unknown) {
-      message.error(error instanceof Error ? error.message : "Save to server failed");
+      setSaveError(error instanceof Error ? error.message : "Save to server failed");
     } finally {
       setServerBusy(false);
     }
@@ -350,6 +350,7 @@ export function CaseAuthoringWorkbench({ initialScenario, apiClient }: CaseAutho
             allowClear
           />
         </Space>
+        {saveError ? <Alert type="error" showIcon style={{ marginTop: 12 }} message="Save did not go through" description={saveError} /> : null}
       </Card>
 
       <Form<ScenarioFormValues>
