@@ -56,10 +56,20 @@ export type ResolvedChartFields = {
  * 4. ED bay keeps patient-voice chest language via openingUtterance (counterweight /chest/).
  *    Rejected re-using clinicalObjectives; rejected deleting the row.
  */
-export function resolveChartFieldsForScenario(scenarioId: string): ResolvedChartFields {
-  const scenario = findScenarioFixtureById(scenarioId);
+/** U7: the resolved case a caller already holds; its patient opening is the chart's chief concern. */
+export type ChartScenarioInput = {
+  actors?: ReadonlyArray<{ role?: string | null | undefined; openingUtterance?: string | null | undefined }> | null | undefined;
+};
+
+export function resolveChartFieldsForScenario(
+  scenarioId: string,
+  scenario?: ChartScenarioInput | null | undefined,
+): ResolvedChartFields {
+  // U7: a passed resolved case wins over the bank lookup; nothing passed
+  // keeps the bank behaviour exactly (built-in cases unchanged).
+  const source = scenario ?? findScenarioFixtureById(scenarioId);
   const patient =
-    scenario?.actors.find((actor) => actor.role === "patient") ?? scenario?.actors[0];
+    source?.actors?.find((actor) => actor.role === "patient") ?? source?.actors?.[0];
   const opening = patient?.openingUtterance?.trim() ?? "";
 
   const interruption = {

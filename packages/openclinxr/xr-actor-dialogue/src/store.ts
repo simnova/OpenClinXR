@@ -1,6 +1,7 @@
 import type { LearnerRuntimeAssetBundle } from "@openclinxr/asset-registry/runtime-bundles";
-import type { 
-  ActorTurnPlayback, 
+import type {
+  ActorTurnPlayback,
+  InitialDialogueScenarioInput,
   LiveActorTurnConsumption,} from "@openclinxr/xr-dialogue/package-actor-turn";
 import type { createActorAudioRuntime } from "@openclinxr/xr-dialogue/actor-audio-runtime";
 import { phonemesForText } from "@openclinxr/xr-dialogue/package-actor-turn";
@@ -55,6 +56,8 @@ export type ActorDialogueStoreOptions = {
   isPediatricAsthmaRuntimeScenario: () => boolean;
   isSelectedScenarioRuntimeBundleMismatch: () => boolean;
   selectedScenarioId: () => string;
+  /** U7: the one resolved case for the selected scenario, when the app holds it. */
+  resolvedScenario?: (() => InitialDialogueScenarioInput | null | undefined) | undefined;
   selectedHumanoidSourceComparator: () => string | null;
   runtimePatientActorId: () => string;
   runtimeClinicalTeamActorId: () => string;

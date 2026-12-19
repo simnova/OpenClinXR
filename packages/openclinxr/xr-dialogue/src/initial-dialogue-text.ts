@@ -13,15 +13,48 @@ import { findScenarioFixtureById } from "@openclinxr/scenario-fixtures/scenario-
 
 const MISSING_OPENING = "[missing patient opening utterance]";
 
+/** U7: the resolved case a caller already holds; its patient speaks first. */
+export type InitialDialogueScenarioInput = {
+  actors?:
+    | ReadonlyArray<{
+        role?: string | null | undefined;
+        displayName?: string | null | undefined;
+        openingUtterance?: string | null | undefined;
+        demeanor?: string | null | undefined;
+      }>
+    | null
+    | undefined;
+};
+
+function patientOf(source: InitialDialogueScenarioInput | undefined | null) {
+  return source?.actors?.find((actor) => actor.role === "patient") ?? source?.actors?.[0];
+}
+
 /**
  * Resolve the Mock Dialogue panel text for a station.
  * Bank patient openingUtterance is authoritative when present.
+ * U7: a passed resolved case is authoritative instead — its patient
+ * opening (or a loud missing-opening line) never falls back to bank or
+ * runtime-bundle speech, so no built-in case's sentence can be spoken
+ * for an authored case.
  */
 export function initialDialogueTextForScenario(input: {
   scenarioId: string;
+  scenario?: InitialDialogueScenarioInput | null | undefined;
   runtimeInitialDialogueText?: string | null | undefined;
   bundleMismatch?: boolean | undefined;
 }): string {
+  if (input.scenario) {
+    const resolvedPatient = patientOf(input.scenario);
+    const resolvedOpening = resolvedPatient?.openingUtterance?.trim() ?? "";
+    if (resolvedPatient?.displayName && resolvedOpening.length > 0) {
+      return `${resolvedPatient.displayName}: ${resolvedOpening}`;
+    }
+    if (resolvedPatient?.displayName) {
+      return `${resolvedPatient.displayName}: ${MISSING_OPENING}`;
+    }
+    return `Patient: ${MISSING_OPENING}`;
+  }
   const scenario = findScenarioFixtureById(input.scenarioId);
   const patient =
     scenario?.actors.find((actor) => actor.role === "patient") ?? scenario?.actors[0];
@@ -46,10 +79,11 @@ export function initialDialogueTextForScenario(input: {
   return `Patient: ${MISSING_OPENING}`;
 }
 
-/** Bank patient displayName for a station (empty when unknown). */
-export function bankPatientDisplayNameForScenario(scenarioId: string): string {
-  const scenario = findScenarioFixtureById(scenarioId);
-  const patient =
-    scenario?.actors.find((actor) => actor.role === "patient") ?? scenario?.actors[0];
+/** Bank patient displayName for a station (empty when unknown); a passed resolved case wins (U7). */
+export function bankPatientDisplayNameForScenario(
+  scenarioId: string,
+  scenario?: InitialDialogueScenarioInput | null | undefined,
+): string {
+  const patient = scenario ? patientOf(scenario) : patientOf(findScenarioFixtureById(scenarioId));
   return patient?.displayName ?? "";
 }

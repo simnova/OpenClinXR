@@ -21,6 +21,14 @@ export type ClinicalInitialVitalsInput = {
 
 export type ApprovedClinicalCaseInput = {
   status?: string | null | undefined;
+  /** U7: the resolved case's own title, when a caller holds the case. */
+  title?: string | null | undefined;
+  /** U7: the resolved case's actors (learner-view shape), for chart/dialogue readers. */
+  actors?: ReadonlyArray<{
+    role?: string | null | undefined;
+    displayName?: string | null | undefined;
+    openingUtterance?: string | null | undefined;
+  }> | null | undefined;
   clinical?:
     | {
         initialVitals?: ClinicalInitialVitalsInput | null | undefined;

@@ -3,10 +3,11 @@ import type { ActorDialogueDeps } from "./types.js";
 
 export function initialDialogueTextForSelectedScenario(deps: Pick<
   ActorDialogueDeps,
-  "encounterBundle" | "selectedScenarioId" | "isSelectedScenarioRuntimeBundleMismatch"
+  "encounterBundle" | "selectedScenarioId" | "isSelectedScenarioRuntimeBundleMismatch" | "resolvedScenario"
 >): string {
   return initialDialogueTextForScenario({
     scenarioId: deps.selectedScenarioId(),
+    scenario: deps.resolvedScenario?.(),
     runtimeInitialDialogueText:
       deps.encounterBundle().sceneManifest.stationContext?.initialDialogueText,
     bundleMismatch: deps.isSelectedScenarioRuntimeBundleMismatch(),

@@ -17,9 +17,14 @@ import {
   type InitialVitalsAuthorshipStatus,
 } from "./station-vitals.js";
 
+/** U7: shown on the room's own panel when the loaded bundle does not belong to the case. */
+export const BUNDLE_PLACEHOLDER_NOTE = "Room and people are placeholders for this case";
+
 export type StationContextView = {
   title: string;
   subtitle: string;
+  /** Set only when `bundleMismatch` is true: the room/bodies are another case's placeholders. */
+  bundlePlaceholderNote?: string | undefined;
   chiefConcern: string;
   chiefConcernAuthorship: ChartFieldAuthorshipStatus;
   chiefConcernEhrRowLabel: string;
@@ -66,7 +71,9 @@ export function stationContextForScenario(input: {
   scenario?: ApprovedClinicalCaseInput | null | undefined;
 }): StationContextView {
   const vitals = resolveInitialVitalsForScenario(input.scenarioId, input.scenario);
-  const chart = resolveChartFieldsForScenario(input.scenarioId);
+  // U7: chief concern reads the passed resolved case when the caller holds
+  // one; no case passed keeps the bank lookup exactly as before.
+  const chart = resolveChartFieldsForScenario(input.scenarioId, input.scenario);
   const runtime = input.runtimeContext;
   if (!input.bundleMismatch && runtime) {
     return {
@@ -87,9 +94,12 @@ export function stationContextForScenario(input: {
       canvasAriaLabel: runtime.canvasAriaLabel,
     };
   }
-  const title = titleFromScenarioId(input.scenarioId);
+  // U7: a resolved case's own title beats the id-derived one; with no case
+  // (or no title on it) the id-derived title is exactly as before.
+  const title = input.scenario?.title?.trim() ? input.scenario.title.trim() : titleFromScenarioId(input.scenarioId);
   return {
     title,
+    ...(input.bundleMismatch ? { bundlePlaceholderNote: BUNDLE_PLACEHOLDER_NOTE } : {}),
     subtitle:
       "Scenario-bank generated encounter with actor, room prop, equipment, and dialogue evidence selected by runtime bundle.",
     chiefConcern: chart.chiefConcern,

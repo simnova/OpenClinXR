@@ -5,6 +5,7 @@ import type {
 } from "@openclinxr/asset-registry/runtime-bundles";
 import type {
   ActorTurnPlayback,
+  InitialDialogueScenarioInput,
   LiveActorTurnConsumption,
 } from "@openclinxr/xr-dialogue/package-actor-turn";
 import type {
@@ -118,6 +119,8 @@ export type ActorDialogueDeps = {
   isPediatricAsthmaRuntimeScenario: () => boolean;
   isSelectedScenarioRuntimeBundleMismatch: () => boolean;
   selectedScenarioId: () => string;
+  /** U7: the one resolved case for the selected scenario, when the app holds it. */
+  resolvedScenario?: (() => InitialDialogueScenarioInput | null | undefined) | undefined;
   selectedHumanoidSourceComparator: () => string | null;
   runtimePatientActorId: () => string;
   runtimeClinicalTeamActorId: () => string;
