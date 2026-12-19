@@ -454,6 +454,27 @@ export const AssetManifestSchema = Type.Object({
   tags: Type.Array(Type.String({ minLength: 1 })),
 });
 
+/**
+ * F1: station picks the case itself does not hold. One pick fills one
+ * station param for one target (an actorId, or "room"); `source` records
+ * where the value came from and `kept` locks it against later drafts.
+ * Values are scalars only. A pick never repeats a value the case already
+ * holds (phenotype, environment, equipment) — validateScenario refuses it.
+ */
+export const FactoryRecipePickSchema = Type.Object({
+  targetId: Type.String({ minLength: 1 }),
+  stepId: Type.String({ minLength: 1 }),
+  param: Type.String({ minLength: 1 }),
+  value: Type.Union([Type.String(), Type.Number(), Type.Boolean()]),
+  source: Type.Union([Type.Literal("case"), Type.Literal("ai"), Type.Literal("person")]),
+  kept: Type.Boolean(),
+});
+
+export const FactoryRecipeSchema = Type.Object({
+  version: Type.Integer({ minimum: 1 }),
+  picks: Type.Array(FactoryRecipePickSchema),
+});
+
 export const ScenarioSchema = Type.Object({
   scenarioId: Type.String({ minLength: 1 }),
   version: Type.Integer({ minimum: 1 }),
@@ -489,4 +510,6 @@ export const ScenarioSchema = Type.Object({
   startingRequirements: Type.Optional(Type.Array(SceneStartingRequirementSchema)),
   /** Clinician-authored clinical content (U6). Faculty-only; absence means not written yet. */
   clinical: Type.Optional(ClinicalBlockSchema),
+  /** F1: station picks the case does not hold. Authoring record only — never in a learner view. Absence means no picks. */
+  factoryRecipe: Type.Optional(FactoryRecipeSchema),
 });

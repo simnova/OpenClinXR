@@ -1,6 +1,9 @@
 import { ENVIRONMENT_SHELL_DESCRIPTORS } from "@openclinxr/asset-registry";
 import { factoryStationSchemas } from "@openclinxr/factory-station-core/catalog";
 import type { ActorCard, Scenario } from "@openclinxr/shared-schemas";
+import { caseNeedsNewDraftVersion, forkScenarioAsNextDraft } from "@openclinxr/shared-schemas";
+
+export { caseNeedsNewDraftVersion };
 import {
   authoredEnvironment,
   createActorDraft,
@@ -1135,18 +1138,10 @@ export function patientActorOf(scenario: Scenario): ActorCard | undefined {
 }
 
 /**
- * True when the loaded case may no longer be saved over in place: it is
- * approved or retired, or any review gate is approved or in review. Saving
- * such a case starts a new draft version instead (see
- * {@link applyNewCaseAnswersToScenario}), mirroring the lifecycle rule that
- * sealed versions are immutable and edits fork a new draft.
+ * `caseNeedsNewDraftVersion` lives in @openclinxr/shared-schemas (F1: the
+ * recipe graph's saved-case writes share the one save rule with this form).
+ * It is re-exported above so existing callers keep their import path.
  */
-export function caseNeedsNewDraftVersion(scenario: Scenario): boolean {
-  if (scenario.status !== "draft") {
-    return true;
-  }
-  return Object.values(scenario.review).some((gate) => gate === "approved" || gate === "in_review");
-}
 
 function cloneJson<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
@@ -1579,15 +1574,14 @@ export function applyNewCaseAnswersToScenario(base: Scenario, answers: NewCaseAn
   });
 
   if (caseNeedsNewDraftVersion(base)) {
-    merged.version = base.version + 1;
-    merged.status = "draft";
-    merged.review = { clinical: "draft", psychometric: "draft", legal: "draft", simulationQa: "draft" };
     // The stage and its basis were earned by the approved version. The server
     // strips them from a new draft, so sending them reads as a failed save.
-    const governance: Scenario["governance"] & { validationStageBasis?: unknown } = { ...merged.governance };
-    delete governance.validationStageBasis;
-    governance.validationStage = "stage_0_synthetic_draft";
-    merged.governance = governance;
+    // The fork rule itself is shared with the recipe graph (draft-fork.ts).
+    const forked = forkScenarioAsNextDraft({ ...merged, version: base.version });
+    merged.version = forked.version;
+    merged.status = forked.status;
+    merged.review = forked.review;
+    merged.governance = forked.governance;
   } else {
     merged.version = base.version;
     merged.status = base.status;

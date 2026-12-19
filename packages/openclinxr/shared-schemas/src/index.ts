@@ -10,6 +10,10 @@ export {
   classifyScenarioEquipmentBinding,
   EQUIPMENT_BINDING_PRECEDENCE,
 } from "./equipment-binding.js";
+export {
+  caseNeedsNewDraftVersion,
+  forkScenarioAsNextDraft,
+} from "./draft-fork.js";
 export { effectiveBreakAfterStationOrders } from "./exam-break-orders.js";
 export type {
   ProductionStationId,
@@ -28,6 +32,8 @@ export type {
   DialogueEmotion,
   DynamicEncounterFactoryProjectionArtifact,
   ExamBlueprint,
+  FactoryRecipe,
+  FactoryRecipePick,
   ExamBlueprintTiming,
   ExamStationSlot,
   InteractionEmotion,

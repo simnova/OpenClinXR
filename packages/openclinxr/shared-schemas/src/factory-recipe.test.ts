@@ -1,0 +1,183 @@
+import { describe, expect, it } from "vitest";
+import { caseNeedsNewDraftVersion, forkScenarioAsNextDraft, validateScenario } from "./index.js";
+
+function scenarioWith(extra: Record<string, unknown> = {}) {
+  return {
+    scenarioId: "factory_pick_case_v1",
+    version: 1,
+    title: "Factory pick case",
+    status: "draft",
+    review: { clinical: "draft", psychometric: "draft", legal: "draft", simulationQa: "draft" },
+    clinicalObjectives: ["Assess the patient"],
+    actors: [
+      {
+        actorId: "patient_v1",
+        role: "patient",
+        displayName: "Test Patient",
+        phenotype: { hair_color: "dark_brown", eye_color: "brown", skin_tone: "warm_light" },
+      },
+    ],
+    requiredTraceTags: ["encounter_opening"],
+    eventSchedule: [],
+    reviewRubric: [{ rubricId: "encounter_opening", label: "Patient opening", requiredTraceTags: ["encounter_opening"] }],
+    governance: {
+      scoreUseLabel: "formative_local_only",
+      syntheticCaseDisclosure: "Synthetic training case for local formative review only.",
+      validationStage: "stage_0_synthetic_draft",
+      validationLimitations: ["No outcomes validity evidence yet."],
+      requiredReviewerRoles: ["clinician"],
+      sourceIds: ["src-test"],
+      safetyCriticalTraceTags: ["encounter_opening"],
+      hiddenFactPolicy: { learnerView: "redact_hidden_facts", disclosureRequiresTrigger: true },
+    },
+    environment: { environmentId: "clinic_room_v1", name: "Clinic room", description: "A clinic room" },
+    equipment: ["ecg_monitor"],
+    ...extra,
+  };
+}
+
+const pick = (over: Record<string, unknown>) => ({
+  targetId: "patient_v1",
+  stepId: "eye_texture",
+  param: "colour",
+  value: "green",
+  source: "person",
+  kept: false,
+  ...over,
+});
+
+describe("factoryRecipe on a case (F1)", () => {
+  it("accepts a pick that fills a station param the case does not hold", () => {
+    const result = validateScenario(scenarioWith({ factoryRecipe: { version: 1, picks: [pick({})] } }));
+    expect(result).toEqual({ ok: true });
+  });
+
+  it("accepts a case with no factoryRecipe, exactly as before", () => {
+    expect(validateScenario(scenarioWith({}))).toEqual({ ok: true });
+  });
+
+  it("refuses a pick whose value is not a string, number or boolean", () => {
+    for (const value of [{ nested: true }, ["green"], null]) {
+      const result = validateScenario(scenarioWith({ factoryRecipe: { version: 1, picks: [pick({ value })] } }));
+      expect(result.ok, JSON.stringify(value)).toBe(false);
+    }
+  });
+
+  it("refuses a pick that repeats hair colour the case already holds in the phenotype", () => {
+    const result = validateScenario(
+      scenarioWith({
+        factoryRecipe: {
+          version: 1,
+          picks: [pick({ stepId: "strand_hair", param: "colour", value: "dark_brown" })],
+        },
+      }),
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.join(" ")).toContain("already holds");
+      expect(result.errors.join(" ")).toContain("hair_color");
+    }
+  });
+
+  it("refuses an eye colour pick that repeats the phenotype eye_color", () => {
+    const result = validateScenario(
+      scenarioWith({ factoryRecipe: { version: 1, picks: [pick({ value: "brown" })] } }),
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors.join(" ")).toContain("already holds");
+  });
+
+  it("allows the same eye colour word when it is not the case-held eye colour", () => {
+    // hair_color is dark_brown; an eye pick for "brown" repeats eye_color (above),
+    // while a strand-hair hex does not repeat the hair_color token (below).
+    const result = validateScenario(
+      scenarioWith({
+        factoryRecipe: { version: 1, picks: [pick({ stepId: "strand_hair", param: "colour", value: "#5a4233" })] },
+      }),
+    );
+    expect(result).toEqual({ ok: true });
+  });
+
+  it("refuses a room pick that repeats the case environmentId", () => {
+    const result = validateScenario(
+      scenarioWith({
+        factoryRecipe: {
+          version: 1,
+          picks: [pick({ targetId: "room", stepId: "room_chain", param: "environmentId", value: "clinic_room_v1" })],
+        },
+      }),
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors.join(" ")).toContain("already holds");
+  });
+
+  it("refuses an equipment pick that repeats a case equipment entry", () => {
+    const result = validateScenario(
+      scenarioWith({
+        factoryRecipe: {
+          version: 1,
+          picks: [pick({ targetId: "ecg_monitor", stepId: "equipment_generate", param: "subjectId", value: "ecg_monitor" })],
+        },
+      }),
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors.join(" ")).toContain("already holds");
+  });
+
+  it("refuses two picks for the same station param", () => {
+    const result = validateScenario(
+      scenarioWith({ factoryRecipe: { version: 1, picks: [pick({}), pick({ value: "blue" })] } }),
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors.join(" ")).toContain("twice");
+  });
+
+  it("refuses a pick for a target the case does not hold", () => {
+    const result = validateScenario(
+      scenarioWith({ factoryRecipe: { version: 1, picks: [pick({ targetId: "nobody_v1" })] } }),
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors.join(" ")).toContain("nobody_v1");
+  });
+});
+
+describe("forking an approved case for a new draft (shared save rule)", () => {
+  const approved = () =>
+    scenarioWith({
+      status: "approved",
+      review: { clinical: "approved", psychometric: "approved", legal: "approved", simulationQa: "approved" },
+      governance: {
+        scoreUseLabel: "formative_local_only",
+        syntheticCaseDisclosure: "Synthetic",
+        validationStage: "stage_1_expert_reviewed",
+        validationStageBasis: { kind: "derived_from_review_gate_approvals" },
+        validationLimitations: ["x"],
+        requiredReviewerRoles: ["clinician"],
+        sourceIds: ["src-test"],
+        safetyCriticalTraceTags: ["encounter_opening"],
+        hiddenFactPolicy: { learnerView: "redact_hidden_facts", disclosureRequiresTrigger: true },
+      },
+    }) as ReturnType<typeof scenarioWith>;
+
+  it("an approved case and a case with an approved or in-review gate need a new draft version", () => {
+    expect(caseNeedsNewDraftVersion(approved() as never)).toBe(true);
+    const inReview = scenarioWith({});
+    (inReview.review as Record<string, string>).clinical = "in_review";
+    expect(caseNeedsNewDraftVersion(inReview as never)).toBe(true);
+    expect(caseNeedsNewDraftVersion(scenarioWith({}) as never)).toBe(false);
+  });
+
+  it("forking keeps the content, bumps the version, and resets status, review and stage", () => {
+    const base = approved();
+    const forked = forkScenarioAsNextDraft(base as never) as typeof base;
+    expect(forked.version).toBe(base.version + 1);
+    expect(forked.status).toBe("draft");
+    expect(forked.review).toEqual({ clinical: "draft", psychometric: "draft", legal: "draft", simulationQa: "draft" });
+    expect(forked.governance.validationStage).toBe("stage_0_synthetic_draft");
+    expect("validationStageBasis" in forked.governance).toBe(false);
+    expect(forked.title).toBe(base.title);
+    expect(forked.actors).toEqual(base.actors);
+    expect(base.version).toBe(1);
+    expect(base.status).toBe("approved");
+  });
+});

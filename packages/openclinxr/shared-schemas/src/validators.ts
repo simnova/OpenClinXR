@@ -142,6 +142,11 @@ export function validateScenario(value: unknown): ValidationResult {
     return structural;
   }
 
+  const recipeErrors = factoryRecipeSemanticErrors(value);
+  if (recipeErrors.length > 0) {
+    return { ok: false, errors: recipeErrors };
+  }
+
   const scenario = value as {
     status: string;
     review: Record<string, string>;
@@ -208,6 +213,78 @@ export function validateScenario(value: unknown): ValidationResult {
   }
 
   return { ok: true };
+}
+
+/**
+ * F1: a factoryRecipe pick fills a station param the case does not hold.
+ * A pick that repeats a value the case already holds — a phenotype field
+ * for that actor, the environment for "room", or a case equipment entry —
+ * is refused in plain words: change the case field instead. Two picks for
+ * one station param, and picks for targets the case does not hold, are
+ * refused the same way. Param names that differ from the case field name
+ * map through the station's own case read (eye/strand colour, pregnancy
+ * weeks, actor role).
+ */
+type FactoryRecipePickLike = {
+  targetId: string;
+  stepId: string;
+  param: string;
+  value: string | number | boolean;
+};
+
+function factoryRecipeCaseField(stepId: string, param: string): string {
+  if (stepId === "eye_texture" && param === "colour") return "eye_color";
+  if (stepId === "strand_hair" && param === "colour") return "hair_color";
+  if (param === "pregnancy_weeks") return "gestational_weeks";
+  if (param === "actor_role") return "role";
+  return param;
+}
+
+function factoryRecipeSemanticErrors(value: unknown): string[] {
+  const scenario = value as {
+    actors?: Array<Record<string, unknown>>;
+    environment?: Record<string, unknown>;
+    equipment?: string[];
+    factoryRecipe?: { version?: number; picks?: FactoryRecipePickLike[] };
+  };
+  const picks = scenario.factoryRecipe?.picks;
+  if (picks === undefined) return [];
+  const errors: string[] = [];
+  const seen = new Set<string>();
+  for (const pick of picks) {
+    const key = `${pick.targetId}/${pick.stepId}/${pick.param}`;
+    if (seen.has(key)) {
+      errors.push(`factoryRecipe pick ${key} appears twice; keep one pick per station param`);
+      continue;
+    }
+    seen.add(key);
+    const actor = (scenario.actors ?? []).find((candidate) => candidate["actorId"] === pick.targetId);
+    const isRoom = pick.targetId === "room";
+    const isEquipment = (scenario.equipment ?? []).includes(pick.targetId);
+    if (actor === undefined && !isRoom && !isEquipment) {
+      errors.push(
+        `factoryRecipe pick target "${pick.targetId}" is not an actor, "room", or a case equipment entry`,
+      );
+      continue;
+    }
+    const field = factoryRecipeCaseField(pick.stepId, pick.param);
+    let held: unknown;
+    if (actor !== undefined) {
+      held = field === "role"
+        ? actor["role"]
+        : (actor["phenotype"] as Record<string, unknown> | undefined)?.[field];
+    } else if (isRoom) {
+      held = scenario.environment?.[field];
+    } else if (pick.param === "subjectId") {
+      held = (scenario.equipment ?? []).includes(pick.value as string) ? pick.value : undefined;
+    }
+    if (held !== undefined && held === pick.value) {
+      errors.push(
+        `factoryRecipe pick ${key} repeats a value the case already holds (${field}: ${JSON.stringify(pick.value)}); change the case field instead`,
+      );
+    }
+  }
+  return errors;
 }
 
 export function validateTraceEvent(value: unknown): ValidationResult {

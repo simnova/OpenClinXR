@@ -1,6 +1,6 @@
 import type { Scenario } from "@openclinxr/shared-schemas";
 
-export type LearnerScenarioView = Omit<Scenario, "actors" | "clinical"> & {
+export type LearnerScenarioView = Omit<Scenario, "actors" | "clinical" | "factoryRecipe"> & {
   actors: Array<Omit<Scenario["actors"][number], "hiddenFacts">>;
   /**
    * U6b: ready chart text for an APPROVED case's first vital signs, made by

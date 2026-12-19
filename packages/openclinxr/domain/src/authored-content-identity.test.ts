@@ -130,6 +130,27 @@ describe("canonical authored-content identity", () => {
     expect(authoredContentIdentity(editedPromoted)).not.toBe(authoredContentIdentity(promoted));
   });
 
+  it("binds factoryRecipe when present and keeps the old identity when absent (F1)", () => {
+    const base = { scenarioId: "case_v1", version: 1, title: "Chest pain" };
+    const withRecipe = {
+      ...base,
+      factoryRecipe: {
+        version: 1,
+        picks: [{ targetId: "room", stepId: "room_chain", param: "seed", value: 7, source: "person", kept: true }],
+      },
+    };
+    // Absent: the pre-F1 fixed hash, unchanged.
+    expect(authoredContentIdentity(base)).toBe("d5c5e516");
+    // Present: part of authored content, so the identity moves and an edited
+    // recipe needs review again.
+    expect(authoredContentIdentity(withRecipe)).not.toBe("d5c5e516");
+    const editedRecipe = {
+      ...withRecipe,
+      factoryRecipe: { version: 1, picks: [{ ...withRecipe.factoryRecipe.picks[0], kept: false }] },
+    };
+    expect(authoredContentIdentity(editedRecipe)).not.toBe(authoredContentIdentity(withRecipe));
+  });
+
   it("round-trips identity through evidence refs", () => {
     const identity = authoredContentIdentity({ scenarioId: "case_v1", title: "Chest pain" });
     const ref = authoredContentIdentityEvidenceRef(identity);
