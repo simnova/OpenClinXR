@@ -84,7 +84,16 @@ describe("authoring routes", () => {
     const listedBody = (await listed.json()) as { scenarios: Scenario[] };
     expect(listedBody.scenarios.map((scenario) => scenario.scenarioId)).toEqual(["legacy_mounted_case_v1"]);
 
-    const fetched = await app.request("/scenarios/legacy_mounted_case_v1");
+    // U7: the saved case is coerced to a draft on write, so the learner
+    // single address refuses it not_approved; the admin address (latest
+    // version, full case) is where a saved draft is read back.
+    const learnerFetched = await app.request("/scenarios/legacy_mounted_case_v1");
+    expect(learnerFetched.status).toBe(404);
+    await expect(learnerFetched.json()).resolves.toMatchObject({ reason: "not_approved" });
+
+    const fetched = await app.request(
+      routeById("get-authored-scenario").path.replace(":scenarioId", encodeURIComponent("legacy_mounted_case_v1")),
+    );
     expect(fetched.status).toBe(200);
     const fetchedBody = (await fetched.json()) as { scenario: Scenario };
     expect(fetchedBody.scenario.title).toBe("Legacy Mounted Case");

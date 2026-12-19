@@ -56,7 +56,12 @@ export function registerAuthoringRoutes(app: Hono<{ Variables: ApiAppVariables }
   // - LEARNER address (/scenarios, /scenarios/:id): ALWAYS the shared learner
   //   view (`createLearnerScenarioView`: no clinical block, no hidden facts,
   //   no manual rubric rows, plus the approved chart vitals text), for every
-  //   role — a faculty token here still gets the learner view.
+  //   role — a faculty token here still gets the learner view. U7: the
+  //   learner SINGLE address serves only the newest APPROVED version (a
+  //   newer draft must not shadow the approval a learner opens); when no
+  //   version is approved it refuses with 404 reason "not_approved", which
+  //   is distinct from a missing id ("authored_scenario_not_found"). The
+  //   learner LIST still carries every version's learner view, as before.
   // - ADMIN address (/admin/authored-scenarios, /:id): the full case when
   //   `hasFacultyAccess(identity)`. The local default identity counts, as on
   //   every other admin route, so a tokenless caller in the default
@@ -84,13 +89,32 @@ export function registerAuthoringRoutes(app: Hono<{ Variables: ApiAppVariables }
         return forbidden(context);
       }
       const scenarioId = context.req.param("scenarioId") ?? "";
+      if (address === "learner") {
+        // U7: newest APPROVED version only (see the address rule above).
+        // The list is the version-aware read; sinks without one fall back to
+        // their latest-only read, which can only ever serve that latest
+        // version when it happens to be the approved one.
+        const listed = (await persistence.listAuthoredScenarios?.()) ?? [];
+        const versions = listed.filter((candidate) => candidate.scenarioId === scenarioId);
+        const pool = versions.length > 0
+          ? versions
+          : [(await persistence.getAuthoredScenario?.(scenarioId))].filter((candidate) => candidate !== undefined);
+        if (pool.length === 0) {
+          return context.json({ error: "authored_scenario_not_found" }, 404);
+        }
+        const approved = pool
+          .filter((candidate) => candidate.status === "approved")
+          .sort((a, b) => b.version - a.version)[0];
+        if (!approved) {
+          return context.json({ error: "authored_scenario_not_approved", reason: "not_approved" }, 404);
+        }
+        return context.json({ scenario: createLearnerScenarioView(approved) });
+      }
       const scenario = await persistence.getAuthoredScenario?.(scenarioId);
       if (!scenario) {
         return context.json({ error: "authored_scenario_not_found" }, 404);
       }
-      return context.json({
-        scenario: address === "admin" ? scenario : createLearnerScenarioView(scenario),
-      });
+      return context.json({ scenario });
     };
 
   app.post(routeById("save-authored-scenario").path, saveAuthoredScenario);

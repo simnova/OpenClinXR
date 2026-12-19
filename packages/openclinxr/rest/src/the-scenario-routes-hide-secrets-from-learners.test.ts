@@ -244,7 +244,7 @@ async function approveLatest(app: ReturnType<typeof compose>, scenarioId: string
 }
 
 describe("the authored-scenario routes hide secrets from learners (U6b/U6c)", () => {
-  it("the learner address always serves the learner view, for every role and no token, list and single, versions 1 and 2", async () => {
+  it("the learner address serves the learner view in the list for every role and no token, versions 1 and 2; a draft-only single is refused not_approved", async () => {
     const app = compose(memorySink());
     await saveCase(app, caseVersion(1));
     await saveCase(app, caseVersion(2));
@@ -255,13 +255,14 @@ describe("the authored-scenario routes hide secrets from learners (U6b/U6c)", ()
       ["admin token", headersFor("admin")],
       ["no token", undefined],
     ] as const) {
+      // U7: the learner SINGLE address serves only the newest APPROVED
+      // version. Versions 1 and 2 here are both drafts, so there is nothing
+      // approved to serve: 404 with reason not_approved, and no marker leaks
+      // in the refusal body either.
       const single = await getSingle(app, LEGACY_GET, CASE_ID, headers);
-      expect(single.status, label).toBe(200);
+      expect(single.status, label).toBe(404);
+      expect(single.body, label).toMatchObject({ reason: "not_approved" });
       expectNoSecrets(single.text);
-      const scenario = single.body.scenario as Scenario & Record<string, unknown>;
-      expect(scenario.version, label).toBe(2);
-      expectLearnerShape(scenario);
-      expect("chartInitialVitalsText" in scenario, label).toBe(false);
 
       const list = await getList(app, LEGACY_LIST, headers);
       expect(list.status, label).toBe(200);
@@ -270,8 +271,40 @@ describe("the authored-scenario routes hide secrets from learners (U6b/U6c)", ()
       expect(scenarios.map((s) => s.version).sort(), label).toEqual([1, 2]);
       for (const item of scenarios) {
         expectLearnerShape(item);
+        expect("chartInitialVitalsText" in item, label).toBe(false);
       }
     }
+  });
+
+  it("the learner single returns the newest approved version behind a newer draft; the admin single keeps the latest draft", async () => {
+    const app = compose(memorySink());
+    await saveCase(app, caseVersion(1));
+    await approveLatest(app, CASE_ID);
+    await saveCase(app, { ...caseVersion(2), title: "Newer draft behind the approved version" });
+
+    const learner = await getSingle(app, LEGACY_GET, CASE_ID, headersFor("learner"));
+    expect(learner.status).toBe(200);
+    expectNoSecrets(learner.text);
+    const learnerScenario = learner.body.scenario as Scenario & Record<string, unknown>;
+    expect(learnerScenario.version).toBe(1);
+    expect(learnerScenario.status).toBe("approved");
+    expect(learnerScenario["chartInitialVitalsText"]).toBe("HR 112 bpm");
+    expect(learner.text).not.toContain("Newer draft behind the approved version");
+
+    const admin = await getSingle(app, CATALOG_GET, CASE_ID);
+    expect(admin.status).toBe(200);
+    const adminScenario = admin.body.scenario as Scenario & Record<string, unknown>;
+    expect(adminScenario.version).toBe(2);
+    expect(adminScenario.status).toBe("draft");
+    expect(adminScenario.title).toBe("Newer draft behind the approved version");
+    expect(admin.text).toContain(MARKERS.history);
+  });
+
+  it("the learner single for a missing id stays authored_scenario_not_found, distinct from not_approved", async () => {
+    const app = compose(memorySink());
+    const missing = await getSingle(app, LEGACY_GET, "u6b_missing_case_v1");
+    expect(missing.status).toBe(404);
+    expect(missing.body).toEqual({ error: "authored_scenario_not_found" });
   });
 
   it("a learner token cannot save a case on either address", async () => {
@@ -378,9 +411,11 @@ describe("the authored-scenario routes hide secrets from learners (U6b/U6c)", ()
     expect(approvedAdminLearner.status).toBe(403);
     expectNoSecrets(approvedAdminLearner.text);
 
+    // U7: a draft-only case has no approved version for the learner single
+    // address to serve — refused not_approved, with no markers in the body.
     const draft = await getSingle(app, LEGACY_GET, DRAFT_TWIN_ID, headersFor("learner"));
-    expect(draft.status).toBe(200);
+    expect(draft.status).toBe(404);
+    expect(draft.body).toMatchObject({ reason: "not_approved" });
     expectNoSecrets(draft.text);
-    expect("chartInitialVitalsText" in (draft.body.scenario as Scenario & Record<string, unknown>)).toBe(false);
   });
 });

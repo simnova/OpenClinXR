@@ -5184,7 +5184,7 @@ describe("authored scenario persistence routes", () => {
     expect(body.scenarios.some((scenario) => scenario.scenarioId === "authored_case_v1")).toBe(true);
   });
 
-  it("GET /scenarios/:scenarioId returns the saved authored scenario", async () => {
+  it("GET /scenarios/:scenarioId refuses a saved draft as not_approved; the admin address returns the saved draft", async () => {
     const app = createApiApp(undefined, createAuthoredScenarioMemorySink());
     await app.request("/scenarios", {
       method: "POST",
@@ -5192,7 +5192,13 @@ describe("authored scenario persistence routes", () => {
       body: JSON.stringify({ scenario: authoredScenario }),
     });
 
-    const response = await app.request("/scenarios/authored_case_v1");
+    // U7: save coerces the approved fixture to a draft, and the learner
+    // single address serves only approved versions.
+    const learner = await app.request("/scenarios/authored_case_v1");
+    expect(learner.status).toBe(404);
+    expect(await json(learner)).toMatchObject({ reason: "not_approved" });
+
+    const response = await app.request("/admin/authored-scenarios/authored_case_v1");
     expect(response.status).toBe(200);
     const body = await json(response) as { scenario: { scenarioId: string } };
     expect(body.scenario.scenarioId).toBe("authored_case_v1");
