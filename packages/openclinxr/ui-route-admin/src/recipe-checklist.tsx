@@ -140,7 +140,9 @@ export function plainWords(value: unknown): string {
 }
 
 function sourceWord(param: RecipeParamView | undefined): string | undefined {
-  if (param === undefined) return undefined;
+  // No value, no source claim: a case-bound param the case does not hold
+  // yet must not read "From your case" next to "Not set yet".
+  if (param === undefined || param.value === null || param.value === undefined || param.value === "") return undefined;
   if (param.pick?.kept === true) return "Kept";
   if (param.pick?.source === "ai") return "Filled in by AI";
   if (param.pick?.source === "person") return "You set this";
@@ -232,11 +234,35 @@ function dedupeLabels(options: ChoiceOption[]): ChoiceOption[] {
   const counts = new Map<string, number>();
   for (const option of options) counts.set(option.label, (counts.get(option.label) ?? 0) + 1);
   const seen = new Map<string, number>();
+  // Duplicate plain labels (several browns among the strand-hair hex
+  // choices) get shade words by lightness rank instead of bare numbers.
+  const lightnessOf = (value: string | number | boolean): number | undefined => {
+    if (typeof value !== "string") return undefined;
+    const match = /^#([0-9a-f]{6})$/i.exec(value.trim());
+    if (match === null) return undefined;
+    const hex = Number.parseInt(match[1] as string, 16);
+    return (((hex >> 16) & 255) + ((hex >> 8) & 255) + (hex & 255)) / 3;
+  };
+  const shadeWord = (label: string, value: string | number | boolean, group: ChoiceOption[]): string => {
+    const mine = lightnessOf(value);
+    if (mine === undefined) return label;
+    const ranks = group
+      .map((option) => lightnessOf(option.value))
+      .filter((entry): entry is number => entry !== undefined)
+      .sort((a, b) => a - b);
+    const rank = ranks.indexOf(mine);
+    if (rank < 0 || ranks.length <= 1) return label;
+    const fraction = rank / (ranks.length - 1);
+    const word = fraction === 0 ? "darkest" : fraction < 0.34 ? "darker" : fraction < 0.67 ? "middle" : fraction < 1 ? "lighter" : "lightest";
+    return `${label}, ${word}`;
+  };
   return options.map((option) => {
     if ((counts.get(option.label) ?? 0) <= 1) return option;
     const index = (seen.get(option.label) ?? 0) + 1;
     seen.set(option.label, index);
-    return { ...option, label: `${option.label} ${index}` };
+    const group = options.filter((candidate) => candidate.label === option.label);
+    const shaded = shadeWord(option.label, option.value, group);
+    return { ...option, label: shaded !== option.label ? shaded : `${option.label} ${index}` };
   });
 }
 
@@ -407,12 +433,19 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
     dest: string;
     options: ChoiceOption[];
     current: unknown;
+    showCurrent?: boolean;
   }): React.ReactElement => (
     <Select
       aria-label={`Edit ${input.label}`}
       placeholder={`Change ${input.label.toLowerCase()}`}
       style={{ minWidth: 210 }}
-      value={input.options.some((option) => option.value === input.current) ? (input.current as string) : null}
+      // A station default is not a choice anyone made: until the case or
+      // a pick sets this param, the control stays on its placeholder.
+      value={
+        input.showCurrent === true && input.options.some((option) => option.value === input.current)
+          ? (input.current as string)
+          : null
+      }
       options={dedupeLabels(input.options).map((option) => ({ label: option.label, value: option.value }))}
       onChange={(value: string) => void writeParam(input.nodeId, input.dest, value)}
     />
@@ -537,6 +570,7 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
                       dest: "colour",
                       options: eyeChoices.map((choice) => ({ value: choice, label: plainWords(choice) })),
                       current: eyeParam.value,
+                      showCurrent: isSetFromCaseOrPick(eyeParam),
                     })
                   : null}
                 {eyeNode !== undefined && eyeParam?.pick !== undefined
@@ -573,9 +607,7 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
                     ? plainWords(caseHairStyle)
                     : isSetFromCaseOrPick(styleParam)
                       ? plainWords(styleParam?.value)
-                      : colourNode !== undefined
-                        ? plainWords(paramOf(graph, actorId, "strand_hair", "groom")?.value)
-                        : "Not set yet"
+                      : "Not set yet"
                 }
                 source={caseHairStyle !== undefined && !styleShownFromPick ? "From your case" : sourceWord(styleParam)}
               >
@@ -595,6 +627,7 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
                     dest: "hair_style",
                     options: styleChoices.map((choice) => ({ value: choice, label: plainWords(choice) })),
                     current: styleParam.value,
+                    showCurrent: isSetFromCaseOrPick(styleParam),
                   })
                 ) : null}
                 {styleNode !== undefined && styleParam?.pick !== undefined
@@ -628,6 +661,7 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
                     dest: "colour",
                     options: colourChoices.map((choice) => ({ value: choice, label: plainWords(choice) })),
                     current: colourParam.value,
+                    showCurrent: colourShownFromPick || isSetFromCaseOrPick(colourParam),
                   })
                 ) : null}
                 {colourNode !== undefined && colourParam?.pick !== undefined
@@ -669,6 +703,7 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
                     dest: "lower_mhclo",
                     options: lowerChoices.map((choice) => ({ value: choice, label: plainWords(choice) })),
                     current: lower.value,
+                    showCurrent: isSetFromCaseOrPick(lower),
                   })}
                   {lower.pick !== undefined ? keepSwitch(`${prefixFor(actorId)}Clothes`, lowerNode, lower) : null}
                 </Line>
@@ -699,7 +734,8 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
             >
               <InputNumber
                 aria-label="Edit Room variation"
-                placeholder="Room variation number"
+                placeholder="Variation number"
+                style={{ width: 170 }}
                 min={0}
                 max={999999}
                 onPressEnter={(event) => {
