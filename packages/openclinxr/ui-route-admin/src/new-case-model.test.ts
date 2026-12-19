@@ -596,7 +596,9 @@ describe("new case model", () => {
     );
     const phenotype = scenario.actors[0]?.phenotype as unknown as Record<string, unknown>;
     expect(phenotype["body_profile"]).toBe("pediatric_school_age");
-    expect(phenotype["height_cm"]).toBe(125);
+    expect(phenotype["height_cm"]).toBe(filled.heightCm);
+    expect(filled.heightCm).toBeGreaterThanOrEqual(100);
+    expect(filled.heightCm).toBeLessThanOrEqual(160);
     expect(phenotype["clothing_style"]).not.toBe("clinical_exam_tshirt_chest_pain");
     expect(phenotype["gender_presentation"]).not.toContain("adult");
     expect(phenotype["skin_tone"]).toBe(filled.skinTone);
@@ -1000,6 +1002,83 @@ describe("new case model", () => {
       appearance: {},
     });
     expect(edited.actors[0]?.phenotype).toEqual({ age: 63 });
+  });
+
+  // U9b item 5 — the seeded choice varies across cases: over 200 ids every
+  // allowed value appears for each field, and heights vary in a plausible
+  // range per sex (not one or two fixed values).
+  it("seeded fill over 200 ids hits every allowed value, with varying plausible heights (U9b)", () => {
+    const ids = Array.from({ length: 200 }, (_, index) => `u9b_seed_${index}_v1`);
+    const countsOf = (values: Array<string | undefined>) => {
+      const counts = new Map<string, number>();
+      for (const value of values) {
+        if (value !== undefined) {
+          counts.set(value, (counts.get(value) ?? 0) + 1);
+        }
+      }
+      return counts;
+    };
+
+    const adult = ids.map((id) => fillAppearanceAnswersFromSeed({ age: 40, appearance: {} }, id));
+    expect(countsOf(adult.map((a) => a.sex)).size).toBe(2);
+    for (const build of ["slim", "average", "athletic", "heavy"]) {
+      expect(countsOf(adult.map((a) => a.build)).get(build)).toBeGreaterThan(0);
+    }
+    for (const tone of ["warm_light", "warm_medium", "medium_warm", "deep_warm"]) {
+      expect(countsOf(adult.map((a) => a.skinTone)).get(tone)).toBeGreaterThan(0);
+    }
+    expect(countsOf(adult.map((a) => a.skinTone)).get("warm_light_child")).toBeUndefined();
+    for (const color of ["black", "dark_brown", "brown", "light_brown"]) {
+      expect(countsOf(adult.map((a) => a.hairColor)).get(color)).toBeGreaterThan(0);
+    }
+    for (const style of [
+      "toigo_blunt_bob_with_bangs",
+      "toigo_blunt_bob",
+      "toigo_curled_under_bob_with_bangs",
+      "toigo_curled_under_bob",
+      "mhair02",
+      "cortu_short_messy_hair",
+    ]) {
+      expect(countsOf(adult.map((a) => a.hairStyle)).get(style)).toBeGreaterThan(0);
+    }
+    expect(countsOf(adult.map((a) => a.clothes)).get("gown")).toBeGreaterThan(0);
+    expect(countsOf(adult.map((a) => a.clothes)).get("casual")).toBeGreaterThan(0);
+    expect(countsOf(adult.map((a) => a.clothes)).get("exam_tshirt")).toBeUndefined();
+
+    const femaleHeights = adult.filter((a) => a.sex === "female").map((a) => a.heightCm as number);
+    const maleHeights = adult.filter((a) => a.sex === "male").map((a) => a.heightCm as number);
+    expect(new Set(femaleHeights).size).toBeGreaterThanOrEqual(10);
+    expect(Math.min(...femaleHeights)).toBeGreaterThanOrEqual(152);
+    expect(Math.max(...femaleHeights)).toBeLessThanOrEqual(179);
+    expect(new Set(maleHeights).size).toBeGreaterThanOrEqual(10);
+    expect(Math.min(...maleHeights)).toBeGreaterThanOrEqual(164);
+    expect(Math.max(...maleHeights)).toBeLessThanOrEqual(192);
+
+    const child = ids.map((id) => fillAppearanceAnswersFromSeed({ age: 8, appearance: {} }, id));
+    expect(countsOf(child.map((a) => a.sex)).size).toBe(2);
+    for (const build of ["slim", "average", "athletic", "heavy"]) {
+      expect(countsOf(child.map((a) => a.build)).get(build)).toBeGreaterThan(0);
+    }
+    for (const tone of ["warm_light_child", "warm_light"]) {
+      expect(countsOf(child.map((a) => a.skinTone)).get(tone)).toBeGreaterThan(0);
+    }
+    for (const color of ["black", "dark_brown", "brown", "light_brown"]) {
+      expect(countsOf(child.map((a) => a.hairColor)).get(color)).toBeGreaterThan(0);
+    }
+    // Child girls take the bangs bobs; the adult-only bobs never appear.
+    const childFemaleStyles = countsOf(child.filter((a) => a.sex === "female").map((a) => a.hairStyle));
+    expect(childFemaleStyles.get("toigo_blunt_bob_with_bangs")).toBeGreaterThan(0);
+    expect(childFemaleStyles.get("toigo_curled_under_bob_with_bangs")).toBeGreaterThan(0);
+    expect(childFemaleStyles.get("toigo_blunt_bob")).toBeUndefined();
+    expect(childFemaleStyles.get("toigo_curled_under_bob")).toBeUndefined();
+    expect(countsOf(child.map((a) => a.clothes)).get("exam_tshirt")).toBeGreaterThan(0);
+    expect(countsOf(child.map((a) => a.clothes)).get("casual")).toBeGreaterThan(0);
+    expect(countsOf(child.map((a) => a.clothes)).get("gown")).toBeUndefined();
+
+    const childHeights = child.map((a) => a.heightCm as number);
+    expect(new Set(childHeights).size).toBeGreaterThanOrEqual(10);
+    expect(Math.min(...childHeights)).toBeGreaterThanOrEqual(100);
+    expect(Math.max(...childHeights)).toBeLessThanOrEqual(150);
   });
 
   it("reports only the items still missing for a partial case", () => {

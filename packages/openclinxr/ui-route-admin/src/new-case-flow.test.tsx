@@ -1012,8 +1012,12 @@ describe("NewCaseFlow", () => {
       "Chosen at random: skin tone, build, hair colour, hair style, height, clothes. You can change them.",
     );
 
-    // Changing build by hand removes build (only) from the list.
-    await selectAppearanceOption("Build", /^Slim$/);
+    // Changing build by hand (clearing it) removes build (only) from the list.
+    const buildSelect = screen.getByLabelText("Build").closest(".ant-select");
+    const buildClear = buildSelect?.querySelector(".ant-select-clear");
+    expect(buildClear).not.toBeNull();
+    fireEvent.mouseDown(buildClear as Element);
+    fireEvent.click(buildClear as Element);
     expect(screen.getByText(/Chosen at random:/)).toHaveTextContent(
       "Chosen at random: skin tone, hair colour, hair style, height, clothes. You can change them.",
     );

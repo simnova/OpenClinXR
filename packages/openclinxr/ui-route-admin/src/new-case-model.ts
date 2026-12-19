@@ -903,6 +903,11 @@ function seededPickIndex(seedKey: string, modulo: number): number {
     hash ^= seedKey.charCodeAt(i);
     hash = Math.imul(hash, 0x01000193);
   }
+  // U9b item 5: a finalizer mix so sequential scenario ids (case_0, case_1…)
+  // spread over every allowed value instead of clustering by last character.
+  hash ^= hash >>> 16;
+  hash = Math.imul(hash, 0x7feb352d);
+  hash ^= hash >>> 15;
   return (hash >>> 0) % modulo;
 }
 
@@ -910,8 +915,23 @@ function seededPick<T>(scenarioId: string, field: string, options: readonly T[])
   return options[seededPickIndex(`${scenarioId}:appearance:${field}`, options.length)] as T;
 }
 
-const ADULT_HEIGHTS_CM = [166, 172, 176, 178] as const;
-const CHILD_HEIGHTS_CM = [125] as const;
+/**
+ * U9b item 5: seeded heights vary in a plausible range per sex — adult women
+ * 152–179 cm, adult men 164–192 cm; a child height follows the entered age
+ * (about 84 + 5.2 cm per year, ±10 cm seeded), clamped to the child range.
+ */
+function seededHeightCm(scenarioId: string, sex: AppearanceSexAnswer, age: number | undefined): number {
+  const pick = seededPickIndex(`${scenarioId}:appearance:height_cm`, 1000);
+  if (appearanceAgeBand(age) === "child" && typeof age === "number" && Number.isFinite(age)) {
+    const centre = Math.min(150, Math.max(102, Math.round(84 + age * 5.2)));
+    const offset = (pick % 21) - 10;
+    return Math.min(CHILD_HEIGHT_RANGE_CM[1], Math.max(CHILD_HEIGHT_RANGE_CM[0], centre + offset));
+  }
+  if (sex === "female") {
+    return 152 + (pick % 28);
+  }
+  return 164 + (pick % 29);
+}
 
 /**
  * "Choose the rest for me": fill every EMPTY appearance answer from the
@@ -935,7 +955,8 @@ export function fillAppearanceAnswersFromSeed(
       : band === "adult"
         ? ["warm_light", "warm_medium", "medium_warm", "deep_warm"]
         : PATIENT_SKIN_TONE_OPTIONS.map((option) => option.value);
-  const hairStyles = sex === "female" ? FEMALE_HAIR_STYLES : sex === "male" ? MALE_HAIR_STYLES : CHILD_HAIR_STYLES;
+  const hairStyles =
+    sex === "male" ? MALE_HAIR_STYLES : child ? CHILD_HAIR_STYLES : FEMALE_HAIR_STYLES;
   const skinTone = existing.skinTone ?? seededPick(scenarioId, "skin_tone", skinOptions);
   return {
     sex,
@@ -953,8 +974,7 @@ export function fillAppearanceAnswersFromSeed(
         PATIENT_HAIR_COLOR_OPTIONS.map((option) => option.value),
       ),
     hairStyle: existing.hairStyle ?? seededPick(scenarioId, "hair_style", hairStyles),
-    heightCm:
-      existing.heightCm ?? seededPick(scenarioId, "height_cm", child ? CHILD_HEIGHTS_CM : ADULT_HEIGHTS_CM),
+    heightCm: existing.heightCm ?? seededHeightCm(scenarioId, sex, current.age),
     clothes:
       existing.clothes ??
       seededPick(scenarioId, "clothes", child ? (["exam_tshirt", "casual"] as const) : (["gown", "casual"] as const)),
