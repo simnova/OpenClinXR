@@ -10,7 +10,6 @@
 import { adminGraphqlDocumentByOperationName } from "@openclinxr/graphql/documents";
 import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import type { Scenario } from "@openclinxr/shared-schemas";
-import { toAdminGraphqlScenario } from "@openclinxr/rest";
 import type { ApiPersistenceSink, ApiScenarioReviewDecisionRecord } from "@openclinxr/rest";
 import { isRecord, reviewStatesFromRecord } from "./promotion-io-validation.js";
 import {
@@ -251,7 +250,7 @@ export async function submitReviewDecision(
             evidenceRefs: [
               `evidence:issue166:${input.scenarioId}:${input.reviewerRole}`,
               `${AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX}${authoredScenarioContentIdentity(
-                toAdminGraphqlScenario(findBankFixture(input.scenarioId)),
+                findBankFixture(input.scenarioId),
               )}`,
             ],
           },

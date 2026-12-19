@@ -3823,7 +3823,7 @@ describe("OpenClinXR API shell", () => {
             reviewerId: "pediatrician_001",
             decision: "APPROVED",
             comments: "Clinical objectives are plausible for local formative review.",
-            evidenceRefs: ["authoredContentIdentity:75235314", "evidence:peds:clinical:2026-05-04"],
+            evidenceRefs: ["authoredContentIdentity:321aebd4", "evidence:peds:clinical:2026-05-04"],
           },
         },
       }),
@@ -3862,7 +3862,7 @@ describe("OpenClinXR API shell", () => {
         reviewerId: "pediatrician_001",
         decision: "approved",
         comments: "Clinical objectives are plausible for local formative review.",
-        evidenceRefs: ["authoredContentIdentity:75235314", "evidence:peds:clinical:2026-05-04"],
+        evidenceRefs: ["authoredContentIdentity:321aebd4", "evidence:peds:clinical:2026-05-04"],
       }),
     ]);
     expect(Date.parse(scenarioReviewDecisions[0]?.reviewedAt ?? "")).not.toBeNaN();
@@ -3891,7 +3891,7 @@ describe("OpenClinXR API shell", () => {
         reviewerId: "pediatrician_001",
         decision: "approved",
         comments: "Clinical objectives are plausible for local formative review.",
-        evidenceRefs: ["authoredContentIdentity:75235314", "evidence:peds:clinical:2026-05-04"],
+        evidenceRefs: ["authoredContentIdentity:321aebd4", "evidence:peds:clinical:2026-05-04"],
       }),
     ]);
     expect(JSON.stringify(decisions)).not.toContain("hiddenFacts");
@@ -5547,7 +5547,7 @@ describe("a scenario becomes exam-eligible only by passing review, never by asse
               reviewerId: `reviewer_${reviewerRole}`,
               decision: "APPROVED",
               comments: `${reviewerRole} gate approved for local formative review.`,
-              evidenceRefs: [`authoredContentIdentity:c401e248`, `evidence:review_gated_case_v1:${reviewerRole}`],
+              evidenceRefs: [`authoredContentIdentity:9dd79622`, `evidence:review_gated_case_v1:${reviewerRole}`],
             },
           },
         }),
@@ -5687,7 +5687,7 @@ describe("promotion does not advance a governance claim without recording its ba
               reviewerId: `reviewer_${reviewerRole}`,
               decision: "APPROVED",
               comments: `${reviewerRole} gate reviewed.`,
-              evidenceRefs: [`authoredContentIdentity:6884b5dc`, `evidence:governance_basis_case_v1:${reviewerRole}`],
+              evidenceRefs: [`authoredContentIdentity:bb14bbae`, `evidence:governance_basis_case_v1:${reviewerRole}`],
             },
           },
         }),

@@ -5,6 +5,7 @@
  * #176: four dimensions with caller-supplied rationale; unmade gates render as pending.
  */
 
+import { authoredContentIdentity, authoredContentIdentityFromEvidenceRefs as domainAuthoredContentIdentityFromEvidenceRefs } from "@openclinxr/domain";
 import { Alert, Button, Input, Space, Tag, Typography } from "antd";
 import { type ReactElement, useCallback, useEffect, useState } from "react";
 import type {
@@ -69,15 +70,6 @@ function gateDisplayState(stateName: string): string {
 export const SCENARIO_REVIEW_STALE_DECISION_DISPLAY = "stale" as const;
 export const AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX = "authoredContentIdentity:";
 
-function fnv1aHex(input: string): string {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < input.length; i += 1) {
-    hash ^= input.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return (hash >>> 0).toString(16).padStart(8, "0");
-}
-
 /**
  * Root keys omitted from authored content identity (documented non-authored/transient):
  * - review: faculty decision labels; unchanged labels must not keep a decision current
@@ -87,43 +79,17 @@ function fnv1aHex(input: string): string {
 export const AUTHORED_CONTENT_IDENTITY_OMITTED_ROOT_KEYS = ["review", "status"] as const;
 export const AUTHORED_CONTENT_IDENTITY_OMITTED_NESTED_KEYS = ["__typename"] as const;
 
-function canonicalizeAuthoredValue(value: unknown, atRoot: boolean): unknown {
-  if (value === null || typeof value !== "object") {
-    return value;
-  }
-  if (Array.isArray(value)) {
-    return value.map((item) => canonicalizeAuthoredValue(item, false));
-  }
-  const record = value as Record<string, unknown>;
-  const keys = Object.keys(record)
-    .filter((key) => {
-      if (record[key] === undefined) {
-        return false;
-      }
-      if ((AUTHORED_CONTENT_IDENTITY_OMITTED_NESTED_KEYS as readonly string[]).includes(key)) {
-        return false;
-      }
-      if (atRoot && (AUTHORED_CONTENT_IDENTITY_OMITTED_ROOT_KEYS as readonly string[]).includes(key)) {
-        return false;
-      }
-      return true;
-    })
-    .sort();
-  const canonical: Record<string, unknown> = {};
-  for (const key of keys) {
-    canonical[key] = canonicalizeAuthoredValue(record[key], false);
-  }
-  return canonical;
-}
-
-/** Canonical hash of the complete scenario minus documented non-authored/transient keys. */
+/**
+ * Canonical hash of the complete scenario minus documented non-authored/transient keys.
+ * One shared function (`@openclinxr/domain`); the panel prefers the
+ * server-issued identity and uses this only as a payload fallback.
+ */
 export function authoredScenarioContentIdentity(scenario: AdminScenario): string {
-  return fnv1aHex(JSON.stringify(canonicalizeAuthoredValue(scenario, true)));
+  return authoredContentIdentity(scenario);
 }
 
 export function authoredContentIdentityFromEvidenceRefs(evidenceRefs: readonly string[]): string | undefined {
-  const found = evidenceRefs.find((ref) => ref.startsWith(AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX));
-  return found === undefined ? undefined : found.slice(AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX.length);
+  return domainAuthoredContentIdentityFromEvidenceRefs(evidenceRefs);
 }
 
 export function resolveScenarioReviewGateDisplay(input: {

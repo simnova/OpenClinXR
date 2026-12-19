@@ -1,3 +1,4 @@
+import { authoredContentIdentity } from "@openclinxr/domain";
 import {
   type AdminGraphqlScenario,
   AdminGraphqlScenarioStatus,
@@ -5,14 +6,14 @@ import {
 import type { ApiPersistenceSink, ApiScenarioReviewDecisionRecord } from "@openclinxr/rest";
 import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import type { Scenario } from "@openclinxr/shared-schemas";
-import { toAdminGraphqlScenario } from "./admin-scenario-listing.js";
 
 /**
- * Canonical authored-content identity — same complete recursive canonicalize as
- * `apps/ui-admin/src/ScenarioReviewGatePanel.tsx` (bfc98fcb). Root keys omitted
- * are documented non-authored/transient only (`review`, `status`); nested GraphQL
- * transport key omitted everywhere: `__typename`. Do not replace this with a
- * hand-picked field subset.
+ * Canonical authored-content identity is the one shared function in
+ * `@openclinxr/domain` (`authoredContentIdentity`): the complete persisted
+ * scenario — hidden facts, rubric, schedule and all other persisted fields —
+ * minus only the root `review`/`status` workflow keys and listing dressing.
+ * Issuance (GraphQL), submit binding and promotion all hash the same way;
+ * do not reintroduce a field subset or per-shape variants here.
  */
 export const AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX = "authoredContentIdentity:";
 export const AUTHORED_CONTENT_IDENTITY_OMITTED_ROOT_KEYS = ["review", "status"] as const;
@@ -22,98 +23,14 @@ export const STALE_AUTHORED_SCENARIO_REVIEW_IDENTITY_ERROR =
 export const MISSING_AUTHORED_SCENARIO_REVIEW_IDENTITY_ERROR =
   "Scenario review decision requires authoredContentIdentity evidence for the persisted scenario.";
 
-const CATALOG_SOURCE_PREFIX = "catalog_source:";
-
-function fnv1aHex(input: string): string {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < input.length; i += 1) {
-    hash ^= input.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return (hash >>> 0).toString(16).padStart(8, "0");
-}
-
-function canonicalizeAuthoredValue(value: unknown, atRoot: boolean): unknown {
-  if (value === null || typeof value !== "object") {
-    return value;
-  }
-  if (Array.isArray(value)) {
-    return value.map((item) => canonicalizeAuthoredValue(item, false));
-  }
-  const record = value as Record<string, unknown>;
-  const keys = Object.keys(record)
-    .filter((key) => {
-      if (record[key] === undefined) {
-        return false;
-      }
-      if ((AUTHORED_CONTENT_IDENTITY_OMITTED_NESTED_KEYS as readonly string[]).includes(key)) {
-        return false;
-      }
-      if (atRoot && (AUTHORED_CONTENT_IDENTITY_OMITTED_ROOT_KEYS as readonly string[]).includes(key)) {
-        return false;
-      }
-      return true;
-    })
-    .sort();
-  const canonical: Record<string, unknown> = {};
-  for (const key of keys) {
-    canonical[key] = canonicalizeAuthoredValue(record[key], false);
-  }
-  return canonical;
-}
-
 /** Canonical hash of the complete scenario minus documented non-authored/transient keys. */
 export function authoredScenarioContentIdentity(scenario: unknown): string {
-  return fnv1aHex(JSON.stringify(canonicalizeAuthoredValue(scenario, true)));
+  return authoredContentIdentity(scenario);
 }
 
 export function authoredContentIdentityFromEvidenceRefs(evidenceRefs: readonly string[]): string | undefined {
   const found = evidenceRefs.find((ref) => ref.startsWith(AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX));
   return found === undefined ? undefined : found.slice(AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX.length);
-}
-
-function withCatalogSourceDressing(
-  scenario: AdminGraphqlScenario,
-  source: "fixture" | "authored",
-): AdminGraphqlScenario {
-  const sourceIds = scenario.governance.sourceIds.filter((id) => !id.startsWith(CATALOG_SOURCE_PREFIX));
-  const marker = `${CATALOG_SOURCE_PREFIX}${source}`;
-  return {
-    ...scenario,
-    governance: {
-      ...scenario.governance,
-      sourceIds: [...sourceIds, marker],
-    },
-  };
-}
-
-function withoutCatalogSourceDressing(scenario: AdminGraphqlScenario): AdminGraphqlScenario {
-  const sourceIds = scenario.governance.sourceIds.filter((id) => !id.startsWith(CATALOG_SOURCE_PREFIX));
-  if (sourceIds.length === scenario.governance.sourceIds.length) {
-    return scenario;
-  }
-  return {
-    ...scenario,
-    governance: {
-      ...scenario.governance,
-      sourceIds,
-    },
-  };
-}
-
-/**
- * Listing injects `catalog_source:*` after clone-on-first-review. Those dresses are not authored
- * content; a bound identity is current if the complete canonicalize matches the current scenario
- * under any listing dress. The hash itself stays the complete recursive contract.
- */
-export function authoredScenarioContentIdentityCandidates(scenario: AdminGraphqlScenario): Set<string> {
-  const undressed = withoutCatalogSourceDressing(scenario);
-  return new Set([
-    authoredScenarioContentIdentity(scenario),
-    authoredScenarioContentIdentity(undressed),
-    authoredScenarioContentIdentity(withCatalogSourceDressing(undressed, "fixture")),
-    authoredScenarioContentIdentity(withCatalogSourceDressing(undressed, "authored")),
-  ]);
 }
 
 export function authoredContentIdentityFromDecision(
@@ -137,15 +54,18 @@ export async function bindScenarioReviewDecisionToAuthoredIdentity(
     listedScenario.scenarioId,
     listedScenario.version,
   );
-  const identityScenario = persisted === undefined
-    ? listedScenario
-    : toAdminGraphqlScenario(persisted);
-  const candidates = authoredScenarioContentIdentityCandidates(identityScenario);
+  // Bind to the complete persisted scenario (authored document, else the
+  // built-in bank fixture, else the listed copy) — never the stripped
+  // listing projection, which dropped hidden facts, rubric and schedule.
+  const completeScenario = persisted
+    ?? findBankFixtureScenario(listedScenario.scenarioId, listedScenario.version)
+    ?? listedScenario;
+  const currentIdentity = authoredContentIdentity(completeScenario);
   const submitted = authoredContentIdentityFromEvidenceRefs(record.evidenceRefs);
   if (submitted === undefined || submitted.length === 0) {
     throw new Error(MISSING_AUTHORED_SCENARIO_REVIEW_IDENTITY_ERROR);
   }
-  if (!candidates.has(submitted)) {
+  if (submitted !== currentIdentity) {
     throw new Error(STALE_AUTHORED_SCENARIO_REVIEW_IDENTITY_ERROR);
   }
   return Object.assign(record, { authoredContentIdentity: submitted });
@@ -174,15 +94,11 @@ function gateLabelForCurrentIdentityDecision(
 export function applyIdentityBoundReviewGates(
   scenario: AdminGraphqlScenario,
   records: readonly ApiScenarioReviewDecisionRecord[],
-  identityScenario: AdminGraphqlScenario = scenario,
+  currentIdentity: string,
 ): AdminGraphqlScenario {
-  const candidates = authoredScenarioContentIdentityCandidates(identityScenario);
   const matching = records
     .filter((record) => record.scenarioId === scenario.scenarioId && record.version === scenario.version)
-    .filter((record) => {
-      const bound = authoredContentIdentityFromDecision(record);
-      return bound !== undefined && candidates.has(bound);
-    })
+    .filter((record) => authoredContentIdentityFromDecision(record) === currentIdentity)
     .slice()
     .sort((left, right) => Date.parse(left.reviewedAt) - Date.parse(right.reviewedAt));
 
@@ -300,7 +216,7 @@ async function buildStage1ValidationStageBasis(
   persistence: Pick<ApiPersistenceSink, "listScenarioReviewDecisions">,
   scenarioId: string,
   version: number,
-  identityCandidates: Set<string>,
+  currentIdentity: string,
 ): Promise<ValidationStageBasis | undefined> {
   const records = (await Promise.resolve(persistence.listScenarioReviewDecisions?.() ?? []))
     .filter(
@@ -309,10 +225,7 @@ async function buildStage1ValidationStageBasis(
         && record.version === version
         && record.decision === "approved",
     )
-    .filter((record) => {
-      const bound = authoredContentIdentityFromDecision(record);
-      return bound !== undefined && identityCandidates.has(bound);
-    })
+    .filter((record) => authoredContentIdentityFromDecision(record) === currentIdentity)
     .slice()
     .sort((left, right) => Date.parse(left.reviewedAt) - Date.parse(right.reviewedAt));
 
@@ -360,7 +273,7 @@ async function nextGovernanceForPromotion(
   persistence: ApiPersistenceSink,
   base: Scenario,
   domainStatus: DomainScenarioStatus,
-  identityCandidates: Set<string>,
+  currentIdentity: string,
 ): Promise<ScenarioGovernanceWithBasis> {
   if (domainStatus !== "approved" || base.governance.validationStage !== "stage_0_synthetic_draft") {
     return base.governance;
@@ -370,7 +283,7 @@ async function nextGovernanceForPromotion(
     persistence,
     base.scenarioId,
     base.version,
-    identityCandidates,
+    currentIdentity,
   );
   if (!validationStageBasis) {
     return base.governance;
@@ -420,7 +333,7 @@ export async function persistAuthoredScenarioReviewPromotion(
   if (!base) {
     base = findBankFixtureScenario(nextScenario.scenarioId, nextScenario.version);
   }
-  const identityScenario = base === undefined ? nextScenario : toAdminGraphqlScenario(base);
+  const currentIdentity = authoredContentIdentity(base ?? nextScenario);
   const relevantRecords = records.filter(
     (record) => record.scenarioId === nextScenario.scenarioId && record.version === nextScenario.version,
   );
@@ -428,8 +341,7 @@ export async function persistAuthoredScenarioReviewPromotion(
   // (#39). When records exist, only current-identity gates may promote.
   const identityBoundScenario = relevantRecords.length === 0
     ? nextScenario
-    : applyIdentityBoundReviewGates(nextScenario, records, identityScenario);
-  const identityCandidates = authoredScenarioContentIdentityCandidates(identityScenario);
+    : applyIdentityBoundReviewGates(nextScenario, records, currentIdentity);
 
   if (!persistence.saveAuthoredScenario) {
     return identityBoundScenario;
@@ -443,7 +355,7 @@ export async function persistAuthoredScenarioReviewPromotion(
     persistence,
     base,
     domainStatus,
-    identityCandidates,
+    currentIdentity,
   );
 
   const promoted: Scenario = {

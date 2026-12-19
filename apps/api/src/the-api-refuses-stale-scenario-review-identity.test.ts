@@ -57,18 +57,10 @@ function draftScenario(overrides: Partial<Scenario> = {}): Scenario {
 }
 
 function listingIdentity(scenario: Scenario): string {
-  const graphqlScenario = toAdminGraphqlScenario(scenario);
-  const marker = "catalog_source:authored";
-  const dressed = graphqlScenario.governance.sourceIds.includes(marker)
-    ? graphqlScenario
-    : {
-        ...graphqlScenario,
-        governance: {
-          ...graphqlScenario.governance,
-          sourceIds: [...graphqlScenario.governance.sourceIds, marker],
-        },
-      };
-  return authoredScenarioContentIdentity(dressed);
+  // U5: the one identity is computed from the complete persisted scenario;
+  // listing dressing and the stripped projection are no longer separate
+  // shapes to reproduce here.
+  return authoredScenarioContentIdentity(scenario);
 }
 
 async function submitReview(
@@ -158,20 +150,9 @@ describe("the API refuses stale scenario review identity", () => {
     expect(authoredScenarioContentIdentity(base)).not.toBe(authoredScenarioContentIdentity(nestedEdited));
     expect(authoredScenarioContentIdentity(base)).toBe(authoredScenarioContentIdentity(labelsOnly));
 
-    const reordered = {
-      version: base.version,
-      title: base.title,
-      scenarioId: base.scenarioId,
-      clinicalObjectives: base.clinicalObjectives,
-      requiredTraceTags: base.requiredTraceTags,
-      governance: base.governance,
-      equipment: base.equipment,
-      actors: base.actors,
-      assetNeeds: base.assetNeeds,
-      ...(base.environment === undefined ? {} : { environment: base.environment }),
-      review: base.review,
-      status: base.status,
-    };
+    const reordered = Object.fromEntries(
+      Object.entries(base as unknown as Record<string, unknown>).reverse(),
+    );
     expect(authoredScenarioContentIdentity(base)).toBe(authoredScenarioContentIdentity(reordered));
   });
 

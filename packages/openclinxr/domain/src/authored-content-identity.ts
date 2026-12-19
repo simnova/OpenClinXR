@@ -72,9 +72,44 @@ export function deepFreezeAuthoredContent<T>(value: T): T {
   return Object.freeze(value);
 }
 
-/** Canonical hash of complete authored content minus documented non-authored/transient keys. */
+const CATALOG_SOURCE_MARKER_PREFIX = "catalog_source:";
+
+/**
+ * Remove non-authored dressing before hashing: the derived
+ * `authoredContentIdentity` field itself, and the admin listing's
+ * `catalog_source:*` governance source-id markers. Neither is authored
+ * content, so the persisted document and its dressed listing copy must hash
+ * identically. Everything else — hidden facts, rubric, schedule, and every
+ * other persisted field — is hashed.
+ */
+function withoutNonAuthoredDressing(content: unknown): unknown {
+  if (typeof content !== "object" || content === null || Array.isArray(content)) {
+    return content;
+  }
+  const record: Record<string, unknown> = { ...(content as Record<string, unknown>) };
+  delete record["authoredContentIdentity"];
+  const governance = record["governance"];
+  if (typeof governance === "object" && governance !== null && !Array.isArray(governance)) {
+    const governanceRecord = governance as Record<string, unknown>;
+    const sourceIds = governanceRecord["sourceIds"];
+    if (Array.isArray(sourceIds)) {
+      record["governance"] = {
+        ...governanceRecord,
+        sourceIds: sourceIds.filter(
+          (id) => !(typeof id === "string" && id.startsWith(CATALOG_SOURCE_MARKER_PREFIX)),
+        ),
+      };
+    }
+  }
+  return record;
+}
+
+/**
+ * Canonical hash of complete authored content minus documented
+ * non-authored/transient keys (root `review`/`status`) and listing dressing.
+ */
 export function authoredContentIdentity(content: unknown): string {
-  return fnv1aHex(JSON.stringify(canonicalizeAuthoredValue(content, true)));
+  return fnv1aHex(JSON.stringify(canonicalizeAuthoredValue(withoutNonAuthoredDressing(content), true)));
 }
 
 export function authoredContentIdentityEvidenceRef(identity: string): string {

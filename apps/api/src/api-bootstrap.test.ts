@@ -7,7 +7,7 @@ import {
   createBunRealtimeVoiceGatewayPostureInputFromEnvironment,
   createBunServerConfig,
   createOpenClinXrApiProtocolPostureFromEnvironment,
-  readApiBunWebSocketRuntimeVerifiedFromEnvironment,toAdminGraphqlScenario, } from "@openclinxr/rest";
+  readApiBunWebSocketRuntimeVerifiedFromEnvironment, } from "@openclinxr/rest";
 import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures/pediatric-asthma";
 import { describe, expect, it } from "vitest";
 import {
@@ -16,18 +16,8 @@ import {
 } from "./api-bootstrap.js";
 
 function startupReviewIdentity(): string {
-  const graphqlScenario = toAdminGraphqlScenario(pediatricAsthmaScenario);
-  const marker = "catalog_source:fixture";
-  const dressed = graphqlScenario.governance.sourceIds.includes(marker)
-    ? graphqlScenario
-    : {
-        ...graphqlScenario,
-        governance: {
-          ...graphqlScenario.governance,
-          sourceIds: [...graphqlScenario.governance.sourceIds, marker],
-        },
-      };
-  return authoredScenarioContentIdentity(dressed);
+  // U5: identity of the complete persisted (built-in) scenario.
+  return authoredScenarioContentIdentity(pediatricAsthmaScenario);
 }
 
 describe("OpenClinXR API startup", () => {

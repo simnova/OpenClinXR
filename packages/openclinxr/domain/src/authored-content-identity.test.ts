@@ -50,6 +50,29 @@ describe("canonical authored-content identity", () => {
     expect(authoredContentIdentity(snapshot)).not.toBe(authoredContentIdentity(original));
   });
 
+  it("ignores listing dressing and the derived identity field itself", () => {
+    // The admin listing dresses a scenario with a `catalog_source:*` source id
+    // and the GraphQL layer attaches `authoredContentIdentity`. Neither is
+    // authored content: the same persisted case must keep one identity
+    // whether the dressed listing copy or the persisted document is hashed.
+    const persisted = {
+      scenarioId: "case_v1",
+      version: 1,
+      title: "Chest pain",
+      hiddenFacts: ["Pain started upstairs"],
+      governance: { sourceIds: ["src-local-authoring-draft"] },
+    };
+    const dressed = {
+      ...persisted,
+      authoredContentIdentity: "00000000",
+      governance: { sourceIds: ["src-local-authoring-draft", "catalog_source:authored"] },
+    };
+
+    expect(authoredContentIdentity(dressed)).toBe(authoredContentIdentity(persisted));
+    expect(authoredContentIdentity({ ...persisted, hiddenFacts: ["Pain started downstairs"] }))
+      .not.toBe(authoredContentIdentity(persisted));
+  });
+
   it("round-trips identity through evidence refs", () => {
     const identity = authoredContentIdentity({ scenarioId: "case_v1", title: "Chest pain" });
     const ref = authoredContentIdentityEvidenceRef(identity);

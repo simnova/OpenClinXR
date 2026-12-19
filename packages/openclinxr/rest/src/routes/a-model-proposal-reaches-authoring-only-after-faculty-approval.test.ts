@@ -45,7 +45,6 @@ import {
   registerAdminGraphqlRoutes,
   registerAuthoringRoutes,
   registerExamRoutes,
-  toAdminGraphqlScenario,
 } from "../index.js";
 import { routeById } from "../route-catalog-entry.js";
 
@@ -361,7 +360,7 @@ describe("a model proposal reaches authoring only after faculty approval", () =>
     const formBody = (await form.json()) as { stationRefs: Array<{ scenarioId: string }> };
     expect(formBody.stationRefs.map((ref) => ref.scenarioId)).not.toContain(SCENARIO_ID);
 
-    const identity = authoredScenarioContentIdentity(toAdminGraphqlScenario(fetchedScenario));
+    const identity = authoredScenarioContentIdentity(fetchedScenario);
     const submitDocument = adminGraphqlDocumentByOperationName("SubmitScenarioReview");
     for (const reviewerRole of PROMOTION_REVIEW_GATES) {
       const submitted = await app.request(routeById("admin-graphql-execute").path, {

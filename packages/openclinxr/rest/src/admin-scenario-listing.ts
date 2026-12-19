@@ -1,3 +1,4 @@
+import { authoredContentIdentity } from "@openclinxr/domain";
 import {
   type AdminGraphqlScenario,
   AdminGraphqlScenarioStatus,
@@ -103,20 +104,36 @@ function toAdminGraphqlScenarioStatus(status: (typeof scenarioBank)[number]["sta
 }
 
 export function toAdminGraphqlScenario(scenario: Scenario): AdminGraphqlScenario {
-  return {
+  // The admin GraphQL schema selects only safe fields, so carrying the
+  // complete persisted content on this in-memory object exposes nothing by
+  // itself: hidden facts, the rubric and the schedule stay out of ordinary
+  // Scenario/ScenarioDetail responses (no schema field selects them) while
+  // the one shared identity function hashes the complete case. The faculty
+  // case query reads the same complete content under its own gate.
+  const admin: Record<string, unknown> = {
     scenarioId: scenario.scenarioId,
     version: scenario.version,
     title: scenario.title,
     status: toAdminGraphqlScenarioStatus(scenario.status),
+    authoredContentIdentity: authoredContentIdentity(scenario),
     clinicalObjectives: scenario.clinicalObjectives,
-    actors: scenario.actors.map(({ hiddenFacts: _hiddenFacts, ...actor }) => actor),
+    actors: scenario.actors,
     requiredTraceTags: scenario.requiredTraceTags,
+    eventSchedule: scenario.eventSchedule,
+    reviewRubric: scenario.reviewRubric,
     review: { ...scenario.review },
     governance: scenario.governance,
     equipment: [...(scenario.equipment ?? [])],
     assetNeeds: [...(scenario.assetNeeds ?? [])],
     ...(scenario.environment === undefined ? {} : { environment: scenario.environment }),
+    ...(scenario.emotionPolicy === undefined ? {} : { emotionPolicy: scenario.emotionPolicy }),
+    ...(scenario.equipmentDecisions === undefined ? {} : { equipmentDecisions: scenario.equipmentDecisions }),
+    ...(scenario.fixtureSlotPlacements === undefined
+      ? {}
+      : { fixtureSlotPlacements: scenario.fixtureSlotPlacements }),
+    ...(scenario.startingRequirements === undefined ? {} : { startingRequirements: scenario.startingRequirements }),
   };
+  return admin as unknown as AdminGraphqlScenario;
 }
 
 function applyScenarioReviewDecision(

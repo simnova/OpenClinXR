@@ -35,6 +35,7 @@
     "@openclinxr/asset-registry": "workspace:*",
     "@openclinxr/auth": "workspace:*",
     "@openclinxr/capability-gateway": "workspace:*",
+    "@openclinxr/domain": "workspace:*",
     "@openclinxr/exam-assembly": "workspace:*",
     "@openclinxr/factory-stations": "workspace:*",
     "@openclinxr/graphql": "workspace:*",

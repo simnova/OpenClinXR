@@ -6,7 +6,6 @@ import type { ApiPersistenceSink, ApiScenarioReviewDecisionRecord } from "@openc
 import {
   AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX,
   authoredScenarioContentIdentity,
-  toAdminGraphqlScenario,
 } from "@openclinxr/rest";
 import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import type { Scenario } from "@openclinxr/shared-schemas";
@@ -150,20 +149,9 @@ function memorySink(): ApiPersistenceSink {
 
 type ApiApp = ReturnType<typeof createApiApp>;
 
-/** The listing identity the review route binds an approval to (mirrors admin listing dressing). */
+/** The identity the review route binds an approval to: the complete persisted scenario (U5). */
 function listingIdentity(scenario: Scenario): string {
-  const graphqlScenario = toAdminGraphqlScenario(scenario);
-  const marker = "catalog_source:authored";
-  const dressed = graphqlScenario.governance.sourceIds.includes(marker)
-    ? graphqlScenario
-    : {
-        ...graphqlScenario,
-        governance: {
-          ...graphqlScenario.governance,
-          sourceIds: [...graphqlScenario.governance.sourceIds, marker],
-        },
-      };
-  return authoredScenarioContentIdentity(dressed);
+  return authoredScenarioContentIdentity(scenario);
 }
 
 async function saveCase(app: ApiApp, document: unknown): Promise<Response> {
