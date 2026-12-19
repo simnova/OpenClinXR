@@ -477,7 +477,7 @@ def test_short_frontal_scale():
     ear-relative rows from 63 deg unchanged, adults resolve to exactly 1.0."""
     import inspect as _insp2
 
-    check(gen.GENERATOR_VERSION == "generate-12", "A16/A21: generator version is generate-12")
+    check(gen.GENERATOR_VERSION == "generate-13", "A16/A21: generator version is generate-13")
     check(sc.TAPER.get("frontal_reference_offset_m") == 0.071
           and abs(sc.TAPER.get("frontal_vault_fraction", 0) - 2 / 3) < 1e-15
           and sc.TAPER.get("frontal_angles_deg") == [0, 14, 28, 40, 50, 58]
@@ -560,7 +560,7 @@ def test_short_frontal_scale():
 def test_short_taper():
     """A10 shared ear-to-nape taper: one record on every short recipe, ear-relative
     posterior outline, edge-coupled lengths, opt-in surface with unchanged default."""
-    check(gen.GENERATOR_VERSION == "generate-12", "generator version bumped to generate-12 (A21; A16 taper mechanism unchanged)")
+    check(gen.GENERATOR_VERSION == "generate-13", "generator version bumped to generate-13 (A21; A16 taper mechanism unchanged)")
     tapers = []
     for reqd in (CROP, SIDE_SWEPT, COILS):
         recipe = gen.resolve_recipe(dict(reqd))
@@ -606,7 +606,7 @@ def test_short_child_width_taper():
     import math
     import struct
 
-    check(gen.GENERATOR_VERSION == "generate-12", "A15/A16/A21: generator version is generate-12")
+    check(gen.GENERATOR_VERSION == "generate-13", "A15/A16/A21: generator version is generate-13")
     check(sc.TAPER.get("width_min_scale") == 0.18
           and sc.TAPER.get("width_gap_m") == [0.0, 0.018]
           and sc.TAPER.get("width_neck_smooth_deg") == [94.0, 128.0]
@@ -704,7 +704,7 @@ def test_part_endpoint_transition():
     capsule in comb_direction plus staggered transition roots. Both part
     configurations, endpoint support, flow continuity, partless/short unchanged."""
     hg.HAIRLINE_K = 1.0
-    check(gen.GENERATOR_VERSION == "generate-12", "A20/A21: generator version is generate-12 (A20 straight mechanism unchanged)")
+    check(gen.GENERATOR_VERSION == "generate-13", "A20/A21: generator version is generate-13 (A20 straight mechanism unchanged)")
     trans = hg.PART_TRANSITION
     check(trans["lateral_full_m"] == 0.020 and trans["lateral_zero_m"] == 0.044
           and trans["roots"] == 11 and 1.0 in trans["centreline_t"],
@@ -831,7 +831,7 @@ def test_short_crown_field():
     """
     import inspect as _insp3
 
-    check(gen.GENERATOR_VERSION == "generate-12", "A21: generator version is generate-12")
+    check(gen.GENERATOR_VERSION == "generate-13", "A21: generator version is generate-13")
     check(sc.CROWN["core_full_m"] == 0.008 and sc.CROWN["outer_full_m"] == 0.030
           and sc.CROWN["whorl_reference_m"] == sc.WHORL_REFERENCE == [0.010, 0.088, -0.048]
           and "crossing" in sc.CROWN["rule"] and "vortex" in sc.CROWN["rule"],
@@ -1169,7 +1169,7 @@ def test_gathered_family():
     """generate-9/10 gathered styles: ponytail/bun request acceptance, tie
     heights, deterministic small builds, scalp-region root coverage, tie
     touch (validate_gathered) and the broken-groom refusal."""
-    check(gen.GENERATOR_VERSION == "generate-12", "gathered: generator version is generate-12")
+    check(gen.GENERATOR_VERSION == "generate-13", "gathered: generator version is generate-13")
     hg.HAIRLINE_K = 1.0
     cases = [
         # (description, style, tie_height, tie_u, length)
@@ -1350,6 +1350,61 @@ def test_gathered_family():
           f"gathered cost budget: {len(pony_cx['guides'])} guides (<=2000) x {len(pony_cx['guides'][0])} points")
 
 
+def _small_gathered_build_req(request):
+    """Small synthetic gathered build from a full request dict (style-name
+    requests included); see _small_gathered_build for the path."""
+    import hair_reference_render as hrr
+
+    recipe = gen.resolve_recipe(dict(request))
+    recipe["lods"] = [{"max_distance_m": 0.6, "strands": 2000, "physics": True, "gravity": True},
+                      {"max_distance_m": None, "strands": 500, "physics": False}]
+    data = _synthetic_evaluated(recipe["style"], recipe["tie_u"])
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "hair.cxrhair")
+        guides, free, _stats, _frozen = gen.build_gathered_guides(data, hb.MannequinHead(), recipe)
+        gen.build_gathered_cxrhair(recipe, hb.MannequinHead(), path, guides, free, frozen=_frozen)
+        return recipe, hrr.load_cxrhair(path), hashlib.sha256(open(path, "rb").read()).hexdigest()
+
+
+def test_gathered_style_names():
+    """generate-13: low_ponytail/low_bun are selectable by style name + seed
+    (no description needed), agree-checked against any description, build
+    byte-identically twice, and are off for every shipped actor."""
+    check(hg.STYLES["low_ponytail"]["tie"] == (0.0, -0.10, -0.99)
+          and hg.STYLES["low_bun"]["tie"] == (0.0, -0.38, -0.925) and hg.STYLES["low_bun"]["bun"],
+          "style names: low_ponytail/low_bun style records carry the low ties")
+    for name, style in (("low_ponytail", "ponytail"), ("low_bun", "bun")):
+        r = gen.resolve_recipe({"version": 1, "avatar": SS["avatar"], "style": name, "seed": 11})
+        check(r["kind"] == "gathered" and r["style"] == style and r["tie_height"] == "low"
+              and r["style_name"] == name and r["seed"] == 11,
+              f"style names: {name} + seed resolves to {style}/low gathered recipe")
+        _r1, _cx1, sha1 = _small_gathered_build_req(
+            {"version": 1, "avatar": SS["avatar"], "style": name, "seed": 11})
+        _r2, _cx2, sha2 = _small_gathered_build_req(
+            {"version": 1, "avatar": SS["avatar"], "style": name, "seed": 11})
+        check(sha1 == sha2, f"style names: {name} seeded small build is byte-identical across replays")
+    for bad_req, label in (
+        ({"version": 1, "avatar": SS["avatar"], "style": "low_bun", "seed": 7,
+          "description": "long straight light brown hair pulled back into a low ponytail"},
+         "low_bun name with ponytail description"),
+        ({"version": 1, "avatar": SS["avatar"], "style": "low_ponytail", "seed": 7,
+          "description": "long straight light brown hair pulled back into a mid-height ponytail"},
+         "low_ponytail name with mid tie description"),
+        ({"version": 1, "avatar": SS["avatar"], "style": "mohawk", "seed": 7}, "unknown style name"),
+        ({"version": 1, "avatar": SS["avatar"], "style": "low_bun"}, "style name without seed"),
+    ):
+        try:
+            gen.resolve_recipe(bad_req)
+            check(False, f"style names rejected: {label}")
+        except ValueError:
+            check(True, f"style names rejected: {label}")
+    root = os.path.abspath(os.path.join(HERE, *[".."] * 5))
+    entries = json.load(open(os.path.join(
+        root, "apps/ui-xr/public/generated-humanoids/strand-hair.json")))
+    check(all("low_ponytail" not in str(v) and "low_bun" not in str(v) for v in entries.values()),
+          "style names: off for every shipped actor (no shipped strand-hair entry uses them)")
+
+
 def main():
     test_short_frontal_scale()
     test_short_child_width_taper()
@@ -1359,6 +1414,7 @@ def main():
     test_a1_ss_params_and_crop_preserved()
     test_short_family()
     test_gathered_family()
+    test_gathered_style_names()
     test_coherent_curl_helper()
     test_aliases_and_reordering()
     test_seed_and_colour_propagation()

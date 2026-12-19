@@ -192,11 +192,6 @@ def build(p, req, head, path, envelope=None):
     ov = {"volume": p["volume"], "wave": p["wave"], "part_x": p["part_x"], "hem": p["hem"],
           "pull_back": p["pull_back"],
           "hairline_density": p["hairline_density"], "front_shift": p["front_shift"]}
-    for k in ("rim_hug", "rim_join", "front_band_density", "rim_clamp",
-                "cover_full", "cover_extra", "cover_grid_density", "side_hug",
-                "sleek_hug", "sleek_cap", "sleek_rel", "tie_radius"):
-        if p.get(k):
-            ov[k] = p[k]
     if p.get("spread"):
         ov["spread"] = p["spread"]
     if p.get("fringe"):
@@ -207,8 +202,6 @@ def build(p, req, head, path, envelope=None):
         ov["curl"] = {"radius": p["curl"]["radius"], "period": p["curl"]["period"]}
     if p.get("length") == "short" and not p.get("short_style") and "back_ratio" not in hg.STYLES[p["style"]]:
         ov["back_ratio"] = 0.7          # short versions of any cut are scissored shorter at the back
-    if p.get("tie_u"):
-        ov["tie"] = tuple(p["tie_u"])
     # Realistic heads (cranium-cap fit): hairline at its metric height above the brow line.
     if str(getattr(head, "sources", {}).get("skull", "")).startswith("cap("):
         ov["hairline_k"] = float(np.clip(hg.SKULL_RADII[1] / radii[1], 0.7, 1.45)) * float(p.get("hairline_mul", 1.0))
@@ -292,18 +285,6 @@ def build(p, req, head, path, envelope=None):
     sk = shell if shell is not None else hg.Skull(radii, (0.0, 0.0, 0.0))
     tint_margin = hg.STYLES[p["style"]].get("tint_margin", 0.03)
     hl = hg.hairline_bins(sk, guides[:, 0], margin=tint_margin)
-    if p.get("tie_u"):
-        # Front tint band (tied styles only): hairline_bins takes the lowest root
-        # in each bin window, so sideburn-extension roots at az~62 deg drag the
-        # +-56 deg bins far below the forehead hairline curve, and linear
-        # interpolation between bin centres then paints tint ~12 mm below the
-        # actual roots at az~45 deg -- a pale headband strip along the temple
-        # diagonal where no strands cover. Clamp the front bins (|centre| <=
-        # 67.5 deg) to the hairline curve itself: tint then stops at the roots.
-        for b in range(len(hl)):
-            centre = -np.pi + (b + 0.5) * 2 * np.pi / len(hl)
-            if abs(np.degrees(centre)) <= 67.5:
-                hl[b] = max(hl[b], float(hg.hairline_at(centre)) + 0.02 - tint_margin)
     fd = p.get("fade") or {}
     if fd.get("kind") in ("skin", "bald") or fd.get("min_len", 1.0) <= 0.0015:
         # Skin fade: bare skin at the bottom. Start the scalp tint halfway up the fade, so the

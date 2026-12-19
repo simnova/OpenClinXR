@@ -119,25 +119,13 @@ def test_gathered_styles_fail_closed_in_groom():
     generate.py), not by hair_groom. The python groom must refuse them
     fail-closed instead of silently growing the old gathered shape."""
     import hair_groom as hg
-    for style in ("ponytail", "bun"):
+    for style in ("ponytail", "bun", "low_ponytail", "low_bun"):
         try:
             hg.groom(style, 60, seed=7)
             check(False, f"groom({style!r}) fails closed (Blender path owns gathered styles)")
         except SystemExit as e:
             check("gathered_nodes" in str(e),
                   f"groom({style!r}) fails closed pointing at gathered_nodes ({e})")
-
-
-def test_coverage_lattice_spans_scalp():
-    import hair_groom as hg
-    grid = hg.coverage_grid_roots(hg.Skull(), 2)
-    unit = grid / hg.SKULL_RADII
-    az = np.degrees(np.arctan2(unit[:, 0], unit[:, 2]))
-    el = np.degrees(np.arcsin(unit[:, 1] / np.linalg.norm(unit, axis=1)))
-    check(len(grid) > 500 and np.max(np.abs(az)) > 110 and np.max(el) > 80,
-          f"coverage lattice spans temples/ear/crown ({len(grid)} roots)")
-    check(len(np.unique(np.round(unit, 6), axis=0)) == len(grid),
-          "coverage lattice repeats are sub-cell offsets, not coincident roots")
 
 
 def test_hairbox_passthrough():
@@ -180,7 +168,6 @@ def main():
         test_m3_real()
     if not args.fast:
         test_gathered_styles_fail_closed_in_groom()
-        test_coverage_lattice_spans_scalp()
         test_hairbox_passthrough()
     if FAILS:
         print(f"\n{len(FAILS)} check(s) failed")

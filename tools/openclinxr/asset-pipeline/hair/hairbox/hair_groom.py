@@ -103,6 +103,22 @@ STYLES.update({
                 half_width=[(0.20, 0.090), (0.04, 0.092), (-0.05, 0.090), (-0.15, 0.080)],
                 front=[(0.20, 0.10), (0.12, 0.115), (0.03, 0.085), (0.0, -0.005), (-0.60, -0.02)],
                 back=[(0.20, -0.20), (0.05, -0.15), (-0.60, -0.15)]),
+    # Named selectable gathered styles (generate-13): low tie ponytail / low
+    # bun, grown by the Blender gathered_nodes path through generate.py
+    # (groom() refuses them like ponytail/bun). Defaults for shipped actors:
+    # none selects them (see test_gathered_style_names).
+    "low_ponytail": dict(
+        part_x=None, pull_back=1.0, crown=(0.0, 0.62, -0.72), length=(0.5, 0.6), volume=0.008,
+        tie=(0.0, -0.10, -0.99), tint_margin=0.002, width_mul=2.5, hairline_density=2.0,
+        half_width=[(0.12, 0.070), (0.04, 0.092), (-0.05, 0.090), (-0.15, 0.080), (-0.60, 0.080)],
+        front=[(0.12, 0.115), (0.03, 0.085), (0.0, -0.005), (-0.60, -0.02)],
+        back=[(0.12, -0.120), (0.0, -0.108), (-0.10, -0.100), (-0.30, -0.115), (-0.60, -0.120)],
+    ),
+    "low_bun": dict(part_x=None, pull_back=1.0, crown=(0.0, 0.62, -0.72), length=(0.5, 0.6), volume=0.008,
+                    tie=(0.0, -0.38, -0.925), bun=True, tint_margin=0.006,
+                    half_width=[(0.20, 0.090), (0.04, 0.092), (-0.05, 0.090), (-0.15, 0.080)],
+                    front=[(0.20, 0.10), (0.12, 0.115), (0.03, 0.085), (0.0, -0.005), (-0.60, -0.02)],
+                    back=[(0.20, -0.20), (0.05, -0.15), (-0.60, -0.15)]),
 })
 
 # Modifiers any style can carry (set through groom(overrides=...)):
@@ -115,26 +131,6 @@ STYLES.update({
 #            | {"top": ..., "hard": True}  -- undercut: no gradient, a clipped band under long hair
 #   curl:    None | {"radius": m, "period": m}  -- helical curls (curly / coily texture)
 #   lift:    metres of rise at the front hairline (quiff, pompadour)
-#   tie:     unit-skull point for a ponytail (style "ponytail" sets one)
-#   cover_full: bool (default False) -- tied styles: also grow extra uniform field roots over
-#            the whole non-undercut scalp (down to the hairline, margin 0.0), so the gather
-#            starts from the full scalp region instead of concentrating at the hairline rings.
-#            Off by default: round-2 grooms keep their ring-dominated root mix.
-#   cover_extra: int -- how many extra uniform roots cover_full adds (default: n_guides).
-#   cover_grid_density: int -- tied styles: repeat a deterministic 5-degree temple/ear
-#            lattice this many times, with sub-cell offsets. This supplies even high-temple
-#            density where random roots and a side part can otherwise leave sparse cells.
-#   side_hug: bool (default False) -- tied styles: side/back guides (|azimuth| > 50 deg,
-#            temple/ear/nape) follow the scalp tangent like the front rim hug (held near
-#            the scalp for the first stretch into the tie) instead of lifting straight to
-#            their layer height. Off by default: only the front rim hugs.
-#   sleek_hug: bool (default False) -- tied styles: every NON-rim guide hugs the scalp
-#            at or below sleek_cap until it is close to the tie, then rises smoothly
-#            into it (release is by distance to the tie, not distance from the root, so
-#            the long top run stays flat and only the low-elevation approach climbs).
-#            Supersedes side_hug for non-rim guides. Off by default.
-#   sleek_cap: metres -- ceiling of the sleek hug above the scalp (default 0.002).
-#   tie_radius: metres -- tied-style bundle radius at the band (default 0.007).
 FRINGE_CUT = {"blunt": 0.14, "curtain": 0.10, "side": 0.12, "textured": 0.34, "wispy": 0.14}
 # Point-cut depth (metres, tips only ever shorter): blunt bangs are cut straight across.
 FRINGE_POINT_CUT = {"blunt": 0.0025, "curtain": 0.007, "side": 0.007, "textured": 0.010, "wispy": 0.014}
@@ -535,12 +531,6 @@ def comb_direction(sk, st, p):
             f += np.array([-np.sign(px) * 0.9, 0, 0])
         f -= n * np.dot(f, n)
         return f / (np.linalg.norm(f) + 1e-12)
-    if st.get("tie") is not None:
-        t = np.asarray(st["tie"]) * sk.r + sk.c - q
-        t -= n * np.dot(t, n)
-        nt = np.linalg.norm(t)
-        if nt > 1e-6:
-            return t / nt
     crown = np.asarray(st["crown"]) * sk.r + sk.c
     front_of_crown = smoothstep(st["crown"][2] - 0.05, st["crown"][2] + 0.30, u[2])
     f = np.zeros(3)
@@ -605,42 +595,6 @@ def sample_roots(sk, n, rng, margin=0.02):
     return sk.c + cand[pick] * sk.r
 
 
-def coverage_grid_roots(sk, repeats, margin=0.0):
-    """Deterministic 5-degree roots through the temple and ear bands.
-
-    A pulled-back style exposes these regions directly. Uniform random roots cover their
-    area on average but can leave individual high-temple cells thin, especially compared
-    with a side-part reference. The lattice is symmetric about the face direction and each
-    repeat is offset inside (not outside) its cell, so it adds density without coincident
-    roots or a one-sided ridge.
-    """
-    out = []
-    repeats = max(0, int(repeats))
-    if not repeats:
-        return np.empty((0, 3), float)
-    offsets = np.linspace(-1.25, 1.25, repeats) if repeats > 1 else np.array([0.0])
-    cells = []
-    # High temple: both sides, from side-front through just behind the ear.
-    for az in np.arange(42.5, 117.6, 5.0):
-        for sign in (-1.0, 1.0):
-            for el in np.arange(12.5, 87.6, 5.0):
-                cells.append((sign * az, el))
-    # Ear-height band, including the rear edge that joins the lower occiput.
-    for az in np.arange(82.5, 122.6, 5.0):
-        for sign in (-1.0, 1.0):
-            for el in (-7.5, -2.5, 2.5, 7.5):
-                cells.append((sign * az, el))
-    for az0, el0 in cells:
-        for off in offsets:
-            az = math.radians(az0 + off)
-            el = math.radians(el0 - 0.35 * off)
-            ce = math.cos(el)
-            u = np.array([math.sin(az) * ce, math.sin(el), math.cos(az) * ce])
-            if u[1] > hairline_at(az) + margin:
-                out.append(sk.c + u * sk.r)
-    return np.asarray(out, float)
-
-
 def feature_roots(sk, st, hairline_margin=0.02):
     """Extra roots where guides would otherwise leave scalp showing: tight against both sides
     of the part line (a real part is a few mm wide, not one guide spacing) and in a spiral
@@ -661,129 +615,17 @@ def feature_roots(sk, st, hairline_margin=0.02):
     # Front hairline and temples: two tight rows just inside the hairline. Hair here is
     # combed away from the edge, so nothing else would ever lie over the first centimetre.
     dens = st.get("hairline_density", 1.0)
-    # Styles that pull all hair away from the edge (ponytail) need rows all the way round, and
-    # the first row right at the edge: nothing else ever lies over the hairline band.
-    full = st.get("tie") is not None
-    span = np.radians(180) if full else np.radians(80)
-    rows = ((0.004, 0.0035 / dens), (0.016, 0.004 / dens), (0.030, 0.0045 / dens), (0.048, 0.005 / dens),
-            (0.070, 0.006 / dens)) if full else \
-        ((0.012, 0.004 / dens), (0.035, 0.005 / dens))
-    if full and st.get("rim_join"):
-        # Make the edge a continuation of the pulled-back field instead of an isolated rim:
-        # rows bridge monotonically from the hairline into the sampled field. Three rows
-        # (to 0.028 unit above the hairline) at the gathered density budget give the same
-        # edge coverage as seven dense rows once children blend neighbouring guides, and
-        # leave root budget for the uniform cover field over the crown.
-        rows = ((0.004, 0.0035 / dens), (0.014, 0.0037 / dens), (0.028, 0.0043 / dens))
-    if full and st.get("front_band_density"):
-        # L3: add children-supporting guide rows through the 0-30 mm front band.  CXRHair v2
-        # stores one global ribbon width, so local coverage is expressed as root/child density.
-        boost = float(st["front_band_density"])
-        rows = tuple((off, spacing / boost if off <= 0.22 else spacing) for off, spacing in rows)
-    def _hash01(a, b):
-        v = math.sin(a * 127.1 + b * 311.7) * 43758.5453
-        return v - math.floor(v)
+    span = np.radians(80)
+    rows = ((0.012, 0.004 / dens), (0.035, 0.005 / dens))
     for off, spacing in rows:
         phis = np.arange(-span, span, spacing / R[2])
         for ph in phis:
             yu = hairline_at(ph) + hairline_margin + off
-            if full and off <= 0.0145:
-                # Break the straight cap edge (tied styles): the two outermost
-                # rim rows jitter by +-2 mm root-to-root instead of sitting on
-                # one even contour, like the shipped styles' ragged short edge
-                # hairs. Deterministic hash: no RNG draws are consumed.
-                yu += (_hash01(float(ph), off) - 0.5) * 0.040
             if yu >= 0.99:
                 continue
             ring = np.sqrt(1 - yu * yu)
             u = np.array([np.sin(ph) * ring, yu, np.cos(ph) * ring])
             out.append(sk.c + u * R)
-    if full and not (st.get("fade") and st["fade"].get("hard")):
-        # Sparse irregular wisp roots just below the hairline (front/temple/side,
-        # |az|<=100 deg): short fine hairs combed back with the gather that break
-        # the even border the rim rows would otherwise draw. Kept root shown have
-        # deterministic irregular depths 1-4 mm below the hairline contour.
-        for k, ph in enumerate(np.arange(-100.0, 100.0, 1.5)):
-            h1 = _hash01(float(ph), 7.31)
-            if h1 > 0.35:
-                continue
-            d = 0.008 + 0.030 * _hash01(float(ph), 3.77)
-            yu = hairline_at(math.radians(float(ph))) + hairline_margin - d
-            if yu <= -0.92 or yu >= 0.99:
-                continue
-            ring = math.sqrt(max(0.0, 1.0 - yu * yu))
-            u = np.array([math.sin(math.radians(float(ph))) * ring, yu,
-                          math.cos(math.radians(float(ph))) * ring])
-            out.append(sk.c + u * R)
-    if full and not (st.get("fade") and st["fade"].get("hard")):
-        # Sideburn/temple extension (tied styles only): hair-bearing skin in
-        # front of and above the ear extends below the forehead hairline
-        # contour down to tragus height (unit y -0.34 at az 95 deg), tapering
-        # back to the contour at az 55/125 deg. Without roots there, every
-        # strand combs back from the contour above and the temple triangle
-        # in front of the ear stays bare (the historic pc1/pc2 temple
-        # failure); these rows sweep back over it to the tie like the rest
-        # of the gather. An undercut tied style keeps its clipped sides.
-        for sign in (-1.0, 1.0):
-            for az_deg in np.arange(58.0, 124.0, 3.0):
-                bump = math.sin(math.pi * (float(az_deg) - 55.0) / 70.0)
-                depth_max = 0.50 * bump
-                if depth_max < 0.04:
-                    continue
-                ph = sign * math.radians(float(az_deg))
-                hl = hairline_at(ph) + hairline_margin
-                for off in np.arange(0.040, depth_max, 0.040):
-                    yu = hl - float(off)
-                    if yu <= -0.92:
-                        continue
-                    ring = math.sqrt(max(0.0, 1.0 - yu * yu))
-                    u = np.array([math.sin(ph) * ring, yu, math.cos(ph) * ring])
-                    out.append(sk.c + u * R)
-    if full and not (st.get("fade") and st["fade"].get("hard")):
-        # Nape extension (tied styles only): a gathered strand combs UP and back
-        # from its root, so unlike a hanging style nothing falls below the
-        # lowest root line -- on the nurse head the shipped bob's nape roots end
-        # only ~0.5 cm below the ear canal yet read covered because the hair
-        # hangs, while gathered roots ending ~1 cm below left bare neck skin up
-        # to a straight horizontal cut. Real nape hairlines run down behind the
-        # ear and finish low on the neck, roughly 4-6 cm below the ear canal,
-        # slightly lower in the middle. These rows run from just under the
-        # existing hairline/sideburn bottom down to that nape line (unit y by
-        # azimuth; -0.88 at the centre is ~4.3 cm below the canal on the nurse
-        # skull, whose canal sits at unit y~-0.43), and comb up to the tie like
-        # every other gathered root, covering the skin they pass over.
-        nape_line = [(100.0, -0.55), (115.0, -0.68), (130.0, -0.78), (150.0, -0.85), (180.0, -0.88)]
-        for sign in (-1.0, 1.0):
-            az_list = [float(a) for a in np.arange(102.0, 180.0, 4.0)]
-            if sign > 0:
-                az_list.append(180.0)
-            for az_deg in az_list:
-                ph = sign * math.radians(az_deg)
-                hl = hairline_at(ph) + hairline_margin
-                start = hl
-                if az_deg < 124.0:
-                    bump = math.sin(math.pi * (az_deg - 55.0) / 70.0)
-                    start = min(start, hl - 0.50 * bump)
-                end = float(np.interp(az_deg, [a for a, _y in nape_line], [y for _a, y in nape_line]))
-                yu = start - 0.055
-                while yu >= end - 1e-9:
-                    yu_j = yu + (_hash01(az_deg * sign, yu * 100.0) - 0.5) * 0.036
-                    if yu_j > -0.92 and yu_j >= end - 0.02:
-                        ring = math.sqrt(max(0.0, 1.0 - yu_j * yu_j))
-                        u = np.array([math.sin(ph) * ring, yu_j, math.cos(ph) * ring])
-                        out.append(sk.c + u * R)
-                    yu -= 0.055
-    fd = st.get("fade")
-    if st.get("tie") is not None and fd and fd.get("hard"):
-        # Tied hair over an undercut: the cut line is a hairline the long hair pulls away from,
-        # so it gets hairline rows of its own.
-        top = fd["top"]
-        for off, spacing in ((0.006, 0.0035), (0.020, 0.004), (0.040, 0.005)):
-            yu = top + off
-            rr = math.sqrt(max(0.0, 1.0 - yu * yu))
-            for phi in np.arange(np.radians(45), np.radians(315), spacing / (R[2] * max(rr, 0.2))):
-                u = np.array([rr * math.sin(phi), yu, rr * math.cos(phi)])
-                out.append(sk.c + u * R)
     if st.get("fringe"):
         # The fringe section's back edge splits forward from backward combing, like a part:
         # tight rows either side of it, and a second row inside the fringe.
@@ -970,7 +812,7 @@ def groom(style="swept-back", n_guides=500, seed=7, points=48, envelope=None, ov
     not stretched by the head's proportions."""
     if style not in STYLES:
         raise SystemExit(f"hair_groom: unknown style {style!r} (choose {', '.join(STYLES)})")
-    if style in ("ponytail", "bun"):
+    if style in ("ponytail", "bun", "low_ponytail", "low_bun"):
         raise SystemExit(
             f"hair_groom: style {style!r} is grown by Blender gathered_nodes.py "
             "through generate.py (generate-11), not by this python groom")
@@ -1023,24 +865,8 @@ def groom(style="swept-back", n_guides=500, seed=7, points=48, envelope=None, ov
     extra = feature_roots(sk, st)
     if len(extra):
         roots = np.vstack([roots, extra])
-    if st.get("tie") is not None and st.get("cover_full"):
-        # Widen the gather to the full non-undercut scalp region: extra uniform field
-        # roots down to the hairline itself (margin 0.0, not the 0.02 standoff), so the
-        # mid-scalp/top cells the shipped bob covers grow hair instead of leaving the
-        # gather concentrated at the dense hairline rings. Off unless requested.
-        n_extra = st.get("cover_extra")
-        if n_extra is None:
-            n_extra = n_guides
-        n_extra = int(n_extra)
-        if n_extra > 0:
-            cover = sample_roots(sk, n_extra, rng, margin=0.0)
-            roots = np.vstack([roots, cover])
-        grid = coverage_grid_roots(sk, st.get("cover_grid_density", 0), margin=0.0)
-        if len(grid):
-            roots = np.vstack([roots, grid])
     snapped = sk.snap(roots) if surface is not None else roots
     curves = []
-    tie_arcs = []
     n_fringe = 0
     n_conflict = 0
     # Per-guide scalar fields (strand length, hem raggedness, layer height) are
@@ -1158,9 +984,6 @@ def groom(style="swept-back", n_guides=500, seed=7, points=48, envelope=None, ov
             st["_stop_y"] = cut * sk.r[1] + (rng.normal(0.0, pc) if fringe == "blunt" else abs(rng.normal(0.0, pc)))
             length = max(length, 0.16)
             n_fringe += 1
-        # Gathered styles (tie not None) never reach here: groom() refuses
-        # ponytail/bun above (Blender path owns them, generate-11).
-        tie_idx = None
         st["_conflict"] = False
         c = grow(sk, st, rs + 0.0004 * sk.project(rs)[1], length, layer, rng, points)
         n_conflict += bool(st["_conflict"])
@@ -1173,11 +996,7 @@ def groom(style="swept-back", n_guides=500, seed=7, points=48, envelope=None, ov
                 c = apply_curl(sk, c, cu["radius"] * rng.uniform(0.85, 1.15),
                                cu["period"] * rng.uniform(0.92, 1.08), ph)
             curves.append(c)
-            # Arc length from the root to the hair tie (after curling): the baker pins the guide
-            # up to there (guide w = 0) and ramps w from the tie to the tip.
-            tie_arcs.append(None if tie_idx is None else _arc_len(c[:tie_idx + 1]))
     if info is not None:
-        info["tie_arc"] = tie_arcs
         info["intent"] = {
             "style": style, "part_x": st.get("part_x"), "pull_back": st.get("pull_back"),
             "fringe": {"kind": fringe, "cut_u": fringe_cut, "guides": n_fringe} if fringe else None,
