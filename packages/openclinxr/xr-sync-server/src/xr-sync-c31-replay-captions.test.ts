@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { clinicKneePainScenario } from "@openclinxr/scenario-fixtures";
@@ -50,7 +50,7 @@ async function say(server: EncounterServer, learner: SyncConnection, text: strin
 }
 
 /** Record a live trace: opening, onset answer, unmatched fallback. Returns the trace dir.
- * Memoized: every test replays the same recording; the one test that forges the trace file restores its bytes. */
+ * Memoized: every test replays the same recording; the test that forges the trace works on its own copy. */
 let recordedTrace: Promise<string> | null = null;
 function record(): Promise<string> {
   recordedTrace ??= recordOnce();
@@ -108,7 +108,8 @@ describe("replay captions (C31)", () => {
   }, 120000);
 
   it("refuses the station when a recorded replyId resolves to nothing (forged seed id, foreign opening, unknown scenario)", async () => {
-    const traceDir = await record();
+    const traceDir = mkdtempSync(join(tmpdir(), "xr-sync-c31-forged-"));
+    cpSync(await record(), traceDir, { recursive: true });
     const name = readdirSync(traceDir).find((n) => n.endsWith(TRACE_SUFFIX))!;
     const file = join(traceDir, name);
     const original = readFileSync(file, "utf8");

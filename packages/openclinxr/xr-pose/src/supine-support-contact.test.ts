@@ -119,10 +119,7 @@ function glbBytes(asset: string): Buffer {
   return readFileSync(new URL(`../../../../apps/ui-xr/public/generated-humanoids/${asset}`, import.meta.url));
 }
 
-const preparedGlb = new Map<string, string>();
-function preparedJson(asset: string): string {
-  const hit = preparedGlb.get(asset);
-  if (hit) return hit;
+async function shippedBody(asset = "mpfb-gown-adult-patient.glb"): Promise<Group> {
   const bytes = glbBytes(asset);
   const jsonLength = bytes.readUInt32LE(12);
   const json = JSON.parse(bytes.subarray(20, 20 + jsonLength).toString());
@@ -135,15 +132,9 @@ function preparedJson(asset: string): string {
     delete material.pbrMetallicRoughness?.metallicRoughnessTexture;
   }
   json.images = []; json.textures = [];
-  const prepared = JSON.stringify(json);
-  preparedGlb.set(asset, prepared);
-  return prepared;
-}
-
-async function shippedBody(asset = "mpfb-gown-adult-patient.glb"): Promise<Group> {
   const platform = globalThis as unknown as { ProgressEvent?: typeof Event };
   if (!platform.ProgressEvent) platform.ProgressEvent = class extends Event {};
-  return (await new GLTFLoader().parseAsync(preparedJson(asset), "")).scene;
+  return (await new GLTFLoader().parseAsync(JSON.stringify(json), "")).scene;
 }
 
 function expectContact(root: Group, bed: Group): void {
@@ -373,7 +364,6 @@ describe("ward garment public pipeline regressions", () => {
     const garmentPlanes = makeSupineSupportPlanes(bed, 0);
     const finite = [garmentPlanes.pelvis, garmentPlanes.thorax, garmentPlanes.lumbar];
     const probe = new Vector3();
-    const shifted = new Vector3();
     let checked = 0;
     let worst = Infinity;
     for (const gown of gownsOf(root)) {
@@ -384,7 +374,7 @@ describe("ward garment public pipeline regressions", () => {
         probe.applyMatrix4(gown.matrixWorld);
         for (const plane of finite) {
           if (plane.contains && !plane.contains(probe)) continue;
-          const gap = plane.normal.dot(shifted.copy(probe).sub(plane.origin));
+          const gap = plane.normal.dot(probe.clone().sub(plane.origin));
           checked += 1;
           worst = Math.min(worst, gap);
           break;

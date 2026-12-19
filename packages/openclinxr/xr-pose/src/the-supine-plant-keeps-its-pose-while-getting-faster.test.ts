@@ -33,10 +33,7 @@ const fixture = JSON.parse(readFileSync(new URL("./__fixtures__/supine-plant-pos
 /** Keys the fixture does not have and a faster plant may add (timing only). */
 const ALLOWED_NEW_USERDATA_KEYS = new Set(["openClinXrPlantPhases", "openClinXrPlantTotalMs"]);
 
-const preparedGlb = new Map<string, string>();
-function preparedJson(asset: string): string {
-  const hit = preparedGlb.get(asset);
-  if (hit) return hit;
+async function shippedBody(asset: string): Promise<Group> {
   const bytes = readFileSync(new URL(`../../../../apps/ui-xr/public/generated-humanoids/${asset}`, import.meta.url));
   const jsonLength = bytes.readUInt32LE(12);
   const json = JSON.parse(bytes.subarray(20, 20 + jsonLength).toString());
@@ -48,15 +45,9 @@ function preparedJson(asset: string): string {
     delete material.pbrMetallicRoughness?.metallicRoughnessTexture;
   }
   json.images = []; json.textures = [];
-  const prepared = JSON.stringify(json);
-  preparedGlb.set(asset, prepared);
-  return prepared;
-}
-
-async function shippedBody(asset: string): Promise<Group> {
   const platform = globalThis as unknown as { ProgressEvent?: typeof Event };
   if (!platform.ProgressEvent) platform.ProgressEvent = class extends Event {};
-  return (await new GLTFLoader().parseAsync(preparedJson(asset), "")).scene;
+  return (await new GLTFLoader().parseAsync(JSON.stringify(json), "")).scene;
 }
 
 function withoutMs(value: unknown): unknown {

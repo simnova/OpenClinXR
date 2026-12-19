@@ -20,10 +20,7 @@ const STEMS = readdirSync(new URL("lod/", HUMANOIDS), { withFileTypes: true })
 const SUPINE_STEMS = ["mpfb-gown-ed-robert-hayes", "mpfb-ob-patient-aisha", "mpfb-peds-patient-child"];
 const CHAIN = ["neck01", "neck02", "neck03", "head"] as const;
 
-const preparedGlb = new Map<string, string>();
-function preparedJson(relative: string): string {
-  const hit = preparedGlb.get(relative);
-  if (hit) return hit;
+async function load(relative: string): Promise<Group> {
   const bytes = readFileSync(new URL(relative, HUMANOIDS));
   const jsonLength = bytes.readUInt32LE(12);
   const json = JSON.parse(bytes.subarray(20, 20 + jsonLength).toString());
@@ -35,15 +32,9 @@ function preparedJson(relative: string): string {
     delete material.pbrMetallicRoughness?.metallicRoughnessTexture;
   }
   json.images = []; json.textures = [];
-  const prepared = JSON.stringify(json);
-  preparedGlb.set(relative, prepared);
-  return prepared;
-}
-
-async function load(relative: string): Promise<Group> {
   const platform = globalThis as unknown as { ProgressEvent?: typeof Event };
   if (!platform.ProgressEvent) platform.ProgressEvent = class extends Event {};
-  return (await new GLTFLoader().parseAsync(preparedJson(relative), "")).scene;
+  return (await new GLTFLoader().parseAsync(JSON.stringify(json), "")).scene;
 }
 
 async function plantedChain(relative: string): Promise<Record<(typeof CHAIN)[number], Quaternion>> {

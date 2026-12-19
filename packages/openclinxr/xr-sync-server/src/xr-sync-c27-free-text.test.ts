@@ -120,7 +120,7 @@ async function say(server: EncounterServer, learner: SyncConnection, payload: Re
   expect(await learner.sendIntent("utterance-end", payload)).toMatchObject({ status: "ack" });
   await waitFor(() => live(server).actors[actorId]?.speaking === true, 3000, "reply");
   const reply = live(server).actors[actorId];
-  // let the reply finish so the next learner turn starts clean
+  // the next learner turn interrupts a reply still being spoken; c4 and c31 cover the reply's end
   return { replyId: reply?.replyId ?? "", caption: reply?.caption ?? "" };
 }
 

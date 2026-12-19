@@ -66,9 +66,8 @@ export function makeSupineSupportPlanes(
       seatForward.set(e[0] ?? 1, e[1] ?? 0, e[2] ?? 0).normalize();
     }
   }
-  const localScratch = new Vector3();
   const seatContains = (world: Vector3): boolean => {
-    const local = localScratch.copy(world).applyMatrix4(stretcherInverse);
+    const local = world.clone().applyMatrix4(stretcherInverse);
     return local.x >= -0.04
       && local.x <= STRETCHER_LENGTH_METERS / 2 + 0.04
       && Math.abs(local.z) <= STRETCHER_HALF_WIDTH_METERS + 0.04;
@@ -83,7 +82,7 @@ export function makeSupineSupportPlanes(
     origin: new Vector3().setFromMatrixPosition(backObject.matrixWorld),
     normal: new Vector3(e[4]!, e[5]!, e[6]!).normalize(),
     contains: (world) => {
-      const local = localScratch.copy(world).applyMatrix4(backInverse);
+      const local = world.clone().applyMatrix4(backInverse);
       return local.x >= -STRETCHER_LENGTH_METERS / 2 - 0.04
         && local.x <= 0.04
         && Math.abs(local.z) <= STRETCHER_HALF_WIDTH_METERS + 0.04;
@@ -99,7 +98,7 @@ export function makeSupineSupportPlanes(
     origin: backPlane.origin.clone().addScaledVector(backPlane.normal, 0.08),
     outsideCollisionPlane: backPlane,
     contains: provisionalPillow || !pillowObject ? (world) => backPlane.contains?.(world) ?? true : (world) => {
-      const local = localScratch.copy(world).applyMatrix4(pillowInverse!);
+      const local = world.clone().applyMatrix4(pillowInverse!);
       return Math.abs(local.x) <= 0.14 && Math.abs(local.z) <= 0.21;
     },
   };
