@@ -248,7 +248,7 @@ function Line({
 }: {
   label: string;
   valueText: string;
-  source?: string;
+  source?: string | undefined;
   children?: React.ReactNode;
 }): React.ReactElement {
   return (
@@ -412,7 +412,7 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
       aria-label={`Edit ${input.label}`}
       placeholder={`Change ${input.label.toLowerCase()}`}
       style={{ minWidth: 210 }}
-      value={input.options.some((option) => option.value === input.current) ? (input.current as string) : undefined}
+      value={input.options.some((option) => option.value === input.current) ? (input.current as string) : null}
       options={dedupeLabels(input.options).map((option) => ({ label: option.label, value: option.value }))}
       onChange={(value: string) => void writeParam(input.nodeId, input.dest, value)}
     />
@@ -484,7 +484,7 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
                     aria-label={`Edit ${prefixFor(actorId)}Build`}
                     placeholder="Change build"
                     style={{ minWidth: 180 }}
-                    value={buildValue}
+                    value={buildValue ?? null}
                     options={BUILD_OPTIONS.map((option) => ({ label: option.label, value: option.value }))}
                     onChange={(value: string) => void writePhenotypeField(actorId, "build", value)}
                   />
@@ -519,7 +519,7 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
                     aria-label={`Edit ${prefixFor(actorId)}Skin tone`}
                     placeholder="Change skin tone"
                     style={{ minWidth: 190 }}
-                    value={typeof skinParam.value === "string" ? skinParam.value : undefined}
+                    value={typeof skinParam.value === "string" ? skinParam.value : null}
                     options={SKIN_TONE_OPTIONS.map((option) => ({ label: option.label, value: option.value }))}
                     onChange={(value: string) => void writeParam(skinNode.nodeId, "skin_tone", value)}
                   />

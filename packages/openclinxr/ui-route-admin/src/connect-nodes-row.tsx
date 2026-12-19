@@ -9,7 +9,7 @@ import { type ReactElement, useMemo, useState } from "react";
  * raise the ceiling" (same reasoning `placement-authoring-row.tsx` was split out for).
  *
  * A user picks two existing compile-graph node ids and asks for a connection. The parent
- * (SeedWorldviewQueue, via `onConnectNodes`) runs the candidate through
+ * (the parent, via `onConnectNodes`) runs the candidate through
  * `resolveCompileEdgeConnection` (compile-edge-port-types.ts) and REFUSES it when the picked
  * pair's output port type does not match a closed compile-edge kind's required input port type;
  * an accepted connection is appended to the compile graph. This is the drivable connect-two-nodes

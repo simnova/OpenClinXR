@@ -6,7 +6,6 @@ import { useState } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildCompileGraphModel, CompileGraphCanvas } from "@openclinxr/ui-shared/admin-compile-graph-canvas";
 import { EnvironmentGenerationQueuePanel, FACULTY_COMPILE_OVERRIDE_PATHS, type FacultyCompileLockRow } from "./environment-generation-queue-panel.js";
-import { SeedWorldviewQueue } from "./seed-worldview-queue.js";
 import { buildCompileEdges, buildFacultyCompileLockRows, type EvidenceCompileNode, mergeFacultyCompileLockRows } from "./faculty-compile-lock.js";
 import {
   sceneGenerationRequestProjectionArtifactStatusColor,
@@ -78,27 +77,6 @@ describe("EnvironmentGenerationQueuePanel", () => {
 
   afterEach(() => {
     cleanup();
-  });
-
-  it("worldview add actor compile node emits unique ActorVariant payloads", () => {
-    render(
-      <SeedWorldviewQueue
-        environmentGenerationQueue={{
-          packetCount: 0,
-          packets: [],
-          blockedScenarioIds: [],
-          readyForGenerationReviewScenarioIds: [],
-          nextReviewGateCounts: {},
-        } as never}
-      />,
-    );
-    fireEvent.click(screen.getByRole("button", { name: /add actor compile node/i }));
-    fireEvent.click(screen.getByRole("button", { name: /add actor compile node/i }));
-    const proposed = screen.getByLabelText("proposedVsAccepted");
-    const actorLines = within(proposed).getAllByText(/llmProposed ActorVariant/);
-    expect(actorLines).toHaveLength(2);
-    const subjects = actorLines.map((node) => node.textContent ?? "");
-    expect(new Set(subjects).size).toBe(2);
   });
 
   it("surfaces blocked 3D environment packet details without production or Quest readiness claims", () => {

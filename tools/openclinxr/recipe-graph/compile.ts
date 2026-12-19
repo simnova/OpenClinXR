@@ -1167,8 +1167,7 @@ export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptio
   }
 
   // T5: room + equipment rows. The scenario picks its room by
-  // environment.environmentId (draft-worldview-from-case builds the Room
-  // node from the same field); the room attaches only when the id names a
+  // environment.environmentId; the room attaches only when the id names a
   // registered room-chain recipe. Equipment attaches only on the factory's
   // own exact-subject rule (see resolveScenarioEquipment).
   const environmentId = (scenario as Record<string, unknown>)["environment"] as { environmentId?: unknown } | undefined;

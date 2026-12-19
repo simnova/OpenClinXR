@@ -7,7 +7,7 @@ import { parseStationPayloads } from "@openclinxr/rest";
  * compiler. `FactoryStationCards` validates an edit through
  * `factoryStationSchemas[stationId]["~standard"].validate` and `onApplyStation`
  * stores it as `stationPayloads` in worldview state
- * (apps/ui-admin/src/seed-worldview-queue.tsx:110). The POST body sends
+ * (formerly seed-worldview-queue.tsx, removed in F2). The POST body sends
  * scenarioId, compileNodes, facultyLocks, infinigenPrompt and removedNodeIds
  * (apps/ui-admin/src/compile-encounter-world.ts:32); world-compile-routes.ts
  * parses those same five fields; and `compileEncounterMaterialization` declares
@@ -131,5 +131,5 @@ describe("the world-compile route forwards validated station payloads", () => {
 // refuses invalid bodies with 400 before the prior-evidence lookup and forwards
 // valid payloads via conditional spread into compileEncounterMaterialization.
 // compile-encounter-world.ts sends stationPayloads under the same spread style;
-// SeedWorldviewCompileGraph carries the field and app.tsx passes it through.
+// The compile graph payload carries the field and app.tsx passes it through.
 // Measured: 8/8 clauses green on this worktree.

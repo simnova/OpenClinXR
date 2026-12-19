@@ -48,11 +48,6 @@
       "openclinxr-source": "./src/scenario-review-gate-panel-entry.ts",
       "types": "./dist/scenario-review-gate-panel-entry.d.ts",
       "default": "./dist/scenario-review-gate-panel-entry.js"
-    },
-    "./seed-worldview-queue": {
-      "openclinxr-source": "./src/seed-worldview-queue-entry.ts",
-      "types": "./dist/seed-worldview-queue-entry.d.ts",
-      "default": "./dist/seed-worldview-queue-entry.js"
     }
   },
   "scripts": {

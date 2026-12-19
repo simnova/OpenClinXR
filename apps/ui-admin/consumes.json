@@ -204,16 +204,6 @@
     ]
   },
   {
-    "provider": "@openclinxr/ui-route-admin",
-    "entrypoint": "./seed-worldview-queue",
-    "names": [
-      {
-        "name": "SeedWorldviewQueue",
-        "kind": "runtime"
-      }
-    ]
-  },
-  {
     "provider": "@openclinxr/ui-route-shared",
     "entrypoint": ".",
     "names": [

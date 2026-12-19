@@ -899,11 +899,9 @@ export function appearanceFactsOf(
 }
 
 /**
- * The draft adapter's seeded pick (tools/openclinxr/factory/
- * draft-worldview-from-case.ts pickIndex: fnv1a of the seed key modulo the
- * option count). That module is tools-only and packages cannot import it, so
- * the same algorithm and key shape are used here with the scenario id as the
- * seed — same id, same choice; the patient's name is never an input.
+ * The seeded pick: fnv1a of the seed key modulo the option count, with
+ * the scenario id as the seed — same id, same choice; the patient's
+ * name is never an input.
  */
 function seededPickIndex(seedKey: string, modulo: number): number {
   let hash = 0x811c9dc5;

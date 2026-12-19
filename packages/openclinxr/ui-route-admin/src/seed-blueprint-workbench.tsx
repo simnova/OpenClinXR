@@ -22,15 +22,20 @@ import type {
   AdminRuntimeProtocolPosture,
   AdminRealtimeVoicePosture,
 } from "./admin-review-types.js";
-import type { PlacementAuthorValue } from "./environment-generation-queue-panel.js";
-import type { SeedWorldviewCompileGraph } from "./seed-worldview-queue.js";
+import { EnvironmentGenerationQueuePanel, type PlacementAuthorValue } from "./environment-generation-queue-panel.js";
 import { formatDuration } from "./formatters.js";
 import { formatStationQueueBlocker, formatMinutes } from "./scenario-bank-maturity-panel.js";
 import { ReadinessMetric } from "./status-view-model.js";
 import { SeedExamReadinessBoundaryPanel } from "./seed-exam-readiness-boundary-panel.js";
 import { RuntimeSelectionReviewPacketPanel } from "./runtime-selection-review-packet-panel.js";
 import { FacultyEncounterBundlePromotionHost } from "./encounter-bundle-promotion/index.js";
-import { SeedWorldviewQueue } from "./seed-worldview-queue.js";
+
+/** Optional compile payload a caller may hand to compileEncounter (panel passes none). */
+export type SeedBlueprintCompileGraph = {
+  compileNodes?: unknown[];
+  facultyLocks?: unknown[];
+  stationPayloads?: Partial<Record<string, Record<string, unknown>>>;
+};
 import { QueueReviewSnapshotHistory } from "./queue-review-snapshot-history.js";
 import { useFacultyCompileLocks } from "./faculty-compile-lock.js";
 import { FactoryRunProgressPanel } from "@openclinxr/ui-shared/factory-run-progress-panel";
@@ -102,7 +107,7 @@ export interface SeedBlueprintWorkbenchContextState {
 export interface SeedBlueprintWorkbenchContextActions {
   createSnapshot: () => Promise<void>;
   initiateSceneGeneration: (scenarioId: string) => Promise<void>;
-  compileEncounter: (scenarioId: string, graph?: SeedWorldviewCompileGraph) => Promise<void>;
+  compileEncounter: (scenarioId: string, graph?: SeedBlueprintCompileGraph) => Promise<void>;
   attachSceneGenerationReview: (request: CreateScenarioSceneGenerationRequestResult) => Promise<void>;
   checkSceneGenerationPublicationReadiness: (request: CreateScenarioSceneGenerationRequestResult) => Promise<void>;
   submitRuntimeVisualEvidenceAttachment: (input: SubmitRuntimeVisualEvidenceAttachmentInput) => Promise<void>;
@@ -272,7 +277,7 @@ export function SeedBlueprintWorkbenchProvider({
   const { facultyCompileLockRows, handleFacultyCompileLockChange, handleFacultyCompileOverrideChange, handleFacultyCompileOverrideValueChange, compileEdges } =
     useFacultyCompileLocks(sceneGenerationPipelineQueue, controlPlaneClient);
 
-  const compileEncounter = async (scenarioId: string, graph?: SeedWorldviewCompileGraph) => {
+  const compileEncounter = async (scenarioId: string, graph?: SeedBlueprintCompileGraph) => {
     setCompileEncounterState({ status: "compiling" });
     try {
       await compileEncounterWorld({
@@ -541,7 +546,7 @@ export function SeedBlueprintWorkbenchUI(): ReactElement {
           <FactoryRunProgressPanel cases={factoryRunTable.cases} />
         </section>
 
-        <SeedWorldviewQueue
+        <EnvironmentGenerationQueuePanel
           environmentGenerationQueue={state.environmentGenerationQueue}
           environmentGenerationWorkOrderQueue={state.environmentGenerationWorkOrderQueue}
           sceneGenerationPipelineQueue={state.sceneGenerationPipelineQueue}
@@ -553,7 +558,7 @@ export function SeedBlueprintWorkbenchUI(): ReactElement {
           onFacultyCompileOverrideValueChange={handleFacultyCompileOverrideValueChange}
           compileEdges={compileEdges}
           featuredScenarioId={featuredScenarioId}
-          onCompileEncounter={(scenarioId, graph) => void compileEncounter(scenarioId, graph)}
+          onCompileEncounter={(scenarioId) => void compileEncounter(scenarioId)}
           infinigenPrompt={infinigenPrompt}
           onInfinigenPromptChange={setInfinigenPrompt}
           onInitiateSceneGeneration={(scenarioId) => void initiateSceneGeneration(scenarioId)}

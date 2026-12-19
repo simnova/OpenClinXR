@@ -68,7 +68,7 @@ export type EnvironmentGenerationQueuePanelProps = {
   onAddNode?: (nodeId: string) => void;
   onRemoveNode?: (nodeId: string) => void;
   /**
-   * Typed-port "connect nodes" action (World Compile Graph). The caller (SeedWorldviewQueue)
+   * Typed-port "connect nodes" action (World Compile Graph). The caller
    * runs the candidate through `resolveCompileEdgeConnection` and REFUSES a connection whose
    * output port type does not match the input port type the picked kind requires; an accepted
    * connection is appended to the compile graph. This is the drivable connect-two-nodes surface;
