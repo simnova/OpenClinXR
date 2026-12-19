@@ -131,7 +131,11 @@ const CEILINGS: Readonly<Record<string, number>> = {
   "@openclinxr/xr-asset-loading": 26,
   "@openclinxr/xr-capacity": 14,
   "@openclinxr/xr-capture-evidence": 29,
-  "@openclinxr/xr-dialogue": 76,
+  // 76 -> 77 on 2026-12-19 (U7): InitialDialogueScenarioInput published from
+  // ./package-actor-turn, consumed outside the package by
+  // @openclinxr/xr-actor-dialogue (resolved-case dialogue deps) and
+  // apps/ui-xr/src/main.ts.
+  "@openclinxr/xr-dialogue": 77,
   "@openclinxr/xr-exam-flow": 16,
   "@openclinxr/xr-humanoid-animation": 38,
   "@openclinxr/xr-humanoid-animation-evidence": 4,
@@ -139,10 +143,21 @@ const CEILINGS: Readonly<Record<string, number>> = {
   "@openclinxr/xr-pose": 30,
   "@openclinxr/xr-runtime-state": 118,
   "@openclinxr/xr-runtime-wiring": 12,
-  "@openclinxr/xr-scene": 45,
+  // 45 -> 58 on 2026-12-19 (U7): explicit-learner-case published from the
+  // root (createExplicitLearnerCaseContext, resolveExplicitLearnerCase,
+  // validateExplicitCaseBody, explicitScenarioIdFromSearch,
+  // selectedScenarioIdFromLocation, selectedStationIdFromLocation,
+  // learnerRuntimeAssetBundleIdFromLocation, applyStationContextToDocument,
+  // the two refusal messages and three types), consumed outside the
+  // package by apps/ui-xr/src/main.ts (choosing + station context moved
+  // out of the app).
+  "@openclinxr/xr-scene": 58,
   "@openclinxr/xr-scene-cues": 38,
   "@openclinxr/xr-station": 47,
-  "@openclinxr/xr-station-room": 14,
+  // 14 -> 15 on 2026-12-19 (U7): StationRoomResolvedScenario published from
+  // the root, consumed outside the package by apps/ui-xr/src/main.ts
+  // (resolved case handed to the room shell context).
+  "@openclinxr/xr-station-room": 15,
   "@openclinxr/xr-sync-client": 19,
   "@openclinxr/xr-sync-server": 3,
   "@openclinxr/xr-trace-readiness": 27,
