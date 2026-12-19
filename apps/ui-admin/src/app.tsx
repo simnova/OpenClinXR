@@ -13,17 +13,10 @@ import { lazy, Suspense, useMemo } from "react";
 import { BrowserRouter, Link, MemoryRouter, Route, Routes, useLocation } from "react-router";
 const { Content, Sider } = Layout;
 
-const RecipeGraphRoute = lazy(() =>
-  import("@openclinxr/ui-route-admin/recipe-graph").then((module) => ({ default: module.RecipeGraphRoute })),
-);
+const RecipeGraphRoute = lazy(() => import("@openclinxr/ui-route-admin/recipe-graph").then((m) => ({ default: m.RecipeGraphRoute })));
 
-const RecipeScenarioPickerRoute = lazy(() =>
-  import("@openclinxr/ui-route-admin/recipe-graph").then((module) => ({ default: module.RecipeScenarioPickerRoute })),
-);
-
-const RecipeChecklistRoute = lazy(() =>
-  import("@openclinxr/ui-route-admin/recipe-graph").then((module) => ({ default: module.RecipeChecklistRoute })),
-);
+const RecipeScenarioPickerRoute = lazy(() => import("@openclinxr/ui-route-admin/recipe-graph").then((m) => ({ default: m.RecipeScenarioPickerRoute })));
+const RecipeChecklistRoute = lazy(() => import("@openclinxr/ui-route-admin/recipe-graph").then((m) => ({ default: m.RecipeChecklistRoute })));
 
 type AdminAppProps = {
   router?: "browser" | "memory";
@@ -86,9 +79,7 @@ export function AdminApp({ router = "memory", initialPath = "/", controlPlaneCli
                   </Suspense>
                 } />
                 <Route path="/recipe/:scenarioId/check" element={
-                  <Suspense fallback={<div>Loading recipe…</div>}>
-                    <RecipeChecklistRoute />
-                  </Suspense>
+                  <Suspense fallback={<div>Loading recipe…</div>}><RecipeChecklistRoute /></Suspense>
                 } />
                 <Route path="/recipe/:scenarioId" element={
                   <Suspense fallback={<div>Loading recipe graph…</div>}>
