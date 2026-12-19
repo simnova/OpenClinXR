@@ -8,6 +8,7 @@
 import { authoredContentIdentity, authoredContentIdentityFromEvidenceRefs as domainAuthoredContentIdentityFromEvidenceRefs } from "@openclinxr/domain";
 import { Alert, Button, Collapse, Input, Space, Tag, Typography } from "antd";
 import { type ReactElement, useCallback, useEffect, useState } from "react";
+import { formatPlainLabel } from "./formatters.js";
 import type {
   AdminScenario,
   AdminScenarioReviewDecision,
@@ -26,13 +27,6 @@ export {
   SCENARIO_REVIEW_UNMADE_DECISION_DISPLAY,
   type ScenarioReviewDimension,
 } from "./scenario-review-gate-constants.js";
-
-const DIMENSION_LABELS: Record<ScenarioReviewDimension, string> = {
-  clinical: "Clinical",
-  psychometric: "Psychometric",
-  legal: "Legal",
-  simulationQa: "Simulation QA",
-};
 
 const DIMENSION_GUIDANCE: Record<ScenarioReviewDimension, string> = {
   clinical:
@@ -60,6 +54,7 @@ export type ScenarioReviewGatePanelProps = {
     version: number;
   }) => Promise<AdminScenarioReviewDecision[]>;
   onScenarioUpdated?: (scenario: AdminScenarioReviewResult) => void;
+  decisionFormsDisabledReason?: string;
 };
 
 type FormState = Record<ScenarioReviewDimension, { rationale: string; decision: "APPROVED" | "CHANGES_REQUESTED" }>;
@@ -91,9 +86,10 @@ export const AUTHORED_CONTENT_IDENTITY_OMITTED_ROOT_KEYS = ["review", "status"] 
 export const AUTHORED_CONTENT_IDENTITY_OMITTED_NESTED_KEYS = ["__typename"] as const;
 
 /**
- * Canonical hash of the complete scenario minus documented non-authored/transient keys.
- * One shared function (`@openclinxr/domain`); the panel prefers the
- * server-issued identity and uses this only as a payload fallback.
+ * Canonical hash of a complete scenario. Exported for callers and tests
+ * that hold the complete persisted content (UI apps may not import the
+ * domain root). The panel below must not use this as a fallback for a
+ * GraphQL payload: only the server-issued identity counts there.
  */
 export function authoredScenarioContentIdentity(scenario: AdminScenario): string {
   return authoredContentIdentity(scenario);
@@ -108,7 +104,7 @@ export function resolveScenarioReviewGateDisplay(input: {
   reviewLabel: string;
   scenarioId: string;
   version: number;
-  currentAuthoredContentIdentity: string;
+  currentAuthoredContentIdentity: string | undefined;
   history: AdminScenarioReviewDecision[] | null;
   boundAuthoredContentIdentity?: string;
 }): string {
@@ -166,6 +162,7 @@ export function ScenarioReviewGatePanel({
   submitScenarioReview,
   listScenarioReviewDecisions,
   onScenarioUpdated,
+  decisionFormsDisabledReason,
 }: ScenarioReviewGatePanelProps): ReactElement {
   const [form, setForm] = useState<FormState>(emptyForm);
   const [saveState, setSaveState] = useState<SaveState>({ status: "idle" });
@@ -177,15 +174,20 @@ export function ScenarioReviewGatePanel({
     values: Partial<Record<ScenarioReviewDimension, string>>;
   }>({ key: scenarioIdentityKey, values: {} });
   // The server issues the identity of the exact persisted version on the
-  // scenario itself; prefer it. The locally computed hash remains the
-  // fallback for payloads that carry no server identity.
+  // scenario itself. There is no local hash fallback: hashing the GraphQL
+  // copy would disagree with the server hash of the complete case.
   const serverAuthoredContentIdentity = (
     scenario as unknown as { authoredContentIdentity?: string | null }
   ).authoredContentIdentity;
   const currentAuthoredContentIdentity =
     typeof serverAuthoredContentIdentity === "string" && serverAuthoredContentIdentity.length > 0
       ? serverAuthoredContentIdentity
-      : authoredScenarioContentIdentity(scenario);
+      : undefined;
+  const formsDisabledReason = decisionFormsDisabledReason
+    ?? (currentAuthoredContentIdentity === undefined
+      ? "No server identity for this case, so decisions cannot be recorded."
+      : undefined);
+  const decisionFormsDisabled = formsDisabledReason !== undefined;
   const boundValues = boundIdentities.key === scenarioIdentityKey ? boundIdentities.values : {};
 
   const gateDisplayFor = (dimension: ScenarioReviewDimension): string => {
@@ -251,9 +253,12 @@ export function ScenarioReviewGatePanel({
           continue;
         }
         const latest = matching[matching.length - 1];
-        nextValues[dimension] =
+        const boundIdentity =
           (latest === undefined ? undefined : authoredContentIdentityFromEvidenceRefs(latest.evidenceRefs)) ??
           currentAuthoredContentIdentity;
+        if (boundIdentity !== undefined) {
+          nextValues[dimension] = boundIdentity;
+        }
         changed = true;
       }
       if (!changed) {
@@ -264,6 +269,10 @@ export function ScenarioReviewGatePanel({
   }, [history, scenario.scenarioId, scenario.version, scenarioIdentityKey, currentAuthoredContentIdentity]);
 
   const recordDecision = async (dimension: ScenarioReviewDimension) => {
+    const identity = currentAuthoredContentIdentity;
+    if (formsDisabledReason !== undefined || identity === undefined) {
+      return;
+    }
     const rationale = form[dimension].rationale.trim();
     if (rationale.length === 0) {
       setSaveState({ status: "error", message: "Rationale (required) must not be empty." });
@@ -275,7 +284,7 @@ export function ScenarioReviewGatePanel({
       // evidenceRefs required by API; optional for the human — supply a local procedural ref when empty.
       const evidenceRefs = [
         `evidence:local-admin:${scenario.scenarioId}:${dimension}`,
-        `${AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX}${currentAuthoredContentIdentity}`,
+        `${AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX}${identity}`,
       ];
       const nextScenario = await submitScenarioReview({
         scenarioId: scenario.scenarioId,
@@ -290,7 +299,7 @@ export function ScenarioReviewGatePanel({
         key: scenarioIdentityKey,
         values: {
           ...(current.key === scenarioIdentityKey ? current.values : {}),
-          [dimension]: currentAuthoredContentIdentity,
+          [dimension]: identity,
         },
       }));
       onScenarioUpdated?.(nextScenario);
@@ -308,6 +317,47 @@ export function ScenarioReviewGatePanel({
     }
   };
 
+  const matchingHistoryFor = (dimension: ScenarioReviewDimension): AdminScenarioReviewDecision[] =>
+    history === null
+      ? []
+      : history.filter(
+          (record) =>
+            record.scenarioId === scenario.scenarioId
+            && record.version === scenario.version
+            && record.reviewerRole === dimension,
+        );
+  const hasStaleGate = SCENARIO_REVIEW_RECORDABLE_DIMENSIONS.some(
+    (dimension) => gateDisplayFor(dimension) === SCENARIO_REVIEW_STALE_DECISION_DISPLAY,
+  );
+  const hasRecordWithDifferentIdentity = history !== null
+    && currentAuthoredContentIdentity !== undefined
+    && SCENARIO_REVIEW_RECORDABLE_DIMENSIONS.some((dimension) => {
+      const matching = matchingHistoryFor(dimension);
+      const latest = matching[matching.length - 1];
+      if (latest === undefined) return false;
+      const bound = authoredContentIdentityFromEvidenceRefs(latest.evidenceRefs) ?? boundValues[dimension];
+      return bound !== undefined && bound !== currentAuthoredContentIdentity;
+    });
+  const hasApprovedLabelWithoutRecord = history !== null
+    && SCENARIO_REVIEW_RECORDABLE_DIMENSIONS.some(
+      (dimension) => scenario.review[dimension] === "approved" && matchingHistoryFor(dimension).length === 0,
+    );
+  const staleNotice = !hasStaleGate || history === null
+    ? null
+    : hasRecordWithDifferentIdentity
+      ? {
+          title: "Prior faculty approvals are stale",
+          description:
+            "The case was edited after these decisions were recorded, so they no longer count for the edited case. Record each decision again; unchanged labels are not a reapproval.",
+        }
+      : hasApprovedLabelWithoutRecord
+        ? {
+            title: "Approvals have no recorded decision",
+            description:
+              "These approvals came with the built-in case and have no recorded decision. Record each decision before learners practise with it.",
+          }
+        : null;
+
   return (
     <section className="workbench-panel" aria-label="Scenario review decision panel">
       <Typography.Title level={4}>Scenario review decisions</Typography.Title>
@@ -322,19 +372,17 @@ export function ScenarioReviewGatePanel({
           const display = gateDisplayFor(dimension);
           return (
             <Tag key={dimension} color={gateColor(display)}>
-              {`${dimension}: ${display}`}
+              {`${formatPlainLabel(dimension)}: ${display}`}
             </Tag>
           );
         })}
       </div>
 
-      {SCENARIO_REVIEW_RECORDABLE_DIMENSIONS.some(
-        (dimension) => gateDisplayFor(dimension) === SCENARIO_REVIEW_STALE_DECISION_DISPLAY,
-      ) ? (
+      {staleNotice !== null ? (
         <Alert
           type="warning"
-          title="Prior faculty approvals are stale"
-          description="The case was edited after these decisions were recorded, so they no longer count for the edited case. Record each decision again; unchanged labels are not a reapproval."
+          title={staleNotice.title}
+          description={staleNotice.description}
           showIcon
         />
       ) : null}
@@ -352,7 +400,7 @@ export function ScenarioReviewGatePanel({
         <Alert
           type="success"
           title="Review decision recorded"
-          description={`${saveState.dimension} gate updated`}
+          description={`${formatPlainLabel(saveState.dimension)} gate updated`}
           showIcon
         />
       ) : null}
@@ -370,7 +418,7 @@ export function ScenarioReviewGatePanel({
             key: dimension,
             label: (
               <span>
-                <Typography.Text strong>{`${DIMENSION_LABELS[dimension]} decision`}</Typography.Text>
+                <Typography.Text strong>{`${formatPlainLabel(dimension)} decision`}</Typography.Text>
                 <Typography.Text type="secondary" style={{ display: "block" }}>
                   {DIMENSION_GUIDANCE[dimension]}
                 </Typography.Text>
@@ -379,11 +427,16 @@ export function ScenarioReviewGatePanel({
             children: (
             <div
               className="scenario-review-gate-form"
-              aria-label={`${DIMENSION_LABELS[dimension]} review dimension`}
+              aria-label={`${formatPlainLabel(dimension)} review dimension`}
             >
+              {formsDisabledReason !== undefined ? (
+                <Typography.Text type="danger" style={{ display: "block" }}>
+                  {formsDisabledReason}
+                </Typography.Text>
+              ) : null}
               <Space wrap align="start" style={{ width: "100%", justifyContent: "space-between" }}>
                 <div>
-                  <Typography.Text strong>{`Record ${DIMENSION_LABELS[dimension].toLowerCase()} decision`}</Typography.Text>
+                  <Typography.Text strong>{`Record ${formatPlainLabel(dimension).toLowerCase()} decision`}</Typography.Text>
                   <Typography.Text type="secondary" style={{ display: "block" }}>
                     {`Current: ${display}`}
                   </Typography.Text>
@@ -391,6 +444,7 @@ export function ScenarioReviewGatePanel({
                 <Space>
                   <Button
                     size="small"
+                    disabled={decisionFormsDisabled}
                     type={form[dimension].decision === "APPROVED" ? "primary" : "default"}
                     onClick={() =>
                       setForm((current) => ({
@@ -403,6 +457,7 @@ export function ScenarioReviewGatePanel({
                   </Button>
                   <Button
                     size="small"
+                    disabled={decisionFormsDisabled}
                     danger={form[dimension].decision === "CHANGES_REQUESTED"}
                     type={form[dimension].decision === "CHANGES_REQUESTED" ? "primary" : "default"}
                     onClick={() =>
@@ -418,7 +473,8 @@ export function ScenarioReviewGatePanel({
               </Space>
               <Typography.Text type="secondary">Rationale (required)</Typography.Text>
               <Input.TextArea
-                aria-label={`${DIMENSION_LABELS[dimension]} rationale`}
+                aria-label={`${formatPlainLabel(dimension)} rationale`}
+                disabled={decisionFormsDisabled}
                 rows={2}
                 value={form[dimension].rationale}
                 placeholder="Rationale (required)"
@@ -432,11 +488,11 @@ export function ScenarioReviewGatePanel({
               <Button
                 type="primary"
                 loading={saving}
-                disabled={form[dimension].rationale.trim().length === 0}
+                disabled={decisionFormsDisabled || form[dimension].rationale.trim().length === 0}
                 onClick={() => void recordDecision(dimension)}
-                aria-label={`Submit ${DIMENSION_LABELS[dimension].toLowerCase()} decision`}
+                aria-label={`Submit ${formatPlainLabel(dimension).toLowerCase()} decision`}
               >
-                {`Submit ${DIMENSION_LABELS[dimension].toLowerCase()} decision`}
+                {`Submit ${formatPlainLabel(dimension).toLowerCase()} decision`}
               </Button>
             </div>
             ),
@@ -460,7 +516,7 @@ export function ScenarioReviewGatePanel({
             {history.map((record) => (
               <li key={`${record.reviewerRole}-${record.reviewerId}-${record.reviewedAt}`}>
                 <Typography.Text>
-                  {`${record.reviewerRole}: ${record.decision} — ${record.comments}`}
+                  {`${formatPlainLabel(record.reviewerRole)}: ${record.decision} — ${record.comments}`}
                 </Typography.Text>
                 <Typography.Text type="secondary">
                   {`${record.reviewerId} · ${record.reviewedAt}`}

@@ -47,7 +47,7 @@ const approvedReview = {
 } as const;
 
 function makeScenario(overrides: Partial<AdminScenario> = {}): AdminScenario {
-  return {
+  const base = {
     scenarioId: "peds_asthma_parent_anxiety_v1",
     version: 1,
     title: "Pediatric Asthma With Parent Anxiety",
@@ -67,6 +67,11 @@ function makeScenario(overrides: Partial<AdminScenario> = {}): AdminScenario {
     assetNeeds: [],
     ...overrides,
   } as unknown as AdminScenario;
+  // The panel uses only the server-issued identity; a real listing would
+  // carry the identity computed from exactly this content.
+  const authoredContentIdentity = (overrides as { authoredContentIdentity?: string }).authoredContentIdentity
+    ?? authoredScenarioContentIdentity(base);
+  return { ...base, authoredContentIdentity } as unknown as AdminScenario;
 }
 
 function approvedHistory(scenario: AdminScenario, identity?: string): AdminScenarioReviewDecision[] {
@@ -253,7 +258,7 @@ describe("the scenario edit invalidates stale faculty approval", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("clinical: approved")).toBeInTheDocument();
+      expect(screen.getByText("Clinical: approved")).toBeInTheDocument();
     });
 
     rerender(
@@ -265,15 +270,22 @@ describe("the scenario edit invalidates stale faculty approval", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("clinical: stale")).toBeInTheDocument();
-      expect(screen.getByText("psychometric: stale")).toBeInTheDocument();
-      expect(screen.getByText("legal: stale")).toBeInTheDocument();
-      expect(screen.getByText("simulationQa: stale")).toBeInTheDocument();
+      expect(screen.getByText("Clinical: stale")).toBeInTheDocument();
+      expect(screen.getByText("Psychometric: stale")).toBeInTheDocument();
+      expect(screen.getByText("Legal: stale")).toBeInTheDocument();
+      expect(screen.getByText("Simulation QA: stale")).toBeInTheDocument();
     });
     expect(screen.getByLabelText("Ready for learners to practice with")).toHaveTextContent(
       "Ready for learners to practice with: not yet — stale or pending decisions must be recorded again first.",
     );
-    expect(screen.getByText("Prior faculty approvals are stale")).toBeInTheDocument();
+    // No decision records exist for v2 and the gates carry approved labels,
+    // so the notice is the built-in wording, not an edited-after claim.
+    expect(
+      screen.getByText(
+        "These approvals came with the built-in case and have no recorded decision. Record each decision before learners practise with it.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/The case was edited after these decisions were recorded/)).not.toBeInTheDocument();
   });
 
   it("requires a new explicit per-dimension decision after authored content edits; labels alone do not reapprove", async () => {
@@ -301,7 +313,7 @@ describe("the scenario edit invalidates stale faculty approval", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("clinical: approved")).toBeInTheDocument();
+      expect(screen.getByText("Clinical: approved")).toBeInTheDocument();
     });
 
     rerender(
@@ -313,11 +325,12 @@ describe("the scenario edit invalidates stale faculty approval", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("clinical: stale")).toBeInTheDocument();
+      expect(screen.getByText("Clinical: stale")).toBeInTheDocument();
     });
     expect(screen.getByLabelText("Ready for learners to practice with")).toHaveTextContent(
       "Ready for learners to practice with: not yet — stale or pending decisions must be recorded again first.",
     );
+    expect(screen.getByText(/The case was edited after these decisions were recorded/)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Clinical rationale"), {
       target: { value: "Re-reviewed edited stem for local formative only." },
@@ -338,9 +351,9 @@ describe("the scenario edit invalidates stale faculty approval", () => {
       );
     });
 
-    expect(screen.getByText("psychometric: stale")).toBeInTheDocument();
-    expect(screen.getByText("legal: stale")).toBeInTheDocument();
-    expect(screen.getByText("simulationQa: stale")).toBeInTheDocument();
+    expect(screen.getByText("Psychometric: stale")).toBeInTheDocument();
+    expect(screen.getByText("Legal: stale")).toBeInTheDocument();
+    expect(screen.getByText("Simulation QA: stale")).toBeInTheDocument();
     expect(screen.getByLabelText("Ready for learners to practice with")).toHaveTextContent(
       "Ready for learners to practice with: not yet — stale or pending decisions must be recorded again first.",
     );

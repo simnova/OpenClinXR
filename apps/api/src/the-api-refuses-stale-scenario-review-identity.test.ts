@@ -156,6 +156,32 @@ describe("the API refuses stale scenario review identity", () => {
     expect(authoredScenarioContentIdentity(base)).toBe(authoredScenarioContentIdentity(reordered));
   });
 
+  it("drops unread root fields from the listing while the issued identity still covers them", () => {
+    const withUnreadFields = {
+      ...draftScenario(),
+      emotionPolicy: { baseline: "anxious", upperBound: "concerned", lowerBound: "neutral", transitions: [] },
+      equipmentDecisions: { intentionallyAbsentEquipmentIds: ["ct_scanner"] },
+      fixtureSlotPlacements: { patient_chair: { x: 0.25, y: 0, z: -0.85 } },
+      startingRequirements: [{ requirementId: "req_1" }],
+    } as unknown as Scenario;
+    const editedStarting = {
+      ...withUnreadFields,
+      startingRequirements: [{ requirementId: "req_2" }],
+    } as unknown as Scenario;
+
+    const listed = toAdminGraphqlScenario(withUnreadFields) as unknown as Record<string, unknown>;
+    expect(listed).not.toHaveProperty("emotionPolicy");
+    expect(listed).not.toHaveProperty("equipmentDecisions");
+    expect(listed).not.toHaveProperty("fixtureSlotPlacements");
+    expect(listed).not.toHaveProperty("startingRequirements");
+    // Identity is computed from the complete persisted case, not the copy.
+    expect(listed["authoredContentIdentity"]).toBe(authoredScenarioContentIdentity(withUnreadFields));
+    expect(listed["authoredContentIdentity"]).not.toBe(authoredScenarioContentIdentity(editedStarting));
+    expect(
+      (toAdminGraphqlScenario(editedStarting) as unknown as Record<string, unknown>)["authoredContentIdentity"],
+    ).not.toBe(listed["authoredContentIdentity"]);
+  });
+
   it("records an approval bound to the current listing identity", async () => {
     const sink = memorySink();
     const app = createApiApp(undefined, sink);

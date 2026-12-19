@@ -126,12 +126,11 @@ export function toAdminGraphqlScenario(scenario: Scenario): AdminGraphqlScenario
     equipment: [...(scenario.equipment ?? [])],
     assetNeeds: [...(scenario.assetNeeds ?? [])],
     ...(scenario.environment === undefined ? {} : { environment: scenario.environment }),
-    ...(scenario.emotionPolicy === undefined ? {} : { emotionPolicy: scenario.emotionPolicy }),
-    ...(scenario.equipmentDecisions === undefined ? {} : { equipmentDecisions: scenario.equipmentDecisions }),
-    ...(scenario.fixtureSlotPlacements === undefined
-      ? {}
-      : { fixtureSlotPlacements: scenario.fixtureSlotPlacements }),
-    ...(scenario.startingRequirements === undefined ? {} : { startingRequirements: scenario.startingRequirements }),
+    // emotionPolicy, equipmentDecisions, fixtureSlotPlacements and
+    // startingRequirements are intentionally not copied: no GraphQL field
+    // on this shape selects them and nothing reads them from the listing
+    // copy. The identity above is still computed from the complete
+    // persisted scenario, so edits to those fields still move it.
   };
   return admin as unknown as AdminGraphqlScenario;
 }

@@ -1,10 +1,11 @@
 import { createContext, useContext, type ReactElement, useEffect, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
-import { Alert, Space, Spin, Tag, Typography } from "antd";
+import { Alert, Button, Space, Spin, Tag, Typography } from "antd";
 import type { AdminControlPlaneClient, AdminFacultyScenarioCase, AdminScenarioDetail, AdminScenarioPublicationReadiness } from "./admin-review-types.js";
 import {
   countActorCommunicationProfiles,
   formatActorCommunicationProfileCoverage,
+  formatPlainLabel,
   formatScenarioGovernanceNotice,
 } from "./formatters.js";
 import {
@@ -13,13 +14,21 @@ import {
 import { ReadinessMetric } from "./status-view-model.js";
 import { ScenarioReviewGatePanel } from "./scenario-review-gate-panel.js";
 
+export type FacultyCaseLoadError = {
+  title: string;
+  description?: string;
+  forbidden: boolean;
+  reason: string;
+};
+
 export type ScenarioDetailWorkbenchState =
   | { status: "loading" }
   | { status: "error"; message: string }
   | {
       status: "ready";
       detail: AdminScenarioDetail;
-      facultyCase?: AdminFacultyScenarioCase | null;
+      facultyCase?: AdminFacultyScenarioCase;
+      facultyCaseError?: FacultyCaseLoadError;
       publicationReadiness?: AdminScenarioPublicationReadiness;
     };
 
@@ -79,11 +88,25 @@ function formatAtSecond(atSecond: number): string {
   return `At ${atSecond} seconds`;
 }
 
-function ageFromTitle(title: string): number | undefined {
-  const match = /(\d+)[- ]year[- ]old/i.exec(title);
-  if (!match?.[1]) return undefined;
-  const age = Number.parseInt(match[1], 10);
-  return Number.isFinite(age) ? age : undefined;
+const FACULTY_ONLY_MESSAGE = "Only faculty reviewers can read the full case.";
+const FACULTY_UNREADABLE_REASON = "The full case could not be read, so decisions cannot be recorded.";
+
+function isFacultyForbidden(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /403|forbidden|faculty_role_required/i.test(message);
+}
+
+function facultyCaseLoadError(error: unknown): FacultyCaseLoadError {
+  if (isFacultyForbidden(error)) {
+    return { title: FACULTY_ONLY_MESSAGE, forbidden: true, reason: FACULTY_ONLY_MESSAGE };
+  }
+  const detail = error instanceof Error ? error.message : undefined;
+  return {
+    title: "The full case could not be read",
+    ...(detail === undefined ? {} : { description: detail }),
+    forbidden: false,
+    reason: FACULTY_UNREADABLE_REASON,
+  };
 }
 
 function NotWrittenYet(): ReactElement {
@@ -122,46 +145,71 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const version = Number.parseInt(searchParams.get("version") ?? "1", 10);
+  const [facultyReloadCount, setFacultyReloadCount] = useState(0);
 
   useEffect(() => {
     let active = true;
 
     const requestedVersion = Number.isFinite(version) ? version : 1;
     // The complete case (opening words, hidden facts, rubric, schedule,
-    // touch responses) comes only from the faculty-gated query. Clients
-    // without it — and identities it refuses — leave those parts unwritten
-    // here rather than failing the whole detail page.
-    const facultyCasePromise = typeof controlPlaneClient.getFacultyScenarioCase === "function"
-      ? controlPlaneClient.getFacultyScenarioCase({ scenarioId, version: requestedVersion }).catch(() => null)
-      : Promise.resolve(null);
-
-    Promise.all([
-      controlPlaneClient.getScenarioDetail({ scenarioId, version: requestedVersion }),
-      facultyCasePromise,
-      scenarioId === "ed_chest_pain_priority_v1"
-        ? controlPlaneClient.getEdChestPainPublicationReadiness({ targetUse: "local_formative", reviewerEvidence: [] }).catch(() => undefined)
-        : Promise.resolve(undefined),
-    ])
-      .then(([detail, facultyScenarioCase, fetchedPublicationReadiness]) => {
+    // touch responses) comes only from the faculty-gated query. If it does
+    // not load — network error, refusal, null, or an identity that differs
+    // from the detail payload — the page says so in "The case" and the
+    // decision forms stay disabled. A reviewer must never approve content
+    // the page did not load, and unread parts never read as unwritten.
+    void (async () => {
+      try {
+        const detail = await controlPlaneClient.getScenarioDetail({ scenarioId, version: requestedVersion });
+        let loadedFacultyCase: AdminFacultyScenarioCase | undefined;
+        let loadError: FacultyCaseLoadError | undefined;
+        if (typeof controlPlaneClient.getFacultyScenarioCase !== "function") {
+          loadError = facultyCaseLoadError(new Error("FacultyScenarioCase is not available in this client"));
+        } else {
+          try {
+            const facultyScenarioCase = await controlPlaneClient.getFacultyScenarioCase({ scenarioId, version: requestedVersion });
+            if (facultyScenarioCase === null || facultyScenarioCase === undefined) {
+              loadError = facultyCaseLoadError(new Error("FacultyScenarioCase returned no case"));
+            } else if (
+              detail.scenario !== null
+              && detail.scenario !== undefined
+              && facultyScenarioCase.authoredContentIdentity !== detail.scenario.authoredContentIdentity
+            ) {
+              loadError = {
+                title: "The full case does not match this case",
+                description: "The full case returned for this page has a different identity from the case on this page, so decisions cannot be recorded until it can be read again.",
+                forbidden: false,
+                reason: "The full case does not match this case, so decisions cannot be recorded.",
+              };
+            } else {
+              loadedFacultyCase = facultyScenarioCase;
+            }
+          } catch (error: unknown) {
+            loadError = facultyCaseLoadError(error);
+          }
+        }
+        const fetchedPublicationReadiness = scenarioId === "ed_chest_pain_priority_v1"
+          ? await controlPlaneClient.getEdChestPainPublicationReadiness({ targetUse: "local_formative", reviewerEvidence: [] }).catch(() => undefined)
+          : undefined;
         if (active) {
           setState({
             status: "ready",
             detail,
-            ...(facultyScenarioCase ? { facultyCase: facultyScenarioCase } : {}),
+            ...(loadedFacultyCase !== undefined ? { facultyCase: loadedFacultyCase } : {}),
+            ...(loadError !== undefined ? { facultyCaseError: loadError } : {}),
             ...(fetchedPublicationReadiness ? { publicationReadiness: fetchedPublicationReadiness } : {}),
           });
         }
-      })
-      .catch((error: unknown) => {
+      } catch (error: unknown) {
         if (active) {
           setState({ status: "error", message: error instanceof Error ? error.message : "Unknown ScenarioDetail error" });
         }
-      });
+      }
+    })();
 
     return () => {
       active = false;
     };
-  }, [controlPlaneClient, scenarioId, version, setState]);
+  }, [controlPlaneClient, scenarioId, version, setState, facultyReloadCount]);
 
   // A link from the guided flow lands here at the top of "The case" (#faculty-review).
   useEffect(() => {
@@ -197,38 +245,28 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
   const { scenario, assetReadiness } = state.detail;
   const publicationReadiness = state.publicationReadiness;
   const productionReadinessLadder = assetReadiness.productionReadinessLadder;
-  // Explicit not-prepared state: no assets were prepared for this case, so
-  // there is no measured readiness to report (the API returns nulls, and
-  // older payloads without preparationStatus are read the same way).
-  const assetsNotPrepared =
-    assetReadiness.preparationStatus === "not_prepared"
-    || productionReadinessLadder === null
-    || productionReadinessLadder === undefined
-    || assetReadiness.devReady === null
-    || assetReadiness.devReady === undefined;
+  // preparationStatus alone decides whether assets were prepared. A
+  // prepared case whose ladder or blocker list is null has unreadable
+  // readiness — neither "not prepared" nor "no blockers".
+  const assetsNotPrepared = assetReadiness.preparationStatus !== "prepared";
+  const productionBlockersUnreadable = !assetsNotPrepared && assetReadiness.productionBlockedAssets == null;
+  const productionLadderUnreadable = !assetsNotPrepared && productionReadinessLadder == null;
+  const readinessCouldNotBeRead = productionBlockersUnreadable || productionLadderUnreadable;
   const blockedProductionAssetCount = productionReadinessLadder?.blockedAssetIds.length ?? 0;
   const productionLadderBlockerCount = productionReadinessLadder?.blockers.length ?? 0;
   const patientActor = scenario?.actors.find((actor) => actor.role === "patient");
-  const facultyCase = state.facultyCase ?? undefined;
-  // Complete-case actors when the faculty query answered; otherwise the
-  // ordinary detail actors (names/roles only — the rest reads as unwritten).
-  const caseActors = facultyCase?.actors ?? scenario?.actors.map((actor) => ({
-    actorId: actor.actorId,
-    role: actor.role,
-    displayName: actor.displayName,
-    demeanor: actor.demeanor ?? null,
-    age: null as number | null,
-    openingUtterance: null as string | null,
-    hiddenFacts: [] as string[],
-    touchResponses: [] as AdminFacultyScenarioCase["actors"][number]["touchResponses"],
-  }));
+  const facultyCase = state.facultyCase;
+  const facultyCaseError = state.facultyCaseError;
+  // Complete-case actors only when the faculty query actually answered.
+  // When it did not, "The case" shows the load error instead of these.
+  const caseActors = facultyCase?.actors;
   const casePatient = caseActors?.find((actor) => actor.role === "patient");
   const caseOthers = (caseActors ?? []).filter((actor) => actor.role !== "patient");
-  const patientAge = casePatient?.age ?? (scenario ? ageFromTitle(scenario.title) : undefined);
+  const patientAge = casePatient?.age ?? undefined;
   const touchLines = (caseActors ?? []).flatMap((actor) =>
     actor.touchResponses.map((touch) => ({
       key: `${actor.actorId}:${touch.region}:${touch.traceTag}`,
-      text: `${actor.role === "patient" ? "" : `${actor.displayName}: `}${touch.region.replaceAll("_", " ")} — “${touch.dialogueLine}”`,
+      text: `${actor.role === "patient" ? "" : `${actor.displayName}: `}${formatPlainLabel(touch.region)} — “${touch.dialogueLine}”`,
     })),
   );
   const statusLabel = (scenario?.status ?? "").toLowerCase().replaceAll("_", " ");
@@ -281,6 +319,19 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
           {`Status: ${statusLabel}, version ${scenario.version}.`}
         </Typography.Paragraph>
 
+        {facultyCaseError !== undefined ? (
+          <>
+            <Alert
+              type="error"
+              title={facultyCaseError.title}
+              {...(facultyCaseError.description === undefined ? {} : { description: facultyCaseError.description })}
+              showIcon
+            />
+            <Button onClick={() => setFacultyReloadCount((count) => count + 1)}>Try again</Button>
+          </>
+        ) : null}
+
+        {facultyCaseError === undefined ? (
         <div className="case-facts">
           <CaseFact label="Learning objectives">
             <StringListOrNotWritten items={scenario.clinicalObjectives} />
@@ -289,7 +340,7 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
           <CaseFact label="Patient">
             {casePatient ? (
               <Typography.Text>
-                {`${casePatient.displayName}${patientAge !== undefined ? `, age ${patientAge}` : ", age not written yet"}${casePatient.demeanor ? ` — ${casePatient.demeanor}` : ""}`}
+                {`${casePatient.displayName}${patientAge !== undefined ? `, age ${patientAge}` : ", age not given"}${casePatient.demeanor ? ` — ${casePatient.demeanor}` : ""}`}
               </Typography.Text>
             ) : (
               <NotWrittenYet />
@@ -316,13 +367,17 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
                 {caseOthers.map((actor) => (
                   <li key={actor.actorId}>
                     <Typography.Text strong>{`${actor.displayName} (${actor.role})`}</Typography.Text>
-                    {actor.demeanor ? <Typography.Text type="secondary">{` — ${actor.demeanor}`}</Typography.Text> : null}
-                    {actor.hiddenFacts.length > 0 ? (
-                      <span>
-                        <StringListOrNotWritten items={actor.hiddenFacts} />
-                        <Typography.Text type="secondary">Facts they tell only when asked (not shown to learners)</Typography.Text>
-                      </span>
-                    ) : null}
+                    <div>
+                      {actor.demeanor ? (
+                        <Typography.Text type="secondary">{actor.demeanor}</Typography.Text>
+                      ) : (
+                        <NotWrittenYet />
+                      )}
+                    </div>
+                    <Typography.Text type="secondary" style={{ display: "block" }}>
+                      Facts they tell only when asked (not shown to learners)
+                    </Typography.Text>
+                    <StringListOrNotWritten items={actor.hiddenFacts} />
                   </li>
                 ))}
               </ol>
@@ -346,7 +401,7 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
                   const actor = caseActors?.find((candidate) => candidate.actorId === event.actorId);
                   return (
                     <li key={event.eventId}>
-                      <Typography.Text>{`${formatAtSecond(event.atSecond)}: ${event.tag}${actor ? ` (${actor.displayName})` : ""}`}</Typography.Text>
+                      <Typography.Text>{`${formatAtSecond(event.atSecond)}: ${formatPlainLabel(event.tag)}${actor ? ` (${actor.displayName})` : ""}`}</Typography.Text>
                     </li>
                   );
                 })}
@@ -368,6 +423,7 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
             )}
           </CaseFact>
         </div>
+        ) : null}
 
         {assetsNotPrepared ? (
           <Typography.Paragraph>
@@ -376,11 +432,18 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
             now, and there is no measured asset readiness to report for this case.
           </Typography.Paragraph>
         ) : null}
-        <Typography.Paragraph>
-          What you should do: read the case, then record a decision for each of the four gates below (clinical,
-          psychometric, legal, simulation QA). Your decision binds to this exact saved version; if the case is
-          edited afterwards, a decision recorded for the earlier version no longer counts for the edited case.
-        </Typography.Paragraph>
+        {readinessCouldNotBeRead ? (
+          <Typography.Paragraph>Readiness could not be read.</Typography.Paragraph>
+        ) : null}
+        {facultyCaseError !== undefined ? (
+          <Typography.Paragraph>{facultyCaseError.reason}</Typography.Paragraph>
+        ) : (
+          <Typography.Paragraph>
+            What you should do: read the case, then record a decision for each of the four gates below (clinical,
+            psychometric, legal, simulation QA). Your decision binds to this exact saved version; if the case is
+            edited afterwards, a decision recorded for the earlier version no longer counts for the edited case.
+          </Typography.Paragraph>
+        )}
       </section>
 
       <Alert
@@ -392,6 +455,7 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
 
       <ScenarioReviewGatePanel
         scenario={scenario}
+        {...(facultyCaseError !== undefined ? { decisionFormsDisabledReason: facultyCaseError.reason } : {})}
         submitScenarioReview={(input) => controlPlaneClient.submitScenarioReview(input)}
         listScenarioReviewDecisions={(input) => controlPlaneClient.listScenarioReviewDecisions(input)}
         onScenarioUpdated={(nextScenario) => {
@@ -414,12 +478,14 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
           detail={
             assetsNotPrepared
               ? "assets not prepared yet"
-              : `${assetReadiness.productionBlockedAssets?.length ?? 0} production blockers`
+              : productionBlockersUnreadable
+                ? "Readiness could not be read"
+                : `${assetReadiness.productionBlockedAssets?.length ?? 0} production blockers`
           }
         />
         <ReadinessMetric
-          label={assetsNotPrepared ? "Assets not prepared yet" : `${productionReadinessLadder?.assetCount ?? 0} release-ladder assets`}
-          detail={assetsNotPrepared ? "patient and room not prepared yet" : `${blockedProductionAssetCount} blocked for release`}
+          label={assetsNotPrepared ? "Assets not prepared yet" : productionLadderUnreadable ? "Readiness could not be read" : `${productionReadinessLadder?.assetCount ?? 0} release-ladder assets`}
+          detail={assetsNotPrepared ? "patient and room not prepared yet" : productionLadderUnreadable ? "Readiness could not be read" : `${blockedProductionAssetCount} blocked for release`}
         />
         <ReadinessMetric label={scenario.environment?.name ?? "Environment pending"} detail={`${scenario.equipment.length} equipment items`} />
       </div>
@@ -489,7 +555,7 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
               </Tag>
               <Tag color="blue">{publicationReadiness.blockerVisibility.recommendedNextAction}</Tag>
             </div>
-            <Typography.Text type="secondary">{`Gate statuses: ${publicationReadiness.gateResults.map((gate) => `${gate.gate}:${gate.status}`).join(", ")}`}</Typography.Text>
+            <Typography.Text type="secondary">{`Gate statuses: ${publicationReadiness.gateResults.map((gate) => `${formatPlainLabel(gate.gate)}: ${gate.status}`).join(", ")}`}</Typography.Text>
             <Typography.Text type="secondary">{`Missing reviewer roles: ${publicationReadiness.missingReviewerRoles.join(", ") || "none"}`}</Typography.Text>
             <Typography.Text type="secondary">{`Blocker IDs: ${publicationReadiness.blockerVisibility.blockerIds.join(", ") || "none"}`}</Typography.Text>
             <Typography.Text type="secondary">{`Warning IDs: ${publicationReadiness.blockerVisibility.warningIds.join(", ") || "none"}`}</Typography.Text>
@@ -519,6 +585,8 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
                 show. This does not block faculty review of the case content.
               </Typography.Paragraph>
             </>
+          ) : productionBlockersUnreadable ? (
+            <Typography.Paragraph>Readiness could not be read.</Typography.Paragraph>
           ) : (assetReadiness.productionBlockedAssets?.length ?? 0) === 0 ? (
             <Typography.Paragraph className="empty-panel-note">No production blockers recorded.</Typography.Paragraph>
           ) : (
@@ -535,7 +603,7 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
 
         <section className="workbench-panel" aria-label="Scenario production readiness ladder">
           <Typography.Title level={4}>Production Readiness Ladder</Typography.Title>
-          {assetsNotPrepared || !productionReadinessLadder ? (
+          {assetsNotPrepared ? (
             <>
               <Typography.Paragraph>Assets not prepared yet.</Typography.Paragraph>
               <Typography.Paragraph type="secondary">
@@ -543,6 +611,8 @@ export function ScenarioDetailWorkbenchUI(): ReactElement {
                 there is no production readiness ladder to report.
               </Typography.Paragraph>
             </>
+          ) : productionLadderUnreadable || !productionReadinessLadder ? (
+            <Typography.Paragraph>Readiness could not be read.</Typography.Paragraph>
           ) : (
             <>
           <Typography.Paragraph>{`${productionReadinessLadder.assetCount} station assets in ladder; ${productionLadderBlockerCount} evidence blockers remain.`}</Typography.Paragraph>

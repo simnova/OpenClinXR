@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { AdminControlPlaneClient } from "./admin-review-types.js";
@@ -81,6 +81,7 @@ function facultyCase() {
         hiddenFacts: ["She stopped her preventer inhaler two weeks ago."],
         touchResponses: [
           { region: "chest_R", responseKind: "guarding", emotion: "pain", dialogueLine: "Careful — that side is tight.", traceTag: "clinical_touch_guard_chest_r" },
+          { region: "abdomen_rlq", responseKind: "guarding", emotion: "pain", dialogueLine: "Ow — do not press there.", traceTag: "clinical_touch_guard_abdomen_rlq" },
         ],
       },
       {
@@ -111,6 +112,41 @@ function fakeClient() {
     submitScenarioReview: vi.fn(async () => notPreparedDetail().scenario),
     getEdChestPainPublicationReadiness: vi.fn(async () => undefined),
   } as unknown as AdminControlPlaneClient;
+}
+
+function renderDetail(client: AdminControlPlaneClient, scenarioId: string = FRESH_ID) {
+  return render(
+    <MemoryRouter initialEntries={[`/scenarios/${scenarioId}?version=1#faculty-review`]}>
+      <Routes>
+        <Route
+          path="/scenarios/:scenarioId"
+          element={
+            <ScenarioDetailWorkbenchProvider controlPlaneClient={client}>
+              <ScenarioDetailWorkbenchUI />
+            </ScenarioDetailWorkbenchProvider>
+          }
+        />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+function clientWithFaculty(
+  getFacultyScenarioCase: AdminControlPlaneClient["getFacultyScenarioCase"],
+  detail: () => unknown = notPreparedDetail,
+  submitScenarioReview?: AdminControlPlaneClient["submitScenarioReview"],
+) {
+  return {
+    getScenarioDetail: vi.fn(async () => detail()),
+    getFacultyScenarioCase,
+    listScenarioReviewDecisions: vi.fn(async () => []),
+    submitScenarioReview: submitScenarioReview ?? (vi.fn(async () => notPreparedDetail().scenario) as unknown as AdminControlPlaneClient["submitScenarioReview"]),
+    getEdChestPainPublicationReadiness: vi.fn(async () => undefined),
+  } as unknown as AdminControlPlaneClient;
+}
+
+function openGate(dimensionLabel: string) {
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(`${dimensionLabel} decision`) }));
 }
 
 describe("ScenarioDetailWorkbenchUI for a newly saved case", () => {
@@ -180,8 +216,12 @@ describe("ScenarioDetailWorkbenchUI for a newly saved case", () => {
     expect(within(theCase).getByText(/She has already called for a nebuliser/)).toBeInTheDocument();
     expect(within(theCase).getByText(/peak flow meter/)).toBeInTheDocument();
     expect(within(theCase).getByText(/Recognise severe asthma/)).toBeInTheDocument();
-    expect(within(theCase).getByText(/vitals_review/)).toBeInTheDocument();
+    expect(within(theCase).getByText(/Vitals review/)).toBeInTheDocument();
+    expect(within(theCase).queryByText(/vitals_review/)).not.toBeInTheDocument();
     expect(within(theCase).getByText(/Careful — that side is tight/)).toBeInTheDocument();
+    expect(within(theCase).getByText(/chest, right/)).toBeInTheDocument();
+    expect(within(theCase).getByText(/abdomen, lower right/)).toBeInTheDocument();
+    expect(within(theCase).queryByText(/abdomen rlq/)).not.toBeInTheDocument();
     expect(within(theCase).getByText(/What you should do:/)).toBeInTheDocument();
     expect(screen.getAllByText(/draft/i).length).toBeGreaterThan(0);
     // No prepared assets exist for this case: plain words, not invented readiness.
@@ -202,5 +242,169 @@ describe("ScenarioDetailWorkbenchUI for a newly saved case", () => {
     expect(technical?.querySelector("summary")?.textContent).toContain("Technical details");
     expect(technical?.hasAttribute("open")).toBe(false);
     expect(within(technical as HTMLElement).getByText("Asset Needs")).toBeInTheDocument();
+  });
+
+  it("shows a clear error with Try again and disables every decision form when the full case fails to load", async () => {
+    const submitScenarioReview = vi.fn(async () => notPreparedDetail().scenario);
+    renderDetail(clientWithFaculty(
+      vi.fn(async () => { throw new Error("network down"); }),
+      notPreparedDetail,
+      submitScenarioReview as never,
+    ));
+
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
+    const theCase = screen.getByLabelText("The case");
+    expect(within(theCase).getAllByText(/full case could not be read/i).length).toBeGreaterThan(0);
+    expect(within(theCase).queryByText(/Not written yet/)).not.toBeInTheDocument();
+
+    openGate("Psychometric");
+    openGate("Legal");
+    openGate("Simulation QA");
+    for (const [formLabel, rationaleLabel] of [
+      ["Clinical", "Clinical rationale"],
+      ["Psychometric", "Psychometric rationale"],
+      ["Legal", "Legal rationale"],
+      ["Simulation QA", "Simulation QA rationale"],
+    ] as const) {
+      const form = screen.getByLabelText(`${formLabel} review dimension`);
+      expect(within(form).getByText(/could not be read, so decisions cannot be recorded/)).toBeInTheDocument();
+      expect(screen.getByLabelText(rationaleLabel)).toBeDisabled();
+      expect(within(form).getByRole("button", { name: "Approve" })).toBeDisabled();
+      expect(within(form).getByRole("button", { name: new RegExp(`Submit ${formLabel.toLowerCase()} decision`, "i") })).toBeDisabled();
+    }
+    expect(submitScenarioReview).not.toHaveBeenCalled();
+  });
+
+  it("reads Only faculty reviewers can read the full case for a 403 author role", async () => {
+    renderDetail(clientWithFaculty(
+      vi.fn(async () => { throw new Error("OpenClinXR admin API request failed: POST http://x/admin/graphql 403 forbidden"); }),
+    ));
+
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
+    const theCase = screen.getByLabelText("The case");
+    expect(within(theCase).getAllByText("Only faculty reviewers can read the full case.").length).toBeGreaterThan(0);
+    const clinicalForm = screen.getByLabelText("Clinical review dimension");
+    expect(within(clinicalForm).getByText("Only faculty reviewers can read the full case.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Clinical rationale")).toBeDisabled();
+  });
+
+  it("shows the error and disables forms when the full case loads as null", async () => {
+    renderDetail(clientWithFaculty(vi.fn(async () => null)));
+
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
+    const theCase = screen.getByLabelText("The case");
+    expect(within(theCase).queryByText(/Not written yet/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Clinical rationale")).toBeDisabled();
+    expect(within(screen.getByLabelText("Clinical review dimension")).getByText(/could not be read, so decisions cannot be recorded/)).toBeInTheDocument();
+  });
+
+  it("shows the error and disables forms when the full case identity differs from the detail identity", async () => {
+    renderDetail(clientWithFaculty(
+      vi.fn(async () => ({ ...facultyCase(), authoredContentIdentity: "different999" })),
+    ));
+
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
+    const theCase = screen.getByLabelText("The case");
+    expect(within(theCase).queryByText(/Not written yet/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Clinical rationale")).toBeDisabled();
+    expect(within(screen.getByLabelText("Clinical review dimension")).getByText(/does not match this case, so decisions cannot be recorded/)).toBeInTheDocument();
+  });
+
+  it("loads the full case on Try again and then approves with the server identity", async () => {
+    const submitScenarioReview = vi.fn(async () => notPreparedDetail().scenario);
+    const getFacultyScenarioCase = vi.fn()
+      .mockRejectedValueOnce(new Error("network down"))
+      .mockResolvedValueOnce(facultyCase());
+    renderDetail(clientWithFaculty(getFacultyScenarioCase as never, notPreparedDetail, submitScenarioReview as never));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(/She stopped her preventer inhaler two weeks ago/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Clinical rationale")).not.toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText("Clinical rationale"), { target: { value: "Read in full and safe for formative practice." } });
+    fireEvent.click(screen.getByRole("button", { name: "Submit clinical decision" }));
+    await waitFor(() => {
+      expect(submitScenarioReview).toHaveBeenCalledWith(expect.objectContaining({
+        reviewerRole: "clinical",
+        evidenceRefs: expect.arrayContaining(["authoredContentIdentity:a1b2c3d4"]),
+      }));
+    });
+  });
+
+  it("says age not given when no age is stored, never an age taken from the title", async () => {
+    const title = "5-year-old child with a wheeze that will not settle";
+    const detail = () => {
+      const base = notPreparedDetail();
+      return { ...base, scenario: { ...base.scenario, title } };
+    };
+    const faculty = () => ({
+      ...facultyCase(),
+      title,
+      actors: facultyCase().actors.map((actor) => actor.role === "patient" ? { ...actor, age: null } : actor),
+    });
+    renderDetail(clientWithFaculty(vi.fn(async () => faculty()) as never, detail));
+
+    expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument();
+    const theCase = await screen.findByLabelText("The case");
+    expect(within(theCase).getByText(/age not given/)).toBeInTheDocument();
+    expect((theCase.textContent ?? "")).not.toContain("age 5");
+  });
+
+  it("always gives other people a demeanor line and a facts line, label above facts, no leading dash", async () => {
+    const faculty = () => ({
+      ...facultyCase(),
+      actors: [
+        ...facultyCase().actors,
+        {
+          actorId: "actor_relative_1_v1",
+          role: "relative",
+          displayName: "Tom Ellis",
+          demeanor: null,
+          age: null,
+          openingUtterance: null,
+          hiddenFacts: [],
+          touchResponses: [],
+        },
+      ],
+    });
+    renderDetail(clientWithFaculty(vi.fn(async () => faculty()) as never));
+
+    expect(await screen.findByText(/She stopped her preventer inhaler/)).toBeInTheDocument();
+    const theCase = screen.getByLabelText("The case");
+    const nurseItem = within(theCase).getByText(/Priya Shah \(nurse\)/).closest("li") as HTMLElement;
+    expect(within(nurseItem).getByText("calm and brisk")).toBeInTheDocument();
+    const factsLabel = within(nurseItem).getByText("Facts they tell only when asked (not shown to learners)");
+    const factsLine = within(nurseItem).getByText(/She has already called for a nebuliser/);
+    expect(factsLabel.compareDocumentPosition(factsLine) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const tomItem = within(theCase).getByText(/Tom Ellis \(relative\)/).closest("li") as HTMLElement;
+    expect(within(tomItem).getByText("Facts they tell only when asked (not shown to learners)")).toBeInTheDocument();
+    expect(within(tomItem).getAllByText("Not written yet").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("shows Readiness could not be read for a prepared case with a null ladder and null blocker list", async () => {
+    const preparedUnreadable = () => {
+      const base = notPreparedDetail();
+      return {
+        ...base,
+        assetReadiness: {
+          scenarioId: FRESH_ID,
+          preparationStatus: "prepared",
+          devReady: false,
+          productionReady: false,
+          missingRequiredAssetIds: null,
+          blockedAssets: null,
+          productionBlockedAssets: null,
+          productionReadinessLadder: null,
+        },
+      };
+    };
+    renderDetail(clientWithFaculty(vi.fn(async () => facultyCase()) as never, preparedUnreadable));
+
+    expect(await screen.findByRole("heading", { name: "74-year-old woman with a wheeze that will not settle" })).toBeInTheDocument();
+    expect(screen.getAllByText(/Readiness could not be read/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/has not been prepared yet/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Assets not prepared yet/)).not.toBeInTheDocument();
+    expect(screen.queryByText("No production blockers recorded.")).not.toBeInTheDocument();
   });
 });

@@ -401,7 +401,7 @@ describe("AdminApp", () => {
 
     expect(await screen.findByRole("heading", { name: "Pediatric Asthma With Parent Anxiety" })).toBeInTheDocument();
     // Unmade gates render as pending (#176).
-    expect(screen.getByText("clinical: pending")).toBeInTheDocument();
+    expect(screen.getByText("Clinical: pending")).toBeInTheDocument();
     // The three non-clinical gates follow collapsed with plain guidance.
     expect(screen.getByRole("button", { name: /Psychometric decision/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Legal decision/ })).toBeInTheDocument();
@@ -413,7 +413,7 @@ describe("AdminApp", () => {
     fireEvent.click(screen.getByRole("button", { name: "Submit clinical decision" }));
 
     expect(await screen.findByText("Review decision recorded")).toBeInTheDocument();
-    expect(screen.getByText("clinical: approved")).toBeInTheDocument();
+    expect(screen.getByText("Clinical: approved")).toBeInTheDocument();
     expect(submitScenarioReview).toHaveBeenCalledWith({
       scenarioId: "peds_asthma_parent_anxiety_v1",
       version: 1,
@@ -423,7 +423,7 @@ describe("AdminApp", () => {
       comments: "Clinical rationale from faculty reviewer for local formative only.",
       evidenceRefs: [
         "evidence:local-admin:peds_asthma_parent_anxiety_v1:clinical",
-        expect.stringMatching(/^authoredContentIdentity:[0-9a-f]{8}$/),
+        "authoredContentIdentity:a1111111",
       ],
     });
   });
@@ -1819,6 +1819,47 @@ function fakeControlPlaneClient(): AdminControlPlaneClient & FacultyCompileLockC
             "patient_robert_hayes_character",
           ]),
         },
+      },
+    getFacultyScenarioCase: async (input) => input.scenarioId === "peds_asthma_parent_anxiety_v1"
+      ? {
+        scenarioId: "peds_asthma_parent_anxiety_v1",
+        version: 1,
+        title: "Pediatric Asthma With Parent Anxiety",
+        authoredContentIdentity: "a1111111",
+        clinicalObjectives: ["Assess pediatric respiratory distress"],
+        equipment: ["pulse oximeter", "nebulizer mask"],
+        actors: [{
+          actorId: "patient_maya_johnson_v1",
+          role: "patient",
+          displayName: "Maya Johnson",
+          demeanor: "short sentences",
+          age: null,
+          openingUtterance: null,
+          hiddenFacts: [],
+          touchResponses: [],
+        }],
+        reviewRubric: [],
+        eventSchedule: [],
+      }
+      : {
+        scenarioId: "ed_chest_pain_priority_v1",
+        version: 1,
+        title: "ED Chest Pain With Nurse Interruption And Family Pressure",
+        authoredContentIdentity: "b2222222",
+        clinicalObjectives: ["Elicit focused chest pain history and risk factors"],
+        equipment: ["12-lead ECG machine", "bedside monitor"],
+        actors: [{
+          actorId: "patient_robert_hayes_v1",
+          role: "patient",
+          displayName: "Robert Hayes",
+          demeanor: "anxious",
+          age: null,
+          openingUtterance: null,
+          hiddenFacts: [],
+          touchResponses: [],
+        }],
+        reviewRubric: [],
+        eventSchedule: [],
       },
     submitScenarioReview: async (input) => ({
       scenarioId: String(input.scenarioId),

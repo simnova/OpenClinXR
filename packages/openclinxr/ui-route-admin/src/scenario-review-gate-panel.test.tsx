@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   SCENARIO_REVIEW_RATIONALE_IS_CALLER_SUPPLIED,
@@ -31,6 +31,7 @@ const baseScenario = {
   version: 1,
   title: "Pediatric Asthma With Parent Anxiety",
   status: "DRAFT",
+  authoredContentIdentity: "serveridentity1",
   clinicalObjectives: [],
   requiredTraceTags: [],
   review: {
@@ -98,7 +99,8 @@ describe("ScenarioReviewGatePanel", () => {
     expect(screen.getByText(/what is assessed matches the learning objectives/)).toBeInTheDocument();
     expect(screen.getByText(/legal, privacy or consent problem/)).toBeInTheDocument();
     expect(screen.getByText(/can run as a simulation/)).toBeInTheDocument();
-    expect(screen.getByText("clinical: pending")).toBeInTheDocument();
+    expect(screen.getByText("Clinical: pending")).toBeInTheDocument();
+    expect(screen.queryByText(/simulationQa:/)).not.toBeInTheDocument();
 
     // The psychometric gate starts collapsed; open it before recording.
     fireEvent.click(screen.getByRole("button", { name: /Psychometric decision/ }));
@@ -115,6 +117,7 @@ describe("ScenarioReviewGatePanel", () => {
           reviewerRole: "psychometric",
           comments: "Psychometric rationale from reviewer for local formative only.",
           decision: "APPROVED",
+          evidenceRefs: expect.arrayContaining(["authoredContentIdentity:serveridentity1"]),
         }),
       );
     });
@@ -136,5 +139,78 @@ describe("ScenarioReviewGatePanel", () => {
     fireEvent.click(screen.getByRole("button", { name: /Legal decision/ }));
     fireEvent.click(screen.getByRole("button", { name: "Submit legal decision" }));
     expect(submitScenarioReview).not.toHaveBeenCalled();
+  });
+
+  it("disables every form with the reason when there is no server identity", async () => {
+    const submitScenarioReview = vi.fn(async () => baseScenario);
+    const withoutIdentity = { ...baseScenario, authoredContentIdentity: null } as unknown as AdminScenario;
+    render(
+      <ScenarioReviewGatePanel
+        scenario={withoutIdentity}
+        submitScenarioReview={submitScenarioReview as never}
+        listScenarioReviewDecisions={vi.fn(async () => []) as never}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Legal decision/ }));
+    for (const [formLabel, rationaleLabel] of [
+      ["Clinical", "Clinical rationale"],
+      ["Legal", "Legal rationale"],
+    ] as const) {
+      const form = screen.getByLabelText(`${formLabel} review dimension`);
+      expect(within(form).getByText(/server identity/)).toBeInTheDocument();
+      expect(screen.getByLabelText(rationaleLabel)).toBeDisabled();
+    }
+    fireEvent.change(screen.getByLabelText("Clinical rationale"), { target: { value: "Trying to record without a server identity." } });
+    fireEvent.click(screen.getByRole("button", { name: "Submit clinical decision" }));
+    expect(submitScenarioReview).not.toHaveBeenCalled();
+  });
+
+  it("says approvals came with the built-in case when gates are approved but no decision record exists", async () => {
+    const builtIn = {
+      ...baseScenario,
+      review: { clinical: "approved", psychometric: "approved", legal: "approved", simulationQa: "approved" },
+    } as unknown as AdminScenario;
+    render(
+      <ScenarioReviewGatePanel
+        scenario={builtIn}
+        submitScenarioReview={vi.fn() as never}
+        listScenarioReviewDecisions={vi.fn(async () => []) as never}
+      />,
+    );
+
+    expect(await screen.findByText(/These approvals came with the built-in case and have no recorded decision\. Record each decision before learners practise with it\./)).toBeInTheDocument();
+    expect(screen.queryByText(/The case was edited after these decisions were recorded/)).not.toBeInTheDocument();
+    expect(screen.getByText("Simulation QA: stale")).toBeInTheDocument();
+  });
+
+  it("says the case was edited only when decision records exist with a different identity", async () => {
+    const edited = {
+      ...baseScenario,
+      authoredContentIdentity: "newidentity1",
+      review: { clinical: "approved", psychometric: "approved", legal: "approved", simulationQa: "approved" },
+    } as unknown as AdminScenario;
+    const history = vi.fn(async () => [{
+      scenarioId: edited.scenarioId,
+      version: 1,
+      reviewerRole: "simulationQa",
+      reviewerId: "admin_simulation_qa_reviewer",
+      decision: "APPROVED",
+      comments: "Approved the earlier wording.",
+      evidenceRefs: ["authoredContentIdentity:oldidentity1"],
+      reviewedAt: "2026-05-04T09:00:00.000Z",
+    }]);
+    render(
+      <ScenarioReviewGatePanel
+        scenario={edited}
+        submitScenarioReview={vi.fn() as never}
+        listScenarioReviewDecisions={history as never}
+      />,
+    );
+
+    expect(await screen.findByText(/The case was edited after these decisions were recorded/)).toBeInTheDocument();
+    expect(screen.queryByText(/These approvals came with the built-in case/)).not.toBeInTheDocument();
+    expect(await screen.findByText(/Simulation QA: APPROVED — Approved the earlier wording\./)).toBeInTheDocument();
+    expect(screen.queryByText(/simulationQa:/)).not.toBeInTheDocument();
   });
 });
