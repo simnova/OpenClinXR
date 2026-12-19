@@ -1,0 +1,250 @@
+/**
+ * U7 — explicit learner-case choosing and station context for the XR room.
+ *
+ * One module owns: which case the address asked for, resolving it through
+ * the learner address (`GET /scenarios/:id`, newest approved version
+ * only), refusing mismatches plainly, and handing the ONE resolved case
+ * to the station-context readers. The dialogue reader receives the same
+ * object through `scenarioForContext()` (the dialogue store in
+ * xr-actor-dialogue consumes it; xr-scene has no xr-dialogue dependency).
+ *
+ * "Explicit" means the scenario id arrived in the URL query
+ * (`scenarioId` / `openclinxrScenarioId`) — the XR app's existing way to
+ * choose a case. No query id means no explicit resolution: built-in and
+ * offline behaviour is exactly as before. An explicit built-in id the
+ * API does not hold falls back to the bank case itself (never to a
+ * different case); an explicit non-bank id that cannot be resolved
+ * shows a plain refusal and never the chest pain case.
+ */
+import type { ApprovedClinicalCaseInput } from "@openclinxr/scenario-fixtures/scenario-bank";
+import {
+  stationContextForScenario,
+  type StationContextView,
+} from "@openclinxr/xr-station";
+import {
+  acceptHttpScenarioBody,
+  type LearnerExamScenarioRecord,
+  lookupBankScenario,
+  withoutClinicalBlock,
+} from "./learner-exam-scenario-source.js";
+
+export const EXPLICIT_CASE_NOT_APPROVED_MESSAGE = "This case is not approved yet";
+export const EXPLICIT_CASE_COULD_NOT_LOAD_MESSAGE = "This case could not be loaded";
+
+export type ExplicitLearnerCaseResolution =
+  | { kind: "not_explicit" }
+  | { kind: "resolved"; source: "api_authored" | "bank"; scenario: LearnerExamScenarioRecord }
+  | { kind: "not_approved" }
+  | { kind: "could_not_load" };
+
+export type ExplicitCaseRuntimeContext = {
+  title: string;
+  subtitle: string;
+  chiefConcern: string;
+  interruption: string;
+  stageAriaLabel: string;
+  canvasAriaLabel: string;
+  initialVitals?: string;
+  initialVitalsAuthorship?: string;
+  initialDialogueText?: string;
+};
+
+/** The query-string scenario id, or null when the address did not ask for one. */
+export function explicitScenarioIdFromSearch(search: string): string | null {
+  const params = new URLSearchParams(search);
+  const queried = params.get("scenarioId")?.trim() ?? params.get("openclinxrScenarioId")?.trim() ?? "";
+  return queried.length > 0 ? queried : null;
+}
+
+/** The app's existing selection rule, moved here: query, then stored, then default. */
+export function selectedScenarioIdFromLocation(input: {
+  search: string;
+  storedId: string | null;
+  fallbackId: string;
+}): string {
+  return explicitScenarioIdFromSearch(input.search) ?? input.storedId ?? input.fallbackId;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Client checks for an explicit-case answer: the id as asked, an approved
+ * status, and a body the queue resolver's own acceptance rules pass
+ * (with an actors array present — a thin {scenarioId, status} stub is a
+ * sequence marker, not a playable case). Clinical blocks and hidden
+ * facts are stripped by the shared learner-record normalization.
+ */
+export function validateExplicitCaseBody(
+  body: unknown,
+  requestedId: string,
+): { ok: true; scenario: LearnerExamScenarioRecord } | { ok: false; kind: "not_approved" | "could_not_load" } {
+  if (!isRecord(body)) {
+    return { ok: false, kind: "could_not_load" };
+  }
+  const candidate = isRecord(body["scenario"]) ? body["scenario"] : body;
+  if (!isRecord(candidate) || candidate["scenarioId"] !== requestedId) {
+    return { ok: false, kind: "could_not_load" };
+  }
+  if (candidate["status"] !== "approved") {
+    return { ok: false, kind: "not_approved" };
+  }
+  if (!Array.isArray(candidate["actors"])) {
+    return { ok: false, kind: "could_not_load" };
+  }
+  const accepted = acceptHttpScenarioBody(body);
+  if (!accepted || accepted.scenarioId !== requestedId) {
+    return { ok: false, kind: "could_not_load" };
+  }
+  return { ok: true, scenario: { ...accepted, bodySource: "api_authored" } };
+}
+
+async function readRefusalReason(response: Response): Promise<string | undefined> {
+  try {
+    const body: unknown = await response.json();
+    if (isRecord(body) && typeof body["reason"] === "string") {
+      return body["reason"];
+    }
+  } catch {
+    // A refusal without a parsable reason is still a refusal.
+  }
+  return undefined;
+}
+
+/**
+ * Resolve the explicit case for `requestedId` (null → not explicit).
+ * Built-in ids the API does not hold resolve to the bank case itself;
+ * a server "not_approved" refusal is honoured even for a bank id (the
+ * authored store answered about this id and said no approved version).
+ */
+export async function resolveExplicitLearnerCase(input: {
+  requestedId: string | null;
+  baseUrl?: string | undefined;
+  fetch?: typeof fetch;
+}): Promise<ExplicitLearnerCaseResolution> {
+  if (!input.requestedId) {
+    return { kind: "not_explicit" };
+  }
+  const requestedId = input.requestedId;
+  const bank = lookupBankScenario(requestedId);
+  const fromBank = (): ExplicitLearnerCaseResolution => bank
+    ? {
+        kind: "resolved",
+        source: "bank",
+        scenario: {
+          ...(withoutClinicalBlock(bank) as LearnerExamScenarioRecord),
+          bodySource: "bank_residual",
+        },
+      }
+    : { kind: "could_not_load" };
+
+  if (!input.baseUrl) {
+    return fromBank();
+  }
+  const fetcher = input.fetch ?? globalThis.fetch;
+  const url = `${input.baseUrl.replace(/\/$/, "")}/scenarios/${encodeURIComponent(requestedId)}`;
+  let response: Response;
+  try {
+    response = await fetcher(url, { method: "GET" });
+  } catch {
+    return fromBank();
+  }
+  if (!response.ok) {
+    if (response.status === 404 && (await readRefusalReason(response)) === "not_approved") {
+      return { kind: "not_approved" };
+    }
+    return fromBank();
+  }
+  let body: unknown;
+  try {
+    body = (await response.json()) as unknown;
+  } catch {
+    return { kind: "could_not_load" };
+  }
+  const validated = validateExplicitCaseBody(body, requestedId);
+  if (!validated.ok) {
+    return validated.kind === "not_approved" ? { kind: "not_approved" } : { kind: "could_not_load" };
+  }
+  return { kind: "resolved", source: "api_authored", scenario: validated.scenario };
+}
+
+export type ExplicitLearnerCaseContext = {
+  /** Start (once) and await resolution; returns the resolution. */
+  resolve: (baseUrl?: string | undefined, fetchFn?: typeof fetch) => Promise<ExplicitLearnerCaseResolution>;
+  /** The resolution promise, or an already-resolved not_explicit when never started. */
+  whenResolved: () => Promise<ExplicitLearnerCaseResolution>;
+  resolution: () => ExplicitLearnerCaseResolution | null;
+  /** The resolved API-authored case for chart/dialogue readers; bank cases read from the bank as before. */
+  scenarioForContext: () => LearnerExamScenarioRecord | undefined;
+  /** Plain refusal text for the screen ("" when resolved or not explicit). */
+  message: () => string;
+  /** Effective bundle mismatch: the loaded bundle does not belong to this case. */
+  bundleMismatch: () => boolean;
+  stationContext: () => StationContextView;
+};
+
+export function createExplicitLearnerCaseContext(deps: {
+  requestedScenarioId: () => string;
+  explicitScenarioId: () => string | null;
+  runtimeContext: () => ExplicitCaseRuntimeContext | null | undefined;
+  isBundleMismatch: () => boolean;
+}): ExplicitLearnerCaseContext {
+  let current: ExplicitLearnerCaseResolution | null = null;
+  let pending: Promise<ExplicitLearnerCaseResolution> | null = null;
+
+  const bundleMismatch = (): boolean => {
+    if (deps.isBundleMismatch()) {
+      return true;
+    }
+    const explicit = deps.explicitScenarioId();
+    if (!explicit || explicit !== deps.requestedScenarioId()) {
+      return false;
+    }
+    if (current?.kind === "resolved" && current.source === "api_authored") {
+      // An authored case played over the built-in room/bodies: the bundle
+      // does not belong to it, whatever id was stamped on it.
+      return true;
+    }
+    if (current?.kind === "resolved") {
+      return false;
+    }
+    // Still resolving / refused: a bank id keeps the matched-bundle
+    // behaviour; a non-bank id must never show the ED bundle's title or
+    // lines while its case is in flight (or after a refusal).
+    return lookupBankScenario(explicit) === undefined;
+  };
+
+  const scenarioForContext = (): LearnerExamScenarioRecord | undefined =>
+    current?.kind === "resolved" && current.source === "api_authored" ? current.scenario : undefined;
+
+  return {
+    resolve: (baseUrl, fetchFn) => {
+      pending ??= resolveExplicitLearnerCase({
+        requestedId: deps.explicitScenarioId(),
+        ...(baseUrl !== undefined ? { baseUrl } : {}),
+        ...(fetchFn !== undefined ? { fetch: fetchFn } : {}),
+      }).then((resolution) => {
+        current = resolution;
+        return resolution;
+      });
+      return pending;
+    },
+    whenResolved: () => pending ?? Promise.resolve<ExplicitLearnerCaseResolution>({ kind: "not_explicit" }),
+    resolution: () => current,
+    scenarioForContext,
+    message: () => {
+      if (current?.kind === "not_approved") return EXPLICIT_CASE_NOT_APPROVED_MESSAGE;
+      if (current?.kind === "could_not_load") return EXPLICIT_CASE_COULD_NOT_LOAD_MESSAGE;
+      return "";
+    },
+    bundleMismatch,
+    stationContext: () =>
+      stationContextForScenario({
+        scenarioId: deps.requestedScenarioId(),
+        runtimeContext: deps.runtimeContext(),
+        bundleMismatch: bundleMismatch(),
+        scenario: scenarioForContext() as ApprovedClinicalCaseInput | undefined,
+      }),
+  };
+}

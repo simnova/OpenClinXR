@@ -31,6 +31,27 @@ describe("the resolved case speaks first through the dialogue store (U7)", () =>
     expect(text).toBe("James Okafor: Doctor, I have been wheezing all night");
   });
 
+  it("while the case is still arriving (slow API), no wrong line is spoken; the late case then speaks", () => {
+    let resolved: unknown;
+    const slowDeps = deps(() => resolved);
+    // Bundle mismatch is the effective fact the app passes while an
+    // explicit non-bank case is in flight (xr-scene context helper).
+    expect(initialDialogueTextForSelectedScenario(slowDeps)).toBe("Patient: [missing patient opening utterance]");
+    resolved = {
+      actors: [
+        {
+          actorId: "patient_james_okafor_v1",
+          role: "patient",
+          displayName: "James Okafor",
+          openingUtterance: "Doctor, I have been wheezing all night",
+        },
+      ],
+    };
+    expect(initialDialogueTextForSelectedScenario(slowDeps)).toBe(
+      "James Okafor: Doctor, I have been wheezing all night",
+    );
+  });
+
   it("with no resolved case held, behaviour is the pre-U7 bank/bundle resolution", () => {
     const text = initialDialogueTextForSelectedScenario({
       ...deps(),

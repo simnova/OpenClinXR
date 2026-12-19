@@ -57,7 +57,7 @@ export type ResolveLearnerExamScenariosResult = {
  * copied without it. The chart's approved first vitals reach learners
  * through the xr-station resolver, not through this copy.
  */
-function withoutClinicalBlock<T extends object>(record: T): T {
+export function withoutClinicalBlock<T extends object>(record: T): T {
   if (!isRecord(record) || !("clinical" in record)) {
     return record;
   }
@@ -75,7 +75,7 @@ function withoutClinicalBlock<T extends object>(record: T): T {
  * Bodies already in learner-view shape keep their identity; actors are
  * only rebuilt when a `hiddenFacts` key is actually present.
  */
-function asLearnerRecord(candidate: Record<string, unknown>): LearnerExamScenarioRecord {
+export function asLearnerRecord(candidate: Record<string, unknown>): LearnerExamScenarioRecord {
   const withoutClinical = withoutClinicalBlock(candidate);
   const actors = withoutClinical["actors"];
   if (!Array.isArray(actors)) {
@@ -96,7 +96,7 @@ function asLearnerRecord(candidate: Record<string, unknown>): LearnerExamScenari
   return { ...(withoutClinical as Record<string, unknown>), actors: nextActors } as unknown as LearnerExamScenarioRecord;
 }
 
-function lookupBankScenario(scenarioId: string): Scenario | undefined {
+export function lookupBankScenario(scenarioId: string): Scenario | undefined {
   return (
     scenarioBank.find((scenario) => scenario.scenarioId === scenarioId)
     ?? (scenarioId === edChestPainScenario.scenarioId ? edChestPainScenario : undefined)
@@ -199,7 +199,7 @@ export async function resolveLearnerExamScenarios(
  *    so authored-wins can carry markers the fixture lacks (#88) without weakening type refuse.
  * Supports both flat bodies and the real API envelope `{ scenario }`.
  */
-function acceptHttpScenarioBody(body: unknown): LearnerExamScenarioRecord | null {
+export function acceptHttpScenarioBody(body: unknown): LearnerExamScenarioRecord | null {
   if (!isRecord(body)) {
     return null;
   }

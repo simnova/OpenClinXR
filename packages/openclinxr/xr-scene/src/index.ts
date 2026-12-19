@@ -64,6 +64,20 @@ export {
   resolveLearnerExamScenarios,
   scenariosFromFixtureSequence,
 } from "./learner-exam-scenario-source.js";
+export {
+  createExplicitLearnerCaseContext,
+  EXPLICIT_CASE_COULD_NOT_LOAD_MESSAGE,
+  EXPLICIT_CASE_NOT_APPROVED_MESSAGE,
+  explicitScenarioIdFromSearch,
+  resolveExplicitLearnerCase,
+  selectedScenarioIdFromLocation,
+  validateExplicitCaseBody,
+} from "./explicit-learner-case.js";
+export type {
+  ExplicitCaseRuntimeContext,
+  ExplicitLearnerCaseContext,
+  ExplicitLearnerCaseResolution,
+} from "./explicit-learner-case.js";
 export type {
   LightingRig,
 } from "./lighting-rig-contract.js";
