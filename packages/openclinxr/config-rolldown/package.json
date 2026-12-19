@@ -12,10 +12,10 @@
     "test": "vitest run --root ."
   },
   "peerDependencies": {
-    "rolldown": "1.0.0-rc.18"
+    "rolldown": "^1.5.1"
   },
   "devDependencies": {
-    "rolldown": "1.0.0-rc.18",
+    "rolldown": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:",
     "@cellix/config-vitest": "workspace:*",

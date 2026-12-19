@@ -8,6 +8,8 @@ export const openClinXrAzureFunctionsTsdownConfig = defineConfig({
   clean: true,
   minify: true,
   sourcemap: true,
+  // A deploy bundle ships no types; with entryFileNames fixed, declarations land as a stray index.ts.
+  dts: false,
   outDir: "deploy/dist",
   deps: {
     neverBundle: ["@azure/functions-core"],
