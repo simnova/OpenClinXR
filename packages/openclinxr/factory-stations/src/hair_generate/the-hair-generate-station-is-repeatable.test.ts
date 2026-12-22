@@ -229,9 +229,20 @@ describe("hair_generate station (S1)", () => {
     for (const group of ["adult-female", "adult-male", "girl", "boy"] as const) {
       expect(hairStylesOfferedTo(group).length, group).toBeGreaterThanOrEqual(7);
     }
-    // No withhold marks remain: the S1 child-gathered failure was the
-    // station's erroneous scale-back, fixed in S1b (test 13).
-    for (const entry of HAIR_STYLE_MENU) expect(entry.notOffered, entry.id).toBeUndefined();
+    // The S1 child-gathered failure was the station's erroneous scale-back,
+    // fixed in S1b (test 13): mid/low ponytails and buns are offered to
+    // children again. Only the high ponytail stays withheld (its tail fans
+    // in the groom file on a child head; S1b captures, two seeds).
+    for (const entry of HAIR_STYLE_MENU) {
+      if (entry.id === "ponytail-high") {
+        expect(entry.notOffered?.girl, entry.id).toMatch(/high ponytail/i);
+        expect(Object.keys(entry.notOffered ?? {})).toEqual(["girl"]);
+      } else {
+        expect(entry.notOffered, entry.id).toBeUndefined();
+      }
+    }
+    expect(hairStylesOfferedTo("girl").length).toBe(10);
+    expect(hairStylesOfferedTo("boy").length).toBe(9);
     // Default choice by seed never leaves the person's menu.
     for (const [age, sex] of [[30, "female"], [30, "male"], [8, "female"], [8, "male"], [70, "female"], [70, "male"]] as const) {
       const offered = new Set(hairStylesOfferedTo(hairAudienceGroupFor(age, sex)).map((e) => e.id));

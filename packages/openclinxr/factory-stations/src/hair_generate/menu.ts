@@ -42,12 +42,20 @@ export type HairStyleMenuEntry = {
 };
 
 // S1 withheld gathered styles from children after native captures showed
-// bare front/side scalp. S1b found the cause in the station, not the
+// bare front/side scalp. S1b found that cause in the station, not the
 // generator: groom-only child gathers were scaled back by 1/measuredScaleUp
 // although generated on the original GLB, burying roots ~7.4 mm inside the
 // skin (signed-distance median -7.4 mm vs 0.0 mm for adults). With the
-// generation-scale fix the same gathers cover front/side/rear like adults,
-// so the withhold marks are gone (see the S1b RESULT).
+// generation-scale fix, child mid/low ponytails and buns cover
+// front/side/rear like adults. The high ponytail still fails on the child
+// head (tail guides fan in the groom file itself: tip spread 65-69 mm x /
+// 117 mm z vs 34/34 mm for an adult high ponytail; wispy chest strands in
+// front views, two seeds), so it alone stays withheld from children.
+
+export const CHILD_PONYTAIL_HIGH_REASON =
+  "S1b native captures on the MPFB child body: high ponytail tail fans out in the groom itself " +
+  "(tip spread ~2x an adult high ponytail, wispy strands over the chest) — not offered to children; " +
+  "mid/low ponytails and buns cover like adults after the station generation-scale fix";
 
 export const HAIR_STYLE_MENU: readonly HairStyleMenuEntry[] = [
   {
@@ -113,6 +121,7 @@ export const HAIR_STYLE_MENU: readonly HairStyleMenuEntry[] = [
     lengthClass: "long",
     physics: true,
     offeredTo: ["adult-female", "girl"],
+    notOffered: { girl: CHILD_PONYTAIL_HIGH_REASON },
   },
   {
     id: "ponytail-mid",
