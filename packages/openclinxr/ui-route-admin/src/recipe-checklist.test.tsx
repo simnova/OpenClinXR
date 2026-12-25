@@ -572,7 +572,7 @@ describe("Check the recipe list (F2)", () => {
   it("room variation box stays empty while the seed is only a station default", async () => {
     graph = buildGraph({ caseSeed: true });
     for (const node of graph.nodes) {
-      node.params = node.params.map((p) => (p.dest === "seed" ? { ...p, origin: "default" as const, source: { from: "default" } as RecipeParamView["source"], casePointer: undefined } : p)) as RecipeParamView[];
+      node.params = node.params.map((p) => (p.dest === "seed" ? { ...p, origin: "default" as const, source: { from: "param" } as RecipeParamView["source"], casePointer: undefined } : p)) as RecipeParamView[];
     }
     renderPage();
     const input = (await screen.findByLabelText("Edit Room variation")) as HTMLInputElement;

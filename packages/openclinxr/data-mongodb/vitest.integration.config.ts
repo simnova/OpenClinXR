@@ -6,6 +6,9 @@ export default mergeConfig(
   nodeConfig,
   defineConfig({
     test: {
+      // Each test starts its own Mongo server; the 5 s default fails on a busy machine.
+      testTimeout: 30_000,
+      hookTimeout: 60_000,
       include: ["src/**/*.integration.test.ts"],
       exclude: [...defaultExclude, ...worktreeExcludePatterns],
     },

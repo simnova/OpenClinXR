@@ -722,6 +722,9 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
         const runId = decodeURIComponent(rest[2] as string);
         const record = runs.getRun(scenarioId, runId);
         if (record === undefined) return json({ error: `unknown run "${runId}"` }, 404);
+        // Read in the same tick as the node states: reading a log takes time and
+        // the run may end meanwhile.
+        const status = record.status;
         const nodes = await Promise.all(
           record.nodes.map(async (n) => ({
             nodeId: n.nodeId,
@@ -732,7 +735,7 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
             logTail: await readLogTail(runLogPath(record.runDir, record.runId, n.nodeId)),
           })),
         );
-        return json({ runId: record.runId, status: record.status, nodes });
+        return json({ runId: record.runId, status, nodes });
       }
 
       if (
