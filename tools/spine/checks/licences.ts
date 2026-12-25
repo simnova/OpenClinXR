@@ -36,6 +36,8 @@ export const LIBRARY_TABLE: readonly LibraryRow[] = [
   { meshMatch: "makeclothes_library_scrub_shirt", credit: "WojackOWL, Medical Scrubs Kit, CC-BY" },
   { meshMatch: "Scrub_Shirt", credit: "WojackOWL, Medical Scrubs Kit, CC-BY" },
   { meshMatch: "makeclothes_library_scrub_pants", credit: "WojackOWL, Medical Scrubs Kit, CC-BY" },
+  { meshMatch: "makeclothes_library_gown" },
+  { meshMatch: "openclinxr_real_garment_hospital_gown_mpfb_", credit: "WojackOWL, Medical Scrubs Kit, CC-BY" },
 ];
 
 // Fabric scans baked into cast garments by apply_garment_fabric_maps.py ship as images named

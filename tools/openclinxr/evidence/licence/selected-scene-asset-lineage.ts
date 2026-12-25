@@ -435,6 +435,35 @@ export const SUBCOMPONENT_CLEARANCE: readonly SubcomponentClearance[] = [
     publicRenderCleared: true,
   },
   {
+    // K5: the recipe gown_fit step's joined surface (hospital_gown.py):
+    // WojackOWL Scrub_Shirt outer shell over the knee-cut crudegown skirt,
+    // stitched on one outline. The mesh name carries the subject stem
+    // (..._hospital_gown_mpfb_<subject>_mesh), unlike the older first-party
+    // procedural gown shells (..._hospital_gown_mesh) below.
+    meshMatch: "openclinxr_real_garment_hospital_gown_mpfb_",
+    component: "Hospital gown (WojackOWL Scrub_Shirt top over Joel Palmius crudegown skirt, hospital_gown.py)",
+    licenceRecordPath:
+      "docs/openclinxr/asset-licence-records/row-16-makehuman-community-scrub-shirt-scrubshirt-mhclo-author-woja.json",
+    requiredRecordPhrases: ["CC-BY", "WojackOWL"],
+    rights: "cc-by",
+    attribution: "WojackOWL, Medical Scrubs Kit, CC-BY",
+    redistributable: true,
+    publicRenderCleared: true,
+  },
+  {
+    // The crudegown library mesh itself (the Long dress choice, and the
+    // gown_fit bake's host top): Joel Palmius, CC0 by its own .mhclo
+    // header -- the same author and crude series as row-18's lab coat.
+    meshMatch: "makeclothes_library_gown",
+    component: "Joel Palmius crudegown (makehuman-community-crude-gown)",
+    licenceRecordPath:
+      "docs/openclinxr/asset-licence-records/row-18-makehuman-community-crude-labcoat-female-clothes-page-uuid-b.json",
+    requiredRecordPhrases: ["CC0", "Joel Palmius"],
+    rights: "cc0",
+    redistributable: true,
+    publicRenderCleared: true,
+  },
+  {
     meshMatch: "openclinxr_declared_upper_layers_",
     component: "first-party procedural gown shell",
     licenceRecordPath: "first-party",
