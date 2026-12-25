@@ -184,31 +184,256 @@ class NeutralPosesTest(unittest.TestCase):
             self.assertIn("not a unit quaternion", str(cm.exception))
 
 
-class LowShoeSkinHideTest(unittest.TestCase):
-    """K1-2: skin inside a closed low shoe (below its rim) is not drawn --
-    sole/side/toe skin showed through the closed parts from outside -- while
-    skin at/above the rim (the ankle entering the shoe) keeps its decision."""
+def _box(lo, hi, seg=3):
+    """Axis box surface as a subdivided grid (seg x seg per face, outward
+    tris -- winding checked against the box centre, so fixtures cannot
+    wind inward). Subdivision matters: skin_to_draw drops shown
+    components under 24 triangles, and a bare 12-tri box face set would
+    be filtered away whole."""
+    lo, hi = np.array(lo, float), np.array(hi, float)
+    centre = (lo + hi) / 2
+    P, T = [], []
+    faces = [  # (fixed axis, fixed value, u axis, v axis)
+        (0, lo[0], 1, 2), (0, hi[0], 1, 2),
+        (1, lo[1], 0, 2), (1, hi[1], 0, 2),
+        (2, lo[2], 0, 1), (2, hi[2], 0, 1),
+    ]
+    for ax, val, u, v in faces:
+        base = len(P)
+        grid = {}
+        for i in range(seg + 1):
+            for j in range(seg + 1):
+                q = lo.copy()
+                q[ax] = val
+                q[u] = lo[u] + (hi[u] - lo[u]) * i / seg
+                q[v] = lo[v] + (hi[v] - lo[v]) * j / seg
+                grid[(i, j)] = len(P)
+                P.append(q)
+        for i in range(seg):
+            for j in range(seg):
+                a, b, c, d = grid[(i, j)], grid[(i + 1, j)], grid[(i + 1, j + 1)], grid[(i, j + 1)]
+                for t in ((a, b, c), (a, c, d)):
+                    n = np.cross(P[t[1]] - P[t[0]], P[t[2]] - P[t[0]])
+                    T.append(t if n @ (np.array(P)[list(t)].mean(0) - centre) > 0 else (t[0], t[2], t[1]))
+    return np.array(P), np.array(T)
 
-    def test_hides_below_rim_only(self):
-        # centroids: sole skin (y .005), dorsum (y .04), ankle at rim (y .075),
-        # ankle above rim (y .12), same set on the right foot, one outside hull
+
+def _boxes(parts):
+    """Concatenate ((lo, hi), joint) boxes into one corner/tris/joints set."""
+    P, T, J = [], [], []
+    for (lo, hi), joint in parts:
+        p, t = _box(lo, hi)
+        T.append(t + sum(len(x) for x in P))
+        P.append(p)
+        J.extend([joint] * len(p))
+    return np.concatenate(P), np.concatenate(T), np.array(J)
+
+
+class CoverageHideTest(unittest.TestCase):
+    """K3 (reviews/K1 FIX 1+3): hide only skin the cloth actually covers.
+    Cone rays from skin under a toe box / sole hit the shoe (covered);
+    skin seen through the shoe opening escapes (kept). The `allowed`
+    mask is the gown rule's torso/legs-only restriction."""
+
+    def _cloth(self):
+        # sole slab + toe-box slab over the front half; opening behind it
+        parts = [(((0.045, 0.0, -0.045), (0.175, 0.008, 0.245)), 0),
+                 (((0.045, 0.06, 0.13), (0.175, 0.075, 0.245)), 0),
+                 (((0.045, 0.008, 0.23), (0.175, 0.06, 0.245)), 0)]
+        return _boxes(parts)[:2]
+
+    def test_covered_hidden_opening_kept(self):
+        cloth_p, cloth_t = self._cloth()
         cents = np.array([
-            [0.19, 0.005, 0.14], [0.19, 0.040, 0.14], [0.19, 0.075, 0.14], [0.19, 0.120, 0.14],
-            [-0.19, 0.005, 0.14], [-0.19, 0.040, 0.14], [-0.19, 0.120, 0.14],
-            [0.00, 0.005, 0.14],
+            [0.11, 0.07, 0.18],    # dorsum under toe box
+            [0.11, 0.07, 0.06],    # dorsum under the opening
+            [0.11, 0.01, 0.06],    # sole skin (normal down)
+            [0.11, 0.07, 0.18],    # same as toe dorsum but disallowed (arm rule)
         ])
-        inside = np.array([True] * 7 + [False])
-        show = np.ones(len(cents), bool)
-        out, hidden = gr.hide_skin_inside_low_shoes(show, cents, inside, {True: 0.086, False: 0.086})
-        self.assertFalse(out[0] or out[1] or out[4] or out[5], out)  # below rim-15mm: hidden
-        self.assertTrue(out[2] and out[3] and out[6] and out[7], out)  # at/above rim, outside hull: kept
-        self.assertEqual(hidden, 4)
+        normals = np.array([[0., 1, 0], [0., 1, 0], [0., -1, 0], [0., 1, 0]])
+        allowed = np.array([True, True, True, False])
+        out, hidden = gr.hide_covered_skin(np.ones(4, bool), cents, normals,
+                                           cloth_p, cloth_t, allowed)
+        self.assertFalse(out[0], "skin under the toe box is covered by the shoe")
+        self.assertTrue(out[1], "skin seen through the opening stays drawn")
+        self.assertFalse(out[2], "sole skin is covered by the sole")
+        self.assertTrue(out[3], "disallowed segment (arm) is never hidden by coverage")
+        self.assertEqual(hidden, 2)
 
     def test_low_shoe_mesh_names(self):
         self.assertTrue(gr.is_low_shoe_mesh("makeclothes_library_footwear_toigo_mj_cloth_shoes_mpfb_x_mesh"))
         self.assertTrue(gr.is_low_shoe_mesh("makeclothes_library_footwear_toigo_flats_mpfb_x_mesh"))
         self.assertFalse(gr.is_low_shoe_mesh("makeclothes_library_footwear_culturalibre_male_boots_mpfb_x_mesh"))
         self.assertFalse(gr.is_low_shoe_mesh("makeclothes_library_scrub_shirt_mpfb_x_mesh"))
+
+
+class LowShoeEntryPointTest(unittest.TestCase):
+    """K3 (reviews/K1 FIX 3-checks): the shoe rule through the REAL entry
+    point -- garment_refit.run() on a synthetic GLB built in-test (body +
+    open low shoe, real in_footwear/boot/coverage/expansion paths).
+    Asserts the foot is IN the shoe: dorsum through the opening drawn,
+    sole and toe-under-toebox hidden, shoe shell expanded off the foot."""
+
+    JOINTS = [  # (node name, rest translation); skin order = this order
+        ("pelvis", (0, 0.95, 0)), ("spine01", (0, 1.10, 0)),
+        ("shoulder01.L", (-0.18, 1.35, 0)), ("shoulder01.R", (0.18, 1.35, 0)),
+        ("upperarm01.L", (-0.28, 1.32, 0)), ("upperarm01.R", (0.28, 1.32, 0)),
+        ("upperarm02.L", (-0.30, 1.15, 0)), ("upperarm02.R", (0.30, 1.15, 0)),
+        ("lowerarm01.L", (-0.30, 0.95, 0)), ("lowerarm01.R", (0.30, 0.95, 0)),
+        ("upperleg01.L", (-0.11, 0.90, 0)), ("upperleg01.R", (0.11, 0.90, 0)),
+        ("lowerleg01.L", (-0.11, 0.50, 0)), ("lowerleg01.R", (0.11, 0.50, 0)),
+        ("foot.L", (-0.11, 0.08, 0.02)), ("foot.R", (0.11, 0.08, 0.02)),
+        ("toe.L", (-0.11, 0.03, 0.20)), ("toe.R", (0.11, 0.03, 0.20)),
+    ]
+
+    def _person_glb(self, path):
+        import json as _json
+
+        from glb_index_io import append_index_arrays, write_glb
+
+        J = {n: i for i, (n, _) in enumerate(self.JOINTS)}
+        body_parts = [
+            (((-0.16, 0.95, -0.10), (0.16, 1.45, 0.10)), J["spine01"]),
+            (((-0.32, 1.05, -0.04), (-0.24, 1.35, 0.04)), J["upperarm02.L"]),
+            (((0.24, 1.05, -0.04), (0.32, 1.35, 0.04)), J["upperarm02.R"]),
+            (((-0.34, 0.70, -0.04), (-0.26, 1.05, 0.04)), J["lowerarm01.L"]),
+            (((0.26, 0.70, -0.04), (0.34, 1.05, 0.04)), J["lowerarm01.R"]),
+            (((-0.16, 0.50, -0.06), (-0.06, 0.95, 0.06)), J["upperleg01.L"]),
+            (((0.06, 0.50, -0.06), (0.16, 0.95, 0.06)), J["upperleg01.R"]),
+            (((-0.15, 0.16, -0.04), (-0.07, 0.50, 0.05)), J["lowerleg01.L"]),
+            (((0.07, 0.16, -0.04), (0.15, 0.50, 0.05)), J["lowerleg01.R"]),
+            (((-0.14, 0.07, 0.00), (-0.08, 0.16, 0.06)), J["lowerleg01.L"]),
+            (((0.08, 0.07, 0.00), (0.14, 0.16, 0.06)), J["lowerleg01.R"]),
+        ]
+        foot = J["foot.R"]
+        # ONE foot box per side (subdivided top face gives the dorsum zones);
+        # stacked segment boxes would add internal seam faces no body has.
+        body_parts.append((((0.06, 0.01, -0.03), (0.16, 0.07, 0.23)), foot))
+        body_parts.append((((-0.16, 0.01, -0.03), (-0.06, 0.07, 0.23)), J["foot.L"]))
+        shoe_parts = [
+            (((0.045, 0.0, -0.045), (0.175, 0.008, 0.245)), foot),     # sole
+            (((0.045, 0.06, 0.13), (0.175, 0.075, 0.245)), foot),      # toe-box top (intersects dorsum)
+            (((0.045, 0.008, 0.23), (0.175, 0.06, 0.245)), foot),      # toe front
+            (((0.045, 0.008, 0.13), (0.060, 0.06, 0.23)), foot),       # side walls, front
+            (((0.160, 0.008, 0.13), (0.175, 0.06, 0.23)), foot),
+            (((0.045, 0.008, -0.03), (0.060, 0.055, 0.13)), foot),     # side walls, opening rim
+            (((0.160, 0.008, -0.03), (0.175, 0.055, 0.13)), foot),
+            (((0.045, 0.008, -0.045), (0.175, 0.065, -0.03)), foot),   # heel
+        ]
+        bp, bt, bj = _boxes(body_parts)
+        sp, st, sj = _boxes(shoe_parts)
+        doc = {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0, 19, 20]}],
+               "nodes": [{"name": "root", "children": list(range(1, 19))}]
+               + [{"name": n, "translation": list(t)} for n, t in self.JOINTS]
+               + [{"name": "body_node", "mesh": 0, "skin": 0},
+                  {"name": "shoe_node", "mesh": 1, "skin": 0}],
+               "skins": [{"joints": list(range(1, 19)), "skeleton": 0, "inverseBindMatrices": 0}],
+               "meshes": [{"name": "mpfb_test_body", "primitives": [{}]},
+                          {"name": "makeclothes_library_footwear_toigo_mj_cloth_shoes_test_mesh",
+                           "primitives": [{}]}],
+               "materials": [{"name": "mpfb_skin_test"}, {"name": "shoe_mat"}],
+               "accessors": [], "bufferViews": [], "buffers": [{"byteLength": 0}]}
+        blob = bytearray()
+
+        def attr(values, ctype, gtype):
+            while len(blob) % 4:
+                blob.append(0)
+            raw = np.ascontiguousarray(values).tobytes()
+            off = len(blob)
+            blob.extend(raw)
+            doc["bufferViews"].append({"buffer": 0, "byteOffset": off, "byteLength": len(raw)})
+            acc = {"bufferView": len(doc["bufferViews"]) - 1, "byteOffset": 0,
+                   "componentType": ctype, "count": len(values), "type": gtype}
+            if gtype == "VEC3" and ctype == 5126:
+                arr = np.asarray(values, float)
+                acc["min"], acc["max"] = arr.min(0).tolist(), arr.max(0).tolist()
+            doc["accessors"].append(acc)
+            return len(doc["accessors"]) - 1
+
+        # inverse bind matrices: world = translation(pos), IBM = translation(-pos), glTF column-major
+        ibm = []
+        for _, t in self.JOINTS:
+            m = np.eye(4, dtype="<f4")
+            m[:3, 3] = [-v for v in t]
+            ibm.append(m.T.tobytes())  # column-major, as glTF stores MAT4
+        doc["skins"][0]["inverseBindMatrices"] = attr(
+            np.frombuffer(b"".join(ibm), dtype="<f4").reshape(-1, 16), 5126, "MAT4")
+
+        def prim(p, t, j, mat):
+            n = len(p)
+            ids = np.arange(n)
+            nrm = gr.normals(p, t, ids)
+            w = np.zeros((n, 4), "<f4")
+            w[:, 0] = 1.0
+            jj = np.zeros((n, 4), "<u2")
+            jj[:, 0] = j
+            at = {"POSITION": attr(p.astype("<f4"), 5126, "VEC3"),
+                  "NORMAL": attr(nrm.astype("<f4"), 5126, "VEC3"),
+                  "JOINTS_0": attr(jj, 5123, "VEC4"),
+                  "WEIGHTS_0": attr(w, 5126, "VEC4"),
+                  "TEXCOORD_0": attr(np.zeros((n, 2), "<f4"), 5126, "VEC2")}
+            idx = append_index_arrays(doc, blob, {"i": t.ravel()}, 5123)["i"]
+            return {"attributes": at, "indices": idx, "material": mat}
+
+        doc["meshes"][0]["primitives"] = [prim(bp, bt, bj, 0)]
+        doc["meshes"][1]["primitives"] = [prim(sp, st, sj, 1)]
+        doc["buffers"][0]["byteLength"] = len(blob)
+        write_glb(str(path), doc, bytes(blob))
+        return path
+
+    def test_foot_in_open_shoe_through_run(self):
+        import tempfile as _tf
+        from pathlib import Path as _P
+
+        from glb_index_io import decode, read_glb
+
+        with _tf.TemporaryDirectory() as tmp:
+            src = self._person_glb(_P(tmp) / "person.glb")
+            out = _P(tmp) / "refit.glb"
+            rep = gr.run(types.SimpleNamespace(
+                glb=src, out=out, poses=None, pose_fixture=None, neutral_poses=None,
+                library=[], actor=None))
+            self.assertGreater(rep["shoe_lift_mm"][next(iter(rep["shoe_lift_mm"]))], 0)
+            doc, blob = read_glb(str(out))
+            body = next(m for m in doc["meshes"] if m["name"].endswith("_body"))
+            drawn = np.zeros(0, bool)  # placeholder replaced below
+            tris_drawn, all_pos, all_tris = [], [], []
+            off = 0
+            for p in body["primitives"]:
+                pos = decode(doc, blob, p["attributes"]["POSITION"]).astype(float)
+                t = decode(doc, blob, p["indices"]).reshape(-1, 3).astype(int) + off
+                hidden = "_hidden_" in doc["materials"][p["material"]].get("name", "")
+                tris_drawn.extend([not hidden] * len(t))
+                all_tris.append(t)
+                all_pos.append(pos)
+                off += len(pos)
+            pos = np.concatenate(all_pos)
+            tris = np.concatenate(all_tris)
+            drawn = np.array(tris_drawn, bool)
+            cents = pos[tris].mean(1)
+            fn = gr.unit(np.cross(pos[tris[:, 1]] - pos[tris[:, 0]], pos[tris[:, 2]] - pos[tris[:, 0]]))
+
+            def zone(name, sel):
+                self.assertTrue(sel.any(), f"zone {name} has no triangles")
+                return drawn[sel]
+
+            right = cents[:, 0] > 0.04
+            # opening interior (z<0.10): the tri at z~0.112 sits under the
+            # toe-box corner -- covered there is correct (rim margin)
+            dorsum_opening = zone("dorsum opening", right & (fn[:, 1] > 0.9) & (cents[:, 1] > 0.06) & (cents[:, 1] < 0.09) & (cents[:, 2] > 0.04) & (cents[:, 2] < 0.10))
+            self.assertTrue(dorsum_opening.all(), "dorsum seen through the opening must be drawn")
+            toe = zone("toe", right & (fn[:, 1] > 0.9) & (cents[:, 1] > 0.06) & (cents[:, 1] < 0.09) & (cents[:, 2] > 0.15))
+            self.assertFalse(toe.any(), "skin under the toe box must stay hidden")
+            sole = zone("sole", right & (fn[:, 1] < -0.9) & (cents[:, 1] < 0.03))
+            self.assertFalse(sole.any(), "sole skin under the shoe sole must stay hidden")
+            ankle = zone("ankle", right & (fn[:, 2] > 0.9) & (cents[:, 1] > 0.09) & (cents[:, 1] < 0.2) & (np.abs(cents[:, 2] - 0.06) < 0.01))
+            self.assertTrue(ankle.all(), "ankle above the rim must stay drawn")
+            # shoe shell expanded off the foot: no shoe vertex inside the body
+            shoe = next(m for m in doc["meshes"] if "footwear" in m["name"].lower())
+            spos = np.concatenate([decode(doc, blob, q["attributes"]["POSITION"]).astype(float)
+                                   for q in shoe["primitives"]])
+            d = gr.near(spos, pos[tris])[2]
+            self.assertGreater(float(d.min()), -0.002, f"shoe still inside body by {-d.min()*1000:.1f}mm")
 
 
 class FoldEaseClampTest(unittest.TestCase):

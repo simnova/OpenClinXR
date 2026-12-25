@@ -435,10 +435,20 @@ def in_footwear(doc, blob, p, only=None):
     return out
 
 
-# K1-2: low shoes (cloth shoes, flats) close over the foot's sole, sides and
-# toes; skin inside that closed hull must not be drawn. Boots keep the old
-# shipped-choice override below (the shaft is tighter than the calf).
+# K3: low shoes (cloth shoes, flats) are OPEN on top. Skin is hidden only
+# where shoe material actually covers it from outside (sole, side wall,
+# toe box) -- the coverage test below, the same cone-ray test
+# skin_to_draw uses. Skin seen through the opening (foot dorsum) stays
+# drawn, with the cone's rim escape keeping a margin of drawn skin under
+# the rim. The K1 hull+rim hide removed the whole foot (owner grade of
+# k1/shoes.png: empty insole through the opening, torn ankle edge).
+# Boots keep the shipped-choice override in run() (shaft over calf).
 LOW_SHOE_TOKENS = ("cloth_shoes", "toigo_flats")
+# A skin triangle counts as covered by cloth only if EVERY ray of its
+# outward cone (garment_finish.cone, 70 deg) hits the cloth within this
+# distance: sole->sole and dorsum->toe-box hits are millimetres; the
+# gown panel stands up to ~0.1 m off the thigh at the flare.
+COVER_M = 0.12
 
 
 def is_low_shoe_mesh(name):
@@ -446,43 +456,78 @@ def is_low_shoe_mesh(name):
     return "footwear" in low and any(t in low for t in LOW_SHOE_TOKENS)
 
 
-def in_gown_hull(doc, blob, p):
-    """Points inside the hospital gown's convex hull (voxel-decimated gown
-    verts), or None when this GLB carries no hospital gown. K1-1: body skin
-    inside the gown tube (thigh/torso under the skirt) must not be drawn --
-    in walk frames the thigh surface crosses the panel interior by 1-2 mm
-    and drawn skin showed through the cloth (measured M67 f0 back / f5
-    front hem slits post-refit, clean pre-refit where the bake mask hid
-    it). Same hull pattern as in_footwear for shoes."""
-    pts = []
-    for m in doc["meshes"]:
-        if "hospital_gown" in m.get("name", "").lower():
-            for q in m["primitives"]:
-                v = decode(doc, blob, q["attributes"]["POSITION"]).astype(float)
-                pts.append(v[np.unique(np.round(v / 0.02).astype(np.int64), axis=0, return_index=True)[1]])
-    if not pts:
-        return None
-    hull = np.concatenate(pts)
-    return Delaunay(hull).find_simplex(p) >= 0
+def cloth_covers(cents, tri_normals, cloth_p, cloth_tri):
+    """Per-triangle coverage: every cone ray from the (offset) centroid
+    along the triangle normal hits the cloth within COVER_M. Bind pose.
+    Skin under a panel/toe-box/sole is covered; skin seen through an
+    opening, below a hem, or in front of the cloth is not (its cone
+    escapes), which is also what leaves the drawn margin under a rim."""
+    cents = np.asarray(cents, float)
+    n = unit(np.asarray(tri_normals, float))
+    org = cents + 0.0005 * n
+    dirs = cone(n)
+    mesh = trimesh.Trimesh(np.asarray(cloth_p, float), np.asarray(cloth_tri), process=False)
+    inter = trimesh.ray.ray_pyembree.RayMeshIntersector(mesh)
+    org_rep = np.repeat(org, dirs.shape[1], 0)
+    loc, ray, face = inter.intersects_location(
+        org_rep, dirs.reshape(-1, 3), multiple_hits=True)
+    covered = np.zeros(len(cents) * dirs.shape[1], bool)
+    if len(ray):
+        dist = np.linalg.norm(loc - org_rep[ray], axis=1)
+        # a ray whose FIRST hit is beyond COVER_M is not covered even if a
+        # later hit (far side of the cloth) is within it: keep the nearest
+        order = np.lexsort((dist, ray))
+        ray_sorted, dist_sorted = ray[order], dist[order]
+        first = np.r_[True, ray_sorted[1:] != ray_sorted[:-1]] if len(ray_sorted) else np.zeros(0, bool)
+        covered[:] = False
+        hit_ray = ray_sorted[first]
+        covered[hit_ray] = dist_sorted[first] <= COVER_M
+    return covered.reshape(len(cents), -1).all(1)
 
 
-def hide_skin_inside_low_shoes(show, cents, inside_low, tops_by_side):
-    """Hide drawn skin inside a low shoe's hull, below its rim (K1-2).
-
-    `inside_low`: body-triangle centroids inside a low-shoe hull (in_footwear).
-    `tops_by_side`: {True: left ymax, False: right ymax} of that shoe's own
-    vertices. Tris below rim-15mm are inside the closed shoe (sole/side/toe
-    skin, and dorsum the shipped mask already mostly hides -- the insole then
-    shows cleanly through the opening instead of patchy skin); tris at/above
-    the rim are the ankle entering the shoe and keep their raycast decision.
-    Returns (show, newly_hidden_count)."""
+def hide_covered_skin(show, cents, tri_normals, cloth_p, cloth_tri, allowed):
+    """Hide shown skin the cloth actually covers (cloth_covers), restricted
+    to `allowed` triangles. Only tris near the cloth (its bounds inflated
+    by COVER_M + margin) are raycast. Returns (show, newly_hidden)."""
     out = np.asarray(show, bool).copy()
-    hidden = 0
-    for left, top in tops_by_side.items():
-        sel = inside_low & (cents[:, 1] < top - 0.015) & ((cents[:, 0] >= 0) == left)
-        hidden += int((out & sel).sum())
-        out[sel] = False
-    return out, hidden
+    cloth_p = np.asarray(cloth_p, float)
+    lo, hi = cloth_p.min(0) - (COVER_M + 0.05), cloth_p.max(0) + (COVER_M + 0.05)
+    near_cloth = np.all((cents >= lo) & (cents <= hi), axis=1)
+    cand = np.flatnonzero(out & np.asarray(allowed, bool) & near_cloth)
+    if not len(cand) or not len(cloth_tri):
+        return out, 0
+    covered = cloth_covers(cents[cand], tri_normals[cand], cloth_p, cloth_tri)
+    sel = cand[covered]
+    out[sel] = False
+    return out, int(len(sel))
+
+
+def expand_low_shoe(g: Surface, body: Surface):
+    """K3 fit fix: push low-shoe vertices that sit inside (or within GAP_M
+    of) the body outward to GAP_M clearance, as one smooth scalar field
+    along the body normal under each vertex (the lift() pattern, but
+    shoe-local and one-sided: never pulled toward the body, so the
+    insole/shell shape is preserved and only intersected patches move).
+    Ground-contact sole verts (y <= 1.5mm) stay put so the shoe keeps its
+    ground plane. Returns max move in metres."""
+    p0 = g.p[g.one].copy()
+    start = p0.copy()
+    # three near+move passes: at a surface crossing the nearest body face
+    # can be tangential (the shoe vertex sits on the body's side plane),
+    # so one pass along that normal slides along the surface instead of
+    # leaving it; re-measuring after the move picks the face that now
+    # blocks the vertex and takes it the rest of the way out.
+    for _ in range(3):
+        _, bn, d, _, _ = near(p0, body.p[body.tri])
+        need = np.clip(GAP_M - d, 0, 0.02)
+        need = np.where(p0[:, 1] > 0.0015, need, 0)
+        h = need.copy()
+        for _ in range(8):
+            h = g.mean(h[:, None])[:, 0]
+            h = np.clip(np.maximum(h, need), 0, 0.02)
+        p0 = p0 + h[:, None] * bn
+    g.p = p0[g.id]
+    return float(np.linalg.norm(p0 - start, axis=1).max()) if len(p0) else 0.0
 
 
 def tuck(g: Surface, waist, still=None):
@@ -566,13 +611,18 @@ SEGMENT_SHARE = 0.25
 RAMP_SLOPE = 0.5
 
 
-def segment_weights(body: Surface, names):
-    """Each body vertex's skin weight summed per limb segment (columns: limb_groups' segments, sorted by name)."""
+def segment_kinds(names):
+    """Limb-segment label per joint, in segment_weights column order (sorted)."""
     label = []
     for n in names:
         kind = next((k for pat, k in LIMB if re.search(pat, n.lower())), "torso")
         label.append(kind if kind == "torso" else kind + ("L" if n.endswith("L") else "R"))
-    kinds = sorted(set(label))
+    return sorted(set(label)), label
+
+
+def segment_weights(body: Surface, names):
+    """Each body vertex's skin weight summed per limb segment (columns: limb_groups' segments, sorted by name)."""
+    kinds, label = segment_kinds(names)
     return np.stack([body.w[:, [x == k for x in label]].sum(1) for k in kinds], 1)
 
 
@@ -1075,47 +1125,79 @@ def run(a) -> dict:
         after = [clearance(g, skin, q, foot) for q in poses]
         report[m["name"]] = {"before": before, "after": after}
         done.append(g)
+    # K3 shoe fit: low shoes are expanded off the foot where the bake fit
+    # intersected it (shell/insole clearance), before any skin decision
+    # reads them. Boots untouched (still fail, still unoffered).
+    for m in doc["meshes"]:
+        if not is_low_shoe_mesh(m.get("name", "")):
+            continue
+        for q in m["primitives"]:
+            if "JOINTS_0" not in q["attributes"]:
+                continue
+            sg = Surface(doc, blob, [q], len(joints))
+            start = sg.p.copy()
+            moved = expand_low_shoe(sg, skin)
+            report.setdefault("shoe_lift_mm", {})[m["name"]] = round(1000 * moved, 1)
+            if moved <= 0:
+                continue
+            if "NORMAL" in q["attributes"]:
+                old, new = normals(start, sg.tri, sg.id), normals(sg.p, sg.tri, sg.id)
+                shade = decode(doc, blob, q["attributes"]["NORMAL"]).astype(float)
+                axis, c = np.cross(old, new), (old * new).sum(1, keepdims=True)
+                turned = shade * c + np.cross(axis, shade) + axis * (axis * shade).sum(1, keepdims=True) / np.maximum(1 + c, 1e-3)
+                ok = np.isfinite(turned).all(1, keepdims=True) & (np.linalg.norm(turned, axis=1, keepdims=True) > 1e-6)
+                turned = np.where(ok & (c > np.cos(np.arctan(RAMP_SLOPE))), turned, shade)
+                write_back(doc, out, q["attributes"]["NORMAL"], unit(turned))
+            write_back(doc, out, q["attributes"]["POSITION"], sg.p)
+            acc = doc["accessors"][q["attributes"]["POSITION"]]
+            acc["min"], acc["max"] = [np.float32(sg.p).min(0).tolist(), np.float32(sg.p).max(0).tolist()]
     name = lambda p: doc["materials"][p["material"]].get("name", "")  # noqa: E731
     prims = [p for p in body["primitives"] if "hidden_foot" not in name(p)]
     pick = Surface(doc, bytes(out), prims, len(joints))
     was = np.concatenate([np.full(len(t), "_hidden_" not in name(p)) for p, t in zip(prims, pick.tris)])
-    shoes = [Surface(doc, blob, [q], len(joints)) for m in doc["meshes"] if "footwear" in m.get("name", "").lower()
+    # shoes read back from `out` so the expansion above is what skin_to_draw sees
+    shoes = [Surface(doc, bytes(out), [q], len(joints)) for m in doc["meshes"] if "footwear" in m.get("name", "").lower()
              for q in m["primitives"] if "JOINTS_0" in q["attributes"]]
     show = skin_to_draw(pick, done + shoes, poses, head_weight_of(doc, blob, prims, pick.tris, joints), was)
     cents = pick.p[pick.tri].mean(1)
+    tri_n = normals(pick.p, pick.tri, pick.id)[pick.tri].mean(1)
     boot = in_footwear(doc, blob, cents, only=lambda n: "boot" in n)
     show = np.where(boot, was, show)  # inside a boot the shipped choice stands: the shaft is tighter than the calf
-    # K1-2: a low shoe is not a boot. Skin inside its closed hull was drawn by
-    # the shipped choice (sole skin below the shoe sole, side/toe skin under
-    # the upper) and showed through the closed parts from outside. The
-    # raycast decision in skin_to_draw already hides sole/side skin (every
-    # outward ray meets the shoe); hide the rest below the rim explicitly.
-    low_tops = {}
-    for m in doc["meshes"]:
-        if is_low_shoe_mesh(m.get("name", "")):
-            for q in m["primitives"]:
-                v = decode(doc, blob, q["attributes"]["POSITION"]).astype(float)
-                for left in (True, False):
-                    side = v[v[:, 0] >= 0] if left else v[v[:, 0] < 0]
-                    if len(side) > 4:
-                        low_tops[left] = max(low_tops.get(left, -np.inf), float(side[:, 1].max()))
+    # K3 coverage hides (reviews/K1 FIX 1+3): hide only skin the cloth
+    # actually covers from outside -- cone rays from the skin all hit
+    # the cloth within COVER_M in bind. Low shoe: sole/side/toe skin is
+    # covered, dorsum seen through the opening is not (and keeps the
+    # margin the cone leaves under the rim). No hull, no rim plane.
     low_hidden = 0
-    if low_tops:
-        inside_low = in_footwear(doc, blob, cents, only=lambda n: any(t in n for t in LOW_SHOE_TOKENS))
-        show, low_hidden = hide_skin_inside_low_shoes(show, cents, inside_low, low_tops)
-    # K1-1: skin inside the hospital gown tube below the seam is not drawn
-    # (thigh/torso skin crossing the panel interior showed through the
-    # cloth in walk frames; see in_gown_hull). Above the seam the raycast
-    # decision stands (neckline/chest skin stays visible).
+    low_surfaces = [Surface(doc, bytes(out), [q], len(joints))
+                    for m in doc["meshes"] if is_low_shoe_mesh(m.get("name", ""))
+                    for q in m["primitives"] if "JOINTS_0" in q["attributes"]]
+    if low_surfaces:
+        cloth_p = np.concatenate([s.p for s in low_surfaces])
+        cloth_t = np.concatenate([s.tri + sum(len(x.p) for x in low_surfaces[:i])
+                                  for i, s in enumerate(low_surfaces)])
+        show, low_hidden = hide_covered_skin(show, cents, tri_n, cloth_p, cloth_t,
+                                             np.ones(len(cents), bool))
+    # K3 gown coverage (reviews/K1 FIX 3): same test against the gown,
+    # TORSO AND LEGS ONLY -- never arms or hands, so a forearm/hand in
+    # front of the thigh (outside the cloth, its cone misses the gown)
+    # stays drawn, as does skin above the seam that the gown does not
+    # cover. The K1 convex-hull hide removed both (hull fills the
+    # sleeve-to-hem volume; its hemY+60mm band reached above the seam).
     gown_hidden = 0
-    gown_mesh = next((m for m in doc["meshes"] if "hospital_gown" in m.get("name", "").lower()), None)
-    hem_y = (gown_mesh.get("extras") or {}).get("hemY") if gown_mesh else None
-    if gown_mesh is not None and hem_y is not None:
-        inside_gown = in_gown_hull(doc, blob, cents)
-        if inside_gown is not None:
-            sel = inside_gown & (cents[:, 1] < float(hem_y) + 0.06)
-            gown_hidden = int((show & sel).sum())
-            show = np.where(sel, False, show)
+    gown_surfaces = [Surface(doc, bytes(out), [q], len(joints))
+                     for m in doc["meshes"] if "hospital_gown" in m.get("name", "").lower()
+                     for q in m["primitives"] if "JOINTS_0" in q["attributes"]]
+    if gown_surfaces:
+        cloth_p = np.concatenate([s.p for s in gown_surfaces])
+        cloth_t = np.concatenate([s.tri + sum(len(x.p) for x in gown_surfaces[:i])
+                                  for i, s in enumerate(gown_surfaces)])
+        kinds, _lab = segment_kinds(names)
+        seg_w = segment_weights(pick, names)
+        tri_seg = seg_w[pick.tri].mean(1).argmax(1)
+        torso_leg = np.isin(tri_seg, [kinds.index(k) for k in kinds
+                                      if k == "torso" or k.startswith(("thigh", "shin"))])
+        show, gown_hidden = hide_covered_skin(show, cents, tri_n, cloth_p, cloth_t, torso_leg)
     report["skin"] = {"shown": int((show & ~was).sum()), "hidden": int((~show & was).sum()),
                       "low_shoe_hidden": low_hidden, "gown_hidden": gown_hidden}
     move_triangles(doc, out, body, prims, pick.tris, show)
@@ -1154,7 +1236,7 @@ def main() -> None:
         write_sidecar(a.provenance, a.output_provenance or a.provenance, pre, a.out.read_bytes(), args, report["skin"])
     print(a.glb.name)
     for k, v in report.items():
-        if k in ("skin", "tuck_mm", "lift_mm", "bulge_cap_mm"):
+        if k in ("skin", "tuck_mm", "lift_mm", "bulge_cap_mm", "shoe_lift_mm"):
             print("  ", k, v)
             continue
         print("  ", k[-60:], "[p1, median, p90 mm, % inside] per pose, bind first")
