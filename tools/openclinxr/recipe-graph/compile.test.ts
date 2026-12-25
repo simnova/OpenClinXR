@@ -662,6 +662,54 @@ describe("compileRecipeGraph supplied person (G1)", () => {
     expect(lower.choices ?? []).not.toContain("cargo_pants");
   });
 
+  it("eye, bind-check and LOD step arguments on the saved-case route (G2-5g)", { timeout: 60000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-g1-finishargs-"));
+    const scenario = g1Scenario();
+    const graph = await compileRecipeGraph(G1_ID, { runDir, scenario });
+    const stem = `${G1_ID}__v2__${G1_ACTOR}`;
+    const flagVal = (cmd: string[], flag: string): string | undefined => {
+      const at = cmd.indexOf(flag);
+      return at >= 0 ? cmd[at + 1] : undefined;
+    };
+    const eye = graph.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "eye_texture")!;
+    const eyeGlb = join(runDir, stem, "eye_texture", `${stem}.glb`);
+    expect(flagVal(eye.command, "--glb")).toBe(eyeGlb);
+    expect(flagVal(eye.command, "--colour")).toBe("brown");
+
+    const bind = graph.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "cast_bind_check")!;
+    // cast_bind_check takes the GLB positionally (its parser's only positional).
+    expect(bind.command).toContain(eyeGlb);
+    expect(flagVal(bind.command, "--json")).toBe(join(runDir, stem, "cast_bind_check", "report.json"));
+
+    const lod = graph.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "humanoid_lod")!;
+    expect(flagVal(lod.command, "--source")).toBe(eyeGlb);
+    expect(flagVal(lod.command, "--out")).toBe(join(runDir, stem, "humanoid_lod", "catalog"));
+  });
+
+  it("the Blender env override reaches only the saved-case route (G2-5e)", { timeout: 120000 }, async () => {
+    const prev = process.env["OPENCLINXR_BLENDER_53"];
+    process.env["OPENCLINXR_BLENDER_53"] = "/opt/Example/Blender-5.3.app/Contents/MacOS/Blender";
+    try {
+      const saved = await compileRecipeGraph(G1_ID, {
+        runDir: mkdtempSync(join(tmpdir(), "rg-g1-blenderenv-")),
+        scenario: g1Scenario(),
+      });
+      const savedMpfb = saved.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "mpfb_bake")!;
+      expect(savedMpfb.command[0]).toBe("/opt/Example/Blender-5.3.app/Contents/MacOS/Blender");
+
+      const builtin = await compileRecipeGraph(SCENARIO, {
+        runDir: mkdtempSync(join(tmpdir(), "rg-builtin-blenderenv-")),
+        overrides: NO_OVERRIDES,
+      });
+      const builtinMpfb = builtin.nodes.find((n) => n.stepId === "mpfb_bake")!;
+      // Shipped people's command hashes must not move when the env is set.
+      expect(builtinMpfb.command[0]).toBe("blender");
+    } finally {
+      if (prev === undefined) delete process.env["OPENCLINXR_BLENDER_53"];
+      else process.env["OPENCLINXR_BLENDER_53"] = prev;
+    }
+  });
+
   it("old saved hair values are Choose again, never silently mapped or emitted", { timeout: 60000 }, async () => {
     const runDir = mkdtempSync(join(tmpdir(), "rg-g1-oldhair-"));
     const scenario = g1Scenario([

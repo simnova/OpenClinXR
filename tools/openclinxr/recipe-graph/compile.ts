@@ -215,14 +215,29 @@ function substituteVars(template: string, vars: Record<string, string>): string 
   return out;
 }
 
-function commandFor(runKind: RecipeStepDef["runKind"], toolAbs: string, args: ArgparseParam[], views: RecipeParamView[]): string[] {
+function commandFor(
+  runKind: RecipeStepDef["runKind"],
+  toolAbs: string,
+  args: ArgparseParam[],
+  views: RecipeParamView[],
+  opts: { savedRoute?: boolean } = {},
+): string[] {
   const head =
     runKind === "python"
       ? ["mise", "exec", "--", "python3", toolAbs]
       : runKind === "blender"
-        ? // G1: honour the documented Blender 5.3 env (recipe server fills
-          // its default); tests without it keep the plain "blender" name.
-          [process.env["OPENCLINXR_BLENDER_53"] ?? "blender", "--background", "--python-exit-code", "1", "--python", toolAbs, "--"]
+        ? // G2-5e: the Blender 5.3 env override applies only on the saved-case
+          // route. Reading it for shipped people changed their command hashes
+          // whenever the recipe server filled its default.
+          [
+            opts.savedRoute === true ? (process.env["OPENCLINXR_BLENDER_53"] ?? "blender") : "blender",
+            "--background",
+            "--python-exit-code",
+            "1",
+            "--python",
+            toolAbs,
+            "--",
+          ]
         : extname(toolAbs) === ".mjs" || extname(toolAbs) === ".js" || extname(toolAbs) === ".cjs"
           ? ["node", toolAbs]
           : ["pnpm", "exec", "tsx", toolAbs];
@@ -814,7 +829,9 @@ function buildRegistryNode(
   applySuppliedRules(ctx, step, actor, phenotype, params);
 
   const toolAbs = resolve(REPO, step.tool);
-  const command = commandFor(step.runKind, toolAbs, desc.args.filter((a) => !step.hide?.includes(a.dest)), params);
+  const command = commandFor(step.runKind, toolAbs, desc.args.filter((a) => !step.hide?.includes(a.dest)), params, {
+    savedRoute: ctx.savedMode,
+  });
 
   const node: RecipeNode = {
     nodeId,
@@ -1283,7 +1300,9 @@ function buildCatalogNode(ctx: Ctx, step: RecipeStepDef, key: CatalogNodeKey): R
     });
   }
 
-  const command = commandFor(step.runKind, toolAbs, args.filter((a) => !step.hide?.includes(a.dest)), params);
+  const command = commandFor(step.runKind, toolAbs, args.filter((a) => !step.hide?.includes(a.dest)), params, {
+    savedRoute: ctx.savedMode,
+  });
   const node: RecipeNode = {
     nodeId,
     stepId: step.stepId,
