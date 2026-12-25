@@ -2,7 +2,7 @@
  * F2: the AI recipe draft — facts sent to the model, the closed output
  * contract, recording in factoryRecipe, and the HTTP draft route.
  */
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -12,6 +12,7 @@ import {
   applyDraftPicks,
   buildDraftCandidates,
   buildDraftFacts,
+  buildOpenItems,
   createOpenAiDraftClient,
   DRAFT_REFUSAL_MESSAGE,
   DRAFT_SYSTEM_PROMPT,
@@ -326,6 +327,96 @@ describe("draft candidates and answer contract (F2-2, F2-3)", () => {
   });
 });
 
+describe("F2c-3 licence bar for draft garments (real header strings)", () => {
+  // Each token maps to a temp .mhclo carrying exactly this header line; the
+  // temp path names no catalogue pack, so the file-side verdict decides.
+  const HEADERS: Array<{ header: string; allowed: boolean }> = [
+    { header: "# license CC0", allowed: true },
+    { header: "# license CC-0", allowed: true },
+    { header: "# license: CC-BY", allowed: true },
+    { header: "# license CC BY 4.0", allowed: true },
+    { header: "# license CC-BY 3.0", allowed: true },
+    { header: "# license CC_by", allowed: true },
+    { header: "# license MIT", allowed: true },
+    { header: "# license public domain", allowed: true },
+    { header: "# Cortu Johnstone - CC0", allowed: true },
+    { header: "# license CC-BY-SA", allowed: false },
+    { header: "# license CC-BY-SA 4.0", allowed: false },
+    { header: "# license CC-BY-NC", allowed: false },
+    { header: "# license CC BY-NC-SA 4.0", allowed: false },
+    { header: "# license CC-BY-ND 4.0", allowed: false },
+    { header: "# license AGPL3", allowed: false },
+    { header: "# license GPLv3", allowed: false },
+    { header: "# license Apache-2.0", allowed: false },
+    { header: "# license All rights reserved", allowed: false },
+    { header: "# no licence line at all", allowed: false },
+  ];
+
+  it.each(HEADERS)("$header -> allowed=$allowed", ({ header, allowed }) => {
+    const dir = mkdtempSync(join(tmpdir(), "rg-f2c-licence-"));
+    const file = join(dir, "toigo_basic_tucked_t-shirt.mhclo");
+    writeFileSync(file, `${header}\nname toigo_basic_tucked_t-shirt\n`);
+    const s = scenario();
+    const candidates = buildDraftCandidates(s, graphFor(s), {
+      garmentPathForToken: (token) => (token === "toigo_basic_tucked_t-shirt" ? file : undefined),
+    });
+    const upper = candidates.find((c) => c.targetId === PATIENT && c.param === "upper_mhclo");
+    if (allowed) {
+      expect(upper?.choices).toContain("toigo_basic_tucked_t-shirt");
+    } else {
+      expect(upper, header).toBeUndefined();
+    }
+  });
+});
+
+describe("F2c-1 open items: one server rule for draft, button and words", () => {
+  const garmentDeps = {
+    garmentPathForToken: (token: string) => `/cache/garments/${token}.mhclo`,
+    garmentLicencePermitted: () => true,
+  };
+
+  it("a child actor gets no garment candidates and every garment is nothing-to-choose", () => {
+    const s = scenario();
+    const actors = s["actors"] as Array<Record<string, unknown>>;
+    ((actors[0] as Record<string, unknown>)["phenotype"] as Record<string, unknown>)["age"] = 9;
+    const result = buildOpenItems(s, graphFor(s), garmentDeps);
+    const openKeys = result.open.map((c) => `${c.targetId}/${c.stepId}/${c.param}`);
+    const nothingKeys = result.nothingToChoose.map((c) => `${c.targetId}/${c.stepId}/${c.param}`);
+    for (const garmentDest of ["upper_mhclo", "lower_mhclo", "shoe_mhclo"]) {
+      expect(openKeys, garmentDest).not.toContain(`${PATIENT}/mpfb_bake/${garmentDest}`);
+      expect(nothingKeys, garmentDest).toContain(`${PATIENT}/mpfb_bake/${garmentDest}`);
+    }
+    // Non-garment looks for the same child are still open.
+    expect(openKeys).toContain(`${PATIENT}/eye_texture/colour`);
+  });
+
+  it("a room seed the case holds is neither open nor nothing-to-choose", () => {
+    const s = scenario({ environment: { environmentId: "ob_triage_room_v1", name: "OB", description: "Room", seed: 42 } });
+    const result = buildOpenItems(s, graphFor(s), garmentDeps);
+    expect(result.open.map((c) => `${c.targetId}/${c.stepId}/${c.param}`)).not.toContain("room/room_chain/seed");
+    expect(result.nothingToChoose.map((c) => `${c.targetId}/${c.stepId}/${c.param}`)).not.toContain("room/room_chain/seed");
+  });
+
+  it("an actor with no bake node has no build candidate, so build never blocks the button", () => {
+    const s = scenario();
+    const graph = graphFor(s);
+    graph.nodes = graph.nodes.filter((n) => !(n.actorId === PATIENT && n.stepId === "mpfb_bake"));
+    const result = buildOpenItems(s, graph, garmentDeps);
+    expect(result.open.map((c) => `${c.targetId}/${c.stepId}/${c.param}`)).not.toContain(`${PATIENT}/mpfb_bake/build`);
+    expect(result.open.map((c) => `${c.targetId}/${c.stepId}/${c.param}`)).not.toContain(`${PATIENT}/mpfb_bake/skin_tone`);
+  });
+
+  it("a param with no choices in the graph is nothing-to-choose, not open", () => {
+    const s = scenario();
+    const graph = graphFor(s);
+    const eye = graph.nodes.find((n) => n.actorId === PATIENT && n.stepId === "eye_texture")!;
+    eye.params.find((p) => p.dest === "colour")!.choices = null;
+    const result = buildOpenItems(s, graph, garmentDeps);
+    expect(result.open.map((c) => `${c.targetId}/${c.stepId}/${c.param}`)).not.toContain(`${PATIENT}/eye_texture/colour`);
+    expect(result.nothingToChoose.map((c) => `${c.targetId}/${c.stepId}/${c.param}`)).toContain(`${PATIENT}/eye_texture/colour`);
+  });
+});
+
 describe("applying a draft (F2-4)", () => {
   it("records source ai picks and one draft record; a second run never changes kept or person picks", async () => {
     const s = scenario({
@@ -432,9 +523,32 @@ describe("draft route (F2-5)", () => {
     const { handler } = routeFixture();
     const status = await handler(new Request("http://x/api/recipe/draft_case_v1/draft"));
     expect(status.status).toBe(200);
-    expect(await status.json()).toEqual({ configured: false });
+    const statusBody = (await status.json()) as { configured: boolean; open: unknown[] };
+    expect(statusBody.configured).toBe(false);
+    // F2c-1: the status also returns the open items from the same rule.
+    expect(statusBody.open.map((c) => `${(c as { targetId: string }).targetId}/${(c as { stepId: string }).stepId}/${(c as { param: string }).param}`)).toContain(
+      `${PATIENT}/eye_texture/colour`,
+    );
     const graph = await handler(new Request("http://x/api/recipe/draft_case_v1/graph"));
     expect(graph.status).toBe(200);
+  });
+
+  it("F2c-1: GET draft returns the same open items the draft would fill", async () => {
+    const complete: DraftCompleteFn = async () => ({ picks: [] });
+    const { handler } = routeFixture(complete);
+    const res = await handler(new Request("http://x/api/recipe/draft_case_v1/draft"));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      configured: boolean;
+      open: Array<{ targetId: string; stepId: string; param: string }>;
+      nothingToChoose: Array<{ targetId: string; stepId: string; param: string }>;
+    };
+    expect(body.configured).toBe(true);
+    const keys = body.open.map((c) => `${c.targetId}/${c.stepId}/${c.param}`);
+    expect(keys).toContain(`${PATIENT}/eye_texture/colour`);
+    expect(keys).toContain("room/room_chain/seed");
+    expect(keys).not.toContain(`${NURSE}/eye_texture/colour`);
+    expect(Array.isArray(body.nothingToChoose)).toBe(true);
   });
 
   it("POST applies ai picks with baseIdentity; without it, refused", async () => {

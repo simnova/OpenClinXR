@@ -1,9 +1,13 @@
+import { existsSync, readdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
 import type { RecipeGraph, RecipeParamView } from "@openclinxr/factory-station-core/recipe-graph";
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { RecipeChecklistRoute } from "./recipe-checklist.js";
+import { GARMENT_LABELS, plainWords, RecipeChecklistRoute } from "./recipe-checklist.js";
 
 function param(over: Partial<RecipeParamView> & { dest: string }): RecipeParamView {
   return {
@@ -24,7 +28,7 @@ function param(over: Partial<RecipeParamView> & { dest: string }): RecipeParamVi
   } as RecipeParamView;
 }
 
-function buildGraph(opts: { filled?: boolean; emptyRoom?: boolean; twoActors?: boolean } = {}): RecipeGraph {
+function buildGraph(opts: { filled?: boolean; emptyRoom?: boolean; twoActors?: boolean; caseSeed?: boolean } = {}): RecipeGraph {
   const filled = opts.filled === true;
   const aiPick = (stepId: string, pickParam: string) => ({
     targetId: "patient_v1",
@@ -178,9 +182,11 @@ function buildGraph(opts: { filled?: boolean; emptyRoom?: boolean; twoActors?: b
           param({
             dest: "seed",
             type: "number",
-            value: 4242,
-            origin: "override",
-            pick: { targetId: "room", stepId: "room_chain", param: "seed", source: "ai", kept: false },
+            value: opts.caseSeed === true ? 42 : 4242,
+            origin: opts.caseSeed === true ? "case" : "override",
+            ...(opts.caseSeed === true
+              ? { casePointer: "$/environment/seed", source: { from: "case", pointer: "$/environment/seed" } as RecipeParamView["source"] }
+              : { pick: { targetId: "room", stepId: "room_chain", param: "seed", source: "ai" as const, kept: false } }),
           }),
           param({
             dest: "lightingMood",
@@ -210,12 +216,60 @@ function jsonResponse(payload: unknown, status = 200): Response {
   return { ok: status < 300, status, json: async () => payload } as Response;
 }
 
+type OpenItem = { targetId: string; stepId: string; param: string; choices?: Array<string | number | boolean>; numeric?: { min: number; max: number } };
+
+/**
+ * F2c-1: the mock server derives its open items from the graph the way the
+ * real draft endpoint does (allow-listed, unset, with choices). Tests that
+ * need a specific server answer set `openOverride` on the describe scope.
+ */
+function serverOpenFor(g: RecipeGraph): { open: OpenItem[]; nothingToChoose: OpenItem[] } {
+  const allow: Array<[string, string]> = [
+    ["eye_texture", "colour"],
+    ["strand_hair", "colour"],
+    ["mpfb_bake", "hair_style"],
+    ["mpfb_bake", "skin_tone"],
+    ["mpfb_bake", "build"],
+    ["mpfb_bake", "upper_mhclo"],
+    ["mpfb_bake", "lower_mhclo"],
+    ["mpfb_bake", "shoe_mhclo"],
+    ["room_chain", "seed"],
+    ["room_chain", "lightingMood"],
+    ["room_chain", "finishPreset"],
+  ];
+  const open: OpenItem[] = [];
+  const nothingToChoose: OpenItem[] = [];
+  for (const node of g.nodes) {
+    const targetId = node.actorId ?? (node.family === "room" ? "room" : undefined);
+    if (targetId === undefined) continue;
+    for (const [stepId, dest] of allow) {
+      if (node.stepId !== stepId) continue;
+      const p = node.params.find((candidate) => candidate.dest === dest);
+      if (p === undefined) {
+        nothingToChoose.push({ targetId, stepId, param: dest });
+        continue;
+      }
+      const set = p.pick !== undefined || ((p.origin === "case" || p.origin === "override") && p.value !== null && p.value !== undefined && p.value !== "");
+      if (set) continue;
+      if (dest === "seed") {
+        open.push({ targetId, stepId, param: dest, numeric: { min: 0, max: 999999 } });
+      } else if (Array.isArray(p.choices) && p.choices.length > 0) {
+        open.push({ targetId, stepId, param: dest, choices: p.choices as Array<string | number | boolean> });
+      } else {
+        nothingToChoose.push({ targetId, stepId, param: dest });
+      }
+    }
+  }
+  return { open, nothingToChoose };
+}
+
 describe("Check the recipe list (F2)", () => {
   let graph: RecipeGraph;
   let fetchMock: ReturnType<typeof vi.fn>;
   let draftConfigured: boolean;
   let draftRefused: boolean;
   let draftDelay: boolean;
+  let openOverride: { open: OpenItem[]; nothingToChoose: OpenItem[] } | null;
 
   beforeEach(() => {
     vi.stubGlobal("matchMedia", () => ({
@@ -233,11 +287,17 @@ describe("Check the recipe list (F2)", () => {
     draftConfigured = true;
     draftRefused = false;
     draftDelay = false;
+    openOverride = null;
     fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       const method = init?.method ?? "GET";
       if (url === "/api/recipe/demo/graph" && method === "GET") return jsonResponse(graph);
       if (url === "/api/recipe/demo/draft" && method === "GET") {
-        return jsonResponse(draftConfigured ? { configured: true, model: "test-model" } : { configured: false });
+        const openItems = openOverride ?? serverOpenFor(graph);
+        return jsonResponse(
+          draftConfigured
+            ? { configured: true, model: "test-model", open: openItems.open, nothingToChoose: openItems.nothingToChoose }
+            : { configured: false, open: openItems.open, nothingToChoose: openItems.nothingToChoose },
+        );
       }
       if (url === "/api/recipe/demo/draft" && method === "POST") {
         if (draftDelay) return new Promise<Response>(() => undefined);
@@ -446,7 +506,130 @@ describe("Check the recipe list (F2)", () => {
     await screen.findAllByText("Filled in by AI");
     await screen.findByLabelText("Edit Top");
     // Shown value text and the box's selected label are the same words (twice).
-    expect((await screen.findAllByText("Basic tucked t shirt")).length).toBeGreaterThanOrEqual(2);
+    expect((await screen.findAllByText("Tucked T-shirt")).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("F2c-1: the button follows the server open list, not a second page rule", async () => {
+    // The filled graph has nothing unset by the old page count, but the
+    // server still reports one open item: the button must stay enabled.
+    graph = buildGraph({ filled: true });
+    openOverride = { open: [{ targetId: "patient_v1", stepId: "eye_texture", param: "colour", choices: ["brown"] }], nothingToChoose: [] };
+    renderPage();
+    const enabled = await screen.findByRole("button", { name: "Let AI fill in the rest" });
+    expect(enabled).not.toBeDisabled();
+    cleanup();
+    // The default graph has unset lines by the old count, but the server
+    // reports nothing open (e.g. no bake control / no choices): disabled.
+    graph = buildGraph();
+    openOverride = { open: [], nothingToChoose: [] };
+    renderPage();
+    const disabled = await screen.findByRole("button", { name: "Let AI fill in the rest" });
+    expect(disabled).toBeDisabled();
+    expect(screen.getByText("Everything is filled in")).toBeInTheDocument();
+  });
+
+  it("F2c-1: a line the server lists as nothing-to-choose says so instead of Not set yet, with no box", async () => {
+    const eye = graph.nodes.find((n) => n.stepId === "eye_texture")!;
+    const colour = eye.params.find((p) => p.dest === "colour")!;
+    delete colour.pick;
+    colour.origin = "default";
+    colour.value = null;
+    openOverride = {
+      open: [],
+      nothingToChoose: [
+        { targetId: "patient_v1", stepId: "eye_texture", param: "colour" },
+        { targetId: "patient_v1", stepId: "mpfb_bake", param: "upper_mhclo" },
+      ],
+    };
+    renderPage();
+    await screen.findByText("Check the recipe");
+    expect(screen.getAllByText("Nothing to choose yet").length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByLabelText("Edit Top")).toBeNull();
+  });
+
+  it("F2c-1: a child with no clothes in the store reads Nothing to choose yet for clothes", async () => {
+    const anny = graph.nodes.find((n) => n.stepId === "anny_guide")!;
+    const params = anny.params.find((p) => p.dest === "params")!;
+    ((params.value as { phenotype: Record<string, unknown> }).phenotype)["age"] = 9;
+    openOverride = {
+      open: [{ targetId: "patient_v1", stepId: "eye_texture", param: "colour", choices: ["brown"] }],
+      nothingToChoose: ["upper_mhclo", "lower_mhclo", "shoe_mhclo"].map((dest) => ({ targetId: "patient_v1", stepId: "mpfb_bake", param: dest })),
+    };
+    renderPage();
+    await screen.findByText("Check the recipe");
+    const clothes = screen.getByLabelText("Clothes");
+    expect(clothes.textContent?.match(/Nothing to choose yet/g)).toHaveLength(3);
+    expect(clothes.textContent).not.toContain("Not set yet");
+  });
+
+  it("F2c-2: room variation box shows a case-held seed, not only a pick", async () => {
+    graph = buildGraph({ caseSeed: true });
+    renderPage();
+    const input = (await screen.findByLabelText("Edit Room variation")) as HTMLInputElement;
+    expect(input.value).toBe("42");
+  });
+
+  it("F2c-6: placeholders stay plain with two people; the long words live only in aria-labels", async () => {
+    graph = buildGraph({ twoActors: true });
+    renderPage();
+    await screen.findByLabelText("Edit Nurse Joy (Nurse) Eye colour");
+    expect(screen.getAllByText("Change eye colour").length).toBeGreaterThanOrEqual(1);
+    const text = document.body.textContent ?? "";
+    expect(text).not.toContain("Change Nurse Joy");
+    expect(text).not.toContain("Change Test Patient");
+  });
+
+  it("F2c-6: every garment in the choice lists has a plain label; Mj cloth shoes read Cloth shoes", () => {
+    expect(plainWords("toigo_mj_cloth_shoes")).toBe("Cloth shoes");
+    const tokens = new Set<string>();
+    for (const built of [buildGraph(), buildGraph({ filled: true }), buildGraph({ twoActors: true })]) {
+      for (const node of built.nodes) {
+        for (const p of node.params) {
+          if (["upper_mhclo", "lower_mhclo", "shoe_mhclo"].includes(p.dest) && Array.isArray(p.choices)) {
+            for (const choice of p.choices as string[]) tokens.add(choice);
+          }
+        }
+      }
+    }
+    // The garments in the provider cache today (surveyed in the main
+    // checkout cache): every one must carry a label too.
+    for (const token of [
+      "Scrub_Pants", "Scrub_Shirt", "cargo_pants", "crudegown", "crudelabcoatopen", "culturalibre_male_boots",
+      "elvs_crude_t-shirt_male", "elvs_jeans_bootcut", "elvs_jeans_straight_leg", "elvs_male_trouser",
+      "male_crude_labcoatop", "mindfront_male_trousers_1", "mindfront_male_trousers_2", "namuhekam_male_polo_shirt",
+      "punkduck_female_tight_jeans", "punkduck_male_classic_jeans", "toigo_basic_tucked_t-shirt",
+      "toigo_fisherman_sweater", "toigo_flats", "toigo_mj_cloth_shoes", "toigo_wool_pants",
+    ]) {
+      tokens.add(token);
+    }
+    // Whatever this checkout's cache holds right now is in the choice list too.
+    const cacheRoot = join(dirname(fileURLToPath(import.meta.url)), "../../../..", ".openclinxr-local/provider-cache/garments/sources");
+    if (existsSync(cacheRoot)) {
+      const walk = (dir: string): void => {
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+          const full = join(dir, entry.name);
+          if (entry.isDirectory()) walk(full);
+          else if (entry.name.endsWith(".mhclo")) tokens.add(entry.name.replace(/\.mhclo$/, ""));
+        }
+      };
+      walk(cacheRoot);
+    }
+    for (const token of tokens) {
+      expect(GARMENT_LABELS[token], token).toBeDefined();
+      expect(plainWords(token), token).toBe(GARMENT_LABELS[token]);
+    }
+  });
+
+  it("F2c-6: room light and decorative variant never share the same words for one choice", async () => {
+    graph = buildGraph({ filled: true });
+    const room = graph.nodes.find((n) => n.family === "room")!;
+    for (const dest of ["lightingMood", "finishPreset"]) {
+      room.params.find((p) => p.dest === dest)!.value = "clinic_day";
+    }
+    renderPage();
+    // Shown on the line and in the box (twice each), with distinct words.
+    expect((await screen.findAllByText("Bright clinic daylight")).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Bright clinic finish").length).toBeGreaterThanOrEqual(1);
   });
 
   it("without a model key the button says AI drafting is not set up", async () => {

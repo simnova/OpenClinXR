@@ -49,6 +49,55 @@ const BUILD_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
   { value: "heavy", label: "Heavy" },
 ];
 
+/**
+ * F2c-6: one plain-words label per garment token (the .mhclo basename the
+ * choices offer). Every garment in the provider-cache choice lists has an
+ * entry here — a test checks the table against the choice lists and the
+ * cache on disk. Tokens whose file path resolves to a .mhclo basename
+ * read through the same table.
+ */
+export const GARMENT_LABELS: Record<string, string> = {
+  cargo_pants: "Cargo trousers",
+  Scrub_Pants: "Scrub trousers",
+  Scrub_Shirt: "Scrub top",
+  crudegown: "Hospital gown",
+  crudelabcoatopen: "Lab coat",
+  male_crude_labcoatop: "Men's lab coat",
+  culturalibre_male_boots: "Men's boots",
+  "elvs_crude_t-shirt_male": "Men's T-shirt",
+  elvs_jeans_bootcut: "Bootcut jeans",
+  elvs_jeans_straight_leg: "Straight-leg jeans",
+  elvs_male_trouser: "Men's trousers",
+  mindfront_male_trousers_1: "Men's trousers 1",
+  mindfront_male_trousers_2: "Men's trousers 2",
+  namuhekam_male_polo_shirt: "Men's polo shirt",
+  punkduck_female_tight_jeans: "Women's tight jeans",
+  punkduck_male_classic_jeans: "Men's classic jeans",
+  "toigo_basic_tucked_t-shirt": "Tucked T-shirt",
+  toigo_fisherman_sweater: "Fisherman sweater",
+  toigo_flats: "Flat shoes",
+  toigo_mj_cloth_shoes: "Cloth shoes",
+  toigo_wool_pants: "Wool trousers",
+};
+
+/**
+ * F2c-6: room light and decorative variant are different choices that share
+ * station tokens (clinic_day, evening_calm), so each line labels its own
+ * tokens in its own words — the same token never reads the same for both.
+ */
+export const ROOM_LIGHT_LABELS: Record<string, string> = {
+  ed_exam_bright: "Bright exam light",
+  clinic_day: "Bright clinic daylight",
+  evening_calm: "Calm evening light",
+};
+
+export const ROOM_FINISH_LABELS: Record<string, string> = {
+  peds_calm: "Calm children's ward",
+  clinic_day: "Bright clinic finish",
+  evening_calm: "Warm evening finish",
+  ward_photo: "Photo ward finish",
+};
+
 /** Known strand-hair grooms by their folder name (their manifest descriptions). */
 const GROOM_LABELS: Record<string, string> = {
   gown1: "Short, side part",
@@ -125,6 +174,14 @@ export function plainWords(value: unknown): string {
   const build = BUILD_OPTIONS.find((option) => option.value === text);
   if (build !== undefined) return build.label;
   if (text === "mhair02") return "Short cut";
+  // Garment tokens (F2c-6): the one label table, by token or by the
+  // basename of a resolved .mhclo path.
+  const garmentToken = text
+    .split("/")
+    .filter((part) => part.length > 0)
+    .at(-1)
+    ?.replace(/\.mhclo$/i, "");
+  if (garmentToken !== undefined && GARMENT_LABELS[garmentToken] !== undefined) return GARMENT_LABELS[garmentToken] as string;
   // A file path (strand-hair groom): show its plain description, never the path.
   if (text.includes("/")) {
     const base = text.split("/").filter((part) => part.length > 0).at(-1) ?? text;
@@ -286,11 +343,50 @@ function labelForChoice(options: readonly ChoiceOptionLike[], value: unknown): s
   return dedupeLabels([...options]).find((option) => option.value === value)?.label;
 }
 
-function shownChoiceText(
+/** One open item as the server returns it (F2c-1): same allow-list, choices
+ * and filters as the draft, computed server-side in buildOpenItems. */
+export type RecipeOpenItemLike = {
+  targetId: string;
+  stepId: string;
+  param: string;
+  choices?: Array<string | number | boolean>;
+  numeric?: { min: number; max: number };
+};
+
+export type RecipeOpenItemsLike = {
+  open: RecipeOpenItemLike[];
+  nothingToChoose: RecipeOpenItemLike[];
+};
+
+/**
+ * F2c-1: the words for an unset line come from the server's open items
+ * only — open means "Not set yet", nothing-to-choose means "Nothing to
+ * choose yet". Before the server list loads (or when it is unavailable),
+ * an unset line reads "Not set yet" and the button stays usable; there is
+ * no second page-side rule.
+ */
+function unsetWordFor(
+  openItems: RecipeOpenItemsLike | null,
+  targetId: string,
+  stepId: string,
+  param: string,
+): string {
+  if (openItems === null) return "Not set yet";
+  const isNothing = openItems.nothingToChoose.some(
+    (item) => item.targetId === targetId && item.stepId === stepId && item.param === param,
+  );
+  return isNothing ? "Nothing to choose yet" : "Not set yet";
+}
+
+function shownChoiceTextFor(
   param: RecipeParamView | undefined,
   options: readonly ChoiceOptionLike[],
+  openItems: RecipeOpenItemsLike | null,
+  targetId: string,
+  stepId: string,
+  paramName: string,
 ): string {
-  if (!isSetFromCaseOrPick(param)) return "Not set yet";
+  if (!isSetFromCaseOrPick(param)) return unsetWordFor(openItems, targetId, stepId, paramName);
   return labelForChoice(options, param?.value) ?? plainWords(param?.value);
 }
 
@@ -337,39 +433,6 @@ function RoomVariationInput({
       onBlur={commit}
     />
   );
-}
-
-/** F2b-4: looks the list itself shows as "Not set yet" (station params that exist). */
-function countUnfilledLooks(graph: RecipeGraph, actorIds: readonly string[]): number {
-  let unfilled = 0;
-  const isUnfilled = (param: RecipeParamView | undefined): boolean =>
-    param !== undefined && !isSetFromCaseOrPick(param);
-  for (const actorId of actorIds) {
-    const phenotype = phenotypeOf(graph, actorId);
-    if (isUnfilled(paramOf(graph, actorId, "mpfb_bake", "skin_tone"))) unfilled += 1;
-    const buildParam = paramOf(graph, actorId, "mpfb_bake", "build");
-    if (buildParam?.pick === undefined && typeof phenotype["build"] !== "string") unfilled += 1;
-    if (isUnfilled(paramOf(graph, actorId, "eye_texture", "colour"))) unfilled += 1;
-    const styleParam = paramOf(graph, actorId, "mpfb_bake", "hair_style");
-    const styleSet =
-      (typeof phenotype["hair_style"] === "string" && styleParam?.pick === undefined) || isSetFromCaseOrPick(styleParam);
-    if (styleParam !== undefined && !styleSet) unfilled += 1;
-    const colourParam = paramOf(graph, actorId, "strand_hair", "colour");
-    const colourSet =
-      colourParam?.pick !== undefined || typeof phenotype["hair_color"] === "string" || isSetFromCaseOrPick(colourParam);
-    if (colourParam !== undefined && !colourSet) unfilled += 1;
-    for (const dest of ["upper_mhclo", "lower_mhclo", "shoe_mhclo"]) {
-      if (isUnfilled(paramOf(graph, actorId, "mpfb_bake", dest))) unfilled += 1;
-    }
-  }
-  const roomSeed = paramOf(graph, "room", "room_chain", "seed") ?? graph.nodes.find((n) => n.family === "room")?.params.find((p) => p.dest === "seed");
-  if (roomSeed !== undefined && roomSeed.pick === undefined) unfilled += 1;
-  const roomNode = graph.nodes.find((n) => n.family === "room");
-  for (const dest of ["lightingMood", "finishPreset"]) {
-    const param = roomNode?.params.find((candidate) => candidate.dest === dest);
-    if (isUnfilled(param)) unfilled += 1;
-  }
-  return unfilled;
 }
 
 function Line({
@@ -420,6 +483,9 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
   const [error, setError] = useState<string | null>(null);
   const [draftError, setDraftError] = useState<string | null>(null);
   const [draftConfigured, setDraftConfigured] = useState<boolean | null>(null);
+  // F2c-1: the server's open items for this case (draft status response).
+  // Null until loaded or when the server could not compute them.
+  const [openItems, setOpenItems] = useState<RecipeOpenItemsLike | null>(null);
   const [busy, setBusy] = useState(false);
   const [drafting, setDrafting] = useState(false);
   const [draftApplied, setDraftApplied] = useState<number | null>(null);
@@ -431,17 +497,45 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
     setError(null);
   }, []);
 
+  /**
+   * F2c-1: draft status + open items from the server. On the initial load a
+   * failure reads as not configured (previous behaviour); a later refresh
+   * failure keeps the last known lists rather than blanking the page.
+   */
+  const refreshDraftStatus = useCallback(
+    async (initial: boolean): Promise<void> => {
+      try {
+        const status = await fetchJson<{
+          configured: boolean;
+          open?: RecipeOpenItemLike[] | null;
+          nothingToChoose?: RecipeOpenItemLike[] | null;
+        }>(`/api/recipe/${scenarioId}/draft`);
+        setDraftConfigured(status.configured);
+        setOpenItems(
+          Array.isArray(status.open)
+            ? { open: status.open, nothingToChoose: Array.isArray(status.nothingToChoose) ? status.nothingToChoose : [] }
+            : null,
+        );
+      } catch {
+        if (initial) {
+          setDraftConfigured(false);
+          setOpenItems(null);
+        }
+      }
+    },
+    [scenarioId],
+  );
+
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       try {
-        const [next, draftStatus] = await Promise.all([
+        const [next] = await Promise.all([
           fetchJson<RecipeGraph>(`/api/recipe/${scenarioId}/graph`),
-          fetchJson<{ configured: boolean }>(`/api/recipe/${scenarioId}/draft`).catch(() => ({ configured: false })),
+          refreshDraftStatus(true),
         ]);
         if (cancelled) return;
         replaceGraph(next);
-        setDraftConfigured(draftStatus.configured);
       } catch (err: unknown) {
         if (!cancelled) setError(err instanceof Error ? err.message : String(err));
       }
@@ -449,7 +543,7 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
     return () => {
       cancelled = true;
     };
-  }, [scenarioId, replaceGraph]);
+  }, [scenarioId, replaceGraph, refreshDraftStatus]);
 
   const writeParam = useCallback(
     async (nodeId: string, dest: string, value: unknown, kept?: boolean): Promise<void> => {
@@ -467,13 +561,14 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
           }),
         });
         replaceGraph(body.graph);
+        await refreshDraftStatus(false);
       } catch (err: unknown) {
         setDraftError(err instanceof Error ? err.message : String(err));
       } finally {
         setBusy(false);
       }
     },
-    [scenarioId, replaceGraph],
+    [scenarioId, replaceGraph, refreshDraftStatus],
   );
 
   const runDraft = useCallback(async (): Promise<void> => {
@@ -491,13 +586,14 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
       });
       replaceGraph(body.graph);
       setDraftApplied(body.applied);
+      await refreshDraftStatus(false);
     } catch (err: unknown) {
       setDraftError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
       setDrafting(false);
     }
-  }, [scenarioId, replaceGraph]);
+  }, [scenarioId, replaceGraph, refreshDraftStatus]);
 
   /** Edit a case phenotype field through the anny params param (its case home). */
   const writePhenotypeField = useCallback(
@@ -551,10 +647,16 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
         {groupWordOf(actorId)}
       </Typography.Text>
     ) : null;
-  const nothingLeftToFill = countUnfilledLooks(graph, actorIds) === 0;
+  // F2c-1: only the server's open list decides this — no page-side count.
+  const nothingLeftToFill = openItems !== null && openItems.open.length === 0;
+  const isNothingToChoose = (targetId: string, stepId: string, param: string): boolean =>
+    openItems?.nothingToChoose.some((item) => item.targetId === targetId && item.stepId === stepId && item.param === param) ?? false;
 
   const choiceSelect = (input: {
+    /** Long label for the aria-label only (carries the person group when there are several). */
     label: string;
+    /** Plain field words for the visible placeholder (F2c-6). */
+    placeholderLabel: string;
     nodeId: string;
     dest: string;
     options: ChoiceOption[];
@@ -571,7 +673,7 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
     return (
       <Select
         aria-label={`Edit ${input.label}`}
-        placeholder={`Change ${input.label.toLowerCase()}`}
+        placeholder={`Change ${input.placeholderLabel.toLowerCase()}`}
         style={{ minWidth: 210 }}
         // A station default is not a choice anyone made: until the case or
         // a pick sets this param, the control stays on its placeholder.
@@ -664,7 +766,7 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
                 valueText={
                   buildShown
                     ? (labelForChoice(BUILD_OPTIONS, buildValue) ?? plainWords(buildValue))
-                    : "Not set yet"
+                    : unsetWordFor(openItems, actorId, "mpfb_bake", "build")
                 }
                 source={buildParam?.pick !== undefined ? sourceWord(buildParam) : buildValue !== undefined ? "From your case" : undefined}
               >
@@ -713,10 +815,10 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
               {groupHeading(actorId)}
               <Line
                 label="Skin tone"
-                valueText={shownChoiceText(skinParam, skinOptions)}
+                valueText={shownChoiceTextFor(skinParam, skinOptions, openItems, actorId, "mpfb_bake", "skin_tone")}
                 source={sourceWord(skinParam)}
               >
-                {skinNode !== undefined && skinParam !== undefined ? (
+                {skinNode !== undefined && skinParam !== undefined && !isNothingToChoose(actorId, "mpfb_bake", "skin_tone") ? (
                   <>
                     <Select
                       aria-label={`Edit ${prefixFor(actorId)}Skin tone`}
@@ -732,12 +834,13 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
               </Line>
               <Line
                 label="Eye colour"
-                valueText={shownChoiceText(eyeParam, eyeOptions)}
+                valueText={shownChoiceTextFor(eyeParam, eyeOptions, openItems, actorId, "eye_texture", "colour")}
                 source={sourceWord(eyeParam)}
               >
                 {eyeNode !== undefined && eyeParam !== undefined && eyeChoices.length > 0
                   ? choiceSelect({
                       label: `${prefixFor(actorId)}Eye colour`,
+                      placeholderLabel: "Eye colour",
                       nodeId: eyeNode.nodeId,
                       dest: "colour",
                       options: eyeChoices.map((choice) => ({ value: choice, label: plainWords(choice) })),
@@ -780,7 +883,7 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
                 valueText={
                   caseHairStyle !== undefined && !styleShownFromPick
                     ? (labelForChoice(HAIR_STYLE_OPTIONS, caseHairStyle) ?? plainWords(caseHairStyle))
-                    : shownChoiceText(styleParam, styleOptions)
+                    : shownChoiceTextFor(styleParam, styleOptions, openItems, actorId, "mpfb_bake", "hair_style")
                 }
                 source={caseHairStyle !== undefined && !styleShownFromPick ? "From your case" : sourceWord(styleParam)}
               >
@@ -796,6 +899,7 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
                 ) : styleNode !== undefined && styleParam !== undefined && styleChoices.length > 0 ? (
                   choiceSelect({
                     label: `${prefixFor(actorId)}Hair style`,
+                    placeholderLabel: "Hair style",
                     nodeId: styleNode.nodeId,
                     dest: "hair_style",
                     options: styleChoices.map((choice) => ({ value: choice, label: plainWords(choice) })),
@@ -811,10 +915,10 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
                 label="Hair colour"
                 valueText={
                   colourShownFromPick
-                    ? shownChoiceText(colourParam, colourOptions)
+                    ? shownChoiceTextFor(colourParam, colourOptions, openItems, actorId, "strand_hair", "colour")
                     : caseHairColour !== undefined
                       ? (labelForChoice(HAIR_COLOUR_OPTIONS, caseHairColour) ?? plainWords(caseHairColour))
-                      : "Not set yet"
+                      : shownChoiceTextFor(colourParam, colourOptions, openItems, actorId, "strand_hair", "colour")
                 }
                 source={colourShownFromPick ? sourceWord(colourParam) : caseHairColour !== undefined ? "From your case" : undefined}
               >
@@ -830,6 +934,7 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
                 ) : colourNode !== undefined && colourParam !== undefined && colourChoices.length > 0 ? (
                   choiceSelect({
                     label: `${prefixFor(actorId)}Hair colour`,
+                    placeholderLabel: "Hair colour",
                     nodeId: colourNode.nodeId,
                     dest: "colour",
                     options: colourChoices.map((choice) => ({ value: choice, label: plainWords(choice) })),
@@ -861,13 +966,14 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
             return (
               <Line
                 label={label}
-                valueText={shownChoiceText(garmentParam, garmentOptions)}
+                valueText={shownChoiceTextFor(garmentParam, garmentOptions, openItems, actorId, "mpfb_bake", dest)}
                 source={sourceWord(garmentParam)}
               >
-                {bakeNode !== undefined && garmentParam !== undefined && garmentChoices.length > 0 ? (
+                {bakeNode !== undefined && garmentParam !== undefined && garmentChoices.length > 0 && !isNothingToChoose(actorId, "mpfb_bake", dest) ? (
                   <>
                     {choiceSelect({
                       label: `${prefixFor(actorId)}${label}`,
+                      placeholderLabel: label,
                       nodeId: bakeNode.nodeId,
                       dest,
                       options: garmentOptions,
@@ -909,12 +1015,14 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
             />
             <Line
               label="Room variation"
-              valueText={shownChoiceText(roomNode.params.find((candidate) => candidate.dest === "seed"), [])}
+              valueText={shownChoiceTextFor(roomNode.params.find((candidate) => candidate.dest === "seed"), [], openItems, "room", "room_chain", "seed")}
               source={sourceWord(roomNode.params.find((candidate) => candidate.dest === "seed"))}
             >
               {(() => {
                 const seedParam = roomNode.params.find((candidate) => candidate.dest === "seed");
-                const current = seedParam?.pick !== undefined && typeof seedParam.value === "number" ? seedParam.value : null;
+                // F2c-2: the box shows the current value also when it comes
+                // from the case (origin case), not only from a pick.
+                const current = typeof seedParam?.value === "number" ? seedParam.value : null;
                 return (
                   <>
                     <RoomVariationInput
@@ -931,12 +1039,16 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
               const moodParam = roomNode.params.find((candidate) => candidate.dest === "lightingMood");
               if (moodParam === undefined) return null;
               const moodChoices = Array.isArray(moodParam.choices) ? (moodParam.choices as Array<string | number | boolean>) : [];
-              const moodOptions = moodChoices.map((choice) => ({ value: choice, label: plainWords(choice) }));
+              const moodOptions = moodChoices.map((choice) => ({
+                value: choice,
+                label: ROOM_LIGHT_LABELS[String(choice)] ?? plainWords(choice),
+              }));
               return (
-                <Line label="Room light" valueText={shownChoiceText(moodParam, moodOptions)} source={sourceWord(moodParam)}>
+                <Line label="Room light" valueText={shownChoiceTextFor(moodParam, moodOptions, openItems, "room", "room_chain", "lightingMood")} source={sourceWord(moodParam)}>
                   {moodChoices.length > 0
                     ? choiceSelect({
                         label: "Room light",
+                        placeholderLabel: "Room light",
                         nodeId: roomNode.nodeId,
                         dest: "lightingMood",
                         options: moodOptions,
@@ -954,16 +1066,20 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
               const finishChoices = Array.isArray(finishParam.choices)
                 ? (finishParam.choices as Array<string | number | boolean>)
                 : [];
-              const finishOptions = finishChoices.map((choice) => ({ value: choice, label: plainWords(choice) }));
+              const finishOptions = finishChoices.map((choice) => ({
+                value: choice,
+                label: ROOM_FINISH_LABELS[String(choice)] ?? plainWords(choice),
+              }));
               return (
                 <Line
                   label="Decorative variant"
-                  valueText={shownChoiceText(finishParam, finishOptions)}
+                  valueText={shownChoiceTextFor(finishParam, finishOptions, openItems, "room", "room_chain", "finishPreset")}
                   source={sourceWord(finishParam)}
                 >
                   {finishChoices.length > 0
                     ? choiceSelect({
                         label: "Decorative variant",
+                        placeholderLabel: "Decorative variant",
                         nodeId: roomNode.nodeId,
                         dest: "finishPreset",
                         options: finishOptions,

@@ -20,7 +20,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { resolveLicencePrecedence } from "../asset-pipeline/makeclothes/licence-precedence.js";
+import { licencePermissivenessRank, resolveLicencePrecedence } from "../asset-pipeline/makeclothes/licence-precedence.js";
 import { packSlugFromPath } from "../asset-pipeline/makeclothes/makehuman-catalogue.js";
 import { findFactoryPick, picksOf, targetIdForNode } from "./factory-recipe.js";
 import type { RecipeGraph } from "./types.js";
@@ -144,8 +144,15 @@ function findGarmentFile(token: string): string | undefined {
   return undefined;
 }
 
-/** Licence rule (makeclothes precedence): more permissive of catalogue vs file, CC0/CC-BY only. */
-function garmentLicencePermittedDefault(path: string): boolean {
+/**
+ * Licence rule (F2c-3, one rule in licence-precedence.ts): the file side
+ * clears only when `licencePermissivenessRank` puts the declared token at
+ * rank >= 2 — exactly CC0, plain CC-BY at any version, MIT and public
+ * domain. CC-BY-SA/NC/ND, GPL, AGPL and unknown tokens rank below the bar.
+ * The more-permissive catalogue side still governs via the precedence
+ * function, as the operator ruled. Exported for the cache sweep print.
+ */
+export function garmentLicencePermittedDefault(path: string): boolean {
   let header = "";
   try {
     header = readFileSync(path, "utf8").slice(0, 1600);
@@ -153,17 +160,24 @@ function garmentLicencePermittedDefault(path: string): boolean {
     return false;
   }
   const colon = /^#\s*license:\s*(.+)$/im.exec(header)?.[1]?.trim();
-  const space = /^#\s*license\s+(CC0|CC-?0|CC-?BY[^\n]*)/im.exec(header)?.[1]?.trim();
-  const anyCc = /\b(CC0|CC-?0|CC-?BY(?:\s*[0-9.]+)?|public\s+domain)\b/i.exec(header)?.[1]?.trim();
+  const space = /^#\s*license\s+(.+)$/im.exec(header)?.[1]?.trim();
+  const anyCc =
+    /\b(CC[\s_-]*BY(?:[\s_-]*(?:SA|NC|ND))?(?:\s*[0-9.]+)?|CC[\s_-]*0|MIT|public\s+domain)\b/i.exec(header)?.[1]?.trim();
   const declared = colon ?? space ?? anyCc ?? null;
-  const permitted = declared !== null && /cc0|cc-?0|cc-?by|public\s*domain/i.test(declared) && !/agpl|gpl/i.test(declared);
+  const rank = declared !== null ? licencePermissivenessRank(declared) : 0;
+  const permitted = rank >= 2;
   const result = resolveLicencePrecedence({
     packSlug: packSlugFromPath(path),
     file: {
       declared,
       permitted,
-      attributionRequired: declared !== null && /cc[\s_-]*by/i.test(declared),
-      refusalReason: declared === null ? "no licence line in the .mhclo header" : permitted ? null : `licence "${declared}" is not CC0/CC-BY`,
+      attributionRequired: rank === 2,
+      refusalReason:
+        declared === null
+          ? "no licence line in the .mhclo header"
+          : permitted
+            ? null
+            : `licence "${declared}" is not CC0, CC-BY, MIT or public domain`,
     },
   });
   return result.permitted;
@@ -309,32 +323,41 @@ function caseHeldValue(
   return recordOf(actor["phenotype"])?.[caseField];
 }
 
+export type DraftNothingToChoose = { targetId: string; stepId: string; param: string };
+
+export type DraftOpenItems = {
+  /** Missing looks the draft can fill (the candidates offered to the model). */
+  open: DraftCandidate[];
+  /** Allow-listed lines present but with no choices to offer (no param, no
+   * graph choices, or every choice filtered out — e.g. a child actor's
+   * clothes, when no child garments exist in the store). */
+  nothingToChoose: DraftNothingToChoose[];
+};
+
 /**
- * Missing, unkept, allow-listed params in this graph for this case.
- * "Filled" means the case holds the field or a pick already fills the
- * param (person, earlier AI, or a kept pick); station defaults, tables
- * and recorded defaults do not count as filled — an AI pick replaces
- * them and is recorded as the pick's source.
+ * F2c-1: THE one "still to fill" decision. Missing, unkept, allow-listed
+ * params in this graph for this case, with the draft's own choices and
+ * garment filters. "Filled" means the case holds the field or a pick
+ * already fills the param (person, earlier AI, or a kept pick); station
+ * defaults, tables and recorded defaults do not count as filled — an AI
+ * pick replaces them and is recorded as the pick's source. The draft
+ * offers `open` to the model, the server returns both lists to the
+ * checklist page, and the page's button and words read only these lists:
+ * an actor with no bake node, a child without clothes in the store, and a
+ * room seed the case holds are never open, so they never block the button.
  */
-export function buildDraftCandidates(
+export function buildOpenItems(
   scenario: Record<string, unknown>,
   graph: RecipeGraph,
   garmentDeps: GarmentDraftDeps = {},
-): DraftCandidate[] {
+): DraftOpenItems {
   const picks = picksOf(scenario);
-  const candidates: DraftCandidate[] = [];
+  const open: DraftCandidate[] = [];
+  const nothingToChoose: DraftNothingToChoose[] = [];
   const actors = (scenario["actors"] as Array<Record<string, unknown>> | undefined) ?? [];
   for (const node of graph.nodes) {
     for (const entry of DRAFT_ALLOWLIST) {
       if (entry.stepId !== node.stepId) continue;
-      const param = node.params.find((candidate) => candidate.dest === entry.param);
-      // The synthetic build view is param-sourced like the rest; a
-      // case-bound param whose case value is absent (skin tone on a case
-      // that does not hold it) is still a missing look worth offering.
-      if (param === undefined) continue;
-      const hasValue = param.value !== null && param.value !== undefined && param.value !== "";
-      if ((param.origin === "case" || param.origin === "override") && hasValue) continue;
-      if (param.pick !== undefined) continue;
       let targetId: string;
       try {
         targetId = targetIdForNode(node);
@@ -342,16 +365,38 @@ export function buildDraftCandidates(
         continue;
       }
       const held = caseHeldValue(scenario, targetId, entry.caseField);
-      if (held !== undefined && held !== null && held !== "" && !(Array.isArray(held) && held.length === 0)) continue;
+      const heldByCase =
+        held !== undefined && held !== null && held !== "" && !(Array.isArray(held) && held.length === 0);
       const existing = findFactoryPick(picks, [targetId], [node.stepId], entry.param);
+      const param = node.params.find((candidate) => candidate.dest === entry.param);
+      if (param === undefined) {
+        // No control for this look on this node (e.g. no build view when
+        // there is no bake param): nothing to choose, unless the case or a
+        // pick already fills it.
+        if (!heldByCase && existing === undefined) nothingToChoose.push({ targetId, stepId: node.stepId, param: entry.param });
+        continue;
+      }
+      // The synthetic build view is param-sourced like the rest; a
+      // case-bound param whose case value is absent (skin tone on a case
+      // that does not hold it) is still a missing look worth offering.
+      const hasValue = param.value !== null && param.value !== undefined && param.value !== "";
+      if ((param.origin === "case" || param.origin === "override") && hasValue) continue;
+      if (param.pick !== undefined) continue;
+      if (heldByCase) continue;
       if (existing !== undefined) continue;
       if (entry.numeric !== undefined) {
-        candidates.push({ targetId, stepId: node.stepId, param: entry.param, numeric: { ...entry.numeric } });
+        open.push({ targetId, stepId: node.stepId, param: entry.param, numeric: { ...entry.numeric } });
         continue;
       }
       const choices = param.choices;
-      if (!Array.isArray(choices) || choices.length === 0) continue;
-      if (!choices.every((choice) => typeof choice === "string" || typeof choice === "number" || typeof choice === "boolean")) continue;
+      if (!Array.isArray(choices) || choices.length === 0) {
+        nothingToChoose.push({ targetId, stepId: node.stepId, param: entry.param });
+        continue;
+      }
+      if (!choices.every((choice) => typeof choice === "string" || typeof choice === "number" || typeof choice === "boolean")) {
+        nothingToChoose.push({ targetId, stepId: node.stepId, param: entry.param });
+        continue;
+      }
       if (entry.garment !== undefined) {
         const actor = actors.find((candidate) => candidate["actorId"] === targetId);
         const filtered = filterGarmentChoices(
@@ -360,14 +405,26 @@ export function buildDraftCandidates(
           actor,
           garmentDeps,
         );
-        if (filtered.length === 0) continue;
-        candidates.push({ targetId, stepId: node.stepId, param: entry.param, choices: filtered });
+        if (filtered.length === 0) {
+          nothingToChoose.push({ targetId, stepId: node.stepId, param: entry.param });
+          continue;
+        }
+        open.push({ targetId, stepId: node.stepId, param: entry.param, choices: filtered });
         continue;
       }
-      candidates.push({ targetId, stepId: node.stepId, param: entry.param, choices: [...choices] });
+      open.push({ targetId, stepId: node.stepId, param: entry.param, choices: [...choices] });
     }
   }
-  return candidates;
+  return { open, nothingToChoose };
+}
+
+/** The draft's candidates are exactly the open items (F2c-1). */
+export function buildDraftCandidates(
+  scenario: Record<string, unknown>,
+  graph: RecipeGraph,
+  garmentDeps: GarmentDraftDeps = {},
+): DraftCandidate[] {
+  return buildOpenItems(scenario, graph, garmentDeps).open;
 }
 
 /** Closed schema built per request from this request's candidates. */
