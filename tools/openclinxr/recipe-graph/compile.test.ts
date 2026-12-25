@@ -673,7 +673,11 @@ describe("compileRecipeGraph supplied person (G1)", () => {
     expect(lower.choices ?? []).not.toContain("cargo_pants");
   });
 
-  it("physician route is off the page: lab coats never offered, bake carries actor-role physician so the materializer adds the coat over scrubs (K1, reviews/J1 FIX 2)", { timeout: 60000 }, async () => {
+  // K3 (reviews/K1 FIX 3-checks): this test proves ARGV ONLY (the bake
+  // command carries --actor-role physician and coats are not offered).
+  // That the physician bake really carries a coat mesh over scrubs is
+  // proven on the shipped GLB by physician_coat_glb_test.py.
+  it("physician route is off the page (argv only): lab coats never offered, bake carries actor-role physician (K1, reviews/J1 FIX 2)", { timeout: 60000 }, async () => {
     const runDir = mkdtempSync(join(tmpdir(), "rg-physician-"));
     const scenario = g1Scenario();
     const actor = (scenario["actors"] as Array<Record<string, unknown>>)[0]!;
