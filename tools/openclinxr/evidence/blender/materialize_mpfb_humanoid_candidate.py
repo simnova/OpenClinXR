@@ -7445,7 +7445,13 @@ def main():
         _SUPPLIED_PHENOTYPE = _ph_doc.get("phenotype") if isinstance(_ph_doc, dict) else None
         if not isinstance(_SUPPLIED_PHENOTYPE, dict):
             _SUPPLIED_PHENOTYPE = _ph_doc if isinstance(_ph_doc, dict) else {}
-        _required = ("age", "gender_presentation", "skin_tone", "eye_color", "hair_color", "height_cm", "bmi", "build")
+        _required = ("age", "gender_presentation", "skin_tone", "eye_color", "height_cm", "bmi", "build")
+        # G1: on the no-hair bake (--hair-style none) the strand station owns
+        # hair colour, so the body phenotype carries no hair_color and a
+        # hair change never rebakes the body. Every other route keeps it
+        # required exactly as before.
+        if args.hair_style != "none":
+            _required = (*_required[:4], "hair_color", *_required[4:])
         _missing = [k for k in _required if _SUPPLIED_PHENOTYPE.get(k) in (None, "")]
         if _missing:
             raise RuntimeError(
@@ -8747,6 +8753,10 @@ def main():
     # _hair_style was resolved before the scalp emit so the placeholder RULE can
     # see whether a fitted hair mesh will exist.
     _hair_fitted = None
+    # G1: the brow colour below reads these locals; on the no-hair bake
+    # (--hair-style none) the fitted-hair block never sets them.
+    _hair_target_rgb = None
+    _hair_diffuse = None
     if _hair_style:
         _hair_dir = resolve_hair_style_dir(_hair_style)
         _hair_mhclo = provider_cache_path(_hair_dir / f"{_hair_style}.mhclo")
@@ -8906,12 +8916,19 @@ def main():
         if str(_mc_dir_brow) not in _sys_brow.path:
             _sys_brow.path.insert(0, str(_mc_dir_brow))
         from embed_library_hair import (  # noqa: E402
+            authored_hair_color_rgba as _authored_hair_color_rgba_brow,
             create_material as _brow_create_material,
             fit_hair as _fit_brow,
             hair_color as _hair_color,
             texture_mean_linear as _texture_mean_linear,
             weight_hair_to_head as _weight_brow_to_head,
         )
+        # G1 no-hair bake: no fitted hair set the target above, so the
+        # authored phenotype token drives the brow colour the same way.
+        if _hair_target_rgb is None:
+            _brow_token = phenotype_hair_color(args.reference)
+            if _brow_token:
+                _hair_target_rgb = _authored_hair_color_rgba_brow(_brow_token)[:3]
         from facs_shape_key_transfer import (  # noqa: E402
             transfer_body_shape_keys_to_fitted_mesh as _transfer_brow_facs,
         )

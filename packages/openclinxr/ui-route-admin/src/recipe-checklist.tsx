@@ -976,6 +976,20 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
                 ? buildParam.value
                 : undefined;
           const buildShown = buildParam?.pick !== undefined || buildValue !== undefined;
+          // Case build tokens (average_adult, slender_child, ...) read
+          // through the plain build answers; never show the raw token.
+          const buildAnswer =
+            buildValue !== undefined && BUILD_OPTIONS.some((o) => o.value === buildValue)
+              ? buildValue
+              : buildValue?.includes("slender") || buildValue?.includes("slim")
+                ? "slender"
+                : buildValue?.includes("athletic")
+                  ? "athletic"
+                  : buildValue?.includes("heavy")
+                    ? "heavy"
+                    : buildValue?.includes("average")
+                      ? "average"
+                      : buildValue;
           return (
             <div key={actorId}>
               {groupHeading(actorId)}
@@ -993,7 +1007,7 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
                 label="Build"
                 valueText={
                   buildShown
-                    ? (labelForChoice(BUILD_OPTIONS, buildValue) ?? plainWords(buildValue))
+                    ? (labelForChoice(BUILD_OPTIONS, buildAnswer) ?? plainWords(buildAnswer))
                     : unsetWordFor(openItems, actorId, "mpfb_bake", "build")
                 }
                 source={buildParam?.pick !== undefined ? sourceWord(buildParam) : buildValue !== undefined ? "From your case" : undefined}
@@ -1004,7 +1018,7 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
                       aria-label={`Edit ${prefixFor(actorId)}Build`}
                       placeholder="Change build"
                       style={{ minWidth: 180 }}
-                      value={buildValue ?? null}
+                      value={buildAnswer ?? null}
                       options={dedupeLabels([...BUILD_OPTIONS]).map((option) => ({ label: option.label, value: option.value }))}
                       onChange={(value: string) => void writeParam(bakeNode.nodeId, "build", value)}
                     />
@@ -1015,7 +1029,7 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
                     aria-label={`Edit ${prefixFor(actorId)}Build`}
                     placeholder="Change build"
                     style={{ minWidth: 180 }}
-                    value={buildValue ?? null}
+                    value={buildAnswer ?? null}
                     options={dedupeLabels([...BUILD_OPTIONS]).map((option) => ({ label: option.label, value: option.value }))}
                     onChange={(value: string) => void writePhenotypeField(actorId, "build", value)}
                   />

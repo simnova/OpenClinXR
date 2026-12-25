@@ -3,7 +3,7 @@
  * recipe graph. Pure fetch handler (no framework) so tests call it directly
  * and server-cli.ts adapts it to node:http.
  */
-import { readFile, stat } from "node:fs/promises";
+import { readFile, stat, writeFile } from "node:fs/promises";
 import { isAbsolute, join, normalize, sep } from "node:path";
 
 import { caseNeedsNewDraftVersion, forkScenarioAsNextDraft, validateScenario } from "@openclinxr/shared-schemas";
@@ -27,7 +27,7 @@ import {
   scenarioIdentityOf,
   targetIdForNode,
 } from "./factory-recipe.js";
-import { RunManager, readLatestPersistedRun, readLogTail, readPersistedRun, runLogPath, type RunRecord } from "./run-nodes.js";
+import { RunManager, readLatestPersistedRun, readLogTail, readPersistedRun, runLogPath, runStatePath, type RunRecord } from "./run-nodes.js";
 import type { RenderStillFn } from "./stills.js";
 import { isStillView, StillStore } from "./stills.js";
 import type { RecipeGraph, RecipeParamDryRunResponse } from "./types.js";
@@ -735,6 +735,23 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
           }
         }
         if (record === undefined) return json({ error: `unknown run "${runId}"` }, 404);
+        // G1: a persisted "running" record this process does not own was
+        // orphaned by a server restart mid-build. Fail it plainly (and
+        // persist that) instead of resuming it forever.
+        if (record.status === "running" && runs.getRun(scenarioId, record.runId) === undefined) {
+          record.status = "failed";
+          for (const n of record.nodes) {
+            if (n.status === "running") {
+              n.status = "failed";
+              n.error = "The server restarted while this was building, so it stopped. Build again.";
+              n.endedAt = new Date().toISOString();
+            } else if (n.status === "pending") {
+              n.status = "skipped";
+              n.error = "Stopped because the server restarted.";
+            }
+          }
+          await writeFile(runStatePath(record.runDir, record.runId), `${JSON.stringify(record, null, 2)}\n`).catch(() => undefined);
+        }
         // Read in the same tick as the node states: reading a log takes time and
         // the run may end meanwhile.
         const status = record.status;

@@ -1423,12 +1423,13 @@ export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptio
       if (!nonEmptyValue(filePhenotype["eye_color"]) && eyePick !== undefined) {
         filePhenotype["eye_color"] = eyePick.value;
       }
-      const hairColourPick = findFactoryPick(ctx.picks, [actor.actorId], ["strand_hair"], "colour");
-      if (!nonEmptyValue(filePhenotype["hair_color"]) && hairColourPick !== undefined) {
-        const resolved = typeof hairColourPick.value === "string" ? resolveHairColour(hairColourPick.value) : null;
-        filePhenotype["hair_color"] =
-          resolved?.name != null ? resolved.name.replaceAll(" ", "_") : hairColourPick.value;
-      }
+      // G1: hair colour/style are the strand station's inputs, never the
+      // body's: keeping them out of this file means a hair change cannot
+      // rebake the body (the bake runs --hair-style none and does not
+      // require hair_color on that route). A case-held old hair value is
+      // shown Choose again on the page and edited there, not here.
+      delete filePhenotype["hair_color"];
+      delete filePhenotype["hair_style"];
       const phenotypeFile = join(runDir, suppliedStem, "phenotype.json");
       mkdirSync(dirname(phenotypeFile), { recursive: true });
       writeFileSync(

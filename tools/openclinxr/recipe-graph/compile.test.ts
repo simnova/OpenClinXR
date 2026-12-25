@@ -611,6 +611,10 @@ describe("compileRecipeGraph supplied person (G1)", () => {
     expect(phenoDoc.caseId).toBe(G1_ID);
     expect(phenoDoc.actorId).toBe(G1_ACTOR);
     expect(phenoDoc.phenotype["age"]).toBe(41);
+    // Hair colour/style stay out of the body phenotype file, so changing
+    // them can never rebake the body.
+    expect(phenoDoc.phenotype).not.toHaveProperty("hair_color");
+    expect(phenoDoc.phenotype).not.toHaveProperty("hair_style");
 
     const mpfb = nodes.find((n) => n.stepId === "mpfb_bake")!;
     const cmd = mpfb.command;
