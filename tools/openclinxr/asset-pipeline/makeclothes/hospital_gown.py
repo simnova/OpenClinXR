@@ -77,8 +77,12 @@ GOWN_FACTOR = [0.15, 0.55, 0.82, 1.0]
 # renders): at 0.03 the swinging thigh poked through the front panel
 # (f2 disc, f3 slit); at 0.07 panels clear but hem-edge pokes remained
 # (f0 back, f5 front); at 0.10 all six walk frames are clean and bind
-# (e) still passes pre-refit (median garment-to-body 40.4 mm, evenly loose).
-GOWN_FLARE = 0.10
+# (e) passes pre-refit (median 40.4 mm on M67) and post-refit on F41,
+# but F24 post-refit reads one upperarmR vertex at 40.6 mm vs segment
+# p95 13.3 mm -- (e) spike at 0.10. Per brief do not loosen (e):
+# 0.085 is the shipped value (hem radius +13 mm over 0.07 at the knee,
+# enough for the measured hem-edge pokes, under the F24 spike).
+GOWN_FLARE = 0.085
 DRAPE_SECTORS = 72
 DRAPE_Y_STEP_M = 0.01
 
