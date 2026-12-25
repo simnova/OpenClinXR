@@ -877,13 +877,22 @@ def run(a) -> dict:
                 if n.lower().startswith(("upperarm", "lowerarm", "hand", "finger", "thumb"))]
     top_mask = top_clipped["dense"][:, arm_cols].sum(1) < 0.5 if arm_cols else np.ones(len(top_clipped["pos"]), bool)
     skirt_mask = np.ones(len(skirt["pos"]), bool)
-    # Hull pool: torso/thigh-dominant skin ONLY. (Excluding just the shin
-    # lets bind-pose arm/hand verts -- hanging at hip height, ~0.46 m from
-    # the torso axis on F41 -- inflate the hip band's hull radius and
-    # scale torso verts out into empty space; measured K6 try 1.)
+    # Hull pool: torso/thigh-dominant skin, PLUS shin-inclusive skin at
+    # and below the knee. (Try 1 let bind-pose hands -- hanging at hip
+    # height, ~0.46 m from the torso axis on F41 -- inflate the hip
+    # band; try 3 excluded the patella's shin-weighted verts, and the
+    # knee intersected the hem front cloth (96 tris, measured by
+    # triangle-triangle intersection on the recipe woman); try 4
+    # included shin everywhere and spiked the shoulders. The shin can
+    # only poison bands at its own heights, so it joins the pool only
+    # at/below the knee, where the patella needs it.)
     hull_cols = [k for k, n in enumerate(joint_names)
                  if n.startswith(("spine", "chest", "neck", "clavicle", "pelvis", "upperleg"))]
-    body_upper = body_surface.w[:, hull_cols].sum(1) >= 0.5 if hull_cols else np.ones(len(body_surface.p), bool)
+    arm_cols_hull = [k for k, n in enumerate(joint_names)
+                     if n.lower().startswith(("upperarm", "lowerarm", "hand", "finger", "thumb", "head"))]
+    torso_thigh = body_surface.w[:, hull_cols].sum(1) >= 0.5 if hull_cols else np.ones(len(body_surface.p), bool)
+    not_arm_head = body_surface.w[:, arm_cols_hull].sum(1) < 0.5 if arm_cols_hull else np.ones(len(body_surface.p), bool)
+    body_upper = torso_thigh | (not_arm_head & (body_surface.p[:, 1] < knee_y + 0.02))
     profile = gown_lying_profile(body_surface.p[body_surface.one], body_upper[body_surface.one],
                                  axis_xz, armpit_y, hem_bottom_y)
     top_pos = apply_gown_drape(top_clipped["pos"], profile, top_mask, 0.0)
