@@ -318,6 +318,7 @@ export class CaptureFileServer {
 // ── ui-xr dev server management (J2-2) ───────────────────────────────────────
 
 export interface DevServerProcLike {
+  pid?: number;
   exitCode?: number | null;
   signalCode?: string | null;
   kill: (signal?: string) => unknown;
@@ -355,8 +356,23 @@ export class UiXrDevServerManager {
   private idleTimer: ReturnType<typeof setTimeout> | undefined;
   private exitArmed = false;
   private readonly onExit = (): void => {
+    // Synchronous best effort at process exit: signal the child's whole
+    // process group (the portless spawner leads its own group, wrapper +
+    // Vite), falling back to the wrapper pid. The awaited group kill in
+    // close()/idle cannot run during exit; the next spawn's orphan sweep
+    // reaps any wrapper left parented to init.
+    const proc = this.handle?.proc;
+    if (proc === undefined) return;
     try {
-      this.handle?.proc.kill("SIGTERM");
+      if (proc.pid !== undefined) {
+        try {
+          process.kill(-proc.pid, "SIGTERM");
+          return;
+        } catch {
+          /* not a group leader — fall through to the pid */
+        }
+      }
+      proc.kill("SIGTERM");
     } catch {
       /* the child dies with this process group anyway */
     }
@@ -742,14 +758,19 @@ export class StillStore {
     }
     const sha = createHash("sha256").update(data).digest("hex");
     const dir = join(this.storeDir, sha);
-    const filePath = join(dir, `${view}.png`);
+    // Cache layout is versioned by capture method: person views live under
+    // <sha>/person/ and the room interior under <sha>/interior/, so a warm
+    // cache from the pre-J2 pack renderer (bald Blender fronts, corner
+    // interior) can never be served for pictures the new capture owns.
+    const person = isPersonGlbBytes(data) && (PERSON_STILL_VIEWS as readonly string[]).includes(view);
+    const methodDir = view === "interior" ? join(dir, "interior") : person ? join(dir, "person") : dir;
+    const filePath = join(methodDir, `${view}.png`);
     const hit = await stat(filePath)
       .then((s) => s.isFile())
       .catch(() => false);
     if (hit) {
       return { bytes: await readFile(filePath), filePath, sha };
     }
-    const person = isPersonGlbBytes(data) && (PERSON_STILL_VIEWS as readonly string[]).includes(view);
     const renderKey =
       view === "interior" ? `${sha}:interior` : person ? `${sha}:person` : `${sha}:canonical`;
     let pending = this.inflight.get(renderKey);
@@ -762,13 +783,13 @@ export class StillStore {
           .then((s) => s.isFile())
           .catch(() => false);
         if (raced) return;
-        mkdirSync(dir, { recursive: true });
+        mkdirSync(methodDir, { recursive: true });
         if (view === "interior") {
-          await this.renderStill(glbPath, dir, { interior: true });
+          await this.renderStill(glbPath, methodDir, { interior: true });
         } else if (person) {
-          await this.renderPersonStills(glbPath, dir);
+          await this.renderPersonStills(glbPath, methodDir);
         } else {
-          await this.renderStill(glbPath, dir, { interior: false });
+          await this.renderStill(glbPath, methodDir, { interior: false });
         }
       })();
       this.inflight.set(renderKey, pending);

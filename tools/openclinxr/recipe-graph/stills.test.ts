@@ -200,6 +200,25 @@ describe("stills store routing (J2)", () => {
     expect(packSeen).toEqual([{ glb, interior: true }]);
   });
 
+  it("J2: a warm pre-J2 pack cache (bald front at <sha>/front.png) is never served for a person view", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "rg-j2-warmcache-"));
+    const glb = writePersonGlbWithGroom(tmp, true);
+    const sha = createHash("sha256").update(readFileSync(glb)).digest("hex");
+    const legacyDir = join(tmp, "stills", sha);
+    mkdirSync(legacyDir, { recursive: true });
+    writeFileSync(join(legacyDir, "front.png"), "png:legacy-bald-front");
+    writeFileSync(join(legacyDir, "head_three_quarter.png"), "png:legacy-head");
+    const personSeen: string[] = [];
+    const store = new StillStore({
+      storeDir: join(tmp, "stills"),
+      renderPersonStills: fakePersonRenderer(personSeen),
+    });
+    const front = await store.getStill(glb, "front");
+    expect(front.bytes.toString()).toContain("png:person:front:");
+    expect(personSeen).toEqual([glb]);
+    expect(front.filePath).toContain(join("person", "front.png"));
+  });
+
   it("a failed person capture is retried on the next request, not cached forever", async () => {
     const tmp = mkdtempSync(join(tmpdir(), "rg-j2-retry-"));
     const glb = writePersonGlbWithGroom(tmp, true);
