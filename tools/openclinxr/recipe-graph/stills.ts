@@ -95,15 +95,22 @@ const PERSON_SETTLE_STEP_MS = 250;
  * is untouched (frozen).
  */
 export const PERSON_CAPTURE_RIG: Record<string, unknown> = {
+  // K2-2: removeDefaultLights drops the lab's own ambient/key/fill (the old
+  // rig was added on top of them, washing the forehead: cheek 206 vs the
+  // clinic capture's 190). Energies retuned alone, measured on the same
+  // person/camera (store k2/light): cheek-box mean 192.7 (clinic 190.3),
+  // temple dark<60 fraction 0.002, forehead mean 190.6 with no clipped
+  // pixels — hair readable, forehead not washed.
+  removeDefaultLights: true,
   ambient: { color: "#dceee6", intensity: 1.0 },
   hemisphere: { skyColor: "#ffffff", groundColor: "#9a9a9a", intensity: 1.2 },
   directionals: [
-    { color: "#fff1dd", intensity: 2.2, position: [0.2, 1.2, 0.6], relativeToHead: true },
-    { color: "#ffffff", intensity: 1.6, position: [-0.2, 0.15, 1.4], relativeToHead: true },
+    { color: "#fff1dd", intensity: 3.0, position: [0.2, 1.2, 0.6], relativeToHead: true },
+    { color: "#ffffff", intensity: 2.6, position: [-0.2, 0.15, 1.4], relativeToHead: true },
     { color: "#eef2ff", intensity: 0.6, position: [2.5, 0.3, 0.2], relativeToHead: true },
   ],
   toneMapping: "ACESFilmic",
-  exposure: 0.9,
+  exposure: 1.05,
 };
 
 function rendererScript(): string {
