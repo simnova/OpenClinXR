@@ -307,7 +307,7 @@ function main(): void {
     overridesFile: (scenarioId: string) => join(RECIPES_DIR, `${scenarioId}.recipe.json`),
     listScenarios: listScenariosFromGrep,
     repoRoot: REPO_ROOT,
-    renderStill: (glb, outDir) => defaultRenderStill(glb, outDir),
+    renderStill: (glb, outDir, opts) => defaultRenderStill(glb, outDir, opts),
     savedCase: { load: fetchSavedScenario, save: saveSavedScenario },
     listSavedScenarios,
     recipeDraft: {

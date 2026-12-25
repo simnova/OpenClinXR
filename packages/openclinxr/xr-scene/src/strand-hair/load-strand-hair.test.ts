@@ -1,12 +1,66 @@
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolveFibreMaterialFromPigment, selectSeededPigment } from "./fibre-material.js";
 import { requestedHairShading } from "./hair-shading-request.js";
 import { bundleHairAttachmentFromIndex } from "./load-bundle-strand-hair.js";
-import { caseHairPigmentForActor, hostDrawsStrandHair } from "./load-strand-hair.js";
+import { caseHairPigmentForActor, hostDrawsStrandHair, loadStrandHair } from "./load-strand-hair.js";
 
 const gpu = () => "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max)";
 const serverGpu = () => "NVIDIA GeForce RTX 4090/PCIe/SSE2";
+
+describe("loadStrandHair indexUrl loopback guard (K2-4)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function stubBrowser(fetchMock: ReturnType<typeof vi.fn>): void {
+    vi.stubGlobal("document", { createElement: () => ({ getContext: () => null }) });
+    vi.stubGlobal("location", { search: "?hair=strand", href: "http://127.0.0.1:5173/isolated-subject.html" });
+    vi.stubGlobal("fetch", fetchMock);
+  }
+
+  const actor = (): never => ({ userData: {} }) as never;
+
+  it("refuses a non-loopback absolute index URL without fetching it", async () => {
+    const fetchMock = vi.fn(async () => ({ ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(0) }));
+    stubBrowser(fetchMock);
+    for (const indexUrl of [
+      "https://evil.example/strand-hair.json",
+      "http://localhost.evil.example/strand-hair.json",
+      "http://127.0.0.1.evil.example/strand-hair.json",
+      "//evil.example/strand-hair.json",
+    ]) {
+      const ok = await loadStrandHair(actor(), "a.glb", { indexUrl });
+      expect(ok, indexUrl).toBe(false);
+      expect(fetchMock, indexUrl).not.toHaveBeenCalled();
+    }
+  });
+
+  it("accepts loopback absolute index URLs (127.0.0.1, localhost, [::1]) and relative ones", async () => {
+    const seen: string[] = [];
+    const fetchMock = vi.fn(async (url: string) => {
+      seen.push(url);
+      return {
+        ok: true,
+        status: 200,
+        arrayBuffer: async () => new TextEncoder().encode("{}").buffer,
+      };
+    });
+    stubBrowser(fetchMock);
+    for (const indexUrl of [
+      "http://127.0.0.1:8797/capture/t/strand-hair.json",
+      "http://localhost:8797/capture/t/strand-hair.json",
+      "http://[::1]:8797/capture/t/strand-hair.json",
+      "/generated-humanoids/strand-hair.json",
+    ]) {
+      seen.length = 0;
+      const ok = await loadStrandHair(actor(), "a.glb", { indexUrl });
+      // Empty index: no attachment -> false, but the fetch WAS attempted.
+      expect(ok, indexUrl).toBe(false);
+      expect(seen, indexUrl).toHaveLength(1);
+    }
+  });
+});
 
 describe("hostDrawsStrandHair", () => {
   it("draws strands on any host with a hardware GPU, XR streaming servers included", () => {
