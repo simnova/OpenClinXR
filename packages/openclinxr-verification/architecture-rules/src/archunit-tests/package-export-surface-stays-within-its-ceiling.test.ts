@@ -115,7 +115,11 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // consumed outside the package by @openclinxr/ui-route-admin's new-case
   // model (the shared draft-fork rule) and the recipe tools' saved-case
   // writes (tools/openclinxr/recipe-graph).
-  "@openclinxr/shared-schemas": 45,
+  // 45 -> 46 on 2026-12-24 (F2c-4): caseFieldForFactoryRecipePick published
+  // from ".", consumed outside the package by the recipe tools
+  // (tools/openclinxr/recipe-graph/factory-recipe.ts) so setting a case
+  // field removes picks via the same table validateScenario refuses by.
+  "@openclinxr/shared-schemas": 46,
   "@openclinxr/station-face-realism": 3,
   "@openclinxr/station-humanoid-lod": 4,
   "@openclinxr/station-mouth-executor": 4,
