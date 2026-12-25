@@ -16,6 +16,7 @@ import { attachStrandHair, type StrandHairAttachment } from "./attach-strand-hai
 import { sha256Hex, validateHairPigment } from "./fibre-material.js";
 import { parseTransportMode } from "./hair-multiple-scattering.js";
 import { requestedHairShading } from "./hair-shading-request.js";
+import { assertLoopbackAbsoluteUrl, isAbsoluteHttpUrl } from "../loopback-url.js";
 import type { AdvancedEnvData, StrandHairShading } from "./strand-hair.js";
 
 const INDEX_URL = "/generated-humanoids/strand-hair.json";
@@ -107,6 +108,12 @@ export async function loadStrandHair(
   if (!wanted) return false;
   try {
     const indexUrl = options.indexUrl ?? INDEX_URL;
+    // K2-4: an absolute index URL (the stills capture file server) is
+    // accepted only on a loopback host; anything else refuses here and the
+    // actor keeps its card hair. Relative index URLs are unaffected.
+    if (isAbsoluteHttpUrl(indexUrl)) {
+      assertLoopbackAbsoluteUrl(indexUrl, "strand hair index");
+    }
     const indexKey = new URL(indexUrl, location.href).href;
     let indexPromise = indexPromises.get(indexKey);
     if (indexPromise === undefined) {
