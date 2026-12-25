@@ -34,10 +34,22 @@ LIBRARY = {
     "scrub_pants": "makehuman-community-scrub-pants/Scrub_Pants",
     "scrub_shirt": "makehuman-community-scrub-shirt/Scrub_Shirt",
     "toigo_t_shirt": "makehuman-shirts01/toigo_basic_tucked_t-shirt/toigo_basic_tucked_t-shirt",
+    # F3b-3: every remaining choice-list garment resolves to its OWN .mhclo.
+    # Keys are mesh-name substrings (library_of, first match wins): the
+    # trousers_1/2 and lab_coat_female keys precede their shorter prefixes.
+    "crude_t_shirt": "makehuman-shirts01/elvs_crude_t-shirt_male/elvs_crude_t-shirt_male",
+    "male_polo": "makehuman-shirts01/namuhekam_male_polo_shirt/namuhekam_male_polo_shirt",
+    "fisherman_sweater": "makehuman-shirts01/toigo_fisherman_sweater/toigo_fisherman_sweater",
     "cargo_pants": "makehuman-pants01/cortu_cargo_pants/cargo_pants",
+    "wool_pants": "makehuman-pants01/toigo_wool_pants/toigo_wool_pants",
     "tight_jeans": "makehuman-pants02/clothes/punkduck_female_tight_jeans/punkduck_female_tight_jeans",
+    "classic_jeans": "makehuman-pants02/clothes/punkduck_male_classic_jeans/punkduck_male_classic_jeans",
     "bootcut": "makehuman-pants02/clothes/elvs_jeans_bootcut/elvs_jeans_bootcut",
     "straight_leg": "makehuman-pants02/clothes/elvs_jeans_straight_leg/elvs_jeans_straight_leg",
+    "male_trousers_1": "makehuman-pants02/clothes/mindfront_male_trousers_1/mindfront_male_trousers_1",
+    "male_trousers_2": "makehuman-pants02/clothes/mindfront_male_trousers_2/mindfront_male_trousers_2",
+    "male_trouser": "makehuman-pants02/clothes/elvs_male_trouser/elvs_male_trouser",
+    "lab_coat_female": "makehuman-community-crude-labcoat-female/crudelabcoatopen",
     "lab_coat": "makehuman-community-crude-labcoat-male/male_crude_labcoatop",
     "toigo_mj_cloth_shoes": "makehuman-shoes01/toigo_mj_cloth_shoes/toigo_mj_cloth_shoes",
     "culturalibre_male_boots": "makehuman-shoes01/culturalibre_male_boots/culturalibre_male_boots",

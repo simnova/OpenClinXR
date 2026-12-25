@@ -40,8 +40,12 @@ GARMENT_SHOULDER_REACH = 0.2
 TIGHT_TO_M, RELIEF, TIGHT_REACH_M, LOOSE = 0.003, 0.4, 0.04, ("lab_coat", "gown")
 NEAR_K = 64  # body vertices whose bones a garment vertex may follow; cast_bind_check.py uses the same
 # Worn order, innermost first: tucked t-shirts go into trousers, scrub shirts and coats over them.
+# F3b-3: tokens cover every choice-list library name (polo/sweater loose over
+# trousers; trouser/jeans are waistband garments like pants). Relative order
+# of the original five tokens is unchanged, so cast worn-sort is stable.
 TUCK_M, TUCK_BAND_M, TUCK_SECTORS = 0.03, 0.10, 24
-ORDER = ("t_shirt", "pants", "scrub_shirt", "gown", "lab_coat")
+ORDER = ("t_shirt", "t-shirt", "pants", "trouser", "jeans", "polo", "sweater", "scrub_shirt", "gown", "lab_coat")
+PANTS_LIKE = ("pants", "trouser", "jeans")
 
 
 def unit(v):
@@ -896,7 +900,8 @@ def run(a) -> dict:
             for _ in range(6):
                 keep = np.maximum(keep, g.mean(keep) * 0.85)
             g.p = g.p + (keep * (start[g.one] - g.p[g.one]))[g.id]
-        over = [q for n, q in worn if "pants" in n["name"]] if "t_shirt" in m["name"] else []
+        over = [q for n, q in worn if any(k in n["name"] for k in PANTS_LIKE)] \
+            if ("t_shirt" in m["name"] or "t-shirt" in m["name"]) else []
         if over:  # tucked in: its hem must reach under the waistband, or skin shows between them
             report.setdefault("tuck_mm", {})[m["name"]] = round(
                 1000 * tuck(g, decode(doc, blob, over[0]["attributes"]["POSITION"]).astype(float), fixed), 1

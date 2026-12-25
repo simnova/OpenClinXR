@@ -719,6 +719,125 @@ SKIN_MHMAT_BY_REFERENCE = {
     "ed_chest_pain_nurse_adult": "toigo_light_skin_with_natural_makeup",
 }
 
+# F3b-3 — ONE garment table: choice-list .mhclo basename -> (library mesh-name
+# prefix, slot, waist class, plain name). The mesh name a bake gives a garment
+# comes from the row for the file REALLY used, never from the slot default:
+# garment_refit (ORDER/tuck/loose) and cast_bind_check (LIBRARY) classify by
+# that name, so a wrong name fits the wrong asset as someone else's garment.
+# Waist class: tucked = top refit tucks under the waistband; loose = worn over
+# the waistband or free-hanging (lowers/shoes carry no tuck); dress = covers
+# torso-to-hem, worn with NO trousers under it. Rows cover every token in the
+# recipe page choice globs (factory-recipe mpfb-bake.ts). The first-party
+# hospital gown has no .mhclo: its row keys the token "hospital_gown" and its
+# geometry comes from bake_mpfb_gown_inspect.py (first-party OpenClinXR
+# procedural, licence recorded on its mesh in that step).
+GARMENTS_BY_FILE = {
+    "toigo_basic_tucked_t-shirt.mhclo": ("makeclothes_library_toigo_t_shirt", "upper", "tucked", "T-shirt"),
+    "elvs_crude_t-shirt_male.mhclo": ("makeclothes_library_crude_t_shirt_male", "upper", "tucked", "T-shirt"),
+    "namuhekam_male_polo_shirt.mhclo": ("makeclothes_library_male_polo_shirt", "upper", "loose", "Polo shirt"),
+    "toigo_fisherman_sweater.mhclo": ("makeclothes_library_fisherman_sweater", "upper", "loose", "Sweater"),
+    "scrub_shirt.mhclo": ("makeclothes_library_scrub_shirt", "upper", "loose", "Scrub top"),
+    "crudegown.mhclo": ("makeclothes_library_gown", "upper", "dress", "Long dress"),
+    "crudelabcoatopen.mhclo": ("makeclothes_library_lab_coat_female", "upper", "loose", "Lab coat"),
+    "male_crude_labcoatop.mhclo": ("makeclothes_library_lab_coat", "upper", "loose", "Lab coat"),
+    "hospital_gown": ("openclinxr_real_garment_hospital_gown", "upper", "dress", "Hospital gown"),
+    "cargo_pants.mhclo": ("makeclothes_library_cargo_pants", "lower", "loose", "Cargo trousers"),
+    "toigo_wool_pants.mhclo": ("makeclothes_library_wool_pants", "lower", "loose", "Wool trousers"),
+    "elvs_jeans_bootcut.mhclo": ("makeclothes_library_bootcut_jeans_pants", "lower", "loose", "Bootcut jeans"),
+    "elvs_jeans_straight_leg.mhclo": ("makeclothes_library_straight_leg_jeans_pants", "lower", "loose", "Straight-leg jeans"),
+    "elvs_male_trouser.mhclo": ("makeclothes_library_male_trouser", "lower", "loose", "Trousers"),
+    "mindfront_male_trousers_1.mhclo": ("makeclothes_library_male_trousers_1", "lower", "loose", "Trousers"),
+    "mindfront_male_trousers_2.mhclo": ("makeclothes_library_male_trousers_2", "lower", "loose", "Trousers"),
+    "punkduck_female_tight_jeans.mhclo": ("makeclothes_library_female_tight_jeans_pants", "lower", "loose", "Tight jeans"),
+    "punkduck_male_classic_jeans.mhclo": ("makeclothes_library_classic_jeans_pants", "lower", "loose", "Classic jeans"),
+    "scrub_pants.mhclo": ("makeclothes_library_scrub_pants", "lower", "loose", "Scrub trousers"),
+    "culturalibre_male_boots.mhclo": ("makeclothes_library_footwear_culturalibre_male_boots", "shoe", "loose", "Boots"),
+    "toigo_flats.mhclo": ("makeclothes_library_footwear_toigo_flats", "shoe", "loose", "Flats"),
+    "toigo_mj_cloth_shoes.mhclo": ("makeclothes_library_footwear_toigo_mj_cloth_shoes", "shoe", "loose", "Cloth shoes"),
+}
+
+
+def garment_row_for_file(name):
+    """Table row (library, slot, class, plain name) for a garment file/token, or None."""
+    if not name:
+        return None
+    return GARMENTS_BY_FILE.get(pathlib.Path(str(name)).name.lower())
+
+
+def figure_id_for_bake(output_stem, reference, supplied):
+    """Figure id for the scalp-placeholder rule (logging identity only there).
+
+    F3b-1: on the supplied-phenotype route the id is the person's OWN output
+    stem -- no shipped person's id is ever named for an invented adult. The
+    aisha id remains only on the legacy no-reference default-macro path,
+    which IS her bake."""
+    if supplied:
+        return output_stem
+    return "mpfb-ob-patient-aisha" if not reference else f"mpfb-{reference.replace('_', '-')}"
+
+
+def explicit_garment_refusal(slot, path):
+    """Plain refusal for an explicit garment override with no table row, else None."""
+    if not path:
+        return None
+    if garment_row_for_file(path) is None:
+        return (
+            f"refusing: {slot} garment {pathlib.Path(str(path)).name!r} has no garment row; "
+            "pass a garment from the choice list (see GARMENTS_BY_FILE) -- the bake will not "
+            "name it after some other garment"
+        )
+    return None
+
+
+def supplied_route_refusals(*, upper_name, lower_name, shoe_name, hair_style,
+                            eyebrow_style, lash_style, clinician):
+    """Plain refusals for a supplied-phenotype bake missing a sourced value.
+
+    F3b-1: values with no source in the supplied person/argv refuse instead of
+    falling back to a shipped person's row (None-keyed hair/brow/lash/shoe
+    tables, the default t-shirt/jeans slot defaults). A clinician role
+    sources the scrub upper+lower by role, so those two are not required
+    there. A dress upper sources the legs itself: no lower is required and
+    trousers under it refuse."""
+    refusals = []
+    for slot, name in (("upper", upper_name), ("lower", lower_name), ("shoe", shoe_name)):
+        refusal = explicit_garment_refusal(slot, name)
+        if refusal:
+            refusals.append(refusal)
+    upper_row = garment_row_for_file(upper_name)
+    is_dress = bool(upper_row and upper_row[2] == "dress")
+    if not hair_style:
+        refusals.append(
+            "refusing: supplied-phenotype bake carries no hair style; pass --hair-style "
+            "from the person -- no shipped person's hair will be substituted")
+    if not eyebrow_style:
+        refusals.append(
+            "refusing: supplied-phenotype bake carries no eyebrow style; pass "
+            "--eyebrow-style or phenotype eyebrow_style -- no shipped person's brow "
+            "will be substituted")
+    if not lash_style:
+        refusals.append(
+            "refusing: supplied-phenotype bake carries no lash style; pass "
+            "--lash-style or phenotype lash_style -- no shipped person's lashes "
+            "will be substituted")
+    if not shoe_name:
+        refusals.append(
+            "refusing: supplied-phenotype bake carries no shoe garment; pass "
+            "--shoe-mhclo from the person -- no default footwear will be substituted")
+    if not clinician and not upper_name:
+        refusals.append(
+            "refusing: supplied-phenotype bake carries no upper garment; pass "
+            "--upper-mhclo from the person -- no default top will be substituted")
+    if is_dress and lower_name:
+        refusals.append(
+            f"refusing: {upper_row[3]} is worn without trousers; omit --lower-mhclo "
+            "(no trousers under a dress or gown)")
+    if not clinician and not is_dress and not lower_name:
+        refusals.append(
+            "refusing: supplied-phenotype bake carries no lower garment; pass "
+            "--lower-mhclo from the person -- no default trousers will be substituted")
+    return refusals
+
 
 def resolve_skins01_mhmat(stem):
     if not stem:
@@ -2896,6 +3015,24 @@ def parse_args():
             "tracked .anny_manifest.json, and the numeric block drives the macros. "
             "Requires --eye-colour-reference as the subject identity; refuses with "
             "--reference (pick one identity source)."
+        ),
+    )
+    parser.add_argument(
+        "--eyebrow-style",
+        default=None,
+        help=(
+            "F3b: eyebrow style dir name (e.g. mindfront_eyebrows_05). Required on the "
+            "--phenotype-json route unless phenotype eyebrow_style is set; omit on legacy "
+            "routes to keep the reference-keyed table."
+        ),
+    )
+    parser.add_argument(
+        "--lash-style",
+        default=None,
+        help=(
+            "F3b: eyelash style dir name (e.g. mindfront_eyelashes_01). Required on the "
+            "--phenotype-json route unless phenotype lash_style is set; omit on legacy "
+            "routes to keep the reference-keyed table."
         ),
     )
     parser.add_argument(
@@ -7273,7 +7410,7 @@ def main():
         _SUPPLIED_PHENOTYPE = _ph_doc.get("phenotype") if isinstance(_ph_doc, dict) else None
         if not isinstance(_SUPPLIED_PHENOTYPE, dict):
             _SUPPLIED_PHENOTYPE = _ph_doc if isinstance(_ph_doc, dict) else {}
-        _required = ("age", "gender_presentation", "skin_tone", "eye_color", "height_cm", "bmi", "build")
+        _required = ("age", "gender_presentation", "skin_tone", "eye_color", "hair_color", "height_cm", "bmi", "build")
         _missing = [k for k in _required if _SUPPLIED_PHENOTYPE.get(k) in (None, "")]
         if _missing:
             raise RuntimeError(
@@ -7282,6 +7419,27 @@ def main():
             )
         print("SUPPLIED_PHENOTYPE " + json.dumps(
             {"path": str(_ph_path), "keys": sorted(_SUPPLIED_PHENOTYPE)}))
+        # F3b-1: every other sourced value must come from this person/argv --
+        # None-keyed shipped tables and slot defaults refuse instead.
+        _clinician_role = any(
+            token in (args.actor_role or "").lower()
+            for token in ("nurse", "clinician", "staff", "physician", "doctor")
+        )
+        _refusals = supplied_route_refusals(
+            upper_name=args.upper_mhclo, lower_name=args.lower_mhclo,
+            shoe_name=args.shoe_mhclo, hair_style=args.hair_style,
+            eyebrow_style=args.eyebrow_style or _SUPPLIED_PHENOTYPE.get("eyebrow_style"),
+            lash_style=args.lash_style or _SUPPLIED_PHENOTYPE.get("lash_style"),
+            clinician=_clinician_role,
+        )
+        if _refusals:
+            raise RuntimeError("; ".join(_refusals))
+    # F3b-3: an explicit garment override on ANY route must have a table row --
+    # no garment is named after another garment's library name.
+    for _slot, _path in (("upper", args.upper_mhclo), ("lower", args.lower_mhclo), ("shoe", args.shoe_mhclo)):
+        _row_refusal = explicit_garment_refusal(_slot, _path)
+        if _row_refusal:
+            raise RuntimeError(_row_refusal)
     if args.skin_recipe_id or args.skin_job_root or args.skin_attempt_dir:
         if not (args.skin_recipe_id and args.skin_job_root and args.skin_attempt_dir):
             raise RuntimeError("skin recipe, job root, and attempt dir must be passed together")
@@ -7926,23 +8084,27 @@ def main():
         sys.path.insert(0, str(_makeclothes_dir_scalp))
     from garment_ops import scalp_placeholder_retired_for  # noqa: E402
 
-    _shipped_figure_id = (
-        "mpfb-ob-patient-aisha"
-        if not args.reference
-        else f"mpfb-{args.reference.replace('_', '-')}"
-    )
+    # F3b-1: supplied route -> own stem; never a shipped person's id.
+    _figure_id = figure_id_for_bake(
+        pathlib.Path(args.output).stem, args.reference, _SUPPLIED_PHENOTYPE is not None)
+    # F3b-1: supplied route takes hair ONLY from --hair-style (validated above);
+    # the None-keyed aisha bob row is unreachable there.
     _hair_style = (
         args.hair_style
-        or HAIR_STYLE_BY_OUTPUT_STEM.get(pathlib.Path(args.output).stem)
-        or HAIR_STYLE_BY_REFERENCE.get(args.reference)
+        if _SUPPLIED_PHENOTYPE is not None
+        else (
+            args.hair_style
+            or HAIR_STYLE_BY_OUTPUT_STEM.get(pathlib.Path(args.output).stem)
+            or HAIR_STYLE_BY_REFERENCE.get(args.reference)
+        )
     )
     _fitted_hair_will_exist = bool(_hair_style)
     if scalp_placeholder_retired_for(
-        _shipped_figure_id, fitted_hair_present=_fitted_hair_will_exist
+        _figure_id, fitted_hair_present=_fitted_hair_will_exist
     ):
         scalp_hair_region = {
             "retired": True,
-            "figureId": _shipped_figure_id,
+            "figureId": _figure_id,
             "reason": "RULE: placeholder scalp suppressed wherever a fitted hair mesh exists",
             "hairStyle": _hair_style,
         }
@@ -8244,10 +8406,10 @@ def main():
         # legitimately no-ops on a missing region. For every other figure the missing
         # region is still the #338 defect and must fail loudly.
         if scalp_placeholder_retired_for(
-            _shipped_figure_id, fitted_hair_present=_fitted_hair_will_exist
+            _figure_id, fitted_hair_present=_fitted_hair_will_exist
         ):
             print(
-                f"SCALP_REGION retired for {_shipped_figure_id} "
+                f"SCALP_REGION retired for {_figure_id} "
                 f"(rule: fitted hair {_hair_style!r}) — "
                 "eye-socket/forehead/hairline passes skipped (no placeholder paint)"
             )
@@ -8668,9 +8830,15 @@ def main():
     # basemesh refs. The fitted mesh is a SEPARATE object, so the strip does not
     # touch it. Eyelashes are NOT fitted from eyelashes01 here — they are retained
     # from hm08 helper groups just below (do not do both).
-    _eyebrow_style, _actor_eyebrow_budget = EYEBROW_STYLE_AND_BUDGET_BY_REFERENCE.get(
-        args.reference, EYEBROW_STYLE_AND_BUDGET_BY_REFERENCE[None]
-    )
+    # F3b-1: supplied route takes brow/lash ONLY from argv/phenotype (validated
+    # above); the None-keyed shipped rows are unreachable there.
+    if _SUPPLIED_PHENOTYPE is not None:
+        _eyebrow_style = args.eyebrow_style or _SUPPLIED_PHENOTYPE.get("eyebrow_style")
+        _actor_eyebrow_budget = DEFAULT_EYEBROW_BUDGET_TRIS
+    else:
+        _eyebrow_style, _actor_eyebrow_budget = EYEBROW_STYLE_AND_BUDGET_BY_REFERENCE.get(
+            args.reference, EYEBROW_STYLE_AND_BUDGET_BY_REFERENCE[None]
+        )
     _eyebrow_budget = (
         args.eyebrow_tris_budget
         if args.eyebrow_tris_budget is not None
@@ -8835,8 +9003,12 @@ def main():
     # it). Pack is CC0 on every .mhclo header (Mindfront). The hm08 helper lashes are
     # NOT also retained — "do not do both": fitting eyelashes01 while keeping the
     # helper lashes gives an actor two sets, which the contract's clause (2) refuses.
-    _eyelash_style = EYELASH_STYLE_BY_REFERENCE.get(
-        args.reference, EYELASH_STYLE_BY_REFERENCE[None]
+    _eyelash_style = (
+        (args.lash_style or _SUPPLIED_PHENOTYPE.get("lash_style"))
+        if _SUPPLIED_PHENOTYPE is not None
+        else EYELASH_STYLE_BY_REFERENCE.get(
+            args.reference, EYELASH_STYLE_BY_REFERENCE[None]
+        )
     )
     _eyelash_fitted = None
     if _eyelash_style:
@@ -8948,18 +9120,29 @@ def main():
         )
         _upper_lib_name, _upper_kind = "makeclothes_library_toigo_t_shirt", "closed_casual"
     garment_mhclo = pathlib.Path(args.upper_mhclo) if args.upper_mhclo else garment_mhclo
+    _upper_row = garment_row_for_file(garment_mhclo.name) if args.upper_mhclo else None
     if args.upper_mhclo:
         garment_obj, _garment_dir = _garment_delete_group("obj", mhclo_path=garment_mhclo), garment_mhclo.parent
-        # Name an override asset for what it is (the mesh name is the classifier
-        # garment_refit/cast_bind_check key on): the crude gown is a gown, not a t-shirt.
-        if garment_mhclo.name == "crudegown.mhclo":
-            _upper_lib_name, _upper_kind = "makeclothes_library_gown", "gown"
+        # F3b-3: name an override asset from ITS table row (the mesh name is the
+        # classifier garment_refit/cast_bind_check key on), for every garment --
+        # not only the crude gown. Row presence was validated before any work.
+        _upper_lib_name = _upper_row[0]
+        if _upper_row[2] == "dress":
+            _upper_kind = "gown"
+    # F3b-4: a dress upper on the supplied route carries the legs -- no trousers
+    # under a dress. Legacy routes keep their fitted lower byte-for-byte.
+    _lower_skipped = bool(
+        _SUPPLIED_PHENOTYPE is not None and _upper_row and _upper_row[2] == "dress")
 
     pants = None
     _stem_lower = LOWER_GARMENT_BY_OUTPUT_STEM.get(pathlib.Path(args.output).stem)
     _ref_lower = _stem_lower if _stem_lower is not None else LOWER_GARMENT_BY_REFERENCE.get(args.reference or "")
     _lower_lic_raw = None
-    if _is_clinician:
+    if _lower_skipped:
+        pants_obj = None
+        pants_mhclo = None
+        _lower_lib_name = None
+    elif _is_clinician:
         import sys as _sys_pants_pre
 
         _stage_dir_pants = REPO_ROOT / "tools/openclinxr/asset-pipeline/makeclothes"
@@ -8998,17 +9181,15 @@ def main():
     pants_mhclo = pathlib.Path(args.lower_mhclo) if args.lower_mhclo else pants_mhclo
     if args.lower_mhclo:
         pants_obj, _pants_dir = _garment_delete_group("obj", mhclo_path=pants_mhclo), pants_mhclo.parent
-        # aisha-anny-w2 (d): name the override asset for its own licence/report
-        # row. Only the bootcut override is remapped — every other bake passes
-        # no --lower-mhclo and keeps its mapped name byte-stable.
-        if pathlib.Path(args.lower_mhclo).name == "elvs_jeans_bootcut.mhclo":
-            _lower_lib_name = "makeclothes_library_bootcut_jeans_pants"
-        elif pathlib.Path(args.lower_mhclo).name == "punkduck_female_tight_jeans.mhclo":
-            _lower_lib_name = "makeclothes_library_female_tight_jeans_pants"
-        elif pathlib.Path(args.lower_mhclo).name == "cargo_pants.mhclo":
-            _lower_lib_name = "makeclothes_library_cargo_pants"
+        # F3b-3: name the override asset from ITS table row (bootcut/tight/cargo
+        # keep the names they already had; every other lower now does too).
+        _lower_lib_name = garment_row_for_file(pants_mhclo.name)[0]
 
     shoe_kind = SHOE_BY_REFERENCE.get(args.reference)
+    if args.shoe_mhclo:
+        # F3b-3: footwear kind (mesh + material names) follows the file used.
+        shoe_kind = garment_row_for_file(args.shoe_mhclo)[0].removeprefix(
+            "makeclothes_library_footwear_")
     if shoe_kind is None and not args.shoe_mhclo:
         raise RuntimeError(f"#333: no footwear mapped for reference {args.reference!r}")
     _shoes_dir = pathlib.Path(
@@ -9027,10 +9208,12 @@ def main():
     if args.shoe_mhclo:
         _shoes_dir = shoe_mhclo.parent
     for _slot_source in (garment_obj, garment_mhclo, pants_obj, pants_mhclo, shoe_obj, shoe_mhclo):
+        if _lower_skipped and _slot_source is None:
+            continue
         if _slot_source is None or not _slot_source.is_file():
             raise RuntimeError(f"garment source missing in provider cache: {_slot_source}")
 
-    if _is_clinician:
+    if _is_clinician and not _lower_skipped:
         if not pants_obj.is_file() or not pants_mhclo.is_file():
             raise RuntimeError(f"scrub pants sources missing in provider cache: {_pants_dir}")
         _lower_lic_ok, _lower_lic_raw = read_hair_mhclo_licence(pants_mhclo)
@@ -9452,7 +9635,9 @@ def main():
     # The slot name keeps a `pants` token so isPantsName still finds the lower.
     # HB-07: peds_patient_child is keyed to cargo so a rebake keeps the shipped
     # 2,628-tri cover shell (LOWER_GARMENT_BY_REFERENCE).
-    if pants is None:
+    if _lower_skipped:
+        print("LOWER_SKIPPED dress upper carries the legs; no trousers under a dress")
+    elif pants is None:
         if not pants_obj.is_file() or not pants_mhclo.is_file():
             raise RuntimeError(f"lower garment sources missing in provider cache: {_pants_dir}")
 
@@ -9503,13 +9688,18 @@ def main():
                 "page=https://static.makehumancommunity.org/assets/assetpacks/pants02.html "
                 "license=CC-BY mhclo='# license CC BY 3.0'"
             )
-        else:
+        elif _lower_lib_name == "makeclothes_library_straight_leg_jeans_pants":
             print(
                 "LOWER_GARMENT_ATTRIBUTION makeclothes_library_straight_leg_jeans_pants "
                 "author=Elvaerwyn pack=pants02 "
                 "page=https://static.makehumancommunity.org/assets/assetpacks/pants02.html "
                 "license=CC-BY"
             )
+        else:
+            # F3b-3: any other lower names its OWN library row; the licence line
+            # above (read from its own header) is the attribution source, never
+            # another garment's author.
+            print(f"LOWER_GARMENT_ATTRIBUTION {_lower_lib_name} licence={_lower_lic_raw!r} file={pants_mhclo.name}")
 
         pants = import_obj(str(pants_obj), _lower_lib_name, force_z=False)
         apply_object_transforms(pants)
@@ -9662,181 +9852,195 @@ def main():
     # Using min Z cut the cover shell through the inguinal crease and regularize_rim
     # envelope=max at ~10 deg preserved that bikini contour. Do not re-call
     # fit_upper_hem_to_waistband to close the gap — that moves the shirt.
-    hem_z = upper_hem_rim_max_z(garment)
-    print(
-        f"COVER_SHELL_BAND_HI hemRimMax {hem_z:.4f} shirtAabbMin {float(gb['min'][2]):.4f} "
-        f"deltaMm {(hem_z - float(gb['min'][2])) * 1000:.1f}"
-    )
-    ankle_z = float(world_bounds(human)["min"][2]) + 0.10  # bare feet begin below
-    pants_v, pants_f = _triangulate_numpy(pants)
-    lower_rep = coverage_report(
-        body_verts,
-        body_faces,
-        pants_v,
-        pants_f,
-        ankle_z,
-        hem_z,
-        garment_label="lower",
-        height_axis=2,
-    )
-    # Waist + ankle openings on a real trouser are boundary edges by construction.
-    # The cargo 392-tri open shell needed the edges clause; WojackOWL scrub pants
-    # and toigo_wool_pants cover at high raycast with those openings and must ship
-    # as the fitted library mesh, not a body-derived shell wearing the same name.
-    # The punkduck classic jeans join that set (pants02 CC-BY, 2614/2295, max ref
-    # 13351); wool stays listed so a wool rebake still skips the shell.
-    # Cargo is NOT in this set — do not delete its cover-shell gate.
-    _COVERING_LIBRARY_LOWER = {
-        "makeclothes_library_scrub_pants",
-        "makeclothes_library_wool_pants",
-        "makeclothes_library_classic_jeans_pants",
-        "makeclothes_library_straight_leg_jeans_pants",
-        "makeclothes_library_bootcut_jeans_pants",
-        "makeclothes_library_female_tight_jeans_pants",
-    }
-    _sparse_open_shell = (
-        lower_rep["verdict"] == "does_not_cover"
-        or (
-            lower_rep["garmentBoundaryEdges"] > 0
-            and _lower_lib_name not in _COVERING_LIBRARY_LOWER
+    if pants is not None:
+        hem_z = upper_hem_rim_max_z(garment)
+        print(
+            f"COVER_SHELL_BAND_HI hemRimMax {hem_z:.4f} shirtAabbMin {float(gb['min'][2]):.4f} "
+            f"deltaMm {(hem_z - float(gb['min'][2])) * 1000:.1f}"
         )
-    )
-    if _sparse_open_shell:
-        if (args.reference or "") == "ed_chest_pain_spouse_adult" or pathlib.Path(
-            args.output
-        ).stem in LOWER_GARMENT_BY_OUTPUT_STEM:
-            raise RuntimeError(
-                "covering library lower did not cover; refusing build_cover_shell "
-                f"(stem={pathlib.Path(args.output).stem} lib={_lower_lib_name} "
-                f"verdict={lower_rep.get('verdict')!r} "
-                f"boundaryEdges={lower_rep.get('garmentBoundaryEdges')})"
-            )
-        # #295 — the leg shell must not wrap the hanging hands (measured 3,450
-        # hand-dominant verts in the heavy-male lower fallback): exclude
-        # arm/forearm/hand-dominant body faces from the shell band selection.
-        #
-        # issue-341 round 15: the `garmentBoundaryEdges` clause. On the TRUE body (the
-        # macro-keys guard below) the sparse 392-tri cargo fit hugs the legs and its
-        # outward raycast coverage rises to 0.95-0.97, so coverage_ok alone now passes
-        # the gate — but the fit is still the documented #220 open-shell trouser (32
-        # boundary edges, large facets, skin between them). The gate's own docstring
-        # says the sparse trouser fails BOTH closure and coverage; garmentBoundaryEdges
-        # is the gate's own reported field, so this is its stated intent, not a new
-        # threshold. A dense closed trouser reports 0 boundary edges and still ships on
-        # the covers branch. The pre-fix pipeline only produced the shell because the
-        # phantom double-deformed body misplaced the fit (coverage 0.07-0.78) — luck.
-        limb_verts = _bone_dominant_vertex_indices(human, armature, _LIMB_BONE_RE)
-        shell_limb_exclude = np.array(
-            [any(int(vi) in limb_verts for vi in f) for f in body_faces], dtype=bool
-        )
-        shell = build_cover_shell(
+        ankle_z = float(world_bounds(human)["min"][2]) + 0.10  # bare feet begin below
+        pants_v, pants_f = _triangulate_numpy(pants)
+        lower_rep = coverage_report(
             body_verts,
             body_faces,
+            pants_v,
+            pants_f,
             ankle_z,
             hem_z,
-            standoff=CLOTH_STANDOFF_M,
-            label=f"{_lower_lib_name}_fallback_mpfb_{subject_id}",
+            garment_label="lower",
             height_axis=2,
-            exclude_faces=shell_limb_exclude,
         )
-        shell_obj = mesh_from_numpy(
-            f"{_lower_lib_name}_mpfb_{subject_id}",
-            np.asarray(shell["position"]).reshape(-1, 3),
-            np.asarray(shell["indices"]).reshape(-1, 3),
-        )
-        shell_obj.data.materials.clear()
-        # Name matches the LOWER_GARMENT regex the evidence RED reads (cargo/pants/scrub).
-        # #180: same palette call as the fitted-pants branch so the fallback shell cannot
-        # homogenise the lower slot.
-        shell_obj.data.materials.append(
-            make_material(
-                f"mat_{_lower_lib_name}",
-                garment_shell_color(
-                    _lower_kind, args.actor_role, {"fabricPalette": phenotype_fabric_palette(args.reference)}
-                ),
+        # Waist + ankle openings on a real trouser are boundary edges by construction.
+        # The cargo 392-tri open shell needed the edges clause; WojackOWL scrub pants
+        # and toigo_wool_pants cover at high raycast with those openings and must ship
+        # as the fitted library mesh, not a body-derived shell wearing the same name.
+        # The punkduck classic jeans join that set (pants02 CC-BY, 2614/2295, max ref
+        # 13351); wool stays listed so a wool rebake still skips the shell.
+        # Cargo is NOT in this set — do not delete its cover-shell gate.
+        _COVERING_LIBRARY_LOWER = {
+            "makeclothes_library_scrub_pants",
+            "makeclothes_library_wool_pants",
+            "makeclothes_library_classic_jeans_pants",
+            "makeclothes_library_straight_leg_jeans_pants",
+            "makeclothes_library_bootcut_jeans_pants",
+            "makeclothes_library_female_tight_jeans_pants",
+        }
+        _sparse_open_shell = (
+            lower_rep["verdict"] == "does_not_cover"
+            or (
+                lower_rep["garmentBoundaryEdges"] > 0
+                and _lower_lib_name not in _COVERING_LIBRARY_LOWER
             )
         )
-        bpy.data.objects.remove(pants, do_unlink=True)
-        pants = shell_obj
-        # The sparse mhclo consumed cargo_pants.mhmat before this replacement.
-        # The shell ships a flat role colour; #372 must not demand a texture on
-        # geometry that never exported (provenance: recorded skip on the cover shell).
-        CONSUMED_GARMENT_TEXTURES.discard(f"mat_{_lower_lib_name}")
-        # issue-341 round 6 — the cover shell's bottom edge follows the body's
-        # triangulation at the ankle-foot junction, not a garment hem. Measured on
-        # aisha round-5c: the front hem zigs ~8 cm between the lateral ankle
-        # (y 0.105) and the medial ankle (y 0.192), and the bottom ring's depth
-        # spans 11 cm ('jagged trouser hems at the ankle'). The shell is the body
-        # surface offset by the 1.5 cm standoff; its bottom boundary is the band
-        # cut, which slices the body's foot-transition triangles at an angle. Clip
-        # the shell at a horizontal plane at the band bottom (ankle_z, the 'bare
-        # feet begin below' #326 landmark the band was derived from) so the shipped
-        # hem is a straight horizontal line. bisect_plane + clear_inner removes the
-        # part below the plane; the cut edge is exactly horizontal. The plane IS an
-        # existing anatomical landmark — no new threshold.
-        import bmesh as _bmesh
+        if _sparse_open_shell:
+            if (args.reference or "") == "ed_chest_pain_spouse_adult" or pathlib.Path(
+                args.output
+            ).stem in LOWER_GARMENT_BY_OUTPUT_STEM:
+                raise RuntimeError(
+                    "covering library lower did not cover; refusing build_cover_shell "
+                    f"(stem={pathlib.Path(args.output).stem} lib={_lower_lib_name} "
+                    f"verdict={lower_rep.get('verdict')!r} "
+                    f"boundaryEdges={lower_rep.get('garmentBoundaryEdges')})"
+                )
+            # #295 — the leg shell must not wrap the hanging hands (measured 3,450
+            # hand-dominant verts in the heavy-male lower fallback): exclude
+            # arm/forearm/hand-dominant body faces from the shell band selection.
+            #
+            # issue-341 round 15: the `garmentBoundaryEdges` clause. On the TRUE body (the
+            # macro-keys guard below) the sparse 392-tri cargo fit hugs the legs and its
+            # outward raycast coverage rises to 0.95-0.97, so coverage_ok alone now passes
+            # the gate — but the fit is still the documented #220 open-shell trouser (32
+            # boundary edges, large facets, skin between them). The gate's own docstring
+            # says the sparse trouser fails BOTH closure and coverage; garmentBoundaryEdges
+            # is the gate's own reported field, so this is its stated intent, not a new
+            # threshold. A dense closed trouser reports 0 boundary edges and still ships on
+            # the covers branch. The pre-fix pipeline only produced the shell because the
+            # phantom double-deformed body misplaced the fit (coverage 0.07-0.78) — luck.
+            limb_verts = _bone_dominant_vertex_indices(human, armature, _LIMB_BONE_RE)
+            shell_limb_exclude = np.array(
+                [any(int(vi) in limb_verts for vi in f) for f in body_faces], dtype=bool
+            )
+            shell = build_cover_shell(
+                body_verts,
+                body_faces,
+                ankle_z,
+                hem_z,
+                standoff=CLOTH_STANDOFF_M,
+                label=f"{_lower_lib_name}_fallback_mpfb_{subject_id}",
+                height_axis=2,
+                exclude_faces=shell_limb_exclude,
+            )
+            shell_obj = mesh_from_numpy(
+                f"{_lower_lib_name}_mpfb_{subject_id}",
+                np.asarray(shell["position"]).reshape(-1, 3),
+                np.asarray(shell["indices"]).reshape(-1, 3),
+            )
+            shell_obj.data.materials.clear()
+            # Name matches the LOWER_GARMENT regex the evidence RED reads (cargo/pants/scrub).
+            # #180: same palette call as the fitted-pants branch so the fallback shell cannot
+            # homogenise the lower slot.
+            shell_obj.data.materials.append(
+                make_material(
+                    f"mat_{_lower_lib_name}",
+                    garment_shell_color(
+                        _lower_kind, args.actor_role, {"fabricPalette": phenotype_fabric_palette(args.reference)}
+                    ),
+                )
+            )
+            bpy.data.objects.remove(pants, do_unlink=True)
+            pants = shell_obj
+            # The sparse mhclo consumed cargo_pants.mhmat before this replacement.
+            # The shell ships a flat role colour; #372 must not demand a texture on
+            # geometry that never exported (provenance: recorded skip on the cover shell).
+            CONSUMED_GARMENT_TEXTURES.discard(f"mat_{_lower_lib_name}")
+            # issue-341 round 6 — the cover shell's bottom edge follows the body's
+            # triangulation at the ankle-foot junction, not a garment hem. Measured on
+            # aisha round-5c: the front hem zigs ~8 cm between the lateral ankle
+            # (y 0.105) and the medial ankle (y 0.192), and the bottom ring's depth
+            # spans 11 cm ('jagged trouser hems at the ankle'). The shell is the body
+            # surface offset by the 1.5 cm standoff; its bottom boundary is the band
+            # cut, which slices the body's foot-transition triangles at an angle. Clip
+            # the shell at a horizontal plane at the band bottom (ankle_z, the 'bare
+            # feet begin below' #326 landmark the band was derived from) so the shipped
+            # hem is a straight horizontal line. bisect_plane + clear_inner removes the
+            # part below the plane; the cut edge is exactly horizontal. The plane IS an
+            # existing anatomical landmark — no new threshold.
+            import bmesh as _bmesh
 
-        _bm = _bmesh.new()
-        _bm.from_mesh(pants.data)
-        _geom = _bm.verts[:] + _bm.edges[:] + _bm.faces[:]
-        _bmesh.ops.bisect_plane(
-            _bm,
-            geom=_geom,
-            plane_co=(0.0, 0.0, ankle_z),
-            plane_no=(0.0, 0.0, 1.0),
-            clear_inner=True,
-        )
-        _bm.to_mesh(pants.data)
-        _bm.free()
-        bpy.context.view_layer.update()
-        print(f"SHELL_HEM_CLIP planeZ {ankle_z:.4f}")
-        lower_rep["note"] = "sparse library fit replaced with body-derived cover shell (#220)"
-        pants_mesh_name = shell_obj.name
-        pants_verts_after = shell["vertexCount"]
-        pants_tris = shell["faceCount"]
-    else:
-        # Covering-library lower: KEEP the ClothesService standoff distribution.
-        # cloth_offset SNAPS every vertex to nearest_body + CLOTH_STANDOFF_M (15 mm),
-        # which discards the mhclo drape (measured 2026-09-12 on this path:
-        # family-partner bootcut p5 14.464 / med 15.000 / p95 15.027 mm vs the
-        # same-body shirt that never takes this snap: p5 1.659 / med 5.527 /
-        # p95 11.019). Cover shells still build at CLOTH_STANDOFF_M above.
-        # Poke-through is the hide-mask lower channel (#326), same as the shirt.
-        pants_mesh_name = pants.name
-        pants_verts_after = len(pants.data.vertices)
-        pants_tris = sum(max(len(p.vertices) - 2, 0) for p in pants.data.polygons)
-        print(
-            "LOWER_FIT_STANDOFF kept ClothesService positions "
-            f"(no cloth_offset snap; CLOTH_STANDOFF_M={CLOTH_STANDOFF_M})"
-        )
-    # Bind the trousers to the armature too (same projection as the t-shirt).
-    pants_weights = transfer_weights_body_to_garment(human, pants, armature)
-    print(
-        f"LOWER_GATE {lower_rep} pantsMesh {pants_mesh_name} verts {pants_verts_after} "
-        f"tris {pants_tris} weights {pants_weights}"
-    )
-    # issue-373/374 rim regularizers are the cover-shell band-cut zigzag fix.
-    # A covering library mesh (wool / scrub) already has ClothesService topology;
-    # snapping its waist/cuff onto a shell envelope collapses unique verts
-    # (measured: 1372 obj -> 941 unique after dip+regularize+tuck) and is the
-    # shell mechanism the operator refused. Cargo still takes this path because
-    # the LOWER GATE replaces it with the shell (`_sparse_open_shell`).
-    if _sparse_open_shell:
-        if (args.reference or "") == "peds_patient_child":
-            _waistband_env_window = 6
-        elif (args.reference or "") == "adult_male_street_casual":
-            _waistband_env_window = 45
+            _bm = _bmesh.new()
+            _bm.from_mesh(pants.data)
+            _geom = _bm.verts[:] + _bm.edges[:] + _bm.faces[:]
+            _bmesh.ops.bisect_plane(
+                _bm,
+                geom=_geom,
+                plane_co=(0.0, 0.0, ankle_z),
+                plane_no=(0.0, 0.0, 1.0),
+                clear_inner=True,
+            )
+            _bm.to_mesh(pants.data)
+            _bm.free()
+            bpy.context.view_layer.update()
+            print(f"SHELL_HEM_CLIP planeZ {ankle_z:.4f}")
+            lower_rep["note"] = "sparse library fit replaced with body-derived cover shell (#220)"
+            pants_mesh_name = shell_obj.name
+            pants_verts_after = shell["vertexCount"]
+            pants_tris = shell["faceCount"]
         else:
-            _waistband_env_window = 10
-        if not dip_waistband_back(pants, _waistband_env_window, rim_band_m=0.008):
-            regularize_rim(pants, _waistband_env_window, envelope="max", which="top")
-        _ankle_env_window = 1 if (args.reference or "") == "" else 10
-        _ankle_row3_blend = 0.65 if (args.reference or "") == "" else 0.75
-        regularize_rim(
-            pants, _ankle_env_window, envelope="max", which="bottom", env_source="zone", row3_blend=_ankle_row3_blend
+            # Covering-library lower: KEEP the ClothesService standoff distribution.
+            # cloth_offset SNAPS every vertex to nearest_body + CLOTH_STANDOFF_M (15 mm),
+            # which discards the mhclo drape (measured 2026-09-12 on this path:
+            # family-partner bootcut p5 14.464 / med 15.000 / p95 15.027 mm vs the
+            # same-body shirt that never takes this snap: p5 1.659 / med 5.527 /
+            # p95 11.019). Cover shells still build at CLOTH_STANDOFF_M above.
+            # Poke-through is the hide-mask lower channel (#326), same as the shirt.
+            pants_mesh_name = pants.name
+            pants_verts_after = len(pants.data.vertices)
+            pants_tris = sum(max(len(p.vertices) - 2, 0) for p in pants.data.polygons)
+            print(
+                "LOWER_FIT_STANDOFF kept ClothesService positions "
+                f"(no cloth_offset snap; CLOTH_STANDOFF_M={CLOTH_STANDOFF_M})"
+            )
+        # Bind the trousers to the armature too (same projection as the t-shirt).
+        pants_weights = transfer_weights_body_to_garment(human, pants, armature)
+        print(
+            f"LOWER_GATE {lower_rep} pantsMesh {pants_mesh_name} verts {pants_verts_after} "
+            f"tris {pants_tris} weights {pants_weights}"
         )
+        # issue-373/374 rim regularizers are the cover-shell band-cut zigzag fix.
+        # A covering library mesh (wool / scrub) already has ClothesService topology;
+        # snapping its waist/cuff onto a shell envelope collapses unique verts
+        # (measured: 1372 obj -> 941 unique after dip+regularize+tuck) and is the
+        # shell mechanism the operator refused. Cargo still takes this path because
+        # the LOWER GATE replaces it with the shell (`_sparse_open_shell`).
+        if _sparse_open_shell:
+            if (args.reference or "") == "peds_patient_child":
+                _waistband_env_window = 6
+            elif (args.reference or "") == "adult_male_street_casual":
+                _waistband_env_window = 45
+            else:
+                _waistband_env_window = 10
+            if not dip_waistband_back(pants, _waistband_env_window, rim_band_m=0.008):
+                regularize_rim(pants, _waistband_env_window, envelope="max", which="top")
+            # F3b-1: window=1/blend=0.65 belong to the legacy no-reference
+            # default-macro path only; supplied takes measured-path values.
+            _default_macro_path = (args.reference or "") == "" and _SUPPLIED_PHENOTYPE is None
+            _ankle_env_window = 1 if _default_macro_path else 10
+            _ankle_row3_blend = 0.65 if _default_macro_path else 0.75
+            regularize_rim(
+                pants, _ankle_env_window, envelope="max", which="bottom", env_source="zone", row3_blend=_ankle_row3_blend
+            )
+        else:
+            print("LOWER_RIM_REGULARIZE skipped — covering library mesh keeps ClothesService topology")
     else:
-        print("LOWER_RIM_REGULARIZE skipped — covering library mesh keeps ClothesService topology")
+        lower_rep = {"verdict": "skipped-dress"}
+        _sparse_open_shell = False
+        pants_mesh_name = None
+        pants_verts_after = 0
+        pants_tris = 0
+        pants_weights = {}
+        ankle_z = float(world_bounds(human)["min"][2]) + 0.10  # bare feet begin below
+        from garment_coverage import CLOTH_STANDOFF_M  # noqa: E402 (gate import skipped with the gate)
+        print("LOWER_GATE skipped -- dress upper carries the legs, no lower garment")
 
     # issue-320 / leftover 1 — push the upper hem down to the SHIPPED waistband. Runs here,
     # not at the cargo fit, because the LOWER GATE (:3401-3519) replaces the sparse 392-tri
@@ -10364,118 +10568,122 @@ def main():
     # same shared tools (D1 — no second hider). The mask is the same signed-clearance
     # predicate against the trousers' surface, scoped away from the hands and clipped to
     # the trousers' footprint.
-    pants_verts_np, pants_faces_np = _triangulate_numpy(pants)
-    pb = world_bounds(pants)
-    lower_hide_info = body_hide_mask(
-        body_verts,
-        body_faces,
-        pants_verts_np,
-        pants_faces_np,
-        float(pb["min"][2]),
-        float(pb["max"][2]),
-        hide_epsilon_m=HIDE_EPSILON_M,
-        height_axis=2,
-    )
-    lower_hide_mask = lower_hide_info.pop("hideMask")
-    if lower_hide_info["hiddenFaceCount"] == 0:
-        print(
-            "LOWER_BODY_HIDE WARNING: body_hide_mask found no poking body faces under the "
-            "fitted cargo pants — the #326 lower channel would not hide; report this"
+    if pants is not None:
+        pants_verts_np, pants_faces_np = _triangulate_numpy(pants)
+        pb = world_bounds(pants)
+        lower_hide_info = body_hide_mask(
+            body_verts,
+            body_faces,
+            pants_verts_np,
+            pants_faces_np,
+            float(pb["min"][2]),
+            float(pb["max"][2]),
+            hide_epsilon_m=HIDE_EPSILON_M,
+            height_axis=2,
         )
-    lower_hide_mask, lower_hand_faces = scope_hide_mask_away_from_hands(
-        human, lower_hide_mask, armature
-    )
-    lower_hide_mask, lower_footprint_clipped = clip_hide_mask_to_garment_footprint(
-        lower_hide_mask, human, pb
-    )
-    # #334 — same head-joint bound on the lower mask (a no-op today; uniform rule).
-    lower_hide_mask, lower_head_clipped = clip_hide_mask_below_joint(
-        lower_hide_mask, human, head_joint_z
-    )
-    # issue-341 — the waistband sawtooth. Measured on the shipped bytes: the body
-    # skin in the band between the shirt hem and the pants top is EXPOSED — neither
-    # the upper nor the lower poke-mask covers it (diagnostic: 26/26 torso band
-    # faces in neither mask; aisha band y [0.969, 0.987]). The poke-mask hides only
-    # body faces that POKE the garment surface (signed clearance < 5 mm); the belly
-    # faces at the shirt's hem edge sit ~9 mm INSIDE the cloth (clearance > 5 mm,
-    # never hidden) while the shirt's hem ring and the pants' sparse waistband ring
-    # both leave front-view gaps at the same (x, y) — so the belly renders as the
-    # "ragged sawtooth band of skin between shirt hem and trouser top". The body in
-    # this band is UNDER the pants (pantsTop 0.987 >= shirtHem 0.969 — the band is
-    # the pants' own extent), so hiding ALL body faces in the band inside the pants'
-    # x/z footprint is the correct region hide: derived from the two garments' own
-    # measured extents, no fitted constant.
-    _pants_x_lo = float(pants_verts_np[:, 0].min())
-    _pants_x_hi = float(pants_verts_np[:, 0].max())
-    _pants_d_lo = float(pants_verts_np[:, 1].min())
-    _pants_d_hi = float(pants_verts_np[:, 1].max())
-    _waist_band_lo = float(garment_verts[:, 2].min())   # the shirt's hem
-    _waist_band_hi = float(pants_verts_np[:, 2].max())  # the pants' top
-    if _waist_band_hi >= _waist_band_lo:
-        _wb_cent = body_verts[body_faces].mean(axis=1)
-        _wb_hide = (
-            (_wb_cent[:, 2] >= _waist_band_lo)
-            & (_wb_cent[:, 2] <= _waist_band_hi)
-            & (_wb_cent[:, 0] >= _pants_x_lo)
-            & (_wb_cent[:, 0] <= _pants_x_hi)
-            & (_wb_cent[:, 1] >= _pants_d_lo)
-            & (_wb_cent[:, 1] <= _pants_d_hi)
+        lower_hide_mask = lower_hide_info.pop("hideMask")
+        if lower_hide_info["hiddenFaceCount"] == 0:
+            print(
+                "LOWER_BODY_HIDE WARNING: body_hide_mask found no poking body faces under the "
+                "fitted cargo pants — the #326 lower channel would not hide; report this"
+            )
+        lower_hide_mask, lower_hand_faces = scope_hide_mask_away_from_hands(
+            human, lower_hide_mask, armature
         )
-        _waist_band_hidden = int(_wb_hide.sum())
-        lower_hide_mask = lower_hide_mask | _wb_hide
+        lower_hide_mask, lower_footprint_clipped = clip_hide_mask_to_garment_footprint(
+            lower_hide_mask, human, pb
+        )
+        # #334 — same head-joint bound on the lower mask (a no-op today; uniform rule).
+        lower_hide_mask, lower_head_clipped = clip_hide_mask_below_joint(
+            lower_hide_mask, human, head_joint_z
+        )
+        # issue-341 — the waistband sawtooth. Measured on the shipped bytes: the body
+        # skin in the band between the shirt hem and the pants top is EXPOSED — neither
+        # the upper nor the lower poke-mask covers it (diagnostic: 26/26 torso band
+        # faces in neither mask; aisha band y [0.969, 0.987]). The poke-mask hides only
+        # body faces that POKE the garment surface (signed clearance < 5 mm); the belly
+        # faces at the shirt's hem edge sit ~9 mm INSIDE the cloth (clearance > 5 mm,
+        # never hidden) while the shirt's hem ring and the pants' sparse waistband ring
+        # both leave front-view gaps at the same (x, y) — so the belly renders as the
+        # "ragged sawtooth band of skin between shirt hem and trouser top". The body in
+        # this band is UNDER the pants (pantsTop 0.987 >= shirtHem 0.969 — the band is
+        # the pants' own extent), so hiding ALL body faces in the band inside the pants'
+        # x/z footprint is the correct region hide: derived from the two garments' own
+        # measured extents, no fitted constant.
+        _pants_x_lo = float(pants_verts_np[:, 0].min())
+        _pants_x_hi = float(pants_verts_np[:, 0].max())
+        _pants_d_lo = float(pants_verts_np[:, 1].min())
+        _pants_d_hi = float(pants_verts_np[:, 1].max())
+        _waist_band_lo = float(garment_verts[:, 2].min())   # the shirt's hem
+        _waist_band_hi = float(pants_verts_np[:, 2].max())  # the pants' top
+        if _waist_band_hi >= _waist_band_lo:
+            _wb_cent = body_verts[body_faces].mean(axis=1)
+            _wb_hide = (
+                (_wb_cent[:, 2] >= _waist_band_lo)
+                & (_wb_cent[:, 2] <= _waist_band_hi)
+                & (_wb_cent[:, 0] >= _pants_x_lo)
+                & (_wb_cent[:, 0] <= _pants_x_hi)
+                & (_wb_cent[:, 1] >= _pants_d_lo)
+                & (_wb_cent[:, 1] <= _pants_d_hi)
+            )
+            _waist_band_hidden = int(_wb_hide.sum())
+            lower_hide_mask = lower_hide_mask | _wb_hide
+            print(
+                f"WAISTBAND_HIDE band [{_waist_band_lo:.4f},{_waist_band_hi:.4f}] "
+                f"faces {_waist_band_hidden}"
+            )
+        else:
+            print("WAISTBAND_HIDE WARNING: pants top below shirt hem — band empty; report this")
+        # issue-341 round 6 — the black-sliver refinement for the LOWER mask. The
+        # waistband band above hides ALL body faces in the band inside the pants'
+        # footprint, including the waist SIDES (measured on aisha round-6e: 15 hidden
+        # faces at x +-0.13..0.15, y 0.97-0.99 with NO cloth in front along the viewer
+        # ray and nothing rendering behind — the same render-truth the upper mask's
+        # black-sliver fixes, and the upper one cannot see them because they live in
+        # the lower mask). Un-hide lower-mask faces with no cloth (pants) in front and
+        # no cloth within the shipping standoff behind; the belly faces the round-5b
+        # band was written for stay hidden (the pants render in front of them).
+        _pants_tris_341 = pants_verts_np[pants_faces_np]
+        # issue-341 round 7 — same render-truth refinement as the upper mask: the
+        # behind test casts against the pants' OUTER-facing subset (see
+        # _outer_facing_front_tris) and the front test is area-sampled, so a hidden
+        # lower polygon is un-hidden when ANY area sample has no cloth in front and no
+        # outer-facing cloth behind it.
+        _pants_front_tris_341 = _outer_facing_front_tris(pants_verts_np, pants_faces_np)
+        _lower_hidden_idx = np.where(lower_hide_mask)[0]
+        _lower_black_slivers = 0
+        if len(_lower_hidden_idx):
+            _lhf = body_verts[body_faces[_lower_hidden_idx]]
+            _l_samples = _area_sample_points(_lhf)  # (F,7,3)
+            _l_orig = (_l_samples + _VIEW_Y * 1e-4).reshape(-1, 3)  # (F*7,3)
+            _l_dir = np.tile(_VIEW_Y, (len(_l_orig), 1))
+            _l_hits = _ray_tri_hits_341(_l_orig, _l_dir, _pants_tris_341, 0.5)
+            _l_hits = _l_hits.reshape(len(_lower_hidden_idx), 7)
+            _l_covered = np.isfinite(_l_hits)
+            _l_b_orig = (_l_samples + _BLACK_BACK_Y * 1e-4).reshape(-1, 3)
+            _l_b_dir = np.tile(_BLACK_BACK_Y, (len(_l_orig), 1))
+            _l_b_hits = _ray_tri_hits_341(_l_b_orig, _l_b_dir, _pants_front_tris_341, 0.5)
+            _l_b_hits = _l_b_hits.reshape(len(_lower_hidden_idx), 7)
+            _l_outer_behind = np.isfinite(_l_b_hits)
+            _l_hole = ~_l_covered & ~_l_outer_behind
+            _l_unhide = _l_hole.any(axis=1)
+            _lower_black_slivers = int(_l_unhide.sum())
+            lower_hide_mask[_lower_hidden_idx[_l_unhide]] = False
+            print(f"LOWER_BLACK_SLIVERS unhidden {_lower_black_slivers}")
+        lower_hide_mask, _g_lower, _hoff_lower = _garment_delete_group(
+            "finalize", slot="lower", faces=body_faces, hoff=lower_hide_mask)
+        lower_applied = apply_body_hide_material_region(human, lower_hide_mask, slot="lower")
         print(
-            f"WAISTBAND_HIDE band [{_waist_band_lo:.4f},{_waist_band_hi:.4f}] "
-            f"faces {_waist_band_hidden}"
+            f"LOWER_BODY_HIDE {lower_hide_info} "
+            f"handFacesUnhidden {lower_hand_faces} "
+            f"footprintClippedFaces {lower_footprint_clipped} "
+            f"appliedPolygonCount {lower_applied['appliedPolygonCount']} "
+            f"hiddenMaterialName {lower_applied['hiddenMaterialName']} "
+            f"pantsBlenderVerts {len(pants.data.vertices)}"
         )
     else:
-        print("WAISTBAND_HIDE WARNING: pants top below shirt hem — band empty; report this")
-    # issue-341 round 6 — the black-sliver refinement for the LOWER mask. The
-    # waistband band above hides ALL body faces in the band inside the pants'
-    # footprint, including the waist SIDES (measured on aisha round-6e: 15 hidden
-    # faces at x +-0.13..0.15, y 0.97-0.99 with NO cloth in front along the viewer
-    # ray and nothing rendering behind — the same render-truth the upper mask's
-    # black-sliver fixes, and the upper one cannot see them because they live in
-    # the lower mask). Un-hide lower-mask faces with no cloth (pants) in front and
-    # no cloth within the shipping standoff behind; the belly faces the round-5b
-    # band was written for stay hidden (the pants render in front of them).
-    _pants_tris_341 = pants_verts_np[pants_faces_np]
-    # issue-341 round 7 — same render-truth refinement as the upper mask: the
-    # behind test casts against the pants' OUTER-facing subset (see
-    # _outer_facing_front_tris) and the front test is area-sampled, so a hidden
-    # lower polygon is un-hidden when ANY area sample has no cloth in front and no
-    # outer-facing cloth behind it.
-    _pants_front_tris_341 = _outer_facing_front_tris(pants_verts_np, pants_faces_np)
-    _lower_hidden_idx = np.where(lower_hide_mask)[0]
-    _lower_black_slivers = 0
-    if len(_lower_hidden_idx):
-        _lhf = body_verts[body_faces[_lower_hidden_idx]]
-        _l_samples = _area_sample_points(_lhf)  # (F,7,3)
-        _l_orig = (_l_samples + _VIEW_Y * 1e-4).reshape(-1, 3)  # (F*7,3)
-        _l_dir = np.tile(_VIEW_Y, (len(_l_orig), 1))
-        _l_hits = _ray_tri_hits_341(_l_orig, _l_dir, _pants_tris_341, 0.5)
-        _l_hits = _l_hits.reshape(len(_lower_hidden_idx), 7)
-        _l_covered = np.isfinite(_l_hits)
-        _l_b_orig = (_l_samples + _BLACK_BACK_Y * 1e-4).reshape(-1, 3)
-        _l_b_dir = np.tile(_BLACK_BACK_Y, (len(_l_orig), 1))
-        _l_b_hits = _ray_tri_hits_341(_l_b_orig, _l_b_dir, _pants_front_tris_341, 0.5)
-        _l_b_hits = _l_b_hits.reshape(len(_lower_hidden_idx), 7)
-        _l_outer_behind = np.isfinite(_l_b_hits)
-        _l_hole = ~_l_covered & ~_l_outer_behind
-        _l_unhide = _l_hole.any(axis=1)
-        _lower_black_slivers = int(_l_unhide.sum())
-        lower_hide_mask[_lower_hidden_idx[_l_unhide]] = False
-        print(f"LOWER_BLACK_SLIVERS unhidden {_lower_black_slivers}")
-    lower_hide_mask, _g_lower, _hoff_lower = _garment_delete_group(
-        "finalize", slot="lower", faces=body_faces, hoff=lower_hide_mask)
-    lower_applied = apply_body_hide_material_region(human, lower_hide_mask, slot="lower")
-    print(
-        f"LOWER_BODY_HIDE {lower_hide_info} "
-        f"handFacesUnhidden {lower_hand_faces} "
-        f"footprintClippedFaces {lower_footprint_clipped} "
-        f"appliedPolygonCount {lower_applied['appliedPolygonCount']} "
-        f"hiddenMaterialName {lower_applied['hiddenMaterialName']} "
-        f"pantsBlenderVerts {len(pants.data.vertices)}"
-    )
+        lower_hide_mask = np.zeros(len(body_faces), dtype=bool)
+        print("LOWER_BODY_HIDE skipped -- dress upper, no lower garment to hide under")
 
     # #333: fit a real MakeHuman shoe on the SAME helper-stripped basemesh via the SAME
     # proven ClothesService path (D1) — the footwear channel the MPFB rail lacks. The
@@ -10632,9 +10840,12 @@ def main():
     # so the lower-garment poke envelope below samples the geometry that ships.
     # The trouser hem's z is untouched (radial pull only), so #374's rim and
     # clause (2)'s cuff reach are preserved.
-    _tuck_378 = tuck_trousers_into_boots(pants, shoe, margin_m=0.007)
-    pants_verts_np, pants_faces_np = _triangulate_numpy(pants)
-    print(f"PANTS_TUCK totalMoved {_tuck_378['movedVerts']}")
+    if pants is not None:
+        _tuck_378 = tuck_trousers_into_boots(pants, shoe, margin_m=0.007)
+        pants_verts_np, pants_faces_np = _triangulate_numpy(pants)
+        print(f"PANTS_TUCK totalMoved {_tuck_378['movedVerts']}")
+    else:
+        print("PANTS_TUCK skipped -- dress upper, no trousers to tuck")
     shoe_top_z = float(footwear_verts[:, 2].max())
     foot_hi_z = min(shoe_top_z, ankle_z)  # "bare feet begin below" — the #326 landmark
     foot_hide_info = body_hide_mask(
@@ -10724,36 +10935,41 @@ def main():
     _rh_foot = np.zeros(len(body_faces), dtype=bool)
     _rh_bands = 0
     # (1) the round-6 waistband band, recomputed AFTER round 7's lower un-hide.
-    _pants_x_lo = float(pants_verts_np[:, 0].min())
-    _pants_x_hi = float(pants_verts_np[:, 0].max())
-    _pants_d_lo = float(pants_verts_np[:, 1].min())
-    _pants_d_hi = float(pants_verts_np[:, 1].max())
-    _waist_band_lo = float(garment_verts[:, 2].min())   # the shirt's hem
-    _waist_band_hi = float(pants_verts_np[:, 2].max())  # the pants' top
-    if _waist_band_hi >= _waist_band_lo:
-        _wb_cent = body_verts[body_faces].mean(axis=1)
-        _rh_band = (
-            (_wb_cent[:, 2] >= _waist_band_lo)
-            & (_wb_cent[:, 2] <= _waist_band_hi)
-            & (_wb_cent[:, 0] >= _pants_x_lo)
-            & (_wb_cent[:, 0] <= _pants_x_hi)
-            & (_wb_cent[:, 1] >= _pants_d_lo)
-            & (_wb_cent[:, 1] <= _pants_d_hi)
-        )
-        # only faces NOT already hidden by any slot (round 7 un-hid the band).
-        _rh_band = _rh_band & ~_already_hidden
-        _rh_bands = int(_rh_band.sum())
-        _rh_lower = _rh_lower | _rh_band
-        print(f"RENDER_TRUTH_REHIDE band [{_waist_band_lo:.4f},{_waist_band_hi:.4f}] faces {_rh_bands}")
+    if pants is not None:
+        _pants_x_lo = float(pants_verts_np[:, 0].min())
+        _pants_x_hi = float(pants_verts_np[:, 0].max())
+        _pants_d_lo = float(pants_verts_np[:, 1].min())
+        _pants_d_hi = float(pants_verts_np[:, 1].max())
+        _waist_band_lo = float(garment_verts[:, 2].min())   # the shirt's hem
+        _waist_band_hi = float(pants_verts_np[:, 2].max())  # the pants' top
+        if _waist_band_hi >= _waist_band_lo:
+            _wb_cent = body_verts[body_faces].mean(axis=1)
+            _rh_band = (
+                (_wb_cent[:, 2] >= _waist_band_lo)
+                & (_wb_cent[:, 2] <= _waist_band_hi)
+                & (_wb_cent[:, 0] >= _pants_x_lo)
+                & (_wb_cent[:, 0] <= _pants_x_hi)
+                & (_wb_cent[:, 1] >= _pants_d_lo)
+                & (_wb_cent[:, 1] <= _pants_d_hi)
+            )
+            # only faces NOT already hidden by any slot (round 7 un-hid the band).
+            _rh_band = _rh_band & ~_already_hidden
+            _rh_bands = int(_rh_band.sum())
+            _rh_lower = _rh_lower | _rh_band
+            print(f"RENDER_TRUTH_REHIDE band [{_waist_band_lo:.4f},{_waist_band_hi:.4f}] faces {_rh_bands}")
+        else:
+            print("RENDER_TRUTH_REHIDE WARNING: pants top below shirt hem — band empty; report this")
     else:
-        print("RENDER_TRUTH_REHIDE WARNING: pants top below shirt hem — band empty; report this")
+        print("RENDER_TRUTH_REHIDE band skipped -- dress upper, no pants waistband")
     # (2) the poke envelope against each garment channel.
     _rh_pokes = 0
-    for _gname, _gverts, _gfaces in (
+    _rh_channels = [
         ("upper", garment_verts, garment_faces),
-        ("lower", pants_verts_np, pants_faces_np),
         ("foot", footwear_verts, footwear_faces),
-    ):
+    ]
+    if pants is not None:
+        _rh_channels.insert(1, ("lower", pants_verts_np, pants_faces_np))
+    for _gname, _gverts, _gfaces in _rh_channels:
         if len(_gverts) == 0 or len(_gfaces) == 0:
             continue
         _g_lo = float(_gverts[:, 2].min())
@@ -10835,7 +11051,7 @@ def main():
             f"RENDER_TRUTH_REHIDE applied upper faces {int(_rh_upper.sum())} "
             f"reclip {_rh_clip_upper} handFaces {_rh_hand_upper} polygons {_rh_a['appliedPolygonCount']}"
         )
-    if _rh_lower.any():
+    if _rh_lower.any() and pants is not None:
         _rh_lower, _rh_clip_lower = _reclip_rehide(_rh_lower, pants_verts_np)
         _rh_lower, _rh_hand_lower = scope_hide_mask_away_from_hands(human, _rh_lower, armature)
         _rh_a = apply_body_hide_material_region(human, _rh_lower, slot="lower")
@@ -11177,6 +11393,17 @@ def main():
             # Blender-native load/scale/save: Blender's python has no PIL on
             # this install (measured F3a deep_warm bake: ModuleNotFoundError).
             _fam_img = bpy.data.images.load(str(_family_albedo[0]), check_existing=False)
+            # F3b-2: on the supplied route the sRGB colour space is set BEFORE
+            # scaling and saving, so the resize runs on declared sRGB values.
+            # The legacy route keeps the post-save assignment below unchanged:
+            # registered-cast bakes must keep their bytes (measured F3b: on
+            # this Blender the load default is already sRGB and both orders
+            # write identical PNG bytes for the deep family image).
+            if _SUPPLIED_PHENOTYPE is not None:
+                try:
+                    _fam_img.colorspace_settings.name = "sRGB"
+                except TypeError:
+                    pass
             _fam_size = list(_fam_img.size)
             _bake_size = [1024, 1024]
             if _fam_size != _bake_size:
@@ -11185,10 +11412,11 @@ def main():
             _fam_img.file_format = "PNG"
             _fam_img.save()
             baked_img = _fam_img
-            try:
-                baked_img.colorspace_settings.name = "sRGB"
-            except TypeError:
-                pass
+            if _SUPPLIED_PHENOTYPE is None:
+                try:
+                    baked_img.colorspace_settings.name = "sRGB"
+                except TypeError:
+                    pass
             print(
                 "SKIN_FAMILY_ALBEDO_REPLACES_BAKE "
                 + json.dumps(
