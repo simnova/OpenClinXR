@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -178,6 +179,13 @@ def setup_camera(center: Vector, radius: float, elev_deg: float, azim_deg: float
     return cam
 
 
+def is_door_name(name: str) -> bool:
+    """Whole-token door match (K2-3): `door` must be a whole name token
+    (split on non-alphanumerics), so `indoor`/`outdoor`/`doorframe` never
+    match while `openclinxr_door_casing_jamb_left_mesh` does."""
+    return "door" in re.split(r"[^a-z0-9]+", name.lower())
+
+
 def _door_bounds() -> tuple[Vector, Vector] | None:
     """Combined bounds of every visible mesh whose name carries the door.
 
@@ -191,7 +199,7 @@ def _door_bounds() -> tuple[Vector, Vector] | None:
     for obj in bpy.data.objects:
         if obj.type != "MESH" or obj.hide_render:
             continue
-        if "door" not in obj.name.lower():
+        if not is_door_name(obj.name):
             continue
         found = True
         for corner in obj.bound_box:
