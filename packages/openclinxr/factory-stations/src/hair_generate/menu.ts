@@ -170,14 +170,50 @@ export function hairStyleById(styleId: string): HairStyleMenuEntry | undefined {
 }
 
 /**
- * Natural colours from the tracked hairbox playbook (`lexicon.color` in
- * tools/openclinxr/asset-pipeline/hair/hairbox/playbook.json). `greyFamily`
- * colours (grey/gray/silver/white) are age-weighted in chooseHair and never
- * offered to children. `gray` is a spelling alias of `grey` (weight 0: it
- * resolves as an input name but chooseHair returns `grey`).
+ * Hair colours: the ONE table (S1c). Each named colour carries two hexes:
+ * - `nameHex`: the name colour — the sRGB a person should see (the target).
+ * - `materialHex`: the material colour — the sRGB hex written into the
+ *   strand-hair index entry, which the app reads as the hair albedo
+ *   (`attachment.color` -> `uAlbedo`). In the clinic room the legacy hair
+ *   shader renders far darker than the material hex, so `materialHex` is
+ *   much lighter than `nameHex` for most names.
+ *
+ * `materialHex` was measured, not guessed (S1c proof, store
+ * cleanup-2026-12-19/s1c): on one head (pedparent) with one straight style
+ * (straight-long-centre-part, seed 41, the S1b groom), 12 probe materials
+ * (9 greys #000000..#ffffff plus #ff0000/#00ff00/#0000ff, entry colour only —
+ * the groom bytes do not depend on colour) were captured in the clinic room
+ * front and side. The lit hair was measured as the brightest 30% of hair-mask
+ * pixels in the #ffffff probe (mask = pixels differing between the #ffffff
+ * and #000000 probes, eroded); grey probes give a per-channel curve
+ * material -> rendered lit mean, inverted per name and clamped to
+ * 0..255, then refined once against the measured renders, subject to the
+ * rendered order white > platinum > blonde > light brown > brown >
+ * dark brown > black and pairwise distinctness. On that head the maximum
+ * rendered lit mean (material #ffffff) averages (128,122,116) sRGB, so
+ * white, platinum, strawberry blonde, blonde and silver cannot reach their
+ * name colours within dE76 12 (best effort taken, differences stated in the
+ * S1c RESULT); ginger reaches it front but not side. The same materials
+ * render brighter on heads standing closer to the clinic lights (measured
+ * on a short crop, a ponytail and a dark-skinned straight head): order and
+ * hue hold there, absolute Lab distances do not — one table cannot match
+ * two lighting gains at once.
+ *
+ * `nameHex` values are the previous station/playbook hexes, except white:
+ * raised from #d9d6d0 (whose lightness sits below platinum) to #f3f1ec so
+ * the white > platinum order holds for the name colours themselves.
+ * `greyFamily` colours (grey/gray/silver/white) are age-weighted in
+ * chooseHair and never offered to children. `gray` is a spelling alias of
+ * `grey` (same hexes, weight 0: it resolves as an input name but chooseHair
+ * returns `grey`).
  */
 export type HairColour = {
   readonly name: string;
+  /** Name colour: what a person should see (target rendered sRGB hex). */
+  readonly nameHex: string;
+  /** Material colour: hex written to the strand-hair index (albedo). */
+  readonly materialHex: string;
+  /** Back-compatible alias of `materialHex` (what older consumers read). */
   readonly hex: string;
   readonly greyFamily: boolean;
   /** Relative weight inside its pool in chooseHair. */
@@ -185,32 +221,51 @@ export type HairColour = {
 };
 
 export const HAIR_COLOURS: readonly HairColour[] = [
-  { name: "jet black", hex: "#0e0c0c", greyFamily: false, weight: 8 },
-  { name: "black", hex: "#1b1716", greyFamily: false, weight: 14 },
-  { name: "dark brown", hex: "#3b2a1e", greyFamily: false, weight: 18 },
-  { name: "chestnut", hex: "#5b3420", greyFamily: false, weight: 8 },
-  { name: "light brown", hex: "#8a6342", greyFamily: false, weight: 12 },
-  { name: "brown", hex: "#5a3a24", greyFamily: false, weight: 16 },
-  { name: "auburn", hex: "#6e2f1c", greyFamily: false, weight: 4 },
-  { name: "ginger", hex: "#a04a22", greyFamily: false, weight: 2 },
-  { name: "red", hex: "#8c2f1a", greyFamily: false, weight: 3 },
-  { name: "strawberry blonde", hex: "#c08a5e", greyFamily: false, weight: 3 },
-  { name: "platinum", hex: "#e2d7c1", greyFamily: false, weight: 2 },
-  { name: "blonde", hex: "#c9a66b", greyFamily: false, weight: 8 },
-  { name: "copper", hex: "#8a3b1e", greyFamily: false, weight: 3 },
-  { name: "grey", hex: "#8d8a86", greyFamily: true, weight: 50 },
-  { name: "gray", hex: "#8d8a86", greyFamily: true, weight: 0 },
-  { name: "silver", hex: "#b9b6b2", greyFamily: true, weight: 25 },
-  { name: "white", hex: "#d9d6d0", greyFamily: true, weight: 25 },
+  { name: "jet black", nameHex: "#0e0c0c", materialHex: "#4c4a4e", hex: "#4c4a4e", greyFamily: false, weight: 8 },
+  { name: "black", nameHex: "#1b1716", materialHex: "#666264", hex: "#666264", greyFamily: false, weight: 14 },
+  { name: "dark brown", nameHex: "#3b2a1e", materialHex: "#9d8572", hex: "#9d8572", greyFamily: false, weight: 18 },
+  { name: "chestnut", nameHex: "#5b3420", materialHex: "#ce9674", hex: "#ce9674", greyFamily: false, weight: 8 },
+  { name: "light brown", nameHex: "#8a6342", materialHex: "#ffd1a0", hex: "#ffd1a0", greyFamily: false, weight: 12 },
+  { name: "brown", nameHex: "#5a3a24", materialHex: "#cb9f7b", hex: "#cb9f7b", greyFamily: false, weight: 16 },
+  { name: "auburn", nameHex: "#6e2f1c", materialHex: "#eb8c69", hex: "#eb8c69", greyFamily: false, weight: 4 },
+  { name: "ginger", nameHex: "#a04a22", materialHex: "#ff9433", hex: "#ff9433", greyFamily: false, weight: 2 },
+  { name: "red", nameHex: "#8c2f1a", materialHex: "#ff7a46", hex: "#ff7a46", greyFamily: false, weight: 3 },
+  { name: "strawberry blonde", nameHex: "#c08a5e", materialHex: "#ffdb96", hex: "#ffdb96", greyFamily: false, weight: 3 },
+  { name: "platinum", nameHex: "#e2d7c1", materialHex: "#fff6e2", hex: "#fff6e2", greyFamily: false, weight: 2 },
+  { name: "blonde", nameHex: "#c9a66b", materialHex: "#ffef95", hex: "#ffef95", greyFamily: false, weight: 8 },
+  { name: "copper", nameHex: "#8a3b1e", materialHex: "#ff9157", hex: "#ff9157", greyFamily: false, weight: 3 },
+  { name: "grey", nameHex: "#8d8a86", materialHex: "#f3f3f8", hex: "#f3f3f8", greyFamily: true, weight: 50 },
+  { name: "gray", nameHex: "#8d8a86", materialHex: "#f3f3f8", hex: "#f3f3f8", greyFamily: true, weight: 0 },
+  { name: "silver", nameHex: "#b9b6b2", materialHex: "#f5fbf4", hex: "#f5fbf4", greyFamily: true, weight: 25 },
+  { name: "white", nameHex: "#f3f1ec", materialHex: "#ffffff", hex: "#ffffff", greyFamily: true, weight: 25 },
 ];
 
-/** Resolve a colour name or #rrggbb hex to a hex value. Null when unknown: never guess. */
-export function resolveHairColour(colour: string): { name: string | null; hex: string } | null {
+export type ResolvedHairColour = {
+  readonly name: string | null;
+  /** Material hex (back-compatible field name): what goes to the index. */
+  readonly hex: string;
+  /** Name colour target for a named colour; null for a custom #rrggbb. */
+  readonly nameHex: string | null;
+  readonly materialHex: string;
+};
+
+/**
+ * Resolve a colour name or a custom #rrggbb hex. Case colour words used in
+ * cases (black, brown, dark_brown, light_brown, grey, ...) resolve here:
+ * underscores/hyphens/case/extra spaces are normalised to the table name
+ * (`dark_brown` -> `dark brown`). A custom `#rrggbb` is NOT name-calibrated:
+ * it stays a material colour exactly as given (documented behaviour), so
+ * `nameHex` is null and the hex is written to the index unchanged.
+ * Null when unknown: never guess.
+ */
+export function resolveHairColour(colour: string): ResolvedHairColour | null {
   const text = colour.trim().toLowerCase();
-  if (/^#[0-9a-f]{6}$/.test(text)) return { name: null, hex: text };
+  if (/^#[0-9a-f]{6}$/.test(text)) return { name: null, hex: text, nameHex: null, materialHex: text };
   const normalized = text.replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim();
   const found = HAIR_COLOURS.find((entry) => entry.name === normalized);
-  return found ? { name: found.name, hex: found.hex } : null;
+  return found
+    ? { name: found.name, hex: found.materialHex, nameHex: found.nameHex, materialHex: found.materialHex }
+    : null;
 }
 
 function mulberry32(seed: number): () => number {
@@ -248,7 +303,11 @@ function weightedPick<T extends { weight: number }>(pool: readonly T[], draw: nu
 export type HairChoice = {
   readonly styleId: string;
   readonly colourName: string;
+  /** Material hex (what goes to the index); alias of colourMaterialHex. */
   readonly colourHex: string;
+  /** Name colour target for colourName (what a person should see). */
+  readonly colourNameHex: string;
+  readonly colourMaterialHex: string;
   readonly seed: number;
 };
 
@@ -276,5 +335,12 @@ export function chooseHair(input: { age: number; sex: "female" | "male"; seed: n
   const naturalPool = HAIR_COLOURS.filter((c) => !c.greyFamily);
   const colour =
     greyDraw < greyFamilyShare(input.age) ? weightedPick(greyPool, rng()) : weightedPick(naturalPool, rng());
-  return { styleId: style.id, colourName: colour.name, colourHex: colour.hex, seed: input.seed };
+  return {
+    styleId: style.id,
+    colourName: colour.name,
+    colourHex: colour.materialHex,
+    colourNameHex: colour.nameHex,
+    colourMaterialHex: colour.materialHex,
+    seed: input.seed,
+  };
 }

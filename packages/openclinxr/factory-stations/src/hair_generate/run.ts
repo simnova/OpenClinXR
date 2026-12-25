@@ -97,7 +97,10 @@ export function planHairGenerate(input: unknown): StationPlanResult {
   }
   const resolvedColour = resolveHairColour(colour);
   if (!resolvedColour) {
-    issues.push(`unknown colour "${colour}": name a playbook colour or use #rrggbb hex`);
+    issues.push(
+      `unknown colour "${colour}": expected a colour name from HAIR_COLOURS in hair_generate/menu.ts ` +
+        `(e.g. "dark brown" or the case word "dark_brown", "grey") or a custom material #rrggbb hex`,
+    );
   }
   if (!Number.isInteger(seed) || seed < 0) {
     issues.push(`seed must be a nonnegative integer, got ${String(seed)}`);
@@ -128,7 +131,13 @@ export function planHairGenerate(input: unknown): StationPlanResult {
       lengthClass: entry.lengthClass,
       physics: entry.physics,
       colour,
-      colourHex: resolvedColour?.hex,
+      // colourHex is the MATERIAL hex (generator colour + index entry). For a
+      // named colour, colourNameHex is the name colour a person should see;
+      // for a custom #rrggbb input it is null (custom hex stays a material
+      // colour exactly as given — see resolveHairColour in menu.ts).
+      colourHex: resolvedColour?.materialHex,
+      colourMaterialHex: resolvedColour?.materialHex,
+      colourNameHex: resolvedColour?.nameHex ?? null,
       colourName: resolvedColour?.name ?? null,
       seed,
       outDir: resolveInRepo(outDir),
@@ -265,6 +274,8 @@ export async function runHairGenerate(
       description: plan["description"],
       colour: plan["colour"],
       colourHex: plan["colourHex"],
+      colourMaterialHex: plan["colourMaterialHex"],
+      colourNameHex: plan["colourNameHex"],
       colourName: plan["colourName"],
       seed: plan["seed"],
       glbPath: glbAbs,

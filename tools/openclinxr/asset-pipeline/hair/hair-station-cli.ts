@@ -9,6 +9,11 @@
  *
  * --plan prints the dry-run plan JSON and spawns nothing. A build prints one
  * JSON result line (bytes, sha256, guides, seconds, install path).
+ *
+ * --colour accepts a colour name (or case word like dark_brown) from
+ * HAIR_COLOURS in hair_generate/menu.ts, resolved to its measured material
+ * colour, or a custom #rrggbb hex, which stays a material colour exactly as
+ * given (not name-calibrated).
  */
 import { planHairGenerate, runHairGenerate } from "@openclinxr/factory-stations";
 

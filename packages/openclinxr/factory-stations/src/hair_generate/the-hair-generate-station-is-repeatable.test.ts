@@ -157,13 +157,24 @@ describe("hair_generate station (S1)", () => {
     expect(ok.plan["stationId"]).toBe("hair_generate");
     expect(ok.plan["styleId"]).toBe("straight-long-side-part");
     expect(ok.plan["description"]).toContain("side part");
-    expect(ok.plan["colourHex"]).toBe("#3b2a1e");
+    // S1c: colourHex is the measured MATERIAL hex for the name; the name
+    // colour target travels alongside as colourNameHex.
+    expect(ok.plan["colourHex"]).toBe("#9d8572");
+    expect(ok.plan["colourMaterialHex"]).toBe("#9d8572");
+    expect(ok.plan["colourNameHex"]).toBe("#3b2a1e");
+    expect(ok.plan["colourName"]).toBe("dark brown");
     expect(String(ok.plan["generatorScript"])).toContain("hairbox/generate.py");
     expect(ok.plan["install"]).toBe(false);
 
+    // Custom #rrggbb stays a material colour exactly as given (documented in
+    // menu.ts resolveHairColour): no name colour is invented for it.
     const hexPlan = planHairGenerate({ ...VALID, colour: "#8A6342" });
     expect(hexPlan.issues).toBeUndefined();
-    if (hexPlan.issues === undefined) expect(hexPlan.plan["colourHex"]).toBe("#8a6342");
+    if (hexPlan.issues === undefined) {
+      expect(hexPlan.plan["colourHex"]).toBe("#8a6342");
+      expect(hexPlan.plan["colourNameHex"]).toBeNull();
+      expect(hexPlan.plan["colourName"]).toBeNull();
+    }
 
     const unknownStyle = planHairGenerate({ ...VALID, styleId: "mohawk" });
     expect(unknownStyle.issues?.map((i) => i.message).join(" ")).toMatch(/unknown styleId/);
@@ -206,15 +217,99 @@ describe("hair_generate station (S1)", () => {
     await expect(runHairGenerate({ ...VALID, styleId: "mohawk" })).rejects.toThrow(/unknown styleId/);
   });
 
-  it("(8) colour resolution: playbook names and hex, nothing guessed", () => {
-    expect(resolveHairColour("dark brown")).toEqual({ name: "dark brown", hex: "#3b2a1e" });
-    expect(resolveHairColour("#3B2A1E")).toEqual({ name: null, hex: "#3b2a1e" });
-    expect(resolveHairColour("grey")?.hex).toBe("#8d8a86");
+  it("(8) colour resolution: names give name+material hexes, custom hex stays material, nothing guessed", () => {
+    expect(resolveHairColour("dark brown")).toEqual({
+      name: "dark brown",
+      hex: "#9d8572",
+      nameHex: "#3b2a1e",
+      materialHex: "#9d8572",
+    });
+    expect(resolveHairColour("#3B2A1E")).toEqual({ name: null, hex: "#3b2a1e", nameHex: null, materialHex: "#3b2a1e" });
+    expect(resolveHairColour("grey")).toEqual({ name: "grey", hex: "#f3f3f8", nameHex: "#8d8a86", materialHex: "#f3f3f8" });
     expect(resolveHairColour("neon pink")).toBeNull();
     expect(resolveHairColour("#fff")).toBeNull();
     // every playbook natural colour is offered
     for (const name of ["jet black", "black", "dark brown", "chestnut", "light brown", "brown", "auburn", "ginger", "red", "strawberry blonde", "platinum", "blonde", "silver", "grey", "gray", "white", "copper"]) {
       expect(HAIR_COLOURS.some((c) => c.name === name), name).toBe(true);
+    }
+  });
+
+  it("(8b) S1c: case colour words resolve to table names; unknown words are refused in plain words", () => {
+    // Words used in case definitions (packages/openclinxr/scenario-fixtures,
+    // src + generated phenotype export): black, brown, dark_brown,
+    // light_brown. Underscore/hyphen/case forms normalise to the table name.
+    const caseWords: Record<string, string> = {
+      black: "black",
+      brown: "brown",
+      dark_brown: "dark brown",
+      "dark-brown": "dark brown",
+      "Dark Brown": "dark brown",
+      light_brown: "light brown",
+      grey: "grey",
+      gray: "gray",
+      silver: "silver",
+      white: "white",
+      blonde: "blonde",
+      ginger: "ginger",
+    };
+    for (const [word, name] of Object.entries(caseWords)) {
+      const resolved = resolveHairColour(word);
+      expect(resolved?.name, word).toBe(name);
+      const entry = HAIR_COLOURS.find((c) => c.name === name);
+      expect(resolved?.materialHex, word).toBe(entry?.materialHex);
+      expect(resolved?.nameHex, word).toBe(entry?.nameHex);
+    }
+    // gray is an alias of grey: same hexes, distinct table name.
+    expect(resolveHairColour("gray")?.materialHex).toBe(resolveHairColour("grey")?.materialHex);
+    expect(resolveHairColour("gray")?.nameHex).toBe(resolveHairColour("grey")?.nameHex);
+    // Unknown word: refused at plan time in plain words, never guessed.
+    for (const bad of ["charcoal", "neon pink"]) {
+      expect(resolveHairColour(bad), bad).toBeNull();
+      const refused = planHairGenerate({ ...VALID, colour: bad });
+      const messages = refused.issues?.map((i) => i.message).join(" ") ?? "";
+      expect(messages, bad).toMatch(/unknown colour/);
+      expect(messages, bad).toMatch(/HAIR_COLOURS/);
+    }
+    // A case word plans to the table name's material hex.
+    const casePlan = planHairGenerate({ ...VALID, colour: "dark_brown" });
+    expect(casePlan.issues).toBeUndefined();
+    if (casePlan.issues === undefined) {
+      expect(casePlan.plan["colourName"]).toBe("dark brown");
+      expect(casePlan.plan["colourHex"]).toBe("#9d8572");
+      expect(casePlan.plan["colourNameHex"]).toBe("#3b2a1e");
+    }
+  });
+
+  it("(8c) S1c: every colour has valid name+material hexes; septuple order and trio distinctness hold in the table", () => {
+    const luminance = (hex: string): number => {
+      const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+      return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
+    };
+    for (const entry of HAIR_COLOURS) {
+      expect(entry.nameHex, entry.name).toMatch(/^#[0-9a-f]{6}$/);
+      expect(entry.materialHex, entry.name).toMatch(/^#[0-9a-f]{6}$/);
+      expect(entry.hex, entry.name).toBe(entry.materialHex);
+    }
+    // Order kept (both hexes): white, platinum, blonde, light brown, brown,
+    // dark brown, black — strictly decreasing luminance in the table itself.
+    const septuple = ["white", "platinum", "blonde", "light brown", "brown", "dark brown", "black"];
+    for (const field of ["nameHex", "materialHex"] as const) {
+      const values = septuple.map((name) => luminance(HAIR_COLOURS.find((c) => c.name === name)?.[field] ?? "#000000"));
+      for (let i = 0; i + 1 < values.length; i += 1) {
+        expect(values[i] ?? 0, `${field} ${septuple[i]} > ${septuple[i + 1]}`).toBeGreaterThan(values[i + 1] ?? 0);
+      }
+    }
+    // Black, dark brown and brown carry three different materials.
+    const trio = ["black", "dark brown", "brown"].map((name) => HAIR_COLOURS.find((c) => c.name === name)?.materialHex);
+    expect(new Set(trio).size).toBe(3);
+    // chooseHair reports the same two hexes as the table entry it picked.
+    for (let seed = 0; seed < 100; seed += 1) {
+      const pick = chooseHair({ age: 30, sex: "female", seed });
+      const entry = HAIR_COLOURS.find((c) => c.name === pick.colourName);
+      expect(entry, `seed ${seed}`).toBeDefined();
+      expect(pick.colourMaterialHex, `seed ${seed}`).toBe(entry?.materialHex);
+      expect(pick.colourNameHex, `seed ${seed}`).toBe(entry?.nameHex);
+      expect(pick.colourHex, `seed ${seed}`).toBe(entry?.materialHex);
     }
   });
 
