@@ -527,6 +527,57 @@ def hide_covered_skin(show, cents, tri_normals, cloth_p, cloth_tri, allowed):
     return out, int(len(sel))
 
 
+def subdivide_shoe_prim(doc, out, blob, q, g: Surface):
+    """K3: one midpoint subdivision of a coarse shoe prim, in corner space
+    (attributes lerped per corner, so UV seams keep their corners).
+
+    The cloth shoe (556 welded verts, ~20mm edges) sags its chords inside
+    the heel curve even after vertex expansion -- measured M67: 18 drawn
+    heel tris outside the shell (two visible skin spots on the heel
+    counter, back view) that extra expansion passes do not clear because
+    the VERTICES are already at clearance; the surface between them is
+    not. Subdividing before expansion puts verts on the curve. Appends
+    new accessors to doc/out and repoints q; returns a fresh Surface.
+    Prims with morph targets are left alone."""
+    if q.get("targets"):
+        return g
+    from glb_index_io import append_index_arrays
+    from garment_swap import append_attr
+
+    uv = decode(doc, blob, q["attributes"]["TEXCOORD_0"]).astype(float) if "TEXCOORD_0" in q["attributes"] else None
+    # per-tri corner lists (a,b,c,ab,bc,ca) with lerped attributes
+    P, U, W, T = [], [], [], []
+    for a, b, c in g.tri:
+        base = len(P)
+        corners = [a, b, c]
+        mids = [(a, b), (b, c), (c, a)]
+        for v in corners:
+            P.append(g.p[v]); W.append(g.w[v])
+            if uv is not None: U.append(uv[v])
+        for x, y in mids:
+            P.append(0.5 * (g.p[x] + g.p[y])); W.append(0.5 * (g.w[x] + g.w[y]))
+            if uv is not None: U.append(0.5 * (uv[x] + uv[y]))
+        T.extend([(base, base + 3, base + 5), (base + 3, base + 1, base + 4),
+                  (base + 5, base + 4, base + 2), (base + 3, base + 4, base + 5)])
+    P = np.array(P); W = np.array(W); T = np.array(T, dtype=np.int64)
+    wid = weld(P)
+    nrm = normals(P, T, wid)
+    w4w = top4(W / np.maximum(W.sum(1, keepdims=True), 1e-12))
+    order = np.argsort(-w4w, axis=1)[:, :4]
+    j4 = order.astype("<u2")
+    w4 = (np.take_along_axis(w4w, order, 1) / np.maximum(np.take_along_axis(w4w, order, 1).sum(1, keepdims=True), 1e-12)).astype("<f4")
+    at = {"POSITION": append_attr(doc, out, P.astype("<f4"), 5126, "VEC3"),
+          "NORMAL": append_attr(doc, out, nrm.astype("<f4"), 5126, "VEC3"),
+          "JOINTS_0": append_attr(doc, out, j4, 5123, "VEC4"),
+          "WEIGHTS_0": append_attr(doc, out, w4, 5126, "VEC4")}
+    if uv is not None:
+        at["TEXCOORD_0"] = append_attr(doc, out, np.array(U).astype("<f4"), 5126, "VEC2")
+    q["attributes"] = at
+    flat = T.ravel()
+    q["indices"] = append_index_arrays(doc, out, {"i": flat}, 5123 if flat.max() < 65536 else 5125)["i"]
+    return Surface(doc, bytes(out), [q], g.w.shape[1])
+
+
 def expand_low_shoe(g: Surface, body: Surface):
     """K3 fit fix: push low-shoe vertices that sit inside (or within GAP_M
     of) the body outward to GAP_M clearance, as one smooth scalar field
@@ -542,19 +593,34 @@ def expand_low_shoe(g: Surface, body: Surface):
     # so one pass along that normal slides along the surface instead of
     # leaving it; re-measuring after the move picks the face that now
     # blocks the vertex and takes it the rest of the way out.
-    for _ in range(3):
+    # 8mm clearance only for the coarse cloth shoe (556 verts, ~20mm
+    # edges: its chords sag ~1-2mm inside the expanded vertex ring;
+    # measured M67 cloth pokes, 64 drawn foot tris outside the shell at
+    # 4mm, clear at 8mm). Dense flats keep the 4mm garment GAP.
+    gap = SHOE_GAP_M if len(g.one) < 2000 else GAP_M
+    for _ in range(5 if len(g.one) < 2000 else 3):
         _, bn, d, _, _ = near(p0, body.p[body.tri])
-        # 8mm (not the 4mm garment GAP): the cloth shoe is coarse
-        # (556 verts, ~20mm edges), so its chords sag ~1-2mm inside the
-        # expanded vertex ring; measured M67 cloth pokes (64 drawn foot
-        # tris outside the shell at 4mm) clear at 8mm.
-        need = np.clip(SHOE_GAP_M - d, 0, 0.025)
+        need = np.clip(gap - d, 0, 0.025)
         need = np.where(p0[:, 1] > 0.0015, need, 0)
-        h = need.copy()
+        # Smooth the displacement VECTORS, not just the scalar along each
+        # vertex's own body normal: at the toe front the nearest body
+        # face flips (dorsum -> toe front) between neighbouring verts of
+        # a dense shoe, and moving along flipping normals crumples the
+        # toe cap (measured M67 flats top tile). Vector smoothing keeps
+        # the inflation coherent; the next pass re-measures and tops up.
+        move = need[:, None] * bn
         for _ in range(8):
-            h = g.mean(h[:, None])[:, 0]
-            h = np.clip(np.maximum(h, need), 0, 0.025)
-        p0 = p0 + h[:, None] * bn
+            move = 0.5 * move + 0.5 * g.mean(move)
+        # partial scalar top-up: smoothing can leave a deep vertex short
+        # of its clearance along its own normal; add back 60% of the
+        # shortfall (full top-up reintroduces the toe zigzag)
+        short = np.clip(need - (move * bn).sum(1), 0, None)
+        topup = 1.0 if len(g.one) < 2000 else 0.6  # coarse cloth: full top-up clears heel-edge pokes
+        move = move + topup * short[:, None] * bn
+        move = np.where(p0[:, 1:2] > 0.0015, move, 0)
+        nrm = np.linalg.norm(move, axis=1, keepdims=True)
+        move = move * np.minimum(1, 0.025 / np.maximum(nrm, 1e-12))
+        p0 = p0 + move
     g.p = p0[g.id]
     return float(np.linalg.norm(p0 - start, axis=1).max()) if len(p0) else 0.0
 
@@ -1164,6 +1230,8 @@ def run(a) -> dict:
             if "JOINTS_0" not in q["attributes"]:
                 continue
             sg = Surface(doc, blob, [q], len(joints))
+            if len(sg.one) < 2000:  # coarse cloth shoe: subdivide so its chords follow the heel/toe curves
+                sg = subdivide_shoe_prim(doc, out, blob, q, sg)
             start = sg.p.copy()
             moved = expand_low_shoe(sg, skin)
             report.setdefault("shoe_lift_mm", {})[m["name"]] = round(1000 * moved, 1)
@@ -1171,7 +1239,7 @@ def run(a) -> dict:
                 continue
             if "NORMAL" in q["attributes"]:
                 old, new = normals(start, sg.tri, sg.id), normals(sg.p, sg.tri, sg.id)
-                shade = decode(doc, blob, q["attributes"]["NORMAL"]).astype(float)
+                shade = decode(doc, bytes(out), q["attributes"]["NORMAL"]).astype(float)
                 axis, c = np.cross(old, new), (old * new).sum(1, keepdims=True)
                 turned = shade * c + np.cross(axis, shade) + axis * (axis * shade).sum(1, keepdims=True) / np.maximum(1 + c, 1e-3)
                 ok = np.isfinite(turned).all(1, keepdims=True) & (np.linalg.norm(turned, axis=1, keepdims=True) > 1e-6)
