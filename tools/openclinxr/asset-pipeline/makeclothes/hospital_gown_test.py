@@ -47,6 +47,46 @@ class ClipBandTest(unittest.TestCase):
             hg.clip_y_band(pos, uv, w, tris, 0.2, 0.9)
 
 
+def hourglass(rings=((1.45, 0.16), (1.30, 0.20), (1.15, 0.17), (1.00, 0.12), (0.85, 0.17), (0.65, 0.19)), around=24):
+    """Synthetic hourglass tube: chest ring wider than waist, hip below it.
+    Ring heights/radii are the test's own, not a body's."""
+    pos = []
+    for y, r in rings:
+        for k in range(around):
+            a = 2 * np.pi * k / around
+            pos.append((r * np.cos(a), y, r * np.sin(a)))
+    return np.array(pos), around
+
+
+class DrapeTest(unittest.TestCase):
+    """K1-1: draping removes the waist (radius never decreases going down
+    from the chest, per direction) and nothing above the armpit moves."""
+
+    def test_no_waist_below_armpit_and_above_untouched(self):
+        pos, around = hourglass()
+        armpit_y = 1.35  # between the 1.45 ring (above) and the 1.30 chest ring
+        mask = np.ones(len(pos), bool)
+        profile = hg.gown_drape_profile([(pos, mask)], axis_xz=(0.0, 0.0), armpit_y=armpit_y)
+        out = hg.apply_gown_drape(pos, profile, mask)
+        # above the armpit: byte-identical
+        above = pos[:, 1] >= armpit_y
+        self.assertTrue(np.array_equal(out[above], pos[above]))
+        # per direction (same column k in every ring): radius never decreases going down,
+        # and the waist ring (index 3) sits at or beyond the chest ring (index 1)
+        rings = len(pos) // around
+        rad = np.hypot(out[:, 0], out[:, 2]).reshape(rings, around)
+        for r in range(1, rings - 1):  # below-armpit rings only (ring 0 is above the armpit)
+            self.assertTrue(np.all(rad[r + 1] >= rad[r] - 1e-9),
+                            f"radius decreases going down at ring {r}: {rad[r][0]} -> {rad[r + 1][0]}")
+        self.assertGreaterEqual(float(rad[3].min()), float(rad[1].max()) - 1e-9,
+                                "waist ring narrower than chest ring after draping")
+        # unmasked vertices never move, even below the armpit
+        mask2 = mask.copy()
+        mask2[around * 3] = False
+        out2 = hg.apply_gown_drape(pos, profile, mask2)
+        self.assertTrue(np.array_equal(out2[around * 3], pos[around * 3]))
+
+
 class GarmentSlotsTest(unittest.TestCase):
     """J1-2/4c (replaces the cage strip-regex pin): the gown tool classifies
     a bake's meshes into upper/lower/declared slots by garment-table tokens;
@@ -66,19 +106,43 @@ class GarmentSlotsTest(unittest.TestCase):
             "makeclothes_library_hair_toigo_blunt_bob_mpfb_person_x_mesh",
             "makeclothes_library_eyes_low_poly_mpfb_person_x_mesh",
             "mpfb_person_x_body",
+            # K1 (reviews/J1 FIX 1): this tool's own output names -- the skirt
+            # piece is lower even though both carry the hospital-gown prefix,
+            # and the J1 skirt name (gown_pants) is lower too. A second run
+            # on own output must see exactly one upper (the top piece).
+            "openclinxr_real_garment_hospital_gown_top_mpfb_person_x_mesh",
+            "openclinxr_real_garment_hospital_gown_skirt_mpfb_person_x_mesh",
+            "makeclothes_library_gown_pants_mpfb_person_x_mesh",
         )]}
         upper, lower, declared = hg.garment_slots(doc)
         names = [doc["meshes"][i]["name"] for i in upper]
-        self.assertEqual(len(names), 5)
+        self.assertEqual(len(names), 6)
         self.assertTrue(any("toigo_t_shirt" in n for n in names))
         self.assertTrue(any("lab_coat" in n for n in names))
+        self.assertTrue(any("hospital_gown_top" in n for n in names))
+        self.assertFalse(any("hospital_gown_skirt" in n or "gown_pants" in n for n in names),
+                         f"gown skirt pieces must not classify upper: {names}")
         self.assertEqual([doc["meshes"][i]["name"] for i in lower],
                          ["makeclothes_library_female_tight_jeans_pants_mpfb_person_x_mesh",
-                          "makeclothes_library_cargo_pants_mpfb_person_x_mesh"])
+                          "makeclothes_library_cargo_pants_mpfb_person_x_mesh",
+                          "openclinxr_real_garment_hospital_gown_skirt_mpfb_person_x_mesh",
+                          "makeclothes_library_gown_pants_mpfb_person_x_mesh"])
         self.assertEqual(declared, [7])
         all_slots = set(upper) | set(lower) | set(declared)
         for kept in (8, 9, 10, 11):
             self.assertNotIn(kept, all_slots)
+
+    def test_second_run_on_own_output_sees_one_upper(self):
+        doc = {"meshes": [{"name": n} for n in (
+            "openclinxr_real_garment_hospital_gown_top_mpfb_person_x_mesh",
+            "openclinxr_real_garment_hospital_gown_skirt_mpfb_person_x_mesh",
+            "mpfb_person_x_body",
+        )]}
+        upper, lower, _ = hg.garment_slots(doc)
+        self.assertEqual([doc["meshes"][i]["name"] for i in upper],
+                         ["openclinxr_real_garment_hospital_gown_top_mpfb_person_x_mesh"])
+        self.assertEqual([doc["meshes"][i]["name"] for i in lower],
+                         ["openclinxr_real_garment_hospital_gown_skirt_mpfb_person_x_mesh"])
 
 
 class DeleteMeshesTest(unittest.TestCase):
@@ -92,7 +156,7 @@ class DeleteMeshesTest(unittest.TestCase):
                 {"name": "bone", "children": []},
             ],
             "meshes": [{"name": "body"}, {"name": "trousers"}],
-            "skins": [{"joints": [3, 0], "inverseBindMatrices": 0}],
+            "skins": [{"joints": [3, 0], "skeleton": 3, "inverseBindMatrices": 0}],
             "animations": [{"channels": [
                 {"target": {"node": 2, "path": "rotation"}, "sampler": 0},
                 {"target": {"node": 3, "path": "rotation"}, "sampler": 1},
@@ -105,6 +169,9 @@ class DeleteMeshesTest(unittest.TestCase):
         self.assertEqual(doc["nodes"][0]["children"], [1, 2])
         self.assertEqual(doc["nodes"][1]["mesh"], 0)
         self.assertEqual(doc["skins"][0]["joints"], [2, 0])
+        # K1 (reviews/J1 FIX 1): skeleton root 3 -> 2 after deleting node 2,
+        # never the stale out-of-range 3.
+        self.assertEqual(doc["skins"][0]["skeleton"], 2)
         self.assertEqual([c["target"]["node"] for c in doc["animations"][0]["channels"]], [2])
 
     def test_delete_refuses_a_skin_joint(self):

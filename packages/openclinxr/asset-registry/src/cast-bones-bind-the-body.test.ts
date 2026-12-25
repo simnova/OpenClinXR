@@ -627,8 +627,11 @@ describe("cast bones bind the body", () => {
       // farthest garment vertex measured to the body SURFACE (J1-5: the same
       // measure as the Python check, previously nearest welded vertex, which
       // over-read on large triangles) must stay within the segment p95 + 25 mm
-      // and 3x p95. The G2 torn sweater cuff sat at 48.5 mm vs a 12.0 mm
-      // forearm p95 while (a)-(d) passed.
+      // and 3x p95. Historical reference (cast_bind_check.py spike_segments,
+      // the G2 torn sweater measured by the Python check): a cuff vertex
+      // past both bounds while (a)-(d) passed. K1 cross-checks this TS
+      // surface measure against cast_bind_check.py (e) on one torn GLB and
+      // records both outputs in its RESULT.
       const p = parsed(file);
       const tris: Vec[][] = [];
       for (let i = 0; i + 2 < p.bodyTris.length; i += 3) {

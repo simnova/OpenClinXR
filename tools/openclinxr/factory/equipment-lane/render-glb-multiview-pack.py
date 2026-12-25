@@ -282,7 +282,8 @@ def main() -> None:
             ("three_quarter_top_left_front.png", 42.0, -38.0),
             ("three_quarter_bottom_right_back.png", -32.0, 145.0),
         ]
-        radius = extent * 2.15  # extra room for extreme elev
+        if not freeze_in:
+            radius = extent * 2.15  # extra room for extreme elev; a freeze frame wins when given
     else:
         # Canonical TRELLIS pack (front / side / ¾L / ¾R)
         views = [

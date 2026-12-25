@@ -420,17 +420,49 @@ def beside(g: Surface, s: Surface, skip=None):
     return s.tri[keep if skip is None else keep & ~skip[s.tri].any(1)]
 
 
-def in_footwear(doc, blob, p):
-    """Points inside a shoe or boot (each foot's footwear as a convex hull): what is in there cannot be seen."""
+def in_footwear(doc, blob, p, only=None):
+    """Points inside a shoe or boot (each foot's footwear as a convex hull): what is in there cannot be seen.
+    `only(name)->bool` restricts to a footwear subset (K1-2: boots vs low shoes)."""
     out = np.zeros(len(p), bool)
     for m in doc["meshes"]:
-        if "footwear" in m.get("name", "").lower():
+        name = m.get("name", "").lower()
+        if "footwear" in name and (only is None or only(name)):
             for q in m["primitives"]:
                 v = decode(doc, blob, q["attributes"]["POSITION"]).astype(float)
                 for side in (v[:, 0] < 0, v[:, 0] >= 0):
                     if side.sum() > 4:
                         out |= Delaunay(v[side]).find_simplex(p) >= 0
     return out
+
+
+# K1-2: low shoes (cloth shoes, flats) close over the foot's sole, sides and
+# toes; skin inside that closed hull must not be drawn. Boots keep the old
+# shipped-choice override below (the shaft is tighter than the calf).
+LOW_SHOE_TOKENS = ("cloth_shoes", "toigo_flats")
+
+
+def is_low_shoe_mesh(name):
+    low = str(name).lower()
+    return "footwear" in low and any(t in low for t in LOW_SHOE_TOKENS)
+
+
+def hide_skin_inside_low_shoes(show, cents, inside_low, tops_by_side):
+    """Hide drawn skin inside a low shoe's hull, below its rim (K1-2).
+
+    `inside_low`: body-triangle centroids inside a low-shoe hull (in_footwear).
+    `tops_by_side`: {True: left ymax, False: right ymax} of that shoe's own
+    vertices. Tris below rim-15mm are inside the closed shoe (sole/side/toe
+    skin, and dorsum the shipped mask already mostly hides -- the insole then
+    shows cleanly through the opening instead of patchy skin); tris at/above
+    the rim are the ankle entering the shoe and keep their raycast decision.
+    Returns (show, newly_hidden_count)."""
+    out = np.asarray(show, bool).copy()
+    hidden = 0
+    for left, top in tops_by_side.items():
+        sel = inside_low & (cents[:, 1] < top - 0.015) & ((cents[:, 0] >= 0) == left)
+        hidden += int((out & sel).sum())
+        out[sel] = False
+    return out, hidden
 
 
 def tuck(g: Surface, waist, still=None):
@@ -918,7 +950,12 @@ def run(a) -> dict:
     foot = skin.w[:, [bool(re.match("foot|toe", doc["nodes"][j].get("name", "").lower())) for j in joints]].sum(1) > 0.5
     worn = [(m, p) for m in doc["meshes"] for p in m["primitives"]
             if any(k in m.get("name", "") for k in ORDER) and "JOINTS_0" in p["attributes"] and "declared" not in m["name"]]
-    worn.sort(key=lambda x: next(i for i, k in enumerate(ORDER) if k in x[0]["name"]))
+    # K1-1: the two gown pieces share the "gown" ORDER token; the skirt must
+    # fit first (inner layer) wherever it sits in the mesh list, or the refit
+    # layers it over the top inside the overlap. Tie-break only: distinct
+    # ORDER tokens keep their established order.
+    worn.sort(key=lambda x: (next(i for i, k in enumerate(ORDER) if k in x[0]["name"]),
+                             0 if "_skirt" in x[0]["name"] else 1))
     names = [doc["nodes"][j].get("name", "").replace(".", "") for j in joints]
     at = joint_at(doc, blob, doc["skins"][node["skin"]], names)
     shipped = copy.copy(skin)
@@ -1012,9 +1049,29 @@ def run(a) -> dict:
     shoes = [Surface(doc, blob, [q], len(joints)) for m in doc["meshes"] if "footwear" in m.get("name", "").lower()
              for q in m["primitives"] if "JOINTS_0" in q["attributes"]]
     show = skin_to_draw(pick, done + shoes, poses, head_weight_of(doc, blob, prims, pick.tris, joints), was)
-    boot = in_footwear(doc, blob, pick.p[pick.tri].mean(1))
+    cents = pick.p[pick.tri].mean(1)
+    boot = in_footwear(doc, blob, cents, only=lambda n: "boot" in n)
     show = np.where(boot, was, show)  # inside a boot the shipped choice stands: the shaft is tighter than the calf
-    report["skin"] = {"shown": int((show & ~was).sum()), "hidden": int((~show & was).sum())}
+    # K1-2: a low shoe is not a boot. Skin inside its closed hull was drawn by
+    # the shipped choice (sole skin below the shoe sole, side/toe skin under
+    # the upper) and showed through the closed parts from outside. The
+    # raycast decision in skin_to_draw already hides sole/side skin (every
+    # outward ray meets the shoe); hide the rest below the rim explicitly.
+    low_tops = {}
+    for m in doc["meshes"]:
+        if is_low_shoe_mesh(m.get("name", "")):
+            for q in m["primitives"]:
+                v = decode(doc, blob, q["attributes"]["POSITION"]).astype(float)
+                for left in (True, False):
+                    side = v[v[:, 0] >= 0] if left else v[v[:, 0] < 0]
+                    if len(side) > 4:
+                        low_tops[left] = max(low_tops.get(left, -np.inf), float(side[:, 1].max()))
+    low_hidden = 0
+    if low_tops:
+        inside_low = in_footwear(doc, blob, cents, only=lambda n: any(t in n for t in LOW_SHOE_TOKENS))
+        show, low_hidden = hide_skin_inside_low_shoes(show, cents, inside_low, low_tops)
+    report["skin"] = {"shown": int((show & ~was).sum()), "hidden": int((~show & was).sum()),
+                      "low_shoe_hidden": low_hidden}
     move_triangles(doc, out, body, prims, pick.tris, show)
     while len(out) % 4:
         out.append(0)

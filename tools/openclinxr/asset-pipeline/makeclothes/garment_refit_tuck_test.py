@@ -184,6 +184,33 @@ class NeutralPosesTest(unittest.TestCase):
             self.assertIn("not a unit quaternion", str(cm.exception))
 
 
+class LowShoeSkinHideTest(unittest.TestCase):
+    """K1-2: skin inside a closed low shoe (below its rim) is not drawn --
+    sole/side/toe skin showed through the closed parts from outside -- while
+    skin at/above the rim (the ankle entering the shoe) keeps its decision."""
+
+    def test_hides_below_rim_only(self):
+        # centroids: sole skin (y .005), dorsum (y .04), ankle at rim (y .075),
+        # ankle above rim (y .12), same set on the right foot, one outside hull
+        cents = np.array([
+            [0.19, 0.005, 0.14], [0.19, 0.040, 0.14], [0.19, 0.075, 0.14], [0.19, 0.120, 0.14],
+            [-0.19, 0.005, 0.14], [-0.19, 0.040, 0.14], [-0.19, 0.120, 0.14],
+            [0.00, 0.005, 0.14],
+        ])
+        inside = np.array([True] * 7 + [False])
+        show = np.ones(len(cents), bool)
+        out, hidden = gr.hide_skin_inside_low_shoes(show, cents, inside, {True: 0.086, False: 0.086})
+        self.assertFalse(out[0] or out[1] or out[4] or out[5], out)  # below rim-15mm: hidden
+        self.assertTrue(out[2] and out[3] and out[6] and out[7], out)  # at/above rim, outside hull: kept
+        self.assertEqual(hidden, 4)
+
+    def test_low_shoe_mesh_names(self):
+        self.assertTrue(gr.is_low_shoe_mesh("makeclothes_library_footwear_toigo_mj_cloth_shoes_mpfb_x_mesh"))
+        self.assertTrue(gr.is_low_shoe_mesh("makeclothes_library_footwear_toigo_flats_mpfb_x_mesh"))
+        self.assertFalse(gr.is_low_shoe_mesh("makeclothes_library_footwear_culturalibre_male_boots_mpfb_x_mesh"))
+        self.assertFalse(gr.is_low_shoe_mesh("makeclothes_library_scrub_shirt_mpfb_x_mesh"))
+
+
 class FoldEaseClampTest(unittest.TestCase):
     """J1-5 (reviews/G2 FIX): fold-ease blends the lift toward neighbours AFTER
     the clearance loop; a vertex held at the layer floor must never be pulled

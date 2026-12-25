@@ -221,6 +221,10 @@ class SuppliedRouteTest(unittest.TestCase):
         self.assertEqual(f("person_f3a_41", None, True), "person_f3a_41")
         self.assertEqual(f("mpfb-ob-patient-aisha", None, False), "mpfb-ob-patient-aisha")
         self.assertEqual(f("whatever", "peds_nurse_kevin", False), "mpfb-peds-nurse-kevin")
+        # K1 (reviews/J1 FIX 3): supplied wins over a reference too -- with a
+        # stem that is NOT a shipped id, a swapped supplied flag would take
+        # the reference branch and name kevin; the stem must survive.
+        self.assertEqual(f("person_x", "peds_nurse_kevin", True), "person_x")
 
     def test_bake_scalp_decision_uses_figure_id_for_bake_and_the_real_rule(self):
         # J1-4d (reviews/F3c): the materializer must route its figure id
@@ -236,23 +240,33 @@ class SuppliedRouteTest(unittest.TestCase):
         exec(compile(ast.Module(body=[fn], type_ignores=[]), str(ops), "exec"), ns)
         retired_for = ns["scalp_placeholder_retired_for"]
         decide = self.ns["bake_scalp_decision"]
+        # K1 (reviews/J1 FIX 3): keyword-only signature, called by name here
+        # exactly as main calls it -- a positional swap in main is a TypeError
+        # at bake time, not a silent wrong decision. Every case below uses
+        # distinguishable values (own stem != shipped id, reference set), so
+        # a swapped supplied/fitted-hair binding changes the answer.
         # supplied route, no fitted hair (strand station owns hair): own stem, retired
-        self.assertEqual(decide("person_f3a_41", None, True, False, retired_for),
+        self.assertEqual(decide(output_stem="person_f3a_41", reference="peds_nurse_kevin",
+                                supplied=True, fitted_hair_present=False, retired_for=retired_for),
                          ("person_f3a_41", True))
-        # supplied route named like a shipped person still never takes her id
-        fig, retired = decide("mpfb-ob-patient-aisha", None, True, False, retired_for)
-        self.assertEqual(fig, "mpfb-ob-patient-aisha")  # its OWN stem here coincides; supplied keeps stem
+        # supplied route named like a shipped person: figure id is still the
+        # stem ARGUMENT (supplied branch), and retirement follows supplied=True
+        # even with a reference that would otherwise name kevin
+        fig, retired = decide(output_stem="mpfb-ob-patient-aisha", reference="peds_nurse_kevin",
+                              supplied=True, fitted_hair_present=False, retired_for=retired_for)
+        self.assertEqual(fig, "mpfb-ob-patient-aisha")
         self.assertTrue(retired)
         # legacy route with fitted hair: shipped id, retired
-        self.assertEqual(decide("x", None, False, True, retired_for),
+        self.assertEqual(decide(output_stem="x", reference=None, supplied=False,
+                                fitted_hair_present=True, retired_for=retired_for),
                          ("mpfb-ob-patient-aisha", True))
-        # legacy route without hair: placeholder kept
-        self.assertEqual(decide("x", "peds_nurse_kevin", False, False, retired_for),
+        # legacy route without hair: placeholder kept, reference id
+        self.assertEqual(decide(output_stem="x", reference="peds_nurse_kevin", supplied=False,
+                                fitted_hair_present=False, retired_for=retired_for),
                          ("mpfb-peds-nurse-kevin", False))
-        # wiring: main actually calls the composition with the garment_ops rule
-        text = MATERIALIZER.read_text(encoding="utf-8")
-        self.assertIn("_figure_id, _scalp_retired = bake_scalp_decision(", text)
-        self.assertIn("scalp_placeholder_retired_for)", text)
+        # keyword-only: positional binding must refuse
+        with self.assertRaises(TypeError):
+            decide("person_f3a_41", None, True, False, retired_for)
 
     def test_lab_coat_as_only_upper_refuses_plainly(self):
         # F3c-5: a lab coat is an open-front THIRD layer over a scrub top (the

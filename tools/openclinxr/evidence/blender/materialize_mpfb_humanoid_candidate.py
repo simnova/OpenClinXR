@@ -809,15 +809,17 @@ def figure_id_for_bake(output_stem, reference, supplied):
     return "mpfb-ob-patient-aisha" if not reference else f"mpfb-{reference.replace('_', '-')}"
 
 
-def bake_scalp_decision(output_stem, reference, supplied, fitted_hair_present, retired_for):
-    """(figure_id, scalp-placeholder retired?) for this bake (J1-4d).
+def bake_scalp_decision(*, output_stem, reference, supplied, fitted_hair_present, retired_for):
+    """(figure_id, scalp-placeholder retired?) for this bake (J1-4d/K1).
 
     The materializer's own composition: the figure id comes from
     figure_id_for_bake (never a shipped person's id on the supplied route)
     and the retirement decision from the garment_ops rule passed in as
-    `retired_for` -- so the supplied-route test can exec this pure pair
-    bpy-free with the real rule and assert the behaviour per route, instead
-    of pinning the rule in isolation while main could call it wrongly."""
+    `retired_for`. Keyword-only (K1, reviews/J1 FIX 3): main and the
+    supplied-route test bind every argument by name, so a swapped
+    supplied/fitted-hair position cannot silently change the decision --
+    the test passes distinguishable values per route through this same
+    signature main calls."""
     figure_id = figure_id_for_bake(output_stem, reference, supplied)
     return figure_id, bool(retired_for(
         figure_id, fitted_hair_present=fitted_hair_present, supplied_route=supplied))
@@ -8168,9 +8170,10 @@ def main():
     # placeholder paint is retired there too -- with --hair-style none there
     # is no fitted mesh, and the old rule left the jagged dark cap in place.
     _figure_id, _scalp_retired = bake_scalp_decision(
-        pathlib.Path(args.output).stem, args.reference,
-        _SUPPLIED_PHENOTYPE is not None, _fitted_hair_will_exist,
-        scalp_placeholder_retired_for)
+        output_stem=pathlib.Path(args.output).stem, reference=args.reference,
+        supplied=_SUPPLIED_PHENOTYPE is not None,
+        fitted_hair_present=_fitted_hair_will_exist,
+        retired_for=scalp_placeholder_retired_for)
     if _scalp_retired:
         scalp_hair_region = {
             "retired": True,
