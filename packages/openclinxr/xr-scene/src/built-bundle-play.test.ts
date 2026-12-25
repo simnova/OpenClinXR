@@ -138,6 +138,7 @@ type FakeEl = {
   innerHTML: string;
   hidden: boolean;
   disabled: boolean;
+  style: { display: string };
 };
 
 function fakeDocument() {
@@ -145,9 +146,9 @@ function fakeDocument() {
   const selectors = [
     "header h1", "#explicit-case-message", "#dialogue-line", "#station-canvas", ".stage",
     ".ehr-panel", ".dialogue-panel", ".trace-panel", ".exam-flow-panel", ".timer-row",
-    "#trace-actions", "#patient-note-text", "#enter-xr-button", "#station-clock",
+    "#trace-actions", "#patient-note-text", "#enter-xr-button", "#station-clock", "#room-placeholder-note", "header .subtle",
   ];
-  for (const sel of selectors) els.set(sel, { textContent: "", innerHTML: sel === "#trace-actions" ? "<button>Opening</button>" : "", hidden: false, disabled: false });
+  for (const sel of selectors) els.set(sel, { textContent: "", innerHTML: sel === "#trace-actions" ? "<button>Opening</button>" : "", hidden: false, disabled: false, style: { display: "" } });
   els.get("#station-clock")!.textContent = "00:00";
   const doc = {
     querySelector: (sel: string) => els.get(sel) ?? null,
@@ -218,6 +219,9 @@ describe("P1 refused screen (learner) and the single xr-scene entry", () => {
     expect(els.get("#enter-xr-button")!.hidden).toBe(true);
     expect(els.get("#enter-xr-button")!.disabled).toBe(true);
     expect(els.get(".timer-row")!.hidden).toBe(true);
+    expect(els.get(".timer-row")!.style.display).toBe("none");
+    expect(els.get(".stage")!.style.display).toBe("none");
+    expect(els.get("#room-placeholder-note")!.hidden).toBe(true);
     expect(els.get("#station-clock")!.textContent).toBe("00:00");
   });
 
