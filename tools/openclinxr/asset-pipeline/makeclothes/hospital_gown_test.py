@@ -164,6 +164,48 @@ class StitchTest(unittest.TestCase):
         self.assertTrue(np.all((nrm * radial).sum(1) > 0))
 
 
+class OuterShellTrisTest(unittest.TestCase):
+    """K3 (reviews/K1 FIX 1): a double-walled tube around a body cylinder
+    keeps only its outward-facing shell; the inward lining is dropped."""
+
+    def test_inner_lining_dropped(self):
+        import types as _t
+        body_pos, _, _, body_tris = tube(0.10, 0.4, 1.4, rings=6, around=16)
+        # tube() winds inward; flip so the body faces outward
+        body_tris = body_tris[:, [0, 2, 1]]
+        skin = _t.SimpleNamespace(p=body_pos, tri=body_tris)
+        outer_pos, _, _, outer_tris = tube(0.18, 0.5, 1.3, rings=5, around=16)
+        outer_tris = outer_tris[:, [0, 2, 1]]          # outward
+        inner_pos, _, _, inner_tris = tube(0.16, 0.5, 1.3, rings=5, around=16)
+        # inner_tris as-is wind inward (tube default) -- the lining
+        pos = np.concatenate([outer_pos, inner_pos])
+        tris = np.concatenate([outer_tris, inner_tris + len(outer_pos)])
+        kept = hg.outer_shell_tris(pos, tris, skin)
+        self.assertEqual(len(kept), len(outer_tris))
+        self.assertTrue(np.array_equal(np.sort(kept, axis=1), np.sort(outer_tris, axis=1)))
+
+
+class SmoothSkirtWeightsTest(unittest.TestCase):
+    """K3 gown-walk: smoothing blends the L/R thigh switch at the skirt
+    centreline; the max neighbour weight jump strictly falls."""
+
+    def test_centreline_switch_blends(self):
+        pos, _, _, tris = tube(0.18, 0.5, 1.0, rings=4, around=16)
+        # left half (x<0) joint0, right half joint1: a hard switch at both
+        # centreline crossings, mirroring upper_segment_weights at the seam
+        w = np.zeros((len(pos), 2))
+        w[pos[:, 0] < 0, 0] = 1.0
+        w[pos[:, 0] >= 0, 1] = 1.0
+        e = np.unique(np.sort(np.concatenate(
+            [tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), axis=1), axis=0)
+        before = np.abs(w[e[:, 0]] - w[e[:, 1]]).sum(1).max()
+        out = hg.smooth_skirt_weights(w, tris, passes=8)
+        after = np.abs(out[e[:, 0]] - out[e[:, 1]]).sum(1).max()
+        self.assertEqual(before, 2.0)
+        self.assertLess(float(after), 1.0, f"centreline switch not blended: max dw {after}")
+        self.assertTrue(np.allclose(out.sum(1), 1.0))
+
+
 class UpperSegmentWeightsTest(unittest.TestCase):
     """K1-1 motion fix: a skirt panel point nearer the shin than the thigh
     still takes THIGH weights (shin/foot triangles excluded), so the panel

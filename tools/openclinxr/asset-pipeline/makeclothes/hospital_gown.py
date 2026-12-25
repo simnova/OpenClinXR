@@ -355,7 +355,10 @@ def boundary_loop(pos, tris, axis_xz, want_lowest):
     radial[:, 1] = 0.0
     radial /= np.maximum(np.linalg.norm(radial, axis=1, keepdims=True), 1e-12)
     outer = np.flatnonzero((acc[chosen] * radial).sum(1) > 0.3)
-    if len(outer) >= 3:
+    # K3: only filter a MIXED outer/inner rim (closed-solid clip). A
+    # single-surface rim that is (nearly) all outward is one clean loop;
+    # dropping its few sideways verts would reopen the notch FIX 1 closes.
+    if len(outer) >= 3 and len(outer) < 0.9 * len(chosen):
         chosen = [chosen[i] for i in outer]
     return [int(rep_first[w]) for w in chosen]
 
@@ -416,6 +419,105 @@ def stitch_gown_loops(top_pos, top_tris, skirt_pos, skirt_tris, axis_xz):
     # drop triangles the merge may have degenerated (same vertex twice)
     t = tris[(tris[:, 0] != tris[:, 1]) & (tris[:, 1] != tris[:, 2]) & (tris[:, 0] != tris[:, 2])]
     return pos, t
+
+
+def outer_shell_tris(pos, tris, body_skin):
+    """K3 (reviews/K1 FIX 1): keep only the gown top's OUTER shell triangles.
+
+    The fitted library top is a closed solid with a full inner lining
+    (measured F41: 9384 tris, 4785 facing away from the body, 4599 toward
+    it, welded single edges 0). Clipping that solid at the stitch plane
+    leaves a rim loop threading outer and inner crossings; stitching only
+    the outer verts (K1) then leaves the whole inner rim loop open at the
+    seam -- measured on the K1 F24 output with an independent welded
+    single-edge oracle: a 135-vertex component at the cut height, where
+    only neck/sleeves/hem may be open. Stitching the mixed loop instead
+    zigzagged outer->inner and the refit lift opened it (K1 measured).
+    Deleting the lining makes the top a single surface like the skirt:
+    its cut rim is one clean loop the stitch band closes, and the neck
+    and sleeve openings become the allowed open loops (the gown material
+    is double-sided, as it already is for the single-surface skirt). A
+    triangle is outer when its normal AGREES with the body normal at the
+    nearest body surface point (the lining's normals point back into the
+    body). Measured against the alternative away-from-hit sign test on
+    the three production tops: agreement leaves 172-204 single edges in
+    5-8 components (neck, two sleeves, hem, plus specks) where the sign
+    test left 288-309 in 15-17 -- at the shoulder the nearest body point
+    can sit around a corner, which flips the offset direction but not
+    the body normal."""
+    pos = np.asarray(pos, float)
+    tris = np.asarray(tris)
+    cents = pos[tris].mean(1)
+    _, body_n, _, _, _ = near(cents, body_skin.p[body_skin.tri])
+    fn = np.cross(pos[tris[:, 1]] - pos[tris[:, 0]], pos[tris[:, 2]] - pos[tris[:, 0]])
+    keep = (fn * body_n).sum(1) > 0
+    # Coherence cleanup: the two shells are large coherent regions, but at
+    # the shoulder/sleeve junction the nearest body surface can be the
+    # wrong part (torso vs arm), speckling single triangles of the wrong
+    # shell into the other (measured F41: isolated 3-vertex open
+    # components at the shoulders after the raw sign test). Majority-vote
+    # over edge-neighbour triangles removes specks; rim triangles keep a
+    # same-shell majority (2 of 3 neighbours) and survive.
+    edges = {}
+    for ti, t in enumerate(tris):
+        for a, b in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
+            edges.setdefault(tuple(sorted((int(a), int(b)))), []).append(ti)
+    nbrs = [[] for _ in range(len(tris))]
+    for ts in edges.values():
+        if len(ts) == 2:
+            nbrs[ts[0]].append(ts[1])
+            nbrs[ts[1]].append(ts[0])
+    for _ in range(6):
+        votes = keep.astype(float).copy()
+        cnt = np.ones(len(tris))
+        for ti, ns in enumerate(nbrs):
+            if ns:
+                votes[ti] += float(keep[ns].sum())
+                cnt[ti] += len(ns)
+        keep = votes * 2 > cnt
+    # Hole grow: a dropped OUTER triangle in a small classification hole
+    # touches kept shell on two edges (measured M67: a 2-tri diamond hole
+    # at the right shoulder, 4-vertex open component). A lining triangle
+    # touches the outer shell on exactly one rim edge, so requiring two
+    # kept edge-neighbours fills holes without readmitting the lining.
+    for _ in range(len(tris)):
+        grow = [ti for ti in range(len(tris))
+                if not keep[ti] and sum(bool(keep[j]) for j in nbrs[ti]) >= 2]
+        if not grow:
+            break
+        keep[grow] = True
+    return tris[keep]
+
+
+def smooth_skirt_weights(weights, tris, passes=8):
+    """K3 gown-walk fix: graph-smooth skirt skin weights over the skirt mesh.
+
+    upper_segment_weights takes each vertex's weights from its NEAREST
+    upper-body triangle, which switches wholesale between the left and
+    right thigh along the skirt's front/back centreline (measured on the
+    K1 F41/M67 persons: adjacent centreline verts carry disjoint L/R
+    thigh weights, dw=2.0, and in walk frames the edge between them
+    stretches to 250-340mm -- the sharp step in the back outline of the
+    walk tiles). Averaging weights over mesh neighbours (0.5 self +
+    0.5 neighbour mean, `passes` rounds) blends that switch over a few
+    edges (~60mm), so centreline panel verts carry a L/R blend and stay
+    with the pelvis instead of tearing between the thighs. Pure function
+    of (weights, tris)."""
+    w = np.asarray(weights, float).copy()
+    tris = np.asarray(tris)
+    e = np.unique(np.sort(np.concatenate(
+        [tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), axis=1), axis=0)
+    if not len(e):
+        return w
+    for _ in range(passes):
+        acc = np.zeros_like(w)
+        deg = np.zeros(len(w))
+        np.add.at(acc, e[:, 0], w[e[:, 1]])
+        np.add.at(acc, e[:, 1], w[e[:, 0]])
+        np.add.at(deg, e[:, 0], 1)
+        np.add.at(deg, e[:, 1], 1)
+        w = 0.5 * w + 0.5 * acc / np.maximum(deg, 1)[:, None]
+    return w / np.maximum(w.sum(1, keepdims=True), 1e-12)
 
 
 def upper_segment_weights(pos, body_skin, joint_names):
@@ -682,8 +784,13 @@ def run(a) -> dict:
     torso_full = top_fit["dense"][:, torso_cols].sum(1) >= 0.5
     hem_y = float(np.percentile(top_fit["pos"][torso_full][:, 1], 2))
     cut_y = hem_y + 0.015
+    # K3 (reviews/K1 FIX 1): outer shell only for the top (see
+    # outer_shell_tris) -- the closed solid's inner lining rim at the cut
+    # cannot be stitched shut and measured as a whole open seam loop.
+    body_surface = Surface(doc, blob, body["primitives"], len(joints))
+    top_outer_tris = outer_shell_tris(top_fit["pos"], top_fit["tris"], body_surface)
     top_clipped = clip_y_band(top_fit["pos"], top_fit["uv"], top_fit["dense"],
-                              top_fit["tris"], cut_y, float(top_fit["pos"][:, 1].max()) + 0.1)
+                              top_outer_tris, cut_y, float(top_fit["pos"][:, 1].max()) + 0.1)
     top_clipped = {**top_clipped, "dense": top_clipped["weights"]}
     skirt = clip_y_band(skirt_fit["pos"], skirt_fit["uv"], skirt_fit["dense"],
                         skirt_fit["tris"], knee_y, cut_y)
@@ -709,10 +816,16 @@ def run(a) -> dict:
     # torso-weighted top loop, opening a skin gap at the waist): keep the
     # library weights at the seam, blend to upper-segment weights over
     # 30-100 mm below the cut.
-    body_surface = Surface(doc, blob, body["primitives"], len(joints))
     upper_w = upper_segment_weights(skirt_pos, body_surface, joint_names)
     blend_a = np.clip((cut_y - 0.03 - skirt_pos[:, 1]) / 0.07, 0.0, 1.0)[:, None]
-    skirt = {**skirt, "dense": (1 - blend_a) * skirt["dense"] + blend_a * upper_w}
+    skirt_dense = (1 - blend_a) * skirt["dense"] + blend_a * upper_w
+    # K3 gown-walk steps: graph-smooth the blended skirt weights (see
+    # smooth_skirt_weights), then restore the seam blend zone exactly --
+    # seam verts keep the K1 blend (library at the cut), smoothing takes
+    # over below it. Mix is by the same blend_a, so the field is
+    # continuous from the cut down.
+    skirt_smooth = smooth_skirt_weights(skirt_dense, skirt["tris"])
+    skirt = {**skirt, "dense": (1 - blend_a) * skirt_dense + blend_a * skirt_smooth}
     joined_pos, joined_tris = stitch_gown_loops(
         top_pos, top_clipped["tris"], skirt_pos, skirt["tris"], axis_xz)
     joined_pos = smooth_seam_band(joined_pos, joined_tris, cut_y)
