@@ -497,6 +497,32 @@ describe("ScenarioDetailWorkbenchUI for a newly saved case", () => {
     expect(screen.getByText(/Build being approved: 3ff7af8c/u)).toBeInTheDocument();
   });
 
+  it("P3: prepared with every value null and no named build is a read failure, never Built", async () => {
+    const unnamed = () => {
+      const base = notPreparedDetail();
+      return {
+        ...base,
+        assetReadiness: {
+          scenarioId: FRESH_ID,
+          preparationStatus: "prepared",
+          devReady: null,
+          productionReady: null,
+          missingRequiredAssetIds: null,
+          blockedAssets: null,
+          productionBlockedAssets: null,
+          productionReadinessLadder: null,
+        },
+      };
+    };
+    const faculty = { ...facultyCase(), builtBundleIdentity: null, hasFactoryRecipe: true };
+    renderDetail(clientWithFaculty(vi.fn(async () => faculty) as never, unnamed));
+
+    expect(await screen.findByRole("heading", { name: "74-year-old woman with a wheeze that will not settle" })).toBeInTheDocument();
+    expect(screen.getAllByText(/Readiness could not be read/).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Built")).not.toBeInTheDocument();
+    expect(screen.queryByText("The patient and room for this case are built.")).not.toBeInTheDocument();
+  });
+
   it("P3: no complete build for a case with a recipe reads Not built yet, never Readiness could not be read", async () => {
     const faculty = { ...facultyCase(), builtBundleIdentity: null, hasFactoryRecipe: true };
     renderDetail(clientWithFaculty(vi.fn(async () => faculty) as never));

@@ -258,13 +258,13 @@ export function ScenarioDetailWorkbenchUI({ xrBaseUrl }: { xrBaseUrl?: string | 
   // never take the Built branch and keep their present wording.
   const assetsNotPrepared = assetReadiness.preparationStatus !== "prepared";
   const facultyBuiltBundleIdentity = state.facultyCase?.builtBundleIdentity ?? null;
+  // Built needs the named build itself; "prepared" with every value null and
+  // no named build is a real read failure and says so.
   const hasCompleteBuild =
-    (typeof facultyBuiltBundleIdentity === "string" && facultyBuiltBundleIdentity.length > 0) ||
-    (!assetsNotPrepared &&
-      assetReadiness.devReady == null &&
-      assetReadiness.productionReady == null &&
-      productionReadinessLadder == null &&
-      assetReadiness.productionBlockedAssets == null);
+    !assetsNotPrepared &&
+    typeof facultyBuiltBundleIdentity === "string" &&
+    facultyBuiltBundleIdentity.length > 0 &&
+    assetReadiness.productionBlockedAssets == null;
   const notBuiltYet = assetsNotPrepared && state.facultyCase?.hasFactoryRecipe === true;
   const productionBlockersUnreadable = !assetsNotPrepared && !hasCompleteBuild && assetReadiness.productionBlockedAssets == null;
   const productionLadderUnreadable = !assetsNotPrepared && !hasCompleteBuild && productionReadinessLadder == null;
