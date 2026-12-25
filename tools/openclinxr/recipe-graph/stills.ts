@@ -419,12 +419,12 @@ export class UiXrDevServerManager {
   constructor(private readonly opts: { spawn?: SpawnDevServerFn; idleMs?: number } = {}) {}
 
   private async defaultSpawn(): Promise<DevServerHandleLike> {
-    const { spawnPortlessDevServer, stopPortlessDevServer } = (await import("../evidence/lib/portless-server.js")) as {
+    const { spawnPortlessDevServer, stopPortlessDevServer } = (await import("../evidence/lib/portless-server.js")) as unknown as {
       spawnPortlessDevServer: (o: { filter: string; cwd: string; readyTimeoutMs: number }) => Promise<{
         url: string;
         proc: DevServerProcLike;
       }>;
-      stopPortlessDevServer: (p: DevServerProcLike) => Promise<void>;
+      stopPortlessDevServer: (p: unknown) => Promise<void>;
     };
     const server = await spawnPortlessDevServer({
       filter: "@openclinxr/ui-xr",
@@ -596,7 +596,7 @@ export interface PersonCaptureOptions {
 
 interface CapturePageLike {
   goto: (url: string, opts: { waitUntil: string; timeout: number }) => Promise<void>;
-  evaluate: (fn: (arg?: never) => unknown, arg?: unknown) => Promise<unknown>;
+  evaluate: (fn: (arg: never) => unknown, arg?: unknown) => Promise<unknown>;
   waitForTimeout: (ms: number) => Promise<void>;
   locator: (sel: string) => { count: () => Promise<number>; screenshot: (opts: { path: string }) => Promise<void> };
   screenshot: (opts: { path: string }) => Promise<void>;
