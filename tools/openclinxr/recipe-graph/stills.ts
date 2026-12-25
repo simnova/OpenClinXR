@@ -294,7 +294,16 @@ export class CaptureFileServer {
         return;
       }
       const abs = file as string;
-      const size = statSync(abs).size;
+      let size: number;
+      try {
+        size = statSync(abs).size;
+      } catch {
+        // The registered file was removed mid-capture (e.g. a concurrent
+        // rebake): answer 404, never crash the capture process.
+        res.writeHead(404, { "content-type": "text/plain" });
+        res.end("not found");
+        return;
+      }
       res.writeHead(200, {
         "content-type": CAPTURE_CONTENT_TYPES[extname(abs).toLowerCase()] ?? "application/octet-stream",
         "content-length": String(size),
@@ -306,7 +315,9 @@ export class CaptureFileServer {
         res.end();
         return;
       }
-      createReadStream(abs).pipe(res);
+      const stream = createReadStream(abs);
+      stream.on("error", () => res.destroy());
+      stream.pipe(res);
     });
     await new Promise<void>((resolvePromise, reject) => {
       server.once("error", reject);

@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -298,6 +298,21 @@ describe("CaptureFileServer (J2-1)", () => {
       await files.close();
     }
     await expect(fetch(files.glbUrl)).rejects.toThrow();
+  });
+
+  it("answers 404 (does not crash) when a served file is removed mid-capture", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "rg-j2-files-gone-"));
+    const glb = join(tmp, "a.glb");
+    writeFileSync(glb, minimalGlbBytes(true));
+    const files = await CaptureFileServer.start({ glbPath: glb });
+    try {
+      expect((await fetch(files.glbUrl)).status).toBe(200);
+      rmSync(glb);
+      const gone = await fetch(files.glbUrl);
+      expect(gone.status).toBe(404);
+    } finally {
+      await files.close();
+    }
   });
 
   it("refuses a groom or GLB that is missing or not a regular file", async () => {
