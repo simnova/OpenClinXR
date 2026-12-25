@@ -37,6 +37,7 @@ CHOICE_TOKENS = {
 def load_pure_namespace():
     tree = ast.parse(MATERIALIZER.read_text(encoding="utf-8"))
     names = {"GARMENTS_BY_FILE", "garment_row_for_file", "figure_id_for_bake",
+             "bake_scalp_decision",
              "supplied_route_refusals", "explicit_garment_refusal",
              "supplied_style_value", "physician_coat_asset", "is_lab_coat_row"}
     funcs = []
@@ -214,6 +215,38 @@ class SuppliedRouteTest(unittest.TestCase):
         self.assertEqual(f("mpfb-ob-patient-aisha", None, False), "mpfb-ob-patient-aisha")
         self.assertEqual(f("whatever", "peds_nurse_kevin", False), "mpfb-peds-nurse-kevin")
 
+    def test_bake_scalp_decision_uses_figure_id_for_bake_and_the_real_rule(self):
+        # J1-4d (reviews/F3c): the materializer must route its figure id
+        # through figure_id_for_bake INTO the scalp rule. bake_scalp_decision
+        # is the materializer's own pure composition; exec it with the real
+        # garment_ops rule (AST, bpy-free -- garment_ops tries import bpy and
+        # falls back to None) and assert the decision behaviour per route.
+        ops = HERE.parents[3] / "packages/openclinxr/factory-stations/src/body_param/garment_ops.py"
+        tree = ast.parse(ops.read_text(encoding="utf-8"))
+        fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef)
+                  and n.name == "scalp_placeholder_retired_for")
+        ns = {}
+        exec(compile(ast.Module(body=[fn], type_ignores=[]), str(ops), "exec"), ns)
+        retired_for = ns["scalp_placeholder_retired_for"]
+        decide = self.ns["bake_scalp_decision"]
+        # supplied route, no fitted hair (strand station owns hair): own stem, retired
+        self.assertEqual(decide("person_f3a_41", None, True, False, retired_for),
+                         ("person_f3a_41", True))
+        # supplied route named like a shipped person still never takes her id
+        fig, retired = decide("mpfb-ob-patient-aisha", None, True, False, retired_for)
+        self.assertEqual(fig, "mpfb-ob-patient-aisha")  # its OWN stem here coincides; supplied keeps stem
+        self.assertTrue(retired)
+        # legacy route with fitted hair: shipped id, retired
+        self.assertEqual(decide("x", None, False, True, retired_for),
+                         ("mpfb-ob-patient-aisha", True))
+        # legacy route without hair: placeholder kept
+        self.assertEqual(decide("x", "peds_nurse_kevin", False, False, retired_for),
+                         ("mpfb-peds-nurse-kevin", False))
+        # wiring: main actually calls the composition with the garment_ops rule
+        text = MATERIALIZER.read_text(encoding="utf-8")
+        self.assertIn("_figure_id, _scalp_retired = bake_scalp_decision(", text)
+        self.assertIn("scalp_placeholder_retired_for)", text)
+
     def test_lab_coat_as_only_upper_refuses_plainly(self):
         # F3c-5: a lab coat is an open-front THIRD layer over a scrub top (the
         # physician route already brings the scrub shirt below it). As the only
@@ -294,23 +327,6 @@ class SourcePinTest(unittest.TestCase):
 
     def setUp(self):
         self.text = MATERIALIZER.read_text(encoding="utf-8")
-
-    def test_scalp_rule_behaviour_ignores_figure_id(self):
-        # scalp_placeholder_retired_for (garment_ops, exec'd pure by AST: the
-        # module itself imports bpy): retired iff fitted hair exists, whatever
-        # id is passed -- so the supplied route naming its OWN stem can never
-        # resurrect a shipped person's scalp rule, and no id is consulted.
-        ops = HERE.parents[3] / "packages/openclinxr/factory-stations/src/body_param/garment_ops.py"
-        tree = ast.parse(ops.read_text(encoding="utf-8"))
-        fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef)
-                  and n.name == "scalp_placeholder_retired_for")
-        ns = {}
-        exec(compile(ast.Module(body=[fn], type_ignores=[]), str(ops), "exec"), ns)
-        retired = ns["scalp_placeholder_retired_for"]
-        for fig in ("person_f3a_41", "mpfb-ob-patient-aisha", "anything"):
-            self.assertTrue(retired(fig, fitted_hair_present=True), fig)
-            self.assertFalse(retired(fig, fitted_hair_present=False), fig)
-            self.assertFalse(retired(fig), fig)
 
     def test_albedo_colourscape_before_scale_on_supplied_only(self):
         start = self.text.index("_fam_img = bpy.data.images.load")
@@ -444,26 +460,6 @@ class GownAnatomyTest(unittest.TestCase):
 class LowerCoverMeshRuleTest(unittest.TestCase):
     """F3c-6: a library lower is kept by what its MESH does (coverage verdict
     + facet size), never by a name list."""
-
-    def test_opening_only_boundary_is_not_interior(self):
-        sys.path.insert(0, str(MAKECLOTHES))
-        import garment_coverage as gc
-        import math as _m
-        # open tube along Z (height_axis=2): rings at z=0.1 (ankle opening) .. 0.9 (waist)
-        verts, faces = [], []
-        for zi, z in enumerate((0.1, 0.3, 0.5, 0.7, 0.9)):
-            for k in range(8):
-                a = 2 * _m.pi * k / 8
-                verts.append((0.15 * _m.cos(a), 0.15 * _m.sin(a), z))
-        for r in range(4):
-            for k in range(8):
-                a0, b0 = r * 8 + k, r * 8 + (k + 1) % 8
-                faces.append((a0, b0, b0 + 8))
-                faces.append((a0, b0 + 8, a0 + 8))
-        self.assertEqual(gc.boundary_interior_count(verts, faces, 0.10, 0.90, height_axis=2), 0)
-        # knock out one mid-leg quad pair: interior boundary edges appear
-        holed = [f for i, f in enumerate(faces) if i not in (16, 17)]
-        self.assertGreater(gc.boundary_interior_count(verts, holed, 0.10, 0.90, height_axis=2), 0)
 
     def test_median_longest_edge_separates_sparse_from_covering(self):
         # F3c-6 gate metric: cargo fitted median ~104mm (sparse), covering

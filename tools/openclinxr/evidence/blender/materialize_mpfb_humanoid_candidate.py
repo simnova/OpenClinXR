@@ -839,6 +839,20 @@ def figure_id_for_bake(output_stem, reference, supplied):
     return "mpfb-ob-patient-aisha" if not reference else f"mpfb-{reference.replace('_', '-')}"
 
 
+def bake_scalp_decision(output_stem, reference, supplied, fitted_hair_present, retired_for):
+    """(figure_id, scalp-placeholder retired?) for this bake (J1-4d).
+
+    The materializer's own composition: the figure id comes from
+    figure_id_for_bake (never a shipped person's id on the supplied route)
+    and the retirement decision from the garment_ops rule passed in as
+    `retired_for` -- so the supplied-route test can exec this pure pair
+    bpy-free with the real rule and assert the behaviour per route, instead
+    of pinning the rule in isolation while main could call it wrongly."""
+    figure_id = figure_id_for_bake(output_stem, reference, supplied)
+    return figure_id, bool(retired_for(
+        figure_id, fitted_hair_present=fitted_hair_present, supplied_route=supplied))
+
+
 def explicit_garment_refusal(slot, path):
     """Plain refusal for an explicit garment override with no table row, else None."""
     if not path:
@@ -8163,9 +8177,9 @@ def main():
         sys.path.insert(0, str(_makeclothes_dir_scalp))
     from garment_ops import scalp_placeholder_retired_for  # noqa: E402
 
-    # F3b-1: supplied route -> own stem; never a shipped person's id.
-    _figure_id = figure_id_for_bake(
-        pathlib.Path(args.output).stem, args.reference, _SUPPLIED_PHENOTYPE is not None)
+    # F3b-1/J1-4d: the figure id + scalp decision come from bake_scalp_decision
+    # (figure_id_for_bake composed with the garment_ops rule) below, once the
+    # fitted-hair fact is known. Supplied route -> own stem; never a shipped id.
     # F3b-1: supplied route takes hair ONLY from --hair-style (validated above);
     # the None-keyed aisha bob row is unreachable there. G1: --hair-style none
     # is the deliberate no-hair bake (the hair_generate station owns hair), so
@@ -8183,11 +8197,10 @@ def main():
     # G2: on the supplied route the strand-hair station owns the hair, so the
     # placeholder paint is retired there too -- with --hair-style none there
     # is no fitted mesh, and the old rule left the jagged dark cap in place.
-    _scalp_retired = scalp_placeholder_retired_for(
-        _figure_id,
-        fitted_hair_present=_fitted_hair_will_exist,
-        supplied_route=_SUPPLIED_PHENOTYPE is not None,
-    )
+    _figure_id, _scalp_retired = bake_scalp_decision(
+        pathlib.Path(args.output).stem, args.reference,
+        _SUPPLIED_PHENOTYPE is not None, _fitted_hair_will_exist,
+        scalp_placeholder_retired_for)
     if _scalp_retired:
         scalp_hair_region = {
             "retired": True,
@@ -9950,7 +9963,6 @@ def main():
     # the hide masks measure the geometry that SHIPS.
     from garment_coverage import (  # noqa: E402
         CLOTH_STANDOFF_M,
-        boundary_interior_count,
         build_cover_shell,
         cloth_outward_offset,
         coverage_report,
@@ -9991,15 +10003,12 @@ def main():
         # (store f3c diagnostics). The old _COVERING_LIBRARY_LOWER name set
         # lacked male_trouser/trousers_1/2, so those library lowers were
         # deleted and replaced by a body shell keeping the garment's name
-        # (proof bake: store f3c/p6proof). Boundary-interior count is
-        # logged as a diagnostic only: dense fits carry many small interior
-        # boundary edges (fit deletions) while covering.
-        _boundary_interior = boundary_interior_count(
-            pants_v, pants_f, ankle_z, hem_z, height_axis=2)
+        # (proof bake: store f3c/p6proof). J1-4c: boundary_interior_count was
+        # dropped -- nothing decided on it (dense covering fits carry many
+        # small interior boundary edges from fit deletions).
         _median_edge_mm = median_longest_edge(pants_v, pants_f) * 1000.0
         print(f"LOWER_COVER_MESH verdict={lower_rep['verdict']} "
               f"boundaryEdges={lower_rep['garmentBoundaryEdges']} "
-              f"boundaryInterior={_boundary_interior} "
               f"medianEdgeMm={_median_edge_mm:.1f} lib={_lower_lib_name}")
         _sparse_open_shell = (
             lower_rep["verdict"] == "does_not_cover"
