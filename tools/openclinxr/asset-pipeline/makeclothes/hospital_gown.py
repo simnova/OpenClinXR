@@ -59,8 +59,8 @@ behind the legs -- a stiff open cone showing the thighs from the foot of
 the trolley. The shared outline is now the BODY's own hull at each height
 (`gown_lying_profile`: per height band and direction around the torso
 axis, the furthest upper-body skin radius) plus a small directional
-clearance -- front 20 mm (the panel rests on the thighs/abdomen when
-lying), sides 14 mm, back 3 mm (the back panel lies on the mattress
+clearance -- front 25 mm (the panel rests on the thighs/abdomen when
+lying), sides 18 mm, back 3 mm (the back panel lies on the mattress
 instead of through it) -- with NO running maximum and NO flare, so the
 hem follows the legs at the knee (skirt clipped 30 mm below the knee
 joint) instead of inheriting the chest/hip radius plus flare. Standing
@@ -103,22 +103,25 @@ GOWN_FACTOR = [0.15, 0.55, 0.82, 1.0]
 # measurements): cloth-to-skin distance on the shared outline by
 # direction around the torso axis (front = bind +Z, which maps to world
 # up in the supine pose). The front panel rests on the thighs/abdomen
-# when lying (20 mm), the sides clear the legs (14 mm), and the back
+# when lying (25 mm), the sides clear the legs (18 mm), and the back
 # panel lies on the mattress (3 mm) instead of sinking through it.
-LYING_CLEARANCE_FRONT_M = 0.020
-LYING_CLEARANCE_SIDE_M = 0.014
+LYING_CLEARANCE_FRONT_M = 0.025
+LYING_CLEARANCE_SIDE_M = 0.018
 LYING_CLEARANCE_BACK_M = 0.003
 DRAPE_SECTORS = 72
 DRAPE_Y_STEP_M = 0.01
 # K6: the skirt hem sits this far below the knee joint (lowerleg01).
 HEM_BELOW_KNEE_M = 0.03
 # K6: centreline panel sag into the inter-leg valley (see run()).
-VALLEY_PULL_M = 0.02
+# Try 2 (measured on the recipe woman in the browser foot view: thigh skin
+# jagged through the hem front panel): the 20 mm pull pushed front centre
+# panel verts from hull+20 mm to hull+0, into the thigh front surface.
+VALLEY_PULL_M = 0.0
 
 
 def lying_clearance(theta):
     """Directional cloth clearance (m) at angle theta around the torso
-    axis: front (sin=+1) 20 mm, sides (sin=0) 14 mm, back (sin=-1) 3 mm,
+    axis: front (sin=+1) 25 mm, sides (sin=0) 18 mm, back (sin=-1) 3 mm,
     smooth in between."""
     s = np.sin(np.asarray(theta, float))
     c = np.full(np.shape(s), LYING_CLEARANCE_SIDE_M, dtype=float)
