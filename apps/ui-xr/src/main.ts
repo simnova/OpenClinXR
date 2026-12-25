@@ -245,9 +245,10 @@ import {
   nextExamScenarioId as packageNextExamScenarioId,
   positiveIntegerQueryParam as packagePositiveIntegerQueryParam,
 } from "@openclinxr/xr-runtime-wiring";
-import {
+import { 
   addGeneratedHumanoidRoleContinuityWardrobeCue,
   applyCleanEncounterVisualReviewActorFraming as applyEncounterActorFraming,applyRealGarmentEvidenceSurfaces,
+  type BuiltBundlePlay, builtBundleGlbUrlForActor, fetchBuiltBundlePlay, paintBuiltBundleRefusal, synthesizeLearnerBundleFromBuiltBundle,
   applyStationContextToDocument,bootLearnerExamFormFromApi,createVirtualDeviceActorAffordance as buildVirtualDeviceActorAffordance,createExplicitLearnerCaseContext,
   deriveInteriorPreviewCamera,enableStationXrAtFullQuality,explicitScenarioIdFromSearch,installStationLayoutView, learnerRuntimeAssetBundleIdFromLocation,
   resolveHumanoidVariantOrCastPath,
@@ -390,7 +391,7 @@ import {
 } from "./capture-comparator.js";
 import { bootLearnerRuntimeFromAssembledExam, type PinnedEncounterBundleRuntimeTrace, resolveAssembledExamPinnedBundleId } from "./encounter-bundle-boot/index.js";
 import { generatedHumanoidSourceProvenance } from "./generated-humanoid-source-provenance.js";
-import { applyStationInteriorLightingForEnvironment, configureStationRendererToneMapping } from "./lighting-rig-runtime.js";
+import { applyStationInteriorLightingForEnvironment as applyLightingRigForEnvironment, configureStationRendererToneMapping } from "./lighting-rig-runtime.js";
 import {
   type PedsAdaptiveDialogueBranchResolution,
   resolvePedsAdaptiveDialogueBranch,
@@ -544,6 +545,8 @@ declare global {
       __openClinXrPedsDrive?: GeneratedRuntimeDrive;
       __openClinXrPortalTransitionEvidence?: PackagePortalTransitionEvidence;
     __openClinXrRequestLiveVoiceTurn?: typeof requestUnscriptedLiveTurn;
+    /** F4: built-bundle play decision for this visit (built | refused | shipped). */
+    __openClinXrBuiltBundlePlay?: { kind: string; bundleIdentity?: string; reason?: string; message?: string };
    }
  }
 
@@ -648,6 +651,15 @@ let encounterRuntimeAssetBundle = createEdChestPainLocalLearnerRuntimeAssetBundl
   scenarioId: selectedScenarioId(),
   ...(selectedSceneClosureStationId === undefined ? {} : { stationId: selectedSceneClosureStationId }),
 });
+/** F4: the resolved authored case's built-bundle play decision (set at boot). */
+let builtBundlePlayState: BuiltBundlePlay | undefined;
+let builtBundleRefusedMessage: string | undefined;
+function builtBundleIsFacultyPreview(): boolean {
+  return new URLSearchParams(window.location.search).get("preview") === "faculty";
+}
+function builtBundleRefusedForLearner(): boolean {
+  return builtBundlePlayState?.kind === "refused" && !builtBundleIsFacultyPreview();
+}
 const startupRuntimeCast = resolveStartupRuntimeCast(encounterRuntimeAssetBundle);
 let patientRuntimeHumanoidAsset = startupRuntimeCast.patient;
 let nurseRuntimeHumanoidAsset = startupRuntimeCast.clinicalStaff;
@@ -877,6 +889,43 @@ function requireEncounterRuntimeAsset(asset: EncounterRuntimeAsset | undefined, 
     throw new Error(`Missing encounter runtime asset ${assetId}`);
   }
   return asset;
+}
+
+/**
+ * F4: an approved authored case plays its own built bundle. Returns true when
+ * the synthesized built bundle is now the encounter bundle (the shipped
+ * bundle loaders must not overwrite it). A refusal leaves the placeholder
+ * path in place with the plain message on screen; shipped cases return false.
+ */
+async function initializeBuiltBundlePlay(): Promise<boolean> {
+  const resolution = explicitLearnerCase.resolution();
+  if (resolution?.kind !== "resolved" || resolution.source !== "api_authored" || !configuredApiBaseUrl) return false;
+  const scenarioId = selectedScenarioId();
+  const preview = builtBundleIsFacultyPreview();
+  const play = await fetchBuiltBundlePlay({ apiBaseUrl: configuredApiBaseUrl, scenarioId, facultyPreview: preview });
+  builtBundlePlayState = play;
+  if (play.kind === "built") {
+    const scenario = explicitLearnerCase.scenarioForContext();
+    const view = explicitLearnerCase.stationContext();
+    const synth = synthesizeLearnerBundleFromBuiltBundle(play, {
+      scenarioId, version: play.version,
+      environmentId: (scenario?.["environment"] as { environmentId?: string } | undefined)?.environmentId ?? "ob_triage_room_v1",
+      stationId: selectedStationId() ?? `station_${scenarioId}`,
+      stationContext: { title: view.title, subtitle: view.subtitle, chiefConcern: view.chiefConcern, initialVitals: view.initialVitals, interruption: view.interruption, stageAriaLabel: view.stageAriaLabel, canvasAriaLabel: view.canvasAriaLabel, initialDialogueText: initialDialogueTextForSelectedScenario() },
+    });
+    useEncounterRuntimeAssetBundle(synth, { source: "api_bundle" });
+    window.__openClinXrBuiltBundlePlay = { kind: "built", bundleIdentity: play.bundleIdentity };
+    recordBootPhase("built_bundle_loaded");
+    return true;
+  }
+  if (play.kind === "refused") {
+    builtBundleRefusedMessage = play.message;
+    window.__openClinXrBuiltBundlePlay = { kind: "refused", reason: play.reason, message: play.message };
+    recordBootPhase(preview ? "built_bundle_refused_preview" : "built_bundle_refused");
+  } else {
+    window.__openClinXrBuiltBundlePlay = { kind: "shipped" };
+  }
+  return false;
 }
 
 async function initializeLearnerRuntimeAssetBundle(client: StationApiClient | undefined): Promise<void> {
@@ -1198,6 +1247,7 @@ const explicitLearnerCase = createExplicitLearnerCaseContext({
   explicitScenarioId: () => explicitScenarioIdFromSearch(window.location.search),
   runtimeContext: () => encounterRuntimeAssetBundle.sceneManifest.stationContext,
   isBundleMismatch: () => isSelectedScenarioRuntimeBundleMismatch(),
+  isBuiltBundlePlaying: () => builtBundlePlayState?.kind === "built",
 });
 function stationContextForSelectedScenario() {
   return explicitLearnerCase.stationContext();
@@ -1653,6 +1703,8 @@ function refreshStationContextFromRuntimeBundle(): void {
     initialDialogueText,
     message: explicitLearnerCase.message(),
   });
+  // F4: refused built bundle — plain message on screen (faculty preview keeps the room).
+  if (builtBundleRefusedMessage !== undefined) paintBuiltBundleRefusal(document, builtBundleRefusedMessage, builtBundleRefusedForLearner());
 }
 
 const canvas = requireElement<HTMLCanvasElement>("#station-canvas");
@@ -2025,6 +2077,12 @@ function completeTraceActionFromInput(
   source: OpenClinXrTraceLatencyEvidence["source"],
   payload?: Record<string, unknown>,
 ): void {
+  // F4: a refused built bundle closes play for learners — no patient answers
+  // from a stand-in. Faculty preview (`?preview=faculty`) still opens.
+  if (builtBundleRefusedForLearner()) {
+    dialogueLine.textContent = builtBundleRefusedMessage ?? "";
+    return;
+  }
   void caseAudio.markGesture(tag);
   const traceSelectStartedAtMs = performance.now();
   const priorCompletedTraceTags = state.completedTraceTags;
@@ -2641,7 +2699,9 @@ function assetLoadingContext(): PackageAssetLoadingContext {
     recordPediatricEquipmentCue: (equipmentId, cueId, sceneObjectName) => { recordPediatricRespiratoryEquipmentCue(equipmentId, cueId, sceneObjectName); },
     addPediatricEquipmentCues: (slot, equipmentId) => { addPediatricRespiratoryEquipmentCues(slot, equipmentId); },
     sourceProvenanceForPath: (assetPath: string) => generatedHumanoidSourceProvenance(assetPath),
-    resolveCastPath: (input) => resolveHumanoidVariantOrCastPath(input),
+    // F4: a built case's people come from its bundle slots; the shipped cast
+    // tables below never see a built-bundle actor.
+    resolveCastPath: (input) => (builtBundlePlayState !== undefined ? builtBundleGlbUrlForActor(builtBundlePlayState, input.actorId) ?? resolveHumanoidVariantOrCastPath(input) : resolveHumanoidVariantOrCastPath(input)),
     normalizeEquipmentMount: (equipment, slot) => normalizeGltfEquipmentMount(equipment, slot),
     prepareEnvironmentShell: (environment) => prepareLoadedEnvironmentShell(environment),
     animationSlots: () => generatedHumanoidAnimationSlots,
@@ -2896,7 +2956,11 @@ async function createStationScene(): Promise<StationSceneRuntime> {
       runtimeSceneObjectPrefix: () => runtimeSceneObjectPrefix(),
       assetLoadingContext: () => assetLoadingContext(),
       iwsdkStationSceneObjects,
-      applyStationInteriorLightingForEnvironment,
+      // F4: a built room brings its own lighting rig file from the bundle.
+      applyStationInteriorLightingForEnvironment: (input) => applyLightingRigForEnvironment({
+        ...input,
+        ...(builtBundlePlayState?.kind === "built" && builtBundlePlayState.room.rig !== undefined ? { rigUrl: builtBundlePlayState.room.rig } : {}),
+      }),
       addScenarioExpectationPanel,
       onReusableExteriorAnteroom: (room) => { reusableExteriorAnteroom = room; },
       resolveEmulatorRuntimeAssetUrl,
@@ -2990,7 +3054,8 @@ async function createStationScene(): Promise<StationSceneRuntime> {
       const bundleModel = findRuntimeEquipmentAsset(encounterRuntimeAssetBundle, item.equipmentId)?.model;
       const assetId = bundleModel?.assetId ?? item.equipmentId;
       loadPackageGeneratedEquipmentIntoSceneSlot(assetLoadingContext(), slot, {
-        assetPath: `/xr-assets/medical-equipment/${item.gltfFileName}`,
+        // F4: bundle equipment loads from its bundle slot, not the shipped bank file.
+        assetPath: bundleModel?.blob.url.includes("/built-bundle/") === true ? bundleModel.blob.url : `/xr-assets/medical-equipment/${item.gltfFileName}`,
         assetId,
         objectName: bundleModel ? runtimeGeneratedSceneObjectName(bundleModel) : item.equipmentId,
       });
@@ -4369,6 +4434,9 @@ function recordPediatricRespiratoryEquipmentCue(equipmentId: string, cueId: stri
 }
 
 function resolveEmulatorRuntimeAssetUrl(asset: EncounterRuntimeAsset): string {
+  // F4: built-bundle slot URLs are already absolute API URLs — never remap
+  // them onto shipped file names.
+  if (asset.blob.url.includes("/built-bundle/")) return asset.blob.url;
   if (asset.kind === "humanoid_model") {
     return resolveLocalHumanoidRuntimeAssetUrl(asset, (a) => resolveRuntimeAssetUrl(a as EncounterRuntimeAsset));
   }
@@ -4681,7 +4749,10 @@ if (isEncounterSyncSearch(window.location.search)) void import("@openclinxr/xr-s
 }));
 async function bootStationScene(): Promise<void> {
   await explicitLearnerCase.whenResolved();
-  await initializeLearnerRuntimeAssetBundle(stationApi);
+  // F4: a built authored case plays its bundle; shipped cases fall through.
+  if (!(await initializeBuiltBundlePlay())) {
+    await initializeLearnerRuntimeAssetBundle(stationApi);
+  }
   refreshStationContextFromRuntimeBundle();
   renderControls();
   updateReadiness();

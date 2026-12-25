@@ -46,7 +46,7 @@ import { registerReviewRoutes } from "@openclinxr/rest";
 import { registerEncounterSessionRoutes } from "@openclinxr/rest";
 import { registerSessionRoutes } from "@openclinxr/rest";
 import { registerCapabilityJobRoutes } from "@openclinxr/rest";
-import { registerAuthoringRoutes } from "@openclinxr/rest";
+import { registerAuthoringRoutes, registerBuiltBundleRoutes } from "@openclinxr/rest";
 import { registerDialogueSeedAuthoringRoutes } from "@openclinxr/rest";
 import { registerExamRoutes } from "@openclinxr/rest";
 import { registerPlatformRoutes } from "@openclinxr/rest";
@@ -115,6 +115,7 @@ function registerAllRoutes(app: ApiApp, ctx: ApiAppContext): void {
   registerScenarioSceneGenerationRoutes(app, ctx);
   registerExamRoutes(app, ctx);
   registerAuthoringRoutes(app, ctx);
+  registerBuiltBundleRoutes(app, ctx);
   registerDialogueSeedAuthoringRoutes(app, ctx);
   registerCapabilityJobRoutes(app, ctx);
   registerSessionRoutes(app, ctx);

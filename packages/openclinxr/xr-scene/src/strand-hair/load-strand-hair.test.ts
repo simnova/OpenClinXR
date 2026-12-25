@@ -2,7 +2,7 @@ import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain
 import { describe, expect, it } from "vitest";
 import { resolveFibreMaterialFromPigment, selectSeededPigment } from "./fibre-material.js";
 import { requestedHairShading } from "./hair-shading-request.js";
-import { caseHairPigmentForActor, hostDrawsStrandHair } from "./load-strand-hair.js";
+import { bundleHairAttachmentFromIndex, caseHairPigmentForActor, hostDrawsStrandHair } from "./load-strand-hair.js";
 
 const gpu = () => "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max)";
 const serverGpu = () => "NVIDIA GeForce RTX 4090/PCIe/SSE2";
@@ -22,6 +22,28 @@ describe("hostDrawsStrandHair", () => {
   });
 });
 
+
+describe("bundleHairAttachmentFromIndex (F4)", () => {
+  // F4: the built bundle's hair index is a single-entry file beside the
+  // person (not the shipped generated-humanoids index). The loader must take
+  // that one entry and refuse anything else, never a shipped groom.
+  const attachment = {
+    file: "hair.cxrhair",
+    color: "#cb9f7b",
+    headBone: "head",
+    headLocalToBone: Array(16).fill(0),
+  };
+  it("takes the single bundle entry regardless of its GLB key", () => {
+    const bytes = new TextEncoder().encode(JSON.stringify({ "someone_else.glb": attachment }));
+    expect(bundleHairAttachmentFromIndex(bytes)).toEqual(attachment);
+  });
+  it("refuses an empty or multi-entry bundle index", () => {
+    expect(() => bundleHairAttachmentFromIndex(new TextEncoder().encode("{}"))).toThrow(/bundle hair index/);
+    expect(() =>
+      bundleHairAttachmentFromIndex(new TextEncoder().encode(JSON.stringify({ a: attachment, b: attachment }))),
+    ).toThrow(/bundle hair index/);
+  });
+});
 
 describe("requestedHairShading (A26 opt-in)", () => {
   it("exact advanced selects advanced; absent/invalid/legacy retains legacy", () => {

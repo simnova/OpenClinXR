@@ -12,7 +12,7 @@ import {
   sleeveDeformCueForAssetPath,
 } from "@openclinxr/xr-scene";
 import { createSkinShadeGLTFLoader } from "@openclinxr/xr-scene/skin-shade-loader";
-import { caseHairPigmentForActor, loadStrandHair } from "@openclinxr/xr-scene/strand-hair";
+import { caseHairPigmentForActor, loadBundleStrandHair, loadStrandHair } from "@openclinxr/xr-scene/strand-hair";
 import { AnimationClip, BoxGeometry, type Camera, type Group, Mesh, MeshStandardMaterial, SphereGeometry } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { type LoadSceneSlotOptions, stampEquipmentSlotIdentity } from "./equipment-slot-identity.js";
@@ -44,6 +44,12 @@ export type LoadHumanoidOptions = {
   roleTintColor: number;
   verticalOffsetMeters: number;
   posture?: ActorPosture | undefined;
+  /** F4: built-bundle LOD catalog + hair slots for this actor (absent = shipped paths). */
+  builtBundle?: {
+    lodCatalogUrl?: string | undefined;
+    hairIndexUrl?: string | undefined;
+    hairGroomUrl?: string | undefined;
+  } | undefined;
 };
 
 export function readSelectedHumanoidSourceComparator(search: string): HumanoidSourceComparator {
@@ -146,6 +152,9 @@ export function loadGeneratedHumanoidIntoActorSlot(
       const posture = resolveSlotPosture();
       (humanoid.userData as Record<string, unknown>)["openClinXrActorId"] = options.actorId;
       (humanoid.userData as Record<string, unknown>)["openClinXrAssetPath"] = actorSpecificAssetPath;
+      if (options.builtBundle?.lodCatalogUrl !== undefined) {
+        (humanoid.userData as Record<string, unknown>)["openClinXrBodyLodCatalogUrl"] = options.builtBundle.lodCatalogUrl;
+      }
       (humanoid.userData as Record<string, unknown>)["openClinXrBodyLodInitialTier"] = tier;
       slotUserData["openClinXrActorPosture"] = posture;
       slotUserData["openClinXrActorId"] = options.actorId;
@@ -278,10 +287,21 @@ export function loadGeneratedHumanoidIntoActorSlot(
       if (!cleanSourceComparatorCapture) {
         // A26 S3: case pigment belongs to the case actor, resolved from the
         // selected scenario record; geometry attachment stays asset-indexed.
-        void loadStrandHair(humanoid, actorSpecificAssetPath, {
-          actorId: options.actorId,
-          pigment: caseHairPigmentForActor(ctx.scenarioForId(ctx.selectedScenarioId()), options.actorId),
-        });
+        // F4: a built-bundle actor's hair comes from its bundle slots only —
+        // the shipped strand-hair index is never consulted for it.
+        if (options.builtBundle?.hairIndexUrl !== undefined && options.builtBundle.hairGroomUrl !== undefined) {
+          void loadBundleStrandHair(humanoid, {
+            actorId: options.actorId,
+            pigment: caseHairPigmentForActor(ctx.scenarioForId(ctx.selectedScenarioId()), options.actorId),
+            indexUrl: options.builtBundle.hairIndexUrl,
+            groomUrl: options.builtBundle.hairGroomUrl,
+          });
+        } else {
+          void loadStrandHair(humanoid, actorSpecificAssetPath, {
+            actorId: options.actorId,
+            pigment: caseHairPigmentForActor(ctx.scenarioForId(ctx.selectedScenarioId()), options.actorId),
+          });
+        }
       }
       // #315: after the named actor loads, frame the comparator capture on IT (not the
       // patient at the origin) via the proven fit-to-bounds solve, and record the target.

@@ -185,11 +185,18 @@ export async function buildStationRoomShell(
   };
 
   // #336: generated Infinigen room selected by environmentId; procedural box stays as fallback.
+  // F4: a built bundle's room loads from its own slot URL instead of the
+  // shipped environmentId table — the parametric fixtures stay mounted.
+  const builtRoomUrl = ((): string | undefined => {
+    const url = resolveEmulatorRuntimeAssetUrl(bundle.environment);
+    return url.includes("/built-bundle/") ? url : undefined;
+  })();
   if (!hideRoomForCleanCapture() && stationEnvironment.userData["openClinXrCompiledRoom"] !== true) {
     loadInfinigenEnvironmentIntoStation({
       scene,
       environmentId: envId,
       stationEnvironment,
+      ...(builtRoomUrl !== undefined ? { assetUrl: builtRoomUrl } : {}),
       onStatus: (status) => {
         stationEnvironment.userData["openClinXrInfinigenEnvironmentStatus"] = status;
       },
@@ -332,11 +339,15 @@ export async function buildStationRoomShell(
   // actorPoseReviewCapture not in scope for this phase
   scene.add(environmentShell);
 
-  loadPackageGeneratedEnvironmentIntoSceneSlot(assetLoadingContext(), environmentShell, {
-    assetPath: resolveEmulatorRuntimeAssetUrl(bundle.environment),
-    assetId: bundle.environment.assetId,
-    objectName: runtimeGeneratedSceneObjectName(bundle.environment),
-  });
+  // F4: the built room already loaded into the station shell above; loading
+  // it again into this shell would double it at the origin.
+  if (builtRoomUrl === undefined) {
+    loadPackageGeneratedEnvironmentIntoSceneSlot(assetLoadingContext(), environmentShell, {
+      assetPath: resolveEmulatorRuntimeAssetUrl(bundle.environment),
+      assetId: bundle.environment.assetId,
+      objectName: runtimeGeneratedSceneObjectName(bundle.environment),
+    });
+  }
 
   // Bed
   const bed = new Mesh(

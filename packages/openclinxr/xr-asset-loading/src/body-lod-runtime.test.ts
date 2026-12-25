@@ -158,4 +158,27 @@ describe("humanoid body LOD runtime", () => {
     expect(noTier.snapshot()["b"]?.tier).toBe(0);
     warn.mockRestore();
   });
+
+  // F4: a built-bundle actor carries its catalog URL on the root; the runtime
+  // must load tiers from the bundle slots, never the shipped lod index.
+  it("F4: resolves the bundle catalog override stamped on the root and swaps to its tiers", async () => {
+    const catalogUrl = "https://api.example.test/scenarios/f4_case_v1/built-bundle/lod/a0/manifest.json";
+    const loadCatalog = vi.fn(async () => ({ catalog, url: new URL(catalogUrl) }));
+    const loadTierRoot = vi.fn((url: URL) => Promise.resolve(tierRoot(url.pathname)));
+    const swapTier = vi.fn();
+    const runtime = createHumanoidBodyLodRuntime({ loadCatalog, loadTierRoot, swapTier });
+    const root = actor();
+    root.userData["openClinXrAssetPath"] = "https://api.example.test/scenarios/f4_case_v1/built-bundle/files/a0glb";
+    root.userData["openClinXrBodyLodCatalogUrl"] = catalogUrl;
+    const camera = new PerspectiveCamera();
+    camera.position.z = 10;
+    camera.updateMatrixWorld(true);
+    for (let i = 0; i < 3; i += 1) {
+      runtime.update({ actors: [{ actorId: "patient_f4_v1", root }], camera, presenting: false });
+      await settle();
+    }
+    expect(loadCatalog).toHaveBeenCalledWith(catalogUrl);
+    expect(runtime.snapshot()["patient_f4_v1"]?.tier).toBe(2);
+    expect(loadTierRoot.mock.calls.some(([url]) => (url as URL).href.includes("/built-bundle/lod/a0/tiers/room.glb"))).toBe(true);
+  });
 });
