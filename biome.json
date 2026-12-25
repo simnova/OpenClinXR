@@ -105,7 +105,6 @@
         "packages/openclinxr/xr-asset-loading/src/**",
         "packages/openclinxr/xr-actor-dialogue/src/**",
         "packages/openclinxr/xr-station-room/src/**",
-        "packages/openclinxr/xr-pose/src/**",
         "packages/openclinxr/ui-route-admin/src/**",
         "apps/ui-admin/src/**",
         "apps/ui-xr/src/**",
@@ -115,6 +114,40 @@
         "packages/openclinxr-verification/**",
         "packages/openclinxr/stations/**",
         "tools/spine/**"
+      ],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "useLiteralKeys": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/openclinxr/xr-pose/src/actor-floor-composition.test.ts",
+        "packages/openclinxr/xr-pose/src/clinical-idle-posture-crossfade.test.ts",
+        "packages/openclinxr/xr-pose/src/clinical-idle-posture-maps.ts",
+        "packages/openclinxr/xr-pose/src/clinical-idle-posture.ts",
+        "packages/openclinxr/xr-pose/src/hob-arm-flex.ts",
+        "packages/openclinxr/xr-pose/src/hob-body-align.ts",
+        "packages/openclinxr/xr-pose/src/hob-contact-metrics.ts",
+        "packages/openclinxr/xr-pose/src/hob-extremity-flex.ts",
+        "packages/openclinxr/xr-pose/src/hob-head-flex.ts",
+        "packages/openclinxr/xr-pose/src/no-arm-clamp-in-the-pose-path.test.ts",
+        "packages/openclinxr/xr-pose/src/seated-pose-mpfb2.ts",
+        "packages/openclinxr/xr-pose/src/seated-pose.ts",
+        "packages/openclinxr/xr-pose/src/shared-accessor-consumers-sample-referenced-rows.test.ts",
+        "packages/openclinxr/xr-pose/src/supine-articulated-contact.ts",
+        "packages/openclinxr/xr-pose/src/supine-deck-plant.ts",
+        "packages/openclinxr/xr-pose/src/supine-hand-rest.ts",
+        "packages/openclinxr/xr-pose/src/supine-legacy-incline.ts",
+        "packages/openclinxr/xr-pose/src/supine-per-rail.test.ts",
+        "packages/openclinxr/xr-pose/src/supine-plant-timing.ts",
+        "packages/openclinxr/xr-pose/src/supine-pose.ts",
+        "packages/openclinxr/xr-pose/src/supine-support-contact.test.ts",
+        "packages/openclinxr/xr-pose/src/supine-support-contact.ts",
+        "packages/openclinxr/xr-pose/src/the-posture-pass-applies-an-owned-bone-once.test.ts"
       ],
       "linter": {
         "rules": {
