@@ -510,6 +510,57 @@ def shoe_covers(cents, tri_normals, cloth_p, cloth_tri):
     return covered.reshape(len(cents), -1).all(1)
 
 
+def _above_clear(cents, cloth_p, cloth_t):
+    """True where no cloth surface lies above the centroid: a downward ray
+    from above the cloth reaches the triangle's height without hitting
+    cloth -- the line of sight from above passes through the opening."""
+    cents = np.asarray(cents, float)
+    org = cents.copy()
+    org[:, 1] = float(np.asarray(cloth_p, float)[:, 1].max()) + 0.10
+    mesh = trimesh.Trimesh(np.asarray(cloth_p, float), np.asarray(cloth_t), process=False)
+    inter = trimesh.ray.ray_pyembree.RayMeshIntersector(mesh)
+    dirs = np.tile([0.0, -1, 0], (len(cents), 1))
+    loc, ray, face = inter.intersects_location(org, dirs, multiple_hits=True)
+    first_y = np.full(len(cents), -np.inf)
+    if len(ray):
+        dy = loc[:, 1]
+        order = np.lexsort((-dy, ray))
+        ray_sorted, dy_sorted = ray[order], dy[order]
+        first = np.r_[True, ray_sorted[1:] != ray_sorted[:-1]]
+        first_y[ray_sorted[first]] = dy_sorted[first]
+    return first_y <= cents[:, 1] + 0.002
+
+
+def shoe_decision_covered(cents, tri_normals, cloth_p, cloth_t):
+    """Low-shoe draw decision (K4, reviews/K3 defect 1): covered (hidden)
+    iff the cone test covers the triangle AND it is not seen from above
+    THROUGH THE OPENING. Seen from above requires all of: no shoe above
+    the centroid (down-ray clear), the triangle facing mostly up
+    (normal.y > 0.5 -- a top surface, not a toe-front/side/heel wall), and
+    the centroid inside the same-side shoe footprint. The K3 override
+    needed only an upward-ray miss and normal.y > 0, which also drew
+    toe-front triangles beside the toe box (measured on K3 cloth refits:
+    ~300 such wall triangles per person, median normal.y 0.07-0.08, and
+    none with normal.y > 0.5)."""
+    cents = np.asarray(cents, float)
+    n = unit(np.asarray(tri_normals, float))
+    covered = shoe_covers(cents, n, cloth_p, cloth_t)
+    if not covered.any():
+        return covered
+    cloth_p = np.asarray(cloth_p, float)
+    inside = np.zeros(len(cents), bool)
+    for side in (False, True):
+        sel_p = cloth_p[:, 0] >= 0 if side else cloth_p[:, 0] < 0
+        if sel_p.sum() < 5:
+            continue
+        lo, hi = cloth_p[sel_p].min(0), cloth_p[sel_p].max(0)
+        sel_c = (cents[:, 0] >= 0) == side if side else cents[:, 0] < 0
+        inside |= sel_c & (cents[:, 0] >= lo[0]) & (cents[:, 0] <= hi[0]) \
+            & (cents[:, 2] >= lo[2]) & (cents[:, 2] <= hi[2])
+    seen_from_above = _above_clear(cents, cloth_p, cloth_t) & (n[:, 1] > 0.5) & inside
+    return covered & ~seen_from_above
+
+
 def hide_covered_skin(show, cents, tri_normals, cloth_p, cloth_tri, allowed):
     """Hide shown skin the cloth actually covers (cloth_covers), restricted
     to `allowed` triangles. Only tris near the cloth (its bounds inflated
@@ -1296,15 +1347,14 @@ def run(a) -> dict:
         near_shoe = foot_tri & np.all((cents >= lo_b) & (cents <= hi_b), axis=1)
         cand = np.flatnonzero(near_shoe)
         if len(cand):
-            covered = shoe_covers(cents[cand], tri_n[cand], cloth_p, cloth_t)
-            # K3: also drawn when the vertical ray up escapes the shoe
-            # (foot seen from above through the opening): rim-edge slope
-            # tris fail the cone test (every tilted ray strikes the rim)
-            # yet are the visible top of the foot at the opening edge.
-            up = np.tile([0.0, 1.0, 0.0], (len(cand), 1))
-            covered_above = cloth_covers(cents[cand], up, cloth_p, cloth_t)
-            seen_from_above = (~covered_above) & (tri_n[cand][:, 1] > 0)
-            covered = covered & ~seen_from_above
+            # K4 (reviews/K3 defect 1): drawn only when the cone test does
+            # not cover it, or it is seen from above through the opening
+            # (down-ray clear + mostly up-facing + inside the shoe
+            # footprint). The K3 vertical override (up-ray miss +
+            # normal.y > 0) also drew toe-front wall triangles beside the
+            # toe box; shoe_decision_covered is the one decision, also
+            # unit-tested directly on a tilted toe box.
+            covered = shoe_decision_covered(cents[cand], tri_n[cand], cloth_p, cloth_t)
             low_hidden = int((show[cand] & covered).sum())
             show[cand] = ~covered
             if DEBUG:

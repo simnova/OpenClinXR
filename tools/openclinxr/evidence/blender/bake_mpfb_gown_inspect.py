@@ -301,6 +301,34 @@ def _dilate_no_wrap(covered, steps=8):
     return out
 
 
+# K4 (reviews/K3 defect): head/jaw/eye/mouth deform groups whose polys'
+# texels are PROTECTED from the unbaked-black fill (authored black mouth,
+# nostril and eye texels stay exactly as they were). Module-level so tests
+# run _is_head_poly itself (K3's SkinTexelHolesTest only passed a
+# hand-built protected rectangle).
+HEAD_GROUPS = ("head", "jaw", "oris", "tongue", "eye", "orbicularis",
+               "levator", "risorius", "special", "temporalis", "oculi")
+
+
+def _is_head_poly(body, poly, group_names):
+    """True when the polygon's dominant vertex group (summed weights over
+    its vertices) is a head/jaw/eye/mouth group. `group_names` is the
+    body's lowercased vertex-group names. Pure over the fake/real body
+    shapes the caller passes (vertex_groups, data.vertices[].groups,
+    poly.vertices)."""
+    if not group_names:
+        return False
+    totals = {}
+    for vi in poly.vertices:
+        for entry in body.data.vertices[vi].groups:
+            if entry.group < len(group_names):
+                totals[group_names[entry.group]] = totals.get(group_names[entry.group], 0.0) + float(entry.weight)
+    if not totals:
+        return False
+    dominant = max(totals, key=totals.get)
+    return any(dominant.startswith(p) for p in HEAD_GROUPS)
+
+
 def _skin_texel_holes(px, covered, protected=None, dilation=8):
     """Black texels to fill: within `dilation` of UV coverage, black, and
     not in `protected`. K3 (reviews/K1 FIX 2): the K1 roll-dilation
@@ -371,33 +399,17 @@ def _restore_unbaked_skin_texels(body):
         raise RuntimeError("body mesh has no UV layer")
     covered = _np.zeros((h, w), dtype=bool)
     covered_head = _np.zeros((h, w), dtype=bool)
-    # K3: head/jaw-dominant polys (same dominant-group rule as
-    # _clip_hide_mask_off_head_jaw, widened to the eye/mouth groups):
-    # their texels are PROTECTED from the fill (mouth/nostril/eye stay
-    # authored black), while covered black on legs/torso is unbaked hole.
-    _head_groups = ("head", "jaw", "oris", "tongue", "eye", "orbicularis",
-                    "levator", "risorius", "special", "temporalis", "oculi")
+    # K3/K4: head/jaw-dominant polys (_is_head_poly, module-level): their
+    # texels are PROTECTED from the fill (mouth/nostril/eye stay authored
+    # black), while covered black on legs/torso is unbaked hole.
     _group_names = [g.name.lower() for g in body.vertex_groups] if body.vertex_groups else []
-
-    def _is_head_poly(poly):
-        if not _group_names:
-            return False
-        totals = {}
-        for vi in poly.vertices:
-            for entry in body.data.vertices[vi].groups:
-                if entry.group < len(_group_names):
-                    totals[_group_names[entry.group]] = totals.get(_group_names[entry.group], 0.0) + float(entry.weight)
-        if not totals:
-            return False
-        dominant = max(totals, key=totals.get)
-        return any(dominant.startswith(p) for p in _head_groups)
 
     # UVs are 0..1; rasterize in PIXEL space (a prior round mixed frames and
     # covered zero texels, silently filling nothing — fail closed on that).
     for poly in body.data.polygons:
         if poly.material_index not in skin_slots:
             continue
-        is_head = _is_head_poly(poly)
+        is_head = _is_head_poly(body, poly, _group_names)
         lu = _np.array([uv_layer.data[li].uv[:] for li in poly.loop_indices], dtype=_np.float64)
         lu[:, 0] *= w
         lu[:, 1] *= h
@@ -427,7 +439,15 @@ def _restore_unbaked_skin_texels(body):
     # atlas, and head-rasterized texels (mouth/nostril/eye) are never
     # filled; see _skin_texel_holes. `covered` stays the rasterized
     # coverage (the median ring samples it).
-    holes, black = _skin_texel_holes(px, covered, protected=covered_head, dilation=8)
+    # K4 (reviews/K3 defect): the integer-point head raster misses edge
+    # texels of thin head triangles (mouth/nostril/eye rims) that lie
+    # inside the triangle but outside the lattice-point raster; measured
+    # on the real legacy bake (Blender probe, k4-work): 42 black texels
+    # inside the texel-centre head raster were holes to fill, and
+    # dilating the protected raster by 4 texels (no-wrap) reduced that
+    # to 0 while holes fell 334456 -> 327771 on the probe masks. Protect
+    # the dilated raster, not the bare lattice raster.
+    holes, black = _skin_texel_holes(px, covered, protected=_dilate_no_wrap(covered_head, 4), dilation=8)
     hole_n = int(holes.sum())
     covered_n = int(covered.sum())
     print(

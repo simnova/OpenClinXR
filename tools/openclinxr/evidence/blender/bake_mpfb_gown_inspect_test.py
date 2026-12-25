@@ -72,6 +72,57 @@ class ClipHideMaskOffHeadJawTest(unittest.TestCase):
         self.assertEqual(removed, 0)
 
 
+class IsHeadPolyTest(unittest.TestCase):
+    """K4 (reviews/K3 check): _is_head_poly itself, on a fake body shaped
+    like the real one (vertex_groups + per-vertex group entries). K3's
+    SkinTexelHolesTest passed a hand-built protected rectangle and never
+    ran the classifier."""
+
+    def _body(self):
+        groups = [_Mat("head"), _Mat("spine01"), _Mat("oris01"), _Mat("eye.L"), _Mat("neck01")]
+        # verts: 0-2 head-dominant, 3-5 spine-dominant, 6-8 oris-dominant,
+        # 9-11 eye-dominant, 12-14 neck-dominant, 15-17 mixed (head wins on
+        # summed weights: 2 verts head 0.9 + 1 vert neck 1.0 -> head 1.8)
+        per_vert = [(0, 1.0)] * 3 + [(1, 1.0)] * 3 + [(2, 1.0)] * 3 + [(3, 1.0)] * 3 + [(4, 1.0)] * 3 \
+            + [(0, 0.9), (0, 0.9), (4, 1.0)]
+        body = types.SimpleNamespace(
+            vertex_groups=groups,
+            data=types.SimpleNamespace(
+                vertices=[types.SimpleNamespace(groups=[types.SimpleNamespace(group=g, weight=w)])
+                          for g, w in per_vert],
+                polygons=[types.SimpleNamespace(vertices=list(range(i, i + 3))) for i in range(0, 18, 3)],
+            ),
+        )
+        return body, [g.name.lower() for g in groups]
+
+    def test_head_oris_eye_polys_are_head_spine_neck_are_not(self):
+        body, names = self._body()
+        got = [bg._is_head_poly(body, p, names) for p in body.data.polygons]
+        self.assertEqual(got, [True, False, True, True, False, True])
+
+    def test_no_groups_is_false(self):
+        body, _ = self._body()
+        self.assertFalse(bg._is_head_poly(body, body.data.polygons[0], []))
+
+    def test_dilated_head_raster_protects_rim_texels(self):
+        # K4: a black texel just outside the lattice head raster (mouth
+        # rim) is protected once the raster is dilated by 4, while a far
+        # leg hole is still filled.
+        import numpy as np
+
+        px = np.zeros((24, 24, 4)); px[:, :, 3] = 1.0
+        covered = np.zeros((24, 24), bool); covered[9:16, 8:15] = True
+        px[covered] = (0.6, 0.4, 0.3, 1.0)
+        head = np.zeros((24, 24), bool); head[11:13, 11:13] = True
+        px[11, 13] = (0.0, 0.0, 0.0, 1.0)   # mouth rim texel just outside the raster
+        px[9, 8] = (0.0, 0.0, 0.0, 1.0)     # leg hole, far from head raster
+        bare, _ = bg._skin_texel_holes(px, covered, protected=head, dilation=8)
+        self.assertTrue(bare[11, 13], "undilated raster leaves the rim texel a hole (K3 defect)")
+        dilated, _ = bg._skin_texel_holes(px, covered, protected=bg._dilate_no_wrap(head, 4), dilation=8)
+        self.assertFalse(dilated[11, 13], "mouth rim texel protected by the 4px dilation")
+        self.assertTrue(dilated[9, 8], "leg hole still filled")
+
+
 class SkinTexelHolesTest(unittest.TestCase):
     """K3 (reviews/K1 FIX 2): texel dilation must not wrap round the atlas
     edge, and authored-black mouth/nostril/eye texels (protected =

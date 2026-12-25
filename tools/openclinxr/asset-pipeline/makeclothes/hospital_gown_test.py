@@ -163,6 +163,71 @@ class StitchTest(unittest.TestCase):
         nrm = np.cross(pos[tris[:, 1]] - pos[tris[:, 0]], pos[tris[:, 2]] - pos[tris[:, 0]])
         self.assertTrue(np.all((nrm * radial).sum(1) > 0))
 
+    def test_stitch_with_two_sleeves_leaves_neck_cuffs_and_hem(self):
+        # K4 (reviews/K3 check): StitchTest on a gown WITH TWO SLEEVES, not
+        # only a tube (neck + hem). The top is a torso tube plus two sleeve
+        # tubes (shoulder ends capped inside the torso, cuffs open); the
+        # stitch must consume only the near-axis hem loop and leave exactly
+        # four boundary components: neck, skirt hem, cuff L, cuff R.
+        def sleeve(side):
+            # tube along X from shoulder (inside torso) to cuff, axis y=1.15 z=0
+            rings, around, rad = 4, 16, 0.07
+            pos = []
+            for r in range(rings):
+                x = side * (0.10 + 0.24 * r / (rings - 1))
+                for k in range(around):
+                    a = 2 * np.pi * k / around
+                    pos.append((x, 1.15 + rad * np.cos(a), rad * np.sin(a)))
+            tris = []
+            for r in range(rings - 1):
+                for k in range(around):
+                    j = (k + 1) % around
+                    a0, b0 = r * around + k, r * around + j
+                    tris.append((a0, b0, b0 + around))
+                    tris.append((a0, b0 + around, a0 + around))
+            # cap the shoulder ring (inside the torso) with a fan
+            cen = len(pos)
+            pos.append((side * 0.10, 1.15, 0.0))
+            for k in range(around):
+                tris.append((cen, k, (k + 1) % around))
+            pos = np.array(pos); tris = np.array(tris)
+            # outward winding about the sleeve axis (cap faces the torso)
+            cen3 = pos[tris].mean(axis=1)
+            axis_pt = np.array([cen3[:, 0], np.full(len(cen3), 1.15), np.zeros(len(cen3))]).T
+            radial = cen3 - axis_pt; radial[:, 0] = 0.0
+            nrm = np.cross(pos[tris[:, 1]] - pos[tris[:, 0]], pos[tris[:, 2]] - pos[tris[:, 0]])
+            flip = (nrm * radial).sum(1) < 0
+            tris[flip] = tris[flip][:, [0, 2, 1]]
+            return pos, tris
+
+        top_pos, _, _, top_tris = tube(0.18, 0.95, 1.35, rings=5, around=24)
+        top_tris = top_tris[:, [0, 2, 1]]
+        parts = [(top_pos, top_tris)]
+        for side in (1, -1):
+            sp, st = sleeve(side)
+            parts.append((sp, st + sum(len(p) for p, _ in parts)))
+        top_pos = np.concatenate([p for p, _ in parts])
+        top_tris = np.concatenate([t for _, t in parts])
+        # the top alone has exactly neck + hem + 2 cuffs open (caps closed)
+        n0, comps0 = welded_single_edge_components(top_pos, top_tris)
+        self.assertEqual(len(comps0), 4, f"top alone: {len(comps0)} components ({[len(c) for c in comps0]})")
+        skirt_pos, _, _, skirt_tris = tube(0.19, 0.45, 0.90, rings=5, around=18)
+        skirt_tris = skirt_tris[:, [0, 2, 1]]
+        pos, tris = hg.stitch_gown_loops(top_pos, top_tris, skirt_pos, skirt_tris, (0.0, 0.0))
+        n_single, comps = welded_single_edge_components(pos, tris)
+        self.assertEqual(len(comps), 4,
+                         f"joined gown with sleeves: neck + hem + 2 cuffs only, got {len(comps)} "
+                         f"({[len(c) for c in comps]} verts, {n_single} single edges)")
+        cents = [(float(c[:, 0].mean()), float(c[:, 1].mean()), float(c[:, 2].mean())) for c in comps]
+        by_y = sorted(cents, key=lambda v: v[1])
+        self.assertAlmostEqual(by_y[0][1], 0.45, places=6)   # skirt hem
+        self.assertAlmostEqual(by_y[-1][1], 1.35, places=6)  # neck
+        cuffs = by_y[1:-1]
+        self.assertEqual(len(cuffs), 2)
+        for cx, cy, _cz in cuffs:
+            self.assertAlmostEqual(cy, 1.15, places=6)
+            self.assertGreater(abs(cx), 0.25)  # cuffs sit a shoulder-width out, not on the axis
+
 
 class OuterShellTrisTest(unittest.TestCase):
     """K3 (reviews/K1 FIX 1): a double-walled tube around a body cylinder

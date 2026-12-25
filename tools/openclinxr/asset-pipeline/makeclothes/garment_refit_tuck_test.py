@@ -260,6 +260,53 @@ class CoverageHideTest(unittest.TestCase):
         self.assertTrue(out[3], "disallowed segment (arm) is never hidden by coverage")
         self.assertEqual(hidden, 2)
 
+    def test_tilted_toe_box_shoe_decision(self):
+        # K4 (reviews/K3 defect 1): a TILTED toe box (the entry-point shoe
+        # above is axis-aligned, so a covered toe with a tilted normal was
+        # never tested). This case calls shoe_covers and
+        # shoe_decision_covered themselves:
+        # - toe-front tri beside the tilted toe box: cone-covered, its
+        #   vertical ray escapes beside the toe box, normal tilted
+        #   up-forward (y=0.20) -- the K3 override drew it; the strict
+        #   opening rule (seen from above = down-ray clear AND mostly
+        #   up-facing AND inside the footprint) keeps it hidden.
+        # - dorsum tri under the tilted toe box: cone-covered and blocked
+        #   from above -- hidden.
+        # - dorsum tri under the opening: cone escapes -- drawn.
+        def tilt_box(lo, hi, cen, deg):
+            p, t = _box(lo, hi, seg=4)
+            c = np.array(cen, float)
+            th = np.radians(deg)
+            rot = np.array([[1, 0, 0], [0, np.cos(th), -np.sin(th)], [0, np.sin(th), np.cos(th)]])
+            return (p - c) @ rot.T + c, t
+
+        parts = [_box((0.045, 0.0, -0.045), (0.175, 0.008, 0.245), seg=4),
+                 tilt_box((0.045, 0.055, 0.13), (0.175, 0.07, 0.20), (0.11, 0.0625, 0.165), -35),
+                 _box((0.045, 0.008, 0.23), (0.175, 0.12, 0.245), seg=4),
+                 _box((0.045, 0.008, -0.03), (0.06, 0.09, 0.13), seg=4),
+                 _box((0.16, 0.008, -0.03), (0.175, 0.09, 0.13), seg=4),
+                 _box((0.045, 0.008, 0.13), (0.06, 0.09, 0.23), seg=4),
+                 _box((0.16, 0.008, 0.13), (0.175, 0.09, 0.23), seg=4),
+                 _box((0.045, 0.008, -0.045), (0.175, 0.09, -0.03), seg=4)]
+        cloth_p = np.concatenate([p for p, _ in parts])
+        cloth_t = np.concatenate([t + sum(len(x) for x, _ in parts[:i]) for i, (_, t) in enumerate(parts)])
+        cents = np.array([
+            [0.11, 0.025, 0.220],   # toe-front beside the tilted toe box
+            [0.11, 0.045, 0.160],   # dorsum under the tilted toe box
+            [0.11, 0.060, -0.020],  # dorsum under the opening
+        ])
+        normals = gr.unit(np.array([[0, 0.20, 0.98], [0, 0.75, 0.66], [0.0, 1, 0]]))
+        cone = gr.shoe_covers(cents, normals, cloth_p, cloth_t)
+        up_covered = gr.cloth_covers(cents, np.tile([0.0, 1, 0], (3, 1)), cloth_p, cloth_t)
+        self.assertTrue(cone[0], "toe-front tri is cone-covered by the tilted toe box")
+        self.assertFalse(up_covered[0], "its vertical ray escapes beside the toe box (the K3 defect shape)")
+        self.assertTrue(cone[1], "dorsum under the tilted toe box is cone-covered")
+        self.assertFalse(cone[2], "dorsum under the opening escapes the cone")
+        decision = gr.shoe_decision_covered(cents, normals, cloth_p, cloth_t)
+        self.assertTrue(decision[0], "toe-front tri beside the toe box must stay hidden (not seen through the opening)")
+        self.assertTrue(decision[1], "dorsum under the tilted toe box must stay hidden")
+        self.assertFalse(decision[2], "dorsum seen through the opening must be drawn")
+
     def test_low_shoe_mesh_names(self):
         self.assertTrue(gr.is_low_shoe_mesh("makeclothes_library_footwear_toigo_mj_cloth_shoes_mpfb_x_mesh"))
         self.assertTrue(gr.is_low_shoe_mesh("makeclothes_library_footwear_toigo_flats_mpfb_x_mesh"))
