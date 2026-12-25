@@ -449,6 +449,7 @@ LOW_SHOE_TOKENS = ("cloth_shoes", "toigo_flats")
 # distance: sole->sole and dorsum->toe-box hits are millimetres; the
 # gown panel stands up to ~0.1 m off the thigh at the flare.
 COVER_M = 0.12
+SHOE_GAP_M = 0.008
 
 
 def is_low_shoe_mesh(name):
@@ -480,6 +481,33 @@ def cloth_covers(cents, tri_normals, cloth_p, cloth_tri):
         first = np.r_[True, ray_sorted[1:] != ray_sorted[:-1]] if len(ray_sorted) else np.zeros(0, bool)
         covered[ray_sorted[first]] = dist_sorted[first] <= COVER_M
     return covered
+
+
+def shoe_covers(cents, tri_normals, cloth_p, cloth_tri):
+    """Shoe coverage for the foot decision: covered iff EVERY ray of the
+    outward cone (garment_finish.cone, 70 deg) hits the shoe within
+    COVER_M -- i.e. no line of sight from the skin escapes the shoe
+    through the opening. Against the shoe ONLY (skin_to_draw's cone
+    also strikes the ankle/trousers/body and hides the dorsum).
+    Dorsum edge tris whose normal tilts into the rim still escape
+    upward through the opening and stay drawn; toe/sole/side skin
+    under shoe material has no escape and is covered."""
+    cents = np.asarray(cents, float)
+    n = unit(np.asarray(tri_normals, float))
+    org = cents + 0.0005 * n
+    dirs = cone(n)
+    mesh = trimesh.Trimesh(np.asarray(cloth_p, float), np.asarray(cloth_tri), process=False)
+    inter = trimesh.ray.ray_pyembree.RayMeshIntersector(mesh)
+    org_rep = np.repeat(org, dirs.shape[1], 0)
+    loc, ray, face = inter.intersects_location(org_rep, dirs.reshape(-1, 3), multiple_hits=True)
+    covered = np.zeros(len(cents) * dirs.shape[1], bool)
+    if len(ray):
+        dist = np.linalg.norm(loc - org_rep[ray], axis=1)
+        order = np.lexsort((dist, ray))
+        ray_sorted, dist_sorted = ray[order], dist[order]
+        first = np.r_[True, ray_sorted[1:] != ray_sorted[:-1]] if len(ray_sorted) else np.zeros(0, bool)
+        covered[ray_sorted[first]] = dist_sorted[first] <= COVER_M
+    return covered.reshape(len(cents), -1).all(1)
 
 
 def hide_covered_skin(show, cents, tri_normals, cloth_p, cloth_tri, allowed):
@@ -516,12 +544,16 @@ def expand_low_shoe(g: Surface, body: Surface):
     # blocks the vertex and takes it the rest of the way out.
     for _ in range(3):
         _, bn, d, _, _ = near(p0, body.p[body.tri])
-        need = np.clip(GAP_M - d, 0, 0.02)
+        # 8mm (not the 4mm garment GAP): the cloth shoe is coarse
+        # (556 verts, ~20mm edges), so its chords sag ~1-2mm inside the
+        # expanded vertex ring; measured M67 cloth pokes (64 drawn foot
+        # tris outside the shell at 4mm) clear at 8mm.
+        need = np.clip(SHOE_GAP_M - d, 0, 0.025)
         need = np.where(p0[:, 1] > 0.0015, need, 0)
         h = need.copy()
         for _ in range(8):
             h = g.mean(h[:, None])[:, 0]
-            h = np.clip(np.maximum(h, need), 0, 0.02)
+            h = np.clip(np.maximum(h, need), 0, 0.025)
         p0 = p0 + h[:, None] * bn
     g.p = p0[g.id]
     return float(np.linalg.norm(p0 - start, axis=1).max()) if len(p0) else 0.0
@@ -1149,7 +1181,15 @@ def run(a) -> dict:
             acc = doc["accessors"][q["attributes"]["POSITION"]]
             acc["min"], acc["max"] = [np.float32(sg.p).min(0).tolist(), np.float32(sg.p).max(0).tolist()]
     name = lambda p: doc["materials"][p["material"]].get("name", "")  # noqa: E731
-    prims = [p for p in body["primitives"] if "hidden_foot" not in name(p)]
+    # K3: include the bake's hidden_foot prims in the draw decision. They
+    # were excluded (foot tris could never be resurrected), but most of
+    # the dorsum lives there (measured F41 bake: 11,600 of 17,029 foot
+    # tris) -- a foot drawn through an open shoe top has to come from
+    # that prim. move_triangles splits a separate-stream prim by
+    # material (shown tris -> skin material prim sharing the stream,
+    # hidden tris -> a copy), so including them is safe; boots still
+    # force was=False there via the boot override below.
+    prims = list(body["primitives"])
     pick = Surface(doc, bytes(out), prims, len(joints))
     was = np.concatenate([np.full(len(t), "_hidden_" not in name(p)) for p, t in zip(prims, pick.tris)])
     # shoes read back from `out` so the expansion above is what skin_to_draw sees
@@ -1188,9 +1228,20 @@ def run(a) -> dict:
         near_shoe = foot_tri & np.all((cents >= lo_b) & (cents <= hi_b), axis=1)
         cand = np.flatnonzero(near_shoe)
         if len(cand):
-            covered = cloth_covers(cents[cand], tri_n[cand], cloth_p, cloth_t)
+            covered = shoe_covers(cents[cand], tri_n[cand], cloth_p, cloth_t)
+            # K3: also drawn when the vertical ray up escapes the shoe
+            # (foot seen from above through the opening): rim-edge slope
+            # tris fail the cone test (every tilted ray strikes the rim)
+            # yet are the visible top of the foot at the opening edge.
+            up = np.tile([0.0, 1.0, 0.0], (len(cand), 1))
+            covered_above = cloth_covers(cents[cand], up, cloth_p, cloth_t)
+            seen_from_above = (~covered_above) & (tri_n[cand][:, 1] > 0)
+            covered = covered & ~seen_from_above
             low_hidden = int((show[cand] & covered).sum())
             show[cand] = ~covered
+            if DEBUG:
+                print(f"      low-shoe decision: cand={len(cand)} covered={int(covered.sum())} "
+                      f"foot_tri={int(foot_tri.sum())} near_shoe={int(near_shoe.sum())}", flush=True)
     # K3 gown coverage (reviews/K1 FIX 3): same test against the gown,
     # TORSO AND LEGS ONLY -- never arms or hands, so a forearm/hand in
     # front of the thigh (outside the cloth, its normal ray misses the gown)
