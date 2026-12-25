@@ -663,9 +663,33 @@ describe("compileRecipeGraph supplied person (G1)", () => {
     expect(upper.choices ?? []).not.toContain("crudelabcoatopen");
     expect(upper.choiceLabels?.["crudegown"]).toBe("Long dress");
     const shoe = mpfb.params.find((p) => p.dest === "shoe_mhclo")!;
-    expect(shoe.choices ?? []).not.toContain("toigo_flats");
+    // K1-2: flats pass under the new low-shoe rule (no drawn skin inside the
+    // closed shoe; see the garment table row) and are offered again. Boots
+    // still fail their clearance and stay unoffered.
+    expect(shoe.choices ?? []).toContain("toigo_flats");
+    expect(shoe.choices ?? []).toContain("toigo_mj_cloth_shoes");
+    expect(shoe.choices ?? []).not.toContain("culturalibre_male_boots");
     const lower = mpfb.params.find((p) => p.dest === "lower_mhclo")!;
     expect(lower.choices ?? []).not.toContain("cargo_pants");
+  });
+
+  it("physician route is off the page: lab coats never offered, bake carries actor-role physician so the materializer adds the coat over scrubs (K1, reviews/J1 FIX 2)", { timeout: 60000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-physician-"));
+    const scenario = g1Scenario();
+    const actor = (scenario["actors"] as Array<Record<string, unknown>>)[0]!;
+    actor["role"] = "physician";
+    const graph = await compileRecipeGraph(G1_ID, { runDir, scenario });
+    const mpfb = graph.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "mpfb_bake")!;
+    // The coat is not a garment choice on any role: it is added by the bake
+    // itself when --actor-role physician (materializer physician route over
+    // the clinician scrub shirt), never picked as an upper garment.
+    const upper = mpfb.params.find((p) => p.dest === "upper_mhclo")!;
+    expect(upper.choices ?? []).not.toContain("male_crude_labcoatop");
+    expect(upper.choices ?? []).not.toContain("crudelabcoatopen");
+    expect(upper.choices ?? []).toContain("Scrub_Shirt");
+    const at = mpfb.command.indexOf("--actor-role");
+    expect(at, "mpfb_bake command carries --actor-role").toBeGreaterThanOrEqual(0);
+    expect(mpfb.command[at + 1]).toBe("physician");
   });
 
   it("eye, bind-check and LOD step arguments on the saved-case route (G2-5g)", { timeout: 60000 }, async () => {
