@@ -122,6 +122,20 @@ class CatalogueOverFile(unittest.TestCase):
         self.assertEqual(licence_permissiveness_rank("AGPL3"), 1)
         self.assertEqual(licence_permissiveness_rank("Fancy Custom Licence 9 (all rights reserved)"), 0)
 
+    def test_ranks_f2c_exact_bar(self):
+        # F2c-3: exactly CC0, CC-BY (any version), MIT and public domain clear
+        # the bar; NC/SA/ND variants, GPL and unknowns do not.
+        for token in ("# license CC0", "# license CC-0", "MIT", "MIT License",
+                      "# license public domain", "# Cortu Johnstone - CC0"):
+            self.assertGreaterEqual(licence_permissiveness_rank(token), 2, token)
+        for token in ("CC-BY 3.0", "CC_by", "# license: CC-BY"):
+            self.assertEqual(licence_permissiveness_rank(token), 2, token)
+        for token in ("# license CC-BY-SA 4.0", "# license CC-BY-NC",
+                      "# license CC BY-NC-SA 4.0", "# license CC-BY-ND 4.0",
+                      "# license GPLv3", "# license Apache-2.0",
+                      "# license All rights reserved"):
+            self.assertLess(licence_permissiveness_rank(token), 2, token)
+
     def test_stricter_catalogue_loses_listed_by_over_file_cc0(self):
         # Rank 2 (catalogue CC-BY) <= rank 3 (file CC0): the file governs, no override.
         packs = {"testpack01": entry("CC-BY")}

@@ -34,7 +34,7 @@ import {
   catalogueEntryForPack,
   packSlugFromPath,
 } from "./makehuman-catalogue.js";
-import { resolveLicencePrecedence } from "./licence-precedence.js";
+import { licencePermissivenessRank, resolveLicencePrecedence } from "./licence-precedence.js";
 import { planClothingConsume, runClothingConsume } from "@openclinxr/factory-stations";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -280,7 +280,10 @@ export function readMhcloLayering(mhcloPath: string): MhcloLayeringDirectives {
  * resolveLicencePrecedence, which governs over an explicit per-file copyleft
  * line for catalogue packs (2026-09-17 ruling). */
 export function isPermittedGarmentLicense(token: string): boolean {
-  return /cc0|cc-?0|cc-?by|public\s*domain/i.test(token) && !/agpl|gpl(?!\s*font)/i.test(token);
+  // F2c-3: the one bar lives in licence-precedence.ts — exactly CC0, plain
+  // CC-BY (any version), MIT and public domain clear it; NC/SA/ND variants,
+  // GPL/AGPL and unknowns do not.
+  return licencePermissivenessRank(token) >= 2;
 }
 
 /**
@@ -330,7 +333,7 @@ export function resolveGarmentLicense(
   } else {
     declared = license.token;
     filePermitted = isPermittedGarmentLicense(license.token);
-    fileAttribution = /cc[\s_-]*by/i.test(license.token);
+    fileAttribution = licencePermissivenessRank(license.token) === 2;
     if (!filePermitted) {
       fileRefusal = `explicit per-file licence "${declared}" is not CC0/CC-BY (copyleft or unknown refused)`;
     }

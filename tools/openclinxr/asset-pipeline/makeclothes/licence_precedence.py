@@ -46,13 +46,17 @@ def licence_permissiveness_rank(token):
     """Permissiveness rank for the more-permissive-wins comparison (redistribution
     freedom: CC0 imposes no conditions; CC-BY imposes attribution only; copyleft
     imposes source obligations; an unrecognised token imposes unknown obligations).
-    CC0 / public domain 3, CC-BY family 2, AGPL/GPL copyleft 1, unrecognised 0.
+    CC0 / public domain / MIT 3, plain CC-BY (any version) 2, refused variants
+    (CC-BY-SA/NC/ND, checked first) and AGPL/GPL copyleft 1, unrecognised 0.
     Silence has no rank — the callers treat it as "not a candidate", never a winner.
     """
     t = str(token).strip()
-    if re.search(r"cc\s*[-_ ]?0\b", t, re.I) or re.search(r"public\s+domain", t, re.I):
+    if re.search(r"cc[\s_-]*by[\s_-]*(?:sa|nc|nd)\b", t, re.I):
+        return 1
+    if (re.search(r"cc\s*[-_ ]?0\b", t, re.I) or re.search(r"public\s+domain", t, re.I)
+            or re.search(r"\bmit\b", t, re.I)):
         return 3
-    if re.search(r"cc[\s_-]*by", t, re.I):
+    if re.search(r"cc[\s_-]*by\b", t, re.I):
         return 2
     if re.search(r"agpl|gpl|copyleft", t, re.I):
         return 1

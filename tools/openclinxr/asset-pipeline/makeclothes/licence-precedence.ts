@@ -173,13 +173,19 @@ export function normaliseLicenceToken(token: string): string {
  * Permissiveness rank for the more-permissive-wins comparison (redistribution
  * freedom: CC0 imposes no conditions; CC-BY imposes attribution only; copyleft
  * imposes source obligations; an unrecognised token imposes unknown obligations).
- * CC0 / public domain 3, CC-BY family 2, AGPL/GPL copyleft 1, unrecognised 0.
- * Silence has no rank — the callers treat it as "not a candidate", never a winner.
+ * CC0 / public domain / MIT 3, plain CC-BY (any version) 2, refused variants
+ * and AGPL/GPL copyleft 1, unrecognised 0. Silence has no rank — the callers
+ * treat it as "not a candidate", never a winner.
+ *
+ * F2c-3 exact bar: CC-BY-SA, CC-BY-NC and CC-BY-ND are NOT plain CC-BY — the
+ * extra condition is checked before the plain CC-BY match, so they rank 1
+ * (below the >= 2 clearing bar) instead of inheriting CC-BY's 2.
  */
 export function licencePermissivenessRank(token: string): number {
   const t = token.trim();
-  if (/cc\s*[-_ ]?0\b/i.test(t) || /public\s+domain/i.test(t)) return 3;
-  if (/cc[\s_-]*by/i.test(t)) return 2;
+  if (/cc[\s_-]*by[\s_-]*(?:sa|nc|nd)\b/i.test(t)) return 1;
+  if (/cc\s*[-_ ]?0\b/i.test(t) || /public\s+domain/i.test(t) || /\bmit\b/i.test(t)) return 3;
+  if (/cc[\s_-]*by\b/i.test(t)) return 2;
   if (/agpl|gpl|copyleft/i.test(t)) return 1;
   return 0;
 }
