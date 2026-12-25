@@ -85,7 +85,10 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // ./recipe-graph, consumed outside the package by the recipe tools
   // (tools/openclinxr/recipe-graph/types.ts) for saved-case pick metadata.
   "@openclinxr/factory-station-core": 40,
-  "@openclinxr/factory-stations": 44,
+  // 44 -> 45 on 2026-12-24 (S1d): HAIR_LABELS published from the root,
+  // consumed outside the package by the recipe graph's strand-hair step
+  // (tools/openclinxr/recipe-graph/steps/strand-hair.ts colour choice labels).
+  "@openclinxr/factory-stations": 45,
   // 38 -> 41 on 2026-12-19 (U5): FacultyScenarioCaseDocument + Query/Variables
   // published from ./client, consumed outside the package by
   // @openclinxr/ui-route-shared's admin client (getFacultyScenarioCase).

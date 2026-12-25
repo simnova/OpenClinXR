@@ -6,10 +6,12 @@ import { factoryStationSchemas } from "@openclinxr/factory-station-core/catalog"
 import { buildActorPhenotypeExport } from "@openclinxr/scenario-fixtures/actor-phenotype-export";
 import { describe, expect, it } from "vitest";
 import { applyChoicesFrom, assertBindDests, choicesFromDisk, compileRecipeGraph, recordedArgvValues, resolveScenarioEquipment } from "./compile.js";
+import { HAIR_LABELS } from "@openclinxr/factory-stations";
 import { describeTool } from "./describe.js";
 import { equipmentGenerateStep } from "./steps/equipment-generate.js";
 import { mpfbBakeStep } from "./steps/mpfb-bake.js";
 import { roomChainStep } from "./steps/room-chain.js";
+import { strandHairColourLabels } from "./steps/strand-hair.js";
 
 const SCENARIO = "ob_headache_preeclampsia_triage_v1";
 /** The live recipe JSON may hold a UI edit; tests compile against none. */
@@ -576,5 +578,14 @@ describe("recordedArgvValues (shipped provenance argv)", () => {
     expect([...got.entries()]).toEqual([["pregnancy_weight", 1.3]]);
     // Counterweight: no sidecar -> nothing recorded, never a throw.
     expect(recordedArgvValues(step, desc, { stem: "absent" }).size).toBe(0);
+  });
+});
+
+describe("strandHairColourLabels (S1d: one label table, exported for the recipe graph)", () => {
+  it("derives hex->plain label from the package HAIR_LABELS (no second table)", () => {
+    expect(strandHairColourLabels).toEqual(
+      Object.fromEntries(HAIR_LABELS.colours.map((c) => [c.materialHex, c.label])),
+    );
+    expect(strandHairColourLabels["#ffd1a0"]).toBe("Light brown");
   });
 });

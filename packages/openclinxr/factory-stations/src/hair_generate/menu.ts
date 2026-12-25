@@ -4,11 +4,13 @@
  * description (paired with an explicit `color` override at run time), checked
  * against `generate.resolve_recipe` in the station tests.
  *
- * `offeredTo` is who a style is offered to BY DEFAULT in chooseHair; nothing is
- * forbidden — planHairGenerate accepts any menu style for any actor, and a
+ * `offeredTo` is who a style is offered to BY DEFAULT in chooseHair. A
  * styleId outside this menu is refused at plan time in plain words (never
- * silently replaced). A style that fails on a body group is marked in
- * `notOffered` with the reason instead of being tuned.
+ * silently replaced). A style that fails on a body group is marked in `notOffered`
+ * with the reason instead of being tuned, and planHairGenerate REFUSES such a
+ * style when the actor's age is given (S1d; without age only the head size
+ * measured at run decides child or adult). Styles merely absent from
+ * `offeredTo` remain explicitly requestable.
  *
  * Person groups: adult woman (adult-female), adult man (adult-male), girl,
  * boy, and older person. "Older person" is not a separate style group: at
@@ -60,7 +62,7 @@ export const CHILD_PONYTAIL_HIGH_REASON =
 export const HAIR_STYLE_MENU: readonly HairStyleMenuEntry[] = [
   {
     id: "straight-shoulder-side-part",
-    label: "Shoulder-length straight, side part",
+    label: "Shoulder length, side part",
     description: "shoulder-length straight hair with a side part",
     lengthClass: "shoulder",
     physics: true,
@@ -68,7 +70,7 @@ export const HAIR_STYLE_MENU: readonly HairStyleMenuEntry[] = [
   },
   {
     id: "straight-shoulder-centre-part",
-    label: "Shoulder-length straight, centre part",
+    label: "Shoulder length, centre part",
     description: "shoulder-length straight hair with a centre part",
     lengthClass: "shoulder",
     physics: true,
@@ -76,7 +78,7 @@ export const HAIR_STYLE_MENU: readonly HairStyleMenuEntry[] = [
   },
   {
     id: "straight-long-side-part",
-    label: "Long straight, side part",
+    label: "Long, side part",
     description: "long straight hair with a side part",
     lengthClass: "long",
     physics: true,
@@ -84,7 +86,7 @@ export const HAIR_STYLE_MENU: readonly HairStyleMenuEntry[] = [
   },
   {
     id: "straight-long-centre-part",
-    label: "Long straight, centre part",
+    label: "Long, centre part",
     description: "long straight hair with a centre part",
     lengthClass: "long",
     physics: true,
@@ -121,7 +123,7 @@ export const HAIR_STYLE_MENU: readonly HairStyleMenuEntry[] = [
     lengthClass: "long",
     physics: true,
     offeredTo: ["adult-female", "girl"],
-    notOffered: { girl: CHILD_PONYTAIL_HIGH_REASON },
+    notOffered: { girl: CHILD_PONYTAIL_HIGH_REASON, boy: CHILD_PONYTAIL_HIGH_REASON },
   },
   {
     id: "ponytail-mid",
@@ -145,7 +147,7 @@ export const HAIR_STYLE_MENU: readonly HairStyleMenuEntry[] = [
     description: "long straight hair in a high bun",
     lengthClass: "long",
     physics: true,
-    offeredTo: ["adult-female", "adult-male", "girl"],
+    offeredTo: ["adult-female", "adult-male", "girl", "boy"],
   },
   {
     id: "bun-mid",
@@ -170,7 +172,7 @@ export function hairStyleById(styleId: string): HairStyleMenuEntry | undefined {
 }
 
 /**
- * Hair colours: the ONE table (S1c). Each named colour carries two hexes:
+ * Hair colours: the ONE table (S1c; hue rule added in S1d). Each named colour carries:
  * - `nameHex`: the name colour — the sRGB a person should see (the target).
  * - `materialHex`: the material colour — the sRGB hex written into the
  *   strand-hair index entry, which the app reads as the hair albedo
@@ -199,6 +201,24 @@ export function hairStyleById(styleId: string): HairStyleMenuEntry | undefined {
  * hue hold there, absolute Lab distances do not — one table cannot match
  * two lighting gains at once.
  *
+ * S1d hue rule (supersedes dE-only fitting, which let blonde render olive,
+ * strawberry khaki and silver green while distances looked acceptable):
+ * rendered lit hair must keep the NAME colour's Lab hue angle within
+ * 8 degrees for coloured names (name chroma >= 5), grey/silver/white must
+ * render at chroma < 4, and where brightness cannot be reached the hue is
+ * kept and less brightness accepted — the blue channel is not driven toward
+ * zero; chroma is lowered instead. Materials were re-fit on the S1c curve
+ * (hue-ray targets: keep hue, accept less L, lower C where unreachable),
+ * then refined against S1d captures on the same head/style (store
+ * cleanup-2026-12-19/s1d; finals-measured.json): every coloured name
+ * renders within 3.2 degrees of name hue (front and profile), grey-family
+ * chroma <= 3.0, septuple L order holds in both views. Neutral materials
+ * are slightly blue-compensated (#dadfe2/#e8eef1/#f6fdff) to cancel the
+ * renderer's warm tint on neutral greys. Ginger/red materials were muted
+ * (higher G/B) so blue does not clamp toward zero; blonde reads golden,
+ * strawberry blonde light red-gold, platinum cream-hued at the reachable
+ * brightness (still far below its name L* on this head — stated in S1d).
+ *
  * `nameHex` values are the previous station/playbook hexes, except white:
  * raised from #d9d6d0 (whose lightness sits below platinum) to #f3f1ec so
  * the white > platinum order holds for the name colours themselves.
@@ -209,6 +229,8 @@ export function hairStyleById(styleId: string): HairStyleMenuEntry | undefined {
  */
 export type HairColour = {
   readonly name: string;
+  /** Plain-words label for admin/recipe lists ("Light brown"). */
+  readonly label: string;
   /** Name colour: what a person should see (target rendered sRGB hex). */
   readonly nameHex: string;
   /** Material colour: hex written to the strand-hair index (albedo). */
@@ -221,27 +243,41 @@ export type HairColour = {
 };
 
 export const HAIR_COLOURS: readonly HairColour[] = [
-  { name: "jet black", nameHex: "#0e0c0c", materialHex: "#4c4a4e", hex: "#4c4a4e", greyFamily: false, weight: 8 },
-  { name: "black", nameHex: "#1b1716", materialHex: "#666264", hex: "#666264", greyFamily: false, weight: 14 },
-  { name: "dark brown", nameHex: "#3b2a1e", materialHex: "#9d8572", hex: "#9d8572", greyFamily: false, weight: 18 },
-  { name: "chestnut", nameHex: "#5b3420", materialHex: "#ce9674", hex: "#ce9674", greyFamily: false, weight: 8 },
-  { name: "light brown", nameHex: "#8a6342", materialHex: "#ffd1a0", hex: "#ffd1a0", greyFamily: false, weight: 12 },
-  { name: "brown", nameHex: "#5a3a24", materialHex: "#cb9f7b", hex: "#cb9f7b", greyFamily: false, weight: 16 },
-  { name: "auburn", nameHex: "#6e2f1c", materialHex: "#eb8c69", hex: "#eb8c69", greyFamily: false, weight: 4 },
-  { name: "ginger", nameHex: "#a04a22", materialHex: "#ff9433", hex: "#ff9433", greyFamily: false, weight: 2 },
-  { name: "red", nameHex: "#8c2f1a", materialHex: "#ff7a46", hex: "#ff7a46", greyFamily: false, weight: 3 },
-  { name: "strawberry blonde", nameHex: "#c08a5e", materialHex: "#ffdb96", hex: "#ffdb96", greyFamily: false, weight: 3 },
-  { name: "platinum", nameHex: "#e2d7c1", materialHex: "#fff6e2", hex: "#fff6e2", greyFamily: false, weight: 2 },
-  { name: "blonde", nameHex: "#c9a66b", materialHex: "#ffef95", hex: "#ffef95", greyFamily: false, weight: 8 },
-  { name: "copper", nameHex: "#8a3b1e", materialHex: "#ff9157", hex: "#ff9157", greyFamily: false, weight: 3 },
-  { name: "grey", nameHex: "#8d8a86", materialHex: "#f3f3f8", hex: "#f3f3f8", greyFamily: true, weight: 50 },
-  { name: "gray", nameHex: "#8d8a86", materialHex: "#f3f3f8", hex: "#f3f3f8", greyFamily: true, weight: 0 },
-  { name: "silver", nameHex: "#b9b6b2", materialHex: "#f5fbf4", hex: "#f5fbf4", greyFamily: true, weight: 25 },
-  { name: "white", nameHex: "#f3f1ec", materialHex: "#ffffff", hex: "#ffffff", greyFamily: true, weight: 25 },
+  { name: "jet black", label: "Jet black", nameHex: "#0e0c0c", materialHex: "#4c4a4e", hex: "#4c4a4e", greyFamily: false, weight: 8 },
+  { name: "black", label: "Black", nameHex: "#1b1716", materialHex: "#666264", hex: "#666264", greyFamily: false, weight: 14 },
+  { name: "dark brown", label: "Dark brown", nameHex: "#3b2a1e", materialHex: "#9d8572", hex: "#9d8572", greyFamily: false, weight: 18 },
+  { name: "chestnut", label: "Chestnut", nameHex: "#5b3420", materialHex: "#ce9674", hex: "#ce9674", greyFamily: false, weight: 8 },
+  { name: "light brown", label: "Light brown", nameHex: "#8a6342", materialHex: "#ffd1a0", hex: "#ffd1a0", greyFamily: false, weight: 12 },
+  { name: "brown", label: "Brown", nameHex: "#5a3a24", materialHex: "#cb9f7b", hex: "#cb9f7b", greyFamily: false, weight: 16 },
+  { name: "auburn", label: "Auburn", nameHex: "#6e2f1c", materialHex: "#eb8c69", hex: "#eb8c69", greyFamily: false, weight: 4 },
+  { name: "ginger", label: "Ginger", nameHex: "#a04a22", materialHex: "#ffb38c", hex: "#ffb38c", greyFamily: false, weight: 2 },
+  { name: "red", label: "Red", nameHex: "#8c2f1a", materialHex: "#fd957a", hex: "#fd957a", greyFamily: false, weight: 3 },
+  { name: "strawberry blonde", label: "Strawberry blonde", nameHex: "#c08a5e", materialHex: "#ffc38a", hex: "#ffc38a", greyFamily: false, weight: 3 },
+  { name: "platinum", label: "Platinum", nameHex: "#e2d7c1", materialHex: "#faf6e1", hex: "#faf6e1", greyFamily: false, weight: 2 },
+  { name: "blonde", label: "Blonde", nameHex: "#c9a66b", materialHex: "#ffe9b5", hex: "#ffe9b5", greyFamily: false, weight: 8 },
+  { name: "copper", label: "Copper", nameHex: "#8a3b1e", materialHex: "#ff9157", hex: "#ff9157", greyFamily: false, weight: 3 },
+  { name: "grey", label: "Grey", nameHex: "#8d8a86", materialHex: "#dadfe2", hex: "#dadfe2", greyFamily: true, weight: 50 },
+  { name: "gray", label: "Gray", nameHex: "#8d8a86", materialHex: "#dadfe2", hex: "#dadfe2", greyFamily: true, weight: 0 },
+  { name: "silver", label: "Silver", nameHex: "#b9b6b2", materialHex: "#e8eef1", hex: "#e8eef1", greyFamily: true, weight: 25 },
+  { name: "white", label: "White", nameHex: "#f3f1ec", materialHex: "#f6fdff", hex: "#f6fdff", greyFamily: true, weight: 25 },
 ];
+
+/**
+ * The ONE plain-words label table for styles and colours (S1d), for the
+ * admin list and exported from the package root for the recipe graph
+ * (`tools/openclinxr/recipe-graph/steps/strand-hair.ts` derives its colour
+ * choice labels from this — no second table anywhere). Derived once from
+ * HAIR_STYLE_MENU / HAIR_COLOURS above, never hand-written twice.
+ */
+export const HAIR_LABELS = {
+  styles: HAIR_STYLE_MENU.map((entry) => ({ id: entry.id, label: entry.label })),
+  colours: HAIR_COLOURS.map((entry) => ({ name: entry.name, label: entry.label, materialHex: entry.materialHex })),
+};
 
 export type ResolvedHairColour = {
   readonly name: string | null;
+  /** Plain-words label for a named colour ("Light brown"); null for custom hex. */
+  readonly label: string | null;
   /** Material hex (back-compatible field name): what goes to the index. */
   readonly hex: string;
   /** Name colour target for a named colour; null for a custom #rrggbb. */
@@ -260,11 +296,11 @@ export type ResolvedHairColour = {
  */
 export function resolveHairColour(colour: string): ResolvedHairColour | null {
   const text = colour.trim().toLowerCase();
-  if (/^#[0-9a-f]{6}$/.test(text)) return { name: null, hex: text, nameHex: null, materialHex: text };
+  if (/^#[0-9a-f]{6}$/.test(text)) return { name: null, label: null, hex: text, nameHex: null, materialHex: text };
   const normalized = text.replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim();
   const found = HAIR_COLOURS.find((entry) => entry.name === normalized);
   return found
-    ? { name: found.name, hex: found.materialHex, nameHex: found.nameHex, materialHex: found.materialHex }
+    ? { name: found.name, label: found.label, hex: found.materialHex, nameHex: found.nameHex, materialHex: found.materialHex }
     : null;
 }
 

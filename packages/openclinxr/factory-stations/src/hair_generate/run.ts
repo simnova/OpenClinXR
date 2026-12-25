@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import { factoryStationSchemas } from "@openclinxr/factory-station-core/catalog";
 import { repoRoot } from "@openclinxr/factory-station-core/runner";
 import type { StationPlanResult, StationRunner } from "@openclinxr/factory-station-core/runner";
-import { hairStyleById, resolveHairColour } from "./menu.js";
+import { hairAudienceGroupFor, hairStyleById, resolveHairColour, type HairAudienceGroup } from "./menu.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -89,11 +89,38 @@ export function planHairGenerate(input: unknown): StationPlanResult {
   const outDir = String(value["outDir"]);
   const issues: string[] = [];
 
+  const age = value["age"] as number | undefined;
+  const sex = value["sex"] as "female" | "male" | undefined;
+  const ageGiven = age !== undefined;
+  const ageValid = ageGiven && Number.isFinite(age) && age >= 0;
+  if (ageGiven && !ageValid) {
+    issues.push(`age must be a nonnegative number, got ${String(age)}`);
+  }
   const style = hairStyleById(styleId);
   if (!style) {
     issues.push(
       `unknown styleId "${styleId}": expected one of the hair menu ids (see HAIR_STYLE_MENU in hair_generate/menu.ts)`,
     );
+  } else if (ageValid) {
+    // S1d: when age is given, refuse a style the menu withholds (notOffered)
+    // for this person, with the menu's plain reason verbatim. With sex too,
+    // the candidate group is that person's audience group; with age only,
+    // both groups of the age band are candidates (child vs adult is known,
+    // sex is not). Without age there is no age-based refusal here — only
+    // head size, measured by stage.py at run, decides child or adult.
+    const candidates: readonly HairAudienceGroup[] =
+      sex !== undefined
+        ? [hairAudienceGroupFor(age as number, sex)]
+        : (age as number) < 18
+          ? ["girl", "boy"]
+          : ["adult-female", "adult-male"];
+    for (const group of candidates) {
+      const reason = style.notOffered?.[group];
+      if (reason !== undefined) {
+        issues.push(reason);
+        break;
+      }
+    }
   }
   const resolvedColour = resolveHairColour(colour);
   if (!resolvedColour) {
@@ -139,6 +166,10 @@ export function planHairGenerate(input: unknown): StationPlanResult {
       colourMaterialHex: resolvedColour?.materialHex,
       colourNameHex: resolvedColour?.nameHex ?? null,
       colourName: resolvedColour?.name ?? null,
+      colourLabel: resolvedColour?.label ?? null,
+      age: ageGiven ? age : null,
+      sex: sex ?? null,
+      audienceGroup: ageValid && sex !== undefined ? hairAudienceGroupFor(age as number, sex) : null,
       seed,
       outDir: resolveInRepo(outDir),
       install: value["install"] === true,
@@ -277,6 +308,10 @@ export async function runHairGenerate(
       colourMaterialHex: plan["colourMaterialHex"],
       colourNameHex: plan["colourNameHex"],
       colourName: plan["colourName"],
+      colourLabel: plan["colourLabel"],
+      age: plan["age"],
+      sex: plan["sex"],
+      audienceGroup: plan["audienceGroup"],
       seed: plan["seed"],
       glbPath: glbAbs,
       outDir,

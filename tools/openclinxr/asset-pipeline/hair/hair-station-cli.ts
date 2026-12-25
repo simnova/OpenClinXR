@@ -14,6 +14,11 @@
  * HAIR_COLOURS in hair_generate/menu.ts, resolved to its measured material
  * colour, or a custom #rrggbb hex, which stays a material colour exactly as
  * given (not name-calibrated).
+ *
+ * --age <years> [--sex female|male] (S1d, optional): passed to the station;
+ * when age is given, a style the menu withholds for this person (e.g. a
+ * child's high ponytail) is refused with the menu's reason. Without age
+ * only head size, measured at run, decides child or adult.
  */
 import { planHairGenerate, runHairGenerate } from "@openclinxr/factory-stations";
 
@@ -30,10 +35,12 @@ async function main(): Promise<number> {
   const colour = flagValue(args, "--colour") ?? flagValue(args, "--color");
   const out = flagValue(args, "--out");
   const seedRaw = flagValue(args, "--seed");
+  const ageRaw = flagValue(args, "--age");
+  const sexRaw = flagValue(args, "--sex");
   if (!actorId || !glb || !styleId || !colour || !out || seedRaw === undefined) {
     process.stderr.write(
       "usage: hair-station-cli.ts --actor-id <id> --glb <path.glb> --style-id <menu-id> " +
-        "--colour <name|#rrggbb> --seed <int> --out <dir> [--install] [--plan]\n",
+        "--colour <name|#rrggbb> --seed <int> --out <dir> [--age <years> --sex <female|male>] [--install] [--plan]\n",
     );
     return 2;
   }
@@ -44,6 +51,8 @@ async function main(): Promise<number> {
     colour,
     seed: Number(seedRaw),
     outDir: out,
+    ...(ageRaw !== undefined ? { age: Number(ageRaw) } : {}),
+    ...(sexRaw !== undefined ? { sex: sexRaw } : {}),
     ...(args.includes("--install") ? { install: true } : {}),
   };
   if (args.includes("--plan")) {

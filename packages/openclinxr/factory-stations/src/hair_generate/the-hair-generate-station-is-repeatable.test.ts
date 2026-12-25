@@ -1,12 +1,15 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { factoryStationSchemas, productionStationIds } from "../catalog.js";
 import { stationRunners } from "../station-runners.js";
+import { HAIR_LABELS as PKG_HAIR_LABELS } from "../index.js";
 import {
+  CHILD_PONYTAIL_HIGH_REASON,
   HAIR_COLOURS,
+  HAIR_LABELS,
   HAIR_STYLE_MENU,
   chooseHair,
   hairAudienceGroupFor,
@@ -198,6 +201,79 @@ describe("hair_generate station (S1)", () => {
     expect(fracSeed.issues?.map((i) => i.message).join(" ")).toMatch(/seed/);
   });
 
+  it("(4b) S1d: plan() refuses a menu-withheld style when age is given, with the menu's plain reason; without age only head size (run) decides", () => {
+    const CHILD_PONY = { ...VALID, glbPath: CHILD_GLB, styleId: "ponytail-high" };
+    // Age given (child): refused with the menu's exact plain reason.
+    for (const extra of [{ age: 8, sex: "female" }, { age: 8 }, { age: 17, sex: "male" }, { age: 8, sex: "male" }] as const) {
+      const refused = planHairGenerate({ ...CHILD_PONY, ...extra });
+      const messages = refused.issues?.map((i) => i.message).join(" ") ?? "";
+      expect(messages, JSON.stringify(extra)).toContain(CHILD_PONYTAIL_HIGH_REASON);
+    }
+    // No age: no age-based refusal at plan time (head size decides at run).
+    expect(planHairGenerate(CHILD_PONY).issues).toBeUndefined();
+    expect(planHairGenerate({ ...CHILD_PONY, sex: "female" }).issues).toBeUndefined();
+    // Adults are not refused this style; ages 18+ pass, mid ponytail child passes.
+    expect(planHairGenerate({ ...CHILD_PONY, age: 30, sex: "female" }).issues).toBeUndefined();
+    expect(planHairGenerate({ ...CHILD_PONY, age: 18 }).issues).toBeUndefined();
+    expect(planHairGenerate({ ...VALID, glbPath: CHILD_GLB, styleId: "ponytail-mid", age: 8, sex: "female" }).issues).toBeUndefined();
+    expect(planHairGenerate({ ...VALID, glbPath: CHILD_GLB, styleId: "bun-high", age: 8, sex: "male" }).issues).toBeUndefined();
+    // Age/sex are station input fields; bad values are refused in plain words.
+    const withAge = factoryStationSchemas.hair_generate["~standard"].validate({ ...VALID, age: 8, sex: "female" });
+    expect(withAge.issues).toBeUndefined();
+    const json = factoryStationSchemas.hair_generate.jsonSchema.input({ target: "draft-2020-12" });
+    expect(json.properties).toHaveProperty("age");
+    expect(json.properties).toHaveProperty("sex");
+    expect(factoryStationSchemas.hair_generate["~standard"].validate({ ...VALID, sex: "other" }).issues).toBeDefined();
+    expect(planHairGenerate({ ...VALID, age: -1 }).issues?.map((i) => i.message).join(" ")).toMatch(/age/);
+    // run() refuses the same withheld plan without spawning.
+    return expect(runHairGenerate({ ...CHILD_PONY, age: 8, sex: "female" })).rejects.toThrow(/high ponytail tail fans/);
+  });
+
+  it("(4c) S1d: bun-high is offered to boys", () => {
+    const entry = HAIR_STYLE_MENU.find((e) => e.id === "bun-high");
+    expect(entry?.offeredTo).toContain("boy");
+    expect(entry?.notOffered?.boy).toBeUndefined();
+    expect(hairStylesOfferedTo("boy").map((e) => e.id)).toContain("bun-high");
+  });
+
+  it("(4d) S1d: one plain-words label table for styles and colours, exported from the package for the recipe graph", () => {
+    // The single table: derived from the menu entries (no second table).
+    expect(PKG_HAIR_LABELS).toBe(HAIR_LABELS);
+    expect(HAIR_LABELS.styles.map((s) => s.id)).toEqual(HAIR_STYLE_MENU.map((e) => e.id));
+    expect(HAIR_LABELS.styles.map((s) => s.label)).toEqual(HAIR_STYLE_MENU.map((e) => e.label));
+    expect(HAIR_LABELS.colours.map((c) => c.name)).toEqual(HAIR_COLOURS.map((c) => c.name));
+    expect(HAIR_LABELS.colours.map((c) => c.label)).toEqual(HAIR_COLOURS.map((c) => c.label));
+    // Plain words for the admin list (brief examples verbatim).
+    expect(HAIR_LABELS.styles.find((s) => s.id === "straight-shoulder-centre-part")?.label).toBe("Shoulder length, centre part");
+    expect(HAIR_LABELS.colours.find((c) => c.name === "light brown")?.label).toBe("Light brown");
+    for (const s of HAIR_LABELS.styles) expect(s.label, s.id).toMatch(/^[A-Z]/);
+    for (const c of HAIR_LABELS.colours) expect(c.label, c.name).toMatch(/^[A-Z]/);
+    // Plan carries the plain labels.
+    const ok = planHairGenerate({ ...VALID, colour: "dark brown" });
+    expect(ok.issues).toBeUndefined();
+    if (ok.issues === undefined) {
+      expect(ok.plan["label"]).toBe("Long, side part");
+      expect(ok.plan["colourLabel"]).toBe("Dark brown");
+    }
+  });
+
+  it("(4e) S1d: hair-station CLI passes --age/--sex through (--plan refusal with the menu reason)", () => {
+    const cli = path.join(REPO, "tools/openclinxr/asset-pipeline/hair/hair-station-cli.ts");
+    const base = [
+      "--actor-id", "child_a", "--glb", CHILD_GLB, "--style-id", "ponytail-high",
+      "--colour", "dark brown", "--seed", "7", "--out", "/tmp/s1d-hair-out", "--plan",
+    ];
+    const refused = spawnSync("pnpm", ["exec", "tsx", cli, ...base, "--age", "8", "--sex", "female"], {
+      cwd: REPO, encoding: "utf8", timeout: 180_000,
+    });
+    expect(refused.status, refused.stderr).toBe(2);
+    expect(refused.stdout).toContain(CHILD_PONYTAIL_HIGH_REASON);
+    const ok = spawnSync("pnpm", ["exec", "tsx", cli, ...base], { cwd: REPO, encoding: "utf8", timeout: 180_000 });
+    expect(ok.status, ok.stderr).toBe(0);
+    const planned = JSON.parse(ok.stdout.trim()) as { plan?: Record<string, unknown> };
+    expect(planned.plan?.["age"]).toBeNull();
+  }, 400_000);
+
   it("(5) plan() refuses an Anny child GLB with the ship-code reason", () => {
     expect(existsSync(path.join(REPO, ANNY_CHILD_GLB))).toBe(true);
     const refused = planHairGenerate({ ...VALID, glbPath: ANNY_CHILD_GLB, styleId: "short-tapered-crop" });
@@ -220,12 +296,13 @@ describe("hair_generate station (S1)", () => {
   it("(8) colour resolution: names give name+material hexes, custom hex stays material, nothing guessed", () => {
     expect(resolveHairColour("dark brown")).toEqual({
       name: "dark brown",
+      label: "Dark brown",
       hex: "#9d8572",
       nameHex: "#3b2a1e",
       materialHex: "#9d8572",
     });
-    expect(resolveHairColour("#3B2A1E")).toEqual({ name: null, hex: "#3b2a1e", nameHex: null, materialHex: "#3b2a1e" });
-    expect(resolveHairColour("grey")).toEqual({ name: "grey", hex: "#f3f3f8", nameHex: "#8d8a86", materialHex: "#f3f3f8" });
+    expect(resolveHairColour("#3B2A1E")).toEqual({ name: null, label: null, hex: "#3b2a1e", nameHex: null, materialHex: "#3b2a1e" });
+    expect(resolveHairColour("grey")).toEqual({ name: "grey", label: "Grey", hex: "#dadfe2", nameHex: "#8d8a86", materialHex: "#dadfe2" });
     expect(resolveHairColour("neon pink")).toBeNull();
     expect(resolveHairColour("#fff")).toBeNull();
     // every playbook natural colour is offered
@@ -313,6 +390,97 @@ describe("hair_generate station (S1)", () => {
     }
   });
 
+  it("(8d) S1d: predicted rendered hue/chroma rule — hue within 8 deg for coloured names, grey-family chroma under 4, blue channel not clamped toward zero", () => {
+    // Predicted rendered lit hair = per-channel interpolation of the S1c
+    // measured grey-ramp curve (front+profile lit30 means on the pedparent
+    // straight groom, store cleanup-2026-12-19/s1c/probes-measured.json),
+    // the same forward model as s1c/work/fit.py. Actual captures are the
+    // S1d proof; this pins the table so a hue-breaking material cannot land.
+    const GREY_IN = [0, 64, 96, 128, 160, 184, 208, 232, 255];
+    const CURVE = [
+      [0.73, 9.16, 23.78, 42.01, 62.89, 79.59, 96.55, 113.2, 128.44],
+      [0.86, 8.2, 21.67, 38.74, 58.4, 74.25, 90.52, 106.67, 121.64],
+      [0.86, 7.35, 19.83, 35.93, 54.55, 69.68, 85.32, 101.02, 115.71],
+    ];
+    const rgbOf = (hex: string): number[] => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+    const interp = (input: number, channel: number): number => {
+      const ys = CURVE[channel] as number[];
+      if (input <= (GREY_IN[0] as number)) return ys[0] as number;
+      for (let i = 0; i + 1 < GREY_IN.length; i += 1) {
+        const x0 = GREY_IN[i] as number;
+        const x1 = GREY_IN[i + 1] as number;
+        if (input <= x1) {
+          const t = (input - x0) / (x1 - x0);
+          return (ys[i] as number) * (1 - t) + (ys[i + 1] as number) * t;
+        }
+      }
+      return ys[ys.length - 1] as number;
+    };
+    const predictLit = (materialHex: string): number[] => {
+      const mat = rgbOf(materialHex);
+      return [0, 1, 2].map((c) => interp(mat[c] as number, c));
+    };
+    const rgbToLab = (rgb: readonly number[]): number[] => {
+      const lin = rgb.map((v) => {
+        const x = v / 255;
+        return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+      });
+      const xyz = [
+        (lin[0] as number) * 0.4124564 + (lin[1] as number) * 0.3575761 + (lin[2] as number) * 0.1804375,
+        (lin[0] as number) * 0.2126729 + (lin[1] as number) * 0.7151522 + (lin[2] as number) * 0.072175,
+        (lin[0] as number) * 0.0193339 + (lin[1] as number) * 0.119192 + (lin[2] as number) * 0.9503041,
+      ];
+      const white = [0.95047, 1.0, 1.08883];
+      const f = xyz.map((v, i) => {
+        const t = v / (white[i] as number);
+        return t > 0.008856 ? t ** (1 / 3) : 7.787 * t + 16 / 116;
+      });
+      return [116 * (f[1] as number) - 16, 500 * ((f[0] as number) - (f[1] as number)), 200 * ((f[1] as number) - (f[2] as number))];
+    };
+    const hueDeg = (lab: readonly number[]): number => ((Math.atan2(lab[2] as number, lab[1] as number) * 180) / Math.PI + 360) % 360;
+    const chroma = (lab: readonly number[]): number => Math.hypot(lab[1] as number, lab[2] as number);
+    const predicted = new Map<string, { rgb: number[]; lab: number[] }>();
+    for (const entry of HAIR_COLOURS) {
+      const rgb = predictLit(entry.materialHex);
+      predicted.set(entry.name, { rgb, lab: rgbToLab(rgb) });
+      const nameLab = rgbToLab(rgbOf(entry.nameHex));
+      const pred = predicted.get(entry.name) as { rgb: number[]; lab: number[] };
+      if (entry.greyFamily) {
+        expect(chroma(pred.lab), `${entry.name} predicted chroma`).toBeLessThan(4);
+      } else {
+        // Coloured names: meaningful hue needs name chroma >= 5 (jet black /
+        // black are near-neutral, C<3: their hue angle is noise, as in S1c).
+        if (chroma(nameLab) >= 5) {
+          const dh = Math.abs(((hueDeg(pred.lab) - hueDeg(nameLab) + 180) % 360) - 180);
+          expect(dh, `${entry.name} predicted hue diff ${dh.toFixed(1)}deg (pred ${hueDeg(pred.lab).toFixed(1)} vs name ${hueDeg(nameLab).toFixed(1)})`).toBeLessThanOrEqual(8);
+        }
+        // Blue channel must not be clamped toward zero: rendered blue at
+        // least 40% of the name colour's blue (lower chroma instead of
+        // driving blue to ~0 to chase brightness).
+        const nameB = (rgbOf(entry.nameHex)[2] as number);
+        if (nameB >= 20) {
+          expect(pred.rgb[2] as number, `${entry.name} predicted blue ${Math.round(pred.rgb[2] as number)} vs name blue ${nameB}`).toBeGreaterThanOrEqual(0.4 * nameB);
+        }
+      }
+    }
+    // Rendered septuple L order still strictly decreasing (S1c order).
+    const septuple = ["white", "platinum", "blonde", "light brown", "brown", "dark brown", "black"];
+    const septL = septuple.map((n) => (predicted.get(n)?.lab[0] as number));
+    for (let i = 0; i + 1 < septL.length; i += 1) {
+      expect(septL[i] as number, `predicted L ${septuple[i]} > ${septuple[i + 1]}`).toBeGreaterThan(septL[i + 1] as number);
+    }
+    // Pairwise predicted Lab distance >= 3 for non-alias names (gray = grey alias excluded).
+    const names = HAIR_COLOURS.filter((c) => c.name !== "gray").map((c) => c.name);
+    for (let i = 0; i < names.length; i += 1) {
+      for (let j = i + 1; j < names.length; j += 1) {
+        const a = predicted.get(names[i] as string)?.lab as number[];
+        const b = predicted.get(names[j] as string)?.lab as number[];
+        const dist = Math.hypot((a[0] as number) - (b[0] as number), (a[1] as number) - (b[1] as number), (a[2] as number) - (b[2] as number));
+        expect(dist, `predicted Lab ${names[i]} vs ${names[j]}`).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
   it("(9b) per-person menu: every group (incl. older person) is offered at least 7 styles", () => {
     expect(hairAudienceGroupFor(30, "female")).toBe("adult-female");
     expect(hairAudienceGroupFor(30, "male")).toBe("adult-male");
@@ -331,13 +499,16 @@ describe("hair_generate station (S1)", () => {
     for (const entry of HAIR_STYLE_MENU) {
       if (entry.id === "ponytail-high") {
         expect(entry.notOffered?.girl, entry.id).toMatch(/high ponytail/i);
-        expect(Object.keys(entry.notOffered ?? {})).toEqual(["girl"]);
+        expect(entry.notOffered?.boy, entry.id).toMatch(/high ponytail/i);
+        expect(Object.keys(entry.notOffered ?? {})).toEqual(["girl", "boy"]);
       } else {
         expect(entry.notOffered, entry.id).toBeUndefined();
       }
     }
     expect(hairStylesOfferedTo("girl").length).toBe(10);
-    expect(hairStylesOfferedTo("boy").length).toBe(9);
+    // S1d: bun-high is offered to boys (was adult man's minus bun-high with
+    // no reason recorded; child buns cover like adults per S1b captures).
+    expect(hairStylesOfferedTo("boy").length).toBe(10);
     // Default choice by seed never leaves the person's menu.
     for (const [age, sex] of [[30, "female"], [30, "male"], [8, "female"], [8, "male"], [70, "female"], [70, "male"]] as const) {
       const offered = new Set(hairStylesOfferedTo(hairAudienceGroupFor(age, sex)).map((e) => e.id));

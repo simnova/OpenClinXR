@@ -295,6 +295,8 @@ export const factoryStationSchemas: Record<ProductionStationId, FactoryStationSc
     styleId: { type: "string", required: true, description: "hair style menu id; unknown ids are refused at plan time" },
     colour: { type: "string", required: true, description: "playbook colour name or #rrggbb hex" },
     seed: { type: "number", required: true, description: "nonnegative integer seed (checked at plan time)" },
+    age: { type: "number", required: false, description: "actor age in years; when given, a style the menu withholds for this person is refused at plan time (without age only head size decides child/adult at run)" },
+    sex: { type: "enum", values: ["female", "male"], required: false, description: "actor sex presentation; with age it picks the menu audience group (female|male)" },
     outDir: { type: "string", required: true, description: "groom output dir (hair.cxrhair, manifest.json, strand-hair.json)" },
     install: { type: "boolean", required: false, description: "also write the groom beside the GLB and update strand-hair.json there" },
   }),

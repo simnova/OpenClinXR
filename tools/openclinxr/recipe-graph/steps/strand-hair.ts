@@ -1,4 +1,16 @@
+import { HAIR_LABELS } from "@openclinxr/factory-stations";
 import type { RecipeStepDef } from "../types.js";
+
+/**
+ * Plain-words colour labels for this step's colour choices, keyed by the
+ * material hex values choicesFrom collects from strand-hair.json. Derived
+ * from the one label table in hair_generate/menu.ts (HAIR_LABELS, exported
+ * by @openclinxr/factory-stations) — no second table here. A collected hex
+ * with no entry simply has no plain label.
+ */
+export const strandHairColourLabels: Readonly<Record<string, string>> = Object.fromEntries(
+  HAIR_LABELS.colours.map((c) => [c.materialHex, c.label]),
+);
 
 /**
  * Strand hair: finishes one hairbox groom onto the actor. The GLB is only
