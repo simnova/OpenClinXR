@@ -457,32 +457,29 @@ def is_low_shoe_mesh(name):
 
 
 def cloth_covers(cents, tri_normals, cloth_p, cloth_tri):
-    """Per-triangle coverage: every cone ray from the (offset) centroid
-    along the triangle normal hits the cloth within COVER_M. Bind pose.
+    """Per-triangle coverage: the ray from the (offset) centroid along the
+    triangle's own normal hits the cloth within COVER_M. Bind pose.
     Skin under a panel/toe-box/sole is covered; skin seen through an
-    opening, below a hem, or in front of the cloth is not (its cone
-    escapes), which is also what leaves the drawn margin under a rim."""
+    opening, below a hem, or in front of the cloth is not (its normal
+    ray misses the cloth). Single normal ray, not skin_to_draw's wide
+    cone: from a dorsum centimetres under a narrow shoe opening the
+    70-degree cone mostly strikes rim/toe-box/ankle, so the cone test
+    hides the very foot the opening shows (measured K3: cone coverage
+    left (b) insole share at 0.54-0.73 after the hull hide was removed)."""
     cents = np.asarray(cents, float)
     n = unit(np.asarray(tri_normals, float))
     org = cents + 0.0005 * n
-    dirs = cone(n)
     mesh = trimesh.Trimesh(np.asarray(cloth_p, float), np.asarray(cloth_tri), process=False)
     inter = trimesh.ray.ray_pyembree.RayMeshIntersector(mesh)
-    org_rep = np.repeat(org, dirs.shape[1], 0)
-    loc, ray, face = inter.intersects_location(
-        org_rep, dirs.reshape(-1, 3), multiple_hits=True)
-    covered = np.zeros(len(cents) * dirs.shape[1], bool)
+    loc, ray, face = inter.intersects_location(org, n, multiple_hits=True)
+    covered = np.zeros(len(cents), bool)
     if len(ray):
-        dist = np.linalg.norm(loc - org_rep[ray], axis=1)
-        # a ray whose FIRST hit is beyond COVER_M is not covered even if a
-        # later hit (far side of the cloth) is within it: keep the nearest
+        dist = np.linalg.norm(loc - org[ray], axis=1)
         order = np.lexsort((dist, ray))
         ray_sorted, dist_sorted = ray[order], dist[order]
         first = np.r_[True, ray_sorted[1:] != ray_sorted[:-1]] if len(ray_sorted) else np.zeros(0, bool)
-        covered[:] = False
-        hit_ray = ray_sorted[first]
-        covered[hit_ray] = dist_sorted[first] <= COVER_M
-    return covered.reshape(len(cents), -1).all(1)
+        covered[ray_sorted[first]] = dist_sorted[first] <= COVER_M
+    return covered
 
 
 def hide_covered_skin(show, cents, tri_normals, cloth_p, cloth_tri, allowed):
@@ -1176,11 +1173,27 @@ def run(a) -> dict:
         cloth_p = np.concatenate([s.p for s in low_surfaces])
         cloth_t = np.concatenate([s.tri + sum(len(x.p) for x in low_surfaces[:i])
                                   for i, s in enumerate(low_surfaces)])
-        show, low_hidden = hide_covered_skin(show, cents, tri_n, cloth_p, cloth_t,
-                                             np.ones(len(cents), bool))
+        # K3: for FOOT-segment triangles near a low shoe the coverage test
+        # is the decision, not just a hide: skin_to_draw's wide cone
+        # strikes rim/ankle from the dorsum and hides the foot the
+        # opening shows (measured (b) share 0.54-0.73 with hide-only).
+        # Drawn iff the shoe does not cover it along its normal: dorsum
+        # through the opening drawn, sole/toe/side under shoe material
+        # hidden. Non-foot skin near the shoe keeps its raycast decision.
+        foot_cols = [k for k, nm in enumerate(names)
+                     if re.match(r"foot|toe", doc["nodes"][joints[k]].get("name", "").lower())]
+        foot_tri = pick.w[:, foot_cols].sum(1)[pick.tri].mean(1) > 0.5 if foot_cols else np.zeros(len(cents), bool)
+        lo_b = cloth_p.min(0) - (COVER_M + 0.05)
+        hi_b = cloth_p.max(0) + (COVER_M + 0.05)
+        near_shoe = foot_tri & np.all((cents >= lo_b) & (cents <= hi_b), axis=1)
+        cand = np.flatnonzero(near_shoe)
+        if len(cand):
+            covered = cloth_covers(cents[cand], tri_n[cand], cloth_p, cloth_t)
+            low_hidden = int((show[cand] & covered).sum())
+            show[cand] = ~covered
     # K3 gown coverage (reviews/K1 FIX 3): same test against the gown,
     # TORSO AND LEGS ONLY -- never arms or hands, so a forearm/hand in
-    # front of the thigh (outside the cloth, its cone misses the gown)
+    # front of the thigh (outside the cloth, its normal ray misses the gown)
     # stays drawn, as does skin above the seam that the gown does not
     # cover. The K1 convex-hull hide removed both (hull fills the
     # sleeve-to-hem volume; its hemY+60mm band reached above the seam).
