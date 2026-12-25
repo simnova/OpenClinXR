@@ -37,7 +37,11 @@ export const LIBRARY_TABLE: readonly LibraryRow[] = [
   { meshMatch: "Scrub_Shirt", credit: "WojackOWL, Medical Scrubs Kit, CC-BY" },
   { meshMatch: "makeclothes_library_scrub_pants", credit: "WojackOWL, Medical Scrubs Kit, CC-BY" },
   { meshMatch: "makeclothes_library_gown" },
-  { meshMatch: "openclinxr_real_garment_hospital_gown_mpfb_", credit: "WojackOWL, Medical Scrubs Kit, CC-BY" },
+  // K6: the hospital gown is TWO library garments in one cloth — the
+  // WojackOWL scrub shirt (CC-BY, credit obligatory) over the Joel Palmius
+  // crudegown skirt (CC0 by row-54's own header; credited here though CC0
+  // obliges nothing, so the joined mesh never ships under one credit).
+  { meshMatch: "openclinxr_real_garment_hospital_gown_mpfb_", credit: "WojackOWL, Medical Scrubs Kit, CC-BY; Joel Palmius, crudegown, CC0" },
 ];
 
 // Fabric scans baked into cast garments by apply_garment_fabric_maps.py ship as images named

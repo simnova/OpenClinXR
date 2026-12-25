@@ -90,14 +90,16 @@ describe("garment table (J1-1)", () => {
     expect(Object.values(table)).not.toContain("toigo_flats");
   });
 
-  it("K4: poses tested are recorded beside the status in the one table", () => {
+  it("K4/K6: poses tested are recorded beside the status in the one table", () => {
     const gown = garmentRowForToken("hospital_gown")!;
+    // K6: standing is no longer claimed -- poses tested says lying only.
     expect(gown.posesTested).toContain("lying");
-    expect(gown.posesTested).toContain("seated");
-    expect(gown.posesTested).toContain("walking");
+    expect(gown.posesTested).not.toContain("standing");
+    expect(gown.posesTested).not.toContain("seated");
+    expect(gown.posesTested).not.toContain("walking");
     // The gown row states both K4 faults as the reason it is pose-gated.
-    expect(gown.offer).toContain("leg comes through the skirt");
-    expect(gown.offer).toContain("torn hem between the legs");
+    expect(gown.offer).toContain("leg through the skirt seated");
+    expect(gown.offer).toContain("torn hem walking");
     const flats = garmentRowForToken("toigo_flats")!;
     expect(flats.posesTested).toContain("walking");
     expect(flats.offer).toContain("red lining shows through the upper");

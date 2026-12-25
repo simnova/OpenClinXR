@@ -135,6 +135,75 @@ describe("the selected scene assets have cleared byte lineage", () => {
     }
   });
 
+  it("COUNTERWEIGHT (K6): a record that does not name the garment file does not clear the gown", async () => {
+    const crudegownRecord = await readFile(
+      path.join(
+        REPO,
+        "docs/openclinxr/asset-licence-records/row-54-makehuman-community-crude-gown-crudegown-mhclo-uuid-76284e50.json",
+      ),
+      "utf8",
+    );
+    const scrubRecord = await readFile(
+      path.join(
+        REPO,
+        "docs/openclinxr/asset-licence-records/row-16-makehuman-community-scrub-shirt-scrubshirt-mhclo-author-woja.json",
+      ),
+      "utf8",
+    );
+    // Row-18 describes Joel Palmius's female LAB COAT (crudelabcoatopen.mhclo):
+    // it contains "CC0" and "Joel Palmius" — K5's phrases — but never names
+    // crudegown.mhclo, so it must NOT clear a crudegown mesh any more.
+    const labCoatRecord = await readFile(
+      path.join(
+        REPO,
+        "docs/openclinxr/asset-licence-records/row-18-makehuman-community-crude-labcoat-female-clothes-page-uuid-b.json",
+      ),
+      "utf8",
+    );
+    const gownMesh = "makeclothes_library_gown_mpfb_someone_mesh";
+    const wrongRecord = assessSubcomponent({
+      meshName: gownMesh,
+      recordText: labCoatRecord,
+      declaredPublicRenderBlocks: [],
+    });
+    expect(wrongRecord.problems.map((problem) => problem.kind)).toContain(
+      "licence-record-text-does-not-match-citation",
+    );
+    const rightRecord = assessSubcomponent({
+      meshName: gownMesh,
+      recordText: crudegownRecord,
+      declaredPublicRenderBlocks: [],
+    });
+    expect(rightRecord.problems).toEqual([]);
+
+    // The joined hospital gown must satisfy BOTH records: scrub shirt (primary)
+    // and crudegown (additional). Either one missing/wrong is a finding.
+    const joinedMesh = "openclinxr_real_garment_hospital_gown_mpfb_someone_mesh";
+    const bothRight = assessSubcomponent({
+      meshName: joinedMesh,
+      recordText: scrubRecord,
+      additionalRecordTexts: [crudegownRecord],
+      declaredPublicRenderBlocks: [],
+    });
+    expect(bothRight.problems).toEqual([]);
+    const skirtWrong = assessSubcomponent({
+      meshName: joinedMesh,
+      recordText: scrubRecord,
+      additionalRecordTexts: [labCoatRecord],
+      declaredPublicRenderBlocks: [],
+    });
+    expect(skirtWrong.problems.map((problem) => problem.kind)).toContain(
+      "licence-record-text-does-not-match-citation",
+    );
+    const skirtAbsent = assessSubcomponent({
+      meshName: joinedMesh,
+      recordText: scrubRecord,
+      additionalRecordTexts: [null],
+      declaredPublicRenderBlocks: [],
+    });
+    expect(skirtAbsent.problems.map((problem) => problem.kind)).toContain("clip-licence-record-absent");
+  });
+
   it("COUNTERWEIGHT: a subcomponent not cleared for public render must be DECLARED, not silently carried", () => {
     // Undeclared: a finding. This is the clause that caught the cargo pants index-override, which
     // was shipping on the selected family member with no entry in the manifest at all.

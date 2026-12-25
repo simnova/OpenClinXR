@@ -155,6 +155,16 @@ export type SubcomponentClearance = {
   /** Ledger-derived record, or the literal "first-party" for geometry this repository generates. */
   licenceRecordPath: string;
   requiredRecordPhrases: string[];
+  /**
+   * K6: further ledger records a COMPOSITE mesh must also satisfy (the
+   * hospital gown is two library garments in one cloth: Scrub_Shirt top
+   * over crudegown skirt). Each must exist and literally contain every
+   * phrase in `additionalRequiredRecordPhrases` — including the garment
+   * file name (`crudegown.mhclo`), so a record describing some OTHER
+   * garment by the same author cannot clear this mesh.
+   */
+  additionalLicenceRecordPaths?: string[];
+  additionalRequiredRecordPhrases?: string[];
   rights: SubcomponentRights;
   /** Required, and non-empty, when `rights` is an operator override. Who decided, and when. */
   overrideAuthority?: string;
@@ -444,21 +454,31 @@ export const SUBCOMPONENT_CLEARANCE: readonly SubcomponentClearance[] = [
     component: "Hospital gown (WojackOWL Scrub_Shirt top over Joel Palmius crudegown skirt, hospital_gown.py)",
     licenceRecordPath:
       "docs/openclinxr/asset-licence-records/row-16-makehuman-community-scrub-shirt-scrubshirt-mhclo-author-woja.json",
-    requiredRecordPhrases: ["CC-BY", "WojackOWL"],
+    requiredRecordPhrases: ["CC-BY", "WojackOWL", "Scrub_Shirt.mhclo"],
+    // K6: the skirt garment must clear under its OWN record (row-54 names
+    // crudegown.mhclo), not under the scrub shirt's or the lab coat's.
+    additionalLicenceRecordPaths: [
+      "docs/openclinxr/asset-licence-records/row-54-makehuman-community-crude-gown-crudegown-mhclo-uuid-76284e50.json",
+    ],
+    additionalRequiredRecordPhrases: ["crudegown.mhclo", "CC0", "Joel Palmius", "76284e50"],
     rights: "cc-by",
-    attribution: "WojackOWL, Medical Scrubs Kit, CC-BY",
+    attribution: "WojackOWL, Medical Scrubs Kit, CC-BY; Joel Palmius, crudegown, CC0",
     redistributable: true,
     publicRenderCleared: true,
   },
   {
     // The crudegown library mesh itself (the Long dress choice, and the
     // gown_fit bake's host top): Joel Palmius, CC0 by its own .mhclo
-    // header -- the same author and crude series as row-18's lab coat.
+    // header (row-54, K6). K5 cited row-18 here -- Joel Palmius's female
+    // LAB COAT (crudelabcoatopen.mhclo), a different asset whose record
+    // still contains "CC0" and "Joel Palmius", so the old phrases passed
+    // a mesh they never described. The phrases now include the garment
+    // FILE name and uuid, which row-18's record does not contain.
     meshMatch: "makeclothes_library_gown",
     component: "Joel Palmius crudegown (makehuman-community-crude-gown)",
     licenceRecordPath:
-      "docs/openclinxr/asset-licence-records/row-18-makehuman-community-crude-labcoat-female-clothes-page-uuid-b.json",
-    requiredRecordPhrases: ["CC0", "Joel Palmius"],
+      "docs/openclinxr/asset-licence-records/row-54-makehuman-community-crude-gown-crudegown-mhclo-uuid-76284e50.json",
+    requiredRecordPhrases: ["crudegown.mhclo", "CC0", "Joel Palmius", "76284e50"],
     rights: "cc0",
     redistributable: true,
     publicRenderCleared: true,
@@ -499,6 +519,8 @@ export type SubcomponentAssessment = {
 export function assessSubcomponent(input: {
   meshName: string;
   recordText: string | null;
+  /** K6: texts of `clearance.additionalLicenceRecordPaths`, aligned by index (null = absent). */
+  additionalRecordTexts?: readonly (string | null)[];
   declaredPublicRenderBlocks: readonly string[];
   clearances?: readonly SubcomponentClearance[];
 }): SubcomponentAssessment {
@@ -530,6 +552,27 @@ export function assessSubcomponent(input: {
         });
       }
     }
+    // K6: composite meshes (two library garments in one cloth) must satisfy
+    // EVERY additional record too — absent record or a record that does not
+    // name this garment file is a finding, never a pass.
+    const additionalPaths = clearance.additionalLicenceRecordPaths ?? [];
+    additionalPaths.forEach((recordPath, index) => {
+      const text = input.additionalRecordTexts?.[index] ?? null;
+      if (text === null) {
+        problems.push({
+          kind: "clip-licence-record-absent",
+          detail: `${recordPath} does not exist, so ${clearance.component} rests on a citation to nothing.`,
+        });
+        return;
+      }
+      const missing = (clearance.additionalRequiredRecordPhrases ?? []).find((phrase) => !text.includes(phrase));
+      if (missing !== undefined) {
+        problems.push({
+          kind: "licence-record-text-does-not-match-citation",
+          detail: `${recordPath} no longer contains the cited phrase ${JSON.stringify(missing)} for ${clearance.component}.`,
+        });
+      }
+    });
   }
   if (clearance.rights === "operator_override" && !clearance.overrideAuthority?.trim()) {
     problems.push({
@@ -808,7 +851,21 @@ export async function auditSelectedSceneAssetLineage(options?: {
         }
         recordText = recordTextCache.get(candidate.licenceRecordPath) ?? null;
       }
-      const assessment = assessSubcomponent({ meshName, recordText, declaredPublicRenderBlocks: declaredBlocks });
+      // K6: composite meshes cite further records; fetch each through the same cache.
+      const additionalRecordTexts: Array<string | null> = [];
+      for (const recordPath of candidate?.additionalLicenceRecordPaths ?? []) {
+        if (!recordTextCache.has(recordPath)) {
+          const absolute = path.join(repoRoot, recordPath);
+          recordTextCache.set(recordPath, existsSync(absolute) ? await readFile(absolute, "utf8") : null);
+        }
+        additionalRecordTexts.push(recordTextCache.get(recordPath) ?? null);
+      }
+      const assessment = assessSubcomponent({
+        meshName,
+        recordText,
+        additionalRecordTexts,
+        declaredPublicRenderBlocks: declaredBlocks,
+      });
       for (const problem of assessment.problems) {
         findings.push({ kind: problem.kind, actorId: entry.actorId, assetPath: entry.assetPath, detail: problem.detail });
       }

@@ -87,8 +87,9 @@ export function garmentOfferable(token: string): boolean {
 }
 
 /**
- * K4 pose gate for the hospital gown (the ONE garment table row above
- * records why): the gown passes lying and standing and fails seated
+ * K4/K6 pose gate for the hospital gown (the ONE garment table row above
+ * records why): the gown is tested lying only (K6 withdrew the K4
+ * standing claim when the skirt became a lying hull) and fails seated
  * (leg through the skirt) and walking (torn hem), so it is offered only
  * when the patient LIES on a patient support. The support fact is the
  * case's existing authored placement (`actor.placement.supportSurface`,
