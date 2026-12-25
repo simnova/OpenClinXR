@@ -99,8 +99,8 @@ function tinyBytes(dynamics: number[], spacing = 0.012): ArrayBuffer {
   return buffer;
 }
 
-/** Actor with spine/neck/head bones, one mixed-weight skin triangle and card hair. */
-function buildAttachActor() {
+/** Actor with spine/neck/head bones, one mixed-weight skin triangle and (optionally) card hair. */
+function buildAttachActor(withCards = true) {
   const spine = new Bone();
   spine.name = "spine";
   const neck = new Bone();
@@ -146,7 +146,7 @@ function buildAttachActor() {
   cardGeometry.setIndex([0, 1, 2]);
   const cards = new SkinnedMesh(cardGeometry, new MeshBasicMaterial({ name: "fitted_hair_test" }));
   cards.bind(skeleton, new Matrix4());
-  actor.add(cards);
+  if (withCards) actor.add(cards);
   return { actor, skin, cards };
 }
 
@@ -185,6 +185,36 @@ describe("attachStrandHair legacy colour (S1b)", () => {
     expect(albedoOf("#e2d7c1")).toBe("e2d7c1");
     expect(albedoOf("#1b1716")).toBe("1b1716");
     expect(albedoOf("#a04a22")).toBe("a04a22");
+  });
+});
+
+describe("attachStrandHair without card hair (G2-2)", () => {
+  afterEach(() => {
+    delete (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame;
+  });
+
+  it("attaches strands to a body with no card hair, parented on the head bone", () => {
+    (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = () => 0;
+    const { actor, skin } = buildAttachActor(false);
+    const hair = attachStrandHair(actor, tinyBytes([1, 1]), attachment);
+    const headBone = skin.skeleton.bones.find((b) => b.name === "head");
+    expect(hair.object.parent).toBe(headBone);
+    expect(skin.visible).toBe(true);
+    hair.dispose();
+  });
+
+  it("still refuses a missing head bone, with its own message", () => {
+    (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = () => 0;
+    const { actor } = buildAttachActor(false);
+    expect(() => attachStrandHair(actor, tinyBytes([1, 1]), { ...attachment, headBone: "no-such-bone" }))
+      .toThrow(/no head bone "no-such-bone"/);
+  });
+
+  it("still refuses a malformed headLocalToBone matrix, with its own message", () => {
+    (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = () => 0;
+    const { actor } = buildAttachActor(false);
+    expect(() => attachStrandHair(actor, tinyBytes([1, 1]), { ...attachment, headLocalToBone: attachment.headLocalToBone.slice(0, 15) }))
+      .toThrow(/headLocalToBone needs 16 numbers/);
   });
 });
 
