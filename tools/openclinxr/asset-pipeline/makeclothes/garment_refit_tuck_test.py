@@ -54,10 +54,18 @@ class PosesKeyTest(unittest.TestCase):
         base.update(kw)
         return types.SimpleNamespace(**base)
 
+    def _neutral(self, doc, blob):
+        return gr.neutral_pose_matrices(doc, blob, doc["skins"][0], gr.DEFAULT_NEUTRAL_POSES)
+
+    def _assert_poses_equal(self, got, want):
+        self.assertEqual(len(got), len(want))
+        for g, w in zip(got, want):
+            self.assertTrue(np.allclose(g, w), f"pose matrices differ:\n{g}\nvs\n{w}")
+
     def test_no_flags_gives_neutral_poses(self):
         doc, blob = NeutralPosesTest()._synthetic()
         poses = gr.refit_poses(self._args(), doc, blob, doc["skins"][0], "person_x")
-        self.assertEqual(len(poses), 2)  # neutral rest + check
+        self._assert_poses_equal(poses, self._neutral(doc, blob))
 
     def test_missing_poses_key_falls_back_to_neutral(self):
         import tempfile as _tf
@@ -67,7 +75,28 @@ class PosesKeyTest(unittest.TestCase):
             poses_path = _P(tmp) / "poses.npz"
             np.savez(poses_path, other_actor=np.zeros((1, 2, 3, 4)))
             poses = gr.refit_poses(self._args(poses=poses_path), doc, blob, doc["skins"][0], "person_x")
-        self.assertEqual(len(poses), 2)  # neutral fallback, not a refusal
+        self._assert_poses_equal(poses, self._neutral(doc, blob))
+
+    def test_missing_poses_key_with_pose_fixture_refuses(self):
+        # J1-4a (reviews/F3c FIX 1): a --poses file with no entry for this actor
+        # plus a --pose-fixture must refuse again -- the fixture is keyed to a
+        # different cast npz, and silently writing a fixture refit while the
+        # log says "neutral fallback" hides the mismatch.
+        import json as _json
+        import tempfile as _tf
+        from pathlib import Path as _P
+        doc, blob = NeutralPosesTest()._synthetic()
+        with _tf.TemporaryDirectory() as tmp:
+            poses_path = _P(tmp) / "poses.npz"
+            np.savez(poses_path, other_actor=np.zeros((1, 2, 3, 4)))
+            fixture = _P(tmp) / "fixture.json"
+            fixture.write_text(_json.dumps({"actors": {"person_x.glb": [{"rotations": {}}]}}))
+            with self.assertRaises(SystemExit) as cm:
+                gr.refit_poses(self._args(poses=poses_path, pose_fixture=fixture),
+                               doc, blob, doc["skins"][0], "person_x")
+        msg = str(cm.exception)
+        self.assertIn("person_x", msg)
+        self.assertIn("--pose-fixture", msg)
 
     def test_stored_poses_key_wins_when_present(self):
         import tempfile as _tf
@@ -76,10 +105,14 @@ class PosesKeyTest(unittest.TestCase):
         with _tf.TemporaryDirectory() as tmp:
             poses_path = _P(tmp) / "poses.npz"
             stored = np.tile(np.eye(4)[None, :3], (1, 2, 1, 1))
+            stored[0, 0, 0, 3] = 0.25  # a distinctive stored matrix, not identity
+            stored[0, 1, 1, 3] = -0.5
             np.savez(poses_path, person_x=stored)
             poses = gr.refit_poses(self._args(poses=poses_path), doc, blob, doc["skins"][0], "person_x")
         self.assertEqual(len(poses), 2)  # bind identity + the one stored pose
         self.assertTrue(np.allclose(poses[0], np.eye(4)[None, :3].repeat(2, 0)))
+        self.assertTrue(np.allclose(poses[1], stored[0]),
+                        f"stored pose matrices lost:\n{poses[1]}\nvs\n{stored[0]}")
 
 
 class NeutralPosesTest(unittest.TestCase):
@@ -149,6 +182,33 @@ class NeutralPosesTest(unittest.TestCase):
             with self.assertRaises(SystemExit) as cm:
                 gr.neutral_pose_matrices(doc, blob, doc["skins"][0], bad)
             self.assertIn("not a unit quaternion", str(cm.exception))
+
+
+class FoldEaseClampTest(unittest.TestCase):
+    """J1-5 (reviews/G2 FIX): fold-ease blends the lift toward neighbours AFTER
+    the clearance loop; a vertex held at the layer floor must never be pulled
+    back inside the body by that blend -- the ease result is re-clamped to
+    the floor the clearance loop computed."""
+
+    def test_eased_vertex_stays_at_or_above_its_floor(self):
+        # one triangle, third vertex spiked 200 mm along +Z: the face turns
+        # past 60 degrees, so fold-ease pulls it toward its neighbours (both
+        # at 0). Its clearance floor is 150 mm (a layer demand), and the
+        # eased value must not fall below it.
+        p0 = np.array([[0.0, 0.0, 0.0], [0.1, 0.0, 0.0], [0.0, 0.1, 0.0]])
+        cloth = np.array([[0, 1, 2]])
+        normals = np.tile(np.array([0.0, 0.0, 1.0]), (3, 1))
+        adj = np.array([[0.0, 1.0, 1.0], [1.0, 0.0, 1.0], [1.0, 1.0, 0.0]])
+        deg = adj.sum(1, keepdims=True)
+
+        def mean(x):
+            return adj @ x / deg
+
+        h = np.array([0.0, 0.0, 0.20])
+        floor = np.array([-np.inf, -np.inf, 0.15])
+        out = gr.ease_folds(h.copy(), p0, normals, cloth, mean, floor)
+        self.assertTrue(np.all(out >= floor), f"eased lift under the floor: {out} < {floor}")
+        self.assertLess(out[2], 0.20, "the spike must actually be eased down")
 
 
 if __name__ == "__main__":

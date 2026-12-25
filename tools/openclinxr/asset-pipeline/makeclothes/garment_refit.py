@@ -624,6 +624,36 @@ def ramp(top, p, tri, slope, rounds=64):
     return top
 
 
+def ease_folds(h, p0, normals, cloth, mean, floor):
+    """Fold ease (as in tighten): a triangle the lift turned past 60 degrees or stretched past 2.5x is
+    smoothed toward its neighbours' lift until none is, so no demand spike tears the cloth. Moving
+    toward the neighbour mean -- not toward zero -- keeps a whole band that must lift (a waistband
+    clearing skin) at its level while removing the spike differential.
+
+    J1-5: the blend runs AFTER the clearance loop, so its result is re-clamped to that loop's floor:
+    a vertex held at the layer floor on a turned face must not be pulled back inside the body by
+    blending toward a lower neighbour (reviews/G2)."""
+    def _face(q):
+        return unit(np.cross(q[cloth[:, 1]] - q[cloth[:, 0]], q[cloth[:, 2]] - q[cloth[:, 0]]))
+
+    was_face = _face(p0)
+    base_edges = [np.linalg.norm(p0[cloth[:, j]] - p0[cloth[:, (j + 1) % 3]], axis=1) for j in range(3)]
+    for _ in range(12):
+        q = p0 + h[:, None] * normals
+        turned = (_face(q) * was_face).sum(1) < 0.5
+        stretched = np.zeros(len(cloth), bool)
+        for j in range(3):
+            stretched |= np.linalg.norm(q[cloth[:, j]] - q[cloth[:, (j + 1) % 3]], axis=1) > 2.5 * base_edges[j]
+        bad = turned | stretched
+        if not bad.any():
+            break
+        ease = np.zeros(len(p0), bool)
+        ease[cloth[bad].ravel()] = True
+        ease = mean(ease[:, None].astype(float))[:, 0] > 0
+        h[ease] = 0.5 * h[ease] + 0.5 * mean(h[:, None])[ease, 0]
+    return np.maximum(h, floor)
+
+
 def lift(g: Surface, body: Surface, group, layers, poses, skin_gap, shoes=(), boot=None, cap=None, segments=None):
     """Move each cloth vertex along the bind skin normal under it, by one smooth scalar field, until in every pose it lies gap outside
     its own limb's skin and LAYER_M outside every garment already fitted under it, and inside any other limb or shoe
@@ -742,28 +772,7 @@ def lift(g: Surface, body: Surface, group, layers, poses, skin_gap, shoes=(), bo
             h = np.where(lo > hi, lo, np.clip(h, floor, hi))
         if step < LIFT_DONE_M:
             break
-    # Fold ease (as in tighten): a triangle the lift turned past 60 degrees or stretched past 2.5x is
-    # smoothed toward its neighbours' lift until none is, so no demand spike tears the cloth. Moving
-    # toward the neighbour mean -- not toward zero -- keeps a whole band that must lift (a waistband
-    # clearing skin) at its level while removing the spike differential.
-    def _face(q):
-        return unit(np.cross(q[cloth[:, 1]] - q[cloth[:, 0]], q[cloth[:, 2]] - q[cloth[:, 0]]))
-
-    was_face = _face(p0)
-    base_edges = [np.linalg.norm(p0[cloth[:, j]] - p0[cloth[:, (j + 1) % 3]], axis=1) for j in range(3)]
-    for _ in range(12):
-        q = p0 + h[:, None] * N
-        turned = (_face(q) * was_face).sum(1) < 0.5
-        stretched = np.zeros(len(cloth), bool)
-        for j in range(3):
-            stretched |= np.linalg.norm(q[cloth[:, j]] - q[cloth[:, (j + 1) % 3]], axis=1) > 2.5 * base_edges[j]
-        bad = turned | stretched
-        if not bad.any():
-            break
-        ease = np.zeros(len(p0), bool)
-        ease[cloth[bad].ravel()] = True
-        ease = g.mean(ease[:, None].astype(float))[:, 0] > 0
-        h[ease] = 0.5 * h[ease] + 0.5 * g.mean(h[:, None])[ease, 0]
+    h = ease_folds(h, p0, N, cloth, g.mean, floor)
     g.p = (p0 + h[:, None] * N)[g.id]
     if DEBUG:
         for i, (B, _, _, m) in enumerate(prep):
@@ -874,6 +883,14 @@ def refit_poses(a, doc, blob, skin, key):
         stored = np.load(a.poses)
         if key in stored.files:
             poses = [np.eye(4)[None, :3].repeat(stored[key].shape[1], 0), *stored[key].astype(float)]
+        elif getattr(a, "pose_fixture", None):
+            # J1-4a: a pose fixture is keyed to a cast npz; with no entry for
+            # this actor the fixture would silently become the whole refit
+            # while the log claims a neutral fallback. Refuse again.
+            raise SystemExit(
+                f"refusing: --poses {a.poses} has no entry for {key!r} "
+                f"(keys: {', '.join(stored.files)}) but --pose-fixture was given; "
+                "pass the poses file for this actor, or omit --poses (neutral poses are the default)")
         else:
             print(f"REFIT_POSES neutral fallback: {a.poses} has no entry for {key!r} "
                   f"(keys: {', '.join(stored.files)})")
