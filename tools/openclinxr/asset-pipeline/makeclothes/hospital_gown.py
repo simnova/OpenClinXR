@@ -489,7 +489,7 @@ def outer_shell_tris(pos, tris, body_skin):
     return tris[keep]
 
 
-def smooth_skirt_weights(weights, tris, passes=8):
+def smooth_skirt_weights(weights, tris, passes=20):
     """K3 gown-walk fix: graph-smooth skirt skin weights over the skirt mesh.
 
     upper_segment_weights takes each vertex's weights from its NEAREST
@@ -517,6 +517,23 @@ def smooth_skirt_weights(weights, tris, passes=8):
         np.add.at(deg, e[:, 0], 1)
         np.add.at(deg, e[:, 1], 1)
         w = 0.5 * w + 0.5 * acc / np.maximum(deg, 1)[:, None]
+    return w / np.maximum(w.sum(1, keepdims=True), 1e-12)
+
+
+def pelvis_segment_weights(pos, body_skin, joint_names):
+    """K3 gown-walk: barycentric body weights from the nearest PELVIS/TORSO
+    triangle (pelvis/spine/chest-dominant skin only). Used at the skirt's
+    front/back centreline, where panel cloth bridges between the legs
+    from the hips -- weighting it to either thigh tears the panel in
+    stride (measured F41 back-hem notch at walk f5)."""
+    torso_cols = [k for k, n in enumerate(joint_names)
+                  if n.lower().startswith(("pelvis", "spine", "chest"))]
+    torso_vert = body_skin.w[:, torso_cols].sum(1) >= 0.5 if torso_cols else np.ones(len(body_skin.p), bool)
+    tri = body_skin.tri[torso_vert[body_skin.tri].all(1)]
+    if not len(tri):
+        raise SystemExit("gown pelvis weights: no pelvis/torso triangles on this body")
+    _, _, _, t, bary = near(np.asarray(pos, float), body_skin.p[tri])
+    w = np.einsum("ij,ijk->ik", bary, body_skin.w[tri[t]])
     return w / np.maximum(w.sum(1, keepdims=True), 1e-12)
 
 
@@ -796,6 +813,12 @@ def run(a) -> dict:
                         skirt_fit["tris"], knee_y, cut_y)
     skirt = {**skirt, "dense": skirt["weights"]}
     spos, suv, sw, stris = subdivide_once(skirt["pos"], skirt["uv"], skirt["dense"], skirt["tris"])
+    # K3 gown-walk: subdivide a second time. The crudegown skirt's back/
+    # front centreline edges are 30-75mm long even after one subdivision;
+    # a weight switch across one such edge stretches it to a visible
+    # outline step in stride (measured F41 back hem notch at f5). Halving
+    # the edges again distributes the same strain over shorter edges.
+    spos, suv, sw, stris = subdivide_once(spos, suv, sw, stris)
     skirt = {"pos": spos, "uv": suv, "tris": stris, "dense": sw}
 
     # K1-1: drape both pieces onto ONE shared outline before any refit.
@@ -825,7 +848,21 @@ def run(a) -> dict:
     # over below it. Mix is by the same blend_a, so the field is
     # continuous from the cut down.
     skirt_smooth = smooth_skirt_weights(skirt_dense, skirt["tris"])
-    skirt = {**skirt, "dense": (1 - blend_a) * skirt_dense + blend_a * skirt_smooth}
+    skirt_dense = (1 - blend_a) * skirt_dense + blend_a * skirt_smooth
+    # K3 gown-walk centreline: front/back centre panel verts (small |x|
+    # offset from the torso axis relative to their radius) take pelvis
+    # weights instead of either thigh's -- the cloth there bridges the
+    # legs from the hips in stride. Smoothing alone (even 20 passes over
+    # a twice-subdivided skirt) still left a back-hem notch at F41 f5.
+    rel = skirt_pos - np.array([axis_xz[0], 0.0, axis_xz[1]])
+    rad = np.maximum(np.hypot(rel[:, 0], rel[:, 2]), 1e-9)
+    # Fade the pelvis blend out at the hem itself: hem-corner verts keep
+    # the smoothed thigh blend (they ARE the front/back silhouette
+    # corners in side view), mid-skirt centre verts take pelvis weights.
+    hem_fade = np.clip((skirt_pos[:, 1] - knee_y) / 0.10, 0, 1)[:, None]
+    centre = np.clip(1 - np.abs(rel[:, 0]) / rad / 0.18, 0, 1)[:, None] * blend_a * hem_fade
+    pelvis_w = pelvis_segment_weights(skirt_pos, body_surface, joint_names)
+    skirt = {**skirt, "dense": (1 - centre) * skirt_dense + centre * pelvis_w}
     joined_pos, joined_tris = stitch_gown_loops(
         top_pos, top_clipped["tris"], skirt_pos, skirt["tris"], axis_xz)
     joined_pos = smooth_seam_band(joined_pos, joined_tris, cut_y)
