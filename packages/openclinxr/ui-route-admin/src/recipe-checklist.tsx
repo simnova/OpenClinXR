@@ -920,7 +920,14 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
     </span>
   );
 
-  const patientPictureNodes = actorIds.flatMap((actorId) => graph.nodes.filter((candidate) => candidate.actorId === actorId));
+  // G2: the Patient picture is the finished person (eye-texture GLB), not the
+  // bake-stage GLB whose sweater hem still gaps over the jeans pre-refit.
+  const patientPictureNodes = [
+    ...actorIds.flatMap((actorId) =>
+      [nodeOf(graph, actorId, "eye_texture")].filter((n): n is RecipeNode => n !== undefined),
+    ),
+    ...actorIds.flatMap((actorId) => graph.nodes.filter((candidate) => candidate.actorId === actorId)),
+  ];
   const roomNode = graph.nodes.find((candidate) => candidate.family === "room");
   const equipmentNodes = graph.nodes.filter((candidate) => candidate.family === "equipment");
   // G1 per-row build states + expected minutes from earlier runs.
