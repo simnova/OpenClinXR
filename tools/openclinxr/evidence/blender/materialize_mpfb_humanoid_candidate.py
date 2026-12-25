@@ -8142,13 +8142,23 @@ def main():
         )
     )
     _fitted_hair_will_exist = bool(_hair_style)
-    if scalp_placeholder_retired_for(
-        _figure_id, fitted_hair_present=_fitted_hair_will_exist
-    ):
+    # G2: on the supplied route the strand-hair station owns the hair, so the
+    # placeholder paint is retired there too -- with --hair-style none there
+    # is no fitted mesh, and the old rule left the jagged dark cap in place.
+    _scalp_retired = scalp_placeholder_retired_for(
+        _figure_id,
+        fitted_hair_present=_fitted_hair_will_exist,
+        supplied_route=_SUPPLIED_PHENOTYPE is not None,
+    )
+    if _scalp_retired:
         scalp_hair_region = {
             "retired": True,
             "figureId": _figure_id,
-            "reason": "RULE: placeholder scalp suppressed wherever a fitted hair mesh exists",
+            "reason": (
+                "RULE: placeholder scalp suppressed on the supplied route (hair station owns hair)"
+                if _SUPPLIED_PHENOTYPE is not None
+                else "RULE: placeholder scalp suppressed wherever a fitted hair mesh exists"
+            ),
             "hairStyle": _hair_style,
         }
     else:
@@ -8448,9 +8458,7 @@ def main():
         # design, and every pass below (eye-socket unpaint, forehead, hairline snap)
         # legitimately no-ops on a missing region. For every other figure the missing
         # region is still the #338 defect and must fail loudly.
-        if scalp_placeholder_retired_for(
-            _figure_id, fitted_hair_present=_fitted_hair_will_exist
-        ):
+        if _scalp_retired:
             print(
                 f"SCALP_REGION retired for {_figure_id} "
                 f"(rule: fitted hair {_hair_style!r}) — "

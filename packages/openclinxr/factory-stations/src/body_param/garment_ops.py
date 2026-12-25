@@ -273,14 +273,21 @@ def transfer_weights_body_to_garment(
 # paints the placeholder and embeds hair later as a finish step.
 
 
-def scalp_placeholder_retired_for(figure_id: str, *, fitted_hair_present: bool = False) -> bool:
+def scalp_placeholder_retired_for(
+    figure_id: str, *, fitted_hair_present: bool = False, supplied_route: bool = False
+) -> bool:
     """RULE: suppress the placeholder scalp shell whenever a fitted hair mesh exists.
 
     figure_id is not consulted. A new bake that fits hair is clean without
     appending an id. Default False leaves library-rail bodies unchanged.
+
+    G2: the supplied-person route also retires it with no fitted mesh: there
+    the hair_generate station owns the hair (the bake runs `--hair-style
+    none`), so the head stays plain skin instead of wearing the jagged dark
+    placeholder cap over ears, temples and cheeks.
     """
     del figure_id
-    return bool(fitted_hair_present)
+    return bool(fitted_hair_present or supplied_route)
 
 
 def apply_scalp_hair_material_region(basemesh: bpy.types.Object) -> dict:

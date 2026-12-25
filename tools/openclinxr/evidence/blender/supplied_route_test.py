@@ -155,6 +155,36 @@ class SuppliedRouteTest(unittest.TestCase):
         self.assertEqual(f("whatever", "peds_nurse_kevin", False), "mpfb-peds-nurse-kevin")
 
 
+class ScalpRetirementTest(unittest.TestCase):
+    """G2-1: on the supplied-person route the hair station owns the hair, so the
+    placeholder scalp paint is retired even when the bake fits no hair mesh
+    (--hair-style none). Behaviour of the rule itself, extracted from
+    garment_ops (the module imports Blender-only siblings)."""
+
+    def _rule(self):
+        ops = HERE.parents[3] / "packages/openclinxr/factory-stations/src/body_param/garment_ops.py"
+        tree = ast.parse(ops.read_text(encoding="utf-8"))
+        fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef)
+                  and n.name == "scalp_placeholder_retired_for")
+        ns = {}
+        exec(compile(ast.Module(body=[fn], type_ignores=[]), str(ops), "exec"), ns)
+        return ns["scalp_placeholder_retired_for"]
+
+    def test_supplied_route_retires_scalp_without_a_fitted_hair_mesh(self):
+        rule = self._rule()
+        self.assertTrue(rule("some_stem", fitted_hair_present=False, supplied_route=True))
+
+    def test_cast_route_without_hair_keeps_the_placeholder(self):
+        rule = self._rule()
+        self.assertFalse(rule("some_stem", fitted_hair_present=False, supplied_route=False))
+        self.assertFalse(rule("some_stem", fitted_hair_present=False))
+
+    def test_fitted_hair_retires_it_on_either_route(self):
+        rule = self._rule()
+        self.assertTrue(rule("some_stem", fitted_hair_present=True, supplied_route=False))
+        self.assertTrue(rule("some_stem", fitted_hair_present=True, supplied_route=True))
+
+
 class SourcePinTest(unittest.TestCase):
     def setUp(self):
         self.text = MATERIALIZER.read_text(encoding="utf-8")
