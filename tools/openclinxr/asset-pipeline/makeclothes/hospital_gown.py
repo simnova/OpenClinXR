@@ -63,7 +63,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cast_bind_check import LIB, LIBRARY, node_world  # noqa: E402
-from garment_refit import top4  # noqa: E402
+from garment_refit import Surface, near, top4  # noqa: E402
 from garment_swap import append_attr, fitted_library_mesh  # noqa: E402
 from glb_index_io import append_index_arrays, read_glb, write_glb  # noqa: E402
 
@@ -387,6 +387,56 @@ def stitch_gown_loops(top_pos, top_tris, skirt_pos, skirt_tris, axis_xz):
     return pos, t
 
 
+def upper_segment_weights(pos, body_skin, joint_names):
+    """K1-1 skirt weights: barycentric body weights from the nearest UPPER-body
+    triangle (torso/thigh; shin/foot-dominant triangles excluded).
+
+    The library skirt fit weights each panel vertex by its bind-nearest skin
+    -- the shin front far below a wide front panel -- so in a walk swing the
+    thigh flexes through panel triangles whose shin-weighted corners stay
+    behind (M67 walk frames: skin slit/disc through the front panel). The
+    skirt is clipped at the knee, so every skirt vertex hangs over torso or
+    thigh skin; weighting it from that skin makes the panel follow the thigh
+    it covers. Positions unchanged."""
+    lower_cols = [k for k, n in enumerate(joint_names)
+                  if n.lower().startswith(("lowerleg", "foot", "toe"))]
+    upper_vert = body_skin.w[:, lower_cols].sum(1) < 0.5 if lower_cols else np.ones(len(body_skin.p), bool)
+    tri = body_skin.tri[upper_vert[body_skin.tri].all(1)]
+    if not len(tri):
+        raise SystemExit("gown skirt weights: no upper-body triangles on this body")
+    _, _, _, t, bary = near(np.asarray(pos, float), body_skin.p[tri])
+    w = np.einsum("ij,ijk->ik", bary, body_skin.w[tri[t]])
+    return w / np.maximum(w.sum(1, keepdims=True), 1e-12)
+
+
+def seam_blended_normals(pos, tris, top_loop, skirt_loop, axis_xz):
+    """Welded-position normals for the joined mesh with seam pairs averaged.
+    `top_loop`/`skirt_loop` are vertex indices into the JOINED pos array."""
+    fn = np.cross(pos[tris[:, 1]] - pos[tris[:, 0]], pos[tris[:, 2]] - pos[tris[:, 0]])
+    wid = np.unique(np.round(pos / 1e-5).astype(np.int64), axis=0, return_inverse=True)[1].ravel()
+    acc = np.zeros((int(wid.max()) + 1, 3))
+    for k in range(3):
+        np.add.at(acc, wid[tris[:, k]], fn)
+    acc /= np.maximum(np.linalg.norm(acc, axis=1, keepdims=True), 1e-12)
+    normals = acc[wid]
+    axis_xz = np.asarray(axis_xz, float)
+
+    def theta(idx):
+        rel = pos[idx] - np.array([axis_xz[0], 0.0, axis_xz[1]])
+        return np.arctan2(rel[:, 2], rel[:, 0])
+
+    if len(top_loop) and len(skirt_loop):
+        ta, sa = theta(top_loop), theta(skirt_loop)
+        # nearest skirt vertex per top vertex (circular angle distance)
+        d = np.abs((ta[:, None] - sa[None, :] + np.pi) % (2 * np.pi) - np.pi)
+        nearest = np.asarray(skirt_loop)[d.argmin(1)]
+        avg = normals[top_loop] + normals[nearest]
+        avg /= np.maximum(np.linalg.norm(avg, axis=1, keepdims=True), 1e-12)
+        normals[top_loop] = avg
+        normals[nearest] = avg
+    return normals
+
+
 def delete_meshes(doc: dict, mesh_indices: list[int]) -> dict:
     """Remove meshes and their nodes, remapping every node/mesh index.
     Refuses if a deleted node is a skin joint (it never is for garments)."""
@@ -571,12 +621,23 @@ def run(a) -> dict:
         [(top_clipped["pos"], top_mask), (skirt["pos"], skirt_mask)], axis_xz, armpit_y)
     top_pos = apply_gown_drape(top_clipped["pos"], profile, top_mask, 0.0)
     skirt_pos = apply_gown_drape(skirt["pos"], profile, skirt_mask, 0.0)
+    # K1-1 motion fix (measured M67 walk: swing thigh through the front
+    # panel): skirt panel vertices take torso/thigh skin weights (see
+    # upper_segment_weights), so the panel follows the thigh it covers.
+    body_surface = Surface(doc, blob, body["primitives"], len(joints))
+    skirt = {**skirt, "dense": upper_segment_weights(skirt_pos, body_surface, joint_names)}
     joined_pos, joined_tris = stitch_gown_loops(
         top_pos, top_clipped["tris"], skirt_pos, skirt["tris"], axis_xz)
     joined = {"pos": joined_pos,
               "uv": np.concatenate([top_clipped["uv"], skirt["uv"]]),
               "tris": joined_tris,
               "dense": np.concatenate([top_clipped["dense"], skirt["dense"]])}
+    # K1-1 seam shading (measured F24 front line): welded normals with the
+    # stitch-loop pairs averaged, so the cut shades as one surface.
+    top_loop_j = boundary_loop(top_pos, top_clipped["tris"], axis_xz, want_lowest=True)
+    skirt_loop_j = [i + len(top_pos) for i in
+                    boundary_loop(skirt_pos, skirt["tris"], axis_xz, want_lowest=False)]
+    joined["normals"] = seam_blended_normals(joined_pos, joined_tris, top_loop_j, skirt_loop_j, axis_xz)
 
     material_idx = gown_material_index(doc)
     drape_info = {"armpitY": round(armpit_y, 4), "axisXz": [round(float(v), 4) for v in axis_xz],

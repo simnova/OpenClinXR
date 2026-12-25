@@ -113,6 +113,52 @@ class StitchTest(unittest.TestCase):
         self.assertTrue(np.all((nrm * radial).sum(1) > 0))
 
 
+class UpperSegmentWeightsTest(unittest.TestCase):
+    """K1-1 motion fix: a skirt panel point nearer the shin than the thigh
+    still takes THIGH weights (shin/foot triangles excluded), so the panel
+    follows the swinging thigh instead of poking through it."""
+
+    def test_panel_point_gets_thigh_not_shin_weights(self):
+        # body: thigh grid (joint0) at y .6, shin grid (joint1) at y .3; panel
+        # point at y .42 is nearer the shin grid in space but must still take
+        # thigh weights (shin triangles excluded). Grids are 8x8 so near()'s
+        # 40-neighbour query has room.
+        import types as _t
+        def grid(y):
+            pts, tris = [], []
+            xs = np.linspace(0, 0.14, 9)
+            for row, yy in enumerate(np.linspace(y, y + 0.14, 9)):
+                for xx in xs:
+                    pts.append((xx, yy, 0.0))
+            for r in range(8):
+                for c in range(8):
+                    a = r * 9 + c
+                    tris.append((a, a + 1, a + 9)); tris.append((a + 1, a + 10, a + 9))
+            return np.array(pts), np.array(tris)
+        p1, t1 = grid(0.6); p2, t2 = grid(0.3)
+        p = np.concatenate([p1, p2]); tri = np.concatenate([t1, t2 + len(p1)])
+        w = np.zeros((len(p), 2)); w[:len(p1), 0] = 1.0; w[len(p1):, 1] = 1.0
+        skin = _t.SimpleNamespace(p=p, tri=tri, w=w)
+        joint_names = ["upperleg01.L", "lowerleg01.L"]
+        got = hg.upper_segment_weights(np.array([[0.07, 0.42, 0.02]]), skin, joint_names)
+        self.assertGreater(float(got[0, 0]), 0.99, f"expected thigh weights, got {got}")
+
+
+class SeamNormalsTest(unittest.TestCase):
+    """K1-1: angle-matched loop pairs across the stitch share averaged
+    normals, so the seam shades continuously (no line)."""
+
+    def test_seam_pair_normals_equalize(self):
+        # two triangles sharing an edge direction: top loop vert0 normal
+        # from its tri faces +x-ish, skirt vert faces +z-ish; after blending
+        # the matched pair (same angle direction) must agree
+        pos = np.array([[0.10, 0.9, 0.0], [0.10, 1.0, 0.05], [0.05, 1.0, 0.10],
+                        [0.10, 0.8, 0.0], [0.10, 0.8, 0.05], [0.05, 0.8, 0.10]])
+        tris = np.array([[0, 1, 2], [0, 2, 1], [3, 5, 4], [3, 4, 5]])
+        n = hg.seam_blended_normals(pos, tris, [0], [3], (0.0, 0.0))
+        self.assertTrue(np.allclose(n[0], n[3]), f"seam pair normals differ: {n[0]} vs {n[3]}")
+
+
 class GarmentSlotsTest(unittest.TestCase):
     """J1-2/4c (replaces the cage strip-regex pin): the gown tool classifies
     a bake's meshes into upper/lower/declared slots by garment-table tokens;
