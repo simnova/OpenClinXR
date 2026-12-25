@@ -255,17 +255,19 @@ describe("draft candidates and answer contract (F2-2, F2-3)", () => {
     expect(byKey.has(`${PATIENT}/mpfb_bake/skin_tone`)).toBe(false);
     expect(byKey.get(`${PATIENT}/mpfb_bake/build`)?.choices).toEqual(["slender", "average", "athletic", "heavy"]);
     // Patient (female): everyday top or gown, trousers/dress, shoes — no scrubs, no male garments, no licence-refused cargo pants.
-    // G1: garments that failed the F3b fit test are not offered either
-    // (tucked tee swap-fit 0.1% inside; scrub trousers 0.1%; boots shoe
-    // clearance inside), read from the one garment table.
-    expect(byKey.get(`${PATIENT}/mpfb_bake/upper_mhclo`)?.choices).toEqual(["crudegown"]);
+    // J1-1/3: only "pass" rows of the garment table's fifth field are offered
+    // (production measure after the join: tucked tee passes on F41+M67, so it
+    // is offered again; boots/flats/cargo fail and never are).
+    expect(byKey.get(`${PATIENT}/mpfb_bake/upper_mhclo`)?.choices).toEqual(["toigo_basic_tucked_t-shirt", "crudegown"]);
     expect(byKey.get(`${PATIENT}/mpfb_bake/lower_mhclo`)?.choices).toEqual(["punkduck_female_tight_jeans"]);
-    expect(byKey.get(`${PATIENT}/mpfb_bake/shoe_mhclo`)?.choices).toEqual(["toigo_mj_cloth_shoes"]);
-    // Nurse (male staff): scrubs only that passed the fit test (scrub
-    // trousers and the boots did not, so lower/shoe have no candidate).
+    // J1-3: cloth shoes fail shoe clearance on production refits (F41 5.0% /
+    // M67 23.4% / F24 4.0% inside), so no shoe is offered at all.
+    expect(byKey.has(`${PATIENT}/mpfb_bake/shoe_mhclo`)).toBe(false);
+    // Nurse (male staff): scrubs only; scrub trousers pass the production
+    // measure now (F3c-4/J1-3), boots still fail shoe clearance.
     expect(byKey.get(`${NURSE}/mpfb_bake/upper_mhclo`)?.choices).toEqual(["Scrub_Shirt"]);
-    expect(byKey.has(`${NURSE}/mpfb_bake/lower_mhclo`)).toBe(false);
-    expect(byKey.get(`${NURSE}/mpfb_bake/shoe_mhclo`)?.choices).toEqual(["toigo_mj_cloth_shoes"]);
+    expect(byKey.get(`${NURSE}/mpfb_bake/lower_mhclo`)?.choices).toEqual(["Scrub_Pants"]);
+    expect(byKey.has(`${NURSE}/mpfb_bake/shoe_mhclo`)).toBe(false);
     // Room light mood and decorative finish.
     expect(byKey.get("room/room_chain/lightingMood")?.choices).toContain("evening_calm");
     expect(byKey.get("room/room_chain/finishPreset")?.choices).toContain("ward_photo");
@@ -368,7 +370,7 @@ describe("F2c-3 licence bar for draft garments (real header strings)", () => {
     const candidates = buildDraftCandidates(s, graphFor(s), {
       garmentPathForToken: (token) => (token === "toigo_basic_tucked_t-shirt" ? file : undefined),
       // Isolate the licence bar: fit status is the garment table's job.
-      garmentFitOk: () => true,
+      garmentOfferable: () => true,
     });
     const upper = candidates.find((c) => c.targetId === PATIENT && c.param === "upper_mhclo");
     if (allowed) {

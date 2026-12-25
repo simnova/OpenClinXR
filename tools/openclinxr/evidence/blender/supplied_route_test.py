@@ -73,7 +73,14 @@ class GarmentTableTest(unittest.TestCase):
             self.assertIn(slot, ("upper", "lower", "shoe"), fname)
             self.assertIn(klass, ("tucked", "loose", "dress"), fname)
             self.assertTrue(plain, fname)
-            self.assertTrue(offer.startswith(("pass", "fail")), f"{fname}: offer {offer!r}")
+            self.assertTrue(offer.startswith(("pass", "fail", "worn over a scrub top")),
+                            f"{fname}: offer {offer!r}")
+            if "lab_coat" in library:
+                self.assertTrue(offer.startswith("worn over a scrub top"),
+                                f"{fname}: a lab coat is never a 'pass' top (J1-1): {offer!r}")
+            else:
+                self.assertFalse(offer.startswith("worn over a scrub top"),
+                                 f"{fname}: only lab coats wear over a scrub top: {offer!r}")
             if offer.startswith("fail"):
                 self.assertIn(":", offer, f"{fname}: a failed garment records its reason")
                 self.assertGreater(len(offer.split(":", 1)[1].strip()), 10, fname)
@@ -337,124 +344,6 @@ class SourcePinTest(unittest.TestCase):
         self.assertIn("if _SUPPLIED_PHENOTYPE is not None:", seg[:set_at])
         # legacy post-save assignment remains for non-supplied bakes
         self.assertIn("if _SUPPLIED_PHENOTYPE is None:", seg[seg.index("_fam_img.save()"):])
-
-
-class HospitalGownStepTest(unittest.TestCase):
-    """F3b-4: the shipped gown step strips replaced upper/lower garments (incl.
-    a library dress) from ANY adult input and keeps footwear/hair/eyes."""
-
-    def test_strip_regexes_cover_replaced_garments_only(self):
-        import re as _re
-        text = (HERE / "bake_mpfb_gown_inspect.py").read_text(encoding="utf-8")
-        upper = _re.search(r"UPPER_REDUNDANT_RE = re\.compile\(r\"([^\"]+)\"", text).group(1)
-        lower = _re.search(r"LOWER_GARMENT_RE = re\.compile\(r\"([^\"]+)\"", text).group(1)
-        for name in ("makeclothes_library_gown_mpfb_person_x_mesh",
-                     "makeclothes_library_toigo_t_shirt_mpfb_person_x_mesh",
-                     "makeclothes_library_male_polo_shirt_mpfb_person_x_mesh",
-                     "makeclothes_library_scrub_shirt_mpfb_person_x_mesh",
-                     "makeclothes_library_lab_coat_mpfb_person_x_mesh"):
-            self.assertRegex(name, upper)
-        for name in ("makeclothes_library_female_tight_jeans_pants_mpfb_person_x_mesh",
-                     "makeclothes_library_cargo_pants_mpfb_person_x_mesh"):
-            self.assertRegex(name, lower)
-        for name in ("makeclothes_library_footwear_toigo_mj_cloth_shoes_mpfb_person_x_mesh",
-                     "makeclothes_library_hair_toigo_blunt_bob_mpfb_person_x_mesh",
-                     "makeclothes_library_eyes_low_poly_mpfb_person_x_mesh"):
-            self.assertNotRegex(name, upper)
-            self.assertNotRegex(name, lower)
-
-    def test_gown_phenotype_is_argued_not_hardcoded_to_one_person(self):
-        text = (HERE / "bake_mpfb_gown_inspect.py").read_text(encoding="utf-8")
-        self.assertIn('"skin_tone": args.skin_tone', text)
-        self.assertIn('add_argument("--skin-tone", default="warm_medium")', text)
-
-
-def load_gown_pure_namespace():
-    """Exec the pure (bpy-free) anatomy helpers of the gown cage builder."""
-    import math as _math
-    tree = ast.parse((HERE / "bake_mpfb_gown_inspect.py").read_text(encoding="utf-8"))
-    names = {"_row_weights", "gown_anatomy", "gown_ring_anchor_ys", "sleeve_axis_points", "sleeve_ring_radii"}
-    funcs = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in names]
-    assert {n.name for n in funcs} == names, {n.name for n in funcs}
-    ns = {"math": _math}
-    exec(compile(ast.Module(body=funcs, type_ignores=[]), "bake_mpfb_gown_inspect.py", "exec"), ns)
-    return ns
-
-
-class GownAnatomyTest(unittest.TestCase):
-    """F3c-1: the cage is derived from THIS body's measured landmarks, not the
-    shipped aisha body's absolute heights (probe: neck01 centroid aisha 1.429,
-    F24 1.427, F41 1.459, M67 1.524; aisha neck-dominant minY 1.3829 == the old
-    hard-coded scoop 1.3834)."""
-
-    def _rows(self, neck_y, upperleg_y, height=1.75):
-        # one weighted row per landmark group + a neck-dominant row at neck_y-0.045
-        def row(y, groups):
-            return (0.0, y, 0.0, groups)
-        return [
-            row(upperleg_y, {"upperleg01.L": 1.0}),
-            row(upperleg_y + 0.07, {"spine05": 1.0}),
-            row(neck_y - 0.36, {"spine03": 1.0}),
-            row(neck_y - 0.06, {"clavicle.L": 0.5}),
-            row(neck_y, {"neck01": 1.0}),
-            row(neck_y - 0.045, {"neck01": 0.9, "head": 0.1}),  # dominant neck
-            (0.0, 0.0, 0.0, {"foot.L": 1.0}),
-            (0.0, height, 0.0, {"head": 1.0}),
-            (0.20, neck_y - 0.10, 0.05, {"upperarm01.L": 0.8}),
-            (0.38, neck_y - 0.30, 0.09, {"lowerarm01.L": 0.8}),
-            (-0.20, neck_y - 0.10, 0.05, {"upperarm01.R": 0.8}),
-            (-0.38, neck_y - 0.30, 0.09, {"lowerarm01.R": 0.8}),
-        ]
-
-    def test_top_anchor_follows_this_bodys_neck(self):
-        ns = load_gown_pure_namespace()
-        tall = ns["gown_anatomy"](self._rows(neck_y=1.524, upperleg_y=0.852))
-        anchors = ns["gown_ring_anchor_ys"](tall)
-        self.assertGreater(anchors[-1], 1.50)  # old fixed top ring was 1.44 (aisha)
-        self.assertAlmostEqual(anchors[-1], tall["neck_y"] + 0.011 * tall["scale"], places=6)
-        short = ns["gown_anatomy"](self._rows(neck_y=1.427, upperleg_y=0.759, height=1.646))
-        self.assertAlmostEqual(ns["gown_ring_anchor_ys"](short)[-1],
-                                 short["neck_y"] + 0.011 * short["scale"], places=6)
-
-    def test_scoop_mid_is_this_bodys_neck_base(self):
-        ns = load_gown_pure_namespace()
-        a = ns["gown_anatomy"](self._rows(neck_y=1.524, upperleg_y=0.852))
-        # neck-dominant rows start at neck_y-0.045 in this fixture
-        self.assertAlmostEqual(a["neck_min_y"], 1.524 - 0.045, places=6)
-
-    def test_anchors_increase_and_hem_is_mid_thigh(self):
-        ns = load_gown_pure_namespace()
-        for neck_y, leg_y, h in ((1.429, 0.786, 1.666), (1.427, 0.759, 1.646), (1.524, 0.852, 1.750)):
-            a = ns["gown_anatomy"](self._rows(neck_y, leg_y, h))
-            ys = ns["gown_ring_anchor_ys"](a)
-            self.assertEqual(ys, sorted(ys))
-            self.assertEqual(len(set(ys)), len(ys))
-            self.assertLess(ys[0], leg_y)  # hem below the upperleg centroid
-
-    def test_sleeve_stations_follow_the_arm_axis(self):
-        ns = load_gown_pure_namespace()
-        pts = ns["sleeve_axis_points"]((0.20, 1.32, 0.05), (0.38, 1.12, 0.09))
-        ts = [t for t, _ in pts]
-        self.assertEqual(ts[0], 0.0)          # first station ON the shoulder point (inside the torso wall)
-        self.assertLessEqual(max(ts), 0.60)  # short exam sleeve: ends before the elbow
-        for _t, p in pts:
-            # every station lies ON the shoulder->elbow axis (z drifts with the arm)
-            self.assertAlmostEqual(p[2], 0.05 + (_t * 0.04), places=6)
-
-    def test_sleeve_ring_centres_on_the_arm_not_z0(self):
-        ns = load_gown_pure_namespace()
-        # band around an arm whose centre is z=0.10 (the old code centred rings at z=0)
-        band = [(0.30, 1.10, 0.10), (0.30, 1.16, 0.10), (0.30, 1.13, 0.04), (0.30, 1.13, 0.16)]
-        axis = (1.0, -0.55, 0.22)
-        n = sum(c * c for c in axis) ** 0.5
-        axis = tuple(c / n for c in axis)
-        _ru, _rv, u, v, centre = ns["sleeve_ring_radii"](band, (0.30, 1.13, 0.10), axis, 0.018)
-        self.assertEqual(centre, (0.30, 1.13, 0.10))
-        # radii enclose every band point in the ring plane
-        for p in band:
-            du = sum((p[i] - centre[i]) * u[i] for i in range(3))
-            dv = sum((p[i] - centre[i]) * v[i] for i in range(3))
-            self.assertLessEqual((du / _ru) ** 2 + (dv / _rv) ** 2, 1.0 + 1e-9, p)
 
 
 class LowerCoverMeshRuleTest(unittest.TestCase):

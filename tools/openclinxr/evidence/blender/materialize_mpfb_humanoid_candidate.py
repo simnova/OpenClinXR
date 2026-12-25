@@ -719,81 +719,51 @@ SKIN_MHMAT_BY_REFERENCE = {
     "ed_chest_pain_nurse_adult": "toigo_light_skin_with_natural_makeup",
 }
 
-# F3b-3 — ONE garment table: choice-list .mhclo basename -> (library mesh-name
-# prefix, slot, waist class, plain name). The mesh name a bake gives a garment
-# comes from the row for the file REALLY used, never from the slot default:
-# garment_refit (ORDER/tuck/loose) and cast_bind_check (LIBRARY) classify by
-# that name, so a wrong name fits the wrong asset as someone else's garment.
+# F3b-3/J1-1 — ONE garment table: choice-list .mhclo basename -> (library
+# mesh-name prefix, slot, waist class, plain name, offer status). The mesh
+# name a bake gives a garment comes from the row for the file REALLY used,
+# never from the slot default: garment_refit (ORDER/tuck/loose) and
+# cast_bind_check (LIBRARY) classify by that name, so a wrong name fits the
+# wrong asset as someone else's garment.
 # Waist class: tucked = top refit tucks under the waistband; loose = worn over
 # the waistband or free-hanging (lowers/shoes carry no tuck); dress = covers
 # torso-to-hem, worn with NO trousers under it. Rows cover every token in the
-# recipe page choice globs (factory-recipe mpfb-bake.ts). The first-party
-# hospital gown has no .mhclo: its row keys the token "hospital_gown" and its
-# geometry comes from bake_mpfb_gown_inspect.py (first-party OpenClinXR
-# procedural, licence recorded on its mesh in that step).
-# F3c-2/4: plain names say what the garment looks like (native F3b shots +
-# measured colours) and are unique per slot; the fifth field records the
-# production-route offer verdict with its reason ("pass" / "fail: <reason>").
-# A garment that fails is not offered; the recipe page reads this field.
+# recipe page choice globs (factory-recipe mpfb-bake.ts). The hospital gown
+# has no .mhclo: its row keys the token "hospital_gown"; its geometry is two
+# library garments in one cloth (hospital_gown.py, J1-2).
+# F3c-2/4/J1-1,3: plain names say what the garment looks like (native shots +
+# measured colours) and are unique per slot; the fifth field is the ONLY
+# offer status (the G1 GARMENT_FIT_OK side table is deleted): "pass: ..."
+# (production-bake/refit measure after the join: bind a-e ok and refit bind
+# pose 0.0% inside), "fail: <reason>", or -- lab coats only -- "worn over a
+# scrub top: ..." (they refuse as the only upper garment and are never
+# offered as a top choice; the physician route wears one over scrubs).
+# garment-table.ts, compile, the draft and (via compiled choiceLabels) the
+# recipe page all read this fifth field.
 GARMENTS_BY_FILE = {
-    "toigo_basic_tucked_t-shirt.mhclo": ("makeclothes_library_toigo_t_shirt", "upper", "tucked", "Tucked T-shirt", "pass: production F41 chain bind ok, refit bind pose 0.0% inside (F3c-4)"),
-    "elvs_crude_t-shirt_male.mhclo": ("makeclothes_library_crude_t_shirt_male", "upper", "tucked", "Men's T-shirt", "pass"),
-    "namuhekam_male_polo_shirt.mhclo": ("makeclothes_library_male_polo_shirt", "upper", "loose", "Polo shirt", "pass"),
-    "toigo_fisherman_sweater.mhclo": ("makeclothes_library_fisherman_sweater", "upper", "loose", "Sweater", "pass"),
-    "scrub_shirt.mhclo": ("makeclothes_library_scrub_shirt", "upper", "loose", "Scrub top", "pass"),
-    "crudegown.mhclo": ("makeclothes_library_gown", "upper", "dress", "Long dress", "pass"),
-    "crudelabcoatopen.mhclo": ("makeclothes_library_lab_coat_female", "upper", "loose", "Women's lab coat", "pass: physician route wears it over a scrub top; standalone upper refuses (F3c-5)"),
-    "male_crude_labcoatop.mhclo": ("makeclothes_library_lab_coat", "upper", "loose", "Men's lab coat", "pass: physician route wears it over a scrub top; standalone upper refuses (F3c-5)"),
+    "toigo_basic_tucked_t-shirt.mhclo": ("makeclothes_library_toigo_t_shirt", "upper", "tucked", "Tucked T-shirt", "pass: production refits after the join (F41+M67) bind a-e ok, refit bind 0.0% inside (J1-3)"),
+    "elvs_crude_t-shirt_male.mhclo": ("makeclothes_library_crude_t_shirt_male", "upper", "tucked", "Men's T-shirt", "pass: production M67 refits after the join bind a-e ok, refit bind 0.0% inside (J1-3)"),
+    "namuhekam_male_polo_shirt.mhclo": ("makeclothes_library_male_polo_shirt", "upper", "loose", "Polo shirt", "pass: swap+refit measure on M67 after the join bind a-e ok, refit bind 0.0% inside; a production bake cannot fit the polo (its mhclo refs helper verts beyond the stripped basemesh) (J1-3)"),
+    "toigo_fisherman_sweater.mhclo": ("makeclothes_library_fisherman_sweater", "upper", "loose", "Sweater", "pass: production F41 bake + refit after the join bind a-e ok, refit bind 0.0% inside (J1-3)"),
+    "scrub_shirt.mhclo": ("makeclothes_library_scrub_shirt", "upper", "loose", "Scrub top", "pass: physician production refits (F41+M67) after the join bind a-e ok, refit bind 0.0% inside (J1-3)"),
+    "crudegown.mhclo": ("makeclothes_library_gown", "upper", "dress", "Long dress", "pass: production F24 refit after the join bind a-e ok, refit bind 0.0% inside (J1-3)"),
+    "crudelabcoatopen.mhclo": ("makeclothes_library_lab_coat_female", "upper", "loose", "Women's lab coat", "worn over a scrub top: physician role only; as the only upper garment it refuses (F3c-5)"),
+    "male_crude_labcoatop.mhclo": ("makeclothes_library_lab_coat", "upper", "loose", "Men's lab coat", "worn over a scrub top: physician role only; as the only upper garment it refuses (F3c-5)"),
     "hospital_gown": ("openclinxr_real_garment_hospital_gown", "upper", "dress", "Hospital gown", "pass"),
     "cargo_pants.mhclo": ("makeclothes_library_cargo_pants", "lower", "loose", "Cargo trousers", "fail: supplied production bake refuses -- sparse 392-tri fit, median facet edge 103.8mm cannot cover the legs (F3c-4/6)"),
-    "toigo_wool_pants.mhclo": ("makeclothes_library_wool_pants", "lower", "loose", "Wool trousers", "pass: production M67 bake keeps library mesh (2674 tris, texture), refit bind 0.0% inside (F3c-6)"),
-    "elvs_jeans_bootcut.mhclo": ("makeclothes_library_bootcut_jeans_pants", "lower", "loose", "Bootcut jeans", "pass"),
-    "elvs_jeans_straight_leg.mhclo": ("makeclothes_library_straight_leg_jeans_pants", "lower", "loose", "Straight-leg jeans", "pass"),
+    "toigo_wool_pants.mhclo": ("makeclothes_library_wool_pants", "lower", "loose", "Wool trousers", "fail: bind check (e) spike on the M67 production refit after the join -- torso vertex 69.6 mm off the body vs segment p95 19.7 mm, 16 verts past p95+25 mm (J1-3)"),
+    "elvs_jeans_bootcut.mhclo": ("makeclothes_library_bootcut_jeans_pants", "lower", "loose", "Bootcut jeans", "fail: production M67 bake + refit after the join bind a-e ok but refit bind pose 0.6% inside (J1-3)"),
+    "elvs_jeans_straight_leg.mhclo": ("makeclothes_library_straight_leg_jeans_pants", "lower", "loose", "Straight-leg jeans", "pass: production M67 refit after the join bind a-e ok, refit bind 0.0% inside (J1-3)"),
     "elvs_male_trouser.mhclo": ("makeclothes_library_male_trouser", "lower", "loose", "Black belted trousers", "fail: production refit bind pose 1.0% inside on M67 (library mesh kept, 3540 tris) (F3c-6)"),
-    "mindfront_male_trousers_1.mhclo": ("makeclothes_library_male_trousers_1", "lower", "loose", "Grey faded jeans", "pass: production M67 bake keeps library mesh (3236 tris, texture), refit bind 0.0% inside (F3c-6)"),
+    "mindfront_male_trousers_1.mhclo": ("makeclothes_library_male_trousers_1", "lower", "loose", "Grey faded jeans", "pass: production M67 bake keeps library mesh (3236 tris, texture), refit after the join bind a-e ok, 0.0% inside (J1-3)"),
     "mindfront_male_trousers_2.mhclo": ("makeclothes_library_male_trousers_2", "lower", "loose", "Black slim trousers", "fail: production refit bind pose 0.5% inside on M67 (library mesh kept, 14584 tris) (F3c-6)"),
-    "punkduck_female_tight_jeans.mhclo": ("makeclothes_library_female_tight_jeans_pants", "lower", "loose", "Tight jeans", "pass"),
-    "punkduck_male_classic_jeans.mhclo": ("makeclothes_library_classic_jeans_pants", "lower", "loose", "Classic jeans", "pass: production M67 bake keeps library mesh (4590 tris, texture), refit bind 0.0% inside (F3c-6)"),
-    "scrub_pants.mhclo": ("makeclothes_library_scrub_pants", "lower", "loose", "Scrub trousers", "pass: production physician bakes (F41+M67) bind ok, refit bind 0.0% inside (F3c-4)"),
+    "punkduck_female_tight_jeans.mhclo": ("makeclothes_library_female_tight_jeans_pants", "lower", "loose", "Tight jeans", "pass: production refits after the join (F41+F24) bind a-e ok, refit bind 0.0% inside (J1-3)"),
+    "punkduck_male_classic_jeans.mhclo": ("makeclothes_library_classic_jeans_pants", "lower", "loose", "Classic jeans", "pass: production M67 bake keeps library mesh (4590 tris, texture), refit after the join bind a-e ok, 0.0% inside (J1-3)"),
+    "scrub_pants.mhclo": ("makeclothes_library_scrub_pants", "lower", "loose", "Scrub trousers", "pass: physician production refits (F41+M67) after the join bind a-e ok, refit bind 0.0% inside (J1-3)"),
     "culturalibre_male_boots.mhclo": ("makeclothes_library_footwear_culturalibre_male_boots", "shoe", "loose", "Boots", "fail: shoe clearance on shipped kevin production GLB 14.8% of verts inside the body at bind (F3c-4)"),
     "toigo_flats.mhclo": ("makeclothes_library_footwear_toigo_flats", "shoe", "loose", "Flats", "fail: shoe clearance on production F41 bake 26.6% of verts inside the body at bind, p1 -6.9mm (F3c-4)"),
-    "toigo_mj_cloth_shoes.mhclo": ("makeclothes_library_footwear_toigo_mj_cloth_shoes", "shoe", "loose", "Cloth shoes", "pass"),
+    "toigo_mj_cloth_shoes.mhclo": ("makeclothes_library_footwear_toigo_mj_cloth_shoes", "shoe", "loose", "Cloth shoes", "fail: shoe clearance on production refits -- bind %inside 5.0 (F41) / 23.4 (M67) / 4.0 (F24), p1 -2.0/-7.9/-1.8 mm (J1-3; same measure that failed boots and flats)"),
 }
-
-# G1 (factory-join): fit-test status per GARMENTS_BY_FILE row, beside the
-# table it qualifies so there is ONE repo table for garment name + whether
-# the garment may be offered. Values are the F3b point-3 fit test outcome
-# (store cleanup-2026-12-19/results/F3b.md): licence permitted AND
-# cast_bind_check b/c/d ok AND refit-after bind-pose %inside == 0.0 (shoes:
-# direct bind clearance %inside == 0). False rows: tucked tee (swap-fit
-# 0.1% inside), cargo (0.5%), scrub trousers (0.1%), boots + flats (shoe
-# clearance inside > 0), and the first-party hospital gown (bind check c
-# FAIL; not offerable until F3c repairs it).
-GARMENT_FIT_OK = {
-    "toigo_basic_tucked_t-shirt.mhclo": False,
-    "elvs_crude_t-shirt_male.mhclo": True,
-    "namuhekam_male_polo_shirt.mhclo": True,
-    "toigo_fisherman_sweater.mhclo": True,
-    "scrub_shirt.mhclo": True,
-    "crudegown.mhclo": True,
-    "crudelabcoatopen.mhclo": True,
-    "male_crude_labcoatop.mhclo": True,
-    "hospital_gown": False,
-    "cargo_pants.mhclo": False,
-    "toigo_wool_pants.mhclo": True,
-    "elvs_jeans_bootcut.mhclo": True,
-    "elvs_jeans_straight_leg.mhclo": True,
-    "elvs_male_trouser.mhclo": True,
-    "mindfront_male_trousers_1.mhclo": True,
-    "mindfront_male_trousers_2.mhclo": True,
-    "punkduck_female_tight_jeans.mhclo": True,
-    "punkduck_male_classic_jeans.mhclo": True,
-    "scrub_pants.mhclo": False,
-    "culturalibre_male_boots.mhclo": False,
-    "toigo_flats.mhclo": False,
-    "toigo_mj_cloth_shoes.mhclo": True,
-}
-
 
 def garment_row_for_file(name):
     """Table row (library, slot, class, plain name, offer) for a garment file/token, or None."""

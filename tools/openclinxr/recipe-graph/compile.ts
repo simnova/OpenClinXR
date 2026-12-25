@@ -452,8 +452,10 @@ export function applyChoicesFrom(step: RecipeStepDef, params: RecipeParamView[])
 }
 
 /**
- * G1 garment choices: keep only garments that passed the F3b fit test and
- * label them from GARMENTS_BY_FILE (garment-table.ts, the one repo table).
+ * G1/J1 garment choices: keep only offerable ("pass") rows of the fifth
+ * field and label them from GARMENTS_BY_FILE (garment-table.ts, the one repo
+ * table). Failed rows and lab coats ("worn over a scrub top") are never
+ * offered as a top choice -- the recipe page reads these compiled choices.
  * A describe failure leaves choices untouched rather than failing compile.
  */
 export function applyGarmentChoiceRules(step: RecipeStepDef, params: RecipeParamView[]): void {
@@ -466,7 +468,7 @@ export function applyGarmentChoiceRules(step: RecipeStepDef, params: RecipeParam
       const kept = view.choices.filter((choice) => {
         if (typeof choice !== "string") return false;
         const row = garmentRowForToken(choice);
-        if (row === undefined || !row.fitOk) return false;
+        if (row === undefined || !row.offerable) return false;
         labels[choice] = row.plain;
         return true;
       });

@@ -518,9 +518,11 @@ describe("compileRecipeGraph on a saved case object (F1)", () => {
     const upper = mpfb.params.find((p) => p.dest === "upper_mhclo")!;
     expect(String(upper.value)).toMatch(/toigo_basic_tucked_t-shirt\.mhclo$/);
     expect(upper.pick).toMatchObject({ source: "ai", param: "upper_mhclo" });
-    // G1: the tucked tee failed the F3b fit test, so it is no longer offered
-    // (an existing pick still resolves to its file; the choice list drops it).
-    expect(upper.choices).not.toContain("toigo_basic_tucked_t-shirt");
+    // J1-1/3: the tucked tee passes the production measure after the join, so
+    // it is offered again; lab coats ("worn over a scrub top") never are.
+    expect(upper.choices).toContain("toigo_basic_tucked_t-shirt");
+    expect(upper.choices).not.toContain("crudelabcoatopen");
+    expect(upper.choices).not.toContain("male_crude_labcoatop");
 
     const room = graph.nodes.find((n) => n.stepId === "room_chain")!;
     const mood = room.params.find((p) => p.dest === "lightingMood")!;
@@ -653,10 +655,12 @@ describe("compileRecipeGraph supplied person (G1)", () => {
     expect(strand.command[strand.command.indexOf("--sex") + 1]).toBe("female");
     expect(Number(strand.command[strand.command.indexOf("--seed") + 1])).toBeGreaterThanOrEqual(0);
 
-    // Fit-failed garments are never offered; offerable ones carry the
-    // GARMENTS_BY_FILE plain name.
+    // J1-1: only "pass" rows of the fifth field are offered -- failed rows
+    // (cargo/flats/boots) and lab coats ("worn over a scrub top") never are;
+    // offerable ones carry the GARMENTS_BY_FILE plain name.
     const upper = mpfb.params.find((p) => p.dest === "upper_mhclo")!;
-    expect(upper.choices ?? []).not.toContain("toigo_basic_tucked_t-shirt");
+    expect(upper.choices ?? []).not.toContain("male_crude_labcoatop");
+    expect(upper.choices ?? []).not.toContain("crudelabcoatopen");
     expect(upper.choiceLabels?.["crudegown"]).toBe("Long dress");
     const shoe = mpfb.params.find((p) => p.dest === "shoe_mhclo")!;
     expect(shoe.choices ?? []).not.toContain("toigo_flats");
