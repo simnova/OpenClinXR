@@ -442,13 +442,55 @@ describe("Check the recipe list (F2)", () => {
 
     liveRunStatusOverride = "ok";
     latestRun = { runId: "run-1", status: "ok", nodes: [{ nodeId: "patient_v1__mpfb_bake", status: "ok" }] };
-    await waitFor(() => expect(screen.getByLabelText("Patient").textContent).not.toContain("Building"), { timeout: 10_000 });
+    // The server's refreshed graph after the run: the bake node is built.
+    for (const n of graph.nodes) n.state = { ...n.state, kind: "cached" };
+    // K2-6b: assert the row's FINAL text exactly — a finished run reads
+    // "Built"; merely "not Building" would also pass on "Did not work".
+    await waitFor(() => {
+      const status = screen.getByLabelText("Patient").querySelector("[role=status]");
+      expect(status?.textContent).toBe("Built");
+    }, { timeout: 10_000 });
+    expect(screen.getByLabelText("Patient").textContent).not.toContain("Did not work");
     expect(runPosts).toHaveLength(1);
     const posts = fetchMock.mock.calls.filter(
       ([u, init]) => String(u) === "/api/recipe/demo/run" && (((init as RequestInit | undefined)?.method ?? "GET") === "POST"),
     );
     expect(posts).toHaveLength(1);
   }, 30_000);
+
+  it("K2-7: a built row stays Built behind a later stopped run, and says the later attempt stopped", async () => {
+    // Finished build on disk (J2 page.png case): graph nodes cached, but the
+    // newest persisted run is a later attempt orphaned by a server restart.
+    for (const n of graph.nodes) n.state = { ...n.state, kind: "cached" };
+    latestRun = {
+      runId: "run-orphan",
+      status: "failed",
+      nodes: [
+        { nodeId: "patient_v1__mpfb_bake", status: "failed", error: "The server restarted while this was building, so it stopped. Build again." },
+        { nodeId: "patient_v1__strand_hair", status: "skipped", error: "Stopped because the server restarted." },
+      ],
+    };
+    renderPage();
+    await screen.findByText("Check the recipe");
+    for (const row of ["Patient", "Hair"]) {
+      await waitFor(() => {
+        const status = screen.getByLabelText(row).querySelector("[role=status]");
+        expect(status?.textContent).toBe("Built — a later attempt stopped");
+      });
+      expect(screen.getByLabelText(row).textContent).not.toContain("Did not work");
+    }
+  });
+
+  it("K2-7: a run that fails before anything is built still reads Did not work", async () => {
+    latestRun = {
+      runId: "run-fail",
+      status: "failed",
+      nodes: [{ nodeId: "patient_v1__mpfb_bake", status: "failed", error: "the phenotype file is missing a value" }],
+    };
+    renderPage();
+    await screen.findByText("Check the recipe");
+    await waitFor(() => expect(screen.getByLabelText("Patient").textContent).toContain("Did not work: the phenotype file is missing a value"));
+  });
 
   it("G2-3: Face picture asks for the head three-quarter still; a failed picture says so in the row", async () => {
     const eye = graph.nodes.find((n) => n.stepId === "eye_texture")!;

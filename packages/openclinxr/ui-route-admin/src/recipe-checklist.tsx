@@ -538,10 +538,19 @@ function buildStateText(
     const run = live[node.nodeId];
     if (run?.status === "running") return "Building";
   }
+  // K2-7: a finished build (every row node cached on disk) is never hidden
+  // behind a later stopped attempt (e.g. a server restart orphaned the
+  // newest persisted run): the row stays Built and says the later attempt
+  // stopped, instead of reading "Did not work" over finished pictures.
+  const graphBuilt = nodes.length > 0 && nodes.every((n) => n.state.kind === "cached");
   for (const node of nodes) {
     const run = live[node.nodeId];
-    if (run?.status === "failed") return `Did not work: ${run.error ?? "the build did not finish"}`;
-    if (run?.status === "skipped") return `Did not work: ${plainSkippedReason(run.error)}`;
+    if (run?.status === "failed" || run?.status === "skipped") {
+      if (graphBuilt) return "Built — a later attempt stopped";
+      return run.status === "failed"
+        ? `Did not work: ${run.error ?? "the build did not finish"}`
+        : `Did not work: ${plainSkippedReason(run.error)}`;
+    }
   }
   if (nodes.some((n) => n.state.kind === "failed")) {
     const failed = nodes.find((n) => n.state.kind === "failed") as RecipeNode;
