@@ -32,6 +32,12 @@ export const GOWN_SKIRT_TOKEN = "crudegown";
 export const GOWN_FABRIC = "cotton_gown";
 export const GOWN_SUPPORT_GLB = "apps/ui-xr/public/xr-assets/medical-equipment/hospital-bed-sketchfab-ccby.glb";
 export const GOWN_SUPPORT_TOKEN = "mattress";
+// DR1: the drape tool file and the product pose source ride in the
+// compiled command so the recipe runner's input hashes (command tokens
+// containing "/") cover them -- a drape or pose change must invalidate
+// the gown_fit stamp, not silently reuse the old settled gown.
+export const GOWN_DRAPE_TOOL = "tools/openclinxr/asset-pipeline/makeclothes/drape_garment.py";
+export const GOWN_POSE_SOURCE = "packages/openclinxr/xr-pose/src/supine-pose.ts";
 
 export const gownFitStep: RecipeStepDef = {
   stepId: "gown_fit",
@@ -48,6 +54,8 @@ export const gownFitStep: RecipeStepDef = {
     fabric: { from: "const", value: GOWN_FABRIC },
     support_glb: { from: "const", value: GOWN_SUPPORT_GLB },
     support_token: { from: "const", value: GOWN_SUPPORT_TOKEN },
+    drape_tool: { from: "const", value: GOWN_DRAPE_TOOL },
+    pose_source: { from: "const", value: GOWN_POSE_SOURCE },
   },
   outputs: [
     { name: "glb", kind: "glb", path: "{runDir}/{stem}/gown_fit/{stem}.glb" },

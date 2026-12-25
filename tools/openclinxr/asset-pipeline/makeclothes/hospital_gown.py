@@ -894,6 +894,9 @@ def run(a) -> dict:
                         pose_source=getattr(a, "pose_source", None),
                         support_glb=getattr(a, "support_glb", None),
                         fabric=getattr(a, "fabric", "cotton_gown"))
+    _drape_tool = getattr(a, "drape_tool", None)
+    if _drape_tool is not None and not Path(str(_drape_tool)).is_file():
+        raise SystemExit(f"drape tool file not found: {_drape_tool}")
     for _f, _what in ((a.top_mhclo, "top"), (a.skirt_mhclo, "skirt")):
         if not Path(str(_f)).is_file():
             raise SystemExit(f"hospital gown {_what} library file not found: {_f}")
@@ -1122,6 +1125,8 @@ def main() -> None:
     ap.add_argument("--pose-source", type=Path, default=None,
                     help="product supine-pose.ts (default: repo xr-pose source)")
     ap.add_argument("--work-dir", type=Path, default=None)
+    ap.add_argument("--drape-tool", type=Path, default=None,
+                    help="drape_garment.py path (recipe bind: puts the drape tool file into the compiled command so recipe stamps hash it)")
     a = ap.parse_args()
     print(a.out.name, run(a))
 

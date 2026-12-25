@@ -706,7 +706,7 @@ def drape_glb(*, glb, out, garment_mesh, pose="lying", fabric="cotton_gown",
               support_glb=None, support_token="mattress", blender=None, pose_source=None,
               pins=None, work_dir=None, frames=600, collision_distance_m=0.005,
               collider_target_tris=30000, settle_limit_mm=2.0, stretch_limit=1.25,
-              plant_gap_m=None, weight_smooth_passes=8) -> dict:
+              plant_gap_m=None, weight_smooth_passes=20) -> dict:
     t_start = time.monotonic()
     glb, out = Path(glb), Path(out)
     pre = preflight(blender=blender, pose=pose, pose_source=pose_source,
@@ -754,7 +754,7 @@ def drape_glb(*, glb, out, garment_mesh, pose="lying", fabric="cotton_gown",
 
     # Support plane in the posed frame; body planted onto it.
     gap = collision_distance_m
-    # Lying plant gap 20 mm: the cloth channel between back and mattress must
+    # Lying plant gap 17 mm: the cloth channel between back and mattress must
     # fit the collision distance to body AND to plane plus fold room. At
     # 8 mm three back-panel verts tunneled through the plane (dress probe);
     # at 14 mm the gown back panel wedged in the channel and stretched
@@ -763,8 +763,11 @@ def drape_glb(*, glb, out, garment_mesh, pose="lying", fabric="cotton_gown",
     # the legs as a visible bunch in the foot view (50 verts) -- 20 mm is
     # the measured middle: fold room without a pooling channel. The
     # product garment-support lift flattens this back panel onto the deck
-    # in the browser, where it is hidden under the body.
-    plant = (0.020 if pose == "lying" else 0.0) if plant_gap_m is None else plant_gap_m
+    # in the browser, where it is hidden under the body. At 20 mm the
+    # browser foot view still showed back-panel shards between the legs
+    # (18 bunch verts in the sim frame, more exposed when the product
+    # splays the legs); 17 mm measured next.
+    plant = (0.017 if pose == "lying" else 0.0) if plant_gap_m is None else plant_gap_m
     body_min_y = float(body_posed[:, 1].min())
     plane_y_bodyframe = body_min_y - plant
     support_info = None
@@ -934,6 +937,10 @@ def drape_glb(*, glb, out, garment_mesh, pose="lying", fabric="cotton_gown",
     if pin_list:
         pin_mask[np.asarray(pin_list, int)] = True
         w_dense[pin_mask] = cloth_w0[pin_mask]
+    # Default 20 passes: 8 left per-vertex weight switches at the hem that
+    # the product's leg plant pulls apart into fringe spikes in the
+    # browser foot view (F41/M67 hem close-ups) -- smoothing blends the
+    # switch over ~60 mm of cloth, as K6's skirt smoothing did.
     if weight_smooth_passes > 0:
         w_dense = smooth_weights(w_dense, cloth_tris, passes=int(weight_smooth_passes),
                                  fixed_mask=pin_mask if pin_mask.any() else None)

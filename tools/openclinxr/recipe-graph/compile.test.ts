@@ -821,6 +821,9 @@ describe("compileRecipeGraph supplied person (G1)", () => {
     // compiled command omits them (the params above are the pin); the
     // non-default support path must reach the command.
     expect(gown.command.join(" ")).toContain("--support-glb");
+    // DR1: drape tool + pose source are command tokens so recipe stamps hash them.
+    expect(gown.command.join(" ")).toContain("drape_garment.py");
+    expect(gown.command.join(" ")).toContain("supine-pose.ts");
 
     // case_skin reads the gown GLB, never the bake directly.
     const skin = nodes.find((n) => n.stepId === "case_skin")!;
