@@ -743,7 +743,7 @@ SKIN_MHMAT_BY_REFERENCE = {
 GARMENTS_BY_FILE = {
     "toigo_basic_tucked_t-shirt.mhclo": ("makeclothes_library_toigo_t_shirt", "upper", "tucked", "Tucked T-shirt", "pass: production refits after the join (F41+M67) bind a-e ok, refit bind 0.0% inside (J1-3)"),
     "elvs_crude_t-shirt_male.mhclo": ("makeclothes_library_crude_t_shirt_male", "upper", "tucked", "Men's T-shirt", "pass: production M67 refits after the join bind a-e ok, refit bind 0.0% inside (J1-3)"),
-    "namuhekam_male_polo_shirt.mhclo": ("makeclothes_library_male_polo_shirt", "upper", "loose", "Polo shirt", "pass: swap+refit measure on M67 after the join bind a-e ok, refit bind 0.0% inside; a production bake cannot fit the polo (its mhclo refs helper verts beyond the stripped basemesh) (J1-3)"),
+    "namuhekam_male_polo_shirt.mhclo": ("makeclothes_library_male_polo_shirt", "upper", "loose", "Polo shirt", "fail: production bake cannot fit the polo (its mhclo refs helper verts beyond the stripped basemesh; materializer crashes in _measure_shirt_mhclo_refs) and the swap+refit tile shows broken hem corners with a front slit (J1-3)"),
     "toigo_fisherman_sweater.mhclo": ("makeclothes_library_fisherman_sweater", "upper", "loose", "Sweater", "pass: production F41 bake + refit after the join bind a-e ok, refit bind 0.0% inside (J1-3)"),
     "scrub_shirt.mhclo": ("makeclothes_library_scrub_shirt", "upper", "loose", "Scrub top", "pass: physician production refits (F41+M67) after the join bind a-e ok, refit bind 0.0% inside (J1-3)"),
     "crudegown.mhclo": ("makeclothes_library_gown", "upper", "dress", "Long dress", "pass: production F24 refit after the join bind a-e ok, refit bind 0.0% inside (J1-3)"),
