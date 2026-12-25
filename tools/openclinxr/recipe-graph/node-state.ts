@@ -9,6 +9,12 @@ export type Stamp = {
   endedAt: string;
   commandHash: string;
   logTail?: string;
+  /** G1: reuse evidence — inputs hashed before the run, outputs after. */
+  inputHashes?: Record<string, string>;
+  outputHashes?: Record<string, string>;
+  startedAt?: string;
+  seconds?: number;
+  reused?: boolean;
 };
 
 export function commandHash(node: Pick<RecipeNode, "command" | "toolSha256" | "copyBefore">): string {
@@ -70,6 +76,8 @@ export function annotateNodeStates(graph: RecipeGraph, readStamp: (nodeId: strin
       endedAt: stamp.endedAt,
       commandHash: stamp.commandHash,
       ...(stamp.logTail === undefined ? {} : { logTail: stamp.logTail }),
+      ...(stamp.startedAt === undefined ? {} : { startedAt: stamp.startedAt }),
+      ...(stamp.seconds === undefined ? {} : { seconds: stamp.seconds }),
     };
     const upstream = (incoming.get(node.nodeId) ?? []).filter((edge) => edge.seed === undefined);
     const missing = node.outputs.find((output) => !output.exists && output.optional !== true);

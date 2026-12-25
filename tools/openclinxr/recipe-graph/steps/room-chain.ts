@@ -43,8 +43,23 @@ export const roomChainStep: RecipeStepDef = {
     flags: { environmentId: "--environment", seed: "--seed", out_dir: "--out-dir" },
     // F2b: the chain's lighting stage takes a closed mood and its finish
     // stage a closed preset; both ride the room node so a pick can set them.
+    // G2-5d: compile sets noPromote on the saved-case route only, so a saved
+    // case's room build writes only under its run folder; the shipped-cast
+    // route keeps publishing to the runtime paths.
     extraArgs: [
       outDirArg,
+      {
+        dest: "noPromote",
+        flags: ["--no-promote"],
+        positional: false,
+        type: "boolean",
+        required: false,
+        default: null,
+        choices: null,
+        nargs: null,
+        repeatable: false,
+        help: "saved-case route: build into the run folder only, never publish runtime files",
+      },
       {
         dest: "lightingMood",
         flags: ["--lighting-mood"],

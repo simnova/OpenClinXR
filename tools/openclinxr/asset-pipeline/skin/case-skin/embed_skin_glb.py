@@ -107,8 +107,16 @@ def renorm_stable(im: Image.Image) -> bytes:
     return prev
 
 
-def check_cast(glb: Path, cast_path: Path | None, actor: str | None = None) -> str:
-    """Refuse a GLB whose cast key is not a cast entry. Returns the cast key."""
+def check_cast(glb: Path, cast_path: Path | None, actor: str | None = None,
+               skip: bool = False) -> str:
+    """Refuse a GLB whose cast key is not a cast entry. Returns the cast key.
+
+    skip=True is the supplied-phenotype route (build.py --phenotype): the caller
+    has already planned the skin from explicit phenotype values, so cast
+    membership must not gate the embed. Default off keeps the cast contract.
+    """
+    if skip:
+        return actor or (glb.name[:-4] if glb.name.endswith(".glb") else glb.name)
     base = actor or (glb.name[:-4] if glb.name.endswith(".glb") else glb.name)
     if cast_path is None:
         here = Path(__file__).resolve().parent / "cast.json"
@@ -134,10 +142,12 @@ def main() -> None:
     ap.add_argument("--maps", default=",".join(MAPS))
     ap.add_argument("--cast", default=None, help="cast.json the GLB basename must appear in")
     ap.add_argument("--actor", default=None, help="cast.json actorByGlb key; defaults to the input basename (chain replay passes it because intermediate outputs are not named for the actor)")
+    ap.add_argument("--skip-cast-check", action="store_true",
+                    help="supplied-phenotype route: embed without cast.json membership (default off keeps the cast contract)")
     a = ap.parse_args()
     maps = a.maps.split(",")
     assert set(maps) <= set(MAPS) and maps, f"--maps: subset of {MAPS}"
-    base = check_cast(Path(a.glb), Path(a.cast) if a.cast else None, a.actor)
+    base = check_cast(Path(a.glb), Path(a.cast) if a.cast else None, a.actor, skip=a.skip_cast_check)
     skin, size = Path(a.skin), a.size
     doc, bindata = read_glb(Path(a.glb))
     snap = {k: json.dumps(doc.get(k), sort_keys=True) for k in ("accessors", "meshes", "animations")}

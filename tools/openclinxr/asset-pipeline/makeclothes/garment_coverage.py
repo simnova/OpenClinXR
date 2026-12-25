@@ -99,6 +99,52 @@ def boundary_edge_count(verts, faces) -> int:
     return sum(1 for c in edge_count.values() if c == 1)
 
 
+def median_longest_edge(verts, faces) -> float:
+    """Median longest triangle edge (metres) of a mesh.
+
+    F3c-6 sparse-fit discriminator: a trouser whose facets are longer than
+    the leg can bend around leaves skin between facets (the documented
+    392-tri cargo defect, #220). Measured on production fits (store f3c):
+    cargo median longest edge 104 mm; every covering library lower
+    (wool/scrub/tight/classic/straight/bootcut/mindfront/elvs) <= 44 mm."""
+    v = np.asarray(verts, dtype=float)
+    f = np.asarray(faces)
+    if len(f) == 0:
+        return 0.0
+    tri = v[f]
+    e = np.stack([
+        np.linalg.norm(tri[:, 0] - tri[:, 1], axis=1),
+        np.linalg.norm(tri[:, 1] - tri[:, 2], axis=1),
+        np.linalg.norm(tri[:, 2] - tri[:, 0], axis=1),
+    ], axis=1)
+    return float(np.median(e.max(axis=1)))
+
+
+def boundary_interior_count(verts, faces, band_lo, band_hi, height_axis=2, rim_m=0.05) -> int:
+    """Boundary edges whose midpoint height lies strictly inside the band.
+
+    F3c-6 mesh rule for a library lower: a real trouser's boundary edges are
+    its waist and ankle OPENINGS (midpoint within rim_m of band_hi / band_lo);
+    a sparse open fit (the 392-tri cargo) has boundary edges from holes cut
+    through the leg band itself. Position-merged like boundary_edge_count.
+    Rule on the mesh, never on the garment's name."""
+    v, f = weld_by_position(verts, faces)
+    v = np.asarray(v, dtype=float)
+    edge_count: dict[tuple[int, int], int] = {}
+    for tri in f:
+        for a, b in ((tri[0], tri[1]), (tri[1], tri[2]), (tri[2], tri[0])):
+            e = (int(min(a, b)), int(max(a, b)))
+            edge_count[e] = edge_count.get(e, 0) + 1
+    interior = 0
+    for (a, b), c in edge_count.items():
+        if c != 1:
+            continue
+        mid = 0.5 * (v[a][height_axis] + v[b][height_axis])
+        if band_lo + rim_m < mid < band_hi - rim_m:
+            interior += 1
+    return interior
+
+
 def _orient_outward(v, f) -> np.ndarray:
     """Flood-fill consistent winding, then flip globally to outward via signed volume.
 

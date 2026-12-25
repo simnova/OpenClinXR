@@ -217,7 +217,7 @@ export function registerGeneratedHumanoidAnimation(ctx: AssetLoadingContext, inp
     const requiredSupport = slotData["openClinXrRequiredSupportInstanceId"];
     const alignHeadToPillow = typeof requiredSupport !== "string" || !requiredSupport.endsWith(":exam_surface");
     ctx.applyAndPlantSupineDeck(input.humanoid, {
-      deckTopWorldY: ctx.stretcherDeckTopWorldY(),
+      deckTopWorldY: ctx.stretcherDeckTopWorldY(deckStretcher ?? null),
       deckCenter: { x: input.actorSlot.position.x, z: input.actorSlot.position.z },
       ...(deckStretcher ? { stretcher: deckStretcher } : {}),
       alignHeadToPillow,

@@ -579,7 +579,7 @@ describe("new case model", () => {
     build: "average",
     skinTone: "warm_medium",
     hairColor: "dark_brown",
-    hairStyle: "toigo_blunt_bob",
+    hairStyle: "ponytail-high",
     heightCm: 168,
     clothes: "gown",
   } as const;
@@ -597,7 +597,7 @@ describe("new case model", () => {
       build: "average_adult",
       skin_tone: "warm_medium",
       hair_color: "dark_brown",
-      hair_style: "toigo_blunt_bob",
+      hair_style: "ponytail-high",
       height_cm: 168,
       clothing_style: "clinical_exam_tshirt_chest_pain",
       garmentLayers: ["hospital_gown"],
@@ -803,7 +803,7 @@ describe("new case model", () => {
     build: "average",
     skinTone: "warm_medium",
     hairColor: "dark_brown",
-    hairStyle: "toigo_blunt_bob",
+    hairStyle: "ponytail-high",
     heightCm: 168,
     clothes: "gown",
   } as const;
@@ -812,7 +812,7 @@ describe("new case model", () => {
     build: "average",
     skinTone: "warm_light_child",
     hairColor: "dark_brown",
-    hairStyle: "toigo_blunt_bob_with_bangs",
+    hairStyle: "straight-shoulder-centre-part",
     heightCm: 125,
     clothes: "exam_tshirt",
   } as const;
@@ -834,7 +834,7 @@ describe("new case model", () => {
       sex: "female",
       build: "average",
       hairColor: "dark_brown",
-      hairStyle: "toigo_blunt_bob_with_bangs",
+      hairStyle: "straight-shoulder-centre-part",
     });
 
     const fromEmpty = reconcileAppearanceForAgeChange(undefined, 8, { ...adultAppearance });
@@ -879,7 +879,7 @@ describe("new case model", () => {
     expect(phenotype["garmentLayers"]).toBeUndefined();
     expect(phenotype["height_cm"]).toBeUndefined();
     expect(phenotype["skin_tone"]).toBeUndefined();
-    expect(phenotype["hair_style"]).toBe("toigo_blunt_bob_with_bangs");
+    expect(phenotype["hair_style"]).toBe("straight-shoulder-centre-part");
   });
 
   it("editing a loaded adult case down to a child age re-derives tokens and clears the rest (U9b)", () => {
@@ -954,7 +954,7 @@ describe("new case model", () => {
     expect(phenotype["height_cm"]).toBeUndefined();
     expect(phenotype["clothing_style"]).toBeUndefined();
     expect(phenotype["skin_tone"]).toBeUndefined();
-    expect(phenotype["hair_style"]).toBe("toigo_blunt_bob_with_bangs");
+    expect(phenotype["hair_style"]).toBe("straight-shoulder-centre-part");
   });
 
   // U9b item 3 — clearing a random skin tone removes its seed and note.
@@ -1060,13 +1060,21 @@ describe("new case model", () => {
     for (const color of ["black", "dark_brown", "brown", "light_brown"]) {
       expect(countsOf(adult.map((a) => a.hairColor)).get(color)).toBeGreaterThan(0);
     }
+    // G1: seeded styles are the station menu ids for each person's group.
     for (const style of [
-      "toigo_blunt_bob_with_bangs",
-      "toigo_blunt_bob",
-      "toigo_curled_under_bob_with_bangs",
-      "toigo_curled_under_bob",
-      "mhair02",
-      "cortu_short_messy_hair",
+      "straight-shoulder-side-part",
+      "straight-shoulder-centre-part",
+      "straight-long-side-part",
+      "straight-long-centre-part",
+      "short-tapered-crop",
+      "short-side-swept",
+      "short-tight-coils",
+      "ponytail-high",
+      "ponytail-mid",
+      "ponytail-low",
+      "bun-high",
+      "bun-mid",
+      "bun-low",
     ]) {
       expect(countsOf(adult.map((a) => a.hairStyle)).get(style)).toBeGreaterThan(0);
     }
@@ -1094,12 +1102,13 @@ describe("new case model", () => {
     for (const color of ["black", "dark_brown", "brown", "light_brown"]) {
       expect(countsOf(child.map((a) => a.hairColor)).get(color)).toBeGreaterThan(0);
     }
-    // Child girls take the bangs bobs; the adult-only bobs never appear.
+    // G1: child girls draw from the girl menu; the withheld high ponytail
+    // and grey-family colours never appear for children.
     const childFemaleStyles = countsOf(child.filter((a) => a.sex === "female").map((a) => a.hairStyle));
-    expect(childFemaleStyles.get("toigo_blunt_bob_with_bangs")).toBeGreaterThan(0);
-    expect(childFemaleStyles.get("toigo_curled_under_bob_with_bangs")).toBeGreaterThan(0);
-    expect(childFemaleStyles.get("toigo_blunt_bob")).toBeUndefined();
-    expect(childFemaleStyles.get("toigo_curled_under_bob")).toBeUndefined();
+    expect(childFemaleStyles.get("straight-long-centre-part")).toBeGreaterThan(0);
+    expect(childFemaleStyles.get("ponytail-high")).toBeUndefined();
+    expect(countsOf(child.map((a) => a.hairColor)).get("grey")).toBeUndefined();
+    expect(countsOf(child.map((a) => a.hairColor)).get("white")).toBeUndefined();
     expect(countsOf(child.map((a) => a.clothes)).get("exam_tshirt")).toBeGreaterThan(0);
     expect(countsOf(child.map((a) => a.clothes)).get("casual")).toBeGreaterThan(0);
     expect(countsOf(child.map((a) => a.clothes)).get("gown")).toBeUndefined();

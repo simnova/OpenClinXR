@@ -13,6 +13,9 @@
     keeps the garment-to-body clearance it has at rest near the shoulders, hips and knees.
 (d) weights: every garment vertex has weight, only on joints of the skin, and no weight on a bone farther from it
     than that bone's own body vertices reach (plus FAR_M).
+(e) spikes: no garment vertex sits far off the body beyond its own limb segment's drape (segment p95 distance
+    to the body surface): a vertex past p95 + 25 mm and past 3x p95 is torn/spiked cloth the fit step must
+    refuse (G2: one sweater cuff vertex lifted 43 mm off the wrist tore the sleeve while (a)-(d) passed).
 """
 from __future__ import annotations
 
@@ -20,6 +23,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
 
 import numpy as np
@@ -34,14 +38,27 @@ LIBRARY = {
     "scrub_pants": "makehuman-community-scrub-pants/Scrub_Pants",
     "scrub_shirt": "makehuman-community-scrub-shirt/Scrub_Shirt",
     "toigo_t_shirt": "makehuman-shirts01/toigo_basic_tucked_t-shirt/toigo_basic_tucked_t-shirt",
+    # F3b-3: every remaining choice-list garment resolves to its OWN .mhclo.
+    # Keys are mesh-name substrings (library_of, first match wins): the
+    # trousers_1/2 and lab_coat_female keys precede their shorter prefixes.
+    "crude_t_shirt": "makehuman-shirts01/elvs_crude_t-shirt_male/elvs_crude_t-shirt_male",
+    "male_polo": "makehuman-shirts01/namuhekam_male_polo_shirt/namuhekam_male_polo_shirt",
+    "fisherman_sweater": "makehuman-shirts01/toigo_fisherman_sweater/toigo_fisherman_sweater",
     "cargo_pants": "makehuman-pants01/cortu_cargo_pants/cargo_pants",
+    "wool_pants": "makehuman-pants01/toigo_wool_pants/toigo_wool_pants",
     "tight_jeans": "makehuman-pants02/clothes/punkduck_female_tight_jeans/punkduck_female_tight_jeans",
+    "classic_jeans": "makehuman-pants02/clothes/punkduck_male_classic_jeans/punkduck_male_classic_jeans",
     "bootcut": "makehuman-pants02/clothes/elvs_jeans_bootcut/elvs_jeans_bootcut",
     "straight_leg": "makehuman-pants02/clothes/elvs_jeans_straight_leg/elvs_jeans_straight_leg",
+    "male_trousers_1": "makehuman-pants02/clothes/mindfront_male_trousers_1/mindfront_male_trousers_1",
+    "male_trousers_2": "makehuman-pants02/clothes/mindfront_male_trousers_2/mindfront_male_trousers_2",
+    "male_trouser": "makehuman-pants02/clothes/elvs_male_trouser/elvs_male_trouser",
+    "lab_coat_female": "makehuman-community-crude-labcoat-female/crudelabcoatopen",
     "lab_coat": "makehuman-community-crude-labcoat-male/male_crude_labcoatop",
     "toigo_mj_cloth_shoes": "makehuman-shoes01/toigo_mj_cloth_shoes/toigo_mj_cloth_shoes",
     "culturalibre_male_boots": "makehuman-shoes01/culturalibre_male_boots/culturalibre_male_boots",
     "toigo_flats": "makehuman-shoes01/toigo_flats/toigo_flats",
+    "gown": "makehuman-community-crude-gown/crudegown",
 }
 SKIP = ("hair", "eye", "teeth", "tongue", "brow", "lash", "_body", "declared")
 IBM_TOL = 1e-3  # m; float32 round-trip of a 4x4 is ~1e-6
@@ -52,6 +69,41 @@ PROXY_MARGIN_MM = 1.0  # a library fit on another body must beat this body's by 
 SKIRTS = ("gown", "lab_coat")  # hang from the hips: a bent knee leaves them, which is not a bind error
 NEAR_K = 64  # body vertices around a garment vertex whose bones count as near
 TIGHT_M = 0.015  # (c) judges only garment vertices that lie on the body at rest; a hanging hem moves freely
+SPIKE_MIN_VERTS = 24  # (e) a segment needs this many vertices before its p95 means anything
+SPIKE_EXCESS_M = 0.025  # (e) past the segment p95 by this much...
+SPIKE_RATIO = 3.0  # (e) ...and past this multiple of it, a vertex is a spike, not drape
+LIMB_SEGMENTS = ((r"upperarm", "upperarm"), (r"lowerarm|wrist|metacarpal|finger|thumb|hand", "forearm"),
+                 (r"upperleg", "thigh"), (r"lowerleg|foot|toe", "shin"))
+
+
+def segment_of_joint(name):
+    """Limb segment of a joint name (garment_refit.segment_weights labelling): torso unless a limb pattern hits."""
+    low = name.lower()
+    for pat, kind in LIMB_SEGMENTS:
+        if re.search(pat, low):
+            return kind + ("L" if name.endswith("L") else "R" if name.endswith("R") else "")
+    return "torso"
+
+
+def spike_segments(dist_m, segments):
+    """(e) per-segment distance outliers: [{segment, maxMm, p95Mm, verts}] past both spike bounds.
+
+    Both bounds, measured on shipped cast garments: a tucked shirt's bust apex reaches 2.8x its torso
+    p95 (44.1 vs 15.8 mm) as real drape, while the G2 torn cuff sat at 4.0x p95 and 36 mm past it
+    (48.5 vs 12.0 mm). A segment under SPIKE_MIN_VERTS vertices never fails on a percentile of a handful.
+    """
+    out = []
+    dist_mm = np.asarray(dist_m, float) * 1000
+    segments = np.asarray(segments)
+    for seg in sorted(set(segments.tolist())):
+        d = dist_mm[segments == seg]
+        if len(d) < SPIKE_MIN_VERTS:
+            continue
+        p95, mx = float(np.percentile(d, 95)), float(d.max())
+        if mx > p95 + SPIKE_EXCESS_M * 1000 and mx > SPIKE_RATIO * max(p95, 1e-9):
+            out.append({"segment": seg, "maxMm": round(mx, 1), "p95Mm": round(p95, 1),
+                        "verts": int((d > p95 + SPIKE_EXCESS_M * 1000).sum())})
+    return out
 
 
 def node_world(doc):
@@ -415,6 +467,15 @@ def check(path, rig_names):
             top = sorted(which.items(), key=lambda x: -x[1])[:4]
             d.append(f"{int(far.sum())} verts weighted to a bone no nearby body vertex carries: " + ", ".join(f"{n} {c}" for n, c in top))
         g["d"] = {"ok": not d, "why": d}
+        # (e) spikes: bind-pose distance to the body surface, per dominant-joint segment
+        dom = gj[np.arange(len(gv)), gwn.argmax(1)]
+        segs_e = np.array([segment_of_joint(names[j]) if j < len(names) else "torso" for j in dom])
+        spikes = spike_segments(closest_dist(gv, body_rest_tri), segs_e)
+        g["e"] = {"ok": not spikes,
+                  "why": [f"{s['segment']}: vertex {s['maxMm']} mm off the body vs segment p95 "
+                          f"{s['p95Mm']} mm ({s['verts']} verts past p95 + {SPIKE_EXCESS_M * 1000:.0f} mm) — "
+                          "torn/spiked cloth from the fit step" for s in spikes],
+                  "spikes": spikes}
         # (c)
         c = []
         rest_g = lbs(gv, gj, gw, rest)
@@ -519,7 +580,7 @@ def main():
         out.append(r)
         gs = r["garments"]
         flag = lambda k: "ok" if all(g[k]["ok"] for g in gs.values()) else "FAIL"
-        print(f"{r['glb']:42s} a={'ok' if r['a']['ok'] else 'FAIL'} b={flag('b')} c={flag('c')} d={flag('d')} "
+        print(f"{r['glb']:42s} a={'ok' if r['a']['ok'] else 'FAIL'} b={flag('b')} c={flag('c')} d={flag('d')} e={flag('e')} "
               f"body={r['bodyVerts']} hm08={r['hm08Recovered']:.3f} sha={r['hm08Sha']} vsDefault={r['vsDefaultMm']}mm"
               + (f" sameBodyAs={','.join(r['sameBodyAs'])}" if r.get("sameBodyAs") else ""))
         for w in r["a"]["why"]:
@@ -527,7 +588,7 @@ def main():
         for mesh, g in gs.items():
             p = g.get("proxy", {})
             print(f"    {mesh[:58]:58s} lib={g['library']} own={p.get('ownMm')} other={p.get('bestOther')}:{p.get('bestOtherMm')} pose={g['c']['changeMm']}")
-            for k in "bcd":
+            for k in "bcde":
                 for w in g[k]["why"]:
                     print(f"      {k}: {w}")
     if a.json:

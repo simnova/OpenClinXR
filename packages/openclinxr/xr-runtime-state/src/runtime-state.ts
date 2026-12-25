@@ -3592,6 +3592,30 @@ export function buildConversationTurnStateEvidence(input: {
   };
 }
 
+/** Panel lines for the conversation HUD evidence (moved out of apps/ui-xr main.ts, P2 budget). */
+export function formatConversationTurnStatePanelLines(
+  evidence: ConversationTurnStateEvidence | null | undefined,
+): string[] {
+  if (!evidence) {
+    return [
+      "Turn: pending",
+      "Next speaker: pending",
+      "History coverage: 0% (domains traced, not scored)",
+      "Barge-in: idle",
+    ];
+  }
+  const covered = evidence.historyCoverage.coveredDomainIds.slice(0, 4).join(", ") || "(none)";
+  const missing = evidence.historyCoverage.missingDomainIds.slice(0, 4).join(", ") || "(none)";
+  return [
+    `Turn ${evidence.currentTurn} · next ${evidence.nextActorId ?? "n/a"} (${evidence.nextTurnReason ?? "n/a"})`,
+    `Coverage ${evidence.historyCoverage.coveragePercent}% of domains (NOT a clinical score)`,
+    `Covered: ${covered}`,
+    `Missing: ${missing}`,
+    `Barge-in: ${evidence.activeBargeIn ? "ACTIVE" : "idle"}${evidence.lastBargeInOutcome ? ` · last ${evidence.lastBargeInOutcome}` : ""}`,
+    `claimScope: ${evidence.claimScope}`,
+  ];
+}
+
 export function stepEmotionStateFromCaseMachine(
   machine: { initialEmotion: string; escalationTriggers: string[]; deescalationTriggers: string[] } | null,
   current: string | undefined,

@@ -249,10 +249,25 @@ export function ScenarioDetailWorkbenchUI({ xrBaseUrl }: { xrBaseUrl?: string | 
   const productionReadinessLadder = assetReadiness.productionReadinessLadder;
   // preparationStatus alone decides whether assets were prepared. A
   // prepared case whose ladder or blocker list is null has unreadable
-  // readiness — neither "not prepared" nor "no blockers".
+  // readiness — neither "not prepared" nor "no blockers" — EXCEPT the
+  // authored built case (P3): the server contract is "prepared" with
+  // explicit null dev/production/ladder values (never fake readiness
+  // numbers) exactly when a complete build verifies for this exact case,
+  // and the faculty case names that build's identity. Shipped bank cases
+  // carry non-null measured ladder values and no built identity, so they
+  // never take the Built branch and keep their present wording.
   const assetsNotPrepared = assetReadiness.preparationStatus !== "prepared";
-  const productionBlockersUnreadable = !assetsNotPrepared && assetReadiness.productionBlockedAssets == null;
-  const productionLadderUnreadable = !assetsNotPrepared && productionReadinessLadder == null;
+  const facultyBuiltBundleIdentity = state.facultyCase?.builtBundleIdentity ?? null;
+  const hasCompleteBuild =
+    (typeof facultyBuiltBundleIdentity === "string" && facultyBuiltBundleIdentity.length > 0) ||
+    (!assetsNotPrepared &&
+      assetReadiness.devReady == null &&
+      assetReadiness.productionReady == null &&
+      productionReadinessLadder == null &&
+      assetReadiness.productionBlockedAssets == null);
+  const notBuiltYet = assetsNotPrepared && state.facultyCase?.hasFactoryRecipe === true;
+  const productionBlockersUnreadable = !assetsNotPrepared && !hasCompleteBuild && assetReadiness.productionBlockedAssets == null;
+  const productionLadderUnreadable = !assetsNotPrepared && !hasCompleteBuild && productionReadinessLadder == null;
   const readinessCouldNotBeRead = productionBlockersUnreadable || productionLadderUnreadable;
   const blockedProductionAssetCount = productionReadinessLadder?.blockedAssetIds.length ?? 0;
   const productionLadderBlockerCount = productionReadinessLadder?.blockers.length ?? 0;
@@ -318,8 +333,10 @@ export function ScenarioDetailWorkbenchUI({ xrBaseUrl }: { xrBaseUrl?: string | 
         </div>
         <Space wrap>
           <Tag color={scenarioStatusColor(scenario.status)}>{scenario.status.toLowerCase().replaceAll("_", " ")}</Tag>
-          {assetsNotPrepared ? (
-            <Tag color="gold">Assets not prepared yet</Tag>
+          {hasCompleteBuild ? (
+            <Tag color="green">Built</Tag>
+          ) : assetsNotPrepared ? (
+            <Tag color="gold">{notBuiltYet ? "Not built yet" : "Assets not prepared yet"}</Tag>
           ) : (
             <>
               {assetReadiness.devReady == null ? null : (
@@ -507,6 +524,9 @@ export function ScenarioDetailWorkbenchUI({ xrBaseUrl }: { xrBaseUrl?: string | 
         </div>
         ) : null}
 
+        {hasCompleteBuild ? (
+          <Typography.Paragraph>The patient and room for this case are built.</Typography.Paragraph>
+        ) : null}
         {assetsNotPrepared ? (
           <Typography.Paragraph>
             The patient&apos;s appearance has not been prepared yet, and the room has not been prepared yet.
@@ -541,6 +561,7 @@ export function ScenarioDetailWorkbenchUI({ xrBaseUrl }: { xrBaseUrl?: string | 
       <ScenarioReviewGatePanel
         scenario={scenario}
         assetsNotPrepared={assetsNotPrepared}
+        builtBundleLine={facultyCase === undefined ? undefined : facultyCase.builtBundleIdentity ? `Build being approved: ${facultyCase.builtBundleIdentity}` : "No complete build is built for this case yet, so approving now records only the case text and learners cannot play it."}
         xrBaseUrl={xrBaseUrl}
         {...(facultyCaseError !== undefined ? { decisionFormsDisabledReason: facultyCaseError.reason } : {})}
         submitScenarioReview={(input) => controlPlaneClient.submitScenarioReview(input)}
@@ -563,16 +584,18 @@ export function ScenarioDetailWorkbenchUI({ xrBaseUrl }: { xrBaseUrl?: string | 
         <ReadinessMetric
           label={`${scenario.assetNeeds.length} asset needs`}
           detail={
-            assetsNotPrepared
-              ? "assets not prepared yet"
-              : productionBlockersUnreadable
-                ? "Readiness could not be read"
-                : `${assetReadiness.productionBlockedAssets?.length ?? 0} production blockers`
+            hasCompleteBuild
+              ? "patient and room built"
+              : assetsNotPrepared
+                ? notBuiltYet ? "not built yet" : "assets not prepared yet"
+                : productionBlockersUnreadable
+                  ? "Readiness could not be read"
+                  : `${assetReadiness.productionBlockedAssets?.length ?? 0} production blockers`
           }
         />
         <ReadinessMetric
-          label={assetsNotPrepared ? "Assets not prepared yet" : productionLadderUnreadable ? "Readiness could not be read" : `${productionReadinessLadder?.assetCount ?? 0} release-ladder assets`}
-          detail={assetsNotPrepared ? "patient and room not prepared yet" : productionLadderUnreadable ? "Readiness could not be read" : `${blockedProductionAssetCount} blocked for release`}
+          label={hasCompleteBuild ? "Built" : assetsNotPrepared ? (notBuiltYet ? "Not built yet" : "Assets not prepared yet") : productionLadderUnreadable ? "Readiness could not be read" : `${productionReadinessLadder?.assetCount ?? 0} release-ladder assets`}
+          detail={hasCompleteBuild ? "patient and room built" : assetsNotPrepared ? (notBuiltYet ? "patient and room not built yet" : "patient and room not prepared yet") : productionLadderUnreadable ? "Readiness could not be read" : `${blockedProductionAssetCount} blocked for release`}
         />
         <ReadinessMetric label={scenario.environment?.name ?? "Environment pending"} detail={`${scenario.equipment.length} equipment items`} />
       </div>
@@ -663,7 +686,15 @@ export function ScenarioDetailWorkbenchUI({ xrBaseUrl }: { xrBaseUrl?: string | 
 
         <section className="workbench-panel" aria-label="Scenario production blockers">
           <Typography.Title level={4}>Production Blockers</Typography.Title>
-          {assetsNotPrepared ? (
+          {hasCompleteBuild ? (
+            <>
+              <Typography.Paragraph>The patient and room for this case are built.</Typography.Paragraph>
+              <Typography.Paragraph type="secondary">
+                No production blockers are recorded for a built case; the production readiness ladder is not
+                measured for it.
+              </Typography.Paragraph>
+            </>
+          ) : assetsNotPrepared ? (
             <>
               <Typography.Paragraph>The patient&apos;s appearance has not been prepared yet.</Typography.Paragraph>
               <Typography.Paragraph>The room has not been prepared yet.</Typography.Paragraph>
@@ -690,9 +721,16 @@ export function ScenarioDetailWorkbenchUI({ xrBaseUrl }: { xrBaseUrl?: string | 
 
         <section className="workbench-panel" aria-label="Scenario production readiness ladder">
           <Typography.Title level={4}>Production Readiness Ladder</Typography.Title>
-          {assetsNotPrepared ? (
+          {hasCompleteBuild ? (
             <>
-              <Typography.Paragraph>Assets not prepared yet.</Typography.Paragraph>
+              <Typography.Paragraph>The patient and room for this case are built.</Typography.Paragraph>
+              <Typography.Paragraph type="secondary">
+                There is no production readiness ladder recorded for a built case.
+              </Typography.Paragraph>
+            </>
+          ) : assetsNotPrepared ? (
+            <>
+              <Typography.Paragraph>{notBuiltYet ? "Not built yet." : "Assets not prepared yet."}</Typography.Paragraph>
               <Typography.Paragraph type="secondary">
                 The patient&apos;s appearance and the room still need to be prepared for this case. Until then
                 there is no production readiness ladder to report.

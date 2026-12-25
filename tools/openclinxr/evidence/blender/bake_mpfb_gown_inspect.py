@@ -110,7 +110,7 @@ LOWER_GARMENT_RE = re.compile(r"(cargo_pants|_pants|trouser)", re.IGNORECASE)
 # retained shirt pokes past the gown at the chest/shoulders (D5-after still). A hospital
 # gown is the patient's upper layer; #746 removed the same REDUNDANT_TSHIRT_NODE from
 # the adult gown asset for the same intersection. Name AND vertex floor, never name alone.
-UPPER_REDUNDANT_RE = re.compile(r"(toigo_t_shirt|_t_shirt)", re.IGNORECASE)
+UPPER_REDUNDANT_RE = re.compile(r"(toigo_t_shirt|_t_shirt|library_gown|polo|sweater|scrub_shirt|lab_coat)", re.IGNORECASE)
 MIN_REAL_GARMENT_VERTS = 100
 
 
@@ -132,12 +132,15 @@ def _strip_lower_garments(body):
 
 
 def _strip_redundant_upper_garments(body):
-    """Remove the retained casual T-shirt the viseme input wears under the gown region.
+    """Remove the retained upper garment(s) the input wears under the gown region.
 
     Same phase as _strip_lower_garments (before the `before` snapshot, so the builder
     and the kept/discard split never see it). The builder operates on a body-surface
-    copy and never touches this object, so without this strip it survives to export
-    and pokes through the slimmer draped cage (#746 precedent on the adult gown asset).
+    copy and never touches these objects, so without this strip they survive to export
+    and poke through the slimmer draped cage (#746 precedent on the adult gown asset).
+    F3b-4: any adult input -- a casual top, a library dress (crudegown), a polo,
+    sweater, scrub shirt or lab coat is replaced by the hospital gown; footwear,
+    hair, eyes, teeth and brows are not upper garments and stay.
     """
     for o in list(bpy.context.scene.objects):
         if o.type != "MESH" or o is body:
@@ -241,6 +244,127 @@ def _new_objects_after(before_names):
     return [o for o in bpy.context.scene.objects if o.name not in before_names]
 
 
+# --- F3c-1: anatomy-derived cage measurements (pure functions over plain rows) ---
+# Rows are (x, y, z, weights) with weights an iterable of (group_name, weight)
+# or a {name: weight} dict, in the builder's Y-up body-copy frame. Every number
+# the cage used as an absolute (ring heights 0.56..1.44, shoulder cap
+# 1.36..1.50, scoop 1.3834, sleeve x-stations 0.22..0.395 centred z=0) was
+# measured on the shipped aisha body (height 1.6659 m, neck-dominant minY
+# 1.3829). Invented adults differ: probe (store f3c/probe) neck01 centroids
+# aisha 1.429 / F24 1.427 / F41 1.459 / M67 1.524, and the arm axis drifts to
+# z +0.10..0.19 at the cuff. Offsets below are the shipped body's values
+# expressed relative to THIS body's landmarks, scaled by height/1.6659.
+_CALIBRATION_HEIGHT = 1.6659
+
+
+def _row_weights(row):
+    w = row[3]
+    return w.items() if isinstance(w, dict) else w
+
+
+def gown_anatomy(rows):
+    rows = list(rows)
+    ys = [float(r[1]) for r in rows]
+    height = max(ys) - min(ys)
+    scale = height / 1.6659 if height > 0 else 1.0  # shipped calibration body height (probe)
+
+    def centroid(pred):
+        sx = sy = sz = sw = 0.0
+        for r in rows:
+            wsum = sum(float(w) for name, w in _row_weights(r) if pred(name))
+            if wsum <= 0:
+                continue
+            sx += float(r[0]) * wsum; sy += float(r[1]) * wsum; sz += float(r[2]) * wsum; sw += wsum
+        if sw <= 0:
+            return None
+        return (sx / sw, sy / sw, sz / sw)
+
+    def named(*names):
+        return lambda n: n in names
+
+    neck = centroid(named("neck01", "neck02", "neck03"))
+    neck_y = neck[1] if neck else min(ys) + 0.858 * height
+    clav = centroid(named("clavicle.L", "clavicle.R"))
+    shoulder_y = clav[1] if clav else neck_y - 0.063 * scale
+    spine02 = centroid(named("spine02"))
+    spine03 = centroid(named("spine03"))
+    spine05 = centroid(named("spine05"))
+    upperleg = centroid(named("upperleg01.L", "upperleg01.R"))
+    spine03_y = spine03[1] if spine03 else neck_y - 0.367 * scale
+    # neck-dominant rows (the neck surface itself): its base is the scoop line
+    neck_dom = [r for r in rows
+                if _row_weights(r) and max(_row_weights(r), key=lambda kv: kv[1])[0].startswith("neck")]
+    neck_min_y = min(float(r[1]) for r in neck_dom) if neck_dom else neck_y - 0.045 * scale
+    neck_half_x = max((abs(float(r[0])) for r in neck_dom), default=0.0985 * scale)
+    out = {
+        "height": height, "scale": scale,
+        "neck_y": neck_y, "shoulder_y": shoulder_y,
+        "spine02_y": spine02[1] if spine02 else spine03_y + 0.122 * scale,
+        "spine03_y": spine03_y,
+        "spine05_y": spine05[1] if spine05 else spine03_y - 0.239 * scale,
+        "upperleg_y": upperleg[1] if upperleg else min(ys) + 0.472 * height,
+        "neck_min_y": neck_min_y, "neck_half_x": neck_half_x,
+    }
+    for side in ("L", "R"):
+        s = centroid(named(f"upperarm01.{side}", f"clavicle.{side}", f"shoulder01.{side}"))
+        e = centroid(named(f"lowerarm01.{side}"))
+        out[f"shoulder_{side}"] = s
+        out[f"elbow_{side}"] = e
+    return out
+
+
+def gown_ring_anchor_ys(anatomy):
+    """Torso ring heights: shipped offsets from this body's landmarks."""
+    s = anatomy["scale"]
+    return [
+        anatomy["upperleg_y"] - 0.226 * s,   # hem, mid-thigh (was 0.56)
+        anatomy["upperleg_y"] - 0.086 * s,   # low skirt (was 0.70)
+        anatomy["spine05_y"] + 0.057 * s,    # hip (was 0.88)
+        anatomy["spine03_y"] - 0.012 * s,    # waist (was 1.05)
+        anatomy["spine02_y"] + 0.036 * s,    # chest (was 1.22)
+        anatomy["shoulder_y"] + 0.013 * s,   # shoulder (was 1.38)
+        anatomy["neck_y"] + 0.011 * s,       # neck base top ring (was 1.44)
+    ]
+
+
+def sleeve_axis_points(shoulder, elbow, t0=0.0):
+    """Short-sleeve stations along the shoulder->elbow axis from t0 (where the
+    arm exits the torso tube, minus a small inboard margin) to 55% of the way
+    to the elbow (a short exam sleeve), six stations."""
+    ts = [t0 + (0.55 - t0) * k / 5 for k in range(6)]
+    return [
+        (t, tuple(shoulder[i] + t * (elbow[i] - shoulder[i]) for i in range(3)))
+        for t in ts
+    ]
+
+
+def sleeve_ring_radii(band_points, centre, axis_dir, ease):
+    """Enclosing ellipse radii for one sleeve ring in the plane perp to the arm
+    axis, centred on the axis point (never z=0). Returns (ru, rv, u, v, centre)."""
+    ax = tuple(float(c) for c in axis_dir)
+    helper = (1.0, 0.0, 0.0) if abs(ax[0]) < 0.9 else (0.0, 1.0, 0.0)
+    # u = normalize(cross(axis, helper)); v = cross(axis, u)
+    ux = ax[1] * helper[2] - ax[2] * helper[1]
+    uy = ax[2] * helper[0] - ax[0] * helper[2]
+    uz = ax[0] * helper[1] - ax[1] * helper[0]
+    un = math.sqrt(ux * ux + uy * uy + uz * uz) or 1.0
+    u = (ux / un, uy / un, uz / un)
+    v = (ax[1] * u[2] - ax[2] * u[1], ax[2] * u[0] - ax[0] * u[2], ax[0] * u[1] - ax[1] * u[0])
+    ru = rv = 0.0
+    pts = []
+    for p in band_points:
+        d = tuple(float(p[i]) - float(centre[i]) for i in range(3))
+        du = sum(d[i] * u[i] for i in range(3))
+        dv = sum(d[i] * v[i] for i in range(3))
+        pts.append((du, dv))
+        ru = max(ru, abs(du)); rv = max(rv, abs(dv))
+    ru += ease; rv += ease
+    scale = 1.0
+    for du, dv in pts:
+        scale = max(scale, math.hypot(du / ru, dv / rv))
+    return (ru * scale, rv * scale, u, v, centre)
+
+
 def _replace_with_clean_clinical_gown(garment, body_copy, armature):
     """Replace the damaged subdivided body shell with a small, regular clinical-gown cage.
 
@@ -278,17 +402,34 @@ def _replace_with_clean_clinical_gown(garment, body_copy, armature):
                         if sum(weight for name, weight in anatomical_weights(vertex, shoulder=True)
                                if name.startswith(("shoulder", "clavicle", "upperarm01"))) > 0.2]
 
+    # F3c-1: this body's measured landmarks (see gown_anatomy). The shipped
+    # constants 1.36/1.50 (shoulder cap), 1.05 (ease switch), 1.36 (section
+    # source switch) and the ring anchors below were all aisha's heights;
+    # M67's neck sits at 1.524, F24's shoulder at 1.361.
+    _rows = [(float(v.co.x), float(v.co.y), float(v.co.z),
+              [(group_names[e.group], float(e.weight)) for e in v.groups
+               if e.group in group_names and float(e.weight) > 1e-6])
+             for v in body_copy.data.vertices]
+    _anatomy = gown_anatomy(_rows)
+    _scale = _anatomy["scale"]
+    print(f"GOWN_ANATOMY height={_anatomy['height']:.4f} scale={_scale:.4f} "
+          f"neckY={_anatomy['neck_y']:.4f} shoulderY={_anatomy['shoulder_y']:.4f} "
+          f"neckMinY={_anatomy['neck_min_y']:.4f} upperlegY={_anatomy['upperleg_y']:.4f}")
+
     def shoulder_cap(position):
-        # First-hit diagnostic locates the exposed deltoid at y=1.416–1.446, |x|=.147–.188.
+        # First-hit diagnostic locates the exposed deltoid at y=1.416–1.446, |x|=.147–.188
+        # on the shipped body (shoulderY 1.367 there; cap was 1.36..1.50, |x|>=0.11).
         # Only this collar/shoulder region may inherit proximal upper-arm weights; the mid-torso
         # must still reject the distant T-pose arms that caused the original inflated cage.
-        return 1.36 <= position.y <= 1.50 and abs(position.x) >= 0.11
+        return (_anatomy["shoulder_y"] - 0.007 * _scale <= float(position.y)
+                <= _anatomy["neck_y"] + 0.070 * _scale
+                and abs(float(position.x)) >= 0.11 * _scale)
 
     def section_raw(y):
         # Raw per-ring section fit (no smoothing, no enclosure yet): centroid +
         # centroid-relative extents over the anatomical band. Returns the fit and
         # the band itself so the loft smoother below can re-enforce enclosure.
-        sources = torso_sources + shoulder_sources if y >= 1.36 else torso_sources
+        sources = torso_sources + shoulder_sources if y >= _anatomy["shoulder_y"] - 0.035 else torso_sources
         band = [vertex.co for vertex in sources if abs(float(vertex.co.y) - y) <= 0.035]
         if not band:
             raise RuntimeError(f"no anatomical body section at gown height {y}")
@@ -299,7 +440,7 @@ def _replace_with_clean_clinical_gown(garment, body_copy, armature):
         # 10-18 cm off the back surface (224/347 trunk OOB on back-Z, garment-surface-derived
         # 0.822). Centroid-relative extents keep the same ease schedule and the same
         # enclose-every-sample guarantee, now measured in the centred frame.
-        ease = 0.025 if y < 1.05 else 0.018
+        ease = 0.025 if y < _anatomy["spine03_y"] else 0.018
         cx = sum(float(p.x) for p in band) / len(band)
         cz = sum(float(p.z) for p in band) / len(band)
         rx = max(abs(float(p.x) - cx) for p in band) + ease
@@ -319,15 +460,12 @@ def _replace_with_clean_clinical_gown(garment, body_copy, armature):
     # the collar 46 mm above the 3bdf74d4b neckline (1.4392, between neck01
     # 1.4136 and neck02 1.4489) and hid 377 chin/jaw/neck faces under it
     # (E/chin-diag.json). 0.025 sampling from 0.56 lands the top ring at 1.435.
-    ring_anchors = [
-        (0.56, 0.29, 0.18),
-        (0.70, 0.29, 0.18),
-        (0.88, 0.28, 0.18),
-        (1.05, 0.26, 0.17),
-        (1.22, 0.27, 0.18),
-        (1.38, 0.29, 0.18),
-        (1.44, 0.10, 0.09),
-    ]
+    # F3c-1: anchor heights are THIS body's landmark offsets (gown_ring_anchor_ys);
+    # the fallback radii are the shipped anchors' and only seed the interpolation.
+    _anchor_fallbacks = [(0.29, 0.18), (0.29, 0.18), (0.28, 0.18), (0.26, 0.17),
+                         (0.27, 0.18), (0.29, 0.18), (0.10, 0.09)]
+    ring_anchors = [(y, fx, fz) for y, (fx, fz)
+                    in zip(gown_ring_anchor_ys(_anatomy), _anchor_fallbacks)]
     # Twenty-five millimetre vertical sampling and 64 angular samples keep the silhouette smooth
     # and make every below-hip band a real closed loop rather than a sparsely sampled polygon.
     ring_spec = []
@@ -387,23 +525,15 @@ def _replace_with_clean_clinical_gown(garment, body_copy, armature):
             j = (i + 1) % segments
             faces.append((a[i], a[j], b[j], b[i]))
     torso_vertex_count = len(verts)
-    bridge_sources = {}
 
-    # st-gowninsp R4: front scoop. The kg conformal shell neckline scoops 55 mm
-    # at the front (front-midline 1.3834 vs back 1.4387 on the 3bdf74d4b bytes,
-    # E/neck-diag.json); uniform-y rings put the cage front 52 mm too high
-    # (chin bottom 1.4333 -> 0 mm throat visible, collar row 315 vs 390-395
-    # known-good). Cap the top-ring front to the kg height on a lateral
-    # parabola that rejoins the ring at |x|=0.08 (self-calibrating: each vert
-    # keeps its own height at the parabola edge, so the base height never
-    # matters), and cap the second ring just below the scooped top so no riser
-    # pokes above the collar edge (bake1: second-ring front read 1.3979, the
-    # clause-7 max over all shell). Working frame == GLB file frame (x lateral,
-    # y height, z front, front=+Z verified in E/neck-diag.json).
-    _SCOOP_MID_Y = 1.3834  # kg front-midline neckline
-    _SCOOP_HALF_X = 0.08
-    _SCOOP_FLOOR_X = 0.03  # R4v6': flat floor across the visible neck width so the
-    # rendered collar rows match kg (parabola flanks at |x|<=0.025 read +5 mm).
+    # st-gowninsp R4 front scoop, F3c-1 measured on this body: the scoop
+    # midline is the neck-dominant surface base (aisha 1.3829 -> the old
+    # constant 1.3834 with +0.5 mm), half-width 0.81x and floor 0.30x this
+    # body's neck half-width (aisha 0.0985 -> 0.08 / 0.03). Cap the top-ring
+    # front on a lateral parabola, second ring just below (R4 rationale kept).
+    _SCOOP_MID_Y = _anatomy["neck_min_y"] + 0.0005
+    _SCOOP_HALF_X = 0.81 * _anatomy["neck_half_x"]
+    _SCOOP_FLOOR_X = 0.30 * _anatomy["neck_half_x"]
     for _scoop_ring, _scoop_mid in ((rings[-1], _SCOOP_MID_Y), (rings[-2], _SCOOP_MID_Y - 0.004)):
         for _vi in _scoop_ring:
             _x, _y, _z = verts[_vi]
@@ -419,270 +549,111 @@ def _replace_with_clean_clinical_gown(garment, body_copy, armature):
                 _cap = _scoop_mid + _t * (_y - _scoop_mid)
             if _cap < _y:
                 verts[_vi] = (_x, _cap, _z)
-    print(f"SCOOP_NECKLINE midY={_SCOOP_MID_Y:.4f}")
+    print(f"SCOOP_NECKLINE midY={_SCOOP_MID_Y:.4f} halfX={_SCOOP_HALF_X:.4f}")
 
-    # Short exam sleeves in the bind T pose. They overlap the shoulder ring so the rendered shell
-    # is continuous; weight transfer binds them to the nearest upper-arm surface.
-    for side in (-1.0, 1.0):
+    # Short exam sleeves along each arm's measured axis (F3c-1). The old code
+    # ringed fixed x stations (0.22..0.395) centred z=0 -- the arm centre
+    # drifts to z +0.10..0.19 at the cuff (probe), so those rings were giant
+    # offset ovals (the bell sleeves with jagged cuffs) -- and stitched the
+    # sleeve root to the torso with a nearest-anchor bridge band plus
+    # gusset/patch fans, which read as the rectangular pieces on the upper
+    # back and moved with torso weights under the shoulder pose (bind c).
+    # Now each sleeve is a tube on the shoulder->elbow axis starting ON the
+    # shoulder point inside the torso wall: it emerges through the torso
+    # surface at the deltoid with no bridge, no gussets, no patch tris.
+    # Radii enclose each station's arm band, then 3-tap smoothing keeps the
+    # cuff from jagging ring-to-ring.
+    for _side_name in ("L", "R"):
+        _S = _anatomy[f"shoulder_{_side_name}"]
+        _E = _anatomy[f"elbow_{_side_name}"]
+        if _S is None or _E is None:
+            raise RuntimeError(f"gown sleeve axis missing for {_side_name}: shoulder={_S} elbow={_E}")
+        _axis = tuple(float(_E[i]) - float(_S[i]) for i in range(3))
+        _an = math.sqrt(sum(c * c for c in _axis))
+        if _an <= 0:
+            raise RuntimeError(f"gown sleeve axis degenerate for {_side_name}")
+        _axis = tuple(c / _an for c in _axis)
+        # F3c-1 attempt B: start the sleeve where the arm axis EXITS the torso
+        # tube (attempt A started on the shoulder point: its proximal ring
+        # spanned the torso side below the shoulder, weighted pure-arm over
+        # torso-weighted body -- bind c p95 33 mm pre-refit). Exit = first t
+        # whose axis point lies outside the fitted torso ellipse at its height
+        # (3 consecutive samples), minus a 0.05 inboard margin.
+        def _inside_torso(_p):
+            _y = float(_p[1])
+            _fx = _fy = None
+            for _row in fitted:
+                if _row[0] <= _y:
+                    _fx = _row
+                if _fy is None and _row[0] >= _y:
+                    _fy = _row
+            if _fx is None or _fy is None:
+                return False
+            _span = max(1e-9, _fy[0] - _fx[0])
+            _tt = min(1.0, max(0.0, (_y - _fx[0]) / _span)) if _fy[0] > _fx[0] else 0.0
+            _cx = _fx[1] + (_fy[1] - _fx[1]) * _tt
+            _cz = _fx[2] + (_fy[2] - _fx[2]) * _tt
+            _rx = _fx[3] + (_fy[3] - _fx[3]) * _tt
+            _rz = _fx[4] + (_fy[4] - _fx[4]) * _tt
+            return ((float(_p[0]) - _cx) / _rx) ** 2 + ((float(_p[2]) - _cz) / _rz) ** 2 <= 1.0
+
+        _t_cross = 0.55
+        _run = 0
+        _t = 0.0
+        while _t <= 0.80:
+            _p = tuple(float(_S[i]) + _t * (float(_E[i]) - float(_S[i])) for i in range(3))
+            if not _inside_torso(_p):
+                _run += 1
+                if _run >= 3:
+                    _t_cross = _t - 0.02 * 2
+                    break
+            else:
+                _run = 0
+            _t += 0.02
+        _t0 = max(0.0, min(0.45, _t_cross - 0.12))
+        print(f"SLEEVE_EXIT {_side_name} tCross={_t_cross:.3f} t0={_t0:.3f}")
+        _stations = sleeve_axis_points(_S, _E, _t0)
+        _fits = []
+        for _t, _centre in _stations:
+            _band = [v.co for v in arm_sources
+                     if abs(sum((float(v.co[i]) - _centre[i]) * _axis[i] for i in range(3))) <= 0.02]
+            _fits.append(sleeve_ring_radii(_band, _centre, _axis, 0.018) if _band else None)
+        for _i, _f in enumerate(_fits):
+            if _f is None:
+                _near = min((j for j, g in enumerate(_fits) if g is not None),
+                            key=lambda j: abs(j - _i), default=None)
+                if _near is None:
+                    raise RuntimeError(f"no anatomical arm section for {_side_name} sleeve")
+                _rf = _fits[_near]
+                _fits[_i] = (_rf[0], _rf[1], _rf[2], _rf[3], _stations[_i][1])
+        _smooth = []
+        for _i, _f in enumerate(_fits):
+            _win = [_fits[j] for j in range(max(0, _i - 1), min(len(_fits), _i + 2))]
+            _smooth.append((sum(g[0] for g in _win) / len(_win),
+                            sum(g[1] for g in _win) / len(_win), _f[2], _f[3], _f[4]))
+
+        print(f"SLEEVE_AXIS {_side_name} shoulder={tuple(round(c, 4) for c in _S)} "
+              f"elbow={tuple(round(c, 4) for c in _E)} "
+              f"radii={[(round(g[0], 4), round(g[1], 4)) for g in _smooth]}")
         sleeve_rings = []
-        for step, x_abs in enumerate((0.22, 0.255, 0.29, 0.325, 0.36, 0.395)):
-            band = [vertex.co for vertex in arm_sources if abs(float(vertex.co.x) - side * x_abs) <= 0.02]
-            if not band:
-                raise RuntimeError(f"no anatomical arm section at sleeve x={side * x_abs}")
-            center_y = (min(p.y for p in band) + max(p.y for p in band)) / 2
-            radius_y = (max(p.y for p in band) - min(p.y for p in band)) / 2 + 0.018
-            radius_z = max(abs(p.z) for p in band) + 0.018
-            scale = max(1.0, max(math.hypot((p.y - center_y) / radius_y, p.z / radius_z) for p in band))
-            radius_y *= scale
-            radius_z *= scale
+        for _ru, _rv, _u, _v, _centre in _smooth:
             ring = []
             for i in range(24):
-                angle = 2.0 * math.pi * i / 24
+                _ang = 2.0 * math.pi * i / 24
                 ring.append(len(verts))
-                verts.append((side * x_abs, center_y + radius_y * math.cos(angle), radius_z * math.sin(angle)))
+                verts.append(tuple(float(_centre[k]) + _ru * math.cos(_ang) * _u[k]
+                                   + _rv * math.sin(_ang) * _v[k] for k in range(3)))
             sleeve_rings.append(ring)
         for a, b in zip(sleeve_rings, sleeve_rings[1:]):
             for i in range(24):
                 j = (i + 1) % 24
-                # Reverse the left sleeve so both components face outward.
                 face = (a[i], a[j], b[j], b[i])
-                faces.append(tuple(reversed(face)) if side < 0 else face)
+                faces.append(tuple(reversed(face)) if float(_S[0]) < 0 else face)
 
-        # Stitch the proximal sleeve to the existing torso vertices. Separate overlapping tubes
-        # opened a 14–28 mm shoulder seam when the torso was fitted properly. Shared anchor and
-        # sleeve indices make this one continuous garment, with two blended transition rings.
-        # Anchors must be DISTINCT: two adjacent sleeve stations sharing one torso vertex
-        # collapse their quad to a triangle covering only the sleeve-side half, leaving a
-        # sightline slit to the body (front/back of each arm root). Greedy nearest-unused
-        # spreads anchors to neighbouring torso verts (mm-scale); the candidate pool is the
-        # whole torso side, so exhaustion is impossible. Deterministic: fixed station order,
-        # min() keeps the lowest torso index on ties.
-        inner = sleeve_rings[0]
-        candidates = [index for index in range(torso_vertex_count) if side * verts[index][0] > 0]
-        anchors = []
-        used_anchors = set()
-        for sleeve_index in inner:
-            target = verts[sleeve_index]
-            anchor = min(
-                (index for index in candidates if index not in used_anchors),
-                key=lambda index: sum((verts[index][axis] - target[axis]) ** 2
-                                      for axis in range(3)),
-            )
-            used_anchors.add(anchor)
-            anchors.append(anchor)
-        bridge_rings = [anchors]
-        for blend in (1 / 3, 2 / 3):
-            ring = []
-            for anchor, sleeve_index in zip(anchors, inner):
-                index = len(verts)
-                ring.append(index)
-                verts.append(tuple(verts[anchor][axis] * (1 - blend) + verts[sleeve_index][axis] * blend
-                                   for axis in range(3)))
-                bridge_sources[index] = (anchor, sleeve_index, blend)
-            bridge_rings.append(ring)
-        bridge_rings.append(inner)
-        for a, b in zip(bridge_rings, bridge_rings[1:]):
-            for index in range(24):
-                following = (index + 1) % 24
-                face = (a[index], a[following], b[following], b[index])
-                face = tuple(dict.fromkeys(face))
-                if len(face) >= 3:
-                    faces.append(tuple(reversed(face)) if side < 0 else face)
-
-    # Seal sightline flaps around the sleeve roots. The bridge band shares torso VERTS
-    # with the torso tube but not torso EDGES: every band-side edge is boundary, and
-    # where the straight band edge chords across the curving tube (up to ~10 cm at the
-    # outer arm root, measured in the shipped GLB) the gap shows the body through it.
-    # Each open flap edge is bridged to the shell across the gap; existing verts only,
-    # so weights and materials ride along. Cuffs (|x|~0.395) and hem (y~0.56) lie
-    # outside the seal box and are untouched. The neck ring (top torso ring) now lies
-    # INSIDE the seal Y range, so its loop edges are excluded explicitly below —
-    # webbing the collar to the clavicle would pleat the neckline.
-    # Deterministic: fixed edge order, linear scan keeps the lowest index on ties.
-    _SEAL_X_MIN, _SEAL_X_MAX, _SEAL_Y_MIN, _SEAL_Y_MAX = 0.10, 0.30, 1.08, 1.48
-    # R4v3: webbing is restricted to the flap zone measured on the bake2 bytes
-    # (|mx| 0.15-0.30, my 1.08-1.42: the 10 open singles incl. the 108 mm chords;
-    # enclosed raster cells all lay at |x| 0.132-0.200, y 1.30-1.376). Collar-region
-    # seams (|mx|<0.15, like the kg's 175 covered in-box seams) are never webbed:
-    # bake2 webbed 16 collar-region edges and the root count GREW 66->137/side.
-    _WEB_X_MIN, _WEB_Y_MAX = 0.15, 1.42
-    _edge_use: dict[tuple[int, int], int] = {}
-    for _f in faces:
-        _n = len(_f)
-        for _k in range(_n):
-            _e = (min(_f[_k], _f[(_k + 1) % _n]), max(_f[_k], _f[(_k + 1) % _n]))
-            _edge_use[_e] = _edge_use.get(_e, 0) + 1
-    _lips = []
-    _top_ring = set(range(torso_vertex_count - segments, torso_vertex_count))
-    for (_a, _b), _c in _edge_use.items():
-        if _c != 1:
-            continue
-        if _a in _top_ring and _b in _top_ring:
-            continue  # R3: the neckline loop is boundary by construction, never a slit
-        _mx = (verts[_a][0] + verts[_b][0]) / 2.0
-        _my = (verts[_a][1] + verts[_b][1]) / 2.0
-        if not (_SEAL_X_MIN <= abs(_mx) <= _SEAL_X_MAX and _SEAL_Y_MIN <= _my <= _SEAL_Y_MAX):
-            continue
-        _lips.append((_a, _b))
-    # st-gowninsp R4v5: fan each open flap edge from THREE inboard anchors.
-    # Bake4 lesson: midpoint+ends anchors with the nearest-outside-25mm rule land
-    # ~28 mm inboard at mid height only (raster 66->64: the wedge top y 1.34-1.376
-    # near the chord top stays open). A triangle covers chord x apex POINT, so the
-    # apex must sit at the hole's inboard edge AT EACH HEIGHT. Rule: push the
-    # reference point 45 mm inboard (toward the midline; every measured hole cell
-    # lies inboard of its chord) and take the nearest shell vert within 35 mm of
-    # that target (60 mm fallback, else fail closed). Anchors at flap-bottom,
-    # flap-mid, flap-top heights give tris (a,b,qa),(a,b,q1),(a,b,qb) covering the
-    # full wedge. Same-side-x and height-band constraints keep anchors sane; the
-    # sleeve (outboard, 70 mm+ from any inboard target) can never win.
-    def _far_anchor(_px, _py, _pz, _exclude=()):
-        _sx = 1.0 if _px >= 0 else -1.0
-        _tx, _ty, _tz = _px - _sx * 0.045, _py, _pz
-        for _rmax in (0.035, 0.060):
-            _best = None
-            _best_d = None
-            for _i in range(len(verts)):
-                if _i in _exclude:
-                    continue
-                _vx, _vy, _vz = verts[_i]
-                if _vx * _px < 0:
-                    continue  # across the midline: wrong side of the body
-                if abs(_vy - _py) > 0.06:
-                    continue
-                _dq = (_vx - _tx) ** 2 + (_vy - _ty) ** 2 + (_vz - _tz) ** 2
-                if _dq > _rmax ** 2:
-                    continue
-                _dm = (_vx - _px) ** 2 + (_vy - _py) ** 2 + (_vz - _pz) ** 2
-                if _dm < 0.020 ** 2:
-                    continue  # the flap itself, not the far side
-                if _best_d is None or _dq < _best_d:
-                    _best_d = _dq
-                    _best = _i
-            if _best is not None:
-                return _best
-        raise RuntimeError("no far-side shell vert across a sleeve-root flap")
-
-    # st-gowninsp R4v6': EXACT window anchors. Bake6 lesson: the free-space
-    # _window_anchor (65 mm inboard + 20 mm lift, 40/60 mm caps) fail-closed the
-    # whole bake (RuntimeError) — for inner flaps the target lands deep inside
-    # the tube where no shell vert is within reach, while the 3-apex
-    # _far_anchor fans that DID emit land on bridge-band verts 20-30 mm out and
-    # cover only slivers (raster 64->47/side; window x 0.132-0.176 /
-    # y 1.344-1.368 left open). The tube wall behind each hole is known
-    # ANALYTICALLY (the section-fit ring_spec): one new vert per flap edge,
-    # placed exactly on the tube wall 70 mm inboard of the flap mid at the same
-    # height on the same front/back side, triangulated as (a,b,W) per edge.
-    # Adjacent edges yield adjacent patch tris (continuous coverage). New verts
-    # copy the skin weights of their nearest tube mesh vert (patch_sources,
-    # same pattern as bridge_sources). Analytic placement cannot fail to find;
-    # skips (counted; fail-closed at the clause-8 raster) happen only when the
-    # inboard point falls outside the section ellipse.
-    def _section_radii(_y):
-        # R5: interpolate the FITTED centroid-relative ring data (not the anchor
-        # fallbacks): the tube wall moved with the rings, the strips must follow.
-        if _y <= fitted[0][0]:
-            _, _cx, _cz, _rx, _rz = fitted[0]
-            return _rx, _rz, _cx, _cz
-        if _y >= fitted[-1][0]:
-            _, _cx, _cz, _rx, _rz = fitted[-1]
-            return _rx, _rz, _cx, _cz
-        for (_y0, _cx0, _cz0, _rx0, _rz0), (_y1, _cx1, _cz1, _rx1, _rz1) in zip(fitted, fitted[1:]):
-            if _y0 <= _y <= _y1:
-                _t = (_y - _y0) / max(1e-6, _y1 - _y0)
-                return (_rx0 + (_rx1 - _rx0) * _t, _rz0 + (_rz1 - _rz0) * _t,
-                        _cx0 + (_cx1 - _cx0) * _t, _cz0 + (_cz1 - _cz0) * _t)
-        _, _cx, _cz, _rx, _rz = fitted[-1]
-        return _rx, _rz, _cx, _cz
-
-    _patch_sources: dict[int, int] = {}
-    _wall_memo: dict[int, int | None] = {}
-    _patch_tris = 0
-    _patch_skipped = 0
-
-    def _wall_vert(_v):
-        # Memoized tube-wall point for a flap vert: 70 mm inboard, same height,
-        # on the same centre-relative side as the flap vert. Shared by all
-        # edges meeting at _v so adjacent strip quads share the wall edge.
-        # R5: measured in the centred frame (cx, cz from the fitted rings); the
-        # side is picked by proximity to the flap vert so the strip lands on the
-        # near wall even where cz shifts the midline.
-        if _v in _wall_memo:
-            return _wall_memo[_v]
-        _vx, _vy, _vz = verts[_v]
-        _vrx, _vrz, _vcx, _vcz = _section_radii(_vy)
-        _vsx = 1.0 if _vx >= _vcx else -1.0
-        _vxt = abs(_vx - _vcx) - 0.070
-        if not (_vxt > 0.01 and _vxt < _vrx * 0.98):
-            _wall_memo[_v] = None
-            return None
-        _span = _vrz * math.sqrt(max(0.0, 1.0 - (_vxt / _vrx) ** 2))
-        _vzt = _vcz + _span if abs(_vcz + _span - _vz) <= abs(_vcz - _span - _vz) else _vcz - _span
-        _w = len(verts)
-        verts.append((_vcx + _vsx * _vxt, _vy, _vzt))
-        _patch_sources[_w] = min(
-            range(torso_vertex_count),
-            key=lambda _i: (verts[_i][0] - verts[_w][0]) ** 2
-            + (verts[_i][1] - verts[_w][1]) ** 2
-            + (verts[_i][2] - verts[_w][2]) ** 2,
-        )
-        _wall_memo[_v] = _w
-        return _w
-
-    def _emit_wound(_p, _q, _r, _s):
-        _ux, _uy, _uz = verts[_q][0] - verts[_p][0], verts[_q][1] - verts[_p][1], verts[_q][2] - verts[_p][2]
-        _vx, _vy, _vz = verts[_r][0] - verts[_p][0], verts[_r][1] - verts[_p][1], verts[_r][2] - verts[_p][2]
-        _nz = _ux * _vy - _uy * _vx
-        if len({_p, _q, _r}) < 3:
-            return 0
-        if _nz * _s < 0:
-            faces.append((_q, _p, _r))
-        else:
-            faces.append((_p, _q, _r))
-        return 1
-
-    _gussets = 0
-    _webbed = 0
-    for (_a, _b) in _lips:
-        _mx = (verts[_a][0] + verts[_b][0]) / 2.0
-        _my = (verts[_a][1] + verts[_b][1]) / 2.0
-        _mz = (verts[_a][2] + verts[_b][2]) / 2.0
-        if not (_WEB_X_MIN <= abs(_mx) <= _SEAL_X_MAX and _SEAL_Y_MIN <= _my <= _WEB_Y_MAX):
-            continue  # R4v3: collar-region seams stay untouched (kg precedent)
-        _webbed += 1
-        _ax, _ay, _az = verts[_a]
-        _bx, _by, _bz = verts[_b]
-        _qa = _far_anchor(_ax, _ay, _az, (_a, _b))
-        _q1 = _far_anchor(_mx, _my, _mz, (_a, _b, _qa))
-        _qb = _far_anchor(_bx, _by, _bz, (_a, _b, _qa, _q1))
-        # R5: winding side is centre-relative (the tube moved with cz); this keeps
-        # the round-4 invariant that the membrane normal faces its true side.
-        _s = 1.0 if _mz >= _section_radii(_my)[3] else -1.0
-        _gussets += _emit_wound(_a, _b, _qa, _s)
-        _gussets += _emit_wound(_a, _b, _q1, _s)
-        _gussets += _emit_wound(_a, _b, _qb, _s)
-        # R4v6'' wall strip: per-VERTEX memoized tube-wall points (see _wall_vert
-        # above) shared by adjacent edges, emitting the quad (a,b,Wb,Wa) as two
-        # tris per edge. Bake6' lesson: per-EDGE patches share only the flap
-        # vertex, leaving the wedge (v1,W1,W2) between adjacent patches open
-        # (raster 47->25/side, residual x 0.132-0.176 / y 1.352-1.368). The
-        # vertex-shared strip is continuous along the whole open path. 70 mm (not
-        # 65): bake7 left one enclosed cell per side at the inboard window corner
-        # (|x| 0.132, y 1.360) exactly on the 65 mm wall line; +5 mm clears it.
-        _wa = _wall_vert(_a)
-        _wb = _wall_vert(_b)
-        if _wa is not None and _wb is not None:
-            _patch_tris += _emit_wound(_a, _b, _wb, _s)
-            _patch_tris += _emit_wound(_a, _wb, _wa, _s)
-        else:
-            _patch_skipped += 1
-    print(f"SEAL_SLEEVE_ROOT lips={len(_lips)} webbedFlaps={_webbed} gussetTris={_gussets} "
-          f"patchTris={_patch_tris} patchSkipped={_patch_skipped}")
-
-    # R4 bake-log verification: recompute boundary on the final verts/faces and
-    # report the front-midline neckline (must read 1.3834-1.388, the kg scoop).
-    # The slit-box boundary count is INFORMATIONAL only: membranes close holes
-    # with perimeter seams on the tube (the kg ships 175 such in-box edges with
-    # 0 enclosed cells); the gate is the clause-8 raster, not this count.
+    # Bake-log verification (informational): boundary-edge total and the
+    # front-midline neckline (must read the scoop height above). The sleeve
+    # tubes are open at both ends by construction (proximal ring inside the
+    # torso tube, cuff open) and the torso tube at hem/neckline.
     _post_use: dict[tuple[int, int], int] = {}
     for _f in faces:
         _n = len(_f)
@@ -690,17 +661,8 @@ def _replace_with_clean_clinical_gown(garment, body_copy, armature):
             _e = (min(_f[_k], _f[(_k + 1) % _n]), max(_f[_k], _f[(_k + 1) % _n]))
             _post_use[_e] = _post_use.get(_e, 0) + 1
     _post_lips = [_e for _e, _c in _post_use.items() if _c == 1]
-    _post_inbox = []
-    for (_a, _b) in _post_lips:
-        if _a in _top_ring and _b in _top_ring:
-            continue
-        _mx = (verts[_a][0] + verts[_b][0]) / 2.0
-        _my = (verts[_a][1] + verts[_b][1]) / 2.0
-        if _SEAL_X_MIN <= abs(_mx) <= _SEAL_X_MAX and _SEAL_Y_MIN <= _my <= _SEAL_Y_MAX:
-            _post_inbox.append((_a, _b))
     _front_ys = [verts[_vi][1] for _vi in rings[-1] if abs(verts[_vi][0]) < 0.025 and verts[_vi][2] > 0]
-    print(f"VERIFY_GOWN frontNecklineY={max(_front_ys):.4f} boundaryTotal={len(_post_lips)} "
-          f"slitBoxNonNeckline={len(_post_inbox)}")
+    print(f"VERIFY_GOWN frontNecklineY={max(_front_ys):.4f} boundaryTotal={len(_post_lips)}")
 
     mesh = bpy.data.meshes.new("openclinxr_real_garment_hospital_gown_mesh")
     mesh.from_pydata(verts, [], faces)
@@ -710,8 +672,13 @@ def _replace_with_clean_clinical_gown(garment, body_copy, armature):
     mesh["licence"] = "first-party OpenClinXR procedural geometry"
     mesh["torsoVertexCount"] = torso_vertex_count
     mesh["weightingMethod"] = "anatomical-region-restricted-nearest-body; normalized; no neutral fallback"
-    mesh["shoulderSeamMethod"] = "shared torso/sleeve topology with two anatomically blended transition rings"
-    mesh["shoulderCapRegion"] = {"yMin": 1.36, "yMax": 1.50, "absXMin": 0.11}
+    mesh["shoulderSeamMethod"] = "sleeve tubes on the measured shoulder->elbow axis overlap the torso tube; no bridge band, gussets or patch tris (F3c-1)"
+    mesh["shoulderCapRegion"] = {"yMin": round(_anatomy["shoulder_y"] - 0.007 * _scale, 4),
+                                  "yMax": round(_anatomy["neck_y"] + 0.070 * _scale, 4),
+                                  "absXMin": round(0.11 * _scale, 4)}
+    mesh["bodyAnatomy"] = json.dumps(
+        {k: (round(v, 4) if isinstance(v, float) else v) for k, v in _anatomy.items()
+         if k in ("height", "scale", "neck_y", "shoulder_y", "neck_min_y", "neck_half_x", "upperleg_y")})
     for material in source_materials:
         mesh.materials.append(material)
     old_mesh = garment.data
@@ -732,34 +699,57 @@ def _replace_with_clean_clinical_gown(garment, body_copy, armature):
             tree.insert(vertex.co, index)
         tree.balance()
         trees.append(tree)
+    # F3c-1 attempt B: sleeve verts take the FULL weights of the nearest body
+    # vertex (the surface they actually cover -- deltoid/armpit mixes included),
+    # not the nearest arm-source's arm-only set. A sleeve vert weighted pure
+    # upperarm over spine-weighted armpit body tears away from that body under
+    # the shoulder pose (attempt A: 25-38 mm at the proximal ring).
+    _body_tree = KDTree(len(body_copy.data.vertices))
+    for _bi, _bv in enumerate(body_copy.data.vertices):
+        _body_tree.insert(_bv.co, _bi)
+    _body_tree.balance()
     skin_rows = {}
     for index, vertex in enumerate(mesh.vertices):
-        if index in bridge_sources:
-            continue
-        if index in _patch_sources:
-            continue  # exact window anchors: weights copied from tube below
+        # F3c-1: no bridge/patch vertices exist any more -- torso verts take
+        # torso (or shoulder-cap) weights, sleeve verts take arm weights, each
+        # from its nearest anatomical source. The old bridge blends carried
+        # torso weights onto the sleeve root, which is what bind check c
+        # measured moving 10.8 mm at the shoulder on F24.
         sleeve = index >= torso_vertex_count
         shoulder = not sleeve and shoulder_cap(vertex.co)
-        source_index = 2 if shoulder else int(sleeve)
-        sources = (torso_sources, arm_sources, shoulder_sources)[source_index]
-        _, nearest_index, _ = trees[source_index].find(vertex.co)
-        weights = sorted(anatomical_weights(sources[nearest_index], sleeve, shoulder), key=lambda row: -row[1])[:4]
+        # Torso verts near the shoulder segment (the armpit band the bind
+        # check's shoulder region judges) also take nearest-body weights:
+        # spine-only weights there tear away from the arm-rotating armpit
+        # surface (M67 pre-refit p95 19.4mm, worst verts spine01/spine02).
+        _near_shoulder_seg = False
+        if not sleeve:
+            _side = "L" if float(vertex.co.x) >= 0 else "R"
+            _S = _anatomy[f"shoulder_{_side}"]
+            _E = _anatomy[f"elbow_{_side}"]
+            if _S is not None and _E is not None:
+                _ab = tuple(float(_E[i]) - float(_S[i]) for i in range(3))
+                _ap = tuple(float(vertex.co[i]) - float(_S[i]) for i in range(3))
+                _den = sum(c * c for c in _ab)
+                _tt = min(1.0, max(0.0, sum(_ap[i] * _ab[i] for i in range(3)) / _den)) if _den > 0 else 0.0
+                _dd = math.sqrt(sum((_ap[i] - _tt * _ab[i]) ** 2 for i in range(3)))
+                _near_shoulder_seg = _dd < 0.11 * _scale
+        if sleeve or _near_shoulder_seg:
+            _, _nb, _ = _body_tree.find(vertex.co)
+            _src = body_copy.data.vertices[_nb]
+            _all = [(group_names[e.group], float(e.weight)) for e in _src.groups
+                    if e.group in group_names and float(e.weight) > 1e-6]
+            if not _all:
+                raise RuntimeError(f"gown sleeve vertex {index} has no body weight source")
+            weights = sorted(_all, key=lambda row: -row[1])[:4]
+        else:
+            source_index = 2 if shoulder else 0
+            sources = (torso_sources, arm_sources, shoulder_sources)[source_index]
+            _, nearest_index, _ = trees[source_index].find(vertex.co)
+            weights = sorted(anatomical_weights(sources[nearest_index], sleeve, shoulder), key=lambda row: -row[1])[:4]
         total = sum(weight for _, weight in weights)
         if total <= 0:
             raise RuntimeError(f"gown vertex {index} has no anatomical weight")
         skin_rows[index] = {name: weight / total for name, weight in weights}
-    for index, (anchor, sleeve_index, blend) in bridge_sources.items():
-        weights = {}
-        for name, weight in skin_rows[anchor].items():
-            weights[name] = weights.get(name, 0) + weight * (1 - blend)
-        for name, weight in skin_rows[sleeve_index].items():
-            weights[name] = weights.get(name, 0) + weight * blend
-        strongest = sorted(weights.items(), key=lambda row: -row[1])[:4]
-        total = sum(weight for _, weight in strongest)
-        skin_rows[index] = {name: weight / total for name, weight in strongest}
-    for index, tube in _patch_sources.items():
-        # R4v6': the patch anchor sits on the tube wall; inherit its weights whole.
-        skin_rows[index] = dict(skin_rows[tube])
     for index, weights in skin_rows.items():
         for name, weight in weights.items():
             group = garment.vertex_groups.get(name) or garment.vertex_groups.new(name=name)
@@ -1066,6 +1056,12 @@ def main() -> None:
     ap.add_argument("--output-glb", default=str(GEN / "mpfb-gown-inspect.glb"))
     ap.add_argument("--rlq-report", default=str(GEN / "bake-rlq-rematerialize-report.json"))
     ap.add_argument("--rlq-provenance", default="")
+    # F3b-4: the builder's phenotype (painted copy only; the gown shell itself
+    # is fit to the input body) defaults to the shipped values so the legacy
+    # regeneration is byte-identical, and an invented adult passes its own.
+    ap.add_argument("--skin-tone", default="warm_medium")
+    ap.add_argument("--hair-color", default="brown")
+    ap.add_argument("--eye-color", default="brown")
     args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:])
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -1115,9 +1111,9 @@ def main() -> None:
         "clothing_color": "soft_blue",
         "fabricPalette": "hospital_gown_blue_pattern",
         "role_visual_cue": "ed_chest_pain_patient",
-        "skin_tone": "warm_medium",
-        "hair_color": "brown",
-        "eye_color": "brown",
+        "skin_tone": args.skin_tone,
+        "hair_color": args.hair_color,
+        "eye_color": args.eye_color,
     }
     result = apply_role_clothing_material_regions(body_copy, "patient", phenotype, armature)
     bpy.context.view_layer.update()

@@ -220,7 +220,16 @@ def run(a) -> dict:
     prim["indices"] = a_i
 
     key = library_key(a.mhclo, a.replace)
-    prim["material"], material = library_material(doc, out, a.mhclo, key, prim.get("material"), a.material_dir)
+    if getattr(a, "keep_material", False):
+        # F3b fit-test harness: some library garments stage no .mhmat/texture
+        # beside the .mhclo (male crude lab coat), so the material swap would
+        # refuse a fit that is otherwise measurable. Keeping the replaced
+        # mesh's material changes only the dress, never geometry/weights --
+        # refit and cast_bind_check measure those.
+        material = {"keptMaterial": doc["materials"][prim["material"]].get("name") if prim.get("material") is not None else None,
+                    "reason": "--keep-material: no staged library material resolved; replaced material kept"}
+    else:
+        prim["material"], material = library_material(doc, out, a.mhclo, key, prim.get("material"), a.material_dir)
     target["name"] = target["name"].replace(a.replace, key)
     if target["name"].endswith(".001"):
         target["name"] = target["name"][:-4]
@@ -262,6 +271,8 @@ def main() -> None:
         ap.add_argument(flag, required=True, type=Path)
     ap.add_argument("--replace", required=True)
     ap.add_argument("--material-dir", type=Path)
+    ap.add_argument("--keep-material", action="store_true",
+                    help="keep the replaced mesh's material instead of requiring the library .mhmat texture")
     ap.add_argument("--provenance", type=Path)
     ap.add_argument("--output-provenance", type=Path)
     a = ap.parse_args()
@@ -273,6 +284,8 @@ def main() -> None:
         argv = ["--replace", a.replace, "--mhclo", str(a.mhclo)]
         if a.material_dir:
             argv += ["--material-dir", str(a.material_dir)]
+        if getattr(a, "keep_material", False):
+            argv += ["--keep-material"]
         garment_finish.write_sidecar(a.provenance, a.output_provenance or a.provenance, pre,
                                      a.out.read_bytes(), argv, report)
     print(a.out.name, report)

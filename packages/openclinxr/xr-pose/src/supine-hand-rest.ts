@@ -6,7 +6,11 @@ import {
   createCrossMeshRowSeen,
 } from "./supine-shared-position-rows.js";
 import { type GarmentLane, measureGarmentLane } from "./supine-garment-lane.js";
-import { makeSupineSupportPlanes, type SupineSupportPlane } from "./supine-support-contact.js";
+import {
+  BUILT_STRETCHER_RAIL_INNER_HALF_WIDTH_METERS,
+  makeSupineSupportPlanes,
+  type SupineSupportPlane,
+} from "./supine-support-contact.js";
 import { correctGarmentAgainstSupport, type GarmentSupportPlane, isGarmentMesh, registerGarmentSupport } from "./ward-garment-support.js";
 
 const pristineHands = new WeakMap<Object3D, Map<Object3D, Quaternion>>();
@@ -231,14 +235,28 @@ export function applyContactAwareSupineArms(root: Object3D, bed: Object3D): Supi
     const s = shoulder.getWorldPosition(new Vector3());
     const e = elbow.getWorldPosition(new Vector3());
     const w = wrist.getWorldPosition(new Vector3());
-    const plane = planes.find((candidate) => !candidate.contains || candidate.contains(w));
+    // P2: on the built stretcher the bind wrist may sit just outside the
+    // rails; the target clamp below still solves it onto the mattress, so
+    // fall back to the pelvis plane instead of bailing to the posed arm.
+    const builtRailInnerHalfWidth =
+      bed.userData?.["openClinXrBuiltStretcherSupport"] === true ? BUILT_STRETCHER_RAIL_INNER_HALF_WIDTH_METERS : undefined;
+    const plane = planes.find((candidate) => !candidate.contains || candidate.contains(w)) ?? (builtRailInnerHalfWidth !== undefined ? support.pelvis : undefined);
     if (!plane) {
       rollbackSide(side);
       result.push({ side, unresolved: "wrist outside finite support footprint", target: null, residualMetres: null, hand: empty, forearm: empty });
       continue;
     }
     const initial = surfaceMetrics(handPoints, planes);
-    if (initial.contactGap === null) {
+    // P2 (built only): a posed wrist outside the narrower built footprint
+    // has no finite patch yet; measure its gap against the infinite deck
+    // plane so the IK can still solve it onto the mattress. Final
+    // acceptance below still requires finite-footprint coverage.
+    let initialContactGap = initial.contactGap;
+    if (initialContactGap === null && builtRailInnerHalfWidth !== undefined) {
+      const gaps = handPoints.map((point) => gap(point, plane)).sort((a, b) => a - b);
+      initialContactGap = gaps[Math.floor(gaps.length * 0.08)] ?? null;
+    }
+    if (initialContactGap === null) {
       rollbackSide(side);
       result.push({ side, unresolved: "no finite hand contact patch", target: null, residualMetres: null, hand: initial, forearm: empty });
       continue;
@@ -266,8 +284,22 @@ export function applyContactAwareSupineArms(root: Object3D, bed: Object3D): Supi
     // Clear a measured hand-width lane beside the shoulder, bounded by actual finite skin coverage.
     target.addScaledVector(lateral, handWidth * 0.85);
     // Offset the wrist from the finite mattress by the measured lower hand skin thickness.
-    const desiredGap = gap(w, plane) - initial.contactGap + 0.005;
+    const desiredGap = gap(w, plane) - initialContactGap + 0.005;
     target.addScaledVector(plane.normal, desiredGap - gap(target, plane));
+    // P2 (built stretcher only): keep the whole hand inside the GLB side
+    // rails — clamp the wrist target so the measured hand span clears the
+    // rail inner faces. Shipped cases never take this branch. The garment
+    // lane transaction below re-clamps after its outward shift.
+    const clampBuiltRailTarget = (candidate: Vector3): void => {
+      if (builtRailInnerHalfWidth === undefined) return;
+      // The extra margin covers the elbow pole bulge: with the wrist
+      // target this far in, the elbow joint (pole-biased outward from the
+      // shoulder-target line) and its skin stay inside the rails too.
+      const maxOffset = builtRailInnerHalfWidth - handWidth / 2 - 0.09;
+      const offset = candidate.dot(lateral) - support.pelvis.origin.dot(lateral);
+      if (offset > maxOffset) candidate.addScaledVector(lateral, maxOffset - offset);
+    };
+    clampBuiltRailTarget(target);
     const l1 = s.distanceTo(e);
     const l2 = e.distanceTo(w);
     let unreachable = false;
@@ -406,6 +438,7 @@ export function applyContactAwareSupineArms(root: Object3D, bed: Object3D): Supi
         // Optional clearance transaction: never replace supported B with an unsafe legacy fallback.
         const contactPose = new Map(callerBones.map((bone) => [bone, bone.quaternion.clone()]));
         initialTarget.addScaledVector(lateral, before.shift);
+        clampBuiltRailTarget(initialTarget);
         const requested = initialTarget.distanceTo(s);
         if (requested > (l1 + l2) * 0.995 || requested < Math.abs(l1 - l2) + 1e-4) {
           accepted.garmentLane = { before, after: before, status: "infeasible-retained-contact", refusal: "optional garment target outside non-singular reach annulus" };

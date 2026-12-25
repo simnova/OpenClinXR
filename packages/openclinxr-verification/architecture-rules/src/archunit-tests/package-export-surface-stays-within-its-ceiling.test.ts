@@ -88,7 +88,12 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // 44 -> 45 on 2026-12-24 (S1d): HAIR_LABELS published from the root,
   // consumed outside the package by the recipe graph's strand-hair step
   // (tools/openclinxr/recipe-graph/steps/strand-hair.ts colour choice labels).
-  "@openclinxr/factory-stations": 45,
+  // 45 -> 58 on 2026-12-25 (G1): the hair menu moved to the ./hair-menu
+  // entry (HAIR_LABELS leaves the root; the menu's other names publish
+  // there instead), consumed outside the package by ui-route-admin's
+  // case form + recipe checklist and the recipe graph's compile/strand
+  // steps — pure data the browser can read without the station runners.
+  "@openclinxr/factory-stations": 58,
   // 38 -> 41 on 2026-12-19 (U5): FacultyScenarioCaseDocument + Query/Variables
   // published from ./client, consumed outside the package by
   // @openclinxr/ui-route-shared's admin client (getFacultyScenarioCase).
@@ -103,6 +108,9 @@ const CEILINGS: Readonly<Record<string, number>> = {
   "@openclinxr/physics-touch-artifacts": 1,
   "@openclinxr/physics-touch-contract": 14,
   "@openclinxr/png-measure": 2,
+  // 83 (held): F4's registerBuiltBundleRoutes root export (84) was folded
+  // into registerAuthoringRoutes on 2026-12-25 (P1), so the composition
+  // root gains no new name for built-bundle play.
   "@openclinxr/rest": 83,
   "@openclinxr/rest-promotion-harness": 12,
   "@openclinxr/review-workflow": 38,
@@ -166,7 +174,10 @@ const CEILINGS: Readonly<Record<string, number>> = {
   "@openclinxr/xr-humanoid-animation-evidence": 4,
   "@openclinxr/xr-locomotion": 25,
   "@openclinxr/xr-pose": 30,
-  "@openclinxr/xr-runtime-state": 118,
+  // 118 -> 119 on 2026-12-25 (P2): formatConversationTurnStatePanelLines
+  // published from the root, consumed outside the package by
+  // apps/ui-xr/src/main.ts (moved out of the app for its line budget).
+  "@openclinxr/xr-runtime-state": 119,
   "@openclinxr/xr-runtime-wiring": 12,
   // 45 -> 58 on 2026-12-19 (U7): explicit-learner-case published from the
   // root (createExplicitLearnerCaseContext, resolveExplicitLearnerCase,
@@ -176,7 +187,12 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // the two refusal messages and three types), consumed outside the
   // package by apps/ui-xr/src/main.ts (choosing + station context moved
   // out of the app).
-  "@openclinxr/xr-scene": 58,
+  // 58 -> 69 on 2026-12-25 (F4): eleven built-bundle names (eight root,
+  // three on ./strand-hair). P1 2026-12-25: collapsed to the one
+  // `builtBundlePlay` entry object on the root (bundle hair loading moved
+  // to an internal module behind it) — 69 -> 59, i.e. c8's 58 + the one
+  // entry that remains necessary.
+  "@openclinxr/xr-scene": 59,
   "@openclinxr/xr-scene-cues": 38,
   "@openclinxr/xr-station": 47,
   // 14 -> 15 on 2026-12-19 (U7): StationRoomResolvedScenario published from

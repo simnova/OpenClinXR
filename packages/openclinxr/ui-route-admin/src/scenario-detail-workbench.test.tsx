@@ -68,6 +68,8 @@ function facultyCase() {
     version: 1,
     title: "74-year-old woman with a wheeze that will not settle",
     authoredContentIdentity: "a1b2c3d4",
+    builtBundleIdentity: null,
+    hasFactoryRecipe: false,
     clinicalObjectives: ["Assess breathlessness and ask about triggers, inhalers and allergy history"],
     equipment: ["peak flow meter"],
     actors: [
@@ -461,5 +463,47 @@ describe("ScenarioDetailWorkbenchUI for a newly saved case", () => {
     expect(screen.queryByText(/has not been prepared yet/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Assets not prepared yet/)).not.toBeInTheDocument();
     expect(screen.queryByText("No production blockers recorded.")).not.toBeInTheDocument();
+  });
+
+  it("P3: a complete build for this exact case reads Built in the tag and body, never Readiness could not be read", async () => {
+    const builtDetail = () => {
+      const base = notPreparedDetail();
+      return {
+        ...base,
+        assetReadiness: {
+          scenarioId: FRESH_ID,
+          preparationStatus: "prepared",
+          devReady: null,
+          productionReady: null,
+          missingRequiredAssetIds: null,
+          blockedAssets: null,
+          productionBlockedAssets: null,
+          productionReadinessLadder: null,
+        },
+      };
+    };
+    const faculty = {
+      ...facultyCase(),
+      builtBundleIdentity: "3ff7af8c49af453fe310708e39d9a7797ab41153e40e59231a4eec5f9796b06d",
+      hasFactoryRecipe: true,
+    };
+    renderDetail(clientWithFaculty(vi.fn(async () => faculty) as never, builtDetail));
+
+    expect(await screen.findByRole("heading", { name: "74-year-old woman with a wheeze that will not settle" })).toBeInTheDocument();
+    expect(screen.getAllByText("Built").length).toBeGreaterThan(0);
+    expect(within(screen.getByLabelText("The case")).getByText("The patient and room for this case are built.")).toBeInTheDocument();
+    expect(screen.queryAllByText(/Readiness could not be read/)).toHaveLength(0);
+    // The gate panel still names the exact build being approved.
+    expect(screen.getByText(/Build being approved: 3ff7af8c/u)).toBeInTheDocument();
+  });
+
+  it("P3: no complete build for a case with a recipe reads Not built yet, never Readiness could not be read", async () => {
+    const faculty = { ...facultyCase(), builtBundleIdentity: null, hasFactoryRecipe: true };
+    renderDetail(clientWithFaculty(vi.fn(async () => faculty) as never));
+
+    expect(await screen.findByRole("heading", { name: "74-year-old woman with a wheeze that will not settle" })).toBeInTheDocument();
+    expect(screen.getAllByText("Not built yet").length).toBeGreaterThan(0);
+    expect(screen.queryAllByText(/Readiness could not be read/)).toHaveLength(0);
+    expect(screen.queryByText("Built")).not.toBeInTheDocument();
   });
 });

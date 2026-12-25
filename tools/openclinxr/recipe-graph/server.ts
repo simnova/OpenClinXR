@@ -3,7 +3,7 @@
  * recipe graph. Pure fetch handler (no framework) so tests call it directly
  * and server-cli.ts adapts it to node:http.
  */
-import { readFile, stat } from "node:fs/promises";
+import { readFile, stat, writeFile } from "node:fs/promises";
 import { isAbsolute, join, normalize, sep } from "node:path";
 
 import { caseNeedsNewDraftVersion, forkScenarioAsNextDraft, validateScenario } from "@openclinxr/shared-schemas";
@@ -27,7 +27,7 @@ import {
   scenarioIdentityOf,
   targetIdForNode,
 } from "./factory-recipe.js";
-import { RunManager, readLogTail, runLogPath } from "./run-nodes.js";
+import { RunManager, readLatestPersistedRun, readLogTail, readPersistedRun, runLogPath, runStatePath, type RunRecord } from "./run-nodes.js";
 import type { RenderStillFn } from "./stills.js";
 import { isStillView, StillStore } from "./stills.js";
 import type { RecipeGraph, RecipeParamDryRunResponse } from "./types.js";
@@ -707,21 +707,60 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
         } catch {
           return json({ error: "invalid JSON body" }, 400);
         }
-        if (body === null || typeof body !== "object" || typeof (body as Record<string, unknown>)["nodeId"] !== "string") {
-          return json({ error: "body needs {nodeId: string}" }, 400);
+        const rec = body !== null && typeof body === "object" ? (body as Record<string, unknown>) : {};
+        // G2-5b: {nodeIds: [...]} starts ONE server-side run covering every
+        // entry (each person plus the room); {nodeId} stays for single-entry
+        // callers (the detailed graph).
+        const entryNodeIds: string[] | undefined =
+          Array.isArray(rec["nodeIds"]) && rec["nodeIds"].every((v) => typeof v === "string") && rec["nodeIds"].length > 0
+            ? (rec["nodeIds"] as string[])
+            : typeof rec["nodeId"] === "string"
+              ? [rec["nodeId"]]
+              : undefined;
+        if (entryNodeIds === undefined) {
+          return json({ error: "body needs {nodeId: string} or {nodeIds: string[]}" }, 400);
         }
-        const entryNodeId = (body as Record<string, unknown>)["nodeId"] as string;
         const graph = await compileFor(scenarioId);
         knownRunDirs.add(normalize(graph.runDir));
-        const started = runs.startRun(scenarioId, graph, entryNodeId, () => compileFor(scenarioId));
+        const started = runs.startRun(scenarioId, graph, entryNodeIds, () => compileFor(scenarioId));
         return json(started);
       }
 
       if (rest.length === 3 && rest[1] === "run" && req.method === "GET") {
         const scenarioId = decodeURIComponent(rest[0] as string);
         const runId = decodeURIComponent(rest[2] as string);
-        const record = runs.getRun(scenarioId, runId);
+        // G1: a run outlives the page (and a server restart): when the
+        // in-memory record is gone, the persisted state under runDir is
+        // the record. "latest" names the newest persisted run.
+        let record: RunRecord | undefined = runs.getRun(scenarioId, runId);
+        if (record === undefined) {
+          const graph = await compileFor(scenarioId).catch(() => undefined);
+          if (graph !== undefined) {
+            knownRunDirs.add(normalize(graph.runDir));
+            record =
+              runId === "latest"
+                ? await readLatestPersistedRun(graph.runDir)
+                : await readPersistedRun(graph.runDir, runId);
+          }
+        }
         if (record === undefined) return json({ error: `unknown run "${runId}"` }, 404);
+        // G1: a persisted "running" record this process does not own was
+        // orphaned by a server restart mid-build. Fail it plainly (and
+        // persist that) instead of resuming it forever.
+        if (record.status === "running" && runs.getRun(scenarioId, record.runId) === undefined) {
+          record.status = "failed";
+          for (const n of record.nodes) {
+            if (n.status === "running") {
+              n.status = "failed";
+              n.error = "The server restarted while this was building, so it stopped. Build again.";
+              n.endedAt = new Date().toISOString();
+            } else if (n.status === "pending") {
+              n.status = "skipped";
+              n.error = "Stopped because the server restarted.";
+            }
+          }
+          await writeFile(runStatePath(record.runDir, record.runId), `${JSON.stringify(record, null, 2)}\n`).catch(() => undefined);
+        }
         // Read in the same tick as the node states: reading a log takes time and
         // the run may end meanwhile.
         const status = record.status;
@@ -733,6 +772,8 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
             startedAt: n.startedAt,
             endedAt: n.endedAt,
             logTail: await readLogTail(runLogPath(record.runDir, record.runId, n.nodeId)),
+            ...(n.error !== undefined ? { error: n.error } : {}),
+            ...(n.seconds !== undefined ? { seconds: n.seconds } : {}),
           })),
         );
         return json({ runId: record.runId, status, nodes });

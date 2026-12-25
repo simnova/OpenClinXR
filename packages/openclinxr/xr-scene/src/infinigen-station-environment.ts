@@ -368,9 +368,11 @@ export function loadInfinigenEnvironmentIntoStation(input: {
   scene: Scene;
   environmentId: string;
   stationEnvironment: Group;
+  /** F4: a built bundle's own room GLB URL — replaces the shipped table row. */
+  assetUrl?: string | undefined;
   onStatus?: (status: InfinigenEnvironmentStatus) => void;
 }): InfinigenEnvironmentStatus {
-  const assetPath = resolveInfinigenEnvironmentAsset(input.environmentId);
+  const assetPath = input.assetUrl ?? resolveInfinigenEnvironmentAsset(input.environmentId);
   if (!assetPath) {
     const status: InfinigenEnvironmentStatus = {
       environmentId: input.environmentId,

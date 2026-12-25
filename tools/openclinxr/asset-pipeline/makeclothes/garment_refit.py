@@ -40,8 +40,12 @@ GARMENT_SHOULDER_REACH = 0.2
 TIGHT_TO_M, RELIEF, TIGHT_REACH_M, LOOSE = 0.003, 0.4, 0.04, ("lab_coat", "gown")
 NEAR_K = 64  # body vertices whose bones a garment vertex may follow; cast_bind_check.py uses the same
 # Worn order, innermost first: tucked t-shirts go into trousers, scrub shirts and coats over them.
+# F3b-3: tokens cover every choice-list library name (polo/sweater loose over
+# trousers; trouser/jeans are waistband garments like pants). Relative order
+# of the original five tokens is unchanged, so cast worn-sort is stable.
 TUCK_M, TUCK_BAND_M, TUCK_SECTORS = 0.03, 0.10, 24
-ORDER = ("t_shirt", "pants", "scrub_shirt", "gown", "lab_coat")
+ORDER = ("t_shirt", "t-shirt", "pants", "trouser", "jeans", "polo", "sweater", "scrub_shirt", "gown", "lab_coat")
+PANTS_LIKE = ("pants", "trouser", "jeans")
 
 
 def unit(v):
@@ -235,6 +239,66 @@ def fixture_poses(doc, blob, skin, path, key):
     rows = actors.get(key + ".glb", [])
     if not rows:
         return []
+    return _poses_from_rows(doc, blob, skin, rows)
+
+
+def _quat_multiply(a, b):
+    """Hamilton product a*b for xyzw quaternions: R(a*b) = R(a) @ R(b)."""
+    ax, ay, az, aw = a
+    bx, by, bz, bw = b
+    return [aw * bx + ax * bw + ay * bz - az * by,
+            aw * by - ax * bz + ay * bw + az * bx,
+            aw * bz + ax * by - ay * bx + az * bw,
+            aw * bw - ax * bx - ay * by - az * bz]
+
+
+def load_neutral_poses(path):
+    """Stem-independent rest/check delta rotations (neutral-poses.json, F3b-6).
+
+    Returns {pose_name: {dot-stripped joint: delta quat}} in file order. A
+    non-unit or malformed rotation refuses plainly instead of silently
+    scaling a joint."""
+    doc = json.loads(Path(path).read_text())
+    poses = doc.get("poses") if isinstance(doc, dict) else None
+    if not isinstance(poses, dict) or not poses:
+        raise SystemExit(f"neutral poses {path} carries no poses object")
+    out = {}
+    for name, row in poses.items():
+        if not isinstance(row, dict):
+            raise SystemExit(f"neutral poses {path}: pose {name!r} is not a joint->rotation object")
+        clean = {}
+        for joint, q in row.items():
+            if not (isinstance(q, list) and len(q) == 4 and all(isinstance(v, (int, float)) for v in q)):
+                raise SystemExit(f"neutral poses {path}: {name}.{joint} is not a 4-vector rotation: {q!r}")
+            norm = float(np.linalg.norm(np.array(q, dtype=float)))
+            if abs(norm - 1.0) > 1e-3:
+                raise SystemExit(f"neutral poses {path}: {name}.{joint}={q} is not a unit quaternion (norm {norm:.4f})")
+            clean[joint.replace(".", "")] = [float(v) for v in q]
+        out[name] = clean
+    return out
+
+
+def neutral_pose_matrices(doc, blob, skin, path):
+    """Skin matrices for the neutral rest/check poses on THIS body's rig.
+
+    Deltas compose onto each joint node's rest local rotation as
+    R_rest @ R_delta (the cast_bind_check posed convention), so the rest
+    pose (identity deltas) reproduces this GLB's own rest skin matrices on
+    any body -- no shipped person's pose file is copied."""
+    by_pose = load_neutral_poses(path)
+    rows = []
+    for deltas in by_pose.values():
+        rotations = {}
+        for node in doc["nodes"]:
+            key = node.get("name", "").replace(".", "")
+            if key in deltas:
+                rest_q = node.get("rotation", [0, 0, 0, 1])
+                rotations[key] = _quat_multiply([float(v) for v in rest_q], deltas[key])
+        rows.append({"rotations": rotations})
+    return _poses_from_rows(doc, blob, skin, rows)
+
+
+def _poses_from_rows(doc, blob, skin, rows):
     parent = {}
     for i, node in enumerate(doc["nodes"]):
         for child in node.get("children", []):
@@ -653,6 +717,10 @@ def lift(g: Surface, body: Surface, group, layers, poses, skin_gap, shoes=(), bo
                     amount = need(xn[short], (xth + LAYER_M - to)[short], at)
                     np.fmax.at(layer, at, np.nan_to_num(h[at] + amount, nan=-np.inf))
         layer = np.minimum(layer, LIFT_MOST_M)
+        # A layer demand lands on the vertices of the one triangle a ray exits, so as a raw floor it is a
+        # lone tooth (G2: a 43 mm demand on one sweater cuff vertex tore the sleeve). Ramp it like the cap
+        # below: the patch around a demanded vertex is carried to within RAMP_SLOPE of it.
+        layer = ramp(layer, p0, cloth, RAMP_SLOPE)
         lo, hi = np.fmax(np.minimum(lo, ceiling), layer), np.maximum(hi, -LIFT_MOST_M)
         touch = np.minimum(touch, ceiling)
         keep_lo, keep_hi, keep_touch = np.fmax(keep_lo, lo), np.fmin(keep_hi, hi), np.fmax(keep_touch, touch)
@@ -674,6 +742,28 @@ def lift(g: Surface, body: Surface, group, layers, poses, skin_gap, shoes=(), bo
             h = np.where(lo > hi, lo, np.clip(h, floor, hi))
         if step < LIFT_DONE_M:
             break
+    # Fold ease (as in tighten): a triangle the lift turned past 60 degrees or stretched past 2.5x is
+    # smoothed toward its neighbours' lift until none is, so no demand spike tears the cloth. Moving
+    # toward the neighbour mean -- not toward zero -- keeps a whole band that must lift (a waistband
+    # clearing skin) at its level while removing the spike differential.
+    def _face(q):
+        return unit(np.cross(q[cloth[:, 1]] - q[cloth[:, 0]], q[cloth[:, 2]] - q[cloth[:, 0]]))
+
+    was_face = _face(p0)
+    base_edges = [np.linalg.norm(p0[cloth[:, j]] - p0[cloth[:, (j + 1) % 3]], axis=1) for j in range(3)]
+    for _ in range(12):
+        q = p0 + h[:, None] * N
+        turned = (_face(q) * was_face).sum(1) < 0.5
+        stretched = np.zeros(len(cloth), bool)
+        for j in range(3):
+            stretched |= np.linalg.norm(q[cloth[:, j]] - q[cloth[:, (j + 1) % 3]], axis=1) > 2.5 * base_edges[j]
+        bad = turned | stretched
+        if not bad.any():
+            break
+        ease = np.zeros(len(p0), bool)
+        ease[cloth[bad].ravel()] = True
+        ease = g.mean(ease[:, None].astype(float))[:, 0] > 0
+        h[ease] = 0.5 * h[ease] + 0.5 * g.mean(h[:, None])[ease, 0]
     g.p = (p0 + h[:, None] * N)[g.id]
     if DEBUG:
         for i, (B, _, _, m) in enumerate(prep):
@@ -766,17 +856,47 @@ def skin_to_draw(body: Surface, garments, poses, head, was):
     return show & (np.bincount(part)[part] >= ISLAND)
 
 
+DEFAULT_NEUTRAL_POSES = Path(__file__).with_name("neutral-poses.json")
+
+
+def refit_poses(a, doc, blob, skin, key):
+    """Pose skin-matrices for this refit (F3c-8).
+
+    Explicit sources keep their legacy behaviour byte-for-byte: a poses file
+    WITH this actor's key (bind + stored), a pose fixture (bind + fixture),
+    an explicit --neutral-poses (bind + neutral rest/check). Without any
+    usable source -- no flags at all, or a poses file with no entry for this
+    actor (the shipped-cast npz handed to an invented person) -- the supplied
+    person gets the neutral poses by default, no flag needed."""
+    njoints = len(skin["joints"])
+    poses = None
+    if getattr(a, "poses", None):
+        stored = np.load(a.poses)
+        if key in stored.files:
+            poses = [np.eye(4)[None, :3].repeat(stored[key].shape[1], 0), *stored[key].astype(float)]
+        else:
+            print(f"REFIT_POSES neutral fallback: {a.poses} has no entry for {key!r} "
+                  f"(keys: {', '.join(stored.files)})")
+    if getattr(a, "pose_fixture", None):
+        poses = (poses if poses is not None else [np.eye(4)[None, :3].repeat(njoints, 0)]) \
+            + fixture_poses(doc, blob, skin, a.pose_fixture, key)
+    if getattr(a, "neutral_poses", None):
+        poses = (poses if poses is not None else [np.eye(4)[None, :3].repeat(njoints, 0)]) \
+            + neutral_pose_matrices(doc, blob, skin, a.neutral_poses)
+    if poses is None:
+        poses = neutral_pose_matrices(doc, blob, skin, DEFAULT_NEUTRAL_POSES)
+        print(f"REFIT_POSES neutral default {DEFAULT_NEUTRAL_POSES}")
+    return poses
+
+
 def run(a) -> dict:
     doc, blob = read_glb(str(a.glb))
     out = bytearray(blob)
-    stored = np.load(a.poses)
     key = re.sub(r"\.glb$", "", a.glb.name if a.actor is None else a.actor)
     body = next(m for m in doc["meshes"] if m.get("name", "").endswith("_body"))
     node = next(n for n in doc["nodes"] if "mesh" in n and doc["meshes"][n["mesh"]] is body)
     joints = doc["skins"][node["skin"]]["joints"]
-    poses = [np.eye(4)[None, :3].repeat(stored[key].shape[1], 0), *stored[key].astype(float)]
-    if a.pose_fixture:
-        poses += fixture_poses(doc, blob, doc["skins"][node["skin"]], a.pose_fixture, key)
+    poses = refit_poses(a, doc, blob, doc["skins"][node["skin"]], key)
     skin = Surface(doc, blob, body["primitives"], len(joints))
     foot = skin.w[:, [bool(re.match("foot|toe", doc["nodes"][j].get("name", "").lower())) for j in joints]].sum(1) > 0.5
     worn = [(m, p) for m in doc["meshes"] for p in m["primitives"]
@@ -826,7 +946,8 @@ def run(a) -> dict:
             for _ in range(6):
                 keep = np.maximum(keep, g.mean(keep) * 0.85)
             g.p = g.p + (keep * (start[g.one] - g.p[g.one]))[g.id]
-        over = [q for n, q in worn if "pants" in n["name"]] if "t_shirt" in m["name"] else []
+        over = [q for n, q in worn if any(k in n["name"] for k in PANTS_LIKE)] \
+            if ("t_shirt" in m["name"] or "t-shirt" in m["name"]) else []
         if over:  # tucked in: its hem must reach under the waistband, or skin shows between them
             report.setdefault("tuck_mm", {})[m["name"]] = round(
                 1000 * tuck(g, decode(doc, blob, over[0]["attributes"]["POSITION"]).astype(float), fixed), 1
@@ -888,20 +1009,26 @@ def run(a) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    for flag in ("--glb", "--out", "--poses"):
+    for flag in ("--glb", "--out"):
         ap.add_argument(flag, required=True, type=Path)
+    ap.add_argument("--poses", type=Path, default=None,
+                    help="pose skin-matrices npz keyed by actor stem; omit to fit bind pose plus --pose-fixture poses only")
     ap.add_argument("--library", action="append", default=[])
     ap.add_argument("--actor", help="pose key, when the file name differs from it")
     ap.add_argument("--pose-fixture", type=Path, help="local joint rotations, composed with this GLB's rest translations")
+    ap.add_argument("--neutral-poses", type=Path, default=None,
+                    help="stem-independent rest/check delta rotations (makeclothes/neutral-poses.json), composed onto this GLB's rest locals")
     ap.add_argument("--provenance", type=Path)
     ap.add_argument("--output-provenance", type=Path)
     a = ap.parse_args()
     pre = a.glb.read_bytes()
     report = run(a)
     if a.provenance:
-        args = ["--poses", str(a.poses)]
+        args = ["--poses", str(a.poses)] if a.poses else []
         if a.pose_fixture:
             args += ["--pose-fixture", str(a.pose_fixture)]
+        if getattr(a, "neutral_poses", None):
+            args += ["--neutral-poses", str(a.neutral_poses)]
         args += [x for v in a.library for x in ("--library", v)] + (["--actor", a.actor] if a.actor else [])
         garment_finish.TOOL = TOOL
         write_sidecar(a.provenance, a.output_provenance or a.provenance, pre, a.out.read_bytes(), args, report["skin"])

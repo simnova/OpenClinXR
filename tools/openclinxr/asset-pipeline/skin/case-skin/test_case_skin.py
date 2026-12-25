@@ -198,6 +198,80 @@ class CaseSkinTest(unittest.TestCase):
         np.testing.assert_array_equal(out[50, 50], lab[50, 50])
 
 
+class SuppliedPhenotypeTest(unittest.TestCase):
+    """F3a: an unregistered adult plans from a supplied phenotype JSON; the
+    cast/fixture route is unchanged (same tone anchor for a cast actor)."""
+
+    ADULT = {"age": 41, "gender_presentation": "adult_female", "skin_tone": "warm_light",
+             "eye_color": "brown", "height_cm": 168, "bmi": 24, "build": "average_adult"}
+
+    def write_ph(self, tmp: str, ph: dict, **ids) -> Path:
+        p = Path(tmp) / "person.json"
+        p.write_text(json.dumps({"caseId": "factory_person", "actorId": "person_x", "phenotype": ph, **ids}))
+        return p
+
+    def test_adult_plans_with_warm_light_albedo_anchor(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = self.write_ph(tmp, self.ADULT)
+            plan = PLAN.plan_from_phenotype_file(p)
+            self.assertEqual(plan["actorId"], "person_x")
+            self.assertEqual(plan["toneLab"], PLAN.ALBEDO_TONES["warm_light"])
+            self.assertEqual(plan["sex"], "female")
+            self.assertEqual(plan["ageYears"], 41.0)
+
+    def test_flat_phenotype_with_ids_from_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "flat.json"
+            p.write_text(json.dumps({**self.ADULT, "id": "person_flat"}))
+            plan = PLAN.plan_from_phenotype_file(p)
+            self.assertEqual(plan["actorId"], "person_flat")
+
+    def test_child_still_refuses(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = self.write_ph(tmp, {**self.ADULT, "age": 12})
+            with self.assertRaises(SystemExit):
+                PLAN.plan_from_phenotype_file(p)
+
+    def test_unknown_tone_and_missing_tone_refuse_plain(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(SystemExit):
+                PLAN.plan_from_phenotype_file(self.write_ph(tmp, {**self.ADULT, "skin_tone": "purple"}))
+            ph = {k: v for k, v in self.ADULT.items() if k != "skin_tone"}
+            with self.assertRaises(SystemExit):
+                PLAN.plan_from_phenotype_file(self.write_ph(tmp, ph))
+
+    def test_missing_actor_refuses(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "noid.json"
+            p.write_text(json.dumps({"phenotype": self.ADULT}))
+            with self.assertRaises(SystemExit):
+                PLAN.plan_from_phenotype_file(p)
+
+    def test_legacy_cast_plan_unchanged(self):
+        plan = PLAN.plan(CASE, KEVIN)
+        self.assertEqual(plan["toneToken"], "medium_warm")
+        self.assertEqual(plan["toneAnchor"], "warm_medium")
+        self.assertEqual(plan["phenotypeSource"],
+                         f"{PLAN.FIXTURE} entries.{CASE}.{KEVIN}")
+
+    def test_embed_skip_cast_check_for_unregistered_glb(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            glb = Path(tmp) / "person_x.glb"
+            synth_glb(glb, normal=True, shared=False)
+            skin = Path(tmp) / "skin"
+            skin.mkdir()
+            for n in ("albedo", "normal", "roughness"):
+                Image.new("RGB", (4, 4), (150, 120, 110)).save(skin / f"{n}.png")
+            out = Path(tmp) / "out.glb"
+            run_embed(["--glb", str(glb), "--skin", str(skin), "--out", str(out),
+                       "--size", "2048", "--skip-cast-check"])
+            self.assertTrue(out.is_file())
+            # default route still refuses the same unregistered basename
+            with self.assertRaises(SystemExit):
+                run_embed(["--glb", str(glb), "--skin", str(skin),
+                           "--out", str(Path(tmp) / "out2.glb"), "--size", "2048"])
+
+
 class SocketMaskTest(unittest.TestCase):
     def test_marks_only_body_faces_that_look_at_the_eyeball(self) -> None:
         from ops.finish import socket_mask

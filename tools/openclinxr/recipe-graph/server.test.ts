@@ -293,6 +293,32 @@ describe("recipe server", () => {
     expect(state.status).toBe("ok");
   });
 
+  it("POST run with nodeIds starts ONE run covering every entry (G2-5b)", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "rg-multi-"));
+    const runDir = join(tmp, "run");
+    mkdirSync(runDir, { recursive: true });
+    const graphs = { chain: chainGraph(runDir, "chain", writeOutCommand(runDir, "n2")) };
+    const { handler } = makeFixture(graphs, tmp);
+    const res = await handler(
+      new Request("http://x/api/recipe/chain/run", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ nodeIds: ["n1"] }),
+      }),
+    );
+    expect(res.status).toBe(200);
+    const started = (await res.json()) as { runId: string; order: string[] };
+    expect(started.order).toEqual(["n1", "n2", "n3"]);
+    const done = await pollRun(handler, "chain", started.runId);
+    expect(done.status).toBe("ok");
+    // The persisted record is the single run a reopened page resumes from.
+    const latest = await handler(new Request("http://x/api/recipe/chain/run/latest"));
+    expect(latest.status).toBe(200);
+    const latestBody = (await latest.json()) as { runId: string; status: string };
+    expect(latestBody.runId).toBe(started.runId);
+    expect(latestBody.status).toBe("ok");
+  });
+
   it("a failing middle command marks downstream skipped", async () => {
     const tmp = mkdtempSync(join(tmpdir(), "rg-fail-"));
     const runDir = join(tmp, "run");

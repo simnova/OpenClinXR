@@ -4,6 +4,12 @@ import type {
   RecipeParamView,
   RecipeParamWriteResponse,
 } from "@openclinxr/factory-station-core/recipe-graph";
+import {
+  HAIR_COLOURS,
+  HAIR_LABELS,
+  hairAudienceGroupFor,
+  hairStylesOfferedTo,
+} from "@openclinxr/factory-stations/hair-menu";
 import { Button, InputNumber, Select, Spin, Switch, Tag, Typography } from "antd";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
@@ -26,21 +32,60 @@ const SKIN_TONE_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
   { value: "deep_warm", label: "Deep warm" },
 ];
 
-const HAIR_COLOUR_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
-  { value: "black", label: "Black" },
-  { value: "dark_brown", label: "Dark brown" },
-  { value: "brown", label: "Brown" },
-  { value: "light_brown", label: "Light brown" },
-];
+/**
+ * G1: hair words come from the one station label table (HAIR_LABELS in
+ * hair_generate/menu.ts): style ids and colour names/material hexes label
+ * through it, never a local list. A saved value with no entry there is an
+ * old MakeHuman style or fixed hex — shown as "Choose again", not mapped.
+ */
+const HAIR_STYLE_LABELS: Readonly<Record<string, string>> = Object.fromEntries(
+  HAIR_LABELS.styles.map((s) => [s.id, s.label]),
+);
+const HAIR_COLOUR_LABELS: Readonly<Record<string, string>> = Object.fromEntries(
+  [...HAIR_LABELS.colours].reverse().map((c) => [c.materialHex, c.label]),
+);
 
-const HAIR_STYLE_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
-  { value: "toigo_blunt_bob_with_bangs", label: "Bob with a fringe" },
-  { value: "toigo_blunt_bob", label: "Bob" },
-  { value: "toigo_curled_under_bob_with_bangs", label: "Curled-under bob with a fringe" },
-  { value: "toigo_curled_under_bob", label: "Curled-under bob" },
-  { value: "mhair02", label: "Short cut" },
-  { value: "cortu_short_messy_hair", label: "Short messy hair" },
-];
+function stationStyleLabel(value: unknown): string | undefined {
+  return typeof value === "string" ? HAIR_STYLE_LABELS[value] : undefined;
+}
+
+function stationColourLabel(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const byHex = HAIR_COLOUR_LABELS[value.trim().toLowerCase()];
+  if (byHex !== undefined) return byHex;
+  const normalized = value.trim().toLowerCase().replace(/[-_]+/g, " ").replace(/\s+/g, " ");
+  return HAIR_COLOURS.find((c) => c.name === normalized)?.label;
+}
+
+/** Station-menu hair options for this person (group by age+sex; no grey for children). */
+function hairOptionsFor(phenotype: Record<string, unknown>): {
+  styleOptions: ChoiceOptionLike[];
+  colourOptions: ChoiceOptionLike[];
+} {
+  const age = typeof phenotype["age"] === "number" ? phenotype["age"] : undefined;
+  const sexText = typeof phenotype["sex"] === "string" ? phenotype["sex"] : phenotype["gender_presentation"];
+  const sex =
+    typeof sexText === "string" && sexText.toLowerCase().includes("female")
+      ? "female"
+      : typeof sexText === "string" && sexText.toLowerCase().includes("male")
+        ? "male"
+        : undefined;
+  const styles =
+    age !== undefined && sex !== undefined
+      ? hairStylesOfferedTo(hairAudienceGroupFor(age, sex))
+      : HAIR_COLOURS.length > 0
+        ? null
+        : null;
+  return {
+    styleOptions: (styles ?? HAIR_LABELS.styles.map((s) => ({ id: s.id, label: s.label }))).map((s) => ({
+      value: s.id,
+      label: s.label,
+    })),
+    colourOptions: HAIR_COLOURS.filter((c) => c.name !== "gray" && !(age !== undefined && age < 18 && c.greyFamily)).map(
+      (c) => ({ value: c.name, label: c.label }),
+    ),
+  };
+}
 
 const BUILD_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
   { value: "slender", label: "Slim" },
@@ -60,22 +105,24 @@ export const GARMENT_LABELS: Record<string, string> = {
   cargo_pants: "Cargo trousers",
   Scrub_Pants: "Scrub trousers",
   Scrub_Shirt: "Scrub top",
-  crudegown: "Hospital gown",
+  // G1: crudegown's plain name in GARMENTS_BY_FILE is "Long dress" (the
+  // real hospital gown is a different, first-party garment).
+  crudegown: "Long dress",
   crudelabcoatopen: "Lab coat",
-  male_crude_labcoatop: "Men's lab coat",
-  culturalibre_male_boots: "Men's boots",
-  "elvs_crude_t-shirt_male": "Men's T-shirt",
+  male_crude_labcoatop: "Lab coat",
+  culturalibre_male_boots: "Boots",
+  "elvs_crude_t-shirt_male": "T-shirt",
   elvs_jeans_bootcut: "Bootcut jeans",
   elvs_jeans_straight_leg: "Straight-leg jeans",
-  elvs_male_trouser: "Men's trousers",
-  mindfront_male_trousers_1: "Men's trousers 1",
-  mindfront_male_trousers_2: "Men's trousers 2",
-  namuhekam_male_polo_shirt: "Men's polo shirt",
-  punkduck_female_tight_jeans: "Women's tight jeans",
-  punkduck_male_classic_jeans: "Men's classic jeans",
-  "toigo_basic_tucked_t-shirt": "Tucked T-shirt",
-  toigo_fisherman_sweater: "Fisherman sweater",
-  toigo_flats: "Flat shoes",
+  elvs_male_trouser: "Trousers",
+  mindfront_male_trousers_1: "Trousers 1",
+  mindfront_male_trousers_2: "Trousers 2",
+  namuhekam_male_polo_shirt: "Polo shirt",
+  punkduck_female_tight_jeans: "Tight jeans",
+  punkduck_male_classic_jeans: "Classic jeans",
+  "toigo_basic_tucked_t-shirt": "T-shirt",
+  toigo_fisherman_sweater: "Sweater",
+  toigo_flats: "Flats",
   toigo_mj_cloth_shoes: "Cloth shoes",
   toigo_wool_pants: "Wool trousers",
 };
@@ -167,13 +214,12 @@ export function plainWords(value: unknown): string {
   if (/^#[0-9a-f]{6}$/i.test(text)) return hexColourWords(text);
   const skin = SKIN_TONE_OPTIONS.find((option) => option.value === text);
   if (skin !== undefined) return skin.label;
-  const hairColour = HAIR_COLOUR_OPTIONS.find((option) => option.value === text);
-  if (hairColour !== undefined) return hairColour.label;
-  const hairStyle = HAIR_STYLE_OPTIONS.find((option) => option.value === text);
-  if (hairStyle !== undefined) return hairStyle.label;
+  const hairColour = stationColourLabel(text);
+  if (hairColour !== undefined) return hairColour;
+  const hairStyle = stationStyleLabel(text);
+  if (hairStyle !== undefined) return hairStyle;
   const build = BUILD_OPTIONS.find((option) => option.value === text);
   if (build !== undefined) return build.label;
-  if (text === "mhair02") return "Short cut";
   // Garment tokens (F2c-6): the one label table, by token or by the
   // basename of a resolved .mhclo path.
   const garmentToken = text
@@ -266,29 +312,33 @@ function sexWordOf(phenotype: Record<string, unknown>): string | undefined {
   return plainWords(presentation);
 }
 
-function pictureFor(nodes: readonly RecipeNode[]): React.ReactElement | null {
+type PictureView = "front" | "face" | "head_three_quarter" | "interior";
+
+/** G2-3: a picture that cannot be made says so in the row instead of a broken image. */
+function PictureImage({ src }: { src: string }): React.ReactElement {
+  const [failed, setFailed] = useState(false);
+  if (failed) return <Typography.Text type="secondary">Picture could not be made</Typography.Text>;
+  return (
+    <img
+      alt="Built preview"
+      src={src}
+      onError={() => setFailed(true)}
+      style={{ width: 180, height: 180, objectFit: "contain", background: "#f5f7f8", borderRadius: 8 }}
+    />
+  );
+}
+
+function pictureFor(nodes: readonly RecipeNode[], view: PictureView = "front"): React.ReactElement | null {
   for (const candidate of nodes) {
     const glb = candidate.outputs.find((output) => output.exists && output.kind === "glb");
     if (glb !== undefined) {
-      return (
-        <img
-          alt="Built preview"
-          src={`/api/recipe/still?path=${encodeURIComponent(glb.resolvedPath)}&view=front`}
-          style={{ width: 180, height: 180, objectFit: "contain", background: "#f5f7f8", borderRadius: 8 }}
-        />
-      );
+      return <PictureImage src={`/api/recipe/still?path=${encodeURIComponent(glb.resolvedPath)}&view=${view}`} />;
     }
   }
   for (const candidate of nodes) {
     const image = candidate.outputs.find((output) => output.exists && output.kind === "image");
     if (image !== undefined) {
-      return (
-        <img
-          alt="Built preview"
-          src={`/api/recipe/file?path=${encodeURIComponent(image.resolvedPath)}`}
-          style={{ width: 180, height: 180, objectFit: "contain", background: "#f5f7f8", borderRadius: 8 }}
-        />
-      );
+      return <PictureImage src={`/api/recipe/file?path=${encodeURIComponent(image.resolvedPath)}`} />;
     }
   }
   return null;
@@ -456,18 +506,88 @@ function Line({
   );
 }
 
+type LiveRunNode = { status: string; error?: string };
+
+/** G1: plain failure words from a node's last run log tail. */
+function plainFailureOf(node: RecipeNode): string {
+  const tail = node.state.lastRun?.logTail ?? "";
+  const lines = tail.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0);
+  const pick = [...lines].reverse().find((l) => /refusing|failed|error|not found|missing/i.test(l));
+  return pick ?? node.state.reason;
+}
+
+/** G2-5c: a skipped follower's stored error ("X did not work, so this step
+ * stopped.") shown plainly under the Did-not-work prefix, never raw. */
+function plainSkippedReason(error: string | undefined): string {
+  if (error === undefined || error.length === 0) return "Stopped because an earlier step did not work.";
+  const cleaned = error.replace(/,?\s*so this step stopped\.?$/i, "").trim();
+  return cleaned.endsWith(".") ? cleaned : `${cleaned}.`;
+}
+
+/**
+ * G1 per-row build state: Waiting / Building / Built /
+ * Did not work: <plain reason> / Picture is old, build again.
+ * Live run status wins while it runs; otherwise the graph's own node
+ * states (stamps on disk, so they survive a page close and a restart).
+ */
+function buildStateText(
+  nodes: readonly RecipeNode[],
+  live: Readonly<Record<string, LiveRunNode>>,
+): string {
+  for (const node of nodes) {
+    const run = live[node.nodeId];
+    if (run?.status === "running") return "Building";
+  }
+  // K2-7: a finished build (every row node cached on disk) is never hidden
+  // behind a later stopped attempt (e.g. a server restart orphaned the
+  // newest persisted run): the row stays Built and says the later attempt
+  // stopped, instead of reading "Did not work" over finished pictures.
+  const graphBuilt = nodes.length > 0 && nodes.every((n) => n.state.kind === "cached");
+  for (const node of nodes) {
+    const run = live[node.nodeId];
+    if (run?.status === "failed" || run?.status === "skipped") {
+      if (graphBuilt) return "Built — a later attempt stopped";
+      return run.status === "failed"
+        ? `Did not work: ${run.error ?? "the build did not finish"}`
+        : `Did not work: ${plainSkippedReason(run.error)}`;
+    }
+  }
+  if (nodes.some((n) => n.state.kind === "failed")) {
+    const failed = nodes.find((n) => n.state.kind === "failed") as RecipeNode;
+    return `Did not work: ${plainFailureOf(failed)}`;
+  }
+  if (nodes.some((n) => n.state.kind === "stale")) return "Picture is old, build again";
+  if (nodes.some((n) => n.state.kind === "missing")) return "Waiting";
+  return nodes.length === 0 ? "Waiting" : "Built";
+}
+
+/** G1: expected minutes from earlier runs' recorded seconds. */
+function expectedMinutesText(nodes: readonly RecipeNode[]): string | undefined {
+  const seconds = nodes.reduce((sum, n) => sum + (n.state.lastRun?.seconds ?? 0), 0);
+  if (seconds < 30) return undefined;
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  return `About ${minutes} minute${minutes === 1 ? "" : "s"} last time`;
+}
+
 function Row({
   title,
   picture,
+  status,
   children,
 }: {
   title: string;
   picture: React.ReactElement | null;
+  status?: string | undefined;
   children: React.ReactNode;
 }): React.ReactElement {
   return (
     <section aria-label={title} style={{ border: "1px solid #d9d9d9", borderRadius: 10, padding: 16, marginBottom: 14, background: "#fff" }}>
       <Typography.Title level={3} style={{ marginTop: 0 }}>{title}</Typography.Title>
+      {status !== undefined ? (
+        <div role="status" style={{ marginBottom: 8 }}>
+          <Tag>{status}</Tag>
+        </div>
+      ) : null}
       <div style={{ display: "flex", gap: 18, alignItems: "flex-start", flexWrap: "wrap" }}>
         <div style={{ flex: "0 0 auto" }}>
           {picture ?? <Typography.Text type="secondary">Not built yet</Typography.Text>}
@@ -489,8 +609,19 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
   const [busy, setBusy] = useState(false);
   const [drafting, setDrafting] = useState(false);
   const [draftApplied, setDraftApplied] = useState<number | null>(null);
+  // G1: live build state by nodeId (resumed from the server's persisted
+  // latest run on load, so closing/reopening the page loses nothing).
+  const [liveNodes, setLiveNodes] = useState<Record<string, LiveRunNode>>({});
+  const [building, setBuilding] = useState(false);
   const graphRef = useRef<RecipeGraph | null>(null);
   const draftStatusRequest = useRef(0);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const replaceGraph = useCallback((next: RecipeGraph): void => {
     graphRef.current = next;
@@ -599,6 +730,104 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
     }
   }, [scenarioId, replaceGraph, refreshDraftStatus]);
 
+  type RunResponse = {
+    runId: string;
+    status: string;
+    nodes: Array<{ nodeId: string; status: string; error?: string }>;
+  };
+
+  const applyRunToLive = useCallback((run: RunResponse): void => {
+    const next: Record<string, LiveRunNode> = {};
+    for (const n of run.nodes) next[n.nodeId] = { status: n.status, ...(n.error !== undefined ? { error: n.error } : {}) };
+    setLiveNodes(next);
+  }, []);
+
+  const pollRun = useCallback(
+    async (runId: string): Promise<RunResponse> => {
+      for (;;) {
+        const run = await fetchJson<RunResponse>(`/api/recipe/${scenarioId}/run/${runId}`);
+        if (!mountedRef.current) return run;
+        applyRunToLive(run);
+        if (run.status !== "running") return run;
+        await new Promise((r) => setTimeout(r, 2000));
+      }
+    },
+    [scenarioId, applyRunToLive],
+  );
+
+  const refreshGraph = useCallback(async (): Promise<void> => {
+    try {
+      replaceGraph(await fetchJson<RecipeGraph>(`/api/recipe/${scenarioId}/graph`));
+    } catch {
+      /* keep the last graph; the next poll or write refreshes it */
+    }
+  }, [scenarioId, replaceGraph]);
+
+  /**
+   * G1: resume a build already running server-side (page closed/reopened,
+   * or server restarted — the persisted latest run is the record).
+   */
+  const resumeLatestRun = useCallback(async (): Promise<void> => {
+    try {
+      const latest = await fetchJson<RunResponse>(`/api/recipe/${scenarioId}/run/latest`);
+      applyRunToLive(latest);
+      if (latest.status === "running") {
+        setBuilding(true);
+        try {
+          await pollRun(latest.runId);
+          await refreshGraph();
+        } finally {
+          if (mountedRef.current) setBuilding(false);
+        }
+      }
+    } catch {
+      /* no run yet */
+    }
+  }, [scenarioId, applyRunToLive, pollRun, refreshGraph]);
+
+  useEffect(() => {
+    void resumeLatestRun();
+  }, [resumeLatestRun]);
+
+  /**
+   * G1+G2-5b: Build the patient and room — ONE server-side run covering
+   * every actor entry (mpfb_bake downstream closure) plus the room entry.
+   * The page only follows that run: closing it never stops the build or
+   * skips the room, and reopening resumes via resumeLatestRun. The server
+   * reuses unchanged nodes by hash, so a hair-colour change rebuilds only
+   * the hair node.
+   */
+  const buildPatientAndRoom = useCallback(async (): Promise<void> => {
+    const current = graphRef.current;
+    if (current === null || building) return;
+    const entries: string[] = [];
+    const seenActors = new Set<string>();
+    for (const node of current.nodes) {
+      if (node.stepId === "mpfb_bake" && node.actorId !== undefined && !seenActors.has(node.actorId)) {
+        seenActors.add(node.actorId);
+        entries.push(node.nodeId);
+      }
+    }
+    const room = current.nodes.find((candidate) => candidate.family === "room");
+    if (room !== undefined) entries.push(room.nodeId);
+    if (entries.length === 0) return;
+    setBuilding(true);
+    setDraftError(null);
+    try {
+      const started = await fetchJson<{ runId: string }>(`/api/recipe/${scenarioId}/run`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ nodeIds: entries }),
+      });
+      await pollRun(started.runId);
+      await refreshGraph();
+    } catch (err: unknown) {
+      if (mountedRef.current) setDraftError(err instanceof Error ? err.message : String(err));
+    } finally {
+      if (mountedRef.current) setBuilding(false);
+    }
+  }, [building, scenarioId, pollRun, refreshGraph]);
+
   /** Edit a case phenotype field through the anny params param (its case home). */
   const writePhenotypeField = useCallback(
     async (actorId: string, field: string, value: string): Promise<void> => {
@@ -700,9 +929,27 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
     </span>
   );
 
-  const patientPictureNodes = actorIds.flatMap((actorId) => graph.nodes.filter((candidate) => candidate.actorId === actorId));
+  // G2: the Patient picture is the finished person (eye-texture GLB), not the
+  // bake-stage GLB whose sweater hem still gaps over the jeans pre-refit.
+  const patientPictureNodes = [
+    ...actorIds.flatMap((actorId) =>
+      [nodeOf(graph, actorId, "eye_texture")].filter((n): n is RecipeNode => n !== undefined),
+    ),
+    ...actorIds.flatMap((actorId) => graph.nodes.filter((candidate) => candidate.actorId === actorId)),
+  ];
   const roomNode = graph.nodes.find((candidate) => candidate.family === "room");
   const equipmentNodes = graph.nodes.filter((candidate) => candidate.family === "equipment");
+  // G1 per-row build states + expected minutes from earlier runs.
+  const rowNodesFor = (stepIds: readonly string[]): RecipeNode[] =>
+    graph.nodes.filter((candidate) => stepIds.includes(candidate.stepId));
+  const statusFor = (stepIds: readonly string[]): string => {
+    const nodes = rowNodesFor(stepIds);
+    const expected = expectedMinutesText(nodes);
+    const text = buildStateText(nodes, liveNodes);
+    return expected !== undefined && (text === "Waiting" || text === "Picture is old, build again" || text === "Building")
+      ? `${text} · ${expected}`
+      : text;
+  };
 
   return (
     <section aria-label="Check the recipe" style={{ maxWidth: 980 }}>
@@ -725,6 +972,9 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
         {draftConfigured !== false && nothingLeftToFill ? (
           <Typography.Text type="secondary">Everything is filled in</Typography.Text>
         ) : null}
+        <Button type="primary" disabled={building || busy} onClick={() => void buildPatientAndRoom()}>
+          Build the patient and room
+        </Button>
         <Link to={`/recipe/${scenarioId}`}>Open the detailed graph</Link>
       </div>
       {draftApplied !== null ? (
@@ -738,7 +988,7 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
         </div>
       ) : null}
 
-      <Row title="Patient" picture={pictureFor(patientPictureNodes)}>
+      <Row title="Patient" picture={pictureFor(patientPictureNodes)} status={statusFor(["mpfb_bake"])}>
         {actorIds.map((actorId) => {
           const phenotype = phenotypeOf(graph, actorId);
           const age = phenotype["age"];
@@ -752,6 +1002,20 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
                 ? buildParam.value
                 : undefined;
           const buildShown = buildParam?.pick !== undefined || buildValue !== undefined;
+          // Case build tokens (average_adult, slender_child, ...) read
+          // through the plain build answers; never show the raw token.
+          const buildAnswer =
+            buildValue !== undefined && BUILD_OPTIONS.some((o) => o.value === buildValue)
+              ? buildValue
+              : buildValue?.includes("slender") || buildValue?.includes("slim")
+                ? "slender"
+                : buildValue?.includes("athletic")
+                  ? "athletic"
+                  : buildValue?.includes("heavy")
+                    ? "heavy"
+                    : buildValue?.includes("average")
+                      ? "average"
+                      : buildValue;
           return (
             <div key={actorId}>
               {groupHeading(actorId)}
@@ -769,7 +1033,7 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
                 label="Build"
                 valueText={
                   buildShown
-                    ? (labelForChoice(BUILD_OPTIONS, buildValue) ?? plainWords(buildValue))
+                    ? (labelForChoice(BUILD_OPTIONS, buildAnswer) ?? plainWords(buildAnswer))
                     : unsetWordFor(openItems, actorId, "mpfb_bake", "build")
                 }
                 source={buildParam?.pick !== undefined ? sourceWord(buildParam) : buildValue !== undefined ? "From your case" : undefined}
@@ -780,7 +1044,7 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
                       aria-label={`Edit ${prefixFor(actorId)}Build`}
                       placeholder="Change build"
                       style={{ minWidth: 180 }}
-                      value={buildValue ?? null}
+                      value={buildAnswer ?? null}
                       options={dedupeLabels([...BUILD_OPTIONS]).map((option) => ({ label: option.label, value: option.value }))}
                       onChange={(value: string) => void writeParam(bakeNode.nodeId, "build", value)}
                     />
@@ -791,7 +1055,7 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
                     aria-label={`Edit ${prefixFor(actorId)}Build`}
                     placeholder="Change build"
                     style={{ minWidth: 180 }}
-                    value={buildValue ?? null}
+                    value={buildAnswer ?? null}
                     options={dedupeLabels([...BUILD_OPTIONS]).map((option) => ({ label: option.label, value: option.value }))}
                     onChange={(value: string) => void writePhenotypeField(actorId, "build", value)}
                   />
@@ -804,7 +1068,8 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
 
       <Row
         title="Face and skin"
-        picture={pictureFor(actorIds.flatMap((actorId) => [nodeOf(graph, actorId, "eye_texture"), nodeOf(graph, actorId, "case_skin")].filter((n): n is RecipeNode => n !== undefined)))}
+        status={statusFor(["case_skin", "eye_texture"])}
+        picture={pictureFor(actorIds.flatMap((actorId) => [nodeOf(graph, actorId, "eye_texture"), nodeOf(graph, actorId, "case_skin")].filter((n): n is RecipeNode => n !== undefined)), "head_three_quarter")}
       >
         {actorIds.map((actorId) => {
           const skinParam = paramOf(graph, actorId, "mpfb_bake", "skin_tone");
@@ -863,92 +1128,92 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
 
       <Row
         title="Hair"
-        picture={pictureFor(actorIds.flatMap((actorId) => [nodeOf(graph, actorId, "strand_hair"), nodeOf(graph, actorId, "cast_bind_check")].filter((n): n is RecipeNode => n !== undefined)))}
+        status={statusFor(["strand_hair"])}
+        picture={pictureFor(actorIds.flatMap((actorId) => [nodeOf(graph, actorId, "strand_hair"), nodeOf(graph, actorId, "eye_texture")].filter((n): n is RecipeNode => n !== undefined)), "head_three_quarter")}
       >
         {actorIds.map((actorId) => {
           const phenotype = phenotypeOf(graph, actorId);
-          const styleParam = paramOf(graph, actorId, "mpfb_bake", "hair_style");
-          const styleNode = nodeOf(graph, actorId, "mpfb_bake");
+          // G1: style/colour live on the strand (hair_generate) node for a
+          // supplied person; the legacy bake hair_style is only a fallback
+          // for hand-built cast graphs in older tests.
+          const strandNode = nodeOf(graph, actorId, "strand_hair");
+          const bakeNode = nodeOf(graph, actorId, "mpfb_bake");
+          const styleParam = paramOf(graph, actorId, "strand_hair", "style-id") ?? paramOf(graph, actorId, "mpfb_bake", "hair_style");
+          const styleNode = strandNode?.params.some((p) => p.dest === "style-id") ? strandNode : bakeNode;
           const colourParam = paramOf(graph, actorId, "strand_hair", "colour");
-          const colourNode = nodeOf(graph, actorId, "strand_hair");
+          const colourNode = strandNode;
           const caseHairStyle = typeof phenotype["hair_style"] === "string" ? phenotype["hair_style"] : undefined;
           const caseHairColour = typeof phenotype["hair_color"] === "string" ? phenotype["hair_color"] : undefined;
-          const styleShownFromPick = styleParam?.pick !== undefined;
-          const colourShownFromPick = colourParam?.pick !== undefined;
+          const station = hairOptionsFor(phenotype);
           const styleChoices = Array.isArray(styleParam?.choices) ? (styleParam?.choices as Array<string | number | boolean>) : [];
           const colourChoices = Array.isArray(colourParam?.choices) ? (colourParam?.choices as Array<string | number | boolean>) : [];
-          const styleOptions = styleChoices.map((choice) => ({ value: choice, label: plainWords(choice) }));
-          const colourOptions = colourChoices.map((choice) => ({ value: choice, label: plainWords(choice) }));
+          const styleOptions: ChoiceOptionLike[] =
+            styleChoices.length > 0
+              ? styleChoices.map((choice) => ({ value: choice, label: stationStyleLabel(choice) ?? plainWords(choice) }))
+              : station.styleOptions;
+          const colourOptions: ChoiceOptionLike[] =
+            colourChoices.length > 0
+              ? colourChoices.map((choice) => ({ value: choice, label: stationColourLabel(choice) ?? plainWords(choice) }))
+              : station.colourOptions;
+          const styleValueText =
+            styleParam?.chooseAgain === true
+              ? "Choose again"
+              : isSetFromCaseOrPick(styleParam)
+                ? (labelForChoice(styleOptions, styleParam?.value) ?? stationStyleLabel(styleParam?.value) ?? plainWords(styleParam?.value))
+                : caseHairStyle !== undefined
+                  ? (stationStyleLabel(caseHairStyle) ?? "Choose again")
+                  : shownChoiceTextFor(styleParam, styleOptions, openItems, actorId, "strand_hair", "style-id");
+          const colourValueText =
+            colourParam?.chooseAgain === true
+              ? "Choose again"
+              : isSetFromCaseOrPick(colourParam)
+                ? (labelForChoice(colourOptions, colourParam?.value) ?? stationColourLabel(colourParam?.value) ?? plainWords(colourParam?.value))
+                : caseHairColour !== undefined && colourParam?.pick === undefined
+                  ? (stationColourLabel(caseHairColour) ?? "Choose again")
+                  : shownChoiceTextFor(colourParam, colourOptions, openItems, actorId, "strand_hair", "colour");
+          const styleDest = styleParam?.dest ?? "style-id";
           return (
             <div key={actorId}>
               {groupHeading(actorId)}
               <Line
                 label="Hair style"
-                valueText={
-                  caseHairStyle !== undefined && !styleShownFromPick
-                    ? (labelForChoice(HAIR_STYLE_OPTIONS, caseHairStyle) ?? plainWords(caseHairStyle))
-                    : shownChoiceTextFor(styleParam, styleOptions, openItems, actorId, "mpfb_bake", "hair_style")
-                }
-                source={caseHairStyle !== undefined && !styleShownFromPick ? "From your case" : sourceWord(styleParam)}
+                valueText={styleValueText}
+                source={styleParam?.chooseAgain === true ? undefined : sourceWord(styleParam) ?? (caseHairStyle !== undefined && stationStyleLabel(caseHairStyle) !== undefined ? "From your case" : undefined)}
               >
-                {caseHairStyle !== undefined && !styleShownFromPick ? (
-                  <Select
-                    aria-label={`Edit ${prefixFor(actorId)}Hair style`}
-                    placeholder="Change hair style"
-                    style={{ minWidth: 220 }}
-                    value={caseHairStyle}
-                    options={HAIR_STYLE_OPTIONS.map((option) => ({ label: option.label, value: option.value }))}
-                    onChange={(value: string) => void writePhenotypeField(actorId, "hair_style", value)}
-                  />
-                ) : styleNode !== undefined && styleParam !== undefined && styleChoices.length > 0 ? (
-                  choiceSelect({
-                    label: `${prefixFor(actorId)}Hair style`,
-                    placeholderLabel: "Hair style",
-                    nodeId: styleNode.nodeId,
-                    dest: "hair_style",
-                    options: styleChoices.map((choice) => ({ value: choice, label: plainWords(choice) })),
-                    current: styleParam.value,
-                    showCurrent: isSetFromCaseOrPick(styleParam),
-                  })
+                {styleNode !== undefined && styleParam !== undefined && styleOptions.length > 0 ? (
+                  <>
+                    {choiceSelect({
+                      label: `${prefixFor(actorId)}Hair style`,
+                      placeholderLabel: "Hair style",
+                      nodeId: styleNode.nodeId,
+                      dest: styleDest,
+                      options: styleOptions,
+                      current: styleParam.chooseAgain === true ? caseHairStyle : styleParam.value,
+                      showCurrent: styleParam.chooseAgain !== true && isSetFromCaseOrPick(styleParam),
+                    })}
+                    {styleParam.pick !== undefined ? keepSwitch(`${prefixFor(actorId)}Hair style`, styleNode, styleParam) : null}
+                  </>
                 ) : null}
-                {styleNode !== undefined && styleParam?.pick !== undefined
-                  ? keepSwitch(`${prefixFor(actorId)}Hair style`, styleNode, styleParam)
-                  : null}
               </Line>
               <Line
                 label="Hair colour"
-                valueText={
-                  colourShownFromPick
-                    ? shownChoiceTextFor(colourParam, colourOptions, openItems, actorId, "strand_hair", "colour")
-                    : caseHairColour !== undefined
-                      ? (labelForChoice(HAIR_COLOUR_OPTIONS, caseHairColour) ?? plainWords(caseHairColour))
-                      : shownChoiceTextFor(colourParam, colourOptions, openItems, actorId, "strand_hair", "colour")
-                }
-                source={colourShownFromPick ? sourceWord(colourParam) : caseHairColour !== undefined ? "From your case" : undefined}
+                valueText={colourValueText}
+                source={colourParam?.chooseAgain === true ? undefined : sourceWord(colourParam) ?? (caseHairColour !== undefined && stationColourLabel(caseHairColour) !== undefined ? "From your case" : undefined)}
               >
-                {!colourShownFromPick && caseHairColour !== undefined ? (
-                  <Select
-                    aria-label={`Edit ${prefixFor(actorId)}Hair colour`}
-                    placeholder="Change hair colour"
-                    style={{ minWidth: 200 }}
-                    value={caseHairColour}
-                    options={HAIR_COLOUR_OPTIONS.map((option) => ({ label: option.label, value: option.value }))}
-                    onChange={(value: string) => void writePhenotypeField(actorId, "hair_color", value)}
-                  />
-                ) : colourNode !== undefined && colourParam !== undefined && colourChoices.length > 0 ? (
-                  choiceSelect({
-                    label: `${prefixFor(actorId)}Hair colour`,
-                    placeholderLabel: "Hair colour",
-                    nodeId: colourNode.nodeId,
-                    dest: "colour",
-                    options: colourChoices.map((choice) => ({ value: choice, label: plainWords(choice) })),
-                    current: colourParam.value,
-                    showCurrent: colourShownFromPick || isSetFromCaseOrPick(colourParam),
-                  })
+                {colourNode !== undefined && colourParam !== undefined && colourOptions.length > 0 ? (
+                  <>
+                    {choiceSelect({
+                      label: `${prefixFor(actorId)}Hair colour`,
+                      placeholderLabel: "Hair colour",
+                      nodeId: colourNode.nodeId,
+                      dest: "colour",
+                      options: colourOptions,
+                      current: colourParam.chooseAgain === true ? caseHairColour : colourParam.value,
+                      showCurrent: colourParam.chooseAgain !== true && isSetFromCaseOrPick(colourParam),
+                    })}
+                    {colourParam.pick !== undefined ? keepSwitch(`${prefixFor(actorId)}Hair colour`, colourNode, colourParam) : null}
+                  </>
                 ) : null}
-                {colourNode !== undefined && colourParam?.pick !== undefined
-                  ? keepSwitch(`${prefixFor(actorId)}Hair colour`, colourNode, colourParam)
-                  : null}
               </Line>
             </div>
           );
@@ -957,6 +1222,7 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
 
       <Row
         title="Clothes"
+        status={statusFor(["garment_refit"])}
         picture={pictureFor(actorIds.flatMap((actorId) => [nodeOf(graph, actorId, "garment_refit")].filter((n): n is RecipeNode => n !== undefined)))}
       >
         {actorIds.map((actorId) => {
@@ -966,7 +1232,12 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
             const garmentChoices = Array.isArray(garmentParam?.choices)
               ? (garmentParam.choices as Array<string | number | boolean>)
               : [];
-            const garmentOptions = garmentChoices.map((choice) => ({ value: choice, label: plainWords(choice) }));
+            // G1: labels come from GARMENTS_BY_FILE via the compiled
+            // param's choiceLabels; plainWords is only the legacy fallback.
+            const garmentOptions = garmentChoices.map((choice) => ({
+              value: choice,
+              label: garmentParam?.choiceLabels?.[String(choice)] ?? plainWords(choice),
+            }));
             return (
               <Line
                 label={label}
@@ -1003,7 +1274,7 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
         })}
       </Row>
 
-      <Row title="Room" picture={pictureFor(roomNode === undefined ? [] : [roomNode])}>
+      <Row title="Room" picture={pictureFor(roomNode === undefined ? [] : [roomNode], "interior")} status={statusFor(["room_chain"])}>
         {roomNode === undefined ? (
           <Line label="Room" valueText="Not set yet" />
         ) : (
@@ -1099,7 +1370,11 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
         )}
       </Row>
 
-      <Row title="Equipment" picture={pictureFor(equipmentNodes)}>
+      <Row
+        title="Equipment"
+        picture={pictureFor(equipmentNodes)}
+        status={equipmentNodes.length === 0 ? undefined : buildStateText(equipmentNodes, liveNodes)}
+      >
         {equipmentNodes.length === 0 ? (
           <Line label="Equipment" valueText="No equipment listed" />
         ) : (

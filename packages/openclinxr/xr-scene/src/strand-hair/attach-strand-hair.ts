@@ -86,7 +86,12 @@ export type AttachStrandHairOptions = {
   sourceAttachmentPath?: string | undefined;
 };
 
-/** Hang strands on the actor's head bone and hide its card hair. Throws before changing anything. */
+/**
+ * Hang strands on the actor's head bone and hide its card hair when it has any.
+ * A body baked with no card hair (the supplied-person route, where the hair
+ * station owns the hair) takes strands just the same: the anchor is the head
+ * bone and headLocalToBone, never the cards. Throws before changing anything.
+ */
 export function attachStrandHair(
   actor: Object3D,
   bytes: ArrayBuffer,
@@ -100,7 +105,7 @@ export function attachStrandHair(
   const cards = skinned.filter((m) => /fitted_hair/.test(materialNames(m)));
   const skin = skinned.filter((m) => /mpfb_skin/.test(materialNames(m)));
   const bone = skin[0]?.skeleton.bones.find((b) => b.name === attachment.headBone);
-  if (!bone || cards.length === 0) throw new Error("strand hair: actor has no head bone or no card hair");
+  if (!bone) throw new Error(`strand hair: actor has no head bone "${attachment.headBone}"`);
   if (attachment.headLocalToBone.length !== 16) throw new Error("strand hair: headLocalToBone needs 16 numbers");
   const groomToBone = new Matrix4().fromArray(attachment.headLocalToBone).transpose();
   const capsuleBindings = fitStrandHairBodyCapsules(skin, groomToBone);

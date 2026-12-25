@@ -307,6 +307,16 @@ describe("static browser assets", () => {
     expect(styles).toContain("word-break: break-word;");
   });
 
+  it("keeps the status strip translucent so the compositor draws no mirrored bar at the top of the play view (P2)", () => {
+    const styles = readFileSync(new URL("./styles.css", import.meta.url), "utf8");
+    const stripRules = [...styles.matchAll(/\.status-strip\s*\{([^}]*)\}/gu)].map((m) => m[1] ?? "");
+    const stripRule = stripRules.find((rule) => rule.includes("background:")) ?? "";
+    const background = stripRule.match(/background:\s*([^;]+);/u)?.[1] ?? "";
+    const alpha = background.match(/rgba\(\d+,\s*\d+,\s*\d+,\s*([\d.]+)\)/u)?.[1];
+    expect(alpha, `status strip background must be translucent rgba, got "${background}"`).toBeDefined();
+    expect(Number(alpha)).toBeLessThan(1);
+  });
+
   it("renders clinical text and controller affordances inside the immersive scene", () => {
     // Scene-cue panels live in @openclinxr/xr-scene-cues (shrink extract); the fence follows the code.
     const mainSource = RUNTIME_SOURCE;

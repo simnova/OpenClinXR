@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import type { ProductionStationId } from "@openclinxr/factory-station-core/catalog";
@@ -6,9 +6,11 @@ import { factoryStationSchemas } from "@openclinxr/factory-station-core/catalog"
 import { buildActorPhenotypeExport } from "@openclinxr/scenario-fixtures/actor-phenotype-export";
 import { describe, expect, it } from "vitest";
 import { applyChoicesFrom, assertBindDests, choicesFromDisk, compileRecipeGraph, recordedArgvValues, resolveScenarioEquipment } from "./compile.js";
-import { HAIR_LABELS } from "@openclinxr/factory-stations";
+import { HAIR_LABELS } from "@openclinxr/factory-stations/hair-menu";
 import { describeTool } from "./describe.js";
 import { equipmentGenerateStep } from "./steps/equipment-generate.js";
+import { RunManager } from "./run-nodes.js";
+import { fileURLToPath } from "node:url";
 import { mpfbBakeStep } from "./steps/mpfb-bake.js";
 import { roomChainStep } from "./steps/room-chain.js";
 import { strandHairColourLabels } from "./steps/strand-hair.js";
@@ -516,7 +518,9 @@ describe("compileRecipeGraph on a saved case object (F1)", () => {
     const upper = mpfb.params.find((p) => p.dest === "upper_mhclo")!;
     expect(String(upper.value)).toMatch(/toigo_basic_tucked_t-shirt\.mhclo$/);
     expect(upper.pick).toMatchObject({ source: "ai", param: "upper_mhclo" });
-    expect(upper.choices).toContain("toigo_basic_tucked_t-shirt");
+    // G1: the tucked tee failed the F3b fit test, so it is no longer offered
+    // (an existing pick still resolves to its file; the choice list drops it).
+    expect(upper.choices).not.toContain("toigo_basic_tucked_t-shirt");
 
     const room = graph.nodes.find((n) => n.stepId === "room_chain")!;
     const mood = room.params.find((p) => p.dest === "lightingMood")!;
@@ -537,6 +541,295 @@ describe("compileRecipeGraph on a saved case object (F1)", () => {
     (edited["factoryRecipe"] as { picks: Array<Record<string, unknown>> }).picks[0]!.kept = false;
     const changed = await compileRecipeGraph(SAVED_ID, { runDir, scenario: edited });
     expect(changed.scenarioIdentity).not.toBe(first.scenarioIdentity);
+  });
+});
+
+describe("compileRecipeGraph supplied person (G1)", () => {
+  const G1_ID = "g1_unknown_case_v1";
+  const G1_ACTOR = "patient_g1_unknown_v1";
+
+  function g1Scenario(picks: Array<Record<string, unknown>> = []): Record<string, unknown> {
+    return {
+      scenarioId: G1_ID,
+      version: 2,
+      title: "G1 unknown case",
+      status: "draft",
+      review: { clinical: "draft", psychometric: "draft", legal: "draft", simulationQa: "draft" },
+      clinicalObjectives: ["Assess"],
+      actors: [
+        {
+          actorId: G1_ACTOR,
+          role: "patient",
+          displayName: "G1 Patient",
+          phenotype: {
+            age: 41,
+            gender_presentation: "adult_female",
+            skin_tone: "warm_light",
+            eye_color: "brown",
+            hair_color: "dark_brown",
+            height_cm: 168,
+            bmi: 24,
+            build: "average_adult",
+            body_profile: "adult_standard",
+          },
+        },
+      ],
+      requiredTraceTags: [],
+      eventSchedule: [],
+      reviewRubric: [],
+      governance: {
+        scoreUseLabel: "formative_local_only",
+        syntheticCaseDisclosure: "Synthetic",
+        validationStage: "stage_0_synthetic_draft",
+        validationLimitations: [],
+        requiredReviewerRoles: ["clinician"],
+        sourceIds: ["src-test"],
+        safetyCriticalTraceTags: [],
+        hiddenFactPolicy: { learnerView: "redact_hidden_facts", disclosureRequiresTrigger: true },
+      },
+      environment: { environmentId: "ob_triage_room_v1", name: "OB triage", description: "Room" },
+      equipment: [],
+      factoryRecipe: { version: 1, picks },
+    };
+  }
+
+  it("own stem, phenotype file, explicit F3 binds, station hair, fit-only garments", { timeout: 60000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-g1-supplied-"));
+    const scenario = g1Scenario([
+      { targetId: G1_ACTOR, stepId: "mpfb_bake", param: "upper_mhclo", value: "crudegown", source: "ai", kept: false },
+      { targetId: G1_ACTOR, stepId: "mpfb_bake", param: "shoe_mhclo", value: "toigo_mj_cloth_shoes", source: "ai", kept: false },
+      { targetId: G1_ACTOR, stepId: "strand_hair", param: "style-id", value: "straight-long-centre-part", source: "ai", kept: false },
+      { targetId: G1_ACTOR, stepId: "strand_hair", param: "colour", value: "dark_brown", source: "ai", kept: false },
+    ]);
+    const graph = await compileRecipeGraph(G1_ID, { runDir, scenario });
+    const nodes = graph.nodes.filter((n) => n.actorId === G1_ACTOR);
+    const stem = `${G1_ID}__v2__${G1_ACTOR}`;
+    expect(nodes.every((n) => n.stem === stem)).toBe(true);
+
+    // Phenotype file from the resolved case, under the run dir.
+    const phenoPath = join(runDir, stem, "phenotype.json");
+    expect(existsSync(phenoPath)).toBe(true);
+    const phenoDoc = JSON.parse(readFileSync(phenoPath, "utf8")) as { caseId: string; actorId: string; phenotype: Record<string, unknown> };
+    expect(phenoDoc.caseId).toBe(G1_ID);
+    expect(phenoDoc.actorId).toBe(G1_ACTOR);
+    expect(phenoDoc.phenotype["age"]).toBe(41);
+    // Hair colour/style stay out of the body phenotype file, so changing
+    // them can never rebake the body.
+    expect(phenoDoc.phenotype).not.toHaveProperty("hair_color");
+    expect(phenoDoc.phenotype).not.toHaveProperty("hair_style");
+
+    const mpfb = nodes.find((n) => n.stepId === "mpfb_bake")!;
+    const cmd = mpfb.command;
+    const flagVal = (flag: string): string | undefined => {
+      const at = cmd.indexOf(flag);
+      return at >= 0 ? cmd[at + 1] : undefined;
+    };
+    expect(flagVal("--phenotype-json")).toBe(phenoPath);
+    expect(flagVal("--eye-colour-reference")).toBe(stem);
+    expect(flagVal("--eye-diameter-mm")).toBe("24");
+    // Body bakes no second hair; the strand station owns hair.
+    expect(flagVal("--hair-style")).toBe("none");
+    expect(cmd).not.toContain("--reference");
+    // A dress upper is worn without trousers.
+    expect(cmd).not.toContain("--lower-mhclo");
+
+    const skin = nodes.find((n) => n.stepId === "case_skin")!;
+    expect(skin.command[skin.command.indexOf("--phenotype") + 1]).toBe(phenoPath);
+    expect(skin.command[skin.command.indexOf("--actor") + 1]).toBe(stem);
+
+    const refit = nodes.find((n) => n.stepId === "garment_refit")!;
+    expect(refit.command.join(" ")).toContain("neutral-poses.json");
+    expect(refit.command.join(" ")).not.toContain("cast-poses.npz");
+
+    const strand = nodes.find((n) => n.stepId === "strand_hair")!;
+    expect(strand.tool).toContain("hair-station-cli");
+    const styleParam = strand.params.find((p) => p.dest === "style-id")!;
+    expect(styleParam.value).toBe("straight-long-centre-part");
+    expect(styleParam.choices).toContain("straight-long-centre-part");
+    expect(styleParam.choices).not.toContain("short-tapered-crop");
+    const colourParam = strand.params.find((p) => p.dest === "colour")!;
+    expect(colourParam.value).toBe("dark brown");
+    expect(strand.command[strand.command.indexOf("--age") + 1]).toBe("41");
+    expect(strand.command[strand.command.indexOf("--sex") + 1]).toBe("female");
+    expect(Number(strand.command[strand.command.indexOf("--seed") + 1])).toBeGreaterThanOrEqual(0);
+
+    // Fit-failed garments are never offered; offerable ones carry the
+    // GARMENTS_BY_FILE plain name.
+    const upper = mpfb.params.find((p) => p.dest === "upper_mhclo")!;
+    expect(upper.choices ?? []).not.toContain("toigo_basic_tucked_t-shirt");
+    expect(upper.choiceLabels?.["crudegown"]).toBe("Long dress");
+    const shoe = mpfb.params.find((p) => p.dest === "shoe_mhclo")!;
+    expect(shoe.choices ?? []).not.toContain("toigo_flats");
+    const lower = mpfb.params.find((p) => p.dest === "lower_mhclo")!;
+    expect(lower.choices ?? []).not.toContain("cargo_pants");
+  });
+
+  it("eye, bind-check and LOD step arguments on the saved-case route (G2-5g)", { timeout: 60000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-g1-finishargs-"));
+    const scenario = g1Scenario();
+    const graph = await compileRecipeGraph(G1_ID, { runDir, scenario });
+    const stem = `${G1_ID}__v2__${G1_ACTOR}`;
+    const flagVal = (cmd: string[], flag: string): string | undefined => {
+      const at = cmd.indexOf(flag);
+      return at >= 0 ? cmd[at + 1] : undefined;
+    };
+    const eye = graph.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "eye_texture")!;
+    const eyeGlb = join(runDir, stem, "eye_texture", `${stem}.glb`);
+    expect(flagVal(eye.command, "--glb")).toBe(eyeGlb);
+    expect(flagVal(eye.command, "--colour")).toBe("brown");
+
+    const bind = graph.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "cast_bind_check")!;
+    // cast_bind_check takes the GLB positionally (its parser's only positional).
+    expect(bind.command).toContain(eyeGlb);
+    expect(flagVal(bind.command, "--json")).toBe(join(runDir, stem, "cast_bind_check", "report.json"));
+
+    const lod = graph.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "humanoid_lod")!;
+    expect(flagVal(lod.command, "--source")).toBe(eyeGlb);
+    expect(flagVal(lod.command, "--out")).toBe(join(runDir, stem, "humanoid_lod", "catalog"));
+
+    // G2-5d: the saved-case room build must not publish runtime files.
+    const room = graph.nodes.find((n) => n.family === "room")!;
+    expect(room.command).toContain("--no-promote");
+  });
+
+  it("the Blender env override reaches only the saved-case route (G2-5e)", { timeout: 120000 }, async () => {
+    const prev = process.env["OPENCLINXR_BLENDER_53"];
+    process.env["OPENCLINXR_BLENDER_53"] = "/opt/Example/Blender-5.3.app/Contents/MacOS/Blender";
+    try {
+      const saved = await compileRecipeGraph(G1_ID, {
+        runDir: mkdtempSync(join(tmpdir(), "rg-g1-blenderenv-")),
+        scenario: g1Scenario(),
+      });
+      const savedMpfb = saved.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "mpfb_bake")!;
+      expect(savedMpfb.command[0]).toBe("/opt/Example/Blender-5.3.app/Contents/MacOS/Blender");
+
+      const builtin = await compileRecipeGraph(SCENARIO, {
+        runDir: mkdtempSync(join(tmpdir(), "rg-builtin-blenderenv-")),
+        overrides: NO_OVERRIDES,
+      });
+      const builtinMpfb = builtin.nodes.find((n) => n.stepId === "mpfb_bake")!;
+      // Shipped people's command hashes must not move when the env is set.
+      expect(builtinMpfb.command[0]).toBe("blender");
+      // G2-5d: the shipped-cast room route keeps publishing (no --no-promote).
+      const builtinRoom = builtin.nodes.find((n) => n.family === "room")!;
+      expect(builtinRoom.command).not.toContain("--no-promote");
+    } finally {
+      if (prev === undefined) delete process.env["OPENCLINXR_BLENDER_53"];
+      else process.env["OPENCLINXR_BLENDER_53"] = prev;
+    }
+  });
+
+  it("old saved hair values are Choose again, never silently mapped or emitted", { timeout: 60000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-g1-oldhair-"));
+    const scenario = g1Scenario([
+      { targetId: G1_ACTOR, stepId: "mpfb_bake", param: "hair_style", value: "toigo_blunt_bob", source: "ai", kept: false },
+      { targetId: G1_ACTOR, stepId: "strand_hair", param: "style-id", value: "toigo_blunt_bob", source: "ai", kept: false },
+      { targetId: G1_ACTOR, stepId: "strand_hair", param: "colour", value: "#5a4233", source: "ai", kept: false },
+    ]);
+    const graph = await compileRecipeGraph(G1_ID, { runDir, scenario });
+    const strand = graph.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "strand_hair")!;
+    const style = strand.params.find((p) => p.dest === "style-id")!;
+    const colour = strand.params.find((p) => p.dest === "colour")!;
+    expect(style.chooseAgain).toBe(true);
+    expect(style.value).toBeNull();
+    expect(colour.chooseAgain).toBe(true);
+    expect(colour.value).toBeNull();
+    expect(strand.command).not.toContain("--style-id");
+    expect(strand.command).not.toContain("#5a4233");
+    const mpfb = graph.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "mpfb_bake")!;
+    expect(mpfb.command[mpfb.command.indexOf("--hair-style") + 1]).toBe("none");
+  });
+
+  it("G2-5f: through compile + run-nodes, a hair colour change re-runs only the hair step", { timeout: 240000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-g1-reuse-"));
+    const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+    // Stand-in command: logs its step, writes every declared output.
+    const standin = join(runDir, "standin.mjs");
+    writeFileSync(
+      standin,
+      [
+        'import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";',
+        'import { dirname, join } from "node:path";',
+        "const [stepId, variant, ...outputs] = process.argv.slice(2);",
+        'appendFileSync(join(dirname(process.argv[1]), "exec.log"), stepId + "\\n");',
+        "for (const out of outputs) {",
+        '  if (/\\.(glb|json|png|cxrhair|txt)$/.test(out)) { mkdirSync(dirname(out), { recursive: true }); writeFileSync(out, `${stepId}:${variant}`); }',
+        '  else { mkdirSync(out, { recursive: true }); writeFileSync(join(out, "manifest.json"), "{}"); }',
+        "}",
+        "",
+      ].join("\n"),
+    );
+    const execLog = join(runDir, "exec.log");
+    const withStandins = (graph: Awaited<ReturnType<typeof compileRecipeGraph>>) => ({
+      ...graph,
+      nodes: graph.nodes.map((n) => {
+        if (n.actorId !== G1_ACTOR || n.stepId === "anny_guide") return n;
+        const variant =
+          n.stepId === "strand_hair" ? String(n.params.find((p) => p.dest === "colour")?.value ?? "") : "same";
+        return {
+          ...n,
+          command: ["node", standin, n.stepId, variant, ...n.outputs.map((o) => o.resolvedPath)],
+        };
+      }),
+    });
+    const waitDone = async (runner: RunManager, runId: string) => {
+      const deadline = Date.now() + 120000;
+      for (;;) {
+        const rec = runner.getRun(G1_ID, runId);
+        if (rec !== undefined && rec.status !== "running") return rec;
+        if (Date.now() > deadline) throw new Error("stand-in run did not finish");
+        await new Promise((r) => setTimeout(r, 100));
+      }
+    };
+    const executed = (): string[] =>
+      existsSync(execLog) ? readFileSync(execLog, "utf8").split("\n").filter((l) => l.length > 0) : [];
+
+    const scenario1 = g1Scenario();
+    const graph1 = withStandins(await compileRecipeGraph(G1_ID, { runDir, scenario: scenario1 }));
+    const bakeId = graph1.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "mpfb_bake")!.nodeId;
+    const first = new RunManager({ repoRoot });
+    const run1 = first.startRun(G1_ID, graph1, bakeId);
+    const rec1 = await waitDone(first, run1.runId);
+    expect(rec1.status).toBe("ok");
+    expect(executed()).toEqual([
+      "mpfb_bake",
+      "case_skin",
+      "garment_refit",
+      "teeth_swap",
+      "eye_texture",
+      "strand_hair",
+      "cast_bind_check",
+      "humanoid_lod",
+    ]);
+
+    // Hair colour change only: recompile, swap in the same stand-ins.
+    writeFileSync(execLog, "");
+    const scenario2 = g1Scenario();
+    const actor2 = (scenario2["actors"] as Array<Record<string, unknown>>)[0] as Record<string, unknown>;
+    (actor2["phenotype"] as Record<string, unknown>)["hair_color"] = "brown";
+    const graph2 = withStandins(await compileRecipeGraph(G1_ID, { runDir, scenario: scenario2 }));
+    const second = new RunManager({ repoRoot });
+    const run2 = second.startRun(G1_ID, graph2, bakeId);
+    const rec2 = await waitDone(second, run2.runId);
+    expect(rec2.status).toBe("ok");
+    // Only the hair step executed. What follows it (bind check, LOD) reads
+    // the eye GLB, not the hair outputs, so it stays built from run 1.
+    expect(executed()).toEqual(["strand_hair"]);
+    const byStep = new Map(rec2.nodes.map((n) => [n.nodeId, n.status]));
+    expect(byStep.get(bakeId)).toBe("reused");
+    expect(byStep.get(graph2.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "cast_bind_check")!.nodeId)).toBe("reused");
+    expect(byStep.get(graph2.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "humanoid_lod")!.nodeId)).toBe("reused");
+  });
+
+  it("a missing eye colour stays missing on the supplied route (no brown stand-in)", { timeout: 60000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-g1-noeye-"));
+    const scenario = g1Scenario();
+    const actor = (scenario["actors"] as Array<Record<string, unknown>>)[0] as Record<string, unknown>;
+    delete (actor["phenotype"] as Record<string, unknown>)["eye_color"];
+    const graph = await compileRecipeGraph(G1_ID, { runDir, scenario });
+    const eye = graph.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "eye_texture")!;
+    expect(eye.params.find((p) => p.dest === "colour")!.value).toBeNull();
+    expect(eye.command).not.toContain("--colour");
   });
 });
 

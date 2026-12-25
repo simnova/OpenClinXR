@@ -16,6 +16,7 @@ import { attachStrandHair, type StrandHairAttachment } from "./attach-strand-hai
 import { sha256Hex, validateHairPigment } from "./fibre-material.js";
 import { parseTransportMode } from "./hair-multiple-scattering.js";
 import { requestedHairShading } from "./hair-shading-request.js";
+import { assertLoopbackAbsoluteUrl, isAbsoluteHttpUrl } from "../loopback-url.js";
 import type { AdvancedEnvData, StrandHairShading } from "./strand-hair.js";
 
 const INDEX_URL = "/generated-humanoids/strand-hair.json";
@@ -45,6 +46,12 @@ type LoadStrandHairOptions = {
   /** Raw Scenario.actors[].phenotype.hair_pigment for this actor (validated in the loader). */
   pigment?: unknown;
   shading?: StrandHairShading;
+  /**
+   * Strand-hair index URL (default the shipped public index). The recipe
+   * stills capture passes its own session index so a run-folder groom is
+   * served by the capture file server, never the tracked public tree (J2-1).
+   */
+  indexUrl?: string;
 };
 
 function gpuName(): string {
@@ -57,7 +64,10 @@ function gpuName(): string {
 }
 
 let wanted: boolean | undefined;
-let indexPromise: Promise<{ bytes: Uint8Array; sha256: string; index: Record<string, StrandHairAttachment> }> | undefined;
+const indexPromises = new Map<
+  string,
+  Promise<{ bytes: Uint8Array; sha256: string; index: Record<string, StrandHairAttachment> }>
+>();
 let studioEnvPromise: Promise<AdvancedEnvData> | undefined;
 
 async function fetched(url: string): Promise<Response> {
@@ -97,14 +107,30 @@ export async function loadStrandHair(
   wanted ??= hostDrawsStrandHair(search, gpuName);
   if (!wanted) return false;
   try {
-    indexPromise ??= fetched(INDEX_URL).then(async (r) => {
-      const bytes = new Uint8Array(await r.arrayBuffer());
-      return {
-        bytes,
-        sha256: sha256Hex(bytes),
-        index: JSON.parse(new TextDecoder().decode(bytes)) as Record<string, StrandHairAttachment>,
-      };
-    });
+    const indexUrl = options.indexUrl ?? INDEX_URL;
+    // K2-4: an absolute index URL (the stills capture file server) is
+    // accepted only on a loopback host; anything else refuses here and the
+    // actor keeps its card hair. Relative index URLs are unaffected.
+    if (isAbsoluteHttpUrl(indexUrl)) {
+      assertLoopbackAbsoluteUrl(indexUrl, "strand hair index");
+    }
+    const indexKey = new URL(indexUrl, location.href).href;
+    let indexPromise = indexPromises.get(indexKey);
+    if (indexPromise === undefined) {
+      indexPromise = fetched(indexKey).then(async (r) => {
+        const bytes = new Uint8Array(await r.arrayBuffer());
+        return {
+          bytes,
+          sha256: sha256Hex(bytes),
+          index: JSON.parse(new TextDecoder().decode(bytes)) as Record<string, StrandHairAttachment>,
+        };
+      });
+      indexPromises.set(indexKey, indexPromise);
+      // A failed fetch must not poison later loads from this index.
+      indexPromise.catch(() => {
+        if (indexPromises.get(indexKey) === indexPromise) indexPromises.delete(indexKey);
+      });
+    }
     // A motion variant is the same actor with other clips, so it wears the same hair.
     const actorFile = (assetPath.split("/").pop() ?? "").replace(".motion-bind.glb", ".glb");
     const { sha256, index } = await indexPromise;
@@ -117,7 +143,7 @@ export async function loadStrandHair(
       advancedEnv = await studioEnvPromise;
     }
     const params = new URLSearchParams(search);
-    const bytes = await (await fetched(new URL(attachment.file, new URL(INDEX_URL, location.href)).href)).arrayBuffer();
+    const bytes = await (await fetched(new URL(attachment.file, indexKey).href)).arrayBuffer();
     // A28: the opt-in advanced encounter path resolves subpixel coverage at
     // 4x by default. hairResolved=0 restores the A27 native occupancy path
     // (diagnostic comparison); hairResolvedScale=2|3|4 picks the scale.
@@ -141,7 +167,7 @@ export async function loadStrandHair(
       glbKey: actorFile,
       pigment,
       sourceAttachmentSha256: sha256,
-      sourceAttachmentPath: INDEX_URL,
+      sourceAttachmentPath: indexUrl,
     });
     return true;
   } catch (error) {

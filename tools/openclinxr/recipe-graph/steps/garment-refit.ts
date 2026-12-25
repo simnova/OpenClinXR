@@ -27,6 +27,14 @@ export const garmentRefitStep: RecipeStepDef = {
     poses: { from: "param" },
     provenance: { from: "const", value: null },
     output_provenance: { from: "const", value: null },
+    // G1 supplied route (F3b-6): stem-independent neutral rest/check poses
+    // composed onto this body's own rest; --actor is the person's own stem.
+    // Null on the cast route, which keeps its recorded --poses file.
+    neutral_poses: {
+      from: "suppliedConst",
+      value: "{repo}/tools/openclinxr/asset-pipeline/makeclothes/neutral-poses.json",
+    },
+    actor: { from: "stem" },
   },
   paramDefaults: {
     poses: "/Volumes/files/openclinxr-assets/store/cloth-fit-2026-12-14/work/cast-poses.npz",

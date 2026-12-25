@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -26,9 +27,14 @@ def argv_map() -> dict[str, str]:
     out: dict[str, str] = {}
     i = 0
     while i < len(raw):
-        if raw[i].startswith("--") and i + 1 < len(raw):
-            out[raw[i][2:]] = raw[i + 1]
-            i += 2
+        if raw[i].startswith("--"):
+            # Valueless flags (--interior) read as "true" instead of eating the next token.
+            if i + 1 < len(raw) and not raw[i + 1].startswith("--"):
+                out[raw[i][2:]] = raw[i + 1]
+                i += 2
+            else:
+                out[raw[i][2:]] = "true"
+                i += 1
         else:
             i += 1
     return out
@@ -52,6 +58,13 @@ def mesh_bounds() -> tuple[Vector, Vector]:
     n = 0
     for obj in bpy.data.objects:
         if obj.type != "MESH":
+            continue
+        # Importer helpers are not subject geometry: Blender's glTF importer
+        # adds a unit Icosphere (bone custom-shape placeholder, radius 1 m at
+        # the origin) that inflated every humanoid pack's bounds to ~2.7 m,
+        # framing the person tiny in the top half (G2-3). Hidden objects are
+        # likewise not part of the subject.
+        if obj.hide_render or obj.name.startswith("Icosphere"):
             continue
         mw = obj.matrix_world
         for v in obj.data.vertices:
@@ -166,6 +179,99 @@ def setup_camera(center: Vector, radius: float, elev_deg: float, azim_deg: float
     return cam
 
 
+def is_door_name(name: str) -> bool:
+    """Whole-token door match (K2-3): `door` must be a whole name token
+    (split on non-alphanumerics), so `indoor`/`outdoor`/`doorframe` never
+    match while `openclinxr_door_casing_jamb_left_mesh` does."""
+    return "door" in re.split(r"[^a-z0-9]+", name.lower())
+
+
+def _door_bounds() -> tuple[Vector, Vector] | None:
+    """Combined bounds of every visible mesh whose name carries the door.
+
+    The view is picked from the room GLB's own data (J2-5): door leaf/casing
+    objects by name, never literal room coordinates. Returns None when the
+    GLB holds no door-named geometry.
+    """
+    door_mins = Vector((math.inf, math.inf, math.inf))
+    door_maxs = Vector((-math.inf, -math.inf, -math.inf))
+    found = False
+    for obj in bpy.data.objects:
+        if obj.type != "MESH" or obj.hide_render:
+            continue
+        if not is_door_name(obj.name):
+            continue
+        found = True
+        for corner in obj.bound_box:
+            world = obj.matrix_world @ Vector(corner)
+            for i in range(3):
+                door_mins[i] = min(door_mins[i], world[i])
+                door_maxs[i] = max(door_maxs[i], world[i])
+    if not found:
+        return None
+    return door_mins, door_maxs
+
+
+def setup_interior_camera(mins: Vector, maxs: Vector) -> bpy.types.Object:
+    """Interior camera from the room's own data (J2-5).
+
+    Stands in the inset corner farthest from the door (eye height, ~62% of
+    the room height) and looks at the door centre, low enough to keep the
+    floor in frame — the learner's first view into the room, not an empty
+    corner. Rooms whose GLB holds no door keep the G2-3 diagonal corner
+    view. NOTE (J2-5, verified on ob_triage_room_v1): the room GLB holds
+    shell + door only — its exam-table/handwash "signage" nodes are empty
+    markers, so there is no bed or exam-table geometry in the file to frame;
+    furniture is composed by the app's station environment at play time,
+    which this path+view still API cannot reach (see J2 RESULT).
+    """
+    cam_data = bpy.data.cameras.new("InteriorCam")
+    cam_data.lens = 35
+    cam_data.clip_start = 0.01
+    cam_data.clip_end = 100.0
+    cam = bpy.data.objects.new("InteriorCam", cam_data)
+    bpy.context.collection.objects.link(cam)
+    size = maxs - mins
+    door = _door_bounds()
+    if door is not None:
+        door_mins, door_maxs = door
+        door_centre = (door_mins + door_maxs) * 0.5
+        eye_z = mins.z + 0.62 * size.z
+        corners = [
+            Vector((mins.x + 0.10 * size.x, mins.y + 0.10 * size.y, eye_z)),
+            Vector((mins.x + 0.90 * size.x, mins.y + 0.10 * size.y, eye_z)),
+            Vector((mins.x + 0.10 * size.x, mins.y + 0.90 * size.y, eye_z)),
+            Vector((mins.x + 0.90 * size.x, mins.y + 0.90 * size.y, eye_z)),
+        ]
+        cam.location = max(
+            corners,
+            key=lambda c: (c.x - door_centre.x) ** 2 + (c.y - door_centre.y) ** 2,
+        )
+        target = Vector((door_centre.x, door_centre.y, mins.z + 0.40 * size.z))
+        print(json.dumps({
+            "interiorCamera": {
+                "mode": "door_framed",
+                "camera": [round(v, 3) for v in cam.location],
+                "target": [round(v, 3) for v in target],
+                "doorCentre": [round(v, 3) for v in door_centre],
+            }
+        }))
+    else:
+        cam.location = Vector((mins.x + 0.12 * size.x, mins.y + 0.12 * size.y, mins.z + 0.55 * size.z))
+        target = Vector((mins.x + 0.62 * size.x, mins.y + 0.62 * size.y, mins.z + 0.42 * size.z))
+        print(json.dumps({
+            "interiorCamera": {
+                "mode": "corner_fallback_no_door",
+                "camera": [round(v, 3) for v in cam.location],
+                "target": [round(v, 3) for v in target],
+            }
+        }))
+    direction = target - cam.location
+    cam.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+    bpy.context.scene.camera = cam
+    return cam
+
+
 def render_view(out_path: Path, resolution: int, transparent: bool = False) -> None:
     scene = bpy.context.scene
     # Prefer EEVEE (Blender 5.1 enum is BLENDER_EEVEE; some builds expose EEVEE_NEXT).
@@ -262,17 +368,28 @@ def main() -> None:
             ("three_quarter_left.png", 14.0, -40.0),
             ("three_quarter_right.png", 14.0, 40.0),
         ]
-    if only_view:
+    # Optional interior view (rooms): --interior writes interior.png from
+    # inside the bounds instead of the grey exterior block (G2-3).
+    with_interior = args.get("interior", "false").lower() in {"1", "true", "yes"}
+    if only_view and only_view != "interior.png":
         views = [v for v in views if v[0] == only_view]
         if not views:
             raise SystemExit(f"unknown --only-view {only_view}")
+    elif only_view == "interior.png":
+        views = []
+        with_interior = True
+    if with_interior:
+        views = [*views, ("interior.png", None, None)]
     written: list[dict] = []
     for name, elev, azim in views:
         # remove previous camera
         for obj in list(bpy.data.objects):
             if obj.type == "CAMERA":
                 bpy.data.objects.remove(obj, do_unlink=True)
-        setup_camera(center, radius, elev, azim)
+        if elev is None:
+            setup_interior_camera(mins, maxs)
+        else:
+            setup_camera(center, radius, elev, azim)
         path = out / name
         render_view(path, resolution, transparent=transparent)
         written.append(
