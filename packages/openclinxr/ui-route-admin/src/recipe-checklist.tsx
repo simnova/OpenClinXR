@@ -312,29 +312,33 @@ function sexWordOf(phenotype: Record<string, unknown>): string | undefined {
   return plainWords(presentation);
 }
 
-function pictureFor(nodes: readonly RecipeNode[], view: "front" | "face" = "front"): React.ReactElement | null {
+type PictureView = "front" | "face" | "head_three_quarter" | "interior";
+
+/** G2-3: a picture that cannot be made says so in the row instead of a broken image. */
+function PictureImage({ src }: { src: string }): React.ReactElement {
+  const [failed, setFailed] = useState(false);
+  if (failed) return <Typography.Text type="secondary">Picture could not be made</Typography.Text>;
+  return (
+    <img
+      alt="Built preview"
+      src={src}
+      onError={() => setFailed(true)}
+      style={{ width: 180, height: 180, objectFit: "contain", background: "#f5f7f8", borderRadius: 8 }}
+    />
+  );
+}
+
+function pictureFor(nodes: readonly RecipeNode[], view: PictureView = "front"): React.ReactElement | null {
   for (const candidate of nodes) {
     const glb = candidate.outputs.find((output) => output.exists && output.kind === "glb");
     if (glb !== undefined) {
-      return (
-        <img
-          alt="Built preview"
-          src={`/api/recipe/still?path=${encodeURIComponent(glb.resolvedPath)}&view=${view}`}
-          style={{ width: 180, height: 180, objectFit: "contain", background: "#f5f7f8", borderRadius: 8 }}
-        />
-      );
+      return <PictureImage src={`/api/recipe/still?path=${encodeURIComponent(glb.resolvedPath)}&view=${view}`} />;
     }
   }
   for (const candidate of nodes) {
     const image = candidate.outputs.find((output) => output.exists && output.kind === "image");
     if (image !== undefined) {
-      return (
-        <img
-          alt="Built preview"
-          src={`/api/recipe/file?path=${encodeURIComponent(image.resolvedPath)}`}
-          style={{ width: 180, height: 180, objectFit: "contain", background: "#f5f7f8", borderRadius: 8 }}
-        />
-      );
+      return <PictureImage src={`/api/recipe/file?path=${encodeURIComponent(image.resolvedPath)}`} />;
     }
   }
   return null;
@@ -1049,7 +1053,7 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
       <Row
         title="Face and skin"
         status={statusFor(["case_skin", "eye_texture"])}
-        picture={pictureFor(actorIds.flatMap((actorId) => [nodeOf(graph, actorId, "eye_texture"), nodeOf(graph, actorId, "case_skin")].filter((n): n is RecipeNode => n !== undefined)), "face")}
+        picture={pictureFor(actorIds.flatMap((actorId) => [nodeOf(graph, actorId, "eye_texture"), nodeOf(graph, actorId, "case_skin")].filter((n): n is RecipeNode => n !== undefined)), "head_three_quarter")}
       >
         {actorIds.map((actorId) => {
           const skinParam = paramOf(graph, actorId, "mpfb_bake", "skin_tone");
@@ -1109,7 +1113,7 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
       <Row
         title="Hair"
         status={statusFor(["strand_hair"])}
-        picture={pictureFor(actorIds.flatMap((actorId) => [nodeOf(graph, actorId, "strand_hair"), nodeOf(graph, actorId, "eye_texture")].filter((n): n is RecipeNode => n !== undefined)))}
+        picture={pictureFor(actorIds.flatMap((actorId) => [nodeOf(graph, actorId, "strand_hair"), nodeOf(graph, actorId, "eye_texture")].filter((n): n is RecipeNode => n !== undefined)), "head_three_quarter")}
       >
         {actorIds.map((actorId) => {
           const phenotype = phenotypeOf(graph, actorId);
@@ -1254,7 +1258,7 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
         })}
       </Row>
 
-      <Row title="Room" picture={pictureFor(roomNode === undefined ? [] : [roomNode])} status={statusFor(["room_chain"])}>
+      <Row title="Room" picture={pictureFor(roomNode === undefined ? [] : [roomNode], "interior")} status={statusFor(["room_chain"])}>
         {roomNode === undefined ? (
           <Line label="Room" valueText="Not set yet" />
         ) : (

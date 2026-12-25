@@ -162,8 +162,18 @@ function deriveHeadFocusBounds(root: Object3D, bodyFrame?: HeadBodyFrame): {
   const containPoints: Array<{ x: number; y: number; z: number }> = [];
   const point = new Vector3();
   root.updateMatrixWorld(true);
+  // Strand ribbons are shader-displaced from a guide texture: their raw
+  // geometry positions are not real-space points (measured: tens of metres
+  // out, which put the derived head box at y 18-36 m and the neck cut
+  // failed). Exclude the strand subtree entirely; the body-derived box
+  // still frames the strands, which sit on the head.
+  const strandMeshes = new Set<Object3D>();
+  root.traverse((object) => {
+    if (object.name === "strand_hair") object.traverse((descendant) => strandMeshes.add(descendant));
+  });
   root.traverse((object) => {
     if (!(object instanceof Mesh)) return;
+    if (strandMeshes.has(object)) return;
     const position = object.geometry.getAttribute("position");
     if (!position) return;
     // GLTFLoader overrides mesh.name with the NODE name and keeps the glTF MESH

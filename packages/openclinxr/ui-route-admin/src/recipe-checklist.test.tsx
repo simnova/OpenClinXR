@@ -409,6 +409,18 @@ describe("Check the recipe list (F2)", () => {
     });
   });
 
+  it("G2-3: Face picture asks for the head three-quarter still; a failed picture says so in the row", async () => {
+    const eye = graph.nodes.find((n) => n.stepId === "eye_texture")!;
+    eye.outputs = eye.outputs.map((o) => ({ ...o, exists: true }));
+    renderPage();
+    await screen.findByText("Check the recipe");
+    const face = screen.getByLabelText("Face and skin");
+    const img = face.querySelector("img");
+    expect(img?.getAttribute("src")).toContain("view=head_three_quarter");
+    fireEvent.error(img as HTMLImageElement);
+    expect(face.textContent).toContain("Picture could not be made");
+  });
+
   it("changing hair colour saves through the param route, and Keep this locks it", async () => {
     renderPage();
     await screen.findAllByText("Filled in by AI");
