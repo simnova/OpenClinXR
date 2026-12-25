@@ -490,6 +490,7 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
   const [drafting, setDrafting] = useState(false);
   const [draftApplied, setDraftApplied] = useState<number | null>(null);
   const graphRef = useRef<RecipeGraph | null>(null);
+  const draftStatusRequest = useRef(0);
 
   const replaceGraph = useCallback((next: RecipeGraph): void => {
     graphRef.current = next;
@@ -504,12 +505,15 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
    */
   const refreshDraftStatus = useCallback(
     async (initial: boolean): Promise<void> => {
+      const request = ++draftStatusRequest.current;
       try {
         const status = await fetchJson<{
           configured: boolean;
           open?: RecipeOpenItemLike[] | null;
           nothingToChoose?: RecipeOpenItemLike[] | null;
         }>(`/api/recipe/${scenarioId}/draft`);
+        // An older, slower reply must not replace a newer list.
+        if (request !== draftStatusRequest.current) return;
         setDraftConfigured(status.configured);
         setOpenItems(
           Array.isArray(status.open)
@@ -517,7 +521,7 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
             : null,
         );
       } catch {
-        if (initial) {
+        if (initial && request === draftStatusRequest.current) {
           setDraftConfigured(false);
           setOpenItems(null);
         }
@@ -1022,7 +1026,7 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
                 const seedParam = roomNode.params.find((candidate) => candidate.dest === "seed");
                 // F2c-2: the box shows the current value also when it comes
                 // from the case (origin case), not only from a pick.
-                const current = typeof seedParam?.value === "number" ? seedParam.value : null;
+                const current = isSetFromCaseOrPick(seedParam) && typeof seedParam?.value === "number" ? seedParam.value : null;
                 return (
                   <>
                     <RoomVariationInput

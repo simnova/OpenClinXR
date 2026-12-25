@@ -132,6 +132,8 @@ class CatalogueOverFile(unittest.TestCase):
             self.assertEqual(licence_permissiveness_rank(token), 2, token)
         for token in ("# license CC-BY-SA 4.0", "# license CC-BY-NC",
                       "# license CC BY-NC-SA 4.0", "# license CC-BY-ND 4.0",
+                      "# license CC-BY-NonCommercial 4.0", "# license CC BY ShareAlike 3.0",
+                      "# license CC-BY NoDerivatives",
                       "# license GPLv3", "# license Apache-2.0",
                       "# license All rights reserved"):
             self.assertLess(licence_permissiveness_rank(token), 2, token)

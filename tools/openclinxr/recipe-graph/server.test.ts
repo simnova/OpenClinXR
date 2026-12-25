@@ -672,6 +672,30 @@ describe("recipe server saved-case writes (F1)", () => {
     expect(picks).toEqual([{ targetId: PATIENT, stepId: "eye_texture", param: "colour", value: "green", source: "ai", kept: false }]);
   });
 
+  it("F2c-4: an empty garmentLayers list is no case value and keeps the garment picks", async () => {
+    const initial = savedScenario({
+      factoryRecipe: {
+        version: 1,
+        picks: [
+          { targetId: PATIENT, stepId: "mpfb_bake", param: "upper_mhclo", value: "x", source: "ai", kept: false },
+          { targetId: PATIENT, stepId: "other_step", param: "lower_mhclo", value: "y", source: "ai", kept: false },
+          { targetId: PATIENT, stepId: "eye_texture", param: "colour", value: "green", source: "ai", kept: false },
+        ],
+      },
+    });
+    const { putParam, latest } = makeSavedFixture(initial);
+    const res = await putParam({
+      nodeId: "n-eye",
+      dest: "params",
+      value: JSON.stringify({ actor_role: "patient", phenotype: { skin_tone: "warm_light", hair_color: "black", garmentLayers: [] } }),
+      baseIdentity: scenarioIdentityOf(initial),
+    });
+    expect(res.status).toBe(200);
+    const saved = latest(SAVED_ID) as Record<string, unknown>;
+    const picks = (saved["factoryRecipe"] as { picks: Array<Record<string, unknown>> }).picks;
+    expect(picks.map((pick) => pick["param"])).toEqual(["upper_mhclo", "lower_mhclo", "colour"]);
+  });
+
   it("F2c-4: setting skin_tone removes skin picks on steps other than mpfb_bake", async () => {
     const initial = savedScenario({
       factoryRecipe: {

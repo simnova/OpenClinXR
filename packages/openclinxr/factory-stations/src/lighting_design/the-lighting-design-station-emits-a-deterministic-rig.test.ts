@@ -74,7 +74,7 @@ describe("the lighting_design station emits a deterministic rig", () => {
     const badMood = planLightingDesign(validInput({ mood: "midnight_horror" }));
     expect(badMood.issues !== undefined).toBe(true);
     if (!(badMood.issues !== undefined)) return;
-    expect(badMood.issues.map((issue) => issue.message).join("; ")).toMatch(/unknown mood/);
+    expect(badMood.issues.map((issue) => issue.message).join("; ")).toMatch(/mood unknown value/);
   });
 
   it("(5) plan() refuses missing room identity and bad bbox/cast JSON", () => {

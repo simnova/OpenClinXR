@@ -183,7 +183,7 @@ export function normaliseLicenceToken(token: string): string {
  */
 export function licencePermissivenessRank(token: string): number {
   const t = token.trim();
-  if (/cc[\s_-]*by[\s_-]*(?:sa|nc|nd)\b/i.test(t)) return 1;
+  if (/cc[\s_-]*by[\s_-]*(?:sa|nc|nd)\b/i.test(t) || /non[\s_-]*commercial|share[\s_-]*alike|no[\s_-]*deriv/i.test(t)) return 1;
   if (/cc\s*[-_ ]?0\b/i.test(t) || /public\s+domain/i.test(t) || /\bmit\b/i.test(t)) return 3;
   if (/cc[\s_-]*by\b/i.test(t)) return 2;
   if (/agpl|gpl|copyleft/i.test(t)) return 1;

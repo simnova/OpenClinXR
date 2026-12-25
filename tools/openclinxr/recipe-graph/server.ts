@@ -331,7 +331,8 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
           );
           const phenotype = (actor?.["phenotype"] as Record<string, unknown> | undefined) ?? {};
           const fields = Object.keys(phenotype).filter(
-            (field) => phenotype[field] !== undefined && phenotype[field] !== null && phenotype[field] !== "",
+            (field) => phenotype[field] !== undefined && phenotype[field] !== null && phenotype[field] !== ""
+              && !(Array.isArray(phenotype[field]) && phenotype[field].length === 0),
           );
           edited = removePicksForCaseFields(edited, targetId, fields);
         } else if (casePointer.startsWith("/phenotype/")) {

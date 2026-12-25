@@ -51,7 +51,8 @@ def licence_permissiveness_rank(token):
     Silence has no rank — the callers treat it as "not a candidate", never a winner.
     """
     t = str(token).strip()
-    if re.search(r"cc[\s_-]*by[\s_-]*(?:sa|nc|nd)\b", t, re.I):
+    if (re.search(r"cc[\s_-]*by[\s_-]*(?:sa|nc|nd)\b", t, re.I)
+            or re.search(r"non[\s_-]*commercial|share[\s_-]*alike|no[\s_-]*deriv", t, re.I)):
         return 1
     if (re.search(r"cc\s*[-_ ]?0\b", t, re.I) or re.search(r"public\s+domain", t, re.I)
             or re.search(r"\bmit\b", t, re.I)):
