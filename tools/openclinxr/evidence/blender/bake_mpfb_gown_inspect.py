@@ -110,7 +110,7 @@ LOWER_GARMENT_RE = re.compile(r"(cargo_pants|_pants|trouser)", re.IGNORECASE)
 # retained shirt pokes past the gown at the chest/shoulders (D5-after still). A hospital
 # gown is the patient's upper layer; #746 removed the same REDUNDANT_TSHIRT_NODE from
 # the adult gown asset for the same intersection. Name AND vertex floor, never name alone.
-UPPER_REDUNDANT_RE = re.compile(r"(toigo_t_shirt|_t_shirt)", re.IGNORECASE)
+UPPER_REDUNDANT_RE = re.compile(r"(toigo_t_shirt|_t_shirt|library_gown|polo|sweater|scrub_shirt|lab_coat)", re.IGNORECASE)
 MIN_REAL_GARMENT_VERTS = 100
 
 
@@ -132,12 +132,15 @@ def _strip_lower_garments(body):
 
 
 def _strip_redundant_upper_garments(body):
-    """Remove the retained casual T-shirt the viseme input wears under the gown region.
+    """Remove the retained upper garment(s) the input wears under the gown region.
 
     Same phase as _strip_lower_garments (before the `before` snapshot, so the builder
     and the kept/discard split never see it). The builder operates on a body-surface
-    copy and never touches this object, so without this strip it survives to export
-    and pokes through the slimmer draped cage (#746 precedent on the adult gown asset).
+    copy and never touches these objects, so without this strip they survive to export
+    and poke through the slimmer draped cage (#746 precedent on the adult gown asset).
+    F3b-4: any adult input -- a casual top, a library dress (crudegown), a polo,
+    sweater, scrub shirt or lab coat is replaced by the hospital gown; footwear,
+    hair, eyes, teeth and brows are not upper garments and stay.
     """
     for o in list(bpy.context.scene.objects):
         if o.type != "MESH" or o is body:
@@ -1066,6 +1069,12 @@ def main() -> None:
     ap.add_argument("--output-glb", default=str(GEN / "mpfb-gown-inspect.glb"))
     ap.add_argument("--rlq-report", default=str(GEN / "bake-rlq-rematerialize-report.json"))
     ap.add_argument("--rlq-provenance", default="")
+    # F3b-4: the builder's phenotype (painted copy only; the gown shell itself
+    # is fit to the input body) defaults to the shipped values so the legacy
+    # regeneration is byte-identical, and an invented adult passes its own.
+    ap.add_argument("--skin-tone", default="warm_medium")
+    ap.add_argument("--hair-color", default="brown")
+    ap.add_argument("--eye-color", default="brown")
     args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:])
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -1115,9 +1124,9 @@ def main() -> None:
         "clothing_color": "soft_blue",
         "fabricPalette": "hospital_gown_blue_pattern",
         "role_visual_cue": "ed_chest_pain_patient",
-        "skin_tone": "warm_medium",
-        "hair_color": "brown",
-        "eye_color": "brown",
+        "skin_tone": args.skin_tone,
+        "hair_color": args.hair_color,
+        "eye_color": args.eye_color,
     }
     result = apply_role_clothing_material_regions(body_copy, "patient", phenotype, armature)
     bpy.context.view_layer.update()

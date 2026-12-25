@@ -178,5 +178,35 @@ class SourcePinTest(unittest.TestCase):
         self.assertIn("args.lash_style", self.text)
 
 
+class HospitalGownStepTest(unittest.TestCase):
+    """F3b-4: the shipped gown step strips replaced upper/lower garments (incl.
+    a library dress) from ANY adult input and keeps footwear/hair/eyes."""
+
+    def test_strip_regexes_cover_replaced_garments_only(self):
+        import re as _re
+        text = (HERE / "bake_mpfb_gown_inspect.py").read_text(encoding="utf-8")
+        upper = _re.search(r"UPPER_REDUNDANT_RE = re\.compile\(r\"([^\"]+)\"", text).group(1)
+        lower = _re.search(r"LOWER_GARMENT_RE = re\.compile\(r\"([^\"]+)\"", text).group(1)
+        for name in ("makeclothes_library_gown_mpfb_person_x_mesh",
+                     "makeclothes_library_toigo_t_shirt_mpfb_person_x_mesh",
+                     "makeclothes_library_male_polo_shirt_mpfb_person_x_mesh",
+                     "makeclothes_library_scrub_shirt_mpfb_person_x_mesh",
+                     "makeclothes_library_lab_coat_mpfb_person_x_mesh"):
+            self.assertRegex(name, upper)
+        for name in ("makeclothes_library_female_tight_jeans_pants_mpfb_person_x_mesh",
+                     "makeclothes_library_cargo_pants_mpfb_person_x_mesh"):
+            self.assertRegex(name, lower)
+        for name in ("makeclothes_library_footwear_toigo_mj_cloth_shoes_mpfb_person_x_mesh",
+                     "makeclothes_library_hair_toigo_blunt_bob_mpfb_person_x_mesh",
+                     "makeclothes_library_eyes_low_poly_mpfb_person_x_mesh"):
+            self.assertNotRegex(name, upper)
+            self.assertNotRegex(name, lower)
+
+    def test_gown_phenotype_is_argued_not_hardcoded_to_one_person(self):
+        text = (HERE / "bake_mpfb_gown_inspect.py").read_text(encoding="utf-8")
+        self.assertIn('"skin_tone": args.skin_tone', text)
+        self.assertIn('add_argument("--skin-tone", default="warm_medium")', text)
+
+
 if __name__ == "__main__":
     unittest.main()
