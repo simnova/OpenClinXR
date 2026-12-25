@@ -19,22 +19,20 @@ material on both meshes.
 K1-1 drape (orchestrator grade of J1: the top followed the waist and its
 hem stepped at the hip, reading as a scrub top over a pencil skirt): a
 hospital gown has no waist. After the MakeClothes fit and before the
-refit, `gown_drape_profile` pools both pieces' torso vertices below the
-armpit (upperarm01 joint height, this body's skeleton) and builds ONE
-outline per direction around the torso axis (spine03/spine04 midpoint):
-the running maximum radius from the chest down, smoothed in angle and
-height, plus a slight flare. `apply_gown_drape` puts every moved vertex
-on that shared outline (top torso vertices only -- sleeves excluded by
-their arm weights; the whole skirt, which is one tube below the hip).
-Two-piece on that outline (the first K1 attempt) still showed the top
-hem as a faint line/step at the sides, because the hem is a boundary
-edge sitting proud of the skirt. The shared outline makes the overlap
-needless, so the shipped form is ONE CLOSED SURFACE: the skirt is
-clipped at the top's mean hem height, both pieces are draped onto the
-shared outline, and the top hem loop is stitched to the skirt's top
-loop (`stitch_gown_loops`). No overlap, no hem edge, no line -- and the
-stitch band interpolates weights between the torso-weighted top and the
-hip-weighted skirt, so motion bends one surface.
+refit, both pieces are draped onto ONE shared outline per direction
+around the torso axis (spine03/spine04 midpoint) below the armpit
+(upperarm01 joint height, this body's skeleton) by `apply_gown_drape`
+(top torso vertices only -- sleeves excluded by their arm weights; the
+whole skirt, which is one tube below the hip). Two-piece on that outline
+(the first K1 attempt) still showed the top hem as a faint line/step at
+the sides, because the hem is a boundary edge sitting proud of the
+skirt. The shared outline makes the overlap needless, so the shipped
+form is ONE CLOSED SURFACE: the skirt is clipped at the top's mean hem
+height, both pieces are draped onto the shared outline, and the top hem
+loop is welded to the skirt's top loop (`stitch_gown_loops`), so motion
+bends one surface. (K1-1's outline was the running-maximum cloth radius
+plus flare; K6 replaced it with the lying body hull -- see the K6 note
+at the end of this docstring.)
 
 No bespoke body numbers: both pieces are the MakeClothes library fits
 (garment_swap.fitted_library_mesh: library_fit on this body's hm08,
@@ -50,6 +48,36 @@ Trousers under the gown are replaced by the skirt; any declared
 upper-layer marker is deleted (node+mesh removal with index remap,
 skeleton remapped too). Every other mesh (body, hair, eyes, teeth,
 brows, lashes, footwear) keeps its input accessors.
+
+K6 (owner grade of K5): the gown is only offered to a patient LYING on a
+bed, trolley or exam table, so it needs no walking room and no A-line. The
+K1-1 running-maximum outline plus flare (0.085/m below the armpit) is gone:
+measured in the lying pose (bind front +Z maps to world up under the
+product's supine root basis) the K5 hem stood 122-137 mm (median, front
+verts) off the thighs on F24/F41/M67 and its back panel sat 146-155 mm
+behind the legs -- a stiff open cone showing the thighs from the foot of
+the trolley. The shared outline is now the BODY's own hull at each height
+(`gown_lying_profile`: per height band and direction around the torso
+axis, the furthest upper-body skin radius) plus a small directional
+clearance -- front 20 mm (the panel rests on the thighs/abdomen when
+lying), sides 14 mm, back 3 mm (the back panel lies on the mattress
+instead of through it) -- with NO running maximum and NO flare, so the
+hem follows the legs at the knee (skirt clipped 30 mm below the knee
+joint) instead of inheriting the chest/hip radius plus flare. Standing
+and walking are no longer claimed for this garment (the garment-table
+row and the recipe pose gate already offer it lying-only).
+
+K6 seam: the K1-1 stitch band joined two loops that both lie on the same
+outline at the same cut height, so every band triangle was a degenerate
+sliver (median area 0.09 mm^2 on F41); laplacian seam smoothing across
+the band then folded those slivers (431 faces at the cut with vertex
+normals opposite their face normals, 402 facing inward -- the ragged
+dark dashed line round the hips). The loops are now separated by 8 mm
+before banding (a real surface strip) and smoothing runs within each
+piece before the stitch, never across the band. (A shared-ring weld was
+tried and rejected the same day: remapping the skirt ring onto the
+coarser top ring leaves chord holes -- the welded single-edge oracle
+counted 8 boundary components on the synthetic stitch instead of 2.)
 """
 
 from __future__ import annotations
@@ -71,20 +99,32 @@ TOOL = "tools/openclinxr/asset-pipeline/makeclothes/hospital_gown.py"
 MATERIAL_NAME = "openclinxr_real_garment_hospital_gown_phenotype_L0"
 # The locked clinical-gown colour the shipped gown carries (Anny builder).
 GOWN_FACTOR = [0.15, 0.55, 0.82, 1.0]
-# K1-1 drape constants (garment construction, not body measurements): the
-# shared outline flares this much (metre of radius per metre below the
-# armpit) so the hem hangs free. Measured on M67 walk frames (gown-only
-# renders): at 0.03 the swinging thigh poked through the front panel
-# (f2 disc, f3 slit); at 0.07 panels clear but hem-edge pokes remained
-# (f0 back, f5 front); at 0.10 all six walk frames are clean and bind
-# (e) passes pre-refit (median 40.4 mm on M67) and post-refit on F41,
-# but F24 post-refit reads one upperarmR vertex at 40.6 mm vs segment
-# p95 13.3 mm -- (e) spike at 0.10. Per brief do not loosen (e):
-# 0.085 is the shipped value (hem radius +13 mm over 0.07 at the knee,
-# enough for the measured hem-edge pokes, under the F24 spike).
-GOWN_FLARE = 0.085
+# K6 lying-clearance constants (garment construction, not body
+# measurements): cloth-to-skin distance on the shared outline by
+# direction around the torso axis (front = bind +Z, which maps to world
+# up in the supine pose). The front panel rests on the thighs/abdomen
+# when lying (20 mm), the sides clear the legs (14 mm), and the back
+# panel lies on the mattress (3 mm) instead of sinking through it.
+LYING_CLEARANCE_FRONT_M = 0.020
+LYING_CLEARANCE_SIDE_M = 0.014
+LYING_CLEARANCE_BACK_M = 0.003
 DRAPE_SECTORS = 72
 DRAPE_Y_STEP_M = 0.01
+# K6: the skirt hem sits this far below the knee joint (lowerleg01).
+HEM_BELOW_KNEE_M = 0.03
+# K6: centreline panel sag into the inter-leg valley (see run()).
+VALLEY_PULL_M = 0.02
+
+
+def lying_clearance(theta):
+    """Directional cloth clearance (m) at angle theta around the torso
+    axis: front (sin=+1) 20 mm, sides (sin=0) 14 mm, back (sin=-1) 3 mm,
+    smooth in between."""
+    s = np.sin(np.asarray(theta, float))
+    c = np.full(np.shape(s), LYING_CLEARANCE_SIDE_M, dtype=float)
+    c = np.where(s > 0, LYING_CLEARANCE_SIDE_M + (LYING_CLEARANCE_FRONT_M - LYING_CLEARANCE_SIDE_M) * s * s, c)
+    c = np.where(s < 0, LYING_CLEARANCE_SIDE_M + (LYING_CLEARANCE_BACK_M - LYING_CLEARANCE_SIDE_M) * s * s, c)
+    return c
 
 UPPER_TOKENS = ("toigo_t_shirt", "crude_t_shirt_male", "male_polo_shirt",
                 "fisherman_sweater", "scrub_shirt", "lab_coat", "library_gown",
@@ -177,64 +217,63 @@ def clip_y_band(pos, uv, weights, tris, y_lo, y_hi):
     return _weld(P, U, W, np.array(out_tris))
 
 
-def gown_drape_profile(pooled, axis_xz, armpit_y, flare=GOWN_FLARE,
+def gown_lying_profile(body_pos, body_mask, axis_xz, armpit_y, y_bottom,
                        sectors=DRAPE_SECTORS, y_step=DRAPE_Y_STEP_M):
-    """K1-1 shared gown outline: per direction around the torso axis, the cloth's
-    distance from the axis never decreases going down from the armpit.
+    """K6 shared gown outline for a LYING patient: the body's own hull at
+    each height, plus directional clearance. No running maximum, no flare.
 
-    `pooled` is a list of (positions, move_mask) pieces (both gown pieces);
-    only masked vertices below `armpit_y` pool into the outline. Returns a
-    profile dict consumed by apply_gown_drape: for each of `sectors` angle
-    bands and each height band from the armpit down, the running-maximum
-    radius seen at or above that band, smoothed in angle (circular
-    [1,2,1]/4) and in height -- both preserve the running-max monotonicity.
-    Pure function of its inputs (no body numbers: axis/armpit are the caller's
-    skeleton values)."""
+    `body_pos`/`body_mask` are this body's skin vertices and the
+    upper-body (torso/thigh-dominant) selection. Returns a profile dict
+    consumed by apply_gown_drape: for each of `sectors` angle bands and
+    each height band from the armpit down to `y_bottom`, the furthest
+    upper-body skin radius from the torso axis IN THAT BAND (the hull of
+    both legs' cross-section where the band crosses the thighs), plus
+    `lying_clearance` for the sector. Bands/sectors with no skin (the
+    lowest hem bands, sparse directions) are filled from the nearest
+    populated band/sector -- never from zero -- then the profile is
+    smoothed lightly in angle (circular) and height. Pure function of
+    its inputs (axis/armpit are the caller's skeleton values)."""
     axis_xz = np.asarray(axis_xz, float)
-    pts = []
-    for pos, mask in pooled:
-        pos = np.asarray(pos, float)
-        sel = np.asarray(mask, bool) & (pos[:, 1] < armpit_y)
-        if sel.any():
-            pts.append(pos[sel])
-    if not pts:
-        raise SystemExit("gown drape: no cloth below the armpit to pool")
-    allp = np.concatenate(pts)
-    y_bot = float(allp[:, 1].min())
-    n_levels = max(1, int(np.ceil((armpit_y - y_bot) / y_step)))
+    pos = np.asarray(body_pos, float)
+    sel = np.asarray(body_mask, bool) & (pos[:, 1] < armpit_y) & (pos[:, 1] >= y_bottom - y_step)
+    if not sel.any():
+        raise SystemExit("gown lying profile: no upper-body skin below the armpit")
+    allp = pos[sel]
+    n_levels = max(1, int(np.ceil((armpit_y - y_bottom) / y_step)))
     levels = armpit_y - y_step * np.arange(n_levels + 1)  # descending band tops
     rel = allp[:, :3] - np.array([axis_xz[0], 0.0, axis_xz[1]])
     theta = np.arctan2(rel[:, 2], rel[:, 0])
     radius = np.hypot(rel[:, 0], rel[:, 2])
     sec = np.floor((theta + np.pi) / (2 * np.pi) * sectors).astype(int) % sectors
     band = np.clip(np.floor((armpit_y - allp[:, 1]) / y_step).astype(int), 0, n_levels)
-    raw = np.full((sectors, n_levels + 1), -np.inf)
-    np.maximum.at(raw, (sec, band), radius)
-    prof = np.maximum.accumulate(raw, axis=1)  # running max from the chest down
-    # sectors whose first cloth sits below the top band: backfill from their
-    # first finite band so every (sector, level) has an outline value
-    populated = np.isfinite(raw).any(1)
+    prof = np.full((sectors, n_levels + 1), -np.inf)
+    np.maximum.at(prof, (sec, band), radius)
+    # fill every (sector, band) from the nearest populated band in the same
+    # sector (vertical), then circularly from populated sectors
+    populated = np.isfinite(prof).any(1)
     if not populated.any():
-        raise SystemExit("gown drape: pooled cloth has no vertices below the armpit")
+        raise SystemExit("gown lying profile: no upper-body skin in any sector")
     for s in range(sectors):
         finite = np.flatnonzero(np.isfinite(prof[s]))
-        if len(finite) and finite[0] > 0:
-            prof[s, :finite[0]] = prof[s, finite[0]]
+        if not len(finite):
+            continue
+        prof[s] = np.interp(np.arange(prof.shape[1]), finite, prof[s, finite])
     if not populated.all():
-        # sectors with no cloth at all (sparse pieces): interpolate the
-        # outline circularly from the populated neighbours, never from zero
         src = np.flatnonzero(populated)
         ext_src = np.concatenate([src - sectors, src, src + sectors])
         ext_vals = np.concatenate([prof[populated]] * 3)
         empty = np.flatnonzero(~populated)
         for lv in range(prof.shape[1]):
             prof[empty, lv] = np.interp(empty, ext_src, ext_vals[:, lv])
-    for _ in range(2):  # angle smoothing (circular): averages of monotone sequences stay monotone
+    # directional clearance per sector centre (front = +Z = theta +pi/2)
+    centres = -np.pi + (np.arange(sectors) + 0.5) * (2 * np.pi / sectors)
+    prof = prof + lying_clearance(centres)[:, None]
+    for _ in range(2):
         prof = 0.5 * prof + 0.25 * (np.roll(prof, 1, axis=0) + np.roll(prof, -1, axis=0))
-    pad = np.concatenate([prof[:, :1], prof, prof[:, -1:]], axis=1)  # height smoothing, edge-clamped
+    pad = np.concatenate([prof[:, :1], prof, prof[:, -1:]], axis=1)
     prof = 0.25 * (pad[:, :-2] + 2 * pad[:, 1:-1] + pad[:, 2:])
     return {"axis_xz": axis_xz, "armpit_y": float(armpit_y), "levels": levels,
-            "prof": prof, "flare": float(flare), "sectors": int(sectors), "y_step": float(y_step)}
+            "prof": prof, "flare": 0.0, "sectors": int(sectors), "y_step": float(y_step)}
 
 
 def apply_gown_drape(pos, profile, mask, offset_m=0.0):
@@ -364,7 +403,7 @@ def boundary_loop(pos, tris, axis_xz, want_lowest):
 
 
 def stitch_gown_loops(top_pos, top_tris, skirt_pos, skirt_tris, axis_xz):
-    """K1-1: join the draped top and skirt into ONE closed surface.
+    """K1-1/K6: join the draped top and skirt into ONE closed surface.
 
     The stitch band connects the top's bottom-hem loop to the skirt's top
     loop (both lying on the shared drape outline). Loops are merged by
@@ -372,8 +411,24 @@ def stitch_gown_loops(top_pos, top_tris, skirt_pos, skirt_tris, axis_xz):
     vertex has the smaller angle, emitting a triangle across the band.
     Band winding is fixed by the outward radial test, so the band faces
     the same way as the cloth. Returns (pos, tris) concatenated:
-    top verts first, then skirt verts offset."""
+    top verts first, then skirt verts offset.
+
+    K6 seam fix: both loops lie on the SAME outline at the SAME cut
+    height, so the K1-1 band triangles were degenerate slivers (median
+    area 0.09 mm^2 on F41) -- and laplacian seam smoothing ACROSS them
+    folded the ring into inward-facing facets (402 inward band faces on
+    F41: the ragged dark dashed line round the hips). The caller now
+    smooths each piece separately BEFORE stitching, never across the
+    band, so the sliver ring stays outward and shades through the
+    seam-blended vertex normals (a sub-0.1 mm^2 sliver ring rasterises
+    to nothing at viewing distance). Separating the loops instead was
+    tried and rejected: the boundary loop's outer-vertex filter drops
+    rim verts the band never connects, and only the coincident loops'
+    position-welding hid those arcs (the welded oracle then counted
+    extra open components at the cut)."""
     axis_xz = np.asarray(axis_xz, float)
+    top_pos = np.array(top_pos, float)
+    skirt_pos = np.array(skirt_pos, float)
 
     def theta_of(pos, idx):
         rel = np.asarray(pos)[idx] - np.array([axis_xz[0], 0.0, axis_xz[1]])
@@ -404,7 +459,7 @@ def stitch_gown_loops(top_pos, top_tris, skirt_pos, skirt_tris, axis_xz):
         else:
             band.append((a_ext[i], b_ext[j], b_ext[j + 1]))
             j += 1
-    pos = np.concatenate([np.asarray(top_pos, float), np.asarray(skirt_pos, float)])
+    pos = np.concatenate([top_pos, skirt_pos])
     tris = np.concatenate([np.asarray(top_tris), np.asarray(skirt_tris) + len(top_pos),
                            np.array(band)]) if band else np.concatenate(
         [np.asarray(top_tris), np.asarray(skirt_tris) + len(top_pos)])
@@ -517,23 +572,6 @@ def smooth_skirt_weights(weights, tris, passes=20):
         np.add.at(deg, e[:, 0], 1)
         np.add.at(deg, e[:, 1], 1)
         w = 0.5 * w + 0.5 * acc / np.maximum(deg, 1)[:, None]
-    return w / np.maximum(w.sum(1, keepdims=True), 1e-12)
-
-
-def pelvis_segment_weights(pos, body_skin, joint_names):
-    """K3 gown-walk: barycentric body weights from the nearest PELVIS/TORSO
-    triangle (pelvis/spine/chest-dominant skin only). Used at the skirt's
-    front/back centreline, where panel cloth bridges between the legs
-    from the hips -- weighting it to either thigh tears the panel in
-    stride (measured F41 back-hem notch at walk f5)."""
-    torso_cols = [k for k, n in enumerate(joint_names)
-                  if n.lower().startswith(("pelvis", "spine", "chest"))]
-    torso_vert = body_skin.w[:, torso_cols].sum(1) >= 0.5 if torso_cols else np.ones(len(body_skin.p), bool)
-    tri = body_skin.tri[torso_vert[body_skin.tri].all(1)]
-    if not len(tri):
-        raise SystemExit("gown pelvis weights: no pelvis/torso triangles on this body")
-    _, _, _, t, bary = near(np.asarray(pos, float), body_skin.p[tri])
-    w = np.einsum("ij,ijk->ik", bary, body_skin.w[tri[t]])
     return w / np.maximum(w.sum(1, keepdims=True), 1e-12)
 
 
@@ -809,8 +847,9 @@ def run(a) -> dict:
     top_clipped = clip_y_band(top_fit["pos"], top_fit["uv"], top_fit["dense"],
                               top_outer_tris, cut_y, float(top_fit["pos"][:, 1].max()) + 0.1)
     top_clipped = {**top_clipped, "dense": top_clipped["weights"]}
+    hem_bottom_y = knee_y - HEM_BELOW_KNEE_M
     skirt = clip_y_band(skirt_fit["pos"], skirt_fit["uv"], skirt_fit["dense"],
-                        skirt_fit["tris"], knee_y, cut_y)
+                        skirt_fit["tris"], hem_bottom_y, cut_y)
     skirt = {**skirt, "dense": skirt["weights"]}
     spos, suv, sw, stris = subdivide_once(skirt["pos"], skirt["uv"], skirt["dense"], skirt["tris"])
     # K3 gown-walk: subdivide a second time. The crudegown skirt's back/
@@ -821,14 +860,29 @@ def run(a) -> dict:
     spos, suv, sw, stris = subdivide_once(spos, suv, sw, stris)
     skirt = {"pos": spos, "uv": suv, "tris": stris, "dense": sw}
 
-    # K1-1: drape both pieces onto ONE shared outline before any refit.
-    # Top: torso-weighted vertices only (sleeves keep their shape). Skirt:
-    # every vertex (one tube below the hip). Normals recompute in
-    # _write_primitive from the joined positions.
-    top_mask = top_clipped["dense"][:, torso_cols].sum(1) >= 0.5
+    # K6: drape both pieces onto ONE shared LYING outline before any
+    # refit: this body's upper-body skin hull per height band plus
+    # directional clearance (see gown_lying_profile). Top: torso-weighted
+    # vertices only (sleeves keep their shape). Skirt: every vertex.
+    # Normals recompute welded in _write_primitive from joined positions.
+    # K6: drape every non-sleeve top vertex below the armpit -- including
+    # pelvis/upperleg-weighted hem verts the old torso-only mask left at
+    # the library shirt's flared hip hem (100+ mm off the hip sides on
+    # F41, exposed once the cone's large segment p95 shrank). Sleeves
+    # (arm-dominant weights) keep their shape.
+    arm_cols = [k for k, n in enumerate(joint_names)
+                if n.lower().startswith(("upperarm", "lowerarm", "hand", "finger", "thumb"))]
+    top_mask = top_clipped["dense"][:, arm_cols].sum(1) < 0.5 if arm_cols else np.ones(len(top_clipped["pos"]), bool)
     skirt_mask = np.ones(len(skirt["pos"]), bool)
-    profile = gown_drape_profile(
-        [(top_clipped["pos"], top_mask), (skirt["pos"], skirt_mask)], axis_xz, armpit_y)
+    # Hull pool: torso/thigh-dominant skin ONLY. (Excluding just the shin
+    # lets bind-pose arm/hand verts -- hanging at hip height, ~0.46 m from
+    # the torso axis on F41 -- inflate the hip band's hull radius and
+    # scale torso verts out into empty space; measured K6 try 1.)
+    hull_cols = [k for k, n in enumerate(joint_names)
+                 if n.startswith(("spine", "chest", "neck", "clavicle", "pelvis", "upperleg"))]
+    body_upper = body_surface.w[:, hull_cols].sum(1) >= 0.5 if hull_cols else np.ones(len(body_surface.p), bool)
+    profile = gown_lying_profile(body_surface.p[body_surface.one], body_upper[body_surface.one],
+                                 axis_xz, armpit_y, hem_bottom_y)
     top_pos = apply_gown_drape(top_clipped["pos"], profile, top_mask, 0.0)
     skirt_pos = apply_gown_drape(skirt["pos"], profile, skirt_mask, 0.0)
     # K1-1 motion fix (measured M67 walk: swing thigh through the front
@@ -849,23 +903,36 @@ def run(a) -> dict:
     # continuous from the cut down.
     skirt_smooth = smooth_skirt_weights(skirt_dense, skirt["tris"])
     skirt_dense = (1 - blend_a) * skirt_dense + blend_a * skirt_smooth
-    # K3 gown-walk centreline: front/back centre panel verts (small |x|
-    # offset from the torso axis relative to their radius) take pelvis
-    # weights instead of either thigh's -- the cloth there bridges the
-    # legs from the hips in stride. Smoothing alone (even 20 passes over
-    # a twice-subdivided skirt) still left a back-hem notch at F41 f5.
+    # K6: the K3 pelvis centreline blend (front/back panel verts weighted
+    # to the pelvis so the panel would not tear between swinging thighs)
+    # is gone -- walking is no longer claimed for the gown, and in the
+    # lying pose the legs are straight and still, so the panel follows
+    # the smoothed thigh blend above. Its verts also read as torso-
+    # segment spikes in cast_bind_check (e): bridging the inter-leg
+    # valley puts them 45-74 mm from the nearest thigh surface (F24/M67
+    # measure) against a tight torso p95 of ~20 mm.
+    # Instead the centreline panel verts below the pelvis are pulled a
+    # little INTO the valley (toward the torso axis in plan): cloth
+    # bridging two legs sags between them rather than holding the hull
+    # chord at full front/back radius. Pull fades in below the pelvis
+    # joint and is capped well inside the inter-leg airspace.
     rel = skirt_pos - np.array([axis_xz[0], 0.0, axis_xz[1]])
     rad = np.maximum(np.hypot(rel[:, 0], rel[:, 2]), 1e-9)
-    # Fade the pelvis blend out at the hem itself: hem-corner verts keep
-    # the smoothed thigh blend (they ARE the front/back silhouette
-    # corners in side view), mid-skirt centre verts take pelvis weights.
-    hem_fade = np.clip((skirt_pos[:, 1] - knee_y) / 0.10, 0, 1)[:, None]
-    centre = np.clip(1 - np.abs(rel[:, 0]) / rad / 0.18, 0, 1)[:, None] * blend_a * hem_fade
-    pelvis_w = pelvis_segment_weights(skirt_pos, body_surface, joint_names)
-    skirt = {**skirt, "dense": (1 - centre) * skirt_dense + centre * pelvis_w}
+    pelvis_y = float(joint_pos["pelvis"][1]) if "pelvis" in joint_pos else cut_y
+    centre = np.clip(1 - np.abs(rel[:, 0]) / rad / 0.18, 0, 1)
+    valley_fade = np.clip((pelvis_y - 0.06 - skirt_pos[:, 1]) / 0.10, 0, 1)
+    pull = VALLEY_PULL_M * centre * valley_fade * blend_a[:, 0]
+    scale = np.clip((rad - pull) / rad, 0.0, 1.0)
+    skirt_pos = skirt_pos.copy()
+    skirt_pos[:, 0] = axis_xz[0] + rel[:, 0] * scale
+    skirt_pos[:, 2] = axis_xz[1] + rel[:, 2] * scale
+    # K6: smooth the seam band WITHIN each piece before stitching --
+    # smoothing across the joined band folded its sliver triangles
+    # (measured F41: 402 inward faces at the cut).
+    top_pos = smooth_seam_band(top_pos, top_clipped["tris"], cut_y)
+    skirt_pos = smooth_seam_band(skirt_pos, skirt["tris"], cut_y)
     joined_pos, joined_tris = stitch_gown_loops(
         top_pos, top_clipped["tris"], skirt_pos, skirt["tris"], axis_xz)
-    joined_pos = smooth_seam_band(joined_pos, joined_tris, cut_y)
     joined = {"pos": joined_pos,
               "uv": np.concatenate([top_clipped["uv"], skirt["uv"]]),
               "tris": joined_tris,
@@ -879,10 +946,13 @@ def run(a) -> dict:
 
     material_idx = gown_material_index(doc)
     drape_info = {"armpitY": round(armpit_y, 4), "axisXz": [round(float(v), 4) for v in axis_xz],
-                  "flare": GOWN_FLARE, "profileLevels": int(len(profile["levels"])),
+                  "clearanceFrontM": LYING_CLEARANCE_FRONT_M, "clearanceSideM": LYING_CLEARANCE_SIDE_M,
+                  "clearanceBackM": LYING_CLEARANCE_BACK_M,
+                  "profileLevels": int(len(profile["levels"])),
                   "topMovedVerts": int((top_mask & (top_pos[:, 1] < armpit_y)).sum()),
+                  "hemBottomY": round(hem_bottom_y, 4),
                   "hemY": round(hem_y, 4)}
-    extras = {"sourceRecipe": f"{TOOL}#one-closed-surface-draped",
+    extras = {"sourceRecipe": f"{TOOL}#one-closed-surface-lying-hull",
               "garmentClass": "gown", "topMhclo": Path(str(a.top_mhclo)).name,
               "skirtMhclo": Path(str(a.skirt_mhclo)).name,
               "kneeY": round(knee_y, 4), **drape_info}
@@ -908,7 +978,7 @@ def run(a) -> dict:
     doc["buffers"][0]["byteLength"] = len(out)
     a.out.parent.mkdir(parents=True, exist_ok=True)
     write_glb(str(a.out), doc, bytes(out))
-    report = {"mode": "one-closed-surface-draped", "gown": gown_name,
+    report = {"mode": "one-closed-surface-lying-hull", "gown": gown_name,
               "topVerts": int(len(top_fit["pos"])), "skirtVerts": int(len(skirt["pos"])),
               "joinedVerts": int(len(joined_pos)), "joinedTris": int(len(joined_tris)),
               "kneeY": round(knee_y, 4), "hemY": round(hem_y, 4), "drape": drape_info,

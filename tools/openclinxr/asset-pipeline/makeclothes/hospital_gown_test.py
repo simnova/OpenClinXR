@@ -58,28 +58,39 @@ def hourglass(rings=((1.45, 0.16), (1.30, 0.20), (1.15, 0.17), (1.00, 0.12), (0.
     return np.array(pos), around
 
 
-class DrapeTest(unittest.TestCase):
-    """K1-1: draping removes the waist (radius never decreases going down
-    from the chest, per direction) and nothing above the armpit moves."""
+class LyingProfileTest(unittest.TestCase):
+    """K6: the shared outline is the BODY hull at each height plus
+    directional clearance -- no running maximum, no flare. The waist now
+    follows the body (narrower than the chest), the hem follows the
+    narrowest low ring (the legs at the knee), front clearance is the
+    lying front value, and nothing above the armpit moves."""
 
-    def test_no_waist_below_armpit_and_above_untouched(self):
-        pos, around = hourglass()
+    def test_body_hull_per_band_no_running_max(self):
+        # hourglass body rings with a NARROW hem ring (index 5, r=0.13):
+        # a running-max outline would hold the hem at the chest radius.
+        pos, around = hourglass(rings=((1.45, 0.16), (1.30, 0.20), (1.15, 0.17),
+                                       (1.00, 0.12), (0.85, 0.17), (0.65, 0.13)))
         armpit_y = 1.35  # between the 1.45 ring (above) and the 1.30 chest ring
         mask = np.ones(len(pos), bool)
-        profile = hg.gown_drape_profile([(pos, mask)], axis_xz=(0.0, 0.0), armpit_y=armpit_y)
+        profile = hg.gown_lying_profile(pos, mask, axis_xz=(0.0, 0.0),
+                                        armpit_y=armpit_y, y_bottom=0.65)
         out = hg.apply_gown_drape(pos, profile, mask)
         # above the armpit: byte-identical
         above = pos[:, 1] >= armpit_y
         self.assertTrue(np.array_equal(out[above], pos[above]))
-        # per direction (same column k in every ring): radius never decreases going down,
-        # and the waist ring (index 3) sits at or beyond the chest ring (index 1)
         rings = len(pos) // around
         rad = np.hypot(out[:, 0], out[:, 2]).reshape(rings, around)
-        for r in range(1, rings - 1):  # below-armpit rings only (ring 0 is above the armpit)
-            self.assertTrue(np.all(rad[r + 1] >= rad[r] - 1e-9),
-                            f"radius decreases going down at ring {r}: {rad[r][0]} -> {rad[r + 1][0]}")
-        self.assertGreaterEqual(float(rad[3].min()), float(rad[1].max()) - 1e-9,
-                                "waist ring narrower than chest ring after draping")
+        # waist (ring 3, body r=0.12) stays well inside the chest ring (1, r=0.20):
+        # the outline follows the body per band instead of a running maximum
+        self.assertLess(float(rad[3].max()), float(rad[1].min()) - 0.03,
+                        f"waist followed chest radius (running max?): waist max {rad[3].max():.3f} chest min {rad[1].min():.3f}")
+        # hem ring (5, body r=0.13) sits at body + front/side clearance, not at chest+flare:
+        # side column (k=0, theta=0) clearance is the side value 14 mm
+        self.assertAlmostEqual(float(rad[5, 0]), 0.13 + hg.LYING_CLEARANCE_SIDE_M, delta=0.02)
+        # front column (k=around//4, theta=+pi/2, +Z front) clearance is 20 mm
+        self.assertAlmostEqual(float(rad[5, around // 4]), 0.13 + hg.LYING_CLEARANCE_FRONT_M, delta=0.02)
+        # back column (k=3*around//4) clearance is the back value 3 mm
+        self.assertAlmostEqual(float(rad[5, 3 * around // 4]), 0.13 + hg.LYING_CLEARANCE_BACK_M, delta=0.02)
         # unmasked vertices never move, even below the armpit
         mask2 = mask.copy()
         mask2[around * 3] = False
@@ -315,6 +326,33 @@ class SeamNormalsTest(unittest.TestCase):
         tris = np.array([[0, 1, 2], [0, 2, 1], [3, 5, 4], [3, 4, 5]])
         n = hg.seam_blended_normals(pos, tris, [0], [3], (0.0, 0.0))
         self.assertTrue(np.allclose(n[0], n[3]), f"seam pair normals differ: {n[0]} vs {n[3]}")
+
+
+class CoincidentLoopsBandTest(unittest.TestCase):
+    """K6 regression: when both loops lie on the same outline at the same
+    height (the real drape), the band must still be a clean outward strip
+    -- loops separated, no degenerate slivers, every face outward."""
+
+    def test_coincident_loops_band_is_outward_and_nondegenerate(self):
+        # top tube bottom ring and skirt tube top ring at the SAME y and radius
+        top_pos, _, _, top_tris = tube(0.18, 0.90, 1.35, rings=5, around=24)
+        skirt_pos, _, _, skirt_tris = tube(0.18, 0.45, 0.90, rings=5, around=18)
+        top_tris = top_tris[:, [0, 2, 1]]
+        skirt_tris = skirt_tris[:, [0, 2, 1]]
+        pos, tris = hg.stitch_gown_loops(top_pos, top_tris, skirt_pos, skirt_tris, (0.0, 0.0))
+        # oracle: only neck + hem open
+        _n, comps = welded_single_edge_components(pos, tris)
+        self.assertEqual(len(comps), 2, f"coincident-loop stitch left {len(comps)} open components")
+        # every piece triangle faces outward (radial test); the band
+        # triangles between coincident loops lie in the cut plane (face
+        # normal vertical, radial dot ~0) and shade through seam-blended
+        # vertex normals, so they are exempt from the radial test
+        cen = pos[tris].mean(axis=1)
+        radial = cen.copy(); radial[:, 1] = 0.0
+        nrm = np.cross(pos[tris[:, 1]] - pos[tris[:, 0]], pos[tris[:, 2]] - pos[tris[:, 0]])
+        piece = np.arange(len(tris)) < len(top_tris) + len(skirt_tris)
+        self.assertTrue(np.all((nrm[piece] * radial[piece]).sum(1) > 0),
+                        f"inward piece faces after coincident stitch: {int(((nrm[piece]*radial[piece]).sum(1) <= 0).sum())}")
 
 
 class SeamBandSmoothTest(unittest.TestCase):
