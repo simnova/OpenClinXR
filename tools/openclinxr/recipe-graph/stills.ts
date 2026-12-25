@@ -594,6 +594,32 @@ export interface PersonCaptureOptions {
   onlyViews?: readonly PersonStillView[];
 }
 
+/**
+ * K2-1: on macOS the headless browser draws on the GPU (the flags the rest
+ * of this repo launches with); elsewhere the plain headless launch stands.
+ * Software rendering (SwiftShader) made a person batch take minutes.
+ */
+export function personCaptureLaunchArgs(platform: string): string[] {
+  return platform === "darwin" ? ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] : [];
+}
+
+/** K2-1: print the WebGL renderer actually used, so a proof shows GPU vs software. */
+async function printWebglRenderer(page: CapturePageLike): Promise<void> {
+  try {
+    const renderer = await page.evaluate(() => {
+      const gl = document.createElement("canvas").getContext("webgl2");
+      if (!gl) return "no-webgl2";
+      const info = gl.getExtension("WEBGL_debug_renderer_info");
+      return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    });
+    if (typeof renderer === "string" && renderer.length > 0) {
+      console.log(`WEBGL_RENDERER ${renderer} args: ${personCaptureLaunchArgs(process.platform).join(" ") || "(none)"}`);
+    }
+  } catch {
+    /* the capture itself reports any real rendering failure */
+  }
+}
+
 interface CapturePageLike {
   goto: (url: string, opts: { waitUntil: string; timeout: number }) => Promise<void>;
   evaluate: (fn: (arg: never) => unknown, arg?: unknown) => Promise<unknown>;
@@ -643,12 +669,13 @@ export async function defaultRenderPersonStills(glb: string, outDir: string, opt
       opts.launchBrowser ??
       (async () => {
         const { chromium } = (await import("../evidence/lib/slotted-playwright.js")) as unknown as {
-          chromium: { launch: (o: { headless: boolean }) => Promise<unknown> };
+          chromium: { launch: (o: { headless: boolean; args?: string[] }) => Promise<unknown> };
         };
-        return chromium.launch({ headless: true });
+        return chromium.launch({ headless: true, args: personCaptureLaunchArgs(process.platform) });
       });
     browser = (await launch()) as CaptureBrowserLike;
     const page = await browser.newPage({ viewport: { width: renderSize, height: renderSize } });
+    await printWebglRenderer(page);
     mkdirSync(outDir, { recursive: true });
     for (const view of opts.onlyViews ?? PERSON_STILL_VIEWS) {
       await capturePersonView(page, {
