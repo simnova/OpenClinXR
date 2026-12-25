@@ -364,16 +364,25 @@ describe("P1 built bundle play (server)", () => {
 
   it("faculty case names the verified build being approved, or null when none is built", async () => {
     const { fixture, sink, app } = setup();
-    const FACULTY_QUERY = `query FacultyScenarioCase($scenarioId: ID!, $version: Int!) { facultyScenarioCase(scenarioId: $scenarioId, version: $version) { scenarioId builtBundleIdentity } }`;
+    const FACULTY_QUERY = `query FacultyScenarioCase($scenarioId: ID!, $version: Int!) { facultyScenarioCase(scenarioId: $scenarioId, version: $version) { scenarioId builtBundleIdentity hasFactoryRecipe } }`;
     const before = await graphql(app, "FacultyScenarioCase", FACULTY_QUERY, { scenarioId: CASE_ID, version: 1 });
-    const beforeCase = (before.data?.["facultyScenarioCase"] ?? {}) as { builtBundleIdentity?: string | null };
+    const beforeCase = (before.data?.["facultyScenarioCase"] ?? {}) as { builtBundleIdentity?: string | null; hasFactoryRecipe?: boolean };
     expect(before.errors).toBeUndefined();
     expect(beforeCase.builtBundleIdentity).toMatch(/^[a-f0-9]{64}$/);
+    // P3: the draft fixture carries a recipe; presence only, never picks.
+    expect(beforeCase.hasFactoryRecipe).toBe(true);
 
     rmSync(fixture.bundlePath);
     const missing = await graphql(app, "FacultyScenarioCase", FACULTY_QUERY, { scenarioId: CASE_ID, version: 1 });
     const missingCase = (missing.data?.["facultyScenarioCase"] ?? {}) as { builtBundleIdentity?: string | null };
     expect(missingCase.builtBundleIdentity).toBeNull();
+
+    // A shipped bank case carries no recipe and no built identity.
+    const bank = await graphql(app, "FacultyScenarioCase", FACULTY_QUERY, { scenarioId: "ed_chest_pain_priority_v1", version: 1 });
+    const bankCase = (bank.data?.["facultyScenarioCase"] ?? {}) as { builtBundleIdentity?: string | null; hasFactoryRecipe?: boolean };
+    expect(bank.errors).toBeUndefined();
+    expect(bankCase.hasFactoryRecipe).toBe(false);
+    expect(bankCase.builtBundleIdentity).toBeNull();
     void sink;
   });
 

@@ -77,6 +77,12 @@ type FacultyScenarioCase {
   identity; there is no client-sent value.
   """
   builtBundleIdentity: String
+  """
+  P3: whether this exact case version carries a factory recipe (presence
+  only, never the recipe contents). The review page reads "Not built yet"
+  only when a recipe exists but no complete build does.
+  """
+  hasFactoryRecipe: Boolean!
   clinicalObjectives: [String!]!
   equipment: [String!]!
   actors: [FacultyActorCase!]!

@@ -5,6 +5,7 @@ query FacultyScenarioCase($scenarioId: ID!, $version: Int!) {
     title
     authoredContentIdentity
     builtBundleIdentity
+    hasFactoryRecipe
     clinicalObjectives
     equipment
     actors {

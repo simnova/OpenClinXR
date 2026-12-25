@@ -348,6 +348,12 @@ export type FacultyScenarioCase = {
   clinicalObjectives: Array<Scalars['String']['output']>;
   equipment: Array<Scalars['String']['output']>;
   eventSchedule: Array<FacultyScheduledEvent>;
+  /**
+   * P3: whether this exact case version carries a factory recipe (presence
+   * only, never the recipe contents). The review page reads "Not built yet"
+   * only when a recipe exists but no complete build does.
+   */
+  hasFactoryRecipe: Scalars['Boolean']['output'];
   reviewRubric: Array<FacultyRubricItem>;
   scenarioId: Scalars['ID']['output'];
   title: Scalars['String']['output'];
@@ -1357,6 +1363,7 @@ export type FacultyScenarioCaseResolvers<ContextType = any, ParentType extends R
   clinicalObjectives?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
   equipment?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
   eventSchedule?: Resolver<Array<ResolversTypes['FacultyScheduledEvent']>, ParentType, ContextType>;
+  hasFactoryRecipe?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   reviewRubric?: Resolver<Array<ResolversTypes['FacultyRubricItem']>, ParentType, ContextType>;
   scenarioId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   title?: Resolver<ResolversTypes['String'], ParentType, ContextType>;

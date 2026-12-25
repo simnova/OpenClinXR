@@ -795,6 +795,9 @@ async function projectFacultyScenarioCase(scenario: Scenario) {
     authoredContentIdentity: authoredScenarioContentIdentity(scenario),
     // P1: which verified build an approval would bind (null = none built).
     builtBundleIdentity: (await completeBundleIdentityForScenario({ scenario })) ?? null,
+    // P3: recipe presence only (never the picks) so the review page can
+    // say "Not built yet" for a recipe case with no complete build.
+    hasFactoryRecipe: scenario.factoryRecipe !== undefined,
     clinicalObjectives: scenario.clinicalObjectives,
     equipment: [...(scenario.equipment ?? [])],
     actors: scenario.actors.map((actor) => ({
