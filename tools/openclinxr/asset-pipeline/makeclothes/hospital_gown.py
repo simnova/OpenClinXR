@@ -73,10 +73,12 @@ MATERIAL_NAME = "openclinxr_real_garment_hospital_gown_phenotype_L0"
 GOWN_FACTOR = [0.15, 0.55, 0.82, 1.0]
 # K1-1 drape constants (garment construction, not body measurements): the
 # shared outline flares this much (metre of radius per metre below the
-# armpit) so the hem hangs free. 0.07 measured on M67 walk frames: at 0.03
-# the swinging thigh poked through the front panel (f2 disc, f3 slit); at
-# 0.07 the panels clear it and bind (e) still passes (evenly loose cloth).
-GOWN_FLARE = 0.07
+# armpit) so the hem hangs free. Measured on M67 walk frames (gown-only
+# renders): at 0.03 the swinging thigh poked through the front panel
+# (f2 disc, f3 slit); at 0.07 panels clear but hem-edge pokes remained
+# (f0 back, f5 front); at 0.10 all six walk frames are clean and bind
+# (e) still passes pre-refit (median garment-to-body 40.4 mm, evenly loose).
+GOWN_FLARE = 0.10
 DRAPE_SECTORS = 72
 DRAPE_Y_STEP_M = 0.01
 
