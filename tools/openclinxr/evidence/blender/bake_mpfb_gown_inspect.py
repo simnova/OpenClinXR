@@ -460,8 +460,39 @@ def main() -> None:
     ap.add_argument("--hair-color", default="brown")
     ap.add_argument("--eye-color", default="brown")
     ap.add_argument("--top-mhclo", default=None)
-    ap.add_argument("--top-library", default="openclinxr_real_garment_hospital_gown_top")
+    ap.add_argument("--top-library", default="openclinxr_real_garment_hospital_gown")
+    ap.add_argument("--hg-only", action="store_true",
+                    help="internal: run only the hospital_gown.py GLB phase (the Blender parent spawns this under mise python3, whose scipy the Blender interpreter lacks)")
     args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:])
+
+    out = REPO_ROOT / args.output_glb if not pathlib.Path(args.output_glb).is_absolute() else pathlib.Path(args.output_glb)
+    inp = REPO_ROOT / args.input_glb if not pathlib.Path(args.input_glb).is_absolute() else pathlib.Path(args.input_glb)
+
+    # K1 two-phase under Blender: Blender's bundled python has no scipy, so
+    # hospital_gown (which imports the refit stack) cannot run in-process
+    # here. The Blender parent spawns this same script under mise python3
+    # for the GLB phase, then runs the hide-mask/texel post-step itself.
+    try:
+        import bpy  # noqa: F401
+        in_blender = True
+    except ImportError:
+        in_blender = False
+    if in_blender and not args.hg_only:
+        child = ["mise", "exec", "--", "python3", str(pathlib.Path(__file__).resolve()),
+                 "--hg-only", "--input-glb", str(inp), "--output-glb", str(out),
+                 "--top-library", args.top_library]
+        if args.top_mhclo:
+            child += ["--top-mhclo", str(args.top_mhclo)]
+        print(f"LEGACY_HG_PHASE {' '.join(child)}", flush=True)
+        proc = subprocess.run(child, cwd=str(REPO_ROOT))
+        if proc.returncode != 0:
+            raise SystemExit(f"hospital_gown phase failed rc={proc.returncode}")
+        _blender_rehide_and_texel_fill(out)
+        rlq_provenance = pathlib.Path(args.rlq_provenance) if args.rlq_provenance else None
+        rlq_report = rematerialize_rlq_clip(out, REPO_ROOT / args.rlq_report if args.rlq_report else None, rlq_provenance)
+        if rlq_report is not None:
+            print(f"RLQ_REMATERIALIZED {json.dumps({k: rlq_report.get(k) for k in ('animationName', 'appliedNodeCount', 'appliedNodes')}, default=str)}")
+        return
 
     makeclothes = REPO_ROOT / "tools/openclinxr/asset-pipeline/makeclothes"
     if str(makeclothes) not in sys.path:
@@ -469,9 +500,6 @@ def main() -> None:
     import types
 
     import hospital_gown as hg
-
-    out = REPO_ROOT / args.output_glb if not pathlib.Path(args.output_glb).is_absolute() else pathlib.Path(args.output_glb)
-    inp = REPO_ROOT / args.input_glb if not pathlib.Path(args.input_glb).is_absolute() else pathlib.Path(args.input_glb)
     ns = types.SimpleNamespace(
         glb=inp, out=out,
         top_mhclo=pathlib.Path(args.top_mhclo) if args.top_mhclo else hg.Path(hg.LIB) / (hg.LIBRARY["scrub_shirt"] + ".mhclo"),
@@ -481,18 +509,15 @@ def main() -> None:
     )
     report = hg.run(ns)
     print(f"EXPORTED {out} {out.stat().st_size} bytes")
-    # K1 restored legacy steps (reviews/J1 FIX 1+4): under Blender, rebuild
-    # the hide mask for the gown footprint and fill unbaked-black skin
-    # texels before anything else reads the output. Plain python3 cannot
-    # run them -- say so plainly instead of silently shipping the stale mask.
-    try:
-        import bpy  # noqa: F401
-    except ImportError:
-        print("LEGACY_REHIDE_SKIPPED plain-python run: hide-mask rebuild + texel fill "
-              "require the documented Blender invocation; the input's stale mask "
-              "(legs under the old trousers) is unchanged in this output")
-    else:
-        _blender_rehide_and_texel_fill(out)
+    if args.hg_only:
+        print(f"GOWN_REPORT {json.dumps(report, default=str)}")
+        return
+    # K1 restored legacy steps (reviews/J1 FIX 1+4): the Blender parent
+    # above runs them; a plain-python run cannot -- say so plainly instead
+    # of silently shipping the stale mask.
+    print("LEGACY_REHIDE_SKIPPED plain-python run: hide-mask rebuild + texel fill "
+          "require the documented Blender invocation; the input's stale mask "
+          "(legs under the old trousers) is unchanged in this output")
     rlq_provenance = pathlib.Path(args.rlq_provenance) if args.rlq_provenance else None
     rlq_report = rematerialize_rlq_clip(out, REPO_ROOT / args.rlq_report if args.rlq_report else None, rlq_provenance)
     if rlq_report is not None:

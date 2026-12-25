@@ -11,11 +11,10 @@ below-chest / waist / hip plane joins): the hem joins pass bind (e) only
 marginally and leave a sawtooth band at the waist; the plane joins leave
 a clean seam but fail bind check (e) on the crudegown front-panel drape
 verts (52 mm off the body vs a tight top's 13 mm torso p95). Per the
-brief's fallback this builder therefore ships TWO garments in the same
-cloth, and says so: the fitted library top (default elvs men's T-shirt;
---top-mhclo Scrub_Shirt also passes) worn over the crudegown skirt cut at
-the knee, its top extending one overlap above the top's hem so the hem
-stays covered in motion. One light-blue material on both meshes.
+brief's fallback this builder therefore shipped TWO garments in the same
+cloth (J1: fitted library top over the crudegown skirt cut at the knee,
+skirt extending one overlap above the top's hem). One light-blue
+material on both meshes.
 
 K1-1 drape (orchestrator grade of J1: the top followed the waist and its
 hem stepped at the hip, reading as a scrub top over a pencil skirt): a
@@ -27,11 +26,15 @@ the running maximum radius from the chest down, smoothed in angle and
 height, plus a slight flare. `apply_gown_drape` puts every moved vertex
 on that shared outline (top torso vertices only -- sleeves excluded by
 their arm weights; the whole skirt, which is one tube below the hip).
-Top and skirt therefore share one surface in the overlap (the top sits
-1.5 mm proud before the refit, which then layers it 3 mm over the skirt
-by its normal rule), the top hem lies flush on the skirt, and there is
-no waist and no hem step. The overlap stays (motion margin, as in J1);
-the outline being shared is what makes the hem line disappear.
+Two-piece on that outline (the first K1 attempt) still showed the top
+hem as a faint line/step at the sides, because the hem is a boundary
+edge sitting proud of the skirt. The shared outline makes the overlap
+needless, so the shipped form is ONE CLOSED SURFACE: the skirt is
+clipped at the top's mean hem height, both pieces are draped onto the
+shared outline, and the top hem loop is stitched to the skirt's top
+loop (`stitch_gown_loops`). No overlap, no hem edge, no line -- and the
+stitch band interpolates weights between the torso-weighted top and the
+hip-weighted skirt, so motion bends one surface.
 
 No bespoke body numbers: both pieces are the MakeClothes library fits
 (garment_swap.fitted_library_mesh: library_fit on this body's hm08,
@@ -68,16 +71,10 @@ TOOL = "tools/openclinxr/asset-pipeline/makeclothes/hospital_gown.py"
 MATERIAL_NAME = "openclinxr_real_garment_hospital_gown_phenotype_L0"
 # The locked clinical-gown colour the shipped gown carries (Anny builder).
 GOWN_FACTOR = [0.15, 0.55, 0.82, 1.0]
-# How far the skirt extends above the top's hem (metres): a garment
-# construction overlap, not a body measurement -- the skirt waist must
-# stay under the top's hem through its undulation and motion.
-SKIRT_OVERLAP_M = 0.10
 # K1-1 drape constants (garment construction, not body measurements): the
 # shared outline flares this much (metre of radius per metre below the
-# armpit) so the hem hangs free; the top sits this far proud of the skirt
-# in the overlap before the refit layers it (3 mm) over the skirt.
+# armpit) so the hem hangs free.
 GOWN_FLARE = 0.03
-TOP_OVER_SKIRT_M = 0.0015
 DRAPE_SECTORS = 72
 DRAPE_Y_STEP_M = 0.01
 
@@ -267,6 +264,124 @@ def apply_gown_drape(pos, profile, mask, offset_m=0.0):
     return out
 
 
+def _boundary_loops(tris):
+    """Ordered vertex loops of a mesh's boundary edges (count==1 edges),
+    walked as cycles. Returns a list of index lists."""
+    tris = np.asarray(tris)
+    edges = np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]])
+    edges = np.sort(edges, axis=1)
+    uniq, counts = np.unique(edges, axis=0, return_counts=True)
+    boundary = uniq[counts == 1]
+    nxt = {}
+    for a, b in boundary:
+        nxt.setdefault(int(a), []).append(int(b))
+        nxt.setdefault(int(b), []).append(int(a))
+    loops, seen = [], set()
+    for start in list(nxt):
+        if start in seen:
+            continue
+        loop, cur, prev = [start], start, -1
+        seen.add(start)
+        while True:
+            choices = [v for v in nxt[cur] if v != prev]
+            if not choices:
+                break
+            prev, cur = cur, choices[0]
+            if cur == start:
+                break
+            loop.append(cur)
+            seen.add(cur)
+        if len(loop) >= 3:
+            loops.append(loop)
+    return loops
+
+
+def boundary_loop(pos, tris, axis_xz, want_lowest):
+    """One boundary loop of a piece, picked in WELDED position space (the
+    fitted meshes are UV-split corners, so index-space boundary edges
+    fragment at every UV seam). Near-axis loops only (torso neck/hem centre
+    on the axis; sleeve hems centre a shoulder-width away): the lowest such
+    loop for the top hem, the highest for the skirt top. Returns
+    representative corner indices (first corner at each welded position)."""
+    pos = np.asarray(pos, float)
+    _, rep_first, wid = np.unique(np.round(pos / 1e-5).astype(np.int64), axis=0,
+                                   return_index=True, return_inverse=True)
+    wid = wid.ravel()
+    wtris = wid[np.asarray(tris)]
+    wtris = wtris[(wtris[:, 0] != wtris[:, 1]) & (wtris[:, 1] != wtris[:, 2]) & (wtris[:, 0] != wtris[:, 2])]
+    loops = _boundary_loops(wtris)
+    if not loops:
+        raise SystemExit("gown stitch: a piece has no boundary loop to stitch")
+    axis_xz = np.asarray(axis_xz, float)
+    near_axis = []
+    for lp in loops:
+        c = pos[rep_first[lp]].mean(axis=0)
+        if np.hypot(c[0] - axis_xz[0], c[2] - axis_xz[1]) < 0.10:
+            near_axis.append(lp)
+    pool = near_axis or loops
+    cents = [pos[rep_first[lp]][:, 1].mean() for lp in pool]
+    chosen = pool[int(np.argmin(cents) if want_lowest else np.argmax(cents))]
+    return [int(rep_first[w]) for w in chosen]
+
+
+def stitch_gown_loops(top_pos, top_tris, skirt_pos, skirt_tris, axis_xz):
+    """K1-1: join the draped top and skirt into ONE closed surface.
+
+    The stitch band connects the top's bottom-hem loop to the skirt's top
+    loop (both lying on the shared drape outline). Loops are merged by
+    angle around the torso axis: repeatedly advance whichever loop's next
+    vertex has the smaller angle, emitting a triangle across the band.
+    Band winding is fixed by the outward radial test, so the band faces
+    the same way as the cloth. Returns (pos, tris) concatenated:
+    top verts first, then skirt verts offset."""
+    axis_xz = np.asarray(axis_xz, float)
+
+    def theta_of(pos, idx):
+        rel = np.asarray(pos)[idx] - np.array([axis_xz[0], 0.0, axis_xz[1]])
+        return np.arctan2(rel[:, 2], rel[:, 0])
+
+    top_loop = boundary_loop(top_pos, top_tris, axis_xz, want_lowest=True)       # the hem (lowest loop)
+    skirt_loop = boundary_loop(skirt_pos, skirt_tris, axis_xz, want_lowest=False)  # skirt top (highest loop)
+
+    def sorted_loop(pos, loop, offset):
+        th = theta_of(pos, loop)
+        order = np.argsort(th, kind="stable")
+        idx = [loop[k] + offset for k in order]
+        ang = [float(th[k]) for k in order]
+        return idx, ang
+
+    a_idx, a_ang = sorted_loop(top_pos, top_loop, 0)
+    b_idx, b_ang = sorted_loop(skirt_pos, skirt_loop, len(top_pos))
+    n, m = len(a_idx), len(b_idx)
+    # unwrap past +pi so the merge walk can wrap both loops once
+    a_ext = a_idx + a_idx[:1]; a_ang_ext = a_ang + [a_ang[0] + 2 * np.pi]
+    b_ext = b_idx + b_idx[:1]; b_ang_ext = b_ang + [b_ang[0] + 2 * np.pi]
+    band = []
+    i = j = 0
+    while i < n or j < m:
+        if j >= m or (i < n and a_ang_ext[i + 1] <= b_ang_ext[j + 1]):
+            band.append((a_ext[i], b_ext[j], a_ext[i + 1]))
+            i += 1
+        else:
+            band.append((a_ext[i], b_ext[j], b_ext[j + 1]))
+            j += 1
+    pos = np.concatenate([np.asarray(top_pos, float), np.asarray(skirt_pos, float)])
+    tris = np.concatenate([np.asarray(top_tris), np.asarray(skirt_tris) + len(top_pos),
+                           np.array(band)]) if band else np.concatenate(
+        [np.asarray(top_tris), np.asarray(skirt_tris) + len(top_pos)])
+    if band:
+        b = np.array(band)
+        cen = pos[b].mean(axis=1)
+        radial = cen - np.array([axis_xz[0], 0.0, axis_xz[1]])
+        radial[:, 1] = 0.0
+        nrm = np.cross(pos[b[:, 1]] - pos[b[:, 0]], pos[b[:, 2]] - pos[b[:, 0]])
+        if float((nrm * radial).sum()) < 0:  # band faces inward: flip every band triangle
+            tris[len(top_tris) + len(skirt_tris):] = b[:, [0, 2, 1]]
+    # drop triangles the merge may have degenerated (same vertex twice)
+    t = tris[(tris[:, 0] != tris[:, 1]) & (tris[:, 1] != tris[:, 2]) & (tris[:, 0] != tris[:, 2])]
+    return pos, t
+
+
 def delete_meshes(doc: dict, mesh_indices: list[int]) -> dict:
     """Remove meshes and their nodes, remapping every node/mesh index.
     Refuses if a deleted node is a skin joint (it never is for garments)."""
@@ -338,11 +453,15 @@ def _write_primitive(doc, out, prim, fit, material_idx):
     if "normals" in fit and len(fit["normals"]) == len(pos):
         normals = fit["normals"]
     else:
+        # K1-1: accumulate per WELDED position (the joined mesh carries
+        # UV-split corners; per-corner normals would seam at every UV split
+        # and across the stitch band). Same result on already-welded fits.
         fn = np.cross(pos[tris[:, 1]] - pos[tris[:, 0]], pos[tris[:, 2]] - pos[tris[:, 0]])
-        normals = np.zeros_like(pos)
+        wid = np.unique(np.round(pos / 1e-5).astype(np.int64), axis=0, return_inverse=True)[1].ravel()
+        acc = np.zeros((int(wid.max()) + 1, 3))
         for k in range(3):
-            np.add.at(normals, tris[:, k], fn)
-        normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-12)
+            np.add.at(acc, wid[tris[:, k]], fn)
+        normals = (acc / np.maximum(np.linalg.norm(acc, axis=1, keepdims=True), 1e-12))[wid]
     w = fit.get("dense")
     if w is None:
         # sparse j4/w4 back to dense for a uniform top4 finish
@@ -418,82 +537,83 @@ def run(a) -> dict:
 
     top_fit = fitted_library_mesh(doc, blob, body, joints, a.top_mhclo)
     skirt_fit = fitted_library_mesh(doc, blob, body, joints, a.skirt_mhclo)
-    top_hem_y = float(np.min(top_fit["pos"][:, 1]))
-    skirt_top_y = top_hem_y + SKIRT_OVERLAP_M
+    # K1-1 one closed surface. The library top is a CLOSED solid (no hem
+    # boundary loop exists -- its hem is an underside facing), so both
+    # pieces are CUT at one hem plane: the top keeps y>=cut, the skirt
+    # y<=cut (its old J1 overlap above the hem is needless once both pieces
+    # share one outline). After draping, both cut loops lie on the same
+    # outline at the same height, and stitch_gown_loops zips them.
+    joint_names = [doc["nodes"][j].get("name", "") for j in joints]
+    torso_cols = [k for k, n in enumerate(joint_names)
+                  if n.startswith(("spine", "chest", "neck", "clavicle", "pelvis"))]
+    torso_full = top_fit["dense"][:, torso_cols].sum(1) >= 0.5
+    hem_y = float(np.percentile(top_fit["pos"][torso_full][:, 1], 2))
+    cut_y = hem_y + 0.015
+    top_clipped = clip_y_band(top_fit["pos"], top_fit["uv"], top_fit["dense"],
+                              top_fit["tris"], cut_y, float(top_fit["pos"][:, 1].max()) + 0.1)
+    top_clipped = {**top_clipped, "dense": top_clipped["weights"]}
     skirt = clip_y_band(skirt_fit["pos"], skirt_fit["uv"], skirt_fit["dense"],
-                        skirt_fit["tris"], knee_y, skirt_top_y)
+                        skirt_fit["tris"], knee_y, cut_y)
     skirt = {**skirt, "dense": skirt["weights"]}
 
     # K1-1: drape both pieces onto ONE shared outline before any refit.
     # Top: torso-weighted vertices only (sleeves keep their shape). Skirt:
     # every vertex (one tube below the hip). Normals recompute in
-    # _write_primitive from the draped positions.
-    joint_names = [doc["nodes"][j].get("name", "") for j in joints]
-    torso_cols = [k for k, n in enumerate(joint_names)
-                  if n.startswith(("spine", "chest", "neck", "clavicle", "pelvis"))]
-    top_mask = top_fit["dense"][:, torso_cols].sum(1) >= 0.5
+    # _write_primitive from the joined positions.
+    top_mask = top_clipped["dense"][:, torso_cols].sum(1) >= 0.5
     skirt_mask = np.ones(len(skirt["pos"]), bool)
     profile = gown_drape_profile(
-        [(top_fit["pos"], top_mask), (skirt["pos"], skirt_mask)], axis_xz, armpit_y)
-    top_fit = {**top_fit, "pos": apply_gown_drape(top_fit["pos"], profile, top_mask, TOP_OVER_SKIRT_M)}
-    top_fit.pop("normals", None)
-    skirt = {**skirt, "pos": apply_gown_drape(skirt["pos"], profile, skirt_mask, 0.0)}
+        [(top_clipped["pos"], top_mask), (skirt["pos"], skirt_mask)], axis_xz, armpit_y)
+    top_pos = apply_gown_drape(top_clipped["pos"], profile, top_mask, 0.0)
+    skirt_pos = apply_gown_drape(skirt["pos"], profile, skirt_mask, 0.0)
+    joined_pos, joined_tris = stitch_gown_loops(
+        top_pos, top_clipped["tris"], skirt_pos, skirt["tris"], axis_xz)
+    joined = {"pos": joined_pos,
+              "uv": np.concatenate([top_clipped["uv"], skirt["uv"]]),
+              "tris": joined_tris,
+              "dense": np.concatenate([top_clipped["dense"], skirt["dense"]])}
 
     material_idx = gown_material_index(doc)
     drape_info = {"armpitY": round(armpit_y, 4), "axisXz": [round(float(v), 4) for v in axis_xz],
                   "flare": GOWN_FLARE, "profileLevels": int(len(profile["levels"])),
-                  "topMovedVerts": int((top_mask & (top_fit["pos"][:, 1] < armpit_y)).sum())}
-    extras_top = {"sourceRecipe": f"{TOOL}#two-garments-same-cloth-draped",
-                  "garmentClass": "gown-top", "topMhclo": Path(str(a.top_mhclo)).name, **drape_info}
-    extras_skirt = {"sourceRecipe": f"{TOOL}#two-garments-same-cloth-draped",
-                    "garmentClass": "gown-skirt", "skirtMhclo": Path(str(a.skirt_mhclo)).name,
-                    "kneeY": round(knee_y, 4), "skirtTopY": round(skirt_top_y, 4), **drape_info}
+                  "topMovedVerts": int((top_mask & (top_pos[:, 1] < armpit_y)).sum()),
+                  "hemY": round(hem_y, 4)}
+    extras = {"sourceRecipe": f"{TOOL}#one-closed-surface-draped",
+              "garmentClass": "gown", "topMhclo": Path(str(a.top_mhclo)).name,
+              "skirtMhclo": Path(str(a.skirt_mhclo)).name,
+              "kneeY": round(knee_y, 4), **drape_info}
 
     host = doc["meshes"][upper[0]]
     if len(host["primitives"]) != 1:
         raise SystemExit(f"host upper mesh {host['name']!r} has {len(host['primitives'])} primitives, expected 1")
-    _write_primitive(doc, out, host["primitives"][0], top_fit, material_idx)
+    _write_primitive(doc, out, host["primitives"][0], joined, material_idx)
     host["name"] = f"{a.top_library}_mpfb_{subject}_mesh"
-    host["extras"] = extras_top
+    host["extras"] = extras
     for n in doc["nodes"]:
         if n.get("mesh") == upper[0]:
             n["name"] = host["name"]
+    gown_name = host["name"]
 
-    skirt_name = f"{a.skirt_library}_mpfb_{subject}_mesh"
-    if lower:
-        slot = doc["meshes"][lower[0]]
-        if len(slot["primitives"]) != 1:
-            raise SystemExit(f"lower mesh {slot['name']!r} has {len(slot['primitives'])} primitives, expected 1")
-        _write_primitive(doc, out, slot["primitives"][0], skirt, material_idx)
-        slot["name"] = skirt_name
-        slot["extras"] = extras_skirt
-        for n in doc["nodes"]:
-            if n.get("mesh") == lower[0]:
-                n["name"] = skirt_name
-    else:
-        prim: dict = {}
-        _write_primitive(doc, out, prim, skirt, material_idx)
-        doc["meshes"].append({"name": skirt_name, "primitives": [prim], "extras": extras_skirt})
-        doc["nodes"].append({"name": skirt_name, "mesh": len(doc["meshes"]) - 1, "skin": body_skin})
-        if doc.get("scenes"):
-            doc["scenes"][doc.get("scene", 0)].setdefault("nodes", []).append(len(doc["nodes"]) - 1)
-
-    deleted = delete_meshes(doc, declared) if declared else {"deletedMeshes": [], "deletedNodes": []}
+    # The trousers the skirt replaced (and any declared upper marker) are
+    # deleted outright: the joined gown lives in the host slot alone.
+    doomed = list(lower) + list(declared)
+    deleted = delete_meshes(doc, doomed) if doomed else {"deletedMeshes": [], "deletedNodes": []}
 
     while len(out) % 4:
         out.append(0)
     doc["buffers"][0]["byteLength"] = len(out)
     a.out.parent.mkdir(parents=True, exist_ok=True)
     write_glb(str(a.out), doc, bytes(out))
-    report = {"mode": "two-garments-same-cloth-draped", "top": host["name"], "skirt": skirt_name,
+    report = {"mode": "one-closed-surface-draped", "gown": gown_name,
               "topVerts": int(len(top_fit["pos"])), "skirtVerts": int(len(skirt["pos"])),
-              "kneeY": round(knee_y, 4), "skirtTopY": round(skirt_top_y, 4), "drape": drape_info,
+              "joinedVerts": int(len(joined_pos)), "joinedTris": int(len(joined_tris)),
+              "kneeY": round(knee_y, 4), "hemY": round(hem_y, 4), "drape": drape_info,
               "deleted": deleted, "material": MATERIAL_NAME,
               "topMhclo": str(a.top_mhclo), "skirtMhclo": str(a.skirt_mhclo)}
-    print(f"HOSPITAL_GOWN_TWO_GARMENTS {json.dumps(report)}")
+    print(f"HOSPITAL_GOWN_ONE_SURFACE {json.dumps(report)}")
     from glb_index_io import decode
     back, back_blob = read_glb(str(a.out))
-    for want in (host["name"], skirt_name):
+    for want in (gown_name,):
         mesh = next(m for m in back["meshes"] if m.get("name") == want)
         for ai in mesh["primitives"][0]["attributes"].values():
             decode(back, back_blob, ai)
@@ -508,14 +628,15 @@ def main() -> None:
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--top-mhclo", type=Path, default=Path(LIB) / (LIBRARY["scrub_shirt"] + ".mhclo"))
     ap.add_argument("--skirt-mhclo", type=Path, default=Path(LIB) / (LIBRARY["gown"] + ".mhclo"))
-    # K1 (reviews/J1 FIX 1): both pieces carry the garment table's
-    # hospital-gown library prefix, so the table row, garment_refit ORDER
-    # ("gown") and cast_bind_check (first-party) all classify them as the
-    # gown. The skirt suffix keeps garment_slots/refit layering the skirt
-    # UNDER the top (see garment_slots and the refit sort tie-break).
-    ap.add_argument("--top-library", default="openclinxr_real_garment_hospital_gown_top",
-                    help="mesh library prefix for the top (garment-table hospital_gown row)")
-    ap.add_argument("--skirt-library", default="openclinxr_real_garment_hospital_gown_skirt")
+    # K1 (reviews/J1 FIX 1): the joined gown carries the garment table's
+    # hospital-gown library name exactly, so the table row, garment_refit
+    # ORDER ("gown", loose) and cast_bind_check (first-party by that
+    # prefix) all classify it as the gown. --skirt-library is accepted for
+    # CLI compatibility with the J1 two-piece invocation and ignored.
+    ap.add_argument("--top-library", default="openclinxr_real_garment_hospital_gown",
+                    help="mesh library name for the joined gown (garment-table hospital_gown row)")
+    ap.add_argument("--skirt-library", default=None,
+                    help="ignored (J1 two-piece compatibility); the gown is one joined surface")
     a = ap.parse_args()
     print(a.out.name, run(a))
 

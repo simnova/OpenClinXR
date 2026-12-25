@@ -87,6 +87,32 @@ class DrapeTest(unittest.TestCase):
         self.assertTrue(np.array_equal(out2[around * 3], pos[around * 3]))
 
 
+class StitchTest(unittest.TestCase):
+    """K1-1: stitching the top hem loop to the skirt top loop leaves ONE
+    surface whose only boundary loops are the top's neck and the skirt's
+    hem -- the joined hem loops are consumed, band faces outward."""
+
+    def test_stitch_consumes_both_hem_loops(self):
+        top_pos, _, _, top_tris = tube(0.18, 0.95, 1.35, rings=5, around=24)
+        skirt_pos, _, _, skirt_tris = tube(0.19, 0.45, 0.90, rings=5, around=18)
+        # tube() winds inward; real library fits wind outward -- flip to match
+        top_tris = top_tris[:, [0, 2, 1]]
+        skirt_tris = skirt_tris[:, [0, 2, 1]]
+        pos, tris = hg.stitch_gown_loops(top_pos, top_tris, skirt_pos, skirt_tris, (0.0, 0.0))
+        self.assertEqual(len(pos), len(top_pos) + len(skirt_pos))
+        self.assertGreater(len(tris), len(top_tris) + len(skirt_tris), "stitch band missing")
+        loops = hg._boundary_loops(tris)
+        self.assertEqual(len(loops), 2, f"joined surface should keep only neck + skirt hem loops, got {len(loops)}")
+        cents = sorted(float(pos[lp][:, 1].mean()) for lp in loops)
+        self.assertAlmostEqual(cents[0], 0.45, places=6)   # skirt hem
+        self.assertAlmostEqual(cents[1], 1.35, places=6)   # top neck ring
+        # every triangle faces outward (normal dot radial > 0) -- one surface, no flap
+        cen = pos[tris].mean(axis=1)
+        radial = cen.copy(); radial[:, 1] = 0.0
+        nrm = np.cross(pos[tris[:, 1]] - pos[tris[:, 0]], pos[tris[:, 2]] - pos[tris[:, 0]])
+        self.assertTrue(np.all((nrm * radial).sum(1) > 0))
+
+
 class GarmentSlotsTest(unittest.TestCase):
     """J1-2/4c (replaces the cage strip-regex pin): the gown tool classifies
     a bake's meshes into upper/lower/declared slots by garment-table tokens;
@@ -131,6 +157,17 @@ class GarmentSlotsTest(unittest.TestCase):
         all_slots = set(upper) | set(lower) | set(declared)
         for kept in (8, 9, 10, 11):
             self.assertNotIn(kept, all_slots)
+
+    def test_joined_output_sees_one_upper_no_lower(self):
+        # K1-1 shipped form: one closed surface named by the table prefix.
+        doc = {"meshes": [{"name": n} for n in (
+            "openclinxr_real_garment_hospital_gown_mpfb_person_x_mesh",
+            "mpfb_person_x_body",
+        )]}
+        upper, lower, _ = hg.garment_slots(doc)
+        self.assertEqual([doc["meshes"][i]["name"] for i in upper],
+                         ["openclinxr_real_garment_hospital_gown_mpfb_person_x_mesh"])
+        self.assertEqual(lower, [])
 
     def test_second_run_on_own_output_sees_one_upper(self):
         doc = {"meshes": [{"name": n} for n in (
