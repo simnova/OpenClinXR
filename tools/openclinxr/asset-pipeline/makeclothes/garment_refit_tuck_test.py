@@ -294,18 +294,21 @@ class CoverageHideTest(unittest.TestCase):
             [0.11, 0.025, 0.220],   # toe-front beside the tilted toe box
             [0.11, 0.045, 0.160],   # dorsum under the tilted toe box
             [0.11, 0.060, -0.020],  # dorsum under the opening
+            [0.11, 0.012, 0.262],   # toe-tip skin outside the shell, sole band
         ])
-        normals = gr.unit(np.array([[0, 0.20, 0.98], [0, 0.75, 0.66], [0.0, 1, 0]]))
+        normals = gr.unit(np.array([[0, 0.20, 0.98], [0, 0.75, 0.66], [0.0, 1, 0], [0, 0.20, 0.98]]))
         cone = gr.shoe_covers(cents, normals, cloth_p, cloth_t)
-        up_covered = gr.cloth_covers(cents, np.tile([0.0, 1, 0], (3, 1)), cloth_p, cloth_t)
+        up_covered = gr.cloth_covers(cents, np.tile([0.0, 1, 0], (4, 1)), cloth_p, cloth_t)
         self.assertTrue(cone[0], "toe-front tri is cone-covered by the tilted toe box")
         self.assertFalse(up_covered[0], "its vertical ray escapes beside the toe box (the K3 defect shape)")
         self.assertTrue(cone[1], "dorsum under the tilted toe box is cone-covered")
         self.assertFalse(cone[2], "dorsum under the opening escapes the cone")
+        self.assertFalse(cone[3], "toe-tip tri outside the shell escapes the cone (past the tip)")
         decision = gr.shoe_decision_covered(cents, normals, cloth_p, cloth_t)
         self.assertTrue(decision[0], "toe-front tri beside the toe box must stay hidden (not seen through the opening)")
         self.assertTrue(decision[1], "dorsum under the tilted toe box must stay hidden")
         self.assertFalse(decision[2], "dorsum seen through the opening must be drawn")
+        self.assertTrue(decision[3], "sole-band skin outside the shell at the toe tip must stay hidden")
 
     def test_low_shoe_mesh_names(self):
         self.assertTrue(gr.is_low_shoe_mesh("makeclothes_library_footwear_toigo_mj_cloth_shoes_mpfb_x_mesh"))

@@ -558,7 +558,35 @@ def shoe_decision_covered(cents, tri_normals, cloth_p, cloth_t):
         inside |= sel_c & (cents[:, 0] >= lo[0]) & (cents[:, 0] <= hi[0]) \
             & (cents[:, 2] >= lo[2]) & (cents[:, 2] <= hi[2])
     seen_from_above = _above_clear(cents, cloth_p, cloth_t) & (n[:, 1] > 0.5) & inside
-    return covered & ~seen_from_above
+    covered = covered & ~seen_from_above
+    # K4 toe-tip (measured on K3/K4 cloth refits): sole-band skin pressed
+    # OUTSIDE the shoe shell (signed distance > 0, nearest cloth tri not
+    # insole-classified, below the same-side rim) pokes past the toe tip
+    # outline where the coarse shell chord cuts the corner -- visible as
+    # a skin speck in front/side tiles (M67: tris at y 10-13mm, forward
+    # normals, signed-outside by 0.2-2mm after the >2mm set was hidden)
+    # even though the cone escapes past the tip. Hide those; the shoe
+    # surface behind them is what the views then show. Sole-band only
+    # (y < 30mm): rim-height heel/ankle tris also measure signed-outside
+    # against the open shell and must stay drawn, and dorsum tris measure
+    # signed-inside (nearest toe-box/insole tri faces them).
+    cloth_t = np.asarray(cloth_t)
+    shoe_n = unit(np.cross(cloth_p[cloth_t[:, 1]] - cloth_p[cloth_t[:, 0]],
+                           cloth_p[cloth_t[:, 2]] - cloth_p[cloth_t[:, 0]]))
+    shoe_c = cloth_p[cloth_t].mean(1)
+    ylo, yhi = cloth_p[:, 1].min(), cloth_p[:, 1].max()
+    insole = (shoe_n[:, 1] > 0.7) & (shoe_c[:, 1] < ylo + 0.35 * (yhi - ylo))
+    _, _, signed_d, nearest_tri, _ = near(cents, cloth_p[cloth_t])
+    below_rim = np.zeros(len(cents), bool)
+    for side in (False, True):
+        sel_p = cloth_p[:, 0] >= 0 if side else cloth_p[:, 0] < 0
+        if sel_p.sum() < 5:
+            continue
+        rim = cloth_p[sel_p][:, 1].max()
+        sel_c = (cents[:, 0] >= 0) == side if side else cents[:, 0] < 0
+        below_rim |= sel_c & (cents[:, 1] < rim)
+    toe_tip_outside = (signed_d > 0.0) & ~insole[nearest_tri] & below_rim & (cents[:, 1] < 0.03)
+    return covered | toe_tip_outside
 
 
 def hide_covered_skin(show, cents, tri_normals, cloth_p, cloth_tri, allowed):
