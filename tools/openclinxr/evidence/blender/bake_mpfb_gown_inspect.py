@@ -359,10 +359,11 @@ def _restore_unbaked_skin_texels(body):
             covered[y0 : y1 + 1, x0 : x1 + 1] |= inside
     # K1 measured on this input: pixel-centre coverage misses texels inside
     # thin leg UV islands (the restored run left mottled black streaks on
-    # the legs). Dilate coverage 2px: only black texels are ever filled, so
-    # dilation into background/other islands is harmless (and helps mip
-    # edges), while every black texel a skin triangle touches gets filled.
-    for _ in range(2):
+    # the legs; a 2px dilation left patches, 8px closed them). Only black
+    # texels are ever filled, so dilation into background/other islands is
+    # harmless (and helps mip edges), while every black texel near skin
+    # coverage gets filled.
+    for _ in range(8):
         covered = covered | _np.roll(covered, 1, 0) | _np.roll(covered, -1, 0) \
             | _np.roll(covered, 1, 1) | _np.roll(covered, -1, 1)
     black = px[:, :, :3].max(axis=2) < SKIN_HOLE_BLACK_MAXC

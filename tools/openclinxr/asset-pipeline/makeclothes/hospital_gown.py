@@ -272,26 +272,31 @@ def _boundary_loops(tris):
     edges = np.sort(edges, axis=1)
     uniq, counts = np.unique(edges, axis=0, return_counts=True)
     boundary = uniq[counts == 1]
-    nxt = {}
-    for a, b in boundary:
-        nxt.setdefault(int(a), []).append(int(b))
-        nxt.setdefault(int(b), []).append(int(a))
-    loops, seen = [], set()
-    for start in list(nxt):
-        if start in seen:
+    # Edge-based tracing (K1 measured: on F24's clipped top the boundary
+    # graph has a junction -- cut loop touching an inner-surface loop at a
+    # welded vertex -- where a vertex walk cycles forever. Consuming edges
+    # monotonically always terminates and traces through junctions.)
+    adj = {}
+    for eid, (a, b) in enumerate(boundary):
+        adj.setdefault(int(a), []).append((eid, int(b)))
+        adj.setdefault(int(b), []).append((eid, int(a)))
+    used = set()
+    loops = []
+    for eid0, (a0, b0) in enumerate(boundary):
+        if eid0 in used:
             continue
-        loop, cur, prev = [start], start, -1
-        seen.add(start)
-        while True:
-            choices = [v for v in nxt[cur] if v != prev]
-            if not choices:
+        a0, b0 = int(a0), int(b0)
+        used.add(eid0)
+        loop, cur, prev_eid = [a0], b0, eid0
+        while cur != a0:
+            nxt_e = next(((e, o) for e, o in adj[cur] if e != prev_eid and e not in used), None)
+            if nxt_e is None:
                 break
-            prev, cur = cur, choices[0]
-            if cur == start:
-                break
-            loop.append(cur)
-            seen.add(cur)
-        if len(loop) >= 3:
+            used.add(nxt_e[0])
+            prev_eid, cur = nxt_e
+            if cur != a0:
+                loop.append(cur)
+        if cur == a0 and len(loop) >= 3:
             loops.append(loop)
     return loops
 
