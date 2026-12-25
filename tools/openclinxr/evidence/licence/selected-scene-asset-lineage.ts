@@ -447,11 +447,15 @@ export const SUBCOMPONENT_CLEARANCE: readonly SubcomponentClearance[] = [
   {
     // K5: the recipe gown_fit step's joined surface (hospital_gown.py):
     // WojackOWL Scrub_Shirt outer shell over the knee-cut crudegown skirt,
-    // stitched on one outline. The mesh name carries the subject stem
-    // (..._hospital_gown_mpfb_<subject>_mesh), unlike the older first-party
-    // procedural gown shells (..._hospital_gown_mesh) below.
+    // stitched on one outline. DR1: the joined surface is an inflated
+    // roomy PATTERN of those same two garments, then cloth-draped lying
+    // by drape_garment.py (vertices move, no new garment geometry is
+    // introduced), so both credits still describe the mesh. The mesh
+    // name carries the subject stem (..._hospital_gown_mpfb_<subject>_mesh),
+    // unlike the older first-party procedural gown shells
+    // (..._hospital_gown_mesh) below.
     meshMatch: "openclinxr_real_garment_hospital_gown_mpfb_",
-    component: "Hospital gown (WojackOWL Scrub_Shirt top over Joel Palmius crudegown skirt, hospital_gown.py)",
+    component: "Hospital gown (WojackOWL Scrub_Shirt top over Joel Palmius crudegown skirt, inflated pattern cloth-draped lying, hospital_gown.py + drape_garment.py)",
     licenceRecordPath:
       "docs/openclinxr/asset-licence-records/row-16-makehuman-community-scrub-shirt-scrubshirt-mhclo-author-woja.json",
     requiredRecordPhrases: ["CC-BY", "WojackOWL", "Scrub_Shirt.mhclo"],

@@ -812,6 +812,15 @@ describe("compileRecipeGraph supplied person (G1)", () => {
     expect(gown.command.join(" ")).toContain("crudegown.mhclo");
     expect(gown.params.find((p) => p.dest === "top_mhclo")!.value).toContain("Scrub_Shirt.mhclo");
     expect(gown.params.find((p) => p.dest === "skirt_mhclo")!.value).toContain("crudegown.mhclo");
+    // DR1: the gown tool calls the generic drape step with named fabric +
+    // support surface; a renamed flag or lost bind fails here.
+    expect(gown.params.find((p) => p.dest === "fabric")!.value).toBe("cotton_gown");
+    expect(String(gown.params.find((p) => p.dest === "support_glb")!.value)).toContain("hospital-bed-sketchfab-ccby.glb");
+    expect(gown.params.find((p) => p.dest === "support_token")!.value).toBe("mattress");
+    // --fabric/--support-token equal the tool's argparse defaults, so the
+    // compiled command omits them (the params above are the pin); the
+    // non-default support path must reach the command.
+    expect(gown.command.join(" ")).toContain("--support-glb");
 
     // case_skin reads the gown GLB, never the bake directly.
     const skin = nodes.find((n) => n.stepId === "case_skin")!;

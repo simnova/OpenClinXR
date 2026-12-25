@@ -792,7 +792,7 @@ describe("Check the recipe list (F2)", () => {
     graph.nodes.push({
       nodeId: "patient_v1__gown_fit",
       stepId: "gown_fit",
-      title: "Hospital gown (fitted library cloth)",
+      title: "Hospital gown (library cloth, draped lying)",
       family: "actor" as const,
       actorId: "patient_v1",
       actorName: "Test Patient",

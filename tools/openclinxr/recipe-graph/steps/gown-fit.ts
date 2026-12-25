@@ -1,29 +1,41 @@
 import type { RecipeStepDef } from "../types.js";
 
 /**
- * K5 hospital-gown fit: the picked "Hospital gown" is built here, between
- * the bake and case_skin, by the hospital_gown.py tool (one closed draped
- * surface: the fitted scrub-shirt top's outer shell stitched to the
- * knee-cut crudegown skirt on one shared outline). This node exists only
- * when the gown is picked (compile.ts); without a gown pick the compiled
- * graph is byte-identical to the chain without it.
+ * DR1 hospital-gown fit: the picked "Hospital gown" is built here, between
+ * the bake and case_skin. This node exists only when the gown is picked
+ * (compile.ts); without a gown pick the compiled graph is byte-identical
+ * to the chain without it.
+ *
+ * The tool stays hospital_gown.py because the gown PATTERN construction
+ * is gown-specific (the fitted Scrub_Shirt top outer shell + knee-cut
+ * crudegown skirt, inflated roomy and stitched into one surface). The
+ * DRAPE itself -- posing with the product's lying pose numbers, body +
+ * mattress colliders, the Blender 5.3 cloth solve, weight transfer and
+ * inverse pose, and the refusal checks -- is the generic
+ * drape_garment.py step, which hospital_gown.py calls with the inputs
+ * bound below (fabric, support GLB + mattress mesh token). A drape
+ * refusal fails this node with the plain DRAPE_REFUSED sentence, which
+ * the recipe page shows on the Clothes row.
  *
  * The bake under this step carries crudegown (the Long dress) as its host
  * upper: a passing dress row, worn with no trousers, whose mesh slot the
  * gown tool replaces fully. The bake command therefore never carries the
- * gown token (compile.ts records the substitution); the gown itself is
- * made from the two fixed library garments below, resolved to their
- * cached .mhclo files at compile time:
+ * gown token (compile.ts records the substitution); the gown pattern
+ * itself is made from the two fixed library garments below, resolved to
+ * their cached .mhclo files at compile time:
  * - top: Scrub_Shirt (WojackOWL, "Medical Scrubs Kit", CC-BY)
  * - skirt: crudegown (Joel Palmius, CC0 by its own .mhclo header)
  */
 export const GOWN_HOST_TOP_TOKEN = "crudegown";
 export const GOWN_TOP_TOKEN = "Scrub_Shirt";
 export const GOWN_SKIRT_TOKEN = "crudegown";
+export const GOWN_FABRIC = "cotton_gown";
+export const GOWN_SUPPORT_GLB = "apps/ui-xr/public/xr-assets/medical-equipment/hospital-bed-sketchfab-ccby.glb";
+export const GOWN_SUPPORT_TOKEN = "mattress";
 
 export const gownFitStep: RecipeStepDef = {
   stepId: "gown_fit",
-  title: "Hospital gown (fitted library cloth)",
+  title: "Hospital gown (library cloth, draped lying)",
   family: "actor",
   tool: "tools/openclinxr/asset-pipeline/makeclothes/hospital_gown.py",
   runKind: "python",
@@ -33,6 +45,9 @@ export const gownFitStep: RecipeStepDef = {
     top_mhclo: { from: "const", value: GOWN_TOP_TOKEN },
     skirt_mhclo: { from: "const", value: GOWN_SKIRT_TOKEN },
     top_library: { from: "const", value: "openclinxr_real_garment_hospital_gown" },
+    fabric: { from: "const", value: GOWN_FABRIC },
+    support_glb: { from: "const", value: GOWN_SUPPORT_GLB },
+    support_token: { from: "const", value: GOWN_SUPPORT_TOKEN },
   },
   outputs: [
     { name: "glb", kind: "glb", path: "{runDir}/{stem}/gown_fit/{stem}.glb" },

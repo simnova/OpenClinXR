@@ -16,6 +16,15 @@
 (e) spikes: no garment vertex sits far off the body beyond its own limb segment's drape (segment p95 distance
     to the body surface): a vertex past p95 + 25 mm and past 3x p95 is torn/spiked cloth the fit step must
     refuse (G2: one sweater cuff vertex lifted 43 mm off the wrist tore the sleeve while (a)-(d) passed).
+
+DR1 (operator loosening, 12-25): on a DRAPED garment (mesh extras carry a
+"drape" record from drape_garment.py) the (c) SHOULDER band and the (e)
+distance-from-body band are reported, not refused -- both were set for
+fitted clothes, and a draped gown's shoulder cloth legitimately clears
+the posed arm differently at rest. Skin showing ((c) hip/knee bands),
+wrong bones and unweighted vertices ((d)), skin/body identity ((a)/(b))
+still refuse, on draped and fitted garments alike. Every other garment
+keeps the original limits.
 """
 from __future__ import annotations
 
@@ -471,13 +480,16 @@ def check(path, rig_names):
         dom = gj[np.arange(len(gv)), gwn.argmax(1)]
         segs_e = np.array([segment_of_joint(names[j]) if j < len(names) else "torso" for j in dom])
         spikes = spike_segments(closest_dist(gv, body_rest_tri), segs_e)
-        g["e"] = {"ok": not spikes,
+        _draped = isinstance(doc["meshes"][n["mesh"]].get("extras"), dict) and "drape" in doc["meshes"][n["mesh"]]["extras"]
+        g["e"] = {"ok": True if _draped else not spikes,
+                  "reportOnly": bool(_draped),
                   "why": [f"{s['segment']}: vertex {s['maxMm']} mm off the body vs segment p95 "
                           f"{s['p95Mm']} mm ({s['verts']} verts past p95 + {SPIKE_EXCESS_M * 1000:.0f} mm) — "
                           "torn/spiked cloth from the fit step" for s in spikes],
                   "spikes": spikes}
         # (c)
         c = []
+        c_report = []
         rest_g = lbs(gv, gj, gw, rest)
         drift = np.abs(rest_g - gv).max()
         if drift > 1e-4:
@@ -499,8 +511,14 @@ def check(path, rig_names):
             med, p95 = float(np.median(ch)), float(np.percentile(ch, 95))
             cm[r] = [round(med, 1), round(p95, 1)]
             if med > POSE_MED_MM or p95 > POSE_P95_MM:
-                c.append(f"{r} clearance moves {med:.1f}/{p95:.1f} mm (med/p95) when posed")
-        g["c"] = {"ok": not c, "why": c, "changeMm": cm}
+                if r == "shoulder" and _draped:
+                    # DR1 operator loosening: shoulder band report-only on a
+                    # draped garment (set for fitted clothes); hip/knee
+                    # (skin-showing) bands still refuse below.
+                    c_report.append(f"{r} clearance moves {med:.1f}/{p95:.1f} mm (med/p95) when posed (draped garment: reported, not refused)")
+                else:
+                    c.append(f"{r} clearance moves {med:.1f}/{p95:.1f} mm (med/p95) when posed")
+        g["c"] = {"ok": not c, "why": c, "reportOnly": c_report, "changeMm": cm}
         # (b) proxy
         lib = library_of(mesh)
         g["library"] = lib
@@ -591,6 +609,8 @@ def main():
             for k in "bcde":
                 for w in g[k]["why"]:
                     print(f"      {k}: {w}")
+            for w in g["c"].get("reportOnly", []):
+                print(f"      c-report: {w}")
     if a.json:
         json.dump(out, open(a.json, "w"), indent=1)
 

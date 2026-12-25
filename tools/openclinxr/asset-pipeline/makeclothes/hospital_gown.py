@@ -78,6 +78,26 @@ piece before the stitch, never across the band. (A shared-ring weld was
 tried and rejected the same day: remapping the skirt ring onto the
 coarser top ring leaves chord holes -- the welded single-edge oracle
 counted 8 boundary components on the synthetic stitch instead of 2.)
+
+DR1 (owner, 12-25): the fitted-hull shape above was stopped before its
+proof -- the foot view still showed a torn hem, skin patches and loose
+cloth between the knees, and a hem-gap number had passed on that torn
+hem. The gown is now built in two stages. This tool still makes the
+PATTERN: the same two library garments (scrub top outer shell + knee-cut
+crudegown skirt, stitched into one surface -- the licence credits of K6
+section 4 therefore still describe real geometry in the mesh), but
+INFLATED roomy and clear of the body instead of projected onto the K6
+lying hull (see `inflate_pattern_top` / `inflate_pattern_skirt`). The
+pattern construction stays here because it is gown-specific (which
+library pieces, where the hem sits, how the loops stitch); everything
+that knows about drape -- posing, colliders, the cloth solver, fabric,
+weight transfer, inverse pose, refusal checks -- lives in the generic
+`drape_garment.py` step, which this tool calls with the gown mesh name,
+the lying pose, the cotton_gown fabric, the hospital-bed support GLB and
+explicit pins (neckline loop + sleeve shoulder rings). The K6 hull
+helpers (`gown_lying_profile`, `apply_gown_drape`,
+`upper_segment_weights`, `smooth_skirt_weights`) are retained below for
+the record and their tests; the shipped path no longer calls them.
 """
 
 from __future__ import annotations
@@ -90,6 +110,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import drape_garment as dg  # noqa: E402
 from cast_bind_check import LIB, LIBRARY, node_world  # noqa: E402
 from garment_refit import Surface, near, top4  # noqa: E402
 from garment_swap import append_attr, fitted_library_mesh  # noqa: E402
@@ -675,6 +696,78 @@ def seam_blended_normals(pos, tris, top_loop, skirt_loop, axis_xz):
     return normals
 
 
+# DR1 pattern inflation amounts (garment construction, metres): the fitted
+# library pieces are pushed clear of the body so the drape solver starts
+# from a roomy sheet with no cloth-body crossings. The neckline stays
+# close (it is pinned in the drape) while the body of the gown hangs roomy.
+PATTERN_NECK_CLEARANCE_M = 0.012
+PATTERN_TORSO_CLEARANCE_M = 0.030
+PATTERN_SLEEVE_CLEARANCE_M = 0.020
+PATTERN_SKIRT_CLEARANCE_M = 0.022  # DR1 v10 foot picture: 35 mm left excess back cloth pooling between the legs; 22 mm measured next
+PATTERN_HEM_EXTENSION_M = 0.010
+
+
+def inflate_pattern_top(pos, dense, axis_xz, joint_pos, joint_names, neck_y):
+    """DR1: push the fitted top pattern roomy and clear of the body.
+
+    Torso verts move radially out from the torso axis (12 mm at the
+    neckline, tapering to 30 mm 120 mm below it); sleeve verts move out
+    from their arm segment axis by 20 mm. The blend follows each vert's
+    arm-weight share, so the shoulder junction stays continuous. Pure
+    function of its inputs; no body measurements are baked in."""
+    pos = np.asarray(pos, float)
+    dense = np.asarray(dense, float)
+    axis_xz = np.asarray(axis_xz, float)
+    rel = pos - np.array([axis_xz[0], 0.0, axis_xz[1]])
+    rad = np.hypot(rel[:, 0], rel[:, 2])
+    taper = np.clip((neck_y - pos[:, 1]) / 0.12, 0.0, 1.0)
+    mag = PATTERN_NECK_CLEARANCE_M + taper * (PATTERN_TORSO_CLEARANCE_M - PATTERN_NECK_CLEARANCE_M)
+    direction = np.zeros_like(pos)
+    ok = rad > 1e-9
+    direction[ok, 0] = rel[ok, 0] / rad[ok]
+    direction[ok, 2] = rel[ok, 2] / rad[ok]
+    torso_off = direction * mag[:, None]
+    arm_cols = [k for k, n in enumerate(joint_names)
+                if n.lower().startswith(("upperarm", "lowerarm", "hand", "finger", "thumb"))]
+    arm_w = dense[:, arm_cols].sum(1) if arm_cols else np.zeros(len(pos))
+    arm_w = np.clip(arm_w, 0.0, 1.0)
+    sleeve_off = torso_off.copy()
+    segs = []
+    for side in ("L", "R"):
+        a = joint_pos.get(f"upperarm01.{side}")
+        b = joint_pos.get(f"lowerarm01.{side}")
+        if a is not None and b is not None:
+            segs.append((np.asarray(a, float), np.asarray(b, float)))
+    if segs:
+        best_dir = np.zeros_like(pos)
+        best_dist = np.full(len(pos), np.inf)
+        for a, b in segs:
+            ab = b - a
+            tt = np.clip(((pos - a) @ ab) / max(float(ab @ ab), 1e-12), 0.0, 1.0)
+            closest = a[None, :] + tt[:, None] * ab[None, :]
+            delta = pos - closest
+            dist = np.linalg.norm(delta, axis=1)
+            better = dist < best_dist
+            dn = np.where(dist[:, None] > 1e-9, delta / np.maximum(dist[:, None], 1e-12), 0.0)
+            best_dir[better] = dn[better]
+            best_dist[better] = dist[better]
+        sleeve_off = np.where(best_dist[:, None] > 1e-9, best_dir * PATTERN_SLEEVE_CLEARANCE_M, torso_off)
+    return pos + (1 - arm_w)[:, None] * torso_off + arm_w[:, None] * sleeve_off
+
+
+def inflate_pattern_skirt(pos, axis_xz, amount=PATTERN_SKIRT_CLEARANCE_M):
+    """DR1: push the fitted skirt pattern radially roomy from the torso axis."""
+    pos = np.asarray(pos, float)
+    axis_xz = np.asarray(axis_xz, float)
+    rel = pos - np.array([axis_xz[0], 0.0, axis_xz[1]])
+    rad = np.hypot(rel[:, 0], rel[:, 2])
+    out = pos.copy()
+    ok = rad > 1e-9
+    out[ok, 0] += rel[ok, 0] / rad[ok] * amount
+    out[ok, 2] += rel[ok, 2] / rad[ok] * amount
+    return out
+
+
 def delete_meshes(doc: dict, mesh_indices: list[int]) -> dict:
     """Remove meshes and their nodes, remapping every node/mesh index.
     Refuses if a deleted node is a skin joint (it never is for garments)."""
@@ -793,6 +886,17 @@ def garment_slots(doc: dict):
 
 
 def run(a) -> dict:
+    # DR1: refuse at the START when a tool needed later is missing (K6 lost
+    # 16 minutes baking before finding OPENCLINXR_BLENDER_53 unset). The
+    # drape preflight covers Blender/support/pose source; the library
+    # .mhclo files this pattern is built from are checked here too.
+    _pre = dg.preflight(blender=getattr(a, "blender", None), pose="lying",
+                        pose_source=getattr(a, "pose_source", None),
+                        support_glb=getattr(a, "support_glb", None),
+                        fabric=getattr(a, "fabric", "cotton_gown"))
+    for _f, _what in ((a.top_mhclo, "top"), (a.skirt_mhclo, "skirt")):
+        if not Path(str(_f)).is_file():
+            raise SystemExit(f"hospital gown {_what} library file not found: {_f}")
     doc, blob = read_glb(str(a.glb))
     out = bytearray(blob)
     bodies = [m for m in doc["meshes"] if m.get("name", "").endswith("_body")]
@@ -855,92 +959,26 @@ def run(a) -> dict:
                         skirt_fit["tris"], hem_bottom_y, cut_y)
     skirt = {**skirt, "dense": skirt["weights"]}
     spos, suv, sw, stris = subdivide_once(skirt["pos"], skirt["uv"], skirt["dense"], skirt["tris"])
-    # K3 gown-walk: subdivide a second time. The crudegown skirt's back/
-    # front centreline edges are 30-75mm long even after one subdivision;
-    # a weight switch across one such edge stretches it to a visible
-    # outline step in stride (measured F41 back hem notch at f5). Halving
-    # the edges again distributes the same strain over shorter edges.
-    spos, suv, sw, stris = subdivide_once(spos, suv, sw, stris)
+    # DR1: ONE subdivision level (the K3 second level quadrupled skirt
+    # triangles and made the cloth sim too slow: F41 v1 measured 177 s of
+    # solver for a 320-frame drape). One level halves the crudegown's
+    # 30-75 mm edges to roughly 15-37 mm, fine enough to fold; the drape
+    # report carries the measured rest-edge median for the pattern.
     skirt = {"pos": spos, "uv": suv, "tris": stris, "dense": sw}
 
-    # K6: drape both pieces onto ONE shared LYING outline before any
-    # refit: this body's upper-body skin hull per height band plus
-    # directional clearance (see gown_lying_profile). Top: torso-weighted
-    # vertices only (sleeves keep their shape). Skirt: every vertex.
-    # Normals recompute welded in _write_primitive from joined positions.
-    # K6: drape every non-sleeve top vertex below the armpit -- including
-    # pelvis/upperleg-weighted hem verts the old torso-only mask left at
-    # the library shirt's flared hip hem (100+ mm off the hip sides on
-    # F41, exposed once the cone's large segment p95 shrank). Sleeves
-    # (arm-dominant weights) keep their shape.
-    arm_cols = [k for k, n in enumerate(joint_names)
-                if n.lower().startswith(("upperarm", "lowerarm", "hand", "finger", "thumb"))]
-    top_mask = top_clipped["dense"][:, arm_cols].sum(1) < 0.5 if arm_cols else np.ones(len(top_clipped["pos"]), bool)
-    skirt_mask = np.ones(len(skirt["pos"]), bool)
-    # Hull pool: torso/thigh-dominant skin, PLUS shin-inclusive skin at
-    # and below the knee. (Try 1 let bind-pose hands -- hanging at hip
-    # height, ~0.46 m from the torso axis on F41 -- inflate the hip
-    # band; try 3 excluded the patella's shin-weighted verts, and the
-    # knee intersected the hem front cloth (96 tris, measured by
-    # triangle-triangle intersection on the recipe woman); try 4
-    # included shin everywhere and spiked the shoulders. The shin can
-    # only poison bands at its own heights, so it joins the pool only
-    # at/below the knee, where the patella needs it.)
-    hull_cols = [k for k, n in enumerate(joint_names)
-                 if n.startswith(("spine", "chest", "neck", "clavicle", "pelvis", "upperleg"))]
-    arm_cols_hull = [k for k, n in enumerate(joint_names)
-                     if n.lower().startswith(("upperarm", "lowerarm", "hand", "finger", "thumb", "head"))]
-    torso_thigh = body_surface.w[:, hull_cols].sum(1) >= 0.5 if hull_cols else np.ones(len(body_surface.p), bool)
-    not_arm_head = body_surface.w[:, arm_cols_hull].sum(1) < 0.5 if arm_cols_hull else np.ones(len(body_surface.p), bool)
-    body_upper = torso_thigh | (not_arm_head & (body_surface.p[:, 1] < knee_y + 0.02))
-    profile = gown_lying_profile(body_surface.p[body_surface.one], body_upper[body_surface.one],
-                                 axis_xz, armpit_y, hem_bottom_y)
-    top_pos = apply_gown_drape(top_clipped["pos"], profile, top_mask, 0.0)
-    skirt_pos = apply_gown_drape(skirt["pos"], profile, skirt_mask, 0.0)
-    # K1-1 motion fix (measured M67 walk: swing thigh through the front
-    # panel): skirt panel vertices take torso/thigh skin weights (see
-    # upper_segment_weights), so the panel follows the thigh it covers.
-    # Blend zone at the seam (measured F24 final: full thigh weights at the
-    # seam loop let the refit check pose pull the skirt side away from the
-    # torso-weighted top loop, opening a skin gap at the waist): keep the
-    # library weights at the seam, blend to upper-segment weights over
-    # 30-100 mm below the cut.
-    upper_w = upper_segment_weights(skirt_pos, body_surface, joint_names)
-    blend_a = np.clip((cut_y - 0.03 - skirt_pos[:, 1]) / 0.07, 0.0, 1.0)[:, None]
-    skirt_dense = (1 - blend_a) * skirt["dense"] + blend_a * upper_w
-    # K3 gown-walk steps: graph-smooth the blended skirt weights (see
-    # smooth_skirt_weights), then restore the seam blend zone exactly --
-    # seam verts keep the K1 blend (library at the cut), smoothing takes
-    # over below it. Mix is by the same blend_a, so the field is
-    # continuous from the cut down.
-    skirt_smooth = smooth_skirt_weights(skirt_dense, skirt["tris"])
-    skirt_dense = (1 - blend_a) * skirt_dense + blend_a * skirt_smooth
-    # K6: the K3 pelvis centreline blend (front/back panel verts weighted
-    # to the pelvis so the panel would not tear between swinging thighs)
-    # is gone -- walking is no longer claimed for the gown, and in the
-    # lying pose the legs are straight and still, so the panel follows
-    # the smoothed thigh blend above. Its verts also read as torso-
-    # segment spikes in cast_bind_check (e): bridging the inter-leg
-    # valley puts them 45-74 mm from the nearest thigh surface (F24/M67
-    # measure) against a tight torso p95 of ~20 mm.
-    # Instead the centreline panel verts below the pelvis are pulled a
-    # little INTO the valley (toward the torso axis in plan): cloth
-    # bridging two legs sags between them rather than holding the hull
-    # chord at full front/back radius. Pull fades in below the pelvis
-    # joint and is capped well inside the inter-leg airspace.
-    rel = skirt_pos - np.array([axis_xz[0], 0.0, axis_xz[1]])
-    rad = np.maximum(np.hypot(rel[:, 0], rel[:, 2]), 1e-9)
-    pelvis_y = float(joint_pos["pelvis"][1]) if "pelvis" in joint_pos else cut_y
-    centre = np.clip(1 - np.abs(rel[:, 0]) / rad / 0.18, 0, 1)
-    valley_fade = np.clip((pelvis_y - 0.06 - skirt_pos[:, 1]) / 0.10, 0, 1)
-    pull = VALLEY_PULL_M * centre * valley_fade * blend_a[:, 0]
-    scale = np.clip((rad - pull) / rad, 0.0, 1.0)
-    skirt_pos = skirt_pos.copy()
-    skirt_pos[:, 0] = axis_xz[0] + rel[:, 0] * scale
-    skirt_pos[:, 2] = axis_xz[1] + rel[:, 2] * scale
-    # K6: smooth the seam band WITHIN each piece before stitching --
-    # smoothing across the joined band folded its sliver triangles
-    # (measured F41: 402 inward faces at the cut).
+    # DR1 pattern (no hull projection): inflate both fitted pieces roomy
+    # and clear of the body, extend the top hem loop 10 mm down so the
+    # stitch band is a real strip, smooth WITHIN each piece only (K6 seam
+    # lesson), then stitch into ONE surface. The drape step settles this
+    # sheet under gravity; its shape is not prescribed here.
+    neck_y = float(joint_y.get("neck01", armpit_y + 0.06))
+    top_pos = inflate_pattern_top(top_clipped["pos"], top_clipped["dense"], axis_xz,
+                                  joint_pos, joint_names, neck_y)
+    skirt_pos = inflate_pattern_skirt(skirt["pos"], axis_xz)
+    skirt_dense = skirt["dense"]
+    hem_loop_top = boundary_loop(top_pos, top_clipped["tris"], axis_xz, want_lowest=True)
+    top_pos = top_pos.copy()
+    top_pos[hem_loop_top, 1] -= PATTERN_HEM_EXTENSION_M
     top_pos = smooth_seam_band(top_pos, top_clipped["tris"], cut_y)
     skirt_pos = smooth_seam_band(skirt_pos, skirt["tris"], cut_y)
     joined_pos, joined_tris = stitch_gown_loops(
@@ -948,26 +986,58 @@ def run(a) -> dict:
     joined = {"pos": joined_pos,
               "uv": np.concatenate([top_clipped["uv"], skirt["uv"]]),
               "tris": joined_tris,
-              "dense": np.concatenate([top_clipped["dense"], skirt["dense"]])}
-    # K1-1 seam shading (measured F24 front line): welded normals with the
-    # stitch-loop pairs averaged, so the cut shades as one surface.
+              "dense": np.concatenate([top_clipped["dense"], skirt_dense])}
+    # K1-1 seam shading for the PATTERN file (the drape recomputes final
+    # normals from the settled shape): welded normals, stitch pairs averaged.
     top_loop_j = boundary_loop(top_pos, top_clipped["tris"], axis_xz, want_lowest=True)
     skirt_loop_j = [i + len(top_pos) for i in
                     boundary_loop(skirt_pos, skirt["tris"], axis_xz, want_lowest=False)]
     joined["normals"] = seam_blended_normals(joined_pos, joined_tris, top_loop_j, skirt_loop_j, axis_xz)
+    # DR1 drape pins (indices into the joined pattern, top piece first):
+    # the neckline loop (highest near-axis loop of the top) and each sleeve
+    # shoulder ring (arm-dominant verts within 100 mm of the shoulder
+    # joint). Cuffs and hem stay free; the shoulder rings are buried where
+    # the sleeve tubes leave the torso tube.
+    neck_loop = boundary_loop(top_pos, top_clipped["tris"], axis_xz, want_lowest=False)
+    arm_cols_pin = [k for k, n in enumerate(joint_names)
+                    if n.lower().startswith(("upperarm", "lowerarm", "hand", "finger", "thumb"))]
+    arm_w_pin = top_clipped["dense"][:, arm_cols_pin].sum(1) if arm_cols_pin else np.zeros(len(top_pos))
+    pins = list(int(v) for v in neck_loop)
+    # DR1 v2 measured: edges just below the pinned neckline stretched
+    # 1.8x as the torso cloth slid away from the single pinned ring.
+    # Pin the band within 50 mm below the neck joint too (torso verts
+    # only), so the neckline hold tapers into the falling cloth instead
+    # of ending at one ring.
+    neck_band = (top_pos[:, 1] <= neck_y + 0.02) & (top_pos[:, 1] >= neck_y - 0.05) & (arm_w_pin < 0.5)
+    pins += [int(v) for v in np.flatnonzero(neck_band)]
+    for side in ("L", "R"):
+        sj = joint_pos.get(f"upperarm01.{side}")
+        if sj is not None:
+            # DR1 (operator 12-25): least-pinned configuration that drapes
+            # well (v5 by the measurements: drape checks pass, p95 stretch
+            # 1.02x). Later pin schemes (45 mm disc, along-arm ring,
+            # graph dilation) were tried against a single-edge stretch
+            # limit the operator has since withdrawn as wrong; they are
+            # gone -- the sleeve shoulder disc (100 mm, arm-dominant
+            # verts) plus the neckline band above are the holds.
+            near_sj = np.linalg.norm(top_pos - np.asarray(sj, float)[None, :], axis=1) < 0.10
+            pins += [int(v) for v in np.flatnonzero(near_sj & (arm_w_pin >= 0.5))]
 
     material_idx = gown_material_index(doc)
-    drape_info = {"armpitY": round(armpit_y, 4), "axisXz": [round(float(v), 4) for v in axis_xz],
-                  "clearanceFrontM": LYING_CLEARANCE_FRONT_M, "clearanceSideM": LYING_CLEARANCE_SIDE_M,
-                  "clearanceBackM": LYING_CLEARANCE_BACK_M,
-                  "profileLevels": int(len(profile["levels"])),
-                  "topMovedVerts": int((top_mask & (top_pos[:, 1] < armpit_y)).sum()),
-                  "hemBottomY": round(hem_bottom_y, 4),
-                  "hemY": round(hem_y, 4)}
-    extras = {"sourceRecipe": f"{TOOL}#one-closed-surface-lying-hull",
+    pattern_info = {"armpitY": round(armpit_y, 4), "axisXz": [round(float(v), 4) for v in axis_xz],
+                    "neckY": round(neck_y, 4),
+                    "patternClearanceM": {"neck": PATTERN_NECK_CLEARANCE_M,
+                                          "torso": PATTERN_TORSO_CLEARANCE_M,
+                                          "sleeve": PATTERN_SLEEVE_CLEARANCE_M,
+                                          "skirt": PATTERN_SKIRT_CLEARANCE_M},
+                    "hemExtensionM": PATTERN_HEM_EXTENSION_M,
+                    "pinnedVerts": int(len(set(pins))),
+                    "hemBottomY": round(hem_bottom_y, 4),
+                    "hemY": round(hem_y, 4)}
+    extras = {"sourceRecipe": f"{TOOL}#one-closed-surface-inflate-then-drape_garment",
               "garmentClass": "gown", "topMhclo": Path(str(a.top_mhclo)).name,
               "skirtMhclo": Path(str(a.skirt_mhclo)).name,
-              "kneeY": round(knee_y, 4), **drape_info}
+              "kneeY": round(knee_y, 4), **pattern_info}
 
     host = doc["meshes"][upper[0]]
     if len(host["primitives"]) != 1:
@@ -989,14 +1059,33 @@ def run(a) -> dict:
         out.append(0)
     doc["buffers"][0]["byteLength"] = len(out)
     a.out.parent.mkdir(parents=True, exist_ok=True)
-    write_glb(str(a.out), doc, bytes(out))
-    report = {"mode": "one-closed-surface-lying-hull", "gown": gown_name,
+    # DR1: the joined surface above is the roomy PATTERN. Write it beside
+    # the output, then settle it with the generic drape step (lying pose
+    # from the product source, hospital-bed support plane, cotton_gown
+    # fabric, neckline+shoulder pins). A drape refusal propagates as a
+    # plain DRAPE_REFUSED line and this step fails -- the Clothes row
+    # shows it; no gown GLB is written on refusal.
+    pattern_path = a.out.with_name(a.out.name + ".pattern.glb")
+    write_glb(str(pattern_path), doc, bytes(out))
+    drape_report = dg.drape_glb(
+        glb=pattern_path, out=a.out, garment_mesh=gown_name, pose="lying",
+        fabric=getattr(a, "fabric", "cotton_gown"),
+        support_glb=getattr(a, "support_glb", None),
+        support_token=getattr(a, "support_token", "mattress"),
+        blender=getattr(a, "blender", None),
+        pose_source=getattr(a, "pose_source", None),
+        pins=sorted(set(int(v) for v in pins)),
+        work_dir=getattr(a, "work_dir", None))
+    pattern_path.unlink(missing_ok=True)
+    report = {"mode": "one-closed-surface-inflate-then-drape_garment", "gown": gown_name,
               "topVerts": int(len(top_fit["pos"])), "skirtVerts": int(len(skirt["pos"])),
               "joinedVerts": int(len(joined_pos)), "joinedTris": int(len(joined_tris)),
-              "kneeY": round(knee_y, 4), "hemY": round(hem_y, 4), "drape": drape_info,
+              "kneeY": round(knee_y, 4), "hemY": round(hem_y, 4), "pattern": pattern_info,
+              "drapeSeconds": drape_report["totalSeconds"], "drapeSimSeconds": drape_report["simSeconds"],
+              "drapeChecks": drape_report["checks"],
               "deleted": deleted, "material": MATERIAL_NAME,
               "topMhclo": str(a.top_mhclo), "skirtMhclo": str(a.skirt_mhclo)}
-    print(f"HOSPITAL_GOWN_ONE_SURFACE {json.dumps(report)}")
+    print(f"HOSPITAL_GOWN_DRAPED {json.dumps(report)}")
     from glb_index_io import decode
     back, back_blob = read_glb(str(a.out))
     for want in (gown_name,):
@@ -1023,6 +1112,16 @@ def main() -> None:
                     help="mesh library name for the joined gown (garment-table hospital_gown row)")
     ap.add_argument("--skirt-library", default=None,
                     help="ignored (J1 two-piece compatibility); the gown is one joined surface")
+    # DR1 drape inputs (generic step defaults live in drape_garment.py).
+    _repo = Path(__file__).resolve().parents[4]
+    ap.add_argument("--fabric", default="cotton_gown", choices=sorted(dg.FABRICS))
+    ap.add_argument("--support-glb", type=Path,
+                    default=_repo / "apps/ui-xr/public/xr-assets/medical-equipment/hospital-bed-sketchfab-ccby.glb")
+    ap.add_argument("--support-token", default="mattress")
+    ap.add_argument("--blender", default=None, help="Blender 5.3 binary (default: OPENCLINXR_BLENDER_53)")
+    ap.add_argument("--pose-source", type=Path, default=None,
+                    help="product supine-pose.ts (default: repo xr-pose source)")
+    ap.add_argument("--work-dir", type=Path, default=None)
     a = ap.parse_args()
     print(a.out.name, run(a))
 
