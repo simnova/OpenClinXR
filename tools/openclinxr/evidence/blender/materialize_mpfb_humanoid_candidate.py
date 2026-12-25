@@ -731,37 +731,66 @@ SKIN_MHMAT_BY_REFERENCE = {
 # hospital gown has no .mhclo: its row keys the token "hospital_gown" and its
 # geometry comes from bake_mpfb_gown_inspect.py (first-party OpenClinXR
 # procedural, licence recorded on its mesh in that step).
+# F3c-2/4: plain names say what the garment looks like (native F3b shots +
+# measured colours) and are unique per slot; the fifth field records the
+# production-route offer verdict with its reason ("pass" / "fail: <reason>").
+# A garment that fails is not offered; the recipe page reads this field.
 GARMENTS_BY_FILE = {
-    "toigo_basic_tucked_t-shirt.mhclo": ("makeclothes_library_toigo_t_shirt", "upper", "tucked", "T-shirt"),
-    "elvs_crude_t-shirt_male.mhclo": ("makeclothes_library_crude_t_shirt_male", "upper", "tucked", "T-shirt"),
-    "namuhekam_male_polo_shirt.mhclo": ("makeclothes_library_male_polo_shirt", "upper", "loose", "Polo shirt"),
-    "toigo_fisherman_sweater.mhclo": ("makeclothes_library_fisherman_sweater", "upper", "loose", "Sweater"),
-    "scrub_shirt.mhclo": ("makeclothes_library_scrub_shirt", "upper", "loose", "Scrub top"),
-    "crudegown.mhclo": ("makeclothes_library_gown", "upper", "dress", "Long dress"),
-    "crudelabcoatopen.mhclo": ("makeclothes_library_lab_coat_female", "upper", "loose", "Lab coat"),
-    "male_crude_labcoatop.mhclo": ("makeclothes_library_lab_coat", "upper", "loose", "Lab coat"),
-    "hospital_gown": ("openclinxr_real_garment_hospital_gown", "upper", "dress", "Hospital gown"),
-    "cargo_pants.mhclo": ("makeclothes_library_cargo_pants", "lower", "loose", "Cargo trousers"),
-    "toigo_wool_pants.mhclo": ("makeclothes_library_wool_pants", "lower", "loose", "Wool trousers"),
-    "elvs_jeans_bootcut.mhclo": ("makeclothes_library_bootcut_jeans_pants", "lower", "loose", "Bootcut jeans"),
-    "elvs_jeans_straight_leg.mhclo": ("makeclothes_library_straight_leg_jeans_pants", "lower", "loose", "Straight-leg jeans"),
-    "elvs_male_trouser.mhclo": ("makeclothes_library_male_trouser", "lower", "loose", "Trousers"),
-    "mindfront_male_trousers_1.mhclo": ("makeclothes_library_male_trousers_1", "lower", "loose", "Trousers"),
-    "mindfront_male_trousers_2.mhclo": ("makeclothes_library_male_trousers_2", "lower", "loose", "Trousers"),
-    "punkduck_female_tight_jeans.mhclo": ("makeclothes_library_female_tight_jeans_pants", "lower", "loose", "Tight jeans"),
-    "punkduck_male_classic_jeans.mhclo": ("makeclothes_library_classic_jeans_pants", "lower", "loose", "Classic jeans"),
-    "scrub_pants.mhclo": ("makeclothes_library_scrub_pants", "lower", "loose", "Scrub trousers"),
-    "culturalibre_male_boots.mhclo": ("makeclothes_library_footwear_culturalibre_male_boots", "shoe", "loose", "Boots"),
-    "toigo_flats.mhclo": ("makeclothes_library_footwear_toigo_flats", "shoe", "loose", "Flats"),
-    "toigo_mj_cloth_shoes.mhclo": ("makeclothes_library_footwear_toigo_mj_cloth_shoes", "shoe", "loose", "Cloth shoes"),
+    "toigo_basic_tucked_t-shirt.mhclo": ("makeclothes_library_toigo_t_shirt", "upper", "tucked", "Tucked T-shirt", "fail: production-route measurement pending (F3c-4)"),
+    "elvs_crude_t-shirt_male.mhclo": ("makeclothes_library_crude_t_shirt_male", "upper", "tucked", "Men's T-shirt", "pass"),
+    "namuhekam_male_polo_shirt.mhclo": ("makeclothes_library_male_polo_shirt", "upper", "loose", "Polo shirt", "pass"),
+    "toigo_fisherman_sweater.mhclo": ("makeclothes_library_fisherman_sweater", "upper", "loose", "Sweater", "pass"),
+    "scrub_shirt.mhclo": ("makeclothes_library_scrub_shirt", "upper", "loose", "Scrub top", "pass"),
+    "crudegown.mhclo": ("makeclothes_library_gown", "upper", "dress", "Long dress", "pass"),
+    "crudelabcoatopen.mhclo": ("makeclothes_library_lab_coat_female", "upper", "loose", "Women's lab coat", "pass: physician route wears it over a scrub top; standalone upper refuses (F3c-5)"),
+    "male_crude_labcoatop.mhclo": ("makeclothes_library_lab_coat", "upper", "loose", "Men's lab coat", "pass: physician route wears it over a scrub top; standalone upper refuses (F3c-5)"),
+    "hospital_gown": ("openclinxr_real_garment_hospital_gown", "upper", "dress", "Hospital gown", "pass"),
+    "cargo_pants.mhclo": ("makeclothes_library_cargo_pants", "lower", "loose", "Cargo trousers", "fail: production-route measurement pending (F3c-4)"),
+    "toigo_wool_pants.mhclo": ("makeclothes_library_wool_pants", "lower", "loose", "Wool trousers", "pass"),
+    "elvs_jeans_bootcut.mhclo": ("makeclothes_library_bootcut_jeans_pants", "lower", "loose", "Bootcut jeans", "pass"),
+    "elvs_jeans_straight_leg.mhclo": ("makeclothes_library_straight_leg_jeans_pants", "lower", "loose", "Straight-leg jeans", "pass"),
+    "elvs_male_trouser.mhclo": ("makeclothes_library_male_trouser", "lower", "loose", "Black belted trousers", "pass"),
+    "mindfront_male_trousers_1.mhclo": ("makeclothes_library_male_trousers_1", "lower", "loose", "Grey faded jeans", "pass"),
+    "mindfront_male_trousers_2.mhclo": ("makeclothes_library_male_trousers_2", "lower", "loose", "Black slim trousers", "pass"),
+    "punkduck_female_tight_jeans.mhclo": ("makeclothes_library_female_tight_jeans_pants", "lower", "loose", "Tight jeans", "pass"),
+    "punkduck_male_classic_jeans.mhclo": ("makeclothes_library_classic_jeans_pants", "lower", "loose", "Classic jeans", "pass"),
+    "scrub_pants.mhclo": ("makeclothes_library_scrub_pants", "lower", "loose", "Scrub trousers", "fail: production-route measurement pending (F3c-4)"),
+    "culturalibre_male_boots.mhclo": ("makeclothes_library_footwear_culturalibre_male_boots", "shoe", "loose", "Boots", "fail: production-route measurement pending (F3c-4)"),
+    "toigo_flats.mhclo": ("makeclothes_library_footwear_toigo_flats", "shoe", "loose", "Flats", "fail: production-route measurement pending (F3c-4)"),
+    "toigo_mj_cloth_shoes.mhclo": ("makeclothes_library_footwear_toigo_mj_cloth_shoes", "shoe", "loose", "Cloth shoes", "pass"),
 }
 
 
 def garment_row_for_file(name):
-    """Table row (library, slot, class, plain name) for a garment file/token, or None."""
+    """Table row (library, slot, class, plain name, offer) for a garment file/token, or None."""
     if not name:
         return None
     return GARMENTS_BY_FILE.get(pathlib.Path(str(name)).name.lower())
+
+
+def supplied_style_value(argv_value, phenotype, key):
+    """F3c-7: a supplied-route style (brow/lash) is the argv value, else the
+    phenotype's own field, else None -- never a shipped person's row (the
+    None-keyed tables refuse upstream in supplied_route_refusals)."""
+    return argv_value or (phenotype.get(key) if phenotype else None)
+
+
+def is_lab_coat_row(row):
+    """True when a garment-table row is a lab coat (either body's coat)."""
+    return bool(row) and "lab_coat" in row[0]
+
+
+def physician_coat_asset(gender_presentation):
+    """F3c-3/5: coat asset for the physician production route, by THIS body's
+    presentation. The route fits it over the clinician scrub shirt (never a
+    bare chest) in the locked white lab-coat colour. Legacy (no supplied
+    phenotype) keeps the shipped female coat byte-for-byte."""
+    g = str(gender_presentation or "").lower()
+    if "male" in g and "female" not in g:
+        return ("garments/sources/makehuman-community-crude-labcoat-male",
+                "male_crude_labcoatop.obj", "male_crude_labcoatop.mhclo")
+    return ("garments/sources/makehuman-community-crude-labcoat-female",
+            "crudelabcoatopen.obj", "crudelabcoatopen.mhclo")
 
 
 def figure_id_for_bake(output_stem, reference, supplied):
@@ -836,6 +865,15 @@ def supplied_route_refusals(*, upper_name, lower_name, shoe_name, hair_style,
         refusals.append(
             "refusing: supplied-phenotype bake carries no lower garment; pass "
             "--lower-mhclo from the person -- no default trousers will be substituted")
+    if is_lab_coat_row(upper_row):
+        # F3c-5: a lab coat is an open-front coat over a scrub top, never over
+        # a bare chest. The physician route already brings the scrub shirt
+        # below the coat (and picks the coat for this body); a lab coat as
+        # the only upper garment refuses plainly on every role.
+        refusals.append(
+            "refusing: a lab coat is worn over a scrub top, never over a bare chest; "
+            "bake with the physician role -- the coat is added over the clinician "
+            "scrub shirt (a lab coat as the only upper garment refuses)")
     return refusals
 
 
@@ -7428,8 +7466,8 @@ def main():
         _refusals = supplied_route_refusals(
             upper_name=args.upper_mhclo, lower_name=args.lower_mhclo,
             shoe_name=args.shoe_mhclo, hair_style=args.hair_style,
-            eyebrow_style=args.eyebrow_style or _SUPPLIED_PHENOTYPE.get("eyebrow_style"),
-            lash_style=args.lash_style or _SUPPLIED_PHENOTYPE.get("lash_style"),
+            eyebrow_style=supplied_style_value(args.eyebrow_style, _SUPPLIED_PHENOTYPE, "eyebrow_style"),
+            lash_style=supplied_style_value(args.lash_style, _SUPPLIED_PHENOTYPE, "lash_style"),
             clinician=_clinician_role,
         )
         if _refusals:
@@ -8833,7 +8871,7 @@ def main():
     # F3b-1: supplied route takes brow/lash ONLY from argv/phenotype (validated
     # above); the None-keyed shipped rows are unreachable there.
     if _SUPPLIED_PHENOTYPE is not None:
-        _eyebrow_style = args.eyebrow_style or _SUPPLIED_PHENOTYPE.get("eyebrow_style")
+        _eyebrow_style = supplied_style_value(args.eyebrow_style, _SUPPLIED_PHENOTYPE, "eyebrow_style")
         _actor_eyebrow_budget = DEFAULT_EYEBROW_BUDGET_TRIS
     else:
         _eyebrow_style, _actor_eyebrow_budget = EYEBROW_STYLE_AND_BUDGET_BY_REFERENCE.get(
@@ -9004,7 +9042,7 @@ def main():
     # NOT also retained — "do not do both": fitting eyelashes01 while keeping the
     # helper lashes gives an actor two sets, which the contract's clause (2) refuses.
     _eyelash_style = (
-        (args.lash_style or _SUPPLIED_PHENOTYPE.get("lash_style"))
+        supplied_style_value(args.lash_style, _SUPPLIED_PHENOTYPE, "lash_style")
         if _SUPPLIED_PHENOTYPE is not None
         else EYELASH_STYLE_BY_REFERENCE.get(
             args.reference, EYELASH_STYLE_BY_REFERENCE[None]
@@ -9129,10 +9167,18 @@ def main():
         _upper_lib_name = _upper_row[0]
         if _upper_row[2] == "dress":
             _upper_kind = "gown"
-    # F3b-4: a dress upper on the supplied route carries the legs -- no trousers
-    # under a dress. Legacy routes keep their fitted lower byte-for-byte.
-    _lower_skipped = bool(
-        _SUPPLIED_PHENOTYPE is not None and _upper_row and _upper_row[2] == "dress")
+    # F3c-5: a lab coat as the only upper garment refuses on every route --
+    # it is worn over a scrub top (the physician route brings one below it).
+    if is_lab_coat_row(_upper_row):
+        raise RuntimeError(
+            "refusing: a lab coat is worn over a scrub top, never over a bare chest; "
+            "bake with the physician role -- the coat is added over the clinician "
+            "scrub shirt (a lab coat as the only upper garment refuses)")
+    # F3b-4/F3c-8: a dress upper carries the legs -- trousers are skipped on
+    # EVERY route (the supplied route additionally refuses an explicit lower
+    # in supplied_route_refusals). No legacy bake fits a lower under a dress
+    # upper, so shipped bytes are unchanged.
+    _lower_skipped = bool(_upper_row and _upper_row[2] == "dress")
 
     pants = None
     _stem_lower = LOWER_GARMENT_BY_OUTPUT_STEM.get(pathlib.Path(args.output).stem)
@@ -9842,6 +9888,7 @@ def main():
     # the hide masks measure the geometry that SHIPS.
     from garment_coverage import (  # noqa: E402
         CLOTH_STANDOFF_M,
+        boundary_interior_count,
         build_cover_shell,
         cloth_outward_offset,
         coverage_report,
@@ -9870,29 +9917,35 @@ def main():
             garment_label="lower",
             height_axis=2,
         )
-        # Waist + ankle openings on a real trouser are boundary edges by construction.
-        # The cargo 392-tri open shell needed the edges clause; WojackOWL scrub pants
-        # and toigo_wool_pants cover at high raycast with those openings and must ship
-        # as the fitted library mesh, not a body-derived shell wearing the same name.
-        # The punkduck classic jeans join that set (pants02 CC-BY, 2614/2295, max ref
-        # 13351); wool stays listed so a wool rebake still skips the shell.
-        # Cargo is NOT in this set — do not delete its cover-shell gate.
-        _COVERING_LIBRARY_LOWER = {
-            "makeclothes_library_scrub_pants",
-            "makeclothes_library_wool_pants",
-            "makeclothes_library_classic_jeans_pants",
-            "makeclothes_library_straight_leg_jeans_pants",
-            "makeclothes_library_bootcut_jeans_pants",
-            "makeclothes_library_female_tight_jeans_pants",
-        }
+        # F3c-6: the keep/shell decision is a rule on the MESH, never a name
+        # list. A real trouser's boundary edges are its waist + ankle OPENINGS
+        # (within a rim of the band ends); the sparse 392-tri cargo fit has
+        # boundary edges from holes through the leg band itself. The old
+        # _COVERING_LIBRARY_LOWER name set lacked male_trouser/trousers_1/2,
+        # so those library lowers were deleted and replaced by a body shell
+        # keeping the garment's name (proof bake: store f3c/p6proof).
+        _boundary_interior = boundary_interior_count(
+            pants_v, pants_f, ankle_z, hem_z, height_axis=2)
+        print(f"LOWER_COVER_MESH verdict={lower_rep['verdict']} "
+              f"boundaryEdges={lower_rep['garmentBoundaryEdges']} "
+              f"boundaryInterior={_boundary_interior} lib={_lower_lib_name}")
         _sparse_open_shell = (
             lower_rep["verdict"] == "does_not_cover"
-            or (
-                lower_rep["garmentBoundaryEdges"] > 0
-                and _lower_lib_name not in _COVERING_LIBRARY_LOWER
-            )
+            or _boundary_interior > 0
         )
         if _sparse_open_shell:
+            if _SUPPLIED_PHENOTYPE is not None:
+                # F3c-6: on the supplied route no body-derived shell may carry
+                # a library garment's name -- a lower that cannot cover the
+                # legs refuses plainly instead of being silently replaced.
+                raise RuntimeError(
+                    "refusing: lower garment "
+                    f"{_lower_lib_name} cannot cover the legs on the supplied route "
+                    f"(verdict={lower_rep.get('verdict')!r} "
+                    f"boundaryInteriorEdges={_boundary_interior} "
+                    f"boundaryEdges={lower_rep.get('garmentBoundaryEdges')}); "
+                    "no body-derived shell may carry a library garment's name here "
+                    "-- choose a covering lower garment")
             if (args.reference or "") == "ed_chest_pain_spouse_adult" or pathlib.Path(
                 args.output
             ).stem in LOWER_GARMENT_BY_OUTPUT_STEM:
@@ -10068,11 +10121,17 @@ def main():
     # refs (max 13,351) are all < 13,380, so it fits the helper-stripped basemesh;
     # the open-front cut leaves the scrub shirt visible beneath.
     if (args.actor_role or "").lower() == "physician":
-        _coat_dir = pathlib.Path(
-            "garments/sources/makehuman-community-crude-labcoat-female"
-        )
-        coat_obj = provider_cache_path(_coat_dir / "crudelabcoatopen.obj")
-        coat_mhclo = provider_cache_path(_coat_dir / "crudelabcoatopen.mhclo")
+        # F3c-3/5: the coat asset follows THIS body (male body -> male coat,
+        # which declares a .mhmat that is not staged, so its material skips
+        # to the locked white lab-coat colour below -- never the green of a
+        # replaced shirt). Legacy bakes (no supplied phenotype) keep the
+        # shipped female coat byte-for-byte.
+        _coat_dir_rel, _coat_obj_name, _coat_mhclo_name = physician_coat_asset(
+            (_SUPPLIED_PHENOTYPE or {}).get("gender_presentation"))
+        _coat_dir = pathlib.Path(_coat_dir_rel)
+        coat_obj = provider_cache_path(_coat_dir / _coat_obj_name)
+        coat_mhclo = provider_cache_path(_coat_dir / _coat_mhclo_name)
+        print(f"COAT_ASSET {_coat_dir_rel}/{_coat_mhclo_name}")
         _coat_lic_ok, _coat_lic_raw = read_hair_mhclo_licence(coat_mhclo)
         if not _coat_lic_ok:
             raise RuntimeError(
