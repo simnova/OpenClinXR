@@ -436,7 +436,7 @@ def subdivide_once(pos, uv, weights, tris):
     return (np.array(new_pos), np.array(new_uv), np.array(new_w), np.array(out))
 
 
-def smooth_seam_band(pos, tris, cut_y, band_m=0.04, passes=4):
+def smooth_seam_band(pos, tris, cut_y, band_m=0.025, passes=2):
     """K1-1: laplacian-smooth only the stitch band (vertices within band_m of
     the cut plane) over the joined mesh graph, so the triangulation density
     change at the seam (dense top vs coarse skirt) shades as one surface
@@ -675,8 +675,15 @@ def run(a) -> dict:
     # K1-1 motion fix (measured M67 walk: swing thigh through the front
     # panel): skirt panel vertices take torso/thigh skin weights (see
     # upper_segment_weights), so the panel follows the thigh it covers.
+    # Blend zone at the seam (measured F24 final: full thigh weights at the
+    # seam loop let the refit check pose pull the skirt side away from the
+    # torso-weighted top loop, opening a skin gap at the waist): keep the
+    # library weights at the seam, blend to upper-segment weights over
+    # 30-100 mm below the cut.
     body_surface = Surface(doc, blob, body["primitives"], len(joints))
-    skirt = {**skirt, "dense": upper_segment_weights(skirt_pos, body_surface, joint_names)}
+    upper_w = upper_segment_weights(skirt_pos, body_surface, joint_names)
+    blend_a = np.clip((cut_y - 0.03 - skirt_pos[:, 1]) / 0.07, 0.0, 1.0)[:, None]
+    skirt = {**skirt, "dense": (1 - blend_a) * skirt["dense"] + blend_a * upper_w}
     joined_pos, joined_tris = stitch_gown_loops(
         top_pos, top_clipped["tris"], skirt_pos, skirt["tris"], axis_xz)
     joined_pos = smooth_seam_band(joined_pos, joined_tris, cut_y)

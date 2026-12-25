@@ -166,7 +166,7 @@ class SeamBandSmoothTest(unittest.TestCase):
     def test_band_only_moves(self):
         pos, _, _, tris = tube(0.18, 0.85, 1.20, rings=8, around=12)
         out = hg.smooth_seam_band(pos, tris, cut_y=1.0)
-        far = np.abs(pos[:, 1] - 1.0) >= 0.04
+        far = np.abs(pos[:, 1] - 1.0) >= 0.025
         self.assertTrue(np.array_equal(out[far], pos[far]))
         self.assertFalse(np.array_equal(out[~far], pos[~far]))
 
