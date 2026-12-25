@@ -235,6 +235,66 @@ def fixture_poses(doc, blob, skin, path, key):
     rows = actors.get(key + ".glb", [])
     if not rows:
         return []
+    return _poses_from_rows(doc, blob, skin, rows)
+
+
+def _quat_multiply(a, b):
+    """Hamilton product a*b for xyzw quaternions: R(a*b) = R(a) @ R(b)."""
+    ax, ay, az, aw = a
+    bx, by, bz, bw = b
+    return [aw * bx + ax * bw + ay * bz - az * by,
+            aw * by - ax * bz + ay * bw + az * bx,
+            aw * bz + ax * by - ay * bx + az * bw,
+            aw * bw - ax * bx - ay * by - az * bz]
+
+
+def load_neutral_poses(path):
+    """Stem-independent rest/check delta rotations (neutral-poses.json, F3b-6).
+
+    Returns {pose_name: {dot-stripped joint: delta quat}} in file order. A
+    non-unit or malformed rotation refuses plainly instead of silently
+    scaling a joint."""
+    doc = json.loads(Path(path).read_text())
+    poses = doc.get("poses") if isinstance(doc, dict) else None
+    if not isinstance(poses, dict) or not poses:
+        raise SystemExit(f"neutral poses {path} carries no poses object")
+    out = {}
+    for name, row in poses.items():
+        if not isinstance(row, dict):
+            raise SystemExit(f"neutral poses {path}: pose {name!r} is not a joint->rotation object")
+        clean = {}
+        for joint, q in row.items():
+            if not (isinstance(q, list) and len(q) == 4 and all(isinstance(v, (int, float)) for v in q)):
+                raise SystemExit(f"neutral poses {path}: {name}.{joint} is not a 4-vector rotation: {q!r}")
+            norm = float(np.linalg.norm(np.array(q, dtype=float)))
+            if abs(norm - 1.0) > 1e-3:
+                raise SystemExit(f"neutral poses {path}: {name}.{joint}={q} is not a unit quaternion (norm {norm:.4f})")
+            clean[joint.replace(".", "")] = [float(v) for v in q]
+        out[name] = clean
+    return out
+
+
+def neutral_pose_matrices(doc, blob, skin, path):
+    """Skin matrices for the neutral rest/check poses on THIS body's rig.
+
+    Deltas compose onto each joint node's rest local rotation as
+    R_rest @ R_delta (the cast_bind_check posed convention), so the rest
+    pose (identity deltas) reproduces this GLB's own rest skin matrices on
+    any body -- no shipped person's pose file is copied."""
+    by_pose = load_neutral_poses(path)
+    rows = []
+    for deltas in by_pose.values():
+        rotations = {}
+        for node in doc["nodes"]:
+            key = node.get("name", "").replace(".", "")
+            if key in deltas:
+                rest_q = node.get("rotation", [0, 0, 0, 1])
+                rotations[key] = _quat_multiply([float(v) for v in rest_q], deltas[key])
+        rows.append({"rotations": rotations})
+    return _poses_from_rows(doc, blob, skin, rows)
+
+
+def _poses_from_rows(doc, blob, skin, rows):
     parent = {}
     for i, node in enumerate(doc["nodes"]):
         for child in node.get("children", []):
@@ -785,6 +845,8 @@ def run(a) -> dict:
         poses = [np.eye(4)[None, :3].repeat(len(joints), 0)]
     if a.pose_fixture:
         poses += fixture_poses(doc, blob, doc["skins"][node["skin"]], a.pose_fixture, key)
+    if getattr(a, "neutral_poses", None):
+        poses += neutral_pose_matrices(doc, blob, doc["skins"][node["skin"]], a.neutral_poses)
     skin = Surface(doc, blob, body["primitives"], len(joints))
     foot = skin.w[:, [bool(re.match("foot|toe", doc["nodes"][j].get("name", "").lower())) for j in joints]].sum(1) > 0.5
     worn = [(m, p) for m in doc["meshes"] for p in m["primitives"]
@@ -903,6 +965,8 @@ def main() -> None:
     ap.add_argument("--library", action="append", default=[])
     ap.add_argument("--actor", help="pose key, when the file name differs from it")
     ap.add_argument("--pose-fixture", type=Path, help="local joint rotations, composed with this GLB's rest translations")
+    ap.add_argument("--neutral-poses", type=Path, default=None,
+                    help="stem-independent rest/check delta rotations (makeclothes/neutral-poses.json), composed onto this GLB's rest locals")
     ap.add_argument("--provenance", type=Path)
     ap.add_argument("--output-provenance", type=Path)
     a = ap.parse_args()
@@ -912,6 +976,8 @@ def main() -> None:
         args = ["--poses", str(a.poses)] if a.poses else []
         if a.pose_fixture:
             args += ["--pose-fixture", str(a.pose_fixture)]
+        if getattr(a, "neutral_poses", None):
+            args += ["--neutral-poses", str(a.neutral_poses)]
         args += [x for v in a.library for x in ("--library", v)] + (["--actor", a.actor] if a.actor else [])
         garment_finish.TOOL = TOOL
         write_sidecar(a.provenance, a.output_provenance or a.provenance, pre, a.out.read_bytes(), args, report["skin"])
