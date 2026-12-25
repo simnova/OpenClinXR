@@ -31,7 +31,9 @@ async function loadHumanoid(bodyGlb: string, skinShadeLoader = false): Promise<O
   const loader = skinShadeLoader
     ? createSkinShadeGLTFLoader()
     : new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const url = bodyGlb.startsWith("/") ? bodyGlb : `/${bodyGlb.replace(/^\.\//, "")}`;
+  // Repo-public paths are root-relative; an absolute http(s) URL (the recipe
+  // stills capture file server, J2-1) is used verbatim.
+  const url = bodyGlb.startsWith("/") || /^https?:\/\//i.test(bodyGlb) ? bodyGlb : `/${bodyGlb.replace(/^\.\//, "")}`;
   const gltf = await loader.loadAsync(url);
   const root = gltf.scene; rebindHeadLockedTeeth(root);
   root.name = "isolated_subject_humanoid";
