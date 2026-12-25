@@ -52,7 +52,7 @@ import {
   buildRuntimeSceneManifestEvidence as buildPackageRuntimeSceneManifestEvidence,
   formatCaseDefinedHumanoidPerformanceContractEvidence as formatPackageCaseDefinedHumanoidPerformanceContractEvidence,
   formatSceneAssetEvidenceStatus as formatPackageSceneAssetEvidenceStatus,
-  formatUnknownError as formatPackageUnknownError,
+  formatUnknownError,
   isGeneratedPlaceholderSourceForDifferentScenario as isPackageGeneratedPlaceholderSourceForDifferentScenario,
   isHumanoidMouthGazePoseReviewCaptureMode as isPackageHumanoidMouthGazePoseReviewCaptureMode,
   isPhysicsClinicalTouchCapture as isPackagePhysicsClinicalTouchCapture,
@@ -191,6 +191,7 @@ import {
   type ExamineeLocomotionEvidence,
   ensureAndPublishActorPlacementSsot,
   eventTypeForTraceTag,
+  formatConversationTurnStatePanelLines,
   formatManualEvidenceCopyStatus,
   formatStationClock,type GeneratedDriveScalarValue, 
   type HumanoidSpeechEvidence,
@@ -245,9 +246,10 @@ import {
   nextExamScenarioId as packageNextExamScenarioId,
   positiveIntegerQueryParam as packagePositiveIntegerQueryParam,
 } from "@openclinxr/xr-runtime-wiring";
-import {
+import { 
   addGeneratedHumanoidRoleContinuityWardrobeCue,
   applyCleanEncounterVisualReviewActorFraming as applyEncounterActorFraming,applyRealGarmentEvidenceSurfaces,
+  builtBundlePlay,
   applyStationContextToDocument,bootLearnerExamFormFromApi,createVirtualDeviceActorAffordance as buildVirtualDeviceActorAffordance,createExplicitLearnerCaseContext,
   deriveInteriorPreviewCamera,enableStationXrAtFullQuality,explicitScenarioIdFromSearch,installStationLayoutView, learnerRuntimeAssetBundleIdFromLocation,
   resolveHumanoidVariantOrCastPath,
@@ -390,7 +392,7 @@ import {
 } from "./capture-comparator.js";
 import { bootLearnerRuntimeFromAssembledExam, type PinnedEncounterBundleRuntimeTrace, resolveAssembledExamPinnedBundleId } from "./encounter-bundle-boot/index.js";
 import { generatedHumanoidSourceProvenance } from "./generated-humanoid-source-provenance.js";
-import { applyStationInteriorLightingForEnvironment, configureStationRendererToneMapping } from "./lighting-rig-runtime.js";
+import { applyStationInteriorLightingForEnvironment as applyLightingRigForEnvironment, configureStationRendererToneMapping } from "./lighting-rig-runtime.js";
 import {
   type PedsAdaptiveDialogueBranchResolution,
   resolvePedsAdaptiveDialogueBranch,
@@ -544,6 +546,7 @@ declare global {
       __openClinXrPedsDrive?: GeneratedRuntimeDrive;
       __openClinXrPortalTransitionEvidence?: PackagePortalTransitionEvidence;
     __openClinXrRequestLiveVoiceTurn?: typeof requestUnscriptedLiveTurn;
+    __openClinXrBuiltBundlePlay?: { kind: string; bundleIdentity?: string; reason?: string; message?: string };
    }
  }
 
@@ -1198,6 +1201,7 @@ const explicitLearnerCase = createExplicitLearnerCaseContext({
   explicitScenarioId: () => explicitScenarioIdFromSearch(window.location.search),
   runtimeContext: () => encounterRuntimeAssetBundle.sceneManifest.stationContext,
   isBundleMismatch: () => isSelectedScenarioRuntimeBundleMismatch(),
+  isBuiltBundlePlaying: () => builtBundlePlay.isPlaying(),
 });
 function stationContextForSelectedScenario() {
   return explicitLearnerCase.stationContext();
@@ -1398,10 +1402,6 @@ let lastObservedLocomotionSummary: {
   atMs: number;
 } | null = null;
 const roomEnvironmentalRealismCueIds = roomPackageEnvironmentalRealismCueIds;
-
-function formatUnknownError(error: unknown): string {
-  return formatPackageUnknownError(error);
-}
 
 recordPackageXrEntryEvidence("not_requested");
 
@@ -1653,6 +1653,7 @@ function refreshStationContextFromRuntimeBundle(): void {
     initialDialogueText,
     message: explicitLearnerCase.message(),
   });
+  builtBundlePlay.paintRefusal(document);
 }
 
 const canvas = requireElement<HTMLCanvasElement>("#station-canvas");
@@ -1997,34 +1998,12 @@ function publishConversationTurnStateEvidence(options?: {
   return evidence;
 }
 
-function formatConversationTurnStatePanelLines(
-  evidence: ConversationTurnStateEvidence | null | undefined = window.__openClinXrConversationTurnStateEvidence,
-): string[] {
-  if (!evidence) {
-    return [
-      "Turn: pending",
-      "Next speaker: pending",
-      "History coverage: 0% (domains traced, not scored)",
-      "Barge-in: idle",
-    ];
-  }
-  const covered = evidence.historyCoverage.coveredDomainIds.slice(0, 4).join(", ") || "(none)";
-  const missing = evidence.historyCoverage.missingDomainIds.slice(0, 4).join(", ") || "(none)";
-  return [
-    `Turn ${evidence.currentTurn} · next ${evidence.nextActorId ?? "n/a"} (${evidence.nextTurnReason ?? "n/a"})`,
-    `Coverage ${evidence.historyCoverage.coveragePercent}% of domains (NOT a clinical score)`,
-    `Covered: ${covered}`,
-    `Missing: ${missing}`,
-    `Barge-in: ${evidence.activeBargeIn ? "ACTIVE" : "idle"}${evidence.lastBargeInOutcome ? ` · last ${evidence.lastBargeInOutcome}` : ""}`,
-    `claimScope: ${evidence.claimScope}`,
-  ];
-}
-
 function completeTraceActionFromInput(
   tag: string,
   source: OpenClinXrTraceLatencyEvidence["source"],
   payload?: Record<string, unknown>,
 ): void {
+  if (builtBundlePlay.isRefusedForLearner()) { builtBundlePlay.paintRefusal(document); return; }
   void caseAudio.markGesture(tag);
   const traceSelectStartedAtMs = performance.now();
   const priorCompletedTraceTags = state.completedTraceTags;
@@ -2641,7 +2620,8 @@ function assetLoadingContext(): PackageAssetLoadingContext {
     recordPediatricEquipmentCue: (equipmentId, cueId, sceneObjectName) => { recordPediatricRespiratoryEquipmentCue(equipmentId, cueId, sceneObjectName); },
     addPediatricEquipmentCues: (slot, equipmentId) => { addPediatricRespiratoryEquipmentCues(slot, equipmentId); },
     sourceProvenanceForPath: (assetPath: string) => generatedHumanoidSourceProvenance(assetPath),
-    resolveCastPath: (input) => resolveHumanoidVariantOrCastPath(input),
+    resolveCastPath: (input) => builtBundlePlay.castPath(input, () => resolveHumanoidVariantOrCastPath(input)),
+    onBuiltBundleAssetFailed: (info) => builtBundlePlay.failAfterStart(document, info),
     normalizeEquipmentMount: (equipment, slot) => normalizeGltfEquipmentMount(equipment, slot),
     prepareEnvironmentShell: (environment) => prepareLoadedEnvironmentShell(environment),
     animationSlots: () => generatedHumanoidAnimationSlots,
@@ -2687,9 +2667,9 @@ function assetLoadingContext(): PackageAssetLoadingContext {
     translationBoneNames: (tracks) => animatedTranslationBoneNames(tracks as AnimationClip["tracks"]),
     plantSeatedPelvis: (humanoid, seatHeight, lift) => plantSeatedPelvisOnSeat(humanoid, seatHeight, lift),
     seatedChairHeight: () => PATIENT_CHAIR_SEAT_HEIGHT_METERS,
-    findStretcherInScene: (slot) => findProceduralStretcherInSceneOf(slot),
+    findStretcherInScene: (slot) => builtBundlePlay.findStretcher(slot, () => findProceduralStretcherInSceneOf(slot)),
     applyAndPlantSupineDeck: (humanoid, input) => { applyAndPlantSupineOnDeck(humanoid, input); },
-    stretcherDeckTopWorldY: () => STRETCHER_DECK_TOP_METERS,
+    stretcherDeckTopWorldY: (stretcher) => builtBundlePlay.deckTopY(STRETCHER_DECK_TOP_METERS, stretcher),
     humanoidDialogueDurationMs: (phonemeCount) => humanoidDialogueDurationMs(phonemeCount),
     createEmotionState: () => createHumanoidEmotionExpressionState(),
     affordanceMarker: (cueId, color) => createAffordanceMarker(cueId, color),
@@ -2896,7 +2876,7 @@ async function createStationScene(): Promise<StationSceneRuntime> {
       runtimeSceneObjectPrefix: () => runtimeSceneObjectPrefix(),
       assetLoadingContext: () => assetLoadingContext(),
       iwsdkStationSceneObjects,
-      applyStationInteriorLightingForEnvironment,
+      applyStationInteriorLightingForEnvironment: (input) => applyLightingRigForEnvironment({ ...input, ...builtBundlePlay.rigOverride() }),
       addScenarioExpectationPanel,
       onReusableExteriorAnteroom: (room) => { reusableExteriorAnteroom = room; },
       resolveEmulatorRuntimeAssetUrl,
@@ -2990,7 +2970,7 @@ async function createStationScene(): Promise<StationSceneRuntime> {
       const bundleModel = findRuntimeEquipmentAsset(encounterRuntimeAssetBundle, item.equipmentId)?.model;
       const assetId = bundleModel?.assetId ?? item.equipmentId;
       loadPackageGeneratedEquipmentIntoSceneSlot(assetLoadingContext(), slot, {
-        assetPath: `/xr-assets/medical-equipment/${item.gltfFileName}`,
+        assetPath: builtBundlePlay.equipmentPath(bundleModel, item),
         assetId,
         objectName: bundleModel ? runtimeGeneratedSceneObjectName(bundleModel) : item.equipmentId,
       });
@@ -3161,7 +3141,7 @@ async function createStationScene(): Promise<StationSceneRuntime> {
   const conversationPanel = createReadableVrTextPanel({
     name: `${runtimeSceneObjectPrefix()}.conversation-turn-state-panel`,
     title: "Conversation Tooling",
-    lines: formatConversationTurnStatePanelLines(),
+    lines: formatConversationTurnStatePanelLines(window.__openClinXrConversationTurnStateEvidence),
     widthMeters: 1.9,
     heightMeters: 0.95,
     background: "#fff0f5",
@@ -3663,7 +3643,7 @@ async function createStationScene(): Promise<StationSceneRuntime> {
       `Speech affect: ${formatHumanoidSpeechAffectEvidence(window.__openClinXrHumanoidSpeechEvidence ?? null)}`,
       `Capture: ${captureReadinessStatus}; gap ${formatTechnicalGapStatus(captureSummary)}`,
     ]);
-    conversationPanel.update(formatConversationTurnStatePanelLines());
+    conversationPanel.update(formatConversationTurnStatePanelLines(window.__openClinXrConversationTurnStateEvidence));
     if (!cleanHumanoidSourceComparatorCapture && shouldShowInSceneEvidencePanels()) {
       conversationPanel.mesh.visible = true;
     }
@@ -4369,6 +4349,7 @@ function recordPediatricRespiratoryEquipmentCue(equipmentId: string, cueId: stri
 }
 
 function resolveEmulatorRuntimeAssetUrl(asset: EncounterRuntimeAsset): string {
+  const builtUrl = builtBundlePlay.assetUrl(asset); if (builtUrl !== undefined) return builtUrl;
   if (asset.kind === "humanoid_model") {
     return resolveLocalHumanoidRuntimeAssetUrl(asset, (a) => resolveRuntimeAssetUrl(a as EncounterRuntimeAsset));
   }
@@ -4600,6 +4581,7 @@ function formatLocomotionProbeSummary(
 
 let start = performance.now();
 function tick(): void {
+  if (builtBundlePlay.isRefusedForLearner()) { requestAnimationFrame(tick); return; }
   // Deterministic capture clock: freeze the wall-clock encounter timer at 00:00
   // so DOM timer text is run-identical (PNG byte-identical, not just 3D-identical).
   const tickNow = isDeterministicCaptureClock() ? start : performance.now();
@@ -4631,7 +4613,7 @@ void updateXrStatus();
 let stationScene: StationSceneRuntime | undefined;
 void bootStationScene();
 enterXrButton.addEventListener("click", () => {
-  if (!stationScene) {
+  if (!stationScene || builtBundlePlay.isRefusedForLearner()) {
     xrStatus.textContent = "Station boot blocked";
     return;
   }
@@ -4681,7 +4663,15 @@ if (isEncounterSyncSearch(window.location.search)) void import("@openclinxr/xr-s
 }));
 async function bootStationScene(): Promise<void> {
   await explicitLearnerCase.whenResolved();
-  await initializeLearnerRuntimeAssetBundle(stationApi);
+  const builtOutcome = await builtBundlePlay.initialize({
+    apiBaseUrl: configuredApiBaseUrl, scenarioId: selectedScenarioId(), facultyPreview: builtBundlePlay.isFacultyPreview(window.location.search), authored: () => { const r = explicitLearnerCase.resolution(); return r?.kind === "resolved" && r.source === "api_authored"; }, title: () => explicitLearnerCase.resolvedTitle(),
+    scenario: () => explicitLearnerCase.scenarioForContext() as unknown as { environment?: { environmentId?: string; name?: string } } | undefined, view: () => explicitLearnerCase.stationContext(), initialDialogueText: () => initialDialogueTextForSelectedScenario(), stationId: () => selectedStationId() ?? `station_${selectedScenarioId()}`,
+    useBundle: (bundle) => useEncounterRuntimeAssetBundle(bundle, { source: "api_bundle" }), recordPhase: (phase) => recordBootPhase(phase),
+  });
+  if (builtOutcome === "refused-learner") { builtBundlePlay.paintRefusal(document); return; }
+  if (builtOutcome !== "built") {
+    await initializeLearnerRuntimeAssetBundle(stationApi);
+  }
   refreshStationContextFromRuntimeBundle();
   renderControls();
   updateReadiness();

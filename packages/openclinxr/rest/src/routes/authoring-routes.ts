@@ -8,6 +8,7 @@ import type { ApiAppVariables } from "../api-types.js";
 import { readJsonBody } from "../json-body.js";
 import { coerceAuthoredScenarioWriteAgainstStore } from "../scenario-review-promotion.js";
 import { registerScenarioProposalRoutes } from "./scenario-proposal/index.js";
+import { registerBuiltBundleRoutes } from "./built-bundle-routes.js";
 
 /**
  * Learner-address paths (U6c). `/scenarios` is also an SPA page route in the
@@ -23,6 +24,9 @@ const legacyGetAuthoredScenarioPath = "/scenarios/:scenarioId";
 export function registerAuthoringRoutes(app: Hono<{ Variables: ApiAppVariables }>, ctx: ApiAppContext): void {
   const { persistence } = ctx;
   registerScenarioProposalRoutes(app, ctx);
+  // P1: built-bundle play routes ride the authoring registration so the
+  // composition root gains no new export for them.
+  registerBuiltBundleRoutes(app, ctx);
 
   const saveAuthoredScenario = async (context: Context<{ Variables: ApiAppVariables }>) => {
     // Writing a case is author work on both addresses: a learner token may not.

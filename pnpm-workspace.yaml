@@ -61,6 +61,8 @@ overrides:
   immutable: "5.1.8"
   ip-address: "10.3.1"
   js-yaml: "4.3.2"
+  # 8.1.1 fixes GHSA-wp8c-jm64-5g84 (high); jsdom and @pmndrs/uikitml ask for older ones.
+  parse5: "8.1.1"
   postcss: "8.5.35"
   protobufjs: "8.4.1"
   qs: "6.15.2"

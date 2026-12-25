@@ -332,6 +332,13 @@ export type FacultyScenarioCase = {
   actors: Array<FacultyActorCase>;
   authoredContentIdentity?: Maybe<Scalars['String']['output']>;
   /**
+   * Identity of the complete built bundle (patient, room and hair files)
+   * currently verified for this exact case version, or null when no
+   * complete build exists. An approval records this server-resolved
+   * identity; there is no client-sent value.
+   */
+  builtBundleIdentity?: Maybe<Scalars['String']['output']>;
+  /**
    * The clinician's clinical block (U6): history, medicines, allergies, first
    * vital signs, examination findings, test results. Faculty-only — this
    * query is behind the same gate as review submission; ordinary Scenario
@@ -341,6 +348,12 @@ export type FacultyScenarioCase = {
   clinicalObjectives: Array<Scalars['String']['output']>;
   equipment: Array<Scalars['String']['output']>;
   eventSchedule: Array<FacultyScheduledEvent>;
+  /**
+   * P3: whether this exact case version carries a factory recipe (presence
+   * only, never the recipe contents). The review page reads "Not built yet"
+   * only when a recipe exists but no complete build does.
+   */
+  hasFactoryRecipe: Scalars['Boolean']['output'];
   reviewRubric: Array<FacultyRubricItem>;
   scenarioId: Scalars['ID']['output'];
   title: Scalars['String']['output'];
@@ -1345,10 +1358,12 @@ export type FacultyRubricItemResolvers<ContextType = any, ParentType extends Res
 export type FacultyScenarioCaseResolvers<ContextType = any, ParentType extends ResolversParentTypes['FacultyScenarioCase'] = ResolversParentTypes['FacultyScenarioCase']> = {
   actors?: Resolver<Array<ResolversTypes['FacultyActorCase']>, ParentType, ContextType>;
   authoredContentIdentity?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  builtBundleIdentity?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   clinical?: Resolver<Maybe<ResolversTypes['FacultyClinicalBlock']>, ParentType, ContextType>;
   clinicalObjectives?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
   equipment?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
   eventSchedule?: Resolver<Array<ResolversTypes['FacultyScheduledEvent']>, ParentType, ContextType>;
+  hasFactoryRecipe?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   reviewRubric?: Resolver<Array<ResolversTypes['FacultyRubricItem']>, ParentType, ContextType>;
   scenarioId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   title?: Resolver<ResolversTypes['String'], ParentType, ContextType>;

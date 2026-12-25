@@ -84,7 +84,8 @@ import {
   facultyDispositionStores,
   readAssembledExamFacultyDisposition,
 } from "./routes/faculty-disposition-service/index.js";
-import { authoredScenarioContentIdentity, bindScenarioReviewDecisionToAuthoredIdentity, persistAuthoredScenarioReviewPromotion } from "./scenario-review-promotion.js";
+import { authoredScenarioContentIdentity, bindBuiltBundleIdentityToReviewDecision, bindScenarioReviewDecisionToAuthoredIdentity, persistAuthoredScenarioReviewPromotion } from "./scenario-review-promotion.js";
+import { completeBundleIdentityForScenario } from "./built-bundle-resolution.js";
 
 /** Route-level helpers shared by the per-domain route modules (composition-root migration). */
 
@@ -786,12 +787,17 @@ async function findCompleteScenarioForFacultyCase(
   return scenarioBank.find((candidate) => candidate.scenarioId === scenarioId && candidate.version === version);
 }
 
-function projectFacultyScenarioCase(scenario: Scenario) {
+async function projectFacultyScenarioCase(scenario: Scenario) {
   return {
     scenarioId: scenario.scenarioId,
     version: scenario.version,
     title: scenario.title,
     authoredContentIdentity: authoredScenarioContentIdentity(scenario),
+    // P1: which verified build an approval would bind (null = none built).
+    builtBundleIdentity: (await completeBundleIdentityForScenario({ scenario })) ?? null,
+    // P3: recipe presence only (never the picks) so the review page can
+    // say "Not built yet" for a recipe case with no complete build.
+    hasFactoryRecipe: scenario.factoryRecipe !== undefined,
     clinicalObjectives: scenario.clinicalObjectives,
     equipment: [...(scenario.equipment ?? [])],
     actors: scenario.actors.map((actor) => ({
@@ -891,12 +897,17 @@ export function createAdminGraphqlRoot(
       if (!scenarios.some((scenario) => scenario.scenarioId === id && scenario.version === version)) {
         throw new Error(`Scenario not found: ${id} v${version}`);
       }
-      // An authored case exists, but no assets were prepared for it. Say so
-      // explicitly with null readiness values rather than inventing a
-      // measured-looking readiness for assets that were never prepared.
+      // P2: preparation follows the real build state — an authored case
+      // with a verified complete build is prepared (the review page names
+      // that build on the gate panel); without one it is not prepared.
+      // Say so explicitly with null readiness values rather than inventing
+      // a measured-looking readiness for assets that were never prepared.
+      const complete = await findCompleteScenarioForFacultyCase(persistence, id, version);
+      const builtIdentity =
+        complete === undefined ? undefined : await completeBundleIdentityForScenario({ scenario: complete });
       return {
         scenarioId: id,
-        preparationStatus: "not_prepared" as const,
+        preparationStatus: (builtIdentity !== undefined ? "prepared" : "not_prepared") as "prepared" | "not_prepared",
         devReady: null,
         productionReady: null,
         missingRequiredAssetIds: null,
@@ -916,7 +927,7 @@ export function createAdminGraphqlRoot(
         .filter((decision) => decision.scenarioId === String(scenarioId) && decision.version === version),
     facultyScenarioCase: async ({ scenarioId, version }) => {
       const complete = await findCompleteScenarioForFacultyCase(persistence, String(scenarioId), version);
-      return complete === undefined ? null : projectFacultyScenarioCase(complete);
+      return complete === undefined ? null : await projectFacultyScenarioCase(complete);
     },
     reviewPacket: ({ stationRunId }) => runtime.reviewPacket(String(stationRunId)),
     clinicalEventReviewSummary: async ({ stationRunId }) =>
@@ -949,6 +960,8 @@ export function createAdminGraphqlRoot(
       validateScenarioReviewDecisionInput(input);
 
       const reviewDecision = await bindScenarioReviewDecisionToAuthoredIdentity(toApiScenarioReviewDecisionRecord(input, reviewGate), scenario, persistence);
+      // P1: the server resolves and snapshots the built bundle at approval.
+      await bindBuiltBundleIdentityToReviewDecision(reviewDecision, persistence);
       const nextScenario = applyScenarioReviewDecision(scenario, reviewDecision);
       await persistence.saveScenarioReviewDecision?.(reviewDecision);
       const persisted = await persistAuthoredScenarioReviewPromotion(persistence, nextScenario);

@@ -198,10 +198,10 @@
       // (loadStrandHair, the same call generated-loaders makes for the cast):
       // the parity strandHair spec refuses the product rig, so captures that
       // need the real room load the subject first and attach strands after.
-      window.__openClinXrLoadStrandHair = async (assetPath) => {
+      window.__openClinXrLoadStrandHair = async (assetPath, options) => {
         const root = window.__openClinXrIsolatedSceneRoot;
         if (!root) throw new Error("strand hair: lab scene root not ready");
-        const ok = await loadStrandHair(root, assetPath);
+        const ok = await loadStrandHair(root, assetPath, options ?? {});
         window.__openClinXrIsolatedRenderFrame?.();
         return ok;
       };

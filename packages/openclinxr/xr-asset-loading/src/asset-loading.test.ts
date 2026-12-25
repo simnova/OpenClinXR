@@ -7,12 +7,19 @@ import { tintGeneratedMaterial } from "./material-tint.js";import { addScenarioS
 type LoadSceneSlotOptions = Parameters<typeof loadGeneratedEquipmentIntoSceneSlot>[2];
 
 const loadCallbacks: Array<(gltf: { scene: Group; animations: never[] }) => void> = [];
+const loadErrorCallbacks: Array<(error: unknown) => void> = [];
 
 vi.mock("three/addons/loaders/GLTFLoader.js", () => ({
   GLTFLoader: class {
     setMeshoptDecoder(): void {}
-    load(_url: string, onLoad: (gltf: { scene: Group; animations: never[] }) => void): void {
+    load(
+      _url: string,
+      onLoad: (gltf: { scene: Group; animations: never[] }) => void,
+      _onProgress: unknown,
+      onError?: (error: unknown) => void,
+    ): void {
       loadCallbacks.push(onLoad);
+      loadErrorCallbacks.push(onError ?? (() => undefined));
     }
   },
 }));
@@ -336,5 +343,50 @@ describe("loadGeneratedEquipmentIntoSceneSlot normalize-before-marker order", ()
     );
     expect(marker).toBeInstanceOf(Mesh);
     expect(marker?.parent).toBe(original);
+  });
+
+  it("a failed bundle equipment load stops through the built-bundle failure callback and does not restore the primitive stand-in", () => {
+    loadCallbacks.length = 0;
+    loadErrorCallbacks.length = 0;
+    const failures: Array<Record<string, unknown>> = [];
+    const ctx = stubContext({
+      onBuiltBundleAssetFailed: (info) => {
+        failures.push(info as Record<string, unknown>);
+      },
+    });
+    const sceneSlot = new Group();
+    const primitive = new Mesh(new BoxGeometry(0.4, 0.4, 0.4));
+    primitive.name = "primitive_stand_in";
+    sceneSlot.add(primitive);
+    loadGeneratedEquipmentIntoSceneSlot(ctx, sceneSlot, {
+      assetId: "built_equipment_0",
+      assetPath: "http://127.0.0.1:3100/scenarios/f4_built_case_v1/built-bundle/files/e0glb",
+      objectName: "built_equipment_0",
+    });
+    expect(loadErrorCallbacks).toHaveLength(1);
+    loadErrorCallbacks[0]?.(new Error("hash mismatch 409"));
+    expect(failures).toEqual([
+      expect.objectContaining({ kind: "equipment", equipmentId: "built_equipment_0" }),
+    ]);
+    expect(primitive.visible).toBe(false);
+  });
+
+  it("a failed shipped equipment load does not fire the built-bundle callback", () => {
+    loadCallbacks.length = 0;
+    loadErrorCallbacks.length = 0;
+    const failures: Array<Record<string, unknown>> = [];
+    const ctx = stubContext({
+      onBuiltBundleAssetFailed: (info) => {
+        failures.push(info as Record<string, unknown>);
+      },
+    });
+    const sceneSlot = new Group();
+    loadGeneratedEquipmentIntoSceneSlot(ctx, sceneSlot, {
+      assetId: "ecg_cart_equipment",
+      assetPath: "/xr-assets/medical-equipment/ecg-cart-12-lead.glb",
+      objectName: "ecg_cart",
+    });
+    loadErrorCallbacks[0]?.(new Error("missing file"));
+    expect(failures).toEqual([]);
   });
 });

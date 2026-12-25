@@ -325,6 +325,8 @@ export function createExplicitLearnerCaseContext(deps: {
   explicitScenarioId: () => string | null;
   runtimeContext: () => ExplicitCaseRuntimeContext | null | undefined;
   isBundleMismatch: () => boolean;
+  /** F4: true while the case's own built bundle is the playing bundle. */
+  isBuiltBundlePlaying?: (() => boolean) | undefined;
 }): ExplicitLearnerCaseContext {
   let current: ExplicitLearnerCaseResolution | null = null;
   let pending: Promise<ExplicitLearnerCaseResolution> | null = null;
@@ -338,6 +340,10 @@ export function createExplicitLearnerCaseContext(deps: {
       return false;
     }
     if (current?.kind === "resolved" && current.source === "api_authored") {
+      // F4: an authored case playing its OWN built bundle (person/room/hair
+      // from that bundle) is matched, not a placeholder. Without a built
+      // bundle it stays the mismatch it always was.
+      if (deps.isBuiltBundlePlaying?.() === true) return false;
       // An authored case played over the built-in room/bodies: the bundle
       // does not belong to it, whatever id was stamped on it.
       return true;

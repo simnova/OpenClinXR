@@ -54,6 +54,20 @@ export function makeSupineSupportPlanes(
     if (!back && object.userData?.["openClinXrDeckSection"] === "back") back = object;
     if (!seat && object.userData?.["openClinXrDeckSection"] === "seat") seat = object;
   });
+  // No procedural deck sections (e.g. a measured GLB stretcher slot): only
+  // the built stretcher slot (marked at mount time) recenters the flat
+  // plane at its own world position and stamped deck height — never the
+  // world origin, which would drag the body toward (0, deck, 0) during
+  // contact settling. Shipped sectionless stretchers keep the old planes.
+  const seatSectionFound = seat !== null;
+  const builtStretcherSlot = !seatSectionFound && stretcher.userData?.["openClinXrBuiltStretcherSupport"] === true;
+  if (builtStretcherSlot) {
+    const stretcherWorld = new Vector3().setFromMatrixPosition(stretcher.matrixWorld);
+    seatOrigin.x = stretcherWorld.x;
+    seatOrigin.z = stretcherWorld.z;
+    const stampedDeck = stretcher.userData?.["deckTopYMeters"];
+    if (deckTopWorldY === 0 && typeof stampedDeck === "number") seatOrigin.y = stampedDeck;
+  }
   if (seat) {
     const mesh = (seat as Object3D).children.find((child) => (child as SkinnedLike).geometry);
     if (mesh) {
@@ -68,6 +82,17 @@ export function makeSupineSupportPlanes(
   }
   const seatContains = (world: Vector3): boolean => {
     const local = world.clone().applyMatrix4(stretcherInverse);
+    if (builtStretcherSlot) {
+      // Whole-deck footprint for the built stretcher slot, bounded by the
+      // GLB mattress edges (half-width 0.36 m). The side rails stand inside
+      // those edges (inner faces at 0.33 m), so arm targeting for a built
+      // slot additionally clamps inside the rails (supine-hand-rest.ts);
+      // the footprint itself stays the mattress so bind-pose wrists just
+      // outside the rails can still be solved onto the deck.
+      return local.x >= -STRETCHER_LENGTH_METERS / 2 - 0.04
+        && local.x <= STRETCHER_LENGTH_METERS / 2 + 0.04
+        && Math.abs(local.z) <= BUILT_STRETCHER_MATTRESS_HALF_WIDTH_METERS + 0.04;
+    }
     return local.x >= -0.04
       && local.x <= STRETCHER_LENGTH_METERS / 2 + 0.04
       && Math.abs(local.z) <= STRETCHER_HALF_WIDTH_METERS + 0.04;
@@ -116,6 +141,20 @@ export type SupineSupportRegionMetric = {
 };
 
 const STRETCHER_HALF_WIDTH_METERS = 0.45;
+
+/**
+ * Rail inner faces of the measured bank stretcher GLB, from its deck centre.
+ * Derivation (P3, pinned by the-built-stretcher-keeps-both-arms-inside-the-rails.test.ts):
+ * stretcher-sketchfab-ccby.glb vertices above deck+0.05 m (deck 0.725 m,
+ * rail tops y~0.86) within the central 1.7 m of length start at
+ * |width-centre| 0.331 m; this constant rounds that measurement down to
+ * 0.33 m. The test re-measures the GLB and fails if the constant drifts
+ * more than 2 mm below (or above) the measured value.
+ */
+export const BUILT_STRETCHER_RAIL_INNER_HALF_WIDTH_METERS = 0.33;
+
+/** Mattress half-width of the same GLB (outer bounds 0.72 m across). */
+const BUILT_STRETCHER_MATTRESS_HALF_WIDTH_METERS = 0.36;
 
 function quantile(sorted: ArrayLike<number>, fraction: number): number | null {
   if (sorted.length === 0) return null;

@@ -441,3 +441,40 @@ describe("ward garment public pipeline regressions", () => {
     expect(localBytes(gown)).toEqual(baseline);
   }, 60_000);
 });
+
+describe("support planes for a stretcher without procedural deck sections (P1 built GLB slot)", () => {
+  it("anchors the flat plane at the stretcher's own world position and deck, covering the whole deck", () => {
+    const slot = new Group();
+    slot.position.set(-2.05, 0, -0.75);
+    slot.userData["openClinXrBuiltStretcherSupport"] = true;
+    const scene = new Group();
+    scene.add(slot);
+    scene.updateMatrixWorld(true);
+    const result = makeSupineSupportPlanes(slot, 0.725);
+    expect(result.pelvis.origin.x).toBeCloseTo(-2.05, 5);
+    expect(result.pelvis.origin.y).toBeCloseTo(0.725, 5);
+    expect(result.pelvis.origin.z).toBeCloseTo(-0.75, 5);
+    expect(result.pelvis.contains?.(new Vector3(-2.05, 0.725, -0.75))).toBe(true);
+    expect(result.pelvis.contains?.(new Vector3(-2.9, 0.725, -0.75))).toBe(true);
+    expect(result.pelvis.contains?.(new Vector3(0, 0.725, 0))).toBe(false);
+    expect(result.thorax.origin.x).toBeCloseTo(-2.05, 5);
+    expect(result.occiput.origin.x).toBeCloseTo(-2.05, 5);
+  });
+
+  it("a shipped sectionless stretcher (no built marker) keeps its old planes at the world origin with the seat footprint (P2)", () => {
+    const slot = new Group();
+    slot.position.set(-2.05, 0, -0.75);
+    const scene = new Group();
+    scene.add(slot);
+    scene.updateMatrixWorld(true);
+    const result = makeSupineSupportPlanes(slot, 0.725);
+    expect(result.pelvis.origin.x).toBeCloseTo(0, 5);
+    expect(result.pelvis.origin.y).toBeCloseTo(0.725, 5);
+    expect(result.pelvis.origin.z).toBeCloseTo(0, 5);
+    // Old seat footprint in slot-local space: x in [-0.04, L/2+0.04]. The
+    // point 0.95 m toward the head end of the slot is outside it, where the
+    // built whole-deck footprint would contain it.
+    expect(result.pelvis.contains?.(new Vector3(-3.0, 0.725, -0.75))).toBe(false);
+    expect(result.pelvis.contains?.(new Vector3(-2.05, 0.725, -0.75))).toBe(true);
+  });
+});

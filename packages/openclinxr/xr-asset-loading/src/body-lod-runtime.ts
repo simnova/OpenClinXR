@@ -61,6 +61,9 @@ function catalogStems(): Promise<ReadonlySet<string>> {
 }
 
 async function defaultCatalogLoader(url: string): Promise<CatalogRecord | null> {
+  // F4: a built bundle's catalog is served by URL from its own slot; the
+  // shipped stem index never gates it.
+  if (url.includes("/built-bundle/lod/")) return loadHumanoidLodCatalog(url);
   const stem = /\/lod\/([^/]+)\/manifest\.json$/u.exec(url)?.[1];
   if (!stem || !(await catalogStems()).has(stem)) return null;
   return loadHumanoidLodCatalog(url);
@@ -268,7 +271,14 @@ export function createHumanoidBodyLodRuntime(dependencies: BodyLodRuntimeDepende
   }): Record<string, BodyLodReadback> {
     const readback: Record<string, BodyLodReadback> = {};
     for (const actor of input.actors) {
-      const identity = actorCatalogIdentity(actor.root.userData["openClinXrAssetPath"]);
+      // F4: a built-bundle actor stamps its catalog URL on the root at load;
+      // that closed URL wins over the shipped stem derivation.
+      const catalogOverride = actor.root.userData["openClinXrBodyLodCatalogUrl"];
+      const identity =
+        (typeof catalogOverride === "string" && catalogOverride.length > 0
+          ? { stem: `built-bundle:${actor.actorId}`, catalogUrl: catalogOverride }
+          : null) ??
+        actorCatalogIdentity(actor.root.userData["openClinXrAssetPath"]);
       if (!identity) continue;
       let state = actors.get(actor.actorId);
       if (!state || state.root !== actor.root || state.stem !== identity.stem) {

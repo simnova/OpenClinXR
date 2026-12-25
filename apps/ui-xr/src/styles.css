@@ -37,6 +37,21 @@ button {
   display: none;
 }
 
+/* P2: a refused learner start is one centred plain page (title + message
+   only) — no stage column, no empty dark column beside the panel. */
+.station-shell.refused-learner {
+  grid-template-columns: minmax(0, 1fr);
+  place-items: start center;
+  overflow-y: auto;
+}
+
+.station-shell.refused-learner .runtime-panel {
+  width: min(640px, 100%);
+  height: auto;
+  min-height: 0;
+  border-left: none;
+}
+
 .stage {
   position: relative;
   height: 100vh;
@@ -63,7 +78,11 @@ button {
   gap: 12px;
   padding: 10px 12px;
   border: 1px solid #55606b;
-  background: #172332;
+  /* Translucent on purpose (P2): with an opaque background here, Chromium's
+     Metal compositor draws a mirrored dark bar at the top of the play view
+     (the strip's exact geometry, stage colour); measured gone at alpha
+     0.92/0.85/0.5 and present when opaque. The strip stays readable. */
+  background: rgba(23, 35, 50, 0.92);
   color: #f6f1df;
   font-size: 14px;
   overflow-wrap: anywhere;

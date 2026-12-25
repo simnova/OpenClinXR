@@ -46,6 +46,22 @@ import {
 
 export type StationActorSlotKind = EncounterRuntimeActorPlacement["slotKind"];
 
+/** F4: bundle LOD/hair slots ride the synthesized asset's provenanceRefs. */
+function builtBundleOptionsForAsset(asset: EncounterRuntimeAsset) {
+  const pick = (prefix: string) =>
+    asset.provenanceRefs.find((ref) => ref.startsWith(prefix))?.slice(prefix.length);
+  const lodCatalogUrl = pick("built-bundle-lod:");
+  const hairIndexUrl = pick("built-bundle-hair-index:");
+  const hairGroomUrl = pick("built-bundle-hair-groom:");
+  return lodCatalogUrl === undefined && hairIndexUrl === undefined && hairGroomUrl === undefined
+    ? undefined
+    : {
+        ...(lodCatalogUrl !== undefined ? { lodCatalogUrl } : {}),
+        ...(hairIndexUrl !== undefined ? { hairIndexUrl } : {}),
+        ...(hairGroomUrl !== undefined ? { hairGroomUrl } : {}),
+      };
+}
+
 /** Slot-assignment evidence shape mirrored from main.ts window evidence. */
 export type StationActorSlotAssignmentEvidence = {
   source: "window.__openClinXrActorSlotAssignment";
@@ -220,6 +236,7 @@ export function stageStationActors(ctx: StationActorStagingContext, scene: Scene
       roleTintColor: 0x8fb9aa,
       verticalOffsetMeters: patientPlacement.verticalOffsetMeters,
       posture: patientPlacement.posture ?? "standing",
+      builtBundle: builtBundleOptionsForAsset(patientRuntimeHumanoidAsset),
     });
   } else {
     patient.userData["openClinXrSlotUnfilledReason"] = "no_unique_patient_humanoid_for_station";
@@ -273,6 +290,7 @@ export function stageStationActors(ctx: StationActorStagingContext, scene: Scene
       roleTintColor: 0x5a9bd5,
       verticalOffsetMeters: nursePlacement.verticalOffsetMeters,
       posture: nursePlacement.posture ?? "standing",
+      builtBundle: builtBundleOptionsForAsset(nurseRuntimeHumanoidAsset),
     });
   } else {
     nurse.userData["openClinXrSlotUnfilledReason"] = "no_unique_clinical_humanoid_for_station";
@@ -340,6 +358,7 @@ export function stageStationActors(ctx: StationActorStagingContext, scene: Scene
       roleTintColor: 0xd5a75a,
       verticalOffsetMeters: spousePlacement.verticalOffsetMeters,
       posture: spousePlacement.posture ?? "standing",
+      builtBundle: builtBundleOptionsForAsset(spouseRuntimeHumanoidAsset),
     });
   } else {
     spouse.userData["openClinXrSlotUnfilledReason"] = "no_unique_family_humanoid_for_station";
@@ -395,6 +414,7 @@ export function stageStationActors(ctx: StationActorStagingContext, scene: Scene
       roleTintColor: 0x7c6bb5,
       verticalOffsetMeters: additionalPlacement.verticalOffsetMeters,
       posture: additionalPlacement.posture ?? "standing",
+      builtBundle: builtBundleOptionsForAsset(additionalRuntimeHumanoidAsset),
     });
   } else {
     additional.userData["openClinXrSlotUnfilledReason"] = "no_remaining_unique_humanoid_for_additional_slot";

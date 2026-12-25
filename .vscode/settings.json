@@ -31,5 +31,17 @@
   "files.watcherExclude": {
     "**/.turbo": true,
     "**/dist": true
+  },
+  "files.exclude": {
+    "**/.turbo": true,
+    "**/dist": true,
+    "**/.openclinxr": true,
+    "**/.openclinxr-local": true,
+    "**/.pnpm-store": true,
+    "**/node_modules": true,
+    "**/tmp": true,
+    "**/test-results": true,
+    "**/artifacts": true,
+    "**/output": true
   }
 }

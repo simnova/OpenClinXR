@@ -15,6 +15,9 @@ export {
   mountStationEnvironmentForRuntime,
   resolveCompiledRoomFromRuntimeEnvironment,
 } from "./compiled-room-runtime-mount.js";
+export {
+  builtBundlePlay,
+} from "./built-bundle-play.js";
 export type {
   EncounterActorFramingInput,
 } from "./encounter-actor-framing.js";

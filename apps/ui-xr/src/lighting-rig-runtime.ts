@@ -112,10 +112,11 @@ export type FetchLike = (url: string, init?: Record<string, unknown>) => Promise
 export async function loadLightingRig(
   environmentId: string,
   fetchImpl: FetchLike = fetch,
+  rigUrl?: string | undefined,
 ): Promise<LightingRig | null> {
   let response: { ok: boolean; json: () => Promise<unknown> };
   try {
-    response = await fetchImpl(resolveLightingRigPublicPath(environmentId), { cache: "no-store" });
+    response = await fetchImpl(rigUrl ?? resolveLightingRigPublicPath(environmentId), { cache: "no-store" });
   } catch {
     return null;
   }
@@ -144,8 +145,10 @@ export async function applyStationInteriorLightingForEnvironment(input: {
   keyLightName: string;
   keyCastShadow: boolean;
   fetchImpl?: FetchLike;
+  /** F4: the built bundle's own lighting rig URL (replaces the shipped rig file). */
+  rigUrl?: string | undefined;
 }): Promise<StationLightingWithRigResult> {
-  const rig = await loadLightingRig(input.environmentId, input.fetchImpl);
+  const rig = await loadLightingRig(input.environmentId, input.fetchImpl, input.rigUrl);
   if (!rig) {
     const fallback = applyStationInteriorLighting(input);
     return { ...fallback, rigApplied: false };
