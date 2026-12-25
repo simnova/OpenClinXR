@@ -22,8 +22,12 @@ import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 
+import { authoredContentIdentity } from "@openclinxr/domain";
 import type { Scenario } from "@openclinxr/shared-schemas";
-import { authoredScenarioContentIdentity } from "./scenario-review-promotion.js";
+
+// The one shared authored-content identity (scenario-review-promotion's
+// `authoredScenarioContentIdentity` wraps exactly this function).
+const authoredScenarioContentIdentity = authoredContentIdentity;
 
 export const BUILT_BUNDLE_IDENTITY_EVIDENCE_PREFIX = "builtBundleIdentity:";
 export const LEARNER_NOT_READY_MESSAGE = "This case is not ready yet. Ask your faculty.";
