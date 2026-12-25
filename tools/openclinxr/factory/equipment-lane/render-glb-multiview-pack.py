@@ -178,8 +178,45 @@ def setup_camera(center: Vector, radius: float, elev_deg: float, azim_deg: float
     return cam
 
 
+def _door_bounds() -> tuple[Vector, Vector] | None:
+    """Combined bounds of every visible mesh whose name carries the door.
+
+    The view is picked from the room GLB's own data (J2-5): door leaf/casing
+    objects by name, never literal room coordinates. Returns None when the
+    GLB holds no door-named geometry.
+    """
+    door_mins = Vector((math.inf, math.inf, math.inf))
+    door_maxs = Vector((-math.inf, -math.inf, -math.inf))
+    found = False
+    for obj in bpy.data.objects:
+        if obj.type != "MESH" or obj.hide_render:
+            continue
+        if "door" not in obj.name.lower():
+            continue
+        found = True
+        for corner in obj.bound_box:
+            world = obj.matrix_world @ Vector(corner)
+            for i in range(3):
+                door_mins[i] = min(door_mins[i], world[i])
+                door_maxs[i] = max(door_maxs[i], world[i])
+    if not found:
+        return None
+    return door_mins, door_maxs
+
+
 def setup_interior_camera(mins: Vector, maxs: Vector) -> bpy.types.Object:
-    """Camera inside the bounds near one corner, looking diagonally across (room packs, G2-3)."""
+    """Interior camera from the room's own data (J2-5).
+
+    Stands in the inset corner farthest from the door (eye height, ~62% of
+    the room height) and looks at the door centre, low enough to keep the
+    floor in frame — the learner's first view into the room, not an empty
+    corner. Rooms whose GLB holds no door keep the G2-3 diagonal corner
+    view. NOTE (J2-5, verified on ob_triage_room_v1): the room GLB holds
+    shell + door only — its exam-table/handwash "signage" nodes are empty
+    markers, so there is no bed or exam-table geometry in the file to frame;
+    furniture is composed by the app's station environment at play time,
+    which this path+view still API cannot reach (see J2 RESULT).
+    """
     cam_data = bpy.data.cameras.new("InteriorCam")
     cam_data.lens = 35
     cam_data.clip_start = 0.01
@@ -187,8 +224,40 @@ def setup_interior_camera(mins: Vector, maxs: Vector) -> bpy.types.Object:
     cam = bpy.data.objects.new("InteriorCam", cam_data)
     bpy.context.collection.objects.link(cam)
     size = maxs - mins
-    cam.location = Vector((mins.x + 0.12 * size.x, mins.y + 0.12 * size.y, mins.z + 0.55 * size.z))
-    target = Vector((mins.x + 0.62 * size.x, mins.y + 0.62 * size.y, mins.z + 0.42 * size.z))
+    door = _door_bounds()
+    if door is not None:
+        door_mins, door_maxs = door
+        door_centre = (door_mins + door_maxs) * 0.5
+        eye_z = mins.z + 0.62 * size.z
+        corners = [
+            Vector((mins.x + 0.10 * size.x, mins.y + 0.10 * size.y, eye_z)),
+            Vector((mins.x + 0.90 * size.x, mins.y + 0.10 * size.y, eye_z)),
+            Vector((mins.x + 0.10 * size.x, mins.y + 0.90 * size.y, eye_z)),
+            Vector((mins.x + 0.90 * size.x, mins.y + 0.90 * size.y, eye_z)),
+        ]
+        cam.location = max(
+            corners,
+            key=lambda c: (c.x - door_centre.x) ** 2 + (c.y - door_centre.y) ** 2,
+        )
+        target = Vector((door_centre.x, door_centre.y, mins.z + 0.40 * size.z))
+        print(json.dumps({
+            "interiorCamera": {
+                "mode": "door_framed",
+                "camera": [round(v, 3) for v in cam.location],
+                "target": [round(v, 3) for v in target],
+                "doorCentre": [round(v, 3) for v in door_centre],
+            }
+        }))
+    else:
+        cam.location = Vector((mins.x + 0.12 * size.x, mins.y + 0.12 * size.y, mins.z + 0.55 * size.z))
+        target = Vector((mins.x + 0.62 * size.x, mins.y + 0.62 * size.y, mins.z + 0.42 * size.z))
+        print(json.dumps({
+            "interiorCamera": {
+                "mode": "corner_fallback_no_door",
+                "camera": [round(v, 3) for v in cam.location],
+                "target": [round(v, 3) for v in target],
+            }
+        }))
     direction = target - cam.location
     cam.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
     bpy.context.scene.camera = cam
