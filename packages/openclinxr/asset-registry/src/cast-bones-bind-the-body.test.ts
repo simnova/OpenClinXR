@@ -148,6 +148,7 @@ type Parsed = {
   rest: Mat[];
   worlds: Mat[];
   bodyPos: Vec[];
+  bodyTris: number[];
   bodyJoints: number[][];
   bodyWeights: number[][];
   garments: Array<{ mesh: string; pos: Vec[]; joints: number[][]; weights: number[][] }>;
@@ -178,20 +179,28 @@ function parsed(path: string): Parsed {
   const ibm = rows(skin.inverseBindMatrices).map(ibmOf);
   const rest = joints.map((j, k) => mul(worlds[j]!, ibm[k]!));
   const used = new Set<number>();
-  const take = (meshIdx: number): { pos: Vec[]; joints: number[][]; weights: number[][] } => {
+  const take = (meshIdx: number): { pos: Vec[]; indices: number[]; joints: number[][]; weights: number[][] } => {
     const pos: Vec[] = [];
+    const indices: number[] = [];
     const jj: number[][] = [];
     const ww: number[][] = [];
     for (const p of gltf.meshes[meshIdx]?.primitives ?? []) {
+      const offset = pos.length;
+      const count = gltf.accessors[p.attributes["POSITION"] as number]?.count ?? 0;
       pos.push(...(rows(p.attributes["POSITION"] as number) as Vec[]));
+      if (p.indices !== undefined) {
+        for (const row of rows(p.indices)) for (const v of row) indices.push(offset + Math.floor(v));
+      } else {
+        for (let i = 0; i + 2 < count; i += 3) indices.push(offset + i, offset + i + 1, offset + i + 2);
+      }
       const j = p.attributes["JOINTS_0"] !== undefined ? rows(p.attributes["JOINTS_0"]) : [];
       const w = p.attributes["WEIGHTS_0"] !== undefined ? rows(p.attributes["WEIGHTS_0"]) : [];
-      for (let i = 0; i < (gltf.accessors[p.attributes["POSITION"] as number]?.count ?? 0); i++) {
+      for (let i = 0; i < count; i++) {
         jj.push((j[i] ?? [0, 0, 0, 0]).map(Math.floor));
         ww.push(w[i] ?? [0, 0, 0, 0]);
       }
     }
-    return { pos, joints: jj, weights: ww };
+    return { pos, indices, joints: jj, weights: ww };
   };
   const body = take(gltf.nodes[bodyNode]?.mesh as number);
   for (const n of gltf.nodes) {
@@ -213,7 +222,7 @@ function parsed(path: string): Parsed {
   });
   const out: Parsed = {
     gltf, bodyNode, bodySkin, joints, names, ibm, rest, worlds,
-    bodyPos: body.pos, bodyJoints: body.joints, bodyWeights: body.weights,
+    bodyPos: body.pos, bodyTris: body.indices, bodyJoints: body.joints, bodyWeights: body.weights,
     garments, used,
   };
   cache.set(path, out);
@@ -330,12 +339,156 @@ function makeNear(bodyPos: Vec[]) {
   };
 }
 
+/** Exact closest-point distance from p to triangle abc (Ericson's algorithm). */
+function pointTriangleDistance(p: Vec, a: Vec, b: Vec, c: Vec): number {
+  const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as Vec;
+  const ac = [c[0] - a[0], c[1] - a[1], c[2] - a[2]] as Vec;
+  const ap = [p[0] - a[0], p[1] - a[1], p[2] - a[2]] as Vec;
+  const d1 = ab[0] * ap[0] + ab[1] * ap[1] + ab[2] * ap[2];
+  const d2 = ac[0] * ap[0] + ac[1] * ap[1] + ac[2] * ap[2];
+  let q: Vec;
+  if (d1 <= 0 && d2 <= 0) {
+    q = a;
+  } else {
+    const bp = [p[0] - b[0], p[1] - b[1], p[2] - b[2]] as Vec;
+    const d3 = ab[0] * bp[0] + ab[1] * bp[1] + ab[2] * bp[2];
+    const d4 = ac[0] * bp[0] + ac[1] * bp[1] + ac[2] * bp[2];
+    if (d3 >= 0 && d4 <= d3) {
+      q = b;
+    } else {
+      const vc = d1 * d4 - d3 * d2;
+      if (vc <= 0 && d1 >= 0 && d3 <= 0) {
+        const v = d1 / (d1 - d3);
+        q = [a[0] + v * ab[0], a[1] + v * ab[1], a[2] + v * ab[2]];
+      } else {
+        const cp = [p[0] - c[0], p[1] - c[1], p[2] - c[2]] as Vec;
+        const d5 = ab[0] * cp[0] + ab[1] * cp[1] + ab[2] * cp[2];
+        const d6 = ac[0] * cp[0] + ac[1] * cp[1] + ac[2] * cp[2];
+        if (d6 >= 0 && d5 <= d6) {
+          q = c;
+        } else {
+          const vb = d5 * d2 - d1 * d6;
+          if (vb <= 0 && d2 >= 0 && d6 <= 0) {
+            const w = d2 / (d2 - d6);
+            q = [a[0] + w * ac[0], a[1] + w * ac[1], a[2] + w * ac[2]];
+          } else {
+            const va = d3 * d6 - d5 * d4;
+            if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) {
+              const w = (d4 - d3) / ((d4 - d3) + (d5 - d6));
+              q = [b[0] + w * (c[0] - b[0]), b[1] + w * (c[1] - b[1]), b[2] + w * (c[2] - b[2])];
+            } else {
+              const denom = 1 / (va + vb + vc);
+              const v = vb * denom;
+              const w = vc * denom;
+              q = [a[0] + ab[0] * v + ac[0] * w, a[1] + ab[1] * v + ac[1] * w, a[2] + ab[2] * v + ac[2] * w];
+            }
+          }
+        }
+      }
+    }
+  }
+  return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+}
+
+/**
+ * Exact distance to a triangle surface (metres), J1-5: the same measure as
+ * cast_bind_check.py (e) `closest_dist`, not distance to the nearest vertex.
+ * A BVH over triangle AABBs prunes branches that cannot beat the best hit.
+ */
+function makeSurfaceDistance(tris: Vec[][]): (p: Vec) => number {
+  const n = tris.length;
+  const flat = new Float64Array(n * 9);
+  tris.forEach((t, i) => {
+    for (let k = 0; k < 3; k++) {
+      flat[i * 9 + k * 3] = t[k]![0];
+      flat[i * 9 + k * 3 + 1] = t[k]![1];
+      flat[i * 9 + k * 3 + 2] = t[k]![2];
+    }
+  });
+  const order = Array.from({ length: n }, (_v, i) => i);
+  type Node = { left: number; right: number; start: number; count: number; min: Vec; max: Vec };
+  const nodes: Node[] = [];
+  const centroid = (i: number, axis: number): number =>
+    (flat[i * 9 + axis]! + flat[i * 9 + 3 + axis]! + flat[i * 9 + 6 + axis]!) / 3;
+  const build = (start: number, count: number, depth: number): number => {
+    const min: Vec = [Infinity, Infinity, Infinity];
+    const max: Vec = [-Infinity, -Infinity, -Infinity];
+    for (let s = start; s < start + count; s++) {
+      const i = order[s]!;
+      for (let k = 0; k < 9; k++) {
+        const axis = k % 3;
+        const v = flat[i * 9 + k]!;
+        if (v < min[axis]!) min[axis] = v;
+        if (v > max[axis]!) max[axis] = v;
+      }
+    }
+    const at = nodes.length;
+    nodes.push({ left: -1, right: -1, start, count, min, max });
+    if (count <= 8) return at;
+    const axis = depth % 3;
+    const mid = start + (count >> 1);
+    const slice = order.slice(start, start + count).sort((x, y) => centroid(x, axis) - centroid(y, axis) || x - y);
+    order.splice(start, count, ...slice);
+    nodes[at]!.left = build(start, mid - start, depth + 1);
+    nodes[at]!.right = build(mid, start + count - mid, depth + 1);
+    nodes[at]!.count = 0;
+    return at;
+  };
+  if (n > 0) build(0, n, 0);
+  const boxDist2 = (node: Node, p: Vec): number => {
+    let sum = 0;
+    for (let axis = 0; axis < 3; axis++) {
+      const delta = p[axis]! < node.min[axis]! ? node.min[axis]! - p[axis]! : p[axis]! > node.max[axis]! ? p[axis]! - node.max[axis]! : 0;
+      sum += delta * delta;
+    }
+    return sum;
+  };
+  return (p: Vec): number => {
+    let best2 = Infinity;
+    const stack = nodes.length ? [0] : [];
+    while (stack.length) {
+      const at = stack.pop()!;
+      const node = nodes[at]!;
+      if (boxDist2(node, p) >= best2) continue;
+      if (node.left < 0) {
+        for (let s = node.start; s < node.start + node.count; s++) {
+          const i = order[s]!;
+          const o = i * 9;
+          const d = pointTriangleDistance(
+            p,
+            [flat[o]!, flat[o + 1]!, flat[o + 2]!],
+            [flat[o + 3]!, flat[o + 4]!, flat[o + 5]!],
+            [flat[o + 6]!, flat[o + 7]!, flat[o + 8]!],
+          );
+          if (d * d < best2) best2 = d * d;
+        }
+      } else {
+        stack.push(node.left, node.right);
+      }
+    }
+    return Math.sqrt(best2);
+  };
+}
+
 const files = [
   ...readdirSync(DIR).filter((f) => /^mpfb-.*\.glb$/.test(f)).map((f) => join(DIR, f)),
   ...(existsSync(MOTION_BIND) && !process.env["OPENCLINXR_CAST_DIR"] ? [MOTION_BIND] : []),
 ];
 
 describe("cast bones bind the body", () => {
+  it("E1 surface distance measures to the triangle, not the nearest vertex", () => {
+    // J1-5 (reviews/G2): cast_bind_check.py (e) measures garment vertices to
+    // the body SURFACE. A point 2 mm off the middle of a large triangle and
+    // ~50 mm from the nearest corner must read 2 mm, not ~50 mm.
+    const tri = [[-0.05, 0, 0], [0.05, 0, 0], [0, 0.08, 0]] as Vec[];
+    const surface = makeSurfaceDistance([tri]);
+    expect(surface([0, 0.02, 0.002])).toBeCloseTo(0.002, 6);
+    expect(surface([0, 0.02, 0.05])).toBeCloseTo(0.05, 6);
+    // a point past an edge measures to that edge's closest point (here the
+    // corner itself, since the projection falls outside the segment)
+    expect(surface([0.09, 0.01, 0])).toBeCloseTo(Math.hypot(0.04, 0.01), 6);
+  });
+
   it("D1 nearest-body search matches brute-force results and tie order", () => {
     const points = [
       ...Array.from({ length: NEAR_K + 1 }, () => [0, 0, 0] as Vec),
@@ -471,18 +624,17 @@ describe("cast bones bind the body", () => {
 
     it(`E1 ${base} no garment vertex spikes off the body beyond its segment drape`, () => {
       // G2-4 port of cast_bind_check.py (e): per dominant-joint segment, the
-      // farthest garment vertex (nearest welded body vertex distance here;
-      // the Python check measures to the body surface) must stay within the
-      // segment p95 + 25 mm and 3x p95. The G2 torn sweater cuff sat at
-      // 48.5 mm vs a 12.0 mm forearm p95 while (a)-(d) passed.
+      // farthest garment vertex measured to the body SURFACE (J1-5: the same
+      // measure as the Python check, previously nearest welded vertex, which
+      // over-read on large triangles) must stay within the segment p95 + 25 mm
+      // and 3x p95. The G2 torn sweater cuff sat at 48.5 mm vs a 12.0 mm
+      // forearm p95 while (a)-(d) passed.
       const p = parsed(file);
-      const welded = new Map<string, (typeof p.bodyPos)[number]>();
-      p.bodyPos.forEach((v) => {
-        const k = [0, 1, 2].map((a) => Math.round((v[a] as number) * 1e6)).join();
-        if (!welded.has(k)) welded.set(k, v);
-      });
-      const points = [...welded.values()];
-      const near = makeNear(points);
+      const tris: Vec[][] = [];
+      for (let i = 0; i + 2 < p.bodyTris.length; i += 3) {
+        tris.push([p.bodyPos[p.bodyTris[i]!]!, p.bodyPos[p.bodyTris[i + 1]!]!, p.bodyPos[p.bodyTris[i + 2]!]!]);
+      }
+      const surfaceDist = makeSurfaceDistance(tris);
       const segmentOf = (name: string): string => {
         const low = name.toLowerCase();
         const kind = /upperarm/.test(low)
@@ -503,8 +655,7 @@ describe("cast bones bind the body", () => {
           const domSlot = w.indexOf(Math.max(w[0]!, w[1]!, w[2]!, w[3]!));
           const jointName = p.names[Math.floor(g.joints[i]![domSlot]!)] ?? "";
           const seg = `${g.mesh} ${segmentOf(jointName)}`;
-          const at = points[near(v)[0]!]!;
-          const d = Math.hypot(v[0] - at[0], v[1] - at[1], v[2] - at[2]) * 1000;
+          const d = surfaceDist(v) * 1000;
           const list = bySegment.get(seg) ?? [];
           list.push(d);
           bySegment.set(seg, list);
