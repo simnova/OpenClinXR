@@ -95,6 +95,10 @@ export function garmentOfferable(token: string): boolean {
  * schema in shared-schemas; the same supine set
  * `postureForSupportSurface` in asset-registry maps to "supine":
  * stretcher, bed, exam_table) -- no second room list is invented here.
+ * K5: asset-registry's export ceiling (160) does not admit exporting
+ * postureForSupportSurface for this consumer, so the set stays private
+ * here and garment-table.test.ts pins it to postureForSupportSurface's
+ * answer for every schema support surface.
  */
 export const HOSPITAL_GOWN_TOKEN = "hospital_gown";
 

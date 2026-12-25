@@ -106,8 +106,9 @@ export const GARMENT_LABELS: Record<string, string> = {
   Scrub_Pants: "Scrub trousers",
   Scrub_Shirt: "Scrub top",
   // G1: crudegown's plain name in GARMENTS_BY_FILE is "Long dress" (the
-  // real hospital gown is a different, first-party garment).
+  // real hospital gown is built by the gown fit step from library cloth).
   crudegown: "Long dress",
+  hospital_gown: "Hospital gown",
   crudelabcoatopen: "Lab coat",
   male_crude_labcoatop: "Lab coat",
   culturalibre_male_boots: "Boots",
@@ -1213,7 +1214,7 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
 
       <Row
         title="Clothes"
-        status={statusFor(["garment_refit"])}
+        status={statusFor(["gown_fit", "garment_refit"])}
         picture={pictureFor(actorIds.flatMap((actorId) => [nodeOf(graph, actorId, "garment_refit")].filter((n): n is RecipeNode => n !== undefined)))}
       >
         {actorIds.map((actorId) => {

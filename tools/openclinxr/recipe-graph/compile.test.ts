@@ -770,6 +770,85 @@ describe("compileRecipeGraph supplied person (G1)", () => {
     })).rejects.toThrow(/sits on a chair/);
   });
 
+  it("K5: a picked hospital gown builds through gown_fit; the bake carries the host dress, never the gown token", { timeout: 120000 }, async () => {
+    const scenario = g1Scenario([
+      { targetId: G1_ACTOR, stepId: "mpfb_bake", param: "upper_mhclo", value: "hospital_gown", source: "person", kept: true },
+      { targetId: G1_ACTOR, stepId: "mpfb_bake", param: "shoe_mhclo", value: "toigo_mj_cloth_shoes", source: "person", kept: true },
+    ]);
+    ((scenario["actors"] as Array<Record<string, unknown>>)[0] as Record<string, unknown>)["placement"] = { supportSurface: "stretcher" };
+    const runDir = mkdtempSync(join(tmpdir(), "rg-k5-gown-"));
+    const graph = await compileRecipeGraph(G1_ID, { runDir, scenario });
+    const nodes = graph.nodes.filter((n) => n.actorId === G1_ACTOR);
+    expect(nodes.map((n) => n.stepId)).toEqual([
+      "anny_guide",
+      "mpfb_bake",
+      "gown_fit",
+      "case_skin",
+      "garment_refit",
+      "teeth_swap",
+      "eye_texture",
+      "strand_hair",
+      "cast_bind_check",
+      "humanoid_lod",
+    ]);
+
+    const bake = nodes.find((n) => n.stepId === "mpfb_bake")!;
+    // The bake command never contains the gown token: it carries the fixed
+    // host dress (crudegown), no trousers, and the shoe stays.
+    expect(bake.command.join(" ")).not.toContain("hospital_gown");
+    expect(bake.command.join(" ")).toContain("crudegown.mhclo");
+    expect(bake.command).not.toContain("--lower-mhclo");
+    expect(bake.command).toContain("--shoe-mhclo");
+    // The view still shows the pick, so the page reads "Hospital gown".
+    const upper = bake.params.find((p) => p.dest === "upper_mhclo")!;
+    expect(upper.value).toBe("hospital_gown");
+    expect(upper.origin).toBe("override");
+    expect(upper.choiceLabels?.["hospital_gown"]).toBe("Hospital gown");
+
+    const gown = nodes.find((n) => n.stepId === "gown_fit")!;
+    expect(gown.tool).toBe("tools/openclinxr/asset-pipeline/makeclothes/hospital_gown.py");
+    expect(gown.command.join(" ")).toContain("Scrub_Shirt.mhclo");
+    expect(gown.command.join(" ")).toContain("crudegown.mhclo");
+    expect(gown.params.find((p) => p.dest === "top_mhclo")!.value).toContain("Scrub_Shirt.mhclo");
+    expect(gown.params.find((p) => p.dest === "skirt_mhclo")!.value).toContain("crudegown.mhclo");
+
+    // case_skin reads the gown GLB, never the bake directly.
+    const skin = nodes.find((n) => n.stepId === "case_skin")!;
+    expect(skin.params.find((p) => p.dest === "glb")!.value).toBe(gown.outputs[0]!.resolvedPath);
+    const intoSkin = graph.edges.filter((e) => e.to === skin.nodeId);
+    expect(intoSkin.map((e) => e.from)).toEqual([gown.nodeId]);
+    const intoGown = graph.edges.filter((e) => e.to === gown.nodeId);
+    expect(intoGown.map((e) => e.from)).toEqual([bake.nodeId]);
+  });
+
+  it("K5: without a gown pick there is no gown_fit node and case_skin reads the bake (graph unchanged)", { timeout: 120000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-k5-nogown-"));
+    const graph = await compileRecipeGraph(G1_ID, { runDir, scenario: g1Scenario() });
+    const nodes = graph.nodes.filter((n) => n.actorId === G1_ACTOR);
+    expect(nodes.map((n) => n.stepId)).toEqual([
+      "anny_guide",
+      "mpfb_bake",
+      "case_skin",
+      "garment_refit",
+      "teeth_swap",
+      "eye_texture",
+      "strand_hair",
+      "cast_bind_check",
+      "humanoid_lod",
+    ]);
+    const bake = nodes.find((n) => n.stepId === "mpfb_bake")!;
+    const skin = nodes.find((n) => n.stepId === "case_skin")!;
+    expect(skin.params.find((p) => p.dest === "glb")!.value).toBe(bake.outputs[0]!.resolvedPath);
+    expect(graph.edges.filter((e) => e.to === skin.nodeId).map((e) => e.from)).toEqual([bake.nodeId]);
+
+    // Shipped cases: no gown pick, no gown_fit node anywhere.
+    const shipped = await compileRecipeGraph(SCENARIO, {
+      runDir: mkdtempSync(join(tmpdir(), "rg-k5-shipped-")),
+      overrides: NO_OVERRIDES,
+    });
+    expect(shipped.nodes.some((n) => n.stepId === "gown_fit")).toBe(false);
+  });
+
   it("eye, bind-check and LOD step arguments on the saved-case route (G2-5g)", { timeout: 60000 }, async () => {
     const runDir = mkdtempSync(join(tmpdir(), "rg-g1-finishargs-"));
     const scenario = g1Scenario();

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { postureForSupportSurface } from "../../../packages/openclinxr/asset-registry/src/case-actor-placements-mod.js";
 import { describeTool } from "./describe.js";
 import { garmentOfferable, garmentOfferableForActor, garmentRowForToken, garmentTable, hospitalGownRefusal } from "./garment-table.js";
 import { mpfbBakeStep } from "./steps/mpfb-bake.js";
@@ -122,5 +123,29 @@ describe("garment table (J1-1)", () => {
     // Non-gown garments are unaffected by the gate.
     expect(garmentOfferableForActor("toigo_mj_cloth_shoes", chair)).toBe(true);
     expect(garmentOfferableForActor("toigo_flats", lying)).toBe(false);
+  });
+
+  // K5: SUPINE_SUPPORTS stays private here because asset-registry's export
+  // ceiling does not admit postureForSupportSurface as a public export for
+  // this consumer (architecture: 161 > 160). Pin the private set to the
+  // source-of-truth answer for every schema support surface (shared-schemas
+  // ActorPlacementSchema: stretcher | bed | exam_table | chair | none) plus
+  // absent/unknown surfaces, so the two can never drift apart silently.
+  it("K5: the gown gate's supine set matches postureForSupportSurface for every support surface", () => {
+    const surfaces: Array<string | undefined> = [
+      "stretcher",
+      "bed",
+      "exam_table",
+      "chair",
+      "none",
+      undefined,
+      "floor",
+      "unknown_surface",
+    ];
+    for (const surface of surfaces) {
+      const expected = postureForSupportSurface(surface) === "supine";
+      const gateAllows = hospitalGownRefusal({ role: "patient", placement: { supportSurface: surface } }) === null;
+      expect(gateAllows, `supportSurface=${String(surface)}`).toBe(expected);
+    }
   });
 });
