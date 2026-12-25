@@ -54,6 +54,16 @@ export function makeSupineSupportPlanes(
     if (!back && object.userData?.["openClinXrDeckSection"] === "back") back = object;
     if (!seat && object.userData?.["openClinXrDeckSection"] === "seat") seat = object;
   });
+  // No procedural deck sections (e.g. a measured GLB stretcher slot): the
+  // flat plane anchors at the stretcher's own world position at the given
+  // deck height — never at the world origin, which would drag the body
+  // toward (0, deck, 0) during contact settling.
+  const seatSectionFound = seat !== null;
+  if (!seatSectionFound) {
+    const stretcherWorld = new Vector3().setFromMatrixPosition(stretcher.matrixWorld);
+    seatOrigin.x = stretcherWorld.x;
+    seatOrigin.z = stretcherWorld.z;
+  }
   if (seat) {
     const mesh = (seat as Object3D).children.find((child) => (child as SkinnedLike).geometry);
     if (mesh) {
@@ -68,6 +78,12 @@ export function makeSupineSupportPlanes(
   }
   const seatContains = (world: Vector3): boolean => {
     const local = world.clone().applyMatrix4(stretcherInverse);
+    if (!seatSectionFound) {
+      // Whole-deck footprint for a sectionless stretcher slot.
+      return local.x >= -STRETCHER_LENGTH_METERS / 2 - 0.04
+        && local.x <= STRETCHER_LENGTH_METERS / 2 + 0.04
+        && Math.abs(local.z) <= STRETCHER_HALF_WIDTH_METERS + 0.04;
+    }
     return local.x >= -0.04
       && local.x <= STRETCHER_LENGTH_METERS / 2 + 0.04
       && Math.abs(local.z) <= STRETCHER_HALF_WIDTH_METERS + 0.04;
