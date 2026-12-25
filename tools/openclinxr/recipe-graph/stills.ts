@@ -145,8 +145,12 @@ function blenderBinary(): string {
  * into outDir. `--interior` (and only the interior view) is passed only
  * when `opts.interior` — rooms; every other pack is exterior-only (J2-6).
  */
-export function defaultRenderStill(glb: string, outDir: string, opts?: { interior?: boolean }): Promise<void> {
-  const bin = blenderBinary();
+/**
+ * K2-6a: the real Blender-pack argument list `defaultRenderStill` runs.
+ * `--interior` (with `--only-view interior.png`) is present only for the
+ * room interior view; every other pack is exterior-only.
+ */
+export function buildRenderStillArgs(glb: string, outDir: string, opts?: { interior?: boolean }): string[] {
   const args = [
     "--background",
     "--python",
@@ -162,6 +166,12 @@ export function defaultRenderStill(glb: string, outDir: string, opts?: { interio
   if (opts?.interior === true) {
     args.push("--interior", "--only-view", "interior.png");
   }
+  return args;
+}
+
+export function defaultRenderStill(glb: string, outDir: string, opts?: { interior?: boolean }): Promise<void> {
+  const bin = blenderBinary();
+  const args = buildRenderStillArgs(glb, outDir, opts);
   return new Promise((resolvePromise, reject) => {
     execFile(bin, args, { timeout: 300000, maxBuffer: 16 * 1024 * 1024 }, (err, _stdout, stderr) => {
       if (err !== null) {

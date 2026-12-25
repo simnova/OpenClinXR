@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import {
   CaptureFileServer,
   PERSON_CAPTURE_RIG,
+  buildRenderStillArgs,
   PERSON_STILL_BACKGROUND,
   PERSON_STILL_VIEWS,
   StillStore,
@@ -199,6 +200,20 @@ describe("stills store routing (J2)", () => {
     const store = new StillStore({ storeDir: join(tmp, "stills"), renderStill: fakePackRenderer(packSeen) });
     await store.getStill(glb, "interior");
     expect(packSeen).toEqual([{ glb, interior: true }]);
+  });
+
+  it("K2-6a: the real pack argument list carries --interior only for the room view", () => {
+    const front = buildRenderStillArgs("/tmp/box.glb", "/tmp/out");
+    expect(front).toContain("--glb");
+    expect(front[front.indexOf("--glb") + 1]).toBe("/tmp/box.glb");
+    expect(front).not.toContain("--interior");
+    expect(front).not.toContain("--only-view");
+    const frontExplicit = buildRenderStillArgs("/tmp/box.glb", "/tmp/out", { interior: false });
+    expect(frontExplicit).not.toContain("--interior");
+    const room = buildRenderStillArgs("/tmp/room.glb", "/tmp/out", { interior: true });
+    expect(room).toContain("--interior");
+    expect(room[room.indexOf("--only-view") + 1]).toBe("interior.png");
+    expect(room[room.indexOf("--glb") + 1]).toBe("/tmp/room.glb");
   });
 
   it("J2: a warm pre-J2 pack cache (bald front at <sha>/front.png) is never served for a person view", async () => {
@@ -575,4 +590,218 @@ describe("defaultRenderPersonStills repo safety (J2-1)", () => {
     expect(repoSnapshot()).toEqual(harness.before);
     expect(harness.record.browserClosed).toBe(true);
   });
+});
+
+// ── K2-6c/d: real child processes ─────────────────────────────────────────────
+
+const TSX_CLI = join(REPO_ROOT, "node_modules", "tsx", "dist", "cli.mjs");
+const STILLS_TS = join(REPO_ROOT, "tools", "openclinxr", "recipe-graph", "stills.ts");
+
+function pidAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+function killGroup(pid: number): void {
+  try {
+    process.kill(-pid, "SIGTERM");
+    return;
+  } catch {
+    /* not a group leader or already gone */
+  }
+  try {
+    process.kill(pid, "SIGTERM");
+  } catch {
+    /* already gone */
+  }
+}
+
+async function waitUntil(label: string, timeoutMs: number, check: () => boolean): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (check()) return;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  throw new Error(`timed out waiting for ${label}`);
+}
+
+interface HarnessChild {
+  child: ReturnType<typeof spawn>;
+  output: () => string;
+  exited: Promise<{ code: number | null; signal: string | null }>;
+  serverPid: () => number;
+}
+
+function writeStandInServer(tmp: string): string {
+  const script = join(tmp, "standin-server.cjs");
+  writeFileSync(
+    script,
+    [
+      'const http = require("node:http");',
+      'const s = http.createServer((req, res) => res.end("standin"));',
+      's.listen(0, "127.0.0.1", () => console.log("SERVER_READY " + s.address().port + " " + process.pid));',
+      "",
+    ].join("\n"),
+  );
+  return script;
+}
+
+function standInSpawnSource(): string {
+  return [
+    "const spawnStandIn = async () => {",
+    "  const proc = spawn(process.execPath, [serverScript], { detached: true, stdio: [\"ignore\", \"pipe\", \"inherit\"] });",
+    "  console.log(\"SERVER_PID \" + proc.pid);",
+    "  const url = await new Promise((resolve, reject) => {",
+    "    let buf = \"\";",
+    "    proc.stdout.on(\"data\", (d) => {",
+    "      buf += String(d);",
+    "      const m = buf.match(/SERVER_READY (\\d+) (\\d+)/);",
+    "      if (m) resolve(`http://127.0.0.1:${m[1]}/`);",
+    "    });",
+    "    proc.once(\"error\", reject);",
+    "  });",
+    "  return { url, proc, stop: async () => { try { process.kill(-proc.pid, \"SIGTERM\"); } catch { proc.kill(\"SIGTERM\"); } } };",
+    "};",
+  ].join("\n");
+}
+
+function spawnHarness(script: string, extraArgs: string[]): HarnessChild {
+  const child = spawn(process.execPath, [TSX_CLI, script, ...extraArgs], { cwd: REPO_ROOT, stdio: ["pipe", "pipe", "pipe"] });
+  let buf = "";
+  child.stdout.on("data", (d: Buffer) => {
+    buf += String(d);
+  });
+  let errBuf = "";
+  child.stderr.on("data", (d: Buffer) => {
+    errBuf += String(d);
+  });
+  const exited = new Promise<{ code: number | null; signal: string | null }>((resolvePromise) => {
+    child.once("exit", (code, signal) => resolvePromise({ code, signal }));
+  });
+  return {
+    child,
+    output: () => `${buf}\nSTDERR:${errBuf}`,
+    exited,
+    serverPid: () => {
+      const m = buf.match(/SERVER_PID (\d+)/);
+      if (!m) throw new Error(`no SERVER_PID in harness output:\n${buf}\nSTDERR:${errBuf}`);
+      return Number(m[1]);
+    },
+  };
+}
+
+describe("K2-6c: a real child holding a stand-in dev server takes it down on exit", () => {
+  const leakedServerPids: number[] = [];
+
+  function writeManagerHarness(tmp: string, serverScript: string): string {
+    const script = join(tmp, "manager-harness.mts");
+    writeFileSync(
+      script,
+      [
+        'import { spawn } from "node:child_process";',
+        `import { UiXrDevServerManager } from ${JSON.stringify(STILLS_TS)};`,
+        `const serverScript = ${JSON.stringify(serverScript)};`,
+        standInSpawnSource(),
+        "const manager = new UiXrDevServerManager({ idleMs: 600_000, spawn: spawnStandIn });",
+        "const handle = await manager.acquire();",
+        'console.log("SERVER_PID " + handle.proc.pid);',
+        'console.log("HARNESS_READY");',
+        'process.on("SIGTERM", () => process.exit(0));',
+        'process.stdin.on("data", () => process.exit(0));',
+        "",
+      ].join("\n"),
+    );
+    return script;
+  }
+
+  async function runScenario(tmp: string, act: (h: HarnessChild) => void): Promise<void> {
+    const serverScript = writeStandInServer(tmp);
+    const harness = spawnHarness(writeManagerHarness(tmp, serverScript), []);
+    let serverPid: number | undefined;
+    try {
+      await waitUntil("HARNESS_READY", 30_000, () => harness.output().includes("HARNESS_READY"));
+      serverPid = harness.serverPid();
+      leakedServerPids.push(serverPid);
+      expect(pidAlive(serverPid)).toBe(true);
+      act(harness);
+      const exit = await Promise.race([
+        harness.exited,
+        new Promise<never>((_resolvePromise, reject) => setTimeout(() => reject(new Error(`harness did not exit:\n${harness.output()}`)), 15_000)),
+      ]);
+      expect(exit.code).toBe(0);
+      await waitUntil("stand-in server pid gone", 10_000, () => !pidAlive(serverPid as number));
+      expect(pidAlive(serverPid)).toBe(false);
+    } finally {
+      if (serverPid !== undefined && pidAlive(serverPid)) killGroup(serverPid);
+      if (harness.child.pid !== undefined && pidAlive(harness.child.pid)) harness.child.kill("SIGKILL");
+    }
+  }
+
+  it("SIGTERM (then normal exit) kills the stand-in server the manager holds", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "rg-k2-sigterm-"));
+    await runScenario(tmp, (h) => h.child.kill("SIGTERM"));
+  }, 90_000);
+
+  it("a normal exit kills the stand-in server the manager holds", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "rg-k2-exit-"));
+    await runScenario(tmp, (h) => h.child.stdin.write("exit\n"));
+  }, 90_000);
+});
+
+describe("K2-6d: SIGKILL mid-capture leaves git status and the tracked hair index untouched", () => {
+  it("kills the capture process mid-capture and the repo is unchanged", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "rg-k2-sigkill-"));
+    const glb = writePersonGlbWithGroom(tmp, true);
+    const serverScript = writeStandInServer(tmp);
+    const captureScript = join(tmp, "capture-harness.mts");
+    writeFileSync(
+      captureScript,
+      [
+        'import { spawn } from "node:child_process";',
+        `import { defaultRenderPersonStills, UiXrDevServerManager } from ${JSON.stringify(STILLS_TS)};`,
+        `const serverScript = ${JSON.stringify(serverScript)};`,
+        standInSpawnSource(),
+        "const manager = new UiXrDevServerManager({ idleMs: 600_000, spawn: spawnStandIn });",
+        "const page = {",
+        "  goto: async () => { console.log(\"MID_CAPTURE\"); await new Promise(() => undefined); },",
+        "  evaluate: async () => undefined,",
+        "  waitForTimeout: async () => undefined,",
+        "  locator: () => ({ count: async () => 0, screenshot: async () => undefined }),",
+        "  screenshot: async () => undefined,",
+        "};",
+        "const launchBrowser = async () => ({ newPage: async () => page, close: async () => undefined });",
+        `await defaultRenderPersonStills(${JSON.stringify(glb)}, ${JSON.stringify(join(tmp, "out"))}, { devServer: manager, launchBrowser, settleSteps: 1 });`,
+        "",
+      ].join("\n"),
+    );
+    const before = repoSnapshot();
+    const harness = spawnHarness(captureScript, []);
+    let serverPid: number | undefined;
+    try {
+      await waitUntil("MID_CAPTURE", 30_000, () => harness.output().includes("MID_CAPTURE"));
+      const during = repoSnapshot();
+      expect(during).toEqual(before);
+      harness.child.kill("SIGKILL");
+      const exit = await harness.exited;
+      expect(exit.signal).toBe("SIGKILL");
+      const after = repoSnapshot();
+      expect(after.gitStatus).toBe(before.gitStatus);
+      expect(after.indexHash).toBe(before.indexHash);
+      expect(after.entries).toEqual(before.entries);
+    } finally {
+      // SIGKILL left the harness's stand-in server grandchild orphaned;
+      // reap exactly that pid (printed by the harness spawn) and nothing else.
+      try {
+        serverPid = harness.serverPid();
+      } catch {
+        serverPid = undefined;
+      }
+      if (serverPid !== undefined && pidAlive(serverPid)) killGroup(serverPid);
+      if (harness.child.pid !== undefined && pidAlive(harness.child.pid)) harness.child.kill("SIGKILL");
+    }
+  }, 90_000);
 });
