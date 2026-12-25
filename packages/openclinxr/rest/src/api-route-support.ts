@@ -894,12 +894,17 @@ export function createAdminGraphqlRoot(
       if (!scenarios.some((scenario) => scenario.scenarioId === id && scenario.version === version)) {
         throw new Error(`Scenario not found: ${id} v${version}`);
       }
-      // An authored case exists, but no assets were prepared for it. Say so
-      // explicitly with null readiness values rather than inventing a
-      // measured-looking readiness for assets that were never prepared.
+      // P2: preparation follows the real build state — an authored case
+      // with a verified complete build is prepared (the review page names
+      // that build on the gate panel); without one it is not prepared.
+      // Say so explicitly with null readiness values rather than inventing
+      // a measured-looking readiness for assets that were never prepared.
+      const complete = await findCompleteScenarioForFacultyCase(persistence, id, version);
+      const builtIdentity =
+        complete === undefined ? undefined : await completeBundleIdentityForScenario({ scenario: complete });
       return {
         scenarioId: id,
-        preparationStatus: "not_prepared" as const,
+        preparationStatus: (builtIdentity !== undefined ? "prepared" : "not_prepared") as "prepared" | "not_prepared",
         devReady: null,
         productionReady: null,
         missingRequiredAssetIds: null,

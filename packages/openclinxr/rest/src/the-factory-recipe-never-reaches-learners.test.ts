@@ -10,7 +10,7 @@ import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain
 import { createDefaultScenarioRuntime } from "@openclinxr/scenario-runtime";
 import type { Scenario } from "@openclinxr/shared-schemas";
 import { describe, expect, it } from "vitest";
-import { ApiApplication, type ApiPersistenceSink, AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX, authoredScenarioContentIdentity } from "./index.js";
+import { ApiApplication, type ApiPersistenceSink } from "./index.js";
 import { registerAuthoringRoutes } from "./routes/authoring-routes.js";
 import { registerExamRoutes } from "./routes/exam-routes.js";
 import { registerAdminGraphqlRoutes } from "./routes/admin-graphql-routes.js";
@@ -20,7 +20,6 @@ import { routeById } from "./route-catalog-entry.js";
 
 const SENTINEL = "F1-SENTINEL-PICK-VALUE-7Q";
 const CASE_ID = "f1_sentinel_case_v1";
-const GRAPHQL_PATH = routeById("admin-graphql-execute").path;
 
 function sentinelCase(): Scenario {
   return {
@@ -94,58 +93,25 @@ function learnerHeaders() {
   };
 }
 
-const SUBMIT_MUTATION = `
-  mutation SubmitScenarioReview($input: ScenarioReviewDecisionInput!) {
-    submitScenarioReview(input: $input) {
-      scenarioId version status authoredContentIdentity
-      review { clinical psychometric legal simulationQa }
-    }
-  }
-`;
-
-async function approveLatest(app: ReturnType<typeof compose>, scenarioId: string) {
-  for (const reviewerRole of ["clinical", "psychometric", "legal", "simulationQa"] as const) {
-    const current = await app.request(`/admin/authored-scenarios/${encodeURIComponent(scenarioId)}`, {
-      headers: facultyHeaders(),
-    });
-    expect(current.status).toBe(200);
-    const currentScenario = ((await current.json()) as { scenario: Scenario }).scenario;
-    const identity = authoredScenarioContentIdentity(currentScenario);
-    const response = await app.request(GRAPHQL_PATH, {
-      method: "POST",
-      headers: facultyHeaders(),
-      body: JSON.stringify({
-        query: SUBMIT_MUTATION,
-        operationName: "SubmitScenarioReview",
-        variables: {
-          input: {
-            scenarioId,
-            version: currentScenario.version,
-            reviewerRole,
-            reviewerId: `reviewer_${reviewerRole}`,
-            decision: "APPROVED",
-            comments: "Whole case read (F1 sentinel test).",
-            evidenceRefs: [`${AUTHORED_CONTENT_IDENTITY_EVIDENCE_PREFIX}${identity}`],
-          },
-        },
-      }),
-    });
-    expect(response.status).toBe(200);
-    const body = (await response.json()) as { errors?: Array<{ message: string }> };
-    expect(body.errors ?? []).toEqual([]);
-  }
-}
-
 describe("factoryRecipe never reaches learners (F1 sentinel)", () => {
   it("no learner route carries the sentinel; the admin address keeps it", async () => {
-    const app = compose(memorySink());
+    const sink = memorySink();
+    const app = compose(sink);
     const saved = await app.request("/admin/authored-scenarios", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ scenario: sentinelCase() }),
     });
     expect(saved.status).toBe(201);
-    await approveLatest(app, CASE_ID);
+    // P2: GraphQL approval of a build-recipe case with no complete build is
+    // refused at approval time (covered in the built-bundle play test), so
+    // this secrecy test stores the approved case directly — the learner
+    // route assertions below are unchanged.
+    sink.saveAuthoredScenario?.({
+      ...sentinelCase(),
+      status: "approved",
+      review: { clinical: "approved", psychometric: "approved", legal: "approved", simulationQa: "approved" },
+    } as Scenario);
 
     const learnerReads: Array<[string, string, Record<string, string> | undefined]> = [
       ["learner list", "/scenarios", learnerHeaders()],

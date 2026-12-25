@@ -128,7 +128,9 @@ export function registerBuiltBundleRoutes(
     if (resolution.kind === "built") {
       put("roomglb", resolution.room.glb);
       put("roomrig", resolution.room.rig);
-      resolution.equipment.forEach((row, j) => put(`e${j}glb`, row.glb));
+      resolution.equipment.forEach((row, j) => {
+        put(`e${j}glb`, row.glb);
+      });
     }
     return map;
   };
@@ -196,6 +198,16 @@ export function registerBuiltBundleRoutes(
     return context.json({ error: LEARNER_NOT_READY_MESSAGE }, 409);
   };
 
+  // P2: every learner refusal on every route carries only the generic
+  // message; the precise damaged reason is faculty-preview only.
+  const damagedRefusal = (context: Context<{ Variables: ApiAppVariables }>, scenarioId: string, preview: boolean) => {
+    if (!preview) {
+      console.warn(`built-bundle refused scenario=${scenarioId} reason=damaged_bundle`);
+      return context.json({ error: LEARNER_NOT_READY_MESSAGE }, 409);
+    }
+    return context.json({ error: PRECISE_REFUSAL_MESSAGES.damaged, reason: "damaged_bundle" }, 409);
+  };
+
   app.get("/scenarios/:scenarioId/built-bundle", async (context) => {
     const scenarioId = guardScenarioId(context);
     if (scenarioId === undefined) return context.json({ error: "This case id is not valid." }, 400);
@@ -226,10 +238,10 @@ export function registerBuiltBundleRoutes(
     }
     if (resolution.kind === "refused" && !preview) return refuseLearner(context, scenarioId, resolution);
     if (entry.sha === undefined || !(await verifyRef({ abs: entry.abs, rel: entry.abs, sha: entry.sha }))) {
-      return context.json({ error: PRECISE_REFUSAL_MESSAGES.damaged, reason: "damaged_bundle" }, 409);
+      return damagedRefusal(context, scenarioId, preview);
     }
     const bytes = await readFile(entry.abs).catch(() => undefined);
-    if (bytes === undefined) return context.json({ error: PRECISE_REFUSAL_MESSAGES.damaged, reason: "damaged_bundle" }, 409);
+    if (bytes === undefined) return damagedRefusal(context, scenarioId, preview);
     const type = slot.endsWith("hair") ? "application/octet-stream" : entry.abs.endsWith(".json") ? "application/json" : "model/gltf-binary";
     return context.body(new Uint8Array(bytes), 200, { "content-type": type, "content-length": String(bytes.length) });
   };
@@ -252,12 +264,12 @@ export function registerBuiltBundleRoutes(
     if (actor?.lodManifest === null || actor?.lodManifest === undefined || actor.lodManifest.sha === undefined) {
       return context.json({ error: "That built file does not exist for this case." }, 404);
     }
-    if (!(await verifyRef(actor.lodManifest))) return context.json({ error: PRECISE_REFUSAL_MESSAGES.damaged, reason: "damaged_bundle" }, 409);
+    if (!(await verifyRef(actor.lodManifest))) return damagedRefusal(context, scenarioId, preview);
     try {
       const manifest = JSON.parse(await readFile(actor.lodManifest.abs, "utf8")) as Record<string, unknown>;
       return context.json(projectLodManifestForLearner(manifest));
     } catch {
-      return context.json({ error: PRECISE_REFUSAL_MESSAGES.damaged, reason: "damaged_bundle" }, 409);
+      return damagedRefusal(context, scenarioId, preview);
     }
   });
 
@@ -276,10 +288,10 @@ export function registerBuiltBundleRoutes(
     const index = Number(context.req.param("aidx")?.replace(/^a/, ""));
     const ref = resolution.actors[index]?.tiers[tier];
     if (ref === undefined || !(await verifyRef(ref))) {
-      return context.json({ error: PRECISE_REFUSAL_MESSAGES.damaged, reason: "damaged_bundle" }, 409);
+      return damagedRefusal(context, scenarioId, preview);
     }
     const bytes = await readFile(ref.abs).catch(() => undefined);
-    if (bytes === undefined) return context.json({ error: PRECISE_REFUSAL_MESSAGES.damaged, reason: "damaged_bundle" }, 409);
+    if (bytes === undefined) return damagedRefusal(context, scenarioId, preview);
     return context.body(new Uint8Array(bytes), 200, { "content-type": "model/gltf-binary", "content-length": String(bytes.length) });
   });
 }

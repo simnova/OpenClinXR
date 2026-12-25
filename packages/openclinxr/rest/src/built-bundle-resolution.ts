@@ -174,9 +174,10 @@ async function resolveActors(
   scenario: Scenario,
   caseDir: string,
   baseDir: string,
-): Promise<{ actors: ResolvedActor[]; tierShas: string[] }> {
+): Promise<{ actors: ResolvedActor[]; tierShas: string[]; lodManifestDamaged: boolean }> {
   const actors: ResolvedActor[] = [];
   const tierShas: string[] = [];
+  let lodManifestDamaged = false;
   const scenarioActors = new Map(scenario.actors.map((a) => [a.actorId, a.role]));
   for (const entry of bundle.actors) {
     const role = scenarioActors.get(entry.actorId) ?? "other";
@@ -195,6 +196,7 @@ async function resolveActors(
     if (entry.lod) {
       if (lodManifest === null) {
         ok = false;
+        lodManifestDamaged = true;
       } else {
         if (!(await verifyRef(lodManifest))) ok = false;
         try {
@@ -221,13 +223,17 @@ async function resolveActors(
           }
         } catch {
           ok = false;
+          // P2: an unreadable LOD manifest is damage to a built file, never
+          // a stale approval — flag it so resolution can say so even though
+          // no tier shas could be recorded from it.
+          lodManifestDamaged = true;
         }
       }
     }
     actors.push({ actorId: entry.actorId, role, glb, lodManifest, tiers, hairGroom, hairIndex, hairManifest, ok });
   }
   tierShas.sort();
-  return { actors, tierShas };
+  return { actors, tierShas, lodManifestDamaged };
 }
 
 type ResolvedParts = {
@@ -236,6 +242,7 @@ type ResolvedParts = {
   equipment: ResolvedEquipment[];
   bundleIdentity: string;
   allOk: boolean;
+  lodManifestDamaged: boolean;
 };
 
 async function resolveFromBase(
@@ -244,7 +251,7 @@ async function resolveFromBase(
   caseDir: string,
   baseDir: string,
 ): Promise<ResolvedParts> {
-  const { actors, tierShas } = await resolveActors(bundle, scenario, caseDir, baseDir);
+  const { actors, tierShas, lodManifestDamaged } = await resolveActors(bundle, scenario, caseDir, baseDir);
   const roomHashes = bundle.room?.hashes ?? {};
   const roomGlb = bundle.room?.glb ? refFor(bundle.room.glb, caseDir, baseDir, roomHashes[bundle.room.glb]) : null;
   const roomRig = bundle.room?.rig ? refFor(bundle.room.rig, caseDir, baseDir, roomHashes[bundle.room.rig]) : null;
@@ -276,6 +283,7 @@ async function resolveFromBase(
     equipment,
     bundleIdentity,
     allOk,
+    lodManifestDamaged,
   };
 }
 
@@ -288,11 +296,12 @@ export function pinFromDecisions(
     .filter((d) => d.scenarioId === scenario.scenarioId && d.version === scenario.version && d.decision === "approved")
     .filter((d) => d.evidenceRefs.some((ref) => ref === `authoredContentIdentity:${identity}`))
     .sort((a, b) => Date.parse(a.reviewedAt) - Date.parse(b.reviewedAt));
-  for (let i = matching.length - 1; i >= 0; i -= 1) {
-    const ref = matching[i]?.evidenceRefs.find((r) => r.startsWith(BUILT_BUNDLE_IDENTITY_EVIDENCE_PREFIX));
-    if (ref !== undefined) return ref.slice(BUILT_BUNDLE_IDENTITY_EVIDENCE_PREFIX.length);
-  }
-  return undefined;
+  // P2: the newest approval decides. An approval that recorded no build
+  // means no pin — never fall back to an older approval's snapshot.
+  const newest = matching[matching.length - 1];
+  if (newest === undefined) return undefined;
+  const pinRef = newest.evidenceRefs.find((r) => r.startsWith(BUILT_BUNDLE_IDENTITY_EVIDENCE_PREFIX));
+  return pinRef === undefined ? undefined : pinRef.slice(BUILT_BUNDLE_IDENTITY_EVIDENCE_PREFIX.length);
 }
 
 async function snapshotBundle(args: {
@@ -402,17 +411,19 @@ export async function resolveBundleForScenario(args: {
     if (pinned !== undefined && pinned.resolved.bundleIdentity === pin && pinned.resolved.allOk) {
       return { kind: "built", bundleIdentity: pin, bundle: pinned.bundle, baseDir: pinnedDir, caseDir, actors: pinned.resolved.actors, room: pinned.resolved.room, equipment: pinned.resolved.equipment };
     }
+    // P2: a present-but-damaged approved snapshot is damaged — it is never
+    // masked by falling back to the working copy, which may have been
+    // rebuilt since. Same recorded identity but unverifying files, or an
+    // unreadable LOD manifest in the snapshot, reads damaged, not stale.
+    if (pinned !== undefined && ((pinned.resolved.bundleIdentity === pin && !pinned.resolved.allOk) || pinned.resolved.lodManifestDamaged)) {
+      return { kind: "refused", reason: "damaged_bundle", message: PRECISE_REFUSAL_MESSAGES.damaged, bundleIdentity: pin, actors: pinned.resolved.actors, roomOk: false };
+    }
     const current = await tryResolve(scenario, caseDir, caseDir, bundlePath);
     if (current !== undefined && current.resolved.bundleIdentity === pin && current.resolved.allOk && current.bundle.identity === expectedIdentity) {
       return { kind: "built", bundleIdentity: pin, bundle: current.bundle, baseDir: caseDir, caseDir, actors: current.resolved.actors, room: current.resolved.room, equipment: current.resolved.equipment };
     }
-    // Same recorded identity but the files themselves no longer verify: damaged, not stale.
-    const sameIdentityDamaged =
-      (pinned !== undefined && pinned.resolved.bundleIdentity === pin && !pinned.resolved.allOk) ||
-      (current !== undefined && current.resolved.bundleIdentity === pin && !current.resolved.allOk);
-    if (sameIdentityDamaged) {
-      const bad = pinned !== undefined && pinned.resolved.bundleIdentity === pin ? pinned : current;
-      return { kind: "refused", reason: "damaged_bundle", message: PRECISE_REFUSAL_MESSAGES.damaged, bundleIdentity: pin, actors: bad?.resolved.actors ?? [], roomOk: false };
+    if (current !== undefined && ((current.resolved.bundleIdentity === pin && !current.resolved.allOk) || current.resolved.lodManifestDamaged)) {
+      return { kind: "refused", reason: "damaged_bundle", message: PRECISE_REFUSAL_MESSAGES.damaged, bundleIdentity: pin, actors: current.resolved.actors, roomOk: false };
     }
     if (pinned === undefined && current === undefined) {
       return { kind: "refused", reason: "missing_bundle", message: PRECISE_REFUSAL_MESSAGES.missing, actors: [], roomOk: false };
@@ -462,29 +473,66 @@ export async function resolveBundleForScenario(args: {
  * rebuilt field by field so nothing recorded beside them (notes, picks,
  * draft text) can ride along.
  */
+const LOD_REGION_ID = /^[a-z][a-z0-9-]{0,63}$/u;
+const LOD_SHA256 = /^[a-f0-9]{64}$/u;
+const LOD_TIER_MODES = new Set(["geometry-only", "source"]);
+
+function lodSafeBytes(value: unknown): number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : 0;
+}
+
+function lodSafeSha256(value: unknown): string | undefined {
+  return typeof value === "string" && LOD_SHA256.test(value) ? value : undefined;
+}
+
 export function projectLodManifestForLearner(manifest: Record<string, unknown>): Record<string, unknown> {
   const source = isRecord(manifest["source"]) ? manifest["source"] : {};
   const tiersIn = isRecord(manifest["tiers"]) ? manifest["tiers"] : {};
   const tiers: Record<string, unknown> = {};
   for (const tier of LOD_TIERS) {
     const record = isRecord(tiersIn[tier]) ? tiersIn[tier] : {};
+    const mode = typeof record["mode"] === "string" && LOD_TIER_MODES.has(record["mode"]) ? record["mode"] : "source";
+    const triangles =
+      typeof record["triangles"] === "number" && Number.isSafeInteger(record["triangles"]) && record["triangles"] >= 0
+        ? record["triangles"]
+        : 0;
     tiers[tier] = {
-      url: record["url"],
-      bytes: record["bytes"],
-      sha256: record["sha256"],
-      triangles: record["triangles"],
-      mode: record["mode"],
+      // P2: allow-list at every depth. URLs are rebuilt to the one expected
+      // form, hashes/counts pass only through their loader grammars, and
+      // free-text fields the loader merely type-checks (mode) pass only
+      // from a closed vocabulary — nothing recorded beside the consumed
+      // fields (notes, picks, draft text) can ride along at any depth.
+      url: `tiers/${tier}.glb`,
+      bytes: lodSafeBytes(record["bytes"]),
+      sha256: lodSafeSha256(record["sha256"]),
+      triangles,
+      mode,
     };
   }
+  const regionsIn = isRecord(manifest["regions"]) ? manifest["regions"] : {};
+  const regions: Record<string, unknown> = {};
+  for (const [id, entry] of Object.entries(regionsIn)) {
+    if (!LOD_REGION_ID.test(id) || !isRecord(entry)) continue;
+    const sha256 = lodSafeSha256(entry["sha256"]);
+    const bytes = lodSafeBytes(entry["bytes"]);
+    if (sha256 === undefined || bytes === 0) continue;
+    regions[id] = { url: `regions/${id}.bin`, bytes, sha256, baseTier: "room" };
+  }
+  const roomSatisfiedRegions = (Array.isArray(manifest["roomSatisfiedRegions"]) ? manifest["roomSatisfiedRegions"] : [])
+    .filter((entry): entry is string => typeof entry === "string" && LOD_REGION_ID.test(entry) && !Object.hasOwn(regions, entry));
   return {
-    schemaVersion: manifest["schemaVersion"],
-    source: { file: "person.glb", bytes: source["bytes"], sha256: source["sha256"] },
-    anatomyProfile: manifest["anatomyProfile"] ?? null,
+    schemaVersion: manifest["schemaVersion"] === 1 ? 1 : 0,
+    source: { file: "person.glb", bytes: lodSafeBytes(source["bytes"]), sha256: lodSafeSha256(source["sha256"]) },
+    // Not consumed by tier/region resolution (the catalog parser accepts
+    // null); served as null so a recorded profile string cannot leak.
+    anatomyProfile: null,
     tiers,
-    regions: manifest["regions"] ?? {},
-    unavailableRegions: manifest["unavailableRegions"] ?? [],
-    roomSatisfiedRegions: manifest["roomSatisfiedRegions"] ?? [],
-    initialTier: manifest["initialTier"] ?? "room",
-    inspectionFallbackTier: manifest["inspectionFallbackTier"] ?? "full",
+    regions,
+    // Informational only in the catalog parser and unused by resolution;
+    // served empty so recorded reason text cannot leak.
+    unavailableRegions: [],
+    roomSatisfiedRegions,
+    initialTier: "room",
+    inspectionFallbackTier: "full",
   };
 }

@@ -14,7 +14,7 @@
  * message while the precise reason goes to faculty preview + server log.
  */
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
@@ -97,7 +97,7 @@ function lodManifest(personSha: string): Record<string, unknown> {
   };
 }
 
-function makeFixture(scenario: Scenario): Fixture {
+function makeFixture(scenario: Scenario, opts: { equipment?: boolean } = {}): Fixture {
   const runsDir = mkdtempSync(join(tmpdir(), "f4-runs-"));
   const caseDir = join(runsDir, CASE_ID);
   const stemDir = join(caseDir, `${CASE_ID}__v1__${ACTOR_ID}`);
@@ -116,6 +116,11 @@ function makeFixture(scenario: Scenario): Fixture {
     JSON.stringify({ "person.glb": { file: "hair.cxrhair", color: "#111111", headBone: "head", headLocalToBone: Array(16).fill(0) } }),
   );
   writeFileSync(join(hairDir, "manifest.json"), JSON.stringify({ note: SENTINELS[2] }));
+  const equipmentPath = join(caseDir, "equipment", "ecg-cart.glb");
+  if (opts.equipment === true) {
+    mkdirSync(join(caseDir, "equipment"), { recursive: true });
+    writeFileSync(equipmentPath, "ECGBYTES");
+  }
   writeFileSync(join(roomDir, "room.glb"), "ROOMGLB");
   writeFileSync(join(roomDir, "room.rig.json"), JSON.stringify({ schemaVersion: "openclinxr.lighting-rig.v1" }));
   writeFileSync(join(roomDir, "room.report.json"), JSON.stringify({ ok: true, note: SENTINELS[2] }));
@@ -165,6 +170,18 @@ function makeFixture(scenario: Scenario): Fixture {
         report: join(roomDir, "room.report.json"),
         hashes: roomHashes,
       },
+      ...(opts.equipment === true
+        ? {
+            equipment: [
+              {
+                equipmentId: "ecg_cart_equipment",
+                glb: equipmentPath,
+                sha256: sha("ECGBYTES"),
+                hashes: { [equipmentPath]: sha("ECGBYTES") },
+              },
+            ],
+          }
+        : {}),
       runId: "run_f4_test",
       builtAt: "2026-12-25T00:00:00.000Z",
     };
@@ -183,6 +200,7 @@ function makeFixture(scenario: Scenario): Fixture {
     roomGlb: join(roomDir, "room.glb"),
     roomRig: join(roomDir, "room.rig.json"),
     roomReport: join(roomDir, "room.report.json"),
+    equipment: equipmentPath,
   };
   return { runsDir, caseDir, personPath, bundlePath: join(caseDir, "bundle-v1.json"), files, writeBundle };
 }
@@ -298,9 +316,9 @@ afterEach(() => {
   for (const dir of cleanups.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-function setup() {
-  const scenario = draftScenario();
-  const fixture = makeFixture(scenario);
+function setup(opts: { equipment?: boolean; scenario?: Scenario } = {}) {
+  const scenario = opts.scenario ?? draftScenario();
+  const fixture = makeFixture(scenario, opts);
   cleanups.push(fixture.runsDir);
   process.env["OPENCLINXR_RECIPE_RUNS_DIR"] = fixture.runsDir;
   const sink = makeSink(scenario);
@@ -358,7 +376,7 @@ describe("P1 built bundle play (server)", () => {
   });
 
   it("serves the approved bundle through fixed slots, hash-checked, with secrecy on every learner-reachable slot", async () => {
-    const { fixture, sink, app } = setup();
+    const { sink, app } = setup();
     await approveFour(app);
     const pin = pinFromSink(sink);
     expect(pin).toBeTruthy();
@@ -479,8 +497,33 @@ describe("P1 built bundle play (server)", () => {
     expect(facultyBody.message).toContain("damaged");
   });
 
-  it("approving with no complete build: case approval works, no pin is recorded, play refuses; building after approval reads older than the picture", async () => {
+  it("approving a case with a build recipe but no complete build is refused at approval time (P2)", async () => {
     const { fixture, sink, app } = setup();
+    rmSync(fixture.bundlePath);
+    const detail = await graphql(app, "ScenarioDetail", DETAIL_QUERY, { scenarioId: CASE_ID, version: 1 });
+    const identity = (detail.data?.["scenario"] ?? {}) as { authoredContentIdentity?: string };
+    const submitted = await graphql(app, "SubmitScenarioReview", SUBMIT_MUTATION, {
+      input: {
+        scenarioId: CASE_ID,
+        version: 1,
+        reviewerRole: "clinical",
+        reviewerId: "reviewer_clinical",
+        decision: "APPROVED",
+        comments: "clinical gate read.",
+        evidenceRefs: [`authoredContentIdentity:${identity.authoredContentIdentity}`, "evidence:p2:no-build"],
+      },
+    });
+    expect(submitted.errors).toBeDefined();
+    expect(JSON.stringify(submitted.errors)).toContain("no complete build");
+    expect(sink.stored().status).not.toBe("approved");
+    expect(pinFromSink(sink)).toBeUndefined();
+    expect((await learnerGet(app)).status).toBe(404);
+  });
+
+  it("approving a case with no build recipe and no complete build: case approval works as before, no pin, play refuses missing; building after approval reads older than the picture", async () => {
+    const scenario = draftScenario() as unknown as Record<string, unknown>;
+    delete scenario["factoryRecipe"];
+    const { fixture, sink, app } = setup({ scenario: scenario as unknown as Scenario });
     rmSync(fixture.bundlePath);
     await approveFour(app);
     expect(sink.stored().status).toBe("approved");
@@ -506,15 +549,66 @@ describe("P1 built bundle play (server)", () => {
     expect(afterBody.message).toContain("older than the picture, review again");
   });
 
-  it("approving an incomplete build (corrupt room report, unexpected LOD tier URL, missing room GLB entry) records no pin", async () => {
+  it("the newest approval decides: a newer approval with no pin never falls back to an older pin (P2)", async () => {
+    const { fixture, sink, app } = setup();
+    await approveFour(app);
+    const pin = pinFromSink(sink) as string;
+    expect(existsSync(join(fixture.caseDir, "approved-bundle", pin, "bundle-v1.json"))).toBe(true);
+    const identity = authoredScenarioContentIdentity(sink.stored());
+    sink.decisions.push({
+      scenarioId: CASE_ID,
+      version: 1,
+      reviewerRole: "clinical",
+      reviewerId: "reviewer_clinical",
+      decision: "approved",
+      comments: "re-approved with no build present",
+      evidenceRefs: [`authoredContentIdentity:${identity}`],
+      reviewedAt: "2999-01-01T00:00:00.000Z",
+    });
+    // Working bundle gone: the no-pin newest approval means missing build,
+    // even though the older pinned snapshot still exists on disk.
+    rmSync(fixture.bundlePath);
+    const learner = await learnerGet(app);
+    expect(learner.status).toBe(409);
+    expect(((await learner.json()) as { error: string }).error).toBe(LEARNER_MESSAGE);
+    const faculty = await app.request(`/scenarios/${CASE_ID}/built-bundle?preview=faculty`);
+    const facultyBody = (await faculty.json()) as { reason: string };
+    expect(facultyBody.reason).toBe("missing_bundle");
+
+    // Working build present again: still refused (older than the picture),
+    // never the older snapshot.
+    fixture.writeBundle("PERSONBYTES");
+    expect((await learnerGet(app)).status).toBe(409);
+    const facultyAfter = await app.request(`/scenarios/${CASE_ID}/built-bundle?preview=faculty`);
+    expect(((await facultyAfter.json()) as { reason: string }).reason).toBe("stale_approval");
+  });
+
+  it("approving an incomplete build (corrupt room report, unexpected LOD tier URL, missing room GLB entry) is refused at approval time for a recipe case and records no pin (P2)", async () => {
+    const expectApprovalRefused = async (app: ReturnType<typeof makeApp>) => {
+      const detail = await graphql(app, "ScenarioDetail", DETAIL_QUERY, { scenarioId: CASE_ID, version: 1 });
+      const identity = (detail.data?.["scenario"] ?? {}) as { authoredContentIdentity?: string };
+      const submitted = await graphql(app, "SubmitScenarioReview", SUBMIT_MUTATION, {
+        input: {
+          scenarioId: CASE_ID,
+          version: 1,
+          reviewerRole: "clinical",
+          reviewerId: "reviewer_clinical",
+          decision: "APPROVED",
+          comments: "clinical gate read.",
+          evidenceRefs: [`authoredContentIdentity:${identity.authoredContentIdentity}`, "evidence:p2:incomplete"],
+        },
+      });
+      expect(submitted.errors).toBeDefined();
+      expect(JSON.stringify(submitted.errors)).toContain("no complete build");
+    };
     // Corrupt room report at approval time.
     {
       const { fixture, sink, app } = setup();
       writeFileSync(fixture.files["roomReport"]!, "CORRUPTED!");
-      await approveFour(app);
-      expect(sink.stored().status).toBe("approved");
+      await expectApprovalRefused(app);
+      expect(sink.stored().status).not.toBe("approved");
       expect(pinFromSink(sink)).toBeUndefined();
-      expect((await learnerGet(app)).status).toBe(409);
+      expect((await learnerGet(app)).status).toBe(404);
     }
     // Unexpected LOD tier URL in the manifest the bundle hashes.
     {
@@ -528,9 +622,9 @@ describe("P1 built bundle play (server)", () => {
       };
       bundle.actors[0]!.hashes[bundle.actors[0]!.lod] = sha(readFileSync(manifestPath));
       writeFileSync(fixture.bundlePath, JSON.stringify(bundle, null, 2));
-      await approveFour(app);
+      await expectApprovalRefused(app);
       expect(pinFromSink(sink)).toBeUndefined();
-      expect((await learnerGet(app)).status).toBe(409);
+      expect((await learnerGet(app)).status).toBe(404);
     }
     // Room GLB entry removed from the bundle where the recipe says there is one.
     {
@@ -542,9 +636,9 @@ describe("P1 built bundle play (server)", () => {
       delete bundle.room.glb;
       delete bundle.room.hashes[glbPath];
       writeFileSync(fixture.bundlePath, JSON.stringify(bundle, null, 2));
-      await approveFour(app);
+      await expectApprovalRefused(app);
       expect(pinFromSink(sink)).toBeUndefined();
-      expect((await learnerGet(app)).status).toBe(409);
+      expect((await learnerGet(app)).status).toBe(404);
     }
     // Hair groom entry removed.
     {
@@ -556,16 +650,18 @@ describe("P1 built bundle play (server)", () => {
       delete bundle.actors[0]!.hair.groom;
       delete bundle.actors[0]!.hashes[groomPath];
       writeFileSync(fixture.bundlePath, JSON.stringify(bundle, null, 2));
-      await approveFour(app);
+      await expectApprovalRefused(app);
       expect(pinFromSink(sink)).toBeUndefined();
-      expect((await learnerGet(app)).status).toBe(409);
+      expect((await learnerGet(app)).status).toBe(404);
     }
   });
 
   it("faculty preview uses the faculty guard: learner tokens refuse with the generic message and the precise reason in the server log; faculty and dev-default admin preview", async () => {
-    const { fixture, app } = setup();
-    writeFileSync(fixture.personPath, "CORRUPTED!");
+    const { fixture, sink, app } = setup();
     await approveFour(app);
+    const pin = pinFromSink(sink) as string;
+    writeFileSync(fixture.personPath, "CORRUPTED!");
+    writeFileSync(snapshotPath(fixture, pin, fixture.personPath), "CORRUPTED!");
 
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const learnerPreview = await app.request(`/scenarios/${CASE_ID}/built-bundle?preview=faculty`, { headers: learnerHeaders() });
@@ -612,7 +708,10 @@ describe("P1 built bundle play (server)", () => {
     expect(((await learner.json()) as { error: string }).error).toBe(LEARNER_MESSAGE);
     const faculty = await app.request(`/scenarios/${CASE_ID}/built-bundle?preview=faculty`);
     const facultyBody = (await faculty.json()) as { reason: string };
-    expect(["stale_approval", "stale_bundle"]).toContain(facultyBody.reason);
+    // Title changed after approval: no decision matches the new authored
+    // identity, so there is no pin and the bundle recorded the old case
+    // identity — the one correct reason is stale_bundle.
+    expect(facultyBody.reason).toBe("stale_bundle");
   });
 
   it("with no pin an authored case refuses even when a complete build exists (no legacy fallback)", async () => {
@@ -631,6 +730,157 @@ describe("P1 built bundle play (server)", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { play: string };
     expect(body.play).toBe("shipped");
+  });
+
+  it("per-kind damage in the snapshot copy alone (12 kinds): faculty reason names the damage, learner text is only the generic message (P2)", async () => {
+    const kinds = [
+      "person", "lodManifest", "tierRoom", "tierApproach", "tierFull",
+      "hairGroom", "hairIndex", "hairManifest", "roomGlb", "roomRig", "roomReport", "equipment",
+    ] as const;
+    for (const kind of kinds) {
+      const { fixture, sink, app } = setup({ equipment: true });
+      await approveFour(app);
+      const pin = pinFromSink(sink) as string;
+      const working = fixture.files[kind]!;
+      // Corrupt ONLY the snapshot copy; the working copy stays intact.
+      writeFileSync(snapshotPath(fixture, pin, working), "CORRUPTED!");
+
+      const learner = await learnerGet(app);
+      expect(learner.status, kind).toBe(409);
+      expect(await learner.json(), kind).toEqual({ error: LEARNER_MESSAGE });
+
+      const faculty = await app.request(`/scenarios/${CASE_ID}/built-bundle?preview=faculty`);
+      expect(faculty.status, kind).toBe(200);
+      const facultyBody = (await faculty.json()) as { reason: string; message: string };
+      expect(facultyBody.reason, kind).toBe("damaged_bundle");
+      expect(facultyBody.message, kind).toContain("damaged");
+      cleanups.pop();
+      rmSync(fixture.runsDir, { recursive: true, force: true });
+    }
+  });
+
+  it("an unreadable LOD manifest in the snapshot is damaged_bundle, never stale_approval (P2)", async () => {
+    const { fixture, sink, app } = setup();
+    await approveFour(app);
+    const pin = pinFromSink(sink) as string;
+    writeFileSync(snapshotPath(fixture, pin, fixture.files["lodManifest"]!), "NOT JSON AT ALL");
+    const faculty = await app.request(`/scenarios/${CASE_ID}/built-bundle?preview=faculty`);
+    const facultyBody = (await faculty.json()) as { reason: string; message: string };
+    expect(facultyBody.reason).toBe("damaged_bundle");
+    expect(facultyBody.message).toContain("damaged");
+    const learner = await learnerGet(app);
+    expect(learner.status).toBe(409);
+    expect(await learner.json()).toEqual({ error: LEARNER_MESSAGE });
+  });
+
+  it("learner file, LOD catalog and tier routes carry only the generic message when a served file stops verifying; faculty gets the precise reason (P2)", async () => {
+    const { fixture, sink, app } = setup();
+    await approveFour(app);
+    const pin = pinFromSink(sink) as string;
+    const manifest = (await (await learnerGet(app)).json()) as {
+      actors: Array<{ glb: string; lodCatalog: string }>;
+    };
+    const personUrl = manifest.actors[0]!.glb;
+    const catalogUrl = manifest.actors[0]!.lodCatalog;
+    const corruptKeepingStat = (abs: string, bytes: string) => {
+      const before = statSync(abs);
+      const original = readFileSync(abs);
+      const padded = Buffer.from(bytes.padEnd(original.length, "x").slice(0, original.length));
+      writeFileSync(abs, padded);
+      utimesSync(abs, before.atime, before.mtime);
+    };
+    // Person file slot: the cached built resolution still answers, the
+    // per-serve hash check is what fails.
+    corruptKeepingStat(snapshotPath(fixture, pin, fixture.files["person"]!), "CORRUPTED!");
+    const learnerFile = await app.request(personUrl);
+    expect(learnerFile.status).toBe(409);
+    expect(await learnerFile.json()).toEqual({ error: LEARNER_MESSAGE });
+    const facultyFile = await app.request(`${personUrl}?preview=faculty`);
+    expect(facultyFile.status).toBe(409);
+    const facultyFileBody = (await facultyFile.json()) as { error: string; reason?: string };
+    expect(facultyFileBody.reason).toBe("damaged_bundle");
+    expect(facultyFileBody.error).toContain("damaged");
+    // Restore the snapshot person, then break the LOD catalog bytes only.
+    writeFileSync(snapshotPath(fixture, pin, fixture.files["person"]!), "PERSONBYTES");
+    const freshManifest = (await (await learnerGet(app)).json()) as typeof manifest;
+    corruptKeepingStat(snapshotPath(fixture, pin, fixture.files["lodManifest"]!), "CORRUPTED!");
+    const learnerCatalog = await app.request(freshManifest.actors[0]!.lodCatalog);
+    expect(learnerCatalog.status).toBe(409);
+    expect(await learnerCatalog.json()).toEqual({ error: LEARNER_MESSAGE });
+    const facultyCatalog = await app.request(`${freshManifest.actors[0]!.lodCatalog}?preview=faculty`);
+    const facultyCatalogBody = (await facultyCatalog.json()) as { error: string; reason?: string };
+    expect(facultyCatalogBody.reason).toBe("damaged_bundle");
+    expect(facultyCatalogBody.error).toContain("damaged");
+    // Tier route breaks the same way.
+    corruptKeepingStat(snapshotPath(fixture, pin, fixture.files["tierRoom"]!), "CORRUPTED!");
+    const tierUrl = `${catalogUrl.replace(/manifest\.json$/u, "")}tiers/room.glb`;
+    const learnerTier = await app.request(tierUrl);
+    expect(learnerTier.status).toBe(409);
+    expect(await learnerTier.json()).toEqual({ error: LEARNER_MESSAGE });
+  });
+
+  it("the learner LOD catalog allow-lists fields at every depth: sentinels planted in regions, anatomyProfile, unavailableRegions, roomSatisfiedRegions and tiers never serve (P2)", async () => {
+    const { fixture, app } = setup();
+    const SENT = "SENTINELP2SECRET";
+    const manifestPath = fixture.files["lodManifest"]!;
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as Record<string, unknown>;
+    manifest["anatomyProfile"] = SENT;
+    manifest["source"] = { file: SENT, bytes: 6, sha256: "a".repeat(64), note: SENT };
+    const tiers = manifest["tiers"] as Record<string, Record<string, unknown>>;
+    tiers["room"] = { ...tiers["room"], mode: SENT, note: SENT };
+    manifest["regions"] = {
+      face: { url: "regions/face.bin", bytes: 10, sha256: "b".repeat(64), baseTier: "room", note: SENT },
+      [SENT]: { url: "regions/x.bin", bytes: 1, sha256: "c".repeat(64), baseTier: "room" },
+    };
+    manifest["unavailableRegions"] = [{ name: "foot", fallbackTier: "full", reason: SENT }];
+    manifest["roomSatisfiedRegions"] = [SENT, "hand"];
+    manifest["note"] = SENT;
+    writeFileSync(manifestPath, JSON.stringify(manifest));
+    const bundle = JSON.parse(readFileSync(fixture.bundlePath, "utf8")) as {
+      actors: Array<{ hashes: Record<string, string>; lod: string }>;
+    };
+    bundle.actors[0]!.hashes[bundle.actors[0]!.lod] = sha(readFileSync(manifestPath));
+    writeFileSync(fixture.bundlePath, JSON.stringify(bundle, null, 2));
+    await approveFour(app);
+
+    const manifestRes = await learnerGet(app);
+    expect(manifestRes.status).toBe(200);
+    const manifestBody = (await manifestRes.json()) as { actors: Array<{ lodCatalog: string }> };
+    const catalogRes = await app.request(manifestBody.actors[0]!.lodCatalog);
+    expect(catalogRes.status).toBe(200);
+    const text = await catalogRes.text();
+    expect(text).not.toContain(SENT);
+    const catalog = JSON.parse(text) as {
+      anatomyProfile: unknown;
+      regions: Record<string, Record<string, unknown>>;
+      unavailableRegions: unknown[];
+      roomSatisfiedRegions: string[];
+      tiers: Record<string, Record<string, unknown>>;
+      source: Record<string, unknown>;
+    };
+    expect(catalog.anatomyProfile).toBeNull();
+    expect(catalog.regions["face"]).toEqual({
+      url: "regions/face.bin",
+      bytes: 10,
+      sha256: "b".repeat(64),
+      baseTier: "room",
+    });
+    expect(Object.keys(catalog.regions)).toEqual(["face"]);
+    expect(catalog.unavailableRegions).toEqual([]);
+    expect(catalog.roomSatisfiedRegions).toEqual(["hand"]);
+    expect(catalog.tiers["room"]?.["url"]).toBe("tiers/room.glb");
+    expect(catalog.tiers["room"]?.["mode"]).not.toBe(SENT);
+    expect(catalog.source["file"]).toBe("person.glb");
+  });
+
+  it("assetReadiness preparationStatus follows the real build state for an authored case (P2)", async () => {
+    const { fixture, app } = setup();
+    const READINESS_QUERY = `query AssetReadiness($scenarioId: ID!, $version: Int!) { assetReadiness(scenarioId: $scenarioId, version: $version) { preparationStatus } }`;
+    const built = await graphql(app, "AssetReadiness", READINESS_QUERY, { scenarioId: CASE_ID, version: 1 });
+    expect(((built.data?.["assetReadiness"] ?? {}) as { preparationStatus?: string }).preparationStatus).toBe("prepared");
+    rmSync(fixture.bundlePath);
+    const missing = await graphql(app, "AssetReadiness", READINESS_QUERY, { scenarioId: CASE_ID, version: 1 });
+    expect(((missing.data?.["assetReadiness"] ?? {}) as { preparationStatus?: string }).preparationStatus).toBe("not_prepared");
   });
 
   it("an unapproved authored case is not_approved, never a shipped stand-in", async () => {

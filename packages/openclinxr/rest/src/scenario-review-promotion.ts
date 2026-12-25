@@ -81,9 +81,11 @@ export async function bindScenarioReviewDecisionToAuthoredIdentity(
  * never gets to name the build it approves). For an approved decision the
  * working bundle for this exact case version is verified end to end and
  * snapshotted under its recorded-hash identity; that server-resolved
- * identity is recorded on the decision. No complete build => no ref, and
- * the case-text approval stands exactly as before (play refuses until a
- * reviewed build exists).
+ * identity is recorded on the decision. No complete build => no ref; for a
+ * case carrying a build recipe (and not a shipped bank fixture) the
+ * approval itself is refused (P2). A no-recipe case keeps the old
+ * behaviour: the case-text approval stands and play refuses until a
+ * reviewed build exists.
  */
 export async function bindBuiltBundleIdentityToReviewDecision(
   record: ApiScenarioReviewDecisionRecord,
@@ -103,6 +105,19 @@ export async function bindBuiltBundleIdentityToReviewDecision(
   const identity = await snapshotCompleteBundleForScenario({ scenario: completeScenario });
   if (identity !== undefined) {
     record.evidenceRefs = [...record.evidenceRefs, `${BUILT_BUNDLE_IDENTITY_EVIDENCE_PREFIX}${identity}`];
+    return record;
+  }
+  // P2: a case with a build recipe is refused at approval time when no
+  // complete build exists, so an approval never records "no build" for a
+  // case that was meant to be built. Shipped bank cases have no build
+  // recipe and keep approving exactly as before.
+  const isBankFixture = scenarioBank.some(
+    (candidate) => candidate.scenarioId === completeScenario.scenarioId && candidate.version === completeScenario.version,
+  );
+  if (!isBankFixture && completeScenario.factoryRecipe !== undefined) {
+    throw new Error(
+      "Scenario approval refused: this case has a build recipe but no complete build is built for it. Build the patient and room, then review again.",
+    );
   }
   return record;
 }
