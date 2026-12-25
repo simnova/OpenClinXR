@@ -512,6 +512,14 @@ function plainFailureOf(node: RecipeNode): string {
   return pick ?? node.state.reason;
 }
 
+/** G2-5c: a skipped follower's stored error ("X did not work, so this step
+ * stopped.") shown plainly under the Did-not-work prefix, never raw. */
+function plainSkippedReason(error: string | undefined): string {
+  if (error === undefined || error.length === 0) return "Stopped because an earlier step did not work.";
+  const cleaned = error.replace(/,?\s*so this step stopped\.?$/i, "").trim();
+  return cleaned.endsWith(".") ? cleaned : `${cleaned}.`;
+}
+
 /**
  * G1 per-row build state: Waiting / Building / Built /
  * Did not work: <plain reason> / Picture is old, build again.
@@ -529,7 +537,7 @@ function buildStateText(
   for (const node of nodes) {
     const run = live[node.nodeId];
     if (run?.status === "failed") return `Did not work: ${run.error ?? "the build did not finish"}`;
-    if (run?.status === "skipped") return run.error ?? "Did not work: stopped because an earlier step did not work.";
+    if (run?.status === "skipped") return `Did not work: ${plainSkippedReason(run.error)}`;
   }
   if (nodes.some((n) => n.state.kind === "failed")) {
     const failed = nodes.find((n) => n.state.kind === "failed") as RecipeNode;

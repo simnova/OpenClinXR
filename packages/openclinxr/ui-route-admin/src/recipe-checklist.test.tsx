@@ -270,6 +270,7 @@ describe("Check the recipe list (F2)", () => {
   let draftRefused: boolean;
   let draftDelay: boolean;
   let openOverride: { open: OpenItem[]; nothingToChoose: OpenItem[] } | null;
+  let latestRun: { runId: string; status: string; nodes: Array<{ nodeId: string; status: string; error?: string }> } | null;
 
   beforeEach(() => {
     vi.stubGlobal("matchMedia", () => ({
@@ -288,9 +289,14 @@ describe("Check the recipe list (F2)", () => {
     draftRefused = false;
     draftDelay = false;
     openOverride = null;
+    latestRun = null;
     fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       const method = init?.method ?? "GET";
       if (url === "/api/recipe/demo/graph" && method === "GET") return jsonResponse(graph);
+      if (url === "/api/recipe/demo/run/latest" && method === "GET") {
+        if (latestRun === null) return jsonResponse({ error: "unknown run" }, 404);
+        return jsonResponse(latestRun);
+      }
       if (url === "/api/recipe/demo/draft" && method === "GET") {
         const openItems = openOverride ?? serverOpenFor(graph);
         return jsonResponse(
@@ -365,6 +371,22 @@ describe("Check the recipe list (F2)", () => {
     expect(text).not.toContain(".mhclo");
     expect(text).not.toContain("JSON");
     expect(text).not.toMatch(/patient_v1/);
+  });
+
+  it("G2-5c: a skipped follower reads 'Did not work: <plain reason>', never the raw stored string", async () => {
+    latestRun = {
+      runId: "run-skip",
+      status: "failed",
+      nodes: [
+        { nodeId: "patient_v1__mpfb_bake", status: "failed", error: "the phenotype file is missing a value" },
+        { nodeId: "patient_v1__strand_hair", status: "skipped", error: "MPFB bake did not work, so this step stopped." },
+      ],
+    };
+    renderPage();
+    await screen.findByText("Check the recipe");
+    const hair = screen.getByLabelText("Hair");
+    await waitFor(() => expect(hair.textContent).toContain("Did not work: MPFB bake did not work."));
+    expect(hair.textContent).not.toContain("so this step stopped");
   });
 
   it("changing hair colour saves through the param route, and Keep this locks it", async () => {
