@@ -136,34 +136,20 @@ def append_attr(doc: dict, out: bytearray, values: np.ndarray, ctype: int, gtype
     return len(doc["accessors"]) - 1
 
 
-def run(a) -> dict:
-    doc, blob = read_glb(str(a.glb))
-    out = bytearray(blob)
-
-    bodies = [m for m in doc["meshes"] if m.get("name", "").endswith("_body")]
-    if len(bodies) != 1:
-        raise SystemExit(f"expected exactly one mesh ending in _body, found {len(bodies)}")
-    body = bodies[0]
-    hits = [m for m in doc["meshes"] if a.replace in m.get("name", "")]
-    if len(hits) != 1:
-        raise SystemExit(f"expected exactly one mesh containing {a.replace!r}, found {len(hits)}")
-    target = hits[0]
-    if len(target["primitives"]) != 1:
-        raise SystemExit(f"expected a single primitive in {target['name']}, found {len(target['primitives'])}")
-    prim = target["primitives"][0]
-
-    node = next(n for n in doc["nodes"] if "mesh" in n and doc["meshes"][n["mesh"]] is body)
-    joints = doc["skins"][node["skin"]]["joints"]
-
+def fitted_library_mesh(doc, blob, body, joints, mhclo) -> dict:
+    """The MakeClothes fit of one library garment on this GLB body (J1-2:
+    extracted from run() so hospital_gown.py joins two fits without a
+    second fitter). Returns pos/uv/tris/normals/j4/w4 arrays exactly as
+    run() appends them, plus the dense (pre-top4) skin weights."""
     # 1. this actor's hm08 body, then the MakeClothes fit of the library garment on it
     bv, bf, _, _, buv = mesh_data(doc, blob, body, uv=True)
     hm, frac = hm08_of(bv, bf, buv)
     if frac < 0.9:
         raise SystemExit(f"only {frac:.0%} of hm08 recovered through UVs")
-    fitted = library_fit(hm, str(a.mhclo))
+    fitted = library_fit(hm, str(mhclo))
 
     # 2. library faces, triangulated as a fan and split at UV seams; v flipped as cast_bind_check does
-    _, vt, f, ft, _ = read_obj(obj_of(str(a.mhclo)))
+    _, vt, f, ft, _ = read_obj(obj_of(str(mhclo)))
     if any(t < 0 for corners in ft for t in corners):
         raise SystemExit("library .obj has faces without texture coordinates")
     pos, uv, tris, seen = [], [], [], {}
@@ -194,10 +180,10 @@ def run(a) -> dict:
     _, _, _, t, bary = near(pos, skin.p[skin.tri])
     dense = np.einsum("ij,ijk->ik", bary, skin.w[skin.tri[t]])
     w = near_bones(dense, pos, skin, dense)
-    w = top4(w)
-    top = np.argsort(-w, axis=1)[:, :4]
+    dense_top4 = top4(w)
+    top = np.argsort(-dense_top4, axis=1)[:, :4]
     j4 = top.astype("<u2")
-    w4 = (np.take_along_axis(w, top, 1) / np.maximum(np.take_along_axis(w, top, 1).sum(1, keepdims=True), 1e-12)
+    w4 = (np.take_along_axis(dense_top4, top, 1) / np.maximum(np.take_along_axis(dense_top4, top, 1).sum(1, keepdims=True), 1e-12)
           ).astype("<f4")
 
     # keep the obj winding unless the normals point into the body
@@ -205,6 +191,31 @@ def run(a) -> dict:
     if float((((pos - hit) * normals).sum(1)).mean()) < 0:
         tris = tris[:, [0, 2, 1]]
         normals = -normals
+    return {"pos": pos, "uv": uv, "tris": tris, "normals": normals,
+            "j4": j4, "w4": w4, "dense": w}
+
+
+def run(a) -> dict:
+    doc, blob = read_glb(str(a.glb))
+    out = bytearray(blob)
+
+    bodies = [m for m in doc["meshes"] if m.get("name", "").endswith("_body")]
+    if len(bodies) != 1:
+        raise SystemExit(f"expected exactly one mesh ending in _body, found {len(bodies)}")
+    body = bodies[0]
+    hits = [m for m in doc["meshes"] if a.replace in m.get("name", "")]
+    if len(hits) != 1:
+        raise SystemExit(f"expected exactly one mesh containing {a.replace!r}, found {len(hits)}")
+    target = hits[0]
+    if len(target["primitives"]) != 1:
+        raise SystemExit(f"expected a single primitive in {target['name']}, found {len(target['primitives'])}")
+    prim = target["primitives"][0]
+
+    node = next(n for n in doc["nodes"] if "mesh" in n and doc["meshes"][n["mesh"]] is body)
+    joints = doc["skins"][node["skin"]]["joints"]
+
+    fit = fitted_library_mesh(doc, blob, body, joints, a.mhclo)
+    pos, uv, tris, normals, j4, w4 = fit["pos"], fit["uv"], fit["tris"], fit["normals"], fit["j4"], fit["w4"]
 
     # 4. append accessors, repoint the single primitive at them and at the garment's own material
     a_pos = append_attr(doc, out, pos.astype("<f4"), 5126, "VEC3")
