@@ -446,6 +446,26 @@ def is_low_shoe_mesh(name):
     return "footwear" in low and any(t in low for t in LOW_SHOE_TOKENS)
 
 
+def in_gown_hull(doc, blob, p):
+    """Points inside the hospital gown's convex hull (voxel-decimated gown
+    verts), or None when this GLB carries no hospital gown. K1-1: body skin
+    inside the gown tube (thigh/torso under the skirt) must not be drawn --
+    in walk frames the thigh surface crosses the panel interior by 1-2 mm
+    and drawn skin showed through the cloth (measured M67 f0 back / f5
+    front hem slits post-refit, clean pre-refit where the bake mask hid
+    it). Same hull pattern as in_footwear for shoes."""
+    pts = []
+    for m in doc["meshes"]:
+        if "hospital_gown" in m.get("name", "").lower():
+            for q in m["primitives"]:
+                v = decode(doc, blob, q["attributes"]["POSITION"]).astype(float)
+                pts.append(v[np.unique(np.round(v / 0.02).astype(np.int64), axis=0, return_index=True)[1]])
+    if not pts:
+        return None
+    hull = np.concatenate(pts)
+    return Delaunay(hull).find_simplex(p) >= 0
+
+
 def hide_skin_inside_low_shoes(show, cents, inside_low, tops_by_side):
     """Hide drawn skin inside a low shoe's hull, below its rim (K1-2).
 
@@ -1014,14 +1034,27 @@ def run(a) -> dict:
         # jeans and shirts the hit weights roughened the posed surface: parent jeans 24.2 -> 9.1 mm, Kevin's shirt
         # 11.4 -> 7.5, partner jeans 22.8 -> 14.2 (max step to a neighbour vs main, d11). The coat needs them: p1
         # 0.0 with, -2.2 mm without.
-        if any(k in m["name"] for k in LOOSE):
+        # K1-1: the draped hospital gown arrives with deliberate weights (skirt
+        # panel on torso/thigh skin, blended at the seam); follow_skin's
+        # bind-raycast would reassign hem panel verts to the shin they hang
+        # over, and the swing thigh then pokes through the panel in walk
+        # frames (measured M67 f0/f5 post-refit). Keep the gown's weights;
+        # near_bones below still prunes far bones after the lift.
+        if any(k in m["name"] for k in LOOSE) and "hospital_gown" not in m["name"]:
             g.w = follow_skin(g, skin, group)
         if not any(k in m["name"] for k in LOOSE):
             tighten(g, skin, foot, fixed)
         shoulder = near_shoulder(g.p[g.one], at, 0.75)[:, 0]
         skin_gap = GAP_M + shoulder * (SHOULDER_GAP_M - GAP_M)
         # Footwear hems move with the leg but never leave the boot: lift() keeps them inside the posed shoe.
-        report.setdefault("lift_mm", {})[m["name"]] = round(1000 * lift(g, skin, group, done, poses, skin_gap, shoes, fixed, cap, segments), 1)
+        # K1-1: the draped hospital gown lifts in the bind pose only. The
+        # check pose flexes both hips 60deg; its demands dent the skirt
+        # panel in bind space and the walk swing thigh pokes through the
+        # dent (measured M67 f0/f5 hem-edge slits post-refit at flare
+        # 0.085/0.10, clean pre-refit). Own-skin clearance in bind (the
+        # refit criterion) is unchanged; layers/shoes still apply.
+        lift_poses = poses[:1] if "hospital_gown" in m["name"] else poses
+        report.setdefault("lift_mm", {})[m["name"]] = round(1000 * lift(g, skin, group, done, lift_poses, skin_gap, shoes, fixed, cap, segments), 1)
         # the lift moved vertices: keep only bones the skin carries where they now sit
         _, _, _, t, bary = near(g.p[g.one], skin.p[skin.tri])
         g.w = near_bones(g.w[g.one], g.p[g.one], skin, np.einsum("ij,ijk->ik", bary, skin.w[skin.tri[t]]))[g.id]
@@ -1070,8 +1103,21 @@ def run(a) -> dict:
     if low_tops:
         inside_low = in_footwear(doc, blob, cents, only=lambda n: any(t in n for t in LOW_SHOE_TOKENS))
         show, low_hidden = hide_skin_inside_low_shoes(show, cents, inside_low, low_tops)
+    # K1-1: skin inside the hospital gown tube below the seam is not drawn
+    # (thigh/torso skin crossing the panel interior showed through the
+    # cloth in walk frames; see in_gown_hull). Above the seam the raycast
+    # decision stands (neckline/chest skin stays visible).
+    gown_hidden = 0
+    gown_mesh = next((m for m in doc["meshes"] if "hospital_gown" in m.get("name", "").lower()), None)
+    hem_y = (gown_mesh.get("extras") or {}).get("hemY") if gown_mesh else None
+    if gown_mesh is not None and hem_y is not None:
+        inside_gown = in_gown_hull(doc, blob, cents)
+        if inside_gown is not None:
+            sel = inside_gown & (cents[:, 1] < float(hem_y) + 0.06)
+            gown_hidden = int((show & sel).sum())
+            show = np.where(sel, False, show)
     report["skin"] = {"shown": int((show & ~was).sum()), "hidden": int((~show & was).sum()),
-                      "low_shoe_hidden": low_hidden}
+                      "low_shoe_hidden": low_hidden, "gown_hidden": gown_hidden}
     move_triangles(doc, out, body, prims, pick.tris, show)
     while len(out) % 4:
         out.append(0)
