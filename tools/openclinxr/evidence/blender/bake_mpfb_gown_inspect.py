@@ -717,7 +717,23 @@ def _replace_with_clean_clinical_gown(garment, body_copy, armature):
         # measured moving 10.8 mm at the shoulder on F24.
         sleeve = index >= torso_vertex_count
         shoulder = not sleeve and shoulder_cap(vertex.co)
-        if sleeve:
+        # Torso verts near the shoulder segment (the armpit band the bind
+        # check's shoulder region judges) also take nearest-body weights:
+        # spine-only weights there tear away from the arm-rotating armpit
+        # surface (M67 pre-refit p95 19.4mm, worst verts spine01/spine02).
+        _near_shoulder_seg = False
+        if not sleeve:
+            _side = "L" if float(vertex.co.x) >= 0 else "R"
+            _S = _anatomy[f"shoulder_{_side}"]
+            _E = _anatomy[f"elbow_{_side}"]
+            if _S is not None and _E is not None:
+                _ab = tuple(float(_E[i]) - float(_S[i]) for i in range(3))
+                _ap = tuple(float(vertex.co[i]) - float(_S[i]) for i in range(3))
+                _den = sum(c * c for c in _ab)
+                _tt = min(1.0, max(0.0, sum(_ap[i] * _ab[i] for i in range(3)) / _den)) if _den > 0 else 0.0
+                _dd = math.sqrt(sum((_ap[i] - _tt * _ab[i]) ** 2 for i in range(3)))
+                _near_shoulder_seg = _dd < 0.11 * _scale
+        if sleeve or _near_shoulder_seg:
             _, _nb, _ = _body_tree.find(vertex.co)
             _src = body_copy.data.vertices[_nb]
             _all = [(group_names[e.group], float(e.weight)) for e in _src.groups
