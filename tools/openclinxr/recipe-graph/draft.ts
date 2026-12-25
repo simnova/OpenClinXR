@@ -23,6 +23,7 @@ import { join } from "node:path";
 import { licencePermissivenessRank, resolveLicencePrecedence } from "../asset-pipeline/makeclothes/licence-precedence.js";
 import { packSlugFromPath } from "../asset-pipeline/makeclothes/makehuman-catalogue.js";
 import { findFactoryPick, picksOf, targetIdForNode } from "./factory-recipe.js";
+import { garmentFitOk } from "./garment-table.js";
 import type { RecipeGraph } from "./types.js";
 
 export const RECIPE_DRAFT_TEMPLATE_VERSION = "recipe-draft-v1";
@@ -103,7 +104,11 @@ const DRAFT_ALLOWLIST: Array<{
 }> = [
   { stepId: "eye_texture", param: "colour", caseField: "eye_color" },
   { stepId: "strand_hair", param: "colour", caseField: "hair_color" },
-  { stepId: "mpfb_bake", param: "hair_style", caseField: "hair_style" },
+  // G1: hair style is the hair_generate station's menu pick on the strand
+  // step ("style-id" is its CLI dest), never the old MakeHuman bake list.
+  { stepId: "strand_hair", param: "style-id", caseField: "hair_style" },
+  { stepId: "mpfb_bake", param: "eyebrow_style", caseField: "eyebrow_style" },
+  { stepId: "mpfb_bake", param: "lash_style", caseField: "lash_style" },
   { stepId: "mpfb_bake", param: "skin_tone", caseField: "skin_tone" },
   { stepId: "mpfb_bake", param: "build", caseField: "build" },
   { stepId: "mpfb_bake", param: "upper_mhclo", caseField: "garmentLayers", garment: "upper" },
@@ -118,6 +123,8 @@ const DRAFT_ALLOWLIST: Array<{
 export type GarmentDraftDeps = {
   garmentPathForToken?: (token: string) => string | undefined;
   garmentLicencePermitted?: (path: string) => boolean;
+  /** G1: F3b fit-test status from the one garment table (garment-table.ts). */
+  garmentFitOk?: (token: string) => boolean;
 };
 
 const GARMENT_CACHE_DIR = ".openclinxr-local/provider-cache/garments/sources";
@@ -250,8 +257,11 @@ function filterGarmentChoices(
   const isPatient = role === "patient";
   const pathFor = deps.garmentPathForToken ?? findGarmentFile;
   const permitted = deps.garmentLicencePermitted ?? garmentLicencePermittedDefault;
+  const fitOk = deps.garmentFitOk ?? garmentFitOk;
   return tokens.filter((token) => {
     if (typeof token !== "string") return false;
+    // G1: only garments that passed the F3b fit test are offered.
+    if (!fitOk(token)) return false;
     const lower = token.toLowerCase();
     const kind = garmentKindOf(token);
     if (destKind === "upper" && kind !== "upper" && !(isPatient && kind === "dress")) return false;
@@ -398,11 +408,17 @@ export function buildOpenItems(
       // The synthetic build view is param-sourced like the rest; a
       // case-bound param whose case value is absent (skin tone on a case
       // that does not hold it) is still a missing look worth offering.
+      // G1: a saved pick compile marked chooseAgain (old MakeHuman hair
+      // style, fixed colour hex) is not filled — the draft offers it again
+      // and applying replaces that pick. A case-held old value is edited
+      // in the case itself from the page (one home), never by a new pick.
+      const chooseAgain = param.chooseAgain === true;
+      const replaceOldPick = chooseAgain && existing !== undefined && !heldByCase;
       const hasValue = param.value !== null && param.value !== undefined && param.value !== "";
-      if ((param.origin === "case" || param.origin === "override") && hasValue) continue;
-      if (param.pick !== undefined) continue;
-      if (heldByCase) continue;
-      if (existing !== undefined) continue;
+      if (!replaceOldPick && (param.origin === "case" || param.origin === "override") && hasValue) continue;
+      if (!replaceOldPick && param.pick !== undefined) continue;
+      if (!replaceOldPick && heldByCase) continue;
+      if (!replaceOldPick && existing !== undefined) continue;
       if (entry.numeric !== undefined) {
         open.push({ targetId, stepId: node.stepId, param: entry.param, numeric: { ...entry.numeric } });
         continue;
@@ -566,6 +582,7 @@ export function applyDraftPicks(
   scenario: Record<string, unknown>,
   picks: readonly DraftPick[],
   record: DraftRecord,
+  candidates?: readonly DraftCandidate[],
 ): Record<string, unknown> {
   const edited = clone(scenario);
   if (edited["factoryRecipe"] === undefined) edited["factoryRecipe"] = { version: 1, picks: [] };
@@ -580,7 +597,20 @@ export function applyDraftPicks(
     const existing = recipe.picks.find(
       (candidate) => candidate["targetId"] === pick.targetId && candidate["stepId"] === pick.stepId && candidate["param"] === pick.param,
     );
-    if (existing !== undefined) continue;
+    if (existing !== undefined) {
+      // G1: a draft pick offered for a chooseAgain param replaces the old
+      // pick (its value is outside the candidate choices); a filled pick
+      // is never overwritten.
+      const candidate = candidates?.find(
+        (entry) => entry.targetId === pick.targetId && entry.stepId === pick.stepId && entry.param === pick.param,
+      );
+      const oldValueOutsideChoices =
+        candidate?.choices !== undefined && !candidate.choices.some((choice) => choice === existing["value"]);
+      if (!oldValueOutsideChoices) continue;
+      existing["value"] = pick.value;
+      existing["source"] = "ai";
+      continue;
+    }
     recipe.picks.push({ ...pick, source: "ai", kept: false });
   }
   if (!Array.isArray(recipe.drafts)) recipe.drafts = [];
@@ -652,7 +682,7 @@ export async function performRecipeDraft(input: {
         catalogIdentity,
         picks,
       };
-      return { scenario: applyDraftPicks(input.scenario, picks, record), applied: picks.length, record, candidates };
+      return { scenario: applyDraftPicks(input.scenario, picks, record, candidates), applied: picks.length, record, candidates };
     } catch (err) {
       retryError = err instanceof Error ? err.message : String(err);
       if (attempt === 1) throw new Error(DRAFT_REFUSAL_MESSAGE);

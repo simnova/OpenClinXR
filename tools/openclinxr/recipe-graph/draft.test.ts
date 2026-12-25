@@ -135,7 +135,8 @@ function graphFor(s: Record<string, unknown>): RecipeGraph {
     nodes: [
       actorNode(PATIENT, "eye_texture", [param({ dest: "colour", choices: ["brown", "green", "blue"], value: "brown", origin: "bind" })]),
       actorNode(PATIENT, "strand_hair", [
-        param({ dest: "colour", choices: ["#111111", "#5a4233"], value: "#5a4233", origin: "bind" }),
+        param({ dest: "colour", choices: ["dark brown", "black"], value: "dark brown", origin: "bind" }),
+        param({ dest: "style-id", choices: ["straight-shoulder-side-part", "straight-long-centre-part"], value: null, origin: "default" }),
         param({ dest: "groom", type: "path", choices: ["/some/groom/ob2"], value: "/some/groom/ob2", origin: "bind" }),
       ]),
       actorNode(PATIENT, "mpfb_bake", [
@@ -216,7 +217,7 @@ describe("draft facts (F2-1)", () => {
       expect(seenBody, sentinel).not.toContain(sentinel);
     }
     expect(seenBody).toContain("warm_light");
-    expect(seenBody).toContain("toigo_blunt_bob");
+    expect(seenBody).toContain("straight-shoulder-side-part");
     const body = JSON.parse(seenBody) as Record<string, unknown>;
     expect(body["model"]).toBe("test-model");
     expect(JSON.stringify(body)).toContain("additionalProperties");
@@ -230,7 +231,10 @@ describe("draft candidates and answer contract (F2-2, F2-3)", () => {
     const keys = candidates.map((c) => `${c.targetId}/${c.stepId}/${c.param}`);
     expect(keys).toContain(`${PATIENT}/eye_texture/colour`);
     expect(keys).toContain(`${PATIENT}/strand_hair/colour`);
-    expect(keys).toContain(`${PATIENT}/mpfb_bake/hair_style`);
+    // G1: hair style is the strand station's menu pick, never the old
+    // MakeHuman bake list on mpfb_bake.
+    expect(keys).toContain(`${PATIENT}/strand_hair/style-id`);
+    expect(keys).not.toContain(`${PATIENT}/mpfb_bake/hair_style`);
     expect(keys).toContain("room/room_chain/seed");
     // Nurse eye colour is held by her case; patient age is never a candidate.
     expect(keys).not.toContain(`${NURSE}/eye_texture/colour`);
@@ -251,13 +255,17 @@ describe("draft candidates and answer contract (F2-2, F2-3)", () => {
     expect(byKey.has(`${PATIENT}/mpfb_bake/skin_tone`)).toBe(false);
     expect(byKey.get(`${PATIENT}/mpfb_bake/build`)?.choices).toEqual(["slender", "average", "athletic", "heavy"]);
     // Patient (female): everyday top or gown, trousers/dress, shoes — no scrubs, no male garments, no licence-refused cargo pants.
-    expect(byKey.get(`${PATIENT}/mpfb_bake/upper_mhclo`)?.choices).toEqual(["toigo_basic_tucked_t-shirt", "crudegown"]);
+    // G1: garments that failed the F3b fit test are not offered either
+    // (tucked tee swap-fit 0.1% inside; scrub trousers 0.1%; boots shoe
+    // clearance inside), read from the one garment table.
+    expect(byKey.get(`${PATIENT}/mpfb_bake/upper_mhclo`)?.choices).toEqual(["crudegown"]);
     expect(byKey.get(`${PATIENT}/mpfb_bake/lower_mhclo`)?.choices).toEqual(["punkduck_female_tight_jeans"]);
     expect(byKey.get(`${PATIENT}/mpfb_bake/shoe_mhclo`)?.choices).toEqual(["toigo_mj_cloth_shoes"]);
-    // Nurse (male staff): scrubs only.
+    // Nurse (male staff): scrubs only that passed the fit test (scrub
+    // trousers and the boots did not, so lower/shoe have no candidate).
     expect(byKey.get(`${NURSE}/mpfb_bake/upper_mhclo`)?.choices).toEqual(["Scrub_Shirt"]);
-    expect(byKey.get(`${NURSE}/mpfb_bake/lower_mhclo`)?.choices).toEqual(["Scrub_Pants"]);
-    expect(byKey.get(`${NURSE}/mpfb_bake/shoe_mhclo`)?.choices).toContain("culturalibre_male_boots");
+    expect(byKey.has(`${NURSE}/mpfb_bake/lower_mhclo`)).toBe(false);
+    expect(byKey.get(`${NURSE}/mpfb_bake/shoe_mhclo`)?.choices).toEqual(["toigo_mj_cloth_shoes"]);
     // Room light mood and decorative finish.
     expect(byKey.get("room/room_chain/lightingMood")?.choices).toContain("evening_calm");
     expect(byKey.get("room/room_chain/finishPreset")?.choices).toContain("ward_photo");
@@ -359,6 +367,8 @@ describe("F2c-3 licence bar for draft garments (real header strings)", () => {
     const s = scenario();
     const candidates = buildDraftCandidates(s, graphFor(s), {
       garmentPathForToken: (token) => (token === "toigo_basic_tucked_t-shirt" ? file : undefined),
+      // Isolate the licence bar: fit status is the garment table's job.
+      garmentFitOk: () => true,
     });
     const upper = candidates.find((c) => c.targetId === PATIENT && c.param === "upper_mhclo");
     if (allowed) {

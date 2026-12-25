@@ -11,7 +11,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { factoryStationSchemas } from "@openclinxr/factory-station-core/catalog";
@@ -20,11 +20,19 @@ import type {
   StationJsonSchema,
 } from "@openclinxr/factory-station-core/runner";
 import { findEquipmentSubject, planEquipmentGenerate, resolveExistingViewPaths } from "@openclinxr/factory-stations";
+import {
+  HAIR_COLOURS,
+  HAIR_STYLE_MENU,
+  hairAudienceGroupFor,
+  hairStylesOfferedTo,
+  resolveHairColour,
+} from "@openclinxr/factory-stations/hair-menu";
 import { occlusionExcludesParam, roomChainRecipeFor } from "@openclinxr/factory-stations/room-chain";
 import { globSync } from "tinyglobby";
 import { equipmentGeneratePayloadFromSpec } from "../factory/plan-equipment-would-invoke.js";
 import { describeTool, REPO } from "./describe.js";
 import { findFactoryPick, overrideObject, overrideValue, picksOf, resolveRecipeOverrides, scenarioIdentityOf } from "./factory-recipe.js";
+import { garmentRowForToken } from "./garment-table.js";
 import type { FactoryRecipePick } from "@openclinxr/shared-schemas";
 import { annotateNodeStates, type Stamp } from "./node-state.js";
 import { annyGuideStep } from "./steps/anny-guide.js";
@@ -36,7 +44,7 @@ import { garmentRefitStep } from "./steps/garment-refit.js";
 import { humanoidLodStep } from "./steps/humanoid-lod.js";
 import { mpfbBakeStep } from "./steps/mpfb-bake.js";
 import { roomChainStep } from "./steps/room-chain.js";
-import { strandHairStep } from "./steps/strand-hair.js";
+import { hairGenerateStep, strandHairStep } from "./steps/strand-hair.js";
 import { teethSwapStep } from "./steps/teeth-swap.js";
 import type {
   ArgparseDescription,
@@ -79,6 +87,45 @@ const ACTOR_STEPS: RecipeStepDef[] = [
   castBindCheckStep,
   humanoidLodStep,
 ];
+
+/**
+ * G1: a saved case's actor is its own supplied person (no cast list, no
+ * shipped body). Same chain, but hair comes from the hair_generate station
+ * instead of the legacy groom-finish step; build entry is mpfb_bake (the
+ * anny node stays as the phenotype display the checklist reads).
+ */
+const SUPPLIED_ACTOR_STEPS: RecipeStepDef[] = ACTOR_STEPS.map((step) =>
+  step.stepId === "strand_hair" ? hairGenerateStep : step,
+);
+
+/** G1: own stem from case id, version and actor id (file-safe). */
+export function suppliedStemFor(scenarioId: string, version: unknown, actorId: string): string {
+  const v = typeof version === "number" && Number.isFinite(version) ? Math.trunc(version) : 1;
+  const slug = (s: string): string => s.replace(/[^A-Za-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "");
+  return `${slug(scenarioId)}__v${v}__${slug(actorId)}`;
+}
+
+/** G1: sex the hair station needs, from the phenotype words the case uses. */
+export function hairSexOf(phenotype: Record<string, unknown>): "female" | "male" | undefined {
+  const direct = phenotype["sex"];
+  if (direct === "female" || direct === "male") return direct;
+  const presentation = phenotype["gender_presentation"];
+  if (typeof presentation !== "string") return undefined;
+  const text = presentation.toLowerCase();
+  if (text.includes("female")) return "female";
+  if (text.includes("male")) return "male";
+  return undefined;
+}
+
+function nonEmptyValue(v: unknown): boolean {
+  return v !== null && v !== undefined && v !== "" && !(Array.isArray(v) && v.length === 0);
+}
+
+/** G1: deterministic hair seed per case+actor (same groom shape per person). */
+export function hairSeedFor(scenarioId: string, actorId: string): number {
+  const digest = createHash("sha256").update(`${scenarioId}:${actorId}`).digest();
+  return digest.readUInt32BE(0) % 100000;
+}
 
 /** Manifest solved fields the anny guide may record (exposed when present). */
 const ANNY_SOLVED_FIELDS = ["pregnancySolve", "breastSolve", "weightSolve", "ageSolve"] as const;
@@ -158,6 +205,8 @@ type Ctx = {
   savedMode: boolean;
   /** F1: picks on the saved case (empty on the built-in path). */
   picks: FactoryRecipePick[];
+  /** G1: the supplied person currently being built (null on cast route). */
+  currentSupplied: { phenotypeFile: string; age: unknown } | null;
 };
 
 function substituteVars(template: string, vars: Record<string, string>): string {
@@ -171,7 +220,9 @@ function commandFor(runKind: RecipeStepDef["runKind"], toolAbs: string, args: Ar
     runKind === "python"
       ? ["mise", "exec", "--", "python3", toolAbs]
       : runKind === "blender"
-        ? ["blender", "--background", "--python-exit-code", "1", "--python", toolAbs, "--"]
+        ? // G1: honour the documented Blender 5.3 env (recipe server fills
+          // its default); tests without it keep the plain "blender" name.
+          [process.env["OPENCLINXR_BLENDER_53"] ?? "blender", "--background", "--python-exit-code", "1", "--python", toolAbs, "--"]
         : extname(toolAbs) === ".mjs" || extname(toolAbs) === ".js" || extname(toolAbs) === ".cjs"
           ? ["node", toolAbs]
           : ["pnpm", "exec", "tsx", toolAbs];
@@ -385,6 +436,135 @@ export function applyChoicesFrom(step: RecipeStepDef, params: RecipeParamView[])
   }
 }
 
+/**
+ * G1 garment choices: keep only garments that passed the F3b fit test and
+ * label them from GARMENTS_BY_FILE (garment-table.ts, the one repo table).
+ * A describe failure leaves choices untouched rather than failing compile.
+ */
+export function applyGarmentChoiceRules(step: RecipeStepDef, params: RecipeParamView[]): void {
+  if (step.stepId !== "mpfb_bake") return;
+  for (const dest of ["upper_mhclo", "lower_mhclo", "shoe_mhclo"]) {
+    const view = params.find((candidate) => candidate.dest === dest);
+    if (view === undefined || !Array.isArray(view.choices)) continue;
+    try {
+      const labels: Record<string, string> = {};
+      const kept = view.choices.filter((choice) => {
+        if (typeof choice !== "string") return false;
+        const row = garmentRowForToken(choice);
+        if (row === undefined || !row.fitOk) return false;
+        labels[choice] = row.plain;
+        return true;
+      });
+      view.choices = kept;
+      if (Object.keys(labels).length > 0) view.choiceLabels = labels;
+    } catch {
+      /* labels are presentation; the bake still refuses unknown garments */
+    }
+  }
+}
+
+/**
+ * G1 supplied-person rules on compiled views (saved case, own stem):
+ * the body bakes no second hair (`--hair-style none`); table/default
+ * garments never stand in for a missing pick; a dress upper carries no
+ * trousers; garment_refit uses neutral poses, not the cast poses file;
+ * eye colour has no station default stand-in; strand hair choices are
+ * the station menu for this person, with old values marked chooseAgain.
+ */
+export function applySuppliedRules(
+  ctx: Ctx,
+  step: RecipeStepDef,
+  actor: ActorRecord,
+  phenotype: Record<string, unknown>,
+  params: RecipeParamView[],
+): void {
+  if (ctx.currentSupplied === null) return;
+  const viewOf = (dest: string): RecipeParamView | undefined => params.find((p) => p.dest === dest);
+  const nonEmpty = (v: unknown): boolean =>
+    v !== null && v !== undefined && v !== "" && !(Array.isArray(v) && v.length === 0);
+
+  if (step.stepId === "mpfb_bake") {
+    const hair = viewOf("hair_style");
+    if (hair !== undefined) {
+      hair.value = "none";
+      hair.origin = "bind";
+      delete hair.chooseAgain;
+    }
+    for (const dest of ["upper_mhclo", "lower_mhclo", "shoe_mhclo"]) {
+      const view = viewOf(dest);
+      if (view !== undefined && (view.origin === "table" || view.origin === "default")) view.value = null;
+    }
+    const upper = viewOf("upper_mhclo");
+    if (typeof upper?.value === "string") {
+      try {
+        if (garmentRowForToken(upper.value)?.klass === "dress") {
+          const lower = viewOf("lower_mhclo");
+          if (lower !== undefined) lower.value = null;
+        }
+      } catch {
+        /* garment table unavailable: the bake's own refusal still applies */
+      }
+    }
+    return;
+  }
+  if (step.stepId === "garment_refit") {
+    const poses = viewOf("poses");
+    if (poses !== undefined) poses.value = null;
+    return;
+  }
+  if (step.stepId === "eye_texture") {
+    const colour = viewOf("colour");
+    const pick = findFactoryPick(ctx.picks, [actor.actorId], ["eye_texture"], "colour");
+    if (colour !== undefined && pick === undefined && !nonEmpty(phenotype["eye_color"])) colour.value = null;
+    return;
+  }
+  if (step.stepId === "strand_hair" && step.tool.includes("hair-station-cli")) {
+    const age = typeof phenotype["age"] === "number" ? phenotype["age"] : undefined;
+    const sex = hairSexOf(phenotype);
+    const styleView = viewOf("style-id");
+    if (styleView !== undefined) {
+      const choices =
+        age !== undefined && sex !== undefined
+          ? hairStylesOfferedTo(hairAudienceGroupFor(age, sex)).map((entry) => entry.id)
+          : HAIR_STYLE_MENU.map((entry) => entry.id);
+      styleView.choices = choices;
+      const current = styleView.value;
+      if (typeof current === "string" && choices.includes(current)) {
+        delete styleView.chooseAgain;
+      } else {
+        if (nonEmpty(current)) styleView.chooseAgain = true;
+        styleView.value = null;
+      }
+    }
+    const colourView = viewOf("colour");
+    if (colourView !== undefined) {
+      const choices = HAIR_COLOURS.filter(
+        (c) => c.name !== "gray" && !(age !== undefined && age < 18 && c.greyFamily),
+      ).map((c) => c.name);
+      colourView.choices = choices;
+      const current = colourView.value;
+      const resolved = typeof current === "string" ? resolveHairColour(current) : null;
+      if (resolved?.name != null && choices.includes(resolved.name)) {
+        colourView.value = resolved.name;
+        delete colourView.chooseAgain;
+      } else {
+        if (nonEmpty(current)) colourView.chooseAgain = true;
+        colourView.value = null;
+      }
+    }
+    const seedView = viewOf("seed");
+    if (seedView !== undefined && seedView.origin !== "override") {
+      seedView.value = hairSeedFor(ctx.scenarioId, String(actor.actorId));
+      seedView.origin = "bind";
+    }
+    const sexView = viewOf("sex");
+    if (sexView !== undefined) {
+      sexView.value = sex ?? null;
+      if (sex !== undefined) sexView.origin = "bind";
+    }
+  }
+}
+
 function buildRegistryNode(
   ctx: Ctx,
   step: RecipeStepDef,
@@ -499,6 +679,23 @@ function buildRegistryNode(
     } else if (src.from === "const") {
       value = src.value;
       origin = "bind";
+    } else if (src.from === "phenotypeFile") {
+      // G1: supplied route only; null on the cast route (flag omitted).
+      value = ctx.currentSupplied?.phenotypeFile ?? null;
+      origin = "bind";
+    } else if (src.from === "stem") {
+      value = ctx.currentSupplied !== null ? dirStem : null;
+      origin = "bind";
+    } else if (src.from === "suppliedConst") {
+      const age = phenotype["age"];
+      const adultOnlyBlocked = src.adultOnly === true && !(typeof age === "number" && age >= 18);
+      value =
+        ctx.currentSupplied !== null && !adultOnlyBlocked
+          ? typeof src.value === "string"
+            ? substituteVars(src.value, { repo: REPO })
+            : src.value
+          : null;
+      origin = "bind";
     } else {
       // Param resolution order: explicit override, case pointer the step
       // declares (stays case-first for authoring scenarios while the bind
@@ -609,6 +806,12 @@ function buildRegistryNode(
       if (resolved !== undefined) view.value = resolved;
     }
   }
+
+  // G1: garment choices keep only fit-tested rows (labelled from the one
+  // garment table); supplied-person rules remove stand-ins and validate
+  // station hair values before the command is frozen.
+  applyGarmentChoiceRules(step, params);
+  applySuppliedRules(ctx, step, actor, phenotype, params);
 
   const toolAbs = resolve(REPO, step.tool);
   const command = commandFor(step.runKind, toolAbs, desc.args.filter((a) => !step.hide?.includes(a.dest)), params);
@@ -1180,6 +1383,7 @@ export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptio
     shippedByStem,
     savedMode,
     picks: savedMode ? picksOf(scenario) : [],
+    currentSupplied: null,
   };
 
   const actors = ((scenario as Record<string, unknown>)["actors"] ?? []) as ActorRecord[];
@@ -1201,15 +1405,47 @@ export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptio
       for (const pick of ctx.picks) {
         if (pick.targetId !== actor.actorId || pick.stepId !== "mpfb_bake") continue;
         if (pick.param === "skin_tone" || pick.param === "build") phenotype[pick.param] = pick.value;
+        if (pick.param === "eyebrow_style" || pick.param === "lash_style") phenotype[pick.param] = pick.value;
       }
     }
-    if (!stem && savedMode) {
-      // F1 display only: a saved case's actor has no cast stem yet, so show
-      // the same station chain with its params (every output missing, so
-      // every node reads not built) instead of one uncast node. Building
-      // the chain is a later card.
-      for (const step of ACTOR_STEPS) {
-        buildRegistryNode(ctx, step, actor, phenotype, actor.actorId);
+    if (savedMode) {
+      // G1: a saved actor is its own supplied person — own stem from case
+      // id, version and actor id; no cast table, no shipped id on this
+      // path. The phenotype file compile writes under the run dir carries
+      // the resolved case phenotype plus picks (skin/build/brow/lash from
+      // mpfb_bake picks above; eye/hair colour from their station picks
+      // when the case does not hold them). A field nobody supplied stays
+      // absent: the bake refuses it plainly and the page/draft show it
+      // still to fill — never a stand-in.
+      const suppliedStem = suppliedStemFor(scenarioId, scenario["version"], String(actor.actorId));
+      const filePhenotype: Record<string, unknown> = { ...phenotype };
+      const eyePick = findFactoryPick(ctx.picks, [actor.actorId], ["eye_texture"], "colour");
+      if (!nonEmptyValue(filePhenotype["eye_color"]) && eyePick !== undefined) {
+        filePhenotype["eye_color"] = eyePick.value;
+      }
+      const hairColourPick = findFactoryPick(ctx.picks, [actor.actorId], ["strand_hair"], "colour");
+      if (!nonEmptyValue(filePhenotype["hair_color"]) && hairColourPick !== undefined) {
+        const resolved = typeof hairColourPick.value === "string" ? resolveHairColour(hairColourPick.value) : null;
+        filePhenotype["hair_color"] =
+          resolved?.name != null ? resolved.name.replaceAll(" ", "_") : hairColourPick.value;
+      }
+      const phenotypeFile = join(runDir, suppliedStem, "phenotype.json");
+      mkdirSync(dirname(phenotypeFile), { recursive: true });
+      writeFileSync(
+        phenotypeFile,
+        `${JSON.stringify(
+          { caseId: scenarioId, actorId: actor.actorId, id: suppliedStem, phenotype: filePhenotype },
+          null,
+          1,
+        )}\n`,
+      );
+      ctx.currentSupplied = { phenotypeFile, age: phenotype["age"] };
+      try {
+        for (const step of SUPPLIED_ACTOR_STEPS) {
+          buildRegistryNode(ctx, step, actor, phenotype, suppliedStem);
+        }
+      } finally {
+        ctx.currentSupplied = null;
       }
       continue;
     }

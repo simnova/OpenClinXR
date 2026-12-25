@@ -18,6 +18,11 @@
       "openclinxr-source": "./src/catalog.ts",
       "types": "./dist/catalog.d.ts",
       "default": "./dist/catalog.js"
+    },
+    "./hair-menu": {
+      "openclinxr-source": "./src/hair_generate/menu.ts",
+      "types": "./dist/hair_generate/menu.d.ts",
+      "default": "./dist/hair_generate/menu.js"
     }
   },
   "scripts": {

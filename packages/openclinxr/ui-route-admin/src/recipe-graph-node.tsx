@@ -131,6 +131,12 @@ function readOnlyReason(param: RecipeParamView): string {
       return `own output ${param.source.name}`;
     case "const":
       return "fixed by step";
+    case "phenotypeFile":
+      return "this person's phenotype file";
+    case "stem":
+      return "this person's own id";
+    case "suppliedConst":
+      return "fixed for a saved case's own person";
     case "param":
       return "not editable";
   }

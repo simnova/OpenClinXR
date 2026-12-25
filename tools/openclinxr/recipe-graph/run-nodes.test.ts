@@ -241,6 +241,58 @@ describe("run-nodes identityWhen (the tool's documented no-op)", () => {
   });
 });
 
+describe("run-nodes G1 reuse by input/output hash", () => {
+  it("reuses a finished node when command and inputs match and outputs still hash; a changed input re-runs it", { timeout: 30000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-run-reuse-"));
+    const input = join(runDir, "in.txt");
+    const out = join(runDir, "node", "out.txt");
+    const stampPath = join(runDir, "stamps", "n1.json");
+    writeFileSync(input, "v1");
+    const mkNode = (): RecipeNode =>
+      fileNode(
+        "n1",
+        ["node", "-e", `require("fs").writeFileSync(process.argv[2], require("fs").readFileSync(process.argv[1], "utf8"))`, input, out],
+        [{ name: "out", kind: "other", path: out, resolvedPath: out, exists: false }],
+      );
+    const graph = (): RecipeGraph => ({ schema: "openclinxr.recipe-graph.v1", scenarioId: "reuse", runDir, nodes: [mkNode()], edges: [] });
+
+    const first = new RunManager({ repoRoot: runDir });
+    const r1 = first.startRun("reuse", graph(), "n1");
+    await waitFor(first, "reuse", r1.runId);
+    expect(first.getRun("reuse", r1.runId)?.status).toBe("ok");
+    expect(first.getRun("reuse", r1.runId)?.nodes[0]?.status).toBe("ok");
+    const stamp = JSON.parse(readFileSync(stampPath, "utf8")) as { inputHashes?: Record<string, string>; outputHashes?: Record<string, string> };
+    expect(stamp.inputHashes?.[input]).toHaveLength(64);
+    expect(stamp.outputHashes?.[out]).toHaveLength(64);
+
+    // Same command + same input file bytes: reused, not spawned (the
+    // output would be rewritten with the same bytes either way, so prove
+    // reuse by the recorded status and the stamp's reused flag).
+    const second = new RunManager({ repoRoot: runDir });
+    const r2 = second.startRun("reuse", graph(), "n1");
+    await waitFor(second, "reuse", r2.runId);
+    expect(second.getRun("reuse", r2.runId)?.status).toBe("ok");
+    expect(second.getRun("reuse", r2.runId)?.nodes[0]?.status).toBe("reused");
+    expect(JSON.parse(readFileSync(stampPath, "utf8")).reused).toBe(true);
+
+    // Changed input bytes: hash differs, the node runs again.
+    writeFileSync(input, "v2");
+    const third = new RunManager({ repoRoot: runDir });
+    const r3 = third.startRun("reuse", graph(), "n1");
+    await waitFor(third, "reuse", r3.runId);
+    expect(third.getRun("reuse", r3.runId)?.nodes[0]?.status).toBe("ok");
+    expect(readFileSync(out, "utf8")).toBe("v2");
+
+    // Tampered output: recorded output hash no longer matches, re-runs.
+    writeFileSync(out, "tampered");
+    const fourth = new RunManager({ repoRoot: runDir });
+    const r4 = fourth.startRun("reuse", graph(), "n1");
+    await waitFor(fourth, "reuse", r4.runId);
+    expect(fourth.getRun("reuse", r4.runId)?.nodes[0]?.status).toBe("ok");
+    expect(readFileSync(out, "utf8")).toBe("v2");
+  });
+});
+
 describe("run-nodes recompile between nodes", () => {
   it("a node seeded from the shipped file at run start reads its upstream's fresh output", { timeout: 30000 }, async () => {
     const runDir = mkdtempSync(join(tmpdir(), "rg-run-recompile-"));

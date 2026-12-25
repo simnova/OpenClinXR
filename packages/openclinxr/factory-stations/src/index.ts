@@ -83,5 +83,5 @@ export {
   planHairGenerate,
   runHairGenerate,
 } from "./hair_generate/run.js";
-/** The one plain-words hair style/colour label table (S1d), for the admin list and the recipe graph. */
-export { HAIR_LABELS } from "./hair_generate/menu.js";
+// G1: HAIR_LABELS and the rest of the hair menu publish from ./hair-menu
+// only (pure data, browser-safe for the admin list), not from this root.

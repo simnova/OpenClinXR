@@ -27,7 +27,7 @@ import {
   scenarioIdentityOf,
   targetIdForNode,
 } from "./factory-recipe.js";
-import { RunManager, readLogTail, runLogPath } from "./run-nodes.js";
+import { RunManager, readLatestPersistedRun, readLogTail, readPersistedRun, runLogPath, type RunRecord } from "./run-nodes.js";
 import type { RenderStillFn } from "./stills.js";
 import { isStillView, StillStore } from "./stills.js";
 import type { RecipeGraph, RecipeParamDryRunResponse } from "./types.js";
@@ -720,7 +720,20 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
       if (rest.length === 3 && rest[1] === "run" && req.method === "GET") {
         const scenarioId = decodeURIComponent(rest[0] as string);
         const runId = decodeURIComponent(rest[2] as string);
-        const record = runs.getRun(scenarioId, runId);
+        // G1: a run outlives the page (and a server restart): when the
+        // in-memory record is gone, the persisted state under runDir is
+        // the record. "latest" names the newest persisted run.
+        let record: RunRecord | undefined = runs.getRun(scenarioId, runId);
+        if (record === undefined) {
+          const graph = await compileFor(scenarioId).catch(() => undefined);
+          if (graph !== undefined) {
+            knownRunDirs.add(normalize(graph.runDir));
+            record =
+              runId === "latest"
+                ? await readLatestPersistedRun(graph.runDir)
+                : await readPersistedRun(graph.runDir, runId);
+          }
+        }
         if (record === undefined) return json({ error: `unknown run "${runId}"` }, 404);
         // Read in the same tick as the node states: reading a log takes time and
         // the run may end meanwhile.
@@ -733,6 +746,8 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
             startedAt: n.startedAt,
             endedAt: n.endedAt,
             logTail: await readLogTail(runLogPath(record.runDir, record.runId, n.nodeId)),
+            ...(n.error !== undefined ? { error: n.error } : {}),
+            ...(n.seconds !== undefined ? { seconds: n.seconds } : {}),
           })),
         );
         return json({ runId: record.runId, status, nodes });

@@ -506,7 +506,8 @@ describe("Check the recipe list (F2)", () => {
     await screen.findAllByText("Filled in by AI");
     await screen.findByLabelText("Edit Top");
     // Shown value text and the box's selected label are the same words (twice).
-    expect((await screen.findAllByText("Tucked T-shirt")).length).toBeGreaterThanOrEqual(2);
+    // G1: the plain name is GARMENTS_BY_FILE's ("T-shirt").
+    expect((await screen.findAllByText("T-shirt")).length).toBeGreaterThanOrEqual(2);
   });
 
   it("F2c-1: the button follows the server open list, not a second page rule", async () => {
@@ -640,6 +641,12 @@ describe("Check the recipe list (F2)", () => {
     // Shown on the line and in the box (twice each), with distinct words.
     expect((await screen.findAllByText("Bright clinic daylight")).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("Bright clinic finish").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("G1: the build button is present and every row waits before any build", async () => {
+    renderPage();
+    expect(await screen.findByRole("button", { name: "Build the patient and room" })).toBeInTheDocument();
+    expect(screen.getAllByText("Waiting").length).toBeGreaterThanOrEqual(5);
   });
 
   it("without a model key the button says AI drafting is not set up", async () => {

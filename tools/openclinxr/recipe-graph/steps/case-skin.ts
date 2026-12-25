@@ -16,6 +16,10 @@ export const caseSkinStep: RecipeStepDef = {
     provenance: { from: "const", value: null },
     output_provenance: { from: "const", value: null },
     work: { from: "output", name: "work" },
+    // G1 supplied route: build.py --phenotype (cast.json membership is not
+    // consulted) with --actor = the person's own stem. Null on cast route.
+    phenotype: { from: "phenotypeFile" },
+    actor: { from: "stem" },
   },
   outputs: [
     { name: "glb", kind: "glb", path: "{runDir}/{stem}/case_skin/{stem}.glb" },

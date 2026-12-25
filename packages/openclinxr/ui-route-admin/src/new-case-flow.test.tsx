@@ -1062,13 +1062,13 @@ describe("NewCaseFlow", () => {
     await selectAppearanceOption("Sex", /^Female$/);
     await selectAppearanceOption("Build", /^Average$/);
     await selectAppearanceOption("Clothes", /hospital gown/);
-    await selectAppearanceOption("Hair style", /^Bob$/);
+    await selectAppearanceOption("Hair style", /^High ponytail$/);
     await selectAppearanceOption("Skin tone", /^Medium warm$/);
     fireEvent.change(screen.getByLabelText("Height"), { target: { value: "168" } });
     expect(screen.queryByText("Some answers were cleared because the age changed.")).not.toBeInTheDocument();
 
     // 62 -> 8: sex and build plain answers stay; clothes, height, skin tone
-    // and the adult bob no longer fit a child and are cleared.
+    // and the adult high ponytail no longer fit a child and are cleared.
     // Retyping passes through "6": nothing is cleared until the field is left.
     fireEvent.change(screen.getByLabelText("Age"), { target: { value: "6" } });
     fireEvent.change(screen.getByLabelText("Age"), { target: { value: "61" } });

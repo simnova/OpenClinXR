@@ -30,8 +30,8 @@ import {
   listMissingNewCaseRequirements,
   NEW_CASE_PLACEHOLDER_PATIENT_NAME,
   NEW_CASE_PLACEHOLDER_TITLE,
-  PATIENT_HAIR_COLOR_OPTIONS,
-  PATIENT_HAIR_STYLE_OPTIONS,
+  hairColourOptionsFor,
+  hairStyleOptionsFor,
   PATIENT_SKIN_TONE_OPTIONS,
   reconcileAppearanceForAgeChange,
   type AppearanceAnswerField,
@@ -1313,7 +1313,7 @@ export function NewCaseFlow({ apiClient, initialScenario, xrBaseUrl }: NewCaseFl
                       disabled={saving}
                       style={{ width: "100%" }}
                       value={answers.hairColor}
-                      options={[...PATIENT_HAIR_COLOR_OPTIONS]}
+                      options={[...hairColourOptionsFor(answers.age)]}
                       onChange={(value: string | undefined) => { forgetRandomField("hairColor"); update({ hairColor: value }); }}
                     />
                   </div>
@@ -1330,7 +1330,7 @@ export function NewCaseFlow({ apiClient, initialScenario, xrBaseUrl }: NewCaseFl
                       disabled={saving}
                       style={{ width: "100%" }}
                       value={answers.hairStyle}
-                      options={[...PATIENT_HAIR_STYLE_OPTIONS]}
+                      options={[...hairStyleOptionsFor(answers.age, answers.appearanceSex)]}
                       onChange={(value: string | undefined) => { forgetRandomField("hairStyle"); update({ hairStyle: value }); }}
                     />
                   </div>
