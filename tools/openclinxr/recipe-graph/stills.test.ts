@@ -355,6 +355,29 @@ describe("UiXrDevServerManager (J2-2)", () => {
     expect((procs[1] as { killed: Array<unknown> }).killed.length).toBeGreaterThan(0);
   });
 
+  it("a held lease suspends idle close until release (long captures outlive the idle window)", async () => {
+    const proc = fakeProc();
+    let stopped = 0;
+    const manager = new UiXrDevServerManager({
+      idleMs: 25,
+      spawn: async () => ({
+        url: "http://127.0.0.1:5/",
+        proc,
+        stop: async () => {
+          stopped += 1;
+          proc.kill("SIGTERM");
+        },
+      }),
+    });
+    await manager.acquire();
+    await new Promise((r) => setTimeout(r, 80));
+    expect(stopped).toBe(0);
+    manager.release();
+    await new Promise((r) => setTimeout(r, 80));
+    expect(stopped).toBe(1);
+    await manager.close();
+  });
+
   it("closes the server when idle and leaves no process after close()", async () => {
     const proc = fakeProc();
     let stopped = 0;

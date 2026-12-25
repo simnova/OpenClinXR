@@ -380,6 +380,7 @@ export class UiXrDevServerManager {
   private current: Promise<DevServerHandleLike> | undefined;
   private handle: DevServerHandleLike | undefined;
   private idleTimer: ReturnType<typeof setTimeout> | undefined;
+  private leases = 0;
   private exitArmed = false;
   private readonly onExit = (): void => {
     // Synchronous best effort at process exit: signal the child's whole
@@ -455,8 +456,27 @@ export class UiXrDevServerManager {
     });
   }
 
-  /** Reset the idle clock (called on ensure and after each capture). */
+  /**
+   * Hold the server for a capture: idle close is suspended while any lease
+   * is held (a multi-view batch routinely outlives the idle window).
+   * Pair every acquire() with release().
+   */
+  async acquire(): Promise<DevServerHandleLike> {
+    const handle = await this.ensure();
+    this.leases += 1;
+    if (this.idleTimer !== undefined) clearTimeout(this.idleTimer);
+    this.idleTimer = undefined;
+    return handle;
+  }
+
+  release(): void {
+    this.leases = Math.max(0, this.leases - 1);
+    if (this.leases === 0) this.touch();
+  }
+
+  /** Reset the idle clock (called on ensure and after each capture). No-op while leased. */
   touch(): void {
+    if (this.leases > 0) return;
     const idleMs = this.opts.idleMs ?? DEV_SERVER_IDLE_MS;
     if (this.idleTimer !== undefined) clearTimeout(this.idleTimer);
     this.idleTimer = undefined;
@@ -511,6 +531,7 @@ export class UiXrDevServerManager {
   }
 
   async close(): Promise<void> {
+    this.leases = 0;
     if (this.idleTimer !== undefined) clearTimeout(this.idleTimer);
     this.idleTimer = undefined;
     const pending = this.current;
@@ -603,8 +624,10 @@ export async function defaultRenderPersonStills(glb: string, outDir: string, opt
   });
   const manager = opts.devServer ?? defaultDevServerManager();
   let browser: CaptureBrowserLike | undefined;
+  let leased = false;
   try {
-    const server = await manager.ensure();
+    const server = await manager.acquire();
+    leased = true;
     const launch =
       opts.launchBrowser ??
       (async () => {
@@ -634,10 +657,10 @@ export async function defaultRenderPersonStills(glb: string, outDir: string, opt
         bodyShadowsOff: opts.bodyShadowsOff === true,
       });
     }
-    manager.touch();
   } finally {
     await browser?.close().catch(() => undefined);
     await files.close().catch(() => undefined);
+    if (leased) manager.release();
   }
 }
 
