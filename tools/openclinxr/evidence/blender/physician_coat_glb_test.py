@@ -5,10 +5,13 @@ The recipe-graph compile test can only show that the bake command carries
 shipped physician bake (apps/ui-xr/public/generated-humanoids/
 mpfb-clinical-physician-adult.glb) really carries a lab-coat mesh over a
 scrub shirt mesh -- the coat the materializer adds for that role."""
+import sys
 import unittest
 from pathlib import Path
 
-from glb_index_io import read_glb
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "asset-pipeline" / "makeclothes"))
+
+from glb_index_io import read_glb  # noqa: E402
 
 
 class PhysicianCoatGlbTest(unittest.TestCase):
