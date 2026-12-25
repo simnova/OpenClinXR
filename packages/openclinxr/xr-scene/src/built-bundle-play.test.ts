@@ -62,6 +62,18 @@ describe("resolveBuiltBundlePlay (F4)", () => {
     expect(play.message).toContain("Build the patient and room");
   });
 
+  it("a learner 409 refusal body keeps its plain words and reason", () => {
+    const play = resolveBuiltBundlePlay(
+      { error: "A built file for this case is damaged or missing. Build the patient and room again.", reason: "damaged_bundle" },
+      { apiBaseUrl: API, caseId: CASE_ID },
+    );
+    expect(play).toEqual({
+      kind: "refused",
+      reason: "damaged_bundle",
+      message: "A built file for this case is damaged or missing. Build the patient and room again.",
+    });
+  });
+
   it("a shipped case stays shipped (no built-bundle urls invented)", () => {
     const play = resolveBuiltBundlePlay({ play: "shipped" }, { apiBaseUrl: API, caseId: "ed_chest_pain_priority_v1" });
     expect(play.kind).toBe("shipped");

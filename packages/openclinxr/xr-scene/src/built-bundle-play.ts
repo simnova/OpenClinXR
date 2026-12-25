@@ -94,6 +94,15 @@ export function resolveBuiltBundlePlay(
   input: { apiBaseUrl: string; caseId: string },
 ): BuiltBundlePlay {
   if (!isRecord(body) || typeof body["play"] !== "string") {
+    // A learner refusal arrives as a plain 409 {error, reason} with no play
+    // field — its words are the refusal, verbatim.
+    if (isRecord(body) && typeof body["error"] === "string" && body["error"].length > 0) {
+      return {
+        kind: "refused",
+        reason: typeof body["reason"] === "string" ? body["reason"] : "damaged_bundle",
+        message: body["error"],
+      };
+    }
     return { kind: "refused", reason: "damaged_bundle", message: REFUSAL_FALLBACK };
   }
   if (body["play"] === "shipped") return { kind: "shipped" };

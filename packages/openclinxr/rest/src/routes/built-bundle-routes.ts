@@ -436,7 +436,10 @@ export function registerBuiltBundleRoutes(
     const decisions = (await Promise.resolve(persistence.listScenarioReviewDecisions?.() ?? [])) as ApiScenarioReviewDecisionRecord[];
     const pin = pinFromDecisions(decisions, scenario);
     const cached = resolutionCache.get(bundlePath);
-    if (cached !== undefined && cached.pin === pin && (await cacheKey(filesOf(cached.resolution, bundlePath), bundlePath)) === cached.key) {
+    // Refusals are never cached: a damaged/missing verdict depends on files
+    // the refused resolution may not list, and a rebuilt bundle must be
+    // seen on the next request.
+    if (cached !== undefined && cached.resolution.kind === "built" && cached.pin === pin && (await cacheKey(filesOf(cached.resolution, bundlePath), bundlePath)) === cached.key) {
       return cached.resolution;
     }
     const resolution = await resolveBundle(scenario);

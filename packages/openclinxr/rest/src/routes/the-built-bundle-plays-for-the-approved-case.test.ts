@@ -290,6 +290,16 @@ describe("F4 built bundle play (server)", () => {
     expect(previewBody.actors[0]?.glb).toBeUndefined();
   });
 
+  it("a restored file plays again on the same app (refusals are not cached)", async () => {
+    const { app, fixture } = setup();
+    writeFileSync(fixture.personPath, "CORRUPTED!");
+    const bad = await app.request(`/scenarios/${CASE_ID}/built-bundle`);
+    expect(bad.status).toBe(409);
+    fixture.writeBundle("PERSONBYTES");
+    const good = await app.request(`/scenarios/${CASE_ID}/built-bundle`);
+    expect(good.status).toBe(200);
+  });
+
   it("a case changed after the build is stale and refuses learners", async () => {
     const { fixture } = setup();
     const changed = { ...approvedScenario(), title: "Changed after build" } as Scenario;

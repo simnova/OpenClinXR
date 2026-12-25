@@ -911,7 +911,9 @@ async function initializeBuiltBundlePlay(): Promise<boolean> {
       scenarioId, version: play.version,
       environmentId: (scenario?.["environment"] as { environmentId?: string } | undefined)?.environmentId ?? "ob_triage_room_v1",
       stationId: selectedStationId() ?? `station_${scenarioId}`,
-      stationContext: { title: view.title, subtitle: view.subtitle, chiefConcern: view.chiefConcern, initialVitals: view.initialVitals, interruption: view.interruption, stageAriaLabel: view.stageAriaLabel, canvasAriaLabel: view.canvasAriaLabel, initialDialogueText: initialDialogueTextForSelectedScenario() },
+      // F4: title/subtitle are THIS case's (the view still reads the startup
+      // bundle's ED lines at synth time; a learner must never see them here).
+      stationContext: { title: explicitLearnerCase.resolvedTitle() ?? view.title, subtitle: (scenario?.["environment"] as { name?: string } | undefined)?.name ?? "", chiefConcern: view.chiefConcern, initialVitals: view.initialVitals, interruption: view.interruption, stageAriaLabel: view.stageAriaLabel, canvasAriaLabel: view.canvasAriaLabel, initialDialogueText: initialDialogueTextForSelectedScenario() },
     });
     useEncounterRuntimeAssetBundle(synth, { source: "api_bundle" });
     window.__openClinXrBuiltBundlePlay = { kind: "built", bundleIdentity: play.bundleIdentity };
