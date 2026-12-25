@@ -9,6 +9,8 @@ import { applyChoicesFrom, assertBindDests, choicesFromDisk, compileRecipeGraph,
 import { HAIR_LABELS } from "@openclinxr/factory-stations/hair-menu";
 import { describeTool } from "./describe.js";
 import { equipmentGenerateStep } from "./steps/equipment-generate.js";
+import { RunManager } from "./run-nodes.js";
+import { fileURLToPath } from "node:url";
 import { mpfbBakeStep } from "./steps/mpfb-bake.js";
 import { roomChainStep } from "./steps/room-chain.js";
 import { strandHairColourLabels } from "./steps/strand-hair.js";
@@ -736,6 +738,87 @@ describe("compileRecipeGraph supplied person (G1)", () => {
     expect(strand.command).not.toContain("#5a4233");
     const mpfb = graph.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "mpfb_bake")!;
     expect(mpfb.command[mpfb.command.indexOf("--hair-style") + 1]).toBe("none");
+  });
+
+  it("G2-5f: through compile + run-nodes, a hair colour change re-runs only the hair step", { timeout: 240000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-g1-reuse-"));
+    const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+    // Stand-in command: logs its step, writes every declared output.
+    const standin = join(runDir, "standin.mjs");
+    writeFileSync(
+      standin,
+      [
+        'import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";',
+        'import { dirname, join } from "node:path";',
+        "const [stepId, variant, ...outputs] = process.argv.slice(2);",
+        'appendFileSync(join(dirname(process.argv[1]), "exec.log"), stepId + "\\n");',
+        "for (const out of outputs) {",
+        '  if (/\\.(glb|json|png|cxrhair|txt)$/.test(out)) { mkdirSync(dirname(out), { recursive: true }); writeFileSync(out, `${stepId}:${variant}`); }',
+        '  else { mkdirSync(out, { recursive: true }); writeFileSync(join(out, "manifest.json"), "{}"); }',
+        "}",
+        "",
+      ].join("\n"),
+    );
+    const execLog = join(runDir, "exec.log");
+    const withStandins = (graph: Awaited<ReturnType<typeof compileRecipeGraph>>) => ({
+      ...graph,
+      nodes: graph.nodes.map((n) => {
+        if (n.actorId !== G1_ACTOR || n.stepId === "anny_guide") return n;
+        const variant =
+          n.stepId === "strand_hair" ? String(n.params.find((p) => p.dest === "colour")?.value ?? "") : "same";
+        return {
+          ...n,
+          command: ["node", standin, n.stepId, variant, ...n.outputs.map((o) => o.resolvedPath)],
+        };
+      }),
+    });
+    const waitDone = async (runner: RunManager, runId: string) => {
+      const deadline = Date.now() + 120000;
+      for (;;) {
+        const rec = runner.getRun(G1_ID, runId);
+        if (rec !== undefined && rec.status !== "running") return rec;
+        if (Date.now() > deadline) throw new Error("stand-in run did not finish");
+        await new Promise((r) => setTimeout(r, 100));
+      }
+    };
+    const executed = (): string[] =>
+      existsSync(execLog) ? readFileSync(execLog, "utf8").split("\n").filter((l) => l.length > 0) : [];
+
+    const scenario1 = g1Scenario();
+    const graph1 = withStandins(await compileRecipeGraph(G1_ID, { runDir, scenario: scenario1 }));
+    const bakeId = graph1.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "mpfb_bake")!.nodeId;
+    const first = new RunManager({ repoRoot });
+    const run1 = first.startRun(G1_ID, graph1, bakeId);
+    const rec1 = await waitDone(first, run1.runId);
+    expect(rec1.status).toBe("ok");
+    expect(executed()).toEqual([
+      "mpfb_bake",
+      "case_skin",
+      "garment_refit",
+      "teeth_swap",
+      "eye_texture",
+      "strand_hair",
+      "cast_bind_check",
+      "humanoid_lod",
+    ]);
+
+    // Hair colour change only: recompile, swap in the same stand-ins.
+    writeFileSync(execLog, "");
+    const scenario2 = g1Scenario();
+    const actor2 = (scenario2["actors"] as Array<Record<string, unknown>>)[0] as Record<string, unknown>;
+    (actor2["phenotype"] as Record<string, unknown>)["hair_color"] = "brown";
+    const graph2 = withStandins(await compileRecipeGraph(G1_ID, { runDir, scenario: scenario2 }));
+    const second = new RunManager({ repoRoot });
+    const run2 = second.startRun(G1_ID, graph2, bakeId);
+    const rec2 = await waitDone(second, run2.runId);
+    expect(rec2.status).toBe("ok");
+    // Only the hair step executed. What follows it (bind check, LOD) reads
+    // the eye GLB, not the hair outputs, so it stays built from run 1.
+    expect(executed()).toEqual(["strand_hair"]);
+    const byStep = new Map(rec2.nodes.map((n) => [n.nodeId, n.status]));
+    expect(byStep.get(bakeId)).toBe("reused");
+    expect(byStep.get(graph2.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "cast_bind_check")!.nodeId)).toBe("reused");
+    expect(byStep.get(graph2.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "humanoid_lod")!.nodeId)).toBe("reused");
   });
 
   it("a missing eye colour stays missing on the supplied route (no brown stand-in)", { timeout: 60000 }, async () => {
