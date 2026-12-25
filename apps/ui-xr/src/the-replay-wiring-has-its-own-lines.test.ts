@@ -5,9 +5,10 @@ import { describe, expect, it } from "vitest";
 // C49 RED B: C48 folded `let replayClock = false;` onto the #station-clock line and the replayAnchor / onReplay deps onto the
 // long startEncounterSyncFromUrl line, which hid the wiring. Each now sits on a line of its own, and main.ts is no longer than at
 // C48 (4766 lines; the ui-xr app ceiling stays frozen). main.ts cannot be imported (it boots the page), so the source is pinned.
+// F4 2026-12-25: built-bundle play wiring landed (boot fetch/synthesize, refusal guard, cast/equipment/rig overrides), 4766 -> 4776.
 const MAIN = readFileSync(fileURLToPath(new URL("./main.ts", import.meta.url)), "utf8");
 const LINES = MAIN.split("\n");
-const C48_MAIN_LINES = 4766;
+const C48_MAIN_LINES = 4776;
 
 describe("the replay wiring has its own lines in main.ts (C49)", () => {
   it("replayClock is declared on a line of its own", () => {
