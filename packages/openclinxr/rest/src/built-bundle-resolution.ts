@@ -469,68 +469,128 @@ export async function resolveBundleForScenario(args: {
 }
 
 /**
- * The LOD catalog a learner may see: only the fields the loader consumes,
- * rebuilt field by field so nothing recorded beside them (notes, picks,
- * draft text) can ride along.
+ * The LOD catalog a learner may see (P3): every field the browser loader
+ * accepts, rebuilt field by field so unknown keys at every depth are
+ * dropped, valid values pass through unchanged, and a required field
+ * that is invalid throws — the catalog route answers that as a damaged
+ * build, never a silently rewritten value. The loader contract is
+ * `parseHumanoidLodCatalog` in @openclinxr/station-humanoid-lod's
+ * catalog.ts (used by the xr-asset-loading runtime for built catalogs);
+ * the field-by-field list lives in
+ * the-projected-lod-catalog-keeps-valid-values.test.ts. Free-text fields
+ * the loader only type-checks (source.file, tier mode, anatomyProfile,
+ * unavailable reason) pass only through the grammars the builders emit:
+ * a `<stem>.glb` basename, the room builder's mode enum
+ * (room/build.mjs), profile-name tokens, and kebab-case reason tokens.
  */
 const LOD_REGION_ID = /^[a-z][a-z0-9-]{0,63}$/u;
 const LOD_SHA256 = /^[a-f0-9]{64}$/u;
-const LOD_TIER_MODES = new Set(["geometry-only", "source"]);
+const LOD_SOURCE_FILE = /^[a-z0-9][a-z0-9_.-]*\.glb$/u;
+const LOD_ANATOMY_PROFILE = /^[a-z][a-z0-9-]{0,63}(?:\.profile)?$/u;
+const LOD_REASON_TOKEN = /^[a-z][a-z0-9-]{0,63}$/u;
+const LOD_TIER_MODES = new Set(["geometry-and-textures", "geometry-only", "pruned", "source", "texture-only"]);
 
-function lodSafeBytes(value: unknown): number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : 0;
+function lodDamaged(field: string): Error {
+  return new Error(`damaged LOD catalog: invalid ${field}`);
 }
 
-function lodSafeSha256(value: unknown): string | undefined {
-  return typeof value === "string" && LOD_SHA256.test(value) ? value : undefined;
+function lodRequiredBytes(value: unknown, field: string): number {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value <= 0) throw lodDamaged(field);
+  return value;
+}
+
+function lodRequiredSha256(value: unknown, field: string): string {
+  if (typeof value !== "string" || !LOD_SHA256.test(value)) throw lodDamaged(field);
+  return value;
 }
 
 export function projectLodManifestForLearner(manifest: Record<string, unknown>): Record<string, unknown> {
-  const source = isRecord(manifest["source"]) ? manifest["source"] : {};
-  const tiersIn = isRecord(manifest["tiers"]) ? manifest["tiers"] : {};
+  if (manifest["schemaVersion"] !== 1) throw lodDamaged("schemaVersion");
+  if (manifest["initialTier"] !== "room") throw lodDamaged("initialTier");
+  if (manifest["inspectionFallbackTier"] !== "full") throw lodDamaged("inspectionFallbackTier");
+  const anatomyProfile = manifest["anatomyProfile"];
+  if (anatomyProfile !== null && (typeof anatomyProfile !== "string" || !LOD_ANATOMY_PROFILE.test(anatomyProfile))) {
+    throw lodDamaged("anatomyProfile");
+  }
+
+  const source = manifest["source"];
+  if (!isRecord(source)) throw lodDamaged("source");
+  if (typeof source["file"] !== "string" || !LOD_SOURCE_FILE.test(source["file"])) throw lodDamaged("source.file");
+  const sourceBytes = lodRequiredBytes(source["bytes"], "source.bytes");
+  const sourceSha256 = lodRequiredSha256(source["sha256"], "source.sha256");
+
+  const tiersIn = manifest["tiers"];
+  if (!isRecord(tiersIn)) throw lodDamaged("tiers");
   const tiers: Record<string, unknown> = {};
   for (const tier of LOD_TIERS) {
-    const record = isRecord(tiersIn[tier]) ? tiersIn[tier] : {};
-    const mode = typeof record["mode"] === "string" && LOD_TIER_MODES.has(record["mode"]) ? record["mode"] : "source";
-    const triangles =
-      typeof record["triangles"] === "number" && Number.isSafeInteger(record["triangles"]) && record["triangles"] >= 0
-        ? record["triangles"]
-        : 0;
+    const record = tiersIn[tier];
+    if (!isRecord(record)) throw lodDamaged(`tiers.${tier}`);
+    if (record["url"] !== `tiers/${tier}.glb`) throw lodDamaged(`tiers.${tier}.url`);
+    const triangles = record["triangles"];
+    if (typeof triangles !== "number" || !Number.isSafeInteger(triangles) || triangles < 0) throw lodDamaged(`tiers.${tier}.triangles`);
+    if (typeof record["mode"] !== "string" || !LOD_TIER_MODES.has(record["mode"])) throw lodDamaged(`tiers.${tier}.mode`);
     tiers[tier] = {
-      // P2: allow-list at every depth. URLs are rebuilt to the one expected
-      // form, hashes/counts pass only through their loader grammars, and
-      // free-text fields the loader merely type-checks (mode) pass only
-      // from a closed vocabulary — nothing recorded beside the consumed
-      // fields (notes, picks, draft text) can ride along at any depth.
-      url: `tiers/${tier}.glb`,
-      bytes: lodSafeBytes(record["bytes"]),
-      sha256: lodSafeSha256(record["sha256"]),
+      url: record["url"],
       triangles,
-      mode,
+      mode: record["mode"],
+      bytes: lodRequiredBytes(record["bytes"], `tiers.${tier}.bytes`),
+      sha256: lodRequiredSha256(record["sha256"], `tiers.${tier}.sha256`),
     };
   }
-  const regionsIn = isRecord(manifest["regions"]) ? manifest["regions"] : {};
+  const full = tiers["full"] as { bytes: number; sha256: string };
+  if (full.bytes !== sourceBytes || full.sha256 !== sourceSha256) throw lodDamaged("tiers.full source mismatch");
+
+  const regionsIn = manifest["regions"];
+  if (!isRecord(regionsIn)) throw lodDamaged("regions");
   const regions: Record<string, unknown> = {};
+  const regionNames = new Set<string>();
   for (const [id, entry] of Object.entries(regionsIn)) {
-    if (!LOD_REGION_ID.test(id) || !isRecord(entry)) continue;
-    const sha256 = lodSafeSha256(entry["sha256"]);
-    const bytes = lodSafeBytes(entry["bytes"]);
-    if (sha256 === undefined || bytes === 0) continue;
-    regions[id] = { url: `regions/${id}.bin`, bytes, sha256, baseTier: "room" };
+    if (!LOD_REGION_ID.test(id)) throw lodDamaged(`regions.${id}`);
+    if (!isRecord(entry)) throw lodDamaged(`regions.${id}`);
+    if (entry["url"] !== `regions/${id}.bin`) throw lodDamaged(`regions.${id}.url`);
+    if (entry["baseTier"] !== "room") throw lodDamaged(`regions.${id}.baseTier`);
+    regions[id] = {
+      url: entry["url"],
+      bytes: lodRequiredBytes(entry["bytes"], `regions.${id}.bytes`),
+      sha256: lodRequiredSha256(entry["sha256"], `regions.${id}.sha256`),
+      baseTier: entry["baseTier"],
+    };
+    regionNames.add(id);
   }
-  const roomSatisfiedRegions = (Array.isArray(manifest["roomSatisfiedRegions"]) ? manifest["roomSatisfiedRegions"] : [])
-    .filter((entry): entry is string => typeof entry === "string" && LOD_REGION_ID.test(entry) && !Object.hasOwn(regions, entry));
+
+  const roomSatisfiedIn = manifest["roomSatisfiedRegions"];
+  if (!Array.isArray(roomSatisfiedIn)) throw lodDamaged("roomSatisfiedRegions");
+  const roomSatisfiedRegions: string[] = [];
+  for (const entry of roomSatisfiedIn) {
+    if (typeof entry !== "string" || !LOD_REGION_ID.test(entry) || regionNames.has(entry)) {
+      throw lodDamaged(`roomSatisfiedRegions entry ${String(entry)}`);
+    }
+    regionNames.add(entry);
+    roomSatisfiedRegions.push(entry);
+  }
+
+  const unavailableIn = manifest["unavailableRegions"];
+  if (!Array.isArray(unavailableIn)) throw lodDamaged("unavailableRegions");
+  const unavailableRegions: Array<Record<string, unknown>> = [];
+  for (const entry of unavailableIn) {
+    if (!isRecord(entry)) throw lodDamaged("unavailableRegions entry");
+    const { name, fallbackTier, reason } = entry;
+    if (typeof name !== "string" || !LOD_REGION_ID.test(name) || regionNames.has(name)) {
+      throw lodDamaged(`unavailableRegions entry ${String(name)}`);
+    }
+    if (fallbackTier !== "full") throw lodDamaged(`unavailableRegions.${name}.fallbackTier`);
+    if (typeof reason !== "string" || !LOD_REASON_TOKEN.test(reason)) throw lodDamaged(`unavailableRegions.${name}.reason`);
+    regionNames.add(name);
+    unavailableRegions.push({ name, fallbackTier, reason });
+  }
+
   return {
-    schemaVersion: manifest["schemaVersion"] === 1 ? 1 : 0,
-    source: { file: "person.glb", bytes: lodSafeBytes(source["bytes"]), sha256: lodSafeSha256(source["sha256"]) },
-    // Not consumed by tier/region resolution (the catalog parser accepts
-    // null); served as null so a recorded profile string cannot leak.
-    anatomyProfile: null,
+    schemaVersion: 1,
+    source: { file: source["file"], bytes: sourceBytes, sha256: sourceSha256 },
+    anatomyProfile,
     tiers,
     regions,
-    // Informational only in the catalog parser and unused by resolution;
-    // served empty so recorded reason text cannot leak.
-    unavailableRegions: [],
+    unavailableRegions,
     roomSatisfiedRegions,
     initialTier: "room",
     inspectionFallbackTier: "full",

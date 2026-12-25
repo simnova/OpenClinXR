@@ -78,7 +78,9 @@ type Fixture = {
 };
 
 function lodManifest(personSha: string): Record<string, unknown> {
-  const tier = (id: string, s: string) => ({ url: `tiers/${id}.glb`, triangles: 1, mode: "test", bytes: 5, sha256: s });
+  // Loader-valid (P3): builder mode enum, and the full tier's bytes/sha256
+  // equal the source record exactly as parseHumanoidLodCatalog requires.
+  const tier = (id: string, s: string, bytes = 5) => ({ url: `tiers/${id}.glb`, triangles: 1, mode: id === "full" ? "source" : "geometry-only", bytes, sha256: s });
   return {
     schemaVersion: 1,
     note: SENTINELS[1],
@@ -87,7 +89,7 @@ function lodManifest(personSha: string): Record<string, unknown> {
     tiers: {
       room: tier("room", sha("ROOMTIER")),
       approach: tier("approach", sha("APPROACHTIER")),
-      full: tier("full", personSha),
+      full: tier("full", personSha, 6),
     },
     regions: {},
     unavailableRegions: [],
@@ -819,58 +821,104 @@ describe("P1 built bundle play (server)", () => {
     expect(await learnerTier.json()).toEqual({ error: LEARNER_MESSAGE });
   });
 
-  it("the learner LOD catalog allow-lists fields at every depth: sentinels planted in regions, anatomyProfile, unavailableRegions, roomSatisfiedRegions and tiers never serve (P2)", async () => {
-    const { fixture, app } = setup();
+  it("the learner LOD catalog allow-lists fields at every depth: sentinels planted in regions, anatomyProfile, unavailableRegions, roomSatisfiedRegions and tiers never serve (P2 sentinel, P3 behaviour)", async () => {
     const SENT = "SENTINELP2SECRET";
-    const manifestPath = fixture.files["lodManifest"]!;
-    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as Record<string, unknown>;
-    manifest["anatomyProfile"] = SENT;
-    manifest["source"] = { file: SENT, bytes: 6, sha256: "a".repeat(64), note: SENT };
-    const tiers = manifest["tiers"] as Record<string, Record<string, unknown>>;
-    tiers["room"] = { ...tiers["room"], mode: SENT, note: SENT };
-    manifest["regions"] = {
-      face: { url: "regions/face.bin", bytes: 10, sha256: "b".repeat(64), baseTier: "room", note: SENT },
-      [SENT]: { url: "regions/x.bin", bytes: 1, sha256: "c".repeat(64), baseTier: "room" },
+    const rehashLod = (fixture: Fixture) => {
+      const manifestPath = fixture.files["lodManifest"]!;
+      const bundle = JSON.parse(readFileSync(fixture.bundlePath, "utf8")) as {
+        actors: Array<{ hashes: Record<string, string>; lod: string }>;
+      };
+      bundle.actors[0]!.hashes[bundle.actors[0]!.lod] = sha(readFileSync(manifestPath));
+      writeFileSync(fixture.bundlePath, JSON.stringify(bundle, null, 2));
     };
-    manifest["unavailableRegions"] = [{ name: "foot", fallbackTier: "full", reason: SENT }];
-    manifest["roomSatisfiedRegions"] = [SENT, "hand"];
-    manifest["note"] = SENT;
-    writeFileSync(manifestPath, JSON.stringify(manifest));
-    const bundle = JSON.parse(readFileSync(fixture.bundlePath, "utf8")) as {
-      actors: Array<{ hashes: Record<string, string>; lod: string }>;
-    };
-    bundle.actors[0]!.hashes[bundle.actors[0]!.lod] = sha(readFileSync(manifestPath));
-    writeFileSync(fixture.bundlePath, JSON.stringify(bundle, null, 2));
-    await approveFour(app);
 
-    const manifestRes = await learnerGet(app);
-    expect(manifestRes.status).toBe(200);
-    const manifestBody = (await manifestRes.json()) as { actors: Array<{ lodCatalog: string }> };
-    const catalogRes = await app.request(manifestBody.actors[0]!.lodCatalog);
-    expect(catalogRes.status).toBe(200);
-    const text = await catalogRes.text();
-    expect(text).not.toContain(SENT);
-    const catalog = JSON.parse(text) as {
-      anatomyProfile: unknown;
-      regions: Record<string, Record<string, unknown>>;
-      unavailableRegions: unknown[];
-      roomSatisfiedRegions: string[];
-      tiers: Record<string, Record<string, unknown>>;
-      source: Record<string, unknown>;
-    };
-    expect(catalog.anatomyProfile).toBeNull();
-    expect(catalog.regions["face"]).toEqual({
-      url: "regions/face.bin",
-      bytes: 10,
-      sha256: "b".repeat(64),
-      baseTier: "room",
-    });
-    expect(Object.keys(catalog.regions)).toEqual(["face"]);
-    expect(catalog.unavailableRegions).toEqual([]);
-    expect(catalog.roomSatisfiedRegions).toEqual(["hand"]);
-    expect(catalog.tiers["room"]?.["url"]).toBe("tiers/room.glb");
-    expect(catalog.tiers["room"]?.["mode"]).not.toBe(SENT);
-    expect(catalog.source["file"]).toBe("person.glb");
+    // Phase 1 (P3): sentinels in UNKNOWN keys at every depth are dropped;
+    // every valid known value passes through unchanged.
+    {
+      const { fixture, app } = setup();
+      const manifestPath = fixture.files["lodManifest"]!;
+      const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as Record<string, unknown>;
+      manifest["anatomyProfile"] = "mpfb-test.profile";
+      manifest["source"] = { ...(manifest["source"] as Record<string, unknown>), note: SENT };
+      const tiers = manifest["tiers"] as Record<string, Record<string, unknown>>;
+      tiers["room"] = { ...tiers["room"], note: SENT };
+      manifest["regions"] = {
+        face: { url: "regions/face.bin", bytes: 10, sha256: "b".repeat(64), baseTier: "room", note: SENT },
+      };
+      manifest["unavailableRegions"] = [{ name: "foot", fallbackTier: "full", reason: "regional-build-unavailable", note: SENT }];
+      manifest["roomSatisfiedRegions"] = ["hand"];
+      manifest["note"] = SENT;
+      writeFileSync(manifestPath, JSON.stringify(manifest));
+      rehashLod(fixture);
+      await approveFour(app);
+
+      const manifestRes = await learnerGet(app);
+      expect(manifestRes.status).toBe(200);
+      const manifestBody = (await manifestRes.json()) as { actors: Array<{ lodCatalog: string }> };
+      const catalogRes = await app.request(manifestBody.actors[0]!.lodCatalog);
+      expect(catalogRes.status).toBe(200);
+      const text = await catalogRes.text();
+      expect(text).not.toContain(SENT);
+      const catalog = JSON.parse(text) as {
+        anatomyProfile: unknown;
+        regions: Record<string, Record<string, unknown>>;
+        unavailableRegions: unknown[];
+        roomSatisfiedRegions: string[];
+        tiers: Record<string, Record<string, unknown>>;
+        source: Record<string, unknown>;
+      };
+      expect(catalog.anatomyProfile).toBe("mpfb-test.profile");
+      expect(catalog.regions["face"]).toEqual({
+        url: "regions/face.bin",
+        bytes: 10,
+        sha256: "b".repeat(64),
+        baseTier: "room",
+      });
+      expect(Object.keys(catalog.regions)).toEqual(["face"]);
+      expect(catalog.unavailableRegions).toEqual([{ name: "foot", fallbackTier: "full", reason: "regional-build-unavailable" }]);
+      expect(catalog.roomSatisfiedRegions).toEqual(["hand"]);
+      expect(catalog.tiers["room"]?.["url"]).toBe("tiers/room.glb");
+      expect(catalog.tiers["room"]?.["mode"]).toBe("geometry-only");
+      expect(catalog.source["file"]).toBe("person.glb");
+    }
+
+    // Phase 2 (P3): a sentinel in a KNOWN required field is a damaged
+    // build — refused on the catalog route, never served sanitized and
+    // never silently rewritten. The sentinel still never serves.
+    {
+      const { fixture, app } = setup();
+      const manifestPath = fixture.files["lodManifest"]!;
+      const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as Record<string, unknown>;
+      manifest["anatomyProfile"] = SENT;
+      const tiers = manifest["tiers"] as Record<string, Record<string, unknown>>;
+      tiers["room"] = { ...tiers["room"], mode: SENT };
+      manifest["regions"] = {
+        face: { url: "regions/face.bin", bytes: 10, sha256: "b".repeat(64), baseTier: "room" },
+        [SENT]: { url: "regions/x.bin", bytes: 1, sha256: "c".repeat(64), baseTier: "room" },
+      };
+      manifest["unavailableRegions"] = [{ name: "foot", fallbackTier: "full", reason: SENT }];
+      manifest["roomSatisfiedRegions"] = [SENT, "hand"];
+      writeFileSync(manifestPath, JSON.stringify(manifest));
+      rehashLod(fixture);
+      await approveFour(app);
+
+      const manifestRes = await learnerGet(app);
+      expect(manifestRes.status).toBe(200);
+      const manifestBody = (await manifestRes.json()) as { actors: Array<{ lodCatalog: string }> };
+      const catalogRes = await app.request(manifestBody.actors[0]!.lodCatalog);
+      expect(catalogRes.status).toBe(409);
+      const learnerText = await catalogRes.text();
+      expect(learnerText).not.toContain(SENT);
+      expect(JSON.parse(learnerText)).toEqual({ error: LEARNER_MESSAGE });
+
+      const facultyRes = await app.request(`${manifestBody.actors[0]!.lodCatalog}?preview=faculty`);
+      expect(facultyRes.status).toBe(409);
+      const facultyText = await facultyRes.text();
+      expect(facultyText).not.toContain(SENT);
+      const facultyBody = JSON.parse(facultyText) as { error: string; reason?: string };
+      expect(facultyBody.reason).toBe("damaged_bundle");
+      expect(facultyBody.error).toContain("damaged");
+    }
   });
 
   it("assetReadiness preparationStatus follows the real build state for an authored case (P2)", async () => {
