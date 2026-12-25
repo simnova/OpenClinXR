@@ -830,6 +830,39 @@ def skin_to_draw(body: Surface, garments, poses, head, was):
     return show & (np.bincount(part)[part] >= ISLAND)
 
 
+DEFAULT_NEUTRAL_POSES = Path(__file__).with_name("neutral-poses.json")
+
+
+def refit_poses(a, doc, blob, skin, key):
+    """Pose skin-matrices for this refit (F3c-8).
+
+    Explicit sources keep their legacy behaviour byte-for-byte: a poses file
+    WITH this actor's key (bind + stored), a pose fixture (bind + fixture),
+    an explicit --neutral-poses (bind + neutral rest/check). Without any
+    usable source -- no flags at all, or a poses file with no entry for this
+    actor (the shipped-cast npz handed to an invented person) -- the supplied
+    person gets the neutral poses by default, no flag needed."""
+    njoints = len(skin["joints"])
+    poses = None
+    if getattr(a, "poses", None):
+        stored = np.load(a.poses)
+        if key in stored.files:
+            poses = [np.eye(4)[None, :3].repeat(stored[key].shape[1], 0), *stored[key].astype(float)]
+        else:
+            print(f"REFIT_POSES neutral fallback: {a.poses} has no entry for {key!r} "
+                  f"(keys: {', '.join(stored.files)})")
+    if getattr(a, "pose_fixture", None):
+        poses = (poses if poses is not None else [np.eye(4)[None, :3].repeat(njoints, 0)]) \
+            + fixture_poses(doc, blob, skin, a.pose_fixture, key)
+    if getattr(a, "neutral_poses", None):
+        poses = (poses if poses is not None else [np.eye(4)[None, :3].repeat(njoints, 0)]) \
+            + neutral_pose_matrices(doc, blob, skin, a.neutral_poses)
+    if poses is None:
+        poses = neutral_pose_matrices(doc, blob, skin, DEFAULT_NEUTRAL_POSES)
+        print(f"REFIT_POSES neutral default {DEFAULT_NEUTRAL_POSES}")
+    return poses
+
+
 def run(a) -> dict:
     doc, blob = read_glb(str(a.glb))
     out = bytearray(blob)
@@ -837,20 +870,7 @@ def run(a) -> dict:
     body = next(m for m in doc["meshes"] if m.get("name", "").endswith("_body"))
     node = next(n for n in doc["nodes"] if "mesh" in n and doc["meshes"][n["mesh"]] is body)
     joints = doc["skins"][node["skin"]]["joints"]
-    if a.poses:
-        stored = np.load(a.poses)
-        if key not in stored.files:
-            raise SystemExit(
-                f"garment_refit: poses file {a.poses} has no entry for {key!r} "
-                f"(keys: {', '.join(stored.files)}); pass --actor <key in the file> or "
-                "omit --poses and supply --pose-fixture instead")
-        poses = [np.eye(4)[None, :3].repeat(stored[key].shape[1], 0), *stored[key].astype(float)]
-    else:
-        poses = [np.eye(4)[None, :3].repeat(len(joints), 0)]
-    if a.pose_fixture:
-        poses += fixture_poses(doc, blob, doc["skins"][node["skin"]], a.pose_fixture, key)
-    if getattr(a, "neutral_poses", None):
-        poses += neutral_pose_matrices(doc, blob, doc["skins"][node["skin"]], a.neutral_poses)
+    poses = refit_poses(a, doc, blob, doc["skins"][node["skin"]], key)
     skin = Surface(doc, blob, body["primitives"], len(joints))
     foot = skin.w[:, [bool(re.match("foot|toe", doc["nodes"][j].get("name", "").lower())) for j in joints]].sum(1) > 0.5
     worn = [(m, p) for m in doc["meshes"] for p in m["primitives"]
