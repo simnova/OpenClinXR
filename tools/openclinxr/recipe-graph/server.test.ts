@@ -455,7 +455,22 @@ describe("recipe server saved-case writes (F1)", () => {
         dual.origin = "override";
         dual.pick = { targetId: PATIENT, stepId: "eye_texture", param: "dual_colour", source: dualPick["source"] as "person", kept: dualPick["kept"] as boolean };
       }
-      return { schema: "openclinxr.recipe-graph.v1", scenarioId: id, runDir, nodes: [node], edges: [], savedCase: true, scenarioVersion: scenario["version"] as number, scenarioIdentity: scenarioIdentityOf(scenario) };
+      // F2c-4 room node: seed/environment held by the case environment.
+      const environment = (scenario["environment"] ?? {}) as Record<string, unknown>;
+      const roomNode: RecipeNode = {
+        ...testNode(runDir, "n-room", ["node", "-e", "1"], [
+          paramView({ dest: "seed", type: "integer", source: { from: "case", pointer: "$/environment/seed" }, value: environment["seed"] ?? null }),
+          paramView({ dest: "environmentId", source: { from: "case", pointer: "$/environment/environmentId" }, value: environment["environmentId"] ?? null }),
+        ]),
+        stepId: "room_chain",
+        family: "room",
+        actorId: undefined,
+      };
+      for (const roomParam of roomNode.params) {
+        roomParam.origin = "case";
+        roomParam.casePointer = roomParam.dest === "seed" ? "$/environment/seed" : "$/environment/environmentId";
+      }
+      return { schema: "openclinxr.recipe-graph.v1", scenarioId: id, runDir, nodes: [node, roomNode], edges: [], savedCase: true, scenarioVersion: scenario["version"] as number, scenarioIdentity: scenarioIdentityOf(scenario) };
     };
     const handler = createRecipeServer({
       compile,
@@ -633,6 +648,86 @@ describe("recipe server saved-case writes (F1)", () => {
     expect(picks).toEqual([]);
   });
 
+  it("F2c-4: setting garmentLayers removes garment picks on every step, keeping unrelated picks", async () => {
+    const initial = savedScenario({
+      factoryRecipe: {
+        version: 1,
+        picks: [
+          { targetId: PATIENT, stepId: "mpfb_bake", param: "upper_mhclo", value: "x", source: "ai", kept: false },
+          { targetId: PATIENT, stepId: "other_step", param: "lower_mhclo", value: "y", source: "ai", kept: false },
+          { targetId: PATIENT, stepId: "eye_texture", param: "colour", value: "green", source: "ai", kept: false },
+        ],
+      },
+    });
+    const { putParam, latest } = makeSavedFixture(initial);
+    const res = await putParam({
+      nodeId: "n-eye",
+      dest: "params",
+      value: JSON.stringify({ actor_role: "patient", phenotype: { skin_tone: "warm_light", hair_color: "black", garmentLayers: ["scrub_top"] } }),
+      baseIdentity: scenarioIdentityOf(initial),
+    });
+    expect(res.status).toBe(200);
+    const saved = latest(SAVED_ID) as Record<string, unknown>;
+    const picks = (saved["factoryRecipe"] as { picks: Array<Record<string, unknown>> }).picks;
+    expect(picks).toEqual([{ targetId: PATIENT, stepId: "eye_texture", param: "colour", value: "green", source: "ai", kept: false }]);
+  });
+
+  it("F2c-4: setting skin_tone removes skin picks on steps other than mpfb_bake", async () => {
+    const initial = savedScenario({
+      factoryRecipe: {
+        version: 1,
+        picks: [
+          { targetId: PATIENT, stepId: "other_step", param: "skin_tone", value: "deep_warm", source: "ai", kept: false },
+          { targetId: PATIENT, stepId: "mpfb_bake", param: "skin_tone", value: "deep_warm", source: "ai", kept: false },
+        ],
+      },
+    });
+    // The validator already refuses both picks while the case holds skin_tone,
+    // so this fixture starts from the picks the old removal left behind.
+    const { putParam, latest } = makeSavedFixture(initial);
+    const res = await putParam({
+      nodeId: "n-eye",
+      dest: "params",
+      value: JSON.stringify({ actor_role: "patient", phenotype: { skin_tone: "medium_warm", hair_color: "black" } }),
+      baseIdentity: scenarioIdentityOf(initial),
+    });
+    expect(res.status).toBe(200);
+    const saved = latest(SAVED_ID) as Record<string, unknown>;
+    expect((saved["factoryRecipe"] as { picks: unknown[] }).picks).toEqual([]);
+  });
+
+  it("F2c-4: setting the room seed in the case removes seed picks on every step", async () => {
+    const initial = savedScenario({
+      environment: { environmentId: "room_v1", name: "Room", description: "A room", seed: 1 },
+      factoryRecipe: {
+        version: 1,
+        picks: [{ targetId: "room", stepId: "other_step", param: "seed", value: 9, source: "ai", kept: false }],
+      },
+    });
+    const { putParam, latest } = makeSavedFixture(initial);
+    const res = await putParam({ nodeId: "n-room", dest: "seed", value: 42, baseIdentity: scenarioIdentityOf(initial) });
+    expect(res.status).toBe(200);
+    const saved = latest(SAVED_ID) as Record<string, unknown>;
+    expect((saved["environment"] as Record<string, unknown>)["seed"]).toBe(42);
+    expect((saved["factoryRecipe"] as { picks: unknown[] }).picks).toEqual([]);
+  });
+
+  it("F2c-4: setting the room environment removes environmentId picks on every step", async () => {
+    const initial = savedScenario({
+      environment: { environmentId: "room_v1", name: "Room", description: "A room" },
+      factoryRecipe: {
+        version: 1,
+        picks: [{ targetId: "room", stepId: "other_step", param: "environmentId", value: "room_v2", source: "ai", kept: false }],
+      },
+    });
+    const { putParam, latest } = makeSavedFixture(initial);
+    const res = await putParam({ nodeId: "n-room", dest: "environmentId", value: "room_v3", baseIdentity: scenarioIdentityOf(initial) });
+    expect(res.status).toBe(200);
+    const saved = latest(SAVED_ID) as Record<string, unknown>;
+    expect((saved["environment"] as Record<string, unknown>)["environmentId"]).toBe("room_v3");
+    expect((saved["factoryRecipe"] as { picks: unknown[] }).picks).toEqual([]);
+  });
+
   it("anny params JSON carrying a different actor_role is refused, not half-applied (F2-0.5)", () => {
     const scenario = savedScenario();
     expect(() =>
@@ -769,6 +864,49 @@ describe("recipe server built-in fallback when the admin API fails (F2-0.1)", ()
     );
     expect(res.status).toBe(200);
     expect(existsSync(join(tmp, "builtin_case.recipe.json"))).toBe(true);
+  });
+
+  it("F2c-5: a failing built-in list does not turn a built-in param PUT into the admin load error", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "rg-f2c-put-builtin-nolist-"));
+    const runDir = join(tmp, "run");
+    mkdirSync(runDir, { recursive: true });
+    const node = testNode(runDir, "n-seed", ["node", "-e", "1"], [
+      paramView({ dest: "seed", type: "integer", source: { from: "param" }, value: 3 }),
+    ]);
+    const graph: RecipeGraph = { schema: "openclinxr.recipe-graph.v1", scenarioId: "builtin_case", runDir, nodes: [node], edges: [] };
+    let saveCalls = 0;
+    const handler = createRecipeServer({
+      compile: async (id: string, scenario?: Record<string, unknown>) => {
+        if (scenario !== undefined) throw new WriteBackError(404, `unknown scenario ${id}`);
+        if (id !== "builtin_case") throw new WriteBackError(404, `unknown scenario ${id}`);
+        return graph;
+      },
+      scenarioFile: () => join(tmp, "unused.ts"),
+      overridesFile: (id: string) => join(tmp, `${id}.recipe.json`),
+      listScenarios: async () => {
+        throw new Error("built-in list unavailable");
+      },
+      repoRoot: tmp,
+      savedCase: {
+        load: async () => {
+          throw new WriteBackError(502, "saved case request failed (401)");
+        },
+        save: async () => {
+          saveCalls += 1;
+          throw new Error("save must not be called");
+        },
+      },
+    });
+    const res = await handler(
+      new Request("http://x/api/recipe/builtin_case/param", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ nodeId: "n-seed", dest: "seed", value: 9 }),
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(existsSync(join(tmp, "builtin_case.recipe.json"))).toBe(true);
+    expect(saveCalls).toBe(0);
   });
 });
 

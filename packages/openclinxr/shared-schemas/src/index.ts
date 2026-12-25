@@ -53,6 +53,7 @@ export type {
   ValidationResult,
 } from "./validators.js";
 export {
+  caseFieldForFactoryRecipePick,
   validateAssetManifest,
   validateCaseEmotionPolicy,
   validateCommunicationProfile,

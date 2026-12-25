@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { caseNeedsNewDraftVersion, forkScenarioAsNextDraft, validateScenario } from "./index.js";
+import { caseFieldForFactoryRecipePick, caseNeedsNewDraftVersion, forkScenarioAsNextDraft, validateScenario } from "./index.js";
 
 function scenarioWith(extra: Record<string, unknown> = {}) {
   return {
@@ -197,6 +197,60 @@ describe("factoryRecipe on a case (F1)", () => {
     );
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.errors.join(" ")).toContain("nobody_v1");
+  });
+});
+
+describe("F2c-4: the one pick-to-case-field table validateScenario refuses by", () => {
+  it("maps every pick flavour to the case field that holds the same thing", () => {
+    // Renamed station params (step-specific, as the validator has always read them).
+    expect(caseFieldForFactoryRecipePick("eye_texture", "colour")).toBe("eye_color");
+    expect(caseFieldForFactoryRecipePick("strand_hair", "colour")).toBe("hair_color");
+    expect(caseFieldForFactoryRecipePick("any_step", "pregnancy_weeks")).toBe("gestational_weeks");
+    expect(caseFieldForFactoryRecipePick("any_step", "actor_role")).toBe("role");
+    // Garment dests are the case's garmentLayers on any step.
+    for (const stepId of ["mpfb_bake", "other_step"]) {
+      for (const param of ["upper_mhclo", "lower_mhclo", "shoe_mhclo"]) {
+        expect(caseFieldForFactoryRecipePick(stepId, param)).toBe("garmentLayers");
+      }
+    }
+    // Everything else reads as itself, on any step (skin/build/hair/eyes/seed/environment).
+    expect(caseFieldForFactoryRecipePick("some_other_step", "skin_tone")).toBe("skin_tone");
+    expect(caseFieldForFactoryRecipePick("some_other_step", "build")).toBe("build");
+    expect(caseFieldForFactoryRecipePick("some_other_step", "hair_style")).toBe("hair_style");
+    expect(caseFieldForFactoryRecipePick("some_other_step", "hair_color")).toBe("hair_color");
+    expect(caseFieldForFactoryRecipePick("some_other_step", "eye_color")).toBe("eye_color");
+    expect(caseFieldForFactoryRecipePick("room_chain", "seed")).toBe("seed");
+    expect(caseFieldForFactoryRecipePick("room_chain", "environmentId")).toBe("environmentId");
+    expect(caseFieldForFactoryRecipePick("room_chain", "lightingMood")).toBe("lightingMood");
+  });
+
+  it("refuses a garment pick on any step when the case holds garmentLayers", () => {
+    const withLayers = scenarioWith({});
+    (((withLayers.actors as Array<Record<string, unknown>>)[0] as Record<string, unknown>)["phenotype"] as Record<string, unknown>)[
+      "garmentLayers"
+    ] = ["scrub_top"];
+    const result = validateScenario({
+      ...withLayers,
+      factoryRecipe: {
+        version: 1,
+        picks: [pick({ stepId: "other_step", param: "upper_mhclo", value: "Scrub_Shirt", source: "ai" })],
+      },
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors.join(" ")).toContain("already holds");
+  });
+
+  it("refuses a skin pick on any step when the case holds skin_tone", () => {
+    const result = validateScenario(
+      scenarioWith({
+        factoryRecipe: {
+          version: 1,
+          picks: [pick({ stepId: "other_step", param: "skin_tone", value: "deep_warm", source: "ai" })],
+        },
+      }),
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors.join(" ")).toContain("already holds");
   });
 });
 

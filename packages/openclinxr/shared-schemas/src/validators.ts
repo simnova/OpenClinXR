@@ -232,11 +232,22 @@ type FactoryRecipePickLike = {
   value: string | number | boolean;
 };
 
-function factoryRecipeCaseField(stepId: string, param: string): string {
+/**
+ * F2c-4: THE one pick-to-case-field table. validateScenario refuses a pick
+ * whose case field the case already holds, by this table; the recipe-graph
+ * server derives pick removal on a case-field write from the same table
+ * (reverse direction) instead of keeping a second list. Garment dests are
+ * the case's garmentLayers on any step; renamed params are step-specific
+ * (eye/strand colour); pregnancy/role match by param name on any step;
+ * everything else (skin_tone, build, hair_style, seed, environmentId, …)
+ * reads as itself on any step.
+ */
+export function caseFieldForFactoryRecipePick(stepId: string, param: string): string {
   if (stepId === "eye_texture" && param === "colour") return "eye_color";
   if (stepId === "strand_hair" && param === "colour") return "hair_color";
   if (param === "pregnancy_weeks") return "gestational_weeks";
   if (param === "actor_role") return "role";
+  if (["upper_mhclo", "lower_mhclo", "shoe_mhclo"].includes(param)) return "garmentLayers";
   return param;
 }
 
@@ -267,22 +278,13 @@ function factoryRecipeSemanticErrors(value: unknown): string[] {
       );
       continue;
     }
-    const field = factoryRecipeCaseField(pick.stepId, pick.param);
+    const field = caseFieldForFactoryRecipePick(pick.stepId, pick.param);
     let held: unknown;
     if (actor !== undefined) {
       const phenotype = actor["phenotype"] as Record<string, unknown> | undefined;
       held = field === "role" ? actor["role"] : phenotype?.[field];
-      // F2b-2 one home: a garment dest pick fills clothes only while the
-      // case holds no garment layers of its own.
-      if (
-        held === undefined &&
-        pick.stepId === "mpfb_bake" &&
-        ["upper_mhclo", "lower_mhclo", "shoe_mhclo"].includes(pick.param) &&
-        Array.isArray(phenotype?.["garmentLayers"]) &&
-        (phenotype["garmentLayers"] as unknown[]).length > 0
-      ) {
-        held = phenotype["garmentLayers"];
-      }
+      // An empty list (garmentLayers: []) holds nothing yet.
+      if (Array.isArray(held) && held.length === 0) held = undefined;
     } else if (isRoom) {
       held = scenario.environment?.[field];
     } else if (pick.param === "subjectId") {

@@ -8,7 +8,13 @@ import { isAbsolute, join, normalize, sep } from "node:path";
 
 import { caseNeedsNewDraftVersion, forkScenarioAsNextDraft, validateScenario } from "@openclinxr/shared-schemas";
 
-import { DRAFT_REFUSAL_MESSAGE, performRecipeDraft, type DraftCompleteFn } from "./draft.js";
+import {
+  buildOpenItems,
+  DRAFT_REFUSAL_MESSAGE,
+  performRecipeDraft,
+  type DraftCompleteFn,
+  type DraftOpenItems,
+} from "./draft.js";
 import {
   applyCasePointerEdit,
   applyKeptEdit,
@@ -165,6 +171,81 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
   };
 
   /**
+   * F2c-1: a scenario-like object for a built-in graph, read only from the
+   * compiled graph's own views (anny phenotype/role, case-origin room
+   * params, pick views) — used solely to run the one open-items rule for a
+   * built-in case, whose draft POST still requires a saved case.
+   */
+  const scenarioLikeFromGraph = (graph: RecipeGraph): Record<string, unknown> => {
+    const actors: Array<Record<string, unknown>> = [];
+    const seen = new Set<string>();
+    const picks: Array<Record<string, unknown>> = [];
+    for (const node of graph.nodes) {
+      for (const p of node.params) {
+        if (p.pick !== undefined) {
+          picks.push({ targetId: p.pick.targetId, stepId: p.pick.stepId, param: p.pick.param, value: p.value, source: p.pick.source, kept: p.pick.kept });
+        }
+      }
+      if (node.actorId === undefined || seen.has(node.actorId)) continue;
+      seen.add(node.actorId);
+      const annyParams = graph.nodes.find((n) => n.actorId === node.actorId && n.stepId === "anny_guide")?.params.find((p) => p.dest === "params")?.value;
+      const parsed =
+        typeof annyParams === "string"
+          ? (JSON.parse(annyParams) as Record<string, unknown>)
+          : ((annyParams as Record<string, unknown> | undefined) ?? {});
+      const phenotype =
+        parsed["phenotype"] !== null && typeof parsed["phenotype"] === "object" && !Array.isArray(parsed["phenotype"])
+          ? (parsed["phenotype"] as Record<string, unknown>)
+          : parsed;
+      const role =
+        (typeof parsed["actor_role"] === "string" ? parsed["actor_role"] : undefined) ??
+        graph.nodes
+          .find((n) => n.actorId === node.actorId && n.stepId === "mpfb_bake")
+          ?.params.find((p) => p.dest === "actor_role")?.value;
+      actors.push({
+        actorId: node.actorId,
+        ...(typeof role === "string" ? { role } : {}),
+        phenotype,
+      });
+    }
+    const environment: Record<string, unknown> = {};
+    const roomNode = graph.nodes.find((n) => n.family === "room");
+    if (roomNode !== undefined) {
+      for (const p of roomNode.params) {
+        if (p.origin === "case" && p.value !== null && p.value !== undefined && p.value !== "") {
+          environment[p.dest] = p.value;
+        }
+      }
+    }
+    return { actors, environment, factoryRecipe: { version: 1, picks } };
+  };
+
+  /**
+   * F2c-1: the open items for one case, from the one rule in draft.ts —
+   * the same allow-list, choices and garment filters the draft offers the
+   * model. A saved case computes from its loaded object; a built-in from
+   * its compiled graph. Throws only when there is no case to compile.
+   */
+  const computeOpenItems = async (scenarioId: string): Promise<DraftOpenItems> => {
+    if (deps.savedCase !== undefined) {
+      let saved: Record<string, unknown> | undefined;
+      try {
+        saved = await deps.savedCase.load(scenarioId);
+      } catch {
+        saved = undefined;
+      }
+      if (saved !== undefined) {
+        const graph = await deps.compile(scenarioId, saved);
+        knownRunDirs.add(normalize(graph.runDir));
+        return buildOpenItems(saved, graph);
+      }
+    }
+    const graph = await deps.compile(scenarioId);
+    knownRunDirs.add(normalize(graph.runDir));
+    return buildOpenItems(scenarioLikeFromGraph(graph), graph);
+  };
+
+  /**
    * F1 saved-case param write: a value the case holds edits that case
    * field; anything else becomes a factoryRecipe pick (source "person").
    * Saved through the same admin REST route as the case form, with the
@@ -239,8 +320,11 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
       } else if (casePointer !== undefined && (param.origin === "case" || param.source.from === "case")) {
         if (casePointer !== "/phenotype") validateParamValue(param, value);
         edited = applyCasePointerEdit(saved, node.actorId, casePointer, value);
-        // F2b-2 one home: a case value set here replaces any pick for the
-        // same field, so the saved case never carries both.
+        // F2c-4 one home, derived from the validator's one table: setting
+        // ANY case field (phenotype field, actor field, environment field
+        // such as seed/environmentId) removes every pick for that field,
+        // whatever step the pick is on. The exact-station removal below is
+        // kept for param names the table reads as themselves.
         if (casePointer === "/phenotype" && node.actorId !== undefined) {
           const actor = ((edited["actors"] as Array<Record<string, unknown>>) ?? []).find(
             (candidate) => candidate["actorId"] === node.actorId,
@@ -250,10 +334,15 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
             (field) => phenotype[field] !== undefined && phenotype[field] !== null && phenotype[field] !== "",
           );
           edited = removePicksForCaseFields(edited, targetId, fields);
-        } else if (casePointer.startsWith("/phenotype/") && node.actorId !== undefined) {
-          edited = removePicksForCaseFields(edited, targetId, [casePointer.slice("/phenotype/".length)]);
-        } else if (casePointer.startsWith("$/environment/") && targetId === "room") {
-          edited = removePick(edited, "room", node.stepId, casePointer.slice("$/environment/".length));
+        } else if (casePointer.startsWith("/phenotype/")) {
+          edited = removePicksForCaseFields(edited, targetId, [casePointer.slice("/phenotype/".length).split("/")[0] as string]);
+        } else if (casePointer.startsWith("$/environment/")) {
+          edited = removePicksForCaseFields(edited, targetId, [casePointer.slice("$/environment/".length).split("/")[0] as string]);
+        } else if (casePointer.startsWith("$/")) {
+          const segments = casePointer.slice(2).split("/").filter((part) => part.length > 0);
+          edited = removePicksForCaseFields(edited, targetId, [segments.at(-1) as string]);
+        } else if (casePointer.startsWith("/")) {
+          edited = removePicksForCaseFields(edited, targetId, [casePointer.slice(1).split("/")[0] as string]);
         }
         edited = removePick(edited, targetId, node.stepId, dest);
         kind = "case";
@@ -441,10 +530,30 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
       }
 
       if (rest.length === 2 && rest[1] === "draft" && req.method === "GET") {
-        if (deps.recipeDraft !== undefined && deps.recipeDraft.configured) {
-          return json({ configured: true, model: deps.recipeDraft.model });
+        const scenarioId = decodeURIComponent(rest[0] as string);
+        // F2c-1: alongside the configured flag, the open items from the
+        // one rule (buildOpenItems) — the checklist page's button and
+        // words read only this. A case that cannot be compiled reports
+        // null open items, never a wrong list, and never fails the status.
+        let openItems: DraftOpenItems | null = null;
+        try {
+          openItems = await computeOpenItems(scenarioId);
+        } catch {
+          openItems = null;
         }
-        return json({ configured: false });
+        if (deps.recipeDraft !== undefined && deps.recipeDraft.configured) {
+          return json({
+            configured: true,
+            model: deps.recipeDraft.model,
+            open: openItems?.open ?? null,
+            nothingToChoose: openItems?.nothingToChoose ?? null,
+          });
+        }
+        return json({
+          configured: false,
+          open: openItems?.open ?? null,
+          nothingToChoose: openItems?.nothingToChoose ?? null,
+        });
       }
 
       if (rest.length === 2 && rest[1] === "draft" && req.method === "POST") {
@@ -482,15 +591,22 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
         const nodeId = rec["nodeId"];
         const dest = rec["dest"];
         if (deps.savedCase !== undefined) {
-          // F2b-1e: a built-in id writes through the built-in path even
-          // when the admin API fails. For any other id, a load failure
-          // other than "not found" is a plain error with nothing written —
-          // it must never fall through to the built-in writer.
-          const builtinIds = await deps
-            .listScenarios()
-            .then((list) => new Set(list.map((entry) => entry.scenarioId)))
-            .catch(() => new Set<string>());
-          if (!builtinIds.has(scenarioId)) {
+          // F2b-1e + F2c-5: a built-in id writes through the built-in path
+          // even when the admin API fails, and the built-in list itself is
+          // local — when listing it fails, the id is NOT decided by the
+          // admin API at all: fall through to the built-in writer, which
+          // errors plainly for a genuinely unknown id and writes nothing
+          // for a saved-only id the built-in compile cannot know. Only a
+          // successfully listed non-built-in id takes the saved path,
+          // where a load failure other than "not found" is a plain error
+          // with nothing written — never a fall-through to the writer.
+          let builtinIds: Set<string> | null = null;
+          try {
+            builtinIds = new Set((await deps.listScenarios()).map((entry) => entry.scenarioId));
+          } catch {
+            builtinIds = null;
+          }
+          if (builtinIds !== null && !builtinIds.has(scenarioId)) {
             let saved: Record<string, unknown> | undefined;
             try {
               saved = await deps.savedCase.load(scenarioId);

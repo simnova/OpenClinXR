@@ -29,6 +29,7 @@
       "TouchResponse",
       "TraceEvent",
       "ValidationResult",
+      "caseFieldForFactoryRecipePick",
       "caseNeedsNewDraftVersion",
       "classifyScenarioEquipmentBinding",
       "effectiveBreakAfterStationOrders",

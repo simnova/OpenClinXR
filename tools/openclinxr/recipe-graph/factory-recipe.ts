@@ -12,6 +12,7 @@
  * a pick with source "person".
  */
 import { authoredScenarioContentIdentity } from "@openclinxr/rest";
+import { caseFieldForFactoryRecipePick } from "@openclinxr/shared-schemas";
 import type { FactoryRecipePick, Scenario } from "@openclinxr/shared-schemas";
 import { WriteBackError } from "./write-back.js";
 
@@ -320,19 +321,13 @@ export function applyKeptEdit(
 }
 
 /**
- * F2b-2 one home, case direction: setting a case field removes the pick
- * that filled the same station param. Phenotype fields map to the station
- * param that reads them (the reverse of the shared validator's map);
- * pregnancy weeks and actor role match by param name on any step.
+ * F2c-4 one home, case direction: setting a case field removes every pick
+ * for the same thing, whatever step it is on. Derived from the ONE table
+ * validateScenario refuses by (`caseFieldForFactoryRecipePick` in
+ * shared-schemas): a pick is removed when the table maps its step/param
+ * to a field just set — garmentLayers, skin, build, hair, eyes, seed and
+ * environment included, on any step.
  */
-const PHENOTYPE_FIELD_PICK: Record<string, { stepId: string; param: string }> = {
-  skin_tone: { stepId: "mpfb_bake", param: "skin_tone" },
-  build: { stepId: "mpfb_bake", param: "build" },
-  hair_color: { stepId: "strand_hair", param: "colour" },
-  hair_style: { stepId: "mpfb_bake", param: "hair_style" },
-  eye_color: { stepId: "eye_texture", param: "colour" },
-};
-
 export function removePicksForCaseFields(
   scenario: Record<string, unknown>,
   targetId: string,
@@ -340,19 +335,13 @@ export function removePicksForCaseFields(
 ): Record<string, unknown> {
   const recipe = scenario["factoryRecipe"] as { picks?: FactoryRecipePick[] } | undefined;
   if (recipe === undefined || !Array.isArray(recipe.picks) || recipe.picks.length === 0) return scenario;
-  const wanted = new Set<string>();
-  for (const field of fields) {
-    const mapped = PHENOTYPE_FIELD_PICK[field];
-    if (mapped !== undefined) wanted.add(`${mapped.stepId}/${mapped.param}`);
-    if (field === "gestational_weeks") wanted.add(`*/pregnancy_weeks`);
-    if (field === "role") wanted.add(`*/actor_role`);
-  }
+  const wanted = new Set(fields);
   if (wanted.size === 0) return scenario;
   const edited = cloneScenario(scenario);
   const editedRecipe = edited["factoryRecipe"] as { picks: FactoryRecipePick[] };
   editedRecipe.picks = editedRecipe.picks.filter((pick) => {
     if (pick.targetId !== targetId) return true;
-    return !wanted.has(`${pick.stepId}/${pick.param}`) && !wanted.has(`*/${pick.param}`);
+    return !wanted.has(caseFieldForFactoryRecipePick(pick.stepId, pick.param));
   });
   return edited;
 }
