@@ -363,8 +363,8 @@ def _restore_unbaked_skin_texels(body):
     # dilation into background/other islands is harmless (and helps mip
     # edges), while every black texel a skin triangle touches gets filled.
     for _ in range(2):
-        covered = covered | np.roll(covered, 1, 0) | np.roll(covered, -1, 0) \
-            | np.roll(covered, 1, 1) | np.roll(covered, -1, 1)
+        covered = covered | _np.roll(covered, 1, 0) | _np.roll(covered, -1, 0) \
+            | _np.roll(covered, 1, 1) | _np.roll(covered, -1, 1)
     black = px[:, :, :3].max(axis=2) < SKIN_HOLE_BLACK_MAXC
     holes = black & covered
     hole_n = int(holes.sum())
