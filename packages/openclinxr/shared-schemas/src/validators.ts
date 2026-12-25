@@ -245,6 +245,10 @@ type FactoryRecipePickLike = {
 export function caseFieldForFactoryRecipePick(stepId: string, param: string): string {
   if (stepId === "eye_texture" && param === "colour") return "eye_color";
   if (stepId === "strand_hair" && param === "colour") return "hair_color";
+  // G1: the strand station's style pick is the case's hair_style field
+  // (the hair_generate CLI dest is "style-id"; "styleId" is the station
+  // schema's own field name for the same pick).
+  if (stepId === "strand_hair" && (param === "style-id" || param === "styleId")) return "hair_style";
   if (param === "pregnancy_weeks") return "gestational_weeks";
   if (param === "actor_role") return "role";
   if (["upper_mhclo", "lower_mhclo", "shoe_mhclo"].includes(param)) return "garmentLayers";

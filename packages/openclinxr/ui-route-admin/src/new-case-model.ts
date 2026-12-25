@@ -1,5 +1,11 @@
 import { ENVIRONMENT_SHELL_DESCRIPTORS } from "@openclinxr/asset-registry";
 import { factoryStationSchemas } from "@openclinxr/factory-station-core/catalog";
+import {
+  HAIR_COLOURS,
+  HAIR_STYLE_MENU,
+  hairAudienceGroupFor,
+  hairStylesOfferedTo,
+} from "@openclinxr/factory-stations/hair-menu";
 import type { ActorCard, Scenario } from "@openclinxr/shared-schemas";
 import { caseNeedsNewDraftVersion, forkScenarioAsNextDraft } from "@openclinxr/shared-schemas";
 
@@ -416,28 +422,38 @@ export const PATIENT_SKIN_TONE_OPTIONS: ReadonlyArray<{ value: string; label: st
   { value: "deep_warm", label: "Deep warm", swatch: "rgb(72,43,32)" },
 ];
 
-export const PATIENT_HAIR_COLOR_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
-  { value: "black", label: "Black" },
-  { value: "dark_brown", label: "Dark brown" },
-  { value: "brown", label: "Brown" },
-  { value: "light_brown", label: "Light brown" },
-];
-
 /**
- * Hair styles keyed in the materializer today (HAIR_STYLE_BY_REFERENCE /
- * HAIR_STYLE_BY_OUTPUT_STEM). The phenotype schema carries no hair_style key
- * (additionalProperties allows it, and the export spreads authored fields);
- * the materializer still keys its bake off those tables by reference/stem,
- * so this records the author's choice in the case for the team.
+ * G1: hair colour/style choices come from the hair_generate station menu
+ * (the one label table in factory-stations hair_generate/menu.ts), never a
+ * local list. Stored tokens keep the case-word form ("dark_brown") the
+ * station's resolveHairColour accepts; "gray" is a spelling alias, dropped.
  */
-export const PATIENT_HAIR_STYLE_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
-  { value: "toigo_blunt_bob_with_bangs", label: "Bob with a fringe" },
-  { value: "toigo_blunt_bob", label: "Bob" },
-  { value: "toigo_curled_under_bob_with_bangs", label: "Curled-under bob with a fringe" },
-  { value: "toigo_curled_under_bob", label: "Curled-under bob" },
-  { value: "mhair02", label: "Short cut" },
-  { value: "cortu_short_messy_hair", label: "Short messy hair" },
-];
+export const PATIENT_HAIR_COLOR_OPTIONS: ReadonlyArray<{ value: string; label: string }> = HAIR_COLOURS.filter(
+  (c) => c.name !== "gray",
+).map((c) => ({ value: c.name.replaceAll(" ", "_"), label: c.label }));
+
+export const PATIENT_HAIR_STYLE_OPTIONS: ReadonlyArray<{ value: string; label: string }> = HAIR_STYLE_MENU.map(
+  (entry) => ({ value: entry.id, label: entry.label }),
+);
+
+/** Station-menu colours for this person (children: no grey family). */
+export function hairColourOptionsFor(age: number | undefined): ReadonlyArray<{ value: string; label: string }> {
+  if (age !== undefined && age < 18) {
+    const greyNames = new Set(HAIR_COLOURS.filter((c) => c.greyFamily).map((c) => c.name.replaceAll(" ", "_")));
+    return PATIENT_HAIR_COLOR_OPTIONS.filter((option) => !greyNames.has(option.value));
+  }
+  return PATIENT_HAIR_COLOR_OPTIONS;
+}
+
+/** Station-menu styles offered to this person's audience group. */
+export function hairStyleOptionsFor(
+  age: number | undefined,
+  sex: AppearanceSexAnswer | undefined,
+): ReadonlyArray<{ value: string; label: string }> {
+  if (age === undefined || sex === undefined) return PATIENT_HAIR_STYLE_OPTIONS;
+  const group = hairAudienceGroupFor(age, sex);
+  return hairStylesOfferedTo(group).map((entry) => ({ value: entry.id, label: entry.label }));
+}
 
 export const APPEARANCE_CLOTHES_OPTIONS: ReadonlyArray<{ value: AppearanceClothesAnswer; label: string }> = [
   { value: "gown", label: "Exam clothes and hospital gown" },
@@ -453,33 +469,26 @@ export const ADULT_HEIGHT_RANGE_CM: readonly [number, number] = [140, 210];
 const CHILD_SKIN_TONES: readonly string[] = ["warm_light_child", "warm_light"];
 const ADULT_SKIN_TONES: readonly string[] = ["warm_light", "warm_medium", "medium_warm", "deep_warm"];
 
-const FEMALE_HAIR_STYLES = [
-  "toigo_blunt_bob_with_bangs",
-  "toigo_blunt_bob",
-  "toigo_curled_under_bob_with_bangs",
-  "toigo_curled_under_bob",
-] as const;
-const MALE_HAIR_STYLES = ["mhair02", "cortu_short_messy_hair"] as const;
-/** Child girls take the bob-with-bangs styles (subset of the female styles). */
-const CHILD_HAIR_STYLES = ["toigo_curled_under_bob_with_bangs", "toigo_blunt_bob_with_bangs"] as const;
-
+/**
+ * G1: a style fits when the station menu offers it to this person's group
+ * (age band + sex when known; both groups of the band when sex is open).
+ * A style the menu withholds for the group (notOffered) never fits.
+ */
 function hairStyleFitsAgeBand(
   style: string,
   sex: AppearanceSexAnswer | undefined,
   band: AppearanceAgeBand,
 ): boolean {
-  if (band === "unknown") {
-    return true;
-  }
-  if (sex === "female") {
-    return (band === "child" ? CHILD_HAIR_STYLES : FEMALE_HAIR_STYLES).includes(style as never);
-  }
-  if (sex === "male") {
-    return (MALE_HAIR_STYLES as readonly string[]).includes(style);
-  }
-  return band === "child"
-    ? ([...CHILD_HAIR_STYLES, ...MALE_HAIR_STYLES] as readonly string[]).includes(style)
-    : PATIENT_HAIR_STYLE_OPTIONS.some((option) => option.value === style);
+  const entry = HAIR_STYLE_MENU.find((candidate) => candidate.id === style);
+  if (entry === undefined) return false;
+  if (band === "unknown") return true;
+  const groups =
+    sex !== undefined
+      ? [hairAudienceGroupFor(band === "child" ? 10 : 30, sex)]
+      : band === "child"
+        ? (["girl", "boy"] as const)
+        : (["adult-female", "adult-male"] as const);
+  return groups.some((group) => entry.offeredTo.includes(group) && entry.notOffered?.[group] === undefined);
 }
 
 /** True when a height can be stored for this age; unknown ages accept any height. */
@@ -521,6 +530,14 @@ export function fitAppearanceAnswersToAge(
   if (fitted.hairStyle !== undefined && !hairStyleFitsAgeBand(fitted.hairStyle, fitted.sex, band)) {
     fitted.hairStyle = undefined;
     clearedFields.push("hairStyle");
+  }
+  // G1: the station menu never offers grey-family colours to children.
+  if (fitted.hairColor !== undefined && band === "child") {
+    const token = fitted.hairColor.replaceAll("_", " ").toLowerCase();
+    if (HAIR_COLOURS.some((c) => c.greyFamily && c.name === token)) {
+      fitted.hairColor = undefined;
+      clearedFields.push("hairColor");
+    }
   }
   if (fitted.heightCm !== undefined && !heightFitsAgeBand(fitted.heightCm, band)) {
     fitted.heightCm = undefined;
@@ -971,8 +988,8 @@ export function fillAppearanceAnswersFromSeed(
       : band === "adult"
         ? ["warm_light", "warm_medium", "medium_warm", "deep_warm"]
         : PATIENT_SKIN_TONE_OPTIONS.map((option) => option.value);
-  const hairStyles =
-    sex === "male" ? MALE_HAIR_STYLES : child ? CHILD_HAIR_STYLES : FEMALE_HAIR_STYLES;
+  // G1: the seeded style comes from the station menu for this person.
+  const hairStyles = hairStyleOptionsFor(current.age, sex).map((option) => option.value);
   const skinTone = existing.skinTone ?? seededPick(scenarioId, "skin_tone", skinOptions);
   return {
     sex,
@@ -987,7 +1004,7 @@ export function fillAppearanceAnswersFromSeed(
       seededPick(
         scenarioId,
         "hair_color",
-        PATIENT_HAIR_COLOR_OPTIONS.map((option) => option.value),
+        hairColourOptionsFor(current.age).map((option) => option.value),
       ),
     hairStyle: existing.hairStyle ?? seededPick(scenarioId, "hair_style", hairStyles),
     heightCm: existing.heightCm ?? seededHeightCm(scenarioId, sex, current.age),

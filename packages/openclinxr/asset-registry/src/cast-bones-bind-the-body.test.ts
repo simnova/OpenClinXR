@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 /**
  * Bones and body under every garment of a shipped humanoid GLB.
  *
- * Ports checks (a), rest-(c) and (d) of
+ * Ports checks (a), rest-(c), (d) and (e) of
  * tools/openclinxr/asset-pipeline/makeclothes/cast_bind_check.py to TypeScript
  * so CI (no Python, no MPFB data) guards them on every shipped humanoid.
  *
@@ -468,5 +468,61 @@ describe("cast bones bind the body", () => {
       }
       expect(far, `${far} verts weighted to a bone no nearby body vertex carries: ${examples.join("; ")}`).toBe(0);
     }, 30000);
+
+    it(`E1 ${base} no garment vertex spikes off the body beyond its segment drape`, () => {
+      // G2-4 port of cast_bind_check.py (e): per dominant-joint segment, the
+      // farthest garment vertex (nearest welded body vertex distance here;
+      // the Python check measures to the body surface) must stay within the
+      // segment p95 + 25 mm and 3x p95. The G2 torn sweater cuff sat at
+      // 48.5 mm vs a 12.0 mm forearm p95 while (a)-(d) passed.
+      const p = parsed(file);
+      const welded = new Map<string, (typeof p.bodyPos)[number]>();
+      p.bodyPos.forEach((v) => {
+        const k = [0, 1, 2].map((a) => Math.round((v[a] as number) * 1e6)).join();
+        if (!welded.has(k)) welded.set(k, v);
+      });
+      const points = [...welded.values()];
+      const near = makeNear(points);
+      const segmentOf = (name: string): string => {
+        const low = name.toLowerCase();
+        const kind = /upperarm/.test(low)
+          ? "upperarm"
+          : /lowerarm|wrist|metacarpal|finger|thumb|hand/.test(low)
+            ? "forearm"
+            : /upperleg/.test(low)
+              ? "thigh"
+              : /lowerleg|foot|toe/.test(low)
+                ? "shin"
+                : "torso";
+        return kind === "torso" ? "torso" : kind + (name.endsWith("L") ? "L" : name.endsWith("R") ? "R" : "");
+      };
+      const bySegment = new Map<string, number[]>();
+      for (const g of p.garments) {
+        g.pos.forEach((v, i) => {
+          const w = g.weights[i]!;
+          const domSlot = w.indexOf(Math.max(w[0]!, w[1]!, w[2]!, w[3]!));
+          const jointName = p.names[Math.floor(g.joints[i]![domSlot]!)] ?? "";
+          const seg = `${g.mesh} ${segmentOf(jointName)}`;
+          const at = points[near(v)[0]!]!;
+          const d = Math.hypot(v[0] - at[0], v[1] - at[1], v[2] - at[2]) * 1000;
+          const list = bySegment.get(seg) ?? [];
+          list.push(d);
+          bySegment.set(seg, list);
+        });
+      }
+      const bad: string[] = [];
+      for (const [seg, ds] of bySegment) {
+        if (ds.length < 24) continue;
+        const sorted = [...ds].sort((a, b) => a - b);
+        const rank = 0.95 * (sorted.length - 1);
+        const lo = Math.floor(rank);
+        const p95 = sorted[lo]! + (rank - lo) * (sorted[lo + 1]! - sorted[lo]!);
+        const max = sorted[sorted.length - 1]!;
+        if (max > p95 + 25 && max > 3 * Math.max(p95, 1e-9)) {
+          bad.push(`${seg}: max ${max.toFixed(1)} mm vs p95 ${p95.toFixed(1)} mm`);
+        }
+      }
+      expect(bad, `${bad.length} spiked segment(s): ${bad.join("; ")}`).toEqual([]);
+    }, 60000);
   }
 });

@@ -760,6 +760,40 @@ GARMENTS_BY_FILE = {
     "toigo_mj_cloth_shoes.mhclo": ("makeclothes_library_footwear_toigo_mj_cloth_shoes", "shoe", "loose", "Cloth shoes", "pass"),
 }
 
+# G1 (factory-join): fit-test status per GARMENTS_BY_FILE row, beside the
+# table it qualifies so there is ONE repo table for garment name + whether
+# the garment may be offered. Values are the F3b point-3 fit test outcome
+# (store cleanup-2026-12-19/results/F3b.md): licence permitted AND
+# cast_bind_check b/c/d ok AND refit-after bind-pose %inside == 0.0 (shoes:
+# direct bind clearance %inside == 0). False rows: tucked tee (swap-fit
+# 0.1% inside), cargo (0.5%), scrub trousers (0.1%), boots + flats (shoe
+# clearance inside > 0), and the first-party hospital gown (bind check c
+# FAIL; not offerable until F3c repairs it).
+GARMENT_FIT_OK = {
+    "toigo_basic_tucked_t-shirt.mhclo": False,
+    "elvs_crude_t-shirt_male.mhclo": True,
+    "namuhekam_male_polo_shirt.mhclo": True,
+    "toigo_fisherman_sweater.mhclo": True,
+    "scrub_shirt.mhclo": True,
+    "crudegown.mhclo": True,
+    "crudelabcoatopen.mhclo": True,
+    "male_crude_labcoatop.mhclo": True,
+    "hospital_gown": False,
+    "cargo_pants.mhclo": False,
+    "toigo_wool_pants.mhclo": True,
+    "elvs_jeans_bootcut.mhclo": True,
+    "elvs_jeans_straight_leg.mhclo": True,
+    "elvs_male_trouser.mhclo": True,
+    "mindfront_male_trousers_1.mhclo": True,
+    "mindfront_male_trousers_2.mhclo": True,
+    "punkduck_female_tight_jeans.mhclo": True,
+    "punkduck_male_classic_jeans.mhclo": True,
+    "scrub_pants.mhclo": False,
+    "culturalibre_male_boots.mhclo": False,
+    "toigo_flats.mhclo": False,
+    "toigo_mj_cloth_shoes.mhclo": True,
+}
+
 
 def garment_row_for_file(name):
     """Table row (library, slot, class, plain name, offer) for a garment file/token, or None."""
@@ -838,7 +872,8 @@ def supplied_route_refusals(*, upper_name, lower_name, shoe_name, hair_style,
     if not hair_style:
         refusals.append(
             "refusing: supplied-phenotype bake carries no hair style; pass --hair-style "
-            "from the person -- no shipped person's hair will be substituted")
+            "from the person, or --hair-style none when the strand-hair station "
+            "owns the hair -- no shipped person's hair will be substituted")
     if not eyebrow_style:
         refusals.append(
             "refusing: supplied-phenotype bake carries no eyebrow style; pass "
@@ -7448,7 +7483,13 @@ def main():
         _SUPPLIED_PHENOTYPE = _ph_doc.get("phenotype") if isinstance(_ph_doc, dict) else None
         if not isinstance(_SUPPLIED_PHENOTYPE, dict):
             _SUPPLIED_PHENOTYPE = _ph_doc if isinstance(_ph_doc, dict) else {}
-        _required = ("age", "gender_presentation", "skin_tone", "eye_color", "hair_color", "height_cm", "bmi", "build")
+        _required = ("age", "gender_presentation", "skin_tone", "eye_color", "height_cm", "bmi", "build")
+        # G1: on the no-hair bake (--hair-style none) the strand station owns
+        # hair colour, so the body phenotype carries no hair_color and a
+        # hair change never rebakes the body. Every other route keeps it
+        # required exactly as before.
+        if args.hair_style != "none":
+            _required = (*_required[:4], "hair_color", *_required[4:])
         _missing = [k for k in _required if _SUPPLIED_PHENOTYPE.get(k) in (None, "")]
         if _missing:
             raise RuntimeError(
@@ -8126,9 +8167,11 @@ def main():
     _figure_id = figure_id_for_bake(
         pathlib.Path(args.output).stem, args.reference, _SUPPLIED_PHENOTYPE is not None)
     # F3b-1: supplied route takes hair ONLY from --hair-style (validated above);
-    # the None-keyed aisha bob row is unreachable there.
+    # the None-keyed aisha bob row is unreachable there. G1: --hair-style none
+    # is the deliberate no-hair bake (the hair_generate station owns hair), so
+    # the body carries no second hair mesh.
     _hair_style = (
-        args.hair_style
+        (None if args.hair_style == "none" else args.hair_style)
         if _SUPPLIED_PHENOTYPE is not None
         else (
             args.hair_style
@@ -8137,13 +8180,23 @@ def main():
         )
     )
     _fitted_hair_will_exist = bool(_hair_style)
-    if scalp_placeholder_retired_for(
-        _figure_id, fitted_hair_present=_fitted_hair_will_exist
-    ):
+    # G2: on the supplied route the strand-hair station owns the hair, so the
+    # placeholder paint is retired there too -- with --hair-style none there
+    # is no fitted mesh, and the old rule left the jagged dark cap in place.
+    _scalp_retired = scalp_placeholder_retired_for(
+        _figure_id,
+        fitted_hair_present=_fitted_hair_will_exist,
+        supplied_route=_SUPPLIED_PHENOTYPE is not None,
+    )
+    if _scalp_retired:
         scalp_hair_region = {
             "retired": True,
             "figureId": _figure_id,
-            "reason": "RULE: placeholder scalp suppressed wherever a fitted hair mesh exists",
+            "reason": (
+                "RULE: placeholder scalp suppressed on the supplied route (hair station owns hair)"
+                if _SUPPLIED_PHENOTYPE is not None
+                else "RULE: placeholder scalp suppressed wherever a fitted hair mesh exists"
+            ),
             "hairStyle": _hair_style,
         }
     else:
@@ -8443,9 +8496,7 @@ def main():
         # design, and every pass below (eye-socket unpaint, forehead, hairline snap)
         # legitimately no-ops on a missing region. For every other figure the missing
         # region is still the #338 defect and must fail loudly.
-        if scalp_placeholder_retired_for(
-            _figure_id, fitted_hair_present=_fitted_hair_will_exist
-        ):
+        if _scalp_retired:
             print(
                 f"SCALP_REGION retired for {_figure_id} "
                 f"(rule: fitted hair {_hair_style!r}) — "
@@ -8748,6 +8799,10 @@ def main():
     # _hair_style was resolved before the scalp emit so the placeholder RULE can
     # see whether a fitted hair mesh will exist.
     _hair_fitted = None
+    # G1: the brow colour below reads these locals; on the no-hair bake
+    # (--hair-style none) the fitted-hair block never sets them.
+    _hair_target_rgb = None
+    _hair_diffuse = None
     if _hair_style:
         _hair_dir = resolve_hair_style_dir(_hair_style)
         _hair_mhclo = provider_cache_path(_hair_dir / f"{_hair_style}.mhclo")
@@ -8907,12 +8962,19 @@ def main():
         if str(_mc_dir_brow) not in _sys_brow.path:
             _sys_brow.path.insert(0, str(_mc_dir_brow))
         from embed_library_hair import (  # noqa: E402
+            authored_hair_color_rgba as _authored_hair_color_rgba_brow,
             create_material as _brow_create_material,
             fit_hair as _fit_brow,
             hair_color as _hair_color,
             texture_mean_linear as _texture_mean_linear,
             weight_hair_to_head as _weight_brow_to_head,
         )
+        # G1 no-hair bake: no fitted hair set the target above, so the
+        # authored phenotype token drives the brow colour the same way.
+        if _hair_target_rgb is None:
+            _brow_token = phenotype_hair_color(args.reference)
+            if _brow_token:
+                _hair_target_rgb = _authored_hair_color_rgba_brow(_brow_token)[:3]
         from facs_shape_key_transfer import (  # noqa: E402
             transfer_body_shape_keys_to_fitted_mesh as _transfer_brow_facs,
         )

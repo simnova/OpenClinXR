@@ -67,6 +67,7 @@
     "@openclinxr/domain": "workspace:*",
     "@openclinxr/exam-assembly": "workspace:*",
     "@openclinxr/factory-station-core": "workspace:*",
+    "@openclinxr/factory-stations": "workspace:*",
     "@openclinxr/graphql": "workspace:*",
     "@openclinxr/review-workflow": "workspace:*",
     "@openclinxr/scenario-fixtures": "workspace:*",

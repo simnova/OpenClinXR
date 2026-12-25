@@ -5,7 +5,6 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { factoryStationSchemas, productionStationIds } from "../catalog.js";
 import { stationRunners } from "../station-runners.js";
-import { HAIR_LABELS as PKG_HAIR_LABELS } from "../index.js";
 import {
   CHILD_PONYTAIL_HIGH_REASON,
   HAIR_COLOURS,
@@ -238,7 +237,7 @@ describe("hair_generate station (S1)", () => {
 
   it("(4d) S1d: one plain-words label table for styles and colours, exported from the package for the recipe graph", () => {
     // The single table: derived from the menu entries (no second table).
-    expect(PKG_HAIR_LABELS).toBe(HAIR_LABELS);
+    // G1: it publishes from ./hair-menu only (see factory-stations index).
     expect(HAIR_LABELS.styles.map((s) => s.id)).toEqual(HAIR_STYLE_MENU.map((e) => e.id));
     expect(HAIR_LABELS.styles.map((s) => s.label)).toEqual(HAIR_STYLE_MENU.map((e) => e.label));
     expect(HAIR_LABELS.colours.map((c) => c.name)).toEqual(HAIR_COLOURS.map((c) => c.name));

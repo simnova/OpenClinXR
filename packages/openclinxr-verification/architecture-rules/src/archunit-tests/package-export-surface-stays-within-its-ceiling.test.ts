@@ -88,7 +88,12 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // 44 -> 45 on 2026-12-24 (S1d): HAIR_LABELS published from the root,
   // consumed outside the package by the recipe graph's strand-hair step
   // (tools/openclinxr/recipe-graph/steps/strand-hair.ts colour choice labels).
-  "@openclinxr/factory-stations": 45,
+  // 45 -> 58 on 2026-12-25 (G1): the hair menu moved to the ./hair-menu
+  // entry (HAIR_LABELS leaves the root; the menu's other names publish
+  // there instead), consumed outside the package by ui-route-admin's
+  // case form + recipe checklist and the recipe graph's compile/strand
+  // steps — pure data the browser can read without the station runners.
+  "@openclinxr/factory-stations": 58,
   // 38 -> 41 on 2026-12-19 (U5): FacultyScenarioCaseDocument + Query/Variables
   // published from ./client, consumed outside the package by
   // @openclinxr/ui-route-shared's admin client (getFacultyScenarioCase).

@@ -50,7 +50,21 @@ export type ParamSource =
   | { from: "artifact"; ref: string }
   | { from: "output"; name: string }
   | { from: "const"; value: unknown }
-  | { from: "param" };
+  | { from: "param" }
+  /**
+   * G1: the supplied-person phenotype file compile writes for a saved
+   * case's own actor (null on the cast/built-in route, so the flag is
+   * omitted there).
+   */
+  | { from: "phenotypeFile" }
+  /** G1: the actor's own output stem (null unless supplied route). */
+  | { from: "stem" }
+  /**
+   * G1: a fixed value emitted only on the supplied-person route (null on
+   * the cast route). `adultOnly` drops it for a child phenotype, whose
+   * missing value then stays missing rather than taking an adult stand-in.
+   */
+  | { from: "suppliedConst"; value: unknown; adultOnly?: boolean };
 
 export type RecipeOutputKind = "glb" | "obj" | "image" | "json" | "dir" | "other";
 
@@ -201,6 +215,19 @@ export type RecipeParamView = ArgparseParam & {
   pick?: RecipeParamPickView;
   /** Set when an exclusive-group sibling is emitted instead: that sibling's dest. */
   suppressedBy?: string;
+  /**
+   * G1: plain-words label per choice value, from the one table that owns
+   * the choice (garments: GARMENTS_BY_FILE in the materializer). Absent
+   * when the consumer labels choices itself.
+   */
+  choiceLabels?: Record<string, string>;
+  /**
+   * G1: a saved pick/case value exists but is not among this person's
+   * station choices (e.g. an old MakeHuman hair style, or a fixed colour
+   * hex). The value is never emitted or silently mapped; the page shows
+   * "Choose again" and the draft offers the param as still to fill.
+   */
+  chooseAgain?: boolean;
 };
 
 export type RecipeNode = {
@@ -243,6 +270,9 @@ export type RecipeNode = {
       endedAt: string;
       commandHash: string;
       logTail?: string;
+      /** G1: when the node ran and how long it took (expected-time words). */
+      startedAt?: string;
+      seconds?: number;
     };
   };
   seededPicks?: Array<{ pointer: string; value: unknown; seed: unknown; note: string }>;
@@ -300,6 +330,10 @@ export type RecipeRunNodeStatus = {
   status: string;
   exitCode?: number;
   logTail?: string;
+  startedAt?: string | null;
+  endedAt?: string | null;
+  /** G1: plain reason a node did not work, or why it stopped. */
+  error?: string;
 };
 
 export type RecipeRunStatusResponse = {

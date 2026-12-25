@@ -270,6 +270,8 @@ describe("Check the recipe list (F2)", () => {
   let draftRefused: boolean;
   let draftDelay: boolean;
   let openOverride: { open: OpenItem[]; nothingToChoose: OpenItem[] } | null;
+  let latestRun: { runId: string; status: string; nodes: Array<{ nodeId: string; status: string; error?: string }> } | null;
+  let runPosts: Array<Record<string, unknown>>;
 
   beforeEach(() => {
     vi.stubGlobal("matchMedia", () => ({
@@ -288,9 +290,15 @@ describe("Check the recipe list (F2)", () => {
     draftRefused = false;
     draftDelay = false;
     openOverride = null;
+    latestRun = null;
+    runPosts = [];
     fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       const method = init?.method ?? "GET";
       if (url === "/api/recipe/demo/graph" && method === "GET") return jsonResponse(graph);
+      if (url === "/api/recipe/demo/run/latest" && method === "GET") {
+        if (latestRun === null) return jsonResponse({ error: "unknown run" }, 404);
+        return jsonResponse(latestRun);
+      }
       if (url === "/api/recipe/demo/draft" && method === "GET") {
         const openItems = openOverride ?? serverOpenFor(graph);
         return jsonResponse(
@@ -303,6 +311,14 @@ describe("Check the recipe list (F2)", () => {
         if (draftDelay) return new Promise<Response>(() => undefined);
         if (draftRefused) return jsonResponse({ error: "The AI draft did not work. You can fill in the list yourself." }, 422);
         return jsonResponse({ applied: 1, draft: null, graph });
+      }
+      if (url === "/api/recipe/demo/run" && method === "POST") {
+        const body = JSON.parse(init?.body as string) as Record<string, unknown>;
+        runPosts.push(body);
+        return jsonResponse({ runId: "run-1", order: ["patient_v1__mpfb_bake", "room__ob_triage_room_v1__room_chain"] });
+      }
+      if (url === "/api/recipe/demo/run/run-1" && method === "GET") {
+        return jsonResponse({ runId: "run-1", status: "ok", nodes: [] });
       }
       if (url === "/api/recipe/demo/param" && method === "PUT") {
         const body = JSON.parse(init?.body as string) as { nodeId: string; dest: string; value?: unknown; kept?: boolean; baseIdentity?: string };
@@ -365,6 +381,44 @@ describe("Check the recipe list (F2)", () => {
     expect(text).not.toContain(".mhclo");
     expect(text).not.toContain("JSON");
     expect(text).not.toMatch(/patient_v1/);
+  });
+
+  it("G2-5c: a skipped follower reads 'Did not work: <plain reason>', never the raw stored string", async () => {
+    latestRun = {
+      runId: "run-skip",
+      status: "failed",
+      nodes: [
+        { nodeId: "patient_v1__mpfb_bake", status: "failed", error: "the phenotype file is missing a value" },
+        { nodeId: "patient_v1__strand_hair", status: "skipped", error: "MPFB bake did not work, so this step stopped." },
+      ],
+    };
+    renderPage();
+    await screen.findByText("Check the recipe");
+    const hair = screen.getByLabelText("Hair");
+    await waitFor(() => expect(hair.textContent).toContain("Did not work: MPFB bake did not work."));
+    expect(hair.textContent).not.toContain("so this step stopped");
+  });
+
+  it("G2-5b: Build posts ONE run covering the patient bake and the room; the page only follows it", async () => {
+    renderPage();
+    await screen.findByText("Check the recipe");
+    fireEvent.click(screen.getByRole("button", { name: "Build the patient and room" }));
+    await waitFor(() => expect(runPosts).toHaveLength(1));
+    expect(runPosts[0]).toEqual({
+      nodeIds: ["patient_v1__mpfb_bake", "room__ob_triage_room_v1__room_chain"],
+    });
+  });
+
+  it("G2-3: Face picture asks for the head three-quarter still; a failed picture says so in the row", async () => {
+    const eye = graph.nodes.find((n) => n.stepId === "eye_texture")!;
+    eye.outputs = eye.outputs.map((o) => ({ ...o, exists: true }));
+    renderPage();
+    await screen.findByText("Check the recipe");
+    const face = screen.getByLabelText("Face and skin");
+    const img = face.querySelector("img");
+    expect(img?.getAttribute("src")).toContain("view=head_three_quarter");
+    fireEvent.error(img as HTMLImageElement);
+    expect(face.textContent).toContain("Picture could not be made");
   });
 
   it("changing hair colour saves through the param route, and Keep this locks it", async () => {
@@ -506,7 +560,8 @@ describe("Check the recipe list (F2)", () => {
     await screen.findAllByText("Filled in by AI");
     await screen.findByLabelText("Edit Top");
     // Shown value text and the box's selected label are the same words (twice).
-    expect((await screen.findAllByText("Tucked T-shirt")).length).toBeGreaterThanOrEqual(2);
+    // G1: the plain name is GARMENTS_BY_FILE's ("T-shirt").
+    expect((await screen.findAllByText("T-shirt")).length).toBeGreaterThanOrEqual(2);
   });
 
   it("F2c-1: the button follows the server open list, not a second page rule", async () => {
@@ -640,6 +695,12 @@ describe("Check the recipe list (F2)", () => {
     // Shown on the line and in the box (twice each), with distinct words.
     expect((await screen.findAllByText("Bright clinic daylight")).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("Bright clinic finish").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("G1: the build button is present and every row waits before any build", async () => {
+    renderPage();
+    expect(await screen.findByRole("button", { name: "Build the patient and room" })).toBeInTheDocument();
+    expect(screen.getAllByText("Waiting").length).toBeGreaterThanOrEqual(5);
   });
 
   it("without a model key the button says AI drafting is not set up", async () => {

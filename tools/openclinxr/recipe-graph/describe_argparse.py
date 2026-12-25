@@ -134,7 +134,8 @@ def main() -> None:
             frame = frame.f_back
         if frame is not None:
             tables = {k: _jsonable_dict(v) for k, v in frame.f_globals.items()
-                      if k.isupper() and (k.endswith("_BY_REFERENCE") or k.endswith("_BY_OUTPUT_STEM")) and isinstance(v, dict)}
+                      if k.isupper() and (k.endswith("_BY_REFERENCE") or k.endswith("_BY_OUTPUT_STEM")
+                                          or k in ("GARMENTS_BY_FILE", "GARMENT_FIT_OK")) and isinstance(v, dict)}
             if tables:
                 result["tables"] = tables
         raise _Described()

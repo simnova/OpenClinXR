@@ -241,6 +241,103 @@ describe("run-nodes identityWhen (the tool's documented no-op)", () => {
   });
 });
 
+describe("run-nodes G1 reuse by input/output hash", () => {
+  it("reuses a finished node when command and inputs match and outputs still hash; a changed input re-runs it", { timeout: 30000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-run-reuse-"));
+    const input = join(runDir, "in.txt");
+    const out = join(runDir, "node", "out.txt");
+    const stampPath = join(runDir, "stamps", "n1.json");
+    writeFileSync(input, "v1");
+    const mkNode = (): RecipeNode =>
+      fileNode(
+        "n1",
+        ["node", "-e", `require("fs").writeFileSync(process.argv[2], require("fs").readFileSync(process.argv[1], "utf8"))`, input, out],
+        [{ name: "out", kind: "other", path: out, resolvedPath: out, exists: false }],
+      );
+    const graph = (): RecipeGraph => ({ schema: "openclinxr.recipe-graph.v1", scenarioId: "reuse", runDir, nodes: [mkNode()], edges: [] });
+
+    const first = new RunManager({ repoRoot: runDir });
+    const r1 = first.startRun("reuse", graph(), "n1");
+    await waitFor(first, "reuse", r1.runId);
+    expect(first.getRun("reuse", r1.runId)?.status).toBe("ok");
+    expect(first.getRun("reuse", r1.runId)?.nodes[0]?.status).toBe("ok");
+    const stamp = JSON.parse(readFileSync(stampPath, "utf8")) as { inputHashes?: Record<string, string>; outputHashes?: Record<string, string>; seconds?: number };
+    expect(stamp.inputHashes?.[input]).toHaveLength(64);
+    expect(stamp.outputHashes?.[out]).toHaveLength(64);
+    // Seed the stamp with a known long-bake duration (a fast stand-in node
+    // can round to 0.0s): reuse must carry exactly this value forward.
+    const seeded = { ...stamp, seconds: 123.4 };
+    writeFileSync(stampPath, `${JSON.stringify(seeded, null, 2)}\n`);
+    const firstSeconds = seeded.seconds;
+
+    // Same command + same input file bytes: reused, not spawned (the
+    // output would be rewritten with the same bytes either way, so prove
+    // reuse by the recorded status and the stamp's reused flag).
+    const second = new RunManager({ repoRoot: runDir });
+    const r2 = second.startRun("reuse", graph(), "n1");
+    await waitFor(second, "reuse", r2.runId);
+    expect(second.getRun("reuse", r2.runId)?.status).toBe("ok");
+    expect(second.getRun("reuse", r2.runId)?.nodes[0]?.status).toBe("reused");
+    const reusedStamp = JSON.parse(readFileSync(stampPath, "utf8")) as { reused?: boolean; seconds?: number };
+    expect(reusedStamp.reused).toBe(true);
+    // G2-5a: reuse keeps the last real build seconds ("About N minutes last
+    // time" must survive a reused run), in the record and on disk.
+    expect(second.getRun("reuse", r2.runId)?.nodes[0]?.seconds).toBe(firstSeconds);
+    expect(reusedStamp.seconds).toBe(firstSeconds);
+
+    // Changed input bytes: hash differs, the node runs again.
+    writeFileSync(input, "v2");
+    const third = new RunManager({ repoRoot: runDir });
+    const r3 = third.startRun("reuse", graph(), "n1");
+    await waitFor(third, "reuse", r3.runId);
+    expect(third.getRun("reuse", r3.runId)?.nodes[0]?.status).toBe("ok");
+    expect(readFileSync(out, "utf8")).toBe("v2");
+
+    // Tampered output: recorded output hash no longer matches, re-runs.
+    writeFileSync(out, "tampered");
+    const fourth = new RunManager({ repoRoot: runDir });
+    const r4 = fourth.startRun("reuse", graph(), "n1");
+    await waitFor(fourth, "reuse", r4.runId);
+    expect(fourth.getRun("reuse", r4.runId)?.nodes[0]?.status).toBe("ok");
+    expect(readFileSync(out, "utf8")).toBe("v2");
+  });
+});
+
+describe("run-nodes G2-5b multi-entry single run", () => {
+  it("one run covers every entry in order (actor chain plus room)", { timeout: 30000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-run-multi-"));
+    const touch = (name: string, out: string) =>
+      fileNode(name, ["node", "-e", `require("fs").writeFileSync(${JSON.stringify(out)}, "x")`], [
+        { name: "out", kind: "other", path: out, resolvedPath: out, exists: false },
+      ]);
+    const aOut = join(runDir, "a.txt");
+    const bOut = join(runDir, "b.txt");
+    const roomOut = join(runDir, "room.txt");
+    const graph: RecipeGraph = {
+      schema: "openclinxr.recipe-graph.v1",
+      scenarioId: "multi",
+      runDir,
+      nodes: [touch("bake", aOut), touch("finish", bOut), touch("room", roomOut)],
+      edges: [{ edgeId: "bake::finish::out", from: "bake", fromOutput: "out", to: "finish", toInput: "out" }],
+    };
+    const runner = new RunManager({ repoRoot: runDir });
+    const { runId, order } = runner.startRun("multi", graph, ["bake", "room"]);
+    expect(order).toEqual(["bake", "finish", "room"]);
+    await waitFor(runner, "multi", runId);
+    const rec = runner.getRun("multi", runId);
+    expect(rec?.status).toBe("ok");
+    expect(rec?.nodes.map((n) => n.status)).toEqual(["ok", "ok", "ok"]);
+    expect(readFileSync(roomOut, "utf8")).toBe("x");
+  });
+
+  it("an unknown entry in the list refuses the whole run before anything starts", () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-run-multi-bad-"));
+    const graph: RecipeGraph = { schema: "openclinxr.recipe-graph.v1", scenarioId: "multi-bad", runDir, nodes: [], edges: [] };
+    const runner = new RunManager({ repoRoot: runDir });
+    expect(() => runner.startRun("multi-bad", graph, ["nope"])).toThrow(/unknown node "nope"/);
+  });
+});
+
 describe("run-nodes recompile between nodes", () => {
   it("a node seeded from the shipped file at run start reads its upstream's fresh output", { timeout: 30000 }, async () => {
     const runDir = mkdtempSync(join(tmpdir(), "rg-run-recompile-"));

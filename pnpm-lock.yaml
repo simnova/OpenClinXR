@@ -1974,6 +1974,9 @@ importers:
       '@openclinxr/factory-station-core':
         specifier: workspace:*
         version: link:../factory-station-core
+      '@openclinxr/factory-stations':
+        specifier: workspace:*
+        version: link:../factory-stations
       '@openclinxr/graphql':
         specifier: workspace:*
         version: link:../graphql

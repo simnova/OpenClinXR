@@ -29,6 +29,7 @@
     <div id="app"></div>
     <script type="module">
       import { bootIsolatedSubjectLab } from "@openclinxr/xr-scene";
+      import { loadStrandHair } from "@openclinxr/xr-scene/strand-hair";
       import {
         sampleHumanoidBlinkSchedule,
       } from "@openclinxr/xr-humanoid-animation";
@@ -192,6 +193,17 @@
         const gl = canvas?.getContext("webgl2") ?? canvas?.getContext("webgl");
         touched.samples = gl ? gl.getParameter(gl.SAMPLES) : -1;
         return touched;
+      };
+      // G2-2: clinic-room strand capture through the shipped loader
+      // (loadStrandHair, the same call generated-loaders makes for the cast):
+      // the parity strandHair spec refuses the product rig, so captures that
+      // need the real room load the subject first and attach strands after.
+      window.__openClinXrLoadStrandHair = async (assetPath) => {
+        const root = window.__openClinXrIsolatedSceneRoot;
+        if (!root) throw new Error("strand hair: lab scene root not ready");
+        const ok = await loadStrandHair(root, assetPath);
+        window.__openClinXrIsolatedRenderFrame?.();
+        return ok;
       };
       bootIsolatedSubjectLab();
       window.__openClinXrProductEyeMotionDriver = sampleHumanoidBlinkSchedule.applyIsolatedHumanoidEyeMotion;

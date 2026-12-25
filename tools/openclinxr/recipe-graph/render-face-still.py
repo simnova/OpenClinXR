@@ -46,6 +46,9 @@ def mesh_vertices() -> list[Vector]:
     for obj in bpy.data.objects:
         if obj.type != "MESH":
             continue
+        # Importer helper (unit Icosphere at the origin) is not subject geometry.
+        if obj.hide_render or obj.name.startswith("Icosphere"):
+            continue
         vertices.extend(obj.matrix_world @ vertex.co for vertex in obj.data.vertices)
     if not vertices:
         raise RuntimeError("no mesh")
@@ -80,7 +83,7 @@ def setup_world_light() -> None:
     area("Rim", Vector((0.2, 2.5, 2.0)), 60, 1.5)
 
 
-def setup_camera(center: Vector, distance: float) -> None:
+def setup_camera(center: Vector, distance: float, azimuth_deg: float = 0.0) -> None:
     cam_data = bpy.data.cameras.new("FaceCam")
     cam_data.lens = 50
     cam_data.clip_start = 0.01
@@ -88,8 +91,13 @@ def setup_camera(center: Vector, distance: float) -> None:
     cam = bpy.data.objects.new("FaceCam", cam_data)
     bpy.context.collection.objects.link(cam)
     elev = math.radians(5.0)
+    azim = math.radians(azimuth_deg)
     # Azimuth 0: camera on -Y looking +Y, matching the pack renderer's convention.
-    offset = Vector((0.0, -distance * math.cos(elev), distance * math.sin(elev)))
+    offset = Vector((
+        distance * math.cos(elev) * math.sin(azim),
+        -distance * math.cos(elev) * math.cos(azim),
+        distance * math.sin(elev),
+    ))
     cam.location = center + offset
     cam.rotation_euler = (center - cam.location).to_track_quat("-Z", "Y").to_euler()
     bpy.context.scene.camera = cam
@@ -153,7 +161,7 @@ def main() -> None:
     vertical_fov = 2.0 * math.atan(36.0 / (2.0 * 50.0))  # square output, sensor_fit AUTO -> 36 mm
     distance = band_span / (0.70 * 2.0 * math.tan(vertical_fov * 0.5))
     setup_world_light()
-    setup_camera(center, distance)
+    setup_camera(center, distance, float(args.get("azimuth-deg", "0")))
     render_view(out_path, resolution)
     print(
         "FACE_FRAMING "
