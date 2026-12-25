@@ -126,7 +126,7 @@ class IsHeadPolyTest(unittest.TestCase):
 class UvTriangleInsideTest(unittest.TestCase):
     """K4: the UV raster edge tests themselves. The shipped d2 used a
     mixed origin, so the rasterised region was not the triangle (real
-    legacy covered 482812 vs 543887 correct). Pin the helper against an
+    legacy covered 482812 vs 557018 correct). Pin the helper against an
     independent point-in-triangle computation on seeded triangles."""
 
     def test_matches_independent_barycentric(self):
@@ -224,6 +224,80 @@ class SkinTexelHolesTest(unittest.TestCase):
         self.assertTrue(np.allclose(out[9, 8, :3], fill), "leg hole must be filled")
         self.assertTrue(np.allclose(out[11, 11, :3], (0.0, 0.0, 0.0)), "mouth must stay authored black")
         self.assertTrue(np.allclose(out[12, 23, :3], (0.0, 0.0, 0.0)))
+
+
+class IsHeadPolyRealMeshTest(unittest.TestCase):
+    """K5: _is_head_poly on a REAL body mesh (the shipped Aisha GLB):
+    a head-dominant triangle classifies head, a thigh-dominant one does
+    not. The fake-body tests above pin the rule; this pins it against the
+    real joint names, weights and triangles the legacy bake runs on."""
+
+    def test_real_body_mesh_head_and_thigh_polys(self):
+        import sys
+        from pathlib import Path
+
+        import numpy as np
+
+        repo = Path(__file__).resolve().parents[4]
+        makeclothes = repo / "tools/openclinxr/asset-pipeline/makeclothes"
+        if str(makeclothes) not in sys.path:
+            sys.path.insert(0, str(makeclothes))
+        from glb_index_io import decode, read_glb
+
+        glb = repo / "apps/ui-xr/public/generated-humanoids/mpfb-ob-patient-aisha.glb"
+        doc, blob = read_glb(str(glb))
+        body_mesh = next(m for m in doc["meshes"] if m.get("name", "").endswith("_body"))
+        node = next(
+            n for n in doc["nodes"]
+            if n.get("mesh") is not None and doc["meshes"][n["mesh"]] is body_mesh
+        )
+        skin = doc["skins"][node["skin"]]
+        joint_names = [doc["nodes"][j].get("name", "") for j in skin["joints"]]
+
+        joints_l, weights_l, tris_l = [], [], []
+        at = 0
+        for prim in body_mesh["primitives"]:
+            a = prim["attributes"]
+            q = decode(doc, blob, a["POSITION"]).astype(float)
+            tris_l.append(decode(doc, blob, prim["indices"]).reshape(-1, 3).astype(int) + at)
+            at += len(q)
+            joints_l.append(decode(doc, blob, a["JOINTS_0"]).astype(int))
+            weights_l.append(decode(doc, blob, a["WEIGHTS_0"]).astype(float))
+        joints = np.concatenate(joints_l)
+        weights = np.concatenate(weights_l)
+        tris = np.concatenate(tris_l)
+
+        vertices = [
+            types.SimpleNamespace(groups=[
+                types.SimpleNamespace(group=int(joints[vi, k]), weight=float(weights[vi, k]))
+                for k in range(4) if weights[vi, k] > 0
+            ])
+            for vi in range(len(joints))
+        ]
+        body = types.SimpleNamespace(
+            data=types.SimpleNamespace(
+                vertices=vertices,
+                polygons=[types.SimpleNamespace(vertices=[int(x) for x in t]) for t in tris],
+            )
+        )
+        names = [n.lower() for n in joint_names]
+
+        def dominant(t):
+            totals = {}
+            for vi in t:
+                for k in range(4):
+                    w = float(weights[vi, k])
+                    if w > 0:
+                        nm = joint_names[int(joints[vi, k])].lower()
+                        totals[nm] = totals.get(nm, 0.0) + w
+            return max(totals, key=totals.get) if totals else ""
+
+        head_idx = next(i for i, t in enumerate(tris) if dominant(t) in ("head", "jaw"))
+        thigh_idx = next(i for i, t in enumerate(tris) if dominant(t).startswith("upperleg"))
+        self.assertTrue(bg._is_head_poly(body, body.data.polygons[head_idx], names),
+                        f"real head-dominant tri classified not-head (joint {dominant(tris[head_idx])})")
+        self.assertFalse(bg._is_head_poly(body, body.data.polygons[thigh_idx], names),
+                         f"real thigh-dominant tri classified head (joint {dominant(tris[thigh_idx])})")
 
 
 if __name__ == "__main__":
