@@ -328,6 +328,23 @@ def boundary_loop(pos, tris, axis_xz, want_lowest):
     pool = near_axis or loops
     cents = [pos[rep_first[lp]][:, 1].mean() for lp in pool]
     chosen = pool[int(np.argmin(cents) if want_lowest else np.argmax(cents))]
+    # K1 measured (F24 final): the clipped top is a closed solid, so its rim
+    # loop threads outer AND inner shell crossings; stitching to the mixed
+    # loop zigzags the band outer->inner and the refit lift differential
+    # opens it at the front. Keep only outward-facing rim vertices (the
+    # visible outer surface); inner rim verts stay inside the shell unseen.
+    fn = np.cross(pos[rep_first[wtris[:, 1]]] - pos[rep_first[wtris[:, 0]]],
+                  pos[rep_first[wtris[:, 2]]] - pos[rep_first[wtris[:, 0]]])
+    acc = np.zeros((int(wid.max()) + 1, 3))
+    for k in range(3):
+        np.add.at(acc, wtris[:, k], fn)
+    acc /= np.maximum(np.linalg.norm(acc, axis=1, keepdims=True), 1e-12)
+    radial = pos[rep_first[chosen]] - np.array([axis_xz[0], 0.0, axis_xz[1]])
+    radial[:, 1] = 0.0
+    radial /= np.maximum(np.linalg.norm(radial, axis=1, keepdims=True), 1e-12)
+    outer = np.flatnonzero((acc[chosen] * radial).sum(1) > 0.3)
+    if len(outer) >= 3:
+        chosen = [chosen[i] for i in outer]
     return [int(rep_first[w]) for w in chosen]
 
 
