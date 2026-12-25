@@ -411,13 +411,22 @@ export class RunManager {
   startRun(
     scenarioId: string,
     graph: RecipeGraph,
-    entryNodeId: string,
+    entryNodeId: string | string[],
     recompile?: () => Promise<RecipeGraph>,
   ): { runId: string; order: string[] } {
     if (this.activeByScenario.has(scenarioId)) {
       throw new RunError(409, `a run is already in progress for "${scenarioId}"`);
     }
-    const order = planRunOrder(graph, entryNodeId);
+    // G2-5b: one press starts ONE server-side run covering every entry
+    // (each actor's bake closure plus the room), in the order given.
+    const entries = Array.isArray(entryNodeId) ? entryNodeId : [entryNodeId];
+    if (entries.length === 0) throw new RunError(400, "no entry node given");
+    const order: string[] = [];
+    for (const entry of entries) {
+      for (const nodeId of planRunOrder(graph, entry)) {
+        if (!order.includes(nodeId)) order.push(nodeId);
+      }
+    }
     const runId = `run_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
     const record: RunRecord = {
       runId,
@@ -616,7 +625,6 @@ export class RunManager {
       }
       await this.persist(record);
     } catch (err) {
-      record.status = "failed";
       for (const nr of record.nodes) {
         if (nr.status === "running") {
           nr.status = "failed";
@@ -635,6 +643,9 @@ export class RunManager {
         }
       }
       console.error(`[recipe] run ${record.runId} crashed: ${String(err)}`);
+      // Status flips only after stamps are written, so anyone polling the
+      // record never observes a failed run whose stamp is still in flight.
+      record.status = "failed";
       await this.persist(record);
     } finally {
       if (this.activeByScenario.get(record.scenarioId) === record.runId) {

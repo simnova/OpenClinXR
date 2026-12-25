@@ -777,11 +777,12 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
   }, [resumeLatestRun]);
 
   /**
-   * G1: Build the patient and room — one server run per actor entry
-   * (mpfb_bake downstream closure) plus the room entry, in order. The
-   * server reuses unchanged nodes by hash, so a hair-colour change
-   * rebuilds only the hair node. Runs continue server-side if the page
-   * is closed; reopening resumes via resumeLatestRun.
+   * G1+G2-5b: Build the patient and room — ONE server-side run covering
+   * every actor entry (mpfb_bake downstream closure) plus the room entry.
+   * The page only follows that run: closing it never stops the build or
+   * skips the room, and reopening resumes via resumeLatestRun. The server
+   * reuses unchanged nodes by hash, so a hair-colour change rebuilds only
+   * the hair node.
    */
   const buildPatientAndRoom = useCallback(async (): Promise<void> => {
     const current = graphRef.current;
@@ -800,16 +801,13 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
     setBuilding(true);
     setDraftError(null);
     try {
-      for (const entry of entries) {
-        if (!mountedRef.current) return;
-        const started = await fetchJson<{ runId: string }>(`/api/recipe/${scenarioId}/run`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ nodeId: entry }),
-        });
-        await pollRun(started.runId);
-        await refreshGraph();
-      }
+      const started = await fetchJson<{ runId: string }>(`/api/recipe/${scenarioId}/run`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ nodeIds: entries }),
+      });
+      await pollRun(started.runId);
+      await refreshGraph();
     } catch (err: unknown) {
       if (mountedRef.current) setDraftError(err instanceof Error ? err.message : String(err));
     } finally {

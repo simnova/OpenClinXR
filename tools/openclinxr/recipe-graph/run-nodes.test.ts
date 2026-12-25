@@ -303,6 +303,41 @@ describe("run-nodes G1 reuse by input/output hash", () => {
   });
 });
 
+describe("run-nodes G2-5b multi-entry single run", () => {
+  it("one run covers every entry in order (actor chain plus room)", { timeout: 30000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-run-multi-"));
+    const touch = (name: string, out: string) =>
+      fileNode(name, ["node", "-e", `require("fs").writeFileSync(${JSON.stringify(out)}, "x")`], [
+        { name: "out", kind: "other", path: out, resolvedPath: out, exists: false },
+      ]);
+    const aOut = join(runDir, "a.txt");
+    const bOut = join(runDir, "b.txt");
+    const roomOut = join(runDir, "room.txt");
+    const graph: RecipeGraph = {
+      schema: "openclinxr.recipe-graph.v1",
+      scenarioId: "multi",
+      runDir,
+      nodes: [touch("bake", aOut), touch("finish", bOut), touch("room", roomOut)],
+      edges: [{ edgeId: "bake::finish::out", from: "bake", fromOutput: "out", to: "finish", toInput: "out" }],
+    };
+    const runner = new RunManager({ repoRoot: runDir });
+    const { runId, order } = runner.startRun("multi", graph, ["bake", "room"]);
+    expect(order).toEqual(["bake", "finish", "room"]);
+    await waitFor(runner, "multi", runId);
+    const rec = runner.getRun("multi", runId);
+    expect(rec?.status).toBe("ok");
+    expect(rec?.nodes.map((n) => n.status)).toEqual(["ok", "ok", "ok"]);
+    expect(readFileSync(roomOut, "utf8")).toBe("x");
+  });
+
+  it("an unknown entry in the list refuses the whole run before anything starts", () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-run-multi-bad-"));
+    const graph: RecipeGraph = { schema: "openclinxr.recipe-graph.v1", scenarioId: "multi-bad", runDir, nodes: [], edges: [] };
+    const runner = new RunManager({ repoRoot: runDir });
+    expect(() => runner.startRun("multi-bad", graph, ["nope"])).toThrow(/unknown node "nope"/);
+  });
+});
+
 describe("run-nodes recompile between nodes", () => {
   it("a node seeded from the shipped file at run start reads its upstream's fresh output", { timeout: 30000 }, async () => {
     const runDir = mkdtempSync(join(tmpdir(), "rg-run-recompile-"));

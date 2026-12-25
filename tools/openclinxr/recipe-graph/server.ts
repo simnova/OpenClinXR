@@ -707,13 +707,22 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
         } catch {
           return json({ error: "invalid JSON body" }, 400);
         }
-        if (body === null || typeof body !== "object" || typeof (body as Record<string, unknown>)["nodeId"] !== "string") {
-          return json({ error: "body needs {nodeId: string}" }, 400);
+        const rec = body !== null && typeof body === "object" ? (body as Record<string, unknown>) : {};
+        // G2-5b: {nodeIds: [...]} starts ONE server-side run covering every
+        // entry (each person plus the room); {nodeId} stays for single-entry
+        // callers (the detailed graph).
+        const entryNodeIds: string[] | undefined =
+          Array.isArray(rec["nodeIds"]) && rec["nodeIds"].every((v) => typeof v === "string") && rec["nodeIds"].length > 0
+            ? (rec["nodeIds"] as string[])
+            : typeof rec["nodeId"] === "string"
+              ? [rec["nodeId"]]
+              : undefined;
+        if (entryNodeIds === undefined) {
+          return json({ error: "body needs {nodeId: string} or {nodeIds: string[]}" }, 400);
         }
-        const entryNodeId = (body as Record<string, unknown>)["nodeId"] as string;
         const graph = await compileFor(scenarioId);
         knownRunDirs.add(normalize(graph.runDir));
-        const started = runs.startRun(scenarioId, graph, entryNodeId, () => compileFor(scenarioId));
+        const started = runs.startRun(scenarioId, graph, entryNodeIds, () => compileFor(scenarioId));
         return json(started);
       }
 

@@ -271,6 +271,7 @@ describe("Check the recipe list (F2)", () => {
   let draftDelay: boolean;
   let openOverride: { open: OpenItem[]; nothingToChoose: OpenItem[] } | null;
   let latestRun: { runId: string; status: string; nodes: Array<{ nodeId: string; status: string; error?: string }> } | null;
+  let runPosts: Array<Record<string, unknown>>;
 
   beforeEach(() => {
     vi.stubGlobal("matchMedia", () => ({
@@ -290,6 +291,7 @@ describe("Check the recipe list (F2)", () => {
     draftDelay = false;
     openOverride = null;
     latestRun = null;
+    runPosts = [];
     fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       const method = init?.method ?? "GET";
       if (url === "/api/recipe/demo/graph" && method === "GET") return jsonResponse(graph);
@@ -309,6 +311,14 @@ describe("Check the recipe list (F2)", () => {
         if (draftDelay) return new Promise<Response>(() => undefined);
         if (draftRefused) return jsonResponse({ error: "The AI draft did not work. You can fill in the list yourself." }, 422);
         return jsonResponse({ applied: 1, draft: null, graph });
+      }
+      if (url === "/api/recipe/demo/run" && method === "POST") {
+        const body = JSON.parse(init?.body as string) as Record<string, unknown>;
+        runPosts.push(body);
+        return jsonResponse({ runId: "run-1", order: ["patient_v1__mpfb_bake", "room__ob_triage_room_v1__room_chain"] });
+      }
+      if (url === "/api/recipe/demo/run/run-1" && method === "GET") {
+        return jsonResponse({ runId: "run-1", status: "ok", nodes: [] });
       }
       if (url === "/api/recipe/demo/param" && method === "PUT") {
         const body = JSON.parse(init?.body as string) as { nodeId: string; dest: string; value?: unknown; kept?: boolean; baseIdentity?: string };
@@ -387,6 +397,16 @@ describe("Check the recipe list (F2)", () => {
     const hair = screen.getByLabelText("Hair");
     await waitFor(() => expect(hair.textContent).toContain("Did not work: MPFB bake did not work."));
     expect(hair.textContent).not.toContain("so this step stopped");
+  });
+
+  it("G2-5b: Build posts ONE run covering the patient bake and the room; the page only follows it", async () => {
+    renderPage();
+    await screen.findByText("Check the recipe");
+    fireEvent.click(screen.getByRole("button", { name: "Build the patient and room" }));
+    await waitFor(() => expect(runPosts).toHaveLength(1));
+    expect(runPosts[0]).toEqual({
+      nodeIds: ["patient_v1__mpfb_bake", "room__ob_triage_room_v1__room_chain"],
+    });
   });
 
   it("changing hair colour saves through the param route, and Keep this locks it", async () => {
