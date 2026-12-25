@@ -736,7 +736,7 @@ SKIN_MHMAT_BY_REFERENCE = {
 # production-route offer verdict with its reason ("pass" / "fail: <reason>").
 # A garment that fails is not offered; the recipe page reads this field.
 GARMENTS_BY_FILE = {
-    "toigo_basic_tucked_t-shirt.mhclo": ("makeclothes_library_toigo_t_shirt", "upper", "tucked", "Tucked T-shirt", "fail: production-route measurement pending (F3c-4)"),
+    "toigo_basic_tucked_t-shirt.mhclo": ("makeclothes_library_toigo_t_shirt", "upper", "tucked", "Tucked T-shirt", "pass: production F41 chain bind ok, refit bind pose 0.0% inside (F3c-4)"),
     "elvs_crude_t-shirt_male.mhclo": ("makeclothes_library_crude_t_shirt_male", "upper", "tucked", "Men's T-shirt", "pass"),
     "namuhekam_male_polo_shirt.mhclo": ("makeclothes_library_male_polo_shirt", "upper", "loose", "Polo shirt", "pass"),
     "toigo_fisherman_sweater.mhclo": ("makeclothes_library_fisherman_sweater", "upper", "loose", "Sweater", "pass"),
@@ -745,18 +745,18 @@ GARMENTS_BY_FILE = {
     "crudelabcoatopen.mhclo": ("makeclothes_library_lab_coat_female", "upper", "loose", "Women's lab coat", "pass: physician route wears it over a scrub top; standalone upper refuses (F3c-5)"),
     "male_crude_labcoatop.mhclo": ("makeclothes_library_lab_coat", "upper", "loose", "Men's lab coat", "pass: physician route wears it over a scrub top; standalone upper refuses (F3c-5)"),
     "hospital_gown": ("openclinxr_real_garment_hospital_gown", "upper", "dress", "Hospital gown", "pass"),
-    "cargo_pants.mhclo": ("makeclothes_library_cargo_pants", "lower", "loose", "Cargo trousers", "fail: production-route measurement pending (F3c-4)"),
-    "toigo_wool_pants.mhclo": ("makeclothes_library_wool_pants", "lower", "loose", "Wool trousers", "pass"),
+    "cargo_pants.mhclo": ("makeclothes_library_cargo_pants", "lower", "loose", "Cargo trousers", "fail: supplied production bake refuses -- sparse 392-tri fit, median facet edge 103.8mm cannot cover the legs (F3c-4/6)"),
+    "toigo_wool_pants.mhclo": ("makeclothes_library_wool_pants", "lower", "loose", "Wool trousers", "pass: production M67 bake keeps library mesh (2674 tris, texture), refit bind 0.0% inside (F3c-6)"),
     "elvs_jeans_bootcut.mhclo": ("makeclothes_library_bootcut_jeans_pants", "lower", "loose", "Bootcut jeans", "pass"),
     "elvs_jeans_straight_leg.mhclo": ("makeclothes_library_straight_leg_jeans_pants", "lower", "loose", "Straight-leg jeans", "pass"),
-    "elvs_male_trouser.mhclo": ("makeclothes_library_male_trouser", "lower", "loose", "Black belted trousers", "pass"),
-    "mindfront_male_trousers_1.mhclo": ("makeclothes_library_male_trousers_1", "lower", "loose", "Grey faded jeans", "pass"),
-    "mindfront_male_trousers_2.mhclo": ("makeclothes_library_male_trousers_2", "lower", "loose", "Black slim trousers", "pass"),
+    "elvs_male_trouser.mhclo": ("makeclothes_library_male_trouser", "lower", "loose", "Black belted trousers", "fail: production refit bind pose 1.0% inside on M67 (library mesh kept, 3540 tris) (F3c-6)"),
+    "mindfront_male_trousers_1.mhclo": ("makeclothes_library_male_trousers_1", "lower", "loose", "Grey faded jeans", "pass: production M67 bake keeps library mesh (3236 tris, texture), refit bind 0.0% inside (F3c-6)"),
+    "mindfront_male_trousers_2.mhclo": ("makeclothes_library_male_trousers_2", "lower", "loose", "Black slim trousers", "fail: production refit bind pose 0.5% inside on M67 (library mesh kept, 14584 tris) (F3c-6)"),
     "punkduck_female_tight_jeans.mhclo": ("makeclothes_library_female_tight_jeans_pants", "lower", "loose", "Tight jeans", "pass"),
-    "punkduck_male_classic_jeans.mhclo": ("makeclothes_library_classic_jeans_pants", "lower", "loose", "Classic jeans", "pass"),
-    "scrub_pants.mhclo": ("makeclothes_library_scrub_pants", "lower", "loose", "Scrub trousers", "fail: production-route measurement pending (F3c-4)"),
-    "culturalibre_male_boots.mhclo": ("makeclothes_library_footwear_culturalibre_male_boots", "shoe", "loose", "Boots", "fail: production-route measurement pending (F3c-4)"),
-    "toigo_flats.mhclo": ("makeclothes_library_footwear_toigo_flats", "shoe", "loose", "Flats", "fail: production-route measurement pending (F3c-4)"),
+    "punkduck_male_classic_jeans.mhclo": ("makeclothes_library_classic_jeans_pants", "lower", "loose", "Classic jeans", "pass: production M67 bake keeps library mesh (4590 tris, texture), refit bind 0.0% inside (F3c-6)"),
+    "scrub_pants.mhclo": ("makeclothes_library_scrub_pants", "lower", "loose", "Scrub trousers", "pass: production physician bakes (F41+M67) bind ok, refit bind 0.0% inside (F3c-4)"),
+    "culturalibre_male_boots.mhclo": ("makeclothes_library_footwear_culturalibre_male_boots", "shoe", "loose", "Boots", "fail: shoe clearance on shipped kevin production GLB 14.8% of verts inside the body at bind (F3c-4)"),
+    "toigo_flats.mhclo": ("makeclothes_library_footwear_toigo_flats", "shoe", "loose", "Flats", "fail: shoe clearance on production F41 bake 26.6% of verts inside the body at bind, p1 -6.9mm (F3c-4)"),
     "toigo_mj_cloth_shoes.mhclo": ("makeclothes_library_footwear_toigo_mj_cloth_shoes", "shoe", "loose", "Cloth shoes", "pass"),
 }
 
