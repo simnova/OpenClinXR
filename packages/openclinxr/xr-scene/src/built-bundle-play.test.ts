@@ -247,7 +247,9 @@ describe("P1 refused screen (learner) and the single xr-scene entry", () => {
     expect(builtBundlePlay.castPath({ actorId: "someone_else" }, fallback)).toBe("/generated-humanoids/shipped.glb");
     expect(fallback).toHaveBeenCalledTimes(1);
 
-    expect(builtBundlePlay.deckTopY(0.55)).toBe(0.725);
+    const builtSlot = new Group();
+    builtSlot.userData["openClinXrBuiltStretcherSupport"] = true;
+    expect(builtBundlePlay.deckTopY(0.55, builtSlot)).toBe(0.725);
     expect(builtBundlePlay.rigOverride()).toEqual({ rigUrl: `${API}/scenarios/${CASE_ID}/built-bundle/files/roomrig` });
     expect(builtBundlePlay.equipmentPath(undefined, { gltfFileName: "ecg-cart-12-lead.glb" })).toBe("/xr-assets/medical-equipment/ecg-cart-12-lead.glb");
   });
@@ -303,6 +305,30 @@ describe("P1 refused screen (learner) and the single xr-scene entry", () => {
     expect(els.get("#explicit-case-message")!.textContent).toBe(LEARNER_REFUSAL_MESSAGE);
     expect(els.get("#station-canvas")!.hidden).toBe(true);
     expect(els.get("#trace-actions")!.innerHTML).toBe("");
+  });
+
+  it("deckTopY applies the built stretcher deck only to a built stretcher slot; built chair and exam-surface keep their own height (P2)", async () => {
+    const { deps } = initDeps();
+    expect(await builtBundlePlay.initialize(deps as never)).toBe("built");
+
+    const builtStretcher = new Group();
+    builtStretcher.userData["openClinXrBuiltStretcherSupport"] = true;
+    builtStretcher.userData["fixtureSlotId"] = "stretcher";
+    expect(builtBundlePlay.deckTopY(0.55, builtStretcher)).toBe(0.725);
+
+    const builtChair = new Group();
+    builtChair.userData["fixtureSlotId"] = "patient_chair";
+    builtChair.userData["seatHeightMeters"] = 0.45;
+    expect(builtBundlePlay.deckTopY(0.45, builtChair)).toBe(0.45);
+
+    const builtExamSurface = new Group();
+    builtExamSurface.userData["fixtureSlotId"] = "exam_surface";
+    builtExamSurface.userData["deckTopYMeters"] = 0.55;
+    expect(builtBundlePlay.deckTopY(0.55, builtExamSurface)).toBe(0.55);
+
+    // No support object at all: the caller's own height stands.
+    expect(builtBundlePlay.deckTopY(0.55)).toBe(0.55);
+    expect(builtBundlePlay.deckTopY(0.55, null)).toBe(0.55);
   });
 
   it("findStretcher prefers the built stretcher support slot over the procedural fallback", async () => {

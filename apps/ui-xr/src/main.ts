@@ -2695,7 +2695,7 @@ function assetLoadingContext(): PackageAssetLoadingContext {
     seatedChairHeight: () => PATIENT_CHAIR_SEAT_HEIGHT_METERS,
     findStretcherInScene: (slot) => builtBundlePlay.findStretcher(slot, () => findProceduralStretcherInSceneOf(slot)),
     applyAndPlantSupineDeck: (humanoid, input) => { applyAndPlantSupineOnDeck(humanoid, input); },
-    stretcherDeckTopWorldY: () => builtBundlePlay.deckTopY(STRETCHER_DECK_TOP_METERS),
+    stretcherDeckTopWorldY: (stretcher) => builtBundlePlay.deckTopY(STRETCHER_DECK_TOP_METERS, stretcher),
     humanoidDialogueDurationMs: (phonemeCount) => humanoidDialogueDurationMs(phonemeCount),
     createEmotionState: () => createHumanoidEmotionExpressionState(),
     affordanceMarker: (cueId, color) => createAffordanceMarker(cueId, color),

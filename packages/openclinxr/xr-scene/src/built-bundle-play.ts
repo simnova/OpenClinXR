@@ -547,8 +547,13 @@ export const builtBundlePlay = {
   assetUrl(asset: { blob: { url: string } }): string | undefined {
     return asset.blob.url.includes("/built-bundle/") ? asset.blob.url : undefined;
   },
-  deckTopY(fallback: number): number {
-    return playState?.kind === "built" ? BUILT_STRETCHER_DECK_TOP_M : fallback;
+  // P2: the measured built-stretcher deck applies only when the support
+  // actually found for this plant is the built stretcher slot. A built
+  // chair or exam-surface case keeps the caller's own support height.
+  deckTopY(fallback: number, support?: Object3D | null): number {
+    return playState?.kind === "built" && support?.userData?.["openClinXrBuiltStretcherSupport"] === true
+      ? BUILT_STRETCHER_DECK_TOP_M
+      : fallback;
   },
   findStretcher(slot: Object3D, fallback: () => Object3D | null): Object3D | null {
     if (playState?.kind === "built") {
