@@ -73,8 +73,10 @@ MATERIAL_NAME = "openclinxr_real_garment_hospital_gown_phenotype_L0"
 GOWN_FACTOR = [0.15, 0.55, 0.82, 1.0]
 # K1-1 drape constants (garment construction, not body measurements): the
 # shared outline flares this much (metre of radius per metre below the
-# armpit) so the hem hangs free.
-GOWN_FLARE = 0.03
+# armpit) so the hem hangs free. 0.07 measured on M67 walk frames: at 0.03
+# the swinging thigh poked through the front panel (f2 disc, f3 slit); at
+# 0.07 the panels clear it and bind (e) still passes (evenly loose cloth).
+GOWN_FLARE = 0.07
 DRAPE_SECTORS = 72
 DRAPE_Y_STEP_M = 0.01
 
@@ -409,6 +411,53 @@ def upper_segment_weights(pos, body_skin, joint_names):
     return w / np.maximum(w.sum(1, keepdims=True), 1e-12)
 
 
+def subdivide_once(pos, uv, weights, tris):
+    """Midpoint subdivision (K1-1): the crudegown skirt is coarse (~360 verts
+    clipped); its top ring chords sag inside the shared outline arc at the
+    stitch, grooving a visible seam line (measured F24 front). One level
+    quarters the sag and lets walk panels follow the thigh more closely.
+    Original vertices keep their exact positions/uv/weights; midpoints lerp."""
+    pos = np.asarray(pos, float); uv = np.asarray(uv, float); weights = np.asarray(weights, float)
+    tris = np.asarray(tris)
+    cache = {}
+    new_pos = list(pos); new_uv = list(uv); new_w = list(weights)
+    def mid(a, b):
+        key = (min(a, b), max(a, b))
+        if key not in cache:
+            cache[key] = len(new_pos)
+            new_pos.append(0.5 * (pos[a] + pos[b]))
+            new_uv.append(0.5 * (uv[a] + uv[b]))
+            new_w.append(0.5 * (weights[a] + weights[b]))
+        return cache[key]
+    out = []
+    for a, b, c in tris:
+        ab, bc, ca = mid(int(a), int(b)), mid(int(b), int(c)), mid(int(c), int(a))
+        out += [(a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)]
+    return (np.array(new_pos), np.array(new_uv), np.array(new_w), np.array(out))
+
+
+def smooth_seam_band(pos, tris, cut_y, band_m=0.04, passes=4):
+    """K1-1: laplacian-smooth only the stitch band (vertices within band_m of
+    the cut plane) over the joined mesh graph, so the triangulation density
+    change at the seam (dense top vs coarse skirt) shades as one surface
+    instead of a line (measured F24 front). Vertices outside the band are
+    byte-identical."""
+    pos = np.asarray(pos, float)
+    out = pos.copy()
+    near = np.abs(out[:, 1] - cut_y) < band_m
+    if not near.any():
+        return out
+    e = np.unique(np.sort(np.concatenate(
+        [tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), axis=1), axis=0)
+    for _ in range(passes):
+        acc = np.zeros_like(out); deg = np.zeros(len(out))
+        np.add.at(acc, e[:, 0], out[e[:, 1]]); np.add.at(acc, e[:, 1], out[e[:, 0]])
+        np.add.at(deg, e[:, 0], 1); np.add.at(deg, e[:, 1], 1)
+        mean = acc / np.maximum(deg, 1)[:, None]
+        out[near] = 0.5 * out[near] + 0.5 * mean[near]
+    return out
+
+
 def seam_blended_normals(pos, tris, top_loop, skirt_loop, axis_xz):
     """Welded-position normals for the joined mesh with seam pairs averaged.
     `top_loop`/`skirt_loop` are vertex indices into the JOINED pos array."""
@@ -610,6 +659,8 @@ def run(a) -> dict:
     skirt = clip_y_band(skirt_fit["pos"], skirt_fit["uv"], skirt_fit["dense"],
                         skirt_fit["tris"], knee_y, cut_y)
     skirt = {**skirt, "dense": skirt["weights"]}
+    spos, suv, sw, stris = subdivide_once(skirt["pos"], skirt["uv"], skirt["dense"], skirt["tris"])
+    skirt = {"pos": spos, "uv": suv, "tris": stris, "dense": sw}
 
     # K1-1: drape both pieces onto ONE shared outline before any refit.
     # Top: torso-weighted vertices only (sleeves keep their shape). Skirt:
@@ -628,6 +679,7 @@ def run(a) -> dict:
     skirt = {**skirt, "dense": upper_segment_weights(skirt_pos, body_surface, joint_names)}
     joined_pos, joined_tris = stitch_gown_loops(
         top_pos, top_clipped["tris"], skirt_pos, skirt["tris"], axis_xz)
+    joined_pos = smooth_seam_band(joined_pos, joined_tris, cut_y)
     joined = {"pos": joined_pos,
               "uv": np.concatenate([top_clipped["uv"], skirt["uv"]]),
               "tris": joined_tris,

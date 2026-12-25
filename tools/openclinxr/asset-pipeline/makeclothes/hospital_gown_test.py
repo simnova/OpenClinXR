@@ -159,6 +159,30 @@ class SeamNormalsTest(unittest.TestCase):
         self.assertTrue(np.allclose(n[0], n[3]), f"seam pair normals differ: {n[0]} vs {n[3]}")
 
 
+class SeamBandSmoothTest(unittest.TestCase):
+    """K1-1: smoothing moves only band vertices (within 25mm of the cut)
+    toward their neighbours; far vertices are byte-identical."""
+
+    def test_band_only_moves(self):
+        pos, _, _, tris = tube(0.18, 0.85, 1.20, rings=8, around=12)
+        out = hg.smooth_seam_band(pos, tris, cut_y=1.0)
+        far = np.abs(pos[:, 1] - 1.0) >= 0.04
+        self.assertTrue(np.array_equal(out[far], pos[far]))
+        self.assertFalse(np.array_equal(out[~far], pos[~far]))
+
+
+class SubdivideTest(unittest.TestCase):
+    """K1-1: one midpoint level keeps original vertices exact and quadruples
+    triangles (shared edge midpoints counted once)."""
+
+    def test_subdivide_once(self):
+        pos, uv, w, tris = tube(0.18, 0.5, 1.0, rings=3, around=8)
+        p2, u2, w2, t2 = hg.subdivide_once(pos, uv, w, tris)
+        self.assertTrue(np.array_equal(p2[:len(pos)], pos))
+        self.assertEqual(len(t2), 4 * len(tris))
+        self.assertGreater(len(p2), len(pos))
+
+
 class GarmentSlotsTest(unittest.TestCase):
     """J1-2/4c (replaces the cage strip-regex pin): the gown tool classifies
     a bake's meshes into upper/lower/declared slots by garment-table tokens;
