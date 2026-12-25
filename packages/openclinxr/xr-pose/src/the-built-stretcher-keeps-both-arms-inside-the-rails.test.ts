@@ -58,9 +58,9 @@ describe("built stretcher arms inside the rails (P2)", () => {
     const root = await shippedBody();
     const slot = new Group();
     slot.position.set(SLOT_X, 0, SLOT_Z);
-    slot.userData.openClinXrBuiltStretcherSupport = true;
-    slot.userData.fixtureSlotId = "stretcher";
-    slot.userData.deckTopYMeters = 0.725;
+    slot.userData["openClinXrBuiltStretcherSupport"] = true;
+    slot.userData["fixtureSlotId"] = "stretcher";
+    slot.userData["deckTopYMeters"] = 0.725;
     const scene = new Group();
     scene.add(slot, root);
     scene.updateMatrixWorld(true);
@@ -72,7 +72,7 @@ describe("built stretcher arms inside the rails (P2)", () => {
     });
     root.updateMatrixWorld(true);
 
-    const candidates = root.userData.openClinXrSupineHandCandidate as Array<{
+    const candidates = root.userData["openClinXrSupineHandCandidate"] as Array<{
       side: string;
       unresolved: string | null;
       accepted?: boolean;

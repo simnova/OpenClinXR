@@ -52,7 +52,7 @@ import {
   buildRuntimeSceneManifestEvidence as buildPackageRuntimeSceneManifestEvidence,
   formatCaseDefinedHumanoidPerformanceContractEvidence as formatPackageCaseDefinedHumanoidPerformanceContractEvidence,
   formatSceneAssetEvidenceStatus as formatPackageSceneAssetEvidenceStatus,
-  formatUnknownError as formatPackageUnknownError,
+  formatUnknownError,
   isGeneratedPlaceholderSourceForDifferentScenario as isPackageGeneratedPlaceholderSourceForDifferentScenario,
   isHumanoidMouthGazePoseReviewCaptureMode as isPackageHumanoidMouthGazePoseReviewCaptureMode,
   isPhysicsClinicalTouchCapture as isPackagePhysicsClinicalTouchCapture,
@@ -191,6 +191,7 @@ import {
   type ExamineeLocomotionEvidence,
   ensureAndPublishActorPlacementSsot,
   eventTypeForTraceTag,
+  formatConversationTurnStatePanelLines,
   formatManualEvidenceCopyStatus,
   formatStationClock,type GeneratedDriveScalarValue, 
   type HumanoidSpeechEvidence,
@@ -1402,10 +1403,6 @@ let lastObservedLocomotionSummary: {
 } | null = null;
 const roomEnvironmentalRealismCueIds = roomPackageEnvironmentalRealismCueIds;
 
-function formatUnknownError(error: unknown): string {
-  return formatPackageUnknownError(error);
-}
-
 recordPackageXrEntryEvidence("not_requested");
 
 let state: XrRuntimeState = explicitLearnerCase.authoredTraceTags() ? { ...createInitialRuntimeState(), requiredTraceTags: explicitLearnerCase.authoredTraceTags() as string[] } : createInitialRuntimeState();
@@ -1999,29 +1996,6 @@ function publishConversationTurnStateEvidence(options?: {
   });
   window.__openClinXrConversationTurnStateEvidence = evidence;
   return evidence;
-}
-
-function formatConversationTurnStatePanelLines(
-  evidence: ConversationTurnStateEvidence | null | undefined = window.__openClinXrConversationTurnStateEvidence,
-): string[] {
-  if (!evidence) {
-    return [
-      "Turn: pending",
-      "Next speaker: pending",
-      "History coverage: 0% (domains traced, not scored)",
-      "Barge-in: idle",
-    ];
-  }
-  const covered = evidence.historyCoverage.coveredDomainIds.slice(0, 4).join(", ") || "(none)";
-  const missing = evidence.historyCoverage.missingDomainIds.slice(0, 4).join(", ") || "(none)";
-  return [
-    `Turn ${evidence.currentTurn} · next ${evidence.nextActorId ?? "n/a"} (${evidence.nextTurnReason ?? "n/a"})`,
-    `Coverage ${evidence.historyCoverage.coveragePercent}% of domains (NOT a clinical score)`,
-    `Covered: ${covered}`,
-    `Missing: ${missing}`,
-    `Barge-in: ${evidence.activeBargeIn ? "ACTIVE" : "idle"}${evidence.lastBargeInOutcome ? ` · last ${evidence.lastBargeInOutcome}` : ""}`,
-    `claimScope: ${evidence.claimScope}`,
-  ];
 }
 
 function completeTraceActionFromInput(
@@ -3167,7 +3141,7 @@ async function createStationScene(): Promise<StationSceneRuntime> {
   const conversationPanel = createReadableVrTextPanel({
     name: `${runtimeSceneObjectPrefix()}.conversation-turn-state-panel`,
     title: "Conversation Tooling",
-    lines: formatConversationTurnStatePanelLines(),
+    lines: formatConversationTurnStatePanelLines(window.__openClinXrConversationTurnStateEvidence),
     widthMeters: 1.9,
     heightMeters: 0.95,
     background: "#fff0f5",
@@ -3669,7 +3643,7 @@ async function createStationScene(): Promise<StationSceneRuntime> {
       `Speech affect: ${formatHumanoidSpeechAffectEvidence(window.__openClinXrHumanoidSpeechEvidence ?? null)}`,
       `Capture: ${captureReadinessStatus}; gap ${formatTechnicalGapStatus(captureSummary)}`,
     ]);
-    conversationPanel.update(formatConversationTurnStatePanelLines());
+    conversationPanel.update(formatConversationTurnStatePanelLines(window.__openClinXrConversationTurnStateEvidence));
     if (!cleanHumanoidSourceComparatorCapture && shouldShowInSceneEvidencePanels()) {
       conversationPanel.mesh.visible = true;
     }

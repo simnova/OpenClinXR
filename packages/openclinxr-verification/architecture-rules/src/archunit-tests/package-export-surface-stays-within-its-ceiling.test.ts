@@ -174,7 +174,10 @@ const CEILINGS: Readonly<Record<string, number>> = {
   "@openclinxr/xr-humanoid-animation-evidence": 4,
   "@openclinxr/xr-locomotion": 25,
   "@openclinxr/xr-pose": 30,
-  "@openclinxr/xr-runtime-state": 118,
+  // 118 -> 119 on 2026-12-25 (P2): formatConversationTurnStatePanelLines
+  // published from the root, consumed outside the package by
+  // apps/ui-xr/src/main.ts (moved out of the app for its line budget).
+  "@openclinxr/xr-runtime-state": 119,
   "@openclinxr/xr-runtime-wiring": 12,
   // 45 -> 58 on 2026-12-19 (U7): explicit-learner-case published from the
   // root (createExplicitLearnerCaseContext, resolveExplicitLearnerCase,

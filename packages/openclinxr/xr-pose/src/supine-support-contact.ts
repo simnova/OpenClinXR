@@ -60,12 +60,12 @@ export function makeSupineSupportPlanes(
   // world origin, which would drag the body toward (0, deck, 0) during
   // contact settling. Shipped sectionless stretchers keep the old planes.
   const seatSectionFound = seat !== null;
-  const builtStretcherSlot = !seatSectionFound && stretcher.userData?.openClinXrBuiltStretcherSupport === true;
+  const builtStretcherSlot = !seatSectionFound && stretcher.userData?.["openClinXrBuiltStretcherSupport"] === true;
   if (builtStretcherSlot) {
     const stretcherWorld = new Vector3().setFromMatrixPosition(stretcher.matrixWorld);
     seatOrigin.x = stretcherWorld.x;
     seatOrigin.z = stretcherWorld.z;
-    const stampedDeck = stretcher.userData?.deckTopYMeters;
+    const stampedDeck = stretcher.userData?.["deckTopYMeters"];
     if (deckTopWorldY === 0 && typeof stampedDeck === "number") seatOrigin.y = stampedDeck;
   }
   if (seat) {

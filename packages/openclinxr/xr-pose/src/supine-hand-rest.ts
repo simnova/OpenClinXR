@@ -239,7 +239,7 @@ export function applyContactAwareSupineArms(root: Object3D, bed: Object3D): Supi
     // rails; the target clamp below still solves it onto the mattress, so
     // fall back to the pelvis plane instead of bailing to the posed arm.
     const builtRailInnerHalfWidth =
-      bed.userData?.openClinXrBuiltStretcherSupport === true ? BUILT_STRETCHER_RAIL_INNER_HALF_WIDTH_METERS : undefined;
+      bed.userData?.["openClinXrBuiltStretcherSupport"] === true ? BUILT_STRETCHER_RAIL_INNER_HALF_WIDTH_METERS : undefined;
     const plane = planes.find((candidate) => !candidate.contains || candidate.contains(w)) ?? (builtRailInnerHalfWidth !== undefined ? support.pelvis : undefined);
     if (!plane) {
       rollbackSide(side);

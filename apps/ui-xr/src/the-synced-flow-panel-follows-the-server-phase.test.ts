@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 const SRC = fileURLToPath(new URL(".", import.meta.url));
 const MAIN = readFileSync(SRC + "main.ts", "utf8");
 const ADVANCE_STATUS = readFileSync(fileURLToPath(new URL("../../../packages/openclinxr/xr-exam-flow/src/exam-flow-advance-status.ts", import.meta.url)), "utf8");
-const MAIN_LINES_AT_BASE = 4719; // P1 2026-12-25: F4 wiring moved to xr-scene builtBundlePlay, main.ts adapters only, 4776 -> 4719 // origin/main 62e2ae56f: card tsk_bf84681b185c6766 imports the eyebrow writer on the existing xr-sync-client/headset line (+0); 4724 after B'' tsk_0d56fb3d8be0c6d7 onTopicMenu own line (C49); 4776 after F4 2026-12-25 built-bundle play wiring (behaviour in xr-scene/rest)
+const MAIN_LINES_AT_BASE = 4693; // P2 2026-12-25: conversation panel formatter moved to @openclinxr/xr-runtime-state, formatUnknownError wrapper deleted, 4719 -> 4693 // origin/main 62e2ae56f: card tsk_bf84681b185c6766 imports the eyebrow writer on the existing xr-sync-client/headset line (+0); 4724 after B'' tsk_0d56fb3d8be0c6d7 onTopicMenu own line (C49); 4776 after F4 2026-12-25 built-bundle play wiring (behaviour in xr-scene/rest)
 const flush = async (): Promise<void> => { for (let i = 0; i < 12; i += 1) await Promise.resolve(); };
 const ONPHASE = /onPhase: \(phase, remaining\) => \{\n([\s\S]*?)\n  \},\n/u;
 const SYNC = "?encounterSync=ws://127.0.0.1:9";
