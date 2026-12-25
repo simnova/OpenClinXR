@@ -301,21 +301,23 @@ def _dilate_no_wrap(covered, steps=8):
     return out
 
 
-def _skin_texel_holes(px, covered, dilation=8):
-    """Black texels to fill: within `dilation` of UV coverage, NOT already
-    covered, and black. K3 (reviews/K1 FIX 2): covered black texels are
-    kept exactly as authored -- mouth, nostril and eye texels sit inside
-    covered skin islands and are black by design; the roll-dilation used
-    to paint them (and opposite-border texels) median skin. The holes
-    this fill exists for -- unbaked texels inside thin leg islands that
-    pixel-centre rasterization missed -- are by construction just
-    OUTSIDE the rasterized coverage. Pure helper: (holes, black)."""
+def _skin_texel_holes(px, covered, protected=None, dilation=8):
+    """Black texels to fill: within `dilation` of UV coverage, black, and
+    not in `protected`. K3 (reviews/K1 FIX 2): the K1 roll-dilation
+    wrapped round the atlas and painted authored-black mouth/nostril/
+    eye texels median skin. Protection is ANATOMICAL (the caller passes
+    texels rasterized from head/jaw-dominant polys): interior unbaked
+    leg texels are covered too, so a coverage-based exemption leaves
+    the legs mottled black (measured on the K3 legacy run: holes fell
+    300399 -> 106723 and the legs stayed camo-black). Pure helper."""
     import numpy as _np
 
     px = _np.asarray(px)
     covered = _np.asarray(covered, dtype=bool)
     black = px[:, :, :3].max(axis=2) < SKIN_HOLE_BLACK_MAXC
-    holes = black & _dilate_no_wrap(covered, dilation) & ~covered
+    holes = black & _dilate_no_wrap(covered, dilation)
+    if protected is not None:
+        holes &= ~_np.asarray(protected, dtype=bool)
     return holes, black
 
 
@@ -368,11 +370,34 @@ def _restore_unbaked_skin_texels(body):
     if uv_layer is None:
         raise RuntimeError("body mesh has no UV layer")
     covered = _np.zeros((h, w), dtype=bool)
+    covered_head = _np.zeros((h, w), dtype=bool)
+    # K3: head/jaw-dominant polys (same dominant-group rule as
+    # _clip_hide_mask_off_head_jaw, widened to the eye/mouth groups):
+    # their texels are PROTECTED from the fill (mouth/nostril/eye stay
+    # authored black), while covered black on legs/torso is unbaked hole.
+    _head_groups = ("head", "jaw", "oris", "tongue", "eye", "orbicularis",
+                    "levator", "risorius", "special", "temporalis", "oculi")
+    _group_names = [g.name.lower() for g in body.vertex_groups] if body.vertex_groups else []
+
+    def _is_head_poly(poly):
+        if not _group_names:
+            return False
+        totals = {}
+        for vi in poly.vertices:
+            for entry in body.data.vertices[vi].groups:
+                if entry.group < len(_group_names):
+                    totals[_group_names[entry.group]] = totals.get(_group_names[entry.group], 0.0) + float(entry.weight)
+        if not totals:
+            return False
+        dominant = max(totals, key=totals.get)
+        return any(dominant.startswith(p) for p in _head_groups)
+
     # UVs are 0..1; rasterize in PIXEL space (a prior round mixed frames and
     # covered zero texels, silently filling nothing — fail closed on that).
     for poly in body.data.polygons:
         if poly.material_index not in skin_slots:
             continue
+        is_head = _is_head_poly(poly)
         lu = _np.array([uv_layer.data[li].uv[:] for li in poly.loop_indices], dtype=_np.float64)
         lu[:, 0] *= w
         lu[:, 1] *= h
@@ -393,15 +418,16 @@ def _restore_unbaked_skin_texels(body):
             d0 = (gy - tri[0, 1]) * (tri[1, 0] - tri[0, 0]) - (gx - tri[0, 0]) * (tri[1, 1] - tri[0, 1])
             inside = ((d0 >= 0) & (d1 >= 0) & (d2 >= 0)) | ((d0 <= 0) & (d1 <= 0) & (d2 <= 0))
             covered[y0 : y1 + 1, x0 : x1 + 1] |= inside
+            if is_head:
+                covered_head[y0 : y1 + 1, x0 : x1 + 1] |= inside
     # K1 measured on this input: pixel-centre coverage misses texels inside
     # thin leg UV islands (the restored run left mottled black streaks on
     # the legs; a 2px dilation left patches, 8px closed them). K3
     # (reviews/K1 FIX 2): dilation no longer wraps (np.roll) round the
-    # atlas, and covered black texels -- mouth/nostril/eye, authored
-    # black inside skin islands -- are never filled; see
-    # _skin_texel_holes. `covered` below stays the rasterized coverage
-    # (the median ring samples it); the dilated mask only selects holes.
-    holes, black = _skin_texel_holes(px, covered, dilation=8)
+    # atlas, and head-rasterized texels (mouth/nostril/eye) are never
+    # filled; see _skin_texel_holes. `covered` stays the rasterized
+    # coverage (the median ring samples it).
+    holes, black = _skin_texel_holes(px, covered, protected=covered_head, dilation=8)
     hole_n = int(holes.sum())
     covered_n = int(covered.sum())
     print(
