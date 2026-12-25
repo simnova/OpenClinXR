@@ -300,12 +300,14 @@ def _restore_unbaked_skin_texels(body):
     """
     import numpy as _np
 
-    skin_idx = next(
-        (i for i, m in enumerate(body.data.materials) if m is not None and m.name.startswith("mpfb_skin")),
-        None,
-    )
-    if skin_idx is None:
+    skin_slots = {i for i, m in enumerate(body.data.materials)
+                  if m is not None and m.name.startswith("mpfb_skin")}
+    if not skin_slots:
         raise RuntimeError("no mpfb_skin_* material slot on the imported body")
+    # K1: the viseme body carries several mpfb_skin_* slots (material-split
+    # export); rasterizing only the first slot left black texels under the
+    # other slots' leg polys (measured on the K1 legacy run: mottled legs).
+    skin_idx = min(skin_slots)
     mat = body.data.materials[skin_idx]
     if mat.use_nodes is False or mat.node_tree is None:
         raise RuntimeError("skin material has no node tree")
@@ -333,7 +335,7 @@ def _restore_unbaked_skin_texels(body):
     # UVs are 0..1; rasterize in PIXEL space (a prior round mixed frames and
     # covered zero texels, silently filling nothing — fail closed on that).
     for poly in body.data.polygons:
-        if poly.material_index != skin_idx:
+        if poly.material_index not in skin_slots:
             continue
         lu = _np.array([uv_layer.data[li].uv[:] for li in poly.loop_indices], dtype=_np.float64)
         lu[:, 0] *= w
@@ -355,13 +357,21 @@ def _restore_unbaked_skin_texels(body):
             d0 = (gy - tri[0, 1]) * (tri[1, 0] - tri[0, 0]) - (gx - tri[0, 0]) * (tri[1, 1] - tri[0, 1])
             inside = ((d0 >= 0) & (d1 >= 0) & (d2 >= 0)) | ((d0 <= 0) & (d1 <= 0) & (d2 <= 0))
             covered[y0 : y1 + 1, x0 : x1 + 1] |= inside
+    # K1 measured on this input: pixel-centre coverage misses texels inside
+    # thin leg UV islands (the restored run left mottled black streaks on
+    # the legs). Dilate coverage 2px: only black texels are ever filled, so
+    # dilation into background/other islands is harmless (and helps mip
+    # edges), while every black texel a skin triangle touches gets filled.
+    for _ in range(2):
+        covered = covered | np.roll(covered, 1, 0) | np.roll(covered, -1, 0) \
+            | np.roll(covered, 1, 1) | np.roll(covered, -1, 1)
     black = px[:, :, :3].max(axis=2) < SKIN_HOLE_BLACK_MAXC
     holes = black & covered
     hole_n = int(holes.sum())
     covered_n = int(covered.sum())
     print(
         f"SKIN_TEXEL_DEBUG image={img.name} {w}x{h} skinPolys="
-        f"{sum(1 for p in body.data.polygons if p.material_index == skin_idx)} "
+        f"{sum(1 for p in body.data.polygons if p.material_index in skin_slots)} "
         f"covered={covered_n} black={int(black.sum())} holes={hole_n}"
     )
     if covered_n == 0:
