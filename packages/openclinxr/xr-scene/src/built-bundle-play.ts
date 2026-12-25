@@ -203,6 +203,10 @@ export function paintRefusedScreen(
   const dialogueEl = documentRef.querySelector<HTMLElement>("#dialogue-line");
   if (dialogueEl) dialogueEl.textContent = shown;
   if (!input.learner) return;
+  // P2: one centred plain page — the shell takes the refused-learner class
+  // (single centred column in styles.css) instead of leaving the hidden
+  // stage's empty grid column beside a shifted panel.
+  documentRef.querySelector<HTMLElement>(".station-shell")?.classList.add("refused-learner");
   // `hidden` alone loses to the page's display rules (.stage/.timer-row
   // etc. set display in CSS), so hide explicitly as well.
   const hide = (el: HTMLElement | null | undefined): void => {
@@ -210,7 +214,7 @@ export function paintRefusedScreen(
     el.hidden = true;
     el.style.display = "none";
   };
-  for (const sel of [".stage", "#station-canvas", ".timer-row", ".ehr-panel", ".dialogue-panel", ".trace-panel", ".exam-flow-panel", ".evidence-panel", ".runtime-posture-panel", "#room-placeholder-note", "header .subtle"]) {
+  for (const sel of [".stage", "#station-canvas", ".timer-row", ".ehr-panel", ".dialogue-panel", ".trace-panel", ".exam-flow-panel", ".evidence-panel", ".runtime-posture-panel", "#room-placeholder-note", "header .subtle", "#doorway-eyebrow", "#doorway-station", "footer"]) {
     for (const el of documentRef.querySelectorAll<HTMLElement>(sel)) hide(el);
   }
   const traceActions = documentRef.querySelector<HTMLElement>("#trace-actions");

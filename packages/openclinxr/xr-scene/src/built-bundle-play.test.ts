@@ -7,6 +7,7 @@
  * person, LOD catalog, hair index/groom, room and bundle equipment — and a
  * refused bundle never falls back to a shipped stand-in for learners.
  */
+import { readFileSync } from "node:fs";
 import { Group } from "three";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -133,37 +134,193 @@ describe("explicit case context with a built bundle playing (F4)", () => {
   });
 });
 
-type FakeEl = {
-  textContent: string;
-  innerHTML: string;
+/**
+ * P2: the refused screen is tested against the REAL page markup — the
+ * apps/ui-xr index.html shell plus the exact innerHTML template main.ts
+ * builds the station page from — parsed by a minimal DOM, instead of a
+ * fake document assembled from paintRefusedScreen's own selectors. If the
+ * page markup renames an element, these assertions fail.
+ */
+type MiniEl = {
+  tag: string;
+  id: string;
+  classes: Set<string>;
+  children: MiniEl[];
+  parent: MiniEl | null;
+  text: string;
+  style: { display: string };
   hidden: boolean;
   disabled: boolean;
-  style: { display: string };
+  classList: { add: (c: string) => void; contains: (c: string) => boolean };
+  getText: () => string;
+  setText: (t: string) => void;
+  setInnerHTML: (h: string) => void;
+  getInnerHTML: () => string;
 };
 
-function fakeDocument() {
-  const els = new Map<string, FakeEl>();
-  const selectors = [
-    "header h1", "#explicit-case-message", "#dialogue-line", "#station-canvas", ".stage",
-    ".ehr-panel", ".dialogue-panel", ".trace-panel", ".exam-flow-panel", ".timer-row",
-    "#trace-actions", "#patient-note-text", "#enter-xr-button", "#station-clock", "#room-placeholder-note", "header .subtle",
-  ];
-  for (const sel of selectors) els.set(sel, { textContent: "", innerHTML: sel === "#trace-actions" ? "<button>Opening</button>" : "", hidden: false, disabled: false, style: { display: "" } });
-  els.get("#station-clock")!.textContent = "00:00";
-  const doc = {
-    querySelector: (sel: string) => els.get(sel) ?? null,
-    querySelectorAll: (sel: string) => [...els.values()].filter((_, i) => selectors[i] === sel),
+function makeMiniEl(tag: string, attrs: Map<string, string>, parent: MiniEl | null): MiniEl {
+  const el: MiniEl = {
+    tag: tag.toLowerCase(),
+    id: attrs.get("id") ?? "",
+    classes: new Set((attrs.get("class") ?? "").split(/\s+/u).filter(Boolean)),
+    children: [],
+    parent,
+    text: "",
+    style: { display: "" },
+    hidden: attrs.has("hidden"),
+    disabled: attrs.has("disabled"),
+    classList: {
+      add: (c: string) => el.classes.add(c),
+      contains: (c: string) => el.classes.has(c),
+    },
+    getText: () => el.text + el.children.map((child) => child.getText()).join(""),
+    setText: (t: string) => {
+      el.children = [];
+      el.text = t;
+    },
+    setInnerHTML: (h: string) => {
+      el.children = [];
+      el.text = h;
+    },
+    getInnerHTML: () => el.text + el.children.map((child) => child.getText()).join(""),
   };
-  // Per-selector single-element mapping for the selectors paint uses in groups.
-  const grouped = new Map<string, FakeEl[]>();
-  for (const sel of selectors) grouped.set(sel, [els.get(sel)!]);
-  const documentRef = {
-    querySelector: (sel: string) => els.get(sel) ?? null,
-    querySelectorAll: (sel: string) =>
-      sel.split(",").map((part) => part.trim()).flatMap((part) => grouped.get(part) ?? []),
+  Object.defineProperty(el, "textContent", { get: () => el.getText(), set: (t: string) => el.setText(t) });
+  Object.defineProperty(el, "innerHTML", { get: () => el.getInnerHTML(), set: (h: string) => el.setInnerHTML(h) });
+  return el;
+}
+
+const MINI_VOID = new Set(["input", "br", "img", "link", "meta", "hr"]);
+
+function parseMiniHtml(html: string): MiniEl {
+  const root = makeMiniEl("document", new Map(), null);
+  let current = root;
+  const tagRe = /<(\/?)([a-zA-Z][\w-]*)((?:\s+[\w-]+(?:\s*=\s*"[^"]*")?)*)\s*(\/?)>/gu;
+  let last = 0;
+  for (const match of html.matchAll(tagRe)) {
+    const text = html.slice(last, match.index);
+    if (current !== root) current.text += text;
+    last = match.index + match[0].length;
+    const [, closing, rawTag, rawAttrs, selfClose] = match as unknown as [string, string, string, string, string];
+    const tag = rawTag.toLowerCase();
+    if (closing === "/") {
+      let node: MiniEl | null = current;
+      while (node !== null && node !== root && node.tag !== tag) node = node.parent;
+      if (node !== null && node !== root) current = node.parent ?? root;
+      continue;
+    }
+    const attrs = new Map<string, string>();
+    for (const attr of rawAttrs.matchAll(/([\w-]+)(?:\s*=\s*"([^"]*)")?/gu)) {
+      attrs.set(attr[1]!, attr[2] ?? "");
+    }
+    const el = makeMiniEl(tag, attrs, current);
+    current.children.push(el);
+    if (selfClose !== "/" && !MINI_VOID.has(tag)) current = el;
+  }
+  return root;
+}
+
+function miniMatchesSimple(el: MiniEl, simple: string): boolean {
+  const parts = simple.match(/([a-zA-Z][\w-]*)|([#.])([\w-]+)/gu) ?? [];
+  let matchedAny = false;
+  for (const part of parts) {
+    matchedAny = true;
+    if (part[0] === "#") {
+      if (el.id !== part.slice(1)) return false;
+    } else if (part[0] === ".") {
+      if (!el.classes.has(part.slice(1))) return false;
+    } else if (el.tag !== part.toLowerCase()) {
+      return false;
+    }
+  }
+  return matchedAny;
+}
+
+function miniMatchesChain(el: MiniEl, chain: string[]): boolean {
+  if (!miniMatchesSimple(el, chain[chain.length - 1]!)) return false;
+  let ancestor = el.parent;
+  for (let i = chain.length - 2; i >= 0; i -= 1) {
+    while (ancestor !== null && !miniMatchesSimple(ancestor, chain[i]!)) ancestor = ancestor.parent;
+    if (ancestor === null) return false;
+    ancestor = ancestor.parent;
+  }
+  return true;
+}
+
+function queryMiniAll(root: MiniEl, selector: string): MiniEl[] {
+  const groups = selector.split(",").map((g) => g.trim()).filter(Boolean);
+  const found: MiniEl[] = [];
+  const visit = (el: MiniEl): void => {
+    for (const child of el.children) {
+      if (groups.some((group) => miniMatchesChain(child, group.split(/\s+/u).filter(Boolean)))) found.push(child);
+      visit(child);
+    }
+  };
+  visit(root);
+  return found;
+}
+
+function stripTemplateExpressions(template: string): string {
+  let out = "";
+  let i = 0;
+  while (i < template.length) {
+    if (template[i] === "$" && template[i + 1] === "{") {
+      let depth = 1;
+      i += 2;
+      while (i < template.length && depth > 0) {
+        const c = template[i]!;
+        if (c === "`") {
+          i += 1;
+          while (i < template.length && template[i] !== "`") {
+            if (template[i] === "$" && template[i + 1] === "{") { depth += 1; i += 2; }
+            else if (template[i] === "}") { depth -= 1; i += 1; if (depth === 0) break; }
+            else i += 1;
+          }
+          if (depth === 0) break;
+          i += 1;
+        } else if (c === "{") { depth += 1; i += 1; }
+        else if (c === "}") { depth -= 1; i += 1; }
+        else if (c === '"' || c === "'") {
+          const quote = c;
+          i += 1;
+          while (i < template.length && template[i] !== quote) { if (template[i] === "\\") i += 1; i += 1; }
+          i += 1;
+        } else i += 1;
+      }
+    } else {
+      out += template[i];
+      i += 1;
+    }
+  }
+  return out;
+}
+
+/** The real station page: index.html shell + main.ts's own page template. */
+function realPageDocument(): { doc: Document; q: (sel: string) => MiniEl | undefined; qa: (sel: string) => MiniEl[] } {
+  const indexHtml = readFileSync(new URL("../../../../apps/ui-xr/index.html", import.meta.url), "utf8");
+  const mainSource = readFileSync(new URL("../../../../apps/ui-xr/src/main.ts", import.meta.url), "utf8");
+  const marker = "app.innerHTML = `";
+  const start = mainSource.indexOf(marker);
+  if (start < 0) throw new Error("main.ts page template not found");
+  const templateStart = start + marker.length;
+  const templateEnd = mainSource.indexOf("\n`;", templateStart);
+  if (templateEnd < 0) throw new Error("main.ts page template end not found");
+  const template = stripTemplateExpressions(mainSource.slice(templateStart, templateEnd));
+  const root = parseMiniHtml(indexHtml);
+  const app = queryMiniAll(root, "#app")[0]!;
+  const fragment = parseMiniHtml(template);
+  for (const child of fragment.children) {
+    child.parent = app;
+    app.children.push(child);
+  }
+  const doc = {
+    querySelector: (sel: string) => queryMiniAll(root, sel)[0] ?? null,
+    querySelectorAll: (sel: string) => queryMiniAll(root, sel),
   } as unknown as Document;
-  void doc;
-  return { documentRef, els };
+  return {
+    doc,
+    q: (sel: string) => queryMiniAll(root, sel)[0],
+    qa: (sel: string) => queryMiniAll(root, sel),
+  };
 }
 
 function initDeps(overrides: Record<string, unknown> = {}) {
@@ -205,32 +362,39 @@ describe("P1 refused screen (learner) and the single xr-scene entry", () => {
     expect(builtBundlePlay.isRefusedForLearner()).toBe(false);
   });
 
-  it("learner refused screen: title + generic message only, clock/trace/note/Enter VR/stage hidden, no trace buttons", () => {
-    const { documentRef, els } = fakeDocument();
-    paintRefusedScreen(documentRef, { title: "F4 built case", message: "precise damaged words", learner: true });
-    expect(els.get("header h1")!.textContent).toBe("F4 built case");
-    expect(els.get("#explicit-case-message")!.textContent).toBe(LEARNER_REFUSAL_MESSAGE);
-    expect(els.get("#explicit-case-message")!.textContent).not.toContain("damaged");
-    expect(els.get("#station-canvas")!.hidden).toBe(true);
-    expect(els.get(".stage")!.hidden).toBe(true);
-    expect(els.get("#trace-actions")!.innerHTML).toBe("");
-    expect(els.get(".trace-panel")!.hidden).toBe(true);
-    expect(els.get("#patient-note-text")!.hidden).toBe(true);
-    expect(els.get("#enter-xr-button")!.hidden).toBe(true);
-    expect(els.get("#enter-xr-button")!.disabled).toBe(true);
-    expect(els.get(".timer-row")!.hidden).toBe(true);
-    expect(els.get(".timer-row")!.style.display).toBe("none");
-    expect(els.get(".stage")!.style.display).toBe("none");
-    expect(els.get("#room-placeholder-note")!.hidden).toBe(true);
-    expect(els.get("#station-clock")!.textContent).toBe("00:00");
+  it("learner refused screen on the real page markup: title + generic message only, one centred page, clock/trace/note/Enter VR/stage hidden (P2)", () => {
+    const { doc, q } = realPageDocument();
+    paintRefusedScreen(doc, { title: "F4 built case", message: "precise damaged words", learner: true });
+    expect(q("header h1")!.getText()).toBe("F4 built case");
+    expect(q("#explicit-case-message")!.getText()).toBe(LEARNER_REFUSAL_MESSAGE);
+    expect(q("#explicit-case-message")!.getText()).not.toContain("damaged");
+    expect(q("#station-canvas")!.hidden).toBe(true);
+    expect(q(".stage")!.hidden).toBe(true);
+    expect(q("#trace-actions")!.getInnerHTML()).toBe("");
+    expect(q(".trace-panel")!.hidden).toBe(true);
+    expect(q("#patient-note-text")!.hidden).toBe(true);
+    expect(q("#enter-xr-button")!.hidden).toBe(true);
+    expect(q("#enter-xr-button")!.disabled).toBe(true);
+    expect(q(".timer-row")!.hidden).toBe(true);
+    expect(q(".timer-row")!.style.display).toBe("none");
+    expect(q(".stage")!.style.display).toBe("none");
+    expect(q("#room-placeholder-note")!.hidden).toBe(true);
+    expect(q("#doorway-eyebrow")!.hidden).toBe(true);
+    expect(q("footer")!.hidden).toBe(true);
+    expect(q("#station-clock")!.getText()).toBe("00:00");
+    // One centred plain page: the shell takes the refused-learner class
+    // the stylesheet lays out as a single centred column (no empty dark
+    // column beside a shifted panel).
+    expect(q(".station-shell")!.classList.contains("refused-learner")).toBe(true);
   });
 
-  it("faculty refused screen keeps the room and shows the precise message", () => {
-    const { documentRef, els } = fakeDocument();
-    paintRefusedScreen(documentRef, { title: "F4 built case", message: "A built file is damaged. Build the patient and room again.", learner: false });
-    expect(els.get("#explicit-case-message")!.textContent).toContain("damaged");
-    expect(els.get("#station-canvas")!.hidden).toBe(false);
-    expect(els.get(".stage")!.hidden).toBe(false);
+  it("faculty refused screen on the real page markup keeps the room and shows the precise message", () => {
+    const { doc, q } = realPageDocument();
+    paintRefusedScreen(doc, { title: "F4 built case", message: "A built file is damaged. Build the patient and room again.", learner: false });
+    expect(q("#explicit-case-message")!.getText()).toContain("damaged");
+    expect(q("#station-canvas")!.hidden).toBe(false);
+    expect(q(".stage")!.hidden).toBe(false);
+    expect(q(".station-shell")!.classList.contains("refused-learner")).toBe(false);
   });
 
   it("initialize built: uses the synthesized bundle, cast path never consults the shipped fallback for bundle actors, deck is the measured stretcher deck", async () => {
@@ -282,9 +446,9 @@ describe("P1 refused screen (learner) and the single xr-scene entry", () => {
     expect(used).toHaveLength(0);
     expect(builtBundlePlay.isRefusedForLearner()).toBe(false);
 
-    const { documentRef, els } = fakeDocument();
-    builtBundlePlay.paintRefusal(documentRef);
-    expect(els.get("#explicit-case-message")!.textContent).toContain("damaged");
+    const { doc, q } = realPageDocument();
+    builtBundlePlay.paintRefusal(doc);
+    expect(q("#explicit-case-message")!.getText()).toContain("damaged");
 
     // Same flag but a learner 409 body: not a faculty preview.
     const learnerDeps = initDeps({
@@ -299,12 +463,12 @@ describe("P1 refused screen (learner) and the single xr-scene entry", () => {
   it("after-start hair failure stops into the refused learner screen instead of a bald patient", async () => {
     const { deps } = initDeps();
     expect(await builtBundlePlay.initialize(deps as never)).toBe("built");
-    const { documentRef, els } = fakeDocument();
-    builtBundlePlay.failAfterStart(documentRef, { kind: "hair", detail: "hair groom fetch 409" });
+    const { doc, q } = realPageDocument();
+    builtBundlePlay.failAfterStart(doc, { kind: "hair", detail: "hair groom fetch 409" });
     expect(builtBundlePlay.isRefusedForLearner()).toBe(true);
-    expect(els.get("#explicit-case-message")!.textContent).toBe(LEARNER_REFUSAL_MESSAGE);
-    expect(els.get("#station-canvas")!.hidden).toBe(true);
-    expect(els.get("#trace-actions")!.innerHTML).toBe("");
+    expect(q("#explicit-case-message")!.getText()).toBe(LEARNER_REFUSAL_MESSAGE);
+    expect(q("#station-canvas")!.hidden).toBe(true);
+    expect(q("#trace-actions")!.getInnerHTML()).toBe("");
   });
 
   it("deckTopY applies the built stretcher deck only to a built stretcher slot; built chair and exam-surface keep their own height (P2)", async () => {

@@ -37,6 +37,21 @@ button {
   display: none;
 }
 
+/* P2: a refused learner start is one centred plain page (title + message
+   only) — no stage column, no empty dark column beside the panel. */
+.station-shell.refused-learner {
+  grid-template-columns: minmax(0, 1fr);
+  place-items: start center;
+  overflow-y: auto;
+}
+
+.station-shell.refused-learner .runtime-panel {
+  width: min(640px, 100%);
+  height: auto;
+  min-height: 0;
+  border-left: none;
+}
+
 .stage {
   position: relative;
   height: 100vh;
