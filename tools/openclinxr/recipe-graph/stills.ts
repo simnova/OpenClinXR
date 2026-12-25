@@ -592,13 +592,8 @@ export interface PersonCaptureOptions {
   launchBrowser?: () => Promise<unknown>;
   settleSteps?: number;
   renderSize?: number;
-  hairSelfShadow?: boolean;
   background?: string;
-  productEnvironmentId?: string;
   rigOverride?: Record<string, unknown>;
-  bodyShadowsOff?: boolean;
-  /** Restrict the batch to these views (capture experiments; StillStore renders all). */
-  onlyViews?: readonly PersonStillView[];
 }
 
 /**
@@ -684,7 +679,7 @@ export async function defaultRenderPersonStills(glb: string, outDir: string, opt
     const page = await browser.newPage({ viewport: { width: renderSize, height: renderSize } });
     await printWebglRenderer(page);
     mkdirSync(outDir, { recursive: true });
-    for (const view of opts.onlyViews ?? PERSON_STILL_VIEWS) {
+    for (const view of PERSON_STILL_VIEWS) {
       await capturePersonView(page, {
         serverUrl: server.url,
         files,
@@ -696,10 +691,7 @@ export async function defaultRenderPersonStills(glb: string, outDir: string, opt
         renderSize,
         settleSteps,
         background: opts.background ?? PERSON_STILL_BACKGROUND,
-        hairSelfShadow: opts.hairSelfShadow,
-        productEnvironmentId: opts.productEnvironmentId,
         rigOverride: opts.rigOverride,
-        bodyShadowsOff: opts.bodyShadowsOff === true,
       });
     }
   } finally {
@@ -722,10 +714,7 @@ async function capturePersonView(
     renderSize: number;
     settleSteps: number;
     background: string;
-    hairSelfShadow?: boolean;
-    productEnvironmentId?: string;
     rigOverride?: Record<string, unknown>;
-    bodyShadowsOff: boolean;
   },
 ): Promise<void> {
   const def = PERSON_VIEW_DEFS[input.view];
@@ -738,15 +727,13 @@ async function capturePersonView(
     subjectOnly: true,
     renderSize: input.renderSize,
     label: `${input.stem}-${input.view}`,
-    ...(input.productEnvironmentId !== undefined ? { productEnvironmentId: input.productEnvironmentId } : {}),
-    rigOverride: input.rigOverride ?? (input.productEnvironmentId !== undefined ? undefined : PERSON_CAPTURE_RIG),
+    rigOverride: input.rigOverride ?? PERSON_CAPTURE_RIG,
   };
   const params = new URLSearchParams({
     subject: JSON.stringify(spec),
     hair: "strand",
     openclinxrDeterministicCapture: "1",
   });
-  if (input.hairSelfShadow === false) params.set("hairSelfShadow", "0");
   const url = `${input.serverUrl}isolated-subject.html?${params.toString()}`;
   await page.goto(url, { waitUntil: "domcontentloaded", timeout: 180_000 });
   // Wait for the lab evidence, but surface a lab refusal immediately
@@ -798,17 +785,6 @@ async function capturePersonView(
     },
     input.background,
   );
-  if (input.bodyShadowsOff) {
-    await page.evaluate(() => {
-      const root = (globalThis as unknown as { __openClinXrIsolatedSceneRoot?: { traverse: (cb: (o: { castShadow?: boolean; receiveShadow?: boolean }) => void) => void } })
-        .__openClinXrIsolatedSceneRoot;
-      root?.traverse((o) => {
-        o.castShadow = false;
-        o.receiveShadow = false;
-      });
-      (globalThis as unknown as { __openClinXrIsolatedRenderFrame?: () => void }).__openClinXrIsolatedRenderFrame?.();
-    });
-  }
   // Settle the strands through real frames (each render steps the sim),
   // then capture.
   for (let i = 0; i < input.settleSteps; i += 1) {
