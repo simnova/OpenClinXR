@@ -9,7 +9,8 @@ import type { RecipeStepDef } from "../types.js";
  * with no entry simply has no plain label.
  */
 export const strandHairColourLabels: Readonly<Record<string, string>> = Object.fromEntries(
-  HAIR_LABELS.colours.map((c) => [c.materialHex, c.label]),
+  // Reversed so the first name wins: "gray" repeats the hex of "grey" and is only a spelling.
+  [...HAIR_LABELS.colours].reverse().map((c) => [c.materialHex, c.label]),
 );
 
 /**

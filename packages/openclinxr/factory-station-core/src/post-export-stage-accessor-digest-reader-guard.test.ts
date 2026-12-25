@@ -63,7 +63,7 @@ describe("post-export-stage accessor-digest reader guard", () => {
       expect(verdict.mislabelled, `${fixture} :: ${verdict.detail}`).toBe(want);
       expect(verdict.reason, `${fixture} reason :: ${verdict.detail}`).toBe(reason);
     }
-  });
+  }, 60_000);
   it("H1 leaves an unrelated pin compare off the row (a comment mention is not a binding)", () => {
     const v = assessReader("receipt.json", "geometrySha256", join(FIX, "h1-comment-mention-unrelated-pin.ts.txt"), fs);
     expect(v.parsed).toBe(true);

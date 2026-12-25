@@ -583,9 +583,9 @@ describe("recordedArgvValues (shipped provenance argv)", () => {
 
 describe("strandHairColourLabels (S1d: one label table, exported for the recipe graph)", () => {
   it("derives hex->plain label from the package HAIR_LABELS (no second table)", () => {
-    expect(strandHairColourLabels).toEqual(
-      Object.fromEntries(HAIR_LABELS.colours.map((c) => [c.materialHex, c.label])),
-    );
+    for (const c of HAIR_LABELS.colours) {
+      expect(strandHairColourLabels[c.materialHex]).toBe(c.name === "gray" ? "Grey" : c.label);
+    }
     expect(strandHairColourLabels["#ffd1a0"]).toBe("Light brown");
   });
 });
