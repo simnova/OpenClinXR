@@ -717,6 +717,10 @@ def lift(g: Surface, body: Surface, group, layers, poses, skin_gap, shoes=(), bo
                     amount = need(xn[short], (xth + LAYER_M - to)[short], at)
                     np.fmax.at(layer, at, np.nan_to_num(h[at] + amount, nan=-np.inf))
         layer = np.minimum(layer, LIFT_MOST_M)
+        # A layer demand lands on the vertices of the one triangle a ray exits, so as a raw floor it is a
+        # lone tooth (G2: a 43 mm demand on one sweater cuff vertex tore the sleeve). Ramp it like the cap
+        # below: the patch around a demanded vertex is carried to within RAMP_SLOPE of it.
+        layer = ramp(layer, p0, cloth, RAMP_SLOPE)
         lo, hi = np.fmax(np.minimum(lo, ceiling), layer), np.maximum(hi, -LIFT_MOST_M)
         touch = np.minimum(touch, ceiling)
         keep_lo, keep_hi, keep_touch = np.fmax(keep_lo, lo), np.fmin(keep_hi, hi), np.fmax(keep_touch, touch)
@@ -738,6 +742,28 @@ def lift(g: Surface, body: Surface, group, layers, poses, skin_gap, shoes=(), bo
             h = np.where(lo > hi, lo, np.clip(h, floor, hi))
         if step < LIFT_DONE_M:
             break
+    # Fold ease (as in tighten): a triangle the lift turned past 60 degrees or stretched past 2.5x is
+    # smoothed toward its neighbours' lift until none is, so no demand spike tears the cloth. Moving
+    # toward the neighbour mean -- not toward zero -- keeps a whole band that must lift (a waistband
+    # clearing skin) at its level while removing the spike differential.
+    def _face(q):
+        return unit(np.cross(q[cloth[:, 1]] - q[cloth[:, 0]], q[cloth[:, 2]] - q[cloth[:, 0]]))
+
+    was_face = _face(p0)
+    base_edges = [np.linalg.norm(p0[cloth[:, j]] - p0[cloth[:, (j + 1) % 3]], axis=1) for j in range(3)]
+    for _ in range(12):
+        q = p0 + h[:, None] * N
+        turned = (_face(q) * was_face).sum(1) < 0.5
+        stretched = np.zeros(len(cloth), bool)
+        for j in range(3):
+            stretched |= np.linalg.norm(q[cloth[:, j]] - q[cloth[:, (j + 1) % 3]], axis=1) > 2.5 * base_edges[j]
+        bad = turned | stretched
+        if not bad.any():
+            break
+        ease = np.zeros(len(p0), bool)
+        ease[cloth[bad].ravel()] = True
+        ease = g.mean(ease[:, None].astype(float))[:, 0] > 0
+        h[ease] = 0.5 * h[ease] + 0.5 * g.mean(h[:, None])[ease, 0]
     g.p = (p0 + h[:, None] * N)[g.id]
     if DEBUG:
         for i, (B, _, _, m) in enumerate(prep):
