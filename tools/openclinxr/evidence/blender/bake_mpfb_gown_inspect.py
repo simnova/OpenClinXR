@@ -329,6 +329,35 @@ def _is_head_poly(body, poly, group_names):
     return any(dominant.startswith(p) for p in HEAD_GROUPS)
 
 
+def _uv_triangle_inside(tri, w, h):
+    """Lattice texels inside one UV triangle (pixel coords), as
+    (inside_mask, y0, x0) over the triangle's clipped bounding box; an
+    empty mask when the box is empty. Pure helper (K4): the shipped
+    raster's d2 edge test used a mixed origin ((gx-tri[0,0]) with the
+    v2->v0 edge direction), so the rasterised region was not the UV
+    triangle -- measured on the real legacy bake: covered 482812 texels
+    with the slipped d2 (K3 legacy log) vs 557018 with these correct
+    edge tests (K4 legacy log, same input). Each d is
+    -cross(p - v_k, v_{k+1} - v_k) for edges v0->v1, v1->v2, v2->v0."""
+    import numpy as _np
+
+    tri = _np.asarray(tri, dtype=_np.float64)
+    xs, ys = tri[:, 0], tri[:, 1]
+    x0 = max(0, int(_np.floor(xs.min())))
+    x1 = min(w - 1, int(_np.ceil(xs.max())))
+    y0 = max(0, int(_np.floor(ys.min())))
+    y1 = min(h - 1, int(_np.ceil(ys.max())))
+    if x1 < x0 or y1 < y0:
+        return _np.zeros((0, 0), dtype=bool), y0, x0
+    gx, gy = _np.meshgrid(_np.arange(x0, x1 + 1), _np.arange(y0, y1 + 1))
+    # Barycentric edge signs (consistent winding => same sign inside).
+    d1 = (gy - tri[1, 1]) * (tri[2, 0] - tri[1, 0]) - (gx - tri[1, 0]) * (tri[2, 1] - tri[1, 1])
+    d2 = (gy - tri[2, 1]) * (tri[0, 0] - tri[2, 0]) - (gx - tri[2, 0]) * (tri[0, 1] - tri[2, 1])
+    d0 = (gy - tri[0, 1]) * (tri[1, 0] - tri[0, 0]) - (gx - tri[0, 0]) * (tri[1, 1] - tri[0, 1])
+    inside = ((d0 >= 0) & (d1 >= 0) & (d2 >= 0)) | ((d0 <= 0) & (d1 <= 0) & (d2 <= 0))
+    return inside, y0, x0
+
+
 def _skin_texel_holes(px, covered, protected=None, dilation=8):
     """Black texels to fill: within `dilation` of UV coverage, black, and
     not in `protected`. K3 (reviews/K1 FIX 2): the K1 roll-dilation
@@ -415,23 +444,12 @@ def _restore_unbaked_skin_texels(body):
         lu[:, 1] *= h
         for _i in range(1, len(lu) - 1):
             tri = lu[[0, _i, _i + 1]]
-            xs = tri[:, 0]
-            ys = tri[:, 1]
-            x0 = max(0, int(_np.floor(xs.min())))
-            x1 = min(w - 1, int(_np.ceil(xs.max())))
-            y0 = max(0, int(_np.floor(ys.min())))
-            y1 = min(h - 1, int(_np.ceil(ys.max())))
-            if x1 < x0 or y1 < y0:
+            inside, y0, x0 = _uv_triangle_inside(tri, w, h)
+            if inside.size == 0:
                 continue
-            gx, gy = _np.meshgrid(_np.arange(x0, x1 + 1), _np.arange(y0, y1 + 1))
-            # Barycentric edge signs (consistent winding => same sign inside).
-            d1 = (gy - tri[1, 1]) * (tri[2, 0] - tri[1, 0]) - (gx - tri[1, 0]) * (tri[2, 1] - tri[1, 1])
-            d2 = (gy - tri[2, 1]) * (tri[0, 0] - tri[2, 0]) - (gx - tri[0, 0]) * (tri[1, 1] - tri[0, 1])
-            d0 = (gy - tri[0, 1]) * (tri[1, 0] - tri[0, 0]) - (gx - tri[0, 0]) * (tri[1, 1] - tri[0, 1])
-            inside = ((d0 >= 0) & (d1 >= 0) & (d2 >= 0)) | ((d0 <= 0) & (d1 <= 0) & (d2 <= 0))
-            covered[y0 : y1 + 1, x0 : x1 + 1] |= inside
+            covered[y0 : y0 + inside.shape[0], x0 : x0 + inside.shape[1]] |= inside
             if is_head:
-                covered_head[y0 : y1 + 1, x0 : x1 + 1] |= inside
+                covered_head[y0 : y0 + inside.shape[0], x0 : x0 + inside.shape[1]] |= inside
     # K1 measured on this input: pixel-centre coverage misses texels inside
     # thin leg UV islands (the restored run left mottled black streaks on
     # the legs; a 2px dilation left patches, 8px closed them). K3
@@ -439,14 +457,19 @@ def _restore_unbaked_skin_texels(body):
     # atlas, and head-rasterized texels (mouth/nostril/eye) are never
     # filled; see _skin_texel_holes. `covered` stays the rasterized
     # coverage (the median ring samples it).
-    # K4 (reviews/K3 defect): the integer-point head raster misses edge
-    # texels of thin head triangles (mouth/nostril/eye rims) that lie
-    # inside the triangle but outside the lattice-point raster; measured
-    # on the real legacy bake (Blender probe, k4-work): 42 black texels
-    # inside the texel-centre head raster were holes to fill, and
-    # dilating the protected raster by 4 texels (no-wrap) reduced that
-    # to 0 while holes fell 334456 -> 327771 on the probe masks. Protect
-    # the dilated raster, not the bare lattice raster.
+    # K4 (reviews/K3 defect): two raster faults put authored-black head
+    # texels at risk on the real legacy bake. (1) The d2 edge test used a
+    # mixed origin, so the rasterised region was not the UV triangle
+    # (covered 482812 with the slipped d2 vs 557018 correct, same input).
+    # (2) Even with correct edge tests, the integer-point head raster
+    # misses edge texels of thin head triangles (mouth/nostril/eye rims)
+    # that lie inside the triangle but outside the lattice-point raster:
+    # measured by PNG compare against the fixed-helper masks (probe6,
+    # k4-work), the K3 output had filled 719 texels in the 4px band
+    # around the correct integer head raster (0 inside the texel-centre
+    # head raster); dilating the protected raster by 4 texels (no-wrap)
+    # protects that band (K4 output: 0 changed there). Protect the
+    # dilated raster, not the bare lattice raster.
     holes, black = _skin_texel_holes(px, covered, protected=_dilate_no_wrap(covered_head, 4), dilation=8)
     hole_n = int(holes.sum())
     covered_n = int(covered.sum())

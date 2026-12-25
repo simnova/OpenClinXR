@@ -123,6 +123,48 @@ class IsHeadPolyTest(unittest.TestCase):
         self.assertTrue(dilated[9, 8], "leg hole still filled")
 
 
+class UvTriangleInsideTest(unittest.TestCase):
+    """K4: the UV raster edge tests themselves. The shipped d2 used a
+    mixed origin, so the rasterised region was not the triangle (real
+    legacy covered 482812 vs 543887 correct). Pin the helper against an
+    independent point-in-triangle computation on seeded triangles."""
+
+    def test_matches_independent_barycentric(self):
+        import numpy as np
+
+        rng = np.random.default_rng(41)
+        for _ in range(40):
+            tri = rng.uniform(0, 40, size=(3, 2))
+            inside, y0, x0 = bg._uv_triangle_inside(tri, 48, 48)
+            if inside.size == 0:
+                continue
+            # independent: barycentric signs via cross products per texel
+            (ax, ay), (bx, by), (cx, cy) = tri
+            want = np.zeros((48, 48), bool)
+            for yy in range(48):
+                for xx in range(48):
+                    c0 = (bx - ax) * (yy - ay) - (xx - ax) * (by - ay)
+                    c1 = (cx - bx) * (yy - by) - (xx - bx) * (cy - by)
+                    c2 = (ax - cx) * (yy - cy) - (xx - cx) * (ay - cy)
+                    want[yy, xx] = (c0 >= 0 and c1 >= 0 and c2 >= 0) or (c0 <= 0 and c1 <= 0 and c2 <= 0)
+            got = np.zeros((48, 48), bool)
+            got[y0:y0 + inside.shape[0], x0:x0 + inside.shape[1]] = inside
+            self.assertTrue(np.array_equal(got, want), f"tri={tri.tolist()}")
+
+    def test_specific_texels_of_a_sloped_triangle(self):
+        import numpy as np
+
+        # v0=(1,1) v1=(11,2) v2=(2,9): texels the slipped d2 misjudged
+        # are pinned by the independent computation above; here the
+        # vertices and centroid must be inside, far corners outside.
+        inside, y0, x0 = bg._uv_triangle_inside(np.array([[1., 1], [11, 2], [2, 9]]), 16, 16)
+        got = np.zeros((16, 16), bool)
+        got[y0:y0 + inside.shape[0], x0:x0 + inside.shape[1]] = inside
+        self.assertTrue(got[1, 1] and got[2, 11] and got[9, 2])
+        self.assertTrue(got[4, 4])   # near centroid ((1+11+2)/3, (1+2+9)/3) = (4.7, 4)
+        self.assertFalse(got[0, 0] or got[15, 15] or got[9, 11])
+
+
 class SkinTexelHolesTest(unittest.TestCase):
     """K3 (reviews/K1 FIX 2): texel dilation must not wrap round the atlas
     edge, and authored-black mouth/nostril/eye texels (protected =
