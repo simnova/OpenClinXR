@@ -729,8 +729,8 @@ SKIN_MHMAT_BY_REFERENCE = {
 # the waistband or free-hanging (lowers/shoes carry no tuck); dress = covers
 # torso-to-hem, worn with NO trousers under it. Rows cover every token in the
 # recipe page choice globs (factory-recipe mpfb-bake.ts). The hospital gown
-# has no .mhclo: its row keys the token "hospital_gown"; its geometry is two
-# library garments in one cloth (hospital_gown.py, J1-2).
+# has no .mhclo: its row keys the token "hospital_gown"; its geometry is one
+# closed draped surface stitched from two library garments (hospital_gown.py, K1-1).
 # F3c-2/4/J1-1,3: plain names say what the garment looks like (native shots +
 # measured colours) and are unique per slot; the fifth field is the ONLY
 # offer status (the G1 GARMENT_FIT_OK side table is deleted): "pass: ..."
@@ -746,10 +746,10 @@ GARMENTS_BY_FILE = {
     "namuhekam_male_polo_shirt.mhclo": ("makeclothes_library_male_polo_shirt", "upper", "loose", "Polo shirt", "fail: production bake cannot fit the polo (its mhclo refs helper verts beyond the stripped basemesh; materializer crashes in _measure_shirt_mhclo_refs) and the swap+refit tile shows broken hem corners with a front slit (J1-3)"),
     "toigo_fisherman_sweater.mhclo": ("makeclothes_library_fisherman_sweater", "upper", "loose", "Sweater", "pass: production F41 bake + refit after the join bind a-e ok, refit bind 0.0% inside (J1-3)"),
     "scrub_shirt.mhclo": ("makeclothes_library_scrub_shirt", "upper", "loose", "Scrub top", "pass: physician production refits (F41+M67) after the join bind a-e ok, refit bind 0.0% inside (J1-3)"),
-    "crudegown.mhclo": ("makeclothes_library_gown", "upper", "dress", "Long dress", "pass: production F24 refit after the join bind a-e ok, refit bind 0.0% inside (J1-3)"),
+    "crudegown.mhclo": ("makeclothes_library_gown", "upper", "dress", "Long dress", "pass: production F41 bake + refit after the join bind a-e ok, refit bind 0.0% inside (K1 dress bake; J1 rested on F24 only)"),
     "crudelabcoatopen.mhclo": ("makeclothes_library_lab_coat_female", "upper", "loose", "Women's lab coat", "worn over a scrub top: physician role only; as the only upper garment it refuses (F3c-5)"),
     "male_crude_labcoatop.mhclo": ("makeclothes_library_lab_coat", "upper", "loose", "Men's lab coat", "worn over a scrub top: physician role only; as the only upper garment it refuses (F3c-5)"),
-    "hospital_gown": ("openclinxr_real_garment_hospital_gown", "upper", "dress", "Hospital gown", "pass: two-garment joined cloth (scrub top over knee-cut crudegown skirt, hospital_gown.py) on F24/F41/M67 production chains -- bind a-e ok all three, shoulder change p95 5.7/6.1/6.1 mm, refit bind 0.0% inside (J1-2)"),
+    "hospital_gown": ("openclinxr_real_garment_hospital_gown", "upper", "dress", "Hospital gown", "pass: one closed draped surface (scrub top + knee-cut crudegown skirt cut at the hem plane and stitched on one shared running-max outline, hospital_gown.py) on F24/F41/M67 production chains -- bind a-e ok all three, shoulder change p95 6.6/8.3/6.7 mm, refit bind 0.0% inside all three (K1-1)"),
     "cargo_pants.mhclo": ("makeclothes_library_cargo_pants", "lower", "loose", "Cargo trousers", "fail: supplied production bake refuses -- sparse 392-tri fit, median facet edge 103.8mm cannot cover the legs (F3c-4/6)"),
     "toigo_wool_pants.mhclo": ("makeclothes_library_wool_pants", "lower", "loose", "Wool trousers", "fail: bind check (e) spike on the M67 production refit after the join -- torso vertex 69.6 mm off the body vs segment p95 19.7 mm, 16 verts past p95+25 mm (J1-3)"),
     "elvs_jeans_bootcut.mhclo": ("makeclothes_library_bootcut_jeans_pants", "lower", "loose", "Bootcut jeans", "fail: production M67 bake + refit after the join bind a-e ok but refit bind pose 0.6% inside (J1-3)"),
