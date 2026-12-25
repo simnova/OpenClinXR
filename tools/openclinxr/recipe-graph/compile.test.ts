@@ -684,6 +684,10 @@ describe("compileRecipeGraph supplied person (G1)", () => {
     const lod = graph.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "humanoid_lod")!;
     expect(flagVal(lod.command, "--source")).toBe(eyeGlb);
     expect(flagVal(lod.command, "--out")).toBe(join(runDir, stem, "humanoid_lod", "catalog"));
+
+    // G2-5d: the saved-case room build must not publish runtime files.
+    const room = graph.nodes.find((n) => n.family === "room")!;
+    expect(room.command).toContain("--no-promote");
   });
 
   it("the Blender env override reaches only the saved-case route (G2-5e)", { timeout: 120000 }, async () => {
@@ -704,6 +708,9 @@ describe("compileRecipeGraph supplied person (G1)", () => {
       const builtinMpfb = builtin.nodes.find((n) => n.stepId === "mpfb_bake")!;
       // Shipped people's command hashes must not move when the env is set.
       expect(builtinMpfb.command[0]).toBe("blender");
+      // G2-5d: the shipped-cast room route keeps publishing (no --no-promote).
+      const builtinRoom = builtin.nodes.find((n) => n.family === "room")!;
+      expect(builtinRoom.command).not.toContain("--no-promote");
     } finally {
       if (prev === undefined) delete process.env["OPENCLINXR_BLENDER_53"];
       else process.env["OPENCLINXR_BLENDER_53"] = prev;

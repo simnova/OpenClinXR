@@ -1300,6 +1300,14 @@ function buildCatalogNode(ctx: Ctx, step: RecipeStepDef, key: CatalogNodeKey): R
     });
   }
 
+  // G2-5d: a saved case's room build writes only under its run folder.
+  if (key.kind === "room" && ctx.savedMode) {
+    const noPromote = params.find((p) => p.dest === "noPromote");
+    if (noPromote !== undefined) {
+      noPromote.value = true;
+      noPromote.origin = "bind";
+    }
+  }
   const command = commandFor(step.runKind, toolAbs, args.filter((a) => !step.hide?.includes(a.dest)), params, {
     savedRoute: ctx.savedMode,
   });

@@ -7,7 +7,7 @@ import { ROOM_CHAIN_RECIPES, runRoomChain } from "@openclinxr/factory-stations/r
 import { decodePng } from "../../evidence/decode-png.js";
 import { writeRoomEvidencePoses } from "./derive-room-evidence-poses.js";
 
-export const ROOM_PROMOTE_HELP = `Usage: pnpm factory:room:promote -- --environment <id> [--seed <n>] [--out-dir <dir>] [--publication-root <dir>] [--lighting-mood <mood>] [--finish-preset <preset>] [--no-cache]`;
+export const ROOM_PROMOTE_HELP = `Usage: pnpm factory:room:promote -- --environment <id> [--seed <n>] [--out-dir <dir>] [--publication-root <dir>] [--lighting-mood <mood>] [--finish-preset <preset>] [--no-cache] [--no-promote]`;
 
 const RUNTIME_PATHS: Record<string, { glb: string; rig: string; provenanceOut?: string }> = {
   ed_exam_bay_v1: { glb: "apps/ui-xr/public/xr-assets/environment/infinigen-ed-exam-bay.glb", rig: "apps/ui-xr/public/xr-assets/lighting/ed_exam_bay_v1.rig.json" },
@@ -106,6 +106,8 @@ export function parseRoomPromoteArgs(args: readonly string[]): {
   seed?: number;
   outDir: string;
   noCache: boolean;
+  /** G2-5d: build into --out-dir only; never publish to the runtime paths. */
+  noPromote?: boolean;
   publicationRoot?: string;
   lightingMood?: string;
   finishPreset?: string;
@@ -114,6 +116,7 @@ export function parseRoomPromoteArgs(args: readonly string[]): {
   let seed: number | undefined;
   let outDir = ".openclinxr/evidence/ward-finish-chain";
   let noCache = false;
+  let noPromote = false;
   let publicationRoot: string | undefined;
   let lightingMood: string | undefined;
   let finishPreset: string | undefined;
@@ -123,6 +126,7 @@ export function parseRoomPromoteArgs(args: readonly string[]): {
     else if (args[i] === "--out-dir") outDir = String(args[++i] ?? "");
     else if (args[i] === "--publication-root") publicationRoot = String(args[++i] ?? "");
     else if (args[i] === "--no-cache") noCache = true;
+    else if (args[i] === "--no-promote") noPromote = true;
     else if (args[i] === "--lighting-mood") lightingMood = String(args[++i] ?? "");
     else if (args[i] === "--finish-preset") finishPreset = String(args[++i] ?? "");
   }
@@ -135,6 +139,7 @@ export function parseRoomPromoteArgs(args: readonly string[]): {
     ...(seed === undefined ? {} : { seed }),
     outDir,
     noCache,
+    ...(noPromote ? { noPromote: true } : {}),
     ...(publicationRoot === undefined ? {} : { publicationRoot }),
     ...(lightingMood === undefined ? {} : { lightingMood }),
     ...(finishPreset === undefined ? {} : { finishPreset }),
@@ -155,7 +160,7 @@ export async function promoteRoom(args = process.argv.slice(2), dependencies: Pr
     process.stdout.write(`${ROOM_PROMOTE_HELP}\n`);
     return;
   }
-  const { environmentId, seed: requestedSeed, outDir, noCache, publicationRoot: cliPublicationRoot, lightingMood, finishPreset } = parseRoomPromoteArgs(args);
+  const { environmentId, seed: requestedSeed, outDir, noCache, noPromote, publicationRoot: cliPublicationRoot, lightingMood, finishPreset } = parseRoomPromoteArgs(args);
   const runChain = dependencies.runChain ?? runRoomChain;
   const repositoryRoot = path.resolve(dependencies.repositoryRoot ?? process.env["ROOM_PROMOTE_REPOSITORY_ROOT"] ?? process.cwd());
   const publicationTargetRoot = path.resolve(dependencies.publicationTargetRoot ?? cliPublicationRoot ?? process.env["ROOM_PROMOTE_PUBLICATION_ROOT"] ?? repositoryRoot);
@@ -176,22 +181,27 @@ export async function promoteRoom(args = process.argv.slice(2), dependencies: Pr
     ...(lightingMood === undefined ? {} : { lightingMood }),
     ...(finishPreset === undefined ? {} : { finishPreset }),
   });
-  const preservedShippedGlbContent = existsSync(glbTarget)
+  // G2-5d: --no-promote (saved-case builds) writes only under --out-dir: no
+  // runtime GLB/rig copies and no provenance publish. Evidence poses still
+  // land in the out dir, derived from the chain GLB itself.
+  const preservedShippedGlbContent = !noPromote && existsSync(glbTarget)
     && digest(chain.finalGlb) !== digest(glbTarget)
     && roomGlbContentEqual(chain.finalGlb, glbTarget);
-  if (!preservedShippedGlbContent) {
+  if (!noPromote && !preservedShippedGlbContent) {
     mkdirSync(path.dirname(glbTarget), { recursive: true });
     copyFileSync(chain.finalGlb, glbTarget);
   }
-  mkdirSync(path.dirname(rigTarget), { recursive: true });
-  copyFileSync(chain.rigJson, rigTarget);
+  if (!noPromote) {
+    mkdirSync(path.dirname(rigTarget), { recursive: true });
+    copyFileSync(chain.rigJson, rigTarget);
+  }
   const evidencePosesPath = path.join(outDir, "room-evidence-poses.json");
   const evidencePoses = await writeRoomEvidencePoses(
     preservedShippedGlbContent ? glbTarget : chain.finalGlb,
     recipe,
     evidencePosesPath,
   );
-  if (runtime.provenanceOut !== undefined && !preservedShippedGlbContent) {
+  if (!noPromote && runtime.provenanceOut !== undefined && !preservedShippedGlbContent) {
     execFileSync(process.execPath, [
       path.join(repositoryRoot, "node_modules", "tsx", "dist", "cli.mjs"),
       path.join(repositoryRoot, "tools/openclinxr/evidence/room-ward-finish-chain/ship-ward-provenance.ts"),
@@ -201,7 +211,7 @@ export async function promoteRoom(args = process.argv.slice(2), dependencies: Pr
       env: { ...process.env, SHIP_WARD_OUT: process.env["SHIP_WARD_OUT"] ?? provenanceOutAbs!, SHIP_WARD_SEED: String(seed), SHIP_WARD_CHAIN_OUT: path.dirname(chain.finalGlb), SHIP_WARD_SOURCE_ROOT: repositoryRoot, SHIP_WARD_PUBLICATION_ROOT: publicationTargetRoot },
     });
   }
-  const after = Object.fromEntries([runtime.glb, runtime.rig].map((file) => [file, digest(resolveTarget(file))]));
+  const after = Object.fromEntries([runtime.glb, runtime.rig].map((file) => [file, existsSync(resolveTarget(file)) ? digest(resolveTarget(file)) : null]));
   const changed = Object.keys(after).filter((file) => before[file] !== after[file]);
   process.stdout.write(`${JSON.stringify({
     environmentId,
