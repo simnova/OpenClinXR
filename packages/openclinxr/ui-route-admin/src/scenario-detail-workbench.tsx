@@ -541,6 +541,7 @@ export function ScenarioDetailWorkbenchUI({ xrBaseUrl }: { xrBaseUrl?: string | 
       <ScenarioReviewGatePanel
         scenario={scenario}
         assetsNotPrepared={assetsNotPrepared}
+        builtBundleLine={facultyCase === undefined ? undefined : facultyCase.builtBundleIdentity ? `Build being approved: ${facultyCase.builtBundleIdentity}` : "No complete build is built for this case yet, so approving now records only the case text and learners cannot play it."}
         xrBaseUrl={xrBaseUrl}
         {...(facultyCaseError !== undefined ? { decisionFormsDisabledReason: facultyCaseError.reason } : {})}
         submitScenarioReview={(input) => controlPlaneClient.submitScenarioReview(input)}

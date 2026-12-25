@@ -63,6 +63,12 @@ export type ScenarioReviewGatePanelProps = {
    */
   assetsNotPrepared?: boolean;
   /**
+   * P1: one line for the reviewer naming which verified build this
+   * approval will bind, or that none is built. Supplied by the page from
+   * the faculty case's server-resolved builtBundleIdentity.
+   */
+  builtBundleLine?: string | undefined;
+  /**
    * U10: room app address supplied by the app shell (apps/ui-admin reads
    * the setting). When faculty review is complete and the address is a
    * usable http/https address, the page links to the room where the case
@@ -178,6 +184,7 @@ export function ScenarioReviewGatePanel({
   onScenarioUpdated,
   decisionFormsDisabledReason,
   assetsNotPrepared,
+  builtBundleLine,
   xrBaseUrl,
 }: ScenarioReviewGatePanelProps): ReactElement {
   const [form, setForm] = useState<FormState>(emptyForm);
@@ -427,6 +434,9 @@ export function ScenarioReviewGatePanel({
       <Typography.Paragraph aria-label="Ready for learners to practice with">
         {facultyReviewStatusText}
       </Typography.Paragraph>
+      {builtBundleLine !== undefined ? (
+        <Typography.Paragraph type="secondary">{builtBundleLine}</Typography.Paragraph>
+      ) : null}
       {tryCaseInRoomUrl !== null ? (
         <Typography.Paragraph>
           <a href={tryCaseInRoomUrl} target="_blank" rel="noopener">

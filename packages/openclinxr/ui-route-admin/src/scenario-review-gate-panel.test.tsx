@@ -320,6 +320,19 @@ describe("ScenarioReviewGatePanel", () => {
     expect(screen.queryByRole("link", { name: "Try this case in the room" })).not.toBeInTheDocument();
   });
 
+  it("shows the one build line for the reviewer when the page supplies it (P1)", async () => {
+    const history = vi.fn(async () => []);
+    render(
+      <ScenarioReviewGatePanel
+        scenario={baseScenario}
+        builtBundleLine="Build being approved: abc123"
+        submitScenarioReview={vi.fn() as never}
+        listScenarioReviewDecisions={history as never}
+      />,
+    );
+    expect(await screen.findByText("Build being approved: abc123")).toBeInTheDocument();
+  });
+
   it("links to the room when review is complete even though the real assets are ready", async () => {
     const complete = {
       ...baseScenario,

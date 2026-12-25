@@ -341,6 +341,28 @@ async function tryResolve(
   return { resolved, bundle, text: loaded.text };
 }
 
+async function resolveCompleteWorkingBundle(args: {
+  scenario: Scenario;
+  runsDir?: string;
+}): Promise<{ identity: string; resolved: ResolvedParts; text: string; caseDir: string } | undefined> {
+  const runsDir = runsDirOf(args);
+  const caseDir = join(runsDir, args.scenario.scenarioId);
+  const bundlePath = join(caseDir, `bundle-v${args.scenario.version}.json`);
+  const current = await tryResolve(args.scenario, caseDir, caseDir, bundlePath);
+  if (current === undefined) return undefined;
+  const expectedIdentity = authoredScenarioContentIdentity(args.scenario);
+  if (current.bundle.identity !== expectedIdentity || !current.resolved.allOk) return undefined;
+  return { identity: current.resolved.bundleIdentity, resolved: current.resolved, text: current.text, caseDir };
+}
+
+/** Read-only: the identity of the complete working build, if one verifies. */
+export async function completeBundleIdentityForScenario(args: {
+  scenario: Scenario;
+  runsDir?: string;
+}): Promise<string | undefined> {
+  return (await resolveCompleteWorkingBundle(args))?.identity;
+}
+
 /**
  * Approval time: verify the working bundle for this exact case version end
  * to end and, only when it is complete, snapshot it under its identity.
@@ -351,21 +373,15 @@ export async function snapshotCompleteBundleForScenario(args: {
   scenario: Scenario;
   runsDir?: string;
 }): Promise<string | undefined> {
-  const runsDir = runsDirOf(args);
-  const caseDir = join(runsDir, args.scenario.scenarioId);
-  const bundlePath = join(caseDir, `bundle-v${args.scenario.version}.json`);
-  const current = await tryResolve(args.scenario, caseDir, caseDir, bundlePath);
-  if (current === undefined) return undefined;
-  const expectedIdentity = authoredScenarioContentIdentity(args.scenario);
-  if (current.bundle.identity !== expectedIdentity || !current.resolved.allOk) return undefined;
-  const identity = current.resolved.bundleIdentity;
+  const complete = await resolveCompleteWorkingBundle(args);
+  if (complete === undefined) return undefined;
   await snapshotBundle({
-    bundleText: current.text,
-    pinnedDir: join(caseDir, "approved-bundle", identity),
+    bundleText: complete.text,
+    pinnedDir: join(complete.caseDir, "approved-bundle", complete.identity),
     version: args.scenario.version,
-    files: snapshotFilesOf(current.resolved),
+    files: snapshotFilesOf(complete.resolved),
   });
-  return identity;
+  return complete.identity;
 }
 
 /** Play-time resolution. Never writes a snapshot. */

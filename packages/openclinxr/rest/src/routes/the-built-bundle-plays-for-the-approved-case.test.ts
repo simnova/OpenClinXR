@@ -342,6 +342,21 @@ describe("P1 built bundle play (server)", () => {
     expect(await glb.text()).toBe("PERSONBYTES");
   });
 
+  it("faculty case names the verified build being approved, or null when none is built", async () => {
+    const { fixture, sink, app } = setup();
+    const FACULTY_QUERY = `query FacultyScenarioCase($scenarioId: ID!, $version: Int!) { facultyScenarioCase(scenarioId: $scenarioId, version: $version) { scenarioId builtBundleIdentity } }`;
+    const before = await graphql(app, "FacultyScenarioCase", FACULTY_QUERY, { scenarioId: CASE_ID, version: 1 });
+    const beforeCase = (before.data?.["facultyScenarioCase"] ?? {}) as { builtBundleIdentity?: string | null };
+    expect(before.errors).toBeUndefined();
+    expect(beforeCase.builtBundleIdentity).toMatch(/^[a-f0-9]{64}$/);
+
+    rmSync(fixture.bundlePath);
+    const missing = await graphql(app, "FacultyScenarioCase", FACULTY_QUERY, { scenarioId: CASE_ID, version: 1 });
+    const missingCase = (missing.data?.["facultyScenarioCase"] ?? {}) as { builtBundleIdentity?: string | null };
+    expect(missingCase.builtBundleIdentity).toBeNull();
+    void sink;
+  });
+
   it("serves the approved bundle through fixed slots, hash-checked, with secrecy on every learner-reachable slot", async () => {
     const { fixture, sink, app } = setup();
     await approveFour(app);

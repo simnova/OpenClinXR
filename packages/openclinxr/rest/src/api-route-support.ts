@@ -85,6 +85,7 @@ import {
   readAssembledExamFacultyDisposition,
 } from "./routes/faculty-disposition-service/index.js";
 import { authoredScenarioContentIdentity, bindBuiltBundleIdentityToReviewDecision, bindScenarioReviewDecisionToAuthoredIdentity, persistAuthoredScenarioReviewPromotion } from "./scenario-review-promotion.js";
+import { completeBundleIdentityForScenario } from "./built-bundle-resolution.js";
 
 /** Route-level helpers shared by the per-domain route modules (composition-root migration). */
 
@@ -786,12 +787,14 @@ async function findCompleteScenarioForFacultyCase(
   return scenarioBank.find((candidate) => candidate.scenarioId === scenarioId && candidate.version === version);
 }
 
-function projectFacultyScenarioCase(scenario: Scenario) {
+async function projectFacultyScenarioCase(scenario: Scenario) {
   return {
     scenarioId: scenario.scenarioId,
     version: scenario.version,
     title: scenario.title,
     authoredContentIdentity: authoredScenarioContentIdentity(scenario),
+    // P1: which verified build an approval would bind (null = none built).
+    builtBundleIdentity: (await completeBundleIdentityForScenario({ scenario })) ?? null,
     clinicalObjectives: scenario.clinicalObjectives,
     equipment: [...(scenario.equipment ?? [])],
     actors: scenario.actors.map((actor) => ({
@@ -916,7 +919,7 @@ export function createAdminGraphqlRoot(
         .filter((decision) => decision.scenarioId === String(scenarioId) && decision.version === version),
     facultyScenarioCase: async ({ scenarioId, version }) => {
       const complete = await findCompleteScenarioForFacultyCase(persistence, String(scenarioId), version);
-      return complete === undefined ? null : projectFacultyScenarioCase(complete);
+      return complete === undefined ? null : await projectFacultyScenarioCase(complete);
     },
     reviewPacket: ({ stationRunId }) => runtime.reviewPacket(String(stationRunId)),
     clinicalEventReviewSummary: async ({ stationRunId }) =>

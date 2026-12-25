@@ -70,6 +70,13 @@ type FacultyScenarioCase {
   version: Int!
   title: String!
   authoredContentIdentity: String
+  """
+  Identity of the complete built bundle (patient, room and hair files)
+  currently verified for this exact case version, or null when no
+  complete build exists. An approval records this server-resolved
+  identity; there is no client-sent value.
+  """
+  builtBundleIdentity: String
   clinicalObjectives: [String!]!
   equipment: [String!]!
   actors: [FacultyActorCase!]!
