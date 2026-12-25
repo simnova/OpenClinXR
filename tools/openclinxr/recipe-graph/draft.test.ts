@@ -255,22 +255,53 @@ describe("draft candidates and answer contract (F2-2, F2-3)", () => {
     expect(byKey.has(`${PATIENT}/mpfb_bake/skin_tone`)).toBe(false);
     expect(byKey.get(`${PATIENT}/mpfb_bake/build`)?.choices).toEqual(["slender", "average", "athletic", "heavy"]);
     // Patient (female): everyday top or gown, trousers/dress, shoes — no scrubs, no male garments, no licence-refused cargo pants.
-    // J1-1/3: only "pass" rows of the garment table's fifth field are offered
-    // (production measure after the join: tucked tee passes on F41+M67, so it
-    // is offered again; boots/flats/cargo fail and never are).
+    // J1-1/3 + K4: only "pass" rows of the garment table's fifth field are
+    // offered (tucked tee passes; boots/cargo fail and never are; flats
+    // fail the K4 owner grade and never are; cloth shoes pass with the
+    // foot in the shoe and are the offered shoe).
     expect(byKey.get(`${PATIENT}/mpfb_bake/upper_mhclo`)?.choices).toEqual(["toigo_basic_tucked_t-shirt", "crudegown"]);
     expect(byKey.get(`${PATIENT}/mpfb_bake/lower_mhclo`)?.choices).toEqual(["punkduck_female_tight_jeans"]);
-    // J1-3: cloth shoes fail shoe clearance on production refits (F41 5.0% /
-    // M67 23.4% / F24 4.0% inside), so no shoe is offered at all.
-    expect(byKey.has(`${PATIENT}/mpfb_bake/shoe_mhclo`)).toBe(false);
-    // Nurse (male staff): scrubs only; scrub trousers pass the production
-    // measure now (F3c-4/J1-3), boots still fail shoe clearance.
+    expect(byKey.get(`${PATIENT}/mpfb_bake/shoe_mhclo`)?.choices).toEqual(["toigo_mj_cloth_shoes"]);
+    // Nurse (male staff): scrubs only; boots still fail shoe clearance,
+    // cloth shoes pass and are offered.
     expect(byKey.get(`${NURSE}/mpfb_bake/upper_mhclo`)?.choices).toEqual(["Scrub_Shirt"]);
     expect(byKey.get(`${NURSE}/mpfb_bake/lower_mhclo`)?.choices).toEqual(["Scrub_Pants"]);
-    expect(byKey.has(`${NURSE}/mpfb_bake/shoe_mhclo`)).toBe(false);
+    expect(byKey.get(`${NURSE}/mpfb_bake/shoe_mhclo`)?.choices).toEqual(["toigo_mj_cloth_shoes"]);
     // Room light mood and decorative finish.
     expect(byKey.get("room/room_chain/lightingMood")?.choices).toContain("evening_calm");
     expect(byKey.get("room/room_chain/finishPreset")?.choices).toContain("ward_photo");
+  });
+
+  it("K4: the AI draft cannot pick the hospital gown for a seated patient, and can for a lying one", () => {
+    const deps = {
+      garmentPathForToken: (token: string) => `/cache/garments/${token}.mhclo`,
+      garmentLicencePermitted: () => true,
+    };
+    const withGownChoice = (supportSurface: string) => {
+      const s = scenario();
+      const actors = s["actors"] as Array<Record<string, unknown>>;
+      (actors[0] as Record<string, unknown>)["placement"] = { supportSurface };
+      const graph = graphFor(s);
+      const upper = graph.nodes.find((n) => n.actorId === PATIENT && n.stepId === "mpfb_bake")!
+        .params.find((p) => p.dest === "upper_mhclo")!;
+      upper.choices = [...(upper.choices ?? []), "hospital_gown"];
+      return { s, graph };
+    };
+    // Seated on a chair: gown never a candidate, and a model answer
+    // naming it is refused whole.
+    const seatedCase = withGownChoice("chair");
+    const seatedCands = buildDraftCandidates(seatedCase.s, seatedCase.graph, deps);
+    const seatedUpper = seatedCands.find((c) => c.targetId === PATIENT && c.param === "upper_mhclo")!;
+    expect(seatedUpper.choices).not.toContain("hospital_gown");
+    expect(() => validateDraftAnswer(
+      { picks: [{ targetId: PATIENT, stepId: "mpfb_bake", param: "upper_mhclo", value: "hospital_gown" }] },
+      seatedCands,
+    )).toThrow(/outside the choices/);
+    // Lying on a stretcher: gown is a candidate the draft may pick.
+    const lyingCase = withGownChoice("stretcher");
+    const lyingCands = buildDraftCandidates(lyingCase.s, lyingCase.graph, deps);
+    const lyingUpper = lyingCands.find((c) => c.targetId === PATIENT && c.param === "upper_mhclo")!;
+    expect(lyingUpper.choices).toContain("hospital_gown");
   });
 
   it("F2b: the model instruction forbids deriving skin tone, build or hair from illness or role", () => {

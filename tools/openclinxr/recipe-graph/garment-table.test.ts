@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { garmentOfferable, garmentRowForToken, garmentTable } from "./garment-table.js";
+import { describeTool } from "./describe.js";
+import { garmentOfferable, garmentOfferableForActor, garmentRowForToken, garmentTable, hospitalGownRefusal } from "./garment-table.js";
+import { mpfbBakeStep } from "./steps/mpfb-bake.js";
 
 /**
  * J1-1: ONE status table. The fifth field of GARMENTS_BY_FILE is the only
@@ -55,7 +57,9 @@ describe("garment table (J1-1)", () => {
       "punkduck_male_classic_jeans.mhclo": "pass",
       "scrub_pants.mhclo": "pass",
       "culturalibre_male_boots.mhclo": "fail",
-      "toigo_flats.mhclo": "pass",
+      // K4 owner grade: flats FAIL (red lining through the upper, upper
+      // through the sole on F41, vamp crumples walking) -- withheld.
+      "toigo_flats.mhclo": "fail",
       "toigo_mj_cloth_shoes.mhclo": "pass",
     };
     const rows = garmentTable();
@@ -68,9 +72,55 @@ describe("garment table (J1-1)", () => {
   it("failed rows are not offerable (cargo trousers: sparse fit cannot cover the legs)", () => {
     expect(garmentRowForToken("cargo_pants")?.status).toBe("fail");
     expect(garmentOfferable("cargo_pants")).toBe(false);
-    // K1-2: flats and cloth shoes pass under the low-shoe rule and are offered.
-    expect(garmentOfferable("toigo_flats")).toBe(true);
+    // K4: flats fail the owner grade (lining/sole show-through, vamp
+    // crumple) and are never offered; cloth shoes pass and are offered.
+    expect(garmentRowForToken("toigo_flats")?.status).toBe("fail");
+    expect(garmentOfferable("toigo_flats")).toBe(false);
     expect(garmentOfferable("toigo_mj_cloth_shoes")).toBe(true);
     expect(garmentOfferable("culturalibre_male_boots")).toBe(false);
+  });
+
+  it("K4: the default shoe (SHOE_BY_REFERENCE None) is a passing shoe, never the flats", () => {
+    const desc = describeTool(mpfbBakeStep.tool);
+    const table = (desc.tables?.["SHOE_BY_REFERENCE"] ?? {}) as Record<string, unknown>;
+    const fallback = table["None"];
+    expect(fallback, "default shoe token").toBe("toigo_mj_cloth_shoes");
+    expect(garmentOfferable(String(fallback))).toBe(true);
+    expect(Object.values(table)).not.toContain("toigo_flats");
+  });
+
+  it("K4: poses tested are recorded beside the status in the one table", () => {
+    const gown = garmentRowForToken("hospital_gown")!;
+    expect(gown.posesTested).toContain("lying");
+    expect(gown.posesTested).toContain("seated");
+    expect(gown.posesTested).toContain("walking");
+    // The gown row states both K4 faults as the reason it is pose-gated.
+    expect(gown.offer).toContain("leg comes through the skirt");
+    expect(gown.offer).toContain("torn hem between the legs");
+    const flats = garmentRowForToken("toigo_flats")!;
+    expect(flats.posesTested).toContain("walking");
+    expect(flats.offer).toContain("red lining shows through the upper");
+    expect(flats.offer).toContain("vamp crumples");
+    const cloth = garmentRowForToken("toigo_mj_cloth_shoes")!;
+    expect(cloth.posesTested).toContain("walking");
+    // (a2) residuals are stated, not claimed 0.
+    expect(cloth.offer).toContain("not 0");
+  });
+
+  it("K4: gown gate -- lying patient offered, seated/standing patient refused in a plain sentence", () => {
+    const lying = { role: "patient", placement: { supportSurface: "stretcher" } };
+    expect(hospitalGownRefusal(lying)).toBeNull();
+    expect(garmentOfferableForActor("hospital_gown", lying)).toBe(true);
+    expect(hospitalGownRefusal({ role: "patient", placement: { supportSurface: "bed" } })).toBeNull();
+    expect(hospitalGownRefusal({ role: "patient", placement: { supportSurface: "exam_table" } })).toBeNull();
+    const chair = { role: "patient", placement: { supportSurface: "chair" } };
+    expect(hospitalGownRefusal(chair)).toContain("sits on a chair");
+    expect(garmentOfferableForActor("hospital_gown", chair)).toBe(false);
+    expect(hospitalGownRefusal({ role: "patient", placement: { supportSurface: "none" } })).toContain("not lying");
+    expect(hospitalGownRefusal({ role: "patient" })).toContain("not lying");
+    expect(garmentOfferableForActor("hospital_gown", { role: "nurse", placement: { supportSurface: "stretcher" } })).toBe(false);
+    // Non-gown garments are unaffected by the gate.
+    expect(garmentOfferableForActor("toigo_mj_cloth_shoes", chair)).toBe(true);
+    expect(garmentOfferableForActor("toigo_flats", lying)).toBe(false);
   });
 });

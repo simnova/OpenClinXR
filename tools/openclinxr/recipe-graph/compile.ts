@@ -32,7 +32,7 @@ import { globSync } from "tinyglobby";
 import { equipmentGeneratePayloadFromSpec } from "../factory/plan-equipment-would-invoke.js";
 import { describeTool, REPO } from "./describe.js";
 import { findFactoryPick, overrideObject, overrideValue, picksOf, resolveRecipeOverrides, scenarioIdentityOf } from "./factory-recipe.js";
-import { garmentRowForToken } from "./garment-table.js";
+import { garmentRowForToken, HOSPITAL_GOWN_TOKEN, hospitalGownRefusal, isHospitalGownToken } from "./garment-table.js";
 import type { FactoryRecipePick } from "@openclinxr/shared-schemas";
 import { annotateNodeStates, type Stamp } from "./node-state.js";
 import { annyGuideStep } from "./steps/anny-guide.js";
@@ -457,9 +457,30 @@ export function applyChoicesFrom(step: RecipeStepDef, params: RecipeParamView[])
  * table). Failed rows and lab coats ("worn over a scrub top") are never
  * offered as a top choice -- the recipe page reads these compiled choices.
  * A describe failure leaves choices untouched rather than failing compile.
+ *
+ * K4 gown pose gate: the hospital gown (pass lying/standing, fail seated/
+ * walking in its table row) has no .mhclo in the disk globs, so compile
+ * adds it to the upper choices only when this patient lies on a bed,
+ * stretcher or exam table (placement supportSurface), and never offers
+ * it otherwise. A recipe that asks for the gown for a patient who does
+ * not lie on a support -- including after the room/placement changed
+ * under an earlier choice -- is refused here with the table's plain
+ * sentence, never baked silently.
  */
-export function applyGarmentChoiceRules(step: RecipeStepDef, params: RecipeParamView[]): void {
+export function applyGarmentChoiceRules(
+  step: RecipeStepDef,
+  params: RecipeParamView[],
+  actor?: ActorRecord,
+  phenotype?: Record<string, unknown>,
+): void {
   if (step.stepId !== "mpfb_bake") return;
+  const upper = params.find((candidate) => candidate.dest === "upper_mhclo");
+  const gownRefusal = hospitalGownRefusal(actor);
+  const asksGown =
+    isHospitalGownToken(upper?.value) ||
+    (Array.isArray(phenotype?.["garmentLayers"]) &&
+      (phenotype["garmentLayers"] as unknown[]).some((layer) => isHospitalGownToken(layer)));
+  if (asksGown && gownRefusal !== null) fail(gownRefusal);
   for (const dest of ["upper_mhclo", "lower_mhclo", "shoe_mhclo"]) {
     const view = params.find((candidate) => candidate.dest === dest);
     if (view === undefined || !Array.isArray(view.choices)) continue;
@@ -469,11 +490,26 @@ export function applyGarmentChoiceRules(step: RecipeStepDef, params: RecipeParam
         if (typeof choice !== "string") return false;
         const row = garmentRowForToken(choice);
         if (row === undefined || !row.offerable) return false;
+        if (dest === "upper_mhclo" && isHospitalGownToken(choice) && gownRefusal !== null) return false;
         labels[choice] = row.plain;
         return true;
       });
       view.choices = kept;
       if (Object.keys(labels).length > 0) view.choiceLabels = labels;
+    } catch {
+      /* labels are presentation; the bake still refuses unknown garments */
+    }
+  }
+  // K4: offer the gown (no .mhclo on disk) only where it passes: patient
+  // lying. The row is the one garment table's pass row, labelled there.
+  if (upper !== undefined && Array.isArray(upper.choices) && gownRefusal === null
+    && actor?.role === "patient") {
+    try {
+      const row = garmentRowForToken(HOSPITAL_GOWN_TOKEN);
+      if (row?.offerable === true && !upper.choices.includes(HOSPITAL_GOWN_TOKEN)) {
+        upper.choices = [...upper.choices, HOSPITAL_GOWN_TOKEN];
+        upper.choiceLabels = { ...(upper.choiceLabels ?? {}), [HOSPITAL_GOWN_TOKEN]: row.plain };
+      }
     } catch {
       /* labels are presentation; the bake still refuses unknown garments */
     }
@@ -827,7 +863,7 @@ function buildRegistryNode(
   // G1: garment choices keep only fit-tested rows (labelled from the one
   // garment table); supplied-person rules remove stand-ins and validate
   // station hair values before the command is frozen.
-  applyGarmentChoiceRules(step, params);
+  applyGarmentChoiceRules(step, params, actor, phenotype);
   applySuppliedRules(ctx, step, actor, phenotype, params);
 
   const toolAbs = resolve(REPO, step.tool);

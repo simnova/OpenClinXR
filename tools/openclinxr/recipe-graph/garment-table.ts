@@ -32,6 +32,9 @@ export type GarmentRow = {
   status: GarmentStatus;
   /** True only for "pass" rows: the garment may be offered as a choice. */
   offerable: boolean;
+  /** Poses the row was tested in, parsed from the fifth field's
+   * "Poses tested: ..." sentence (K4); undefined when the row states none. */
+  posesTested?: string;
 };
 
 let cached: Map<string, GarmentRow> | undefined;
@@ -52,6 +55,7 @@ export function garmentTable(): ReadonlyMap<string, GarmentRow> {
     if (!Array.isArray(raw) || raw.length < 5) continue;
     const [library, slot, klass, plain, offer] = raw as [string, string, string, string, string];
     const status = garmentStatusOf(String(offer));
+    const poses = /poses tested:\s*([^.]+)\./i.exec(String(offer))?.[1]?.trim();
     const row: GarmentRow = {
       file,
       token: file.replace(/\.mhclo$/i, ""),
@@ -62,6 +66,7 @@ export function garmentTable(): ReadonlyMap<string, GarmentRow> {
       offer: String(offer),
       status,
       offerable: status === "pass",
+      ...(poses !== undefined && poses.length > 0 ? { posesTested: poses } : {}),
     };
     out.set(file.toLowerCase(), row);
   }
@@ -79,4 +84,56 @@ export function garmentRowForToken(token: string): GarmentRow | undefined {
 /** True when the token's garment-table row is a "pass" (offerable) row. */
 export function garmentOfferable(token: string): boolean {
   return garmentRowForToken(token)?.offerable === true;
+}
+
+/**
+ * K4 pose gate for the hospital gown (the ONE garment table row above
+ * records why): the gown passes lying and standing and fails seated
+ * (leg through the skirt) and walking (torn hem), so it is offered only
+ * when the patient LIES on a patient support. The support fact is the
+ * case's existing authored placement (`actor.placement.supportSurface`,
+ * schema in shared-schemas; the same supine set
+ * `postureForSupportSurface` in asset-registry maps to "supine":
+ * stretcher, bed, exam_table) -- no second room list is invented here.
+ */
+export const HOSPITAL_GOWN_TOKEN = "hospital_gown";
+
+const SUPINE_SUPPORTS = new Set(["stretcher", "bed", "exam_table"]);
+
+export function isHospitalGownToken(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  const base = value.split("/").filter((part) => part.length > 0).at(-1) ?? value;
+  return base.toLowerCase().replace(/\.mhclo$/i, "") === HOSPITAL_GOWN_TOKEN;
+}
+
+export type GownGateActor = {
+  role?: unknown;
+  placement?: unknown;
+};
+
+/** The plain refusal sentence for a gown ask that the pose gate refuses,
+ * or null when the gown may be offered to this actor (patient lying on
+ * a bed, stretcher or exam table). */
+export function hospitalGownRefusal(actor: GownGateActor | undefined): string | null {
+  const placement = actor?.placement !== null && typeof actor?.placement === "object"
+    ? (actor.placement as { supportSurface?: unknown })
+    : undefined;
+  const support = placement?.supportSurface;
+  const surface = typeof support === "string" ? support : undefined;
+  if (actor?.role === "patient" && surface !== undefined && SUPINE_SUPPORTS.has(surface)) return null;
+  if (surface === "chair") {
+    return "The hospital gown is only offered when the patient lies on a bed, stretcher or exam table. This patient sits on a chair, so the gown is not offered; choose another top.";
+  }
+  if (actor?.role !== "patient") {
+    return "The hospital gown is only offered for a patient lying on a bed, stretcher or exam table, so it is not offered here; choose another top.";
+  }
+  return "The hospital gown is only offered when the patient lies on a bed, stretcher or exam table. This patient is not lying on one (standing or walking), so the gown is not offered; choose another top.";
+}
+
+/** Offerable for this actor: the table row passes AND (for the gown)
+ * the pose gate allows this actor. */
+export function garmentOfferableForActor(token: string, actor: GownGateActor | undefined): boolean {
+  if (!garmentOfferable(token)) return false;
+  if (isHospitalGownToken(token)) return hospitalGownRefusal(actor) === null;
+  return true;
 }

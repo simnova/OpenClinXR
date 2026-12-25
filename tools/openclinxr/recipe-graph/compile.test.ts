@@ -663,10 +663,10 @@ describe("compileRecipeGraph supplied person (G1)", () => {
     expect(upper.choices ?? []).not.toContain("crudelabcoatopen");
     expect(upper.choiceLabels?.["crudegown"]).toBe("Long dress");
     const shoe = mpfb.params.find((p) => p.dest === "shoe_mhclo")!;
-    // K1-2: flats pass under the new low-shoe rule (no drawn skin inside the
-    // closed shoe; see the garment table row) and are offered again. Boots
-    // still fail their clearance and stay unoffered.
-    expect(shoe.choices ?? []).toContain("toigo_flats");
+    // K4 owner grade: flats FAIL (lining/sole show-through, vamp crumple)
+    // and are never offered; cloth shoes pass (feet in the shoes) and are
+    // offered. Boots still fail their clearance and stay unoffered.
+    expect(shoe.choices ?? []).not.toContain("toigo_flats");
     expect(shoe.choices ?? []).toContain("toigo_mj_cloth_shoes");
     expect(shoe.choices ?? []).not.toContain("culturalibre_male_boots");
     const lower = mpfb.params.find((p) => p.dest === "lower_mhclo")!;
@@ -694,6 +694,80 @@ describe("compileRecipeGraph supplied person (G1)", () => {
     const at = mpfb.command.indexOf("--actor-role");
     expect(at, "mpfb_bake command carries --actor-role").toBeGreaterThanOrEqual(0);
     expect(mpfb.command[at + 1]).toBe("physician");
+  });
+
+  it("K4 gown pose gate: lying offered, chair not offered, a gown ask for a seated/standing patient refused", { timeout: 120000 }, async () => {
+    const withPlacement = (supportSurface: string, picks: Array<Record<string, unknown>> = []) => {
+      const scenario = g1Scenario(picks);
+      const actor = (scenario["actors"] as Array<Record<string, unknown>>)[0] as Record<string, unknown>;
+      actor["placement"] = { supportSurface };
+      return scenario;
+    };
+    const upperOf = (graph: Awaited<ReturnType<typeof compileRecipeGraph>>) =>
+      graph.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "mpfb_bake")!
+        .params.find((p) => p.dest === "upper_mhclo")!;
+
+    // Lying on a stretcher: the gown is offered (labelled from the table).
+    const lying = await compileRecipeGraph(G1_ID, {
+      runDir: mkdtempSync(join(tmpdir(), "rg-k4-gown-lying-")),
+      scenario: withPlacement("stretcher"),
+    });
+    expect(upperOf(lying).choices ?? []).toContain("hospital_gown");
+    expect(upperOf(lying).choiceLabels?.["hospital_gown"]).toBe("Hospital gown");
+
+    // Seated on a chair: not in the choices.
+    const seated = await compileRecipeGraph(G1_ID, {
+      runDir: mkdtempSync(join(tmpdir(), "rg-k4-gown-chair-")),
+      scenario: withPlacement("chair"),
+    });
+    expect(upperOf(seated).choices ?? []).not.toContain("hospital_gown");
+
+    // A recipe asking for the gown while seated or standing (walking
+    // staging: supportSurface none) is refused with a plain sentence.
+    const gownPick = [{ targetId: G1_ACTOR, stepId: "mpfb_bake", param: "upper_mhclo", value: "hospital_gown", source: "person", kept: true }];
+    await expect(compileRecipeGraph(G1_ID, {
+      runDir: mkdtempSync(join(tmpdir(), "rg-k4-gown-chairpick-")),
+      scenario: withPlacement("chair", gownPick),
+    })).rejects.toThrow(/sits on a chair/);
+    await expect(compileRecipeGraph(G1_ID, {
+      runDir: mkdtempSync(join(tmpdir(), "rg-k4-gown-nonepick-")),
+      scenario: withPlacement("none", gownPick),
+    })).rejects.toThrow(/not lying on one/);
+
+    // The gown asked through the phenotype garmentLayers is refused too.
+    const layers = withPlacement("chair");
+    (((layers["actors"] as Array<Record<string, unknown>>)[0] as Record<string, unknown>)["phenotype"] as Record<string, unknown>)["garmentLayers"] = ["hospital_gown"];
+    await expect(compileRecipeGraph(G1_ID, {
+      runDir: mkdtempSync(join(tmpdir(), "rg-k4-gown-layers-")),
+      scenario: layers,
+    })).rejects.toThrow(/sits on a chair/);
+  });
+
+  it("K4: room changed after the gown was chosen refuses, never bakes silently", { timeout: 120000 }, async () => {
+    const gownPick = [{ targetId: G1_ACTOR, stepId: "mpfb_bake", param: "upper_mhclo", value: "hospital_gown", source: "person", kept: true }];
+    const before = g1Scenario(gownPick);
+    const actorBefore = (before["actors"] as Array<Record<string, unknown>>)[0] as Record<string, unknown>;
+    actorBefore["placement"] = { supportSurface: "stretcher" };
+    const ok = await compileRecipeGraph(G1_ID, {
+      runDir: mkdtempSync(join(tmpdir(), "rg-k4-gown-before-")),
+      scenario: before,
+    });
+    expect(upperOf2(ok)).toContain("hospital_gown");
+    function upperOf2(graph: Awaited<ReturnType<typeof compileRecipeGraph>>): string {
+      const v = graph.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "mpfb_bake")!
+        .params.find((p) => p.dest === "upper_mhclo")!.value;
+      return String(v);
+    }
+    // Room changed afterwards: a chair room (telehealth) with the patient
+    // seated on a chair. The earlier gown choice must refuse plainly.
+    const after = g1Scenario(gownPick);
+    const actorAfter = (after["actors"] as Array<Record<string, unknown>>)[0] as Record<string, unknown>;
+    actorAfter["placement"] = { supportSurface: "chair" };
+    (after["environment"] as Record<string, unknown>)["environmentId"] = "telehealth_home_visit_v1";
+    await expect(compileRecipeGraph(G1_ID, {
+      runDir: mkdtempSync(join(tmpdir(), "rg-k4-gown-after-")),
+      scenario: after,
+    })).rejects.toThrow(/sits on a chair/);
   });
 
   it("eye, bind-check and LOD step arguments on the saved-case route (G2-5g)", { timeout: 60000 }, async () => {
