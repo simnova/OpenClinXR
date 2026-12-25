@@ -295,7 +295,13 @@ def _boundary_loops(tris):
             continue
         a0, b0 = int(a0), int(b0)
         used.add(eid0)
-        loop, cur, prev_eid = [a0], b0, eid0
+        # K3 (reviews/K1 FIX 1): BOTH ends of the start edge belong to the
+        # ring. Starting from [a0] alone dropped b0 (the walk appended only
+        # each NEXT edge's far end), so every ring came back one vertex
+        # short and stitch_gown_loops left that vertex's two hem edges
+        # open -- a notch in the joined seam (measured on the synthetic
+        # stitch in k3/work/probe_before.py: loops 23/17 for 24/18 rings).
+        loop, cur, prev_eid = [a0, b0], b0, eid0
         while cur != a0:
             nxt_e = next(((e, o) for e, o in adj[cur] if e != prev_eid and e not in used), None)
             if nxt_e is None:

@@ -87,10 +87,55 @@ class DrapeTest(unittest.TestCase):
         self.assertTrue(np.array_equal(out2[around * 3], pos[around * 3]))
 
 
+def welded_single_edge_components(pos, tris):
+    """K3 (reviews/K1 FIX 1): boundary oracle INDEPENDENT of
+    hospital_gown._boundary_loops -- weld positions, count edges used by
+    exactly one triangle, group them into connected components. Returns
+    (single_edge_count, [component vertex lists]) in welded ids."""
+    pos = np.asarray(pos, float)
+    _, rep_first, wid = np.unique(np.round(pos / 1e-5).astype(np.int64), axis=0,
+                                   return_index=True, return_inverse=True)
+    wid = wid.ravel()
+    wtris = wid[np.asarray(tris)]
+    wtris = wtris[(wtris[:, 0] != wtris[:, 1]) & (wtris[:, 1] != wtris[:, 2]) & (wtris[:, 0] != wtris[:, 2])]
+    e = np.sort(np.concatenate([wtris[:, [0, 1]], wtris[:, [1, 2]], wtris[:, [2, 0]]]), axis=1)
+    uniq, counts = np.unique(e, axis=0, return_counts=True)
+    single = uniq[counts == 1]
+    adj = {}
+    for a, b in single:
+        adj.setdefault(int(a), []).append(int(b))
+        adj.setdefault(int(b), []).append(int(a))
+    seen, comps = set(), []
+    for s in adj:
+        if s in seen:
+            continue
+        stack, comp = [s], []
+        seen.add(s)
+        while stack:
+            v = stack.pop()
+            comp.append(v)
+            for o in adj[v]:
+                if o not in seen:
+                    seen.add(o)
+                    stack.append(o)
+        comps.append(comp)
+    rep_pos = pos[rep_first]
+    return int(len(single)), [rep_pos[c] for c in comps]
+
+
 class StitchTest(unittest.TestCase):
     """K1-1: stitching the top hem loop to the skirt top loop leaves ONE
     surface whose only boundary loops are the top's neck and the skirt's
     hem -- the joined hem loops are consumed, band faces outward."""
+
+    def test_boundary_walk_keeps_every_ring_vertex(self):
+        # K3: the walk used to drop the start edge's far vertex, so a
+        # 24-ring came back as 23. The walker itself is now pinned here;
+        # the stitch test below pins the joined mesh with an oracle that
+        # does not use the walker at all.
+        _, _, _, tris = tube(0.18, 0.95, 1.35, rings=5, around=24)
+        loops = hg._boundary_loops(tris)
+        self.assertEqual(sorted(len(x) for x in loops), [24, 24])
 
     def test_stitch_consumes_both_hem_loops(self):
         top_pos, _, _, top_tris = tube(0.18, 0.95, 1.35, rings=5, around=24)
@@ -101,9 +146,15 @@ class StitchTest(unittest.TestCase):
         pos, tris = hg.stitch_gown_loops(top_pos, top_tris, skirt_pos, skirt_tris, (0.0, 0.0))
         self.assertEqual(len(pos), len(top_pos) + len(skirt_pos))
         self.assertGreater(len(tris), len(top_tris) + len(skirt_tris), "stitch band missing")
-        loops = hg._boundary_loops(tris)
-        self.assertEqual(len(loops), 2, f"joined surface should keep only neck + skirt hem loops, got {len(loops)}")
-        cents = sorted(float(pos[lp][:, 1].mean()) for lp in loops)
+        # K3 oracle: edges used by exactly one triangle on the WELDED mesh,
+        # grouped without _boundary_loops. Only the neck (top ring) and the
+        # skirt hem (bottom ring) may be open; the dropped-vertex notch the
+        # old walker left at the seam shows up here as extra components.
+        n_single, comps = welded_single_edge_components(pos, tris)
+        self.assertEqual(len(comps), 2,
+                         f"joined surface should keep only neck + skirt hem open, got {len(comps)} components "
+                         f"({[len(c) for c in comps]} verts, {n_single} single edges)")
+        cents = sorted(float(c[:, 1].mean()) for c in comps)
         self.assertAlmostEqual(cents[0], 0.45, places=6)   # skirt hem
         self.assertAlmostEqual(cents[1], 1.35, places=6)   # top neck ring
         # every triangle faces outward (normal dot radial > 0) -- one surface, no flap
