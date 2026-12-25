@@ -516,7 +516,9 @@ export class RunManager {
           nr.status = "reused";
           nr.exitCode = 0;
           nr.endedAt = new Date().toISOString();
-          nr.seconds = 0;
+          // G2-5a: keep the last real build seconds so the page's expected
+          // minutes survive a reused run (persistStamp writes these back).
+          nr.seconds = stamp.seconds ?? 0;
           nr.outputHashes = stamp.outputHashes;
           const logFile = runLogPath(record.runDir, record.runId, nr.nodeId);
           await mkdir(dirname(logFile), { recursive: true });

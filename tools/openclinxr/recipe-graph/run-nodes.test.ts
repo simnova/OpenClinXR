@@ -261,9 +261,14 @@ describe("run-nodes G1 reuse by input/output hash", () => {
     await waitFor(first, "reuse", r1.runId);
     expect(first.getRun("reuse", r1.runId)?.status).toBe("ok");
     expect(first.getRun("reuse", r1.runId)?.nodes[0]?.status).toBe("ok");
-    const stamp = JSON.parse(readFileSync(stampPath, "utf8")) as { inputHashes?: Record<string, string>; outputHashes?: Record<string, string> };
+    const stamp = JSON.parse(readFileSync(stampPath, "utf8")) as { inputHashes?: Record<string, string>; outputHashes?: Record<string, string>; seconds?: number };
     expect(stamp.inputHashes?.[input]).toHaveLength(64);
     expect(stamp.outputHashes?.[out]).toHaveLength(64);
+    // Seed the stamp with a known long-bake duration (a fast stand-in node
+    // can round to 0.0s): reuse must carry exactly this value forward.
+    const seeded = { ...stamp, seconds: 123.4 };
+    writeFileSync(stampPath, `${JSON.stringify(seeded, null, 2)}\n`);
+    const firstSeconds = seeded.seconds;
 
     // Same command + same input file bytes: reused, not spawned (the
     // output would be rewritten with the same bytes either way, so prove
@@ -273,7 +278,12 @@ describe("run-nodes G1 reuse by input/output hash", () => {
     await waitFor(second, "reuse", r2.runId);
     expect(second.getRun("reuse", r2.runId)?.status).toBe("ok");
     expect(second.getRun("reuse", r2.runId)?.nodes[0]?.status).toBe("reused");
-    expect(JSON.parse(readFileSync(stampPath, "utf8")).reused).toBe(true);
+    const reusedStamp = JSON.parse(readFileSync(stampPath, "utf8")) as { reused?: boolean; seconds?: number };
+    expect(reusedStamp.reused).toBe(true);
+    // G2-5a: reuse keeps the last real build seconds ("About N minutes last
+    // time" must survive a reused run), in the record and on disk.
+    expect(second.getRun("reuse", r2.runId)?.nodes[0]?.seconds).toBe(firstSeconds);
+    expect(reusedStamp.seconds).toBe(firstSeconds);
 
     // Changed input bytes: hash differs, the node runs again.
     writeFileSync(input, "v2");
