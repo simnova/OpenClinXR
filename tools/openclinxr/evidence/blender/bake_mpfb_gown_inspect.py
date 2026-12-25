@@ -327,14 +327,14 @@ def gown_ring_anchor_ys(anatomy):
     ]
 
 
-def sleeve_axis_points(shoulder, elbow):
-    """Short-sleeve stations along the shoulder->elbow axis: the first station
-    sits ON the shoulder point (proximal upperarm centroid, inside the torso
-    tube wall), so the sleeve emerges through the torso wall with no bridge
-    band; the last at 55% to the elbow (a short exam sleeve)."""
+def sleeve_axis_points(shoulder, elbow, t0=0.0):
+    """Short-sleeve stations along the shoulder->elbow axis from t0 (where the
+    arm exits the torso tube, minus a small inboard margin) to 55% of the way
+    to the elbow (a short exam sleeve), six stations."""
+    ts = [t0 + (0.55 - t0) * k / 5 for k in range(6)]
     return [
         (t, tuple(shoulder[i] + t * (elbow[i] - shoulder[i]) for i in range(3)))
-        for t in (0.0, 0.11, 0.22, 0.33, 0.44, 0.55)
+        for t in ts
     ]
 
 
@@ -573,7 +573,46 @@ def _replace_with_clean_clinical_gown(garment, body_copy, armature):
         if _an <= 0:
             raise RuntimeError(f"gown sleeve axis degenerate for {_side_name}")
         _axis = tuple(c / _an for c in _axis)
-        _stations = sleeve_axis_points(_S, _E)
+        # F3c-1 attempt B: start the sleeve where the arm axis EXITS the torso
+        # tube (attempt A started on the shoulder point: its proximal ring
+        # spanned the torso side below the shoulder, weighted pure-arm over
+        # torso-weighted body -- bind c p95 33 mm pre-refit). Exit = first t
+        # whose axis point lies outside the fitted torso ellipse at its height
+        # (3 consecutive samples), minus a 0.05 inboard margin.
+        def _inside_torso(_p):
+            _y = float(_p[1])
+            _fx = _fy = None
+            for _row in fitted:
+                if _row[0] <= _y:
+                    _fx = _row
+                if _fy is None and _row[0] >= _y:
+                    _fy = _row
+            if _fx is None or _fy is None:
+                return False
+            _span = max(1e-9, _fy[0] - _fx[0])
+            _tt = min(1.0, max(0.0, (_y - _fx[0]) / _span)) if _fy[0] > _fx[0] else 0.0
+            _cx = _fx[1] + (_fy[1] - _fx[1]) * _tt
+            _cz = _fx[2] + (_fy[2] - _fx[2]) * _tt
+            _rx = _fx[3] + (_fy[3] - _fx[3]) * _tt
+            _rz = _fx[4] + (_fy[4] - _fx[4]) * _tt
+            return ((float(_p[0]) - _cx) / _rx) ** 2 + ((float(_p[2]) - _cz) / _rz) ** 2 <= 1.0
+
+        _t_cross = 0.55
+        _run = 0
+        _t = 0.0
+        while _t <= 0.80:
+            _p = tuple(float(_S[i]) + _t * (float(_E[i]) - float(_S[i])) for i in range(3))
+            if not _inside_torso(_p):
+                _run += 1
+                if _run >= 3:
+                    _t_cross = _t - 0.02 * 2
+                    break
+            else:
+                _run = 0
+            _t += 0.02
+        _t0 = max(0.0, min(0.45, _t_cross - 0.12))
+        print(f"SLEEVE_EXIT {_side_name} tCross={_t_cross:.3f} t0={_t0:.3f}")
+        _stations = sleeve_axis_points(_S, _E, _t0)
         _fits = []
         for _t, _centre in _stations:
             _band = [v.co for v in arm_sources
@@ -592,6 +631,7 @@ def _replace_with_clean_clinical_gown(garment, body_copy, armature):
             _win = [_fits[j] for j in range(max(0, _i - 1), min(len(_fits), _i + 2))]
             _smooth.append((sum(g[0] for g in _win) / len(_win),
                             sum(g[1] for g in _win) / len(_win), _f[2], _f[3], _f[4]))
+
         print(f"SLEEVE_AXIS {_side_name} shoulder={tuple(round(c, 4) for c in _S)} "
               f"elbow={tuple(round(c, 4) for c in _E)} "
               f"radii={[(round(g[0], 4), round(g[1], 4)) for g in _smooth]}")
@@ -659,6 +699,15 @@ def _replace_with_clean_clinical_gown(garment, body_copy, armature):
             tree.insert(vertex.co, index)
         tree.balance()
         trees.append(tree)
+    # F3c-1 attempt B: sleeve verts take the FULL weights of the nearest body
+    # vertex (the surface they actually cover -- deltoid/armpit mixes included),
+    # not the nearest arm-source's arm-only set. A sleeve vert weighted pure
+    # upperarm over spine-weighted armpit body tears away from that body under
+    # the shoulder pose (attempt A: 25-38 mm at the proximal ring).
+    _body_tree = KDTree(len(body_copy.data.vertices))
+    for _bi, _bv in enumerate(body_copy.data.vertices):
+        _body_tree.insert(_bv.co, _bi)
+    _body_tree.balance()
     skin_rows = {}
     for index, vertex in enumerate(mesh.vertices):
         # F3c-1: no bridge/patch vertices exist any more -- torso verts take
@@ -668,10 +717,19 @@ def _replace_with_clean_clinical_gown(garment, body_copy, armature):
         # measured moving 10.8 mm at the shoulder on F24.
         sleeve = index >= torso_vertex_count
         shoulder = not sleeve and shoulder_cap(vertex.co)
-        source_index = 2 if shoulder else int(sleeve)
-        sources = (torso_sources, arm_sources, shoulder_sources)[source_index]
-        _, nearest_index, _ = trees[source_index].find(vertex.co)
-        weights = sorted(anatomical_weights(sources[nearest_index], sleeve, shoulder), key=lambda row: -row[1])[:4]
+        if sleeve:
+            _, _nb, _ = _body_tree.find(vertex.co)
+            _src = body_copy.data.vertices[_nb]
+            _all = [(group_names[e.group], float(e.weight)) for e in _src.groups
+                    if e.group in group_names and float(e.weight) > 1e-6]
+            if not _all:
+                raise RuntimeError(f"gown sleeve vertex {index} has no body weight source")
+            weights = sorted(_all, key=lambda row: -row[1])[:4]
+        else:
+            source_index = 2 if shoulder else 0
+            sources = (torso_sources, arm_sources, shoulder_sources)[source_index]
+            _, nearest_index, _ = trees[source_index].find(vertex.co)
+            weights = sorted(anatomical_weights(sources[nearest_index], sleeve, shoulder), key=lambda row: -row[1])[:4]
         total = sum(weight for _, weight in weights)
         if total <= 0:
             raise RuntimeError(f"gown vertex {index} has no anatomical weight")
