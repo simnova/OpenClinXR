@@ -99,6 +99,27 @@ def boundary_edge_count(verts, faces) -> int:
     return sum(1 for c in edge_count.values() if c == 1)
 
 
+def median_longest_edge(verts, faces) -> float:
+    """Median longest triangle edge (metres) of a mesh.
+
+    F3c-6 sparse-fit discriminator: a trouser whose facets are longer than
+    the leg can bend around leaves skin between facets (the documented
+    392-tri cargo defect, #220). Measured on production fits (store f3c):
+    cargo median longest edge 104 mm; every covering library lower
+    (wool/scrub/tight/classic/straight/bootcut/mindfront/elvs) <= 44 mm."""
+    v = np.asarray(verts, dtype=float)
+    f = np.asarray(faces)
+    if len(f) == 0:
+        return 0.0
+    tri = v[f]
+    e = np.stack([
+        np.linalg.norm(tri[:, 0] - tri[:, 1], axis=1),
+        np.linalg.norm(tri[:, 1] - tri[:, 2], axis=1),
+        np.linalg.norm(tri[:, 2] - tri[:, 0], axis=1),
+    ], axis=1)
+    return float(np.median(e.max(axis=1)))
+
+
 def boundary_interior_count(verts, faces, band_lo, band_hi, height_axis=2, rim_m=0.05) -> int:
     """Boundary edges whose midpoint height lies strictly inside the band.
 

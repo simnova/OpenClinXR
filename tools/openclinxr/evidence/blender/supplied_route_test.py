@@ -412,8 +412,8 @@ class GownAnatomyTest(unittest.TestCase):
 
 
 class LowerCoverMeshRuleTest(unittest.TestCase):
-    """F3c-6: a library lower is kept by what its MESH does (boundary edges only
-    at the waist/ankle openings), never by a name list."""
+    """F3c-6: a library lower is kept by what its MESH does (coverage verdict
+    + facet size), never by a name list."""
 
     def test_opening_only_boundary_is_not_interior(self):
         sys.path.insert(0, str(MAKECLOTHES))
@@ -434,6 +434,18 @@ class LowerCoverMeshRuleTest(unittest.TestCase):
         # knock out one mid-leg quad pair: interior boundary edges appear
         holed = [f for i, f in enumerate(faces) if i not in (16, 17)]
         self.assertGreater(gc.boundary_interior_count(verts, holed, 0.10, 0.90, height_axis=2), 0)
+
+    def test_median_longest_edge_separates_sparse_from_covering(self):
+        # F3c-6 gate metric: cargo fitted median ~104mm (sparse), covering
+        # library lowers <=44mm (measured store f3c diagnostics).
+        sys.path.insert(0, str(MAKECLOTHES))
+        import garment_coverage as gc
+        dense = ([(0, 0, 0), (0.02, 0, 0), (0, 0.02, 0), (0.02, 0.02, 0)],
+                 [(0, 1, 2), (1, 3, 2)])
+        self.assertAlmostEqual(gc.median_longest_edge(*dense), 0.0283, places=4)
+        sparse = ([(0, 0, 0), (0.10, 0, 0), (0, 0.10, 0), (0.10, 0.10, 0)],
+                  [(0, 1, 2), (1, 3, 2)])
+        self.assertGreater(gc.median_longest_edge(*sparse), 0.060)
 
 
 if __name__ == "__main__":

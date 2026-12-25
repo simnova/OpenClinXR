@@ -9892,6 +9892,7 @@ def main():
         build_cover_shell,
         cloth_outward_offset,
         coverage_report,
+        median_longest_edge,
     )
     from garment_ops import _LIMB_BONE_RE, _bone_dominant_vertex_indices  # noqa: E402
 
@@ -9918,20 +9919,29 @@ def main():
             height_axis=2,
         )
         # F3c-6: the keep/shell decision is a rule on the MESH, never a name
-        # list. A real trouser's boundary edges are its waist + ankle OPENINGS
-        # (within a rim of the band ends); the sparse 392-tri cargo fit has
-        # boundary edges from holes through the leg band itself. The old
-        # _COVERING_LIBRARY_LOWER name set lacked male_trouser/trousers_1/2,
-        # so those library lowers were deleted and replaced by a body shell
-        # keeping the garment's name (proof bake: store f3c/p6proof).
+        # list. Keep the fitted library mesh when coverage_report's verdict
+        # covers (raycast coverage + adherence on this mesh) AND the facets
+        # are fine enough to follow the leg: median longest edge <= 60 mm
+        # (chord deviation ~6 mm at a 70 mm thigh radius, inside the 15 mm
+        # standoff). The sparse 392-tri cargo fit measures ~104 mm median
+        # edge (skin between facets, #220) despite a permissive-tolerance
+        # coverage pass; every covering library lower measures <= 44 mm
+        # (store f3c diagnostics). The old _COVERING_LIBRARY_LOWER name set
+        # lacked male_trouser/trousers_1/2, so those library lowers were
+        # deleted and replaced by a body shell keeping the garment's name
+        # (proof bake: store f3c/p6proof). Boundary-interior count is
+        # logged as a diagnostic only: dense fits carry many small interior
+        # boundary edges (fit deletions) while covering.
         _boundary_interior = boundary_interior_count(
             pants_v, pants_f, ankle_z, hem_z, height_axis=2)
+        _median_edge_mm = median_longest_edge(pants_v, pants_f) * 1000.0
         print(f"LOWER_COVER_MESH verdict={lower_rep['verdict']} "
               f"boundaryEdges={lower_rep['garmentBoundaryEdges']} "
-              f"boundaryInterior={_boundary_interior} lib={_lower_lib_name}")
+              f"boundaryInterior={_boundary_interior} "
+              f"medianEdgeMm={_median_edge_mm:.1f} lib={_lower_lib_name}")
         _sparse_open_shell = (
             lower_rep["verdict"] == "does_not_cover"
-            or _boundary_interior > 0
+            or _median_edge_mm > 60.0
         )
         if _sparse_open_shell:
             if _SUPPLIED_PHENOTYPE is not None:
@@ -9942,7 +9952,7 @@ def main():
                     "refusing: lower garment "
                     f"{_lower_lib_name} cannot cover the legs on the supplied route "
                     f"(verdict={lower_rep.get('verdict')!r} "
-                    f"boundaryInteriorEdges={_boundary_interior} "
+                    f"medianEdgeMm={_median_edge_mm:.1f} "
                     f"boundaryEdges={lower_rep.get('garmentBoundaryEdges')}); "
                     "no body-derived shell may carry a library garment's name here "
                     "-- choose a covering lower garment")
