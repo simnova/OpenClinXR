@@ -214,7 +214,7 @@ async function browserHeadStillOnce(glb: string, outPath: string): Promise<void>
   await writeFile(indexPath, `${JSON.stringify(merged, null, 2)}\n`);
   let browser: { close: () => Promise<void> } | undefined;
   try {
-    const { chromium } = (await import("../evidence/lib/slotted-playwright.js")) as {
+    const { chromium } = (await import("../evidence/lib/slotted-playwright.js")) as unknown as {
       chromium: { launch: (opts: { headless: boolean }) => Promise<never> };
     };
     const server = await ensureUiXrDevServer();
