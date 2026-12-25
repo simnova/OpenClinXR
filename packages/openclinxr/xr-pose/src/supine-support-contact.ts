@@ -142,7 +142,15 @@ export type SupineSupportRegionMetric = {
 
 const STRETCHER_HALF_WIDTH_METERS = 0.45;
 
-/** Rail inner faces of the measured bank stretcher GLB, from its deck centre (surface-sampled; rail tops at y~0.86 over the 0.725 m deck). */
+/**
+ * Rail inner faces of the measured bank stretcher GLB, from its deck centre.
+ * Derivation (P3, pinned by the-built-stretcher-keeps-both-arms-inside-the-rails.test.ts):
+ * stretcher-sketchfab-ccby.glb vertices above deck+0.05 m (deck 0.725 m,
+ * rail tops y~0.86) within the central 1.7 m of length start at
+ * |width-centre| 0.331 m; this constant rounds that measurement down to
+ * 0.33 m. The test re-measures the GLB and fails if the constant drifts
+ * more than 2 mm below (or above) the measured value.
+ */
 export const BUILT_STRETCHER_RAIL_INNER_HALF_WIDTH_METERS = 0.33;
 
 /** Mattress half-width of the same GLB (outer bounds 0.72 m across). */
