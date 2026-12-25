@@ -84,7 +84,7 @@ import {
   facultyDispositionStores,
   readAssembledExamFacultyDisposition,
 } from "./routes/faculty-disposition-service/index.js";
-import { authoredScenarioContentIdentity, bindScenarioReviewDecisionToAuthoredIdentity, persistAuthoredScenarioReviewPromotion } from "./scenario-review-promotion.js";
+import { authoredScenarioContentIdentity, bindBuiltBundleIdentityToReviewDecision, bindScenarioReviewDecisionToAuthoredIdentity, persistAuthoredScenarioReviewPromotion } from "./scenario-review-promotion.js";
 
 /** Route-level helpers shared by the per-domain route modules (composition-root migration). */
 
@@ -949,6 +949,8 @@ export function createAdminGraphqlRoot(
       validateScenarioReviewDecisionInput(input);
 
       const reviewDecision = await bindScenarioReviewDecisionToAuthoredIdentity(toApiScenarioReviewDecisionRecord(input, reviewGate), scenario, persistence);
+      // P1: the server resolves and snapshots the built bundle at approval.
+      await bindBuiltBundleIdentityToReviewDecision(reviewDecision, persistence);
       const nextScenario = applyScenarioReviewDecision(scenario, reviewDecision);
       await persistence.saveScenarioReviewDecision?.(reviewDecision);
       const persisted = await persistAuthoredScenarioReviewPromotion(persistence, nextScenario);

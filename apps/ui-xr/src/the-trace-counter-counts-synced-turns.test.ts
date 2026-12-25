@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 // by source, the label math by the real module, the live path by the real sync client.
 const SRC = fileURLToPath(new URL(".", import.meta.url));
 const MAIN = readFileSync(`${SRC}main.ts`, "utf8");
-const MAIN_LINES_AT_BASE = 4776;
+const MAIN_LINES_AT_BASE = 4719;
 const SYNC = "?encounterSync=ws://127.0.0.1:9";
 const flush = async (): Promise<void> => { for (let i = 0; i < 12; i += 1) await Promise.resolve(); };
 
@@ -89,7 +89,7 @@ describe("the trace counter counts synced turns (B')", () => {
     expect(own).toHaveLength(1);
   });
 
-  it("main.ts is 4776 lines (4695 base; U7 2026-12-19 -2: scenario/station/bundle choosing and station-context DOM apply moved to xr-scene explicit-learner-case, explicit-case wiring added; U7b 2026-12-19 +8: effective bundleMismatch fact, loading text, authored tags/labels/answers and slot-name wiring, behaviour in xr-scene; U7b manifest-evidence override +2; F4 2026-12-25 +73: built-bundle play wiring, behaviour in xr-scene/rest)", () => {
+  it("main.ts is 4719 lines (4695 base; U7 2026-12-19 -2: scenario/station/bundle choosing and station-context DOM apply moved to xr-scene explicit-learner-case, explicit-case wiring added; U7b 2026-12-19 +8: effective bundleMismatch fact, loading text, authored tags/labels/answers and slot-name wiring, behaviour in xr-scene; U7b manifest-evidence override +2; F4 2026-12-25 +73: built-bundle play wiring, behaviour in xr-scene/rest; P1 2026-12-25 -57: F4 wiring moved into xr-scene builtBundlePlay (one entry), main.ts keeps boot-deps/refused-return/tick-guard/adapter lines only)", () => {
     expect(MAIN.split("\n").length - (MAIN.endsWith("\n") ? 1 : 0)).toBe(MAIN_LINES_AT_BASE);
   });
 });

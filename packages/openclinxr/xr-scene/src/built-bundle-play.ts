@@ -21,6 +21,8 @@ import type {
   LearnerRuntimeAssetBundle,
 } from "@openclinxr/asset-registry/runtime-bundles";
 import type { EncounterRuntimeSceneManifest } from "@openclinxr/asset-registry/runtime-bundles";
+import type { Object3D } from "three";
+import { loadBundleStrandHair, type LoadBundleStrandHairOptions } from "./strand-hair/load-bundle-strand-hair.js";
 
 export type BuiltBundleActorManifest = {
   actorId: string;
@@ -29,7 +31,6 @@ export type BuiltBundleActorManifest = {
   lodCatalog?: string | undefined;
   hairIndex?: string | undefined;
   hairGroom?: string | undefined;
-  hairManifest?: string | undefined;
   sha256?: { glb?: string | undefined } | undefined;
 };
 
@@ -57,7 +58,7 @@ export type BuiltBundleManifestBody =
 
 export type BuiltBundlePlay =
   | { kind: "shipped" }
-  | { kind: "refused"; reason: string; message: string }
+  | { kind: "refused"; reason: string; message: string; preview?: boolean | undefined }
   | {
       kind: "built";
       bundleIdentity: string;
@@ -69,7 +70,6 @@ export type BuiltBundlePlay =
         lodCatalog?: string | undefined;
         hairIndex?: string | undefined;
         hairGroom?: string | undefined;
-        hairManifest?: string | undefined;
         glbSha256?: string | undefined;
       }>;
       room: { glb: string; rig?: string | undefined };
@@ -78,6 +78,12 @@ export type BuiltBundlePlay =
 
 const REFUSAL_FALLBACK =
   "This case has no built patient and room yet. Build the patient and room, then it can be played.";
+
+/** The only words a learner ever sees for a refused built case (P1 point 3). */
+export const LEARNER_REFUSAL_MESSAGE = "This case is not ready yet. Ask your faculty.";
+const PRECISE_DAMAGED_MESSAGE = "A built file for this case is damaged or missing. Build the patient and room again.";
+/** Measured deck top of the bank stretcher GLB (stretcher-sketchfab-ccby provenance: deck 0.725 m). */
+const BUILT_STRETCHER_DECK_TOP_M = 0.725;
 
 function absolutize(url: string, apiBaseUrl: string): string {
   if (/^https?:\/\//u.test(url)) return url;
@@ -115,6 +121,9 @@ export function resolveBuiltBundlePlay(
       kind: "refused",
       reason: typeof body["reason"] === "string" ? body["reason"] : "missing_bundle",
       message,
+      // Only a server `refused_preview` answer honours the faculty flag;
+      // a learner 409 body folded above stays a learner refusal.
+      preview: body["play"] === "refused_preview",
     };
   }
   if (body["play"] !== "built" || !Array.isArray(body["actors"]) || typeof body["bundleIdentity"] !== "string") {
@@ -131,7 +140,6 @@ export function resolveBuiltBundlePlay(
       ...(typeof a["lodCatalog"] === "string" ? { lodCatalog: absolutize(a["lodCatalog"], input.apiBaseUrl) } : {}),
       ...(typeof a["hairIndex"] === "string" ? { hairIndex: absolutize(a["hairIndex"], input.apiBaseUrl) } : {}),
       ...(typeof a["hairGroom"] === "string" ? { hairGroom: absolutize(a["hairGroom"], input.apiBaseUrl) } : {}),
-      ...(typeof a["hairManifest"] === "string" ? { hairManifest: absolutize(a["hairManifest"], input.apiBaseUrl) } : {}),
       ...(isRecord(a["sha256"]) && typeof a["sha256"]["glb"] === "string" ? { glbSha256: a["sha256"]["glb"] } : {}),
     }));
   const room = isRecord(body["room"]) && typeof body["room"]["glb"] === "string" ? body["room"] : null;
@@ -177,17 +185,38 @@ export async function fetchBuiltBundlePlay(input: {
   }
 }
 
-/** Paint a refused bundle's plain message into the room page (F4). */
-export function paintBuiltBundleRefusal(
+/**
+ * The refused screen (P1 point 3). Learners see the case title and the one
+ * generic message — stage, clock, trace panel, patient note and Enter VR
+ * are hidden and trace buttons cleared, so the start never happened.
+ * Faculty preview keeps the room and shows the precise message.
+ */
+export function paintRefusedScreen(
   documentRef: Document,
-  message: string,
-  learner: boolean,
+  input: { title: string; message: string; learner: boolean },
 ): void {
+  const titleEl = documentRef.querySelector<HTMLElement>("header h1");
+  if (titleEl && input.title.length > 0) titleEl.textContent = input.title;
+  const shown = input.learner ? LEARNER_REFUSAL_MESSAGE : input.message;
   const messageEl = documentRef.querySelector<HTMLElement>("#explicit-case-message");
-  if (messageEl) messageEl.textContent = message;
-  if (learner) {
-    const dialogueEl = documentRef.querySelector<HTMLElement>("#dialogue-line");
-    if (dialogueEl) dialogueEl.textContent = message;
+  if (messageEl) messageEl.textContent = shown;
+  const dialogueEl = documentRef.querySelector<HTMLElement>("#dialogue-line");
+  if (dialogueEl) dialogueEl.textContent = shown;
+  if (!input.learner) return;
+  for (const sel of [".stage", "#station-canvas", ".timer-row", ".ehr-panel", ".dialogue-panel", ".trace-panel", ".exam-flow-panel", ".evidence-panel", ".runtime-posture-panel"]) {
+    for (const el of documentRef.querySelectorAll<HTMLElement>(sel)) el.hidden = true;
+  }
+  const traceActions = documentRef.querySelector<HTMLElement>("#trace-actions");
+  if (traceActions) traceActions.innerHTML = "";
+  const note = documentRef.querySelector<HTMLTextAreaElement>("#patient-note-text");
+  if (note) {
+    note.hidden = true;
+    note.disabled = true;
+  }
+  const enterXr = documentRef.querySelector<HTMLButtonElement>("#enter-xr-button");
+  if (enterXr) {
+    enterXr.hidden = true;
+    enterXr.disabled = true;
   }
 }
 
@@ -361,3 +390,172 @@ export function synthesizeLearnerBundleFromBuiltBundle(
     identityScope: "learner_runtime_opaque_bundle",
   };
 }
+
+export type BuiltBundleInitializeDeps = {
+  apiBaseUrl: string;
+  scenarioId: string;
+  facultyPreview: boolean;
+  authored: () => boolean;
+  title: () => string | undefined;
+  scenario: () => { environment?: { environmentId?: string | undefined; name?: string | undefined } | undefined } | undefined;
+  view: () => {
+    title: string;
+    chiefConcern: string;
+    initialVitals?: string | undefined;
+    interruption: string;
+    stageAriaLabel: string;
+    canvasAriaLabel: string;
+  };
+  initialDialogueText: () => string;
+  stationId: () => string;
+  useBundle: (bundle: LearnerRuntimeAssetBundle) => void;
+  recordPhase: (phase: string) => void;
+  fetchFn?: typeof fetch | undefined;
+};
+
+export type BuiltBundleAssetFailure = {
+  kind: "hair" | "equipment";
+  actorId?: string | undefined;
+  equipmentId?: string | undefined;
+  detail?: string | undefined;
+};
+
+let playState: BuiltBundlePlay | undefined;
+let playTitle: string | undefined;
+let playFacultyPreview = false;
+let playRecordPhase: ((phase: string) => void) | undefined;
+
+function paintCurrentRefusal(documentRef: Document): void {
+  if (playState?.kind !== "refused") return;
+  const titleEl = documentRef.querySelector<HTMLElement>("header h1");
+  paintRefusedScreen(documentRef, {
+    title: playTitle ?? titleEl?.textContent ?? "",
+    message: playState.message,
+    learner: !playFacultyPreview,
+  });
+}
+
+function publishEvidence(): void {
+  if (typeof window === "undefined" || playState === undefined) return;
+  const evidence =
+    playState.kind === "built"
+      ? { kind: "built", bundleIdentity: playState.bundleIdentity }
+      : playState.kind === "refused"
+        ? { kind: "refused", reason: playState.reason, message: playState.message }
+        : { kind: "shipped" };
+  (window as unknown as Record<string, unknown>)["__openClinXrBuiltBundlePlay"] = evidence;
+}
+
+/**
+ * The one xr-scene entry for built-bundle play (P1 point 7). All F4 wiring
+ * decisions — initialize/refuse/cast/rig/equipment/deck/stretcher/hair
+ * failure — read this module's state through here; the app keeps only the
+ * one-line adapters that hand it local getters.
+ */
+export const builtBundlePlay = {
+  isFacultyPreview(search: string): boolean {
+    return new URLSearchParams(search).get("preview") === "faculty";
+  },
+  isPlaying(): boolean {
+    return playState?.kind === "built";
+  },
+  isRefusedForLearner(): boolean {
+    return playState?.kind === "refused" && !playFacultyPreview;
+  },
+  async initialize(deps: BuiltBundleInitializeDeps): Promise<"built" | "refused-learner" | "refused-preview" | "shipped" | "not-authored"> {
+    playState = undefined;
+    playFacultyPreview = false;
+    playTitle = undefined;
+    playRecordPhase = deps.recordPhase;
+    if (!deps.authored() || !deps.apiBaseUrl) return "not-authored";
+    playTitle = deps.title();
+    const play = await fetchBuiltBundlePlay({
+      apiBaseUrl: deps.apiBaseUrl,
+      scenarioId: deps.scenarioId,
+      facultyPreview: deps.facultyPreview,
+      ...(deps.fetchFn !== undefined ? { fetchFn: deps.fetchFn } : {}),
+    });
+    playState = play;
+    publishEvidence();
+    if (play.kind === "built") {
+      playFacultyPreview = deps.facultyPreview;
+      const scenario = deps.scenario();
+      const view = deps.view();
+      deps.useBundle(
+        synthesizeLearnerBundleFromBuiltBundle(play, {
+          scenarioId: deps.scenarioId,
+          version: play.version,
+          environmentId: scenario?.environment?.environmentId ?? "ob_triage_room_v1",
+          stationId: deps.stationId(),
+          stationContext: {
+            title: deps.title() ?? view.title,
+            subtitle: scenario?.environment?.name ?? "",
+            chiefConcern: view.chiefConcern,
+            initialVitals: view.initialVitals ?? "",
+            interruption: view.interruption,
+            stageAriaLabel: view.stageAriaLabel,
+            canvasAriaLabel: view.canvasAriaLabel,
+            initialDialogueText: deps.initialDialogueText(),
+          },
+        }),
+      );
+      deps.recordPhase("built_bundle_loaded");
+      return "built";
+    }
+    if (play.kind === "refused") {
+      playFacultyPreview = deps.facultyPreview && play.preview === true;
+      deps.recordPhase(playFacultyPreview ? "built_bundle_refused_preview" : "built_bundle_refused");
+      return playFacultyPreview ? "refused-preview" : "refused-learner";
+    }
+    return "shipped";
+  },
+  paintRefusal(documentRef: Document): void {
+    paintCurrentRefusal(documentRef);
+  },
+  failAfterStart(documentRef: Document, info: BuiltBundleAssetFailure): void {
+    playState = { kind: "refused", reason: "damaged_bundle", message: PRECISE_DAMAGED_MESSAGE };
+    publishEvidence();
+    playRecordPhase?.("built_bundle_failed_after_start");
+    console.warn(`built-bundle failed after start kind=${info.kind} detail=${info.detail ?? ""}`);
+    paintCurrentRefusal(documentRef);
+  },
+  castPath(input: { actorId: string }, fallback: () => string): string {
+    if (playState?.kind === "built") {
+      const url = builtBundleGlbUrlForActor(playState, input.actorId);
+      if (url !== undefined) return url;
+    }
+    return fallback();
+  },
+  rigOverride(): { rigUrl: string } | Record<string, never> {
+    return playState?.kind === "built" && playState.room.rig !== undefined ? { rigUrl: playState.room.rig } : {};
+  },
+  equipmentPath(
+    bundleModel: { blob: { url: string } } | undefined,
+    item: { gltfFileName?: string | undefined },
+  ): string {
+    return bundleModel?.blob.url.includes("/built-bundle/") === true
+      ? bundleModel.blob.url
+      : `/xr-assets/medical-equipment/${item.gltfFileName}`;
+  },
+  assetUrl(asset: { blob: { url: string } }): string | undefined {
+    return asset.blob.url.includes("/built-bundle/") ? asset.blob.url : undefined;
+  },
+  deckTopY(fallback: number): number {
+    return playState?.kind === "built" ? BUILT_STRETCHER_DECK_TOP_M : fallback;
+  },
+  findStretcher(slot: Object3D, fallback: () => Object3D | null): Object3D | null {
+    if (playState?.kind === "built") {
+      let root: Object3D = slot;
+      while (root.parent) root = root.parent;
+      let found: Object3D | null = null;
+      root.traverse((node) => {
+        if (!found && node.userData?.["openClinXrBuiltStretcherSupport"] === true) found = node;
+      });
+      if (found !== null) return found;
+    }
+    return fallback();
+  },
+  loadHair(actor: Object3D, options: LoadBundleStrandHairOptions): Promise<boolean> {
+    return loadBundleStrandHair(actor, options);
+  },
+};

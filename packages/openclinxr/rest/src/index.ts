@@ -62,7 +62,6 @@ export { registerAssembledExamDispositionRoutes } from "./routes/assembled-exam-
 export { registerAssembledExamReviewRoutes } from "./routes/assembled-exam-review-routes.js";
 export { registerAssembledExamRunRoutes } from "./routes/assembled-exam-run-routes.js";
 export { registerAuthoringRoutes } from "./routes/authoring-routes.js";
-export { registerBuiltBundleRoutes } from "./routes/built-bundle-routes.js";
 export { registerCapabilityJobRoutes } from "./routes/capability-job-routes.js";
 export { registerDialogueSeedAuthoringRoutes } from "./routes/dialogue-seed-authoring-routes.js";
 export {

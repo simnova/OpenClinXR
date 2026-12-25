@@ -248,7 +248,7 @@ import {
 import { 
   addGeneratedHumanoidRoleContinuityWardrobeCue,
   applyCleanEncounterVisualReviewActorFraming as applyEncounterActorFraming,applyRealGarmentEvidenceSurfaces,
-  type BuiltBundlePlay, builtBundleGlbUrlForActor, fetchBuiltBundlePlay, paintBuiltBundleRefusal, synthesizeLearnerBundleFromBuiltBundle,
+  builtBundlePlay,
   applyStationContextToDocument,bootLearnerExamFormFromApi,createVirtualDeviceActorAffordance as buildVirtualDeviceActorAffordance,createExplicitLearnerCaseContext,
   deriveInteriorPreviewCamera,enableStationXrAtFullQuality,explicitScenarioIdFromSearch,installStationLayoutView, learnerRuntimeAssetBundleIdFromLocation,
   resolveHumanoidVariantOrCastPath,
@@ -545,7 +545,6 @@ declare global {
       __openClinXrPedsDrive?: GeneratedRuntimeDrive;
       __openClinXrPortalTransitionEvidence?: PackagePortalTransitionEvidence;
     __openClinXrRequestLiveVoiceTurn?: typeof requestUnscriptedLiveTurn;
-    /** F4: built-bundle play decision for this visit (built | refused | shipped). */
     __openClinXrBuiltBundlePlay?: { kind: string; bundleIdentity?: string; reason?: string; message?: string };
    }
  }
@@ -651,15 +650,6 @@ let encounterRuntimeAssetBundle = createEdChestPainLocalLearnerRuntimeAssetBundl
   scenarioId: selectedScenarioId(),
   ...(selectedSceneClosureStationId === undefined ? {} : { stationId: selectedSceneClosureStationId }),
 });
-/** F4: the resolved authored case's built-bundle play decision (set at boot). */
-let builtBundlePlayState: BuiltBundlePlay | undefined;
-let builtBundleRefusedMessage: string | undefined;
-function builtBundleIsFacultyPreview(): boolean {
-  return new URLSearchParams(window.location.search).get("preview") === "faculty";
-}
-function builtBundleRefusedForLearner(): boolean {
-  return builtBundlePlayState?.kind === "refused" && !builtBundleIsFacultyPreview();
-}
 const startupRuntimeCast = resolveStartupRuntimeCast(encounterRuntimeAssetBundle);
 let patientRuntimeHumanoidAsset = startupRuntimeCast.patient;
 let nurseRuntimeHumanoidAsset = startupRuntimeCast.clinicalStaff;
@@ -889,45 +879,6 @@ function requireEncounterRuntimeAsset(asset: EncounterRuntimeAsset | undefined, 
     throw new Error(`Missing encounter runtime asset ${assetId}`);
   }
   return asset;
-}
-
-/**
- * F4: an approved authored case plays its own built bundle. Returns true when
- * the synthesized built bundle is now the encounter bundle (the shipped
- * bundle loaders must not overwrite it). A refusal leaves the placeholder
- * path in place with the plain message on screen; shipped cases return false.
- */
-async function initializeBuiltBundlePlay(): Promise<boolean> {
-  const resolution = explicitLearnerCase.resolution();
-  if (resolution?.kind !== "resolved" || resolution.source !== "api_authored" || !configuredApiBaseUrl) return false;
-  const scenarioId = selectedScenarioId();
-  const preview = builtBundleIsFacultyPreview();
-  const play = await fetchBuiltBundlePlay({ apiBaseUrl: configuredApiBaseUrl, scenarioId, facultyPreview: preview });
-  builtBundlePlayState = play;
-  if (play.kind === "built") {
-    const scenario = explicitLearnerCase.scenarioForContext();
-    const view = explicitLearnerCase.stationContext();
-    const synth = synthesizeLearnerBundleFromBuiltBundle(play, {
-      scenarioId, version: play.version,
-      environmentId: (scenario?.["environment"] as { environmentId?: string } | undefined)?.environmentId ?? "ob_triage_room_v1",
-      stationId: selectedStationId() ?? `station_${scenarioId}`,
-      // F4: title/subtitle are THIS case's (the view still reads the startup
-      // bundle's ED lines at synth time; a learner must never see them here).
-      stationContext: { title: explicitLearnerCase.resolvedTitle() ?? view.title, subtitle: (scenario?.["environment"] as { name?: string } | undefined)?.name ?? "", chiefConcern: view.chiefConcern, initialVitals: view.initialVitals, interruption: view.interruption, stageAriaLabel: view.stageAriaLabel, canvasAriaLabel: view.canvasAriaLabel, initialDialogueText: initialDialogueTextForSelectedScenario() },
-    });
-    useEncounterRuntimeAssetBundle(synth, { source: "api_bundle" });
-    window.__openClinXrBuiltBundlePlay = { kind: "built", bundleIdentity: play.bundleIdentity };
-    recordBootPhase("built_bundle_loaded");
-    return true;
-  }
-  if (play.kind === "refused") {
-    builtBundleRefusedMessage = play.message;
-    window.__openClinXrBuiltBundlePlay = { kind: "refused", reason: play.reason, message: play.message };
-    recordBootPhase(preview ? "built_bundle_refused_preview" : "built_bundle_refused");
-  } else {
-    window.__openClinXrBuiltBundlePlay = { kind: "shipped" };
-  }
-  return false;
 }
 
 async function initializeLearnerRuntimeAssetBundle(client: StationApiClient | undefined): Promise<void> {
@@ -1249,7 +1200,7 @@ const explicitLearnerCase = createExplicitLearnerCaseContext({
   explicitScenarioId: () => explicitScenarioIdFromSearch(window.location.search),
   runtimeContext: () => encounterRuntimeAssetBundle.sceneManifest.stationContext,
   isBundleMismatch: () => isSelectedScenarioRuntimeBundleMismatch(),
-  isBuiltBundlePlaying: () => builtBundlePlayState?.kind === "built",
+  isBuiltBundlePlaying: () => builtBundlePlay.isPlaying(),
 });
 function stationContextForSelectedScenario() {
   return explicitLearnerCase.stationContext();
@@ -1705,8 +1656,7 @@ function refreshStationContextFromRuntimeBundle(): void {
     initialDialogueText,
     message: explicitLearnerCase.message(),
   });
-  // F4: refused built bundle — plain message on screen (faculty preview keeps the room).
-  if (builtBundleRefusedMessage !== undefined) paintBuiltBundleRefusal(document, builtBundleRefusedMessage, builtBundleRefusedForLearner());
+  builtBundlePlay.paintRefusal(document);
 }
 
 const canvas = requireElement<HTMLCanvasElement>("#station-canvas");
@@ -2079,12 +2029,7 @@ function completeTraceActionFromInput(
   source: OpenClinXrTraceLatencyEvidence["source"],
   payload?: Record<string, unknown>,
 ): void {
-  // F4: a refused built bundle closes play for learners — no patient answers
-  // from a stand-in. Faculty preview (`?preview=faculty`) still opens.
-  if (builtBundleRefusedForLearner()) {
-    dialogueLine.textContent = builtBundleRefusedMessage ?? "";
-    return;
-  }
+  if (builtBundlePlay.isRefusedForLearner()) { builtBundlePlay.paintRefusal(document); return; }
   void caseAudio.markGesture(tag);
   const traceSelectStartedAtMs = performance.now();
   const priorCompletedTraceTags = state.completedTraceTags;
@@ -2701,9 +2646,8 @@ function assetLoadingContext(): PackageAssetLoadingContext {
     recordPediatricEquipmentCue: (equipmentId, cueId, sceneObjectName) => { recordPediatricRespiratoryEquipmentCue(equipmentId, cueId, sceneObjectName); },
     addPediatricEquipmentCues: (slot, equipmentId) => { addPediatricRespiratoryEquipmentCues(slot, equipmentId); },
     sourceProvenanceForPath: (assetPath: string) => generatedHumanoidSourceProvenance(assetPath),
-    // F4: a built case's people come from its bundle slots; the shipped cast
-    // tables below never see a built-bundle actor.
-    resolveCastPath: (input) => (builtBundlePlayState !== undefined ? builtBundleGlbUrlForActor(builtBundlePlayState, input.actorId) ?? resolveHumanoidVariantOrCastPath(input) : resolveHumanoidVariantOrCastPath(input)),
+    resolveCastPath: (input) => builtBundlePlay.castPath(input, () => resolveHumanoidVariantOrCastPath(input)),
+    onBuiltBundleAssetFailed: (info) => builtBundlePlay.failAfterStart(document, info),
     normalizeEquipmentMount: (equipment, slot) => normalizeGltfEquipmentMount(equipment, slot),
     prepareEnvironmentShell: (environment) => prepareLoadedEnvironmentShell(environment),
     animationSlots: () => generatedHumanoidAnimationSlots,
@@ -2749,9 +2693,9 @@ function assetLoadingContext(): PackageAssetLoadingContext {
     translationBoneNames: (tracks) => animatedTranslationBoneNames(tracks as AnimationClip["tracks"]),
     plantSeatedPelvis: (humanoid, seatHeight, lift) => plantSeatedPelvisOnSeat(humanoid, seatHeight, lift),
     seatedChairHeight: () => PATIENT_CHAIR_SEAT_HEIGHT_METERS,
-    findStretcherInScene: (slot) => findProceduralStretcherInSceneOf(slot),
+    findStretcherInScene: (slot) => builtBundlePlay.findStretcher(slot, () => findProceduralStretcherInSceneOf(slot)),
     applyAndPlantSupineDeck: (humanoid, input) => { applyAndPlantSupineOnDeck(humanoid, input); },
-    stretcherDeckTopWorldY: () => STRETCHER_DECK_TOP_METERS,
+    stretcherDeckTopWorldY: () => builtBundlePlay.deckTopY(STRETCHER_DECK_TOP_METERS),
     humanoidDialogueDurationMs: (phonemeCount) => humanoidDialogueDurationMs(phonemeCount),
     createEmotionState: () => createHumanoidEmotionExpressionState(),
     affordanceMarker: (cueId, color) => createAffordanceMarker(cueId, color),
@@ -2958,11 +2902,7 @@ async function createStationScene(): Promise<StationSceneRuntime> {
       runtimeSceneObjectPrefix: () => runtimeSceneObjectPrefix(),
       assetLoadingContext: () => assetLoadingContext(),
       iwsdkStationSceneObjects,
-      // F4: a built room brings its own lighting rig file from the bundle.
-      applyStationInteriorLightingForEnvironment: (input) => applyLightingRigForEnvironment({
-        ...input,
-        ...(builtBundlePlayState?.kind === "built" && builtBundlePlayState.room.rig !== undefined ? { rigUrl: builtBundlePlayState.room.rig } : {}),
-      }),
+      applyStationInteriorLightingForEnvironment: (input) => applyLightingRigForEnvironment({ ...input, ...builtBundlePlay.rigOverride() }),
       addScenarioExpectationPanel,
       onReusableExteriorAnteroom: (room) => { reusableExteriorAnteroom = room; },
       resolveEmulatorRuntimeAssetUrl,
@@ -3056,8 +2996,7 @@ async function createStationScene(): Promise<StationSceneRuntime> {
       const bundleModel = findRuntimeEquipmentAsset(encounterRuntimeAssetBundle, item.equipmentId)?.model;
       const assetId = bundleModel?.assetId ?? item.equipmentId;
       loadPackageGeneratedEquipmentIntoSceneSlot(assetLoadingContext(), slot, {
-        // F4: bundle equipment loads from its bundle slot, not the shipped bank file.
-        assetPath: bundleModel?.blob.url.includes("/built-bundle/") === true ? bundleModel.blob.url : `/xr-assets/medical-equipment/${item.gltfFileName}`,
+        assetPath: builtBundlePlay.equipmentPath(bundleModel, item),
         assetId,
         objectName: bundleModel ? runtimeGeneratedSceneObjectName(bundleModel) : item.equipmentId,
       });
@@ -4436,9 +4375,7 @@ function recordPediatricRespiratoryEquipmentCue(equipmentId: string, cueId: stri
 }
 
 function resolveEmulatorRuntimeAssetUrl(asset: EncounterRuntimeAsset): string {
-  // F4: built-bundle slot URLs are already absolute API URLs — never remap
-  // them onto shipped file names.
-  if (asset.blob.url.includes("/built-bundle/")) return asset.blob.url;
+  const builtUrl = builtBundlePlay.assetUrl(asset); if (builtUrl !== undefined) return builtUrl;
   if (asset.kind === "humanoid_model") {
     return resolveLocalHumanoidRuntimeAssetUrl(asset, (a) => resolveRuntimeAssetUrl(a as EncounterRuntimeAsset));
   }
@@ -4670,6 +4607,7 @@ function formatLocomotionProbeSummary(
 
 let start = performance.now();
 function tick(): void {
+  if (builtBundlePlay.isRefusedForLearner()) { requestAnimationFrame(tick); return; }
   // Deterministic capture clock: freeze the wall-clock encounter timer at 00:00
   // so DOM timer text is run-identical (PNG byte-identical, not just 3D-identical).
   const tickNow = isDeterministicCaptureClock() ? start : performance.now();
@@ -4701,7 +4639,7 @@ void updateXrStatus();
 let stationScene: StationSceneRuntime | undefined;
 void bootStationScene();
 enterXrButton.addEventListener("click", () => {
-  if (!stationScene) {
+  if (!stationScene || builtBundlePlay.isRefusedForLearner()) {
     xrStatus.textContent = "Station boot blocked";
     return;
   }
@@ -4751,8 +4689,13 @@ if (isEncounterSyncSearch(window.location.search)) void import("@openclinxr/xr-s
 }));
 async function bootStationScene(): Promise<void> {
   await explicitLearnerCase.whenResolved();
-  // F4: a built authored case plays its bundle; shipped cases fall through.
-  if (!(await initializeBuiltBundlePlay())) {
+  const builtOutcome = await builtBundlePlay.initialize({
+    apiBaseUrl: configuredApiBaseUrl, scenarioId: selectedScenarioId(), facultyPreview: builtBundlePlay.isFacultyPreview(window.location.search), authored: () => { const r = explicitLearnerCase.resolution(); return r?.kind === "resolved" && r.source === "api_authored"; }, title: () => explicitLearnerCase.resolvedTitle(),
+    scenario: () => explicitLearnerCase.scenarioForContext() as unknown as { environment?: { environmentId?: string; name?: string } } | undefined, view: () => explicitLearnerCase.stationContext(), initialDialogueText: () => initialDialogueTextForSelectedScenario(), stationId: () => selectedStationId() ?? `station_${selectedScenarioId()}`,
+    useBundle: (bundle) => useEncounterRuntimeAssetBundle(bundle, { source: "api_bundle" }), recordPhase: (phase) => recordBootPhase(phase),
+  });
+  if (builtOutcome === "refused-learner") { builtBundlePlay.paintRefusal(document); return; }
+  if (builtOutcome !== "built") {
     await initializeLearnerRuntimeAssetBundle(stationApi);
   }
   refreshStationContextFromRuntimeBundle();

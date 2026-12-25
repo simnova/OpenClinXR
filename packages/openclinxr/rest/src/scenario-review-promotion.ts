@@ -6,6 +6,10 @@ import {
 import type { ApiPersistenceSink, ApiScenarioReviewDecisionRecord } from "@openclinxr/rest";
 import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import type { Scenario } from "@openclinxr/shared-schemas";
+import {
+  BUILT_BUNDLE_IDENTITY_EVIDENCE_PREFIX,
+  snapshotCompleteBundleForScenario,
+} from "./built-bundle-resolution.js";
 
 /**
  * Canonical authored-content identity is the one shared function in
@@ -69,6 +73,38 @@ export async function bindScenarioReviewDecisionToAuthoredIdentity(
     throw new Error(STALE_AUTHORED_SCENARIO_REVIEW_IDENTITY_ERROR);
   }
   return Object.assign(record, { authoredContentIdentity: submitted });
+}
+
+/**
+ * P1 — approval binds the build, resolved by the server at approval time.
+ * Any client-sent `builtBundleIdentity:` ref is stripped first (the client
+ * never gets to name the build it approves). For an approved decision the
+ * working bundle for this exact case version is verified end to end and
+ * snapshotted under its recorded-hash identity; that server-resolved
+ * identity is recorded on the decision. No complete build => no ref, and
+ * the case-text approval stands exactly as before (play refuses until a
+ * reviewed build exists).
+ */
+export async function bindBuiltBundleIdentityToReviewDecision(
+  record: ApiScenarioReviewDecisionRecord,
+  persistence: ApiPersistenceSink,
+): Promise<ApiScenarioReviewDecisionRecord> {
+  record.evidenceRefs = record.evidenceRefs.filter(
+    (ref) => !ref.startsWith(BUILT_BUNDLE_IDENTITY_EVIDENCE_PREFIX),
+  );
+  if (record.decision !== "approved") return record;
+  const completeScenario =
+    (await findAuthoredScenarioDocument(persistence, record.scenarioId, record.version)) ??
+    findBankFixtureScenario(record.scenarioId, record.version);
+  if (completeScenario === undefined) return record;
+  if (authoredContentIdentity(completeScenario) !== authoredContentIdentityFromDecision(record)) {
+    return record;
+  }
+  const identity = await snapshotCompleteBundleForScenario({ scenario: completeScenario });
+  if (identity !== undefined) {
+    record.evidenceRefs = [...record.evidenceRefs, `${BUILT_BUNDLE_IDENTITY_EVIDENCE_PREFIX}${identity}`];
+  }
+  return record;
 }
 
 function scenarioStatusForReview(review: AdminGraphqlScenario["review"]): AdminGraphqlScenario["status"] {

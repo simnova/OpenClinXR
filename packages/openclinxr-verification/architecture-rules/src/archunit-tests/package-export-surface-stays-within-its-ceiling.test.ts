@@ -108,10 +108,10 @@ const CEILINGS: Readonly<Record<string, number>> = {
   "@openclinxr/physics-touch-artifacts": 1,
   "@openclinxr/physics-touch-contract": 14,
   "@openclinxr/png-measure": 2,
-  // 83 -> 84 on 2026-12-25 (F4): registerBuiltBundleRoutes published from
-  // the root, consumed outside the package by apps/api's composition root
-  // to serve an approved case's built bundle at play time.
-  "@openclinxr/rest": 84,
+  // 83 (held): F4's registerBuiltBundleRoutes root export (84) was folded
+  // into registerAuthoringRoutes on 2026-12-25 (P1), so the composition
+  // root gains no new name for built-bundle play.
+  "@openclinxr/rest": 83,
   "@openclinxr/rest-promotion-harness": 12,
   "@openclinxr/review-workflow": 38,
   // 30 -> 34 on 2026-12-19 (U6): approvedClinicalInitialVitalsText +
@@ -184,14 +184,12 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // the two refusal messages and three types), consumed outside the
   // package by apps/ui-xr/src/main.ts (choosing + station context moved
   // out of the app).
-  // 58 -> 69 on 2026-12-25 (F4): built-bundle play (resolveBuiltBundlePlay,
-  // fetchBuiltBundlePlay, synthesizeLearnerBundleFromBuiltBundle,
-  // builtBundleGlbUrlForActor, builtBundleActorFor, paintBuiltBundleRefusal +
-  // BuiltBundlePlay/BuiltBundleManifestBody types) from the root, consumed
-  // outside the package by apps/ui-xr; plus loadBundleStrandHair +
-  // bundleHairAttachmentFromIndex + LoadBundleStrandHairOptions on
-  // ./strand-hair, consumed by @openclinxr/xr-asset-loading's humanoid loader.
-  "@openclinxr/xr-scene": 69,
+  // 58 -> 69 on 2026-12-25 (F4): eleven built-bundle names (eight root,
+  // three on ./strand-hair). P1 2026-12-25: collapsed to the one
+  // `builtBundlePlay` entry object on the root (bundle hair loading moved
+  // to an internal module behind it) — 69 -> 59, i.e. c8's 58 + the one
+  // entry that remains necessary.
+  "@openclinxr/xr-scene": 59,
   "@openclinxr/xr-scene-cues": 38,
   "@openclinxr/xr-station": 47,
   // 14 -> 15 on 2026-12-19 (U7): StationRoomResolvedScenario published from

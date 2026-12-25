@@ -1,43 +1,54 @@
 /**
- * F4 — an approved authored case plays its own built bundle, and only it.
+ * F4+P1 — an approved authored case plays its own built bundle, and only it.
  *
  * Known-good (point 1 inventory): authored play today resolves shipped cast
  * pool GLBs by role, the shipped strand-hair index, and the shipped
  * environmentId room table; the G1 bundle file is never read at play time.
- * Broken links (F4): a missing/damaged/stale bundle must refuse learners in
- * plain words naming "Build the patient and room"; files serve through fixed
- * slots checked against recorded hashes; approval pins the bundle identity.
+ * P1 contract: every recorded file counts (missing/corrupt any kind =>
+ * learner 409); the real approval route (GraphQL submitScenarioReview)
+ * records the server-resolved bundle identity and snapshots at approval;
+ * no pin => no play (missing-build words when no build, older-than-the-
+ * picture when a build appeared after approval); faculty preview is the
+ * same `hasFacultyAccess` guard as every other faculty route (dev-default
+ * admin in local mode); learner answers carry only the generic not-ready
+ * message while the precise reason goes to faculty preview + server log.
  */
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 
+import { DEFAULT_DEV_AUTH_SECRET, signAuthToken } from "@openclinxr/auth";
 import { edChestPainScenario } from "@openclinxr/scenario-fixtures/ed-chest-pain";
 import type { Scenario } from "@openclinxr/shared-schemas";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiApplication } from "../api-application.js";
 import type { ApiPersistenceSink, ApiScenarioReviewDecisionRecord } from "../api-types.js";
 import { authoredScenarioContentIdentity } from "../scenario-review-promotion.js";
-import { registerBuiltBundleRoutes } from "./built-bundle-routes.js";
+import { registerAdminGraphqlRoutes } from "./admin-graphql-routes.js";
+import { registerAuthoringRoutes } from "./authoring-routes.js";
+import { routeById } from "../route-catalog-entry.js";
 
 const CASE_ID = "f4_built_case_v1";
 const ACTOR_ID = "patient_f4_v1";
 const SENTINELS = ["SENTINELHIDDENFACT", "SENTINELRECIPEPICK", "SENTINELDRAFT"];
+const LEARNER_MESSAGE = "This case is not ready yet. Ask your faculty.";
+const GRAPHQL_PATH = routeById("admin-graphql-execute").path;
+const ROLES = ["clinical", "psychometric", "legal", "simulationQa"] as const;
 
 function sha(bytes: Buffer | string): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-function approvedScenario(): Scenario {
+function draftScenario(): Scenario {
   const base = structuredClone(edChestPainScenario) as unknown as Record<string, unknown>;
   return {
     ...base,
     scenarioId: CASE_ID,
     version: 1,
     title: "F4 built case",
-    status: "approved",
-    review: { clinical: "approved", psychometric: "approved", legal: "approved", simulationQa: "approved" },
+    status: "draft",
+    review: { clinical: "draft", psychometric: "draft", legal: "draft", simulationQa: "draft" },
     actors: [
       {
         actorId: ACTOR_ID,
@@ -62,13 +73,15 @@ type Fixture = {
   caseDir: string;
   personPath: string;
   bundlePath: string;
-  writeBundle: (personBytes: string) => { bundleIdentityInputs: Record<string, string> };
+  files: Record<string, string>;
+  writeBundle: (personBytes: string) => void;
 };
 
 function lodManifest(personSha: string): Record<string, unknown> {
   const tier = (id: string, s: string) => ({ url: `tiers/${id}.glb`, triangles: 1, mode: "test", bytes: 5, sha256: s });
   return {
     schemaVersion: 1,
+    note: SENTINELS[1],
     source: { file: "person.glb", bytes: 6, sha256: personSha },
     anatomyProfile: null,
     tiers: {
@@ -105,7 +118,7 @@ function makeFixture(scenario: Scenario): Fixture {
   writeFileSync(join(hairDir, "manifest.json"), JSON.stringify({ note: SENTINELS[2] }));
   writeFileSync(join(roomDir, "room.glb"), "ROOMGLB");
   writeFileSync(join(roomDir, "room.rig.json"), JSON.stringify({ schemaVersion: "openclinxr.lighting-rig.v1" }));
-  writeFileSync(join(roomDir, "room.report.json"), JSON.stringify({ ok: true }));
+  writeFileSync(join(roomDir, "room.report.json"), JSON.stringify({ ok: true, note: SENTINELS[2] }));
 
   const identity = authoredScenarioContentIdentity(scenario);
   const writeBundle = (personBytes: string) => {
@@ -155,61 +168,187 @@ function makeFixture(scenario: Scenario): Fixture {
       runId: "run_f4_test",
       builtAt: "2026-12-25T00:00:00.000Z",
     };
-    const bundlePath = join(caseDir, "bundle-v1.json");
-    writeFileSync(bundlePath, JSON.stringify(bundle, null, 2));
-    return { bundleIdentityInputs: { ...hashes, ...roomHashes } };
+    writeFileSync(join(caseDir, "bundle-v1.json"), JSON.stringify(bundle, null, 2));
   };
   writeBundle("PERSONBYTES");
-  return { runsDir, caseDir, personPath, bundlePath: join(caseDir, "bundle-v1.json"), writeBundle };
+  const files: Record<string, string> = {
+    person: personPath,
+    lodManifest: join(lodDir, "manifest.json"),
+    tierRoom: join(lodDir, "tiers", "room.glb"),
+    tierApproach: join(lodDir, "tiers", "approach.glb"),
+    tierFull: join(lodDir, "tiers", "full.glb"),
+    hairGroom: join(hairDir, "hair.cxrhair"),
+    hairIndex: join(hairDir, "strand-hair.json"),
+    hairManifest: join(hairDir, "manifest.json"),
+    roomGlb: join(roomDir, "room.glb"),
+    roomRig: join(roomDir, "room.rig.json"),
+    roomReport: join(roomDir, "room.report.json"),
+  };
+  return { runsDir, caseDir, personPath, bundlePath: join(caseDir, "bundle-v1.json"), files, writeBundle };
 }
 
-function makeApp(scenario: Scenario, runsDir: string, decisions: ApiScenarioReviewDecisionRecord[] = []) {
-  const persistence: ApiPersistenceSink = {
-    listAuthoredScenarios: () => [scenario],
-    getAuthoredScenario: (id) => (id === scenario.scenarioId ? scenario : undefined),
+type Sink = ApiPersistenceSink & {
+  decisions: ApiScenarioReviewDecisionRecord[];
+  setStored: (scenario: Scenario) => void;
+  stored: () => Scenario;
+};
+
+function makeSink(initial: Scenario): Sink {
+  let stored = initial;
+  const decisions: ApiScenarioReviewDecisionRecord[] = [];
+  return {
+    decisions,
+    setStored: (scenario) => {
+      stored = scenario;
+    },
+    stored: () => stored,
+    listAuthoredScenarios: () => [stored],
+    getAuthoredScenario: (id) => (id === stored.scenarioId ? stored : undefined),
+    saveAuthoredScenario: (scenario) => {
+      stored = scenario;
+    },
+    saveScenarioReviewDecision: (record) => {
+      decisions.push(record);
+    },
     listScenarioReviewDecisions: () => decisions,
   };
+}
+
+function makeApp(sink: Sink, allowDevDefaultIdentity = true) {
   return ApiApplication.create()
-    .withContext(undefined, persistence, { auth: { allowDevDefaultIdentity: true } })
+    .withContext(undefined, sink, { auth: { allowDevDefaultIdentity } })
     .withCoreMiddleware()
     .withRoutes((app, ctx) => {
-      registerBuiltBundleRoutes(app, ctx, { runsDir });
+      registerAuthoringRoutes(app, ctx);
+      registerAdminGraphqlRoutes(app, ctx);
     })
     .build().app;
 }
 
-function decision(bundleIdentity: string | undefined, scenario: Scenario): ApiScenarioReviewDecisionRecord {
-  const refs = [`authoredContentIdentity:${authoredScenarioContentIdentity(scenario)}`];
-  if (bundleIdentity !== undefined) refs.push(`builtBundleIdentity:${bundleIdentity}`);
+function facultyHeaders() {
   return {
-    scenarioId: CASE_ID,
-    version: 1,
-    reviewerRole: "clinical",
-    reviewerId: "faculty_f4",
-    decision: "approved",
-    comments: "reviewed",
-    evidenceRefs: refs,
-    reviewedAt: "2026-12-25T00:00:00.000Z",
+    "content-type": "application/json",
+    authorization: `Bearer ${signAuthToken({ identity: { subject: "faculty_reviewer_001", role: "faculty" }, secret: DEFAULT_DEV_AUTH_SECRET })}`,
   };
+}
+
+function learnerHeaders() {
+  return {
+    "content-type": "application/json",
+    authorization: `Bearer ${signAuthToken({ identity: { subject: "learner_001", role: "learner", learnerId: "learner_001" }, secret: DEFAULT_DEV_AUTH_SECRET })}`,
+  };
+}
+
+async function graphql(app: ReturnType<typeof makeApp>, operationName: string, query: string, variables: Record<string, unknown>) {
+  const response = await app.request(GRAPHQL_PATH, {
+    method: "POST",
+    headers: facultyHeaders(),
+    body: JSON.stringify({ query, operationName, variables }),
+  });
+  return (await response.json()) as { data?: Record<string, unknown> | null; errors?: Array<{ message: string }> };
+}
+
+const DETAIL_QUERY = `query ScenarioDetail($scenarioId: ID!, $version: Int!) { scenario(scenarioId: $scenarioId, version: $version) { scenarioId version authoredContentIdentity } }`;
+const SUBMIT_MUTATION = `mutation SubmitScenarioReview($input: ScenarioReviewDecisionInput!) { submitScenarioReview(input: $input) { scenarioId version status } }`;
+
+/** Approve all four gates through the real GraphQL route the admin page calls. */
+async function approveFour(app: ReturnType<typeof makeApp>, extraClinicalRefs: string[] = []): Promise<string> {
+  const detail = await graphql(app, "ScenarioDetail", DETAIL_QUERY, { scenarioId: CASE_ID, version: 1 });
+  const scenario = (detail.data?.["scenario"] ?? {}) as { authoredContentIdentity?: string };
+  const identity = scenario.authoredContentIdentity;
+  expect(detail.errors).toBeUndefined();
+  expect(identity).toBeTruthy();
+  for (const reviewerRole of ROLES) {
+    const submitted = await graphql(app, "SubmitScenarioReview", SUBMIT_MUTATION, {
+      input: {
+        scenarioId: CASE_ID,
+        version: 1,
+        reviewerRole,
+        reviewerId: `reviewer_${reviewerRole}`,
+        decision: "APPROVED",
+        comments: `${reviewerRole} gate read.`,
+        evidenceRefs: [
+          `authoredContentIdentity:${identity}`,
+          `evidence:p1:${reviewerRole}`,
+          ...(reviewerRole === "clinical" ? extraClinicalRefs : []),
+        ],
+      },
+    });
+    expect(submitted.errors, JSON.stringify(submitted.errors)).toBeUndefined();
+  }
+  return identity as string;
+}
+
+function pinFromSink(sink: Sink): string | undefined {
+  for (const record of sink.decisions) {
+    const ref = record.evidenceRefs.find((r) => r.startsWith("builtBundleIdentity:"));
+    if (ref !== undefined) return ref.slice("builtBundleIdentity:".length);
+  }
+  return undefined;
+}
+
+function snapshotPath(fixture: Fixture, pin: string, workingAbs: string): string {
+  return join(fixture.caseDir, "approved-bundle", pin, relative(fixture.caseDir, workingAbs));
 }
 
 const cleanups: string[] = [];
 afterEach(() => {
+  vi.restoreAllMocks();
+  delete process.env["OPENCLINXR_RECIPE_RUNS_DIR"];
   for (const dir of cleanups.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-function setup(decisions: ApiScenarioReviewDecisionRecord[] = []) {
-  const scenario = approvedScenario();
+function setup() {
+  const scenario = draftScenario();
   const fixture = makeFixture(scenario);
   cleanups.push(fixture.runsDir);
-  return { scenario, fixture, app: makeApp(scenario, fixture.runsDir, decisions) };
+  process.env["OPENCLINXR_RECIPE_RUNS_DIR"] = fixture.runsDir;
+  const sink = makeSink(scenario);
+  const app = makeApp(sink);
+  return { scenario, fixture, sink, app };
 }
 
-describe("F4 built bundle play (server)", () => {
-  it("serves the approved case's own bundle through fixed slots, hash-checked, with no sentinels or absolute paths", async () => {
-    const { app, scenario } = setup();
-    void scenario;
-    const res = await app.request(`/scenarios/${CASE_ID}/built-bundle`);
+async function learnerGet(app: ReturnType<typeof makeApp>) {
+  return app.request(`/scenarios/${CASE_ID}/built-bundle`);
+}
+
+describe("P1 built bundle play (server)", () => {
+  it("approval through the review route records the server-resolved identity, snapshots at approval, and plays the approved bytes after a rebuild", async () => {
+    const { fixture, sink, app } = setup();
+    const fakePin = "0".repeat(64);
+    await approveFour(app, [`builtBundleIdentity:${fakePin}`]);
+
+    // Snapshot exists at approval time, before any play request.
+    const pin = pinFromSink(sink);
+    expect(pin).toMatch(/^[a-f0-9]{64}$/);
+    expect(pin).not.toBe(fakePin);
+    expect(sink.decisions.some((d) => d.evidenceRefs.includes(`builtBundleIdentity:${fakePin}`))).toBe(false);
+    expect(existsSync(join(fixture.caseDir, "approved-bundle", pin as string, "bundle-v1.json"))).toBe(true);
+    expect(sink.stored().status).toBe("approved");
+
+    const first = await learnerGet(app);
+    expect(first.status).toBe(200);
+    const firstBody = (await first.json()) as { bundleIdentity: string; actors: Array<{ glb: string }> };
+    expect(firstBody.bundleIdentity).toBe(pin);
+
+    // Rebuild with other bytes: learner still gets the approved snapshot bytes.
+    fixture.writeBundle("OTHERPERSON");
+    const after = await learnerGet(app);
+    expect(after.status).toBe(200);
+    const afterBody = (await after.json()) as { bundleIdentity: string; actors: Array<{ glb: string }> };
+    expect(afterBody.bundleIdentity).toBe(pin);
+    const glb = await app.request(afterBody.actors[0]!.glb);
+    expect(glb.status).toBe(200);
+    expect(await glb.text()).toBe("PERSONBYTES");
+  });
+
+  it("serves the approved bundle through fixed slots, hash-checked, with secrecy on every learner-reachable slot", async () => {
+    const { fixture, sink, app } = setup();
+    await approveFour(app);
+    const pin = pinFromSink(sink);
+    expect(pin).toBeTruthy();
+
+    const res = await learnerGet(app);
     expect(res.status).toBe(200);
     const text = await res.text();
     for (const sentinel of SENTINELS) expect(text).not.toContain(sentinel);
@@ -218,34 +357,52 @@ describe("F4 built bundle play (server)", () => {
     const body = JSON.parse(text) as {
       play: string;
       bundleIdentity: string;
-      actors: Array<{ actorId: string; glb: string; lodCatalog: string; hairIndex: string; hairGroom: string }>;
+      actors: Array<{ actorId: string; glb: string; lodCatalog: string; hairIndex: string; hairGroom: string; hairManifest?: string }>;
       room: { glb: string; rig: string };
       equipment: unknown[];
     };
     expect(body.play).toBe("built");
-    expect(body.bundleIdentity).toMatch(/^[a-f0-9]{64}$/);
+    expect(body.bundleIdentity).toBe(pin);
     expect(body.actors[0]?.actorId).toBe(ACTOR_ID);
+    expect(body.actors[0]?.hairManifest).toBeUndefined();
     expect(body.equipment).toEqual([]);
 
-    const glb = await app.request(body.actors[0]!.glb.replace(/^\/scenarios/, "/scenarios"));
-    expect(glb.status).toBe(200);
-    expect(await glb.text()).toBe("PERSONBYTES");
-
-    const catalog = await app.request(body.actors[0]!.lodCatalog);
-    expect(catalog.status).toBe(200);
-    const catalogBody = (await catalog.json()) as { tiers: Record<string, { url: string }> };
+    const reachable: Array<{ url: string; expectBytes?: string }> = [
+      { url: body.actors[0]!.glb, expectBytes: "PERSONBYTES" },
+      { url: body.actors[0]!.hairIndex },
+      { url: body.actors[0]!.hairGroom, expectBytes: "GROOMBYTES" },
+      { url: body.actors[0]!.lodCatalog },
+      { url: body.room.glb, expectBytes: "ROOMGLB" },
+      { url: body.room.rig },
+    ];
+    const catalogRes = await app.request(body.actors[0]!.lodCatalog);
+    expect(catalogRes.status).toBe(200);
+    const catalogBody = (await catalogRes.json()) as { tiers: Record<string, { url: string }> };
+    for (const tier of ["room", "approach", "full"]) {
+      reachable.push({ url: new URL(catalogBody.tiers[tier]!.url, `http://localhost${body.actors[0]!.lodCatalog}`).pathname });
+    }
     expect(catalogBody.tiers["room"]?.url).toBe("tiers/room.glb");
-    const roomTier = await app.request(new URL(catalogBody.tiers["room"]!.url, `http://localhost${body.actors[0]!.lodCatalog}`).pathname);
-    expect(roomTier.status).toBe(200);
-    expect(await roomTier.text()).toBe("ROOMTIER");
 
-    const room = await app.request(body.room.glb);
-    expect(room.status).toBe(200);
-    expect(await room.text()).toBe("ROOMGLB");
+    for (const slot of reachable) {
+      const r = await app.request(slot.url);
+      expect(r.status, slot.url).toBe(200);
+      const bytes = await r.text();
+      for (const sentinel of SENTINELS) expect(bytes, slot.url).not.toContain(sentinel);
+      if (slot.expectBytes !== undefined) expect(bytes).toBe(slot.expectBytes);
+    }
+
+    // Slots the client does not need are not served at all.
+    for (const slot of ["a0hairmanifest", "roomreport", "a0lodmanifest"]) {
+      const r = await app.request(`/scenarios/${CASE_ID}/built-bundle/files/${slot}`);
+      expect(r.status, slot).toBe(404);
+      const bytes = await r.text();
+      for (const sentinel of SENTINELS) expect(bytes, slot).not.toContain(sentinel);
+    }
   });
 
   it("refuses traversal and absolute paths without reaching the file system", async () => {
     const { app } = setup();
+    await approveFour(app);
     for (const slot of ["../bundle-v1.json", "..%2fbundle-v1.json", "%2e%2e%2fbundle-v1.json", "../../etc/passwd"]) {
       const res = await app.request(`/scenarios/${CASE_ID}/built-bundle/files/${slot}`);
       expect(res.status, slot).toBe(404);
@@ -257,111 +414,204 @@ describe("F4 built bundle play (server)", () => {
     expect(unknown.status).toBe(404);
   });
 
-  it("missing bundle refuses learners in plain words; faculty preview shows the message", async () => {
-    const { app, fixture } = setup();
+  it("every file kind counts: remove or corrupt each in the working copy and the snapshot, learner gets 409 each time", async () => {
+    const kinds = [
+      "person", "lodManifest", "tierRoom", "tierApproach", "tierFull",
+      "hairGroom", "hairIndex", "hairManifest", "roomGlb", "roomRig", "roomReport",
+    ] as const;
+    for (const kind of kinds) {
+      for (const mode of ["corrupt", "remove"] as const) {
+        const { fixture, sink, app } = setup();
+        await approveFour(app);
+        const pin = pinFromSink(sink) as string;
+        const working = fixture.files[kind]!;
+        const snap = snapshotPath(fixture, pin, working);
+        if (mode === "corrupt") {
+          writeFileSync(working, "CORRUPTED!");
+          writeFileSync(snap, "CORRUPTED!");
+        } else {
+          rmSync(working);
+          rmSync(snap);
+        }
+        const res = await learnerGet(app);
+        expect(res.status, `${kind}/${mode}`).toBe(409);
+        const body = (await res.json()) as { error: string };
+        expect(body.error, `${kind}/${mode}`).toBe(LEARNER_MESSAGE);
+        cleanups.pop();
+        rmSync(fixture.runsDir, { recursive: true, force: true });
+      }
+    }
+  });
+
+  it("a changed byte in a pinned LOD tier reads damaged in faculty preview, not older than the picture", async () => {
+    const { fixture, sink, app } = setup();
+    await approveFour(app);
+    const pin = pinFromSink(sink) as string;
+    writeFileSync(fixture.files["tierRoom"]!, "ROOMTIERX");
+    writeFileSync(snapshotPath(fixture, pin, fixture.files["tierRoom"]!), "ROOMTIERX");
+
+    const learner = await learnerGet(app);
+    expect(learner.status).toBe(409);
+    expect(((await learner.json()) as { error: string }).error).toBe(LEARNER_MESSAGE);
+
+    const preview = await app.request(`/scenarios/${CASE_ID}/built-bundle?preview=faculty`, { headers: learnerHeaders() });
+    expect(preview.status).toBe(409);
+    const faculty = await app.request(`/scenarios/${CASE_ID}/built-bundle?preview=faculty`);
+    expect(faculty.status).toBe(200);
+    const facultyBody = (await faculty.json()) as { play: string; reason: string; message: string };
+    expect(facultyBody.play).toBe("refused_preview");
+    expect(facultyBody.reason).toBe("damaged_bundle");
+    expect(facultyBody.message).toContain("damaged");
+  });
+
+  it("approving with no complete build: case approval works, no pin is recorded, play refuses; building after approval reads older than the picture", async () => {
+    const { fixture, sink, app } = setup();
     rmSync(fixture.bundlePath);
-    const learner = await app.request(`/scenarios/${CASE_ID}/built-bundle`);
+    await approveFour(app);
+    expect(sink.stored().status).toBe("approved");
+    expect(pinFromSink(sink)).toBeUndefined();
+
+    const learner = await learnerGet(app);
     expect(learner.status).toBe(409);
-    const learnerBody = (await learner.json()) as { error: string; reason: string };
-    expect(learnerBody.reason).toBe("missing_bundle");
-    expect(learnerBody.error).toContain("Build the patient and room");
+    expect(((await learner.json()) as { error: string }).error).toBe(LEARNER_MESSAGE);
 
-    const preview = await app.request(`/scenarios/${CASE_ID}/built-bundle?preview=faculty`);
-    expect(preview.status).toBe(200);
-    const previewBody = (await preview.json()) as { play: string; message: string };
-    expect(previewBody.play).toBe("refused_preview");
-    expect(previewBody.message).toContain("Build the patient and room");
-  });
+    const facultyMissing = await app.request(`/scenarios/${CASE_ID}/built-bundle?preview=faculty`);
+    expect(facultyMissing.status).toBe(200);
+    const missingBody = (await facultyMissing.json()) as { reason: string; message: string };
+    expect(missingBody.reason).toBe("missing_bundle");
+    expect(missingBody.message).toContain("Build the patient and room");
 
-  it("damaged file refuses learners; preview names the damage without serving the bad bytes", async () => {
-    const { app, fixture } = setup();
-    writeFileSync(fixture.personPath, "CORRUPTED!");
-    const learner = await app.request(`/scenarios/${CASE_ID}/built-bundle`);
-    expect(learner.status).toBe(409);
-    const learnerBody = (await learner.json()) as { error: string; reason: string };
-    expect(learnerBody.reason).toBe("damaged_bundle");
-    expect(learnerBody.error).toContain("Build the patient and room");
-
-    const preview = await app.request(`/scenarios/${CASE_ID}/built-bundle?preview=faculty`);
-    expect(preview.status).toBe(200);
-    const previewBody = (await preview.json()) as { play: string; message: string; actors: Array<{ glb?: string }> };
-    expect(previewBody.play).toBe("refused_preview");
-    expect(previewBody.message).toContain("Build the patient and room");
-    expect(previewBody.actors[0]?.glb).toBeUndefined();
-  });
-
-  it("a restored file plays again on the same app (refusals are not cached)", async () => {
-    const { app, fixture } = setup();
-    writeFileSync(fixture.personPath, "CORRUPTED!");
-    const bad = await app.request(`/scenarios/${CASE_ID}/built-bundle`);
-    expect(bad.status).toBe(409);
+    // Build after approval: still refused, now as older than the picture.
     fixture.writeBundle("PERSONBYTES");
-    const good = await app.request(`/scenarios/${CASE_ID}/built-bundle`);
+    const afterBuild = await learnerGet(app);
+    expect(afterBuild.status).toBe(409);
+    const facultyAfter = await app.request(`/scenarios/${CASE_ID}/built-bundle?preview=faculty`);
+    const afterBody = (await facultyAfter.json()) as { reason: string; message: string };
+    expect(afterBody.reason).toBe("stale_approval");
+    expect(afterBody.message).toContain("older than the picture, review again");
+  });
+
+  it("approving an incomplete build (corrupt room report, unexpected LOD tier URL, missing room GLB entry) records no pin", async () => {
+    // Corrupt room report at approval time.
+    {
+      const { fixture, sink, app } = setup();
+      writeFileSync(fixture.files["roomReport"]!, "CORRUPTED!");
+      await approveFour(app);
+      expect(sink.stored().status).toBe("approved");
+      expect(pinFromSink(sink)).toBeUndefined();
+      expect((await learnerGet(app)).status).toBe(409);
+    }
+    // Unexpected LOD tier URL in the manifest the bundle hashes.
+    {
+      const { fixture, sink, app } = setup();
+      const manifestPath = fixture.files["lodManifest"]!;
+      const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as { tiers: Record<string, { url: string }> };
+      manifest.tiers["room"]!.url = "tiers/evil.glb";
+      writeFileSync(manifestPath, JSON.stringify(manifest));
+      const bundle = JSON.parse(readFileSync(fixture.bundlePath, "utf8")) as {
+        actors: Array<{ hashes: Record<string, string>; lod: string }>;
+      };
+      bundle.actors[0]!.hashes[bundle.actors[0]!.lod] = sha(readFileSync(manifestPath));
+      writeFileSync(fixture.bundlePath, JSON.stringify(bundle, null, 2));
+      await approveFour(app);
+      expect(pinFromSink(sink)).toBeUndefined();
+      expect((await learnerGet(app)).status).toBe(409);
+    }
+    // Room GLB entry removed from the bundle where the recipe says there is one.
+    {
+      const { fixture, sink, app } = setup();
+      const bundle = JSON.parse(readFileSync(fixture.bundlePath, "utf8")) as {
+        room: { glb?: string; hashes: Record<string, string> };
+      };
+      const glbPath = bundle.room.glb as string;
+      delete bundle.room.glb;
+      delete bundle.room.hashes[glbPath];
+      writeFileSync(fixture.bundlePath, JSON.stringify(bundle, null, 2));
+      await approveFour(app);
+      expect(pinFromSink(sink)).toBeUndefined();
+      expect((await learnerGet(app)).status).toBe(409);
+    }
+    // Hair groom entry removed.
+    {
+      const { fixture, sink, app } = setup();
+      const bundle = JSON.parse(readFileSync(fixture.bundlePath, "utf8")) as {
+        actors: Array<{ hair: { groom?: string }; hashes: Record<string, string> }>;
+      };
+      const groomPath = bundle.actors[0]!.hair.groom as string;
+      delete bundle.actors[0]!.hair.groom;
+      delete bundle.actors[0]!.hashes[groomPath];
+      writeFileSync(fixture.bundlePath, JSON.stringify(bundle, null, 2));
+      await approveFour(app);
+      expect(pinFromSink(sink)).toBeUndefined();
+      expect((await learnerGet(app)).status).toBe(409);
+    }
+  });
+
+  it("faculty preview uses the faculty guard: learner tokens refuse with the generic message and the precise reason in the server log; faculty and dev-default admin preview", async () => {
+    const { fixture, app } = setup();
+    writeFileSync(fixture.personPath, "CORRUPTED!");
+    await approveFour(app);
+
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const learnerPreview = await app.request(`/scenarios/${CASE_ID}/built-bundle?preview=faculty`, { headers: learnerHeaders() });
+    expect(learnerPreview.status).toBe(409);
+    const learnerBody = (await learnerPreview.json()) as { error: string; reason?: string };
+    expect(learnerBody.error).toBe(LEARNER_MESSAGE);
+    expect(learnerBody.reason).toBeUndefined();
+    expect(warn.mock.calls.flat().join(" ")).toContain("damaged_bundle");
+    expect(warn.mock.calls.flat().join(" ")).toContain(CASE_ID);
+
+    const facultyPreview = await app.request(`/scenarios/${CASE_ID}/built-bundle?preview=faculty`, { headers: facultyHeaders() });
+    expect(facultyPreview.status).toBe(200);
+    const facultyBody = (await facultyPreview.json()) as { play: string; reason: string; message: string };
+    expect(facultyBody.play).toBe("refused_preview");
+    expect(facultyBody.reason).toBe("damaged_bundle");
+    expect(facultyBody.message).toContain("Build the patient and room");
+
+    // Slot serving under a learner preview flag is refused the same way.
+    const slot = await app.request(`/scenarios/${CASE_ID}/built-bundle/files/a0glb?preview=faculty`, { headers: learnerHeaders() });
+    expect(slot.status).toBe(409);
+    expect(((await slot.json()) as { error: string }).error).toBe(LEARNER_MESSAGE);
+  });
+
+  it("a refusal is not cached: restoring the damaged files plays again on the same app", async () => {
+    const { fixture, sink, app } = setup();
+    await approveFour(app);
+    const pin = pinFromSink(sink) as string;
+    const snapPerson = snapshotPath(fixture, pin, fixture.personPath);
+    writeFileSync(fixture.personPath, "CORRUPTED!");
+    writeFileSync(snapPerson, "CORRUPTED!");
+    expect((await learnerGet(app)).status).toBe(409);
+    fixture.writeBundle("PERSONBYTES");
+    writeFileSync(snapPerson, "PERSONBYTES");
+    const good = await learnerGet(app);
     expect(good.status).toBe(200);
   });
 
-  it("a case changed after the build is stale and refuses learners", async () => {
-    const { fixture } = setup();
-    const changed = { ...approvedScenario(), title: "Changed after build" } as Scenario;
-    const app = makeApp(changed, fixture.runsDir);
-    const res = await app.request(`/scenarios/${CASE_ID}/built-bundle`);
-    expect(res.status).toBe(409);
-    const body = (await res.json()) as { reason: string; error: string };
-    expect(body.reason).toBe("stale_bundle");
-    expect(body.error).toContain("Build the patient and room");
+  it("a case changed after approval is stale and refuses learners with the generic message", async () => {
+    const { sink, app } = setup();
+    await approveFour(app);
+    sink.setStored({ ...sink.stored(), title: "Changed after approval" } as Scenario);
+    const learner = await learnerGet(app);
+    expect(learner.status).toBe(409);
+    expect(((await learner.json()) as { error: string }).error).toBe(LEARNER_MESSAGE);
+    const faculty = await app.request(`/scenarios/${CASE_ID}/built-bundle?preview=faculty`);
+    const facultyBody = (await faculty.json()) as { reason: string };
+    expect(["stale_approval", "stale_bundle"]).toContain(facultyBody.reason);
   });
 
-  it("approval pins the bundle identity: a mismatched pin reads older than the picture; a matched pin keeps playing the approved bundle after a rebuild", async () => {
-    const { scenario, fixture } = setup();
-    const first = await makeApp(scenario, fixture.runsDir).request(`/scenarios/${CASE_ID}/built-bundle`);
-    const firstBody = (await first.json()) as { bundleIdentity: string; actors: Array<{ glb: string }> };
-    const pinned = firstBody.bundleIdentity;
-
-    const wrongPinApp = makeApp(scenario, fixture.runsDir, [decision("0".repeat(64), scenario)]);
-    const wrong = await wrongPinApp.request(`/scenarios/${CASE_ID}/built-bundle`);
-    expect(wrong.status).toBe(409);
-    const wrongBody = (await wrong.json()) as { reason: string; error: string };
-    expect(wrongBody.reason).toBe("stale_approval");
-    expect(wrongBody.error).toContain("older than the picture, review again");
-
-    const pinnedApp = makeApp(scenario, fixture.runsDir, [decision(pinned, scenario)]);
-    const okRes = await pinnedApp.request(`/scenarios/${CASE_ID}/built-bundle`);
-    expect(okRes.status).toBe(200);
-    const okBody = (await okRes.json()) as { bundleIdentity: string; actors: Array<{ glb: string }> };
-    expect(okBody.bundleIdentity).toBe(pinned);
-    expect(existsSync(join(fixture.caseDir, "approved-bundle", pinned, "bundle-v1.json"))).toBe(true);
-
-    // Rebuild with other output: person bytes (and the bundle hashes) change.
-    fixture.writeBundle("OTHERPERSON");
-    const after = await pinnedApp.request(`/scenarios/${CASE_ID}/built-bundle`);
-    expect(after.status).toBe(200);
-    const afterBody = (await after.json()) as { bundleIdentity: string; actors: Array<{ glb: string }> };
-    expect(afterBody.bundleIdentity).toBe(pinned);
-    const glb = await pinnedApp.request(afterBody.actors[0]!.glb);
-    expect(await glb.text()).toBe("PERSONBYTES");
-  });
-
-  it("a pinned bundle whose files are damaged refuses as damaged, not stale approval", async () => {
-    const { scenario, fixture } = setup();
-    const first = await makeApp(scenario, fixture.runsDir).request(`/scenarios/${CASE_ID}/built-bundle`);
-    const pinned = ((await first.json()) as { bundleIdentity: string }).bundleIdentity;
-    const app = makeApp(scenario, fixture.runsDir, [decision(pinned, scenario)]);
-    await app.request(`/scenarios/${CASE_ID}/built-bundle`); // snapshots the approved bundle
-    writeFileSync(fixture.personPath, "CORRUPTED!");
-    // Damage the pinned copy too (the working rebuild overwrote the original path).
-    const pinnedPerson = join(fixture.caseDir, "approved-bundle", pinned, `${CASE_ID}__v1__${ACTOR_ID}`, "eye", "person.glb");
-    writeFileSync(pinnedPerson, "CORRUPTED!");
-    const res = await app.request(`/scenarios/${CASE_ID}/built-bundle`);
-    expect(res.status).toBe(409);
-    const body = (await res.json()) as { reason: string };
-    expect(body.reason).toBe("damaged_bundle");
+  it("with no pin an authored case refuses even when a complete build exists (no legacy fallback)", async () => {
+    const { sink, app } = setup();
+    // Approved in the store shape the route reads, complete build present,
+    // but no approval ever recorded a built-bundle pin.
+    sink.setStored({ ...sink.stored(), status: "approved" } as Scenario);
+    const learner = await learnerGet(app);
+    expect(learner.status).toBe(409);
+    expect(((await learner.json()) as { error: string }).error).toBe(LEARNER_MESSAGE);
   });
 
   it("a shipped bank case reports shipped play with no bundle urls", async () => {
-    const scenario = approvedScenario();
-    const fixture = makeFixture(scenario);
-    cleanups.push(fixture.runsDir);
-    const app = makeApp(scenario, fixture.runsDir);
+    const { app } = setup();
     const res = await app.request("/scenarios/ed_chest_pain_priority_v1/built-bundle");
     expect(res.status).toBe(200);
     const body = (await res.json()) as { play: string };
@@ -369,10 +619,7 @@ describe("F4 built bundle play (server)", () => {
   });
 
   it("an unapproved authored case is not_approved, never a shipped stand-in", async () => {
-    const draft = { ...approvedScenario(), status: "draft" } as unknown as Scenario;
-    const fixture = makeFixture(approvedScenario());
-    cleanups.push(fixture.runsDir);
-    const app = makeApp(draft, fixture.runsDir);
+    const { app } = setup();
     const res = await app.request(`/scenarios/${CASE_ID}/built-bundle`);
     expect(res.status).toBe(404);
     const body = (await res.json()) as { reason: string };

@@ -16,16 +16,7 @@ export {
   resolveCompiledRoomFromRuntimeEnvironment,
 } from "./compiled-room-runtime-mount.js";
 export {
-  builtBundleActorFor,
-  builtBundleGlbUrlForActor,
-  fetchBuiltBundlePlay,
-  paintBuiltBundleRefusal,
-  resolveBuiltBundlePlay,
-  synthesizeLearnerBundleFromBuiltBundle,
-} from "./built-bundle-play.js";
-export type {
-  BuiltBundleManifestBody,
-  BuiltBundlePlay,
+  builtBundlePlay,
 } from "./built-bundle-play.js";
 export type {
   EncounterActorFramingInput,

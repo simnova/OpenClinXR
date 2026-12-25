@@ -9,10 +9,11 @@ import { applyGeneratedHumanoidRoleSpecificPosture } from "@openclinxr/xr-locomo
 import {
   applyRealGarmentEvidenceSurfaces,
   assertHumanoidRootUpright,
+  builtBundlePlay,
   sleeveDeformCueForAssetPath,
 } from "@openclinxr/xr-scene";
 import { createSkinShadeGLTFLoader } from "@openclinxr/xr-scene/skin-shade-loader";
-import { caseHairPigmentForActor, loadBundleStrandHair, loadStrandHair } from "@openclinxr/xr-scene/strand-hair";
+import { caseHairPigmentForActor, loadStrandHair } from "@openclinxr/xr-scene/strand-hair";
 import { AnimationClip, BoxGeometry, type Camera, type Group, Mesh, MeshStandardMaterial, SphereGeometry } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { type LoadSceneSlotOptions, stampEquipmentSlotIdentity } from "./equipment-slot-identity.js";
@@ -290,11 +291,16 @@ export function loadGeneratedHumanoidIntoActorSlot(
         // F4: a built-bundle actor's hair comes from its bundle slots only —
         // the shipped strand-hair index is never consulted for it.
         if (options.builtBundle?.hairIndexUrl !== undefined && options.builtBundle.hairGroomUrl !== undefined) {
-          void loadBundleStrandHair(humanoid, {
+          void builtBundlePlay.loadHair(humanoid, {
             actorId: options.actorId,
             pigment: caseHairPigmentForActor(ctx.scenarioForId(ctx.selectedScenarioId()), options.actorId),
             indexUrl: options.builtBundle.hairIndexUrl,
             groomUrl: options.builtBundle.hairGroomUrl,
+          }).then((ok) => {
+            const failed = (humanoid.userData as Record<string, unknown>)["bundleStrandHairFailed"];
+            if (!ok && failed !== undefined) {
+              ctx.onBuiltBundleAssetFailed?.({ kind: "hair", actorId: options.actorId, detail: String(failed) });
+            }
           });
         } else {
           void loadStrandHair(humanoid, actorSpecificAssetPath, {
@@ -545,15 +551,24 @@ export function loadGeneratedEquipmentIntoSceneSlot(
     },
     undefined,
     (error) => {
+      const isBundleEquipment = options.assetPath.includes("/built-bundle/");
       for (const child of primitiveFallbackChildren) {
-        child.visible = primitiveFallbackVisible;
+        // Bundle equipment never falls back to a stand-in (P1 point 5).
+        child.visible = isBundleEquipment ? false : primitiveFallbackVisible;
+      }
+      if (isBundleEquipment) {
+        ctx.onBuiltBundleAssetFailed?.({
+          kind: "equipment",
+          equipmentId: options.assetId,
+          detail: error instanceof Error ? error.message : String(error),
+        });
       }
       recordSceneAssetStatus({
         assetId: options.assetId,
         assetPath: options.assetPath,
         sceneObjectName: options.objectName,
         status: "failed",
-        fallbackActive: primitiveFallbackVisible,
+        fallbackActive: isBundleEquipment ? false : primitiveFallbackVisible,
       });
       ctx.recordBootPhase("generated_equipment_asset_load_failed", error);
     },

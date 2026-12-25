@@ -155,6 +155,8 @@ export type AssetLoadingContext = {
   findStretcherInScene: (slot: Group) => import("three").Object3D | null;
   applyAndPlantSupineDeck: (humanoid: Group, input: { deckTopWorldY: number; deckCenter: { x: number; z: number }; stretcher?: import("three").Object3D; alignHeadToPillow?: boolean }) => void;
   stretcherDeckTopWorldY: () => number;
+  /** P1: a built bundle's hair or equipment failed to load — stop the start. */
+  onBuiltBundleAssetFailed?: ((info: { kind: "hair" | "equipment"; actorId?: string | undefined; equipmentId?: string | undefined; detail?: string | undefined }) => void) | undefined;
   humanoidDialogueDurationMs: (phonemeCount: number) => number;
   createEmotionState: () => GeneratedHumanoidAnimationSlot["emotionExpression"];
   affordanceMarker: (cueId: string, color: number) => Mesh;

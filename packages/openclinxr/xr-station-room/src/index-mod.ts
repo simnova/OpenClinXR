@@ -53,7 +53,7 @@ import { addReusableExteriorPreEncounterRoom as addPackageReusableExteriorPreEnc
 import { shouldSuppressGeneratedEnvironmentShell as shouldPackageSuppressGeneratedEnvironmentShell } from "@openclinxr/xr-capture-evidence";
 import { loadInfinigenEnvironmentIntoStation, mountStationEnvironmentForRuntime } from "@openclinxr/xr-scene";
 import { createReadableVrTextPanel } from "@openclinxr/xr-scene-cues";
-import { enableCaptureRendererShadowMap, markFloorReceiveShadow, stationContextForScenario } from "@openclinxr/xr-station";
+import { enableCaptureRendererShadowMap, markFloorReceiveShadow, normalizeGltfEquipmentMount, REAL_EQUIPMENT_GLTF_BY_ID, stationContextForScenario } from "@openclinxr/xr-station";
 import type { Object3D, PerspectiveCamera, Scene, WebGLRenderer } from "three";
 import { BoxGeometry, Color, Group, Mesh, MeshStandardMaterial } from "three";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
@@ -191,6 +191,44 @@ export async function buildStationRoomShell(
     const url = resolveEmulatorRuntimeAssetUrl(bundle.environment);
     return url.includes("/built-bundle/") ? url : undefined;
   })();
+  // P1 point 6: a built room mounts the measured bank stretcher GLB at the
+  // descriptor's stretcher slot through the equipment mount normalization
+  // (deck stamp + grounding), replacing the parametric box fixture. The
+  // GLB's length runs along local Z, so it is yawed a quarter turn onto
+  // the room's X-axis deck with its tall head end at -X (the pillow end
+  // the supine plant aligns to). Shipped rooms never take this branch.
+  if (builtRoomUrl !== undefined && !hideRoomForCleanCapture()) {
+    const proceduralFixture: Object3D | null = ((): Object3D | null => {
+      let found: Object3D | null = null;
+      stationEnvironment.traverse((node) => {
+        if (found === null && node.userData["fixtureSlotId"] === "stretcher") found = node;
+      });
+      return found;
+    })();
+    if (proceduralFixture !== null) {
+      const slot = new Group();
+      slot.name = proceduralFixture.name;
+      slot.position.set(proceduralFixture.position.x, 0, proceduralFixture.position.z);
+      slot.userData["fixtureSlotId"] = "stretcher";
+      slot.userData["openClinXrBuiltStretcherSupport"] = true;
+      slot.userData["deckTopYMeters"] = 0.725;
+      slot.userData["openClinXrEquipmentId"] = "stretcher_equipment";
+      stationEnvironment.add(slot);
+      new GLTFLoader().load(
+        `/xr-assets/medical-equipment/${REAL_EQUIPMENT_GLTF_BY_ID["stretcher_equipment"]}`,
+        (gltf: GLTF) => {
+          gltf.scene.rotation.y = Math.PI / 2;
+          slot.add(normalizeGltfEquipmentMount(gltf.scene, slot));
+          slot.userData["deckTopYMeters"] = 0.725;
+          proceduralFixture.removeFromParent();
+        },
+        undefined,
+        () => {
+          slot.removeFromParent();
+        },
+      );
+    }
+  }
   if (!hideRoomForCleanCapture() && stationEnvironment.userData["openClinXrCompiledRoom"] !== true) {
     loadInfinigenEnvironmentIntoStation({
       scene,
