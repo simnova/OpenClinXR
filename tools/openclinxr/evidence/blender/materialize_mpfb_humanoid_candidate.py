@@ -749,7 +749,7 @@ GARMENTS_BY_FILE = {
     "crudegown.mhclo": ("makeclothes_library_gown", "upper", "dress", "Long dress", "pass: production F24 refit after the join bind a-e ok, refit bind 0.0% inside (J1-3)"),
     "crudelabcoatopen.mhclo": ("makeclothes_library_lab_coat_female", "upper", "loose", "Women's lab coat", "worn over a scrub top: physician role only; as the only upper garment it refuses (F3c-5)"),
     "male_crude_labcoatop.mhclo": ("makeclothes_library_lab_coat", "upper", "loose", "Men's lab coat", "worn over a scrub top: physician role only; as the only upper garment it refuses (F3c-5)"),
-    "hospital_gown": ("openclinxr_real_garment_hospital_gown", "upper", "dress", "Hospital gown", "pass"),
+    "hospital_gown": ("openclinxr_real_garment_hospital_gown", "upper", "dress", "Hospital gown", "pass: two-garment joined cloth (scrub top over knee-cut crudegown skirt, hospital_gown.py) on F24/F41/M67 production chains -- bind a-e ok all three, shoulder change p95 5.7/6.1/6.1 mm, refit bind 0.0% inside (J1-2)"),
     "cargo_pants.mhclo": ("makeclothes_library_cargo_pants", "lower", "loose", "Cargo trousers", "fail: supplied production bake refuses -- sparse 392-tri fit, median facet edge 103.8mm cannot cover the legs (F3c-4/6)"),
     "toigo_wool_pants.mhclo": ("makeclothes_library_wool_pants", "lower", "loose", "Wool trousers", "fail: bind check (e) spike on the M67 production refit after the join -- torso vertex 69.6 mm off the body vs segment p95 19.7 mm, 16 verts past p95+25 mm (J1-3)"),
     "elvs_jeans_bootcut.mhclo": ("makeclothes_library_bootcut_jeans_pants", "lower", "loose", "Bootcut jeans", "fail: production M67 bake + refit after the join bind a-e ok but refit bind pose 0.6% inside (J1-3)"),
