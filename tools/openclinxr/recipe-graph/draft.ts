@@ -17,7 +17,7 @@
  * logged, and neither is the prompt.
  */
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { licencePermissivenessRank, resolveLicencePrecedence } from "../asset-pipeline/makeclothes/licence-precedence.js";
@@ -127,8 +127,16 @@ function findGarmentFile(token: string): string | undefined {
   if (!existsSync(root)) return undefined;
   const wanted = `${token}.mhclo`;
   const stack: string[] = [root];
+  const seenDirs = new Set<string>();
   while (stack.length > 0) {
     const dir = stack.pop() as string;
+    try {
+      const real = realpathSync(dir);
+      if (seenDirs.has(real)) continue;
+      seenDirs.add(real);
+    } catch {
+      // Unreadable dir: the readdir below reports the failure.
+    }
     let entries: Array<{ name: string; isDirectory(): boolean }>;
     try {
       entries = readdirSync(dir, { withFileTypes: true });
@@ -137,8 +145,19 @@ function findGarmentFile(token: string): string | undefined {
     }
     for (const entry of entries) {
       const full = join(dir, entry.name);
-      if (entry.isDirectory()) stack.push(full);
-      else if (entry.name === wanted) return full;
+      // Pack dirs may be symlinks into a shared cache (worktree setups);
+      // a Dirent for a symlink reports neither directory nor file, so
+      // follow it explicitly or those packs are invisible to the draft.
+      let isDir = entry.isDirectory();
+      if (!isDir && entry.name === wanted) return full;
+      if (!isDir) {
+        try {
+          isDir = statSync(full).isDirectory();
+        } catch {
+          isDir = false;
+        }
+      }
+      if (isDir) stack.push(full);
     }
   }
   return undefined;
