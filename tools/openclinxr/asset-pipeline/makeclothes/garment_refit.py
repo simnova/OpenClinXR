@@ -1316,6 +1316,40 @@ def run(a) -> dict:
             report.setdefault("shoe_lift_mm", {})[m["name"]] = round(1000 * moved, 1)
             if moved <= 0:
                 continue
+            # K5: subdivision + expansion can leave a shoe vert weighted to a
+            # bone no nearby body vert carries (measured: toe-cap verts --
+            # originals pushed past the toe tip and midpoints lerped between
+            # toe and foot verts -- still weighted 0.10-0.17 to foot.L/R
+            # while every nearby body vert carries only toe1-1;
+            # cast_bind_check (d) refuses them). Every shoe vert therefore
+            # drops bones no nearby body vert carries (near_bones, the same
+            # rule lift() applies to other garments), falling back to the
+            # barycentric body weights under the vert if all its bones drop.
+            rows = np.arange(len(sg.p))
+            if rows.size:
+                _, _, _, t_hit, bary = near(sg.p[rows], skin.p[skin.tri])
+                w_body = np.einsum("ij,ijk->ik", bary, skin.w[skin.tri[t_hit]])
+                w_body = w_body / np.maximum(w_body.sum(1, keepdims=True), 1e-12)
+                sg.w[rows] = near_bones(sg.w[rows], sg.p[rows], skin, w_body)
+                top = np.argsort(-sg.w[rows], axis=1)[:, :4]
+                vals = np.take_along_axis(sg.w[rows], top, 1)
+                vals = vals / np.maximum(vals.sum(1, keepdims=True), 1e-12)
+                for key, values in (("JOINTS_0", top), ("WEIGHTS_0", vals)):
+                    acc_i = doc["accessors"][q["attributes"][key]]
+                    dtype = {5121: "u1", 5123: "<u2", 5126: "<f4"}[acc_i["componentType"]]
+                    raw = values
+                    if key == "WEIGHTS_0" and dtype != "<f4":
+                        full = 255 if dtype == "u1" else 65535
+                        raw = np.round(values * full).astype(int)
+                        raw[:, 0] += full - raw.sum(1)
+                    raw = raw.astype(dtype)
+                    view_i = doc["bufferViews"][acc_i["bufferView"]]
+                    n_b, at_b = raw.itemsize * 4, view_i.get("byteOffset", 0) + acc_i.get("byteOffset", 0)
+                    stride_b = view_i.get("byteStride") or n_b
+                    for ri, row_i in enumerate(rows):
+                        out[at_b + int(row_i) * stride_b:at_b + int(row_i) * stride_b + n_b] = raw[ri].tobytes()
+                    acc_i.pop("min", None)
+                    acc_i.pop("max", None)
             if "NORMAL" in q["attributes"]:
                 old, new = normals(start, sg.tri, sg.id), normals(sg.p, sg.tri, sg.id)
                 shade = decode(doc, bytes(out), q["attributes"]["NORMAL"]).astype(float)
