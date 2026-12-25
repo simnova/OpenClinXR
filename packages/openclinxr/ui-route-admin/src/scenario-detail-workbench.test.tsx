@@ -68,6 +68,7 @@ function facultyCase() {
     version: 1,
     title: "74-year-old woman with a wheeze that will not settle",
     authoredContentIdentity: "a1b2c3d4",
+    builtBundleIdentity: null,
     clinicalObjectives: ["Assess breathlessness and ask about triggers, inhalers and allergy history"],
     equipment: ["peak flow meter"],
     actors: [
