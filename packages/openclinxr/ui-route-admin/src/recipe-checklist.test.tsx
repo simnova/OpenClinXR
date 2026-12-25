@@ -272,6 +272,7 @@ describe("Check the recipe list (F2)", () => {
   let openOverride: { open: OpenItem[]; nothingToChoose: OpenItem[] } | null;
   let latestRun: { runId: string; status: string; nodes: Array<{ nodeId: string; status: string; error?: string }> } | null;
   let runPosts: Array<Record<string, unknown>>;
+  let liveRunStatusOverride: string | null;
 
   beforeEach(() => {
     vi.stubGlobal("matchMedia", () => ({
@@ -292,6 +293,7 @@ describe("Check the recipe list (F2)", () => {
     openOverride = null;
     latestRun = null;
     runPosts = [];
+    liveRunStatusOverride = null;
     fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       const method = init?.method ?? "GET";
       if (url === "/api/recipe/demo/graph" && method === "GET") return jsonResponse(graph);
@@ -318,6 +320,13 @@ describe("Check the recipe list (F2)", () => {
         return jsonResponse({ runId: "run-1", order: ["patient_v1__mpfb_bake", "room__ob_triage_room_v1__room_chain"] });
       }
       if (url === "/api/recipe/demo/run/run-1" && method === "GET") {
+        if (liveRunStatusOverride !== null) {
+          return jsonResponse({
+            runId: "run-1",
+            status: liveRunStatusOverride,
+            nodes: [{ nodeId: "patient_v1__mpfb_bake", status: liveRunStatusOverride }],
+          });
+        }
         return jsonResponse({ runId: "run-1", status: "ok", nodes: [] });
       }
       if (url === "/api/recipe/demo/param" && method === "PUT") {
@@ -351,8 +360,8 @@ describe("Check the recipe list (F2)", () => {
     vi.unstubAllGlobals();
   });
 
-  function renderPage(): void {
-    render(
+  function renderPage() {
+    return render(
       <MemoryRouter initialEntries={["/recipe/demo/check"]}>
         <Routes>
           <Route path="/recipe/:scenarioId/check" element={<RecipeChecklistRoute />} />
@@ -408,6 +417,38 @@ describe("Check the recipe list (F2)", () => {
       nodeIds: ["patient_v1__mpfb_bake", "room__ob_triage_room_v1__room_chain"],
     });
   });
+
+  it("J2-7: closing the page while the run is building loses nothing — remount follows the same run with no second POST", async () => {
+    liveRunStatusOverride = "running";
+    const first = renderPage();
+    await screen.findByText("Check the recipe");
+    fireEvent.click(screen.getByRole("button", { name: "Build the patient and room" }));
+    await waitFor(() => expect(runPosts).toHaveLength(1));
+    // The POST created the one server-side run; it is now the latest run.
+    latestRun = { runId: "run-1", status: "running", nodes: [{ nodeId: "patient_v1__mpfb_bake", status: "running" }] };
+    await waitFor(() => expect(screen.getByLabelText("Patient").textContent).toContain("Building"));
+    const latestCallsBeforeClose = fetchMock.mock.calls.filter(([u]) => String(u).endsWith("/run/latest")).length;
+
+    // Close the page mid-build.
+    first.unmount();
+
+    // Reopen: the page must resume the SAME server-side run (latest),
+    // show it building, then follow it to completion — never POST again.
+    renderPage();
+    await screen.findByText("Check the recipe");
+    await waitFor(() => expect(screen.getByLabelText("Patient").textContent).toContain("Building"));
+    const latestCallsAfterRemount = fetchMock.mock.calls.filter(([u]) => String(u).endsWith("/run/latest")).length;
+    expect(latestCallsAfterRemount).toBeGreaterThan(latestCallsBeforeClose);
+
+    liveRunStatusOverride = "ok";
+    latestRun = { runId: "run-1", status: "ok", nodes: [{ nodeId: "patient_v1__mpfb_bake", status: "ok" }] };
+    await waitFor(() => expect(screen.getByLabelText("Patient").textContent).not.toContain("Building"), { timeout: 10_000 });
+    expect(runPosts).toHaveLength(1);
+    const posts = fetchMock.mock.calls.filter(
+      ([u, init]) => String(u) === "/api/recipe/demo/run" && (((init as RequestInit | undefined)?.method ?? "GET") === "POST"),
+    );
+    expect(posts).toHaveLength(1);
+  }, 30_000);
 
   it("G2-3: Face picture asks for the head three-quarter still; a failed picture says so in the row", async () => {
     const eye = graph.nodes.find((n) => n.stepId === "eye_texture")!;

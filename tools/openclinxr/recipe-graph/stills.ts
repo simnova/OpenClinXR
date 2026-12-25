@@ -516,6 +516,8 @@ export interface PersonCaptureOptions {
   productEnvironmentId?: string;
   rigOverride?: Record<string, unknown>;
   bodyShadowsOff?: boolean;
+  /** Restrict the batch to these views (capture experiments; StillStore renders all). */
+  onlyViews?: readonly PersonStillView[];
 }
 
 interface CapturePageLike {
@@ -572,7 +574,7 @@ export async function defaultRenderPersonStills(glb: string, outDir: string, opt
     browser = (await launch()) as CaptureBrowserLike;
     const page = await browser.newPage({ viewport: { width: renderSize, height: renderSize } });
     mkdirSync(outDir, { recursive: true });
-    for (const view of PERSON_STILL_VIEWS) {
+    for (const view of opts.onlyViews ?? PERSON_STILL_VIEWS) {
       await capturePersonView(page, {
         serverUrl: server.url,
         files,
