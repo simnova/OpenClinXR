@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import type { ProductionStationId } from "@openclinxr/factory-station-core/catalog";
@@ -848,6 +849,82 @@ describe("compileRecipeGraph supplied person (G1)", () => {
     });
     expect(shipped.nodes.some((n) => n.stepId === "gown_fit")).toBe(false);
   });
+
+  it("K6: a no-gown build compiles to the same steps, order and commands whether or not the gown was ever an option", { timeout: 120000 }, async () => {
+    // Same case, same picks (none), same runDir: (a) lying on a stretcher,
+    // where hospital_gown IS one of the offered upper choices but is not
+    // picked; (b) seated on a chair, where it is never offered. Offering
+    // the gown must not change a single command of the no-gown build.
+    const runDir = mkdtempSync(join(tmpdir(), "rg-k6-nogown-identity-"));
+    const withPlacement = (supportSurface: string) => {
+      const scenario = g1Scenario();
+      const actor = (scenario["actors"] as Array<Record<string, unknown>>)[0] as Record<string, unknown>;
+      actor["placement"] = { supportSurface };
+      return scenario;
+    };
+    const upperOf = (graph: Awaited<ReturnType<typeof compileRecipeGraph>>) =>
+      graph.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "mpfb_bake")!
+        .params.find((p) => p.dest === "upper_mhclo")!;
+    const offered = await compileRecipeGraph(G1_ID, { runDir, scenario: withPlacement("stretcher") });
+    const never = await compileRecipeGraph(G1_ID, { runDir, scenario: withPlacement("chair") });
+    // The premise: the gown really was an option in (a) and never in (b).
+    expect(upperOf(offered).choices ?? []).toContain("hospital_gown");
+    expect(upperOf(never).choices ?? []).not.toContain("hospital_gown");
+    // The identity: same actor steps, same order, same commands, no gown_fit.
+    const actorShape = (graph: Awaited<ReturnType<typeof compileRecipeGraph>>) =>
+      graph.nodes
+        .filter((n) => n.actorId === G1_ACTOR)
+        .map((n) => ({ stepId: n.stepId, command: n.command }));
+    expect(actorShape(offered).map((n) => n.stepId)).not.toContain("gown_fit");
+    expect(actorShape(offered)).toEqual(actorShape(never));
+  });
+
+  // K6 §4d: the compiled gown_fit command must really RUN hospital_gown.py.
+  // The fixture is the tracked shipped MPFB gown-inspect GLB (a real body
+  // with a real skin/joints, 11 MB) copied to a temp dir; only --glb/--out
+  // are swapped, every other compiled flag is executed verbatim, so a
+  // wrong flag name in gown-fit.ts fails here instead of in production.
+  const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../..");
+  const GOWN_CACHE_READY =
+    existsSync(join(REPO_ROOT, ".openclinxr-local/provider-cache/garments/sources/makehuman-community-scrub-shirt/Scrub_Shirt.mhclo")) &&
+    existsSync(join(REPO_ROOT, ".openclinxr-local/provider-cache/garments/sources/makehuman-community-crude-gown/crudegown.mhclo"));
+
+  it.skipIf(!GOWN_CACHE_READY)(
+    "K6: the compiled gown_fit command runs hospital_gown.py on a fixture GLB",
+    { timeout: 300000 },
+    async () => {
+      const scenario = g1Scenario([
+        { targetId: G1_ACTOR, stepId: "mpfb_bake", param: "upper_mhclo", value: "hospital_gown", source: "person", kept: true },
+        { targetId: G1_ACTOR, stepId: "mpfb_bake", param: "shoe_mhclo", value: "toigo_mj_cloth_shoes", source: "person", kept: true },
+      ]);
+      ((scenario["actors"] as Array<Record<string, unknown>>)[0] as Record<string, unknown>)["placement"] = { supportSurface: "stretcher" };
+      const runDir = mkdtempSync(join(tmpdir(), "rg-k6-gown-exec-"));
+      const graph = await compileRecipeGraph(G1_ID, { runDir, scenario });
+      const gown = graph.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "gown_fit")!;
+      const fixtureSrc = join(REPO_ROOT, "apps/ui-xr/public/generated-humanoids/mpfb-gown-inspect.glb");
+      const fixtureGlb = join(runDir, "fixture.glb");
+      copyFileSync(fixtureSrc, fixtureGlb);
+      const outGlb = join(runDir, "gown-out.glb");
+      const command = [...gown.command];
+      const swapAfter = (flag: string, value: string) => {
+        const at = command.indexOf(flag);
+        expect(at, `compiled gown_fit command carries ${flag}`).toBeGreaterThanOrEqual(0);
+        command[at + 1] = value;
+      };
+      swapAfter("--glb", fixtureGlb);
+      swapAfter("--out", outGlb);
+      // Throws on any nonzero exit: a renamed/removed flag fails the test.
+      execFileSync(command[0]!, command.slice(1), { cwd: REPO_ROOT, timeout: 240_000, stdio: "pipe" });
+      const bytes = readFileSync(outGlb);
+      const jsonLen = bytes.readUInt32LE(12);
+      const doc = JSON.parse(bytes.subarray(20, 20 + jsonLen).toString("utf8")) as {
+        meshes: Array<{ name?: string }>;
+      };
+      const names = doc.meshes.map((m) => m.name ?? "");
+      expect(names.some((n) => n.startsWith("openclinxr_real_garment_hospital_gown_mpfb_"))).toBe(true);
+      expect(names.some((n) => n.includes("declared_upper"))).toBe(false);
+    },
+  );
 
   it("eye, bind-check and LOD step arguments on the saved-case route (G2-5g)", { timeout: 60000 }, async () => {
     const runDir = mkdtempSync(join(tmpdir(), "rg-g1-finishargs-"));
