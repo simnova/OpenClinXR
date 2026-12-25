@@ -1321,35 +1321,49 @@ def run(a) -> dict:
             # originals pushed past the toe tip and midpoints lerped between
             # toe and foot verts -- still weighted 0.10-0.17 to foot.L/R
             # while every nearby body vert carries only toe1-1;
-            # cast_bind_check (d) refuses them). Every shoe vert therefore
-            # drops bones no nearby body vert carries (near_bones, the same
+            # cast_bind_check (d) refuses them). Shoe verts therefore
+            # drop bones no nearby body vert carries (near_bones, the same
             # rule lift() applies to other garments), falling back to the
             # barycentric body weights under the vert if all its bones drop.
+            # K6: only rows whose weights actually change are rewritten --
+            # K5 rewrote JOINTS_0/WEIGHTS_0 for every expanded low shoe
+            # (renormalised top4 on every vert), changing ordinary cloth-
+            # shoe bytes wholesale. A row changes when near_bones drops a
+            # bone it carried, or moves a weight by more than quantisation
+            # noise (0.01); unchanged rows keep their shipped bytes.
             rows = np.arange(len(sg.p))
             if rows.size:
                 _, _, _, t_hit, bary = near(sg.p[rows], skin.p[skin.tri])
                 w_body = np.einsum("ij,ijk->ik", bary, skin.w[skin.tri[t_hit]])
                 w_body = w_body / np.maximum(w_body.sum(1, keepdims=True), 1e-12)
-                sg.w[rows] = near_bones(sg.w[rows], sg.p[rows], skin, w_body)
-                top = np.argsort(-sg.w[rows], axis=1)[:, :4]
-                vals = np.take_along_axis(sg.w[rows], top, 1)
-                vals = vals / np.maximum(vals.sum(1, keepdims=True), 1e-12)
-                for key, values in (("JOINTS_0", top), ("WEIGHTS_0", vals)):
-                    acc_i = doc["accessors"][q["attributes"][key]]
-                    dtype = {5121: "u1", 5123: "<u2", 5126: "<f4"}[acc_i["componentType"]]
-                    raw = values
-                    if key == "WEIGHTS_0" and dtype != "<f4":
-                        full = 255 if dtype == "u1" else 65535
-                        raw = np.round(values * full).astype(int)
-                        raw[:, 0] += full - raw.sum(1)
-                    raw = raw.astype(dtype)
-                    view_i = doc["bufferViews"][acc_i["bufferView"]]
-                    n_b, at_b = raw.itemsize * 4, view_i.get("byteOffset", 0) + acc_i.get("byteOffset", 0)
-                    stride_b = view_i.get("byteStride") or n_b
-                    for ri, row_i in enumerate(rows):
-                        out[at_b + int(row_i) * stride_b:at_b + int(row_i) * stride_b + n_b] = raw[ri].tobytes()
-                    acc_i.pop("min", None)
-                    acc_i.pop("max", None)
+                _, nb = cKDTree(skin.p[skin.one]).query(sg.p[rows], NEAR_K)
+                carried = (skin.w[skin.one][nb] > 0.01).any(1)
+                dropped = (np.where(carried, sg.w[rows], 0.0) != sg.w[rows]).any(1)
+                new_w = near_bones(sg.w[rows], sg.p[rows], skin, w_body)
+                moved_w = np.abs(new_w - sg.w[rows]).max(1) > 0.01
+                changed = rows[dropped | moved_w]
+                if changed.size:
+                    sg.w[changed] = new_w[dropped | moved_w]
+                    top = np.argsort(-sg.w[changed], axis=1)[:, :4]
+                    vals = np.take_along_axis(sg.w[changed], top, 1)
+                    vals = vals / np.maximum(vals.sum(1, keepdims=True), 1e-12)
+                    for key, values in (("JOINTS_0", top), ("WEIGHTS_0", vals)):
+                        acc_i = doc["accessors"][q["attributes"][key]]
+                        dtype = {5121: "u1", 5123: "<u2", 5126: "<f4"}[acc_i["componentType"]]
+                        raw = values
+                        if key == "WEIGHTS_0" and dtype != "<f4":
+                            full = 255 if dtype == "u1" else 65535
+                            raw = np.round(values * full).astype(int)
+                            raw[:, 0] += full - raw.sum(1)
+                        raw = raw.astype(dtype)
+                        view_i = doc["bufferViews"][acc_i["bufferView"]]
+                        n_b, at_b = raw.itemsize * 4, view_i.get("byteOffset", 0) + acc_i.get("byteOffset", 0)
+                        stride_b = view_i.get("byteStride") or n_b
+                        for ri, row_i in enumerate(changed):
+                            out[at_b + int(row_i) * stride_b:at_b + int(row_i) * stride_b + n_b] = raw[ri].tobytes()
+                        acc_i.pop("min", None)
+                        acc_i.pop("max", None)
+                report.setdefault("shoe_weight_changed_verts", {})[m["name"]] = int(changed.size)
             if "NORMAL" in q["attributes"]:
                 old, new = normals(start, sg.tri, sg.id), normals(sg.p, sg.tri, sg.id)
                 shade = decode(doc, bytes(out), q["attributes"]["NORMAL"]).astype(float)
@@ -1480,7 +1494,7 @@ def main() -> None:
         write_sidecar(a.provenance, a.output_provenance or a.provenance, pre, a.out.read_bytes(), args, report["skin"])
     print(a.glb.name)
     for k, v in report.items():
-        if k in ("skin", "tuck_mm", "lift_mm", "bulge_cap_mm", "shoe_lift_mm"):
+        if k in ("skin", "tuck_mm", "lift_mm", "bulge_cap_mm", "shoe_lift_mm", "shoe_weight_changed_verts"):
             print("  ", k, v)
             continue
         print("  ", k[-60:], "[p1, median, p90 mm, % inside] per pose, bind first")
