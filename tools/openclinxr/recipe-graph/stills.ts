@@ -77,8 +77,34 @@ const PERSON_VIEW_DEFS: Record<PersonStillView, { view: "front" | "side" | "thre
 export const DEFAULT_STILLS_DIR = "/Volumes/files/openclinxr-assets/store/recipe-stills";
 const RENDER_RESOLUTION = "384";
 const PERSON_RENDER_SIZE = 512;
-const PERSON_SETTLE_STEPS = 24;
+const PERSON_SETTLE_STEPS = 8;
 const PERSON_SETTLE_STEP_MS = 250;
+
+/**
+ * J2-4: the capture lighting. Measured on the G1 person at the same camera
+ * (store j2/exp): the lab's default rig renders strand hair near-black
+ * (hair-mass mean 64/255, temple dark-pixel fraction 0.36) — the dark
+ * jagged temple patch in the G2 Face/Hair stills. Hair self-shadow off,
+ * body shadows off, longer settle (2 vs 48 steps) and 1024px all measured
+ * pixel-identical (mean abs diff 0.04), so none of those is the cause.
+ * The clinic product rig lifts the hair to mean 95 (temple dark 0.08) but
+ * needs a room environment id the stills API does not carry; this
+ * head-relative rig override (overhead key + frontal fill, ACES 0.9 —
+ * the product rig's energies/positions in kind) reproduces it without
+ * one: hair mean 88, temple dark 0.002, eyes normal. Hair shading itself
+ * is untouched (frozen).
+ */
+export const PERSON_CAPTURE_RIG: Record<string, unknown> = {
+  ambient: { color: "#dceee6", intensity: 1.0 },
+  hemisphere: { skyColor: "#ffffff", groundColor: "#9a9a9a", intensity: 1.2 },
+  directionals: [
+    { color: "#fff1dd", intensity: 2.2, position: [0.2, 1.2, 0.6], relativeToHead: true },
+    { color: "#ffffff", intensity: 1.6, position: [-0.2, 0.15, 1.4], relativeToHead: true },
+    { color: "#eef2ff", intensity: 0.6, position: [2.5, 0.3, 0.2], relativeToHead: true },
+  ],
+  toneMapping: "ACESFilmic",
+  exposure: 0.9,
+};
 
 function rendererScript(): string {
   const here = dirname(fileURLToPath(import.meta.url));
@@ -645,7 +671,7 @@ async function capturePersonView(
     renderSize: input.renderSize,
     label: `${input.stem}-${input.view}`,
     ...(input.productEnvironmentId !== undefined ? { productEnvironmentId: input.productEnvironmentId } : {}),
-    ...(input.rigOverride !== undefined ? { rigOverride: input.rigOverride } : {}),
+    rigOverride: input.rigOverride ?? (input.productEnvironmentId !== undefined ? undefined : PERSON_CAPTURE_RIG),
   };
   const params = new URLSearchParams({
     subject: JSON.stringify(spec),

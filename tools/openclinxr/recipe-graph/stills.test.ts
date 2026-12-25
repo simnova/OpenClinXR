@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   CaptureFileServer,
+  PERSON_CAPTURE_RIG,
   PERSON_STILL_BACKGROUND,
   PERSON_STILL_VIEWS,
   StillStore,
@@ -496,6 +497,11 @@ describe("defaultRenderPersonStills repo safety (J2-1)", () => {
     expect(repoSnapshot()).toEqual(harness.before);
     // One shared light-grey background, asked for every view.
     expect(new Set(harness.record.backgrounds)).toEqual(new Set([PERSON_STILL_BACKGROUND]));
+    // J2-4: every view is captured under the clinic-like rig override.
+    for (const spec of harness.record.subjectSpecs) {
+      expect(spec["rigOverride"]).toEqual(PERSON_CAPTURE_RIG);
+      expect(spec["bodyGlb"]).toContain("/capture/");
+    }
     // GLB came from the capture file server, never the tracked public folder.
     for (const url of harness.record.glbUrls) {
       expect(url).toContain("/capture/");
