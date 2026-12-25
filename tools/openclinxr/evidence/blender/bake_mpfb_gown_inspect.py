@@ -283,6 +283,42 @@ def _rehide_body_under_gown(body, gown, armature):
 SKIN_HOLE_BLACK_MAXC = 16 / 255
 
 
+def _dilate_no_wrap(covered, steps=8):
+    """Grow a boolean texel mask by `steps` texels (4-neighbour) WITHOUT
+    wrapping round the atlas edges. K3 (reviews/K1 FIX 2): the K1 code
+    used np.roll, which wraps -- coverage on one border painted texels
+    on the opposite border. Pure numpy helper (unit-testable, no bpy)."""
+    import numpy as _np
+
+    out = _np.asarray(covered, dtype=bool).copy()
+    for _ in range(int(steps)):
+        grown = out.copy()
+        grown[1:, :] |= out[:-1, :]
+        grown[:-1, :] |= out[1:, :]
+        grown[:, 1:] |= out[:, :-1]
+        grown[:, :-1] |= out[:, 1:]
+        out = grown
+    return out
+
+
+def _skin_texel_holes(px, covered, dilation=8):
+    """Black texels to fill: within `dilation` of UV coverage, NOT already
+    covered, and black. K3 (reviews/K1 FIX 2): covered black texels are
+    kept exactly as authored -- mouth, nostril and eye texels sit inside
+    covered skin islands and are black by design; the roll-dilation used
+    to paint them (and opposite-border texels) median skin. The holes
+    this fill exists for -- unbaked texels inside thin leg islands that
+    pixel-centre rasterization missed -- are by construction just
+    OUTSIDE the rasterized coverage. Pure helper: (holes, black)."""
+    import numpy as _np
+
+    px = _np.asarray(px)
+    covered = _np.asarray(covered, dtype=bool)
+    black = px[:, :, :3].max(axis=2) < SKIN_HOLE_BLACK_MAXC
+    holes = black & _dilate_no_wrap(covered, dilation) & ~covered
+    return holes, black
+
+
 def _restore_unbaked_skin_texels(body):
     """Fill unbaked-black texels under the body's skin-primitive UVs with the texture's own skin median.
 
@@ -359,15 +395,13 @@ def _restore_unbaked_skin_texels(body):
             covered[y0 : y1 + 1, x0 : x1 + 1] |= inside
     # K1 measured on this input: pixel-centre coverage misses texels inside
     # thin leg UV islands (the restored run left mottled black streaks on
-    # the legs; a 2px dilation left patches, 8px closed them). Only black
-    # texels are ever filled, so dilation into background/other islands is
-    # harmless (and helps mip edges), while every black texel near skin
-    # coverage gets filled.
-    for _ in range(8):
-        covered = covered | _np.roll(covered, 1, 0) | _np.roll(covered, -1, 0) \
-            | _np.roll(covered, 1, 1) | _np.roll(covered, -1, 1)
-    black = px[:, :, :3].max(axis=2) < SKIN_HOLE_BLACK_MAXC
-    holes = black & covered
+    # the legs; a 2px dilation left patches, 8px closed them). K3
+    # (reviews/K1 FIX 2): dilation no longer wraps (np.roll) round the
+    # atlas, and covered black texels -- mouth/nostril/eye, authored
+    # black inside skin islands -- are never filled; see
+    # _skin_texel_holes. `covered` below stays the rasterized coverage
+    # (the median ring samples it); the dilated mask only selects holes.
+    holes, black = _skin_texel_holes(px, covered, dilation=8)
     hole_n = int(holes.sum())
     covered_n = int(covered.sum())
     print(

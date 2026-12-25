@@ -72,5 +72,56 @@ class ClipHideMaskOffHeadJawTest(unittest.TestCase):
         self.assertEqual(removed, 0)
 
 
+class SkinTexelHolesTest(unittest.TestCase):
+    """K3 (reviews/K1 FIX 2): texel dilation must not wrap round the atlas
+    edge, and covered black texels (mouth/nostril/eye, authored black
+    inside skin islands) must be kept exactly as they were."""
+
+    def _atlas(self):
+        import numpy as np
+
+        px = np.zeros((24, 24, 4))          # black background
+        px[:, :, 3] = 1.0
+        covered = np.zeros((24, 24), bool)
+        covered[9:16, 8:15] = True           # one skin island, >8px from every border texel below
+        px[covered] = (0.6, 0.4, 0.3, 1.0)    # skin
+        px[11:13, 11:13] = (0.0, 0.0, 0.0, 1.0)  # mouth: covered, black, authored
+        covered[12, 0] = True                 # island texel on the left border
+        px[12, 0] = (0.6, 0.4, 0.3, 1.0)
+        px[12, 2] = (0.0, 0.0, 0.0, 1.0)      # unbaked hole just outside coverage (thin-island miss)
+        px[12, 23] = (0.0, 0.0, 0.0, 1.0)     # 1px across the wrap from col 0; 9px from the island
+        return px, covered
+
+    def test_covered_mouth_texels_are_not_holes(self):
+        px, covered = self._atlas()
+        holes, black = bg._skin_texel_holes(px, covered, dilation=8)
+        self.assertTrue(black[11, 11])
+        self.assertFalse(holes[11:13, 11:13].any(), "mouth texels (covered+black) must be kept")
+
+    def test_dilation_does_not_wrap_the_atlas(self):
+        px, covered = self._atlas()
+        holes, _ = bg._skin_texel_holes(px, covered, dilation=8)
+        self.assertFalse(holes[12, 23], "roll-wrap would paint the opposite border")
+
+    def test_uncovered_black_near_coverage_is_a_hole(self):
+        px, covered = self._atlas()
+        holes, _ = bg._skin_texel_holes(px, covered, dilation=8)
+        self.assertTrue(holes[12, 2])
+        self.assertFalse(holes[0, 0], "far black background is not a hole")
+
+    def test_fill_paints_holes_and_keeps_mouth(self):
+        import numpy as np
+
+        px, covered = self._atlas()
+        holes, black = bg._skin_texel_holes(px, covered, dilation=8)
+        ring = covered & ~black
+        fill = np.median(px[ring][:, :3], axis=0)
+        out = px.copy()
+        out[holes, :3] = fill
+        self.assertTrue(np.allclose(out[12, 2, :3], fill))
+        self.assertTrue(np.allclose(out[11, 11, :3], (0.0, 0.0, 0.0)), "mouth must stay authored black")
+        self.assertTrue(np.allclose(out[12, 23, :3], (0.0, 0.0, 0.0)))
+
+
 if __name__ == "__main__":
     unittest.main()
