@@ -249,7 +249,12 @@ export function createStationApiClient(options: StationApiClientOptions): Statio
         await resolveAuthHeaders(),
       );
     },
-    startSession: async (input) => request(fetcher, baseUrl, "/sessions", input, await resolveAuthHeaders()),
+    startSession: async (input) => {
+      if (input.consentAccepted !== true) {
+        throw new Error("consent_required: learner trace-recording consent has not been accepted");
+      }
+      return request(fetcher, baseUrl, "/sessions", input, await resolveAuthHeaders());
+    },
     startEncounter: async (stationRunId, input) =>
       request(fetcher, baseUrl, `/sessions/${encodeURIComponent(stationRunId)}/start-encounter`, input, await resolveAuthHeaders()),
     recordTraceAction: async (stationRunId, input) =>

@@ -9,8 +9,8 @@ export {
 export { createExamFlowAdvanceStatus } from "./exam-flow-advance-status.js";
 export type { ExamFlowIdentity, ExamFlowIntentKind, ExamFlowRuntimeAccessors } from "./store.js";
 export { createExamFlowStore } from "./store.js";
+export { createTraceConsentGate } from "./trace-consent-gate.js";
 export type {
-  ExamRunStationOutcome,
   OpenClinXrExamFlowEvidence,
   OpenClinXrExamFormRunEvidence,
   OpenClinXrExamRunSummaryEvidence,

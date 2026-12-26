@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { createStationApiClient, createStationApiPersistenceSink } from "./api-client.js";
+import {
+  createStationApiClient,
+  createStationApiPersistenceSink,
+  type StartSessionRequest,
+} from "./api-client.js";
 
 describe("XR station API client", () => {
   it("starts a consented session and encounter through the API contract", async () => {
@@ -28,6 +32,39 @@ describe("XR station API client", () => {
         body: { atSecond: 60 },
       },
     ]);
+  });
+
+  it("refuses an unconsented session start before any fetch", async () => {
+    const requests: RecordedRequest[] = [];
+    const client = createStationApiClient({
+      baseUrl: "http://localhost:8787",
+      fetch: recordingFetch(requests, {
+        stationRunId: "run_001",
+        scenarioId: "scenario_a",
+        phase: "doorway",
+      }),
+    });
+
+    await expect(client.startSession({ learnerId: "learner_001", consentAccepted: false })).rejects.toThrow(
+      /consent/,
+    );
+    expect(requests).toHaveLength(0);
+  });
+
+  it("refuses a session start when the consent field is missing", async () => {
+    const requests: RecordedRequest[] = [];
+    const client = createStationApiClient({
+      baseUrl: "http://localhost:8787",
+      fetch: recordingFetch(requests, {
+        stationRunId: "run_001",
+        scenarioId: "scenario_a",
+        phase: "doorway",
+      }),
+    });
+    const missingConsent = { learnerId: "learner_001" } as unknown as StartSessionRequest;
+
+    await expect(client.startSession(missingConsent)).rejects.toThrow(/consent/);
+    expect(requests).toHaveLength(0);
   });
 
   it("fetches learner runtime asset bundles by opaque bundle id", async () => {

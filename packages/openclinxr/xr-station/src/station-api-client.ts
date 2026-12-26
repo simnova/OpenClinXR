@@ -139,11 +139,12 @@ function remotePhaseSyncFailure(
 export function buildAssembledStationStartSessionInput(input: {
   learnerId: string;
   scenarioId: string;
+  consentAccepted: boolean;
   examRun: ExamFormRunState | null;
 }): AssembledStartSessionRequest {
   const request: AssembledStartSessionRequest = {
     learnerId: input.learnerId,
-    consentAccepted: true,
+    consentAccepted: input.consentAccepted,
     scenarioId: input.scenarioId,
   };
   const station = input.examRun?.queue.stationQueue.find((item) => item.scenarioId === input.scenarioId);

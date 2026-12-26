@@ -2,7 +2,6 @@
   "entrypoints": {
     ".": [
       "ExamFlowRuntimeAccessors",
-      "ExamRunStationOutcome",
       "OpenClinXrExamFlowEvidence",
       "OpenClinXrExamFormRunEvidence",
       "OpenClinXrExamRunSummaryEvidence",
@@ -13,6 +12,7 @@
       "createExamFlowAdvanceStatus",
       "createExamFlowStore",
       "createFormRunState",
+      "createTraceConsentGate",
       "persistFormRunQueueSnapshot",
       "readExamRunSummaryOutcomes",
       "recordStationOutcome",
