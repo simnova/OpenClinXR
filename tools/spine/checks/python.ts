@@ -12,7 +12,7 @@ const GAPS_FILE = "tools/spine/known-gaps.txt";
 const GAP_PREFIX = "python: ";
 const REQUIREMENTS = "tools/spine/python-requirements.txt";
 /** Import names of tools/spine/python-requirements.txt, checked before any test runs. */
-const IMPORTS = ["numpy", "PIL", "scipy", "trimesh", "cv2", "skimage"];
+const IMPORTS = ["numpy", "PIL", "scipy", "trimesh", "cv2", "skimage", "embreex"];
 const CONCURRENCY = 4;
 const FILE_TIMEOUT_MS = 600_000;
 /** A whole-file failure (import error, script-style test exiting non-zero) has no test name. */

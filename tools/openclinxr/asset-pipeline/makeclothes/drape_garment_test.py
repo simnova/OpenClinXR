@@ -3,6 +3,7 @@ pose/inverse round trip, boundary-loop pins, weight smoothing, the
 crossing counter, and start-of-run tool preflight -- pinned on synthetic
 inputs so a silent pose retype or an unsourced fabric value fails here."""
 import unittest
+from unittest import mock
 from pathlib import Path
 
 import numpy as np
@@ -58,7 +59,10 @@ class PreflightTest(unittest.TestCase):
         self.assertIn("not an executable file", str(cm.exception))
 
     def test_preflight_refuses_missing_support_glb(self):
-        with self.assertRaises(SystemExit) as cm:
+        # CI has no Blender: stand in for the binary so the support check is reached.
+        with mock.patch.object(dg, "resolve_blender", return_value=Path("/blender")), \
+                mock.patch.object(dg, "blender_version", return_value="5.3.0"), \
+                self.assertRaises(SystemExit) as cm:
             dg.preflight(support_glb=Path("/nonexistent/bed.glb"), fabric="cotton_gown")
         self.assertIn("support GLB", str(cm.exception))
 
