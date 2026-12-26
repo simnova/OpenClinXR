@@ -131,11 +131,18 @@ LYING_CLEARANCE_SIDE_M = 0.018
 LYING_CLEARANCE_BACK_M = 0.003
 DRAPE_SECTORS = 72
 DRAPE_Y_STEP_M = 0.01
-# K6: the skirt hem sits this far below the knee joint (lowerleg01).
-# DR1 picture rounds measured: 30 mm below the knee (v14) had the
-# best foot picture of the set; 180 mm (mid-shin, v16) added pooling
-# cloth between the legs without covering the valley. Kept at 30 mm.
-HEM_BELOW_KNEE_M = 0.03
+# DR2 B: hem at MID-SHIN -- halfway between the knee joint (lowerleg01)
+# and the foot joint (ankle) of this body, computed in run(). DR1 kept
+# the hem 30 mm below the knee; from the foot that left the front panel
+# a short bridge over the valley with an open tunnel under it. The
+# lengthening uses the crudegown skirt's own rows below the knee (the
+# library gown already extends past mid-shin: measured fitted skirt
+# min y 0.128 m vs knee 0.468 m on F41) -- the clip plane moves, the
+# existing rows are not stretched; the usual two midpoint subdivisions
+# then give clean even rows between them.
+def gown_hem_bottom_y(knee_y, foot_y):
+    """Mid-shin hem height (bind Y) from this body's knee/foot joints."""
+    return 0.5 * (float(knee_y) + float(foot_y))
 # K6: centreline panel sag into the inter-leg valley (see run()).
 # Try 2 (measured on the recipe woman in the browser foot view: thigh skin
 # jagged through the hem front panel): the 20 mm pull pushed front centre
@@ -960,7 +967,10 @@ def run(a) -> dict:
     top_clipped = clip_y_band(top_fit["pos"], top_fit["uv"], top_fit["dense"],
                               top_outer_tris, cut_y, float(top_fit["pos"][:, 1].max()) + 0.1)
     top_clipped = {**top_clipped, "dense": top_clipped["weights"]}
-    hem_bottom_y = knee_y - HEM_BELOW_KNEE_M
+    foot_vals = [joint_y[n] for n in ("foot.L", "foot.R") if n in joint_y]
+    if not foot_vals:
+        raise SystemExit("body skeleton has no foot (ankle) joint to place the mid-shin hem")
+    hem_bottom_y = gown_hem_bottom_y(knee_y, float(np.mean(foot_vals)))
     skirt = clip_y_band(skirt_fit["pos"], skirt_fit["uv"], skirt_fit["dense"],
                         skirt_fit["tris"], hem_bottom_y, cut_y)
     skirt = {**skirt, "dense": skirt["weights"]}
@@ -1242,7 +1252,10 @@ def run(a) -> dict:
     top_clipped = clip_y_band(top_fit["pos"], top_fit["uv"], top_fit["dense"],
                               top_outer_tris, cut_y, float(top_fit["pos"][:, 1].max()) + 0.1)
     top_clipped = {**top_clipped, "dense": top_clipped["weights"]}
-    hem_bottom_y = knee_y - HEM_BELOW_KNEE_M
+    foot_vals = [joint_y[n] for n in ("foot.L", "foot.R") if n in joint_y]
+    if not foot_vals:
+        raise SystemExit("body skeleton has no foot (ankle) joint to place the mid-shin hem")
+    hem_bottom_y = gown_hem_bottom_y(knee_y, float(np.mean(foot_vals)))
     skirt = clip_y_band(skirt_fit["pos"], skirt_fit["uv"], skirt_fit["dense"],
                         skirt_fit["tris"], hem_bottom_y, cut_y)
     skirt = {**skirt, "dense": skirt["weights"]}

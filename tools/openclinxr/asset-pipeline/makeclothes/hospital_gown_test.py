@@ -448,6 +448,20 @@ class GarmentSlotsTest(unittest.TestCase):
                          ["openclinxr_real_garment_hospital_gown_skirt_mpfb_person_x_mesh"])
 
 
+class HemBottomTest(unittest.TestCase):
+    """DR2 B: the hem sits at mid-shin (halfway knee->foot joint), from
+    this body's own joints -- not a fixed 30 mm below the knee."""
+
+    def test_mid_shin_is_halfway_knee_to_foot(self):
+        self.assertAlmostEqual(hg.gown_hem_bottom_y(0.468, 0.075), 0.2715)
+        self.assertAlmostEqual(hg.gown_hem_bottom_y(0.534, 0.072), 0.303)
+        # strictly between knee and foot, closer to the shin middle than
+        # to the old just-below-the-knee hem
+        hem = hg.gown_hem_bottom_y(0.468, 0.075)
+        self.assertLess(hem, 0.468 - 0.15)
+        self.assertGreater(hem, 0.075 + 0.05)
+
+
 class DeleteMeshesTest(unittest.TestCase):
     def test_delete_remaps_nodes_meshes_skins_animations(self):
         doc = {
