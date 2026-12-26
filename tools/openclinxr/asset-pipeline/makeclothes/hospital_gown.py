@@ -701,9 +701,9 @@ def seam_blended_normals(pos, tris, top_loop, skirt_loop, axis_xz):
 # from a roomy sheet with no cloth-body crossings. The neckline stays
 # close (it is pinned in the drape) while the body of the gown hangs roomy.
 PATTERN_NECK_CLEARANCE_M = 0.012
-PATTERN_TORSO_CLEARANCE_M = 0.030
+PATTERN_TORSO_CLEARANCE_M = 0.022  # DR1 v14: best foot picture of the measured set (14 mm + stiff tension rode the panel up in v15)
 PATTERN_SLEEVE_CLEARANCE_M = 0.020
-PATTERN_SKIRT_CLEARANCE_M = 0.022  # DR1 v10 foot picture: 35 mm left excess back cloth pooling between the legs; 22 mm measured next
+PATTERN_SKIRT_CLEARANCE_M = 0.014  # DR1 v14: best foot picture of the measured set (10 mm rode up in v15)
 PATTERN_HEM_EXTENSION_M = 0.010
 
 
@@ -962,11 +962,13 @@ def run(a) -> dict:
                         skirt_fit["tris"], hem_bottom_y, cut_y)
     skirt = {**skirt, "dense": skirt["weights"]}
     spos, suv, sw, stris = subdivide_once(skirt["pos"], skirt["uv"], skirt["dense"], skirt["tris"])
-    # DR1: ONE subdivision level (the K3 second level quadrupled skirt
-    # triangles and made the cloth sim too slow: F41 v1 measured 177 s of
-    # solver for a 320-frame drape). One level halves the crudegown's
-    # 30-75 mm edges to roughly 15-37 mm, fine enough to fold; the drape
-    # report carries the measured rest-edge median for the pattern.
+    # DR1: TWO subdivision levels (back to the K3 marching orders after
+    # measurement): one level left the crudegown clip rim coarse and
+    # zigzag (144 hem verts, rim zigzag median 2.7 mm, max 10.7 mm on
+    # F41) which the browser foot view reads as fringe teeth; two levels
+    # give the K6-measured rim (288 verts, median zigzag 0.2 mm). The
+    # sim cost is accepted (operator time limit now 10 min/person).
+    spos, suv, sw, stris = subdivide_once(spos, suv, sw, stris)
     skirt = {"pos": spos, "uv": suv, "tris": stris, "dense": sw}
 
     # DR1 pattern (no hull projection): inflate both fitted pieces roomy
@@ -1078,6 +1080,7 @@ def run(a) -> dict:
         blender=getattr(a, "blender", None),
         pose_source=getattr(a, "pose_source", None),
         pins=sorted(set(int(v) for v in pins)),
+        transfer_exclude_prefixes=("lowerleg", "foot", "toe"),
         work_dir=getattr(a, "work_dir", None))
     pattern_path.unlink(missing_ok=True)
     report = {"mode": "one-closed-surface-inflate-then-drape_garment", "gown": gown_name,

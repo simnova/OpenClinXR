@@ -102,7 +102,7 @@ FABRICS = {
     "cotton_gown": _f(
         "Cotton hospital gown",
         mass=(0.12, "our assumption: light cotton gown cloth about 120 gsm"),
-        tension_stiffness=(150.0, "our assumption calibrated: woven cotton is near-inextensible under its own weight; Blender default 15 stretched the dress probe p95 edges 1.33x"),
+        tension_stiffness=(150.0, "our assumption calibrated: woven cotton near-inextensible (Blender default 15 stretched the dress probe p95 1.33x); at 300 the solver stretched p99 1.93x and rode the panel up (v15)"),
         compression_stiffness=(150.0, "our assumption calibrated as tension (see tension_stiffness)"),
         shear_stiffness=(50.0, "our assumption calibrated: woven shear resistance above the Blender default 5"),
         bending_stiffness=(0.3, "our assumption: limp gown cotton folds more freely than the Blender default 0.5"),
@@ -110,7 +110,7 @@ FABRICS = {
         tension_damping=(8.0, "our assumption: above the Blender default 5 to settle in the frame budget"),
         compression_damping=(8.0, "our assumption: above the Blender default 5 to settle in the frame budget"),
         shear_damping=(8.0, "our assumption: above the Blender default 5 to settle in the frame budget"),
-        friction=(35.0, "our assumption: Blender friction factor (0-80 scale, default 5 nearly frictionless: first dress drape hem crept 100 mm/40 frames at 8); cotton grips skin/mattress"),
+        friction=(50.0, "our assumption calibrated: Blender friction factor (0-80 scale, default 5 nearly frictionless); at 35 the gown front panel slid off the thigh fronts into the inter-leg valley in the foot view, at 50 it grips skin and mattress"),
         self_friction=(25.0, "our assumption: cotton self friction on Blender 0-80 friction scale"),
         self_distance_m=(0.003, "our assumption: 3 mm cloth-thickness allowance for self-collision"),
         quality=(5, "Blender default cloth quality; our assumption (10 measured ~2x cost with no settle gain on the dress probe)"),
@@ -706,7 +706,7 @@ def drape_glb(*, glb, out, garment_mesh, pose="lying", fabric="cotton_gown",
               support_glb=None, support_token="mattress", blender=None, pose_source=None,
               pins=None, work_dir=None, frames=600, collision_distance_m=0.005,
               collider_target_tris=30000, settle_limit_mm=2.0, stretch_limit=1.25,
-              plant_gap_m=None, weight_smooth_passes=20) -> dict:
+              plant_gap_m=None, weight_smooth_passes=20, transfer_exclude_prefixes=()) -> dict:
     t_start = time.monotonic()
     glb, out = Path(glb), Path(out)
     pre = preflight(blender=blender, pose=pose, pose_source=pose_source,
@@ -754,7 +754,7 @@ def drape_glb(*, glb, out, garment_mesh, pose="lying", fabric="cotton_gown",
 
     # Support plane in the posed frame; body planted onto it.
     gap = collision_distance_m
-    # Lying plant gap 17 mm: the cloth channel between back and mattress must
+    # Lying plant gap 20 mm: the cloth channel between back and mattress must
     # fit the collision distance to body AND to plane plus fold room. At
     # 8 mm three back-panel verts tunneled through the plane (dress probe);
     # at 14 mm the gown back panel wedged in the channel and stretched
@@ -763,11 +763,11 @@ def drape_glb(*, glb, out, garment_mesh, pose="lying", fabric="cotton_gown",
     # the legs as a visible bunch in the foot view (50 verts) -- 20 mm is
     # the measured middle: fold room without a pooling channel. The
     # product garment-support lift flattens this back panel onto the deck
-    # in the browser, where it is hidden under the body. At 20 mm the
-    # browser foot view still showed back-panel shards between the legs
-    # (18 bunch verts in the sim frame, more exposed when the product
-    # splays the legs); 17 mm measured next.
-    plant = (0.017 if pose == "lying" else 0.0) if plant_gap_m is None else plant_gap_m
+    # in the browser, where it is hidden under the body. (At 17 mm the
+    # sim-frame bunch count rose to 112 verts -- narrower is not
+    # monotonically better; the back-excess fix is directional pattern
+    # inflation in the caller, not a narrower channel.)
+    plant = (0.020 if pose == "lying" else 0.0) if plant_gap_m is None else plant_gap_m
     body_min_y = float(body_posed[:, 1].min())
     plane_y_bodyframe = body_min_y - plant
     support_info = None
@@ -922,9 +922,21 @@ def drape_glb(*, glb, out, garment_mesh, pose="lying", fabric="cotton_gown",
         _ph, _ = count_tri_intersections(final_posed, cloth_tris, probe_body, body_tris)
         probe_cross = len(_ph)
 
-    # Weight transfer in posed space, smooth, top4.
-    _hit, _face, _dist, tidx, bary = near(final_posed, body_posed_f[body_tris])
-    w_dense = np.einsum("ij,ijk->ik", bary, body_skin.w[body_tris[tidx]])
+    # Weight transfer in posed space, smooth, top4. Callers may exclude
+    # body triangles by dominant-joint prefix (the gown excludes shin/foot
+    # triangles: K6 measured shin-weighted skirt panels tearing when the
+    # leg moves, and the browser hem fringe sits at the thigh/shin weight
+    # switch on the hem rim).
+    _tri_use = body_tris
+    if transfer_exclude_prefixes:
+        _tw = body_skin.w[body_tris].mean(1)
+        _dom = _tw.argmax(1)
+        _excl = [k for k, n in enumerate(posed["joint_names"])
+                 if n.lower().startswith(tuple(transfer_exclude_prefixes))]
+        _keep = ~np.isin(_dom, _excl) if _excl else np.ones(len(body_tris), bool)
+        _tri_use = body_tris[_keep]
+    _hit, _face, _dist, tidx, bary = near(final_posed, body_posed_f[_tri_use])
+    w_dense = np.einsum("ij,ijk->ik", bary, body_skin.w[_tri_use[tidx]])
     w_dense = w_dense / np.maximum(w_dense.sum(1, keepdims=True), 1e-12)
     # Pinned verts keep their INPUT weights. They were held at the pattern
     # positions during the sim; transferring at those inflated held
