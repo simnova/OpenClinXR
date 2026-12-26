@@ -135,13 +135,52 @@ def test_seated_solver_on_generated_body_and_chair():
     assert abs(meas["foot_heel_mm"]) <= 10 and abs(meas["foot_ball_mm"]) <= 10  # shoe sole at heel and ball on the floor
     assert abs(meas["foot_heel_mm"]-meas["foot_ball_mm"]) <= 10  # the sole itself is flat, not a foot edge
     assert meas["hand_to_thigh_mm"] <= 10 and meas["hand_thigh_crossing_mm"] <= 5; assert abs(meas["head_pitch_deg"]) <= 10 and abs(meas["trunk_pitch_deg"]) <= 8; assert meas.get("seat_crossing_mm", 999) <= 5 and meas.get("backrest_gap_mm", -999) >= -5
+    acc, fail = S.pose_checks(meas, "chair", "seated", plan)  # the same checks the tool reports must pass per side
+    for nm in ("heelL_floor_-5_10mm", "heelR_floor_-5_10mm", "ballL_floor_-5_10mm", "ballR_floor_-5_10mm", "handL_on_thigh_le_10mm", "handR_on_thigh_le_10mm", "handL_thigh_no_crossing_le_5mm", "handR_thigh_no_crossing_le_5mm", "seat_body_no_crossing_le_5mm"):
+        assert nm in acc, (nm, fail)
     bv = g.pose_verts(person.pos_rest, person.joints, person.weights, W); fi = [k for k, d in enumerate(person.defs) if d[0].startswith("foot")]
     assert bv[np.isin(person.seg_id, fi), 1].min() > 0.010  # body sole is above the floor: contact measured is the shoe sole
 def test_rail_tri_catches_what_fitted_misses():
     tris = np.vstack([grid_tris(lambda x, z: 0.5+0.09*np.exp(-(((x-0.62)**2+z**2)/0.03))), box_tris((0.62, 0.57, 0), (0.012, 0.05, 0.20))]); sup = S.Support(tris, "bed"); hl = np.array([1., 0, 0]); lat = np.array([0., 0, 1]); sup.finish_obstacles(hl, lat)
     pt = np.array([[0.62, 0.57, 0.]]); assert S.fitted_pen_mm(pt, sup.obstacles) == 0.0  # fitted obstacles drop this rail plate (pillow window)
     assert S.tri_pen_mm(pt, sup.rail_tris(hl, lat)) > 5.0  # real triangles catch a point inside the plate
-    assert S.tri_pen_mm(np.array([[0.62, 0.57, 0.25]]), sup.rail_tris(hl, lat)) == 0.0
+    assert S.tri_pen_mm(np.array([[0.62, 0.70, 0.10]]), sup.rail_tris(hl, lat)) == 0.0  # above the plate, within its z length
+    assert S.tri_pen_mm(np.array([[0.72, 0.57, 0.10]]), sup.rail_tris(hl, lat)) == 0.0  # beside the plate, within its z length
+def _reg(gap, sink=0.0):
+    return dict(gap_mm=gap, sink_mm=sink, gap_largest_mm=gap, verts=10)
+def _meas_supine():
+    return dict(head=_reg(5), shoulder_blades=_reg(5), buttocks=_reg(5), hands=_reg(5),
+                rail_crossing_mm=0.0, rail_crossing_tri_mm=0.0,
+                handL_contact_mm=2.0, handR_contact_mm=2.0, handL_cloth_crossing_mm=0.0, handR_cloth_crossing_mm=0.0,
+                handL_pad_gap_mm=2.0, handR_pad_gap_mm=2.0, handL_palm_angle_deg=10.0, handR_palm_angle_deg=10.0,
+                legs=dict(thigh_gap_mm=20.0, shin_gap_mm=20.0, knee_gap_mm=20.0, ankle_gap_mm=20.0), joint_limit_margin_deg=5.0)
+def test_pose_checks_one_hand_hovering_fails_only_that_hand():
+    meas = _meas_supine(); meas["handL_contact_mm"] = 25.0  # left palm hovers 25 mm off every surface
+    acc, fail = S.pose_checks(meas, "bed", "supine", None)
+    assert "handL_contact_le_10mm" in fail and "handR_contact_le_10mm" in acc
+    meas = _meas_supine(); meas["handR_pad_gap_mm"] = -20.0  # right palm 20 mm inside the pad
+    acc, fail = S.pose_checks(meas, "bed", "supine", None)
+    assert "handR_no_pad_sink_le_5mm" in fail and "handL_no_pad_sink_le_5mm" in acc
+def test_pose_checks_foot_through_floor_fails():
+    meas = dict(buttocks=_reg(5), foot_heel_mm_L=-40.0, foot_heel_mm_R=0.0, foot_ball_mm_L=2.0, foot_ball_mm_R=2.0,
+                handL_to_thigh_mm=3.0, handR_to_thigh_mm=3.0, handL_thigh_crossing_mm=0.0, handR_thigh_crossing_mm=0.0,
+                handL_palm_angle_deg=10.0, handR_palm_angle_deg=10.0, head_pitch_deg=0.0, trunk_pitch_deg=3.0,
+                backrest_gap_mm=20.0, seat_body_crossing_mm=0.0, seat_cloth_crossing_mm=44.0, joint_limit_margin_deg=None)
+    acc, fail = S.pose_checks(meas, "chair", "seated", None)
+    assert "heelL_floor_-5_10mm" in fail  # a sole 40 mm under the floor must fail, not pass on <=10
+    assert "heelR_floor_-5_10mm" in acc and "ballL_floor_-5_10mm" in acc and "ballR_floor_-5_10mm" in acc
+    assert "seat_body_no_crossing_le_5mm" in acc  # cloth-only seat crossing is reported separately, not a pose failure
+def test_palm_inside_vertical_cloth_face_fails():
+    a, b, c, d = (0., 0, -0.5), (0., 0, 0.5), (0., 1, 0.5), (0., 1, -0.5)  # vertical sheet, outward normal +x
+    tris = np.array([[a, c, b], [a, d, c]], float)
+    inside = S.cloth_crossing_mm(np.array([[-0.02, 0.5, 0.]]), tris); outside = S.cloth_crossing_mm(np.array([[0.02, 0.5, 0.]]), tris)
+    assert inside > 5.0 and abs(inside-20.0) < 1.0 and outside == 0.0
+    meas = _meas_supine(); meas["handL_cloth_crossing_mm"] = inside
+    acc, fail = S.pose_checks(meas, "bed", "supine", None)
+    assert "handL_no_cloth_crossing_le_5mm" in fail and "handR_no_cloth_crossing_le_5mm" in acc
+def test_rest_limit_message_states_real_limit():
+    with pytest.raises(S.Refusal) as ei: S.simulate(body_plan(), S.Support(box_tris(), "bed"), max_seconds=0.02)
+    assert "0.02 seconds" in str(ei.value)
 def test_glb_parser_tiny(tmp_path):
     pos = struct.pack("<9f", 0, 0, 0, 1, 0, 0, 0, 1, 0); idx = struct.pack("<3H", 0, 1, 2)
     js = {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0]}],

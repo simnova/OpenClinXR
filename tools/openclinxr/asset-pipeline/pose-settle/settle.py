@@ -75,6 +75,63 @@ def fitted_pen_mm(P, obstacles):
             c, h = np.asarray(ob["center"], float), np.asarray(ob["half"], float); loc = np.abs(P-c); inside = np.all(loc <= h, axis=1)
             if inside.any(): deepest = max(deepest, float(np.max(np.min(h-loc[inside], axis=1))))
     return float(deepest*1000)
+def _tri_components(tris):
+    """Connected triangle groups sharing rounded vertex positions."""
+    mp = {}; parent = list(range(len(tris)))
+    def find(x):
+        while parent[x] != x: parent[x] = parent[parent[x]]; x = parent[x]
+        return x
+    for i, t in enumerate(tris):
+        for v in t:
+            k = tuple(np.round(v, 4))
+            if k in mp:
+                ra, rb = find(i), find(mp[k])
+                if ra != rb: parent[ra] = rb
+            else: mp[k] = i
+    groups = {}
+    for i in range(len(tris)): groups.setdefault(find(i), []).append(i)
+    return [np.array(v) for v in groups.values()]
+def _boundary_edges(tris):
+    """Segments of edges used once (open cloth edges), plus their fraction of all edges."""
+    counts = {}; seg = {}
+    for t in tris:
+        ks = [tuple(np.round(v, 4)) for v in t]
+        for a, b in ((0, 1), (1, 2), (2, 0)):
+            k = tuple(sorted((ks[a], ks[b]))); counts[k] = counts.get(k, 0) + 1; seg[k] = (t[a], t[b])
+    bnd = [seg[k] for k, c in counts.items() if c == 1]
+    return (np.array(bnd, float) if bnd else np.zeros((0, 2, 3))), (len(bnd)/max(len(counts), 1))
+def cloth_crossing_mm(P, tris):
+    """Deepest penetration (mm) of points into outer clothing triangles.
+
+    Triangles must be wound with outward normals (measure() orients garment
+    triangles against the body axis first). Closed components are tested with
+    ray-parity inside/outside. Open components (garments have neck/arm/hem
+    openings) use the signed distance to the nearest triangle: a point behind
+    its outward face counts, whatever way that face points. Points whose
+    nearest surface point lies within 15 mm of an open boundary edge are
+    excluded as ambiguous."""
+    P = np.asarray(P, float)
+    if len(P) == 0 or tris is None or len(tris) == 0: return 0.0
+    _dg_all, _, _ = tri_dist(P, tris)  # global nearest distance: a component only counts where it is (near-)nearest
+    best = 0.0
+    for idx in _tri_components(tris):
+        ct = tris[idx]; lo = ct.reshape(-1, 3).min(0)-0.05; hi = ct.reshape(-1, 3).max(0)+0.05
+        m = np.all((P >= lo) & (P <= hi), axis=1)
+        if not m.any(): continue
+        PP = P[m]; bnd_segs, bnd_frac = _boundary_edges(ct)
+        if bnd_frac <= 0.01:
+            inside = _ray_inside(PP, ct)
+            if inside.any():
+                d, _, _ = tri_dist(PP[inside], ct); best = max(best, float(d.max()*1000))
+            continue
+        d, q, n = tri_dist(PP, ct); signed = np.einsum('ij,ij->i', PP-q, n); pen = np.where((signed < 0) & (d <= _dg_all[m]+0.005), -signed, 0.0)  # only the nearest surface counts as penetration
+        if len(bnd_segs) and (pen > 1e-9).any():
+            Q = q[pen > 1e-9]; bd = np.full(len(Q), 1e18)
+            for a, b in bnd_segs:
+                _, dd = _seg_close(Q, a, b); bd = np.minimum(bd, dd)
+            idx_pen = np.where(pen > 1e-9)[0]; pen[idx_pen[bd < 0.015]] = 0.0
+        if len(pen): best = max(best, float(pen.max()*1000))
+    return float(best)
 def clean(o):
     if isinstance(o, float): return round(float(o), 6)
     if isinstance(o, dict): return {k: clean(v) for k, v in o.items()}
@@ -106,6 +163,8 @@ SUPPORTS = {  # head axis in support GLB frame (factory-stations room_layout/coo
     "bed": dict(head=np.array([1., 0, 0]), head_name="+x", solref=[0.025, 1]), "stretcher": dict(head=np.array([0., 0, -1]), head_name="-z", solref=[0.010, 1]),
     "exam_table": dict(head=np.array([-1., 0, 0]), head_name="-x", solref=[0.015, 1]), "chair": dict(head=np.array([0., 0, -1]), head_name="-z", solref=[0.006, 1])}
 SOLIMP = [0.9, 0.95, 0.005, 0.5, 2.0]
+BED_PILLOW_SHIFT_M = 0.05  # bed only: root shift past the pillow edge (PHY4-E sweep sets this)
+BED_SPINE_STIFFNESS_FACTOR = 0.4  # bed only: spine/chest spring multiplier vs JOINTS (PHY4-E sweep: lowback+heels both <=25mm for f41/m67, lay2pat 25.4/16.0)
 class Support:
     def __init__(self, tris, kind):
         self.kind = kind; self.tris = tris; V = tris.reshape(-1, 3); self.min = V.min(0); self.max = V.max(0); self.ground = float(self.min[1]); pitch = 0.02; x0, x1 = self.min[0]-pitch, self.max[0]+pitch; z0, z1 = self.min[2]-pitch, self.max[2]+pitch
@@ -235,8 +294,19 @@ class Person:
         for s in "LR":
             wn, fn2, tn = g.name2node.get(f"wrist.{s}"), g.name2node.get(f"finger3-1.{s}"), g.name2node.get(f"finger1-1.{s}")
             if wn is not None and fn2 is not None:
-                wp, fp = g.world_rest[wn][:3, 3], g.world_rest[fn2][:3, 3]; Fv = unit(fp-wp); Tv = (g.world_rest[tn][:3, 3]-wp) if tn is not None else np.array([0., 0, 1])
-                Nv = unit(np.cross(Fv, Tv)); Nv = Nv if float(Nv @ Tv) >= 0 else -Nv; self.palm_local[s] = g.world_rest[wn][:3, :3].T @ Nv
+                wp, fp = g.world_rest[wn][:3, 3], g.world_rest[fn2][:3, 3]; Fv = unit(fp-wp)
+                # Palm normal: plane spanned by fingers (wrist->finger3) and wrist->little finger;
+                # sign from the thumb tip, which sits on the palm side of that plane. (The old
+                # cross(fingers, thumb-base) sign test dotted ~0 and flipped some hands palm-up.)
+                pn5 = g.name2node.get(f"finger5-1.{s}"); tn3 = g.name2node.get(f"finger1-3.{s}")
+                if pn5 is not None:
+                    Nv = unit(np.cross(Fv, unit(g.world_rest[pn5][:3, 3]-wp)))
+                elif tn is not None:
+                    Nv = unit(np.cross(Fv, unit(g.world_rest[tn][:3, 3]-wp)))
+                else:
+                    Nv = np.array([0., 0, -1])
+                if tn3 is not None and float((g.world_rest[tn3][:3, 3]-wp) @ Nv) < 0: Nv = -Nv
+                self.palm_local[s] = g.world_rest[wn][:3, :3].T @ Nv
                 hm = (self.seg_id == [d[0] for d in defs].index(f"hand{s}")) & (self.normals_rest is not None) & (self.normals_rest @ Nv > 0.3)
                 if hm.any(): self.palm_off = float(max(self.palm_off, np.percentile((self.pos_rest[hm]-wp) @ Nv, 90)))
             an, tn2 = g.name2node.get(f"foot.{s}"), g.name2node.get(f"toe1-1.{s}")
@@ -289,6 +359,11 @@ class Person:
             align("spine01", np.array([0., np.cos(d(lean)), -np.sin(d(lean))]), "neck01"); align("neck01", np.array([0., np.cos(d(ext)), -np.sin(d(ext))]), "head")
         for s, sgn in (("L", 1), ("R", -1)):
             if posture == "supine":
+                # Relaxed lying legs: thighs slightly apart, shins near-straight, toes turned out ~18deg.
+                leg_out = float(arm.get("leg_out", 0.24)); align(f"pelvis.{s}", np.array([sgn*leg_out, -0.99, 0.0]), f"lowerleg01.{s}")
+                align(f"lowerleg01.{s}", np.array([sgn*float(arm.get("shin_out", 0.06)), -1.0, 0.01]), f"foot.{s}")
+                toe_out = np.radians(float(arm.get("toe_out_deg", 18.0)))
+                align(f"foot.{s}", np.array([sgn*np.sin(toe_out)*0.89, -0.45, np.cos(toe_out)*0.89]), f"toe1-1.{s}")
                 out = float(arm.get("out", 0.20)); _ud = arm.get("upper_dir"); align(f"shoulder01.{s}", np.array(_ud[s], float) if isinstance(_ud, dict) else np.array([sgn*out, -0.97, -0.20]), f"lowerarm01.{s}")
                 if arm.get("belly"):
                     _fd = arm.get("fore_dir"); fdir = np.array(_fd[s], float) if isinstance(_fd, dict) else np.array([-sgn*0.65, -0.30, float(arm.get("fore_front", 0.70))]); align(f"lowerarm01.{s}", fdir, f"wrist.{s}")
@@ -425,7 +500,7 @@ def build_plan(person, support, kind, posture):
     if posture == "supine":
         pc = support.pillow(hl, lat); edge = support.pillow_edge(hl, lat); head_off = off(Ppos("head")) @ hl; shoulder_off = (off(Ppos("shoulder01.L")) @ hl + off(Ppos("shoulder01.R")) @ hl)/2
         toe_off = min(off(Ppos("toe1-1.L")) @ hl, off(Ppos("toe1-1.R")) @ hl); top_off = head_off + 0.20
-        if edge is not None: root_len = edge - shoulder_off + (0.05 if kind == "bed" else 0.03)
+        if edge is not None: root_len = edge - shoulder_off + (BED_PILLOW_SHIFT_M if kind == "bed" else 0.03)
         elif pc is not None: root_len = pc - head_off
         else: root_len = (l0+l1)/2 - (top_off+toe_off)/2
         toe_min = l0+0.01
@@ -484,6 +559,8 @@ def build_plan(person, support, kind, posture):
             lims.append([-float(js["twist"]), float(js["twist"])]); stiffs += [js["k"]*0.8, js["k"]*0.5]
         if posture == "seated":  # trunk must balance upright on the seat: stiffer passive springs than supine sag
             mul = {"spine": 10, "chest": 10, "neckhead": 10}.get(name, 2 if name.startswith("thigh") else 1); stiffs = [k*mul for k in stiffs]
+        if posture == "supine" and kind == "bed" and name in ("spine", "chest"):
+            stiffs = [k*BED_SPINE_STIFFNESS_FACTOR for k in stiffs]  # PHY4-E: bed spine softness
         seg["limits"] = lims; seg["stiff"] = stiffs; seg["jspec"] = js
     children = {}
     for seg in segs: children.setdefault(seg["parent"], []).append(seg["name"])
@@ -596,7 +673,13 @@ def build_model(plan, support):
                                range=seg["limits"][2], stiffness=[seg["stiff"][2], 0, 0], springref=0.0, damping=[seg["damp"][2], 0, 0])
         for gi, gg in enumerate(seg["geoms"]):
             ctype = 7 if nm.startswith("hand") else (3 if nm.startswith("forearm") else 1); caff = 2 if nm.startswith("thigh") else 0
-            kw = dict(name=f"g_{nm}_{gi}", condim=3, friction=[1.0, 0.005, 0.0001], solref=[0.006, 1], solimp=SOLIMP, priority=0, mass=float(gg["mass"]), contype=ctype, conaffinity=caff)
+            if nm.startswith(("thigh", "shin", "foot")):
+                # Left leg collides with right leg (and vice versa), never with itself:
+                # each leg's contype carries the other leg's bit, its affinity its own bit.
+                own_bit = 8 if nm.endswith("L") else 16; other_bit = 16 if nm.endswith("L") else 8
+                ctype = 1 | other_bit; caff = own_bit | (2 if nm.startswith("thigh") else 0)
+            _solref = [0.03, 1] if nm.startswith(("thigh", "shin", "foot")) else [0.006, 1]  # softer leg-leg contact (support contacts keep the support's priority solref)
+            kw = dict(name=f"g_{nm}_{gi}", condim=3, friction=[1.0, 0.005, 0.0001], solref=_solref, solimp=SOLIMP, priority=0, mass=float(gg["mass"]), contype=ctype, conaffinity=caff)
             if gg["kind"] == "capsule": body.add_geom(type=mujoco.mjtGeom.mjGEOM_CAPSULE, fromto=gg["p0l"]+gg["p1l"], size=[gg["r"]], **kw)
             elif gg["kind"] == "sphere": body.add_geom(type=mujoco.mjtGeom.mjGEOM_SPHERE, pos=gg["centerl"], size=[gg["r"]], **kw)
             elif gg["kind"] == "ellipsoid": body.add_geom(type=mujoco.mjtGeom.mjGEOM_ELLIPSOID, pos=gg["centerl"], size=gg["half"], **kw)
@@ -644,7 +727,7 @@ def simulate(plan, support, max_seconds=75.0):
                 for _ in range(100): mujoco.mj_step(model, data); steps += 1
                 break
     else:
-        raise Refusal("The body does not come to rest within 40 seconds of simulated time, so no pose was written.")
+        raise Refusal(f"The body does not come to rest within {max_seconds:g} seconds of simulated time, so no pose was written.")
     segs_out, frames = extract(model, data, plan); margins = []
     for seg in plan["segs"]:
         names = [] if seg["parent"] is None else ([f"j_{seg['name']}"] if seg["jkind"] == "hinge" else [f"j_{seg['name']}_x", f"j_{seg['name']}_y", f"j_{seg['name']}_z"])
@@ -707,24 +790,89 @@ def measure(person, support, plan, world_mats, frames_world_bones):
     R["rail_crossing_mm"] = None; R["rail_crossing_tri_mm"] = None; R["hand_to_trunk_mm"] = None; R["hand_to_cloth_mm"] = None; R["hand_contact_mm"] = None; R["hand_cloth_crossing_mm"] = None; R["hand_to_thigh_mm"] = None; R["hand_to_rail_mm"] = None; R["trunk_pitch_deg"] = None
     R["head_pitch_deg"] = None; R["foot_heel_mm"] = None; R["foot_ball_mm"] = None; R["seat_crossing_mm"] = None; R["hand_thigh_crossing_mm"] = None; hand_mask = np.isin(person.seg_id, hands_idx)
     R["hand_to_trunk_mm"] = mindist_pts(verts[hand_mask], verts[np.isin(person.seg_id, [0, 1, 2])][::2]); R["backrest_gap_mm"] = None
+    def palm_subset(s):
+        """Mask of body verts on hand s facing its palm side, plus the palm axis in world."""
+        m = person.seg_id == names[f"hand{s}"]; wn = g.name2node[f"wrist.{s}"]
+        pw = world_mats[wn][:3, :3] @ person.palm_local[s] if s in person.palm_local else np.array([0., -1, 0])
+        if norms is not None:
+            pm = m & ((norms @ pw) > 0.2)
+            if pm.sum() >= 20: return pm, pw
+        return m, pw
+    def palm_patch_mask(s):
+        """Palm-facing hand verts within 100 mm of the wrist along the fingers (the contact patch)."""
+        pm, _pw = palm_subset(s); wn = g.name2node[f"wrist.{s}"]; wpos = world_mats[wn][:3, 3]
+        fdir = unit(world_mats[g.name2node[f"finger3-1.{s}"]][:3, 3]-wpos); tt = (verts-wpos) @ fdir
+        out = pm & (tt > 0.005) & (tt < 0.10)
+        return out if out.sum() >= 20 else pm
+    def _orient_outward(tris, tsegs):
+        """Flip triangle winding so normals point away from the body segment axis (garment prims are not all wound outward)."""
+        if tris is None or len(tris) == 0: return tris
+        out = np.array(tris, float).copy()
+        for sid in np.unique(tsegs):
+            if sid in (0, 1, 2): a = Wq_pos[g.name2node["root"]][0]; b = Wq_pos[g.name2node["neck01"]][0]
+            elif sid == names["thighL"]: a = Wq_pos[g.name2node["pelvis.L"]][0]; b = Wq_pos[g.name2node["lowerleg01.L"]][0]
+            elif sid == names["thighR"]: a = Wq_pos[g.name2node["pelvis.R"]][0]; b = Wq_pos[g.name2node["lowerleg01.R"]][0]
+            else: a = Wq_pos[g.name2node["root"]][0]; b = Wq_pos[g.name2node["neck01"]][0]
+            mm = np.where(tsegs == sid)[0]; cen = tris[mm].mean(1); ab = b-a; tt = np.clip(((cen-a) @ ab)/max(float(ab @ ab), 1e-12), 0, 1); radial = cen-(a+np.outer(tt, ab))
+            n = np.cross(tris[mm][:, 1]-tris[mm][:, 0], tris[mm][:, 2]-tris[mm][:, 0]); flip = np.einsum('ij,ij->i', n, radial) < 0
+            idx = mm[flip]; out[idx] = tris[idx][:, [0, 2, 1]]
+        return out
+    def cloth_tris_for(seg_ids, near_pt=None, near_r=0.5):
+        if cverts is None or getattr(person, "cloth_idx", None) is None or len(person.cloth_idx) == 0: return None
+        tsegs_all = person.cloth_seg[person.cloth_idx[:, 0]]; m = np.isin(tsegs_all, seg_ids)
+        tris = cverts[person.cloth_idx][m]; tsegs = tsegs_all[m]
+        if near_pt is not None and len(tris):
+            keep = np.linalg.norm(tris.mean(1)-near_pt, axis=1) < near_r
+            if keep.sum() >= 10: tris = tris[keep]; tsegs = tsegs[keep]
+        return _orient_outward(tris, tsegs)
+    def body_tris_for(seg_ids):
+        if person.idx is None or len(person.idx) % 3 != 0: return np.zeros((0, 3, 3))
+        tri_idx = person.idx.reshape(-1, 3); tsegs_all = person.seg_id[tri_idx[:, 0]]; m = np.isin(tsegs_all, seg_ids)
+        return _orient_outward(verts[tri_idx][m], tsegs_all[m])
+    def palm_angle_deg(pw, tris, centre):
+        """Angle between the palm axis and straight into the surface (0deg = palm flat on it).
+        Triangles passed here are outward-oriented, so the nearest normal is used as-is
+        (flipping toward the centre misreads when the patch centre is slightly inside)."""
+        if tris is None or len(tris) == 0 or centre is None: return None
+        _d, q, n = tri_dist(np.asarray([centre], float), tris); outward = unit(n[0])
+        return float(np.degrees(np.arccos(np.clip(float(unit(pw) @ (-outward)), -1, 1))))
     if plan.get("posture") == "seated":
-        if cverts is not None: R["hand_to_thigh_mm"] = mindist_pts(verts[hand_mask], cverts[np.isin(person.cloth_seg, thi)])
-        else: R["hand_to_thigh_mm"] = mindist_pts(verts[hand_mask], verts[np.isin(person.seg_id, thi)])
-        R["hand_thigh_crossing_mm"] = float(hand_thigh_cross_mm(person, verts, cverts, plan["hl"], plan["lat"]))
+        _ht, _hx, _ha = [], [], []
+        for s in "LR":
+            pmask, pw = palm_subset(s); hv = verts[pmask]; thi_s = [names[f"thigh{s}"]]
+            target_v = cverts[np.isin(person.cloth_seg, thi_s)] if (cverts is not None and np.isin(person.cloth_seg, thi_s).any()) else verts[np.isin(person.seg_id, thi_s)]
+            tris_s = cloth_tris_for(thi_s, hv.mean(0) if len(hv) else None)
+            if tris_s is None or len(tris_s) == 0: tris_s = body_tris_for(thi_s)
+            R[f"hand{s}_to_thigh_mm"] = float(tri_dist(hv, tris_s)[0].min()*1000) if (tris_s is not None and len(tris_s) and len(hv)) else mindist_pts(hv, target_v)
+            R[f"hand{s}_thigh_crossing_mm"] = float(cloth_crossing_mm(verts[palm_patch_mask(s)], tris_s)) if len(hv) else 0.0
+            R[f"hand{s}_palm_angle_deg"] = palm_angle_deg(pw, tris_s, hv.mean(0) if len(hv) else None)
+            for _k, _lst in ((f"hand{s}_to_thigh_mm", _ht), (f"hand{s}_thigh_crossing_mm", _hx), (f"hand{s}_palm_angle_deg", _ha)):
+                if R.get(_k) is not None: _lst.append(R[_k])
+        R["hand_to_thigh_mm"] = float(max(_ht)) if _ht else None
+        R["hand_thigh_crossing_mm"] = float(max(_hx)) if _hx else 0.0
+        R["hand_palm_angle_deg"] = float(max(_ha)) if _ha else None
         if sverts is not None and snorms is not None:
-            heel_v, ball_v = [], []
             for s in "LR":
                 fi = names[f"foot{s}"]; ap = Wq_pos[g.name2node[f"foot.{s}"]][0]; tp = Wq_pos[g.name2node[f"toe1-1.{s}"]][0]; fd = unit(tp-ap); mm = (person.shoe_seg == fi) & (snorms[:, 1] < -0.35); al = (sverts[mm]-ap) @ fd
-                if (al < 0.10).any(): heel_v.append(float(sverts[mm][al < 0.10, 1].min()))
-                if (al >= 0.10).any(): ball_v.append(float(sverts[mm][al >= 0.10, 1].min()))
-            if heel_v: R["foot_heel_mm"] = float((min(heel_v)-support.ground)*1000)
-            if ball_v: R["foot_ball_mm"] = float((min(ball_v)-support.ground)*1000)
-        if R["foot_heel_mm"] is None: R["foot_heel_mm"] = region(np.isin(person.seg_id, feet) & (along < 0.10) & (ny < -0.35))["gap_mm"]
-        if R["foot_ball_mm"] is None: R["foot_ball_mm"] = region(np.isin(person.seg_id, feet) & (along >= 0.10) & (ny < -0.35))["gap_mm"]
+                if (al < 0.10).any(): R[f"foot_heel_mm_{s}"] = float((sverts[mm][al < 0.10, 1].min()-support.ground)*1000)
+                if (al >= 0.10).any(): R[f"foot_ball_mm_{s}"] = float((sverts[mm][al >= 0.10, 1].min()-support.ground)*1000)
+        for s in "LR":
+            fi = names[f"foot{s}"]
+            if R.get(f"foot_heel_mm_{s}") is None: R[f"foot_heel_mm_{s}"] = region((person.seg_id == fi) & (along < 0.10) & (ny < -0.35))["gap_mm"]
+            if R.get(f"foot_ball_mm_{s}") is None: R[f"foot_ball_mm_{s}"] = region((person.seg_id == fi) & (along >= 0.10) & (ny < -0.35))["gap_mm"]
+        _hv = [R[k] for k in ("foot_heel_mm_L", "foot_heel_mm_R") if R.get(k) is not None]; _bv = [R[k] for k in ("foot_ball_mm_L", "foot_ball_mm_R") if R.get(k) is not None]
+        R["foot_heel_mm"] = float(max(_hv)) if _hv else None; R["foot_ball_mm"] = float(max(_bv)) if _bv else None
         hn = g.name2node["head"]; hf = world_mats[hn][:3, :3] @ person.front_local[hn]; R["head_pitch_deg"] = float(np.degrees(np.arcsin(np.clip(-hf[1], -1, 1))))
         si = seginfo["spine"]; dvv = unit(si["dpos"]-si["pos"]) if np.linalg.norm(si["dpos"]-si["pos"]) > 1e-6 else si["seg"]["d_dir"]; R["trunk_pitch_deg"] = float(np.degrees(np.arcsin(np.clip(-float(dvv @ plan["hl"]), -1, 1))))
         hl = plan["hl"]; lat = plan["lat"]; seatbox, seat_y, front_hl, face = support.seat_box(hl, lat); panel = support.backrest_panel(hl, lat); allpts = np.vstack([verts, cverts]) if cverts is not None else verts
         near = allpts[(allpts[:, 1] < seat_y+0.02) & (allpts @ hl < front_hl+0.05) & (allpts @ hl > face-0.1)]; R["seat_crossing_mm"] = float(tri_pen_mm(near, seatbox)) if len(seatbox) else None
+        # Body-only crossing is the pose check; cloth crossing (e.g. a rigid gown skirt at the
+        # seat front, which needs the drape step) is reported on its own line, not as a failure.
+        near_b = verts[(verts[:, 1] < seat_y+0.02) & (verts @ hl < front_hl+0.05) & (verts @ hl > face-0.1)]
+        R["seat_body_crossing_mm"] = float(tri_pen_mm(near_b, seatbox)) if len(seatbox) else None
+        if cverts is not None:
+            near_c = cverts[(cverts[:, 1] < seat_y+0.02) & (cverts @ hl < front_hl+0.05) & (cverts @ hl > face-0.1)]
+            R["seat_cloth_crossing_mm"] = float(tri_pen_mm(near_c, seatbox)) if len(seatbox) else None
         bm = np.isin(person.seg_id, [0, 1, 2]) & (verts[:, 1] >= panel[3]-0.02) & (verts[:, 1] <= panel[4]+0.02) & (verts @ lat >= panel[1]) & (verts @ lat <= panel[2]); gaps = [float((np.min(verts[bm] @ hl)-face)*1000)] if bm.any() else []
         if cverts is not None:
             cm2 = np.isin(person.cloth_seg, [0, 1, 2]) & (cverts[:, 1] >= panel[3]-0.02) & (cverts[:, 1] <= panel[4]+0.02) & (cverts @ lat >= panel[1]) & (cverts @ lat <= panel[2])
@@ -740,41 +888,288 @@ def measure(person, support, plan, world_mats, frames_world_bones):
                 c, h = np.asarray(ob["center"], float), np.asarray(ob["half"], float); d = np.linalg.norm(np.maximum(np.abs(Hv-c)-h, 0), axis=1)
             if len(d): closest = min(closest, float(d.min()))
         R["hand_to_rail_mm"] = float(closest*1000) if closest < 1e17 else None
-        if cverts is not None:
-            ctm = np.isin(person.cloth_seg, [0, 1, 2]+thi); R["hand_to_cloth_mm"] = mindist_pts(Hv, cverts[ctm][::2])
-        else: R["hand_to_cloth_mm"] = R["hand_to_trunk_mm"]
-        cand = [v for v in (R["hand_to_cloth_mm"], R["hand_to_trunk_mm"], R["hands"]["gap_mm"]) if v is not None]; R["hand_contact_mm"] = float(min(cand)) if cand else None
-        # hand vs outer clothing triangles (distance) and cloth top surface (crossing), supine
-        if cverts is not None and getattr(person, "cloth_idx", None) is not None and len(person.cloth_idx):
-            _ct = cverts[person.cloth_idx]; _segm = np.isin(person.cloth_seg[person.cloth_idx[:, 0]], [0, 1, 2]+thi); _lt = _ct[_segm]
-            if len(_lt) and len(Hv):
-                _cen = _lt.mean(axis=1); _lt = _lt[np.linalg.norm(_cen-Hv.mean(0), axis=1) < 0.45]
-            if len(_lt) and len(Hv):
-                _pm = (ny < -0.5) & hand_mask; _hp = verts[_pm] if _pm.sum() >= 20 else Hv; _d, _q, _n = tri_dist(_hp[::3], _lt); R["hand_to_cloth_mm"] = float(_d.min()*1000)
-                _signed = np.sum((_hp[::3]-_q)*_n, axis=1); _pen = np.where((_signed < 0) & (_n[:, 1] > 0.5), _d, 0.0); R["hand_cloth_crossing_mm"] = float(_pen.max()*1000) if len(_pen) else 0.0
-        cand = [v for v in (R["hand_to_cloth_mm"], R["hand_to_trunk_mm"], R["hands"]["gap_mm"]) if v is not None]; R["hand_contact_mm"] = float(min(cand)) if cand else None
+        # Per-hand contact: each hand judged on its own against cloth triangles and the pad.
+        _hc, _hx, _hcloth, _ha = [], [], [], []
+        for s in "LR":
+            pmask, pw = palm_subset(s); hv = verts[pmask]; centre = hv.mean(0) if len(hv) else None
+            tris_h = cloth_tris_for([0, 1, 2]+thi, centre)
+            if tris_h is None or len(tris_h) == 0: tris_h = body_tris_for([0, 1, 2]+thi)
+            to_cloth = None
+            if tris_h is not None and len(tris_h) and len(hv):
+                _d, _q, _n = tri_dist(hv, tris_h); to_cloth = float(_d.min()*1000)
+            fin = np.isfinite(surf[pmask]); pad_gap = float((verts[pmask][fin, 1]-surf[pmask][fin]).min()*1000) if fin.any() else None
+            R[f"hand{s}_to_cloth_mm"] = to_cloth; R[f"hand{s}_pad_gap_mm"] = pad_gap
+            R[f"hand{s}_cloth_crossing_mm"] = float(cloth_crossing_mm(verts[palm_patch_mask(s)], tris_h)) if len(hv) else 0.0
+            cand = [v for v in (to_cloth, (max(pad_gap, 0.0) if pad_gap is not None else None)) if v is not None]
+            R[f"hand{s}_contact_mm"] = float(min(cand)) if cand else None
+            # Palm angle against the resting surface: cloth unless the patch is already
+            # largely behind the cloth (hand under a garment edge, resting on the pad).
+            _fracb = None; _pcloth = None; _ppad = None
+            if tris_h is not None and len(tris_h) and len(hv):
+                _pp = verts[palm_patch_mask(s)][::4]; _dd, _qq, _nn = tri_dist(_pp, tris_h); _sg = np.einsum('ij,ij->i', _pp-_qq, _nn); _fracb = float(np.mean(_sg < -0.005)) if len(_sg) else None; _pcloth = float(_dd.min()*1000) if len(_dd) else None
+            _pmask2 = palm_patch_mask(s); _fin2 = np.isfinite(surf[_pmask2])
+            if _fin2.any(): _ppad = float((verts[_pmask2][_fin2, 1]-surf[_pmask2][_fin2]).min()*1000)
+            if _fracb is not None and _fracb > 0.2 and pad_gap is not None:
+                R[f"hand{s}_palm_angle_deg"] = float(np.degrees(np.arccos(np.clip(float(unit(pw) @ np.array([0., -1, 0])), -1, 1))))
+            elif _ppad is not None and (_ppad <= 2.0 or _pcloth is None or abs(_ppad) <= _pcloth):
+                R[f"hand{s}_palm_angle_deg"] = float(np.degrees(np.arccos(np.clip(float(unit(pw) @ np.array([0., -1, 0])), -1, 1))))
+            elif to_cloth is not None and (pad_gap is None or to_cloth <= abs(pad_gap)):
+                R[f"hand{s}_palm_angle_deg"] = palm_angle_deg(pw, tris_h, centre)
+            elif pad_gap is not None:
+                R[f"hand{s}_palm_angle_deg"] = float(np.degrees(np.arccos(np.clip(float(unit(pw) @ np.array([0., -1, 0])), -1, 1))))
+            else: R[f"hand{s}_palm_angle_deg"] = None
+            for _k, _lst in ((f"hand{s}_contact_mm", _hc), (f"hand{s}_cloth_crossing_mm", _hx), (f"hand{s}_to_cloth_mm", _hcloth), (f"hand{s}_palm_angle_deg", _ha)):
+                if R.get(_k) is not None: _lst.append(R[_k])
+        R["hand_contact_mm"] = float(max(_hc)) if _hc else None
+        R["hand_to_cloth_mm"] = float(max(_hcloth)) if _hcloth else R.get("hand_to_trunk_mm")
+        R["hand_cloth_crossing_mm"] = float(max(_hx)) if _hx else 0.0
+        R["hand_palm_angle_deg"] = float(max(_ha)) if _ha else None
+        # Lying legs: surface gaps between the legs and left/right symmetry in degrees.
+        legs = {}
+        def _sv(nm): return verts[person.seg_id == names[nm]]
+        legs["thigh_gap_mm"] = mindist_pts(_sv("thighL"), _sv("thighR")); legs["shin_gap_mm"] = mindist_pts(_sv("shinL"), _sv("shinR"))
+        _kL = Wq_pos[g.name2node["lowerleg01.L"]][0]; _kR = Wq_pos[g.name2node["lowerleg01.R"]][0]; _aL = Wq_pos[g.name2node["foot.L"]][0]; _aR = Wq_pos[g.name2node["foot.R"]][0]
+        _tL, _tR = _sv("thighL"), _sv("thighR"); _sL, _sR = _sv("shinL"), _sv("shinR")
+        legs["knee_gap_mm"] = mindist_pts(_tL[np.linalg.norm(_tL-_kL, axis=1) < 0.14], _tR[np.linalg.norm(_tR-_kR, axis=1) < 0.14])
+        legs["ankle_gap_mm"] = mindist_pts(_sL[np.linalg.norm(_sL-_aL, axis=1) < 0.13], _sR[np.linalg.norm(_sR-_aR, axis=1) < 0.13])
+        _hl, _left = plan["hl"], plan.get("left_axis", plan["lat"])
+        def _out_deg(dvec, sgn): return float(np.degrees(np.arctan2(float(dvec @ _left)*sgn, float(dvec @ (-_hl)))))
+        for s, sgn in (("L", 1), ("R", -1)):
+            _hip = Wq_pos[g.name2node[f"pelvis.{s}"]][0]; _knee = Wq_pos[g.name2node[f"lowerleg01.{s}"]][0]; _ank = Wq_pos[g.name2node[f"foot.{s}"]][0]; _toe = Wq_pos[g.name2node[f"toe1-1.{s}"]][0]
+            legs[f"thigh_out_{s}_deg"] = _out_deg(unit(_knee-_hip), sgn); legs[f"shin_out_{s}_deg"] = _out_deg(unit(_ank-_knee), sgn); legs[f"toe_out_{s}_deg"] = _out_deg(unit(_toe-_ank), sgn)
+        legs["thigh_symmetry_deg"] = float(abs(legs["thigh_out_L_deg"]-legs["thigh_out_R_deg"]))
+        legs["shin_symmetry_deg"] = float(abs(legs["shin_out_L_deg"]-legs["shin_out_R_deg"]))
+        legs["toe_symmetry_deg"] = float(abs(legs["toe_out_L_deg"]-legs["toe_out_R_deg"]))
+        R["legs"] = legs
     return R, verts
 def pose_checks(meas, kind, posture, plan):
+    """Accepted/failed checks. Every gap is two-sided: touching within 10 mm and no more
+    than the sink limit inside (5 mm hard surfaces, 30 mm mattress, 60 mm bed pillow).
+    Hands and feet are judged per side; every side must pass."""
     acc, fail = [], []
     def add(name, val, lim, ge=False):
         if val is None: return
         (acc if (val >= lim if ge else val <= lim) else fail).append(name)
+    def gap(name, val, inside_lim):
+        if val is None: return
+        (acc if (-inside_lim <= val <= 10.0) else fail).append(name)
     sink_lim = 30.0 if kind == "bed" else 10.0
     if posture == "supine":
-        add("head_gap_le_10mm", meas["head"]["gap_mm"], 10); add("head_sink_ok", meas["head"]["sink_mm"], 60.0 if kind == "bed" else 10.0); add("shoulder_blades_gap_le_10mm", meas["shoulder_blades"]["gap_mm"], 10)
-        add("shoulder_blades_sink_ok", meas["shoulder_blades"]["sink_mm"], sink_lim)
-    add("buttocks_gap_le_10mm", meas["buttocks"]["gap_mm"], 10); add("buttocks_sink_ok", meas["buttocks"]["sink_mm"], sink_lim)
+        gap("head_gap_-60_10mm" if kind == "bed" else "head_gap_-10_10mm", meas["head"]["gap_mm"], 60.0 if kind == "bed" else 10.0)
+        gap("shoulder_blades_gap_-30_10mm" if kind == "bed" else "shoulder_blades_gap_-10_10mm", meas["shoulder_blades"]["gap_mm"], sink_lim)
+    gap("buttocks_gap_-30_10mm" if kind == "bed" else "buttocks_gap_-10_10mm", meas["buttocks"]["gap_mm"], sink_lim)
     if posture == "supine":
-        add("rail_crossing_le_2mm", meas.get("rail_crossing_mm"), 2); add("rail_crossing_tri_le_2mm", meas.get("rail_crossing_tri_mm"), 2); add("hands_touch_le_10mm", meas.get("hand_contact_mm"), 10)
-        add("hands_no_cloth_crossing_le_5mm", meas.get("hand_cloth_crossing_mm"), 5); add("hands_no_pad_sink_le_5mm", meas["hands"]["sink_mm"], 5)
+        add("rail_crossing_le_2mm", meas.get("rail_crossing_mm"), 2); add("rail_crossing_tri_le_2mm", meas.get("rail_crossing_tri_mm"), 2)
+        for s in "LR":
+            add(f"hand{s}_contact_le_10mm", meas.get(f"hand{s}_contact_mm"), 10)
+            add(f"hand{s}_no_cloth_crossing_le_5mm", meas.get(f"hand{s}_cloth_crossing_mm"), 5)
+            _pg = meas.get(f"hand{s}_pad_gap_mm"); add(f"hand{s}_no_pad_sink_le_5mm", (max(0.0, -_pg) if _pg is not None else None), 5)
+            add(f"hand{s}_palm_down_le_45deg", meas.get(f"hand{s}_palm_angle_deg"), 45)
+        legs = meas.get("legs") or {}
+        add("legs_thighs_not_touching_ge_2mm", legs.get("thigh_gap_mm"), 2, ge=True); add("legs_shins_not_touching_ge_2mm", legs.get("shin_gap_mm"), 2, ge=True)
+        add("legs_knees_not_touching_ge_2mm", legs.get("knee_gap_mm"), 2, ge=True); add("legs_ankles_not_touching_ge_2mm", legs.get("ankle_gap_mm"), 2, ge=True)
     else:
-        add("heel_on_floor_le_10mm", meas.get("foot_heel_mm"), 10); add("ball_on_floor_le_10mm", meas.get("foot_ball_mm"), 10); add("hand_on_thigh_le_10mm", meas.get("hand_to_thigh_mm"), 10)
-        add("hand_thigh_no_crossing_le_5mm", meas.get("hand_thigh_crossing_mm"), 5)
+        for s in "LR":
+            gap(f"heel{s}_floor_-5_10mm", meas.get(f"foot_heel_mm_{s}"), 5.0); gap(f"ball{s}_floor_-5_10mm", meas.get(f"foot_ball_mm_{s}"), 5.0)
+            add(f"hand{s}_on_thigh_le_10mm", meas.get(f"hand{s}_to_thigh_mm"), 10)
+            add(f"hand{s}_thigh_no_crossing_le_5mm", meas.get(f"hand{s}_thigh_crossing_mm"), 5)
+            add(f"hand{s}_palm_down_le_45deg", meas.get(f"hand{s}_palm_angle_deg"), 45)
         if meas.get("head_pitch_deg") is not None: add("head_pitch_le_10deg", abs(meas["head_pitch_deg"]), 10)
         if meas.get("trunk_pitch_deg") is not None: add("trunk_upright_le_8deg", abs(meas["trunk_pitch_deg"]), 8)
-        add("backrest_no_crossing_ge_-5mm", meas.get("backrest_gap_mm"), -5, ge=True); add("seat_no_crossing_le_5mm", meas.get("seat_crossing_mm"), 5)
+        add("backrest_no_crossing_ge_-5mm", meas.get("backrest_gap_mm"), -5, ge=True)
+        add("seat_body_no_crossing_le_5mm", meas.get("seat_body_crossing_mm", meas.get("seat_crossing_mm")), 5)
+    _cf = meas.get("contact_fix") or {}
+    for s in "LR":
+        _r = _cf.get(s)
+        if _r is not None and not _r.get("applied", True): fail.append(f"hand{s}_contact_fix_failed")
+        elif _r is not None: acc.append(f"hand{s}_contact_fix_applied")
     if meas.get("joint_limit_margin_deg") is not None: add("joint_limits_ok", meas["joint_limit_margin_deg"], -0.5, ge=True)
     return acc, fail
+FINGER_CURL_DEG = {1: (4.0, 3.0, 3.0), 2: (11.0, 15.0, 9.0), 3: (15.0, 19.0, 11.0), 4: (18.0, 24.0, 13.0), 5: (22.0, 28.0, 15.0)}  # thumb eased; index least curled, little most
+def _rodrigues(axis, ang_rad):
+    K = np.array([[0., -axis[2], axis[1]], [axis[2], 0, -axis[0]], [-axis[1], axis[0], 0]])
+    return np.eye(3)+np.sin(ang_rad)*K+(1-np.cos(ang_rad))*(K @ K)
+def apply_hand_contact_fix(person, plan, locals_q, W, root_pos):
+    """Last correction after the settle: two-bone reach moves each wrist so the palm lands
+    on its surface (outer clothing, body skin, or pad) palm-down with relaxed fingers.
+    Fails per hand (recorded in the returned report) if the wrist would travel over 60 mm
+    or a checked joint angle would leave its anatomical range."""
+    g = person.glb; worlds = {i: np.array(W[i], float).copy() for i in range(len(g.nodes))}
+    names = {d[0]: k for k, d in enumerate(person.defs)}; report = {}
+    def subtree(node):
+        out = [node]; stack = [node]
+        while stack:
+            nd = stack.pop()
+            for c in g.children[nd]: out.append(c); stack.append(c)
+        return out
+    def rotate_subtree(root_node, pivot, R):
+        for nd in subtree(root_node):
+            M = worlds[nd]; M[:3, 3] = pivot + R @ (M[:3, 3]-pivot); M[:3, :3] = R @ M[:3, :3]
+    def npos(name): return worlds[g.name2node[name]][:3, 3].copy()
+    def posed_list(): return [worlds[i] for i in range(len(g.nodes))]
+    support = plan["support"]
+    for s, sgn in (("L", 1), ("R", -1)):
+        rep = dict(applied=False, travel_mm=None, reason=None, surface=None); report[s] = rep
+        sh_n = g.name2node.get(f"shoulder01.{s}"); el_n = g.name2node.get(f"lowerarm01.{s}"); wr_n = g.name2node.get(f"wrist.{s}")
+        if sh_n is None or el_n is None or wr_n is None or f"finger3-1.{s}" not in g.name2node:
+            rep["reason"] = "missing arm bones"; continue
+        W0 = worlds[wr_n][:3, 3].copy(); snap = {nd: worlds[nd].copy() for nd in subtree(sh_n)}
+        def restore():
+            for nd, M in snap.items(): worlds[nd] = M.copy()
+        WL = posed_list(); bv = g.pose_verts(person.pos_rest, person.joints, person.weights, WL)
+        bn0 = g.pose_normals(person.normals_rest, person.joints, person.weights, g.world_rest, WL) if person.normals_rest is not None else None
+        _pw0 = worlds[wr_n][:3, :3] @ person.palm_local[s] if s in person.palm_local else np.array([0., -1, 0])
+        _f0 = unit(npos(f"finger3-1.{s}")-W0); _tt = (bv-W0) @ _f0; patch_mask = (person.seg_id == names[f"hand{s}"])
+        if bn0 is not None:
+            _pm = patch_mask & ((bn0 @ _pw0) > 0.1) & (_tt > 0.005) & (_tt < 0.13)  # superset of measure()'s patch (wrist rotates during the fix)
+            if _pm.sum() < 20: _pm = patch_mask & ((bn0 @ _pw0) > 0.2) & (_tt > 0.005) & (_tt < 0.10)
+            if _pm.sum() >= 20: patch_mask = _pm
+        PC = bv[patch_mask].mean(0) if patch_mask.any() else W0 + _f0*0.06; thi = [names["thighL"], names["thighR"]]
+        tris_h = None; tsegs_h = None; cv = g.pose_verts(person.cloth_pos, person.cloth_joints, person.cloth_weights, WL) if getattr(person, "cloth_pos", None) is not None else None
+        if cv is not None and getattr(person, "cloth_idx", None) is not None and len(person.cloth_idx):
+            _tsa = person.cloth_seg[person.cloth_idx[:, 0]]; _mh = np.isin(_tsa, [0, 1, 2]+thi); tris_h = cv[person.cloth_idx][_mh]; tsegs_h = _tsa[_mh]
+            if len(tris_h):
+                _keep = np.linalg.norm(tris_h.mean(1)-PC, axis=1) < 0.5
+                if _keep.sum() >= 10: tris_h = tris_h[_keep]; tsegs_h = tsegs_h[_keep]
+        if tris_h is None or len(tris_h) == 0:
+            tri_idx = person.idx.reshape(-1, 3); _tsa2 = person.seg_id[tri_idx[:, 0]]; _mh2 = np.isin(_tsa2, [0, 1, 2]+thi); tris_h = bv[tri_idx][_mh2]; tsegs_h = _tsa2[_mh2]
+            if len(tris_h):
+                _keep = np.linalg.norm(tris_h.mean(1)-PC, axis=1) < 0.5
+                if _keep.sum() >= 10: tris_h = tris_h[_keep]; tsegs_h = tsegs_h[_keep]
+        if tris_h is not None and len(tris_h) and tsegs_h is not None:
+            _out_h = np.array(tris_h, float).copy()
+            for _sid in np.unique(tsegs_h):
+                if _sid in (0, 1, 2): _a = worlds[g.name2node["root"]][:3, 3]; _b = worlds[g.name2node["neck01"]][:3, 3]
+                elif _sid == names["thighL"]: _a = worlds[g.name2node["pelvis.L"]][:3, 3]; _b = worlds[g.name2node["lowerleg01.L"]][:3, 3]
+                elif _sid == names["thighR"]: _a = worlds[g.name2node["pelvis.R"]][:3, 3]; _b = worlds[g.name2node["lowerleg01.R"]][:3, 3]
+                else: continue
+                _mm = np.where(tsegs_h == _sid)[0]; _cen = tris_h[_mm].mean(1); _ab = _b-_a; _tt2 = np.clip(((_cen-_a) @ _ab)/max(float(_ab @ _ab), 1e-12), 0, 1); _rad2 = _cen-(_a+np.outer(_tt2, _ab))
+                _nn2 = np.cross(tris_h[_mm][:, 1]-tris_h[_mm][:, 0], tris_h[_mm][:, 2]-tris_h[_mm][:, 0]); _flip2 = np.einsum('ij,ij->i', _nn2, _rad2) < 0
+                _idx2 = _mm[_flip2]; _out_h[_idx2] = tris_h[_idx2][:, [0, 2, 1]]
+            tris_h = _out_h
+        cands = []
+        if tris_h is not None and len(tris_h):
+            _d, _q, _n = tri_dist(np.array([PC]), tris_h); _out = _n[0] if float(_n[0] @ (PC-_q[0])) >= 0 else -_n[0]
+            cands.append((float(_d[0]), "cloth", _q[0], unit(_out)))
+        _sy = support.surface_y(np.array([[PC[0], 0.0, PC[2]]]))[0]
+        if np.isfinite(_sy): cands.append((abs(float(PC[1]-_sy)), "pad", np.array([PC[0], _sy, PC[2]]), UP.copy()))
+        if not cands: rep["reason"] = "no surface found"; continue
+        cands.sort(key=lambda c: c[0]); _dist0, surf_kind, surf_pt, outward = cands[0]; rep["surface"] = surf_kind
+        _pv0 = bv[patch_mask]
+        def _patch_sd0(kind, outv):
+            if kind == "pad":
+                _sy3 = support.surface_y(_pv0); _fin3 = np.isfinite(_sy3); return (float((_pv0[_fin3, 1]-_sy3[_fin3]).min()) if _fin3.any() else 0.0), None
+            _d3, _q3, _n3 = tri_dist(_pv0, tris_h); _sg3 = np.einsum('ij,ij->i', _pv0-_q3, _n3)  # tris_h is outward-oriented above
+            return float(_sg3.min()), float(np.mean(_sg3 < -0.005))
+        _sd0, _frac_behind = _patch_sd0(surf_kind, outward); _cloth_sd0 = _sd0 if surf_kind == "cloth" else None; _to_pad = False
+        if surf_kind == "cloth" and ((_frac_behind is not None and _frac_behind > 0.2) or float(outward @ UP) < 0.5):
+            # Hand is already past/under the cloth (e.g. fingers under a gown tube edge), or the
+            # nearest cloth faces sideways (tube wall): not its resting surface; use the pad instead.
+            _pad = [c for c in cands if c[1] == "pad"]
+            if _pad:
+                _dist0, surf_kind, surf_pt, outward = _pad[0]; rep["surface"] = "pad"; _sd0, _frac_behind = _patch_sd0(surf_kind, outward); _to_pad = True
+        Wt = W0 - outward*(_sd0-0.001)  # shift the wrist by the palm patch's deepest surface error
+        _lat_dir = None; _lat_amt = 0.0
+        if _to_pad and _cloth_sd0 is not None and _cloth_sd0 < 0:
+            _ra = worlds[g.name2node["root"]][:3, 3]; _rb = worlds[g.name2node["neck01"]][:3, 3]; _ab = _rb-_ra
+            _rp = _ra+_ab*float(np.clip(float((PC-_ra) @ _ab)/max(float(_ab @ _ab), 1e-12), 0, 1)); _rad = PC-_rp; _rad[1] = 0.0; _rad = unit(_rad)
+            _shift = min(0.05, -_cloth_sd0); _Wt_base = Wt.copy()
+            while _shift > 0 and fitted_pen_mm(_pv0+(_Wt_base+_rad*_shift-W0), support.obstacles) > 0.002: _shift -= 0.01  # sideways out of the tube, but not into a rail
+            Wt = _Wt_base + _rad*max(_shift, 0.0); _lat_dir = _rad; _lat_amt = float(max(_shift, 0.0))
+        def palm_signed_dist():
+            WL2 = posed_list(); bv2 = g.pose_verts(person.pos_rest, person.joints, person.weights, WL2)
+            bn2 = g.pose_normals(person.normals_rest, person.joints, person.weights, g.world_rest, WL2) if person.normals_rest is not None else None
+            pv = bv2[patch_mask]
+            if len(pv) == 0: return None
+            if surf_kind == "pad":
+                sy2 = support.surface_y(pv); fin = np.isfinite(sy2); return float((pv[fin, 1]-sy2[fin]).min()) if fin.any() else None
+            _d2, _q2, _n2 = tri_dist(pv, tris_h); sgn2 = np.einsum('ij,ij->i', pv-_q2, _n2)  # tris_h outward-oriented
+            return float(sgn2.min())
+        def joint_angles():
+            S = npos(f"shoulder01.{s}"); E = npos(f"lowerarm01.{s}"); Wc = npos(f"wrist.{s}")
+            neck_n = g.name2node.get("neck01"); Rn = worlds[neck_n][:3, :3]
+            front_p = Rn @ person.front_local[neck_n]; side_p = Rn @ person.side_local[neck_n]; up_p = Rn @ person.up_local[neck_n]
+            dvec = unit(E-S); ref = -up_p; crd = np.cross(ref, dvec)
+            fx = (side_p if float(crd @ side_p) >= 0 else -side_p) if np.linalg.norm(crd) > 0.25 else (side_p if float(np.cross(side_p, dvec) @ front_p) > 0 else -side_p)
+            fx = unit(fx-dvec*float(fx @ dvec)) if abs(float(fx @ dvec)) < 0.999 else fx
+            sh_flex = float(np.degrees(signed_angle(ref, dvec, fx)))
+            outward_s = unit(side_p*sgn); sh_abd = float(np.degrees(np.arctan2(float(dvec @ outward_s), np.sqrt(max(1e-9, 1-float(dvec @ outward_s)**2)))))
+            el_flex = float(180-np.degrees(np.arccos(np.clip(float(unit(S-E) @ unit(Wc-E)), -1, 1))))
+            Re = worlds[el_n][:3, :3]; side_e = Re @ person.side_local[el_n]; front_e = Re @ person.front_local[el_n]
+            refw = unit(Wc-E); dvw = unit(npos(f"finger3-1.{s}")-Wc)
+            side_o = unit(side_e-refw*float(side_e @ refw))  # side axis orthogonal to the forearm line
+            crdw = np.cross(refw, dvw)
+            fxw = (side_o if float(crdw @ side_o) >= 0 else -side_o) if np.linalg.norm(crdw) > 0.25 else (side_o if float(np.cross(side_o, dvw) @ front_e) > 0 else -side_o)
+            fxw = unit(fxw-dvw*float(fxw @ dvw)) if abs(float(fxw @ dvw)) < 0.999 else fxw
+            wr_flex = float(np.degrees(signed_angle(refw, dvw, fxw)))
+            wr_abd = float(np.degrees(np.arctan2(float(dvw @ side_o), np.sqrt(max(1e-9, 1-float(dvw @ side_o)**2)))))
+            return dict(shoulder_flex_deg=sh_flex, shoulder_abd_deg=sh_abd, elbow_flex_deg=el_flex, wrist_flex_deg=wr_flex, wrist_abd_deg=wr_abd)
+        ok = False; fail_reason = None
+        for _attempt in range(8):
+            restore(); S = npos(f"shoulder01.{s}"); E = npos(f"lowerarm01.{s}"); Wc = npos(f"wrist.{s}")
+            Lu = float(np.linalg.norm(E-S)); Lf = float(np.linalg.norm(Wc-E)); tgt = np.array(Wt, float); axis = tgt-S; d = float(np.linalg.norm(axis))
+            if d > Lu+Lf-0.002: tgt = S+axis/d*(Lu+Lf-0.002); axis = tgt-S; d = float(np.linalg.norm(axis))
+            if d < abs(Lu-Lf)+0.002: tgt = S+axis/max(d, 1e-9)*(abs(Lu-Lf)+0.002); axis = tgt-S; d = float(np.linalg.norm(axis))
+            axis = unit(axis); a = (Lu*Lu-Lf*Lf+d*d)/(2*d); h = float(np.sqrt(max(Lu*Lu-a*a, 0.0)))
+            pole = (E-S)-axis*float((E-S) @ axis)
+            if np.linalg.norm(pole) < 1e-4:
+                _ref = np.array([0., 0, 1]) if abs(axis[2]) < 0.9 else np.array([1., 0, 0]); pole = _ref-axis*float(_ref @ axis)
+            pole = unit(pole); Et = S+axis*a+pole*h
+            rotate_subtree(sh_n, S, rot_between(unit(E-S), unit(Et-S)))
+            E1 = npos(f"lowerarm01.{s}"); W1 = npos(f"wrist.{s}")
+            rotate_subtree(el_n, E1, rot_between(unit(W1-E1), unit(tgt-E1)))
+            if s in person.palm_local:
+                Rw = worlds[wr_n][:3, :3].copy(); Wp = worlds[wr_n][:3, 3].copy(); a_n = unit(person.palm_local[s]); rest_w = g.world_rest[wr_n][:3, :3]
+                a_f = unit(rest_w.T @ unit(g.world_rest[g.name2node[f"finger3-1.{s}"]][:3, 3]-g.world_rest[wr_n][:3, 3])); a_f = unit(a_f-a_n*float(a_f @ a_n)); a_l = unit(np.cross(a_n, a_f)); Nt = -outward
+                f_cur = unit(Wp-E1); Ft = f_cur-Nt*float(f_cur @ Nt)  # fingers continue the forearm line (neutral wrist)
+                if np.linalg.norm(Ft) < 1e-4:
+                    f_cur = unit(npos(f"finger3-1.{s}")-Wp); Ft = f_cur-Nt*float(f_cur @ Nt)
+                Ft = unit(Ft)
+                _Re2 = worlds[el_n][:3, :3]; _side_e2 = _Re2 @ person.side_local[el_n]; _front_e2 = _Re2 @ person.front_local[el_n]; _refw2 = unit(Wp-E1); _side_o2 = unit(_side_e2-_refw2*float(_side_e2 @ _refw2))
+                _best = None
+                for _phi in (0.0, -15.0, -30.0, -45.0, 15.0, 30.0, 45.0):  # rotate fingers in the surface plane to respect wrist limits
+                    _Ft = unit(_rodrigues(Nt, np.radians(_phi)) @ Ft); _crd2 = np.cross(_refw2, _Ft)
+                    _fx2 = (_side_o2 if float(_crd2 @ _side_o2) >= 0 else -_side_o2) if np.linalg.norm(_crd2) > 0.25 else (_side_o2 if float(np.cross(_side_o2, _Ft) @ _front_e2) > 0 else -_side_o2)
+                    _fx2 = unit(_fx2-_Ft*float(_fx2 @ _Ft)) if abs(float(_fx2 @ _Ft)) < 0.999 else _fx2
+                    _flex2 = float(np.degrees(signed_angle(_refw2, _Ft, _fx2))); _abd2 = float(np.degrees(np.arctan2(float(_Ft @ _side_o2), np.sqrt(max(1e-9, 1-float(_Ft @ _side_o2)**2)))))
+                    _pen2 = max(0.0, abs(_abd2)-25.0)+0.5*max(0.0, abs(_flex2)-70.0)+0.01*abs(_phi)
+                    if _best is None or _pen2 < _best[0]: _best = (_pen2, _Ft)
+                Ft = _best[1]
+                Ft = unit(Ft); Lt = unit(np.cross(Nt, Ft)); Rt = np.column_stack([Ft, Lt, Nt]) @ np.column_stack([a_f, a_l, a_n]).T
+                rotate_subtree(wr_n, Wp, Rt @ Rw.T)
+            Rw2 = worlds[wr_n][:3, :3].copy(); Wp2 = worlds[wr_n][:3, 3].copy(); palm_world = Rw2 @ person.palm_local[s] if s in person.palm_local else -outward
+            for fi in range(1, 6):
+                chain = [g.name2node.get(f"finger{fi}-{jj}.{s}") for jj in (1, 2, 3)]; chain = [c for c in chain if c is not None]
+                if not chain: continue
+                par_node, par_R, par_P = wr_n, Rw2, Wp2
+                for nd in chain:
+                    _Rrel = g.world_rest[par_node][:3, :3].T @ g.world_rest[nd][:3, :3]; _prel = g.world_rest[par_node][:3, :3].T @ (g.world_rest[nd][:3, 3]-g.world_rest[par_node][:3, 3])
+                    worlds[nd][:3, :3] = par_R @ _Rrel; worlds[nd][:3, 3] = par_P + par_R @ _prel; par_node, par_R, par_P = nd, worlds[nd][:3, :3].copy(), worlds[nd][:3, 3].copy()
+                for jj, nd in enumerate(chain):
+                    par2 = chain[jj-1] if jj > 0 else wr_n; child = chain[jj+1] if jj+1 < len(chain) else None
+                    dv = unit(worlds[child][:3, 3]-worlds[nd][:3, 3]) if child is not None else unit(worlds[nd][:3, 3]-worlds[par2][:3, 3])
+                    ax = np.cross(dv, palm_world)
+                    if np.linalg.norm(ax) < 1e-6: continue
+                    rotate_subtree(nd, worlds[nd][:3, 3].copy(), _rodrigues(unit(ax), np.radians(FINGER_CURL_DEG[fi][jj])))
+            if _lat_dir is not None and _lat_amt > 0.005 and support.obstacles:
+                _bvr = g.pose_verts(person.pos_rest, person.joints, person.weights, posed_list())
+                _arm_mask = np.isin(person.seg_id, [names[f"upperarm{s}"], names[f"forearm{s}"], names[f"hand{s}"]])
+                if fitted_pen_mm(_bvr[_arm_mask], support.obstacles) > 0.002:
+                    _lat_amt = max(0.0, _lat_amt-0.01); Wt = Wt-_lat_dir*0.01; continue  # forearm would cross the rail: back the sideways shift off
+            ang = joint_angles(); rep["joint_angles_deg"] = {k: round(v, 1) for k, v in ang.items()}
+            if not (-62 <= ang["shoulder_flex_deg"] <= 172 and -32 <= ang["shoulder_abd_deg"] <= 152 and -7 <= ang["elbow_flex_deg"] <= 147 and -72 <= ang["wrist_flex_deg"] <= 72 and -27 <= ang["wrist_abd_deg"] <= 27):
+                fail_reason = "joint_limit"; break
+            sd = palm_signed_dist()
+            if sd is None or abs(sd-0.001) <= 0.004: ok = True; break
+            Wt = tgt - outward*float(np.clip(sd-0.001, -0.03, 0.03))
+            if _attempt == 7: ok = True
+        travel = float(np.linalg.norm(worlds[wr_n][:3, 3]-W0))*1000; rep["travel_mm"] = round(travel, 1)
+        if fail_reason is not None or not ok or travel > 60.0:
+            restore(); rep["reason"] = fail_reason or ("travel_over_60mm" if travel > 60.0 else "unreachable"); continue
+        rep["applied"] = True
+        rep["finger_spread_deg"] = round(float(np.degrees(np.arccos(np.clip(float(unit(npos(f"finger2-3.{s}")-npos(f"finger2-1.{s}")) @ unit(npos(f"finger5-3.{s}")-npos(f"finger5-1.{s}"))), -1, 1)))), 1) if f"finger5-3.{s}" in g.name2node and f"finger2-3.{s}" in g.name2node else None
+    bone_R = {i: worlds[i][:3, :3] for i in worlds}; locals2, W2, _ = posed_from_bone_worlds(person, plan, bone_R, root_pos)
+    return locals2, W2, report
 def bone_worlds_from_frames(person, plan, frames):
     out = {person.glb.name2node[s["prox"]]: frames[s["name"]] @ s["Cmat"].T for s in plan["segs"]}
     if "_target_R" not in plan:
@@ -806,14 +1201,15 @@ def run_case(person_path, support_path, kind, posture, out, baseline_out=None, o
     if not baseline_only:
         if posture == "seated":
             root_sup = plan["root_pos"]; model_s, _ = build_model(plan, support); ds = mujoco.MjData(model_s); ds.qpos[:3] = MMAP @ root_sup; mujoco.mj_forward(model_s, ds)
-            segs_s, frames_s = extract(model_s, ds, plan); bw = bone_worlds_from_frames(person, plan, frames_s); locals_q, W, _ = posed_from_bone_worlds(person, plan, bw, root_sup); meas, _ = measure(person, support, plan, W, bw)
+            segs_s, frames_s = extract(model_s, ds, plan); bw = bone_worlds_from_frames(person, plan, frames_s); locals_q, W, _ = posed_from_bone_worlds(person, plan, bw, root_sup)
+            locals_q, W, _cf = apply_hand_contact_fix(person, plan, locals_q, W, root_sup); meas, _ = measure(person, support, plan, W, bw); meas["contact_fix"] = _cf
             meas.update(dict(joint_limit_margin_deg=None, left_force_share=None, final_speed=None, settle_seconds_sim=0.0, steps=0))
             if not plan.get("seat_reachable", True): meas["feet_note"] = "Legs are too short to reach the floor flat even at the seat edge with thighs angled down."
             if meas.get("seat_crossing_mm") is not None and meas["seat_crossing_mm"] > 5: meas["seat_note"] = "Cloth still intersects the seat front block by more than 5mm at the solved slide (rigid garment tube); pelvis was not slid past buttock contact."
             results["settled"] = dict(locals=locals_q, W=W, meas=meas, segs=segs_s, root=root_sup, checks=pose_checks(meas, kind, posture, plan), engine=dict(name="direct geometry solver", version="PHY3 seated", timestep=0.002, integrator="none"))
         else:
             sim = simulate(plan, support); root_sup = MMAP @ sim["data"].qpos[:3]; bw = bone_worlds_from_frames(person, plan, sim["frames"]); locals_q, W, _ = posed_from_bone_worlds(person, plan, bw, root_sup)
-            meas, _ = measure(person, support, plan, W, bw)
+            locals_q, W, _cf = apply_hand_contact_fix(person, plan, locals_q, W, root_sup); meas, _ = measure(person, support, plan, W, bw); meas["contact_fix"] = _cf
             meas.update(dict(joint_limit_margin_deg=sim["margin"], left_force_share=sim["force_share"],
                              final_speed=sim["final_speed"], settle_seconds_sim=sim["settle_seconds"], steps=sim["steps"]))
             results["settled"] = dict(locals=locals_q, W=W, meas=meas, segs=sim["segs"], root=root_sup, checks=pose_checks(meas, kind, posture, plan),
