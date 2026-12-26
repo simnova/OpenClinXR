@@ -708,7 +708,14 @@ export function planRoomLayout(input: RoomLayoutCaseInput): RoomLayoutPlan {
         const centre = { x: round3(w.anchor.x + off.dx), z: round3(w.anchor.z + off.dz) };
         const rect = footprintRect(centre, w.localW, w.localD, w.rotationDeg);
         if (!rectInsideRoom(rect, maxSize.widthM, maxSize.depthM)) continue;
-        const strips = deriveWorkingSpaces({ kind: w.kind, supportKind: w.supportKind, centre, localW: w.localW, localD: w.localD, rotationDeg: w.rotationDeg });
+        const strips = deriveWorkingSpaces({
+          kind: w.kind,
+          ...(w.supportKind !== undefined ? { supportKind: w.supportKind } : {}),
+          centre,
+          localW: w.localW,
+          localD: w.localD,
+          rotationDeg: w.rotationDeg,
+        });
         if (strips.some((s) => !rectInsideRoom(s.rect, maxSize.widthM, maxSize.depthM))) continue;
         const clash = placed.some((p) => {
           const pr = footprintRect(p.centre, p.localW, p.localD, p.rotationDeg);
@@ -755,7 +762,14 @@ export function planRoomLayout(input: RoomLayoutCaseInput): RoomLayoutPlan {
       localD: w.localD,
       sizeSource: w.sizeSource,
       moved: move !== undefined,
-      workingSpaces: deriveWorkingSpaces({ kind: w.kind, supportKind: w.supportKind, centre: chosen, localW: w.localW, localD: w.localD, rotationDeg: chosen.rotationDeg }),
+      workingSpaces: deriveWorkingSpaces({
+        kind: w.kind,
+        ...(w.supportKind !== undefined ? { supportKind: w.supportKind } : {}),
+        centre: chosen,
+        localW: w.localW,
+        localD: w.localD,
+        rotationDeg: chosen.rotationDeg,
+      }),
     });
   }
 

@@ -13,6 +13,7 @@ import {
 import { Button, InputNumber, Select, Spin, Switch, Tag, Typography } from "antd";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
+import { parseRoomLayoutPlan, RoomLayoutPanel } from "./room-layout-panel.js";
 
 /**
  * F2: "Check the recipe" — the plain list a doctor reviews before the
@@ -809,7 +810,10 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
         entries.push(node.nodeId);
       }
     }
-    const room = current.nodes.find((candidate) => candidate.family === "room");
+    // LAY1: plan the room before building it (saved cases carry a layout node).
+    const layout = current.nodes.find((candidate) => candidate.stepId === "room_layout");
+    if (layout !== undefined) entries.push(layout.nodeId);
+    const room = current.nodes.find((candidate) => candidate.stepId === "room_chain") ?? current.nodes.find((candidate) => candidate.family === "room");
     if (room !== undefined) entries.push(room.nodeId);
     if (entries.length === 0) return;
     setBuilding(true);
@@ -938,7 +942,9 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
     ),
     ...actorIds.flatMap((actorId) => graph.nodes.filter((candidate) => candidate.actorId === actorId)),
   ];
-  const roomNode = graph.nodes.find((candidate) => candidate.family === "room");
+  const roomNode = graph.nodes.find((candidate) => candidate.stepId === "room_chain") ?? graph.nodes.find((candidate) => candidate.family === "room");
+  const layoutNode = graph.nodes.find((candidate) => candidate.stepId === "room_layout");
+  const layoutPlan = parseRoomLayoutPlan(layoutNode);
   const equipmentNodes = graph.nodes.filter((candidate) => candidate.family === "equipment");
   // G1 per-row build states + expected minutes from earlier runs.
   const rowNodesFor = (stepIds: readonly string[]): RecipeNode[] =>
@@ -1367,6 +1373,15 @@ export function RecipeChecklistDetail({ scenarioId }: { scenarioId: string }): R
                 </Line>
               );
             })()}
+            {layoutNode !== undefined && layoutPlan !== undefined ? (
+              <RoomLayoutPanel
+                plan={layoutPlan}
+                layoutNode={layoutNode}
+                busy={busy}
+                onMove={(itemId, value) => void writeParam(layoutNode.nodeId, `move_${itemId}`, value)}
+                onSuggest={(value) => void writeParam(layoutNode.nodeId, "supportSuggestion", value)}
+              />
+            ) : null}
           </>
         )}
       </Row>

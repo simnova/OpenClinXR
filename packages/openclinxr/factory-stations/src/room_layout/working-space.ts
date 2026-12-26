@@ -28,7 +28,10 @@ export type WorkingSpaceSourceRow = {
   assumption: boolean;
 };
 
-const ADA_URL = "https://www.access-board.gov/ada/";
+const ADA_403_5_1_URL = "https://www.access-board.gov/ada/#ada-403_5_1";
+const ADA_305_3_URL = "https://www.access-board.gov/ada/#ada-305_3";
+const ADA_304_3_1_URL = "https://www.access-board.gov/ada/#ada-304_3_1";
+const ADA_404_2_4_1_URL = "https://www.access-board.gov/ada/#ada-404_2_4_1";
 const AUS_1BR_PDF =
   "https://healthfacilityguidelines.com.au/sites/default/files/RDS_1BR-IN1_7.pdf";
 const AUS_CONS_PDF =
@@ -62,7 +65,7 @@ export const WORKING_SPACE_TABLE: readonly WorkingSpaceSourceRow[] = [
     space: "Clear space at the foot of the bed or trolley",
     metres: "0.92 m",
     sourceName: "ADA Standards (U.S. Access Board), 403.5.1 Clear Width",
-    sourceUrl: ADA_URL,
+    sourceUrl: ADA_403_5_1_URL,
     quote:
       "“The clear width of walking surfaces shall be 36 inches (915 mm) minimum.” — a walking route needs at least 0.915 m; we use that figure as the clear depth past the foot of the bed.",
     assumption: false,
@@ -72,7 +75,7 @@ export const WORKING_SPACE_TABLE: readonly WorkingSpaceSourceRow[] = [
     space: "Clear floor space in front of a chair or a piece of floor equipment",
     metres: "0.76 m × 1.22 m",
     sourceName: "ADA Standards (U.S. Access Board), 305.3 Size",
-    sourceUrl: ADA_URL,
+    sourceUrl: ADA_305_3_URL,
     quote:
       "“The clear floor or ground space shall be 30 inches (760 mm) minimum by 48 inches (1220 mm) minimum.” — the clear floor space a wheelchair user needs to approach and use something; we require it in front of a seated person and in front of floor equipment.",
     assumption: false,
@@ -82,7 +85,7 @@ export const WORKING_SPACE_TABLE: readonly WorkingSpaceSourceRow[] = [
     space: "Wheelchair turning space, kept clear inside the door",
     metres: "1.525 m diameter",
     sourceName: "ADA Standards (U.S. Access Board), 304.3.1 Circular Space and 304.4 Door Swing",
-    sourceUrl: ADA_URL,
+    sourceUrl: ADA_304_3_1_URL,
     quote:
       "“The turning space shall be a space of 60 inches (1525 mm) diameter minimum.” and “Doors shall be permitted to swing into turning spaces.” — the plan keeps a 1.525 m turning circle clear at the door; the door may swing into it.",
     assumption: false,
@@ -92,7 +95,7 @@ export const WORKING_SPACE_TABLE: readonly WorkingSpaceSourceRow[] = [
     space: "Clear space inside the door, to open it and get through",
     metres: "1.525 m deep, door width + 0.455 m wide",
     sourceName: "ADA Standards (U.S. Access Board), 404.2.4.1 maneuvering clearances (front approach, pull side)",
-    sourceUrl: ADA_URL,
+    sourceUrl: ADA_404_2_4_1_URL,
     quote:
       "Front approach, pull side: 60 inches (1525 mm) minimum perpendicular to the doorway and 18 inches (455 mm) minimum beyond the latch side. — the plan keeps this rectangle clear of furniture just inside the door. (The ADA exception for hospital patient-room entry doors covers only the latch-side extension; we keep the full rectangle.)",
     assumption: false,
@@ -102,7 +105,7 @@ export const WORKING_SPACE_TABLE: readonly WorkingSpaceSourceRow[] = [
     space: "Learner path: door to bedside, kept walkable",
     metres: "0.92 m wide route",
     sourceName: "ADA Standards (U.S. Access Board), 403.5.1 Clear Width",
-    sourceUrl: ADA_URL,
+    sourceUrl: ADA_403_5_1_URL,
     quote:
       "“The clear width of walking surfaces shall be 36 inches (915 mm) minimum.” — the route from the door to where the learner stands or sits must stay at least this wide; the plan checks a route of that width exists.",
     assumption: false,

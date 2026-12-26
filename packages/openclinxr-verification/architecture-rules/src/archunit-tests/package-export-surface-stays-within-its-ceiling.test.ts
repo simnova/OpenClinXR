@@ -93,7 +93,13 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // there instead), consumed outside the package by ui-route-admin's
   // case form + recipe checklist and the recipe graph's compile/strand
   // steps — pure data the browser can read without the station runners.
-  "@openclinxr/factory-stations": 58,
+  // 58 -> 64 on 2026-12-26 (LAY1): the pure room-layout planner publishes
+  // from ./room-layout (planRoomLayout, checkRoomLayoutPlan,
+  // deriveWorkingSpaces + three types), consumed outside the package by
+  // the recipe graph's compile + CLI (tools/openclinxr/recipe-graph) and
+  // ui-route-admin's floor-plan panel — pure functions the browser and
+  // the server must agree on, like the hair menu.
+  "@openclinxr/factory-stations": 64,
   // 38 -> 41 on 2026-12-19 (U5): FacultyScenarioCaseDocument + Query/Variables
   // published from ./client, consumed outside the package by
   // @openclinxr/ui-route-shared's admin client (getFacultyScenarioCase).
