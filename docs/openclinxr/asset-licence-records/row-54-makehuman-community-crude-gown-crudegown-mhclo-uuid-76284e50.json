@@ -1,0 +1,14 @@
+{
+  "id": "row-54-makehuman-community-crude-gown-crudegown-mhclo-uuid-76284e50",
+  "section": "Acquired",
+  "rowIndex": 54,
+  "cells": [
+    " `makehuman-community-crude-gown` (`crudegown.mhclo`, asset name `CrudeGown`, uuid `76284e50-cf5c-4b10-b251-523b94736683`; the header's homepage is `http://www.makehumancommunity.org/` — no clothes-page slug is recorded in the header and none is claimed here)",
+    "**CC0** — the asset's OWN header in the provider cache (`garments/sources/makehuman-community-crude-gown/crudegown.mhclo`, lines 2-3): `# author Joel Palmius` / `# license CC0`. File sha256 `1cab8cc2c70204c28104ff4f7e0a603dd415c9ef831f032464b28dff419fd38d` (read 2026-12-25, K6; byte-identical copy at `store/cloth-fit-2026-12-14/src/makehuman-community-crude-gown/crudegown.mhclo`).",
+    "Staged in the provider cache `garments/sources/makehuman-community-crude-gown/`: `crudegown.mhclo` + `crudegown.obj` + `crudegown.mhmat` (+ `CrudeGown.png` thumbnail); declares `basemesh hm08`. The 2026-08-19 cache inventory (ledger prose-2) classed `crudegown.mhclo` as `evening_dress` — the Long dress — and found no hospital gown among the cached garments.",
+    "**Consumed by** the Long dress choice (`makeclothes_library_gown`, the crudegown.mhclo row of GARMENTS_BY_FILE) and by the hospital gown skirt (`hospital_gown.py`: the knee-cut crudegown skirt under the WojackOWL Scrub_Shirt top, one joined surface). This is a DIFFERENT asset from row-18 (`crudelabcoatopen.mhclo`, uuid `bd2ee39d-2940-4428-95a6-19b6b59db688`, Joel Palmius's female lab coat): K5 cited row-18 for `makeclothes_library_gown`, which never described this file. Corrected in K6 — the crudegown clearances require this record to name `crudegown.mhclo`, its uuid and its author.",
+    "**Keep.** CC0 by its own header; no attribution is obliged, and the hospital gown credits Joel Palmius, crudegown, CC0 alongside the scrub shirt's CC-BY credit. "
+  ],
+  "expectedCells": 6,
+  "note": "Cell count differs from the section header; stored whole so no licence text is lost. A consumer must render `cells` verbatim, never re-columnise. Written in K6 (2026-12-25) from the asset's own .mhclo header in the provider cache; no source-page slug is claimed because none is recorded in the header and none could be verified."
+}

@@ -7,6 +7,10 @@ Usage:
   blender --background --python tools/openclinxr/factory/equipment-lane/render-glb-multiview-pack.py -- \\
     --glb path/to/model.glb --out-dir path/to/pack --resolution 1024
 
+With --preset six_cardinal_oblique the historical radius (extent * 2.15)
+wins over a --freeze-in radius, as before K1; pass the valuless
+--freeze-radius-wins to let the freeze radius win instead.
+
 claimScope: multi-view conditioning inputs for TRELLIS Metal bake.
 notEvidenceFor: clinical accuracy, Quest readiness, TRELLIS quality.
 """
@@ -359,7 +363,14 @@ def main() -> None:
             ("three_quarter_top_left_front.png", 42.0, -38.0),
             ("three_quarter_bottom_right_back.png", -32.0, 145.0),
         ]
-        radius = extent * 2.15  # extra room for extreme elev
+        # K3 (reviews/K1 FIX 4-scope): six-cardinal packs historically used
+        # extent * 2.15 even under --freeze-in (the freeze frame supplied
+        # centre/extent only). K1 made the freeze radius win for every
+        # freeze pack, reframing all six-cardinal packs. Restored: the
+        # historical radius wins unless the caller opts in with the
+        # valuless --freeze-radius-wins flag (K1 shoe sheets did).
+        if not args.get("freeze-radius-wins"):
+            radius = extent * 2.15  # extra room for extreme elev
     else:
         # Canonical TRELLIS pack (front / side / ¾L / ¾R)
         views = [
@@ -413,6 +424,7 @@ def main() -> None:
         "center": [center.x, center.y, center.z],
         "extentM": extent,
         "radiusM": radius,
+        "freezeRadiusWins": bool(args.get("freeze-radius-wins")),
         "views": written,
         "claimScope": "clean_multiview_pack_for_trellis_conditioning",
         "notEvidenceFor": ["clinical_accuracy", "quest_readiness", "trellis_quality"],

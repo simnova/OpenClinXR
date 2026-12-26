@@ -23,7 +23,7 @@ import { join } from "node:path";
 import { licencePermissivenessRank, resolveLicencePrecedence } from "../asset-pipeline/makeclothes/licence-precedence.js";
 import { packSlugFromPath } from "../asset-pipeline/makeclothes/makehuman-catalogue.js";
 import { findFactoryPick, picksOf, targetIdForNode } from "./factory-recipe.js";
-import { garmentFitOk } from "./garment-table.js";
+import { garmentOfferable, hospitalGownRefusal, isHospitalGownToken } from "./garment-table.js";
 import type { RecipeGraph } from "./types.js";
 
 export const RECIPE_DRAFT_TEMPLATE_VERSION = "recipe-draft-v1";
@@ -123,8 +123,8 @@ const DRAFT_ALLOWLIST: Array<{
 export type GarmentDraftDeps = {
   garmentPathForToken?: (token: string) => string | undefined;
   garmentLicencePermitted?: (path: string) => boolean;
-  /** G1: F3b fit-test status from the one garment table (garment-table.ts). */
-  garmentFitOk?: (token: string) => boolean;
+  /** J1: offerable status from the one garment table's fifth field. */
+  garmentOfferable?: (token: string) => boolean;
 };
 
 const GARMENT_CACHE_DIR = ".openclinxr-local/provider-cache/garments/sources";
@@ -257,11 +257,18 @@ function filterGarmentChoices(
   const isPatient = role === "patient";
   const pathFor = deps.garmentPathForToken ?? findGarmentFile;
   const permitted = deps.garmentLicencePermitted ?? garmentLicencePermittedDefault;
-  const fitOk = deps.garmentFitOk ?? garmentFitOk;
+  const offerable = deps.garmentOfferable ?? garmentOfferable;
   return tokens.filter((token) => {
     if (typeof token !== "string") return false;
-    // G1: only garments that passed the F3b fit test are offered.
-    if (!fitOk(token)) return false;
+    // J1-1: only "pass" rows of the garment table's fifth field are offered;
+    // failed rows and lab coats (worn over a scrub top) never are.
+    if (!offerable(token)) return false;
+    // K4 gown pose gate: the AI draft can never pick the hospital gown
+    // for a patient who does not lie on a bed/stretcher/exam table
+    // (seated on a chair, or standing/walking), even when a compiled
+    // graph's choices still list it. The gate reads the same placement
+    // supportSurface fact compile uses.
+    if (isHospitalGownToken(token) && hospitalGownRefusal(actor) !== null) return false;
     const lower = token.toLowerCase();
     const kind = garmentKindOf(token);
     if (destKind === "upper" && kind !== "upper" && !(isPatient && kind === "dress")) return false;

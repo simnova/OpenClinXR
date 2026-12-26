@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import type { ProductionStationId } from "@openclinxr/factory-station-core/catalog";
@@ -518,9 +519,11 @@ describe("compileRecipeGraph on a saved case object (F1)", () => {
     const upper = mpfb.params.find((p) => p.dest === "upper_mhclo")!;
     expect(String(upper.value)).toMatch(/toigo_basic_tucked_t-shirt\.mhclo$/);
     expect(upper.pick).toMatchObject({ source: "ai", param: "upper_mhclo" });
-    // G1: the tucked tee failed the F3b fit test, so it is no longer offered
-    // (an existing pick still resolves to its file; the choice list drops it).
-    expect(upper.choices).not.toContain("toigo_basic_tucked_t-shirt");
+    // J1-1/3: the tucked tee passes the production measure after the join, so
+    // it is offered again; lab coats ("worn over a scrub top") never are.
+    expect(upper.choices).toContain("toigo_basic_tucked_t-shirt");
+    expect(upper.choices).not.toContain("crudelabcoatopen");
+    expect(upper.choices).not.toContain("male_crude_labcoatop");
 
     const room = graph.nodes.find((n) => n.stepId === "room_chain")!;
     const mood = room.params.find((p) => p.dest === "lightingMood")!;
@@ -653,16 +656,290 @@ describe("compileRecipeGraph supplied person (G1)", () => {
     expect(strand.command[strand.command.indexOf("--sex") + 1]).toBe("female");
     expect(Number(strand.command[strand.command.indexOf("--seed") + 1])).toBeGreaterThanOrEqual(0);
 
-    // Fit-failed garments are never offered; offerable ones carry the
-    // GARMENTS_BY_FILE plain name.
+    // J1-1: only "pass" rows of the fifth field are offered -- failed rows
+    // (cargo/flats/boots) and lab coats ("worn over a scrub top") never are;
+    // offerable ones carry the GARMENTS_BY_FILE plain name.
     const upper = mpfb.params.find((p) => p.dest === "upper_mhclo")!;
-    expect(upper.choices ?? []).not.toContain("toigo_basic_tucked_t-shirt");
+    expect(upper.choices ?? []).not.toContain("male_crude_labcoatop");
+    expect(upper.choices ?? []).not.toContain("crudelabcoatopen");
     expect(upper.choiceLabels?.["crudegown"]).toBe("Long dress");
     const shoe = mpfb.params.find((p) => p.dest === "shoe_mhclo")!;
+    // K4 owner grade: flats FAIL (lining/sole show-through, vamp crumple)
+    // and are never offered; cloth shoes pass (feet in the shoes) and are
+    // offered. Boots still fail their clearance and stay unoffered.
     expect(shoe.choices ?? []).not.toContain("toigo_flats");
+    expect(shoe.choices ?? []).toContain("toigo_mj_cloth_shoes");
+    expect(shoe.choices ?? []).not.toContain("culturalibre_male_boots");
     const lower = mpfb.params.find((p) => p.dest === "lower_mhclo")!;
     expect(lower.choices ?? []).not.toContain("cargo_pants");
   });
+
+  // K3 (reviews/K1 FIX 3-checks): this test proves ARGV ONLY (the bake
+  // command carries --actor-role physician and coats are not offered).
+  // That the physician bake really carries a coat mesh over scrubs is
+  // proven on the shipped GLB by physician_coat_glb_test.py.
+  it("physician route is off the page (argv only): lab coats never offered, bake carries actor-role physician (K1, reviews/J1 FIX 2)", { timeout: 60000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-physician-"));
+    const scenario = g1Scenario();
+    const actor = (scenario["actors"] as Array<Record<string, unknown>>)[0]!;
+    actor["role"] = "physician";
+    const graph = await compileRecipeGraph(G1_ID, { runDir, scenario });
+    const mpfb = graph.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "mpfb_bake")!;
+    // The coat is not a garment choice on any role: it is added by the bake
+    // itself when --actor-role physician (materializer physician route over
+    // the clinician scrub shirt), never picked as an upper garment.
+    const upper = mpfb.params.find((p) => p.dest === "upper_mhclo")!;
+    expect(upper.choices ?? []).not.toContain("male_crude_labcoatop");
+    expect(upper.choices ?? []).not.toContain("crudelabcoatopen");
+    expect(upper.choices ?? []).toContain("Scrub_Shirt");
+    const at = mpfb.command.indexOf("--actor-role");
+    expect(at, "mpfb_bake command carries --actor-role").toBeGreaterThanOrEqual(0);
+    expect(mpfb.command[at + 1]).toBe("physician");
+  });
+
+  it("K4 gown pose gate: lying offered, chair not offered, a gown ask for a seated/standing patient refused", { timeout: 120000 }, async () => {
+    const withPlacement = (supportSurface: string, picks: Array<Record<string, unknown>> = []) => {
+      const scenario = g1Scenario(picks);
+      const actor = (scenario["actors"] as Array<Record<string, unknown>>)[0] as Record<string, unknown>;
+      actor["placement"] = { supportSurface };
+      return scenario;
+    };
+    const upperOf = (graph: Awaited<ReturnType<typeof compileRecipeGraph>>) =>
+      graph.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "mpfb_bake")!
+        .params.find((p) => p.dest === "upper_mhclo")!;
+
+    // Lying on a stretcher: the gown is offered (labelled from the table).
+    const lying = await compileRecipeGraph(G1_ID, {
+      runDir: mkdtempSync(join(tmpdir(), "rg-k4-gown-lying-")),
+      scenario: withPlacement("stretcher"),
+    });
+    expect(upperOf(lying).choices ?? []).toContain("hospital_gown");
+    expect(upperOf(lying).choiceLabels?.["hospital_gown"]).toBe("Hospital gown");
+
+    // Seated on a chair: not in the choices.
+    const seated = await compileRecipeGraph(G1_ID, {
+      runDir: mkdtempSync(join(tmpdir(), "rg-k4-gown-chair-")),
+      scenario: withPlacement("chair"),
+    });
+    expect(upperOf(seated).choices ?? []).not.toContain("hospital_gown");
+
+    // A recipe asking for the gown while seated or standing (walking
+    // staging: supportSurface none) is refused with a plain sentence.
+    const gownPick = [{ targetId: G1_ACTOR, stepId: "mpfb_bake", param: "upper_mhclo", value: "hospital_gown", source: "person", kept: true }];
+    await expect(compileRecipeGraph(G1_ID, {
+      runDir: mkdtempSync(join(tmpdir(), "rg-k4-gown-chairpick-")),
+      scenario: withPlacement("chair", gownPick),
+    })).rejects.toThrow(/sits on a chair/);
+    await expect(compileRecipeGraph(G1_ID, {
+      runDir: mkdtempSync(join(tmpdir(), "rg-k4-gown-nonepick-")),
+      scenario: withPlacement("none", gownPick),
+    })).rejects.toThrow(/not lying on one/);
+
+    // The gown asked through the phenotype garmentLayers is refused too.
+    const layers = withPlacement("chair");
+    (((layers["actors"] as Array<Record<string, unknown>>)[0] as Record<string, unknown>)["phenotype"] as Record<string, unknown>)["garmentLayers"] = ["hospital_gown"];
+    await expect(compileRecipeGraph(G1_ID, {
+      runDir: mkdtempSync(join(tmpdir(), "rg-k4-gown-layers-")),
+      scenario: layers,
+    })).rejects.toThrow(/sits on a chair/);
+  });
+
+  it("K4: room changed after the gown was chosen refuses, never bakes silently", { timeout: 120000 }, async () => {
+    const gownPick = [{ targetId: G1_ACTOR, stepId: "mpfb_bake", param: "upper_mhclo", value: "hospital_gown", source: "person", kept: true }];
+    const before = g1Scenario(gownPick);
+    const actorBefore = (before["actors"] as Array<Record<string, unknown>>)[0] as Record<string, unknown>;
+    actorBefore["placement"] = { supportSurface: "stretcher" };
+    const ok = await compileRecipeGraph(G1_ID, {
+      runDir: mkdtempSync(join(tmpdir(), "rg-k4-gown-before-")),
+      scenario: before,
+    });
+    expect(upperOf2(ok)).toContain("hospital_gown");
+    function upperOf2(graph: Awaited<ReturnType<typeof compileRecipeGraph>>): string {
+      const v = graph.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "mpfb_bake")!
+        .params.find((p) => p.dest === "upper_mhclo")!.value;
+      return String(v);
+    }
+    // Room changed afterwards: a chair room (telehealth) with the patient
+    // seated on a chair. The earlier gown choice must refuse plainly.
+    const after = g1Scenario(gownPick);
+    const actorAfter = (after["actors"] as Array<Record<string, unknown>>)[0] as Record<string, unknown>;
+    actorAfter["placement"] = { supportSurface: "chair" };
+    (after["environment"] as Record<string, unknown>)["environmentId"] = "telehealth_home_visit_v1";
+    await expect(compileRecipeGraph(G1_ID, {
+      runDir: mkdtempSync(join(tmpdir(), "rg-k4-gown-after-")),
+      scenario: after,
+    })).rejects.toThrow(/sits on a chair/);
+  });
+
+  it("K5: a picked hospital gown builds through gown_fit; the bake carries the host dress, never the gown token", { timeout: 120000 }, async () => {
+    const scenario = g1Scenario([
+      { targetId: G1_ACTOR, stepId: "mpfb_bake", param: "upper_mhclo", value: "hospital_gown", source: "person", kept: true },
+      { targetId: G1_ACTOR, stepId: "mpfb_bake", param: "shoe_mhclo", value: "toigo_mj_cloth_shoes", source: "person", kept: true },
+    ]);
+    ((scenario["actors"] as Array<Record<string, unknown>>)[0] as Record<string, unknown>)["placement"] = { supportSurface: "stretcher" };
+    const runDir = mkdtempSync(join(tmpdir(), "rg-k5-gown-"));
+    const graph = await compileRecipeGraph(G1_ID, { runDir, scenario });
+    const nodes = graph.nodes.filter((n) => n.actorId === G1_ACTOR);
+    expect(nodes.map((n) => n.stepId)).toEqual([
+      "anny_guide",
+      "mpfb_bake",
+      "gown_fit",
+      "case_skin",
+      "garment_refit",
+      "teeth_swap",
+      "eye_texture",
+      "strand_hair",
+      "cast_bind_check",
+      "humanoid_lod",
+    ]);
+
+    const bake = nodes.find((n) => n.stepId === "mpfb_bake")!;
+    // The bake command never contains the gown token: it carries the fixed
+    // host dress (crudegown), no trousers, and the shoe stays.
+    expect(bake.command.join(" ")).not.toContain("hospital_gown");
+    expect(bake.command.join(" ")).toContain("crudegown.mhclo");
+    expect(bake.command).not.toContain("--lower-mhclo");
+    expect(bake.command).toContain("--shoe-mhclo");
+    // The view still shows the pick, so the page reads "Hospital gown".
+    const upper = bake.params.find((p) => p.dest === "upper_mhclo")!;
+    expect(upper.value).toBe("hospital_gown");
+    expect(upper.origin).toBe("override");
+    expect(upper.choiceLabels?.["hospital_gown"]).toBe("Hospital gown");
+
+    const gown = nodes.find((n) => n.stepId === "gown_fit")!;
+    expect(gown.tool).toBe("tools/openclinxr/asset-pipeline/makeclothes/hospital_gown.py");
+    expect(gown.command.join(" ")).toContain("Scrub_Shirt.mhclo");
+    expect(gown.command.join(" ")).toContain("crudegown.mhclo");
+    expect(gown.params.find((p) => p.dest === "top_mhclo")!.value).toContain("Scrub_Shirt.mhclo");
+    expect(gown.params.find((p) => p.dest === "skirt_mhclo")!.value).toContain("crudegown.mhclo");
+    // DR1: the gown tool calls the generic drape step with named fabric +
+    // support surface; a renamed flag or lost bind fails here.
+    expect(gown.params.find((p) => p.dest === "fabric")!.value).toBe("cotton_gown");
+    expect(String(gown.params.find((p) => p.dest === "support_glb")!.value)).toContain("hospital-bed-sketchfab-ccby.glb");
+    expect(gown.params.find((p) => p.dest === "support_token")!.value).toBe("mattress");
+    // --fabric/--support-token equal the tool's argparse defaults, so the
+    // compiled command omits them (the params above are the pin); the
+    // non-default support path must reach the command.
+    expect(gown.command.join(" ")).toContain("--support-glb");
+    // DR1: drape tool + pose source are command tokens so recipe stamps hash them.
+    expect(gown.command.join(" ")).toContain("drape_garment.py");
+    expect(gown.command.join(" ")).toContain("supine-pose.ts");
+
+    // case_skin reads the gown GLB, never the bake directly.
+    const skin = nodes.find((n) => n.stepId === "case_skin")!;
+    expect(skin.params.find((p) => p.dest === "glb")!.value).toBe(gown.outputs[0]!.resolvedPath);
+    const intoSkin = graph.edges.filter((e) => e.to === skin.nodeId);
+    expect(intoSkin.map((e) => e.from)).toEqual([gown.nodeId]);
+    const intoGown = graph.edges.filter((e) => e.to === gown.nodeId);
+    expect(intoGown.map((e) => e.from)).toEqual([bake.nodeId]);
+  });
+
+  it("K5: without a gown pick there is no gown_fit node and case_skin reads the bake (graph unchanged)", { timeout: 120000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-k5-nogown-"));
+    const graph = await compileRecipeGraph(G1_ID, { runDir, scenario: g1Scenario() });
+    const nodes = graph.nodes.filter((n) => n.actorId === G1_ACTOR);
+    expect(nodes.map((n) => n.stepId)).toEqual([
+      "anny_guide",
+      "mpfb_bake",
+      "case_skin",
+      "garment_refit",
+      "teeth_swap",
+      "eye_texture",
+      "strand_hair",
+      "cast_bind_check",
+      "humanoid_lod",
+    ]);
+    const bake = nodes.find((n) => n.stepId === "mpfb_bake")!;
+    const skin = nodes.find((n) => n.stepId === "case_skin")!;
+    expect(skin.params.find((p) => p.dest === "glb")!.value).toBe(bake.outputs[0]!.resolvedPath);
+    expect(graph.edges.filter((e) => e.to === skin.nodeId).map((e) => e.from)).toEqual([bake.nodeId]);
+
+    // Shipped cases: no gown pick, no gown_fit node anywhere.
+    const shipped = await compileRecipeGraph(SCENARIO, {
+      runDir: mkdtempSync(join(tmpdir(), "rg-k5-shipped-")),
+      overrides: NO_OVERRIDES,
+    });
+    expect(shipped.nodes.some((n) => n.stepId === "gown_fit")).toBe(false);
+  });
+
+  it("K6: a no-gown build compiles to the same steps, order and commands whether or not the gown was ever an option", { timeout: 120000 }, async () => {
+    // Same case, same picks (none), same runDir: (a) lying on a stretcher,
+    // where hospital_gown IS one of the offered upper choices but is not
+    // picked; (b) seated on a chair, where it is never offered. Offering
+    // the gown must not change a single command of the no-gown build.
+    const runDir = mkdtempSync(join(tmpdir(), "rg-k6-nogown-identity-"));
+    const withPlacement = (supportSurface: string) => {
+      const scenario = g1Scenario();
+      const actor = (scenario["actors"] as Array<Record<string, unknown>>)[0] as Record<string, unknown>;
+      actor["placement"] = { supportSurface };
+      return scenario;
+    };
+    const upperOf = (graph: Awaited<ReturnType<typeof compileRecipeGraph>>) =>
+      graph.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "mpfb_bake")!
+        .params.find((p) => p.dest === "upper_mhclo")!;
+    const offered = await compileRecipeGraph(G1_ID, { runDir, scenario: withPlacement("stretcher") });
+    const never = await compileRecipeGraph(G1_ID, { runDir, scenario: withPlacement("chair") });
+    // The premise: the gown really was an option in (a) and never in (b).
+    expect(upperOf(offered).choices ?? []).toContain("hospital_gown");
+    expect(upperOf(never).choices ?? []).not.toContain("hospital_gown");
+    // The identity: same actor steps, same order, same commands, no gown_fit.
+    const actorShape = (graph: Awaited<ReturnType<typeof compileRecipeGraph>>) =>
+      graph.nodes
+        .filter((n) => n.actorId === G1_ACTOR)
+        .map((n) => ({ stepId: n.stepId, command: n.command }));
+    expect(actorShape(offered).map((n) => n.stepId)).not.toContain("gown_fit");
+    expect(actorShape(offered)).toEqual(actorShape(never));
+  });
+
+  // K6 §4d: the compiled gown_fit command must really RUN hospital_gown.py.
+  // The fixture is the tracked shipped MPFB gown-inspect GLB (a real body
+  // with a real skin/joints, 11 MB) copied to a temp dir; only --glb/--out
+  // are swapped, every other compiled flag is executed verbatim, so a
+  // wrong flag name in gown-fit.ts fails here instead of in production.
+  const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../..");
+  const GOWN_CACHE_READY =
+    existsSync(join(REPO_ROOT, ".openclinxr-local/provider-cache/garments/sources/makehuman-community-scrub-shirt/Scrub_Shirt.mhclo")) &&
+    existsSync(join(REPO_ROOT, ".openclinxr-local/provider-cache/garments/sources/makehuman-community-crude-gown/crudegown.mhclo"));
+
+  it.skipIf(!GOWN_CACHE_READY)(
+    "K6: the compiled gown_fit command runs hospital_gown.py on a fixture GLB",
+    // DR2: the longer front hem drapes in 278-310s sim time on the recipe
+    // bodies (measured in the DR2 runs), over the old 240s exec cap; the
+    // operator sim budget is 600s. Assertions unchanged.
+    { timeout: 700000 },
+    async () => {
+      const scenario = g1Scenario([
+        { targetId: G1_ACTOR, stepId: "mpfb_bake", param: "upper_mhclo", value: "hospital_gown", source: "person", kept: true },
+        { targetId: G1_ACTOR, stepId: "mpfb_bake", param: "shoe_mhclo", value: "toigo_mj_cloth_shoes", source: "person", kept: true },
+      ]);
+      ((scenario["actors"] as Array<Record<string, unknown>>)[0] as Record<string, unknown>)["placement"] = { supportSurface: "stretcher" };
+      const runDir = mkdtempSync(join(tmpdir(), "rg-k6-gown-exec-"));
+      const graph = await compileRecipeGraph(G1_ID, { runDir, scenario });
+      const gown = graph.nodes.find((n) => n.actorId === G1_ACTOR && n.stepId === "gown_fit")!;
+      const fixtureSrc = join(REPO_ROOT, "apps/ui-xr/public/generated-humanoids/mpfb-gown-inspect.glb");
+      const fixtureGlb = join(runDir, "fixture.glb");
+      copyFileSync(fixtureSrc, fixtureGlb);
+      const outGlb = join(runDir, "gown-out.glb");
+      const command = [...gown.command];
+      const swapAfter = (flag: string, value: string) => {
+        const at = command.indexOf(flag);
+        expect(at, `compiled gown_fit command carries ${flag}`).toBeGreaterThanOrEqual(0);
+        command[at + 1] = value;
+      };
+      swapAfter("--glb", fixtureGlb);
+      swapAfter("--out", outGlb);
+      // Throws on any nonzero exit: a renamed/removed flag fails the test.
+      execFileSync(command[0]!, command.slice(1), { cwd: REPO_ROOT, timeout: 600_000, stdio: "pipe" });
+      const bytes = readFileSync(outGlb);
+      const jsonLen = bytes.readUInt32LE(12);
+      const doc = JSON.parse(bytes.subarray(20, 20 + jsonLen).toString("utf8")) as {
+        meshes: Array<{ name?: string }>;
+      };
+      const names = doc.meshes.map((m) => m.name ?? "");
+      expect(names.some((n) => n.startsWith("openclinxr_real_garment_hospital_gown_mpfb_"))).toBe(true);
+      expect(names.some((n) => n.includes("declared_upper"))).toBe(false);
+    },
+  );
 
   it("eye, bind-check and LOD step arguments on the saved-case route (G2-5g)", { timeout: 60000 }, async () => {
     const runDir = mkdtempSync(join(tmpdir(), "rg-g1-finishargs-"));

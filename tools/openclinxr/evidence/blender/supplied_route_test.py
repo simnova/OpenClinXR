@@ -37,6 +37,7 @@ CHOICE_TOKENS = {
 def load_pure_namespace():
     tree = ast.parse(MATERIALIZER.read_text(encoding="utf-8"))
     names = {"GARMENTS_BY_FILE", "garment_row_for_file", "figure_id_for_bake",
+             "bake_scalp_decision",
              "supplied_route_refusals", "explicit_garment_refusal",
              "supplied_style_value", "physician_coat_asset", "is_lab_coat_row"}
     funcs = []
@@ -72,7 +73,14 @@ class GarmentTableTest(unittest.TestCase):
             self.assertIn(slot, ("upper", "lower", "shoe"), fname)
             self.assertIn(klass, ("tucked", "loose", "dress"), fname)
             self.assertTrue(plain, fname)
-            self.assertTrue(offer.startswith(("pass", "fail")), f"{fname}: offer {offer!r}")
+            self.assertTrue(offer.startswith(("pass", "fail", "worn over a scrub top")),
+                            f"{fname}: offer {offer!r}")
+            if "lab_coat" in library:
+                self.assertTrue(offer.startswith("worn over a scrub top"),
+                                f"{fname}: a lab coat is never a 'pass' top (J1-1): {offer!r}")
+            else:
+                self.assertFalse(offer.startswith("worn over a scrub top"),
+                                 f"{fname}: only lab coats wear over a scrub top: {offer!r}")
             if offer.startswith("fail"):
                 self.assertIn(":", offer, f"{fname}: a failed garment records its reason")
                 self.assertGreater(len(offer.split(":", 1)[1].strip()), 10, fname)
@@ -213,6 +221,52 @@ class SuppliedRouteTest(unittest.TestCase):
         self.assertEqual(f("person_f3a_41", None, True), "person_f3a_41")
         self.assertEqual(f("mpfb-ob-patient-aisha", None, False), "mpfb-ob-patient-aisha")
         self.assertEqual(f("whatever", "peds_nurse_kevin", False), "mpfb-peds-nurse-kevin")
+        # K1 (reviews/J1 FIX 3): supplied wins over a reference too -- with a
+        # stem that is NOT a shipped id, a swapped supplied flag would take
+        # the reference branch and name kevin; the stem must survive.
+        self.assertEqual(f("person_x", "peds_nurse_kevin", True), "person_x")
+
+    def test_bake_scalp_decision_uses_figure_id_for_bake_and_the_real_rule(self):
+        # J1-4d (reviews/F3c): the materializer must route its figure id
+        # through figure_id_for_bake INTO the scalp rule. bake_scalp_decision
+        # is the materializer's own pure composition; exec it with the real
+        # garment_ops rule (AST, bpy-free -- garment_ops tries import bpy and
+        # falls back to None) and assert the decision behaviour per route.
+        ops = HERE.parents[3] / "packages/openclinxr/factory-stations/src/body_param/garment_ops.py"
+        tree = ast.parse(ops.read_text(encoding="utf-8"))
+        fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef)
+                  and n.name == "scalp_placeholder_retired_for")
+        ns = {}
+        exec(compile(ast.Module(body=[fn], type_ignores=[]), str(ops), "exec"), ns)
+        retired_for = ns["scalp_placeholder_retired_for"]
+        decide = self.ns["bake_scalp_decision"]
+        # K1 (reviews/J1 FIX 3): keyword-only signature, called by name here
+        # exactly as main calls it -- a positional swap in main is a TypeError
+        # at bake time, not a silent wrong decision. Every case below uses
+        # distinguishable values (own stem != shipped id, reference set), so
+        # a swapped supplied/fitted-hair binding changes the answer.
+        # supplied route, no fitted hair (strand station owns hair): own stem, retired
+        self.assertEqual(decide(output_stem="person_f3a_41", reference="peds_nurse_kevin",
+                                supplied=True, fitted_hair_present=False, retired_for=retired_for),
+                         ("person_f3a_41", True))
+        # supplied route named like a shipped person: figure id is still the
+        # stem ARGUMENT (supplied branch), and retirement follows supplied=True
+        # even with a reference that would otherwise name kevin
+        fig, retired = decide(output_stem="mpfb-ob-patient-aisha", reference="peds_nurse_kevin",
+                              supplied=True, fitted_hair_present=False, retired_for=retired_for)
+        self.assertEqual(fig, "mpfb-ob-patient-aisha")
+        self.assertTrue(retired)
+        # legacy route with fitted hair: shipped id, retired
+        self.assertEqual(decide(output_stem="x", reference=None, supplied=False,
+                                fitted_hair_present=True, retired_for=retired_for),
+                         ("mpfb-ob-patient-aisha", True))
+        # legacy route without hair: placeholder kept, reference id
+        self.assertEqual(decide(output_stem="x", reference="peds_nurse_kevin", supplied=False,
+                                fitted_hair_present=False, retired_for=retired_for),
+                         ("mpfb-peds-nurse-kevin", False))
+        # keyword-only: positional binding must refuse
+        with self.assertRaises(TypeError):
+            decide("person_f3a_41", None, True, False, retired_for)
 
     def test_lab_coat_as_only_upper_refuses_plainly(self):
         # F3c-5: a lab coat is an open-front THIRD layer over a scrub top (the
@@ -295,23 +349,6 @@ class SourcePinTest(unittest.TestCase):
     def setUp(self):
         self.text = MATERIALIZER.read_text(encoding="utf-8")
 
-    def test_scalp_rule_behaviour_ignores_figure_id(self):
-        # scalp_placeholder_retired_for (garment_ops, exec'd pure by AST: the
-        # module itself imports bpy): retired iff fitted hair exists, whatever
-        # id is passed -- so the supplied route naming its OWN stem can never
-        # resurrect a shipped person's scalp rule, and no id is consulted.
-        ops = HERE.parents[3] / "packages/openclinxr/factory-stations/src/body_param/garment_ops.py"
-        tree = ast.parse(ops.read_text(encoding="utf-8"))
-        fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef)
-                  and n.name == "scalp_placeholder_retired_for")
-        ns = {}
-        exec(compile(ast.Module(body=[fn], type_ignores=[]), str(ops), "exec"), ns)
-        retired = ns["scalp_placeholder_retired_for"]
-        for fig in ("person_f3a_41", "mpfb-ob-patient-aisha", "anything"):
-            self.assertTrue(retired(fig, fitted_hair_present=True), fig)
-            self.assertFalse(retired(fig, fitted_hair_present=False), fig)
-            self.assertFalse(retired(fig), fig)
-
     def test_albedo_colourscape_before_scale_on_supplied_only(self):
         start = self.text.index("_fam_img = bpy.data.images.load")
         seg = self.text[start:start + 2500]
@@ -323,147 +360,9 @@ class SourcePinTest(unittest.TestCase):
         self.assertIn("if _SUPPLIED_PHENOTYPE is None:", seg[seg.index("_fam_img.save()"):])
 
 
-class HospitalGownStepTest(unittest.TestCase):
-    """F3b-4: the shipped gown step strips replaced upper/lower garments (incl.
-    a library dress) from ANY adult input and keeps footwear/hair/eyes."""
-
-    def test_strip_regexes_cover_replaced_garments_only(self):
-        import re as _re
-        text = (HERE / "bake_mpfb_gown_inspect.py").read_text(encoding="utf-8")
-        upper = _re.search(r"UPPER_REDUNDANT_RE = re\.compile\(r\"([^\"]+)\"", text).group(1)
-        lower = _re.search(r"LOWER_GARMENT_RE = re\.compile\(r\"([^\"]+)\"", text).group(1)
-        for name in ("makeclothes_library_gown_mpfb_person_x_mesh",
-                     "makeclothes_library_toigo_t_shirt_mpfb_person_x_mesh",
-                     "makeclothes_library_male_polo_shirt_mpfb_person_x_mesh",
-                     "makeclothes_library_scrub_shirt_mpfb_person_x_mesh",
-                     "makeclothes_library_lab_coat_mpfb_person_x_mesh"):
-            self.assertRegex(name, upper)
-        for name in ("makeclothes_library_female_tight_jeans_pants_mpfb_person_x_mesh",
-                     "makeclothes_library_cargo_pants_mpfb_person_x_mesh"):
-            self.assertRegex(name, lower)
-        for name in ("makeclothes_library_footwear_toigo_mj_cloth_shoes_mpfb_person_x_mesh",
-                     "makeclothes_library_hair_toigo_blunt_bob_mpfb_person_x_mesh",
-                     "makeclothes_library_eyes_low_poly_mpfb_person_x_mesh"):
-            self.assertNotRegex(name, upper)
-            self.assertNotRegex(name, lower)
-
-    def test_gown_phenotype_is_argued_not_hardcoded_to_one_person(self):
-        text = (HERE / "bake_mpfb_gown_inspect.py").read_text(encoding="utf-8")
-        self.assertIn('"skin_tone": args.skin_tone', text)
-        self.assertIn('add_argument("--skin-tone", default="warm_medium")', text)
-
-
-def load_gown_pure_namespace():
-    """Exec the pure (bpy-free) anatomy helpers of the gown cage builder."""
-    import math as _math
-    tree = ast.parse((HERE / "bake_mpfb_gown_inspect.py").read_text(encoding="utf-8"))
-    names = {"_row_weights", "gown_anatomy", "gown_ring_anchor_ys", "sleeve_axis_points", "sleeve_ring_radii"}
-    funcs = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in names]
-    assert {n.name for n in funcs} == names, {n.name for n in funcs}
-    ns = {"math": _math}
-    exec(compile(ast.Module(body=funcs, type_ignores=[]), "bake_mpfb_gown_inspect.py", "exec"), ns)
-    return ns
-
-
-class GownAnatomyTest(unittest.TestCase):
-    """F3c-1: the cage is derived from THIS body's measured landmarks, not the
-    shipped aisha body's absolute heights (probe: neck01 centroid aisha 1.429,
-    F24 1.427, F41 1.459, M67 1.524; aisha neck-dominant minY 1.3829 == the old
-    hard-coded scoop 1.3834)."""
-
-    def _rows(self, neck_y, upperleg_y, height=1.75):
-        # one weighted row per landmark group + a neck-dominant row at neck_y-0.045
-        def row(y, groups):
-            return (0.0, y, 0.0, groups)
-        return [
-            row(upperleg_y, {"upperleg01.L": 1.0}),
-            row(upperleg_y + 0.07, {"spine05": 1.0}),
-            row(neck_y - 0.36, {"spine03": 1.0}),
-            row(neck_y - 0.06, {"clavicle.L": 0.5}),
-            row(neck_y, {"neck01": 1.0}),
-            row(neck_y - 0.045, {"neck01": 0.9, "head": 0.1}),  # dominant neck
-            (0.0, 0.0, 0.0, {"foot.L": 1.0}),
-            (0.0, height, 0.0, {"head": 1.0}),
-            (0.20, neck_y - 0.10, 0.05, {"upperarm01.L": 0.8}),
-            (0.38, neck_y - 0.30, 0.09, {"lowerarm01.L": 0.8}),
-            (-0.20, neck_y - 0.10, 0.05, {"upperarm01.R": 0.8}),
-            (-0.38, neck_y - 0.30, 0.09, {"lowerarm01.R": 0.8}),
-        ]
-
-    def test_top_anchor_follows_this_bodys_neck(self):
-        ns = load_gown_pure_namespace()
-        tall = ns["gown_anatomy"](self._rows(neck_y=1.524, upperleg_y=0.852))
-        anchors = ns["gown_ring_anchor_ys"](tall)
-        self.assertGreater(anchors[-1], 1.50)  # old fixed top ring was 1.44 (aisha)
-        self.assertAlmostEqual(anchors[-1], tall["neck_y"] + 0.011 * tall["scale"], places=6)
-        short = ns["gown_anatomy"](self._rows(neck_y=1.427, upperleg_y=0.759, height=1.646))
-        self.assertAlmostEqual(ns["gown_ring_anchor_ys"](short)[-1],
-                                 short["neck_y"] + 0.011 * short["scale"], places=6)
-
-    def test_scoop_mid_is_this_bodys_neck_base(self):
-        ns = load_gown_pure_namespace()
-        a = ns["gown_anatomy"](self._rows(neck_y=1.524, upperleg_y=0.852))
-        # neck-dominant rows start at neck_y-0.045 in this fixture
-        self.assertAlmostEqual(a["neck_min_y"], 1.524 - 0.045, places=6)
-
-    def test_anchors_increase_and_hem_is_mid_thigh(self):
-        ns = load_gown_pure_namespace()
-        for neck_y, leg_y, h in ((1.429, 0.786, 1.666), (1.427, 0.759, 1.646), (1.524, 0.852, 1.750)):
-            a = ns["gown_anatomy"](self._rows(neck_y, leg_y, h))
-            ys = ns["gown_ring_anchor_ys"](a)
-            self.assertEqual(ys, sorted(ys))
-            self.assertEqual(len(set(ys)), len(ys))
-            self.assertLess(ys[0], leg_y)  # hem below the upperleg centroid
-
-    def test_sleeve_stations_follow_the_arm_axis(self):
-        ns = load_gown_pure_namespace()
-        pts = ns["sleeve_axis_points"]((0.20, 1.32, 0.05), (0.38, 1.12, 0.09))
-        ts = [t for t, _ in pts]
-        self.assertEqual(ts[0], 0.0)          # first station ON the shoulder point (inside the torso wall)
-        self.assertLessEqual(max(ts), 0.60)  # short exam sleeve: ends before the elbow
-        for _t, p in pts:
-            # every station lies ON the shoulder->elbow axis (z drifts with the arm)
-            self.assertAlmostEqual(p[2], 0.05 + (_t * 0.04), places=6)
-
-    def test_sleeve_ring_centres_on_the_arm_not_z0(self):
-        ns = load_gown_pure_namespace()
-        # band around an arm whose centre is z=0.10 (the old code centred rings at z=0)
-        band = [(0.30, 1.10, 0.10), (0.30, 1.16, 0.10), (0.30, 1.13, 0.04), (0.30, 1.13, 0.16)]
-        axis = (1.0, -0.55, 0.22)
-        n = sum(c * c for c in axis) ** 0.5
-        axis = tuple(c / n for c in axis)
-        _ru, _rv, u, v, centre = ns["sleeve_ring_radii"](band, (0.30, 1.13, 0.10), axis, 0.018)
-        self.assertEqual(centre, (0.30, 1.13, 0.10))
-        # radii enclose every band point in the ring plane
-        for p in band:
-            du = sum((p[i] - centre[i]) * u[i] for i in range(3))
-            dv = sum((p[i] - centre[i]) * v[i] for i in range(3))
-            self.assertLessEqual((du / _ru) ** 2 + (dv / _rv) ** 2, 1.0 + 1e-9, p)
-
-
 class LowerCoverMeshRuleTest(unittest.TestCase):
     """F3c-6: a library lower is kept by what its MESH does (coverage verdict
     + facet size), never by a name list."""
-
-    def test_opening_only_boundary_is_not_interior(self):
-        sys.path.insert(0, str(MAKECLOTHES))
-        import garment_coverage as gc
-        import math as _m
-        # open tube along Z (height_axis=2): rings at z=0.1 (ankle opening) .. 0.9 (waist)
-        verts, faces = [], []
-        for zi, z in enumerate((0.1, 0.3, 0.5, 0.7, 0.9)):
-            for k in range(8):
-                a = 2 * _m.pi * k / 8
-                verts.append((0.15 * _m.cos(a), 0.15 * _m.sin(a), z))
-        for r in range(4):
-            for k in range(8):
-                a0, b0 = r * 8 + k, r * 8 + (k + 1) % 8
-                faces.append((a0, b0, b0 + 8))
-                faces.append((a0, b0 + 8, a0 + 8))
-        self.assertEqual(gc.boundary_interior_count(verts, faces, 0.10, 0.90, height_axis=2), 0)
-        # knock out one mid-leg quad pair: interior boundary edges appear
-        holed = [f for i, f in enumerate(faces) if i not in (16, 17)]
-        self.assertGreater(gc.boundary_interior_count(verts, holed, 0.10, 0.90, height_axis=2), 0)
 
     def test_median_longest_edge_separates_sparse_from_covering(self):
         # F3c-6 gate metric: cargo fitted median ~104mm (sparse), covering

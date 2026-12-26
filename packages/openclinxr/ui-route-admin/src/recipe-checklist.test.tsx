@@ -786,6 +786,30 @@ describe("Check the recipe list (F2)", () => {
     expect(screen.getAllByText("Waiting").length).toBeGreaterThanOrEqual(5);
   });
 
+  it("K5: a failed hospital-gown step reads plainly on the Clothes row; the gown reads Hospital gown", async () => {
+    expect(plainWords("hospital_gown")).toBe("Hospital gown");
+    expect(GARMENT_LABELS["hospital_gown"]).toBe("Hospital gown");
+    graph.nodes.push({
+      nodeId: "patient_v1__gown_fit",
+      stepId: "gown_fit",
+      title: "Hospital gown (library cloth, draped lying)",
+      family: "actor" as const,
+      actorId: "patient_v1",
+      actorName: "Test Patient",
+      tool: "test-tool",
+      toolSha256: "test",
+      runKind: "python" as const,
+      params: [],
+      outputs: [{ name: "glb", kind: "glb" as const, path: "{runDir}/gown.glb", resolvedPath: "/runs/gown.glb", exists: false }],
+      command: [],
+      state: { kind: "failed" as const, reason: "the gown tool could not sew the skirt", commandHash: "" },
+    });
+    renderPage();
+    await screen.findByText("Check the recipe");
+    const clothes = screen.getByLabelText("Clothes");
+    await waitFor(() => expect(clothes.textContent).toContain("Did not work: the gown tool could not sew the skirt"));
+  });
+
   it("without a model key the button says AI drafting is not set up", async () => {
     draftConfigured = false;
     renderPage();

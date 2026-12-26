@@ -208,6 +208,7 @@ export async function readLatestPersistedRun(runDir: string): Promise<RunRecord 
 const HEAVY_STEP_IDS = new Set([
   "anny_guide",
   "mpfb_bake",
+  "gown_fit",
   "case_skin",
   "garment_refit",
   "teeth_swap",

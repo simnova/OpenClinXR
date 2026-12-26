@@ -32,7 +32,7 @@ import { globSync } from "tinyglobby";
 import { equipmentGeneratePayloadFromSpec } from "../factory/plan-equipment-would-invoke.js";
 import { describeTool, REPO } from "./describe.js";
 import { findFactoryPick, overrideObject, overrideValue, picksOf, resolveRecipeOverrides, scenarioIdentityOf } from "./factory-recipe.js";
-import { garmentRowForToken } from "./garment-table.js";
+import { garmentRowForToken, HOSPITAL_GOWN_TOKEN, hospitalGownRefusal, isHospitalGownToken } from "./garment-table.js";
 import type { FactoryRecipePick } from "@openclinxr/shared-schemas";
 import { annotateNodeStates, type Stamp } from "./node-state.js";
 import { annyGuideStep } from "./steps/anny-guide.js";
@@ -41,6 +41,7 @@ import { castBindCheckStep } from "./steps/cast-bind-check.js";
 import { equipmentGenerateStep } from "./steps/equipment-generate.js";
 import { eyeTextureStep } from "./steps/eye-texture.js";
 import { garmentRefitStep } from "./steps/garment-refit.js";
+import { GOWN_HOST_TOP_TOKEN, gownFitStep } from "./steps/gown-fit.js";
 import { humanoidLodStep } from "./steps/humanoid-lod.js";
 import { mpfbBakeStep } from "./steps/mpfb-bake.js";
 import { roomChainStep } from "./steps/room-chain.js";
@@ -97,6 +98,40 @@ const ACTOR_STEPS: RecipeStepDef[] = [
 const SUPPLIED_ACTOR_STEPS: RecipeStepDef[] = ACTOR_STEPS.map((step) =>
   step.stepId === "strand_hair" ? hairGenerateStep : step,
 );
+
+/**
+ * K5: true when this actor's recipe picks the hospital gown -- the
+ * mpfb_bake upper_mhclo pick/override is the gown token, or the phenotype
+ * garmentLayers carry it. Reads the one resolved override map (saved-case
+ * picks land there too) plus the case phenotype, the same two homes
+ * applyGarmentChoiceRules reads.
+ */
+export function actorAsksHospitalGown(
+  overrides: Record<string, Record<string, Record<string, unknown>>>,
+  actorId: string,
+  phenotype: Record<string, unknown>,
+): boolean {
+  if (isHospitalGownToken(overrideValue(overrides, [actorId], ["mpfb_bake"], "upper_mhclo"))) return true;
+  const layers = phenotype["garmentLayers"];
+  return Array.isArray(layers) && layers.some((layer) => isHospitalGownToken(layer));
+}
+
+/**
+ * K5: the actor chain with the gown fit inserted between the bake and
+ * case_skin (case_skin then reads the gown GLB, never the bake directly).
+ * Without a gown pick the base step list is returned unchanged, so the
+ * compiled graph, commands and stamps stay byte-identical.
+ */
+function stepsForActor(base: readonly RecipeStepDef[], asksGown: boolean): RecipeStepDef[] {
+  if (!asksGown) return [...base];
+  return base.flatMap((step): RecipeStepDef[] => {
+    if (step.stepId === "mpfb_bake") return [step, gownFitStep];
+    if (step.stepId === "case_skin") {
+      return [{ ...step, bind: { ...step.bind, glb: { from: "artifact", ref: "gown_fit.glb" } } }];
+    }
+    return [step];
+  });
+}
 
 /** G1: own stem from case id, version and actor id (file-safe). */
 export function suppliedStemFor(scenarioId: string, version: unknown, actorId: string): string {
@@ -452,12 +487,35 @@ export function applyChoicesFrom(step: RecipeStepDef, params: RecipeParamView[])
 }
 
 /**
- * G1 garment choices: keep only garments that passed the F3b fit test and
- * label them from GARMENTS_BY_FILE (garment-table.ts, the one repo table).
+ * G1/J1 garment choices: keep only offerable ("pass") rows of the fifth
+ * field and label them from GARMENTS_BY_FILE (garment-table.ts, the one repo
+ * table). Failed rows and lab coats ("worn over a scrub top") are never
+ * offered as a top choice -- the recipe page reads these compiled choices.
  * A describe failure leaves choices untouched rather than failing compile.
+ *
+ * K4 gown pose gate: the hospital gown (pass lying/standing, fail seated/
+ * walking in its table row) has no .mhclo in the disk globs, so compile
+ * adds it to the upper choices only when this patient lies on a bed,
+ * stretcher or exam table (placement supportSurface), and never offers
+ * it otherwise. A recipe that asks for the gown for a patient who does
+ * not lie on a support -- including after the room/placement changed
+ * under an earlier choice -- is refused here with the table's plain
+ * sentence, never baked silently.
  */
-export function applyGarmentChoiceRules(step: RecipeStepDef, params: RecipeParamView[]): void {
+export function applyGarmentChoiceRules(
+  step: RecipeStepDef,
+  params: RecipeParamView[],
+  actor?: ActorRecord,
+  phenotype?: Record<string, unknown>,
+): void {
   if (step.stepId !== "mpfb_bake") return;
+  const upper = params.find((candidate) => candidate.dest === "upper_mhclo");
+  const gownRefusal = hospitalGownRefusal(actor);
+  const asksGown =
+    isHospitalGownToken(upper?.value) ||
+    (Array.isArray(phenotype?.["garmentLayers"]) &&
+      (phenotype["garmentLayers"] as unknown[]).some((layer) => isHospitalGownToken(layer)));
+  if (asksGown && gownRefusal !== null) fail(gownRefusal);
   for (const dest of ["upper_mhclo", "lower_mhclo", "shoe_mhclo"]) {
     const view = params.find((candidate) => candidate.dest === dest);
     if (view === undefined || !Array.isArray(view.choices)) continue;
@@ -466,12 +524,27 @@ export function applyGarmentChoiceRules(step: RecipeStepDef, params: RecipeParam
       const kept = view.choices.filter((choice) => {
         if (typeof choice !== "string") return false;
         const row = garmentRowForToken(choice);
-        if (row === undefined || !row.fitOk) return false;
+        if (row === undefined || !row.offerable) return false;
+        if (dest === "upper_mhclo" && isHospitalGownToken(choice) && gownRefusal !== null) return false;
         labels[choice] = row.plain;
         return true;
       });
       view.choices = kept;
       if (Object.keys(labels).length > 0) view.choiceLabels = labels;
+    } catch {
+      /* labels are presentation; the bake still refuses unknown garments */
+    }
+  }
+  // K4: offer the gown (no .mhclo on disk) only where it passes: patient
+  // lying. The row is the one garment table's pass row, labelled there.
+  if (upper !== undefined && Array.isArray(upper.choices) && gownRefusal === null
+    && actor?.role === "patient") {
+    try {
+      const row = garmentRowForToken(HOSPITAL_GOWN_TOKEN);
+      if (row?.offerable === true && !upper.choices.includes(HOSPITAL_GOWN_TOKEN)) {
+        upper.choices = [...upper.choices, HOSPITAL_GOWN_TOKEN];
+        upper.choiceLabels = { ...(upper.choiceLabels ?? {}), [HOSPITAL_GOWN_TOKEN]: row.plain };
+      }
     } catch {
       /* labels are presentation; the bake still refuses unknown garments */
     }
@@ -825,13 +898,56 @@ function buildRegistryNode(
   // G1: garment choices keep only fit-tested rows (labelled from the one
   // garment table); supplied-person rules remove stand-ins and validate
   // station hair values before the command is frozen.
-  applyGarmentChoiceRules(step, params);
+  applyGarmentChoiceRules(step, params, actor, phenotype);
   applySuppliedRules(ctx, step, actor, phenotype, params);
+
+  // K5 gown fit: its two library garments are fixed by the step (plain
+  // tokens); resolve them to their cached files for the argv, as above.
+  if (step.stepId === "gown_fit") {
+    for (const dest of ["top_mhclo", "skirt_mhclo"]) {
+      const view = params.find((candidate) => candidate.dest === dest);
+      if (view === undefined || typeof view.value !== "string" || view.value.includes("/")) continue;
+      const resolved = resolveGarmentToken(view.value);
+      if (resolved !== undefined) view.value = resolved;
+    }
+  }
+
+  // K5: the gown pick never reaches the bake argv (it has no .mhclo: the
+  // bake would look for a garment file that does not exist). The bake
+  // carries the fixed host top instead -- crudegown, a passing dress row
+  // worn with no trousers, whose mesh slot gown_fit replaces fully -- and
+  // no lower garment. The view keeps the picked token, so the page shows
+  // "Hospital gown"; the substitution itself is recorded by the gown_fit
+  // node's own top/skirt params and by this command. The shoe is untouched.
+  const gownBake =
+    step.stepId === "mpfb_bake" && actorAsksHospitalGown(ctx.overrides, String(actor.actorId), phenotype);
+  let gownDisplay: { value: unknown; origin: RecipeParamView["origin"] } | undefined;
+  if (gownBake) {
+    const upper = params.find((candidate) => candidate.dest === "upper_mhclo");
+    if (upper !== undefined) {
+      gownDisplay = { value: upper.value, origin: upper.origin };
+      upper.value = resolveGarmentToken(GOWN_HOST_TOP_TOKEN) ?? GOWN_HOST_TOP_TOKEN;
+      upper.origin = "bind";
+    }
+    const lower = params.find((candidate) => candidate.dest === "lower_mhclo");
+    if (lower !== undefined) {
+      lower.value = null;
+      lower.origin = "bind";
+    }
+  }
 
   const toolAbs = resolve(REPO, step.tool);
   const command = commandFor(step.runKind, toolAbs, desc.args.filter((a) => !step.hide?.includes(a.dest)), params, {
     savedRoute: ctx.savedMode,
   });
+
+  if (gownBake && gownDisplay !== undefined) {
+    const upper = params.find((candidate) => candidate.dest === "upper_mhclo");
+    if (upper !== undefined) {
+      upper.value = gownDisplay.value;
+      upper.origin = gownDisplay.origin;
+    }
+  }
 
   const node: RecipeNode = {
     nodeId,
@@ -1469,7 +1585,10 @@ export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptio
       );
       ctx.currentSupplied = { phenotypeFile, age: phenotype["age"] };
       try {
-        for (const step of SUPPLIED_ACTOR_STEPS) {
+        for (const step of stepsForActor(
+          SUPPLIED_ACTOR_STEPS,
+          actorAsksHospitalGown(ctx.overrides, String(actor.actorId), phenotype),
+        )) {
           buildRegistryNode(ctx, step, actor, phenotype, suppliedStem);
         }
       } finally {
@@ -1496,7 +1615,10 @@ export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptio
       buildRegistryNode(ctx, step, actor, phenotype, null);
       continue;
     }
-    for (const step of ACTOR_STEPS) {
+    for (const step of stepsForActor(
+      ACTOR_STEPS,
+      actorAsksHospitalGown(ctx.overrides, String(actor.actorId), phenotype),
+    )) {
       buildRegistryNode(ctx, step, actor, phenotype, stem);
     }
     const manifestPath = join(HERE, "..", "asset-pipeline", "humanoid-chain", "manifests", `${stem}.post-export.json`);
