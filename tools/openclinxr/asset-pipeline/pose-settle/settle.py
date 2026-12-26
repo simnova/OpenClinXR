@@ -24,6 +24,8 @@ def unit(v):
 def qw(q): return [float(q[3]), float(q[0]), float(q[1]), float(q[2])]  # xyzw -> MuJoCo wxyz
 def sha(p): return hashlib.sha256(open(p, 'rb').read()).hexdigest()
 class Refusal(Exception): pass
+def check_width(support_width, hip_width):
+    if support_width < 0.85*hip_width: raise Refusal("The support is too narrow for this person onto it.")
 def clean(o):
     if isinstance(o, float): return round(o, 6)
     if isinstance(o, dict): return {k: clean(v) for k, v in o.items()}
@@ -284,8 +286,7 @@ def build_plan(person, support, kind, posture):
     hipw = 0.0
     mi = person.seg_id == 0
     if mi.any(): hipw = float(np.ptp(verts_sup[mi] @ lat))
-    if (w1-w0) < 0.85*hipw:
-        raise Refusal("The support is too narrow for this person onto it.")
+    check_width(w1-w0, hipw)
     segs = []; byname = {}
     for k, (name, prox, distal, parent, gkind, frac, jkind, side) in enumerate(defs):
         P0 = Spos(prox)
