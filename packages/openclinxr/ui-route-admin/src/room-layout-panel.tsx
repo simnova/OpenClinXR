@@ -156,7 +156,7 @@ export function RoomLayoutPanel({
       if (svg === null) return undefined;
       const rect = svg.getBoundingClientRect();
       const vbW = plan.room.widthM + 0.8;
-      const vbH = plan.room.depthM + 1.1;
+      const vbH = plan.room.depthM + 1.25;
       const scale = Math.min(rect.width / vbW, rect.height / vbH);
       const offX = (rect.width - vbW * scale) / 2;
       const offY = (rect.height - vbH * scale) / 2;
@@ -234,7 +234,7 @@ export function RoomLayoutPanel({
         ref={svgRef}
         role="img"
         aria-label={`Floor plan, ${W} by ${D} metres. ${plan.items.length} items placed.`}
-        viewBox={`0 0 ${W + 0.8} ${D + 1.1}`}
+        viewBox={`0 0 ${W + 0.8} ${D + 1.25}`}
         style={{ width: "100%", maxWidth: 640, background: "#f8fafc", border: "1px solid #d9d9d9", borderRadius: 8, marginTop: 8 }}
         onPointerMove={(event) => {
           const drag = dragRef.current;
@@ -352,19 +352,19 @@ export function RoomLayoutPanel({
               <text
                 x={OX + item.centre.x}
                 y={OY + item.centre.z + 0.06}
-                fontSize={0.16}
+                fontSize={Math.min(0.16, Math.max(0.1, item.footprint.w * 0.32))}
                 fontWeight={600}
                 textAnchor="middle"
                 fill="#111827"
                 style={{ pointerEvents: "none" }}
               >
-                {item.name}
+                {item.kind === "support" || item.kind === "chair" ? (item.name.split(" — ")[0] ?? item.name) : item.name}
               </text>
             </g>
           );
         })}
         {/* dimensions */}
-        <text x={OX + W / 2} y={OY + D + 0.62} fontSize={0.2} textAnchor="middle" fill="#374151">
+        <text x={OX + W / 2} y={OY + D + 0.48} fontSize={0.2} textAnchor="middle" fill="#374151">
           {`${W.toFixed(1)} m`}
         </text>
         <text
