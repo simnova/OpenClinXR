@@ -19,6 +19,12 @@ def sha(p): return hashlib.sha256(open(p, 'rb').read()).hexdigest()
 class Refusal(Exception): pass
 def check_width(support_width, hip_width):
     if support_width < 0.85*hip_width: raise Refusal("The support is too narrow for this person onto it.")
+def seated_leg_targets(thigh_len, shin_len, hip_y, ankle_h, ground):
+    """Thigh angle below horizontal (deg) so a vertical shin puts the ankle ankle_h above the floor."""
+    drop = hip_y-(ground+ankle_h+shin_len)
+    down = float(np.degrees(np.arcsin(np.clip(drop/max(thigh_len, 1e-6), -0.35, 0.75))))
+    reachable = bool(drop <= thigh_len*np.sin(np.radians(42.0))+0.02)
+    return (min(down, 42.0), 0.0, 0.0 if reachable else 0.10, reachable)
 def clean(o):
     if isinstance(o, float): return round(float(o), 6)
     if isinstance(o, dict): return {k: clean(v) for k, v in o.items()}
@@ -38,9 +44,9 @@ def seg_defs():
     return d
 JOINTS = {  # flex/abd ranges deg (anat_min, anat_max), twist +-deg, stiffness Nm/rad, ref dir mode, flex motion, abd positive mode
     "spine": dict(flex=(-25, 40), abd=(-20, 20), twist=15, k=6, ref="along", pos="front", abdmode="side", key="lumbar"), "chest": dict(flex=(-25, 35), abd=(-25, 25), twist=20, k=5, ref="along", pos="front", abdmode="side", key="thoracic"),
-    "neckhead": dict(flex=(-45, 50), abd=(-45, 45), twist=50, k=5, ref="along", pos="front", abdmode="side", key="neck"), "upperarmL": dict(flex=(-60, 170), abd=(-30, 150), twist=90, k=15, ref="neg", pos="front", abdmode="out", key="shoulder"),
-    "upperarmR": dict(flex=(-60, 170), abd=(-30, 150), twist=90, k=15, ref="neg", pos="front", abdmode="out", key="shoulder"), "forearmL": dict(flex=(0, 145), k=8, pos="front", key="elbow"),
-    "forearmR": dict(flex=(0, 145), k=8, pos="front", key="elbow"), "handL": dict(flex=(-70, 70), abd=(-25, 25), twist=45, k=8, ref="along", pos="front", abdmode="side", key="wrist"),
+    "neckhead": dict(flex=(-45, 50), abd=(-45, 45), twist=50, k=5, ref="along", pos="front", abdmode="side", key="neck"), "upperarmL": dict(flex=(-60, 170), abd=(-30, 150), twist=90, k=28, ref="neg", pos="front", abdmode="out", key="shoulder"),
+    "upperarmR": dict(flex=(-60, 170), abd=(-30, 150), twist=90, k=28, ref="neg", pos="front", abdmode="out", key="shoulder"), "forearmL": dict(flex=(0, 145), k=14, pos="front", key="elbow"),
+    "forearmR": dict(flex=(0, 145), k=14, pos="front", key="elbow"), "handL": dict(flex=(-70, 70), abd=(-25, 25), twist=45, k=8, ref="along", pos="front", abdmode="side", key="wrist"),
     "handR": dict(flex=(-70, 70), abd=(-25, 25), twist=45, k=8, ref="along", pos="front", abdmode="side", key="wrist"), "thighL": dict(flex=(-30, 120), abd=(-20, 45), twist=45, k=40, ref="neg", pos="front", abdmode="out", key="hip"),
     "thighR": dict(flex=(-30, 120), abd=(-20, 45), twist=45, k=40, ref="neg", pos="front", abdmode="out", key="hip"), "shinL": dict(flex=(-5, 135), k=12, pos="back", key="knee"),
     "shinR": dict(flex=(-5, 135), k=12, pos="back", key="knee"), "footL": dict(flex=(-35, 50), abd=(-25, 25), twist=20, k=12, ref="foot", pos="parent", abdmode="side", key="ankle"),
@@ -121,19 +127,62 @@ class Support:
         l0, l1, w0, w1 = self.lenlat_rect(hl, lat); wc = (w0+w1)/2
         m = (self.H[self.lying_mask] > self.flat_top+0.035) & (L > l0+0.55*(l1-l0)) & (np.abs(W-wc) < 0.35*(w1-w0))
         return float(np.median(L[m])) if m.sum() >= 20 else None
+    def pillow_edge(self, hl, lat):
+        L = self.lying_pts @ hl; W = self.lying_pts @ lat
+        l0, l1, w0, w1 = self.lenlat_rect(hl, lat); wc = (w0+w1)/2
+        m = (self.H[self.lying_mask] > self.flat_top+0.012) & (L > l0+0.45*(l1-l0)) & (np.abs(W-wc) < 0.35*(w1-w0))
+        return float(np.percentile(L[m], 3)) if m.sum() >= 20 else None
+    def backrest_face(self, hl, lat):
+        ctr = self.tris.mean(1); l0 = self.lenlat_rect(hl, lat)[0]; L = ctr @ hl
+        nrm = np.cross(self.tris[:, 1]-self.tris[:, 0], self.tris[:, 2]-self.tris[:, 0]); nl = np.maximum(np.linalg.norm(nrm, axis=1), 1e-12)
+        m = (np.abs(nrm[:, 1]/nl) < 0.7) & ((nrm @ hl)/nl > 0.5) & (ctr[:, 1] > self.deck+0.1) & (L < l0+0.1)
+        return float(np.percentile((self.tris[m].reshape(-1, 3) @ hl), 95)) if m.sum() >= 3 else l0
     def finish_obstacles(self, hl, lat):
-        l0, l1, w0, w1 = self.lenlat_rect(hl, lat)
-        ctr = self.tris.mean(1); L = ctr @ hl; W = ctr @ lat; out = {}
-        nrm = np.cross(self.tris[:, 1]-self.tris[:, 0], self.tris[:, 2]-self.tris[:, 0]); nl = np.linalg.norm(nrm, axis=1); ny = np.abs(nrm[:, 1]/np.maximum(nl, 1e-12))
-        vert_or_high = (ny < 0.6) | (ctr[:, 1] > self.deck+0.25)  # boards/rails, not pillow/mattress tops
-        for i in np.where((ctr[:, 1] > self.deck+0.06) & vert_or_high & ((L < l0+0.005) | (L > l1-0.005) | (W < w0+0.005) | (W > w1-0.005)))[0]:
-            key = ("lenlo" if L[i] < l0+0.005 else "lenhi" if L[i] > l1-0.005 else "latlo" if W[i] < w0+0.005 else "lathi")
-            out.setdefault(key, []).append(i)
+        # Real rails/boards above the height field (pillow/mattress/raised section match the field, so they stay out).
+        ctr = self.tris.mean(1)
+        ix = np.clip(np.searchsorted(self.xs, ctr[:, 0])-1, 0, len(self.xs)-2); iz = np.clip(np.searchsorted(self.zs, ctr[:, 2])-1, 0, len(self.zs)-2)
+        hg = self.H[iz, ix]
+        nrm = np.cross(self.tris[:, 1]-self.tris[:, 0], self.tris[:, 2]-self.tris[:, 0]); nl = np.maximum(np.linalg.norm(nrm, axis=1), 1e-12)
+        ny = np.abs(nrm[:, 1]/nl); above = ctr[:, 1]-hg
+        in_rect = (ctr[:, 0] >= self.rect_xz[0]-0.02) & (ctr[:, 0] <= self.rect_xz[1]+0.02) & (ctr[:, 2] >= self.rect_xz[2]-0.02) & (ctr[:, 2] <= self.rect_xz[3]+0.02)
+        # horizontal: only well above the (median-filtered) field, so pillow/mattress/raised-section tops stay out
+        # vertical: keep unless it is the side face of a surface already in the field inside the lying rect (pillow sides)
+        cand = np.where((ctr[:, 1] > self.deck+0.045) & (((ny >= 0.6) & (above > 0.05)) | ((ny < 0.6) & ((above > -0.02) | ~in_rect))))[0]
         self.obstacles = []
-        for key, ids in out.items():
-            V = self.tris[ids].reshape(-1, 3)
-            if len(V) < 6: continue
-            c = (V.min(0)+V.max(0))/2; h = np.maximum((V.max(0)-V.min(0))/2, 0.012); self.obstacles.append(dict(key=key, center=c, half=h))
+        if len(cand) == 0: return
+        pts = []
+        for t in self.tris[cand]:
+            e = max(float(np.linalg.norm(t[1]-t[0])), float(np.linalg.norm(t[2]-t[0])), float(np.linalg.norm(t[2]-t[1])))
+            n = int(np.clip(np.ceil(e/0.04), 1, 24))
+            for i in range(n+1):
+                for j in range(n+1-i): pts.append(t[0] + (i/n)*(t[1]-t[0]) + (j/n)*(t[2]-t[0]))
+        P = np.array(pts); LLU = np.stack([P @ hl, P @ lat, P[:, 1]], 1)
+        pe = self.pillow_edge(hl, lat)
+        if pe is not None:
+            l0p, l1p, w0p, w1p = self.lenlat_rect(hl, lat); wcp = (w0p+w1p)/2
+            keep = ~((LLU[:, 0] > pe-0.03) & (LLU[:, 0] < pe+0.5) & (np.abs(LLU[:, 1]-wcp) < 0.38*(w1p-w0p)) & (LLU[:, 2] < self.flat_top+0.14) & (LLU[:, 2] > self.deck-0.02))
+            P, LLU = P[keep], LLU[keep]
+            if len(P) == 0: return
+        leaves = []
+        def split(idx):
+            Q = LLU[idx]; ext = Q.max(0)-Q.min(0)
+            if ext.max() <= 0.11: leaves.append(idx); return
+            ax = int(ext.argmax()); mid = 0.5*(Q[:, ax].min()+Q[:, ax].max()); a, b = idx[Q[:, ax] < mid], idx[Q[:, ax] >= mid]
+            if len(a) < 4 or len(b) < 4: leaves.append(idx); return
+            split(a); split(b)
+        split(np.arange(len(P)))
+        axes = [hl, lat, UP]
+        for idx in leaves:
+            Q = LLU[idx]; lo, hi = Q.min(0), Q.max(0); ext, c = hi-lo, (lo+hi)/2
+            cen = hl*c[0] + lat*c[1] + UP*c[2]; srt = np.sort(ext)
+            if len(idx) >= 20 and ext.max() > 2.0*srt[1] and srt[1] < 0.06:
+                axv = axes[int(ext.argmax())]; rel = P[idx]-cen; d = rel - np.outer(rel @ axv, axv)
+                r = float(np.clip(np.percentile(np.linalg.norm(d, axis=1), 97), 0.008, 0.04))
+                hl2 = max(ext.max()/2-r*0.6, 0.01)
+                self.obstacles.append(dict(kind="capsule", p0=(cen-axv*hl2), p1=(cen+axv*hl2), radius=r))
+            else:
+                half = np.abs(hl)*max(ext[0]/2, 0.008) + np.abs(lat)*max(ext[1]/2, 0.008) + np.abs(UP)*max(ext[2]/2, 0.008)
+                self.obstacles.append(dict(kind="box", center=cen, half=half))
 class Person:
     def __init__(self, path):
         self.glb = GLB(path); g = self.glb
@@ -161,23 +210,36 @@ class Person:
         self.front_local = {}; self.side_local = {}; self.up_local = {}
         for ni in g.joint_nodes:
             R = g.world_rest[ni][:3, :3]; self.front_local[ni] = R.T @ np.array([0., 0, 1]); self.side_local[ni] = R.T @ np.array([1., 0, 0]); self.up_local[ni] = R.T @ np.array([0., 1, 0])
-    def target_locals(self, posture):
+    def target_locals(self, posture, arm=None, seat=None):
         g = self.glb; q = {i: g.rest_q[i].copy() for i in range(len(g.nodes))}
         def align(bone, target_dir, end):
             W, info = g.fk_quats_pos(q); bn = g.name2node[bone]; en = g.name2node[end]
             cur = unit(info[en][1]-info[bn][1]); Rd = rot_between(cur, unit(target_dir)); neww = mat_to_q(Rd @ q_to_mat(info[bn][0])); par = g.parent[bn]
             pw = info[par][0] if par >= 0 else np.array([0., 0, 0, 1]); q[bn] = qmul(qinv(pw), neww)
-        d = np.radians
+        d = np.radians; arm = arm or {}; seat = seat or {}
+        if posture == "seated":
+            lean = float(seat.get("spine_lean", 3.0)); ext = float(seat.get("neck_ext", 6.0))
+            align("spine03", np.array([0., np.cos(d(lean)), -np.sin(d(lean))]), "spine01")
+            align("spine01", np.array([0., np.cos(d(lean)), -np.sin(d(lean))]), "neck01")
+            align("neck01", np.array([0., np.cos(d(ext)), -np.sin(d(ext))]), "head")
         for s, sgn in (("L", 1), ("R", -1)):
             if posture == "supine":
-                align(f"shoulder01.{s}", np.array([sgn*0.20, -0.97, -0.08]), f"lowerarm01.{s}")
-                align(f"lowerarm01.{s}", np.array([-sgn*0.03, -0.98, 0.18]), f"wrist.{s}")
+                out = float(arm.get("out", 0.20))
+                align(f"shoulder01.{s}", np.array([sgn*out, -0.97, -0.08]), f"lowerarm01.{s}")
+                if arm.get("belly"):
+                    align(f"lowerarm01.{s}", np.array([-sgn*0.65, -0.30, 0.70]), f"wrist.{s}")
+                else:
+                    align(f"lowerarm01.{s}", np.array([-sgn*float(arm.get("fore_in", 0.03)), -0.98, 0.18]), f"wrist.{s}")
             else:
-                align(f"pelvis.{s}", np.array([sgn*np.sin(d(10))*np.cos(d(4)), np.sin(d(4)), np.cos(d(10))*np.cos(d(4))]), f"lowerleg01.{s}")
-                align(f"lowerleg01.{s}", np.array([0., -1, 0]), f"foot.{s}")
-                align(f"shoulder01.{s}", np.array([sgn*np.sin(d(8)), -np.cos(d(10))*np.cos(d(8)), np.sin(d(10))*np.cos(d(8))]), f"lowerarm01.{s}")
-                align(f"lowerarm01.{s}", np.array([-sgn*np.sin(d(10)), -np.sin(d(10)), np.cos(d(10))*np.cos(d(10))]), f"wrist.{s}")
-                align(f"foot.{s}", np.array([0., -0.12, 1.0]), f"toe1-1.{s}")
+                down = float(seat.get("thigh_down_deg", -4.0)); sb = float(seat.get("shin_back_deg", 0.0))
+                shin_b = np.radians(sb)
+                align(f"pelvis.{s}", np.array([sgn*0.17, -np.sin(d(down)), np.cos(d(down))]), f"lowerleg01.{s}")
+                align(f"lowerleg01.{s}", np.array([0., -np.cos(shin_b), -np.sin(shin_b)]), f"foot.{s}")
+                uf = float(seat.get("upper_fwd_deg", 10.0)); fd = float(seat.get("fore_down_deg", 10.0))
+                align(f"shoulder01.{s}", np.array([sgn*np.sin(d(8)), -np.cos(d(uf))*np.cos(d(8)), np.sin(d(uf))*np.cos(d(8))]), f"lowerarm01.{s}")
+                align(f"lowerarm01.{s}", np.array([-sgn*np.sin(d(10)), -np.sin(d(fd)), np.cos(d(fd))]), f"wrist.{s}")
+                align(f"wrist.{s}", np.array([-sgn*0.10, -np.sin(d(down)), np.cos(d(down))]), f"finger3-1.{s}")
+                align(f"foot.{s}", np.array([0., -0.08, 1.0]), f"toe1-1.{s}")
         return q
 def signed_angle(ref, dvec, axis): return float(np.arctan2(np.cross(ref, dvec) @ axis, ref @ dvec))
 def widen(lo, hi):
@@ -189,20 +251,44 @@ def build_plan(person, support, kind, posture):
         hl = spec_sup["head"]; front_img = UP.copy(); lat = unit(np.cross(hl, UP)); P = np.column_stack([unit(np.cross(hl, front_img)), hl, front_img])
     else:
         hl = np.array([0., 0, 1]); front_img = hl.copy(); lat = unit(np.cross(hl, UP)); P = np.column_stack([unit(np.cross(UP, front_img)), UP, front_img])
-    locals_person = person.target_locals(posture)
+    support.finish_obstacles(hl, lat)
+    l0p, l1p, w0p, w1p = support.lenlat_rect(hl, lat)
+    def Rpos(n): return g.world_rest[g.name2node[n]][:3, 3].copy()
+    arm = None; seat = None; hands_belly = False; seat_slide = 0.0; seat_reachable = True
+    if posture == "supine":
+        sh_lat = abs(float(Rpos("shoulder01.L")[0])); up_len = float(np.linalg.norm(Rpos("lowerarm01.L")-Rpos("shoulder01.L"))); fo_len = float(np.linalg.norm(Rpos("wrist.L")-Rpos("lowerarm01.L")))
+        ci = [d[0] for d in person.defs].index("chest"); torso_half = float(np.ptp(person.pos_rest[person.seg_id == ci][:, 0])/2) if (person.seg_id == ci).any() else 0.20
+        rail_lat = None; wc0 = (w0p+w1p)/2
+        for ob in support.obstacles:
+            if ob.get("kind") == "capsule":
+                cen = (np.asarray(ob["p0"])+np.asarray(ob["p1"]))/2; dv = np.asarray(ob["p1"])-np.asarray(ob["p0"])
+                if abs(float(dv @ hl)) > 0.12 and abs(float(dv @ lat)) < 0.03: rail_lat = abs(float(cen @ lat)-wc0)
+        rect_half = (w1p-w0p)/2; allow = rect_half-0.075
+        if rail_lat is not None: allow = min(allow, rail_lat-0.055)
+        if rect_half-torso_half < 0.085: arm = {"out": 0.10, "belly": True}; hands_belly = True
+        else: arm = {"out": float(np.clip((allow-sh_lat+fo_len*0.03)/up_len, 0.02, 0.20))}
+    else:
+        thigh_len = float(np.linalg.norm(Rpos("lowerleg01.L")-Rpos("pelvis.L"))); shin_len = float(np.linalg.norm(Rpos("foot.L")-Rpos("lowerleg01.L")))
+        pelvis_drop = float(Rpos("root")[1]-person.pos_rest[person.seg_id == 0][:, 1].min())
+        fi = [d[0] for d in person.defs].index("footL"); ankle_h = float(Rpos("foot.L")[1]-person.pos_rest[person.seg_id == fi][:, 1].min())
+        down, sb, seat_slide, seat_reachable = seated_leg_targets(thigh_len, shin_len, support.flat_top+pelvis_drop, ankle_h, support.ground)
+        seat = {"thigh_down_deg": down, "shin_back_deg": sb, "upper_fwd_deg": 22.0, "fore_down_deg": 48.0, "spine_lean": 3.0, "neck_ext": 8.0}
+    locals_person = person.target_locals(posture, arm=arm, seat=seat)
     Wp, infop = g.fk_quats_pos(locals_person)
     def Ppos(name): return infop[g.name2node[name]][1]
     root_p = Ppos("root")
     def off(p): return P @ (p-root_p)
     l0, l1, w0, w1 = support.lenlat_rect(hl, lat)
     if posture == "supine":
-        pc = support.pillow(hl, lat)
+        pc = support.pillow(hl, lat); edge = support.pillow_edge(hl, lat)
         head_off = off(Ppos("head")) @ hl
+        shoulder_off = (off(Ppos("shoulder01.L")) @ hl + off(Ppos("shoulder01.R")) @ hl)/2
         toe_off = min(off(Ppos("toe1-1.L")) @ hl, off(Ppos("toe1-1.R")) @ hl)
         top_off = head_off + 0.20
-        if pc is not None: root_len = pc - head_off
+        if edge is not None: root_len = edge - shoulder_off - 0.015
+        elif pc is not None: root_len = pc - head_off
         else: root_len = (l0+l1)/2 - (top_off+toe_off)/2
-        root_len = float(np.clip(root_len, l0-(toe_off-0.10), l1-top_off)) if (top_off-toe_off) < (l1-l0) else (l0+l1)/2-(top_off+toe_off)/2
+        root_len = float(np.clip(root_len, l0+0.01-toe_off, l1-top_off)) if (top_off-toe_off) < (l1-l0) else (l0+l1)/2-(top_off+toe_off)/2
     else:
         root_len = (l0+l1)/2
     root_lat = (w0+w1)/2; root_prov = hl*root_len + lat*root_lat; root_node = g.name2node["root"]
@@ -213,9 +299,9 @@ def build_plan(person, support, kind, posture):
     verts_sup = g.pose_verts(person.pos_rest, person.joints, person.weights, Wsup)
     defs = person.defs
     if posture == "seated":
-        m = person.seg_id == 0
+        m = np.isin(person.seg_id, [0, 1, 2])
         back_off = float(np.min((verts_sup[m]-root_prov) @ hl)) if m.any() else -0.1
-        root_len = l0 - back_off + 0.02
+        root_len = support.backrest_face(hl, lat) - back_off + 0.003 + seat_slide
         root_prov = hl*root_len + lat*root_lat
         Wsup, infosup = g.fk_quats_pos(qsup, {root_node: root_prov})
         verts_sup = g.pose_verts(person.pos_rest, person.joints, person.weights, Wsup)
@@ -264,7 +350,7 @@ def build_plan(person, support, kind, posture):
             else: lims.append(widen(-(js["abd"][1]-tabd), -(js["abd"][0]-tabd)))
             lims.append([-float(js["twist"]), float(js["twist"])]); stiffs += [js["k"]*0.8, js["k"]*0.5]
         if posture == "seated":  # trunk must balance upright on the seat: stiffer passive springs than supine sag
-            mul = {"spine": 6, "chest": 6, "neckhead": 3}.get(name, 2 if name.startswith("thigh") else 1)
+            mul = {"spine": 6, "chest": 6, "neckhead": 7}.get(name, 2 if name.startswith("thigh") else 1)
             stiffs = [k*mul for k in stiffs]
         seg["limits"] = lims; seg["stiff"] = stiffs; seg["jspec"] = js
     children = {}
@@ -296,6 +382,16 @@ def build_plan(person, support, kind, posture):
                 g1["mass"] = g2["mass"] = seg["mass"]/2; seg["geoms"] = [g1, g2]
             else:
                 gg = capsule(Pa, seg["P1raw"], None); gg["mass"] = seg["mass"]; seg["geoms"] = [gg]
+        elif seg["gkind"] == "box" and seg["name"] in ("pelvis", "spine", "chest"):
+            C = (vv-P0) @ F; med = float(np.median(C[:, 0])) if len(C) else 0.0; seg["geoms"] = []
+            for side_m in (C[:, 0] <= med, C[:, 0] > med):
+                Cs = C[side_m]
+                if len(Cs) < 20: continue
+                lo = np.percentile(Cs, 0.7, axis=0); hi = np.percentile(Cs, 99.3, axis=0)
+                seg["geoms"].append(dict(kind="ellipsoid", centerl=((lo+hi)/2).tolist(), half=np.maximum((hi-lo)/2, 0.008).tolist(), mass=seg["mass"]/2))
+            if not seg["geoms"]:
+                lo = np.percentile(C, 0.7, axis=0); hi = np.percentile(C, 99.3, axis=0)
+                seg["geoms"] = [dict(kind="ellipsoid", centerl=((lo+hi)/2).tolist(), half=np.maximum((hi-lo)/2, 0.008).tolist(), mass=seg["mass"])]
         elif seg["gkind"] == "box":
             C = (vv-P0) @ F; lo = np.percentile(C, 0.7, axis=0); hi = np.percentile(C, 99.3, axis=0)
             seg["geoms"] = [dict(kind="box", centerl=((lo+hi)/2).tolist(), half=np.maximum((hi-lo)/2, 0.008).tolist(), mass=seg["mass"])]
@@ -329,11 +425,9 @@ def build_plan(person, support, kind, posture):
         if "Ptop" in seg: seg["Ptop"] = seg["Ptop"] + UP*shift
         for gg in seg["geoms"]:
             if "Pa" in gg: gg["Pa"] = gg["Pa"] + UP*shift; gg["Pb"] = gg["Pb"] + UP*shift
-    support.finish_obstacles(hl, lat)
-    if posture == "supine": support.obstacles = []  # boards are outside the lying rect; AABB boards would swallow the pillow ends
     plan = dict(segs=segs, byname=byname, root_pos=root_start, root_prov=root_prov, P=P, hl=hl, lat=lat, left_axis=P[:, 0].copy(),
                 qsup=qsup, locals_person=locals_person, verts_prov=verts_sup, root_node=root_node,
-                kind=kind, posture=posture, support=support, person=person)
+                kind=kind, posture=posture, support=support, person=person, hands_belly=hands_belly, seat_reachable=seat_reachable)
     return plan
 def build_model(plan, support):
     spec = mujoco.MjSpec(); o = spec.option
@@ -350,8 +444,13 @@ def build_model(plan, support):
     spec.worldbody.add_geom(name="support_hf", type=mujoco.mjtGeom.mjGEOM_HFIELD, hfieldname="support_hf", pos=pos_mj.tolist(), solref=ss["solref"], solimp=SOLIMP, condim=3, friction=[1.0, 0.005, 0.0001], priority=1)
     spec.worldbody.add_geom(name="ground", type=mujoco.mjtGeom.mjGEOM_PLANE, size=[4, 4, 0.1], pos=[0, 0, support.ground], solref=[0.005, 1], solimp=SOLIMP, condim=3, friction=[1.0, 0.005, 0.0001], priority=1)
     for i, ob in enumerate(support.obstacles):
-        c, h = ob["center"], ob["half"]
-        spec.worldbody.add_geom(name=f"obstacle{i}", type=mujoco.mjtGeom.mjGEOM_BOX, pos=(MMAP @ c).tolist(), size=[float(h[0]), float(h[2]), float(h[1])], solref=[0.005, 1], solimp=SOLIMP, condim=3, friction=[1.0, 0.005, 0.0001], priority=1)
+        kw = dict(name=f"obstacle{i}", solref=[0.005, 1], solimp=SOLIMP, condim=3, friction=[1.0, 0.005, 0.0001], priority=1)
+        if ob.get("kind") == "capsule":
+            ft = (MMAP @ np.asarray(ob["p0"], float)).tolist() + (MMAP @ np.asarray(ob["p1"], float)).tolist()
+            spec.worldbody.add_geom(type=mujoco.mjtGeom.mjGEOM_CAPSULE, fromto=ft, size=[float(ob["radius"])], **kw)
+        else:
+            c, h = np.asarray(ob["center"], float), np.asarray(ob["half"], float)
+            spec.worldbody.add_geom(type=mujoco.mjtGeom.mjGEOM_BOX, pos=(MMAP @ c).tolist(), size=[float(h[0]), float(h[2]), float(h[1])], **kw)
     term = {}
     for seg in plan["segs"]:
         nm = seg["name"]
@@ -382,6 +481,7 @@ def build_model(plan, support):
             kw = dict(name=f"g_{nm}_{gi}", condim=3, friction=[1.0, 0.005, 0.0001], solref=[0.006, 1], solimp=SOLIMP, priority=0, mass=float(gg["mass"]), contype=ctype, conaffinity=caff)
             if gg["kind"] == "capsule": body.add_geom(type=mujoco.mjtGeom.mjGEOM_CAPSULE, fromto=gg["p0l"]+gg["p1l"], size=[gg["r"]], **kw)
             elif gg["kind"] == "sphere": body.add_geom(type=mujoco.mjtGeom.mjGEOM_SPHERE, pos=gg["centerl"], size=[gg["r"]], **kw)
+            elif gg["kind"] == "ellipsoid": body.add_geom(type=mujoco.mjtGeom.mjGEOM_ELLIPSOID, pos=gg["centerl"], size=gg["half"], **kw)
             else: body.add_geom(type=mujoco.mjtGeom.mjGEOM_BOX, pos=gg["centerl"], size=gg["half"], **kw)
         term[nm] = body
     model = spec.compile()
@@ -408,6 +508,7 @@ def extract(model, data, plan):
                 pm = data.xpos[bid] + data.xmat[bid].reshape(3, 3) @ np.array(local, float); return MMAP @ pm
             if gg["kind"] == "capsule": segs_out.append(dict(name=seg["name"]+(("_"+gg["sub"]) if "sub" in gg else ""), kind="capsule", p0=topoints(gg["p0l"]).tolist(), p1=topoints(gg["p1l"]).tolist(), radius=gg["r"], mass_kg=gg["mass"]))
             elif gg["kind"] == "sphere": segs_out.append(dict(name=seg["name"]+(("_"+gg["sub"]) if "sub" in gg else ""), kind="sphere", center=topoints(gg["centerl"]).tolist(), radius=gg["r"], mass_kg=gg["mass"]))
+            elif gg["kind"] == "ellipsoid": segs_out.append(dict(name=seg["name"], kind="ellipsoid", center=topoints(gg["centerl"]).tolist(), axes=Fsup.T.tolist(), size=(2*np.array(gg["half"])).tolist(), mass_kg=gg["mass"]))
             else: segs_out.append(dict(name=seg["name"], kind="box", center=topoints(gg["centerl"]).tolist(), axes=Fsup.T.tolist(), size=(2*np.array(gg["half"])).tolist(), mass_kg=gg["mass"]))
     return segs_out, frames
 def simulate(plan, support, max_seconds=40.0):
@@ -498,13 +599,70 @@ def measure(person, support, plan, world_mats, frames_world_bones):
     feet = [k for k, d in enumerate(person.defs) if d[0].startswith("foot")]; R["thighs_calves"] = region(np.isin(person.seg_id, thi+[k for k, d in enumerate(person.defs) if d[0].startswith("shin")]) & (rel_front < -0.3*fhv) & under)
     R["heels"] = region(np.isin(person.seg_id, feet) & (along < 0.10) & (ny < -0.35))
     R["overall_sinking_mm"] = float(max(0.0, -(verts[:, 1]-np.where(np.isfinite(surf), surf, verts[:, 1])).min())*1000) if np.isfinite(surf).any() else None
+    chest_len = float(np.linalg.norm(plan["byname"]["chest"]["P1raw"]-plan["byname"]["chest"]["origin"]))
+    R["shoulder_blades"] = region(S("chest") & (along > 0.5*chest_len) & (rel_front < -0.45*fhv) & under)
+    R["lower_back"] = region(S("spine") & (rel_front < -0.45*fhv) & under)
+    hands_idx = [k for k, d in enumerate(person.defs) if d[0].startswith("hand")]
+    R["hands"] = region(np.isin(person.seg_id, hands_idx) & (ny < -0.25))
+    R["rail_crossing_mm"] = None; R["hand_to_trunk_mm"] = None; R["hand_to_thigh_mm"] = None
+    R["head_pitch_deg"] = None; R["foot_heel_mm"] = None; R["foot_ball_mm"] = None
+    def mindist(am, bm):
+        A, B = verts[am], verts[bm]
+        if len(A) == 0 or len(B) == 0: return None
+        best = 1e18
+        for i in range(0, len(A), 512): best = min(best, float(np.linalg.norm(A[i:i+512, None, :]-B[None, :, :], axis=2).min()))
+        return best*1000
+    if plan.get("hands_belly"): R["hand_to_trunk_mm"] = mindist(np.isin(person.seg_id, hands_idx), np.isin(person.seg_id, [0, 1, 2])[::1] & np.isin(person.seg_id, [0, 1, 2]))
     R["backrest_gap_mm"] = None
     if plan.get("posture") == "seated":
+        R["hand_to_thigh_mm"] = mindist(np.isin(person.seg_id, hands_idx), np.isin(person.seg_id, thi))
+        R["foot_heel_mm"] = region(np.isin(person.seg_id, feet) & (along < 0.10) & (ny < -0.35))["gap_mm"]
+        R["foot_ball_mm"] = region(np.isin(person.seg_id, feet) & (along >= 0.10) & (ny < -0.35))["gap_mm"]
+        hn = g.name2node["head"]; hf = world_mats[hn][:3, :3] @ person.front_local[hn]
+        R["head_pitch_deg"] = float(np.degrees(np.arcsin(np.clip(-hf[1], -1, 1))))
+        hl = plan["hl"]; l0s = support.lenlat_rect(hl, plan["lat"])[0]; faces = []
         for ob in support.obstacles:
-            if ob["key"] != "lenlo": continue
-            hl = plan["hl"]; face = float(ob["center"] @ hl + np.sum(np.abs(hl)*ob["half"])); bm = (S("chest") | S("spine")) & (rel_front < -0.45*fhv)
-            if bm.any(): R["backrest_gap_mm"] = float((np.min(verts[bm] @ hl)-face)*1000)
+            if ob.get("kind") == "box" and float(np.asarray(ob["center"]) @ hl) < l0s+0.05 and float(np.asarray(ob["center"])[1]) > support.deck:
+                faces.append(float(np.asarray(ob["center"]) @ hl + np.sum(np.abs(hl)*np.asarray(ob["half"]))))
+        bm = (S("chest") | S("spine")) & (rel_front < -0.45*fhv)
+        if faces and bm.any(): R["backrest_gap_mm"] = float((np.min(verts[bm] @ hl)-max(faces))*1000)
+    if plan.get("posture") == "supine":
+        rel_idx = [k for k, d in enumerate(person.defs) if d[0].startswith(("upperarm", "forearm", "hand", "foot")) or d[0] == "neckhead"]
+        P = verts[np.isin(person.seg_id, rel_idx)]; deepest = 0.0
+        for ob in support.obstacles:
+            if ob.get("kind") == "capsule":
+                a, b, r = np.asarray(ob["p0"], float), np.asarray(ob["p1"], float), float(ob["radius"]); ab = b-a
+                t = np.clip(((P-a) @ ab)/max(float(ab @ ab), 1e-12), 0, 1); d = np.linalg.norm(P-(a+np.outer(t, ab)), axis=1)
+                deepest = max(deepest, float(np.max(r-d)) if len(d) else 0.0)
+            else:
+                c, h = np.asarray(ob["center"], float), np.asarray(ob["half"], float); loc = np.abs(P-c); inside = np.all(loc <= h, axis=1)
+                if inside.any(): deepest = max(deepest, float(np.max(np.min(h-loc[inside], axis=1))))
+        R["rail_crossing_mm"] = float(deepest*1000)
     return R, verts
+def pose_checks(meas, kind, posture, plan):
+    acc, fail = [], []
+    def add(name, val, lim, ge=False):
+        if val is None: return
+        (acc if (val >= lim if ge else val <= lim) else fail).append(name)
+    sink_lim = 30.0 if kind == "bed" else 10.0
+    add("head_gap_le_10mm", meas["head"]["gap_mm"], 10)
+    add("head_sink_ok", meas["head"]["sink_mm"], 60.0 if kind == "bed" else 10.0)
+    add("shoulder_blades_gap_le_10mm", meas["shoulder_blades"]["gap_mm"], 10)
+    add("shoulder_blades_sink_ok", meas["shoulder_blades"]["sink_mm"], sink_lim)
+    add("buttocks_gap_le_10mm", meas["buttocks"]["gap_mm"], 10)
+    add("buttocks_sink_ok", meas["buttocks"]["sink_mm"], sink_lim)
+    if posture == "supine":
+        add("rail_crossing_le_2mm", meas.get("rail_crossing_mm"), 2)
+        if plan.get("hands_belly"): add("hand_on_belly_le_10mm", meas.get("hand_to_trunk_mm"), 10)
+        else: add("hands_on_support_le_10mm", meas["hands"]["gap_mm"], 10)
+    else:
+        add("heel_on_floor_le_10mm", meas.get("foot_heel_mm"), 10)
+        add("ball_on_floor_le_10mm", meas.get("foot_ball_mm"), 10)
+        add("hand_on_thigh_le_10mm", meas.get("hand_to_thigh_mm"), 10)
+        if meas.get("head_pitch_deg") is not None: add("head_pitch_le_10deg", abs(meas["head_pitch_deg"]), 10)
+        add("backrest_gap_le_30mm", meas.get("backrest_gap_mm"), 30)
+    if meas.get("joint_limit_margin_deg") is not None: add("joint_limits_ok", meas["joint_limit_margin_deg"], -0.5, ge=True)
+    return acc, fail
 def bone_worlds_from_frames(person, plan, frames):
     return {person.glb.name2node[s["prox"]]: frames[s["name"]] @ s["Cmat"].T for s in plan["segs"]}
 def write_obj(dirpath, person, world_mats):
@@ -535,7 +693,9 @@ def run_case(person_path, support_path, kind, posture, out, baseline_out=None, o
         meas, _ = measure(person, support, plan, W, bw)
         meas.update(dict(joint_limit_margin_deg=sim["margin"], left_force_share=sim["force_share"],
                          final_speed=sim["final_speed"], settle_seconds_sim=sim["settle_seconds"], steps=sim["steps"]))
-        results["settled"] = dict(locals=locals_q, W=W, meas=meas, segs=sim["segs"], root=root_sup,
+        if posture == "seated" and not plan.get("seat_reachable", True):
+            meas["feet_note"] = "Legs are too short to reach the floor flat even at the seat edge with thighs angled down."
+        results["settled"] = dict(locals=locals_q, W=W, meas=meas, segs=sim["segs"], root=root_sup, checks=pose_checks(meas, kind, posture, plan),
                                   engine=dict(name="MuJoCo", version=mujoco.__version__, timestep=0.002, integrator="discrete"))
     if baseline_out or baseline_only or obj_dir:
         W0 = g.fk_mats(plan["qsup"], {plan["root_node"]: plan["root_prov"]})
@@ -548,14 +708,17 @@ def run_case(person_path, support_path, kind, posture, out, baseline_out=None, o
         locals_b, Wbb, _ = posed_from_bone_worlds(person, plan, bw_b, root_base)
         meas_b, _ = measure(person, support, plan, Wbb, bw_b)
         meas_b.update(dict(joint_limit_margin_deg=None, left_force_share=None, final_speed=None, settle_seconds_sim=0.0, steps=0))
-        results["baseline"] = dict(locals=locals_b, W=Wbb, meas=meas_b, segs=segs_b, root=root_base,
+        results["baseline"] = dict(locals=locals_b, W=Wbb, meas=meas_b, segs=segs_b, root=root_base, checks=pose_checks(meas_b, kind, posture, plan),
                                    engine=dict(name="none", version="baseline-lowering", timestep=0.002, integrator="none"))
     def pose_obj(res, rkind):
         bones = {person.glb.nodes[ni].get("name"): res["locals"][ni].tolist() for ni in person.glb.joint_nodes}
+        acc, fail = res.get("checks", ([], []))
+        ok = "ok" if not fail else "Failed checks: " + ", ".join(fail) + "."
         return dict(schema="openclinxr.settled-pose.v1", mode=rkind, posture=posture, support_kind=kind,
                     support_head_axis=SUPPORTS[kind]["head_name"], person_sha256=sha(person_path), support_sha256=sha(support_path),
                     engine=res["engine"], root_position_support_frame=np.asarray(res["root"]).tolist(), bones=bones,
                     segments=res["segs"], measurements=res["meas"], mass_kg=person.weight, weight_source=person.weight_source,
+                    accepted_checks=acc, failed_checks=fail, ok=ok,
                     person_mesh=person.mesh_name)
     if not baseline_only: dump(out, pose_obj(results["settled"], "settled"))
     if baseline_out and "baseline" in results: dump(baseline_out, pose_obj(results["baseline"], "baseline"))

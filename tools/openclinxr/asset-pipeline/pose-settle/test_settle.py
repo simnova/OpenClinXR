@@ -71,6 +71,43 @@ def test_limits_hold():
     jid = S.mujoco.mj_name2id(sim["model"], S.mujoco.mjtObj.mjOBJ_JOINT, "j_shinL")
     q = float(np.degrees(sim["data"].qpos[sim["model"].jnt_qposadr[jid]]))
     assert -20.5 <= q <= 20.5
+def test_rail_obstacle_stops_arm():
+    tris = np.vstack([grid_tris(lambda x, z: 0.5), box_tris((0, 0.59, 0.30), (0.55, 0.06, 0.015))])
+    sup = S.Support(tris, "bed"); sup.finish_obstacles(np.array([1., 0, 0]), np.array([0., 0, 1]))
+    assert any(o.get("kind") in ("capsule", "box") for o in sup.obstacles)
+    pelvis = seg("pelvis", None, (0, 0.75, 0), [dict(kind="box", centerl=[0., 0, 0], half=[0.16, 0.09, 0.13], mass=12.0)], [], [], "free", np.eye(3))
+    arm = seg("upperarmL", "pelvis", (0, 0.75, 0.05), [cap2((0, 0.75, 0.05), (0.28, -0.03, 0.30), 0.04, 1.0)], [[-60., 60.]], [25.])
+    plan = dict(segs=[pelvis, arm], byname={"pelvis": pelvis, "upperarmL": arm}, root_pos=np.array([0., 0.75, 0]), lat=np.array([0., 0, 1]), left_axis=np.array([0., 0, 1]), posture="supine")
+    def rail_pen(sim):
+        s = [x for x in sim["segs"] if x["name"] == "upperarmL"][0]; a, b = np.array(s["p0"]), np.array(s["p1"]); c = np.array([0., 0.59, 0.30]); h = np.array([0.55, 0.06, 0.015])
+        pen = -9e9
+        for t in np.linspace(0, 1, 41):
+            p = a+(b-a)*t; q = np.abs(p-c)-h; d = float(np.linalg.norm(np.maximum(q, 0))) if (q > 0).any() else float(q.max())
+            pen = max(pen, s["radius"]-d)
+        return pen, b
+    pen, end = rail_pen(S.simulate(plan, sup))
+    assert pen <= 0.002 and end[2] > 0.32  # arm target crosses the rail plane: it comes to rest over the rail, not through it
+    pen2, end2 = rail_pen(S.simulate(plan, S.Support(tris, "bed")))
+    assert pen2 > 0.01  # without the fitted obstacle (PHY1 dropped rails) the same arm passes through the rail volume
+def test_seated_feet_flat_on_floor():
+    down, sb, slide, reach = S.seated_leg_targets(0.43, 0.39, 0.57, 0.075, 0.0)
+    assert reach and abs(down-14.1) < 1.5 and sb == 0.0
+    def leg_plan(thigh_down):
+        hip = np.array([0., 0.57, 0]); knee = hip+0.43*np.array([np.cos(np.radians(thigh_down)), -np.sin(np.radians(thigh_down)), 0]); ankle = knee+np.array([0., -0.39, 0])
+        pelvis = seg("pelvis", None, hip, [dict(kind="box", centerl=[0., 0, 0], half=[0.16, 0.09, 0.13], mass=12.0)], [], [], "free", np.eye(3))
+        thigh = seg("thighL", "pelvis", hip, [cap2(hip, knee-hip, 0.08, 8.0)], [[-60., 60.]], [60.])
+        shin = seg("shinL", "thighL", knee, [cap2(knee, ankle-knee, 0.06, 4.0)], [[-60., 60.]], [160.])
+        foff = np.array([0.07, -0.045, 0]); foot = seg("footL", "shinL", ankle,
+            [dict(kind="box", centerl=(F.T @ foff).tolist(), half=[0.04, 0.03, 0.09], mass=1.0)], [[-60., 60.]], [80.])
+        segs = [pelvis, thigh, shin, foot]
+        return dict(segs=segs, byname={s["name"]: s for s in segs}, root_pos=hip.copy(), lat=np.array([0., 0, 1]), left_axis=np.array([0., 0, 1]), posture="seated")
+    sup = S.Support(box_tris((-0.2, 0.225, 0), (0.35, 0.225, 0.25)), "chair")
+    def sole_ys(sim):
+        f = [s for s in sim["segs"] if s["name"] == "footL"][0]; ax = np.array(f["axes"]); cen = np.array(f["center"]); sz = np.array(f["size"])/2
+        return sorted(float((cen+ax[0]*sx*sz[0]+ax[1]*sy*sz[1]+ax[2]*sz2*sz[2])[1]) for sx in (-1, 1) for sy in (-1, 1) for sz2 in (-1, 1))
+    assert -0.011 <= bottoms(S.simulate(leg_plan(down), sup))["footL"] <= 0.011  # heel and ball on the floor
+    assert sole_ys(S.simulate(leg_plan(down), sup))[3] <= 0.011  # whole sole flat
+    assert sole_ys(S.simulate(leg_plan(0.0), sup))[3] > 0.018  # horizontal thigh (PHY1 target): heel lifts off, foot not flat
 def test_glb_parser_tiny(tmp_path):
     pos = struct.pack("<9f", 0, 0, 0, 1, 0, 0, 0, 1, 0); idx = struct.pack("<3H", 0, 1, 2)
     js = {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0]}],
