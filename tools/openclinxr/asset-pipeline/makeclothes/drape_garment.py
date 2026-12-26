@@ -866,6 +866,16 @@ def drape_glb(*, glb, out, garment_mesh, pose="lying", fabric="cotton_gown",
     if len(final_sim) != len(cloth_sim):
         refuse(f"sim returned {len(final_sim)} cloth verts for {len(cloth_sim)} input verts; refusing")
 
+    settle_disp = np.linalg.norm(final_sim - ckpt, axis=1)
+    settle_max_mm = float(settle_disp.max() * 1000) if len(settle_disp) else 0.0
+    settle_p95_mm = float(np.percentile(settle_disp, 95) * 1000) if len(settle_disp) else 0.0
+    settle_p99_mm = float(np.percentile(settle_disp, 99) * 1000) if len(settle_disp) else 0.0
+    # Operator loosening (12-25): settled means 99% of vertices move under
+    # 2 mm over the last 40 frames (the max is reported, not refused on) --
+    # cloth-sim creep by a few loose vertices is known variability.
+    if settle_p99_mm > settle_limit_mm:
+        refuse(f"cloth is not settled: p99 vertex still moves {settle_p99_mm:.1f} mm over the last 40 frames "
+               f"(limit {settle_limit_mm:.1f} mm at p99; max {settle_max_mm:.1f} mm); refusing")
     # Boundary-loop smoothing (2 passes, neighbour-mean blend 0.5): the
     # sim hem rim carries neighbour-scale zigzag (measured median
     # 1.3 mm, max 7.3 mm on F41) which the product's leg plant amplifies
@@ -885,16 +895,6 @@ def drape_glb(*, glb, out, garment_mesh, pose="lying", fabric="cotton_gown",
     # Checks on the settled cloth (posed body frame = sim frame - dy).
     final_posed = final_sim - np.array([0.0, dy, 0.0])
     body_posed_f = body_posed
-    settle_disp = np.linalg.norm(final_sim - ckpt, axis=1)
-    settle_max_mm = float(settle_disp.max() * 1000) if len(settle_disp) else 0.0
-    settle_p95_mm = float(np.percentile(settle_disp, 95) * 1000) if len(settle_disp) else 0.0
-    settle_p99_mm = float(np.percentile(settle_disp, 99) * 1000) if len(settle_disp) else 0.0
-    # Operator loosening (12-25): settled means 99% of vertices move under
-    # 2 mm over the last 40 frames (the max is reported, not refused on) --
-    # cloth-sim creep by a few loose vertices is known variability.
-    if settle_p99_mm > settle_limit_mm:
-        refuse(f"cloth is not settled: p99 vertex still moves {settle_p99_mm:.1f} mm over the last 40 frames "
-               f"(limit {settle_limit_mm:.1f} mm at p99; max {settle_max_mm:.1f} mm); refusing")
     min_plane_mm = float((final_posed[:, 1].min() - plane_y_bodyframe) * 1000)
     # Operator loosening (12-25): cloth may sit up to 10 mm into the
     # mattress plane (a mattress gives under a body); beyond that it is
