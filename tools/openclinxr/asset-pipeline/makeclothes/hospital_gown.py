@@ -98,6 +98,20 @@ explicit pins (neckline loop + sleeve shoulder rings). The K6 hull
 helpers (`gown_lying_profile`, `apply_gown_drape`,
 `upper_segment_weights`, `smooth_skirt_weights`) are retained below for
 the record and their tests; the shipped path no longer calls them.
+
+DR2 (owner, 12-26): three finishes on the DR1 gown. (B) The hem moved
+from 30 mm below the knee to mid-shin (`gown_hem_bottom_y`: halfway
+between this body's knee and foot joints), using the crudegown skirt's
+own rows below the knee -- the clip plane moves, existing rows are not
+stretched. (D) This file carried two copies of inflate_pattern_skirt/
+delete_meshes/gown_material_index/_write_primitive/garment_slots/run
+(DR1's 0a10b2970 splice); Python used the second, live copy, whose
+run() pins the back waist tie band. The dead first copy (its run()
+truncated into inflate_pattern_top's tail) is deleted; the live copy
+is kept byte-identical in code (verified by source hash) and its
+comments now say the tie band is live. (A/C live in garment_refit.py
+and drape_garment.py: draped-garment skin hiding, product plant +
+real mattress collider.)
 """
 
 from __future__ import annotations
@@ -143,6 +157,89 @@ DRAPE_Y_STEP_M = 0.01
 def gown_hem_bottom_y(knee_y, foot_y):
     """Mid-shin hem height (bind Y) from this body's knee/foot joints."""
     return 0.5 * (float(knee_y) + float(foot_y))
+
+
+# DR2 C: the back panel stays TUCKED UNDER THE LEGS instead of pooling as
+# a sheet on the mattress between them. Front hem at mid-shin (B above);
+# back hem up at hip level (100 mm below the upperleg01 hip joints), so
+# in the lying drape the underside panel ends under the pelvis and no
+# underside cloth reaches the mattress valley between the legs at all.
+# (An intermediate tuck -- back hem 30 mm below the knee -- still showed
+# a crumpled bunch under the thighs in the foot render, measured on F41.)
+# The hem plane is linear in bind Z (front +Z): at the pattern radius it
+# passes through the front/back targets, at the sides through their
+# midpoint (just above the knee).
+HEM_BACK_BELOW_HIP_M = 0.10
+HEM_PATTERN_RADIUS_M = 0.20
+
+
+def skirt_hem_y(z, axis_z, front_y, back_y):
+    """Hem plane height (bind Y) at bind Z: front_y at z=axis+radius,
+    back_y at z=axis-radius, linear between."""
+    return 0.5 * (front_y + back_y) - (back_y - front_y) * (np.asarray(z, float) - axis_z) / (2 * HEM_PATTERN_RADIUS_M)
+
+
+def clip_skirt_hem(pos, uv, weights, tris, axis_z, front_y, back_y, y_hi):
+    """Clip every triangle to y >= skirt_hem_y(z) and y <= y_hi
+    (Sutherland-Hodgman, attributes lerped at crossings), then weld.
+    The hem plane is linear in (y, z), so crossings are exact."""
+    pos = np.asarray(pos, float)
+    slope = (back_y - front_y) / (2 * HEM_PATTERN_RADIUS_M)
+    centre = 0.5 * (front_y + back_y)
+
+    def f(p):  # p is an (pos, uv, weights) attribute tuple
+        return p[0][1] + slope * (p[0][2] - axis_z) - centre
+
+    def attrs(i):
+        return (tuple(pos[i]), tuple(uv[i]), tuple(weights[i]))
+
+    def _lerp3(a, b, t):
+        return (_lerp(a[0], b[0], t), _lerp(a[1], b[1], t), _lerp(a[2], b[2], t))
+
+    def clip(current, value, keep_above):
+        def inside(p):
+            return value(p) >= 0 if keep_above else p[0][1] <= y_hi
+
+        def crossing(prv, cur):
+            if keep_above:
+                d0, d1 = value(prv), value(cur)
+            else:
+                d0, d1 = y_hi - prv[0][1], y_hi - cur[0][1]
+            t = d0 / (d0 - d1) if abs(d0 - d1) > 1e-12 else 0.5
+            return _lerp3(prv, cur, min(1.0, max(0.0, t)))
+
+        new = []
+        for i in range(len(current)):
+            cur, prv = current[i], current[i - 1]
+            ci, pi = inside(cur), inside(prv)
+            if ci:
+                if not pi:
+                    new.append(crossing(prv, cur))
+                new.append(cur)
+            elif pi:
+                new.append(crossing(prv, cur))
+        return new
+
+    out_tris, out_attrs = [], []
+    for tri in tris:
+        current = [attrs(int(i)) for i in tri]
+        current = clip(current, f, True)
+        if len(current) >= 3:
+            current = clip(current, None, False)
+        if len(current) < 3:
+            continue
+        ids = []
+        for p in current:
+            out_attrs.append(p)
+            ids.append(len(out_attrs) - 1)
+        for k in range(1, len(ids) - 1):
+            out_tris.append((ids[0], ids[k], ids[k + 1]))
+    if not out_tris:
+        raise SystemExit("skirt hem clip left no triangles")
+    P = np.array([p[0] for p in out_attrs])
+    U = np.array([p[1] for p in out_attrs])
+    W = np.array([p[2] for p in out_attrs])
+    return _weld(P, U, W, np.array(out_tris))
 # K6: centreline panel sag into the inter-leg valley (see run()).
 # Try 2 (measured on the recipe woman in the browser foot view: thigh skin
 # jagged through the hem front panel): the 20 mm pull pushed front centre
@@ -971,293 +1068,14 @@ def run(a) -> dict:
     if not foot_vals:
         raise SystemExit("body skeleton has no foot (ankle) joint to place the mid-shin hem")
     hem_bottom_y = gown_hem_bottom_y(knee_y, float(np.mean(foot_vals)))
-    skirt = clip_y_band(skirt_fit["pos"], skirt_fit["uv"], skirt_fit["dense"],
-                        skirt_fit["tris"], hem_bottom_y, cut_y)
-    skirt = {**skirt, "dense": skirt["weights"]}
-    spos, suv, sw, stris = subdivide_once(skirt["pos"], skirt["uv"], skirt["dense"], skirt["tris"])
-    # DR1: TWO subdivision levels (back to the K3 marching orders after
-    # measurement): one level left the crudegown clip rim coarse and
-    # zigzag (144 hem verts, rim zigzag median 2.7 mm, max 10.7 mm on
-    # F41) which the browser foot view reads as fringe teeth; two levels
-    # give the K6-measured rim (288 verts, median zigzag 0.2 mm). The
-    # sim cost is accepted (operator time limit now 10 min/person).
-    spos, suv, sw, stris = subdivide_once(spos, suv, sw, stris)
-    skirt = {"pos": spos, "uv": suv, "tris": stris, "dense": sw}
-
-    # DR1 pattern (no hull projection): inflate both fitted pieces roomy
-    # and clear of the body, extend the top hem loop 10 mm down so the
-    # stitch band is a real strip, smooth WITHIN each piece only (K6 seam
-    # lesson), then stitch into ONE surface. The drape step settles this
-    # sheet under gravity; its shape is not prescribed here.
-    neck_y = float(joint_y.get("neck01", armpit_y + 0.06))
-    top_pos = inflate_pattern_top(top_clipped["pos"], top_clipped["dense"], axis_xz,
-                                  joint_pos, joint_names, neck_y)
-    skirt_pos = inflate_pattern_skirt(skirt["pos"], axis_xz)
-    skirt_dense = skirt["dense"]
-    hem_loop_top = boundary_loop(top_pos, top_clipped["tris"], axis_xz, want_lowest=True)
-    top_pos = top_pos.copy()
-    top_pos[hem_loop_top, 1] -= PATTERN_HEM_EXTENSION_M
-    top_pos = smooth_seam_band(top_pos, top_clipped["tris"], cut_y)
-    skirt_pos = smooth_seam_band(skirt_pos, skirt["tris"], cut_y)
-    joined_pos, joined_tris = stitch_gown_loops(
-        top_pos, top_clipped["tris"], skirt_pos, skirt["tris"], axis_xz)
-    joined = {"pos": joined_pos,
-              "uv": np.concatenate([top_clipped["uv"], skirt["uv"]]),
-              "tris": joined_tris,
-              "dense": np.concatenate([top_clipped["dense"], skirt_dense])}
-    # K1-1 seam shading for the PATTERN file (the drape recomputes final
-    # normals from the settled shape): welded normals, stitch pairs averaged.
-    top_loop_j = boundary_loop(top_pos, top_clipped["tris"], axis_xz, want_lowest=True)
-    skirt_loop_j = [i + len(top_pos) for i in
-                    boundary_loop(skirt_pos, skirt["tris"], axis_xz, want_lowest=False)]
-    joined["normals"] = seam_blended_normals(joined_pos, joined_tris, top_loop_j, skirt_loop_j, axis_xz)
-    # DR1 drape pins (indices into the joined pattern, top piece first):
-    # the neckline loop (highest near-axis loop of the top) and each sleeve
-    # shoulder ring (arm-dominant verts within 100 mm of the shoulder
-    # joint). Cuffs and hem stay free; the shoulder rings are buried where
-    # the sleeve tubes leave the torso tube.
-    neck_loop = boundary_loop(top_pos, top_clipped["tris"], axis_xz, want_lowest=False)
-    arm_cols_pin = [k for k, n in enumerate(joint_names)
-                    if n.lower().startswith(("upperarm", "lowerarm", "hand", "finger", "thumb"))]
-    arm_w_pin = top_clipped["dense"][:, arm_cols_pin].sum(1) if arm_cols_pin else np.zeros(len(top_pos))
-    pins = list(int(v) for v in neck_loop)
-    # DR1 v2 measured: edges just below the pinned neckline stretched
-    # 1.8x as the torso cloth slid away from the single pinned ring.
-    # Pin the band within 50 mm below the neck joint too (torso verts
-    # only), so the neckline hold tapers into the falling cloth instead
-    # of ending at one ring.
-    neck_band = (top_pos[:, 1] <= neck_y + 0.02) & (top_pos[:, 1] >= neck_y - 0.05) & (arm_w_pin < 0.5)
-    pins += [int(v) for v in np.flatnonzero(neck_band)]
-    for side in ("L", "R"):
-        a = joint_pos.get(f"upperarm01.{side}")
-        b = joint_pos.get(f"lowerarm01.{side}")
-        if a is not None and b is not None:
-            segs.append((np.asarray(a, float), np.asarray(b, float)))
-    if segs:
-        best_dir = np.zeros_like(pos)
-        best_dist = np.full(len(pos), np.inf)
-        for a, b in segs:
-            ab = b - a
-            tt = np.clip(((pos - a) @ ab) / max(float(ab @ ab), 1e-12), 0.0, 1.0)
-            closest = a[None, :] + tt[:, None] * ab[None, :]
-            delta = pos - closest
-            dist = np.linalg.norm(delta, axis=1)
-            better = dist < best_dist
-            dn = np.where(dist[:, None] > 1e-9, delta / np.maximum(dist[:, None], 1e-12), 0.0)
-            best_dir[better] = dn[better]
-            best_dist[better] = dist[better]
-        sleeve_off = np.where(best_dist[:, None] > 1e-9, best_dir * PATTERN_SLEEVE_CLEARANCE_M, torso_off)
-    return pos + (1 - arm_w)[:, None] * torso_off + arm_w[:, None] * sleeve_off
-
-
-def inflate_pattern_skirt(pos, axis_xz, amount=PATTERN_SKIRT_CLEARANCE_M):
-    """DR1: push the fitted skirt pattern radially roomy from the torso axis."""
-    pos = np.asarray(pos, float)
-    axis_xz = np.asarray(axis_xz, float)
-    rel = pos - np.array([axis_xz[0], 0.0, axis_xz[1]])
-    rad = np.hypot(rel[:, 0], rel[:, 2])
-    out = pos.copy()
-    ok = rad > 1e-9
-    out[ok, 0] += rel[ok, 0] / rad[ok] * amount
-    out[ok, 2] += rel[ok, 2] / rad[ok] * amount
-    return out
-
-
-def delete_meshes(doc: dict, mesh_indices: list[int]) -> dict:
-    """Remove meshes and their nodes, remapping every node/mesh index.
-    Refuses if a deleted node is a skin joint (it never is for garments)."""
-    doomed_mesh = set(mesh_indices)
-    joint_nodes = {j for s in doc.get("skins", []) for j in s.get("joints", [])}
-    doomed_nodes = {i for i, n in enumerate(doc["nodes"]) if n.get("mesh") in doomed_mesh}
-    if doomed_nodes & joint_nodes:
-        raise SystemExit(f"refusing to delete skin-joint nodes {sorted(doomed_nodes & joint_nodes)}")
-    node_map, mesh_map = {}, {}
-    for i in range(len(doc["nodes"])):
-        if i not in doomed_nodes:
-            node_map[i] = len(node_map)
-    for i in range(len(doc["meshes"])):
-        if i not in doomed_mesh:
-            mesh_map[i] = len(mesh_map)
-    nodes = []
-    for i, n in enumerate(doc["nodes"]):
-        if i in doomed_nodes:
-            continue
-        n = dict(n)
-        if "mesh" in n:
-            n["mesh"] = mesh_map[n["mesh"]]
-        if "children" in n:
-            n["children"] = [node_map[c] for c in n["children"] if c not in doomed_nodes]
-        nodes.append(n)
-    doc["nodes"] = nodes
-    doc["meshes"] = [m for i, m in enumerate(doc["meshes"]) if i not in doomed_mesh]
-    for scene in doc.get("scenes", []):
-        if "nodes" in scene:
-            scene["nodes"] = [node_map[i] for i in scene["nodes"] if i not in doomed_nodes]
-    for skin in doc.get("skins", []):
-        skin["joints"] = [node_map[j] for j in skin["joints"]]
-        # K1 (reviews/J1 FIX 1): the skin's skeleton root node remaps too --
-        # leaving it written pointed past the surviving nodes when a node
-        # before it was deleted.
-        if "skeleton" in skin:
-            if skin["skeleton"] in doomed_nodes:
-                raise SystemExit(f"refusing to delete the skeleton root node {skin['skeleton']}")
-            skin["skeleton"] = node_map[skin["skeleton"]]
-    for anim in doc.get("animations", []):
-        channels = []
-        for ch in anim.get("channels", []):
-            node = ch.get("target", {}).get("node")
-            if node in doomed_nodes:
-                continue
-            if node is not None:
-                ch["target"]["node"] = node_map[node]
-            channels.append(ch)
-        anim["channels"] = channels
-    return {"deletedMeshes": sorted(doomed_mesh), "deletedNodes": sorted(doomed_nodes)}
-
-
-def gown_material_index(doc: dict) -> int:
-    for i, m in enumerate(doc.get("materials", [])):
-        if m.get("name") == MATERIAL_NAME:
-            return i
-    doc.setdefault("materials", []).append({
-        "name": MATERIAL_NAME,
-        "pbrMetallicRoughness": {"baseColorFactor": GOWN_FACTOR, "roughnessFactor": 0.78, "metallicFactor": 0},
-        "doubleSided": True,
-    })
-    return len(doc["materials"]) - 1
-
-
-def _write_primitive(doc, out, prim, fit, material_idx):
-    """Append one fitted mesh's accessors and point prim at them."""
-    # recompute smooth normals over the welded fit when tris were clipped
-    pos, tris = fit["pos"], fit["tris"]
-    if "normals" in fit and len(fit["normals"]) == len(pos):
-        normals = fit["normals"]
-    else:
-        # K1-1: accumulate per WELDED position (the joined mesh carries
-        # UV-split corners; per-corner normals would seam at every UV split
-        # and across the stitch band). Same result on already-welded fits.
-        fn = np.cross(pos[tris[:, 1]] - pos[tris[:, 0]], pos[tris[:, 2]] - pos[tris[:, 0]])
-        wid = np.unique(np.round(pos / 1e-5).astype(np.int64), axis=0, return_inverse=True)[1].ravel()
-        acc = np.zeros((int(wid.max()) + 1, 3))
-        for k in range(3):
-            np.add.at(acc, wid[tris[:, k]], fn)
-        normals = (acc / np.maximum(np.linalg.norm(acc, axis=1, keepdims=True), 1e-12))[wid]
-    w = fit.get("dense")
-    if w is None:
-        # sparse j4/w4 back to dense for a uniform top4 finish
-        nj = int(fit["j4"].max()) + 1 if len(fit["j4"]) else 1
-        # caller passes dense for clipped fits; fitted_library_mesh fits carry dense
-        raise SystemExit("internal: fit carries no dense weights")
-    w = top4(w / np.maximum(w.sum(1, keepdims=True), 1e-12))
-    order = np.argsort(-w, axis=1)[:, :4]
-    j4 = order.astype("<u2")
-    w4 = (np.take_along_axis(w, order, 1) / np.maximum(np.take_along_axis(w, order, 1).sum(1, keepdims=True), 1e-12)).astype("<f4")
-    prim["attributes"] = {
-        "POSITION": append_attr(doc, out, pos.astype("<f4"), 5126, "VEC3"),
-        "NORMAL": append_attr(doc, out, normals.astype("<f4"), 5126, "VEC3"),
-        "TEXCOORD_0": append_attr(doc, out, fit["uv"].astype("<f4"), 5126, "VEC2"),
-        "JOINTS_0": append_attr(doc, out, j4, 5123, "VEC4"),
-        "WEIGHTS_0": append_attr(doc, out, w4, 5126, "VEC4"),
-    }
-    flat = tris.ravel()
-    prim["indices"] = append_index_arrays(doc, out, {"i": flat}, 5123 if flat.max() < 65536 else 5125)["i"]
-    prim["material"] = material_idx
-    prim.pop("targets", None)
-
-
-def garment_slots(doc: dict):
-    """(upper, lower, declared) mesh indices of a bake GLB by garment-table
-    library tokens. Footwear/hair/eyes/body are never garment slots."""
-    names = [m.get("name", "").lower() for m in doc["meshes"]]
-    # K1 (reviews/J1 FIX 1): the gown skirt piece carries the hospital-gown
-    # prefix (an UPPER token) but is the lower piece -- classify it lower
-    # first, or a second run on this tool's own output sees two uppers.
-    lower = [i for i, n in enumerate(names) if any(t in n for t in LOWER_TOKENS)]
-    upper = [i for i, n in enumerate(names) if i not in lower
-             and any(t in n for t in UPPER_TOKENS) and "declared" not in n]
-    declared = [i for i, n in enumerate(names) if "declared" in n and "upper" in n]
-    return upper, lower, declared
-
-
-def run(a) -> dict:
-    # DR1: refuse at the START when a tool needed later is missing (K6 lost
-    # 16 minutes baking before finding OPENCLINXR_BLENDER_53 unset). The
-    # drape preflight covers Blender/support/pose source; the library
-    # .mhclo files this pattern is built from are checked here too.
-    _pre = dg.preflight(blender=getattr(a, "blender", None), pose="lying",
-                        pose_source=getattr(a, "pose_source", None),
-                        support_glb=getattr(a, "support_glb", None),
-                        fabric=getattr(a, "fabric", "cotton_gown"))
-    _drape_tool = getattr(a, "drape_tool", None)
-    if _drape_tool is not None and not Path(str(_drape_tool)).is_file():
-        raise SystemExit(f"drape tool file not found: {_drape_tool}")
-    for _f, _what in ((a.top_mhclo, "top"), (a.skirt_mhclo, "skirt")):
-        if not Path(str(_f)).is_file():
-            raise SystemExit(f"hospital gown {_what} library file not found: {_f}")
-    doc, blob = read_glb(str(a.glb))
-    out = bytearray(blob)
-    bodies = [m for m in doc["meshes"] if m.get("name", "").endswith("_body")]
-    if len(bodies) != 1:
-        raise SystemExit(f"expected exactly one mesh ending in _body, found {len(bodies)}")
-    body = bodies[0]
-    subject = body["name"][: -len("_body")].removeprefix("mpfb_")
-    upper, lower, declared = garment_slots(doc)
-    if len(upper) != 1:
-        raise SystemExit(
-            f"hospital gown needs exactly one upper garment mesh to host the top, found "
-            f"{[doc['meshes'][i]['name'] for i in upper]}")
-    if len(lower) > 1:
-        raise SystemExit(f"hospital gown needs at most one lower garment mesh, found "
-                         f"{[doc['meshes'][i]['name'] for i in lower]}")
-
-    node = next(n for n in doc["nodes"] if "mesh" in n and doc["meshes"][n["mesh"]] is body)
-    joints = doc["skins"][node["skin"]]["joints"]
-    body_skin = node["skin"]
-    world, _, _ = node_world(doc)
-    joint_pos = {doc["nodes"][j].get("name", ""): world[j][:3, 3].astype(float) for j in joints}
-    joint_y = {n: float(p[1]) for n, p in joint_pos.items()}
-    knee_vals = [joint_y[n] for n in ("lowerleg01.L", "lowerleg01.R") if n in joint_y]
-    if not knee_vals:
-        raise SystemExit("body skeleton has no lowerleg01 (knee) joint to cut the skirt at")
-    knee_y = float(np.mean(knee_vals))
-    # K1-1 drape frame from this body's skeleton: armpit at the upperarm01
-    # (shoulder) joints, torso axis through the spine03/spine04 midpoint.
-    armpit_vals = [joint_y[n] for n in ("upperarm01.L", "upperarm01.R") if n in joint_y]
-    spine_vals = [joint_pos[n] for n in ("spine03", "spine04") if n in joint_pos]
-    if not armpit_vals or len(spine_vals) != 2:
-        raise SystemExit("body skeleton lacks upperarm01/spine03/spine04 for the gown drape frame")
-    armpit_y = float(np.mean(armpit_vals))
-    axis_xz = np.mean(spine_vals, axis=0)[[0, 2]]
-
-    top_fit = fitted_library_mesh(doc, blob, body, joints, a.top_mhclo)
-    skirt_fit = fitted_library_mesh(doc, blob, body, joints, a.skirt_mhclo)
-    # K1-1 one closed surface. The library top is a CLOSED solid (no hem
-    # boundary loop exists -- its hem is an underside facing), so both
-    # pieces are CUT at one hem plane: the top keeps y>=cut, the skirt
-    # y<=cut (its old J1 overlap above the hem is needless once both pieces
-    # share one outline). After draping, both cut loops lie on the same
-    # outline at the same height, and stitch_gown_loops zips them.
-    joint_names = [doc["nodes"][j].get("name", "") for j in joints]
-    torso_cols = [k for k, n in enumerate(joint_names)
-                  if n.startswith(("spine", "chest", "neck", "clavicle", "pelvis"))]
-    torso_full = top_fit["dense"][:, torso_cols].sum(1) >= 0.5
-    hem_y = float(np.percentile(top_fit["pos"][torso_full][:, 1], 2))
-    cut_y = hem_y + 0.015
-    # K3 (reviews/K1 FIX 1): outer shell only for the top (see
-    # outer_shell_tris) -- the closed solid's inner lining rim at the cut
-    # cannot be stitched shut and measured as a whole open seam loop.
-    body_surface = Surface(doc, blob, body["primitives"], len(joints))
-    top_outer_tris = outer_shell_tris(top_fit["pos"], top_fit["tris"], body_surface)
-    top_clipped = clip_y_band(top_fit["pos"], top_fit["uv"], top_fit["dense"],
-                              top_outer_tris, cut_y, float(top_fit["pos"][:, 1].max()) + 0.1)
-    top_clipped = {**top_clipped, "dense": top_clipped["weights"]}
-    foot_vals = [joint_y[n] for n in ("foot.L", "foot.R") if n in joint_y]
-    if not foot_vals:
-        raise SystemExit("body skeleton has no foot (ankle) joint to place the mid-shin hem")
-    hem_bottom_y = gown_hem_bottom_y(knee_y, float(np.mean(foot_vals)))
-    skirt = clip_y_band(skirt_fit["pos"], skirt_fit["uv"], skirt_fit["dense"],
-                        skirt_fit["tris"], hem_bottom_y, cut_y)
+    # DR2 C: asymmetric hem -- front at mid-shin (above), back tucked up
+    # at hip level so the underside panel ends under the pelvis.
+    hip_vals = [joint_y[n] for n in ("upperleg01.L", "upperleg01.R") if n in joint_y]
+    if not hip_vals:
+        raise SystemExit("body skeleton has no upperleg01 (hip) joint to place the tucked back hem")
+    hem_back_y = float(np.mean(hip_vals)) - HEM_BACK_BELOW_HIP_M
+    skirt = clip_skirt_hem(skirt_fit["pos"], skirt_fit["uv"], skirt_fit["dense"],
+                           skirt_fit["tris"], float(axis_xz[1]), hem_bottom_y, hem_back_y, cut_y)
     skirt = {**skirt, "dense": skirt["weights"]}
     spos, suv, sw, stris = subdivide_once(skirt["pos"], skirt["uv"], skirt["dense"], skirt["tris"])
     # DR1: TWO subdivision levels (back to the K3 marching orders after
@@ -1318,7 +1136,12 @@ def run(a) -> dict:
     # an anchor the whole tube slowly slides/rotates down the legs in
     # the sim -- front panel into the inter-leg valley (skin exposed up
     # the valley in the foot view) and back cloth pooling between the
-    # legs. The tie band is where a real gown is held.
+    # legs. The tie band is where a real gown is held. DR2 D: this pin
+    # IS live -- it is in the one run() that remains (the duplicate dead
+    # copy above it in DR1 had no tie band and, for the sleeve pins, a
+    # truncated body); DR1's final measurements were made with it pinned,
+    # so the code keeps it and says so (0a10b2970's "drop tie-band pins"
+    # never landed in the live copy).
     tie_band = (top_pos[:, 1] >= cut_y - 0.01) & (top_pos[:, 1] <= cut_y + 0.09) \
         & (top_pos[:, 2] < axis_xz[1] - 0.02) & (arm_w_pin < 0.5)
     pins += [int(v) for v in np.flatnonzero(tie_band)]
@@ -1344,7 +1167,7 @@ def run(a) -> dict:
                                           "skirt": PATTERN_SKIRT_CLEARANCE_M},
                     "hemExtensionM": PATTERN_HEM_EXTENSION_M,
                     "pinnedVerts": int(len(set(pins))),
-                    "hemBottomY": round(hem_bottom_y, 4),
+                    "hemBottomY": round(hem_bottom_y, 4), "hemBackY": round(hem_back_y, 4),
                     "hemY": round(hem_y, 4)}
     extras = {"sourceRecipe": f"{TOOL}#one-closed-surface-inflate-then-drape_garment",
               "garmentClass": "gown", "topMhclo": Path(str(a.top_mhclo)).name,

@@ -462,6 +462,33 @@ class HemBottomTest(unittest.TestCase):
         self.assertGreater(hem, 0.075 + 0.05)
 
 
+class SkirtHemClipTest(unittest.TestCase):
+    """DR2 C: the skirt hem is asymmetric -- front at mid-shin, back
+    tucked 30 mm below the knee -- clipped on one linear (y, z) plane.
+    Every kept vertex sits on or above its directional hem plane, and
+    the hem edge reaches both targets at the pattern radius."""
+
+    def test_hem_plane_front_low_back_high(self):
+        self.assertAlmostEqual(float(hg.skirt_hem_y(0.20, 0.0, 0.27, 0.44)), 0.27)
+        self.assertAlmostEqual(float(hg.skirt_hem_y(-0.20, 0.0, 0.27, 0.44)), 0.44)
+        self.assertAlmostEqual(float(hg.skirt_hem_y(0.0, 0.0, 0.27, 0.44)), 0.355)
+
+    def test_clip_keeps_only_above_directional_hem(self):
+        pos, uv, w, tris = tube(0.20, 0.0, 1.0, rings=11, around=24)
+        clipped = hg.clip_skirt_hem(pos, uv, w, tris, axis_z=0.0,
+                                    front_y=0.25, back_y=0.45, y_hi=0.9)
+        p = clipped["pos"]
+        hem = hg.skirt_hem_y(p[:, 2], 0.0, 0.25, 0.45)
+        self.assertTrue(np.all(p[:, 1] >= hem - 1e-9),
+                        f"verts below the hem plane: {(p[:, 1] < hem - 1e-9).sum()}")
+        self.assertLessEqual(float(p[:, 1].max()), 0.9 + 1e-9)
+        # front (+Z) reaches down to ~0.25, back (-Z) stops at ~0.45
+        front = p[p[:, 2] > 0.15]
+        back = p[p[:, 2] < -0.15]
+        self.assertAlmostEqual(float(front[:, 1].min()), 0.25, delta=0.02)
+        self.assertAlmostEqual(float(back[:, 1].min()), 0.45, delta=0.02)
+
+
 class DeleteMeshesTest(unittest.TestCase):
     def test_delete_remaps_nodes_meshes_skins_animations(self):
         doc = {
