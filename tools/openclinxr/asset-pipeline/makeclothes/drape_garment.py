@@ -950,6 +950,7 @@ def drape_glb(*, glb, out, garment_mesh, pose="lying", fabric="cotton_gown",
     # leg moves, and the browser hem fringe sits at the thigh/shin weight
     # switch on the hem rim).
     _tri_use = body_tris
+    _excl = []
     if transfer_exclude_prefixes:
         _tw = body_skin.w[body_tris].mean(1)
         _dom = _tw.argmax(1)
@@ -960,6 +961,16 @@ def drape_glb(*, glb, out, garment_mesh, pose="lying", fabric="cotton_gown",
     _hit, _face, _dist, tidx, bary = near(final_posed, body_posed_f[_tri_use])
     w_dense = np.einsum("ij,ijk->ik", bary, body_skin.w[_tri_use[tidx]])
     w_dense = w_dense / np.maximum(w_dense.sum(1, keepdims=True), 1e-12)
+    if _excl:
+        # Excluded joints carry NO weight anywhere (not just excluded as
+        # triangle sources): corner weights of the retained triangles
+        # still blend shin influence into hem verts (measured median
+        # 0.24 on F41 hem verts), and the product knee/shin plant pulls
+        # those verts away from their thigh-weighted neighbours into
+        # fringe teeth. Zeroing + renormalizing moves that weight to
+        # thigh/pelvis, the bones the panel actually hangs from.
+        w_dense[:, _excl] = 0.0
+        w_dense = w_dense / np.maximum(w_dense.sum(1, keepdims=True), 1e-12)
     # Pinned verts keep their INPUT weights. They were held at the pattern
     # positions during the sim; transferring at those inflated held
     # positions assigns shoulder weights from ~15 mm off the skin, which
