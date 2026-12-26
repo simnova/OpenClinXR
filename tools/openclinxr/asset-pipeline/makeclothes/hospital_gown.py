@@ -110,8 +110,8 @@ run() pins the back waist tie band. The dead first copy (its run()
 truncated into inflate_pattern_top's tail) is deleted; the live copy
 is kept byte-identical in code (verified by source hash) and its
 comments now say the tie band is live. (A/C live in garment_refit.py
-and drape_garment.py: draped-garment skin hiding, product plant +
-real mattress collider.)
+and drape_garment.py: draped-garment skin hiding, the sim keeps its
+flat mattress plane and 16 mm gap; the product plant was tried and refused.)
 """
 
 from __future__ import annotations

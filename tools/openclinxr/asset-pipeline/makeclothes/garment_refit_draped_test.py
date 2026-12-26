@@ -102,5 +102,15 @@ class DrapedHideTest(unittest.TestCase):
         self.assertEqual(hidden, 4)
 
 
+class DrapedPoseNameTest(unittest.TestCase):
+    def test_reads_the_recorded_pose(self):
+        self.assertEqual(gr.draped_pose_name({"name": "g", "extras": {"drape": {"pose": {"pose": "lying"}}}}), "lying")
+
+    def test_missing_pose_refuses(self):
+        for drape in ({}, {"pose": None}, {"pose": {}}):
+            with self.assertRaises(SystemExit):
+                gr.draped_pose_name({"name": "g", "extras": {"drape": drape}})
+
+
 if __name__ == "__main__":
     unittest.main()
