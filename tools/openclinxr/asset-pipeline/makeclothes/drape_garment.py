@@ -113,7 +113,7 @@ FABRICS = {
         friction=(50.0, "our assumption calibrated: Blender friction factor (0-80 scale, default 5 nearly frictionless); at 35 the gown front panel slid off the thigh fronts into the inter-leg valley in the foot view, at 50 it grips skin and mattress"),
         self_friction=(25.0, "our assumption: cotton self friction on Blender 0-80 friction scale"),
         self_distance_m=(0.003, "our assumption: 3 mm cloth-thickness allowance for self-collision"),
-        quality=(5, "Blender default cloth quality; our assumption (10 measured ~2x cost with no settle gain on the dress probe)"),
+        quality=(8, "our assumption calibrated: at quality 5 the man67 recipe drape stretched p99 1.26x (limit 1.25x); quality 8 substeps hold edges without the instability seen at tension 300"),
     ),
     "scrub_cotton": _f(
         "Scrub cotton",
