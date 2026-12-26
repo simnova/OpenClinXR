@@ -110,6 +110,32 @@ describe("RoomLayoutPanel", () => {
     expect(Number(value.split(",")[2])).toBe(((before?.rotationDeg ?? 0) + 90) % 360);
   });
 
+  it("dragging saves where the item was dropped, and an unchanged server plan does not put it back", async () => {
+    const plan = planFixture();
+    const onMove = vi.fn();
+    const copy = (): RoomLayoutPlan => JSON.parse(JSON.stringify(plan)) as RoomLayoutPlan;
+    const panel = (): React.ReactElement => (
+      <RoomLayoutPanel plan={copy()} layoutNode={layoutNodeFixture(plan)} busy={false} onMove={onMove} onSuggest={vi.fn()} />
+    );
+    const view = render(panel());
+    const svg = screen.getByRole("img", { name: /Floor plan/ });
+    const width = (plan.room.widthM + 0.8) * 100;
+    const height = (plan.room.depthM + 1.25) * 100;
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width, height, right: width, bottom: height, x: 0, y: 0, toJSON: () => ({}) });
+    const before = plan.items.find((i) => i.kind === "chair")?.centre as { x: number; z: number };
+    const chair = screen.getByRole("button", { name: /Chair — Test Relative/ });
+    fireEvent.pointerDown(chair, { clientX: 200, clientY: 200 });
+    fireEvent.pointerMove(svg, { clientX: 230, clientY: 200 });
+    fireEvent.pointerMove(svg, { clientX: 250, clientY: 190 });
+    fireEvent.pointerUp(svg);
+    view.rerender(panel());
+    expect(screen.getByText("You moved this")).toBeInTheDocument();
+    await waitFor(() => expect(onMove).toHaveBeenCalledTimes(1));
+    const [x, z] = String(onMove.mock.calls[0]?.[1]).split(",").map(Number);
+    expect(x).toBeCloseTo(before.x + 0.5, 1);
+    expect(z).toBeCloseTo(before.z - 0.1, 1);
+  });
+
   it("bed against a wall: pushing the bed north reports the cut-off north working space at once", () => {
     const plan = planFixture();
     render(<RoomLayoutPanel plan={plan} layoutNode={layoutNodeFixture(plan)} busy={false} onMove={vi.fn()} onSuggest={vi.fn()} />);

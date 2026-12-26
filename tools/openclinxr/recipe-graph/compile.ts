@@ -1519,8 +1519,9 @@ function buildRoomLayoutNode(ctx: Ctx, environmentId: string): RecipeNode {
   };
   const plan = planRoomLayout(caseInput);
 
-  const inputPath = join(ctx.runDir, "room", environmentId, "room-layout-input.json");
-  const planPath = join(ctx.runDir, "room", environmentId, "room-layout-plan.json");
+  // Not in room/<environmentId>: room_chain replaces that folder when it builds.
+  const inputPath = join(ctx.runDir, "room-layout", environmentId, "room-layout-input.json");
+  const planPath = join(ctx.runDir, "room-layout", environmentId, "room-layout-plan.json");
   mkdirSync(dirname(inputPath), { recursive: true });
   writeFileSync(inputPath, `${JSON.stringify(caseInput, null, 2)}\n`);
 

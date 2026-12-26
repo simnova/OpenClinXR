@@ -609,6 +609,14 @@ describe("compileRecipeGraph room_layout (LAY1)", () => {
     expect(graph.edges.some((e) => e.from === graph.nodes[layoutIdx]?.nodeId && e.to === graph.nodes[chainIdx]?.nodeId)).toBe(true);
     const layout = graph.nodes[layoutIdx]!;
     expect(layout.command.some((token) => token.endsWith("room-layout-cli.ts"))).toBe(true);
+    // room_chain replaces its --out-dir when it builds, so the plan must live outside it.
+    const chain = graph.nodes[chainIdx]!;
+    expect(chain.command.some((token) => token.endsWith("room-promote-cli.ts"))).toBe(true);
+    const chainDir = chain.command[chain.command.indexOf("--out-dir") + 1] as string;
+    const planFile = layout.outputs.find((o) => o.name === "plan")?.resolvedPath as string;
+    expect(chainDir.startsWith(runDir)).toBe(true);
+    expect(planFile.startsWith(runDir)).toBe(true);
+    expect(planFile.startsWith(`${chainDir}/`)).toBe(false);
     expect(layout.params.some((p) => p.dest === "move_chair-relative_a")).toBe(true);
     expect(layout.params.some((p) => p.dest === "supportSuggestion")).toBe(false);
     const plan = planOf(graph);

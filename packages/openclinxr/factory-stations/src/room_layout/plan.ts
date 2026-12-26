@@ -23,12 +23,12 @@
 import {
   ROOM_AREA_TABLE,
   ROOM_TYPE_MAX_STANDARD_INDEX,
+  type RoomAreaSourceRow,
+  roomAreaRowFor,
+  roomTypeForEnvironment,
   STANDARD_ROOM_SIZES,
   WORKING_SPACE_METRES,
   WORKING_SPACE_TABLE,
-  roomAreaRowFor,
-  roomTypeForEnvironment,
-  type RoomAreaSourceRow,
   type WorkingSpaceSourceRow,
 } from "./working-space.js";
 
@@ -97,7 +97,8 @@ export type RoomLayoutContentsEntry = {
   itemId: string;
   name: string;
   kind: string;
-  status: "placed" | "missing" | "wall-fixture";
+  /** "no-space": the case names it and its size is known, but no free place was found. */
+  status: "placed" | "missing" | "no-space" | "wall-fixture";
   note: string;
   actorId?: string;
   equipmentId?: string;
@@ -278,6 +279,11 @@ function wallWord(strip: RoomLayoutRect, widthM: number, depthM: number): string
   return "nearest";
 }
 
+/** The strips beside a bed are where clinicians and the learner work, so standing there is not a clash. */
+function isStaffStandingSpace(standing: RoomLayoutItemKind, owner: RoomLayoutItemKind, strip: RoomLayoutStrip): boolean {
+  return (standing === "person" || standing === "learner") && owner === "support" && strip.role === "side";
+}
+
 /** Grid route from just inside the door to the learner, needing a learner-path-wide corridor. */
 function learnerPathExists(plan: RoomLayoutPlan): boolean {
   const learner = plan.items.find((item) => item.kind === "learner");
@@ -300,9 +306,6 @@ function learnerPathExists(plan: RoomLayoutPlan): boolean {
     Math.min(cols - 1, Math.max(0, Math.floor(learner.centre.x / cell))),
     Math.min(rows - 1, Math.max(0, Math.floor(learner.centre.z / cell))),
   ];
-  if (blocked(target[0] * cell + cell / 2, target[1] * cell + cell / 2)) {
-    // The learner's own footprint blocks its centre cell by construction; allow the target cell itself.
-  }
   const key = (c: number, r: number): string => `${c},${r}`;
   const seen = new Set<string>([key(start[0], start[1])]);
   const queue: Array<[number, number]> = [start];
@@ -377,11 +380,8 @@ export function checkRoomLayoutPlan(plan: RoomLayoutPlan): string[] {
     }
     for (const other of items) {
       if (other === item) continue;
-      // A standing clinician or the learner belongs IN the bed's side working space — that strip
-      // is their working space, so standing there is not a problem. Every other footprint in
-      // someone else's working space is.
-      if ((item.kind === "person" || item.kind === "learner") && other.kind === "support") continue;
       for (const strip of other.workingSpaces) {
+        if (isStaffStandingSpace(item.kind, other.kind, strip)) continue;
         if (rectsOverlap(r, strip.rect)) {
           problems.push(`${item.name} stands in ${strip.label.toLowerCase()} for ${other.name}.`);
         }
@@ -466,7 +466,7 @@ export function planRoomLayout(input: RoomLayoutCaseInput): RoomLayoutPlan {
       rotationDeg,
       anchor: {
         x: M.headAccessM + ext.w / 2,
-        z: M.wallFixtureDepthM + M.bedSideAccessM + ext.d / 2,
+        z: M.bedSideAccessM + ext.d / 2,
       },
       priority: actor.role === "patient" ? 0 : 1,
     });
@@ -477,9 +477,14 @@ export function planRoomLayout(input: RoomLayoutCaseInput): RoomLayoutPlan {
   for (const actor of input.actors) {
     const display = actorName(actor);
     const placement = actor.placement?.supportSurface;
+    const suggestion = placement === undefined && actor.role === "patient" ? input.supportSuggestion : undefined;
+    const suggestionNote =
+      input.supportSuggestionSource === "ai"
+        ? "Not named in your case — suggested by the AI draft for your review."
+        : "Not named in your case — suggested in the recipe list for your review.";
     if (placement === "bed" || placement === "stretcher" || placement === "exam_table") {
       supportWanted(actor, placement, `Named in your case: ${display} rests on a ${placement.replace("_", " ")}.`, placement);
-    } else if (placement === "chair") {
+    } else if (placement === "chair" || suggestion === "chair") {
       const size = input.sizes["chair"];
       const itemId = `chair-${actor.actorId}`;
       const name = `Chair — ${display}`;
@@ -489,7 +494,7 @@ export function planRoomLayout(input: RoomLayoutCaseInput): RoomLayoutPlan {
           name,
           kind: "chair",
           status: "missing",
-          note: `The case seats ${display} on a chair, but no measured chair size was supplied — it is not placed.`,
+          note: `${display} is planned on a chair, but no measured chair size was supplied — it is not placed.`,
           actorId: actor.actorId,
         });
       } else {
@@ -505,7 +510,7 @@ export function planRoomLayout(input: RoomLayoutCaseInput): RoomLayoutPlan {
           anchor: { x: 1.2, z: 1.2 },
           priority: 2,
         });
-        contents.push({ itemId, name, kind: "chair", status: "placed", note: `Named in your case: ${display} sits on a chair.`, actorId: actor.actorId });
+        contents.push({ itemId, name, kind: "chair", status: "placed", note: suggestion === "chair" ? suggestionNote : `Named in your case: ${display} sits on a chair.`, actorId: actor.actorId });
       }
     } else if (placement === "none") {
       const measured = input.sizes[`person-${actor.actorId}`];
@@ -524,19 +529,9 @@ export function planRoomLayout(input: RoomLayoutCaseInput): RoomLayoutPlan {
         priority: 4,
       });
       contents.push({ itemId, name: display, kind: "person", status: "placed", note: `Named in your case: ${display} stands.`, actorId: actor.actorId });
-    } else if (actor.role === "patient" && input.supportSuggestion !== undefined && input.supportSuggestion !== "none") {
-      const ok = supportWanted(
-        actor,
-        input.supportSuggestion,
-        input.supportSuggestionSource === "ai"
-          ? "Not named in your case — suggested by the AI draft for your review."
-          : "Not named in your case — suggested in the recipe list for your review.",
-        input.supportSuggestion,
-      );
-      if (!ok) {
-        // supportWanted already recorded a missing entry with the size note.
-      }
-    } else if (actor.role === "patient" && input.supportSuggestion === "none") {
+    } else if (suggestion !== undefined && suggestion !== "none") {
+      supportWanted(actor, suggestion, suggestionNote, suggestion);
+    } else if (suggestion === "none") {
       const itemId = `person-${actor.actorId}`;
       wanted.push({
         itemId,
@@ -722,14 +717,11 @@ export function planRoomLayout(input: RoomLayoutCaseInput): RoomLayoutPlan {
           if ((w.kind === "person" || w.kind === "learner") && (p.kind === "person" || p.kind === "learner")) {
             if (Math.hypot(centre.x - p.centre.x, centre.z - p.centre.z) < M.standingSpacingM) return true;
           }
-          const workerInSupportStrip =
-            (w.kind === "person" || w.kind === "learner") && p.kind === "support";
-          const stripClash =
-            !workerInSupportStrip && p.workingSpaces.some((s) => rectsOverlap(rect, s.rect, 0.01));
+          // Same tolerance as checkRoomLayoutPlan, so an automatic place never fails the check.
           return (
-            rectsOverlap(rect, pr, 0.02) ||
-            stripClash ||
-            strips.some((s) => rectsOverlap(pr, s.rect, 0.01))
+            rectsOverlap(rect, pr) ||
+            p.workingSpaces.some((s) => !isStaffStandingSpace(w.kind, p.kind, s) && rectsOverlap(rect, s.rect)) ||
+            strips.some((s) => !isStaffStandingSpace(p.kind, w.kind, s) && rectsOverlap(pr, s.rect))
           );
         });
         if (clash) continue;
@@ -776,7 +768,7 @@ export function planRoomLayout(input: RoomLayoutCaseInput): RoomLayoutPlan {
   for (const w of unplaced) {
     const entry = contents.find((c) => c.itemId === w.itemId);
     if (entry !== undefined) {
-      entry.status = "missing";
+      entry.status = "no-space";
       entry.note = `No place fits ${w.name} with its working space clear, even in the largest ${areaRow.label}. It is not placed.`;
     }
   }
@@ -819,36 +811,38 @@ export function planRoomLayout(input: RoomLayoutCaseInput): RoomLayoutPlan {
   }
   const chosenSize = STANDARD_ROOM_SIZES[standardIndex] as { widthM: number; depthM: number };
 
-  // Door on the south wall, searched east to west for a clear swing.
-  let hingeX = round3(chosenSize.widthM - M.doorWidthM);
+  // Door on the south wall, searched east to west: first a place with the swing and the space inside
+  // the door clear, else one with a clear swing.
+  const doorSwingRect = (x: number): RoomLayoutRect => ({ x, z: round3(chosenSize.depthM - M.doorWidthM), w: M.doorWidthM, d: M.doorWidthM });
+  const doorManoeuvreRect = (x: number): RoomLayoutRect => ({
+    x,
+    z: round3(Math.max(0, chosenSize.depthM - M.turningDiameterM)),
+    w: round3(M.doorWidthM + M.doorLatchBeyondM),
+    d: round3(Math.min(M.turningDiameterM, chosenSize.depthM)),
+  });
+  const isClear = (rect: RoomLayoutRect): boolean =>
+    placed.every((p) => !rectsOverlap(footprintRect(p.centre, p.localW, p.localD, p.rotationDeg), rect));
   const doorCandidates: number[] = [];
   for (let x = chosenSize.widthM - M.doorWidthM; x >= 0.3 - 1e-9; x -= 0.3) doorCandidates.push(round3(x));
-  for (const cand of doorCandidates) {
-    const swing: RoomLayoutRect = { x: cand, z: chosenSize.depthM - M.doorWidthM, w: M.doorWidthM, d: M.doorWidthM };
-    const clear = placed.every((p) => !rectsOverlap(footprintRect(p.centre, p.localW, p.localD, p.rotationDeg), swing));
-    if (clear) {
-      hingeX = cand;
-      break;
-    }
-  }
+  const hingeX =
+    doorCandidates.find((x) => isClear(doorSwingRect(x)) && isClear(doorManoeuvreRect(x))) ??
+    doorCandidates.find((x) => isClear(doorSwingRect(x))) ??
+    round3(chosenSize.widthM - M.doorWidthM);
   const door = {
     wall: "south" as const,
     widthM: M.doorWidthM,
     hingeX,
-    swingRect: { x: hingeX, z: round3(chosenSize.depthM - M.doorWidthM), w: M.doorWidthM, d: M.doorWidthM },
-    manoeuvreRect: {
-      x: hingeX,
-      z: round3(Math.max(0, chosenSize.depthM - M.turningDiameterM)),
-      w: round3(M.doorWidthM + M.doorLatchBeyondM),
-      d: round3(Math.min(M.turningDiameterM, chosenSize.depthM)),
-    },
+    swingRect: doorSwingRect(hingeX),
+    manoeuvreRect: doorManoeuvreRect(hingeX),
   };
 
   const wallFixtures: RoomLayoutPlan["room"]["wallFixtures"] = [];
   const supportItem = placed.find((p) => p.kind === "support");
   if (supportItem !== undefined) {
     const r = footprintRect(supportItem.centre, supportItem.localW, supportItem.localD, supportItem.rotationDeg);
-    wallFixtures.push({ name: "Medical services panel", wall: "north", fromM: round3(Math.max(0, r.x - M.headAccessM)), lengthM: round3(r.w + M.headAccessM) });
+    // The head end is the bed's west end (deriveWorkingSpaces), so the panel is on the west wall, centred on the bed.
+    const fromM = round3(Math.max(0, r.z - 0.3));
+    wallFixtures.push({ name: "Medical services panel", wall: "west", fromM, lengthM: round3(r.z + r.d + 0.3 - fromM) });
   }
   if (input.equipment.some((e) => e.trim() === "wall-clock")) {
     wallFixtures.push({ name: "Wall clock", wall: "north", fromM: round3(Math.max(0, chosenSize.widthM - 0.7)), lengthM: 0.4 });

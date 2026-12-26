@@ -141,6 +141,75 @@ describe("planRoomLayout", () => {
     expect(plan.problems[0]).toBe(plan.refusal);
   });
 
+  it("things the case names but the room cannot hold are listed as no-space, not as missing information", () => {
+    const actors: RoomLayoutCaseInput["actors"] = Array.from({ length: 14 }, (_unused, i) => ({
+      actorId: `relative_${i}`,
+      role: "family",
+      displayName: `Relative ${i}`,
+      placement: { supportSurface: "chair" },
+    }));
+    const plan = planRoomLayout(baseInput({ actors }));
+    expect(plan.contents.some((c) => c.status === "no-space")).toBe(true);
+    expect(plan.contents.some((c) => c.status === "missing")).toBe(false);
+  });
+
+  it("automatic places pass the checker for every support, room type and a full equipment list", () => {
+    for (const supportSurface of ["bed", "stretcher", "exam_table", "chair"]) {
+      for (const environmentId of ["ob_triage_room_v1", "surgical_ward_room_v1"]) {
+        for (let seed = 1; seed <= 5; seed += 1) {
+          const plan = planRoomLayout(
+            baseInput({
+              seed,
+              environmentId,
+              actors: [
+                { actorId: "patient_a", role: "patient", displayName: "Test Patient", placement: { supportSurface } },
+                { actorId: "relative_a", role: "family", displayName: "Test Relative", placement: { supportSurface: "chair" } },
+                { actorId: "nurse_a", role: "nurse", displayName: "Test Nurse", placement: { supportSurface: "none" } },
+              ],
+              equipment: ["bedside-monitor", "ecg-cart", "iv-pole"],
+            }),
+          );
+          const clashes = plan.problems.filter((p) => / overlap | stands in | too close | sticks out | reaches past /.test(p));
+          expect(clashes, `${supportSurface} ${environmentId} seed ${seed}`).toEqual([]);
+        }
+      }
+    }
+  });
+
+  it("the learner may stand beside the bed but not at its foot", () => {
+    const plan = planRoomLayout(baseInput());
+    const bed = plan.items.find((i) => i.kind === "support") as (typeof plan.items)[number];
+    const foot = bed.workingSpaces.find((s) => s.role === "foot")?.rect as { x: number; z: number; w: number; d: number };
+    const moved = planRoomLayout(
+      baseInput({ moves: { learner: { x: foot.x + foot.w / 2, z: foot.z + foot.d / 2, rotationDeg: 0 } } }),
+    );
+    expect(plan.problems).toEqual([]);
+    expect(moved.problems.some((p) => p.includes("Learner stands in clear space at the foot"))).toBe(true);
+  });
+
+  it("the services panel is on the wall at the head of the bed", () => {
+    const plan = planRoomLayout(baseInput());
+    const bed = plan.items.find((i) => i.kind === "support") as (typeof plan.items)[number];
+    const panel = plan.room.wallFixtures.find((f) => f.name === "Medical services panel");
+    const head = bed.workingSpaces.find((s) => s.role === "head")?.rect;
+    expect(panel?.wall).toBe("west");
+    expect(head?.x).toBeCloseTo(0, 3);
+    expect(panel?.fromM).toBeLessThan(bed.centre.z);
+    expect((panel?.fromM ?? 0) + (panel?.lengthM ?? 0)).toBeGreaterThan(bed.centre.z);
+  });
+
+  it("a suggested chair for the patient is planned as a chair, not as a bed", () => {
+    const plan = planRoomLayout(
+      baseInput({
+        actors: [{ actorId: "patient_a", role: "patient", displayName: "Test Patient" }],
+        supportSuggestion: "chair",
+        supportSuggestionSource: "ai",
+      }),
+    );
+    expect(plan.items.find((i) => i.actorId === "patient_a")?.kind).toBe("chair");
+    expect(plan.contents.find((c) => c.actorId === "patient_a")?.note).toContain("AI draft");
+  });
+
   it("a faculty move is kept after re-planning (recompile)", () => {
     const first = planRoomLayout(baseInput());
     const chair = first.items.find((i) => i.kind === "chair") as (typeof first.items)[number];

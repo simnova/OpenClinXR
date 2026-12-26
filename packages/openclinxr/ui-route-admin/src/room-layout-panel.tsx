@@ -13,8 +13,8 @@ import type { RecipeNode } from "@openclinxr/factory-station-core/recipe-graph";
 import {
   checkRoomLayoutPlan,
   deriveWorkingSpaces,
-  type RoomLayoutPlan,
   type RoomLayoutPlacedItem,
+  type RoomLayoutPlan,
 } from "@openclinxr/factory-stations/room-layout";
 import { Button, Select, Tag, Typography } from "antd";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -74,14 +74,17 @@ export function RoomLayoutPanel({
   const [items, setItems] = useState<RoomLayoutPlacedItem[]>(serverPlan.items);
   const [selectedId, setSelectedId] = useState<string | undefined>(serverPlan.items[0]?.itemId);
   const [localProblems, setLocalProblems] = useState<string[] | undefined>(undefined);
-  const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const saveTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const svgRef = useRef<SVGSVGElement | null>(null);
-  const dragRef = useRef<{ itemId: string; dx: number; dz: number } | undefined>(undefined);
+  const dragRef = useRef<{ itemId: string; dx: number; dz: number; latest?: RoomLayoutPlacedItem | undefined } | undefined>(undefined);
 
+  // The checklist parses the plan again on every render, so compare the contents: only a changed
+  // server plan may replace what faculty just moved.
+  const serverItemsKey = JSON.stringify(serverPlan.items);
   useEffect(() => {
-    setItems(serverPlan.items);
+    setItems(JSON.parse(serverItemsKey) as RoomLayoutPlacedItem[]);
     setLocalProblems(undefined);
-  }, [serverPlan.items]);
+  }, [serverItemsKey]);
 
   const plan = useMemo<RoomLayoutPlan>(() => ({ ...serverPlan, items }), [serverPlan, items]);
   const problems = localProblems ?? plan.problems;
@@ -92,10 +95,13 @@ export function RoomLayoutPanel({
 
   const saveItem = useCallback(
     (item: RoomLayoutPlacedItem): void => {
-      if (saveTimer.current !== undefined) clearTimeout(saveTimer.current);
-      saveTimer.current = setTimeout(() => {
-        onMove(item.itemId, `${round2(item.centre.x)},${round2(item.centre.z)},${item.rotationDeg}`);
-      }, 250);
+      clearTimeout(saveTimers.current.get(item.itemId));
+      saveTimers.current.set(
+        item.itemId,
+        setTimeout(() => {
+          onMove(item.itemId, `${round2(item.centre.x)},${round2(item.centre.z)},${item.rotationDeg}`);
+        }, 250),
+      );
     },
     [onMove],
   );
@@ -241,14 +247,12 @@ export function RoomLayoutPanel({
           if (drag === undefined) return;
           const point = planPointFromEvent(event);
           if (point === undefined) return;
-          applyLocal(drag.itemId, { x: point.x - drag.dx, z: point.z - drag.dz }, items.find((i) => i.itemId === drag.itemId)?.rotationDeg ?? 0);
+          drag.latest = applyLocal(drag.itemId, { x: point.x - drag.dx, z: point.z - drag.dz }, items.find((i) => i.itemId === drag.itemId)?.rotationDeg ?? 0);
         }}
         onPointerUp={() => {
           const drag = dragRef.current;
           dragRef.current = undefined;
-          if (drag === undefined) return;
-          const item = items.find((i) => i.itemId === drag.itemId);
-          if (item !== undefined) saveItem(item);
+          if (drag?.latest !== undefined) saveItem(drag.latest);
         }}
       >
         {/* metre grid */}
@@ -292,17 +296,38 @@ export function RoomLayoutPanel({
         <text x={hingeSvgX + door.widthM / 2} y={bottomSvgY + 0.32} fontSize={0.17} textAnchor="middle" fill="#92400e">
           door
         </text>
-        {/* wall fixtures along the north wall */}
-        {plan.room.wallFixtures.map((fixture) => (
-          <g key={`${fixture.name}-${fixture.fromM}`}>
-            <rect x={OX + fixture.fromM} y={OY} width={fixture.lengthM} height={0.25} fill="#fde68a" stroke="#d97706" strokeWidth={0.02}>
-              <title>{fixture.name}</title>
-            </rect>
-            <text x={OX + fixture.fromM + fixture.lengthM / 2} y={OY + 0.18} fontSize={0.13} textAnchor="middle" fill="#92400e">
-              {fixture.name}
-            </text>
-          </g>
-        ))}
+        {/* wall fixtures: the services panel on the west (bed head) wall, a clock on the north wall */}
+        {plan.room.wallFixtures.map((fixture) => {
+          const west = fixture.wall === "west";
+          const middle = fixture.fromM + fixture.lengthM / 2;
+          const x = OX + (west ? 0.17 : middle);
+          const y = OY + (west ? middle : 0.18);
+          return (
+            <g key={`${fixture.name}-${fixture.fromM}`}>
+              <rect
+                x={west ? OX : OX + fixture.fromM}
+                y={west ? OY + fixture.fromM : OY}
+                width={west ? 0.25 : fixture.lengthM}
+                height={west ? fixture.lengthM : 0.25}
+                fill="#fde68a"
+                stroke="#d97706"
+                strokeWidth={0.02}
+              >
+                <title>{fixture.name}</title>
+              </rect>
+              <text
+                x={x}
+                y={y}
+                fontSize={Math.min(0.13, fixture.lengthM / (fixture.name.length * 0.6))}
+                textAnchor="middle"
+                fill="#92400e"
+                {...(west ? { transform: `rotate(-90 ${x} ${y})` } : {})}
+              >
+                {fixture.name}
+              </text>
+            </g>
+          );
+        })}
         {/* items */}
         {plan.items.map((item) => {
           const rect = {
@@ -311,7 +336,8 @@ export function RoomLayoutPanel({
           };
           const isSelected = item.itemId === selectedId;
           const front = frontVector(item.rotationDeg);
-          const frontLen = Math.min(item.footprint.w, item.footprint.d) / 2;
+          const frontLen = (front.x === 0 ? item.footprint.d : item.footprint.w) / 2;
+          const label = item.kind === "support" || item.kind === "chair" ? (item.name.split(" — ")[0] ?? item.name) : item.name;
           return (
             // biome-ignore lint/a11y/useSemanticElements: an SVG <g> cannot be a <button>; role+tabIndex+keys give the same keyboard contract.
             <g
@@ -342,8 +368,8 @@ export function RoomLayoutPanel({
                 <title>{`${item.name} — ${item.footprint.w.toFixed(2)} × ${item.footprint.d.toFixed(2)} m. ${item.sizeSource}`}</title>
               </rect>
               <line
-                x1={OX + item.centre.x}
-                y1={OY + item.centre.z}
+                x1={OX + item.centre.x + front.x * frontLen * 0.72}
+                y1={OY + item.centre.z + front.z * frontLen * 0.72}
                 x2={OX + item.centre.x + front.x * frontLen}
                 y2={OY + item.centre.z + front.z * frontLen}
                 stroke="#111827"
@@ -352,13 +378,13 @@ export function RoomLayoutPanel({
               <text
                 x={OX + item.centre.x}
                 y={OY + item.centre.z + 0.06}
-                fontSize={Math.min(0.16, Math.max(0.1, item.footprint.w * 0.32))}
+                fontSize={Math.min(0.16, (item.footprint.w * 0.92) / (label.length * 0.62))}
                 fontWeight={600}
                 textAnchor="middle"
                 fill="#111827"
                 style={{ pointerEvents: "none" }}
               >
-                {item.kind === "support" || item.kind === "chair" ? (item.name.split(" — ")[0] ?? item.name) : item.name}
+                {label}
               </text>
             </g>
           );
@@ -368,16 +394,23 @@ export function RoomLayoutPanel({
           {`${W.toFixed(1)} m`}
         </text>
         <text
-          x={OX - 0.18}
+          x={OX + W + 0.27}
           y={OY + D / 2}
           fontSize={0.2}
           textAnchor="middle"
           fill="#374151"
-          transform={`rotate(-90 ${OX - 0.18} ${OY + D / 2})`}
+          transform={`rotate(-90 ${OX + W + 0.27} ${OY + D / 2})`}
         >
           {`${D.toFixed(1)} m`}
         </text>
-        <text x={OX + W / 2} y={OY - 0.18} fontSize={0.17} textAnchor="middle" fill="#6b7280">
+        <text
+          x={OX - 0.16}
+          y={OY + D / 2}
+          fontSize={0.17}
+          textAnchor="middle"
+          fill="#6b7280"
+          transform={`rotate(-90 ${OX - 0.16} ${OY + D / 2})`}
+        >
           head wall
         </text>
       </svg>
@@ -441,20 +474,26 @@ export function RoomLayoutPanel({
         </div>
       ) : null}
 
-      {plan.contents.some((c) => c.status === "missing") ? (
-        <div style={{ marginTop: 10 }}>
-          <Typography.Text strong>Missing — not named in your case</Typography.Text>
-          <ul aria-label="Missing items" style={{ margin: "4px 0", paddingLeft: 18 }}>
-            {plan.contents
-              .filter((c) => c.status === "missing")
-              .map((entry) => (
+      {(
+        [
+          ["no-space", "No room for these"],
+          ["missing", "Not in the plan — information missing"],
+        ] as const
+      ).map(([status, heading]) => {
+        const entries = plan.contents.filter((c) => c.status === status);
+        return entries.length > 0 ? (
+          <div key={status} style={{ marginTop: 10 }}>
+            <Typography.Text strong>{heading}</Typography.Text>
+            <ul aria-label={heading} style={{ margin: "4px 0", paddingLeft: 18 }}>
+              {entries.map((entry) => (
                 <li key={entry.itemId}>
-                  <Typography.Text>{`${entry.name}: ${entry.note}`}</Typography.Text>
+                  <Typography.Text>{status === "no-space" ? entry.name : `${entry.name}: ${entry.note}`}</Typography.Text>
                 </li>
               ))}
-          </ul>
-        </div>
-      ) : null}
+            </ul>
+          </div>
+        ) : null;
+      })}
 
       <div style={{ marginTop: 10 }}>
         <Typography.Text strong>The learner must</Typography.Text>
