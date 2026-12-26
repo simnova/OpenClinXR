@@ -132,6 +132,9 @@ LYING_CLEARANCE_BACK_M = 0.003
 DRAPE_SECTORS = 72
 DRAPE_Y_STEP_M = 0.01
 # K6: the skirt hem sits this far below the knee joint (lowerleg01).
+# DR1 picture rounds measured: 30 mm below the knee (v14) had the
+# best foot picture of the set; 180 mm (mid-shin, v16) added pooling
+# cloth between the legs without covering the valley. Kept at 30 mm.
 HEM_BELOW_KNEE_M = 0.03
 # K6: centreline panel sag into the inter-leg valley (see run()).
 # Try 2 (measured on the recipe woman in the browser foot view: thigh skin
@@ -1015,6 +1018,15 @@ def run(a) -> dict:
     # of ending at one ring.
     neck_band = (top_pos[:, 1] <= neck_y + 0.02) & (top_pos[:, 1] >= neck_y - 0.05) & (arm_w_pin < 0.5)
     pins += [int(v) for v in np.flatnonzero(neck_band)]
+    # Back waist tie band (hospital gowns tie at the back waist): pin the
+    # top piece's back-half verts in a 100 mm band above the cut. Without
+    # an anchor the whole tube slowly slides/rotates down the legs in
+    # the sim -- front panel into the inter-leg valley (skin exposed up
+    # the valley in the foot view) and back cloth pooling between the
+    # legs. The tie band is where a real gown is held.
+    tie_band = (top_pos[:, 1] >= cut_y - 0.01) & (top_pos[:, 1] <= cut_y + 0.09) \
+        & (top_pos[:, 2] < axis_xz[1] - 0.02) & (arm_w_pin < 0.5)
+    pins += [int(v) for v in np.flatnonzero(tie_band)]
     for side in ("L", "R"):
         sj = joint_pos.get(f"upperarm01.{side}")
         if sj is not None:

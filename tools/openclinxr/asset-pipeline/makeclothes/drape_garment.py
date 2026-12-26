@@ -754,7 +754,7 @@ def drape_glb(*, glb, out, garment_mesh, pose="lying", fabric="cotton_gown",
 
     # Support plane in the posed frame; body planted onto it.
     gap = collision_distance_m
-    # Lying plant gap 20 mm: the cloth channel between back and mattress must
+    # Lying plant gap 16 mm: the cloth channel between back and mattress must
     # fit the collision distance to body AND to plane plus fold room. At
     # 8 mm three back-panel verts tunneled through the plane (dress probe);
     # at 14 mm the gown back panel wedged in the channel and stretched
@@ -763,11 +763,17 @@ def drape_glb(*, glb, out, garment_mesh, pose="lying", fabric="cotton_gown",
     # the legs as a visible bunch in the foot view (50 verts) -- 20 mm is
     # the measured middle: fold room without a pooling channel. The
     # product garment-support lift flattens this back panel onto the deck
-    # in the browser, where it is hidden under the body. (At 17 mm the
-    # sim-frame bunch count rose to 112 verts -- narrower is not
-    # monotonically better; the back-excess fix is directional pattern
-    # inflation in the caller, not a narrower channel.)
-    plant = (0.020 if pose == "lying" else 0.0) if plant_gap_m is None else plant_gap_m
+    # in the browser, where it is hidden under the body. At 20 mm the
+    # browser foot view showed flat cloth shards on the mattress between
+    # the legs: the product plants the back only a few mm above the deck
+    # (measured deckTop 0.55 m, back skin ~0.56-0.58 m in the stance
+    # probe), so sim cloth resting 5-20 mm above the plane arrives below
+    # deck and the product garment lift flattens it into patches. At
+    # 12 mm the recipe woman's drape stretched p99 1.28x (refused,
+    # limit 1.25x); 16 mm keeps 6 mm of fold room over the two 5 mm
+    # collision distances while staying closer to the product plant
+    # than the earlier 20 mm.
+    plant = (0.016 if pose == "lying" else 0.0) if plant_gap_m is None else plant_gap_m
     body_min_y = float(body_posed[:, 1].min())
     plane_y_bodyframe = body_min_y - plant
     support_info = None
@@ -859,6 +865,22 @@ def drape_glb(*, glb, out, garment_mesh, pose="lying", fabric="cotton_gown",
     ckpt = sim[ckpt_key].astype(float) if ckpt_key in sim.files else final_sim
     if len(final_sim) != len(cloth_sim):
         refuse(f"sim returned {len(final_sim)} cloth verts for {len(cloth_sim)} input verts; refusing")
+
+    # Boundary-loop smoothing (2 passes, neighbour-mean blend 0.5): the
+    # sim hem rim carries neighbour-scale zigzag (measured median
+    # 1.3 mm, max 7.3 mm on F41) which the product's leg plant amplifies
+    # into fringe teeth in the browser foot view. Only boundary verts
+    # move, only toward their along-loop neighbours -- cloth folds
+    # (wavelength >> one edge) are untouched.
+    _loops = boundary_loops(cloth_tris)
+    _bnd_move = 0.0
+    for _lp in _loops:
+        _P = final_sim[_lp].copy()
+        for _ in range(2):
+            _mid = 0.5 * (np.roll(_P, 1, axis=0) + np.roll(_P, -1, axis=0))
+            _P = _P + 0.5 * (_mid - _P)
+        _bnd_move = max(_bnd_move, float(np.linalg.norm(_P - final_sim[_lp], axis=1).max()) if len(_lp) else 0.0)
+        final_sim[_lp] = _P
 
     # Checks on the settled cloth (posed body frame = sim frame - dy).
     final_posed = final_sim - np.array([0.0, dy, 0.0])
@@ -995,6 +1017,7 @@ def drape_glb(*, glb, out, garment_mesh, pose="lying", fabric="cotton_gown",
             "crossingZonesAtStart": _start_zones,
             "minDistanceToBodyFinalMm": round(min_dist_final * 1000, 2),
             "breathingProbeCrossings3mm": probe_cross,
+            "boundarySmoothMaxMoveMm": round(_bnd_move * 1000, 2),
             "roundTripMm": {"median": round(rt_med, 3), "p95": round(rt_p95, 3), "max": round(rt_max, 3)},
             "bindReproductionMaxMm": round(bind_err * 1000, 3),
             "colliderDecimationRatio": float(sim["collider_ratio"]) if "collider_ratio" in sim.files else None,
