@@ -464,7 +464,7 @@ class HemBottomTest(unittest.TestCase):
 
 class SkirtHemClipTest(unittest.TestCase):
     """DR2 C: the skirt hem is asymmetric -- front at mid-shin, back
-    tucked 30 mm below the knee -- clipped on one linear (y, z) plane.
+    higher, at the hip -- clipped on one linear (y, z) plane.
     Every kept vertex sits on or above its directional hem plane, and
     the hem edge reaches both targets at the pattern radius."""
 

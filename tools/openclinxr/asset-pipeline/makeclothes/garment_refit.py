@@ -626,6 +626,16 @@ def is_draped_mesh(mesh) -> bool:
     return isinstance(ex, dict) and isinstance(ex.get("drape"), dict)
 
 
+def draped_pose_name(mesh) -> str:
+    """The pose drape_garment.py recorded. A missing pose refuses: guessing standing
+    hides skin that shows when the patient lies down."""
+    pose = mesh["extras"]["drape"].get("pose")
+    name = pose.get("pose") if isinstance(pose, dict) else None
+    if not name:
+        raise SystemExit(f"draped garment {mesh.get('name')!r} does not record the pose it was draped in; drape it again")
+    return name
+
+
 def gown_hide_allowed(tri_seg, kinds, draped):
     """Skin segments a gown coverage hide may touch, per triangle.
 
@@ -1575,9 +1585,7 @@ def run(a) -> dict:
         torso_leg = gown_hide_allowed(tri_seg, kinds, draped=False)
         show, gown_hidden = hide_covered_skin(show, cents, tri_n, cloth_p, cloth_t, torso_leg)
     for m in draped_meshes:
-        drape_info = (m.get("extras") or {}).get("drape") or {}
-        pose_info = drape_info.get("pose") if isinstance(drape_info.get("pose"), dict) else {}
-        pose_name = pose_info.get("pose") or "standing"
+        pose_name = draped_pose_name(m)
         import drape_garment as _dg  # lazy: drape_garment imports this module
         _mats = _dg.compute_pose(doc, bytes(out), pose_name,
                                  _dg.DEFAULT_POSE_SOURCE)["skin_mats"]
