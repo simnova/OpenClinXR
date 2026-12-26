@@ -117,6 +117,11 @@ const DRAFT_ALLOWLIST: Array<{
   { stepId: "room_chain", param: "seed", caseField: "seed", numeric: { min: 0, max: 999_999 } },
   { stepId: "room_chain", param: "lightingMood", caseField: "lightingMood" },
   { stepId: "room_chain", param: "finishPreset", caseField: "finishPreset" },
+  // LAY1: when the case names no support for the patient, the draft may
+  // suggest one (the planner never invents it; the pick is labelled as an
+  // AI suggestion for review). The param exists on the room_layout node
+  // only in that case, so this entry is open only then.
+  { stepId: "room_layout", param: "supportSuggestion", caseField: "supportSuggestion" },
 ];
 
 /** Injectable garment reality for tests; the defaults read the provider cache. */
@@ -711,7 +716,8 @@ export const DRAFT_SYSTEM_PROMPT = [
   "Choose only from the candidates listed, using each candidate's exact targetId, stepId, param and one of its choices (or a number inside its numeric range).",
   "Do not derive skin tone, build, or hair colour or style from the illness or the role; vary them by the seed (the facts given), not by the diagnosis or the job.",
   "Return only JSON of the form {\"picks\":[{\"targetId\":\"...\",\"stepId\":\"...\",\"param\":\"...\",\"value\":...}]} matching the schema. No other keys, no prose.",
-  "Never choose age, sex, a name, anatomy, signs of illness, findings, equipment, spoken text, a file path or a command — those params are never listed.",
+  "Never choose age, sex, a name, anatomy, signs of illness, findings, spoken text, a file path or a command — those params are never listed.",
+  "supportSuggestion, when listed, is where the patient rests; choose one of its choices as a suggestion for review.",
 ].join("\n");
 
 function thinkingFields(provider: DraftProvider): Record<string, unknown> {

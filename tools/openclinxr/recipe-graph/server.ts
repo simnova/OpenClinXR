@@ -209,7 +209,7 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
       });
     }
     const environment: Record<string, unknown> = {};
-    const roomNode = graph.nodes.find((n) => n.family === "room");
+    const roomNode = graph.nodes.find((n) => n.stepId === "room_chain") ?? graph.nodes.find((n) => n.family === "room");
     if (roomNode !== undefined) {
       for (const p of roomNode.params) {
         if (p.origin === "case" && p.value !== null && p.value !== undefined && p.value !== "") {

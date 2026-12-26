@@ -271,7 +271,8 @@ export async function writeBundle(graph: RecipeGraph, record: RunRecord): Promis
       hashes,
     });
   }
-  const roomNode = graph.nodes.find((n) => n.family === "room");
+  // LAY1: the built room is room_chain's; room_layout's plan rides beside it.
+  const roomNode = graph.nodes.find((n) => n.stepId === "room_chain") ?? graph.nodes.find((n) => n.family === "room");
   let room: Record<string, unknown> = {};
   if (roomNode !== undefined) {
     const hashes: Record<string, string> = {};
@@ -280,6 +281,13 @@ export async function writeBundle(graph: RecipeGraph, record: RunRecord): Promis
       if (!output.optional && !existsSync(output.resolvedPath)) return undefined;
       const h = await hashOutputPath(output.resolvedPath);
       if (h !== undefined) hashes[output.resolvedPath] = h;
+    }
+    const layoutNode = graph.nodes.find((n) => n.stepId === "room_layout");
+    const layoutPlan = layoutNode?.outputs.find((o) => o.name === "plan")?.resolvedPath;
+    if (layoutPlan !== undefined && existsSync(layoutPlan)) {
+      room["layoutPlan"] = layoutPlan;
+      const h = await hashOutputPath(layoutPlan);
+      if (h !== undefined) hashes[layoutPlan] = h;
     }
     room = { ...room, hashes };
   }

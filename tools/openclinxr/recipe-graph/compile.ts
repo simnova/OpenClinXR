@@ -28,6 +28,7 @@ import {
   resolveHairColour,
 } from "@openclinxr/factory-stations/hair-menu";
 import { occlusionExcludesParam, roomChainRecipeFor } from "@openclinxr/factory-stations/room-chain";
+import { planRoomLayout, type RoomLayoutCaseInput } from "@openclinxr/factory-stations/room-layout";
 import { globSync } from "tinyglobby";
 import { equipmentGeneratePayloadFromSpec } from "../factory/plan-equipment-would-invoke.js";
 import { describeTool, REPO } from "./describe.js";
@@ -44,7 +45,9 @@ import { garmentRefitStep } from "./steps/garment-refit.js";
 import { GOWN_HOST_TOP_TOKEN, gownFitStep } from "./steps/gown-fit.js";
 import { humanoidLodStep } from "./steps/humanoid-lod.js";
 import { mpfbBakeStep } from "./steps/mpfb-bake.js";
+import { measureRoomLayoutSizes } from "./room-layout-measure.js";
 import { roomChainStep } from "./steps/room-chain.js";
+import { roomLayoutStep } from "./steps/room-layout.js";
 import { hairGenerateStep, strandHairStep } from "./steps/strand-hair.js";
 import { teethSwapStep } from "./steps/teeth-swap.js";
 import type {
@@ -1445,6 +1448,162 @@ function buildCatalogNode(ctx: Ctx, step: RecipeStepDef, key: CatalogNodeKey): R
 }
 
 /**
+ * LAY1: the room_layout node for a SAVED case — planned before room_chain,
+ * recorded beside it. The plan is computed here (the same pure planner the
+ * CLI tool runs) from the case contents, measured GLB sizes, any
+ * support-suggestion pick and any faculty move picks, and rides the node
+ * as the view-only `plan` param so the recipe page draws the floor plan
+ * before anything has run. Built-in (shipped) cases never get this node:
+ * their graphs, commands, stamps and rooms stay byte-identical.
+ */
+function buildRoomLayoutNode(ctx: Ctx, environmentId: string): RecipeNode {
+  const recipe = roomChainRecipeFor(environmentId);
+  if (recipe === undefined) fail(`unknown room recipe ${JSON.stringify(environmentId)}`);
+  const desc = describeTool(roomLayoutStep.tool);
+  assertBindDests(roomLayoutStep, desc);
+
+  const scenarioActors = ((ctx.scenario["actors"] as unknown[]) ?? []).filter(
+    (row): row is Record<string, unknown> => row !== null && typeof row === "object" && !Array.isArray(row),
+  );
+  const seedOverride = overrideValue(ctx.overrides, [environmentId], ["room_chain"], "seed");
+  const seed = typeof seedOverride === "number" && Number.isFinite(seedOverride) ? Math.trunc(seedOverride) : recipe.defaultSeed;
+
+  const suggestionPick = findFactoryPick(ctx.picks, ["room"], ["room_layout"], "supportSuggestion");
+  const moves: RoomLayoutCaseInput["moves"] = {};
+  for (const pick of ctx.picks) {
+    if (pick.targetId !== "room" || pick.stepId !== "room_layout" || !pick.param.startsWith("move_")) continue;
+    if (typeof pick.value !== "string") continue;
+    const parts = pick.value.split(",").map((part) => Number(part.trim()));
+    if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) continue;
+    moves[pick.param.slice("move_".length)] = { x: parts[0] as number, z: parts[1] as number, rotationDeg: parts[2] as number };
+  }
+
+  const caseInput: RoomLayoutCaseInput = {
+    scenarioId: ctx.scenarioId,
+    seed,
+    environmentId,
+    builtRoom: {
+      widthM: recipe.footprintMeters.width,
+      depthM: recipe.footprintMeters.depth,
+      ceilingHeightM: recipe.footprintMeters.ceilingHeight,
+      doorWidthM: recipe.door.widthM,
+    },
+    actors: scenarioActors.map((actor) => {
+      const placement = actor["placement"] as Record<string, unknown> | undefined;
+      return {
+        actorId: String(actor["actorId"]),
+        role: String(actor["role"] ?? ""),
+        ...(typeof actor["displayName"] === "string" ? { displayName: actor["displayName"] } : {}),
+        ...(placement !== undefined && typeof placement["supportSurface"] === "string"
+          ? { placement: { supportSurface: placement["supportSurface"] } }
+          : {}),
+      };
+    }),
+    equipment: (((ctx.scenario["equipment"] as unknown[]) ?? []).filter((v): v is string => typeof v === "string")),
+    learningObjectives: (((ctx.scenario["clinicalObjectives"] as unknown[]) ?? []).filter((v): v is string => typeof v === "string")),
+    sizes: measureRoomLayoutSizes(
+      REPO,
+      ctx.runDir,
+      scenarioActors.map((actor) => ({
+        actorId: String(actor["actorId"]),
+        stem: suppliedStemFor(ctx.scenarioId, ctx.scenario["version"], String(actor["actorId"])),
+      })),
+    ),
+    ...(typeof suggestionPick?.value === "string"
+      ? {
+          supportSuggestion: suggestionPick.value,
+          supportSuggestionSource: suggestionPick.source === "ai" ? ("ai" as const) : ("person" as const),
+        }
+      : {}),
+    moves,
+  };
+  const plan = planRoomLayout(caseInput);
+
+  const inputPath = join(ctx.runDir, "room", environmentId, "room-layout-input.json");
+  const planPath = join(ctx.runDir, "room", environmentId, "room-layout-plan.json");
+  mkdirSync(dirname(inputPath), { recursive: true });
+  writeFileSync(inputPath, `${JSON.stringify(caseInput, null, 2)}\n`);
+
+  const nodeId = `room__${environmentId}__room_layout`;
+  const toolAbs = resolve(REPO, roomLayoutStep.tool);
+  const param = (view: Partial<RecipeParamView> & Pick<RecipeParamView, "dest" | "value" | "origin">): RecipeParamView => ({
+    flags: [],
+    positional: false,
+    type: "string",
+    required: false,
+    default: null,
+    choices: null,
+    nargs: null,
+    repeatable: false,
+    help: null,
+    source: { from: "param" },
+    editable: false,
+    ...view,
+  });
+  const params: RecipeParamView[] = [
+    param({ dest: "input", flags: ["--input"], type: "path", value: inputPath, origin: "bind" }),
+    param({ dest: "out", flags: ["--out"], type: "path", value: planPath, origin: "bind", source: { from: "output", name: "plan" } }),
+    param({ dest: "seed", flags: ["--seed"], type: "integer", value: seed, origin: "bind" }),
+    param({ dest: "plan", value: JSON.stringify(plan), origin: "bind", help: "the computed room plan (view only; the CLI writes the same plan to the plan output)" }),
+  ];
+  const patientMissingSupport = scenarioActors.some(
+    (actor) => actor["role"] === "patient" && (actor["placement"] as Record<string, unknown> | undefined)?.["supportSurface"] === undefined,
+  );
+  if (patientMissingSupport) {
+    params.push(
+      param({
+        dest: "supportSuggestion",
+        choices: ["bed", "stretcher", "exam_table", "chair", "none"],
+        value: suggestionPick?.value ?? null,
+        origin: suggestionPick !== undefined ? "override" : "default",
+        editable: true,
+        help: "where the patient rests, when the case does not name it (a suggestion for review, never invented by the planner)",
+        ...(suggestionPick !== undefined
+          ? { pick: { targetId: "room", stepId: "room_layout", param: "supportSuggestion", source: suggestionPick.source, kept: suggestionPick.kept } }
+          : {}),
+      }),
+    );
+  }
+  for (const item of plan.items) {
+    const dest = `move_${item.itemId}`;
+    const pick = findFactoryPick(ctx.picks, ["room"], ["room_layout"], dest);
+    const auto = `${item.centre.x},${item.centre.z},${item.rotationDeg}`;
+    params.push(
+      param({
+        dest,
+        value: pick?.value ?? auto,
+        origin: pick !== undefined ? "override" : "bind",
+        editable: true,
+        help: "faculty move for this item: centre x,z in metres from the north-west corner, rotation degrees",
+        ...(pick !== undefined
+          ? { pick: { targetId: "room", stepId: "room_layout", param: dest, source: pick.source, kept: pick.kept } }
+          : {}),
+      }),
+    );
+  }
+
+  const node: RecipeNode = {
+    nodeId,
+    stepId: roomLayoutStep.stepId,
+    title: roomLayoutStep.title,
+    family: "room",
+    tool: roomLayoutStep.tool,
+    toolSha256: desc.toolSha256,
+    runKind: roomLayoutStep.runKind,
+    params,
+    outputs: roomLayoutStep.outputs.map((o) => ({
+      ...o,
+      resolvedPath: substituteVars(o.path, { runDir: ctx.runDir, environmentId, scenarioId: ctx.scenarioId, repo: REPO }),
+      exists: existsSync(planPath),
+    })),
+    command: ["pnpm", "exec", "tsx", toolAbs, "--input", inputPath, "--out", planPath, "--seed", String(seed)],
+    state: { kind: "cached", reason: "compiled", commandHash: "" },
+  };
+  ctx.nodes.push(node);
+  return node;
+}
+
+/**
  * The scenario-to-equipment link rule: an equipment string attaches an
  * equipment_generate node only on an exact known-subject match — the same
  * rule the factory's own equipmentGeneratePayloadFromSpec applies. Anything
@@ -1644,7 +1803,19 @@ export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptio
   // own exact-subject rule (see resolveScenarioEquipment).
   const environmentId = (scenario as Record<string, unknown>)["environment"] as { environmentId?: unknown } | undefined;
   if (typeof environmentId?.environmentId === "string" && roomChainRecipeFor(environmentId.environmentId) !== undefined) {
-    buildCatalogNode(ctx, roomChainStep, { kind: "room", environmentId: environmentId.environmentId });
+    // LAY1: a saved case plans its room first (room_layout), then builds it as
+    // today (room_chain, unchanged). Built-in cases get no layout node.
+    const layoutNode = savedMode ? buildRoomLayoutNode(ctx, environmentId.environmentId) : undefined;
+    const chainNode = buildCatalogNode(ctx, roomChainStep, { kind: "room", environmentId: environmentId.environmentId });
+    if (layoutNode !== undefined) {
+      ctx.edges.push({
+        edgeId: `${layoutNode.nodeId}::${chainNode.nodeId}::plan`,
+        from: layoutNode.nodeId,
+        fromOutput: "plan",
+        to: chainNode.nodeId,
+        toInput: "plan",
+      });
+    }
   }
   for (const m of resolveScenarioEquipment(scenario as Record<string, unknown>).matched) {
     buildCatalogNode(ctx, equipmentGenerateStep, { kind: "equipment", subjectId: m.subjectId, equipmentIndex: m.index });

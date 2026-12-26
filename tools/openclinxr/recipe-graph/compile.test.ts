@@ -547,6 +547,143 @@ describe("compileRecipeGraph on a saved case object (F1)", () => {
   });
 });
 
+describe("compileRecipeGraph room_layout (LAY1)", () => {
+  const LAY1_ID = "lay1_compile_test_v1";
+
+  function lay1Scenario(picks: Array<Record<string, unknown>> = []): Record<string, unknown> {
+    return {
+      scenarioId: LAY1_ID,
+      version: 1,
+      title: "LAY1 compile test",
+      status: "draft",
+      review: { clinical: "draft", psychometric: "draft", legal: "draft", simulationQa: "draft" },
+      clinicalObjectives: ["Assess the patient"],
+      actors: [
+        {
+          actorId: "patient_a",
+          role: "patient",
+          displayName: "Test Patient",
+          placement: { supportSurface: "bed" },
+          phenotype: { age: 41, gender_presentation: "adult_female", skin_tone: "warm_light", eye_color: "brown", hair_color: "dark_brown" },
+        },
+        {
+          actorId: "relative_a",
+          role: "family",
+          displayName: "Test Relative",
+          placement: { supportSurface: "chair" },
+          phenotype: { age: 38, gender_presentation: "female", skin_tone: "warm_light" },
+        },
+      ],
+      requiredTraceTags: [],
+      eventSchedule: [],
+      reviewRubric: [],
+      governance: {
+        scoreUseLabel: "formative_local_only",
+        syntheticCaseDisclosure: "Synthetic",
+        validationStage: "stage_0_synthetic_draft",
+        validationLimitations: ["x"],
+        requiredReviewerRoles: ["clinician"],
+        sourceIds: ["src-test"],
+        safetyCriticalTraceTags: ["t"],
+        hiddenFactPolicy: { learnerView: "redact_hidden_facts", disclosureRequiresTrigger: true },
+      },
+      environment: { environmentId: "ob_triage_room_v1", name: "OB triage", description: "Room" },
+      equipment: ["bedside-monitor"],
+      factoryRecipe: { version: 1, picks },
+    };
+  }
+
+  function planOf(graph: Awaited<ReturnType<typeof compileRecipeGraph>>): Record<string, unknown> {
+    const layout = graph.nodes.find((n) => n.stepId === "room_layout");
+    expect(layout, "room_layout node").toBeDefined();
+    return JSON.parse(String(layout!.params.find((p) => p.dest === "plan")?.value ?? "{}")) as Record<string, unknown>;
+  }
+
+  it("saved case: room_layout sits before room_chain with an edge, a measured plan and move params", { timeout: 60000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-lay1-"));
+    const graph = await compileRecipeGraph(LAY1_ID, { runDir, scenario: lay1Scenario() });
+    const layoutIdx = graph.nodes.findIndex((n) => n.stepId === "room_layout");
+    const chainIdx = graph.nodes.findIndex((n) => n.stepId === "room_chain");
+    expect(layoutIdx).toBeGreaterThan(-1);
+    expect(chainIdx).toBe(layoutIdx + 1);
+    expect(graph.edges.some((e) => e.from === graph.nodes[layoutIdx]?.nodeId && e.to === graph.nodes[chainIdx]?.nodeId)).toBe(true);
+    const layout = graph.nodes[layoutIdx]!;
+    expect(layout.command.some((token) => token.endsWith("room-layout-cli.ts"))).toBe(true);
+    expect(layout.params.some((p) => p.dest === "move_chair-relative_a")).toBe(true);
+    expect(layout.params.some((p) => p.dest === "supportSuggestion")).toBe(false);
+    const plan = planOf(graph);
+    expect(plan["status"]).toBe("planned");
+    const items = plan["items"] as Array<{ itemId: string; kind: string; sizeSource: string }>;
+    expect(items.map((i) => i.kind)).toEqual(expect.arrayContaining(["support", "chair", "equipment", "learner"]));
+    expect(items.find((i) => i.kind === "support")?.sizeSource).toContain("hospital-bed");
+  });
+
+  it("missing patient support: suggestion param offered; an AI pick is labelled suggested", { timeout: 60000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-lay1-suggest-"));
+    const scenario = lay1Scenario();
+    const actors = scenario["actors"] as Array<Record<string, unknown>>;
+    delete (actors[0] as Record<string, unknown>)["placement"];
+    const graph = await compileRecipeGraph(LAY1_ID, { runDir, scenario });
+    const layout = graph.nodes.find((n) => n.stepId === "room_layout")!;
+    const suggestion = layout.params.find((p) => p.dest === "supportSuggestion");
+    expect(suggestion?.choices).toEqual(expect.arrayContaining(["bed", "stretcher"]));
+    const plan = planOf(graph);
+    const contents = plan["contents"] as Array<{ kind: string; status: string; note: string }>;
+    expect(contents.some((c) => c.kind === "support" && c.status === "missing" && c.note.includes("does not say"))).toBe(true);
+
+    const withPick = lay1Scenario([
+      { targetId: "room", stepId: "room_layout", param: "supportSuggestion", value: "bed", source: "ai", kept: false },
+    ]);
+    delete ((withPick["actors"] as Array<Record<string, unknown>>)[0] as Record<string, unknown>)["placement"];
+    const graph2 = await compileRecipeGraph(LAY1_ID, { runDir, scenario: withPick });
+    const plan2 = planOf(graph2);
+    const contents2 = plan2["contents"] as Array<{ kind: string; status: string; note: string }>;
+    expect(contents2.find((c) => c.kind === "support")?.note).toContain("AI draft");
+    const param2 = graph2.nodes.find((n) => n.stepId === "room_layout")!.params.find((p) => p.dest === "supportSuggestion");
+    expect(param2?.pick).toMatchObject({ source: "ai" });
+  });
+
+  it("a faculty move pick is kept after recompile", { timeout: 60000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-lay1-move-"));
+    const scenario = lay1Scenario([
+      { targetId: "room", stepId: "room_layout", param: "move_chair-relative_a", value: "2.5,3.25,90", source: "person", kept: true },
+    ]);
+    const first = await compileRecipeGraph(LAY1_ID, { runDir, scenario });
+    const plan = planOf(first);
+    const chair = (plan["items"] as Array<Record<string, unknown>>).find((i) => i["itemId"] === "chair-relative_a");
+    expect(chair?.["centre"]).toEqual({ x: 2.5, z: 3.25 });
+    expect(chair?.["rotationDeg"]).toBe(90);
+    expect(chair?.["moved"]).toBe(true);
+    const moveParam = first.nodes.find((n) => n.stepId === "room_layout")!.params.find((p) => p.dest === "move_chair-relative_a");
+    expect(moveParam?.origin).toBe("override");
+    expect(moveParam?.pick).toMatchObject({ source: "person", kept: true });
+    const again = await compileRecipeGraph(LAY1_ID, { runDir, scenario: lay1Scenario([
+      { targetId: "room", stepId: "room_layout", param: "move_chair-relative_a", value: "2.5,3.25,90", source: "person", kept: true },
+    ]) });
+    expect(planOf(again)).toEqual(plan);
+  });
+
+  it("shipped (built-in) cases are unchanged: no layout node, room_chain command untouched", { timeout: 60000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-lay1-shipped-"));
+    const graph = await compileRecipeGraph(SCENARIO, { runDir, overrides: NO_OVERRIDES });
+    expect(graph.nodes.some((n) => n.stepId === "room_layout")).toBe(false);
+    expect(graph.nodes.some((n) => n.command.some((token) => token.includes("room-layout")))).toBe(false);
+    const room = graph.nodes.find((n) => n.stepId === "room_chain")!;
+    expect(room).toBeDefined();
+    expect(room.command).toEqual([
+      "pnpm",
+      "exec",
+      "tsx",
+      expect.stringContaining("room-promote-cli.ts"),
+      "--environment",
+      "ob_triage_room_v1",
+      "--out-dir",
+      join(runDir, "room", "ob_triage_room_v1"),
+    ]);
+    expect(graph.nodes.at(-1)?.stepId).toBe("room_chain");
+  });
+});
+
 describe("compileRecipeGraph supplied person (G1)", () => {
   const G1_ID = "g1_unknown_case_v1";
   const G1_ACTOR = "patient_g1_unknown_v1";
@@ -965,7 +1102,9 @@ describe("compileRecipeGraph supplied person (G1)", () => {
     expect(flagVal(lod.command, "--out")).toBe(join(runDir, stem, "humanoid_lod", "catalog"));
 
     // G2-5d: the saved-case room build must not publish runtime files.
-    const room = graph.nodes.find((n) => n.family === "room")!;
+    // LAY1: room_layout now precedes room_chain in the room family; the
+    // built room is room_chain's node.
+    const room = graph.nodes.find((n) => n.stepId === "room_chain")!;
     expect(room.command).toContain("--no-promote");
   });
 
@@ -988,7 +1127,7 @@ describe("compileRecipeGraph supplied person (G1)", () => {
       // Shipped people's command hashes must not move when the env is set.
       expect(builtinMpfb.command[0]).toBe("blender");
       // G2-5d: the shipped-cast room route keeps publishing (no --no-promote).
-      const builtinRoom = builtin.nodes.find((n) => n.family === "room")!;
+      const builtinRoom = builtin.nodes.find((n) => n.stepId === "room_chain")!;
       expect(builtinRoom.command).not.toContain("--no-promote");
     } finally {
       if (prev === undefined) delete process.env["OPENCLINXR_BLENDER_53"];
