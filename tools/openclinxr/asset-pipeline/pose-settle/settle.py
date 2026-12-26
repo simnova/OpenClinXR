@@ -423,7 +423,7 @@ def simulate(plan, support, max_seconds=40.0):
             if not np.all(np.isfinite(data.qpos)): raise Refusal("The settle became unstable, so no pose was written.")
             dx = data.qpos[0]-start_root[0]; dy = data.qpos[1]-start_root[1]
             if dx*dx+dy*dy > 0.35**2: raise Refusal("The body slides off the support during the settle, so no pose was written.")
-            if float(np.max(np.abs(data.qvel))) < 0.005: still += 50  # rest threshold (m/s, rad/s), sustained 0.5 s
+            if float(np.max(np.abs(data.qvel))) < 0.003: still += 50  # rest threshold (m/s, rad/s), sustained 0.5 s
             else: still = 0
             if still >= 250:
                 for _ in range(100): mujoco.mj_step(model, data); steps += 1
