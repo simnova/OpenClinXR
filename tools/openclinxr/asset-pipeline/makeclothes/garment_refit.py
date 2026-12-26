@@ -606,6 +606,112 @@ def hide_covered_skin(show, cents, tri_normals, cloth_p, cloth_tri, allowed):
     return out, int(len(sel))
 
 
+# DR2 A: a garment the drape step settled is marked by the drape step itself
+# (drape_garment.py writes mesh extras["drape"] with fabric/pose/checks on
+# the output GLB) -- never by a name match. For such a garment the bind-pose
+# coverage hide is wrong: the cloth was settled in its drape pose (lying),
+# so in bind space its panel covers thigh/shin skin it does not cover when
+# lying, and hiding there cut the legs off at the knee in the foot view
+# (owner grade of DR1: man67 shown tris at y 0.5-0.6 m fell 1292 -> 208).
+# Rule: never hide thigh, shin or arm skin for a draped garment; hide torso
+# skin only where the draped cloth covers it IN THE DRAPE POSE and the hit
+# lands well inside the cloth edges -- DRAPED_TORSO_MARGIN_M from the
+# nearest cloth boundary vertex (hem/neck/cuff rim).
+DRAPED_TORSO_MARGIN_M = 0.030
+
+
+def is_draped_mesh(mesh) -> bool:
+    """True when drape_garment.py marked this mesh (extras["drape"])."""
+    ex = mesh.get("extras") if isinstance(mesh, dict) else None
+    return isinstance(ex, dict) and isinstance(ex.get("drape"), dict)
+
+
+def gown_hide_allowed(tri_seg, kinds, draped):
+    """Skin segments a gown coverage hide may touch, per triangle.
+
+    Fitted (pre-DR2 behaviour, unchanged): torso, thigh and shin.
+    Draped (DR2 A): torso only -- thigh, shin and arm skin is never hidden.
+    `tri_seg` indexes into `kinds` (segment_kinds order)."""
+    if draped:
+        idx = [k for k, kind in enumerate(kinds) if kind == "torso"]
+    else:
+        idx = [k for k, kind in enumerate(kinds)
+               if kind == "torso" or kind.startswith(("thigh", "shin"))]
+    return np.isin(np.asarray(tri_seg), idx)
+
+
+def cloth_cover_hits(cents, tri_normals, cloth_p, cloth_tri):
+    """cloth_covers plus the first-hit location/face/distance per ray.
+    Returns (covered, hit_loc, hit_face, hit_dist); misses get NaN/-1."""
+    cents = np.asarray(cents, float)
+    n = unit(np.asarray(tri_normals, float))
+    org = cents + 0.0005 * n
+    mesh = trimesh.Trimesh(np.asarray(cloth_p, float), np.asarray(cloth_tri), process=False)
+    inter = trimesh.ray.ray_pyembree.RayMeshIntersector(mesh)
+    loc, ray, face = inter.intersects_location(org, n, multiple_hits=True)
+    covered = np.zeros(len(cents), bool)
+    hit_loc = np.full((len(cents), 3), np.nan)
+    hit_face = np.full(len(cents), -1, dtype=np.int64)
+    hit_dist = np.full(len(cents), np.inf)
+    if len(ray):
+        dist = np.linalg.norm(loc - org[ray], axis=1)
+        order = np.lexsort((dist, ray))
+        ray_sorted, dist_sorted = ray[order], dist[order]
+        first = np.r_[True, ray_sorted[1:] != ray_sorted[:-1]]
+        r0 = ray_sorted[first]
+        ok = dist_sorted[first] <= COVER_M
+        covered[r0[ok]] = True
+        hit_loc[r0[ok]] = loc[order][first][ok]
+        hit_face[r0[ok]] = face[order][first][ok]
+        hit_dist[r0[ok]] = dist_sorted[first][ok]
+    return covered, hit_loc, hit_face, hit_dist
+
+
+def _cloth_boundary_points(cloth_p, cloth_tri):
+    """Positions of welded cloth vertices on open edges (hem/neck/cuffs)."""
+    cloth_p = np.asarray(cloth_p, float)
+    wid = weld(cloth_p)
+    wtri = wid[np.asarray(cloth_tri)]
+    wtri = wtri[(wtri[:, 0] != wtri[:, 1]) & (wtri[:, 1] != wtri[:, 2]) & (wtri[:, 0] != wtri[:, 2])]
+    if not len(wtri):
+        return np.zeros((0, 3))
+    e = np.sort(np.concatenate([wtri[:, [0, 1]], wtri[:, [1, 2]], wtri[:, [2, 0]]]), axis=1)
+    uniq, counts = np.unique(e, axis=0, return_counts=True)
+    single = uniq[counts == 1]
+    if not len(single):
+        return np.zeros((0, 3))
+    _u, rep = np.unique(wid, return_index=True)
+    return cloth_p[rep[np.unique(single)]]
+
+
+def hide_draped_covered_skin(show, cents, tri_normals, cloth_p, cloth_tri, allowed,
+                             margin_m=DRAPED_TORSO_MARGIN_M):
+    """DR2 A draped hide: hide shown `allowed` skin (torso only, by
+    gown_hide_allowed) where the cloth covers it in the frame passed in
+    -- the caller passes draped-pose cents/normals/cloth -- and the cloth
+    hit lands more than `margin_m` from the nearest cloth boundary
+    vertex. Returns (show, newly_hidden)."""
+    out = np.asarray(show, bool).copy()
+    cloth_p = np.asarray(cloth_p, float)
+    lo, hi = cloth_p.min(0) - (COVER_M + 0.05), cloth_p.max(0) + (COVER_M + 0.05)
+    near_cloth = np.all((cents >= lo) & (cents <= hi), axis=1)
+    cand = np.flatnonzero(out & np.asarray(allowed, bool) & near_cloth)
+    if not len(cand) or not len(cloth_tri):
+        return out, 0
+    covered, hit_loc, _face, _dist = cloth_cover_hits(
+        cents[cand], tri_normals[cand], cloth_p, cloth_tri)
+    if covered.any():
+        bnd = _cloth_boundary_points(cloth_p, cloth_tri)
+        if len(bnd):
+            d_bnd = cKDTree(bnd).query(hit_loc[covered])[0]
+            keep = np.zeros(len(cand), bool)
+            keep[np.flatnonzero(covered)[d_bnd > margin_m]] = True
+            covered = keep
+    sel = cand[covered]
+    out[sel] = False
+    return out, int(len(sel))
+
+
 def subdivide_shoe_prim(doc, out, blob, q, g: Surface):
     """K3: one midpoint subdivision of a coarse shoe prim, in corner space
     (attributes lerped per corner, so UV seams keep their corners).
@@ -1258,26 +1364,28 @@ def run(a) -> dict:
         # jeans and shirts the hit weights roughened the posed surface: parent jeans 24.2 -> 9.1 mm, Kevin's shirt
         # 11.4 -> 7.5, partner jeans 22.8 -> 14.2 (max step to a neighbour vs main, d11). The coat needs them: p1
         # 0.0 with, -2.2 mm without.
-        # K1-1: the draped hospital gown arrives with deliberate weights (skirt
-        # panel on torso/thigh skin, blended at the seam); follow_skin's
-        # bind-raycast would reassign hem panel verts to the shin they hang
-        # over, and the swing thigh then pokes through the panel in walk
-        # frames (measured M67 f0/f5 post-refit). Keep the gown's weights;
-        # near_bones below still prunes far bones after the lift.
-        if any(k in m["name"] for k in LOOSE) and "hospital_gown" not in m["name"]:
+        # K1-1/DR2 A: a draped garment (drape-step marker, not a name)
+        # arrives with deliberate weights (skirt panel on torso/thigh skin,
+        # blended at the seam); follow_skin's bind-raycast would reassign
+        # hem panel verts to the shin they hang over, and the swing thigh
+        # then pokes through the panel in walk frames (measured M67 f0/f5
+        # post-refit). Keep the draped garment's weights; near_bones below
+        # still prunes far bones after the lift.
+        if any(k in m["name"] for k in LOOSE) and not is_draped_mesh(m):
             g.w = follow_skin(g, skin, group)
         if not any(k in m["name"] for k in LOOSE):
             tighten(g, skin, foot, fixed)
         shoulder = near_shoulder(g.p[g.one], at, 0.75)[:, 0]
         skin_gap = GAP_M + shoulder * (SHOULDER_GAP_M - GAP_M)
         # Footwear hems move with the leg but never leave the boot: lift() keeps them inside the posed shoe.
-        # K1-1: the draped hospital gown lifts in the bind pose only. The
-        # check pose flexes both hips 60deg; its demands dent the skirt
-        # panel in bind space and the walk swing thigh pokes through the
-        # dent (measured M67 f0/f5 hem-edge slits post-refit at flare
-        # 0.085/0.10, clean pre-refit). Own-skin clearance in bind (the
-        # refit criterion) is unchanged; layers/shoes still apply.
-        lift_poses = poses[:1] if "hospital_gown" in m["name"] else poses
+        # K1-1/DR2 A: a draped garment (drape-step marker, not a name) lifts
+        # in the bind pose only. The check pose flexes both hips 60deg; its
+        # demands dent the skirt panel in bind space and the walk swing
+        # thigh pokes through the dent (measured M67 f0/f5 hem-edge slits
+        # post-refit at flare 0.085/0.10, clean pre-refit). Own-skin
+        # clearance in bind (the refit criterion) is unchanged;
+        # layers/shoes still apply.
+        lift_poses = poses[:1] if is_draped_mesh(m) else poses
         report.setdefault("lift_mm", {})[m["name"]] = round(1000 * lift(g, skin, group, done, lift_poses, skin_gap, shoes, fixed, cap, segments), 1)
         # the lift moved vertices: keep only bones the skin carries where they now sit
         _, _, _, t, bary = near(g.p[g.one], skin.p[skin.tri])
@@ -1442,22 +1550,53 @@ def run(a) -> dict:
     # stays drawn, as does skin above the seam that the gown does not
     # cover. The K1 convex-hull hide removed both (hull fills the
     # sleeve-to-hem volume; its hemY+60mm band reached above the seam).
+    # DR2 A: a DRAPED gown (drape-step marker in extras, not the name) is
+    # not hidden against in bind space at all -- see hide_draped_covered_skin.
+    # It never hides thigh/shin/arm skin, and hides torso skin only where
+    # the cloth covers it in the pose it was draped in (read from the
+    # marker), well inside its edges (DRAPED_TORSO_MARGIN_M). A fitted
+    # (undraped) hospital_gown keeps the K3 bind behaviour exactly.
     gown_hidden = 0
+    draped_hidden = 0
     gown_surfaces = [Surface(doc, bytes(out), [q], len(joints))
-                     for m in doc["meshes"] if "hospital_gown" in m.get("name", "").lower()
+                     for m in doc["meshes"]
+                     if "hospital_gown" in m.get("name", "").lower() and not is_draped_mesh(m)
                      for q in m["primitives"] if "JOINTS_0" in q["attributes"]]
+    draped_meshes = [m for m in doc["meshes"] if is_draped_mesh(m)
+                     and any("JOINTS_0" in q["attributes"] for q in m["primitives"])]
+    if gown_surfaces or draped_meshes:
+        kinds, _lab = segment_kinds(names)
+        seg_w = segment_weights(pick, names)
+        tri_seg = seg_w[pick.tri].mean(1).argmax(1)
     if gown_surfaces:
         cloth_p = np.concatenate([s.p for s in gown_surfaces])
         cloth_t = np.concatenate([s.tri + sum(len(x.p) for x in gown_surfaces[:i])
                                   for i, s in enumerate(gown_surfaces)])
-        kinds, _lab = segment_kinds(names)
-        seg_w = segment_weights(pick, names)
-        tri_seg = seg_w[pick.tri].mean(1).argmax(1)
-        torso_leg = np.isin(tri_seg, [kinds.index(k) for k in kinds
-                                      if k == "torso" or k.startswith(("thigh", "shin"))])
+        torso_leg = gown_hide_allowed(tri_seg, kinds, draped=False)
         show, gown_hidden = hide_covered_skin(show, cents, tri_n, cloth_p, cloth_t, torso_leg)
+    for m in draped_meshes:
+        drape_info = (m.get("extras") or {}).get("drape") or {}
+        pose_info = drape_info.get("pose") if isinstance(drape_info.get("pose"), dict) else {}
+        pose_name = pose_info.get("pose") or "standing"
+        import drape_garment as _dg  # lazy: drape_garment imports this module
+        _mats = _dg.compute_pose(doc, bytes(out), pose_name,
+                                 _dg.DEFAULT_POSE_SOURCE)["skin_mats"]
+        pose34 = _mats[:, :3, :]
+        body_posed = pick.posed(pose34)[0]
+        cents_posed = body_posed[pick.tri].mean(1)
+        n_posed = normals(body_posed, pick.tri, pick.id)[pick.tri].mean(1)
+        surfaces = [Surface(doc, bytes(out), [q], len(joints))
+                    for q in m["primitives"] if "JOINTS_0" in q["attributes"]]
+        cloth_p = np.concatenate([s.posed(pose34)[0] for s in surfaces])
+        cloth_t = np.concatenate([s.tri + sum(len(x.p) for x in surfaces[:i])
+                                  for i, s in enumerate(surfaces)])
+        torso_only = gown_hide_allowed(tri_seg, kinds, draped=True)
+        show, _n = hide_draped_covered_skin(show, cents_posed, n_posed,
+                                            cloth_p, cloth_t, torso_only)
+        draped_hidden += _n
     report["skin"] = {"shown": int((show & ~was).sum()), "hidden": int((~show & was).sum()),
-                      "low_shoe_hidden": low_hidden, "gown_hidden": gown_hidden}
+                      "low_shoe_hidden": low_hidden, "gown_hidden": gown_hidden,
+                      "draped_torso_hidden": draped_hidden}
     move_triangles(doc, out, body, prims, pick.tris, show)
     while len(out) % 4:
         out.append(0)
