@@ -903,7 +903,10 @@ describe("compileRecipeGraph supplied person (G1)", () => {
 
   it.skipIf(!GOWN_CACHE_READY)(
     "K6: the compiled gown_fit command runs hospital_gown.py on a fixture GLB",
-    { timeout: 300000 },
+    // DR2: the longer front hem drapes in 278-310s sim time on the recipe
+    // bodies (measured in the DR2 runs), over the old 240s exec cap; the
+    // operator sim budget is 600s. Assertions unchanged.
+    { timeout: 700000 },
     async () => {
       const scenario = g1Scenario([
         { targetId: G1_ACTOR, stepId: "mpfb_bake", param: "upper_mhclo", value: "hospital_gown", source: "person", kept: true },
@@ -926,7 +929,7 @@ describe("compileRecipeGraph supplied person (G1)", () => {
       swapAfter("--glb", fixtureGlb);
       swapAfter("--out", outGlb);
       // Throws on any nonzero exit: a renamed/removed flag fails the test.
-      execFileSync(command[0]!, command.slice(1), { cwd: REPO_ROOT, timeout: 240_000, stdio: "pipe" });
+      execFileSync(command[0]!, command.slice(1), { cwd: REPO_ROOT, timeout: 600_000, stdio: "pipe" });
       const bytes = readFileSync(outGlb);
       const jsonLen = bytes.readUInt32LE(12);
       const doc = JSON.parse(bytes.subarray(20, 20 + jsonLen).toString("utf8")) as {
