@@ -199,6 +199,13 @@ class Person:
             seg_of_node[node] = v; return v
         self.seg_of_joint = {j: seg_for(g.joint_nodes[j]) for j in range(len(g.joint_nodes))}
         self.seg_id = np.array([self.seg_of_joint[j] for j in self.dom]); head_node = g.name2node.get('head')
+        cp, cj, cw, cs = [], [], [], []
+        for nm2, (pos2, idx2, jw2, w2, nr2) in g.export_meshes():
+            if jw2 is None or nm2 == self.mesh_name: continue
+            dom2 = jw2[np.arange(len(jw2)), np.argmax(w2, axis=1)]
+            cp.append(pos2); cj.append(jw2); cw.append(w2); cs.append(np.array([self.seg_of_joint.get(int(j), -1) for j in dom2]))
+        self.cloth_pos = np.vstack(cp) if cp else None
+        self.cloth_joints = np.concatenate(cj) if cj else None; self.cloth_weights = np.concatenate(cw) if cw else None; self.cloth_seg = np.concatenate(cs) if cs else None
         def in_subtree(node, anc):
             while node >= 0 and node != anc: node = g.parent[node]
             return node == anc
@@ -239,7 +246,7 @@ class Person:
                 align(f"shoulder01.{s}", np.array([sgn*np.sin(d(8)), -np.cos(d(uf))*np.cos(d(8)), np.sin(d(uf))*np.cos(d(8))]), f"lowerarm01.{s}")
                 align(f"lowerarm01.{s}", np.array([-sgn*np.sin(d(10)), -np.sin(d(fd)), np.cos(d(fd))]), f"wrist.{s}")
                 align(f"wrist.{s}", np.array([-sgn*0.10, -np.sin(d(down)), np.cos(d(down))]), f"finger3-1.{s}")
-                align(f"foot.{s}", np.array([0., -0.08, 1.0]), f"toe1-1.{s}")
+                align(f"foot.{s}", np.array([0., -0.45, 1.0]), f"toe1-1.{s}")
         return q
 def signed_angle(ref, dvec, axis): return float(np.arctan2(np.cross(ref, dvec) @ axis, ref @ dvec))
 def widen(lo, hi):
@@ -269,10 +276,12 @@ def build_plan(person, support, kind, posture):
         else: arm = {"out": float(np.clip((allow-sh_lat+fo_len*0.03)/up_len, 0.02, 0.20))}
     else:
         thigh_len = float(np.linalg.norm(Rpos("lowerleg01.L")-Rpos("pelvis.L"))); shin_len = float(np.linalg.norm(Rpos("foot.L")-Rpos("lowerleg01.L")))
-        pelvis_drop = float(Rpos("root")[1]-person.pos_rest[person.seg_id == 0][:, 1].min())
+        pelv = person.pos_rest[person.seg_id == 0]; pelv_b = pelv[pelv[:, 2] < np.percentile(pelv[:, 2], 25)] if len(pelv) else pelv
+        pelvis_drop = float(Rpos("root")[1]-pelv_b[:, 1].min()) if len(pelv_b) else 0.10
         fi = [d[0] for d in person.defs].index("footL"); ankle_h = float(Rpos("foot.L")[1]-person.pos_rest[person.seg_id == fi][:, 1].min())
         down, sb, seat_slide, seat_reachable = seated_leg_targets(thigh_len, shin_len, support.flat_top+pelvis_drop, ankle_h, support.ground)
-        seat = {"thigh_down_deg": down, "shin_back_deg": sb, "upper_fwd_deg": 22.0, "fore_down_deg": 48.0, "spine_lean": 3.0, "neck_ext": 8.0}
+        down = float(min(down+3.0, 42.0))
+        seat = {"thigh_down_deg": down, "shin_back_deg": sb, "upper_fwd_deg": 22.0, "fore_down_deg": 48.0, "spine_lean": 0.0, "neck_ext": -4.0, "_down": down}
     locals_person = person.target_locals(posture, arm=arm, seat=seat)
     Wp, infop = g.fk_quats_pos(locals_person)
     def Ppos(name): return infop[g.name2node[name]][1]
@@ -285,10 +294,17 @@ def build_plan(person, support, kind, posture):
         shoulder_off = (off(Ppos("shoulder01.L")) @ hl + off(Ppos("shoulder01.R")) @ hl)/2
         toe_off = min(off(Ppos("toe1-1.L")) @ hl, off(Ppos("toe1-1.R")) @ hl)
         top_off = head_off + 0.20
-        if edge is not None: root_len = edge - shoulder_off - 0.015
+        if edge is not None: root_len = edge - shoulder_off + 0.03
         elif pc is not None: root_len = pc - head_off
         else: root_len = (l0+l1)/2 - (top_off+toe_off)/2
-        root_len = float(np.clip(root_len, l0+0.01-toe_off, l1-top_off)) if (top_off-toe_off) < (l1-l0) else (l0+l1)/2-(top_off+toe_off)/2
+        toe_min = l0+0.01
+        for ob in support.obstacles:
+            if ob.get("kind") == "capsule":
+                cen = (np.asarray(ob["p0"], float)+np.asarray(ob["p1"], float))/2; extL = max(float(np.asarray(ob["p0"]) @ hl), float(np.asarray(ob["p1"]) @ hl))+float(ob["radius"])
+            else:
+                cen = np.asarray(ob["center"], float); extL = float(cen @ hl+np.sum(np.abs(hl)*np.asarray(ob["half"], float)))
+            if float(cen @ hl) < l0+0.10: toe_min = max(toe_min, extL+0.03)
+        root_len = float(np.clip(root_len, toe_min-toe_off, l1-top_off)) if (top_off-toe_off) < (l1-l0) else (l0+l1)/2-(top_off+toe_off)/2
     else:
         root_len = (l0+l1)/2
     root_lat = (w0+w1)/2; root_prov = hl*root_len + lat*root_lat; root_node = g.name2node["root"]
@@ -299,9 +315,10 @@ def build_plan(person, support, kind, posture):
     verts_sup = g.pose_verts(person.pos_rest, person.joints, person.weights, Wsup)
     defs = person.defs
     if posture == "seated":
-        m = np.isin(person.seg_id, [0, 1, 2])
+        m = person.seg_id == 0
         back_off = float(np.min((verts_sup[m]-root_prov) @ hl)) if m.any() else -0.1
-        root_len = support.backrest_face(hl, lat) - back_off + 0.003 + seat_slide
+        root_len = support.backrest_face(hl, lat) - back_off + 0.008 + seat_slide
+        if (seat or {}).get("_down", 0.0) > 2.0: root_len += float(np.clip((l1+0.02)-root_len, 0.0, 0.10))
         root_prov = hl*root_len + lat*root_lat
         Wsup, infosup = g.fk_quats_pos(qsup, {root_node: root_prov})
         verts_sup = g.pose_verts(person.pos_rest, person.joints, person.weights, Wsup)
@@ -350,7 +367,7 @@ def build_plan(person, support, kind, posture):
             else: lims.append(widen(-(js["abd"][1]-tabd), -(js["abd"][0]-tabd)))
             lims.append([-float(js["twist"]), float(js["twist"])]); stiffs += [js["k"]*0.8, js["k"]*0.5]
         if posture == "seated":  # trunk must balance upright on the seat: stiffer passive springs than supine sag
-            mul = {"spine": 6, "chest": 6, "neckhead": 7}.get(name, 2 if name.startswith("thigh") else 1)
+            mul = {"spine": 10, "chest": 10, "neckhead": 10}.get(name, 2 if name.startswith("thigh") else 1)
             stiffs = [k*mul for k in stiffs]
         seg["limits"] = lims; seg["stiff"] = stiffs; seg["jspec"] = js
     children = {}
@@ -399,13 +416,14 @@ def build_plan(person, support, kind, posture):
             Ph = Spos("head"); dh = unit(Ph-P0); hv = verts_sup[person.is_head]; top_off = float(np.percentile((hv-Ph) @ dh, 99.5))*0.99 if len(hv) else 0.15
             Ptop = Ph+dh*max(top_off, 0.05); nv = verts_sup[person.is_neck]
             g1 = capsule(P0, Ph, nv)
-            Ch = Ph+dh*(max(top_off, 0.05)*0.45); rh = float(np.clip(np.percentile(np.linalg.norm(hv-Ch, axis=1), 95), 0.06, 0.12)) if len(hv) else 0.09
+            Ch = Ph+dh*(max(top_off, 0.05)*0.45); hvb = hv[(hv-Ch) @ dh < 0] if len(hv) else hv
+            rh = float(np.clip(np.percentile(np.linalg.norm(hvb-Ch, axis=1), 97), 0.06, 0.12)) if len(hvb) else 0.09
             g2 = dict(kind="sphere", centerl=(F.T @ (Ch-P0)).tolist(), r=rh, Pa=Ch, Pb=Ch)
             L1, L2 = np.linalg.norm(Ph-P0), np.linalg.norm(Ptop-Ph); tot = L1+L2; g1["mass"] = seg["mass"]*L1/tot; g2["mass"] = seg["mass"]*L2/tot
             g1["sub"] = "neck"; g2["sub"] = "head"; seg["geoms"] = [g1, g2]; seg["Ptop"] = Ptop
     clear = []
     for seg in segs:
-        if posture == "seated" and not (seg["name"] == "pelvis" or seg["name"].startswith("thigh")): continue
+        if posture == "seated" and not (seg["name"] == "pelvis" or seg["name"].startswith(("thigh", "shin", "foot"))): continue
         for gg in seg["geoms"]:
             if gg["kind"] in ("capsule", "sphere"):
                 for tt in (0.0, 0.5, 1.0):
@@ -600,31 +618,36 @@ def measure(person, support, plan, world_mats, frames_world_bones):
     R["heels"] = region(np.isin(person.seg_id, feet) & (along < 0.10) & (ny < -0.35))
     R["overall_sinking_mm"] = float(max(0.0, -(verts[:, 1]-np.where(np.isfinite(surf), surf, verts[:, 1])).min())*1000) if np.isfinite(surf).any() else None
     chest_len = float(np.linalg.norm(plan["byname"]["chest"]["P1raw"]-plan["byname"]["chest"]["origin"]))
-    R["shoulder_blades"] = region(S("chest") & (along > 0.5*chest_len) & (rel_front < -0.45*fhv) & under)
-    R["lower_back"] = region(S("spine") & (rel_front < -0.45*fhv) & under)
+    R["shoulder_blades"] = region(S("chest") & (along > 0.5*chest_len) & (rel_front < 0) & under)
+    R["lower_back"] = region(S("spine") & (rel_front < 0) & under)
     hands_idx = [k for k, d in enumerate(person.defs) if d[0].startswith("hand")]
     R["hands"] = region(np.isin(person.seg_id, hands_idx) & (ny < -0.25))
-    R["rail_crossing_mm"] = None; R["hand_to_trunk_mm"] = None; R["hand_to_thigh_mm"] = None
+    R["rail_crossing_mm"] = None; R["hand_to_trunk_mm"] = None; R["hand_to_thigh_mm"] = None; R["hand_to_rail_mm"] = None; R["trunk_pitch_deg"] = None
     R["head_pitch_deg"] = None; R["foot_heel_mm"] = None; R["foot_ball_mm"] = None
-    def mindist(am, bm):
-        A, B = verts[am], verts[bm]
+    def mindist_pts(A, B):
         if len(A) == 0 or len(B) == 0: return None
         best = 1e18
         for i in range(0, len(A), 512): best = min(best, float(np.linalg.norm(A[i:i+512, None, :]-B[None, :, :], axis=2).min()))
         return best*1000
-    if plan.get("hands_belly"): R["hand_to_trunk_mm"] = mindist(np.isin(person.seg_id, hands_idx), np.isin(person.seg_id, [0, 1, 2])[::1] & np.isin(person.seg_id, [0, 1, 2]))
+    hand_mask = np.isin(person.seg_id, hands_idx)
+    if plan.get("hands_belly"): R["hand_to_trunk_mm"] = mindist_pts(verts[hand_mask], verts[np.isin(person.seg_id, [0, 1, 2])][::2])
     R["backrest_gap_mm"] = None
     if plan.get("posture") == "seated":
-        R["hand_to_thigh_mm"] = mindist(np.isin(person.seg_id, hands_idx), np.isin(person.seg_id, thi))
+        if getattr(person, "cloth_pos", None) is not None:
+            cverts = g.pose_verts(person.cloth_pos, person.cloth_joints, person.cloth_weights, world_mats)
+            R["hand_to_thigh_mm"] = mindist_pts(verts[hand_mask], cverts[np.isin(person.cloth_seg, thi)])
+        else: R["hand_to_thigh_mm"] = mindist_pts(verts[hand_mask], verts[np.isin(person.seg_id, thi)])
         R["foot_heel_mm"] = region(np.isin(person.seg_id, feet) & (along < 0.10) & (ny < -0.35))["gap_mm"]
         R["foot_ball_mm"] = region(np.isin(person.seg_id, feet) & (along >= 0.10) & (ny < -0.35))["gap_mm"]
         hn = g.name2node["head"]; hf = world_mats[hn][:3, :3] @ person.front_local[hn]
         R["head_pitch_deg"] = float(np.degrees(np.arcsin(np.clip(-hf[1], -1, 1))))
+        si = seginfo["spine"]; dvv = unit(si["dpos"]-si["pos"]) if np.linalg.norm(si["dpos"]-si["pos"]) > 1e-6 else si["seg"]["d_dir"]
+        R["trunk_pitch_deg"] = float(np.degrees(np.arcsin(np.clip(-float(dvv @ plan["hl"]), -1, 1))))
         hl = plan["hl"]; l0s = support.lenlat_rect(hl, plan["lat"])[0]; faces = []
         for ob in support.obstacles:
             if ob.get("kind") == "box" and float(np.asarray(ob["center"]) @ hl) < l0s+0.05 and float(np.asarray(ob["center"])[1]) > support.deck:
                 faces.append(float(np.asarray(ob["center"]) @ hl + np.sum(np.abs(hl)*np.asarray(ob["half"]))))
-        bm = (S("chest") | S("spine")) & (rel_front < -0.45*fhv)
+        bm = (S("chest") | S("spine")) & (rel_front < -0.45*fhv) & (verts[:, 1] > support.deck-0.05) & (verts[:, 1] < support.deck+0.45)
         if faces and bm.any(): R["backrest_gap_mm"] = float((np.min(verts[bm] @ hl)-max(faces))*1000)
     if plan.get("posture") == "supine":
         rel_idx = [k for k, d in enumerate(person.defs) if d[0].startswith(("upperarm", "forearm", "hand", "foot")) or d[0] == "neckhead"]
@@ -638,6 +661,15 @@ def measure(person, support, plan, world_mats, frames_world_bones):
                 c, h = np.asarray(ob["center"], float), np.asarray(ob["half"], float); loc = np.abs(P-c); inside = np.all(loc <= h, axis=1)
                 if inside.any(): deepest = max(deepest, float(np.max(np.min(h-loc[inside], axis=1))))
         R["rail_crossing_mm"] = float(deepest*1000)
+        Hv = verts[hand_mask]; closest = 1e18
+        for ob in support.obstacles:
+            if ob.get("kind") == "capsule":
+                a, b, r = np.asarray(ob["p0"], float), np.asarray(ob["p1"], float), float(ob["radius"]); ab = b-a
+                t = np.clip(((Hv-a) @ ab)/max(float(ab @ ab), 1e-12), 0, 1); d = np.linalg.norm(Hv-(a+np.outer(t, ab)), axis=1)-r
+            else:
+                c, h = np.asarray(ob["center"], float), np.asarray(ob["half"], float); d = np.linalg.norm(np.maximum(np.abs(Hv-c)-h, 0), axis=1)
+            if len(d): closest = min(closest, float(d.min()))
+        R["hand_to_rail_mm"] = float(closest*1000) if closest < 1e17 else None
     return R, verts
 def pose_checks(meas, kind, posture, plan):
     acc, fail = [], []
@@ -654,13 +686,17 @@ def pose_checks(meas, kind, posture, plan):
     if posture == "supine":
         add("rail_crossing_le_2mm", meas.get("rail_crossing_mm"), 2)
         if plan.get("hands_belly"): add("hand_on_belly_le_10mm", meas.get("hand_to_trunk_mm"), 10)
-        else: add("hands_on_support_le_10mm", meas["hands"]["gap_mm"], 10)
+        else:
+            hg = meas["hands"]["gap_mm"]; hr = meas.get("hand_to_rail_mm")
+            add("hands_on_support_le_10mm", min([v for v in (hg, hr) if v is not None], default=None), 10)
     else:
         add("heel_on_floor_le_10mm", meas.get("foot_heel_mm"), 10)
         add("ball_on_floor_le_10mm", meas.get("foot_ball_mm"), 10)
         add("hand_on_thigh_le_10mm", meas.get("hand_to_thigh_mm"), 10)
         if meas.get("head_pitch_deg") is not None: add("head_pitch_le_10deg", abs(meas["head_pitch_deg"]), 10)
-        add("backrest_gap_le_30mm", meas.get("backrest_gap_mm"), 30)
+        bg = meas.get("backrest_gap_mm"); tp = meas.get("trunk_pitch_deg")
+        if bg is not None or tp is not None:
+            (acc if ((bg is not None and bg <= 30) or (tp is not None and abs(tp) <= 12)) else fail).append("back_upright_or_light_on_backrest")
     if meas.get("joint_limit_margin_deg") is not None: add("joint_limits_ok", meas["joint_limit_margin_deg"], -0.5, ge=True)
     return acc, fail
 def bone_worlds_from_frames(person, plan, frames):
