@@ -91,6 +91,7 @@ export function registerBuiltBundleRoutes(
       resolution.room.glb?.abs ?? null,
       resolution.room.rig?.abs ?? null,
       resolution.room.report?.abs ?? null,
+      resolution.room.layoutPlan?.abs ?? null,
     ].filter((p): p is string => p !== null);
   };
 
@@ -154,6 +155,9 @@ export function registerBuiltBundleRoutes(
         })),
         room: resolution.room.glb !== null ? { glb: `${base}/files/roomglb${suffix}`, rig: `${base}/files/roomrig${suffix}` } : null,
         equipment: resolution.equipment.map((row, j) => ({ equipmentId: row.equipmentId, glb: `${base}/files/e${j}glb${suffix}` })),
+        // LAY2: planned placements in runtime coordinates, from the
+        // hash-checked plan. Absent on old bundles (plays exactly as before).
+        ...(resolution.layout !== undefined ? { layout: resolution.layout } : {}),
       };
     }
     if (resolution.kind === "refused") {

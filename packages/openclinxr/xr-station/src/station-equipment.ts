@@ -162,6 +162,8 @@ export type EquipmentPlacement = {
   position: { x: number; y: number; z: number };
   label: string;
   interactionCueIds: string[];
+  /** LAY2: yaw for the mounted slot; absent = today's unrotated mount. */
+  headingRadians?: number;
 };
 
 export type PlanStationEquipmentInput = {

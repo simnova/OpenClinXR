@@ -118,6 +118,25 @@ describe("authored placeholder patient rests on the room's own surface (U7c)", (
     expect(placed.supportAcceptance?.requiredSupportInstanceId).toBe("primary_care_clinic_room_v1:exam_surface");
   });
 
+  it("LAY2: a planned patient (authored intent + plant offset to the planned centre) lands on the plan, accepted", () => {
+    const placed = resolve("ob_triage_room_v1", {
+      authored: true,
+      extra: {
+        placementProvenance: "authored_intent",
+        supportInstanceId: "ob_triage_room_v1:stretcher",
+        position: { x: -0.875, y: 0, z: -0.135 },
+        plantOffsetMeters: { x: -0.875 - -2.05, y: 0, z: -0.135 - -0.75 },
+        headingRadians: 0,
+      },
+      mounted: ["ob_triage_room_v1:stretcher"],
+    });
+    expect(placed.posture).toBe("supine");
+    expect(placed.position.x).toBeCloseTo(-0.875, 6);
+    expect(placed.position.z).toBeCloseTo(-0.135, 6);
+    expect(placed.headingRadians).toBe(0);
+    expect(placed.supportAcceptance?.accepted).toBe(true);
+  });
+
   it("built-in control: a placement that names no support keeps the fallback's", () => {
     const bundle = bundleFor("ed_exam_bay_v1") as unknown as { sceneManifest: { actorPlacements: { placeholder_patient: Record<string, unknown> } } };
     delete bundle.sceneManifest.actorPlacements.placeholder_patient["supportInstanceId"];

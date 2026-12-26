@@ -187,6 +187,15 @@ export type EncounterRuntimeActorPlacement = {
   placementProvenance?: "authored_intent" | "resolved_default";
   /** The EXACT support instance a supported posture depends on, `<environmentId>:<fixtureSlotId>`. A kind is not an instance; see case-intent-placements.ts. Absent on standing, which rests on the floor frame. */
   supportInstanceId?: string;
+  /** LAY2: planned support mount for this actor (from the served room layout): the GLB + slot id + yaw the runtime mounts under the shell at this placement's position, replacing the descriptor fixture of the same slot. Absent = today's fixture behaviour. */
+  supportMount?: {
+    glbFileName: string;
+    fixtureSlotId: string;
+    headingRadians: number;
+    footprintMeters?: { w: number; d: number };
+    deckTopYMeters?: number;
+    seatHeightMeters?: number;
+  };
   /** The case's authored plant offset in world metres, carried on the PERSISTED manifest so the runtime need not ask the scenarioBank about a case it has never seen. See case-intent-placements.ts. */
   plantOffsetMeters?: { x: number; y: number; z: number };
   /** The runtime's verdict on this placement's support, and the observation it hands the acceptance owner. Absent means nobody observed, which is not `not_required`. */
@@ -197,6 +206,8 @@ export type EncounterRuntimeEquipmentPlacement = {
   position: { x: number; y: number; z: number };
   label: string;
   interactionCueIds: string[];
+  /** LAY2: yaw about +Y for the mounted equipment slot. Absent = no authored facing (today's behaviour). */
+  headingRadians?: number;
 };
 
 export type EncounterRuntimeSceneManifest = {
@@ -221,6 +232,15 @@ export type EncounterRuntimeSceneManifest = {
    * reported as unapplied slot IDs, not as applied positions.
    */
   fixtureSlotPlacements?: Readonly<Record<string, { x: number; y: number; z: number }>> | undefined;
+  /** LAY2: planned wall fixtures in runtime coordinates (services panel, wall clock), from the served room layout. */
+  plannedWallFixtures?: ReadonlyArray<{
+    name: string;
+    wall: "north" | "south" | "west" | "east";
+    centre: { x: number; y: number; z: number };
+    lengthM: number;
+  }> | undefined;
+  /** LAY2: planned learner start (position + look-at patient face) in runtime coordinates. */
+  plannedLearnerStart?: { position: { x: number; y: number; z: number }; lookAt: { x: number; y: number; z: number } } | undefined;
   /**
    * Case-owned orders for actors walking OUTSIDE the frozen-plan approach, by ROLE (not
    * actorId). `targetOffsetMeters` is relative to that role's own placement -- not absolute --

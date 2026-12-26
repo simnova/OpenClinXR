@@ -106,6 +106,78 @@ describe("resolveBuiltBundlePlay (F4)", () => {
     expect(JSON.stringify(bundle)).not.toContain("generated-humanoids");
     expect(JSON.stringify(bundle)).not.toContain("/xr-assets/environment/");
     expect(JSON.stringify(bundle)).not.toContain("/xr-assets/medical-equipment/");
+    // LAY2: no served layout = no planned placements (today's empty tables).
+    expect(bundle.sceneManifest.actorPlacements).toEqual({});
+    expect(bundle.sceneManifest.equipmentPlacements).toEqual({});
+  });
+
+  it("LAY2: a served layout becomes planned actor/equipment placements, support mount and learner start", () => {
+    const withLayout: BuiltBundleManifestBody = {
+      ...manifest,
+      layout: {
+        supports: [
+          {
+            actorId: "patient_f4_v1",
+            glbFileName: "hospital-bed-sketchfab-ccby.glb",
+            fixtureSlotId: "stretcher",
+            position: { x: -0.875, z: -0.135 },
+            headingRadians: Math.PI,
+            footprintMeters: { w: 2.15, d: 0.98 },
+            deckTopYMeters: 0.659,
+          },
+        ],
+        actors: [
+          {
+            actorId: "patient_f4_v1",
+            posture: "supine",
+            position: { x: -0.875, z: -0.135 },
+            headingRadians: 0,
+            supportInstanceId: "ob_triage_room_v1:stretcher",
+          },
+        ],
+        equipment: [
+          { equipmentId: "bedside_monitor_equipment", position: { x: 1.6, z: 0.26 }, headingRadians: -Math.PI / 2, label: "Monitor" },
+        ],
+        wallFixtures: [
+          { name: "Medical services panel", wall: "west", centre: { x: -2.275, y: 1.45, z: -0.5 }, lengthM: 1.58 },
+        ],
+        learnerStart: {
+          position: { x: -0.5, y: 1.6, z: 0.7 },
+          lookAt: { x: -1.425, y: 0.959, z: -0.135 },
+        },
+      },
+    };
+    const play = resolveBuiltBundlePlay(withLayout, { apiBaseUrl: API, caseId: CASE_ID });
+    if (play.kind !== "built") throw new Error("unreachable");
+    expect(play.layout?.learnerStart?.position).toEqual({ x: -0.5, y: 1.6, z: 0.7 });
+    const bundle = synthesizeLearnerBundleFromBuiltBundle(play, {
+      scenarioId: CASE_ID,
+      version: 1,
+      environmentId: "ob_triage_room_v1",
+      stationId: "station_f4",
+    });
+    const patient = bundle.sceneManifest.actorPlacements["patient_f4_v1"];
+    expect(patient?.slotKind).toBe("primary_patient");
+    expect(patient?.posture).toBe("supine");
+    expect(patient?.position).toEqual({ x: -0.875, y: 0, z: -0.135 });
+    expect(patient?.headingRadians).toBe(0);
+    expect(patient?.placementProvenance).toBe("authored_intent");
+    // OB descriptor stretcher anchor is (-2.05, 0, -0.75): the offset the
+    // supported-placement composition adds to reach the planned centre.
+    expect(patient?.plantOffsetMeters?.x).toBeCloseTo(-0.875 - -2.05, 9);
+    expect(patient?.plantOffsetMeters?.z).toBeCloseTo(-0.135 - -0.75, 9);
+    expect(patient?.plantOffsetMeters?.y).toBe(0);
+    expect(patient?.supportMount).toMatchObject({
+      glbFileName: "hospital-bed-sketchfab-ccby.glb",
+      fixtureSlotId: "stretcher",
+      deckTopYMeters: 0.659,
+    });
+    expect(patient?.supportMount?.headingRadians).toBeCloseTo(Math.PI, 9);
+    const monitor = bundle.sceneManifest.equipmentPlacements["bedside_monitor_equipment"];
+    expect(monitor?.position).toEqual({ x: 1.6, y: 0, z: 0.26 });
+    expect(monitor?.headingRadians).toBeCloseTo(-Math.PI / 2, 9);
+    expect(bundle.sceneManifest.plannedWallFixtures?.[0]?.name).toBe("Medical services panel");
+    expect(bundle.sceneManifest.plannedLearnerStart?.lookAt.x).toBeCloseTo(-1.425, 9);
   });
 });
 
@@ -479,6 +551,13 @@ describe("P1 refused screen (learner) and the single xr-scene entry", () => {
     builtStretcher.userData["openClinXrBuiltStretcherSupport"] = true;
     builtStretcher.userData["fixtureSlotId"] = "stretcher";
     expect(builtBundlePlay.deckTopY(0.55, builtStretcher)).toBe(0.725);
+
+    // LAY2: a planned support's stamped measured deck wins over the constant.
+    const plannedBed = new Group();
+    plannedBed.userData["openClinXrBuiltStretcherSupport"] = true;
+    plannedBed.userData["openClinXrPlannedSupport"] = true;
+    plannedBed.userData["deckTopYMeters"] = 0.659;
+    expect(builtBundlePlay.deckTopY(0.55, plannedBed)).toBe(0.659);
 
     const builtChair = new Group();
     builtChair.userData["fixtureSlotId"] = "patient_chair";

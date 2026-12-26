@@ -99,7 +99,55 @@ function lodManifest(personSha: string): Record<string, unknown> {
   };
 }
 
-function makeFixture(scenario: Scenario, opts: { equipment?: boolean } = {}): Fixture {
+/** LAY2 fixture plan (hand-written minimal shape the server converts). */
+function layoutPlanFixture(): Record<string, unknown> {
+  return {
+    schema: "openclinxr.room-layout.v1",
+    scenarioId: CASE_ID,
+    seed: 27,
+    environmentId: "ob_triage_room_v1",
+    roomType: "ed_bay",
+    roomTypeLabel: "emergency treatment bay",
+    status: "planned",
+    room: {
+      widthM: 4.8,
+      depthM: 3.9,
+      ceilingHeightM: 2.65,
+      standardIndex: 4,
+      minAreaM2: 10,
+      door: { wall: "south", widthM: 0.9, hingeX: 3.3, swingRect: { x: 3.3, z: 3, w: 0.9, d: 0.9 }, manoeuvreRect: { x: 3.3, z: 2.375, w: 1.355, d: 1.525 } },
+      wallFixtures: [
+        { name: "Medical services panel", wall: "west", fromM: 0.8, lengthM: 1.58 },
+        { name: "Wall clock", wall: "north", fromM: 4.1, lengthM: 0.4 },
+      ],
+    },
+    differsText: "",
+    items: [
+      {
+        itemId: `support-${ACTOR_ID}`, name: "Bed — F4 Patient", kind: "support", supportKind: "bed",
+        actorId: ACTOR_ID, centre: { x: 1.525, z: 1.59 }, rotationDeg: 0,
+        footprint: { w: 2.15, d: 0.98 }, localW: 2.15, localD: 0.98, sizeSource: "fixture", moved: false, workingSpaces: [],
+      },
+      {
+        itemId: "equipment-bedside-monitor", name: "Monitor", kind: "equipment", equipmentId: "bedside-monitor",
+        centre: { x: 4.0, z: 1.2 }, rotationDeg: 90,
+        footprint: { w: 0.7, d: 1.0 }, localW: 1.0, localD: 0.7, sizeSource: "fixture", moved: false, workingSpaces: [],
+      },
+      {
+        itemId: "learner", name: "Learner", kind: "learner",
+        centre: { x: 1.9, z: 2.6 }, rotationDeg: 180,
+        footprint: { w: 0.44, d: 0.44 }, localW: 0.44, localD: 0.44, sizeSource: "fixture", moved: false, workingSpaces: [],
+      },
+    ],
+    contents: [],
+    learnerActions: [],
+    problems: [],
+    workingSpaceTable: [],
+    roomAreaTable: [],
+  };
+}
+
+function makeFixture(scenario: Scenario, opts: { equipment?: boolean; layout?: boolean } = {}): Fixture {
   const runsDir = mkdtempSync(join(tmpdir(), "f4-runs-"));
   const caseDir = join(runsDir, CASE_ID);
   const stemDir = join(caseDir, `${CASE_ID}__v1__${ACTOR_ID}`);
@@ -147,6 +195,12 @@ function makeFixture(scenario: Scenario, opts: { equipment?: boolean } = {}): Fi
       const p = join(roomDir, name);
       roomHashes[p] = sha(readFileSync(p));
     }
+    const layoutPlanPath = join(caseDir, "room-layout", "ob_triage_room_v1", "room-layout-plan.json");
+    if (opts.layout === true) {
+      mkdirSync(join(caseDir, "room-layout", "ob_triage_room_v1"), { recursive: true });
+      writeFileSync(layoutPlanPath, JSON.stringify(layoutPlanFixture(), null, 2));
+      roomHashes[layoutPlanPath] = sha(readFileSync(layoutPlanPath));
+    }
     const bundle = {
       caseId: CASE_ID,
       version: 1,
@@ -170,6 +224,7 @@ function makeFixture(scenario: Scenario, opts: { equipment?: boolean } = {}): Fi
         glb: join(roomDir, "room.glb"),
         rig: join(roomDir, "room.rig.json"),
         report: join(roomDir, "room.report.json"),
+        ...(opts.layout === true ? { layoutPlan: layoutPlanPath } : {}),
         hashes: roomHashes,
       },
       ...(opts.equipment === true
@@ -202,6 +257,7 @@ function makeFixture(scenario: Scenario, opts: { equipment?: boolean } = {}): Fi
     roomGlb: join(roomDir, "room.glb"),
     roomRig: join(roomDir, "room.rig.json"),
     roomReport: join(roomDir, "room.report.json"),
+    layoutPlan: join(caseDir, "room-layout", "ob_triage_room_v1", "room-layout-plan.json"),
     equipment: equipmentPath,
   };
   return { runsDir, caseDir, personPath, bundlePath: join(caseDir, "bundle-v1.json"), files, writeBundle };
@@ -318,7 +374,7 @@ afterEach(() => {
   for (const dir of cleanups.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-function setup(opts: { equipment?: boolean; scenario?: Scenario } = {}) {
+function setup(opts: { equipment?: boolean; layout?: boolean; scenario?: Scenario } = {}) {
   const scenario = opts.scenario ?? draftScenario();
   const fixture = makeFixture(scenario, opts);
   cleanups.push(fixture.runsDir);
@@ -946,5 +1002,71 @@ describe("P1 built bundle play (server)", () => {
     expect(res.status).toBe(404);
     const body = (await res.json()) as { reason: string };
     expect(body.reason).toBe("not_approved");
+  });
+
+  it("LAY2: the served manifest carries planned placements in runtime coordinates; old bundles carry none", async () => {
+    const { planToRuntime } = (await import("@openclinxr/factory-stations/room-layout")).roomLayoutCoordinates;
+    // Old bundle (no layoutPlan): manifest has no layout key at all.
+    {
+      const { app } = setup();
+      await approveFour(app);
+      const body = (await (await learnerGet(app)).json()) as Record<string, unknown>;
+      expect(body).not.toHaveProperty("layout");
+    }
+    // Planned bundle: layout converts through the one mapping. The fixture
+    // room GLB is text bytes, so the frame falls back to the measured
+    // constant (interior centre z +0.08, all-centre 0) and OB descriptor
+    // depth 3.05.
+    const { fixture, sink, app } = setup({ layout: true });
+    await approveFour(app);
+    const pin = pinFromSink(sink) as string;
+    expect(existsSync(snapshotPath(fixture, pin, fixture.files["layoutPlan"]!))).toBe(true);
+    const res = await learnerGet(app);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      layout?: {
+        supports: Array<{ actorId?: string; glbFileName: string; fixtureSlotId: string; position: { x: number; z: number }; headingRadians: number; deckTopYMeters?: number }>;
+        actors: Array<{ actorId: string; posture: string; position: { x: number; z: number }; headingRadians: number; supportInstanceId?: string }>;
+        equipment: Array<{ equipmentId: string; position: { x: number; z: number }; headingRadians: number }>;
+        wallFixtures: Array<{ name: string; wall: string; centre: { x: number; y: number; z: number } }>;
+        learnerStart?: { position: { x: number; y: number; z: number }; lookAt: { x: number; y: number; z: number } };
+      };
+    };
+    expect(body.layout).toBeDefined();
+    const frame = { interiorCentreGlb: { x: 0, z: 0.08 }, allCentreGlb: { x: 0, z: 0 } };
+    const room = { widthM: 4.8, depthM: 3.9 };
+    const expectedBed = planToRuntime({ x: 1.525, z: 1.59 }, room, frame, 3.05);
+    const bedSupport = body.layout!.supports.find((s) => s.actorId === ACTOR_ID);
+    expect(bedSupport?.glbFileName).toBe("hospital-bed-sketchfab-ccby.glb");
+    expect(bedSupport?.position.x).toBeCloseTo(expectedBed.x, 9);
+    expect(bedSupport?.position.z).toBeCloseTo(expectedBed.z, 9);
+    expect(Math.abs(bedSupport?.headingRadians ?? 0)).toBeCloseTo(Math.PI, 9);
+    const patient = body.layout!.actors.find((a) => a.actorId === ACTOR_ID);
+    expect(patient?.posture).toBe("supine");
+    expect(patient?.headingRadians).toBeCloseTo(0, 9);
+    expect(patient?.supportInstanceId).toBe("ob_triage_room_v1:stretcher");
+    const monitor = body.layout!.equipment.find((e) => e.equipmentId === "bedside_monitor_equipment");
+    expect(monitor).toBeDefined();
+    expect(monitor!.headingRadians).toBeCloseTo(-Math.PI / 2, 9);
+    const panel = body.layout!.wallFixtures.find((f) => f.name === "Medical services panel");
+    expect(panel?.wall).toBe("west");
+    const expectedPanel = planToRuntime({ x: 0.125, z: 0.8 + 1.58 / 2 }, room, frame, 3.05);
+    expect(panel?.centre.x).toBeCloseTo(expectedPanel.x, 9);
+    expect(panel?.centre.z).toBeCloseTo(expectedPanel.z, 9);
+    expect(body.layout!.learnerStart?.position.y).toBe(1.6);
+    expect(body.layout!.learnerStart?.lookAt.x).toBeCloseTo(expectedBed.x - 0.55, 9);
+  });
+
+  it("LAY2: a damaged plan file in the snapshot refuses learners (hash-checked like the other files)", async () => {
+    const { fixture, sink, app } = setup({ layout: true });
+    await approveFour(app);
+    const pin = pinFromSink(sink) as string;
+    writeFileSync(snapshotPath(fixture, pin, fixture.files["layoutPlan"]!), "CORRUPTED!");
+    const learner = await learnerGet(app);
+    expect(learner.status).toBe(409);
+    expect(await learner.json()).toEqual({ error: LEARNER_MESSAGE });
+    const faculty = await app.request(`/scenarios/${CASE_ID}/built-bundle?preview=faculty`);
+    const facultyBody = (await faculty.json()) as { reason: string };
+    expect(facultyBody.reason).toBe("damaged_bundle");
   });
 });

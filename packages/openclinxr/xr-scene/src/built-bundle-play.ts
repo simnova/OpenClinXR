@@ -15,13 +15,20 @@
  * asset URL pointing at a bundle slot (provenanceRefs carry the LOD catalog
  * and hair index/groom URLs for the loader). Shipped GLB names never appear.
  */
+import { resolveEnvironmentShellDescriptor } from "@openclinxr/asset-registry";
+import {
+  DEFAULT_PATIENT_CHAIR_POSITION,
+  DEFAULT_STRETCHER_POSITION,
+} from "@openclinxr/asset-registry/actor-posture";
+import { resolveFixtureSlotPosition } from "@openclinxr/asset-registry/environment-zone-templates";
 import type {
   EncounterRuntimeActorAsset,
   EncounterRuntimeAsset,
+  EncounterRuntimeSceneManifest,
   LearnerRuntimeAssetBundle,
 } from "@openclinxr/asset-registry/runtime-bundles";
-import type { EncounterRuntimeSceneManifest } from "@openclinxr/asset-registry/runtime-bundles";
-import type { Object3D } from "three";
+import { assignRuntimeActorSlots } from "@openclinxr/xr-runtime-state";
+import type { Object3D, PerspectiveCamera } from "three";
 import { loadBundleStrandHair, type LoadBundleStrandHairOptions } from "./strand-hair/load-bundle-strand-hair.js";
 
 export type BuiltBundleActorManifest = {
@@ -34,6 +41,44 @@ export type BuiltBundleActorManifest = {
   sha256?: { glb?: string | undefined } | undefined;
 };
 
+/**
+ * LAY2: the served room layout (runtime coordinates), as the REST built
+ * bundle sends it. Structural mirror of the server's ServedLayout; entries
+ * with non-finite numbers are dropped at parse, never guessed.
+ */
+export type BuiltLayout = {
+  supports: Array<{
+    actorId?: string | undefined;
+    glbFileName: string;
+    fixtureSlotId: string;
+    position: { x: number; z: number };
+    headingRadians: number;
+    footprintMeters: { w: number; d: number };
+    deckTopYMeters?: number | undefined;
+    seatHeightMeters?: number | undefined;
+  }>;
+  actors: Array<{
+    actorId: string;
+    posture: "standing" | "seated" | "supine";
+    position: { x: number; z: number };
+    headingRadians: number;
+    supportInstanceId?: string | undefined;
+  }>;
+  equipment: Array<{
+    equipmentId: string;
+    position: { x: number; z: number };
+    headingRadians: number;
+    label: string;
+  }>;
+  wallFixtures: Array<{
+    name: string;
+    wall: "north" | "south" | "west" | "east";
+    centre: { x: number; y: number; z: number };
+    lengthM: number;
+  }>;
+  learnerStart?: { position: { x: number; y: number; z: number }; lookAt: { x: number; y: number; z: number } } | undefined;
+};
+
 export type BuiltBundleManifestBody =
   | {
       play: "built";
@@ -42,6 +87,7 @@ export type BuiltBundleManifestBody =
       actors: BuiltBundleActorManifest[];
       room: { glb: string; rig?: string | undefined } | null;
       equipment: Array<{ equipmentId: string; glb: string }>;
+      layout?: unknown;
     }
   | { play: "shipped" }
   | { play: "refused"; reason?: string | undefined; error?: string | undefined; message?: string | undefined }
@@ -74,6 +120,7 @@ export type BuiltBundlePlay =
       }>;
       room: { glb: string; rig?: string | undefined };
       equipment: Array<{ equipmentId: string; glb: string }>;
+      layout?: BuiltLayout | undefined;
     };
 
 const REFUSAL_FALLBACK =
@@ -92,6 +139,106 @@ function absolutize(url: string, apiBaseUrl: string): string {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function finiteNumber(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+function xzOf(value: unknown): { x: number; z: number } | undefined {
+  if (!isRecord(value)) return undefined;
+  const x = finiteNumber(value["x"]);
+  const z = finiteNumber(value["z"]);
+  return x === undefined || z === undefined ? undefined : { x, z };
+}
+
+function xyzOf(value: unknown): { x: number; y: number; z: number } | undefined {
+  if (!isRecord(value)) return undefined;
+  const x = finiteNumber(value["x"]);
+  const y = finiteNumber(value["y"]);
+  const z = finiteNumber(value["z"]);
+  return x === undefined || y === undefined || z === undefined ? undefined : { x, y, z };
+}
+
+/** Fold the server's layout object into typed entries; malformed entries drop, absent layout stays absent. */
+export function parseBuiltLayout(value: unknown): BuiltLayout | undefined {
+  if (!isRecord(value)) return undefined;
+  const supports: BuiltLayout["supports"] = [];
+  for (const row of Array.isArray(value["supports"]) ? value["supports"] : []) {
+    if (!isRecord(row)) continue;
+    const position = xzOf(row["position"]);
+    const headingRadians = finiteNumber(row["headingRadians"]);
+    const footprintRaw = isRecord(row["footprintMeters"]) ? row["footprintMeters"] : undefined;
+    const footprintW = footprintRaw !== undefined ? finiteNumber(footprintRaw["w"]) : undefined;
+    const footprintD = footprintRaw !== undefined ? finiteNumber(footprintRaw["d"]) : undefined;
+    if (
+      typeof row["glbFileName"] !== "string" || typeof row["fixtureSlotId"] !== "string"
+      || position === undefined || headingRadians === undefined || footprintW === undefined || footprintD === undefined
+    ) continue;
+    supports.push({
+      ...(typeof row["actorId"] === "string" ? { actorId: row["actorId"] } : {}),
+      glbFileName: row["glbFileName"],
+      fixtureSlotId: row["fixtureSlotId"],
+      position,
+      headingRadians,
+      footprintMeters: { w: footprintW, d: footprintD },
+      ...(finiteNumber(row["deckTopYMeters"]) !== undefined ? { deckTopYMeters: finiteNumber(row["deckTopYMeters"]) } : {}),
+      ...(finiteNumber(row["seatHeightMeters"]) !== undefined ? { seatHeightMeters: finiteNumber(row["seatHeightMeters"]) } : {}),
+    });
+  }
+  const actors: BuiltLayout["actors"] = [];
+  for (const row of Array.isArray(value["actors"]) ? value["actors"] : []) {
+    if (!isRecord(row)) continue;
+    const position = xzOf(row["position"]);
+    const headingRadians = finiteNumber(row["headingRadians"]);
+    if (
+      typeof row["actorId"] !== "string" || position === undefined || headingRadians === undefined
+      || (row["posture"] !== "standing" && row["posture"] !== "seated" && row["posture"] !== "supine")
+    ) continue;
+    actors.push({
+      actorId: row["actorId"],
+      posture: row["posture"],
+      position,
+      headingRadians,
+      ...(typeof row["supportInstanceId"] === "string" ? { supportInstanceId: row["supportInstanceId"] } : {}),
+    });
+  }
+  const equipment: BuiltLayout["equipment"] = [];
+  for (const row of Array.isArray(value["equipment"]) ? value["equipment"] : []) {
+    if (!isRecord(row)) continue;
+    const position = xzOf(row["position"]);
+    const headingRadians = finiteNumber(row["headingRadians"]);
+    if (typeof row["equipmentId"] !== "string" || position === undefined || headingRadians === undefined) continue;
+    equipment.push({
+      equipmentId: row["equipmentId"],
+      position,
+      headingRadians,
+      label: typeof row["label"] === "string" ? row["label"] : row["equipmentId"],
+    });
+  }
+  const wallFixtures: BuiltLayout["wallFixtures"] = [];
+  for (const row of Array.isArray(value["wallFixtures"]) ? value["wallFixtures"] : []) {
+    if (!isRecord(row)) continue;
+    const centre = xyzOf(row["centre"]);
+    const lengthM = finiteNumber(row["lengthM"]);
+    if (
+      typeof row["name"] !== "string" || centre === undefined || lengthM === undefined
+      || (row["wall"] !== "north" && row["wall"] !== "south" && row["wall"] !== "west" && row["wall"] !== "east")
+    ) continue;
+    wallFixtures.push({ name: row["name"], wall: row["wall"], centre, lengthM });
+  }
+  const learnerStartRaw = isRecord(value["learnerStart"]) ? value["learnerStart"] : undefined;
+  const learnerPosition = learnerStartRaw !== undefined ? xyzOf(learnerStartRaw["position"]) : undefined;
+  const learnerLookAt = learnerStartRaw !== undefined ? xyzOf(learnerStartRaw["lookAt"]) : undefined;
+  return {
+    supports,
+    actors,
+    equipment,
+    wallFixtures,
+    ...(learnerPosition !== undefined && learnerLookAt !== undefined
+      ? { learnerStart: { position: learnerPosition, lookAt: learnerLookAt } }
+      : {}),
+  };
 }
 
 /** Fold a server built-bundle answer into the client's play decision. */
@@ -150,6 +297,7 @@ export function resolveBuiltBundlePlay(
     .filter(isRecord)
     .filter((e) => typeof e["equipmentId"] === "string" && typeof e["glb"] === "string")
     .map((e) => ({ equipmentId: e["equipmentId"] as string, glb: absolutize(e["glb"] as string, input.apiBaseUrl) }));
+  const layout = parseBuiltLayout(body["layout"]);
   return {
     kind: "built",
     bundleIdentity: body["bundleIdentity"],
@@ -160,6 +308,7 @@ export function resolveBuiltBundlePlay(
       ...(typeof room["rig"] === "string" ? { rig: absolutize(room["rig"], input.apiBaseUrl) } : {}),
     },
     equipment,
+    ...(layout !== undefined ? { layout } : {}),
   };
 }
 
@@ -287,6 +436,50 @@ function slotNameOf(url: string): string {
 }
 
 /**
+ * LAY2: the descriptor anchor a planned supine/seated placement composes
+ * against. This mirrors supportedActorPlacementPosition's anchor choice
+ * (declared slot → family chair → shipped defaults) so the plant offset
+ * below lands the actor exactly on the planned centre: composed =
+ * anchor + (planned − anchor).
+ */
+function plannedAnchorFor(input: {
+  environmentId: string;
+  supportInstanceId?: string | undefined;
+  posture: "standing" | "seated" | "supine";
+  slotKind: string;
+}): { x: number; y: number; z: number } | undefined {
+  const descriptor = resolveEnvironmentShellDescriptor(input.environmentId).descriptor;
+  const room = {
+    widthMeters: descriptor.roomWidthMeters,
+    depthMeters: descriptor.roomDepthMeters,
+    heightMeters: descriptor.roomHeightMeters,
+  };
+  const slotId = input.supportInstanceId?.startsWith(`${input.environmentId}:`)
+    ? input.supportInstanceId.slice(input.environmentId.length + 1)
+    : undefined;
+  const declared = slotId !== undefined
+    ? descriptor.fixtureSlots.find((slot) => slot.slotId === slotId)
+    : undefined;
+  if (declared !== undefined) return resolveFixtureSlotPosition(declared, room, room);
+  if (input.posture === "supine") return { ...DEFAULT_STRETCHER_POSITION };
+  if (input.posture === "seated") {
+    if (input.slotKind === "family_or_observer") {
+      const familyChair = descriptor.fixtureSlots.find((slot) => slot.slotId === "family_chair");
+      if (familyChair !== undefined) return resolveFixtureSlotPosition(familyChair, room, room);
+    }
+    return { ...DEFAULT_PATIENT_CHAIR_POSITION };
+  }
+  return undefined;
+}
+
+const SLOT_LABEL_PREFIX: Readonly<Record<string, string>> = {
+  primary_patient: "Patient",
+  clinical_team: "Team",
+  family_or_observer: "Family",
+  additional_cast: "Additional",
+};
+
+/**
  * Build the learner runtime bundle for a built case from its play manifest.
  * Station context lines come from the resolved authored case (the caller
  * passes the explicit-case station context), never from shipped fixtures.
@@ -351,6 +544,73 @@ export function synthesizeLearnerBundleFromBuiltBundle(
     canvasAriaLabel: "Built case canvas",
     initialDialogueText: "",
   };
+  // LAY2: planned placements from the served layout ride the SAME manifest
+  // tables shipped cases use (actorPlacements/equipmentPlacements) — no
+  // second placement table. Absent layout = today's empty tables.
+  const layout = play.layout;
+  const actorPlacements: EncounterRuntimeSceneManifest["actorPlacements"] = {};
+  const equipmentPlacements: EncounterRuntimeSceneManifest["equipmentPlacements"] = {};
+  if (layout !== undefined) {
+    const assignment = assignRuntimeActorSlots(
+      play.actors.map((actor) => ({ actorId: actor.actorId, role: actor.role, embodiment: "humanoid" as const })),
+    );
+    const slotKindByActorId = new Map<string, string>();
+    // stagedActorIds is parallel to this slot order (runtime-actor-slots.ts).
+    (["primary_patient", "clinical_team", "family_or_observer", "additional_cast"] as const).forEach((slotKind, index) => {
+      const actorId = assignment.stagedActorIds[index] ?? "";
+      if (actorId.length > 0) slotKindByActorId.set(actorId, slotKind);
+    });
+    for (const served of layout.actors) {
+      const slotKind = slotKindByActorId.get(served.actorId);
+      if (slotKind === undefined) continue;
+      const support = layout.supports.find((row) => row.actorId === served.actorId);
+      const anchor = plannedAnchorFor({
+        environmentId: input.environmentId,
+        posture: served.posture,
+        slotKind,
+        ...(served.supportInstanceId !== undefined ? { supportInstanceId: served.supportInstanceId } : {}),
+      });
+      actorPlacements[served.actorId] = {
+        slotKind: slotKind as EncounterRuntimeSceneManifest["actorPlacements"][string]["slotKind"],
+        posture: served.posture,
+        position: { x: served.position.x, y: 0, z: served.position.z },
+        scale: { x: 1, y: 1, z: 1 },
+        verticalOffsetMeters: 0,
+        labelPrefix: SLOT_LABEL_PREFIX[slotKind] ?? "Actor",
+        headingRadians: served.headingRadians,
+        placementProvenance: "authored_intent",
+        ...(served.supportInstanceId !== undefined ? { supportInstanceId: served.supportInstanceId } : {}),
+        ...(anchor !== undefined && served.posture !== "standing"
+          ? { plantOffsetMeters: { x: served.position.x - anchor.x, y: 0, z: served.position.z - anchor.z } }
+          : {}),
+        ...(support !== undefined
+          ? {
+              supportMount: {
+                glbFileName: support.glbFileName,
+                fixtureSlotId: support.fixtureSlotId,
+                headingRadians: support.headingRadians,
+                footprintMeters: support.footprintMeters,
+                ...(support.deckTopYMeters !== undefined ? { deckTopYMeters: support.deckTopYMeters } : {}),
+                ...(support.seatHeightMeters !== undefined ? { seatHeightMeters: support.seatHeightMeters } : {}),
+              },
+            }
+          : {}),
+      };
+    }
+    for (const row of layout.equipment) {
+      // No equipmentId field: a placement-only entry is a legacy map-only
+      // key, which planStationEquipmentMounts mounts in map order. With the
+      // field set it becomes a realized key that only a bundle equipment
+      // row can consume — and built bundles carry no equipment rows, so
+      // the planned monitor would never mount.
+      equipmentPlacements[row.equipmentId] = {
+        position: { x: row.position.x, y: 0, z: row.position.z },
+        label: row.label,
+        interactionCueIds: [],
+        headingRadians: row.headingRadians,
+      };
+    }
+  }
   const sceneManifest: EncounterRuntimeSceneManifest = {
     schemaVersion: "openclinxr.runtime-scene-manifest.v1",
     manifestId: `built-bundle-${play.bundleIdentity.slice(0, 12)}`,
@@ -360,9 +620,11 @@ export function synthesizeLearnerBundleFromBuiltBundle(
     environmentId: input.environmentId,
     stationContext,
     dialogueTurns: [],
-    actorPlacements: {},
-    equipmentPlacements: {},
+    actorPlacements,
+    equipmentPlacements,
     roomProps: [],
+    ...(layout !== undefined && layout.wallFixtures.length > 0 ? { plannedWallFixtures: layout.wallFixtures } : {}),
+    ...(layout?.learnerStart !== undefined ? { plannedLearnerStart: layout.learnerStart } : {}),
     productionReadinessClaimed: false,
     notEvidenceFor: [...NOT_EVIDENCE_FOR],
   };
@@ -537,6 +799,37 @@ export const builtBundlePlay = {
     }
     return fallback();
   },
+  /**
+   * LAY2: stand the learner at the planned start looking at the patient's
+   * face. Returns true when a planned start was applied (the caller then
+   * stands the wide-preview latch down). Camera position is world; it is
+   * converted into rig-local space exactly as the interior latch does.
+   */
+  applyPlannedLearnerStart(camera: PerspectiveCamera, rig: Object3D): boolean {
+    const start = playState?.kind === "built" ? playState.layout?.learnerStart : undefined;
+    if (start === undefined) return false;
+    camera.position.set(start.position.x, start.position.y, start.position.z);
+    rig.updateMatrixWorld(true);
+    rig.worldToLocal(camera.position);
+    camera.lookAt(start.lookAt.x, start.lookAt.y, start.lookAt.z);
+    camera.userData["openClinXrCameraFraming"] = "planned_learner_start_from_room_layout";
+    return true;
+  },
+  /** The shipped wide default framing (position/look/framing stamp), for when no planned start applies. */
+  applyDefaultWideFraming(camera: PerspectiveCamera): void {
+    camera.position.set(0, 1.48, 5.35);
+    camera.lookAt(0, 1.04, -0.18);
+    camera.userData["openClinXrCameraFraming"] = "wide_clean_dynamic_encounter_room_review_three_actor_context";
+  },
+  /** LAY2: place the wall clock on its planned fixture centre (and show it: a planned fixture, not a primitive fallback). */
+  applyPlannedWallClock(mesh: Object3D, hiddenForComparatorCapture: boolean): void {
+    const fixture = playState?.kind === "built"
+      ? playState.layout?.wallFixtures.find((row) => /clock/u.test(row.name))
+      : undefined;
+    if (fixture === undefined) return;
+    mesh.position.set(fixture.centre.x, fixture.centre.y, fixture.centre.z);
+    if (!hiddenForComparatorCapture) mesh.visible = true;
+  },
   rigOverride(): { rigUrl: string } | Record<string, never> {
     return playState?.kind === "built" && playState.room.rig !== undefined ? { rigUrl: playState.room.rig } : {};
   },
@@ -555,7 +848,12 @@ export const builtBundlePlay = {
   // actually found for this plant is the built stretcher slot. A built
   // chair or exam-surface case keeps the caller's own support height.
   deckTopY(fallback: number, support?: Object3D | null): number {
-    return playState?.kind === "built" && support?.userData?.["openClinXrBuiltStretcherSupport"] === true
+    if (playState?.kind !== "built") return fallback;
+    // LAY2: a planned support stamps its measured deck top on the slot;
+    // that wins over the built-stretcher constant (bed deck ≠ stretcher deck).
+    const stamped = support?.userData?.["deckTopYMeters"];
+    if (typeof stamped === "number" && Number.isFinite(stamped)) return stamped;
+    return support?.userData?.["openClinXrBuiltStretcherSupport"] === true
       ? BUILT_STRETCHER_DECK_TOP_M
       : fallback;
   },

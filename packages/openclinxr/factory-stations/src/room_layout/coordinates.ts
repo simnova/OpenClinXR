@@ -64,6 +64,14 @@ export const ITEM_FRONT_LOCAL_AXIS: Readonly<Record<string, "+x" | "-x" | "+z" |
   "iv-pole": "+z",
 };
 
+/** Shipped support/chair GLB file names under xr-assets/medical-equipment/ (the measured-size GLBs). */
+export const SUPPORT_GLB_FILE: Readonly<Record<SupportKind, string>> = {
+  bed: "hospital-bed-sketchfab-ccby.glb",
+  stretcher: "stretcher-sketchfab-ccby.glb",
+  exam_table: "exam-table-sketchfab-ccby.glb",
+};
+export const CHAIR_GLB_FILE = "clinic-chair-kenney-cc0.glb";
+
 /** Deck top (mattress/deck surface) in metres, measured from each support GLB. */
 export const SUPPORT_DECK_TOP_M: Readonly<Record<SupportKind, number>> = {
   // Mattress node max-Y in hospital-bed-sketchfab-ccby.glb (0.659).
@@ -221,3 +229,29 @@ export function headingForDirection(dir: PlanPoint): number {
 export function supineHeadingForHeadDirection(headRuntimeDir: PlanPoint): number {
   return Math.atan2(headRuntimeDir.z, -headRuntimeDir.x);
 }
+
+/**
+ * The whole mapping as one published name (the package export ceiling
+ * counts names; consumers destructure what they need). Internal callers
+ * import the functions above directly.
+ */
+export const roomLayoutCoordinates = {
+  planToRoomLocal,
+  planToRuntime,
+  planToGlb,
+  isStandardRoomSize,
+  plannedDoorRefusal,
+  plannedDoorWallOffsetM,
+  rotatePlanVector,
+  planDirectionToRuntime,
+  planFrontDirectionRuntime,
+  planHeadDirectionRuntime,
+  yawForLocalAxis,
+  headingForDirection,
+  supineHeadingForHeadDirection,
+  SUPPORT_HEAD_LOCAL_AXIS,
+  ITEM_FRONT_LOCAL_AXIS,
+  SUPPORT_DECK_TOP_M,
+  SUPPORT_GLB_FILE,
+  CHAIR_GLB_FILE,
+};

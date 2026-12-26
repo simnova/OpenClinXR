@@ -99,7 +99,13 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // the recipe graph's compile + CLI (tools/openclinxr/recipe-graph) and
   // ui-route-admin's floor-plan panel — pure functions the browser and
   // the server must agree on, like the hair menu.
-  "@openclinxr/factory-stations": 64,
+  // 64 -> 67 on 2026-12-26 (LAY2): the plan<->GLB/runtime mapping publishes
+  // from ./room-layout as ONE namespace name (roomLayoutCoordinates) plus
+  // measureRoomGlbFrame + the RoomGlbFrame type, consumed outside the
+  // package by @openclinxr/rest's built-bundle serving (planned placements
+  // in runtime coordinates) — the server and the runtime must agree on
+  // the same mapping, like the hair menu.
+  "@openclinxr/factory-stations": 67,
   // 38 -> 41 on 2026-12-19 (U5): FacultyScenarioCaseDocument + Query/Variables
   // published from ./client, consumed outside the package by
   // @openclinxr/ui-route-shared's admin client (getFacultyScenarioCase).

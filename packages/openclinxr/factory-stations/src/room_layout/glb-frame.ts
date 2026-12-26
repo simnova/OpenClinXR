@@ -10,7 +10,13 @@
  * transforms only, so meshopt-compressed chain GLBs measure without
  * decoding geometry (the same evidence room-layout-measure.ts reads).
  */
-import type { RoomGlbFrame } from "./coordinates.js";
+import type { PlanPoint } from "./coordinates.js";
+
+/** Measured frame: all-centre always; interior centre absent when the finish deleted the ceiling mesh (painted ceilings). */
+export type RoomGlbFrameMeasured = {
+  interiorCentreGlb: PlanPoint | undefined;
+  allCentreGlb: PlanPoint;
+};
 
 type GlbJson = {
   scenes?: Array<{ nodes?: number[] }>;
@@ -118,9 +124,12 @@ function expand(bounds: Bounds, p: [number, number, number]): void {
 
 /**
  * Interior centre (ceiling mesh centre, x/z) and whole-room AABB centre
- * (x/z) of a room GLB, or undefined when the file carries neither.
+ * (x/z) of a room GLB, or undefined when the file carries no meshes.
+ * Interior centre is undefined when no ceiling mesh survives (painted
+ * ceiling finishes delete it); callers fall back to the measured +0.08 m
+ * extract offset (coordinates.ts).
  */
-export function measureRoomGlbFrame(bytes: Uint8Array): RoomGlbFrame | undefined {
+export function measureRoomGlbFrame(bytes: Uint8Array): RoomGlbFrameMeasured | undefined {
   const doc = parseGlbJson(bytes);
   if (doc?.nodes === undefined || doc.accessors === undefined || doc.meshes === undefined) return undefined;
   const scene = doc.scenes?.[doc.scene ?? 0];
@@ -161,12 +170,14 @@ export function measureRoomGlbFrame(bytes: Uint8Array): RoomGlbFrame | undefined
   };
   const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
   for (const root of roots) walk(root, identity);
-  if (interior === undefined || !Number.isFinite(all.min[0])) return undefined;
+  if (!Number.isFinite(all.min[0])) return undefined;
   return {
-    interiorCentreGlb: {
-      x: (interior.min[0] + interior.max[0]) / 2,
-      z: (interior.min[2] + interior.max[2]) / 2,
-    },
+    interiorCentreGlb: interior === undefined
+      ? undefined
+      : {
+          x: (interior.min[0] + interior.max[0]) / 2,
+          z: (interior.min[2] + interior.max[2]) / 2,
+        },
     allCentreGlb: {
       x: (all.min[0] + all.max[0]) / 2,
       z: (all.min[2] + all.max[2]) / 2,

@@ -106,8 +106,8 @@ describe("measureRoomGlbFrame on a shipped chain room", () => {
     );
     const frame = measureRoomGlbFrame(bytes);
     expect(frame).toBeDefined();
-    expect(frame?.interiorCentreGlb.x).toBeCloseTo(0, 2);
-    expect(frame?.interiorCentreGlb.z).toBeCloseTo(0.08, 2);
+    expect(frame?.interiorCentreGlb?.x).toBeCloseTo(0, 2);
+    expect(frame?.interiorCentreGlb?.z).toBeCloseTo(0.08, 2);
     expect(frame?.allCentreGlb.x).toBeCloseTo(0, 2);
   });
 });

@@ -25,6 +25,8 @@ export type EquipmentMountPlanItem = {
   source: EquipmentMountSource;
   /** Filename under /xr-assets/medical-equipment/ when source is gltf. */
   gltfFileName?: string;
+  /** LAY2: authored yaw from the placement, when present. */
+  headingRadians?: number;
   /** True when this id appears in the shipped placement map or bundle.equipment. */
   declared: boolean;
 };
@@ -210,6 +212,7 @@ export function buildRealizedEquipmentMountItem(
         ],
     source,
     ...(gltfFile ? { gltfFileName: gltfFile } : {}),
+    ...(placement?.headingRadians !== undefined ? { headingRadians: placement.headingRadians } : {}),
     declared: declared.has(equipmentId),
   };
 }

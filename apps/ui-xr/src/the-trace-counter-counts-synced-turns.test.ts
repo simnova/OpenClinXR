@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 // by source, the label math by the real module, the live path by the real sync client.
 const SRC = fileURLToPath(new URL(".", import.meta.url));
 const MAIN = readFileSync(`${SRC}main.ts`, "utf8");
-const MAIN_LINES_AT_BASE = 4693;
+const MAIN_LINES_AT_BASE = 4693; // LAY2 2026-12-26: planned-layout adapters net 0 (behaviour in xr-scene builtBundlePlay; heading/clock folded onto existing lines)
 const SYNC = "?encounterSync=ws://127.0.0.1:9";
 const flush = async (): Promise<void> => { for (let i = 0; i < 12; i += 1) await Promise.resolve(); };
 

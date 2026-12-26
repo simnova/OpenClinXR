@@ -22,7 +22,28 @@ import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 
+import { resolveEnvironmentShellDescriptor } from "@openclinxr/asset-registry";
 import { authoredContentIdentity } from "@openclinxr/domain";
+import {
+  measureRoomGlbFrame,
+  roomLayoutCoordinates,
+  type RoomGlbFrame,
+  type RoomLayoutPlan,
+} from "@openclinxr/factory-stations/room-layout";
+
+const {
+  CHAIR_GLB_FILE,
+  headingForDirection,
+  ITEM_FRONT_LOCAL_AXIS,
+  planFrontDirectionRuntime,
+  planHeadDirectionRuntime,
+  planToRuntime,
+  SUPPORT_DECK_TOP_M,
+  SUPPORT_GLB_FILE,
+  SUPPORT_HEAD_LOCAL_AXIS,
+  supineHeadingForHeadDirection,
+  yawForLocalAxis,
+} = roomLayoutCoordinates;
 import type { Scenario } from "@openclinxr/shared-schemas";
 
 // The one shared authored-content identity (scenario-review-promotion's
@@ -44,6 +65,48 @@ export const PRECISE_REFUSAL_MESSAGES = {
   staleApproval:
     "The approval is older than the picture, review again. Build the patient and room, then review the case again.",
 } as const;
+
+/**
+ * LAY2: the served room layout — every planned item in runtime coordinates,
+ * computed from the hash-checked plan file through the one mapping in
+ * factory-stations' room_layout/coordinates.ts. Old bundles without a plan
+ * carry no layout and play exactly as before.
+ */
+export type ServedLayout = {
+  room: { widthM: number; depthM: number; ceilingHeightM: number };
+  supports: Array<{
+    actorId?: string | undefined;
+    supportKind?: string | undefined;
+    glbFileName: string;
+    fixtureSlotId: string;
+    position: { x: number; z: number };
+    headingRadians: number;
+    footprintMeters: { w: number; d: number };
+    deckTopYMeters?: number | undefined;
+    seatHeightMeters?: number | undefined;
+  }>;
+  actors: Array<{
+    actorId: string;
+    posture: "standing" | "seated" | "supine";
+    position: { x: number; z: number };
+    headingRadians: number;
+    supportInstanceId?: string | undefined;
+  }>;
+  equipment: Array<{
+    equipmentId: string;
+    planEquipmentId: string;
+    position: { x: number; z: number };
+    headingRadians: number;
+    label: string;
+  }>;
+  wallFixtures: Array<{
+    name: string;
+    wall: "north" | "south" | "west" | "east";
+    centre: { x: number; y: number; z: number };
+    lengthM: number;
+  }>;
+  learnerStart?: { position: { x: number; y: number; z: number }; lookAt: { x: number; y: number; z: number } } | undefined;
+};
 
 export type BundleFileRef = { abs: string; rel: string; sha?: string | undefined };
 export type ResolvedActor = {
@@ -70,8 +133,9 @@ export type Resolution =
       baseDir: string;
       caseDir: string;
       actors: ResolvedActor[];
-      room: { glb: BundleFileRef | null; rig: BundleFileRef | null; report: BundleFileRef | null };
+      room: { glb: BundleFileRef | null; rig: BundleFileRef | null; report: BundleFileRef | null; layoutPlan: BundleFileRef | null };
       equipment: ResolvedEquipment[];
+      layout?: ServedLayout | undefined;
     };
 
 export type BundleShape = {
@@ -85,7 +149,7 @@ export type BundleShape = {
     hair?: { groom?: string; manifest?: string; index?: string };
     hashes?: Record<string, string>;
   }>;
-  room?: { glb?: string; rig?: string; report?: string; hashes?: Record<string, string> };
+  room?: { glb?: string; rig?: string; report?: string; layoutPlan?: string; hashes?: Record<string, string> };
   equipment?: Array<{ equipmentId: string; glb: string; sha256?: string; hashes?: Record<string, string> }>;
 };
 
@@ -238,12 +302,198 @@ async function resolveActors(
 
 type ResolvedParts = {
   actors: ResolvedActor[];
-  room: { glb: BundleFileRef | null; rig: BundleFileRef | null; report: BundleFileRef | null };
+  room: { glb: BundleFileRef | null; rig: BundleFileRef | null; report: BundleFileRef | null; layoutPlan: BundleFileRef | null };
   equipment: ResolvedEquipment[];
   bundleIdentity: string;
   allOk: boolean;
   lodManifestDamaged: boolean;
+  layout?: ServedLayout | undefined;
 };
+
+/** LAY2: plan equipment id → runtime equipment id (the GLB catalog's spelling). */
+const RUNTIME_EQUIPMENT_ID_BY_PLAN_ID: Readonly<Record<string, string>> = {
+  "bedside-monitor": "bedside_monitor_equipment",
+  "ecg-cart": "ecg_cart_equipment",
+  "iv-pole": "iv_stand_equipment",
+};
+
+/**
+ * LAY2: turn the hash-checked room-layout plan into served runtime
+ * placements through the one mapping (coordinates.ts). The GLB frame is
+ * measured from the built room GLB itself (its ceiling mesh centre falls
+ * back to the measured +0.08 m extract offset when a painted finish
+ * deleted that mesh). Returns undefined for a refused/unreadable plan —
+ * the caller reads that as a damaged build, never a silent fallback.
+ */
+async function computeServedLayout(args: {
+  scenario: Scenario;
+  planRef: BundleFileRef;
+  roomGlbRef: BundleFileRef;
+}): Promise<ServedLayout | undefined> {
+  let plan: RoomLayoutPlan;
+  try {
+    plan = JSON.parse(await readFile(args.planRef.abs, "utf8")) as RoomLayoutPlan;
+  } catch {
+    return undefined;
+  }
+  if (plan.schema !== "openclinxr.room-layout.v1" || plan.status !== "planned") return undefined;
+  const environmentId = args.scenario.environment?.environmentId ?? plan.environmentId;
+  const descriptor = resolveEnvironmentShellDescriptor(environmentId).descriptor;
+  const slotIds = descriptor.fixtureSlots.map((slot) => slot.slotId);
+  let frame: RoomGlbFrame = { interiorCentreGlb: { x: 0, z: 0.08 }, allCentreGlb: { x: 0, z: 0 } };
+  try {
+    const measured = measureRoomGlbFrame(await readFile(args.roomGlbRef.abs));
+    if (measured !== undefined) {
+      frame = {
+        interiorCentreGlb: measured.interiorCentreGlb ?? { x: 0, z: 0.08 },
+        allCentreGlb: measured.allCentreGlb,
+      };
+    }
+  } catch {
+    return undefined;
+  }
+  const room = { widthM: plan.room.widthM, depthM: plan.room.depthM };
+  const toRuntime = (point: { x: number; z: number }): { x: number; z: number } =>
+    planToRuntime(point, room, frame, descriptor.roomDepthMeters);
+  const roleByActorId = new Map(args.scenario.actors.map((actor) => [actor.actorId, actor.role]));
+  const supports: ServedLayout["supports"] = [];
+  const actors: ServedLayout["actors"] = [];
+  const equipment: ServedLayout["equipment"] = [];
+  const directionByActorId = new Map<string, { headDir?: { x: number; z: number }; frontDir?: { x: number; z: number } }>();
+  let learnerItem: RoomLayoutPlan["items"][number] | undefined;
+  for (const item of plan.items) {
+    const position = toRuntime(item.centre);
+    if (item.kind === "support" && item.supportKind !== undefined && item.supportKind in SUPPORT_HEAD_LOCAL_AXIS) {
+      const kind = item.supportKind as keyof typeof SUPPORT_HEAD_LOCAL_AXIS;
+      const headDir = planHeadDirectionRuntime(item.rotationDeg, item.localW, item.localD);
+      const fixtureSlotId = slotIds.includes("stretcher") ? "stretcher" : slotIds.includes("exam_surface") ? "exam_surface" : "stretcher";
+      supports.push({
+        ...(item.actorId !== undefined ? { actorId: item.actorId } : {}),
+        supportKind: kind,
+        glbFileName: SUPPORT_GLB_FILE[kind],
+        fixtureSlotId,
+        position,
+        headingRadians: yawForLocalAxis(SUPPORT_HEAD_LOCAL_AXIS[kind], headDir),
+        footprintMeters: { w: item.footprint.w, d: item.footprint.d },
+        deckTopYMeters: SUPPORT_DECK_TOP_M[kind],
+      });
+      if (item.actorId !== undefined) {
+        actors.push({
+          actorId: item.actorId,
+          posture: "supine",
+          position,
+          headingRadians: supineHeadingForHeadDirection(headDir),
+          supportInstanceId: `${environmentId}:${fixtureSlotId}`,
+        });
+        directionByActorId.set(item.actorId, { headDir });
+      }
+    } else if (item.kind === "chair") {
+      const frontDir = planFrontDirectionRuntime(item.rotationDeg);
+      const role = item.actorId !== undefined ? roleByActorId.get(item.actorId) : undefined;
+      const fixtureSlotId = role === "patient" ? "patient_chair" : "family_chair";
+      supports.push({
+        ...(item.actorId !== undefined ? { actorId: item.actorId } : {}),
+        supportKind: "chair",
+        glbFileName: CHAIR_GLB_FILE,
+        fixtureSlotId,
+        position,
+        headingRadians: yawForLocalAxis("+z", frontDir),
+        footprintMeters: { w: item.footprint.w, d: item.footprint.d },
+        seatHeightMeters: 0.45,
+      });
+      if (item.actorId !== undefined) {
+        actors.push({
+          actorId: item.actorId,
+          posture: "seated",
+          position,
+          headingRadians: headingForDirection(frontDir),
+          supportInstanceId: `${environmentId}:${fixtureSlotId}`,
+        });
+        directionByActorId.set(item.actorId, { frontDir });
+      }
+    } else if (item.kind === "person" && item.actorId !== undefined) {
+      const frontDir = planFrontDirectionRuntime(item.rotationDeg);
+      actors.push({
+        actorId: item.actorId,
+        posture: "standing",
+        position,
+        headingRadians: headingForDirection(frontDir),
+      });
+      directionByActorId.set(item.actorId, { frontDir });
+    } else if (item.kind === "equipment" && item.equipmentId !== undefined) {
+      const runtimeId = RUNTIME_EQUIPMENT_ID_BY_PLAN_ID[item.equipmentId];
+      if (runtimeId !== undefined) {
+        const frontDir = planFrontDirectionRuntime(item.rotationDeg);
+        equipment.push({
+          equipmentId: runtimeId,
+          planEquipmentId: item.equipmentId,
+          position,
+          headingRadians: yawForLocalAxis(ITEM_FRONT_LOCAL_AXIS[item.equipmentId] ?? "+z", frontDir),
+          label: item.name,
+        });
+      }
+    } else if (item.kind === "learner") {
+      learnerItem = item;
+    }
+  }
+  const wallFixtures: ServedLayout["wallFixtures"] = plan.room.wallFixtures.map((fixture) => {
+    const along = fixture.fromM + fixture.lengthM / 2;
+    const centrePlan = fixture.wall === "west"
+      ? { x: 0.125, z: along }
+      : fixture.wall === "east"
+        ? { x: room.widthM - 0.125, z: along }
+        : fixture.wall === "north"
+          ? { x: along, z: 0.125 }
+          : { x: along, z: room.depthM - 0.125 };
+    const centre = toRuntime(centrePlan);
+    return {
+      name: fixture.name,
+      wall: fixture.wall,
+      centre: { ...centre, y: /clock/u.test(fixture.name) ? plan.room.ceilingHeightM - 0.4 : 1.45 },
+      lengthM: fixture.lengthM,
+    };
+  });
+  // Learner start: at the planned learner position, looking at the patient's face.
+  let learnerStart: ServedLayout["learnerStart"];
+  const patientActor = args.scenario.actors.find((actor) => actor.role === "patient");
+  const patientServed = patientActor !== undefined ? actors.find((a) => a.actorId === patientActor.actorId) : undefined;
+  if (learnerItem !== undefined && patientServed !== undefined) {
+    const dirs = directionByActorId.get(patientServed.actorId);
+    const support = supports.find((s) => s.actorId === patientServed.actorId);
+    let face: { x: number; y: number; z: number };
+    if (patientServed.posture === "supine" && dirs?.headDir !== undefined) {
+      face = {
+        x: patientServed.position.x + dirs.headDir.x * 0.55,
+        y: (support?.deckTopYMeters ?? 0.72) + 0.3,
+        z: patientServed.position.z + dirs.headDir.z * 0.55,
+      };
+    } else if (patientServed.posture === "seated" && dirs?.frontDir !== undefined) {
+      face = {
+        x: patientServed.position.x + dirs.frontDir.x * 0.2,
+        y: 1.2,
+        z: patientServed.position.z + dirs.frontDir.z * 0.2,
+      };
+    } else if (dirs?.frontDir !== undefined) {
+      face = {
+        x: patientServed.position.x + dirs.frontDir.x * 0.2,
+        y: 1.55,
+        z: patientServed.position.z + dirs.frontDir.z * 0.2,
+      };
+    } else {
+      face = { x: patientServed.position.x, y: 1.2, z: patientServed.position.z };
+    }
+    const learnerPos = toRuntime(learnerItem.centre);
+    learnerStart = { position: { x: learnerPos.x, y: 1.6, z: learnerPos.z }, lookAt: face };
+  }
+  return {
+    room: { widthM: room.widthM, depthM: room.depthM, ceilingHeightM: plan.room.ceilingHeightM },
+    supports,
+    actors,
+    equipment,
+    wallFixtures,
+    ...(learnerStart !== undefined ? { learnerStart } : {}),
+  };
+}
 
 async function resolveFromBase(
   bundle: BundleShape,
@@ -256,11 +506,25 @@ async function resolveFromBase(
   const roomGlb = bundle.room?.glb ? refFor(bundle.room.glb, caseDir, baseDir, roomHashes[bundle.room.glb]) : null;
   const roomRig = bundle.room?.rig ? refFor(bundle.room.rig, caseDir, baseDir, roomHashes[bundle.room.rig]) : null;
   const roomReport = bundle.room?.report ? refFor(bundle.room.report, caseDir, baseDir, roomHashes[bundle.room.report]) : null;
+  // LAY2: the layout plan counts like the other room files where the bundle
+  // declares it — hash-checked, and served as runtime placements only when
+  // it verifies and converts. Old bundles without a plan: layout absent,
+  // roomOk exactly as before.
+  const layoutPlanRef = bundle.room?.layoutPlan
+    ? refFor(bundle.room.layoutPlan, caseDir, baseDir, roomHashes[bundle.room.layoutPlan])
+    : null;
+  let layout: ServedLayout | undefined;
+  let layoutOk = bundle.room?.layoutPlan === undefined;
+  if (bundle.room?.layoutPlan !== undefined && layoutPlanRef !== null && roomGlb !== null && (await verifyRef(layoutPlanRef))) {
+    layout = await computeServedLayout({ scenario, planRef: layoutPlanRef, roomGlbRef: roomGlb });
+    layoutOk = layout !== undefined;
+  }
   // The room counts whole: GLB, rig and report, where the bundle says so.
   const roomOk =
     roomGlb !== null &&
     roomRig !== null &&
     roomReport !== null &&
+    layoutOk &&
     (await verifyRef(roomGlb)) &&
     (await verifyRef(roomRig)) &&
     (await verifyRef(roomReport));
@@ -279,11 +543,12 @@ async function resolveFromBase(
   const allOk = actors.every((a) => a.ok) && roomOk && equipmentOk && actors.length > 0;
   return {
     actors,
-    room: { glb: roomGlb, rig: roomRig, report: roomReport },
+    room: { glb: roomGlb, rig: roomRig, report: roomReport, layoutPlan: layoutPlanRef },
     equipment,
     bundleIdentity,
     allOk,
     lodManifestDamaged,
+    ...(layout !== undefined ? { layout } : {}),
   };
 }
 
@@ -325,6 +590,7 @@ function snapshotFilesOf(resolved: ResolvedParts): BundleFileRef[] {
     resolved.room.glb,
     resolved.room.rig,
     resolved.room.report,
+    resolved.room.layoutPlan,
     ...resolved.equipment.map((e) => e.glb),
   ].filter((f): f is BundleFileRef => f !== null);
 }
@@ -409,7 +675,7 @@ export async function resolveBundleForScenario(args: {
     const pinnedDir = join(caseDir, "approved-bundle", pin);
     const pinned = await tryResolve(scenario, caseDir, pinnedDir, join(pinnedDir, `bundle-v${scenario.version}.json`));
     if (pinned !== undefined && pinned.resolved.bundleIdentity === pin && pinned.resolved.allOk) {
-      return { kind: "built", bundleIdentity: pin, bundle: pinned.bundle, baseDir: pinnedDir, caseDir, actors: pinned.resolved.actors, room: pinned.resolved.room, equipment: pinned.resolved.equipment };
+      return { kind: "built", bundleIdentity: pin, bundle: pinned.bundle, baseDir: pinnedDir, caseDir, actors: pinned.resolved.actors, room: pinned.resolved.room, equipment: pinned.resolved.equipment, ...(pinned.resolved.layout !== undefined ? { layout: pinned.resolved.layout } : {}) };
     }
     // P2: a present-but-damaged approved snapshot is damaged — it is never
     // masked by falling back to the working copy, which may have been
@@ -420,7 +686,7 @@ export async function resolveBundleForScenario(args: {
     }
     const current = await tryResolve(scenario, caseDir, caseDir, bundlePath);
     if (current !== undefined && current.resolved.bundleIdentity === pin && current.resolved.allOk && current.bundle.identity === expectedIdentity) {
-      return { kind: "built", bundleIdentity: pin, bundle: current.bundle, baseDir: caseDir, caseDir, actors: current.resolved.actors, room: current.resolved.room, equipment: current.resolved.equipment };
+      return { kind: "built", bundleIdentity: pin, bundle: current.bundle, baseDir: caseDir, caseDir, actors: current.resolved.actors, room: current.resolved.room, equipment: current.resolved.equipment, ...(current.resolved.layout !== undefined ? { layout: current.resolved.layout } : {}) };
     }
     if (current !== undefined && ((current.resolved.bundleIdentity === pin && !current.resolved.allOk) || current.resolved.lodManifestDamaged)) {
       return { kind: "refused", reason: "damaged_bundle", message: PRECISE_REFUSAL_MESSAGES.damaged, bundleIdentity: pin, actors: current.resolved.actors, roomOk: false };

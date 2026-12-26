@@ -55,7 +55,7 @@ import { loadInfinigenEnvironmentIntoStation, mountStationEnvironmentForRuntime 
 import { createReadableVrTextPanel } from "@openclinxr/xr-scene-cues";
 import { enableCaptureRendererShadowMap, markFloorReceiveShadow, normalizeGltfEquipmentMount, REAL_EQUIPMENT_GLTF_BY_ID, stationContextForScenario } from "@openclinxr/xr-station";
 import type { Object3D, PerspectiveCamera, Scene, WebGLRenderer } from "three";
-import { BoxGeometry, Color, Group, Mesh, MeshStandardMaterial } from "three";
+import { Box3, BoxGeometry, Color, Group, Mesh, MeshStandardMaterial, Vector3 } from "three";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { runtimeGeneratedSceneObjectName } from "./actor-staging.js";
@@ -191,13 +191,112 @@ export async function buildStationRoomShell(
     const url = resolveEmulatorRuntimeAssetUrl(bundle.environment);
     return url.includes("/built-bundle/") ? url : undefined;
   })();
-  // P1 point 6: a built room mounts the measured bank stretcher GLB at the
-  // descriptor's stretcher slot through the equipment mount normalization
-  // (deck stamp + grounding), replacing the parametric box fixture. The
-  // GLB's length runs along local Z, so it is yawed a quarter turn onto
-  // the room's X-axis deck with its tall head end at -X (the pillow end
-  // the supine plant aligns to). Shipped rooms never take this branch.
-  if (builtRoomUrl !== undefined && !hideRoomForCleanCapture()) {
+  // LAY2: planned support mounts ride the actor placements (supportMount).
+  // When any exist, they replace the descriptor fixtures: each planned
+  // support GLB mounts at its planned centre/yaw under the same fixture
+  // slot id (so support observation and composition see it), parametric
+  // fixtures the plan duplicates or crosses are removed, and the planned
+  // medical services panel mounts on its planned wall. No planned mounts =
+  // the P1 built-stretcher branch below, byte-identical to before.
+  const plannedSupportMounts = Object.entries(bundle.sceneManifest?.actorPlacements ?? {})
+    .flatMap(([actorId, placement]) => placement.supportMount !== undefined
+      ? [{ actorId, placement, supportMount: placement.supportMount }]
+      : []);
+  const plannedWallFixtures = bundle.sceneManifest?.plannedWallFixtures ?? [];
+  const plannedPanelFixture = plannedWallFixtures.find((fixture) => fixture.name === "Medical services panel");
+  if (builtRoomUrl !== undefined && !hideRoomForCleanCapture() && plannedSupportMounts.length > 0) {
+    const rectFor = (mount: (typeof plannedSupportMounts)[number]): { minX: number; maxX: number; minZ: number; maxZ: number } => {
+      // Plan footprint extents map axis-preservingly to runtime (the
+      // plan→runtime reflection keeps x extents on X and z extents on Z),
+      // whatever yaw the GLB mount itself carries.
+      const fp = mount.supportMount.footprintMeters ?? { w: 0.6, d: 0.6 };
+      return {
+        minX: mount.placement.position.x - fp.w / 2, maxX: mount.placement.position.x + fp.w / 2,
+        minZ: mount.placement.position.z - fp.d / 2, maxZ: mount.placement.position.z + fp.d / 2,
+      };
+    };
+    const plannedRects = plannedSupportMounts.map(rectFor);
+    const removedFixtureSlotIds: string[] = [];
+    const fixtureRoots: Object3D[] = [];
+    stationEnvironment.traverse((node) => {
+      if (node.parent === stationEnvironment && typeof node.userData["fixtureSlotId"] === "string") fixtureRoots.push(node);
+    });
+    for (const root of fixtureRoots) {
+      const slotId = String(root.userData["fixtureSlotId"]);
+      if (slotId === "learner_start") continue;
+      const replacesPlannedSupport = plannedSupportMounts.some((mount) => mount.supportMount.fixtureSlotId === slotId);
+      const duplicateDoorLeaf = slotId === "door_leaf";
+      const duplicateWallBoard = slotId === "wall_board" && plannedPanelFixture !== undefined;
+      let crossesPlanned = false;
+      if (!replacesPlannedSupport && !duplicateDoorLeaf && !duplicateWallBoard) {
+        const box = new Box3().setFromObject(root);
+        crossesPlanned = plannedRects.some(
+          (rect) => box.min.x < rect.maxX && box.max.x > rect.minX && box.min.z < rect.maxZ && box.max.z > rect.minZ,
+        );
+      }
+      if (replacesPlannedSupport || duplicateDoorLeaf || duplicateWallBoard || crossesPlanned) {
+        root.removeFromParent();
+        removedFixtureSlotIds.push(slotId);
+      }
+    }
+    stationEnvironment.userData["openClinXrPlannedRemovedFixtureSlotIds"] = removedFixtureSlotIds;
+    for (const { supportMount, placement } of plannedSupportMounts) {
+      const slot = new Group();
+      slot.name = `openclinxr.planned-support.${supportMount.fixtureSlotId}`;
+      slot.position.set(placement.position.x, 0, placement.position.z);
+      slot.userData["fixtureSlotId"] = supportMount.fixtureSlotId;
+      slot.userData["openClinXrPlannedSupport"] = true;
+      // Supine plant finds its support by this stamp (builtBundlePlay.findStretcher).
+      if (supportMount.deckTopYMeters !== undefined) slot.userData["openClinXrBuiltStretcherSupport"] = true;
+      if (supportMount.deckTopYMeters !== undefined) slot.userData["deckTopYMeters"] = supportMount.deckTopYMeters;
+      if (supportMount.seatHeightMeters !== undefined) slot.userData["seatHeightMeters"] = supportMount.seatHeightMeters;
+      // No openClinXrEquipmentId stamp: normalizeGltfEquipmentMount would
+      // footprint-fit the GLB to its parametric envelope and re-stamp the
+      // parametric deck, shrinking the planned support and floating the
+      // patient off the measured deck. Planned mounts keep true GLB size
+      // and the measured deck stamped above.
+      stationEnvironment.add(slot);
+      new GLTFLoader().load(
+        `/xr-assets/medical-equipment/${supportMount.glbFileName}`,
+        (gltf: GLTF) => {
+          gltf.scene.rotation.y = supportMount.headingRadians;
+          gltf.scene.updateMatrixWorld(true);
+          const centre = new Box3().setFromObject(gltf.scene).getCenter(new Vector3());
+          gltf.scene.position.x -= centre.x;
+          gltf.scene.position.z -= centre.z;
+          slot.add(normalizeGltfEquipmentMount(gltf.scene, slot));
+          if (supportMount.deckTopYMeters !== undefined) {
+            slot.userData["deckTopYMeters"] = supportMount.deckTopYMeters;
+            gltf.scene.userData["deckTopYMeters"] = supportMount.deckTopYMeters;
+          }
+          if (supportMount.seatHeightMeters !== undefined) {
+            slot.userData["seatHeightMeters"] = supportMount.seatHeightMeters;
+          }
+        },
+        undefined,
+        () => {
+          slot.removeFromParent();
+        },
+      );
+    }
+    if (plannedPanelFixture !== undefined) {
+      const alongZ = plannedPanelFixture.wall === "west" || plannedPanelFixture.wall === "east";
+      const panel = new Mesh(
+        new BoxGeometry(alongZ ? 0.25 : plannedPanelFixture.lengthM, 1.0, alongZ ? plannedPanelFixture.lengthM : 0.25),
+        new MeshStandardMaterial({ color: 0xe8edf2, roughness: 0.6 }),
+      );
+      panel.name = "openclinxr.planned-medical-services-panel";
+      panel.position.set(plannedPanelFixture.centre.x, plannedPanelFixture.centre.y, plannedPanelFixture.centre.z);
+      panel.userData["openClinXrPlannedWallFixture"] = plannedPanelFixture.name;
+      stationEnvironment.add(panel);
+    }
+  } else if (builtRoomUrl !== undefined && !hideRoomForCleanCapture()) {
+    // P1 point 6: a built room mounts the measured bank stretcher GLB at the
+    // descriptor's stretcher slot through the equipment mount normalization
+    // (deck stamp + grounding), replacing the parametric box fixture. The
+    // GLB's length runs along local Z, so it is yawed a quarter turn onto
+    // the room's X-axis deck with its tall head end at -X (the pillow end
+    // the supine plant aligns to). Shipped rooms never take this branch.
     const proceduralFixture: Object3D | null = ((): Object3D | null => {
       let found: Object3D | null = null;
       stationEnvironment.traverse((node) => {

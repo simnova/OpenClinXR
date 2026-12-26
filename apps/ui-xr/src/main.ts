@@ -2849,10 +2849,10 @@ async function createStationScene(): Promise<StationSceneRuntime> {
     camera.userData["openClinXrCameraFraming"] = "actor_close_realism_review_face_torso_posture_capture";
   } else {
     camera.fov = 55;
-    camera.position.set(0, 1.48, 5.35);
-    camera.lookAt(0, 1.04, -0.18);
-    camera.userData["openClinXrCameraFraming"] = "wide_clean_dynamic_encounter_room_review_three_actor_context";
-    usesAuthoredWideDefaultFraming = true;
+    if (!builtBundlePlay.applyPlannedLearnerStart(camera, locomotionRig)) {
+      builtBundlePlay.applyDefaultWideFraming(camera);
+      usesAuthoredWideDefaultFraming = true;
+    }
   }
   locomotionRig.add(camera);
   setComparatorCaptureCamera(camera);
@@ -2952,7 +2952,7 @@ async function createStationScene(): Promise<StationSceneRuntime> {
     } else {
       slot.name = `${runtimeSceneObjectPrefix()}.generated-equipment-slot.${item.equipmentId}`;
     }
-    slot.position.set(item.position.x, item.position.y, item.position.z);
+    slot.position.set(item.position.x, item.position.y, item.position.z); if (item.headingRadians !== undefined) slot.rotation.y = item.headingRadians;
     slot.visible = !selectedScenarioRuntimeMismatch;
     if (hideRoomForCleanCapture) {
       slot.visible = false;
@@ -3054,7 +3054,7 @@ async function createStationScene(): Promise<StationSceneRuntime> {
     clockMesh.visible = false;
     clockMesh.userData["openClinXrDynamicScenePolicy"] = "hidden_in_generated_encounter_scene_unless_fallback_debug_capture";
   }
-  scene.add(clockMesh);
+  scene.add(clockMesh); builtBundlePlay.applyPlannedWallClock(clockMesh, cleanHumanoidSourceComparatorCapture);
   const clinicalPanel = createPackageClinicalPanel(sceneCueClinicalPanel());
   if (cleanHumanoidSourceComparatorCapture) {
     clinicalPanel.mesh.visible = false;

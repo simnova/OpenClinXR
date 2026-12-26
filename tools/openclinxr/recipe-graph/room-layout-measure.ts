@@ -8,7 +8,9 @@
  */
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { ITEM_FRONT_LOCAL_AXIS, SUPPORT_HEAD_LOCAL_AXIS } from "@openclinxr/factory-stations/room-layout";
+import { roomLayoutCoordinates } from "@openclinxr/factory-stations/room-layout";
+
+const { ITEM_FRONT_LOCAL_AXIS, SUPPORT_HEAD_LOCAL_AXIS } = roomLayoutCoordinates;
 
 export type GlbBounds = { min: [number, number, number]; max: [number, number, number] };
 
