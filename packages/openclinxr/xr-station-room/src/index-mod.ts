@@ -59,6 +59,7 @@ import { Box3, BoxGeometry, Color, Group, Mesh, MeshStandardMaterial, Vector3 } 
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { runtimeGeneratedSceneObjectName } from "./actor-staging.js";
+import { removeTemplateFixtures } from "./planned-room-fixtures.js";
 
 /**
  * Build the station room shell and load environment assets.
@@ -194,8 +195,8 @@ export async function buildStationRoomShell(
   // LAY2: planned support mounts ride the actor placements (supportMount).
   // When any exist, they replace the descriptor fixtures: each planned
   // support GLB mounts at its planned centre/yaw under the same fixture
-  // slot id (so support observation and composition see it), parametric
-  // fixtures the plan duplicates or crosses are removed, and the planned
+  // slot id (so support observation and composition see it), every template
+  // prop is removed because the plan lists what the room holds, and the planned
   // medical services panel mounts on its planned wall. No planned mounts =
   // the P1 built-stretcher branch below, byte-identical to before.
   const plannedSupportMounts = Object.entries(bundle.sceneManifest?.actorPlacements ?? {})
@@ -205,41 +206,7 @@ export async function buildStationRoomShell(
   const plannedWallFixtures = bundle.sceneManifest?.plannedWallFixtures ?? [];
   const plannedPanelFixture = plannedWallFixtures.find((fixture) => fixture.name === "Medical services panel");
   if (builtRoomUrl !== undefined && !hideRoomForCleanCapture() && plannedSupportMounts.length > 0) {
-    const rectFor = (mount: (typeof plannedSupportMounts)[number]): { minX: number; maxX: number; minZ: number; maxZ: number } => {
-      // Plan footprint extents map axis-preservingly to runtime (the
-      // plan→runtime reflection keeps x extents on X and z extents on Z),
-      // whatever yaw the GLB mount itself carries.
-      const fp = mount.supportMount.footprintMeters ?? { w: 0.6, d: 0.6 };
-      return {
-        minX: mount.placement.position.x - fp.w / 2, maxX: mount.placement.position.x + fp.w / 2,
-        minZ: mount.placement.position.z - fp.d / 2, maxZ: mount.placement.position.z + fp.d / 2,
-      };
-    };
-    const plannedRects = plannedSupportMounts.map(rectFor);
-    const removedFixtureSlotIds: string[] = [];
-    const fixtureRoots: Object3D[] = [];
-    stationEnvironment.traverse((node) => {
-      if (node.parent === stationEnvironment && typeof node.userData["fixtureSlotId"] === "string") fixtureRoots.push(node);
-    });
-    for (const root of fixtureRoots) {
-      const slotId = String(root.userData["fixtureSlotId"]);
-      if (slotId === "learner_start") continue;
-      const replacesPlannedSupport = plannedSupportMounts.some((mount) => mount.supportMount.fixtureSlotId === slotId);
-      const duplicateDoorLeaf = slotId === "door_leaf";
-      const duplicateWallBoard = slotId === "wall_board" && plannedPanelFixture !== undefined;
-      let crossesPlanned = false;
-      if (!replacesPlannedSupport && !duplicateDoorLeaf && !duplicateWallBoard) {
-        const box = new Box3().setFromObject(root);
-        crossesPlanned = plannedRects.some(
-          (rect) => box.min.x < rect.maxX && box.max.x > rect.minX && box.min.z < rect.maxZ && box.max.z > rect.minZ,
-        );
-      }
-      if (replacesPlannedSupport || duplicateDoorLeaf || duplicateWallBoard || crossesPlanned) {
-        root.removeFromParent();
-        removedFixtureSlotIds.push(slotId);
-      }
-    }
-    stationEnvironment.userData["openClinXrPlannedRemovedFixtureSlotIds"] = removedFixtureSlotIds;
+    removeTemplateFixtures(stationEnvironment);
     for (const { supportMount, placement } of plannedSupportMounts) {
       const slot = new Group();
       slot.name = `openclinxr.planned-support.${supportMount.fixtureSlotId}`;

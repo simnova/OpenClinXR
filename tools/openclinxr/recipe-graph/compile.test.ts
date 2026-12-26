@@ -695,6 +695,30 @@ describe("compileRecipeGraph room_layout (LAY1)", () => {
     expect(moved.nodes.find((n) => n.stepId === "room_chain")!.command).toEqual(chain.command);
   });
 
+  it("LAY2: moving a chair changes the layout step's command; what is already built changes only the page's sentence", { timeout: 60000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-lay2-built-"));
+    const layoutOf = (graph: Awaited<ReturnType<typeof compileRecipeGraph>>) => graph.nodes.find((n) => n.stepId === "room_layout")!;
+    const first = await compileRecipeGraph(LAY1_ID, { runDir, scenario: lay1Scenario() });
+    const room = (planOf(first) as { room: { widthM: number; depthM: number; door: { hingeX: number; widthM: number } } }).room;
+    const roomDir = join(runDir, "room", "ob_triage_room_v1");
+    mkdirSync(roomDir, { recursive: true });
+    const report = (hingeX: number): void => writeFileSync(join(roomDir, "ward-chain-report.json"), JSON.stringify({
+      footprintMeters: { width: room.widthM, depth: room.depthM },
+      door: { widthM: room.door.widthM, wallOffsetM: hingeX + room.door.widthM / 2 - room.widthM / 2 },
+    }));
+    report(room.door.hingeX - 0.6);
+    const elsewhere = await compileRecipeGraph(LAY1_ID, { runDir, scenario: lay1Scenario() });
+    expect(planOf(elsewhere)["differsText"]).toContain("The door of the room that is built");
+    expect(layoutOf(elsewhere).command).toEqual(layoutOf(first).command);
+    report(room.door.hingeX);
+    const same = await compileRecipeGraph(LAY1_ID, { runDir, scenario: lay1Scenario() });
+    expect(planOf(same)["differsText"]).toBe("");
+    const moved = await compileRecipeGraph(LAY1_ID, { runDir, scenario: lay1Scenario([
+      { targetId: "room", stepId: "room_layout", param: "move_chair-relative_a", value: "2.5,3.25,90", source: "person", kept: true },
+    ]) });
+    expect(layoutOf(moved).command).not.toEqual(layoutOf(first).command);
+  });
+
   it("LAY2: a refused plan reaches room_chain as its own sentence and no size", { timeout: 60000 }, async () => {
     const runDir = mkdtempSync(join(tmpdir(), "rg-lay2-refused-"));
     const scenario = lay1Scenario();

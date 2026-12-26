@@ -1517,12 +1517,15 @@ function buildRoomLayoutNode(ctx: Ctx, environmentId: string): RecipeNode {
   // yet: nothing is built, and no sentence is claimed (built: false).
   let builtWidthM = recipe.footprintMeters.width;
   let builtDepthM = recipe.footprintMeters.depth;
+  let builtDoorWidthM = recipe.door.widthM;
+  let builtDoorHingeX: number | undefined;
   let roomIsBuilt = false;
   const chainReportPath = join(ctx.runDir, "room", environmentId, "ward-chain-report.json");
   if (existsSync(chainReportPath)) {
     try {
       const report = JSON.parse(readFileSync(chainReportPath, "utf8")) as {
         footprintMeters?: { width?: unknown; depth?: unknown };
+        door?: { widthM?: unknown; wallOffsetM?: unknown };
       };
       const fw = report.footprintMeters?.width;
       const fd = report.footprintMeters?.depth;
@@ -1530,6 +1533,13 @@ function buildRoomLayoutNode(ctx: Ctx, environmentId: string): RecipeNode {
         builtWidthM = fw;
         builtDepthM = fd;
         roomIsBuilt = true;
+        const doorW = report.door?.widthM;
+        const doorOffset = report.door?.wallOffsetM;
+        if (typeof doorW === "number" && typeof doorOffset === "number") {
+          builtDoorWidthM = doorW;
+          // Inverse of plannedDoorWallOffsetM: offset is the door centre from the wall's middle.
+          builtDoorHingeX = doorOffset + fw / 2 - doorW / 2;
+        }
       }
     } catch {
       roomIsBuilt = false;
@@ -1544,7 +1554,8 @@ function buildRoomLayoutNode(ctx: Ctx, environmentId: string): RecipeNode {
       widthM: builtWidthM,
       depthM: builtDepthM,
       ceilingHeightM: recipe.footprintMeters.ceilingHeight,
-      doorWidthM: recipe.door.widthM,
+      doorWidthM: builtDoorWidthM,
+      ...(builtDoorHingeX !== undefined ? { doorHingeX: builtDoorHingeX } : {}),
       built: roomIsBuilt,
     },
     actors: scenarioActors.map((actor) => {
@@ -1582,7 +1593,22 @@ function buildRoomLayoutNode(ctx: Ctx, environmentId: string): RecipeNode {
   const inputPath = join(ctx.runDir, "room-layout", environmentId, "room-layout-input.json");
   const planPath = join(ctx.runDir, "room-layout", environmentId, "room-layout-plan.json");
   mkdirSync(dirname(inputPath), { recursive: true });
-  writeFileSync(inputPath, `${JSON.stringify(caseInput, null, 2)}\n`);
+  // The step's input is the case alone. What happens to be built now only words
+  // the page's sentence; saved with the plan it would change the plan file, and so
+  // the approved build, on the next run with nothing changed in the case.
+  const inputText = `${JSON.stringify({
+    ...caseInput,
+    builtRoom: {
+      widthM: recipe.footprintMeters.width,
+      depthM: recipe.footprintMeters.depth,
+      ceilingHeightM: recipe.footprintMeters.ceilingHeight,
+      doorWidthM: recipe.door.widthM,
+      built: false,
+    },
+  }, null, 2)}\n`;
+  writeFileSync(inputPath, inputText);
+  // On the command, so moving an item marks the saved plan as out of date.
+  const inputSha256 = createHash("sha256").update(inputText).digest("hex");
 
   const nodeId = `room__${environmentId}__room_layout`;
   const toolAbs = resolve(REPO, roomLayoutStep.tool);
@@ -1604,6 +1630,7 @@ function buildRoomLayoutNode(ctx: Ctx, environmentId: string): RecipeNode {
     param({ dest: "input", flags: ["--input"], type: "path", value: inputPath, origin: "bind" }),
     param({ dest: "out", flags: ["--out"], type: "path", value: planPath, origin: "bind", source: { from: "output", name: "plan" } }),
     param({ dest: "seed", flags: ["--seed"], type: "integer", value: seed, origin: "bind" }),
+    param({ dest: "inputSha256", flags: ["--input-sha256"], value: inputSha256, origin: "bind", help: "fingerprint of the case input this plan is made from" }),
     param({ dest: "plan", value: JSON.stringify(plan), origin: "bind", help: "the computed room plan (view only; the CLI writes the same plan to the plan output)" }),
   ];
   const patientMissingSupport = scenarioActors.some(
@@ -1656,7 +1683,7 @@ function buildRoomLayoutNode(ctx: Ctx, environmentId: string): RecipeNode {
       resolvedPath: substituteVars(o.path, { runDir: ctx.runDir, environmentId, scenarioId: ctx.scenarioId, repo: REPO }),
       exists: existsSync(planPath),
     })),
-    command: ["pnpm", "exec", "tsx", toolAbs, "--input", inputPath, "--out", planPath, "--seed", String(seed)],
+    command: ["pnpm", "exec", "tsx", toolAbs, "--input", inputPath, "--out", planPath, "--seed", String(seed), "--input-sha256", inputSha256],
     state: { kind: "cached", reason: "compiled", commandHash: "" },
   };
   ctx.nodes.push(node);

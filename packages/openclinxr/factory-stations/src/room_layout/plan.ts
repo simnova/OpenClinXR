@@ -55,7 +55,7 @@ export type RoomLayoutCaseInput = {
    * size then only supplies ceiling/door figures and no sentence is claimed.
    * Absent field keeps the LAY1 reading (a built room is described).
    */
-  builtRoom?: { widthM: number; depthM: number; ceilingHeightM: number; doorWidthM: number; built?: boolean };
+  builtRoom?: { widthM: number; depthM: number; ceilingHeightM: number; doorWidthM: number; doorHingeX?: number; built?: boolean };
   actors: Array<{
     actorId: string;
     role: string;
@@ -844,8 +844,9 @@ export function planRoomLayout(input: RoomLayoutCaseInput): RoomLayoutPlan {
   const hingeX =
     buildableDoorCandidates.find((x) => isClear(doorSwingRect(x)) && isClear(doorManoeuvreRect(x))) ??
     buildableDoorCandidates.find((x) => isClear(doorSwingRect(x))) ??
-    doorCandidates.find((x) => isClear(doorSwingRect(x))) ??
-    round3(chosenSize.widthM - M.doorWidthM);
+    // Every place is blocked: plan one that can be built; the checks name what blocks the door.
+    buildableDoorCandidates[0] ??
+    round3((chosenSize.widthM - M.doorWidthM) / 2);
   const door = {
     wall: "south" as const,
     widthM: M.doorWidthM,
@@ -876,6 +877,11 @@ export function planRoomLayout(input: RoomLayoutCaseInput): RoomLayoutPlan {
     const bd = input.builtRoom.depthM;
     if (Math.abs(bw - chosenSize.widthM) > 0.05 || Math.abs(bd - chosenSize.depthM) > 0.05) {
       differsText = `The room that is built is ${bw.toFixed(1)} × ${bd.toFixed(1)} m; this plan is ${chosenSize.widthM.toFixed(1)} × ${chosenSize.depthM.toFixed(1)} m. Build the room again to rebuild it to this plan.`;
+    } else if (
+      input.builtRoom.doorHingeX !== undefined
+      && (Math.abs(input.builtRoom.doorHingeX - hingeX) > 0.05 || Math.abs(input.builtRoom.doorWidthM - M.doorWidthM) > 0.05)
+    ) {
+      differsText = "The door of the room that is built is not where this plan puts it. Build the room again to rebuild it to this plan.";
     }
   }
 

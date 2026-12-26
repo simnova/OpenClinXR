@@ -322,7 +322,8 @@ const RUNTIME_EQUIPMENT_ID_BY_PLAN_ID: Readonly<Record<string, string>> = {
  * placements through the one mapping (coordinates.ts). The GLB frame is
  * measured from the built room GLB itself (its ceiling mesh centre falls
  * back to the measured +0.08 m extract offset when a painted finish
- * deleted that mesh). Returns undefined for a refused/unreadable plan —
+ * deleted that mesh). Returns undefined for a refused/unreadable plan or a
+ * room file that cannot be measured —
  * the caller reads that as a damaged build, never a silent fallback.
  */
 async function computeServedLayout(args: {
@@ -340,15 +341,14 @@ async function computeServedLayout(args: {
   const environmentId = args.scenario.environment?.environmentId ?? plan.environmentId;
   const descriptor = resolveEnvironmentShellDescriptor(environmentId).descriptor;
   const slotIds = descriptor.fixtureSlots.map((slot) => slot.slotId);
-  let frame: RoomGlbFrame = { interiorCentreGlb: { x: 0, z: 0.08 }, allCentreGlb: { x: 0, z: 0 } };
+  let frame: RoomGlbFrame;
   try {
     const measured = measureRoomGlbFrame(await readFile(args.roomGlbRef.abs));
-    if (measured !== undefined) {
-      frame = {
-        interiorCentreGlb: measured.interiorCentreGlb ?? { x: 0, z: 0.08 },
-        allCentreGlb: measured.allCentreGlb,
-      };
-    }
+    if (measured === undefined) return undefined;
+    frame = {
+      interiorCentreGlb: measured.interiorCentreGlb ?? { x: 0, z: 0.08 },
+      allCentreGlb: measured.allCentreGlb,
+    };
   } catch {
     return undefined;
   }
@@ -357,6 +357,11 @@ async function computeServedLayout(args: {
     planToRuntime(point, room, frame, descriptor.roomDepthMeters);
   const roleByActorId = new Map(args.scenario.actors.map((actor) => [actor.actorId, actor.role]));
   const supports: ServedLayout["supports"] = [];
+  // Each support needs its own slot: two people on one slot would both be bound to the same chair.
+  const ownSlotId = (base: string): string => {
+    const used = supports.filter((s) => s.fixtureSlotId === base || s.fixtureSlotId.startsWith(`${base}_`)).length;
+    return used === 0 ? base : `${base}_${used + 1}`;
+  };
   const actors: ServedLayout["actors"] = [];
   const equipment: ServedLayout["equipment"] = [];
   const directionByActorId = new Map<string, { headDir?: { x: number; z: number }; frontDir?: { x: number; z: number } }>();
@@ -366,7 +371,7 @@ async function computeServedLayout(args: {
     if (item.kind === "support" && item.supportKind !== undefined && item.supportKind in SUPPORT_HEAD_LOCAL_AXIS) {
       const kind = item.supportKind as keyof typeof SUPPORT_HEAD_LOCAL_AXIS;
       const headDir = planHeadDirectionRuntime(item.rotationDeg, item.localW, item.localD);
-      const fixtureSlotId = slotIds.includes("stretcher") ? "stretcher" : slotIds.includes("exam_surface") ? "exam_surface" : "stretcher";
+      const fixtureSlotId = ownSlotId(slotIds.includes("stretcher") ? "stretcher" : slotIds.includes("exam_surface") ? "exam_surface" : "stretcher");
       supports.push({
         ...(item.actorId !== undefined ? { actorId: item.actorId } : {}),
         supportKind: kind,
@@ -390,7 +395,7 @@ async function computeServedLayout(args: {
     } else if (item.kind === "chair") {
       const frontDir = planFrontDirectionRuntime(item.rotationDeg);
       const role = item.actorId !== undefined ? roleByActorId.get(item.actorId) : undefined;
-      const fixtureSlotId = role === "patient" ? "patient_chair" : "family_chair";
+      const fixtureSlotId = ownSlotId(role === "patient" ? "patient_chair" : "family_chair");
       supports.push({
         ...(item.actorId !== undefined ? { actorId: item.actorId } : {}),
         supportKind: "chair",

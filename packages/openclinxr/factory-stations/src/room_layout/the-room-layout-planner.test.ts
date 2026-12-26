@@ -84,6 +84,13 @@ describe("planRoomLayout", () => {
     expect(builtDiffering.differsText).toContain("Build the room again");
   });
 
+  it("LAY2: a built room of the planned size says so only when its door is elsewhere", () => {
+    const { widthM, depthM, door } = planRoomLayout(baseInput()).room;
+    const built = { widthM, depthM, ceilingHeightM: 2.65, doorWidthM: door.widthM, built: true };
+    expect(planRoomLayout(baseInput({ builtRoom: { ...built, doorHingeX: door.hingeX } })).differsText).toBe("");
+    expect(planRoomLayout(baseInput({ builtRoom: { ...built, doorHingeX: door.hingeX - 0.6 } })).differsText).toContain("The door of the room that is built");
+  });
+
   it("is deterministic: same case and seed give a byte-identical plan", () => {
     const input = baseInput();
     expect(planRoomLayout(input)).toEqual(planRoomLayout(JSON.parse(JSON.stringify(input)) as RoomLayoutCaseInput));

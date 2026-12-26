@@ -12,13 +12,14 @@
  * through node:util parseArgs so the recipe graph describes this tool from
  * its own parser, like every other station tool.
  */
+import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 
 import { planRoomLayout, type RoomLayoutCaseInput } from "@openclinxr/factory-stations/room-layout";
 
-const USAGE = "usage: room-layout-cli.ts --input <input.json> --out <plan.json> --seed <int>\n";
+const USAGE = "usage: room-layout-cli.ts --input <input.json> --out <plan.json> --seed <int> [--input-sha256 <hex>]\n";
 
 async function main(): Promise<number> {
   const { values } = parseArgs({
@@ -26,6 +27,7 @@ async function main(): Promise<number> {
       input: { type: "string" },
       out: { type: "string" },
       seed: { type: "string" },
+      "input-sha256": { type: "string" },
     },
     allowPositionals: false,
   });
@@ -37,7 +39,12 @@ async function main(): Promise<number> {
   }
   let input: RoomLayoutCaseInput;
   try {
-    input = JSON.parse(readFileSync(inputPath, "utf8")) as RoomLayoutCaseInput;
+    const text = readFileSync(inputPath, "utf8");
+    const expected = values["input-sha256"];
+    if (expected !== undefined && createHash("sha256").update(text).digest("hex") !== expected) {
+      throw new Error("the case changed since this step was prepared; build again");
+    }
+    input = JSON.parse(text) as RoomLayoutCaseInput;
   } catch (err) {
     process.stderr.write(`room_layout: cannot read input ${inputPath}: ${err instanceof Error ? err.message : String(err)}\n`);
     return 2;

@@ -74,8 +74,9 @@ export const CHAIR_GLB_FILE = "clinic-chair-kenney-cc0.glb";
 
 /** Deck top (mattress/deck surface) in metres, measured from each support GLB. */
 export const SUPPORT_DECK_TOP_M: Readonly<Record<SupportKind, number>> = {
-  // Mattress node max-Y in hospital-bed-sketchfab-ccby.glb (0.659).
-  bed: 0.659,
+  // Blanket and mattress surface under the body in hospital-bed-sketchfab-ccby.glb
+  // (0.583-0.594 along the length). The node's max-Y, 0.659, is the pillow top.
+  bed: 0.59,
   // Provenance deck of stretcher-sketchfab-ccby.glb; the value the built
   // stretcher mount already stamps (xr-station-room built branch).
   stretcher: 0.725,

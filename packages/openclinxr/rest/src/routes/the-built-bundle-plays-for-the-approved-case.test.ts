@@ -99,8 +99,16 @@ function lodManifest(personSha: string): Record<string, unknown> {
   };
 }
 
+/** A room file with a ceiling centred at z +0.08 inside bounds centred on 0, as the chain rooms measure. */
+const MEASURABLE_ROOM = JSON.stringify({
+  scenes: [{ nodes: [0, 1] }],
+  nodes: [{ name: "bedroom_0/0.ceiling", mesh: 0 }, { name: "walls", mesh: 1 }],
+  meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }, { primitives: [{ attributes: { POSITION: 1 } }] }],
+  accessors: [{ min: [-2.4, 2.65, -1.87], max: [2.4, 2.65, 2.03] }, { min: [-2.6, 0, -2.2], max: [2.6, 2.65, 2.2] }],
+});
+
 /** LAY2 fixture plan (hand-written minimal shape the server converts). */
-function layoutPlanFixture(): Record<string, unknown> {
+function layoutPlanFixture(extraItems: unknown[] = []): Record<string, unknown> {
   return {
     schema: "openclinxr.room-layout.v1",
     scenarioId: CASE_ID,
@@ -138,6 +146,7 @@ function layoutPlanFixture(): Record<string, unknown> {
         centre: { x: 1.9, z: 2.6 }, rotationDeg: 180,
         footprint: { w: 0.44, d: 0.44 }, localW: 0.44, localD: 0.44, sizeSource: "fixture", moved: false, workingSpaces: [],
       },
+      ...extraItems,
     ],
     contents: [],
     learnerActions: [],
@@ -147,7 +156,7 @@ function layoutPlanFixture(): Record<string, unknown> {
   };
 }
 
-function makeFixture(scenario: Scenario, opts: { equipment?: boolean; layout?: boolean } = {}): Fixture {
+function makeFixture(scenario: Scenario, opts: { equipment?: boolean; layout?: boolean; unmeasurableRoom?: boolean; extraPlanItems?: unknown[] } = {}): Fixture {
   const runsDir = mkdtempSync(join(tmpdir(), "f4-runs-"));
   const caseDir = join(runsDir, CASE_ID);
   const stemDir = join(caseDir, `${CASE_ID}__v1__${ACTOR_ID}`);
@@ -171,7 +180,7 @@ function makeFixture(scenario: Scenario, opts: { equipment?: boolean; layout?: b
     mkdirSync(join(caseDir, "equipment"), { recursive: true });
     writeFileSync(equipmentPath, "ECGBYTES");
   }
-  writeFileSync(join(roomDir, "room.glb"), "ROOMGLB");
+  writeFileSync(join(roomDir, "room.glb"), opts.layout === true && opts.unmeasurableRoom !== true ? MEASURABLE_ROOM : "ROOMGLB");
   writeFileSync(join(roomDir, "room.rig.json"), JSON.stringify({ schemaVersion: "openclinxr.lighting-rig.v1" }));
   writeFileSync(join(roomDir, "room.report.json"), JSON.stringify({ ok: true, note: SENTINELS[2] }));
 
@@ -198,7 +207,7 @@ function makeFixture(scenario: Scenario, opts: { equipment?: boolean; layout?: b
     const layoutPlanPath = join(caseDir, "room-layout", "ob_triage_room_v1", "room-layout-plan.json");
     if (opts.layout === true) {
       mkdirSync(join(caseDir, "room-layout", "ob_triage_room_v1"), { recursive: true });
-      writeFileSync(layoutPlanPath, JSON.stringify(layoutPlanFixture(), null, 2));
+      writeFileSync(layoutPlanPath, JSON.stringify(layoutPlanFixture(opts.extraPlanItems), null, 2));
       roomHashes[layoutPlanPath] = sha(readFileSync(layoutPlanPath));
     }
     const bundle = {
@@ -374,7 +383,7 @@ afterEach(() => {
   for (const dir of cleanups.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-function setup(opts: { equipment?: boolean; layout?: boolean; scenario?: Scenario } = {}) {
+function setup(opts: { equipment?: boolean; layout?: boolean; unmeasurableRoom?: boolean; extraPlanItems?: unknown[]; scenario?: Scenario } = {}) {
   const scenario = opts.scenario ?? draftScenario();
   const fixture = makeFixture(scenario, opts);
   cleanups.push(fixture.runsDir);
@@ -1013,10 +1022,9 @@ describe("P1 built bundle play (server)", () => {
       const body = (await (await learnerGet(app)).json()) as Record<string, unknown>;
       expect(body).not.toHaveProperty("layout");
     }
-    // Planned bundle: layout converts through the one mapping. The fixture
-    // room GLB is text bytes, so the frame falls back to the measured
-    // constant (interior centre z +0.08, all-centre 0) and OB descriptor
-    // depth 3.05.
+    // Planned bundle: layout converts through the one mapping, with the
+    // frame measured from the fixture room file (interior centre z +0.08,
+    // all-centre 0) and OB descriptor depth 3.05.
     const { fixture, sink, app } = setup({ layout: true });
     await approveFour(app);
     const pin = pinFromSink(sink) as string;
@@ -1055,6 +1063,26 @@ describe("P1 built bundle play (server)", () => {
     expect(panel?.centre.z).toBeCloseTo(expectedPanel.z, 9);
     expect(body.layout!.learnerStart?.position.y).toBe(1.6);
     expect(body.layout!.learnerStart?.lookAt.x).toBeCloseTo(expectedBed.x - 0.55, 9);
+  });
+
+  it("LAY2: two seated people each get their own chair", async () => {
+    const chair = (actorId: string, x: number) => ({
+      itemId: `chair-${actorId}`, name: `Chair — ${actorId}`, kind: "chair", actorId,
+      centre: { x, z: 3.5 }, rotationDeg: 180, footprint: { w: 0.375, d: 0.375 }, localW: 0.375, localD: 0.375,
+      sizeSource: "fixture", moved: false, workingSpaces: [],
+    });
+    const { app } = setup({ layout: true, extraPlanItems: [chair("relative_1", 1.0), chair("relative_2", 2.2)] });
+    await approveFour(app);
+    const body = (await (await learnerGet(app)).json()) as { layout: { actors: Array<{ actorId: string; supportInstanceId?: string }> } };
+    const idOf = (actorId: string) => body.layout.actors.find((a) => a.actorId === actorId)?.supportInstanceId;
+    expect(idOf("relative_1")).toBe("ob_triage_room_v1:family_chair");
+    expect(idOf("relative_2")).toBe("ob_triage_room_v1:family_chair_2");
+  });
+
+  it("LAY2: a planned room whose file cannot be measured is refused, not placed by a guess", async () => {
+    const { app } = setup({ layout: true, unmeasurableRoom: true });
+    await expect(approveFour(app)).rejects.toThrow("no complete build");
+    expect((await learnerGet(app)).status).toBe(404);
   });
 
   it("LAY2: a damaged plan file in the snapshot refuses learners (hash-checked like the other files)", async () => {

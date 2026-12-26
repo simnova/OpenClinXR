@@ -16,6 +16,7 @@ import {
   planToRuntime,
   plannedDoorRefusal,
   plannedDoorWallOffsetM,
+  SUPPORT_DECK_TOP_M,
   supineHeadingForHeadDirection,
   yawForLocalAxis,
   type RoomGlbFrame,
@@ -100,6 +101,25 @@ describe("head/front yaws", () => {
 });
 
 describe("measureRoomGlbFrame on a shipped chain room", () => {
+  it("applies a node's rotation about x to y and z the right way round", () => {
+    // A quarter turn about x sends local +y to world +z, so a ceiling 2..4 along y is centred at z = 3.
+    const half = Math.SQRT1_2;
+    const doc = {
+      scenes: [{ nodes: [0] }],
+      nodes: [{ name: "bedroom_0/0.ceiling", mesh: 0, rotation: [half, 0, 0, half] }],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+      accessors: [{ min: [-1, 2, 0], max: [1, 4, 0] }],
+    };
+    const frame = measureRoomGlbFrame(new TextEncoder().encode(JSON.stringify(doc)));
+    expect(frame?.interiorCentreGlb?.z).toBeCloseTo(3, 9);
+    expect(frame?.allCentreGlb.z).toBeCloseTo(3, 9);
+  });
+
+  it("the bed surface is the mattress, below the pillow top at 0.659 m", () => {
+    expect(SUPPORT_DECK_TOP_M.bed).toBeGreaterThan(0.58);
+    expect(SUPPORT_DECK_TOP_M.bed).toBeLessThan(0.6);
+  });
+
   it("reads interior centre z +0.08 and all-centre x 0 from infinigen-ob-triage.glb", () => {
     const bytes = readFileSync(
       new URL("../../../../../apps/ui-xr/public/xr-assets/environment/infinigen-ob-triage.glb", import.meta.url),
