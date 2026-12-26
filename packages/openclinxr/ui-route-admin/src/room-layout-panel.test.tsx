@@ -82,7 +82,10 @@ describe("RoomLayoutPanel", () => {
     expect(screen.getByText(/Assess the patient/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Chair — Test Relative/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Bed — Test Patient/ })).toBeInTheDocument();
-    expect(screen.getByText(/does not change it yet/)).toBeInTheDocument();
+    // LAY2: the plan drives the build, so the sentence is the rebuild one —
+    // shown because this fixture's plan differs from the built room.
+    expect(screen.getByText(/The room that is built is/)).toBeInTheDocument();
+    expect(screen.queryByText(/does not change it yet/)).not.toBeInTheDocument();
   });
 
   it("keyboard: arrows move the focused item and save the move as a pick value", async () => {

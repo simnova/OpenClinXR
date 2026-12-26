@@ -1294,7 +1294,17 @@ function catalogCaseValue(scenario: Record<string, unknown>, pointer: string): u
  * scenario + registry recipe objects. Only dests the step maps to a CLI
  * flag are emitted; the tool re-reads its own recipe for the rest.
  */
-function buildCatalogNode(ctx: Ctx, step: RecipeStepDef, key: CatalogNodeKey): RecipeNode {
+/** LAY2: the planned shell inputs a saved case's room_chain node carries. */
+export type RoomChainLayoutPlanInput =
+  | { refusal: string }
+  | { widthM: number; depthM: number; doorHingeX: number; doorWidthM: number };
+
+function buildCatalogNode(
+  ctx: Ctx,
+  step: RecipeStepDef,
+  key: CatalogNodeKey,
+  layoutPlan?: RoomChainLayoutPlanInput,
+): RecipeNode {
   for (const src of Object.values(step.bind)) {
     if (src.from === "artifact") fail(`step ${step.stepId}: catalog nodes cannot bind upstream artifacts`);
   }
@@ -1426,6 +1436,28 @@ function buildCatalogNode(ctx: Ctx, step: RecipeStepDef, key: CatalogNodeKey): R
       noPromote.value = true;
       noPromote.origin = "bind";
     }
+    // LAY2: the plan's size + door ride this node verbatim (no arithmetic
+    // here — runRoomChain maps and validates). A refused plan carries its
+    // own sentence instead, and the build fails with it unbuilt. Only
+    // size/door ride: moving a chair changes neither, so this command —
+    // and the room stage cache behind it — stays put.
+    if (layoutPlan !== undefined) {
+      const bindPlanParam = (dest: string, value: unknown): void => {
+        const param = params.find((p) => p.dest === dest);
+        if (param !== undefined) {
+          param.value = value;
+          param.origin = "bind";
+        }
+      };
+      if ("refusal" in layoutPlan) {
+        bindPlanParam("layoutRefusal", layoutPlan.refusal);
+      } else {
+        bindPlanParam("widthM", layoutPlan.widthM);
+        bindPlanParam("depthM", layoutPlan.depthM);
+        bindPlanParam("doorHingeX", layoutPlan.doorHingeX);
+        bindPlanParam("doorWidthM", layoutPlan.doorWidthM);
+      }
+    }
   }
   const command = commandFor(step.runKind, toolAbs, args.filter((a) => !step.hide?.includes(a.dest)), params, {
     savedRoute: ctx.savedMode,
@@ -1478,15 +1510,42 @@ function buildRoomLayoutNode(ctx: Ctx, environmentId: string): RecipeNode {
     moves[pick.param.slice("move_".length)] = { x: parts[0] as number, z: parts[1] as number, rotationDeg: parts[2] as number };
   }
 
+  // LAY2: the already-built room is the last build's effective footprint
+  // (its ward-chain report), so the plan-vs-built sentence compares this
+  // plan against what is actually on disk — empty once built to plan,
+  // claimed only when the plan changed size after that build. No report
+  // yet: nothing is built, and no sentence is claimed (built: false).
+  let builtWidthM = recipe.footprintMeters.width;
+  let builtDepthM = recipe.footprintMeters.depth;
+  let roomIsBuilt = false;
+  const chainReportPath = join(ctx.runDir, "room", environmentId, "ward-chain-report.json");
+  if (existsSync(chainReportPath)) {
+    try {
+      const report = JSON.parse(readFileSync(chainReportPath, "utf8")) as {
+        footprintMeters?: { width?: unknown; depth?: unknown };
+      };
+      const fw = report.footprintMeters?.width;
+      const fd = report.footprintMeters?.depth;
+      if (typeof fw === "number" && Number.isFinite(fw) && typeof fd === "number" && Number.isFinite(fd)) {
+        builtWidthM = fw;
+        builtDepthM = fd;
+        roomIsBuilt = true;
+      }
+    } catch {
+      roomIsBuilt = false;
+    }
+  }
+
   const caseInput: RoomLayoutCaseInput = {
     scenarioId: ctx.scenarioId,
     seed,
     environmentId,
     builtRoom: {
-      widthM: recipe.footprintMeters.width,
-      depthM: recipe.footprintMeters.depth,
+      widthM: builtWidthM,
+      depthM: builtDepthM,
       ceilingHeightM: recipe.footprintMeters.ceilingHeight,
       doorWidthM: recipe.door.widthM,
+      built: roomIsBuilt,
     },
     actors: scenarioActors.map((actor) => {
       const placement = actor["placement"] as Record<string, unknown> | undefined;
@@ -1804,10 +1863,39 @@ export async function compileRecipeGraph(scenarioId: string, opts?: CompileOptio
   // own exact-subject rule (see resolveScenarioEquipment).
   const environmentId = (scenario as Record<string, unknown>)["environment"] as { environmentId?: unknown } | undefined;
   if (typeof environmentId?.environmentId === "string" && roomChainRecipeFor(environmentId.environmentId) !== undefined) {
-    // LAY1: a saved case plans its room first (room_layout), then builds it as
-    // today (room_chain, unchanged). Built-in cases get no layout node.
+    // LAY1/LAY2: a saved case plans its room first (room_layout), then
+    // room_chain builds THAT room (plan size + door). Built-in cases get no
+    // layout node and their room_chain command is unchanged.
     const layoutNode = savedMode ? buildRoomLayoutNode(ctx, environmentId.environmentId) : undefined;
-    const chainNode = buildCatalogNode(ctx, roomChainStep, { kind: "room", environmentId: environmentId.environmentId });
+    let layoutPlanInput: RoomChainLayoutPlanInput | undefined;
+    if (layoutNode !== undefined) {
+      const planRaw = layoutNode.params.find((p) => p.dest === "plan")?.value;
+      if (typeof planRaw === "string" && planRaw.length > 0) {
+        try {
+          const parsed = JSON.parse(planRaw) as {
+            status?: unknown;
+            refusal?: unknown;
+            room?: { widthM?: unknown; depthM?: unknown; door?: { hingeX?: unknown; widthM?: unknown } };
+          };
+          if (parsed.status === "refused" && typeof parsed.refusal === "string") {
+            layoutPlanInput = { refusal: parsed.refusal };
+          } else if (
+            typeof parsed.room?.widthM === "number" && typeof parsed.room?.depthM === "number"
+            && typeof parsed.room?.door?.hingeX === "number" && typeof parsed.room?.door?.widthM === "number"
+          ) {
+            layoutPlanInput = {
+              widthM: parsed.room.widthM,
+              depthM: parsed.room.depthM,
+              doorHingeX: parsed.room.door.hingeX,
+              doorWidthM: parsed.room.door.widthM,
+            };
+          }
+        } catch {
+          layoutPlanInput = undefined;
+        }
+      }
+    }
+    const chainNode = buildCatalogNode(ctx, roomChainStep, { kind: "room", environmentId: environmentId.environmentId }, layoutPlanInput);
     if (layoutNode !== undefined) {
       ctx.edges.push({
         edgeId: `${layoutNode.nodeId}::${chainNode.nodeId}::plan`,

@@ -31,6 +31,7 @@ import {
   WORKING_SPACE_TABLE,
   type WorkingSpaceSourceRow,
 } from "./working-space.js";
+import { plannedDoorRefusal } from "./coordinates.js";
 
 export type RoomLayoutSize = {
   widthM: number;
@@ -38,14 +39,23 @@ export type RoomLayoutSize = {
   /** Where the size came from (measured GLB path, or our assumption). */
   source: string;
   glbPath?: string;
+  /** GLB head-end local axis for a support size (recorded beside the measured sizes; see coordinates.ts). */
+  headLocalAxis?: "+x" | "-x" | "+z" | "-z";
+  /** GLB front local axis for chair/equipment sizes (same record). */
+  frontLocalAxis?: "+x" | "-x" | "+z" | "-z";
 };
 
 export type RoomLayoutCaseInput = {
   scenarioId: string;
   seed: number;
   environmentId: string;
-  /** The room room_chain builds today, for the plan-vs-built sentence. */
-  builtRoom?: { widthM: number; depthM: number; ceilingHeightM: number; doorWidthM: number };
+  /**
+   * The room that is already built (last build's effective size), for the
+   * plan-vs-built sentence. `built: false` when nothing is built yet: the
+   * size then only supplies ceiling/door figures and no sentence is claimed.
+   * Absent field keeps the LAY1 reading (a built room is described).
+   */
+  builtRoom?: { widthM: number; depthM: number; ceilingHeightM: number; doorWidthM: number; built?: boolean };
   actors: Array<{
     actorId: string;
     role: string;
@@ -824,8 +834,16 @@ export function planRoomLayout(input: RoomLayoutCaseInput): RoomLayoutPlan {
     placed.every((p) => !rectsOverlap(footprintRect(p.centre, p.localW, p.localD, p.rotationDeg), rect));
   const doorCandidates: number[] = [];
   for (let x = chosenSize.widthM - M.doorWidthM; x >= 0.3 - 1e-9; x -= 0.3) doorCandidates.push(round3(x));
+  // LAY2: only door positions the generator's pinned cutter can actually cut
+  // (centre clear of both outer corners — coordinates.ts) may be planned;
+  // the eastmost candidate flush with the corner would be refused inside
+  // generation, so a planned door must never sit there.
+  const buildableDoorCandidates = doorCandidates.filter(
+    (x) => plannedDoorRefusal({ hingeX: x, widthM: M.doorWidthM }, chosenSize.widthM) === null,
+  );
   const hingeX =
-    doorCandidates.find((x) => isClear(doorSwingRect(x)) && isClear(doorManoeuvreRect(x))) ??
+    buildableDoorCandidates.find((x) => isClear(doorSwingRect(x)) && isClear(doorManoeuvreRect(x))) ??
+    buildableDoorCandidates.find((x) => isClear(doorSwingRect(x))) ??
     doorCandidates.find((x) => isClear(doorSwingRect(x))) ??
     round3(chosenSize.widthM - M.doorWidthM);
   const door = {
@@ -850,11 +868,14 @@ export function planRoomLayout(input: RoomLayoutCaseInput): RoomLayoutPlan {
 
   const ceilingHeightM = input.builtRoom?.ceilingHeightM ?? 2.65;
   let differsText = "";
-  if (input.builtRoom !== undefined) {
+  // LAY2: the plan now drives the build, so a sentence is claimed only when
+  // an already-built room really differs from this plan (the plan changed
+  // after that build). Nothing built yet (built: false) claims nothing.
+  if (input.builtRoom !== undefined && input.builtRoom.built !== false) {
     const bw = input.builtRoom.widthM;
     const bd = input.builtRoom.depthM;
     if (Math.abs(bw - chosenSize.widthM) > 0.05 || Math.abs(bd - chosenSize.depthM) > 0.05) {
-      differsText = `The room built today is ${bw.toFixed(1)} × ${bd.toFixed(1)} m; this plan is ${chosenSize.widthM.toFixed(1)} × ${chosenSize.depthM.toFixed(1)} m. The plan is recorded beside the built room and does not change it yet.`;
+      differsText = `The room that is built is ${bw.toFixed(1)} × ${bd.toFixed(1)} m; this plan is ${chosenSize.widthM.toFixed(1)} × ${chosenSize.depthM.toFixed(1)} m. Build the room again to rebuild it to this plan.`;
     }
   }
 

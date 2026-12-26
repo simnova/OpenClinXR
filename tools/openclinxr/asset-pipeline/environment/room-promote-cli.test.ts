@@ -44,6 +44,27 @@ describe("room promote --no-promote (G2-5d)", () => {
     return { root, pubRoot, outDir, rigTarget, glbTarget, runChain };
   }
 
+  it("LAY2: parses planned size/door/refusal and forwards them to the chain", async () => {
+    const parsed = parseRoomPromoteArgs([
+      "--environment", "ob_triage_room_v1", "--width-m", "4.8", "--depth-m", "3.9",
+      "--door-hinge-x-m", "3.3", "--door-width-m", "0.9", "--layout-refusal", "does not fit",
+    ]);
+    expect(parsed).toMatchObject({
+      widthM: 4.8, depthM: 3.9, doorHingeX: 3.3, doorWidthM: 0.9, layoutRefusal: "does not fit",
+    });
+    const f = fixture();
+    let seen: Record<string, unknown> | undefined;
+    const runChain = async (args: Record<string, unknown>) => {
+      seen = args;
+      return f.runChain(args as { outDir: string });
+    };
+    await promoteRoom(
+      ["--environment", "ob_triage_room_v1", "--out-dir", f.outDir, "--no-promote", "--width-m", "4.8", "--depth-m", "3.9", "--door-hinge-x-m", "3.3", "--door-width-m", "0.9"],
+      { runChain: runChain as never, repositoryRoot: f.pubRoot, publicationTargetRoot: f.pubRoot },
+    );
+    expect(seen).toMatchObject({ widthM: 4.8, depthM: 3.9, doorHingeX: 3.3, doorWidthM: 0.9 });
+  });
+
   it("parses --no-promote and defaults it off", () => {
     expect(parseRoomPromoteArgs(["--environment", "ob_triage_room_v1", "--no-promote"]).noPromote).toBe(true);
     expect(parseRoomPromoteArgs(["--environment", "ob_triage_room_v1"]).noPromote).toBeFalsy();

@@ -56,7 +56,32 @@ describe("planRoomLayout", () => {
     expect(plan.items.some((i) => i.kind === "learner")).toBe(true);
     expect(plan.learnerActions).toEqual(["Assess the patient"]);
     expect(plan.problems).toEqual([]);
-    expect(plan.differsText).toContain("does not change it yet");
+    // LAY2: the plan drives the build; the sentence is now the rebuild one,
+    // claimed only because a built room (builtRoom) really differs.
+    expect(plan.differsText).toContain("The room that is built is");
+    expect(plan.differsText).not.toContain("does not change it yet");
+  });
+
+  it("LAY2: the planned door centre keeps the generator's cutter margin from both corners", () => {
+    const plan = planRoomLayout(baseInput());
+    const centre = plan.room.door.hingeX + plan.room.door.widthM / 2;
+    // Cutter margin 0.70 m from the outer corners (0.11 m beyond the
+    // interior corners): centre must sit in [0.59, width − 0.59].
+    expect(centre).toBeGreaterThanOrEqual(0.59 - 1e-9);
+    expect(centre).toBeLessThanOrEqual(plan.room.widthM - 0.59 + 1e-9);
+    // The eastmost flush candidate (hingeX = width − door width) is never planned.
+    expect(plan.room.door.hingeX).toBeLessThan(plan.room.widthM - plan.room.door.widthM);
+  });
+
+  it("LAY2: nothing built yet claims no plan-vs-built sentence", () => {
+    const plan = planRoomLayout(
+      baseInput({ builtRoom: { widthM: 6.0, depthM: 4.8, ceilingHeightM: 2.65, doorWidthM: 0.95, built: false } }),
+    );
+    expect(plan.differsText).toBe("");
+    const builtDiffering = planRoomLayout(
+      baseInput({ builtRoom: { widthM: 6.0, depthM: 4.8, ceilingHeightM: 2.65, doorWidthM: 0.95, built: true } }),
+    );
+    expect(builtDiffering.differsText).toContain("Build the room again");
   });
 
   it("is deterministic: same case and seed give a byte-identical plan", () => {

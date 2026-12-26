@@ -8,6 +8,7 @@
  */
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { ITEM_FRONT_LOCAL_AXIS, SUPPORT_HEAD_LOCAL_AXIS } from "@openclinxr/factory-stations/room-layout";
 
 export type GlbBounds = { min: [number, number, number]; max: [number, number, number] };
 
@@ -203,7 +204,21 @@ export const ROOM_LAYOUT_GLB_PATHS: Readonly<Record<string, string>> = {
   "iv-pole": "apps/ui-xr/public/xr-assets/medical-equipment/iv-pole-with-pump.glb",
 };
 
-export type RoomLayoutMeasuredSize = { widthM: number; depthM: number; source: string; glbPath?: string };
+/**
+ * LAY2: measured size plus the GLB's head/front local axis, recorded beside
+ * the size it was measured from. The axis record itself lives once in
+ * factory-stations' room_layout/coordinates.ts (from renders of these
+ * GLBs: bed head +x, stretcher head −z, exam head −x; chair/monitor/ecg/iv
+ * fronts +z); this only attaches it where the size is measured.
+ */
+export type RoomLayoutMeasuredSize = {
+  widthM: number;
+  depthM: number;
+  source: string;
+  glbPath?: string;
+  headLocalAxis?: "+x" | "-x" | "+z" | "-z";
+  frontLocalAxis?: "+x" | "-x" | "+z" | "-z";
+};
 
 /**
  * Measured sizes for one compile: every mappable support/equipment GLB that
@@ -222,7 +237,15 @@ export function measureRoomLayoutSizes(
     if (!existsSync(abs)) continue;
     const size = measureGlbFloorSize(abs);
     if (size !== undefined && size.widthM > 0 && size.depthM > 0) {
-      out[key] = { ...size, source: `Measured from ${rel}`, glbPath: rel };
+      const supportAxis = SUPPORT_HEAD_LOCAL_AXIS[key as keyof typeof SUPPORT_HEAD_LOCAL_AXIS];
+      const frontAxis = ITEM_FRONT_LOCAL_AXIS[key];
+      out[key] = {
+        ...size,
+        source: `Measured from ${rel}`,
+        glbPath: rel,
+        ...(supportAxis !== undefined ? { headLocalAxis: supportAxis } : {}),
+        ...(frontAxis !== undefined ? { frontLocalAxis: frontAxis } : {}),
+      };
     }
   }
   for (const { actorId, stem } of actorStems) {

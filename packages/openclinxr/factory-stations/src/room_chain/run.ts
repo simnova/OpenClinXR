@@ -45,7 +45,8 @@ import {
   scrubLightingKeyInput,
   storeStageCache,
 } from "./cache.js";
-import { occlusionExcludesParam, ROOM_CHAIN_RECIPES, roomChainRecipeFor } from "./recipes.js";
+import { occlusionExcludesParam, type RoomChainRecipe, ROOM_CHAIN_RECIPES, roomChainRecipeFor } from "./recipes.js";
+import { isStandardRoomSize, plannedDoorRefusal, plannedDoorWallOffsetM } from "../room_layout/coordinates.js";
 
 export {
   paintedCeilingOcclusionExcludes,
@@ -241,6 +242,24 @@ export type RoomChainRunOptions = {
   /** F2b: recipe-graph pick overrides for the chain's lighting mood / finish preset. */
   lightingMood?: string;
   finishPreset?: string;
+  /**
+   * LAY2: the saved case's room-layout plan drives the shell size and door.
+   * Absent (today's recipe) builds byte-identical rooms with the same stage
+   * cache keys. widthM/depthM must be one of the plan's standard sizes and
+   * doorHingeX/doorWidthM a door the wall can hold (coordinates.ts); values
+   * outside either are refused before any stage runs.
+   */
+  widthM?: number;
+  depthM?: number;
+  /** West edge of the planned door opening, plan metres from the west wall. */
+  doorHingeX?: number;
+  doorWidthM?: number;
+  /**
+   * LAY2: a refused room plan is not built. When set, the chain fails with
+   * this (the plan's own) sentence before any stage runs — nothing falls
+   * back to the fixed recipe room.
+   */
+  layoutRefusal?: string;
 };
 
 export type RoomChainRunResult = {
@@ -254,11 +273,55 @@ export type RoomChainRunResult = {
   reportPath: string;
   glbSha256: string;
   rigSha256: string;
+  /** Effective footprint/door this build used (recipe, or the plan's when planned). */
+  footprintMeters: RoomChainRecipe["footprintMeters"];
+  door: RoomChainRecipe["door"];
 };
 
 export async function runRoomChain(options: RoomChainRunOptions): Promise<RoomChainRunResult> {
   const recipe = roomChainRecipeFor(options.environmentId);
   if (recipe === undefined) throw new Error(`No room-chain recipe for environmentId ${options.environmentId}`);
+  // LAY2: a refused plan is not built — fail with the plan's own sentence
+  // before anything runs; the fixed recipe room is never a fallback.
+  if (options.layoutRefusal !== undefined && options.layoutRefusal.length > 0) {
+    throw new Error(options.layoutRefusal);
+  }
+  const plannedSize = options.widthM !== undefined || options.depthM !== undefined;
+  if (plannedSize && (options.widthM === undefined || options.depthM === undefined)) {
+    throw new Error("A planned room size needs both width and depth.");
+  }
+  if (plannedSize && !isStandardRoomSize(options.widthM as number, options.depthM as number)) {
+    throw new Error(
+      `The planned room size ${options.widthM} × ${options.depthM} m is not one of the standard sizes — plan the room again.`,
+    );
+  }
+  const plannedDoor = options.doorHingeX !== undefined || options.doorWidthM !== undefined;
+  if (plannedDoor && (options.doorHingeX === undefined || options.doorWidthM === undefined)) {
+    throw new Error("A planned door needs both its hinge position and its width.");
+  }
+  if (plannedDoor) {
+    const refusal = plannedDoorRefusal(
+      { hingeX: options.doorHingeX as number, widthM: options.doorWidthM as number },
+      options.widthM ?? recipe.footprintMeters.width,
+    );
+    if (refusal !== null) throw new Error(refusal);
+  }
+  // Effective shell inputs: the plan's size/door when planned, the recipe's
+  // otherwise (absent = today's recipe, same stage-cache keys, same bytes).
+  // Finish, lighting mood, ceiling and door style stay the environment's.
+  const effectiveFootprint = plannedSize
+    ? { width: options.widthM as number, depth: options.depthM as number, ceilingHeight: recipe.footprintMeters.ceilingHeight }
+    : recipe.footprintMeters;
+  const effectiveDoor: RoomChainRecipe["door"] = plannedDoor
+    ? {
+        ...recipe.door,
+        widthM: options.doorWidthM as number,
+        wallOffsetM: plannedDoorWallOffsetM(
+          { hingeX: options.doorHingeX as number, widthM: options.doorWidthM as number },
+          effectiveFootprint.width,
+        ),
+      }
+    : recipe.door;
   const seed = options.seed ?? recipe.defaultSeed;
   if (!Number.isFinite(seed)) throw new Error("room-chain seed must be finite");
   const lightingMood = options.lightingMood ?? recipe.lightingMood;
@@ -280,12 +343,12 @@ export async function runRoomChain(options: RoomChainRunOptions): Promise<RoomCh
   const lightingReport = path.join(outDir, "ward-chain.lighting-report.json");
   const chainReportPath = path.join(outDir, "ward-chain-report.json");
   const bbox = {
-    minX: -recipe.footprintMeters.width / 2,
-    maxX: recipe.footprintMeters.width / 2,
-    minY: -recipe.footprintMeters.depth / 2,
-    maxY: recipe.footprintMeters.depth / 2,
+    minX: -effectiveFootprint.width / 2,
+    maxX: effectiveFootprint.width / 2,
+    minY: -effectiveFootprint.depth / 2,
+    maxY: effectiveFootprint.depth / 2,
     minZ: 0,
-    maxZ: recipe.footprintMeters.ceilingHeight,
+    maxZ: effectiveFootprint.ceilingHeight,
   };
   const stageLog = async (stage: string, result: Record<string, unknown>): Promise<void> => {
     const stdout = typeof result["stdout"] === "string" ? (result["stdout"] as string) : "";
@@ -365,8 +428,8 @@ export async function runRoomChain(options: RoomChainRunOptions): Promise<RoomCh
     infinigenPrompt: recipe.infinigenPrompt,
     seed,
     layoutVariant: recipe.layoutVariant,
-    footprintMeters: { ...recipe.footprintMeters },
-    door: { ...recipe.door, ...(recipe.door.liteRect === undefined ? {} : { liteRect: [...recipe.door.liteRect] }) },
+    footprintMeters: { ...effectiveFootprint },
+    door: { ...effectiveDoor, ...(effectiveDoor.liteRect === undefined ? {} : { liteRect: [...effectiveDoor.liteRect] }) },
     ...occlusionExcludesParam(effectiveFinish),
   };
   await waitForBlenderSlot();
@@ -419,11 +482,11 @@ export async function runRoomChain(options: RoomChainRunOptions): Promise<RoomCh
     // fractions place the glass/frame when the leaf carries no cut
     // opening (same rect the generate stage cuts, mirrored + margin
     // mapped). The environment recipe is the single source.
-    door: { hingeSide: recipe.door.hingeSide,
-            ...(recipe.door.liteRect === undefined ? {} : { lite: [...recipe.door.liteRect] }),
-            margin: recipe.door.panelMarginM,
-            ...(recipe.door.transom === undefined ? {} : { transom: recipe.door.transom }),
-            ...(recipe.door.kickPlate === undefined ? {} : { kickPlate: recipe.door.kickPlate }) },
+    door: { hingeSide: effectiveDoor.hingeSide,
+            ...(effectiveDoor.liteRect === undefined ? {} : { lite: [...effectiveDoor.liteRect] }),
+            margin: effectiveDoor.panelMarginM,
+            ...(effectiveDoor.transom === undefined ? {} : { transom: effectiveDoor.transom }),
+            ...(effectiveDoor.kickPlate === undefined ? {} : { kickPlate: effectiveDoor.kickPlate }) },
   };
   const finishKey = collectKey("room_clinic_finish", finishInput, workGlb, genKey);
   const finishResult = await runCachedStage(
@@ -480,8 +543,8 @@ export async function runRoomChain(options: RoomChainRunOptions): Promise<RoomCh
     generatedAt: new Date().toISOString(),
     environmentId: recipe.environmentId,
     seed,
-    footprintMeters: recipe.footprintMeters,
-    door: recipe.door,
+    footprintMeters: effectiveFootprint,
+    door: effectiveDoor,
     preset: finishPreset,
     finish: effectiveFinish,
     mood: lightingMood,
@@ -516,6 +579,8 @@ export async function runRoomChain(options: RoomChainRunOptions): Promise<RoomCh
     reportPath: chainReportPath,
     glbSha256: digest(finalCopy),
     rigSha256: digest(rigJson),
+    footprintMeters: effectiveFootprint,
+    door: effectiveDoor,
   };
 }
 

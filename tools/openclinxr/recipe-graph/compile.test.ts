@@ -671,6 +671,51 @@ describe("compileRecipeGraph room_layout (LAY1)", () => {
     expect(planOf(again)).toEqual(plan);
   });
 
+  it("LAY2: room_chain carries the plan's size and door; a small chair move changes neither", { timeout: 60000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-lay2-chain-"));
+    const graph = await compileRecipeGraph(LAY1_ID, { runDir, scenario: lay1Scenario() });
+    const plan = planOf(graph) as { room: { widthM: number; depthM: number; door: { hingeX: number; widthM: number } } };
+    const chain = graph.nodes.find((n) => n.stepId === "room_chain")!;
+    const argOf = (flag: string): string => String(chain.command[chain.command.indexOf(flag) + 1]);
+    expect(Number(argOf("--width-m"))).toBeCloseTo(plan.room.widthM, 9);
+    expect(Number(argOf("--depth-m"))).toBeCloseTo(plan.room.depthM, 9);
+    expect(Number(argOf("--door-hinge-x-m"))).toBeCloseTo(plan.room.door.hingeX, 9);
+    expect(Number(argOf("--door-width-m"))).toBeCloseTo(plan.room.door.widthM, 9);
+    expect(chain.command).not.toContain("--layout-refusal");
+    // Move the chair 0.1 m: room size/door (and so the shell command) unchanged.
+    const chair = (plan["items"] as Array<{ itemId: string; centre: { x: number; z: number }; rotationDeg: number }>).find((i) => i.itemId === "chair-relative_a")!;
+    const moved = await compileRecipeGraph(LAY1_ID, {
+      runDir,
+      scenario: lay1Scenario([
+        { targetId: "room", stepId: "room_layout", param: "move_chair-relative_a", value: `${chair.centre.x + 0.1},${chair.centre.z},${chair.rotationDeg}`, source: "person", kept: true },
+      ]),
+    });
+    const movedPlan = planOf(moved) as { room: { widthM: number; depthM: number } };
+    expect(movedPlan.room).toEqual(plan.room);
+    expect(moved.nodes.find((n) => n.stepId === "room_chain")!.command).toEqual(chain.command);
+  });
+
+  it("LAY2: a refused plan reaches room_chain as its own sentence and no size", { timeout: 60000 }, async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "rg-lay2-refused-"));
+    const scenario = lay1Scenario();
+    const actors = scenario["actors"] as Array<Record<string, unknown>>;
+    for (let i = 0; i < 14; i += 1) {
+      actors.push({
+        actorId: `relative_${i}`, role: "family", displayName: `Relative ${i}`,
+        placement: { supportSurface: "chair" },
+        phenotype: { age: 38, gender_presentation: "female", skin_tone: "warm_light" },
+      });
+    }
+    scenario["equipment"] = ["bedside-monitor", "ecg-cart", "iv-pole"];
+    const graph = await compileRecipeGraph(LAY1_ID, { runDir, scenario });
+    const plan = planOf(graph);
+    expect(plan["status"]).toBe("refused");
+    const chain = graph.nodes.find((n) => n.stepId === "room_chain")!;
+    expect(chain.command).toContain("--layout-refusal");
+    expect(String(chain.command[chain.command.indexOf("--layout-refusal") + 1])).toBe(plan["refusal"]);
+    expect(chain.command).not.toContain("--width-m");
+  });
+
   it("shipped (built-in) cases are unchanged: no layout node, room_chain command untouched", { timeout: 60000 }, async () => {
     const runDir = mkdtempSync(join(tmpdir(), "rg-lay1-shipped-"));
     const graph = await compileRecipeGraph(SCENARIO, { runDir, overrides: NO_OVERRIDES });

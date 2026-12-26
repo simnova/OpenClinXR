@@ -84,6 +84,36 @@ export const roomChainStep: RecipeStepDef = {
         repeatable: false,
         help: "room_clinic_finish decorative preset for this room (closed enum)",
       },
+      // LAY2: the saved case's room-layout plan drives size + door. Compile
+      // binds these from the plan (saved cases only); absent = the recipe's
+      // fixed room, byte-identical to today. Only size/door ride here — a
+      // chair move that changes neither leaves this command (and the stage
+      // cache) untouched.
+      {
+        dest: "widthM", flags: ["--width-m"], positional: false, type: "number",
+        required: false, default: null, choices: null, nargs: null, repeatable: false,
+        help: "planned interior width in metres (standard size)",
+      },
+      {
+        dest: "depthM", flags: ["--depth-m"], positional: false, type: "number",
+        required: false, default: null, choices: null, nargs: null, repeatable: false,
+        help: "planned interior depth in metres (standard size)",
+      },
+      {
+        dest: "doorHingeX", flags: ["--door-hinge-x-m"], positional: false, type: "number",
+        required: false, default: null, choices: null, nargs: null, repeatable: false,
+        help: "planned door west-edge position, metres from the west wall",
+      },
+      {
+        dest: "doorWidthM", flags: ["--door-width-m"], positional: false, type: "number",
+        required: false, default: null, choices: null, nargs: null, repeatable: false,
+        help: "planned door opening width in metres",
+      },
+      {
+        dest: "layoutRefusal", flags: ["--layout-refusal"], positional: false, type: "string",
+        required: false, default: null, choices: null, nargs: null, repeatable: false,
+        help: "refused plan sentence: the room build fails with it and builds nothing",
+      },
     ],
   },
 };

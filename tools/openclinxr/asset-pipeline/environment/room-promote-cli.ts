@@ -7,7 +7,7 @@ import { ROOM_CHAIN_RECIPES, runRoomChain } from "@openclinxr/factory-stations/r
 import { decodePng } from "../../evidence/decode-png.js";
 import { writeRoomEvidencePoses } from "./derive-room-evidence-poses.js";
 
-export const ROOM_PROMOTE_HELP = `Usage: pnpm factory:room:promote -- --environment <id> [--seed <n>] [--out-dir <dir>] [--publication-root <dir>] [--lighting-mood <mood>] [--finish-preset <preset>] [--no-cache] [--no-promote]`;
+export const ROOM_PROMOTE_HELP = `Usage: pnpm factory:room:promote -- --environment <id> [--seed <n>] [--out-dir <dir>] [--publication-root <dir>] [--lighting-mood <mood>] [--finish-preset <preset>] [--no-cache] [--no-promote] [--width-m <m> --depth-m <m>] [--door-hinge-x-m <m> --door-width-m <m>] [--layout-refusal <sentence>]`;
 
 const RUNTIME_PATHS: Record<string, { glb: string; rig: string; provenanceOut?: string }> = {
   ed_exam_bay_v1: { glb: "apps/ui-xr/public/xr-assets/environment/infinigen-ed-exam-bay.glb", rig: "apps/ui-xr/public/xr-assets/lighting/ed_exam_bay_v1.rig.json" },
@@ -111,6 +111,13 @@ export function parseRoomPromoteArgs(args: readonly string[]): {
   publicationRoot?: string;
   lightingMood?: string;
   finishPreset?: string;
+  /** LAY2: planned shell size/door from the room-layout plan (absent = recipe). */
+  widthM?: number;
+  depthM?: number;
+  doorHingeX?: number;
+  doorWidthM?: number;
+  /** LAY2: a refused plan's own sentence; the build fails with it, unbuilt. */
+  layoutRefusal?: string;
 } {
   let environmentId = "";
   let seed: number | undefined;
@@ -120,6 +127,11 @@ export function parseRoomPromoteArgs(args: readonly string[]): {
   let publicationRoot: string | undefined;
   let lightingMood: string | undefined;
   let finishPreset: string | undefined;
+  let widthM: number | undefined;
+  let depthM: number | undefined;
+  let doorHingeX: number | undefined;
+  let doorWidthM: number | undefined;
+  let layoutRefusal: string | undefined;
   for (let i = 0; i < args.length; i += 1) {
     if (args[i] === "--environment") environmentId = String(args[++i] ?? "");
     else if (args[i] === "--seed") seed = Number(args[++i]);
@@ -129,11 +141,19 @@ export function parseRoomPromoteArgs(args: readonly string[]): {
     else if (args[i] === "--no-promote") noPromote = true;
     else if (args[i] === "--lighting-mood") lightingMood = String(args[++i] ?? "");
     else if (args[i] === "--finish-preset") finishPreset = String(args[++i] ?? "");
+    else if (args[i] === "--width-m") widthM = Number(args[++i]);
+    else if (args[i] === "--depth-m") depthM = Number(args[++i]);
+    else if (args[i] === "--door-hinge-x-m") doorHingeX = Number(args[++i]);
+    else if (args[i] === "--door-width-m") doorWidthM = Number(args[++i]);
+    else if (args[i] === "--layout-refusal") layoutRefusal = String(args[++i] ?? "");
   }
   if (!environmentId) throw new Error("--environment is required");
   if (seed !== undefined && !Number.isFinite(seed)) throw new Error("--seed must be finite");
   if (!outDir) throw new Error("--out-dir requires a directory");
   if (publicationRoot !== undefined && !publicationRoot) throw new Error("--publication-root requires a directory");
+  for (const [flag, value] of [["--width-m", widthM], ["--depth-m", depthM], ["--door-hinge-x-m", doorHingeX], ["--door-width-m", doorWidthM]] as const) {
+    if (value !== undefined && !Number.isFinite(value)) throw new Error(`${flag} must be finite`);
+  }
   return {
     environmentId,
     ...(seed === undefined ? {} : { seed }),
@@ -143,6 +163,11 @@ export function parseRoomPromoteArgs(args: readonly string[]): {
     ...(publicationRoot === undefined ? {} : { publicationRoot }),
     ...(lightingMood === undefined ? {} : { lightingMood }),
     ...(finishPreset === undefined ? {} : { finishPreset }),
+    ...(widthM === undefined ? {} : { widthM }),
+    ...(depthM === undefined ? {} : { depthM }),
+    ...(doorHingeX === undefined ? {} : { doorHingeX }),
+    ...(doorWidthM === undefined ? {} : { doorWidthM }),
+    ...(layoutRefusal === undefined ? {} : { layoutRefusal }),
   };
 }
 
@@ -160,7 +185,7 @@ export async function promoteRoom(args = process.argv.slice(2), dependencies: Pr
     process.stdout.write(`${ROOM_PROMOTE_HELP}\n`);
     return;
   }
-  const { environmentId, seed: requestedSeed, outDir, noCache, noPromote, publicationRoot: cliPublicationRoot, lightingMood, finishPreset } = parseRoomPromoteArgs(args);
+  const { environmentId, seed: requestedSeed, outDir, noCache, noPromote, publicationRoot: cliPublicationRoot, lightingMood, finishPreset, widthM, depthM, doorHingeX, doorWidthM, layoutRefusal } = parseRoomPromoteArgs(args);
   const runChain = dependencies.runChain ?? runRoomChain;
   const repositoryRoot = path.resolve(dependencies.repositoryRoot ?? process.env["ROOM_PROMOTE_REPOSITORY_ROOT"] ?? process.cwd());
   const publicationTargetRoot = path.resolve(dependencies.publicationTargetRoot ?? cliPublicationRoot ?? process.env["ROOM_PROMOTE_PUBLICATION_ROOT"] ?? repositoryRoot);
@@ -180,6 +205,11 @@ export async function promoteRoom(args = process.argv.slice(2), dependencies: Pr
     noCache,
     ...(lightingMood === undefined ? {} : { lightingMood }),
     ...(finishPreset === undefined ? {} : { finishPreset }),
+    ...(widthM === undefined ? {} : { widthM }),
+    ...(depthM === undefined ? {} : { depthM }),
+    ...(doorHingeX === undefined ? {} : { doorHingeX }),
+    ...(doorWidthM === undefined ? {} : { doorWidthM }),
+    ...(layoutRefusal === undefined ? {} : { layoutRefusal }),
   });
   // G2-5d: --no-promote (saved-case builds) writes only under --out-dir: no
   // runtime GLB/rig copies and no provenance publish. Evidence poses still
@@ -198,7 +228,9 @@ export async function promoteRoom(args = process.argv.slice(2), dependencies: Pr
   const evidencePosesPath = path.join(outDir, "room-evidence-poses.json");
   const evidencePoses = await writeRoomEvidencePoses(
     preservedShippedGlbContent ? glbTarget : chain.finalGlb,
-    recipe,
+    // LAY2: poses derive from the footprint/door this build actually used
+    // (the plan's when planned), never the recipe's fixed values.
+    { ...recipe, footprintMeters: chain.footprintMeters ?? recipe.footprintMeters, door: chain.door ?? recipe.door },
     evidencePosesPath,
   );
   if (!noPromote && runtime.provenanceOut !== undefined && !preservedShippedGlbContent) {
