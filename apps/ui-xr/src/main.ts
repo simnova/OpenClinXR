@@ -92,8 +92,8 @@ import {
   createExamFlowAdvanceStatus,
   createExamFlowStore,
   createFormRunState as createPackageFormRunState,
+  createTraceConsentGate,
   type ExamFlowRuntimeAccessors,
-  type ExamRunStationOutcome as PackageExamRunStationOutcome,
   type OpenClinXrExamFlowEvidence as PackageOpenClinXrExamFlowEvidence,
   type OpenClinXrExamFormRunEvidence as PackageOpenClinXrExamFormRunEvidence,
   type OpenClinXrExamRunSummaryEvidence as PackageOpenClinXrExamRunSummaryEvidence,
@@ -476,7 +476,7 @@ type OpenClinXrXrEntryEvidence = {
 
 type OpenClinXrExamFlowEvidence = PackageOpenClinXrExamFlowEvidence;
 
-type ExamRunStationOutcome = PackageExamRunStationOutcome;
+type ExamRunStationOutcome = ReturnType<typeof readPackageExamRunSummaryOutcomes>[number];
 
 type OpenClinXrExamRunSummaryEvidence = PackageOpenClinXrExamRunSummaryEvidence;
 
@@ -1670,6 +1670,14 @@ const examFlowCaseSource = requireElement<HTMLElement>("#exam-flow-case-source")
 const examFlowTimer = requireElement<HTMLElement>("#exam-flow-timer");
 const examFlowAdvance = requireElement<HTMLElement>("#exam-flow-advance");
 const stationClockLabel = requireElement<HTMLElement>("#station-clock-label");
+const traceConsentGate = createTraceConsentGate({
+  document: document as never,
+  storage: window.sessionStorage,
+  search: window.location.search,
+  hasApi: Boolean(configuredApiBaseUrl),
+  examRunId,
+  scenarioId: examScenarioId,
+});
 void (async () => {
   // U7: resolve the explicit case in parallel; on arrival repaint the
   // room panel (a slow API must not leave the previous text behind).
@@ -1788,9 +1796,8 @@ function nextExamScenarioId(): string | null {
 }
 
 function navigateToExamScenario(nextScenarioIdParam: string): void {
-  window.location.assign(
-    packageBuildExamNavigationHref(window.location.href, nextScenarioIdParam, uiXrExamStationContext()),
-  );
+  traceConsentGate.carryTo(nextScenarioIdParam);
+  window.location.assign(packageBuildExamNavigationHref(window.location.href, nextScenarioIdParam, uiXrExamStationContext()));
 }
 
 function formElapsedSecondForCurrentStation(): number {
@@ -2241,18 +2248,9 @@ function classifyXrSelectSource(event: XrSelectControllerEvent): XrHeadsetSelect
 }
 
 async function initializeRemoteTraceSession(client: StationApiClient | undefined): Promise<void> {
-  if (!client) {
-    return;
-  }
-
+  if (!client || !(await traceConsentGate.whenResolved())) return;
   try {
-    const session = await client.startSession(
-      buildAssembledStationStartSessionInput({
-        learnerId: "quest3_local_learner",
-        scenarioId: examScenarioId,
-        examRun: examFormRunState,
-      }),
-    );
+    const session = await client.startSession(buildAssembledStationStartSessionInput({ learnerId: "quest3_local_learner", scenarioId: examScenarioId, examRun: examFormRunState, consentAccepted: traceConsentGate.isAccepted() }));
     const observedFormAtSecond = formElapsedSecondForCurrentStation();
     await client.startEncounter(session.stationRunId, { atSecond: observedFormAtSecond });
     remoteStationRunId = session.stationRunId; // ADMISSION FIRST: assigned above this await, a refused encounter kept its run id (SC-02).
@@ -4582,6 +4580,7 @@ function formatLocomotionProbeSummary(
 let start = performance.now();
 function tick(): void {
   if (builtBundlePlay.isRefusedForLearner()) { requestAnimationFrame(tick); return; }
+  if (traceConsentGate.isPending()) { start = performance.now(); requestAnimationFrame(tick); return; }
   // Deterministic capture clock: freeze the wall-clock encounter timer at 00:00
   // so DOM timer text is run-identical (PNG byte-identical, not just 3D-identical).
   const tickNow = isDeterministicCaptureClock() ? start : performance.now();
@@ -4613,7 +4612,7 @@ void updateXrStatus();
 let stationScene: StationSceneRuntime | undefined;
 void bootStationScene();
 enterXrButton.addEventListener("click", () => {
-  if (!stationScene || builtBundlePlay.isRefusedForLearner()) {
+  if (!stationScene || builtBundlePlay.isRefusedForLearner() || traceConsentGate.isPending()) {
     xrStatus.textContent = "Station boot blocked";
     return;
   }
@@ -4627,7 +4626,8 @@ initPreparedActorAudioBridge({ getSlot: (id) => generatedHumanoidAnimationSlotsB
 initSpeakFixtureBridge({ triggerDialogue: (actorId: string, text: string): void => { startPreparedActorTurnAudio({ actorId, spokenText: text }); } });
 window.__openClinXrRequestLiveVoiceTurn = requestUnscriptedLiveTurn;
 // C25: ?encounterSync=ws://... joins the xr-sync room; the server's actor turn plays through the live actor-turn consumer.
-if (isEncounterSyncSearch(window.location.search)) void import("@openclinxr/xr-sync-client/headset").then(({ startEncounterSyncFromUrl, writeSyncedDoorwayEyebrow, formatSyncedTopicsLabel }) => startEncounterSyncFromUrl({
+if (isEncounterSyncSearch(window.location.search)) void (async () => { await traceConsentGate.whenResolved();
+void import("@openclinxr/xr-sync-client/headset").then(({ startEncounterSyncFromUrl, writeSyncedDoorwayEyebrow, formatSyncedTopicsLabel }) => startEncounterSyncFromUrl({
   gazeView: () => { const cam = (window as unknown as Record<string, PerspectiveCamera | undefined>)["__openClinXrGazeCamera"]; return cam ? { eye: cam.getWorldPosition(new Vector3()), forward: cam.getWorldDirection(new Vector3()), actors: [...generatedHumanoidActorSlotsByActorId].map(([actorId, slot]) => { const at = slot.getWorldPosition(new Vector3()); return { actorId, x: at.x, y: at.y + 1.18, z: at.z }; }) } : undefined; }, search: window.location.search, noteText: () => patientNoteText.value, actorIds: () => encounterRuntimeAssetBundle.actors.map((actor) => actor.actorId), actorAddressTerms: () => encounterRuntimeAssetBundle.actors.map((actor) => ({ actorId: actor.actorId, terms: addressTermsForRole(actor.role) })), nowMs: () => performance.now(), speech: { xrSession: () => (window as unknown as Record<string, unknown>)["__openClinXrXrSession"] as never, inject: window.location.search.includes("encounterMicInject=1") }, publish: (evidence) => { window.__openClinXrEncounterSync = evidence; },
   utteranceBox: {
     doc: document as never, parent: (dialogueLine.parentElement ?? document.body) as never,
@@ -4660,7 +4660,7 @@ if (isEncounterSyncSearch(window.location.search)) void import("@openclinxr/xr-s
   voice: { assetBase: "/mesm-tts/", slotFor: (id) => generatedHumanoidAnimationSlotsByActorId.get(id) as never, voiceFor: ((voices) => (id: string) => voices.get(id))(new Map([edChestPainScenario, ...scenarioBank].flatMap((scenario) => scenario.actors).reverse().map((actor) => [actor.actorId, actor.ttsVoice] as const))) },
   register: (payload, tag) => { const parsed = liveActorTurnFromPayload(payload); return parsed ? registerLiveActorTurn(parsed.plan, parsed.execution, tag) : undefined; },
   play: (actorId, caption, emotion) => { dialogueLine.textContent = caption; triggerHumanoidDialogue(actorId, caption, { kind: "learner_camera", actorId: null }, emotion as HumanoidExpressionEmotion, undefined, "plan.dialogueEmotionTo"); },
-}));
+})); })();
 async function bootStationScene(): Promise<void> {
   await explicitLearnerCase.whenResolved();
   const builtOutcome = await builtBundlePlay.initialize({

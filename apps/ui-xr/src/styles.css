@@ -127,6 +127,51 @@ button {
   font-weight: 700;
 }
 
+.trace-consent-dialog {
+  width: min(480px, calc(100vw - 32px));
+  padding: 24px;
+  border: 1px solid #55606b;
+  border-radius: 14px;
+  background: #f6f1df;
+  color: #172332;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+}
+
+.trace-consent-dialog::backdrop {
+  background: rgba(16, 24, 32, 0.72);
+}
+
+.trace-consent-dialog h2 {
+  margin-bottom: 10px;
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.trace-consent-dialog p {
+  line-height: 1.45;
+}
+
+.trace-consent-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.trace-consent-actions[hidden] {
+  display: none;
+}
+
+.trace-consent-actions button {
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid #8b7359;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #172332;
+  font-weight: 700;
+}
+
 .xr-entry-button:disabled, #end-encounter-button:disabled, #submit-note-button:disabled {
   border-color: #4f5f6e;
   background: #253141;
