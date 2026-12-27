@@ -185,8 +185,8 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
             ...(source ? { source } : {}),
           });
       await persistTraceSnapshot(sessionRuntime, persistence, stationRunId);
-      const routedActorId = "routedActorId" in result ? result.routedActorId : undefined;
-      const movementActorId = actorId || routedActorId || result.actorTurnPlan.actorId;
+      const routedActorId: string | undefined = (result as { routedActorId?: string }).routedActorId;
+      const movementActorId: string = actorId || routedActorId || result.actorTurnPlan.actorId;
       const scenario = sessionRuntime.scenario;
       const addressedActor = scenario.actors.find((candidate) => candidate.actorId === movementActorId);
       const sideKey = `${stationRunId}:${movementActorId}`;
@@ -199,15 +199,15 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
         refId: string | null;
         state: "pending" | "none" | "not_offered";
         reason?: string;
-      } = {
-        id: detection.kind === "request" ? detection.movementId : (detection.movementId ?? null),
-        refId: null,
-        state: "none",
-        reason:
-          detection.kind === "request"
-            ? undefined
-            : EXACT_REASON_BY_DETECTION[detection.reason],
-      };
+      } =
+        detection.kind === "request"
+          ? { id: detection.movementId, refId: null, state: "none" }
+          : {
+              id: detection.movementId ?? null,
+              refId: null,
+              state: "none",
+              reason: EXACT_REASON_BY_DETECTION[detection.reason],
+            };
       if (detection.kind === "request") {
         if (detection.movementId === "raise-right-arm") lastRaisedSideByActor.set(sideKey, "right");
         if (detection.movementId === "raise-left-arm") lastRaisedSideByActor.set(sideKey, "left");
@@ -232,7 +232,7 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
             reason: `motion_resolution_failed:${error instanceof Error ? error.message : String(error)}`,
           }));
           if (pendingMovements.size >= 100) {
-            const oldest = pendingMovements.keys().next().value;
+            const oldest = [...pendingMovements.keys()][0];
             if (oldest !== undefined) pendingMovements.delete(oldest);
           }
           pendingMovements.set(refId, { stationRunId, movementId: detection.movementId, promise });

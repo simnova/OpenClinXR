@@ -102,7 +102,7 @@ export function createRestingPosePort(deps: {
           source: "env:OPENCLINXR_RESTING_POSE_DIR",
         });
       }
-      const runsDir = runsDirOf({ runsDir: deps.runsDir });
+      const runsDir = runsDirOf(deps.runsDir === undefined ? {} : { runsDir: deps.runsDir });
       candidates.push({
         path: join(runsDir, scenarioId, "resting-poses", `${actorId}.json`),
         source: "runs:resting-poses",
@@ -121,9 +121,10 @@ export function createRestingPosePort(deps: {
           continue;
         }
         if (!isRecord(parsed) || !isRecord(parsed["bones"])) continue;
+        const posture = normalizePosture(parsed["posture"]);
         return {
           pose: parsed,
-          posture: normalizePosture(parsed["posture"]),
+          ...(posture !== undefined ? { posture } : {}),
           source: candidate.source,
         };
       }
@@ -156,7 +157,7 @@ export function createBundlePersonGlbResolver(deps: {
     const resolution = await resolveBundleForScenario({
       scenario,
       pin,
-      runsDir: runsDirOf({ runsDir: deps.runsDir }),
+      runsDir: runsDirOf(deps.runsDir === undefined ? {} : { runsDir: deps.runsDir }),
     });
     if (resolution.kind !== "built") return null;
     return resolution.actors.find((actor) => actor.actorId === actorId)?.glb?.abs ?? null;
