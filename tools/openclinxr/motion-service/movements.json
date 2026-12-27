@@ -117,7 +117,7 @@
     {
       "id": "point-at-monitor",
       "label": "Point at the monitor",
-      "kind": "keyed",
+      "kind": "calculated",
       "needs_target": true,
       "patterns": ["point.*(monitor|chart|screen)", "show me.*(monitor|chart|screen)"],
       "prompts": {
@@ -137,6 +137,11 @@
       },
       "allowed_bones": [
         "shoulder01.R", "upperarm01.R", "lowerarm01.R", "lowerarm02.R", "wrist.R",
+        "finger1-1.R", "finger1-2.R", "finger1-3.R",
+        "finger2-1.R", "finger2-2.R", "finger2-3.R",
+        "finger3-1.R", "finger3-2.R", "finger3-3.R",
+        "finger4-1.R", "finger4-2.R", "finger4-3.R",
+        "finger5-1.R", "finger5-2.R", "finger5-3.R",
         "neck02", "neck03", "head"
       ],
       "return_hands": ["wrist.R"]
@@ -144,7 +149,7 @@
     {
       "id": "lean-forward",
       "label": "Lean forward",
-      "kind": "keyed",
+      "kind": "calculated",
       "omit_postures": ["lying"],
       "patterns": ["lean forward", "sit forward", "bend forward"],
       "prompts": {
@@ -267,7 +272,7 @@
       },
       "allowed_bones": [
         "spine05", "spine04", "spine03", "spine02", "spine01", "neck02", "neck03", "head",
-        "shoulder01.L", "upperarm01.L", "shoulder01.R", "upperarm01.R"
+        "shoulder01.L", "upperarm01.L", "wrist.L", "shoulder01.R", "upperarm01.R", "wrist.R"
       ],
       "return_hands": ["wrist.L", "wrist.R"]
     }

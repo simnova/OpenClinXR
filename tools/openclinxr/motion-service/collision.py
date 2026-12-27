@@ -145,6 +145,32 @@ def build_surfaces(skel, pose: RestingPose, rest_world, posture: str, allowed: s
             pad_source = "derived: lowest pelvis/thigh/shin/foot segment bottom"
     if posture == "lying" and pad_y is not None:
         surfaces.append({"name": "pad", "kind": "plane", "y": float(pad_y), "source": pad_source})
+    # Hand-vs-other-hand / other-arm clearance (PHY8): each side's hand
+    # points are also measured against the OTHER side's upper arm, forearm
+    # and hand segment, re-posed every frame from the full FK in
+    # _moved_surfaces (a_bone/b_bone). "side" restricts the surface to
+    # that side's hand points only -- a hand is never measured against
+    # its own arm/hand segments.
+    for side, other in (("L", "R"), ("R", "L")):
+        def _other_seg(a_name, b_name, radius, name):
+            if a_name in rest_pos and b_name in rest_pos:
+                surfaces.append(
+                    {
+                        "name": name, "kind": "capsule", "side": side,
+                        "a_bone": a_name, "b_bone": b_name,
+                        "a": rest_pos[a_name].copy(), "b": rest_pos[b_name].copy(),
+                        "radius": radius,
+                    }
+                )
+        _other_seg(f"upperarm01.{other}", f"lowerarm01.{other}", 0.055, f"other-upperarm.{other}")
+        _other_seg(f"lowerarm01.{other}", f"wrist.{other}", 0.045, f"other-forearm.{other}")
+        hand_end = next(
+            (n for n in (f"finger3-3.{other}", f"finger3-2.{other}",
+                         f"finger3-1.{other}", f"finger2-3.{other}") if n in rest_pos),
+            None,
+        )
+        if hand_end:
+            _other_seg(f"wrist.{other}", hand_end, 0.025, f"other-hand.{other}")
     return surfaces
 
 
@@ -243,11 +269,15 @@ def hand_depths(
         if not rows:
             out[side] = (-1e9, np.array([0.0, 1.0, 0.0]), "", "")
             continue
-        sub = mat[rows]
+        cols = [ci for ci, s in enumerate(ordered) if s.get("side") in (None, side)]
+        if not cols:
+            out[side] = (-1e9, np.array([0.0, 1.0, 0.0]), "", "")
+            continue
+        sub = mat[np.ix_(rows, cols)]
         flat = int(np.argmax(sub))
         ri, si = divmod(flat, sub.shape[1])
         pi = rows[ri]
-        surf = ordered[si]
+        surf = ordered[cols[si]]
         _d, normal, _s = worst_depth(pts[pi], [surf])
         out[side] = (float(sub[ri, si]), normal, surf["name"], all_names[pi][1])
     return out
@@ -260,6 +290,9 @@ def _tracked(skel: Skeleton, surfaces=None) -> set[str]:
     for s in surfaces or []:
         if s.get("driver"):
             names.add(s["driver"])
+        for key in ("a_bone", "b_bone"):
+            if s.get(key):
+                names.add(s[key])
     return names
 
 
@@ -269,15 +302,26 @@ def _fk_points(skel, pose, rest_world, deltas, surfaces=None):
 
 
 def _moved_surfaces(surfaces, got, rest_world, skel, deltas=None):
-    """Surfaces re-posed by their driver bone's world delta this frame.
+    """Surfaces re-posed from this frame's full posed skeleton.
 
-    A surface whose driver bone has no delta this frame is already at its
-    resting pose and is returned unchanged (the common case)."""
+    Surfaces are ALWAYS taken from `got` (FK of the full posed skeleton
+    this frame): a surface whose driver bone has no track delta this
+    frame but whose parent moved is still re-posed by the driver's
+    posed world matrix (PHY8 review fix -- previously such a surface
+    stayed at its resting pose). Segment surfaces (a_bone/b_bone, the
+    other-arm/hand capsules) take their endpoints directly from `got`.
+    Only a surface whose driver/endpoints are not in `got` at all falls
+    back to its resting placement."""
     out = []
     for s in surfaces:
+        if s.get("a_bone") and s.get("b_bone") and s["a_bone"] in got and s["b_bone"] in got:
+            s2 = dict(s)
+            s2["a"] = np.array(got[s["a_bone"]][1], float)
+            s2["b"] = np.array(got[s["b_bone"]][1], float)
+            out.append(s2)
+            continue
         driver = s.get("driver")
-        if (not driver or driver not in got or driver not in skel.name2idx
-                or (deltas is not None and driver not in deltas)):
+        if not driver or driver not in got or driver not in skel.name2idx:
             out.append(s)
             continue
         idx = skel.name2idx[driver]
@@ -353,6 +397,13 @@ def _lift_side(skel, pose, rest_world, deltas, side, surfaces, allowed, max_iter
             if n > max_step:
                 inc = inc * (max_step / n)
             deltas[bone] = deltas[bone] + inc
+            # The clearance lift must respect the 95-degree wrist limit
+            # (PHY8 review fix): cap the wrist delta magnitude.
+            if bone.startswith("wrist."):
+                wn = float(np.linalg.norm(deltas[bone]))
+                wrist_lim = np.radians(95.0)
+                if wn > wrist_lim:
+                    deltas[bone] = deltas[bone] * (wrist_lim / wn)
     return _depths_now(skel, pose, rest_world, deltas, surfaces)[0][side][0] <= 0.0005
 
 
@@ -403,6 +454,260 @@ def _required_scale(skel, pose, rest_world, deltas, side, surfaces, bones_side) 
         if depth_at(scale) <= 0.0005:
             return scale
     return None  # no rung clears on these bones; a wider stage must handle it
+
+
+# --- Smoothness (PHY8): per-frame steps <=10 deg, step change <=3 deg -----
+# Internal targets use margins (9.5 deg / 2.5 deg) so rounding to the
+# 4-decimal track output cannot cross the bars. "Step change" between
+# neighbouring frames is measured both as the vector difference of
+# successive step rotvecs and (reported by callers) the scalar step
+# difference; the vector form is stricter and is what we enforce.
+
+STEP_LIMIT_DEG = 9.5
+STEP_CHANGE_LIMIT_DEG = 2.5
+
+
+def _step_rotvecs(arr: np.ndarray) -> np.ndarray:
+    """Step rotvecs v_f = log(R_f @ R_{f-1}^T) for rotvec rows arr [F,3]."""
+    from rig import mats_to_rotvecs_batch, rotvecs_to_mats_batch
+
+    if len(arr) < 2:
+        return np.zeros((0, 3))
+    mats = rotvecs_to_mats_batch(np.asarray(arr, float))
+    rel = mats[1:] @ np.transpose(mats[:-1], (0, 2, 1))
+    return mats_to_rotvecs_batch(rel)
+
+
+def _track_step_stats(flat: dict, bones) -> tuple[float, float]:
+    """(max step deg, max step-change deg) over all bones, vector form."""
+    worst_step = 0.0
+    worst_change = 0.0
+    for b in bones:
+        arr = np.asarray(flat[b], float)
+        if len(arr) < 2:
+            continue
+        steps = _step_rotvecs(arr)
+        degs = np.degrees(np.linalg.norm(steps, axis=1))
+        if len(degs):
+            worst_step = max(worst_step, float(np.max(degs)))
+        if len(steps) > 1:
+            chg = np.degrees(np.linalg.norm(steps[1:] - steps[:-1], axis=1))
+            worst_change = max(worst_change, float(np.max(chg)))
+    return worst_step, worst_change
+
+
+def _steps_ok(flat, bones) -> bool:
+    ms, mc = _track_step_stats(flat, bones)
+    return ms <= STEP_LIMIT_DEG and mc <= STEP_CHANGE_LIMIT_DEG
+
+
+def _project_step(v: np.ndarray, ref_step: np.ndarray, max_mag_rad: float) -> np.ndarray:
+    """Clamp a step rotvec to max magnitude and to within
+    STEP_CHANGE_LIMIT of the reference (previous) step rotvec."""
+    lim = np.radians(STEP_CHANGE_LIMIT_DEG)
+    v = np.array(v, float)
+    n = float(np.linalg.norm(v))
+    if n > max_mag_rad and n > 1e-12:
+        v = v * (max_mag_rad / n)
+    diff = v - ref_step
+    dn = float(np.linalg.norm(diff))
+    if dn > lim and dn > 1e-12:
+        v = ref_step + diff * (lim / dn)
+    n = float(np.linalg.norm(v))
+    if n > max_mag_rad and n > 1e-12:
+        v = v * (max_mag_rad / n)
+    return v
+
+
+def _clamp_trajectory(flat: dict, bones) -> dict:
+    """Spread step/step-change violations over a window of frames by
+    iterated quaternion blur (PHY8), endpoints (frame 0 / last, exact
+    rest) fixed. Only called when the stats above are violated.
+    (An alternating forward/backward greedy clamp was tried first and
+    oscillated on blend-boundary sequences -- measured: it amplified
+    a 9.5deg/10deg sequence to 47deg steps. Blur is contractive and
+    converges to a feasible sequence near the input.)"""
+    out = {b: np.array(flat[b], float) for b in bones}
+    for b in bones:
+        arr = out[b]
+        if len(arr) < 3:
+            continue
+        ms, mc = _track_step_stats({b: arr}, [b])
+        if ms <= STEP_LIMIT_DEG and mc <= STEP_CHANGE_LIMIT_DEG:
+            continue
+        arr[0] = 0.0
+        arr[-1] = 0.0
+        # Quaternions (xyzw), sign-aligned along the sequence.
+        ang = np.linalg.norm(arr, axis=1)
+        scale = np.where(ang > 1e-12, np.sin(ang / 2) / np.maximum(ang, 1e-12), 0.0)
+        quats = np.column_stack([arr * scale[:, None], np.cos(ang / 2)])
+        for _it in range(80):
+            # [1,2,1]/4 blur with sign-aligned neighbours; ends fixed.
+            qa = quats.copy()
+            for f in range(1, len(quats) - 1):
+                acc = 2.0 * quats[f]
+                for nb in (quats[f - 1], quats[f + 1]):
+                    acc = acc + (nb if float(nb @ quats[f]) >= 0 else -nb)
+                nrm = float(np.linalg.norm(acc))
+                if nrm > 1e-12:
+                    qa[f] = acc / nrm
+            qa[0] = quats[0]
+            qa[-1] = quats[-1]
+            quats = qa
+            # Back to rotvecs (w>=0 canonical) and check the stats.
+            qq = quats.copy()
+            neg = qq[:, 3] < 0
+            qq[neg] *= -1
+            sin_half = np.linalg.norm(qq[:, :3], axis=1)
+            ang2 = 2.0 * np.arctan2(sin_half, np.clip(qq[:, 3], -1, 1))
+            sc = np.where(sin_half > 1e-9, ang2 / np.maximum(sin_half, 1e-12), 0.0)
+            arr = qq[:, :3] * sc[:, None]
+            arr[0] = 0.0
+            arr[-1] = 0.0
+            ms, mc = _track_step_stats({b: arr}, [b])
+            if ms <= STEP_LIMIT_DEG and mc <= STEP_CHANGE_LIMIT_DEG:
+                break
+        out[b] = arr
+    return out
+
+
+def _initial_depths_batched(skel, pose, rest_world, flat, bones, frames, surfaces):
+    """Per-frame hand depths for every frame, batched over frames.
+
+    Same values as [_depths_now(...) for each frame] (full posed
+    skeleton per frame, driver-moved surfaces, side-restricted other
+    arm/hand surfaces) computed with [F,3,3] rotation batches instead
+    of F separate FK/depth calls -- this is what makes a no-repair
+    clip (fast path below) cheap enough for the 50 ms calculated
+    budget. Returns None on non-unit-scale rigs (caller falls back
+    to the per-frame loop)."""
+    if not getattr(skel, "_all_unit_scale", False) or frames == 0:
+        return None
+    from rig import rotvecs_to_mats_batch
+
+    tracked = _tracked(skel, surfaces)
+    wanted = (set(tracked) | {b for b in bones if b in skel.name2idx})
+    stack = [skel.name2idx[n] for n in wanted if n in skel.name2idx]
+    while stack:
+        parent = skel.nodes[stack.pop()]["parent"]
+        if parent >= 0 and skel.nodes[parent]["name"] not in wanted:
+            wanted.add(skel.nodes[parent]["name"])
+            stack.append(parent)
+    order = sorted((skel.name2idx[n] for n in wanted if n in skel.name2idx),
+                   key=lambda i: skel.depth[i])
+    rest_local = pose.local_mats(skel)
+    root_idx = skel.name2idx.get(pose.root_name)
+    delta_mats = {}
+    for b in bones:
+        if b in flat and b in skel.name2idx:
+            delta_mats[b] = rotvecs_to_mats_batch(np.asarray(flat[b], float).reshape(frames, 3))
+    cur_r: dict[int, np.ndarray] = {}
+    cur_p: dict[int, np.ndarray] = {}
+    out_r: dict[str, np.ndarray] = {}
+    out_p: dict[str, np.ndarray] = {}
+    for i in order:
+        name = skel.nodes[i]["name"]
+        parent = skel.nodes[i]["parent"]
+        if parent in cur_r:
+            rp, pp = cur_r[parent], cur_p[parent]
+        elif parent >= 0:
+            rp = np.tile(rest_world[parent][:3, :3], (frames, 1, 1))
+            pp = np.tile(rest_world[parent][:3, 3], (frames, 1))
+        else:
+            rp = np.tile(np.eye(3), (frames, 1, 1))
+            pp = np.zeros((frames, 3))
+        if name in delta_mats:
+            local_r = rest_local[i] @ delta_mats[name]
+        else:
+            local_r = np.tile(rest_local[i], (frames, 1, 1))
+        rw = rp @ local_r
+        if i == root_idx and pose.root_pos is not None:
+            t = np.asarray(pose.root_pos, float)
+        else:
+            t = np.asarray(skel.nodes[i]["t"], float)
+        pw = pp + np.einsum("fij,j->fi", rp, t) if np.any(t) else pp
+        cur_r[i] = rw
+        cur_p[i] = pw
+        if name in tracked:
+            out_r[name] = rw
+            out_p[name] = pw
+    ordered = _surface_order(surfaces)
+    all_names = [(side, n) for side, names in HAND_POINTS.items() for n in names if n in out_p]
+    if not all_names or not ordered:
+        empty = {side: (-1e9, np.array([0.0, 1.0, 0.0]), "", "") for side in HAND_POINTS}
+        return [dict(empty) for _ in range(frames)]
+    pts = np.stack([out_p[n] for _s, n in all_names], axis=1)  # [F,N,3]
+
+    def _driver_rd(s):
+        drv = s.get("driver")
+        if not drv or drv not in out_r:
+            return None, None, None
+        di = skel.name2idx[drv]
+        r_rest = rest_world[di][:3, :3]
+        p_rest = rest_world[di][:3, 3]
+        rd = out_r[drv] @ r_rest.T
+        return rd, out_p[drv], p_rest
+
+    cols = []
+    for s in ordered:
+        if s["kind"] == "capsule":
+            if s.get("a_bone") and s.get("b_bone") and s["a_bone"] in out_p and s["b_bone"] in out_p:
+                a_f, b_f = out_p[s["a_bone"]], out_p[s["b_bone"]]
+            else:
+                rd, p_cur, p_rest = _driver_rd(s)
+                if rd is None:
+                    a_f = np.tile(np.asarray(s["a"], float), (frames, 1))
+                    b_f = np.tile(np.asarray(s["b"], float), (frames, 1))
+                else:
+                    a_f = p_cur + np.einsum("fij,j->fi", rd, np.asarray(s["a"], float) - p_rest)
+                    b_f = p_cur + np.einsum("fij,j->fi", rd, np.asarray(s["b"], float) - p_rest)
+            ab = b_f - a_f
+            denom = np.maximum(np.sum(ab * ab, axis=1), 1e-12)
+            rel = pts - a_f[:, None, :]
+            tt = np.clip(np.einsum("fni,fi->fn", rel, ab) / denom[:, None], 0.0, 1.0)
+            closest = a_f[:, None, :] + tt[:, :, None] * ab[:, None, :]
+            dist = np.linalg.norm(pts - closest, axis=2)
+            cols.append(float(s["radius"]) - dist)
+        elif s["kind"] == "plane":
+            cols.append(float(s["y"]) - pts[:, :, 1])
+        else:  # ellipsoid
+            seg = s["seg"]
+            half = np.maximum(np.asarray(seg["size"], float) / 2.0, 1e-6)
+            rd, p_cur, p_rest = _driver_rd(s)
+            if rd is None:
+                center_f = np.tile(np.asarray(seg["center"], float), (frames, 1))
+                axes_f = np.tile(np.asarray(seg["axes"], float), (frames, 1, 1))
+            else:
+                center_f = p_cur + np.einsum(
+                    "fij,j->fi", rd, np.asarray(seg["center"], float) - p_rest)
+                axes_f = np.asarray(seg["axes"], float) @ np.transpose(rd, (0, 2, 1))
+            rel = pts - center_f[:, None, :]
+            v = np.einsum("fkj,fnj->fnk", axes_f, rel)
+            q = np.sum((v / half[None, None, :]) ** 2, axis=2)
+            sqrtq = np.sqrt(q)
+            dist_c = np.linalg.norm(rel, axis=2)
+            outside = -dist_c * (sqrtq - 1.0) / np.maximum(sqrtq, 1e-12)
+            inside = (1.0 - sqrtq) * float(np.min(half))
+            cols.append(np.where(q >= 1.0, outside, inside))
+    mat = np.stack(cols, axis=2) if cols else np.zeros((frames, pts.shape[1], 0))
+    out = []
+    for f in range(frames):
+        entry = {}
+        for side in HAND_POINTS:
+            rows = [i for i, (sd, _n) in enumerate(all_names) if sd == side]
+            col_idx = [ci for ci, s in enumerate(ordered) if s.get("side") in (None, side)]
+            if not rows or not col_idx:
+                entry[side] = (-1e9, np.array([0.0, 1.0, 0.0]), "", "")
+                continue
+            sub = mat[f][np.ix_(rows, col_idx)]
+            flat_idx = int(np.argmax(sub))
+            ri, ci = divmod(flat_idx, sub.shape[1])
+            surf = ordered[col_idx[ci]]
+            pi = rows[ri]
+            _d, normal, _s = worst_depth(pts[f, pi], [surf])
+            entry[side] = (float(sub[ri, ci]), normal, surf["name"], all_names[pi][1])
+        out.append(entry)
+    return out
 
 
 def correct_tracks(
@@ -480,14 +785,37 @@ def correct_tracks(
         return _depths_now(skel, pose, rest_world, deltas, surfaces)[0]
 
     rest_depths = _depths_now(skel, pose, rest_world, zero_deltas, surfaces)[0]
-    initial: list[dict] = []
+    initial = _initial_depths_batched(skel, pose, rest_world, flat, bones, frames, surfaces)
     worst_before = 0.0
-    for f in range(frames):
-        depths = depths_at(f, flat)
-        initial.append(depths)
-        if 0 < f < frames - 1:
-            worst_before = max(worst_before, max(d[0] for d in depths.values()))
+    if initial is None:
+        initial = []
+        for f in range(frames):
+            depths = depths_at(f, flat)
+            initial.append(depths)
+            if 0 < f < frames - 1:
+                worst_before = max(worst_before, max(d[0] for d in depths.values()))
+    else:
+        for f in range(1, frames - 1):
+            worst_before = max(worst_before, max(d[0] for d in initial[f].values()))
     worst_before = max(worst_before, max(d[0] for d in rest_depths.values()))
+    # Fast path (PHY8): a clip that already clears depth everywhere,
+    # starts/ends exactly at rest and meets the step/step-change bars
+    # needs no repair search at all (e.g. a correctly designed lying
+    # deep breath -- chest moves ~1 cm, hands never press the pad).
+    if (bones and worst_before <= 0.0005
+            and all(not np.any(flat[b][0]) and not np.any(flat[b][-1]) for b in bones)
+            and _steps_ok(flat, bones)):
+        out = {}
+        for b in bones:
+            vals = [round(float(v), 4) + 0.0 for v in flat[b].reshape(-1)]
+            if vals:
+                vals[0:3] = [0.0, 0.0, 0.0]
+                vals[-3:] = [0.0, 0.0, 0.0]
+            out[b] = vals
+        report["worst_depth_before_mm"] = round(max(worst_before, 0.0) * 1000, 1)
+        report["worst_depth_after_mm"] = round(max(worst_before, 0.0) * 1000, 1)
+        report["corrected_frames"] = 0
+        return out, report
     # Per-frame staged scale: distal bones first (they clear most peak
     # frames with least distortion), widening to whole arm then arm+spine
     # only where the narrower stage cannot clear at any rung (early/late
@@ -516,14 +844,16 @@ def correct_tracks(
                 scales[side][f] = 0.0
                 chosen_bones[side][f] = stages_by_side[side][-1]
     # Slope-limited envelope under the required scales: the largest
-    # sequence s[f] <= scales[f] with |s[f] - s[f-1]| <= 0.06 per frame
-    # (forward then backward pass). Corrections therefore ramp in and out
-    # over several frames instead of cliff-jumping at a penetration run's
-    # edges (a window minimum still jumps from ~0.1 back to 1.0).
+    # sequence s[f] <= scales[f] with |s[f] - s[f-1]| <= 0.03 per frame
+    # (forward then backward pass; tightened from 0.06 in PHY8 so the
+    # correction ramp cannot itself break the step-change bar).
+    # Corrections therefore ramp in and out over several frames instead
+    # of cliff-jumping at a penetration run's edges (a window minimum
+    # still jumps from ~0.1 back to 1.0).
     smoothed = {}
     for side in ("L", "R"):
         sm = scales[side].copy()
-        max_slope = 0.06
+        max_slope = 0.03
         for f in range(1, frames):
             sm[f] = min(sm[f], sm[f - 1] + max_slope)
         for f in range(frames - 2, -1, -1):
@@ -537,7 +867,8 @@ def correct_tracks(
     # once -- never the product). Stage switches would otherwise jump a
     # bone's scale in one frame (e.g. spine 0.4 -> 1.0 at a dip boundary,
     # a >20 deg step), so each bone's sequence is slope-limited again
-    # (<=0.15/frame, only ever downward from the effective scale).
+    # (<=0.05/frame, only ever downward from the effective scale;
+    # tightened from 0.15 in PHY8 for the step-change bar).
     eff = {b: np.ones(frames) for b in bones}
     for f in range(1, frames - 1):
         # Spine bones are NOT scaled in this pass: scaling them here put
@@ -555,9 +886,9 @@ def correct_tracks(
     for b in bones:
         e = eff[b].copy()
         for f in range(1, frames):
-            e[f] = min(e[f], e[f - 1] + 0.15)
+            e[f] = min(e[f], e[f - 1] + 0.05)
         for f in range(frames - 2, -1, -1):
-            e[f] = min(e[f], e[f + 1] + 0.15)
+            e[f] = min(e[f], e[f + 1] + 0.05)
         eff[b] = e
         if np.any(e < 1.0):
             corrected_frames.update(int(f) for f in np.where(e < 1.0)[0])
@@ -585,28 +916,63 @@ def correct_tracks(
         scale = np.where(ang > 1e-12, np.sin(ang / 2) / np.maximum(ang, 1e-12), 0.0)
         return np.column_stack([arr * scale[:, None], np.cos(ang / 2)])
 
-    def _clamp_to_prev(deltas_f, prev):
+    def _step_vec(cand_b, base_b):
+        return _mtrv(_r2m(cand_b) @ _r2m(base_b).T)
+
+    def _clamp_to_prev(deltas_f, prev, prev_step=None):
+        # Step- AND step-change-aware clamp against the previous final
+        # frame (PHY8): the allowed step is at most STEP_LIMIT_DEG and
+        # at most (previous step + STEP_CHANGE_LIMIT_DEG); with no
+        # previous step (frame 1, from exact rest) the first step is at
+        # most STEP_CHANGE_LIMIT_DEG. No trial ever jumps in one frame:
+        # corrections are spread by the ramp over neighbouring frames.
+        if prev_step is None:
+            prev_step = {b: np.zeros(3) for b in bones}
         cand_arr = np.stack([deltas_f[b] for b in bones])
         prev_arr = np.stack([prev[b] for b in bones])
         dots = np.abs(np.sum(_quat_batch(cand_arr) * _quat_batch(prev_arr), axis=1))
         angs = 2.0 * np.arccos(np.clip(dots, -1.0, 1.0))
-        if float(np.max(angs)) <= step_limit:
-            return deltas_f, False
         out = dict(deltas_f)
+        changed = False
         for i, b in enumerate(bones):
-            if angs[i] > step_limit and angs[i] > 1e-12:
-                rp = _r2m(prev[b])
-                rc = _r2m(deltas_f[b])
-                out[b] = _mtrv(_slerp(rp, rc, step_limit / float(angs[i])))
-        return out, True
+            ref = np.asarray(prev_step[b], float)
+            allowed = min(step_limit, float(np.linalg.norm(ref)) + np.radians(STEP_CHANGE_LIMIT_DEG))
+            v = _step_vec(deltas_f[b], prev[b])
+            vn = float(np.linalg.norm(v))
+            if vn <= allowed and float(np.linalg.norm(v - ref)) <= np.radians(STEP_CHANGE_LIMIT_DEG):
+                continue
+            v_new = _project_step(v, ref, allowed)
+            if float(np.linalg.norm(v_new - v)) > 1e-12:
+                out[b] = _mtrv(_r2m(v_new) @ _r2m(prev[b]))
+                changed = True
+        return (out, True) if changed else (deltas_f, False)
 
     def _depths_of(deltas_f):
         return _depths_now(skel, pose, rest_world, deltas_f, surfaces)[0]
 
+    def _blend_to_prev(cand, prev, accepts):
+        # Last resort (PHY8, replaces the unclamped scale-to-rest jump):
+        # blend the clamped candidate toward the previous final frame
+        # (which cleared depth) by decreasing slerp fractions. The
+        # result's step from prev is a fraction of an already-clamped
+        # step, so it can never jump; t=0 (prev itself) always clears
+        # unless the rest pose itself fails the surface definitions.
+        rp = {b: _r2m(prev[b]) for b in bones}
+        rc = {b: _r2m(cand[b]) for b in bones}
+        last = None
+        for t in (1.0, 0.85, 0.7, 0.55, 0.4, 0.25, 0.1, 0.0):
+            trial = {b: _mtrv(_slerp(rp[b], rc[b], t)) for b in bones}
+            d_try = _depths_of(trial)
+            last = (trial, d_try)
+            if accepts(d_try):
+                return last
+        return last
+
     prev = {b: flat[b][0].copy() for b in bones}
+    prev_step = {b: np.zeros(3) for b in bones}
     for f in range(1, frames - 1):
         deltas = {b: flat[b][f].copy() for b in bones}
-        clamped, was_clamped = _clamp_to_prev(deltas, prev)
+        clamped, was_clamped = _clamp_to_prev(deltas, prev, prev_step)
         if was_clamped:
             deltas = clamped
             corrected_frames.add(f)
@@ -634,7 +1000,7 @@ def correct_tracks(
                         trial = dict(deltas)
                         for b in cand:
                             trial[b] = deltas[b] * s_try
-                        trial_c, _ch = _clamp_to_prev(trial, prev)
+                        trial_c, _ch = _clamp_to_prev(trial, prev, prev_step)
                         d_try = _depths_of(trial_c)
                         if _accepts(d_try):
                             return trial_c, d_try
@@ -665,36 +1031,67 @@ def correct_tracks(
                         if accepted is not None:
                             break
                 if accepted is None:
-                    # Last resort (depth wins over step): whole-frame scale
-                    # toward rest, unclamped.
-                    s_all = _required_scale(
-                        skel, pose, rest_world, deltas, side, surfaces, list(deltas.keys()))
-                    trial = {b: deltas[b] * (0.0 if s_all is None else s_all) for b in bones}
-                    accepted = (trial, _depths_of(trial))
+                    # Last resort: blend toward the previous final frame
+                    # (step-safe by construction; see _blend_to_prev).
+                    accepted = _blend_to_prev(deltas, prev, _accepts)
                 deltas, depths = accepted
                 corrected_frames.add(f)
             # Depth safety: a trial for one side can regress the other via
-            # shared spine scaling. If anything still penetrates, take the
-            # first whole-frame scale that clears both sides (depth wins
-            # over step at this last resort; rest clears by construction).
+            # shared spine scaling. If anything still penetrates, blend
+            # toward the previous final frame until both sides clear
+            # (step-safe; the previous frame cleared by construction).
             if any(depths[side][0] > 0.0005 for side in ("L", "R")):
-                for s_try in (0.7, 0.55, 0.4, 0.25, 0.1, 0.0):
-                    trial = {b: deltas[b] * s_try for b in bones}
-                    d_try = _depths_of(trial)
-                    if all(d_try[side][0] <= 0.0005 for side in ("L", "R")):
-                        deltas, depths = trial, d_try
-                        corrected_frames.add(f)
-                        break
-                else:
-                    trial = {b: deltas[b] * 0.0 for b in bones}
-                    deltas, depths = trial, _depths_of(trial)
+                blended = _blend_to_prev(
+                    deltas, prev,
+                    lambda d_try: all(d_try[s][0] <= 0.0005 for s in ("L", "R")))
+                if blended is not None:
+                    deltas, depths = blended
                     corrected_frames.add(f)
         # Always record the post-repair depths (a clamped-but-clear frame
         # previously kept its stale pre-clamp entry in `final`).
         final[f] = depths
         for b in bones:
             flat[b][f] = deltas[b]
+        prev_step = {b: _step_vec(flat[b][f], flat[b][f - 1]) for b in bones}
         prev = {b: flat[b][f].copy() for b in bones}
+    # Smoothness enforcement (PHY8): if any step or step-change still
+    # exceeds the bars -- including the steps into the exact-rest last
+    # frame and out of frame 0, which the sequential pass cannot see --
+    # spread the correction over a window of frames with alternating
+    # forward/backward clamps, then re-check depth. If the smoothed
+    # trajectory penetrates, walk forward blending penetrating frames
+    # toward their (repaired) predecessor -- depth-safe and step-safe,
+    # at the cost of a few frames of lag.
+    for _attempt in range(3):
+        if _steps_ok(flat, bones):
+            break
+        flat = _clamp_trajectory(flat, bones)
+        final = [depths_at(f, flat) for f in range(frames)]
+        if all(max(d[0] for d in fd.values()) <= 0.0005 for fd in final):
+            corrected_frames.update(range(frames))
+            continue
+        prev_d = {b: flat[b][0].copy() for b in bones}
+        for f in range(1, frames):
+            cand = {b: flat[b][f].copy() for b in bones}
+            d_now = _depths_of(cand)
+            if any(d_now[s][0] > 0.0005 for s in ("L", "R")):
+                cand, d_now = _blend_to_prev(
+                    cand, prev_d,
+                    lambda d_try: all(d_try[s][0] <= 0.0005 for s in ("L", "R")))
+                for b in bones:
+                    flat[b][f] = cand[b]
+                corrected_frames.add(f)
+            final[f] = d_now
+            prev_d = {b: flat[b][f].copy() for b in bones}
+        final[0] = depths_at(0, flat)
+    # Final wrist-limit enforcement (95 deg) on the output tracks.
+    wrist_lim = np.radians(95.0)
+    for b in bones:
+        if b.startswith("wrist."):
+            norms = np.linalg.norm(flat[b], axis=1)
+            over = norms > wrist_lim
+            if np.any(over):
+                flat[b][over] *= (wrist_lim / np.maximum(norms[over], 1e-12))[:, None]
     worst_after = max(
         (max(d[0] for d in frame_depths.values()) for frame_depths in final), default=0.0
     )

@@ -25,7 +25,7 @@ import numpy as np
 
 from rig import (
     RestingPose, Skeleton, axis_angle_mat, mat_to_rotvec, mats_to_rotvecs_batch,
-    rotation_from_to, rotvec_to_mat, slerp_mat,
+    rotation_from_to, rotvec_to_mat, rotvecs_to_mats_batch, slerp_mat,
 )
 
 FPS = 30.0
@@ -247,31 +247,63 @@ def _max_step_fast(arr: np.ndarray) -> float:
 
 def limit_steps(tracks: dict[str, list[float]], max_deg: float = MAX_STEP_DEG) -> dict[str, list[float]]:
     """Rate-limit one-frame local-delta steps (deg) by slerping toward the
-    previous frame; frame 0 and the last frame stay exactly zero."""
+    previous frame; frame 0 and the last frame stay exactly zero.
+
+    PHY8: the clamp is also step-change-aware -- a step may exceed the
+    previous frame's step by at most 2.5 deg (internal margin under the
+    3 deg bar), so the first step out of exact rest is at most 2.5 deg
+    and corrections ramp over several frames instead of one."""
     if not tracks:
         return tracks
     frames = len(next(iter(tracks.values()))) // 3
     if frames < 3:
         return tracks
     limit = np.radians(max_deg)
+    accel = np.radians(2.5)
     out = {}
     for bone, vals in tracks.items():
         arr = np.asarray(vals, float).reshape(frames, 3)
-        if _max_step_fast(arr) <= limit:
+        # Quick check: max step and max step-change (vector), batched.
+        def _steps_ok(a):
+            if len(a) < 2:
+                return True
+            mats = rotvecs_to_mats_batch(a)
+            rel = mats[1:] @ np.transpose(mats[:-1], (0, 2, 1))
+            steps = mats_to_rotvecs_batch(rel)
+            degs = np.degrees(np.linalg.norm(steps, axis=1))
+            if len(degs) and float(np.max(degs)) > max_deg:
+                return False
+            if len(steps) > 1:
+                chg = np.degrees(np.linalg.norm(steps[1:] - steps[:-1], axis=1))
+                if float(np.max(chg)) > 2.5:
+                    return False
+            return True
+        if _steps_ok(arr):
             out[bone] = vals
             continue
         rots = [rotvec_to_mat(rv) for rv in arr]
         fixed = [np.eye(3)]
+        prev_step = np.zeros(3)
         for i in range(1, frames):
             prev = fixed[-1]
             cur = rots[i]
-            step = float(np.linalg.norm(mat_to_rotvec(cur @ prev.T)))
             if i == frames - 1:
                 fixed.append(np.eye(3))
-            elif step > limit and step > 1e-12:
-                fixed.append(slerp_mat(prev, cur, limit / step))
-            else:
-                fixed.append(cur)
+                continue
+            v = mat_to_rotvec(cur @ prev.T)
+            allowed = min(limit, float(np.linalg.norm(prev_step)) + accel)
+            vn = float(np.linalg.norm(v))
+            if vn > allowed and vn > 1e-12:
+                v = v * (allowed / vn)
+            diff = v - prev_step
+            dn = float(np.linalg.norm(diff))
+            if dn > accel and dn > 1e-12:
+                v = prev_step + diff * (accel / dn)
+            vn = float(np.linalg.norm(v))
+            if vn > allowed and vn > 1e-12:
+                v = v * (allowed / vn)
+            fixed.append(rotvec_to_mat(v) @ prev)
+            prev_step = v
         arr2 = np.stack([mat_to_rotvec(r) for r in fixed])
         arr2[-1] = 0.0
         out[bone] = [round(float(v), 4) + 0.0 for v in arr2.reshape(-1)]

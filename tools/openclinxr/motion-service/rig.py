@@ -412,7 +412,16 @@ def fk_with_deltas(
     if skel._all_unit_scale:
         # Fast path (all our GLBs and test rigs): 3x3 rotation + position
         # propagation instead of building a 4x4 local matrix per node.
+        # Delta rotation matrices for all delta bones are built in one
+        # batched Rodrigues call (PHY8 speed: this runs per FK frame).
         root_idx = skel.name2idx.get(pose.root_name)
+        delta_mats: dict[str, np.ndarray] = {}
+        if len(deltas) > 1:
+            dn = [n for n in deltas if n in skel.name2idx]
+            if dn:
+                batch = rotvecs_to_mats_batch(
+                    np.stack([np.asarray(deltas[n], float) for n in dn]))
+                delta_mats = {n: batch[i] for i, n in enumerate(dn)}
         current3: dict[int, tuple[np.ndarray, np.ndarray]] = {}
         out3: dict[str, tuple[np.ndarray, np.ndarray]] = {}
         for i in order:
@@ -426,7 +435,9 @@ def fk_with_deltas(
             else:
                 rp = np.eye(3)
                 pp = np.zeros(3)
-            if name in deltas:
+            if name in delta_mats:
+                rw = rp @ (rest_local[i] @ delta_mats[name])
+            elif name in deltas:
                 rw = rp @ (rest_local[i] @ rotvec_to_mat(deltas[name]))
             else:
                 rw = rp @ rest_local[i]

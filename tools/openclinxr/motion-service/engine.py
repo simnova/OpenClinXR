@@ -1,6 +1,6 @@
 """Generation engine: cache, kind dispatch, retarget + collision pipeline.
 
-Generation is serialised by queue.JobQueue (one job at a time, replacement
+Generation is serialised by job_queue.JobQueue (one job at a time, replacement
 per person, caller deadline -> "late" or a fallback clip; a bad request is
 answered with an error and the queue lives on). Successful results are
 cached (bounded LRU; the same key returns the same tracks with the real,
@@ -28,8 +28,10 @@ import keyposes as keyposes_mod
 import movements as movements_mod
 import retarget as retarget_mod
 from generators import KimodoGenerator, StubGenerator, clamp_steps  # noqa: F401
-from queue import Job, JobQueue  # noqa: F401
-from rig import RestingPose, Skeleton, fk_all
+from job_queue import Job, JobQueue  # noqa: F401 (job_queue, not queue: this
+# folder sits first on sys.path, so a module named `queue` would shadow the
+# stdlib module for any library importing it -- PHY8 item 6)
+from rig import RestingPose, Skeleton, fk_all, fk_with_deltas
 
 FPS = 30.0
 
@@ -47,6 +49,54 @@ def _target_from_request(request: dict):
     if request.get("target_direction") is not None:
         return "direction", request["target_direction"]
     return None, None
+
+
+def _point_aim(skel, pose, rest_world, tracks, frames, tkind, tval, duration=3.0):
+    """Index-finger aim at the peak frame of the FINAL tracks (PHY8):
+    angle between the index chord (wrist -> finger2-3) and the target
+    direction from the wrist at that frame. `remainingAngleDeg` is
+    that angle: 0-ish when the aim was reached, the un-reached
+    remainder when the arm's direction limits fell short."""
+    import numpy as np
+
+    tip = next((n for n in ("finger2-3.R", "finger2-2.R", "finger2-1.R", "finger3-3.R")
+                if n in skel.name2idx), None)
+    if tip is None or "wrist.R" not in skel.name2idx or not frames:
+        return None
+    rest_wrist = rest_world[skel.name2idx["wrist.R"]][:3, 3]
+    rest_shoulder = rest_world[skel.name2idx["upperarm01.R"]][:3, 3] \
+        if "upperarm01.R" in skel.name2idx else rest_wrist
+    if tkind == "direction":
+        tdir = np.asarray(tval, float)
+        tdir = tdir / max(float(np.linalg.norm(tdir)), 1e-12)
+    else:
+        tv = np.asarray(tval, float)
+        tdir = tv - rest_shoulder
+        tdir = tdir / max(float(np.linalg.norm(tdir)), 1e-12)
+    tracked = {"wrist.R", tip}
+    # Peak = middle of the pointing hold plateau (calculated.py
+    # _point_env: rise ends at 30% of the clip, hold lasts ~0.6 s).
+    hold_end = min(0.75, 0.30 + 0.6 / max(float(duration), 0.1))
+    best_f = int(round(0.5 * (0.30 + hold_end) * (frames - 1)))
+    best_f = min(max(best_f, 0), frames - 1)
+    d = {b: np.array(v[best_f * 3:best_f * 3 + 3], float) for b, v in tracks.items()}
+    got = fk_with_deltas(skel, pose, rest_world, d, tracked)
+    wr, tp = got["wrist.R"][1], got[tip][1]
+    idx_dir = tp - wr
+    idx_dir = idx_dir / max(float(np.linalg.norm(idx_dir)), 1e-12)
+    if tkind == "direction":
+        want = tdir
+    else:
+        want = np.asarray(tval, float) - wr
+        want = want / max(float(np.linalg.norm(want)), 1e-12)
+    ang = float(np.degrees(np.arccos(np.clip(float(idx_dir @ want), -1.0, 1.0))))
+    return {
+        "peakFrame": int(best_f),
+        "indexAngleDeg": round(ang, 2),
+        "remainingAngleDeg": round(ang, 2),
+        "reachable": bool(ang <= 5.0),
+        "targetKind": tkind,
+    }
 
 
 class MotionEngine:
@@ -109,6 +159,12 @@ class MotionEngine:
         posture = resolved["posture"]
         kind = resolved["kind"]
         _tkind, target_val = _target_from_request(request)
+        if resolved.get("needs_target") and target_val is None:
+            # PHY8: point-at-monitor with no caller target is an error;
+            # there is no default target to aim at.
+            raise ValueError(
+                "point-at-monitor requires target_point (or target_direction) "
+                "from the caller; there is no default target")
         rig_fp = _fingerprint(request.get("rig") or {})
         rest_fp = _fingerprint(request.get("resting_pose") or {})
         key = json.dumps(
@@ -146,15 +202,18 @@ class MotionEngine:
         t_gen0 = time.perf_counter()
         if kind == "calculated":
             tracks, frames = calculated_mod.build_tracks(
-                resolved["movement_id"], skel, pose, rest_world, posture, duration, seed
+                resolved["movement_id"], skel, pose, rest_world, posture, duration, seed,
+                target_point=target_val if _tkind == "point" else None,
+                target_direction=target_val if _tkind == "direction" else None,
             )
             gen_ms = round((time.perf_counter() - t_gen0) * 1000.0, 1)
         elif kind == "keyed":
             ctx = keyposes_mod.PersonContext(skel, pose, rest_world, posture)
             tkind, tval = _target_from_request(request)
             if resolved["needs_target"] and tval is None:
-                tval = keyposes_mod.default_target_point(ctx, posture).tolist()
-                tkind = "point"
+                raise ValueError(
+                    "point-at-monitor requires target_point (or target_direction) "
+                    "from the caller; there is no default target")
             specs = keyposes_mod.peak_specs(
                 resolved["movement_id"], ctx, seed,
                 target_point=tval if tkind == "point" else None,
@@ -193,6 +252,10 @@ class MotionEngine:
             tracks, collision_report = collision_mod.correct_tracks(
                 skel, pose, rest_world, tracks, set(allowed), surfaces
             )
+        point_aim = None
+        if resolved["movement_id"] == "point-at-monitor" and target_val is not None:
+            point_aim = _point_aim(skel, pose, rest_world, tracks, frames, _tkind, target_val,
+                                   duration=duration)
         result = {
             "ok": True,
             "status": "done",
@@ -221,6 +284,8 @@ class MotionEngine:
                 "tracks are rotvec xyz per bone, flattened frame-major"
             ),
         }
+        if point_aim is not None:
+            result["pointAim"] = point_aim
         if constraints_info:
             result["keyposes"] = constraints_info
         pipe_last = getattr(self.generator, "last_pipeline", None)

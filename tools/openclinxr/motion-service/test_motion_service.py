@@ -188,11 +188,12 @@ class MovementListTest(unittest.TestCase):
         calc = {m["id"] for m in movs if m["kind"] == "calculated"}
         self.assertEqual(
             keyed,
-            {"raise-right-arm", "raise-left-arm", "raise-both-arms", "wave",
-             "point-at-monitor", "lean-forward"},
+            {"raise-right-arm", "raise-left-arm", "raise-both-arms", "wave"},
         )
+        # PHY8: lean-forward and point-at-monitor became calculated.
         self.assertEqual(
-            calc, {"turn-head", "turn-head-left", "turn-head-right", "shrug", "deep-breath"}
+            calc, {"turn-head", "turn-head-left", "turn-head-right", "shrug",
+                   "deep-breath", "lean-forward", "point-at-monitor"}
         )
         for mov in movs:
             lowered = " ".join(movements.prompt_sentence(mov, "seated").lower().split())
@@ -242,6 +243,19 @@ class MovementListTest(unittest.TestCase):
             self.assertFalse(forbidden & set(got["allowed_bones"]), posture)
             self.assertIn("wrist.R", got["allowed_bones"])
             self.assertIn("head", got["allowed_bones"])
+        # PHY8: check the OUTPUT tracks of a free sentence, not just the
+        # allow-list returned by resolve().
+        eng = MotionEngine(StubGenerator())
+        res = eng.generate(extended_request(
+            prompt="scratch your knee and hop", posture="seated"))
+        self.assertTrue(res["ok"], res)
+        allowed = set(movements.FREE_ALLOWED_BONES)
+        self.assertLessEqual(set(res["tracks"]), allowed)
+        self.assertNotIn("spine01", res["tracks"])
+        for bone in res["tracks"]:
+            self.assertNotIn("upperleg", bone)
+            self.assertNotIn("foot", bone)
+            self.assertNotIn("pelvis", bone)
 
 
 class EngineTest(unittest.TestCase):
@@ -292,23 +306,46 @@ class EngineTest(unittest.TestCase):
                 got = fk_with_deltas(skel, pose, world, d, {name})
                 best = max(best, got[name][1][1])
             rises[side] = best - rest
-        self.assertGreater(rises["R"], 0.05)
+        self.assertGreaterEqual(rises["R"], 0.25)
         self.assertLess(rises["L"], 0.01)
 
     def test_steps_are_clamped_to_8_to_40(self):
-        eng = MotionEngine(StubGenerator())
+        # PHY8: read the steps from what the GENERATOR received, not
+        # only from the JSON field (the stub used to ignore steps).
+        seen = []
+
+        class RecordingStub(StubGenerator):
+            def generate(self, prompt, duration, seed, steps, constraints=None):
+                seen.append(steps)
+                return super().generate(prompt, duration, seed, steps,
+                                        constraints=constraints)
+
+        eng = MotionEngine(RecordingStub())
         hi = eng.generate(synthetic_request(seed=31, steps=999))
         self.assertEqual(hi["steps"], 40)
+        self.assertEqual(seen[-1], 40)
         lo = eng.generate(synthetic_request(seed=32, steps=1))
         self.assertEqual(lo["steps"], 8)
+        self.assertEqual(seen[-1], 8)
 
     def test_cached_answer_reports_real_time(self):
+        # PHY8: compare the reported cached time with a MEASURED time
+        # (wall clock around repeated cache hits), not merely != 0.5:
+        # a hard-coded 0 or 1 would fail these bounds.
         eng = MotionEngine(StubGenerator())
-        r1 = eng.generate(synthetic_request(seed=41))
-        r2 = eng.generate(synthetic_request(seed=41))
+        eng.generate(synthetic_request(seed=41))
+        reps = 200
+        reported_vals = []
+        t0 = time.perf_counter()
+        for _ in range(reps):
+            r2 = eng.generate(synthetic_request(seed=41))
+            reported_vals.append(float(r2["elapsedMs"]))
+        measured_avg = (time.perf_counter() - t0) * 1000.0 / reps
         self.assertTrue(r2["cached"])
-        self.assertNotEqual(r2["elapsedMs"], 0.5)  # PHY5 hard-coded 0.5 ms
-        self.assertLess(r2["elapsedMs"], r1["elapsedMs"] + 50.0)
+        reported = float(np.median(reported_vals))
+        self.assertGreater(reported, 0.0)
+        self.assertLessEqual(reported, measured_avg * 3.0 + 0.02)
+        self.assertGreaterEqual(reported, measured_avg * 0.3)
 
 
 class CalculatedTest(unittest.TestCase):
@@ -388,8 +425,27 @@ class BatchMathTest(unittest.TestCase):
             # Rotation-equal (rotvec sign/2pi equivalence allowed near pi).
             np.testing.assert_allclose(rotvec_to_mat(back[i]), mats[i], atol=1e-10)
             np.testing.assert_allclose(
-                rotvec_to_mat(back[i]), rotvec_to_mat(mat_to_rotvec(mats[i])), atol=1e-10
-            )
+                rotvec_to_mat(back[i]), rotvec_to_mat(mat_to_rotvec(mats[i])), atol=1e-10)
+
+    def test_batch_rotvec_conversions_match_scipy(self):
+        # PHY8: check against scipy (in tools/spine/python-requirements),
+        # not only against our own scalar path.
+        from scipy.spatial.transform import Rotation
+        from rig import mat_to_q, mats_to_rotvecs_batch, rotvecs_to_mats_batch
+
+        rng = np.random.default_rng(7)
+        rvs = rng.normal(size=(48, 3))
+        rvs = rvs / np.linalg.norm(rvs, axis=1, keepdims=True) * rng.uniform(0, 3.1, (48, 1))
+        ours = rotvecs_to_mats_batch(rvs)
+        theirs = Rotation.from_rotvec(rvs).as_matrix()
+        np.testing.assert_allclose(ours, theirs, atol=1e-12)
+        back = mats_to_rotvecs_batch(theirs)
+        np.testing.assert_allclose(Rotation.from_rotvec(back).as_matrix(), theirs, atol=1e-10)
+        # scalar mat_to_q against scipy quaternions (sign-canonicalised)
+        for i in range(0, 48, 7):
+            q_ours = mat_to_q(theirs[i])
+            q_theirs = Rotation.from_matrix(theirs[i]).as_quat()  # xyzw
+            self.assertAlmostEqual(abs(float(q_ours @ q_theirs)), 1.0, places=9)
 
 
 class CollisionTest(unittest.TestCase):
@@ -412,9 +468,12 @@ class CollisionTest(unittest.TestCase):
         for f in range(frames):
             d = {b: np.array(v[f * 3: f * 3 + 3]) for b, v in fixed.items()}
             got = fk_with_deltas(skel, pose, world, d, {"wrist.R", "finger3-1.R"})
-            for _name, (_rot, pos) in got.items():
-                depth, _n, _s = collision.worst_depth(pos, surfaces)
-                self.assertLessEqual(depth, 0.0005)
+            # Side-aware depths (hand_depths respects the side-restricted
+            # other-arm surfaces; worst_depth over all surfaces would
+            # measure the right hand against the LEFT arm segments).
+            positions = {n: got[n][1] for n in got}
+            depths = collision.hand_depths(positions, surfaces)
+            self.assertLessEqual(depths["R"][0], 0.0005)
 
     def test_trunk_carried_hand_is_corrected_via_spine(self):
         skel = synthetic_skeleton()
@@ -458,6 +517,29 @@ class CollisionTest(unittest.TestCase):
         _fixed, report = collision.correct_tracks(skel, pose, world, tracks, allowed, surfaces)
         self.assertGreater(report["worst_depth_before_mm"], 5.0)
         self.assertLessEqual(report["worst_depth_after_mm"], 0.5)
+        # PHY8: the chest must REALLY move in this test -- with the
+        # chest centre offset from its driver (spine03), a spine03
+        # delta displaces the chest surface centre by >5 cm (the old
+        # test allowed spine03 but never tracked it, so the chest
+        # stayed exactly still and proved nothing).
+        pose2_dict = synthetic_pose()
+        pose2_dict["segments"] = pose2_dict["segments"] + [{
+            "name": "chest", "kind": "ellipsoid", "center": [0, 0.95, 0],
+            "axes": [[1, 0, 0], [0, 1, 0], [0, 0, 1]], "size": [0.72, 0.72, 0.24],
+        }]
+        pose2 = RestingPose.load(pose2_dict)
+        surfaces2 = collision.build_surfaces(skel, pose2, world, "seated", allowed)
+        got = fk_with_deltas(skel, pose2, world,
+                             {"spine03": np.array([0.9, 0.0, 0.0])},
+                             collision._tracked(skel, surfaces2))
+        moved = collision._moved_surfaces(surfaces2, got, world, skel,
+                                          {"spine03"})
+        rest_chest = next(s for s in surfaces2 if s["name"] == "chest")
+        moved_chest = next(s for s in moved if s["name"] == "chest")
+        disp = float(np.linalg.norm(
+            np.asarray(moved_chest["seg"]["center"], float)
+            - np.asarray(rest_chest["seg"]["center"], float)))
+        self.assertGreater(disp, 0.05)
 
     def test_pad_plane_depth_uses_y_not_x(self):
         # Regression: the vectorised depth matrix once used points[:, :1]

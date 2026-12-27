@@ -173,15 +173,62 @@ def peak_specs(movement_id: str, ctx: PersonContext, seed: int,
         sides = {"raise-right-arm": ["R"], "raise-left-arm": ["L"],
                  "raise-both-arms": ["L", "R"]}[movement_id]
         aims: dict = {}
+        peak_dirs = {}
         for s in sides:
-            aims.update(_arm_aims(s, _raise_dirs(ctx, s, rng)))
-        return [{"fraction": 0.40, "aims": aims}, {"fraction": 0.55, "aims": aims}]
+            peak_dirs[s] = _raise_dirs(ctx, s, rng)
+            aims.update(_arm_aims(s, peak_dirs[s]))
+        specs = [{"fraction": 0.40, "aims": aims}, {"fraction": 0.55, "aims": aims}]
+        if movement_id == "raise-both-arms":
+            # PHY8: intermediate parallel keys on the way up and down.
+            # The peak dirs already point outward at shoulder width, but
+            # Kimodo's fill-in crossed the hands over the lap between
+            # rest and peak; intermediate keys interpolated from each
+            # side's resting segment direction toward its peak direction
+            # keep both arms rising in parallel at shoulder width.
+            from rig import mat_to_rotvec as _mtrv, rotvec_to_mat as _r2m
+            mid_specs = []
+            for frac, w in ((0.16, 0.20), (0.26, 0.45), (0.68, 0.45), (0.80, 0.20)):
+                iaims: dict = {}
+                for s in sides:
+                    tip = f"finger3-3.{s}" if f"finger3-3.{s}" in ctx.pos else f"finger3-1.{s}"
+                    rest_dirs = {
+                        "upper": _unit(ctx.pos[f"lowerarm01.{s}"] - ctx.pos[f"upperarm01.{s}"]),
+                        "fore": _unit(ctx.pos[f"wrist.{s}"] - ctx.pos[f"lowerarm01.{s}"]),
+                        "hand": (_unit(ctx.pos[tip] - ctx.pos[f"wrist.{s}"])
+                                 if tip in ctx.pos else _unit(ctx.pos[f"wrist.{s}"] - ctx.pos[f"lowerarm01.{s}"])),
+                    }
+                    idirs = {}
+                    for seg, rest_dir in rest_dirs.items():
+                        full_rotvec = _mtrv(rotation_from_to(rest_dir, peak_dirs[s][seg]))
+                        idirs[seg] = _r2m(full_rotvec * w) @ rest_dir
+                    iaims.update(_arm_aims(s, idirs))
+                mid_specs.append({"fraction": frac, "aims": iaims})
+            specs = mid_specs[:2] + specs + mid_specs[2:]
+        return specs
     if movement_id == "wave":
         base = _raise_dirs(ctx, "R", rng)
+        if ctx.posture == "lying":
+            # PHY8 lying wave: hand above the chest, forearm upright,
+            # swinging to the sides. The seated swing axis (facing, i.e.
+            # world-up when lying) is parallel to an upright forearm and
+            # produced almost no swing; lying swings about the torso
+            # axis (toward the head), which tilts the upright forearm
+            # toward +-side. Seated/standing wave is unchanged.
+            out = -ctx.side
+            def _elev(deg, out_amt, head_amt):
+                a = np.radians(deg)
+                return _unit(ctx.up * np.sin(a) + out * np.cos(a) * out_amt + ctx.torso * head_amt)
+            base = {"upper": _elev(58, 1.0, 0.05),
+                    "fore": _unit(ctx.up + out * 0.15),
+                    "hand": _unit(ctx.up + out * 0.15)}
+            swing_axis = ctx.torso
+            tilt = 28.0
+        else:
+            swing_axis = ctx.facing
+            tilt = 26.0
         specs = [{"fraction": 0.22, "aims": _arm_aims("R", base)}]
-        for frac, tilt_deg in ((0.36, 26.0), (0.50, -26.0), (0.64, 26.0), (0.78, -26.0)):
-            # Swing the forearm/hand sideways about the facing axis.
-            rot = axis_angle_mat(ctx.facing, np.radians(tilt_deg))
+        for frac, tilt_deg in ((0.36, tilt), (0.50, -tilt), (0.64, tilt), (0.78, -tilt)):
+            rot = axis_angle_mat(swing_axis, np.radians(tilt_deg))
             dirs = {"upper": base["upper"],
                     "fore": rot @ base["fore"], "hand": rot @ base["hand"]}
             specs.append({"fraction": frac, "aims": _arm_aims("R", dirs)})
@@ -192,28 +239,18 @@ def peak_specs(movement_id: str, ctx: PersonContext, seed: int,
             tdir = _unit(np.asarray(target_direction, float))
         elif target_point is not None:
             tdir = _unit(np.asarray(target_point, float) - shoulder)
-        elif ctx.posture == "lying":
-            # Up and out to the right, slightly toward the head end: a
-            # bedside monitor at the head-end side of the stretcher. (A
-            # strongly head-ward target forces a ~120 deg forearm swing
-            # through the thigh/pad, measured: collision then destroys
-            # the pointing direction at the plateau frames.)
-            tdir = _unit(ctx.up * 0.85 + ctx.torso * 0.20 - ctx.side * 0.45)
         else:
-            tdir = _unit(ctx.facing * 0.85 - ctx.side * 0.40 + ctx.up * 0.30)
+            # PHY8: no default target. Pointing without a caller target
+            # is an error, never a silently invented monitor position.
+            raise ValueError(
+                "point-at-monitor requires target_point (or target_direction) "
+                "from the caller; there is no default target")
         aims = _arm_aims("R", _point_dirs(ctx, tdir))
         return [{"fraction": f, "aims": aims} for f in (0.35, 0.45, 0.55, 0.65)]
     if movement_id == "lean-forward":
         aims = _lean_aims(ctx, rng)
         return [{"fraction": f, "aims": aims} for f in (0.38, 0.52, 0.66)]
     raise ValueError(f"no keyed peak for movement {movement_id!r}")
-
-
-def default_target_point(ctx: PersonContext, posture: str) -> np.ndarray:
-    shoulder = ctx.pos["upperarm01.R"]
-    if posture == "lying":
-        return shoulder + ctx.up * 0.85 + ctx.torso * 0.20 - ctx.side * 0.45
-    return shoulder + ctx.facing * 0.85 - ctx.side * 0.40 + ctx.up * 0.30
 
 
 def _depths(parents) -> list[int]:
