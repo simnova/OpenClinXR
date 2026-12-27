@@ -185,7 +185,7 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
       // routed path detects after routing, as before.
       const scenarioBefore = sessionRuntime.scenario;
       const preActor = actorId.length > 0
-        ? scenarioBefore.actors.find((candidate) => candidate.actorId === actorId)
+        ? scenarioBefore?.actors?.find((candidate) => candidate.actorId === actorId)
         : undefined;
       const preDetection = actorId.length > 0
         ? detectExamRequest(learnerUtterance, {
