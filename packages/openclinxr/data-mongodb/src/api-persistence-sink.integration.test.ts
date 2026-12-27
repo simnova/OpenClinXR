@@ -3,10 +3,15 @@ import { createApiApp } from "@openclinxr/api";
 import { authoredContentIdentity } from "@openclinxr/domain";
 import { createEdChestPainLocalLearnerRuntimeAssetBundle } from "@openclinxr/asset-registry/runtime-bundles";
 import { adminGraphqlDocumentByOperationName } from "@openclinxr/graphql/documents";
-import { pediatricAsthmaScenario } from "@openclinxr/scenario-fixtures/pediatric-asthma";
+import { scenarioBank } from "@openclinxr/scenario-fixtures/scenario-bank";
 import type { AsyncDurableMultiActorSessionStore } from "@openclinxr/session-state";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createMongoApiPersistenceSink } from "./index.js";
+
+/** An adult draft case: a child case is refused approval until it passes the child-safety rules. */
+const ADULT_DRAFT_ID = "telehealth_diabetes_health_literacy_v1";
+const adultDraftScenario = scenarioBank.find((scenario) => scenario.scenarioId === ADULT_DRAFT_ID);
+if (adultDraftScenario === undefined) throw new Error(`${ADULT_DRAFT_ID} is missing from the scenario bank`);
 
 async function json(response: Response): Promise<unknown> {
   return response.json() as Promise<unknown>;
@@ -34,7 +39,7 @@ describe("Mongo-backed API persistence sink", () => {
     const scenarioReviewDecisionsDocument = adminGraphqlDocumentByOperationName("ScenarioReviewDecisions");
     const scenarioDetailDocument = adminGraphqlDocumentByOperationName("ScenarioDetail");
     const app = createApiApp(undefined, sink);
-    const currentAuthoredContentIdentity = authoredContentIdentity(pediatricAsthmaScenario);
+    const currentAuthoredContentIdentity = authoredContentIdentity(adultDraftScenario);
     const reviewResponse = await app.request("/admin/graphql", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -43,15 +48,15 @@ describe("Mongo-backed API persistence sink", () => {
         operationName: "SubmitScenarioReview",
         variables: {
           input: {
-            scenarioId: "peds_asthma_parent_anxiety_v1",
+            scenarioId: ADULT_DRAFT_ID,
             version: 1,
             reviewerRole: "clinical",
-            reviewerId: "pediatrician_001",
+            reviewerId: "clinician_001",
             decision: "APPROVED",
             comments: "Clinical objectives are plausible for local formative review.",
             evidenceRefs: [
               `authoredContentIdentity:${currentAuthoredContentIdentity}`,
-              "evidence:peds:clinical:mongo-restart",
+              "evidence:telehealth:clinical:mongo-restart",
             ],
           },
         },
@@ -62,7 +67,7 @@ describe("Mongo-backed API persistence sink", () => {
     await expect(json(reviewResponse)).resolves.toMatchObject({
       data: {
         submitScenarioReview: {
-          scenarioId: "peds_asthma_parent_anxiety_v1",
+          scenarioId: ADULT_DRAFT_ID,
           review: { clinical: "approved" },
         },
       },
@@ -77,7 +82,7 @@ describe("Mongo-backed API persistence sink", () => {
       body: JSON.stringify({
         query: scenarioDetailDocument.source,
         operationName: "ScenarioDetail",
-        variables: { scenarioId: "peds_asthma_parent_anxiety_v1", version: 1 },
+        variables: { scenarioId: ADULT_DRAFT_ID, version: 1 },
       }),
     });
     const restartedDetail = await json(restartedDetailResponse) as {
@@ -95,7 +100,7 @@ describe("Mongo-backed API persistence sink", () => {
     expect(restartedDetailResponse.status).toBe(200);
     expect(restartedDetail.errors).toBeUndefined();
     expect(restartedDetail.data?.scenario).toMatchObject({
-      scenarioId: "peds_asthma_parent_anxiety_v1",
+      scenarioId: ADULT_DRAFT_ID,
       status: "READY_FOR_REVIEW",
       review: {
         clinical: "approved",
@@ -112,7 +117,7 @@ describe("Mongo-backed API persistence sink", () => {
       body: JSON.stringify({
         query: scenarioReviewDecisionsDocument.source,
         operationName: "ScenarioReviewDecisions",
-        variables: { scenarioId: "peds_asthma_parent_anxiety_v1", version: 1 },
+        variables: { scenarioId: ADULT_DRAFT_ID, version: 1 },
       }),
     });
     const restartedDecisions = await json(restartedDecisionsResponse) as {
@@ -132,13 +137,13 @@ describe("Mongo-backed API persistence sink", () => {
     expect(restartedDecisions.errors).toBeUndefined();
     expect(restartedDecisions.data?.scenarioReviewDecisions).toEqual([
       expect.objectContaining({
-        scenarioId: "peds_asthma_parent_anxiety_v1",
+        scenarioId: ADULT_DRAFT_ID,
         reviewerRole: "clinical",
-        reviewerId: "pediatrician_001",
+        reviewerId: "clinician_001",
         decision: "approved",
         evidenceRefs: [
           `authoredContentIdentity:${currentAuthoredContentIdentity}`,
-          "evidence:peds:clinical:mongo-restart",
+          "evidence:telehealth:clinical:mongo-restart",
         ],
       }),
     ]);
@@ -255,11 +260,11 @@ describe("Mongo-backed API persistence sink", () => {
 
     const caseId = "u8_mongo_approval_survives_v1";
     const authored = {
-      ...pediatricAsthmaScenario,
+      ...adultDraftScenario,
       scenarioId: caseId,
       status: "draft" as const,
       review: { clinical: "draft" as const, psychometric: "draft" as const, legal: "draft" as const, simulationQa: "draft" as const },
-      governance: { ...pediatricAsthmaScenario.governance, validationStage: "stage_0_synthetic_draft" as const },
+      governance: { ...adultDraftScenario.governance, validationStage: "stage_0_synthetic_draft" as const },
     };
     const identity = authoredContentIdentity(authored);
 

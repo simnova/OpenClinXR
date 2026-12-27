@@ -128,6 +128,12 @@ describe("CH1 child safety at play time", () => {
     }
   });
 
+  it("a sensitive request said to nobody in particular is taken as about the child", async () => {
+    const body = await actorResponse({ learnerUtterance: "can I examine your breasts?" });
+    expect(body.childSafety?.message).toBe(CHILD_SENSITIVE_EXAM_MESSAGE);
+    expect(body.routedActorId).toBe("patient_maya_johnson_v1");
+  });
+
   it("a child asked to lean forward or shrug is refused with the reason, no clip starts", async () => {
     const lean = await actorResponse({
       actorId: "patient_maya_johnson_v1",
@@ -176,7 +182,9 @@ describe("CH1 child safety at play time", () => {
       }),
     });
     expect(response.status).toBe(201);
-    const body = (await response.json()) as { childSafety?: { message: string } };
+    const body = (await response.json()) as { childSafety?: { message: string }; tag?: string; eventType?: string };
     expect(body.childSafety?.message).toBe(CHILD_SENSITIVE_EXAM_MESSAGE);
+    expect(body.eventType).toBe("learner.utterance");
+    expect(body.tag).toBe("child_sensitive_exam_not_simulated");
   });
 });

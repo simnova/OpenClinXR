@@ -258,10 +258,11 @@ function filterGarmentChoices(
   tokens: string[],
   destKind: "upper" | "lower" | "shoe",
   actor: Record<string, unknown> | undefined,
+  scenario: Record<string, unknown>,
   deps: GarmentDraftDeps,
 ): string[] {
   const phenotype = (actor?.["phenotype"] as Record<string, unknown> | undefined) ?? {};
-  if (actor !== undefined && isChildActor(actor)) return [];
+  if (actor !== undefined && isChildActor(actor, scenario)) return [];
   const role = typeof actor?.["role"] === "string" ? (actor["role"] as string).toLowerCase() : "";
   const sex = sexOf(phenotype);
   const isStaff = STAFF_ROLES.has(role);
@@ -456,6 +457,7 @@ export function buildOpenItems(
           choices.filter((choice): choice is string => typeof choice === "string"),
           entry.garment,
           actor,
+          scenario,
           garmentDeps,
         );
         if (filtered.length === 0) {

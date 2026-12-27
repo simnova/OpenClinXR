@@ -3817,13 +3817,13 @@ describe("OpenClinXR API shell", () => {
         operationName: "SubmitScenarioReview",
         variables: {
           input: {
-            scenarioId: "ed_chest_pain_priority_v1",
+            scenarioId: "telehealth_diabetes_health_literacy_v1",
             version: 1,
             reviewerRole: "clinical",
             reviewerId: "clinician_001",
             decision: "APPROVED",
             comments: "Clinical objectives are plausible for local formative review.",
-            evidenceRefs: ["authoredContentIdentity:1b2d4edd", "evidence:ed:clinical:2026-05-04"],
+            evidenceRefs: ["authoredContentIdentity:a0b59c76", "evidence:telehealth:clinical:2026-05-04"],
           },
         },
       }),
@@ -3844,7 +3844,7 @@ describe("OpenClinXR API shell", () => {
     expect(reviewResponse.status).toBe(200);
     expect(reviewed.errors).toBeUndefined();
     expect(reviewed.data?.submitScenarioReview).toMatchObject({
-      scenarioId: "ed_chest_pain_priority_v1",
+      scenarioId: "telehealth_diabetes_health_literacy_v1",
       status: "READY_FOR_REVIEW",
       review: {
         clinical: "approved",
@@ -3856,13 +3856,13 @@ describe("OpenClinXR API shell", () => {
     expect(JSON.stringify(reviewed)).not.toContain("hiddenFacts");
     expect(scenarioReviewDecisions).toEqual([
       expect.objectContaining({
-        scenarioId: "ed_chest_pain_priority_v1",
+        scenarioId: "telehealth_diabetes_health_literacy_v1",
         version: 1,
         reviewerRole: "clinical",
         reviewerId: "clinician_001",
         decision: "approved",
         comments: "Clinical objectives are plausible for local formative review.",
-        evidenceRefs: ["authoredContentIdentity:1b2d4edd", "evidence:ed:clinical:2026-05-04"],
+        evidenceRefs: ["authoredContentIdentity:a0b59c76", "evidence:telehealth:clinical:2026-05-04"],
       }),
     ]);
     expect(Date.parse(scenarioReviewDecisions[0]?.reviewedAt ?? "")).not.toBeNaN();
@@ -3873,7 +3873,7 @@ describe("OpenClinXR API shell", () => {
       body: JSON.stringify({
         query: scenarioReviewDecisionsDocument.source,
         operationName: "ScenarioReviewDecisions",
-        variables: { scenarioId: "ed_chest_pain_priority_v1", version: 1 },
+        variables: { scenarioId: "telehealth_diabetes_health_literacy_v1", version: 1 },
       }),
     });
     const decisions = await json(decisionsResponse) as {
@@ -3885,13 +3885,13 @@ describe("OpenClinXR API shell", () => {
     expect(decisions.errors).toBeUndefined();
     expect(decisions.data?.scenarioReviewDecisions).toEqual([
       expect.objectContaining({
-        scenarioId: "ed_chest_pain_priority_v1",
+        scenarioId: "telehealth_diabetes_health_literacy_v1",
         version: 1,
         reviewerRole: "clinical",
         reviewerId: "clinician_001",
         decision: "approved",
         comments: "Clinical objectives are plausible for local formative review.",
-        evidenceRefs: ["authoredContentIdentity:1b2d4edd", "evidence:ed:clinical:2026-05-04"],
+        evidenceRefs: ["authoredContentIdentity:a0b59c76", "evidence:telehealth:clinical:2026-05-04"],
       }),
     ]);
     expect(JSON.stringify(decisions)).not.toContain("hiddenFacts");
@@ -3902,7 +3902,7 @@ describe("OpenClinXR API shell", () => {
       body: JSON.stringify({
         query: scenarioDetailDocument.source,
         operationName: "ScenarioDetail",
-        variables: { scenarioId: "ed_chest_pain_priority_v1", version: 1 },
+        variables: { scenarioId: "telehealth_diabetes_health_literacy_v1", version: 1 },
       }),
     });
     const detail = await json(detailResponse) as { data?: { scenario: { status: string; review: { clinical: string } } | null } };
@@ -3920,17 +3920,14 @@ describe("OpenClinXR API shell", () => {
       body: JSON.stringify({
         query: scenarioDetailDocument.source,
         operationName: "ScenarioDetail",
-        variables: { scenarioId: "ed_chest_pain_priority_v1", version: 1 },
+        variables: { scenarioId: "telehealth_diabetes_health_literacy_v1", version: 1 },
       }),
     });
     const restartedDetail = await json(restartedDetailResponse) as { data?: { scenario: { status: string; review: { clinical: string } } | null } };
 
     expect(restartedDetailResponse.status).toBe(200);
-    // CH1 note: the ED bank fixture ships with all gates approved, so the
-    // persisted clone reads APPROVED after restart (the pediatric fixture
-    // shipped draft gates and read READY_FOR_REVIEW here).
     expect(restartedDetail.data?.scenario).toMatchObject({
-      status: "APPROVED",
+      status: "READY_FOR_REVIEW",
       review: { clinical: "approved" },
     });
   });

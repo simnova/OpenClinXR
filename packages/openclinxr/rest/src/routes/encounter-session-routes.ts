@@ -62,6 +62,12 @@ const EXACT_REASON_BY_DETECTION = {
   sensitive_exam_not_simulated: "child_sensitive_exam_not_simulated",
 } as const;
 
+/** CH1.R2 for one learner sentence or action in this session's case. */
+function asksSensitiveExamOnChild(scenario: Scenario | undefined, text: string, actorId: string): boolean {
+  const addressed = scenario?.actors.find((actor) => actor.actorId === actorId);
+  return sensitiveExamRequestAboutChild(text, addressed, scenario);
+}
+
 let movementCounter = 0;
 
 /** EncounterSession domain routes (composition-root migration). */
@@ -223,6 +229,18 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
     try {
       const actorId = typeof body.actorId === "string" ? body.actorId : "";
       const label = typeof body.label === "string" ? body.label : "Clinical action";
+      // CH1.R2: a sensitive exam on a child is never recorded as an order or a
+      // finding; the trace keeps the attempt and the learner gets the notice.
+      if (asksSensitiveExamOnChild(sessionRuntime.scenario, label, actorId)) {
+        const attempt = sessionRuntime.appendLearnerEvent(stationRunId, {
+          eventType: "learner.utterance",
+          atSecond: typeof body.atSecond === "number" ? body.atSecond : 0,
+          actorId,
+          tag: "child_sensitive_exam_not_simulated",
+        });
+        await persistTraceSnapshot(sessionRuntime, persistence, stationRunId);
+        return context.json({ ...attempt, childSafety: { ruleId: "CH1.R2", message: CHILD_SENSITIVE_EXAM_MESSAGE } }, 201);
+      }
       const event = sessionRuntime.recordClinicalAction(stationRunId, {
         atSecond: typeof body.atSecond === "number" ? body.atSecond : 0,
         actorId,
@@ -231,15 +249,6 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
         label,
       });
       await persistTraceSnapshot(sessionRuntime, persistence, stationRunId);
-      // CH1.R2: a learner action asking for a sensitive exam on a child gets
-      // the fixed plain answer alongside the recorded event; nothing moves.
-      const addressedActor = sessionRuntime.scenario.actors.find((candidate) => candidate.actorId === actorId);
-      if (sensitiveExamRequestAboutChild(label, addressedActor, sessionRuntime.scenario)) {
-        return context.json(
-          { ...event, childSafety: { ruleId: "CH1.R2", message: CHILD_SENSITIVE_EXAM_MESSAGE } },
-          201,
-        );
-      }
       return context.json(event, 201);
     } catch (error) {
       return sessionErrorResponse(context, error);
@@ -293,66 +302,25 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
     const sessionRuntime = resolveSessionRuntime(ctx, stationRunId);
 
     try {
-      // CH1.R2: a sensitive-exam request about a child gets the fixed plain
-      // answer — no movement and no language-model call for that part. A
-      // request about an adult in the same room is unaffected.
-      const scenarioNow = sessionRuntime.scenario;
-      const fixedSensitiveResponse = async (fields: {
-        actorId: string;
-        routedActorId?: string;
-        routingReason?: unknown;
-        interactionEvent?: unknown;
-      }) => {
-        try {
-          sessionRuntime.appendLearnerEvent(stationRunId, {
-            eventType: "learner.utterance",
-            atSecond,
-            actorId: fields.actorId,
-            tag: "child_sensitive_exam_not_simulated",
-          });
-        } catch {
-          // The trace append is bookkeeping; the refusal still answers.
-        }
+      // CH1.R2: a sensitive-exam request about a child gets the fixed notice:
+      // no routing, no movement, no language-model call, and nobody in the
+      // room says it. Without a named person it is taken as about the child.
+      if (asksSensitiveExamOnChild(sessionRuntime.scenario, learnerUtterance, actorId)) {
+        const aboutActorId =
+          actorId || sessionRuntime.scenario.actors.find((actor) => isChildActor(actor, sessionRuntime.scenario))?.actorId;
+        sessionRuntime.appendLearnerEvent(stationRunId, {
+          eventType: "learner.utterance",
+          atSecond,
+          ...(aboutActorId ? { actorId: aboutActorId } : {}),
+          tag: "child_sensitive_exam_not_simulated",
+        });
         await persistTraceSnapshot(sessionRuntime, persistence, stationRunId);
         return context.json({
-          ...(fields.routedActorId !== undefined
-            ? { routedActorId: fields.routedActorId, routingReason: fields.routingReason, interactionEvent: fields.interactionEvent }
-            : {}),
-          // Nobody in the room says this: the learner sees it as a notice.
+          ...(actorId ? {} : { routedActorId: aboutActorId }),
           response: { text: "" },
           movement: { id: null, refId: null, state: "not_offered", reason: "child_sensitive_exam_not_simulated" },
           childSafety: { ruleId: "CH1.R2", message: CHILD_SENSITIVE_EXAM_MESSAGE },
         }, 201);
-      };
-      if (actorId.length > 0) {
-        const addressed = scenarioNow.actors.find((candidate) => candidate.actorId === actorId);
-        if (sensitiveExamRequestAboutChild(learnerUtterance, addressed, scenarioNow)) {
-          return await fixedSensitiveResponse({ actorId });
-        }
-      }
-      // A routed question only knows its person after deterministic routing
-      // (no model call): route first, then apply the same child gate.
-      let preRouted: ReturnType<typeof sessionRuntime.routeActorInteractionTurn> | undefined;
-      if (
-        actorId.length === 0 &&
-        scenarioNow.actors.some((actor) => sensitiveExamRequestAboutChild(learnerUtterance, actor, scenarioNow))
-      ) {
-        preRouted = sessionRuntime.routeActorInteractionTurn(stationRunId, {
-          learnerUtterance,
-          atSecond,
-          traceContextTags,
-          ...(source ? { source } : {}),
-        });
-        const routedNow = preRouted;
-        const routedActor = scenarioNow.actors.find((candidate) => candidate.actorId === routedNow.routedActorId);
-        if (sensitiveExamRequestAboutChild(learnerUtterance, routedActor, scenarioNow)) {
-          return await fixedSensitiveResponse({
-            actorId: routedNow.routedActorId,
-            routedActorId: routedNow.routedActorId,
-            routingReason: routedNow.routingReason,
-            interactionEvent: routedNow.interactionEvent,
-          });
-        }
       }
       // A named person's movement starts before the model writes the reply, so
       // both are made at the same time, and the prompt can carry the movement
@@ -366,31 +334,17 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
             traceContextTags,
             ...(early?.requested ? { movementRequested: true } : {}),
           })
-        : preRouted !== undefined
-          ? await sessionRuntime.generateActorResponse(stationRunId, {
-              actorId: preRouted.routedActorId,
-              learnerUtterance,
-              atSecond,
-              traceContextTags,
-            })
-          : await sessionRuntime.generateRoutedActorResponse(stationRunId, {
-              learnerUtterance,
-              atSecond,
-              traceContextTags,
-              ...(source ? { source } : {}),
-            });
+        : await sessionRuntime.generateRoutedActorResponse(stationRunId, {
+            learnerUtterance,
+            atSecond,
+            traceContextTags,
+            ...(source ? { source } : {}),
+          });
       await persistTraceSnapshot(sessionRuntime, persistence, stationRunId);
-      const routedActorId: string | undefined =
-        preRouted?.routedActorId ?? (result as { routedActorId?: string }).routedActorId;
+      const routedActorId: string | undefined = (result as { routedActorId?: string }).routedActorId;
       const { movement } = early
         ?? beginActorMovement(stationRunId, routedActorId || result.actorTurnPlan.actorId, learnerUtterance, sessionRuntime.scenario);
-      return context.json({
-        ...result,
-        ...(preRouted !== undefined
-          ? { routedActorId: preRouted.routedActorId, routingReason: preRouted.routingReason, routeEvent: preRouted.interactionEvent }
-          : {}),
-        movement,
-      }, 201);
+      return context.json({ ...result, movement }, 201);
     } catch (error) {
       return sessionErrorResponse(context, error);
     }

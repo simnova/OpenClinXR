@@ -104,3 +104,14 @@ validation list, in plain words. No new page.
   schema home for them is later authoring work, not this card.
 - Making child bodies, clothes, skin, hair or furniture, and changing
   `plan_from_case.py`, stay out of this card.
+
+## Limits known on 2026-12-27
+
+- The app records which review step was signed, not the reviewer's
+  specialty. CH1.R9 therefore checks that the case names a pediatrician
+  among its required reviewers; it cannot prove that a pediatrician signed.
+- A shipped (not saved) case is checked before a recipe build on age,
+  caregiver, clothes, own sources and weight only, because the recipe view
+  holds no objectives or reviewers. Approval checks every rule.
+- A sensitive request said to nobody in particular, or to an adult without
+  "you" or "your", is taken as about the child.

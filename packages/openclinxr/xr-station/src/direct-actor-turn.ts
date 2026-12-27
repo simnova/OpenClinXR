@@ -28,7 +28,7 @@ export interface DirectActorTurnDeps {
   /** Existing reply path (caption + speech). Runs in parallel with the movement fetch. */
   speak(input: { actorId: string; caption: string; response: unknown }): Promise<void> | void;
   /** Shows a plain notice from the API that nobody in the room says (child safety). */
-  notice?(text: string): void;
+  notice(text: string): void;
   /** Poll interval for a 202 pending movement. Default 500 ms. */
   movementPollIntervalMs?: number;
   /** Total polling budget for a pending movement. Default 6000 ms. */
@@ -128,7 +128,7 @@ export async function sendDirectActorUtterance(deps: DirectActorTurnDeps): Promi
   const childSafety = isRecord(response) ? response["childSafety"] : undefined;
   const notice = isRecord(childSafety) ? childSafety["message"] : undefined;
   if (typeof notice === "string" && notice !== "") {
-    deps.notice?.(notice);
+    deps.notice(notice);
     return { caption: undefined, movement: movementPromise };
   }
   if (caption !== undefined) await deps.speak({ actorId: deps.actorId, caption, response });

@@ -42,6 +42,7 @@ describe("sendDirectActorUtterance (PHY10/PHY12)", () => {
       actorId: "patient_test_v1",
       text: "can you raise your right arm?",
       atSecond: 12,
+      notice: () => undefined,
       speak: async ({ caption }) => {
         order.push(`speak:${caption}`);
       },
@@ -64,6 +65,7 @@ describe("sendDirectActorUtterance (PHY10/PHY12)", () => {
       actorId: "patient_test_v1",
       text: "can you raise your right arm?",
       atSecond: 12,
+      notice: () => undefined,
       speak: () => speakGate,
     });
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -86,6 +88,7 @@ describe("sendDirectActorUtterance (PHY10/PHY12)", () => {
       actorId: "patient_test_v1",
       text: "can you raise your right arm?",
       atSecond: 12,
+      notice: () => undefined,
       speak: async ({ caption }) => {
         spoken.push(caption);
       },
@@ -114,6 +117,7 @@ describe("sendDirectActorUtterance (PHY10/PHY12)", () => {
       actorId: "patient_test_v1",
       text: "can you raise your right arm?",
       atSecond: 12,
+      notice: () => undefined,
       speak: () => undefined,
       now: () => now,
       sleep: async (ms) => {
@@ -137,6 +141,7 @@ describe("sendDirectActorUtterance (PHY10/PHY12)", () => {
       actorId: "patient_test_v1",
       text: "can you raise your right arm?",
       atSecond: 12,
+      notice: () => undefined,
       speak: () => undefined,
       now: () => now,
       sleep: async (ms) => {
@@ -158,6 +163,7 @@ describe("sendDirectActorUtterance (PHY10/PHY12)", () => {
       actorId: "patient_test_v1",
       text: "can you raise your right arm?",
       atSecond: 12,
+      notice: () => undefined,
       speak: () => undefined,
       now: () => 0,
       sleep: async (ms) => {
@@ -183,6 +189,7 @@ describe("sendDirectActorUtterance (PHY10/PHY12)", () => {
       actorId: "patient_test_v1",
       text: "when did the pain start?",
       atSecond: 12,
+      notice: () => undefined,
       speak: () => undefined,
     });
     expect(getActorMovement).not.toHaveBeenCalled();
@@ -201,6 +208,7 @@ describe("sendDirectActorUtterance (PHY10/PHY12)", () => {
       actorId: "patient_test_v1",
       text: "can you raise your right arm?",
       atSecond: 12,
+      notice: () => undefined,
       speak: () => undefined,
     });
     expect(await failed.movement).toMatchObject({ state: "invalid", reason: "movement_fetch_failed" });
@@ -214,6 +222,7 @@ describe("sendDirectActorUtterance (PHY10/PHY12)", () => {
       actorId: "patient_test_v1",
       text: "can you raise your right arm?",
       atSecond: 12,
+      notice: () => undefined,
       speak: () => undefined,
     });
     expect((await invalid.movement).state).toBe("invalid");

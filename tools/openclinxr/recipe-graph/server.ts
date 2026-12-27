@@ -735,7 +735,7 @@ export function createRecipeServer(deps: RecipeServerDeps): RecipeFetchHandler {
         // checked from its graph view, so only the actor-derived rules
         // (age, caregiver, clothes, own sources, weight) can fire there —
         // the graph view holds no objectives or governance to judge by.
-        const savedForCheck = await deps.savedCase?.load(scenarioId).catch(() => undefined);
+        const savedForCheck = await deps.savedCase?.load(scenarioId);
         const allChildProblems = childSafetyProblems(savedForCheck ?? scenarioLikeFromGraph(graph));
         const blockingChildProblems =
           savedForCheck !== undefined
