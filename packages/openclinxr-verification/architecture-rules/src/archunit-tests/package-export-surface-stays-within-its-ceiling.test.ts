@@ -206,12 +206,16 @@ const CEILINGS: Readonly<Record<string, number>> = {
   // entry that remains necessary.
   "@openclinxr/xr-scene": 59,
   "@openclinxr/xr-scene-cues": 38,
-  "@openclinxr/xr-station": 47,
+  // 47 -> 50 on 2026-12-26: ActorMovementSummary, createDirectActorUtteranceSubmit
+  // and directUtteranceCast, consumed by apps/ui-xr/src/main.ts (typed questions).
+  "@openclinxr/xr-station": 50,
   // 14 -> 15 on 2026-12-19 (U7): StationRoomResolvedScenario published from
   // the root, consumed outside the package by apps/ui-xr/src/main.ts
   // (resolved case handed to the room shell context).
   "@openclinxr/xr-station-room": 15,
-  "@openclinxr/xr-sync-client": 19,
+  // 19 -> 20 on 2026-12-26: mountDirectLearnerUtteranceBox, consumed by
+  // apps/ui-xr/src/main.ts (typed questions without the sync room).
+  "@openclinxr/xr-sync-client": 20,
   "@openclinxr/xr-sync-server": 3,
   "@openclinxr/xr-trace-readiness": 27,
   "physics-clinical-touch": 0,

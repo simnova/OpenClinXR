@@ -13,22 +13,8 @@ export type {
   ActorMovementSummary,
 } from "./actor-movement.js";
 export {
-  validateActorMovementResponse,
-} from "./actor-movement.js";
-export type {
-  DirectActorTurnDeps,
-  DirectActorTurnResult,
-} from "./direct-actor-turn.js";
-export {
-  sendDirectActorUtterance,
-} from "./direct-actor-turn.js";
-export {
   createDirectActorUtteranceSubmit,
   directUtteranceCast,
-} from "./direct-utterance-wiring.js";
-export type {
-  DirectActorUtteranceSubmitDeps,
-  DirectUtteranceCastActor,
 } from "./direct-utterance-wiring.js";
 export {
   enableCaptureRendererShadowMap,

@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { DEFAULT_DEV_AUTH_SECRET, signAuthToken } from "@openclinxr/auth";
-import { createDefaultScenarioRuntime } from "@openclinxr/scenario-runtime";
+import { createDefaultScenarioRuntime, ScenarioRuntime } from "@openclinxr/scenario-runtime";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiApplication } from "./index.js";
 import { registerEncounterSessionRoutes } from "./routes/encounter-session-routes.js";
@@ -255,14 +255,34 @@ describe("PHY10 actor movement routes", () => {
   it("PHY12 fix 9: each request in a session gets its own seed", async () => {
     vi.stubEnv("OPENCLINXR_MOTION_SERVICE_URL", "http://127.0.0.1:18991");
     const bodies = stubMotionFetch((body) => new Response(liveClipFor(String(body["movement"])), { status: 200 }));
-    await movementBody("can you raise your right arm?");
-    await movementBody("can you raise your right arm?");
-    await vi.waitFor(() => expect(bodies).toHaveLength(2));
-    const seeds = bodies.map((b) => b["seed"]);
-    expect(seeds[0]).toBeTypeOf("number");
-    expect(seeds[1]).toBeTypeOf("number");
-    expect(seeds[0]).not.toBe(seeds[1]);
-    expect(seeds[0]).not.toBe(42);
+    for (let request = 0; request < 2; request += 1) {
+      const { movement } = await movementBody("can you raise your right arm?");
+      expect((await app.request(`/sessions/${sessionStationRunId}/actor-movements/${movement.refId}`)).status).toBe(200);
+    }
+    // An earlier test's job may still reach this stub, so every seed seen has to be its own.
+    const seeds = bodies.map((body) => body["seed"]);
+    expect(seeds.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(seeds).size).toBe(seeds.length);
+    expect(seeds.every((seed) => typeof seed === "number" && seed !== 42)).toBe(true);
+  });
+
+  it("starts a named person's movement before the reply is written", async () => {
+    vi.stubEnv("OPENCLINXR_MOTION_SERVICE_URL", "http://127.0.0.1:18991");
+    const bodies = stubMotionFetch((body) => new Response(liveClipFor(String(body["movement"])), { status: 200 }));
+    let startedBeforeReply = false;
+    const original = ScenarioRuntime.prototype.generateActorResponse;
+    vi.spyOn(ScenarioRuntime.prototype, "generateActorResponse").mockImplementation(async function (this: ScenarioRuntime, ...args) {
+      await vi.waitFor(() => expect(bodies.some((body) => body["movement"] === "wave")).toBe(true));
+      startedBeforeReply = true;
+      return original.apply(this, args);
+    });
+    try {
+      const body = await movementBody("can you wave?");
+      expect(startedBeforeReply).toBe(true);
+      expect(body.movement).toMatchObject({ id: "wave", state: "pending" });
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   it("PHY12 fix 11: a finished movement is dropped after 2 minutes", async () => {

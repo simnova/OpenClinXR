@@ -1,4 +1,5 @@
 import { routeById } from "@openclinxr/rest/route-catalog";
+import type { Scenario } from "@openclinxr/shared-schemas";
 import type { Hono } from "hono";
 import { readJsonBody } from "../json-body.js";
 import type { ApiAppContext } from "../api-app-context.js";
@@ -38,6 +39,13 @@ function postureFromSupportSurface(surface: string | undefined): MotionPosture |
   }
 }
 
+type ActorMovementReceipt = {
+  id: ExamMovementId | null;
+  refId: string | null;
+  state: "pending" | "none" | "not_offered";
+  reason?: string;
+};
+
 const EXACT_REASON_BY_DETECTION = {
   no_match: "not_an_exam_request",
   negated: "negated",
@@ -65,6 +73,85 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
       if (pendingMovements.get(refId) === entry) pendingMovements.delete(refId);
     }, ACTOR_MOVEMENT_TTL_MS);
     entry.timer.unref?.();
+  };
+
+  /** Starts the movement a sentence asks for, if any; the caller never waits for it. */
+  const beginActorMovement = (
+    stationRunId: string,
+    movementActorId: string,
+    learnerUtterance: string,
+    scenario: Scenario | undefined,
+  ): { requested: boolean; movement: ActorMovementReceipt } => {
+    const addressedActor = scenario?.actors?.find((candidate) => candidate.actorId === movementActorId);
+    const sideKey = `${stationRunId}:${movementActorId}`;
+    const detection = detectExamRequest(learnerUtterance, {
+      posture: postureFromSupportSurface(addressedActor?.placement?.supportSurface),
+      lastRaisedSide: lastRaisedSideByActor.get(sideKey) ?? null,
+    });
+    let movement: ActorMovementReceipt =
+      detection.kind === "request"
+        ? { id: detection.movementId, refId: null, state: "none" }
+        : {
+            id: detection.movementId ?? null,
+            refId: null,
+            state: "none",
+            reason: EXACT_REASON_BY_DETECTION[detection.reason],
+          };
+    if (detection.kind === "request") {
+      // PHY12 fix 10: the last raised side is remembered only when the
+      // movement is really delivered (GET below), not at detection time.
+      // PHY12 fix 9: this request's own seed from session + actor + count.
+      const requestCount = (ctx.actorMovementRequestCounts.get(sideKey) ?? 0) + 1;
+      ctx.actorMovementRequestCounts.set(sideKey, requestCount);
+      const seed = actorMovementSeed(stationRunId, movementActorId, requestCount);
+      const motionUrl = motionServiceUrlFromEnv();
+      if (scenario === undefined) {
+        movement = { ...movement, reason: "case_unavailable" };
+      } else if (motionUrl === null) {
+        movement = { ...movement, reason: "motion_service_off" };
+      } else if (!isLoopbackMotionServiceUrl(motionUrl)) {
+        movement = { ...movement, reason: "motion_service_url_not_loopback" };
+      } else {
+        const refId = `mv_${++movementCounter}_${Date.now().toString(36)}`;
+        const promise = resolveActorMovement({
+          movementId: detection.movementId,
+          person: movementActorId,
+          scenario,
+          postureHint: postureFromSupportSurface(addressedActor?.placement?.supportSurface),
+          posePort: createRestingPosePort(),
+          glbForPerson: createBundlePersonGlbResolver({ persistence }),
+          motionPort: createHttpMotionServicePort({ baseUrl: motionUrl }),
+          fallbackDir: process.env["OPENCLINXR_MOTION_FALLBACK_DIR"]?.trim() || null,
+          seed,
+        }).catch((error: unknown): ResolvedActorMovement => ({
+          state: "none",
+          reason: `motion_resolution_failed:${error instanceof Error ? error.message : String(error)}`,
+        }));
+        if (pendingMovements.size >= 100) {
+          const oldest = [...pendingMovements.keys()][0];
+          if (oldest !== undefined) pendingMovements.delete(oldest);
+        }
+        const entry: PendingActorMovementEntry = {
+          stationRunId,
+          actorId: movementActorId,
+          movementId: detection.movementId,
+          promise,
+          settledAtMs: null,
+          timer: null,
+          ...(detection.movementId === "raise-right-arm"
+            ? { deliveredSide: "right" as const }
+            : detection.movementId === "raise-left-arm"
+              ? { deliveredSide: "left" as const }
+              : {}),
+        };
+        pendingMovements.set(refId, entry);
+        void promise.then(() => markSettled(refId, entry));
+        movement = { id: detection.movementId, refId, state: "pending" };
+      }
+    } else if (detection.reason === "posture_not_offered") {
+      movement = { ...movement, state: "not_offered" };
+    }
+    return { requested: detection.kind === "request", movement };
   };
 
   app.post(routeById("start-encounter").path, async (context) => {
@@ -180,26 +267,17 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
     const sessionRuntime = resolveSessionRuntime(ctx, stationRunId);
 
     try {
-      // PHY12 fix 6: when the addressed actor is named, detect before the
-      // model call so the prompt can carry the movement instruction. The
-      // routed path detects after routing, as before.
-      const scenarioBefore = sessionRuntime.scenario;
-      const preActor = actorId.length > 0
-        ? scenarioBefore?.actors?.find((candidate) => candidate.actorId === actorId)
-        : undefined;
-      const preDetection = actorId.length > 0
-        ? detectExamRequest(learnerUtterance, {
-            posture: postureFromSupportSurface(preActor?.placement?.supportSurface),
-            lastRaisedSide: lastRaisedSideByActor.get(`${stationRunId}:${actorId}`) ?? null,
-          })
-        : undefined;
+      // A named person's movement starts before the model writes the reply, so
+      // both are made at the same time, and the prompt can carry the movement
+      // instruction. A routed question only knows its person afterwards.
+      const early = actorId.length > 0 ? beginActorMovement(stationRunId, actorId, learnerUtterance, sessionRuntime.scenario) : undefined;
       const result = actorId.length > 0
         ? await sessionRuntime.generateActorResponse(stationRunId, {
             actorId,
             learnerUtterance,
             atSecond,
             traceContextTags,
-            ...(preDetection?.kind === "request" ? { movementRequested: true } : {}),
+            ...(early?.requested ? { movementRequested: true } : {}),
           })
         : await sessionRuntime.generateRoutedActorResponse(stationRunId, {
             learnerUtterance,
@@ -209,82 +287,8 @@ export function registerEncounterSessionRoutes(app: Hono<{ Variables: ApiAppVari
           });
       await persistTraceSnapshot(sessionRuntime, persistence, stationRunId);
       const routedActorId: string | undefined = (result as { routedActorId?: string }).routedActorId;
-      const movementActorId: string = actorId || routedActorId || result.actorTurnPlan.actorId;
-      const scenario = sessionRuntime.scenario;
-      const addressedActor = scenario.actors.find((candidate) => candidate.actorId === movementActorId);
-      const sideKey = `${stationRunId}:${movementActorId}`;
-      const detection = preDetection !== undefined && movementActorId === actorId
-        ? preDetection
-        : detectExamRequest(learnerUtterance, {
-            posture: postureFromSupportSurface(addressedActor?.placement?.supportSurface),
-            lastRaisedSide: lastRaisedSideByActor.get(sideKey) ?? null,
-          });
-      let movement: {
-        id: ExamMovementId | null;
-        refId: string | null;
-        state: "pending" | "none" | "not_offered";
-        reason?: string;
-      } =
-        detection.kind === "request"
-          ? { id: detection.movementId, refId: null, state: "none" }
-          : {
-              id: detection.movementId ?? null,
-              refId: null,
-              state: "none",
-              reason: EXACT_REASON_BY_DETECTION[detection.reason],
-            };
-      if (detection.kind === "request") {
-        // PHY12 fix 10: the last raised side is remembered only when the
-        // movement is really delivered (GET below), not at detection time.
-        // PHY12 fix 9: this request's own seed from session + actor + count.
-        const requestCount = (ctx.actorMovementRequestCounts.get(sideKey) ?? 0) + 1;
-        ctx.actorMovementRequestCounts.set(sideKey, requestCount);
-        const seed = actorMovementSeed(stationRunId, movementActorId, requestCount);
-        const motionUrl = motionServiceUrlFromEnv();
-        if (motionUrl === null) {
-          movement = { ...movement, reason: "motion_service_off" };
-        } else if (!isLoopbackMotionServiceUrl(motionUrl)) {
-          movement = { ...movement, reason: "motion_service_url_not_loopback" };
-        } else {
-          const refId = `mv_${++movementCounter}_${Date.now().toString(36)}`;
-          const promise = resolveActorMovement({
-            movementId: detection.movementId,
-            person: movementActorId,
-            scenario,
-            postureHint: postureFromSupportSurface(addressedActor?.placement?.supportSurface),
-            posePort: createRestingPosePort(),
-            glbForPerson: createBundlePersonGlbResolver({ persistence }),
-            motionPort: createHttpMotionServicePort({ baseUrl: motionUrl }),
-            fallbackDir: process.env["OPENCLINXR_MOTION_FALLBACK_DIR"]?.trim() || null,
-            seed,
-          }).catch((error: unknown): ResolvedActorMovement => ({
-            state: "none",
-            reason: `motion_resolution_failed:${error instanceof Error ? error.message : String(error)}`,
-          }));
-          if (pendingMovements.size >= 100) {
-            const oldest = [...pendingMovements.keys()][0];
-            if (oldest !== undefined) pendingMovements.delete(oldest);
-          }
-          const entry: PendingActorMovementEntry = {
-            stationRunId,
-            actorId: movementActorId,
-            movementId: detection.movementId,
-            promise,
-            settledAtMs: null,
-            timer: null,
-            ...(detection.movementId === "raise-right-arm"
-              ? { deliveredSide: "right" as const }
-              : detection.movementId === "raise-left-arm"
-                ? { deliveredSide: "left" as const }
-                : {}),
-          };
-          pendingMovements.set(refId, entry);
-          void promise.then(() => markSettled(refId, entry));
-          movement = { id: detection.movementId, refId, state: "pending" };
-        }
-      } else if (detection.reason === "posture_not_offered") {
-        movement = { ...movement, state: "not_offered" };
-      }
+      const { movement } = early
+        ?? beginActorMovement(stationRunId, routedActorId || result.actorTurnPlan.actorId, learnerUtterance, sessionRuntime.scenario);
       return context.json({ ...result, movement }, 201);
     } catch (error) {
       return sessionErrorResponse(context, error);

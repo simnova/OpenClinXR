@@ -72,7 +72,7 @@ function mounted(submit: (actorId: string, text: string) => Promise<void>, enabl
     submit,
     enabled: () => enabled,
   });
-  return { parent, handle };
+  return { parent, handle: handle as unknown as Record<keyof typeof handle, FakeElement> };
 }
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
