@@ -16,7 +16,7 @@ import type { UtteranceBoxDeps, UtteranceBoxElement } from "./encounter-turns.js
 export interface DirectUtteranceCastActor {
   actorId: string;
   role: string;
-  displayName?: string;
+  displayName?: string | undefined;
 }
 
 function addressTermsFor(actor: DirectUtteranceCastActor): string[] {
@@ -53,8 +53,13 @@ export function resolveDirectAddressee(
 export interface DirectLearnerUtteranceDeps {
   box: UtteranceBoxDeps;
   cast(): readonly DirectUtteranceCastActor[];
-  /** Sends the sentence for the addressed actor; returns the status line to show (reply/movement summary). */
-  submit(actorId: string, text: string): Promise<string>;
+  /**
+   * Sends the sentence for the addressed actor. PHY12 fix 3: the learner
+   * status line never shows technical movement detail — while waiting it
+   * shows only "Waiting for reply", on failure one plain sentence, and the
+   * movement summary stays in window evidence instead. So submit returns void.
+   */
+  submit(actorId: string, text: string): Promise<void>;
   gazedActorId?(): string | undefined;
   /** False while the synced room owns the conversation (its box is the one to use). */
   enabled?(): boolean;
@@ -92,22 +97,22 @@ export function mountDirectLearnerUtteranceBox(deps: DirectLearnerUtteranceDeps)
     const text = (input.value ?? "").trim();
     if (text === "" || text.length > 500) return;
     if (deps.enabled !== undefined && !deps.enabled()) {
-      status.textContent = "Use the synced conversation box.";
+      status.textContent = "Please use the other conversation box.";
       return;
     }
     const actorId = resolveDirectAddressee(text, deps.cast(), deps.gazedActorId?.());
     if (actorId === undefined || actorId === "") return;
     input.value = "";
     caption.textContent = `You said: ${text}`;
-    status.textContent = "Waiting for reply…";
+    status.textContent = "Waiting for reply";
     inFlight = true;
     deps
       .submit(actorId, text)
-      .then((line) => {
-        status.textContent = line;
+      .then(() => {
+        status.textContent = "";
       })
-      .catch((error: unknown) => {
-        status.textContent = `Reply failed: ${error instanceof Error ? error.message : String(error)}`;
+      .catch(() => {
+        status.textContent = "The reply failed. Please try again.";
       })
       .finally(() => {
         inFlight = false;

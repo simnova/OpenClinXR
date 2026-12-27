@@ -1,0 +1,101 @@
+import { describe, expect, it, vi } from "vitest";
+import { createDirectActorUtteranceSubmit, directUtteranceCast } from "./direct-utterance-wiring.js";
+
+describe("directUtteranceCast (PHY12 fix 7)", () => {
+  it("scenario actors win when present, with display names", () => {
+    expect(
+      directUtteranceCast({
+        scenarioActors: [{ actorId: "relative_1", role: "family", displayName: "Lay2 Relative" }],
+        bundleActors: [{ actorId: "bundle_1", role: "patient" }],
+      }),
+    ).toEqual([{ actorId: "relative_1", role: "family", displayName: "Lay2 Relative" }]);
+  });
+
+  it("falls back to the built bundle cast carrying display names when the scenario has none", () => {
+    expect(
+      directUtteranceCast({
+        scenarioActors: undefined,
+        bundleActors: [
+          { actorId: "patient_1", role: "patient", displayName: "Robert Hayes" },
+          { actorId: "relative_1", role: "family", displayName: "Lay2 Relative" },
+          { actorId: "nurse_1", role: "nurse" },
+        ],
+      }),
+    ).toEqual([
+      { actorId: "patient_1", role: "patient", displayName: "Robert Hayes" },
+      { actorId: "relative_1", role: "family", displayName: "Lay2 Relative" },
+      { actorId: "nurse_1", role: "nurse" },
+    ]);
+    expect(directUtteranceCast({ scenarioActors: [], bundleActors: [{ actorId: "p", role: "patient" }] })).toEqual([
+      { actorId: "p", role: "patient" },
+    ]);
+  });
+});
+
+function liveMovement() {
+  return {
+    movementId: "raise-right-arm",
+    state: "live",
+    clip: { frames: 90, fps: 30, tracks: { "wrist.R": Array.from({ length: 270 }, () => 0) }, checks: { passed: true } },
+  };
+}
+
+describe("createDirectActorUtteranceSubmit (PHY12 fix 8)", () => {
+  it("plays the reply through the injected speak path and reports the movement to evidence", async () => {
+    const calls: string[] = [];
+    const client = {
+      requestActorResponse: vi.fn(async () => ({
+        response: { text: "Of course." },
+        movement: { id: "raise-right-arm", refId: "mv_1", state: "pending" },
+      })),
+      getActorMovement: vi.fn(async () => liveMovement()),
+      synthesizeActorSpeech: vi.fn(async () => ({ actorTurnExecution: { planId: "p1", turnId: "t1" }, audioEvents: [] })),
+    };
+    const movements: unknown[] = [];
+    const submit = createDirectActorUtteranceSubmit({
+      client: () => client,
+      stationRunId: () => "run_1",
+      atSecond: () => 12,
+      scenarioId: () => "case_v1",
+      parseLiveTurn: (payload) => (payload["actorTurnPlan"] ? { plan: { planId: "p1", turnId: "t1" }, execution: { planId: "p1", turnId: "t1" } } : undefined),
+      registerLiveTurn: () => {
+        calls.push("register");
+      },
+      setDialogueText: (text) => {
+        calls.push(`dialogue:${text}`);
+      },
+      triggerDialogue: (actorId, text) => {
+        calls.push(`trigger:${actorId}:${text}`);
+      },
+      slotForActor: () => ({ activeSpeech: { id: "speech_1" } }),
+      attachCues: (_slot, caption) => {
+        calls.push(`cues:${caption}`);
+      },
+      onMovement: (movement) => {
+        movements.push(movement);
+      },
+    });
+    await submit("patient_1", "can you raise your right arm?");
+    expect(calls).toContain("dialogue:Of course.");
+    expect(calls).toContain("trigger:patient_1:Of course.");
+    expect(calls).toContain("cues:Of course.");
+    expect(movements).toEqual([expect.objectContaining({ movementId: "raise-right-arm", state: "live" })]);
+  });
+
+  it("throws when not connected so the box can show its plain failure sentence", async () => {
+    const submit = createDirectActorUtteranceSubmit({
+      client: () => undefined,
+      stationRunId: () => undefined,
+      atSecond: () => 0,
+      scenarioId: () => "case_v1",
+      parseLiveTurn: () => undefined,
+      registerLiveTurn: () => undefined,
+      setDialogueText: () => undefined,
+      triggerDialogue: () => undefined,
+      slotForActor: () => undefined,
+      attachCues: () => undefined,
+      onMovement: () => undefined,
+    });
+    await expect(submit("patient_1", "hello")).rejects.toThrow();
+  });
+});

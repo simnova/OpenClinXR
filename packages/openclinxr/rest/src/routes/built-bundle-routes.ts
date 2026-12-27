@@ -147,6 +147,9 @@ export function registerBuiltBundleRoutes(
         actors: resolution.actors.map((actor, i) => ({
           actorId: actor.actorId,
           role: actor.role,
+          // PHY12 fix 7: the built bundle's cast carries the display name so
+          // name addressing works even when scenarioForContext() is empty.
+          displayName: scenario.actors.find((candidate) => candidate.actorId === actor.actorId)?.displayName,
           glb: `${base}/files/a${i}glb${suffix}`,
           lodCatalog: `${base}/lod/a${i}/manifest.json${suffix}`,
           hairIndex: `${base}/files/a${i}hairindex${suffix}`,
@@ -169,6 +172,7 @@ export function registerBuiltBundleRoutes(
         actors: resolution.actors.map((actor, i) => ({
           actorId: actor.actorId,
           role: actor.role,
+          displayName: scenario.actors.find((candidate) => candidate.actorId === actor.actorId)?.displayName,
           ok: actor.ok,
           ...(actor.ok && actor.glb !== null
             ? {

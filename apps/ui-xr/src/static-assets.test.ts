@@ -270,7 +270,10 @@ describe("static browser assets", () => {
     expect(mainSource).toContain("canAdvanceToNextEncounter");
     expect(mainSource).toContain("examFlowEvidence");
     expect(mainSource).toContain("examRunSummaryEvidence");
-    expect(mainSource).toContain("recordExamRunStationOutcome");
+    // PHY12: the dead _recordExamRunStationOutcome wrapper (never called) was
+    // deleted to pay for the readable direct-question wiring; the fence now
+    // reads the live package call in main.
+    expect(mainSource).toContain("createDirectActorUtteranceSubmit");
     expect(mainSource).toContain(`openclinxr.examRunSummary.\${examRunId}`);
     expect(mainSource).toContain(`Exam: \${examFlowEvidence.scenarioIndex + 1}/\${examFlowEvidence.totalScenarios}`);
     expect(mainSource).toContain(`Note: \${examFlowEvidence.noteTextLength} chars`);

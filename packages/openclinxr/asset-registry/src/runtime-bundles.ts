@@ -87,6 +87,8 @@ export type EncounterRuntimeActorAsset = {
     | "other";
   model: EncounterRuntimeAsset;
   animationClips: EncounterRuntimeAsset[];
+  /** PHY12 fix 7: the person's display name when the bundle knows it (built bundles). */
+  displayName?: string | undefined;
   phonemeMap?: EncounterRuntimeAsset | undefined;
   gazeProfile: {
     defaultTarget: "learner_camera" | "speaking_partner";

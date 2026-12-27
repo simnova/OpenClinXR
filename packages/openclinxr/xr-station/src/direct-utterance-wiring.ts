@@ -1,0 +1,134 @@
+/**
+ * PHY12 fix 8: the whole direct-question wiring that used to be packed into
+ * one ~1,700-character line in apps/ui-xr/src/main.ts, as a package function
+ * taking its dependencies. main.ts keeps only a short readable call handing
+ * in the shell's live-turn, dialogue and cue primitives.
+ *
+ * Fix 7 lives here too: `directUtteranceCast` builds the cast the text box
+ * addresses by name. Scenario actors win when the authored case supplies
+ * them; otherwise the built bundle's cast is used, carrying each actor's
+ * display name so "Lay2 Relative, ..." still reaches the relative.
+ */
+
+import type { StationApiClient } from "./api-client.js";
+import { sendDirectActorUtterance } from "./direct-actor-turn.js";
+import type { ActorMovementSummary } from "./actor-movement.js";
+
+export interface DirectUtteranceCastActorInput {
+  actorId: string;
+  role: string;
+  displayName?: string | undefined;
+}
+
+export interface DirectUtteranceCastActor {
+  actorId: string;
+  role: string;
+  displayName?: string | undefined;
+}
+
+function withDisplayName(actor: DirectUtteranceCastActorInput): DirectUtteranceCastActor {
+  const displayName = actor.displayName?.trim();
+  return displayName
+    ? { actorId: actor.actorId, role: actor.role, displayName }
+    : { actorId: actor.actorId, role: actor.role };
+}
+
+/**
+ * Cast for direct addressing: authored scenario actors when the case
+ * supplies any, else the runtime bundle's actors (built bundles carry
+ * display names since PHY12 fix 7). No name match falls back to the patient
+ * inside resolveDirectAddressee.
+ */
+export function directUtteranceCast(input: {
+  scenarioActors?: readonly DirectUtteranceCastActorInput[] | undefined;
+  bundleActors: readonly DirectUtteranceCastActorInput[];
+}): DirectUtteranceCastActor[] {
+  if (input.scenarioActors !== undefined && input.scenarioActors.length > 0) {
+    return input.scenarioActors.map(withDisplayName);
+  }
+  return input.bundleActors.map(withDisplayName);
+}
+
+export interface DirectActorUtteranceSubmitDeps {
+  client: () =>
+    | Pick<StationApiClient, "requestActorResponse" | "getActorMovement" | "synthesizeActorSpeech">
+    | undefined;
+  stationRunId: () => string | undefined;
+  atSecond: () => number;
+  scenarioId: () => string;
+  parseLiveTurn: (
+    payload: Record<string, unknown>,
+  ) => { plan: unknown; execution: unknown } | undefined;
+  registerLiveTurn: (plan: unknown, execution: unknown, tag: string) => unknown;
+  setDialogueText: (text: string) => void;
+  triggerDialogue: (actorId: string, text: string) => void;
+  slotForActor: (actorId: string) => unknown;
+  attachCues: (slot: unknown, caption: string, scenarioId: string, audioEvents: unknown, recachedMouthCues: unknown) => void;
+  onMovement: (movement: ActorMovementSummary) => void;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function idOf(value: unknown, key: string): unknown {
+  return isRecord(value) ? value[key] : undefined;
+}
+
+/**
+ * The submit callback for the direct utterance box: sends the sentence,
+ * plays the reply through the caller's dialogue path, and hands the checked
+ * movement summary to evidence (window.__openClinXrActorMovement in the
+ * shell) — never to the learner as text (fix 3).
+ */
+export function createDirectActorUtteranceSubmit(
+  deps: DirectActorUtteranceSubmitDeps,
+): (actorId: string, text: string) => Promise<void> {
+  return async (actorId, text) => {
+    const client = deps.client();
+    const runId = deps.stationRunId();
+    if (client === undefined || runId === undefined) {
+      throw new Error("direct utterance not connected");
+    }
+    const result = await sendDirectActorUtterance({
+      client,
+      stationRunId: runId,
+      actorId,
+      text,
+      atSecond: deps.atSecond(),
+      speak: async ({ caption, response }) => {
+        const parsed = deps.parseLiveTurn(response as Record<string, unknown>);
+        if (parsed) deps.registerLiveTurn(parsed.plan, parsed.execution, "free_text");
+        deps.setDialogueText(caption);
+        deps.triggerDialogue(actorId, caption);
+        try {
+          const voice = await client.synthesizeActorSpeech(runId, {
+            actorId,
+            voiceId: "",
+            text: caption,
+            atSecond: deps.atSecond(),
+          });
+          const voiceRecord = isRecord(voice) ? voice : undefined;
+          const joined = parsed
+            ? deps.parseLiveTurn({ actorTurnPlan: parsed.plan, actorTurnExecution: voiceRecord?.["actorTurnExecution"] })
+            : undefined;
+          if (
+            joined?.execution &&
+            parsed &&
+            idOf(joined.execution, "planId") === idOf(parsed.plan, "planId") &&
+            idOf(joined.execution, "turnId") === idOf(parsed.plan, "turnId")
+          ) {
+            deps.registerLiveTurn(joined.plan, joined.execution, "free_text");
+          }
+          const slot = deps.slotForActor(actorId);
+          if (isRecord(slot) && slot["activeSpeech"]) {
+            deps.attachCues(slot, caption, deps.scenarioId(), voiceRecord?.["audioEvents"], voiceRecord?.["recachedMouthCues"]);
+          }
+        } catch {
+          // Local dialogue already played; voice synth failure must not block the movement receipt.
+        }
+      },
+    });
+    deps.onMovement(result.movement);
+  };
+}

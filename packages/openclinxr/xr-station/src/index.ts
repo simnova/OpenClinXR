@@ -24,6 +24,14 @@ export {
   sendDirectActorUtterance,
 } from "./direct-actor-turn.js";
 export {
+  createDirectActorUtteranceSubmit,
+  directUtteranceCast,
+} from "./direct-utterance-wiring.js";
+export type {
+  DirectActorUtteranceSubmitDeps,
+  DirectUtteranceCastActor,
+} from "./direct-utterance-wiring.js";
+export {
   enableCaptureRendererShadowMap,
   isCaptureShadowPath,
   markActorCastShadow,

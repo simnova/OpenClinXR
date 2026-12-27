@@ -31,6 +31,9 @@ describe("resolveDirectAddressee (PHY10)", () => {
   it("empty cast addresses nobody", () => {
     expect(resolveDirectAddressee("hello", [])).toBeUndefined();
   });
+  it("PHY12 fix 7: an unmatched name falls back to the patient", () => {
+    expect(resolveDirectAddressee("Nobody Special, can you raise your right arm?", CAST)).toBe("patient_robert_v1");
+  });
 });
 
 type Handler = (event: { key?: string; shiftKey?: boolean; isComposing?: boolean; preventDefault?: () => void; stopPropagation?: () => void }) => void;
@@ -61,7 +64,7 @@ class FakeElement {
   }
 }
 
-function mounted(submit: (actorId: string, text: string) => Promise<string>, enabled = true) {
+function mounted(submit: (actorId: string, text: string) => Promise<void>, enabled = true) {
   const parent = new FakeElement("div");
   const handle = mountDirectLearnerUtteranceBox({
     box: { doc: { createElement: (tag: string) => new FakeElement(tag) }, parent } as never,
@@ -76,15 +79,15 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("mountDirectLearnerUtteranceBox (PHY10)", () => {
   it("mounts input, Say button, caption and status in the parent", () => {
-    const { parent } = mounted(async () => "ok");
+    const { parent } = mounted(async () => undefined);
     expect(parent.find("direct-utterance-input")).toBeDefined();
     expect(parent.find("direct-utterance-send")?.textContent).toBe("Say");
     expect(parent.find("direct-learner-caption")).toBeDefined();
     expect(parent.find("direct-movement-status")).toBeDefined();
   });
 
-  it("clicking Say sends the trimmed text to the addressed actor, clears the input and paints the returned status", async () => {
-    const submit = vi.fn(async () => "Movement raise-right-arm: live, 90 frames, 2 bones, checks passed");
+  it("clicking Say sends the trimmed text to the addressed actor and clears the input", async () => {
+    const submit = vi.fn(async () => undefined);
     const { parent, handle } = mounted(submit);
     handle.input.value = "  Lay2 Relative, can you raise your right arm?  ";
     handle.button.fire("click");
@@ -92,12 +95,26 @@ describe("mountDirectLearnerUtteranceBox (PHY10)", () => {
     expect(submit).toHaveBeenCalledWith("relative_lay2_0", "Lay2 Relative, can you raise your right arm?");
     expect(handle.input.value).toBe("");
     expect(handle.caption.textContent).toBe("You said: Lay2 Relative, can you raise your right arm?");
-    expect(handle.status.textContent).toContain("checks passed");
     expect(parent.find("direct-utterance-input")).toBe(handle.input);
   });
 
+  it("PHY12 fix 3: while waiting only 'Waiting for reply' shows, and a finished reply leaves no technical text", async () => {
+    let release: (() => void) | undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { handle } = mounted(async () => gate);
+    handle.input.value = "can you raise your right arm?";
+    handle.button.fire("click");
+    await tick();
+    expect(handle.status.textContent).toBe("Waiting for reply");
+    release?.();
+    await tick();
+    expect(handle.status.textContent).toBe("");
+  });
+
   it("Enter submits, blank and overlong text send nothing", async () => {
-    const submit = vi.fn(async () => "ok");
+    const submit = vi.fn(async () => undefined);
     const { handle } = mounted(submit);
     handle.input.value = "   ";
     handle.button.fire("click");
@@ -112,22 +129,22 @@ describe("mountDirectLearnerUtteranceBox (PHY10)", () => {
   });
 
   it("while the synced room owns the conversation the direct box refuses with a pointer to the synced box", async () => {
-    const submit = vi.fn(async () => "ok");
+    const submit = vi.fn(async () => undefined);
     const { handle } = mounted(submit, false);
     handle.input.value = "can you wave?";
     handle.button.fire("click");
     await tick();
     expect(submit).not.toHaveBeenCalled();
-    expect(handle.status.textContent).toContain("synced conversation box");
+    expect(handle.status.textContent).toContain("other conversation box");
   });
 
-  it("a failed submit paints the failure instead of throwing", async () => {
+  it("PHY12 fix 3: a failed submit paints one plain sentence, never the technical error", async () => {
     const { handle } = mounted(async () => {
-      throw new Error("case server down");
+      throw new Error("case server down at 127.0.0.1:3421");
     });
     handle.input.value = "can you wave?";
     handle.button.fire("click");
     await tick();
-    expect(handle.status.textContent).toContain("Reply failed: case server down");
+    expect(handle.status.textContent).toBe("The reply failed. Please try again.");
   });
 });

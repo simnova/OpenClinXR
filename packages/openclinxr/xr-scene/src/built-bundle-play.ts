@@ -34,6 +34,7 @@ import { loadBundleStrandHair, type LoadBundleStrandHairOptions } from "./strand
 export type BuiltBundleActorManifest = {
   actorId: string;
   role?: string | undefined;
+  displayName?: string | undefined;
   glb: string;
   lodCatalog?: string | undefined;
   hairIndex?: string | undefined;
@@ -112,6 +113,7 @@ export type BuiltBundlePlay =
       actors: Array<{
         actorId: string;
         role: string;
+        displayName?: string | undefined;
         glb: string;
         lodCatalog?: string | undefined;
         hairIndex?: string | undefined;
@@ -283,6 +285,7 @@ export function resolveBuiltBundlePlay(
     .map((a): PlayActor => ({
       actorId: a["actorId"] as string,
       role: typeof a["role"] === "string" ? a["role"] : "other",
+      ...(typeof a["displayName"] === "string" && a["displayName"].trim() !== "" ? { displayName: a["displayName"] } : {}),
       glb: absolutize(a["glb"] as string, input.apiBaseUrl),
       ...(typeof a["lodCatalog"] === "string" ? { lodCatalog: absolutize(a["lodCatalog"], input.apiBaseUrl) } : {}),
       ...(typeof a["hairIndex"] === "string" ? { hairIndex: absolutize(a["hairIndex"], input.apiBaseUrl) } : {}),
@@ -503,6 +506,7 @@ export function synthesizeLearnerBundleFromBuiltBundle(
       actorId: actor.actorId,
       embodiment: "humanoid",
       role: (ACTOR_ROLES.has(actor.role) ? actor.role : "other") as EncounterRuntimeActorAsset["role"],
+      ...(actor.displayName !== undefined ? { displayName: actor.displayName } : {}),
       model: bundleAsset({
         assetId: `built_person_${index}`,
         kind: "humanoid_model",

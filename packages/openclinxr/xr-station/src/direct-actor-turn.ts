@@ -1,12 +1,16 @@
 /**
- * PHY10: one direct (non-sync) learner utterance turn.
+ * PHY10/PHY12: one direct (non-sync) learner utterance turn.
  *
  * Sends the sentence to POST /sessions/:id/actor-response for the addressed
- * actor, plays the reply through the caller's existing speak path FIRST,
- * and only then fetches the exam movement (when the response carries a
- * ref) from the API's actor-movements route and checks it with
- * validateActorMovementResponse. Applying the clip to the body is a later
- * card; this function receives and checks it and returns a summary.
+ * actor. As soon as that answer is there, the exam movement fetch starts in
+ * parallel with speaking the reply (PHY12 fix 1): speaking never waits for
+ * the movement, and a slow or failed movement never changes the reply. A
+ * 202 pending answer is polled every 500 ms for at most 6 s, then reported
+ * as state "none" with reason "late" (fix 2). The fetched clip is checked
+ * with validateActorMovementResponse. Applying the clip to the body is a
+ * later card; this function receives and checks it and returns a summary.
+ * The technical summary (movementStatusLine) is evidence for
+ * window.__openClinXrActorMovement (fix 3); it is never shown to the learner.
  */
 
 import type { StationApiClient } from "./api-client.js";
@@ -22,8 +26,14 @@ export interface DirectActorTurnDeps {
   actorId: string;
   text: string;
   atSecond: number;
-  /** Existing reply path (caption + speech). Awaited before any movement fetch. */
+  /** Existing reply path (caption + speech). Runs in parallel with the movement fetch. */
   speak(input: { actorId: string; caption: string; response: unknown }): Promise<void> | void;
+  /** Poll interval for a 202 pending movement. Default 500 ms. */
+  movementPollIntervalMs?: number;
+  /** Total polling budget for a pending movement. Default 6000 ms. */
+  movementPollTimeoutMs?: number;
+  sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
 }
 
 export interface DirectActorTurnResult {
@@ -31,6 +41,9 @@ export interface DirectActorTurnResult {
   movement: ActorMovementSummary;
   movementStatusLine: string;
 }
+
+const DEFAULT_POLL_INTERVAL_MS = 500;
+const DEFAULT_POLL_TIMEOUT_MS = 6000;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -59,6 +72,39 @@ function movementRefFromResponse(response: unknown): MovementRef {
   };
 }
 
+async function fetchMovementWithPolling(
+  deps: DirectActorTurnDeps,
+  ref: MovementRef,
+): Promise<ActorMovementSummary> {
+  if (ref.refId === null) {
+    return {
+      movementId: ref.id,
+      state: "none",
+      reason: ref.reason ?? (ref.state === "pending" ? "pending_without_ref" : "not_an_exam_request"),
+    };
+  }
+  const intervalMs = deps.movementPollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS;
+  const timeoutMs = deps.movementPollTimeoutMs ?? DEFAULT_POLL_TIMEOUT_MS;
+  const now = deps.now ?? Date.now;
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const startedAt = now();
+  for (;;) {
+    let fetched: unknown;
+    try {
+      fetched = await deps.client.getActorMovement(deps.stationRunId, ref.refId);
+    } catch {
+      return { movementId: ref.id, state: "invalid", reason: "movement_fetch_failed" };
+    }
+    const summary = validateActorMovementResponse(fetched).summary;
+    if (summary.state !== "pending") return summary;
+    const elapsed = now() - startedAt;
+    if (elapsed >= timeoutMs) {
+      return { movementId: ref.id ?? summary.movementId, state: "none", reason: "late" };
+    }
+    await sleep(Math.min(intervalMs, timeoutMs - elapsed));
+  }
+}
+
 export async function sendDirectActorUtterance(deps: DirectActorTurnDeps): Promise<DirectActorTurnResult> {
   const response = await deps.client.requestActorResponse(deps.stationRunId, {
     actorId: deps.actorId,
@@ -66,29 +112,22 @@ export async function sendDirectActorUtterance(deps: DirectActorTurnDeps): Promi
     atSecond: deps.atSecond,
   });
   const caption = captionFromResponse(response);
+  // Fix 1: start asking for the movement now, in parallel with speaking.
+  // The fetch runs even if the speak path throws.
+  const movementPromise = fetchMovementWithPolling(deps, movementRefFromResponse(response)).catch(
+    (): ActorMovementSummary => ({ movementId: null, state: "invalid", reason: "movement_fetch_failed" }),
+  );
+  let speakError: unknown;
+  let speakFailed = false;
   if (caption !== undefined) {
-    await deps.speak({ actorId: deps.actorId, caption, response });
-  }
-
-  const ref = movementRefFromResponse(response);
-  let movement: ActorMovementSummary;
-  if (ref.refId === null) {
-    movement = {
-      movementId: ref.id,
-      state: "none",
-      reason: ref.reason ?? (ref.state === "pending" ? "pending_without_ref" : "not_an_exam_request"),
-    };
-  } else {
-    let fetched: unknown;
     try {
-      fetched = await deps.client.getActorMovement(deps.stationRunId, ref.refId);
-    } catch {
-      fetched = null;
+      await deps.speak({ actorId: deps.actorId, caption, response });
+    } catch (error) {
+      speakFailed = true;
+      speakError = error;
     }
-    movement =
-      fetched === null
-        ? { movementId: ref.id, state: "invalid", reason: "movement_fetch_failed" }
-        : validateActorMovementResponse(fetched).summary;
   }
+  const movement = await movementPromise;
+  if (speakFailed) throw speakError;
   return { caption, movement, movementStatusLine: formatActorMovementStatus(movement) };
 }

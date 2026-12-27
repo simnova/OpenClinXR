@@ -57,6 +57,29 @@ describe("resolveBuiltBundlePlay (F4)", () => {
     expect(JSON.stringify(play)).not.toContain("mpfb-");
   });
 
+  it("PHY12 fix 7: the built bundle's cast carries display names into the learner bundle", () => {
+    const named: BuiltBundleManifestBody = {
+      ...manifest,
+      actors: [
+        { ...manifest.actors[0]!, displayName: "Robert Hayes" },
+        { actorId: "relative_lay2_0", role: "family", displayName: "Lay2 Relative", glb: `/scenarios/${CASE_ID}/built-bundle/files/a1glb` },
+      ],
+    };
+    const play = resolveBuiltBundlePlay(named, { apiBaseUrl: API, caseId: CASE_ID });
+    if (play.kind !== "built") throw new Error("unreachable");
+    expect(play.actors.map((a) => a.displayName)).toEqual(["Robert Hayes", "Lay2 Relative"]);
+    const bundle = synthesizeLearnerBundleFromBuiltBundle(play, {
+      scenarioId: CASE_ID,
+      version: 1,
+      environmentId: "ob_triage_room_v1",
+      stationId: "station_f4",
+    });
+    expect(bundle.actors.map((a) => [a.actorId, a.displayName])).toEqual([
+      ["patient_f4_v1", "Robert Hayes"],
+      ["relative_lay2_0", "Lay2 Relative"],
+    ]);
+  });
+
   it("refuses a learner when the bundle is refused, with the plain message and no stand-in", () => {
     const play = resolveBuiltBundlePlay(
       { play: "refused", reason: "missing_bundle", error: "This case has no built patient and room yet. Build the patient and room, then it can be played." },

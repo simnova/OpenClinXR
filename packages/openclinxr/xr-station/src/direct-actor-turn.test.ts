@@ -27,8 +27,8 @@ function fakeClient(overrides: Partial<StationApiClient> = {}): Pick<StationApiC
   } as Pick<StationApiClient, "requestActorResponse" | "getActorMovement">;
 }
 
-describe("sendDirectActorUtterance (PHY10)", () => {
-  it("speaks the reply before fetching the movement, then checks the clip", async () => {
+describe("sendDirectActorUtterance (PHY10/PHY12)", () => {
+  it("PHY12 fix 1: asks for the movement as soon as the reply is there, in parallel with speaking", async () => {
     const order: string[] = [];
     const client = fakeClient({
       getActorMovement: vi.fn(async () => {
@@ -46,14 +46,15 @@ describe("sendDirectActorUtterance (PHY10)", () => {
         order.push(`speak:${caption}`);
       },
     });
-    expect(order).toEqual(["speak:Of course, like this.", "fetch-movement"]);
+    expect(order).toEqual(["fetch-movement", "speak:Of course, like this."]);
     expect(result.caption).toBe("Of course, like this.");
     expect(result.movement).toMatchObject({ movementId: "raise-right-arm", state: "live", checksPassed: true });
+    // The technical detail stays in the result/window evidence, not the learner status line.
     expect(result.movementStatusLine).toContain("Movement raise-right-arm: live");
     expect(result.movementStatusLine).toContain("checks passed");
   });
 
-  it("the movement fetch waits for a slow speak path (reply never waits on movement)", async () => {
+  it("PHY12 fix 1: the movement fetch starts while speaking is still gated (speaking never waits, movement never waits)", async () => {
     let releaseSpeak: (() => void) | undefined;
     const speakGate = new Promise<void>((resolve) => {
       releaseSpeak = resolve;
@@ -69,11 +70,83 @@ describe("sendDirectActorUtterance (PHY10)", () => {
       speak: () => speakGate,
     });
     await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(getActorMovement).not.toHaveBeenCalled();
+    expect(getActorMovement).toHaveBeenCalledTimes(1);
     releaseSpeak?.();
     const result = await pending;
-    expect(getActorMovement).toHaveBeenCalledTimes(1);
     expect(result.movement.state).toBe("live");
+  });
+
+  it("PHY12 fix 1/2: a slow movement never changes the reply the speak path received", async () => {
+    let releaseMovement: ((value: unknown) => void) | undefined;
+    const movementGate = new Promise<unknown>((resolve) => {
+      releaseMovement = resolve;
+    });
+    const spoken: string[] = [];
+    const client = fakeClient({ getActorMovement: vi.fn(async () => movementGate) as never });
+    const pending = sendDirectActorUtterance({
+      client,
+      stationRunId: "run_1",
+      actorId: "patient_test_v1",
+      text: "can you raise your right arm?",
+      atSecond: 12,
+      speak: async ({ caption }) => {
+        spoken.push(caption);
+      },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(spoken).toEqual(["Of course, like this."]);
+    releaseMovement?.(liveMovementResponse());
+    const result = await pending;
+    expect(result.caption).toBe("Of course, like this.");
+    expect(result.movement.state).toBe("live");
+  });
+
+  it("PHY12 fix 2: a 202 pending answer is polled every 500 ms until the clip arrives", async () => {
+    let now = 0;
+    const sleeps: number[] = [];
+    const getActorMovement = vi
+      .fn()
+      .mockResolvedValueOnce({ movementId: "raise-right-arm", state: "pending" })
+      .mockResolvedValueOnce({ movementId: "raise-right-arm", state: "pending" })
+      .mockResolvedValue(liveMovementResponse());
+    const client = fakeClient({ getActorMovement: getActorMovement as never });
+    const result = await sendDirectActorUtterance({
+      client,
+      stationRunId: "run_1",
+      actorId: "patient_test_v1",
+      text: "can you raise your right arm?",
+      atSecond: 12,
+      speak: () => undefined,
+      now: () => now,
+      sleep: async (ms) => {
+        sleeps.push(ms);
+        now += ms;
+      },
+    });
+    expect(getActorMovement).toHaveBeenCalledTimes(3);
+    expect(sleeps).toEqual([500, 500]);
+    expect(result.movement.state).toBe("live");
+  });
+
+  it("PHY12 fix 2: pending past 6 s in all becomes state none, reason late", async () => {
+    let now = 0;
+    const getActorMovement = vi.fn(async () => ({ movementId: "raise-right-arm", state: "pending" }));
+    const client = fakeClient({ getActorMovement: getActorMovement as never });
+    const result = await sendDirectActorUtterance({
+      client,
+      stationRunId: "run_1",
+      actorId: "patient_test_v1",
+      text: "can you raise your right arm?",
+      atSecond: 12,
+      speak: () => undefined,
+      now: () => now,
+      sleep: async (ms) => {
+        now += ms;
+      },
+    });
+    expect(result.movement).toEqual({ movementId: "raise-right-arm", state: "none", reason: "late" });
+    expect(now).toBeGreaterThanOrEqual(6000);
+    expect(getActorMovement.mock.calls.length).toBeGreaterThanOrEqual(12);
   });
 
   it("normal question: no ref, no fetch, movement none with reason", async () => {
