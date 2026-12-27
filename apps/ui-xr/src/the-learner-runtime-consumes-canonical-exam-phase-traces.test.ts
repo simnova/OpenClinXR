@@ -10,6 +10,8 @@ import {
   restoreLearnerCanonicalPhaseTraceFromJson,
   viewLearnerCanonicalExamPhase,
 } from "@openclinxr/xr-runtime-state";
+import { createTraceConsentGate } from "@openclinxr/xr-exam-flow";
+import { buildAssembledStationStartSessionInput, createAssembledStationApiClient } from "@openclinxr/xr-station";
 
 /**
  * PLANTED CONTRACT — learner UI-XR consumes canonical assembled-exam phase traces.
@@ -272,5 +274,162 @@ describe("learner runtime wires assembled session identity into main.ts", () => 
     expect(mainSource).toContain("phaseTrace:");
     expect(mainSource).toContain("stationRunId: remoteStationRunId");
     expect(mainSource).not.toMatch(/void initializeRemoteTraceSession\(stationApi\);/);
+  });
+
+  it("never hardcodes consent and waits for acceptance before starting the session", () => {
+    const mainSource = readFileSync(new URL("./main.ts", import.meta.url), "utf8");
+    expect(mainSource).not.toContain("consentAccepted: true");
+    expect(mainSource).toContain("consentAccepted: traceConsentGate.isAccepted()");
+    const waitIndex = mainSource.indexOf("await traceConsentGate.whenResolved()");
+    const startIndex = mainSource.indexOf("client.startSession(");
+    expect(waitIndex).toBeGreaterThanOrEqual(0);
+    expect(startIndex).toBeGreaterThan(waitIndex);
+    const createIndex = mainSource.indexOf("createTraceConsentGate({");
+    const bootIndex = mainSource.indexOf("await initializeRemoteTraceSession(stationApi);");
+    expect(createIndex).toBeGreaterThanOrEqual(0);
+    expect(bootIndex).toBeGreaterThan(createIndex);
+    expect(mainSource).toContain("traceConsentGate.carryTo(nextScenarioIdParam);");
+    expect(mainSource).toContain("traceConsentGate.isPending()");
+  });
+
+  it("joins the synced room only behind the consent gate", () => {
+    const mainSource = readFileSync(new URL("./main.ts", import.meta.url), "utf8");
+    const syncIfIndex = mainSource.lastIndexOf("if (isEncounterSyncSearch(window.location.search))");
+    const gateIndex = mainSource.indexOf("await traceConsentGate.whenResolved()", syncIfIndex);
+    const importIndex = mainSource.indexOf('import("@openclinxr/xr-sync-client/headset")', syncIfIndex);
+    expect(syncIfIndex).toBeGreaterThanOrEqual(0);
+    expect(gateIndex).toBeGreaterThan(syncIfIndex);
+    expect(importIndex).toBeGreaterThan(gateIndex);
+  });
+});
+
+type ConsentFakeListener = (event: { preventDefault?: () => void }) => void;
+
+class ConsentFakeElement {
+  textContent: string | null = "";
+  hidden = false;
+  type = "";
+  open = false;
+  children: ConsentFakeElement[] = [];
+  listeners = new Map<string, ConsentFakeListener[]>();
+
+  constructor(readonly tag: string) {}
+
+  appendChild(child: ConsentFakeElement): ConsentFakeElement {
+    this.children.push(child);
+    return child;
+  }
+
+  setAttribute(): void {
+    // Stand-in records nothing; the gate test in xr-exam-flow pins attributes.
+  }
+
+  addEventListener(type: string, fn: ConsentFakeListener): void {
+    const existing = this.listeners.get(type) ?? [];
+    existing.push(fn);
+    this.listeners.set(type, existing);
+  }
+
+  dispatch(type: string): void {
+    for (const fn of this.listeners.get(type) ?? []) fn({});
+  }
+
+  click(): void {
+    this.dispatch("click");
+  }
+
+  showModal(): void {
+    this.open = true;
+  }
+
+  close(): void {
+    if (!this.open) return;
+    this.open = false;
+    this.dispatch("close");
+  }
+
+  descendants(): ConsentFakeElement[] {
+    return this.children.flatMap((child) => [child, ...child.descendants()]);
+  }
+
+  findByText(text: string): ConsentFakeElement | undefined {
+    return this.descendants().find((el) => el.textContent === text);
+  }
+}
+
+const flushConsentMicrotasks = async (): Promise<void> => {
+  for (let i = 0; i < 12; i += 1) await Promise.resolve();
+};
+
+describe("learner consent gates session start end to end", () => {
+  it("posts no session before Accept or after Decline, and exactly one consented session after Accept", async () => {
+    const sessionBodies: unknown[] = [];
+    const recordingFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = input.toString();
+      if (url.endsWith("/sessions")) {
+        sessionBodies.push(init?.body ? JSON.parse(init.body.toString()) : undefined);
+      }
+      return new Response(JSON.stringify({
+        stationRunId: "run_consent_001",
+        scenarioId: "scenario_a",
+        phase: "doorway",
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    };
+    const makeGate = () => {
+      const created: ConsentFakeElement[] = [];
+      const doc = {
+        body: new ConsentFakeElement("body"),
+        createElement: (tag: string): ConsentFakeElement => {
+          const el = new ConsentFakeElement(tag);
+          created.push(el);
+          return el;
+        },
+      };
+      const gate = createTraceConsentGate({
+        document: doc as never,
+        storage: null,
+        search: "",
+        hasApi: true,
+        examRunId: "exam_run_consent_001",
+        scenarioId: "scenario_a",
+      });
+      const dialog = created.find((el) => el.tag === "dialog");
+      if (!dialog) throw new Error("expected consent dialog");
+      return { gate, dialog };
+    };
+    const attemptStart = async (gate: ReturnType<typeof makeGate>["gate"]): Promise<boolean> => {
+      if (!(await gate.whenResolved())) return false;
+      const client = createAssembledStationApiClient({ baseUrl: "http://localhost:8787", fetch: recordingFetch });
+      await client.startSession(buildAssembledStationStartSessionInput({
+        learnerId: "quest3_local_learner",
+        scenarioId: "scenario_a",
+        consentAccepted: gate.isAccepted(),
+        examRun: null,
+      }));
+      return true;
+    };
+
+    const declined = makeGate();
+    let declinedSettled = false;
+    void attemptStart(declined.gate).then(() => {
+      declinedSettled = true;
+    });
+    await flushConsentMicrotasks();
+    expect(sessionBodies).toHaveLength(0);
+    declined.dialog.findByText("Decline")?.click();
+    await flushConsentMicrotasks();
+    expect(sessionBodies).toHaveLength(0);
+    expect(declinedSettled).toBe(false);
+    expect(declined.gate.isAccepted()).toBe(false);
+
+    const accepted = makeGate();
+    const acceptedAttempt = attemptStart(accepted.gate);
+    await flushConsentMicrotasks();
+    expect(sessionBodies).toHaveLength(0);
+    accepted.dialog.findByText("Accept")?.click();
+    await expect(acceptedAttempt).resolves.toBe(true);
+    expect(sessionBodies).toEqual([
+      { learnerId: "quest3_local_learner", consentAccepted: true, scenarioId: "scenario_a" },
+    ]);
   });
 });

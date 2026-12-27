@@ -938,11 +938,11 @@
         "kind": "runtime"
       },
       {
-        "name": "ExamFlowRuntimeAccessors",
-        "kind": "type"
+        "name": "createTraceConsentGate",
+        "kind": "runtime"
       },
       {
-        "name": "ExamRunStationOutcome",
+        "name": "ExamFlowRuntimeAccessors",
         "kind": "type"
       },
       {

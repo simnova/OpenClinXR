@@ -3,7 +3,6 @@
 
 export type {
   ExamFlowRuntimeAccessors,
-  ExamRunStationOutcome,
   OpenClinXrExamFlowEvidence,
   OpenClinXrExamFormRunEvidence,
   OpenClinXrExamRunSummaryEvidence,
@@ -16,6 +15,7 @@ export {
   createExamFlowAdvanceStatus,
   createExamFlowStore,
   createFormRunState,
+  createTraceConsentGate,
   persistFormRunQueueSnapshot,
   readExamRunSummaryOutcomes,
   recordStationOutcome,

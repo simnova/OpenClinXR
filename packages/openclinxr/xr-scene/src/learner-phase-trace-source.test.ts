@@ -379,6 +379,7 @@ describe("assembled start-session body from exam-form run", () => {
     const body = buildAssembledStationStartSessionInput({
       learnerId: "quest3_local_learner",
       scenarioId: edChestPainScenario.scenarioId,
+      consentAccepted: true,
       examRun: run,
     });
     expect(body.consentAccepted).toBe(true);
@@ -399,9 +400,29 @@ describe("assembled start-session body from exam-form run", () => {
     const body = buildAssembledStationStartSessionInput({
       learnerId: "quest3_local_learner",
       scenarioId: edChestPainScenario.scenarioId,
+      consentAccepted: true,
       examRun: null,
     });
     expect(body.assembledStation).toBeUndefined();
+  });
+
+  it("passes consentAccepted false through instead of hardcoding acceptance", async () => {
+    const { buildAssembledStationStartSessionInput } = await import("@openclinxr/xr-station");
+    const withRun = buildAssembledStationStartSessionInput({
+      learnerId: "quest3_local_learner",
+      scenarioId: edChestPainScenario.scenarioId,
+      consentAccepted: false,
+      examRun: assembledRun(),
+    });
+    expect(withRun.consentAccepted).toBe(false);
+    expect(withRun.assembledStation?.examRunId).toBe(examRunId);
+    const withoutRun = buildAssembledStationStartSessionInput({
+      learnerId: "quest3_local_learner",
+      scenarioId: edChestPainScenario.scenarioId,
+      consentAccepted: false,
+      examRun: null,
+    });
+    expect(withoutRun.consentAccepted).toBe(false);
   });
 });
 
