@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
-import { affectedContext, type Check, fail, logMode, runCmd, tailOf, tmpDir } from "../lib.js";
+import { affectedContext, type Check, fail, logMode, renamedFilesSince, runCmd, tailOf, tmpDir } from "../lib.js";
 
 const EXCLUDES_FILE = "tools/spine/unit-excludes.txt";
 
@@ -78,9 +78,29 @@ export const unitCheck: Check = {
       if (assets.length > 0) {
         logMode("unit", "full", `base=${ctx.base} non-TS asset change (${assets.slice(0, 3).join(", ")}) cannot be traced by vitest --changed; running the full ${files.length} files`);
       } else {
-        changedArgs = ["--changed", ctx.base];
-        mode = `affected base=${ctx.base} changedFiles=${ctx.changed.length}`;
-        logMode("unit", "affected", `base=${ctx.base} changed=${ctx.changed.length}; vitest --changed selects from the same ${files.length} included files`);
+        // vitest --changed computes its own diff and may apply rename
+        // detection, hiding the old path of a move; probe with rename
+        // detection and fail closed (full) on any rename or probe error.
+        let renamed: string[] = [];
+        let renameProbeFailed = false;
+        try {
+          renamed = renamedFilesSince(ctx.base);
+        } catch {
+          renameProbeFailed = true;
+        }
+        if (renameProbeFailed) {
+          logMode("unit", "full", `base=${ctx.base} rename probe failed; running the full ${files.length} files`);
+        } else if (renamed.length > 0) {
+          logMode(
+            "unit",
+            "full",
+            `base=${ctx.base} rename detected (${renamed.slice(0, 3).join(", ")}); vitest --changed may miss the old path; running the full ${files.length} files`,
+          );
+        } else {
+          changedArgs = ["--changed", ctx.base];
+          mode = `affected base=${ctx.base} changedFiles=${ctx.changed.length}`;
+          logMode("unit", "affected", `base=${ctx.base} changed=${ctx.changed.length}; vitest --changed selects from the same ${files.length} included files`);
+        }
       }
     } else if (ctx.base !== undefined) {
       logMode("unit", "full", `base=${ctx.base} global change ${ctx.globalReason}; running the full ${files.length} files`);

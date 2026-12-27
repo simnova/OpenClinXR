@@ -1,7 +1,12 @@
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   affectedPackageNames,
   affectedPackagesForScript,
+  changedFilesSince,
   dependenciesClosure,
   dependentsClosure,
   globalChangeReason,
@@ -10,6 +15,7 @@ import {
   packageForFile,
   pythonRelevantFile,
   relevanceForTargets,
+  renamedFilesSince,
   touchesRootConfig,
   unknownCodeFiles,
   type WorkspacePackage,
@@ -154,5 +160,76 @@ describe("python relevance", () => {
     expect(pythonRelevantFile("tools/openclinxr/evidence/promote.ts")).toBe(true);
     expect(pythonRelevantFile("packages/openclinxr/session-state/src/index.ts")).toBe(false);
     expect(pythonRelevantFile("apps/ui-admin/src/App.tsx")).toBe(false);
+  });
+});
+
+describe("rename-aware changed files", () => {
+  it("lists both sides of a rename with --no-renames and detects the rename with detection", () => {
+    const dir = mkdtempSync(join(tmpdir(), "spine-rename-"));
+    try {
+      const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+      git("init", "-q");
+      git("config", "user.email", "spine-test@example.invalid");
+      git("config", "user.name", "spine-test");
+      git("config", "commit.gpgsign", "false");
+      const oldPath = "packages/old-pkg/src/scenario-promotion-io.ts";
+      const newPath = "packages/new-pkg/src/scenario-promotion-io.ts";
+      mkdirSync(join(dir, "packages/old-pkg/src"), { recursive: true });
+      const body = `${Array.from({ length: 20 }, (_, i) => `export const line${i} = ${i};`).join("\n")}\n`;
+      writeFileSync(join(dir, oldPath), body);
+      git("add", "-A");
+      git("commit", "-q", "-m", "initial");
+      mkdirSync(join(dir, "packages/new-pkg/src"), { recursive: true });
+      git("mv", oldPath, newPath);
+      git("commit", "-q", "-m", "rename");
+
+      const changed = changedFilesSince("HEAD~1", dir);
+      expect(changed).toContain(oldPath);
+      expect(changed).toContain(newPath);
+
+      const renamed = renamedFilesSince("HEAD~1", dir);
+      expect(renamed.length).toBeGreaterThan(0);
+      expect(renamed).toContain(newPath);
+      expect(renamedFilesSince("HEAD", dir)).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("fails closed on a bad ref", () => {
+    expect(() => changedFilesSince("spine-no-such-ref-xyz")).toThrow(/not a usable git ref/);
+    expect(() => renamedFilesSince("spine-no-such-ref-xyz")).toThrow(/not a usable git ref/);
+  });
+});
+
+describe("non-code outside-package files are conservative", () => {
+  const NON_CODE_OUTSIDE = [
+    "tests/fixtures/data.txt",
+    "schemas/example.toml",
+    ".openclinxr/evidence/run/model.obj",
+    "scripts/run.sh",
+    "tests/fixtures/texture.png",
+  ];
+
+  it("flags non-code non-inert files outside packages as unknown, keeping inert files excluded", () => {
+    const files = [...NON_CODE_OUTSIDE, "packages/mid/src/x.ts", "notes.md", "docs/guide.txt", "README.md"];
+    expect(unknownCodeFiles(files, PACKAGES)).toEqual(NON_CODE_OUTSIDE);
+  });
+
+  it("treats non-code non-inert outside-package files as relevant, inert docs/markdown as irrelevant", () => {
+    for (const file of NON_CODE_OUTSIDE) {
+      expect(relevanceForTargets([file], PACKAGES, ["@x/app"]).relevant, file).toBe(true);
+    }
+    expect(relevanceForTargets(["docs/guide.txt"], PACKAGES, ["@x/app"]).relevant).toBe(false);
+    expect(relevanceForTargets(["notes.txt.md"], PACKAGES, ["@x/app"]).relevant).toBe(false);
+    expect(relevanceForTargets(["README.md"], PACKAGES, ["@x/app"]).relevant).toBe(false);
+  });
+
+  it("keeps the tests/ excludeUnknownPrefixes behaviour for build", () => {
+    expect(affectedPackagesForScript(["tests/fixtures/data.txt"], PACKAGES, "build", { excludeUnknownPrefixes: ["tests/"] }).unknown).toEqual([]);
+    expect(affectedPackagesForScript(["tests/fixtures/data.txt"], PACKAGES, "build").unknown).toEqual(["tests/fixtures/data.txt"]);
+    expect(affectedPackagesForScript(["schemas/example.toml"], PACKAGES, "build", { excludeUnknownPrefixes: ["tests/"] }).unknown).toEqual([
+      "schemas/example.toml",
+    ]);
   });
 });

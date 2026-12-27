@@ -126,10 +126,34 @@ export function affectedBase(): string | undefined {
   return base ? base : undefined;
 }
 
-/** Tracked files differing from `base` (committed branch diff plus working tree). Fails closed on a bad ref. */
-export function changedFilesSince(base: string): string[] {
+/**
+ * Tracked files differing from `base` (committed branch diff plus working tree). Fails closed on a bad ref.
+ * `--no-renames` lists both sides of every rename/move: with rename detection
+ * git reports only the new path, hiding the old path (and its package) from
+ * affected selection.
+ */
+export function changedFilesSince(base: string, cwd: string = REPO): string[] {
   try {
-    return execFileSync("git", ["diff", "--name-only", "-z", base], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).split("\0").filter(Boolean);
+    return execFileSync("git", ["diff", "--name-only", "--no-renames", "-z", base], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
+      .split("\0")
+      .filter(Boolean);
+  } catch {
+    fail(`SPINE_AFFECTED_BASE=${base} is not a usable git ref (git diff failed); refusing affected mode`);
+  }
+}
+
+/**
+ * New paths of files renamed/moved since `base`, computed WITH rename
+ * detection (`--diff-filter=R`). vitest `--changed` computes its own diff
+ * and may apply rename detection, so a rename can hide the old path from
+ * test selection; callers that rely on `--changed` must fall back to a
+ * full run when this is non-empty. Fails closed on a bad ref.
+ */
+export function renamedFilesSince(base: string, cwd: string = REPO): string[] {
+  try {
+    return execFileSync("git", ["diff", "--name-only", "--diff-filter=R", "-z", base], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
+      .split("\0")
+      .filter(Boolean);
   } catch {
     fail(`SPINE_AFFECTED_BASE=${base} is not a usable git ref (git diff failed); refusing affected mode`);
   }
@@ -331,17 +355,20 @@ export function isCodeLikeFile(file: string): boolean {
  * Changed files that belong to no workspace package and are not inert.
  * Callers treat a non-empty result conservatively (fall back to running the
  * check), because an outside-the-graph file can still be imported or read
- * by path (test helpers, root schemas, tools).
+ * by path (test helpers, root schemas, tools). Any non-inert file counts,
+ * not only code-like ones: fixtures, schemas and assets under tests/,
+ * schemas/, .openclinxr/ or scripts/ can be read by path invisibly to the graph.
  */
 export function unknownCodeFiles(files: string[], packages: readonly WorkspacePackage[]): string[] {
-  return files.filter((file) => packageForFile(file, packages) === undefined && !isInertFile(file) && isCodeLikeFile(file));
+  return files.filter((file) => packageForFile(file, packages) === undefined && !isInertFile(file));
 }
 
 /**
  * Affected packages for one turbo task (`build`, `typecheck`), including
  * dependents, restricted to packages that declare that script. `unknown`
- * lists changed code files outside every package; callers fall back to full
- * when it is non-empty rather than guessing they are irrelevant.
+ * lists changed non-inert files outside every package (minus any
+ * `excludeUnknownPrefixes`); callers fall back to full when it is
+ * non-empty rather than guessing they are irrelevant.
  */
 export function affectedPackagesForScript(
   files: string[],
@@ -365,8 +392,9 @@ export type Relevance = { relevant: boolean; reason: string };
  * Whether a diff can affect a check whose inputs are `targetNames` plus
  * everything those targets depend on. A changed file in a dependency (or in
  * a target itself) is relevant; a changed file in an unrelated package is
- * not; a changed code file outside every package is treated as relevant,
- * because path-based imports and fixture reads are invisible to the graph.
+ * not; any other non-inert file outside every package is treated as
+ * relevant, because path-based imports and fixture reads are invisible to
+ * the graph.
  */
 export function relevanceForTargets(
   changed: string[],
@@ -386,9 +414,7 @@ export function relevanceForTargets(
       if (deps.has(pkg.name)) return { relevant: true, reason: `changed ${file} is in ${pkg.name}, a dependency of ${targetNames.join(",")}` };
       continue;
     }
-    if (isCodeLikeFile(file)) {
-      return { relevant: true, reason: `changed ${file} is outside every workspace package; treating it as relevant` };
-    }
+    return { relevant: true, reason: `changed ${file} is outside every workspace package; treating it as relevant` };
   }
   return { relevant: false, reason: `no changed file is in ${targetNames.join(",")} or their dependencies` };
 }
